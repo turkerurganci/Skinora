@@ -24,8 +24,10 @@ namespace Skinora.Transactions.Application.Transfers;
 /// <para>
 /// <b>Sender.</b> The row's <c>FromAddress</c> when it is written (the
 /// dispatcher writes the deposit, or the hot wallet for a refund after the
-/// sweep, T158 (f), before it signs); a payout never records one and leaves
-/// the network's hot wallet. Anything else is unknown — never guessed.
+/// sweep, T158 (f), before it signs — and, since T172c, the network's hot
+/// wallet for a payout). A payout without one (queued before T172c, or sent
+/// while the hot wallet address was unconfigured) left the network's hot
+/// wallet. Anything else is unknown — never guessed.
 /// </para>
 /// </remarks>
 public static class OutboundTransferExpectation

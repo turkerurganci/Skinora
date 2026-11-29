@@ -311,7 +311,7 @@ public sealed class SellerPayoutQueueJob
             PaymentAddressId = null,           // CK_..._Type_Outbound: NULL for SELLER_PAYOUT.
             Type = BlockchainTransactionType.SELLER_PAYOUT,
             TxHash = null,
-            FromAddress = string.Empty,        // Stays empty: the sidecar signs with the hot wallet; nothing writes it back.
+            FromAddress = string.Empty,        // T172c — the dispatcher writes the network's hot wallet before it sends.
             ToAddress = transaction.SellerPayoutAddress,
             Amount = payout,
             Token = transaction.StablecoinType,

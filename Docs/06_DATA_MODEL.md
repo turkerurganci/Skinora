@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.40** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-10-23 — T172a — kapatma aracı TRON'a açıldı, `outbound.dispatch_paused`, depozit indeks tabanı (⚠ PARA). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-11-29 — T172c — `SELLER_PAYOUT` satırının `FromAddress`'i gönderimde ağın sıcak cüzdanı (⚠ PARA). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -924,7 +924,7 @@ Tüm blockchain transferlerinin kaydı — gelen ödemeler, iadeler ve satıcı 
 | `Type` | int | NOT NULL | Enum: BlockchainTransactionType |
 | `TxHash` | string(100) | NULL, UNIQUE (`Network`+`TxHash`+`EventIndex`) | Blockchain transaction hash (broadcast sonrası), kanonik biçimde (§1.4) |
 | `EventIndex` | int | NULL, CHECK (`>= 0`) | Gelen TRC-20 Transfer event'inin tx içindeki **on-chain log index**'i (08 §3.4 — WP10). Gelen izlenen kayıtlarda (`BUYER_PAYMENT`/`WRONG_TOKEN_INCOMING`/`SPAM_TOKEN_INCOMING`) `TxHash` ile birlikte per-event tekilliği sağlar — tek bir tx'in depozit adresine birden fazla transfer'i her event için ayrı kredilenir. Tek-transfer'li yaygın ödeme `0`. Giden kayıtlarda (iade/payout/sweep) NULL — gelen event'leri yoktur ve her biri ayrı broadcast `TxHash`'i taşır |
-| `FromAddress` | string(50) | NOT NULL | Gönderen adres |
+| `FromAddress` | string(50) | NOT NULL | Gönderen adres. Gelen satırlarda zincirdeki gönderen; giden satırlarda gönderim işi imzadan önce yazar: depozitten çıkanlarda depozit, sweep sonrası iadede sıcak cüzdan (T158 (f)), **satıcı ödemesinde (`SELLER_PAYOUT`) ağın sıcak cüzdanı — T172c, ⚠ PARA** (kuyruğa boş girer). T172c'den önce kuyruğa girmiş ödemelerde boş kalır; mutabakat göndereni boş `CONFIRMED` ödemeyi kendi ağının sıcak cüzdan çıkışı sayar (05 §3.3) — veri düzeltmesi yok |
 | `ToAddress` | string(50) | NOT NULL | Alıcı adres. **Hedef kural (11 §F8 K9):** bütün giden iadelerde (`BUYER_REFUND`, `INCORRECT_AMOUNT_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`) → `Transaction.BuyerRefundAddress`. **Uygulandı (T147)** — eski T110-K1 kuralı (kaynak transferin `FromAddress`'i) kalktı; adres yoksa iade satırı yazılmaz, admin uyarılır (02 §4.4 notu, 08 §3.4 "Refund politikası") |
 | `Amount` | decimal(18,6) | NOT NULL | Transfer tutarı |
 | `Token` | int | NOT NULL | Enum: StablecoinType |
