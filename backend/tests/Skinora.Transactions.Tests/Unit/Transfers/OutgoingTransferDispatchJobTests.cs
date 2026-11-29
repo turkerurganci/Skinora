@@ -244,6 +244,42 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
     }
 
     [Fact]
+    public async Task T172c_A_Payout_Retried_After_A_Transient_Failure_Keeps_Its_Sender()
+    {
+        // A transient answer may come after the service already broadcast; the
+        // retry reuses the row, so the sender must be on it from this attempt.
+        _walletAddresses.HotWalletAddress = TronHot;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        _client.NextResult = new TransferBroadcastResult(
+            TransferBroadcastStatus.TransientFailure, null, "SIDECAR_TIMEOUT", "timeout");
+        _retryPolicy.RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
+
+        await _sut.ExecuteAsync();
+
+        Assert.Single(_client.Calls);
+        var reloaded = await ReloadAsync(fixture.PayoutRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, reloaded.Status);
+        Assert.Equal(1, reloaded.RetryCount);
+        Assert.Equal(TronHot, reloaded.FromAddress);
+    }
+
+    [Fact]
+    public async Task T172c_A_Payout_Rejected_At_Signing_Keeps_Its_Sender_On_The_Failed_Row()
+    {
+        _walletAddresses.HotWalletAddress = TronHot;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        _client.NextResult = new TransferBroadcastResult(
+            TransferBroadcastStatus.InvalidRequest, null, "INVALID_TRANSFER_REQUEST", "signing rejected");
+
+        await _sut.ExecuteAsync();
+
+        Assert.Single(_client.Calls);
+        var reloaded = await ReloadAsync(fixture.PayoutRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.FAILED, reloaded.Status);
+        Assert.Equal(TronHot, reloaded.FromAddress);
+    }
+
+    [Fact]
     public async Task T172c_A_Payout_Without_A_Configured_Hot_Wallet_Is_Still_Sent_With_An_Empty_Sender()
     {
         // Unchanged behaviour: the address was never a gate for a payout (the

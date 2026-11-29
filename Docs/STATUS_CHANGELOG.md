@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-11-29 — T172c ⏳ yapım bitti, doğrulama bekliyor (satıcı ödemesi sıcak cüzdan mutabakatına girer: gönderimde `FromAddress` = ağın sıcak cüzdanı, göndereni boş eski ödeme kendi ağında sayılır; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-10-24 — T162 ⏳ yapım bitti, doğrulama bekliyor (getskinora.com tüneli + Cloudflare Access; nginx real_ip yalnız bağlayıcı 172.30.161.250, https şeması; PR #384).
 
 **Önceki güncelleme:** 2026-10-24 — T171b ✓ doğrulama PASS (6 × S4 kapanışta kapandı), merge bekliyor (üçüncü taraf kimlik bilgileri — DB/Redis/Grafana parolaları, Steam/TronGrid anahtarları, Ethereum RPC URL'leri, Discord sırları — Docker secret dosyasından; bağlantı dizeleri parolasız; SQL Server/Grafana imajın `*_FILE` desteği + fail-closed denetim, Redis giriş betiği; env'de sır kalmadı; backlog 47/174; T171b_REPORT.md, PR [#383](https://github.com/turkerurganci/Skinora/pull/383)).

@@ -184,6 +184,11 @@ ETHEREUM_FUEL_MAX_DAILY_ETH=0.02
 2. **Backend ve blockchain sidecar'ı birlikte** yeniden başlat. Yalnız birini başlatmak sweep'i `DESTINATION_NOT_ALLOWED` ile durdurur — para yanlış adrese gitmez ama kuyruk birikir.
 3. `GET /api/v1/admin/settings` çıktısında iki satırın yeni değeri gösterdiğini doğrula (`isEditable: false`).
 4. Sıcak cüzdan değiştiyse mutabakat beklentisi de değişir: yeni adres eski bakiyeyi taşımıyorsa ilk `reconciliation` turu uyuşmazlık yazar; taşıma tamamlanana kadar beklenir.
+5. **Göndereni boş eski satıcı ödemeleri (T172c, ⚠ PARA).** T172c'den önce gönderilmiş (ya da sıcak cüzdan adresi tanımsızken gönderilmiş) `SELLER_PAYOUT` satırlarının `FromAddress`'i boştur; mutabakat bu `CONFIRMED` satırları **o anki** sıcak cüzdan adresinin çıkışı sayar. Adres değişince bu satırlar yeni adresin beklenen bakiyesinden düşülür ve toplamları kadar **kalıcı, yanlış bir uyuşmazlık** doğar (yön ihtiyatlı: alarm fazla çalar, kayıp gizlenmez). Bunu önlemek için **adımı 1'den önce**, eski adres hâlâ geçerliyken, o ağın bu satırlarına eski adresi yaz:
+   - Önce say: `SELECT COUNT(*) FROM BlockchainTransactions WHERE Type = 'SELLER_PAYOUT' AND Status = 'CONFIRMED' AND Network = '<AĞ>' AND FromAddress = '';` — sonucu not et (beklenen sayı).
+   - Sonra tek işlemde doldur, sayı tutmazsa geri al: `BEGIN TRAN; UPDATE BlockchainTransactions SET FromAddress = '<ESKİ ADRES, kanonik>' WHERE Type = 'SELLER_PAYOUT' AND Status = 'CONFIRMED' AND Network = '<AĞ>' AND FromAddress = ''; IF @@ROWCOUNT <> <beklenen> ROLLBACK ELSE COMMIT;`
+   - Kanonik biçim: Ethereum adresi küçük harf `0x…`, TRON base58 olduğu gibi (06 §1.4). Kolon adı/enum biçimini çalıştırmadan önce şemadan doğrula; canlı ön kontrol kuralı (önce sayan SELECT, sonra beklenen satır sayısı kontrollü tek işlem) geçerlidir.
+   - Gerçek ağ DB'si temiz başladıysa (T172c'den sonra) göndereni boş ödeme yalnız adres tanımsızken gönderilmiş olabilir; sayım 0 ise bu adım atlanır.
 
 ### C.1 PRICE_DEVIATION için uygulama config'i (SystemSetting değil)
 

@@ -1,6 +1,6 @@
 # T172c — Satıcı ödemesi sıcak cüzdan mutabakatına girer (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti — doğrulama bekliyor | **Tarih:** 2026-11-29
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — doğrulama PASS (HEAD `d4414e04`), 2 × S4 kapanışta kapandı | **Tarih:** 2026-11-29
 
 **Kaynak:** T172 prova planı tur 10 doğrulaması (2026-11-29). Sıra: T172 provasından ve gerçek para pilotundan (T173) önce — proje sahibi kararı 2026-11-29 (modal).
 
@@ -61,6 +61,7 @@
 | Hedefli birim | ✓ 26/26 + 85/85 | `ReconciliationServiceTests` (3 yeni), `OutgoingTransferDispatchJobTests` (5 yeni) |
 | SQL Server (LocalDB, migration'lı) | ✓ 2/2 | `PayoutHotWalletReconciliationTests`: gerçek gönderim işi iki ağda ödemeyi gönderir, gönderen yazılır (Ethereum'da sağlama harfli yapılandırma → küçük harf), onaylanır; eski boş gönderenli ödemelerle birlikte gerçek mutabakat iki ağda 0 uyuşmazlık, `RECONCILIATION_MISMATCH` denetim kaydı yok; eski TRON ödemesi Ethereum hesabına girmez |
 | Unit (tüm çözüm, CI filtresi) | ✓ 2626/2626 | Transactions 1121 · Shared 602 · API 292 · Platform 161 · Notifications 158 · Auth 96 · Steam 59 · Users 49 · Realtime 44 · Disputes 25 · Fraud 19; `dotnet test Skinora.sln --filter "FullyQualifiedName!~.Integration&FullyQualifiedName!~.Contract"` |
+| Kapanış (S4-2 sonrası) | ✓ Unit 2628/2628 · Integration 45/45 · format rc=0 | `OutgoingTransferDispatchJobTests` T172c 7/7 (2 yeni); Unit aynı CI filtresi (Transactions 1123); Transactions Integration `~Transfer|~Reconciliation|~Payout` LocalDB 45/45; `dotnet format --verify-no-changes --severity error` değişen test dosyası rc=0 |
 | Integration — API | ✓ 905/905 (8 dk) | `INTEGRATION_TEST_SQL_SERVER=(localdb)\MSSQLLocalDB`, `--filter FullyQualifiedName~.Integration` |
 | Integration + Contract — Transactions | ✓ 832/832 (4 dk 47 sn) | aynı bağlantı, `--filter "FullyQualifiedName~.Integration|FullyQualifiedName~.Contract"` · `dotnet format --verify-no-changes --severity error` (değişen .cs dosyaları) rc=0 |
 
@@ -81,9 +82,16 @@ Sonuç: 5/5 davranış değiştiren bozma yakalandı; 1 eşdeğer.
 
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | Bekliyor (yönetici düzeni — bağımsız doğrulama alt ajanı) |
-| Bulgu sayısı | — |
-| Düzeltme gerekli mi | — |
+| Doğrulama durumu | ✓ PASS — bağımsız doğrulama alt ajanı (Opus, high), HEAD `d4414e04`, dal CI `46250776081` success; doğrulayıcının bozma tablosu 7/7 davranış değiştiren bozma yakalandı, 1 eşdeğer |
+| Bulgu sayısı | 2 × S4 (S1–S3 yok) |
+| Düzeltme gerekli mi | Hayır (merge'i engellemiyor); ikisi de kapanışta kapandı |
+
+### Kapanışta kapanan bulgular
+
+| # | Bulgu | Kapanış |
+|---|---|---|
+| S4-1 | Belge: sıcak cüzdan adresi değişirse göndereni boş eski `CONFIRMED` ödemeler yeni adresin hesabına yazılır (kalıcı yanlış uyuşmazlık); rapor "rotasyon prosedürü yok" diyordu, oysa DEPLOY_RUNBOOK §C'de adres değiştirme yordamı var | DEPLOY_RUNBOOK §C yordamına adım 5: adım 1'den önce o ağın göndereni boş `CONFIRMED` `SELLER_PAYOUT` satırlarını say, sonra eski (kanonik) adresle tek işlemde, `@@ROWCOUNT` beklenen sayıyla tutmazsa `ROLLBACK`; sayım 0 ise atlanır. "Known Limitations" düzeltildi |
+| S4-2 | Test: gönderenin imzadan önce yazılması yalnız Success ve Deferred yollarında sınanıyordu | 2 yeni birim testi: `T172c_A_Payout_Retried_After_A_Transient_Failure_Keeps_Its_Sender` (PENDING, `RetryCount` 1, gönderen yazılı), `T172c_A_Payout_Rejected_At_Signing_Keeps_Its_Sender_On_The_Failed_Row` (InvalidRequest → FAILED, gönderen yazılı). Bozma: gönderen yazımı imzadan sonraya, yalnız Success/Deferred'a taşındı → eski 5 T172c testi yeşil, yeni 2 test kırmızı; geri alındı |
 
 ## Altyapı Değişiklikleri
 
@@ -100,7 +108,7 @@ Sonuç: 5/5 davranış değiştiren bozma yakalandı; 1 eşdeğer.
 
 ## Known Limitations / Follow-up
 
-- Sıcak cüzdan adresi döndürülürse (rotasyon), göndereni boş eski ödemeler **yeni** sıcak cüzdanın hesabına yazılır. Rotasyon prosedürü bugün yok; olursa eski ödemelerin o anki sıcak cüzdanla bir kerelik doldurulması gerekir (öneriyle kaydedildi — ⚠). Gönderimde yazılan ödemeler etkilenmez (adres satırda).
+- Sıcak cüzdan adresi değiştirilirse, göndereni boş eski ödemeler **yeni** sıcak cüzdanın hesabına yazılır. Adres değiştirme yordamı DEPLOY_RUNBOOK §C'de var; kapanışta adım 5 eklendi: değişiklikten önce bu satırlar eski adresle, beklenen satır sayısı kontrollü tek işlemde doldurulur (öneriyle kaydedildi — ⚠). Gerçek ağ DB'si temiz başlarsa yalnız adres tanımsızken gönderilmiş ödeme boş kalabilir. Gönderimde yazılan ödemeler etkilenmez (adres satırda).
 - Gönderilmemiş eski ödeme satırları ilk gönderim denemesinde gönderen alır; gönderilmiş ama `DETECTED`/`CONFIRMED` eski satırlar boş kalır ve mutabakat kuralıyla sayılır.
 
 ## Notlar
