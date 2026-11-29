@@ -284,7 +284,7 @@ public sealed class OutgoingTransferConfirmationJob
     /// (Ethereum). The contract is the row's token's (a wrong-token refund
     /// moves the token that arrived); the sender is the row's
     /// <c>FromAddress</c> (deposit, or the hot wallet for a post-sweep refund)
-    /// and, for a payout — which never records one — the network's hot wallet.
+    /// and, for a payout without one (queued before T172c), the network's hot wallet.
     /// Null when something is unknown: the service then answers UNKNOWN for an
     /// unjournalled hash (fail closed), a journalled one is unaffected.
     /// </summary>

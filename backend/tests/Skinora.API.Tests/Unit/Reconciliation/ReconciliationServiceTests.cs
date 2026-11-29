@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Tests.Common;
 using Skinora.API.Services.Reconciliation;
 using Skinora.Payments.Domain.Entities;
+using Skinora.Platform.Application.Wallets;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Realtime.Application;
 using Skinora.Realtime.Application.Contracts;
@@ -341,6 +342,150 @@ public sealed class ReconciliationServiceTests : IDisposable
         Assert.Equal(50m, push.Delta);
     }
 
+    // ─── T172c — a payout's sender (⚠ PARA) ─────────────────────────────
+    // Before T172c nothing wrote a payout's FromAddress, so every confirmed
+    // payout was left out of the hot wallet's expected balance: the first
+    // reconciliation round after a payout reported a false mismatch.
+
+    [Fact]
+    public async Task T172c_A_Payout_Without_A_Sender_Is_Still_Hot_Wallet_Outflow()
+    {
+        await ConfigureHotWalletAsync();
+        await SeedBlockchainTransactionAsync(
+            toAddress: HotWalletAddress, type: BlockchainTransactionType.SWEEP,
+            token: StablecoinType.USDT, amount: 200m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+        // Queued before T172c: the row never recorded where it left from.
+        await SeedBlockchainTransactionAsync(
+            fromAddress: "", toAddress: "TSellerExternal",
+            type: BlockchainTransactionType.SELLER_PAYOUT,
+            token: StablecoinType.USDT, amount: 50m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+        // And one the dispatcher wrote (T172c): both count, once each.
+        await SeedBlockchainTransactionAsync(
+            fromAddress: HotWalletAddress, toAddress: "TSellerExternal",
+            type: BlockchainTransactionType.SELLER_PAYOUT,
+            token: StablecoinType.USDT, amount: 30m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+
+        // On chain: 200 − 50 − 30 = 120 USDT.
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [HotWalletAddress] = SnapshotForUsdt("120000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.True(outcome.HotWalletChecked);
+        Assert.Equal(0, outcome.MismatchCount);
+        Assert.Empty(_publisher.Mismatches);
+    }
+
+    [Fact]
+    public async Task T172c_Only_A_Confirmed_Payout_Falls_Back_To_The_Hot_Wallet_Not_Other_Rows_Without_A_Sender()
+    {
+        await ConfigureHotWalletAsync();
+        await SeedBlockchainTransactionAsync(
+            toAddress: HotWalletAddress, type: BlockchainTransactionType.SWEEP,
+            token: StablecoinType.USDT, amount: 100m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+        // Not final: never counted (05 §3.3 — only CONFIRMED rows count).
+        foreach (var status in new[]
+                 {
+                     BlockchainTransactionStatus.PENDING,
+                     BlockchainTransactionStatus.DETECTED,
+                     BlockchainTransactionStatus.FAILED,
+                 })
+        {
+            await SeedBlockchainTransactionAsync(
+                fromAddress: "", toAddress: "TSellerExternal",
+                type: BlockchainTransactionType.SELLER_PAYOUT,
+                token: StablecoinType.USDT, amount: 10m, status: status);
+        }
+        // A refund always records its sender (deposit or hot wallet) before it
+        // is signed; one without a sender is not guessed to be the hot wallet's.
+        await SeedBlockchainTransactionAsync(
+            fromAddress: "", toAddress: "TBuyerExternal",
+            type: BlockchainTransactionType.BUYER_REFUND,
+            token: StablecoinType.USDT, amount: 5m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [HotWalletAddress] = SnapshotForUsdt("100000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172c_Each_Network_Counts_Only_Its_Own_Payouts_Without_A_Sender()
+    {
+        const string ethHot = "0x7171717171717171717171717171717171717171";
+        var eth = new StubBalancesSidecarClient();
+        var sut = new ReconciliationService(
+            _db,
+            FakeBlockchainServiceRegistry.ForTron(sidecar: _sidecar)
+                .With(BlockchainNetwork.ETHEREUM, sidecar: eth),
+            _publisher,
+            _walletAddresses,
+            _runs,
+            _outbox,
+            _clock,
+            NullLogger<ReconciliationService>.Instance);
+        await ConfigureHotWalletAsync();
+        _walletAddresses.Pairs[BlockchainNetwork.ETHEREUM] =
+            new PlatformWalletAddresses(BlockchainNetwork.ETHEREUM, ethHot, null);
+
+        // TRON: 200 in, a 50 payout without a sender → 150.
+        await SeedBlockchainTransactionAsync(
+            toAddress: HotWalletAddress, type: BlockchainTransactionType.SWEEP,
+            token: StablecoinType.USDT, amount: 200m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+        await SeedBlockchainTransactionAsync(
+            fromAddress: "", toAddress: "TSellerExternal",
+            type: BlockchainTransactionType.SELLER_PAYOUT,
+            token: StablecoinType.USDT, amount: 50m,
+            status: BlockchainTransactionStatus.CONFIRMED);
+        // Ethereum: 300 in, a 70 payout without a sender and a 30 one with it → 200.
+        await SeedBlockchainTransactionAsync(
+            toAddress: ethHot, type: BlockchainTransactionType.SWEEP,
+            token: StablecoinType.USDT, amount: 300m,
+            status: BlockchainTransactionStatus.CONFIRMED,
+            network: BlockchainNetwork.ETHEREUM);
+        await SeedBlockchainTransactionAsync(
+            fromAddress: "", toAddress: "0x7272727272727272727272727272727272727272",
+            type: BlockchainTransactionType.SELLER_PAYOUT,
+            token: StablecoinType.USDT, amount: 70m,
+            status: BlockchainTransactionStatus.CONFIRMED,
+            network: BlockchainNetwork.ETHEREUM);
+        await SeedBlockchainTransactionAsync(
+            fromAddress: ethHot, toAddress: "0x7272727272727272727272727272727272727272",
+            type: BlockchainTransactionType.SELLER_PAYOUT,
+            token: StablecoinType.USDT, amount: 30m,
+            status: BlockchainTransactionStatus.CONFIRMED,
+            network: BlockchainNetwork.ETHEREUM);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [HotWalletAddress] = SnapshotForUsdt("150000000"),
+        });
+        eth.QueueSnapshot(blockNumber: 2, addressTokens: new()
+        {
+            [ethHot] = SnapshotForUsdt("200000000"),
+        });
+
+        var outcome = await sut.RunAsync(CancellationToken.None);
+
+        Assert.True(outcome.HotWalletChecked);
+        Assert.Equal(0, outcome.MismatchCount);
+        Assert.Empty(_publisher.Mismatches);
+        Assert.Contains((BlockchainNetwork.TRON, ReconciliationScope.HotWallet, 0), _runs.Mismatches);
+        Assert.Contains((BlockchainNetwork.ETHEREUM, ReconciliationScope.HotWallet, 0), _runs.Mismatches);
+    }
+
     // ─── Cold wallet scope ──────────────────────────────────────────────
 
     [Fact]
@@ -522,7 +667,8 @@ public sealed class ReconciliationServiceTests : IDisposable
         BlockchainTransactionStatus status,
         string toAddress = "",
         string fromAddress = "",
-        Guid? paymentAddressId = null)
+        Guid? paymentAddressId = null,
+        BlockchainNetwork network = BlockchainNetwork.TRON)
     {
         // WP3 — CK_BlockchainTransactions_Type_Sweep requires every SWEEP row to
         // carry a deposit PaymentAddressId. Hot-wallet-scope fixtures that don't
@@ -535,7 +681,18 @@ public sealed class ReconciliationServiceTests : IDisposable
             paymentAddressId = await SeedSyntheticStoppedDepositAsync();
         }
 
-        var txId = paymentAddressId is null
+        // A transaction has at most one SELLER_PAYOUT row (filtered unique
+        // index): each payout fixture gets its own parent (T172c tests seed several).
+        Guid? payoutParent = null;
+        if (type == BlockchainTransactionType.SELLER_PAYOUT && paymentAddressId is null)
+        {
+            payoutParent = Guid.NewGuid();
+            await SeedParentTransactionAsync(payoutParent.Value);
+        }
+
+        var txId = payoutParent is { } parent
+            ? parent
+            : paymentAddressId is null
             ? await EnsureFloatingParentTransactionAsync()
             : await _db.Set<PaymentAddress>().AsNoTracking()
                 .Where(pa => pa.Id == paymentAddressId)
@@ -563,6 +720,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             Amount = amount,
             // T160c — CK_..._Type_RefundFeeSweep: every unit a collection moves is a recovered fee.
             RefundFeeRecovered = type == BlockchainTransactionType.REFUND_FEE_SWEEP ? amount : null,
+            Network = network,
             Status = status,
             FromAddress = fromAddress,
             ToAddress = toAddress,

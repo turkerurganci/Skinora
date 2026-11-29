@@ -317,7 +317,7 @@ public sealed class ReconciliationService : IReconciliationService
             && snapshotByAddress.TryGetValue(hotWallet, out var hotTokens))
         {
             hotMismatches = await ReconcileHotWalletAsync(
-                hotWallet, hotTokens, snapshot.BlockNumber, detectedAt, cancellationToken);
+                network, hotWallet, hotTokens, snapshot.BlockNumber, detectedAt, cancellationToken);
             hotChecked = true;
         }
 
@@ -507,19 +507,30 @@ public sealed class ReconciliationService : IReconciliationService
     }
 
     private async Task<int> ReconcileHotWalletAsync(
+        BlockchainNetwork network,
         string hotWallet,
         IReadOnlyDictionary<string, string> onChainTokens,
         long? blockNumber,
         DateTime detectedAt,
         CancellationToken cancellationToken)
     {
+        // T172c (⚠ PARA) — a seller payout only ever leaves the network's hot
+        // wallet, but before T172c nothing wrote its FromAddress: those rows
+        // (and a payout sent while the hot wallet address was unconfigured)
+        // carry an empty sender. They are still this network's hot-wallet
+        // outflow, so an empty-sender payout counts here — on its own network
+        // only (an address cannot tell the network of an empty sender, the
+        // Network column does). Every other type is still matched by address.
         var ledgerRows = await _db.Set<BlockchainTransaction>()
             .AsNoTracking()
             .IgnoreQueryFilters()
             .Where(bx => bx.Status == BlockchainTransactionStatus.CONFIRMED
                          && ((bx.ToAddress == hotWallet && HotWalletInflowTypes.Contains(bx.Type))
                              || (bx.FromAddress == hotWallet
-                                 && HotWalletOutboundTypes.Contains(bx.Type))))
+                                 && HotWalletOutboundTypes.Contains(bx.Type))
+                             || (bx.Type == BlockchainTransactionType.SELLER_PAYOUT
+                                 && bx.Network == network
+                                 && bx.FromAddress == "")))
             .GroupBy(bx => new { bx.Type, bx.Token })
             .Select(g => new LedgerSummaryRow(
                 g.Key.Type, g.Key.Token, g.Sum(x => x.Amount)))

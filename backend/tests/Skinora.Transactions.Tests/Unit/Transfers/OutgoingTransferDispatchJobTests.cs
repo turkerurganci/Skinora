@@ -181,6 +181,101 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         Assert.Equal("tx-hash-payout", reloaded.TxHash);
     }
 
+    // -------------------- T172c — a payout records its sender (⚠ PARA) --------------------
+    // The hot-wallet reconciliation counts outflow by FromAddress; before T172c a
+    // payout never recorded one and every confirmed payout read as a mismatch.
+
+    private const string TronHot = "THotWalletT172c0000000000000000000";
+
+    [Fact]
+    public async Task T172c_Tron_Payout_Records_The_Hot_Wallet_As_Its_Sender_And_Is_Sent_As_Before()
+    {
+        _walletAddresses.HotWalletAddress = TronHot;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        _client.NextResult = new TransferBroadcastResult(
+            TransferBroadcastStatus.Success, "tx-hash-payout-t172c", null, null);
+
+        await _sut.ExecuteAsync();
+
+        var call = Assert.Single(_client.Calls);
+        Assert.Equal(BlockchainTransactionType.SELLER_PAYOUT, call.Type);
+        Assert.Null(call.DepositIndex);
+        Assert.Null(call.DepositAddress);
+        Assert.False(call.FromHotWallet); // the payout request body is unchanged
+        var reloaded = await ReloadAsync(fixture.PayoutRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.DETECTED, reloaded.Status);
+        Assert.Equal(TronHot, reloaded.FromAddress);
+    }
+
+    [Fact]
+    public async Task T172c_Ethereum_Payout_Records_The_Canonical_Hot_Wallet()
+    {
+        var ethereum = new StubBlockchainTransferClient();
+        _registry.With(BlockchainNetwork.ETHEREUM, transfers: ethereum);
+        // Configured in checksum case; stored canonical (06 §1.4).
+        _walletAddresses.EthereumHotWalletAddress = EthereumHot.ToUpperInvariant().Replace("0X", "0x");
+        _walletAddresses.HotWalletAddress = TronHot;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        fixture.PayoutRow.Network = BlockchainNetwork.ETHEREUM;
+        await _db.SaveChangesAsync();
+
+        await _sut.ExecuteAsync();
+
+        Assert.Single(ethereum.Calls);
+        Assert.Empty(_client.Calls);
+        Assert.Equal(EthereumHot, (await ReloadAsync(fixture.PayoutRow.Id)).FromAddress);
+    }
+
+    [Fact]
+    public async Task T172c_A_Payout_Waiting_On_A_Deferral_Still_Records_Its_Sender_Before_It_Is_Sent()
+    {
+        // The sender is written before the send on every attempt, so a row
+        // that waits (nothing signed) carries it too and keeps it on the retry.
+        _walletAddresses.HotWalletAddress = TronHot;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        _client.NextResult = new TransferBroadcastResult(
+            TransferBroadcastStatus.Deferred, null, "FEE_ABOVE_CAP", "waits");
+
+        await _sut.ExecuteAsync();
+
+        var reloaded = await ReloadAsync(fixture.PayoutRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, reloaded.Status);
+        Assert.Equal(TronHot, reloaded.FromAddress);
+    }
+
+    [Fact]
+    public async Task T172c_A_Payout_Without_A_Configured_Hot_Wallet_Is_Still_Sent_With_An_Empty_Sender()
+    {
+        // Unchanged behaviour: the address was never a gate for a payout (the
+        // service signs with its own key). The reconciliation still counts the
+        // empty-sender payout as its network's hot-wallet outflow.
+        _walletAddresses.HotWalletAddress = null;
+        var fixture = await SeedPayoutAsync(amount: 100m);
+        _client.NextResult = new TransferBroadcastResult(
+            TransferBroadcastStatus.Success, "tx-hash-payout-nohot", null, null);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Single(_client.Calls);
+        var reloaded = await ReloadAsync(fixture.PayoutRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.DETECTED, reloaded.Status);
+        Assert.Equal(string.Empty, reloaded.FromAddress);
+    }
+
+    [Fact]
+    public async Task T172c_A_Configured_Hot_Wallet_Does_Not_Change_A_Deposit_Refunds_Or_A_Sweeps_Sender()
+    {
+        _walletAddresses.HotWalletAddress = TronHot;
+        var refund = await SeedRefundAsync(BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, amount: 40m);
+        var sweep = await SeedSweepAsync(amount: 100m, hotWallet: TronHot);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(2, _client.Calls.Count);
+        Assert.Equal(refund.PaymentAddress.Address, (await ReloadAsync(refund.RefundRow.Id)).FromAddress);
+        Assert.Equal(sweep.PaymentAddress.Address, (await ReloadAsync(sweep.SweepRow.Id)).FromAddress);
+    }
+
     // -------------------- T148 — same-network rule, fail closed per network --------------------
 
     [Fact]

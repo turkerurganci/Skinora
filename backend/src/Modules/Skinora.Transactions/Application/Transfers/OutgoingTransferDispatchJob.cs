@@ -570,7 +570,31 @@ public sealed class OutgoingTransferDispatchJob
             // The reconciliation counts the row as hot-wallet outflow (FromAddress).
             row.FromAddress = BlockchainAddress.Canonicalize(hotWallet);
         }
-        else if (row.Type != BlockchainTransactionType.SELLER_PAYOUT)
+        else if (row.Type == BlockchainTransactionType.SELLER_PAYOUT)
+        {
+            // T172c (⚠ PARA) — a payout always leaves the network's hot wallet
+            // (the service signs it with the hot key). Record that sender, on
+            // every attempt, before the send: the hot-wallet reconciliation
+            // counts outflow by FromAddress, and an empty one left every
+            // confirmed payout out of the expected balance (a false mismatch
+            // after the first payout, on both networks). Nothing else about
+            // the send changes: an unconfigured hot wallet address never held
+            // a payout back and does not now — the row then keeps an empty
+            // FromAddress, which the reconciliation still counts as this
+            // network's hot-wallet outflow (ReconciliationService, T172c).
+            var hotWallet = _walletAddresses.For(row.Network).HotWalletAddress;
+            if (string.IsNullOrWhiteSpace(hotWallet))
+            {
+                _logger.LogWarning(
+                    "Payout row {Id} on {Network}: the {Network} hot wallet address is unconfigured — the payout is sent without recording its sender.",
+                    row.Id, row.Network, row.Network);
+            }
+            else
+            {
+                row.FromAddress = BlockchainAddress.Canonicalize(hotWallet);
+            }
+        }
+        else
         {
             var sourcePayment = await _db.Set<BlockchainTransaction>()
                 .AsNoTracking()
