@@ -60,9 +60,9 @@
 |---|---|---|
 | Hedefli birim | ✓ 26/26 + 85/85 | `ReconciliationServiceTests` (3 yeni), `OutgoingTransferDispatchJobTests` (5 yeni) |
 | SQL Server (LocalDB, migration'lı) | ✓ 2/2 | `PayoutHotWalletReconciliationTests`: gerçek gönderim işi iki ağda ödemeyi gönderir, gönderen yazılır (Ethereum'da sağlama harfli yapılandırma → küçük harf), onaylanır; eski boş gönderenli ödemelerle birlikte gerçek mutabakat iki ağda 0 uyuşmazlık, `RECONCILIATION_MISMATCH` denetim kaydı yok; eski TRON ödemesi Ethereum hesabına girmez |
-| Unit (tüm çözüm, CI filtresi) | UNIT_SONUC | `dotnet test Skinora.sln --filter "FullyQualifiedName!~.Integration&FullyQualifiedName!~.Contract"` |
-| Integration — API | API_SONUC | `INTEGRATION_TEST_SQL_SERVER=(localdb)\MSSQLLocalDB`, `--filter FullyQualifiedName~.Integration` |
-| Integration + Contract — Transactions | TX_SONUC | aynı bağlantı |
+| Unit (tüm çözüm, CI filtresi) | ✓ 2626/2626 | Transactions 1121 · Shared 602 · API 292 · Platform 161 · Notifications 158 · Auth 96 · Steam 59 · Users 49 · Realtime 44 · Disputes 25 · Fraud 19; `dotnet test Skinora.sln --filter "FullyQualifiedName!~.Integration&FullyQualifiedName!~.Contract"` |
+| Integration — API | ✓ 905/905 (8 dk) | `INTEGRATION_TEST_SQL_SERVER=(localdb)\MSSQLLocalDB`, `--filter FullyQualifiedName~.Integration` |
+| Integration + Contract — Transactions | ✓ 832/832 (4 dk 47 sn) | aynı bağlantı, `--filter "FullyQualifiedName~.Integration|FullyQualifiedName~.Contract"` · `dotnet format --verify-no-changes --severity error` (değişen .cs dosyaları) rc=0 |
 
 ### Bozma (kritik satırlar bilerek bozuldu)
 
@@ -95,7 +95,7 @@ Sonuç: 5/5 davranış değiştiren bozma yakalandı; 1 eşdeğer.
 
 - Branch: `task/T172c-mutabakat-payout`
 - Commit: `8b22afbf` — kod + testler; belge/rapor commit'i ardından
-- PR: PR_NO
+- PR: #386
 - CI: yönetici izler (yönetici düzeni istisnası)
 
 ## Known Limitations / Follow-up
