@@ -204,20 +204,27 @@ describe('T6 — the state survives a restart', () => {
     expect((after as { items: unknown[] }).items).toHaveLength(1);
   });
 
-  it('does not start on a damaged state file (no silent empty inventory)', async () => {
-    await control('seed', { steamId: SELLER, catalog: ['AK47_REDLINE_FT'] });
-    await stop();
-    writeFileSync(path.join(dir, 'state.json'), '{"version":1,"inventories":{"x":');
-    await expect(
-      startTrialSteam({
-        env: { ...ENV, STEAM_FAKE_STATE_DIR: dir },
-        deps: DEPS,
-        steamPort: 0,
-        controlPort: 0,
-        logger: silent,
-      }),
-    ).rejects.toMatchObject({ code: 'STEAM_FAKE_STATE_CORRUPT' });
-  });
+  it.each([
+    ['truncated JSON', '{"version":1,"inventories":{"x":'],
+    ['valid JSON, unknown version', '{"version":999}'],
+    ['valid JSON, malformed hold list', '{"version":1,"tradeHoldUnavailable":"x"}'],
+  ])(
+    'does not start on a damaged state file: %s (no silent empty inventory)',
+    async (_c, content) => {
+      await control('seed', { steamId: SELLER, catalog: ['AK47_REDLINE_FT'] });
+      await stop();
+      writeFileSync(path.join(dir, 'state.json'), content);
+      await expect(
+        startTrialSteam({
+          env: { ...ENV, STEAM_FAKE_STATE_DIR: dir },
+          deps: DEPS,
+          steamPort: 0,
+          controlPort: 0,
+          logger: silent,
+        }),
+      ).rejects.toMatchObject({ code: 'STEAM_FAKE_STATE_CORRUPT' });
+    },
+  );
 });
 
 describe('T7 — journal and the note rule', () => {

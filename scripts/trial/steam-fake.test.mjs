@@ -100,7 +100,10 @@ describe("scripts/trial/steam-fake.sh (T172d)", () => {
     assert.doesNotMatch(calls(), / up /);
     rmSync(join(fake, "db_down"));
     writeFileSync(join(fake, "open_count"), "Msg 208, Invalid object name\n");
-    assert.notEqual(run(["on"]).status, 0);
+    const garbled = run(["on"]);
+    assert.notEqual(garbled.status, 0);
+    assert.match(garbled.stderr, /unexpected answer while counting open transactions/);
+    assert.doesNotMatch(calls(), / up /);
   });
 
   test("on needs the SKINORA_STEAM_FAKE marker", () => {

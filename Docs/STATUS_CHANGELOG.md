@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-11-29 — T172c ✓ Tamamlandı (satıcı ödemesi sıcak cüzdan mutabakatına girer, ⚠ PARA; bağımsız doğrulama Opus high PASS HEAD `d4414e04`, 2 × S4 kapanışta kapandı — S4-1 DEPLOY_RUNBOOK §C adres değiştirme yordamına göndereni boş eski ödemeleri eski adresle dolduran sayım kontrollü adım, S4-2 gönderenin Transient ve imza hatası yollarında da imzadan önce yazıldığı iki test (bozma: yalnız Success/Deferred'da yazan mutant 2/2 kırmızı); T172c_REPORT.md, PR #386). **Merge teyidi (T172c kapanışında işlendi):** T171b (#383) main `9690b63b` CI `40060245445` ✓, Docker Publish `40060245528` ✓ · T162 (#384) main `9b5deee1` CI `40117126886` ✓, Docker Publish `40117126878` ✓ · chore (#385) main `f444ea38` CI `40123187746` ✓, Docker Publish `40123187918` ✓
+
 **Önceki güncelleme:** 2026-11-29 — T172c ⏳ yapım bitti, doğrulama bekliyor (satıcı ödemesi sıcak cüzdan mutabakatına girer: gönderimde `FromAddress` = ağın sıcak cüzdanı, göndereni boş eski ödeme kendi ağında sayılır; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-10-24 — T162 ⏳ yapım bitti, doğrulama bekliyor (getskinora.com tüneli + Cloudflare Access; nginx real_ip yalnız bağlayıcı 172.30.161.250, https şeması; PR #384).
