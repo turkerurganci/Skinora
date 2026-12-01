@@ -7,7 +7,31 @@ inbound webhooks** — so the full `CREATED → COMPLETED` flow runs with **no r
 Steam account and no real TRON or Ethereum node**, on either payment network
 (11 §F8 K1).
 
-> ⚠️ **Never deployed to production.** It exists solely for `docker-compose.e2e.yml`.
+> ⚠️ **Never on mainnet.** The image has two entry points (T172d):
+>
+> | Entry point | Where | Surfaces |
+> |---|---|---|
+> | `dist/index.js` (default `CMD`) | `docker-compose.e2e.yml` only | Steam + TRON + Ethereum + `/__e2e/*` control (below) |
+> | `dist/trialSteam.js` | the trial deployment, overlay `docker-compose.trial.steam-fake.yml` only | **Steam only** — see [Trial Steam simulation](#trial-steam-simulation-t172d) |
+
+## Trial Steam simulation (T172d)
+
+The trial sellers hold no tradable item (a traded or bought item is locked for
+7 days), so every Steam-bound trial scenario stalled. `src/trialSteam.ts` is a
+separate entry point that answers ONLY the backend's Steam calls; TRON and
+Ethereum stay the real services on the real test networks, Steam login and
+profile reads stay real. Operator guide: `Docs/DEPLOY_RUNBOOK.md` §K.9; switch
+with `scripts/trial/steam-fake.sh on|off`.
+
+| | |
+|---|---|
+| Backend surface | `0.0.0.0:5100` — `/health` (`simulated: true`), `/metrics`, `/api/*` (internal key **required**, timing-safe). Every answer carries `X-Skinora-Steam-Simulated: 1`; the backend reads it only with `SteamSidecar:AllowSimulated=true` (otherwise Unavailable + `STEAM_SIMULATED_ANSWER_REFUSED`) |
+| Control | `127.0.0.1:5199` inside the container only; CLI `node dist/steamFakeCli.js` via `docker compose exec` |
+| Not loaded | blockchain routes, payment levers, `/__e2e/*`, `db.ts` / `mssql`, webhook signer, `config.ts` (import-graph test `trialSteam.test.ts`) |
+| Start checks (`src/trial/startupGuard.ts`) | `TRON_NETWORK` nile/shasta; `TRON_USDT_CONTRACT` set and not mainnet (USDC, if set, not mainnet); Ethereum open → `ETHEREUM_NETWORK=sepolia` + non-mainnet contract; no webhook secret / DB password variable or mounted file; internal key only from `/run/secrets/steam_sidecar_internal_key` (≥ 32) |
+| State | `STEAM_FAKE_STATE_DIR` (`/var/lib/skinora-steam-fake`): `state.json` (atomic write; a damaged file stops the start — `STEAM_FAKE_STATE_CORRUPT`), `journal.jsonl` (append-only, never shortened) |
+| Catalog | real market names, `name` prefixed `[TAKLİT] ` (→ `Transactions.ItemName`), float/pattern `assetProperties`; no icon (no measurable CDN path, T172d report) |
+| Commands | `seed` / `add` / `remove`, `visibility` (public / private / unavailable / no-inventory), `hold --ma on/off/unavailable`, `limited on/off/unavailable`, `deliver`, `send-elsewhere`, `reverse [--rotate]`, `sell-on`, `wrong-item`, `state`, `catalog`, `journal`, `reset --confirm`. Every writing command needs `--note` |
 
 ## Why a separate service
 

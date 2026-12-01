@@ -81,6 +81,10 @@ public sealed class HttpSteamTradeHoldClient : ISteamTradeHoldProbe
 
         using (response)
         {
+            // T172d — simulated answer outside the trial overlay → Unavailable.
+            if (SteamSimulatedAnswer.MustRefuse(response, _options, _logger, "trade-hold", steamId64))
+                return SteamTradeHoldProbeResult.Unavailable;
+
             if (!response.IsSuccessStatusCode)
             {
                 // 503 (key missing / Steam upstream) and any other non-2xx →

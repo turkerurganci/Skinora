@@ -74,6 +74,12 @@ public sealed class HttpSteamSidecarInventoryClient
 
         using (response)
         {
+            // T172d — a simulated answer is read only while the trial overlay
+            // allows it; otherwise it is Unavailable before any branch below
+            // (a simulated 422 / 404 must not become Private / NotFound either).
+            if (SteamSimulatedAnswer.MustRefuse(response, _options, _logger, "inventory", steamId))
+                return new SteamSidecarInventoryResult(SteamSidecarStatus.Unavailable, Inventory: null);
+
             if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
             {
                 _logger.LogInformation("Steam inventory for {SteamId} is private", steamId);
@@ -153,6 +159,8 @@ public sealed class HttpSteamSidecarInventoryClient
         try
         {
             using var response = await _http.SendAsync(request, cancellationToken);
+            if (SteamSimulatedAnswer.MustRefuse(response, _options, _logger, "inventory-cache", steamId))
+                return SteamSidecarStatus.Unavailable;
             if (response.IsSuccessStatusCode)
                 return SteamSidecarStatus.Success;
 

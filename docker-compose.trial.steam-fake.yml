@@ -1,0 +1,98 @@
+# =============================================================================
+# Skinora — TRIAL Steam simulation overlay (T172d). Layered OVER the trial:
+#
+#   docker compose -p skinora-trial --env-file .env.trial \
+#     -f docker-compose.yml -f docker-compose.trial.yml \
+#     -f docker-compose.trial.steam-fake.yml [--profile ethereum] [--profile tunnel] …
+#
+# Switch it on/off ONLY with scripts/trial/steam-fake.sh on|off (DEPLOY_RUNBOOK
+# §K.9): the script refuses while a transaction is open and recreates the
+# backend so the two settings below take effect (they are read at start).
+#
+# Owner request 2026-12-01: the trial sellers hold no tradable item (every item
+# from a trade or the market is locked for 7 days), so every Steam-bound
+# scenario stalled. This overlay adds a Steam-ONLY simulation:
+#   * skinora-steam-fake — the sidecar-fake image, its TRIAL entry point
+#     (dist/trialSteam.js): Steam routes only, no TRON / Ethereum code, no
+#     database client, no webhook signer (import-graph test). Own name — NO
+#     alias of the real service (two containers behind one DNS name would mix
+#     real and simulated answers). No port on the host. Control listener on
+#     127.0.0.1:5199 INSIDE the container only (CLI via `exec`).
+#   * the backend's Steam address points at it, and SteamSidecar__AllowSimulated
+#     lets the backend read its answers (every answer carries
+#     X-Skinora-Steam-Simulated: 1; without the setting the backend reads them
+#     as Unavailable and logs STEAM_SIMULATED_ANSWER_REFUSED).
+#   * TRON and Ethereum stay the REAL services on the REAL test networks; Steam
+#     login (OpenID) and profile reads stay real. The real Steam service keeps
+#     running (its Prometheus job and the steam-sidecar-down alarm are untouched).
+#
+# Never on mainnet — three locks: (1) this file renders only with BOTH the
+# trial marker and its own marker (SKINORA_STEAM_FAKE=1, written into
+# .env.trial by hand, never into .env.example); (2) the simulation refuses to
+# start unless TRON_NETWORK is nile/shasta, the TRON USDT contract is set and
+# not mainnet, Ethereum (if open) is sepolia on a non-mainnet contract, and no
+# webhook secret / DB password reaches it; (3) the backend refuses to start
+# with SteamSidecar__AllowSimulated=true on mainnet contracts
+# (STEAM_SIMULATION_ON_MAINNET). The values in (2) are the very .env.trial
+# variables that feed the real payment services.
+#
+# scripts/compose-exposure.test.mjs and scripts/compose-secrets.test.mjs render
+# this combination and fail CI on a published port, a fixed container name, a
+# secret other than steam_sidecar_internal_key, or a render without the markers.
+# =============================================================================
+x-skinora-steam-fake-guard: ${SKINORA_STEAM_FAKE:?SKINORA_STEAM_FAKE is not set - the Steam simulation overlay renders only with SKINORA_STEAM_FAKE=1 in .env.trial (DEPLOY_RUNBOOK K.9; use scripts/trial/steam-fake.sh on)}
+x-skinora-steam-fake-trial-guard: ${SKINORA_TRIAL_STACK:?SKINORA_TRIAL_STACK is not set - the Steam simulation overlay belongs to the trial only (--env-file .env.trial, -f docker-compose.trial.yml)}
+
+services:
+  skinora-steam-fake:
+    build:
+      context: ./sidecar-fake
+      dockerfile: Dockerfile
+    command: ["node", "dist/trialSteam.js"]
+    environment:
+      - NODE_ENV=production
+      # Lock 2 reads the SAME values (and defaults) the real payment services
+      # read in docker-compose.yml — one source, no "the simulation thinks
+      # testnet, the payment service is on mainnet".
+      - TRON_NETWORK=${TRON_NETWORK:-nile}
+      - TRON_USDT_CONTRACT=${TRON_USDT_CONTRACT:-}
+      - TRON_USDC_CONTRACT=${TRON_USDC_CONTRACT:-}
+      - ETHEREUM_SIDECAR_BASE_URL=${ETHEREUM_SIDECAR_BASE_URL:-}
+      - ETHEREUM_NETWORK=${ETHEREUM_NETWORK:-sepolia}
+      - ETHEREUM_USDT_CONTRACT=${ETHEREUM_USDT_CONTRACT:-}
+      - ETHEREUM_USDC_CONTRACT=${ETHEREUM_USDC_CONTRACT:-}
+      - LOKI_URL=${LOKI_URL:-http://skinora-loki:3100}
+      - STEAM_FAKE_STATE_DIR=/var/lib/skinora-steam-fake
+    # State (inventories, holds) and the append-only journal survive a restart.
+    # Kept when the overlay is switched off (the journal is the audit trail).
+    volumes:
+      - skinora-steam-fake-state:/var/lib/skinora-steam-fake
+    # The backend's own internal-key file (T171a) — and nothing else: no
+    # webhook secret, no DB password, no Steam API key (lock 2 refuses the
+    # first two if they ever appear).
+    secrets:
+      - steam_sidecar_internal_key
+    depends_on:
+      skinora-loki:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5100/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - skinora-network
+
+  # Read at start (SteamModule binds the options once): switching needs the
+  # backend recreated — scripts/trial/steam-fake.sh does it. No depends_on on
+  # the simulation: until it answers, the backend's Steam reads are Unavailable
+  # (fail-closed) and Steam-bound steps wait.
+  skinora-backend:
+    environment:
+      - SteamSidecar__BaseUrl=http://skinora-steam-fake:5100
+      - SteamSidecar__AllowSimulated=true
+
+volumes:
+  skinora-steam-fake-state:

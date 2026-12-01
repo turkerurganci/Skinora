@@ -24,10 +24,28 @@ import { fakeAssetId } from './ids.js';
  * nobody may read would invite a test to assert on it.
  */
 
-/** 08 §2.3 three-valued readability. */
-export type InventoryVisibility = 'PUBLIC' | 'PRIVATE' | 'UNAVAILABLE';
+/**
+ * 08 §2.3 readability. T172d added `NO_INVENTORY` — the real service's 404
+ * branch (Steam 401: the account has no CS2 inventory), which the backend
+ * reads as `InventoryNotFound` only when the body says so.
+ */
+export type InventoryVisibility = 'PUBLIC' | 'PRIVATE' | 'UNAVAILABLE' | 'NO_INVENTORY';
 
-const VISIBILITIES: readonly InventoryVisibility[] = ['PUBLIC', 'PRIVATE', 'UNAVAILABLE'];
+const VISIBILITIES: readonly InventoryVisibility[] = [
+  'PUBLIC',
+  'PRIVATE',
+  'UNAVAILABLE',
+  'NO_INVENTORY',
+];
+
+/** T172d — one float / pattern entry, the real service's `AssetProperty` shape. */
+export interface FakeAssetProperty {
+  propertyId: number;
+  name: string;
+  intValue?: string;
+  floatValue?: string;
+  stringValue?: string;
+}
 
 /** One inventory item in the wire shape the backend parses (07 §6.1). */
 export interface FakeInventoryItem {
@@ -41,6 +59,8 @@ export interface FakeInventoryItem {
   iconUrl: string;
   tradable: boolean;
   marketable: boolean;
+  /** T172d — optional; absent means "not reported", as on the real service. */
+  assetProperties?: FakeAssetProperty[];
 }
 
 /**
@@ -89,6 +109,7 @@ const ITEM_FIELDS: readonly (keyof FakeInventoryItem)[] = [
   'iconUrl',
   'tradable',
   'marketable',
+  'assetProperties',
 ];
 
 /** What a test may send per item: a catalog name, explicit fields, or both. */
@@ -148,7 +169,9 @@ const limitedAccounts = new Map<string, LimitedAccountState>();
 export class InventoryControlError extends Error {}
 
 function copyItem(item: FakeInventoryItem): FakeInventoryItem {
-  return { ...item };
+  const copy = { ...item };
+  if (item.assetProperties) copy.assetProperties = item.assetProperties.map((p) => ({ ...p }));
+  return copy;
 }
 
 function copyEntry(entry: InventoryEntry): InventoryEntry {
@@ -286,6 +309,7 @@ export function simulateTrade(
   fromSteamId: string,
   toSteamId: string,
   assetId: string,
+  opts: { newAssetId?: string } = {},
 ): TradeResult {
   if (!fromSteamId || !toSteamId || !assetId) {
     return { ok: false, error: 'fromSteamId, toSteamId and assetId are required' };
@@ -300,13 +324,21 @@ export function simulateTrade(
     return { ok: false, error: `${fromSteamId} does not hold asset ${assetId}` };
   }
 
+  // T172d — an explicit id is how the trial `reverse` command returns an item
+  // to the seller under its ORIGINAL asset id (the settlement check's reversal
+  // signature). It must not collide with anything the receiver already holds.
+  const to = inventories.get(toSteamId) ?? DEFAULT_ENTRY;
+  const newAssetId =
+    opts.newAssetId ?? fakeAssetId(`trade:${fromSteamId}->${toSteamId}:${assetId}`);
+  if (opts.newAssetId !== undefined && to.items.some((it) => it.assetId === opts.newAssetId)) {
+    return { ok: false, error: `${toSteamId} already holds asset ${opts.newAssetId}` };
+  }
+
   const moved = copyItem(from.items[index]);
   const remaining = from.items.filter((_, i) => i !== index);
   inventories.set(fromSteamId, { visibility: from.visibility, items: remaining });
 
-  const newAssetId = fakeAssetId(`trade:${fromSteamId}->${toSteamId}:${assetId}`);
   const arrived: FakeInventoryItem = { ...moved, assetId: newAssetId };
-  const to = inventories.get(toSteamId) ?? DEFAULT_ENTRY;
   const toItems = to.items.filter((it) => it.assetId !== newAssetId).map(copyItem);
   toItems.push(arrived);
   inventories.set(toSteamId, { visibility: to.visibility, items: toItems });
@@ -369,6 +401,74 @@ export function resetSteamState(): void {
   limitedAccounts.clear();
 }
 
+/** T172d — the whole driven state as plain JSON (the trial mode persists it). */
+export interface SteamStateSnapshot {
+  inventories: Record<string, InventoryEntry>;
+  tradeHolds: Record<string, TradeHoldState>;
+  limitedAccounts: Record<string, LimitedAccountState>;
+}
+
+export function exportSteamState(): SteamStateSnapshot {
+  const out: SteamStateSnapshot = { inventories: {}, tradeHolds: {}, limitedAccounts: {} };
+  for (const [id, entry] of inventories) out.inventories[id] = copyEntry(entry);
+  for (const [id, hold] of tradeHolds) out.tradeHolds[id] = { ...hold };
+  for (const [id, limited] of limitedAccounts) out.limitedAccounts[id] = { ...limited };
+  return out;
+}
+
+/**
+ * T172d — replace the whole state with a snapshot. Every entry goes through the
+ * same validation as the control surface (resolveItem, parseVisibility, the
+ * trade-hold / limited setters), so a hand-edited or damaged state file is
+ * refused instead of loaded half-way. On a failure nothing is replaced.
+ */
+export function importSteamState(snapshot: unknown): void {
+  if (snapshot === null || typeof snapshot !== 'object') {
+    throw new InventoryControlError('state snapshot must be an object');
+  }
+  const s = snapshot as Partial<Record<keyof SteamStateSnapshot, unknown>>;
+  const nextInventories = new Map<string, InventoryEntry>();
+  const nextHolds = new Map<string, TradeHoldState>();
+  const nextLimited = new Map<string, LimitedAccountState>();
+  const asRecord = (value: unknown, name: string): Record<string, unknown> => {
+    if (value === undefined) return {};
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new InventoryControlError(`state.${name} must be an object`);
+    }
+    return value as Record<string, unknown>;
+  };
+  for (const [id, raw] of Object.entries(asRecord(s.inventories, 'inventories'))) {
+    const entry = raw as { visibility?: unknown; items?: unknown };
+    if (!Array.isArray(entry?.items)) {
+      throw new InventoryControlError(`state.inventories.${id}.items must be an array`);
+    }
+    const items = (entry.items as InventoryItemSpec[]).map(resolveItem);
+    nextInventories.set(id, { visibility: parseVisibility(entry.visibility), items });
+  }
+  for (const [id, raw] of Object.entries(asRecord(s.tradeHolds, 'tradeHolds'))) {
+    const hold = raw as Partial<TradeHoldState>;
+    if (typeof hold?.active !== 'boolean') {
+      throw new InventoryControlError(`state.tradeHolds.${id}.active must be a boolean`);
+    }
+    const seconds = hold.escrowEndDurationSeconds;
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
+      throw new InventoryControlError(`state.tradeHolds.${id} has a bad duration`);
+    }
+    nextHolds.set(id, { active: hold.active, escrowEndDurationSeconds: seconds });
+  }
+  for (const [id, raw] of Object.entries(asRecord(s.limitedAccounts, 'limitedAccounts'))) {
+    const limited = (raw as Partial<LimitedAccountState>)?.limited;
+    if (typeof limited !== 'boolean') {
+      throw new InventoryControlError(`state.limitedAccounts.${id}.limited must be a boolean`);
+    }
+    nextLimited.set(id, { limited });
+  }
+  resetSteamState();
+  for (const [id, entry] of nextInventories) inventories.set(id, entry);
+  for (const [id, hold] of nextHolds) tradeHolds.set(id, hold);
+  for (const [id, limited] of nextLimited) limitedAccounts.set(id, limited);
+}
+
 export interface InventoryHttpResponse {
   status: number;
   body: Record<string, unknown>;
@@ -402,6 +502,17 @@ export function inventoryResponse(steamId: string): InventoryHttpResponse {
           visibility: entry.visibility,
           code: 'STEAM_UNAVAILABLE',
           error: `Steam inventory for ${steamId} is temporarily unavailable`,
+        },
+      };
+    case 'NO_INVENTORY':
+      // T172d — byte for byte the real service's 404 branch
+      // (sidecar-steam/contracts/inventory/no-inventory.response.json).
+      return {
+        status: 404,
+        body: {
+          visibility: entry.visibility,
+          code: 'INVENTORY_NOT_FOUND',
+          error: `Steam account ${steamId} has no CS2 inventory`,
         },
       };
     default:

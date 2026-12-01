@@ -183,6 +183,11 @@ jobs:
               - 'e2e/src/config.ts'
               - '.env.example'
               - '.github/workflows/**'
+              # T172d — the trial Steam simulation overlay (compose-exposure /
+              # compose-secrets render it) and the start check whose forbidden
+              # variable list compose-secrets reads.
+              - 'docker-compose.trial.steam-fake.yml'
+              - 'sidecar-fake/src/trial/startupGuard.ts'
 
       # Build a matrix JSON for docker-build-check. Empty array when no
       # image context changed — the docker job then skips entirely

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.51** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-11-29 — T172c: payout satırının göndereni gönderimde ağın sıcak cüzdanı (mutabakat onu sıcak cüzdan çıkışı sayar). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.52** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-01 — T172d: deneme yayını Steam taklidi (§2.3 notu, §9 ortam satırı; taklit başlığı + AllowSimulated kilidi). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -247,6 +247,8 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 **Sağlık izleme.** Sidecar'ın `/health` ucu Web API'yi yokluyordu; bu kontrol Community host'una bağlı olduğu için ikinci bir kontrol eklendi (`steam-community`). Ek istek harcamaz — zaten yapılan çağrıların sonuçlarını sayar, üst üste 3 başarısızlıkta arıza bildirir ve 5 dakika sessizlikten sonra sağlıklıya döner. Bu olmadan community-only bir kesintide kapılar reddederken timeout'lar donmazdı (02 §3.3).
 
 ### 2.3 Steam Envanter Okuma
+
+> **Deneme yayını taklidi (T172d, yalnız deneme yayını — mainnet'te asla).** Deneme yayınında Steam servisinin yerine isteğe bağlı bir taklit (`sidecar-fake`, giriş noktası `trialSteam`; DEPLOY_RUNBOOK §K.9) konabilir. Bu bölümdeki ve §2.2/§2.2a'daki sözleşmeyi aynen cevaplar (envanter + `?refresh` doğrulaması, önbellek silme, trade-hold — `accessToken` zorunlu, 503 kolu —, limited — 503 kolu —, `NO_INVENTORY` 404 gerçek servisin örnek gövdesiyle birebir, `contracts.test.ts`) ve her cevaba `X-Skinora-Steam-Simulated: 1` başlığını koyar. Backend bu başlıklı cevabı yalnız `SteamSidecar:AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu yazılır — taklit gerçek servisin adresine bağlansa bile teslimat/mutabakat kararı taklit cevaba dayanmaz. Ayar açıkken TRON (ve açıksa Ethereum) USDT sözleşmesi boş ya da mainnet, ya da USDC sözleşmesi dolu ve mainnet ise backend açılmaz (`STEAM_SIMULATION_ON_MAINNET`); boş USDC iki ağda da bilinçli olarak kabul edilir (DEPLOY_RUNBOOK §K.9 notu). Taklit eşya adları `[TAKLİT] ` önekiyle gelir (`Transactions.ItemName`).
 
 **Endpoint:** `https://steamcommunity.com/inventory/{steamId}/730/2`
 
@@ -1611,6 +1613,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 | Blockchain testnet | Nile faucet'ten test TRX ve test token alınır — gerçek para riski yok (Shasta opsiyonel). Ethereum için Sepolia (F8 hedefi). Test ETH, hesap ya da mainnet bakiyesi istemeyen musluklardan alınır: **QuickNode musluğu** (`faucet.quicknode.com/ethereum/sepolia`, 12 saatte bir) ve **pk910 PoW musluğu** (`sepolia-faucet.pk910.de`, tarayıcıda iş yaparak 0,05–2,5 ETH) (öneriyle kaydedildi — ⚠). Yedek musluklar: Alchemy (24 saatte 0,1 ETH, mainnet'te en az 0,001 ETH ister), Chainlink (0,5 ETH, cüzdan bağlantısı ister). Test token: §3.7.1 "Token" satırı (T142) |
 | Steam sandbox | Test Steam hesapları — düşük değerli veya test item'larıyla çalışılır |
 | E2E sahte servis (T107; Ethereum T155) | `docker-compose.e2e.yml` gerçek servislerin yerine tek `sidecar-fake` konteyneri koşturur: Steam 5100, TRON 5200, Ethereum 5300. TRON ve Ethereum aynı sözleşme yollarını kendi ağlarının biçimiyle cevaplar (TRON base58 adres ve 64-hex hash; Ethereum EIP-55 adres, `0x` hash, `finalized: true` kesinleşme, wei dizeleriyle ücret tahmini) ve gerçek servisin reddettiğini reddeder: başka ağı adlandıran istek, başka ağın adres/hash biçimi, başka ağın token kontratı. Ödeme webhook'larını depozitin ağının sırrıyla imzalar; her çağrıyı ağıyla günlüğe yazar. Üretime hiç çıkmaz (`sidecar-fake/README.md`). |
+| Deneme yayını Steam taklidi (T172d) | Aynı imajın ayrı giriş noktası (`dist/trialSteam.js`), yalnız deneme yayınında üçüncü overlay `docker-compose.trial.steam-fake.yml` ile: **yalnız Steam yüzeyi** (TRON/Ethereum gerçek servislerde, gerçek test ağlarında; Steam girişi ve profil okuması gerçek). Ayrı ad `skinora-steam-fake:5100`, host portu yok; kontrol ucu konteyner içinde `127.0.0.1:5199` (CLI `scripts/trial/steam-fake.sh`). İç anahtar backend'in `steam_sidecar_internal_key` dosyasından; webhook sırrı / DB parolası verilirse ve test ağı dışında açılmaz. Her cevap `X-Skinora-Steam-Simulated: 1` → backend yalnız `SteamSidecar:AllowSimulated=true` iken okur (§2.3 notu). Mainnet'te asla (DEPLOY_RUNBOOK §K.9). |
 
 ---
 

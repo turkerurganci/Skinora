@@ -29,6 +29,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = join(ROOT, "docker-compose.yml");
 const OVERRIDE = join(ROOT, "docker-compose.override.yml");
 const TRIAL = join(ROOT, "docker-compose.trial.yml");
+const STEAM_FAKE = join(ROOT, "docker-compose.trial.steam-fake.yml");
 
 /** Services of the trial that may publish a (loopback) port — operator access only. */
 const TRIAL_OPERATOR_PORTS = {
@@ -285,6 +286,106 @@ describe("compose port exposure (T161)", { skip: !HAS_DOCKER && "docker compose 
       assert.equal(
         resolve(model.secrets.grafana_admin_password.file),
         join(ROOT, "secrets", "trial", "grafana_admin_password.txt"),
+      );
+    });
+
+    test("T172d: without the simulation overlay the backend reads the real Steam service and allows no simulation", () => {
+      const be = model.services["skinora-backend"].environment;
+      assert.equal(be.SteamSidecar__BaseUrl, "http://skinora-steam-sidecar:5100");
+      assert.equal(be.SteamSidecar__AllowSimulated, undefined);
+      assert.equal(model.services["skinora-steam-fake"], undefined);
+    });
+  });
+
+  // T172d — the trial Steam simulation overlay (DEPLOY_RUNBOOK §K.9): a fourth
+  // combination, BASE + TRIAL + STEAM_FAKE.
+  describe("trial + Steam simulation overlay (T172d)", () => {
+    let model;
+    let steamFakeEnv;
+    before(() => {
+      steamFakeEnv = join(workDir, "steam-fake.env");
+      copyFileSync(stubEnv, steamFakeEnv);
+      appendFileSync(steamFakeEnv, "\nSKINORA_STEAM_FAKE=1\n");
+      model = render([BASE, TRIAL, STEAM_FAKE], { envFile: steamFakeEnv, profiles: ["ethereum", "tunnel"] });
+    });
+
+    test("adds no published port and no fixed container name", () => {
+      const rows = published(model);
+      assertAllLoopback(rows);
+      assert.deepEqual(Object.fromEntries(rows.map((r) => [r.service, r.target])), TRIAL_OPERATOR_PORTS);
+      const fake = model.services["skinora-steam-fake"];
+      assert.ok(fake, "skinora-steam-fake missing");
+      assert.equal(fake.ports, undefined);
+      for (const [name, def] of Object.entries(model.services)) {
+        assert.equal(def.container_name, undefined, `${name} keeps a fixed container_name`);
+      }
+    });
+
+    test("the simulation runs the trial entry point under its own name — never an alias of the real service", () => {
+      const fake = model.services["skinora-steam-fake"];
+      assert.deepEqual(fake.command, ["node", "dist/trialSteam.js"]);
+      assert.equal(fake.environment.NODE_ENV, "production");
+      const aliases = Object.values(fake.networks ?? {}).flatMap((n) => n?.aliases ?? []);
+      assert.ok(!aliases.includes("skinora-steam-sidecar"), "the simulation must not answer under the real name");
+      // The real Steam service stays up (its Prometheus job / steam-sidecar-down alarm keep working).
+      assert.ok(model.services["skinora-steam-sidecar"], "the real Steam service must stay in the stack");
+      const volume = fake.volumes.find((v) => v.target === "/var/lib/skinora-steam-fake");
+      assert.equal(volume?.type, "volume", "state + journal live on a named volume");
+      assert.equal(fake.environment.STEAM_FAKE_STATE_DIR, "/var/lib/skinora-steam-fake");
+    });
+
+    test("points the backend at the simulation and allows it — TRON / Ethereum addresses unchanged", () => {
+      const be = model.services["skinora-backend"].environment;
+      const plain = render([BASE, TRIAL], { profiles: ["ethereum", "tunnel"] }).services["skinora-backend"].environment;
+      assert.equal(be.SteamSidecar__BaseUrl, "http://skinora-steam-fake:5100");
+      assert.equal(be.SteamSidecar__AllowSimulated, "true");
+      for (const key of ["BlockchainSidecar__BaseUrl", "EthereumSidecar__BaseUrl", "StablecoinContracts__Usdt", "EthereumStablecoinContracts__Usdt"]) {
+        assert.equal(be[key], plain[key], `${key} must not change with the simulation`);
+      }
+    });
+
+    test("its start check reads the same network / contract values as the real payment services", () => {
+      const fake = model.services["skinora-steam-fake"].environment;
+      const tron = model.services["skinora-blockchain-sidecar"].environment;
+      const eth = model.services["skinora-ethereum-sidecar"].environment;
+      const be = model.services["skinora-backend"].environment;
+      assert.equal(fake.TRON_NETWORK, tron.TRON_NETWORK);
+      assert.equal(fake.ETHEREUM_NETWORK, eth.ETHEREUM_NETWORK);
+      assert.equal(fake.TRON_USDT_CONTRACT, be.StablecoinContracts__Usdt);
+      assert.equal(fake.TRON_USDC_CONTRACT, be.StablecoinContracts__Usdc);
+      assert.equal(fake.ETHEREUM_SIDECAR_BASE_URL, be.EthereumSidecar__BaseUrl);
+      assert.equal(fake.ETHEREUM_USDT_CONTRACT, be.EthereumStablecoinContracts__Usdt);
+    });
+
+    test("refuses to render without its own marker (SKINORA_STEAM_FAKE), which .env.example never carries", () => {
+      assert.doesNotMatch(readFileSync(join(ROOT, ".env.example"), "utf8"), /SKINORA_STEAM_FAKE/);
+      assert.throws(
+        () => render([BASE, TRIAL, STEAM_FAKE], { profiles: ["ethereum"] }),
+        (err) => /SKINORA_STEAM_FAKE/.test(String(err.stderr)),
+      );
+    });
+
+    // S4-4 (T172d bağımsız kontrol): Compose interpolation has no equality test,
+    // so the file itself refuses only an unset or EMPTY marker; "exactly =1" is
+    // the switch script's check (steam-fake.sh `^SKINORA_STEAM_FAKE=1$`), and
+    // locks 2 and 3 do not depend on this marker at all.
+    test("refuses to render with an empty marker (SKINORA_STEAM_FAKE=)", () => {
+      const emptyMarker = join(workDir, "steam-fake-empty.env");
+      copyFileSync(stubEnv, emptyMarker);
+      appendFileSync(emptyMarker, "\nSKINORA_STEAM_FAKE=\n");
+      assert.throws(
+        () => render([BASE, TRIAL, STEAM_FAKE], { envFile: emptyMarker, profiles: ["ethereum"] }),
+        (err) => /SKINORA_STEAM_FAKE/.test(String(err.stderr)),
+      );
+    });
+
+    test("cannot be used without the trial (no trial marker → no render)", () => {
+      const devLike = join(workDir, "dev-steam-fake.env");
+      copyFileSync(join(ROOT, ".env.example"), devLike);
+      appendFileSync(devLike, "\nSKINORA_STEAM_FAKE=1\n");
+      assert.throws(
+        () => render([BASE, OVERRIDE, STEAM_FAKE], { envFile: devLike }),
+        (err) => /SKINORA_TRIAL_STACK/.test(String(err.stderr)),
       );
     });
   });

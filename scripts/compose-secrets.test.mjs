@@ -33,6 +33,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = join(ROOT, "docker-compose.yml");
 const TRIAL = join(ROOT, "docker-compose.trial.yml");
 const E2E = join(ROOT, "docker-compose.e2e.yml");
+const STEAM_FAKE = join(ROOT, "docker-compose.trial.steam-fake.yml");
 
 const HAS_DOCKER = spawnSync("docker", ["compose", "version"], { encoding: "utf8" }).status === 0;
 if (!HAS_DOCKER && process.env.CI) {
@@ -445,6 +446,47 @@ describe("compose secret map (T171a)", { skip: !HAS_DOCKER && "docker compose no
       const hb = model.services["skinora-heartbeat"].environment;
       assert.equal(hb.HEARTBEAT_URL_FILE, "/run/secrets/heartbeat_url");
       assert.equal(hb.HEARTBEAT_URL, undefined);
+    });
+  });
+
+  // T172d — the trial Steam simulation overlay (DEPLOY_RUNBOOK §K.9).
+  describe("trial + Steam simulation overlay (T172d)", () => {
+    let model;
+    before(() => {
+      const env = join(workDir, "steam-fake.env");
+      copyFileSync(stubEnv, env);
+      appendFileSync(env, "\nSKINORA_STEAM_FAKE=1\n");
+      model = render([BASE, TRIAL, STEAM_FAKE], { envFile: env, profiles: ["ethereum", "tunnel"] });
+    });
+
+    test("the simulation mounts ONLY the backend's Steam internal key — no DB password, webhook secret or Steam key", () => {
+      assert.deepEqual(secretMap(model), {
+        ...EXPECTED,
+        ...EXPECTED_TRIAL_EXTRA,
+        "skinora-steam-fake": ["steam_sidecar_internal_key"],
+      });
+      assertNoSecretInEnvironment(model);
+      assertDefaultTargets(model);
+      assertNoPasswordInValues(model);
+    });
+
+    test("every secret still comes from secrets/trial/", () => {
+      const trialDir = join(ROOT, "secrets", "trial") + sep;
+      for (const [name, def] of Object.entries(model.secrets)) {
+        assert.ok(resolve(def.file).startsWith(trialDir), `${name} must come from secrets/trial/, got ${def.file}`);
+      }
+    });
+
+    test("receives no variable its start check refuses, and reads the key at the path it is mounted at", () => {
+      const env = model.services["skinora-steam-fake"].environment;
+      const guard = readFileSync(join(ROOT, "sidecar-fake/src/trial/startupGuard.ts"), "utf8");
+      const block = guard.match(/FORBIDDEN_ENV: readonly string\[\] = \[([^\]]*)\]/)?.[1] ?? "";
+      const forbidden = [...block.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+      assert.ok(forbidden.includes("DB_PASSWORD") && forbidden.includes("BLOCKCHAIN_WEBHOOK_SECRET"));
+      for (const name of forbidden) assert.equal(env[name], undefined, `${name} reaches the simulation`);
+      const keyPath = guard.match(/DEFAULT_INTERNAL_KEY_PATH = '([^']+)'/)?.[1];
+      assert.equal(keyPath, "/run/secrets/steam_sidecar_internal_key");
+      assert.ok(sidecarPaths("sidecar-steam").includes(keyPath), "same file the real Steam service reads");
     });
   });
 

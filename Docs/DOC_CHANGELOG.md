@@ -59,6 +59,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-01 (**T172d — deneme yayınında Steam taklidi (v3.43, ⚠ PARA; sahip kararları 2026-12-01, modal):** §8.2'ye paragraf: üçüncü overlay `docker-compose.trial.steam-fake.yml` (yalnız deneme yayını, `scripts/trial/steam-fake.sh on|off`, açık işlem yokken), `sidecar-fake` ayrı giriş noktası `trialSteam` — yalnız Steam yüzeyi (TRON/Ethereum gerçek, Steam girişi/profil gerçek), ayrı ağ adı `skinora-steam-fake:5100` (takma ad yok), konteyner içi `127.0.0.1:5199` kontrol ucu, üç kilit (compose işaretleri, taklidin test ağı açılış kontrolü, backend `SteamSidecar:AllowSimulated` başlık kilidi + `STEAM_SIMULATION_ON_MAINNET`), açıkken `STEAM_SIMULATION_ACTIVE` + `skinora_backend_steam_simulated` (alarm yok).)
+
 2026-11-29 (**T172c — satıcı ödemesi sıcak cüzdan mutabakatına girer (v3.42, ⚠ PARA; proje sahibi kararı 2026-11-29, modal):** §3.3 "Reconciliation kapsamı" satırına sıcak cüzdan beklenen bakiye formülü; gönderim işi `SELLER_PAYOUT`'a her denemede imzadan önce ağın sıcak cüzdanını kanonik yazar; göndereni boş `CONFIRMED` ödeme (T172c öncesi ya da sıcak cüzdan adresi tanımsızken gönderilmiş) yalnız kendi ağının sıcak cüzdan çıkışı; göndereni boş iade sıcak cüzdana yazılmaz. Kaynak: T172 prova planı tur 10 doğrulaması.)
 
 2026-10-24 (**T171b — üçüncü taraf kimlik bilgileri Docker secret (v3.41, ⚠ GÜVENLİK; proje sahibi kararı 2026-10-24):** §3.5 Production satırı: veritabanı/Redis parolası, Grafana yönetici parolası, Steam/TronGrid anahtarları ve Ethereum RPC URL'leri Docker secret dosyası, yalnız kullanan servise; bağlantı dizeleri parolasız; SQL Server/Grafana imajın `*_FILE` desteği + fail-closed betik, Redis giriş betiği; env'de sır kalmadı. Secret envanterinde "DB connection string — Key Vault" satırı gerçeğe çekildi (DB/Redis parolası, Grafana yönetici parolası, sağlayıcı anahtarları satırları).)
@@ -156,6 +158,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-01 (**T172d (v3.52, ⚠ PARA):** §2.3 başına "Deneme yayını taklidi" notu: taklit §2.2/§2.2a/§2.3 sözleşmesini aynen cevaplar (`NO_INVENTORY` 404 gerçek servisin örneğiyle birebir), her cevaba `X-Skinora-Steam-Simulated: 1`; backend bunu yalnız `SteamSidecar:AllowSimulated=true` iken okur (kapalıyken Unavailable + `STEAM_SIMULATED_ANSWER_REFUSED`), ayar mainnet sözleşmeleriyle açılmaz; eşya adları `[TAKLİT] ` önekli. §9 ortam tablosuna "Deneme yayını Steam taklidi" satırı.)
+
 2026-11-29 (**T172c (v3.51, ⚠ PARA):** §3.7.6 "Kaynaklar" satırı: payout satırının `FromAddress`'i gönderimde ağın sıcak cüzdanı (iki ağda), defter mutabakatı onu sıcak cüzdan çıkışı sayar; aynı bölümün admin aracı beklentisi: ödemenin göndereni satırdan, boşsa ağın sıcak cüzdanı. İmza servisi sözleşmesi değişmedi.)
 
 2026-10-24 (**T162 — alan adı (v3.50):** §2.1 Steam OpenID `return_to`/`realm`, §6 Resend gönderen adresi ve üretim alan adı, §7 Telegram webhook URL'si `getskinora.com` (proje sahibi kararı 2026-10-24: `skinora.com` alınamadı; marka Skinora kalır).)
@@ -192,6 +196,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-01 (**T172d — yeni görev (`plan/11_F9.md` v1.34, ⚠ PARA):** T172c'den sonra "T172d: Deneme yayınında Steam taklidi" — kaynak proje sahibi isteği 2026-12-01 (satıcı hesabında takas edilebilir eşya yok, 7 gün kilidi); sahip kararları S1–S8 (backend'de de kilit, overlay + yeniden oluşturma + CLI, alarm yok, A/B hesapları, `[TAKLİT]` öneki, açık işlemde mod değişimi reddi; S5 T172 provası taklitle EK-4 ile); T172 provasının Steam adımlarından önce, T173'ü etkilemez.)
 
 2026-11-29 (**T172c — yeni görev (`plan/11_F9.md` v1.33, ⚠ PARA):** T172b'den sonra "T172c: Satıcı ödemesi sıcak cüzdan mutabakatına girer" — kaynak T172 prova planı tur 10 doğrulaması; T172 provasından ve T173'ten önce (proje sahibi kararı 2026-11-29, modal).)
 
@@ -235,6 +241,8 @@
 2026-08-25 (**`Doc12PreP2PStale`** — doküman v3.0 P2P akışına hizalandı. Bu dosya F7 boyunca hiç güncellenmemiş ve **kaldırılmış** kavramları normatif metin olarak taşımaya devam etmişti: `ITEM_ESCROWED` ×11, `TRADE_OFFER_SENT_TO_SELLER` ×9, `TRADE_OFFER_SENT_TO_BUYER` ×6, platform bot'ları ×13 — buna karşılık `SELLER_CONFIRMED`, `DELIVERY_EXPECTED`, `PAYMENT_WINDOW_OPEN` ve "mutabakat" **sıfır** kez. Diğer dokümanlarda aynı statüler yalnız *"v3.0'da kaldırıldı"* tarihsel notu olarak geçerken burada hâlâ **doğrulama kuralıydı**. Güncellenen bölümler: §1.2 kapsam · §3.5 entegrasyon kapsamı · §4.2–§4.6 VAL matrisleri · §7.1 kanıt örneği · §12.1 state geçiş matrisi · §12.2 özel durumlar · §13.1/§13.3/§13.4/§13.5 ek kontroller. Davranış değişikliği yok — protokol koda ve 02/03/06/07'ye hizalandı; state geçişleri `TransactionStateMachine`'den birebir okundu.)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-01 (**T172d (⚠ PARA):** yeni **§K.9 Steam taklidi** — ne zaman, parçalar, üç kilit tablosu, görünürlük (açılış logu, gösterge, pano; alarm yok), `scripts/trial/steam-fake.sh on|off` (açık işlem 0 önkoşulu, backend yeniden oluşturma, `STEAM_SIMULATION_ACTIVE` kontrolü), CLI komut tablosu (`--note` zorunlu, `--tx` salt okur SELECT), dönüş ve kalıntı listesi (flag, 30 günlük teslim etmeme, askı; temizlik admin ekranından). §K.1 tablosuna satır; §H ve §I'ya "taklit kanıtı kapı sayımına girmez" notu; §F'ye ve §O'ya (satır 14) "gerçek ağda taklit kapalı" kontrolü. Plan taslağındaki "K.7" numarası kullanılamadı (K.7/K.8 doluydu) → K.9.)
 
 2026-11-29 (**T172c (⚠ PARA):** §P.4 para alarmları tablosu `reconciliation-mismatch` satırına not: T172c öncesi sürüm onaylı satıcı ödemelerini sıcak cüzdan çıkışı saymıyordu (gerçek bakiye beklenenden ödeme toplamı kadar az); T172c'li sürümle ilk turda kendiliğinden kapanır, veri düzeltmesi yok.)
 

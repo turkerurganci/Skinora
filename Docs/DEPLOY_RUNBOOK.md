@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-11-29 — T172c: `reconciliation-mismatch` satırına T172c öncesi ödemelerin yanlış sıcak cüzdan uyuşmazlığı notu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-01 — T172d: §K.9 deneme yayınında Steam taklidi (aç/kapa, CLI, üç kilit, kalıntı); §O satır 14 + §F kontrolü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -421,6 +421,8 @@ Aşağıdaki ayarlar **hem** backend SystemSetting **hem** sidecar env olarak ya
 > üç güvenlik kontrolü hata vermeden etkisizdir. **Uç doğrulama:** bir giriş sonrası
 > `UserLoginLogs.IpAddress` proxy'nin IP'si DEĞİL, gerçek istemcinin IP'si olmalı.
 
+> **T172d — Steam taklidi kapalı mı?** Gerçek ağ kurulumunda backend açılış logunda `STEAM_SIMULATION_ACTIVE` satırı **olmamalı** ve `skinora_backend_steam_simulated` **0** olmalı (§O satır 14). Bu ayar mainnet sözleşmeleriyle zaten açılmaz (`STEAM_SIMULATION_ON_MAINNET`); kontrol, overlay'in yanlışlıkla komuta eklenmediğini teyit eder.
+
 > **T166 — üç ek kontrol.**
 > (a) **`_diag` kapalı mı?** `GET /api/v1/_diag/ping` → **404** olmalı (ortam `Development` değilse rota hiç kaydedilmez; 200 dönüyorsa `ASPNETCORE_ENVIRONMENT=Development` kalmış demektir).
 > (b) **Ülke başlığı sahte değer taşıyor mu?** Sunucuya Cloudflare'i atlayarak doğrudan `curl -H "X-Country-Code: US" -H "CF-IPCountry: US" …/api/v1/auth/steam/callback` gönderilen bir isteğin backend'e başlıksız ulaşması gerekir (nginx §B satırı). Ters sınama: yasaklı listesine kendi ülkenizi yazıp Cloudflare üzerinden giriş denemesi `geo_blocked` vermeli.
@@ -684,6 +686,8 @@ Grafana bunun üzerine startup'ı iptal eder. `grafana/grafana:11.3.0` üzerinde
 
 **Kapı bu:** `delivery.inventory_evidence_auto_release_enabled` (bool, seed default **`false`**). Bu ayar `false` iken envanter kanıtına dayalı **otomatik para bırakma açılmaz**.
 
+> **T172d — Steam taklidi bu kapının kanıtı değildir.** Deneme yayınında Steam taklidi (§K.9) açıkken üretilen teslimat kanıtları (`[TAKLİT]` işlemler) kapıyı açma kararında sayılmaz; "ilk N gerçek teslimat" yalnız overlay kapalıyken gerçek Steam takaslarından sayılır.
+
 ### H.1 Neden bir kapı var
 
 T122'nin canlı Steam ölçümü, iki gerçek hesap arasında **trade yapılamadığı** için üç bilinmeyeni kapatamadı (runbook §7):
@@ -753,6 +757,8 @@ Proje sahibi kararı (2026-08-13): manuel spike yerine **ölçüm üretimden gel
 ---
 
 ## I. Launch checklist — mutabakat geri alma kapısı (T129)
+
+> **T172d:** Steam taklidiyle (§K.9 `reverse`) üretilen geri alma imzaları bu kapının gözlem sayımına **girmez** — kapı kararı yalnız gerçek Steam takaslarına dayanır.
 
 ### I.1 Neden ikinci bir kapı var
 
@@ -934,6 +940,7 @@ Servis hiçbir gas miktarını sabit varsaymaz (yönetici kararı, ⚠ PARA; 08 
 | Ortam modu | `.env`'den | **zorlanır**: `ASPNETCORE_ENVIRONMENT=Production`, `NODE_ENV=production` |
 | Grafana parolası | `secrets/grafana_admin_password.txt` | `secrets/trial/grafana_admin_password.txt` — T171b'den beri iki stack'te de **dosya yoksa/boşsa Grafana açılmaz** (`first-boot.sh`, `CREDENTIAL_MISSING`); `admin` geri düşüşü kalktı |
 | Tünel | yok | `skinora-cloudflared` (profil `tunnel`), token'sız açılmaz (§K.5) |
+| Steam taklidi (T172d) | yok | isteğe bağlı üçüncü overlay `docker-compose.trial.steam-fake.yml`, yalnız `scripts/trial/steam-fake.sh on\|off` ile; `.env.trial`'da `SKINORA_STEAM_FAKE=1` ister (§K.9) |
 
 ### K.2 Port politikası (T161 kabul kriteri)
 
@@ -1146,6 +1153,78 @@ Yığın `-p skinora-t161` proje adıyla (geliştirme projesi `escrow`'a dokunma
 - **Durdur (veri kalır):** `$TRIAL down` — tünel profiliyle başlatıldıysa `$TRIAL --profile tunnel down`.
 - **Sil (veritabanı dahil, geri dönüşü yok):** `$TRIAL down -v`. Yalnız `skinora-trial_*` volume'lerini siler. **Öneksiz `docker compose down -v` koşmayın** — geliştirme projesinin volume'lerini siler. Veritabanı yedekleri host klasöründedir (`backups/trial/db`, §N) ve `down -v` ile **silinmez**.
 - Geliştirme stack'i bu komutlardan etkilenmez; iki proje aynı anda çalışabilir (port çakışması yoktur: deneme yayını iç port yayımlamaz, operatör portları 8090/3011/3012).
+
+### K.9 Steam taklidi (T172d) — yalnız deneme yayını, mainnet'te ASLA
+
+> **Ne zaman:** satıcı hesabında takas edilebilir eşya yokken (takastan ya da pazardan gelen eşya 7 gün kilitli) Steam'e bağlı senaryoları (ilan, kabul, hazırlık, teslimat, mutabakat) sınamak için. **Yalnız Steam taklit edilir:** TRON ve Ethereum gerçek servislerde ve gerçek test ağlarında (Nile / Sepolia) kalır; Steam girişi (OpenID) ve profil okuması gerçektir. Sahip kararları 2026-12-01: overlay + backend yeniden oluşturma, sürme CLI ile (admin sayfası yok — backlog `SteamFakeAdminPanel`), alarm yok, A/B hesapları, eşya adları `[TAKLİT]` önekli, açık işlem varken mod değişimi reddedilir.
+
+**Parçalar.** Overlay `docker-compose.trial.steam-fake.yml` iki şey ekler: (1) `skinora-steam-fake` servisi — `sidecar-fake` imajının **ayrı giriş noktası** (`dist/trialSteam.js`; TRON/Ethereum kodu, DB istemcisi, webhook imzacısı yüklenmez); kendi adı var, gerçek servisin takma adını **almaz**, host portu yok; kontrol ucu konteyner içinde `127.0.0.1:5199` (ağdan ulaşılamaz); durum ve günlük `skinora-trial_skinora-steam-fake-state` volume'ünde. (2) Backend'e `SteamSidecar__BaseUrl=http://skinora-steam-fake:5100` ve `SteamSidecar__AllowSimulated=true`. Gerçek Steam servisi ayakta kalır (Prometheus işi ve `steam-sidecar-down` alarmı etkilenmez).
+
+**Üç kilit.**
+
+| # | Kilit | Ne yapar |
+|---|---|---|
+| 1 | Compose | Overlay `SKINORA_TRIAL_STACK` **ve** `SKINORA_STEAM_FAKE` olmadan render olmaz. `SKINORA_STEAM_FAKE=1` yalnız `.env.trial`'a elle yazılır, `.env.example`'a **asla** (CI testi tutar) |
+| 2 | Taklidin açılışı | `TRON_NETWORK` ∉ {nile, shasta}, `TRON_USDT_CONTRACT` boş ya da mainnet, `TRON_USDC_CONTRACT` dolu ve mainnet, Ethereum açıkken `ETHEREUM_NETWORK` ≠ sepolia, Ethereum USDT boş/mainnet ya da `ETHEREUM_USDC_CONTRACT` dolu ve mainnet, webhook sırrı / DB parolası (değişken ya da bağlı dosya), `INTERNAL_KEY` değişkeni, iç anahtar dosyası yok/kısa → **açılmaz** (`STEAM_FAKE_*`, `SHARED_SECRET_*`, `INTERNAL_KEY_*`). Değerler gerçek ödeme servislerini besleyen `.env.trial` değişkenlerinin aynısıdır |
+| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
+
+**Görünürlük.** Açıkken backend her açılışta `STEAM_SIMULATION_ACTIVE` uyarısı yazar ve `skinora_backend_steam_simulated` = 1 olur; Grafana **System Overview** panosunda "Steam taklidi" göstergesi **TAKLİT AÇIK** (turuncu) gösterir. Alarm kuralı **yoktur** (sahip kararı S4). Taklit eşyaların adı `[TAKLİT] ` ile başlar; bu ad `Transactions.ItemName`'e yazılır, ekranda, bildirimlerde ve raporlarda görünür. Taklidin kendi logu `service=skinora-steam-fake` ile Loki'de; açılış satırı `STEAM_FAKE_ACTIVE` (`internalKeySource: "file"`).
+
+**Açma.**
+
+```bash
+# Bir kez: işaret (yalnız .env.trial)
+echo 'SKINORA_STEAM_FAKE=1' >> .env.trial
+# Ethereum / tünel açıksa profiller:
+export STEAM_FAKE_PROFILES="--profile ethereum --profile tunnel"
+scripts/trial/steam-fake.sh on
+#  1) açık işlem sayısı 0 değilse DURUR (CREATED, FLAGGED, ACCEPTED, SELLER_CONFIRMED, PAYMENT_RECEIVED, ITEM_DELIVERED)
+#  2) skinora-steam-fake'i derler ve açar (--wait)
+#  3) backend'i overlay'le yeniden oluşturur (~30 sn kesinti)
+#  4) backend logunda STEAM_SIMULATION_ACTIVE yoksa hata verir (STEAM_SIMULATION_ON_MAINNET olabilir)
+```
+
+**Sürme (CLI).** Her yazan komut `--note "<senaryo>"` ister; not günlükte (`journal.jsonl`, yalnız eklenir, `reset` dahil asla kısalmaz) ve Loki'de görünür. `--tx <işlemId>` verilen komutlarda betik satıcı/alıcı SteamID'sini, `ItemAssetId`, `ItemClassId`, `DeliveredBuyerAssetId` değerlerini **salt okur tek bir SELECT** ile alır (sa parolası DB konteynerinin kendi secret dosyasından; komut satırına girmez); yalnız `[TAKLİT]` işlemlerde çalışır.
+
+| Komut | Etki → backend davranışı |
+|---|---|
+| `scripts/trial/steam-fake.sh catalog` | Katalog anahtarları (`AK47_REDLINE_FT`, `AWP_ASIIMOV_FT`, `M4A1S_HYPER_BEAST_FT`, `GLOCK_WATER_ELEMENTAL_MW`, `USP_CORTEX_FT`, `DEAGLE_BLAZE_FN`) |
+| `… seed <A-steamId> AK47_REDLINE_FT --note S5.1` (`add` ekler, `remove <steamId> --asset <id>` siler) | Satıcı envanteri → ilan sihirbazında `[TAKLİT]` eşya |
+| `… visibility <steamId> public\|private\|unavailable\|no-inventory --note …` | 422 `INVENTORY_PRIVATE` / 503 / 404 `INVENTORY_NOT_FOUND`; mutabakatta Inconclusive |
+| `… hold <steamId> --ma on\|off\|unavailable [--seconds N] --note …` | `off` → kabulde 403 `MOBILE_AUTHENTICATOR_REQUIRED`; `unavailable` → 503 (kapı kapanır) |
+| `… limited <steamId> on\|off\|unavailable --note …` | 403 `STEAM_ACCOUNT_LIMITED`; `unavailable` → kapı kapanır |
+| `… deliver --tx <id> --note S5.5` ("teslim edildi") | Asset satıcıdan alıcıya yeni id ile geçer → `DeliveryPollingJob` (1 dk) `SELLER_ASSET_GONE ∧ INVENTORY_DELTA` kanıtı; §H kapısı kapalıyken para kendiliğinden serbest kalmaz, B "teslim aldım" der |
+| "teslim edilmedi" | Komut yok — envantere dokunulmaz; teslim süresi dolar → iptal + iade (süre kısaltma taklidin işi değil) |
+| `… send-elsewhere --tx <id> --to <steamId> --note …` | Satıcı eşyayı üçüncü kişiye verir → belirsiz kanıt |
+| `… reverse --tx <id> [--rotate] --note …` ("geri alındı") | Eşya alıcıdan satıcıya döner; varsayılan **orijinal `ItemAssetId`** ile → `ReversalSignature`; `--rotate` yeni id → `AmbiguousDeparture`. Mutabakat okumasından (`SettlementVerificationJob`, 5 dk) sonra anlamlı; §I kapısı kapalıyken para hareket etmez, admin'e eskale |
+| `… sell-on --tx <id> --to <steamId> --note …` | Alıcı eşyayı başkasına verir → `AmbiguousDeparture` |
+| `… wrong-item --tx <id> --catalog USP_CORTEX_FT --note …` | Satıcının eşyası gider, alıcıya başka sınıf eşya düşer → yanlış eşya denetimi |
+| `… state [<steamId>]` · `… journal --tail 20` · `… status` | Okuma (günlüğe yazılmaz) |
+| `… reset --confirm --note …` | Bütün taklit durumu silinir; günlük kalır |
+
+**Kapatma (gerçek Steam'e dönüş).**
+
+```bash
+scripts/trial/steam-fake.sh off
+#  1) açık işlem 0 değilse DURUR (gerekirse işlem admin panelinden iptal edilir)
+#  2) backend'i overlay'SİZ yeniden oluşturur, sonra taklidi durdurur (volume ve günlük kalır)
+#  3) backend logunda hâlâ STEAM_SIMULATION_ACTIVE varsa hata verir
+#  4) kalıntıyı listeler: [TAKLİT] işlemlerine katılan hesapların açık flag sayısı,
+#     son 30 günün YAKLAŞIK teslim etmeme sayımı, askı durumu  (ayrıca: scripts/trial/steam-fake.sh residue)
+```
+
+> **Kalıntı listesindeki teslim etmeme sütunu (`NonDeliveryApprox30d`) yaklaşıktır**, askı kuralının sayımı değildir: betik pencereyi `CreatedAt`'ten, iptali `PaymentReceivedAt`'ten sayar; backend'in `NonDeliveryAbuseEvaluator`'ı `CancelledAt` + geçmiş satırındaki önceki durumu kullanır, admin kararıyla ya da karşı taraf yüzünden düşen zaman aşımlarını saymaz. Sütun yalnız "bu hesaba bak" işaretidir; flag/askı kararı admin ekranındaki gerçek kayda göre verilir.
+
+Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**), `/health` Steam bileşeni gerçek servisten sağlıklı. **Kalıntı temizliği admin ekranından yapılır** (AuditLog'lu: flag inceleme, askı kaldırma) — DB'ye elle yazılmaz. Taklit döneminde kapanmış işlemler test ağı geçmişidir, `[TAKLİT]` önekiyle ayrılır, silinmez. Kullanıcıların trade URL'leri ve cüzdanları gerçek kaldığı için dokunulmaz. Durum volume'ü (`skinora-trial_skinora-steam-fake-state`) günlük için saklanır; istenirse önce `reset --confirm`.
+
+**Notlar.**
+- Taklit kanıtı §H "ilk N gerçek teslimat" sayımına ve §I geri alma gözlemine **girmez**; o sayımlar yalnız overlay kapalıyken yapılan gerçek Steam teslimatlarıyla tutulur.
+- Overlay yalnız deneme yayınına aittir; gerçek ağ kurulumunda (§O satır 14) `SteamSidecar__AllowSimulated` **yoktur**.
+- T172d birleşmesi imajları değiştirir: T172 provasında P12 (imajlar birleşme commit'inden yeni) yeniden yapılır; taklitli koşu kilitli prova planına ek (EK-4) ister.
+- Taklit eşyaların ikonu yoktur (ölçülebilir CDN yolu bulunamadı, T172d raporu); ekranda resimsiz görünür.
+- **Boş USDC iki ağda da kabul edilir (bilinçli).** Kilit 2 ve 3 USDT için "boş = mainnet" sayar ve reddeder; USDC için yalnız **dolu ve mainnet** değeri reddeder. Bu kural TRON'da (Nile'da USDC yok, `TRON_USDC_CONTRACT` boş kalabilir) **ve Ethereum'da** (`ETHEREUM_USDC_CONTRACT`) aynıdır. Boş USDC'de backend mainnet USDC adresine düşer (`StablecoinContractOptions.Fallback`), ama ödeme servisleri test ağındadır (kilit 2 ağ adını ister) — o adres orada gerçek para taşımaz. USDC ile denenecekse test ağı kopyasının adresi yazılır.
+- **Kilit 2 düğüm adresini (`TRON_FULL_NODE_URL` / `TRON_SOLIDITY_URL`) denetlemez (bilinçli).** Gerçek TRON servisi `TRON_NETWORK=nile` iken bile bu değişkenle başka bir düğüme bağlanabilir. Para koruması sözleşme kuralındadır: USDT mainnet-dışı olmak zorunda olduğundan mainnet düğümünde bile izlenen token gerçek USDT değildir. Ana makine adına bakan bir liste her sağlayıcıyı tanıyamaz, yanlış güven verirdi. Açmadan önce `.env.trial`'da düğüm adresinin Nile olduğuna gözle bakın (`.env.example`: `https://nile.trongrid.io`).
+- **Compose işareti (kilit 1) yalnız tanımsız ya da boş `SKINORA_STEAM_FAKE`'i reddeder**; Compose ara değer yerleştirmesi eşitlik denetleyemez. "Tam olarak `=1`" kuralını aç/kapa betiği uygular (`^SKINORA_STEAM_FAKE=1$`); kilit 2 ve 3 bu işarete hiç bakmaz. Overlay'i betik dışında elle vermeyin.
 
 ---
 
@@ -1761,6 +1840,7 @@ Gerçek ağ kurulumunda (T171) ve deneme yayınında (§K) bu liste satır satı
 | 12b | Üçüncü taraf kimlik bilgileri dosyadan (T171b) | Backend `Third-party credentials loaded … environment path closed`; DB/Redis parolası `file`; Redis/Steam/TRON/Ethereum açılış satırlarında kaynak `file`; `docker inspect`'te parola **0** kez; `.env`'de kalıntı yok | §L.9 "Üçüncü taraf kimlik bilgileri" adım 1–6 |
 | 12a | Ortak sırlar dosyadan (T171a) | Backend açılış satırı `environment path closed`; zorunlu dört sır `file`; `.env`'de kalıntı yok | §L.9 adım 3–5; sidecar'larda `internalKeySource` / `webhookSecretSource` = `file` |
 | 13 | Yaptırım listesi yüklendi | OFAC SDN "Digital Currency Address – TRX / ETH / USDT" adresleri **API ile** girildi (ekran yok — sahip kararı 2026-10-23) | §O.1: `GET /api/v1/admin/sanctions/addresses?source=OFAC` ile hem `TRON` hem `ETHEREUM` satırları görünmeli |
+| 14 | Steam taklidi kapalı (T172d, ⚠ PARA) | Gerçek ağda `SteamSidecar__AllowSimulated` **yok**, `skinora_backend_steam_simulated` = **0**, backend logunda `STEAM_SIMULATION_ACTIVE` yok, `docker-compose.trial.steam-fake.yml` komutta yok | `docker compose … exec skinora-backend printenv SteamSidecar__AllowSimulated` boş; System Overview "Steam taklidi" **KAPALI** (§K.9) |
 
 ### O.1 Yaptırım listesi yordamı (öneriyle kaydedildi — ⚠)
 - **Kaynak:** OFAC SDN listesi (resmî, ücretsiz: sanctionslist.ofac.treas.gov) — "Digital Currency Address – TRX", "– ETH", "– USDT" alanları.

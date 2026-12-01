@@ -17,7 +17,8 @@
   "dependencies": {
     "express": "^4.21.0",
     "mssql": "^11.0.1",
-    "pino": "^9.5.0"
+    "pino": "^9.5.0",
+    "pino-loki": "^2.6.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
