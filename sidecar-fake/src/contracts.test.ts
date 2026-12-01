@@ -6,6 +6,7 @@ import type { AddressInfo } from 'net';
 import { buildApp, type Surface } from './app.js';
 import type { DepositPaymentAddress } from './db.js';
 import { weiToUsdtCentsCeil } from './feeMath.js';
+import { inventoryResponse } from './inventoryStore.js';
 import { ETHEREUM, TRON, type NetworkProfile } from './networks.js';
 import {
   lateDetectedEnvelope,
@@ -279,3 +280,25 @@ describe.skipIf(!existsSync(ethStatusDir))(
     });
   },
 );
+
+// T172d — the Steam surface's NO_INVENTORY 404, held against the real service's
+// example (the backend's HttpSteamSidecarInventoryClient tests replay the same
+// file). The trial simulation serves it through the same inventoryResponse().
+describe('STEAM — sidecar-steam/contracts/inventory/no-inventory.response.json', () => {
+  it('answers byte for byte what the real service answers', async () => {
+    const example = readJson(
+      path.join(ROOT, 'sidecar-steam', 'contracts', 'inventory', 'no-inventory.response.json'),
+    );
+    const steamId = String((example.body as { error: string }).error.match(/\d{17}/)?.[0]);
+    const seeded = await post('TRON', '/__e2e/steam/inventory', {
+      steamId,
+      visibility: 'NO_INVENTORY',
+    });
+    expect(seeded.status).toBe(200);
+    const res = await fetch(`${base.TRON}/api/inventory/${steamId}`);
+    expect(res.status).toBe(example.status);
+    expect(await res.json()).toEqual(example.body);
+    expect(inventoryResponse(steamId)).toEqual({ status: example.status, body: example.body });
+    await post('TRON', '/__e2e/steam/reset', {});
+  });
+});

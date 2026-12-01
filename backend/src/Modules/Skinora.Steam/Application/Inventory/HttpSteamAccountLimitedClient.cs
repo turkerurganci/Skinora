@@ -80,6 +80,10 @@ public sealed class HttpSteamAccountLimitedClient : ISteamAccountLimitedProbe
 
         using (response)
         {
+            // T172d — simulated answer outside the trial overlay → Unavailable.
+            if (SteamSimulatedAnswer.MustRefuse(response, _options, _logger, "account-limited", steamId64))
+                return SteamAccountLimitedProbeResult.Unavailable;
+
             if (!response.IsSuccessStatusCode)
             {
                 // 503 STEAM_PROFILE_UNREADABLE (the sidecar's own fail-closed

@@ -58,6 +58,12 @@ var sharedSecretReport = SharedSecretFiles.Apply(builder.Configuration, builder.
 // (ThirdPartyCredentialFiles; DEFERRED_BACKLOG ThirdPartyCredentialsInPlainEnv).
 var credentialReport = ThirdPartyCredentialFiles.Apply(builder.Configuration, builder.Environment);
 
+// T172d — the trial Steam simulation lock: SteamSidecar:AllowSimulated (only
+// the trial overlay docker-compose.trial.steam-fake.yml sets it) stops the start
+// while the token contracts are the mainnet ones (STEAM_SIMULATION_ON_MAINNET)
+// or when it is not a boolean (SteamSimulationGuard; DEPLOY_RUNBOOK §K.9).
+var steamSimulationReport = SteamSimulationGuard.Evaluate(builder.Configuration);
+
 // Serilog (T08 — sinks/format/labels driven by appsettings.json; secret masking
 // applied centrally via SecretMaskingEnricher per 09 §18.5)
 builder.Host.UseSerilog((context, config) =>
@@ -527,6 +533,9 @@ app.Logger.LogInformation(
     credentialReport.Directory,
     credentialReport.EnvironmentPathOpen ? "open (Development)" : "closed",
     credentialReport.Describe());
+
+// T172d — gauge skinora_backend_steam_simulated + STEAM_SIMULATION_ACTIVE warning while on.
+SteamSimulationGuard.ReportStartup(steamSimulationReport, app.Logger);
 
 // --- Middleware Pipeline (order matters) ---
 

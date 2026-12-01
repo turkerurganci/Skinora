@@ -415,6 +415,84 @@
         "x": 0,
         "y": 16
       }
+    },
+    {
+      "type": "stat",
+      "title": "Steam taklidi",
+      "description": "T172d — 1 (TAKLİT AÇIK): backend Steam okumalarını deneme yayınının Steam taklidinden alıyor (SteamSidecar:AllowSimulated). Yalnız deneme yayınında, scripts/trial/steam-fake.sh on ile; mainnet'te asla. Alarm kuralı yok (sahip kararı S4, 2026-12-01). DEPLOY_RUNBOOK §K.9.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "KAPALI (gerçek Steam)",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "TAKLİT AÇIK",
+                  "color": "orange"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(skinora_backend_steam_simulated)",
+          "refId": "A",
+          "legendFormat": "steam taklidi"
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 24
+      }
     }
   ],
   "refresh": "1m",

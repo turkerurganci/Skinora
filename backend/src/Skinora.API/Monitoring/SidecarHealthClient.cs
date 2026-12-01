@@ -77,6 +77,24 @@ public sealed class SidecarHealthClient : ISidecarHealthClient
                 request.Headers.TryAddWithoutValidation(InternalKeyHeader, internalKey);
 
             using var response = await client.SendAsync(request, cancellationToken);
+
+            // T172d — the trial Steam simulation marks its /health too. For the
+            // Steam component it counts only while SteamSidecar:AllowSimulated
+            // is on; a blockchain address answering as the simulation is always
+            // wrong (the simulation has no blockchain surface) → unhealthy.
+            if (SteamSimulatedAnswer.IsSimulated(response))
+            {
+                if (network is not null)
+                {
+                    _logger.LogCritical(
+                        "{Event}: the {Component} address answered /health as the Steam simulation — reporting unhealthy.",
+                        SteamSimulatedAnswer.RefusedEvent, component);
+                    return false;
+                }
+                if (SteamSimulatedAnswer.MustRefuse(response, _steam, _logger, "health", null))
+                    return false;
+            }
+
             if (!response.IsSuccessStatusCode) return false;
 
             if (network is { } expected)

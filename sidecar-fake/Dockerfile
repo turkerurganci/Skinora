@@ -1,4 +1,5 @@
-# E2E-only fake sidecar (T107). Mirrors the sidecar-steam multi-stage build.
+# Fake sidecar (T107 e2e; T172d trial Steam simulation — `node dist/trialSteam.js`,
+# docker-compose.trial.steam-fake.yml). Mirrors the sidecar-steam multi-stage build.
 # Serves the backend's outbound Steam + blockchain HTTP surface on three ports
 # (5100 Steam, 5200 TRON, 5300 Ethereum — T155) and drives the escrow happy
 # path via signed inbound webhooks.

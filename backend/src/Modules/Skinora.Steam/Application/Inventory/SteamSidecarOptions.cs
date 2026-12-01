@@ -29,4 +29,17 @@ public sealed class SteamSidecarOptions
     /// default is generous compared to the 2-second average response time.
     /// </summary>
     public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// T172d — whether an answer marked <c>X-Skinora-Steam-Simulated</c> (the
+    /// trial Steam simulation, <c>docker-compose.trial.steam-fake.yml</c>) may
+    /// be read. Default <c>false</c>: such an answer is then treated as
+    /// Unavailable and logged critically
+    /// (<see cref="SteamSimulatedAnswer.RefusedEvent"/>), so a simulation wired
+    /// in under the real service's address can never become delivery or
+    /// settlement evidence. Only the trial overlay sets it; the backend refuses
+    /// to start with it on while the token contracts are the mainnet ones
+    /// (<c>STEAM_SIMULATION_ON_MAINNET</c>, <c>SteamSimulationGuard</c>).
+    /// </summary>
+    public bool AllowSimulated { get; set; }
 }
