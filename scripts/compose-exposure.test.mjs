@@ -365,6 +365,20 @@ describe("compose port exposure (T161)", { skip: !HAS_DOCKER && "docker compose 
       );
     });
 
+    // S4-4 (T172d bağımsız kontrol): Compose interpolation has no equality test,
+    // so the file itself refuses only an unset or EMPTY marker; "exactly =1" is
+    // the switch script's check (steam-fake.sh `^SKINORA_STEAM_FAKE=1$`), and
+    // locks 2 and 3 do not depend on this marker at all.
+    test("refuses to render with an empty marker (SKINORA_STEAM_FAKE=)", () => {
+      const emptyMarker = join(workDir, "steam-fake-empty.env");
+      copyFileSync(stubEnv, emptyMarker);
+      appendFileSync(emptyMarker, "\nSKINORA_STEAM_FAKE=\n");
+      assert.throws(
+        () => render([BASE, TRIAL, STEAM_FAKE], { envFile: emptyMarker, profiles: ["ethereum"] }),
+        (err) => /SKINORA_STEAM_FAKE/.test(String(err.stderr)),
+      );
+    });
+
     test("cannot be used without the trial (no trial marker → no render)", () => {
       const devLike = join(workDir, "dev-steam-fake.env");
       copyFileSync(join(ROOT, ".env.example"), devLike);

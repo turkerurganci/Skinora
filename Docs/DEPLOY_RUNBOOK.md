@@ -1165,8 +1165,8 @@ Yığın `-p skinora-t161` proje adıyla (geliştirme projesi `escrow`'a dokunma
 | # | Kilit | Ne yapar |
 |---|---|---|
 | 1 | Compose | Overlay `SKINORA_TRIAL_STACK` **ve** `SKINORA_STEAM_FAKE` olmadan render olmaz. `SKINORA_STEAM_FAKE=1` yalnız `.env.trial`'a elle yazılır, `.env.example`'a **asla** (CI testi tutar) |
-| 2 | Taklidin açılışı | `TRON_NETWORK` ∉ {nile, shasta}, `TRON_USDT_CONTRACT` boş ya da mainnet, USDC mainnet, Ethereum açıkken `ETHEREUM_NETWORK` ≠ sepolia ya da Ethereum USDT boş/mainnet, webhook sırrı / DB parolası (değişken ya da bağlı dosya), `INTERNAL_KEY` değişkeni, iç anahtar dosyası yok/kısa → **açılmaz** (`STEAM_FAKE_*`, `SHARED_SECRET_*`, `INTERNAL_KEY_*`). Değerler gerçek ödeme servislerini besleyen `.env.trial` değişkenlerinin aynısıdır |
-| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC mainnet ya da Ethereum açıkken Ethereum USDT boş/mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
+| 2 | Taklidin açılışı | `TRON_NETWORK` ∉ {nile, shasta}, `TRON_USDT_CONTRACT` boş ya da mainnet, `TRON_USDC_CONTRACT` dolu ve mainnet, Ethereum açıkken `ETHEREUM_NETWORK` ≠ sepolia, Ethereum USDT boş/mainnet ya da `ETHEREUM_USDC_CONTRACT` dolu ve mainnet, webhook sırrı / DB parolası (değişken ya da bağlı dosya), `INTERNAL_KEY` değişkeni, iç anahtar dosyası yok/kısa → **açılmaz** (`STEAM_FAKE_*`, `SHARED_SECRET_*`, `INTERNAL_KEY_*`). Değerler gerçek ödeme servislerini besleyen `.env.trial` değişkenlerinin aynısıdır |
+| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
 
 **Görünürlük.** Açıkken backend her açılışta `STEAM_SIMULATION_ACTIVE` uyarısı yazar ve `skinora_backend_steam_simulated` = 1 olur; Grafana **System Overview** panosunda "Steam taklidi" göstergesi **TAKLİT AÇIK** (turuncu) gösterir. Alarm kuralı **yoktur** (sahip kararı S4). Taklit eşyaların adı `[TAKLİT] ` ile başlar; bu ad `Transactions.ItemName`'e yazılır, ekranda, bildirimlerde ve raporlarda görünür. Taklidin kendi logu `service=skinora-steam-fake` ile Loki'de; açılış satırı `STEAM_FAKE_ACTIVE` (`internalKeySource: "file"`).
 
@@ -1210,8 +1210,10 @@ scripts/trial/steam-fake.sh off
 #  2) backend'i overlay'SİZ yeniden oluşturur, sonra taklidi durdurur (volume ve günlük kalır)
 #  3) backend logunda hâlâ STEAM_SIMULATION_ACTIVE varsa hata verir
 #  4) kalıntıyı listeler: [TAKLİT] işlemlerine katılan hesapların açık flag sayısı,
-#     son 30 günün teslim etmeme sayımı, askı durumu  (ayrıca: scripts/trial/steam-fake.sh residue)
+#     son 30 günün YAKLAŞIK teslim etmeme sayımı, askı durumu  (ayrıca: scripts/trial/steam-fake.sh residue)
 ```
+
+> **Kalıntı listesindeki teslim etmeme sütunu (`NonDeliveryApprox30d`) yaklaşıktır**, askı kuralının sayımı değildir: betik pencereyi `CreatedAt`'ten, iptali `PaymentReceivedAt`'ten sayar; backend'in `NonDeliveryAbuseEvaluator`'ı `CancelledAt` + geçmiş satırındaki önceki durumu kullanır, admin kararıyla ya da karşı taraf yüzünden düşen zaman aşımlarını saymaz. Sütun yalnız "bu hesaba bak" işaretidir; flag/askı kararı admin ekranındaki gerçek kayda göre verilir.
 
 Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**), `/health` Steam bileşeni gerçek servisten sağlıklı. **Kalıntı temizliği admin ekranından yapılır** (AuditLog'lu: flag inceleme, askı kaldırma) — DB'ye elle yazılmaz. Taklit döneminde kapanmış işlemler test ağı geçmişidir, `[TAKLİT]` önekiyle ayrılır, silinmez. Kullanıcıların trade URL'leri ve cüzdanları gerçek kaldığı için dokunulmaz. Durum volume'ü (`skinora-trial_skinora-steam-fake-state`) günlük için saklanır; istenirse önce `reset --confirm`.
 
@@ -1220,6 +1222,9 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - Overlay yalnız deneme yayınına aittir; gerçek ağ kurulumunda (§O satır 14) `SteamSidecar__AllowSimulated` **yoktur**.
 - T172d birleşmesi imajları değiştirir: T172 provasında P12 (imajlar birleşme commit'inden yeni) yeniden yapılır; taklitli koşu kilitli prova planına ek (EK-4) ister.
 - Taklit eşyaların ikonu yoktur (ölçülebilir CDN yolu bulunamadı, T172d raporu); ekranda resimsiz görünür.
+- **Boş USDC iki ağda da kabul edilir (bilinçli).** Kilit 2 ve 3 USDT için "boş = mainnet" sayar ve reddeder; USDC için yalnız **dolu ve mainnet** değeri reddeder. Bu kural TRON'da (Nile'da USDC yok, `TRON_USDC_CONTRACT` boş kalabilir) **ve Ethereum'da** (`ETHEREUM_USDC_CONTRACT`) aynıdır. Boş USDC'de backend mainnet USDC adresine düşer (`StablecoinContractOptions.Fallback`), ama ödeme servisleri test ağındadır (kilit 2 ağ adını ister) — o adres orada gerçek para taşımaz. USDC ile denenecekse test ağı kopyasının adresi yazılır.
+- **Kilit 2 düğüm adresini (`TRON_FULL_NODE_URL` / `TRON_SOLIDITY_URL`) denetlemez (bilinçli).** Gerçek TRON servisi `TRON_NETWORK=nile` iken bile bu değişkenle başka bir düğüme bağlanabilir. Para koruması sözleşme kuralındadır: USDT mainnet-dışı olmak zorunda olduğundan mainnet düğümünde bile izlenen token gerçek USDT değildir. Ana makine adına bakan bir liste her sağlayıcıyı tanıyamaz, yanlış güven verirdi. Açmadan önce `.env.trial`'da düğüm adresinin Nile olduğuna gözle bakın (`.env.example`: `https://nile.trongrid.io`).
+- **Compose işareti (kilit 1) yalnız tanımsız ya da boş `SKINORA_STEAM_FAKE`'i reddeder**; Compose ara değer yerleştirmesi eşitlik denetleyemez. "Tam olarak `=1`" kuralını aç/kapa betiği uygular (`^SKINORA_STEAM_FAKE=1$`); kilit 2 ve 3 bu işarete hiç bakmaz. Overlay'i betik dışında elle vermeyin.
 
 ---
 

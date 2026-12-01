@@ -91,9 +91,25 @@ Toplam: **25/25 yakalandı** (2'si test güçlendirildikten sonra). X3 güvenlik
 
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | Bekliyor (bağımsız doğrulama yönetici düzeninde) |
-| Bulgu sayısı | — |
-| Düzeltme gerekli mi | — |
+| Doğrulama durumu | ✓ PASS (bağımsız kontrol, yönetici düzeni, Opus high) |
+| Bulgu sayısı | 7 × S4 (S1/S2/S3 yok) |
+| Düzeltme gerekli mi | Hayır (S4'ler kapanışta işlendi, aşağıda) |
+
+## Bağımsız kontrol
+
+**Sonuç: ✓ PASS — HEAD `b2b742d3`.** Bağımsız kontrol 41 bozmanın 39'unu yakaladı; para serbest bırakan atlatma yolu bulunmadı. Yalnız S4 bulgular; kapanışta işlenişleri:
+
+| # | Bulgu | İşleniş |
+|---|---|---|
+| S4-1 | Boş USDC iki kilitte kabul; Ethereum USDC'ye de uygulandığı yazılı değil | **Bilinçli bırakıldı, yazıldı.** Davranış değişmedi. DEPLOY_RUNBOOK §K.9 kilit 2/3 satırları USDC kuralını iki ağ için açıkça yazar ("dolu ve mainnet → reddedilir"); §K.9 notuna gerekçe (boş USDC → mainnet adresine düşer ama ödeme servisleri test ağında, orada gerçek para yok). 08 §2.3 notu da aynı cümleyi taşır |
+| S4-2 | İki bozma yakalanmadı: `--class` belirsizliği; `reverse` id çakışması | **Düzeltildi.** `trialSteam.test.ts` T9'a iki test: alıcıda aynı sınıftan iki eşya varken `reverse`/`sell-on --class` 400 + durum değişmez; satıcının zaten tuttuğu id ile `reverse` 400 + iki envanter değişmez. **Bozma ile gösterildi:** `matches.length !== 1` → `=== 0` (F12) ve `inventoryStore` çakışma kontrolü kapatıldı (F19) → her biri yalnız kendi yeni testini kırdı (1 kırmızı / 20 yeşil), geri alındı |
+| S4-3 | Kalıntı listesindeki teslim etmeme sayımı backend'in askı sayımıyla aynı değil | **Etiketlendi (hizalanmadı).** Sütun `NonDeliveryApprox30d` oldu, betik altına "yaklaşık — askı kuralının sayımı değil" satırını basar; runbook §K.9'da fark açıklandı. Gerekçe: `NonDeliveryAbuseEvaluator`'ın tanımı geçmiş satırındaki önceki durum + admin/karşı taraf istisnalarıyla çalışır; bunu salt okur bir SQL'de yeniden yazmak ikinci bir (kayabilen) tanım doğururdu. Liste yalnız "bu hesaba bak" işaretidir, karar admin ekranından. `steam-fake.test.mjs` etiketi tutar |
+| S4-4 | Compose işareti boş-olmayan her değeri kabul ediyor | **Bilinçli bırakıldı.** Compose ara değer yerleştirmesinde eşitlik denetimi yok; "tam `=1`" kuralını aç/kapa betiği uygular, kilit 2/3 işarete bakmaz. Compose testi eklendi: boş `SKINORA_STEAM_FAKE=` ile render reddedilir. Runbook §K.9 notu |
+| S4-5 | Kilit 2 `TRON_FULL_NODE_URL`'i görmüyor | **Bilinçli bırakıldı.** Para koruması sözleşme kuralında (USDT mainnet-dışı zorunlu → mainnet düğümünde bile izlenen token gerçek USDT değil); ana makine adı listesi her sağlayıcıyı tanıyamaz, yanlış güven verir. Runbook §K.9 notu: açmadan önce düğüm adresine gözle bakılır |
+| S4-6 | `Docs/plan/11_F9.md` tüm dosya CRLF→LF | **Düzeltildi.** Dosya main'deki CRLF biçimine geri getirildi (blob filtre atlanarak yazıldı); `git diff origin/main --stat` → **+35/−1** |
+| S4-7 | Dal CI'ı okuma anında sürüyordu | Yönetici birleştirmeden önce son HEAD'in CI'ını izler |
+
+**Kapanış testleri (bu tur):** sidecar-fake vitest **161/161** (11 dosya; `trialSteam.test.ts` 21) · lint 0 hata (19 uyarı, `any`) · Prettier temiz (`--end-of-line auto`; yerel CRLF artığı) · `tsc --noEmit` temiz · `node --test scripts/trial/steam-fake.test.mjs` **11/11** · compose testleri (`compose-exposure` + `compose-secrets`) **48/48** · backend `Skinora.Steam.Tests` Unit **71/71** · `Skinora.API.Tests` Unit **300/300**.
 
 ## Altyapı Değişiklikleri
 

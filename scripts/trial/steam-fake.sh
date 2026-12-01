@@ -75,7 +75,12 @@ require_marker() {
 
 residue() {
   echo "Accounts that took part in [TAKLİT] transactions (clean up from the admin panel — never by hand in the database):"
-  echo "SteamId|OpenFlags|NonDelivery30d|IsSuspended"
+  # S4-3 (T172d bağımsız kontrol): the third column is a ROUGH count for the
+  # operator's eye, NOT the suspension rule's count (NonDeliveryAbuseEvaluator
+  # uses CancelledAt + TransactionHistory.PreviousStatus and skips admin-decided
+  # / counterparty timeouts). The authoritative view is the admin screen.
+  echo "SteamId|OpenFlags|NonDeliveryApprox30d|IsSuspended"
+  echo "(NonDeliveryApprox30d is approximate — not the count the backend's suspension rule uses; decide from the admin screen)"
   sa_select "SET NOCOUNT ON;
 SELECT u.SteamId,
   (SELECT COUNT(*) FROM FraudFlags f WHERE f.UserId = u.Id AND f.IsDeleted = 0 AND f.Status = 'PENDING'),

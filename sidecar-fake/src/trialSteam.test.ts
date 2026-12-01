@@ -315,6 +315,51 @@ describe('T9 — deliver and reverse with the original or a rotated id', () => {
     expect(res.body.result.originalIdKept).toBe(false);
   });
 
+  // S4-2 (T172d bağımsız kontrol): the --class fallback refuses ambiguity rather than guessing.
+  it('reverse / sell-on with --class refuse when the buyer holds more than one item of it', async () => {
+    const { original, buyerAssetId } = await delivered();
+    const extra = await control('add', { steamId: BUYER, catalog: ['AWP_ASIIMOV_FT'] });
+    expect(extra.status).toBe(200);
+    const buyerBefore = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
+    expect(buyerBefore.items).toHaveLength(2);
+    for (const [command, args] of [
+      ['reverse', { seller: SELLER, buyer: BUYER, asset: original, class: '7210001002' }],
+      ['sell-on', { buyer: BUYER, to: OTHER, class: '7210001002' }],
+    ] as const) {
+      const res = await control(command, args);
+      expect(res.status, command).toBe(400);
+      expect(String(res.body.error), command).toMatch(/holds 2 item\(s\) of class 7210001002/);
+    }
+    const buyerAfter = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
+    expect(buyerAfter.items.map((i: any) => i.assetId).sort()).toEqual(
+      buyerBefore.items.map((i: any) => i.assetId).sort(),
+    );
+    expect(buyerAfter.items.map((i: any) => i.assetId)).toContain(buyerAssetId);
+    const seller = (await (await api(`/api/inventory/${SELLER}`)).json()) as any;
+    expect(seller.items).toHaveLength(0);
+  });
+
+  // S4-2 (T172d bağımsız kontrol): returning under an id the seller already holds is refused.
+  it('reverse refuses when the seller already holds the asset id it would return under', async () => {
+    const { buyerAssetId } = await delivered();
+    const seed = await control('add', { steamId: SELLER, catalog: ['AK47_REDLINE_FT'] });
+    const held = seed.body.result.added[0].assetId as string;
+    const res = await control('reverse', {
+      seller: SELLER,
+      buyer: BUYER,
+      asset: held,
+      delivered: buyerAssetId,
+    });
+    expect(res.status).toBe(400);
+    expect(String(res.body.error)).toMatch(new RegExp(`already holds asset ${held}`));
+    const seller = (await (await api(`/api/inventory/${SELLER}`)).json()) as any;
+    expect(seller.items.map((i: any) => `${i.assetId}:${i.classId}`)).toEqual([
+      `${held}:7210001001`,
+    ]);
+    const buyer = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
+    expect(buyer.items.map((i: any) => i.assetId)).toEqual([buyerAssetId]);
+  });
+
   it('sell-on and wrong-item move what they say', async () => {
     const { buyerAssetId } = await delivered();
     const sold = await control('sell-on', { buyer: BUYER, to: OTHER, delivered: buyerAssetId });

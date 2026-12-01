@@ -137,6 +137,9 @@ describe("scripts/trial/steam-fake.sh (T172d)", () => {
     assert.doesNotMatch(recreate, /steam-fake\.yml/, "the backend must come back without the overlay");
     assert.ok(lines.some((l) => /steam-fake\.yml stop skinora-steam-fake/.test(l)));
     assert.match(res.stdout, new RegExp(`${SELLER}\\|0\\|1\\|no`));
+    // S4-3: the non-delivery column is labelled approximate (not the suspension rule's count).
+    assert.match(res.stdout, /SteamId\|OpenFlags\|NonDeliveryApprox30d\|IsSuspended/);
+    assert.match(res.stdout, /approximate — not the count the backend's suspension rule uses/);
   });
 
   test("--tx reads the ids and passes them to the CLI (delivered asset when known)", () => {
