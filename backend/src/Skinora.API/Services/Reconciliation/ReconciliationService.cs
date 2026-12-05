@@ -31,7 +31,11 @@ namespace Skinora.API.Services.Reconciliation;
 /// <list type="bullet">
 ///   <item><b>DepositAddress</b> — every <see cref="PaymentAddress"/> whose
 ///   monitoring is still active. Expected = sum of CONFIRMED inflows minus
-///   CONFIRMED outflows recorded in <see cref="BlockchainTransaction"/>.</item>
+///   CONFIRMED outflows recorded in <see cref="BlockchainTransaction"/>.
+///   T172f: an outflow belongs to the deposit by its on-chain sender
+///   (<c>FromAddress</c> on the deposit's network), not only by
+///   <c>PaymentAddressId</c> — refunds carry no <c>PaymentAddressId</c>
+///   (<c>CK_BlockchainTransactions_Type_Outbound</c>).</item>
 ///   <item><b>HotWallet</b> — the address from
 ///   <see cref="IPlatformWalletAddressProvider"/> (<c>HOT_WALLET_ADDRESS</c>).
 ///   Expected = CONFIRMED SWEEP inflows minus outbound transfers and minus
@@ -45,6 +49,12 @@ namespace Skinora.API.Services.Reconciliation;
 /// <para>
 /// TRX is not reconciled; the platform has no TRX-denominated ledger.
 /// Stablecoin scope is fixed at USDT + USDC per 08 §3.3 token allowlist.
+/// T172f: a row counts toward the token it moves ON CHAIN — a row carrying a
+/// contract (<c>ActualTokenAddress</c>: wrong token, spam) counts toward the
+/// allowlisted token of that contract on the row's network, and not at all
+/// when the contract is not allowlisted (spam, the Ethereum native-ETH
+/// transfer log). <c>Token</c> of those rows is the EXPECTED stablecoin
+/// (06 §3.8), not what moved.
 /// </para>
 ///
 /// <para>
@@ -121,9 +131,23 @@ public sealed class ReconciliationService : IReconciliationService
     ];
 
     /// <summary>
+    /// Deposit → hot wallet types: anchored to their source deposit by
+    /// <c>PaymentAddressId</c> (<c>CK_BlockchainTransactions_Type_Sweep</c>,
+    /// <c>…_RefundFeeSweep</c>) as well as by their sender.
+    /// </summary>
+    private static readonly BlockchainTransactionType[] DepositAnchoredOutflowTypes =
+    [
+        BlockchainTransactionType.SWEEP,
+        BlockchainTransactionType.REFUND_FEE_SWEEP,
+    ];
+
+    /// <summary>
     /// Outbound BlockchainTransaction types at a deposit address — any
     /// transfer that leaves the deposit (sweep to hot, direct refund to
     /// the buyer when sweep has not yet happened, late refunds, ...).
+    /// T172f: matched by the row's sender (<c>FromAddress</c> = the deposit,
+    /// same network) — a refund after the sweep leaves the hot wallet and
+    /// carries the hot wallet as its sender, so it never counts here.
     /// </summary>
     private static readonly BlockchainTransactionType[] DepositOutflowTypes =
     [
@@ -143,6 +167,7 @@ public sealed class ReconciliationService : IReconciliationService
     private readonly IPlatformWalletAddressProvider _walletAddresses;
     private readonly IReconciliationRunObserver _runObserver;
     private readonly IOutboxService _outbox;
+    private readonly IStablecoinContractRegistry _contracts;
     private readonly TimeProvider _clock;
     private readonly ILogger<ReconciliationService> _logger;
 
@@ -153,6 +178,7 @@ public sealed class ReconciliationService : IReconciliationService
         IPlatformWalletAddressProvider walletAddresses,
         IReconciliationRunObserver runObserver,
         IOutboxService outbox,
+        IStablecoinContractRegistry contracts,
         TimeProvider clock,
         ILogger<ReconciliationService> logger)
     {
@@ -162,6 +188,7 @@ public sealed class ReconciliationService : IReconciliationService
         _walletAddresses = walletAddresses;
         _runObserver = runObserver;
         _outbox = outbox;
+        _contracts = contracts;
         _clock = clock;
         _logger = logger;
     }
@@ -290,7 +317,7 @@ public sealed class ReconciliationService : IReconciliationService
                 continue;
             }
             depositMismatches += await ReconcileDepositAddressAsync(
-                deposit.Id, deposit.Address, tokens,
+                network, deposit.Id, deposit.Address, tokens,
                 snapshot.BlockNumber, detectedAt, cancellationToken);
         }
 
@@ -474,7 +501,31 @@ public sealed class ReconciliationService : IReconciliationService
             ? EnvPlatformWalletAddressProvider.ColdWalletConfigurationKey
             : EnvPlatformWalletAddressProvider.EthereumColdWalletConfigurationKey;
 
+    /// <remarks>
+    /// T172f (⚠ PARA) — the deposit's ledger is every CONFIRMED row of the
+    /// deposit's network that moved tokens into or out of this address:
+    /// <list type="bullet">
+    ///   <item>inflows by <c>PaymentAddressId</c> (the webhook writes it on
+    ///   every inbound row; 06 §3.8 CHECKs);</item>
+    ///   <item>outflows by their on-chain sender — <c>FromAddress</c> equal to
+    ///   the deposit, on the same network. The dispatcher writes the sender
+    ///   before it signs (the deposit, or the hot wallet for a refund after the
+    ///   sweep — 06 §3.8 <c>FromAddress</c>); <c>RefundFeeSweepQueueJob</c>
+    ///   already attributes withheld refund fees to the deposit the same way.
+    ///   Refunds cannot be matched by <c>PaymentAddressId</c>: the Outbound
+    ///   CHECK requires it NULL, which is why, until T172f, every refund from a
+    ///   deposit was missing here and each refunded deposit raised a nightly
+    ///   false mismatch (T172 prova, 2026-12-04/05).</item>
+    ///   <item>sweeps and refund-fee collections also by <c>PaymentAddressId</c>
+    ///   (rows written before their sender was).</item>
+    /// </list>
+    /// Each row is read once (one WHERE), so a sweep matched both ways is not
+    /// counted twice. The address parameter goes through the column's
+    /// canonical converter (06 §1.4): an EVM address compares lowercase whatever
+    /// case it was written in, a TRON base58 address compares exactly.
+    /// </remarks>
     private async Task<int> ReconcileDepositAddressAsync(
+        BlockchainNetwork network,
         Guid paymentAddressId,
         string address,
         IReadOnlyDictionary<string, string> onChainTokens,
@@ -485,14 +536,20 @@ public sealed class ReconciliationService : IReconciliationService
         var ledgerRows = await _db.Set<BlockchainTransaction>()
             .AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(bx => bx.PaymentAddressId == paymentAddressId
-                         && bx.Status == BlockchainTransactionStatus.CONFIRMED)
-            .GroupBy(bx => new { bx.Type, bx.Token })
-            .Select(g => new LedgerSummaryRow(
-                g.Key.Type, g.Key.Token, g.Sum(x => x.Amount)))
+            .Where(bx => bx.Status == BlockchainTransactionStatus.CONFIRMED
+                         && bx.Network == network
+                         && ((bx.PaymentAddressId == paymentAddressId
+                                 && (DepositInflowTypes.Contains(bx.Type)
+                                     || DepositAnchoredOutflowTypes.Contains(bx.Type)))
+                             || (bx.FromAddress == address
+                                 && DepositOutflowTypes.Contains(bx.Type))))
+            .GroupBy(bx => new { bx.Type, bx.Token, bx.ActualTokenAddress })
+            .Select(g => new LedgerGroupRow(
+                g.Key.Type, g.Key.Token, g.Key.ActualTokenAddress, g.Sum(x => x.Amount)))
             .ToListAsync(cancellationToken);
 
-        var expectedByToken = ComputeSignedExpected(ledgerRows,
+        var expectedByToken = ComputeSignedExpected(
+            ToChainTokens(network, ledgerRows),
             inflowTypes: DepositInflowTypes,
             outflowTypes: DepositOutflowTypes);
 
@@ -531,12 +588,15 @@ public sealed class ReconciliationService : IReconciliationService
                              || (bx.Type == BlockchainTransactionType.SELLER_PAYOUT
                                  && bx.Network == network
                                  && bx.FromAddress == "")))
-            .GroupBy(bx => new { bx.Type, bx.Token })
-            .Select(g => new LedgerSummaryRow(
-                g.Key.Type, g.Key.Token, g.Sum(x => x.Amount)))
+            .GroupBy(bx => new { bx.Type, bx.Token, bx.ActualTokenAddress })
+            .Select(g => new LedgerGroupRow(
+                g.Key.Type, g.Key.Token, g.Key.ActualTokenAddress, g.Sum(x => x.Amount)))
             .ToListAsync(cancellationToken);
 
-        var expectedByToken = ComputeSignedExpected(ledgerRows,
+        // T172f — a wrong-token refund after the sweep moves the token that
+        // arrived (USDC), not the expected one in Token (06 §3.8).
+        var expectedByToken = ComputeSignedExpected(
+            ToChainTokens(network, ledgerRows),
             inflowTypes: HotWalletInflowTypes,
             outflowTypes: HotWalletOutboundTypes);
 
@@ -711,8 +771,41 @@ public sealed class ReconciliationService : IReconciliationService
     }
 
     /// <summary>
-    /// EF-projected ledger summary — (Type, Token, Total) tuple per
-    /// CONFIRMED BlockchainTransaction group.
+    /// T172f (⚠ PARA) — the token each ledger group moved on chain. A row with
+    /// no contract (<c>ActualTokenAddress</c> NULL: payments, refunds, sweeps,
+    /// payouts) moved its <c>Token</c>. A row with a contract (wrong token,
+    /// spam, and their refunds) moved the allowlisted token of that contract on
+    /// <paramref name="network"/>; a contract that is not allowlisted — a spam
+    /// token, or the Ethereum native-ETH transfer log of emitter
+    /// <c>0xff…fe</c> — moved neither USDT nor USDC and is left out (its
+    /// <c>Token</c> is only the EXPECTED stablecoin, 06 §3.8).
+    /// </summary>
+    private IEnumerable<LedgerSummaryRow> ToChainTokens(
+        BlockchainNetwork network, IEnumerable<LedgerGroupRow> groups)
+    {
+        foreach (var group in groups)
+        {
+            var chainToken = group.ActualTokenAddress is null
+                ? group.Token
+                : _contracts.ResolveByContract(network, group.ActualTokenAddress);
+            if (chainToken is null) continue;
+            yield return new LedgerSummaryRow(group.Type, chainToken.Value, group.Total);
+        }
+    }
+
+    /// <summary>
+    /// EF-projected ledger group — (Type, Token, ActualTokenAddress, Total)
+    /// per CONFIRMED BlockchainTransaction group, before the chain token is
+    /// resolved (<see cref="ToChainTokens"/>).
+    /// </summary>
+    private sealed record LedgerGroupRow(
+        BlockchainTransactionType Type,
+        StablecoinType Token,
+        string? ActualTokenAddress,
+        decimal Total);
+
+    /// <summary>
+    /// Ledger summary in chain terms — (Type, chain token, Total).
     /// </summary>
     private sealed record LedgerSummaryRow(
         BlockchainTransactionType Type,

@@ -4,6 +4,7 @@ import {
   addressFromWord,
   addressWord,
   balanceOfCall,
+  NATIVE_TRANSFER_LOG_EMITTER,
   decodeTransferLog,
   decodeUint,
   formatTokenAmount,
@@ -52,6 +53,18 @@ describe('ERC-20 Transfer decoding (08 §3.7.4)', () => {
 
   it('drops a four-topic Transfer even when it carries a 32-byte data word (not ERC-20)', () => {
     expect(decodeTransferLog(log({ topics: [...log().topics, addressWord(A)] }))).toBeNull();
+  });
+
+  it('T172f: drops the native-ETH transfer log of the system address (EIP-7708), any letter case', () => {
+    // Shaped exactly like an ERC-20 Transfer — only the emitter tells it apart.
+    expect(decodeTransferLog(log({ address: NATIVE_TRANSFER_LOG_EMITTER }))).toBeNull();
+    expect(
+      decodeTransferLog(log({ address: '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfE' })),
+    ).toBeNull();
+    // A neighbouring address is still a token (only the system address is native ETH).
+    expect(
+      decodeTransferLog(log({ address: '0xfffffffffffffffffffffffffffffffffffffffd' })),
+    ).not.toBeNull();
   });
 
   it('drops another event and a topic that is not an address', () => {

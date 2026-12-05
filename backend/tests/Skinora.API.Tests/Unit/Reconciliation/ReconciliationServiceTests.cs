@@ -18,6 +18,7 @@ using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
+using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Reconciliation;
 using Skinora.Transactions.Domain.Entities;
@@ -34,6 +35,10 @@ public sealed class ReconciliationServiceTests : IDisposable
 {
     private const string HotWalletAddress = "THotWalletFixtureAddress";
     private const string ColdWalletAddress = "TColdWalletFixtureAddress";
+
+    /// <summary>Mainnet allowlists on both networks (T172f — chain token of a contract row).</summary>
+    private static readonly IStablecoinContractRegistry Contracts =
+        StablecoinContractRegistry.FromOptions(new StablecoinContractOptions(), new StablecoinContractOptions());
 
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _db;
@@ -65,6 +70,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             _walletAddresses,
             _runs,
             _outbox,
+            Contracts,
             _clock,
             NullLogger<ReconciliationService>.Instance);
     }
@@ -433,6 +439,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             _walletAddresses,
             _runs,
             _outbox,
+            Contracts,
             _clock,
             NullLogger<ReconciliationService>.Instance);
         await ConfigureHotWalletAsync();
@@ -545,6 +552,368 @@ public sealed class ReconciliationServiceTests : IDisposable
         Assert.Equal(-10m, push.Delta);
     }
 
+    // ─── T172f — the deposit ledger counts what left the deposit (⚠ PARA) ─
+
+    private const string TronUsdc = "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8";
+    private const string NativeEthLogEmitter = "0xfffffffffffffffffffffffffffffffffffffffe";
+    private const string SpamContract = "TSpamTokenContractFixture00000001";
+
+    [Theory]
+    [InlineData(BlockchainTransactionType.BUYER_REFUND)]
+    [InlineData(BlockchainTransactionType.EXCESS_REFUND)]
+    [InlineData(BlockchainTransactionType.LATE_PAYMENT_REFUND)]
+    [InlineData(BlockchainTransactionType.INCORRECT_AMOUNT_REFUND)]
+    public async Task T172f_A_Refund_Sent_From_The_Deposit_Is_A_Deposit_Outflow(BlockchainTransactionType type)
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fRefund");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 50m);
+        // Outbound CHECK: PaymentAddressId NULL — only the sender ties it to the deposit.
+        await SeedBlockchainTransactionAsync(type, StablecoinType.USDT, 30m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: "TBuyerRefundAddress",
+            transactionId: deposit.TransactionId);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("20000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+        Assert.Empty(await LoadAuditLogsAsync());
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionType.SWEEP, true)]
+    [InlineData(BlockchainTransactionType.SWEEP, false)]
+    [InlineData(BlockchainTransactionType.REFUND_FEE_SWEEP, true)]
+    [InlineData(BlockchainTransactionType.REFUND_FEE_SWEEP, false)]
+    public async Task T172f_A_Deposit_To_Hot_Transfer_Counts_Once_With_Or_Without_Its_Sender(
+        BlockchainTransactionType type, bool senderWritten)
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fSweep");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 50m);
+        // Matched by PaymentAddressId AND by sender: still one outflow, not two.
+        await SeedBlockchainTransactionAsync(type, StablecoinType.USDT, 30m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: senderWritten ? deposit.Address : "", toAddress: HotWalletAddress,
+            paymentAddressId: deposit.Id);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("20000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_A_Refund_After_The_Sweep_Leaves_The_Hot_Wallet_Not_The_Deposit()
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fAfterSweep");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 100m);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.SWEEP, StablecoinType.USDT, 100m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: HotWalletAddress, paymentAddressId: deposit.Id);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.BUYER_REFUND, StablecoinType.USDT, 99m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: HotWalletAddress, toAddress: "TBuyerRefundAddress",
+            transactionId: deposit.TransactionId);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("0"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionStatus.PENDING)]
+    [InlineData(BlockchainTransactionStatus.DETECTED)]
+    [InlineData(BlockchainTransactionStatus.FAILED)]
+    public async Task T172f_A_Refund_That_Is_Not_Confirmed_Is_Not_Yet_An_Outflow(BlockchainTransactionStatus status)
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fOpenRefund");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 50m);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.BUYER_REFUND, StablecoinType.USDT, 49m,
+            status, fromAddress: deposit.Address, toAddress: "TBuyerRefundAddress",
+            transactionId: deposit.TransactionId);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("50000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_Trial_TJ5ca_Underpayment_Refund_Then_Payment_Cancel_Refund_And_Fee_Collection_Balances()
+    {
+        // T172 provası, TRON TJ5ca…: until T172f the ledger expected 70.98 here.
+        var deposit = await SeedDepositAddressAsync("TJ5caT172fTrialDepositFixture0001");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 20.00m);
+        await SeedRefundAsync(deposit, BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, 19.23m);
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 51.86m);
+        await SeedRefundAsync(deposit, BlockchainTransactionType.BUYER_REFUND, 51.75m);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.REFUND_FEE_SWEEP, StablecoinType.USDT, 0.88m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: HotWalletAddress, paymentAddressId: deposit.Id);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("0"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+        Assert.Empty(await LoadAuditLogsAsync());
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionStatus.CONFIRMED, 0)]
+    [InlineData(BlockchainTransactionStatus.DETECTED, 1)]
+    public async Task T172f_Trial_TASUAP_Late_Payment_Refund_And_Fee_Collection_Balances_Once_The_Payment_Is_Confirmed(
+        BlockchainTransactionStatus latePaymentStatus, int expectedMismatches)
+    {
+        // T172 provası, TRON TASUAP…: the late payment's row stayed DETECTED and the
+        // ledger expected −0.84. T172f records it CONFIRMED (webhook + migration);
+        // a row still DETECTED keeps the mismatch — the correction is needed.
+        var deposit = await SeedDepositAddressAsync("TASUAPT172fTrialDepositFixture001");
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 62.05m,
+            latePaymentStatus, toAddress: deposit.Address, paymentAddressId: deposit.Id);
+        await SeedRefundAsync(deposit, BlockchainTransactionType.LATE_PAYMENT_REFUND, 61.21m);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.REFUND_FEE_SWEEP, StablecoinType.USDT, 0.84m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: HotWalletAddress, paymentAddressId: deposit.Id);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("0"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(expectedMismatches, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_Trial_Ethereum_Deposits_Balance_With_Mixed_Case_Senders_And_Native_Eth_Log_Rows()
+    {
+        // T172 provası, Sepolia: 0x525b… (late payment) and 0x6621… (underpayment
+        // + payment + cancel). The refunds' sender is written in another letter
+        // case than the deposit; five native-ETH transfer logs (emitter 0xff…fe)
+        // were recorded as spam with Token = USDT — until T172f they were added to
+        // the USDT expectation (15.180062 instead of 0).
+        var eth = new StubBalancesSidecarClient();
+        var sut = EthereumSut(eth);
+        const string lateChecksummed = "0x525bAbCdEf0123456789aBcDeF0123456789AbCd";
+        const string cancelChecksummed = "0x6621aBcDeF0123456789AbCdEf0123456789aBcD";
+        await SeedEthereumDepositAsync(lateChecksummed);
+        await SeedEthereumDepositAsync(cancelChecksummed);
+        var late = await _db.Set<PaymentAddress>().AsNoTracking()
+            .SingleAsync(p => p.Address == lateChecksummed);
+        var cancel = await _db.Set<PaymentAddress>().AsNoTracking()
+            .SingleAsync(p => p.Address == cancelChecksummed);
+
+        // 0x525b…: late payment 10.20 → refund 9.78 → fee collection 0.42.
+        await SeedEthereumInflowAsync(late, BlockchainTransactionType.BUYER_PAYMENT, 10.20m);
+        await SeedEthereumOutflowAsync(late, BlockchainTransactionType.LATE_PAYMENT_REFUND, 9.78m,
+            sender: lateChecksummed.ToUpperInvariant().Replace("0X", "0x"));
+        await SeedEthereumOutflowAsync(late, BlockchainTransactionType.REFUND_FEE_SWEEP, 0.42m,
+            sender: lateChecksummed);
+        await SeedEthereumSpamAsync(late, NativeEthLogEmitter, 0.000020m);
+        await SeedEthereumSpamAsync(late, NativeEthLogEmitter, 0.000004m);
+
+        // 0x6621…: 5.00 + 10.20 in → 4.99 + 10.19 refunded → 0.02 collected.
+        await SeedEthereumInflowAsync(cancel, BlockchainTransactionType.BUYER_PAYMENT, 5.00m);
+        await SeedEthereumInflowAsync(cancel, BlockchainTransactionType.BUYER_PAYMENT, 10.20m);
+        await SeedEthereumOutflowAsync(cancel, BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, 4.99m,
+            sender: cancelChecksummed);
+        await SeedEthereumOutflowAsync(cancel, BlockchainTransactionType.BUYER_REFUND, 10.19m,
+            sender: cancelChecksummed.ToLowerInvariant());
+        await SeedEthereumOutflowAsync(cancel, BlockchainTransactionType.REFUND_FEE_SWEEP, 0.02m,
+            sender: cancelChecksummed);
+        await SeedEthereumSpamAsync(cancel, NativeEthLogEmitter, 0.000031m);
+        await SeedEthereumSpamAsync(cancel, NativeEthLogEmitter, 0.000006m);
+        await SeedEthereumSpamAsync(cancel, NativeEthLogEmitter, 0.000005m);
+
+        eth.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [lateChecksummed] = SnapshotForUsdt("0"),
+            [cancelChecksummed] = SnapshotForUsdt("0"),
+        });
+
+        var outcome = await sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(2, outcome.DepositAddressesChecked);
+        Assert.Equal(0, outcome.MismatchCount);
+        Assert.Empty(await LoadAuditLogsAsync());
+    }
+
+    [Fact]
+    public async Task T172f_A_Spam_Token_Row_Is_Not_Part_Of_The_Stablecoin_Expectation()
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fSpam");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 51m);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.SPAM_TOKEN_INCOMING, StablecoinType.USDT, 1000m,
+            BlockchainTransactionStatus.CONFIRMED,
+            toAddress: deposit.Address, paymentAddressId: deposit.Id, actualTokenAddress: SpamContract);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("51000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_A_Wrong_Token_And_Its_Refund_Count_Toward_The_Token_That_Moved()
+    {
+        // USDC on a USDT deposit: Token holds the EXPECTED USDT (06 §3.8), the
+        // chain moved USDC. 7 in, 6.50 refunded, 0.50 (the refund fee) still there.
+        var deposit = await SeedDepositAddressAsync("TDepositT172fWrongToken");
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.WRONG_TOKEN_INCOMING, StablecoinType.USDT, 7m,
+            BlockchainTransactionStatus.CONFIRMED,
+            toAddress: deposit.Address, paymentAddressId: deposit.Id, actualTokenAddress: TronUsdc);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.WRONG_TOKEN_REFUND, StablecoinType.USDT, 6.5m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: "TBuyerRefundAddress",
+            actualTokenAddress: TronUsdc, transactionId: deposit.TransactionId);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdc("500000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_A_Wrong_Token_Refund_After_The_Sweep_Draws_The_Hot_Wallets_Usdc()
+    {
+        await ConfigureHotWalletAsync();
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.SWEEP, StablecoinType.USDT, 100m,
+            BlockchainTransactionStatus.CONFIRMED, toAddress: HotWalletAddress);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.SWEEP, StablecoinType.USDC, 10m,
+            BlockchainTransactionStatus.CONFIRMED, toAddress: HotWalletAddress);
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.WRONG_TOKEN_REFUND, StablecoinType.USDT, 4m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: HotWalletAddress, toAddress: "TBuyerRefundAddress", actualTokenAddress: TronUsdc);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [HotWalletAddress] = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["USDT"] = "100000000",
+                ["USDC"] = "6000000",
+                ["TRX"] = "0",
+            },
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.True(outcome.HotWalletChecked);
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_A_Row_Of_Another_Network_With_The_Same_Sender_Is_Not_This_Deposits()
+    {
+        var deposit = await SeedDepositAddressAsync("TDepositT172fSameString");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 50m);
+        // Same sender text, other network: not an outflow of this TRON deposit.
+        await SeedBlockchainTransactionAsync(BlockchainTransactionType.BUYER_REFUND, StablecoinType.USDT, 50m,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: "0x7373737373737373737373737373737373737373",
+            network: BlockchainNetwork.ETHEREUM);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("50000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    [Fact]
+    public async Task T172f_A_Shortfall_After_A_Refund_Is_Still_Reported()
+    {
+        // The fix must not hide a real difference: 50 in, 30 refunded, chain 19.
+        var deposit = await SeedDepositAddressAsync("TDepositT172fShortfall");
+        await SeedConfirmedDepositInflowAsync(deposit.Id, deposit.Address,
+            BlockchainTransactionType.BUYER_PAYMENT, StablecoinType.USDT, 50m);
+        await SeedRefundAsync(deposit, BlockchainTransactionType.BUYER_REFUND, 30m);
+
+        _sidecar.QueueSnapshot(blockNumber: 1, addressTokens: new()
+        {
+            [deposit.Address] = SnapshotForUsdt("19000000"),
+        });
+
+        var outcome = await _sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(1, outcome.MismatchCount);
+        var push = Assert.Single(_publisher.Mismatches);
+        Assert.Equal(20m, push.Expected);
+        Assert.Equal(19m, push.Actual);
+    }
+
+    private Task SeedRefundAsync(PaymentAddress deposit, BlockchainTransactionType type, decimal amount) =>
+        SeedBlockchainTransactionAsync(type, StablecoinType.USDT, amount,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: deposit.Address, toAddress: "TBuyerRefundAddress",
+            transactionId: deposit.TransactionId);
+
+    private Task SeedEthereumInflowAsync(PaymentAddress deposit, BlockchainTransactionType type, decimal amount) =>
+        SeedBlockchainTransactionAsync(type, StablecoinType.USDT, amount,
+            BlockchainTransactionStatus.CONFIRMED,
+            toAddress: deposit.Address, paymentAddressId: deposit.Id,
+            network: BlockchainNetwork.ETHEREUM);
+
+    private Task SeedEthereumOutflowAsync(
+        PaymentAddress deposit, BlockchainTransactionType type, decimal amount, string sender)
+    {
+        var toHot = type is BlockchainTransactionType.SWEEP or BlockchainTransactionType.REFUND_FEE_SWEEP;
+        return SeedBlockchainTransactionAsync(type, StablecoinType.USDT, amount,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: sender,
+            toAddress: toHot ? "0x7171717171717171717171717171717171717171" : "0x7272727272727272727272727272727272727272",
+            paymentAddressId: toHot ? deposit.Id : null,
+            network: BlockchainNetwork.ETHEREUM,
+            transactionId: toHot ? null : deposit.TransactionId);
+    }
+
+    private Task SeedEthereumSpamAsync(PaymentAddress deposit, string contract, decimal amount) =>
+        SeedBlockchainTransactionAsync(BlockchainTransactionType.SPAM_TOKEN_INCOMING, StablecoinType.USDT, amount,
+            BlockchainTransactionStatus.CONFIRMED,
+            fromAddress: "0x7474747474747474747474747474747474747474", toAddress: deposit.Address,
+            paymentAddressId: deposit.Id, network: BlockchainNetwork.ETHEREUM,
+            actualTokenAddress: contract);
+
     // ─── Seeding helpers ────────────────────────────────────────────────
 
     private static IReadOnlyDictionary<string, string> SnapshotForUsdt(string raw) =>
@@ -652,13 +1021,21 @@ public sealed class ReconciliationServiceTests : IDisposable
         await _db.SaveChangesAsync();
     }
 
-    private Task SeedConfirmedDepositInflowAsync(
+    private async Task SeedConfirmedDepositInflowAsync(
         Guid paymentAddressId, string depositAddress,
-        BlockchainTransactionType type, StablecoinType token, decimal amount) =>
-        SeedBlockchainTransactionAsync(
+        BlockchainTransactionType type, StablecoinType token, decimal amount)
+    {
+        // T172f — the webhook writes an inbound row on its deposit's network
+        // (T148 RejectOnNetworkAsync); the deposit ledger reads that network only.
+        var network = await _db.Set<PaymentAddress>().AsNoTracking()
+            .Where(pa => pa.Id == paymentAddressId)
+            .Select(pa => pa.Network)
+            .FirstAsync();
+        await SeedBlockchainTransactionAsync(
             toAddress: depositAddress, paymentAddressId: paymentAddressId,
             type: type, token: token, amount: amount,
-            status: BlockchainTransactionStatus.CONFIRMED);
+            status: BlockchainTransactionStatus.CONFIRMED, network: network);
+    }
 
     private async Task SeedBlockchainTransactionAsync(
         BlockchainTransactionType type,
@@ -668,7 +1045,9 @@ public sealed class ReconciliationServiceTests : IDisposable
         string toAddress = "",
         string fromAddress = "",
         Guid? paymentAddressId = null,
-        BlockchainNetwork network = BlockchainNetwork.TRON)
+        BlockchainNetwork network = BlockchainNetwork.TRON,
+        string? actualTokenAddress = null,
+        Guid? transactionId = null)
     {
         // WP3 — CK_BlockchainTransactions_Type_Sweep requires every SWEEP row to
         // carry a deposit PaymentAddressId. Hot-wallet-scope fixtures that don't
@@ -690,7 +1069,9 @@ public sealed class ReconciliationServiceTests : IDisposable
             await SeedParentTransactionAsync(payoutParent.Value);
         }
 
-        var txId = payoutParent is { } parent
+        var txId = transactionId is { } explicitParent
+            ? explicitParent
+            : payoutParent is { } parent
             ? parent
             : paymentAddressId is null
             ? await EnsureFloatingParentTransactionAsync()
@@ -717,6 +1098,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             PaymentAddressId = paymentAddressId,
             Type = type,
             Token = token,
+            ActualTokenAddress = actualTokenAddress,
             Amount = amount,
             // T160c — CK_..._Type_RefundFeeSweep: every unit a collection moves is a recovered fee.
             RefundFeeRecovered = type == BlockchainTransactionType.REFUND_FEE_SWEEP ? amount : null,
@@ -1038,6 +1420,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             _walletAddresses,
             _runs,
             _outbox,
+            Contracts,
             _clock,
             NullLogger<ReconciliationService>.Instance);
 

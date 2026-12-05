@@ -152,6 +152,7 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
             _wallets,
             NullReconciliationRunObserver.Instance,
             new OutboxService(ctx),
+            Contracts,
             _clock,
             NullLogger<ReconciliationService>.Instance);
 
