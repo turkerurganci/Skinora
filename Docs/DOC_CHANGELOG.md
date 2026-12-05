@@ -197,6 +197,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-05 (**T172e / T172f — yeni görevler (`plan/11_F9.md` v1.35, T172f ⚠ PARA):** T172d'den sonra "T172e: Bildirim teslim satırları kaybolmaz" ve "T172f: Mutabakat depozitten çıkan iadeleri sayar" — kaynak T172 prova sonucu bağımsız doğrulama raporu tur 1 (genel hüküm KOŞULLU), ürün bulguları 1 ve 2; ikisi de S18 (gerçek Steam teslimatı) ve T173 mainnet pilotundan önce (proje sahibi kararı 2026-12-05, modal). Diğer ürün bulguları (3–15) `DEFERRED_BACKLOG.md` §14.)
+
 2026-12-01 (**T172d — yeni görev (`plan/11_F9.md` v1.34, ⚠ PARA):** T172c'den sonra "T172d: Deneme yayınında Steam taklidi" — kaynak proje sahibi isteği 2026-12-01 (satıcı hesabında takas edilebilir eşya yok, 7 gün kilidi); sahip kararları S1–S8 (backend'de de kilit, overlay + yeniden oluşturma + CLI, alarm yok, A/B hesapları, `[TAKLİT]` öneki, açık işlemde mod değişimi reddi; S5 T172 provası taklitle EK-4 ile); T172 provasının Steam adımlarından önce, T173'ü etkilemez.)
 
 2026-11-29 (**T172c — yeni görev (`plan/11_F9.md` v1.33, ⚠ PARA):** T172b'den sonra "T172c: Satıcı ödemesi sıcak cüzdan mutabakatına girer" — kaynak T172 prova planı tur 10 doğrulaması; T172 provasından ve T173'ten önce (proje sahibi kararı 2026-11-29, modal).)
