@@ -4,6 +4,10 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-05 — T172e ⏳ doğrulama tur 1 FAIL düzeltildi, yeniden doğrulama bekliyor (yarıda kalan gönderim yeniden gönderilmez, 30 dk sonra `INTERRUPTED_UNKNOWN` ile kapanır + metrik; süpürücü yarış testleri; bozma 12/12).
+
+**Önceki güncelleme:** 2026-12-05 — T172f ⏳ yapım bitti, doğrulama bekliyor (mutabakat depozitten çıkan iadeleri göndereniyle sayar, geç ödeme/yanlış token CONFIRMED + veri migration'ı, `0xff…fe` günlüğü spam sayılmaz; ⚠ PARA; önceki ajan yarıda kaldı, devralındı).
+
 **Önceki güncelleme:** 2026-12-05 — T172e ⏳ yapım bitti, doğrulama bekliyor (bildirim teslim satırları kaybolmaz: commit sonrası kuyruk, tek gönderim, 2 dk'lık süpürücü, 12 sa'ten eski satırlar göndermeden kapanır).
 
 **Önceki güncelleme:** 2026-12-05 — T172 prova sonucu işlendi (doğrulama tur 1 KOŞULLU); T172e ve T172f görevleri eklendi (⬚ Bekliyor; ürün bulguları 1–2, S18 ve T173'ten önce), bulgular 3–15 backlog §14'e yazıldı (`T172_PROVA_SONUC-RAPORU-1`; yalnız doküman, kod değişmedi).

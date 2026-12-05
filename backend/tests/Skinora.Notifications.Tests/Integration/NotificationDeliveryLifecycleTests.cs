@@ -156,7 +156,8 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
     private async Task<NotificationDeliverySweepResult> SweepAsync(
         TimeSpan elapsed,
         FakeBackgroundJobScheduler? scheduler = null,
-        DbCommandInterceptor? racer = null)
+        DbCommandInterceptor? racer = null,
+        DateTimeOffset? at = null)
     {
         await using var context = racer is null
             ? CreateContext()
@@ -169,7 +170,7 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
             scheduler ?? _scheduler,
             _observer,
             new NotificationDeliverySweepOptions(),
-            new FakeTimeProvider(DateTimeOffset.UtcNow.Add(elapsed)),
+            new FakeTimeProvider(at ?? DateTimeOffset.UtcNow.Add(elapsed)),
             NullLogger<NotificationDeliverySweepJob>.Instance);
         return await sweep.RunAsync(CancellationToken.None);
     }
@@ -613,6 +614,152 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
         Assert.Empty(sweeperScheduler.EnqueuedCalls);
         Assert.Single(_email.Sends);
         Assert.Equal(DeliveryStatus.SENT, (await ReloadAsync(id)).Status);
+    }
+
+    // ---- races with an in-flight row: a job has claimed the row and is still sending (T172e tur 2 S4-2) ----
+
+    /// <summary>
+    /// Starts a delivery job on its own context and returns once it has claimed
+    /// the row and is inside the channel send; the send finishes (and the
+    /// outcome is saved) only after <c>Release</c>.
+    /// </summary>
+    private async Task<InFlightJob> StartInFlightJobAsync(Guid deliveryId, int attemptNumber, int claimedAttempt)
+    {
+        var sending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _email.InFlight = () =>
+        {
+            sending.TrySetResult();
+            return release.Task;
+        };
+
+        var job = Task.Run(async () =>
+        {
+            await using var context = CreateContext();
+            await CreateJob(context).RunAsync(
+                deliveryId, attemptNumber, claimedAttempt, onClaimed: null, CancellationToken.None);
+        });
+
+        var first = await Task.WhenAny(sending.Task, job, Task.Delay(TimeSpan.FromSeconds(30)));
+        if (first != sending.Task)
+        {
+            await job;
+            throw new InvalidOperationException("The job never reached the channel send.");
+        }
+
+        return new InFlightJob(job, release);
+    }
+
+    private sealed record InFlightJob(Task Job, TaskCompletionSource Release)
+    {
+        /// <summary>Lets the send finish and waits for the job to record its outcome.</summary>
+        public async Task FinishAsync()
+        {
+            Release.TrySetResult();
+            await Job.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_ExpiredClose_LeavesARowThatAJobClaimedAfterTheSelectAndIsStillSending()
+    {
+        // The row is older than MaxAge and never attempted when the sweeper
+        // selects it; before the close, a job claims it (AttemptCount 1) and is
+        // mid-send. The close must not touch it: a FAILED row with
+        // AttemptCount 1 and the expired code is not "closed by the sweeper"
+        // for the job, so its SENT save would fail and its Hangfire retry would
+        // claim and send again (double send).
+        var id = await AddOrphanRowAsync();
+        InFlightJob? job = null;
+        var racer = new BeforeDeliveryUpdateInterceptor(async () =>
+            job = await StartInFlightJobAsync(id, attemptNumber: 1, claimedAttempt: 0));
+
+        var result = await SweepAsync(TimeSpan.FromHours(13), racer: racer);
+
+        Assert.Equal(1, racer.Fired);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        var inFlight = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.PENDING, inFlight.Status);
+        Assert.Equal(1, inFlight.AttemptCount);
+        Assert.Null(inFlight.LastError);
+
+        await job!.FinishAsync();
+
+        Assert.Single(_email.Sends);
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.SENT, row.Status);
+        Assert.Equal(1, row.AttemptCount);
+        Assert.Null(row.LastError);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_InterruptedClose_LeavesARowThatTheOwnersRetryReclaimedAfterTheSelect()
+    {
+        // A first attempt claimed the row and its outcome save failed (PENDING,
+        // AttemptCount 1, old claim) — the sweeper selects it as interrupted.
+        // Before the close, the owner's Hangfire retry re-claims it
+        // (AttemptCount 2, fresh UpdatedAt) and is mid-send. The close repeats
+        // "claim older than InterruptedAge" and must leave it alone.
+        var id = await AddOrphanRowAsync(d => d.AttemptCount = 1);
+        await Task.Delay(50);
+        var sweepAt = DateTimeOffset.UtcNow.Add(new NotificationDeliverySweepOptions().InterruptedAge);
+        InFlightJob? job = null;
+        var racer = new BeforeDeliveryUpdateInterceptor(async () =>
+        {
+            await Task.Delay(50); // the re-claim is stamped after the sweeper's cutoff
+            job = await StartInFlightJobAsync(id, attemptNumber: 2, claimedAttempt: 1);
+        });
+
+        var result = await SweepAsync(TimeSpan.Zero, racer: racer, at: sweepAt);
+
+        Assert.Equal(1, racer.Fired);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        Assert.Equal(0, _observer.InterruptedCount);
+        var inFlight = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.PENDING, inFlight.Status);
+        Assert.Equal(2, inFlight.AttemptCount);
+        Assert.Null(inFlight.LastError);
+
+        await job!.FinishAsync();
+
+        Assert.Single(_email.Sends);
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.SENT, row.Status);
+        Assert.Equal(2, row.AttemptCount);
+        Assert.Null(row.LastError);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_InterruptedAge_IsMeasuredFromTheClaim_NotFromTheRowsCreation()
+    {
+        // A row created long before (its commit-time job was lost) is
+        // re-queued and claimed just now; its send is in flight when the
+        // sweeper runs. Measured from CreatedAt it would look interrupted;
+        // measured from the claim (UpdatedAt) it is a live send.
+        var id = await AddOrphanRowAsync();
+        await Task.Delay(50);
+        var sweepAt = DateTimeOffset.UtcNow.Add(new NotificationDeliverySweepOptions().InterruptedAge);
+        await Task.Delay(50);
+        var job = await StartInFlightJobAsync(id, attemptNumber: 1, claimedAttempt: 0);
+
+        var result = await SweepAsync(TimeSpan.Zero, at: sweepAt);
+
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        Assert.Equal(0, _observer.InterruptedCount);
+        var inFlight = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.PENDING, inFlight.Status);
+        Assert.Equal(1, inFlight.AttemptCount);
+        Assert.True(inFlight.CreatedAt < sweepAt.UtcDateTime - new NotificationDeliverySweepOptions().InterruptedAge);
+
+        await job.FinishAsync();
+
+        Assert.Single(_email.Sends);
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.SENT, row.Status);
+        Assert.Null(row.LastError);
     }
 
     /// <summary>

@@ -468,6 +468,89 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
         Assert.Equal(1, reloaded.AttemptCount);
     }
 
+    // ---- Execute: the claim is kept on the Hangfire job (T172e tur 2 S4-3) ----
+
+    private async Task ExecuteAsync(
+        SpyNotificationChannelHandler spy, FakeHangfireJob job, Guid deliveryId, CancellationToken shutdownToken = default)
+    {
+        await using var context = CreateContext();
+        CreateSut(spy, context: context).Execute(deliveryId, job.CreateContext(deliveryId, shutdownToken));
+    }
+
+    private async Task<NotificationDelivery> ReloadAsync(Guid deliveryId)
+    {
+        await using var verify = CreateContext();
+        return await verify.Set<NotificationDelivery>().AsNoTracking().SingleAsync(d => d.Id == deliveryId);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Execute_TransientFailure_ThenHangfireRetryOfTheSameJob_SendsAgain_AndRemembersEachClaim()
+    {
+        // The rehearsal probe as a suite test: attempt 1 claims the row and
+        // fails transiently; Hangfire counts a retry and runs the same job —
+        // it must find its own claim on the job and send.
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        var job = new FakeHangfireJob();
+
+        spy.ExceptionFactory = () => new TransientChannelDeliveryException("blip");
+        await Assert.ThrowsAsync<TransientChannelDeliveryException>(() => ExecuteAsync(spy, job, delivery.Id));
+
+        Assert.Equal("1", job.Parameter(NotificationDeliveryJob.ClaimedAttemptParameter));
+        var failed = await ReloadAsync(delivery.Id);
+        Assert.Equal(DeliveryStatus.FAILED, failed.Status);
+        Assert.Equal(1, failed.AttemptCount);
+
+        spy.ExceptionFactory = null;
+        job.CountRetry();
+        await ExecuteAsync(spy, job, delivery.Id);
+
+        Assert.Equal(2, spy.Sends.Count);
+        Assert.Equal("2", job.Parameter(NotificationDeliveryJob.ClaimedAttemptParameter));
+        var sent = await ReloadAsync(delivery.Id);
+        Assert.Equal(DeliveryStatus.SENT, sent.Status);
+        Assert.Equal(2, sent.AttemptCount);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Execute_ReRunOfTheSameAttemptAfterARestart_DoesNotResend_ButAnotherJobsRetryDoesNotSendEither()
+    {
+        // Attempt 1 claims the row and is cut off (the outcome save never
+        // happens). Hangfire re-runs the same job without counting a retry:
+        // the job parameter says this attempt already claimed → no resend.
+        // A second job that never claimed the row does not send on its retry.
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        var owner = new FakeHangfireJob();
+
+        using (var shutdown = new CancellationTokenSource())
+        {
+            spy.ExceptionFactory = () =>
+            {
+                shutdown.Cancel();
+                return new OperationCanceledException(shutdown.Token);
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                ExecuteAsync(spy, owner, delivery.Id, shutdown.Token));
+            spy.ExceptionFactory = null;
+        }
+
+        Assert.Equal("1", owner.Parameter(NotificationDeliveryJob.ClaimedAttemptParameter));
+        await ExecuteAsync(spy, owner, delivery.Id); // re-run, RetryCount unchanged
+
+        var other = new FakeHangfireJob();
+        other.CountRetry();
+        await ExecuteAsync(spy, other, delivery.Id);
+
+        Assert.Single(spy.Sends);
+        Assert.Null(other.Parameter(NotificationDeliveryJob.ClaimedAttemptParameter));
+        var row = await ReloadAsync(delivery.Id);
+        Assert.Equal(DeliveryStatus.PENDING, row.Status);
+        Assert.Equal(1, row.AttemptCount);
+    }
+
     /// <summary>
     /// Before the first save of the job's context, updates the row through a
     /// separate connection (bumps its RowVersion) — once.

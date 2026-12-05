@@ -36,7 +36,10 @@ namespace Skinora.Shared.Persistence.Migrations
     /// </remarks>
     public partial class T172f_FinalInboundConfirmed : Migration
     {
-        /// <summary>The correction's WHERE clause, shared with its preview query (DEPLOY_RUNBOOK).</summary>
+        /// <summary>
+        /// The correction's WHERE clause. DEPLOY_RUNBOOK §P.4's preview query
+        /// is a hand copy of it (no test ties the two) — change both together.
+        /// </summary>
         internal const string SelectionSql = @"
 FROM BlockchainTransactions bt
 INNER JOIN Transactions t ON t.Id = bt.TransactionId

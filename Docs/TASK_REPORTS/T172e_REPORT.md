@@ -1,6 +1,6 @@
 # T172e — Bildirim teslim satırları kaybolmaz
 
-**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 1 ✗ FAIL → düzeltildi, yeniden doğrulama bekliyor | **Tarih:** 2026-12-05
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 ✗ FAIL → düzeltildi, tur 2 ✓ PASS (HEAD `1946c073`), S4 notları kapanışta işlendi | **Tarih:** 2026-12-05
 
 **Kaynak:** T172 prova sonucu doğrulama raporu tur 1, ürün bulgusu 1 (2026-12-05). Sıra: S18 (gerçek Steam teslimatı) ve T173'ten önce (proje sahibi kararı 2026-12-05, modal).
 
@@ -63,6 +63,8 @@
 |---|---|---|
 | Build | ✓ | `dotnet build Skinora.sln` — 0 hata (6 uyarı, hepsi önceden var) |
 | Notifications (unit + integration) | ✓ 236/236 | `INTEGRATION_TEST_SQL_SERVER='Server=(localdb)\MSSQLLocalDB;…' dotnet test tests/Skinora.Notifications.Tests` (son koşu bu rapordan hemen önce; ilk tam koşuda tek kırmızı LocalDB bağlantı zaman aşımıydı — `HappyPath…PayoutCompleted…`, tek başına ✓) |
+| Notifications — tur 2 kapanışı (main birleştirildikten sonra) | ✓ 255/255 | aynı komut; 12 yeni test (2 `Execute`, 3 uçuştaki satır yarışı, 7 ayar okuma) |
+| API — `PrometheusNotificationDeliveryObserverTests` | ✓ 2/2 | tur 2 kapanışı |
 | API (Testcontainers'a bağlı olmayanlar) | ✓ 982/982 | `dotnet test tests/Skinora.API.Tests`; 262 kırmızının hepsi "Failed to connect to Docker endpoint" (Docker motoru bu sırada çalışmıyordu, aşağıda) — CI'da koşar |
 
 ### Bozma (kritik satırlar bilerek bozuldu)
@@ -141,6 +143,37 @@ Betik (`mutate.py`, geçici, commit edilmedi) her bozmayı tek dosyada metin de�
 
 Sonuç: 12/12 yakalandı.
 
+## Tur 2 kapanışı (doğrulama ✓ PASS, HEAD `1946c073`)
+
+Bağımsız yeniden doğrulama (görevin tamamı, Opus high) PASS verdi; S1–S3 yok, 4 × S4. Kapanışta üretim mantığı **değişmedi** — yalnız test, yorum ve belge. Önce `origin/main` (T172f, #391, `768bf1df`) birleştirildi (merge commit `f55cb2ad`; belge çakışmaları iki taraf korunarak çözüldü: 05 v3.45 ve 06 v6.43 — T172f v3.44/v6.42 main'de önce birleştiği için T172e bir üst sürüm; DOC_CHANGELOG'da T172e girdileri T172f'nin üstünde).
+
+| Bulgu | Kapanış |
+|---|---|
+| S4-3 — `Execute`'un iş parametresi kablolaması suite'te yoktu (J4/J5 yalnız prob testinde yakalandı); ayar okuma ve sayaç adları testsiz | Test projesinde Hangfire.InMemory yok → `TestSupport/FakeHangfireJob` (`PerformContext` + Moq `IStorageConnection`, iş parametreleri yeniden denemeler boyunca kalan bir depoda; `RetryCount`'u test Hangfire'ın yeniden deneme süzgeci gibi ilerletir). İki test: `Execute_TransientFailure_ThenHangfireRetryOfTheSameJob_SendsAgain_AndRemembersEachClaim` (doğrulayıcının probu: geçici hata → aynı işin yeniden denemesi gönderir, `SENT`/2, parametre 1 → 2), `Execute_ReRunOfTheSameAttemptAfterARestart_DoesNotResend_ButAnotherJobsRetryDoesNotSendEither`. `NotificationDeliverySweepOptionsTests` (varsayılanlar, dört anahtar birimleriyle, geçersiz değerde varsayılan) ve API'de `PrometheusNotificationDeliveryObserverTests` (dört sayaç adı = runbook'un sorguladığı ad, her çağrı yalnız kendi sayacını artırır) |
+| S4-2 — uçuştaki satırla süpürücü yarışı testsizdi (S4, S6, S12 kaçıyordu) | Spy kanala `InFlight` kapısı: iş satırı alır, gönderimin içinde bekler. Üç test: `Sweeper_ExpiredClose_LeavesARowThatAJobClaimedAfterTheSelectAndIsStillSending` (S6 — çift gönderime karşı yük taşıyan koşul), `Sweeper_InterruptedClose_LeavesARowThatTheOwnersRetryReclaimedAfterTheSelect` (S4), `Sweeper_InterruptedAge_IsMeasuredFromTheClaim_NotFromTheRowsCreation` (S12). Hepsi sonunda satırın `SENT` olduğunu ve tek gönderimi doğrular |
+| S4-1 — 2.+ denemede ve deploy anında yarıda kalan satır `FAILED`'de sessiz kalıyor | Kod değişmedi (bilinçli). 05 §7.6 madde 4, 09 §13.5, 06 §2.23 (a) ve runbook §P.8'e bir-iki cümle; backlog `NotificationDeliveryRetryInterruptedStamp` (⚪; yapılacak: iş göndermeden çıktığı bu iki yolda satırı koşullu `INTERRUPTED_UNKNOWN` ile kapatsın + `interrupted_total`) |
+| S4-4 — yorum/belge sapmaları | `INotificationDispatcher.cs` XML yorumu (dağıtıcı kuyruğa koymaz; kesici + süpürücü); "en çok bir kez" 05 §7.6 ve runbook §P.8'de "çöküş ve kesintide" diye daraltıldı, sınır yazıldı (sonuç kaydı geçici DB hatasıyla yazılamazsa Hangfire yeniden denemesi ikinci kez gönderir — T78'den kalma); runbook §P.8 doğrulama tablosu sırası 1–5 |
+
+**T172f doğrulama notları (düşük, yalnız belge/yorum):** D1 — 05 §3.3 ve `ReconciliationService.ReconcileDepositAddressAsync` yorumu: TRON adresi olduğu gibi geçer, karşılaştırma SQL'de kolon harmanlamasıyla harf duyarsızdır (zararsız: `UQ (Network, Address)` + base58check). D2 — runbook §P.4 önizleme sorgusunun migration `SelectionSql`'in elle kopyası olduğu, birlikte değişmesi gerektiği (runbook + migration yorumu). D4 — 06 (onay sayısı notu) ve 08 §3.4 (v3.54): geç ödeme / yanlış token Ethereum satırına onay sayısı 0. D3 (birim testin kurduğu sıcak cüzdan `WRONG_TOKEN_REFUND`) kapsam dışı bırakıldı.
+
+### Bozma — tur 2 kapanışı
+
+Her bozma tek dosyada `sed` ile yapıldı, test projesi derlendi, T172e test sınıfları (`NotificationDeliveryLifecycleTests|NotificationDeliveryJobTests|NotificationDispatcherTests|NotificationDeliverySweepOptionsTests`, 58 test, LocalDB) ya da API'de `PrometheusNotificationDeliveryObserverTests` koşuldu, dosya `git checkout` ile geri alındı.
+
+| # | Bozma | Sonuç | Yakalayan |
+|---|---|---|---|
+| J4 | `Execute`: alma kaydı iş parametresine yazılmasın (`onClaimed` = `null`) | ✓ kırmızı (2) | `Execute_TransientFailure_ThenHangfireRetry…`, `Execute_ReRunOfTheSameAttemptAfterARestart…` |
+| J5 | `Execute`: iş parametresi okunmasın (`claimedAttempt = 0`) | ✓ kırmızı (1) | `Execute_TransientFailure_ThenHangfireRetry…` |
+| S4 | Yarıda kalma `UPDATE`'inde `UpdatedAt < eşik` yok | ✓ kırmızı (1) | `Sweeper_InterruptedClose_LeavesARowThatTheOwnersRetryReclaimed…` |
+| S6 | Süresi geçmiş kapatma `UPDATE`'inde `AttemptCount = 0` yok | ✓ kırmızı (1) | `Sweeper_ExpiredClose_LeavesARowThatAJobClaimedAfterTheSelect…` |
+| S12 | Yarıda kalma eşiği `UpdatedAt` yerine `CreatedAt` (seçim + güncelleme) | ✓ kırmızı (2) | `Sweeper_InterruptedAge_IsMeasuredFromTheClaim…`, `Sweeper_InterruptedClose_LeavesARowThatTheOwnersRetryReclaimed…` |
+| O1 | Ayar anahtarı `InterruptedAgeMinutes` → `InterruptedAge` | ✓ kırmızı (1) | `Each_Key_Is_Read_With_Its_Unit` |
+| O2 | `MaxAgeHours` dakika olarak okunsun | ✓ kırmızı (1) | `Each_Key_Is_Read_With_Its_Unit` |
+| M1 | Sayaç adı `…_interrupted_total` → `…_interrupt_total` | ✓ kırmızı (1) | `Counter_Names_Are_The_Ones_The_Runbook_Queries` |
+| M2 | `Expired` çağrısı `RequeuedTotal`'ı artırsın | ✓ kırmızı (1) | `Each_Call_Moves_Only_Its_Own_Counter` |
+
+Sonuç: 9/9 yakalandı (doğrulayıcının kaçırdığı J4, J5, S4, S6, S12 dahil). Geri alındıktan sonra tam Notifications suite'i 255/255.
+
 ## Devralınan işte değişenler
 
 - **Korunan:** kesici, süpürücü, registrar, gözlemci + Prometheus sayaçları, dağıtıcı ve iş değişiklikleri, testler — kriterlere karşı okundu, derlendi, testler koşuldu; tasarım doğru bulundu.
@@ -159,14 +192,15 @@ Sonuç: 12/12 yakalandı.
 ## Commit & PR
 
 - Branch: `task/T172e-bildirim-teslimi`
-- Commit: `c080b49f` — T172e: Bildirim teslim satırları kaybolmaz; `17d53e9d` PR no; tur 1 düzeltmesi: `d84f6bc9` (kod + test) + belge/rapor commit'i
+- Commit: `c080b49f` — T172e: Bildirim teslim satırları kaybolmaz; `17d53e9d` PR no; tur 1 düzeltmesi: `d84f6bc9` (kod + test) + `1946c073` (belge/rapor); tur 2 kapanışı: merge `f55cb2ad` (origin/main T172f) + kapanış commit'i (test, yorum, belge)
 - PR: #390
 - CI: dal CI'ı yönetici tarafından izleniyor
 
 ## Known Limitations / Follow-up
 
 - ~~Alma kaydı ile gönderim arasında süreç çökerse satır `PENDING`/`AttemptCount ≥ 1` kalır, kimse görmez~~ → tur 1 düzeltmesinde kapandı (aşağıda "Tur 1 düzeltmeleri", S1). Kalan, bilinçli: yarıda kalan bildirim **yeniden gönderilmez** (at-most-once); mesaj gitmemiş olabilir — görünürlük `interrupted_total` + kimlikli uyarı logu + runbook sorgusu.
-- Alma kaydından sonraki **2.+ denemede** yarıda kalan satır (önceki denemenin geçici hatasıyla zaten `FAILED`) yeniden çalıştırmada gönderilmez ve `FAILED` + o hata mesajıyla kalır; `PENDING`'de takılmaz, ama `INTERRUPTED_UNKNOWN` damgası da almaz (kapatma yalnız `PENDING` satırlara).
+- Alma kaydından sonraki **2.+ denemede** yarıda kalan satır (önceki denemenin geçici hatasıyla zaten `FAILED`) yeniden çalıştırmada gönderilmez ve `FAILED` + o hata mesajıyla kalır; `PENDING`'de takılmaz, ama `INTERRUPTED_UNKNOWN` damgası da almaz (kapatma yalnız `PENDING` satırlara). Aynı görünüm deploy anında eski kodla yeniden deneme bekleyen (iş parametresi olmayan) işte de oluşur (tur 2 S4-1) — belgede yazılı, backlog `NotificationDeliveryRetryInterruptedStamp`.
+- "En çok bir kez" çöküş ve kesinti içindir: gönderim başarılı olup `SENT` kaydı geçici DB hatasıyla yazılamazsa Hangfire yeniden denemesi ikinci kez gönderir (T78'den kalma, T172e değiştirmedi).
 - Gönderim 30 dk'dan uzun asılı kalıp sonra başarılı olursa satır `FAILED` + `INTERRUPTED_UNKNOWN` kalır (gönderim gitmiştir; "UNKNOWN" bu yüzden). Kanal HTTP zaman aşımı ≤ 100 sn olduğundan pratikte olmaz.
 - Yeni sayaçlar için alarm kuralı yok — backlog `NotificationDeliverySafetyNetAlerts` (S4-3).
 - Süpürücü yalnız `CreatedAt`'e göre kapatır; dış kanal kotası/kanal kapalılığı nedeniyle uzun bekleyen satırlar da 12 sa sonra kapanır (amaçlanan).

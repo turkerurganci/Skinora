@@ -521,8 +521,12 @@ public sealed class ReconciliationService : IReconciliationService
     /// </list>
     /// Each row is read once (one WHERE), so a sweep matched both ways is not
     /// counted twice. The address parameter goes through the column's
-    /// canonical converter (06 §1.4): an EVM address compares lowercase whatever
-    /// case it was written in, a TRON base58 address compares exactly.
+    /// canonical converter (06 §1.4): an EVM address is lowercased whatever
+    /// case it was written in, a TRON base58 address is passed as is. The
+    /// comparison itself runs in SQL under the column's default collation,
+    /// i.e. case-insensitively for TRON too; harmless, because
+    /// <c>UQ (Network, Address)</c> under the same collation and base58check
+    /// both rule out two deposits differing only in letter case.
     /// </remarks>
     private async Task<int> ReconcileDepositAddressAsync(
         BlockchainNetwork network,
