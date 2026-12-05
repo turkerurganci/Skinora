@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-11-29 — T172c — `SELLER_PAYOUT` satırının `FromAddress`'i gönderimde ağın sıcak cüzdanı (⚠ PARA). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.42** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-05 — T172e — §2.23 DeliveryStatus: uçuştaki `PENDING` ve `FAILED`in üç anlamı (`EXPIRED_NOT_SENT`, `INTERRUPTED_UNKNOWN`). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -423,10 +423,10 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 
 | Değer | Açıklama |
 |-------|----------|
-| `PENDING` | Gönderim kuyruğunda, henüz denenmedi |
+| `PENDING` | `AttemptCount = 0`: gönderim kuyruğunda, henüz denenmedi. `AttemptCount ≥ 1`: ilk deneme satırı aldı, gönderim **uçuşta** (sonucu henüz yazılmadı); bu durumda `InterruptedAge`'den (varsayılan 30 dk) uzun kalan satır yarıda kalmış sayılır ve süpürücü kapatır (`FAILED` + `INTERRUPTED_UNKNOWN`) (05 §7.6, T172e) |
 | `SENT` | Başarıyla gönderildi |
 | `DEFERRED` | Sessiz saat ya da bakım penceresi nedeniyle **ertelendi** — `DeferredNotificationDeliveryJob` pencere kapanınca yeniden dener. Başarısızlık değildir (T134) |
-| `FAILED` | Maksimum retry sonrası başarısız |
+| `FAILED` | Başarısız ya da gönderilmeden kapatıldı; ayrım `LastError` ve `AttemptCount` ile: (a) kanal hatası — `LastError` hata mesajı; Hangfire yeniden denemeleri sürerken de bu durumdadır, son denemeden / kalıcı hatadan sonra kesinleşir; (b) `LastError` `EXPIRED_NOT_SENT:` ile başlar, `AttemptCount = 0` — hiç denenmeden `MaxAge` (12 sa) aşıldı, süpürücü göndermeden kapattı; (c) `LastError` `INTERRUPTED_UNKNOWN:` ile başlar, `AttemptCount ≥ 1` — ilk deneme yarıda kaldı (süreç durdu / gönderim iptal edildi), teslim edilip edilmediği bilinmiyor, süpürücü yeniden göndermeden kapattı (en çok bir kez teslim). (b) ve (c) hiçbir iş tarafından bir daha gönderilmez (05 §7.6, T172e) |
 
 > **Kaynak:** 02 §18 — dış kanal bildirimleri. NotificationDelivery.Status field'ında kullanılır.
 

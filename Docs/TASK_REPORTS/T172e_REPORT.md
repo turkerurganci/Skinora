@@ -1,6 +1,6 @@
 # T172e — Bildirim teslim satırları kaybolmaz
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti, doğrulama bekliyor | **Tarih:** 2026-12-05
+**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 1 ✗ FAIL → düzeltildi, yeniden doğrulama bekliyor | **Tarih:** 2026-12-05
 
 **Kaynak:** T172 prova sonucu doğrulama raporu tur 1, ürün bulgusu 1 (2026-12-05). Sıra: S18 (gerçek Steam teslimatı) ve T173'ten önce (proje sahibi kararı 2026-12-05, modal).
 
@@ -89,6 +89,58 @@ Her bozma tek dosyada `perl` ile yapıldı, `Skinora.Notifications.Tests` yenide
 
 Sonuç: 16 bozmanın 15'i yakalandı; kaçan B3 senkron eşdeğeridir (üretimde EF async yolu kullanılır; aynı mantık B3b ile yakalandı).
 
+## Tur 1 düzeltmeleri (doğrulama ✗ FAIL, HEAD `17d53e9d`)
+
+Bulgular `T172e_VALIDATION.md`; hepsi aynı dalda (PR #390).
+
+**S1 — yarıda kalan gönderim görünmez ve kalıcı `PENDING` kalıyordu → kapatıldı (raporun (b) seçeneği).**
+- Süpürücüye yeni ilk adım: `PENDING` + `AttemptCount ≥ 1` + `UpdatedAt` (alma kaydı anı) `InterruptedAge`'den eski → **göndermeden** `FAILED` + `LastError = INTERRUPTED_UNKNOWN: ...`; `AttemptCount` olduğu gibi kalır; `skinora_backend_notification_delivery_interrupted_total` + uyarı logu (satır kimlikleriyle).
+- **Eşik varsayılanı 30 dk** (`NotificationDeliverySweep:InterruptedAgeMinutes`). Gerekçe: canlı bir ilk deneme bu durumda yalnız tek bir gönderim süresince kalır (kanal HTTP zaman aşımı ≤ 100 sn); yeniden başlatma/çöküş sonrası Hangfire'ın yeniden çalıştırması (SQL storage öksüz işi ~5 dk içinde yeniden alır) zaten göndermez. 30 dk ikisinin de çok üstünde → kapatılan satır hâlâ gönderen bir işin satırı olmaz; satır da aynı gün `PENDING`'den çıkar.
+- **Koşullu ve atomik:** her satır için ayrı `UPDATE ... WHERE Id AND Status = PENDING AND AttemptCount >= 1 AND UpdatedAt < eşik`; seçimle güncelleme arasında satır ilerlediyse (sonuç yazıldıysa) 0 satır, dokunulmaz. Log ve metrik yalnız gerçekten kapatılan satırları sayar.
+- **Çift gönderim yasağı korunur:** iş artık süpürücünün kapattığı her satırı (`IsClosedBySweeper`: `FAILED` + (`AttemptCount = 0` ya da `LastError` `INTERRUPTED_UNKNOWN` ile başlar)) hiçbir denemede göndermez. Kapatma satırın `rowversion`'ını değiştirdiğinden asılı kalmış bir işin sonuç kaydı eşzamanlılık hatası alır, Hangfire yeniden dener, yeniden deneme kapatılmış satırı görüp çıkar.
+- Belgeler: 05 §7.6 madde 4 (at-most-once, yarıda kalan deneme yeniden gönderilmez, Hangfire yeniden denemeleri yalnız satırı almış işte) + madde 5 (yeni adım) + madde 6; 09 §13.5 yeni satır "Dış yan etkili işte en çok bir kez"; runbook §P.8 (kontrol sorgusu artık `PENDING`'deki her satırı — hiç denenmemiş + yarıda kalmış, en eski dokunuşla — ve kapatılanları kodlarıyla gösteriyor; doğrulama tablosuna madde 5).
+
+**S4-1 — kapatma/damga koşulları test edilmiyordu → deterministik yarış testleri.** `BeforeDeliveryUpdateInterceptor` (EF `DbCommandInterceptor`) süpürücünün `NotificationDeliveries` üzerindeki ilk `UPDATE`'inden hemen önce, yani seçimden sonra, bir kez yarışı çalıştırır:
+- `Sweeper_ExpiredClose_DoesNotOverwriteARowAJobClaimedAfterTheSelect` — gerçek iş satırı alıp gönderir; kapatma satırı ezmez (`SENT` kalır, `expired` 0).
+- `Sweeper_InterruptedClose_DoesNotOverwriteARowWhoseSendFinishedAfterTheSelect` — uçuştaki iş sonucunu yazar; yarıda kalma kapatması ezmez.
+- `Sweeper_RequeueStamp_SkipsARowAJobClaimedAfterTheSelect_AndEnqueuesNothing` — damga 0 satır; iş kuyruğa **girmez** (eskiden seçilen her kimlik damgadan bağımsız kuyruğa giriyordu; artık yalnız damgalanan satır kuyruğa girer ve damga koşulunda `UpdatedAt <= eşik` de var — üst üste binen iki süpürme aynı satırı iki kez kuyruğa koyamaz).
+- Uçtan uca: `InterruptedFirstAttempt_IsNotResent_AndTheSweeperClosesItAfterInterruptedAge` — gönderim sırasında iptal (sonuç kaydı da iptal) → `PENDING`/`1`; yeniden çalıştırma (alma kaydı hatırlanmış da, hatırlanmamış da) göndermez; +20 dk dokunulmaz; +31 dk kapatılır, metrik 1, kuyruk boş; sahibin yeniden denemesi göndermez; toplam tek gönderim.
+- `Sweeper_IgnoresRowsThatWereAttemptedOrFinished` → `Sweeper_IgnoresRowsThatLeftPending` (artık `PENDING`/`1` satırı içermiyor; o yol yukarıdaki testlerde).
+
+**S4-2 — 06 §2.23 + atıf.** 06 v6.42 §2.23: `PENDING` + `AttemptCount ≥ 1` = uçuşta; `FAILED`'in üç anlamı (kanal hatası — yeniden denemeler sürerken de; `EXPIRED_NOT_SENT`; `INTERRUPTED_UNKNOWN`). Kesici XML yorumu "09 §13.3" → "§13.5". (`INotificationDispatcher.cs`'teki eski "09 §13.3" atfı bu görevden önce vardı, dokunulmadı.)
+
+**S4-3 — alarm.** Kural eklenmedi (alarm gürültüsü ayrı konu, deploy anında beklenen tek seferlik artışlar yalancı alarm üretir). Backlog §14'e ⚪ `NotificationDeliverySafetyNetAlerts` satırı (dört sayaç, önerilen kural biçimi).
+
+**S4-4 — retry koşusu ilk deneme kuralından geçmiyordu → uygulandı (ucuz, şema değişmiyor).** Alma kaydı Hangfire işinin kendisine de yazılır: alma kaydı kaydedildikten sonra, göndermeden önce `PerformContext.SetJobParameter("DeliveryClaimedAttempt", attemptNumber)`. Kurallar (`RunAsync(id, attemptNumber, claimedAttempt, onClaimed, ct)`):
+- `claimedAttempt == 0` (bu iş satırı hiç almadı) → hangi deneme olursa olsun yalnız `PENDING` + `AttemptCount = 0` satırı gönderebilir. Satırın sahibi başka işse yeniden denemesi de gönderemez.
+- `claimedAttempt >= attemptNumber` (bu deneme satırı zaten aldı, yarıda kaldı ve yeniden çalıştırılıyor) → göndermez (uyarı logu). 1. denemede eskiden de böyleydi (`AttemptCount ≠ 0`); artık 2.+ denemede de aynı.
+- Parametre yazılamazsa gönderim olmaz (çağrı göndermenin dışında); yeniden deneme satırın sahibi sayılmaz, çıkar; satır yarıda kalma kapatmasına düşer — güvenli yön.
+- Hangfire bağlamı olmayan eski imza (`RunAsync(id, attemptNumber, ct)`, testler) önceki anlamı korur (`attemptNumber > 1` → önceki deneme almış sayılır).
+- Testler: `RunAsync_RetryOfAJobThatNeverClaimedTheRow_DoesNotSend_TheOwnersRetryDoes`, `RunAsync_ReRunOfAnAttemptThatAlreadyClaimed_DoesNotResend`, `RunAsync_RowClosedAsInterruptedBySweeper_IsNeverResent_EvenByTheOwnersRetry`. `Execute`'un `PerformContext` yolu birim testle koşulmadı (Hangfire `PerformContext` kurmak gerekir); mantık `RunAsync` üzerinden test edildi, `Execute` yalnız parametreyi okuyup yazıyor.
+
+**Testler:** Notifications 243/243 (LocalDB; 236 + 7 yeni), çözüm derlemesi 0 hata.
+
+### Bozma — tur 1 düzeltmeleri
+
+Betik (`mutate.py`, geçici, commit edilmedi) her bozmayı tek dosyada metin değiştirerek yaptı, `Skinora.Notifications.Tests` derlendi, T172e test sınıfları (`NotificationDeliveryLifecycleTests|NotificationDeliveryJobTests|NotificationDispatcherTests`, 46 test, LocalDB) koşuldu, dosya `git checkout` ile geri alındı; sonda backend temiz.
+
+| # | Bozma | Sonuç | Yakalayan |
+|---|---|---|---|
+| B01 | Süresi geçmiş kapatma `UPDATE`'i koşulsuz (`PENDING`/`AttemptCount = 0` yok) — doğrulamanın M18'i | ✓ kırmızı (1) | `Sweeper_ExpiredClose_DoesNotOverwrite…` |
+| B02 | Yarıda kalma kapatması `UPDATE`'inde `Status = PENDING` yok | ✓ kırmızı (1) | `Sweeper_InterruptedClose_DoesNotOverwrite…` |
+| B03 | Yeniden kuyruk damgasında `PENDING`/`AttemptCount = 0` yok | ✓ kırmızı (1) | `Sweeper_RequeueStamp_Skips…` |
+| B04 | Damga 0 satır olsa da kuyruğa koy | ✓ kırmızı (1) | `Sweeper_RequeueStamp_Skips…` |
+| B05 | Yarıda kalma adımı hiç seçmez | ✓ kırmızı (2) | `InterruptedFirstAttempt_…`, `Sweeper_InterruptedClose_…` |
+| B06 | `InterruptedAge` 30 → 10 dk | ✓ kırmızı (1) | `InterruptedFirstAttempt_…` (+20 dk'da dokunulmamalı) |
+| B07 | `interrupted` metriği bildirilmez | ✓ kırmızı (1) | `InterruptedFirstAttempt_…` |
+| B08 | Kapatma `INTERRUPTED_UNKNOWN` yazmaz | ✓ kırmızı (1) | `InterruptedFirstAttempt_…` |
+| B09 | İş `INTERRUPTED_UNKNOWN` kapatmasını tanımaz | ✓ kırmızı (2) | `RunAsync_RowClosedAsInterruptedBySweeper_…`, `InterruptedFirstAttempt_…` |
+| B10 | İş: zaten alınmış denemenin yeniden çalıştırılmasını durdurmaz | ✓ kırmızı (2) | `RunAsync_ReRunOfAnAttemptThatAlreadyClaimed_…`, `InterruptedFirstAttempt_…` |
+| B11 | İş: ilk deneme kuralı yine `attemptNumber == 1`'e bağlı (S4-4 öncesi) | ✓ kırmızı (1) | `RunAsync_RetryOfAJobThatNeverClaimedTheRow_…` |
+| B12 | İş: alma kaydından sonra `onClaimed` çağrılmaz | ✓ kırmızı (1) | `RunAsync_RetryOfAJobThatNeverClaimedTheRow_…` |
+
+Sonuç: 12/12 yakalandı.
+
 ## Devralınan işte değişenler
 
 - **Korunan:** kesici, süpürücü, registrar, gözlemci + Prometheus sayaçları, dağıtıcı ve iş değişiklikleri, testler — kriterlere karşı okundu, derlendi, testler koşuldu; tasarım doğru bulundu.
@@ -100,20 +152,23 @@ Sonuç: 16 bozmanın 15'i yakalandı; kaçan B3 senkron eşdeğeridir (üretimde
 ## Altyapı Değişiklikleri
 
 - Migration: Yok (şema değişmedi; `FAILED` + `LastError` mevcut CHECK'e uyar).
-- Config/env: isteğe bağlı `NotificationDeliverySweep:MinAgeSeconds` (120), `:MaxAgeHours` (12), `:BatchSize` (200); verilmezse varsayılan.
+- Config/env: isteğe bağlı `NotificationDeliverySweep:MinAgeSeconds` (120), `:MaxAgeHours` (12), `:InterruptedAgeMinutes` (30), `:BatchSize` (200); verilmezse varsayılan. Hangfire iş parametresi `DeliveryClaimedAttempt` (yalnız Hangfire storage, şema değil).
 - Yeni Hangfire tekrarlayan işi: `notification-delivery-sweep` (her 2 dk).
 - Docker değişikliği: Yok.
 
 ## Commit & PR
 
 - Branch: `task/T172e-bildirim-teslimi`
-- Commit: `c080b49f` — T172e: Bildirim teslim satırları kaybolmaz; devamı: PR no (bu commit)
+- Commit: `c080b49f` — T172e: Bildirim teslim satırları kaybolmaz; `17d53e9d` PR no; tur 1 düzeltmesi: `d84f6bc9` (kod + test) + belge/rapor commit'i
 - PR: #390
 - CI: dal CI'ı yönetici tarafından izleniyor
 
 ## Known Limitations / Follow-up
 
-- **Alma kaydı ile gönderim arasında süreç çökerse** (satır `PENDING`, `AttemptCount = 1`): Hangfire işi `RetryCount` artmadan yeniden çalıştırır → `attemptNumber == 1` ve `AttemptCount ≠ 0` → "duplicate first-attempt" deyip çıkar; süpürücü de `AttemptCount ≠ 0` satıra bakmaz → bu dar pencerede bildirim kaybolabilir (at-most-once tercih edildi; çift gönderim yasağı önce). Görünürlük: o satır `PENDING`/`AttemptCount ≥ 1` kalır. Gerekirse sonraki adım: belirli yaştan eski `PENDING` + `AttemptCount ≥ 1` satırları için ayrı bir alarm.
+- ~~Alma kaydı ile gönderim arasında süreç çökerse satır `PENDING`/`AttemptCount ≥ 1` kalır, kimse görmez~~ → tur 1 düzeltmesinde kapandı (aşağıda "Tur 1 düzeltmeleri", S1). Kalan, bilinçli: yarıda kalan bildirim **yeniden gönderilmez** (at-most-once); mesaj gitmemiş olabilir — görünürlük `interrupted_total` + kimlikli uyarı logu + runbook sorgusu.
+- Alma kaydından sonraki **2.+ denemede** yarıda kalan satır (önceki denemenin geçici hatasıyla zaten `FAILED`) yeniden çalıştırmada gönderilmez ve `FAILED` + o hata mesajıyla kalır; `PENDING`'de takılmaz, ama `INTERRUPTED_UNKNOWN` damgası da almaz (kapatma yalnız `PENDING` satırlara).
+- Gönderim 30 dk'dan uzun asılı kalıp sonra başarılı olursa satır `FAILED` + `INTERRUPTED_UNKNOWN` kalır (gönderim gitmiştir; "UNKNOWN" bu yüzden). Kanal HTTP zaman aşımı ≤ 100 sn olduğundan pratikte olmaz.
+- Yeni sayaçlar için alarm kuralı yok — backlog `NotificationDeliverySafetyNetAlerts` (S4-3).
 - Süpürücü yalnız `CreatedAt`'e göre kapatır; dış kanal kotası/kanal kapalılığı nedeniyle uzun bekleyen satırlar da 12 sa sonra kapanır (amaçlanan).
 - API integration testleri yerelde koşulmadı (Docker motoru çalışmıyordu; LocalDB ile tam API koşusu 20+ dk'da asılı kaldı, durduruldu). API tarafındaki değişiklik yalnız DI kaydı + registrar; CI gösterecek.
 - Deneme yayınında uçtan uca doğrulama runbook §P.8 tablosuyla bir sonraki prova turunda.
