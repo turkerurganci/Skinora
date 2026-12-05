@@ -107,8 +107,8 @@ Sonuç: 16 bozmanın 15'i yakalandı; kaçan B3 senkron eşdeğeridir (üretimde
 ## Commit & PR
 
 - Branch: `task/T172e-bildirim-teslimi`
-- Commit: (aşağıdaki PR'daki T172e commit'i)
-- PR: (push sonrası eklenecek)
+- Commit: `c080b49f` — T172e: Bildirim teslim satırları kaybolmaz; devamı: PR no (bu commit)
+- PR: #390
 - CI: dal CI'ı yönetici tarafından izleniyor
 
 ## Known Limitations / Follow-up
