@@ -287,7 +287,10 @@ public sealed class BlockchainWebhookEndpointTests : IClassFixture<BlockchainWeb
         Assert.NotNull(row);
         Assert.Equal(BlockchainTransactionType.WRONG_TOKEN_INCOMING, row!.Type);
         Assert.Equal("TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8", row.ActualTokenAddress);
-        Assert.Equal(BlockchainTransactionStatus.DETECTED, row.Status);
+        // T172f (⚠ PARA) — reported final, no later confirmation: recorded CONFIRMED.
+        Assert.Equal(BlockchainTransactionStatus.CONFIRMED, row.Status);
+        Assert.Equal(20, row.ConfirmationCount);
+        Assert.NotNull(row.ConfirmedAt);
     }
 
     // ─── T72 — Amount validation end-to-end (02 §4.4, 08 §3.4) ─────────

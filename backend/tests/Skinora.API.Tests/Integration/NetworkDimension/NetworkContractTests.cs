@@ -320,6 +320,76 @@ public class NetworkContractTests : IntegrationTestBase
         Assert.Equal(0, row.ConfirmationCount);
     }
 
+    // ===================== T172f — reported-final inbound rows are CONFIRMED =====================
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, 20)]
+    [InlineData(BlockchainNetwork.ETHEREUM, 0)]
+    public async Task T172f_Late_Payment_And_Wrong_Token_Are_Recorded_Confirmed_And_The_Database_Accepts_Them(
+        BlockchainNetwork network, int expectedCount)
+    {
+        var tron = network == BlockchainNetwork.TRON;
+        var late = await SeedPaymentAddressAsync(network, tron ? TronDeposit : EvmLower, hdIndex: 74,
+            status: MonitoringStatus.POST_CANCEL_24H);
+        var active = await SeedPaymentAddressAsync(network, tron ? SellerWallet : EvmLower2, hdIndex: 75);
+        var hash = tron ? new string('a', 64) : "0x" + new string('a', 64);
+        var hash2 = tron ? new string('b', 64) : "0x" + new string('b', 64);
+
+        await using (var ctx = CreateContext())
+        {
+            var h = NewHandler(ctx);
+            Assert.Equal(BlockchainWebhookResult.Applied, await h.HandleLatePaymentDetectedAsync(
+                new()
+                {
+                    Event = BlockchainWebhookEvents.LatePaymentDetected,
+                    Network = network.ToString(),
+                    Data = new()
+                    {
+                        PaymentAddressId = late.Id,
+                        TransactionId = late.TransactionId,
+                        TxHash = hash,
+                        FromAddress = tron ? SellerWallet : EvmLower2,
+                        ToAddress = late.Address,
+                        TokenSymbol = "USDT",
+                        Amount = "62.050000",
+                        MonitorState = "POST_CANCEL_24H",
+                    }
+                }, "l", default));
+            Assert.Equal(BlockchainWebhookResult.Applied, await h.HandleWrongTokenIncomingAsync(
+                new()
+                {
+                    Event = BlockchainWebhookEvents.WrongTokenIncoming,
+                    Network = network.ToString(),
+                    Data = new()
+                    {
+                        PaymentAddressId = active.Id,
+                        TransactionId = active.TransactionId,
+                        TxHash = hash2,
+                        FromAddress = tron ? TronDeposit : EvmLower,
+                        ToAddress = active.Address,
+                        ActualContractAddress = tron ? "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8" : EvmChecksummed,
+                        ActualTokenSymbol = "USDC",
+                        Amount = "7.000000",
+                    }
+                }, "w", default));
+        }
+
+        await using var verify = CreateContext();
+        var lateRow = await verify.Set<BlockchainTransaction>().AsNoTracking().SingleAsync(b => b.PaymentAddressId == late.Id);
+        var wrongRow = await verify.Set<BlockchainTransaction>().AsNoTracking().SingleAsync(b => b.PaymentAddressId == active.Id);
+        Assert.Equal((BlockchainTransactionType.BUYER_PAYMENT, BlockchainTransactionStatus.CONFIRMED, expectedCount),
+            (lateRow.Type, lateRow.Status, lateRow.ConfirmationCount));
+        Assert.NotNull(lateRow.ConfirmedAt);
+        Assert.Equal((BlockchainTransactionType.WRONG_TOKEN_INCOMING, BlockchainTransactionStatus.CONFIRMED, expectedCount),
+            (wrongRow.Type, wrongRow.Status, wrongRow.ConfirmationCount));
+        Assert.NotNull(wrongRow.ConfirmedAt);
+
+        // 11 T172f: the PENDING/DETECTED query over these deposits is empty.
+        Assert.False(await verify.Set<BlockchainTransaction>().AnyAsync(b =>
+            (b.PaymentAddressId == late.Id || b.PaymentAddressId == active.Id)
+            && (b.Status == BlockchainTransactionStatus.PENDING || b.Status == BlockchainTransactionStatus.DETECTED)));
+    }
+
     // ===================== Per-network settings read their own rows =====================
 
     [Fact]

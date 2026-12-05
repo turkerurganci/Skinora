@@ -53,7 +53,7 @@ public interface IAmountValidationService
     /// </summary>
     /// <param name="wrongTokenIncoming">
     /// The <see cref="BlockchainTransaction"/> row the caller has just
-    /// persisted at <c>Status=DETECTED</c> with <c>ActualTokenAddress</c>
+    /// persisted at <c>Status=CONFIRMED</c> (T172f — reported final) with <c>ActualTokenAddress</c>
     /// populated.
     /// </param>
     /// <param name="correlationId">Webhook correlation id for log fan-out.</param>
@@ -72,7 +72,7 @@ public interface IAmountValidationService
     /// </summary>
     /// <param name="latePayment">
     /// The <see cref="BlockchainTransaction"/> row the caller has just
-    /// persisted at <c>Type=BUYER_PAYMENT</c> / <c>Status=DETECTED</c>.
+    /// persisted at <c>Type=BUYER_PAYMENT</c> / <c>Status=CONFIRMED</c> (T172f — reported final).
     /// </param>
     /// <param name="correlationId">Webhook correlation id for log fan-out.</param>
     /// <param name="cancellationToken"/>

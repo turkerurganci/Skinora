@@ -18,11 +18,11 @@ namespace Skinora.Shared.Events;
 /// <see cref="RefundBlockedAdminAlertEvent"/> instead.
 ///
 /// <para>
-/// T71 emits <c>WRONG_TOKEN_INCOMING</c> at Status=DETECTED but does not run
-/// finality (TronGrid filter returns <c>only_confirmed=true</c> so the
-/// inbound side is treated as final-on-detection in the T72 MVP). Multi-event
-/// finality probing for wrong-token incomings is forward-deferred — see
-/// K-future in <c>Docs/TASK_REPORTS/T72_REPORT.md</c>.
+/// The services report a wrong token only for a transfer that is already
+/// final (TRON <c>only_confirmed=true</c> + solidity node, Ethereum
+/// <c>finalized</c>), and no later event confirms it — since T172f the
+/// backend writes <c>WRONG_TOKEN_INCOMING</c> at <c>Status=CONFIRMED</c>
+/// (before T172f it stayed DETECTED and the deposit reconciliation missed it).
 /// </para>
 /// </remarks>
 /// <param name="EventId">Outbox-level event identifier.</param>
