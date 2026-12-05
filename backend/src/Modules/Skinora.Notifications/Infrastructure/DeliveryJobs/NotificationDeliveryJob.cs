@@ -70,6 +70,7 @@ public sealed class NotificationDeliveryJob
     private readonly INotificationTemplateResolver _templateResolver;
     private readonly INotificationAdminAlertSink _alertSink;
     private readonly IBackgroundJobScheduler _jobScheduler;
+    private readonly INotificationDeliveryObserver _observer;
     private readonly ILogger<NotificationDeliveryJob> _logger;
 
     public NotificationDeliveryJob(
@@ -78,6 +79,7 @@ public sealed class NotificationDeliveryJob
         INotificationTemplateResolver templateResolver,
         INotificationAdminAlertSink alertSink,
         IBackgroundJobScheduler jobScheduler,
+        INotificationDeliveryObserver observer,
         ILogger<NotificationDeliveryJob> logger)
     {
         _dbContext = dbContext;
@@ -85,6 +87,7 @@ public sealed class NotificationDeliveryJob
         _templateResolver = templateResolver;
         _alertSink = alertSink;
         _jobScheduler = jobScheduler;
+        _observer = observer;
         _logger = logger;
     }
 
@@ -114,10 +117,14 @@ public sealed class NotificationDeliveryJob
 
         if (delivery is null)
         {
-            // Producer transaction never committed (09 §13.3) or the row was
-            // archived. Either way, nothing to do.
+            // T172e — jobs are enqueued after the producer's commit
+            // (NotificationDeliveryEnqueueInterceptor), so a missing row means
+            // the write rolled back or the row was archived. Not silent: a
+            // warning + metric, and if the row does commit later (a commit EF
+            // did not see) NotificationDeliverySweepJob re-queues it.
+            _observer.RowMissing();
             _logger.LogWarning(
-                "NotificationDelivery {DeliveryId} not found — job skipped.",
+                "NotificationDelivery {DeliveryId} not found — job skipped (producer rolled back or row archived; a later commit is re-queued by the delivery sweeper).",
                 deliveryId);
             return;
         }
@@ -126,6 +133,31 @@ public sealed class NotificationDeliveryJob
         {
             // Idempotency at row level — duplicate enqueue or replay should
             // not trigger a second external send.
+            return;
+        }
+
+        if (delivery.Status == DeliveryStatus.FAILED && delivery.AttemptCount == 0)
+        {
+            // T172e — closed by the sweeper as too old to send (never attempted).
+            _logger.LogInformation(
+                "NotificationDelivery {DeliveryId} was closed unsent ({LastError}) — job skipped.",
+                delivery.Id,
+                delivery.LastError);
+            return;
+        }
+
+        if (attemptNumber == 1
+            && (delivery.Status != DeliveryStatus.PENDING || delivery.AttemptCount != 0))
+        {
+            // T172e — the first attempt belongs to exactly one job. The
+            // commit-time job and a sweeper job can both exist for one row;
+            // whichever claims the row first owns it (and its Hangfire
+            // retries), the other one stops here.
+            _logger.LogInformation(
+                "NotificationDelivery {DeliveryId} already attempted ({Status}, AttemptCount={AttemptCount}) — duplicate first-attempt job skipped.",
+                delivery.Id,
+                delivery.Status,
+                delivery.AttemptCount);
             return;
         }
 
@@ -138,7 +170,22 @@ public sealed class NotificationDeliveryJob
             ?? throw new InvalidOperationException(
                 $"No INotificationChannelHandler registered for channel {delivery.Channel}.");
 
+        // T172e — claim the attempt before sending. The save is guarded by the
+        // row's RowVersion (09 §10.4): if a concurrent job (or the sweeper)
+        // changed the row since it was read, the save fails and this job
+        // stops without sending — the same row is never sent twice.
         delivery.AttemptCount += 1;
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogInformation(
+                "NotificationDelivery {DeliveryId} was claimed by another run — job skipped.",
+                delivery.Id);
+            return;
+        }
 
         var rendered = new RenderedNotificationTemplate(notification.Title, notification.Body);
 

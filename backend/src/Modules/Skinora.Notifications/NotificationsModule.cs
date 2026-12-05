@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -12,6 +13,7 @@ using Skinora.Shared.Discord;
 using Skinora.Shared.Email;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Notifications;
+using Skinora.Shared.Persistence;
 using StackExchange.Redis;
 
 namespace Skinora.Notifications;
@@ -130,6 +132,20 @@ public static class NotificationsModule
         // registered so a row already in DEFERRED before the swap still
         // has a runnable job class to dispatch to.
         services.AddScoped<DeferredNotificationDeliveryJob>();
+
+        // T172e — delivery jobs are enqueued after the producer's commit, and a
+        // periodic sweeper re-queues (or closes, when too old) PENDING rows that
+        // were never attempted (05 §7.6). The API host registers the Prometheus
+        // observer first; this default serves other hosts/tests. The sweeper's
+        // recurring registration lives in the API host
+        // (NotificationDeliverySweepJobRegistrar).
+        services.TryAddSingleton<INotificationDeliveryObserver>(NullNotificationDeliveryObserver.Instance);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(NotificationDeliverySweepOptions.FromConfiguration(key => configuration[key]));
+        services.AddScoped<NotificationDeliverySweepJob>();
+        services.AddSingleton<NotificationDeliveryEnqueueInterceptor>();
+        services.ConfigureDbContext<AppDbContext>((sp, options) =>
+            options.AddInterceptors(sp.GetRequiredService<NotificationDeliveryEnqueueInterceptor>()));
 
         // T78 — inbound Resend webhook handler. Registered regardless of
         // provider so staging environments running the logging stub can

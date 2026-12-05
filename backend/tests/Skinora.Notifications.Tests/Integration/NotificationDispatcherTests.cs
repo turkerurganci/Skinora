@@ -47,6 +47,10 @@ public class NotificationDispatcherTests : IntegrationTestBase
         await context.SaveChangesAsync();
     }
 
+    // Not disposed explicitly: EF closes the connection after each command, and
+    // the base class clears the pools before dropping the database.
+    private AppDbContext _dispatchContext = null!;
+
     private (NotificationDispatcher Dispatcher,
              FakeBackgroundJobScheduler Scheduler,
              RecordingNotificationRealtimePublisher RealtimePublisher) CreateSut(
@@ -64,10 +68,13 @@ public class NotificationDispatcherTests : IntegrationTestBase
         var scheduler = new FakeBackgroundJobScheduler();
         var realtimePublisher = new RecordingNotificationRealtimePublisher();
 
+        // T172e — the dispatcher's unit of work carries the production
+        // interceptor, so the delivery jobs appear only after its commit.
+        _dispatchContext = DeliveryEnqueueTestSupport.CreateContext(ConnectionString, scheduler);
+
         var dispatcher = new NotificationDispatcher(
-            Context,
+            _dispatchContext,
             resolver,
-            scheduler,
             realtimePublisher,
             channels ?? NotificationChannelAvailability.FromConfiguration(_ => null),
             NullLogger<NotificationDispatcher>.Instance);
@@ -105,7 +112,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync(n => n.UserId == _user.Id);
@@ -140,7 +147,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync(n => n.UserId == _user.Id);
@@ -175,7 +182,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var verify = CreateContext();
         var deliveries = await verify.Set<NotificationDelivery>().ToListAsync();
@@ -217,9 +224,11 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        Assert.Single(scheduler.EnqueuedCalls);
+        // T172e — nothing is enqueued before the commit.
+        Assert.Empty(scheduler.EnqueuedCalls);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
+        Assert.Single(scheduler.EnqueuedCalls);
         await using var verify = CreateContext();
         var delivery = Assert.Single(await verify.Set<NotificationDelivery>().ToListAsync());
         Assert.Equal(NotificationChannel.EMAIL, delivery.Channel);
@@ -230,7 +239,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task DispatchAsync_EnqueuesOneJob_PerDeliveryRow()
+    public async Task DispatchAsync_EnqueuesOneJob_PerDeliveryRow_AfterCommit()
     {
         await SetPreferenceAsync(NotificationChannel.EMAIL, enabled: true, externalId: "user@example.com");
         await SetPreferenceAsync(NotificationChannel.TELEGRAM, enabled: true, externalId: "9876");
@@ -245,9 +254,10 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        Assert.Equal(2, scheduler.EnqueuedCalls.Count);
+        Assert.Empty(scheduler.EnqueuedCalls);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
+        Assert.Equal(2, scheduler.EnqueuedCalls.Count);
         await using var verify = CreateContext();
         var deliveries = await verify.Set<NotificationDelivery>().ToListAsync();
         Assert.Equal(2, deliveries.Count);
@@ -270,7 +280,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync();
@@ -301,7 +311,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
             },
             CancellationToken.None);
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync();
@@ -377,7 +387,7 @@ public class NotificationDispatcherTests : IntegrationTestBase
         await using var preCommit = CreateContext();
         Assert.Empty(await preCommit.Set<Notification>().ToListAsync());
 
-        await Context.SaveChangesAsync();
+        await _dispatchContext.SaveChangesAsync();
 
         await using var postCommit = CreateContext();
         Assert.Single(await postCommit.Set<Notification>().ToListAsync());

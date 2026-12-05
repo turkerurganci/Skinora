@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,11 +62,13 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
     }
 
     private FakeBackgroundJobScheduler _lastScheduler = new();
+    private readonly SpyNotificationDeliveryObserver _observer = new();
 
     private NotificationDeliveryJob CreateSut(
         SpyNotificationChannelHandler? spy = null,
         SpyNotificationAdminAlertSink? alertSink = null,
-        FakeBackgroundJobScheduler? scheduler = null)
+        FakeBackgroundJobScheduler? scheduler = null,
+        AppDbContext? context = null)
     {
         var handlers = new List<INotificationChannelHandler>
         {
@@ -86,11 +89,12 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
         _lastScheduler = scheduler ?? new FakeBackgroundJobScheduler();
 
         return new NotificationDeliveryJob(
-            Context,
+            context ?? Context,
             handlers,
             resolver,
             alertSink ?? new SpyNotificationAdminAlertSink(),
             _lastScheduler,
+            _observer,
             NullLogger<NotificationDeliveryJob>.Instance);
     }
 
@@ -119,7 +123,8 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
         // Random unknown id → producer transaction never committed (09 §13.3).
         await sut.RunAsync(Guid.NewGuid(), attemptNumber: 1, CancellationToken.None);
 
-        // Should not have thrown; nothing else to assert.
+        // Should not have thrown; T172e — not silent either: the metric moved.
+        Assert.Equal(1, _observer.RowMissingCount);
     }
 
     [Fact]
@@ -269,6 +274,7 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
             resolver,
             alertSink,
             new FakeBackgroundJobScheduler(),
+            new SpyNotificationDeliveryObserver(),
             NullLogger<NotificationDeliveryJob>.Instance);
 
         var telegramDelivery = await AddDeliveryAsync(NotificationChannel.TELEGRAM, "12345");
@@ -278,5 +284,137 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
         Assert.Empty(emailSpy.Sends);
         Assert.Single(telegramSpy.Sends);
         Assert.Equal("12345", telegramSpy.Sends[0].Target);
+    }
+
+    // ---- T172e — one row, one send ----
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_FirstAttempt_RowAlreadyAttempted_SkipsWithoutSending()
+    {
+        // The commit-time job and a sweeper job can both exist for one row:
+        // whichever ran first took the attempt; the other first-attempt job stops.
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        delivery.AttemptCount = 1;
+        await Context.SaveChangesAsync();
+
+        var sut = CreateSut(spy);
+        await sut.RunAsync(delivery.Id, attemptNumber: 1, CancellationToken.None);
+
+        Assert.Empty(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(1, reloaded.AttemptCount);
+        Assert.Equal(DeliveryStatus.PENDING, reloaded.Status);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_RowClosedUnsentBySweeper_IsNeverSent_EvenOnARetryRun()
+    {
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        delivery.Status = DeliveryStatus.FAILED;
+        delivery.LastError = NotificationDeliverySweepJob.ExpiredReason;
+        await Context.SaveChangesAsync();
+
+        var sut = CreateSut(spy);
+        // attemptNumber 2: a Hangfire retry run is not covered by the
+        // first-attempt rule — the closed-row check must stop it on its own.
+        await sut.RunAsync(delivery.Id, attemptNumber: 2, CancellationToken.None);
+
+        Assert.Empty(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(DeliveryStatus.FAILED, reloaded.Status);
+        Assert.Equal(0, reloaded.AttemptCount);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_RowChangedBetweenReadAndClaim_ClaimFailsAndNothingIsSent()
+    {
+        // Deterministic race: right before this job's claim is written, another
+        // writer (a concurrent job, or the sweeper's stamp) changes the row.
+        // The RowVersion-guarded claim must lose and the job must not send.
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+
+        var racer = new TouchRowBeforeSaveInterceptor(ConnectionString, delivery.Id);
+        await using var jobContext = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlServer(ConnectionString)
+                .AddInterceptors(racer)
+                .Options);
+
+        var sut = CreateSut(spy, context: jobContext);
+        await sut.RunAsync(delivery.Id, attemptNumber: 1, CancellationToken.None);
+
+        Assert.True(racer.Touched);
+        Assert.Empty(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(0, reloaded.AttemptCount);
+        Assert.Equal(DeliveryStatus.PENDING, reloaded.Status);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_ManyConcurrentFirstAttemptJobs_SendExactlyOnce()
+    {
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+
+        var contexts = Enumerable.Range(0, 8).Select(_ => CreateContext()).ToList();
+        var jobs = contexts.Select(c => CreateSut(spy, context: c)).ToList();
+
+        await Task.WhenAll(jobs.Select(job =>
+            Task.Run(() => job.RunAsync(delivery.Id, attemptNumber: 1, CancellationToken.None))));
+
+        foreach (var c in contexts)
+            await c.DisposeAsync();
+
+        Assert.Single(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(DeliveryStatus.SENT, reloaded.Status);
+        Assert.Equal(1, reloaded.AttemptCount);
+    }
+
+    /// <summary>
+    /// Before the first save of the job's context, updates the row through a
+    /// separate connection (bumps its RowVersion) — once.
+    /// </summary>
+    private sealed class TouchRowBeforeSaveInterceptor : SaveChangesInterceptor
+    {
+        private readonly string _database;
+        private readonly Guid _deliveryId;
+
+        public TouchRowBeforeSaveInterceptor(string database, Guid deliveryId)
+        {
+            _database = database;
+            _deliveryId = deliveryId;
+        }
+
+        public bool Touched { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Touched)
+            {
+                Touched = true;
+                await using var other = new AppDbContext(
+                    new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_database).Options);
+                await other.Set<NotificationDelivery>()
+                    .Where(d => d.Id == _deliveryId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, DateTime.UtcNow), cancellationToken);
+            }
+
+            return result;
+        }
     }
 }

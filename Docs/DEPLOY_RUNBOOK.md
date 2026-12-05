@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-01 — T172d: §K.9 deneme yayınında Steam taklidi (aç/kapa, CLI, üç kilit, kalıntı); §O satır 14 + §F kontrolü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-05 — T172e: §P.8 bildirim teslimi — süpürücü, metrikler, eski PENDING satırların kapatılması. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -2050,3 +2050,36 @@ Elenenler: **Cloudflare Health Checks** ücretsiz planda yok (yalnız Pro ve üs
 | 3b | Ethereum **birincil** sağlayıcı URL'sini başka zincirin (ör. ana ağ yerine Sepolia ya da tersi) URL'si yap | ERROR logu "RPC provider is on another chain"; 10 dk + 10 dk sonra `ethereum-rpc-provider-failing` (`provider=<birincil>`; `outcome="chain_mismatch"` her 30 sn'de bir sayılır); ödemeler yedekten sürer. Satırı geri al → servis yeniden başlatılınca sağlayıcı tekrar kullanılır |
 | 4 | Admin S22 ekranında Ethereum sıcak cüzdan bakiyesi | Panodaki `bakiye ETHEREUM` ile aynı |
 | 5 | **Gerçek backend ile uçtan uca** (T170 doğrulamasından devir): Ethereum sıcak adresine 4000 USDT üstü bakiye koy; backend'in Ethereum servis URL'sini geçici bozuk ver; sıcak cüzdan izleyicisinin cron'unu 2 saatten seyrek yap | Sırasıyla `hot-wallet-threshold-breached` (`network="ETHEREUM"`, `direction="upper"`), ~3 dk içinde `blockchain-service-degraded` (`network="ETHEREUM"`), 2 saat sonra `hot-wallet-monitor-stale` (`network="ETHEREUM"`); üçü de "PARA ALARMI" olarak Telegram + e-postaya. T170'te bu üç alarm yalnız C# koddaki ad ve etiketlerle beslenen yapay seriyle canlı ateşletildi; gerçek backend'in yayımladığı seriyle ateşlemesi bu adımda görülür |
+
+### P.8 Bildirim teslimi — kaybolan satırlar ve süpürücü (T172e)
+
+**Ne değişti:** Bildirim teslim işi (`NotificationDeliveryJob`) artık teslim satırı commit edildikten sonra kuyruğa girer; her 2 dakikada bir çalışan `notification-delivery-sweep` işi `PENDING` + hiç denenmemiş (`AttemptCount = 0`) satırları yeniden kuyruğa koyar ya da 12 saatten eskiyse göndermeden kapatır. Kullanıcı bildirimleri ve admin e-postaları aynı yoldan gider. Ayrıntı: 05 §7.6.
+
+**Metrikler** (backend `/metrics`; olağan yolda üçü de düz kalır):
+
+| Metrik | Artarsa |
+|---|---|
+| `skinora_backend_notification_delivery_requeued_total` | Bir satırın işi kaybolmuş, süpürücü yeniden kuyruğa koydu (bildirim ≤ ~4 dk gecikmeyle gider) |
+| `skinora_backend_notification_delivery_expired_total` | Hiç denenmemiş satır 12 saati geçti, gönderilmeden kapatıldı (`Status = FAILED`, `LastError` `EXPIRED_NOT_SENT:` ile başlar) |
+| `skinora_backend_notification_delivery_row_missing_total` | Bir iş satırını bulamadı (üretici işlem geri alındı ya da satır arşivlendi) |
+
+**Loglar:** `Notification delivery sweep re-queued …` / `… closed … unsent …` (uyarı, satır kimlikleriyle), `NotificationDelivery … not found — job skipped …` (uyarı).
+
+**Ayarlar** (backend ortamı, yeniden başlatmayla): `NotificationDeliverySweep__MinAgeSeconds` (varsayılan 120), `NotificationDeliverySweep__MaxAgeHours` (12), `NotificationDeliverySweep__BatchSize` (200).
+
+**Deneme yayınında ilk açılış:** günlerce `PENDING` kalmış eski satırlar (T172 provası) ilk süpürmede **kapatılır, gönderilmez** — beklenen tek seferlik bir `closed … unsent` uyarısı ve `expired_total` artışı. 12 saatten yeni olanlar gönderilir. Kontrol:
+
+```bash
+sa_sqlcmd -I -d Skinora -Q "SELECT Status, COUNT(*) FROM NotificationDeliveries WHERE AttemptCount = 0 GROUP BY Status"
+```
+
+Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING` satır yok ya da yalnız son 2 dakikanın satırları; kapatılanlar `FAILED`.
+
+**Doğrulama (bir sonraki prova turunda):**
+
+| # | Adım | Beklenen |
+|---|---|---|
+| 1 | Backend açılış logu | `NotificationDeliverySweepJob registered with cron '*/2 * * * *'` |
+| 2 | Hangfire panosu → Recurring jobs | `notification-delivery-sweep` var, son çalışması başarılı |
+| 3 | Bir işlem akışı (kabul, ödeme penceresi, tamamlanma, iade/iptal) | Her bildirim için `NotificationDeliveries` satırı `SENT`; yukarıdaki sorguda kalıcı `PENDING` yok |
+| 4 | Admin uyarısı tetikleyen bir olay (ör. ödeme hatası) | `ADMIN_PAYMENT_FAILURE` satırı `SENT`, e-posta gelir |

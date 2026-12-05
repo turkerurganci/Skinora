@@ -1,0 +1,127 @@
+# T172e — Bildirim teslim satırları kaybolmaz
+
+**Faz:** F9 | **Durum:** ⏳ Yapım bitti, doğrulama bekliyor | **Tarih:** 2026-12-05
+
+**Kaynak:** T172 prova sonucu doğrulama raporu tur 1, ürün bulgusu 1 (2026-12-05). Sıra: S18 (gerçek Steam teslimatı) ve T173'ten önce (proje sahibi kararı 2026-12-05, modal).
+
+> **Devir notu:** İlk yapımcı ajan işin ortasında API kimlik hatasıyla öldü; commit, rapor ve doküman yazamadı. İkinci yapımcı worktree'deki commit edilmemiş kısmi işi devraldı, kabul kriterlerine karşı okudu, derleyip testleri kendisi koştu; düzeltip tamamladı (aşağıda "Devralınan işte değişenler").
+
+---
+
+## Hata (olgu)
+
+`NotificationDispatcher` teslim satırını DbContext'e ekleyip **kaydetmeden** `NotificationDeliveryJob`'u kuyruğa koyuyordu. Outbox dispatcher'ın tek `SaveChanges`'ından önce çalışan bir Hangfire işçisi satırı bulamıyor, "not found — job skipped" deyip çıkıyordu; `PENDING` satırı yeniden deneyen bir şey yoktu. T172 provasında kullanıcı bildirimlerinin ve admin e-postalarının (`ADMIN_PAYMENT_FAILURE`, `ADMIN_PLATFORM_OUTAGE`) bir kısmı `PENDING`, `AttemptCount = 0` kaldı (S5.2, S5.3, S5.4, S5.11, S6.5, S7.4, S15.3).
+
+## Yapılan İşler
+
+- **Commit'ten sonra kuyruk — `NotificationDeliveryEnqueueInterceptor`** (EF `SaveChangesInterceptor` + `IDbTransactionInterceptor`, singleton, bağlam başına durum `ConditionalWeakTable`'da): `SavingChanges`'ta eklenen `PENDING` teslim satırlarının kimliklerini yakalar; `SavedChanges`'ta açık işlem yoksa (kaydın kendi işlemi commit olmuştur) kuyruğa koyar, açık işlem varsa `TransactionCommitted`'a kadar bekletir. Başarısız/iptal kayıt, geri alınan işlem, ve Commit/Rollback olmadan dispose edilip yeni işlem başlatılan bağlam → hiçbir şey kuyruğa girmez. Zamanlayıcı hatası kaydı bozmaz (satır commit olmuştur; süpürücü yakalar).
+- **Dağıtıcı:** kuyruğa koyma kaldırıldı; `IBackgroundJobScheduler` bağımlılığı düştü. Satırı yine ekler, kaydetmez (outbox iş birimi atomikliği korunur).
+- **İş (`NotificationDeliveryJob`):**
+  - Satır yoksa uyarı logu + `row_missing` metriği (sessiz değil).
+  - Süpürücünün göndermeden kapattığı satır (`FAILED` + `AttemptCount = 0`) hiçbir koşuda gönderilmez.
+  - İlk deneme tek işe aittir: `attemptNumber == 1` iken satır `PENDING`/`AttemptCount = 0` değilse çıkar; göndermeden önce `AttemptCount`'u artırıp kaydeder — kayıt satırın `RowVersion`'ıyla korunur, eşzamanlılık hatasında göndermeden çıkar. Hangfire yeniden denemeleri (`attemptNumber > 1`) işi alanın devamıdır.
+- **Süpürücü (`NotificationDeliverySweepJob`, `notification-delivery-sweep`, `*/2 * * * *`, `[AutomaticRetry(Attempts = 0)]`):** yalnız `PENDING AND AttemptCount = 0` satırlar. `UpdatedAt` ≥ `MinAge` (2 dk) önce → koşullu tek `UPDATE` ile `UpdatedAt` damgalanır, yeni iş kuyruğa girer (satır `MinAge` başına en çok bir kez). `CreatedAt` > `MaxAge` (12 sa) → koşullu tek `UPDATE` ile `FAILED` + `LastError = EXPIRED_NOT_SENT: ...`, `AttemptCount = 0` kalır. Uyarı logu (satır kimlikleriyle) + metrik. Ayarlar `NotificationDeliverySweep:MinAgeSeconds|MaxAgeHours|BatchSize`.
+- **Kayıt:** `NotificationsModule` kesiciyi `ConfigureDbContext<AppDbContext>` ile ekler, süpürücü + seçenekler + varsayılan (Null) gözlemciyi kaydeder; API host'u `PrometheusNotificationDeliveryObserver`'ı modülden önce kaydeder ve `NotificationDeliverySweepJobRegistrar` (hosted service, `RefreshTokenCleanupJobRegistrar` düzeni) ile tekrarlayan işi kurar.
+- **Metrikler:** `skinora_backend_notification_delivery_requeued_total`, `..._expired_total`, `..._row_missing_total` (etiketsiz, ilk kazımada 0).
+- **Belgeler:** 05 v3.44 yeni §7.6; 09 v1.6 §13.5 iki kural satırı; DEPLOY_RUNBOOK yeni §P.8; DOC_CHANGELOG (üç bölüm); IMPLEMENTATION_STATUS ⏳ + STATUS_CHANGELOG; repo memory.
+
+## Eski `PENDING` satırlar için davranış — gerekçe
+
+**Seçim: 12 saatten eski, hiç denenmemiş satırlar göndermeden kapatılır** (`FAILED`, `LastError` `EXPIRED_NOT_SENT:` ile başlar, `AttemptCount = 0`); daha yeniler gönderilir.
+
+- 12 saat işlemin en uzun adım penceresidir (teslim; sahip kararı 2026-10-04). Daha eski bir bildirim zamanında bir eylem başlatamaz; göndermek yanıltır (deneme DB'sinde çoktan iptal/tamamlanmış işlemler için "ödeme penceresi açıldı", "alıcı kabul etti" gibi satırlar günlerdir bekliyor).
+- Platform içi kopya (`Notifications` satırı) gelen kutusunda kalır; kullanıcı bilgiyi kaybetmez.
+- Satır başına admin uyarısı yok: birikmiş satırlar ortak günlük e-posta kotasını tüketirdi. Görünürlük uyarı logu (kimliklerle) + `expired_total`.
+- `FAILED` seçildi (yeni durum değeri değil): şema/CHECK değişikliği gerekmiyor (`FAILED` → `LastError NOT NULL` zaten sağlanıyor), migration yok; `AttemptCount = 0` + `EXPIRED_NOT_SENT` öneki onu gerçek gönderim hatasından ayırır.
+- Deneme yayınında ilk açılışta tek seferlik `closed … unsent` uyarısı beklenir (runbook §P.8).
+
+## Etkilenen Modüller / Dosyalar
+
+- **Notifications:** `Application/Notifications/NotificationDispatcher.cs`, `Application/Channels/INotificationDeliveryObserver.cs` (yeni), `Infrastructure/DeliveryJobs/{NotificationDeliveryJob,NotificationDeliveryEnqueueInterceptor (yeni),NotificationDeliverySweepJob (yeni)}.cs`, `NotificationsModule.cs`.
+- **API:** `Program.cs`, `BackgroundJobs/NotificationDeliverySweepJobRegistrar.cs` (yeni), `Monitoring/PrometheusNotificationDeliveryObserver.cs` (yeni).
+- **Testler (Notifications.Tests):** `Integration/NotificationDeliveryLifecycleTests.cs` (yeni, 13 test), `Integration/NotificationDeliveryJobTests.cs` (+4), `Integration/NotificationDispatcherTests.cs` (commit sonrası kuyruk), `TestSupport/DeliveryEnqueueTestSupport.cs` (yeni), `TestSupport/SpyNotificationChannelHandler.cs` (eşzamanlı ekleme kilidi), csproj (`Microsoft.Extensions.TimeProvider.Testing` 9.0.0 — diğer test projelerindeki sürüm).
+- **Belgeler:** `Docs/05_TECHNICAL_ARCHITECTURE.md`, `Docs/09_CODING_GUIDELINES.md`, `Docs/DEPLOY_RUNBOOK.md`, `Docs/DOC_CHANGELOG.md`, `Docs/IMPLEMENTATION_STATUS.md`, `Docs/STATUS_CHANGELOG.md`, `.claude/memory/MEMORY.md`.
+
+## Kabul Kriterleri Kontrolü
+
+| # | Kriter | Sonuç | Kanıt |
+|---|---|---|---|
+| 1 | İş teslim satırı kalıcı olduktan (üretici commit'ten) sonra kuyruğa girer | ✓ | Kesici; `ExplicitTransaction_EnqueuesOnlyAtCommit`, `DispatchAsync_EnqueuesOneJob_PerDeliveryRow_AfterCommit`; bozma B1 |
+| 2 | Üretici işlem geri alınırsa hiçbir şey gönderilmez | ✓ | `RolledBackTransaction_EnqueuesNothing_SendsNothing_LeavesNothingToSweep`, `FailedSave_EnqueuesNothing`, `FailedSave_ThenALaterSuccessfulSave…`, `TransactionDisposedWithoutCommit…`; bozma B2, B3b, B4 |
+| 3 | Satırı (henüz) bulamayan iş sessizce kaybolmaz | ✓ | `JobRunningBeforeCommit_FindsNoRow_ThenThePostCommitJobSendsOnce` (önce çalışan iş: uyarı + metrik; commit sonrası iş gönderir); commit'i EF'in görmediği bir satırı süpürücü yakalar; bozma B6 |
+| 4 | `PENDING` + `AttemptCount = 0` satırları belirli yaştan sonra yeniden kuyruğa koyan periyodik süpürücü | ✓ | `NotificationDeliverySweepJob` + registrar (2 dk); `Sweeper_RequeuesANeverAttemptedRow_AfterMinAge_OncePerMinAge`, `Sweeper_IgnoresRowsThatWereAttemptedOrFinished`; bozma B10, B11, B13 |
+| 5 | Aynı satır iki kez gönderilmez (eşzamanlı iş + süpürücü dahil) | ✓ | `CommitTimeJob_AndSweeperJob_ForTheSameRow_SendOnce`, `RunAsync_ManyConcurrentFirstAttemptJobs_SendExactlyOnce`, `RunAsync_RowChangedBetweenReadAndClaim_ClaimFailsAndNothingIsSent`, `RunAsync_FirstAttempt_RowAlreadyAttempted_SkipsWithoutSending`, `UpdatingAnExistingPendingRow_DoesNotEnqueueAnotherJob`; bozma B5, B7, B8 |
+| 6 | Çok eski satırlar için davranış gerekçelendirilir | ✓ | Yukarıda "Eski `PENDING` satırlar"; `Sweeper_ClosesNeverAttemptedRowsOlderThanMaxAge_Unsent`, `RunAsync_RowClosedUnsentBySweeper_IsNeverSent_EvenOnARetryRun`; bozma B9, B12 |
+| 7 | Süpürücü log + metrik | ✓ | Uyarı logları (kimliklerle) + üç sayaç; testler `SpyNotificationDeliveryObserver` sayılarını doğrular |
+| 8 | Kullanıcı bildirimleri ve admin e-postaları aynı yoldan | ✓ | Tek dağıtıcı + tek kesici; `AdminPlatformOutageEmail_IsEnqueuedAfterCommit_AndSent` (gerçek `PlatformOutageAdminNotificationConsumer`); `ADMIN_PAYMENT_FAILURE` aynı `AdminBroadcastNotificationConsumerBase` yolundan |
+| 9 | Testler (commit'ten önce iş, geri alınan işlem, süpürücü, çift gönderim yok; kritik satırlar bozulup yakalanır) | ✓ | Aşağıda; bozma 15/16 (tek kaçan senkron eşdeğeri) |
+| 10 | 05/09 ve DEPLOY_RUNBOOK'ta teslim anlatımı | ✓ | 05 §7.6, 09 §13.5, runbook §P.8 |
+
+## Test Sonuçları
+
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Build | ✓ | `dotnet build Skinora.sln` — 0 hata (6 uyarı, hepsi önceden var) |
+| Notifications (unit + integration) | ✓ 236/236 | `INTEGRATION_TEST_SQL_SERVER='Server=(localdb)\MSSQLLocalDB;…' dotnet test tests/Skinora.Notifications.Tests` (son koşu bu rapordan hemen önce; ilk tam koşuda tek kırmızı LocalDB bağlantı zaman aşımıydı — `HappyPath…PayoutCompleted…`, tek başına ✓) |
+| API (Testcontainers'a bağlı olmayanlar) | ✓ 982/982 | `dotnet test tests/Skinora.API.Tests`; 262 kırmızının hepsi "Failed to connect to Docker endpoint" (Docker motoru bu sırada çalışmıyordu, aşağıda) — CI'da koşar |
+
+### Bozma (kritik satırlar bilerek bozuldu)
+
+Her bozma tek dosyada `perl` ile yapıldı, `Skinora.Notifications.Tests` yeniden derlendi, T172e testleri (`NotificationDeliveryLifecycleTests|NotificationDeliveryJobTests|NotificationDispatcherTests`, LocalDB) koşuldu, dosya geri konuldu. İlk turda B4 ve B5 yakalanmadı → iki test eklendi, yeniden denendi.
+
+| # | Bozma | Sonuç | Yakalayan |
+|---|---|---|---|
+| B1 | Kesici: açık işlemde commit beklenmez (`SavedChanges`'ta hemen kuyruk) | ✓ kırmızı (3) | `ExplicitTransaction_EnqueuesOnlyAtCommit`, `RolledBackTransaction…`, `TransactionDisposedWithoutCommit…` |
+| B2 | Kesici: geri alınan işlemin kimlikleri yine kuyruğa girer | ✓ kırmızı (2) | `RolledBackTransaction…` vd. |
+| B3 | Kesici: yeni işlem başlarken eski bekleyenler atılmaz (**senkron** `TransactionStarted`) | ✗ yeşil | — üretim yolu ve testler async; senkron eşdeğeri, B3b ile aynı satır |
+| B3b | Aynı, **async** `TransactionStartedAsync` | ✓ kırmızı (1) | `TransactionDisposedWithoutCommit_ItsRowsAreNotEnqueuedByALaterCommit` |
+| B4 | Kesici: başarısız kayıtta yakalanan kimlikler atılmaz | ✓ kırmızı (1) — ilk turda yeşildi, test eklendi | `FailedSave_ThenALaterSuccessfulSaveOnTheSameContext_DoesNotEnqueueTheFailedRows` |
+| B5 | Kesici: yalnız eklenen değil, izlenen her `PENDING` satır yakalanır | ✓ kırmızı (5) — ilk turda yeşildi, test eklendi | `UpdatingAnExistingPendingRow_DoesNotEnqueueAnotherJob`, `CommitTimeJob_AndSweeperJob…` vd. |
+| B6 | İş: satır yoksa metrik yok | ✓ kırmızı (2) | `JobRunningBeforeCommit…` vd. |
+| B7 | İş: ilk-deneme tekilliği kaldırıldı | ✓ kırmızı (2) | `RunAsync_FirstAttempt_RowAlreadyAttempted…`, `CommitTimeJob_AndSweeperJob…` |
+| B8 | İş: göndermeden önce `RowVersion` korumalı alma kaydı yok | ✓ kırmızı (2) | `RunAsync_ManyConcurrentFirstAttemptJobs_SendExactlyOnce`, `RunAsync_RowChangedBetweenReadAndClaim…` |
+| B9 | İş: süpürücünün kapattığı satır yeniden deneme koşusunda gönderilir | ✓ kırmızı (1) | `RunAsync_RowClosedUnsentBySweeper_IsNeverSent_EvenOnARetryRun` |
+| B10 | Süpürücü: denenmiş/`FAILED` satırlar da yeniden kuyruğa | ✓ kırmızı (1) | `Sweeper_IgnoresRowsThatWereAttemptedOrFinished` |
+| B11 | Süpürücü: `UpdatedAt` damgalanmaz | ✓ kırmızı (1) | `Sweeper_RequeuesANeverAttemptedRow_AfterMinAge_OncePerMinAge` |
+| B12 | Süpürücü: yaş sınırı olmadan her satırı kapatır | ✓ kırmızı (2) | `Sweeper_Requeues…`, `CommitTimeJob_AndSweeperJob…` |
+| B13 | Süpürücü: `MinAge` beklenmez | ✓ kırmızı (1) | `Sweeper_Requeues…OncePerMinAge` |
+| B14 | Modül: kesici `AppDbContext`'e eklenmez | ✓ kırmızı (1) | `NotificationsModule_PutsTheEnqueueInterceptorOnAppDbContext` |
+
+Sonuç: 16 bozmanın 15'i yakalandı; kaçan B3 senkron eşdeğeridir (üretimde EF async yolu kullanılır; aynı mantık B3b ile yakalandı).
+
+## Devralınan işte değişenler
+
+- **Korunan:** kesici, süpürücü, registrar, gözlemci + Prometheus sayaçları, dağıtıcı ve iş değişiklikleri, testler — kriterlere karşı okundu, derlendi, testler koşuldu; tasarım doğru bulundu.
+- **Eklenen:** kesicide `TransactionStarted`/`TransactionStartedAsync` — Commit/Rollback olmadan dispose edilen işlemde EF "rolled back" olayı vermez; bekleyen kimlikler bağlamda kalıp aynı bağlamın sonraki commit'inde kuyruğa girebilirdi (zararsız ama `row_missing` gürültüsü). Yeni işlem başlarken atılır.
+- **Eklenen testler (3):** `TransactionDisposedWithoutCommit…`, `FailedSave_ThenALaterSuccessfulSave…` (B4 için), `UpdatingAnExistingPendingRow…` (B5 için).
+- **Yazılan:** bütün belgeler (05 §7.6, 09 §13.5, runbook §P.8, DOC_CHANGELOG), bu rapor, status, memory; bozma turu.
+- **Atılan:** yok.
+
+## Altyapı Değişiklikleri
+
+- Migration: Yok (şema değişmedi; `FAILED` + `LastError` mevcut CHECK'e uyar).
+- Config/env: isteğe bağlı `NotificationDeliverySweep:MinAgeSeconds` (120), `:MaxAgeHours` (12), `:BatchSize` (200); verilmezse varsayılan.
+- Yeni Hangfire tekrarlayan işi: `notification-delivery-sweep` (her 2 dk).
+- Docker değişikliği: Yok.
+
+## Commit & PR
+
+- Branch: `task/T172e-bildirim-teslimi`
+- Commit: (aşağıdaki PR'daki T172e commit'i)
+- PR: (push sonrası eklenecek)
+- CI: dal CI'ı yönetici tarafından izleniyor
+
+## Known Limitations / Follow-up
+
+- **Alma kaydı ile gönderim arasında süreç çökerse** (satır `PENDING`, `AttemptCount = 1`): Hangfire işi `RetryCount` artmadan yeniden çalıştırır → `attemptNumber == 1` ve `AttemptCount ≠ 0` → "duplicate first-attempt" deyip çıkar; süpürücü de `AttemptCount ≠ 0` satıra bakmaz → bu dar pencerede bildirim kaybolabilir (at-most-once tercih edildi; çift gönderim yasağı önce). Görünürlük: o satır `PENDING`/`AttemptCount ≥ 1` kalır. Gerekirse sonraki adım: belirli yaştan eski `PENDING` + `AttemptCount ≥ 1` satırları için ayrı bir alarm.
+- Süpürücü yalnız `CreatedAt`'e göre kapatır; dış kanal kotası/kanal kapalılığı nedeniyle uzun bekleyen satırlar da 12 sa sonra kapanır (amaçlanan).
+- API integration testleri yerelde koşulmadı (Docker motoru çalışmıyordu; LocalDB ile tam API koşusu 20+ dk'da asılı kaldı, durduruldu). API tarafındaki değişiklik yalnız DI kaydı + registrar; CI gösterecek.
+- Deneme yayınında uçtan uca doğrulama runbook §P.8 tablosuyla bir sonraki prova turunda.
+
+## Notlar
+
+- **Working tree (başlangıç):** önceki ajanın commit edilmemiş kısmi işi (8 değişen + 7 yeni dosya) — yönetici talimatıyla devralındı. Ana klasördeki `sh.exe.stackdump` bu worktree'de değil.
+- **Main CI (başlangıç):** `47508715299` success, `47508715313` success, `46761885961` success.
+- **Dış varsayımlar:** `ConfigureDbContext<TContext>` EF Core 9'da mevcut (proje EF 9.0.3; derleme + `NotificationsModule_PutsTheEnqueueInterceptorOnAppDbContext` testi kesicinin bağlama girdiğini ölçtü). `IDbTransactionInterceptor` üyelerinin varsayılan arayüz uygulaması var (yalnız kullanılanlar yazıldı; derleme ✓). `Microsoft.Extensions.TimeProvider.Testing` 9.0.0 diğer test projelerinde zaten kullanılıyor. Outbox dispatcher tek `SaveChanges` ile commit eder (`OutboxDispatcher.cs`); kodda `TransactionScope` yok (grep) — kesicinin görmediği bir commit yolu yok.
+- **Ortam:** Docker Desktop motoru yapım sırasında 500 / zaman aşımı vermeye başladı (deneme yığınına dokunmamak için yeniden başlatılmadı). Önceki ajanın `t172e-mssql` konteyneri kaldırılıp yenisi açıldı; motor asılı kaldığı için integration testleri Windows LocalDB (`(localdb)\MSSQLLocalDB`) ile koşuldu. Motor sonradan döndü; `t172e-mssql` `docker rm -f -v` ile kaldırıldı.
+- Bozma betiği notu: dosyayı yedekten `mv` ile geri koymak eski zaman damgası bırakır; MSBuild artımlı derleme son durumu yeniden derlemeyebilir — geri koyduktan sonra `touch` + yeniden derleme yapıldı, temiz koşu yeşil.

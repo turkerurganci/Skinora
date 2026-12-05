@@ -269,7 +269,12 @@ if (notificationChannels.Get(Skinora.Shared.Enums.NotificationChannel.EMAIL).IsL
 // stubs swapped at T78/T79/T80), exponential-backoff Hangfire delivery job and
 // admin-alert sink for exhausted retries. T78 added the deferred-tier
 // delivery job + Resend webhook handler + HTML wrapper.
+// T172e — delivery safety net: the Prometheus observer must precede the module
+// (TryAdd default there); the sweeper's recurring registration (every 2 min).
+builder.Services.AddSingleton<Skinora.Notifications.Application.Channels.INotificationDeliveryObserver,
+    Skinora.API.Monitoring.PrometheusNotificationDeliveryObserver>();
 builder.Services.AddNotificationsModule(builder.Configuration);
+builder.Services.AddHostedService<NotificationDeliverySweepJobRegistrar>();
 
 // Transaction lifecycle (T45 — 07 §7.2–§7.4, 03 §2.2): eligibility,
 // params and creation services. Steam inventory + market price ports are

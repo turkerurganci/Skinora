@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.43** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-01 — T172d: §8.2 deneme yayını Steam taklidi (yalnız Steam yüzeyi, ağa kapalı kontrol ucu, üç kilit). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.44** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-05 — T172e: §7.6 bildirim teslim satırının yaşam döngüsü (commit sonrası kuyruk, süpürücü, tek gönderim). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -857,6 +857,21 @@ State geçişi → Outbox (DB) → Hangfire Dispatcher → Notification Consumer
 | Telegram/Discord | 3 deneme | Exponential (1dk, 5dk, 15dk) |
 | Platform içi | Outbox garantisi | Event tekrar işlenir |
 | Tüm kanallar başarısız | Log + admin alert | Kritik bildirimler için |
+
+### 7.6 Teslim Satırının Yaşam Döngüsü (T172e)
+
+Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationDeliveryJob`) kullanıcı bildirimleri ve admin e-postaları (`ADMIN_PLATFORM_OUTAGE`, `ADMIN_PAYMENT_FAILURE` vb.) için aynı yoldan gider:
+
+1. **Satır:** `NotificationDispatcher` satırı `PENDING`, `AttemptCount = 0` olarak üreticinin iş birimine ekler; kaydetmez, işi de kuyruğa koymaz. Outbox dispatcher'ın tek `SaveChanges`'ı satırı ve outbox durumunu birlikte yazar.
+2. **Kuyruk commit'ten sonra:** `NotificationDeliveryEnqueueInterceptor` (EF `SaveChanges` + işlem kesicisi) eklenen `PENDING` satırların kimliğini kaydetme anında yakalar; işi yalnız yazı **commit edildikten sonra** kuyruğa koyar (açık işlem yoksa `SavedChanges`, varsa `TransactionCommitted`). Kayıt başarısızsa, iptal edilirse ya da işlem geri alınırsa hiçbir şey kuyruğa girmez, hiçbir şey gönderilmez. T172e öncesi iş commit'ten önce kuyruğa giriyordu; önce çalışan iş satırı bulamayıp düşüyor, satır sonsuza dek `PENDING` kalıyordu.
+3. **Satırı bulamayan iş:** sessiz değildir — uyarı logu + `skinora_backend_notification_delivery_row_missing_total`. Satır sonradan commit olursa süpürücü yakalar.
+4. **İlk deneme tek işe aittir:** iş göndermeden önce `AttemptCount`'u artırıp kaydeder; kayıt satırın `RowVersion`'ıyla korunur (09 §10.4). Aynı satır için birden çok ilk-deneme işi (commit işi + süpürücü işi, ya da eşzamanlı iki iş) varsa yalnız satırı ilk alan gönderir; diğeri `AttemptCount ≠ 0` görür ya da eşzamanlılık hatası alır ve göndermeden çıkar. Hangfire yeniden denemeleri (§7.5) işi alanın kendi devamıdır.
+5. **Süpürücü (`NotificationDeliverySweepJob`, her 2 dk, `notification-delivery-sweep`):** yalnız `Status = PENDING AND AttemptCount = 0` satırlara bakar.
+   - Son dokunuşu (`UpdatedAt`) en az `MinAge` (varsayılan 2 dk) önce olan satıra yeni iş koyar ve `UpdatedAt`'i damgalar — aynı satır `MinAge` başına en çok bir kez yeniden kuyruğa girer.
+   - `CreatedAt`'i `MaxAge`'den (varsayılan 12 sa) eski satırı **göndermeden kapatır**: `Status = FAILED`, `LastError = EXPIRED_NOT_SENT: ...`, `AttemptCount = 0` kalır. Gerekçe: 12 saat bir işlemin en uzun adım penceresidir; daha eski bir bildirim zamanında bir eylem başlatamaz, göndermek ise yanıltır (ör. çoktan iptal edilmiş işlem için "ödeme penceresi açıldı"). Platform içi kopyası gelen kutusunda kalır. Satır başına admin uyarısı yok (birikmiş satırlar ortak günlük e-posta kotasını tüketir) — uyarı logu + metrik.
+   - Her iki güncelleme koşullu tek ifadedir (`PENDING AND AttemptCount = 0`); bu arada satırı almış bir iş ezilmez, satırı süpürmeden önce okumuş bir iş `RowVersion` kaydında düşer.
+   - Ayarlar `NotificationDeliverySweep:MinAgeSeconds`, `:MaxAgeHours`, `:BatchSize` (varsayılan 200; yeniden başlatmayla).
+6. **Gözlem:** `skinora_backend_notification_delivery_requeued_total`, `..._expired_total`, `..._row_missing_total` — olağan yolda üçü de düz kalır; artış iş kaybı ya da geri alınan üretici demektir (DEPLOY_RUNBOOK §P.8).
 
 ---
 

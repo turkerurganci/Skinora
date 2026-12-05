@@ -26,7 +26,10 @@ public sealed class SpyNotificationChannelHandler : INotificationChannelHandler
         RenderedNotificationTemplate rendered,
         CancellationToken cancellationToken)
     {
-        Sends.Add((targetExternalId, rendered));
+        lock (Sends)
+        {
+            Sends.Add((targetExternalId, rendered));
+        }
 
         var ex = ExceptionFactory?.Invoke();
         if (ex is not null)
