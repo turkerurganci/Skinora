@@ -262,6 +262,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Unknown;
         }
 
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var entity = new BlockchainTransaction
         {
             Id = Guid.NewGuid(),
@@ -278,11 +279,11 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             // ActualTokenAddress is the discriminator for the unexpected one.
             Token = paymentAddress.ExpectedToken,
             ActualTokenAddress = data.ActualContractAddress,
-            Status = BlockchainTransactionStatus.DETECTED,
             BlockNumber = null,
-            ConfirmationCount = 0,
-            CreatedAt = _clock.GetUtcNow().UtcDateTime,
+            CreatedAt = nowUtc,
         };
+        // T172f (⚠ PARA) — recorded final, see MarkReportedFinal.
+        MarkReportedFinal(entity, nowUtc);
 
         _db.Set<BlockchainTransaction>().Add(entity);
 
@@ -438,6 +439,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
                 paymentAddress.Id, paymentAddress.MonitoringStatus, correlationId);
         }
 
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var entity = new BlockchainTransaction
         {
             Id = Guid.NewGuid(),
@@ -452,11 +454,15 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             Amount = amount,
             Token = token,
             ActualTokenAddress = null,
-            Status = BlockchainTransactionStatus.DETECTED,
             BlockNumber = null,
-            ConfirmationCount = 0,
-            CreatedAt = _clock.GetUtcNow().UtcDateTime,
+            CreatedAt = nowUtc,
         };
+        // T172f (⚠ PARA) — a late payment is never followed by a
+        // payment-confirmed event (the post-cancel monitors send none, and
+        // HandlePaymentConfirmedAsync would re-run the amount validation on a
+        // cancelled transaction and queue a second refund). It is recorded
+        // final here, see MarkReportedFinal.
+        MarkReportedFinal(entity, nowUtc);
 
         _db.Set<BlockchainTransaction>().Add(entity);
 
@@ -546,6 +552,31 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             "PostCancelMonitorStateChanged applied: paymentAddressId={PaymentAddressId} {Previous} → {New} expiresAt={ExpiresAt} correlationId={CorrelationId}",
             paymentAddress.Id, previousStatus, newState, paymentAddress.MonitoringExpiresAt, correlationId);
         return BlockchainWebhookResult.Applied;
+    }
+
+    /// <summary>
+    /// T172f (⚠ PARA) — an inbound row that no later event will confirm is
+    /// written at <c>CONFIRMED</c> when it is recorded: the late payment
+    /// (<c>payment.late_detected</c>) and the wrong token
+    /// (<c>payment.wrong_token</c>). Both services report these only for a
+    /// transfer that is already final — TRON reads the account's
+    /// <c>only_confirmed=true</c> TRC-20 list and resolves the event index on
+    /// the solidity node (solidified blocks, irreversible; 08 §3.4), Ethereum
+    /// reads <c>finalized</c> blocks only (K5, 08 §3.7.4) — and the platform
+    /// already acts on them as final: the refund is queued from the deposit in
+    /// the same unit of work. Until T172f they stayed <c>DETECTED</c> forever,
+    /// so the deposit ledger (CONFIRMED only, 05 §3.3) missed money that was
+    /// on chain and every refunded late payment raised a nightly false
+    /// mismatch. Same rule as the spam row: the network's policy supplies the
+    /// count the CONFIRMED CHECK accepts (20 on TRON — the transfer is
+    /// solidified; what was reported on Ethereum).
+    /// </summary>
+    private static void MarkReportedFinal(BlockchainTransaction row, DateTime nowUtc)
+    {
+        row.Status = BlockchainTransactionStatus.CONFIRMED;
+        row.ConfirmationCount = BlockchainNetworkPolicy.For(row.Network)
+            .RecordedConfirmationCount(null);
+        row.ConfirmedAt = nowUtc;
     }
 
     /// <summary>

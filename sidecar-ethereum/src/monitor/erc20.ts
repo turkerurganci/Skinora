@@ -9,6 +9,13 @@ import type { RpcLog } from '../rpc/RpcClient.js';
 /** keccak256("Transfer(address,address,uint256)") — topic 0 of every ERC-20 (and ERC-721) Transfer. */
 export const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
+/**
+ * T172f — the emitter of the native-ETH transfer log (EIP-7708 system
+ * address): a plain ETH transfer logs `Transfer(from, to, value)` from here.
+ * Observed on Sepolia (T172 rehearsal, 2026-12-04): each fuel send to a deposit.
+ */
+export const NATIVE_TRANSFER_LOG_EMITTER = '0xfffffffffffffffffffffffffffffffffffffffe';
+
 /** 4-byte selectors of the read-only calls the service makes (no state change, no signing). */
 export const SELECTORS = {
   balanceOf: '0x70a08231',
@@ -83,9 +90,18 @@ export interface Erc20Transfer {
  * most notably ERC-721 `Transfer`, whose token id is a fourth indexed topic
  * and whose data is empty (the TRON service drops TRC-721 the same way,
  * 08 §3.4 "Kayıt türü ön filtresi").
+ *
+ * T172f — also null for the native-ETH transfer log (EIP-7708): every plain
+ * ETH transfer emits `Transfer(from, to, value)` from the system address
+ * {@link NATIVE_TRANSFER_LOG_EMITTER}, shaped exactly like an ERC-20 one.
+ * It is not a token transfer (no contract can live at that address) — on
+ * Sepolia each fuel top-up to a deposit was recorded as a spam token
+ * (T172 rehearsal, five rows). Native ETH on a deposit is the hourly native
+ * balance check's business (FuelLedger, 08 §3.7.4 "Yerel ETH").
  */
 export function decodeTransferLog(log: RpcLog): Erc20Transfer | null {
   if (log.topics.length !== 3 || log.topics[0]?.toLowerCase() !== TRANSFER_TOPIC) return null;
+  if (canonicalAddress(log.address) === NATIVE_TRANSFER_LOG_EMITTER) return null;
   if (!/^0x[0-9a-fA-F]{64}$/.test(log.data)) return null;
   const from = addressFromWord(log.topics[1]);
   const to = addressFromWord(log.topics[2]);

@@ -9,6 +9,7 @@ import {
   keysOf,
   monitorHarness,
 } from '../testing/monitorHarness.js';
+import { NATIVE_TRANSFER_LOG_EMITTER } from './erc20.js';
 
 /**
  * The Ethereum payment monitor over a fake chain that interprets the real
@@ -167,6 +168,31 @@ describe('token classification (08 §3.7.4 izin listesi)', () => {
       actualContractAddress: SPAM,
       amount: '1.000000000000000000',
     });
+  });
+
+  it('T172f: the native-ETH transfer log (emitter 0xff…fe, EIP-7708) is not reported as a spam token', async () => {
+    const h = monitorHarness();
+    h.chain.mineTo(100n);
+    h.chain.finalize(100n);
+    await h.scanner.tick();
+    afterRearmWindow(h);
+    const d = deposit(6);
+    h.arm(d);
+    await h.scanner.tick();
+
+    // A fuel send to the deposit (Sepolia, T172 rehearsal) and a real spam token after it.
+    const fuel = h.chain.mine([
+      { contract: NATIVE_TRANSFER_LOG_EMITTER, from: HOT, to: d, value: 66_000_000_000_000n },
+    ]);
+    const spam = h.chain.mine([{ contract: SPAM, from: BUYER, to: d, value: 1n }]);
+    h.chain.mineTo(spam.block + 40n);
+    h.chain.finalize(spam.block);
+    await h.scanner.tick();
+
+    expect(h.sent.map((s) => s.event)).toEqual(['payment.spam_token']);
+    expect(h.sent[0].data.txHash).toBe(spam.txHashes[0]);
+    expect(h.sent.some((s) => s.data.txHash === fuel.txHashes[0])).toBe(false);
+    expect(h.scanner.scannedBlock()).toBe(spam.block);
   });
 
   it('matches the expected contract whatever letter case the backend sends it in', async () => {
