@@ -8,7 +8,8 @@ namespace Skinora.Notifications.Application.Channels;
 /// <remarks>
 /// Every call means a delivery job did not run on the normal path (enqueued
 /// after the producer's commit): a requeued row lost its job, an expired row was
-/// never sent, a missing row was enqueued for a write that did not commit.
+/// never sent, an interrupted row's first attempt stopped mid-send (outcome
+/// unknown, not resent), a missing row was enqueued for a write that did not commit.
 /// </remarks>
 public interface INotificationDeliveryObserver
 {
@@ -17,6 +18,12 @@ public interface INotificationDeliveryObserver
 
     /// <summary>The sweeper closed <paramref name="count"/> never-attempted rows as too old to send.</summary>
     void Expired(int count);
+
+    /// <summary>
+    /// The sweeper closed <paramref name="count"/> interrupted first attempts
+    /// (claimed, outcome never recorded) without resending.
+    /// </summary>
+    void Interrupted(int count);
 
     /// <summary>A delivery job found no row for its id (producer rolled back, or the row was archived).</summary>
     void RowMissing();
@@ -32,6 +39,10 @@ public sealed class NullNotificationDeliveryObserver : INotificationDeliveryObse
     }
 
     public void Expired(int count)
+    {
+    }
+
+    public void Interrupted(int count)
     {
     }
 

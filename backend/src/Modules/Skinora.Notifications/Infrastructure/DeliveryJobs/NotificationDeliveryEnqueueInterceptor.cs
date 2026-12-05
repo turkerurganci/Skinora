@@ -14,7 +14,7 @@ namespace Skinora.Notifications.Infrastructure.DeliveryJobs;
 /// <summary>
 /// T172e — enqueues one <see cref="NotificationDeliveryJob"/> per new
 /// <see cref="DeliveryStatus.PENDING"/> <see cref="NotificationDelivery"/> row
-/// only <b>after the row is committed</b> (05 §7.6, 09 §13.3).
+/// only <b>after the row is committed</b> (05 §7.6, 09 §13.5).
 /// </summary>
 /// <remarks>
 /// <para>

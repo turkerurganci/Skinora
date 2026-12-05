@@ -382,6 +382,92 @@ public class NotificationDeliveryJobTests : IntegrationTestBase
         Assert.Equal(1, reloaded.AttemptCount);
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_RetryOfAJobThatNeverClaimedTheRow_DoesNotSend_TheOwnersRetryDoes()
+    {
+        // S4-4: job B's first attempt failed before its claim (e.g. a transient
+        // DB error), job A owns the row and failed transiently. B's Hangfire
+        // retry (attempt 2) must not send — only A's retry does.
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        var claims = new List<string>();
+
+        spy.ExceptionFactory = () => new TransientChannelDeliveryException("blip");
+        await using (var a1 = CreateContext())
+        {
+            await Assert.ThrowsAsync<TransientChannelDeliveryException>(() =>
+                CreateSut(spy, context: a1).RunAsync(
+                    delivery.Id, attemptNumber: 1, claimedAttempt: 0, () => claims.Add("A1"), CancellationToken.None));
+        }
+
+        spy.ExceptionFactory = null;
+        await using (var b2 = CreateContext())
+        {
+            await CreateSut(spy, context: b2).RunAsync(
+                delivery.Id, attemptNumber: 2, claimedAttempt: 0, () => claims.Add("B2"), CancellationToken.None);
+        }
+
+        Assert.Single(spy.Sends); // only A's failed attempt so far
+
+        await using (var a2 = CreateContext())
+        {
+            await CreateSut(spy, context: a2).RunAsync(
+                delivery.Id, attemptNumber: 2, claimedAttempt: 1, () => claims.Add("A2"), CancellationToken.None);
+        }
+
+        Assert.Equal(2, spy.Sends.Count);
+        Assert.Equal(new[] { "A1", "A2" }, claims);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(DeliveryStatus.SENT, reloaded.Status);
+        Assert.Equal(2, reloaded.AttemptCount);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_ReRunOfAnAttemptThatAlreadyClaimed_DoesNotResend()
+    {
+        // A restart/crash re-runs a job without counting a retry: attempt 2
+        // claimed the row (AttemptCount 2) and was cut off mid-send. The re-run
+        // of attempt 2 must not send again (at-most-once).
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        delivery.Status = DeliveryStatus.FAILED;
+        delivery.AttemptCount = 2;
+        delivery.LastError = "blip";
+        await Context.SaveChangesAsync();
+
+        await CreateSut(spy).RunAsync(
+            delivery.Id, attemptNumber: 2, claimedAttempt: 2, onClaimed: null, CancellationToken.None);
+
+        Assert.Empty(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(2, reloaded.AttemptCount);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RunAsync_RowClosedAsInterruptedBySweeper_IsNeverResent_EvenByTheOwnersRetry()
+    {
+        var spy = new SpyNotificationChannelHandler(NotificationChannel.EMAIL);
+        var delivery = await AddDeliveryAsync(NotificationChannel.EMAIL, "user@example.com");
+        delivery.Status = DeliveryStatus.FAILED;
+        delivery.AttemptCount = 1;
+        delivery.LastError = NotificationDeliverySweepJob.InterruptedReason;
+        await Context.SaveChangesAsync();
+
+        await CreateSut(spy).RunAsync(
+            delivery.Id, attemptNumber: 2, claimedAttempt: 1, onClaimed: null, CancellationToken.None);
+
+        Assert.Empty(spy.Sends);
+        await using var verify = CreateContext();
+        var reloaded = await verify.Set<NotificationDelivery>().SingleAsync(d => d.Id == delivery.Id);
+        Assert.Equal(DeliveryStatus.FAILED, reloaded.Status);
+        Assert.Equal(1, reloaded.AttemptCount);
+    }
+
     /// <summary>
     /// Before the first save of the job's context, updates the row through a
     /// separate connection (bumps its RowVersion) — once.

@@ -104,12 +104,63 @@ public sealed class NotificationDeliveryJob
                                 ?? CancellationToken.None;
         var attemptNumber = (context?.GetJobParameter<int>("RetryCount") ?? 0) + 1;
 
-        RunAsync(deliveryId, attemptNumber, cancellationToken).GetAwaiter().GetResult();
+        if (context is null)
+        {
+            RunAsync(deliveryId, attemptNumber, cancellationToken).GetAwaiter().GetResult();
+            return;
+        }
+
+        // T172e — the claim is remembered on the Hangfire job itself (job
+        // parameters survive retries and re-runs of the same job), so a retry
+        // knows whether *this* job owns the row.
+        var claimedAttempt = context.GetJobParameter<int>(ClaimedAttemptParameter);
+        RunAsync(
+                deliveryId,
+                attemptNumber,
+                claimedAttempt,
+                () => context.SetJobParameter(ClaimedAttemptParameter, attemptNumber),
+                cancellationToken)
+            .GetAwaiter()
+            .GetResult();
     }
 
+    /// <summary>
+    /// Hangfire job parameter: the attempt number at which this job last claimed
+    /// the row (0 / missing = it never claimed it).
+    /// </summary>
+    public const string ClaimedAttemptParameter = "DeliveryClaimedAttempt";
+
+    /// <summary>
+    /// Runs without Hangfire job state: assumes a retry (<paramref name="attemptNumber"/>
+    /// &gt; 1) belongs to the job that claimed the row on the previous attempt.
+    /// </summary>
+    public Task RunAsync(
+        Guid deliveryId,
+        int attemptNumber,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            deliveryId,
+            attemptNumber,
+            claimedAttempt: attemptNumber > 1 ? attemptNumber - 1 : 0,
+            onClaimed: null,
+            cancellationToken);
+
+    /// <param name="deliveryId">Row to send.</param>
+    /// <param name="attemptNumber">1 for the first run of the job, +1 per Hangfire retry.</param>
+    /// <param name="claimedAttempt">
+    /// Attempt number at which this job last claimed the row; 0 = never. A job
+    /// that never claimed the row only sends a fresh row (<c>PENDING</c>,
+    /// <c>AttemptCount = 0</c>), whatever its attempt number; a job whose
+    /// current attempt already claimed the row (a re-run after a restart or
+    /// crash) does not send again (at-most-once, 05 §7.6).
+    /// </param>
+    /// <param name="onClaimed">Called after the claim is saved, before the send.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
     public async Task RunAsync(
         Guid deliveryId,
         int attemptNumber,
+        int claimedAttempt,
+        Action? onClaimed,
         CancellationToken cancellationToken)
     {
         var delivery = await _dbContext.Set<NotificationDelivery>()
@@ -136,25 +187,42 @@ public sealed class NotificationDeliveryJob
             return;
         }
 
-        if (delivery.Status == DeliveryStatus.FAILED && delivery.AttemptCount == 0)
+        if (NotificationDeliverySweepJob.IsClosedBySweeper(delivery))
         {
-            // T172e — closed by the sweeper as too old to send (never attempted).
+            // T172e — closed by the sweeper: too old to send (never attempted)
+            // or an interrupted first attempt (outcome unknown, never resent).
             _logger.LogInformation(
-                "NotificationDelivery {DeliveryId} was closed unsent ({LastError}) — job skipped.",
+                "NotificationDelivery {DeliveryId} was closed by the delivery sweeper ({LastError}) — job skipped.",
                 delivery.Id,
                 delivery.LastError);
             return;
         }
 
-        if (attemptNumber == 1
+        if (claimedAttempt >= attemptNumber)
+        {
+            // T172e — this very attempt already claimed the row and was cut off
+            // (restart / crash re-runs a job without counting a retry). The
+            // message may already have gone out: at-most-once, no resend. The
+            // sweeper closes the row as INTERRUPTED_UNKNOWN if it stays PENDING.
+            _logger.LogWarning(
+                "NotificationDelivery {DeliveryId} attempt {Attempt} was already claimed by this job and interrupted ({Status}, AttemptCount={AttemptCount}) — not resent (at-most-once).",
+                delivery.Id,
+                attemptNumber,
+                delivery.Status,
+                delivery.AttemptCount);
+            return;
+        }
+
+        if (claimedAttempt == 0
             && (delivery.Status != DeliveryStatus.PENDING || delivery.AttemptCount != 0))
         {
             // T172e — the first attempt belongs to exactly one job. The
             // commit-time job and a sweeper job can both exist for one row;
             // whichever claims the row first owns it (and its Hangfire
-            // retries), the other one stops here.
+            // retries), the other one stops here — also on its own retries,
+            // because it never claimed the row.
             _logger.LogInformation(
-                "NotificationDelivery {DeliveryId} already attempted ({Status}, AttemptCount={AttemptCount}) — duplicate first-attempt job skipped.",
+                "NotificationDelivery {DeliveryId} already attempted ({Status}, AttemptCount={AttemptCount}) by another job — job skipped.",
                 delivery.Id,
                 delivery.Status,
                 delivery.AttemptCount);
@@ -186,6 +254,11 @@ public sealed class NotificationDeliveryJob
                 delivery.Id);
             return;
         }
+
+        // Outside the send's try: if remembering the claim fails, nothing is
+        // sent and the retry (which then does not own the row) stops — the
+        // sweeper closes the row as interrupted.
+        onClaimed?.Invoke();
 
         var rendered = new RenderedNotificationTemplate(notification.Title, notification.Body);
 

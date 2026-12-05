@@ -58,14 +58,18 @@ public sealed class SpyNotificationDeliveryObserver : INotificationDeliveryObser
     private int _requeued;
     private int _expired;
     private int _rowMissing;
+    private int _interrupted;
 
     public int RequeuedCount => _requeued;
     public int ExpiredCount => _expired;
+    public int InterruptedCount => _interrupted;
     public int RowMissingCount => _rowMissing;
 
     public void Requeued(int count) => Interlocked.Add(ref _requeued, count);
 
     public void Expired(int count) => Interlocked.Add(ref _expired, count);
+
+    public void Interrupted(int count) => Interlocked.Add(ref _interrupted, count);
 
     public void RowMissing() => Interlocked.Increment(ref _rowMissing);
 }

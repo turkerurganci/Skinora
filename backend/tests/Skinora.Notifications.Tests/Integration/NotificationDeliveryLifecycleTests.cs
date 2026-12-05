@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -126,13 +128,18 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
     private async Task RunJobAsync(Guid deliveryId, int attemptNumber = 1)
     {
         await using var context = CreateContext();
+        await CreateJob(context).RunAsync(deliveryId, attemptNumber, CancellationToken.None);
+    }
+
+    private NotificationDeliveryJob CreateJob(AppDbContext context)
+    {
         var services = new ServiceCollection();
         services.AddLocalization();
         services.AddLogging();
         var localizer = services.BuildServiceProvider()
             .GetRequiredService<IStringLocalizer<NotificationTemplates>>();
 
-        var job = new NotificationDeliveryJob(
+        return new NotificationDeliveryJob(
             context,
             new List<INotificationChannelHandler>
             {
@@ -144,14 +151,19 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
             new FakeBackgroundJobScheduler(),
             _observer,
             NullLogger<NotificationDeliveryJob>.Instance);
-
-        await job.RunAsync(deliveryId, attemptNumber, CancellationToken.None);
     }
 
     private async Task<NotificationDeliverySweepResult> SweepAsync(
-        TimeSpan elapsed, FakeBackgroundJobScheduler? scheduler = null)
+        TimeSpan elapsed,
+        FakeBackgroundJobScheduler? scheduler = null,
+        DbCommandInterceptor? racer = null)
     {
-        await using var context = CreateContext();
+        await using var context = racer is null
+            ? CreateContext()
+            : new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlServer(ConnectionString)
+                .AddInterceptors(racer)
+                .Options);
         var sweep = new NotificationDeliverySweepJob(
             context,
             scheduler ?? _scheduler,
@@ -396,11 +408,13 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task Sweeper_IgnoresRowsThatWereAttemptedOrFinished()
+    public async Task Sweeper_IgnoresRowsThatLeftPending()
     {
+        // FAILED with AttemptCount >= 1 is also the state between Hangfire
+        // retries; DEFERRED belongs to the deferred tier; SENT is final.
+        // (PENDING + AttemptCount >= 1 is covered by the interrupted tests.)
         var ids = new[]
         {
-            await AddOrphanRowAsync(d => d.AttemptCount = 1),
             await AddOrphanRowAsync(d => { d.Status = DeliveryStatus.FAILED; d.AttemptCount = 1; d.LastError = "x"; }),
             await AddOrphanRowAsync(d => { d.Status = DeliveryStatus.DEFERRED; d.AttemptCount = 4; d.LastError = "x"; }),
             await AddOrphanRowAsync(d => { d.Status = DeliveryStatus.SENT; d.AttemptCount = 1; d.SentAt = DateTime.UtcNow; }),
@@ -412,8 +426,8 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
         var soon = await SweepAsync(TimeSpan.FromMinutes(3));
         var late = await SweepAsync(TimeSpan.FromHours(13));
 
-        Assert.Equal(new NotificationDeliverySweepResult(0, 0), soon);
-        Assert.Equal(new NotificationDeliverySweepResult(0, 0), late);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), soon);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), late);
         Assert.Empty(_scheduler.EnqueuedCalls);
         foreach (var expected in before)
         {
@@ -432,7 +446,7 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
 
         var result = await SweepAsync(TimeSpan.FromHours(13));
 
-        Assert.Equal(new NotificationDeliverySweepResult(0, 1), result);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 1, 0), result);
         Assert.Equal(1, _observer.ExpiredCount);
         Assert.Empty(_scheduler.EnqueuedCalls);
 
@@ -470,6 +484,180 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
         var row = await ReloadAsync(commitJob);
         Assert.Equal(DeliveryStatus.SENT, row.Status);
         Assert.Equal(1, row.AttemptCount);
+    }
+
+    // ---- interrupted first attempt (claimed, outcome never recorded) ----
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task InterruptedFirstAttempt_IsNotResent_AndTheSweeperClosesItAfterInterruptedAge()
+    {
+        await using (var producer = CreateEnqueueingContext())
+        {
+            await DispatchToUserAsync(producer);
+            await producer.SaveChangesAsync();
+        }
+        var id = Assert.Single(DeliveryEnqueueTestSupport.DeliveryIds(_scheduler.EnqueuedCalls));
+
+        // Shutdown mid-send: the send is cancelled and so is the outcome save.
+        using (var shutdown = new CancellationTokenSource())
+        {
+            _email.ExceptionFactory = () =>
+            {
+                shutdown.Cancel();
+                return new OperationCanceledException(shutdown.Token);
+            };
+            await using var context = CreateContext();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                CreateJob(context).RunAsync(id, 1, claimedAttempt: 0, onClaimed: null, shutdown.Token));
+            _email.ExceptionFactory = null;
+        }
+
+        var stuck = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.PENDING, stuck.Status);
+        Assert.Equal(1, stuck.AttemptCount);
+
+        // Hangfire re-runs the job after the restart without counting a retry:
+        // no resend (at-most-once), whether or not the job remembered its claim.
+        await RunJobAsync(id);
+        await using (var context = CreateContext())
+        {
+            await CreateJob(context).RunAsync(id, 1, claimedAttempt: 1, onClaimed: null, CancellationToken.None);
+        }
+        Assert.Single(_email.Sends);
+
+        var early = await SweepAsync(TimeSpan.FromMinutes(20));
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), early);
+        Assert.Equal(DeliveryStatus.PENDING, (await ReloadAsync(id)).Status);
+
+        _scheduler.EnqueuedCalls.Clear();
+        var result = await SweepAsync(TimeSpan.FromMinutes(31));
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 1), result);
+        Assert.Equal(1, _observer.InterruptedCount);
+        Assert.Empty(_scheduler.EnqueuedCalls);
+
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.FAILED, row.Status);
+        Assert.Equal(1, row.AttemptCount);
+        Assert.Equal(NotificationDeliverySweepJob.InterruptedReason, row.LastError);
+        Assert.StartsWith("INTERRUPTED_UNKNOWN:", row.LastError);
+
+        // A later Hangfire retry of the owner does not send it either.
+        await RunJobAsync(id, attemptNumber: 2);
+        Assert.Single(_email.Sends);
+
+        var again = await SweepAsync(TimeSpan.FromHours(13));
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), again);
+    }
+
+    // ---- deterministic races: a job moves the row between the sweeper's select and update ----
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_ExpiredClose_DoesNotOverwriteARowAJobClaimedAfterTheSelect()
+    {
+        var id = await AddOrphanRowAsync();
+        var racer = new BeforeDeliveryUpdateInterceptor(() => RunJobAsync(id));
+
+        var result = await SweepAsync(TimeSpan.FromHours(13), racer: racer);
+
+        Assert.Equal(1, racer.Fired);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        Assert.Equal(0, _observer.ExpiredCount);
+        Assert.Single(_email.Sends);
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.SENT, row.Status);
+        Assert.Equal(1, row.AttemptCount);
+        Assert.Null(row.LastError);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_InterruptedClose_DoesNotOverwriteARowWhoseSendFinishedAfterTheSelect()
+    {
+        var id = await AddOrphanRowAsync(d => d.AttemptCount = 1);
+        var racer = new BeforeDeliveryUpdateInterceptor(async () =>
+        {
+            // The slow in-flight job records its outcome just now.
+            await using var other = CreateContext();
+            await other.Set<NotificationDelivery>()
+                .Where(d => d.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DeliveryStatus.SENT)
+                                          .SetProperty(d => d.SentAt, DateTime.UtcNow)
+                                          .SetProperty(d => d.UpdatedAt, DateTime.UtcNow));
+        });
+
+        var result = await SweepAsync(TimeSpan.FromMinutes(31), racer: racer);
+
+        Assert.Equal(1, racer.Fired);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        Assert.Equal(0, _observer.InterruptedCount);
+        var row = await ReloadAsync(id);
+        Assert.Equal(DeliveryStatus.SENT, row.Status);
+        Assert.Null(row.LastError);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Sweeper_RequeueStamp_SkipsARowAJobClaimedAfterTheSelect_AndEnqueuesNothing()
+    {
+        var id = await AddOrphanRowAsync();
+        var racer = new BeforeDeliveryUpdateInterceptor(() => RunJobAsync(id));
+        var sweeperScheduler = new FakeBackgroundJobScheduler();
+
+        var result = await SweepAsync(TimeSpan.FromMinutes(3), sweeperScheduler, racer);
+
+        Assert.Equal(1, racer.Fired);
+        Assert.Equal(new NotificationDeliverySweepResult(0, 0, 0), result);
+        Assert.Equal(0, _observer.RequeuedCount);
+        Assert.Empty(sweeperScheduler.EnqueuedCalls);
+        Assert.Single(_email.Sends);
+        Assert.Equal(DeliveryStatus.SENT, (await ReloadAsync(id)).Status);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="race"/> once, right before the first UPDATE on
+    /// <c>NotificationDeliveries</c> reaches the database — i.e. after the
+    /// sweeper selected its rows and before its conditional update.
+    /// </summary>
+    private sealed class BeforeDeliveryUpdateInterceptor : DbCommandInterceptor
+    {
+        private readonly Func<Task> _race;
+
+        public BeforeDeliveryUpdateInterceptor(Func<Task> race) => _race = race;
+
+        public int Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            await RaceAsync(command);
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            await RaceAsync(command);
+            return result;
+        }
+
+        private async Task RaceAsync(DbCommand command)
+        {
+            if (Fired > 0
+                || !command.CommandText.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
+                || !command.CommandText.Contains("NotificationDeliveries", StringComparison.Ordinal))
+                return;
+
+            Fired++;
+            await _race();
+        }
     }
 
     // ---- admin e-mails take the same path ----
