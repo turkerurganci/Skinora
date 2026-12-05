@@ -106,8 +106,8 @@ Sonuç: 12/12 bozma yakalandı; eşdeğer bozma yok.
 ## Commit & PR
 
 - Branch: `task/T172f-mutabakat-iadeler`
-- Commit: COMMIT_PLACEHOLDER
-- PR: PR_PLACEHOLDER
+- Commit: `f5889aaa` — kod + testler; `990c0a18` — rapor, status, belgeler, memory
+- PR: #391
 - CI: yönetici izler (yönetici düzeni istisnası)
 
 ## Known Limitations / Follow-up
