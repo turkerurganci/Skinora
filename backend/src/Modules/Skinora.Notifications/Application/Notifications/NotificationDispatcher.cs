@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Notifications.Application.Inbox;
@@ -7,7 +6,6 @@ using Skinora.Notifications.Domain.Entities;
 using Skinora.Notifications.Infrastructure.DeliveryJobs;
 using Skinora.Realtime.Application;
 using Skinora.Realtime.Application.Contracts;
-using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
@@ -34,8 +32,6 @@ namespace Skinora.Notifications.Application.Notifications;
 ///         a non-empty <see cref="UserNotificationPreference.ExternalId"/>,
 ///         add a <see cref="NotificationDelivery"/> row in
 ///         <see cref="DeliveryStatus.PENDING"/>.</item>
-///   <item>Enqueue one <see cref="NotificationDeliveryJob"/> per delivery
-///         row.</item>
 /// </list>
 /// <para>
 /// The dispatcher does NOT call <c>SaveChangesAsync</c> — the surrounding
@@ -45,9 +41,13 @@ namespace Skinora.Notifications.Application.Notifications;
 /// originating <c>OutboxMessage</c> status update (05 §5.1, 09 §9.3).
 /// </para>
 /// <para>
-/// Hangfire enqueues happen pre-commit. The job re-loads the delivery row at
-/// runtime and no-ops when it is missing, so an aborted producer transaction
-/// never produces phantom external sends (09 §13.3 atomicity boundary).
+/// T172e — the dispatcher no longer enqueues the delivery jobs. Enqueueing
+/// here happened before the commit, and a worker that ran first found no row
+/// and dropped the job. <see cref="NotificationDeliveryEnqueueInterceptor"/>
+/// enqueues one <see cref="NotificationDeliveryJob"/> per PENDING row after
+/// the commit (nothing when the save fails or rolls back), and
+/// <see cref="NotificationDeliverySweepJob"/> re-queues any row that still
+/// never got a job (05 §7.6).
 /// </para>
 /// </remarks>
 public sealed class NotificationDispatcher : INotificationDispatcher
@@ -56,7 +56,6 @@ public sealed class NotificationDispatcher : INotificationDispatcher
 
     private readonly AppDbContext _dbContext;
     private readonly INotificationTemplateResolver _templateResolver;
-    private readonly IBackgroundJobScheduler _jobScheduler;
     private readonly INotificationRealtimePublisher _realtimePublisher;
     private readonly INotificationChannelAvailability _channels;
     private readonly ILogger<NotificationDispatcher> _logger;
@@ -64,14 +63,12 @@ public sealed class NotificationDispatcher : INotificationDispatcher
     public NotificationDispatcher(
         AppDbContext dbContext,
         INotificationTemplateResolver templateResolver,
-        IBackgroundJobScheduler jobScheduler,
         INotificationRealtimePublisher realtimePublisher,
         INotificationChannelAvailability channels,
         ILogger<NotificationDispatcher> logger)
     {
         _dbContext = dbContext;
         _templateResolver = templateResolver;
-        _jobScheduler = jobScheduler;
         _realtimePublisher = realtimePublisher;
         _channels = channels;
         _logger = logger;
@@ -148,8 +145,6 @@ public sealed class NotificationDispatcher : INotificationDispatcher
                 skipped);
         }
 
-        var enqueuedDeliveryIds = new List<Guid>(enabledPreferences.Count);
-
         foreach (var preference in enabledPreferences)
         {
             var delivery = new NotificationDelivery
@@ -162,20 +157,9 @@ public sealed class NotificationDispatcher : INotificationDispatcher
                 AttemptCount = 0,
             };
 
+            // T172e — no enqueue here: the job is enqueued after the caller's
+            // commit (NotificationDeliveryEnqueueInterceptor).
             _dbContext.Set<NotificationDelivery>().Add(delivery);
-            enqueuedDeliveryIds.Add(delivery.Id);
-        }
-
-        // Hangfire enqueue must happen after the rows are tracked so each job
-        // carries the persisted DeliveryId. The job re-loads the row at run
-        // time and no-ops when the producer transaction never committed (09
-        // §13.3).
-        foreach (var deliveryId in enqueuedDeliveryIds)
-        {
-            Expression<Action<NotificationDeliveryJob>> call =
-                job => job.Execute(deliveryId, null!);
-
-            _jobScheduler.Enqueue<NotificationDeliveryJob>(call);
         }
 
         _logger.LogInformation(

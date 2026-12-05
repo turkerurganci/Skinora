@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.5** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-10-18 — T147 — işlem akışında ağ seçimi: §9.5 snapshot tablosu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.6** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-05 — T172e: §13.5 commit sonrası kuyruk, kaybolan iş süpürücüsü ve dış yan etkili işte en çok bir kez kuralları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1483,6 +1483,9 @@ BackgroundJob.Enqueue<IOutboxDispatcher>(
 | Naming | Job sınıf adı açıklayıcı: `PaymentTimeoutChecker`, `OutboxDispatcher` |
 | Logging | Her job başlangıç ve bitiş loglar. Correlation ID taşır. |
 | UTC | Tüm schedule'lar UTC (§7.1) |
+| Commit'ten sonra kuyruk (T172e) | Bir DB satırını işleyecek Hangfire işi, o satırı yazan işlem **commit edildikten sonra** kuyruğa konur — commit'ten önce `Enqueue` edilen iş, satır görünmeden çalışıp düşebilir. Satırı ekleyen kod işi kendisi kuyruğa koymaz; commit sonrası kuyruğa koyma bir EF kesicisinde ya da commit'i yapan kodda olur. Örnek: bildirim teslimi (05 §7.6, `NotificationDeliveryEnqueueInterceptor`). |
+| Kaybolan iş için süpürücü | Kuyruğa girmesi gereken ama girmemiş olabilecek iş (süreç çöküşü, zamanlayıcı hatası) için periyodik süpürücü; yeniden kuyruğa koyma koşullu tek ifadeyle (`UPDATE ... WHERE <hâlâ bekliyor>`) damgalanır, iş tarafında ilk deneme `RowVersion` korumalı bir "alma" kaydıyla tek işe bağlanır — böylece aynı satır iki kez işlenmez (05 §7.6). Süpürücünün her güncellemesi seçimin koşulunu tekrarlar; seçimle güncelleme arasında ilerlemiş satıra dokunmaz. |
+| Dış yan etkili işte en çok bir kez (T172e) | Geri alınamayan dış yan etkisi olan iş (e-posta, Telegram mesajı) alma kaydından sonra yarıda kalırsa (çöküş, yeniden başlatmada iptal) **yeniden göndermez**: Hangfire'ın aynı denemeyi yeniden çalıştırması gönderim yapmaz, alma kaydı işin kendisine de yazılır (iş parametresi) ki yeniden denemeler yalnız satırı almış işte göndersin. Yarıda kalan satır sessizce beklemez: süpürücü belirli bir yaştan sonra onu açık bir hata koduyla (`INTERRUPTED_UNKNOWN`) kapatır, metrikle sayar ve kimlikleriyle uyarı loglar. Bu süpürücü yalnız ilk denemede yarıda kalanı görür: 2.+ denemede yarıda kalan satır ve deploy anında eski kodla yeniden deneme bekleyen (iş parametresi olmayan) işin satırı önceki denemenin hatasıyla `FAILED`'de damgasız kalır — çift gönderim yok, kalan yeniden denemeler yok (bilinçli; backlog `NotificationDeliveryRetryInterruptedStamp`). Kural çöküş/iptal içindir; gönderim başarılı olup sonuç kaydı geçici DB hatasıyla yazılamazsa Hangfire yeniden denemesi ikinci kez gönderir. Örnek: bildirim teslimi (05 §7.6). |
 
 ### 13.6 Timeout Freeze Pattern
 

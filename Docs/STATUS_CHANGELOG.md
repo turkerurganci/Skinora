@@ -4,6 +4,12 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-05 — T172e ⏳ doğrulama tur 1 FAIL düzeltildi, yeniden doğrulama bekliyor (yarıda kalan gönderim yeniden gönderilmez, 30 dk sonra `INTERRUPTED_UNKNOWN` ile kapanır + metrik; süpürücü yarış testleri; bozma 12/12).
+
+**Önceki güncelleme:** 2026-12-05 — T172f ⏳ yapım bitti, doğrulama bekliyor (mutabakat depozitten çıkan iadeleri göndereniyle sayar, geç ödeme/yanlış token CONFIRMED + veri migration'ı, `0xff…fe` günlüğü spam sayılmaz; ⚠ PARA; önceki ajan yarıda kaldı, devralındı).
+
+**Önceki güncelleme:** 2026-12-05 — T172e ⏳ yapım bitti, doğrulama bekliyor (bildirim teslim satırları kaybolmaz: commit sonrası kuyruk, tek gönderim, 2 dk'lık süpürücü, 12 sa'ten eski satırlar göndermeden kapanır).
+
 **Önceki güncelleme:** 2026-12-05 — T172 prova sonucu işlendi (doğrulama tur 1 KOŞULLU); T172e ve T172f görevleri eklendi (⬚ Bekliyor; ürün bulguları 1–2, S18 ve T173'ten önce), bulgular 3–15 backlog §14'e yazıldı (`T172_PROVA_SONUC-RAPORU-1`; yalnız doküman, kod değişmedi).
 
 **Önceki güncelleme:** 2026-12-02 — T172d ✓ Tamamlandı (deneme yayınında Steam taklidi, ⚠ PARA; bağımsız kontrol Opus high PASS HEAD `b2b742d3`, 41 bozmanın 39'u yakalandı, 7 × S4 kapanışta işlendi — yakalanmayan iki bozmaya test eklendi, `11_F9.md` satır sonları main'e döndü, kalıntı listesindeki teslim etmeme sütunu "yaklaşık" etiketlendi, boş USDC / compose işareti / düğüm adresi runbook §K.9'da gerekçeyle bırakıldı; T172d_REPORT.md, PR #387).

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.53** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-05 — T172f: §3.7.4 yerel ETH'nin `0xff…fe` Transfer günlüğü spam sayılmaz; §3.4 geç ödeme/yanlış token CONFIRMED. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-05 — T172e kapanışı (T172f doğrulama notu D4): §3.4 geç ödeme / yanlış token Ethereum satırına onay sayısı 0 yazılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -808,7 +808,7 @@ Filtresiz sonuçtan, beklenen token kontratı dışında kalan transferler aşa�
 | 7-30 gün | 1 saat |
 | 30 gün sonra | İzleme durdurulur, admin alert |
 
-> **Kayıt durumu (T172f, ⚠ PARA):** iptal sonrası izleyicinin bildirdiği geç ödeme (`payment.late_detected`) ve iki izleyicinin bildirdiği yanlış token (`payment.wrong_token`) yalnız kesinleşmiş transfer içindir (TRON `only_confirmed=true` listesi + solidity düğümünde olay çözümü; Ethereum yalnız `finalized` blok) ve ardından `payment.confirmed` gelmez. Backend bu satırları kayıt anında `CONFIRMED` yazar (TRON'da 20 onay tabanı, Ethereum'da bildirilen sayı) — iade aynı birimde zaten kuyruğa giriyordu. Önceden `DETECTED`'da kalıyor, depozit mutabakatına girmiyordu (05 §3.3). Geç ödemeye `payment.confirmed` gönderilmesi çözüm değildir: o yol iptal edilmiş işlemde tutar doğrulamasını yeniden koşar.
+> **Kayıt durumu (T172f, ⚠ PARA):** iptal sonrası izleyicinin bildirdiği geç ödeme (`payment.late_detected`) ve iki izleyicinin bildirdiği yanlış token (`payment.wrong_token`) yalnız kesinleşmiş transfer içindir (TRON `only_confirmed=true` listesi + solidity düğümünde olay çözümü; Ethereum yalnız `finalized` blok) ve ardından `payment.confirmed` gelmez. Backend bu satırları kayıt anında `CONFIRMED` yazar (TRON'da 20 onay tabanı, Ethereum'da 0 — bu yüklerde onay sayısı alanı yoktur, politikanın "bildirilmediyse 0" kuralı) — iade aynı birimde zaten kuyruğa giriyordu. Önceden `DETECTED`'da kalıyor, depozit mutabakatına girmiyordu (05 §3.3). Geç ödemeye `payment.confirmed` gönderilmesi çözüm değildir: o yol iptal edilmiş işlemde tutar doğrulamasını yeniden koşar.
 
 **Tutar doğrulama (05 §3.3 ile tutarlı):**
 

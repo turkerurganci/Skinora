@@ -1,6 +1,8 @@
 # T172f — Mutabakat depozitten çıkan iadeleri sayar (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor | **Tarih:** 2026-12-05
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — bağımsız doğrulama PASS (HEAD `436ef05c`, Opus high; bozma 13/13; PR #391 main `768bf1df`) | **Tarih:** 2026-12-05
+
+> **Doğrulama sonrası (T172e kapanışı, PR #390):** dört düşük notun D1 (TRON adresi SQL'de harf duyarsız karşılaştırılır — 05 §3.3 + `ReconciliationService` yorumu), D2 (runbook §P.4 önizleme sorgusu migration `SelectionSql`'in elle kopyası — runbook + migration yorumu) ve D4 (geç ödeme / yanlış token Ethereum satırında onay sayısı 0 — 06, 08 §3.4) yalnız belge/yorumla işlendi; D3 (birim testin kurduğu sıcak cüzdan `WRONG_TOKEN_REFUND` durumu, genel kuralı sınıyor) bırakıldı.
 
 **Kaynak:** T172 prova sonucu doğrulama raporu tur 1, ürün bulgusu 2; prova planı EK-6 (2026-12-04). Sıra: S18 ve gerçek para pilotundan (T173) önce — proje sahibi kararı 2026-12-05 (modal).
 

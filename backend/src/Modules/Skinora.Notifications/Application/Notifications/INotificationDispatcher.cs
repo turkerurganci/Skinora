@@ -16,10 +16,13 @@ namespace Skinora.Notifications.Application.Notifications;
 /// </para>
 /// <para>
 /// External channel HTTP work runs out-of-band as
-/// <see cref="DeliveryJobs.NotificationDeliveryJob"/> Hangfire jobs that the
-/// dispatcher enqueues right before returning. Job handlers re-load the
-/// delivery row at runtime so an aborted producer transaction (no commit →
-/// no row → no-op job) does not produce phantom sends (09 §13.3).
+/// <see cref="DeliveryJobs.NotificationDeliveryJob"/> Hangfire jobs. T172e:
+/// the dispatcher does not enqueue them — <c>NotificationDeliveryEnqueueInterceptor</c>
+/// enqueues one per added delivery row only after the caller's write has
+/// committed (nothing on a failed save or a rolled-back transaction), and
+/// <c>NotificationDeliverySweepJob</c> re-queues a row whose job went missing
+/// (05 §7.6, 09 §13.5). Job handlers still re-load the row at runtime and
+/// treat a missing row as a warning + metric, not a send.
 /// </para>
 /// </remarks>
 public interface INotificationDispatcher
