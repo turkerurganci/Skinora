@@ -72,6 +72,21 @@ public static class TransactionErrorCodes
     public const string ItemNoLongerAvailable = "ITEM_NO_LONGER_AVAILABLE";
 
     /// <summary>
+    /// T172g — 422: the item carries no usable trace (no Item Certificate, or
+    /// no paint wear/seed), so delivery under Steam's Trade Protection cannot
+    /// be verified. Listing and confirm-ready are closed to it (owner decision
+    /// S2, 2026-12-08). Permanent for that item; retrying does not help.
+    /// </summary>
+    public const string ItemNotTraceable = "ITEM_NOT_TRACEABLE";
+
+    /// <summary>
+    /// T172g — 422 on confirm-ready: Steam said the buyer's stored trade link is
+    /// no longer valid (the buyer regenerated it). The buyer is notified and
+    /// asked for the new link (07 §7.6b); the seller retries afterwards.
+    /// </summary>
+    public const string BuyerTradeUrlInvalid = "BUYER_TRADE_URL_INVALID";
+
+    /// <summary>
     /// 403 — the BUYER's Steam Mobile Authenticator is inactive (02 §9.1).
     /// Distinct from <see cref="MobileAuthenticatorRequired"/> on purpose: here
     /// the caller is the seller and the fix belongs to the other party, so the

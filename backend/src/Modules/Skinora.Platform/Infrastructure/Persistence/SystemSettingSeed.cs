@@ -178,7 +178,11 @@ public static class SystemSettingSeed
         // The window default is 8 days = Steam's 7-day reversal window + 1 day
         // margin; the validator floors it at 7 because a shorter window would
         // let the seller reverse the trade AFTER being paid (02 §16.2).
-        Default     (61, "payout_settlement_days",                        "int",  "Settlement",   "8",            "Mutabakat süresi (gün) — teslimat doğrulandıktan sonra satıcı ödemesinin bekletileceği süre (02 §4.5.1). `PayoutEligibleAt = ItemDeliveredAt + bu değer` olarak ITEM_DELIVERED girişinde hesaplanır; süre dolmadan ne satıcı payout'u ne de depozit sweep'i kuyruğa girer. Steam'in 7 günlük trade geri alma penceresini kapsamalıdır — 7'nin altına ayarlanamaz (02 §16.2)."),
+        // T172g (owner decision S3/K3, 2026-12-08): 8 → 7. The margin day no
+        // longer protects anything — the trace settlement waits for the item
+        // to leave the buyer's trade-protected context and be seen twice in
+        // context 2; the window only says when that reading starts.
+        Default     (61, "payout_settlement_days",                        "int",  "Settlement",   "7",            "Mutabakat penceresi (gün) — teslimat doğrulandıktan sonra eşyanın izinin sık okunmaya başlandığı an (02 §4.5.1, T172g). `PayoutEligibleAt = teslim anı + bu değer`; bu andan itibaren alıcının teklif listesi okunur ve eşya korumasız bağlamda (2) iki ayrı okumada görülünce ödeme kuyruğa girebilir (ödeme onay kapısı ayrıca). Steam'in 7 günlük takas korumasını kapsamalıdır — 7'nin altına ayarlanamaz (02 §16.2)."),
         Default     (62, "settlement.unreadable_escalation_hours",        "int",  "Settlement",   "48",           "Mutabakat sonu kontrolü envanter okunamadığı için sonuca varamadığında, kaç saat sonra admin'e eskale edileceği (03 §2.4 adım 2 üçüncü dal). Eşiğe kadar kontrol her turda tekrarlanır; eşik aşılınca admin bildirimi gider ve işlem insan incelemesine düşer. Ödeme her iki durumda da parkta kalır — eşik yalnızca 'ne zaman insana sorulur' sorusunu yanıtlar, ödemeyi serbest bırakmaz."),
         Default     (63, "settlement.reversal_auto_refund_enabled",       "bool", "Settlement",   "false",        "Geri alma tespitinde OTOMATİK iade açık mı (T129 launch kapısı, T125 kapısının ikizi). false iken imza kayda geçer ve admin'e eskale edilir, para hareket etmez; kararı admin verir — satıcı lehine AD32 clear-settlement, alıcı lehine dispute üzerinden AD29. İki kol AYNI sonucu üretmez: DeliveryReversedAt'i yalnız otomatik dal yazar, itibar paydası ve fraud flag yalnız orada oluşur. true iken imza delivery_reversed tetikler. Gerçek geri alma ölçülene kadar (T122 §7) kapalı kalır."),
         // --- Gas fee tavani (2026-09-04, gas fee turu) ---
@@ -261,7 +265,15 @@ public static class SystemSettingSeed
         // FALSE (normal operation) and, like the gates above, not
         // env-bootstrappable: an operator turns it on by SQL before the backend
         // starts after a restore, or from the admin UI (audited).
-        Default     (83, "outbound.dispatch_paused",                      "bool",    "Settlement",   "false",        "Giden transfer gönderimi DURDURULSUN mu (T172a — DEPLOY_RUNBOOK §N.8). true iken gönderim işi HİÇBİR satırı göndermez (ödeme, iade, sweep, her ağ): satır PENDING kalır, deneme hakkı harcanmaz, FAILED olmaz; onay işi ve izleme sürer. Geri yüklemeden sonra imza servisleri kapatma aracının (AD33–AD37) zincir okuması için açıkken kullanılır. Normalde false."),
+        // T172g — trace settlement (02 §4.5.1): the item is verified once it is
+        // seen in the buyer's ordinary context (2) twice, the sightings at
+        // least an hour apart; a row is re-read every 15 minutes; still in the
+        // trade-protected context (16) 48 hours after the window opened → admin.
+        Default     (84, "settlement.unprotected_second_sighting_minutes", "int",    "Settlement",   "60",           "Mutabakatta eşyanın izi alıcının korumasız bağlamında (2) iki AYRI okumada görülmeli; iki görüş arasındaki en kısa süre (dakika, T172g). Tek bayat/aykırı okumaya ve sınırdan hemen önce başlatılmış bir geri almanın görünüme gecikmeli yansımasına karşı. Büyütülebilir; 0 ya da geçersiz değer varsayılana (60) düşer — asla 'tek görüş yeter'e değil."),
+        Default     (85, "settlement.trace_read_interval_minutes",        "int",     "Settlement",   "15",           "Mutabakat penceresindeki bir işlemin alıcının teklif listesinin kaç dakikada bir yeniden okunacağı (T172g). Her okuma platform hesabının hız sınırlı kuyruğundan (08 §2.6) iki istek harcar."),
+        Default     (86, "settlement.protection_overdue_hours",           "int",     "Settlement",   "48",           "Eşya PayoutEligibleAt'ten bu kadar saat sonra hâlâ alıcının korumalı bağlamındaysa (16) mutabakat admin'e eskale edilir (SETTLEMENT_PROTECTION_OVERDUE, T172g) — koruma Steam'in 7 gününden uzun sürmüş demektir. Ödeme parkta kalır."),
+
+        Default     (83, "outbound.dispatch_paused",                     "bool",    "Settlement",   "false",        "Giden transfer gönderimi DURDURULSUN mu (T172a — DEPLOY_RUNBOOK §N.8). true iken gönderim işi HİÇBİR satırı göndermez (ödeme, iade, sweep, her ağ): satır PENDING kalır, deneme hakkı harcanmaz, FAILED olmaz; onay işi ve izleme sürer. Geri yüklemeden sonra imza servisleri kapatma aracının (AD33–AD37) zincir okuması için açıkken kullanılır. Normalde false."),
     ];
 
     private static SystemSetting Unconfigured(

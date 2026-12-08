@@ -243,6 +243,103 @@ public sealed class SidecarSteamInventoryReader : ISteamInventoryReader
                 FloatValue: p.FloatValue,
                 StringValue: p.StringValue))];
 
+    /// <summary>
+    /// T172g — read the partner inventory and match every asset's trace against
+    /// <paramref name="traceKey"/>. Decoding happens here (the backend owns the
+    /// money decision's input — plan K2); the decision stays in Transactions.
+    /// </summary>
+    /// <remarks>
+    /// An asset whose certificate is present but cannot be trusted (malformed,
+    /// or naming another asset) is never a match. If the read found NO match
+    /// but did hold such an asset, the answer is Unreadable rather than "not
+    /// there": the untrusted certificate might be our item, and "not there"
+    /// feeds the misdelivery signature and the settlement departure branch.
+    /// </remarks>
+    public async Task<PartnerTraceReadResult> ReadPartnerTraceAsync(
+        string steamId64,
+        string tradeToken,
+        string traceKey,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(steamId64) || string.IsNullOrWhiteSpace(tradeToken)
+            || string.IsNullOrWhiteSpace(traceKey))
+        {
+            _logger.LogWarning("Partner trace read called with a blank argument — treated as unreadable");
+            return PartnerTraceReadResult.Unreadable("BLANK_ARGUMENT");
+        }
+
+        var read = await _sidecar.GetPartnerInventoryAsync(steamId64, tradeToken, cancellationToken);
+        switch (read.Status)
+        {
+            case SteamSidecarPartnerInventoryStatus.InvalidLink:
+                return PartnerTraceReadResult.InvalidLink(read.Code);
+            case SteamSidecarPartnerInventoryStatus.Unreadable:
+                return PartnerTraceReadResult.Unreadable(read.Code);
+        }
+
+        var (m16, untrusted16) = MatchTrace(read.Context16, traceKey);
+        var (m2, untrusted2) = MatchTrace(read.Context2, traceKey);
+        if (m16.Count + m2.Count == 0 && untrusted16 + untrusted2 > 0)
+        {
+            _logger.LogWarning(
+                "Partner inventory of {SteamId}: no trace match and {Untrusted} untrusted certificate(s) — "
+                + "treated as unreadable", steamId64, untrusted16 + untrusted2);
+            return PartnerTraceReadResult.Unreadable("UNTRUSTED_CERTIFICATE");
+        }
+
+        return PartnerTraceReadResult.Read(m16, m2);
+    }
+
+    /// <summary>T172g — the seller-side reversal search on the anonymous public inventory.</summary>
+    public async Task<PartnerTraceReadResult> FindTraceInPublicInventoryAsync(
+        string steamId64,
+        string traceKey,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(steamId64) || string.IsNullOrWhiteSpace(traceKey))
+            return PartnerTraceReadResult.Unreadable("BLANK_ARGUMENT");
+
+        var result = await _sidecar.GetInventoryAsync(steamId64, bypassCache: true, cancellationToken);
+        if (result.Status != SteamSidecarStatus.Success || result.Inventory is not { } inv)
+            return PartnerTraceReadResult.Unreadable(result.Status.ToString());
+
+        var assets = inv.Items
+            .Select(it => new SteamPartnerInventoryAsset(it.AssetId, it.AssetProperties))
+            .ToList();
+        var (matches, untrusted) = MatchTrace(assets, traceKey);
+        if (matches.Count == 0 && untrusted > 0)
+            return PartnerTraceReadResult.Unreadable("UNTRUSTED_CERTIFICATE");
+
+        // The public inventory is context 2 by definition.
+        return PartnerTraceReadResult.Read([], matches);
+    }
+
+    private static (List<string> Matches, int Untrusted) MatchTrace(
+        IReadOnlyList<SteamPartnerInventoryAsset> assets, string traceKey)
+    {
+        var matches = new List<string>();
+        var untrusted = 0;
+        foreach (var asset in assets)
+        {
+            var certificate = asset.AssetProperties
+                .Where(p => p.PropertyId == Skinora.Shared.Steam.ItemCertificateDecoder.CertificatePropertyId)
+                .Select(p => p.StringValue)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+            var trace = Skinora.Shared.Steam.ItemTrace.FromCertificate(certificate, asset.AssetId);
+            switch (trace.Status)
+            {
+                case Skinora.Shared.Steam.ItemTraceStatus.Traced
+                    when string.Equals(trace.Key, traceKey, StringComparison.Ordinal):
+                    matches.Add(asset.AssetId);
+                    break;
+                case Skinora.Shared.Steam.ItemTraceStatus.Invalid:
+                    untrusted++;
+                    break;
+            }
+        }
+        return (matches, untrusted);
+    }
+
     private static bool BypassCache(InventoryReadFreshness freshness) =>
         freshness == InventoryReadFreshness.Fresh;
 }

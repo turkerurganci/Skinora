@@ -32,6 +32,18 @@ public enum DeliveryEvidence
     /// alone — the seller may have sent it to a third party.
     /// </summary>
     SELLER_ASSET_GONE = 4,
+
+    /// <summary>
+    /// T172g — the item's trace (<c>Skinora.Shared.Steam.ItemTrace</c>) was
+    /// seen in the buyer's trade-offer partner inventory (context 16
+    /// "Trade-protected Items" or context 2), and it was NOT there at the
+    /// confirm-ready baseline. Steam's Trade Protection (July 2025) hides a
+    /// received item from the public inventory for 7 days, so
+    /// <see cref="INVENTORY_DELTA"/> cannot fire in that window; this flag is
+    /// the protected-era counterpart. Not sufficient alone, for the same reason
+    /// the delta is not: the seller's half must be gone too.
+    /// </summary>
+    BUYER_TRACE_SEEN = 8,
 }
 
 public static class DeliveryEvidenceExtensions
@@ -53,9 +65,25 @@ public static class DeliveryEvidenceExtensions
             return true;
         }
 
+        // T172g — the buyer half is either the public class-count delta or the
+        // item's own trace in the partner inventory; the seller half stays
+        // mandatory either way.
         return evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE)
-            && evidence.HasFlag(DeliveryEvidence.INVENTORY_DELTA);
+            && (evidence.HasFlag(DeliveryEvidence.INVENTORY_DELTA)
+                || evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN));
     }
+
+    /// <summary>
+    /// T172g — the inventory evidence names THIS item: it left the seller and
+    /// its trace reached the buyer. Owner decision 2026-12-08 (modal): this
+    /// route releases the transaction to ITEM_DELIVERED without waiting for the
+    /// launch gate (DEPLOY_RUNBOOK §H); the class-count route stays behind the
+    /// gate. Money still waits for the trace settlement (two context-2
+    /// sightings) and the outbound approval gate.
+    /// </summary>
+    public static bool IsTraceProof(this DeliveryEvidence evidence)
+        => evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE)
+            && evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN);
 
     /// <summary>
     /// The fraud signature: the item left the seller but never reached the
@@ -65,5 +93,6 @@ public static class DeliveryEvidenceExtensions
     /// </summary>
     public static bool IsMisdeliverySignature(this DeliveryEvidence evidence)
         => evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE)
-            && !evidence.HasFlag(DeliveryEvidence.INVENTORY_DELTA);
+            && !evidence.HasFlag(DeliveryEvidence.INVENTORY_DELTA)
+            && !evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN);
 }

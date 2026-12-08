@@ -352,7 +352,51 @@ public sealed class DeliveryTimeoutRound : IDeliveryTimeoutRound
             + "not a negative finding (08 §2.3). Retried on the next scan.",
             transaction.Id, result.Verdict, result.SellerVisibility);
 
+        await AlertIfBuyerLongUnreadableAsync(transaction, result, nowUtc, cancellationToken);
+
         return DeliveryTimeoutDecision.Held;
+    }
+
+    /// <summary>
+    /// T172g plan K5 — before T172g a "seller's item gone, buyer unreadable"
+    /// row waited here without limit, and only a buyer dispute ended it. Now,
+    /// once the same threshold the settlement check uses
+    /// (<c>settlement.unreadable_escalation_hours</c>) has passed since the
+    /// deadline, admins are told once. Visibility only: nothing is cancelled,
+    /// delivered or released here.
+    /// </summary>
+    private async Task AlertIfBuyerLongUnreadableAsync(
+        Transaction transaction,
+        DeliveryVerificationResult result,
+        DateTime nowUtc,
+        CancellationToken cancellationToken)
+    {
+        if (transaction.DeliveryUnreadableAlertedAt is not null) return;
+        if (!result.Evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE)) return;
+        if (result.Verdict != DeliveryVerdict.Inconclusive) return;
+        if (transaction.DeliveryDeadline is not { } deadline) return;
+
+        var settings = await _settlementSettings.GetAsync(cancellationToken);
+        if (nowUtc - deadline < TimeSpan.FromHours(settings.UnreadableEscalationHours)) return;
+
+        transaction.DeliveryUnreadableAlertedAt = nowUtc;
+        await _outbox.PublishAsync(
+            new SettlementReviewRequiredEvent(
+                EventId: Guid.NewGuid(),
+                TransactionId: transaction.Id,
+                SellerId: transaction.SellerId,
+                BuyerId: transaction.BuyerId,
+                Reason: SettlementReviewReasons.DeliveryBuyerUnreadable,
+                Detail: $"Teslim süresi {settings.UnreadableEscalationHours} saatten uzun süre önce doldu; "
+                    + "item satıcıdan ayrıldı ama alıcı tarafı (teklif listesi) okunamıyor. "
+                    + "Para parkta; işlem bekliyor (T172g K5).",
+                OccurredAt: nowUtc),
+            cancellationToken);
+
+        _logger.LogWarning(
+            "Transaction {TransactionId}: buyer side unreadable for {Hours}h past the delivery deadline "
+            + "with the seller's item gone — admins alerted once (T172g K5)",
+            transaction.Id, settings.UnreadableEscalationHours);
     }
 
     /// <summary>

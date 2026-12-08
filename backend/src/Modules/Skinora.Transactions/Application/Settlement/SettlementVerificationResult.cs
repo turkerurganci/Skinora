@@ -76,6 +76,25 @@ public enum SettlementVerdict
     /// (DEPLOY_RUNBOOK §I.5, not §I.3).
     /// </remarks>
     NoDeliveryReference,
+
+    /// <summary>
+    /// T172g — the trace route is waiting: the item is still trade-protected
+    /// (context 16), or the second context-2 sighting is not due yet. Nothing
+    /// is escalated; the row is re-read after <c>settlement.trace_read_interval_minutes</c>.
+    /// </summary>
+    Pending,
+
+    /// <summary>T172g — no item trace on the transaction → admin (<c>SETTLEMENT_UNTRACEABLE_ITEM</c>).</summary>
+    Untraceable,
+
+    /// <summary>T172g — the trace was with the buyer at baseline → admin (<c>SETTLEMENT_TRACE_ALREADY_HELD</c>).</summary>
+    TraceAlreadyHeld,
+
+    /// <summary>T172g — twin trace at the buyer → admin, sticky (<c>SETTLEMENT_TRACE_AMBIGUOUS</c>).</summary>
+    TraceAmbiguous,
+
+    /// <summary>T172g — still in context 16 past the overdue threshold → admin (<c>SETTLEMENT_PROTECTION_OVERDUE</c>).</summary>
+    ProtectionOverdue,
 }
 
 /// <summary>

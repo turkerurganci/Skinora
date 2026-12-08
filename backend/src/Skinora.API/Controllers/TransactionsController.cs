@@ -157,6 +157,8 @@ public sealed class TransactionsController : ControllerBase
                 or CreateTransactionStatus.OpenLinkDisabled
                 or CreateTransactionStatus.ItemNotInInventory
                 or CreateTransactionStatus.ItemNotTradeable
+                // T172g — 422 ITEM_NOT_TRACEABLE (owner decision S2).
+                or CreateTransactionStatus.ItemNotTraceable
                 or CreateTransactionStatus.PriceOutOfRange
                 or CreateTransactionStatus.TimeoutOutOfRange
                 or CreateTransactionStatus.BuyerSteamIdNotFound
@@ -407,6 +409,11 @@ public sealed class TransactionsController : ControllerBase
                 // P2P-InventoryUnauthorizedMapping — 422 INVENTORY_NOT_FOUND,
                 // kept off the 409 for the same reason: nothing was found gone.
                 or ConfirmReadyStatus.InventoryNotFound
+                // T172g — 422 ITEM_NOT_TRACEABLE / BUYER_TRADE_URL_INVALID:
+                // nothing was found gone; one is permanent for the item, the
+                // other waits for the buyer's new trade link.
+                or ConfirmReadyStatus.ItemNotTraceable
+                or ConfirmReadyStatus.BuyerTradeUrlInvalid
                 => UnprocessableEntity(ConfirmReadyErrorEnvelope(outcome)),
 
             // 503 STEAM_UNAVAILABLE — fail-closed and retryable (08 §2.2).

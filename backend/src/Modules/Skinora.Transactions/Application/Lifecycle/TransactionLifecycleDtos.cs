@@ -148,6 +148,9 @@ public enum CreateTransactionStatus
 
     ItemNotTradeable,
 
+    /// <summary>422 <c>ITEM_NOT_TRACEABLE</c> — T172g, owner decision S2.</summary>
+    ItemNotTraceable,
+
     /// <summary>422 <c>ITEM_ALREADY_LISTED</c> — the seller already has a
     /// non-terminal transaction for this asset (02 §2.3, T128). Produced both
     /// by the pre-insert gate and by the unique-index collision two concurrent
@@ -375,6 +378,15 @@ public enum ConfirmReadyStatus
     /// <summary>403 <c>BUYER_STEAM_ACCOUNT_TOO_NEW</c> — the buyer's account is
     /// inside Steam's 15-day trade wait (08 §2.2a).</summary>
     BuyerSteamAccountTooNew,
+
+    /// <summary>422 <c>ITEM_NOT_TRACEABLE</c> — T172g: the listing carries no
+    /// item trace (a transaction listed before T172g, or an item type without
+    /// a certificate). Owner decision S2: closed to confirm-ready.</summary>
+    ItemNotTraceable,
+
+    /// <summary>422 <c>BUYER_TRADE_URL_INVALID</c> — T172g: Steam rejected the
+    /// buyer's stored trade link; the buyer was asked for a new one.</summary>
+    BuyerTradeUrlInvalid,
 
     /// <summary>503 <c>STEAM_UNAVAILABLE</c> — Steam could not be reached for
     /// the item check, the trade-hold probe or the 08 §2.2a eligibility probe.

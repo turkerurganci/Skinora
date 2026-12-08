@@ -1650,12 +1650,12 @@ namespace Skinora.Shared.Persistence.Migrations
                             Category = "Settlement",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             DataType = "int",
-                            Description = "Mutabakat süresi (gün) — teslimat doğrulandıktan sonra satıcı ödemesinin bekletileceği süre (02 §4.5.1). `PayoutEligibleAt = ItemDeliveredAt + bu değer` olarak ITEM_DELIVERED girişinde hesaplanır; süre dolmadan ne satıcı payout'u ne de depozit sweep'i kuyruğa girer. Steam'in 7 günlük trade geri alma penceresini kapsamalıdır — 7'nin altına ayarlanamaz (02 §16.2).",
+                            Description = "Mutabakat penceresi (gün) — teslimat doğrulandıktan sonra eşyanın izinin sık okunmaya başlandığı an (02 §4.5.1, T172g). `PayoutEligibleAt = teslim anı + bu değer`; bu andan itibaren alıcının teklif listesi okunur ve eşya korumasız bağlamda (2) iki ayrı okumada görülünce ödeme kuyruğa girebilir (ödeme onay kapısı ayrıca). Steam'in 7 günlük takas korumasını kapsamalıdır — 7'nin altına ayarlanamaz (02 §16.2).",
                             IsConfigured = true,
                             Key = "payout_settlement_days",
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Value = "8"
+                            Value = "7"
                         },
                         new
                         {
@@ -1929,6 +1929,45 @@ namespace Skinora.Shared.Persistence.Migrations
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "100"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000054"),
+                            Category = "Settlement",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Mutabakatta eşyanın izi alıcının korumasız bağlamında (2) iki AYRI okumada görülmeli; iki görüş arasındaki en kısa süre (dakika, T172g). Tek bayat/aykırı okumaya ve sınırdan hemen önce başlatılmış bir geri almanın görünüme gecikmeli yansımasına karşı. Büyütülebilir; 0 ya da geçersiz değer varsayılana (60) düşer — asla 'tek görüş yeter'e değil.",
+                            IsConfigured = true,
+                            Key = "settlement.unprotected_second_sighting_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "60"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000055"),
+                            Category = "Settlement",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Mutabakat penceresindeki bir işlemin alıcının teklif listesinin kaç dakikada bir yeniden okunacağı (T172g). Her okuma platform hesabının hız sınırlı kuyruğundan (08 §2.6) iki istek harcar.",
+                            IsConfigured = true,
+                            Key = "settlement.trace_read_interval_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "15"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000056"),
+                            Category = "Settlement",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Eşya PayoutEligibleAt'ten bu kadar saat sonra hâlâ alıcının korumalı bağlamındaysa (16) mutabakat admin'e eskale edilir (SETTLEMENT_PROTECTION_OVERDUE, T172g) — koruma Steam'in 7 gününden uzun sürmüş demektir. Ödeme parkta kalır.",
+                            IsConfigured = true,
+                            Key = "settlement.protection_overdue_hours",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "48"
                         },
                         new
                         {
@@ -2451,6 +2490,65 @@ namespace Skinora.Shared.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PartnerInventoryObservation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("Context16MatchCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Context2MatchCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MatchedAssetId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("ObservedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TraceKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionId", "ObservedAt")
+                        .HasDatabaseName("IX_PartnerInventoryObservations_TransactionId_ObservedAt");
+
+                    b.ToTable("PartnerInventoryObservations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PartnerInventoryObservations_Outcome", "Outcome IN ('READ', 'INVALID_LINK', 'UNREADABLE')");
+
+                            t.HasCheckConstraint("CK_PartnerInventoryObservations_Phase", "Phase IN ('BASELINE', 'DELIVERY', 'SETTLEMENT', 'SETTLEMENT_SELLER')");
+                        });
+                });
+
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PaymentAddress", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2655,9 +2753,27 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTime?>("BuyerTraceAlreadyHeldAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("BuyerTraceBaselineAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("BuyerTraceFirstSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("BuyerTraceFirstSeenContext")
+                        .HasColumnType("int");
+
                     b.Property<string>("BuyerTradeUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("BuyerTradeUrlInvalidNotifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("BuyerTradeUrlInvalidSince")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
@@ -2707,6 +2823,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<DateTime?>("DeliveryRoundAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeliveryUnreadableAlertedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("DeliveryVerifiedAt")
                         .HasColumnType("datetime2");
 
@@ -2744,6 +2863,10 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("ItemCertificate")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<string>("ItemClassId")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2772,6 +2895,13 @@ namespace Skinora.Shared.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("ItemTraceConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ItemTraceKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<string>("ItemType")
                         .HasMaxLength(100)
@@ -2851,6 +2981,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<string>("SettlementEscalationReason")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("SettlementUnprotectedFirstSeenAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("SettlementVerifiedAt")
                         .HasColumnType("datetime2");
@@ -2952,6 +3085,12 @@ namespace Skinora.Shared.Persistence.Migrations
                             t.HasCheckConstraint("CK_Transactions_NetworkFeeAmount_NonNegative", "NetworkFeeAmount IS NULL OR NetworkFeeAmount >= 0");
 
                             t.HasCheckConstraint("CK_Transactions_Network_Accepted", "(AcceptedAt IS NULL) OR (Network IS NOT NULL AND SellerPayoutAddress IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Transactions_TraceAlreadyHeld_Baseline", "BuyerTraceAlreadyHeldAt IS NULL OR BuyerTraceBaselineAt IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Transactions_TraceConfirmed_Key", "ItemTraceConfirmedAt IS NULL OR ItemTraceKey IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Transactions_TraceFirstSeenContext", "BuyerTraceFirstSeenContext IS NULL OR BuyerTraceFirstSeenContext IN (2, 16)");
                         });
                 });
 
@@ -3525,6 +3664,15 @@ namespace Skinora.Shared.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("BlockchainTransaction");
+                });
+
+            modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PartnerInventoryObservation", b =>
+                {
+                    b.HasOne("Skinora.Transactions.Domain.Entities.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PaymentAddress", b =>

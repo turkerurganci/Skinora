@@ -102,6 +102,12 @@ public sealed record DeliveryVerificationResult
     /// this round produced nothing worth reviewing.
     /// </summary>
     public DeliveryEvidenceCaptureData? Capture { get; }
+
+    /// <summary>
+    /// T172g — this round's partner-inventory read of the buyer, when the
+    /// trace route ran (null on the class-count route and on short circuits).
+    /// </summary>
+    public PartnerTraceReadResult? BuyerTraceRead { get; init; }
 }
 
 /// <summary>
@@ -177,4 +183,17 @@ public sealed record DeliveryEvidenceCaptureData(
     IReadOnlyList<InventoryClassAsset> ObservedAssets,
     IReadOnlyList<string> NewAssetIds,
     DateTime? PaymentReceivedAt,
-    DateTime? DeliveryDeadline);
+    DateTime? DeliveryDeadline)
+{
+    /// <summary>T172g — the listing trace the buyer side was matched against (null on the class-count route).</summary>
+    public string? ItemTraceKey { get; init; }
+
+    /// <summary>T172g — READ / INVALID_LINK / UNREADABLE of this round's partner-inventory read.</summary>
+    public string? BuyerTraceOutcome { get; init; }
+
+    public int? BuyerTraceContext16Matches { get; init; }
+
+    public int? BuyerTraceContext2Matches { get; init; }
+
+    public string? BuyerTraceMatchedAssetId { get; init; }
+}
