@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-05 — T172e ✓ Tamamlandı (bildirim teslim satırları kaybolmaz; yeniden doğrulama PASS HEAD `1946c073`, 4 × S4 kapanışta işlendi — `Execute` iş parametresi ve uçuştaki satır yarışı testleri, bozma 9/9) · T172f ✓ Tamamlandı (mutabakat depozit iadelerini sayar, ⚠ PARA; doğrulama PASS HEAD `436ef05c`, düşük notlar D1/D2/D4 T172e kapanışında belgeyle işlendi).
+
 **Önceki güncelleme:** 2026-12-05 — T172e ⏳ doğrulama tur 1 FAIL düzeltildi, yeniden doğrulama bekliyor (yarıda kalan gönderim yeniden gönderilmez, 30 dk sonra `INTERRUPTED_UNKNOWN` ile kapanır + metrik; süpürücü yarış testleri; bozma 12/12).
 
 **Önceki güncelleme:** 2026-12-05 — T172f ⏳ yapım bitti, doğrulama bekliyor (mutabakat depozitten çıkan iadeleri göndereniyle sayar, geç ödeme/yanlış token CONFIRMED + veri migration'ı, `0xff…fe` günlüğü spam sayılmaz; ⚠ PARA; önceki ajan yarıda kaldı, devralındı).
