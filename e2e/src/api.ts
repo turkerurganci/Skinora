@@ -560,6 +560,11 @@ export interface FakeInventoryItemSpec {
   iconUrl?: string;
   tradable?: boolean;
   marketable?: boolean;
+  /** T172g — `false` seeds an item with no certificate (the "izsiz eşya" case). */
+  traceable?: boolean;
+  /** T172g — copy the trace of an existing asset (same certificate fields, new
+   *  asset id): the ikiz-iz case. */
+  twinOf?: string;
 }
 
 /** T137 — seed one steamId's Steam inventory on the fake. `items` REPLACES the
@@ -606,9 +611,87 @@ export function setFakeTradeHold(
 }
 
 /** Drop every driven inventory + trade hold on the fake. Call between scenarios
- *  so one scenario's seeded inventory never leaks into the next. */
+ *  so one scenario's seeded inventory never leaks into the next. T172g: also
+ *  clears the partner-read levers below. */
 export function resetFakeSteamState(): Promise<ApiResult> {
   return fakePost('/__e2e/steam/reset', {});
+}
+
+// ---------------------------------------------------------------------------
+// T172g — Steam Trade Protection and the platform account's partner-inventory
+// read. Since T172g every `/__e2e/steam/trade` leaves the receiver's copy
+// TRADE PROTECTED for 7 days unless told otherwise: it is missing from the
+// public `/api/inventory` (not listed, not counted) and sits in context 16 of
+// `/api/partner-inventory`; a protected item cannot be traded on.
+// ---------------------------------------------------------------------------
+
+/** T172g — {@link simulateFakeTrade} with the receiver's protection set:
+ *  `protectionDays` 0 = unprotected (context 2, public at once); default 7.
+ *  The answer carries `newAssetId` and `protectedUntil` (null when 0). */
+export function simulateFakeTradeWithProtection(
+  fromSteamId: string,
+  toSteamId: string,
+  assetId: string,
+  protectionDays: number,
+): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/trade', { fromSteamId, toSteamId, assetId, protectionDays });
+}
+
+/** T172g — the seller reverses the trade: the buyer's PROTECTED copy returns.
+ *  `newAssetId` (e.g. the original ItemAssetId) fixes the id on the seller's
+ *  side; `sellerContext` 2 (default) or 16 — Steam's real choice is not
+ *  measured. Refused once the copy is no longer protected. */
+export function reverseFakeTrade(
+  buyerSteamId: string,
+  sellerSteamId: string,
+  buyerAssetId: string,
+  opts: { newAssetId?: string; sellerContext?: 2 | 16 } = {},
+): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/reverse', {
+    fromSteamId: buyerSteamId,
+    toSteamId: sellerSteamId,
+    assetId: buyerAssetId,
+    ...opts,
+  });
+}
+
+/** T172g — end one item's protection now: context 16 → 2 (public again). */
+export function expireFakeProtection(steamId: string, assetId: string): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/expire-protection', { steamId, assetId });
+}
+
+/** T172g — the buyer replaced their trade link: partner reads with THIS token
+ *  answer 422 TRADE_LINK_INVALID; any other token still reads. */
+export function setFakeTradeLinkInvalid(steamId: string, token: string): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/link-invalid', { steamId, token });
+}
+
+/** T172g — undo {@link setFakeTradeLinkInvalid} for one token, or all when omitted. */
+export function setFakeTradeLinkValid(steamId: string, token?: string): Promise<ApiResult> {
+  return fakePost(
+    '/__e2e/steam/link-valid',
+    token === undefined ? { steamId } : { steamId, token },
+  );
+}
+
+/** T172g — one partner's read fails as a Steam outage (503 STEAM_UNAVAILABLE). */
+export function setFakePartnerUnavailable(
+  steamId: string,
+  unavailable: boolean,
+): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/partner-unavailable', { steamId, unavailable });
+}
+
+/** T172g — every partner read answers 503 RATE_LIMITED for `seconds` (0 clears). */
+export function setFakePlatformRateLimit(seconds: number): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/rate-limit', { seconds });
+}
+
+/** T172g — the platform account's session is down: partner reads answer 503
+ *  PLATFORM_SESSION_DOWN and the Steam surface's /health reports
+ *  `steam-platform-session: degraded` (still HTTP 200). */
+export function setFakePlatformSessionDown(down: boolean): Promise<ApiResult> {
+  return fakePost('/__e2e/steam/session-down', { down });
 }
 
 function statusOf(body: unknown): string | undefined {

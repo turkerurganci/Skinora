@@ -1,5 +1,5 @@
-import crypto from 'crypto';
-import type { FakeAssetProperty, FakeInventoryItem } from '../inventoryStore.js';
+import type { FakeInventoryItem } from '../inventoryStore.js';
+import { deriveTrace, traceProperties, type ItemTrace } from '../itemTrace.js';
 
 /**
  * T172d — the trial catalog. Unlike the e2e catalog these are real CS2 items:
@@ -25,6 +25,13 @@ interface CatalogTemplate {
   exterior: string;
   /** Float range of the exterior — the generated wear value stays inside it. */
   wear: [number, number];
+  /**
+   * T172g — the skin's item definition and paint kit (certificate fields 3 / 4).
+   * Public CS2 values as known, not measured here; the backend only compares
+   * traces with each other, so a wrong value cannot change a decision.
+   */
+  defindex: number;
+  paintindex: number;
 }
 
 const FIELD_TESTED: [number, number] = [0.15, 0.38];
@@ -39,6 +46,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Classified Rifle',
     exterior: 'Field-Tested',
     wear: FIELD_TESTED,
+    defindex: 7,
+    paintindex: 282,
   },
   AWP_ASIIMOV_FT: {
     classId: '7210001002',
@@ -47,6 +56,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Covert Sniper Rifle',
     exterior: 'Field-Tested',
     wear: FIELD_TESTED,
+    defindex: 9,
+    paintindex: 279,
   },
   M4A1S_HYPER_BEAST_FT: {
     classId: '7210001003',
@@ -55,6 +66,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Covert Rifle',
     exterior: 'Field-Tested',
     wear: FIELD_TESTED,
+    defindex: 60,
+    paintindex: 430,
   },
   GLOCK_WATER_ELEMENTAL_MW: {
     classId: '7210001004',
@@ -63,6 +76,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Classified Pistol',
     exterior: 'Minimal Wear',
     wear: MINIMAL_WEAR,
+    defindex: 4,
+    paintindex: 353,
   },
   USP_CORTEX_FT: {
     classId: '7210001005',
@@ -71,6 +86,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Classified Pistol',
     exterior: 'Field-Tested',
     wear: FIELD_TESTED,
+    defindex: 61,
+    paintindex: 705,
   },
   DEAGLE_BLAZE_FN: {
     classId: '7210001006',
@@ -79,6 +96,8 @@ const TEMPLATES: Readonly<Record<string, CatalogTemplate>> = {
     type: 'Restricted Pistol',
     exterior: 'Factory New',
     wear: FACTORY_NEW,
+    defindex: 1,
+    paintindex: 37,
   },
 };
 
@@ -87,29 +106,28 @@ export const TRIAL_CATALOG_KEYS: readonly string[] = Object.keys(TEMPLATES);
 /** Thrown for an unknown catalog key (the control surface maps it to 400). */
 export class UnknownCatalogItemError extends Error {}
 
-function wearFor(assetId: string, [lo, hi]: [number, number]): string {
-  const n = crypto.createHash('sha256').update(`wear:${assetId}`).digest().readUInt32BE(0);
-  return (lo + (n / 0xffffffff) * (hi - lo)).toFixed(6);
-}
-
-function patternFor(assetId: string): string {
-  const n = crypto.createHash('sha256').update(`pattern:${assetId}`).digest().readUInt16BE(0);
-  return String(n % 1000);
-}
-
-/** A full item for `assetId` from a catalog key. */
-export function trialItem(key: string, assetId: string): FakeInventoryItem {
+/**
+ * A full item for `assetId` from a catalog key.
+ *
+ * T172g — by default the item carries a trace (defindex / paintindex of the
+ * real skin, wear inside the exterior's range, pattern — both derived from this
+ * first asset id, so items differ from each other) and properties 1 / 2 / 6,
+ * the certificate encoded with `assetId`. `traceable: false` gives an item with
+ * no asset properties at all (no certificate — the "izsiz eşya" scenario);
+ * `trace` gives an explicit one (a twin).
+ */
+export function trialItem(
+  key: string,
+  assetId: string,
+  opts: { traceable?: boolean; trace?: ItemTrace } = {},
+): FakeInventoryItem {
   const t = TEMPLATES[key];
   if (!t) {
     throw new UnknownCatalogItemError(
       `unknown catalog item '${key}' (known: ${TRIAL_CATALOG_KEYS.join(', ')})`,
     );
   }
-  const assetProperties: FakeAssetProperty[] = [
-    { propertyId: 1, name: 'Pattern Template', intValue: patternFor(assetId) },
-    { propertyId: 2, name: 'Wear Rating', floatValue: wearFor(assetId, t.wear) },
-  ];
-  return {
+  const item: FakeInventoryItem = {
     assetId,
     classId: t.classId,
     instanceId: t.instanceId,
@@ -120,8 +138,17 @@ export function trialItem(key: string, assetId: string): FakeInventoryItem {
     iconUrl: '',
     tradable: true,
     marketable: true,
-    assetProperties,
   };
+  if (opts.traceable === false) {
+    item.traceable = false;
+    return item;
+  }
+  const trace =
+    opts.trace ??
+    deriveTrace(assetId, { defindex: t.defindex, paintindex: t.paintindex, wearRange: t.wear });
+  item.trace = trace;
+  item.assetProperties = traceProperties(trace, assetId);
+  return item;
 }
 
 /** The catalog as a list (the CLI's `catalog` command). */

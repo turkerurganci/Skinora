@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { getLimitedAccount, getTradeHold, inventoryResponse } from '../inventoryStore.js';
+import {
+  getLimitedAccount,
+  getTradeHold,
+  inventoryResponse,
+  partnerInventoryResponse,
+} from '../inventoryStore.js';
 
 /**
  * Steam sidecar surface (:5100) — the outbound calls the backend makes.
@@ -24,6 +29,14 @@ steamRouter.get('/api/inventory/:steamId', (req, res) => {
   // is already fresh. The 08 §2.3 visibility travels in the body AND in the
   // status code, exactly as the real sidecar sends it.
   const { status, body } = inventoryResponse(req.params.steamId);
+  res.status(status).json(body);
+});
+
+// T172g — the platform account's partner-inventory read (contract §1/§2): context
+// 16 (trade protected) and 2. Same internal-key gate as the routes around it
+// (app.ts). The token is read from the query and never logged.
+steamRouter.get('/api/partner-inventory/:steamId', (req, res) => {
+  const { status, body } = partnerInventoryResponse(req.params.steamId, req.query.token);
   res.status(status).json(body);
 });
 

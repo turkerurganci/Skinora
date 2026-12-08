@@ -8,6 +8,7 @@ import { startTrialSteam, type TrialServers } from './trialSteam.js';
 import { DEFAULT_INTERNAL_KEY_PATH } from './trial/startupGuard.js';
 import { resetTrialState } from './trial/trialState.js';
 import { SIMULATED_HEADER } from './trial/steamApp.js';
+import { decodeItemCertificate } from './itemCertificate.js';
 
 /**
  * T172d — the trial Steam simulation as a running process: import graph (T1),
@@ -73,6 +74,21 @@ function api(p: string, key: string | null = KEY, method = 'GET') {
     method,
     headers: key === null ? {} : { 'X-Internal-Key': key },
   });
+}
+
+/** T172g — asset ids per context of the partner-inventory read. */
+async function partnerAssets(
+  steamId: string,
+  token = 'tok-1',
+): Promise<{ 16: string[]; 2: string[] }> {
+  const res = await api(`/api/partner-inventory/${steamId}?token=${token}`);
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as {
+    contexts: { contextId: 16 | 2; assets: { assetId: string }[] }[];
+  };
+  const of = (id: 16 | 2) =>
+    body.contexts.find((c) => c.contextId === id)!.assets.map((a) => a.assetId);
+  return { 16: of(16), 2: of(2) };
 }
 
 beforeEach(async () => {
@@ -277,8 +293,15 @@ describe('T9 — deliver and reverse with the original or a rotated id', () => {
     const { original, buyerAssetId } = await delivered();
     expect(buyerAssetId).not.toBe(original);
     const seller = (await (await api(`/api/inventory/${SELLER}?refresh=true`)).json()) as any;
-    const buyer = (await (await api(`/api/inventory/${BUYER}?refresh=true`)).json()) as any;
     expect(seller.items).toHaveLength(0);
+    // T172g: the buyer's copy is trade protected — not in the public inventory
+    // (real Steam) but in context 16 of the partner read; once protection ends
+    // it is public with the class and instance it left with.
+    const hidden = (await (await api(`/api/inventory/${BUYER}?refresh=true`)).json()) as any;
+    expect(hidden.items).toHaveLength(0);
+    expect(await partnerAssets(BUYER)).toEqual({ 16: [buyerAssetId], 2: [] });
+    await control('expire-protection', { steamId: BUYER, asset: buyerAssetId });
+    const buyer = (await (await api(`/api/inventory/${BUYER}?refresh=true`)).json()) as any;
     expect(buyer.items).toHaveLength(1);
     expect(buyer.items[0]).toMatchObject({
       assetId: buyerAssetId,
@@ -320,8 +343,13 @@ describe('T9 — deliver and reverse with the original or a rotated id', () => {
     const { original, buyerAssetId } = await delivered();
     const extra = await control('add', { steamId: BUYER, catalog: ['AWP_ASIIMOV_FT'] });
     expect(extra.status).toBe(200);
-    const buyerBefore = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
-    expect(buyerBefore.items).toHaveLength(2);
+    // T172g: read both contexts — the delivered copy is protected (context 16).
+    const all = async (id: string) => {
+      const a = await partnerAssets(id);
+      return [...a[16], ...a[2]].sort();
+    };
+    const buyerBefore = await all(BUYER);
+    expect(buyerBefore).toHaveLength(2);
     for (const [command, args] of [
       ['reverse', { seller: SELLER, buyer: BUYER, asset: original, class: '7210001002' }],
       ['sell-on', { buyer: BUYER, to: OTHER, class: '7210001002' }],
@@ -330,11 +358,9 @@ describe('T9 — deliver and reverse with the original or a rotated id', () => {
       expect(res.status, command).toBe(400);
       expect(String(res.body.error), command).toMatch(/holds 2 item\(s\) of class 7210001002/);
     }
-    const buyerAfter = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
-    expect(buyerAfter.items.map((i: any) => i.assetId).sort()).toEqual(
-      buyerBefore.items.map((i: any) => i.assetId).sort(),
-    );
-    expect(buyerAfter.items.map((i: any) => i.assetId)).toContain(buyerAssetId);
+    const buyerAfter = await all(BUYER);
+    expect(buyerAfter).toEqual(buyerBefore);
+    expect(buyerAfter).toContain(buyerAssetId);
     const seller = (await (await api(`/api/inventory/${SELLER}`)).json()) as any;
     expect(seller.items).toHaveLength(0);
   });
@@ -356,25 +382,260 @@ describe('T9 — deliver and reverse with the original or a rotated id', () => {
     expect(seller.items.map((i: any) => `${i.assetId}:${i.classId}`)).toEqual([
       `${held}:7210001001`,
     ]);
-    const buyer = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
-    expect(buyer.items.map((i: any) => i.assetId)).toEqual([buyerAssetId]);
+    // T172g: the buyer's copy is still there, protected (context 16).
+    expect(await partnerAssets(BUYER)).toEqual({ 16: [buyerAssetId], 2: [] });
   });
 
   it('sell-on and wrong-item move what they say', async () => {
     const { buyerAssetId } = await delivered();
+    // T172g: Steam does not let a protected item be transferred — sell-on is
+    // refused until the protection is over.
+    const early = await control('sell-on', { buyer: BUYER, to: OTHER, delivered: buyerAssetId });
+    expect(early.status).toBe(400);
+    expect(String(early.body.error)).toMatch(/trade protected/);
+    await control('expire-protection', { steamId: BUYER, asset: buyerAssetId });
     const sold = await control('sell-on', { buyer: BUYER, to: OTHER, delivered: buyerAssetId });
     expect(sold.status).toBe(200);
     const seed = await control('seed', { steamId: SELLER, catalog: ['AK47_REDLINE_FT'] });
     const asset = seed.body.result.added[0].assetId as string;
+    // protection-days 0 keeps the wrong item in the public inventory this test reads.
     const wrong = await control('wrong-item', {
       seller: SELLER,
       buyer: BUYER,
       asset,
       catalog: 'USP_CORTEX_FT',
+      'protection-days': '0',
     });
     expect(wrong.status).toBe(200);
     const buyer = (await (await api(`/api/inventory/${BUYER}`)).json()) as any;
     expect(buyer.items.map((i: any) => i.classId)).toEqual(['7210001005']);
+  });
+});
+
+describe('T172g — trade protection and the partner-inventory read on the trial surface', () => {
+  const TOKEN = 'buyerTok_1';
+
+  async function delivered(extra: Record<string, unknown> = {}) {
+    const seed = await control('seed', { steamId: SELLER, catalog: ['AWP_ASIIMOV_FT'] });
+    const original = seed.body.result.added[0].assetId as string;
+    const res = await control('deliver', {
+      seller: SELLER,
+      buyer: BUYER,
+      asset: original,
+      ...extra,
+    });
+    expect(res.status).toBe(200);
+    return { original, buyerAssetId: res.body.result.buyerAssetId as string, res };
+  }
+
+  function certOf(asset: {
+    assetProperties: { propertyId: number; stringValue: string | null }[];
+  }) {
+    const hex = asset.assetProperties.find((p) => p.propertyId === 6)?.stringValue;
+    return hex ? decodeItemCertificate(hex) : undefined;
+  }
+
+  async function partnerRead(steamId: string, token = TOKEN) {
+    const res = await api(`/api/partner-inventory/${steamId}?token=${token}`);
+    return { res, body: (await res.json()) as Record<string, any> };
+  }
+
+  it('needs the internal key and marks the answer simulated', async () => {
+    const noKey = await fetch(`${steamBase}/api/partner-inventory/${BUYER}?token=${TOKEN}`);
+    expect(noKey.status).toBe(401);
+    expect(noKey.headers.get(SIMULATED_HEADER)).toBe('1');
+    const { res, body } = await partnerRead(BUYER);
+    expect(res.status).toBe(200);
+    expect(res.headers.get(SIMULATED_HEADER)).toBe('1');
+    expect(body).toEqual({
+      result: 'READ',
+      contexts: [
+        { contextId: 16, assets: [] },
+        { contextId: 2, assets: [] },
+      ],
+    });
+    const metrics = await (await api('/metrics', null)).text();
+    expect(metrics).toContain('route="partner_inventory",status="200"');
+  });
+
+  it('deliver: the buyer copy is in context 16 with a certificate of its NEW id, same trace', async () => {
+    const { original, buyerAssetId, res } = await delivered();
+    expect(res.body.result.protectedUntil).toBeTruthy();
+    const { body } = await partnerRead(BUYER);
+    const [ctx16, ctx2] = body.contexts;
+    expect(ctx16.assets.map((a: any) => a.assetId)).toEqual([buyerAssetId]);
+    expect(ctx2.assets).toEqual([]);
+    const cert = certOf(ctx16.assets[0])!;
+    expect(cert.fields.itemId).toBe(buyerAssetId);
+    expect(cert.fields).toMatchObject({ defindex: 9, paintindex: 279 });
+    expect(original).not.toBe(buyerAssetId);
+  });
+
+  it('deliver --protection-days 0 → context 2 and public; expire-protection moves 16 → 2', async () => {
+    const zero = await delivered({ 'protection-days': '0' });
+    expect(zero.res.body.result.protectedUntil).toBeNull();
+    expect(((await (await api(`/api/inventory/${BUYER}`)).json()) as any).totalCount).toBe(1);
+
+    await control('reset', { confirm: true });
+    const { buyerAssetId } = await delivered();
+    const noNote = await control(
+      'expire-protection',
+      { steamId: BUYER, asset: buyerAssetId },
+      null,
+    );
+    expect(noNote.status).toBe(400);
+    expect(await partnerAssetsOf(BUYER)).toEqual({ 16: [buyerAssetId], 2: [] });
+    const ok = await control('expire-protection', { steamId: BUYER, asset: buyerAssetId });
+    expect(ok.status).toBe(200);
+    expect(await partnerAssetsOf(BUYER)).toEqual({ 16: [], 2: [buyerAssetId] });
+    expect(
+      (
+        await control('deliver', {
+          seller: SELLER,
+          buyer: BUYER,
+          asset: '1',
+          'protection-days': 'x',
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  async function partnerAssetsOf(steamId: string) {
+    const { body } = await partnerRead(steamId);
+    return {
+      16: body.contexts[0].assets.map((a: any) => a.assetId),
+      2: body.contexts[1].assets.map((a: any) => a.assetId),
+    };
+  }
+
+  it('link-invalid / link-valid, and the token never reaches the journal or the state file', async () => {
+    await delivered();
+    const bad = await control('link-invalid', { steamId: BUYER, token: TOKEN });
+    expect(bad.status).toBe(200);
+    expect(JSON.stringify(bad.body)).not.toContain(TOKEN);
+    const read = await partnerRead(BUYER);
+    expect(read.res.status).toBe(422);
+    expect(read.body).toMatchObject({ result: 'INVALID_LINK', code: 'TRADE_LINK_INVALID' });
+    expect((await partnerRead(BUYER, 'renewedTok')).res.status).toBe(200);
+    await control('link-valid', { steamId: BUYER, token: TOKEN });
+    expect((await partnerRead(BUYER)).res.status).toBe(200);
+
+    const journal = readFileSync(path.join(dir, 'journal.jsonl'), 'utf8');
+    const state = readFileSync(path.join(dir, 'state.json'), 'utf8');
+    expect(journal).not.toContain(TOKEN);
+    expect(state).not.toContain(TOKEN);
+    expect(journal).toMatch(/"token":"sha256:[0-9a-f]{12}"/);
+  });
+
+  it('partner-unavailable, rate-limit and session-down (with /health) drive the 503 branches', async () => {
+    await control('partner-unavailable', { steamId: BUYER, value: 'on' });
+    let read = await partnerRead(BUYER);
+    expect(read.res.status).toBe(503);
+    expect(read.body).toMatchObject({ result: 'UNREADABLE', code: 'STEAM_UNAVAILABLE' });
+    await control('partner-unavailable', { steamId: BUYER, value: 'off' });
+    expect((await partnerRead(BUYER)).res.status).toBe(200);
+
+    await control('rate-limit', { seconds: '30' });
+    for (const id of [BUYER, SELLER]) {
+      read = await partnerRead(id);
+      expect(read.res.status).toBe(503);
+      expect(read.body.code).toBe('RATE_LIMITED');
+    }
+    await control('rate-limit', { seconds: '0' });
+    expect((await partnerRead(BUYER)).res.status).toBe(200);
+    expect((await control('rate-limit', {})).status).toBe(400);
+
+    await control('session-down', { value: 'on' });
+    read = await partnerRead(BUYER);
+    expect(read.res.status).toBe(503);
+    expect(read.body.code).toBe('PLATFORM_SESSION_DOWN');
+    const health = await api('/health', null);
+    expect(health.status).toBe(200);
+    const hb = (await health.json()) as Record<string, any>;
+    expect(hb.checks).toEqual([
+      expect.objectContaining({ name: 'steam-platform-session', status: 'degraded' }),
+    ]);
+    await control('session-down', { value: 'off' });
+    const healthy = (await (await api('/health', null)).json()) as Record<string, any>;
+    expect(healthy).toMatchObject({ status: 'ok', checks: [{ status: 'healthy' }] });
+  });
+
+  it('reverse: refuses an unprotected copy; --seller-context 16 lands protected with a re-encoded certificate', async () => {
+    const unprotected = await delivered({ 'protection-days': '0' });
+    const refused = await control('reverse', {
+      seller: SELLER,
+      buyer: BUYER,
+      asset: unprotected.original,
+      delivered: unprotected.buyerAssetId,
+    });
+    expect(refused.status).toBe(400);
+    expect(String(refused.body.error)).toMatch(/can no longer be reversed/);
+
+    await control('reset', { confirm: true });
+    const { original, buyerAssetId } = await delivered();
+    const res = await control('reverse', {
+      seller: SELLER,
+      buyer: BUYER,
+      asset: original,
+      delivered: buyerAssetId,
+      'seller-context': '16',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.result).toMatchObject({ sellerAssetId: original, sellerContext: 16 });
+    const seller = await partnerRead(SELLER);
+    expect(seller.body.contexts[0].assets.map((a: any) => a.assetId)).toEqual([original]);
+    expect(certOf(seller.body.contexts[0].assets[0])!.fields.itemId).toBe(original);
+    expect(((await (await api(`/api/inventory/${SELLER}`)).json()) as any).totalCount).toBe(0);
+    expect(
+      (
+        await control('reverse', {
+          seller: SELLER,
+          buyer: BUYER,
+          asset: original,
+          delivered: '5',
+          'seller-context': '3',
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('seed --untraceable gives an item with no certificate; twin copies a trace under a new id', async () => {
+    const plain = await control('seed', {
+      steamId: OTHER,
+      catalog: ['USP_CORTEX_FT'],
+      untraceable: true,
+    });
+    const untraceable = plain.body.result.added[0].assetId as string;
+    const otherRead = await partnerRead(OTHER);
+    expect(otherRead.body.contexts[1].assets).toEqual([
+      { assetId: untraceable, assetProperties: [] },
+    ]);
+    expect((await control('twin', { steamId: BUYER, asset: untraceable })).status).toBe(400);
+
+    const seed = await control('seed', { steamId: SELLER, catalog: ['AK47_REDLINE_FT'] });
+    const source = seed.body.result.added[0].assetId as string;
+    const twin = await control('twin', { steamId: BUYER, asset: source });
+    expect(twin.status).toBe(200);
+    const twinId = twin.body.result.assetId as string;
+    expect(twinId).not.toBe(source);
+    const a = certOf((await partnerRead(SELLER)).body.contexts[1].assets[0])!;
+    const b = certOf((await partnerRead(BUYER)).body.contexts[1].assets[0])!;
+    expect(b.fields.itemId).toBe(twinId);
+    expect({ ...b.fields, itemId: '' }).toEqual({ ...a.fields, itemId: '' });
+  });
+
+  it('the new state survives a restart (protection, invalid link, session-down)', async () => {
+    const { buyerAssetId } = await delivered();
+    await control('link-invalid', { steamId: BUYER, token: TOKEN });
+    await control('session-down', { value: 'on' });
+    await stop();
+    resetTrialState();
+    await start();
+    expect((await partnerRead(BUYER)).body.code).toBe('PLATFORM_SESSION_DOWN');
+    await control('session-down', { value: 'off' });
+    expect((await partnerRead(BUYER)).res.status).toBe(422);
+    const fresh = await partnerRead(BUYER, 'otherTok');
+    expect(fresh.body.contexts[0].assets.map((a: any) => a.assetId)).toEqual([buyerAssetId]);
   });
 });
 

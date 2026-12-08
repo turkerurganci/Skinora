@@ -1,7 +1,13 @@
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import crypto, { timingSafeEqual } from 'crypto';
-import { getLimitedAccount, getTradeHold, inventoryResponse } from '../inventoryStore.js';
+import {
+  getLimitedAccount,
+  getTradeHold,
+  inventoryResponse,
+  partnerInventoryResponse,
+} from '../inventoryStore.js';
+import { platformSessionCheck } from '../partnerState.js';
 import { isLimitedUnavailable, isTradeHoldUnavailable } from './trialState.js';
 import type { TrialMetrics } from './metrics.js';
 import type { TrialLogger } from './trialLogger.js';
@@ -63,8 +69,16 @@ export function buildTrialSteamApp(deps: SteamAppDeps): Express {
     next();
   });
 
+  // T172g — `steam-platform-session` (contract §4): `degraded` while the
+  // `session-down` command holds it; always HTTP 200, never `unhealthy`.
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'skinora-steam-fake', simulated: true });
+    const session = platformSessionCheck();
+    res.json({
+      status: session.status === 'healthy' ? 'ok' : 'degraded',
+      service: 'skinora-steam-fake',
+      simulated: true,
+      checks: [session],
+    });
   });
 
   app.get('/metrics', (_req, res) => {
@@ -115,6 +129,14 @@ export function buildTrialSteamApp(deps: SteamAppDeps): Express {
     }
     const { status, body } = inventoryResponse(String(req.params.steamId));
     answer('inventory', req, res, status, body);
+  });
+
+  // T172g — the platform account's partner-inventory read (contract §1/§2).
+  // The token is validated and used, never logged: the read trace above logs
+  // route, steamId and status only.
+  api.get('/partner-inventory/:steamId', (req, res) => {
+    const { status, body } = partnerInventoryResponse(String(req.params.steamId), req.query.token);
+    answer('partner_inventory', req, res, status, body);
   });
 
   api.delete('/inventory/:steamId/cache', (req, res) => {

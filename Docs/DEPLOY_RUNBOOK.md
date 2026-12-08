@@ -1166,7 +1166,7 @@ Yığın `-p skinora-t161` proje adıyla (geliştirme projesi `escrow`'a dokunma
 |---|---|---|
 | 1 | Compose | Overlay `SKINORA_TRIAL_STACK` **ve** `SKINORA_STEAM_FAKE` olmadan render olmaz. `SKINORA_STEAM_FAKE=1` yalnız `.env.trial`'a elle yazılır, `.env.example`'a **asla** (CI testi tutar) |
 | 2 | Taklidin açılışı | `TRON_NETWORK` ∉ {nile, shasta}, `TRON_USDT_CONTRACT` boş ya da mainnet, `TRON_USDC_CONTRACT` dolu ve mainnet, Ethereum açıkken `ETHEREUM_NETWORK` ≠ sepolia, Ethereum USDT boş/mainnet ya da `ETHEREUM_USDC_CONTRACT` dolu ve mainnet, webhook sırrı / DB parolası (değişken ya da bağlı dosya), `INTERNAL_KEY` değişkeni, iç anahtar dosyası yok/kısa → **açılmaz** (`STEAM_FAKE_*`, `SHARED_SECRET_*`, `INTERNAL_KEY_*`). Değerler gerçek ödeme servislerini besleyen `.env.trial` değişkenlerinin aynısıdır |
-| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
+| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık; T172g'den beri teklif listesi okuması da — okunamadı sayılır). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
 
 **Görünürlük.** Açıkken backend her açılışta `STEAM_SIMULATION_ACTIVE` uyarısı yazar ve `skinora_backend_steam_simulated` = 1 olur; Grafana **System Overview** panosunda "Steam taklidi" göstergesi **TAKLİT AÇIK** (turuncu) gösterir. Alarm kuralı **yoktur** (sahip kararı S4). Taklit eşyaların adı `[TAKLİT] ` ile başlar; bu ad `Transactions.ItemName`'e yazılır, ekranda, bildirimlerde ve raporlarda görünür. Taklidin kendi logu `service=skinora-steam-fake` ile Loki'de; açılış satırı `STEAM_FAKE_ACTIVE` (`internalKeySource: "file"`).
 
@@ -1186,21 +1186,29 @@ scripts/trial/steam-fake.sh on
 
 **Sürme (CLI).** Her yazan komut `--note "<senaryo>"` ister; not günlükte (`journal.jsonl`, yalnız eklenir, `reset` dahil asla kısalmaz) ve Loki'de görünür. `--tx <işlemId>` verilen komutlarda betik satıcı/alıcı SteamID'sini, `ItemAssetId`, `ItemClassId`, `DeliveredBuyerAssetId` değerlerini **salt okur tek bir SELECT** ile alır (sa parolası DB konteynerinin kendi secret dosyasından; komut satırına girmez); yalnız `[TAKLİT]` işlemlerde çalışır.
 
+**Takas koruması ve teklif listesi (T172g).** Gerçek Steam'deki gibi takasla gelen eşya alıcıda **7 gün korumadadır**: herkese açık envanterde (`/api/inventory`) ne listelenir ne sayılır; platform hesabının okuduğu teklif listesinde (`/api/partner-inventory/<steamId>?token=…`) **bağlam 16**'da görünür; başkasına verilemez (Steam SSS); yalnız geri alınabilir. Süre dolunca kendiliğinden **bağlam 2**'ye geçer ve açık envanterde görünür (beklemeden: `expire-protection`). Her eşyanın bir **izi** vardır (defindex, paintindex, aşınma bitleri, desen — eşyadan eşyaya farklı, ilk asset id'den türetilir) ve asset özelliklerinde desen (1), aşınma (2) ve **sertifika** (6) gelir; takasta asset id değişir, sertifika yeni id ile yeniden kodlanır, iz aynı kalır. Teklif listesi cevabı: 200 `READ` (bağlam 16 ve 2), 422 `INVALID_LINK` (bağlantı geçersiz), 503 `UNREADABLE` (`STEAM_UNAVAILABLE` / `RATE_LIMITED` / `PLATFORM_SESSION_DOWN`; gizli / okunamayan / CS2 envanteri olmayan profil de buraya düşer — gerçek cevabı ölçülmedi). Takas belirteci taklidin günlüğüne, durum dosyasına ve loguna yazılmaz (yalnız `sha256:` kısa özeti).
+
 | Komut | Etki → backend davranışı |
 |---|---|
 | `scripts/trial/steam-fake.sh catalog` | Katalog anahtarları (`AK47_REDLINE_FT`, `AWP_ASIIMOV_FT`, `M4A1S_HYPER_BEAST_FT`, `GLOCK_WATER_ELEMENTAL_MW`, `USP_CORTEX_FT`, `DEAGLE_BLAZE_FN`) |
-| `… seed <A-steamId> AK47_REDLINE_FT --note S5.1` (`add` ekler, `remove <steamId> --asset <id>` siler) | Satıcı envanteri → ilan sihirbazında `[TAKLİT]` eşya |
+| `… seed <A-steamId> AK47_REDLINE_FT --note S5.1` (`add` ekler, `remove <steamId> --asset <id>` siler; `--untraceable` → sertifikasız "izsiz eşya") | Satıcı envanteri → ilan sihirbazında `[TAKLİT]` eşya; izsiz eşya ilana kapalı (T172g sahip kararı S2) |
+| `… twin <steamId> --asset <id> --note …` | Var olan eşyanın **aynı izli** ikizi `<steamId>`'ye eklenir (yeni asset id, korumasız) → ikiz iz: otomatik karar yok, admin |
 | `… visibility <steamId> public\|private\|unavailable\|no-inventory --note …` | 422 `INVENTORY_PRIVATE` / 503 / 404 `INVENTORY_NOT_FOUND`; mutabakatta Inconclusive |
 | `… hold <steamId> --ma on\|off\|unavailable [--seconds N] --note …` | `off` → kabulde 403 `MOBILE_AUTHENTICATOR_REQUIRED`; `unavailable` → 503 (kapı kapanır) |
 | `… limited <steamId> on\|off\|unavailable --note …` | 403 `STEAM_ACCOUNT_LIMITED`; `unavailable` → kapı kapanır |
-| `… deliver --tx <id> --note S5.5` ("teslim edildi") | Asset satıcıdan alıcıya yeni id ile geçer → `DeliveryPollingJob` (1 dk) `SELLER_ASSET_GONE ∧ INVENTORY_DELTA` kanıtı; §H kapısı kapalıyken para kendiliğinden serbest kalmaz, B "teslim aldım" der |
+| `… deliver --tx <id> [--protection-days N] --note S5.5` ("teslim edildi") | Asset satıcıdan alıcıya yeni id ile geçer; alıcı kopyası **N gün korumada** (varsayılan 7, `0` = korumasız). Korumadayken açık envanterde **yok** → eski sayım kanıtı (`INVENTORY_DELTA`) oluşmaz; teklif listesi bağlam 16'da izi gösterir → iz yolu teslimi görür (`BUYER_TRACE_SEEN`). Mutabakat izi bağlam 2'de bekler: korumanın sonunu beklemek yerine `expire-protection` |
 | "teslim edilmedi" | Komut yok — envantere dokunulmaz; teslim süresi dolar → iptal + iade (süre kısaltma taklidin işi değil) |
-| `… send-elsewhere --tx <id> --to <steamId> --note …` | Satıcı eşyayı üçüncü kişiye verir → belirsiz kanıt |
-| `… reverse --tx <id> [--rotate] --note …` ("geri alındı") | Eşya alıcıdan satıcıya döner; varsayılan **orijinal `ItemAssetId`** ile → `ReversalSignature`; `--rotate` yeni id → `AmbiguousDeparture`. Mutabakat okumasından (`SettlementVerificationJob`, 5 dk) sonra anlamlı; §I kapısı kapalıyken para hareket etmez, admin'e eskale |
-| `… sell-on --tx <id> --to <steamId> --note …` | Alıcı eşyayı başkasına verir → `AmbiguousDeparture` |
-| `… wrong-item --tx <id> --catalog USP_CORTEX_FT --note …` | Satıcının eşyası gider, alıcıya başka sınıf eşya düşer → yanlış eşya denetimi |
-| `… state [<steamId>]` · `… journal --tail 20` · `… status` | Okuma (günlüğe yazılmaz) |
-| `… reset --confirm --note …` | Bütün taklit durumu silinir; günlük kalır |
+| `… expire-protection --steamId <B-steamId> --asset <DeliveredBuyerAssetId> --note …` | Koruma şimdi biter: bağlam 16 → 2, eşya açık envanterde görünür → mutabakatın iki görüşü (bağlam 2'de, aralarında ≥ 60 dk) başlayabilir. `--tx` desteklemez; alıcı asset id'si `state <B-steamId>` çıktısındaki `protectedAssets`'ten |
+| `… send-elsewhere --tx <id> --to <steamId> [--protection-days N] --note …` | Satıcı eşyayı üçüncü kişiye verir (üçüncü kişide korumalı) → belirsiz kanıt |
+| `… reverse --tx <id> [--rotate] [--seller-context 2\|16] --note …` ("geri alındı") | **Yalnız korumadaki** eşya geri alınır (Steam SSS); koruması bitmişse komut reddedilir. Eşya alıcıdan satıcıya döner; varsayılan **orijinal `ItemAssetId`** ile → `ReversalSignature`; `--rotate` yeni id → `AmbiguousDeparture`. Satıcıda bağlam 2 (varsayılan, açık envanterde görünür) ya da 16 (korumada; kalan koruma süresiyle) — gerçek davranış **ölçülmedi**. Sertifika dönen id ile yeniden kodlanır. Mutabakat okumasından (`SettlementVerificationJob`, 5 dk) sonra anlamlı; §I kapısı kapalıyken para hareket etmez, admin'e eskale |
+| `… sell-on --tx <id> --to <steamId> [--protection-days N] --note …` | Alıcı eşyayı başkasına verir → `AmbiguousDeparture`. Alıcının kopyası korumadayken **reddedilir** (korumalı eşya devredilemez) — önce `expire-protection` |
+| `… wrong-item --tx <id> --catalog USP_CORTEX_FT [--protection-days N] --note …` | Satıcının eşyası gider, alıcıya başka sınıf eşya düşer (korumalı) → yanlış eşya denetimi |
+| `… link-invalid --steamId <B-steamId> --token <belirteç> --note …` · `… link-valid --steamId <B-steamId> [--token <belirteç>] --note …` | Alıcı takas bağlantısını yeniledi: o belirteçle teklif listesi okuması 422 `TRADE_LINK_INVALID`; başka belirteç okunur → alıcıdan yeni bağlantı istenir, okunamama eşikleri işler. `link-valid` geri alır (belirteçsiz: o hesabın hepsi) |
+| `… partner-unavailable <steamId> on\|off --note …` | O hesabın teklif listesi 503 `STEAM_UNAVAILABLE` → okunamadı: para park, eşik sonrası admin |
+| `… rate-limit --seconds N --note …` | **Bütün** teklif listesi okumaları N sn 503 `RATE_LIMITED` (`0` kaldırır); açık envanter okumaları etkilenmez |
+| `… session-down on\|off --note …` | Platform hesabının oturumu düştü: teklif listesi 503 `PLATFORM_SESSION_DOWN`, `/health` `steam-platform-session: degraded` (HTTP 200 — **asla** `unhealthy`, süreler dondurulmaz) |
+| `… state [<steamId>]` · `… journal --tail 20` · `… status` | Okuma (günlüğe yazılmaz). `state` her hesap için `protectedAssets` (bitiş zamanıyla), `untraceableAssets`, `partnerUnavailable`, `invalidLinks`; tüm durumda ayrıca `platform` (`sessionDown`, `rateLimitedUntil`) |
+| `… reset --confirm --note …` | Bütün taklit durumu silinir (koruma, geçersiz bağlantılar, hız sınırı, oturum dahil); günlük kalır |
 
 **Kapatma (gerçek Steam'e dönüş).**
 
@@ -1395,6 +1403,7 @@ DEFERRED_BACKLOG `ThirdPartyCredentialsInPlainEnv` (proje sahibi kararı 2026-10
 | `tron_api_key.txt`, `tron_api_key_secondary.txt` | TRON servisi | dosya evet; boş = anahtarsız TronGrid (429) / yedek anahtar yok |
 | `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt` | Ethereum servisi (`ethereum` profili) | profil açıkken birincil zorunlu (`RPC_NOT_CONFIGURED`); yedek boş = geçiş yok |
 | `discord_client_secret.txt`, `discord_bot_token.txt` | backend (yalnız Discord açılırsa) | compose **bağlamaz** — kanal üretimde kapalı (`Discord__Provider=disabled`); açılırsa backend'in `secrets:` listesine eklenir |
+| `steam_platform_refresh_token.txt` (T172g) | **yalnız** Steam servisi (backend ve deneme yayınının Steam taklidi bağlamaz) | dosya evet; boş = platform hesabı yok: teklif listesi okuması 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `degraded`, `steam-platform-session-down` alarmı. İçerik giriş aracının yazdığı WebBrowser yenileme belirteci; değişken (`STEAM_PLATFORM_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum, yenileme, iptal: §Q |
 
 **Üçüncü taraf imajlarda yöntem — neden bu seçim:**
 
@@ -2085,3 +2094,86 @@ Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING`/`never-attempted` satır y
 | 3 | Bir işlem akışı (kabul, ödeme penceresi, tamamlanma, iade/iptal) | Her bildirim için `NotificationDeliveries` satırı `SENT`; yukarıdaki sorguda kalıcı `PENDING` yok (ne `never-attempted` ne `attempted`) |
 | 4 | Admin uyarısı tetikleyen bir olay (ör. ödeme hatası) | `ADMIN_PAYMENT_FAILURE` satırı `SENT`, e-posta gelir |
 | 5 | Bir gönderim sürerken backend'i yeniden başlat (ya da bir bildirim tetikleyip hemen `docker compose restart backend`) | Satır ya `SENT` olur ya da `PENDING`/`attempted` kalır ve en geç ~32 dk sonra `FAILED` + `INTERRUPTED_UNKNOWN`; `interrupted_total` +1; aynı bildirim iki kez gelmez |
+
+---
+
+## Q. Platform Steam hesabı (T172g)
+
+**Ne.** Steam servisi tek bir **platform Steam hesabıyla** oturum açar ve yalnız alıcının **teklif listesini** okur (`tradeoffer/new/partnerinventory`, bağlam 16 = takas korumalı, bağlam 2 = açık; 08 §2.4). Hesap hiçbir takasa katılmaz; **teklif hiçbir koşulda oluşturulmaz, gönderilmez, iptal edilmez** — oturum çerezlerini taşıyan tek HTTP istemcisi yalnız `GET /tradeoffer/new/partnerinventory/`'e izin verir, başka her istek gönderilmeden programlama hatası olarak reddedilir (`sidecar-steam/src/platform/PlatformHttpClient.ts`; statik test `platform/noOfferSending.test.ts`). Okumalar hesap başına ayrı bir kuyruktan geçer (§Q.6).
+
+### Q.1 Hesap gereksinimleri
+
+- **Yeni, ücretsiz, takasla ilgisiz bir hesap yeter** — ölçüldü 2026-12-08 (ölçüm C, `delivery-verification-design/evidence/b32_unrelated_account_C_2026-12-08.md`): hiç harcama yapmamış (5 $ gerekmedi), Steam Guard'sız, A ve B ile arkadaş olmayan yeni hesap, korumadaki eşyanın assetid'ini ve sertifikasını aldı. Teklif **sayfası** Steam Guard istedi, ama okunan **uç** istemedi; servis sayfayı hiç yüklemez.
+- Envanteri ve cüzdanı **boş** kalır; hesapla takas, alım, satım yapılmaz; başka bir yerde oturum açılmaz.
+- Parolası sahipte (parola yöneticisi). Parola ve (varsa) mobil doğrulayıcı sırrı **hiçbir yerde saklanmaz** — servis yalnız yenileme belirtecini (refresh token) taşır (T172g sahip kararı K1, 2026-12-08).
+- **Yedek hesap:** aynı koşullarla ikinci bir hesap açılır ve parolası aynı yerde saklanır; birincisi yasaklanır ya da kilitlenirse §Q.5 adımlarıyla ona geçilir.
+- **Doğrulanmadı:** hesabın yaşı / sınırlı (limited) olması ileride erişimi değiştirir mi; Steam'in otomatik oturumlu okumaya tepkisi (hesap yasağı riski — okumalar düşük hızda tutulur, §Q.6).
+
+### Q.2 İlk giriş — giriş aracı
+
+Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz), Steam Guard varsa e-posta / doğrulayıcı kodu sorulur ya da Steam uygulamasında onay beklenir. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
+
+```bash
+# Üretim (dosya secrets/ altında var olmalı — boş olabilir; compose onsuz dizin açar):
+docker compose -f docker-compose.yml run --rm --no-deps -v "$PWD/secrets:/out" \
+  skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
+# Deneme yayını (§K.4'teki $TRIAL):
+$TRIAL run --rm --no-deps -v "$PWD/secrets/trial:/out" \
+  skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
+# Host'ta Node 20 varsa, konteynersiz:
+(cd sidecar-steam && npm ci && npx tsx src/tools/platformLogin.ts --out ../secrets/steam_platform_refresh_token.txt)
+```
+
+**Doğrulanmadı:** araç bu görevde hiç çalıştırılmadı (gerçek giriş sahibin işi); Windows'ta Git Bash `-v "$PWD/…"` yolunu dönüştürebilir — PowerShell'de `-v "${PWD}\secrets:/out"` kullanın.
+
+### Q.3 Sır dosyası
+
+| | |
+|---|---|
+| Dosya | `secrets/steam_platform_refresh_token.txt` · deneme yayını `secrets/trial/steam_platform_refresh_token.txt` |
+| Bağlanan | **yalnız** `skinora-steam-sidecar`, `/run/secrets/steam_platform_refresh_token` (`scripts/compose-secrets.test.mjs` sabitler); backend ve Steam taklidi görmez |
+| Boş dosya | Servis açılır (T172g sahip kararı K6): teklif listesi ucu 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `steam-platform-session: degraded`, `skinora_steam_platform_session_up 0` → `steam-platform-session-down` alarmı. Satıcı tarafı envanter okumaları ve trade-hold çalışmaya devam eder |
+| Değişken | `STEAM_PLATFORM_REFRESH_TOKEN` yalnız `NODE_ENV=development\|test`; başka her yerde servis açılmaz (`CREDENTIAL_IN_ENV`). Dosya + değişken: `CREDENTIAL_AMBIGUOUS` (açılmaz) |
+| Dosyanın yerinde dizin | `CREDENTIAL_UNREADABLE` — servis açılmaz (Docker'ın eksik kaynak tuzağı, `secrets/README.md`) |
+| Biçim bozuk / süresi dolmuş | JWT değil, `aud` içinde `web` ya da `derive` yok, `sub` SteamID64 değil, `exp` geçmiş → `CREDENTIAL_INVALID`. Servis **açılır**, oturum `down` kalır (süresi konteyner kapalıyken dolan bir belirteç satıcı okumalarını da durdurmasın diye) |
+| İzinler (Linux) | `chmod 600 secrets/steam_platform_refresh_token.txt` (servis root olarak okur) |
+
+Belirteç ve çerezler hiçbir log satırına, metrik etiketine ya da hata gövdesine yazılmaz; açılış satırı yalnız kaynağı (`platformTokenSource`), hesabın SteamID'sini ve bitiş tarihini yazar. Bu sır çevrimdışı yedeğe (§L.4) girmez: kaybolursa §Q.2 yeniden yapılır.
+
+### Q.4 Sağlık, metrikler, alarmlar
+
+Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. Yenileme hatası 1 → 2 → 4 → … → 30 dk arayla denenir; **üst üste 3 hata → `down`**.
+
+```bash
+docker compose -f docker-compose.yml logs skinora-steam-sidecar | grep -o '"platformTokenSource":"[a-z]*"\|PLATFORM_[A-Z_]*' | sort | uniq -c
+# Beklenen: "platformTokenSource":"file" ve PLATFORM_SESSION_REFRESHED (açılışta ve sonra ~yarı ömürde)
+docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/health
+# Beklenen: checks içinde {"name":"steam-platform-session","status":"healthy",...}
+docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_platform\|partner_inventory'
+```
+
+**Sağlık asla `unhealthy` olmaz** (yalnız `healthy`/`degraded`, HTTP 200): `unhealthy` 503 döner, backend bunu Steam kesintisi sayar ve **bütün** işlem sürelerini `STEAM_OUTAGE` ile dondurur; oysa platform oturumunun kaybı yalnız alıcı tarafını körleştirir ve o durumda para zaten park kalır (hazır-onayı reddeder, teslim/mutabakat bekler). Uyarıyı bu yüzden sağlık değil, alarm verir:
+
+| Alarm (`infra/grafana/provisioning/alerting/rules.yml`) | Koşul | Ne yapılır |
+|---|---|---|
+| `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
+| `steam-platform-token-expiring` (warning) | `skinora_steam_platform_refresh_token_expires_in_seconds` < 30 gün | §Q.5 "Yenileme" |
+
+Diğer metrikler: `skinora_steam_partner_inventory_reads_total{result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
+
+### Q.5 Yenileme, sızıntı, yedek hesaba geçiş
+
+- **Yenileme (belirteç bitmeden).** WebBrowser belirteci kendini yenileyemez (steam-session README "renewRefreshToken": WebBrowser'da `AccessDenied`) — elle yeniden giriş: §Q.2'deki komut aynı dosyanın üstüne yazar → `docker compose -f docker-compose.yml up -d --force-recreate skinora-steam-sidecar` → §Q.4 doğrulaması. Belirtecin ömrü belgede yok (**doğrulanmadı**; topluluk ~200 gün diyor) — gerçek bitiş açılış satırında ve `…_expires_in_seconds` metriğinde.
+- **Sızıntı (belirteç dosyası başkasının eline geçtiyse).** (1) Steam'de platform hesabıyla: Steam Guard'ı yönet → **tüm diğer cihazların yetkisini kaldır** ve parolayı değiştir; (2) §Q.2 ile yeni belirteç, servisi yeniden oluştur; (3) eski dosyanın kopyalarını sil. **Doğrulanmadı:** cihaz yetkisi kaldırma / parola değişiminin eski yenileme belirtecini gerçekten geçersiz kıldığı — emin olunamıyorsa yedek hesaba geçin ve sızan hesabı bırakın (hesapta para ya da eşya yok; belirteç yalnız okuma yetkisi taşır ama hesabın web oturumudur).
+- **Yedek hesaba geçiş.** §Q.2'yi yedek hesapla çalıştırın (aynı dosya), servisi yeniden oluşturun, §Q.4 ile doğrulayın. Kuyruk ve soğuma hesap başınadır; geçişte sıfırlanır.
+
+### Q.6 Hız sınırı
+
+Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 2026-12-08, `b32_ratelimit_partnerinventory_2026-12-08.md`: aynı IP'den oturumsuz okuma 200 alırken oturumlu okuma 429 aldı; 4–20/dk'da 52 istek temiz, ~30 hızlı istekten sonra 429, engel son 429'dan 30–60 sn sonra kalktı). Bir okuma = bağlam 16 + bağlam 2 = en az 2 istek (sayfa başına bir istek daha).
+
+| `.env` (`docker-compose.yml` servise geçirir) | Servis değişkeni | Varsayılan |
+|---|---|---|
+| `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE` | `STEAM_PLATFORM_REQUESTS_PER_MINUTE` | 12 (temiz ölçülen 20/dk'nın %60'ı) |
+| `STEAM_SIDECAR_PLATFORM_COOLDOWN_SECONDS` | `STEAM_PLATFORM_COOLDOWN_SECONDS` | 60 |
+
+429'da istek **tekrarlanmaz** (okuma `RATE_LIMITED` döner); hesap soğumaya girer, üst üste 429'da 60 → 120 → 240 → … en çok 600 sn. Soğumadaki ya da kuyrukta okumanın başından itibaren 20 sn'yi aşacak istek hemen `RATE_LIMITED` döner (backend istemcisi 30 sn'de keser). Üretim IP'si (veri merkezi) ev IP'sinden sıkı olabilir — ilk haftada `rate_limited` sayacı izlenir, gerekirse değer düşürülüp servis yeniden oluşturulur.

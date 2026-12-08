@@ -10,6 +10,7 @@ import {
   inventoryResponse,
   resetSteamState,
   resolveItem,
+  reverseTrade,
   setInventory,
   setLimitedAccount,
   setTradeHold,
@@ -46,7 +47,11 @@ describe('inventoryStore', () => {
 
   describe('resolveItem', () => {
     it('expands a catalog name into the full item', () => {
-      expect(resolveItem({ catalog: 'AK47_REDLINE' })).toEqual(ITEM_CATALOG.AK47_REDLINE);
+      // T172g: plus the trace and properties 1 / 2 / 6 every traceable item carries.
+      const item = resolveItem({ catalog: 'AK47_REDLINE' });
+      expect(item).toMatchObject(ITEM_CATALOG.AK47_REDLINE);
+      expect(item.trace).toMatchObject({ defindex: 7, paintindex: 282 });
+      expect(item.assetProperties?.map((p) => p.propertyId)).toEqual([1, 2, 6]);
     });
 
     it('lets explicit fields override the catalog base', () => {
@@ -178,9 +183,12 @@ describe('inventoryStore', () => {
     it('emits every field name the backend parses', () => {
       setInventory(SELLER, { items: [{ catalog: 'AK47_REDLINE' }] });
       const items = inventoryResponse(SELLER).body.items as Record<string, unknown>[];
+      // T172g: `assetProperties` (1 / 2 / 6) joins; the fake's bookkeeping
+      // (trace, traceable, protectedUntil) never reaches the wire.
       expect(Object.keys(items[0]).sort()).toEqual(
         [
           'assetId',
+          'assetProperties',
           'classId',
           'exterior',
           'iconUrl',
@@ -242,7 +250,10 @@ describe('inventoryStore', () => {
       expect(forward.ok).toBe(true);
       if (!forward.ok) return;
 
-      const back = simulateTrade(BUYER, SELLER, forward.newAssetId);
+      // T172g: the buyer's copy is trade protected, so it can only come back
+      // as a reversal (Steam FAQ), not as a plain trade.
+      expect(simulateTrade(BUYER, SELLER, forward.newAssetId).ok).toBe(false);
+      const back = reverseTrade(BUYER, SELLER, forward.newAssetId);
       expect(back.ok).toBe(true);
       expect(getInventory(BUYER).items).toEqual([]);
       expect(getInventory(SELLER).items).toHaveLength(2);
