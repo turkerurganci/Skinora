@@ -344,6 +344,36 @@ Bu bağlantı `Transaction.BuyerTradeUrl` alanından üretilir (06 §3.5); item 
 
 **Mobile confirmation:** Kaldırıldı (v3.0). Trade'i platform göndermediği için onaylayacağı bir offer da yoktur; mobil onayı kendi trade'i için **satıcı** kendi telefonundan yapar. `steam-totp` bağımlılığı ve `identity_secret` gereksinimi ortadan kalkmıştır.
 
+#### 2.4.1 Teklif listesi okuması — teklif okunur, asla gönderilmez (T172g)
+
+**Neden.** Takasla gelen item alıcının envanterinde takas koruması süresince bağlam **16**'da durur; anonim envanter ucu (§2.3, bağlam 2) onu göstermez. Item'ı gören uç, teklif ekranının "karşı tarafın envanteri" ucudur ve oturum ister. Platform bu yüzden takasla ilgisiz **kendi Steam hesabıyla** oturum açar ve alıcının teklif listesini okur. Teklif **oluşturulmaz, gönderilmez, iptal edilmez**; oturumla yazma yapılamadığı testle gösterilir (aşağıda).
+
+**Steam isteği (ölçüm, 2026-12-08, `b32_partnerinventory_B_to_A` ve `b32_unrelated_account_C`):** oturum çerezleriyle (`sessionid`, `steamLoginSecure`), yalnız `GET`:
+
+```
+https://steamcommunity.com/tradeoffer/new/partnerinventory/?sessionid=<sid>&partner=<SteamID64>&appid=730&contextid=<16|2>&token=<takas belirteci>
+```
+
+- Bağlamlar 16 sonra 2 okunur. Bağlam 16'da `rgInventory` / `rgDescriptions` boş, `rgAssetProperties` dolu geldi; item **sertifikadan** ("Item Certificate", özellik 6) çıkan izle tanınır (§2.3).
+- Takasla ilgisiz, yeni, ücretsiz, Steam Guard'sız bir hesap (C) aynı item'ın sertifikasını okudu; teklif **sayfası** Steam Guard istedi, bu uç istemedi. Sayfa ön yüklemesi ve `Referer` gerekmedi; takas belirteci parametresiz de okundu ama gönderilir (zararsız; gerekip gerekmediği eşyalı, hiç ziyaret edilmemiş bir hesapla **doğrulanmadı**).
+- Oturum: `steam-session` `WebBrowser` yenileme belirteci → `getWebCookies()`; parola ve mobil doğrulayıcı sırrı saklanmaz (05 §3.2, §3.5; DEPLOY_RUNBOOK §Q).
+
+**Sidecar ucu** (`internalKeyAuth` arkasında, önbelleksiz): `GET /api/partner-inventory/:steamId?token=<takas belirteci>`. `steamId` SteamID64; `token` `^[A-Za-z0-9_-]{1,20}$` (backend `TradeUrlParser` kuralı). Bozuk ya da eksik → 400 (değer cevaba yazılmaz). Gövde camelCase; backend `result` alanını ve HTTP kodunu **birlikte** okur:
+
+| HTTP | `result` | `code` | Anlam |
+|---|---|---|---|
+| 200 | `READ` | — | `contexts` **her zaman** iki eleman, `contextId` 16 ve 2 bu sırayla; her birinde `assets: [{ assetId, assetProperties: [{ propertyId, name, intValue, floatValue, stringValue }] }]` (alan adları `/api/inventory` öğesiyle aynı). `assets` = `rgInventory` anahtarları ∪ `rgAssetProperties` anahtarları. Sayfalı cevapta `more_start` ile devam, en çok 10 sayfa |
+| 422 | `INVALID_LINK` | `TRADE_LINK_INVALID` | Yalnız ölçülmüş biçim: cevap metninde "Trade Offers can only be sent to friends" geçer |
+| 503 | `UNREADABLE` | `STEAM_UNAVAILABLE` · `RATE_LIMITED` · `PLATFORM_SESSION_DOWN` · `PLATFORM_SESSION_NOT_CONFIGURED` | Başka her şey — ayrıntı §2.7 |
+
+Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır (yarım `READ` yok). Tanınmayan `rgAssetProperties` biçimi tahminle okunmaz, `UNREADABLE` olur. Başarılı bir JSON sayfası (`success: true`) önce kabul edilir; böylece item ad etiketine yazılmış "Trade Offers can only be sent to friends" metni sonucu `INVALID_LINK`'e çeviremez. Takas belirteci ve çerezler hiçbir log satırına, metrik etiketine, hata gövdesine girmez (gelen isteğin log satırında `token=***`).
+
+**Teklif gönderme yolunun olmadığının testi** (`sidecar-steam/src/platform/`):
+1. Oturumlu HTTP istemcisi (`PlatformHttpClient`) dondurulmuş bir izin listesiyle sarılıdır: yalnız `GET https://steamcommunity.com/tradeoffer/new/partnerinventory/`. Başka yöntem, köken ya da yol (ör. `POST …/tradeoffer/new/send`, `POST …/tradeoffer/<id>/cancel`) ağa çıkmadan programlama hatası fırlatır.
+2. Statik test: kaynak kodda teklif gönderme ucu, `TradeOfferManager`, `steam-tradeoffer-manager`, `steam-totp`, `setCookies(` geçmez; `package.json`'da bu paketler yok; `steamcommunity` örneği oturumsuz kurulur. Oturum çerezi yalnız `PlatformHttpClient`'ta isteğe eklenir.
+
+`steam-session`'ın kendi giriş/yenileme çağrıları (Steam'in kimlik doğrulama API'si) bu istemciden geçmez; kütüphanenin işidir ve teklif uçlarına dokunmaz.
+
 ### 2.5 Kütüphaneler ve Versiyonlama
 
 | Kütüphane | Amaç | Minimum Versiyon |
@@ -378,15 +408,18 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 >
 > **Ölçümün kendi sınırı:** koşu **residential bir TR IP'sinden** yapıldı. Üretim trafiği datacenter IP'sinden çıkacak ve Steam'in datacenter aralıklarına daha sıkı davrandığı biliniyor — yani gerçek üretim tavanı bu ölçümden **daha düşük** olabilir. Bu yüzden ölçüm yeni bir varsayılan sayı üretmedi: `10/dk` değeri değiştirilmedi, çünkü onu değiştirmek için gereken şey üretim IP'sinden alınmış ikinci bir ölçümdür. Kapasite planlaması yaparken bu belirsizlik girdi olarak alınmalıdır (10 §4). **Yeniden ölçüm (2026-10-02, aynı residential IP, anonim):** 8 sn arayla (7,5/dk) 15 istek geçti, 16.'sı ve 17.'si 429 aldı; aynı hesap 4 dk sonra yine 200/401/403 döndü. Desen T122 ile aynı: dakikalık hızdan bağımsız, ~15–18 isteklik bir pencere.
 
+> **Platform hesabı ölçümü (2026-12-08, `b32_ratelimit_partnerinventory`) — teklif listesi ucu (§2.4.1), oturumlu, residential TR IP'si:** rampa 15 sn → 6 sn → 3 sn aralıkla 52 istek (4, 10, 20/dk) hepsi 200; 1 sn aralıkta (≈ 46/dk) 28 istekten sonra 429 (o an son 60 sn'de 35 istek). İki ek koşuda 1 sn aralıkla 30 ve 29 istekten sonra 429. Engel son 429'dan **30–60 sn** sonra kalktı (ilk koşuda ≤ ~4 dk); 30 sn'de bir yoklama engeli uzatmadı. **Oturumsuz** istek aynı IP'den aynı anda 200 alırken **oturumlu** istek 429 aldı — engel en azından oturumlu isteklere özgü (hesap mı, IP + oturum mu ayırt edilmedi), bu yüzden platform hesabının kuyruğu anonim Community kuyruğundan ayrıdır. Tek gün, tek IP; pencere mi toplam sayı mı ayırt edilmedi; datacenter IP'si ölçülmedi.
+
 **Platform tarafı korumalar:**
 
 | Koruma | Uygulama |
 |--------|----------|
-| Request queue | Sidecar'da tüm Steam istekleri kuyruğa alınır. **Web API ve Community uçları ayrı kuyruklarda** — limitleri farklıdır |
+| Request queue | Sidecar'da tüm Steam istekleri kuyruğa alınır. **Web API, anonim Community ve platform hesabı uçları ayrı kuyruklarda** — limitleri farklıdır |
+| Platform hesabı kuyruğu (`PlatformAccountQueue`, T172g) | Hesap başına bir kuyruk (bugün tek hesap). `STEAM_PLATFORM_REQUESTS_PER_MINUTE` varsayılan **12** (ölçülen temiz 20/dk'nın %60'ı; `.env` `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE`). 429'da istek **tekrarlanmaz**, hesap soğumaya girer: `STEAM_PLATFORM_COOLDOWN_SECONDS` (varsayılan 60, ölçülen engel 30–60 sn), üst üste 429'da 120 → 240 → 480 → en çok 600 sn; kabul edilen bir cevap sıfırlar. Soğumadaki ya da kuyrukta 20 sn'den uzun bekleyecek istek kuyruğa girmeden `RATE_LIMITED` döner (backend zaman aşımı 30 sn). Bir okuma 2 istektir (bağlam 16 + 2; sayfalıysa fazlası), yani varsayılanla dakikada ~6 okuma. Metrikler `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` |
 | Envanter cache | 2 dakikalık cache ile listeleme çağrıları azaltılır. **Teslimat doğrulaması cache'i atlar** — bayat veri haksız iadeye yol açar (02 §9.2) |
 | Doğrulama okuma bütçesi | Teslimat doğrulaması istek başına iki okuma gerektirir (satıcı + alıcı). Bu, **eşzamanlı aktif teslimat sayısına pratik bir tavan koyar**; sınır 10 §4'te kayıt altındadır |
 | Teslimat taraması bütçesi (`P2P-DeliveryPollingJob`, 2026-10-02) | Tarama dakikada en çok **1** işleme, işlem başına en çok **10 dk**'da bir bakar (`DeliveryPolling:BatchSize` / `RecheckSeconds`). Önce yalnız satıcının envanterini okur; item hâlâ oradaysa tur tek okumadır. Item satıcıdan çıktığında tam doğrulama koşar (satıcı + alıcı, toplam 3 okuma). Satıcı envanteri okunamazsa o dakikanın kalan işlemleri okunmaz. 60 dk'lık bir teslimat penceresi işlem başına çoğunlukla 6 okumayı geçmez. `DeliveryPolling:Enabled=false` taramayı deploy'suz kapatır |
-| Exponential backoff | 429/rate limit hatalarında artan bekleme |
+| Exponential backoff | 429/rate limit hatalarında artan bekleme (platform hesabında istek tekrarı yok, yalnız hesap soğuması — yukarıda) |
 
 ### 2.7 Hata Senaryoları ve Retry
 
@@ -416,7 +449,24 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 | Envanter gizli | `Private` döner — kanıt yolu kapanır, alıcı onayı istenir |
 | Trade-hold sorgusu başarısız | Fail-closed: MA doğrulanamadığı için işlem ilerlemez (02 §9.1) |
 
-> **v3.0:** Oturum süresi dolması, cookie yenileme ve re-login senaryoları kaldırıldı — sidecar'ın Steam oturumu yoktur (05 §3.2).
+> **v3.0:** Bot hesaplarının oturum süresi dolması, cookie yenileme ve re-login senaryoları kaldırıldı. **T172g:** tek istisna platform hesabının yalnız okuma yapan oturumudur — senaryoları aşağıda.
+
+**Teklif listesi okuması (§2.4.1, T172g) — sonuç türleri:**
+
+| Steam'den gelen | Sidecar cevabı | Retry |
+|---|---|---|
+| Her iki bağlam 2xx, `success: true`, tanınan biçim (gerekirse tüm sayfalar) | 200 `READ` | — |
+| Cevap metninde "Trade Offers can only be sent to friends" (ölçülmüş tek biçim) | 422 `INVALID_LINK` / `TRADE_LINK_INVALID` | Hayır — alıcı yeni bağlantı verir |
+| 429 | 503 `UNREADABLE` / `RATE_LIMITED`; hesap soğumaya girer (§2.6) | **Hayır** — sidecar tekrarlamaz; okuma bir sonraki turda yeniden istenir |
+| Soğuma sürüyor ya da kuyruk 20 sn'i aşacak | 503 `RATE_LIMITED` (Steam'e gidilmez) | Hayır |
+| Oturumsuz cevap (401/403, yönlendirme, 2xx HTML; biçim **doğrulanmadı**) | Çerezler bir kez yenilenir, istek **bir kez** tekrarlanır; yine oturumsuzsa 503 `PLATFORM_SESSION_DOWN` (oturum yenilemesi sürer) | Bir kez |
+| Oturum `down` — yenileme üst üste 3 kez başarısız | 503 `PLATFORM_SESSION_DOWN` | Oturum kendi geri çekilmesiyle (1-2-4-…-30 dk) yenilemeyi dener |
+| Oturum `down` — belirteç geçersiz ya da süresi geçmiş | 503 `PLATFORM_SESSION_DOWN` | Hayır — elle yeniden giriş (DEPLOY_RUNBOOK §Q.5) |
+| Yenileme belirteci yok | 503 `PLATFORM_SESSION_NOT_CONFIGURED` | Hayır — DEPLOY_RUNBOOK §Q.2 |
+| Ağ hatası, zaman aşımı (8 sn), 5xx, bozuk JSON, `success` true değil, `rgInventory` yok, tanınmayan özellik biçimi, 10 sayfa aşıldı | 503 `STEAM_UNAVAILABLE` | Hayır (bir sonraki tur) |
+| Alıcının envanteri gizli | **Doğrulanmadı** — ölçülene dek yukarıdaki satırlardan biri, `UNREADABLE` | — |
+
+Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır. Yanlış sınıflama yönü güvenli tarafa bakar: geçersiz bağlantıyı okunamaz sanmak yalnız bekletir; okunamazı geçersiz sanmak alıcıdan gereksiz yeni bağlantı isterdi. Backend `UNREADABLE`'ı "bilgi yok" sayar (para park olur, karar verilmez). Oturum kaybı sidecar'ın `/health` durumunu en çok `degraded` yapar, asla `unhealthy` — `unhealthy` aşağıdaki 503 karar ağacını tetikleyip tüm zaman aşımlarını dondururdu (05 §3.2).
 
 ### 2.8 Bağımlılık Riski — "Steam Çökerse Ne Olur?"
 

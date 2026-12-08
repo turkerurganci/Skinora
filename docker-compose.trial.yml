@@ -336,3 +336,6 @@ secrets:
     file: ./secrets/trial/ethereum_rpc_primary_url.txt
   ethereum_rpc_backup_url:
     file: ./secrets/trial/ethereum_rpc_backup_url.txt
+  # T172g — the trial's platform Steam account (its own login, its own token).
+  steam_platform_refresh_token:
+    file: ./secrets/trial/steam_platform_refresh_token.txt

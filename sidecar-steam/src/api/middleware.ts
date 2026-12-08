@@ -11,8 +11,21 @@ export function correlationMiddleware(req: Request, res: Response, next: NextFun
   req.correlationId = correlationId;
   res.setHeader('X-Correlation-Id', correlationId);
 
-  logger.info({ method: req.method, url: req.url }, 'Incoming request');
+  logger.info({ method: req.method, url: maskSecretQuery(req.url) }, 'Incoming request');
   next();
+}
+
+/** Query parameters whose values never reach a log line: trade offer tokens. */
+const MASKED_QUERY_PARAMS = /([?&](?:token|accessToken)=)[^&#]*/gi;
+
+/**
+ * T172g — the request line with every trade token masked (`token=***`). The
+ * partner-inventory route carries the buyer's trade token in its query
+ * (contract §1: the token never reaches a log line); the trade-hold route's
+ * `accessToken` is the same kind of value.
+ */
+export function maskSecretQuery(url: string): string {
+  return url.replace(MASKED_QUERY_PARAMS, '$1***');
 }
 
 /**

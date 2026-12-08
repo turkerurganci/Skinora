@@ -4,6 +4,15 @@ import { config } from './config/index.js';
 import { InternalKeyError } from './config/internalKey.js';
 import { SharedSecretError, loadInternalKey } from './config/sharedSecrets.js';
 import { CredentialError, loadProviderCredentials } from './config/providerCredentials.js';
+import {
+  PlatformCredentialInvalidError,
+  loadPlatformRefreshToken,
+  type PlatformRefreshToken,
+} from './config/platformCredentials.js';
+import { PlatformSession } from './platform/PlatformSession.js';
+import { PlatformAccountQueue } from './platform/PlatformAccountQueue.js';
+import { PlatformHttpClient } from './platform/PlatformHttpClient.js';
+import { PartnerInventoryFetcher } from './platform/PartnerInventoryFetcher.js';
 import { logger } from './logger.js';
 import { correlationMiddleware } from './api/middleware.js';
 import { buildRouter } from './api/routes.js';
@@ -16,6 +25,10 @@ import { CommunityHealthTracker } from './health/CommunityHealth.js';
 import {
   inventoryCacheTotal,
   limitedAccountChecksTotal,
+  observePlatformCooldown,
+  observePlatformTokenExpiry,
+  partnerInventoryReadsTotal,
+  platformSessionUp,
   rateLimitedQueueDepth,
 } from './metrics.js';
 import {
@@ -80,12 +93,60 @@ function startupProviderCredentials() {
   }
 }
 
-// T133 — the sidecar is a READ-ONLY Steam proxy. It boots with no Steam
-// account of any kind: the bot pool, its credentials and the trade offer
-// send/monitor stack went with the custody layer (05 §3.2). Everything wired
-// below is keyed on the platform's Steam Web API key or on anonymous
-// Community reads, so a missing/empty STEAM_API_KEY degrades a single route
-// (trade-hold → 503) instead of blocking startup.
+// T172g — the platform Steam account's refresh token (config/platformCredentials.ts).
+// A token in the environment outside development, a token given twice, or an
+// unreadable mount is a deployment mistake and stops the service (the T171
+// rule). A missing / empty file is NOT (owner decision K6): the service runs,
+// the partner-inventory route answers 503 PLATFORM_SESSION_NOT_CONFIGURED and
+// /health says degraded. An invalid or EXPIRED token does not stop it either —
+// a token that lapsed while the container was down must not take the seller-side
+// reads and the trade-hold probe with it; the session starts `down`.
+const platformCredential = startupPlatformRefreshToken();
+
+function startupPlatformRefreshToken(): {
+  token: PlatformRefreshToken | null;
+  invalidReason?: string;
+} {
+  try {
+    const loaded = loadPlatformRefreshToken(process.env);
+    if (loaded.configured) {
+      logger.info(
+        {
+          platformTokenSource: loaded.source,
+          platformSteamId: loaded.steamId,
+          platformTokenExpiresAt: loaded.expiresAt.toISOString(),
+        },
+        'Platform Steam refresh token: loaded (source only — the token is never logged)',
+      );
+    } else {
+      logger.warn(
+        { event: 'PLATFORM_SESSION_NOT_CONFIGURED', path: loaded.path },
+        'No platform Steam refresh token — partner inventory reads answer 503 (DEPLOY_RUNBOOK "Platform Steam hesabı")',
+      );
+    }
+    return { token: loaded };
+  } catch (err) {
+    if (err instanceof PlatformCredentialInvalidError) {
+      logger.error(
+        { event: 'PLATFORM_REFRESH_TOKEN_INVALID', code: err.code, reason: err.message },
+        'Platform Steam refresh token refused — the platform session stays down',
+      );
+      return { token: null, invalidReason: `${err.code}: ${err.message}` };
+    }
+    const code = err instanceof CredentialError ? err.code : 'STARTUP_FAILED';
+    logger.fatal({ code }, `Steam sidecar refused to start: ${code}`);
+    throw err;
+  }
+}
+
+// T133 — the sidecar is a READ-ONLY Steam proxy. The bot pool, its
+// credentials and the trade offer send/monitor stack went with the custody
+// layer (05 §3.2). Everything wired below is keyed on the platform's Steam Web
+// API key, on anonymous Community reads or — T172g — on the platform
+// account's READ-ONLY web session (partner inventory only; no offer is ever
+// created or sent). A missing/empty STEAM_API_KEY degrades a single route
+// (trade-hold → 503) instead of blocking startup; so does a missing platform
+// token (partner-inventory → 503).
 const app = express();
 
 // T120 — queue depth is published from the wiring layer so the queue itself
@@ -160,6 +221,32 @@ const limitedAccountService = new LimitedAccountService({
   },
 });
 
+// T172g — the platform account (plan §1–§2). Its own session, its own queue
+// (NOT the anonymous Community queue: the 2026-12-08 measurement saw the
+// logged-in account limited while anonymous reads from the same IP were not)
+// and the only HTTP client that carries its cookies (GET partnerinventory only).
+const platformToken = platformCredential.token;
+const platformSession = new PlatformSession({
+  refreshToken: platformToken?.configured ? platformToken.refreshToken : null,
+  refreshTokenExpiresAt: platformToken?.configured ? platformToken.expiresAt : null,
+  invalidReason: platformCredential.invalidReason,
+  onStateChange: (state) => platformSessionUp.set(state === 'up' ? 1 : 0),
+});
+observePlatformTokenExpiry(() => platformSession.refreshTokenExpiresInSeconds());
+const platformQueue = new PlatformAccountQueue({
+  requestsPerMinute: config.steamPlatformRequestsPerMinute,
+  cooldownSeconds: config.steamPlatformCooldownSeconds,
+  onDepthChange: observeQueueDepth('platform'),
+});
+observePlatformCooldown(() => platformQueue.cooldownRemainingSeconds());
+const partnerInventoryFetcher = new PartnerInventoryFetcher({
+  session: platformSession,
+  queue: platformQueue,
+  http: new PlatformHttpClient(),
+  onOutcome: (result) => partnerInventoryReadsTotal.inc({ result }),
+});
+platformSession.start();
+
 // Middleware
 app.use(express.json());
 app.use(correlationMiddleware);
@@ -171,7 +258,8 @@ app.use(
     inventoryService,
     tradeHoldService,
     limitedAccountService,
-    health: { communityHealth },
+    partnerInventoryReader: partnerInventoryFetcher,
+    health: { communityHealth, platformSession },
   }),
 );
 
@@ -184,9 +272,10 @@ const server = app.listen(config.port, '0.0.0.0', () => {
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Graceful shutdown started');
 
-  // Stop accepting new connections. Nothing else holds a long-lived resource:
-  // the sidecar keeps no Steam session and the rate-limited queues are
-  // in-process timers that die with it.
+  // Stop accepting new connections. The platform session's refresh timer is
+  // stopped (T172g; nothing is written anywhere — the cookies live only in
+  // memory); the rate-limited queues are in-process timers that die with it.
+  platformSession.stop();
   server.close(() => {
     logger.info('HTTP server closed');
   });

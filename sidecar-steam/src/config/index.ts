@@ -78,6 +78,18 @@ export const config = {
     86_400,
   ),
 
+  // T172g — the platform account's partner-inventory queue (plan §2, 08 §2.6),
+  // separate from the anonymous Community queue above. Measured 2026-12-08
+  // (b32_ratelimit_partnerinventory): 52 requests at 4–20/min all 200, a 429
+  // after ~30 fast ones, the block lifting 30–60 s after the last 429. 12/min
+  // is 60 % of the clean 20/min. Cool-down on a 429: this many seconds,
+  // doubling on consecutive 429s up to 600 s.
+  steamPlatformRequestsPerMinute: positiveIntFromEnv(
+    process.env.STEAM_PLATFORM_REQUESTS_PER_MINUTE,
+    12,
+  ),
+  steamPlatformCooldownSeconds: positiveIntFromEnv(process.env.STEAM_PLATFORM_COOLDOWN_SECONDS, 60),
+
   // Graceful shutdown
   shutdownTimeoutMs: 10_000,
 } as const;

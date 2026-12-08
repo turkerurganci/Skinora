@@ -9,9 +9,19 @@ import {
   type LimitedAccountService,
 } from '../trade/LimitedAccountService.js';
 import { SteamApiError } from '../errors/SidecarError.js';
+import type {
+  PartnerInventoryReader,
+  PartnerInventoryResult,
+} from '../platform/PartnerInventoryFetcher.js';
 
 /** SteamID64 is a 17-digit decimal — looser regex catches obvious garbage early. */
 const STEAM_ID64_REGEX = /^7656119[0-9]{10}$/;
+
+/**
+ * T172g — a trade offer access token, the backend TradeUrlParser's rule
+ * (`ITradeUrlParser.cs`: letters, digits, `-`, `_`, at most 20).
+ */
+const TRADE_TOKEN_REGEX = /^[A-Za-z0-9_-]{1,20}$/;
 
 /**
  * Everything this sidecar serves (T133). The surface is deliberately
@@ -31,6 +41,11 @@ export interface RouterDeps {
   tradeHoldService?: TradeHoldService;
   limitedAccountService?: LimitedAccountService;
   /**
+   * T172g — the buyer-side partner-inventory read with the platform account
+   * (08 §2.4). Absent → the route answers 503 PLATFORM_SESSION_NOT_CONFIGURED.
+   */
+  partnerInventoryReader?: PartnerInventoryReader;
+  /**
    * WP5 — overrides the `/health` outbound probe. Threaded through so tests can
    * exercise the route without reaching the real Steam API; production passes
    * nothing and gets the real probe.
@@ -39,7 +54,14 @@ export interface RouterDeps {
 }
 
 export function buildRouter(deps: RouterDeps): Router {
-  const { internalKey, inventoryService, tradeHoldService, limitedAccountService, health } = deps;
+  const {
+    internalKey,
+    inventoryService,
+    tradeHoldService,
+    limitedAccountService,
+    partnerInventoryReader,
+    health,
+  } = deps;
   const router = Router();
 
   // Health check — no auth required
@@ -69,8 +91,71 @@ export function buildRouter(deps: RouterDeps): Router {
     accountLimitedInvalidateHandler(limitedAccountService),
   );
 
+  // T172g — the buyer's partner inventory (trade offer page data, contexts 16
+  // and 2) read with the platform account's session. READ-ONLY: no offer is
+  // created or sent (platform/PlatformHttpClient.ts allowlist). No cache.
+  apiRouter.get('/partner-inventory/:steamId', partnerInventoryGetHandler(partnerInventoryReader));
+
   router.use('/api', apiRouter);
   return router;
+}
+
+/**
+ * T172g — contract `T172g_SIDECAR_SOZLESME` §1–§2: 200 READ (both contexts) ·
+ * 422 INVALID_LINK · 503 UNREADABLE. The trade token never reaches a log
+ * line, a metric label or an error body (the request line is masked in
+ * correlationMiddleware).
+ */
+function partnerInventoryGetHandler(reader?: PartnerInventoryReader) {
+  return async (req: Request, res: Response): Promise<void> => {
+    const steamId = resolveSteamIdParam(req.params.steamId);
+    if (!steamId) {
+      res.status(400).json({ error: 'steamId must be a valid SteamID64' });
+      return;
+    }
+    const token = req.query.token;
+    if (typeof token !== 'string' || !TRADE_TOKEN_REGEX.test(token)) {
+      // The value is not echoed.
+      res.status(400).json({
+        error: 'token must be a trade offer access token (A-Z a-z 0-9 - _, at most 20)',
+      });
+      return;
+    }
+    if (!reader) {
+      res.status(503).json({
+        result: 'UNREADABLE',
+        code: 'PLATFORM_SESSION_NOT_CONFIGURED',
+        error: 'Partner inventory reader not initialized',
+      });
+      return;
+    }
+    let outcome: PartnerInventoryResult;
+    try {
+      outcome = await reader.read(steamId, token);
+    } catch (err) {
+      // A programming error (e.g. the allowlist refused a request). The
+      // backend reads anything but 200/422 as unreadable.
+      req.log.error(
+        { partnerSteamId: steamId, errName: (err as Error).name },
+        'Partner inventory read threw',
+      );
+      res
+        .status(500)
+        .json({ result: 'UNREADABLE', code: 'INTERNAL_ERROR', error: 'internal error' });
+      return;
+    }
+    switch (outcome.result) {
+      case 'READ':
+        res.status(200).json({ result: outcome.result, contexts: outcome.contexts });
+        return;
+      case 'INVALID_LINK':
+        res.status(422).json(outcome);
+        return;
+      case 'UNREADABLE':
+        res.status(503).json(outcome);
+        return;
+    }
+  };
 }
 
 function inventoryGetHandler(service?: InventoryService) {

@@ -84,6 +84,27 @@ export class RateLimitedQueue implements TaskQueue {
     this.processing = false;
   }
 
+  /**
+   * T172g — how long a task enqueued NOW would wait for its slot, from the
+   * window alone (the run time of the tasks ahead is not known and not
+   * counted — callers that need a hard bound also check at dispatch). Lets
+   * PlatformAccountQueue refuse at once a read that could not be served
+   * within the backend's timeout, instead of holding it.
+   */
+  estimatedDispatchDelayMs(now: number = Date.now()): number {
+    const slots = this.timestamps.filter((t) => now - t < this.windowMs);
+    let at = now;
+    // Ahead of the new task: every pending task, then the task itself.
+    for (let i = 0; i <= this.queue.length; i++) {
+      const inWindow = slots.filter((t) => at - t < this.windowMs);
+      if (inWindow.length >= this.maxRequests) {
+        at = inWindow[inWindow.length - this.maxRequests] + this.windowMs;
+      }
+      slots.push(at);
+    }
+    return at - now;
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

@@ -76,6 +76,61 @@ export const rateLimitedQueueDepth = new client.Gauge({
   labelNames: ['queue'] as const,
 });
 
+/**
+ * T172g — partner-inventory reads by outcome (08 §2.4 / §2.7). `rate_limited`
+ * is split from `unreadable` so a 429 storm (the platform queue's budget) is
+ * not mistaken for a Steam outage or a lost session.
+ */
+export const partnerInventoryReadsTotal = new client.Counter({
+  name: 'skinora_steam_partner_inventory_reads_total',
+  help: 'Partner inventory reads by outcome (read / invalid_link / unreadable / rate_limited)',
+  labelNames: ['result'] as const,
+});
+
+/** T172g — 1 while the platform account has a live web session, else 0 (also when not configured). */
+export const platformSessionUp = new client.Gauge({
+  name: 'skinora_steam_platform_session_up',
+  help: 'Platform Steam account web session up (1) or not (0)',
+});
+
+/** Read on every scrape; wired in index.ts so the session stays free of prom-client. */
+let platformCooldownSource: () => number = () => 0;
+let platformTokenExpirySource: () => number | null = () => null;
+
+export function observePlatformCooldown(source: () => number): void {
+  platformCooldownSource = source;
+}
+
+export function observePlatformTokenExpiry(source: () => number | null): void {
+  platformTokenExpirySource = source;
+}
+
+/** T172g — seconds left in the platform account's 429 cool-down (0 = none). */
+export const platformCooldownSeconds = new client.Gauge({
+  name: 'skinora_steam_platform_cooldown_seconds',
+  help: "Seconds left in the platform account's Steam 429 cool-down",
+  collect() {
+    this.set(platformCooldownSource());
+  },
+});
+
+/**
+ * T172g — seconds until the platform refresh token expires (negative once
+ * expired). No sample while no token is installed: the session-down alarm
+ * covers that, and an absent series is not "about to expire".
+ */
+export const platformRefreshTokenExpiresInSeconds = new client.Gauge({
+  name: 'skinora_steam_platform_refresh_token_expires_in_seconds',
+  help: 'Seconds until the platform Steam refresh token expires',
+  collect() {
+    const value = platformTokenExpirySource();
+    // remove(), not reset(): an unlabelled gauge's reset() publishes 0, which
+    // the token-expiring alarm would read as "expires now".
+    if (value === null) this.remove();
+    else this.set(value);
+  },
+});
+
 export function metricsHandler(_req: Request, res: Response): void {
   client.register
     .metrics()

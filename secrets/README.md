@@ -174,6 +174,7 @@ bağlantı dizeleri parola taşımaz (`DB_CONNECTION_STRING`,
 | `secrets/redis_password.txt` | Redis (`scripts/redis/redis-entrypoint.sh`), backend, Steam servisi | **Evet**, boş olamaz; yalnız `A-Z a-z 0-9 . _ ~ + = -` (bağlantı dizesine ve `redis://` adresine kaçışsız girer) |
 | `secrets/grafana_admin_password.txt` | Grafana (`GF_SECURITY_ADMIN_PASSWORD__FILE`) | **Evet**, boş olamaz ve **CR içeremez** (Grafana CR'yi parolanın parçası sayar — ölçüldü). Boş volume'ün **ilk** açılışında uygulanır |
 | `secrets/steam_api_key.txt` | backend (OpenID profili) + Steam servisi | Dosya **evet**; boş = trade-hold probu 503, profil yer tutucu |
+| `secrets/steam_platform_refresh_token.txt` (T172g) | Yalnız Steam servisi | Dosya **evet**, içerik hayır. Platform Steam hesabının yenileme belirteci (refresh token, `EAuthTokenPlatformType.WebBrowser`) — tek satır, tırnaksız; **parola ve mobil doğrulayıcı sırrı burada değil, hiçbir yerde saklanmaz**. Yalnız giriş aracı yazar (DEPLOY_RUNBOOK §Q.2). Boş = platform oturumu kurulmamış: servis açılır, alıcının teklif listesi okunamaz (`/api/partner-inventory` 503 `PLATFORM_SESSION_NOT_CONFIGURED`). Süresi geçmiş ya da biçimi bozuk belirteç servisi durdurmaz, oturumu `down` yapar (`PLATFORM_REFRESH_TOKEN_INVALID` + alarm) |
 | `secrets/tron_api_key.txt` · `secrets/tron_api_key_secondary.txt` | TRON servisi | Dosya **evet**; boş = anahtarsız TronGrid (429) / yedek anahtar yok |
 | `secrets/ethereum_rpc_primary_url.txt` · `secrets/ethereum_rpc_backup_url.txt` | Ethereum servisi | Yalnız `--profile ethereum` ile; birincil zorunlu (`RPC_NOT_CONFIGURED`), yedek boş olabilir |
 | `secrets/discord_client_secret.txt` · `secrets/discord_bot_token.txt` | backend — **compose bağlamaz** | Discord kanalı üretimde kapalı. Açılırsa backend'in `secrets:` listesine eklenir (DEPLOY_RUNBOOK §L.9); değişken olarak verilirse backend açılmaz |
@@ -199,7 +200,7 @@ gen() { openssl rand -hex "$1" | tr -d '\r'; }
 [ -s secrets/mssql_sa_password.txt ] || printf '%sAa1!\n' "$(gen 16)" > secrets/mssql_sa_password.txt
 [ -s secrets/redis_password.txt ] || gen 32 > secrets/redis_password.txt
 [ -s secrets/grafana_admin_password.txt ] || gen 24 > secrets/grafana_admin_password.txt
-for f in steam_api_key tron_api_key tron_api_key_secondary ethereum_rpc_primary_url ethereum_rpc_backup_url; do
+for f in steam_api_key steam_platform_refresh_token tron_api_key tron_api_key_secondary ethereum_rpc_primary_url ethereum_rpc_backup_url; do
   [ -e "secrets/$f.txt" ] || : > "secrets/$f.txt"     # gerçek değerleri printf '%s\n' '<değer>' > ile yazın
 done
 ```
@@ -284,7 +285,7 @@ korumayı sürdürür.
 | `secrets/trial/ethereum_hd_mnemonic.txt`, `secrets/trial/ethereum_hot_wallet_private_key.txt`, `secrets/trial/ethereum_fuel_wallet_private_key.txt` | Yukarıdaki üç Ethereum dosyasının deneme yayını kopyası — **geliştirme stack'inden farklı** tohum ve anahtarlar (iki veritabanı aynı tohumdan aynı indeksleri türetir ve aynı depozit adreslerini izler; iki imzacı aynı Ethereum hesabının nonce'unu yarıştırır) | Yalnız `--profile ethereum` ile, kurallar yukarıdaki gibi |
 | `secrets/trial/cloudflare_tunnel_token.txt` | Cloudflare Tunnel token'ı — tek satır, tırnaksız (Cloudflare Zero Trust → Networks → Tunnels) | Yalnız `--profile tunnel` ile. **Boşsa tünel açılmaz:** `skinora-tunnel-preflight` `TUNNEL_TOKEN_MISSING` ile çıkar ve cloudflared başlatılmaz. T162'den beri dolu (tünel `skinora-trial`, `getskinora.com` → `http://skinora-reverse-proxy:80`, DEPLOY_RUNBOOK §K.5) |
 | `secrets/trial/` altında on bir ortak sır dosyası (T171a — `jwt_secret.txt`, `blockchain_webhook_secret.txt`, `ethereum_webhook_secret.txt`, `steam_sidecar_internal_key.txt`, `blockchain_sidecar_internal_key.txt`, `ethereum_sidecar_internal_key.txt`, `resend_api_key.txt`, `resend_webhook_signing_secret.txt`, `telegram_bot_token.txt`, `telegram_webhook_secret_token.txt`, `grafana_smtp_password.txt`) | Yukarıdaki "Ortak sırlar" dosyalarının deneme yayını kopyası — **hepsi yeni** değer (geliştirmenin JWT anahtarıyla imzalanmış bir token deneme yayınında geçmesin) | **Her zaman**; kurallar yukarıdaki gibi. Deneme yayını Production'dır: dört zorunlu dosya eksik/boş/kısaysa backend açılmaz |
-| `secrets/trial/` altında üçüncü taraf kimlik bilgileri (T171b — `mssql_sa_password.txt`, `redis_password.txt`, `grafana_admin_password.txt`, `steam_api_key.txt`, `tron_api_key.txt`, `tron_api_key_secondary.txt`, `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt`) | Yukarıdaki "Üçüncü taraf kimlik bilgileri"nin deneme yayını kopyası — üç parola **yeni** değer | **Her zaman** (RPC adresleri yalnız `--profile ethereum` ile); kurallar yukarıdaki gibi. Grafana yönetici parolası boşsa Grafana açılmaz |
+| `secrets/trial/` altında üçüncü taraf kimlik bilgileri (T171b — `mssql_sa_password.txt`, `redis_password.txt`, `grafana_admin_password.txt`, `steam_api_key.txt`, `tron_api_key.txt`, `tron_api_key_secondary.txt`, `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt`; T172g — `steam_platform_refresh_token.txt`) | Yukarıdaki "Üçüncü taraf kimlik bilgileri"nin deneme yayını kopyası — üç parola **yeni** değer | **Her zaman** (RPC adresleri yalnız `--profile ethereum` ile); kurallar yukarıdaki gibi. Grafana yönetici parolası boşsa Grafana açılmaz |
 | `secrets/trial/heartbeat_url.txt` (T171a) | Healthchecks.io ping URL'si (`https://hc-ping.com/<uuid>`) — dış izleme (DEPLOY_RUNBOOK §P.5) | **Her zaman**; boş = heartbeat konteyneri boşta bekler (`HEARTBEAT_DISABLED`). Yerinde dizin varsa çıkar (`HEARTBEAT_URL_UNREADABLE`) |
 
 ```bash
@@ -303,10 +304,12 @@ dizin) — okuyamazsa tünel açılmaz.
 
 **TRON, Ethereum, ortak sırlar, üçüncü taraf kimlik bilgileri ve deneme yayını dışında beklenen bir dosya yoktur (T133, T161, T163, T171a, T171b).** Tek beklenen dosya
 `secrets/steam-bots.json` idi: Steam escrow bot'unun hesap adı, parolası ve iki
-Mobile Authenticator sırrı. Platform artık hiçbir Steam hesabı çalıştırmıyor ve
-trade offer göndermiyor (05 §3.2, 02 §2.1) — Steam sidecar'ın tek kimlik bilgisi
-Steam Web API anahtarıdır ve T171b'den beri o da bu dizindedir
-(`secrets/steam_api_key.txt`, yukarıda).
+Mobile Authenticator sırrı. Platform trade offer göndermiyor (05 §3.2, 02 §2.1).
+Steam sidecar'ın kimlik bilgileri Steam Web API anahtarı
+(`secrets/steam_api_key.txt`, T171b) ve T172g'den beri platform hesabının
+yalnız okuma yapan oturumunun yenileme belirtecidir
+(`secrets/steam_platform_refresh_token.txt`) — ikisi de yukarıda. Hesap
+parolası ve mobil doğrulayıcı sırrı bu dizine **girmez**.
 
 Dizin ve savunma katmanları **kaldırılmadı**: `.gitignore` + `pre-commit` kuralı
 buraya yanlışlıkla yapıştırılan herhangi bir sırrı bloklamaya devam eder, ve
