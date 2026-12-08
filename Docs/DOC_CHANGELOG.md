@@ -219,6 +219,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-08 (**T172g — yeni görev (`plan/11_F9.md` v1.36, ⚠ PARA):** T172f'den sonra "T172g: Teslim doğrulaması takas korumasına uyar" — kaynak teslim doğrulama tasarımı (S18'de Steam Takas Koruması yüzünden işlemin `SETTLEMENT_AMBIGUOUS_DEPARTURE` ile admin'e düşmesi) ve 2026-12-08 ölçümleri: takasla ilgisiz bir hesabın alıcıya açtığı teklif listesi (`tradeoffer/new/partnerinventory`, bağlam 16) korumadaki eşyanın desen, aşınma ve "Item Certificate" alanlarını veriyor; okuma sınırı ~30 hızlı okumadan sonra 429, engel 30–60 sn. Proje sahibi kararı 2026-12-08: sade akış (ilanda iz, kabulde alıcı tabanı, teslimde korumalı listede aynı iz, koruma bitince korumasız listede aynı iz → ödeme; belirsiz → admin), tek görev; T173'ten önce.)
+
 2026-12-05 (**T172e / T172f — yeni görevler (`plan/11_F9.md` v1.35, T172f ⚠ PARA):** T172d'den sonra "T172e: Bildirim teslim satırları kaybolmaz" ve "T172f: Mutabakat depozitten çıkan iadeleri sayar" — kaynak T172 prova sonucu bağımsız doğrulama raporu tur 1 (genel hüküm KOŞULLU), ürün bulguları 1 ve 2; ikisi de S18 (gerçek Steam teslimatı) ve T173 mainnet pilotundan önce (proje sahibi kararı 2026-12-05, modal). Diğer ürün bulguları (3–15) `DEFERRED_BACKLOG.md` §14.)
 
 2026-12-01 (**T172d — yeni görev (`plan/11_F9.md` v1.34, ⚠ PARA):** T172c'den sonra "T172d: Deneme yayınında Steam taklidi" — kaynak proje sahibi isteği 2026-12-01 (satıcı hesabında takas edilebilir eşya yok, 7 gün kilidi); sahip kararları S1–S8 (backend'de de kilit, overlay + yeniden oluşturma + CLI, alarm yok, A/B hesapları, `[TAKLİT]` öneki, açık işlemde mod değişimi reddi; S5 T172 provası taklitle EK-4 ile); T172 provasının Steam adımlarından önce, T173'ü etkilemez.)
