@@ -1423,6 +1423,7 @@
         "MOBILE_AUTHENTICATOR_REQUIRED": "Steam Mobile Authenticator must be active on your account.",
         "ACCOUNT_FLAGGED": "Your account is under review. You cannot start a new transaction.",
         "ITEM_NOT_TRADEABLE": "The item you selected is not tradeable. Please pick a different item.",
+        "ITEM_NOT_TRACEABLE": "This item cannot be tracked through Steam's trade protection, so it cannot be listed. Please pick a different item.",
         "ITEM_NOT_IN_INVENTORY": "The item was not found in your inventory. Refresh the inventory and try again.",
         "ITEM_ALREADY_LISTED": "You already have an open transaction for this item. Cancel it or pick a different item.",
         "INVENTORY_PRIVATE": "Your Steam inventory is set to private, so it could not be checked. Make it public and try again.",
@@ -1652,6 +1653,8 @@
             "INVENTORY_PRIVATE": "We could not read your Steam inventory because your profile is private. Make your inventory public and try again.",
             "INVENTORY_NOT_FOUND": "Steam reports that this account has no CS2 inventory, so the item could not be verified. Retrying will not change this — if the item is still in your inventory, please contact support.",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "The buyer's Steam Mobile Authenticator is not active yet. They have been notified — you can try again once they enable it.",
+            "ITEM_NOT_TRACEABLE": "This item cannot be tracked through Steam's trade protection, so this transaction cannot continue. Cancel it and list a different item.",
+            "BUYER_TRADE_URL_INVALID": "The buyer's trade link is no longer valid. The buyer has been asked for a new one — you can try again once they save it.",
             "BUYER_STEAM_ACCOUNT_LIMITED": "The buyer’s Steam account is limited, so Steam will not let a trade reach it. The buyer has been notified — you can retry once the restriction is lifted.",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "The buyer’s Steam account is too new to trade (Steam blocks the first 15 days). You can retry once the wait is over.",
             "STEAM_UNAVAILABLE": "Steam could not be reached. Please try again in a moment.",
@@ -1708,6 +1711,25 @@
       "inventoryHidden": {
         "seller": "The buyer's inventory is private, so we will not be able to verify the delivery automatically — the buyer will have to confirm they received it.",
         "buyer": "Your Steam inventory is private, so we cannot verify the delivery automatically. When the item arrives, press “I received it” — otherwise the transaction will expire."
+      },
+      "buyerTradeUrlInvalid": {
+        "title": "Your Steam trade link no longer works",
+        "body": "Steam rejected the trade link you gave for this transaction — you probably regenerated it. Save your new trade link below; until you do, delivery checks and the seller's payout wait.",
+        "label": "New Steam trade link",
+        "whereToFind": "You can find it under \"Third-Party Sites\" in your Steam privacy settings:",
+        "whereToFindLink": "Open Steam trade settings",
+        "save": "Save trade link",
+        "saving": "Saving...",
+        "errors": {
+          "INVALID_TRADE_URL": "This is not a valid Steam trade link of your own account. Copy it again from Steam.",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "Steam Mobile Authenticator must be active on your account to receive the item.",
+          "STEAM_UNAVAILABLE": "Steam could not be reached to check the link. Please try again shortly.",
+          "INVALID_STATE_TRANSITION": "This transaction no longer accepts a new trade link.",
+          "TRANSACTION_ON_HOLD": "This transaction is on hold, so the trade link cannot be changed now.",
+          "TRANSACTION_ROWVERSION_MISMATCH": "The transaction was updated in the meantime. Please try again.",
+          "NOT_A_PARTY": "Only the buyer can change this trade link.",
+          "generic": "Could not save the trade link. Please try again."
+        }
       },
       "cancelErrors": {
         "generic": "Could not cancel the transaction. Please try again.",

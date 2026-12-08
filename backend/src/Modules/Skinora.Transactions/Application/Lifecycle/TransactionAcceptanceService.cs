@@ -608,7 +608,7 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
     /// attacker-supplied partner — the parser allows up to 20 digits there, and
     /// an addition could wrap around <see cref="ulong"/> into a false match.
     /// </summary>
-    private static bool IsOwnedByBuyer(string partner, string buyerSteamId64)
+    internal static bool IsOwnedByBuyer(string partner, string buyerSteamId64)
     {
         if (!ulong.TryParse(partner, System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out var partnerId32))

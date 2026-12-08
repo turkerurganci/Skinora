@@ -280,7 +280,7 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 await _db.SaveChangesAsync(cancellationToken);
                 return Failure(ConfirmReadyStatus.BuyerTradeUrlInvalid,
                     TransactionErrorCodes.BuyerTradeUrlInvalid,
-                    "Steam rejected the buyer's trade link; the buyer has been asked for the new one (07 §7.6b).");
+                    "Steam rejected the buyer's trade link; the buyer has been asked for the new one (07 §7.6c).");
             case PartnerTraceReadOutcome.Unreadable:
                 return Failure(ConfirmReadyStatus.SteamUnavailable,
                     TransactionErrorCodes.SteamUnavailable,

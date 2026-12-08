@@ -1423,6 +1423,7 @@
         "MOBILE_AUTHENTICATOR_REQUIRED": "Hesabınızda Steam Mobile Authenticator aktif olmalıdır.",
         "ACCOUNT_FLAGGED": "Hesabınız inceleme altında. Yeni işlem başlatılamaz.",
         "ITEM_NOT_TRADEABLE": "Seçtiğiniz item takas edilemez. Lütfen başka bir item seçin.",
+        "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir item seçin.",
         "ITEM_NOT_IN_INVENTORY": "Seçtiğiniz item envanterinizde bulunamadı. Envanteri yenileyip tekrar deneyin.",
         "ITEM_ALREADY_LISTED": "Bu item için zaten açık bir işleminiz var. O işlemi iptal edin veya başka bir item seçin.",
         "INVENTORY_PRIVATE": "Steam envanteriniz gizli olduğu için kontrol edilemedi. Envanterinizi herkese açık yapıp tekrar deneyin.",
@@ -1652,6 +1653,8 @@
             "INVENTORY_PRIVATE": "Profiliniz gizli olduğu için Steam envanteriniz okunamadı. Envanterinizi herkese açık yapıp tekrar deneyin.",
             "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için item doğrulanamadı. Tekrar denemek bunu değiştirmez — item hâlâ envanterinizdeyse destekle iletişime geçin.",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "Alıcının Steam Mobile Authenticator'ı henüz aktif değil. Alıcı bilgilendirildi — aktif ettiğinde tekrar deneyebilirsiniz.",
+            "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir item ile ilan açın.",
+            "BUYER_TRADE_URL_INVALID": "Alıcının takas bağlantısı geçersiz. Alıcıdan yenisi istendi — alıcı yeni bağlantıyı kaydettiğinde tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_LIMITED": "Alıcının Steam hesabı kısıtlı; Steam bu hesaba takas gönderilmesine izin vermiyor. Alıcı bilgilendirildi — kısıt kalktığında tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "Alıcının Steam hesabı takas için henüz çok yeni (Steam ilk 15 gün izin vermiyor). Süre dolduğunda tekrar deneyebilirsiniz.",
             "STEAM_UNAVAILABLE": "Steam'e şu anda ulaşılamadı. Birazdan tekrar deneyin.",
@@ -1708,6 +1711,25 @@
       "inventoryHidden": {
         "seller": "Alıcının envanteri gizli olduğu için teslimatı otomatik doğrulayamayacağız — alıcının “Teslim Aldım” onayı gerekecek.",
         "buyer": "Steam envanteriniz gizli olduğu için teslimatı otomatik doğrulayamıyoruz. Item elinize geçtiğinde “Teslim Aldım” butonuna basmanız gerekiyor — aksi hâlde işlemin süresi dolar."
+      },
+      "buyerTradeUrlInvalid": {
+        "title": "Steam takas bağlantınız artık çalışmıyor",
+        "body": "Steam bu işlem için verdiğiniz takas bağlantısını reddetti; büyük olasılıkla bağlantınızı yenilediniz. Yeni takas bağlantınızı aşağıya kaydedin; kaydedene dek teslim denetimi ve satıcının ödemesi bekler.",
+        "label": "Yeni Steam takas bağlantısı",
+        "whereToFind": "Bağlantıyı Steam gizlilik ayarlarınızın altındaki \"Üçüncü Taraf Siteler\" bölümünde bulabilirsiniz:",
+        "whereToFindLink": "Steam takas ayarlarını aç",
+        "save": "Takas bağlantısını kaydet",
+        "saving": "Kaydediliyor...",
+        "errors": {
+          "INVALID_TRADE_URL": "Bu, kendi hesabınıza ait geçerli bir Steam takas bağlantısı değil. Bağlantıyı Steam'den yeniden kopyalayın.",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "Item'ı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı.",
+          "STEAM_UNAVAILABLE": "Bağlantıyı denetlemek için Steam'e ulaşılamadı. Lütfen biraz sonra tekrar deneyin.",
+          "INVALID_STATE_TRANSITION": "Bu işlem artık yeni bir takas bağlantısı kabul etmiyor.",
+          "TRANSACTION_ON_HOLD": "İşlem askıda olduğu için takas bağlantısı şu an değiştirilemez.",
+          "TRANSACTION_ROWVERSION_MISMATCH": "İşlem bu sırada güncellendi. Lütfen tekrar deneyin.",
+          "NOT_A_PARTY": "Bu takas bağlantısını yalnız alıcı değiştirebilir.",
+          "generic": "Takas bağlantısı kaydedilemedi. Lütfen tekrar deneyin."
+        }
       },
       "cancelErrors": {
         "generic": "İşlem iptal edilemedi. Lütfen tekrar deneyin.",

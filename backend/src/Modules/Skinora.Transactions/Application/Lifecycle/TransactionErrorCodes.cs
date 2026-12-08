@@ -82,7 +82,7 @@ public static class TransactionErrorCodes
     /// <summary>
     /// T172g — 422 on confirm-ready: Steam said the buyer's stored trade link is
     /// no longer valid (the buyer regenerated it). The buyer is notified and
-    /// asked for the new link (07 §7.6b); the seller retries afterwards.
+    /// asked for the new link (07 §7.6c); the seller retries afterwards.
     /// </summary>
     public const string BuyerTradeUrlInvalid = "BUYER_TRADE_URL_INVALID";
 

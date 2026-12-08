@@ -77,7 +77,12 @@ public sealed record TransactionDetailDto(
     // T147 — before acceptance: the networks the listing accepts (enum order)
     // and, per network, what the buyer would pay on it. Null once accepted.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AcceptedNetworks = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NetworkQuoteDto>? NetworkQuotes = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NetworkQuoteDto>? NetworkQuotes = null,
+    // T172g (07 §7.5, §7.6c) — when Steam first rejected the buyer's stored
+    // trade link. Buyer's view only, and only in the states where
+    // PUT /transactions/:id/buyer-trade-url accepts a new link; null (field
+    // suppressed) once the buyer saves one.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? BuyerTradeUrlInvalidSince = null);
 
 /// <summary>
 /// One element of <c>networkQuotes</c> (07 §1.3, §7.5 — T147): what the buyer

@@ -86,7 +86,7 @@ public enum NotificationType
     // a mismatch is per network and scope. Appended last (persisted as an int).
     ADMIN_RECONCILIATION_MISMATCH,
 
-    // --- T172g: the buyer's trade link stopped working (07 §7.6b) ---
+    // --- T172g: the buyer's trade link stopped working (07 §7.6c) ---
     // The platform reads the buyer's trade-offer partner inventory with the
     // token in their trade URL; Steam rejected it (the buyer regenerated the
     // link). The buyer is asked to save the new link on the transaction page.

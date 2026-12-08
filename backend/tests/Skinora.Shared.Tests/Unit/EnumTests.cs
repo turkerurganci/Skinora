@@ -305,10 +305,10 @@ public class EnumTests
         Assert.True(Enum.IsDefined(typeof(ReviewStatus), Enum.Parse<ReviewStatus>(valueName)));
     }
 
-    // ── NotificationType (29) ───────────────────────────────────────
+    // ── NotificationType (30) ───────────────────────────────────────
 
     [Fact]
-    public void NotificationType_ShouldHave29Values()
+    public void NotificationType_ShouldHave30Values()
     {
         // 26 after the v3.0 P2P pivot: ITEM_ESCROWED became PAYMENT_WINDOW_OPEN
         // and TRADE_OFFER_SENT_TO_BUYER became DELIVERY_EXPECTED (which also
@@ -323,8 +323,11 @@ public class EnumTests
         // 29 with ADMIN_RECONCILIATION_MISMATCH (T165): the daily ledger
         // reconciliation mismatch reaches the admins' inbox and channels, not
         // only an open admin panel; no admin type fits a per-network event.
+        // 30 with BUYER_TRADE_URL_INVALID (T172g): Steam rejected the buyer's
+        // stored trade link and the buyer is asked to save a new one — no
+        // existing type asks the buyer to act on their trade link.
         var values = Enum.GetValues<NotificationType>();
-        Assert.Equal(29, values.Length);
+        Assert.Equal(30, values.Length);
     }
 
     [Theory]
@@ -357,6 +360,7 @@ public class EnumTests
     [InlineData(nameof(NotificationType.PAYOUT_ISSUE_RESOLVED))]
     [InlineData(nameof(NotificationType.ADMIN_RECONCILIATION_MISMATCH))]
     [InlineData(nameof(NotificationType.DELIVERY_DETECTED))]
+    [InlineData(nameof(NotificationType.BUYER_TRADE_URL_INVALID))]
     public void NotificationType_ShouldContainExpectedValue(string valueName)
     {
         Assert.True(Enum.IsDefined(typeof(NotificationType), Enum.Parse<NotificationType>(valueName)));

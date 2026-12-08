@@ -1423,6 +1423,7 @@
         "MOBILE_AUTHENTICATOR_REQUIRED": "您的账户必须启用 Steam Mobile Authenticator。",
         "ACCOUNT_FLAGGED": "您的账户正在审核中。无法发起新交易。",
         "ITEM_NOT_TRADEABLE": "您选择的物品不可交易。请选择其他物品。",
+        "ITEM_NOT_TRACEABLE": "该物品在 Steam 交易保护期间无法追踪，因此无法上架。请选择其他物品。",
         "ITEM_NOT_IN_INVENTORY": "您选择的物品未在库存中找到。请刷新库存后重试。",
         "ITEM_ALREADY_LISTED": "您已有该物品的进行中交易。请先取消该交易，或选择其他物品。",
         "INVENTORY_PRIVATE": "您的 Steam 库存设为私密，因此无法检查。请将其设为公开后重试。",
@@ -1652,6 +1653,8 @@
             "INVENTORY_PRIVATE": "由于您的资料为私密，我们无法读取您的 Steam 库存。请将库存设为公开后重试。",
             "INVENTORY_NOT_FOUND": "Steam 显示此账户没有 CS2 库存，因此无法验证该物品。重试不会改变这一情况——如果物品仍在您的库存中，请联系客服。",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "买家的 Steam Mobile Authenticator 尚未启用。已通知买家——启用后您可以重试。",
+            "ITEM_NOT_TRACEABLE": "该物品在 Steam 交易保护期间无法追踪，因此此交易无法继续。请取消并上架其他物品。",
+            "BUYER_TRADE_URL_INVALID": "买家的交易链接已失效。已要求买家提供新链接——买家保存后您可以重试。",
             "BUYER_STEAM_ACCOUNT_LIMITED": "买家的 Steam 账户受限，Steam 不允许向该账户发送交易。买家已收到通知——限制解除后可再次尝试。",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "买家的 Steam 账户太新，暂时无法交易（Steam 限制最初 15 天）。等待期结束后可再次尝试。",
             "STEAM_UNAVAILABLE": "无法连接 Steam。请稍后重试。",
@@ -1708,6 +1711,25 @@
       "inventoryHidden": {
         "seller": "买家的库存为私密，我们无法自动验证交付——需要买家确认已收到物品。",
         "buyer": "您的 Steam 库存为私密，我们无法自动验证交付。物品到账后请点击“我已收到”——否则该交易将过期。"
+      },
+      "buyerTradeUrlInvalid": {
+        "title": "您的 Steam 交易链接已失效",
+        "body": "Steam 拒绝了您为此交易提供的交易链接——您可能已重新生成该链接。请在下方保存新的交易链接；在此之前，交付验证和卖家付款将保持等待。",
+        "label": "新的 Steam 交易链接",
+        "whereToFind": "你可以在 Steam 隐私设置中的“第三方网站”部分找到它：",
+        "whereToFindLink": "打开 Steam 交易设置",
+        "save": "保存交易链接",
+        "saving": "正在保存...",
+        "errors": {
+          "INVALID_TRADE_URL": "这不是您本人账户的有效 Steam 交易链接。请从 Steam 重新复制。",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "您的账户必须启用 Steam Mobile Authenticator 才能接收物品。",
+          "STEAM_UNAVAILABLE": "无法连接 Steam 来检查该链接。请稍后重试。",
+          "INVALID_STATE_TRANSITION": "此交易已不再接受新的交易链接。",
+          "TRANSACTION_ON_HOLD": "此交易已被暂停，目前无法更改交易链接。",
+          "TRANSACTION_ROWVERSION_MISMATCH": "交易在此期间已更新。请重试。",
+          "NOT_A_PARTY": "只有买家可以更改此交易链接。",
+          "generic": "无法保存交易链接。请重试。"
+        }
       },
       "cancelErrors": {
         "generic": "无法取消交易。请重试。",

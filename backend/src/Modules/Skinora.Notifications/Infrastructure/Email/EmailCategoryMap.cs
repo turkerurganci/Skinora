@@ -40,6 +40,9 @@ public static class EmailCategoryMap
             // the poll observed: a step in their own trade, next to
             // DELIVERY_EXPECTED on the seller's side.
             [NotificationType.DELIVERY_DETECTED] = EmailCategory.Transaction,
+            // T172g — the buyer's trade link stopped working; delivery and
+            // payout of their own trade wait for the new link.
+            [NotificationType.BUYER_TRADE_URL_INVALID] = EmailCategory.Transaction,
 
             // --- Timeout warnings (08 §4.2 — "Timeout uyarıları") ---
             [NotificationType.TIMEOUT_WARNING] = EmailCategory.Timeout,

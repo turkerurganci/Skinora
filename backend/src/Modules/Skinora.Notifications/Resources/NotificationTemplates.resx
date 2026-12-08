@@ -186,4 +186,10 @@
   <data name="ADMIN_RECONCILIATION_MISMATCH_Body" xml:space="preserve">
     <value>Daily reconciliation found {MismatchCount} ledger / chain mismatch(es) on {Network}. Check the RECONCILIATION_MISMATCH audit records before approving payouts.</value>
   </data>
+  <data name="BUYER_TRADE_URL_INVALID_Title" xml:space="preserve">
+    <value>Your Steam trade link no longer works</value>
+  </data>
+  <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
+    <value>Steam rejected the trade link saved for {ItemName} — you probably regenerated it. Save your new trade link on the transaction page; until you do, delivery and payout wait.</value>
+  </data>
 </root>

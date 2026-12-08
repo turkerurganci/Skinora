@@ -1423,6 +1423,7 @@
         "MOBILE_AUTHENTICATOR_REQUIRED": "Steam Mobile Authenticator debe estar activo en tu cuenta.",
         "ACCOUNT_FLAGGED": "Tu cuenta está en revisión. No puedes iniciar nuevas transacciones.",
         "ITEM_NOT_TRADEABLE": "El artículo seleccionado no es intercambiable. Elige otro.",
+        "ITEM_NOT_TRACEABLE": "Este artículo no se puede rastrear durante la protección de intercambio de Steam, así que no se puede publicar. Elige otro.",
         "ITEM_NOT_IN_INVENTORY": "El artículo seleccionado no se encontró en tu inventario. Actualiza el inventario e inténtalo de nuevo.",
         "ITEM_ALREADY_LISTED": "Ya tienes una transacción abierta para este artículo. Cancélala o elige otro artículo.",
         "INVENTORY_PRIVATE": "Tu inventario de Steam es privado, así que no se pudo comprobar. Hazlo público e inténtalo de nuevo.",
@@ -1652,6 +1653,8 @@
             "INVENTORY_PRIVATE": "No pudimos leer tu inventario de Steam porque tu perfil es privado. Hazlo público e inténtalo de nuevo.",
             "INVENTORY_NOT_FOUND": "Steam indica que esta cuenta no tiene inventario de CS2, así que no se pudo verificar el objeto. Reintentar no cambiará esto: si el objeto sigue en tu inventario, contacta con soporte.",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "El Mobile Authenticator de Steam del comprador aún no está activo. Ya se le notificó: podrás intentarlo de nuevo cuando lo active.",
+            "ITEM_NOT_TRACEABLE": "Este artículo no se puede rastrear durante la protección de intercambio de Steam, así que la transacción no puede continuar. Cancélala y publica otro artículo.",
+            "BUYER_TRADE_URL_INVALID": "El enlace de intercambio del comprador ya no es válido. Se le pidió uno nuevo: podrás intentarlo de nuevo cuando lo guarde.",
             "BUYER_STEAM_ACCOUNT_LIMITED": "La cuenta de Steam del comprador está limitada, por lo que Steam no permite que le llegue un intercambio. El comprador ha sido informado; puedes reintentar cuando se levante la restricción.",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "La cuenta de Steam del comprador es demasiado nueva para intercambiar (Steam bloquea los primeros 15 días). Puedes reintentar cuando termine la espera.",
             "STEAM_UNAVAILABLE": "No se pudo contactar con Steam. Inténtalo de nuevo en un momento.",
@@ -1708,6 +1711,25 @@
       "inventoryHidden": {
         "seller": "El inventario del comprador es privado, así que no podremos verificar la entrega automáticamente: el comprador tendrá que confirmar que lo recibió.",
         "buyer": "Tu inventario de Steam es privado, así que no podemos verificar la entrega automáticamente. Cuando llegue el artículo, pulsa “Lo he recibido”: de lo contrario, la transacción caducará."
+      },
+      "buyerTradeUrlInvalid": {
+        "title": "Tu enlace de intercambio de Steam ya no funciona",
+        "body": "Steam rechazó el enlace de intercambio que diste para esta transacción; probablemente lo regeneraste. Guarda tu nuevo enlace abajo; hasta entonces, la verificación de la entrega y el pago al vendedor quedan en espera.",
+        "label": "Nuevo enlace de intercambio de Steam",
+        "whereToFind": "Puedes encontrarlo en \"Sitios de terceros\" dentro de tu configuración de privacidad de Steam:",
+        "whereToFindLink": "Abrir la configuración de intercambio de Steam",
+        "save": "Guardar enlace de intercambio",
+        "saving": "Guardando...",
+        "errors": {
+          "INVALID_TRADE_URL": "No es un enlace de intercambio de Steam válido de tu propia cuenta. Cópialo de nuevo desde Steam.",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "Tu cuenta debe tener activo el Mobile Authenticator de Steam para recibir el artículo.",
+          "STEAM_UNAVAILABLE": "No se pudo contactar con Steam para comprobar el enlace. Inténtalo de nuevo en breve.",
+          "INVALID_STATE_TRANSITION": "Esta transacción ya no acepta un nuevo enlace de intercambio.",
+          "TRANSACTION_ON_HOLD": "La transacción está en espera, así que ahora no se puede cambiar el enlace.",
+          "TRANSACTION_ROWVERSION_MISMATCH": "La transacción se actualizó mientras tanto. Inténtalo de nuevo.",
+          "NOT_A_PARTY": "Solo el comprador puede cambiar este enlace de intercambio.",
+          "generic": "No se pudo guardar el enlace de intercambio. Inténtalo de nuevo."
+        }
       },
       "cancelErrors": {
         "generic": "No se pudo cancelar la transacción. Inténtalo de nuevo.",

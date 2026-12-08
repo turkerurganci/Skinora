@@ -17,6 +17,7 @@ import {
   type PanelRow,
 } from "./helpers";
 import { AcceptForm } from "./AcceptForm";
+import { BuyerTradeUrlNotice } from "./BuyerTradeUrlNotice";
 import { ConfirmReadyButton } from "./ConfirmReadyButton";
 import { ConfirmReceiptButton } from "./ConfirmReceiptButton";
 import { DisputeModal } from "./DisputeModal";
@@ -217,6 +218,17 @@ export function StateActionPanel({
             />
           )}
         </div>
+      )}
+
+      {/* T172g (07 §7.6c) — Steam rejected the buyer's trade link; delivery
+          and payout wait for a new one. Above the primary action because it
+          blocks whatever that action is waiting for. */}
+      {role === "buyer" && detail.buyerTradeUrlInvalidSince && (
+        <BuyerTradeUrlNotice
+          transactionId={detail.id}
+          isSuspended={isSuspended}
+          onSaved={onRefetch}
+        />
       )}
 
       <PrimaryActionPanel

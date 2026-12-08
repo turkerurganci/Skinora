@@ -365,7 +365,8 @@ public sealed class TransactionDetailService : ITransactionDetailService
                 ? null
                 : MoneyFormat.Display(transaction.NetworkFeeAmount ?? 0m),
             AcceptedNetworks: acceptedNetworks,
-            NetworkQuotes: networkQuotes);
+            NetworkQuotes: networkQuotes,
+            BuyerTradeUrlInvalidSince: BuildBuyerTradeUrlInvalidSince(transaction, role));
 
         return new TransactionDetailOutcome(
             TransactionDetailStatus.Found,
@@ -791,6 +792,19 @@ public sealed class TransactionDetailService : ITransactionDetailService
     /// </remarks>
     private static bool HasReachedPaymentWindow(Transaction transaction) =>
         transaction.SellerReadyConfirmedAt.HasValue;
+
+    /// <summary>
+    /// T172g (07 §7.6c) — the invalid-link stamp, for the buyer only and only
+    /// where the buyer can act on it (the states the update endpoint accepts):
+    /// the page shows the warning together with the form, and a warning without
+    /// a working form would be a dead end.
+    /// </summary>
+    private static DateTime? BuildBuyerTradeUrlInvalidSince(Transaction transaction, string? role)
+    {
+        if (role != "buyer" || transaction.IsOnHold) return null;
+        if (!BuyerTradeUrlUpdateService.IsUpdatableState(transaction.Status)) return null;
+        return transaction.BuyerTradeUrlInvalidSince;
+    }
 
     /// <summary>
     /// T135 — the 07 §7.5 <c>buyerInventoryVisible</c> flag: whether the
