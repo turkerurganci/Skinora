@@ -91,6 +91,8 @@ public sealed class NotificationAlertingProvisioningTests
         "db-data-size-warning",
         "db-data-size-critical",
         "db-monitor-probe-failing",
+        "steam-platform-session-down",
+        "steam-platform-token-expiring",
     ];
 
     [Fact]

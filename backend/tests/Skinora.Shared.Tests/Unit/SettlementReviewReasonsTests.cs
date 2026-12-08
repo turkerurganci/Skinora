@@ -31,6 +31,11 @@ public class SettlementReviewReasonsTests
     [InlineData(NoReference, 0)]
     [InlineData(Ambiguous, 1)]
     [InlineData(Reversal, 2)]
+    [InlineData(SettlementReviewReasons.UntraceableItem, 0)]
+    [InlineData(SettlementReviewReasons.TraceAlreadyHeld, 0)]
+    [InlineData(SettlementReviewReasons.TraceAmbiguous, 1)]
+    [InlineData(SettlementReviewReasons.ProtectionOverdue, 0)]
+    [InlineData(SettlementReviewReasons.DeliveryBuyerUnreadable, 0)]
     public void Strength_RanksTheReasonCodes(string reason, int expected)
     {
         Assert.Equal(expected, SettlementReviewReasons.Strength(reason));
@@ -65,7 +70,7 @@ public class SettlementReviewReasonsTests
             .Select(f => (Name: f.Name, Value: (string)f.GetRawConstantValue()!))
             .ToList();
 
-        Assert.Equal(4, codes.Count);
+        Assert.Equal(9, codes.Count);
 
         var unranked = codes
             .Where(c => SettlementReviewReasons.Strength(c.Value) < 0)
@@ -87,6 +92,11 @@ public class SettlementReviewReasonsTests
     [InlineData(NoReference)]
     [InlineData(Ambiguous)]
     [InlineData(Reversal)]
+    [InlineData(SettlementReviewReasons.UntraceableItem)]
+    [InlineData(SettlementReviewReasons.TraceAlreadyHeld)]
+    [InlineData(SettlementReviewReasons.TraceAmbiguous)]
+    [InlineData(SettlementReviewReasons.ProtectionOverdue)]
+    [InlineData(SettlementReviewReasons.DeliveryBuyerUnreadable)]
     public void ObservedDeparture_AndStrength_DrawTheSameLine(string reason)
     {
         Assert.Equal(

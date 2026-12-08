@@ -7,10 +7,10 @@ public class EnumTests
     // ── DeliveryEvidence (4, [Flags]) — 06 §2.24 ────────────────────
 
     [Fact]
-    public void DeliveryEvidence_ShouldHave4Values()
+    public void DeliveryEvidence_ShouldHave5Values()
     {
         var values = Enum.GetValues<DeliveryEvidence>();
-        Assert.Equal(4, values.Length);
+        Assert.Equal(5, values.Length);
     }
 
     [Theory]
@@ -18,6 +18,7 @@ public class EnumTests
     [InlineData(nameof(DeliveryEvidence.BUYER_CONFIRMED), 1)]
     [InlineData(nameof(DeliveryEvidence.INVENTORY_DELTA), 2)]
     [InlineData(nameof(DeliveryEvidence.SELLER_ASSET_GONE), 4)]
+    [InlineData(nameof(DeliveryEvidence.BUYER_TRACE_SEEN), 8)]
     public void DeliveryEvidence_ShouldPinBitValue(string valueName, int expectedBit)
     {
         // The bits are persisted as an int (TransactionConfiguration uses
