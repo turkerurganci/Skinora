@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-09 — T172g: §C ayarlar, §H.5 teklif listesi gözlemi, §I.6 mutabakat iz kararı ve yeni inceleme nedenleri. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-09 — T172h: §Q.2 Windows'ta host yolu birinci, Steam Guard onay/kod; §K.4 aralık betiğinde GO ve satır sayısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1119,6 +1119,36 @@ sa_sqlcmd -b -I -d Skinora -v SteamId="<steamid64>" -i /dev/stdin < scripts/boot
 - **BOM:** `dotnet ef migrations script` dosyayı UTF-8 **BOM**'la yazar; `sqlcmd -i /dev/stdin` (stdin'den okuma) BOM'u tanımaz ve ilk satırda `Incorrect syntax near ''` ile durur. Dosyayı `docker compose cp` ile container'a kopyalayıp `-i <dosya>` ile okutmak BOM'u doğru işler. (`01-super-admin.sql` BOM'suzdur; stdin yolu onun için çalışır.)
 - **`QUOTED_IDENTIFIER`:** `sqlcmd` bu ayarı varsayılan olarak **kapalı** açar; filtreli indeksler `CREATE INDEX failed because the following SET options have incorrect settings: 'QUOTED_IDENTIFIER'` ile reddedilir. `-I` bayrağı zorunludur. Betik idempotenttir — yarıda kalırsa düzeltilip yeniden koşulur (her migration kendi transaction'ında).
 
+**Güncelleme — çalışan deneme yayınına yeni migration'lar (T172h; 2026-12-09 T172g kurulumunda ölçüldü).** Kurulu bir veritabanına yalnız yeni migration'lar **aralık betiğiyle** uygulanır (önce §N yedeği, yığın durdurulmuşken imajlar derlenir — Docker VM belleği):
+
+```bash
+# a) Son uygulanan migration (aralığın başı)
+sa_sqlcmd -h -1 -d Skinora -Q "SET NOCOUNT ON; SELECT TOP 1 MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC"
+# b) Aralık betiği: <önceki> = (a)'nın adı, <sonraki> = repodaki son migration
+(cd backend && dotnet ef migrations script <önceki> <sonraki> \
+   --project src/Skinora.Shared/Skinora.Shared.csproj \
+   --startup-project src/Skinora.API/Skinora.API.csproj \
+   --context AppDbContext -o "${TMPDIR:-/tmp}/trial-update.sql")
+```
+
+- **Tuzak — tek batch, Msg 207:** EF aralık betiği (`migrations script <önceki> <sonraki>`) ifadeleri **`GO`'suz tek batch** olarak üretir. SQL Server batch'i bütünüyle derler: aynı migration'da önce eklenen bir kolona bakan ifade (ör. yeni kolon üzerinde `CHECK` kısıtı) derleme anında `Msg 207, Invalid column name` verir ve **bütün batch düşer — hiçbir şey uygulanmaz** (T172f → T172g, 2026-12-09).
+- **Uygulamadan önce dosyayı düzeltin:** kolon ekleyen her `ALTER TABLE … ADD …;` ifadesinden **sonra** ayrı bir satıra `GO` yazın. `GO` batch'i böler, transaction'ı bölmez: betiğin `BEGIN TRANSACTION;` … `COMMIT;` aralığı **tek transaction** olarak kalır. `sqlcmd -b` zorunludur — bir batch hata verirse sqlcmd durur, bağlantı kapanır ve açık transaction geri alınır (sonraki batch'ler kısmi şemayla çalışmaz).
+- **`COMMIT;`'ten önce beklenen satır sayısı kontrolü** (betikte birden çok `COMMIT;` varsa her birinden önce): veri değiştiren her `UPDATE`/`INSERT`'in hemen arkasına (aynı batch'te) önizlemede sayılan değerle `IF @@ROWCOUNT <> <beklenen> BEGIN ROLLBACK TRANSACTION; THROW 50001, 'satır sayısı tutmadı', 1; END` ve `COMMIT;`'in hemen önüne migration geçmişi kontrolü:
+
+```sql
+IF (SELECT COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N'<göç-1>', N'<göç-2>')) <> <beklenen>
+BEGIN ROLLBACK TRANSACTION; THROW 50002, 'migration geçmişi sayısı tutmadı', 1; END;
+COMMIT;
+```
+
+```bash
+# c) Önizleme (yazmayan): etkilenecek satırları sayan SELECT'ler — beklenen değerler buradan alınır
+# d) Uygulama — dosya container'a kopyalanır (BOM tuzağı yukarıda), -b -I zorunlu
+MSYS_NO_PATHCONV=1 $TRIAL cp "${TMPDIR:-/tmp}/trial-update.sql" skinora-db:/tmp/update.sql
+sa_sqlcmd -b -I -d Skinora -i /tmp/update.sql
+# e) Doğrula: (a) artık <sonraki>'yi verir; migration sayısı repodaki dosya sayısına eşit
+```
+
 ### K.5 Tünel, alan adı ve HTTPS (T162)
 
 **Durum (2026-10-24):** alan adı **`getskinora.com`** (Cloudflare'de; `skinora.com` alınamadı — marka Skinora kalır, yalnız dağıtım adresi değişti). Tünel `skinora-trial` Cloudflare'de hazır; public hostname `getskinora.com` → **`http://skinora-reverse-proxy:80`** (DNS CNAME tünele). Token `secrets/trial/cloudflare_tunnel_token.txt`'de. Önünde **Cloudflare Access** var (§K.5.2) — tünel açıkken bile dışarıdan gelen herkes önce giriş ekranına düşer.
@@ -2183,7 +2213,7 @@ Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING`/`never-attempted` satır y
 
 ### Q.1 Hesap gereksinimleri
 
-- **Yeni, ücretsiz, takasla ilgisiz bir hesap yeter** — ölçüldü 2026-12-08 (ölçüm C, `delivery-verification-design/evidence/b32_unrelated_account_C_2026-12-08.md`): hiç harcama yapmamış (5 $ gerekmedi), Steam Guard'sız, A ve B ile arkadaş olmayan yeni hesap, korumadaki eşyanın assetid'ini ve sertifikasını aldı. Teklif **sayfası** Steam Guard istedi, ama okunan **uç** istemedi; servis sayfayı hiç yüklemez.
+- **Yeni, ücretsiz, takasla ilgisiz bir hesap yeter** — ölçüldü 2026-12-08 (ölçüm C, `delivery-verification-design/evidence/b32_unrelated_account_C_2026-12-08.md`): hiç harcama yapmamış (5 $ gerekmedi), Steam Guard'sız, A ve B ile arkadaş olmayan yeni hesap, korumadaki eşyanın assetid'ini ve sertifikasını aldı. Teklif **sayfası** Steam Guard istedi, ama okunan **uç** istemedi; servis sayfayı hiç yüklemez, yalnız adresini `Referer` olarak gönderir (T172h — `Referer`'sız istek 401 alır, 08 §2.4.1).
 - Envanteri ve cüzdanı **boş** kalır; hesapla takas, alım, satım yapılmaz; başka bir yerde oturum açılmaz.
 - Parolası sahipte (parola yöneticisi). Parola ve (varsa) mobil doğrulayıcı sırrı **hiçbir yerde saklanmaz** — servis yalnız yenileme belirtecini (refresh token) taşır (T172g sahip kararı K1, 2026-12-08).
 - **Yedek hesap:** aynı koşullarla ikinci bir hesap açılır ve parolası aynı yerde saklanır; birincisi yasaklanır ya da kilitlenirse §Q.5 adımlarıyla ona geçilir.
@@ -2191,20 +2221,29 @@ Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING`/`never-attempted` satır y
 
 ### Q.2 İlk giriş — giriş aracı
 
-Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz), Steam Guard varsa e-posta / doğrulayıcı kodu sorulur ya da Steam uygulamasında onay beklenir. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
+Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz). **Steam Guard (T172h):** Steam'in sunduğu her yol desteklenir — telefondaki Steam uygulamasında onay ve e-postadaki bağlantıyla onay **kod sorulmadan** beklenir; kod da sunuluyorsa (mobil doğrulayıcılı hesap: Steam hem onay hem kod sunar, 2026-12-09 ölçüldü) ekran "uygulamada onaylayın ya da kodu yazın — hangisi önce" der: uygulamada onaylarsanız kod sorusu kendiliğinden kapanır; kodu yazarsanız gönderilir. Kod reddedilirse ve onay hâlâ mümkünse yeniden sorulur; onay zaten geldiyse oturum kaybolmaz. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
+
+**Windows'ta birinci yol host'tur (T172h).** 2026-12-09 deneme yayını kurulumunda konteyner yolu (`docker compose run … platformLogin.js`) PowerShell penceresinde **hiçbir soru göstermedi** (konteyner süreci girdi bekliyordu, ekran boştu); host'ta `npx tsx` ile çalıştı. Host'ta Node 20+ gerekir; belirteç dosyası yine yalnız `--out` dosyasına yazılır.
+
+```powershell
+# Windows (birinci yol) — repo kökünden, PowerShell:
+cd sidecar-steam; npm ci; npx tsx src/tools/platformLogin.ts --out ..\secrets\trial\steam_platform_refresh_token.txt   # deneme yayını
+#                                                         --out ..\secrets\steam_platform_refresh_token.txt          # üretim
+```
 
 ```bash
-# Üretim (dosya secrets/ altında var olmalı — boş olabilir; compose onsuz dizin açar):
+# Linux sunucu — konteyner yolu (Linux sunucuda DOĞRULANMADI; çıktı gelmezse host yoluna geçin):
+# (dosya secrets/ altında var olmalı — boş olabilir; compose onsuz dizin açar)
 docker compose -f docker-compose.yml run --rm --no-deps -v "$PWD/secrets:/out" \
   skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
 # Deneme yayını (§K.4'teki $TRIAL):
 $TRIAL run --rm --no-deps -v "$PWD/secrets/trial:/out" \
   skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
-# Host'ta Node 20 varsa, konteynersiz:
+# Host'ta Node 20+ varsa, konteynersiz:
 (cd sidecar-steam && npm ci && npx tsx src/tools/platformLogin.ts --out ../secrets/steam_platform_refresh_token.txt)
 ```
 
-**Doğrulanmadı:** araç bu görevde hiç çalıştırılmadı (gerçek giriş sahibin işi); Windows'ta Git Bash `-v "$PWD/…"` yolunu dönüştürebilir — PowerShell'de `-v "${PWD}\secrets:/out"` kullanın.
+**Ölçülen:** host yolu Windows'ta çalıştı (2026-12-09, platform hesabı C, mobil onay — o gün geçici bir kopyayla; T172h'den sonra repo aracı aynı yolu destekler). **Doğrulanmadı:** konteyner yolu Linux sunucuda; T172h sürümünün gerçek girişi (yönetici, deneme yayınında).
 
 ### Q.3 Sır dosyası
 
@@ -2222,7 +2261,7 @@ Belirteç ve çerezler hiçbir log satırına, metrik etiketine ya da hata gövd
 
 ### Q.4 Sağlık, metrikler, alarmlar
 
-Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. İki ayrı sayaç vardır:
+Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. 401 `missing required parameter` `Referer`'sız isteğe de gelir; servis `Referer`'ı her isteğe koyduğu için 401 oturumsuz sayılır (T172h, 08 §2.4.1) — `PLATFORM_SESSION_COOKIES_REJECTED` görülürse önce çalışan imajın T172h içerdiğini doğrulayın. İki ayrı sayaç vardır:
 
 - **Yenileme hatası** (`getWebCookies` hata verir): 1 → 2 → 4 → … → 30 dk arayla yeniden denenir; **üst üste 3 hata → `down`** (log `PLATFORM_SESSION_REFRESH_FAILED`).
 - **Steam taze çerezi reddeder** (yenilemeden sonra tekrarlanan istek yine oturumsuz): her çerez takımı bir kez sayılır; sayaç `getWebCookies` başarısıyla **sıfırlanmaz**, yalnız Steam bir sayfayı oturumla kabul edince sıfırlanır. Bir reddedilmeden sonraki yenileme 1 → 2 → 4 → … → 30 dk bekler; bu arada oturumsuz cevap alan okuma yenileme yapmadan `PLATFORM_SESSION_DOWN` döner (okuma başına `getWebCookies` yok). **Üst üste 3 reddedilen takım → `down`** (log `PLATFORM_SESSION_COOKIES_REJECTED`; sağlık `degraded`, `skinora_steam_platform_session_up` 0). `down`'dayken yeni çerez almak oturumu açmaz; bekleme dolunca tek bir okuma deneme olarak gider, Steam sayfayı kabul ederse oturum `up`'a döner (log `PLATFORM_SESSION_ACCEPTED_AGAIN`).
