@@ -130,7 +130,9 @@ export async function seedHappyPath(): Promise<typeof seed> {
   // 1. Table set. Every child with a NO-ACTION TransactionId FK must be purged
   //    before Transactions. TradeOffers and PlatformSteamBots left the model
   //    (T117 dropped them); DeliveryEvidenceCaptures (T125), Disputes and
-  //    SellerPayoutIssues joined it after this batch was written.
+  //    SellerPayoutIssues joined it after this batch was written;
+  //    PartnerInventoryObservations (T172g) too — without it the Transactions
+  //    delete fails and the next test trips PK_Users.
   // 2. Silence. SQL Server resolves object names for an ad-hoc batch at COMPILE
   //    time, so ONE unknown table turns the whole purge into a no-op — no
   //    statement runs at all. That is how the retired-table references survived
@@ -149,6 +151,7 @@ export async function seedHappyPath(): Promise<typeof seed> {
        DELETE FROM FraudFlags WHERE UserId IN (@s,@b);
        DELETE FROM AuditLogs WHERE UserId IN (@s,@b) OR ActorId IN (@s,@b);
        DELETE evc FROM DeliveryEvidenceCaptures evc JOIN Transactions t ON evc.TransactionId=t.Id WHERE t.SellerId=@s;
+       DELETE pio FROM PartnerInventoryObservations pio JOIN Transactions t ON pio.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE d FROM Disputes d JOIN Transactions t ON d.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE spi FROM SellerPayoutIssues spi JOIN Transactions t ON spi.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE bt FROM BlockchainTransactions bt JOIN Transactions t ON bt.TransactionId=t.Id WHERE t.SellerId=@s;
