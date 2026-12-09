@@ -89,6 +89,13 @@ gh run list --branch main --limit 3 --json databaseId,conclusion,status,displayT
 
    **Kanıt zorunluluğu:** Varsayım listesi + her biri için kanıt satırı TXX_REPORT.md'nin "Notlar" bölümüne (veya yeni "Dış Varsayımlar" alt başlığına) yazılır. Retrospektif denetim için zorunlu audit trail.
 
+   **Gerçek uç kuralı (T172g dersi; proje sahibi kararı 2026-12-09):** Task dış bir uca (Steam, zincir düğümü, ödeme/e-posta servisi vb.) istek atan kodu yazıyor ya da değiştiriyorsa:
+   - **Tarayıcı ölçümü ya da belge, kodun kendi isteğinin yerine geçmez.** Bu tür kanıt varsayımı yalnız destekler. T172g'de uç, tarayıcıda Referer'ı tarayıcı kendisi gönderdiği için çalıştı; servisin kendi isteği gerçek Steam'e merge'den sonra gitti ve 401 aldı.
+   - **Merge'den önce kodun kendi isteği bir kez gerçek uca gider.** İstek aynı başlıklarla, aynı oturum/kimlikle ve aynı istemci koduyla atılır; deneme yayını ya da yerel çalıştırma olabilir. Sonuç bir kanıt dosyasına yazılır: zaman, HEAD/imaj, istek biçimi (sır değerleri yazılmadan), cevap kodu ve beklenen veri. Bu dosya TXX_REPORT.md'deki "Gerçek uç" satırına bağlanır.
+   - **Proje sahibinin elini gerektiren adım bu adımda istenir:** giriş, parola, kod, CAPTCHA ya da telefon onayı. Bu adım merge sonrasına bırakılmaz. Sahip o an yoksa task BLOCKED (EXTERNAL_BLOCKER) olarak bekler.
+   - **Uç gerçekten erişilemiyorsa** (ör. yalnız ana ağda var, para harcar) gerekçe ve sahip onayı rapora yazılır; o kriter "? Doğrulanamadı" kalır.
+   - Dış istek atan kod değişmiyorsa raporda açıkça "Gerçek uç: yok" yazılır.
+
 5. **Scope netleştirme:** Proje sahibine şunu sun:
    - Etkilenen modüller / dosyalar
    - Beklenen çıktı / artifact listesi
@@ -147,7 +154,7 @@ gh run list --branch main --limit 3 --json databaseId,conclusion,status,displayT
 
 **Amaç:** T11.1 retrospektifi T15+T16 task chat'lerinin bittiği ama PR açılmadığını, kodlarının F0 Gate Check PR #10'a "bundled" olarak geldiğini ortaya çıkardı. T17-T19 ise T20 branch'ine gömüldü. Yapım chat'inin "bitti" sayılabilmesi için aşağıdaki dört kapı açık olmalı.
 
-Aşağıdakilerin **sekizi de ✓** olmadan task "yapım bitti" sayılmaz ve validate chat'ine geçilmez. Eksik varsa bir önceki adıma dön, tamamla:
+Aşağıdakilerin **dokuzu da ✓** olmadan task "yapım bitti" sayılmaz ve validate chat'ine geçilmez. Eksik varsa bir önceki adıma dön, tamamla:
 
 - [ ] **Branch push edildi mi?** `git push -u origin task/TXX-*` başarılı.
 - [ ] **PR açıldı mı?** `gh pr create --base main --title "TXX: ..." --body "..."` çağrıldı, PR numarası geri geldi.
@@ -161,6 +168,7 @@ Aşağıdakilerin **sekizi de ✓** olmadan task "yapım bitti" sayılmaz ve val
   ```
   Çıktıda **yalnızca mevcut task'ın TXX numarası** görünmeli. Başka bir TXX varsa → **yapım bitti sayılmaz** (bundled-PR ihlali). Yabancı commit'ler `git rebase -i main` ile kaldırılır veya ayrı bir branch'e `cherry-pick` ile taşınır. Not: commit-msg ve pre-push Layer 3 hook'ları aynı kontrolü otomatik yapar; bu manuel check hook yoksa/atlanmışsa son savunmadır.
 - [ ] **Repo memory'de TXX satırı eklendi/güncellendi mi? (drift önleme — F1 Gate Check sonrası eklendi)** [`.claude/memory/MEMORY.md`](../memory/MEMORY.md) "Current Status" bloğunda TXX için 1-2 satır özet (commit hash + PR no + 1-cümle çıktı). Eksikse → **yapım bitti sayılmaz**, önce memory'yi güncelle. PR description'ında "memory: TXX yansıt" notu olmalı; aynı task PR'ına dahil edilebilir, ayrı chore PR'ı da kabul edilebilir. **Neden:** T27 + T28 + F1 Gate Check sonrası repo memory `4775e4e` (T11.3 yansıt)'tan beri güncellenmemişti — auto-memory güncellendi ama repo memory drift'e girdi. Drift gözlenebilir değildi çünkü hiçbir kapı kontrol etmiyordu. validator Adım 0 ve gate-check Adım 12 paralel kontroller eklendi.
+- [ ] **Gerçek uç kanıtı rapora bağlandı mı? (T172g dersi, 2026-12-09)** Dış uca istek atan kod değiştiyse, kodun kendi isteğinin gerçek uca gittiğini gösteren kanıt dosyası TXX_REPORT.md'nin "Gerçek Uç" bölümünde olmalı. Değişmediyse orada "yok" yazmalı (Adım 4). Yönetici düzeninde yapım ajanı gerçek uca ulaşamıyorsa (sahip girişi, deneme yayını) raporda "yöneticide" yazar; yönetici bu isteği doğrulamadan önce yapar ve kanıtı yazar. Kanıt olmadan doğrulama PASS veremez (`validate.md` gerçek uç kapısı).
 
 **Yönetici düzeni istisnası (F8/F9 — INSTRUCTIONS §3.3; proje sahibi kararı 2026-10-23):** Yapım/kapanış/düzeltme alt ajanı olarak çalışıyorsan yukarıdaki iki CI kapısı ("CI run tamamlandı mı?", "CI run sonucu `success` mi?") **sende değil yöneticidedir**: push et, PR'ı aç/güncelle, dönüş metnine HEAD SHA'yı yaz ve **bitir** — CI'ı bekleme, yoklama, arka planda izleme döngüsü kurma. Yönetici dal CI'ını kendisi izler; kırmızıysa kısa talimatla yeni bir düzeltme ajanı açar. Diğer kapılar (push, PR, rapor, izolasyon, memory) aynen sende. **Neden:** F9 ölçümü — yapım/kapanış/düzeltme ajanlarının maliyetinin %12–16'sı CI beklerken geçen turlardı (her tur ajanın bütün geçmişini yeniden okur).
 
