@@ -637,6 +637,19 @@ export function simulateFakeTradeWithProtection(
   return fakePost('/__e2e/steam/trade', { fromSteamId, toSteamId, assetId, protectionDays });
 }
 
+/** T172g — the asset id the RECEIVER holds after a simulated trade (Steam rotates
+ *  it, 06 §8.4). Throws when the trade was refused, so a scenario never carries
+ *  an empty id into {@link expireFakeProtection}. */
+export function newAssetIdOf(trade: ApiResult): string {
+  const id = (trade.body as { newAssetId?: unknown } | null)?.newAssetId;
+  if (!trade.ok || typeof id !== 'string' || id === '') {
+    throw new Error(
+      `simulated trade gave no newAssetId (${trade.status}): ${JSON.stringify(trade.body)}`,
+    );
+  }
+  return id;
+}
+
 /** T172g — the seller reverses the trade: the buyer's PROTECTED copy returns.
  *  `newAssetId` (e.g. the original ItemAssetId) fixes the id on the seller's
  *  side; `sellerContext` 2 (default) or 16 — Steam's real choice is not

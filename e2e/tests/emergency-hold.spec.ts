@@ -6,7 +6,7 @@ import {
   closePool,
   getTransactionHoldState,
   getSettlementState,
-  setPayoutEligibleNow,
+  releaseProtectionAndOpenSettlement,
   pollSettlementVerified,
   backdateDeadline,
   pollCancelledNoticeRecipients,
@@ -56,6 +56,10 @@ import * as api from '../src/api';
  * EMERGENCY_HOLD permission is satisfied by the admin's super_admin claim. All
  * hold reason/note text is fixed test data.
  */
+
+// Longer than one period of the settlement cron (*/5 * * * *) plus a margin, so a
+// tick is guaranteed to fall inside the parked window of scenario 3.
+const HOLD_PARK_WINDOW_MS = 330_000;
 
 const HOLD_REASON = 'E2E emergency-hold scenario — sanctions review (automated).';
 const RELEASE_NOTE = 'E2E hold release — automated note.';
@@ -250,6 +254,8 @@ test('apply hold at ITEM_DELIVERED → cancel rejected (422), resume only → CO
   await api.pollStatus(buyerToken, txId, 'PAYMENT_RECEIVED', { timeoutMs: 90_000 });
   // The seller's trade has to actually happen: the settlement re-read at the end
   // of this test asks whether the buyer still holds the item, and it asks Steam.
+  // T172g — the fake leaves the buyer's copy trade protected for 7 days; the
+  // protection is ended below, once the hold is on.
   const trade = await api.simulateFakeTrade(
     seed.sellerSteamId,
     seed.buyerSteamId,
@@ -268,16 +274,24 @@ test('apply hold at ITEM_DELIVERED → cancel rejected (422), resume only → CO
   expect(held?.isOnHold).toBe(true);
   expect(held?.timeoutFreezeReason).toBe('EMERGENCY_HOLD');
 
-  // Only NOW make the row payout-ELIGIBLE. Ordering matters and the other order
-  // is subtly wrong twice over. Setting the clock first would leave a window —
-  // small, but the settlement cron is a real background job — in which the row
-  // is eligible and NOT yet held, so a sweep could stamp SettlementVerifiedAt
-  // and turn the assertion below into a flake. And leaving the clock alone
-  // entirely would be worse than a flake: the row would sit at ITEM_DELIVERED
-  // for the eight-day window whether or not the hold worked, so "the hold holds
-  // the line" would pass while testing nothing. Held first, then eligible: the
-  // hold is the only thing left that can be stopping it.
-  await setPayoutEligibleNow(txId);
+  // Only NOW make the row payout-ELIGIBLE, and end the trade protection of the
+  // buyer's copy. Ordering matters and the other order is subtly wrong twice
+  // over. Setting the clock first would leave a window — small, but the
+  // settlement cron is a real background job — in which the row is eligible and
+  // NOT yet held, so a sweep could read the buyer and turn the assertion below
+  // into a flake. And leaving the clock alone entirely would be worse than a
+  // flake: the row would sit at ITEM_DELIVERED for the seven-day window whether
+  // or not the hold worked, so "the hold holds the line" would pass while
+  // testing nothing. Held first, then eligible: the hold is the only thing left
+  // that can be stopping it.
+  //
+  // T172g — "the settlement WOULD go through" now needs the item out of Steam's
+  // trade protection too: while the buyer's copy sits in context 16 the job
+  // waits by itself, hold or no hold, and the parked window below would prove
+  // nothing. With the protection ended, the settings seeded at 1 minute and the
+  // clock due, the only thing between this row and two context-2 sightings is
+  // the hold.
+  await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
 
   const heldNotice = await pollNotificationRecipients(
     'EMERGENCY_HOLD_APPLIED',
@@ -291,19 +305,30 @@ test('apply hold at ITEM_DELIVERED → cancel rejected (422), resume only → CO
   // SellerPayoutQueueJob each filter on !IsOnHold. The window is due, so a
   // working hold is the only reason nothing advances.
   //
-  // Calibration, so the next reader does not overclaim it: SettlementVerification
-  // runs on a FIVE-MINUTE cron (SettlementVerificationJob.Cron — a const, not a
-  // knob, and unlike Timeouts__DeadlineScannerIntervalSeconds it is not lowered
-  // for e2e). A ~20s park window therefore rarely contains a sweep, so the null
-  // SettlementVerifiedAt below is CORROBORATION, not the decisive proof — the
-  // decisive assertions are that the projection stays EMERGENCY_HOLD and that
-  // IsOnHold survives. The job-level !IsOnHold filter itself is pinned where it
-  // can be pinned deterministically: SettlementVerificationJobTests
-  // .IneligibleTransactions_AreNotEvenRead("hold"). Widening this window to
-  // clear the cron would add five idle minutes to the leg for a duplicate.
-  await api.assertStatusStable(buyerToken, txId, 'EMERGENCY_HOLD', { durationMs: 18_000 });
+  // Calibration: SettlementVerification runs on a FIVE-MINUTE cron
+  // (SettlementVerificationJob.Cron — a const, not a knob, and unlike
+  // Timeouts__DeadlineScannerIntervalSeconds it is not lowered for e2e), and a
+  // verdict needs TWO ticks. The old ~20s park window rarely contained even one
+  // tick, and since T172g a single tick no longer stamps SettlementVerifiedAt
+  // (the first context-2 sighting only waits), so a null SettlementVerifiedAt
+  // would be near-vacuous. What makes the park decisive is a column the job
+  // writes on EVERY round it runs, the ones that conclude nothing included:
+  // SettlementCheckedAt. The window below is longer than one full cron period,
+  // so a tick is guaranteed to fall inside it; a held row is not even a
+  // candidate (the job filters !IsOnHold), so SettlementCheckedAt and
+  // SettlementUnprotectedFirstSeenAt must both stay null. Without the hold, the
+  // same setup would have stamped both by the end of the window.
+  await api.assertStatusStable(buyerToken, txId, 'EMERGENCY_HOLD', {
+    durationMs: HOLD_PARK_WINDOW_MS,
+    intervalMs: 10_000,
+  });
   const parked = await getSettlementState(txId);
   expect(parked?.status).toBe('ITEM_DELIVERED');
+  expect(parked?.settlementCheckedAt, 'a settlement round read a held transaction').toBeNull();
+  expect(
+    parked?.settlementUnprotectedFirstSeenAt,
+    'a settlement sighting was stamped on a held transaction',
+  ).toBeNull();
   expect(parked?.settlementVerifiedAt, 'settlement ran on a held transaction').toBeNull();
   expect((await getTransactionHoldState(txId))?.isOnHold).toBe(true);
 
