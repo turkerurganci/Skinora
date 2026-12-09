@@ -18,6 +18,8 @@
 | **Takas → `SELLER_PAYOUT` satırı** | **7 gün 1 sa 9 dk 30 sn** | **7 gün 1 sa 9 dk 30 sn** |
 | 8 Satır → yayın | 0 | admin onayı bekler (AD41; insan süresi, ölçülmedi) |
 
+**Doğrulama tur 1 düzeltmelerinden sonra (2026-12-09):** temiz yolda süre **değişmedi** (aynı test yeniden koşuldu, 7 gün 1 sa 9 dk 30 sn). Yalnız anormal okuma görülen işlemde eskalasyon bir okuma (~15 dk) gecikir; araya anormal okuma giren işlemde ödeme, anomaliden sonraki iki temiz bağlam-2 görüşünü (≥ 60 dk) bekler (aşağıda "Doğrulama tur 1 düzeltmeleri").
+
 **Ölçülmeyenler:** Steam'in 7 gün sonrasındaki gün sınırı payı **r** (testte 0; 12–13 Ara ölçümüyle bulunacak — r kadar bileşen 3 uzar, mutabakat bu sürede bağlam 16 okuyup bekler), gerçek sweep süresi, admin onay süresi. Tahmini gerçek toplam: **7 gün + r + ~1 sa 10 dk + sweep** (+ kapı kapalıyken admin onayı). Bugünkü (T172g öncesi) yol: 8 gün + koruma yüzünden pratikte admin'e düşüyordu (S18 `SETTLEMENT_AMBIGUOUS_DEPARTURE`).
 
 > **Devralındı (2026-12-09):** Önceki yapımcı oturumu yeniden başlayınca durdu (5 commit, son 3'ü push edilmemiş; 38 değişmiş + 9 yeni dosya commit edilmemiş). Bu ajan alt iş talimatlarını (A–F) diff'le karşılaştırdı, eksikleri tamamladı, bütün testleri ve bozmaları kendisi koştu. Ayrıntı "Devralınan işten değişenler".
@@ -132,6 +134,40 @@ Not: B9 ve B10'un ilk koşusu betiğin Windows kabuğunda `;` ayırıcısı yüz
 - Yeni Docker secret `steam_platform_refresh_token` (yalnız `skinora-steam-sidecar`); env `STEAM_PLATFORM_REQUESTS_PER_MINUTE` (12), `STEAM_PLATFORM_COOLDOWN_SECONDS` (60).
 - Migration `20261208224523_T172g_TradeProtectionTrace`; ayarlar 84–86 (`settlement.unprotected_second_sighting_minutes` 60, `settlement.trace_read_interval_minutes` 15, `settlement.protection_overdue_hours` 48), 61 `payout_settlement_days` 8→7.
 - Grafana alarmları `steam-platform-session-down`, `steam-platform-token-expiring`.
+
+## Doğrulama tur 1 düzeltmeleri (2026-12-09)
+
+Doğrulama tur 1: ✗ FAIL (HEAD `15f46787`; tek sebep S3-1, Orta). Düzeltilenler:
+
+| # | Bulgu | Ne yapıldı |
+|---|---|---|
+| S3-1 (Orta) | Steam taze çerezleri sürekli reddederse oturum hiç `down` olmuyordu (`getWebCookies` başarısı sayacı sıfırlıyordu) | `PlatformSession`: reddedilen çerez takımları **ayrı** sayılır (her takım bir kez), sayaç yalnız Steam bir sayfayı kabul edince sıfırlanır (`recordPageAccepted`, fetcher çağırır). Reddedilmeden sonraki yenileme 1 → 2 → 4 … 30 dk geri çekilir; bu sürede oturumsuz cevap yenilemesiz `PLATFORM_SESSION_DOWN` (okuma başına `getWebCookies` yok). Üst üste 3 takım → `down`, sağlık `degraded`, `skinora_steam_platform_session_up` 0. `down`'da yeni çerez almak oturumu açmaz; bekleme dolunca tek okuma deneme olarak gider, sayfa kabul edilirse `up`. Gerçek `PartnerInventoryFetcher` + gerçek `PlatformSession` akış testi (`sessionRejectionFlow.test.ts`: her istek giriş yönlendirmesi; 6 okumada 4 `getWebCookies`, 7 istek, `down`, gauge 0; deneme okuması; Steam kabul edince `up`). Yapay sıralı eski test gerçek sırayla yeniden yazıldı. Kod yorumu, DEPLOY_RUNBOOK §Q.4 (+ alarm satırı), 05, 08 §2.4 hata tablosu davranışla aynı |
+| e2e (yönetici) | Seed temizliği `PartnerInventoryObservations`'ı silmiyordu → `Transactions` silinemiyor, sonraki testler `PK_Users` | `e2e/src/db.ts` temizliğine eklendi (Transactions'tan önce). Migration'da Transactions'a FK veren başka yeni tablo yok (tek `CreateTable`; snapshot'ta Transactions'a FK veren 10 tablo, diğerleri zaten listede ya da kullanıcıya göre siliniyor) |
+| B-1 | 16 → 2 geçişi okumanın iki isteği arasına düşerse aynı eşya iki sayılıyordu (ikiz, yapışkan) | `PartnerTraceReadResult.Read`: aynı assetid iki bağlamda → tek eşleşme, bağlam 2. Bütün okuyucular sonucu buradan kurduğu için teslim, mutabakat ve hazır-onay tabanında aynı |
+| B-4 (+B-1 yapışkanlığı) | Tek okuma yapışkan eskalasyon üretebiliyordu | `SettlementTraceDecision.ConfirmAnomaly`: `TwinTrace`, `LeftAfterUnprotected`, `NotWithBuyer` (→ `TRACE_AMBIGUOUS`, `AMBIGUOUS_DEPARTURE`, `REVERSAL_GATED`/geri alma) ancak **art arda iki okumada** eskale olur. İlk anormal okuma `AnomalyUnconfirmed` → `Pending`, `Transactions.SettlementAnomalySeenAt` damgalanır, satıcı tarafı okunmaz. Temiz okuma damgayı siler; okunamayan tur dokunmaz. **Ödeme öne çekilmez:** `Verified` yalnız `Decide`'dan gelir ve anomaliden sonraki ilk temiz bağlam-2 görüşü yeni ilk görüş olur. Sütun T172g migration'ına eklendi (main'de değil; Designer + snapshot elle, `dotnet ef migrations has-pending-model-changes` → değişiklik yok; migration provası geçti). e2e geri alma senaryosunun bekleme bütçesi iki tura çıkarıldı |
+| B-6 | `ItemCertificateDecoder` yorumu "dört iz alanı zorunlu" diyordu | Yorum ve 08 §2.3 kodla aynı: decoder `itemid` ister, iz `paintwear` + `paintseed` ister, `defindex`/`paintindex` yoksa anahtarda `-` |
+| B-5 | Kullanıcı Sözleşmesi mutabakat maddesi "8 gün" diyordu | 4 dilde 7 güne ve takas korumasına uyarlandı (iz, teklif listesi, ≥ 60 dk iki okuma). Gizlilik metni değişmedi. **Sapma:** destek SSS'sindeki "8 gün" cevabı da aynı şekilde düzeltildi (sözleşmeyle çelişmesin diye). `NEXT_PUBLIC_TOS_VERSION` artırılmadı — T173 kriterine bağlı (T168 kararı); `LEGAL_TEXT_DATE` zaten 2026-12-09 |
+| B-2, B-3 | Bilgi | Değişiklik yok; (10) ölçümü bağlam 2'nin teklif listesinde sertifika taşıyıp taşımadığına bakmalı |
+
+**Testler (düzeltmelerden sonra, kendi koşumum):** sidecar-steam vitest 360/360, tsc + eslint temiz · backend tüm Unit-filter (enum değişti) — Transactions 1194, Shared 714, API 338, Notifications 172, Platform 161, Steam 104, Auth 96, Users 49, Realtime 44, Disputes 25, Fraud 19, hepsi geçti · Transactions Integration (LocalDB) 837/837 · API Integration (Migration/Settlement süzgeci, LocalDB) 47/47 · `dotnet format --verify-no-changes`: CRLF dışında bulgu yok (yerel autocrlf) · frontend vitest 488/488, tsc temiz · e2e tsc temiz (koşulmadı — Docker/deneme yığını kuralı).
+
+**Bozma (her biri uygulandı, test koşuldu, geri alındı):**
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| S9 | `getWebCookies` başarısı reddedilme serisini sıfırlar (eski hata) | ✓ 4 kırık (akış testi dahil) |
+| S10 | Reddedilmeden sonra geri çekilme yok (okuma başına yenileme) | ✓ 2 kırık |
+| S11 | `down`'dayken yenileme oturumu `up` yapar | ✓ 1 kırık |
+| S12 | Kabul edilen sayfa seriyi sıfırlamaz | ✓ 2 kırık |
+| S13 | Fetcher `recordPageAccepted` çağırmaz | ✓ 5 kırık |
+| M23 | Aynı assetid iki bağlamda iki eşleşme sayılır | ✓ Transactions 3 + Steam 1 kırık |
+| M24 | İlk anormal okuma beklemeden eskale olur | ✓ 12 kırık |
+| M25 | Temiz okuma anomali sayacını sıfırlamaz | ✓ 5 kırık |
+| M26 | Anomaliden sonra iki görüş sayımı yeniden başlamaz (ödeme öne çekilir) | ✓ 3 kırık |
+| M27 | Okunamayan tur anomali sayacını sıfırlar | ✓ 2 kırık |
+| M28 | Servis `SettlementAnomalySeenAt`'i yazmaz | ✓ 4 kırık |
+
+Sonda `git status` temiz: izlenen dosyalarda bozma kalmadı.
 
 ## Commit & PR
 
