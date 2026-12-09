@@ -1699,7 +1699,7 @@
       "itemDelivered": {
         "seller": {
           "title": "Artículo entregado. Tu pago está programado.",
-          "titleWithDate": "Artículo entregado. Tu pago se enviará el {date}.",
+          "titleWithDate": "Artículo entregado. Tu pago se enviará como pronto el {date}.",
           "explanation": "Steam mantiene los intercambios reversibles durante 7 días. Tu pago se envía cuando esa ventana se cierra y se confirma que el artículo sigue con el comprador.",
           "countdownLabel": "Pago en"
         },

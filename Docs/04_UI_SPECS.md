@@ -1042,12 +1042,12 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 
 | Alan | Satıcı | Alıcı |
 |------|--------|-------|
-| Aksiyon alanı | "Item teslim edildi. Ödemeniz **{tarih}** tarihinde yapılacak." + kısa açıklama | "Item'ınız teslim edildi!" + koruma bilgisi |
+| Aksiyon alanı | "Item teslim edildi. Ödemeniz **en erken {tarih}** tarihinde yapılacak." + kısa açıklama (tarih `PayoutEligibleAt`, tahmindir — aşağıdaki not; T172g doğrulama tur 2, S3) | "Item'ınız teslim edildi!" + koruma bilgisi |
 | Countdown | Mutabakat süresi — gün/saat cinsinden geri sayım | — |
 
 > **Mutabakat süresi gösterimi (v3.0):** Bu durumda işlem en az 7 gün açık kalır (02 §4.5.1; T172g öncesi 8 gün; ödeme tarihi koruma bitişine ve iki görüşe bağlı olduğundan gösterilen tarih tahminidir — kesin an koruma bittiğinde belli olur). Kullanıcı neden beklediğini anlamalı, aksi hâlde "param neden gelmedi?" destek yükü doğar.
 >
-> - **Satıcıya:** "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak." + net ödeme tarihi
+> - **Satıcıya:** "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak." + en erken ödeme tarihi ("en erken" ifadesiyle; kesin tarih gibi yazılmaz)
 > - **Alıcıya:** "Satıcı bu süre içinde trade'i geri alırsa paranız iade edilir." — alıcı için bu bir **güvence** mesajıdır, uyarı değil
 > - Geri sayım gün ve saat cinsinden gösterilir (dakika hassasiyeti gereksiz)
 > - Ödeme öncesi son kontrol başarısız olursa (trade geri alınmışsa) işlem REFUNDED'a geçer; her iki tarafa açıklayıcı bildirim gider

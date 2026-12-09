@@ -1699,7 +1699,7 @@
       "itemDelivered": {
         "seller": {
           "title": "Item teslim edildi. Ödemeniz planlandı.",
-          "titleWithDate": "Item teslim edildi. Ödemeniz {date} tarihinde yapılacak.",
+          "titleWithDate": "Item teslim edildi. Ödemeniz en erken {date} tarihinde yapılacak.",
           "explanation": "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak.",
           "countdownLabel": "Ödemeye kalan"
         },

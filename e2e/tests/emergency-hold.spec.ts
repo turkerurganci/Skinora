@@ -43,7 +43,7 @@ import * as api from '../src/api';
  * COMPLETED was a per-minute payout pipeline and "the hold holds the line" was
  * proven by simply watching it not fire. P2P put the 02 §4.5.1 settlement window
  * in front of that pipeline, so a held transaction would now sit at
- * ITEM_DELIVERED for eight days whether or not the hold worked — the assertion
+ * ITEM_DELIVERED for at least seven days whether or not the hold worked — the assertion
  * would have passed for the wrong reason. The repair is to clear the clock as an
  * excuse: apply the hold, THEN bring the eligibility date forward, so the row is
  * due for payout and the hold is the only thing that can be stopping it. That

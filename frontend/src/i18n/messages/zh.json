@@ -1699,7 +1699,7 @@
       "itemDelivered": {
         "seller": {
           "title": "物品已交付。您的付款已安排。",
-          "titleWithDate": "物品已交付。您的款项将于 {date} 支付。",
+          "titleWithDate": "物品已交付。您的款项最早将于 {date} 支付。",
           "explanation": "Steam 会在 7 天内保持交易可撤销。该期限结束并确认物品仍在买家处后，我们才会向您付款。",
           "countdownLabel": "距付款"
         },

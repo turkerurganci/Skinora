@@ -22,7 +22,7 @@ namespace Skinora.Transactions.Application.Settlement;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why this job exists at all.</b> Waiting eight days protects nothing on its
+/// <b>Why this job exists at all.</b> Waiting out the window protects nothing on its
 /// own; what protects is the re-read at the end of the window. Until this job
 /// stamps <c>SettlementVerifiedAt</c>, the COMPLETED guard refuses to advance
 /// and <see cref="Transfers.SellerPayoutQueueJob"/> queues nothing — so the

@@ -1699,7 +1699,7 @@
       "itemDelivered": {
         "seller": {
           "title": "Item delivered. Your payout is scheduled.",
-          "titleWithDate": "Item delivered. Your payout will be sent on {date}.",
+          "titleWithDate": "Item delivered. Your payout will be sent on {date} at the earliest.",
           "explanation": "Steam keeps trades reversible for 7 days. Your payout is sent once that window closes and the item is confirmed to still be with the buyer.",
           "countdownLabel": "Payout in"
         },
