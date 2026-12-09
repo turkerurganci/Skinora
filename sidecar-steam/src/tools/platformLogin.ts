@@ -120,10 +120,39 @@ async function ask(question: string, hidden = false): Promise<string> {
   return line;
 }
 
+/**
+ * T172h (validation round 1, S4-1) — how long steam-session polls for an
+ * approval before giving up. The library default is 30 s (steam-session 1.9.4
+ * `LoginSession` constructor, `this.loginTimeout = 30000`), counted from the
+ * first poll — which starts right after `startWithCredentials` when an
+ * approval is offered (and right after `startWithQR`). 30 s is too short to
+ * open the Steam app, or to wait for Steam's e-mail and click its link, or to
+ * type a code. 5 minutes covers an e-mail that arrives late; Steam's own limit
+ * on a pending login was not measured — if Steam ends it earlier, the
+ * library emits `error` and the tool says "Login failed" (start again).
+ */
+export const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+
+/**
+ * The login session with {@link LOGIN_TIMEOUT_MS}. Set at construction: the
+ * library refuses (throws) a new `loginTimeout` once polling has started.
+ */
+export function createLoginSession(): LoginSession {
+  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser);
+  session.loginTimeout = LOGIN_TIMEOUT_MS;
+  return session;
+}
+
 function waitForAuthentication(session: LoginSession): Promise<void> {
   return new Promise((resolve, reject) => {
     session.once('authenticated', () => resolve());
-    session.once('timeout', () => reject(new Error('Login timed out — start again.')));
+    session.once('timeout', () =>
+      reject(
+        new Error(
+          `Login timed out (not approved within ${LOGIN_TIMEOUT_MS / 60_000} minutes) — start again.`,
+        ),
+      ),
+    );
     session.once('error', (err: Error) => reject(new Error(`Login failed: ${err.message}`)));
   });
 }
@@ -241,7 +270,7 @@ export async function completeSteamGuard(deps: SteamGuardDeps): Promise<void> {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser);
+  const session = createLoginSession();
   const authenticated = waitForAuthentication(session);
   // Handled below (await / completeSteamGuard); this keeps an early timeout
   // from surfacing as an unhandled rejection while the operator types.

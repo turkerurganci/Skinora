@@ -26,13 +26,13 @@ T172g servisi gerçek Steam'de alıcının teklif listesini okuyamıyordu: her i
 | 1 | Her istek (her sayfa dahil) `Referer: …/tradeoffer/new/?partner=<32 bit>&token=<belirteç>`; sayfa yüklenmez, teklif yok, izin listesi + statik test korunur; belirteç ve Referer log/metrik/hata gövdesinde yok | ✓ | `PlatformHttpClient.test.ts` (Referer tam başlık, URL'ye göre değişir, kurulamazsa gönderilmez), `PartnerInventoryFetcher.test.ts` "Referer on every request" (gerçek istemci: sayfalı bağlam 16 + 401 + yenileme + tekrar + bağlam 2 — dört isteğin dördü), `noOfferSending.test.ts` ve izin listesi testleri değişmeden yeşil, `partnerInventoryRoute.test.ts` T172h sızıntı testi (gerçek fetcher + gerçek istemci; 401×2, 429, arkadaş metni, 502, ağ hatası, READ — log, metrik etiketleri, gövdelerde belirteç / `tradeoffer/new/?` / 32 bit no / "Referer" yok) |
 | 2 | 401 bugünkü gibi oturumsuz; dayanak kodda ve 08'de | ✓ | `PartnerInventoryFetcher.isSessionless` yorumu; 08 §2.4.1 ve §2.7; test "the measured Referer-less 401 body is read as a lost session" |
 | 3 | Giriş aracı dört onay türü; kod + onay hangisi önce; belirteç yalnız dosyaya, servis kurallarıyla | ✓ | `platformLogin.test.ts` `completeSteamGuard` (11 test: iki onay türü kodsuz, iki kod türü, onay önce → soru kapanır kod gitmez, kod önce, onaydan sonra kod hatası → giriş korunur, reddedilen kod + onay → yeniden sorar, yalnız kod + red → biter ve kodu yazmaz, zaman aşımı → soru kapanır, bilinmeyen tür); `writeTokenFile` değişmedi |
-| 4 | DEPLOY_RUNBOOK §Q.2 host yolu birinci, konteyner "Linux'ta doğrulanmadı"; §K.4 aralık betiği GO + satır sayısı | ✓ | DEPLOY_RUNBOOK §Q.2, §K.4 "Güncelleme" |
+| 4 | DEPLOY_RUNBOOK §Q.2 host yolu birinci, konteyner "Linux'ta doğrulanmadı"; §K.4 aralık betiği GO + satır sayısı | ✓ (tur 1'de ✗: `SET XACT_ABORT ON` eksikti — düzeltildi, aşağıda) | DEPLOY_RUNBOOK §Q.2, §K.4 "Güncelleme" |
 | 5 | Testler: Referer biçimi (64→32, belirteç), her sayfada, Referer'sız 401 oturum kaybı, giriş dört tür, kritik satırlar bozulup yakalanır | ✓ | `tradeOfferReferer.test.ts` (ölçülen çift 76561199053273410 → 1093007682, C 76561198592067949 → 631802221, aralık sınırları), yukarıdakiler, bozma tablosu |
 | 6 | Deneme yayınında A'nın teklif listesi servisle bir kez okunur → `READ`, S18 Tec-9 bağlam 16, iz `v1:d30:p2:w3e0e0211:s666` | yöneticide | Gerçek Steam'e istek bu görevde yasak; kurulumdan sonra yönetici ölçer ve kanıt dosyasına yazar |
 
 ## Test Sonuçları
 
-- `cd sidecar-steam && npx vitest run` → **25 dosya, 399 test geçti** (2026-12-09).
+- `cd sidecar-steam && npx vitest run` → **25 dosya, 404 test geçti** (2026-12-09, tur 1 düzeltmelerinden sonra; ilk yapımda 399).
 - `npm run build` (tsc) temiz; `npm run lint` temiz; değişen 10 dosyada `prettier --check` temiz (tüm depoda `format:check` uyarıları yerel `core.autocrlf` CRLF artığı — CI "1. Lint" LF'te yetkili).
 - Backend / frontend değişmedi.
 
@@ -52,6 +52,27 @@ Betik: her satır `perl -0pi` ile bozuldu, `vitest run src/platform src/api/part
 | M8 | Kod hatasında "zaten onaylandı mı" denetimi kaldırıldı | 1 | "the code fails because the login was approved meanwhile → the login is kept" |
 | M9 | `DeviceConfirmation` yok sayıldı | 2 | "approval only (4)", "code + approval … approval first" |
 | M10 | Hesap no alt sınırı (`<= 0n`) kaldırıldı | 5 | "no account id for the base itself", aralık dışı istemci/rota testleri |
+
+## Doğrulama tur 1 düzeltmeleri
+
+Doğrulama tur 1 (HEAD `6ebab883`) FAIL verdi; düzeltilen bulgular:
+
+| Bulgu | Düzeltme | Kanıt |
+|---|---|---|
+| **S1-1** — §K.4 "tek transaction korunur" diyordu, `SET XACT_ABORT ON` yoktu | Uygulama adımı (d) artık iki satırlık bir sarmalayıcı koşar: `SET XACT_ABORT ON;` + `:r /tmp/update.sql` (T172g kurulumunda kullanılan yöntem). "Tek transaction" cümlesi XACT_ABORT'a bağlandı; "`XACT_ABORT` olmadan `-b` yetmez" tuzağı ve satır sayısı kontrollerinin hata veren ifadeyi yakalamadığı yazıldı | LocalDB, `sqlcmd -b -I`, doğrulayıcının deneyi yeniden koşuldu (BOM'lu betikle): sarmalayıcısız → PK ihlali, çıkış 1, ama `col_B_exists=1`, `hist_rows=1` (yarım migration "uygulandı"); sarmalayıcıyla → çıkış 1, `0/0`, açık transaction 0; hatasız betik sarmalayıcıyla → çıkış 0, `1/1` (normal COMMIT). `:r` BOM'lu dosyayı doğru okudu |
+| **S4-1** — giriş aracının onay süresi steam-session varsayılanı 30 sn | `LOGIN_TIMEOUT_MS = 5 dk`; oturum `createLoginSession()` ile kurulur ve süre kurulurken (ilk yoklamadan önce — kütüphane sonradan ayarı reddeder) atanır. Gerekçe: e-posta gecikmesi + bağlantıya tıklama / uygulamayı açma / kod yazma. Zaman aşımı mesajı süreyi söyler. DEPLOY_RUNBOOK §Q.2'ye süre ve Steam'in kendi sınırının ölçülmediği yazıldı | Testler: değer 300 000 ms; gerçek `LoginSession` (1.9.4, Steam işleyicisi sahte, sahte saat) 60 sn'de hâlâ yokluyor, 4 dk 50 sn'de `timeout` yok, 5 dk'da bir kez `timeout`; statik: araç oturumu yalnız `createLoginSession` ile kurar |
+| **S4-2** — kod + onay sunulurken stdin kapanırsa "onayı bekle" dalı testsizdi (M16 yakalanmadı) | İki test: kod + onay, stdin kapanır → araç bitmez, "waiting for the approval" yazar, onay gelince başarılı, kod gönderilmez; yalnız kod, stdin kapanır → "No Steam Guard code entered" | Bozma tablosu aşağıda |
+
+**Bozma (tur 1 düzeltmeleri; yedekle boz → `vitest run src/tools` → geri yaz, sonda dosya yedekle aynı):**
+
+| # | Bozulan satır | Kırmızı test | Yakalayan |
+|---|---|---|---|
+| M16 | `if (approval === null) throw …` → koşulsuz `throw` | 1 | "code + approval: stdin closes (no code) → waits for the approval" |
+| M17 | `session.loginTimeout = LOGIN_TIMEOUT_MS;` kaldırıldı | 2 | "is 5 minutes…", "a pending approval still polls after … 30 s" |
+| M18 | `main` oturumu `new LoginSession(…)` ile doğrudan kurar | 1 | "the tool builds its session only through createLoginSession (static)" |
+| M19 | `LOGIN_TIMEOUT_MS` 30 sn | 2 | "is 5 minutes…", "a pending approval still polls…" |
+
+Kalan bulgular: **S3-1** (kriter 6 kanıt dosyası) ve **S4-3** (dal CI'ı) yöneticide.
 
 ## Altyapı Değişiklikleri
 
@@ -75,7 +96,7 @@ Yok (yeni paket yok, compose/secret değişmedi). Yeni dosyalar: `sidecar-steam/
 - **(6) yöneticide:** gerçek Steam okuması deneme yayınına kurulumdan sonra; uyuşmazsa görev kapanmaz.
 - Giriş aracının T172h sürümü gerçek Steam'de çalıştırılmadı (yasak); aynı yolu yapan geçici kopya 2026-12-09'da host'ta çalışmıştı. Konteyner yolu Linux sunucuda doğrulanmadı.
 - Steam'in redirect / 403 / 2xx HTML oturumsuz biçimleri hâlâ ölçülmedi (T172g plan §10 madde 5); 401 gövdesi artık ölçülü.
-- §K.4 güncelleme adımları belgelendi, bu görevde koşulmadı (DB yok).
+- §K.4 güncelleme adımları deneme yayınında koşulmadı; `XACT_ABORT` sarmalayıcısının davranışı LocalDB'de ölçüldü (aşağıda). Container'daki sqlcmd (mssql-tools18) ile aynı sarmalayıcı T172g kurulumunda kullanıldı.
 
 ## Notlar
 

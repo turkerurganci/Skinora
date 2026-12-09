@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-09 — T172h: §Q.2 Windows'ta host yolu birinci, Steam Guard onay/kod; §K.4 aralık betiğinde GO ve satır sayısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-09 — T172h: §Q.2 Windows'ta host yolu birinci, Steam Guard onay/kod; §K.4 aralık betiğinde GO, satır sayısı ve `SET XACT_ABORT ON` sarmalayıcısı; §Q.2 onay süresi 5 dk. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1132,8 +1132,9 @@ sa_sqlcmd -h -1 -d Skinora -Q "SET NOCOUNT ON; SELECT TOP 1 MigrationId FROM __E
 ```
 
 - **Tuzak — tek batch, Msg 207:** EF aralık betiği (`migrations script <önceki> <sonraki>`) ifadeleri **`GO`'suz tek batch** olarak üretir. SQL Server batch'i bütünüyle derler: aynı migration'da önce eklenen bir kolona bakan ifade (ör. yeni kolon üzerinde `CHECK` kısıtı) derleme anında `Msg 207, Invalid column name` verir ve **bütün batch düşer — hiçbir şey uygulanmaz** (T172f → T172g, 2026-12-09).
-- **Uygulamadan önce dosyayı düzeltin:** kolon ekleyen her `ALTER TABLE … ADD …;` ifadesinden **sonra** ayrı bir satıra `GO` yazın. `GO` batch'i böler, transaction'ı bölmez: betiğin `BEGIN TRANSACTION;` … `COMMIT;` aralığı **tek transaction** olarak kalır. `sqlcmd -b` zorunludur — bir batch hata verirse sqlcmd durur, bağlantı kapanır ve açık transaction geri alınır (sonraki batch'ler kısmi şemayla çalışmaz).
-- **`COMMIT;`'ten önce beklenen satır sayısı kontrolü** (betikte birden çok `COMMIT;` varsa her birinden önce): veri değiştiren her `UPDATE`/`INSERT`'in hemen arkasına (aynı batch'te) önizlemede sayılan değerle `IF @@ROWCOUNT <> <beklenen> BEGIN ROLLBACK TRANSACTION; THROW 50001, 'satır sayısı tutmadı', 1; END` ve `COMMIT;`'in hemen önüne migration geçmişi kontrolü:
+- **Uygulamadan önce dosyayı düzeltin:** kolon ekleyen her `ALTER TABLE … ADD …;` ifadesinden **sonra** ayrı bir satıra `GO` yazın. `GO` batch'i böler, transaction'ı bölmez; betiğin `BEGIN TRANSACTION;` … `COMMIT;` aralığı **tek transaction** olarak kalır — **ancak `SET XACT_ABORT ON;` ile** (adım d'deki sarmalayıcı dosya). Açıkken hata veren ilk ifade transaction'ın tamamını geri alır ve batch'i durdurur; `sqlcmd -b` de sqlcmd'yi o batch'ten sonra durdurur, sonraki batch'ler (artık transaction dışında) çalışmaz. İkisi de zorunludur.
+- **Tuzak — `XACT_ABORT` olmadan `-b` yetmez:** ifade düzeyinde kalan bir hata (PK/FK/`CHECK` ihlali yapan `INSERT`/`UPDATE` gibi) batch'i durdurmaz. Hata son batch'teyse aynı batch'teki migration geçmişi `INSERT`'i, geçmiş sayısı kontrolü ve `COMMIT;` yine çalışır: migration **yarım uygulanır ve "uygulandı" diye kaydedilir**; sqlcmd 1 ile çıksa da geri alınacak bir şey kalmaz. Ölçüldü (LocalDB, `-b -I`, 2026-12-09, T172h doğrulaması ve düzeltmesi): sarmalayıcısız betikte PK ihlalinden sonra yeni kolon ve geçmiş satırı kaldı (1/1); aynı betik sarmalayıcıyla koşunca ikisi de geri alındı (0/0), hatasız betik sarmalayıcıyla normal `COMMIT` oldu. T172g kurulumunda (2026-12-09) migration bu sarmalayıcıyla uygulandı.
+- **`COMMIT;`'ten önce beklenen satır sayısı kontrolü** (betikte birden çok `COMMIT;` varsa her birinden önce): veri değiştiren her `UPDATE`/`INSERT`'in hemen arkasına (aynı batch'te) önizlemede sayılan değerle `IF @@ROWCOUNT <> <beklenen> BEGIN ROLLBACK TRANSACTION; THROW 50001, 'satır sayısı tutmadı', 1; END` ve `COMMIT;`'in hemen önüne migration geçmişi kontrolü. Bu kontroller yanlış satır sayısını yakalar, hata veren ifadeyi yakalamaz — onu `XACT_ABORT` yakalar:
 
 ```sql
 IF (SELECT COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N'<göç-1>', N'<göç-2>')) <> <beklenen>
@@ -1143,9 +1144,13 @@ COMMIT;
 
 ```bash
 # c) Önizleme (yazmayan): etkilenecek satırları sayan SELECT'ler — beklenen değerler buradan alınır
-# d) Uygulama — dosya container'a kopyalanır (BOM tuzağı yukarıda), -b -I zorunlu
+# d) Uygulama — sarmalayıcı XACT_ABORT'u açar ve betiği :r ile içine alır (betiğin kendisine
+#    dokunulmaz; :r BOM'lu dosyayı doğru okur — ölçüldü). Dosyalar container'a kopyalanır
+#    (BOM tuzağı yukarıda); -b -I zorunlu. Sarmalayıcıyı atlayıp update.sql'i doğrudan koşmayın.
+printf 'SET XACT_ABORT ON;\n:r /tmp/update.sql\n' > "${TMPDIR:-/tmp}/trial-apply.sql"
 MSYS_NO_PATHCONV=1 $TRIAL cp "${TMPDIR:-/tmp}/trial-update.sql" skinora-db:/tmp/update.sql
-sa_sqlcmd -b -I -d Skinora -i /tmp/update.sql
+MSYS_NO_PATHCONV=1 $TRIAL cp "${TMPDIR:-/tmp}/trial-apply.sql" skinora-db:/tmp/apply.sql
+sa_sqlcmd -b -I -d Skinora -i /tmp/apply.sql
 # e) Doğrula: (a) artık <sonraki>'yi verir; migration sayısı repodaki dosya sayısına eşit
 ```
 
@@ -2221,7 +2226,7 @@ Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING`/`never-attempted` satır y
 
 ### Q.2 İlk giriş — giriş aracı
 
-Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz). **Steam Guard (T172h):** Steam'in sunduğu her yol desteklenir — telefondaki Steam uygulamasında onay ve e-postadaki bağlantıyla onay **kod sorulmadan** beklenir; kod da sunuluyorsa (mobil doğrulayıcılı hesap: Steam hem onay hem kod sunar, 2026-12-09 ölçüldü) ekran "uygulamada onaylayın ya da kodu yazın — hangisi önce" der: uygulamada onaylarsanız kod sorusu kendiliğinden kapanır; kodu yazarsanız gönderilir. Kod reddedilirse ve onay hâlâ mümkünse yeniden sorulur; onay zaten geldiyse oturum kaybolmaz. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
+Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz). **Steam Guard (T172h):** Steam'in sunduğu her yol desteklenir — telefondaki Steam uygulamasında onay ve e-postadaki bağlantıyla onay **kod sorulmadan** beklenir; kod da sunuluyorsa (mobil doğrulayıcılı hesap: Steam hem onay hem kod sunar, 2026-12-09 ölçüldü) ekran "uygulamada onaylayın ya da kodu yazın — hangisi önce" der: uygulamada onaylarsanız kod sorusu kendiliğinden kapanır; kodu yazarsanız gönderilir. Kod reddedilirse ve onay hâlâ mümkünse yeniden sorulur; onay zaten geldiyse oturum kaybolmaz. Girdi kapanırsa (kod yazılmadan terminal kapanır) araç onayı beklemeye devam eder. **Süre: 5 dakika** — onay sunulduğunda (ve `--qr`'de) steam-session yoklamaya hemen başlar; onaylamak, taramak ya da kodu yazmak bu süreye girer. Kütüphanenin varsayılanı 30 sn'dir (e-postayı açıp bağlantıya tıklamaya yetmez), araç onu ilk yoklamadan önce 5 dakikaya çıkarır (T172h doğrulama düzeltmesi). Süre dolarsa araç `Login timed out … — start again.` der; aracı baştan çalıştırın. Steam'in bekleyen bir girişe kendi koyduğu süre ölçülmedi; Steam daha önce keserse araç `Login failed: …` der. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
 
 **Windows'ta birinci yol host'tur (T172h).** 2026-12-09 deneme yayını kurulumunda konteyner yolu (`docker compose run … platformLogin.js`) PowerShell penceresinde **hiçbir soru göstermedi** (konteyner süreci girdi bekliyordu, ekran boştu); host'ta `npx tsx` ile çalıştı. Host'ta Node 20+ gerekir; belirteç dosyası yine yalnız `--out` dosyasına yazılır.
 

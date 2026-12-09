@@ -2,10 +2,12 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EAuthSessionGuardType } from 'steam-session';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformCredentialInvalidError } from '../config/platformCredentials.js';
 import {
+  LOGIN_TIMEOUT_MS,
   completeSteamGuard,
+  createLoginSession,
   parseArgs,
   writeTokenFile,
   type LinePrompt,
@@ -209,9 +211,91 @@ describe('completeSteamGuard (T172h)', () => {
     expect(h.prompts[0].cancelled).toBe(true);
   });
 
+  it('code + approval: stdin closes (no code) → waits for the approval instead of failing (validation S4-2)', async () => {
+    const h = guardHarness([G.DeviceCode, G.DeviceConfirmation]);
+    const done = completeSteamGuard(h.deps);
+    let settled = false;
+    void done.then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await tick();
+    h.prompts[0].answer.resolve(null); // stdin closed
+    await tick();
+    await tick();
+    expect(settled).toBe(false);
+    expect(h.written.join('')).toMatch(/No code entered; waiting for the approval/);
+    expect(h.prompts).toHaveLength(1);
+    h.auth.resolve();
+    await expect(done).resolves.toBeUndefined();
+    expect(h.submitCode).not.toHaveBeenCalled();
+  });
+
+  it('code only: stdin closes (no code) → ends the login, nothing sent', async () => {
+    const h = guardHarness([G.EmailCode]);
+    const done = completeSteamGuard(h.deps);
+    await tick();
+    h.prompts[0].answer.resolve(null);
+    await expect(done).rejects.toThrow(/No Steam Guard code entered/);
+    expect(h.submitCode).not.toHaveBeenCalled();
+  });
+
   it('a guard type the tool does not know → a clear error, nothing asked', async () => {
     const h = guardHarness([G.MachineToken]);
     await expect(completeSteamGuard(h.deps)).rejects.toThrow(/does not support/);
     expect(h.prompts).toHaveLength(0);
+  });
+});
+
+/**
+ * T172h (validation round 1, S4-1) — the approval window. steam-session's
+ * default is 30 s from the first poll; the tool sets {@link LOGIN_TIMEOUT_MS}
+ * before any login starts. The polling check below drives the real
+ * LoginSession (steam-session 1.9.4) with its Steam handler faked — no
+ * request leaves the process.
+ */
+describe('login timeout (T172h S4-1)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is 5 minutes, set on a session that has not started polling', () => {
+    expect(LOGIN_TIMEOUT_MS).toBe(300_000);
+    const session = createLoginSession();
+    expect(session.loginTimeout).toBe(LOGIN_TIMEOUT_MS);
+    session.cancelLoginAttempt();
+  });
+
+  it('a pending approval still polls after the library default of 30 s and times out only at 5 minutes', async () => {
+    vi.useFakeTimers();
+    const session = createLoginSession();
+    const internals = session as unknown as {
+      _startSessionResponse: unknown;
+      _handler: { pollLoginStatus: () => Promise<object>; close: () => void };
+      _doPoll: () => Promise<void>;
+    };
+    internals._startSessionResponse = { pollInterval: 5, allowedConfirmations: [] };
+    const poll = vi.fn(async () => ({})); // not approved yet
+    internals._handler.pollLoginStatus = poll;
+    internals._handler.close = () => {};
+    const timedOut = vi.fn();
+    session.on('timeout', timedOut);
+
+    void internals._doPoll();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(timedOut).not.toHaveBeenCalled();
+    const pollsAtOneMinute = poll.mock.calls.length;
+    expect(pollsAtOneMinute).toBeGreaterThan(7); // still polling past 30 s
+
+    await vi.advanceTimersByTimeAsync(LOGIN_TIMEOUT_MS - 60_000 - 10_000);
+    expect(timedOut).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(timedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('the tool builds its session only through createLoginSession (static)', () => {
+    const source = readFileSync(join(__dirname, 'platformLogin.ts'), 'utf8');
+    expect(source.match(/new LoginSession\(/g)).toHaveLength(1);
+    expect(source).toMatch(/const session = createLoginSession\(\);/);
   });
 });

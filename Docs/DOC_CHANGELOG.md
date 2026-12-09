@@ -286,6 +286,8 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
+
 2026-12-09 (**T172h — giriş aracı ve güncelleme adımları:** §Q.2 Windows'ta host yolu (`npx tsx`) birinci yol (konteyner yolu PowerShell'de soru göstermedi, 2026-12-09), konteyner yolu "Linux sunucuda doğrulanmadı" notuyla kaldı; Steam Guard'ın uygulama/e-posta onayı ve kodu (hangisi önce) anlatıldı; §Q.1/§Q.4 Referer notu; §K.4'e "Güncelleme" adımları: EF aralık betiği tek batch (Msg 207 tuzağı), kolon ekleyen ifadelerden sonra `GO` (tek transaction korunur, `sqlcmd -b`), `COMMIT;`'ten önce beklenen satır sayısı kontrolü.)
 
 2026-12-09 (**T172g — iz yolu işletimi (⚠ PARA):** §C ayarlar (`payout_settlement_days` 7, 84-86); §H B3 satırı, H.2 iz yolu, yeni §H.5 teklif listesi gözlemi ve SQL; §I.2 notu, yeni §I.6 (karar tablosu, yeni inceleme nedenleri ve admin adımları, T172g öncesi açık işlemler, ödeme bekleme ölçümü)**)
