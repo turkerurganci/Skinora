@@ -267,6 +267,32 @@ describe("terms — 02 §22 P2P clauses and the network rules (TR, authoritative
   });
 });
 
+describe("privacy — T172g: the buyer's Steam trade offer list is read, read-only (08 §2.4.1)", () => {
+  it("every language says the offer list is read with the trade link and that no offer is created or sent", () => {
+    const expected: Record<keyof typeof LOCALES, RegExp> = {
+      // "." stands for the Turkish letters (ş, ö) of "oluşturmaz" / "göndermez".
+      tr: /teklif listeniz[\s\S]*salt okurdur[\s\S]*takas teklifi olu.turmaz ve g.ndermez/,
+      en: /trade offer inventory[\s\S]*read-only[\s\S]*does not create or send trade offers/,
+      es: /inventario de ofertas de intercambio[\s\S]*solo lectura[\s\S]*no crea ni envía ofertas de intercambio/,
+      zh: /交易报价库存[\s\S]*只读[\s\S]*不会创建或发送交易报价/,
+    };
+    for (const [loc, messages] of Object.entries(LOCALES)) {
+      const key = loc as keyof typeof LOCALES;
+      expect(messages.legal.privacy.sections.collectionMethod.body).toMatch(expected[key]);
+      // The data list names the same read (protected items included).
+      expect(messages.legal.privacy.sections.dataWeCollect.body).toMatch(
+        loc === "tr"
+          ? /teklif listenizdeki/
+          : loc === "en"
+            ? /trade offer inventory/
+            : loc === "es"
+              ? /inventario de ofertas de intercambio/
+              : /交易报价库存/,
+      );
+    }
+  });
+});
+
 describe("privacy — retention matches AccountLifecycleService + the login-log retention job (T168 fix B2)", () => {
   const p = tr.legal.privacy.sections;
   it("account deletion clears the device/IP data of the SESSION records (RefreshToken), not every log", () => {
