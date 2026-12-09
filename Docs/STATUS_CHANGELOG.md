@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-09 — T172h ⏳ doğrulamada (doğrulama tur 2 PASS, Düşükler kapatıldı; (6) gerçek okuma READ, iz `v1:d30:p2:w3e0e0211:s666`; PR #395; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-09 — T172h ⏳ yapım bitti, doğrulama bekliyor (her teklif listesi isteği teklif sayfası Referer'ını taşır; giriş aracı onay/kod; PR #395; (6) gerçek okuma yöneticide; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-09 — T172h ⬚ yeni görev (teklif listesi okuması gerçek Steam'de çalışır, ⚠ PARA; T172g deneme yayını kurulumunda servis okuması 401 aldı — Referer eksik; T172g (10) ölçümünden önce).
