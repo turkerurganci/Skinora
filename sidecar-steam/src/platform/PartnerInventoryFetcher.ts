@@ -368,6 +368,15 @@ function successfulPage(response: PlatformHttpResponse): PartnerPageBody | null 
  * a rejected cookie set). The redirect / 403 / HTML shapes are still not
  * measured (plan §10 item 5).
  * </para>
+ * <para>
+ * A stale or wrong trade token does not produce that 401 (T172h validation
+ * round 2, S4-3; evidence `t172h_stale_token_read_2026-12-09.md`): with a
+ * non-matching 8-character token in the query AND the Referer, Steam answered
+ * 200 with the same body as the real token — this endpoint does not check the
+ * token's value. So one buyer's stale link cannot count a cookie set as
+ * rejected. Not measured: other partner accounts (only platform C → A) and a
+ * future change on Steam's side (a missing token never leaves: no Referer).
+ * </para>
  */
 function isSessionless(response: PlatformHttpResponse): boolean {
   if (response.status === 401 || response.status === 403) return true;

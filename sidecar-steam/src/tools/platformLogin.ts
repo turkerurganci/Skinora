@@ -81,31 +81,45 @@ export interface LinePrompt {
   cancel(): void;
 }
 
-/** One line from the terminal; `hidden` suppresses the echo (password, codes). */
-function promptLine(question: string, hidden = false): LinePrompt {
+/** The terminal streams of {@link promptLine}; tests pass their own (T172h validation round 2, S4-2). */
+export interface PromptStreams {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+}
+
+/**
+ * One line from the terminal; `hidden` suppresses the echo (password, codes):
+ * nothing readline writes (the typed characters) reaches the terminal.
+ */
+export function promptLine(
+  question: string,
+  hidden = false,
+  streams: PromptStreams = { input: process.stdin, output: process.stdout },
+): LinePrompt {
+  const terminal = streams.output;
   const output = new Writable({
     write(chunk, encoding, callback) {
-      if (!hidden) process.stdout.write(chunk, encoding);
+      if (!hidden) terminal.write(chunk, encoding);
       callback();
     },
   });
-  const rl = createInterface({ input: process.stdin, output, terminal: true });
+  const rl = createInterface({ input: streams.input, output, terminal: true });
   let settled = false;
   const answer = new Promise<string | null>((resolve) => {
     rl.question('', (line) => {
       settled = true;
       rl.close();
-      if (hidden) process.stdout.write('\n');
+      if (hidden) terminal.write('\n');
       resolve(line.trim());
     });
     rl.once('close', () => {
       if (settled) return;
       settled = true;
-      process.stdout.write('\n');
+      terminal.write('\n');
       resolve(null);
     });
   });
-  process.stdout.write(question);
+  terminal.write(question);
   return {
     answer,
     cancel: () => {
@@ -114,8 +128,12 @@ function promptLine(question: string, hidden = false): LinePrompt {
   };
 }
 
-async function ask(question: string, hidden = false): Promise<string> {
-  const line = await promptLine(question, hidden).answer;
+async function ask(
+  prompt: LoginDeps['prompt'],
+  question: string,
+  hidden: boolean,
+): Promise<string> {
+  const line = await prompt(question, hidden).answer;
   if (line === null) throw new Error('No input — start again.');
   return line;
 }
@@ -143,7 +161,13 @@ export function createLoginSession(): LoginSession {
   return session;
 }
 
-function waitForAuthentication(session: LoginSession): Promise<void> {
+/** The parts of steam-session's LoginSession the tool uses (tests pass a fake). */
+export type LoginSessionPort = Pick<
+  LoginSession,
+  'startWithQR' | 'startWithCredentials' | 'submitSteamGuardCode' | 'refreshToken' | 'once'
+>;
+
+function waitForAuthentication(session: LoginSessionPort): Promise<void> {
   return new Promise((resolve, reject) => {
     session.once('authenticated', () => resolve());
     session.once('timeout', () =>
@@ -207,11 +231,6 @@ export async function completeSteamGuard(deps: SteamGuardDeps): Promise<void> {
   });
   // A timeout / error is surfaced by the awaits below, not as unhandled.
   authenticated.catch(() => {});
-  // Lets an `authenticated` already emitted by the library be seen.
-  const alreadyAuthenticated = async (): Promise<boolean> => {
-    await new Promise((resolve) => setImmediate(resolve));
-    return isAuthenticated;
-  };
 
   if (approval !== null) {
     deps.write(
@@ -257,7 +276,17 @@ export async function completeSteamGuard(deps: SteamGuardDeps): Promise<void> {
     try {
       await deps.submitCode(winner.code);
     } catch (err) {
-      if (await alreadyAuthenticated()) return;
+      // T172h validation round 2 (S4-2c) — no extra event-loop turn is needed
+      // here (steam-session 1.9.4): `_doPoll` emits `authenticated`
+      // synchronously, so `isAuthenticated` is set one microtask later;
+      // `cancelLoginAttempt` → `AuthenticationClient.close()` only arms a 2 s
+      // timer and `WebApiTransport.close()` is empty, so a pending code request
+      // is never failed by the approval itself — its rejection arrives with
+      // its own HTTP answer, in a later callback. If that answer comes first in
+      // the same loop turn, the refusal message is shown and the race below
+      // ends the login on the approval (test "refusal first, approval in the
+      // next callback").
+      if (isAuthenticated) return;
       const reason = err instanceof Error ? err.message : String(err);
       if (approval === null) throw new Error(`Steam refused the code: ${reason}`);
       deps.write(`Steam refused the code (${reason}). Type another code or approve the login.\n`);
@@ -268,9 +297,23 @@ export async function completeSteamGuard(deps: SteamGuardDeps): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
-  const session = createLoginSession();
+/** What {@link runLogin} talks to; `main` passes the real ones (T172h validation round 2, S4-2). */
+export interface LoginDeps {
+  readonly session: LoginSessionPort;
+  /** {@link promptLine} on the real terminal. */
+  prompt(question: string, hidden: boolean): LinePrompt;
+  write(text: string): void;
+  /** {@link writeTokenFile}. */
+  writeToken(path: string, token: string): { steamId: string; expiresAt: Date };
+}
+
+/**
+ * The whole login, after the arguments are read: start (QR or account name +
+ * password), Steam Guard ({@link completeSteamGuard}), then the token file.
+ * Ends with an error on the session's `timeout` / `error` (no hang).
+ */
+export async function runLogin(args: LoginArgs, deps: LoginDeps): Promise<void> {
+  const { session } = deps;
   const authenticated = waitForAuthentication(session);
   // Handled below (await / completeSteamGuard); this keeps an early timeout
   // from surfacing as an unhandled rejection while the operator types.
@@ -278,32 +321,45 @@ async function main(): Promise<void> {
 
   if (args.qr) {
     const started = await session.startWithQR();
-    process.stdout.write(
+    deps.write(
       "Turn this URL into a QR code ON THIS MACHINE (e.g. qrencode -t ansiutf8 '<url>') " +
         'and scan it with the Steam mobile app of the PLATFORM account:\n' +
         `${started.qrChallengeUrl}\n`,
     );
   } else {
-    const accountName = await ask('Platform Steam account name: ');
-    const password = await ask('Password (not shown): ', true);
+    const accountName = await ask(deps.prompt, 'Platform Steam account name: ', false);
+    const password = await ask(deps.prompt, 'Password (not shown): ', true);
     const started = await session.startWithCredentials({ accountName, password });
     if (started.actionRequired) {
       await completeSteamGuard({
         validActions: started.validActions ?? [],
         authenticated,
         submitCode: (code) => session.submitSteamGuardCode(code),
-        askCode: (question) => promptLine(question, true),
-        write: (text) => process.stdout.write(text),
+        askCode: (question) => deps.prompt(question, true),
+        write: deps.write,
       });
     }
   }
 
   await authenticated;
-  const claims = writeTokenFile(args.out, session.refreshToken);
-  process.stdout.write(
+  const claims = deps.writeToken(args.out, session.refreshToken);
+  deps.write(
     `Refresh token written to ${args.out} (not shown). Account ${claims.steamId}, ` +
       `token expires ${claims.expiresAt.toISOString()}. Restart the Steam service to use it.\n`,
   );
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  const session = createLoginSession();
+  // Passed as they are (no wrapper), so `hidden` reaches the terminal prompt
+  // unchanged — the runLogin and promptLine tests cover both ends.
+  await runLogin(args, {
+    session,
+    prompt: promptLine,
+    write: (text) => process.stdout.write(text),
+    writeToken: writeTokenFile,
+  });
 }
 
 if (require.main === module) {

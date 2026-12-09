@@ -182,6 +182,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-09 (**T172h — doğrulama tur 2 düzeltmesi (S4-3):** §2.4.1 ve §2.7 tablosu: bayat ya da yanlış takas belirteci 401 üretmez — eşleşmeyen belirteçle okuma 200 ve gerçek belirteçle aynı cevap (ölçüm 2026-12-09, `t172h_stale_token_read_2026-12-09.md`, yalnız C → A); bir alıcının bayat bağlantısı çerez takımını "reddedildi" saydıramaz; ölçülmeyenler yazıldı. Aynı sonuç `INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §9.5'e ("geçersiz belirtecin cevap biçimi doğrulanmadı" kaldırıldı) ve `PartnerInventoryFetcher.isSessionless` yorumuna işlendi. Davranış değişmedi.)
+
 2026-12-09 (**T172h — teklif listesi isteği Referer taşır (v3.56, ⚠ PARA):** §2.4.1 "Sayfa ön yüklemesi ve Referer gerekmedi" düzeltildi — her istek `Referer: …/tradeoffer/new/?partner=<32 bit>&token=<belirteç>` taşır (ölçüm 2026-12-09: Referer'sız 401, Referer'la 200; 2026-12-08 tarayıcı ölçümleri sayfadan yapıldığı için Referer vardı); Referer'ı `PlatformHttpClient` gönderdiği URL'den kurar, kuramazsa istek gönderilmez; bireysel aralık dışı SteamID64 → 400; 401'in neden oturumsuz sayıldığı (§2.4.1 ve §2.7 tablosu); log/metrik/hata gövdesi kuralına Referer eklendi; izin listesi maddesi teklif sayfasının kendisini de reddettiğini söyler.)
 
 2026-12-09 (**T172g — Item Certificate karar girdisi (v3.55, ⚠ PARA):** yeni §2.3.1 (iz anahtarı, bayt düzeni, güvenlik koşulları); teslimat doğrulama alanları tablosu ve §2.4 "Doğrulama nasıl yapılır" güncellendi**)

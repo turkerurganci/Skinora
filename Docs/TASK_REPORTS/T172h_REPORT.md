@@ -1,6 +1,6 @@
 # T172h — Teklif listesi okuması gerçek Steam'de çalışır (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor — yapım bitti, (1)–(5) tamam; (6) yöneticide (deneme yayınında gerçek okuma) | **Tarih:** 2026-12-09
+**Faz:** F9 | **Durum:** ⏳ doğrulamada — (1)–(6) tamam; doğrulama tur 2 PASS, Düşükleri kapatıldı (aşağıda); ✓ merge'den sonra | **Tarih:** 2026-12-09
 
 ## Hata
 
@@ -24,15 +24,15 @@ T172g servisi gerçek Steam'de alıcının teklif listesini okuyamıyordu: her i
 | # | Kriter | Durum | Kanıt |
 |---|---|---|---|
 | 1 | Her istek (her sayfa dahil) `Referer: …/tradeoffer/new/?partner=<32 bit>&token=<belirteç>`; sayfa yüklenmez, teklif yok, izin listesi + statik test korunur; belirteç ve Referer log/metrik/hata gövdesinde yok | ✓ | `PlatformHttpClient.test.ts` (Referer tam başlık, URL'ye göre değişir, kurulamazsa gönderilmez), `PartnerInventoryFetcher.test.ts` "Referer on every request" (gerçek istemci: sayfalı bağlam 16 + 401 + yenileme + tekrar + bağlam 2 — dört isteğin dördü), `noOfferSending.test.ts` ve izin listesi testleri değişmeden yeşil, `partnerInventoryRoute.test.ts` T172h sızıntı testi (gerçek fetcher + gerçek istemci; 401×2, 429, arkadaş metni, 502, ağ hatası, READ — log, metrik etiketleri, gövdelerde belirteç / `tradeoffer/new/?` / 32 bit no / "Referer" yok) |
-| 2 | 401 bugünkü gibi oturumsuz; dayanak kodda ve 08'de | ✓ | `PartnerInventoryFetcher.isSessionless` yorumu; 08 §2.4.1 ve §2.7; test "the measured Referer-less 401 body is read as a lost session" |
-| 3 | Giriş aracı dört onay türü; kod + onay hangisi önce; belirteç yalnız dosyaya, servis kurallarıyla | ✓ | `platformLogin.test.ts` `completeSteamGuard` (11 test: iki onay türü kodsuz, iki kod türü, onay önce → soru kapanır kod gitmez, kod önce, onaydan sonra kod hatası → giriş korunur, reddedilen kod + onay → yeniden sorar, yalnız kod + red → biter ve kodu yazmaz, zaman aşımı → soru kapanır, bilinmeyen tür); `writeTokenFile` değişmedi |
+| 2 | 401 bugünkü gibi oturumsuz; dayanak kodda ve 08'de | ✓ | `PartnerInventoryFetcher.isSessionless` yorumu; 08 §2.4.1 ve §2.7; test "the measured Referer-less 401 body is read as a lost session"; bayat/yanlış takas belirteci 401 değil 200 alır (ölçüm, tur 2 S4-3 — aşağıda) |
+| 3 | Giriş aracı dört onay türü; kod + onay hangisi önce; belirteç yalnız dosyaya, servis kurallarıyla | ✓ | `platformLogin.test.ts` `completeSteamGuard` (11 test: iki onay türü kodsuz, iki kod türü, onay önce → soru kapanır kod gitmez, kod önce, onaydan sonra kod hatası → giriş korunur, reddedilen kod + onay → yeniden sorar, yalnız kod + red → biter ve kodu yazmaz, zaman aşımı → soru kapanır, bilinmeyen tür); `writeTokenFile` değişmedi; tur 2'de `runLogin` / `promptLine` testleri (gizli sorular, zaman aşımı ve hata ile biter) |
 | 4 | DEPLOY_RUNBOOK §Q.2 host yolu birinci, konteyner "Linux'ta doğrulanmadı"; §K.4 aralık betiği GO + satır sayısı | ✓ (tur 1'de ✗: `SET XACT_ABORT ON` eksikti — düzeltildi, aşağıda) | DEPLOY_RUNBOOK §Q.2, §K.4 "Güncelleme" |
 | 5 | Testler: Referer biçimi (64→32, belirteç), her sayfada, Referer'sız 401 oturum kaybı, giriş dört tür, kritik satırlar bozulup yakalanır | ✓ | `tradeOfferReferer.test.ts` (ölçülen çift 76561199053273410 → 1093007682, C 76561198592067949 → 631802221, aralık sınırları), yukarıdakiler, bozma tablosu |
-| 6 | Deneme yayınında A'nın teklif listesi servisle bir kez okunur → `READ`, S18 Tec-9 bağlam 16, iz `v1:d30:p2:w3e0e0211:s666` | yöneticide | Gerçek Steam'e istek bu görevde yasak; kurulumdan sonra yönetici ölçer ve kanıt dosyasına yazar |
+| 6 | Deneme yayınında A'nın teklif listesi servisle bir kez okunur → `READ`, S18 Tec-9 bağlam 16, iz `v1:d30:p2:w3e0e0211:s666` | ✓ | Yönetici ölçtü, 2026-12-09 17:36Z (`delivery-verification-design/evidence/t172h_live_read_2026-12-09.md`): dalın `6ebab883` imajı, servisin iç ucu → HTTP 200 **`READ`**; bağlam 16'da assetid 54796879915, bağlam 2 boş; sertifika `ItemCertificateDecoderTests.RealCertificate3` ile aynı → iz `v1:d30:p2:w3e0e0211:s666`. Doğrulama tur 2, imajdaki 52 `dist/*.js` dosyasının sha256'sını `766dfa4d`'den derlenen çıktıyla karşılaştırdı: okuma yolu aynı, tek fark `tools/platformLogin(.test).js`. Tur 2 düzeltmeleri de okuma yoluna dokunmaz (yalnız giriş aracı, testi ve `isSessionless` yorumu). Okumadan önceki 3 `STEAM_UNAVAILABLE` Docker DNS'inden (kanıt dosyasında; ortam, kod değil) |
 
 ## Test Sonuçları
 
-- `cd sidecar-steam && npx vitest run` → **25 dosya, 404 test geçti** (2026-12-09, tur 1 düzeltmelerinden sonra; ilk yapımda 399).
+- `cd sidecar-steam && npx vitest run` → **25 dosya, 414 test geçti** (2026-12-09, tur 2 düzeltmelerinden sonra; tur 1'den sonra 404, ilk yapımda 399).
 - `npm run build` (tsc) temiz; `npm run lint` temiz; değişen 10 dosyada `prettier --check` temiz (tüm depoda `format:check` uyarıları yerel `core.autocrlf` CRLF artığı — CI "1. Lint" LF'te yetkili).
 - Backend / frontend değişmedi.
 
@@ -74,6 +74,34 @@ Doğrulama tur 1 (HEAD `6ebab883`) FAIL verdi; düzeltilen bulgular:
 
 Kalan bulgular: **S3-1** (kriter 6 kanıt dosyası) ve **S4-3** (dal CI'ı) yöneticide.
 
+## Doğrulama tur 2 düzeltmeleri
+
+Doğrulama tur 2 (HEAD `766dfa4d`) PASS verdi, dört Düşük (S4) bulguyla. Düzeltilenler:
+
+| Bulgu | Düzeltme | Kanıt |
+|---|---|---|
+| **S4-2a** — `main()`'de kod sorusunun gizli sorulması testsizdi (doğrulayıcının B25'i yakalanmadı) | `main()`'in mantığı bağımlılık alan `runLogin(args, deps)`'e çıkarıldı (oturum, soru, yazma, belirteç yazıcı); davranış aynı. `promptLine` terminal akışlarını isteğe bağlı parametre olarak alır (varsayılan stdin/stdout). `main` artık yalnız `parseArgs` + `createLoginSession` + `runLogin`; `promptLine` ve `writeTokenFile`'ı sarmalamadan verir | Testler: hesap adı açık, parola ve kod gizli soruluyor; parola, kod ve belirteç ekrana yazılmıyor; `promptLine` gizliyken yazılan karakter terminale ulaşmıyor (açıkken ulaşıyor, yani test yankıyı görebiliyor); statik: `main` `prompt: promptLine` ve `writeToken: writeTokenFile` verir |
+| **S4-2b** — `timeout` dinleyicisi testsizdi (B26: kaldırılırsa araç asılı kalır) | Aynı çıkarma; `runLogin` testleri sahte oturumla (EventEmitter) koşar | Testler: kod sorusu açıkken `timeout` → araç birkaç döngü turunda "timed out … 5 minutes" hatasıyla biter, soru kapanır, belirteç yazılmaz; QR beklerken `timeout` → hata; `error` → "Login failed: …"; operatör henüz yazmadan gelen `timeout` işlenmemiş hata olmaz |
+| **S4-2c** — `alreadyAuthenticated` içindeki `setImmediate` (B24 etkisiz) | **Kaldırıldı**, kontrol artık doğrudan `isAuthenticated`. Gerekçe kütüphane kaynağından (steam-session 1.9.4): `_doPoll` `authenticated`'ı eşzamanlı yayar (`LoginSession.js` 528), bu yüzden `isAuthenticated` bir mikro görev sonra doğrudur; ardından gelen `cancelLoginAttempt` → `AuthenticationClient.close()` yalnız 2 sn'lik bir zamanlayıcı kurar (250–257), `WebApiTransport.close()` boştur (69; `WebBrowser` bu taşıyıcıyı kullanır, `LoginSession.js` 75–81). Yani onay, bekleyen kod isteğini kendisi düşürmez; kod isteğinin reddi kendi HTTP cevabıyla, daha sonraki bir geri çağrıda gelir — o zaman `isAuthenticated` zaten doğru. Tek fark: iki cevap aynı döngü turunda ve red önce gelirse, araç "refused the code" yazar, sonra yarış onayı görüp girişi bitirir (sonuç aynı) | Yeni test "refusal first, approval in the next callback → the login is still kept"; mevcut "the code fails because the login was approved meanwhile" testi `setImmediate`'sız da geçiyor (doğrulayıcının B24 gözlemiyle aynı) |
+| **S4-3** — bayat takas belirtecinin 401 üretip üretmediği ölçülmemişti | Yönetici ölçtü (`delivery-verification-design/evidence/t172h_stale_token_read_2026-12-09.md`): eşleşmeyen 8 karakterlik belirteç sorguda ve `Referer`'da → 200, gerçek belirteçle aynı cevap. Sonuç 08 §2.4.1 ve §2.7 tablosuna, `STEAM_INVENTORY_READ_BEHAVIOR` §9.5'e ve `PartnerInventoryFetcher.isSessionless` yorumuna kanıt adıyla işlendi; ölçülmeyenler (başka ortak hesaplar, yalnız C → A; Steam'in ileride değişmesi; belirteçsiz istek hiç çıkmaz) yazıldı. Kod davranışı değişmedi | Belgeler |
+| **S4-4** — rapor ve status kriter (6)'yı "yöneticide" diyordu | Kriter (6) satırı ✓ ve kanıtıyla; IMPLEMENTATION_STATUS satırı "⏳ doğrulamada" (✓ merge'den sonra yöneticide) | Bu rapor, IMPLEMENTATION_STATUS |
+
+**Bozma (tur 2 düzeltmeleri; betik `mutate.mjs`: dosyayı boz → `vitest run src/tools/platformLogin.test.ts` → geri yaz, sonda `git status` yalnız düzeltme değişiklikleri):**
+
+| # | Bozulan satır | Kırmızı test | Yakalayan |
+|---|---|---|---|
+| M20 (B25) | `runLogin`: kod sorusu `prompt(question, false)` | 1 | "asks the account name shown, the password and the Steam Guard code hidden…" |
+| M21 | Parola sorusu gizli değil | 1 | aynı |
+| M22 | `promptLine` `hidden`'ı yok sayar (yankı terminale gider) | 1 | "hidden: what is typed is answered but never reaches the terminal" |
+| M23 (B26) | `timeout` dinlenmez | 3 | iki zaman aşımı testi + "a timeout before the operator has typed anything…" |
+| M24 | `runLogin`'de erken `timeout` yakalanmaz (`authenticated.catch` kaldırıldı) | 0 test, 1 işlenmemiş hata → koşu kırmızı (çıkış 1) | "a timeout before the operator has typed anything does not surface as unhandled" |
+| M25 (S4-2c) | Kod hatasında `isAuthenticated` kontrolü kaldırıldı | 1 | "the code fails because the login was approved meanwhile → the login is kept" |
+| M26 | `error` dinlenmez | 1 | "a session error → Login failed" |
+| M27 | Belirteç yerine boş metin yazılır | 1 | "asks the account name shown…" (`writeToken` argümanı) |
+| M28 | `main` kod/parola sorusunu `promptLine(question, false)` ile sarmalar | 1 | statik "main passes the terminal prompt and the token writer as they are" |
+
+Kalan: **S4-1** (dal CI'ında HEAD için yeşil run) yöneticide — yapımcı dal CI'ını izlemez.
+
 ## Altyapı Değişiklikleri
 
 Yok (yeni paket yok, compose/secret değişmedi). Yeni dosyalar: `sidecar-steam/src/platform/tradeOfferReferer.ts` + testi.
@@ -93,7 +121,6 @@ Yok (yeni paket yok, compose/secret değişmedi). Yeni dosyalar: `sidecar-steam/
 
 ## Known Limitations / Follow-up
 
-- **(6) yöneticide:** gerçek Steam okuması deneme yayınına kurulumdan sonra; uyuşmazsa görev kapanmaz.
 - Giriş aracının T172h sürümü gerçek Steam'de çalıştırılmadı (yasak); aynı yolu yapan geçici kopya 2026-12-09'da host'ta çalışmıştı. Konteyner yolu Linux sunucuda doğrulanmadı.
 - Steam'in redirect / 403 / 2xx HTML oturumsuz biçimleri hâlâ ölçülmedi (T172g plan §10 madde 5); 401 gövdesi artık ölçülü.
 - §K.4 güncelleme adımları deneme yayınında koşulmadı; `XACT_ABORT` sarmalayıcısının davranışı LocalDB'de ölçüldü (aşağıda). Container'daki sqlcmd (mssql-tools18) ile aynı sarmalayıcı T172g kurulumunda kullanıldı.
