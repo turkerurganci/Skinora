@@ -182,6 +182,10 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-09 (**T172h — doğrulama tur 2 düzeltmesi (S4-3):** §2.4.1 ve §2.7 tablosu: bayat ya da yanlış takas belirteci 401 üretmez — eşleşmeyen belirteçle okuma 200 ve gerçek belirteçle aynı cevap (ölçüm 2026-12-09, `t172h_stale_token_read_2026-12-09.md`, yalnız C → A); bir alıcının bayat bağlantısı çerez takımını "reddedildi" saydıramaz; ölçülmeyenler yazıldı. Aynı sonuç `INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §9.5'e ("geçersiz belirtecin cevap biçimi doğrulanmadı" kaldırıldı) ve `PartnerInventoryFetcher.isSessionless` yorumuna işlendi. Davranış değişmedi.)
+
+2026-12-09 (**T172h — teklif listesi isteği Referer taşır (v3.56, ⚠ PARA):** §2.4.1 "Sayfa ön yüklemesi ve Referer gerekmedi" düzeltildi — her istek `Referer: …/tradeoffer/new/?partner=<32 bit>&token=<belirteç>` taşır (ölçüm 2026-12-09: Referer'sız 401, Referer'la 200; 2026-12-08 tarayıcı ölçümleri sayfadan yapıldığı için Referer vardı); Referer'ı `PlatformHttpClient` gönderdiği URL'den kurar, kuramazsa istek gönderilmez; bireysel aralık dışı SteamID64 → 400; 401'in neden oturumsuz sayıldığı (§2.4.1 ve §2.7 tablosu); log/metrik/hata gövdesi kuralına Referer eklendi; izin listesi maddesi teklif sayfasının kendisini de reddettiğini söyler.)
+
 2026-12-09 (**T172g — Item Certificate karar girdisi (v3.55, ⚠ PARA):** yeni §2.3.1 (iz anahtarı, bayt düzeni, güvenlik koşulları); teslimat doğrulama alanları tablosu ve §2.4 "Doğrulama nasıl yapılır" güncellendi**)
 
 2026-12-05 (**T172e kapanışı — T172f doğrulama notu D4 (v3.54):** §3.4 geç ödeme / yanlış token kayıt notu: "Ethereum'da bildirilen sayı" yerine "Ethereum'da 0" (bu yüklerde onay sayısı alanı yok, politikanın "bildirilmediyse 0" kuralı). Davranış değişmedi.)
@@ -283,6 +287,10 @@
 2026-08-25 (**`Doc12PreP2PStale`** — doküman v3.0 P2P akışına hizalandı. Bu dosya F7 boyunca hiç güncellenmemiş ve **kaldırılmış** kavramları normatif metin olarak taşımaya devam etmişti: `ITEM_ESCROWED` ×11, `TRADE_OFFER_SENT_TO_SELLER` ×9, `TRADE_OFFER_SENT_TO_BUYER` ×6, platform bot'ları ×13 — buna karşılık `SELLER_CONFIRMED`, `DELIVERY_EXPECTED`, `PAYMENT_WINDOW_OPEN` ve "mutabakat" **sıfır** kez. Diğer dokümanlarda aynı statüler yalnız *"v3.0'da kaldırıldı"* tarihsel notu olarak geçerken burada hâlâ **doğrulama kuralıydı**. Güncellenen bölümler: §1.2 kapsam · §3.5 entegrasyon kapsamı · §4.2–§4.6 VAL matrisleri · §7.1 kanıt örneği · §12.1 state geçiş matrisi · §12.2 özel durumlar · §13.1/§13.3/§13.4/§13.5 ek kontroller. Davranış değişikliği yok — protokol koda ve 02/03/06/07'ye hizalandı; state geçişleri `TransactionStateMachine`'den birebir okundu.)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
+
+2026-12-09 (**T172h — giriş aracı ve güncelleme adımları:** §Q.2 Windows'ta host yolu (`npx tsx`) birinci yol (konteyner yolu PowerShell'de soru göstermedi, 2026-12-09), konteyner yolu "Linux sunucuda doğrulanmadı" notuyla kaldı; Steam Guard'ın uygulama/e-posta onayı ve kodu (hangisi önce) anlatıldı; §Q.1/§Q.4 Referer notu; §K.4'e "Güncelleme" adımları: EF aralık betiği tek batch (Msg 207 tuzağı), kolon ekleyen ifadelerden sonra `GO` (tek transaction korunur, `sqlcmd -b`), `COMMIT;`'ten önce beklenen satır sayısı kontrolü.)
 
 2026-12-09 (**T172g — iz yolu işletimi (⚠ PARA):** §C ayarlar (`payout_settlement_days` 7, 84-86); §H B3 satırı, H.2 iz yolu, yeni §H.5 teklif listesi gözlemi ve SQL; §I.2 notu, yeni §I.6 (karar tablosu, yeni inceleme nedenleri ve admin adımları, T172g öncesi açık işlemler, ödeme bekleme ölçümü)**)
 

@@ -33,7 +33,7 @@ import {
   type PartnerInventoryReader,
   type PartnerInventoryResult,
 } from '../platform/PartnerInventoryFetcher.js';
-import type { PlatformHttpResponse } from '../platform/PlatformHttpClient.js';
+import { PlatformHttpClient, type PlatformHttpResponse } from '../platform/PlatformHttpClient.js';
 import type { Logger } from '../logger.js';
 
 /**
@@ -162,6 +162,11 @@ describe('GET /api/partner-inventory/:steamId (T172g)', () => {
 
   it.each([
     ['a bad SteamID', `/api/partner-inventory/123?token=${TOKEN}`],
+    // T172h — no 32-bit account id → no trade offer page Referer.
+    [
+      'a SteamID64 outside the individual range',
+      `/api/partner-inventory/76561190000000000?token=${TOKEN}`,
+    ],
     ['no token', `/api/partner-inventory/${BUYER}`],
     ['an empty token', `/api/partner-inventory/${BUYER}?token=`],
     ['a 21-character token', `/api/partner-inventory/${BUYER}?token=${'a'.repeat(21)}`],
@@ -238,6 +243,81 @@ describe('GET /api/partner-inventory/:steamId (T172g)', () => {
       expect(fetcherLogs.length).toBe(3);
       expect(everything).not.toContain(TOKEN);
       expect(everything).toContain('token=***');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('T172h: neither the token nor the Referer reaches a log line, a metric label or an error body (real fetcher + real HTTP client)', async () => {
+    const fetcherLogs: unknown[] = [];
+    const log = {
+      info: (...a: unknown[]) => fetcherLogs.push(a),
+      warn: (...a: unknown[]) => fetcherLogs.push(a),
+      error: (...a: unknown[]) => fetcherLogs.push(a),
+      debug: () => {},
+    } as unknown as Logger;
+    const labels: string[] = [];
+    const sentReferers: string[] = [];
+    // 401 (twice: the read and its repeat), 429, the friends-only text, 502,
+    // a network error, then a READ — every outcome the route can answer.
+    const answers: (() => Response)[] = [
+      () => new Response('{"success":false,"error":"missing required parameter"}', { status: 401 }),
+      () => new Response('{"success":false,"error":"missing required parameter"}', { status: 401 }),
+      () => new Response('{}', { status: 429 }),
+      () => new Response('Trade Offers can only be sent to friends.', { status: 200 }),
+      () => new Response('bad gateway', { status: 502 }),
+      () => {
+        throw new TypeError(`fetch failed ${TOKEN}`);
+      },
+    ];
+    const fetchImpl = async (_input: string | URL | Request, init?: RequestInit) => {
+      sentReferers.push((init?.headers as Record<string, string>).Referer);
+      const next = answers.shift();
+      return next
+        ? next()
+        : new Response(JSON.stringify({ success: true, rgInventory: [], more: false }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+    };
+    const fetcher = new PartnerInventoryFetcher({
+      session: {
+        state: 'up',
+        cookies: () => ({ sessionId: 'aabbccddeeff001122334455', steamLoginSecure: 'x' }),
+        refreshAfterRejection: async () => true,
+        recordRejectedAfterRefresh: () => {},
+        recordPageAccepted: () => {},
+      },
+      queue: { run: (fn) => fn(), recordRateLimited: () => {}, recordAccepted: () => {} },
+      http: new PlatformHttpClient({ fetchImpl: fetchImpl as unknown as typeof fetch }),
+      onOutcome: (label) => labels.push(label),
+      log,
+    });
+    const s = await serve(fetcher);
+    try {
+      const statuses: number[] = [];
+      const bodies: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const res = await s.get(`/api/partner-inventory/${BUYER}?token=${TOKEN}`);
+        statuses.push(res.status);
+        bodies.push(await res.text());
+      }
+      expect(statuses).toEqual([503, 503, 422, 503, 503, 200]);
+      const referer = `https://steamcommunity.com/tradeoffer/new/?partner=1093007682&token=${TOKEN}`;
+      expect(new Set(sentReferers)).toEqual(new Set([referer]));
+      expect(labels).toEqual([
+        'unreadable',
+        'rate_limited',
+        'invalid_link',
+        'unreadable',
+        'unreadable',
+        'read',
+      ]);
+      const everything = JSON.stringify([requestLog.calls, fetcherLogs, bodies, labels]);
+      expect(everything).not.toContain(TOKEN);
+      expect(everything).not.toContain('tradeoffer/new/?');
+      expect(everything).not.toContain('1093007682');
+      expect(everything).not.toContain('Referer');
     } finally {
       await s.close();
     }
