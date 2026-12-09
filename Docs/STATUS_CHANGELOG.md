@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-09 — T172h ⬚ yeni görev (teklif listesi okuması gerçek Steam'de çalışır, ⚠ PARA; T172g deneme yayını kurulumunda servis okuması 401 aldı — Referer eksik; T172g (10) ölçümünden önce).
+
 **Önceki güncelleme:** 2026-12-09 — T172g ◐ yapım bitti, doğrulama/ölçüm bekliyor (teslim ve mutabakat eşya iziyle; satıcı bekleme ölçümü 7 gün 1 sa 10 dk + r + sweep; (10) 12–13 Ara ölçümü yöneticide; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-08 — T172g ⬚ yeni görev (teslim doğrulaması takas korumasına uyar, ⚠ PARA; teslim doğrulama tasarımı ve 2026-12-08 teklif listesi ölçümlerinden; T173'ten önce).
