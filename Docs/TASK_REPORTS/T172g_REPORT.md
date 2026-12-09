@@ -91,7 +91,7 @@ Steam Takas Koruması (Temmuz 2025) alıcıya gelen eşyayı 7 gün herkese aç�
 - **Entegrasyon** (LocalDB, `INTEGRATION_TEST_SQL_SERVER`): Transactions 831/831, API 930 (ilk koşuda 62 kırık: 58'i yukarıdaki Reset hatası, 4'ü LocalDB bağlantı zaman aşımı — düzeltmeden sonra o beş sınıf 99/99), Platform 75, Notifications 90, Fraud 82, Disputes 58, Auth 41, Admin 22, Shared 16, Payments 6 — hepsi geçti.
 - **sidecar-steam:** vitest 357/357, lint, format (LF), `tsc`, build. **sidecar-fake:** vitest 208/208, lint (0 hata; 33 `no-explicit-any` uyarısı test dosyalarında), format (LF), `tsc`, build. **compose-secrets:** 26/26.
 - **frontend:** lint, `tsc --noEmit`, vitest 488/488.
-- **e2e:** `tsc --noEmit`, lint, prettier (LF), `playwright test --list` 43 test / 12 dosya. Yığın yerelde koşulmadı (Docker RAM); CI koşar.
+- **e2e:** `tsc --noEmit`, lint, prettier (LF), `playwright test --list` 43 test / 12 dosya. Yığın yerelde koşulmadı (Docker RAM). **Düzeltme (doğrulama tur 2, S2):** `settlement-trace.spec.ts` o zaman hiçbir CI işinde koşmuyordu (matriste `test:trace` yoktu); "CI koşar" yalnız diğer 11 dosya için doğruydu. Tur 2'de kendi advisory işi eklendi — sonucu aşağıda.
 
 ### Bozma (kritik satırlar bilerek bozuldu, test koşuldu, geri alındı)
 
@@ -168,6 +168,33 @@ Doğrulama tur 1: ✗ FAIL (HEAD `15f46787`; tek sebep S3-1, Orta). Düzeltilenl
 | M28 | Servis `SettlementAnomalySeenAt`'i yazmaz | ✓ 4 kırık |
 
 Sonda `git status` temiz: izlenen dosyalarda bozma kalmadı.
+
+## Doğrulama tur 2 düzeltmeleri (2026-12-09)
+
+Doğrulama tur 2 (HEAD `a825f46a`): yeni bulgular yalnız Düşük/Bilgi (S1–S4). Düzeltilenler:
+
+| # | Bulgu | Ne yapıldı |
+|---|---|---|
+| S1 | Anormal ve temiz okumalar dönüşümlü gelirse (ör. 2, 2, ikiz …) işlem ne doğrulanıyor ne eskale oluyordu — süresiz, sessiz bekleme | **Genel bekleme tavanı:** `SettlementTraceDecision.CapOverdue` (`Decide` → `ConfirmAnomaly` → `CapOverdue`). Bekleyen her adım (`WaitProtected`, `WaitProtectedAgain`, `WaitFirstUnprotected`, `WaitSecondSighting`, `AnomalyUnconfirmed`) `now > PayoutEligibleAt + settlement.protection_overdue_hours` (48 sa) olunca `ProtectionOverdue` → admin `SETTLEMENT_PROTECTION_OVERDUE`. Yeni gerekçe eklenmedi, mevcut kod genelleştirildi (daha sade; admin ekranı ayrıntıda nedeni adıyla yazar: "korumalı bağlamında (16)", "son okuma anormal (teyitsiz)", "iki temiz görüş tamamlanamadı"). Ödeme açmaz; `Verified`, eskale eden adımlar ve okunamayan tur değişmez (okunamama eşiği aynı). Tek seferlik: `EscalateAsync`'in `SettlementEscalatedAt` idempotency'si. Gerekçe 0 sınıfında kaldı (yapışkan değil): sonra iki temiz bağlam-2 görüşü gelirse tur yine doğrulanır, ödeme yine onay kapısından. Ayar açıklaması (seed 86, katalog etiketi "Mutabakat süre aşımı eskalasyon eşiği") T172g migration'ında güncellendi (main'de değil). Belgeler: 02, 03, 05 §4.4a "Bekleme tavanı", 06, 08 §2.3.1, DEPLOY_RUNBOOK §I.6 (+ admin adımı nedenlere ayrıldı). **Grafana:** yeni kural gerekmedi — eskalasyon `SettlementReviewRequiredEvent` yayımlar, `admin-money-alarm-raised` (`kind = notifications.settlement-review-admin`) her gerekçede zaten ateşler |
+| S2 | `settlement-trace.spec.ts` hiçbir CI işinde koşmuyordu | `ci.yml` e2e matrisine advisory `T172g settlement-trace` işi (`script: test:trace`, 50 dk: iki test mutabakat cron'unu bekler — ~15 + ~13 dk — artı imaj/yığın). YAML `js-yaml` ile ayrıştırıldı (12 bacak); e2e `tsc` temiz. Spec yerelde koşulmadı. Rapordaki "CI koşar" iddiası düzeltildi (Test Sonuçları). **Sonuç:** PR CI'ındaki bu işin sonucu ilk koşudan sonra okunmalı — bu rapor yazılırken henüz koşmamıştı |
+| S3 | Eski 8 gün / "kesin tarih" kalıntıları | Satıcı başlığı 4 dilde "en erken": TR "Ödemeniz en erken {date} tarihinde yapılacak", EN "… on {date} at the earliest", ES "… como pronto el {date}", ZH "最早将于 {date}"; 04 §7.3 tablosu aynı ifadeye çekildi; `StateActionPanel.test.tsx` "at the earliest"ı denetliyor. 8 gün → 7 gün + iki görüş: DEPLOY_RUNBOOK §I (geri alma/devir paragrafı), 08 §3.7 (Ethereum sweep), `SettlementNotice.tsx` yorumu, 10 §MVP (kapsam + risk satırı), DEFERRED_BACKLOG `P2P-SettlementTiering` (iki açık satır), `.env.example`, `SettlementVerificationJob` yorumu, `DeliveryConfirmationServiceTests` yorumu, `emergency-hold.spec.ts` yorumu. 02 satır 711 (T168 notu) tarihçe: olduğu gibi bırakıldı, yalnız "T172g ile 7 gün" eki. **Bilerek dokunulmayanlar:** tarihçe/changelog/arşiv satırları; seed 76 ve migration'lardaki ücret tamponu açıklaması, `FinancialCalculator`, 05 §3, 06 Id 76, 10 kapasite satırı, 08 §3.4 ve sidecar/Grafana yorumlarındaki "~8 gün" — bunlar depozit adresinin açık kalma süresinin yaklaşık değeri (7 gün + Steam gün sınırı payı ≤ 1 gün + ≥ 1 sa ≈ 7–8 gün), hâlâ doğru; seed açıklamasını değiştirmek yeni veri migration'ı isterdi |
+
+**Testler (kendi koşumum, düzeltmelerden sonra):** backend tüm Unit-filter (`FullyQualifiedName!~.Integration&FullyQualifiedName!~.Contract`) — Transactions 1209, Shared 714, API 338, Notifications 172 (LocalDB ortam değişkeniyle), Platform 161, Steam 104, Auth 96, Users 49, Realtime 44, Disputes 25, Fraud 19, hepsi geçti · Transactions Integration (LocalDB) 842/842 · frontend vitest 488/488, `tsc` temiz, eslint + prettier (değişen dosyalar) temiz · e2e `tsc --noEmit` temiz, prettier temiz.
+
+**Yeni testler (S1):** `SettlementTraceDecisionTests` — `Cap_AnyWait_PastTheThreshold_…` (5 bekleme türü, eşikte bekler, eşikten 1 sn sonra eskale), `Cap_NeverTouchesAStepThatDoesNotWait` (6 tür), `Cap_TheThresholdIsTheConfiguredOne`, `AlternatingAnomalyAndCleanReads_AreCappedAfter48Hours_NeverPaid`, `NormalPath_ProtectionEnds_TwoSightings_IsVerifiedBeforeTheCeiling` (r = 0 ve 24 sa). `SettlementOverdueCeilingTests` (gerçek iş + servis, SQL Server, 5 dk'lık tik): dönüşümlü dizi 48 sa sonraki ilk okumada tek eskalasyon, ödeme yok · eskalasyon tek seferlik (26 sa daha okunur, 1 olay) · eskalasyondan sonra iki temiz görüş yine doğrular · normal yol (r = 0 / 24 sa) eşiğe takılmaz.
+
+**Bozma (her biri uygulandı, Transactions `~Settlement` 147 test koşuldu, geri alındı; zaman aşımı 0):**
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| P1 | Tavan kaldırılır (`CapOverdue` adımı aynen döndürür) | ✓ 12 kırık |
+| P2 | `AnomalyUnconfirmed` bekleyen sayılmaz | ✓ 4 kırık |
+| P3 | Eşik `<=` → `<` (tam eşikte eskale) | ✓ 11 kırık |
+| P4 | Tavan `Verified`'e de uygulanır | ✓ 2 kırık |
+| P5 | Eskalasyon tek seferlik değil (idempotency kaldırılır) | ✓ 7 kırık |
+| P6 | Servis tavanı ham adıma uygular (`ConfirmAnomaly` atlanır) | ✓ 7 kırık |
+
+Sonda `git diff a825f46a -- backend/src` yalnız amaçlanan değişiklikleri içeriyor; izlenen dosyalarda bozma kalmadı.
 
 ## Commit & PR
 
