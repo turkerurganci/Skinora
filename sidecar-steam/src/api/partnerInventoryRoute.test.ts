@@ -220,6 +220,7 @@ describe('GET /api/partner-inventory/:steamId (T172g)', () => {
         cookies: () => ({ sessionId: 'aabbccddeeff001122334455', steamLoginSecure: 'x' }),
         refreshAfterRejection: async () => false,
         recordRejectedAfterRefresh: () => {},
+        recordPageAccepted: () => {},
       },
       queue: { run: (fn) => fn(), recordRateLimited: () => {}, recordAccepted: () => {} },
       http: { request: async () => answers.shift()! },

@@ -35,8 +35,10 @@ import type { PlatformCookies } from './PlatformSession.js';
  *
  * <para>
  * A session-less answer (login redirect, 401/403, HTML instead of JSON)
- * refreshes the session ONCE and repeats that request ONCE. A 429 is never
- * repeated (PlatformAccountQueue cools the account down).
+ * refreshes the session ONCE and repeats that request ONCE (the session may
+ * refuse the refresh while it backs off after rejected cookies — then the read
+ * is UNREADABLE at once). A successful page tells the session Steam accepted
+ * it. A 429 is never repeated (PlatformAccountQueue cools the account down).
  * </para>
  *
  * <para><b>Never logged / returned:</b> the trade token, the cookies.</para>
@@ -88,6 +90,8 @@ export interface PartnerSession {
   cookies(): PlatformCookies | null;
   refreshAfterRejection(): Promise<boolean>;
   recordRejectedAfterRefresh(): void;
+  /** Steam answered a page with the session (ends a rejection streak). */
+  recordPageAccepted(): void;
 }
 
 /** What the fetcher needs from the queue (PlatformAccountQueue). */
@@ -278,7 +282,10 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
       // A successful JSON page first: the marker text below must not be
       // matched inside item data (a name tag can carry any text).
       const page = successfulPage(response);
-      if (page !== null) return page;
+      if (page !== null) {
+        this.session.recordPageAccepted();
+        return page;
+      }
 
       if (response.body.includes(INVALID_LINK_MARKER)) {
         throw new ReadFailure({

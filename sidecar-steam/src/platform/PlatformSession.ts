@@ -27,9 +27,21 @@ import { logger as defaultLogger, type Logger } from '../logger.js';
  *   <item>A session-less answer from Steam (login redirect, 401/403, HTML
  *   instead of JSON) triggers ONE refresh; the caller repeats its request
  *   once (PartnerInventoryFetcher).</item>
- *   <item>A failed refresh is retried after 1 → 2 → 4 → … → 30 min. Three
- *   consecutive failures → state `down`: the cookies are dropped and every read
- *   answers PLATFORM_SESSION_DOWN until a retry succeeds.</item>
+ *   <item>A failed refresh (`getWebCookies` throws) is retried after
+ *   1 → 2 → 4 → … → 30 min. Three consecutive failures → state `down`: the
+ *   cookies are dropped and every read answers PLATFORM_SESSION_DOWN until a
+ *   retry succeeds.</item>
+ *   <item>Steam rejecting FRESHLY issued cookies (the repeated request is
+ *   session-less again) is a separate streak — a successful `getWebCookies`
+ *   proves nothing here, so it does NOT end the streak; only a page Steam
+ *   accepted does (`recordPageAccepted`). Each rejected cookie set counts once.
+ *   After a rejection, the next rejection-triggered refresh waits
+ *   1 → 2 → 4 → … → 30 min (no `getWebCookies` per read); inside that wait a
+ *   session-less answer just fails the read. Three rejected sets in a row →
+ *   state `down` (health `degraded`, `skinora_steam_platform_session_up` 0);
+ *   cookies stay in memory (handed out ONLY as a probe, once the back-off
+ *   ends — one read: old cookies → refresh → fresh cookies). A refresh while
+ *   in this state does not bring the session `up`; an accepted page does.</item>
  *   <item>An expired refresh token is not retried (it cannot work): `down`
  *   until a new token is installed and the service restarted.</item>
  * </list>
@@ -74,7 +86,10 @@ const defaultScheduler: Scheduler = (fn, delayMs) => {
 const randomSessionId = (): string => randomBytes(12).toString('hex');
 
 const MINUTE_MS = 60_000;
-/** Consecutive failures that mark the session `down`. */
+/**
+ * Consecutive failures that mark the session `down` — refresh failures and
+ * rejected fresh cookie sets, each counted on its own.
+ */
 export const FAILURES_UNTIL_DOWN = 3;
 /** Retry back-off ceiling (1 → 2 → 4 → 8 → 16 → 30 min). */
 export const MAX_RETRY_DELAY_MS = 30 * MINUTE_MS;
@@ -181,6 +196,12 @@ export class PlatformSession {
   private reason: string;
   private active: ActiveCookies | null = null;
   private failures = 0;
+  /** Fresh cookie sets Steam rejected since the last accepted page. */
+  private rejectedCookieSets = 0;
+  /** Until this moment (epoch ms) a session-less answer starts no refresh. */
+  private rejectionRetryAtMs: number | null = null;
+  /** The cookie set last counted as rejected (one set counts once). */
+  private lastRejectedCookies: ActiveCookies | null = null;
   private cancelTimer: CancelTimer | null = null;
   private inFlight: Promise<boolean> | null = null;
   private stopped = false;
@@ -233,7 +254,12 @@ export class PlatformSession {
    * cookie is not handed out; a refresh is started instead.
    */
   cookies(): PlatformCookies | null {
-    if (this.currentState !== 'up' || this.active === null) return null;
+    if (this.active === null) return null;
+    // `down` because Steam kept rejecting fresh cookies: one probe read per
+    // back-off window, so the session can come back when Steam accepts again.
+    const probe =
+      this.currentState === 'down' && this.isRejectionDown() && this.rejectionWaitOver();
+    if (this.currentState !== 'up' && !probe) return null;
     if (this.active.expiresAtMs !== null && this.now() >= this.active.expiresAtMs) {
       void this.refresh();
       return null;
@@ -245,18 +271,59 @@ export class PlatformSession {
    * Steam answered a request as if it were not logged in. Refresh now (one
    * refresh shared by every caller that sees the same answer); true when a
    * fresh session is in hand and the caller may repeat its request ONCE.
+   * After a rejected fresh cookie set the next refresh waits out the back-off:
+   * until then false, without asking Steam for cookies.
    */
   async refreshAfterRejection(): Promise<boolean> {
     if (this.currentState === 'not_configured' || this.refreshToken === null) return false;
+    if (!this.rejectionWaitOver()) return false;
     return this.refresh();
   }
 
   /**
    * The request was repeated with fresh cookies and Steam still answered
-   * session-less: counts as a failed refresh (three in a row → `down`).
+   * session-less. Counted once per cookie set; three sets in a row → `down`.
+   * Only {@link recordPageAccepted} ends the streak — a successful
+   * `getWebCookies` does not (Steam hands out cookies it then rejects).
    */
   recordRejectedAfterRefresh(): void {
-    this.recordFailure('Steam rejected freshly issued session cookies');
+    if (this.stopped) return;
+    if (this.active !== null && this.active === this.lastRejectedCookies) return;
+    this.lastRejectedCookies = this.active;
+    this.rejectedCookieSets += 1;
+    const delay = retryDelayMs(this.rejectedCookieSets);
+    this.rejectionRetryAtMs = this.now() + delay;
+    if (this.isRejectionDown()) {
+      this.setState(
+        'down',
+        `Steam rejected ${this.rejectedCookieSets} freshly issued cookie sets in a row`,
+      );
+    }
+    this.log.warn(
+      {
+        event: 'PLATFORM_SESSION_COOKIES_REJECTED',
+        consecutiveRejections: this.rejectedCookieSets,
+        state: this.currentState,
+        nextRefreshAllowedInSeconds: Math.round(delay / 1000),
+      },
+      'Steam rejected freshly issued platform session cookies',
+    );
+  }
+
+  /** Steam answered a page with the session: the rejection streak is over. */
+  recordPageAccepted(): void {
+    if (this.rejectedCookieSets === 0) return;
+    const wasDown = this.isRejectionDown();
+    this.rejectedCookieSets = 0;
+    this.rejectionRetryAtMs = null;
+    this.lastRejectedCookies = null;
+    if (wasDown && this.currentState === 'down' && this.active !== null) {
+      this.setState('up', 'Steam accepted the session again');
+      this.log.info(
+        { event: 'PLATFORM_SESSION_ACCEPTED_AGAIN' },
+        'Steam accepted the platform session again',
+      );
+    }
   }
 
   /** `/health` check — `healthy` only with a live session, otherwise `degraded`; never `unhealthy`. */
@@ -303,7 +370,16 @@ export class PlatformSession {
       const cookies = selectCommunityCookies(raw, this.makeSessionId);
       this.active = cookies;
       this.failures = 0;
-      this.setState('up', 'session up');
+      if (this.isRejectionDown()) {
+        // New cookies are not proof: Steam rejected the last ones too. Stay
+        // `down` until a page is accepted (recordPageAccepted).
+        this.setState(
+          'down',
+          `cookies renewed; Steam rejected the last ${this.rejectedCookieSets} sets — waiting for an accepted page`,
+        );
+      } else {
+        this.setState('up', 'session up');
+      }
       const delay = this.nextRefreshDelayMs(cookies.expiresAtMs);
       this.scheduleRefresh(delay);
       this.log.info(
@@ -330,7 +406,7 @@ export class PlatformSession {
     if (this.failures >= FAILURES_UNTIL_DOWN) {
       this.active = null;
       this.setState('down', `${this.failures} consecutive failures: ${reason}`);
-    } else if (this.currentState !== 'up') {
+    } else if (this.currentState !== 'up' && !this.isRejectionDown()) {
       this.setState('connecting', `attempt ${this.failures} failed: ${reason}`);
     }
     this.log.warn(
@@ -363,6 +439,14 @@ export class PlatformSession {
       this.cancelTimer = null;
       void this.refresh();
     }, delayMs);
+  }
+
+  private isRejectionDown(): boolean {
+    return this.rejectedCookieSets >= FAILURES_UNTIL_DOWN;
+  }
+
+  private rejectionWaitOver(): boolean {
+    return this.rejectionRetryAtMs === null || this.now() >= this.rejectionRetryAtMs;
   }
 
   private clearTimer(): void {

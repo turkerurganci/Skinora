@@ -78,11 +78,13 @@ function setup(responder: Responder, sessionOverrides: Partial<PartnerSession> =
     cookies: vi.fn(() => COOKIES),
     refreshAfterRejection: vi.fn(async () => true),
     recordRejectedAfterRefresh: vi.fn(),
+    recordPageAccepted: vi.fn(),
     ...sessionOverrides,
   } as PartnerSession & {
     cookies: ReturnType<typeof vi.fn>;
     refreshAfterRejection: ReturnType<typeof vi.fn>;
     recordRejectedAfterRefresh: ReturnType<typeof vi.fn>;
+    recordPageAccepted: ReturnType<typeof vi.fn>;
   };
   const metrics: PartnerReadMetric[] = [];
   const logs: unknown[] = [];
@@ -361,6 +363,8 @@ describe('PartnerInventoryFetcher (T172g)', () => {
     expect((await t.fetcher.read(BUYER, TOKEN)).result).toBe('READ');
     expect(t.session.refreshAfterRejection).toHaveBeenCalledTimes(1);
     expect(t.calls.map((u) => u.searchParams.get('contextid'))).toEqual(['16', '16', '2']);
+    // Each accepted page ends a rejection streak (PlatformSession.recordPageAccepted).
+    expect(t.session.recordPageAccepted).toHaveBeenCalledTimes(2);
   });
 
   it('still session-less after the refresh → PLATFORM_SESSION_DOWN, counted against the session, no third try', async () => {
@@ -372,6 +376,7 @@ describe('PartnerInventoryFetcher (T172g)', () => {
     expect(t.calls).toHaveLength(2);
     expect(t.session.refreshAfterRejection).toHaveBeenCalledTimes(1);
     expect(t.session.recordRejectedAfterRefresh).toHaveBeenCalledTimes(1);
+    expect(t.session.recordPageAccepted).not.toHaveBeenCalled();
   });
 
   it('the refresh itself fails → PLATFORM_SESSION_DOWN, no repeat', async () => {

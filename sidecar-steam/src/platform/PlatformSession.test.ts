@@ -120,6 +120,15 @@ function harness(
 
 const flush = () => new Promise<void>((r) => setImmediate(r));
 
+/** `n` reads in the fetcher's order, each after the previous back-off: refresh → repeat rejected. */
+async function rejectFreshCookieSets(h: ReturnType<typeof harness>, n: number): Promise<void> {
+  for (let i = 0; i < n; i++) {
+    if (i > 0) h.advance(retryDelayMs(i));
+    expect(await h.session.refreshAfterRejection()).toBe(true);
+    h.session.recordRejectedAfterRefresh();
+  }
+}
+
 describe('PlatformSession (T172g)', () => {
   it('without a token: not_configured, no Steam call, health degraded (never unhealthy)', async () => {
     const h = harness({ refreshToken: null, tokenExpiresAt: null });
@@ -258,15 +267,79 @@ describe('PlatformSession (T172g)', () => {
     expect(h.source).toHaveBeenCalledTimes(2);
   });
 
-  it('fresh cookies rejected three times → down', async () => {
+  it('fresh cookies rejected: a successful getWebCookies does not end the streak; three sets → down', async () => {
     const h = harness();
     h.session.start();
     await flush();
-    h.session.recordRejectedAfterRefresh();
+    // The fetcher's real order per read: session-less → refreshAfterRejection
+    // (getWebCookies succeeds) → repeat → session-less again → recordRejectedAfterRefresh.
+    expect(await h.session.refreshAfterRejection()).toBe(true);
     h.session.recordRejectedAfterRefresh();
     expect(h.session.state).toBe('up');
+    // The same cookie set rejected again (a concurrent read) counts once.
+    h.session.recordRejectedAfterRefresh();
+
+    // Inside the 1 min back-off: no refresh, no getWebCookies.
+    expect(await h.session.refreshAfterRejection()).toBe(false);
+    expect(h.source).toHaveBeenCalledTimes(2);
+
+    h.advance(1 * MINUTE);
+    expect(await h.session.refreshAfterRejection()).toBe(true);
+    h.session.recordRejectedAfterRefresh();
+    expect(h.session.state).toBe('up');
+    h.advance(1 * MINUTE);
+    expect(await h.session.refreshAfterRejection()).toBe(false); // back-off now 2 min
+    h.advance(1 * MINUTE);
+    expect(await h.session.refreshAfterRejection()).toBe(true);
     h.session.recordRejectedAfterRefresh();
     expect(h.session.state).toBe('down');
+    expect(h.session.healthCheck().status).toBe('degraded');
+    expect(h.states).toEqual(['connecting', 'up', 'down']);
+    expect(h.source).toHaveBeenCalledTimes(4);
+    // Down and inside the 4 min back-off: no cookies, no refresh.
+    expect(h.session.cookies()).toBeNull();
+    expect(await h.session.refreshAfterRejection()).toBe(false);
+    expect(h.source).toHaveBeenCalledTimes(4);
+  });
+
+  it('rejection-down: the scheduled refresh keeps it down; a probe after the back-off; an accepted page → up', async () => {
+    const h = harness();
+    h.session.start();
+    await flush();
+    await rejectFreshCookieSets(h, FAILURES_UNTIL_DOWN);
+    expect(h.session.state).toBe('down');
+    // Back-off of the third rejection (4 min) not over yet.
+    expect(h.session.cookies()).toBeNull();
+    h.advance(4 * MINUTE);
+    // Half-life refresh fires: new cookies, but no proof → still down.
+    await h.fire();
+    expect(h.session.state).toBe('down');
+    // Probe allowed: cookies handed out although the state is down.
+    expect(h.session.cookies()).not.toBeNull();
+    expect(h.session.healthCheck().status).toBe('degraded');
+    h.session.recordPageAccepted();
+    expect(h.session.state).toBe('up');
+    expect(h.session.healthCheck().status).toBe('healthy');
+    expect(h.states).toEqual(['connecting', 'up', 'down', 'up']);
+    // Streak over: the next rejection refreshes at once again.
+    expect(await h.session.refreshAfterRejection()).toBe(true);
+  });
+
+  it('a refresh failure while rejection-down does not turn the state into connecting', async () => {
+    let fail = false;
+    const h = harness({
+      source: async () => {
+        if (fail) throw new Error('HTTP error 502');
+        return webCookies(h.now + 24 * HOUR);
+      },
+    });
+    h.session.start();
+    await flush();
+    await rejectFreshCookieSets(h, FAILURES_UNTIL_DOWN);
+    fail = true;
+    await h.fire();
+    expect(h.session.state).toBe('down');
+    expect(h.states).toEqual(['connecting', 'up', 'down']);
   });
 
   it('an expired cookie is not handed out; a refresh starts instead', async () => {

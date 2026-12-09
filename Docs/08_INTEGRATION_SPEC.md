@@ -478,8 +478,9 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 | Cevap metninde "Trade Offers can only be sent to friends" (ölçülmüş tek biçim) | 422 `INVALID_LINK` / `TRADE_LINK_INVALID` | Hayır — alıcı yeni bağlantı verir |
 | 429 | 503 `UNREADABLE` / `RATE_LIMITED`; hesap soğumaya girer (§2.6) | **Hayır** — sidecar tekrarlamaz; okuma bir sonraki turda yeniden istenir |
 | Soğuma sürüyor ya da kuyruk 20 sn'i aşacak | 503 `RATE_LIMITED` (Steam'e gidilmez) | Hayır |
-| Oturumsuz cevap (401/403, yönlendirme, 2xx HTML; biçim **doğrulanmadı**) | Çerezler bir kez yenilenir, istek **bir kez** tekrarlanır; yine oturumsuzsa 503 `PLATFORM_SESSION_DOWN` (oturum yenilemesi sürer) | Bir kez |
-| Oturum `down` — yenileme üst üste 3 kez başarısız | 503 `PLATFORM_SESSION_DOWN` | Oturum kendi geri çekilmesiyle (1-2-4-…-30 dk) yenilemeyi dener |
+| Oturumsuz cevap (401/403, yönlendirme, 2xx HTML; biçim **doğrulanmadı**) | Çerezler bir kez yenilenir, istek **bir kez** tekrarlanır; yine oturumsuzsa 503 `PLATFORM_SESSION_DOWN` ve o çerez takımı "reddedildi" sayılır. Bir reddedilmeden sonraki yenileme 1-2-4-…-30 dk bekler; bu sırada oturumsuz cevap yenilemesiz 503 `PLATFORM_SESSION_DOWN` olur | Bir kez (geri çekilme içinde hiç) |
+| Oturum `down` — yenileme (`getWebCookies`) üst üste 3 kez başarısız | 503 `PLATFORM_SESSION_DOWN` | Oturum kendi geri çekilmesiyle (1-2-4-…-30 dk) yenilemeyi dener |
+| Oturum `down` — Steam üst üste 3 taze çerez takımını reddetti (sayaç yalnız kabul edilen sayfayla sıfırlanır, başarılı `getWebCookies` ile değil) | 503 `PLATFORM_SESSION_DOWN` | Geri çekilme dolunca tek okuma deneme olarak gider; sayfa kabul edilirse oturum `up` |
 | Oturum `down` — belirteç geçersiz ya da süresi geçmiş | 503 `PLATFORM_SESSION_DOWN` | Hayır — elle yeniden giriş (DEPLOY_RUNBOOK §Q.5) |
 | Yenileme belirteci yok | 503 `PLATFORM_SESSION_NOT_CONFIGURED` | Hayır — DEPLOY_RUNBOOK §Q.2 |
 | Ağ hatası, zaman aşımı (8 sn), 5xx, bozuk JSON, `success` true değil, `rgInventory` yok, tanınmayan özellik biçimi, 10 sayfa aşıldı | 503 `STEAM_UNAVAILABLE` | Hayır (bir sonraki tur) |

@@ -2214,7 +2214,10 @@ Belirteç ve çerezler hiçbir log satırına, metrik etiketine ya da hata gövd
 
 ### Q.4 Sağlık, metrikler, alarmlar
 
-Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. Yenileme hatası 1 → 2 → 4 → … → 30 dk arayla denenir; **üst üste 3 hata → `down`**.
+Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. İki ayrı sayaç vardır:
+
+- **Yenileme hatası** (`getWebCookies` hata verir): 1 → 2 → 4 → … → 30 dk arayla yeniden denenir; **üst üste 3 hata → `down`** (log `PLATFORM_SESSION_REFRESH_FAILED`).
+- **Steam taze çerezi reddeder** (yenilemeden sonra tekrarlanan istek yine oturumsuz): her çerez takımı bir kez sayılır; sayaç `getWebCookies` başarısıyla **sıfırlanmaz**, yalnız Steam bir sayfayı oturumla kabul edince sıfırlanır. Bir reddedilmeden sonraki yenileme 1 → 2 → 4 → … → 30 dk bekler; bu arada oturumsuz cevap alan okuma yenileme yapmadan `PLATFORM_SESSION_DOWN` döner (okuma başına `getWebCookies` yok). **Üst üste 3 reddedilen takım → `down`** (log `PLATFORM_SESSION_COOKIES_REJECTED`; sağlık `degraded`, `skinora_steam_platform_session_up` 0). `down`'dayken yeni çerez almak oturumu açmaz; bekleme dolunca tek bir okuma deneme olarak gider, Steam sayfayı kabul ederse oturum `up`'a döner (log `PLATFORM_SESSION_ACCEPTED_AGAIN`).
 
 ```bash
 docker compose -f docker-compose.yml logs skinora-steam-sidecar | grep -o '"platformTokenSource":"[a-z]*"\|PLATFORM_[A-Z_]*' | sort | uniq -c
@@ -2228,7 +2231,7 @@ docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http:/
 
 | Alarm (`infra/grafana/provisioning/alerting/rules.yml`) | Koşul | Ne yapılır |
 |---|---|---|
-| `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
+| `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5); `PLATFORM_SESSION_COOKIES_REJECTED` (Steam çerez veriyor ama okumada kabul etmiyor — hesap kısıtı ya da Steam tarafı değişiklik olabilir) → yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
 | `steam-platform-token-expiring` (warning) | `skinora_steam_platform_refresh_token_expires_in_seconds` < 30 gün | §Q.5 "Yenileme" |
 
 Diğer metrikler: `skinora_steam_partner_inventory_reads_total{result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
