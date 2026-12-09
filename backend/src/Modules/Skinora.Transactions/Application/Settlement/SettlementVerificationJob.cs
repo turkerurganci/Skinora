@@ -22,7 +22,7 @@ namespace Skinora.Transactions.Application.Settlement;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why this job exists at all.</b> Waiting eight days protects nothing on its
+/// <b>Why this job exists at all.</b> Waiting out the window protects nothing on its
 /// own; what protects is the re-read at the end of the window. Until this job
 /// stamps <c>SettlementVerifiedAt</c>, the COMPLETED guard refuses to advance
 /// and <see cref="Transfers.SellerPayoutQueueJob"/> queues nothing — so the
@@ -119,6 +119,13 @@ public sealed class SettlementVerificationJob
         // waits for the dispute's own outcome, and a hold freezes everything.
         var escalatedRecheckBefore = nowUtc - EscalatedRecheckInterval;
 
+        // T172g — a row in the window is re-read every
+        // settlement.trace_read_interval_minutes, not every tick: each round
+        // spends a read on the platform account's rate-limited queue (08 §2.6;
+        // ~12 requests/min, 2 per read), and the protection boundary is a
+        // day-scale event.
+        var traceRecheckBefore = nowUtc - TimeSpan.FromMinutes(settings.TraceReadIntervalMinutes);
+
         var candidateIds = await _db.Set<Transaction>()
             .AsNoTracking()
             .Where(t => t.Status == TransactionStatus.ITEM_DELIVERED
@@ -128,6 +135,7 @@ public sealed class SettlementVerificationJob
                 && t.DeliveryReversedAt == null
                 && t.PayoutEligibleAt != null
                 && t.PayoutEligibleAt <= nowUtc
+                && (t.SettlementCheckedAt == null || t.SettlementCheckedAt <= traceRecheckBefore)
                 // Already with an admin → re-checked hourly rather than every
                 // tick (see EscalatedRecheckInterval).
                 && (t.SettlementEscalatedAt == null
@@ -227,6 +235,42 @@ public sealed class SettlementVerificationJob
             case SettlementVerdict.NoDeliveryReference:
                 await EscalateAsync(
                     transaction, SettlementReviewReasons.NoDeliveryReference, result, nowUtc, cancellationToken);
+                break;
+
+            // T172g — the trace route is waiting (still trade-protected, the
+            // second context-2 sighting is not due, or one anomalous read is not
+            // yet confirmed). Nothing to tell anyone — a wait past
+            // PayoutEligibleAt + settlement.protection_overdue_hours comes back
+            // as ProtectionOverdue instead (SettlementTraceDecision.CapOverdue).
+            case SettlementVerdict.Pending:
+                _logger.LogInformation(
+                    "Transaction {TransactionId}: settlement waiting on the trace — {Detail}",
+                    transaction.Id, result.Detail);
+                await _db.SaveChangesAsync(cancellationToken);
+                break;
+
+            // T172g — conditions no later round can resolve on its own, or that
+            // say the protection behaved unlike Steam's documented 7 days: a
+            // human decides; the payout stays parked (no threshold, like
+            // NoDeliveryReference).
+            case SettlementVerdict.Untraceable:
+                await EscalateAsync(
+                    transaction, SettlementReviewReasons.UntraceableItem, result, nowUtc, cancellationToken);
+                break;
+
+            case SettlementVerdict.TraceAlreadyHeld:
+                await EscalateAsync(
+                    transaction, SettlementReviewReasons.TraceAlreadyHeld, result, nowUtc, cancellationToken);
+                break;
+
+            case SettlementVerdict.TraceAmbiguous:
+                await EscalateAsync(
+                    transaction, SettlementReviewReasons.TraceAmbiguous, result, nowUtc, cancellationToken);
+                break;
+
+            case SettlementVerdict.ProtectionOverdue:
+                await EscalateAsync(
+                    transaction, SettlementReviewReasons.ProtectionOverdue, result, nowUtc, cancellationToken);
                 break;
 
             case SettlementVerdict.Inconclusive:

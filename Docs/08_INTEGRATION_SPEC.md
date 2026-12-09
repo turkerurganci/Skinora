@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-05 — T172e kapanışı (T172f doğrulama notu D4): §3.4 geç ödeme / yanlış token Ethereum satırına onay sayısı 0 yazılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.55** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-09 — T172g: §2.3.1 Item Certificate eşya izi karar girdisi, §2.4 doğrulama. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -318,9 +318,28 @@ Teslimat doğrulaması için "envanter okunamadı" ile "envanter okundu ve item 
 
 | Veri | Kullanım |
 |------|----------|
-| `assetid` | **Yalnız satıcı tarafında** — `ItemAssetId` hâlâ envanterde mi? Trade sonrası Steam yeni ID atadığı için alıcı tarafında kullanılamaz |
-| `classid` + `instanceid` | **Alıcı tarafında** — referans anlık görüntüye göre sayı farkı (02 §9.2) |
+| `assetid` | **Yalnız satıcı tarafında** — `ItemAssetId` hâlâ envanterde mi? Trade sonrası Steam yeni ID atadığı için alıcı tarafında kullanılamaz; sertifikadaki `itemid`'nin okunan `assetid`'ye eşitliği ise iz güvenliğinin parçasıdır (§2.3.1) |
+| `asset_properties` `propertyid 6` (sertifika) | **T172g — karar girdisi:** eşya izi (§2.3.1). Satıcı okumasında ilan/hazır-onay izi; alıcı tarafında teklif listesi okumasında (§2.4.1) aynı iz aranır. Hem açık envanter (bağlam 2) hem teklif listesi (bağlam 2 ve 16) aynı alanı taşır |
+| `classid` + `instanceid` | **Alıcı tarafında — eski sayım yolu** — referans anlık görüntüye göre sayı farkı (02 §9.2); takas korumasında (7 gün) alıcının açık envanterinde görünmediği için sonuç üretmez, yalnız izsiz eski işlemlerde ve `WRONG_ITEM` denetiminde kalır |
 | `tradable` | İşlem oluşturma ve hazırlık onayı kapısı; trade-protected item'lar da burada elenir |
+
+#### 2.3.1 Item Certificate — eşya izi artık karar girdisi (T172g)
+
+**Neden.** Takas her seferinde `assetid`'i değiştirir ve kalıcı bir kimlik yoktur (`original_id` Valve'ce 2017'de kapatıldı; `IEconItems_730/GetPlayerItems` 410 döndürür). Steam'in takas koruması alıcının açık envanterinde item'ı 7 gün göstermediği için sınıf sayımı da yoktur (§2.4.1). Geriye item'ın **üretilmiş görünümü** kalır — tanım, boya, tam aşınma float'ı ve desen tohumu, varsa çıkartma ve anahtarlıklar (üçüncü taraf float veritabanlarının izlediği aynı demet). Bu görünüm envanter cevabının `asset_properties` alanındaki `propertyid 6` ("Item Certificate") değerinde taşınır. T122'de bu alanlar "karar girdisi değildi" (kapsam dışı: `WRONG_ITEM`, 02 §9.2); **T172g'den itibaren karar girdisidir** (teslim kanıtı ve mutabakat — 02 §9.2, §4.5.1).
+
+**Çözüm** (`Skinora.Shared.Steam.ItemCertificateDecoder`, saf fonksiyon; sidecar ham değeri olduğu gibi taşır — `assetProperties` değişmedi, çözüm backend'dedir):
+
+1. Değer hex dizisidir (≤ 2048 karakter, çift uzunluk). Bayt 0 **XOR anahtarıdır**; her bayt bu anahtarla XOR'lanınca düz tampon çıkar (düz tamponun 0. baytı 0'dır).
+2. Düz bayt `1 … n-5` bir `CEconItemPreviewDataBlock` protobuf'udur; **son 4 bayt sağlamadır**.
+3. Kullanılan alanlar: `2` itemid, `3` defindex, `4` paintindex, `7` paintwear (**uint32 varint = float32 bit deseni**), `8` paintseed, `12` çıkartmalar, `20` anahtarlıklar (`11` customname okunur ama ize **girmez**). Bilinen bir alan beklenmeyen tel türünde gelirse yapısal bozukluktur (atlanmaz).
+
+**İz** (`ItemTrace`, anahtar `v1:d{defindex}:p{paintindex}:w{paintwear bitleri, hex}:s{paintseed}` + sıralı `:st[…]` ve `:kc[…]`): `itemid` (her takasta değişir), `inventory` alanı (aynı eşyanın iki okumasında farklı çıktı), accountid, killeater sayacı (oyunda artar; korumadaki eşya oyunda kullanılabilir) ve **isim etiketi** (sahip kararı K8: koruma bittikten sonra uygulanan etiket ikinci görüşü bozmasın; ham sertifika denetim için `Transaction.ItemCertificate`'ta saklanır) izin **dışındadır**. Aşınma **bit düzeyinde** karşılaştırılır; Steam'in yanına yazdığı `float_value` metni altı haneye yuvarlandığı için hiç okunmaz. Ölçüm (2026-12-08): bir Tec-9'un üç sertifikası iki takas boyunca aynı ize çözüldü (defindex 30, paintindex 2, paintwear `0x3e0e0211`, paintseed 666), `itemid` her seferinde farklıydı (18514036356, 53879295069, 54796879915).
+
+**Sağlama baytı denetlenmez — gerekçe.** Formülü belgelenmemiştir; topluluğun yayımladığı aday (düz tamponun crc32'si ile protobuf uzunluğunun karışımı) kayıtlı gerçek sertifikalarda on iki bayt sırası/girdi varyantının hiçbirinde tutmadı. Gerçek sertifikaların hepsini reddeden bir denetim hiç denetim olmamasından kötüdür. Güvenlik bunun yerine üç şeye dayanır: protobuf'un **tam** ayrışması (kalan bayt, kesik alan ya da yanlış tel türü yok) ve `itemid` taşıması, izin `paintwear` ve `paintseed` alanlarının varlığı (`defindex` / `paintindex` yoksa iz anahtarında `-` yazılır; ikisi tek başına izi bozmaz), ve **çözülen `itemid`'nin sertifikanın okunduğu `assetid`'ye eşit olması** (başka bir asset'i adlandıran sertifika bu eşya için kanıt değildir). Bunlardan biri tutmazsa iz geçersizdir.
+
+**Sonuçlar** (`ItemTraceStatus`): `Traced` (iz kuruldu); `Untraceable` (sertifika yok ya da paintwear/paintseed eksik — kasa, çıkartma, ajan gibi; iz anahtarı 1024 karakteri aşarsa da); `Invalid` (sertifika ayrışmıyor ya da başka bir asset'in itemid'sini taşıyor). **İlan ve hazır-onayında yalnız `Traced` kabul edilir** (`ITEM_NOT_TRACEABLE`, 07 §7.2); hazır-onayında okuma sertifikasız/güvenilmezse bu bir kanıt değil bir okunamama sayılır (`STEAM_UNAVAILABLE`, tekrar denenir). İlan okuması önbellekten gelebilir; hazır-onay okuması önbelleği atlar (§2.3 cache bypass), iz bu taze okumada yeniden çıkarılır ve ilandakiyle eşit olmalıdır.
+
+**Neden iz yetmeyebilir (bilinen sınır).** İz tekil kimlik değildir: aynı üretilmiş görünüme sahip iki eşya (kopya/dupe) aynı alıcıda bulunabilir. Bir okumada izle eşleşen birden çok asset **hiçbir zaman** otomatik karara dönüşmez (teslimde "bilinmiyor", mutabakatta art arda iki okumada görülürse `SETTLEMENT_TRACE_AMBIGUOUS` — admin). İstisna: **aynı assetid** bir okumanın hem bağlam 16 hem bağlam 2 cevabında görünürse bu tek eşyadır (okuma 16'yı sonra 2'yi ister; koruma ikisinin arasında bittiyse eşya iki cevapta da görünür) ve bağlam 2 sayılır (`PartnerTraceReadResult.Read`). Alıcıda aynı iz hazır-onay anında zaten varsa otomatik yol o işlemde kapanır (`BuyerTraceAlreadyHeldAt`). Aralıklı görünen bir ikiz ya da Steam'in aralıklı boş cevabı anormal ve temiz okumaları dönüşümlü getirebilir; o zaman ne iki görüş ne iki ardışık anomali tamamlanır. Bunun için mutabakatın bekleme tavanı vardır: `PayoutEligibleAt` + `settlement.protection_overdue_hours` (48 sa) geçip hâlâ doğrulanmamış her bekleme admin'e bir kez düşer (`SETTLEMENT_PROTECTION_OVERDUE`; 05 §4.4a "Bekleme tavanı").
 
 ### 2.4 Trade Offer Yönetimi
 
@@ -336,13 +355,43 @@ Bu bağlantı `Transaction.BuyerTradeUrl` alanından üretilir (06 §3.5); item 
 
 **Kaldırılan bağımlılıklar:** `steam-tradeoffer-manager`, `steamcommunity` (oturum/çerez yönetimi), `steam-totp` (2FA ve mobil trade onayı), bot hesabı kimlik bilgileri, `trade_offer.*` webhook sözleşmesi ve `TradeOfferDirection` sözlüğü.
 
-> **Doğrulama nasıl yapılır:** Platform trade'in tarafı olmadığı için Steam'den "offer kabul edildi" bildirimi alamaz ve `getExchangeDetails` ile yeni asset ID'yi çözemez. Teslimat, her iki tarafın **public envanteri okunarak** doğrulanır: satıcının `ItemAssetId`'si düştü mü ve alıcıda beklenen item sınıfının sayısı arttı mı (02 §9.2, 06 §2.24). Ayrıntılar §2.3.
+> **Doğrulama nasıl yapılır:** Platform trade'in tarafı olmadığı için Steam'den "offer kabul edildi" bildirimi alamaz ve `getExchangeDetails` ile yeni asset ID'yi çözemez. Teslimat, satıcı tarafında **public envanter** okunarak, alıcı tarafında **eşya izinin alıcının teklif listesinde** (bağlam 16 ya da 2, §2.4.1) belirmesiyle doğrulanır: satıcının `ItemAssetId`'si düştü mü ve izi alıcıda tabanda olmadığı hâlde göründü mü (T172g; eski yol: alıcıda beklenen item sınıfının sayısı arttı mı) (02 §9.2, 06 §2.24). Ayrıntılar §2.3, §2.3.1.
 
 **Trade offer durumları:** Kaldırıldı (v3.0). Steam'in offer durum kodlarının (`Active`, `Accepted`, `Countered`, `Declined`, `Expired`, `Canceled`, `InvalidItems`, `CreatedNeedsConfirmation`) platformda bir karşılığı yoktur — offer'ı platform göndermediği için durum kodunu görebileceği bir kanal da yoktur; kod yalnız trade'in taraflarına görünür. Counter offer, red ve süre dolması artık taraflar arasında geçer, platform yalnız **sonucu** gözlemler: item el değiştirdi mi (§2.3, 02 §9.2). Aynı ifade 03 §2.3/5'te de yazılıdır.
 
 **Polling stratejisi:** Kaldırıldı (v3.0). Takip edilecek bir offer olmadığı için poll döngüsü de yoktur; `steam-tradeoffer-manager` bağımlılığı T133'te kaldırıldı (§2.5). Teslimatın ilerlemesi envanter okumasıyla anlaşılır (§2.3).
 
 **Mobile confirmation:** Kaldırıldı (v3.0). Trade'i platform göndermediği için onaylayacağı bir offer da yoktur; mobil onayı kendi trade'i için **satıcı** kendi telefonundan yapar. `steam-totp` bağımlılığı ve `identity_secret` gereksinimi ortadan kalkmıştır.
+
+#### 2.4.1 Teklif listesi okuması — teklif okunur, asla gönderilmez (T172g)
+
+**Neden.** Takasla gelen item alıcının envanterinde takas koruması süresince bağlam **16**'da durur; anonim envanter ucu (§2.3, bağlam 2) onu göstermez. Item'ı gören uç, teklif ekranının "karşı tarafın envanteri" ucudur ve oturum ister. Platform bu yüzden takasla ilgisiz **kendi Steam hesabıyla** oturum açar ve alıcının teklif listesini okur. Teklif **oluşturulmaz, gönderilmez, iptal edilmez**; oturumla yazma yapılamadığı testle gösterilir (aşağıda).
+
+**Steam isteği (ölçüm, 2026-12-08, `b32_partnerinventory_B_to_A` ve `b32_unrelated_account_C`):** oturum çerezleriyle (`sessionid`, `steamLoginSecure`), yalnız `GET`:
+
+```
+https://steamcommunity.com/tradeoffer/new/partnerinventory/?sessionid=<sid>&partner=<SteamID64>&appid=730&contextid=<16|2>&token=<takas belirteci>
+```
+
+- Bağlamlar 16 sonra 2 okunur. Bağlam 16'da `rgInventory` / `rgDescriptions` boş, `rgAssetProperties` dolu geldi; item **sertifikadan** ("Item Certificate", özellik 6) çıkan izle tanınır (§2.3).
+- Takasla ilgisiz, yeni, ücretsiz, Steam Guard'sız bir hesap (C) aynı item'ın sertifikasını okudu; teklif **sayfası** Steam Guard istedi, bu uç istemedi. Sayfa ön yüklemesi ve `Referer` gerekmedi; takas belirteci parametresiz de okundu ama gönderilir (zararsız; gerekip gerekmediği eşyalı, hiç ziyaret edilmemiş bir hesapla **doğrulanmadı**).
+- Oturum: `steam-session` `WebBrowser` yenileme belirteci → `getWebCookies()`; parola ve mobil doğrulayıcı sırrı saklanmaz (05 §3.2, §3.5; DEPLOY_RUNBOOK §Q).
+
+**Sidecar ucu** (`internalKeyAuth` arkasında, önbelleksiz): `GET /api/partner-inventory/:steamId?token=<takas belirteci>`. `steamId` SteamID64; `token` `^[A-Za-z0-9_-]{1,20}$` (backend `TradeUrlParser` kuralı). Bozuk ya da eksik → 400 (değer cevaba yazılmaz). Gövde camelCase; backend `result` alanını ve HTTP kodunu **birlikte** okur:
+
+| HTTP | `result` | `code` | Anlam |
+|---|---|---|---|
+| 200 | `READ` | — | `contexts` **her zaman** iki eleman, `contextId` 16 ve 2 bu sırayla; her birinde `assets: [{ assetId, assetProperties: [{ propertyId, name, intValue, floatValue, stringValue }] }]` (alan adları `/api/inventory` öğesiyle aynı). `assets` = `rgInventory` anahtarları ∪ `rgAssetProperties` anahtarları. Sayfalı cevapta `more_start` ile devam, en çok 10 sayfa |
+| 422 | `INVALID_LINK` | `TRADE_LINK_INVALID` | Yalnız ölçülmüş biçim: cevap metninde "Trade Offers can only be sent to friends" geçer |
+| 503 | `UNREADABLE` | `STEAM_UNAVAILABLE` · `RATE_LIMITED` · `PLATFORM_SESSION_DOWN` · `PLATFORM_SESSION_NOT_CONFIGURED` | Başka her şey — ayrıntı §2.7 |
+
+Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır (yarım `READ` yok). Tanınmayan `rgAssetProperties` biçimi tahminle okunmaz, `UNREADABLE` olur. Başarılı bir JSON sayfası (`success: true`) önce kabul edilir; böylece item ad etiketine yazılmış "Trade Offers can only be sent to friends" metni sonucu `INVALID_LINK`'e çeviremez. Takas belirteci ve çerezler hiçbir log satırına, metrik etiketine, hata gövdesine girmez (gelen isteğin log satırında `token=***`).
+
+**Teklif gönderme yolunun olmadığının testi** (`sidecar-steam/src/platform/`):
+1. Oturumlu HTTP istemcisi (`PlatformHttpClient`) dondurulmuş bir izin listesiyle sarılıdır: yalnız `GET https://steamcommunity.com/tradeoffer/new/partnerinventory/`. Başka yöntem, köken ya da yol (ör. `POST …/tradeoffer/new/send`, `POST …/tradeoffer/<id>/cancel`) ağa çıkmadan programlama hatası fırlatır.
+2. Statik test: kaynak kodda teklif gönderme ucu, `TradeOfferManager`, `steam-tradeoffer-manager`, `steam-totp`, `setCookies(` geçmez; `package.json`'da bu paketler yok; `steamcommunity` örneği oturumsuz kurulur. Oturum çerezi yalnız `PlatformHttpClient`'ta isteğe eklenir.
+
+`steam-session`'ın kendi giriş/yenileme çağrıları (Steam'in kimlik doğrulama API'si) bu istemciden geçmez; kütüphanenin işidir ve teklif uçlarına dokunmaz.
 
 ### 2.5 Kütüphaneler ve Versiyonlama
 
@@ -378,15 +427,18 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 >
 > **Ölçümün kendi sınırı:** koşu **residential bir TR IP'sinden** yapıldı. Üretim trafiği datacenter IP'sinden çıkacak ve Steam'in datacenter aralıklarına daha sıkı davrandığı biliniyor — yani gerçek üretim tavanı bu ölçümden **daha düşük** olabilir. Bu yüzden ölçüm yeni bir varsayılan sayı üretmedi: `10/dk` değeri değiştirilmedi, çünkü onu değiştirmek için gereken şey üretim IP'sinden alınmış ikinci bir ölçümdür. Kapasite planlaması yaparken bu belirsizlik girdi olarak alınmalıdır (10 §4). **Yeniden ölçüm (2026-10-02, aynı residential IP, anonim):** 8 sn arayla (7,5/dk) 15 istek geçti, 16.'sı ve 17.'si 429 aldı; aynı hesap 4 dk sonra yine 200/401/403 döndü. Desen T122 ile aynı: dakikalık hızdan bağımsız, ~15–18 isteklik bir pencere.
 
+> **Platform hesabı ölçümü (2026-12-08, `b32_ratelimit_partnerinventory`) — teklif listesi ucu (§2.4.1), oturumlu, residential TR IP'si:** rampa 15 sn → 6 sn → 3 sn aralıkla 52 istek (4, 10, 20/dk) hepsi 200; 1 sn aralıkta (≈ 46/dk) 28 istekten sonra 429 (o an son 60 sn'de 35 istek). İki ek koşuda 1 sn aralıkla 30 ve 29 istekten sonra 429. Engel son 429'dan **30–60 sn** sonra kalktı (ilk koşuda ≤ ~4 dk); 30 sn'de bir yoklama engeli uzatmadı. **Oturumsuz** istek aynı IP'den aynı anda 200 alırken **oturumlu** istek 429 aldı — engel en azından oturumlu isteklere özgü (hesap mı, IP + oturum mu ayırt edilmedi), bu yüzden platform hesabının kuyruğu anonim Community kuyruğundan ayrıdır. Tek gün, tek IP; pencere mi toplam sayı mı ayırt edilmedi; datacenter IP'si ölçülmedi.
+
 **Platform tarafı korumalar:**
 
 | Koruma | Uygulama |
 |--------|----------|
-| Request queue | Sidecar'da tüm Steam istekleri kuyruğa alınır. **Web API ve Community uçları ayrı kuyruklarda** — limitleri farklıdır |
+| Request queue | Sidecar'da tüm Steam istekleri kuyruğa alınır. **Web API, anonim Community ve platform hesabı uçları ayrı kuyruklarda** — limitleri farklıdır |
+| Platform hesabı kuyruğu (`PlatformAccountQueue`, T172g) | Hesap başına bir kuyruk (bugün tek hesap). `STEAM_PLATFORM_REQUESTS_PER_MINUTE` varsayılan **12** (ölçülen temiz 20/dk'nın %60'ı; `.env` `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE`). 429'da istek **tekrarlanmaz**, hesap soğumaya girer: `STEAM_PLATFORM_COOLDOWN_SECONDS` (varsayılan 60, ölçülen engel 30–60 sn), üst üste 429'da 120 → 240 → 480 → en çok 600 sn; kabul edilen bir cevap sıfırlar. Soğumadaki ya da kuyrukta 20 sn'den uzun bekleyecek istek kuyruğa girmeden `RATE_LIMITED` döner (backend zaman aşımı 30 sn). Bir okuma 2 istektir (bağlam 16 + 2; sayfalıysa fazlası), yani varsayılanla dakikada ~6 okuma. Metrikler `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` |
 | Envanter cache | 2 dakikalık cache ile listeleme çağrıları azaltılır. **Teslimat doğrulaması cache'i atlar** — bayat veri haksız iadeye yol açar (02 §9.2) |
 | Doğrulama okuma bütçesi | Teslimat doğrulaması istek başına iki okuma gerektirir (satıcı + alıcı). Bu, **eşzamanlı aktif teslimat sayısına pratik bir tavan koyar**; sınır 10 §4'te kayıt altındadır |
 | Teslimat taraması bütçesi (`P2P-DeliveryPollingJob`, 2026-10-02) | Tarama dakikada en çok **1** işleme, işlem başına en çok **10 dk**'da bir bakar (`DeliveryPolling:BatchSize` / `RecheckSeconds`). Önce yalnız satıcının envanterini okur; item hâlâ oradaysa tur tek okumadır. Item satıcıdan çıktığında tam doğrulama koşar (satıcı + alıcı, toplam 3 okuma). Satıcı envanteri okunamazsa o dakikanın kalan işlemleri okunmaz. 60 dk'lık bir teslimat penceresi işlem başına çoğunlukla 6 okumayı geçmez. `DeliveryPolling:Enabled=false` taramayı deploy'suz kapatır |
-| Exponential backoff | 429/rate limit hatalarında artan bekleme |
+| Exponential backoff | 429/rate limit hatalarında artan bekleme (platform hesabında istek tekrarı yok, yalnız hesap soğuması — yukarıda) |
 
 ### 2.7 Hata Senaryoları ve Retry
 
@@ -416,7 +468,25 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 | Envanter gizli | `Private` döner — kanıt yolu kapanır, alıcı onayı istenir |
 | Trade-hold sorgusu başarısız | Fail-closed: MA doğrulanamadığı için işlem ilerlemez (02 §9.1) |
 
-> **v3.0:** Oturum süresi dolması, cookie yenileme ve re-login senaryoları kaldırıldı — sidecar'ın Steam oturumu yoktur (05 §3.2).
+> **v3.0:** Bot hesaplarının oturum süresi dolması, cookie yenileme ve re-login senaryoları kaldırıldı. **T172g:** tek istisna platform hesabının yalnız okuma yapan oturumudur — senaryoları aşağıda.
+
+**Teklif listesi okuması (§2.4.1, T172g) — sonuç türleri:**
+
+| Steam'den gelen | Sidecar cevabı | Retry |
+|---|---|---|
+| Her iki bağlam 2xx, `success: true`, tanınan biçim (gerekirse tüm sayfalar) | 200 `READ` | — |
+| Cevap metninde "Trade Offers can only be sent to friends" (ölçülmüş tek biçim) | 422 `INVALID_LINK` / `TRADE_LINK_INVALID` | Hayır — alıcı yeni bağlantı verir |
+| 429 | 503 `UNREADABLE` / `RATE_LIMITED`; hesap soğumaya girer (§2.6) | **Hayır** — sidecar tekrarlamaz; okuma bir sonraki turda yeniden istenir |
+| Soğuma sürüyor ya da kuyruk 20 sn'i aşacak | 503 `RATE_LIMITED` (Steam'e gidilmez) | Hayır |
+| Oturumsuz cevap (401/403, yönlendirme, 2xx HTML; biçim **doğrulanmadı**) | Çerezler bir kez yenilenir, istek **bir kez** tekrarlanır; yine oturumsuzsa 503 `PLATFORM_SESSION_DOWN` ve o çerez takımı "reddedildi" sayılır. Bir reddedilmeden sonraki yenileme 1-2-4-…-30 dk bekler; bu sırada oturumsuz cevap yenilemesiz 503 `PLATFORM_SESSION_DOWN` olur | Bir kez (geri çekilme içinde hiç) |
+| Oturum `down` — yenileme (`getWebCookies`) üst üste 3 kez başarısız | 503 `PLATFORM_SESSION_DOWN` | Oturum kendi geri çekilmesiyle (1-2-4-…-30 dk) yenilemeyi dener |
+| Oturum `down` — Steam üst üste 3 taze çerez takımını reddetti (sayaç yalnız kabul edilen sayfayla sıfırlanır, başarılı `getWebCookies` ile değil) | 503 `PLATFORM_SESSION_DOWN` | Geri çekilme dolunca tek okuma deneme olarak gider; sayfa kabul edilirse oturum `up` |
+| Oturum `down` — belirteç geçersiz ya da süresi geçmiş | 503 `PLATFORM_SESSION_DOWN` | Hayır — elle yeniden giriş (DEPLOY_RUNBOOK §Q.5) |
+| Yenileme belirteci yok | 503 `PLATFORM_SESSION_NOT_CONFIGURED` | Hayır — DEPLOY_RUNBOOK §Q.2 |
+| Ağ hatası, zaman aşımı (8 sn), 5xx, bozuk JSON, `success` true değil, `rgInventory` yok, tanınmayan özellik biçimi, 10 sayfa aşıldı | 503 `STEAM_UNAVAILABLE` | Hayır (bir sonraki tur) |
+| Alıcının envanteri gizli | **Doğrulanmadı** — ölçülene dek yukarıdaki satırlardan biri, `UNREADABLE` | — |
+
+Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır. Yanlış sınıflama yönü güvenli tarafa bakar: geçersiz bağlantıyı okunamaz sanmak yalnız bekletir; okunamazı geçersiz sanmak alıcıdan gereksiz yeni bağlantı isterdi. Backend `UNREADABLE`'ı "bilgi yok" sayar (para park olur, karar verilmez). Oturum kaybı sidecar'ın `/health` durumunu en çok `degraded` yapar, asla `unhealthy` — `unhealthy` aşağıdaki 503 karar ağacını tetikleyip tüm zaman aşımlarını dondururdu (05 §3.2).
 
 ### 2.8 Bağımlılık Riski — "Steam Çökerse Ne Olur?"
 
@@ -980,7 +1050,7 @@ Filtresiz sonuçtan, beklenen token kontratı dışında kalan transferler aşa�
 #### 3.7.7 Ücret politikası (öneriyle kaydedildi — ⚠)
 
 - **Sweep ve payout:** ağ ücretini platform **bir tavana kadar** üstlenir. Alıcıya ayrı bir ağ ücreti satırı eklenmez; satıcının alacağından ağ ücreti düşülmez. Örnek: 20 $'lık satışta alıcı 20,40 öder, satıcı 20,00 alır (11 §F8 K8).
-- **Tavanın üstünde** sweep, payout, iade ve soğuk aktarım gönderilmez (iade ve soğuk aktarım T152 yönetici kararlarıyla — aşağıdaki "İade"): transfer bekler ve alarm verir; ücret tavanın altına inince kendiliğinden gönderilir. Sweep 8 günlük mutabakat penceresi kapandıktan **sonra** çalışır (05 §3.3); bu yüzden tavanın üstündeki bir sweep'in beklemesi pencereye sığmaz ve **sabit bir üst sınırı yoktur**. Beklerken o işlemin payout'u da bekler (payout kendi sweep'i `CONFIRMED` olmadan çıkmaz — §3.7.6) ve admin alarmı verilir (aşağıdaki "bekle" eşiği).
+- **Tavanın üstünde** sweep, payout, iade ve soğuk aktarım gönderilmez (iade ve soğuk aktarım T152 yönetici kararlarıyla — aşağıdaki "İade"): transfer bekler ve alarm verir; ücret tavanın altına inince kendiliğinden gönderilir. Sweep mutabakat doğrulandıktan **sonra** çalışır — teslimden en erken 7 gün + Steam'in gün sınırı payı + iki görüş (≥ 60 dk) sonra (05 §3.3, 02 §4.5.1); bu yüzden tavanın üstündeki bir sweep'in beklemesi pencereye sığmaz ve **sabit bir üst sınırı yoktur**. Beklerken o işlemin payout'u da bekler (payout kendi sweep'i `CONFIRMED` olmadan çıkmaz — §3.7.6) ve admin alarmı verilir (aşağıdaki "bekle" eşiği).
 - **Tavan: işlem başına 0,50 $** (öneriyle kaydedildi — ⚠) (T142). Sweep işlemi (yakıt gönderimi + sweep) için 0,50 $, payout için ayrıca 0,50 $; satış başı en çok **1,00 $**. Tavan gönderim anında canlı ETH/USDT kuruyla gwei'ye çevrilir: T142'nin referans örneğinde sweep tavanı = 0,50 $ ÷ (67.201 gas × ETH fiyatı), payout tavanı = 0,50 $ ÷ (64.031 gas × ETH fiyatı); bugün (ETH 2.364,48 $) bu ~3,1 ve ~3,3 gwei'dir. **T159a'dan beri (yönetici kararı, ⚠ PARA) gas sabit varsayılmaz:** bölen, akışın kendi işlemlerinin `eth_estimateGas` tahminidir (token işlemi tahmin + %10, yakıt kendi tahmini); 67.201 / 64.031 / 85.031 yalnız ölçüm ve örnektir (aşağıda "Uygulandı (T159a)"). **Tavan işlem başına uygulanır (yönetici kararı, T152 doğrulaması ⚠):** imzalanan işlemin en kötü ücreti `gasLimit × maxFeePerGas` tavanı (wei) aşmaz; gas başına tavan, gas tahmini referansın üstündeki bir işlemde tavanı aşıyordu (136.000 gas tahmini → gas limiti 149.600 × 2,05 gwei ≈ 0,725 $). Gönderim, `gasLimit × (baseFee + tip)` tavanın altındaysa yapılır. ETH kuru alınamazsa sweep ve payout bekler (fail-closed). Tavan ve "bekle" eşiği ağ başına ayardır (02 §16.2, 06 §1.4; anahtar adları T148/T149).
 - **"Bekle" eşiği: 3 saat** (öneriyle kaydedildi — ⚠) (T142). Tavan yüzünden **3 saat kesintisiz** bekleyen bir sweep ya da payout admin alarmı verir. Beklemenin başlaması alarm değildir, yalnız metriktir; olağan bekleme yarım saat sürer.
 - **Ölçüm (T142, 2026-10-17; satış başı gas = yakıt 21.000 + sweep 41.273 + payout 63.209 = 125.482; fiyatlar ETH 2.364,48 $ ile):**

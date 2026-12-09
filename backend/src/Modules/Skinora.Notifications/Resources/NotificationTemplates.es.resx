@@ -186,4 +186,10 @@
   <data name="ADMIN_RECONCILIATION_MISMATCH_Body" xml:space="preserve">
     <value>La conciliación diaria encontró {MismatchCount} discrepancia(s) entre el libro y la cadena en {Network}. Revisa los registros de auditoría RECONCILIATION_MISMATCH antes de aprobar pagos.</value>
   </data>
+  <data name="BUYER_TRADE_URL_INVALID_Title" xml:space="preserve">
+    <value>Tu enlace de intercambio de Steam ya no funciona</value>
+  </data>
+  <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
+    <value>Steam rechazó el enlace de intercambio guardado para {ItemName}; probablemente lo regeneraste. Guarda tu nuevo enlace de intercambio en la página de la transacción; hasta entonces, la entrega y el pago quedan en espera.</value>
+  </data>
 </root>

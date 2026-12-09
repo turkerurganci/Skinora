@@ -78,6 +78,120 @@ public interface ISteamInventoryReader
         string steamId64,
         InventoryReadFreshness freshness,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// T172g — read <paramref name="steamId64"/>'s trade-offer partner
+    /// inventory (contexts 16 "Trade-protected Items" and 2) through the
+    /// platform's own Steam session and report where the item with
+    /// <paramref name="traceKey"/> sits (08 §2.4.1). Never cached, never
+    /// creates or sends an offer.
+    /// </summary>
+    /// <remarks>
+    /// Default: <see cref="PartnerTraceReadResult.Unreadable"/> — an
+    /// implementation that cannot read the partner inventory answers "no
+    /// information", the direction that parks money and never releases it.
+    /// Only the sidecar-backed reader overrides it.
+    /// </remarks>
+    Task<PartnerTraceReadResult> ReadPartnerTraceAsync(
+        string steamId64,
+        string tradeToken,
+        string traceKey,
+        CancellationToken cancellationToken)
+        => Task.FromResult(PartnerTraceReadResult.Unreadable("NOT_SUPPORTED"));
+
+    /// <summary>
+    /// T172g — search <paramref name="steamId64"/>'s PUBLIC inventory (the
+    /// anonymous read) for an asset carrying <paramref name="traceKey"/>. Used
+    /// for the settlement reversal signature when the seller has no stored
+    /// trade link. Default: unreadable (see <see cref="ReadPartnerTraceAsync"/>).
+    /// </summary>
+    Task<PartnerTraceReadResult> FindTraceInPublicInventoryAsync(
+        string steamId64,
+        string traceKey,
+        CancellationToken cancellationToken)
+        => Task.FromResult(PartnerTraceReadResult.Unreadable("NOT_SUPPORTED"));
+}
+
+/// <summary>T172g — outcome class of a partner-inventory read (08 §2.4.1).</summary>
+public enum PartnerTraceReadOutcome
+{
+    /// <summary>Both contexts were read.</summary>
+    Read,
+
+    /// <summary>Steam said the trade link is not valid (the buyer regenerated it).</summary>
+    InvalidLink,
+
+    /// <summary>No information: transport, 5xx, 429, session down, unknown body.</summary>
+    Unreadable,
+}
+
+/// <summary>
+/// T172g — where a trace was found in one partner-inventory read. Matches are
+/// asset ids; more than one match in total is an ambiguity the caller must not
+/// resolve automatically (twin trace).
+/// </summary>
+public sealed record PartnerTraceReadResult(
+    PartnerTraceReadOutcome Outcome,
+    IReadOnlyList<string> Context16Matches,
+    IReadOnlyList<string> Context2Matches,
+    string? Detail)
+{
+    public int TotalMatches => Context16Matches.Count + Context2Matches.Count;
+
+    /// <summary>The single matched asset id, when there is exactly one.</summary>
+    public string? SingleMatchAssetId => TotalMatches == 1
+        ? (Context16Matches.Count == 1 ? Context16Matches[0] : Context2Matches[0])
+        : null;
+
+    /// <summary>16 or 2 for a single match; null otherwise.</summary>
+    public int? SingleMatchContext => TotalMatches == 1
+        ? (Context16Matches.Count == 1 ? 16 : 2)
+        : null;
+
+    /// <remarks>
+    /// The same asset id in BOTH contexts of one read is one item, counted in
+    /// context 2: the read asks for context 16, then context 2, and an item
+    /// whose protection ends between the two requests shows up in both. Counted
+    /// twice it would be a twin trace and a sticky escalation of an honest
+    /// seller's payout (T172g validation round 1, B-1). Context 2 because that
+    /// is where it was seen last. Every reader (delivery, settlement, the
+    /// confirm-ready baseline) builds its result here, so the rule holds for all.
+    /// </remarks>
+    public static PartnerTraceReadResult Read(
+        IReadOnlyList<string> context16Matches, IReadOnlyList<string> context2Matches)
+    {
+        ArgumentNullException.ThrowIfNull(context16Matches);
+        ArgumentNullException.ThrowIfNull(context2Matches);
+        IReadOnlyList<string> only16 =
+            [.. context16Matches.Where(id => !context2Matches.Contains(id, StringComparer.Ordinal))];
+        return new(PartnerTraceReadOutcome.Read, only16, context2Matches, null);
+    }
+
+    public static PartnerTraceReadResult InvalidLink(string? detail = null) =>
+        new(PartnerTraceReadOutcome.InvalidLink, [], [], detail);
+
+    public static PartnerTraceReadResult Unreadable(string? detail) =>
+        new(PartnerTraceReadOutcome.Unreadable, [], [], detail);
+}
+
+/// <summary>T172g — the trace of one inventory snapshot, from its Item Certificate property.</summary>
+public static class InventoryItemTrace
+{
+    public static Skinora.Shared.Steam.ItemTraceResult Of(InventoryItemSnapshot item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return Of(item.AssetProperties, item.AssetId);
+    }
+
+    public static Skinora.Shared.Steam.ItemTraceResult Of(
+        IReadOnlyList<InventoryAssetProperty> properties, string assetId)
+    {
+        var certificate = properties
+            .Where(p => p.PropertyId == Skinora.Shared.Steam.ItemCertificateDecoder.CertificatePropertyId)
+            .Select(p => p.StringValue)
+            .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        return Skinora.Shared.Steam.ItemTrace.FromCertificate(certificate, assetId);
+    }
 }
 
 /// <summary>

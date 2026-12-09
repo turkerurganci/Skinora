@@ -392,6 +392,58 @@ groups:
           summary: Steam sidecar is down
           description: The skinora-steam-sidecar service has been unreachable for more than 2 minutes.
 
+      # T172g — the platform Steam account's web session (plan §1). 0 = no
+      # session: not configured (empty token file), the refresh token expired
+      # or was refused, or three refreshes in a row failed. Buyer-side
+      # partner-inventory reads then answer 503: readiness checks refuse
+      # (no new payments) and delivery / settlement wait (money stays parked,
+      # nothing is released). The service's /health stays 200 (degraded) on
+      # purpose, so THIS rule is the alarm. `or vector(1)`: no series while the
+      # service itself is down — steam-sidecar-down covers that.
+      - uid: steam-platform-session-down
+        title: Steam Platform Account Session Down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max(skinora_steam_platform_session_up) or vector(1)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: The platform Steam account has no web session
+          description: >-
+            The Steam service cannot read buyers' partner inventories (trade
+            protection reads, T172g). New transactions stop at the readiness
+            check and delivery / settlement wait; no money is released. The
+            service log names the reason (PLATFORM_SESSION_NOT_CONFIGURED,
+            PLATFORM_REFRESH_TOKEN_INVALID / _EXPIRED, PLATFORM_SESSION_REFRESH_FAILED).
+            Fix: DEPLOY_RUNBOOK "Platform Steam hesabı" — log in again with the
+            login tool and restart the Steam service.
+
       - uid: blockchain-sidecar-down
         title: Blockchain Sidecar Down
         condition: C
@@ -1289,6 +1341,52 @@ groups:
         annotations:
           summary: Steam API error rate elevated
           description: Steam API errors are occurring at more than 0.1/s for the last 5 minutes.
+
+      # T172g — the platform account's WebBrowser refresh token cannot renew
+      # itself (steam-session README "renewRefreshToken": AccessDenied for
+      # WebBrowser); a person logs in again before it expires. 30 days' notice
+      # (2 592 000 s). `or vector(1e12)`: no series while no token is
+      # installed — steam-platform-session-down covers that.
+      - uid: steam-platform-token-expiring
+        title: Steam Platform Account Token Expiring
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: min(skinora_steam_platform_refresh_token_expires_in_seconds) or vector(1e12)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [2592000]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The platform Steam account's refresh token expires within 30 days
+          description: >-
+            When it expires the platform session goes down and buyer-side
+            partner-inventory reads stop (steam-platform-session-down). Renew it
+            now: DEPLOY_RUNBOOK "Platform Steam hesabı" — log in with the login
+            tool, replace the secret file, restart the Steam service.
 
       - uid: tron-api-errors-high
         title: High TronGrid API Error Rate

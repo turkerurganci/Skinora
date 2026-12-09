@@ -461,6 +461,13 @@ export interface TransactionDetailResponse {
    * panel must branch on `=== false`, never on falsiness.
    */
   buyerInventoryVisible?: boolean | null;
+  /**
+   * T172g (07 §7.5, §7.6c) — when Steam first rejected the buyer's stored trade
+   * link (the buyer regenerated it). Buyer's view only, and only in the states
+   * where `PUT /transactions/:id/buyer-trade-url` accepts a new link; absent
+   * once a new link is saved. While set, delivery checks and payout wait.
+   */
+  buyerTradeUrlInvalidSince?: string | null;
   availableActions: TransactionDetailAvailableActions;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -594,6 +601,34 @@ export function confirmReceipt(id: string): Promise<ConfirmReceiptResponse> {
   return apiClient<ConfirmReceiptResponse>(
     `/transactions/${encodeURIComponent(id)}/confirm-receipt`,
     { method: "POST" },
+  );
+}
+
+// ---------- PUT /transactions/:id/buyer-trade-url (07 §7.6c) ----------
+
+export interface UpdateBuyerTradeUrlResponse {
+  status: TransactionStatus;
+  /** The normalized link that was stored. */
+  tradeUrl: string;
+  updatedAt: string;
+}
+
+/**
+ * T172g — the buyer replaces the trade link stored at acceptance after Steam
+ * rejected it. Validated like acceptance (07 §7.6 md.2–md.3).
+ *
+ * Error codes: `INVALID_TRADE_URL` (400 malformed / 422 another account's
+ * link), `NOT_A_PARTY` (403), `MOBILE_AUTHENTICATOR_REQUIRED` (403),
+ * `INVALID_STATE_TRANSITION` / `TRANSACTION_ON_HOLD` /
+ * `TRANSACTION_ROWVERSION_MISMATCH` (409), `STEAM_UNAVAILABLE` (503).
+ */
+export function updateBuyerTradeUrl(
+  id: string,
+  tradeUrl: string,
+): Promise<UpdateBuyerTradeUrlResponse> {
+  return apiClient<UpdateBuyerTradeUrlResponse>(
+    `/transactions/${encodeURIComponent(id)}/buyer-trade-url`,
+    { method: "PUT", body: JSON.stringify({ tradeUrl }) },
   );
 }
 

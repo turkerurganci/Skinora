@@ -101,6 +101,7 @@ public sealed class DeliveryPollingJob : IDeliveryPollingJob
         DeliveryEvidence.NONE,
         DeliveryEvidence.INVENTORY_DELTA,
         DeliveryEvidence.SELLER_ASSET_GONE,
+        DeliveryEvidence.BUYER_TRACE_SEEN,
     ];
 
     private readonly AppDbContext _db;
@@ -217,8 +218,11 @@ public sealed class DeliveryPollingJob : IDeliveryPollingJob
                         && t.DeliveryDeadline != null
                         && t.DeliveryDeadline > now
                         && t.BuyerId != null
-                        && t.BuyerBaselineCapturedAt != null
-                        && t.BuyerBaselineClassCount != null
+                        // T172g — either buyer reference qualifies: the class
+                        // baseline (public inventory) or the trace baseline
+                        // (partner inventory, which Trade Protection does not hide).
+                        && ((t.BuyerBaselineCapturedAt != null && t.BuyerBaselineClassCount != null)
+                            || (t.ItemTraceKey != null && t.BuyerTraceBaselineAt != null))
                         && PollableEvidence.Contains(t.DeliveryEvidence)
                         && (t.DeliveryPolledAt == null || t.DeliveryPolledAt <= recheckBefore));
 

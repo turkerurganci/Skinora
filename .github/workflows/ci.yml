@@ -820,7 +820,8 @@ jobs:
     if: needs.changes.outputs['e2e-stack'] == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
-    # Ten E2E suites (eight until T138), each on its own isolated docker-compose
+    # Twelve E2E suites (eight until T138; T138, T155 and T172g added more),
+    # each on its own isolated docker-compose
     # stack so they run in parallel — the owner's T114 call to split the former
     # single sequential job (its cumulative budget no longer scaled; the 80-min
     # cap was already at its limit at seven suites). Every leg is advisory
@@ -868,6 +869,18 @@ jobs:
           - suite: T155 multi-network
             script: test:network
             timeoutMinutes: 40
+          # T172g — the trace settlement under Steam's Trade Protection: wait
+          # in context 16, two context-2 sightings, payout; the 422 for an
+          # untraceable listing; a reversal during protection escalates
+          # without paying. Its own leg (validation round 2, S2): no other
+          # script's filter matches settlement-trace, so until now it never
+          # ran in CI. 50 minutes: two tests wait out the settlement cron —
+          # scenario 1 up to ~15 minutes (two sightings, then the payout
+          # pipeline), scenario 3 up to 13 (SETTLEMENT_POLL_TIMEOUT_MS) — on
+          # top of the image build and stack start.
+          - suite: T172g settlement-trace
+            script: test:trace
+            timeoutMinutes: 50
     timeout-minutes: ${{ matrix.timeoutMinutes || 30 }}
     steps:
       - name: Checkout
@@ -919,7 +932,7 @@ jobs:
       - name: Start backend stack
         run: docker compose -f docker-compose.e2e.yml up -d --wait skinora-backend skinora-fake-sidecar ${{ matrix.extraServices }}
 
-      # The browser download is skipped for the nine API suites: they drive the
+      # The browser download is skipped for the eleven API suites: they drive the
       # backend with plain fetch and never open a page, so pulling chromium (and
       # its apt dependencies) would add minutes to every leg for nothing. Only
       # the UI leg — the one with extraServices — pays for it.

@@ -204,8 +204,12 @@ describe("terms — 02 §22 P2P clauses and the network rules (TR, authoritative
     expect(s.liability.body).toMatch(/alıcının parasının iadesidir/);
   });
   it("trade reversal: protected within the settlement window, Steam's own actions are the user's risk (02 §20.2, §4.5.1)", () => {
-    expect(s.settlement.body).toMatch(/7 gün/);
-    expect(s.settlement.body).toMatch(/8 gün/);
+    expect(s.settlement.body).toMatch(/7 gün boyunca takas korumasında/);
+    // T172g: settlement period 7 days (was 8); paid only after the protection
+    // ends and two separate reads ≥ 60 min apart (02 §4.5.1).
+    expect(s.settlement.body).toMatch(/en az 7 gün \(mutabakat süresi\)/);
+    expect(s.settlement.body).not.toMatch(/8 gün/);
+    expect(s.settlement.body).toMatch(/en az 60 dakika arayla iki ayrı okumada/);
     expect(s.liability.body).toMatch(/Steam'in kendi kararıyla yaptığı geri almalar/);
   });
   it("the parties see each other's Steam profile and the seller sees the buyer's trade URL (02 §22)", () => {
@@ -264,6 +268,32 @@ describe("terms — 02 §22 P2P clauses and the network rules (TR, authoritative
   });
   it("no hedging words in the Turkish legal texts (GUARDRAILS §5)", () => {
     expect(JSON.stringify(tr.legal)).not.toMatch(/muhtemelen|belki/i);
+  });
+});
+
+describe("privacy — T172g: the buyer's Steam trade offer list is read, read-only (08 §2.4.1)", () => {
+  it("every language says the offer list is read with the trade link and that no offer is created or sent", () => {
+    const expected: Record<keyof typeof LOCALES, RegExp> = {
+      // "." stands for the Turkish letters (ş, ö) of "oluşturmaz" / "göndermez".
+      tr: /teklif listeniz[\s\S]*salt okurdur[\s\S]*takas teklifi olu.turmaz ve g.ndermez/,
+      en: /trade offer inventory[\s\S]*read-only[\s\S]*does not create or send trade offers/,
+      es: /inventario de ofertas de intercambio[\s\S]*solo lectura[\s\S]*no crea ni envía ofertas de intercambio/,
+      zh: /交易报价库存[\s\S]*只读[\s\S]*不会创建或发送交易报价/,
+    };
+    for (const [loc, messages] of Object.entries(LOCALES)) {
+      const key = loc as keyof typeof LOCALES;
+      expect(messages.legal.privacy.sections.collectionMethod.body).toMatch(expected[key]);
+      // The data list names the same read (protected items included).
+      expect(messages.legal.privacy.sections.dataWeCollect.body).toMatch(
+        loc === "tr"
+          ? /teklif listenizdeki/
+          : loc === "en"
+            ? /trade offer inventory/
+            : loc === "es"
+              ? /inventario de ofertas de intercambio/
+              : /交易报价库存/,
+      );
+    }
   });
 });
 

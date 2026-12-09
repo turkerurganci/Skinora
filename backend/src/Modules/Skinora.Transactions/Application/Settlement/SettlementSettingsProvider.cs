@@ -25,8 +25,35 @@ public sealed class SettlementSettingsProvider : ISettlementSettingsProvider
     public const string UnreadableEscalationHoursKey = "settlement.unreadable_escalation_hours";
     public const string ReversalAutoRefundEnabledKey = "settlement.reversal_auto_refund_enabled";
 
-    /// <summary>Seeded default — 7-day Steam reversal window + 1 day margin.</summary>
-    public const int DefaultSettlementDays = 8;
+    /// <summary>
+    /// Seeded default — Steam's 7-day reversal window. T172g (owner decision
+    /// S3/K3, 2026-12-08): 8 → 7. The day of margin is no longer what protects
+    /// the payout — the trace settlement waits for the item to leave the
+    /// buyer's "Trade-protected Items" context and be seen twice in context 2,
+    /// so the window only says when that frequent reading starts. Delivery is
+    /// never before the trade, so the reading starts at or after the nominal
+    /// end of protection.
+    /// </summary>
+    public const int DefaultSettlementDays = 7;
+
+    // --- T172g trace settlement (02 §4.5.1) ---
+    public const string UnprotectedSecondSightingMinutesKey = "settlement.unprotected_second_sighting_minutes";
+    public const string TraceReadIntervalMinutesKey = "settlement.trace_read_interval_minutes";
+    public const string ProtectionOverdueHoursKey = "settlement.protection_overdue_hours";
+
+    /// <summary>
+    /// Plan K9: two context-2 sightings at least an hour apart — guards against
+    /// one stale or outlying read, and against a reversal started just before
+    /// the boundary showing up late. Settable upward; a non-positive value
+    /// falls back here (never to "one sighting is enough").
+    /// </summary>
+    public const int DefaultUnprotectedSecondSightingMinutes = 60;
+
+    /// <summary>How often a trace-route row is re-read (rate budget, 08 §2.6).</summary>
+    public const int DefaultTraceReadIntervalMinutes = 15;
+
+    /// <summary>Context 16 this long past the window start → admin.</summary>
+    public const int DefaultProtectionOverdueHours = 48;
 
     /// <summary>Seeded default for the unreadable-inventory escalation.</summary>
     public const int DefaultUnreadableEscalationHours = 48;
@@ -44,6 +71,9 @@ public sealed class SettlementSettingsProvider : ISettlementSettingsProvider
         SettlementDaysKey,
         UnreadableEscalationHoursKey,
         ReversalAutoRefundEnabledKey,
+        UnprotectedSecondSightingMinutesKey,
+        TraceReadIntervalMinutesKey,
+        ProtectionOverdueHoursKey,
     ];
 
     private readonly AppDbContext _db;
@@ -64,7 +94,15 @@ public sealed class SettlementSettingsProvider : ISettlementSettingsProvider
         return new SettlementSettings(
             SettlementDays: ReadSettlementDays(rows),
             UnreadableEscalationHours: ReadUnreadableEscalationHours(rows),
-            ReversalAutoRefundEnabled: ReadReversalAutoRefundEnabled(rows));
+            ReversalAutoRefundEnabled: ReadReversalAutoRefundEnabled(rows))
+        {
+            UnprotectedSecondSightingMinutes =
+                ReadPositive(rows, UnprotectedSecondSightingMinutesKey, DefaultUnprotectedSecondSightingMinutes),
+            TraceReadIntervalMinutes =
+                ReadPositive(rows, TraceReadIntervalMinutesKey, DefaultTraceReadIntervalMinutes),
+            ProtectionOverdueHours =
+                ReadPositive(rows, ProtectionOverdueHoursKey, DefaultProtectionOverdueHours),
+        };
     }
 
     private static int ReadSettlementDays(IReadOnlyDictionary<string, string?> rows)
@@ -89,6 +127,18 @@ public sealed class SettlementSettingsProvider : ISettlementSettingsProvider
             return parsed;
         }
         return DefaultUnreadableEscalationHours;
+    }
+
+    private static int ReadPositive(IReadOnlyDictionary<string, string?> rows, string key, int fallback)
+    {
+        if (rows.TryGetValue(key, out var raw)
+            && raw is not null
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            && parsed > 0)
+        {
+            return parsed;
+        }
+        return fallback;
     }
 
     private static bool ReadReversalAutoRefundEnabled(IReadOnlyDictionary<string, string?> rows)

@@ -148,6 +148,56 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     // confirmation as the sole route (02 §9.2).
     public DateTime? BuyerBaselineCapturedAt { get; set; }
 
+    // --- T172g — trade-protection trace (02 §9.2, 06 §3.5) ---
+    // Steam's Trade Protection hides a received item from the public inventory
+    // for 7 days, so the class-count route above sees nothing in that window.
+    // The item is tracked instead by its trace (Skinora.Shared.Steam.ItemTrace)
+    // in the buyer's trade-offer partner inventory (contexts 16 and 2).
+
+    // Raw "Item Certificate" hex from the listing read — audit material.
+    public string? ItemCertificate { get; set; }
+
+    // Listing trace; NULL = the item carries no usable certificate (untraceable).
+    public string? ItemTraceKey { get; set; }
+
+    // Confirm-ready's fresh seller read produced the same trace.
+    public DateTime? ItemTraceConfirmedAt { get; set; }
+
+    // Confirm-ready read the buyer's partner inventory (both contexts).
+    public DateTime? BuyerTraceBaselineAt { get; set; }
+
+    // The trace was ALREADY with the buyer at baseline — automatic delivery
+    // and automatic settlement are closed for this transaction (admin).
+    public DateTime? BuyerTraceAlreadyHeldAt { get; set; }
+
+    // First round that saw the trace at the buyer after the baseline, and in
+    // which context (16 = trade-protected, 2 = ordinary).
+    public DateTime? BuyerTraceFirstSeenAt { get; set; }
+    public int? BuyerTraceFirstSeenContext { get; set; }
+
+    // Settlement: the round that first saw the trace in context 2 (no longer
+    // protected). The second sighting must come at least
+    // settlement.unprotected_second_sighting_minutes later.
+    public DateTime? SettlementUnprotectedFirstSeenAt { get; set; }
+
+    // Settlement: the first round of the current run of anomalous reads
+    // (twin trace, not with the buyer). An anomaly escalates only when the
+    // NEXT read shows one again; a clean read clears this (T172g validation
+    // round 1, B-1/B-4). NULL = the last read was not anomalous.
+    public DateTime? SettlementAnomalySeenAt { get; set; }
+
+    // A read answered "trade link invalid" (the buyer regenerated it); cleared
+    // when the buyer saves a new one.
+    public DateTime? BuyerTradeUrlInvalidSince { get; set; }
+
+    // When the buyer was last notified about the invalid link (one reminder per 24 h).
+    public DateTime? BuyerTradeUrlInvalidNotifiedAt { get; set; }
+
+    // Plan K5: the delivery deadline passed, the item left the seller, and the
+    // buyer side stayed unreadable past settlement.unreadable_escalation_hours —
+    // admins were told once (money stays parked; visibility only).
+    public DateTime? DeliveryUnreadableAlertedAt { get; set; }
+
     public DateTime? BuyerConfirmedReceiptAt { get; set; }
     public DateTime? DeliveryVerifiedAt { get; set; }
     public DeliveryEvidence DeliveryEvidence { get; set; }

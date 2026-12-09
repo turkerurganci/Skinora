@@ -75,6 +75,16 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
             // pays below price + commission.
             t.HasCheckConstraint("CK_Transactions_NetworkFeeAmount_NonNegative",
                 "NetworkFeeAmount IS NULL OR NetworkFeeAmount >= 0");
+
+            // --- CHECK: trace stamps follow their inputs (T172g, 06 §3.5) ---
+            // "Already held at baseline" is a statement about the baseline read,
+            // and "trace confirmed" about a trace; neither can exist without it.
+            t.HasCheckConstraint("CK_Transactions_TraceAlreadyHeld_Baseline",
+                "BuyerTraceAlreadyHeldAt IS NULL OR BuyerTraceBaselineAt IS NOT NULL");
+            t.HasCheckConstraint("CK_Transactions_TraceConfirmed_Key",
+                "ItemTraceConfirmedAt IS NULL OR ItemTraceKey IS NOT NULL");
+            t.HasCheckConstraint("CK_Transactions_TraceFirstSeenContext",
+                "BuyerTraceFirstSeenContext IS NULL OR BuyerTraceFirstSeenContext IN (2, 16)");
         });
 
         // --- Primary key ---
@@ -142,6 +152,13 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         // measured 159 distinct classes on a real account (~1.8 KB serialized),
         // so nvarchar(max) is the honest size rather than a generous one.
         builder.Property(t => t.BuyerBaselineClassIds);
+
+        // --- T172g trace (06 §3.5) ---
+        builder.Property(t => t.ItemCertificate)
+            .HasMaxLength(Skinora.Shared.Steam.ItemCertificateDecoder.MaxHexLength);
+
+        builder.Property(t => t.ItemTraceKey)
+            .HasMaxLength(Skinora.Shared.Steam.ItemTrace.MaxKeyLength);
 
         // --- Settlement (02 §4.5.1) ---
         // A SettlementReviewReasons constant, not free text — sized for the

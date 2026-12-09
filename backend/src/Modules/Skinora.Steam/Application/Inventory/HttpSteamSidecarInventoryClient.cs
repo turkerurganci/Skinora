@@ -180,6 +180,98 @@ public sealed class HttpSteamSidecarInventoryClient
         => InvalidateInventoryAsync(steamId, cancellationToken);
 
     /// <summary>
+    /// T172g — 08 §2.4.1. The HTTP status and the body's <c>result</c> are read
+    /// TOGETHER: only 200 + <c>READ</c> + both contexts is a read, only 422 +
+    /// <c>INVALID_LINK</c> is an invalid link; everything else — including a
+    /// simulated answer outside the trial overlay, a 200 whose body disagrees,
+    /// or a missing context — is Unreadable. Mislabelling in that direction
+    /// only parks money; reading a half answer as "the item is not there"
+    /// could raise a misdelivery signature against an honest seller.
+    /// </summary>
+    public async Task<SteamSidecarPartnerInventoryResult> GetPartnerInventoryAsync(
+        string steamId, string tradeToken, CancellationToken cancellationToken)
+    {
+        var path = $"api/partner-inventory/{Uri.EscapeDataString(steamId)}?token={Uri.EscapeDataString(tradeToken)}";
+        using var request = BuildRequest(HttpMethod.Get, path);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await _http.SendAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // The token is part of the URL: log the steam id only.
+            _logger.LogWarning(ex, "Steam sidecar partner-inventory request failed for {SteamId}", steamId);
+            return SteamSidecarPartnerInventoryResult.Unreadable("TRANSPORT");
+        }
+
+        using (response)
+        {
+            if (SteamSimulatedAnswer.MustRefuse(response, _options, _logger, "partner-inventory", steamId))
+                return SteamSidecarPartnerInventoryResult.Unreadable("SIMULATED_REFUSED");
+
+            SidecarPartnerEnvelope? body;
+            try
+            {
+                body = await response.Content.ReadFromJsonAsync<SidecarPartnerEnvelope>(JsonOptions, cancellationToken);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                _logger.LogWarning(ex,
+                    "Steam sidecar partner-inventory body could not be parsed for {SteamId} (HTTP {Status})",
+                    steamId, (int)response.StatusCode);
+                return SteamSidecarPartnerInventoryResult.Unreadable("BAD_BODY");
+            }
+
+            var result = body?.Result?.Trim().ToUpperInvariant();
+
+            if (response.StatusCode == HttpStatusCode.UnprocessableEntity && result == "INVALID_LINK")
+            {
+                _logger.LogInformation("Steam partner inventory for {SteamId}: trade link invalid", steamId);
+                return SteamSidecarPartnerInventoryResult.InvalidLink();
+            }
+
+            if (response.StatusCode == HttpStatusCode.OK && result == "READ" && body!.Contexts is { } contexts)
+            {
+                var c16 = contexts.Where(c => c.ContextId == 16).ToList();
+                var c2 = contexts.Where(c => c.ContextId == 2).ToList();
+                if (c16.Count == 1 && c2.Count == 1 && c16[0].Assets is { } a16 && c2[0].Assets is { } a2)
+                {
+                    return new SteamSidecarPartnerInventoryResult(
+                        SteamSidecarPartnerInventoryStatus.Read,
+                        a16.Select(a => a.ToAsset()).ToList(),
+                        a2.Select(a => a.ToAsset()).ToList(),
+                        Code: null);
+                }
+            }
+
+            _logger.LogWarning(
+                "Steam sidecar partner-inventory for {SteamId} answered HTTP {Status} result '{Result}' code '{Code}' — unreadable",
+                steamId, (int)response.StatusCode, body?.Result, body?.Code);
+            return SteamSidecarPartnerInventoryResult.Unreadable(body?.Code ?? $"HTTP_{(int)response.StatusCode}");
+        }
+    }
+
+    private sealed record SidecarPartnerEnvelope(
+        [property: JsonPropertyName("result")] string? Result,
+        [property: JsonPropertyName("code")] string? Code,
+        [property: JsonPropertyName("contexts")] IReadOnlyList<SidecarPartnerContext>? Contexts);
+
+    private sealed record SidecarPartnerContext(
+        [property: JsonPropertyName("contextId")] int ContextId,
+        [property: JsonPropertyName("assets")] IReadOnlyList<SidecarPartnerAsset>? Assets);
+
+    private sealed record SidecarPartnerAsset(
+        [property: JsonPropertyName("assetId")] string AssetId,
+        [property: JsonPropertyName("assetProperties")] IReadOnlyList<SidecarAssetProperty>? AssetProperties)
+    {
+        public SteamPartnerInventoryAsset ToAsset() => new(
+            AssetId,
+            (AssetProperties ?? []).Select(p => p.ToDto()).ToList());
+    }
+
+    /// <summary>
     /// Map the sidecar's <c>visibility</c> field (08 §2.3) onto a status.
     /// Returns <c>null</c> when the field is absent — older sidecar builds do
     /// not emit it and the HTTP status alone is then authoritative.

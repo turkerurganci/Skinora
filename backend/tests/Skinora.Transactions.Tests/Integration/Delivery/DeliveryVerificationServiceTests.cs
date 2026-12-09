@@ -689,6 +689,254 @@ public class DeliveryVerificationServiceTests : IntegrationTestBase
         Assert.False(result.Capture!.BaselineAssetIdsTruncated);
     }
 
+    // ================= T172g — the trace route (02 §9.2, kabul kriteri 5) =================
+
+    private static readonly string TraceKey = FakeSteamInventoryReader.DefaultTraceKeyFor(ItemAssetId);
+    private static readonly string BuyerTradeUrl =
+        $"https://steamcommunity.com/tradeoffer/new/?partner={ulong.Parse(BuyerSteamId) - 76561197960265728UL}&token=BuyTok9";
+
+    private readonly List<Skinora.Shared.Domain.IDomainEvent> _published = [];
+
+    private DeliveryVerificationService BuildTraceSut(bool withParser = true) =>
+        new(Context, _inventory, NullLogger<DeliveryVerificationService>.Instance, _clock,
+            withParser ? new Skinora.Users.Application.Settings.TradeUrlParser() : null,
+            new ListOutbox(_published));
+
+    private Task<DeliveryVerificationResult> VerifyTrace(Transaction transaction, bool withParser = true) =>
+        BuildTraceSut(withParser).VerifyAsync(transaction, InventoryReadFreshness.Fresh, CancellationToken.None);
+
+    [Fact]
+    public async Task Trace_S18_TradeProtected_At_The_Buyer_And_Gone_From_The_Seller_Is_Delivered_With_The_Gate_Closed()
+    {
+        // S18 (2026-12-05): the buyer's PUBLIC inventory shows nothing (Trade
+        // Protection), the item sits in context 16. Gate closed (seed default):
+        // the trace route releases to ITEM_DELIVERED anyway (owner decision
+        // 2026-12-08); money still waits for settlement + the outbound gate.
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.False(result.AutoReleaseGated);
+        Assert.Equal(DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN, result.Evidence);
+        Assert.NotNull(result.CandidateDeliveredAssetId);
+        Assert.Equal(PartnerTraceReadOutcome.Read, result.BuyerTraceRead!.Outcome);
+        // The class count is not the buyer half on this route.
+        Assert.Empty(_inventory.BaselineReadFreshness);
+
+        // First sighting stamped; the read is on file.
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, transaction.BuyerTraceFirstSeenAt);
+        Assert.Equal(16, transaction.BuyerTraceFirstSeenContext);
+        await Context.SaveChangesAsync();
+        var observation = await Context.Set<PartnerInventoryObservation>().AsNoTracking().SingleAsync();
+        Assert.Equal(PartnerInventoryObservationPhase.Delivery, observation.Phase);
+        Assert.Equal(1, observation.Context16MatchCount);
+
+        // Captured for the reviewer, with the trace fields.
+        Assert.NotNull(result.Capture);
+        Assert.Equal(TraceKey, result.Capture!.ItemTraceKey);
+        Assert.Equal("Read", result.Capture.BuyerTraceOutcome);
+        Assert.Equal(1, result.Capture.BuyerTraceContext16Matches);
+    }
+
+    [Fact]
+    public async Task Trace_In_Context2_And_Gone_From_The_Seller_Is_Delivered()
+    {
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.Equal(2, transaction.BuyerTraceFirstSeenContext);
+    }
+
+    [Fact]
+    public async Task Trace_At_The_Buyer_But_The_Seller_Still_Holds_The_Item_Is_Not_Delivered()
+    {
+        // The seller half stays mandatory: the buyer may hold a twin from elsewhere.
+        var transaction = await CreateTransactionAsync(trace: true);
+        RegisterSellerStillHoldsItem();
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.NotEqual(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.False(result.Evidence.IsSufficientForDelivery());
+    }
+
+    [Fact]
+    public async Task Trace_Absent_With_Both_Sides_Read_And_The_Seller_Item_Gone_Is_The_Misdelivery_Signature()
+    {
+        var transaction = await CreateTransactionAsync(trace: true);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.MisdeliverySignature, result.Verdict);
+        Assert.Null(transaction.BuyerTraceFirstSeenAt);
+    }
+
+    [Fact]
+    public async Task Trace_Route_Ignores_A_Rising_Class_Count()
+    {
+        // A copy of the same skin in the public inventory is not THIS item.
+        var transaction = await CreateTransactionAsync(trace: true, baselineClassCount: 0);
+        RegisterBuyerCopies("99887766");
+        await OpenLaunchGateAsync();
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.False(result.Evidence.HasFlag(DeliveryEvidence.INVENTORY_DELTA));
+        Assert.Equal(DeliveryVerdict.MisdeliverySignature, result.Verdict);
+    }
+
+    [Fact]
+    public async Task Trace_Absent_And_The_Seller_Still_Holds_It_Is_NoMovement()
+    {
+        // The input the timeout round cancels + refunds on (kabul kriteri 5).
+        var transaction = await CreateTransactionAsync(trace: true);
+        RegisterSellerStillHoldsItem();
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.NoMovement, result.Verdict);
+    }
+
+    [Theory]
+    [InlineData(PartnerTraceReadOutcome.Unreadable)]
+    [InlineData(PartnerTraceReadOutcome.InvalidLink)]
+    public async Task Trace_Buyer_Side_Unreadable_With_The_Seller_Item_Gone_Is_Inconclusive_Never_A_Signature(
+        PartnerTraceReadOutcome outcome)
+    {
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.ForcePartnerOutcome(BuyerSteamId, outcome);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Inconclusive, result.Verdict);
+        Assert.Equal(DeliveryEvidence.SELLER_ASSET_GONE, result.Evidence);
+    }
+
+    [Fact]
+    public async Task Trace_Invalid_Link_During_Delivery_Stamps_And_Notifies_The_Buyer()
+    {
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.InvalidLink);
+
+        await VerifyTrace(transaction);
+
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, transaction.BuyerTradeUrlInvalidSince);
+        Assert.IsType<Skinora.Shared.Events.BuyerTradeUrlInvalidEvent>(Assert.Single(_published));
+    }
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(0, 2)]
+    [InlineData(1, 1)]
+    public async Task Trace_Twin_At_The_Buyer_Is_Inconclusive(int c16, int c2)
+    {
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, c16, c2);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Inconclusive, result.Verdict);
+        Assert.False(result.Evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN));
+        Assert.Null(transaction.BuyerTraceFirstSeenAt);
+    }
+
+    [Fact]
+    public async Task Trace_Same_Asset_In_Both_Contexts_Of_One_Read_Is_One_Match_In_Context2()
+    {
+        // T172g validation round 1, B-1: the item moved 16 → 2 between the two
+        // requests of one read. One item, not a twin — counted in context 2.
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTraceInBothContexts(BuyerSteamId, TraceKey, "54796879915");
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.True(result.Evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN));
+        Assert.Equal(2, transaction.BuyerTraceFirstSeenContext);
+        Assert.Equal(1, result.BuyerTraceRead!.TotalMatches);
+    }
+
+    [Fact]
+    public async Task Trace_Already_Held_At_Baseline_Is_Never_Delivered_Nor_A_Signature()
+    {
+        // Kabul kriteri 4: the trace was with the buyer before the trade.
+        var transaction = await CreateTransactionAsync(trace: true, alreadyHeld: true);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Inconclusive, result.Verdict);
+        Assert.Empty(_inventory.PartnerReads);
+    }
+
+    [Fact]
+    public async Task Trace_Already_Held_And_The_Seller_Still_Holds_It_Is_Not_NoMovement()
+    {
+        // With the buyer side unknown even "nothing moved" is not a finding —
+        // the cancellation path must not fire on it either.
+        var transaction = await CreateTransactionAsync(trace: true, alreadyHeld: true);
+        RegisterSellerStillHoldsItem();
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Inconclusive, result.Verdict);
+    }
+
+    [Fact]
+    public async Task Trace_Proof_Already_Recorded_Short_Circuits_Without_A_Read_Even_With_The_Gate_Closed()
+    {
+        var transaction = await CreateTransactionAsync(
+            trace: true, evidence: DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN);
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.Empty(_inventory.PartnerReads);
+        Assert.Empty(_inventory.ItemReadFreshness);
+    }
+
+    [Fact]
+    public async Task Trace_Route_Without_A_Trade_Url_Parser_Reads_As_Unreadable()
+    {
+        // Fail-closed construction: no token → no partner read → no finding.
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var result = await VerifyTrace(transaction, withParser: false);
+
+        Assert.Equal(DeliveryVerdict.Inconclusive, result.Verdict);
+        Assert.Empty(_inventory.PartnerReads);
+    }
+
+    [Fact]
+    public async Task Untraceable_Transaction_Keeps_The_Class_Count_Route_Behind_The_Gate()
+    {
+        // Regression: no trace on the row → the pre-T172g route, gated.
+        var transaction = await CreateTransactionAsync(baselineClassCount: 0);
+        RegisterBuyerCopies("99887766");
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.InventoryEvidencePendingReview, result.Verdict);
+        Assert.Equal(DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.INVENTORY_DELTA, result.Evidence);
+        Assert.Empty(_inventory.PartnerReads);
+    }
+
+    private sealed class ListOutbox(List<Skinora.Shared.Domain.IDomainEvent> sink) : Skinora.Shared.Interfaces.IOutboxService
+    {
+        public Task PublishAsync(Skinora.Shared.Domain.IDomainEvent domainEvent, CancellationToken cancellationToken = default)
+        {
+            sink.Add(domainEvent);
+            return Task.CompletedTask;
+        }
+    }
+
     // ================= Helpers =================
 
     private DeliveryVerificationService BuildSut() =>
@@ -726,11 +974,17 @@ public class DeliveryVerificationServiceTests : IntegrationTestBase
             InspectLink: null,
             IsTradeable: tradeable);
 
+    /// <param name="trace">
+    /// T172g — the listing carries the item's trace and confirm-ready took the
+    /// buyer's trace baseline: the delivery runs the trace route.
+    /// </param>
     private async Task<Transaction> CreateTransactionAsync(
         int? baselineClassCount = 0,
         IReadOnlyList<string>? baselineAssetIds = null,
         DeliveryEvidence evidence = DeliveryEvidence.NONE,
-        DateTime? paymentReceivedAt = null)
+        DateTime? paymentReceivedAt = null,
+        bool trace = false,
+        bool alreadyHeld = false)
     {
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var transaction = new Transaction
@@ -742,6 +996,11 @@ public class DeliveryVerificationServiceTests : IntegrationTestBase
             BuyerIdentificationMethod = BuyerIdentificationMethod.STEAM_ID,
             TargetBuyerSteamId = BuyerSteamId,
             BuyerRefundAddress = ValidWallet2,
+            BuyerTradeUrl = BuyerTradeUrl,
+            ItemTraceKey = trace ? TraceKey : null,
+            ItemTraceConfirmedAt = trace ? nowUtc.AddHours(-1) : null,
+            BuyerTraceBaselineAt = trace ? nowUtc.AddHours(-1) : null,
+            BuyerTraceAlreadyHeldAt = trace && alreadyHeld ? nowUtc.AddHours(-1) : null,
             ItemAssetId = ItemAssetId,
             ItemClassId = ItemClassId,
             ItemInstanceId = ItemInstanceId,

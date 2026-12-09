@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.13** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-10-18 — T156 — ağ seçimi arayüzü: §3.2 adım 4, §3.4 adım 3 ve §9.1 adım 3 uygulandı notları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.14** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-09 — T172g: §2.2, §2.3, §2.4, §3.5, §3.5a — izsiz ilan reddi, teklif listesi tabanı, geçersiz takas bağlantısı akışı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -79,6 +79,9 @@ Bu doküman, Skinora platformundaki tüm kullanıcı akışlarını adım adım 
 8. **Sistem kontrolü:** Item tradeable mi?
    - **Hayır →** "Bu item şu an takas edilemez" uyarısı gösterilir
    - **Evet →** Devam eder
+8a. **Sistem kontrolü (T172g):** Item'ın **izi** çıkarılabiliyor mu? (Item Certificate'tan defindex, aşınma ve desen; 02 §9.2)
+   - **Hayır →** ilan **reddedilir** (422 `ITEM_NOT_TRACEABLE`): "Bu item Steam'in takas korumasında izlenemediği için satılamaz" uyarısı gösterilir (kasa, çıkartma, ajan gibi sertifikasız ya da aşınma/desen alanı olmayan eşyalar; sertifikası güvenilir olmayan eşya da). Kalıcıdır — yeniden denemek yardım etmez, satıcı başka bir item seçer
+   - **Evet →** iz ilanla birlikte kaydedilir; devam eder
 9. Satıcı **kabul ettiği ödeme ağlarını** seçer (TRON, Ethereum ya da ikisi). Yalnız profilinde o ağ için ödeme adresi kayıtlı ağlar seçilebilir; hiçbiri kayıtlı değilse satıcı sihirbaza giremez (adım 14). Ödeme token'ı her zaman USDT'dir (02 §4.2). **Backend T147'de uygulandı:** ilan kabul edilen ağları taşır (07 §7.2 `acceptedNetworks`); her ağın ödeme adresi profilden okunup ilana sabitlenir, ödeme adresi ya da servisi olmayan ağ reddedilir; istemci ağ vermezse ilan yalnız TRON'u kabul eder (öneriyle kaydedildi — ⚠). Ağ seçen arayüz T156'da; bugünkü arayüzde satıcı USDT veya USDC seçer, USDC'yi T166 kaldırır
 10. Satıcı fiyatı girer (stablecoin miktarı olarak, örn: 100 USDT)
 11. **Sistem kontrolü:** Fiyat min/max işlem tutarı aralığında mı?
@@ -112,6 +115,8 @@ Bu adımın amacı, alıcı parasını göndermeden önce satışın hâlâ ger�
    - **Item hâlâ satıcının envanterinde mi ve tradeable mı?** (envanter taze okunur, önbellek kullanılmaz)
    - **Alıcının Steam Mobile Authenticator'ı aktif mi?** (02 §9.1 — değilse trade 15 gün Steam escrow'una düşer)
    - **Alıcının envanteri okunabilir mi?** Okunabiliyorsa teslimat doğrulaması için referans anlık görüntü (baseline) alınır; gizliyse alıcı uyarılır ve teslimat yalnızca alıcı onayı ile doğrulanabilir (02 §9.2)
+   - **Eşyanın izi aynı mı? (T172g)** Taze okumada eşyanın izi ilandaki izle aynı olmalı; izsiz ilan (T172g öncesi) `ITEM_NOT_TRACEABLE` ile, değişmiş iz (çıkartma sıyrıldı vb.) `ITEM_NO_LONGER_AVAILABLE` ile reddedilir
+   - **Alıcının teklif listesi tabanı (T172g):** platform alıcının takas bağlantısıyla teklif listesini (bağlam 2 ve 16) okur. Aynı iz alıcıda **zaten varsa** işlem ilerler ama otomatik teslim ve otomatik mutabakat o işlemde kapanır (admin karar verir). Liste okunamıyorsa onay `STEAM_UNAVAILABLE` ile reddedilir (tekrar denenir); takas bağlantısı Steam'ce geçersizse `BUYER_TRADE_URL_INVALID` ile reddedilir ve alıcıdan yenisi istenir (§3.5a)
 4. **Tüm kontroller geçerse →** İşlem SELLER_CONFIRMED durumuna geçer. Alıcıya "Satıcı hazır, ödeme yapabilirsin" bildirimi ve ödeme adresi gösterilir
 5. **Item envanterde yoksa veya tradeable değilse →** Satıcıya "Item artık gönderilebilir durumda değil" hatası gösterilir, işlem ilerlemez. Satıcı işlemi iptal edebilir veya item tekrar tradeable olduğunda yeniden deneyebilir
 6. **Alıcının MA'sı aktif değilse →** Her iki tarafa bilgilendirme gider; alıcı MA'yı aktif edip tekrar denenebilir
@@ -124,15 +129,20 @@ Bu adımın amacı, alıcı parasını göndermeden önce satışın hâlâ ger�
 
 ### 2.4 Satıcıya Ödeme (Adım 8)
 
-1. Teslimat doğrulandıktan sonra (§3.5) işlem **mutabakat süresine** girer — varsayılan **8 gün** (02 §4.5.1)
-   - Bu süre Steam'in 7 günlük trade geri alma penceresini kapsar. Süre boyunca para platformda tutulur, satıcıya hiçbir ödeme yapılmaz
+1. Teslimat doğrulandıktan sonra (§3.5) işlem **mutabakat süresine** girer — varsayılan **7 gün** (02 §4.5.1; T172g öncesi 8)
+   - Bu süre Steam'in 7 günlük takas korumasıdır. Süre boyunca para platformda tutulur, satıcıya hiçbir ödeme yapılmaz
    - Satıcıya ve alıcıya ödemenin hangi tarihte yapılacağı gösterilir
    - Süre içinde dispute açılırsa ödeme durur ve dispute sonucunu bekler
-2. **Süre dolduğunda, ödeme yapılmadan hemen önce son kontrol:** item hâlâ alıcının envanterinde mi?
-   - **Evet →** trade kesinleşmiştir, ödeme akışı devam eder (adım 3)
-   - **Hayır, ve item teslimatta satıcıdan ayrıldığı görülmüşken satıcının envanterinde yeniden belirdiyse →** trade geri alınmıştır. **Satıcıya ödeme yapılmaz.** Para alıcıya iade edilir, işlem REFUNDED durumuna geçer, satıcı hesabına dolandırıcılık işareti konur (02 §4.5.1, §14.2) ve satıcının itibar paydası güncellenir (06 §3.1). Her iki tarafa bildirim gider. *Launch'ta bu dal `settlement.reversal_auto_refund_enabled` kapalı olduğu için otomatik işlemez; imza admin'e eskale edilir (DEPLOY_RUNBOOK §I)*
-   - **Hayır, ama satıcıya döndüğü görünmüyorsa — ya da satıcıda duruyor olsa bile oradan ayrıldığı hiç gözlenmediyse →** karar verilmez, admin'e düşer. İki simetrik yanlış-pozitif de burada durdurulur: alıcının item'ı başkasına devretmesi geri almayla tek taraflı okumada aynı görünür (Steam'in 7 günlük kısıtı 8 günlük pencerenin bir gün öncesinde biter), ve satıcının aynı sınıftan başka bir kopya göndermiş olması orijinal asset'i yerinde bırakır (02 §4.5.1 iki taraflı kontrol + ayrılma notları)
-   - **Envanter okunamıyorsa →** karar verilmez, kontrol tekrarlanır. `settlement.unreadable_escalation_hours` (varsayılan 48 saat) boyunca sonuca varılamazsa admin'e düşer. Ödeme her hâlükârda parkta kalır
+2. **Süre dolduğunda, ödeme yapılmadan hemen önce son kontrol (T172g):** platform alıcının **teklif listesini** 15 dakikada bir okur ve item'ın **izini** arar (02 §4.5.1). Okuma platformun salt-okur Steam oturumuyla yapılır; teklif oluşturulmaz
+   - **İz alıcının korumalı bağlamında (16) →** koruma sürüyor, **beklenir** (bekleme tavanı aşağıda)
+   - **İz alıcının açık bağlamında (2) →** ilk görüş kaydedilir; **en az 60 dakika sonraki ikinci, ayrı okumada** yine bağlam 2'deyse trade kesinleşmiştir, ödeme akışı devam eder (adım 3). İlk görüşten sonra iz yeniden 16'ya dönerse sayım baştan başlar
+   - **İz alıcıda yok, ve item teslimatta satıcıdan ayrıldığı görülmüşken satıcıda yeniden belirdiyse →** trade geri alınmıştır. **Satıcıya ödeme yapılmaz.** Para alıcıya iade edilir, işlem REFUNDED durumuna geçer, satıcı hesabına dolandırıcılık işareti konur (02 §4.5.1, §14.2) ve satıcının itibar paydası güncellenir (06 §3.1). Her iki tarafa bildirim gider. *Launch'ta bu dal `settlement.reversal_auto_refund_enabled` kapalı olduğu için otomatik işlemez; imza admin'e eskale edilir (DEPLOY_RUNBOOK §I)*
+   - **İz alıcıda yok, ama satıcıya döndüğü görünmüyorsa — ya da satıcıda duruyor olsa bile oradan ayrıldığı hiç gözlenmediyse — ya da bağlam 2'de görüldükten sonra kaybolduysa →** karar verilmez, admin'e düşer (`SETTLEMENT_AMBIGUOUS_DEPARTURE`). İki simetrik yanlış-pozitif de burada durdurulur: koruma bittikten sonra alıcının item'ı başkasına devretmesi geri almayla aynı görünür, ve satıcının aynı sınıftan başka bir kopya göndermiş olması orijinal asset'i yerinde bırakır (02 §4.5.1 iki taraflı kontrol + ayrılma notları)
+   - **Alıcıda aynı izli birden çok eşya varsa →** hangisinin bu işlemin eşyası olduğu ayırt edilemez, admin'e düşer (`SETTLEMENT_TRACE_AMBIGUOUS`; yapışkan, sonraki turun tek eşleşmesi ödemeyi serbest bırakmaz). Aynı eşya tek okumada iki bağlamda görünürse (koruma okuma sırasında bittiyse) tek eşya sayılır, bağlam 2'de
+   - **Anormal sonuçlar (iz alıcıda yok, ikiz iz) art arda iki okumada görülmedikçe admin'e düşmez:** ilk anormal okumada beklenir, arada temiz okuma gelirse sayım sıfırlanır. Ödeme öne çekilmez; anomaliden sonra yine iki temiz bağlam-2 görüşü gerekir
+   - **Bekleme tavanı:** süre başlangıcından 48 saat sonra mutabakat hâlâ doğrulanmadıysa — iz hâlâ 16'da, ikinci görüş tamamlanmadı ya da anormal ve temiz okumalar dönüşümlü — admin'e **bir kez** düşer (`SETTLEMENT_PROTECTION_OVERDUE`). Ödeme açılmaz; sonra iki temiz bağlam-2 görüşü gelirse tur yine kendiliğinden doğrulanır
+   - **İz hazır-onay tabanında alıcıda zaten vardıysa** (`SETTLEMENT_TRACE_ALREADY_HELD`) **ya da işlemin izi hiç yoksa** (T172g öncesi ilan, `SETTLEMENT_UNTRACEABLE_ITEM`) → otomatik mutabakat yoktur, ilk turda admin'e düşer
+   - **Alıcının listesi okunamıyorsa (ağ, Steam, geçersiz takas bağlantısı §3.5a, platform oturumu) →** karar verilmez, kontrol tekrarlanır. `settlement.unreadable_escalation_hours` (varsayılan 48 saat) boyunca sonuca varılamazsa admin'e düşer. Ödeme her hâlükârda parkta kalır
    - **Kontrolün karar girdisi hiç üretilememişse →** (alıcı envanteri `SELLER_CONFIRMED` anında gizliydi ve teslimat alıcı onayıyla kapandı; ne asset kimliği ne baseline var, ikisi de sonradan doldurulamaz) karar verilmez ve **eşik beklenmez** — ilk turda admin'e düşer. Admin mutabakatı satıcı lehine kapatabilir (07 §9.22b); prosedür DEPLOY_RUNBOOK §I.5
    - **Bir kez ayrılma gözlenmişse karar geri alınmaz:** sonraki turun "item duruyor" okuması ödemeyi serbest bırakmaz, vaka admin'de kalır (02 §4.5.1 launch kapısı notu)
 3. Platform komisyonu hesaplar ve keser
@@ -273,15 +283,27 @@ Bu adımda trade **doğrudan satıcı ile alıcı arasında** geçer. Platform t
 5. Alıcı Steam üzerinde offer'ı kabul eder, item alıcının envanterine geçer
 6. **Teslimat doğrulaması — iki bağımsız yoldan biri yeterlidir:**
    - **Alıcı onayı:** Alıcı işlem sayfasındaki "Teslim aldım" butonuna basar → işlem anında ITEM_DELIVERED durumuna geçer. Onay alıcının kendi aleyhine olduğu için (onaylayınca parası satıcıya gider) tek başına yeterlidir
-   - **Envanter kanıtı:** Item satıcının envanterinden düşmüş **ve** alıcının envanterinde beklenen item sayısı referans anlık görüntüye göre artmışsa → işlem ITEM_DELIVERED durumuna geçer. Bu kontrol alıcı onay verdiğinde, dispute açıldığında, teslimat süresi dolmadan hemen önce ve teslimat süresi içinde periyodik taramayla (en çok 10 dk'da bir) çalışır. Envanter kanıtıyla otomatik onay kapısı launch'ta kapalıdır (02 §9.2); kapı kapalıyken tarama iki koşulu birlikte görürse işlem ilerlemez, kanıt kaydedilir ve **alıcıya** "Item'ın gelmiş görünüyor — kontrol et, geldiyse 'Teslim Aldım' ile onayla" bildirimi (`DELIVERY_DETECTED`) gider. Hareketsiz alıcı böylece süre sonunu beklemeden onaylayabilir
+   - **Envanter kanıtı — iz yolu (T172g):** Item satıcının envanterinden düşmüş **ve** alıcının **teklif listesinde** (Steam takas korumasındaki "Trade-protected" bağlamı ya da açık envanter) item'ın **izi** hazır-onay tabanında olmadığı hâlde belirmişse → işlem, **açılış kapısını beklemeden** ITEM_DELIVERED durumuna geçer (02 §9.2). Takas koruması yüzünden 7 gün açık envanterde görünmeyen eşya da böylece tanınır. Alıcının listesi okunamıyorsa bu tur sonuçsuz kalır ve tekrarlanır; alıcının takas bağlantısı geçersizse akış §3.5a'dadır.
+   - **Envanter kanıtı — sayım yolu (eski; izi olmayan eski işlemler):** Item satıcının envanterinden düşmüş **ve** alıcının envanterinde beklenen item sayısı referans anlık görüntüye göre artmışsa → işlem ITEM_DELIVERED durumuna geçer. Bu kontrol alıcı onay verdiğinde, dispute açıldığında, teslimat süresi dolmadan hemen önce ve teslimat süresi içinde periyodik taramayla (en çok 10 dk'da bir) çalışır. Envanter kanıtıyla otomatik onay kapısı launch'ta kapalıdır (02 §9.2); kapı kapalıyken tarama iki koşulu birlikte görürse işlem ilerlemez, kanıt kaydedilir ve **alıcıya** "Item'ın gelmiş görünüyor — kontrol et, geldiyse 'Teslim Aldım' ile onayla" bildirimi (`DELIVERY_DETECTED`) gider. Hareketsiz alıcı böylece süre sonunu beklemeden onaylayabilir
 7. **Satıcı yanlış bir item gönderirse veya item'ı üçüncü bir kişiye gönderirse** (item satıcıdan düşmüş ama alıcıya ulaşmamış) → işlem sessizce iptal edilmez, otomatik olarak dispute'a yükseltilir ve admin incelemesine düşer (§6.2, §6.3)
 8. **Alıcı offer'ı reddederse veya hiç kabul etmezse →** kanıt oluşmaz; süre dolduğunda §4.4 işler
 9. Alıcıya item'ın teslim edildiği **gerçek-zamanlı durum güncellemesi** ile gösterilir — ITEM_DELIVERED için ayrı bir inbox/email bildirim tipi yoktur (02 §18.2 / 06 §2.13 bildirim kataloğunda tanımlı değil; WP19). İnbox "İşlem tamamlandı" bildirimi ancak payout başarılı olup COMPLETED'a geçtikten sonra gönderilir
 10. Bekleme penceresi dolduktan sonra satıcıya ödeme gönderilir (bkz. §2.4)
 
-> **Not:** Alıcının Steam envanteri gizliyse envanter kanıtı üretilemez. Bu durumda teslimatın tek doğrulama yolu alıcının onayıdır; alıcı hazırlık onayı adımında (§2.3) bu konuda uyarılır.
+> **Not:** Alıcının Steam envanteri gizliyse sayım yolu (eski) envanter kanıtı üretemez; iz yolu teklif listesini okur, o liste herkese açık envantere değil takas bağlantısına bağlıdır. Envanteri gizli bir alıcıda partnerinventory'nin ne döndüğü **ölçülmedi**; ölçülene dek bu okuma "okunamadı" sayılır ve teslimatın pratik tek yolu alıcının onayıdır. Alıcı hazırlık onayı adımında (§2.3) bu konuda uyarılır.
 
 > **Not:** Counter offer senaryosu artık platformun sorunu değildir — trade'i platform oluşturmadığı için taraflar Steam üzerinde ne yaparsa yapsın, platform yalnızca sonucu (item el değiştirdi mi) gözlemler.
+
+### 3.5a Geçersiz Takas Bağlantısı — Alıcıdan Yenisi İstenir (T172g, 02 §9.2)
+
+Platform alıcının teklif listesini alıcının kayıtlı takas bağlantısındaki belirteçle okur. Alıcı Steam'de bağlantısını yeniden üretirse eski belirteç geçersiz olur ve Steam okumayı reddeder.
+
+1. Okuma "bağlantı geçersiz" dönerse (hazır-onayında, teslim turunda ya da mutabakatta) platform işleme `BuyerTradeUrlInvalidSince` damgası koyar ve alıcıya **bildirim** gönderir (`BUYER_TRADE_URL_INVALID`; bir kez, sonra en çok 24 saatte bir hatırlatma)
+2. Alıcı işlem detay sayfasında bağlantı uyarısını görür ve **yeni takas bağlantısını** aynı sayfadaki formdan kaydeder (04 §7.3 `BuyerTradeUrlNotice`, 07 §7.6c). Bağlantı biçimi ve alıcının Steam hesabına ait olduğu denetlenir (kabulde olduğu gibi); başarılı kayıtta damga temizlenir. Satıcıya gösterilen teslim bağlantısı da aynı alandan üretildiği için güncellenmiş olur
+3. **Satıcı hazırlık onayındayken** bağlantı geçersizse onay `BUYER_TRADE_URL_INVALID` ile reddedilir (kimsenin parası bağlı değil); alıcı bağlantıyı yeniler, satıcı yeniden dener
+4. **Teslim ya da mutabakat sırasında** geçersizse okuma "okunamadı" gibi işler: para park kalır, tur tekrarlanır, sonuç uydurulmaz; alıcı yenileyene dek mutabakat ilerlemez. Uzun süre okunamazsa bugünkü eşikler admin'e düşürür (mutabakat 48 saat; teslim sonrası 48 saatte `DELIVERY_BUYER_UNREADABLE`)
+5. Eşya izi hiç çıkarılamıyorsa (sertifikasız eşya) ilan baştan reddedilir (§2.2 adım 8a)
+
 
 ---
 
@@ -828,6 +850,7 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 | Satıcı hazırlık onayı verdi | "Satıcı hazır, ödeme yapabilirsin" (`PAYMENT_WINDOW_OPEN`) |
 | Eksik/fazla/yanlış ödeme | İlgili uyarı mesajı |
 | Item envanterine gelmiş görünüyor (teslimat taraması, kapı kapalı) | "Item'ın gelmiş görünüyor — kontrol et, geldiyse onayla" (`DELIVERY_DETECTED`) |
+| Takas bağlantın artık geçerli değil (T172g; Steam alıcının kayıtlı bağlantısını reddetti) | "Steam takas bağlantını reddetti — işlem sayfasından yenisini kaydet" (`BUYER_TRADE_URL_INVALID`; bir kez, sonra en çok 24 saatte bir; §3.5a) |
 | Item teslim edildi | Gerçek-zamanlı durum güncellemesi (ITEM_DELIVERED) ile gösterilir — ayrı inbox/email bildirimi yoktur; inbox "İşlem tamamlandı" bildirimi COMPLETED'da gönderilir (02 §18.2 / 06 §2.13; WP19) |
 | İşlem tamamlandı | "İşlem tamamlandı" (yalnızca COMPLETED state'inde gönderilir) |
 | Gecikmeli ödeme iadesi | "Gecikmeli ödemeniz iade edildi" |

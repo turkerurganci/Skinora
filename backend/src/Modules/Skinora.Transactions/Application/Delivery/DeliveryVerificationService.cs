@@ -3,9 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Steam;
 using Skinora.Transactions.Domain.Entities;
+using Skinora.Users.Application.Settings;
 using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Transactions.Application.Delivery;
@@ -48,17 +50,26 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
     private readonly ISteamInventoryReader _inventory;
     private readonly ILogger<DeliveryVerificationService> _logger;
     private readonly TimeProvider _clock;
+    private readonly ITradeUrlParser? _tradeUrlParser;
+    private readonly IOutboxService? _outbox;
 
     public DeliveryVerificationService(
         AppDbContext db,
         ISteamInventoryReader inventory,
         ILogger<DeliveryVerificationService> logger,
-        TimeProvider clock)
+        TimeProvider clock,
+        // T172g — optional so constructions that predate the trace route keep
+        // compiling; without a parser the trace route reads as unreadable
+        // (fail-closed), without an outbox the invalid-link reminder is skipped.
+        ITradeUrlParser? tradeUrlParser = null,
+        IOutboxService? outbox = null)
     {
         _db = db;
         _inventory = inventory;
         _logger = logger;
         _clock = clock;
+        _tradeUrlParser = tradeUrlParser;
+        _outbox = outbox;
     }
 
     public async Task<DeliveryVerificationResult> VerifyAsync(
@@ -73,9 +84,16 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
         // A NULL baseline is not a zero baseline (06 §3.5): zero is a claim
         // ("the buyer holds none of this skin") that a delta would later be
         // measured against, while NULL says the snapshot was never taken.
-        var baselineAvailable =
-            transaction.BuyerBaselineCapturedAt is not null
-            && transaction.BuyerBaselineClassCount is not null;
+        // T172g — the trace route: the listing carries a trace and confirm-ready
+        // read the buyer's partner inventory. It replaces the class count on
+        // the buyer side, because Trade Protection keeps a delivered item out
+        // of the public inventory for 7 days (02 §9.2).
+        var tracePath = transaction.ItemTraceKey is not null
+            && transaction.BuyerTraceBaselineAt is not null;
+
+        var baselineAvailable = tracePath
+            || (transaction.BuyerBaselineCapturedAt is not null
+                && transaction.BuyerBaselineClassCount is not null);
 
         // ---------- Short circuit: the recorded evidence already settles it ----------
         // 02 §9.2 — buyer confirmation is sufficient ON ITS OWN and cannot be
@@ -98,7 +116,10 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
             // The gate is the one remaining variable, and only for the inventory
             // route: buyer confirmation is the buyer's own decision, never the
             // platform's inference, so it is not gated and costs no read.
+            // T172g — the trace route is not gated either (owner decision
+            // 2026-12-08): it names this very item at the buyer.
             var alreadyReleasable = recorded.HasFlag(DeliveryEvidence.BUYER_CONFIRMED)
+                || recorded.IsTraceProof()
                 || await IsAutoReleaseEnabledAsync(cancellationToken);
             var settled = Decide(
                 recorded,
@@ -146,7 +167,15 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
         // count with nothing to compare against, and comparing against zero
         // would read every copy the buyer already owned as a fresh delivery.
         InventoryClassBaselineResult? buyerRead = null;
-        if (baselineAvailable)
+        PartnerTraceReadResult? traceRead = null;
+        var traceSeen = false;
+        var traceBuyerSideKnown = false;
+        if (tracePath)
+        {
+            (traceRead, traceSeen, traceBuyerSideKnown) =
+                await ReadBuyerTraceAsync(transaction, nowUtc, cancellationToken);
+        }
+        else if (baselineAvailable)
         {
             // BuyerId is nullable — a CREATED invitation has no buyer yet. It
             // cannot be null here in practice (the baseline is taken on entry to
@@ -165,19 +194,22 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
                     cancellationToken);
         }
 
-        var buyerSideKnown = buyerRead is { Visibility: InventoryVisibility.Public };
-        int? observedClassCount = buyerSideKnown ? buyerRead!.ClassCount : null;
+        var buyerSideKnown = tracePath
+            ? traceBuyerSideKnown
+            : buyerRead is { Visibility: InventoryVisibility.Public };
+        int? observedClassCount = !tracePath && buyerSideKnown ? buyerRead!.ClassCount : null;
 
         // 02 §9.2 is a COUNTING rule, not a set-membership rule: one class
         // legitimately appears many times in the same inventory (T122 measured a
         // class with 9 copies), so "does the buyer own this skin" would never
         // see a delivery into an inventory that already held one.
-        var inventoryDelta =
-            buyerSideKnown && observedClassCount > transaction.BuyerBaselineClassCount;
+        var inventoryDelta = !tracePath
+            && buyerSideKnown && observedClassCount > transaction.BuyerBaselineClassCount;
 
         var observed = DeliveryEvidence.NONE;
         if (sellerAssetGone) observed |= DeliveryEvidence.SELLER_ASSET_GONE;
         if (inventoryDelta) observed |= DeliveryEvidence.INVENTORY_DELTA;
+        if (traceSeen) observed |= DeliveryEvidence.BUYER_TRACE_SEEN;
 
         var evidence = recorded | observed;
 
@@ -187,16 +219,19 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
         var gated = verdict == DeliveryVerdict.InventoryEvidencePendingReview;
 
         var baselineAssetIds = DeserializeBaselineAssetIds(transaction);
-        var newAssetIds = ResolveNewAssetIds(buyerRead, baselineAssetIds, transaction);
+        var newAssetIds = tracePath
+            ? (traceSeen && traceRead!.SingleMatchAssetId is { } matched ? [matched] : [])
+            : ResolveNewAssetIds(buyerRead, baselineAssetIds, transaction);
 
         // 06 §8.4 — best-effort only. Ambiguity resolves to null rather than to
         // a guess: the column feeds WRONG_ITEM dispute handling (02 §10.1), and
-        // naming the wrong asset there is worse than naming none.
+        // naming the wrong asset there is worse than naming none. On the trace
+        // route the single trace match IS the delivered asset.
         var candidate = newAssetIds.Count == 1 ? newAssetIds[0] : null;
 
         var capture = BuildCapture(
             transaction, nowUtc, sellerRead, buyerRead, baselineAssetIds,
-            observedClassCount, newAssetIds, verdict, gateOpen);
+            observedClassCount, newAssetIds, verdict, gateOpen, evidence, traceRead);
 
         if (verdict == DeliveryVerdict.MisdeliverySignature)
         {
@@ -226,7 +261,82 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
             observedClassCount: observedClassCount,
             candidateDeliveredAssetId: candidate,
             autoReleaseGated: gated,
-            capture: capture);
+            capture: capture)
+        {
+            BuyerTraceRead = traceRead,
+        };
+    }
+
+    /// <summary>
+    /// T172g — the buyer side of the trace route. Returns the read, whether
+    /// THIS item's trace was seen (exactly one match, not there at baseline),
+    /// and whether the buyer side is known well enough to support a negative
+    /// finding (a read with at most one match).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Already held at baseline → nothing is read and the side is unknown: the
+    /// same trace was there before the trade, so neither "it arrived" nor "it
+    /// did not" can be told apart (kabul kriteri 4; admin).
+    /// </para>
+    /// <para>
+    /// Two or more matches (twin trace) → unknown as well: which one is ours
+    /// cannot be told, and "seen" would be a guess.
+    /// </para>
+    /// <para>
+    /// Every read is appended to <c>PartnerInventoryObservations</c>; the first
+    /// sighting is stamped on the transaction. The caller saves.
+    /// </para>
+    /// </remarks>
+    private async Task<(PartnerTraceReadResult? Read, bool Seen, bool BuyerSideKnown)> ReadBuyerTraceAsync(
+        Transaction transaction, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        if (transaction.BuyerTraceAlreadyHeldAt is not null)
+            return (null, false, false);
+
+        var traceKey = transaction.ItemTraceKey!;
+        var buyerSteamId = transaction.BuyerId is { } buyerId
+            ? await ResolveSteamIdAsync(buyerId, cancellationToken)
+            : null;
+        var token = _tradeUrlParser?.Parse(transaction.BuyerTradeUrl)?.Token;
+
+        PartnerTraceReadResult read;
+        if (buyerSteamId is null || string.IsNullOrEmpty(token))
+        {
+            _logger.LogWarning(
+                "Transaction {TransactionId}: the buyer's Steam id or trade token could not be resolved — "
+                + "the partner inventory reads as unreadable (08 §2.4.1)", transaction.Id);
+            read = PartnerTraceReadResult.Unreadable("NO_BUYER_TOKEN");
+        }
+        else
+        {
+            read = await _inventory.ReadPartnerTraceAsync(buyerSteamId, token, traceKey, cancellationToken);
+        }
+
+        PartnerTraceRecording.RecordObservation(
+            _db, transaction, PartnerInventoryObservationPhase.Delivery, read, traceKey, nowUtc);
+
+        if (read.Outcome == PartnerTraceReadOutcome.InvalidLink && _outbox is not null)
+            await PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync(_outbox, transaction, nowUtc, cancellationToken);
+
+        if (read.Outcome != PartnerTraceReadOutcome.Read)
+            return (read, false, false);
+
+        if (read.TotalMatches > 1)
+        {
+            _logger.LogWarning(
+                "Transaction {TransactionId}: {Count} assets in the buyer's partner inventory carry the "
+                + "item's trace — ambiguous, no automatic verdict", transaction.Id, read.TotalMatches);
+            return (read, false, false);
+        }
+
+        var seen = read.TotalMatches == 1;
+        if (seen && transaction.BuyerTraceFirstSeenAt is null)
+        {
+            transaction.BuyerTraceFirstSeenAt = nowUtc;
+            transaction.BuyerTraceFirstSeenContext = read.SingleMatchContext;
+        }
+        return (read, seen, true);
     }
 
     /// <summary>
@@ -262,7 +372,14 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
             // It is kept because the rule belongs inside this function rather
             // than in a caller two hundred lines up remembering to check first —
             // and the short-circuit itself routes through here.
-            if (evidence.HasFlag(DeliveryEvidence.BUYER_CONFIRMED) || gateOpen)
+            // T172g — the trace route is outside the gate too (owner decision
+            // 2026-12-08, modal): it names this very item at the buyer, and
+            // money still waits for the trace settlement (two context-2
+            // sightings) and the outbound approval gate. The class-count route
+            // stays behind the gate.
+            if (evidence.HasFlag(DeliveryEvidence.BUYER_CONFIRMED)
+                || evidence.IsTraceProof()
+                || gateOpen)
                 return DeliveryVerdict.Delivered;
 
             return DeliveryVerdict.InventoryEvidencePendingReview;
@@ -393,11 +510,13 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
         int? observedClassCount,
         IReadOnlyList<string> newAssetIds,
         DeliveryVerdict verdict,
-        bool gateOpen)
+        bool gateOpen,
+        DeliveryEvidence evidence,
+        PartnerTraceReadResult? traceRead)
     {
         var worthCapturing = verdict is DeliveryVerdict.InventoryEvidencePendingReview
             or DeliveryVerdict.MisdeliverySignature
-            || (verdict == DeliveryVerdict.Delivered && gateOpen);
+            || (verdict == DeliveryVerdict.Delivered && (gateOpen || evidence.IsTraceProof()));
         if (!worthCapturing) return null;
 
         return new DeliveryEvidenceCaptureData(
@@ -419,6 +538,13 @@ public sealed class DeliveryVerificationService : IDeliveryVerificationService
                 : [],
             NewAssetIds: newAssetIds,
             PaymentReceivedAt: transaction.PaymentReceivedAt,
-            DeliveryDeadline: transaction.DeliveryDeadline);
+            DeliveryDeadline: transaction.DeliveryDeadline)
+        {
+            ItemTraceKey = transaction.ItemTraceKey,
+            BuyerTraceOutcome = traceRead?.Outcome.ToString(),
+            BuyerTraceContext16Matches = traceRead?.Context16Matches.Count,
+            BuyerTraceContext2Matches = traceRead?.Context2Matches.Count,
+            BuyerTraceMatchedAssetId = traceRead?.SingleMatchAssetId,
+        };
     }
 }

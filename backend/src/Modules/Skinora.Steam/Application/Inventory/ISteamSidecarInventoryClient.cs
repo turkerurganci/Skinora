@@ -31,6 +31,41 @@ public interface ISteamSidecarInventoryClient
     /// </summary>
     Task<SteamSidecarStatus> InvalidateInventoryAsync(
         string steamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// T172g — <c>GET /api/partner-inventory/{steamId}?token=</c> (08 §2.4.1):
+    /// the trade-offer partner inventory read through the platform's Steam
+    /// session, contexts 16 and 2. Default: unreadable (fail-closed).
+    /// </summary>
+    Task<SteamSidecarPartnerInventoryResult> GetPartnerInventoryAsync(
+        string steamId, string tradeToken, CancellationToken cancellationToken)
+        => Task.FromResult(SteamSidecarPartnerInventoryResult.Unreadable("NOT_SUPPORTED"));
+}
+
+/// <summary>T172g — the sidecar's three partner-inventory outcomes (08 §2.4.1).</summary>
+public enum SteamSidecarPartnerInventoryStatus
+{
+    Read,
+    InvalidLink,
+    Unreadable,
+}
+
+/// <summary>One asset of a partner-inventory context, with its raw properties.</summary>
+public sealed record SteamPartnerInventoryAsset(
+    string AssetId,
+    IReadOnlyList<SteamInventoryAssetPropertyDto> AssetProperties);
+
+public sealed record SteamSidecarPartnerInventoryResult(
+    SteamSidecarPartnerInventoryStatus Status,
+    IReadOnlyList<SteamPartnerInventoryAsset> Context16,
+    IReadOnlyList<SteamPartnerInventoryAsset> Context2,
+    string? Code)
+{
+    public static SteamSidecarPartnerInventoryResult Unreadable(string? code) =>
+        new(SteamSidecarPartnerInventoryStatus.Unreadable, [], [], code);
+
+    public static SteamSidecarPartnerInventoryResult InvalidLink() =>
+        new(SteamSidecarPartnerInventoryStatus.InvalidLink, [], [], "TRADE_LINK_INVALID");
 }
 
 /// <summary>

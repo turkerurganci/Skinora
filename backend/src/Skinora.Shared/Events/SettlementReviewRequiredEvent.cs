@@ -79,12 +79,53 @@ public static class SettlementReviewReasons
     public const string ReversalGated = "SETTLEMENT_REVERSAL_GATED";
 
     /// <summary>
+    /// T172g — the transaction carries no item trace (listed before T172g, or
+    /// an item type without a certificate). Owner decision S2 closes listing
+    /// to such items; this is the defence for rows that predate it.
+    /// </summary>
+    public const string UntraceableItem = "SETTLEMENT_UNTRACEABLE_ITEM";
+
+    /// <summary>
+    /// T172g — the item's trace was already in the buyer's partner inventory
+    /// at the confirm-ready baseline, so "still with the buyer" cannot be told
+    /// from "was always there" (kabul kriteri 4).
+    /// </summary>
+    public const string TraceAlreadyHeld = "SETTLEMENT_TRACE_ALREADY_HELD";
+
+    /// <summary>T172g — more than one asset in the buyer's partner inventory carries the trace.</summary>
+    public const string TraceAmbiguous = "SETTLEMENT_TRACE_AMBIGUOUS";
+
+    /// <summary>
+    /// T172g — the settlement is still not verified
+    /// <c>settlement.protection_overdue_hours</c> after the window opened,
+    /// whatever it was waiting for: the item still in the buyer's
+    /// "Trade-protected Items" context (protection lasted longer than Steam's
+    /// 7 days + day rounding), the second context-2 sighting, or anomalous and
+    /// clean reads alternating (validation round 2, S1). The event's detail
+    /// names which.
+    /// </summary>
+    public const string ProtectionOverdue = "SETTLEMENT_PROTECTION_OVERDUE";
+
+    /// <summary>
+    /// T172g plan K5 — not a settlement finding: the delivery deadline passed,
+    /// the item left the seller and the buyer side stayed unreadable past the
+    /// unreadable threshold. Carried on the event only (admin alert); never
+    /// written to <c>SettlementEscalationReason</c>.
+    /// </summary>
+    public const string DeliveryBuyerUnreadable = "DELIVERY_BUYER_UNREADABLE";
+
+    /// <summary>
     /// True for the reasons raised by a round that watched the item leave the
     /// buyer. Those escalations stick: <c>ClearForPayout</c> refuses to stamp a
     /// clearance over them, so the money stays parked until a human decides.
     /// </summary>
+    /// <remarks>
+    /// T172g adds <see cref="TraceAmbiguous"/>: two assets with the item's
+    /// trace means the trace no longer identifies one item, and a later round
+    /// that sees only one of them must not clear the money on its own.
+    /// </remarks>
     public static bool ObservedDeparture(string? reason) =>
-        reason is AmbiguousDeparture or ReversalGated;
+        reason is AmbiguousDeparture or ReversalGated or TraceAmbiguous;
 
     /// <summary>
     /// How strong a finding the code represents. The persisted reason may only
@@ -125,8 +166,14 @@ public static class SettlementReviewReasons
     {
         ReversalGated => 2,
         AmbiguousDeparture => 1,
+        // T172g — sticky like a departure (ObservedDeparture), so ranked with it.
+        TraceAmbiguous => 1,
         Unreadable => 0,
         NoDeliveryReference => 0,
+        UntraceableItem => 0,
+        TraceAlreadyHeld => 0,
+        ProtectionOverdue => 0,
+        DeliveryBuyerUnreadable => 0,
         _ => -1,
     };
 }

@@ -434,6 +434,10 @@ export const POST_ERROR_CODES = new Set([
   "MOBILE_AUTHENTICATOR_REQUIRED",
   "ACCOUNT_FLAGGED",
   "ITEM_NOT_TRADEABLE",
+  // T172g — the item carries no usable trace (no Item Certificate), so its
+  // delivery under Steam's Trade Protection could not be verified (02 §9.2).
+  // Permanent for that item: the fix is "pick another", not "retry".
+  "ITEM_NOT_TRACEABLE",
   "ITEM_NOT_IN_INVENTORY",
   // T128 — 02 §2.3: this asset is already committed to one of the seller's
   // open transactions. Needs its own message because the fix is neither "pick

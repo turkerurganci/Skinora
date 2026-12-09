@@ -357,11 +357,14 @@ describe("ITEM_DELIVERED row", () => {
       availableActions: { canAccept: false, canDispute: true },
     });
 
-  it("tells the seller the payout date and why the wait exists", () => {
+  it("tells the seller the earliest payout date, and why it waits", () => {
     renderPanel(delivered("seller"));
 
+    // T172g validation round 2, S3 — the date is PayoutEligibleAt, the
+    // earliest moment: the payout also waits for the end of Steam's
+    // protection, two sightings ≥ 60 min apart and the approval gate.
     expect(screen.getByTestId("settlement-notice-seller")).toHaveTextContent(
-      /Your payout will be sent on/,
+      /Your payout will be sent on .+ at the earliest\./,
     );
     expect(screen.getByText(/Steam keeps trades reversible for 7 days/)).toBeVisible();
   });

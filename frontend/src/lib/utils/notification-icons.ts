@@ -52,6 +52,9 @@ const CATEGORY_BY_TYPE: Record<NotificationType, NotificationIconCategory> = {
   [NotificationType.ACCOUNT_SUSPENDED]: "warning",
   [NotificationType.ADMIN_PLATFORM_OUTAGE]: "warning",
   [NotificationType.ADMIN_RECONCILIATION_MISMATCH]: "warning",
+  // T172g — the buyer must act (save a new trade link) or delivery and payout
+  // stay blocked, so it is a ⚠ row rather than a 🔄 flow update.
+  [NotificationType.BUYER_TRADE_URL_INVALID]: "warning",
 
   [NotificationType.TRANSACTION_COMPLETED]: "completion",
 

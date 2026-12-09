@@ -105,6 +105,10 @@ function start(
         STEAM_API_KEY_FILE: files.none,
         REDIS_PASSWORD_FILE: files.none,
         INTERNAL_KEY: 'test-internal-key-'.padEnd(64, 'k'),
+        // T172g — hermetic: no platform token unless a case sets one (a valid
+        // token would make the process log in to Steam).
+        STEAM_PLATFORM_REFRESH_TOKEN: '',
+        STEAM_PLATFORM_REFRESH_TOKEN_FILE: files.none,
         ...env,
       },
     });
@@ -342,4 +346,104 @@ describe('sidecar startup — provider credentials come from their secret files 
       redis.close();
     }
   }, 40_000);
+});
+
+/**
+ * T172g — the platform account's refresh token (config/platformCredentials.ts):
+ * a deployment mistake (variable in production, directory at the mount) stops
+ * the service like every other secret; a missing or invalid / expired token
+ * does NOT (owner decision K6) — the service listens, the session is
+ * not configured / down, /health says degraded (200). No case here installs a
+ * valid token: that would make the process log in to Steam.
+ */
+describe('sidecar startup — the platform refresh token (T172g)', () => {
+  const production = { NODE_ENV: 'production', INTERNAL_KEY: '', INTERNAL_KEY_FILE: files.key };
+  const part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const EXPIRED_TOKEN = `${part({ typ: 'JWT' })}.${part({
+    sub: '76561198592067949',
+    aud: ['web', 'renew', 'derive'],
+    exp: 1_700_000_000,
+  })}.c2lnbmF0dXJl`;
+  const expiredFile = join(dir, 'steam_platform_refresh_token_expired');
+  writeFileSync(expiredFile, EXPIRED_TOKEN + '\n');
+  // /health probes the Steam Web API: answer it here (200), and refuse any
+  // other outbound request, so nothing reaches the real Steam.
+  const offlinePreload = join(dir, 'offline-steam.mjs');
+  writeFileSync(
+    offlinePreload,
+    [
+      'const real = globalThis.fetch;',
+      'globalThis.fetch = async (input, init) => {',
+      "  const url = typeof input === 'string' ? input : String(input.url ?? input);",
+      "  if (url.startsWith('https://api.steampowered.com/')) return new Response('{}', { status: 200 });",
+      "  if (!url.startsWith('http://127.0.0.1')) throw new Error('offline test: ' + url);",
+      '  return real(input, init);',
+      '};',
+      '',
+    ].join('\n'),
+  );
+
+  async function healthWhileListening(env: Record<string, string>) {
+    const port = await freePort();
+    let health: { status: number; body: string } | undefined;
+    const offline = {
+      NODE_OPTIONS:
+        `${process.env.NODE_OPTIONS ?? ''} --import=${pathToFileURL(offlinePreload).href}`.trim(),
+    };
+    const startup = await start(
+      { ...production, ...env, ...offline, PORT: String(port) },
+      async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/health`);
+        health = { status: res.status, body: await res.text() };
+      },
+    );
+    return { startup, health };
+  }
+
+  it('no token file: listens, session not configured, /health 200 with the check degraded', async () => {
+    const { startup, health } = await healthWhileListening({});
+    expect(startup.hookError, startup.output).toBeUndefined();
+    expect(startup.line, startup.output).toBeDefined();
+    expect(startup.output).toContain('PLATFORM_SESSION_NOT_CONFIGURED');
+    expect(health?.status).not.toBe(503);
+    const check = (
+      JSON.parse(health?.body ?? '{}') as { checks?: Array<{ name: string; status: string }> }
+    ).checks?.find((c) => c.name === 'steam-platform-session');
+    expect(check?.status).toBe('degraded');
+  }, 30_000);
+
+  it('an expired token: listens (K6), logs the refusal, never the token', async () => {
+    const { startup, health } = await healthWhileListening({
+      STEAM_PLATFORM_REFRESH_TOKEN_FILE: expiredFile,
+    });
+    expect(startup.line, startup.output).toBeDefined();
+    expect(startup.output).toContain('PLATFORM_REFRESH_TOKEN_INVALID');
+    expect(startup.output).toContain('CREDENTIAL_INVALID');
+    expect(startup.output).not.toContain(EXPIRED_TOKEN);
+    expect(health?.body).toContain('steam-platform-session');
+    expect(health?.body).not.toContain(EXPIRED_TOKEN);
+  }, 30_000);
+
+  it.each([
+    [
+      'the token as a plain variable',
+      { STEAM_PLATFORM_REFRESH_TOKEN: EXPIRED_TOKEN },
+      'CREDENTIAL_IN_ENV',
+    ],
+    [
+      'a directory where the token file should be',
+      { STEAM_PLATFORM_REFRESH_TOKEN_FILE: files.directory },
+      'CREDENTIAL_UNREADABLE',
+    ],
+  ])(
+    'refuses to start with %s',
+    async (_label, env, code) => {
+      const startup = await start({ ...production, ...env });
+      expect(startup.line, startup.output).toBeUndefined();
+      expect(startup.exitCode ?? 0).toBeGreaterThan(0);
+      expect(startup.output).toContain(code);
+      expect(startup.output).not.toContain(EXPIRED_TOKEN);
+    },
+    30_000,
+  );
 });

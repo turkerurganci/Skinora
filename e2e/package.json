@@ -16,6 +16,7 @@
     "test:downtime": "playwright test downtime",
     "test:delivery": "playwright test delivery",
     "test:network": "playwright test multi-network",
+    "test:trace": "playwright test settlement-trace",
     "lint": "eslint .",
     "format:check": "prettier --check \"**/*.ts\""
   },

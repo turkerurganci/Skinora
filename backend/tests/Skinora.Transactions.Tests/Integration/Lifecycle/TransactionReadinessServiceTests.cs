@@ -665,6 +665,205 @@ public class TransactionReadinessServiceTests : IntegrationTestBase
         Assert.Empty(_outbox.Published);
     }
 
+    // ---------- T172g: item trace + buyer trace baseline (plan §5, kabul kriteri 3, 4, 7) ----------
+
+    private const string DefaultTrace = "<default>";
+    private const string? NoTrace = null;
+
+    [Fact]
+    public async Task T172g_Confirm_Records_The_Trace_Baseline_From_The_Buyers_Partner_Inventory()
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.Confirmed, outcome.Status);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(nowUtc, persisted.ItemTraceConfirmedAt);
+        Assert.Equal(nowUtc, persisted.BuyerTraceBaselineAt);
+        Assert.Null(persisted.BuyerTraceAlreadyHeldAt);
+
+        // Read with the BUYER's Steam id and the token of their stored trade link.
+        var read = Assert.Single(_inventory.PartnerReads);
+        Assert.Equal(BuyerSteamId, read.SteamId);
+        Assert.Equal("AbCdEfGh", read.Token);
+        Assert.Equal(transaction.ItemTraceKey, read.TraceKey);
+
+        var observation = await Context.Set<PartnerInventoryObservation>().AsNoTracking()
+            .SingleAsync(o => o.TransactionId == transaction.Id);
+        Assert.Equal(PartnerInventoryObservationPhase.Baseline, observation.Phase);
+        Assert.Equal("READ", observation.Outcome);
+        Assert.Equal(0, observation.Context16MatchCount);
+        Assert.Equal(0, observation.Context2MatchCount);
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(2, 1)]
+    public async Task T172g_Trace_Already_With_The_Buyer_Confirms_But_Closes_The_Automatic_Route(int context16, int context2)
+    {
+        // Kabul kriteri 4: the same trace is already in the buyer's partner
+        // inventory → the transaction proceeds, but delivery and settlement
+        // can no longer tell "arrived" from "was always there" (admin).
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.SetPartnerTrace(BuyerSteamId, transaction.ItemTraceKey!, context16, context2);
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.Confirmed, outcome.Status);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(nowUtc, persisted.BuyerTraceBaselineAt);
+        Assert.Equal(nowUtc, persisted.BuyerTraceAlreadyHeldAt);
+    }
+
+    [Fact]
+    public async Task T172g_Another_Trace_At_The_Buyer_Is_Not_Already_Held()
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.SetPartnerTrace(BuyerSteamId, "v1:d7:p44:w3e000000:s1", context16: 1);
+
+        await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.NotNull(persisted.BuyerTraceBaselineAt);
+        Assert.Null(persisted.BuyerTraceAlreadyHeldAt);
+    }
+
+    [Fact]
+    public async Task T172g_Buyer_Partner_Inventory_Unreadable_Refuses_With_SteamUnavailable()
+    {
+        // Plan K4: before payment, refusing costs a retry; proceeding without
+        // the baseline would leave the delivery with no trace reference.
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.Unreadable);
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.SteamUnavailable, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.SteamUnavailable, outcome.ErrorCode);
+        await AssertUnchangedAsync(transaction.Id);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Null(persisted.BuyerTraceBaselineAt);
+        Assert.Empty(_outbox.Published);
+    }
+
+    [Fact]
+    public async Task T172g_Buyer_Trade_Link_Invalid_Refuses_Stamps_And_Notifies_The_Buyer_Once_Per_24h()
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.InvalidLink);
+        var firstAt = _clock.GetUtcNow().UtcDateTime;
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.BuyerTradeUrlInvalid, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.BuyerTradeUrlInvalid, outcome.ErrorCode);
+        await AssertUnchangedAsync(transaction.Id);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(firstAt, persisted.BuyerTradeUrlInvalidSince);
+        Assert.Null(persisted.BuyerTraceBaselineAt);
+        var evt = Assert.IsType<BuyerTradeUrlInvalidEvent>(Assert.Single(_outbox.Published));
+        Assert.Equal(_buyer.Id, evt.BuyerId);
+        Assert.Equal(transaction.Id, evt.TransactionId);
+        var observation = await Context.Set<PartnerInventoryObservation>().AsNoTracking()
+            .SingleAsync(o => o.TransactionId == transaction.Id);
+        Assert.Equal("INVALID_LINK", observation.Outcome);
+
+        // A retry within 24 h: refused again, no second notification, stamp kept.
+        _clock.Advance(TimeSpan.FromHours(23));
+        Context.ChangeTracker.Clear();
+        await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+        Assert.Single(_outbox.Published);
+        persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(firstAt, persisted.BuyerTradeUrlInvalidSince);
+
+        // Past 24 h since the last notification: one reminder.
+        _clock.Advance(TimeSpan.FromHours(2));
+        Context.ChangeTracker.Clear();
+        await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+        Assert.Equal(2, _outbox.Published.OfType<BuyerTradeUrlInvalidEvent>().Count());
+    }
+
+    [Fact]
+    public async Task T172g_A_Successful_Baseline_Clears_The_Invalid_Link_Stamp()
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.InvalidLink);
+        await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+        Context.ChangeTracker.Clear();
+
+        _inventory.ForcePartnerOutcome(BuyerSteamId, null);
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.Confirmed, outcome.Status);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Null(persisted.BuyerTradeUrlInvalidSince);
+        Assert.NotNull(persisted.BuyerTraceBaselineAt);
+    }
+
+    [Fact]
+    public async Task T172g_Listing_Without_A_Trace_Is_Refused_ItemNotTraceable_Before_Any_Buyer_Read()
+    {
+        // Owner decision S2 — also covers listings made before T172g.
+        var transaction = await CreateAcceptedTransactionAsync(traceKey: NoTrace);
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.ItemNotTraceable, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.ItemNotTraceable, outcome.ErrorCode);
+        Assert.Empty(_inventory.PartnerReads);
+        await AssertUnchangedAsync(transaction.Id);
+    }
+
+    [Fact]
+    public async Task T172g_Item_Trace_Changed_Since_Listing_Is_Refused_ItemNoLongerAvailable()
+    {
+        // Plan K7: the buyer accepted the listed item; a sticker applied or
+        // scraped since makes it another item.
+        var transaction = await CreateAcceptedTransactionAsync(traceKey: "v1:d30:p2:w3e0e0211:s667");
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.ItemNoLongerAvailable, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.ItemNoLongerAvailable, outcome.ErrorCode);
+        Assert.Empty(_inventory.PartnerReads);
+        await AssertUnchangedAsync(transaction.Id);
+    }
+
+    [Fact]
+    public async Task T172g_Fresh_Seller_Read_Without_A_Certificate_Is_Unreadable_Not_A_Change()
+    {
+        const string assetId = "27348562950";
+        var transaction = await CreateAcceptedTransactionAsync(assetId: assetId);
+        _inventory.Register(SellerSteamId, ItemSnapshot(assetId, tradeable: true), untraceable: true);
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.SteamUnavailable, outcome.Status);
+        await AssertUnchangedAsync(transaction.Id);
+    }
+
+    [Fact]
+    public async Task T172g_Fresh_Seller_Certificate_Naming_Another_Asset_Is_Unreadable()
+    {
+        const string assetId = "27348562951";
+        var transaction = await CreateAcceptedTransactionAsync(assetId: assetId);
+        _inventory.Register(SellerSteamId, ItemSnapshot(assetId, tradeable: true) with
+        {
+            AssetProperties = [FakeSteamInventoryReader.CertificateProperty(
+                FakeSteamInventoryReader.DefaultCertificateFor("27348562952"))],
+        });
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.SteamUnavailable, outcome.Status);
+        Assert.Empty(_inventory.PartnerReads);
+        await AssertUnchangedAsync(transaction.Id);
+    }
+
     // ---------- Helpers ----------
 
     /// <summary>
@@ -708,9 +907,16 @@ public class TransactionReadinessServiceTests : IntegrationTestBase
             InspectLink: null,
             IsTradeable: tradeable);
 
+    /// <param name="traceKey">
+    /// T172g — the listing trace. Default: the trace of the synthetic
+    /// certificate <see cref="FakeSteamInventoryReader.Register"/> attaches to
+    /// <paramref name="assetId"/> (what a T172g listing of it records). Pass
+    /// <see cref="NoTrace"/> for a listing without one.
+    /// </param>
     private async Task<Transaction> CreateAcceptedTransactionAsync(
         TransactionStatus status = TransactionStatus.ACCEPTED,
-        string assetId = ItemAssetId)
+        string assetId = ItemAssetId,
+        string? traceKey = DefaultTrace)
     {
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var transaction = new Transaction
@@ -723,6 +929,9 @@ public class TransactionReadinessServiceTests : IntegrationTestBase
             TargetBuyerSteamId = BuyerSteamId,
             BuyerRefundAddress = ValidWallet2,
             BuyerTradeUrl = BuyerTradeUrl,
+            ItemTraceKey = traceKey == DefaultTrace
+                ? FakeSteamInventoryReader.DefaultTraceKeyFor(assetId)
+                : traceKey,
             ItemAssetId = assetId,
             ItemClassId = ItemClassId,
             ItemInstanceId = ItemInstanceId,

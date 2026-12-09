@@ -160,6 +160,37 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 TransactionErrorCodes.ItemNoLongerAvailable,
                 "The item is no longer tradeable (07 §7.6a).");
 
+        // ---------- Stage 4b: the item's trace (T172g, 02 §9.2) ----------
+        // Owner decision S2 (2026-12-08): an untraceable listing — one created
+        // before T172g, or an item type without a certificate — does not reach
+        // payment. Delivery under Steam's Trade Protection could only be
+        // settled by an admin with no better evidence than the platform.
+        if (transaction.ItemTraceKey is null)
+            return Failure(ConfirmReadyStatus.ItemNotTraceable,
+                TransactionErrorCodes.ItemNotTraceable,
+                "This item cannot be tracked through Steam's trade protection (02 §9.2).");
+
+        // The fresh read must show the SAME trace. A different one means the
+        // item itself changed since listing (a sticker scraped or applied) and
+        // the buyer accepted something else (plan K7: refuse). A certificate
+        // that is missing or untrustworthy on this read proves nothing either
+        // way — retryable, like any other unreadable answer.
+        var readyTrace = InventoryItemTrace.Of(lookup.Item);
+        if (readyTrace.Status != Skinora.Shared.Steam.ItemTraceStatus.Traced)
+        {
+            _logger.LogWarning(
+                "Transaction {TransactionId}: confirm-ready read of asset {AssetId} carried no usable "
+                + "certificate ({Status}, {Failure}) — treated as unreadable",
+                transaction.Id, lookup.Item.AssetId, readyTrace.Status, readyTrace.Failure);
+            return Failure(ConfirmReadyStatus.SteamUnavailable,
+                TransactionErrorCodes.SteamUnavailable,
+                "The item's certificate could not be read from Steam; try again shortly (08 §2.3).");
+        }
+        if (!string.Equals(readyTrace.Key, transaction.ItemTraceKey, StringComparison.Ordinal))
+            return Failure(ConfirmReadyStatus.ItemNoLongerAvailable,
+                TransactionErrorCodes.ItemNoLongerAvailable,
+                "The item has changed since it was listed (07 §7.6a).");
+
         // ---------- Stage 5: buyer's Mobile Authenticator (md.2) ----------
         var buyer = await _db.Set<User>()
             .AsNoTracking()
@@ -223,6 +254,52 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 return Failure(ConfirmReadyStatus.SteamUnavailable,
                     TransactionErrorCodes.SteamUnavailable,
                     "Steam could not be queried to verify the buyer's trade eligibility (08 §2.2a).");
+        }
+
+        // ---------- Stage 5c: trace baseline (T172g — BLOCKING) ----------
+        // The buyer's trade-offer partner inventory, both contexts, read
+        // through the platform's own Steam session. Unlike the class baseline
+        // below this one blocks: under Trade Protection it is the only
+        // delivery evidence the platform can read, and nobody's money is bound
+        // yet (plan K4). If the trace is ALREADY with the buyer, automatic
+        // delivery and settlement are closed for this transaction (kabul
+        // kriteri 4) — it proceeds, and an admin decides at the end.
+        var traceNow = _clock.GetUtcNow().UtcDateTime;
+        var traceBaseline = await _inventory.ReadPartnerTraceAsync(
+            buyer.SteamId, parsedTradeUrl.Token, transaction.ItemTraceKey, cancellationToken);
+        switch (traceBaseline.Outcome)
+        {
+            case PartnerTraceReadOutcome.InvalidLink:
+                // Persisted despite the refusal: the buyer has to be told, and
+                // the stamp is what throttles the reminder.
+                PartnerTraceRecording.RecordObservation(
+                    _db, transaction, PartnerInventoryObservationPhase.Baseline,
+                    traceBaseline, transaction.ItemTraceKey, traceNow);
+                await PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync(
+                    _outbox, transaction, traceNow, cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+                return Failure(ConfirmReadyStatus.BuyerTradeUrlInvalid,
+                    TransactionErrorCodes.BuyerTradeUrlInvalid,
+                    "Steam rejected the buyer's trade link; the buyer has been asked for the new one (07 §7.6c).");
+            case PartnerTraceReadOutcome.Unreadable:
+                return Failure(ConfirmReadyStatus.SteamUnavailable,
+                    TransactionErrorCodes.SteamUnavailable,
+                    "The buyer's trade offer inventory could not be read (08 §2.4.1).");
+        }
+
+        PartnerTraceRecording.RecordObservation(
+            _db, transaction, PartnerInventoryObservationPhase.Baseline,
+            traceBaseline, transaction.ItemTraceKey, traceNow);
+        transaction.ItemTraceConfirmedAt = traceNow;
+        transaction.BuyerTraceBaselineAt = traceNow;
+        transaction.BuyerTradeUrlInvalidSince = null;
+        if (traceBaseline.TotalMatches > 0)
+        {
+            transaction.BuyerTraceAlreadyHeldAt = traceNow;
+            _logger.LogWarning(
+                "Transaction {TransactionId}: the item's trace is ALREADY in the buyer's partner inventory "
+                + "({C16} in context 16, {C2} in context 2) — automatic delivery and settlement closed (admin)",
+                transaction.Id, traceBaseline.Context16Matches.Count, traceBaseline.Context2Matches.Count);
         }
 
         // ---------- Stage 6: delivery baseline (md.3 — NON-blocking) --------

@@ -1,6 +1,6 @@
 # Steam Envanter Okuma — Canlı Davranış Ölçümü — T122
 
-Gerçek Steam'e karşı yapılmış **salt-okunur** ölçümün kaydı. Referans: 02 §9.2, 08 §2.3, 08 §2.6, 08 §2.7.
+Gerçek Steam'e karşı yapılmış **salt-okunur** ölçümün kaydı. Referans: 02 §9.2, 08 §2.3, 08 §2.6, 08 §2.7. **T172g (2026-12-08): takas koruması, teklif listesi okuması ve sertifikanın kalıcılığı §9'da.**
 
 > **Bu runbook neden var:** T122'nin plandaki hâli iki gerçek Steam hesabı arasında bir trade yapılmasını
 > şart koşuyordu (11 §P2.5). Proje sahibi bu ölçümü yapamayacağını bildirdi (2026-08-13). Ölçümün
@@ -233,6 +233,7 @@ sayılacağı bir ürün kararıdır ve T125/T130'un konusudur.
 > **`Item Certificate`** asset başına benzersiz görünen bir string. Trade'i hayatta kalıyorsa `assetid`
 > değişse bile item'ı takip etmenin doğru anahtarı olabilir — bu, kanıt motorunun temelini değiştirir.
 > **Ölçülemedi** (§7); anlamı ve kalıcılığı doğrulanmadan hiçbir tasarım buna dayandırılmamalıdır.
+> **T172g güncellemesi (2026-12-08): ölçüldü** — sertifika takasta kalıcı bir iz verir (§9.4); eşya artık bu izle tanınır.
 
 ---
 
@@ -316,7 +317,7 @@ Trade yapılmadan **hiçbir yolla** ölçülemeyen üç bilinmeyen:
 |---|---|---|
 | B1 | Kabul → item'ın alıcı envanterinde görünmesi arasındaki gecikme | Gerçek bir trade'in kabul anı gerekiyor |
 | B2 | `assetid`'nin trade'de gerçekten değişmesi | Aynı fiziksel item'ın iki sahipteki kaydını eşleştirmek gerekiyor |
-| B3 | `Item Certificate`'in trade'i hayatta kalması + cooldown'un anonim işaretlenmesi | Aynı sebep |
+| B3 | `Item Certificate`'in trade'i hayatta kalması + cooldown'un anonim işaretlenmesi | Aynı sebep. **T172g (2026-12-08): sertifikanın kalıcılığı ölçüldü ve kapandı (§9.4); B2 de aynı ölçümle doğrulandı. Cooldown işareti: §9.1 — korumadaki eşya anonim envanterde hiç görünmez.** |
 
 **B2 için ikincil kaynak var (ölçüm değil):** repo'nun kendi tip tanımı — `new_assetid` *"the id the item now
 carries in the recipient's inventory after the trade settled (the original assetid is stale once moved)"*
@@ -433,3 +434,52 @@ curl -s --compressed "https://steamcommunity.com/profiles/<STEAMID64>?xml=1"
 
 > **Tekrar ederken:** 4 istek/dk'yı aşma ve burst yapma (§3). Steam'in limiti dakikadan uzun pencereli;
 > art arda birkaç dakikalık tarama IP'yi 429'a sokar.
+
+---
+
+## §9 Takas Koruması ve Teklif Listesi Okuması — 2026-12-08 ölçümleri (T172g)
+
+Bu bölüm T122'nin yapamadığı şeyi kapatır: **gerçek bir takasın alıcıda nasıl göründüğü**. Ölçüm S18 işleminin ardından (Tec-9 | Groundwater, takas 2026-12-05 ~17:12Z) üç Steam hesabıyla yapıldı; ham gözlem dosyaları `delivery-verification-design/evidence/b32_*.md` (repo dışı, proje sahibinin klasörü). §1–§8 anonim envanter ucunu anlatır; **bu bölüm anonim ucun gördüğünü değiştirmez, ona bir sınır ekler.** Tüketen: 02 §9.2, §4.5.1; 08 §2.3.1, §2.4.1.
+
+### §9.1 Takas koruması — bağlam 16, 7 gün
+
+Steam'in Takas Koruması (Temmuz 2025; SSS "Trade Protected Items" v13): CS2 eşyası takasla gelince **hemen teslim edilir** (oyunda kullanılabilir) ama **7 gün** "korumalıdır" — tüketilemez, değiştirilemez, devredilemez; bu sürede takasın **her iki tarafı** takası geri alabilir (geri alan hesaba 30 gün takas/market yasağı gelir); 7 gün dolunca *"the trade can no longer be reversed"*. CS2 eşyaları trade hold/escrow'a tabi değildir (SSS). Korumadaki eşya, alıcının envanterinde ayrı bir **bağlam 16 — "Trade-protected Items"** altında durur (`owner_only 1`, `hide_context true`, `trade_permissions FULL`). Bağlam 2 ("Inventory") korumadayken boştur.
+
+> **Sınır (SSS'ye dayanır, platform ölçmedi):** "bağlam 2'de = koruma bitti = geri alınamaz" varsayımı SSS metnine dayanır. Hesaba özgü geç bitiş ya da etiketi kalkmış ama geri alınabilir eşya ölçülmedi (02 §9.2 notu).
+
+### §9.2 Açık envanterde görünmeme
+
+Aynı gün, takas sonrası, **oturumsuz** (anonim) okuma: alıcı B için `inventory/<B>/730/2` → `total_inventory_count 0`; `inventory/<B>/730/16` → `{"success":1,"rwgrsn":-2}`. Eşyanın yeni sahibi A için de aynı (bağlam 2: 0, bağlam 16: boş). **Yani anonim envanter ucu korumadaki eşyayı hiçbir bağlamda göstermez** — §1–§7'deki "alıcıda sınıf sayısı arttı" kanıtı koruma süresince (7 gün) hiçbir zaman oluşmaz; S18'de yanlış teslim imzası ve `SETTLEMENT_AMBIGUOUS_DEPARTURE` böyle doğdu. Satıcının takas geçmişinde (oturumlu) satır yalnız profil bağlantıları taşır: "These items are trade protected until 12 December. You traded with …".
+
+### §9.3 Eşyayı gösteren uç — teklif listesi (`partnerinventory`)
+
+Korumadaki eşyayı gösteren tek uç, teklif ekranının "karşı tarafın envanteri" ucudur ve **oturum ister**:
+
+```
+GET https://steamcommunity.com/tradeoffer/new/partnerinventory/?sessionid=<sid>&partner=<SteamID64>&appid=730&contextid=<16|2>
+```
+
+| Gözlem | Sonuç |
+|---|---|
+| Belirteçsiz teklif sayfası (`tradeoffer/new/?partner=<SteamID32>`) | "Trade Offers can only be sent to friends. … is not on your Steam friends list." (arkadaş olmayan hesaba belirteç şart) |
+| Belirteçli sayfa | Açıldı; `g_rgPartnerAppContextData['730']`: toplam `asset_count 1`, bağlam 2 = 0, bağlam 16 = 1 |
+| `partnerinventory`, `contextid=16` | `200`, `rgInventory []`, `rgDescriptions []` (**eşya listelenmiyor**), ama `rgAssetProperties {"<assetid>": [propertyid 1: 666 (desen), 2: 0.138680 (aşınma, 6 haneye yuvarlı), 6: <Item Certificate hex>]}` |
+| `contextid=2` | `200`, her şey boş |
+
+Eşyanın kendisi (`rgInventory`) listelenmez; yalnız sayı (bağlam 16) ve `assetid`'ye bağlı özellikler döner. Eşya bu yüzden **sertifikadan** tanınır (§9.4). Teklif hiçbir aşamada gönderilmedi.
+
+### §9.4 Item Certificate kalıcıdır — iz
+
+`propertyid 6` değeri (§5'te "ölçülemedi" denen alan): ilk bayt XOR anahtarı, son 4 bayt sağlama, arası `CEconItemPreviewDataBlock` protobuf'u. Aynı Tec-9'un üç sertifikası (Eylül A, 5 Aralık öncesi B, 8 Aralık A'nın korumalı bağlamı) çözüldü: **defindex 30, paintindex 2, paintwear bitleri `0x3e0e0211`, paintseed 666 üçünde de aynı**; `itemid` her takasta değişti (18514036356 → 53879295069 → 54796879915) ve her seferinde o anki `assetid`'ye eşitti; `inventory` alanı farklıydı. Aşınma sertifikada **tam float32 bitleriyle** vardır (`float_value` metni 6 haneye kısaltılmış olsa da). Çıkartma (12) ve anahtarlık (20) alanları bu eşyada yoktu; dolu hâli görülmedi. Kalıcı bir kimlik alanı (`original_id` benzeri) **yoktur** (Valve 2017'de kapattı; `IEconItems_730/GetPlayerItems` 410). Sonuç: §7'deki B3 kapandı — sertifika **iz** olarak kullanılır (08 §2.3.1); B2 (asset id rotasyonu) doğrulandı. Sağlama baytının formülü bulunamadı (kayıtlı üç örnekte topluluk adayı tutmadı); denetlenmez, yerine tam protobuf ayrışması + `itemid = assetid` denetimi kullanılır.
+
+### §9.5 Takasla ilgisiz hesap da okuyabilir
+
+C hesabı (yeni açılmış, ücretsiz, Steam Guard'sız, envanteri/cüzdanı boş, A ve B ile arkadaş değil, takasa hiç katılmadı) aynı korumadaki eşyanın `assetid`'sini ve sertifikasını **bire bir aynı** okudu (bağlam 16). Teklif **sayfası** C için Steam Guard istedi ve açılmadı; ama `partnerinventory` **ucu** istemedi, takas belirteci parametresi **olmadan** da okudu. Sonuç: platform hesabının 5 $ harcaması ya da Steam Guard'ı gerekmediği gözlendi (DEPLOY_RUNBOOK §Q.1); platform okumayı sayfayı yüklemeden doğrudan uca yapar. **Doğrulanmadı:** belirtecin hiç gerekmediği (eşyalı, hiç ziyaret edilmemiş bir hesapla), alıcı envanterini gizliyken bu ucun ne döndürdüğü, geçersiz belirtecin cevap biçimi (yalnız belirteçsiz sayfa metni ölçüldü).
+
+### §9.6 Hız sınırı — oturumlu okuma anonimden ayrı
+
+Okuyan A oturumu, hedef B, `contextid=2`, teklif sayfası belirteçli açık. Rampa (ilk 429'da durur): 4/dk, 10/dk, 20/dk aşamalarında **52 istek hepsi 200**; 1 sn aralıkla (~46/dk) 28 × 200 sonra 81. istek **429**. Üç koşu: 28–30 hızlı istekten sonra 429; engel son 429'dan **30–60 sn** sonra kalktı (ilk koşuda ≤ ~4 dk); 30 sn'de bir yoklama engeli uzatmadı. 429 anında son 60 sn'de 35, 120 sn'de 50, 300 sn'de 72 istek vardı. **Aynı IP'den oturumsuz `inventory` okuması 200 alırken oturumlu okuma 429 aldı** → engel oturum/hesap ya da IP+oturum bazlıdır ve anonim Community kuyruğundan ayrı bir bütçe gerekir (08 §2.6). Eşiğin pencere mi toplam sayı mı olduğu ve sınırın hesap mı IP+oturum mu olduğu **ayırt edilmedi**; tek gün, tek ev IP'si; üretim (veri merkezi) IP'si daha sıkı olabilir.
+
+### §9.7 Açık ölçümler (görev kapanışının koşulu)
+
+11 §T172g kriter 10: S18 Tec-9'unun **12 Aralık 2026** korumasız geçişi — bağlam 16 → 2, sertifika alanlarının aynı kalması, assetid'nin aynı kalıp kalmadığı ve **geçiş anı** (Steam'in gün sınırına yuvarlama payı). Okuma ~15 dk arayla 12 Aralık 00:00Z – 13 Aralık 12:00Z önerilir; sonuç `PartnerInventoryObservations` (06 §3.5c) ya da elle kayıtla bu dosyaya §9.8 olarak işlenir. Sonuç beklenenle uyuşmazsa görev kapanmaz.

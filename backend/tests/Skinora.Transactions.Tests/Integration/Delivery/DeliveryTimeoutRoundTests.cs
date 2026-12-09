@@ -784,6 +784,147 @@ public class DeliveryTimeoutRoundTests : IntegrationTestBase
         Assert.Equal([InventoryReadFreshness.Fresh], _inventory.BaselineReadFreshness);
     }
 
+    // ================= T172g — the trace route at the deadline (kabul kriteri 5) =================
+
+    private static readonly string TraceKey = FakeSteamInventoryReader.DefaultTraceKeyFor(ItemAssetId);
+
+    private async Task<DeliveryTimeoutDecision> RunTrace(Transaction transaction)
+    {
+        var tracked = await Context.Set<Transaction>().FirstAsync(t => t.Id == transaction.Id);
+        return await BuildSut(withTrace: true).RunAsync(tracked, CancellationToken.None);
+    }
+
+    private async Task<Transaction> CreateOverdueTraceAsync(int deadlinePassedMinutes = 1)
+    {
+        var transaction = await CreateOverdueAsync();
+        var row = await Context.Set<Transaction>().FirstAsync(t => t.Id == transaction.Id);
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        row.ItemTraceKey = TraceKey;
+        row.ItemTraceConfirmedAt = nowUtc.AddHours(-3);
+        row.BuyerTraceBaselineAt = nowUtc.AddHours(-3);
+        row.DeliveryDeadline = nowUtc.AddMinutes(-deadlinePassedMinutes);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+        return row;
+    }
+
+    [Fact]
+    public async Task Trace_S18_Trade_Protected_At_The_Buyer_Delivers_Instead_Of_Escalating()
+    {
+        // S18 (2026-12-05): gone from the seller, invisible in the buyer's
+        // PUBLIC inventory, in context 16. Before T172g this was a misdelivery
+        // signature → dispute → refund. Gate closed (seed default).
+        var transaction = await CreateOverdueTraceAsync();
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Delivered, decision);
+        Assert.Empty(_escalator.Escalations);
+        await Context.SaveChangesAsync();
+        var persisted = await ReloadAsync(transaction.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, persisted.Status);
+        Assert.Equal(DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN, persisted.DeliveryEvidence);
+        // The settlement window opens: the frequent trace reading starts there.
+        Assert.Equal(
+            _clock.GetUtcNow().UtcDateTime.AddDays(SettlementSettingsProvider.DefaultSettlementDays),
+            persisted.PayoutEligibleAt);
+        Assert.Null(persisted.SettlementVerifiedAt);
+    }
+
+    [Fact]
+    public async Task Trace_Item_Still_With_The_Seller_Authorises_The_Cancellation()
+    {
+        var transaction = await CreateOverdueTraceAsync();
+        RegisterSellerStillHoldsItem();
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Cancel, decision);
+        Assert.Empty(_escalator.Escalations);
+    }
+
+    [Fact]
+    public async Task Trace_Gone_From_The_Seller_And_Absent_At_The_Buyer_Escalates()
+    {
+        // Both sides READ, the trace is nowhere at the buyer — the misdelivery path.
+        var transaction = await CreateOverdueTraceAsync();
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, decision);
+        Assert.Equal([transaction.Id], _escalator.Escalations);
+    }
+
+    [Fact]
+    public async Task Trace_Buyer_Unreadable_Is_Held_And_Does_Not_Alert_Before_The_Threshold()
+    {
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 47 * 60);
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.Unreadable);
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, decision);
+        Assert.Empty(_escalator.Escalations);
+        Assert.Empty(_outbox.Published);
+        await Context.SaveChangesAsync();
+        Assert.Null((await ReloadAsync(transaction.Id)).DeliveryUnreadableAlertedAt);
+    }
+
+    [Fact]
+    public async Task Trace_Buyer_Unreadable_Past_The_Threshold_Alerts_Admins_Once_And_Moves_No_Money()
+    {
+        // Plan K5: settlement.unreadable_escalation_hours (48) after the deadline.
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 48 * 60);
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.Unreadable);
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, decision);
+        var alert = Assert.IsType<SettlementReviewRequiredEvent>(Assert.Single(_outbox.Published));
+        Assert.Equal(SettlementReviewReasons.DeliveryBuyerUnreadable, alert.Reason);
+        Assert.Equal(transaction.Id, alert.TransactionId);
+        await Context.SaveChangesAsync();
+        var persisted = await ReloadAsync(transaction.Id);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.DeliveryUnreadableAlertedAt);
+        Assert.Equal(TransactionStatus.PAYMENT_RECEIVED, persisted.Status);
+        Assert.Null(persisted.CancelledAt);
+        // Not a settlement escalation: the column stays for settlement findings.
+        Assert.Null(persisted.SettlementEscalationReason);
+
+        // Next round: still unreadable, no second alert.
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        await RunTrace(persisted);
+        Assert.Single(_outbox.Published);
+    }
+
+    [Fact]
+    public async Task Trace_Buyer_Unreadable_With_The_Seller_Still_Holding_Does_Not_Alert()
+    {
+        // The alert is for "item left, nobody can see where" — not for a seller
+        // who never sent (that row is cancellable on its own).
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 72 * 60);
+        RegisterSellerStillHoldsItem();
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.Unreadable);
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Cancel, decision);
+        Assert.Empty(_outbox.Published);
+    }
+
+    [Fact]
+    public async Task Trace_Buyer_Unreadable_Alert_Threshold_Comes_From_The_Setting()
+    {
+        await Context.ConfigureSettingAsync(SettlementSettingsProvider.UnreadableEscalationHoursKey, "6");
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 6 * 60);
+        _inventory.ForcePartnerOutcome(BuyerSteamId, PartnerTraceReadOutcome.Unreadable);
+
+        await RunTrace(transaction);
+
+        Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+    }
+
     // ================= Helpers =================
 
     private async Task<DeliveryTimeoutDecision> Run(Transaction transaction)
@@ -793,12 +934,16 @@ public class DeliveryTimeoutRoundTests : IntegrationTestBase
     }
 
 
-    private DeliveryTimeoutRound BuildSut() =>
+    private DeliveryTimeoutRound BuildSut(bool withTrace = false) =>
         new(Context,
             // The real engine: this round's entire safety argument is about how
             // it reacts to each verdict, so a stubbed engine would test nothing.
+            // T172g — with the trade-url parser the trace route can read the
+            // buyer's partner inventory.
             new DeliveryVerificationService(
-                Context, _inventory, NullLogger<DeliveryVerificationService>.Instance, _clock),
+                Context, _inventory, NullLogger<DeliveryVerificationService>.Instance, _clock,
+                withTrace ? new Skinora.Users.Application.Settings.TradeUrlParser() : null,
+                withTrace ? _outbox : null),
             _escalator,
             // T129 — the real provider (documented defaults when the settings
             // rows are absent), so the round opens a settlement window exactly

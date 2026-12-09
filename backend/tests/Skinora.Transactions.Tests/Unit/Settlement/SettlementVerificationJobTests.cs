@@ -591,6 +591,114 @@ public sealed class SettlementVerificationJobTests : IDisposable
         Assert.Empty(_outbox.Published);
     }
 
+    // ================= T172g — trace verdicts =================
+
+    [Fact]
+    public async Task Pending_WaitsSilently_NoClearanceNoEscalation()
+    {
+        // Still in context 16, or the second context-2 sighting is not due.
+        var tx = await SeedAsync(payoutEligibleAt: _clock.GetUtcNow().UtcDateTime.AddHours(-100));
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await _sut.ExecuteAsync();
+
+        var persisted = await ReloadAsync(tx.Id);
+        Assert.Null(persisted.SettlementVerifiedAt);
+        // Unlike Inconclusive, Pending is a positive "it is with the buyer,
+        // not yet unprotected" — no unreadable threshold applies to it.
+        Assert.Null(persisted.SettlementEscalatedAt);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.SettlementCheckedAt);
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_flags.Calls);
+    }
+
+    [Theory]
+    [InlineData(SettlementVerdict.Untraceable, SettlementReviewReasons.UntraceableItem)]
+    [InlineData(SettlementVerdict.TraceAlreadyHeld, SettlementReviewReasons.TraceAlreadyHeld)]
+    [InlineData(SettlementVerdict.TraceAmbiguous, SettlementReviewReasons.TraceAmbiguous)]
+    [InlineData(SettlementVerdict.ProtectionOverdue, SettlementReviewReasons.ProtectionOverdue)]
+    public async Task TraceVerdicts_EscalateOnTheFirstRound_WithoutMovingMoney(
+        SettlementVerdict verdict, string reason)
+    {
+        // Five minutes past the window — the unreadable threshold is not what
+        // decides these; no later round resolves them on its own.
+        var tx = await SeedAsync(payoutEligibleAt: _clock.GetUtcNow().UtcDateTime.AddMinutes(-5));
+        _verification.Result = Verdict(verdict);
+
+        await _sut.ExecuteAsync();
+
+        var persisted = await ReloadAsync(tx.Id);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.SettlementEscalatedAt);
+        Assert.Equal(reason, persisted.SettlementEscalationReason);
+        Assert.Null(persisted.SettlementVerifiedAt);
+        Assert.Null(persisted.DeliveryReversedAt);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, persisted.Status);
+        var review = Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+        Assert.Equal(reason, review.Reason);
+        Assert.Empty(_flags.Calls);
+    }
+
+    [Fact]
+    public async Task TraceAmbiguous_IsSticky_ALaterVerifiedRoundDoesNotClear()
+    {
+        // Two assets carried the trace: it no longer names one item.
+        var tx = await SeedAsync();
+        _verification.Result = Verdict(SettlementVerdict.TraceAmbiguous);
+        await _sut.ExecuteAsync();
+
+        _clock.Advance(TimeSpan.FromHours(2));
+        _verification.Result = Verdict(SettlementVerdict.Verified, buyerHoldsItem: true);
+        await _sut.ExecuteAsync();
+
+        var persisted = await ReloadAsync(tx.Id);
+        Assert.Null(persisted.SettlementVerifiedAt);
+        Assert.Equal(SettlementReviewReasons.TraceAmbiguous, persisted.SettlementEscalationReason);
+    }
+
+    [Fact]
+    public async Task TraceReadInterval_ARowCheckedRecentlyIsNotReadAgain()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await SeedAsync(configure: t => t.SettlementCheckedAt = now.AddMinutes(-14));
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await _sut.ExecuteAsync();
+        Assert.Equal(0, _verification.CallCount);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _sut.ExecuteAsync();
+        Assert.Equal(1, _verification.CallCount);
+    }
+
+    [Fact]
+    public async Task TraceReadInterval_ComesFromTheSetting()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await SeedAsync(configure: t => t.SettlementCheckedAt = now.AddMinutes(-20));
+        _settings.TraceReadIntervalMinutes = 30;
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await _sut.ExecuteAsync();
+        Assert.Equal(0, _verification.CallCount);
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        await _sut.ExecuteAsync();
+        Assert.Equal(1, _verification.CallCount);
+    }
+
+    [Fact]
+    public async Task WindowNotYetOpen_IsNotRead()
+    {
+        // PayoutEligibleAt (delivery + payout_settlement_days) is when the
+        // frequent reading starts — not a minute before.
+        await SeedAsync(payoutEligibleAt: _clock.GetUtcNow().UtcDateTime.AddMinutes(1));
+        _verification.Result = Verdict(SettlementVerdict.Verified, buyerHoldsItem: true);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(0, _verification.CallCount);
+    }
+
     // ================= Helpers =================
 
     private async Task<Transaction> ReloadAsync(Guid id)
@@ -689,9 +797,15 @@ public sealed class SettlementVerificationJobTests : IDisposable
         public int UnreadableEscalationHours { get; set; } = 48;
         public bool ReversalAutoRefundEnabled { get; set; }
 
+        public int TraceReadIntervalMinutes { get; set; } =
+            SettlementSettingsProvider.DefaultTraceReadIntervalMinutes;
+
         public Task<SettlementSettings> GetAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new SettlementSettings(
-                SettlementDays, UnreadableEscalationHours, ReversalAutoRefundEnabled));
+                SettlementDays, UnreadableEscalationHours, ReversalAutoRefundEnabled)
+            {
+                TraceReadIntervalMinutes = TraceReadIntervalMinutes,
+            });
     }
 
     private sealed class RecordingFlagWriter : ITransactionFraudFlagWriter

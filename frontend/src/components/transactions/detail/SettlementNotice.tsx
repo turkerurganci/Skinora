@@ -29,8 +29,11 @@ export interface SettlementNoticeProps {
 /**
  * 04 §7.3 ITEM_DELIVERED — the settlement window, for both roles.
  *
- * The transaction stays open ~8 days after delivery because Steam keeps trades
- * reversible for 7 (02 §4.5.1). 04 §7.3 makes explaining that a requirement
+ * The transaction stays open at least 7 days after delivery because Steam keeps
+ * trades reversible for 7 (02 §4.5.1); after that the payout waits for the item
+ * to reach the buyer's unprotected context (2) and be seen there on two reads
+ * ≥ 60 minutes apart (T172g). The date shown is therefore the EARLIEST one
+ * (PayoutEligibleAt), never a promise. 04 §7.3 makes explaining that a requirement
  * rather than a nicety: without it the seller reads the wait as a missing
  * payment and opens a support ticket.
  *

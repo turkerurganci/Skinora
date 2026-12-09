@@ -6,7 +6,7 @@ import {
   getChainRows,
   pollChainRowConfirmed,
   getTransactionNetwork,
-  setPayoutEligibleNow,
+  releaseProtectionAndOpenSettlement,
   pollSettlementVerified,
   closePool,
   seed,
@@ -40,8 +40,10 @@ import * as api from '../src/api';
  *   4. A listing refuses a network it does not accept (07 §1.3).
  *
  * The two happy paths run CONCURRENTLY in one test: the settlement window
- * (02 §4.5.1) costs up to ~8 minutes of real cron time per test that reaches
- * COMPLETED, and the two transactions wait it out together.
+ * (02 §4.5.1) costs up to ~10 minutes of real cron time per test that reaches
+ * COMPLETED (T172g: two context-2 sightings = two ticks of the five-minute
+ * cron, plus the payout pipeline), and the two transactions wait it out
+ * together.
  */
 
 const TRON_PAYOUT = seed.sellerPayoutAddress;
@@ -262,7 +264,9 @@ test('both networks: TRON and Ethereum sales complete on the network the buyer p
     const receipt = await api.confirmReceipt(buyerToken, txId);
     expect(receipt.ok, `confirm-receipt failed: ${JSON.stringify(receipt.body)}`).toBeTruthy();
     expect(api.unwrap(receipt.body).status).toBe('ITEM_DELIVERED');
-    await setPayoutEligibleNow(txId);
+    // T172g — the fake leaves the buyer's copy trade protected for 7 days;
+    // end it (per asset: each trade rotated its own id) and open the window.
+    await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
   }
   for (const txId of [tronTx, ethTx]) {
     const verified = await pollSettlementVerified(txId);

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   seedHappyPath,
-  setPayoutEligibleNow,
+  releaseProtectionAndOpenSettlement,
   pollSettlementVerified,
   closePool,
   seed,
@@ -29,7 +29,9 @@ import * as api from '../src/api';
  * the same reason they do in the API smoke: the on-chain payment and the
  * seller → buyer Steam trade happen outside the platform entirely (02 §2.1).
  * The settlement clock is brought forward with the DEPLOY_RUNBOOK §G.4
- * control-10a shortcut — the window's 7-day floor is not shortenable.
+ * control-10a shortcut — the window's 7-day floor is not shortenable — and,
+ * since T172g, the trade protection of the buyer's copy is ended on the fake too
+ * (the trace settlement waits while it sees the item in context 16).
  */
 test.afterAll(async () => {
   await api.resetFakeSteamState();
@@ -158,8 +160,11 @@ test('UI happy path: badge tracks CREATED → COMPLETED for both parties', async
       timeout: 30_000,
     });
 
-    // Bring the settlement window forward, then let the real jobs run.
-    await setPayoutEligibleNow(txId);
+    // End Steam's trade protection of the buyer's copy (T172g: the fake leaves a
+    // received item protected for 7 days) and bring the settlement window
+    // forward, then let the real jobs run — two readings of the buyer's partner
+    // inventory, one tick of the five-minute cron each.
+    await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
     const verified = await pollSettlementVerified(txId);
     expect(
       verified?.settlementVerifiedAt,

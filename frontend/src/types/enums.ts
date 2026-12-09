@@ -173,6 +173,10 @@ export enum NotificationType {
   // T165 — daily ledger reconciliation found the books and the chain apart on
   // a network (admin-only).
   ADMIN_RECONCILIATION_MISMATCH = "ADMIN_RECONCILIATION_MISMATCH",
+  // T172g — Steam rejected the buyer's stored trade link (they regenerated
+  // it); the buyer is asked to save the new one on the transaction page
+  // (07 §7.6c).
+  BUYER_TRADE_URL_INVALID = "BUYER_TRADE_URL_INVALID",
 }
 
 // §2.14 — 3 values

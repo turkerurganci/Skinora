@@ -191,6 +191,10 @@ public static class SystemSettingsCatalog
         new("payout_settlement_days",                     "settlement",           "Mutabakat süresi — satıcı ödemesinin bekletilme süresi",    "gün"),
         new("settlement.unreadable_escalation_hours",     "settlement",           "Okunamayan envanterde admin eskalasyon eşiği",              "saat"),
         new("settlement.reversal_auto_refund_enabled",    "settlement",           "Geri alma tespitinde otomatik iade",                        null),
+        // T172g — trace settlement.
+        new("settlement.unprotected_second_sighting_minutes", "settlement",       "Korumasız bağlamda iki görüş arası en kısa süre",            "dakika"),
+        new("settlement.trace_read_interval_minutes",     "settlement",           "Mutabakatta teklif listesi okuma aralığı",                   "dakika"),
+        new("settlement.protection_overdue_hours",        "settlement",           "Mutabakat süre aşımı eskalasyon eşiği",                       "saat"),
         // T169 — payout/refund launch gate (11 T175).
         new("outbound.auto_send_enabled",                 "settlement",           "Satıcı ödemesi ve iadeleri otomatik gönder (kapalı = admin onayı)", null),
         // T172a — dispatcher stop switch (DEPLOY_RUNBOOK §N.8).

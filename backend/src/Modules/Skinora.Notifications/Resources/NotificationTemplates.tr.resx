@@ -186,4 +186,10 @@
   <data name="ADMIN_RECONCILIATION_MISMATCH_Body" xml:space="preserve">
     <value>Günlük mutabakat {Network} ağında defter ile zincir arasında {MismatchCount} uyuşmazlık buldu. Ödeme onaylamadan önce RECONCILIATION_MISMATCH denetim kayıtlarını inceleyin.</value>
   </data>
+  <data name="BUYER_TRADE_URL_INVALID_Title" xml:space="preserve">
+    <value>Steam takas bağlantın artık çalışmıyor</value>
+  </data>
+  <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
+    <value>Steam, {ItemName} işlemi için kayıtlı takas bağlantını reddetti; büyük olasılıkla bağlantını yeniledin. Yeni takas bağlantını işlem sayfasına kaydet; kaydedene dek teslim ve ödeme bekler.</value>
+  </data>
 </root>

@@ -99,9 +99,43 @@ public class SeedDataTests : IntegrationTestBase
         //   daily limit, 100 each)
         // + 1 T172a outbound.dispatch_paused (seed index 83: the dispatcher's
         //   stop switch for the post-restore window, DEPLOY_RUNBOOK §N.8).
+        // + 3 T172g trace settlement rows (seed indices 84–86:
+        //   settlement.unprotected_second_sighting_minutes,
+        //   settlement.trace_read_interval_minutes,
+        //   settlement.protection_overdue_hours).
         var rows = await Context.Set<SystemSetting>().ToListAsync();
-        Assert.Equal(80, rows.Count);
-        Assert.Equal(80, rows.Select(r => r.Key).Distinct().Count());
+        Assert.Equal(83, rows.Count);
+        Assert.Equal(83, rows.Select(r => r.Key).Distinct().Count());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Seed_T172g_Trace_Settlement_Rows_Ship_Configured_With_Their_Defaults()
+    {
+        // T172g (02 §4.5.1): two context-2 sightings ≥ 60 min apart, re-read
+        // every 15 min, context 16 past 48 h → admin; payout_settlement_days
+        // 8 → 7 (owner decision S3/K3).
+        var rows = await Context.Set<SystemSetting>().AsNoTracking()
+            .Where(s => s.Key.StartsWith("settlement.") || s.Key == "payout_settlement_days")
+            .ToDictionaryAsync(s => s.Key);
+
+        Assert.Equal("60", rows["settlement.unprotected_second_sighting_minutes"].Value);
+        Assert.Equal("15", rows["settlement.trace_read_interval_minutes"].Value);
+        Assert.Equal("48", rows["settlement.protection_overdue_hours"].Value);
+        Assert.Equal("7", rows["payout_settlement_days"].Value);
+        Assert.All(
+            new[]
+            {
+                "settlement.unprotected_second_sighting_minutes",
+                "settlement.trace_read_interval_minutes",
+                "settlement.protection_overdue_hours",
+            },
+            key =>
+            {
+                Assert.True(rows[key].IsConfigured);
+                Assert.Equal("int", rows[key].DataType);
+                Assert.Equal("Settlement", rows[key].Category);
+            });
     }
 
     [Fact]
@@ -183,9 +217,10 @@ public class SeedDataTests : IntegrationTestBase
             // T172a — the dispatcher's stop switch ships CONFIGURED false for the
             // same reason: it is turned on by an operator, never by a deploy variable.
             "outbound.dispatch_paused",
-            // T129 — the settlement window ships with its documented default
-            // (8 days = Steam's 7-day reversal window + one day of margin), so
-            // a deploy that configures nothing is still protected.
+            // T129 — the settlement window ships with its documented default,
+            // so a deploy that configures nothing is still protected. T172g:
+            // 7 days (owner decision S3) — the trace settlement's two context-2
+            // sightings, not a day of margin, now guard the payout.
             "payout_settlement_days",
             "platform.maintenance.active",
             "platform.maintenance.message",
@@ -207,7 +242,10 @@ public class SeedDataTests : IntegrationTestBase
             // does: the auto-refund switch must not be flippable from a deploy
             // variable (06 §8.9), and the escalation threshold has a documented
             // default that needs no operator decision.
+            "settlement.protection_overdue_hours",
             "settlement.reversal_auto_refund_enabled",
+            "settlement.trace_read_interval_minutes",
+            "settlement.unprotected_second_sighting_minutes",
             "settlement.unreadable_escalation_hours",
             "timeout_warning_ratio",
             "wallet.payout_address_cooldown_hours",

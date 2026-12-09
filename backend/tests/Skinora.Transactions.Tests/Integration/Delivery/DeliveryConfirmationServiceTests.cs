@@ -123,7 +123,7 @@ public class DeliveryConfirmationServiceTests : IntegrationTestBase
         // T129 — the buyer's confirmation proves arrival, not that the trade
         // will stand: Steam keeps it reversible for 7 days. The window opened
         // here is what stops the payout job from paying on delivery alone, and
-        // the seeded default (8 days) is what it must be measured with.
+        // the seeded default (7 days since T172g) is what it must be measured with.
         Assert.Equal(
             _clock.GetUtcNow().UtcDateTime.AddDays(SettlementSettingsProvider.DefaultSettlementDays),
             persisted.PayoutEligibleAt);

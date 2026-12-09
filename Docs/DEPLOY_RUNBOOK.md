@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-05 — T172e: §P.8 bildirim teslimi — süpürücü, metrikler, eski ve yarıda kalan PENDING satırların kapatılması. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-09 — T172g: §C ayarlar, §H.5 teklif listesi gözlemi, §I.6 mutabakat iz kararı ve yeni inceleme nedenleri. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -135,10 +135,13 @@ Seed default'u `NONE`/varsayılan ile açılır ama set edilmezse ilgili kapsam 
 | `auth.banned_countries` | **IR,KP,CU,MM** (T169) | Varsayılan FATF eylem çağrısı listesi + Küba (proje sahibi kararı 2026-10-21). `NONE` yapılırsa geo-block uygulanmaz (02 §21.1). Ülke tünelden sonra `CF-IPCountry`'den okunur (T166) |
 | `multi_account.exchange_addresses` | NONE | Çoklu-hesap kontrolünde exchange adres allowlist'i boş |
 | `price_deviation_threshold` | 1.0 (= %100) | Seed default'la PRICE_DEVIATION fraud kuralı pratikte hiç ateşlemez (WP4a bilinçli geniş default). Prod'da daraltılmalı (02 §14.4) — **aşağıdaki `SteamMarket__Provider` ile birlikte** anlamlı olur |
-| `delivery.inventory_evidence_auto_release_enabled` | `false` | **Launch'ta bilinçli olarak `false` kalır** — envanter kanıtı kaydedilir ve gösterilir ama parayı tek başına serbest bırakmaz. Açma prosedürü §H'de; alıcının kendi onayı bundan etkilenmez (T125, 02 §9.2) |
+| `delivery.inventory_evidence_auto_release_enabled` | `false` | **Launch'ta bilinçli olarak `false` kalır** — envanter kanıtı kaydedilir ve gösterilir ama parayı tek başına serbest bırakmaz. Açma prosedürü §H'de; alıcının kendi onayı bundan etkilenmez (T125, 02 §9.2). **T172g:** kapı yalnız eski sayım yolunu tutar; iz yolu (`SELLER_ASSET_GONE ∧ BUYER_TRACE_SEEN`) kapıyı beklemez (§H.5) |
 | `outbound.auto_send_enabled` | `false` | **Test boyunca ve açılışta bilinçli olarak `false` kalır** — her satıcı ödemesi ve alıcı iadesi admin onayı bekler (07 §9.35, S22 paneli); sweep beklemez. Açma prosedürü §M (T169, 11 T175) |
 | `settlement.reversal_auto_refund_enabled` | `false` | **Launch'ta bilinçli olarak `false` kalır** — mutabakat sonu kontrolü geri alma imzası bulursa admin'e eskale eder, otomatik iade + fraud flag uygulamaz. Açma prosedürü §I'de (T129, 02 §4.5.1) |
-| `payout_settlement_days` | `8` | Seed default'u zaten doğru değerdir (7 günlük Steam penceresi + 1 gün marj). Değiştirilecekse **7'nin altına inilemez** — validator reddeder (02 §16.2) |
+| `payout_settlement_days` | `7` | **T172g (sahip kararı 2026-12-08): seed 8 → 7.** Değer, teklif listesinin sık okunmaya başladığı andır (güvenlik artık bağlam 2'de iki görüş kuralındadır — §H.5, §I.6); 8'in marj günü bir şey korumaz. **7'nin altına inilemez** — validator reddeder (02 §16.2). Migration değeri yalnız hâlâ eski varsayılan (8) ise çeker; elle değiştirilmiş değer korunur |
+| `settlement.unprotected_second_sighting_minutes` | `60` | **(T172g, seed 84)** İzin korumasız bağlamda (2) iki ayrı okuması arasındaki en kısa süre. Büyütmek ödemeyi geciktirir, güvenliği artırır; 0 ya da geçersiz değer **varsayılana (60) düşer**, asla "tek görüş yeter"e değil — yani bu ayarla kısaltma yoktur (§H.5) |
+| `settlement.trace_read_interval_minutes` | `15` | **(T172g, seed 85)** Mutabakat penceresindeki her işlemin alıcı teklif listesi kaç dakikada bir okunur. Her okuma platform hesabının kuyruğundan 2 istek harcar (dakikada 12 istek, 08 §2.6 — ~50–100 eşzamanlı işlem tavanı tahmini); kısaltmak 429 riskini artırır |
+| `settlement.protection_overdue_hours` | `48` | **(T172g, seed 86)** Mutabakat `PayoutEligibleAt`'ten bu kadar saat sonra hâlâ doğrulanmadıysa admin'e bir kez düşer (`SETTLEMENT_PROTECTION_OVERDUE`, §I.6 "Bekleme tavanı") — nedeni ne olursa olsun (16'da bekleme, ikinci görüş, dönüşümlü anomali). Ödeme parkta kalır |
 | `settlement.unreadable_escalation_hours` | `48` | Mutabakat kontrolü envanter okunamadığı için sonuca varamadığında admin'e ne kadar sonra düşeceği. Kısaltmak admin kuyruğunu şişirir, uzatmak satıcının ödemesini geciktirir — ödeme her iki hâlde de parkta kalır (03 §2.4) |
 
 ### C.3 Gönderim tavanları ve platform adresleri (SystemSetting değil)
@@ -569,7 +572,7 @@ Aynı sebeple `NEXT_PUBLIC_API_URL`'in compose'daki runtime değeri **etkisizdir
 | 8 | `GET /api/v1/admin/settings` | **66** giriş — 64 `SystemSetting` satırı (`SeedDataTests` bu sayıyı assert eder) + ortam değişkeninden okunan 2 cüzdan adresi (`isEditable: false`, değerleri `HOT_WALLET_ADDRESS`/`COLD_WALLET_ADDRESS` boşsa `null`); başarılı boot'ta **hiçbir satırın `value`'su null değildir**. Yanıt `isConfigured` **taşımaz** (07 §9.8 gereği configured'lık bilinçli olarak projekte edilmez; gözlenebilir vekil `value != null`), dolayısıyla 45 seed + 19 env dağılımı bu uçtan **okunamaz** — 19'un kanıtı kontrol 3'teki `SystemSetting bootstrap complete — {N} env-hydrated` log satırı, 45'inki `SELECT COUNT(*) FROM SystemSettings WHERE IsConfigured = 1` (seed sonrası, boot öncesi) |
 | 9 | Envanter listesi | gerçek CS2 envanteri (`steam-inventory` limiti 5/dk) |
 | 10 | Happy path — **tek oturumda gözlenebilen** kısım | işlem oluşturma → alıcı kabulü (`POST /transactions/:id/accept`; trade URL + iade adresi, alıcının MA'sı canlı probe ile doğrulanır) → `ACCEPTED` → satıcı hazırlık onayı (`POST /transactions/:id/confirm-ready`; item hâlâ tradeable + alıcı MA aktif + alıcı envanterinin **baseline**'ı alınır) → `SELLER_CONFIRMED` — **deposit adresi alıcıya ancak burada açılır** → ödeme izleyicisi **aynı geçişte otomatik kurulur** (T139; kurulum kanıtı aşağıdaki notta) → Nile USDT transferi → `payment-detected` → 20 blok → `payment-confirmed` → `PAYMENT_RECEIVED` (+ `DeliveryDeadline` kurulur) → **satıcı item'ı doğrudan alıcıya gönderir** (detay yanıtındaki `steamTradeOfferUrl` = alıcının kendi trade URL'i, **yalnız satıcıya** döner; platform trade offer oluşturmaz, taraf değildir — 02 §2.2 adım 6) → alıcı "teslim aldım" (`POST /transactions/:id/confirm-receipt`) → `ITEM_DELIVERED`, `PayoutEligibleAt` damgalandı |
-| 10a | Mutabakat kuyruğu — **pencere dolduktan sonra** | `settlement-verification` (cron `*/5 * * * *`) alıcının envanterini yeniden okur → item hâlâ alıcıdaysa `SettlementVerifiedAt` damgalanır → `seller-payout-queue` (cron `* * * * *`) `SELLER_PAYOUT` satırını kuyruklar → `OutgoingTransferDispatchJob` yayınlar, `OutgoingTransferConfirmationJob` on-chain onaylar, `PayoutCompletedConsumer` `Complete` geçişini ateşler → `COMPLETED`. **Tek oturumda gözlenemez:** `payout_settlement_days` varsayılanı 8 gün, **tabanı 7** (`SystemSettingsValidator.MinimumSettlementDays`, 02 §16.2) — admin altına inemez, ayardan kısaltılamaz. Kuyruğu aynı gün görmek için aşağıdaki prova kısayolu |
+| 10a | Mutabakat kuyruğu — **pencere dolduktan sonra** | `settlement-verification` (cron `*/5 * * * *`; T172g: satır başına 15 dk'da bir) alıcının **teklif listesini** okur ve eşyanın izini arar → iz korumasız bağlamda (2) iki ayrı okumada, en az 60 dk arayla görülürse `SettlementVerifiedAt` damgalanır (§I.6) → `seller-payout-queue` (cron `* * * * *`) `SELLER_PAYOUT` satırını kuyruklar → `OutgoingTransferDispatchJob` yayınlar, `OutgoingTransferConfirmationJob` on-chain onaylar, `PayoutCompletedConsumer` `Complete` geçişini ateşler → `COMPLETED`. **Tek oturumda gözlenemez:** `payout_settlement_days` varsayılanı 7 gün (T172g; öncesi 8), **tabanı 7** (`SystemSettingsValidator.MinimumSettlementDays`, 02 §16.2) — admin altına inemez, ayardan kısaltılamaz. Kuyruğu aynı gün görmek için aşağıdaki prova kısayolu |
 
 
 > **§G.4 kontrolleri 1–9 + satıcı uygunluğu 2026-08-29'da koşuldu (prova provası — alıcı bacağı MA beklemesi yüzünden koşulamadı).** Sonuçlar: `:8080/health` 200 · `SystemSetting bootstrap complete`, fail-fast yok · `:5100/health` `steam-api reachable` · steam sidecar `listening`, bot/credential satırı yok · blockchain sidecar `network: nile` · `GET /admin/settings` **63 satır / 0 null** (o günkü sayı; bugün 64 satır + 2 env girişi) · `GET /steam/inventory` **gerçek CS2 envanteri** (`Tec-9 | Groundwater`, `assetId 18514036356`). **Kontrol 7 (tarayıcıda Steam girişi) bu turda koşulmadı** — JWT enjeksiyon yolu kullanıldı, o yol OpenID callback'ini atlar.
@@ -598,7 +601,9 @@ Aynı sebeple `NEXT_PUBLIC_API_URL`'in compose'daki runtime değeri **etkisizdir
 >
 > Kısayol hiçbir guard'ı zayıflatmaz ve **kuyruğu doğrudan açmaz**: `UPDATE` satırı yalnız `settlement-verification`'a **aday** yapar (o iş de `PayoutEligibleAt <= now` ile seçer). `SettlementVerificationJob` alıcının envanterini **gerçekten** yeniden okur (item alıcıda kesin olarak bulunamazsa satıcınınkini de) ve `SettlementVerifiedAt`'i ancak item alıcıda durduğu için damgalar; `seller-payout-queue` ise o damgayı **önkoşul** olarak arar (`SettlementVerifiedAt != null`, `SellerPayoutQueueJob`). Yani doğrulama kuyruğun ardılı değil **öncülüdür** ve kuyruk tek adımda değil **iki iş turunda** görünür (≤5 dk + ≤1 dk). Sahte olan tek şey saattir — verdict değil. **Üretimde yapılmaz:** orada beklemenin kendisi korumanın parçasıdır.
 >
-> **Kısayolun ön koşulu.** Alıcının Steam envanteri hem `confirm-ready` anında (baseline alınırken) hem de mutabakat turunda **okunabilir** olmalıdır. Değilse işlemin teslimat referansı oluşmaz, verdict `NoDeliveryReference` olur ve satır kuyruğa girmek yerine **eskale edilir** (§I.5) — kısayol beklendiği gibi çalışmaz ve bunu söyleyen bir hata mesajı da yoktur.
+> **T172g — kısayol yalnız ilk görüşü öne çeker.** Mutabakat artık iki ayrı okumada, en az 60 dk arayla bağlam 2'de görülmeyi ister (§I.6); `UPDATE PayoutEligibleAt` okumayı başlatır ama ikinci görüşü atlatmaz ve `settlement.unprotected_second_sighting_minutes` kısaltılamaz (0 varsayılana düşer). Prova bu yüzden kısayoldan sonra en az 60 dk bekler. Sidecar taklidinde korumayı bitirmek için `expire-protection` komutu vardır (§K.9). Eşya izsiz ya da taban alınmamışsa (`SETTLEMENT_UNTRACEABLE_ITEM` / `NoDeliveryReference`) kısayol işlemez.
+>
+> **Kısayolun ön koşulu.** Alıcının **teklif listesi** (eski sürümde: Steam envanteri) hem `confirm-ready` anında (taban alınırken) hem de mutabakat turunda **okunabilir** olmalıdır. Değilse işlemin teslimat referansı oluşmaz, verdict `NoDeliveryReference` olur ve satır kuyruğa girmek yerine **eskale edilir** (§I.5) — kısayol beklendiği gibi çalışmaz ve bunu söyleyen bir hata mesajı da yoktur.
 >
 > **Kontrol 10 bilinçli olarak alıcı onayı yolundan geçer.** 02 §9.2'nin ikinci yolu (envanter kanıtı) launch'ta otomatik para hareketine bağlı değildir — `delivery.inventory_evidence_auto_release_enabled` kapalıyken kanıt üretilir ve kaydedilir ama teslimatı tek başına onaylamaz (§H). Alıcı onayı bu kapıdan etkilenmez, dolayısıyla provanın kendiliğinden ilerleyen tek yolu odur. Envanter kanıtı bacağını da görmek isteyen prova `DeliveryEvidenceCaptures` satırlarını okur (§H.3 sorgusu).
 
@@ -696,7 +701,7 @@ T122'nin canlı Steam ölçümü, iki gerçek hesap arasında **trade yapılamad
 |---|---|---|
 | B1 | Kabul → item'ın alıcı envanterinde görünmesi arasındaki gecikme | Kanıtın ne zaman aranacağını belirler; mantığı değil **sabiti** etkiler |
 | B2 | `assetid`'nin trade'de gerçekten değişmesi | Alıcı tarafında sınıf bazlı eşleşmenin gerekçesi (ikincil kaynak var, ölçüm yok) |
-| B3 | `Item Certificate`'in trade'i hayatta kalması | İleride daha güçlü bir eşleştirme anahtarı olabilir; bugün kullanılmıyor |
+| B3 | `Item Certificate`'in trade'i hayatta kalması | İleride daha güçlü bir eşleştirme anahtarı olabilir; bugün kullanılmıyor. **T172g (2026-12-08): ölçüldü, kapandı — sertifika iz olarak kullanılıyor (§H.5)** |
 
 Proje sahibi kararı (2026-08-13): manuel spike yerine **ölçüm üretimden gelsin**. İlk gerçek teslimatlarda platformun ne gördüğü kaydedilir, bir insan okur, kapı **ondan sonra** açılır.
 
@@ -706,7 +711,8 @@ Proje sahibi kararı (2026-08-13): manuel spike yerine **ölçüm üretimden gel
 |---|---|
 | Alıcı "teslim aldım" onayı | **Etkilenmez.** Onay alıcının kendi aleyhinedir (parası satıcıya gider), platformun çıkarımı değildir — normal akar (02 §9.2). |
 | `SELLER_ASSET_GONE ∧ INVENTORY_DELTA` | Kanıt üretilir, `DeliveryEvidenceCaptures`'a yazılır, verdict `InventoryEvidencePendingReview` olur. **Para otomatik hareket etmez.** İşlem iptal de **edilmez** — kanıt item'ın ulaştığını söylüyor. |
-| Yanlış-teslimat imzası (`SELLER_ASSET_GONE`, delta yok) | **Etkilenmez.** Bu bir para hareketi değil, admin'e yükseltmedir (02 §10.1) — kapı bastırmaz. |
+| **İz yolu (T172g):** `SELLER_ASSET_GONE ∧ BUYER_TRACE_SEEN` | **Kapıdan etkilenmez — işlem kapıyı beklemeden `ITEM_DELIVERED` olur** (sahip kararı 2026-12-08, §H.5). Para yine iz mutabakatından (§I.6) ve `outbound.auto_send_enabled` kapısından (§M) geçer. |
+| Yanlış-teslimat imzası (`SELLER_ASSET_GONE`, delta yok; T172g: iz de yok) | **Etkilenmez.** Bu bir para hareketi değil, admin'e yükseltmedir (02 §10.1) — kapı bastırmaz. |
 | Okunamayan envanter (private/unavailable) | Kapıdan bağımsız `Inconclusive`. Bilgi yokluğu asla olumsuz bulgu sayılmaz (08 §2.3). |
 | Alıcının açtığı **teslim itirazı** (T130) | Aynı tur taze koşar. `InventoryEvidencePendingReview` → dispute **OPEN kalır ve eskale edilebilir**, alıcıya "teslimat kanıtı bulundu, inceleniyor" denir (03 §6.2 Sonuç E). "Teslim edildi" diye **kapatılmaz** — kapatılırsa otomatik yol kapalı, elle yol da kapalı olur ve alıcının parasının çıkışı kalmaz. |
 
@@ -754,6 +760,31 @@ Proje sahibi kararı (2026-08-13): manuel spike yerine **ölçüm üretimden gel
 - `delivery_timeout_minutes`'i (§A #6) düşürmek. T127'den beri süre dolması gerçekten iptal üretebiliyor, dolayısıyla ölçüm gelmeden daraltmak teslim etmiş satıcıyı haksız iptale sokar.
 - `DeliveryEvidenceCaptures` satırlarını silmek/düzenlemek. Tablo append-only'dir (06 §4.2); UPDATE/DELETE uygulama katmanında reddedilir.
 
+### H.5 Kanıt artık iz — iz yolu kapı dışında, sayım yolu kapıda (T172g)
+
+**Ne değişti.** Steam Takas Koruması (Temmuz 2025) takasla gelen eşyayı alıcının herkese açık envanterinde 7 gün göstermiyor; yukarıdaki B1–B3 ölçüm tablosundaki "sınıf sayımı" yolu bu sürede sonuç üretmiyor (S18, 2026-12-05: yanlış teslim imzası). T172g teslim kanıtını eşyanın **izine** (08 §2.3.1) ve alıcının **teklif listesine** (08 §2.4.1) taşıdı:
+
+| Yol | Koşul | Kapı (`delivery.inventory_evidence_auto_release_enabled`) |
+|---|---|---|
+| **İz yolu** | `SELLER_ASSET_GONE ∧ BUYER_TRACE_SEEN` — satıcıdan gitti, alıcının teklif listesinde (bağlam 16 ya da 2) tabanda olmayan **tek** eşleşme | **Beklemez** — verdict `Delivered`, işlem `ITEM_DELIVERED` |
+| Sayım yolu (eski) | `SELLER_ASSET_GONE ∧ INVENTORY_DELTA` | **Kapıda** — kapalıyken yukarıdaki §H.2 davranışı (`InventoryEvidencePendingReview`). Yalnız izi olmayan eski işlemlerde kalır |
+| Alıcı onayı | `BUYER_CONFIRMED` | Etkilenmez |
+
+**Neden iz yolu kapıyı beklemez.** İz yolu bu eşyanın **kendisini** adlandırır (aynı sayım yolundaki "aynı sınıftan başka kopya" belirsizliği yok); tabanda zaten var olan iz ya da çoklu eşleşme alıcı tarafını "bilinmiyor" yapar ve hiçbir otomatik sonuç üretmez. İşlemin ITEM_DELIVERED olması para hareketi değildir: satıcı ödemesi (a) iz mutabakatından (bağlam 2'de iki ayrı okuma, §I.6) ve (b) `outbound.auto_send_enabled` admin onay kapısından (§M) geçer. Üçüncü bir anahtar eklenmedi (plan K11).
+
+**Yanlış teslim imzası** artık `SELLER_ASSET_GONE ∧ ¬INVENTORY_DELTA ∧ ¬BUYER_TRACE_SEEN` demektir ve yalnız alıcı tarafı **okunabildiğinde** (tek ya da sıfır eşleşme, taban var, `BuyerTraceAlreadyHeldAt` boş) üretilir; alıcı okunamıyorsa bekletilir, 48 saat sonra admin'e **bir kez** `DELIVERY_BUYER_UNREADABLE` uyarısı gider (para parkta; §I.6 madde 6). S18'deki imza ("alıcı Public + sayım artışı yok") alıcı tarafı artık bağlam 16'yı gördüğü için oluşmaz.
+
+**Gözlem (B1–B3 yerine).** Gerçek teslimatlarda her teklif listesi okuması `PartnerInventoryObservations`'a yazılır (06 §3.5c) — bağlam 16 → 2 geçiş anı, ilk/ikinci görüş ve "takas → `SELLER_PAYOUT`" süresi buradan okunur:
+
+```sql
+SELECT TransactionId, Phase, ObservedAt, Outcome, Context16MatchCount, Context2MatchCount, MatchedAssetId
+FROM   PartnerInventoryObservations
+WHERE  TransactionId = '<transaction-id>'
+ORDER  BY ObservedAt;
+```
+
+B3 ("Item Certificate trade'i hayatta kalır mı") **2026-12-08 ölçümüyle kapandı**: aynı Tec-9'un üç sertifikası iki takas boyunca aynı ize çözüldü, `itemid` her seferinde değişti (08 §2.3.1). B2 (asset id rotasyonu) aynı ölçümle doğrulandı; 16 → 2 geçişinde asset id'nin korunup korunmadığı ve Steam'in gün sınırına yuvarlama payı **12 Aralık 2026 ölçümüyle** kapanır (11 §T172g kriter 10; sonuç beklenenle uyuşmazsa görev kapanmaz).
+
 ---
 
 ## I. Launch checklist — mutabakat geri alma kapısı (T129)
@@ -783,7 +814,9 @@ Yapışkanlık gerekçe kolonunun **değerine** bağlı olduğu için gerekçe d
 
 > **Sıcak cüzdanda işletme bakiyesi tutmaya gerek yok (owner kararı 2026-09-17 — T129'un bu başlıktaki N9 notunun yerini alır).** Mutabakat kontrolü hem ödemenin hem süpürmenin kapısıdır (05 §3.3 "Sweep tetikleyicisi"; `SweepQueueJob` da `SettlementVerifiedAt NOT NULL ∧ DeliveryReversedAt NULL` çiftini okur), yani T129'dan sonra iki job aynı pencerede açılıyordu: ödeme saniyeler içinde çıkıyor, delegasyonlu süpürme hesap açma + enerji adımlarını geçiyordu. Aradaki farkı platformun sıcak cüzdanda park ettiği bir işletme bakiyesi kapatıyordu ve bu satır onun **en büyük tek ödeme kadar** boyutlandırılmasını istiyordu. **Artık `SellerPayoutQueueJob`, işlemin kendi `SWEEP` satırı `CONFIRMED` olmadan payout kuyruklamıyor:** sıcak cüzdan yalnız o işlem için eline geçmiş parayı ödüyor, orada biriken şey komisyon oluyor ve `hot_wallet_limit` (§A satır 18) komisyon birikimine göre **küçük** ayarlanıyor — aşılınca admin AD20 ile soğuk cüzdana aktarıyor (hedef sabit, §C.3). **Bedeli kayda geçti:** satıcı parasını süpürme süresi kadar (birkaç dakika) daha geç alır; süpürme kalıcı olarak başarısızsa ödeme bekler ve mevcut süpürme alarmı operatöre gider. Kapının kendisi doğrudur ve değiştirilmemelidir — depozit, geri alma tespit edilirse iadenin çekilebileceği yerde kalmalıdır (02 §4.5.1 "Bilinen sonuçları").
 
-Son dört satır kapının **dışındadır**. Alıcının item'ı başkasına devretmesi ile geri alma tek taraflı okumada aynı görünür ve Steam'in 7 günlük kısıtı 8 günlük pencerenin bir gün öncesinde biter, yani devir meşru bir ihtimaldir. Üçüncü satır aynı kuralın satıcı tarafındaki karşılığıdır: 02 §4.5.1 item'ın satıcıya **dönmesini** arar, oysa alıcı onayıyla kapanan bir teslimatta platform satıcı envanterini hiç okumaz — satıcı aynı sınıftan başka bir kopya göndermiş olabilir (§9.2 sayım kuralı bunu geçerli teslimat sayar) ve orijinal asset'i yerinde durur. Bunu geri alma saymak dürüst satıcıyı cezalandırırdı, o yüzden imza artık **ayrılmanın gözlenmiş olmasını** da şart koşar (`DeliveryEvidence.SELLER_ASSET_GONE`).
+> **T172g (§I.6):** bu tablonun "item alıcıda" ifadeleri artık **eşyanın izi alıcının teklif listesinde** anlamındadır; "hâlâ alıcıda" yalnız iz korumasız bağlamda (2) iki ayrı okumada görüldüğünde sayılır, bağlam 16 yalnız "bekle"dir. Yeni gerekçeler (`UNTRACEABLE_ITEM`, `TRACE_ALREADY_HELD`, `TRACE_AMBIGUOUS`, `PROTECTION_OVERDUE`) kapının dışındadır.
+
+Son dört satır kapının **dışındadır**. Alıcının item'ı başkasına devretmesi ile geri alma tek taraflı okumada aynı görünür ve mutabakat eşyayı ancak Steam'in 7 günlük koruması bittikten sonra korumasız bağlamda (2) iki ayrı okumada (≥ 60 dk arayla) gördüğünde doğrular; korumadan çıkan eşya artık devredilebilir, yani devir meşru bir ihtimaldir (§I.6). Üçüncü satır aynı kuralın satıcı tarafındaki karşılığıdır: 02 §4.5.1 item'ın satıcıya **dönmesini** arar, oysa alıcı onayıyla kapanan bir teslimatta platform satıcı envanterini hiç okumaz — satıcı aynı sınıftan başka bir kopya göndermiş olabilir (§9.2 sayım kuralı bunu geçerli teslimat sayar) ve orijinal asset'i yerinde durur. Bunu geri alma saymak dürüst satıcıyı cezalandırırdı, o yüzden imza artık **ayrılmanın gözlenmiş olmasını** da şart koşar (`DeliveryEvidence.SELLER_ASSET_GONE`).
 
 ### I.3 Kapıyı açma adımları
 
@@ -804,7 +837,7 @@ Son dört satır kapının **dışındadır**. Alıcının item'ı başkasına d
 
 ### I.4 Kapı açılmadan yapılmaması gerekenler
 
-- `payout_settlement_days`'i 7'ye indirmek. Validator 7'nin altını reddeder ama tam 7 de marjsızdır: kontrol penceresi Steam'in geri alma penceresiyle tam örtüşür ve saat farkı kadar bir açık bırakır.
+- `payout_settlement_days`'i 7'nin altına indirmek (validator reddeder). **T172g:** varsayılan artık 7'dir; "tam 7 marjsızdır" kaygısını marj günü değil iz kuralı karşılar — ödeme, iz korumasız bağlamda (2) en az 60 dk arayla iki okumada görülmeden açılmaz (§I.6); bu yüzden değeri 7'nin üstüne çıkarmak da gerekmez.
 - Eskale edilmiş işlemi **veritabanında** `SettlementVerifiedAt` elle damgalayarak "çözmek". O damga payout'u serbest bırakır ve `COMPLETED` guard'ını açar, ama ne audit satırı ne history satırı ne de kararı verenin kaydı kalır. Satıcı lehine karar için **AD32** (`POST /admin/transactions/:id/clear-settlement`) kullanılır: aynı damgayı atar, üstüne `SettlementClearedByAdminId` + `SETTLEMENT_CLEARED_ADMIN` audit satırı + `AdminClearSettlement` history satırı yazar ve en az 10 karakterlik gerekçe ister. Alıcı lehine karar dispute üzerinden AD29'dur.
 
 ### I.5 Karar girdisi üretilememiş vakalar (`SETTLEMENT_NO_DELIVERY_REFERENCE`)
@@ -830,6 +863,53 @@ ORDER  BY SettlementEscalatedAt;
 4. **Alıcı sonradan geri alma bildirirse** olağan yol dispute'tur (03 §8.8); AD32 kararı `SETTLEMENT_CLEARED_ADMIN` audit satırıyla izlenebilir durumdadır.
 
 **Hacim beklentisi:** bu sınıf gizli envanterli alıcılarla sınırlıdır. Kuyruk şişerse çare admin sayısı değil, alıcı envanterini `SELLER_CONFIRMED` anında okunabilir hâle getiren ürün tarafı düzeltmesidir — kayıt: `Docs/DEFERRED_BACKLOG.md`.
+### I.6 Mutabakat eşya izine bakar — karar tablosu ve yeni gerekçe kodları (T172g)
+
+**Ne değişti.** Mutabakat artık "item hâlâ alıcının açık envanterinde mi" diye bakmaz (takas koruması 7 gün boyunca orada göstermez, §H.5); alıcının **teklif listesinde** eşyanın **izini** arar (08 §2.3.1, §2.4.1). Karar tablosu `SettlementTraceDecision` saf fonksiyonundadır; her okuma `PartnerInventoryObservations`'a yazılır:
+
+| Okuma | Sonuç |
+|---|---|
+| İz bağlam **16**'da (korumada) | Bekle (bekleme tavanı aşağıda) |
+| İz bağlam **2**'de, ilk görüş | `SettlementUnprotectedFirstSeenAt` damgalanır; bekle |
+| İz bağlam 2'de, damgadan ≥ `settlement.unprotected_second_sighting_minutes` (60 dk) sonra | **`SettlementVerifiedAt`** → payout + sweep kuyruğa girer (ödeme yine §M onay kapısından) |
+| İz 2'de görüldü, sonra 16'ya döndü | Damga sıfırlanır, uyarı logu; sayım baştan |
+| İz 2'de görüldü, sonra alıcıda yok | Admin: `SETTLEMENT_AMBIGUOUS_DEPARTURE` (koruma bitmişken alıcı devretmiş olabilir) |
+| İz alıcıda yok (hiç 2'de görülmedi) | Satıcı tarafı okunur: satıcıda iz var **ve** satıcıdan gidiş görülmüşse geri alma imzası (`settlement.reversal_auto_refund_enabled` kapalıyken admin: `SETTLEMENT_REVERSAL_GATED`); değilse `SETTLEMENT_AMBIGUOUS_DEPARTURE` |
+| Aynı izli > 1 eşya | Admin: `SETTLEMENT_TRACE_AMBIGUOUS` (yapışkan). Aynı assetid tek okumada 16'da ve 2'de → tek eşya, bağlam 2 |
+| Okunamadı / geçersiz bağlantı | `Inconclusive` — tekrarlanır; 48 sa (`settlement.unreadable_escalation_hours`) sonra `SETTLEMENT_UNREADABLE` |
+
+Anormal sonuçlar (iz alıcıda yok, ikiz iz → `AMBIGUOUS_DEPARTURE`, `REVERSAL_GATED`/geri alma, `TRACE_AMBIGUOUS`) admin'e ancak **art arda iki okumada** görülürse düşer. İlk anormal okumada `SettlementAnomalySeenAt` damgalanır ve beklenir; temiz okuma damgayı siler, okunamayan tur dokunmaz. Bir tur (~15 dk) gecikme; ödeme öne çekilmez (anomaliden sonra yine iki temiz bağlam-2 görüşü). Damgalı ama eskalasyonsuz satır, bir sonraki turu bekleyen satırdır — admin işi değildir.
+
+**Bekleme tavanı (doğrulama tur 2, S1).** `PayoutEligibleAt + settlement.protection_overdue_hours` (48 sa) geçmiş ve hâlâ `SettlementVerifiedAt` yoksa bekleyen her tur admin'e **bir kez** düşer: `SETTLEMENT_PROTECTION_OVERDUE`. Nedenden bağımsızdır — iz hâlâ 16'da, ikinci bağlam-2 görüşü tamamlanmadı ya da anormal ve temiz okumalar dönüşümlü (ör. aralıklı görünen bir ikiz; o zaman ne iki görüş ne iki ardışık anomali tamamlanır ve tavan olmadan işlem sessizce süresiz beklerdi). Olayın ayrıntısı (admin bildirimi) nedeni adıyla yazar. Ödeme açılmaz; okunamama eşiği (`settlement.unreadable_escalation_hours`) ayrıdır. Admin alarmı mevcut `admin-money-alarm-raised` kuralından gelir (`kind = notifications.settlement-review-admin`); yeni Grafana kuralı gerekmez.
+
+**Yeni gerekçe kodları ve admin adımları** (hepsinde para parkta; satıcı lehine kapatma AD32, alıcı lehine dispute üzerinden AD29 — §I.1 uyarısı geçerli). Triyaj:
+
+```sql
+SELECT Id, SellerId, BuyerId, ItemName, ItemDeliveredAt, PayoutEligibleAt, SettlementEscalatedAt,
+       SettlementEscalationReason, ItemTraceKey, BuyerTraceAlreadyHeldAt, BuyerTraceFirstSeenContext,
+       SettlementUnprotectedFirstSeenAt
+FROM   Transactions
+WHERE  SettlementEscalationReason IN ('SETTLEMENT_UNTRACEABLE_ITEM','SETTLEMENT_TRACE_ALREADY_HELD',
+         'SETTLEMENT_TRACE_AMBIGUOUS','SETTLEMENT_PROTECTION_OVERDUE')
+  AND  SettlementVerifiedAt IS NULL AND DeliveryReversedAt IS NULL
+ORDER  BY SettlementEscalationReason, SettlementEscalatedAt;
+```
+
+1. **`SETTLEMENT_UNTRACEABLE_ITEM`** — işlemde `ItemTraceKey` yok. Yeni ilanda izsiz eşya reddedildiği için (`ITEM_NOT_TRACEABLE`) bu gerekçe yalnız **T172g öncesi açılmış** işlemlere düşer (deploy'dan önce ilan edilip sonra teslim edilenler). Otomatik doğrulayacak iz yoktur; kanıt alıcı onayı (`BUYER_CONFIRMED`), satıcının ve alıcının Steam takas geçmişi ve itiraz yokluğudur. Alıcı onayladıysa ve itiraz yoksa AD32 ile satıcı lehine kapatılır (§I.5 triyajı gibi, gerekçe alanına neye bakıldığı yazılır); alıcı onaylamadıysa alıcıyla iletişim kurulur.
+2. **`SETTLEMENT_TRACE_ALREADY_HELD`** — hazır-onayında alıcının teklif listesinde aynı iz **zaten vardı** (alıcı aynı üretilmiş görünüme sahip bir eşyaya sahipti). Otomatik teslim ve mutabakat bu işlemde kapalıdır. Eşyanın teslim edildiğini ayırt edecek otomatik girdi yoktur: alıcı onayı ve Steam takas geçmişiyle karar verilir; teslimden sonraki okumalarda eşleşme sayısı `PartnerInventoryObservations`'tan okunur (taban 1 ise ve sonra 2 görülüyorsa yeni bir kopya gelmiştir). Karar AD32 ya da AD29.
+3. **`SETTLEMENT_TRACE_AMBIGUOUS`** — bir okumada aynı izli birden çok eşya görüldü (dupe ya da alıcı sonradan aynı görünümlü ikinci bir eşya edindi). Yapışkandır; sonraki turun tek eşleşmesi parayı kendiliğinden bırakmaz. `PartnerInventoryObservations`'tan hangi turda kaç eşleşme olduğuna bakılır; kontrol alıcı onayı ve takas geçmişidir.
+4. **`SETTLEMENT_PROTECTION_OVERDUE`** — mutabakat `PayoutEligibleAt`'tan 48 saat sonra hâlâ doğrulanmadı. Bildirimdeki ayrıntı nedeni söyler; son gözlemler `PartnerInventoryObservations`'tan okunur (§H.5 sorgusu):
+   - **"korumalı bağlamında (16)"** — koruma Steam'in 7 gününden uzun sürmüş (ör. alıcının hesabına özgü uzatma) ya da ölçülen gün sınırı payından büyük bir gecikme var. Eşya 16'dan 2'ye geçtiyse tur kendiliğinden ilerler; değilse alıcının Steam hesabının korumasını doğrula, gerekirse eşiği (`settlement.protection_overdue_hours`) büyüt.
+   - **"anormal (teyitsiz)"** ya da **"iki temiz görüş tamamlanamadı"** — gözlemlerde anormal (ikiz, yok) ve temiz bağlam-2 okumaları dönüşümlü. Aralıklı görünen ikiz bir dupe'a, aralıklı boşluk Steam'in tutarsız cevabına işaret eder; `SETTLEMENT_TRACE_AMBIGUOUS` ve `SETTLEMENT_AMBIGUOUS_DEPARTURE` gibi ele alınır (alıcı onayı, takas geçmişi; AD32 ya da AD29).
+   
+   Eskalasyon yapışkan değildir: sonra iki temiz bağlam-2 görüşü (≥ 60 dk, arada anomali yok) gelirse tur kendiliğinden doğrulanır (ödeme yine §M onay kapısından); iki ardışık anomali gelirse gerekçe daha güçlü koda yükselir. Para parkta beklemeye devam edebilir; **hiçbir şey otomatik bırakılmaz**.
+5. **`SETTLEMENT_AMBIGUOUS_DEPARTURE` (T172g yorumu)** — iz bağlam 2'de görüldükten sonra kayboldu ya da hiç 2'de görülmeden alıcıdan kaybolup satıcıya da dönmedi. Koruma bitmiştir, yani trade artık geri alınamaz; olası açıklama alıcının eşyayı devretmesidir (geri alma değil). Geri alma kanıtı değildir; karar admin'dindir (tahmin: devir olasılığı yüksek, ama otomatik sonuç üretilmez). Satıcıda iz görünüyorsa ve gidiş gözlenmişse ayrıntı §I.1–§I.3.
+6. **`DELIVERY_BUYER_UNREADABLE`** (admin uyarısı; `SettlementEscalationReason`'a yazılmaz, yalnız `DeliveryUnreadableAlertedAt` damgalanır ve **bir kez** `SettlementReviewRequiredEvent` gider) — teslim süresi dolmuş, eşya satıcıdan gitmiş, alıcı tarafı 48 saatten uzun süredir okunamıyor. Çoğu zaman nedeni: alıcının takas bağlantısı geçersiz (`BuyerTradeUrlInvalidSince` dolu → alıcıdan yenisi istenmiştir, 03 §3.5a; takibi alıcıya bildirim ve destek), platform oturumu düşmüş (§Q.4 alarmı), ya da Steam/alıcı envanteri sorunu. İşlem kendiliğinden ilerlemez; sebep giderilince bir sonraki teslim turu karar verir, alıcı beklemek istemezse "Teslim Aldım" der.
+
+**Önemli: `UNTRACEABLE_ITEM` ve T172g öncesi açık işlemler.** Deploy günü ITEM_DELIVERED öncesi durumda olan işlemlerden izsiz olanlar (`ItemTraceKey IS NULL`) hazır-onayında `ITEM_NOT_TRACEABLE` ile reddedilir (satıcı iptal edip yeniden ilan açar); hazır-onayını çoktan geçmiş olanlar eski sayım yoluyla (alıcı baseline'ı varsa; açılış kapısı kapalıyken alıcı onayıyla) teslim edilir ve mutabakata geldiklerinde yukarıdaki 1. maddeye düşer. Deploy'dan sonra bu sorguyu bir kez çalıştırıp kuyruğu temizleyin.
+
+**Ödeme beklemesi ölçümü.** Satıcının ödeme bekleme süresi (takas → `SELLER_PAYOUT` satırı) kabul kriteri 6 gereği raporlanır: takas anı = satıcının Steam takas geçmişi (deneme yayınında taklit günlüğündeki `deliver` satırı), bitiş = `BlockchainTransactions.CreatedAt` (`Type = SELLER_PAYOUT`); aradaki 16 → 2 geçişi, ilk ve ikinci görüş `PartnerInventoryObservations`'tadır. Bileşenler: teslim doğrulama gecikmesi + 7 gün + Steam gün sınırı payı (12 Aralık ölçümü) + ≥ 60 dk (ikinci görüş) + ≤ 15 dk (okuma aralığı) + ödeme onayı (§M) + ≤ 1 dk (`SellerPayoutQueueJob`).
+
 
 ---
 
@@ -1166,7 +1246,7 @@ Yığın `-p skinora-t161` proje adıyla (geliştirme projesi `escrow`'a dokunma
 |---|---|---|
 | 1 | Compose | Overlay `SKINORA_TRIAL_STACK` **ve** `SKINORA_STEAM_FAKE` olmadan render olmaz. `SKINORA_STEAM_FAKE=1` yalnız `.env.trial`'a elle yazılır, `.env.example`'a **asla** (CI testi tutar) |
 | 2 | Taklidin açılışı | `TRON_NETWORK` ∉ {nile, shasta}, `TRON_USDT_CONTRACT` boş ya da mainnet, `TRON_USDC_CONTRACT` dolu ve mainnet, Ethereum açıkken `ETHEREUM_NETWORK` ≠ sepolia, Ethereum USDT boş/mainnet ya da `ETHEREUM_USDC_CONTRACT` dolu ve mainnet, webhook sırrı / DB parolası (değişken ya da bağlı dosya), `INTERNAL_KEY` değişkeni, iç anahtar dosyası yok/kısa → **açılmaz** (`STEAM_FAKE_*`, `SHARED_SECRET_*`, `INTERNAL_KEY_*`). Değerler gerçek ödeme servislerini besleyen `.env.trial` değişkenlerinin aynısıdır |
-| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
+| 3 | Backend | Taklidin her cevabı `X-Skinora-Steam-Simulated: 1` taşır. Backend bunu yalnız `AllowSimulated=true` iken okur; kapalıyken cevap **Unavailable** sayılır ve `STEAM_SIMULATED_ANSWER_REFUSED` kritik logu düşer (envanter, önbellek, trade-hold, limited, sağlık; T172g'den beri teklif listesi okuması da — okunamadı sayılır). `AllowSimulated=true` iken TRON USDT boş/mainnet, TRON USDC dolu ve mainnet, ya da Ethereum açıkken Ethereum USDT boş/mainnet veya Ethereum USDC dolu ve mainnet ise backend **açılmaz** (`STEAM_SIMULATION_ON_MAINNET`); ayar boolean değilse de açılmaz (`STEAM_SIMULATION_SETTING_INVALID`) |
 
 **Görünürlük.** Açıkken backend her açılışta `STEAM_SIMULATION_ACTIVE` uyarısı yazar ve `skinora_backend_steam_simulated` = 1 olur; Grafana **System Overview** panosunda "Steam taklidi" göstergesi **TAKLİT AÇIK** (turuncu) gösterir. Alarm kuralı **yoktur** (sahip kararı S4). Taklit eşyaların adı `[TAKLİT] ` ile başlar; bu ad `Transactions.ItemName`'e yazılır, ekranda, bildirimlerde ve raporlarda görünür. Taklidin kendi logu `service=skinora-steam-fake` ile Loki'de; açılış satırı `STEAM_FAKE_ACTIVE` (`internalKeySource: "file"`).
 
@@ -1186,21 +1266,29 @@ scripts/trial/steam-fake.sh on
 
 **Sürme (CLI).** Her yazan komut `--note "<senaryo>"` ister; not günlükte (`journal.jsonl`, yalnız eklenir, `reset` dahil asla kısalmaz) ve Loki'de görünür. `--tx <işlemId>` verilen komutlarda betik satıcı/alıcı SteamID'sini, `ItemAssetId`, `ItemClassId`, `DeliveredBuyerAssetId` değerlerini **salt okur tek bir SELECT** ile alır (sa parolası DB konteynerinin kendi secret dosyasından; komut satırına girmez); yalnız `[TAKLİT]` işlemlerde çalışır.
 
+**Takas koruması ve teklif listesi (T172g).** Gerçek Steam'deki gibi takasla gelen eşya alıcıda **7 gün korumadadır**: herkese açık envanterde (`/api/inventory`) ne listelenir ne sayılır; platform hesabının okuduğu teklif listesinde (`/api/partner-inventory/<steamId>?token=…`) **bağlam 16**'da görünür; başkasına verilemez (Steam SSS); yalnız geri alınabilir. Süre dolunca kendiliğinden **bağlam 2**'ye geçer ve açık envanterde görünür (beklemeden: `expire-protection`). Her eşyanın bir **izi** vardır (defindex, paintindex, aşınma bitleri, desen — eşyadan eşyaya farklı, ilk asset id'den türetilir) ve asset özelliklerinde desen (1), aşınma (2) ve **sertifika** (6) gelir; takasta asset id değişir, sertifika yeni id ile yeniden kodlanır, iz aynı kalır. Teklif listesi cevabı: 200 `READ` (bağlam 16 ve 2), 422 `INVALID_LINK` (bağlantı geçersiz), 503 `UNREADABLE` (`STEAM_UNAVAILABLE` / `RATE_LIMITED` / `PLATFORM_SESSION_DOWN`; gizli / okunamayan / CS2 envanteri olmayan profil de buraya düşer — gerçek cevabı ölçülmedi). Takas belirteci taklidin günlüğüne, durum dosyasına ve loguna yazılmaz (yalnız `sha256:` kısa özeti).
+
 | Komut | Etki → backend davranışı |
 |---|---|
 | `scripts/trial/steam-fake.sh catalog` | Katalog anahtarları (`AK47_REDLINE_FT`, `AWP_ASIIMOV_FT`, `M4A1S_HYPER_BEAST_FT`, `GLOCK_WATER_ELEMENTAL_MW`, `USP_CORTEX_FT`, `DEAGLE_BLAZE_FN`) |
-| `… seed <A-steamId> AK47_REDLINE_FT --note S5.1` (`add` ekler, `remove <steamId> --asset <id>` siler) | Satıcı envanteri → ilan sihirbazında `[TAKLİT]` eşya |
+| `… seed <A-steamId> AK47_REDLINE_FT --note S5.1` (`add` ekler, `remove <steamId> --asset <id>` siler; `--untraceable` → sertifikasız "izsiz eşya") | Satıcı envanteri → ilan sihirbazında `[TAKLİT]` eşya; izsiz eşya ilana kapalı (T172g sahip kararı S2) |
+| `… twin <steamId> --asset <id> --note …` | Var olan eşyanın **aynı izli** ikizi `<steamId>`'ye eklenir (yeni asset id, korumasız) → ikiz iz: otomatik karar yok, admin |
 | `… visibility <steamId> public\|private\|unavailable\|no-inventory --note …` | 422 `INVENTORY_PRIVATE` / 503 / 404 `INVENTORY_NOT_FOUND`; mutabakatta Inconclusive |
 | `… hold <steamId> --ma on\|off\|unavailable [--seconds N] --note …` | `off` → kabulde 403 `MOBILE_AUTHENTICATOR_REQUIRED`; `unavailable` → 503 (kapı kapanır) |
 | `… limited <steamId> on\|off\|unavailable --note …` | 403 `STEAM_ACCOUNT_LIMITED`; `unavailable` → kapı kapanır |
-| `… deliver --tx <id> --note S5.5` ("teslim edildi") | Asset satıcıdan alıcıya yeni id ile geçer → `DeliveryPollingJob` (1 dk) `SELLER_ASSET_GONE ∧ INVENTORY_DELTA` kanıtı; §H kapısı kapalıyken para kendiliğinden serbest kalmaz, B "teslim aldım" der |
+| `… deliver --tx <id> [--protection-days N] --note S5.5` ("teslim edildi") | Asset satıcıdan alıcıya yeni id ile geçer; alıcı kopyası **N gün korumada** (varsayılan 7, `0` = korumasız). Korumadayken açık envanterde **yok** → eski sayım kanıtı (`INVENTORY_DELTA`) oluşmaz; teklif listesi bağlam 16'da izi gösterir → iz yolu teslimi görür (`BUYER_TRACE_SEEN`). Mutabakat izi bağlam 2'de bekler: korumanın sonunu beklemek yerine `expire-protection` |
 | "teslim edilmedi" | Komut yok — envantere dokunulmaz; teslim süresi dolar → iptal + iade (süre kısaltma taklidin işi değil) |
-| `… send-elsewhere --tx <id> --to <steamId> --note …` | Satıcı eşyayı üçüncü kişiye verir → belirsiz kanıt |
-| `… reverse --tx <id> [--rotate] --note …` ("geri alındı") | Eşya alıcıdan satıcıya döner; varsayılan **orijinal `ItemAssetId`** ile → `ReversalSignature`; `--rotate` yeni id → `AmbiguousDeparture`. Mutabakat okumasından (`SettlementVerificationJob`, 5 dk) sonra anlamlı; §I kapısı kapalıyken para hareket etmez, admin'e eskale |
-| `… sell-on --tx <id> --to <steamId> --note …` | Alıcı eşyayı başkasına verir → `AmbiguousDeparture` |
-| `… wrong-item --tx <id> --catalog USP_CORTEX_FT --note …` | Satıcının eşyası gider, alıcıya başka sınıf eşya düşer → yanlış eşya denetimi |
-| `… state [<steamId>]` · `… journal --tail 20` · `… status` | Okuma (günlüğe yazılmaz) |
-| `… reset --confirm --note …` | Bütün taklit durumu silinir; günlük kalır |
+| `… expire-protection --steamId <B-steamId> --asset <DeliveredBuyerAssetId> --note …` | Koruma şimdi biter: bağlam 16 → 2, eşya açık envanterde görünür → mutabakatın iki görüşü (bağlam 2'de, aralarında ≥ 60 dk) başlayabilir. `--tx` desteklemez; alıcı asset id'si `state <B-steamId>` çıktısındaki `protectedAssets`'ten |
+| `… send-elsewhere --tx <id> --to <steamId> [--protection-days N] --note …` | Satıcı eşyayı üçüncü kişiye verir (üçüncü kişide korumalı) → belirsiz kanıt |
+| `… reverse --tx <id> [--rotate] [--seller-context 2\|16] --note …` ("geri alındı") | **Yalnız korumadaki** eşya geri alınır (Steam SSS); koruması bitmişse komut reddedilir. Eşya alıcıdan satıcıya döner; varsayılan **orijinal `ItemAssetId`** ile → `ReversalSignature`; `--rotate` yeni id → `AmbiguousDeparture`. Satıcıda bağlam 2 (varsayılan, açık envanterde görünür) ya da 16 (korumada; kalan koruma süresiyle) — gerçek davranış **ölçülmedi**. Sertifika dönen id ile yeniden kodlanır. Mutabakat okumasından (`SettlementVerificationJob`, 5 dk) sonra anlamlı; §I kapısı kapalıyken para hareket etmez, admin'e eskale |
+| `… sell-on --tx <id> --to <steamId> [--protection-days N] --note …` | Alıcı eşyayı başkasına verir → `AmbiguousDeparture`. Alıcının kopyası korumadayken **reddedilir** (korumalı eşya devredilemez) — önce `expire-protection` |
+| `… wrong-item --tx <id> --catalog USP_CORTEX_FT [--protection-days N] --note …` | Satıcının eşyası gider, alıcıya başka sınıf eşya düşer (korumalı) → yanlış eşya denetimi |
+| `… link-invalid --steamId <B-steamId> --token <belirteç> --note …` · `… link-valid --steamId <B-steamId> [--token <belirteç>] --note …` | Alıcı takas bağlantısını yeniledi: o belirteçle teklif listesi okuması 422 `TRADE_LINK_INVALID`; başka belirteç okunur → alıcıdan yeni bağlantı istenir, okunamama eşikleri işler. `link-valid` geri alır (belirteçsiz: o hesabın hepsi) |
+| `… partner-unavailable <steamId> on\|off --note …` | O hesabın teklif listesi 503 `STEAM_UNAVAILABLE` → okunamadı: para park, eşik sonrası admin |
+| `… rate-limit --seconds N --note …` | **Bütün** teklif listesi okumaları N sn 503 `RATE_LIMITED` (`0` kaldırır); açık envanter okumaları etkilenmez |
+| `… session-down on\|off --note …` | Platform hesabının oturumu düştü: teklif listesi 503 `PLATFORM_SESSION_DOWN`, `/health` `steam-platform-session: degraded` (HTTP 200 — **asla** `unhealthy`, süreler dondurulmaz) |
+| `… state [<steamId>]` · `… journal --tail 20` · `… status` | Okuma (günlüğe yazılmaz). `state` her hesap için `protectedAssets` (bitiş zamanıyla), `untraceableAssets`, `partnerUnavailable`, `invalidLinks`; tüm durumda ayrıca `platform` (`sessionDown`, `rateLimitedUntil`) |
+| `… reset --confirm --note …` | Bütün taklit durumu silinir (koruma, geçersiz bağlantılar, hız sınırı, oturum dahil); günlük kalır |
 
 **Kapatma (gerçek Steam'e dönüş).**
 
@@ -1395,6 +1483,7 @@ DEFERRED_BACKLOG `ThirdPartyCredentialsInPlainEnv` (proje sahibi kararı 2026-10
 | `tron_api_key.txt`, `tron_api_key_secondary.txt` | TRON servisi | dosya evet; boş = anahtarsız TronGrid (429) / yedek anahtar yok |
 | `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt` | Ethereum servisi (`ethereum` profili) | profil açıkken birincil zorunlu (`RPC_NOT_CONFIGURED`); yedek boş = geçiş yok |
 | `discord_client_secret.txt`, `discord_bot_token.txt` | backend (yalnız Discord açılırsa) | compose **bağlamaz** — kanal üretimde kapalı (`Discord__Provider=disabled`); açılırsa backend'in `secrets:` listesine eklenir |
+| `steam_platform_refresh_token.txt` (T172g) | **yalnız** Steam servisi (backend ve deneme yayınının Steam taklidi bağlamaz) | dosya evet; boş = platform hesabı yok: teklif listesi okuması 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `degraded`, `steam-platform-session-down` alarmı. İçerik giriş aracının yazdığı WebBrowser yenileme belirteci; değişken (`STEAM_PLATFORM_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum, yenileme, iptal: §Q |
 
 **Üçüncü taraf imajlarda yöntem — neden bu seçim:**
 
@@ -2085,3 +2174,89 @@ Beklenen: ilk süpürmeden (≤ 2 dk) sonra `PENDING`/`never-attempted` satır y
 | 3 | Bir işlem akışı (kabul, ödeme penceresi, tamamlanma, iade/iptal) | Her bildirim için `NotificationDeliveries` satırı `SENT`; yukarıdaki sorguda kalıcı `PENDING` yok (ne `never-attempted` ne `attempted`) |
 | 4 | Admin uyarısı tetikleyen bir olay (ör. ödeme hatası) | `ADMIN_PAYMENT_FAILURE` satırı `SENT`, e-posta gelir |
 | 5 | Bir gönderim sürerken backend'i yeniden başlat (ya da bir bildirim tetikleyip hemen `docker compose restart backend`) | Satır ya `SENT` olur ya da `PENDING`/`attempted` kalır ve en geç ~32 dk sonra `FAILED` + `INTERRUPTED_UNKNOWN`; `interrupted_total` +1; aynı bildirim iki kez gelmez |
+
+---
+
+## Q. Platform Steam hesabı (T172g)
+
+**Ne.** Steam servisi tek bir **platform Steam hesabıyla** oturum açar ve yalnız alıcının **teklif listesini** okur (`tradeoffer/new/partnerinventory`, bağlam 16 = takas korumalı, bağlam 2 = açık; 08 §2.4). Hesap hiçbir takasa katılmaz; **teklif hiçbir koşulda oluşturulmaz, gönderilmez, iptal edilmez** — oturum çerezlerini taşıyan tek HTTP istemcisi yalnız `GET /tradeoffer/new/partnerinventory/`'e izin verir, başka her istek gönderilmeden programlama hatası olarak reddedilir (`sidecar-steam/src/platform/PlatformHttpClient.ts`; statik test `platform/noOfferSending.test.ts`). Okumalar hesap başına ayrı bir kuyruktan geçer (§Q.6).
+
+### Q.1 Hesap gereksinimleri
+
+- **Yeni, ücretsiz, takasla ilgisiz bir hesap yeter** — ölçüldü 2026-12-08 (ölçüm C, `delivery-verification-design/evidence/b32_unrelated_account_C_2026-12-08.md`): hiç harcama yapmamış (5 $ gerekmedi), Steam Guard'sız, A ve B ile arkadaş olmayan yeni hesap, korumadaki eşyanın assetid'ini ve sertifikasını aldı. Teklif **sayfası** Steam Guard istedi, ama okunan **uç** istemedi; servis sayfayı hiç yüklemez.
+- Envanteri ve cüzdanı **boş** kalır; hesapla takas, alım, satım yapılmaz; başka bir yerde oturum açılmaz.
+- Parolası sahipte (parola yöneticisi). Parola ve (varsa) mobil doğrulayıcı sırrı **hiçbir yerde saklanmaz** — servis yalnız yenileme belirtecini (refresh token) taşır (T172g sahip kararı K1, 2026-12-08).
+- **Yedek hesap:** aynı koşullarla ikinci bir hesap açılır ve parolası aynı yerde saklanır; birincisi yasaklanır ya da kilitlenirse §Q.5 adımlarıyla ona geçilir.
+- **Doğrulanmadı:** hesabın yaşı / sınırlı (limited) olması ileride erişimi değiştirir mi; Steam'in otomatik oturumlu okumaya tepkisi (hesap yasağı riski — okumalar düşük hızda tutulur, §Q.6).
+
+### Q.2 İlk giriş — giriş aracı
+
+Araç `sidecar-steam/src/tools/platformLogin.ts` (imajda `dist/tools/platformLogin.js`). Platform türü **WebBrowser**: belirtecin hedef kitlesi `web` (steam-session README "EAuthTokenPlatformType"). Etkileşimlidir; hesap adı ve parola terminalde girilir (parola ekrana yansımaz), Steam Guard varsa e-posta / doğrulayıcı kodu sorulur ya da Steam uygulamasında onay beklenir. `--qr` ile hesap adı/parola yerine bir QR adresi yazılır (yalnız mobil doğrulayıcılı hesap; adresi **bu makinede** QR'a çevirin, ör. `qrencode -t ansiutf8 '<adres>'` — dış bir siteye yapıştırmayın). Çıktı **yalnız** belirteç dosyasıdır (geçici dosyaya `0600` ile yazılıp yerine taşınır); ekrana belirteç değil, hesabın SteamID'si ve belirtecin bitiş tarihi yazılır. Araç belirteci servisin kurallarıyla denetler (§Q.3); uymayan belirteç yazılmaz.
+
+```bash
+# Üretim (dosya secrets/ altında var olmalı — boş olabilir; compose onsuz dizin açar):
+docker compose -f docker-compose.yml run --rm --no-deps -v "$PWD/secrets:/out" \
+  skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
+# Deneme yayını (§K.4'teki $TRIAL):
+$TRIAL run --rm --no-deps -v "$PWD/secrets/trial:/out" \
+  skinora-steam-sidecar node dist/tools/platformLogin.js --out /out/steam_platform_refresh_token.txt
+# Host'ta Node 20 varsa, konteynersiz:
+(cd sidecar-steam && npm ci && npx tsx src/tools/platformLogin.ts --out ../secrets/steam_platform_refresh_token.txt)
+```
+
+**Doğrulanmadı:** araç bu görevde hiç çalıştırılmadı (gerçek giriş sahibin işi); Windows'ta Git Bash `-v "$PWD/…"` yolunu dönüştürebilir — PowerShell'de `-v "${PWD}\secrets:/out"` kullanın.
+
+### Q.3 Sır dosyası
+
+| | |
+|---|---|
+| Dosya | `secrets/steam_platform_refresh_token.txt` · deneme yayını `secrets/trial/steam_platform_refresh_token.txt` |
+| Bağlanan | **yalnız** `skinora-steam-sidecar`, `/run/secrets/steam_platform_refresh_token` (`scripts/compose-secrets.test.mjs` sabitler); backend ve Steam taklidi görmez |
+| Boş dosya | Servis açılır (T172g sahip kararı K6): teklif listesi ucu 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `steam-platform-session: degraded`, `skinora_steam_platform_session_up 0` → `steam-platform-session-down` alarmı. Satıcı tarafı envanter okumaları ve trade-hold çalışmaya devam eder |
+| Değişken | `STEAM_PLATFORM_REFRESH_TOKEN` yalnız `NODE_ENV=development\|test`; başka her yerde servis açılmaz (`CREDENTIAL_IN_ENV`). Dosya + değişken: `CREDENTIAL_AMBIGUOUS` (açılmaz) |
+| Dosyanın yerinde dizin | `CREDENTIAL_UNREADABLE` — servis açılmaz (Docker'ın eksik kaynak tuzağı, `secrets/README.md`) |
+| Biçim bozuk / süresi dolmuş | JWT değil, `aud` içinde `web` ya da `derive` yok, `sub` SteamID64 değil, `exp` geçmiş → `CREDENTIAL_INVALID`. Servis **açılır**, oturum `down` kalır (süresi konteyner kapalıyken dolan bir belirteç satıcı okumalarını da durdurmasın diye) |
+| İzinler (Linux) | `chmod 600 secrets/steam_platform_refresh_token.txt` (servis root olarak okur) |
+
+Belirteç ve çerezler hiçbir log satırına, metrik etiketine ya da hata gövdesine yazılmaz; açılış satırı yalnız kaynağı (`platformTokenSource`), hesabın SteamID'sini ve bitiş tarihini yazar. Bu sır çevrimdışı yedeğe (§L.4) girmez: kaybolursa §Q.2 yeniden yapılır.
+
+### Q.4 Sağlık, metrikler, alarmlar
+
+Oturum açılışta `getWebCookies()` ile kurulur (steam-session README: belirteç atanıp çağrılınca parola/2FA istemeden web çerezleri gelir), `steamLoginSecure` çerezinin kalan ömrünün **yarısında** yenilenir. Steam bir okumaya oturumsuz cevap verirse (giriş sayfasına yönlendirme, 401/403, JSON yerine HTML) oturum bir kez yenilenir ve istek bir kez tekrarlanır. İki ayrı sayaç vardır:
+
+- **Yenileme hatası** (`getWebCookies` hata verir): 1 → 2 → 4 → … → 30 dk arayla yeniden denenir; **üst üste 3 hata → `down`** (log `PLATFORM_SESSION_REFRESH_FAILED`).
+- **Steam taze çerezi reddeder** (yenilemeden sonra tekrarlanan istek yine oturumsuz): her çerez takımı bir kez sayılır; sayaç `getWebCookies` başarısıyla **sıfırlanmaz**, yalnız Steam bir sayfayı oturumla kabul edince sıfırlanır. Bir reddedilmeden sonraki yenileme 1 → 2 → 4 → … → 30 dk bekler; bu arada oturumsuz cevap alan okuma yenileme yapmadan `PLATFORM_SESSION_DOWN` döner (okuma başına `getWebCookies` yok). **Üst üste 3 reddedilen takım → `down`** (log `PLATFORM_SESSION_COOKIES_REJECTED`; sağlık `degraded`, `skinora_steam_platform_session_up` 0). `down`'dayken yeni çerez almak oturumu açmaz; bekleme dolunca tek bir okuma deneme olarak gider, Steam sayfayı kabul ederse oturum `up`'a döner (log `PLATFORM_SESSION_ACCEPTED_AGAIN`).
+
+```bash
+docker compose -f docker-compose.yml logs skinora-steam-sidecar | grep -o '"platformTokenSource":"[a-z]*"\|PLATFORM_[A-Z_]*' | sort | uniq -c
+# Beklenen: "platformTokenSource":"file" ve PLATFORM_SESSION_REFRESHED (açılışta ve sonra ~yarı ömürde)
+docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/health
+# Beklenen: checks içinde {"name":"steam-platform-session","status":"healthy",...}
+docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_platform\|partner_inventory'
+```
+
+**Sağlık asla `unhealthy` olmaz** (yalnız `healthy`/`degraded`, HTTP 200): `unhealthy` 503 döner, backend bunu Steam kesintisi sayar ve **bütün** işlem sürelerini `STEAM_OUTAGE` ile dondurur; oysa platform oturumunun kaybı yalnız alıcı tarafını körleştirir ve o durumda para zaten park kalır (hazır-onayı reddeder, teslim/mutabakat bekler). Uyarıyı bu yüzden sağlık değil, alarm verir:
+
+| Alarm (`infra/grafana/provisioning/alerting/rules.yml`) | Koşul | Ne yapılır |
+|---|---|---|
+| `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5); `PLATFORM_SESSION_COOKIES_REJECTED` (Steam çerez veriyor ama okumada kabul etmiyor — hesap kısıtı ya da Steam tarafı değişiklik olabilir) → yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
+| `steam-platform-token-expiring` (warning) | `skinora_steam_platform_refresh_token_expires_in_seconds` < 30 gün | §Q.5 "Yenileme" |
+
+Diğer metrikler: `skinora_steam_partner_inventory_reads_total{result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
+
+### Q.5 Yenileme, sızıntı, yedek hesaba geçiş
+
+- **Yenileme (belirteç bitmeden).** WebBrowser belirteci kendini yenileyemez (steam-session README "renewRefreshToken": WebBrowser'da `AccessDenied`) — elle yeniden giriş: §Q.2'deki komut aynı dosyanın üstüne yazar → `docker compose -f docker-compose.yml up -d --force-recreate skinora-steam-sidecar` → §Q.4 doğrulaması. Belirtecin ömrü belgede yok (**doğrulanmadı**; topluluk ~200 gün diyor) — gerçek bitiş açılış satırında ve `…_expires_in_seconds` metriğinde.
+- **Sızıntı (belirteç dosyası başkasının eline geçtiyse).** (1) Steam'de platform hesabıyla: Steam Guard'ı yönet → **tüm diğer cihazların yetkisini kaldır** ve parolayı değiştir; (2) §Q.2 ile yeni belirteç, servisi yeniden oluştur; (3) eski dosyanın kopyalarını sil. **Doğrulanmadı:** cihaz yetkisi kaldırma / parola değişiminin eski yenileme belirtecini gerçekten geçersiz kıldığı — emin olunamıyorsa yedek hesaba geçin ve sızan hesabı bırakın (hesapta para ya da eşya yok; belirteç yalnız okuma yetkisi taşır ama hesabın web oturumudur).
+- **Yedek hesaba geçiş.** §Q.2'yi yedek hesapla çalıştırın (aynı dosya), servisi yeniden oluşturun, §Q.4 ile doğrulayın. Kuyruk ve soğuma hesap başınadır; geçişte sıfırlanır.
+
+### Q.6 Hız sınırı
+
+Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 2026-12-08, `b32_ratelimit_partnerinventory_2026-12-08.md`: aynı IP'den oturumsuz okuma 200 alırken oturumlu okuma 429 aldı; 4–20/dk'da 52 istek temiz, ~30 hızlı istekten sonra 429, engel son 429'dan 30–60 sn sonra kalktı). Bir okuma = bağlam 16 + bağlam 2 = en az 2 istek (sayfa başına bir istek daha).
+
+| `.env` (`docker-compose.yml` servise geçirir) | Servis değişkeni | Varsayılan |
+|---|---|---|
+| `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE` | `STEAM_PLATFORM_REQUESTS_PER_MINUTE` | 12 (temiz ölçülen 20/dk'nın %60'ı) |
+| `STEAM_SIDECAR_PLATFORM_COOLDOWN_SECONDS` | `STEAM_PLATFORM_COOLDOWN_SECONDS` | 60 |
+
+429'da istek **tekrarlanmaz** (okuma `RATE_LIMITED` döner); hesap soğumaya girer, üst üste 429'da 60 → 120 → 240 → … en çok 600 sn. Soğumadaki ya da kuyrukta okumanın başından itibaren 20 sn'yi aşacak istek hemen `RATE_LIMITED` döner (backend istemcisi 30 sn'de keser). Üretim IP'si (veri merkezi) ev IP'sinden sıkı olabilir — ilk haftada `rate_limited` sayacı izlenir, gerekirse değer düşürülüp servis yeniden oluşturulur.

@@ -155,3 +155,108 @@ describe('steam sidecar /health', () => {
     }
   });
 });
+
+/**
+ * T172g — `steam-platform-session` (plan §1, contract §4): healthy or degraded,
+ * NEVER unhealthy — an unhealthy /health is a 503, which the backend reads as a
+ * Steam outage and uses to freeze every transaction timeout.
+ */
+describe('steam sidecar /health — platform session (T172g)', () => {
+  afterEach(() => resetHealthCacheForTests());
+
+  async function servePlatform(session: {
+    healthCheck(): { status: 'healthy' | 'degraded'; message: string };
+  }) {
+    const app = express();
+    app.get(
+      '/health',
+      healthCheckFactory({
+        fetchImpl: () => Promise.resolve({ ok: true, status: 200 }),
+        communityHealth: { isUnhealthy: () => false },
+        platformSession: session,
+      }),
+    );
+    const server = await new Promise<import('http').Server>((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    const port = (server.address() as AddressInfo).port;
+    return {
+      url: `http://127.0.0.1:${port}/health`,
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    };
+  }
+
+  type Body = { status: string; checks: Array<{ name: string; status: string; message: string }> };
+
+  it('session down → 200 + degraded (never 503)', async () => {
+    const s = await servePlatform({
+      healthCheck: () => ({ status: 'degraded', message: 'platform session down: x' }),
+    });
+    try {
+      const res = await fetch(s.url);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Body;
+      expect(body.status).toBe('degraded');
+      expect(body.checks.find((c) => c.name === 'steam-platform-session')).toEqual({
+        name: 'steam-platform-session',
+        status: 'degraded',
+        message: 'platform session down: x',
+      });
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('session up → healthy', async () => {
+    const s = await servePlatform({
+      healthCheck: () => ({ status: 'healthy', message: 'platform session up' }),
+    });
+    try {
+      const res = await fetch(s.url);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Body).status).toBe('healthy');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('a session that claims "unhealthy" is clamped to degraded — still 200', async () => {
+    const s = await servePlatform({
+      healthCheck: () =>
+        ({ status: 'unhealthy', message: 'x' }) as unknown as {
+          status: 'healthy' | 'degraded';
+          message: string;
+        },
+    });
+    try {
+      const res = await fetch(s.url);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Body;
+      expect(body.status).toBe('degraded');
+      expect(body.checks.find((c) => c.name === 'steam-platform-session')?.status).toBe('degraded');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('with the real session: not configured and down are 200 + degraded', async () => {
+    const { PlatformSession } = await import('../platform/PlatformSession.js');
+    for (const session of [
+      new PlatformSession({ refreshToken: null, refreshTokenExpiresAt: null }),
+      new PlatformSession({
+        refreshToken: null,
+        refreshTokenExpiresAt: null,
+        invalidReason: 'CREDENTIAL_INVALID',
+      }),
+    ]) {
+      const s = await servePlatform(session);
+      try {
+        const res = await fetch(s.url);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as Body).status).toBe('degraded');
+      } finally {
+        await s.close();
+      }
+    }
+  });
+});

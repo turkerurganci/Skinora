@@ -71,6 +71,9 @@ public static class TransactionsModule
         // that opens the payment window and takes the 02 §9.2 delivery baseline.
         services.AddScoped<ITransactionReadinessService, TransactionReadinessService>();
 
+        // T172g — the buyer replaces a trade link Steam rejected (07 §7.6c).
+        services.AddScoped<IBuyerTradeUrlUpdateService, BuyerTradeUrlUpdateService>();
+
         // T125 — the 02 §9.2 delivery evidence engine. Side-effect free by
         // contract (reads two inventories + the launch-gate setting, returns a
         // verdict), so it is safe to call repeatedly. Its consumers land later:

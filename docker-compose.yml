@@ -302,13 +302,21 @@ services:
       - STEAM_LIMITED_ACCOUNT_SAMPLE_DELAY_MS=${STEAM_SIDECAR_LIMITED_ACCOUNT_SAMPLE_DELAY_MS:-}
       - STEAM_LIMITED_ACCOUNT_DEADLINE_MS=${STEAM_SIDECAR_LIMITED_ACCOUNT_DEADLINE_MS:-}
       - STEAM_LIMITED_ACCOUNT_CACHE_TTL_SECONDS=${STEAM_SIDECAR_LIMITED_ACCOUNT_CACHE_TTL_SECONDS:-}
+      # T172g — the platform account's partner-inventory queue (08 §2.6),
+      # separate from the Community queue above. Empty → 12/min and a 60 s
+      # cool-down after a 429 (doubling up to 600 s) — measured 2026-12-08.
+      - STEAM_PLATFORM_REQUESTS_PER_MINUTE=${STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE:-}
+      - STEAM_PLATFORM_COOLDOWN_SECONDS=${STEAM_SIDECAR_PLATFORM_COOLDOWN_SECONDS:-}
       - LOKI_URL=${LOKI_URL:-http://skinora-loki:3100}
     # T171a — read from /run/secrets/steam_sidecar_internal_key (config/sharedSecrets.ts).
     # T171b — plus the Web API key and the Redis password (config/providerCredentials.ts).
+    # T172g — plus the platform Steam account's refresh token
+    # (config/platformCredentials.ts); ONLY this service mounts it.
     secrets:
       - steam_sidecar_internal_key
       - steam_api_key
       - redis_password
+      - steam_platform_refresh_token
     depends_on:
       skinora-backend:
         condition: service_healthy
@@ -925,6 +933,12 @@ secrets:
     file: ./secrets/ethereum_rpc_primary_url.txt
   ethereum_rpc_backup_url:
     file: ./secrets/ethereum_rpc_backup_url.txt
+  # T172g — the platform Steam account's WebBrowser refresh token (written by
+  # the login tool, DEPLOY_RUNBOOK "Platform Steam hesabı"). Mounted ONLY into
+  # the Steam service. The file must EXIST; EMPTY = no platform account: the
+  # service runs, partner-inventory reads answer 503 and /health says degraded.
+  steam_platform_refresh_token:
+    file: ./secrets/steam_platform_refresh_token.txt
 
 networks:
   skinora-network:

@@ -186,4 +186,10 @@
   <data name="ADMIN_RECONCILIATION_MISMATCH_Body" xml:space="preserve">
     <value>每日对账在 {Network} 上发现 {MismatchCount} 处账本与链上不一致。批准付款前请检查 RECONCILIATION_MISMATCH 审计记录。</value>
   </data>
+  <data name="BUYER_TRADE_URL_INVALID_Title" xml:space="preserve">
+    <value>您的 Steam 交易链接已失效</value>
+  </data>
+  <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
+    <value>Steam 拒绝了为 {ItemName} 保存的交易链接——您可能已重新生成该链接。请在交易页面保存新的交易链接；在此之前，交付和付款将保持等待。</value>
+  </data>
 </root>

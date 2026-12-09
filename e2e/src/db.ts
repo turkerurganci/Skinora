@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { setFakeInventory } from './api';
+import { expireFakeProtection, setFakeInventory } from './api';
 import { e2eConfig } from './config';
 
 let pool: sql.ConnectionPool | null = null;
@@ -130,7 +130,9 @@ export async function seedHappyPath(): Promise<typeof seed> {
   // 1. Table set. Every child with a NO-ACTION TransactionId FK must be purged
   //    before Transactions. TradeOffers and PlatformSteamBots left the model
   //    (T117 dropped them); DeliveryEvidenceCaptures (T125), Disputes and
-  //    SellerPayoutIssues joined it after this batch was written.
+  //    SellerPayoutIssues joined it after this batch was written;
+  //    PartnerInventoryObservations (T172g) too — without it the Transactions
+  //    delete fails and the next test trips PK_Users.
   // 2. Silence. SQL Server resolves object names for an ad-hoc batch at COMPILE
   //    time, so ONE unknown table turns the whole purge into a no-op — no
   //    statement runs at all. That is how the retired-table references survived
@@ -149,6 +151,7 @@ export async function seedHappyPath(): Promise<typeof seed> {
        DELETE FROM FraudFlags WHERE UserId IN (@s,@b);
        DELETE FROM AuditLogs WHERE UserId IN (@s,@b) OR ActorId IN (@s,@b);
        DELETE evc FROM DeliveryEvidenceCaptures evc JOIN Transactions t ON evc.TransactionId=t.Id WHERE t.SellerId=@s;
+       DELETE pio FROM PartnerInventoryObservations pio JOIN Transactions t ON pio.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE d FROM Disputes d JOIN Transactions t ON d.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE spi FROM SellerPayoutIssues spi JOIN Transactions t ON spi.TransactionId=t.Id WHERE t.SellerId=@s;
        DELETE bt FROM BlockchainTransactions bt JOIN Transactions t ON bt.TransactionId=t.Id WHERE t.SellerId=@s;
@@ -174,6 +177,21 @@ export async function seedHappyPath(): Promise<typeof seed> {
   await r().query(
     `UPDATE SystemSettings SET Value = 'true', IsConfigured = 1, UpdatedAt = SYSUTCDATETIME()
      WHERE [Key] = 'outbound.auto_send_enabled'`,
+  );
+
+  // T172g — the trace settlement (02 §4.5.1) needs TWO context-2 sightings at
+  // least `settlement.unprotected_second_sighting_minutes` apart (seeded 60),
+  // and re-reads a row only every `settlement.trace_read_interval_minutes`
+  // (seeded 15). Both are admin-tunable and read straight from the table on
+  // every job tick (no cache), so the harness shortens them to 1 minute the way
+  // it opens the payout gate above. This shortens only the WAITING: the job
+  // still reads the buyer's partner inventory for real, twice, and decides
+  // from what it sees. The cron itself (every 5 minutes, a const) is not
+  // touched, so a verdict costs two ticks = up to ~10 minutes of real time.
+  await r().query(
+    `UPDATE SystemSettings SET Value = '1', IsConfigured = 1, UpdatedAt = SYSUTCDATETIME()
+     WHERE [Key] IN ('settlement.unprotected_second_sighting_minutes',
+                     'settlement.trace_read_interval_minutes')`,
   );
 
   // T169a — the deposit refund daily limit (100 USDT per network in any 24 h)
@@ -970,6 +988,14 @@ export interface SettlementStateRow {
   buyerBaselineClassCount: number | null;
   buyerBaselineCapturedAt: Date | null;
   hasActiveDispute: boolean;
+  /** T172g — stamped by every settlement round, including the ones that conclude
+   *  nothing; proves the job READ the buyer's partner inventory. */
+  settlementCheckedAt: Date | null;
+  /** T172g — first context-2 sighting of the item's trace at the buyer; null
+   *  while the item is still trade protected (context 16). */
+  settlementUnprotectedFirstSeenAt: Date | null;
+  settlementEscalatedAt: Date | null;
+  settlementEscalationReason: string | null;
 }
 
 /** Read the delivery + settlement columns of a transaction (06 §3.5, T125/T129).
@@ -986,7 +1012,8 @@ export async function getSettlementState(
     .query(
       `SELECT TOP 1 Status, DeliveryRoundAt, DeliveryVerifiedAt, PayoutEligibleAt, SettlementVerifiedAt,
               DeliveredBuyerAssetId, BuyerBaselineClassCount, BuyerBaselineCapturedAt,
-              HasActiveDispute
+              HasActiveDispute, SettlementCheckedAt, SettlementUnprotectedFirstSeenAt,
+              SettlementEscalatedAt, SettlementEscalationReason
        FROM Transactions WHERE Id = @tx`,
     );
   if (!result.recordset.length) return null;
@@ -1005,6 +1032,15 @@ export async function getSettlementState(
       ? new Date(row.BuyerBaselineCapturedAt)
       : null,
     hasActiveDispute: Boolean(row.HasActiveDispute),
+    settlementCheckedAt: row.SettlementCheckedAt ? new Date(row.SettlementCheckedAt) : null,
+    settlementUnprotectedFirstSeenAt: row.SettlementUnprotectedFirstSeenAt
+      ? new Date(row.SettlementUnprotectedFirstSeenAt)
+      : null,
+    settlementEscalatedAt: row.SettlementEscalatedAt ? new Date(row.SettlementEscalatedAt) : null,
+    settlementEscalationReason:
+      row.SettlementEscalationReason === null || row.SettlementEscalationReason === undefined
+        ? null
+        : String(row.SettlementEscalationReason),
   };
 }
 
@@ -1016,8 +1052,10 @@ export async function getSettlementState(
  *  setting change can make the queue observable inside one CI leg. Back-dating
  *  the eligibility clock is the documented alternative, and it fakes ONLY the
  *  clock: the row merely becomes a CANDIDATE for `settlement-verification`,
- *  which still re-reads the buyer's inventory for real and only stamps
- *  `SettlementVerifiedAt` because the item is genuinely still there;
+ *  which still re-reads the buyer's partner inventory for real and only stamps
+ *  `SettlementVerifiedAt` because the item is genuinely there, unprotected, on
+ *  two readings (T172g — see {@link releaseProtectionAndOpenSettlement}, which
+ *  is what a scenario that reaches COMPLETED calls);
  *  `seller-payout-queue` then requires that stamp as a precondition. The
  *  verdict is never faked — which is exactly why this shortcut is safe here and
  *  forbidden in production, where the waiting IS the protection. */
@@ -1029,26 +1067,67 @@ export async function setPayoutEligibleNow(transactionId: string): Promise<void>
     .query(`UPDATE Transactions SET PayoutEligibleAt = SYSUTCDATETIME() WHERE Id = @tx`);
 }
 
-/** Poll until `SettlementVerifiedAt` is stamped — the 02 §4.5.1 re-read that
- *  `seller-payout-queue` requires before it queues anything. The verification
- *  job runs every FIVE minutes (SettlementVerificationJob.Cron — a const, not a
- *  knob: the window it closes is measured in days and each candidate costs
- *  rate-limited Steam reads), so the timeout has to clear a full five-minute
- *  cadence plus the round itself.
- *  Returns the last-seen row so a timeout reports WHY it never came. */
-export async function pollSettlementVerified(
+/** T172g — the full e2e form of "the settlement window has run out AND Steam's
+ *  trade protection is over": end the protection of the item the BUYER now holds
+ *  (context 16 → 2, `buyerAssetId` = the `newAssetId` the trade answered with —
+ *  Steam rotates the id, 06 §8.4) and bring the eligibility clock forward.
+ *
+ *  Both halves are needed since the trace settlement: a trade made through the
+ *  fake leaves the receiver's copy protected for 7 days, and the job only waits
+ *  while it sees the item in context 16. Like {@link setPayoutEligibleNow} this
+ *  moves the world the job reads, never its verdict: it still reads the buyer's
+ *  partner inventory twice (≥ 1 minute apart, see seedHappyPath) before it
+ *  stamps `SettlementVerifiedAt`. Protection first, clock second — the other
+ *  order would let a tick land in between and read a still-protected item. */
+export async function releaseProtectionAndOpenSettlement(
   transactionId: string,
+  buyerAssetId: string,
+  buyerSteamId: string = seed.buyerSteamId,
+): Promise<void> {
+  const expired = await expireFakeProtection(buyerSteamId, buyerAssetId);
+  if (!expired.ok) {
+    throw new Error(
+      `[e2e:db] ending the protection of ${buyerAssetId} failed (${expired.status}): ` +
+        JSON.stringify(expired.body),
+    );
+  }
+  await setPayoutEligibleNow(transactionId);
+}
+
+/** Poll the settlement columns until `until` holds (or timeout). Returns the
+ *  last-seen row so a timeout reports WHY the condition never came. */
+export async function pollSettlementState(
+  transactionId: string,
+  until: (state: SettlementStateRow) => boolean,
   opts?: { timeoutMs?: number; intervalMs?: number },
 ): Promise<SettlementStateRow | null> {
-  const deadline = Date.now() + (opts?.timeoutMs ?? 420_000);
+  const deadline = Date.now() + (opts?.timeoutMs ?? SETTLEMENT_POLL_TIMEOUT_MS);
   const interval = opts?.intervalMs ?? 5_000;
   let last: SettlementStateRow | null = null;
   while (Date.now() < deadline) {
     last = await getSettlementState(transactionId);
-    if (last?.settlementVerifiedAt) return last;
+    if (last && until(last)) return last;
     await new Promise((res) => setTimeout(res, interval));
   }
   return last;
+}
+
+/** Worst case for ONE settlement verdict on the trace route: the job runs on a
+ *  five-minute cron (SettlementVerificationJob.Cron — a const, not a knob; each
+ *  candidate costs rate-limited Steam reads), and a verdict needs two context-2
+ *  sightings, i.e. two ticks (first sighting, then ≥ 1 minute later the second)
+ *  = up to ~10 minutes, plus the round itself. */
+export const SETTLEMENT_POLL_TIMEOUT_MS = 780_000;
+
+/** Poll until `SettlementVerifiedAt` is stamped — the 02 §4.5.1 re-read that
+ *  `seller-payout-queue` requires before it queues anything. Since T172g that is
+ *  two ticks of the five-minute cron (see {@link SETTLEMENT_POLL_TIMEOUT_MS}).
+ *  Returns the last-seen row so a timeout reports WHY it never came. */
+export function pollSettlementVerified(
+  transactionId: string,
+  opts?: { timeoutMs?: number; intervalMs?: number },
+): Promise<SettlementStateRow | null> {
+  return pollSettlementState(transactionId, (s) => s.settlementVerifiedAt !== null, opts);
 }
 
 export interface DisputeRow {

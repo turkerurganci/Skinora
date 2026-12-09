@@ -1259,6 +1259,49 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         await Context.SaveChangesAsync();
     }
 
+    // ---------- T172g: buyerTradeUrlInvalidSince (07 §7.5, §7.6c) ----------
+
+    [Fact]
+    public async Task BuyerTradeUrlInvalidSince_Is_Surfaced_To_The_Buyer()
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.PAYMENT_RECEIVED, buyerId: _buyer.Id);
+        var since = _clock.GetUtcNow().UtcDateTime.AddMinutes(-20);
+        transaction.BuyerTradeUrlInvalidSince = since;
+        await Context.SaveChangesAsync();
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None);
+
+        Assert.Equal(since, outcome.Body!.BuyerTradeUrlInvalidSince);
+    }
+
+    [Fact]
+    public async Task BuyerTradeUrlInvalidSince_Is_Not_Shown_To_The_Seller()
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.PAYMENT_RECEIVED, buyerId: _buyer.Id);
+        transaction.BuyerTradeUrlInvalidSince = _clock.GetUtcNow().UtcDateTime.AddMinutes(-20);
+        await Context.SaveChangesAsync();
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _seller.Id, SellerSteamId, CancellationToken.None);
+
+        Assert.Null(outcome.Body!.BuyerTradeUrlInvalidSince);
+    }
+
+    [Fact]
+    public async Task BuyerTradeUrlInvalidSince_Is_Suppressed_Where_The_Link_Cannot_Be_Changed()
+    {
+        // A warning without a working form would be a dead end for the buyer.
+        var transaction = await CreateTransactionAsync(TransactionStatus.CANCELLED_ADMIN, buyerId: _buyer.Id);
+        transaction.BuyerTradeUrlInvalidSince = _clock.GetUtcNow().UtcDateTime.AddMinutes(-20);
+        await Context.SaveChangesAsync();
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None);
+
+        Assert.Null(outcome.Body!.BuyerTradeUrlInvalidSince);
+    }
+
     // ---------- WP6b: dispute block (T133a-DisputeBlockNulls) ----------
 
     [Fact]

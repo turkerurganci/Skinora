@@ -4,7 +4,7 @@ import {
   pollNotificationTypes,
   getNotificationRecipients,
   getSettlementState,
-  setPayoutEligibleNow,
+  releaseProtectionAndOpenSettlement,
   pollSettlementVerified,
   closePool,
   seed,
@@ -45,6 +45,13 @@ import * as api from '../src/api';
  *   shortcut moves the CLOCK only — `settlement-verification` still re-reads the
  *   buyer's inventory and only stamps SettlementVerifiedAt because the item is
  *   genuinely still there.
+ *
+ *   T172g — the settlement is a TRACE settlement: Steam keeps a received item
+ *   trade protected for 7 days (the fake does the same), and the job waits while
+ *   it sees it in the buyer's context 16, then needs two context-2 sightings. So
+ *   the scenario also ends the protection of the buyer's copy
+ *   (releaseProtectionAndOpenSettlement); the gap between the two sightings is
+ *   shortened to 1 minute by seedHappyPath, the cron stays five minutes.
  */
 
 // WP19 inbox notifications across the P2P happy path, one per producer. Two of
@@ -166,11 +173,15 @@ test('happy path: CREATED → COMPLETED through the P2P chain, with WP19 notific
     'settlement verified before the window elapsed',
   ).toBeNull();
 
-  // 7. Bring the settlement window forward (DEPLOY_RUNBOOK §G.4 control 10a).
-  //    This makes the row a CANDIDATE and nothing more: settlement-verification
-  //    re-reads the buyer's inventory for real, and stamps SettlementVerifiedAt
-  //    only because the traded item is genuinely still there.
-  await setPayoutEligibleNow(txId);
+  // 7. End Steam's trade protection of the buyer's copy and bring the settlement
+  //    window forward (DEPLOY_RUNBOOK §G.4 control 10a). T172g: the fake leaves
+  //    the received item protected for 7 days (context 16), and the trace
+  //    settlement waits while it sees it there. This makes the row a CANDIDATE
+  //    and nothing more: settlement-verification reads the buyer's partner
+  //    inventory for real, twice (the e2e seed shortens the gap to 1 minute —
+  //    two ticks of the five-minute cron), and stamps SettlementVerifiedAt only
+  //    because the traded item is genuinely there, unprotected.
+  await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
   const verified = await pollSettlementVerified(txId);
   expect(
     verified?.settlementVerifiedAt,

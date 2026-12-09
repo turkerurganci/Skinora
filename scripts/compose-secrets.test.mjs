@@ -57,7 +57,12 @@ const EXPECTED = {
     "telegram_bot_token",
     "telegram_webhook_secret_token",
   ],
-  "skinora-steam-sidecar": ["redis_password", "steam_api_key", "steam_sidecar_internal_key"],
+  "skinora-steam-sidecar": [
+    "redis_password",
+    "steam_api_key",
+    "steam_platform_refresh_token",
+    "steam_sidecar_internal_key",
+  ],
   "skinora-blockchain-sidecar": [
     "blockchain_sidecar_internal_key",
     "blockchain_webhook_secret",
@@ -93,6 +98,9 @@ const CREDENTIAL_READERS = {
   tron_api_key_secondary: ["skinora-blockchain-sidecar"],
   ethereum_rpc_primary_url: ["skinora-ethereum-sidecar"],
   ethereum_rpc_backup_url: ["skinora-ethereum-sidecar"],
+  // T172g — the platform Steam account's refresh token: the Steam service ONLY
+  // (not the backend, not the trial Steam simulation).
+  steam_platform_refresh_token: ["skinora-steam-sidecar"],
 };
 
 /** Trial-only services on top of the base map. */
@@ -127,7 +135,7 @@ const SIDECAR_SECRET_KEY = /^(INTERNAL_KEY|WEBHOOK_SECRET|TELEGRAM_BOT_TOKEN|GF_
 const DOTNET_CREDENTIAL_KEY =
   /^(?:(?:ASPNETCORE|DOTNET)_)?(?:SteamOpenId(?:__|:)WebApiKey|Discord(?:__|:)(?:ClientSecret|BotToken))$/i;
 const CREDENTIAL_VARIABLE =
-  /^(MSSQL_SA_PASSWORD|SA_PASSWORD|REDIS_PASSWORD|GF_SECURITY_ADMIN_PASSWORD|STEAM_API_KEY|TRON_API_KEY|TRON_API_KEY_SECONDARY|ETHEREUM_RPC_PRIMARY_URL|ETHEREUM_RPC_BACKUP_URL|DB_PASSWORD)$/;
+  /^(MSSQL_SA_PASSWORD|SA_PASSWORD|REDIS_PASSWORD|GF_SECURITY_ADMIN_PASSWORD|STEAM_API_KEY|TRON_API_KEY|TRON_API_KEY_SECONDARY|ETHEREUM_RPC_PRIMARY_URL|ETHEREUM_RPC_BACKUP_URL|DB_PASSWORD|STEAM_PLATFORM_REFRESH_TOKEN)$/;
 const FORBIDDEN_ENV = {
   test: (key) =>
     DOTNET_SECRET_KEY.test(key) || SIDECAR_SECRET_KEY.test(key) || DOTNET_CREDENTIAL_KEY.test(key) || CREDENTIAL_VARIABLE.test(key),
@@ -226,12 +234,14 @@ test("the forbidden-variable pattern also sees the third-party credential variab
     "MSSQL_SA_PASSWORD", "SA_PASSWORD", "REDIS_PASSWORD", "GF_SECURITY_ADMIN_PASSWORD", "STEAM_API_KEY",
     "TRON_API_KEY", "TRON_API_KEY_SECONDARY", "ETHEREUM_RPC_PRIMARY_URL", "ETHEREUM_RPC_BACKUP_URL",
     "SteamOpenId__WebApiKey", "ASPNETCORE_SteamOpenId__WebApiKey", "Discord__ClientSecret", "discord:bottoken",
+    "STEAM_PLATFORM_REFRESH_TOKEN",
   ]) {
     assert.ok(FORBIDDEN_ENV.test(key), `${key} must count as a credential variable`);
   }
   for (const key of [
     "MSSQL_SA_PASSWORD_FILE", "GF_SECURITY_ADMIN_PASSWORD__FILE", "ETHEREUM_RPC_PRIMARY_NAME", "SteamOpenId__Realm",
     "Discord__Provider", "ConnectionStrings__DefaultConnection", "Redis__ConnectionString", "REDIS_URL",
+    "STEAM_PLATFORM_REFRESH_TOKEN_FILE", "STEAM_PLATFORM_REQUESTS_PER_MINUTE",
   ]) {
     assert.ok(!FORBIDDEN_ENV.test(key), `${key} is not a credential variable`);
   }
@@ -392,6 +402,19 @@ describe("compose secret map (T171a)", { skip: !HAS_DOCKER && "docker compose no
         "/run/secrets/ethereum_rpc_backup_url",
         "/run/secrets/ethereum_rpc_primary_url",
       ]);
+    });
+
+    test("the Steam service reads the platform refresh token at the path it is mounted at; the queue variables reach it (T172g)", () => {
+      const ts = readFileSync(join(ROOT, "sidecar-steam/src/config/platformCredentials.ts"), "utf8");
+      const paths = [...ts.matchAll(/'(\/run\/secrets\/[a-z_]+)'/g)].map((m) => m[1]);
+      assert.deepEqual(paths, ["/run/secrets/steam_platform_refresh_token"]);
+      const mounted = model.services["skinora-steam-sidecar"].secrets.map((s) => s.source);
+      assert.ok(mounted.includes("steam_platform_refresh_token"));
+      assert.equal(resolve(model.secrets.steam_platform_refresh_token.file), join(ROOT, "secrets", "steam_platform_refresh_token.txt"));
+      const env = model.services["skinora-steam-sidecar"].environment;
+      assert.ok("STEAM_PLATFORM_REQUESTS_PER_MINUTE" in env, "STEAM_PLATFORM_REQUESTS_PER_MINUTE is not passed");
+      assert.ok("STEAM_PLATFORM_COOLDOWN_SECONDS" in env, "STEAM_PLATFORM_COOLDOWN_SECONDS is not passed");
+      assert.equal(env.STEAM_PLATFORM_REFRESH_TOKEN, undefined);
     });
 
     test("each sidecar reads the paths its secrets are mounted at", () => {

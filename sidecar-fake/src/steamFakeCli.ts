@@ -10,12 +10,20 @@
  *   visibility <steamId> public|private|unavailable|no-inventory
  *   hold <steamId> --ma on|off|unavailable [--seconds N]
  *   limited <steamId> on|off|unavailable
- *   deliver --seller S --buyer B --asset A
- *   send-elsewhere --seller S --asset A --to T
+ *   deliver --seller S --buyer B --asset A [--protection-days N]
+ *   send-elsewhere --seller S --asset A --to T [--protection-days N]
  *   reverse --seller S --buyer B --asset A [--delivered D | --class C] [--rotate]
- *   sell-on --buyer B --to T [--delivered D | --class C]
- *   wrong-item --seller S --buyer B --asset A --catalog K
+ *           [--seller-context 2|16]
+ *   sell-on --buyer B --to T [--delivered D | --class C] [--protection-days N]
+ *   wrong-item --seller S --buyer B --asset A --catalog K [--protection-days N]
  *   reset --confirm
+ * T172g (trade protection + the platform account's partner reads):
+ *   seed|add <steamId> <catalogKey>... [--untraceable]
+ *   twin <steamId> --asset <assetId of the item to copy>
+ *   expire-protection --steamId S --asset A
+ *   link-invalid --steamId S --token T     link-valid --steamId S [--token T]
+ *   partner-unavailable <steamId> on|off
+ *   rate-limit --seconds N                 session-down on|off
  * Every writing command needs --note "<scenario id>".
  */
 
@@ -36,9 +44,16 @@ const POSITIONAL: Readonly<Record<string, readonly string[]>> = {
   visibility: ['steamId', 'value'],
   hold: ['steamId'],
   limited: ['steamId', 'value'],
+  twin: ['steamId'],
+  'expire-protection': ['steamId'],
+  'link-invalid': ['steamId'],
+  'link-valid': ['steamId'],
+  'partner-unavailable': ['steamId', 'value'],
+  'rate-limit': ['seconds'],
+  'session-down': ['value'],
 };
 
-const BOOLEAN_FLAGS = new Set(['rotate', 'confirm']);
+const BOOLEAN_FLAGS = new Set(['rotate', 'confirm', 'untraceable']);
 
 export function parseArgs(argv: readonly string[]): ParsedCommand {
   const [command, ...rest] = argv;
@@ -66,7 +81,11 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
       positional.push(token);
     }
   }
-  const names = POSITIONAL[command] ?? [];
+  // A name already given as a --flag takes no positional (T172g:
+  // `partner-unavailable --steamId S on` → steamId S, value on).
+  const names = (POSITIONAL[command] ?? []).filter(
+    (name) => args[name.replace(/\.\.\.$/, '')] === undefined,
+  );
   for (let i = 0; i < names.length && positional.length > 0; i++) {
     const name = names[i];
     if (name.endsWith('...')) {

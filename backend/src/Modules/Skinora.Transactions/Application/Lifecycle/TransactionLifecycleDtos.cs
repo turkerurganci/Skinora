@@ -148,6 +148,9 @@ public enum CreateTransactionStatus
 
     ItemNotTradeable,
 
+    /// <summary>422 <c>ITEM_NOT_TRACEABLE</c> — T172g, owner decision S2.</summary>
+    ItemNotTraceable,
+
     /// <summary>422 <c>ITEM_ALREADY_LISTED</c> — the seller already has a
     /// non-terminal transaction for this asset (02 §2.3, T128). Produced both
     /// by the pre-insert gate and by the unique-index collision two concurrent
@@ -376,6 +379,15 @@ public enum ConfirmReadyStatus
     /// inside Steam's 15-day trade wait (08 §2.2a).</summary>
     BuyerSteamAccountTooNew,
 
+    /// <summary>422 <c>ITEM_NOT_TRACEABLE</c> — T172g: the listing carries no
+    /// item trace (a transaction listed before T172g, or an item type without
+    /// a certificate). Owner decision S2: closed to confirm-ready.</summary>
+    ItemNotTraceable,
+
+    /// <summary>422 <c>BUYER_TRADE_URL_INVALID</c> — T172g: Steam rejected the
+    /// buyer's stored trade link; the buyer was asked for a new one.</summary>
+    BuyerTradeUrlInvalid,
+
     /// <summary>503 <c>STEAM_UNAVAILABLE</c> — Steam could not be reached for
     /// the item check, the trade-hold probe or the 08 §2.2a eligibility probe.
     /// Fail-closed and retryable (08 §2.2); the buyer-baseline read is
@@ -420,4 +432,58 @@ public enum CancelTransactionStatus
     ValidationFailed,
     // T105a — caller's account is suspended (restricted session, 02 §14.0).
     AccountSuspended,
+}
+
+// ---------- PUT /transactions/:id/buyer-trade-url (07 §7.6c) ----------
+
+/// <summary>Request body for <c>PUT /transactions/:id/buyer-trade-url</c> (07 §7.6c, T172g).</summary>
+public sealed record UpdateBuyerTradeUrlRequest(string? TradeUrl);
+
+/// <summary>
+/// Response body for <c>PUT /transactions/:id/buyer-trade-url</c> (07 §7.6c).
+/// <see cref="TradeUrl"/> is the normalized form that was stored.
+/// </summary>
+public sealed record UpdateBuyerTradeUrlResponse(
+    TransactionStatus Status,
+    string TradeUrl,
+    DateTime UpdatedAt);
+
+/// <summary>
+/// Outcome of <see cref="IBuyerTradeUrlUpdateService.UpdateAsync"/>. The
+/// controller pattern-matches on <see cref="Status"/> to produce 200 / 4xx /
+/// 503 responses.
+/// </summary>
+public sealed record UpdateBuyerTradeUrlOutcome(
+    UpdateBuyerTradeUrlStatus Status,
+    UpdateBuyerTradeUrlResponse? Body,
+    string? ErrorCode,
+    string? ErrorMessage);
+
+public enum UpdateBuyerTradeUrlStatus
+{
+    Updated,
+    NotFound,
+
+    /// <summary>403 <c>NOT_A_PARTY</c> — only the buyer may change the link.</summary>
+    NotAParty,
+
+    /// <summary>409 <c>INVALID_STATE_TRANSITION</c> — outside ACCEPTED …
+    /// ITEM_DELIVERED, or the row changed concurrently; 409
+    /// <c>TRANSACTION_ON_HOLD</c> under an emergency hold.</summary>
+    InvalidStateTransition,
+
+    /// <summary>400 <c>INVALID_TRADE_URL</c> — missing or malformed (same
+    /// parser and status as 07 §7.6).</summary>
+    InvalidTradeUrlFormat,
+
+    /// <summary>422 <c>INVALID_TRADE_URL</c> — well-formed, but the partner is
+    /// not the buyer's own Steam account.</summary>
+    TradeUrlNotOwned,
+
+    /// <summary>403 <c>MOBILE_AUTHENTICATOR_REQUIRED</c> — same probe as 07 §7.6 md.3.</summary>
+    MobileAuthenticatorRequired,
+
+    /// <summary>503 <c>STEAM_UNAVAILABLE</c> — the trade-hold probe could not
+    /// be answered (fail-closed, retryable).</summary>
+    SteamUnavailable,
 }

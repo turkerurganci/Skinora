@@ -332,6 +332,26 @@ public sealed class TransactionCreationService : ITransactionCreationService
             return Failure(CreateTransactionStatus.ItemNotTradeable, TransactionErrorCodes.ItemNotTradeable,
                 "Item has an active trade lock (02 §9).");
 
+        // T172g — the item's trace (02 §9.2). Steam's Trade Protection hides a
+        // delivered item from the buyer's public inventory for 7 days; the
+        // only evidence the platform can read in that window is the item's
+        // trace in the buyer's partner inventory. An item without one (no
+        // Item Certificate, or no paint wear/seed — cases, stickers, agents…)
+        // could only be settled by an admin who has no better evidence, so
+        // owner decision S2 (2026-12-08, modal) closes listing to it. An
+        // untrustworthy certificate (does not parse, names another asset) is
+        // refused the same way: it must not become the reference every later
+        // read is compared with.
+        var listingTrace = InventoryItemTrace.Of(inventoryItem);
+        if (listingTrace.Status != Skinora.Shared.Steam.ItemTraceStatus.Traced)
+        {
+            _logger.LogInformation(
+                "Listing refused for asset {AssetId}: no usable item trace ({Status}, {Failure})",
+                inventoryItem.AssetId, listingTrace.Status, listingTrace.Failure);
+            return Failure(CreateTransactionStatus.ItemNotTraceable, TransactionErrorCodes.ItemNotTraceable,
+                "This item cannot be tracked through Steam's trade protection, so it cannot be listed (02 §9.2).");
+        }
+
         // ---------- Stage 6: buyer resolution (Steam ID lookup) ----------
         Guid? buyerId = null;
         if (request.BuyerIdentificationMethod == BuyerIdentificationMethod.STEAM_ID)
@@ -393,6 +413,8 @@ public sealed class TransactionCreationService : ITransactionCreationService
             ItemExterior = inventoryItem.Exterior,
             ItemType = inventoryItem.Type,
             ItemInspectLink = inventoryItem.InspectLink,
+            ItemCertificate = listingTrace.CertificateHex,
+            ItemTraceKey = listingTrace.Key,
             StablecoinType = request.Stablecoin,
             Price = price,
             CommissionRate = commissionRate,

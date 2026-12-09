@@ -46,6 +46,15 @@ export interface HealthDeps {
    * know what it was never told.
    */
   communityHealth?: { isUnhealthy(): boolean };
+  /**
+   * T172g — the platform account's web session (platform/PlatformSession.ts).
+   * Reports `healthy` or `degraded` ONLY — never `unhealthy` (plan §1): an
+   * unhealthy answer is a 503, which the backend reads as a Steam outage and
+   * uses to freeze EVERY transaction timeout, while a lost platform session
+   * only blinds the buyer-side read (which then parks money, never releases
+   * it). Absent in tests that do not care → the check is omitted.
+   */
+  platformSession?: { healthCheck(): { status: 'healthy' | 'degraded'; message: string } };
 }
 
 let cached: { at: number; check: HealthCheck } | null = null;
@@ -77,6 +86,7 @@ export function healthCheckFactory(deps: HealthDeps = {}) {
   // the network rather than the code.
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
   const communityHealth = deps.communityHealth;
+  const platformSession = deps.platformSession;
   return async function healthCheck(_req: Request, res: Response): Promise<void> {
     const checks: HealthCheck[] = [await probeSteam(fetchImpl)];
 
@@ -94,6 +104,17 @@ export function healthCheckFactory(deps: HealthDeps = {}) {
             }
           : { name: 'steam-community', status: 'healthy', message: 'no recent failure streak' },
       );
+    }
+
+    if (platformSession) {
+      const session = platformSession.healthCheck();
+      checks.push({
+        name: 'steam-platform-session',
+        // Clamp: whatever the session says, this check can never turn the
+        // answer into a 503 (see HealthDeps.platformSession).
+        status: session.status === 'healthy' ? 'healthy' : 'degraded',
+        message: session.message,
+      });
     }
 
     const overallStatus = checks.every((c) => c.status === 'healthy')

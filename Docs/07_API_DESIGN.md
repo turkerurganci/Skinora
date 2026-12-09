@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.29** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-11-29 — T172c: §9.32 satıcı ödemesinin göndereni artık satırda (ağın sıcak cüzdanı); boş eski satırda kural aynı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.30** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: §7.6c alıcının takas bağlantısını yenileme ucu; `ITEM_NOT_TRACEABLE`, `BUYER_TRADE_URL_INVALID`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -252,7 +252,7 @@ X-RateLimit-Reset: 1710600000
 | S03 | — | U17 (A7 otomatik tetiklenir) |
 | S05 | T1, U2, N2 | — |
 | S06 | S1, T3, T4 | T2 |
-| S07 | T5, T5a, P3 | T6, T6a, T6b, T7, T8, T9, T10, T11 |
+| S07 | T5, T5a, P3 | T6, T6a, T6b, T6c, T7, T8, T9, T10, T11 |
 | S08 | U1, P3 | U3, U4, A5, A6 |
 | S09 | U5 | — |
 | S10 | U6 | U7, U8, U9, U10, U10b, U11, U12, U13, U14, U15, U16, U17 |
@@ -993,6 +993,8 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 `tradeable: false` → S06'da gri/devre dışı. `wear`: varsa string, yoksa `null`.
 
+> **Not (T172g):** Bu uç item'ın izlenebilirliğini (Item Certificate) bildirmez; liste aynı kalır. İzi olmayan bir item'la ilan açma girişimi §7.2'de 422 `ITEM_NOT_TRACEABLE` ile reddedilir.
+
 **Hatalar:** 503 `STEAM_UNAVAILABLE`, 422 `INVENTORY_PRIVATE`, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — hesabın CS2 envanteri hiç yok; Steam 401, 08 §2.3)*
 
 > **`INVENTORY_NOT_FOUND` (P2P-InventoryUnauthorizedMapping, 2026-10-02):** Steam'in envanter ucu, hesabın bu uygulama için **hiç envanteri yoksa** 401 döner — gizlilikten önce gelir; boş ama var olan bir envanter 200 + `total_inventory_count: 0` döner (ölçüm: 08 §2.3). Durum kalıcıdır, hesap bir CS2 item'ı edinene kadar tekrar denemek düzeltmez; bu yüzden 503 `STEAM_UNAVAILABLE` değil, kendi koduyla 422 döner. Satıcıya söylenen: bu hesapta CS2 envanteri yok, item başka bir Steam hesabındaysa o hesapla giriş yapmalı. Aynı kod §7.2 ve §7.6a'da kullanılır. Teslimat kanıtı tarafında hiçbir şey değişmez: alıcının 401'i hâlâ "bilgi yok"tur, sıfır başlangıç sayımı yazılmaz (proje sahibi kararı: yalnız mesaj).
@@ -1109,7 +1111,7 @@ Response header: `Location: /api/v1/transactions/guid`
 
 **Ağın kendi en düşük tutarı (T169, proje sahibi kararı 2026-10-21):** bir ağın kendi en düşük satış tutarı olabilir — bugün yalnız TRON: `blockchain.tron.min_transaction_amount_usdt` (50; 06 §3.17). Fiyatı bunun altındaki ilan o ağı kabul edemez: 422 `NETWORK_MIN_AMOUNT_NOT_MET` + `details.network` + `details.minAmount` (2 ondalık metin). İlan sessizce ağdan arındırılmaz — satıcı ağı işaretlediyse nedenini duyar (sihirbaz zaten devre dışı gösterir, §7.4). Kontrol fiyat aralığı (`PRICE_OUT_OF_RANGE`) kontrolünden sonra, Steam yoklamalarından önce koşar; hiçbir şey yazılmaz.
 
-**Hatalar:** 400 `VALIDATION_ERROR` (T147: `acceptedNetworks` boş, tekrarlı ya da tanınmayan değer), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`), 403 `SANCTIONS_MATCH` (+ `details.network`), 422 `SELLER_WALLET_ADDRESS_MISSING` *(v3.1 — profilde ödeme adresi yok; T147: kabul edilen ağda, + `details.network`)*, 422 `PAYOUT_ADDRESS_COOLDOWN_ACTIVE` *(v3.1 — adres kaydedileli `wallet.payout_address_cooldown_hours` dolmadı; T147: o ağın adresi, + `details.network`)*, 503 `NETWORK_UNAVAILABLE` *(T147 — kabul edilen bir ağın servisi yok ya da donmuş, + `details.network`; tekrar denenebilir)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169 — fiyat kabul edilen bir ağın kendi en düşük tutarının altında; + `details.network`, `details.minAmount`)*, 422 `CONCURRENT_LIMIT_REACHED`, 422 `CANCEL_COOLDOWN_ACTIVE`, 422 `NEW_ACCOUNT_LIMIT_REACHED`, 422 `MOBILE_AUTHENTICATOR_REQUIRED`, 422 `ITEM_NOT_TRADEABLE`, 422 `ITEM_NOT_IN_INVENTORY`, 422 `ITEM_ALREADY_LISTED` *(v3.0)*, 422 `INVENTORY_PRIVATE` *(v3.0)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok, §6.1)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — tekrar denenebilir)*, 422 `PRICE_OUT_OF_RANGE`, 422 `TIMEOUT_OUT_OF_RANGE`, 422 `OPEN_LINK_DISABLED`, 422 `BUYER_STEAM_ID_NOT_FOUND`, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — satıcının Steam hesabı kısıtlı, hiç takas edemez; 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — Steam'in 15 günlük takas beklemesi sürüyor)*
+**Hatalar:** 400 `VALIDATION_ERROR` (T147: `acceptedNetworks` boş, tekrarlı ya da tanınmayan değer), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`), 403 `SANCTIONS_MATCH` (+ `details.network`), 422 `SELLER_WALLET_ADDRESS_MISSING` *(v3.1 — profilde ödeme adresi yok; T147: kabul edilen ağda, + `details.network`)*, 422 `PAYOUT_ADDRESS_COOLDOWN_ACTIVE` *(v3.1 — adres kaydedileli `wallet.payout_address_cooldown_hours` dolmadı; T147: o ağın adresi, + `details.network`)*, 503 `NETWORK_UNAVAILABLE` *(T147 — kabul edilen bir ağın servisi yok ya da donmuş, + `details.network`; tekrar denenebilir)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169 — fiyat kabul edilen bir ağın kendi en düşük tutarının altında; + `details.network`, `details.minAmount`)*, 422 `CONCURRENT_LIMIT_REACHED`, 422 `CANCEL_COOLDOWN_ACTIVE`, 422 `NEW_ACCOUNT_LIMIT_REACHED`, 422 `MOBILE_AUTHENTICATOR_REQUIRED`, 422 `ITEM_NOT_TRADEABLE`, 422 `ITEM_NOT_TRACEABLE` *(T172g — item'ın kullanılabilir izi yok: Item Certificate okunamıyor ya da paintwear/seed eksik; teslimat Steam'in takas koruması boyunca doğrulanamayacağı için ilan açılmaz — proje sahibi kararı S2. Item için kalıcıdır, tekrar denemek düzeltmez; satıcıya başka item seçmesi söylenir)*, 422 `ITEM_NOT_IN_INVENTORY`, 422 `ITEM_ALREADY_LISTED` *(v3.0)*, 422 `INVENTORY_PRIVATE` *(v3.0)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok, §6.1)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — tekrar denenebilir)*, 422 `PRICE_OUT_OF_RANGE`, 422 `TIMEOUT_OUT_OF_RANGE`, 422 `OPEN_LINK_DISABLED`, 422 `BUYER_STEAM_ID_NOT_FOUND`, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — satıcının Steam hesabı kısıtlı, hiç takas edemez; 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — Steam'in 15 günlük takas beklemesi sürüyor)*
 
 > **Aynı item ikinci kez listelenemez (v3.0, 02 §2.3 — T128):** Satıcının aynı `itemAssetId` üzerinde terminal olmayan bir işlemi varsa uç 422 `ITEM_ALREADY_LISTED` döner. Kural bir düzen kuralı değil, para güvenliği kuralıdır: teslimat kanıtı item **sınıfı** üzerinden sayılır (02 §9.2), dolayısıyla aynı asset'i hedefleyen iki canlı işlem gelen item'ı yanlış işleme atfeder ve parayı yanlış satıcıya gönderir. Aynı değişmez 06 §5.1'de `UQ_Transactions_SellerId_ItemAssetId_Active` filtered unique index'i olarak yazılıdır; uç, indeksin filtresini birebir aynalayan bir ön-kontrolle aynı cevabı verir ve iki eşzamanlı isteğin yarıştığı durumda indeksin ürettiği çakışmayı da aynı koda çevirir — yani cevap tek, kaynak iki. Terminal statüler (`COMPLETED`, dört `CANCELLED_*`, `REFUNDED`) kapsam dışıdır: işlem bittikten sonra satıcı aynı item'ı yeniden listeleyebilir.
 
@@ -1299,6 +1301,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | `deliveredBuyerAssetId` | ITEM_DELIVERED'dan itibaren — teslimat doğrulaması sırasında yazılır (06 §8.4); alıcının envanterinde tespit edilen asset ID. Public view'de `null` |
 | `steamTradeOfferUrl` | **(v3.0)** PAYMENT_RECEIVED + **satıcı** görünümünde — alıcının kabul sırasında verdiği kendi Steam trade URL'i (`Transaction.BuyerTradeUrl`, §7.6). Satıcı item'ı doğrudan bu adrese gönderir; platform trade offer oluşturmaz (02 §2.2 adım 6, 04 §7.3 "Steam'de Trade Offer Gönder" butonu). Diğer statülerde, alıcı görünümünde ve public view'de `null` |
 | `buyerInventoryVisible` | **(v3.0, T135)** Satıcının hazırlık onayından itibaren — teslimat baseline'ının alınıp alınamadığı (03 §2.3 adım 3). Kapı `payment` bloğuyla **aynı** kilometre taşı damgasıdır (`SellerReadyConfirmedAt`), statü adı değil; bu yüzden pencere açıldıktan sonra iptal edilen işlemlerde de görünür kalır. Kaynağı `Transaction.BuyerBaselineCapturedAt`'in NULL olup olmamasıdır (06 §3.5) — ayrı bir kolon değil, aynı kararın projeksiyonu. **Her iki tarafa da** döner; public/prospective görünümde ve satıcı onayından **önce** alan hiç dönmez (okuma henüz yapılmadı — "bilinmiyor", "görünür" değil) |
+| `buyerTradeUrlInvalidSince` | **(T172g)** Steam'in alıcının kayıtlı takas bağlantısını ilk geçersiz saydığı an (`Transaction.BuyerTradeUrlInvalidSince`). **Yalnız alıcı** görünümünde ve yalnız §7.6c'nin yeni bağlantı kabul ettiği durumlarda (`ACCEPTED`, `SELLER_CONFIRMED`, `PAYMENT_RECEIVED`, `ITEM_DELIVERED`; askıda değilken) döner — uyarı formla birlikte gösterilir, formu çalışmayan bir uyarı çıkmaz yol olurdu. Alıcı yeni bağlantıyı kaydedince alan dönmez. Doluyken teslim denetimi ve ödeme bekler |
 
 > **Not (`buyerInventoryVisible`, T135):** Aynı olgu §7.6a'nın confirm-ready yanıtında da bir kez döner. Burada tekrar edilmesinin sebebi olgunun **kalıcı** olmasıdır: `false` iken 02 §9.2'nin envanter kanıtı yolu işlemin sonuna kadar kapalıdır ve teslimat yalnız alıcının "Teslim Aldım" onayıyla kanıtlanabilir. Yükümlülüğü taşıyan taraf **alıcıdır** ve alıcı confirm-ready yanıtını hiç görmez — tek yüzey o yanıt olsaydı, ekranı yenileyen satıcı da uyarıyı kaybederdi. 04 §7.3 ACCEPTED ve 03 §3.5 notlarının FE dayanağı bu alandır.
 
@@ -1540,7 +1543,7 @@ Freeze semantiği: Freeze süresince `remainingSeconds` azalmaz. Freeze kalktı�
 2. Alıcının Mobile Authenticator'ı hâlâ aktif mi
 3. Alıcının envanteri okunabiliyorsa teslimat doğrulaması için referans anlık görüntü (baseline) alınır. Okunamıyorsa işlem bloklanmaz; envanter kanıtı yolu kapanır ve yanıtta `buyerInventoryVisible: false` döner (02 §9.2)
 
-**Hatalar:** 409 `INVALID_STATE_TRANSITION`, 403 `NOT_A_PARTY`, 409 `ITEM_NO_LONGER_AVAILABLE` *(item envanterde yok veya artık tradeable değil)*, 422 `INVENTORY_PRIVATE` *(v3.0 — satıcının profili gizli, item doğrulanamadı)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok; 409 değil, çünkü item'ın gittiği bulunmadı, bakılamadı — §6.1)*, 403 `BUYER_MOBILE_AUTHENTICATOR_INACTIVE`, 403 `BUYER_STEAM_ACCOUNT_LIMITED` *(v3.2 — alıcının hesabı kısıtlı, takas ona ulaşamaz; 08 §2.2a)*, 403 `BUYER_STEAM_ACCOUNT_TOO_NEW` *(v3.2 — alıcı Steam'in 15 günlük beklemesinde)*, 503 `STEAM_UNAVAILABLE`
+**Hatalar:** 409 `INVALID_STATE_TRANSITION`, 403 `NOT_A_PARTY`, 409 `ITEM_NO_LONGER_AVAILABLE` *(item envanterde yok veya artık tradeable değil)*, 422 `INVENTORY_PRIVATE` *(v3.0 — satıcının profili gizli, item doğrulanamadı)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok; 409 değil, çünkü item'ın gittiği bulunmadı, bakılamadı — §6.1)*, 403 `BUYER_MOBILE_AUTHENTICATOR_INACTIVE`, 403 `BUYER_STEAM_ACCOUNT_LIMITED` *(v3.2 — alıcının hesabı kısıtlı, takas ona ulaşamaz; 08 §2.2a)*, 403 `BUYER_STEAM_ACCOUNT_TOO_NEW` *(v3.2 — alıcı Steam'in 15 günlük beklemesinde)*, 422 `ITEM_NOT_TRACEABLE` *(T172g — ilanda item izi yok: T172g'den önce açılmış ilan ya da sertifikasız item türü; proje sahibi kararı S2 — ödeme penceresi açılmaz. İz bu okumada okunamazsa 503 `STEAM_UNAVAILABLE`, ilandakinden farklıysa 409 `ITEM_NO_LONGER_AVAILABLE` döner)*, 422 `BUYER_TRADE_URL_INVALID` *(T172g — Steam alıcının kayıtlı takas bağlantısını geçersiz saydı, alıcı bağlantısını yenilemiş; alıcıya `BUYER_TRADE_URL_INVALID` bildirimi gider ve yenisini §7.6c ile kaydetmesi istenir. Satıcıya söylenen: "alıcının takas bağlantısı geçersiz, alıcıdan yenisi istendi"; alıcı kaydettikten sonra tekrar denenir)*, 503 `STEAM_UNAVAILABLE`
 
 > **Envanter okumasının üç sonucu (T123 — 08 §2.3, §7.2 ile aynı ayrım):** md.1 satıcının envanterini okur ve okumanın üç sonucu **ayrı** raporlanır. Envanter **okunduysa** ve item yok/artık tradeable değilse `ITEM_NO_LONGER_AVAILABLE` döner — bu bir **kanıttır** ve 409 bunu iddia eder. Profil gizliyse `INVENTORY_PRIVATE` (422), Steam'e ulaşılamadıysa `STEAM_UNAVAILABLE` (503) döner; ikisi de **bilgi yokluğudur**. Gizli profili `ITEM_NO_LONGER_AVAILABLE`'a çöktürmek, envanterinde duran bir item'ı arayan satıcıya yanlış talimat verir; `STEAM_UNAVAILABLE`'a çöktürmek ise 08 §2.7 uyarınca **tekrar denemeyle düzelmeyecek** bir duruma retry önerir — doğru talimat "profilini aç"tır. Kodlar §7.2 ve §6.1 ile birebir aynıdır.
 
@@ -1567,6 +1570,39 @@ Freeze semantiği: Freeze süresince `remainingSeconds` azalmaz. Freeze kalktı�
 - Onay sonrası ödeme, bekleme penceresi dolduğunda gönderilir (02 §4.5)
 
 **Hatalar:** 409 `INVALID_STATE_TRANSITION`, 403 `NOT_A_PARTY`
+
+### 7.6c T6c — `PUT /transactions/:id/buyer-trade-url` *(T172g — yeni)*
+
+**Amaç:** Alıcı, kabulde verdiği takas bağlantısını Steam geçersiz saydıktan sonra (alıcı bağlantısını yenilemiş) yenisini kaydeder (T172g kabul kriteri 7). Platform alıcının takas teklifi envanterini bu bağlantıdaki token'la okur ve satıcının teslim bağlantısı da aynı kolondan üretilir (`Transaction.BuyerTradeUrl`, 08 §2.4) — tek yazım ikisini birden düzeltir.
+
+| Konu | Değer |
+|------|-------|
+| Auth | Authenticated (yalnız alıcı) |
+
+**Request:**
+```json
+{ "tradeUrl": "https://steamcommunity.com/tradeoffer/new/?partner=123456789&token=NeWtOkEn" }
+```
+
+**Response (200) `data`:**
+```json
+{ "status": "PAYMENT_RECEIVED", "tradeUrl": "https://steamcommunity.com/tradeoffer/new/?partner=123456789&token=NeWtOkEn", "updatedAt": "2026-12-09T12:00:00Z" }
+```
+
+`tradeUrl` saklanan **normalize** biçimdir (§7.6 ile aynı). `status` değişmez — bu uç bir durum geçişi değildir.
+
+**Doğrulama (sıra bağlayıcıdır):**
+1. Çağıran işlemin alıcısı olmalıdır — değilse 403 `NOT_A_PARTY` (durum denetiminden önce; yabancı bir id'nin durumunu öğrenemez). Satıcı da reddedilir: bağlantı item'ın gideceği yeri belirler
+2. Durum `ACCEPTED`, `SELLER_CONFIRMED`, `PAYMENT_RECEIVED` ya da `ITEM_DELIVERED` olmalıdır (bağlantının hâlâ okunduğu durumlar: hazırlık onayı, teslim turları, mutabakat) — değilse 409 `INVALID_STATE_TRANSITION`; acil askıdaysa (`IsOnHold`) 409 `TRANSACTION_ON_HOLD`
+3. Biçim §7.6 md.2 ile **aynı** ayrıştırıcıdan geçer — eksik ya da bozuksa 400 `INVALID_TRADE_URL`
+4. Sahiplik §7.6 md.2 ile **aynı** kuraldır: `partner` alıcının kendi SteamID64'üne çözülmelidir — değilse 422 `INVALID_TRADE_URL` (biçim doğru, hesap yanlış)
+5. Mobile Authenticator §7.6 md.3 ile **aynı** yoklamadır (`GetTradeHoldDurations`, token **yeni** bağlantıdan): kapalıysa 403 `MOBILE_AUTHENTICATOR_REQUIRED`; Steam cevap vermezse fail-closed 503 `STEAM_UNAVAILABLE` (tekrar denenebilir). §7.6 md.3a'nın hesap uygunluğu (limited / 15 gün) burada tekrarlanmaz: hesap kabulde denetlendi ve bağlantı değişikliği onu değiştirmez
+
+**Başarıda yazılanlar (tek kayıt):** `BuyerTradeUrl` = normalize bağlantı; `BuyerTradeUrlInvalidSince` ve `BuyerTradeUrlInvalidNotifiedAt` = null; bir `TransactionHistory` satırı — `Trigger = "BuyerTradeUrlUpdate"`, `PreviousStatus = NewStatus` (durum değişmez; `AdminClearSettlement` ile aynı kalıp), aktör alıcı (USER). Satırın `AdditionalData`'sına bağlantı **yazılmaz** (token alıcının takas teklifi envanterine erişim verir); yalnız önceki `previousLinkInvalidSince` yazılır. Eşzamanlılık `RowVersion` ile korunur: arka plan turu satırı bu arada kaydettiyse hiçbir şey yazılmaz, 409 `TRANSACTION_ROWVERSION_MISMATCH` döner, istemci tekrar dener.
+
+Bağlantı hiç geçersiz sayılmamış olsa da uç çalışır (alıcı bağlantısını önceden yenilediyse). Kaydedilen bağlantı yine geçersizse sonraki okuma `BuyerTradeUrlInvalidSince`'i yeniden damgalar ve bildirim yeniden gider.
+
+**Hatalar:** 403 `NOT_A_PARTY`, 404 `TRANSACTION_NOT_FOUND`, 409 `INVALID_STATE_TRANSITION`, 409 `TRANSACTION_ON_HOLD`, 409 `TRANSACTION_ROWVERSION_MISMATCH`, 400 `INVALID_TRADE_URL` *(biçim)*, 422 `INVALID_TRADE_URL` *(başka hesabın bağlantısı)*, 403 `MOBILE_AUTHENTICATOR_REQUIRED`, 503 `STEAM_UNAVAILABLE`, 400 `VALIDATION_ERROR` *(gövde yok)*
 
 ### 7.7 T7 — `POST /transactions/:id/cancel`
 

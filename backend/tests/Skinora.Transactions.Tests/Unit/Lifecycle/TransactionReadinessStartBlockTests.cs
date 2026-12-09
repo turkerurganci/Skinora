@@ -156,6 +156,9 @@ public sealed class TransactionReadinessStartBlockTests : IDisposable
             BuyerRefundAddress = "0x8ba1f109551bd432803012645ac136ddd64dba72",
             BuyerTradeUrl = BuyerTradeUrl,
             ItemAssetId = ItemAssetId,
+            // T172g — the listing trace of the registered item; confirm-ready
+            // refuses a listing without one (owner decision S2).
+            ItemTraceKey = FakeSteamInventoryReader.DefaultTraceKeyFor(ItemAssetId),
             ItemClassId = ItemClassId,
             ItemInstanceId = ItemInstanceId,
             ItemName = "AK-47 | Redline",

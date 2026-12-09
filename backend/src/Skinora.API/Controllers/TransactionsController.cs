@@ -13,8 +13,8 @@ namespace Skinora.API.Controllers;
 /// <summary>
 /// Transaction lifecycle endpoints — T83a list (07 §7.1), T45
 /// (07 §7.2–§7.4), T46 (07 §7.5–§7.6), T123 confirm-ready (07 §7.6a), T126
-/// confirm-receipt (07 §7.6b), T51 cancel (07 §7.7), and T60
-/// report-payout-issue (07 §7.11).
+/// confirm-receipt (07 §7.6b), T172g buyer-trade-url (07 §7.6c), T51 cancel
+/// (07 §7.7), and T60 report-payout-issue (07 §7.11).
 /// </summary>
 [ApiController]
 [Route("api/v1/transactions")]
@@ -30,6 +30,7 @@ public sealed class TransactionsController : ControllerBase
     private readonly IDeliveryConfirmationService _deliveryConfirmation;
     private readonly ITransactionCancellationService _cancellation;
     private readonly IPayoutIssueService _payoutIssues;
+    private readonly IBuyerTradeUrlUpdateService _buyerTradeUrl;
 
     public TransactionsController(
         ITransactionListService list,
@@ -41,7 +42,8 @@ public sealed class TransactionsController : ControllerBase
         ITransactionReadinessService readiness,
         IDeliveryConfirmationService deliveryConfirmation,
         ITransactionCancellationService cancellation,
-        IPayoutIssueService payoutIssues)
+        IPayoutIssueService payoutIssues,
+        IBuyerTradeUrlUpdateService buyerTradeUrl)
     {
         _list = list;
         _eligibility = eligibility;
@@ -53,6 +55,7 @@ public sealed class TransactionsController : ControllerBase
         _deliveryConfirmation = deliveryConfirmation;
         _cancellation = cancellation;
         _payoutIssues = payoutIssues;
+        _buyerTradeUrl = buyerTradeUrl;
     }
 
     /// <summary>T1 — <c>GET /transactions</c> (07 §7.1, T83a).</summary>
@@ -157,6 +160,8 @@ public sealed class TransactionsController : ControllerBase
                 or CreateTransactionStatus.OpenLinkDisabled
                 or CreateTransactionStatus.ItemNotInInventory
                 or CreateTransactionStatus.ItemNotTradeable
+                // T172g — 422 ITEM_NOT_TRACEABLE (owner decision S2).
+                or CreateTransactionStatus.ItemNotTraceable
                 or CreateTransactionStatus.PriceOutOfRange
                 or CreateTransactionStatus.TimeoutOutOfRange
                 or CreateTransactionStatus.BuyerSteamIdNotFound
@@ -407,6 +412,11 @@ public sealed class TransactionsController : ControllerBase
                 // P2P-InventoryUnauthorizedMapping — 422 INVENTORY_NOT_FOUND,
                 // kept off the 409 for the same reason: nothing was found gone.
                 or ConfirmReadyStatus.InventoryNotFound
+                // T172g — 422 ITEM_NOT_TRACEABLE / BUYER_TRADE_URL_INVALID:
+                // nothing was found gone; one is permanent for the item, the
+                // other waits for the buyer's new trade link.
+                or ConfirmReadyStatus.ItemNotTraceable
+                or ConfirmReadyStatus.BuyerTradeUrlInvalid
                 => UnprocessableEntity(ConfirmReadyErrorEnvelope(outcome)),
 
             // 503 STEAM_UNAVAILABLE — fail-closed and retryable (08 §2.2).
@@ -465,6 +475,63 @@ public sealed class TransactionsController : ControllerBase
         ApiResponse<object>.Fail(
             outcome.ErrorCode ?? TransactionErrorCodes.ValidationError,
             outcome.ErrorMessage ?? "Receipt could not be confirmed.",
+            traceId: HttpContext.TraceIdentifier);
+
+    /// <summary>T6c — <c>PUT /transactions/:id/buyer-trade-url</c> (07 §7.6c, T172g).</summary>
+    /// <remarks>
+    /// The buyer replaces the trade link stored at acceptance after Steam
+    /// rejected it. Validation mirrors 07 §7.6 md.2–md.3.
+    /// </remarks>
+    [HttpPut("{id:guid}/buyer-trade-url")]
+    [Authorize(Policy = AuthPolicies.Authenticated)]
+    [RateLimit("user-write")]
+    public async Task<IActionResult> UpdateBuyerTradeUrl(
+        Guid id,
+        [FromBody] UpdateBuyerTradeUrlRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (request is null)
+            return BadRequest(ApiResponse<object>.Fail(
+                TransactionErrorCodes.ValidationError,
+                "Request body is required.",
+                traceId: HttpContext.TraceIdentifier));
+
+        var outcome = await _buyerTradeUrl.UpdateAsync(userId, id, request, cancellationToken);
+
+        return outcome.Status switch
+        {
+            UpdateBuyerTradeUrlStatus.Updated => Ok(outcome.Body),
+
+            UpdateBuyerTradeUrlStatus.NotFound => NotFound(BuyerTradeUrlErrorEnvelope(outcome)),
+
+            UpdateBuyerTradeUrlStatus.NotAParty
+                or UpdateBuyerTradeUrlStatus.MobileAuthenticatorRequired
+                => StatusCode(StatusCodes.Status403Forbidden,
+                    BuyerTradeUrlErrorEnvelope(outcome)),
+
+            UpdateBuyerTradeUrlStatus.InvalidStateTransition
+                => Conflict(BuyerTradeUrlErrorEnvelope(outcome)),
+
+            // 400 like 07 §7.6 for a malformed link; 422 for a well-formed link
+            // that belongs to another Steam account.
+            UpdateBuyerTradeUrlStatus.InvalidTradeUrlFormat
+                => BadRequest(BuyerTradeUrlErrorEnvelope(outcome)),
+            UpdateBuyerTradeUrlStatus.TradeUrlNotOwned
+                => UnprocessableEntity(BuyerTradeUrlErrorEnvelope(outcome)),
+
+            UpdateBuyerTradeUrlStatus.SteamUnavailable
+                => StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    BuyerTradeUrlErrorEnvelope(outcome)),
+
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
+    }
+
+    private ApiResponse<object> BuyerTradeUrlErrorEnvelope(UpdateBuyerTradeUrlOutcome outcome) =>
+        ApiResponse<object>.Fail(
+            outcome.ErrorCode ?? TransactionErrorCodes.ValidationError,
+            outcome.ErrorMessage ?? "The trade link could not be saved.",
             traceId: HttpContext.TraceIdentifier);
 
     /// <summary>T7 — <c>POST /transactions/:id/cancel</c> (07 §7.7).</summary>

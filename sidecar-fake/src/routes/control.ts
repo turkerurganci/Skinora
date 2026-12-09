@@ -3,13 +3,23 @@ import type { Response } from 'express';
 import { logger } from '../logger.js';
 import {
   InventoryControlError,
+  expireProtection,
   getInventory,
   resetSteamState,
+  reverseTrade,
   setInventory,
   setLimitedAccount,
   setTradeHold,
   simulateTrade,
 } from '../inventoryStore.js';
+import {
+  PartnerStateError,
+  markLinkInvalid,
+  markLinkValid,
+  setPartnerUnavailable,
+  setPlatformSessionDown,
+  setRateLimit,
+} from '../partnerState.js';
 import { paymentControlRouter } from './paymentControl.js';
 
 /**
@@ -44,6 +54,16 @@ interface TradeBody {
   fromSteamId?: string;
   toSteamId?: string;
   assetId?: string;
+  /** T172g — receiver's trade protection in days (default 7, 0 = none). */
+  protectionDays?: unknown;
+}
+
+interface ReverseBody {
+  fromSteamId?: string;
+  toSteamId?: string;
+  assetId?: string;
+  newAssetId?: string;
+  sellerContext?: unknown;
 }
 
 interface TradeHoldBody {
@@ -59,7 +79,7 @@ interface LimitedAccountBody {
 
 /** Map a control-surface validation failure onto 400; anything else is a bug. */
 function handleControlError(err: unknown, res: Response): void {
-  if (err instanceof InventoryControlError) {
+  if (err instanceof InventoryControlError || err instanceof PartnerStateError) {
     res.status(400).json({ error: err.message });
     return;
   }
@@ -98,18 +118,148 @@ controlRouter.get('/__e2e/steam/inventory/:steamId', (req, res) => {
 // of the original id stops finding it while the buyer-side class count rises by
 // one — the two halves of the 02 §9.2 delivery evidence. Call it in the other
 // direction to simulate the seller pulling the trade back (T129 reversal).
+//
+// T172g — the receiver's copy is TRADE PROTECTED for `protectionDays` (default
+// 7; 0 = none): it is missing from the public `/api/inventory` and sits in
+// context 16 of `/api/partner-inventory`, as on real Steam since July 2025. A
+// protected item cannot be traded on; pull it back with `/__e2e/steam/reverse`.
 controlRouter.post('/__e2e/steam/trade', (req, res) => {
-  const { fromSteamId = '', toSteamId = '', assetId = '' } = (req.body ?? {}) as TradeBody;
-  const result = simulateTrade(fromSteamId, toSteamId, assetId);
+  const {
+    fromSteamId = '',
+    toSteamId = '',
+    assetId = '',
+    protectionDays,
+  } = (req.body ?? {}) as TradeBody;
+  const result = simulateTrade(fromSteamId, toSteamId, assetId, { protectionDays });
+  if (!result.ok) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  logger.info(
+    {
+      fromSteamId,
+      toSteamId,
+      assetId,
+      newAssetId: result.newAssetId,
+      protectedUntil: result.item.protectedUntil ?? null,
+    },
+    'simulated seller→buyer trade',
+  );
+  res.json({
+    ok: true,
+    fromSteamId,
+    toSteamId,
+    assetId,
+    newAssetId: result.newAssetId,
+    protectedUntil: result.item.protectedUntil ?? null,
+  });
+});
+
+// T172g — the seller reverses the trade: the buyer's PROTECTED copy returns.
+// `newAssetId` keeps an explicit id on the seller's side (e.g. the original
+// ItemAssetId); `sellerContext` 2 (default) or 16 — not measured on Steam.
+controlRouter.post('/__e2e/steam/reverse', (req, res) => {
+  const {
+    fromSteamId = '',
+    toSteamId = '',
+    assetId = '',
+    newAssetId,
+    sellerContext,
+  } = (req.body ?? {}) as ReverseBody;
+  const result = reverseTrade(fromSteamId, toSteamId, assetId, { newAssetId, sellerContext });
   if (!result.ok) {
     res.status(400).json({ error: result.error });
     return;
   }
   logger.info(
     { fromSteamId, toSteamId, assetId, newAssetId: result.newAssetId },
-    'simulated seller→buyer trade',
+    'simulated trade reversal',
   );
-  res.json({ ok: true, fromSteamId, toSteamId, assetId, newAssetId: result.newAssetId });
+  res.json({
+    ok: true,
+    fromSteamId,
+    toSteamId,
+    assetId,
+    newAssetId: result.newAssetId,
+    protectedUntil: result.item.protectedUntil ?? null,
+  });
+});
+
+// T172g — end one item's protection now: context 16 → 2, and it shows up in
+// the public inventory again.
+controlRouter.post('/__e2e/steam/expire-protection', (req, res) => {
+  const { steamId = '', assetId = '' } = (req.body ?? {}) as { steamId?: string; assetId?: string };
+  try {
+    expireProtection(steamId, assetId);
+    res.json({ ok: true, steamId, assetId });
+  } catch (err) {
+    handleControlError(err, res);
+  }
+});
+
+// T172g — the buyer replaced their trade link: partner reads with THIS token
+// answer 422 TRADE_LINK_INVALID; any other token still reads. The token is not
+// logged (contract §1).
+controlRouter.post('/__e2e/steam/link-invalid', (req, res) => {
+  const { steamId = '', token } = (req.body ?? {}) as { steamId?: string; token?: unknown };
+  try {
+    markLinkInvalid(steamId, token);
+    res.json({ ok: true, steamId });
+  } catch (err) {
+    handleControlError(err, res);
+  }
+});
+
+// T172g — undo link-invalid for one token, or for all of the steamId's tokens.
+controlRouter.post('/__e2e/steam/link-valid', (req, res) => {
+  const { steamId = '', token } = (req.body ?? {}) as { steamId?: string; token?: unknown };
+  try {
+    markLinkValid(steamId, token);
+    res.json({ ok: true, steamId });
+  } catch (err) {
+    handleControlError(err, res);
+  }
+});
+
+// T172g — one partner's read fails as a Steam outage (503 STEAM_UNAVAILABLE).
+controlRouter.post('/__e2e/steam/partner-unavailable', (req, res) => {
+  const { steamId = '', unavailable } = (req.body ?? {}) as {
+    steamId?: string;
+    unavailable?: unknown;
+  };
+  if (typeof unavailable !== 'boolean') {
+    res.status(400).json({ error: 'unavailable must be a boolean' });
+    return;
+  }
+  try {
+    setPartnerUnavailable(steamId, unavailable);
+    res.json({ ok: true, steamId, unavailable });
+  } catch (err) {
+    handleControlError(err, res);
+  }
+});
+
+// T172g — every partner read answers 503 RATE_LIMITED for `seconds` (0 clears).
+controlRouter.post('/__e2e/steam/rate-limit', (req, res) => {
+  const { seconds } = (req.body ?? {}) as { seconds?: unknown };
+  try {
+    const until = setRateLimit(seconds);
+    res.json({ ok: true, rateLimitedUntil: until });
+  } catch (err) {
+    handleControlError(err, res);
+  }
+});
+
+// T172g — the platform account's session is down: partner reads answer 503
+// PLATFORM_SESSION_DOWN and /health reports `steam-platform-session: degraded`.
+controlRouter.post('/__e2e/steam/session-down', (req, res) => {
+  const { down } = (req.body ?? {}) as { down?: unknown };
+  if (typeof down !== 'boolean') {
+    res.status(400).json({ error: 'down must be a boolean' });
+    return;
+  }
+  setPlatformSessionDown(down);
+  res.json({ ok: true, down });
 });
 
 // Drive the 08 §2.2 MA / trade-hold probe for one steamId. `active: false`
@@ -139,8 +289,9 @@ controlRouter.post('/__e2e/steam/limited-account', (req, res) => {
   }
 });
 
-// Drop every driven inventory + trade hold + limited flag. Tests call this
-// between scenarios so one scenario's seeded state never leaks into the next.
+// Drop every driven inventory + trade hold + limited flag (T172g: and the
+// partner-read levers). Tests call this between scenarios so one scenario's
+// seeded state never leaks into the next.
 controlRouter.post('/__e2e/steam/reset', (_req, res) => {
   resetSteamState();
   res.json({ ok: true });

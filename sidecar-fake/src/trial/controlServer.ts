@@ -6,6 +6,7 @@ import {
   WRITE_COMMANDS,
   type ControlRequest,
 } from './commands.js';
+import { redactToken } from '../partnerState.js';
 import { exportTrialState, importTrialState, type StateFile } from './trialState.js';
 import type { Journal } from './journal.js';
 import type { TrialMetrics } from './metrics.js';
@@ -26,6 +27,12 @@ import type { TrialLogger } from './trialLogger.js';
  */
 export const CONTROL_PATH = '/control';
 
+/** Args as the journal / log may show them: `token` → `sha256:<12 hex>`. */
+export function redactArgs(args: Record<string, unknown>): Record<string, unknown> {
+  if (typeof args.token !== 'string' || args.token === '') return args;
+  return { ...args, token: redactToken(args.token) };
+}
+
 export interface ControlDeps {
   state: StateFile;
   journal: Journal;
@@ -43,10 +50,13 @@ export function buildControlApp(deps: ControlDeps): Express {
   app.post(CONTROL_PATH, (req, res) => {
     const body = (req.body ?? {}) as ControlRequest;
     const command = typeof body.command === 'string' ? body.command.trim() : '';
-    const args =
+    const rawArgs =
       body.args !== null && typeof body.args === 'object' && !Array.isArray(body.args)
         ? (body.args as Record<string, unknown>)
         : {};
+    // T172g — a trade token (link-invalid / link-valid) runs the command as
+    // given but reaches the journal and the log only as a short hash.
+    const args = redactArgs(rawArgs);
     const note = typeof body.note === 'string' && body.note.trim() !== '' ? body.note.trim() : null;
     const ts = now().toISOString();
 
@@ -67,7 +77,7 @@ export function buildControlApp(deps: ControlDeps): Express {
 
     const snapshot = exportTrialState();
     try {
-      const outcome = executeCommand({ command, args }, now());
+      const outcome = executeCommand({ command, args: rawArgs }, now());
       if (outcome.write) {
         try {
           deps.state.save();

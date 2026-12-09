@@ -29,4 +29,17 @@ public interface ISettlementSettingsProvider
 public sealed record SettlementSettings(
     int SettlementDays,
     int UnreadableEscalationHours,
-    bool ReversalAutoRefundEnabled);
+    bool ReversalAutoRefundEnabled)
+{
+    /// <summary>T172g — minimum gap between the two context-2 sightings.</summary>
+    public int UnprotectedSecondSightingMinutes { get; init; } =
+        SettlementSettingsProvider.DefaultUnprotectedSecondSightingMinutes;
+
+    /// <summary>T172g — re-read cadence of a row in the settlement window.</summary>
+    public int TraceReadIntervalMinutes { get; init; } =
+        SettlementSettingsProvider.DefaultTraceReadIntervalMinutes;
+
+    /// <summary>T172g — context 16 this long after <c>PayoutEligibleAt</c> → admin.</summary>
+    public int ProtectionOverdueHours { get; init; } =
+        SettlementSettingsProvider.DefaultProtectionOverdueHours;
+}
