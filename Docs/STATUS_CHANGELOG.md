@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-09 — T172g ◐ yapım bitti, doğrulama/ölçüm bekliyor (teslim ve mutabakat eşya iziyle; satıcı bekleme ölçümü 7 gün 1 sa 10 dk + r + sweep; (10) 12–13 Ara ölçümü yöneticide; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-08 — T172g ⬚ yeni görev (teslim doğrulaması takas korumasına uyar, ⚠ PARA; teslim doğrulama tasarımı ve 2026-12-08 teklif listesi ölçümlerinden; T173'ten önce).
 
 **Önceki güncelleme:** 2026-12-05 — T172e ✓ Tamamlandı (bildirim teslim satırları kaybolmaz; yeniden doğrulama PASS HEAD `1946c073`, 4 × S4 kapanışta işlendi — `Execute` iş parametresi ve uçuştaki satır yarışı testleri, bozma 9/9) · T172f ✓ Tamamlandı (mutabakat depozit iadelerini sayar, ⚠ PARA; doğrulama PASS HEAD `436ef05c`, düşük notlar D1/D2/D4 T172e kapanışında belgeyle işlendi).
