@@ -136,7 +136,7 @@ Not: B9 ve B10'un ilk koşusu betiğin Windows kabuğunda `;` ayırıcısı yüz
 ## Commit & PR
 
 - Dal: `task/T172g-takas-korumasi-izi` (origin/main `9d078b74` üstüne)
-- PR: <<PR>>
+- PR: #393 (https://github.com/turkerurganci/Skinora/pull/393)
 
 ## Known Limitations / Follow-up
 
