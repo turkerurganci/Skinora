@@ -1031,6 +1031,113 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             body.GetProperty("error").GetProperty("code").GetString());
     }
 
+    // ---------- T172g: the item trace on create / confirm-ready ----------
+
+    [Fact]
+    public async Task Create_Untraceable_Item_Returns_422_ItemNotTraceable()
+    {
+        // Owner decision S2: an item without a usable Item Certificate (case,
+        // sticker, agent…) cannot be listed — delivery under Trade Protection
+        // could not be verified for it.
+        var user = await _factory.CreateUserAsync(u =>
+        {
+            u.MobileAuthenticatorVerified = true;
+            u.WalletAddresses.Add(UserWalletAddress.For(BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidWallet));
+        });
+        _factory.SeedInventoryItem(user.SteamId, "27348562897", "Recoil Case", untraceable: true);
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        var response = await client.PostAsJsonAsync("/api/v1/transactions", new
+        {
+            itemAssetId = "27348562897",
+            stablecoin = "USDT",
+            price = "100.00",
+            paymentTimeoutHours = 24,
+            buyerIdentificationMethod = "STEAM_ID",
+            buyerSteamId = "76561198000000999",
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        Assert.Equal("ITEM_NOT_TRACEABLE", body.GetProperty("error").GetProperty("code").GetString());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().AnyAsync(t => t.ItemAssetId == "27348562897"));
+    }
+
+    [Fact]
+    public async Task ConfirmReady_Happy_Path_Records_The_Trace_Baseline()
+    {
+        var (_, transactionId, client) = await SetUpConfirmReadyAsync();
+
+        var response = await client.PostAsync(
+            $"/api/v1/transactions/{transactionId:D}/confirm-ready", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().SingleAsync(t => t.Id == transactionId);
+        Assert.NotNull(row.BuyerTraceBaselineAt);
+        Assert.NotNull(row.ItemTraceConfirmedAt);
+        Assert.Null(row.BuyerTraceAlreadyHeldAt);
+        var observation = await db.Set<PartnerInventoryObservation>()
+            .AsNoTracking().SingleAsync(o => o.TransactionId == transactionId);
+        Assert.Equal(PartnerInventoryObservationPhase.Baseline, observation.Phase);
+        Assert.Equal("READ", observation.Outcome);
+    }
+
+    [Fact]
+    public async Task ConfirmReady_Buyer_Trade_Link_Invalid_Returns_422_And_Stamps_The_Row()
+    {
+        var (_, transactionId, client) = await SetUpConfirmReadyAsync();
+        _factory.PartnerOutcome = PartnerTraceReadOutcome.InvalidLink;
+        try
+        {
+            var response = await client.PostAsync(
+                $"/api/v1/transactions/{transactionId:D}/confirm-ready", content: null);
+
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            Assert.Equal("BUYER_TRADE_URL_INVALID", body.GetProperty("error").GetProperty("code").GetString());
+
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+                .AsNoTracking().SingleAsync(t => t.Id == transactionId);
+            Assert.Equal(Skinora.Shared.Enums.TransactionStatus.ACCEPTED, row.Status);
+            Assert.NotNull(row.BuyerTradeUrlInvalidSince);
+            Assert.Null(row.BuyerTraceBaselineAt);
+        }
+        finally
+        {
+            _factory.PartnerOutcome = PartnerTraceReadOutcome.Read;
+        }
+    }
+
+    [Fact]
+    public async Task ConfirmReady_Buyer_Partner_Inventory_Unreadable_Returns_503()
+    {
+        // Plan K4: before payment nobody's money is bound — refuse and retry.
+        var (_, transactionId, client) = await SetUpConfirmReadyAsync();
+        _factory.PartnerOutcome = PartnerTraceReadOutcome.Unreadable;
+        try
+        {
+            var response = await client.PostAsync(
+                $"/api/v1/transactions/{transactionId:D}/confirm-ready", content: null);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            Assert.Equal("STEAM_UNAVAILABLE", body.GetProperty("error").GetProperty("code").GetString());
+        }
+        finally
+        {
+            _factory.PartnerOutcome = PartnerTraceReadOutcome.Read;
+        }
+    }
+
     [Fact]
     public async Task ConfirmReady_Seller_Inventory_Private_Returns_422_InventoryPrivate()
     {
@@ -1766,7 +1873,12 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
         /// </summary>
         public bool ForcedNoInventory { get; set; }
 
-        public void Register(string steamId, string assetId, string name)
+        /// <summary>
+        /// T172g — the item carries a synthetic Item Certificate (itemid = asset
+        /// id) unless <paramref name="untraceable"/>, so listing and
+        /// confirm-ready find the trace they require (owner decision S2).
+        /// </summary>
+        public void Register(string steamId, string assetId, string name, bool untraceable = false)
             => _items[(steamId, assetId)] = new InventoryItemSnapshot(
                 AssetId: assetId,
                 ClassId: "test-class",
@@ -1777,7 +1889,33 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
                 Exterior: null,
                 Type: null,
                 InspectLink: null,
-                IsTradeable: true);
+                IsTradeable: true)
+            {
+                AssetProperties = untraceable
+                    ? []
+                    : [new InventoryAssetProperty(
+                        ItemCertificateDecoder.CertificatePropertyId, "Item Certificate", null, null,
+                        Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.ForAsset(assetId))],
+            };
+
+        /// <summary>
+        /// T172g — the buyer's partner-inventory read at confirm-ready. Default:
+        /// read, trace absent (a clean baseline).
+        /// </summary>
+        public PartnerTraceReadOutcome PartnerOutcome { get; set; } = PartnerTraceReadOutcome.Read;
+
+        /// <summary>T172g — copies of the trace already in the buyer's context 16 at baseline.</summary>
+        public int PartnerContext16Matches { get; set; }
+
+        public Task<PartnerTraceReadResult> ReadPartnerTraceAsync(
+            string steamId64, string tradeToken, string traceKey, CancellationToken cancellationToken)
+            => Task.FromResult(PartnerOutcome switch
+            {
+                PartnerTraceReadOutcome.InvalidLink => PartnerTraceReadResult.InvalidLink("TRADE_LINK_INVALID"),
+                PartnerTraceReadOutcome.Unreadable => PartnerTraceReadResult.Unreadable("STEAM_UNAVAILABLE"),
+                _ => PartnerTraceReadResult.Read(
+                    [.. Enumerable.Range(0, PartnerContext16Matches).Select(i => $"16{i}")], []),
+            });
 
         /// <summary>
         /// T123 — forces the buyer-baseline capture to a non-readable outcome
@@ -1887,8 +2025,15 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             _connection.Open();
         }
 
-        public void SeedInventoryItem(string steamId, string assetId, string name)
-            => _inventory.Register(steamId, assetId, name);
+        public void SeedInventoryItem(string steamId, string assetId, string name, bool untraceable = false)
+            => _inventory.Register(steamId, assetId, name, untraceable);
+
+        /// <summary>T172g — the buyer's partner-inventory outcome at confirm-ready (tests reset it in finally).</summary>
+        public PartnerTraceReadOutcome PartnerOutcome
+        {
+            get => _inventory.PartnerOutcome;
+            set => _inventory.PartnerOutcome = value;
+        }
 
         /// <summary>
         /// T121 — forces the seller's inventory read to a non-readable 08 §2.3
@@ -2016,6 +2161,12 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
                         ? DateTime.UtcNow.AddMinutes(-5)
                         : null,
                 ItemAssetId = itemAssetId ?? Guid.NewGuid().ToString("N")[..12],
+                // T172g — a listing records the trace of the asset it listed
+                // (the same synthetic certificate SeedInventoryItem registers);
+                // confirm-ready refuses a row without one (owner decision S2).
+                ItemTraceKey = itemAssetId is not null && ulong.TryParse(itemAssetId, out _)
+                    ? Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.TraceKeyFor()
+                    : null,
                 ItemClassId = "abc-class",
                 ItemName = "AK-47 | Redline",
                 StablecoinType = Skinora.Shared.Enums.StablecoinType.USDT,
@@ -2128,6 +2279,10 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             // T147 — option rows FK to Transaction (NO ACTION) and are
             // append-only, so they go through ExecuteDelete too.
             db.Set<TransactionNetworkOption>().ExecuteDelete();
+            // T172g — partner-inventory observations FK to Transaction and
+            // are append-only: the confirm-ready baseline writes one, and a
+            // leftover row fails the next Reset() for the whole class.
+            db.Set<PartnerInventoryObservation>().ExecuteDelete();
             db.Set<OutboxMessage>().RemoveRange(db.Set<OutboxMessage>());
             db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
                 .RemoveRange(db.Set<Skinora.Transactions.Domain.Entities.Transaction>());

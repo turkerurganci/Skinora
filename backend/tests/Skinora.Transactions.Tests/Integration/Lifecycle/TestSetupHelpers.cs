@@ -99,8 +99,149 @@ internal sealed class FakeSteamInventoryReader : ISteamInventoryReader
     /// </summary>
     public Func<Task>? OnItemRead { get; set; }
 
-    public void Register(string steamId, InventoryItemSnapshot item)
-        => _items[(steamId, item.AssetId)] = item;
+    /// <summary>
+    /// Register <paramref name="item"/> in <paramref name="steamId"/>'s public
+    /// inventory. T172g — an item registered WITHOUT asset properties gets a
+    /// synthetic Item Certificate (itemid = asset id, look derived from the
+    /// asset id — <see cref="DefaultTraceKeyFor"/>), the way every CS2 weapon
+    /// skin carries one; pass <paramref name="untraceable"/> for an item type
+    /// without one (case, sticker, agent…). Items registered with explicit
+    /// properties are stored as given.
+    /// </summary>
+    public void Register(string steamId, InventoryItemSnapshot item, bool untraceable = false)
+    {
+        if (!untraceable && item.AssetProperties.Count == 0 && ulong.TryParse(item.AssetId, out _))
+        {
+            item = item with { AssetProperties = [CertificateProperty(DefaultCertificateFor(item.AssetId))] };
+        }
+        _items[(steamId, item.AssetId)] = item;
+    }
+
+    // ================= T172g — item trace =================
+
+    /// <summary>The Item Certificate property (propertyid 6) carrying <paramref name="hex"/>.</summary>
+    public static InventoryAssetProperty CertificateProperty(string hex) =>
+        new(Skinora.Shared.Steam.ItemCertificateDecoder.CertificatePropertyId, "Item Certificate",
+            IntValue: null, FloatValue: null, StringValue: hex);
+
+    /// <summary>The synthetic certificate <see cref="Register"/> attaches to <paramref name="assetId"/>.</summary>
+    public static string DefaultCertificateFor(string assetId)
+    {
+        var (seed, wear) = Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.LookOf(assetId);
+        return Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.ForAsset(assetId, seed, wear);
+    }
+
+    /// <summary>
+    /// The trace key of the item <see cref="Register"/> stored under
+    /// <paramref name="assetId"/> — i.e. the <c>Transaction.ItemTraceKey</c> a
+    /// listing of that asset records. Stays the same when the item later shows
+    /// up under a different asset id (a trade rotates it).
+    /// </summary>
+    public static string DefaultTraceKeyFor(string assetId)
+    {
+        var (seed, wear) = Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.LookOf(assetId);
+        return Skinora.Shared.Tests.TestSupport.ItemCertificateBuilder.TraceKeyFor(seed, wear);
+    }
+
+    private readonly Dictionary<string, Dictionary<string, (int Context16, int Context2)>> _partnerTraces = [];
+    private readonly Dictionary<string, PartnerTraceReadResult> _forcedPartner = [];
+
+    /// <summary>
+    /// Every partner-inventory read, oldest first: (steamId, token, traceKey).
+    /// </summary>
+    public List<(string SteamId, string Token, string TraceKey)> PartnerReads { get; } = [];
+
+    /// <summary>Every public-inventory trace search, oldest first: (steamId, traceKey).</summary>
+    public List<(string SteamId, string TraceKey)> PublicTraceSearches { get; } = [];
+
+    /// <summary>
+    /// Forces every partner-inventory read (any account) to this outcome.
+    /// Per-account forcing (<see cref="ForcePartnerOutcome"/>) wins over it.
+    /// </summary>
+    public PartnerTraceReadOutcome? ForcedPartnerOutcome { get; set; }
+
+    /// <summary>
+    /// Place <paramref name="traceKey"/> in <paramref name="steamId"/>'s
+    /// partner inventory: <paramref name="context16"/> copies trade-protected,
+    /// <paramref name="context2"/> ordinary. (0, 0) removes it. Asset ids are
+    /// synthetic and stable per (account, trace, context, index).
+    /// </summary>
+    public void SetPartnerTrace(string steamId, string traceKey, int context16 = 0, int context2 = 0)
+    {
+        if (!_partnerTraces.TryGetValue(steamId, out var traces))
+            _partnerTraces[steamId] = traces = [];
+        if (context16 == 0 && context2 == 0) traces.Remove(traceKey);
+        else traces[traceKey] = (context16, context2);
+    }
+
+    /// <summary>Remove every trace from every partner inventory.</summary>
+    public void ClearPartnerTraces() => _partnerTraces.Clear();
+
+    /// <summary>Force <paramref name="steamId"/>'s partner-inventory reads to InvalidLink / Unreadable; null clears.</summary>
+    public void ForcePartnerOutcome(string steamId, PartnerTraceReadOutcome? outcome)
+    {
+        if (outcome is null) _forcedPartner.Remove(steamId);
+        else _forcedPartner[steamId] = Forced(outcome.Value);
+    }
+
+    private static PartnerTraceReadResult Forced(PartnerTraceReadOutcome outcome) => outcome switch
+    {
+        PartnerTraceReadOutcome.InvalidLink => PartnerTraceReadResult.InvalidLink("TRADE_LINK_INVALID"),
+        PartnerTraceReadOutcome.Unreadable => PartnerTraceReadResult.Unreadable("STEAM_UNAVAILABLE"),
+        _ => PartnerTraceReadResult.Read([], []),
+    };
+
+    public Task<PartnerTraceReadResult> ReadPartnerTraceAsync(
+        string steamId64,
+        string tradeToken,
+        string traceKey,
+        CancellationToken cancellationToken)
+    {
+        PartnerReads.Add((steamId64, tradeToken, traceKey));
+
+        if (_forcedPartner.TryGetValue(steamId64, out var forced)
+            && forced.Outcome != PartnerTraceReadOutcome.Read)
+            return Task.FromResult(forced);
+        if (ForcedPartnerOutcome is { } global && global != PartnerTraceReadOutcome.Read)
+            return Task.FromResult(Forced(global));
+
+        var (c16, c2) = _partnerTraces.TryGetValue(steamId64, out var traces)
+            && traces.TryGetValue(traceKey, out var counts)
+                ? counts
+                : (0, 0);
+        return Task.FromResult(PartnerTraceReadResult.Read(
+            SyntheticAssetIds(steamId64, 16, c16), SyntheticAssetIds(steamId64, 2, c2)));
+    }
+
+    /// <summary>
+    /// The anonymous public-inventory search (seller side of the settlement
+    /// reversal signature): registered items of <paramref name="steamId64"/>
+    /// whose certificate traces to <paramref name="traceKey"/>, plus any
+    /// context-2 copies placed with <see cref="SetPartnerTrace"/>.
+    /// </summary>
+    public Task<PartnerTraceReadResult> FindTraceInPublicInventoryAsync(
+        string steamId64,
+        string traceKey,
+        CancellationToken cancellationToken)
+    {
+        PublicTraceSearches.Add((steamId64, traceKey));
+
+        if (ForcedVisibility is InventoryVisibility.Private or InventoryVisibility.Unavailable)
+            return Task.FromResult(PartnerTraceReadResult.Unreadable(ForcedVisibility.ToString()));
+
+        var registered = _items
+            .Where(kv => kv.Key.steamId == steamId64)
+            .Where(kv => string.Equals(InventoryItemTrace.Of(kv.Value).Key, traceKey, StringComparison.Ordinal))
+            .Select(kv => kv.Value.AssetId);
+        var placed = _partnerTraces.TryGetValue(steamId64, out var traces)
+            && traces.TryGetValue(traceKey, out var counts)
+                ? SyntheticAssetIds(steamId64, 2, counts.Context2)
+                : [];
+        return Task.FromResult(PartnerTraceReadResult.Read([], [.. registered, .. placed]));
+    }
+
+    private static List<string> SyntheticAssetIds(string steamId, int context, int count) =>
+        [.. Enumerable.Range(0, count).Select(i => $"9{context:D2}{i:D2}{(steamId.Length >= 5 ? steamId[^5..] : steamId)}")];
 
     public async Task<InventoryLookupResult> GetItemAsync(
         string steamId64,

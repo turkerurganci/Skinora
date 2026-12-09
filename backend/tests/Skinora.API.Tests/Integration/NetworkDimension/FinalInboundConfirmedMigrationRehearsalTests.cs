@@ -57,6 +57,20 @@ public class FinalInboundConfirmedMigrationRehearsalTests : IntegrationTestBase
         Guid BeforeCancel, Guid OpenTransaction, Guid WrongToken, DateTime WrongTokenCreatedAt,
         Guid InFlightRefund, Guid NoHash);
 
+    /// <summary>
+    /// Seeds through the CURRENT model, so it runs on the full schema: a later
+    /// migration that adds a Transactions column (T172g) would otherwise break the
+    /// insert below the T172f level. The rows then go down with the schema to just
+    /// before T172f (its Down and every later Down leave these rows' data alone)
+    /// and the correction runs on them on the way up.
+    /// </summary>
+    private async Task<Seeded> SeedBeforeT172fAsync()
+    {
+        var seeded = await SeedAsync();
+        await MigrateToAsync(MigrationBeforeT172f());
+        return seeded;
+    }
+
     private async Task<Seeded> SeedAsync()
     {
         await using var ctx = CreateContext();
@@ -147,8 +161,7 @@ public class FinalInboundConfirmedMigrationRehearsalTests : IntegrationTestBase
     [Fact]
     public async Task RollingForward_ConfirmsOnlyTheFinalInboundRows_AndSatisfiesTheChecks()
     {
-        await MigrateToAsync(MigrationBeforeT172f());
-        var s = await SeedAsync();
+        var s = await SeedBeforeT172fAsync();
 
         await MigrateToAsync(null);
 
@@ -167,8 +180,7 @@ public class FinalInboundConfirmedMigrationRehearsalTests : IntegrationTestBase
     [Fact]
     public async Task RunningTheCorrectionAgain_ChangesNothing_AndDownKeepsTheCorrectedRows()
     {
-        await MigrateToAsync(MigrationBeforeT172f());
-        var s = await SeedAsync();
+        var s = await SeedBeforeT172fAsync();
         await MigrateToAsync(null);
         var afterFirst = await RowStateAsync(s.TronLate);
 

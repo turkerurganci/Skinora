@@ -489,15 +489,109 @@ public class DeliveryPollingJobTests : IntegrationTestBase
         Assert.Null((await ReloadAsync(second.Id)).DeliveryPolledAt);
     }
 
+    // ================= T172g — trace route =================
+
+    private static readonly string TraceKey = FakeSteamInventoryReader.DefaultTraceKeyFor(ItemAssetId);
+
+    private async Task<Transaction> CreateAwaitingTraceDeliveryAsync(bool withClassBaseline = false)
+    {
+        var transaction = await CreateAwaitingDeliveryAsync(withBaseline: withClassBaseline);
+        var row = await Context.Set<Transaction>().FirstAsync(t => t.Id == transaction.Id);
+        row.ItemTraceKey = TraceKey;
+        row.ItemTraceConfirmedAt = _clock.GetUtcNow().UtcDateTime.AddHours(-2);
+        row.BuyerTraceBaselineAt = _clock.GetUtcNow().UtcDateTime.AddHours(-2);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+        return row;
+    }
+
+    [Fact]
+    public async Task Trace_A_Row_With_Only_The_Trace_Baseline_Is_Polled_And_Delivers_With_The_Gate_Closed()
+    {
+        // No class baseline (the buyer's public inventory was hidden at
+        // confirm-ready) — the trace baseline alone puts the row in scope, and
+        // the trace route is outside the launch gate (owner decision 2026-12-08).
+        var transaction = await CreateAwaitingTraceDeliveryAsync();
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var summary = await BuildSut(withTrace: true).ExecuteAsync();
+
+        Assert.Equal(new DeliveryPollingRunSummary(1, 1, 0), summary);
+        var persisted = await ReloadAsync(transaction.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, persisted.Status);
+        Assert.Equal(DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN, persisted.DeliveryEvidence);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.DeliveryVerifiedAt);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.BuyerTraceFirstSeenAt);
+        Assert.Equal(16, persisted.BuyerTraceFirstSeenContext);
+        Assert.Equal(
+            _clock.GetUtcNow().UtcDateTime.AddDays(SettlementSettingsProvider.DefaultSettlementDays),
+            persisted.PayoutEligibleAt);
+        // Delivered is not paid: settlement has not looked yet.
+        Assert.Null(persisted.SettlementVerifiedAt);
+        // The buyer is not asked to confirm what the platform concluded.
+        Assert.DoesNotContain(_outbox.Published, e => e is DeliveryDetectedEvent);
+        Assert.Equal(1, await Context.Set<PartnerInventoryObservation>().AsNoTracking()
+            .CountAsync(o => o.TransactionId == transaction.Id));
+    }
+
+    [Fact]
+    public async Task Trace_Seller_Still_Holding_Costs_No_Partner_Read()
+    {
+        await CreateAwaitingTraceDeliveryAsync();
+        RegisterSellerStillHoldsItem();
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var summary = await BuildSut(withTrace: true).ExecuteAsync();
+
+        Assert.Equal(new DeliveryPollingRunSummary(1, 0, 0), summary);
+        Assert.Empty(_inventory.PartnerReads);
+    }
+
+    [Fact]
+    public async Task Trace_Gone_From_The_Seller_Not_Yet_At_The_Buyer_Writes_No_Evidence()
+    {
+        var transaction = await CreateAwaitingTraceDeliveryAsync();
+
+        var summary = await BuildSut(withTrace: true).ExecuteAsync();
+
+        Assert.Equal(new DeliveryPollingRunSummary(1, 0, 0), summary);
+        var persisted = await ReloadAsync(transaction.Id);
+        Assert.Equal(DeliveryEvidence.NONE, persisted.DeliveryEvidence);
+        Assert.Null(persisted.BuyerTraceFirstSeenAt);
+        // The read itself is on file (06 §3.5c).
+        var observation = await Context.Set<PartnerInventoryObservation>().AsNoTracking()
+            .SingleAsync(o => o.TransactionId == transaction.Id);
+        Assert.Equal("READ", observation.Outcome);
+        Assert.Equal(0, observation.Context16MatchCount);
+    }
+
+    [Fact]
+    public async Task Trace_Already_Held_Is_Never_Delivered_By_The_Poll()
+    {
+        var transaction = await CreateAwaitingTraceDeliveryAsync();
+        var row = await Context.Set<Transaction>().FirstAsync(t => t.Id == transaction.Id);
+        row.BuyerTraceAlreadyHeldAt = row.BuyerTraceBaselineAt;
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+
+        var summary = await BuildSut(withTrace: true).ExecuteAsync();
+
+        Assert.Equal(0, summary.Delivered);
+        Assert.Equal(TransactionStatus.PAYMENT_RECEIVED, (await ReloadAsync(transaction.Id)).Status);
+    }
+
     // ================= Helpers =================
 
-    private DeliveryPollingJob BuildSut(DeliveryPollingOptions? options = null) =>
+    private DeliveryPollingJob BuildSut(DeliveryPollingOptions? options = null, bool withTrace = false) =>
         new(Context,
             _inventory,
             // The real engine: the poll's whole argument is about which of its
             // verdicts it acts on.
             new DeliveryVerificationService(
-                Context, _inventory, NullLogger<DeliveryVerificationService>.Instance, _clock),
+                Context, _inventory, NullLogger<DeliveryVerificationService>.Instance, _clock,
+                withTrace ? new Skinora.Users.Application.Settings.TradeUrlParser() : null,
+                withTrace ? _outbox : null),
             new SettlementSettingsProvider(Context),
             _outbox,
             Options.Create(options ?? new DeliveryPollingOptions()),
