@@ -1,4 +1,5 @@
 import type { PlatformCookies } from './PlatformSession.js';
+import { tradeOfferPageReferer } from './tradeOfferReferer.js';
 
 /**
  * T172g — the ONLY HTTP client that carries the platform account's session
@@ -13,8 +14,20 @@ import type { PlatformCookies } from './PlatformSession.js';
  * endpoint, `/tradeoffer/<id>/cancel`, another host — is a
  * programming error and throws {@link PlatformRequestNotAllowedError}; it is
  * never sent. The trade offer page itself (`/tradeoffer/new/`) is NOT on the
- * list: the 2026-12-08 measurement C read the endpoint directly, without a page
- * load or Referer (contract §3).
+ * list and is never loaded.
+ * </para>
+ *
+ * <para>
+ * T172h — every partnerinventory request carries the trade offer page as its
+ * `Referer` (`tradeOfferReferer.ts`; measured 2026-12-09: without it Steam
+ * answers 401 "missing required parameter"; the 2026-12-08 browser
+ * measurements had it because they ran from the page). The Referer is derived
+ * HERE, from the partner and token of the very URL being sent, so it cannot
+ * drift from the query, every page and every repeat carries it, and no caller
+ * can name another page. A partnerinventory URL without a valid partner or
+ * token is refused before sending (that request would come back 401 and be
+ * counted as a lost session). The Referer goes to steamcommunity.com only (the
+ * origin is pinned) and is never logged.
  * </para>
  *
  * <para>
@@ -39,13 +52,48 @@ export const PLATFORM_REQUEST_ALLOWLIST: readonly AllowedPlatformRequest[] = Obj
 ]);
 
 export class PlatformRequestNotAllowedError extends Error {
-  constructor(method: string, path: string) {
-    super(
-      `Platform session request refused: ${method} ${path} is not on the read-only allowlist ` +
-        `(the platform account only reads partner inventories — 08 §2.4).`,
-    );
+  constructor(
+    method: string,
+    path: string,
+    reason = 'is not on the read-only allowlist ' +
+      '(the platform account only reads partner inventories — 08 §2.4)',
+  ) {
+    super(`Platform session request refused: ${method} ${path} ${reason}.`);
     this.name = 'PlatformRequestNotAllowedError';
   }
+}
+
+const PARTNER_INVENTORY_PATH = '/tradeoffer/new/partnerinventory/';
+
+/**
+ * The headers of one allowed request. A partnerinventory request gets the
+ * trade offer page Referer or is refused (T172h).
+ */
+function requestHeaders(
+  method: string,
+  url: URL,
+  cookies: PlatformCookies,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json, text/javascript, */*; q=0.01',
+    Cookie: `sessionid=${cookies.sessionId}; steamLoginSecure=${cookies.steamLoginSecure}`,
+  };
+  if (url.pathname === PARTNER_INVENTORY_PATH) {
+    const referer = tradeOfferPageReferer(
+      url.searchParams.get('partner'),
+      url.searchParams.get('token'),
+    );
+    if (referer === null) {
+      // The query is not echoed: it carries the trade token.
+      throw new PlatformRequestNotAllowedError(
+        method,
+        `${url.origin}${url.pathname}`,
+        'has no valid partner SteamID64 and trade token to build the trade offer page Referer from',
+      );
+    }
+    headers.Referer = referer;
+  }
+  return headers;
 }
 
 /** Throws unless `method url` is on the allowlist; returns the parsed URL. */
@@ -105,6 +153,7 @@ export class PlatformHttpClient {
     cookies: PlatformCookies,
   ): Promise<PlatformHttpResponse> {
     const parsed = assertPlatformRequestAllowed(method, url, this.allowlist);
+    const headers = requestHeaders(method, parsed, cookies);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -113,10 +162,7 @@ export class PlatformHttpClient {
         // A login redirect is a session-less answer, not something to follow.
         redirect: 'manual',
         signal: controller.signal,
-        headers: {
-          Accept: 'application/json, text/javascript, */*; q=0.01',
-          Cookie: `sessionid=${cookies.sessionId}; steamLoginSecure=${cookies.steamLoginSecure}`,
-        },
+        headers,
       });
       return {
         status: response.status,

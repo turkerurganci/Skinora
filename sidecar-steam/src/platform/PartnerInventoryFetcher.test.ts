@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../logger.js';
 import { PlatformRateLimitedError } from './PlatformAccountQueue.js';
 import type { PlatformHttpResponse } from './PlatformHttpClient.js';
-import { PlatformRequestNotAllowedError } from './PlatformHttpClient.js';
+import { PlatformHttpClient, PlatformRequestNotAllowedError } from './PlatformHttpClient.js';
 import {
   INVALID_LINK_MARKER,
   MAX_PARTNER_PAGES,
@@ -416,6 +416,26 @@ describe('PartnerInventoryFetcher (T172g)', () => {
     );
   });
 
+  it('T172h: the measured Referer-less 401 body is read as a lost session (refresh, one repeat, rejected set)', async () => {
+    // 2026-12-09: Steam gives this same answer to a session-less request and to
+    // a request without the trade offer page Referer.
+    const measured401: PlatformHttpResponse = {
+      status: 401,
+      location: null,
+      contentType: 'application/json; charset=utf-8',
+      body: '{"success":false,"error":"missing required parameter"}',
+    };
+    const t = setup(() => measured401);
+    expect(await t.fetcher.read(BUYER, TOKEN)).toEqual({
+      result: 'UNREADABLE',
+      code: 'PLATFORM_SESSION_DOWN',
+      error: 'Steam answered as if the platform account were not logged in.',
+    });
+    expect(t.session.refreshAfterRejection).toHaveBeenCalledTimes(1);
+    expect(t.session.recordRejectedAfterRefresh).toHaveBeenCalledTimes(1);
+    expect(t.calls).toHaveLength(2);
+  });
+
   it('logs partner, contexts, result and duration — never the token or a cookie', async () => {
     const t = setup(byContext(json(MEASURED_CONTEXT_16), json(MEASURED_CONTEXT_2)));
     await t.fetcher.read(BUYER, TOKEN);
@@ -427,5 +447,82 @@ describe('PartnerInventoryFetcher (T172g)', () => {
     expect(text).not.toContain(TOKEN);
     expect(text).not.toContain(COOKIES.sessionId);
     expect(text).not.toContain(COOKIES.steamLoginSecure);
+  });
+});
+
+/**
+ * T172h — acceptance criteria (1) and (5): the REAL PlatformHttpClient under the
+ * fetcher (only fetch is a fake). Every request Steam would see — both
+ * contexts, every page, the repeat after a refresh — carries the trade offer
+ * page Referer of the buyer being read; the page itself is never requested.
+ */
+describe('PartnerInventoryFetcher + PlatformHttpClient — Referer on every request (T172h)', () => {
+  const REFERER = `https://steamcommunity.com/tradeoffer/new/?partner=1093007682&token=${TOKEN}`;
+
+  function wire(answer: (url: URL, call: number) => PlatformHttpResponse) {
+    const sent: { url: URL; headers: Record<string, string> }[] = [];
+    const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      sent.push({ url, headers: init?.headers as Record<string, string> });
+      const a = answer(url, sent.length);
+      return new Response(a.body, {
+        status: a.status,
+        headers: a.contentType === '' ? {} : { 'content-type': a.contentType },
+      });
+    });
+    const session = {
+      state: 'up' as const,
+      cookies: () => COOKIES,
+      refreshAfterRejection: vi.fn(async () => true),
+      recordRejectedAfterRefresh: vi.fn(),
+      recordPageAccepted: vi.fn(),
+    };
+    const fetcher = new PartnerInventoryFetcher({
+      session,
+      queue: { run: (fn) => fn(), recordRateLimited: () => {}, recordAccepted: () => {} },
+      http: new PlatformHttpClient({ fetchImpl: fetchImpl as unknown as typeof fetch }),
+      log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger,
+    });
+    return { fetcher, sent, session };
+  }
+
+  it('paged context 16, a 401 on page 2 + refresh + repeat, then context 2: all four requests carry the Referer', async () => {
+    const t = wire((url, call) => {
+      if (url.searchParams.get('contextid') === '2') return json(MEASURED_CONTEXT_2);
+      if (call === 1) {
+        return json({ success: true, rgInventory: { '1': {} }, more: true, more_start: 1 });
+      }
+      if (call === 2) return json({ success: false, error: 'missing required parameter' }, 401);
+      return json({ success: true, rgInventory: { '2': {} }, more: false });
+    });
+    const out = await t.fetcher.read(BUYER, TOKEN);
+    expect(out.result === 'READ' && out.contexts[0].assets.map((a) => a.assetId)).toEqual([
+      '1',
+      '2',
+    ]);
+    expect(t.session.refreshAfterRejection).toHaveBeenCalledTimes(1);
+    expect(
+      t.sent.map((s) => [s.url.searchParams.get('contextid'), s.url.searchParams.get('start')]),
+    ).toEqual([
+      ['16', null],
+      ['16', '1'],
+      ['16', '1'],
+      ['2', null],
+    ]);
+    for (const s of t.sent) {
+      expect(s.headers.Referer).toBe(REFERER);
+      expect(`${s.url.origin}${s.url.pathname}`).toBe(
+        'https://steamcommunity.com/tradeoffer/new/partnerinventory/',
+      );
+    }
+  });
+
+  it('the Referer names the buyer being read, not a previous one', async () => {
+    const t = wire(() => json(MEASURED_CONTEXT_2));
+    await t.fetcher.read('76561197960265729', 'Zz9');
+    expect(t.sent.map((s) => s.headers.Referer)).toEqual([
+      'https://steamcommunity.com/tradeoffer/new/?partner=1&token=Zz9',
+      'https://steamcommunity.com/tradeoffer/new/?partner=1&token=Zz9',
+    ]);
   });
 });

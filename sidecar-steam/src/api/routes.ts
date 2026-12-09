@@ -13,6 +13,7 @@ import type {
   PartnerInventoryReader,
   PartnerInventoryResult,
 } from '../platform/PartnerInventoryFetcher.js';
+import { steamId64ToAccountId } from '../platform/tradeOfferReferer.js';
 
 /** SteamID64 is a 17-digit decimal — looser regex catches obvious garbage early. */
 const STEAM_ID64_REGEX = /^7656119[0-9]{10}$/;
@@ -109,7 +110,9 @@ export function buildRouter(deps: RouterDeps): Router {
 function partnerInventoryGetHandler(reader?: PartnerInventoryReader) {
   return async (req: Request, res: Response): Promise<void> => {
     const steamId = resolveSteamIdParam(req.params.steamId);
-    if (!steamId) {
+    // T172h — the trade offer page Referer names the 32-bit account id; an id
+    // outside the individual-account range has none (the client would refuse).
+    if (!steamId || steamId64ToAccountId(steamId) === null) {
       res.status(400).json({ error: 'steamId must be a valid SteamID64' });
       return;
     }

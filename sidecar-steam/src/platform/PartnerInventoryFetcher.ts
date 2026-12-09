@@ -12,7 +12,9 @@ import type { PlatformCookies } from './PlatformSession.js';
  * — context 16 (trade-protected, invisible in the public inventory) then
  * context 2. Only GET; no offer is created or sent (PlatformHttpClient's
  * allowlist). Every page goes through the platform queue. No cache: every read
- * is fresh.
+ * is fresh. Every request — each page and the repeat after a refresh — carries
+ * the trade offer page as `Referer`; PlatformHttpClient derives it from this
+ * URL's `partner` and `token` (T172h, `tradeOfferReferer.ts`).
  * </para>
  *
  * <para><b>Outcomes</b> (the backend reads `result` and the HTTP code together):</para>
@@ -352,9 +354,20 @@ function successfulPage(response: PlatformHttpResponse): PartnerPageBody | null 
 }
 
 /**
- * Login redirect, 401/403, or HTML where JSON was asked for. The exact
- * session-less shape is NOT measured (plan §10 item 5); these are the shapes a
- * logged-out steamcommunity.com answer can take, all read the same way.
+ * Login redirect, 401/403, or HTML where JSON was asked for — these are the
+ * shapes a logged-out steamcommunity.com answer can take, all read the same way.
+ *
+ * <para>
+ * T172h — why a 401 still means "no session": measured 2026-12-09, Steam
+ * answers a session-less request AND a request without the trade offer page
+ * Referer with the same 401 `{"success":false,"error":"missing required
+ * parameter"}` — the answer alone cannot tell them apart. The Referer is sent
+ * on EVERY request (PlatformHttpClient refuses to send a partnerinventory
+ * request it cannot build one for), so the "missing Referer" cause is ruled
+ * out in code and a 401 is read as a lost session (refresh + one repeat, then
+ * a rejected cookie set). The redirect / 403 / HTML shapes are still not
+ * measured (plan §10 item 5).
+ * </para>
  */
 function isSessionless(response: PlatformHttpResponse): boolean {
   if (response.status === 401 || response.status === 403) return true;
