@@ -1965,7 +1965,7 @@ namespace Skinora.Shared.Persistence.Migrations
                             Category = "Settlement",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             DataType = "int",
-                            Description = "Eşya PayoutEligibleAt'ten bu kadar saat sonra hâlâ alıcının korumalı bağlamındaysa (16) mutabakat admin'e eskale edilir (SETTLEMENT_PROTECTION_OVERDUE, T172g) — koruma Steam'in 7 gününden uzun sürmüş demektir. Ödeme parkta kalır.",
+                            Description = "Mutabakat PayoutEligibleAt'ten bu kadar saat sonra hâlâ doğrulanmadıysa admin'e bir kez eskale edilir (SETTLEMENT_PROTECTION_OVERDUE, T172g) — nedeni ne olursa olsun: eşya hâlâ korumalı bağlamda (16), iki görüş tamamlanmadı ya da anormal ve temiz okumalar dönüşümlü. Ödeme parkta kalır; okunamama eşiği ayrıdır.",
                             IsConfigured = true,
                             Key = "settlement.protection_overdue_hours",
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },

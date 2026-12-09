@@ -33,12 +33,10 @@ namespace Skinora.Transactions.Application.Settlement;
 public static class SettlementTraceDecision
 {
     public static SettlementTraceStep Decide(
-        DateTime payoutEligibleAt,
         DateTime? unprotectedFirstSeenAt,
         PartnerTraceReadResult read,
         DateTime nowUtc,
-        int secondSightingMinutes,
-        int protectionOverdueHours)
+        int secondSightingMinutes)
     {
         ArgumentNullException.ThrowIfNull(read);
 
@@ -51,14 +49,10 @@ public static class SettlementTraceDecision
                 $"Alıcıda aynı izli {read.TotalMatches} eşya var (bağlam 16: {read.Context16Matches.Count}, "
                 + $"bağlam 2: {read.Context2Matches.Count}) — hangisinin bu işlemin eşyası olduğu ayırt edilemez.");
 
+        // Still protected → wait. How long a wait may last is CapOverdue's
+        // question, asked of every waiting step alike (validation round 2, S1).
         if (read.Context16Matches.Count == 1)
         {
-            var overdueAt = payoutEligibleAt + TimeSpan.FromHours(protectionOverdueHours);
-            if (nowUtc > overdueAt)
-                return new(SettlementTraceStepKind.ProtectionOverdue, null,
-                    $"Eşya pencere başlangıcından {protectionOverdueHours} saat sonra hâlâ alıcının "
-                    + "korumalı bağlamında (16) — koruma beklenenden uzun sürdü.");
-
             return new(
                 unprotectedFirstSeenAt is null
                     ? SettlementTraceStepKind.WaitProtected
@@ -168,6 +162,70 @@ public static class SettlementTraceDecision
 
         return new(raw, null);
     }
+
+    /// <summary>
+    /// True for the steps that only wait: the item is with the buyer (or one
+    /// anomalous read is not yet confirmed) and a later read is expected to
+    /// settle it.
+    /// </summary>
+    public static bool IsWaiting(SettlementTraceStepKind kind) =>
+        kind is SettlementTraceStepKind.WaitProtected
+            or SettlementTraceStepKind.WaitProtectedAgain
+            or SettlementTraceStepKind.WaitFirstUnprotected
+            or SettlementTraceStepKind.WaitSecondSighting
+            or SettlementTraceStepKind.AnomalyUnconfirmed;
+
+    /// <summary>
+    /// The ceiling on waiting (T172g validation round 2, S1): once
+    /// <c>PayoutEligibleAt + settlement.protection_overdue_hours</c> has passed
+    /// and the settlement is still not verified, a waiting step becomes
+    /// <see cref="SettlementTraceStepKind.ProtectionOverdue"/> — whatever the
+    /// wait was for: the item still in context 16, a second context-2 sighting
+    /// not yet due, or anomalous and clean reads alternating so that neither
+    /// the two-sighting count nor the two-anomalies-in-a-row count ever
+    /// completes. Without it the last case waited forever, silently.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>It never moves money.</b> Only waiting steps are touched: a verified
+    /// step, an escalating one and an unreadable round pass through unchanged
+    /// (unreadable rounds have their own threshold,
+    /// <c>settlement.unreadable_escalation_hours</c>). The escalation parks the
+    /// payout like every other; the stamps are carried, so a later round can
+    /// still verify on two clean context-2 sightings.
+    /// </para>
+    /// <para>
+    /// <b>Once.</b> The job's escalation is idempotent on
+    /// <c>SettlementEscalatedAt</c>; this function only names the step.
+    /// </para>
+    /// </remarks>
+    public static SettlementTraceStep CapOverdue(
+        SettlementTraceStep step,
+        DateTime payoutEligibleAt,
+        DateTime nowUtc,
+        int protectionOverdueHours)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        if (!IsWaiting(step.Kind)) return step;
+        if (nowUtc <= payoutEligibleAt + TimeSpan.FromHours(protectionOverdueHours)) return step;
+
+        var cause = step.Kind switch
+        {
+            SettlementTraceStepKind.WaitProtected or SettlementTraceStepKind.WaitProtectedAgain =>
+                "eşya hâlâ alıcının korumalı bağlamında (16) — koruma beklenenden uzun sürdü",
+            SettlementTraceStepKind.AnomalyUnconfirmed =>
+                "son okuma anormal (teyitsiz) — anormal ve temiz okumalar dönüşümlü geliyor olabilir",
+            _ => "eşya bağlam 2'de, ama 60 dk arayla iki temiz görüş tamamlanamadı "
+                + "(araya anormal okuma girmiş olabilir)",
+        };
+
+        return new(
+            SettlementTraceStepKind.ProtectionOverdue,
+            step.UnprotectedFirstSeenAt,
+            $"Mutabakat pencere başlangıcından {protectionOverdueHours} saat sonra hâlâ doğrulanmadı: {cause}. "
+            + $"Son okuma: {step.Detail}");
+    }
 }
 
 /// <param name="Step">The step to act on.</param>
@@ -183,6 +241,11 @@ public enum SettlementTraceStepKind
     WaitProtectedAgain,
     WaitFirstUnprotected,
     WaitSecondSighting,
+
+    /// <summary>
+    /// A waiting step past <c>PayoutEligibleAt + settlement.protection_overdue_hours</c>
+    /// (<see cref="SettlementTraceDecision.CapOverdue"/>): admin, once.
+    /// </summary>
     ProtectionOverdue,
     TwinTrace,
     LeftAfterUnprotected,

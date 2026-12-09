@@ -93,7 +93,11 @@ public enum SettlementVerdict
     /// <summary>T172g — twin trace at the buyer → admin, sticky (<c>SETTLEMENT_TRACE_AMBIGUOUS</c>).</summary>
     TraceAmbiguous,
 
-    /// <summary>T172g — still in context 16 past the overdue threshold → admin (<c>SETTLEMENT_PROTECTION_OVERDUE</c>).</summary>
+    /// <summary>
+    /// T172g — still waiting (context 16, the second context-2 sighting, an
+    /// unconfirmed anomaly) past <c>PayoutEligibleAt + settlement.protection_overdue_hours</c>
+    /// → admin, once (<c>SETTLEMENT_PROTECTION_OVERDUE</c>; validation round 2, S1).
+    /// </summary>
     ProtectionOverdue,
 }
 

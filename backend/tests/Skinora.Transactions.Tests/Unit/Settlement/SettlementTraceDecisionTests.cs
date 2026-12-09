@@ -17,8 +17,11 @@ public sealed class SettlementTraceDecisionTests
 
     private static SettlementTraceStep Decide(
         PartnerTraceReadResult read, DateTime now, DateTime? firstSeen = null,
-        int secondSighting = SecondSighting, int overdue = Overdue) =>
-        SettlementTraceDecision.Decide(Eligible, firstSeen, read, now, secondSighting, overdue);
+        int secondSighting = SecondSighting) =>
+        SettlementTraceDecision.Decide(firstSeen, read, now, secondSighting);
+
+    private static SettlementTraceStep Cap(SettlementTraceStep step, DateTime now, int overdue = Overdue) =>
+        SettlementTraceDecision.CapOverdue(step, Eligible, now, overdue);
 
     private static PartnerTraceReadResult In16(int n = 1) =>
         PartnerTraceReadResult.Read([.. Enumerable.Range(0, n).Select(i => $"16{i}")], []);
@@ -53,17 +56,20 @@ public sealed class SettlementTraceDecisionTests
     [Fact]
     public void Context16_ExactlyAtTheOverdueThreshold_StillWaits()
     {
-        var step = Decide(In16(), Eligible.AddHours(Overdue));
+        var now = Eligible.AddHours(Overdue);
+        var step = Cap(Decide(In16(), now), now);
         Assert.Equal(SettlementTraceStepKind.WaitProtected, step.Kind);
     }
 
     [Fact]
     public void Context16_PastTheOverdueThreshold_IsProtectionOverdue()
     {
-        var step = Decide(In16(), Eligible.AddHours(Overdue).AddSeconds(1));
+        var now = Eligible.AddHours(Overdue).AddSeconds(1);
+        var step = Cap(Decide(In16(), now), now);
 
         Assert.Equal(SettlementTraceStepKind.ProtectionOverdue, step.Kind);
         Assert.Null(step.UnprotectedFirstSeenAt);
+        Assert.Contains("(16)", step.Detail);
     }
 
     [Fact]
@@ -289,15 +295,16 @@ public sealed class SettlementTraceDecisionTests
     private static readonly PartnerTraceReadResult Twin = PartnerTraceReadResult.Read(["160"], ["20"]);
     private static readonly PartnerTraceReadResult NoInfo = PartnerTraceReadResult.Unreadable("STEAM_UNAVAILABLE");
 
-    /// <summary>One settlement round as the service runs it: Decide, then ConfirmAnomaly.</summary>
+    /// <summary>One settlement round as the service runs it: Decide, ConfirmAnomaly, CapOverdue.</summary>
     private static SettlementTraceStep Round(
         PartnerTraceReadResult read, DateTime now, ref DateTime? firstSeen, ref DateTime? anomalySeen)
     {
         var raw = Decide(read, now, firstSeen);
         var gate = SettlementTraceDecision.ConfirmAnomaly(raw, anomalySeen, now);
-        firstSeen = gate.Step.UnprotectedFirstSeenAt;
+        var step = Cap(gate.Step, now);
+        firstSeen = step.UnprotectedFirstSeenAt;
         anomalySeen = gate.AnomalySeenAt;
-        return gate.Step;
+        return step;
     }
 
     public static TheoryData<string, SettlementTraceStepKind> Anomalies => new()
@@ -391,6 +398,110 @@ public sealed class SettlementTraceDecisionTests
             Round(In2(), t.AddMinutes(105), ref firstSeen, ref anomalySeen).Kind);
         Assert.Equal(SettlementTraceStepKind.Verified,
             Round(In2(), t.AddMinutes(120), ref firstSeen, ref anomalySeen).Kind);
+    }
+
+    // ===== T172g validation round 2 — S1: a ceiling on every wait =====
+
+    public static TheoryData<SettlementTraceStepKind> WaitingKinds =>
+    [
+        SettlementTraceStepKind.WaitProtected,
+        SettlementTraceStepKind.WaitProtectedAgain,
+        SettlementTraceStepKind.WaitFirstUnprotected,
+        SettlementTraceStepKind.WaitSecondSighting,
+        SettlementTraceStepKind.AnomalyUnconfirmed,
+    ];
+
+    public static TheoryData<SettlementTraceStepKind> NonWaitingKinds =>
+    [
+        SettlementTraceStepKind.Verified,
+        SettlementTraceStepKind.ProtectionOverdue,
+        SettlementTraceStepKind.TwinTrace,
+        SettlementTraceStepKind.LeftAfterUnprotected,
+        SettlementTraceStepKind.NotWithBuyer,
+        SettlementTraceStepKind.Unreadable,
+    ];
+
+    [Theory]
+    [MemberData(nameof(WaitingKinds))]
+    public void Cap_AnyWait_PastTheThreshold_IsProtectionOverdue_TheStampIsCarried(SettlementTraceStepKind kind)
+    {
+        var stamp = Eligible.AddHours(40);
+        var waiting = new SettlementTraceStep(kind, stamp, "son okuma ayrıntısı");
+
+        var atThreshold = Cap(waiting, Eligible.AddHours(Overdue));
+        var past = Cap(waiting, Eligible.AddHours(Overdue).AddSeconds(1));
+
+        Assert.Same(waiting, atThreshold);
+        Assert.Equal(SettlementTraceStepKind.ProtectionOverdue, past.Kind);
+        Assert.Equal(stamp, past.UnprotectedFirstSeenAt);
+        Assert.Contains("son okuma ayrıntısı", past.Detail);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonWaitingKinds))]
+    public void Cap_NeverTouchesAStepThatDoesNotWait(SettlementTraceStepKind kind)
+    {
+        // A verified step stays verified, an escalation keeps its own reason,
+        // and an unreadable round keeps its own threshold.
+        var step = new SettlementTraceStep(kind, Eligible.AddHours(1), "x");
+        Assert.Same(step, Cap(step, Eligible.AddDays(30)));
+    }
+
+    [Fact]
+    public void Cap_TheThresholdIsTheConfiguredOne()
+    {
+        var waiting = new SettlementTraceStep(SettlementTraceStepKind.WaitProtected, null, "x");
+        Assert.Equal(SettlementTraceStepKind.WaitProtected, Cap(waiting, Eligible.AddHours(72), overdue: 72).Kind);
+        Assert.Equal(SettlementTraceStepKind.ProtectionOverdue,
+            Cap(waiting, Eligible.AddHours(72).AddSeconds(1), overdue: 72).Kind);
+    }
+
+    [Fact]
+    public void AlternatingAnomalyAndCleanReads_AreCappedAfter48Hours_NeverPaid()
+    {
+        // The S1 shape: 2, 2, twin, 2, 2, twin … every 15 minutes. The
+        // two-sighting count never reaches 60 minutes and the anomaly is never
+        // seen twice in a row — before the ceiling this waited forever.
+        PartnerTraceReadResult[] cycle = [In2(), In2(), Twin];
+        DateTime? firstSeen = null, anomalySeen = null;
+        DateTime? cappedAt = null;
+        for (var i = 0; Eligible.AddMinutes(15 * i) <= Eligible.AddHours(Overdue + 2); i++)
+        {
+            var now = Eligible.AddMinutes(15 * i);
+            var step = Round(cycle[i % cycle.Length], now, ref firstSeen, ref anomalySeen);
+
+            Assert.NotEqual(SettlementTraceStepKind.Verified, step.Kind);
+            Assert.False(SettlementTraceDecision.IsAnomaly(step.Kind), $"{step.Kind} at {now:O}");
+            if (step.Kind == SettlementTraceStepKind.ProtectionOverdue)
+                cappedAt ??= now;
+            else
+                Assert.True(SettlementTraceDecision.IsWaiting(step.Kind), $"{step.Kind} at {now:O}");
+        }
+
+        Assert.Equal(Eligible.AddHours(Overdue).AddMinutes(15), cappedAt);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(24)]
+    public void NormalPath_ProtectionEnds_TwoSightings_IsVerifiedBeforeTheCeiling(int marginHours)
+    {
+        // Steam's day-boundary margin r: context 16 until Eligible + r, then 2.
+        DateTime? firstSeen = null, anomalySeen = null;
+        var kinds = new List<SettlementTraceStepKind>();
+        for (var i = 0; ; i++)
+        {
+            var now = Eligible.AddMinutes(15 * i);
+            var read = now < Eligible.AddHours(marginHours) ? In16() : In2();
+            var step = Round(read, now, ref firstSeen, ref anomalySeen);
+            kinds.Add(step.Kind);
+            if (step.Kind != SettlementTraceStepKind.Verified) continue;
+
+            Assert.Equal(Eligible.AddHours(marginHours).AddMinutes(60), now);
+            break;
+        }
+
+        Assert.DoesNotContain(SettlementTraceStepKind.ProtectionOverdue, kinds);
     }
 
     [Fact]

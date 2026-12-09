@@ -134,19 +134,24 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
             await PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync(_outbox, transaction, nowUtc, cancellationToken);
 
         var rawStep = SettlementTraceDecision.Decide(
-            payoutEligibleAt: transaction.PayoutEligibleAt ?? nowUtc,
             unprotectedFirstSeenAt: transaction.SettlementUnprotectedFirstSeenAt,
             read: buyerRead,
             nowUtc: nowUtc,
-            secondSightingMinutes: settings.UnprotectedSecondSightingMinutes,
-            protectionOverdueHours: settings.ProtectionOverdueHours);
+            secondSightingMinutes: settings.UnprotectedSecondSightingMinutes);
 
         // B-1 / B-4 — an anomaly escalates only on the second read in a row.
         var gate = SettlementTraceDecision.ConfirmAnomaly(rawStep, transaction.SettlementAnomalySeenAt, nowUtc);
-        var step = gate.Step;
         transaction.SettlementAnomalySeenAt = gate.AnomalySeenAt;
 
-        if (step.Kind == SettlementTraceStepKind.WaitProtectedAgain)
+        // Validation round 2, S1 — no wait outlives the overdue ceiling,
+        // whatever it waits for (16, the second sighting, an unconfirmed anomaly).
+        var step = SettlementTraceDecision.CapOverdue(
+            gate.Step,
+            payoutEligibleAt: transaction.PayoutEligibleAt ?? nowUtc,
+            nowUtc: nowUtc,
+            protectionOverdueHours: settings.ProtectionOverdueHours);
+
+        if (gate.Step.Kind == SettlementTraceStepKind.WaitProtectedAgain)
         {
             _logger.LogWarning(
                 "Transaction {TransactionId}: the item is back in the buyer's trade-protected context (16) "

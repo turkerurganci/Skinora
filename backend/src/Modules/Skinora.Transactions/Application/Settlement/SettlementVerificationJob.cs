@@ -237,8 +237,11 @@ public sealed class SettlementVerificationJob
                     transaction, SettlementReviewReasons.NoDeliveryReference, result, nowUtc, cancellationToken);
                 break;
 
-            // T172g — the trace route is waiting (still trade-protected, or the
-            // second context-2 sighting is not due). Nothing to tell anyone.
+            // T172g — the trace route is waiting (still trade-protected, the
+            // second context-2 sighting is not due, or one anomalous read is not
+            // yet confirmed). Nothing to tell anyone — a wait past
+            // PayoutEligibleAt + settlement.protection_overdue_hours comes back
+            // as ProtectionOverdue instead (SettlementTraceDecision.CapOverdue).
             case SettlementVerdict.Pending:
                 _logger.LogInformation(
                     "Transaction {TransactionId}: settlement waiting on the trace — {Detail}",

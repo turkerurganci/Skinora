@@ -96,9 +96,13 @@ public static class SettlementReviewReasons
     public const string TraceAmbiguous = "SETTLEMENT_TRACE_AMBIGUOUS";
 
     /// <summary>
-    /// T172g — the item is still in the buyer's "Trade-protected Items"
-    /// context <c>settlement.protection_overdue_hours</c> after the window
-    /// opened: protection lasted longer than Steam's 7 days (+ day rounding).
+    /// T172g — the settlement is still not verified
+    /// <c>settlement.protection_overdue_hours</c> after the window opened,
+    /// whatever it was waiting for: the item still in the buyer's
+    /// "Trade-protected Items" context (protection lasted longer than Steam's
+    /// 7 days + day rounding), the second context-2 sighting, or anomalous and
+    /// clean reads alternating (validation round 2, S1). The event's detail
+    /// names which.
     /// </summary>
     public const string ProtectionOverdue = "SETTLEMENT_PROTECTION_OVERDUE";
 
