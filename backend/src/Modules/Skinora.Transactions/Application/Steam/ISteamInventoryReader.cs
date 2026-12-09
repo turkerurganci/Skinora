@@ -148,9 +148,24 @@ public sealed record PartnerTraceReadResult(
         ? (Context16Matches.Count == 1 ? 16 : 2)
         : null;
 
+    /// <remarks>
+    /// The same asset id in BOTH contexts of one read is one item, counted in
+    /// context 2: the read asks for context 16, then context 2, and an item
+    /// whose protection ends between the two requests shows up in both. Counted
+    /// twice it would be a twin trace and a sticky escalation of an honest
+    /// seller's payout (T172g validation round 1, B-1). Context 2 because that
+    /// is where it was seen last. Every reader (delivery, settlement, the
+    /// confirm-ready baseline) builds its result here, so the rule holds for all.
+    /// </remarks>
     public static PartnerTraceReadResult Read(
-        IReadOnlyList<string> context16Matches, IReadOnlyList<string> context2Matches) =>
-        new(PartnerTraceReadOutcome.Read, context16Matches, context2Matches, null);
+        IReadOnlyList<string> context16Matches, IReadOnlyList<string> context2Matches)
+    {
+        ArgumentNullException.ThrowIfNull(context16Matches);
+        ArgumentNullException.ThrowIfNull(context2Matches);
+        IReadOnlyList<string> only16 =
+            [.. context16Matches.Where(id => !context2Matches.Contains(id, StringComparer.Ordinal))];
+        return new(PartnerTraceReadOutcome.Read, only16, context2Matches, null);
+    }
 
     public static PartnerTraceReadResult InvalidLink(string? detail = null) =>
         new(PartnerTraceReadOutcome.InvalidLink, [], [], detail);

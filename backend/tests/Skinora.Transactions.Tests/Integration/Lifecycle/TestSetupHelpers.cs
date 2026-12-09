@@ -174,8 +174,22 @@ internal sealed class FakeSteamInventoryReader : ISteamInventoryReader
         else traces[traceKey] = (context16, context2);
     }
 
+    /// <summary>
+    /// T172g validation round 1, B-1 — the item moved 16 → 2 between the two
+    /// requests of ONE read: Steam answered the same asset id in both contexts.
+    /// Wins over <see cref="SetPartnerTrace"/> for that account and trace.
+    /// </summary>
+    public void SetPartnerTraceInBothContexts(string steamId, string traceKey, string assetId) =>
+        _partnerTracesInBoth[steamId] = (traceKey, assetId);
+
+    private readonly Dictionary<string, (string TraceKey, string AssetId)> _partnerTracesInBoth = [];
+
     /// <summary>Remove every trace from every partner inventory.</summary>
-    public void ClearPartnerTraces() => _partnerTraces.Clear();
+    public void ClearPartnerTraces()
+    {
+        _partnerTraces.Clear();
+        _partnerTracesInBoth.Clear();
+    }
 
     /// <summary>Force <paramref name="steamId"/>'s partner-inventory reads to InvalidLink / Unreadable; null clears.</summary>
     public void ForcePartnerOutcome(string steamId, PartnerTraceReadOutcome? outcome)
@@ -204,6 +218,10 @@ internal sealed class FakeSteamInventoryReader : ISteamInventoryReader
             return Task.FromResult(forced);
         if (ForcedPartnerOutcome is { } global && global != PartnerTraceReadOutcome.Read)
             return Task.FromResult(Forced(global));
+
+        if (_partnerTracesInBoth.TryGetValue(steamId64, out var inBoth)
+            && string.Equals(inBoth.TraceKey, traceKey, StringComparison.Ordinal))
+            return Task.FromResult(PartnerTraceReadResult.Read([inBoth.AssetId], [inBoth.AssetId]));
 
         var (c16, c2) = _partnerTraces.TryGetValue(steamId64, out var traces)
             && traces.TryGetValue(traceKey, out var counts)

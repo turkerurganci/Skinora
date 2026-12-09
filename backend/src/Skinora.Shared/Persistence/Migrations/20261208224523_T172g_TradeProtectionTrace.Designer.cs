@@ -2972,6 +2972,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<DateTime?>("SellerReadyConfirmedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("SettlementAnomalySeenAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("SettlementCheckedAt")
                         .HasColumnType("datetime2");
 

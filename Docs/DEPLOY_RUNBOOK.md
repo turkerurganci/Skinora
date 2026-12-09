@@ -875,8 +875,10 @@ ORDER  BY SettlementEscalatedAt;
 | İz 2'de görüldü, sonra 16'ya döndü | Damga sıfırlanır, uyarı logu; sayım baştan |
 | İz 2'de görüldü, sonra alıcıda yok | Admin: `SETTLEMENT_AMBIGUOUS_DEPARTURE` (koruma bitmişken alıcı devretmiş olabilir) |
 | İz alıcıda yok (hiç 2'de görülmedi) | Satıcı tarafı okunur: satıcıda iz var **ve** satıcıdan gidiş görülmüşse geri alma imzası (`settlement.reversal_auto_refund_enabled` kapalıyken admin: `SETTLEMENT_REVERSAL_GATED`); değilse `SETTLEMENT_AMBIGUOUS_DEPARTURE` |
-| Aynı izli > 1 eşya | Admin: `SETTLEMENT_TRACE_AMBIGUOUS` (yapışkan) |
+| Aynı izli > 1 eşya | Admin: `SETTLEMENT_TRACE_AMBIGUOUS` (yapışkan). Aynı assetid tek okumada 16'da ve 2'de → tek eşya, bağlam 2 |
 | Okunamadı / geçersiz bağlantı | `Inconclusive` — tekrarlanır; 48 sa (`settlement.unreadable_escalation_hours`) sonra `SETTLEMENT_UNREADABLE` |
+
+Anormal sonuçlar (iz alıcıda yok, ikiz iz → `AMBIGUOUS_DEPARTURE`, `REVERSAL_GATED`/geri alma, `TRACE_AMBIGUOUS`) admin'e ancak **art arda iki okumada** görülürse düşer. İlk anormal okumada `SettlementAnomalySeenAt` damgalanır ve beklenir; temiz okuma damgayı siler, okunamayan tur dokunmaz. Bir tur (~15 dk) gecikme; ödeme öne çekilmez (anomaliden sonra yine iki temiz bağlam-2 görüşü). Damgalı ama eskalasyonsuz satır, bir sonraki turu bekleyen satırdır — admin işi değildir.
 
 **Yeni gerekçe kodları ve admin adımları** (hepsinde para parkta; satıcı lehine kapatma AD32, alıcı lehine dispute üzerinden AD29 — §I.1 uyarısı geçerli). Triyaj:
 

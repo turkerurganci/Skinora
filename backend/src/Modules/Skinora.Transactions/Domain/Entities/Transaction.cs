@@ -180,6 +180,12 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     // settlement.unprotected_second_sighting_minutes later.
     public DateTime? SettlementUnprotectedFirstSeenAt { get; set; }
 
+    // Settlement: the first round of the current run of anomalous reads
+    // (twin trace, not with the buyer). An anomaly escalates only when the
+    // NEXT read shows one again; a clean read clears this (T172g validation
+    // round 1, B-1/B-4). NULL = the last read was not anomalous.
+    public DateTime? SettlementAnomalySeenAt { get; set; }
+
     // A read answered "trade link invalid" (the buyer regenerated it); cleared
     // when the buyer saves a new one.
     public DateTime? BuyerTradeUrlInvalidSince { get; set; }

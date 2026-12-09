@@ -64,6 +64,20 @@ public sealed class PartnerTraceReadTests
     }
 
     [Fact]
+    public async Task The_Same_Asset_In_Both_Contexts_Of_One_Read_Is_One_Match_In_Context2()
+    {
+        // T172g validation round 1, B-1: protection ended between the context-16
+        // and the context-2 request — one item, seen last in context 2.
+        var result = await ReadPartner(Partner([Asset(AssetA)], [Asset(AssetA)]));
+
+        Assert.Equal(PartnerTraceReadOutcome.Read, result.Outcome);
+        Assert.Empty(result.Context16Matches);
+        Assert.Equal([AssetA], result.Context2Matches);
+        Assert.Equal(1, result.TotalMatches);
+        Assert.Equal(2, result.SingleMatchContext);
+    }
+
+    [Fact]
     public async Task Another_Trace_Is_Not_A_Match()
     {
         var result = await ReadPartner(Partner([Asset(AssetA, seed: 667)], [Asset(AssetB, wearBits: 0x3e0e0212)]));

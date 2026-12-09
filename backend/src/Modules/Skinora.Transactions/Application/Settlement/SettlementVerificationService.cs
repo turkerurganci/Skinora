@@ -41,9 +41,11 @@ namespace Skinora.Transactions.Application.Settlement;
 /// <para>
 /// <b>What this service never does.</b> It never converts an unreadable
 /// inventory into a finding (08 §2.3) and never returns a verdict that moves
-/// money on partial information. It mutates exactly one decision column,
-/// <c>SettlementUnprotectedFirstSeenAt</c>, and appends observation rows; the
-/// job saves.
+/// money on partial information. It mutates exactly two decision columns,
+/// <c>SettlementUnprotectedFirstSeenAt</c> and <c>SettlementAnomalySeenAt</c>
+/// (an anomaly escalates only on two reads in a row —
+/// <see cref="SettlementTraceDecision.ConfirmAnomaly"/>), and appends
+/// observation rows; the job saves.
 /// </para>
 /// </remarks>
 public sealed class SettlementVerificationService : ISettlementVerificationService
@@ -131,13 +133,18 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
         if (buyerRead.Outcome == PartnerTraceReadOutcome.InvalidLink && _outbox is not null)
             await PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync(_outbox, transaction, nowUtc, cancellationToken);
 
-        var step = SettlementTraceDecision.Decide(
+        var rawStep = SettlementTraceDecision.Decide(
             payoutEligibleAt: transaction.PayoutEligibleAt ?? nowUtc,
             unprotectedFirstSeenAt: transaction.SettlementUnprotectedFirstSeenAt,
             read: buyerRead,
             nowUtc: nowUtc,
             secondSightingMinutes: settings.UnprotectedSecondSightingMinutes,
             protectionOverdueHours: settings.ProtectionOverdueHours);
+
+        // B-1 / B-4 — an anomaly escalates only on the second read in a row.
+        var gate = SettlementTraceDecision.ConfirmAnomaly(rawStep, transaction.SettlementAnomalySeenAt, nowUtc);
+        var step = gate.Step;
+        transaction.SettlementAnomalySeenAt = gate.AnomalySeenAt;
 
         if (step.Kind == SettlementTraceStepKind.WaitProtectedAgain)
         {
@@ -166,6 +173,13 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
             case SettlementTraceStepKind.WaitFirstUnprotected:
             case SettlementTraceStepKind.WaitSecondSighting:
                 return Result(SettlementVerdict.Pending, step.Detail, buyerHolds: true);
+
+            case SettlementTraceStepKind.AnomalyUnconfirmed:
+                _logger.LogWarning(
+                    "Transaction {TransactionId}: settlement read an anomaly ({RawKind}) for the first time — "
+                    + "escalated only if the next read shows one again; the payout stays parked",
+                    transaction.Id, rawStep.Kind);
+                return Result(SettlementVerdict.Pending, step.Detail);
 
             case SettlementTraceStepKind.ProtectionOverdue:
                 return Result(SettlementVerdict.ProtectionOverdue, step.Detail, buyerHolds: true);

@@ -847,6 +847,22 @@ public class DeliveryVerificationServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Trace_Same_Asset_In_Both_Contexts_Of_One_Read_Is_One_Match_In_Context2()
+    {
+        // T172g validation round 1, B-1: the item moved 16 → 2 between the two
+        // requests of one read. One item, not a twin — counted in context 2.
+        var transaction = await CreateTransactionAsync(trace: true);
+        _inventory.SetPartnerTraceInBothContexts(BuyerSteamId, TraceKey, "54796879915");
+
+        var result = await VerifyTrace(transaction);
+
+        Assert.Equal(DeliveryVerdict.Delivered, result.Verdict);
+        Assert.True(result.Evidence.HasFlag(DeliveryEvidence.BUYER_TRACE_SEEN));
+        Assert.Equal(2, transaction.BuyerTraceFirstSeenContext);
+        Assert.Equal(1, result.BuyerTraceRead!.TotalMatches);
+    }
+
+    [Fact]
     public async Task Trace_Already_Held_At_Baseline_Is_Never_Delivered_Nor_A_Signature()
     {
         // Kabul kriteri 4: the trace was with the buyer before the trade.

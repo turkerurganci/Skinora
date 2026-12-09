@@ -90,7 +90,89 @@ public static class SettlementTraceDecision
         return new(SettlementTraceStepKind.NotWithBuyer, null,
             "Eşya alıcının teklif listesinde (bağlam 16 ve 2) yok.");
     }
+
+    /// <summary>
+    /// The reads that lead to an admin escalation that sticks (twin trace,
+    /// not with the buyer — and through the latter the reversal signature and
+    /// the ambiguous departure).
+    /// </summary>
+    public static bool IsAnomaly(SettlementTraceStepKind kind) =>
+        kind is SettlementTraceStepKind.TwinTrace
+            or SettlementTraceStepKind.LeftAfterUnprotected
+            or SettlementTraceStepKind.NotWithBuyer;
+
+    /// <summary>
+    /// An anomaly counts only when two reads IN A ROW show one (T172g
+    /// validation round 1, B-1 / B-4): one read can catch a passing Steam state
+    /// (an item between contexts, a momentary empty answer), and the
+    /// escalation it would raise is sticky — an honest seller's payout waits
+    /// for an admin. The first anomalous read is
+    /// <see cref="SettlementTraceStepKind.AnomalyUnconfirmed"/> (wait); a clean
+    /// read in between starts the count over; an unreadable round is no read
+    /// and changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Payment is never brought forward.</b> This only delays the
+    /// escalation. <see cref="SettlementTraceStepKind.Verified"/> still comes
+    /// only from <see cref="Decide"/> — two context-2 sightings at least the
+    /// configured minutes apart — and a context-2 sighting pair that straddles
+    /// an anomaly does not count: the first clean context-2 read after an
+    /// anomaly becomes a NEW first sighting (<c>WaitFirstUnprotected</c>), so
+    /// the item must again be seen twice, ≥ 60 min apart, with no anomaly
+    /// between.
+    /// </para>
+    /// <para>
+    /// The deferred step keeps the raw step's <c>UnprotectedFirstSeenAt</c>, so
+    /// the confirming read classifies the departure exactly as before (after a
+    /// context-2 sighting: ambiguous departure, never a reversal).
+    /// </para>
+    /// </remarks>
+    /// <param name="raw">The step <see cref="Decide"/> returned for this read.</param>
+    /// <param name="anomalySeenAt"><c>Transaction.SettlementAnomalySeenAt</c> before this read.</param>
+    public static SettlementAnomalyGate ConfirmAnomaly(
+        SettlementTraceStep raw,
+        DateTime? anomalySeenAt,
+        DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(raw);
+
+        if (raw.Kind == SettlementTraceStepKind.Unreadable)
+            return new(raw, anomalySeenAt);
+
+        if (IsAnomaly(raw.Kind))
+        {
+            if (anomalySeenAt is not null)
+                return new(raw, anomalySeenAt);
+
+            return new(
+                new SettlementTraceStep(
+                    SettlementTraceStepKind.AnomalyUnconfirmed,
+                    raw.UnprotectedFirstSeenAt,
+                    raw.Detail + " İlk anormal okuma — bir sonraki okumada da görülürse admin'e gider; "
+                    + "ödeme bekler."),
+                nowUtc);
+        }
+
+        if (anomalySeenAt is not null
+            && raw.Kind is SettlementTraceStepKind.WaitSecondSighting or SettlementTraceStepKind.Verified)
+        {
+            return new(
+                new SettlementTraceStep(
+                    SettlementTraceStepKind.WaitFirstUnprotected,
+                    nowUtc,
+                    $"Eşya alıcının açık bağlamında (2); {anomalySeenAt:O} okumasındaki anormallikten sonraki "
+                    + "ilk temiz görüş — iki görüş sayımı yeniden başladı."),
+                null);
+        }
+
+        return new(raw, null);
+    }
 }
+
+/// <param name="Step">The step to act on.</param>
+/// <param name="AnomalySeenAt">The value <c>Transaction.SettlementAnomalySeenAt</c> must hold after this read.</param>
+public sealed record SettlementAnomalyGate(SettlementTraceStep Step, DateTime? AnomalySeenAt);
 
 public enum SettlementTraceStepKind
 {
@@ -106,6 +188,12 @@ public enum SettlementTraceStepKind
     LeftAfterUnprotected,
     NotWithBuyer,
     Unreadable,
+
+    /// <summary>
+    /// The first of a run of anomalous reads (<see cref="SettlementTraceDecision.ConfirmAnomaly"/>):
+    /// wait for the next read before escalating.
+    /// </summary>
+    AnomalyUnconfirmed,
 }
 
 /// <param name="UnprotectedFirstSeenAt">The value <c>Transaction.SettlementUnprotectedFirstSeenAt</c> must hold after this step.</param>

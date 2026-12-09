@@ -76,6 +76,12 @@ namespace Skinora.Shared.Persistence.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<DateTime>(
+                name: "SettlementAnomalySeenAt",
+                table: "Transactions",
+                type: "datetime2",
+                nullable: true);
+
+            migrationBuilder.AddColumn<DateTime>(
                 name: "SettlementUnprotectedFirstSeenAt",
                 table: "Transactions",
                 type: "datetime2",
@@ -223,6 +229,10 @@ namespace Skinora.Shared.Persistence.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ItemTraceKey",
+                table: "Transactions");
+
+            migrationBuilder.DropColumn(
+                name: "SettlementAnomalySeenAt",
                 table: "Transactions");
 
             migrationBuilder.DropColumn(

@@ -255,4 +255,190 @@ public sealed class SettlementTraceDecisionTests
         // 80 minutes after the FIRST sighting, but only 20 after the restart.
         Assert.Equal(SettlementTraceStepKind.WaitSecondSighting, s4.Kind);
     }
+
+    // ===== T172g validation round 1 — B-1: one item in both contexts of one read =====
+
+    [Fact]
+    public void SameAssetInBothContextsOfOneRead_IsOneMatch_InContext2()
+    {
+        // The read asks for 16, then 2; protection ended in between.
+        var read = PartnerTraceReadResult.Read(["54796879915"], ["54796879915"]);
+
+        Assert.Equal(1, read.TotalMatches);
+        Assert.Empty(read.Context16Matches);
+        Assert.Equal(2, read.SingleMatchContext);
+        Assert.Equal("54796879915", read.SingleMatchAssetId);
+
+        var now = Eligible.AddHours(5);
+        var step = Decide(read, now);
+        Assert.Equal(SettlementTraceStepKind.WaitFirstUnprotected, step.Kind);
+        Assert.Equal(now, step.UnprotectedFirstSeenAt);
+    }
+
+    [Fact]
+    public void DifferentAssetsInTheTwoContexts_StayATwin()
+    {
+        var read = PartnerTraceReadResult.Read(["111"], ["222"]);
+
+        Assert.Equal(2, read.TotalMatches);
+        Assert.Equal(SettlementTraceStepKind.TwinTrace, Decide(read, Eligible.AddHours(1)).Kind);
+    }
+
+    // ===== T172g validation round 1 — B-1 / B-4: an anomaly escalates only on two reads in a row =====
+
+    private static readonly PartnerTraceReadResult Twin = PartnerTraceReadResult.Read(["160"], ["20"]);
+    private static readonly PartnerTraceReadResult NoInfo = PartnerTraceReadResult.Unreadable("STEAM_UNAVAILABLE");
+
+    /// <summary>One settlement round as the service runs it: Decide, then ConfirmAnomaly.</summary>
+    private static SettlementTraceStep Round(
+        PartnerTraceReadResult read, DateTime now, ref DateTime? firstSeen, ref DateTime? anomalySeen)
+    {
+        var raw = Decide(read, now, firstSeen);
+        var gate = SettlementTraceDecision.ConfirmAnomaly(raw, anomalySeen, now);
+        firstSeen = gate.Step.UnprotectedFirstSeenAt;
+        anomalySeen = gate.AnomalySeenAt;
+        return gate.Step;
+    }
+
+    public static TheoryData<string, SettlementTraceStepKind> Anomalies => new()
+    {
+        { "nowhere", SettlementTraceStepKind.NotWithBuyer },
+        { "nowhere-after-2", SettlementTraceStepKind.LeftAfterUnprotected },
+        { "twin", SettlementTraceStepKind.TwinTrace },
+    };
+
+    private static (PartnerTraceReadResult Read, DateTime? FirstSeen) AnomalyCase(string name, DateTime t) => name switch
+    {
+        "nowhere" => (Nowhere, null),
+        "nowhere-after-2" => (Nowhere, t.AddMinutes(-30)),
+        _ => (Twin, null),
+    };
+
+    [Theory]
+    [MemberData(nameof(Anomalies))]
+    public void FirstAnomaly_Waits_TheSecondInARow_IsTheAnomaly(string name, SettlementTraceStepKind expected)
+    {
+        var t = Eligible.AddHours(2);
+        var (read, stamp) = AnomalyCase(name, t);
+        var firstSeen = stamp;
+        DateTime? anomalySeen = null;
+
+        var first = Round(read, t, ref firstSeen, ref anomalySeen);
+        Assert.Equal(SettlementTraceStepKind.AnomalyUnconfirmed, first.Kind);
+        Assert.Equal(t, anomalySeen);
+        // The deferred round keeps the raw stamp, so the confirming round
+        // classifies the departure exactly as a single round used to.
+        Assert.Equal(stamp, firstSeen);
+
+        var second = Round(read, t.AddMinutes(15), ref firstSeen, ref anomalySeen);
+        Assert.Equal(expected, second.Kind);
+        Assert.Equal(t, anomalySeen);
+    }
+
+    public static TheoryData<string> AnomalyNames => ["nowhere", "nowhere-after-2", "twin"];
+
+    [Theory]
+    [MemberData(nameof(AnomalyNames))]
+    public void ACleanReadBetween_StartsTheCountOver(string name)
+    {
+        var t = Eligible.AddHours(2);
+        var (read, stamp) = AnomalyCase(name, t);
+        var firstSeen = stamp;
+        DateTime? anomalySeen = null;
+
+        Round(read, t, ref firstSeen, ref anomalySeen);
+        Round(In16(), t.AddMinutes(15), ref firstSeen, ref anomalySeen);
+        Assert.Null(anomalySeen);
+        firstSeen = stamp;
+        var third = Round(read, t.AddMinutes(30), ref firstSeen, ref anomalySeen);
+
+        Assert.Equal(SettlementTraceStepKind.AnomalyUnconfirmed, third.Kind);
+    }
+
+    [Fact]
+    public void AnUnreadableRoundBetween_IsNoRead_TheCountStands()
+    {
+        var t = Eligible.AddHours(2);
+        DateTime? firstSeen = null;
+        DateTime? anomalySeen = null;
+
+        Round(Nowhere, t, ref firstSeen, ref anomalySeen);
+        var middle = Round(NoInfo, t.AddMinutes(15), ref firstSeen, ref anomalySeen);
+        var third = Round(Nowhere, t.AddMinutes(30), ref firstSeen, ref anomalySeen);
+
+        Assert.Equal(SettlementTraceStepKind.Unreadable, middle.Kind);
+        Assert.Equal(SettlementTraceStepKind.NotWithBuyer, third.Kind);
+    }
+
+    [Fact]
+    public void AnAnomalyBetweenTwoContext2Sightings_RestartsTheCount_PaymentIsNotBroughtForward()
+    {
+        // 2 (first sighting) → gone once → 2 at +60: a single round would have
+        // been Verified, and without the restart the anomaly would sit between
+        // the two sightings. The pair must come AFTER the anomaly.
+        var t = Eligible.AddHours(2);
+        DateTime? firstSeen = null;
+        DateTime? anomalySeen = null;
+
+        Assert.Equal(SettlementTraceStepKind.WaitFirstUnprotected, Round(In2(), t, ref firstSeen, ref anomalySeen).Kind);
+        Assert.Equal(SettlementTraceStepKind.AnomalyUnconfirmed,
+            Round(Nowhere, t.AddMinutes(15), ref firstSeen, ref anomalySeen).Kind);
+        var restart = Round(In2(), t.AddMinutes(60), ref firstSeen, ref anomalySeen);
+        Assert.Equal(SettlementTraceStepKind.WaitFirstUnprotected, restart.Kind);
+        Assert.Equal(t.AddMinutes(60), firstSeen);
+        Assert.Null(anomalySeen);
+        Assert.Equal(SettlementTraceStepKind.WaitSecondSighting,
+            Round(In2(), t.AddMinutes(105), ref firstSeen, ref anomalySeen).Kind);
+        Assert.Equal(SettlementTraceStepKind.Verified,
+            Round(In2(), t.AddMinutes(120), ref firstSeen, ref anomalySeen).Kind);
+    }
+
+    [Fact]
+    public void Exhaustive_TheGateOnlyDelaysEscalation_AndNeverPaysEarlier()
+    {
+        // Every sequence of 7 reads, 15 minutes apart, from
+        // {16, 2, nowhere, twin, unreadable} (5^7 = 78 125 sequences).
+        //  (1) Verified only after two context-2 sightings ≥ 60 min apart with
+        //      nothing but context-2 / unreadable reads between them;
+        //  (2) an anomaly kind comes out only when the previous READABLE round
+        //      was an anomaly too;
+        //  (3) the gated run is never Verified at a round where the ungated
+        //      rule was not.
+        PartnerTraceReadResult[] reads = [In16(), In2(), Nowhere, Twin, NoInfo];
+        const int length = 7;
+        var t0 = Eligible.AddHours(2);
+        var sequence = new int[length];
+        var total = (int)Math.Pow(reads.Length, length);
+        for (var n = 0; n < total; n++)
+        {
+            for (int i = 0, x = n; i < length; i++, x /= reads.Length) sequence[i] = x % reads.Length;
+
+            DateTime? firstSeen = null, anomalySeen = null, rawFirstSeen = null;
+            bool? previousReadableWasAnomaly = null;
+            for (var i = 0; i < length; i++)
+            {
+                var now = t0.AddMinutes(15 * i);
+                var raw = Decide(reads[sequence[i]], now, rawFirstSeen);
+                rawFirstSeen = raw.UnprotectedFirstSeenAt;
+                var step = Round(reads[sequence[i]], now, ref firstSeen, ref anomalySeen);
+
+                if (step.Kind == SettlementTraceStepKind.Verified)
+                {
+                    Assert.Equal(SettlementTraceStepKind.Verified, raw.Kind);
+                    var j = i;
+                    while (j > 0 && sequence[j - 1] is 1 or 4) j--;
+                    while (sequence[j] != 1) j++;
+                    Assert.True(i - j >= 4, $"sequence {string.Join(",", sequence)}: verified at {i} after {j}");
+                }
+
+                var isAnomalyKind = SettlementTraceDecision.IsAnomaly(step.Kind);
+                if (isAnomalyKind)
+                    Assert.True(previousReadableWasAnomaly == true, $"sequence {string.Join(",", sequence)} at {i}");
+
+                if (sequence[i] != 4)
+                    previousReadableWasAnomaly = isAnomalyKind
+                        || step.Kind == SettlementTraceStepKind.AnomalyUnconfirmed;
+            }
+        }
+    }
 }

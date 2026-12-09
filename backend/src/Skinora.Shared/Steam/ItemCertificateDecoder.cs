@@ -21,8 +21,11 @@ namespace Skinora.Shared.Steam;
 /// the protobuf length) matched none of the three recorded certificates in any
 /// of twelve byte-order/input variants (T172g report). A check that rejects
 /// every real certificate is worse than none, so safety rests on the rest:
-/// the protobuf must parse completely with the expected wire types, the four
-/// trace fields must be present, and the caller must find the decoded
+/// the protobuf must parse completely with the expected wire types and carry
+/// an <c>itemid</c> (this decoder), the trace needs <c>paintwear</c> and
+/// <c>paintseed</c> — without them the item is untraceable; a missing
+/// <c>defindex</c> / <c>paintindex</c> is written as <c>-</c> in the trace key
+/// (<see cref="ItemTrace"/>) — and the caller must find the decoded
 /// <c>itemid</c> equal to the asset id it read the certificate from.
 /// </para>
 /// <para>

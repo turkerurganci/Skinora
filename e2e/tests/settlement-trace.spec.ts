@@ -7,6 +7,7 @@ import {
   setPayoutEligibleNow,
   pollSettlementState,
   pollSettlementVerified,
+  SETTLEMENT_POLL_TIMEOUT_MS,
   closePool,
   seed,
 } from '../src/db';
@@ -230,9 +231,14 @@ test('the seller reverses the trade during the protection: the settlement does n
   // seller (the buyer's confirmation alone leaves no such observation, so
   // AMBIGUOUS_DEPARTURE is the expected one here; REVERSAL_GATED covers a delivery
   // round that did see it), and both are admin cases.
+  //
+  // An anomaly escalates only when two reads IN A ROW show it (T172g
+  // validation round 1, B-1/B-4): the first round only stamps
+  // SettlementAnomalySeenAt and waits, so the escalation costs two ticks of
+  // the five-minute cron — the same budget as a verdict.
   await setPayoutEligibleNow(txId);
   const escalated = await pollSettlementState(txId, (s) => s.settlementEscalatedAt !== null, {
-    timeoutMs: 420_000,
+    timeoutMs: SETTLEMENT_POLL_TIMEOUT_MS,
   });
   expect(
     escalated?.settlementEscalatedAt,
