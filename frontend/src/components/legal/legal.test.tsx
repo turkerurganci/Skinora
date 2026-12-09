@@ -204,8 +204,12 @@ describe("terms — 02 §22 P2P clauses and the network rules (TR, authoritative
     expect(s.liability.body).toMatch(/alıcının parasının iadesidir/);
   });
   it("trade reversal: protected within the settlement window, Steam's own actions are the user's risk (02 §20.2, §4.5.1)", () => {
-    expect(s.settlement.body).toMatch(/7 gün/);
-    expect(s.settlement.body).toMatch(/8 gün/);
+    expect(s.settlement.body).toMatch(/7 gün boyunca takas korumasında/);
+    // T172g: settlement period 7 days (was 8); paid only after the protection
+    // ends and two separate reads ≥ 60 min apart (02 §4.5.1).
+    expect(s.settlement.body).toMatch(/en az 7 gün \(mutabakat süresi\)/);
+    expect(s.settlement.body).not.toMatch(/8 gün/);
+    expect(s.settlement.body).toMatch(/en az 60 dakika arayla iki ayrı okumada/);
     expect(s.liability.body).toMatch(/Steam'in kendi kararıyla yaptığı geri almalar/);
   });
   it("the parties see each other's Steam profile and the seller sees the buyer's trade URL (02 §22)", () => {
