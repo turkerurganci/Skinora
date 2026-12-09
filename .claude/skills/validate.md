@@ -121,7 +121,11 @@ grep -E "T${HEDEF_NO}\b|T${HEDEF_NO}\s" .claude/memory/MEMORY.md
 ### Faz 2 — Verdict
 
 11. **Genel verdict oluştur:**
-    - **PASS:** Tüm kabul kriterleri ✓ veya kabul edilebilir ~ (minor), güvenlik kontrolü temiz, testler geçiyor
+    - **PASS:** Tüm kabul kriterleri ✓ veya kabul edilebilir ~ (minor), güvenlik kontrolü temiz, testler geçiyor, **gerçek uç kanıtı okundu** (aşağıda)
+    - **Gerçek uç kapısı (T172g dersi; proje sahibi kararı 2026-12-09; `task.md` Adım 4):** Dal dış bir uca istek atan kodu yazıyor ya da değiştiriyorsa:
+      - Doğrulayıcı "Gerçek uç" kanıt dosyasını kendisi okur. Okunan HEAD/imaj dalın HEAD'iyle aynı olmalıdır; değilse aradaki farkın istek yoluna dokunmadığını diff ile gösterir. Cevap beklenen veriyi içermelidir.
+      - Kanıt yoksa, yalnız tarayıcı ölçümü ya da belgeyse, ya da kodun kendi isteği değilse PASS verilmez. İlgili kriter "? Doğrulanamadı" olur, verdict FAIL olur.
+      - Rapordaki "Gerçek uç: yok" beyanını diff'e bakarak doğrular.
     - **FAIL:** En az bir kabul kriteri ✗, veya kritik güvenlik bulgusu, veya testler kırık
     - **BLOCKED:** Doğrulama yapılamıyor (kod eksik, branch yok, vb.)
 

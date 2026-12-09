@@ -81,6 +81,7 @@
   - Validator rolü "spec conformance reviewer" — yapıcı değil, sapma avcısı tonunda çalışır.
   - Validator kendi bağımsız verdict'ünü oluşturduktan sonra yapım raporuyla karşılaştırır.
 - **F8 yönetici düzeni (2026-10-17, proje sahibi kararı; 2026-10-21'de F9 için de aynen uzatıldı — "F8 gibi çalışacağız"; F10 açılışında yeniden sorulur):** Shopfolio'nun yönetici düzeni uyarlandı. Yönetici chat her görevi (yapım) temiz bağlamlı bir alt ajana verir; **doğrulama da ayrı, temiz bağlamlı bir alt ajana verilir** — "doğrulama ayrı chat'te" kuralının yerine geçer, yukarıdaki izolasyon girdileri (yapım raporu yok, yalnız görev tanımı, kabul kriterleri, kontrol listesi, referanslar, dal kodu, CI) aynen uygulanır. Doğrulama ✓ PASS ve PR CI yeşilse yönetici squash-merge eder ve merge sonrası CI'yı izler (F8 boyunca `skills/validate.md`'nin "validator merge eder" adımının yerine geçer; doğrulama alt ajanı merge etmez, verdict'ini PR yorumu olarak yönetici yazar) (birleştirme yetkisi: proje sahibinin açık sözü, 2026-10-17). FAIL'de düzeltme yeni bir yapım alt ajanına, yeniden doğrulama yeni bir doğrulama alt ajanına verilir. **CI kapısı yöneticide (2026-10-23):** yapım/kapanış/düzeltme alt ajanı push edip biter, dal CI'ını yönetici izler (`skills/task.md` Bitiş Kapısı → "Yönetici düzeni istisnası"). **Soru düzeni:** proje sahibine yalnız çok kritik sorular gider (para, güvenlik, geri dönüşü zor kararlar); kolay kararlar önerisiyle verilir, `(öneriyle kaydedildi — ⚠)` diye işaretlenir ve faz sonunda (F8 Gate Check'ten önce) tek listede gösterilir. Yarım saati aşan adımlarda tek satırlık ara durum verilir; faz sonunda tahmini ve gerçekleşen süre karşılaştırılır.
+- **Talimattaki olgu iddiası kaynaklı olur (T172g dersi; proje sahibi kararı 2026-12-09):** Yönetici, yapım, düzeltme ya da doğrulama talimatına "ölçüldü / çalıştı / gerekmedi" gibi bir olgu cümlesi yazarsa yanına kanıt dosyasının yolunu koyar. Kanıtı olmayan cümle "varsayım (ölçülmedi)" diye etiketlenir. Yapım ajanı etiketli varsayımı Adım 4'te doğrulanacak dış varsayım sayar. **Neden:** T172g yapım talimatında kaynaksız "uç Referer olmadan çalıştı" cümlesi vardı; ölçüm bunu göstermiyordu ve hata merge'e kadar taşındı.
 - **Validator CI rasyonelizasyon yasağı (T11.2 savunma katmanı):**
   - Validator `Adım 0`'da son 3 main CI run'ını kontrol eder (`gh run list --branch main --limit 3`). Biri bile FAIL ise **HARD STOP**.
   - Task branch CI'sı da Faz 1 Adım 7a'da kontrol edilir. Task branch CI FAIL veya yok ise → finding / BLOCKED.
@@ -209,6 +210,9 @@ Bir task BLOCKED durumuna düştüğünde:
 | Doğrulama durumu | ✓ PASS / ✗ FAIL / ⛔ BLOCKED |
 | Bulgu sayısı | 0 |
 | Düzeltme gerekli mi | Hayır |
+
+## Gerçek Uç
+- Gerçek uç: [kanıt dosyası yolu — zaman, HEAD/imaj, cevap kodu, beklenen veri] / [yok — dış istek atan kod değişmedi] (`skills/task.md` Adım 4)
 
 ## Altyapı Değişiklikleri
 - Migration: [Var/Yok — varsa açıklama]
