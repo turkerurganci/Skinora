@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.29** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-11-29 — T172c: §9.32 satıcı ödemesinin göndereni artık satırda (ağın sıcak cüzdanı); boş eski satırda kural aynı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.30** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: §7.6c alıcının takas bağlantısını yenileme ucu; `ITEM_NOT_TRACEABLE`, `BUYER_TRADE_URL_INVALID`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 

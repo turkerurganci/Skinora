@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.16** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-10-23 — T170: S01 uptime notu — ölçüm Grafana Networks panosunda, açılış sayfasına geri konmadı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.17** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: S06 izsiz item hatası, S07 hazır-onay hataları ve BuyerTradeUrlNotice (takas bağlantısı uyarısı + formu). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -815,6 +815,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 - Steam API hatası: "Envanter okunamadı, lütfen tekrar deneyin"
 - Envanter gizli (`INVENTORY_PRIVATE`): "Envanteriniz gizli — işlem başlatmak için herkese açık yapın"; tekrar dene butonu yok
 - Hesabın CS2 envanteri yok (`INVENTORY_NOT_FOUND`, Steam 401 — 07 §6.1): "Bu hesapta CS2 envanteri yok — item başka bir Steam hesabındaysa o hesapla giriş yapın"; tekrar dene butonu yok (kalıcı durum)
+- **İzsiz item (T172g, `ITEM_NOT_TRACEABLE`, 422 — ilan oluşturma gönderiminde):** "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir item seçin." (`newTransaction.gate.errors.ITEM_NOT_TRACEABLE`; kasa, çıkartma, ajan gibi sertifikasız eşyalar). Kalıcı durum: tekrar dene butonu yok, seçim adımına dönülür ve başka item seçilir. Envanter listesi izi önceden göstermez (07 §6.1 listesi değişmedi); ret ilan gönderiminde döner
 
 #### Adım 2: İşlem Detayları
 
@@ -975,6 +976,9 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 
 > **[Göndermeye Hazırım] butonu (v3.0):** Tıklandığında platform üç kontrolü yapar (item hâlâ tradeable mı, alıcı MA aktif mi, alıcı envanteri okunabilir mi — 03 §2.3). Kontroller sırasında buton yükleniyor durumuna geçer.
 > - **Item artık yok/tradeable değil →** hata bildirimi: "Item artık gönderilebilir durumda değil." + iptal önerisi
+> - **Eşya izsiz (T172g, `ITEM_NOT_TRACEABLE`) →** hata: "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir item ile ilan açın." (`transactionDetail.actions.accepted.errors.ITEM_NOT_TRACEABLE`; T172g öncesi açılmış ilanlar bu kapıya düşer). Kalıcı: yeniden dene yok, "İşlemi İptal Et" önerilir
+> - **Alıcının takas bağlantısı geçersiz (T172g, `BUYER_TRADE_URL_INVALID`, 422) →** hata: "Alıcının takas bağlantısı geçersiz. Alıcıdan yenisi istendi — alıcı yeni bağlantıyı kaydettiğinde tekrar deneyebilirsiniz." Geçici: buton yeniden aktif kalır; alıcı tarafında `BuyerTradeUrlNotice` açılır (aşağıda)
+> - **Alıcının teklif listesi okunamadı (`STEAM_UNAVAILABLE`) →** mevcut Steam hatası: "Steam'e ulaşılamadı, lütfen tekrar deneyin"; ödemeden önce olduğu için tekrar denenir
 > - **Alıcı MA aktif değil →** bilgi bildirimi, işlem beklemede kalır
 > - **Alıcı envanteri gizli →** işlem ilerler ama uyarı gösterilir: "Alıcının envanteri gizli olduğu için teslimatı otomatik doğrulayamayacağız — alıcının 'Teslim aldım' onayı gerekecek."
 
@@ -1041,7 +1045,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 | Aksiyon alanı | "Item teslim edildi. Ödemeniz **{tarih}** tarihinde yapılacak." + kısa açıklama | "Item'ınız teslim edildi!" + koruma bilgisi |
 | Countdown | Mutabakat süresi — gün/saat cinsinden geri sayım | — |
 
-> **Mutabakat süresi gösterimi (v3.0):** Bu durumda işlem 8 gün açık kalır (02 §4.5.1). Kullanıcı neden beklediğini anlamalı, aksi hâlde "param neden gelmedi?" destek yükü doğar.
+> **Mutabakat süresi gösterimi (v3.0):** Bu durumda işlem en az 7 gün açık kalır (02 §4.5.1; T172g öncesi 8 gün; ödeme tarihi koruma bitişine ve iki görüşe bağlı olduğundan gösterilen tarih tahminidir — kesin an koruma bittiğinde belli olur). Kullanıcı neden beklediğini anlamalı, aksi hâlde "param neden gelmedi?" destek yükü doğar.
 >
 > - **Satıcıya:** "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak." + net ödeme tarihi
 > - **Alıcıya:** "Satıcı bu süre içinde trade'i geri alırsa paranız iade edilir." — alıcı için bu bir **güvence** mesajıdır, uyarı değil
@@ -1130,6 +1134,40 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 **Suspended Header:** Askıya alınmış oturumda global header yalnızca güvenli öğeleri gösterir: Logo (→ S05), Dil seçici (C10), Destek linki, Çıkış butonu. Korumalı navigasyon girişleri gizlenir: Bildirimler (S11), Profil (S08), Ayarlar (S10). Tıklama ile erişim denemesi → S03d'ye redirect.
 
 **S07'de:** Tüm aksiyonlar devre dışı/gizli: "Kabul Ediyorum", "İşlemi İptal Et", "İtiraz Et", "Ödeme Sorunu Bildir", adres "Değiştir" linki. Üstte turuncu banner: "Hesabınız askıya alınmıştır. İşlem detaylarını görüntüleyebilirsiniz ancak aksiyon alamazsınız." İşlem bilgileri, timeline, countdown salt okunur görüntülenir.
+
+#### S07 — Takas Bağlantısı Uyarısı ve Formu: `BuyerTradeUrlNotice` (T172g, 07 §7.6c)
+
+Steam alıcının işleme kayıtlı takas bağlantısını reddettiğinde (alıcı bağlantısını Steam'de yeniden üretmiştir) platform alıcının teklif listesini okuyamaz; teslim denetimi ve satıcının ödemesi alıcı yenisini kaydedene dek bekler (03 §3.5a).
+
+**Görünürlük:** yalnız **alıcı** görünümünde, işlem detay yanıtında `buyerTradeUrlInvalidSince` doluyken (sunucu, uç noktanın reddedeceği durumlarda alanı bastırır: yalnız ACCEPTED, SELLER_CONFIRMED, PAYMENT_RECEIVED, ITEM_DELIVERED). State'e göre birincil aksiyonun **üstünde** durur (aksiyonun beklediği şeyi engellediği için); suspended oturumda form devre dışıdır (Suspended Session Override).
+
+```
+┌───────────────────────────────────────────────┐
+│  ⚠ Steam takas bağlantınız artık çalışmıyor   │
+│  Steam bu işlem için verdiğiniz takas         │
+│  bağlantısını reddetti; büyük olasılıkla      │
+│  bağlantınızı yenilediniz. Yeni bağlantınızı  │
+│  aşağıya kaydedin; kaydedene dek teslim       │
+│  denetimi ve satıcının ödemesi bekler.        │
+│                                               │
+│  Yeni Steam takas bağlantısı                  │
+│  [ https://steamcommunity.com/tradeoffer/… ]  │
+│  Bağlantıyı Steam gizlilik ayarlarınızın      │
+│  altındaki "Üçüncü Taraf Siteler" bölümünde   │
+│  bulabilirsiniz: Steam takas ayarlarını aç    │
+│                                               │
+│  [Takas bağlantısını kaydet]                  │
+└───────────────────────────────────────────────┘
+```
+
+- Tek metin alanı + gönder butonu; alan boşken ya da kayıt sürerken buton devre dışı ("Kaydediliyor..."); başarıda alan temizlenir, işlem yeniden çekilir (uyarı kendiliğinden kalkar)
+- **Profil ayarlarındaki takas bağlantısı bölümü (S08/S10) değildir:** o profile yazar, bu form işleme yazar; ikisi karıştırılmaz
+- Hata mesajları (`transactionDetail.actions.buyerTradeUrlInvalid.errors.*`), `PUT /transactions/:id/buyer-trade-url` yanıtının kodundan:
+  - `INVALID_TRADE_URL` (400/422): "Bu, kendi hesabınıza ait geçerli bir Steam takas bağlantısı değil. Bağlantıyı Steam'den yeniden kopyalayın."
+  - `MOBILE_AUTHENTICATOR_REQUIRED`: "Item'ı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı."
+  - `STEAM_UNAVAILABLE`: "Bağlantıyı denetlemek için Steam'e ulaşılamadı. Lütfen biraz sonra tekrar deneyin."
+  - `INVALID_STATE_TRANSITION`, `TRANSACTION_ON_HOLD`, `TRANSACTION_ROWVERSION_MISMATCH`, `NOT_A_PARTY` ve diğer her kod için genel "Takas bağlantısı kaydedilemedi. Lütfen tekrar deneyin."
+- Satıcı bu uyarıyı görmez; satıcıya yalnız hazırlık onayında `BUYER_TRADE_URL_INVALID` hatası (yukarıda ACCEPTED) ve teslim bağlantısının güncellenmesi yansır
 
 #### S07 — Ödeme Edge Case Gösterimleri
 

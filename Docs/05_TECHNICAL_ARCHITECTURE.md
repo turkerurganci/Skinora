@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.45** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-05 — T172e: §7.6 bildirim teslim satırının yaşam döngüsü (commit sonrası kuyruk, süpürücü, en çok bir gönderim). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.46** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: §4.4a teslim ve mutabakat eşya izi kararı, olay tabloları, 7 gün. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -217,7 +217,7 @@ Steam ile tüm etkileşimi yönetir. .NET backend ile HTTP üzerinden haberleşi
 | Bileşen | Kaynak | Görev |
 |---|---|---|
 | Envanter okuma | Steam Community inventory ucu (anonim) | Satıcının satılabilir item'larını listelemek; teslimat doğrulamasında satıcının envanterini okumak |
-| Teklif listesi okuma (T172g) | `steamcommunity.com/tradeoffer/new/partnerinventory/` (platform oturumuyla, alıcının takas bağlantısındaki belirteçle) | Alıcının bağlam 16 (takas korumalı) ve 2 (açık) item'larını, sertifikalarıyla birlikte okumak — teslim kanıtı ve mutabakat girdisi (08 §2.4). Teklif **oluşturulmaz, gönderilmez** |
+| Teklif listesi okuma (T172g) | `steamcommunity.com/tradeoffer/new/partnerinventory/` (platform oturumuyla, alıcının takas bağlantısındaki belirteçle) | Alıcının bağlam 16 (takas korumalı) ve 2 (açık) item'larını, sertifikalarıyla birlikte okumak — teslim kanıtı ve mutabakat girdisi (08 §2.4.1). Teklif **oluşturulmaz, gönderilmez** |
 | Trade hold sorgusu | Steam Web API — `IEconService/GetTradeHoldDurations` | Kullanıcının Mobile Authenticator'ının aktif olup olmadığını belirlemek (02 §9.1) |
 | Platform oturumu (T172g) | `steam-session` (`WebBrowser` yenileme belirteci → `getWebCookies()`) | Web çerezlerini (`sessionid`, `steamLoginSecure`) belirteçten almak ve süresi dolmadan yenilemek; parola ve mobil doğrulayıcı sırrı **hiç saklanmaz**, ilk giriş bir kerelik araçla (DEPLOY_RUNBOOK §Q.2) |
 | Rate limiting | Custom kuyruk | Steam'in uç bazlı limitlerine uymak — Web API, anonim Community ve platform hesabı uçları **ayrı** kuyruklara sahiptir; Community envanter ucu belirgin biçimde daha sıkı limitlidir, oturumlu istekler anonimden de sıkıdır (08 §2.6) |
@@ -234,7 +234,7 @@ Steam ile tüm etkileşimi yönetir. .NET backend ile HTTP üzerinden haberleşi
 | .NET → Sidecar | HTTP REST | "Bu Steam ID'nin envanterini oku (önbelleksiz)", "Bu kullanıcının trade hold süresi nedir?", "Bu alıcının teklif listesini bu belirteçle oku" (`GET /api/partner-inventory/:steamId?token=`, T172g) |
 | Sidecar → .NET | — | **Yok.** Platform trade'in tarafı olmadığı için Steam'den push edilecek bir olay yoktur; tüm etkileşim istek/yanıt biçimindedir |
 
-> **Asset lineage:** Platform iki asset referansı tutar: `ItemAssetId` (satıcının envanterindeki orijinal) ve teslimat doğrulandığında alıcıda tespit edilen asset. Trade sonrası Steam yeni asset ID atadığı için alıcı tarafında **asset ID ile eşleştirme yapılamaz** — eşleştirme item sınıfı üzerinden, referans anlık görüntüye göre sayı farkıyla yapılır (02 §9.2, 06 §8.4). `EscrowBotAssetId` kavramı kaldırılmıştır.
+> **Asset lineage:** Platform iki asset referansı tutar: `ItemAssetId` (satıcının envanterindeki orijinal) ve teslimat doğrulandığında alıcıda tespit edilen asset. Trade sonrası Steam yeni asset ID atadığı için alıcı tarafında **asset ID ile eşleştirme yapılamaz** — eşleştirme T172g öncesi item sınıfı üzerinden, referans anlık görüntüye göre sayı farkıyla yapılırdı; T172g ile eşya **izi** (defindex + paintindex + aşınma bitleri + desen) üzerinden alıcının teklif listesinde yapılır (§4.4a; itemid her takasta değiştiği için izde yoktur) (02 §9.2, 06 §8.4). `EscrowBotAssetId` kavramı kaldırılmıştır.
 
 ### 3.3 Node.js Blockchain Servisi
 
@@ -487,7 +487,7 @@ Tüm hassas bilgiler (credentials, key'ler, connection string'ler) ortam bazınd
 | `ACCEPTED` | Alıcı kabul etti, satıcının hazırlık onayı bekleniyor |
 | `SELLER_CONFIRMED` | Satıcı göndermeye hazır olduğunu onayladı, ödeme bekleniyor. Ödeme adresi bu duruma girildiğinde alıcıya açılır |
 | `PAYMENT_RECEIVED` | Ödeme doğrulandı ve emanete alındı, satıcının item'ı doğrudan alıcıya göndermesi bekleniyor |
-| `ITEM_DELIVERED` | Teslimat doğrulandı. İşlem **mutabakat süresinde** (varsayılan 8 gün) — Steam'in trade geri alma penceresi kapanana kadar ödeme yapılmaz (02 §4.5.1) |
+| `ITEM_DELIVERED` | Teslimat doğrulandı. İşlem **mutabakat süresinde** (varsayılan 7 gün, T172g) — Steam takas koruması bitip eşyanın izi alıcının korumasız bağlamında iki ayrı okumada görülene kadar ödeme yapılmaz (02 §4.5.1, §4.4a) |
 | `COMPLETED` | İşlem tamamlandı |
 | `CANCELLED_TIMEOUT` | Timeout nedeniyle iptal |
 | `CANCELLED_SELLER` | Satıcı tarafından iptal |
@@ -535,7 +535,7 @@ Item hiçbir durumda platformda bulunmaz — "item iadesi" diye bir geçiş yan 
 | CREATED | timeout | CANCELLED_TIMEOUT | Yok — sorumlu: alıcı |
 | CREATED | seller_cancel | CANCELLED_SELLER | Yok |
 | CREATED | buyer_cancel | CANCELLED_BUYER | Yok |
-| ACCEPTED | seller_confirm_ready | SELLER_CONFIRMED | — (guard: item hâlâ tradeable, alıcı MA aktif, baseline alındı) |
+| ACCEPTED | seller_confirm_ready | SELLER_CONFIRMED | — (guard: item hâlâ tradeable ve izi ilandakiyle aynı, alıcı MA aktif, alıcının teklif listesi tabanı alındı — T172g, §4.4a) |
 | ACCEPTED | timeout | CANCELLED_TIMEOUT | Yok — **sorumlu: satıcı** (hazırlık onayı vermedi) |
 | ACCEPTED | seller_decline | CANCELLED_SELLER | Yok |
 | ACCEPTED | seller_cancel | CANCELLED_SELLER | Yok — `seller_decline` ile aynı sonuç, farklı tetikleyici (07 §7.7) |
@@ -549,7 +549,7 @@ Item hiçbir durumda platformda bulunmaz — "item iadesi" diye bir geçiş yan 
 | PAYMENT_RECEIVED | seller_cancel | CANCELLED_SELLER | Para alıcıya iade. Satıcı göndermekten vazgeçebilir; itibar cezası uygulanır (02 §7) |
 | PAYMENT_RECEIVED | buyer_cancel | — | **Kullanılamaz.** Ödeme sonrası alıcı tek taraflı iptal edemez (02 §7) |
 | ITEM_DELIVERED | complete | COMPLETED | Guard: **mutabakat süresi doldu VE son kontrolde item hâlâ alıcıda** (02 §4.5.1) — kod karşılığı `SettlementVerifiedAt NOT NULL ∧ DeliveryReversedAt NULL`. Payout on-chain onaylandıktan sonra. Aynı çift payout ve sweep üreticilerinde de okunur; guard tek başına yetmez çünkü ikisi de COMPLETED'dan önce para hareket ettirir (06 §3.5) |
-| ITEM_DELIVERED | delivery_reversed | REFUNDED | **Trade geri alınmış** — mutabakat sonu kontrolünde item alıcının envanterinde bulunamadı **ve satıcının envanterinde yeniden belirdi** (iki taraflı kontrol, 02 §4.5.1). Satıcıya ödeme yapılmaz, para alıcıya iade edilir, satıcıya fraud işareti konur ve işlem itibar paydasına yazılır (06 §3.1). Tetikleyen tek yol `SettlementVerificationJob`; launch'ta `settlement.reversal_auto_refund_enabled` kapalı olduğu için dal otomatik işlemez, imza admin'e eskale edilir |
+| ITEM_DELIVERED | delivery_reversed | REFUNDED | **Trade geri alınmış** — mutabakat kontrolünde eşyanın izi alıcının teklif listesinde (bağlam 16 ve 2) bulunamadı **ve satıcıdan gidişi görülmüşken satıcıda yeniden belirdi** (T172g, §4.4a) (iki taraflı kontrol, 02 §4.5.1). Satıcıya ödeme yapılmaz, para alıcıya iade edilir, satıcıya fraud işareti konur ve işlem itibar paydasına yazılır (06 §3.1). Tetikleyen tek yol `SettlementVerificationJob`; launch'ta `settlement.reversal_auto_refund_enabled` kapalı olduğu için dal otomatik işlemez, imza admin'e eskale edilir |
 | ITEM_DELIVERED | admin_resolve_refund | REFUNDED | Para alıcıya iade. **Item geri alınamaz** — platform item'a erişemez, zarar geri alma imkânı olmadan satıcıya devredilir (02 §10.4). Bu geçiş teslimatın kanıtlandığı bir işlemde yapıldığı için **ayrı bir gerekçe** ister (`overrideReason`, 07 §9.30 AD29 — T131) |
 | FLAGGED | admin_approve | CREATED | Flag kaldırılır, işlem normal akışa girer (03 §7.1) |
 | FLAGGED | admin_reject | CANCELLED_ADMIN | İşlem iptal edilir. FLAGGED yalnızca creation-time'da tetiklendiği için varlık transferi henüz olmamıştır (03 §7.1) |
@@ -624,6 +624,36 @@ Tekil transaction freeze'den farklı olarak, planlı bakım veya beklenmedik tam
 | Restart sonrası recovery | 1) Outage window boyunca overdue olmuş timeout job'ları hemen ateşlenmez. 2) Tüm aktif işlemlerin timeout süreleri outage window kadar uzatılır (reschedule). 3) Uzatma işlemi tamamlandıktan sonra Hangfire processing resume edilir |
 | Uptime tracking | Periyodik heartbeat job'ı (ör: 30 saniyede bir) `LastHeartbeat` timestamp'ını DB'ye yazar. Restart'ta son heartbeat ile şimdiki zaman farkı = outage window |
 | Audit | Maintenance mode giriş/çıkış ve otomatik timeout uzatma işlemleri AuditLog'a kaydedilir |
+
+### 4.4a Teslim ve Mutabakat Kararı — Eşya İzi (T172g)
+
+Steam Takas Koruması (Temmuz 2025) takasla gelen eşyayı alıcının herkese açık envanterinde 7 gün göstermez; sınıf sayımı bu pencerede sonuç üretmez. Teslim ve mutabakat kararı bu yüzden eşyanın **izine** ve alıcının **teklif listesine** dayanır (02 §9.2, §4.5.1). Okuma yolu: backend → `ISteamInventoryReader.ReadPartnerTraceAsync` → sidecar `GET /api/partner-inventory/:steamId?token=` (§3.2, 08 §2.4.1). Sertifikanın çözümü **backend**'dedir (`Skinora.Shared.Steam.ItemCertificateDecoder`, `ItemTrace`; saf fonksiyonlar, karar girdisi olduğu için sidecar yalnız ham değeri taşır — 08 §2.3).
+
+| Aşama | Ne olur | Sonuç |
+|---|---|---|
+| İlan (`TransactionCreationService`) | Satıcının okumasındaki sertifika çözülür; ham hex `ItemCertificate`, iz `ItemTraceKey` olur. İz yoksa (sertifika yok, aşınma/desen eksik, itemid ≠ asset id) ilan reddedilir | 422 `ITEM_NOT_TRACEABLE` |
+| Hazır-onay (`TransactionReadinessService`) | Taze satıcı okumasında iz yeniden çıkarılır: aynıysa `ItemTraceConfirmedAt`, farklıysa ret (`ITEM_NO_LONGER_AVAILABLE`), izsiz ilan `ITEM_NOT_TRACEABLE`. Sonra alıcının teklif listesi (bağlam 2 + 16) okunur: `READ` → `BuyerTraceBaselineAt`; izle eşleşme varsa ayrıca `BuyerTraceAlreadyHeldAt` (otomatik teslim ve mutabakat kapanır); `INVALID_LINK` → `BUYER_TRADE_URL_INVALID` + alıcıya `BuyerTradeUrlInvalidEvent`; `UNREADABLE` → `STEAM_UNAVAILABLE` (ödemeden önce, kimsenin parası bağlı değil) | Taban |
+| Teslim (`DeliveryVerificationService`; polling, süre sonu, itiraz, alıcı onayı turları) | Satıcı okuması aynen. Alıcı tarafı: iz ∧ taban dolu ∧ `AlreadyHeld` boş → alıcının listesi okunur; **tek** eşleşme (16 ya da 2) → `BUYER_TRACE_SEEN` ve alıcı tarafı "bilinen"; birden çok eşleşme, `AlreadyHeld`, okunamama → alıcı tarafı **bilinmiyor** (asla Delivered/yanlış-teslim imzası değil). İz yoksa eski sınıf sayımı | Kanıt bayrakları (06 §3.5a) |
+| Mutabakat (`SettlementVerificationJob` → `SettlementVerificationService` → `SettlementTraceDecision.Decide`) | `PayoutEligibleAt` (teslim + `payout_settlement_days`) sonrası satır 15 dk'da bir (`settlement.trace_read_interval_minutes`) alıcının listesinden okunur; karar saf fonksiyondadır | Aşağıdaki tablo |
+
+**Teslim kanıtı.** Yeterlilik: `BUYER_CONFIRMED ∨ (SELLER_ASSET_GONE ∧ (INVENTORY_DELTA ∨ BUYER_TRACE_SEEN))`. Yanlış-teslim imzası: `SELLER_ASSET_GONE ∧ ¬INVENTORY_DELTA ∧ ¬BUYER_TRACE_SEEN` (alıcı tarafı bilinen ve izin gelmediği hâlde). **İz yolu** (`SELLER_ASSET_GONE ∧ BUYER_TRACE_SEEN`, `IsTraceProof`) açılış kapısını `delivery.inventory_evidence_auto_release_enabled` beklemeden `ITEM_DELIVERED` yapar (sahip kararı 2026-12-08); sayım yolu kapının arkasında kalır. Süre sonunda eşya satıcıdaysa iptal + iade (`SellerProvenToStillHoldTheItem`), gitmiş ama alıcı tarafı okunamıyorsa bekletme sürer ve süre sonundan `settlement.unreadable_escalation_hours` sonra admin'e **bir kez** `DELIVERY_BUYER_UNREADABLE` uyarısı gider (`DeliveryUnreadableAlertedAt`; yalnız görünürlük).
+
+**Mutabakat kararı** (`SettlementTraceDecision`, ayarlar 06 §3.17 Id 61, 62, 84–86):
+
+| Okuma | Adım | Sonuç |
+|---|---|---|
+| Okunamadı (`UNREADABLE` / `INVALID_LINK`) | `Unreadable` | `Inconclusive`: tur tekrarlanır; `settlement.unreadable_escalation_hours` (48 sa) sonra admin. `INVALID_LINK` ayrıca bildirim |
+| Aynı izli > 1 eşya | `TwinTrace` | Admin — `SETTLEMENT_TRACE_AMBIGUOUS` (yapışkan) |
+| Tek eşleşme, bağlam 16 | `WaitProtected` | Bekle. `now > PayoutEligibleAt + settlement.protection_overdue_hours` (48 sa) → admin `SETTLEMENT_PROTECTION_OVERDUE`. 2'de görülmüş damga varsa (`WaitProtectedAgain`) damga sıfırlanır + uyarı logu |
+| Tek eşleşme, bağlam 2, damga yok | `WaitFirstUnprotected` | `SettlementUnprotectedFirstSeenAt` = şimdi; bekle |
+| Tek eşleşme, bağlam 2, damgadan ≥ `settlement.unprotected_second_sighting_minutes` (60 dk) | `Verified` | `ClearForPayoutAsync` → `SettlementVerifiedAt` (yapışkan eskalasyon denetimi aynen) |
+| Tek eşleşme, bağlam 2, damgadan < 60 dk | `WaitSecondSighting` | Bekle (aynı tur iki kez sayılmaz: damga ilk okumada yazıldığı için ikinci görüş her zaman sonraki turdur) |
+| Alıcıda yok, bağlam 2 damgası var | `LeftAfterUnprotected` | Admin — `SETTLEMENT_AMBIGUOUS_DEPARTURE` |
+| Alıcıda yok, damga yok | `NotWithBuyer` | Satıcı tarafı okunur (kayıtlı takas bağlantısı varsa teklif listesi, yoksa anonim açık envanter): satıcıda iz var **ve** satıcıdan gidiş görülmüşse (`SELLER_ASSET_GONE` ya da alıcıda iz görülmüş) → geri alma imzası (`ReversalSignature`; `settlement.reversal_auto_refund_enabled` kapalıyken admin `SETTLEMENT_REVERSAL_GATED`); değilse `AmbiguousDeparture` (admin) |
+
+Savunma dalları (ön okumasız, ilk turda admin): iz yok → `SETTLEMENT_UNTRACEABLE_ITEM`; `BuyerTraceAlreadyHeldAt` dolu → `SETTLEMENT_TRACE_ALREADY_HELD`; teslim tabanı yok → `SETTLEMENT_NO_DELIVERY_REFERENCE`. **Ödeme** `Verified` ile açılmaz: satıcı ödemesi ve depozit sweep'i yine `outbound.auto_send_enabled` admin onay kapısından (§3.3) geçer. Her okuma — teslim, mutabakat ve satıcı tarafı — yalnız-ekleme `PartnerInventoryObservations` tablosuna yazılır (06 §3.5c); yalnız sayılar ve eşleşen asset id saklanır, alıcının geri kalan envanteri saklanmaz.
+
+**Geçersiz takas bağlantısı.** Okuma `INVALID_LINK` dönerse işlem `BuyerTradeUrlInvalidSince` ile damgalanır, alıcıya `BUYER_TRADE_URL_INVALID` bildirimi gider (`BuyerTradeUrlInvalidEvent`; en çok 24 saatte bir, `BuyerTradeUrlInvalidNotifiedAt`) ve alıcı `PUT /transactions/:id/buyer-trade-url` (07 §7.6c) ile yenisini kaydeder; satıcının teslim bağlantısı aynı kolondan üretildiği için o da düzelir.
 
 ### 4.5 Emergency Hold Mekanizması
 
@@ -710,8 +740,9 @@ Her state geçişi bir domain event publish eder. Aşağıdaki tablo **kodda var
 | `PaymentReceivedEvent` | `AmountValidationService`<br>`.AdvanceStateMachineAsync` | Notification, Realtime | Satıcıya "ödeme alındı" (`PAYMENT_RECEIVED`) + `PaymentConfirmed` push. Push **işlem odasına** gider (`SendAsync(TransactionId, …)`), yani odaya katılmış her iki taraf alır. **Para bilgisini taşır** (tutar / token / txHash) |
 | `TransactionStatusChangedEvent`<br>(→ `PAYMENT_RECEIVED`) | `AmountValidationService`<br>`.AdvanceStateMachineAsync` | Notification, Realtime | **Satıcıya "para emanette, item'ı doğrudan alıcıya gönder"** (`DELIVERY_EXPECTED`, 03 §3.5 adım 2) + `StatusChanged` push. Aynı unit-of-work'te teslimat penceresi damgalanır (T124). P2P'de satıcıyı dürten **tek** çağrı budur (T140) |
 | `TransactionStatusChangedEvent`<br>(→ `ITEM_DELIVERED`) | `DeliveryConfirmationService`<br>`DeliveryTimeoutRound`<br>`DeliveryDisputeRound`<br>`DeliveryPollingJob` (kapı açıkken) | Realtime | **Yalnız gerçek-zamanlı rozet — inbox bildirimi YOKTUR** (03 §3.5 adım 9; 06 §2.13 kataloğunda tanımlı değil). Süre sonu turu ve teslimat taraması geçişi aynı yardımcıyla (`InventoryDeliveryTransition`) yapar |
-| `DeliveryDetectedEvent` | `DeliveryPollingJob` (kapı kapalıyken) | Notification | Teslimat taraması item'ın satıcıdan çıkıp alıcıya geldiğini aynı turda gördü ama envanter kanıtı kapısı kapalı → **alıcıya** "kontrol et, geldiyse onayla" (`DELIVERY_DETECTED`, `P2P-DeliveryPollingJob`). Kanıt bayraklarıyla aynı unit-of-work'te yayınlanır; işlem başına en çok bir kez |
-| `SettlementReviewRequiredEvent` | `SettlementVerificationJob` | Notification | Mutabakat turu sonuçsuz → admin incelemesine düşer (T129) |
+| `DeliveryDetectedEvent` | `DeliveryPollingJob` (kapı kapalıyken; T172g: yalnız **sayım yolu** — iz yolu kapıyı beklemeden ITEM_DELIVERED yaptığı için bu olayı üretmez, §4.4a) | Notification | Teslimat taraması item'ın satıcıdan çıkıp alıcıya geldiğini aynı turda gördü ama envanter kanıtı kapısı kapalı → **alıcıya** "kontrol et, geldiyse onayla" (`DELIVERY_DETECTED`, `P2P-DeliveryPollingJob`). Kanıt bayraklarıyla aynı unit-of-work'te yayınlanır; işlem başına en çok bir kez |
+| `SettlementReviewRequiredEvent` | `SettlementVerificationJob` | Notification | Mutabakat turu sonuçsuz → admin incelemesine düşer (T129). T172g gerekçeleri: `SETTLEMENT_UNTRACEABLE_ITEM`, `SETTLEMENT_TRACE_ALREADY_HELD`, `SETTLEMENT_TRACE_AMBIGUOUS`, `SETTLEMENT_PROTECTION_OVERDUE`; ayrıca `DeliveryTimeoutRound` süre sonunda alıcı uzun süre okunamazsa aynı olayı `DELIVERY_BUYER_UNREADABLE` ile bir kez yayınlar (`SettlementEscalationReason`a yazılmaz) |
+| `BuyerTradeUrlInvalidEvent` (T172g) | `TransactionReadinessService`, `DeliveryVerificationService`, `SettlementVerificationService` (`PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync`) | Notification | Steam alıcının kayıtlı takas bağlantısını reddetti → **alıcıya** `BUYER_TRADE_URL_INVALID`: işlem sayfasından yenisini kaydet (07 §7.6c). İşlem başına en çok 24 saatte bir (`BuyerTradeUrlInvalidNotifiedAt`) |
 | `SettlementReversalDetectedEvent` | `SettlementVerificationJob` | Notification | Trade geri alınmış → admin/taraf bildirimi. **Fraud işareti bir tüketiciden gelmez** — yayıncının kendisi aynı unit-of-work'te yazar; iade `PaymentRefundToBuyerRequestedEvent` ile ayrı yürür |
 | `TransactionStatusChangedEvent`<br>(→ `REFUNDED`) | `SettlementVerificationJob` | Realtime | Mutabakatta geri alma tespit edildi → taraf ekranları mutabakat sayacını göstermeye devam etmesin. `SettlementReversalDetectedEvent` ile **aynı** unit-of-work'te yayınlanır (aşağıdaki nota bak) |
 | `PayoutCompletedEvent` | `OutgoingTransferConfirmationJob` | Notification, Realtime | Payout onaylandı → `COMPLETED`; **her iki tarafa** bildirim (`TRANSACTION_COMPLETED`) |

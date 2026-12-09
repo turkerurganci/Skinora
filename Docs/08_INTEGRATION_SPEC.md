@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-05 — T172e kapanışı (T172f doğrulama notu D4): §3.4 geç ödeme / yanlış token Ethereum satırına onay sayısı 0 yazılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.55** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-09 — T172g: §2.3.1 Item Certificate eşya izi karar girdisi, §2.4 doğrulama. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -318,9 +318,28 @@ Teslimat doğrulaması için "envanter okunamadı" ile "envanter okundu ve item 
 
 | Veri | Kullanım |
 |------|----------|
-| `assetid` | **Yalnız satıcı tarafında** — `ItemAssetId` hâlâ envanterde mi? Trade sonrası Steam yeni ID atadığı için alıcı tarafında kullanılamaz |
-| `classid` + `instanceid` | **Alıcı tarafında** — referans anlık görüntüye göre sayı farkı (02 §9.2) |
+| `assetid` | **Yalnız satıcı tarafında** — `ItemAssetId` hâlâ envanterde mi? Trade sonrası Steam yeni ID atadığı için alıcı tarafında kullanılamaz; sertifikadaki `itemid`'nin okunan `assetid`'ye eşitliği ise iz güvenliğinin parçasıdır (§2.3.1) |
+| `asset_properties` `propertyid 6` (sertifika) | **T172g — karar girdisi:** eşya izi (§2.3.1). Satıcı okumasında ilan/hazır-onay izi; alıcı tarafında teklif listesi okumasında (§2.4.1) aynı iz aranır. Hem açık envanter (bağlam 2) hem teklif listesi (bağlam 2 ve 16) aynı alanı taşır |
+| `classid` + `instanceid` | **Alıcı tarafında — eski sayım yolu** — referans anlık görüntüye göre sayı farkı (02 §9.2); takas korumasında (7 gün) alıcının açık envanterinde görünmediği için sonuç üretmez, yalnız izsiz eski işlemlerde ve `WRONG_ITEM` denetiminde kalır |
 | `tradable` | İşlem oluşturma ve hazırlık onayı kapısı; trade-protected item'lar da burada elenir |
+
+#### 2.3.1 Item Certificate — eşya izi artık karar girdisi (T172g)
+
+**Neden.** Takas her seferinde `assetid`'i değiştirir ve kalıcı bir kimlik yoktur (`original_id` Valve'ce 2017'de kapatıldı; `IEconItems_730/GetPlayerItems` 410 döndürür). Steam'in takas koruması alıcının açık envanterinde item'ı 7 gün göstermediği için sınıf sayımı da yoktur (§2.4.1). Geriye item'ın **üretilmiş görünümü** kalır — tanım, boya, tam aşınma float'ı ve desen tohumu, varsa çıkartma ve anahtarlıklar (üçüncü taraf float veritabanlarının izlediği aynı demet). Bu görünüm envanter cevabının `asset_properties` alanındaki `propertyid 6` ("Item Certificate") değerinde taşınır. T122'de bu alanlar "karar girdisi değildi" (kapsam dışı: `WRONG_ITEM`, 02 §9.2); **T172g'den itibaren karar girdisidir** (teslim kanıtı ve mutabakat — 02 §9.2, §4.5.1).
+
+**Çözüm** (`Skinora.Shared.Steam.ItemCertificateDecoder`, saf fonksiyon; sidecar ham değeri olduğu gibi taşır — `assetProperties` değişmedi, çözüm backend'dedir):
+
+1. Değer hex dizisidir (≤ 2048 karakter, çift uzunluk). Bayt 0 **XOR anahtarıdır**; her bayt bu anahtarla XOR'lanınca düz tampon çıkar (düz tamponun 0. baytı 0'dır).
+2. Düz bayt `1 … n-5` bir `CEconItemPreviewDataBlock` protobuf'udur; **son 4 bayt sağlamadır**.
+3. Kullanılan alanlar: `2` itemid, `3` defindex, `4` paintindex, `7` paintwear (**uint32 varint = float32 bit deseni**), `8` paintseed, `12` çıkartmalar, `20` anahtarlıklar (`11` customname okunur ama ize **girmez**). Bilinen bir alan beklenmeyen tel türünde gelirse yapısal bozukluktur (atlanmaz).
+
+**İz** (`ItemTrace`, anahtar `v1:d{defindex}:p{paintindex}:w{paintwear bitleri, hex}:s{paintseed}` + sıralı `:st[…]` ve `:kc[…]`): `itemid` (her takasta değişir), `inventory` alanı (aynı eşyanın iki okumasında farklı çıktı), accountid, killeater sayacı (oyunda artar; korumadaki eşya oyunda kullanılabilir) ve **isim etiketi** (sahip kararı K8: koruma bittikten sonra uygulanan etiket ikinci görüşü bozmasın; ham sertifika denetim için `Transaction.ItemCertificate`'ta saklanır) izin **dışındadır**. Aşınma **bit düzeyinde** karşılaştırılır; Steam'in yanına yazdığı `float_value` metni altı haneye yuvarlandığı için hiç okunmaz. Ölçüm (2026-12-08): bir Tec-9'un üç sertifikası iki takas boyunca aynı ize çözüldü (defindex 30, paintindex 2, paintwear `0x3e0e0211`, paintseed 666), `itemid` her seferinde farklıydı (18514036356, 53879295069, 54796879915).
+
+**Sağlama baytı denetlenmez — gerekçe.** Formülü belgelenmemiştir; topluluğun yayımladığı aday (düz tamponun crc32'si ile protobuf uzunluğunun karışımı) kayıtlı gerçek sertifikalarda on iki bayt sırası/girdi varyantının hiçbirinde tutmadı. Gerçek sertifikaların hepsini reddeden bir denetim hiç denetim olmamasından kötüdür. Güvenlik bunun yerine üç şeye dayanır: protobuf'un **tam** ayrışması (kalan bayt, kesik alan ya da yanlış tel türü yok), dört iz alanının varlığı, ve **çözülen `itemid`'nin sertifikanın okunduğu `assetid`'ye eşit olması** (başka bir asset'i adlandıran sertifika bu eşya için kanıt değildir). Bunlardan biri tutmazsa iz geçersizdir.
+
+**Sonuçlar** (`ItemTraceStatus`): `Traced` (iz kuruldu); `Untraceable` (sertifika yok ya da paintwear/paintseed eksik — kasa, çıkartma, ajan gibi; iz anahtarı 1024 karakteri aşarsa da); `Invalid` (sertifika ayrışmıyor ya da başka bir asset'in itemid'sini taşıyor). **İlan ve hazır-onayında yalnız `Traced` kabul edilir** (`ITEM_NOT_TRACEABLE`, 07 §7.2); hazır-onayında okuma sertifikasız/güvenilmezse bu bir kanıt değil bir okunamama sayılır (`STEAM_UNAVAILABLE`, tekrar denenir). İlan okuması önbellekten gelebilir; hazır-onay okuması önbelleği atlar (§2.3 cache bypass), iz bu taze okumada yeniden çıkarılır ve ilandakiyle eşit olmalıdır.
+
+**Neden iz yetmeyebilir (bilinen sınır).** İz tekil kimlik değildir: aynı üretilmiş görünüme sahip iki eşya (kopya/dupe) aynı alıcıda bulunabilir. Bir okumada izle eşleşen birden çok asset **hiçbir zaman** otomatik karara dönüşmez (teslimde "bilinmiyor", mutabakatta `SETTLEMENT_TRACE_AMBIGUOUS` — admin). Alıcıda aynı iz hazır-onay anında zaten varsa otomatik yol o işlemde kapanır (`BuyerTraceAlreadyHeldAt`).
 
 ### 2.4 Trade Offer Yönetimi
 
@@ -336,7 +355,7 @@ Bu bağlantı `Transaction.BuyerTradeUrl` alanından üretilir (06 §3.5); item 
 
 **Kaldırılan bağımlılıklar:** `steam-tradeoffer-manager`, `steamcommunity` (oturum/çerez yönetimi), `steam-totp` (2FA ve mobil trade onayı), bot hesabı kimlik bilgileri, `trade_offer.*` webhook sözleşmesi ve `TradeOfferDirection` sözlüğü.
 
-> **Doğrulama nasıl yapılır:** Platform trade'in tarafı olmadığı için Steam'den "offer kabul edildi" bildirimi alamaz ve `getExchangeDetails` ile yeni asset ID'yi çözemez. Teslimat, her iki tarafın **public envanteri okunarak** doğrulanır: satıcının `ItemAssetId`'si düştü mü ve alıcıda beklenen item sınıfının sayısı arttı mı (02 §9.2, 06 §2.24). Ayrıntılar §2.3.
+> **Doğrulama nasıl yapılır:** Platform trade'in tarafı olmadığı için Steam'den "offer kabul edildi" bildirimi alamaz ve `getExchangeDetails` ile yeni asset ID'yi çözemez. Teslimat, satıcı tarafında **public envanter** okunarak, alıcı tarafında **eşya izinin alıcının teklif listesinde** (bağlam 16 ya da 2, §2.4.1) belirmesiyle doğrulanır: satıcının `ItemAssetId`'si düştü mü ve izi alıcıda tabanda olmadığı hâlde göründü mü (T172g; eski yol: alıcıda beklenen item sınıfının sayısı arttı mı) (02 §9.2, 06 §2.24). Ayrıntılar §2.3, §2.3.1.
 
 **Trade offer durumları:** Kaldırıldı (v3.0). Steam'in offer durum kodlarının (`Active`, `Accepted`, `Countered`, `Declined`, `Expired`, `Canceled`, `InvalidItems`, `CreatedNeedsConfirmation`) platformda bir karşılığı yoktur — offer'ı platform göndermediği için durum kodunu görebileceği bir kanal da yoktur; kod yalnız trade'in taraflarına görünür. Counter offer, red ve süre dolması artık taraflar arasında geçer, platform yalnız **sonucu** gözlemler: item el değiştirdi mi (§2.3, 02 §9.2). Aynı ifade 03 §2.3/5'te de yazılıdır.
 
