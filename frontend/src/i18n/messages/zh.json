@@ -1266,7 +1266,7 @@
   },
   "dashboard": {
     "title": "控制面板",
-    "newTransaction": "+ 发起新交易",
+    "newTransaction": "新交易",
     "tabs": {
       "ariaLabel": "交易列表标签",
       "active": "进行中",
@@ -1274,19 +1274,24 @@
       "cancelled": "已取消"
     },
     "stats": {
-      "completed": "交易数",
+      "completed": "已完成交易",
       "successRate": "成功率",
-      "score": "信誉分"
+      "score": "信誉分",
+      "title": "你的概况",
+      "notEnoughData": "数据尚不足",
+      "newUser": "新用户"
     },
     "row": {
       "noCounterparty": "暂无对方",
-      "rowAriaLabel": "交易 {id} {itemName}"
+      "rowAriaLabel": "交易 {id} {itemName}",
+      "roleSeller": "你在出售",
+      "roleBuyer": "你在购买"
     },
     "empty": {
       "active": {
-        "title": "您还没有进行中的交易",
-        "description": "使用下方按钮发起您的第一笔交易。",
-        "cta": "发起第一笔交易"
+        "title": "没有进行中的交易",
+        "description": "从库存中选择一件物品，几分钟内即可发布第一笔交易。",
+        "cta": "开始第一笔交易"
       },
       "completed": {
         "title": "暂无已完成的交易",
@@ -1308,6 +1313,21 @@
       "title": "需要登录",
       "description": "请使用 Steam 登录以查看您的控制面板。",
       "cta": "使用 Steam 登录"
+    },
+    "greeting": "你好，{name}",
+    "subtitle": "你的交易、轮到谁操作以及剩余时间。",
+    "yourMove": {
+      "title": "轮到你了（{count}）",
+      "action": {
+        "buyer": {
+          "CREATED": "查看并接受交易",
+          "SELLER_CONFIRMED": "发送付款"
+        },
+        "seller": {
+          "ACCEPTED": "确认你已准备好",
+          "PAYMENT_RECEIVED": "在 Steam 上发送物品"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1515,7 +1535,12 @@
         "NETWORK_UNAVAILABLE": "所选网络之一暂时不可用。请移除该网络或稍后再试。",
         "NETWORK_MIN_AMOUNT_NOT_MET": "价格低于您所选某个网络的最低销售金额。请移除该网络或提高价格。"
       },
-      "errorNetwork": "网络：{network}"
+      "errorNetwork": "网络：{network}",
+      "youReceive": "你将收到",
+      "youReceiveHint": "佣金由买家支付；全部价格将发送给你。",
+      "tronFeeNote": "在 TRON 上，如果付款网络费超过佣金的设定比例，超出部分将从此金额中扣除。",
+      "payoutTiming": "物品交付且 Steam 的 7 天交易保护结束后，你的款项才会发出。",
+      "details": "挂单信息"
     }
   },
   "transactionDetail": {

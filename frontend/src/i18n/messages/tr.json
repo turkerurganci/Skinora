@@ -1265,8 +1265,8 @@
     "removeFilter": "{label} filtresini kaldır"
   },
   "dashboard": {
-    "title": "Kontrol Paneli",
-    "newTransaction": "+ Yeni İşlem Başlat",
+    "title": "Panel",
+    "newTransaction": "Yeni işlem",
     "tabs": {
       "ariaLabel": "İşlem listesi sekmeleri",
       "active": "Aktif",
@@ -1274,19 +1274,24 @@
       "cancelled": "İptal"
     },
     "stats": {
-      "completed": "İşlem",
-      "successRate": "Başarı",
-      "score": "Skor"
+      "completed": "Tamamlanan işlem",
+      "successRate": "Başarı oranı",
+      "score": "İtibar puanı",
+      "title": "Özetin",
+      "notEnoughData": "Henüz yeterli veri yok",
+      "newUser": "Yeni kullanıcı"
     },
     "row": {
       "noCounterparty": "Karşı taraf yok",
-      "rowAriaLabel": "İşlem {id} {itemName}"
+      "rowAriaLabel": "İşlem {id} {itemName}",
+      "roleSeller": "Satıyorsun",
+      "roleBuyer": "Alıyorsun"
     },
     "empty": {
       "active": {
-        "title": "Henüz aktif işleminiz yok",
-        "description": "İlk işleminizi başlatmak için aşağıdaki butonu kullanın.",
-        "cta": "İlk İşleminizi Başlatın"
+        "title": "Açık işlemin yok",
+        "description": "Envanterinden bir eşya seçip ilk ilanını birkaç dakikada açabilirsin.",
+        "cta": "İlk işlemini başlat"
       },
       "completed": {
         "title": "Tamamlanmış işlem yok",
@@ -1308,6 +1313,21 @@
       "title": "Giriş yapmanız gerekiyor",
       "description": "Kontrol panelini görmek için Steam ile giriş yapın.",
       "cta": "Steam ile Giriş Yap"
+    },
+    "greeting": "Merhaba, {name}",
+    "subtitle": "İşlemlerin, sıranın kimde olduğu ve kalan süreler.",
+    "yourMove": {
+      "title": "Senin hamlen ({count})",
+      "action": {
+        "buyer": {
+          "CREATED": "İşlemi incele ve kabul et",
+          "SELLER_CONFIRMED": "Ödemeyi gönder"
+        },
+        "seller": {
+          "ACCEPTED": "Hazır olduğunu onayla",
+          "PAYMENT_RECEIVED": "Eşyayı Steam'de gönder"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1515,7 +1535,12 @@
         "NETWORK_UNAVAILABLE": "Seçtiğiniz ağlardan biri şu anda kullanılamıyor. O ağı kaldırın ya da daha sonra tekrar deneyin.",
         "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin."
       },
-      "errorNetwork": "Ağ: {network}"
+      "errorNetwork": "Ağ: {network}",
+      "youReceive": "Eline geçecek",
+      "youReceiveHint": "Komisyonu alıcı öder; fiyatın tamamı sana gönderilir.",
+      "tronFeeNote": "TRON'da gönderim ücreti komisyonun belirlenen payını aşarsa aşan kısım bu tutardan düşülür.",
+      "payoutTiming": "Ödemen, eşya alıcıya teslim edilip Steam'in 7 günlük takas koruması bitince gönderilir.",
+      "details": "İlan bilgileri"
     }
   },
   "transactionDetail": {

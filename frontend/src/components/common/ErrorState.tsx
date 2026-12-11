@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   CircleAlert,
@@ -81,6 +82,7 @@ export function ErrorState({
   const t = useTranslations("errorState");
   const tCommon = useTranslations("common");
   const locale = useLocale();
+  const pathname = usePathname();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const resolved: ErrorKind = kind ?? (error !== undefined ? errorKindOf(error) : "generic");
   const retryAfter =
@@ -104,10 +106,8 @@ export function ErrorState({
         ? "text-accent-text bg-accent-soft"
         : "text-danger-text bg-danger-soft";
 
-  const loginHref =
-    typeof window !== "undefined"
-      ? `/${locale}/auth/login?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`
-      : `/${locale}/auth/login`;
+  // usePathname SSR ve istemcide aynı değeri verir (window okumak hidrasyon uyuşmazlığı yapıyordu).
+  const loginHref = `/${locale}/auth/login?returnUrl=${encodeURIComponent(pathname ?? `/${locale}`)}`;
 
   return (
     <div

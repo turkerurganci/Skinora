@@ -9,7 +9,6 @@ import {
   ChevronDown,
   LayoutDashboard,
   LifeBuoy,
-  ListOrdered,
   LogOut,
   Plus,
   Settings,
@@ -113,10 +112,7 @@ function AuthedNav() {
   const t = useTranslations("nav");
   const locale = useLocale();
   const pathname = usePathname();
-  const links = [
-    { href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard },
-    { href: `/${locale}/transactions`, label: t("transactions"), icon: ListOrdered },
-  ];
+  const links = [{ href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard }];
   return (
     <nav className="hidden items-center gap-1 md:flex" aria-label={t("primary")}>
       {links.map((l) => {
@@ -261,10 +257,6 @@ function UserMenu() {
             <Link role="menuitem" href={`/${locale}/dashboard`} className={item}>
               <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
               {t("dashboard")}
-            </Link>
-            <Link role="menuitem" href={`/${locale}/transactions`} className={item}>
-              <ListOrdered className="h-4 w-4" aria-hidden="true" />
-              {t("transactions")}
             </Link>
             <Link role="menuitem" href={`/${locale}/transactions/new`} className={item}>
               <Plus className="h-4 w-4" aria-hidden="true" />

@@ -46,9 +46,9 @@ function classify(
 }
 
 const ZONE_STYLE: Record<"green" | "yellow" | "red", string> = {
-  green: "text-green-700",
-  yellow: "text-yellow-700",
-  red: "text-red-700 animate-pulse",
+  green: "text-fg-muted",
+  yellow: "text-warning-text",
+  red: "text-danger-text",
 };
 
 export function CountdownTimer({
@@ -78,7 +78,7 @@ export function CountdownTimer({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700",
+          "inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-xs font-medium text-fg-muted",
           className,
         )}
         role="status"
@@ -92,7 +92,7 @@ export function CountdownTimer({
         </svg>
         {t("frozen")}
         {frozenReason && (
-          <span className="text-gray-500">({t(`freezeReason.${frozenReason}`)})</span>
+          <span className="text-fg-subtle">({t(`freezeReason.${frozenReason}`)})</span>
         )}
       </span>
     );
@@ -104,7 +104,7 @@ export function CountdownTimer({
   return (
     <span
       className={cn(
-        "inline-flex flex-col items-start gap-0.5 font-mono text-sm tabular-nums",
+        "num inline-flex flex-col gap-0.5 text-sm font-medium",
         ZONE_STYLE[zone],
         className,
       )}

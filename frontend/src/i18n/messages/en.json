@@ -1266,7 +1266,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "newTransaction": "+ Start a new transaction",
+    "newTransaction": "New trade",
     "tabs": {
       "ariaLabel": "Transaction list tabs",
       "active": "Active",
@@ -1274,19 +1274,24 @@
       "cancelled": "Cancelled"
     },
     "stats": {
-      "completed": "Transactions",
+      "completed": "Completed trades",
       "successRate": "Success rate",
-      "score": "Score"
+      "score": "Reputation score",
+      "title": "Your summary",
+      "notEnoughData": "Not enough data yet",
+      "newUser": "New user"
     },
     "row": {
       "noCounterparty": "No counterparty yet",
-      "rowAriaLabel": "Transaction {id} {itemName}"
+      "rowAriaLabel": "Transaction {id} {itemName}",
+      "roleSeller": "You're selling",
+      "roleBuyer": "You're buying"
     },
     "empty": {
       "active": {
-        "title": "You have no active transactions",
-        "description": "Use the button below to start your first transaction.",
-        "cta": "Start your first transaction"
+        "title": "No open trades",
+        "description": "Pick an item from your inventory and open your first listing in a few minutes.",
+        "cta": "Start your first trade"
       },
       "completed": {
         "title": "No completed transactions",
@@ -1308,6 +1313,21 @@
       "title": "Sign-in required",
       "description": "Sign in with Steam to view your dashboard.",
       "cta": "Sign in with Steam"
+    },
+    "greeting": "Hi, {name}",
+    "subtitle": "Your trades, whose turn it is and the time left.",
+    "yourMove": {
+      "title": "Your move ({count})",
+      "action": {
+        "buyer": {
+          "CREATED": "Review and accept the trade",
+          "SELLER_CONFIRMED": "Send the payment"
+        },
+        "seller": {
+          "ACCEPTED": "Confirm you're ready",
+          "PAYMENT_RECEIVED": "Send the item on Steam"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1515,7 +1535,12 @@
         "NETWORK_UNAVAILABLE": "One of the selected networks is temporarily unavailable. Remove it or try again later.",
         "NETWORK_MIN_AMOUNT_NOT_MET": "The price is below the minimum sale amount of a network you selected. Remove that network or raise the price."
       },
-      "errorNetwork": "Network: {network}"
+      "errorNetwork": "Network: {network}",
+      "youReceive": "You receive",
+      "youReceiveHint": "The buyer pays the commission; the full price is sent to you.",
+      "tronFeeNote": "On TRON, if the payout network fee exceeds the set share of the commission, the excess is deducted from this amount.",
+      "payoutTiming": "Your payout is sent after the item is delivered and Steam's 7-day trade protection ends.",
+      "details": "Listing details"
     }
   },
   "transactionDetail": {

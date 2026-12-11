@@ -86,7 +86,7 @@ export function watch(page: Page): { errors: string[]; failed: string[] } {
   const errors: string[] = [];
   const failed: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 300));
+    if (m.type() === 'error') errors.push(m.text().slice(0, Number(process.env.TOUR_ERR_LEN || 300)));
   });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + String(e).slice(0, 300)));
   page.on('response', (r) => {

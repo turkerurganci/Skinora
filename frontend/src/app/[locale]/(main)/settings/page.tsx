@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAccountSettings } from "@/lib/hooks/useAccountSettings";
-import { ErrorState, Skeleton } from "@/components/common";
+import { ErrorState, SignInRequired, Skeleton } from "@/components/common";
 import { SuspendedBanner } from "@/components/dashboard";
 import {
   AccountManagementSection,
@@ -99,9 +99,7 @@ export default function SettingsPage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (settings.isLoading) {
@@ -117,9 +115,7 @@ export default function SettingsPage() {
   }
 
   if (settings.error instanceof ApiError && settings.error.status === 401) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (settings.isError || !settings.data) {

@@ -1,9 +1,9 @@
 "use client";
 
+import { pageCountOf } from "@/types/api";
 import { useCallback, useMemo } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useUserStats } from "@/lib/hooks/useUserStats";
@@ -15,6 +15,8 @@ import {
   TransactionTabs,
 } from "@/components/dashboard";
 import type { TransactionListTab } from "@/lib/api/transactions";
+import { SignInRequired } from "@/components/common";
+import { YourMoveStrip } from "@/components/dashboard/YourMoveStrip";
 
 const PAGE_SIZE = 20;
 
@@ -22,13 +24,13 @@ const TAB_VALUES: readonly TransactionListTab[] = ["active", "completed", "cance
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
-  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isSuspended = useAuthStore((s) => s.isSuspended);
+  const displayName = useAuthStore((s) => s.displayName);
 
   // T1 list state is synced to the URL (WP13 url-state-sync) so a tab/page view
   // is shareable, survives refresh, and consumes deep-links (e.g. ?tab=completed).
@@ -78,51 +80,32 @@ export default function DashboardPage() {
   // panels stacked on top of each other.
   if (!isAuthenticated || statsIsAuthError || listIsAuthError) {
     return (
-      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 py-12 text-center">
-        <h1 className="text-xl font-semibold text-gray-900">{t("authRequired.title")}</h1>
-        <p className="text-sm text-gray-600">{t("authRequired.description")}</p>
-        <Link
-          href={`/${locale}/auth/login`}
-          className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-        >
-          {t("authRequired.cta")}
-        </Link>
-      </div>
+      <SignInRequired title={t("authRequired.title")} message={t("authRequired.description")} />
     );
   }
 
-  const totalPages = listQuery.data?.totalPages ?? 0;
+  const totalPages = pageCountOf(listQuery.data);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       {isSuspended && (
-        <div className="mb-4">
+        <div className="mb-6">
           <SuspendedBanner />
         </div>
       )}
 
-      <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
-        {!isSuspended && (
-          <Link
-            href={`/${locale}/transactions/new`}
-            className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-          >
-            {t("newTransaction")}
-          </Link>
-        )}
+      <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg sm:text-3xl">
+            {displayName ? t("greeting", { name: displayName }) : t("title")}
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">{t("subtitle")}</p>
+        </div>
       </div>
 
-      {/* Mobile / tablet: stats on top. Desktop (lg+): stats in right rail. */}
-      <div className="mb-4 lg:hidden">
-        <StatsCards
-          stats={statsQuery.data}
-          isLoading={statsQuery.isLoading}
-          isError={statsQuery.isError}
-        />
-      </div>
+      {tab === "active" && !isSuspended && <YourMoveStrip items={listQuery.data?.items} />}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_18rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_17rem]">
         <div>
           <TransactionTabs active={tab} onChange={onTabChange} className="mb-4" />
           <TransactionList
@@ -132,17 +115,20 @@ export default function DashboardPage() {
             totalPages={totalPages}
             isLoading={listQuery.isLoading || listQuery.isFetching}
             isError={listQuery.isError}
+            error={listQuery.error}
             readOnly={isSuspended}
             onPageChange={onPageChange}
             onRetry={() => listQuery.refetch()}
           />
         </div>
 
-        <aside className="hidden lg:block">
+        {/* Masaüstünde sağ kenarda, mobilde listenin ALTINDA (tur Orta 11). */}
+        <aside>
           <StatsCards
             stats={statsQuery.data}
             isLoading={statsQuery.isLoading}
             isError={statsQuery.isError}
+            className="lg:sticky lg:top-24"
           />
         </aside>
       </div>

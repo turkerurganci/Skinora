@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
-import { ErrorState, Skeleton } from "@/components/common";
+import { ErrorState, SignInRequired, Skeleton } from "@/components/common";
 import { SuspendedBanner } from "@/components/dashboard";
 import { parseNetwork } from "@/lib/utils/blockchain";
 import type { BlockchainNetwork } from "@/types/enums";
@@ -103,9 +103,7 @@ export default function ProfilePage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (profile.isLoading) {
@@ -120,9 +118,7 @@ export default function ProfilePage() {
   }
 
   if (profile.error instanceof ApiError && profile.error.status === 401) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (profile.isError || !profile.data) {

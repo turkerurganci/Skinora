@@ -20,13 +20,15 @@ export function AuthInitializer() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const setAccessToken = useAuthStore((s) => s.setAccessToken);
   const setProfile = useAuthStore((s) => s.setProfile);
+  const markAuthReady = useAuthStore((s) => s.markAuthReady);
 
   useEffect(() => {
     if (accessToken) return;
     if (typeof window === "undefined") return;
     const stored = window.localStorage.getItem("access_token");
     if (stored) setAccessToken(stored);
-  }, [accessToken, setAccessToken]);
+    else markAuthReady();
+  }, [accessToken, setAccessToken, markAuthReady]);
 
   const { data } = useQuery({
     queryKey: ["auth", "me"],

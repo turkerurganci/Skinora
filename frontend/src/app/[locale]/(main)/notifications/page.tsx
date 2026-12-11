@@ -1,12 +1,13 @@
 "use client";
 
+import { pageCountOf } from "@/types/api";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useNotificationList } from "@/lib/hooks/useNotificationList";
-import { EmptyState, ErrorState, Pagination, Skeleton } from "@/components/common";
+import { EmptyState, ErrorState, Pagination, Skeleton, SignInRequired } from "@/components/common";
 import { MarkAllReadButton, NotificationList } from "@/components/notifications";
 
 const PAGE_SIZE = 20;
@@ -60,11 +61,7 @@ export default function NotificationsPage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-      </div>
-    );
+    return <SignInRequired />;
   }
 
   // Skeleton (C14): initial load only — `keepPreviousData` keeps the rows
@@ -88,7 +85,7 @@ export default function NotificationsPage() {
   if (list.error instanceof ApiError && list.error.status === 401) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
+        <SignInRequired className="w-full" />
       </div>
     );
   }
@@ -105,7 +102,8 @@ export default function NotificationsPage() {
     );
   }
 
-  const { items, totalCount, totalPages } = list.data;
+  const { items, totalCount } = list.data;
+  const totalPages = pageCountOf(list.data);
   const hasUnread = items.some((item) => !item.isRead);
 
   return (

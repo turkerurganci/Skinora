@@ -1266,7 +1266,7 @@
   },
   "dashboard": {
     "title": "Panel",
-    "newTransaction": "+ Iniciar una nueva transacción",
+    "newTransaction": "Nueva operación",
     "tabs": {
       "ariaLabel": "Pestañas de la lista de transacciones",
       "active": "Activas",
@@ -1274,19 +1274,24 @@
       "cancelled": "Canceladas"
     },
     "stats": {
-      "completed": "Transacciones",
+      "completed": "Operaciones completadas",
       "successRate": "Tasa de éxito",
-      "score": "Puntuación"
+      "score": "Puntuación de reputación",
+      "title": "Tu resumen",
+      "notEnoughData": "Aún no hay suficientes datos",
+      "newUser": "Usuario nuevo"
     },
     "row": {
       "noCounterparty": "Sin contraparte aún",
-      "rowAriaLabel": "Transacción {id} {itemName}"
+      "rowAriaLabel": "Transacción {id} {itemName}",
+      "roleSeller": "Vendes",
+      "roleBuyer": "Compras"
     },
     "empty": {
       "active": {
-        "title": "No tienes transacciones activas",
-        "description": "Usa el botón de abajo para iniciar tu primera transacción.",
-        "cta": "Iniciar tu primera transacción"
+        "title": "No tienes operaciones abiertas",
+        "description": "Elige un objeto de tu inventario y abre tu primera publicación en pocos minutos.",
+        "cta": "Inicia tu primera operación"
       },
       "completed": {
         "title": "Sin transacciones completadas",
@@ -1308,6 +1313,21 @@
       "title": "Inicio de sesión requerido",
       "description": "Inicia sesión con Steam para ver tu panel.",
       "cta": "Iniciar sesión con Steam"
+    },
+    "greeting": "Hola, {name}",
+    "subtitle": "Tus operaciones, a quién le toca y el tiempo restante.",
+    "yourMove": {
+      "title": "Te toca ({count})",
+      "action": {
+        "buyer": {
+          "CREATED": "Revisa y acepta la operación",
+          "SELLER_CONFIRMED": "Envía el pago"
+        },
+        "seller": {
+          "ACCEPTED": "Confirma que estás listo",
+          "PAYMENT_RECEIVED": "Envía el objeto en Steam"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1515,7 +1535,12 @@
         "NETWORK_UNAVAILABLE": "Una de las redes seleccionadas no está disponible temporalmente. Quítala o vuelve a intentarlo más tarde.",
         "NETWORK_MIN_AMOUNT_NOT_MET": "El precio está por debajo del importe mínimo de venta de una red que elegiste. Quita esa red o sube el precio."
       },
-      "errorNetwork": "Red: {network}"
+      "errorNetwork": "Red: {network}",
+      "youReceive": "Recibes",
+      "youReceiveHint": "El comprador paga la comisión; recibes el precio completo.",
+      "tronFeeNote": "En TRON, si la tarifa de red del pago supera la parte fijada de la comisión, el exceso se descuenta de este importe.",
+      "payoutTiming": "Tu pago se envía cuando el artículo se entrega y termina la protección de intercambio de 7 días de Steam.",
+      "details": "Datos del anuncio"
     }
   },
   "transactionDetail": {
