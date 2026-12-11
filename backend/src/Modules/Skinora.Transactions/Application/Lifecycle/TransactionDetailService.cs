@@ -351,7 +351,7 @@ public sealed class TransactionDetailService : ITransactionDetailService
             HoldInfo: hold,
             Dispute: dispute,        // WP6b (T133a-DisputeBlockNulls) — 07 §7.5
             InviteInfo: invite,
-            PaymentEvents: ProducePaymentEventsArray(transaction),
+            PaymentEvents: await ProducePaymentEventsArrayAsync(transaction, cancellationToken),
             DeliveredBuyerAssetId: transaction.DeliveredBuyerAssetId,
             SteamTradeOfferUrl: tradeOfferUrl,
             BuyerInventoryVisible: BuildBuyerInventoryVisible(transaction, role),
@@ -439,7 +439,9 @@ public sealed class TransactionDetailService : ITransactionDetailService
             ErrorMessage: null);
     }
 
-    private static IReadOnlyList<PaymentEventDto>? ProducePaymentEventsArray(Transaction transaction)
+    private async Task<IReadOnlyList<PaymentEventDto>?> ProducePaymentEventsArrayAsync(
+        Transaction transaction,
+        CancellationToken cancellationToken)
     {
         // 07 §7.5: paymentEvents available from SELLER_CONFIRMED+ — that is the
         // first state where a deposit address exists and money can arrive.
@@ -449,7 +451,17 @@ public sealed class TransactionDetailService : ITransactionDetailService
             || transaction.Status == TransactionStatus.FLAGGED
             || transaction.Status == TransactionStatus.ACCEPTED)
             return null;
-        return Array.Empty<PaymentEventDto>();
+
+        // T172i K2 — until T172i this returned an empty array unconditionally,
+        // so an underpaid, refunded buyer still read "send 104.90 USDT" with no
+        // word about the 84.90 that arrived and the 82.90 that went back (UI
+        // tour 2026-12-11, K2). The events now come from the ledger.
+        var events = await PaymentEventProjector.LoadAsync(
+            _db,
+            [new PaymentEventProjector.TransactionFacts(
+                transaction.Id, transaction.PaymentReceivedAt, transaction.CancelledAt)],
+            cancellationToken);
+        return events[transaction.Id];
     }
 
     private static TransactionTimeoutDto? BuildTimeout(Transaction transaction, DateTime nowUtc, int warningPercent)
@@ -607,7 +619,7 @@ public sealed class TransactionDetailService : ITransactionDetailService
     /// The gate is keyed on the milestone stamp rather than on a status name.
     /// 07 §7.5 states the condition as "SELLER_CONFIRMED'dan itibaren" — the
     /// first state in which money may arrive — which is the same mapping
-    /// <see cref="ProducePaymentEventsArray"/> applies to the sibling
+    /// <see cref="ProducePaymentEventsArrayAsync"/> applies to the sibling
     /// <c>paymentEvents</c> block.
     /// </para>
     /// <para>

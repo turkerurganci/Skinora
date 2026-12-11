@@ -17,6 +17,15 @@ function shortenId(id: string): string {
   return `#${id.slice(0, 8)}`;
 }
 
+function paymentIssueText(
+  issue: string,
+  t: ReturnType<typeof useTranslations<"dashboard.row">>,
+): string {
+  if (issue === "INCORRECT_AMOUNT") return t("paymentIssue.INCORRECT_AMOUNT");
+  if (issue === "WRONG_TOKEN") return t("paymentIssue.WRONG_TOKEN");
+  return t("paymentIssue.other");
+}
+
 export interface TransactionRowProps {
   item: TransactionListItem;
   readOnly?: boolean;
@@ -86,6 +95,14 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
 
           <span className="text-gray-500">{formatDateTime(item.createdAt, locale)}</span>
         </div>
+
+        {/* T172i K2 — "ödeme bekleniyor" satırında reddedilip iade edilen bir
+            ödeme varsa düz bekleme gibi görünmesin: ikincil satır. */}
+        {item.paymentIssue && (
+          <p className="mt-1 text-xs text-red-700" data-testid="transaction-row-payment-issue">
+            {paymentIssueText(item.paymentIssue, t)}
+          </p>
+        )}
       </div>
 
       {item.activeTimeout && (

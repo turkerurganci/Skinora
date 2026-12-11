@@ -86,7 +86,9 @@ public sealed class WalletAddressService : IWalletAddressService
         var row = sameType.FirstOrDefault(w => w.Network == network);
 
         var previous = row?.Address;
-        var previousChangedAt = row?.ChangedAt;
+        // T172i — a first-ever address keeps ChangedAt null (no cooldown, see
+        // below); the moment it was set is then the row's own CreatedAt.
+        DateTime? previousChangedAt = row is null ? null : row.ChangedAt ?? row.CreatedAt;
 
         // 02 §12.3 / 07 §5.3 "Ek Auth": changing an existing address requires
         // a valid X-ReAuth-Token. The controller consumes the token and passes
@@ -156,8 +158,21 @@ public sealed class WalletAddressService : IWalletAddressService
 
         // The cooldown window (02 §12.3) restarts on every save, a no-op
         // re-save included — unchanged from the pre-F8 single-address flow.
+        //
+        // T172i Orta 16 — except the user's FIRST-EVER address of this type.
+        // 02 §12.3 arms the cooldown "değişiklik sonrası" (after a change); a
+        // first setup changes nothing, and stamping it made every new seller
+        // wait 24 h before their first listing (measured end to end). The
+        // exemption is exactly the one the re-auth rule above already grants
+        // (no address of this type on any network): everything that needs
+        // re-auth — replacing an address, a no-op re-save, the first address
+        // on a SECOND network (a hijacked session's new payout target, T147
+        // xv) — still stamps ChangedAt and still waits out the cooldown.
+        // ChangedAt therefore reads "last changed"; null = never changed, the
+        // value every cooldown reader already treats as "no cooldown".
+        var isFirstEverOfType = string.IsNullOrEmpty(previous) && !hasSameTypeElsewhere;
         row.Address = candidate;
-        row.ChangedAt = now;
+        row.ChangedAt = isFirstEverOfType ? null : now;
 
         await _db.SaveChangesAsync(cancellationToken);
 

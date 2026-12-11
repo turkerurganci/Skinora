@@ -194,6 +194,19 @@ public sealed class TransactionCreationService : ITransactionCreationService
             return Failure(CreateTransactionStatus.SellerNotFound, TransactionErrorCodes.AccountFlagged,
                 "Seller not found.");
 
+        // T172i K1 — the seller cannot invite themselves (wash trading, itibar
+        // şişirme, AML; 02 §6.1 alıcı satıcıdan başka bir hesaptır). Checked
+        // right after the seller is loaded — the comparison needs the seller's
+        // own SteamID — and before the payout pipeline, the item gate and every
+        // Steam round-trip, so a self-targeted listing writes nothing and spends
+        // no Steam budget. The accept path refuses the same pair independently
+        // (TransactionAcceptanceService Stage 3), which also covers listings
+        // created before this gate existed.
+        if (request.BuyerIdentificationMethod == BuyerIdentificationMethod.STEAM_ID
+            && string.Equals(request.BuyerSteamId, seller.SteamId, StringComparison.Ordinal))
+            return Failure(CreateTransactionStatus.SelfTradeNotAllowed, TransactionErrorCodes.SelfTradeNotAllowed,
+                "buyerSteamId is the seller's own Steam ID; a seller cannot trade with themselves.");
+
         // ---------- Stage 5b: seller payout address pipeline (02 §12.3) ----------
         // The address is read from the PROFILE, never from the request body.
         // Both controls 02 §12.3 assigns to this value — Steam re-authentication

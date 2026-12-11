@@ -202,13 +202,26 @@ public sealed record DisputeSummaryDto(
 /// <summary>Invite info block — surfaced to the seller before the buyer registers.</summary>
 public sealed record InviteInfoDto(string InviteUrl, bool BuyerRegistered, bool BuyerNotified);
 
-/// <summary>One element of the <c>paymentEvents</c> array (07 §7.5).</summary>
+/// <summary>
+/// One element of the <c>paymentEvents</c> array (07 §7.5). T172i K2 —
+/// filled from the ledger by <see cref="PaymentEventProjector"/>; the five
+/// fields after <c>OccurredAt</c> extend the contract: the incoming transfer's
+/// hash, the refund's net amount and its deducted network fee (02 §4.7,
+/// T159a), the refund row's status (<c>PENDING</c> → <c>CONFIRMED</c> /
+/// <c>FAILED</c>; absent when no refund was queued — the money waits for an
+/// admin) and when the refund confirmed on chain.
+/// </summary>
 public sealed record PaymentEventDto(
     string Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReceivedAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundTxHash,
-    DateTime OccurredAt);
+    DateTime OccurredAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IncomingTxHash = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundAmount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundFee = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? RefundedAt = null);
 
 /// <summary>
 /// Available actions block (07 §7.5). Public callers receive only the

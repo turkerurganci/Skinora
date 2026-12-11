@@ -1203,7 +1203,12 @@
     },
     "row": {
       "noCounterparty": "Sin contraparte aún",
-      "rowAriaLabel": "Transacción {id} {itemName}"
+      "rowAriaLabel": "Transacción {id} {itemName}",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "Llegó un pago insuficiente y no se contabilizó: se espera el importe completo",
+        "WRONG_TOKEN": "Llegó un token incorrecto y no se contabilizó: se espera el token correcto",
+        "other": "Hay un evento de pago: abre la transacción para ver los detalles"
+      }
     },
     "empty": {
       "active": {
@@ -1382,7 +1387,8 @@
           "inputLabel": "Steam ID (17 dígitos)",
           "hint": "Puedes encontrar el SteamID64 de 17 dígitos en la URL del perfil de Steam.",
           "errors": {
-            "format": "El Steam ID debe tener 17 dígitos."
+            "format": "El Steam ID debe tener 17 dígitos.",
+            "self": "No puedes introducir tu propio Steam ID."
           }
         },
         "openLink": {
@@ -1436,7 +1442,8 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "El periodo de espera de la dirección de pago sigue activo.",
         "SELLER_WALLET_ADDRESS_MISSING": "Tu perfil no tiene dirección de pago. Añade una en tu perfil primero.",
         "NETWORK_UNAVAILABLE": "Una de las redes seleccionadas no está disponible temporalmente. Quítala o vuelve a intentarlo más tarde.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "El precio está por debajo del importe mínimo de venta de una red que elegiste. Quita esa red o sube el precio."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "El precio está por debajo del importe mínimo de venta de una red que elegiste. Quita esa red o sube el precio.",
+        "SELF_TRADE_NOT_ALLOWED": "No puedes abrir una transacción con tu propio Steam ID. Introduce el Steam ID del comprador."
       },
       "errorNetwork": "Red: {network}"
     }
@@ -1484,25 +1491,40 @@
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "Importe incorrecto recibido",
-        "body": "Recibimos {received} {token} pero se esperaba {expected} {token}. El pago fue reembolsado — envía el importe correcto."
+        "title": "Importe incorrecto recibido"
       },
       "EXCESS_AMOUNT": {
-        "title": "Importe excedente recibido",
-        "body": "Se reembolsó el importe por encima de {expected} {token}. La transacción continúa."
+        "title": "Importe excedente recibido"
       },
       "WRONG_TOKEN": {
-        "title": "Token incorrecto recibido",
-        "body": "Se recibió un token no admitido y se reembolsó. Envía solo {token} ({standard})."
+        "title": "Token incorrecto recibido"
       },
       "LATE_PAYMENT": {
-        "title": "Pago tardío detectado",
-        "body": "Un pago llegó después de la cancelación y fue reembolsado."
+        "title": "Pago tardío detectado"
       },
       "unknown": {
         "body": "Se registró un evento relacionado con el pago."
       },
-      "refundTxHashLabel": "TX de reembolso"
+      "refundTxHashLabel": "TX de reembolso",
+      "received": "{amount} recibidos",
+      "incomingTxHashLabel": "TX entrante",
+      "reason": {
+        "INCORRECT_AMOUNT": "Se esperaban {expected}: el importe fue insuficiente y no se contabilizó.",
+        "EXCESS_AMOUNT": "Se esperaban {expected}: el excedente se reembolsa.",
+        "WRONG_TOKEN": "Token no admitido: no se contabilizó en esta transacción.",
+        "LATE_PAYMENT": "Llegó después de cancelarse la transacción."
+      },
+      "refund": {
+        "CONFIRMED": "{amount} reembolsados (se descontó {fee} de comisión de red del reembolso).",
+        "PENDING": "Se están reembolsando {amount} (se descontará {fee} de comisión de red del reembolso).",
+        "FAILED": "No se pudo enviar el reembolso; nuestro equipo de soporte lo está revisando.",
+        "none": "No fue posible un reembolso automático; el importe está retenido en la plataforma y nuestro equipo de soporte lo revisará."
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "Vuelve a enviar el importe completo ({expected}) a la misma dirección de pago dentro del tiempo restante.",
+        "WRONG_TOKEN": "Vuelve a enviar {expected} dentro del tiempo restante, solo en {token} ({standard}).",
+        "seller": "Esperando a que el comprador envíe el importe completo dentro del tiempo restante."
+      }
     },
     "sellerPayout": {
       "title": "Resumen del pago",
