@@ -207,4 +207,25 @@ public class PaymentEventProjectorTests
         Assert.Equal(("0xa", "0xra"), (events[0].IncomingTxHash, events[0].RefundTxHash));
         Assert.Equal(("0xb", "0xrb"), (events[1].IncomingTxHash, events[1].RefundTxHash));
     }
+
+    [Fact]
+    public void A_Refund_Pairs_By_Amount_Not_By_Order_When_An_Older_Payment_Had_No_Refund()
+    {
+        // 3.00 was below the minimum refund (no refund row, the money waits
+        // for an admin); 40.00 was refunded. The refund must land on 40.00 —
+        // pairing it with the older 3.00 would tell the buyer the wrong
+        // transfer came back and hide the one that did not.
+        var events = Project(Waiting(), Expected,
+        [
+            Incoming(3.00m, minute: 0, hash: "0xsmall"),
+            Incoming(40.00m, minute: 10, hash: "0xbig"),
+            Refund(BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, 38.00m, 2.00m, minute: 10, hash: "0xrbig"),
+        ]);
+
+        Assert.Equal(2, events.Count);
+        Assert.Equal("0xsmall", events[0].IncomingTxHash);
+        Assert.Equal("INCORRECT_AMOUNT", events[0].Type);
+        Assert.Null(events[0].RefundStatus);
+        Assert.Equal(("0xbig", "0xrbig"), (events[1].IncomingTxHash, events[1].RefundTxHash));
+    }
 }
