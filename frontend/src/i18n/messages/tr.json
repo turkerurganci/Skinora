@@ -1285,7 +1285,12 @@
       "noCounterparty": "Karşı taraf yok",
       "rowAriaLabel": "İşlem {id} {itemName}",
       "roleSeller": "Satıyorsun",
-      "roleBuyer": "Alıyorsun"
+      "roleBuyer": "Alıyorsun",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "Eksik ödeme geldi, işleme sayılmadı — tam tutar bekleniyor",
+        "WRONG_TOKEN": "Yanlış token geldi, işleme sayılmadı — doğru token bekleniyor",
+        "other": "Ödemeyle ilgili bir olay var — ayrıntı için işlemi açın"
+      }
     },
     "empty": {
       "active": {
@@ -1479,7 +1484,8 @@
           "inputLabel": "Steam ID (17 haneli)",
           "hint": "Steam profil URL'sinden 17 haneli SteamID64'ü bulabilirsiniz.",
           "errors": {
-            "format": "Steam ID 17 haneli rakamlardan oluşmalıdır."
+            "format": "Steam ID 17 haneli rakamlardan oluşmalıdır.",
+            "self": "Kendi Steam ID'nizi giremezsiniz."
           }
         },
         "openLink": {
@@ -1533,7 +1539,8 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Ödeme adresi cooldown'u devam ediyor.",
         "SELLER_WALLET_ADDRESS_MISSING": "Profilinizde ödeme adresi yok. Önce profilinizden bir adres ekleyin.",
         "NETWORK_UNAVAILABLE": "Seçtiğiniz ağlardan biri şu anda kullanılamıyor. O ağı kaldırın ya da daha sonra tekrar deneyin.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin.",
+        "SELF_TRADE_NOT_ALLOWED": "Kendi Steam ID'nizle işlem açamazsınız. Alıcının Steam ID'sini girin."
       },
       "errorNetwork": "Ağ: {network}",
       "youReceive": "Eline geçecek",
@@ -1586,25 +1593,40 @@
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "Eksik tutar gönderildi",
-        "body": "{received} {token} alındı, beklenen tutar {expected} {token}. Ödemeniz iade edildi — lütfen doğru tutarı gönderin."
+        "title": "Eksik tutar gönderildi"
       },
       "EXCESS_AMOUNT": {
-        "title": "Fazla tutar gönderildi",
-        "body": "{expected} {token} üstündeki kısım iade edildi. İşlem devam ediyor."
+        "title": "Fazla tutar gönderildi"
       },
       "WRONG_TOKEN": {
-        "title": "Yanlış token gönderildi",
-        "body": "Desteklenmeyen token tespit edildi ve iade edildi. Lütfen yalnızca {token} ({standard}) gönderin."
+        "title": "Yanlış token gönderildi"
       },
       "LATE_PAYMENT": {
-        "title": "Gecikmeli ödeme tespit edildi",
-        "body": "İptal sonrası gelen ödeme iade edildi."
+        "title": "Gecikmeli ödeme tespit edildi"
       },
       "unknown": {
         "body": "Ödeme tarafında bir olay kaydedildi."
       },
-      "refundTxHashLabel": "İade TX"
+      "refundTxHashLabel": "İade TX",
+      "received": "{amount} alındı",
+      "incomingTxHashLabel": "Gelen TX",
+      "reason": {
+        "INCORRECT_AMOUNT": "Beklenen tutar {expected} — eksik geldi, işleme sayılmadı.",
+        "EXCESS_AMOUNT": "Beklenen tutar {expected} — fazlası iade edilir.",
+        "WRONG_TOKEN": "Desteklenmeyen token — işleme sayılmadı.",
+        "LATE_PAYMENT": "İşlem iptal edildikten sonra geldi."
+      },
+      "refund": {
+        "CONFIRMED": "{amount} iade edildi ({fee} iade ağ ücreti düşüldü).",
+        "PENDING": "{amount} iade ediliyor ({fee} iade ağ ücreti düşülecek).",
+        "FAILED": "İade gönderilemedi — destek ekibi inceliyor.",
+        "none": "Otomatik iade yapılamadı; tutar platformda bekliyor ve destek ekibi inceleyecek."
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "Kalan süre içinde tam tutarı ({expected}) aynı ödeme adresine yeniden gönderin.",
+        "WRONG_TOKEN": "Kalan süre içinde {expected} tutarını yalnız {token} ({standard}) olarak yeniden gönderin.",
+        "seller": "Alıcının kalan süre içinde tam tutarı göndermesi bekleniyor."
+      }
     },
     "sellerPayout": {
       "title": "Ödeme özeti",

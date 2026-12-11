@@ -182,6 +182,8 @@ export default function TransactionDetailPage({ params }: TransactionDetailPageP
           stablecoin={data.stablecoin}
           cancelled={cancelled}
           network={network}
+          role={role}
+          awaitingPayment={status === TransactionStatus.SELLER_CONFIRMED}
         />
       )}
 

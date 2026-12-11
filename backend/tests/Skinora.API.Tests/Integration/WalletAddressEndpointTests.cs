@@ -125,12 +125,67 @@ public class WalletAddressEndpointTests : IClassFixture<WalletAddressEndpointTes
         Assert.Equal("TRON", data.GetProperty("network").GetString());
         Assert.True(data.GetProperty("checksumVerified").GetBoolean());
 
-        // Persistence: one TRON PAYOUT row, address + ChangedAt populated.
+        // Persistence: one TRON PAYOUT row. T172i Orta 16 — the user's first-ever
+        // payout address is not a change (02 §12.3 "değişiklik sonrası"), so
+        // it arms no cooldown: ChangedAt stays null.
         var persisted = Assert.Single(await _factory.GetWalletsAsync(user.Id));
         Assert.Equal(BlockchainNetwork.TRON, persisted.Network);
         Assert.Equal(WalletAddressType.PAYOUT, persisted.Type);
         Assert.Equal(ValidSellerAddress, persisted.Address);
+        Assert.Null(persisted.ChangedAt);
+    }
+
+    [Fact]
+    public async Task UpdateSellerWallet_Replacement_Stamps_ChangedAt_So_The_Cooldown_Still_Runs()
+    {
+        // T172i Orta 16 ⚠ GÜVENLİK — the first-ever exemption must not reach a
+        // change: a replacement (the hijacked-session case the cooldown exists
+        // for) is stamped "now".
+        var user = await _factory.CreateUserAsync(u =>
+            u.WalletAddresses.Add(UserWalletAddress.For(
+                BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidSellerAddress, changedAt: null)));
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        client.DefaultRequestHeaders.Add(
+            "X-ReAuth-Token", await _factory.IssueReAuthTokenAsync(user.Id, user.SteamId));
+
+        var response = await client.PutAsJsonAsync("/api/v1/users/me/wallet/seller", new
+        {
+            walletAddress = ValidSecondSellerAddress,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var persisted = await _factory.GetWalletAsync(user.Id, BlockchainNetwork.TRON, WalletAddressType.PAYOUT);
+        Assert.Equal(ValidSecondSellerAddress, persisted!.Address);
         Assert.NotNull(persisted.ChangedAt);
+        Assert.Equal(DateTime.UtcNow, persisted.ChangedAt!.Value, TimeSpan.FromMinutes(1));
+
+        // The superseded first-ever address is recorded with the moment it was
+        // set — its row's CreatedAt, since it never had a ChangedAt.
+        var history = Assert.Single(await _factory.GetWalletHistoryAsync(user.Id));
+        Assert.NotNull(history.SetAt);
+    }
+
+    [Fact]
+    public async Task UpdateSellerWallet_Resave_Of_A_First_Address_Stamps_ChangedAt()
+    {
+        // T172i Orta 16 — only the very first save is exempt. Saving again (even
+        // the same address) is a write on an existing address: re-auth, and the
+        // cooldown restarts exactly as before T172i.
+        var user = await _factory.CreateUserAsync(u =>
+            u.WalletAddresses.Add(UserWalletAddress.For(
+                BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidSellerAddress, changedAt: null)));
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        client.DefaultRequestHeaders.Add(
+            "X-ReAuth-Token", await _factory.IssueReAuthTokenAsync(user.Id, user.SteamId));
+
+        var response = await client.PutAsJsonAsync("/api/v1/users/me/wallet/seller", new
+        {
+            walletAddress = ValidSellerAddress,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var persisted = await _factory.GetWalletAsync(user.Id, BlockchainNetwork.TRON, WalletAddressType.PAYOUT);
+        Assert.NotNull(persisted!.ChangedAt);
     }
 
     // ---------- re-auth enforcement (existing address) ----------
@@ -325,7 +380,8 @@ public class WalletAddressEndpointTests : IClassFixture<WalletAddressEndpointTes
         Assert.Equal(WalletAddressType.REFUND, persisted.Type);
         Assert.Equal(BlockchainNetwork.TRON, persisted.Network);
         Assert.Equal(ValidRefundAddress, persisted.Address);
-        Assert.NotNull(persisted.ChangedAt);
+        // T172i Orta 16 — first-ever refund address: no change, no cooldown.
+        Assert.Null(persisted.ChangedAt);
     }
 
     // ---------- auth ----------
@@ -673,7 +729,12 @@ public class WalletAddressEndpointTests : IClassFixture<WalletAddressEndpointTes
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(await _factory.GetWalletAsync(user.Id, BlockchainNetwork.ETHEREUM, WalletAddressType.PAYOUT));
+        var eth = await _factory.GetWalletAsync(user.Id, BlockchainNetwork.ETHEREUM, WalletAddressType.PAYOUT);
+        Assert.NotNull(eth);
+        // T172i Orta 16 ⚠ GÜVENLİK — a first address on a SECOND network is the
+        // hijacked-session "new payout target" case (T147 xv): unlike the
+        // first-ever address it still arms that network's cooldown.
+        Assert.NotNull(eth!.ChangedAt);
         var tron = await _factory.GetWalletAsync(user.Id, BlockchainNetwork.TRON, WalletAddressType.PAYOUT);
         Assert.Equal(ValidSellerAddress, tron!.Address);
         // The TRON cooldown clock did not restart (02 §12.3 per network) and a

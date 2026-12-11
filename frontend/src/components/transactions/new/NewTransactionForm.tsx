@@ -147,12 +147,18 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     return null;
   }, [price, params.minPrice, params.maxPrice, t]);
 
+  // T172i K1 — the seller's own Steam ID is refused before submit; the
+  // backend refuses it too (422 SELF_TRADE_NOT_ALLOWED), this only spares the
+  // seller a round trip to step 4.
+  const ownSteamId = profile.data?.steamId ?? null;
   const steamIdError = useMemo(() => {
     if (method !== BuyerIdentificationMethod.STEAM_ID) return null;
     if (buyerSteamId === "") return null;
     if (!STEAM_ID_REGEX.test(buyerSteamId)) return t("step3.buyer.steamId.errors.format");
+    if (ownSteamId !== null && buyerSteamId === ownSteamId)
+      return t("step3.buyer.steamId.errors.self");
     return null;
-  }, [method, buyerSteamId, t]);
+  }, [method, buyerSteamId, ownSteamId, t]);
 
   const isStep1Valid = item !== null && item.tradeable;
   const isStep2Valid =
@@ -170,7 +176,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     isStep2Valid &&
     (method === BuyerIdentificationMethod.OPEN_LINK
       ? params.openLinkEnabled
-      : STEAM_ID_REGEX.test(buyerSteamId));
+      : STEAM_ID_REGEX.test(buyerSteamId) && steamIdError === null);
 
   // Wizard step is mirrored in the URL (WP13 url-state-sync) so the browser
   // back button moves between steps instead of leaving the wizard. The form
@@ -464,6 +470,8 @@ export const POST_ERROR_CODES = new Set([
   "TIMEOUT_OUT_OF_RANGE",
   "OPEN_LINK_DISABLED",
   "BUYER_STEAM_ID_NOT_FOUND",
+  // T172i K1 — the STEAM_ID target is the seller's own Steam ID.
+  "SELF_TRADE_NOT_ALLOWED",
   "PAYOUT_ADDRESS_COOLDOWN_ACTIVE",
   "SELLER_WALLET_ADDRESS_MISSING",
   // T147/T156 — one of the ticked networks is not open (no service or under a

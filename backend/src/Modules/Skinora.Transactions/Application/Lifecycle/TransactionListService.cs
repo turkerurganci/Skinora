@@ -97,16 +97,20 @@ public sealed class TransactionListService : ITransactionListService
                 TimeoutFrozenAt = t.TimeoutFrozenAt,
                 TimeoutRemainingSeconds = t.TimeoutRemainingSeconds,
                 CreatedAt = t.CreatedAt,
+                PaymentReceivedAt = t.PaymentReceivedAt,
+                CancelledAt = t.CancelledAt,
             })
             .ToListAsync(cancellationToken);
 
         var counterpartyById = await LoadCounterpartiesAsync(pageRows, callerId, cancellationToken);
+        var paymentIssueById = await LoadPaymentIssuesAsync(pageRows, cancellationToken);
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         // WP12 (T83a) — resolve the warning threshold once per page (not per
         // row) from the admin-tunable timeout_warning_ratio setting; fallback 75.
         var warningPercent = await TimeoutWarningThreshold.ReadPercentAsync(_db, cancellationToken);
         var items = pageRows
-            .Select(r => MapRow(r, callerId, counterpartyById, nowUtc, warningPercent))
+            .Select(r => MapRow(r, callerId, counterpartyById, nowUtc, warningPercent)
+                with { PaymentIssue = paymentIssueById.GetValueOrDefault(r.Id) })
             .ToList();
 
         return new PagedResult<TransactionListItemDto>
@@ -146,6 +150,27 @@ public sealed class TransactionListService : ITransactionListService
                 u => u.Id,
                 u => new TransactionListCounterpartyDto(u.SteamId, u.SteamDisplayName, u.SteamAvatarUrl),
                 cancellationToken);
+    }
+
+    /// <summary>
+    /// T172i K2 — for the page's rows still waiting for payment
+    /// (SELLER_CONFIRMED, not on hold), the type of the latest rejected
+    /// payment. Same projection the detail view uses, so the list and the
+    /// detail cannot tell two stories; one batch for the whole page.
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> LoadPaymentIssuesAsync(
+        IReadOnlyCollection<TxListProjection> rows, CancellationToken cancellationToken)
+    {
+        var waiting = rows
+            .Where(r => r.Status == TransactionStatus.SELLER_CONFIRMED && !r.IsOnHold)
+            .Select(r => new PaymentEventProjector.TransactionFacts(r.Id, r.PaymentReceivedAt, r.CancelledAt))
+            .ToList();
+        if (waiting.Count == 0) return [];
+
+        var events = await PaymentEventProjector.LoadAsync(_db, waiting, cancellationToken);
+        return events
+            .Where(e => e.Value.Count > 0)
+            .ToDictionary(e => e.Key, e => e.Value[^1].Type);
     }
 
     private static TransactionListItemDto MapRow(
@@ -253,5 +278,7 @@ public sealed class TransactionListService : ITransactionListService
         public DateTime? TimeoutFrozenAt { get; init; }
         public int? TimeoutRemainingSeconds { get; init; }
         public DateTime CreatedAt { get; init; }
+        public DateTime? PaymentReceivedAt { get; init; }
+        public DateTime? CancelledAt { get; init; }
     }
 }

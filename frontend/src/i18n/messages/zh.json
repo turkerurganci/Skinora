@@ -1285,7 +1285,12 @@
       "noCounterparty": "暂无对方",
       "rowAriaLabel": "交易 {id} {itemName}",
       "roleSeller": "你在出售",
-      "roleBuyer": "你在购买"
+      "roleBuyer": "你在购买",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "收到的付款不足，未计入本交易，等待全额付款",
+        "WRONG_TOKEN": "收到错误代币，未计入本交易，等待正确代币",
+        "other": "有一笔付款事件，请打开交易查看详情"
+      }
     },
     "empty": {
       "active": {
@@ -1479,7 +1484,8 @@
           "inputLabel": "Steam ID(17 位数字)",
           "hint": "您可以在 Steam 个人资料 URL 中找到 17 位的 SteamID64。",
           "errors": {
-            "format": "Steam ID 必须为 17 位数字。"
+            "format": "Steam ID 必须为 17 位数字。",
+            "self": "不能输入您自己的 Steam ID。"
           }
         },
         "openLink": {
@@ -1533,7 +1539,8 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "收款地址冷却期仍在生效。",
         "SELLER_WALLET_ADDRESS_MISSING": "您的个人资料中没有收款地址。请先在个人资料中添加。",
         "NETWORK_UNAVAILABLE": "所选网络之一暂时不可用。请移除该网络或稍后再试。",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "价格低于您所选某个网络的最低销售金额。请移除该网络或提高价格。"
+        "NETWORK_MIN_AMOUNT_NOT_MET": "价格低于您所选某个网络的最低销售金额。请移除该网络或提高价格。",
+        "SELF_TRADE_NOT_ALLOWED": "不能使用您自己的 Steam ID 发起交易。请输入买家的 Steam ID。"
       },
       "errorNetwork": "网络：{network}",
       "youReceive": "你将收到",
@@ -1586,25 +1593,40 @@
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "收到金额不正确",
-        "body": "收到 {received} {token}，但需要 {expected} {token}。款项已退还——请发送正确的金额。"
+        "title": "收到金额不正确"
       },
       "EXCESS_AMOUNT": {
-        "title": "收到超额金额",
-        "body": "超过 {expected} {token} 的部分已退还。交易继续进行。"
+        "title": "收到超额金额"
       },
       "WRONG_TOKEN": {
-        "title": "收到错误代币",
-        "body": "收到不支持的代币，已退还。请仅发送 {token}（{standard}）。"
+        "title": "收到错误代币"
       },
       "LATE_PAYMENT": {
-        "title": "检测到迟到付款",
-        "body": "取消后到达的付款已退还。"
+        "title": "检测到迟到付款"
       },
       "unknown": {
         "body": "已记录一项付款相关事件。"
       },
-      "refundTxHashLabel": "退款 TX"
+      "refundTxHashLabel": "退款 TX",
+      "received": "已收到 {amount}",
+      "incomingTxHashLabel": "转入 TX",
+      "reason": {
+        "INCORRECT_AMOUNT": "应付 {expected}，金额不足，未计入本交易。",
+        "EXCESS_AMOUNT": "应付 {expected}，多付部分将退还。",
+        "WRONG_TOKEN": "不支持的代币，未计入本交易。",
+        "LATE_PAYMENT": "在交易取消后到账。"
+      },
+      "refund": {
+        "CONFIRMED": "已退还 {amount}（已扣除退款网络费 {fee}）。",
+        "PENDING": "正在退还 {amount}（将扣除退款网络费 {fee}）。",
+        "FAILED": "退款发送失败，支持团队正在处理。",
+        "none": "无法自动退款；该金额由平台暂存，支持团队将进行审核。"
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "请在剩余时间内向同一付款地址重新发送全额（{expected}）。",
+        "WRONG_TOKEN": "请在剩余时间内重新发送 {expected}，仅限 {token}（{standard}）。",
+        "seller": "等待买家在剩余时间内发送全额。"
+      }
     },
     "sellerPayout": {
       "title": "结算摘要",

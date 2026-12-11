@@ -1285,7 +1285,12 @@
       "noCounterparty": "No counterparty yet",
       "rowAriaLabel": "Transaction {id} {itemName}",
       "roleSeller": "You're selling",
-      "roleBuyer": "You're buying"
+      "roleBuyer": "You're buying",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "Short payment arrived and was not counted — full amount awaited",
+        "WRONG_TOKEN": "Wrong token arrived and was not counted — correct token awaited",
+        "other": "There is a payment event — open the transaction for details"
+      }
     },
     "empty": {
       "active": {
@@ -1479,7 +1484,8 @@
           "inputLabel": "Steam ID (17 digits)",
           "hint": "You can find the 17-digit SteamID64 in the Steam profile URL.",
           "errors": {
-            "format": "Steam ID must be 17 digits."
+            "format": "Steam ID must be 17 digits.",
+            "self": "You cannot enter your own Steam ID."
           }
         },
         "openLink": {
@@ -1533,7 +1539,8 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "The payout address cooldown is still in effect.",
         "SELLER_WALLET_ADDRESS_MISSING": "Your profile has no payout address. Add one in your profile first.",
         "NETWORK_UNAVAILABLE": "One of the selected networks is temporarily unavailable. Remove it or try again later.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "The price is below the minimum sale amount of a network you selected. Remove that network or raise the price."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "The price is below the minimum sale amount of a network you selected. Remove that network or raise the price.",
+        "SELF_TRADE_NOT_ALLOWED": "You cannot open a transaction with your own Steam ID. Enter the buyer's Steam ID."
       },
       "errorNetwork": "Network: {network}",
       "youReceive": "You receive",
@@ -1586,25 +1593,40 @@
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "Incorrect amount received",
-        "body": "We received {received} {token} but expected {expected} {token}. The payment was refunded — please send the correct amount."
+        "title": "Incorrect amount received"
       },
       "EXCESS_AMOUNT": {
-        "title": "Excess amount received",
-        "body": "An extra amount above {expected} {token} was refunded. The transaction is still in progress."
+        "title": "Excess amount received"
       },
       "WRONG_TOKEN": {
-        "title": "Wrong token received",
-        "body": "An unsupported token was received and refunded. Please send {token} ({standard}) only."
+        "title": "Wrong token received"
       },
       "LATE_PAYMENT": {
-        "title": "Late payment detected",
-        "body": "A late payment arrived after cancellation and was refunded."
+        "title": "Late payment detected"
       },
       "unknown": {
         "body": "A payment-side event was recorded."
       },
-      "refundTxHashLabel": "Refund TX"
+      "refundTxHashLabel": "Refund TX",
+      "received": "{amount} received",
+      "incomingTxHashLabel": "Incoming TX",
+      "reason": {
+        "INCORRECT_AMOUNT": "Expected {expected} — the amount was short, so it was not counted.",
+        "EXCESS_AMOUNT": "Expected {expected} — the excess is refunded.",
+        "WRONG_TOKEN": "Unsupported token — not counted towards this transaction.",
+        "LATE_PAYMENT": "Arrived after the transaction was cancelled."
+      },
+      "refund": {
+        "CONFIRMED": "{amount} refunded ({fee} refund network fee deducted).",
+        "PENDING": "{amount} is being refunded ({fee} refund network fee will be deducted).",
+        "FAILED": "The refund could not be sent — our support team is looking into it.",
+        "none": "No automatic refund was possible; the amount is held by the platform and our support team will review it."
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "Send the full amount ({expected}) again to the same payment address within the remaining time.",
+        "WRONG_TOKEN": "Send {expected} again within the remaining time, as {token} ({standard}) only.",
+        "seller": "Waiting for the buyer to send the full amount within the remaining time."
+      }
     },
     "sellerPayout": {
       "title": "Payout summary",

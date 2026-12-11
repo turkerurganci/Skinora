@@ -179,6 +179,55 @@ public sealed class TransactionListServiceTests : IDisposable
         Assert.Equal("SELLER_CONFIRMED", Assert.Single(result.Items).Status);
     }
 
+    // ─── T172i K2: paymentIssue ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task PaymentIssue_Names_A_Refunded_Underpayment_On_A_Row_Still_Awaiting_Payment()
+    {
+        // K2 — the dashboard said "awaiting payment" over a payment that had
+        // arrived short and been refunded. The row now carries the reason.
+        await SeedUsersAsync();
+        var waiting = await SeedTxAsync(TransactionStatus.SELLER_CONFIRMED, sellerId: _seller.Id, buyerId: _buyer.Id);
+        var clean = await SeedTxAsync(TransactionStatus.SELLER_CONFIRMED, sellerId: _seller.Id, buyerId: _buyer.Id);
+        var at = _clock.GetUtcNow().UtcDateTime.AddMinutes(-5);
+        var depositId = Guid.NewGuid();
+        _db.Set<PaymentAddress>().Add(new PaymentAddress
+        {
+            Id = depositId,
+            TransactionId = waiting.Id,
+            Network = BlockchainNetwork.TRON,
+            Address = "TDepositAddr00000000000000000000001",
+            HdWalletIndex = 7,
+            ExpectedAmount = 104.90m,
+            ExpectedToken = StablecoinType.USDT,
+            MonitoringStatus = MonitoringStatus.ACTIVE,
+        });
+        _db.Set<BlockchainTransaction>().AddRange(
+            new BlockchainTransaction
+            {
+                Id = Guid.NewGuid(), TransactionId = waiting.Id, PaymentAddressId = depositId,
+                Type = BlockchainTransactionType.BUYER_PAYMENT, TxHash = "0xunder",
+                FromAddress = ValidWallet, ToAddress = "TDepositAddr00000000000000000000001",
+                Amount = 84.90m, Token = StablecoinType.USDT,
+                Status = BlockchainTransactionStatus.CONFIRMED, BlockNumber = 1, ConfirmationCount = 20,
+                CreatedAt = at, ConfirmedAt = at,
+            },
+            new BlockchainTransaction
+            {
+                Id = Guid.NewGuid(), TransactionId = waiting.Id,
+                Type = BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, TxHash = null,
+                FromAddress = string.Empty, ToAddress = ValidWallet,
+                Amount = 82.90m, GasFee = 2.00m, Token = StablecoinType.USDT,
+                Status = BlockchainTransactionStatus.PENDING, CreatedAt = at,
+            });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.ListAsync(_seller.Id, Query(TransactionListTab.Active), default);
+
+        Assert.Equal("INCORRECT_AMOUNT", result.Items.Single(i => i.Id == waiting.Id).PaymentIssue);
+        Assert.Null(result.Items.Single(i => i.Id == clean.Id).PaymentIssue);
+    }
+
     // ─── activeTimeout resolver (06 §3.5 matrix) ───────────────────────────
 
     [Theory]

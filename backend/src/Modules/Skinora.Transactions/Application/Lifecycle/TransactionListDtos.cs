@@ -20,7 +20,13 @@ public sealed record TransactionListItemDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TransactionListCounterpartyDto? Counterparty,
     string UserRole,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TransactionListActiveTimeoutDto? ActiveTimeout,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    // T172i K2 — while the row still waits for payment (SELLER_CONFIRMED, not
+    // on hold), the type of the latest rejected payment (07 §7.5
+    // paymentEvents: INCORRECT_AMOUNT / WRONG_TOKEN …), so the list does not
+    // read "awaiting payment" over a payment that arrived and was refunded.
+    // Absent otherwise.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentIssue = null);
 
 /// <summary>
 /// Counterparty snapshot (07 §7.1) — null when the other party has not

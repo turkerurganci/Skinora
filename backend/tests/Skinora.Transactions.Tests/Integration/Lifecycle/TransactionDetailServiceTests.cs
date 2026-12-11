@@ -1415,4 +1415,135 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.Equal("0xnew", outcome.Body!.Payment!.TxHash);
         Assert.Equal("DETECTED", outcome.Body.Payment!.Status);
     }
+
+    // ---------- T172i K2: paymentEvents from the ledger ----------
+
+    [Fact]
+    public async Task PaymentEvents_Report_An_Underpayment_And_Its_Refund()
+    {
+        // The UI-tour case (K2): 84.90 arrived against 104.90, the amount
+        // validation queued an INCORRECT_AMOUNT_REFUND of 82.90 net (2.00 fee)
+        // in the same unit of work, and the refund confirmed on chain. Before
+        // T172i the array was always empty and the page kept saying "send
+        // 104.90" as if nothing had happened.
+        var transaction = await CreateTransactionAsync(
+            TransactionStatus.SELLER_CONFIRMED, buyerId: _buyer.Id, sellerConfirmed: true);
+        await AddPaymentAddressAsync(transaction.Id, expectedAmount: 104.90m);
+        var at = _clock.GetUtcNow().UtcDateTime.AddMinutes(-10);
+        await AddIncomingAsync(transaction.Id, BlockchainTransactionType.BUYER_PAYMENT, 84.90m, "0xunder", at);
+        await AddRefundAsync(transaction.Id, BlockchainTransactionType.INCORRECT_AMOUNT_REFUND,
+            net: 82.90m, fee: 2.00m, at, BlockchainTransactionStatus.CONFIRMED, "0xback");
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None);
+
+        var e = Assert.Single(outcome.Body!.PaymentEvents!);
+        Assert.Equal("INCORRECT_AMOUNT", e.Type);
+        Assert.Equal("84.90", e.ReceivedAmount);
+        Assert.Equal("104.90", e.ExpectedAmount);
+        Assert.Equal("0xunder", e.IncomingTxHash);
+        Assert.Equal("82.90", e.RefundAmount);
+        Assert.Equal("2.00", e.RefundFee);
+        Assert.Equal("0xback", e.RefundTxHash);
+        Assert.Equal("CONFIRMED", e.RefundStatus);
+    }
+
+    [Fact]
+    public async Task PaymentEvents_Report_A_Wrong_Token_With_A_Pending_Refund_To_The_Seller_Too()
+    {
+        var transaction = await CreateTransactionAsync(
+            TransactionStatus.SELLER_CONFIRMED, buyerId: _buyer.Id, sellerConfirmed: true);
+        await AddPaymentAddressAsync(transaction.Id, expectedAmount: 104.90m);
+        var at = _clock.GetUtcNow().UtcDateTime.AddMinutes(-3);
+        await AddIncomingAsync(transaction.Id, BlockchainTransactionType.WRONG_TOKEN_INCOMING, 104.90m, "0xusdc", at);
+        await AddRefundAsync(transaction.Id, BlockchainTransactionType.WRONG_TOKEN_REFUND,
+            net: 102.90m, fee: 2.00m, at, BlockchainTransactionStatus.PENDING, txHash: null);
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _seller.Id, SellerSteamId, CancellationToken.None);
+
+        var e = Assert.Single(outcome.Body!.PaymentEvents!);
+        Assert.Equal("WRONG_TOKEN", e.Type);
+        Assert.Equal("PENDING", e.RefundStatus);
+        Assert.Null(e.RefundTxHash);
+    }
+
+    [Fact]
+    public async Task PaymentEvents_Ignore_The_Cancellation_Refund_Of_An_Accepted_Payment()
+    {
+        // BUYER_REFUND is the cancellation refund (the `refund` block), not a
+        // rejected payment: an exactly paid, then cancelled transaction has no
+        // payment event.
+        var transaction = await CreateTransactionAsync(
+            TransactionStatus.CANCELLED_ADMIN, buyerId: _buyer.Id, sellerConfirmed: true);
+        await AddPaymentAddressAsync(transaction.Id);
+        await SeedBuyerPaymentAsync(transaction.Id, BlockchainTransactionStatus.CONFIRMED, "0xpaid", minutesAgo: -30);
+        await AddConfirmedRefundAsync(transaction.Id, netAmount: 100m, gasSnapshot: 2m);
+
+        var outcome = await BuildSut()
+            .GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None);
+
+        Assert.NotNull(outcome.Body!.PaymentEvents);
+        Assert.Empty(outcome.Body.PaymentEvents!);
+    }
+
+    private async Task AddIncomingAsync(
+        Guid transactionId, BlockchainTransactionType type, decimal amount, string txHash, DateTime at)
+    {
+        var address = await Context.Set<PaymentAddress>().AsNoTracking()
+            .FirstAsync(a => a.TransactionId == transactionId);
+        Context.Set<BlockchainTransaction>().Add(new BlockchainTransaction
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = transactionId,
+            PaymentAddressId = address.Id,
+            Type = type,
+            TxHash = txHash,
+            FromAddress = ValidWallet,
+            ToAddress = PaymentDepositAddress,
+            Amount = amount,
+            Token = StablecoinType.USDT,
+            ActualTokenAddress = type == BlockchainTransactionType.WRONG_TOKEN_INCOMING
+                ? "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8"
+                : null,
+            Status = BlockchainTransactionStatus.CONFIRMED,
+            BlockNumber = 1_400_000L,
+            ConfirmationCount = 20,
+            RetryCount = 0,
+            CreatedAt = at,
+            ConfirmedAt = at,
+        });
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+    }
+
+    private async Task AddRefundAsync(
+        Guid transactionId, BlockchainTransactionType type, decimal net, decimal fee, DateTime at,
+        BlockchainTransactionStatus status, string? txHash)
+    {
+        var confirmed = status == BlockchainTransactionStatus.CONFIRMED;
+        Context.Set<BlockchainTransaction>().Add(new BlockchainTransaction
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = transactionId,
+            Type = type,
+            TxHash = txHash,
+            FromAddress = confirmed ? PaymentDepositAddress : string.Empty,
+            ToAddress = ValidWallet,
+            Amount = net,
+            Token = StablecoinType.USDT,
+            ActualTokenAddress = type == BlockchainTransactionType.WRONG_TOKEN_REFUND
+                ? "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8"
+                : null,
+            GasFee = fee,
+            Status = status,
+            BlockNumber = confirmed ? 1_400_100L : null,
+            ConfirmationCount = confirmed ? 20 : 0,
+            RetryCount = 0,
+            CreatedAt = at,
+            ConfirmedAt = confirmed ? at.AddMinutes(2) : null,
+        });
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+    }
 }

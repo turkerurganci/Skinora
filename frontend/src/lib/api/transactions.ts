@@ -57,6 +57,11 @@ export interface TransactionListItem {
   userRole: "seller" | "buyer";
   activeTimeout?: TransactionListActiveTimeout;
   createdAt: string;
+  /**
+   * T172i K2 — while the row still awaits payment, the type of the latest
+   * rejected payment (07 §7.5 paymentEvents type). Absent otherwise.
+   */
+  paymentIssue?: string;
 }
 
 export interface TransactionListQuery {
@@ -349,9 +354,11 @@ export interface TransactionDetailInviteInfo {
 }
 
 /**
- * Payment edge case event (07 §7.5 paymentEvents). The 04 §7.3 banner copy
- * branches on `type`; INCORRECT_AMOUNT/EXCESS surface received vs expected
- * amounts, WRONG_TOKEN/LATE_PAYMENT are diagnostic-only.
+ * Payment edge case event (07 §7.5 paymentEvents). T172i K2 — filled from the
+ * ledger: one entry per rejected incoming transfer (or refund), with the
+ * incoming side (`receivedAmount`, `incomingTxHash`) and the refund side
+ * (`refundAmount` net, `refundFee` deducted, `refundStatus`, `refundTxHash`).
+ * `refundStatus` absent = no refund was queued (the money waits for an admin).
  */
 export interface TransactionDetailPaymentEvent {
   type: "INCORRECT_AMOUNT" | "EXCESS_AMOUNT" | "WRONG_TOKEN" | "LATE_PAYMENT" | string;
@@ -359,6 +366,11 @@ export interface TransactionDetailPaymentEvent {
   expectedAmount?: string | null;
   refundTxHash?: string | null;
   occurredAt: string;
+  incomingTxHash?: string | null;
+  refundAmount?: string | null;
+  refundFee?: string | null;
+  refundStatus?: "PENDING" | "CONFIRMED" | "FAILED" | string | null;
+  refundedAt?: string | null;
 }
 
 /**

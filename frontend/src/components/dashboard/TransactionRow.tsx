@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { CountdownTimer, StatusBadge } from "@/components/common";
 import { ItemImage } from "@/components/ui/ItemImage";
 import { Badge } from "@/components/ui/Badge";
@@ -13,6 +13,15 @@ import type { TransactionListItem } from "@/lib/api/transactions";
 
 function shortenId(id: string): string {
   return `#${id.slice(0, 8)}`;
+}
+
+function paymentIssueText(
+  issue: string,
+  t: ReturnType<typeof useTranslations<"dashboard.row">>,
+): string {
+  if (issue === "INCORRECT_AMOUNT") return t("paymentIssue.INCORRECT_AMOUNT");
+  if (issue === "WRONG_TOKEN") return t("paymentIssue.WRONG_TOKEN");
+  return t("paymentIssue.other");
 }
 
 export interface TransactionRowProps {
@@ -111,6 +120,18 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
             />
           )}
         </div>
+
+        {/* T172i K2 — "ödeme bekleniyor" satırında reddedilip iade edilen bir
+            ödeme varsa düz bekleme gibi görünmesin: ikincil satır. */}
+        {item.paymentIssue && (
+          <p
+            className="mt-2 flex items-start gap-1.5 text-xs font-medium text-warning-text"
+            data-testid="transaction-row-payment-issue"
+          >
+            <TriangleAlert className="mt-px h-3.5 w-3.5 flex-none" aria-hidden="true" />
+            {paymentIssueText(item.paymentIssue, t)}
+          </p>
+        )}
       </div>
 
       <div className="hidden flex-none flex-col items-end gap-1.5 text-right sm:flex">

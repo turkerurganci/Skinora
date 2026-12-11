@@ -361,6 +361,36 @@ public class TransactionCreationServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Rejects_Steam_Id_Target_That_Is_The_Sellers_Own_Steam_Id()
+    {
+        // T172i K1 — a seller cannot invite themselves. Refused before the
+        // inventory read and before any write: no transaction row, no outbox.
+        var sut = BuildSut();
+        var request = ValidRequest() with { BuyerSteamId = SellerSteamId };
+
+        var outcome = await sut.CreateAsync(_seller.Id, request, CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.SelfTradeNotAllowed, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.SelfTradeNotAllowed, outcome.ErrorCode);
+        Assert.False(await Context.Set<Transaction>().AsNoTracking().AnyAsync());
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_inventory.ItemReadFreshness);
+    }
+
+    [Fact]
+    public async Task A_Different_Steam_Id_Target_Is_Not_Taken_For_A_Self_Trade()
+    {
+        // T172i K1 — the gate compares the whole Steam ID: a neighbouring ID
+        // (one digit apart from the seller's) still lists.
+        var sut = BuildSut();
+        var request = ValidRequest() with { BuyerSteamId = "76561198000000062" };
+
+        var outcome = await sut.CreateAsync(_seller.Id, request, CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
+    }
+
+    [Fact]
     public async Task Allows_Open_Link_When_Enabled_And_Issues_Invite_Token()
     {
         await Context.ConfigureSettingAsync(TransactionLimitsProvider.OpenLinkEnabledKey, "true");
