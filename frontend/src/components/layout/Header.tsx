@@ -47,7 +47,7 @@ export function Header({ className, unreadNotifications = 0 }: HeaderProps) {
     >
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-fg"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-fg"
       >
         {t("skipToContent")}
       </a>
@@ -56,7 +56,7 @@ export function Header({ className, unreadNotifications = 0 }: HeaderProps) {
           <Link
             href={isAuthenticated ? href("/dashboard") : href("/")}
             aria-label="Skinora"
-            className="rounded-md"
+            className="rounded-[var(--radius-control)]"
           >
             <Logo />
           </Link>
@@ -99,7 +99,7 @@ function PublicNav() {
         <Link
           key={l.href}
           href={l.href}
-          className="rounded-md px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg"
+          className="rounded-[var(--radius-control)] px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg"
         >
           {l.label}
         </Link>
@@ -123,7 +123,7 @@ function AuthedNav() {
             href={l.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+              "inline-flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm transition-colors",
               active ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg",
             )}
           >
@@ -213,7 +213,7 @@ function UserMenu() {
   }
 
   const item =
-    "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg";
+    "flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg";
 
   return (
     <div ref={ref} className="relative">

@@ -170,7 +170,7 @@ export default function SteamCallbackPage() {
       >
         <div
           aria-hidden="true"
-          className="h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"
+          className="h-10 w-10 animate-spin rounded-full border-4 border-accent/30 border-t-blue-600"
         />
         <p className="text-sm text-fg-muted">{t("loading")}</p>
       </div>
@@ -186,7 +186,7 @@ export default function SteamCallbackPage() {
       >
         <div
           aria-hidden="true"
-          className="h-10 w-10 animate-spin rounded-full border-4 border-green-200 border-t-green-600"
+          className="h-10 w-10 animate-spin rounded-full border-4 border-success/30 border-t-green-600"
         />
         <p className="text-sm text-fg-muted">{t("redirecting")}</p>
       </div>
@@ -200,7 +200,7 @@ export default function SteamCallbackPage() {
           aria-hidden="true"
           className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-surface p-8 text-center shadow-sm ring-1 ring-blue-100"
         >
-          <div className="h-10 w-10 animate-pulse rounded-full bg-blue-100" />
+          <div className="h-10 w-10 animate-pulse rounded-full bg-accent-soft" />
           <p className="text-sm text-fg-subtle">{t("preparing")}</p>
         </div>
         {/* T168 B5 — closed with the session: declining → close/delete →

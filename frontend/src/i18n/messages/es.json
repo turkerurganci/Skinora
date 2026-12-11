@@ -1829,7 +1829,7 @@
         },
         "buyer": {
           "title": "¡Tu artículo ha sido entregado!",
-          "guarantee": "Si el vendedor revierte el intercambio dentro de la ventana de protección, se te reembolsa el pago."
+          "guarantee": "Si el vendedor revierte el intercambio durante el periodo de protección, el pago no se libera al vendedor; el caso se revisa y nuestro equipo decide."
         }
       },
       "inventoryHidden": {

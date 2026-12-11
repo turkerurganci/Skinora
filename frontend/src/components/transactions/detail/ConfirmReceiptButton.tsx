@@ -85,20 +85,20 @@ export function ConfirmReceiptButton({
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-yellow-300 bg-yellow-50 p-3">
-      <p className="text-sm text-yellow-900">{t("title")}</p>
+    <div className="space-y-3 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3">
+      <p className="text-sm text-warning-text">{t("title")}</p>
       <button
         type="button"
         data-testid="confirm-receipt-open"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="w-full rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="w-full rounded-[var(--radius-control)] bg-success px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >
         {t("cta")}
       </button>
       {error && (
         <p
-          className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
           data-testid="confirm-receipt-error"
         >
@@ -108,22 +108,22 @@ export function ConfirmReceiptButton({
 
       <dialog
         ref={dialogRef}
-        className="w-full max-w-md rounded-lg p-0 backdrop:bg-black/50"
+        className="w-full max-w-md rounded-[var(--radius-card)] p-0 backdrop:bg-black/50"
         aria-labelledby="confirm-receipt-title"
       >
         {open && (
           <div className="flex flex-col gap-4 p-6">
-            <h2 id="confirm-receipt-title" className="text-lg font-semibold text-gray-900">
+            <h2 id="confirm-receipt-title" className="text-lg font-semibold text-fg">
               {t("confirmModal.title")}
             </h2>
-            <p className="text-sm text-gray-700">{t("confirmModal.body")}</p>
+            <p className="text-sm text-fg">{t("confirmModal.body")}</p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 data-testid="confirm-receipt-dismiss"
                 onClick={() => setOpen(false)}
                 disabled={submitting}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {t("confirmModal.dismiss")}
               </button>
@@ -132,7 +132,7 @@ export function ConfirmReceiptButton({
                 data-testid="confirm-receipt-submit"
                 onClick={handleConfirm}
                 disabled={submitting}
-                className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-[var(--radius-control)] bg-success px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
                 {submitting ? t("submitting") : t("confirmModal.confirm")}
               </button>

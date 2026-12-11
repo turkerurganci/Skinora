@@ -14,16 +14,16 @@ export function InviteLinkBlock({ inviteInfo }: InviteLinkBlockProps) {
   const t = useTranslations("transactionDetail.invite");
   if (inviteInfo.buyerRegistered) {
     return (
-      <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+      <div className="rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm text-accent-text">
         {inviteInfo.buyerNotified ? t("buyerNotified") : t("buyerWillBeNotified")}
       </div>
     );
   }
   return (
-    <section className="space-y-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">
-      <p className="font-medium text-blue-900">{t("shareLinkLabel")}</p>
-      <p className="text-blue-900">{t("description")}</p>
-      <div className="flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-white px-3 py-2 font-mono text-xs text-gray-900 break-all">
+    <section className="space-y-2 rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm">
+      <p className="font-medium text-accent-text">{t("shareLinkLabel")}</p>
+      <p className="text-accent-text">{t("description")}</p>
+      <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] border border-accent/30 bg-surface px-3 py-2 font-mono text-xs text-fg break-all">
         <span className="flex-1">{inviteInfo.inviteUrl}</span>
         <CopyButton value={inviteInfo.inviteUrl} />
       </div>

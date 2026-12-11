@@ -14,10 +14,13 @@ export function maskWalletAddress(address: string): string {
  * has no completed transactions (06 §3.1). Backend returns null in that
  * case; UI renders an em-dash placeholder. When present, decimal separator
  * follows the active locale (04 §10.3).
+ *
+ * Backend oranları 0–1 kesir olarak döner (06 §3.1, decimal(5,4)); yüzdeye
+ * burada çevrilir (T172i Orta 8: profil 0,42 yerine %0,4 gösteriyordu).
  */
 export function formatPercent(value: number | null, locale?: string): string {
   if (value === null) return "—";
-  return formatPercentBase(value, locale, 1);
+  return formatPercentBase(value * 100, locale, 1);
 }
 
 export function formatScore(value: number | null, locale?: string): string {

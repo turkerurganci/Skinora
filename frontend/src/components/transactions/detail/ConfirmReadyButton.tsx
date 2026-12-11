@@ -76,30 +76,30 @@ export function ConfirmReadyButton({
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-blue-200 bg-blue-50 p-3">
-      <p className="text-sm text-blue-900">{t("title")}</p>
+    <div className="space-y-3 rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3">
+      <p className="text-sm text-accent-text">{t("title")}</p>
       <button
         type="button"
         data-testid="confirm-ready-submit"
         disabled={disabled}
         onClick={handleClick}
-        className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="w-full rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:opacity-50 sm:w-auto"
       >
         {submitting ? t("submitting") : t("cta")}
       </button>
       {error && (
         <div
-          className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="space-y-1 rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
           data-testid="confirm-ready-error"
         >
           <p>{error}</p>
           {errorCode === "ITEM_NO_LONGER_AVAILABLE" && (
-            <p className="text-xs text-red-600">{t("itemGoneHint")}</p>
+            <p className="text-xs text-danger-text">{t("itemGoneHint")}</p>
           )}
         </div>
       )}
-      {isSuspended && <p className="text-xs text-gray-600">{t("suspendedHint")}</p>}
+      {isSuspended && <p className="text-xs text-fg-muted">{t("suspendedHint")}</p>}
     </div>
   );
 }

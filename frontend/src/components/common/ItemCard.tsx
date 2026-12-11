@@ -34,7 +34,7 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        item.tradeable ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800",
+        item.tradeable ? "bg-green-100 text-success-text" : "bg-danger-soft text-danger-text",
       )}
     >
       {item.tradeable ? t("tradeable") : t("nonTradeable")}
@@ -45,7 +45,7 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
     return (
       <div
         className={cn(
-          "flex items-center gap-3 rounded-md border border-gray-200 bg-white p-2",
+          "flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-2",
           className,
         )}
       >
@@ -70,8 +70,8 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
         onClick={() => onSelect?.(item)}
         aria-pressed={selected}
         className={cn(
-          "flex w-full flex-col items-start gap-2 rounded-lg border-2 bg-white p-3 text-left transition-colors hover:border-blue-300",
-          selected ? "border-blue-500 ring-2 ring-blue-200" : "border-gray-200",
+          "flex w-full flex-col items-start gap-2 rounded-[var(--radius-card)] border-2 bg-surface p-3 text-left transition-colors hover:border-accent/30",
+          selected ? "border-accent ring-2 ring-accent/30" : "border-line",
           className,
         )}
       >
@@ -83,19 +83,14 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
           className="h-24 w-full rounded object-cover"
         />
         <p className="line-clamp-2 text-sm font-medium">{item.name}</p>
-        {item.wear && <p className="text-xs text-gray-500">{item.wear}</p>}
+        {item.wear && <p className="text-xs text-fg-subtle">{item.wear}</p>}
         {tradeableBadge}
       </button>
     );
   }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4",
-        className,
-      )}
-    >
+    <div className={cn("flex flex-col gap-3 surface-card p-4", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={imgSrc}
@@ -106,17 +101,17 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
       <div className="space-y-1">
         <h3 className="text-base font-semibold">{item.name}</h3>
         {item.type && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-fg-muted">
             {t("type")}: {item.type}
           </p>
         )}
         {item.wear && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-fg-muted">
             {t("wear")}: {item.wear}
           </p>
         )}
         {item.steamItemId && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-fg-muted">
             {t("assetId")}: <span className="font-mono text-xs">{item.steamItemId}</span>
           </p>
         )}

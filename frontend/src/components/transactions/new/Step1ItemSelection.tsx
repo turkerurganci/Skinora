@@ -128,9 +128,9 @@ export function Step1ItemSelection({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">{t("title")}</h2>
+        <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
         {typeof tradeableCount === "number" && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-fg-muted">
             {t("counts", { tradeable: tradeableCount, total: totalCount ?? 0 })}
           </p>
         )}
@@ -141,7 +141,7 @@ export function Step1ItemSelection({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("searchPlaceholder")}
-        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
         aria-label={t("searchPlaceholder")}
       />
 

@@ -373,7 +373,7 @@ describe("ITEM_DELIVERED row", () => {
     renderPanel(delivered("buyer"));
 
     expect(screen.getByTestId("settlement-notice-buyer")).toHaveTextContent(
-      /your payment is refunded/,
+      /payment is not released to the seller/,
     );
     // A ticking clock in the buyer's view reads as a deadline of their own.
     expect(screen.queryByRole("timer")).toBeNull();

@@ -21,7 +21,7 @@ export function FlagHoldBanner({ flagInfo, holdInfo }: FlagHoldBannerProps) {
   if (holdInfo) {
     return (
       <div
-        className="rounded-md border border-orange-400 bg-orange-100 p-3 text-sm text-orange-900"
+        className="rounded-[var(--radius-control)] border border-orange-400 bg-warning-soft p-3 text-sm text-warning-text"
         role="alert"
       >
         <p className="font-semibold">{t("hold.title")}</p>
@@ -35,7 +35,7 @@ export function FlagHoldBanner({ flagInfo, holdInfo }: FlagHoldBannerProps) {
   if (flagInfo) {
     return (
       <div
-        className="rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900"
+        className="rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3 text-sm text-warning-text"
         role="status"
       >
         <p className="font-semibold">{t("flag.title")}</p>

@@ -54,7 +54,7 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
   if (role === "buyer") {
     return (
       <div
-        className="space-y-1 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900"
+        className="space-y-1 rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
         role="status"
         data-testid="settlement-notice-buyer"
       >
@@ -71,17 +71,17 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
 
   return (
     <div
-      className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900"
+      className="space-y-2 rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
       role="status"
       data-testid="settlement-notice-seller"
     >
       <p className="font-medium">
         {payoutDate ? t("seller.titleWithDate", { date: payoutDate }) : t("seller.title")}
       </p>
-      <p className="text-green-800">{t("seller.explanation")}</p>
+      <p className="text-success-text">{t("seller.explanation")}</p>
       {timeout && (
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium uppercase text-gray-600">
+          <span className="text-xs font-medium uppercase text-fg-muted">
             {t("seller.countdownLabel")}
           </span>
           {/* A frozen window must not tick: 05 §4.5 stops the clock during a

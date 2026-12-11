@@ -31,31 +31,31 @@ export function ProfileHeader({
   const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <section className="flex flex-col items-center gap-3 rounded-lg border border-gray-200 bg-white p-6 sm:flex-row sm:items-start sm:gap-6">
-      <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full bg-gray-200">
+    <section className="flex flex-col items-center gap-3 surface-card p-5 sm:p-6 sm:flex-row sm:items-start sm:gap-6">
+      <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full bg-line">
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-2xl font-semibold text-gray-500">
+          <div className="flex h-full w-full items-center justify-center text-2xl font-semibold text-fg-subtle">
             {initials}
           </div>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 text-center sm:text-left">
-        <h1 className="text-2xl font-semibold text-gray-900">{displayName}</h1>
+        <h1 className="text-2xl font-semibold text-fg">{displayName}</h1>
         {variant === "own" && steamId && (
           <div className="flex items-center justify-center gap-2 sm:justify-start">
-            <span className="text-sm text-gray-600">
+            <span className="text-sm text-fg-muted">
               {t("steamIdLabel")}
-              <code className="ml-1 break-all rounded-md bg-gray-100 px-2 py-1 font-mono text-xs text-gray-800">
+              <code className="ml-1 break-all rounded-[var(--radius-control)] bg-surface-2 px-2 py-1 font-mono text-xs text-fg">
                 {steamId}
               </code>
             </span>
             <CopyButton value={steamId} label={t("copySteamId")} />
           </div>
         )}
-        <p className="text-sm text-gray-600">{t("accountAge", { age: accountAge })}</p>
+        <p className="text-sm text-fg-muted">{t("accountAge", { age: accountAge })}</p>
       </div>
     </section>
   );

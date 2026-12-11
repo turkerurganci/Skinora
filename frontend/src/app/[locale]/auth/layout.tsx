@@ -32,7 +32,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div aria-hidden="true" className="hero-glow pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="grid-bg pointer-events-none absolute inset-0 opacity-40" />
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="rounded-md" aria-label="Skinora">
+        <Link href="/" className="rounded-[var(--radius-control)]" aria-label="Skinora">
           <Logo />
         </Link>
         <div className="flex items-center gap-1">

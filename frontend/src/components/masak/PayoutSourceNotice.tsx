@@ -40,27 +40,27 @@ export function PayoutSourceNotice({ network, compact }: PayoutSourceNoticeProps
 
   return (
     <div
-      className="space-y-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
+      className="space-y-2 rounded-[var(--radius-control)] border border-line bg-surface-2 p-4 text-sm text-fg-muted"
       role="note"
       data-testid="masak-seller"
     >
-      {!compact && <p className="font-medium">{t("title")}</p>}
+      {!compact && <p className="font-medium text-fg">{t("title")}</p>}
       <p>{t("declare")}</p>
       {/* T168 — Yönetmelik 24/A-6 trade name + address of the sender. */}
       <p data-testid="masak-seller-entity">{tMasak("entityDetails", operator)}</p>
       {rows.map((row) => (
         <div key={row.network} className="space-y-1" data-testid={`payout-source-${row.network}`}>
-          <p className="text-xs font-medium uppercase text-blue-800">
+          <p className="text-xs font-medium text-fg-subtle">
             {t("addressLabel", { network: networkLabel(row.network) })}
           </p>
-          <div className="flex items-center gap-2 rounded-md border border-blue-200 bg-surface px-3 py-2 font-mono text-xs text-fg break-all">
+          <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3 py-2 font-mono text-xs text-fg break-all">
             <span className="flex-1">{row.address}</span>
             <CopyButton value={row.address} />
           </div>
         </div>
       ))}
       {unavailable && <p data-testid="payout-source-unavailable">{t("addressUnavailable")}</p>}
-      {rows.length > 0 && <p className="text-xs text-blue-800">{t("changeNote")}</p>}
+      {rows.length > 0 && <p className="text-xs text-fg-subtle">{t("changeNote")}</p>}
     </div>
   );
 }

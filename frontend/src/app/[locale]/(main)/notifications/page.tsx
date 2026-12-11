@@ -109,7 +109,7 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-gray-900">{t("title")}</h1>
+        <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
         <MarkAllReadButton enabled={hasUnread} />
       </div>
 

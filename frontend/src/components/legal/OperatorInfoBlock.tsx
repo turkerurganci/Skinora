@@ -26,7 +26,7 @@ export function OperatorInfoBlock() {
             <div key={field} className="contents">
               <dt className="font-medium text-fg-muted">{t(`fields.${field}`)}</dt>
               <dd
-                className={value === "" ? "italic text-amber-700" : "text-fg"}
+                className={value === "" ? "italic text-warning-text" : "text-fg"}
                 data-testid={`operator-${field}`}
               >
                 {value === "" ? t("pending") : value}

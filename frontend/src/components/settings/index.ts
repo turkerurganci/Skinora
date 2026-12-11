@@ -4,3 +4,4 @@ export { LanguagePreferenceSection } from "./LanguagePreferenceSection";
 export { SteamTradeUrlSection } from "./SteamTradeUrlSection";
 export { AccountManagementSection } from "./AccountManagementSection";
 export { TelegramConnectModal } from "./TelegramConnectModal";
+export { ThemePreferenceSection } from "./ThemePreferenceSection";

@@ -15,13 +15,13 @@ export function QuickLinks() {
   const href = (path: string) => `/${locale}${path}`;
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-3 text-lg font-semibold text-gray-900">{t("title")}</h2>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-3 text-lg font-semibold text-fg">{t("title")}</h2>
       <ul className="flex flex-col gap-2 text-sm">
         <li>
           <Link
             href={href("/settings")}
-            className="text-blue-600 hover:text-blue-700 hover:underline"
+            className="text-accent-text hover:text-accent-text hover:underline"
           >
             {t("settings")}
           </Link>
@@ -29,7 +29,7 @@ export function QuickLinks() {
         <li>
           <Link
             href={href("/dashboard")}
-            className="text-blue-600 hover:text-blue-700 hover:underline"
+            className="text-accent-text hover:text-accent-text hover:underline"
           >
             {t("transactions")}
           </Link>

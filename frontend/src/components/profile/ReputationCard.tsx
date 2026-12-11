@@ -29,8 +29,8 @@ export function ReputationCard({
   const locale = useLocale();
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-4 text-lg font-semibold text-gray-900">{t("title")}</h2>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-4 text-lg font-semibold text-fg">{t("title")}</h2>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <ReputationStat label={t("score")} value={formatScore(reputationScore, locale)} />
         <ReputationStat
@@ -55,8 +55,8 @@ export function ReputationCard({
 function ReputationStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-xs uppercase tracking-wide text-gray-500">{label}</dt>
-      <dd className="text-xl font-semibold text-gray-900">{value}</dd>
+      <dt className="text-xs uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dd className="text-xl font-semibold text-fg">{value}</dd>
     </div>
   );
 }

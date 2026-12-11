@@ -16,7 +16,7 @@ export function DetailHeader({ id, status }: DetailHeaderProps) {
   const shortId = id.slice(0, 8);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold text-gray-900" title={id}>
+      <h1 className="text-2xl font-semibold text-fg" title={id}>
         {t("title", { id: shortId })}
       </h1>
       <StatusBadge status={status} testId="tx-status-badge" />

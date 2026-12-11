@@ -97,7 +97,7 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
                   type="button"
                   onClick={() => handleSelect(locale)}
                   className={cn(
-                    "flex min-h-10 w-full items-center justify-between rounded-md px-3 text-sm hover:bg-surface-2",
+                    "flex min-h-10 w-full items-center justify-between rounded-[var(--radius-control)] px-3 text-sm hover:bg-surface-2",
                     selected ? "font-semibold text-accent-text" : "text-fg-muted",
                   )}
                 >

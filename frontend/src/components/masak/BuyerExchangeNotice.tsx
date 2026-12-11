@@ -36,7 +36,7 @@ export function BuyerExchangeNotice({ variant }: BuyerExchangeNoticeProps) {
   if (variant === "short") {
     return (
       <p
-        className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
+        className="rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm text-accent-text"
         role="note"
         data-testid="masak-buyer-short"
       >
@@ -50,7 +50,7 @@ export function BuyerExchangeNotice({ variant }: BuyerExchangeNoticeProps) {
 
   return (
     <div
-      className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
+      className="rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm text-accent-text"
       role="note"
       aria-label={t("title")}
       data-testid="masak-buyer-full"
@@ -67,7 +67,7 @@ export function BuyerExchangeNotice({ variant }: BuyerExchangeNoticeProps) {
         <li data-testid="masak-buyer-entity">{tMasak("entityDetails", operator)}</li>
         <li>{t("description")}</li>
       </ul>
-      <p className="mt-2 text-xs text-blue-800">
+      <p className="mt-2 text-xs text-accent-text">
         {t("source")}{" "}
         <Link href={helpHref} className="font-medium underline">
           {t("helpLink")}

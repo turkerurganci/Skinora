@@ -42,7 +42,13 @@ export function AuthInitializer() {
     // WP13 — populate isAdmin from the /auth/me role claim. Previously the store
     // field stayed false for everyone; the admin route guard and any role-aware
     // UI now have a reliable signal (backend stays authoritative).
-    setProfile({ isSuspended: data.isSuspended, isAdmin: isAdminRole(data.role) });
+    setProfile({
+      isSuspended: data.isSuspended,
+      isAdmin: isAdminRole(data.role),
+      // T172i — başlıktaki avatar ve panel selamlaması yenilemeden sonra da dolu kalsın.
+      displayName: data.displayName,
+      avatarUrl: data.avatarUrl,
+    });
   }, [data, setProfile]);
 
   return null;

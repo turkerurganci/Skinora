@@ -62,10 +62,10 @@ export function PaymentEventBanners({
           <div
             key={`${event.type}-${event.occurredAt}-${idx}`}
             className={cn(
-              "rounded-md border p-3 text-sm",
+              "rounded-[var(--radius-control)] border p-3 text-sm",
               variant === "warning"
-                ? "border-red-300 bg-red-50 text-red-900"
-                : "border-blue-300 bg-blue-50 text-blue-900",
+                ? "border-danger/30 bg-danger-soft text-danger-text"
+                : "border-accent/30 bg-accent-soft text-accent-text",
             )}
             role={variant === "warning" ? "alert" : "status"}
             data-testid="payment-event"

@@ -29,15 +29,15 @@ export function PartiesPanel({ seller, buyer }: PartiesPanelProps) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div>
-        <p className="mb-1 text-xs font-medium uppercase text-gray-500">{t("seller")}</p>
+        <p className="mb-1 text-xs font-medium uppercase text-fg-subtle">{t("seller")}</p>
         <UserCard user={partyToUser(seller)} variant="detailed" />
       </div>
       <div>
-        <p className="mb-1 text-xs font-medium uppercase text-gray-500">{t("buyer")}</p>
+        <p className="mb-1 text-xs font-medium uppercase text-fg-subtle">{t("buyer")}</p>
         {buyer ? (
           <UserCard user={partyToUser(buyer)} variant="detailed" />
         ) : (
-          <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+          <div className="flex h-full items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line-strong bg-surface-2 p-6 text-center text-sm text-fg-subtle">
             {t("buyerPending")}
           </div>
         )}

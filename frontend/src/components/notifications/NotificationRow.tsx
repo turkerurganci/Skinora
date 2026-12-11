@@ -66,10 +66,10 @@ export function NotificationRow({ notification }: NotificationRowProps) {
       onClick={interactive ? handleClick : undefined}
       onKeyDown={interactive ? handleKeyDown : undefined}
       className={cn(
-        "flex items-start gap-3 border-b border-gray-100 px-4 py-3 last:border-b-0",
-        notification.isRead ? "bg-white" : "bg-blue-50/40",
+        "flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0",
+        notification.isRead ? "bg-surface" : "bg-accent-soft/40",
         interactive &&
-          "cursor-pointer hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500",
+          "cursor-pointer hover:bg-surface-2 focus:outline-none focus:ring-2 focus:ring-accent/25",
       )}
       aria-label={
         notification.isRead
@@ -81,22 +81,17 @@ export function NotificationRow({ notification }: NotificationRowProps) {
         <span className="text-xl leading-none">{icon}</span>
         {!notification.isRead && (
           <span
-            className="absolute -left-2 top-1 inline-block h-2 w-2 rounded-full bg-blue-500"
+            className="absolute -left-2 top-1 inline-block h-2 w-2 rounded-full bg-accent"
             aria-hidden="true"
           />
         )}
       </div>
 
       <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            "text-sm",
-            notification.isRead ? "text-gray-700" : "font-medium text-gray-900",
-          )}
-        >
+        <p className={cn("text-sm", notification.isRead ? "text-fg" : "font-medium text-fg")}>
           {notification.message}
         </p>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-fg-subtle">
           <time dateTime={notification.createdAt}>
             {format.relativeTime(createdAt, new Date())}
           </time>

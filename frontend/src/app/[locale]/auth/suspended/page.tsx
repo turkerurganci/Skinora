@@ -33,7 +33,7 @@ export default function SuspendedPage() {
         </>
       }
     >
-      <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-800">
+      <p className="rounded-[var(--radius-control)] bg-warning-soft p-3 text-xs text-warning-text">
         {t("activeTransactionsNote")}
       </p>
     </InfoScreen>

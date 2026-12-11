@@ -96,7 +96,7 @@ export function StateActionPanel({
   // rendered by FlagHoldBanner, so all that belongs here is the frozen clock.
   if (row === "frozen") {
     return (
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+      <div className="rounded-[var(--radius-card)] border border-line bg-surface-2 p-4 text-sm text-fg">
         {t("frozenInfo")}
         {timeout && (
           <div className="mt-2">
@@ -129,11 +129,11 @@ export function StateActionPanel({
     // locale on success; pass a locale-less relative path.
     const returnTarget = loginReturnTo ?? `/transactions/${detail.id}`;
     return (
-      <div className="space-y-3 rounded-lg border border-blue-300 bg-blue-50 p-4">
-        <p className="text-sm text-gray-800">{t("public.acceptHint")}</p>
+      <div className="space-y-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4">
+        <p className="text-sm text-fg">{t("public.acceptHint")}</p>
         <Link
           href={`/${locale}/auth/login?returnUrl=${encodeURIComponent(returnTarget)}`}
-          className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+          className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("public.loginCta")}
         </Link>
@@ -146,7 +146,7 @@ export function StateActionPanel({
   if (row === "completedSeller" || row === "completedBuyer") {
     return (
       <div
-        className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900"
+        className="rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
         role="status"
       >
         {row === "completedSeller" ? t("completed.seller") : t("completed.buyer")}
@@ -201,8 +201,10 @@ export function StateActionPanel({
   return (
     <div className="space-y-4">
       {showFrameCountdown && timeout && (
-        <div className="flex items-center gap-3 rounded-md border border-gray-200 bg-white p-3">
-          <span className="text-xs font-medium uppercase text-gray-500">{t("countdownLabel")}</span>
+        <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-3">
+          <span className="text-xs font-medium uppercase text-fg-subtle">
+            {t("countdownLabel")}
+          </span>
           {timeout.frozen ? (
             <CountdownTimer
               deadline={timeout.expiresAt}
@@ -242,14 +244,14 @@ export function StateActionPanel({
       />
 
       {isActivePartyRow(row) && (cancelButtonShown || disputeButtonShown) && (
-        <div className="space-y-2 border-t border-gray-100 pt-3">
+        <div className="space-y-2 border-t border-line pt-3">
           <div className="flex flex-wrap gap-2">
             {cancelButtonShown && (
               <button
                 type="button"
                 disabled={!cancelButtonEnabled}
                 onClick={() => setCancelOpen(true)}
-                className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-1.5 text-sm font-medium text-danger-text hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("cancel")}
               </button>
@@ -259,14 +261,14 @@ export function StateActionPanel({
                 type="button"
                 disabled={!disputeButtonEnabled}
                 onClick={() => setDisputeOpen(true)}
-                className="rounded-md border border-orange-300 bg-white px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("dispute")}
               </button>
             )}
           </div>
           {cancelDisabledReason && (
-            <p className="text-xs text-gray-600" data-testid="cancel-disabled-reason">
+            <p className="text-xs text-fg-muted" data-testid="cancel-disabled-reason">
               {cancelDisabledReason}
             </p>
           )}
@@ -286,7 +288,7 @@ export function StateActionPanel({
       />
       {cancelError && (
         <p
-          className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
         >
           {cancelError}
@@ -433,7 +435,7 @@ function PrimaryActionPanel({
 /** The "nothing to do, here is why" box the four waiting cells share. */
 function InfoBox({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+    <div className="rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm text-accent-text">
       {children}
     </div>
   );

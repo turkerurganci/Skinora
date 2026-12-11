@@ -118,7 +118,7 @@ export function LegalPage({
                       <li key={key}>
                         <a
                           href={`#${key}`}
-                          className="flex gap-2 rounded-md px-2 py-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                          className="flex gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
                         >
                           <span className="num w-5 shrink-0 text-fg-subtle">{i + 1}</span>
                           <span>{heading(key)}</span>

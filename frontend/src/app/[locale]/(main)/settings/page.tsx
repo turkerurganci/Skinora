@@ -14,6 +14,7 @@ import {
   LinkedAccountsSection,
   NotificationPreferencesSection,
   SteamTradeUrlSection,
+  ThemePreferenceSection,
 } from "@/components/settings";
 
 type DiscordCallbackStatus =
@@ -135,7 +136,7 @@ export default function SettingsPage() {
       {isSuspended && <SuspendedBanner />}
 
       <header>
-        <h1 className="text-2xl font-bold text-gray-900">{t("pageTitle")}</h1>
+        <h1 className="text-2xl font-bold text-fg">{t("pageTitle")}</h1>
       </header>
 
       {discordCallback.status && (
@@ -145,6 +146,7 @@ export default function SettingsPage() {
       <NotificationPreferencesSection settings={data} />
       <SteamTradeUrlSection />
       <LinkedAccountsSection settings={data} />
+      <ThemePreferenceSection />
       <LanguagePreferenceSection settings={data} />
       <AccountManagementSection />
     </div>
@@ -166,8 +168,8 @@ function DiscordCallbackBanner({ status, onDismiss }: DiscordCallbackBannerProps
       role="status"
       className={
         isSuccess
-          ? "flex items-center justify-between gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800"
-          : "flex items-center justify-between gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          ? "flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-success-soft px-3 py-2 text-sm text-success-text"
+          : "flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-sm text-danger-text"
       }
     >
       <span>{t(messageKey)}</span>

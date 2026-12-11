@@ -70,31 +70,31 @@ function TelegramConnectModalBody({
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      <h2 id="telegram-modal-title" className="text-lg font-semibold text-gray-900">
+      <h2 id="telegram-modal-title" className="text-lg font-semibold text-fg">
         {t("title")}
       </h2>
-      <ol className="list-decimal space-y-2 pl-5 text-sm text-gray-700">
+      <ol className="list-decimal space-y-2 pl-5 text-sm text-fg">
         <li>{t("steps.openBot")}</li>
         <li>{t("steps.sendCode")}</li>
         <li>{t("steps.wait")}</li>
         <li>{t("steps.check")}</li>
       </ol>
 
-      <div className="rounded-md bg-gray-50 p-3">
-        <div className="text-xs font-medium uppercase text-gray-500">{t("verificationCode")}</div>
+      <div className="rounded-[var(--radius-control)] bg-surface-2 p-3">
+        <div className="text-xs font-medium uppercase text-fg-subtle">{t("verificationCode")}</div>
         <div className="mt-1 flex items-center gap-2">
-          <code className="flex-1 rounded bg-white px-2 py-1 font-mono text-sm text-gray-900">
+          <code className="flex-1 rounded bg-surface px-2 py-1 font-mono text-sm text-fg">
             {payload.verificationCode}
           </code>
           <button
             type="button"
             onClick={handleCopy}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-xs font-medium text-fg hover:bg-surface-2"
           >
             {copied ? t("copied") : t("copy")}
           </button>
         </div>
-        <div className="mt-1 text-xs text-gray-500">
+        <div className="mt-1 text-xs text-fg-subtle">
           {t("expiresIn", { seconds: payload.expiresIn })}
         </div>
       </div>
@@ -103,13 +103,13 @@ function TelegramConnectModalBody({
         href={payload.botUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-md bg-blue-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-blue-700"
+        className="rounded-[var(--radius-control)] bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-hover"
       >
         {t("openBot")}
       </a>
 
       {stillNotConnected && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="rounded-[var(--radius-control)] bg-warning-soft px-3 py-2 text-sm text-warning-text">
           {t("stillNotConnected")}
         </p>
       )}
@@ -118,7 +118,7 @@ function TelegramConnectModalBody({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("dismiss")}
         </button>
@@ -126,7 +126,7 @@ function TelegramConnectModalBody({
           type="button"
           onClick={handleCheck}
           disabled={checking}
-          className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] bg-success px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
         >
           {checking ? t("checking") : t("check")}
         </button>
@@ -162,7 +162,7 @@ export function TelegramConnectModal({ open, payload, onClose }: TelegramConnect
   return (
     <dialog
       ref={dialogRef}
-      className={cn("w-full max-w-md rounded-lg p-0 backdrop:bg-black/50")}
+      className={cn("w-full max-w-md rounded-[var(--radius-card)] p-0 backdrop:bg-black/50")}
       aria-labelledby="telegram-modal-title"
     >
       {open && payload && (

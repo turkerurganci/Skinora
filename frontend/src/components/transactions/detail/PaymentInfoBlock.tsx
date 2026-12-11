@@ -54,7 +54,7 @@ export function PaymentInfoBlock({
     return (
       <section
         role="alert"
-        className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+        className="rounded-[var(--radius-card)] border border-danger/30 bg-danger-soft p-4 text-sm text-danger-text"
       >
         {t("unknownNetwork")}
       </section>
@@ -67,23 +67,23 @@ export function PaymentInfoBlock({
 
   return (
     <section
-      className="space-y-3 rounded-lg border border-yellow-300 bg-yellow-50 p-4"
+      className="space-y-3 rounded-[var(--radius-card)] border border-warning/30 bg-warning-soft p-4"
       aria-labelledby="payment-info-title"
     >
-      <h2 id="payment-info-title" className="text-base font-semibold text-gray-900">
+      <h2 id="payment-info-title" className="text-base font-semibold text-fg">
         {t("title")}
       </h2>
       <p
-        className="inline-flex items-center gap-2 rounded-md border border-gray-900 bg-white px-3 py-1 text-sm font-bold text-gray-900"
+        className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-gray-900 bg-surface px-3 py-1 text-sm font-bold text-fg"
         data-testid="payment-network"
       >
         {t("networkLabel")}: {label}
       </p>
       <div className="space-y-1">
-        <p className="text-xs font-medium uppercase text-gray-600">
+        <p className="text-xs font-medium uppercase text-fg-muted">
           {t("addressLabel", { network: meta.name })}
         </p>
-        <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2 font-mono text-sm text-gray-900 break-all">
+        <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3 py-2 font-mono text-sm text-fg break-all">
           <span className="flex-1" data-testid="payment-address">
             {payment.address}
           </span>
@@ -92,11 +92,11 @@ export function PaymentInfoBlock({
       </div>
       <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-gray-600">{t("amountLabel")}</dt>
-          <dd className="font-semibold text-gray-900" data-testid="payment-amount">
+          <dt className="text-fg-muted">{t("amountLabel")}</dt>
+          <dd className="font-semibold text-fg" data-testid="payment-amount">
             {formatStablecoin(payment.expectedAmount, payment.stablecoin)}
           </dd>
-          <dd className="mt-1 space-y-0.5 text-xs text-gray-700" data-testid="payment-breakdown">
+          <dd className="mt-1 space-y-0.5 text-xs text-fg" data-testid="payment-breakdown">
             <span className="block">
               {t("breakdown.price")}: {formatStablecoin(price, payment.stablecoin)}
             </span>
@@ -114,14 +114,14 @@ export function PaymentInfoBlock({
           </dd>
         </div>
         <div>
-          <dt className="text-gray-600">{t("tokenLabel")}</dt>
-          <dd className="text-gray-900">
+          <dt className="text-fg-muted">{t("tokenLabel")}</dt>
+          <dd className="text-fg">
             {payment.stablecoin} ({meta.standard})
           </dd>
         </div>
         {timeout && (
           <div>
-            <dt className="text-gray-600">{t("remainingLabel")}</dt>
+            <dt className="text-fg-muted">{t("remainingLabel")}</dt>
             <dd>
               {showCountdown ? (
                 <CountdownTimer
@@ -142,7 +142,7 @@ export function PaymentInfoBlock({
         )}
       </dl>
       <div
-        className="rounded-md border border-yellow-300 bg-yellow-100 p-3 text-sm text-yellow-900"
+        className="rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3 text-sm text-warning-text"
         role="note"
         aria-label={t("warnings.title")}
       >

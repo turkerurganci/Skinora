@@ -22,7 +22,7 @@ export function MarkAllReadButton({ enabled }: MarkAllReadButtonProps) {
       type="button"
       onClick={() => markAll.mutate()}
       disabled={disabled}
-      className="text-sm font-medium text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-gray-400"
+      className="text-sm font-medium text-accent-text hover:text-accent-text disabled:cursor-not-allowed disabled:text-fg-subtle"
     >
       {markAll.isPending ? t("markAllRead.pending") : t("markAllRead.label")}
     </button>

@@ -239,7 +239,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
         <EligibilityGate eligibility={eligibility} />
         <Link
           href={`/${locale}/dashboard`}
-          className="inline-block text-sm text-blue-600 hover:underline"
+          className="inline-block text-sm text-accent-text hover:underline"
         >
           {t("gate.backToDashboard")}
         </Link>
@@ -269,7 +269,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
         <NetworkGate reason={networkGate} openNetworks={networkOptions.map((o) => o.network)} />
         <Link
           href={`/${locale}/dashboard`}
-          className="inline-block text-sm text-blue-600 hover:underline"
+          className="inline-block text-sm text-accent-text hover:underline"
         >
           {t("gate.backToDashboard")}
         </Link>
@@ -399,7 +399,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
       {backHref ? (
         <Link
           href={backHref}
-          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-4 py-2 text-center text-sm font-medium text-fg hover:bg-surface-2"
         >
           {t("cancel")}
         </Link>
@@ -408,7 +408,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
           type="button"
           onClick={onBack}
           disabled={backDisabled}
-          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("back")}
         </button>
@@ -418,7 +418,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
           type="button"
           onClick={onNext}
           disabled={nextDisabled}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("next")}
         </button>

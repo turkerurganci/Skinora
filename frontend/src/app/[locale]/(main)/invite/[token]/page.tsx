@@ -103,12 +103,12 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
       <div
-        className="rounded-lg border border-blue-200 bg-blue-50 p-4"
+        className="rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4"
         role="note"
         aria-label={t("title")}
       >
-        <p className="text-base font-semibold text-blue-900">{t("title")}</p>
-        <p className="mt-1 text-sm text-blue-800">{t("subtitle")}</p>
+        <p className="text-base font-semibold text-accent-text">{t("title")}</p>
+        <p className="mt-1 text-sm text-accent-text">{t("subtitle")}</p>
       </div>
 
       <DetailHeader id={data.id} status={data.status} />

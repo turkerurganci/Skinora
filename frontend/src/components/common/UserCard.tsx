@@ -69,7 +69,7 @@ export function UserCard({ user, variant, className }: UserCardProps) {
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-center sm:flex-row sm:text-left",
+        "flex flex-col items-center gap-3 surface-card p-4 text-center sm:flex-row sm:text-left",
         className,
       )}
     >
@@ -83,10 +83,10 @@ export function UserCard({ user, variant, className }: UserCardProps) {
       <div className="flex-1 space-y-1">
         <h3 className="text-base font-semibold">{user.username}</h3>
         <ReputationStars score={user.reputationScore} />
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-fg-muted">
           {t("completedTransactions", { count: user.completedTransactions })}
         </p>
-        <p className="text-sm text-gray-600">{t("accountAge", { age: user.accountAgeText })}</p>
+        <p className="text-sm text-fg-muted">{t("accountAge", { age: user.accountAgeText })}</p>
       </div>
     </div>
   );

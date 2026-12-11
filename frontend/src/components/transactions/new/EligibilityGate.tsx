@@ -87,7 +87,7 @@ function ReasonBanner({ reason, eligibility, locale, t }: ReasonBannerProps) {
         <Banner tone="red" title={t("ma.title")} description={t("ma.description")}>
           <Link
             href={`/${locale}/auth/mobile-authenticator`}
-            className="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
           >
             {t("ma.cta")}
           </Link>
@@ -122,7 +122,7 @@ function ReasonBanner({ reason, eligibility, locale, t }: ReasonBannerProps) {
       const expiresAt = eligibility.cancelCooldown.expiresAt;
       return (
         <Banner tone="amber" title={t("cancelCooldown.title")}>
-          <p className="text-sm text-amber-900">{t("cancelCooldown.description")}</p>
+          <p className="text-sm text-warning-text">{t("cancelCooldown.description")}</p>
           {expiresAt && (
             <div className="mt-2">
               <CountdownTimer deadline={expiresAt} warningThresholdSeconds={300} format="verbose" />
@@ -148,7 +148,7 @@ function ReasonBanner({ reason, eligibility, locale, t }: ReasonBannerProps) {
         >
           <Link
             href={`/${locale}/profile`}
-            className="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
           >
             {t("walletMissing.cta")}
           </Link>
@@ -230,7 +230,7 @@ export function NetworkGate({ reason, openNetworks }: NetworkGateProps) {
         >
           <Link
             href={`/${locale}/profile`}
-            className="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
           >
             {t("walletMissing.cta")}
           </Link>
@@ -243,9 +243,9 @@ export function NetworkGate({ reason, openNetworks }: NetworkGateProps) {
 type BannerTone = "red" | "orange" | "amber";
 
 const TONE_STYLES: Record<BannerTone, string> = {
-  red: "border-red-200 bg-red-50 text-red-900",
-  orange: "border-orange-200 bg-orange-50 text-orange-900",
-  amber: "border-amber-200 bg-amber-50 text-amber-900",
+  red: "border-danger/30 bg-danger-soft text-danger-text",
+  orange: "border-warning/30 bg-warning-soft text-warning-text",
+  amber: "border-warning/30 bg-warning-soft text-warning-text",
 };
 
 interface BannerProps {
@@ -257,7 +257,7 @@ interface BannerProps {
 
 function Banner({ tone, title, description, children }: BannerProps) {
   return (
-    <div role="alert" className={`rounded-lg border p-4 ${TONE_STYLES[tone]}`}>
+    <div role="alert" className={`rounded-[var(--radius-card)] border p-4 ${TONE_STYLES[tone]}`}>
       <h3 className="text-sm font-semibold">{title}</h3>
       {description && <p className="mt-1 text-sm">{description}</p>}
       {children && <div className="mt-3">{children}</div>}

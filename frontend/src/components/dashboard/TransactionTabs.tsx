@@ -32,7 +32,7 @@ export function TransactionTabs({ active, onChange, className }: TransactionTabs
             aria-controls="transaction-list-panel"
             onClick={() => onChange(tab)}
             className={cn(
-              "h-9 rounded-lg px-4 text-sm font-medium transition-colors",
+              "h-9 rounded-[var(--radius-card)] px-4 text-sm font-medium transition-colors",
               isActive ? "bg-surface text-fg shadow-card" : "text-fg-muted hover:text-fg",
             )}
           >

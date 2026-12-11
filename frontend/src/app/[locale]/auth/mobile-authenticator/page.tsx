@@ -57,7 +57,7 @@ export default function MobileAuthenticatorPage() {
     >
       <div
         aria-hidden="true"
-        className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-2xl text-amber-600"
+        className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-warning-soft text-2xl text-warning-text"
       >
         <Smartphone className="h-6 w-6" />
       </div>
@@ -66,7 +66,7 @@ export default function MobileAuthenticatorPage() {
       </h1>
       <p className="mt-2 text-sm text-fg-muted">{t("description")}</p>
 
-      <div className="mt-5 rounded-md bg-surface-2 p-4">
+      <div className="mt-5 rounded-[var(--radius-control)] bg-surface-2 p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">
           {t("stepsTitle")}
         </p>
@@ -110,7 +110,7 @@ export default function MobileAuthenticatorPage() {
       </div>
 
       {stillInactive && (
-        <p className="mt-4 text-sm text-amber-700" role="status" aria-live="polite">
+        <p className="mt-4 text-sm text-warning-text" role="status" aria-live="polite">
           {t("stillInactive")}
         </p>
       )}

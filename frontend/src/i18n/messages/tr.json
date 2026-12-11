@@ -345,7 +345,7 @@
       "notePlaceholder": "Karar gerekçesi",
       "noteRequired": "Admin notu zorunludur.",
       "overrideLabel": "Aykırı karar gerekçesi",
-      "overrideHint": "Bu işlemde teslimat kanıtlanmış durumda. Alıcı lehine karar bu bulguyu geri çevirir ve satıcı item'ı geri alamaz — gerekçesini yazın.",
+      "overrideHint": "Bu işlemde teslimat kanıtlanmış durumda. Alıcı lehine karar bu bulguyu geri çevirir ve satıcı eşyayı geri alamaz — gerekçesini yazın.",
       "overridePlaceholder": "Teslimat kanıtının neden geçersiz sayıldığı",
       "overrideRequired": "En az {min} karakterlik bir gerekçe zorunludur.",
       "error": "İtiraz çözülemedi.",
@@ -399,7 +399,7 @@
       "category": "Kategori",
       "type": "Flag Türü",
       "user": "Kullanıcı",
-      "item": "Item",
+      "item": "Eşya",
       "amount": "Tutar",
       "marketPrice": "Piyasa Fiyatı",
       "signal": "Sinyal Detayı",
@@ -468,7 +468,7 @@
       "linkedAccounts": "İlişkili Hesaplar",
       "supportingSignals": "Destekleyici Sinyaller",
       "reversedTransaction": "Geri Alınan İşlem",
-      "item": "Item",
+      "item": "Eşya",
       "deliveredAt": "Teslim Tarihi",
       "detectedAt": "Tespit Tarihi",
       "buyerVisibility": "Alıcı Envanteri",
@@ -590,7 +590,7 @@
     "actionError": "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
     "columns": {
       "id": "ID",
-      "item": "Item",
+      "item": "Eşya",
       "price": "Fiyat",
       "seller": "Satıcı",
       "buyer": "Alıcı",
@@ -673,7 +673,7 @@
       "cancelTx": "İşlemi İptal Et",
       "emergencyHold": "Emergency Hold Uygula",
       "exceptionalResolution": "Exceptional Resolution Başlat",
-      "exceptionalResolutionHint": "Teslim edilmiş item'lar için exceptional resolution ayrı bir task'ta gelecek.",
+      "exceptionalResolutionHint": "Teslim edilmiş eşyalar için exceptional resolution ayrı bir task'ta gelecek.",
       "deferred": "Yakında",
       "releaseResume": "Hold Kaldır (Devam)",
       "releaseCancel": "Hold Kaldır (İptal Et)",
@@ -1176,11 +1176,11 @@
       },
       "DELIVERY": {
         "title": "Teslim itirazı",
-        "description": "Item teslim edilmedi"
+        "description": "Eşya teslim edilmedi"
       },
       "WRONG_ITEM": {
-        "title": "Yanlış item",
-        "description": "Yanlış item teslim edildi"
+        "title": "Yanlış eşya",
+        "description": "Yanlış eşya teslim edildi"
       }
     },
     "cancel": "Vazgeç",
@@ -1337,7 +1337,7 @@
   },
   "newTransaction": {
     "title": "Yeni İşlem Başlat",
-    "subtitle": "Satmak istediğiniz item'ı seçin, fiyat ve alıcı bilgilerini girin.",
+    "subtitle": "Satmak istediğiniz eşyayı seçin, fiyat ve alıcı bilgilerini girin.",
     "authRequired": {
       "title": "Giriş yapmanız gerekiyor",
       "description": "Yeni işlem başlatmak için Steam ile giriş yapın.",
@@ -1349,7 +1349,7 @@
     },
     "steps": {
       "indicatorLabel": "Adım göstergesi",
-      "step1": "Item Seç",
+      "step1": "Eşya Seç",
       "step2": "Detaylar",
       "step3": "Alıcı",
       "step4": "Özet"
@@ -1418,17 +1418,17 @@
       }
     },
     "step1": {
-      "title": "Satmak istediğiniz item'ı seçin",
-      "counts": "{tradeable} takas edilebilir / toplam {total} item",
-      "searchPlaceholder": "Item ara...",
+      "title": "Satmak istediğiniz eşyayı seçin",
+      "counts": "{tradeable} takas edilebilir / toplam {total} eşya",
+      "searchPlaceholder": "Eşya ara...",
       "nonTradeableTooltip": "Takas edilemez",
       "empty": {
         "title": "Steam envanteriniz boş",
-        "description": "Steam envanterinizde tradeable item bulunamadı."
+        "description": "Steam envanterinizde takas edilebilir eşya bulunamadı."
       },
       "noMatch": {
-        "title": "Eşleşen item bulunamadı",
-        "description": "\"{query}\" aramasıyla eşleşen item bulunamadı."
+        "title": "Eşleşen eşya bulunamadı",
+        "description": "\"{query}\" aramasıyla eşleşen eşya bulunamadı."
       },
       "error": {
         "title": "Envanter okunamadı",
@@ -1436,12 +1436,12 @@
         "privateTitle": "Envanteriniz gizli",
         "privateMessage": "Steam envanteriniz gizli olarak ayarlanmış. İşlem başlatmak için envanterinizi 'public' yapmalısınız.",
         "notFoundTitle": "Bu hesapta CS2 envanteri yok",
-        "notFoundMessage": "Steam bu hesapta CS2 envanteri olmadığını bildiriyor — hesap hiç CS2 item'ı edinmemiş. Satmak istediğiniz item bu hesabın CS2 envanterinde olmalı; başka bir Steam hesabındaysa o hesapla giriş yapın. Tekrar denemek bunu değiştirmez."
+        "notFoundMessage": "Steam bu hesapta CS2 envanteri olmadığını bildiriyor — hesap hiç CS2 eşyası edinmemiş. Satmak istediğiniz eşya bu hesabın CS2 envanterinde olmalı; başka bir Steam hesabındaysa o hesapla giriş yapın. Tekrar denemek bunu değiştirmez."
       }
     },
     "step2": {
       "title": "İşlem Detayları",
-      "selectedItem": "Seçili item",
+      "selectedItem": "Seçili eşya",
       "changeItem": "Değiştir",
       "price": {
         "label": "Fiyat",
@@ -1498,7 +1498,7 @@
     "step4": {
       "title": "İşlem Özeti",
       "rows": {
-        "item": "Item",
+        "item": "Eşya",
         "price": "Fiyat",
         "commission": "Komisyon",
         "commissionPayer": "alıcı öder",
@@ -1525,12 +1525,12 @@
         "STEAM_ACCOUNT_TOO_NEW": "Steam hesabınız takas için henüz çok yeni. Steam, yeni hesapların ilk 15 gün takas yapmasına izin vermiyor.",
         "MOBILE_AUTHENTICATOR_REQUIRED": "Hesabınızda Steam Mobile Authenticator aktif olmalıdır.",
         "ACCOUNT_FLAGGED": "Hesabınız inceleme altında. Yeni işlem başlatılamaz.",
-        "ITEM_NOT_TRADEABLE": "Seçtiğiniz item takas edilemez. Lütfen başka bir item seçin.",
-        "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir item seçin.",
-        "ITEM_NOT_IN_INVENTORY": "Seçtiğiniz item envanterinizde bulunamadı. Envanteri yenileyip tekrar deneyin.",
-        "ITEM_ALREADY_LISTED": "Bu item için zaten açık bir işleminiz var. O işlemi iptal edin veya başka bir item seçin.",
+        "ITEM_NOT_TRADEABLE": "Seçtiğiniz eşya takas edilemez. Lütfen başka bir eşya seçin.",
+        "ITEM_NOT_TRACEABLE": "Bu eşya Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir eşya seçin.",
+        "ITEM_NOT_IN_INVENTORY": "Seçtiğiniz eşya envanterinizde bulunamadı. Envanteri yenileyip tekrar deneyin.",
+        "ITEM_ALREADY_LISTED": "Bu eşya için zaten açık bir işleminiz var. O işlemi iptal edin veya başka bir eşya seçin.",
         "INVENTORY_PRIVATE": "Steam envanteriniz gizli olduğu için kontrol edilemedi. Envanterinizi herkese açık yapıp tekrar deneyin.",
-        "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için item kontrol edilemedi. Item başka bir Steam hesabındaysa o hesapla giriş yapın.",
+        "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için eşya kontrol edilemedi. Eşya başka bir Steam hesabındaysa o hesapla giriş yapın.",
         "STEAM_UNAVAILABLE": "Steam'e ulaşılamadığı için envanteriniz kontrol edilemedi. Lütfen biraz sonra tekrar deneyin.",
         "PRICE_OUT_OF_RANGE": "Fiyat platform sınırlarının dışında. Lütfen yeniden girin.",
         "TIMEOUT_OUT_OF_RANGE": "Ödeme süresi platform sınırlarının dışında.",
@@ -1630,7 +1630,7 @@
     },
     "sellerPayout": {
       "title": "Ödeme özeti",
-      "grossAmount": "Item fiyatı",
+      "grossAmount": "Eşya fiyatı",
       "gasFeeFromSeller": "Sizden kesilen gas",
       "netAmount": "Net ödeme",
       "gasFeeDetail": {
@@ -1683,7 +1683,7 @@
       "types": {
         "PAYMENT": "Ödeme itirazı",
         "DELIVERY": "Teslim itirazı",
-        "WRONG_ITEM": "Yanlış item itirazı"
+        "WRONG_ITEM": "Yanlış eşya itirazı"
       },
       "statuses": {
         "OPEN": "Açık",
@@ -1708,7 +1708,7 @@
       "changeUnavailable": "İşlem bazlı değiştirme bir sonraki task'ta eklenecek.",
       "usingDefault": "Profil iade adresiniz kullanılıyor.",
       "tradeUrlLabel": "Steam trade URL adresiniz",
-      "tradeUrlHint": "Satıcı item’ı doğrudan bu adrese gönderir. Steam → Envanter → Takas Teklifleri → Bana kimler takas teklifi gönderebilir bölümünden kopyalayın.",
+      "tradeUrlHint": "Satıcı eşyayı doğrudan bu adrese gönderir. Steam → Envanter → Takas Teklifleri → Bana kimler takas teklifi gönderebilir bölümünden kopyalayın.",
       "tradeUrlUsingProfile": "Profilinizden dolduruldu. Steam trade URL’iniz değiştiyse güncelleyin.",
       "maSetupLink": "Steam Mobile Authenticator nasıl kurulur?",
       "errors": {
@@ -1770,14 +1770,14 @@
           "title": "Alıcı kabul etti! Göndermeye hazır mısınız?",
           "cta": "Göndermeye Hazırım",
           "submitting": "Kontrol ediliyor…",
-          "itemGoneHint": "İşlemi iptal edebilir veya item tekrar gönderilebilir olduğunda yeniden deneyebilirsiniz.",
+          "itemGoneHint": "İşlemi iptal edebilir veya eşya tekrar gönderilebilir olduğunda yeniden deneyebilirsiniz.",
           "suspendedHint": "Hesabınız askıya alındığı için şu anda onay veremezsiniz.",
           "errors": {
-            "ITEM_NO_LONGER_AVAILABLE": "Item artık gönderilebilir durumda değil — envanterinizde yok ya da takas edilebilir değil.",
+            "ITEM_NO_LONGER_AVAILABLE": "Eşya artık gönderilebilir durumda değil — envanterinizde yok ya da takas edilebilir değil.",
             "INVENTORY_PRIVATE": "Profiliniz gizli olduğu için Steam envanteriniz okunamadı. Envanterinizi herkese açık yapıp tekrar deneyin.",
-            "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için item doğrulanamadı. Tekrar denemek bunu değiştirmez — item hâlâ envanterinizdeyse destekle iletişime geçin.",
+            "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için eşya doğrulanamadı. Tekrar denemek bunu değiştirmez — eşya hâlâ envanterinizdeyse destekle iletişime geçin.",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "Alıcının Steam Mobile Authenticator'ı henüz aktif değil. Alıcı bilgilendirildi — aktif ettiğinde tekrar deneyebilirsiniz.",
-            "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir item ile ilan açın.",
+            "ITEM_NOT_TRACEABLE": "Bu eşya Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir eşya ile ilan açın.",
             "BUYER_TRADE_URL_INVALID": "Alıcının takas bağlantısı geçersiz. Alıcıdan yenisi istendi — alıcı yeni bağlantıyı kaydettiğinde tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_LIMITED": "Alıcının Steam hesabı kısıtlı; Steam bu hesaba takas gönderilmesine izin vermiyor. Alıcı bilgilendirildi — kısıt kalktığında tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "Alıcının Steam hesabı takas için henüz çok yeni (Steam ilk 15 gün izin vermiyor). Süre dolduğunda tekrar deneyebilirsiniz.",
@@ -1795,21 +1795,21 @@
       },
       "paymentReceived": {
         "seller": {
-          "title": "Ödeme emanete alındı — item'ı şimdi gönderin.",
-          "cta": "Steam'de Trade Offer Gönder",
-          "itemReminderLabel": "Gönderilecek item",
-          "warning": "Yalnızca işlemdeki item'ı gönderin; farklı bir item gönderirseniz teslimat doğrulanmaz.",
+          "title": "Ödeme emanete alındı — eşyayı şimdi gönderin.",
+          "cta": "Steam'de Takas Teklifi Gönder",
+          "itemReminderLabel": "Gönderilecek eşya",
+          "warning": "Yalnızca işlemdeki eşyayı gönderin; farklı bir eşya gönderirseniz teslimat doğrulanmaz.",
           "missingLink": "Alıcının Steam trade URL'i bulunamadı, bu yüzden takası sizin için açamıyoruz. Lütfen destek ile iletişime geçin.",
           "cancelWarning": "Ödeme alındı. İptal ederseniz ödeme alıcıya iade edilir ve itibar puanınız etkilenir."
         },
         "buyer": {
-          "title": "Ödemeniz emanete alındı. Satıcı item'ı gönderiyor.",
+          "title": "Ödemeniz emanete alındı. Satıcı eşyayı gönderiyor.",
           "cta": "Teslim Aldım",
           "submitting": "Onaylanıyor…",
           "cannotCancel": "Ödeme gönderildiği için iptal edemezsiniz.",
           "confirmModal": {
             "title": "Teslimatı onaylayın",
-            "body": "Item'ı aldığınızı onaylıyor musunuz? Onayladığınızda ödeme satıcıya aktarılacak. Bu işlem geri alınamaz.",
+            "body": "Eşyayı aldığınızı onaylıyor musunuz? Onayladığınızda ödeme satıcıya aktarılacak. Bu işlem geri alınamaz.",
             "confirm": "Evet, teslim aldım",
             "dismiss": "Henüz almadım"
           },
@@ -1822,19 +1822,19 @@
       },
       "itemDelivered": {
         "seller": {
-          "title": "Item teslim edildi. Ödemeniz planlandı.",
-          "titleWithDate": "Item teslim edildi. Ödemeniz en erken {date} tarihinde yapılacak.",
-          "explanation": "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak.",
+          "title": "Eşya teslim edildi. Ödemeniz planlandı.",
+          "titleWithDate": "Eşya teslim edildi. Ödemeniz en erken {date} tarihinde yapılacak.",
+          "explanation": "Steam, takasları 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, eşyanın alıcıda kaldığı doğrulanarak yapılacak.",
           "countdownLabel": "Ödemeye kalan"
         },
         "buyer": {
-          "title": "Item'ınız teslim edildi!",
-          "guarantee": "Satıcı koruma süresi içinde trade'i geri alırsa paranız iade edilir."
+          "title": "Eşyanız teslim edildi!",
+          "guarantee": "Satıcı koruma süresi içinde takası geri alırsa ödeme satıcıya gönderilmez; durum incelenir ve kararı ekibimiz verir."
         }
       },
       "inventoryHidden": {
         "seller": "Alıcının envanteri gizli olduğu için teslimatı otomatik doğrulayamayacağız — alıcının “Teslim Aldım” onayı gerekecek.",
-        "buyer": "Steam envanteriniz gizli olduğu için teslimatı otomatik doğrulayamıyoruz. Item elinize geçtiğinde “Teslim Aldım” butonuna basmanız gerekiyor — aksi hâlde işlemin süresi dolar."
+        "buyer": "Steam envanteriniz gizli olduğu için teslimatı otomatik doğrulayamıyoruz. Eşya elinize geçtiğinde “Teslim Aldım” butonuna basmanız gerekiyor — aksi hâlde işlemin süresi dolar."
       },
       "buyerTradeUrlInvalid": {
         "title": "Steam takas bağlantınız artık çalışmıyor",
@@ -1846,7 +1846,7 @@
         "saving": "Kaydediliyor...",
         "errors": {
           "INVALID_TRADE_URL": "Bu, kendi hesabınıza ait geçerli bir Steam takas bağlantısı değil. Bağlantıyı Steam'den yeniden kopyalayın.",
-          "MOBILE_AUTHENTICATOR_REQUIRED": "Item'ı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı.",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "Eşyayı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı.",
           "STEAM_UNAVAILABLE": "Bağlantıyı denetlemek için Steam'e ulaşılamadı. Lütfen biraz sonra tekrar deneyin.",
           "INVALID_STATE_TRANSITION": "Bu işlem artık yeni bir takas bağlantısı kabul etmiyor.",
           "TRANSACTION_ON_HOLD": "İşlem askıda olduğu için takas bağlantısı şu an değiştirilemez.",
@@ -2232,7 +2232,7 @@
       "type": {
         "PAYMENT": "Ödeme",
         "DELIVERY": "Teslimat",
-        "WRONG_ITEM": "Yanlış item"
+        "WRONG_ITEM": "Yanlış eşya"
       },
       "status": {
         "OPEN": "Açık",

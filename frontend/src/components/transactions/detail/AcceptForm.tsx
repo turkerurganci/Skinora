@@ -172,11 +172,11 @@ export function AcceptForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-3 rounded-lg border border-blue-300 bg-blue-50 p-4"
+      className="space-y-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4"
     >
       <fieldset className="space-y-2" aria-describedby="accept-network-hint">
-        <legend className="text-sm font-medium text-gray-900">{t("networkLabel")}</legend>
-        <p id="accept-network-hint" className="text-xs text-gray-600">
+        <legend className="text-sm font-medium text-fg">{t("networkLabel")}</legend>
+        <p id="accept-network-hint" className="text-xs text-fg-muted">
           {t("networkHint")}
         </p>
         <div className="space-y-2">
@@ -188,8 +188,8 @@ export function AcceptForm({
               <label
                 key={option.network}
                 htmlFor={id}
-                className={`flex cursor-pointer items-start gap-3 rounded-md border bg-white p-3 ${
-                  checked ? "border-blue-600 ring-2 ring-blue-200" : "border-gray-300"
+                className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border bg-surface p-3 ${
+                  checked ? "border-accent ring-2 ring-accent/30" : "border-line-strong"
                 }`}
               >
                 <input
@@ -204,12 +204,12 @@ export function AcceptForm({
                   data-testid={`accept-network-${option.network}`}
                 />
                 <span className="min-w-0 flex-1 text-sm">
-                  <span className="block font-semibold text-gray-900">
+                  <span className="block font-semibold text-fg">
                     {networkLabel(option.network)}
                   </span>
                   {option.belowMinPrice ? (
                     <span
-                      className="block text-xs text-amber-800"
+                      className="block text-xs text-warning-text"
                       data-testid={`accept-below-min-${option.network}`}
                     >
                       {t("belowNetworkMin", {
@@ -218,15 +218,12 @@ export function AcceptForm({
                       })}
                     </span>
                   ) : quote ? (
-                    <span
-                      className="block text-gray-800"
-                      data-testid={`accept-quote-${option.network}`}
-                    >
+                    <span className="block text-fg" data-testid={`accept-quote-${option.network}`}>
                       {t("quote.total", {
                         amount: formatStablecoin(quote.totalAmount, stablecoin),
                       })}
                       {showsNetworkFeeLine(option.network) && (
-                        <span className="block text-xs text-gray-600">
+                        <span className="block text-xs text-fg-muted">
                           {t("quote.tronFee", {
                             amount: formatStablecoin(quote.networkFeeAmount, stablecoin),
                           })}
@@ -234,7 +231,7 @@ export function AcceptForm({
                       )}
                     </span>
                   ) : (
-                    <span className="block text-xs text-gray-600">{t("quote.unavailable")}</span>
+                    <span className="block text-xs text-fg-muted">{t("quote.unavailable")}</span>
                   )}
                 </span>
               </label>
@@ -245,10 +242,10 @@ export function AcceptForm({
 
       {network && (
         <div className="space-y-1">
-          <label htmlFor="refund-address" className="text-sm font-medium text-gray-900">
+          <label htmlFor="refund-address" className="text-sm font-medium text-fg">
             {t("addressLabel", { network: networkLabel(network) })}
           </label>
-          <p id="refund-address-hint" className="text-xs text-gray-600">
+          <p id="refund-address-hint" className="text-xs text-fg-muted">
             {t("addressHint", { network: networkLabel(network) })}
           </p>
           <input
@@ -267,23 +264,23 @@ export function AcceptForm({
             placeholder={networkMeta(network).addressPlaceholder}
             aria-describedby="refund-address-hint"
             required
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100"
+            className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-surface-2"
           />
           {hasDefault && (
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-600">{t("usingDefault")}</span>
+              <span className="text-fg-muted">{t("usingDefault")}</span>
               <button
                 type="button"
                 disabled
                 title={t("changeUnavailable")}
-                className="text-blue-700 underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline"
+                className="text-accent-text underline disabled:cursor-not-allowed disabled:text-fg-subtle disabled:no-underline"
               >
                 {t("change")}
               </button>
             </div>
           )}
           {needsChecksumConfirm && (
-            <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+            <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-2 text-xs text-warning-text">
               <input
                 type="checkbox"
                 checked={checksumConfirmed}
@@ -299,10 +296,10 @@ export function AcceptForm({
       )}
 
       <div className="space-y-1">
-        <label htmlFor="steam-trade-url" className="text-sm font-medium text-gray-900">
+        <label htmlFor="steam-trade-url" className="text-sm font-medium text-fg">
           {t("tradeUrlLabel")}
         </label>
-        <p className="text-xs text-gray-600">{t("tradeUrlHint")}</p>
+        <p className="text-xs text-fg-muted">{t("tradeUrlHint")}</p>
         <input
           id="steam-trade-url"
           data-testid="accept-trade-url-input"
@@ -313,15 +310,15 @@ export function AcceptForm({
           autoComplete="off"
           placeholder="https://steamcommunity.com/tradeoffer/new/?partner=...&token=..."
           required
-          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100"
+          className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-surface-2"
         />
         {defaultSteamTradeUrl && (
-          <p className="text-xs text-gray-600">{t("tradeUrlUsingProfile")}</p>
+          <p className="text-xs text-fg-muted">{t("tradeUrlUsingProfile")}</p>
         )}
       </div>
       {error && (
         <div
-          className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="space-y-1 rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
         >
           <p>{error}</p>
@@ -337,7 +334,7 @@ export function AcceptForm({
         </div>
       )}
       {disabled && disabledReason && (
-        <p className="rounded-md border border-gray-200 bg-gray-50 p-2 text-sm text-gray-700">
+        <p className="rounded-[var(--radius-control)] border border-line bg-surface-2 p-2 text-sm text-fg">
           {disabledReason}
         </p>
       )}
@@ -348,7 +345,7 @@ export function AcceptForm({
         type="submit"
         data-testid="accept-submit"
         disabled={fieldsDisabled || network === null}
-        className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+        className="w-full rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
       >
         {submitting ? t("submitting") : t("submit")}
       </button>

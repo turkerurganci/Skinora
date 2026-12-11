@@ -1829,7 +1829,7 @@
         },
         "buyer": {
           "title": "Your item has been delivered!",
-          "guarantee": "If the seller reverses the trade within the protection window, your payment is refunded."
+          "guarantee": "If the seller reverses the trade during the protection period, the payment is not released to the seller; the case is reviewed and our team decides."
         }
       },
       "inventoryHidden": {

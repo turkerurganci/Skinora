@@ -59,15 +59,15 @@ export function BuyerTradeUrlNotice({
 
   return (
     <div
-      className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3"
+      className="space-y-3 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3"
       role="status"
       data-testid="buyer-trade-url-invalid"
     >
-      <p className="text-sm font-semibold text-amber-900">{t("title")}</p>
-      <p className="text-sm text-amber-900">{t("body")}</p>
+      <p className="text-sm font-semibold text-warning-text">{t("title")}</p>
+      <p className="text-sm text-warning-text">{t("body")}</p>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-700">{t("label")}</span>
+          <span className="mb-1 block text-xs font-medium text-fg">{t("label")}</span>
           <input
             type="url"
             inputMode="url"
@@ -78,21 +78,21 @@ export function BuyerTradeUrlNotice({
             data-testid="buyer-trade-url-input"
             aria-invalid={error ? true : undefined}
             className={cn(
-              "w-full rounded-md border bg-white px-3 py-2 text-sm",
+              "w-full rounded-[var(--radius-control)] border bg-surface px-3 py-2 text-sm",
               "focus:outline-none focus:ring-1",
               error
-                ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                : "border-gray-300 focus:border-blue-500 focus:ring-blue-500",
+                ? "border-danger focus:border-danger focus:ring-danger/30"
+                : "border-line-strong focus:border-accent focus:ring-accent/25",
             )}
           />
         </label>
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-fg-muted">
           {t("whereToFind")}{" "}
           <a
             href="https://steamcommunity.com/id/me/tradeoffers/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-blue-600 hover:underline"
+            className="font-medium text-accent-text hover:underline"
           >
             {t("whereToFindLink")}
             <span aria-hidden="true"> ↗</span>
@@ -103,14 +103,14 @@ export function BuyerTradeUrlNotice({
           disabled={disabled || !value.trim()}
           aria-busy={saving || undefined}
           data-testid="buyer-trade-url-save"
-          className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          className="w-full rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:opacity-50 sm:w-auto"
         >
           {saving ? t("saving") : t("save")}
         </button>
       </form>
       {error && (
         <p
-          className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
           data-testid="buyer-trade-url-error"
         >

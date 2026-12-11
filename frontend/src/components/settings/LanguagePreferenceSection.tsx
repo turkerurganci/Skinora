@@ -60,9 +60,9 @@ export function LanguagePreferenceSection({ settings }: LanguagePreferenceSectio
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-2 text-lg font-semibold text-gray-900">{t("title")}</h2>
-      <p className="mb-4 text-sm text-gray-600">{t("description")}</p>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-2 text-lg font-semibold text-fg">{t("title")}</h2>
+      <p className="mb-4 text-sm text-fg-muted">{t("description")}</p>
 
       <label className="block max-w-xs">
         <span className="sr-only">{t("title")}</span>
@@ -71,8 +71,8 @@ export function LanguagePreferenceSection({ settings }: LanguagePreferenceSectio
           onChange={(e) => void handleChange(e.target.value as SupportedLanguage)}
           disabled={saving}
           className={cn(
-            "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm",
-            "focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500",
+            "w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm",
+            "focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/25",
             saving && "opacity-50",
           )}
         >
@@ -84,7 +84,7 @@ export function LanguagePreferenceSection({ settings }: LanguagePreferenceSectio
         </select>
       </label>
 
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
     </section>
   );
 }
