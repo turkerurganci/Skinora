@@ -3,3 +3,6 @@ test-results/
 playwright-report/
 playwright/.cache/
 *.log
+
+# T172i tur çıktıları (görüntü, durum)
+tour-output/

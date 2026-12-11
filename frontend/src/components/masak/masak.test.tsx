@@ -27,6 +27,7 @@ vi.mock("@/lib/api/platform", async (importOriginal) => ({
 // The legal shell's footer carries the language selector, which needs the
 // Next app router; the section under test does not.
 vi.mock("@/components/layout/Footer", () => ({ Footer: () => null }));
+vi.mock("@/components/layout/Header", () => ({ Header: () => null }));
 
 const TRON_HOT = "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8";
 const ETH_HOT = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";

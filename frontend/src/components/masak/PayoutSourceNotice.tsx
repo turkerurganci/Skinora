@@ -53,7 +53,7 @@ export function PayoutSourceNotice({ network, compact }: PayoutSourceNoticeProps
           <p className="text-xs font-medium uppercase text-blue-800">
             {t("addressLabel", { network: networkLabel(row.network) })}
           </p>
-          <div className="flex items-center gap-2 rounded-md border border-blue-200 bg-white px-3 py-2 font-mono text-xs text-gray-900 break-all">
+          <div className="flex items-center gap-2 rounded-md border border-blue-200 bg-surface px-3 py-2 font-mono text-xs text-fg break-all">
             <span className="flex-1">{row.address}</span>
             <CopyButton value={row.address} />
           </div>

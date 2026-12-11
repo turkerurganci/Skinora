@@ -19,39 +19,105 @@
   },
   "landing": {
     "hero": {
-      "title": "CS2 Eşya Ticaretinde Güvenli Emanet",
-      "subtitle": "Satıcı eşyayı doğrudan size gönderirken, ödemeniz otomatik doğrulanan tarafsız bir emanette tutulur.",
-      "cta": "Steam ile Giriş Yap",
-      "ctaDisabledHint": "Platform şu an bakımda. Daha sonra tekrar deneyin."
+      "title": "CS2 eşyanı dolandırılmadan al, sat.",
+      "subtitle": "Alıcının ödemesi Skinora emanetinde durur. Satıcı eşyayı Steam'de doğrudan alıcıya gönderir; teslim doğrulanınca ödeme satıcıya geçer. İki taraf da karşısındakine güvenmek zorunda kalmaz.",
+      "cta": "Steam ile giriş yap",
+      "ctaDisabledHint": "Platform şu an bakımda. Daha sonra tekrar deneyin.",
+      "eyebrow": "CS2 eşyaları · USDT · Emanetli ödeme",
+      "secondaryCta": "Nasıl çalışır",
+      "points": {
+        "password": "Steam şifren bize hiç gelmez",
+        "direct": "Eşya doğrudan alıcıya gider, Skinora eşyayı tutmaz",
+        "escrow": "Para teslime kadar emanette durur"
+      }
     },
     "howItWorks": {
-      "title": "Nasıl Çalışır",
+      "title": "Dört adımda güvenli takas",
       "steps": {
         "sellerStarts": {
-          "title": "Satıcı işlemi başlatır",
-          "description": "Eşya ve fiyat ile yeni bir işlem oluşturulur, ardından alıcı davet edilir."
+          "title": "Satıcı ilanı açar",
+          "description": "Envanterinden eşyayı seçer, fiyatı belirler ve alıcıyı SteamID'si ya da paylaşım bağlantısıyla davet eder."
         },
         "paymentEscrowed": {
-          "title": "Ödeme emanete alınır",
-          "description": "Satıcı göndermeye hazır olduğunu onaylar; ödeme adresi ancak o zaman açılır ve alıcı ödemeyi emanete gönderir."
+          "title": "Alıcı emanete öder",
+          "description": "Satıcı hazır olduğunu onaylayınca alıcıya o işleme özel bir ödeme adresi açılır. USDT bu adrese, yani emanete gider."
         },
         "sellerDelivers": {
           "title": "Satıcı eşyayı gönderir",
-          "description": "Satıcı eşyayı Steam üzerinden doğrudan alıcıya gönderir — platform eşyayı hiçbir zaman tutmaz."
+          "description": "Ödeme emanete ulaşınca satıcı eşyayı Steam'de doğrudan alıcıya gönderir. Skinora eşyayı hiçbir zaman tutmaz."
         },
         "autoSettle": {
-          "title": "Otomatik doğrulama ve ödeme",
-          "description": "Platform teslimatı doğrular ve satıcının ödemesini serbest bırakır."
+          "title": "Teslim doğrulanır, satıcı ödenir",
+          "description": "Skinora teslimi Steam'den doğrular. Steam'in takas koruma süresi bitince ödeme satıcının cüzdanına gönderilir."
+        }
+      },
+      "eyebrow": "Nasıl çalışır",
+      "lead": "Her adım ekranında, sıra kimdeyse ona ne yapacağı söylenir."
+    },
+    "visual": {
+      "label": "Örnek işlem",
+      "badge": "Emanette",
+      "buyer": "Alıcı",
+      "escrow": "Skinora emanet",
+      "seller": "Satıcı",
+      "steps": {
+        "paid": "Alıcı ödedi · 120.00 USDT emanette",
+        "sent": "Satıcı eşyayı Steam'de gönderdi",
+        "protection": "Steam takas koruma süresi bekleniyor",
+        "payout": "Ödeme satıcının cüzdanına"
+      }
+    },
+    "security": {
+      "eyebrow": "Paran nerede?",
+      "title": "Para kimsenin elinde değil, emanette",
+      "lead": "Alıcı satıcıya, satıcı alıcıya doğrudan para ya da eşya emanet etmez. Kurallar baştan belli.",
+      "items": {
+        "address": {
+          "title": "Her işleme ayrı ödeme adresi",
+          "body": "Ödeme, yalnız o işlem için açılan bir adrese gelir. Hangi ödemenin hangi işleme ait olduğu karışmaz."
+        },
+        "verify": {
+          "title": "Teslim Steam'den doğrulanır",
+          "body": "Satıcının \"gönderdim\" demesi yetmez. Eşyanın alıcıya ulaştığı Steam'den okunur."
+        },
+        "protection": {
+          "title": "Takas koruma süresi beklenir",
+          "body": "Steam bir takası 7 gün içinde geri alabilir. Ödeme satıcıya bu süre bitince geçer; geri alınan takasta para emanette kalır."
+        },
+        "refund": {
+          "title": "Olmazsa para geri döner",
+          "body": "Satış gerçekleşmezse ödeme alıcıya iade edilir. Yalnız iade gönderiminin ağ ücreti düşülür; tutar ekranda gösterilir."
         }
       }
     },
-    "trust": {
-      "title": "Neden Skinora",
-      "totalTransactions": "Tamamlanan işlem",
-      "automation": {
-        "title": "Otomatik doğrulama",
-        "body": "Ödeme ve teslim adımları sistem tarafından otomatik doğrulanır."
+    "fees": {
+      "eyebrow": "Ücretler",
+      "title": "Gizli ücret yok",
+      "lead": "İlan açmak ücretsiz. Komisyon alıcının ödediği tutara eklenir ve ödeme ekranında ayrı satırda yazar.",
+      "rows": {
+        "buyer": {
+          "title": "Alıcı öder",
+          "body": "İlan fiyatı + platform komisyonu. TRON'da ayrıca ağ ücreti satırı eklenir. Hepsi ödemeden önce kuruşuna kadar gösterilir."
+        },
+        "seller": {
+          "title": "Satıcı alır",
+          "body": "İlan fiyatı. TRON'da satıcıya gönderimin ağ ücreti komisyonun belirli bir payını aşarsa aşan kısım düşülür."
+        },
+        "refund": {
+          "title": "İptal ve iade",
+          "body": "İade tam yapılır (fiyat ve komisyon). Yalnız iadeyi göndermenin zincir ücreti iade tutarından düşülür."
+        }
       }
+    },
+    "prerequisite": {
+      "title": "Alıcıysan: USDT'n önceden hazır olsun",
+      "body": "Ödeme süresi kısadır ve işlem ekranında geri sayımla gösterilir. Kabul etmeden önce cüzdanında ya da borsanda gönderilebilir USDT bulunsun.",
+      "turkey": "Türkiye'deki borsalar yeni alınan USDT'yi çoğu zaman 48–72 saat sonra çekime açar. Bu süre ödeme süresine sığmaz; USDT'yi önceden al."
+    },
+    "final": {
+      "title": "İlk takasını güvenle yap",
+      "body": "Steam hesabınla giriş yap; şifren bize gelmez, Steam'in kendi sayfasında girilir.",
+      "cta": "Steam ile başla"
     }
   },
   "common": {
@@ -64,19 +130,21 @@
     "back": "Geri",
     "next": "İleri",
     "copy": "Kopyala",
-    "copied": "Kopyalandı"
+    "copied": "Kopyalandı",
+    "slowLoading": "Yükleniyor… Bağlantı yavaş olabilir, sayfa birazdan gelecek."
   },
   "auth": {
     "loginWithSteam": "Steam ile Giriş Yap",
     "authenticating": "Doğrulanıyor...",
     "login": {
-      "title": "Skinora'ya Giriş Yap",
-      "subtitle": "Skinora kimliğinizi Steam hesabınız üzerinden doğrular. Giriş için Steam'e yönlendirileceksiniz.",
+      "title": "Skinora'ya giriş yap",
+      "subtitle": "Kimliğin Steam hesabınla doğrulanır. Steam'in kendi giriş sayfasına yönlendirileceksin.",
       "redirecting": "Steam'e yönlendiriliyor, lütfen bekleyin...",
       "benefitSecurity": "Steam şifreniz Skinora'ya hiçbir zaman gönderilmez.",
       "benefitNoPassword": "Yeni bir şifre yok — tek tıkla giriş yapın.",
       "benefitNoRegistration": "Ayrı kayıt gerekmez: Steam profiliniz hesabınızdır.",
-      "backToHome": "Ana sayfaya dön"
+      "backToHome": "Ana sayfaya dön",
+      "sessionExpired": "Oturumun sona erdi. Yeniden giriş yapınca kaldığın sayfaya döneceksin."
     },
     "callback": {
       "loading": "Giriş tamamlanıyor...",
@@ -187,7 +255,14 @@
     "support": "Destek",
     "signOut": "Çıkış",
     "unread": "okunmamış",
-    "adminFallback": "Admin"
+    "adminFallback": "Admin",
+    "skipToContent": "İçeriğe geç",
+    "signIn": "Steam ile giriş",
+    "howItWorks": "Nasıl çalışır",
+    "fees": "Ücretler",
+    "security": "Güvenlik",
+    "newTransaction": "Yeni işlem",
+    "accountMenu": "Hesap menüsü"
   },
   "adminNav": {
     "ariaLabel": "Admin menü",
@@ -825,7 +900,9 @@
   "footer": {
     "tos": "Kullanıcı Sözleşmesi",
     "privacy": "Gizlilik Politikası",
-    "support": "Destek"
+    "support": "Destek",
+    "tagline": "Ödemen, eşya teslim edilene kadar emanette durur.",
+    "ariaLabel": "Alt menü"
   },
   "legal": {
     "draftNotice": "Bu metin TASLAKTIR. İşletmeci bilgileri (unvan, adres, vergi bilgileri, yetkili mahkeme) henüz eklenmedi; bu bilgiler eklenene kadar metin taslak kalır ve Skinora gerçek ağda (gerçek USDT ile) açılmaz. Metin henüz bir hukukçu tarafından incelenmedi.",
@@ -2498,5 +2575,120 @@
       "sources": "Kaynak: MASAK Genel Tebliği (Sıra No: 29), Resmî Gazete 28.06.2025, sayı 32940, madde 4; Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik, madde 24/A."
     },
     "entityDetails": "Borsanız tüzel kişinin unvanını ve adresini de isterse: unvan {legalName}, adres {address}."
+  },
+  "meta": {
+    "defaultTitle": "Skinora — CS2 eşyalarını güvenle al ve sat",
+    "description": "CS2 eşyaları için emanetli alım satım: ödeme Skinora emanetinde durur, eşya teslim edilince satıcıya geçer.",
+    "titles": {
+      "dashboard": "Panel",
+      "transactions": "İşlemler",
+      "newTransaction": "Yeni işlem",
+      "transaction": "İşlem",
+      "notifications": "Bildirimler",
+      "profile": "Profil",
+      "settings": "Ayarlar",
+      "publicProfile": "Kullanıcı profili",
+      "invite": "İşlem daveti",
+      "login": "Giriş",
+      "terms": "Kullanıcı Sözleşmesi",
+      "privacy": "Gizlilik Politikası",
+      "support": "Destek"
+    }
+  },
+  "theme": {
+    "switchToLight": "Açık temaya geç",
+    "switchToDark": "Koyu temaya geç",
+    "label": "Tema",
+    "description": "Arayüzün görünümü. Tercihin bu tarayıcıda saklanır.",
+    "dark": "Koyu",
+    "light": "Açık"
+  },
+  "errorState": {
+    "generic": {
+      "title": "Bir şeyler ters gitti",
+      "message": "İstek tamamlanamadı. Yeniden deneyebilir ya da panele dönebilirsin."
+    },
+    "server": {
+      "title": "Sunucu şu an cevap veremiyor",
+      "message": "Sorun bizde. Paran ve işlemlerin etkilenmez; biraz sonra yeniden dene."
+    },
+    "offline": {
+      "title": "İnternet bağlantısı yok gibi",
+      "message": "Bağlantını kontrol edip yeniden dene. Açık işlemlerin sunucuda işlemeye devam eder."
+    },
+    "unauthorized": {
+      "title": "Oturumun sona erdi",
+      "message": "Güvenliğin için yeniden giriş yapman gerekiyor. Giriş yaptıktan sonra bu sayfaya döneceksin."
+    },
+    "rateLimited": {
+      "title": "Biraz yavaşlayalım",
+      "message": "Kısa sürede çok fazla istek yapıldı. Sayfa birkaç saniye içinde kendiliğinden yenilenecek."
+    },
+    "notFound": {
+      "title": "Aradığın kayıt bulunamadı",
+      "message": "Bağlantı yanlış olabilir ya da kayıt kaldırılmış olabilir."
+    },
+    "forbidden": {
+      "title": "Bu sayfaya erişimin yok",
+      "message": "Bu kayıt başka bir hesaba ait. Kendi işlemlerini panelden görebilirsin."
+    },
+    "retryIn": "{seconds} sn sonra yeniden denenecek",
+    "actions": {
+      "signIn": "Giriş yap",
+      "retry": "Yeniden dene",
+      "dashboard": "Panele dön",
+      "home": "Ana sayfa",
+      "support": "Destek"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "Sayfa bulunamadı",
+    "title": "Bu sayfa yok",
+    "message": "Bağlantı eski ya da hatalı olabilir. Aşağıdan devam edebilirsin.",
+    "toDashboard": "Panele dön",
+    "toHome": "Ana sayfaya dön",
+    "toSupport": "Destek"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "Alıcı bekleniyor",
+      "ACCEPTED": "Onayını bekliyor",
+      "SELLER_CONFIRMED": "Alıcının ödemesi bekleniyor",
+      "PAYMENT_RECEIVED": "Eşyayı gönder",
+      "ITEM_DELIVERED": "Teslim edildi · koruma süresi",
+      "COMPLETED": "Tamamlandı · ödendi",
+      "CANCELLED_TIMEOUT": "Süre doldu",
+      "CANCELLED_SELLER": "Sen iptal ettin",
+      "CANCELLED_BUYER": "Alıcı iptal etti",
+      "CANCELLED_ADMIN": "Skinora iptal etti",
+      "REFUNDED": "Alıcıya iade edildi",
+      "FLAGGED": "İnceleniyor",
+      "EMERGENCY_HOLD": "Donduruldu"
+    },
+    "buyer": {
+      "CREATED": "Kabulünü bekliyor",
+      "ACCEPTED": "Satıcı onayı bekleniyor",
+      "SELLER_CONFIRMED": "Ödeme yapman bekleniyor",
+      "PAYMENT_RECEIVED": "Ödendi · satıcı gönderecek",
+      "ITEM_DELIVERED": "Eşya sende",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED_TIMEOUT": "Süre doldu",
+      "CANCELLED_SELLER": "Satıcı iptal etti",
+      "CANCELLED_BUYER": "Sen iptal ettin",
+      "CANCELLED_ADMIN": "Skinora iptal etti",
+      "REFUNDED": "Sana iade edildi",
+      "FLAGGED": "İnceleniyor",
+      "EMERGENCY_HOLD": "Donduruldu"
+    }
+  },
+  "supportCard": {
+    "title": "Ekibimize yaz",
+    "body": "Destek e-postayla yürür. Yazdığın her mesaj bir kişi tarafından okunur.",
+    "includeId": "Bir işlemle ilgiliyse işlem numarasını (işlem sayfasının başında) ve varsa tx hash'ini ekle.",
+    "neverShare": "Steam şifreni, Mobile Authenticator kodunu ya da cüzdan anahtarını kimseyle paylaşma; Skinora bunları hiç istemez.",
+    "disputeTitle": "İşlemde sorun mu var?",
+    "disputeBody": "Açık bir işlemde itiraz ve iptal, işlem sayfasından yapılır; süreler orada işler.",
+    "toDashboard": "İşlemlerime git",
+    "signIn": "Giriş yap"
   }
 }

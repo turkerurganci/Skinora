@@ -17,9 +17,9 @@ export function MasakHelpSection() {
   const operator = useOperatorValues();
 
   return (
-    <div className="mt-4 space-y-6 text-base leading-relaxed text-gray-700">
+    <div className="mt-4 space-y-6 text-base leading-relaxed text-fg">
       <div>
-        <h3 className="text-lg font-semibold text-gray-900">{tHelp("buyerHeading")}</h3>
+        <h3 className="text-lg font-semibold text-fg">{tHelp("buyerHeading")}</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>{tBuyer("holdInAdvance")}</li>
           <li>{tHelp("paymentWindow")}</li>
@@ -31,12 +31,12 @@ export function MasakHelpSection() {
         </ul>
       </div>
       <div>
-        <h3 className="text-lg font-semibold text-gray-900">{tHelp("sellerHeading")}</h3>
+        <h3 className="text-lg font-semibold text-fg">{tHelp("sellerHeading")}</h3>
         <div className="mt-2">
           <PayoutSourceNotice compact />
         </div>
       </div>
-      <p className="text-sm text-gray-600" data-testid="masak-help-source">
+      <p className="text-sm text-fg-muted" data-testid="masak-help-source">
         {tHelp("sources")}
       </p>
     </div>

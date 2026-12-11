@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InfoScreen, TosModal } from "@/components/auth";
+import { TriangleAlert } from "lucide-react";
 import { AccountManagementSection } from "@/components/settings/AccountManagementSection";
 import { ApiError, refreshAccessToken } from "@/lib/api/client";
 import { acceptTos } from "@/lib/api/auth";
@@ -81,6 +82,8 @@ export default function SteamCallbackPage() {
     if (rawError) return "error";
     if (rawStatus === "new_user") return "new_user";
     if (rawStatus === "success") return "success";
+    // T172i (tur Düşük 1): parametresiz açılışta sonsuz dönme yerine hata ekranı.
+    if (!rawStatus) return "error";
     return "loading";
   }, [rawStatus, rawError]);
 
@@ -163,13 +166,13 @@ export default function SteamCallbackPage() {
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-white p-8 text-center shadow-sm ring-1 ring-gray-100"
+        className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-surface p-8 text-center shadow-sm ring-1 ring-gray-100"
       >
         <div
           aria-hidden="true"
           className="h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"
         />
-        <p className="text-sm text-gray-600">{t("loading")}</p>
+        <p className="text-sm text-fg-muted">{t("loading")}</p>
       </div>
     );
   }
@@ -179,13 +182,13 @@ export default function SteamCallbackPage() {
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-white p-8 text-center shadow-sm ring-1 ring-green-100"
+        className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-surface p-8 text-center shadow-sm ring-1 ring-green-100"
       >
         <div
           aria-hidden="true"
           className="h-10 w-10 animate-spin rounded-full border-4 border-green-200 border-t-green-600"
         />
-        <p className="text-sm text-gray-600">{t("redirecting")}</p>
+        <p className="text-sm text-fg-muted">{t("redirecting")}</p>
       </div>
     );
   }
@@ -195,10 +198,10 @@ export default function SteamCallbackPage() {
       <>
         <div
           aria-hidden="true"
-          className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-white p-8 text-center shadow-sm ring-1 ring-blue-100"
+          className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl bg-surface p-8 text-center shadow-sm ring-1 ring-blue-100"
         >
           <div className="h-10 w-10 animate-pulse rounded-full bg-blue-100" />
-          <p className="text-sm text-gray-500">{t("preparing")}</p>
+          <p className="text-sm text-fg-subtle">{t("preparing")}</p>
         </div>
         {/* T168 B5 — closed with the session: declining → close/delete →
             signOut must take the modal down even if this page is still mounted. */}
@@ -236,20 +239,20 @@ export default function SteamCallbackPage() {
   return (
     <InfoScreen
       tone="danger"
-      icon="⚠"
+      icon={<TriangleAlert />}
       title={errorTitle}
       description={errorBody}
       actions={
         <>
           <Link
             href={localePath("/auth/login")}
-            className="inline-flex flex-1 items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {tCommon("retry")}
           </Link>
           <Link
             href={localePath("/")}
-            className="inline-flex flex-1 items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
+            className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t("backToHome")}
           </Link>

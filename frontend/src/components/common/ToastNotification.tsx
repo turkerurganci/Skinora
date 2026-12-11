@@ -14,10 +14,10 @@ export interface ToastItem {
 }
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  info: "border-blue-200 bg-blue-50 text-blue-900",
-  success: "border-green-200 bg-green-50 text-green-900",
-  warning: "border-yellow-200 bg-yellow-50 text-yellow-900",
-  error: "border-red-200 bg-red-50 text-red-900",
+  info: "border-line border-l-accent bg-raised text-fg",
+  success: "border-line border-l-success bg-raised text-fg",
+  warning: "border-line border-l-warning bg-raised text-fg",
+  error: "border-line border-l-danger bg-raised text-fg",
 };
 
 const VARIANT_ICONS: Record<ToastVariant, ReactNode> = {
@@ -89,7 +89,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     <div
       role="status"
       className={cn(
-        "pointer-events-auto flex w-80 items-start gap-3 rounded-lg border p-3 shadow-md",
+        "pointer-events-auto flex w-80 max-w-[calc(100vw-2rem)] animate-rise items-start gap-3 rounded-xl border border-l-4 p-3.5 shadow-raised",
         VARIANT_STYLES[toast.variant],
       )}
     >

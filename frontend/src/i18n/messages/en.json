@@ -19,39 +19,105 @@
   },
   "landing": {
     "hero": {
-      "title": "Secure escrow for CS2 item trades",
-      "subtitle": "Your payment is held in a neutral, automatically verified escrow while the seller sends the item straight to you.",
+      "title": "Buy and sell CS2 items without getting scammed.",
+      "subtitle": "The buyer's payment waits in Skinora escrow. The seller sends the item directly to the buyer on Steam; once delivery is verified, the payment goes to the seller. Neither side has to trust the other.",
       "cta": "Sign in with Steam",
-      "ctaDisabledHint": "Platform is under maintenance. Please try again later."
+      "ctaDisabledHint": "The platform is under maintenance. Please try again later.",
+      "eyebrow": "CS2 items · USDT · Escrowed payment",
+      "secondaryCta": "How it works",
+      "points": {
+        "password": "Your Steam password never reaches us",
+        "direct": "The item goes straight to the buyer; Skinora never holds it",
+        "escrow": "The money stays in escrow until delivery"
+      }
     },
     "howItWorks": {
-      "title": "How it works",
+      "title": "A safe trade in four steps",
       "steps": {
         "sellerStarts": {
-          "title": "Seller starts the trade",
-          "description": "Create a new transaction with the item and price, then invite the buyer."
+          "title": "The seller lists the item",
+          "description": "Picks the item from their inventory, sets the price and invites the buyer by SteamID or a share link."
         },
         "paymentEscrowed": {
-          "title": "Payment goes into escrow",
-          "description": "The seller confirms they are ready to send. Only then does the payment address open, and the buyer pays into escrow."
+          "title": "The buyer pays into escrow",
+          "description": "Once the seller confirms they're ready, the buyer gets a payment address made for this trade only. The USDT goes there — into escrow."
         },
         "sellerDelivers": {
-          "title": "Seller sends the item",
-          "description": "The seller sends the item straight to the buyer on Steam — the platform never holds it."
+          "title": "The seller sends the item",
+          "description": "When the payment reaches escrow, the seller sends the item directly to the buyer on Steam. Skinora never holds the item."
         },
         "autoSettle": {
-          "title": "Automatic verification & payout",
-          "description": "The platform verifies the delivery and releases the seller's payout."
+          "title": "Delivery verified, seller paid",
+          "description": "Skinora verifies the delivery on Steam. When Steam's trade protection period ends, the payment is sent to the seller's wallet."
+        }
+      },
+      "eyebrow": "How it works",
+      "lead": "At every step the screen tells whoever's turn it is exactly what to do."
+    },
+    "visual": {
+      "label": "Example trade",
+      "badge": "In escrow",
+      "buyer": "Buyer",
+      "escrow": "Skinora escrow",
+      "seller": "Seller",
+      "steps": {
+        "paid": "Buyer paid · 120.00 USDT in escrow",
+        "sent": "Seller sent the item on Steam",
+        "protection": "Waiting for Steam's trade protection",
+        "payout": "Payment to the seller's wallet"
+      }
+    },
+    "security": {
+      "eyebrow": "Where is the money?",
+      "title": "Nobody holds the money — escrow does",
+      "lead": "Buyer and seller never have to hand money or items to each other on trust. The rules are set up front.",
+      "items": {
+        "address": {
+          "title": "A separate payment address per trade",
+          "body": "The payment arrives at an address opened for that trade only, so payments never get mixed up."
+        },
+        "verify": {
+          "title": "Delivery is verified on Steam",
+          "body": "A seller saying \"I sent it\" isn't enough. We read from Steam that the item reached the buyer."
+        },
+        "protection": {
+          "title": "Trade protection is respected",
+          "body": "Steam can reverse a trade within 7 days. The seller is paid after that period; if the trade is reversed, the money stays in escrow."
+        },
+        "refund": {
+          "title": "If it falls through, the money goes back",
+          "body": "If the sale doesn't happen, the buyer is refunded. Only the network fee for sending the refund is deducted, and it's shown on screen."
         }
       }
     },
-    "trust": {
-      "title": "Why Skinora",
-      "totalTransactions": "Completed transactions",
-      "automation": {
-        "title": "Automatic verification",
-        "body": "Payment and delivery steps are verified by the system, not by a human."
+    "fees": {
+      "eyebrow": "Fees",
+      "title": "No hidden fees",
+      "lead": "Listing is free. The commission is added to what the buyer pays and is shown on its own line on the payment screen.",
+      "rows": {
+        "buyer": {
+          "title": "The buyer pays",
+          "body": "The listing price + the platform commission. On TRON, a network fee line is added too. Every amount is shown before you pay."
+        },
+        "seller": {
+          "title": "The seller receives",
+          "body": "The listing price. On TRON, if the network fee for sending the payout exceeds a set share of the commission, the excess is deducted."
+        },
+        "refund": {
+          "title": "Cancellations and refunds",
+          "body": "Refunds are full (price and commission). Only the on-chain fee for sending the refund is deducted from it."
+        }
       }
+    },
+    "prerequisite": {
+      "title": "Buying? Have your USDT ready first",
+      "body": "The payment window is short and shown with a countdown on the trade screen. Before you accept, make sure you have USDT you can send in your wallet or exchange.",
+      "turkey": "Exchanges in Turkey often release newly bought USDT for withdrawal only after 48–72 hours. That doesn't fit in the payment window — buy your USDT in advance."
+    },
+    "final": {
+      "title": "Make your first trade safely",
+      "body": "Sign in with your Steam account. Your password never reaches us — you enter it on Steam's own page.",
+      "cta": "Start with Steam"
     }
   },
   "common": {
@@ -64,19 +130,21 @@
     "back": "Back",
     "next": "Next",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "slowLoading": "Loading… The connection may be slow, the page will appear shortly."
   },
   "auth": {
     "loginWithSteam": "Sign in with Steam",
     "authenticating": "Authenticating...",
     "login": {
       "title": "Sign in to Skinora",
-      "subtitle": "Skinora uses your Steam account to verify your identity. You will be redirected to Steam to complete the sign-in.",
+      "subtitle": "Your identity is verified through your Steam account. You'll be sent to Steam's own sign-in page.",
       "redirecting": "Redirecting to Steam, please wait...",
       "benefitSecurity": "Your Steam credentials are never sent to Skinora.",
       "benefitNoPassword": "No new password to remember — sign in with one click.",
       "benefitNoRegistration": "No separate registration: your Steam profile is your account.",
-      "backToHome": "Back to home"
+      "backToHome": "Back to home",
+      "sessionExpired": "Your session has ended. Sign in again and you'll return to the page you were on."
     },
     "callback": {
       "loading": "Completing sign-in...",
@@ -187,7 +255,14 @@
     "support": "Support",
     "signOut": "Sign out",
     "unread": "unread",
-    "adminFallback": "Admin"
+    "adminFallback": "Admin",
+    "skipToContent": "Skip to content",
+    "signIn": "Sign in with Steam",
+    "howItWorks": "How it works",
+    "fees": "Fees",
+    "security": "Security",
+    "newTransaction": "New trade",
+    "accountMenu": "Account menu"
   },
   "adminNav": {
     "ariaLabel": "Admin menu",
@@ -825,7 +900,9 @@
   "footer": {
     "tos": "Terms of Service",
     "privacy": "Privacy Policy",
-    "support": "Support"
+    "support": "Support",
+    "tagline": "Your payment stays in escrow until the item is delivered.",
+    "ariaLabel": "Footer menu"
   },
   "legal": {
     "draftNotice": "This text is a DRAFT. The operator's details (legal name, address, tax details, competent court) have not been added yet; until they are, the text remains a draft and Skinora does not open on mainnet (with real USDT). The text has not yet been reviewed by a lawyer.",
@@ -2498,5 +2575,120 @@
       "sources": "Source: MASAK General Communiqué (No. 29), Official Gazette of Türkiye 28.06.2025, issue 32940, article 4; Regulation on Measures Regarding Prevention of Laundering Proceeds of Crime and Financing of Terrorism, article 24/A."
     },
     "entityDetails": "If your exchange also asks for the legal entity's name and address: legal name {legalName}, address {address}."
+  },
+  "meta": {
+    "defaultTitle": "Skinora — Buy and sell CS2 items safely",
+    "description": "Escrowed trading for CS2 items: the payment stays in Skinora escrow and is released to the seller once the item is delivered.",
+    "titles": {
+      "dashboard": "Dashboard",
+      "transactions": "Trades",
+      "newTransaction": "New trade",
+      "transaction": "Trade",
+      "notifications": "Notifications",
+      "profile": "Profile",
+      "settings": "Settings",
+      "publicProfile": "User profile",
+      "invite": "Trade invitation",
+      "login": "Sign in",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy",
+      "support": "Support"
+    }
+  },
+  "theme": {
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme",
+    "label": "Theme",
+    "description": "How the interface looks. Your choice is saved in this browser.",
+    "dark": "Dark",
+    "light": "Light"
+  },
+  "errorState": {
+    "generic": {
+      "title": "Something went wrong",
+      "message": "The request could not be completed. You can try again or go back to your dashboard."
+    },
+    "server": {
+      "title": "The server can't respond right now",
+      "message": "The problem is on our side. Your funds and trades are not affected; try again in a moment."
+    },
+    "offline": {
+      "title": "You seem to be offline",
+      "message": "Check your connection and try again. Your open trades keep progressing on the server."
+    },
+    "unauthorized": {
+      "title": "Your session has ended",
+      "message": "For your security, please sign in again. You'll come back to this page afterwards."
+    },
+    "rateLimited": {
+      "title": "Let's slow down a little",
+      "message": "Too many requests in a short time. The page will refresh by itself in a few seconds."
+    },
+    "notFound": {
+      "title": "We couldn't find that record",
+      "message": "The link may be wrong or the record may have been removed."
+    },
+    "forbidden": {
+      "title": "You don't have access to this page",
+      "message": "This record belongs to another account. You can see your own trades on your dashboard."
+    },
+    "retryIn": "Retrying in {seconds}s",
+    "actions": {
+      "signIn": "Sign in",
+      "retry": "Try again",
+      "dashboard": "Back to dashboard",
+      "home": "Home",
+      "support": "Support"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "Page not found",
+    "title": "This page doesn't exist",
+    "message": "The link may be outdated or mistyped. You can continue below.",
+    "toDashboard": "Back to dashboard",
+    "toHome": "Back to home",
+    "toSupport": "Support"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "Waiting for buyer",
+      "ACCEPTED": "Needs your confirmation",
+      "SELLER_CONFIRMED": "Waiting for buyer's payment",
+      "PAYMENT_RECEIVED": "Send the item",
+      "ITEM_DELIVERED": "Delivered · protection period",
+      "COMPLETED": "Completed · paid out",
+      "CANCELLED_TIMEOUT": "Expired",
+      "CANCELLED_SELLER": "You cancelled",
+      "CANCELLED_BUYER": "Buyer cancelled",
+      "CANCELLED_ADMIN": "Cancelled by Skinora",
+      "REFUNDED": "Refunded to buyer",
+      "FLAGGED": "Under review",
+      "EMERGENCY_HOLD": "On hold"
+    },
+    "buyer": {
+      "CREATED": "Waiting for you to accept",
+      "ACCEPTED": "Waiting for seller",
+      "SELLER_CONFIRMED": "Your payment is due",
+      "PAYMENT_RECEIVED": "Paid · seller will send",
+      "ITEM_DELIVERED": "Item received",
+      "COMPLETED": "Completed",
+      "CANCELLED_TIMEOUT": "Expired",
+      "CANCELLED_SELLER": "Seller cancelled",
+      "CANCELLED_BUYER": "You cancelled",
+      "CANCELLED_ADMIN": "Cancelled by Skinora",
+      "REFUNDED": "Refunded to you",
+      "FLAGGED": "Under review",
+      "EMERGENCY_HOLD": "On hold"
+    }
+  },
+  "supportCard": {
+    "title": "Write to our team",
+    "body": "Support runs by email. Every message you send is read by a person.",
+    "includeId": "If it's about a trade, include the trade number (at the top of the trade page) and the tx hash if you have one.",
+    "neverShare": "Never share your Steam password, Mobile Authenticator code or wallet key with anyone; Skinora never asks for them.",
+    "disputeTitle": "Problem with a trade?",
+    "disputeBody": "Disputes and cancellations on an open trade are done from the trade page, where the deadlines run.",
+    "toDashboard": "Go to my trades",
+    "signIn": "Sign in"
   }
 }

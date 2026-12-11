@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMe } from "@/lib/api/auth";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { SteamTradeUrlSection } from "@/components/settings";
+import { Smartphone } from "lucide-react";
 
 export default function MobileAuthenticatorPage() {
   const t = useTranslations("auth.mobileAuthenticator");
@@ -52,24 +53,24 @@ export default function MobileAuthenticatorPage() {
     <section
       role="region"
       aria-labelledby="ma-title"
-      className="mx-auto w-full max-w-xl rounded-xl bg-white p-6 shadow-sm ring-1 ring-amber-100"
+      className="mx-auto w-full max-w-xl surface-card p-6 shadow-raised"
     >
       <div
         aria-hidden="true"
         className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-2xl text-amber-600"
       >
-        📱
+        <Smartphone className="h-6 w-6" />
       </div>
-      <h1 id="ma-title" className="text-xl font-semibold text-gray-900">
+      <h1 id="ma-title" className="text-xl font-semibold text-fg">
         {t("title")}
       </h1>
-      <p className="mt-2 text-sm text-gray-600">{t("description")}</p>
+      <p className="mt-2 text-sm text-fg-muted">{t("description")}</p>
 
-      <div className="mt-5 rounded-md bg-gray-50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+      <div className="mt-5 rounded-md bg-surface-2 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">
           {t("stepsTitle")}
         </p>
-        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-700">
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
           <li>{t("step1")}</li>
           <li>{t("step2")}</li>
           <li>{t("step3")}</li>
@@ -79,7 +80,7 @@ export default function MobileAuthenticatorPage() {
           href="https://store.steampowered.com/mobile"
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent-text hover:underline"
         >
           {t("steamMobileLink")}
           <span aria-hidden="true">↗</span>
@@ -95,14 +96,14 @@ export default function MobileAuthenticatorPage() {
           disabled={isFetching}
           aria-busy={isFetching || undefined}
           data-testid="ma-recheck"
-          className="inline-flex flex-1 items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-blue-300"
+          className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isFetching ? t("rechecking") : t("recheck")}
         </button>
         <button
           type="button"
           onClick={() => router.replace(localePath("/dashboard"))}
-          className="inline-flex flex-1 items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
+          className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("goToDashboard")}
         </button>
@@ -114,12 +115,12 @@ export default function MobileAuthenticatorPage() {
         </p>
       )}
 
-      <p className="mt-4 text-xs text-gray-500">{t("dashboardNote")}</p>
+      <p className="mt-4 text-xs text-fg-subtle">{t("dashboardNote")}</p>
 
-      <div className="mt-6 border-t border-gray-200 pt-4 text-center">
+      <div className="mt-6 border-t border-line pt-4 text-center">
         <Link
           href={localePath("/")}
-          className="text-xs text-gray-500 hover:text-gray-700 hover:underline"
+          className="text-xs text-fg-subtle hover:text-fg hover:underline"
         >
           {t("backToHome")}
         </Link>

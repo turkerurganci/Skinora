@@ -15,18 +15,18 @@ export function OperatorInfoBlock() {
   return (
     <section
       id="operator"
-      className="mt-10 scroll-mt-4 rounded-md border border-gray-200 bg-gray-50 p-4"
+      className="mt-10 scroll-mt-4 surface-card p-5"
       data-testid="legal-operator-block"
     >
-      <h2 className="text-base font-semibold text-gray-900">{t("heading")}</h2>
+      <h2 className="text-base font-semibold text-fg">{t("heading")}</h2>
       <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
         {OPERATOR_FIELD_ORDER.map((field) => {
           const value = OPERATOR_INFO[field].trim();
           return (
             <div key={field} className="contents">
-              <dt className="font-medium text-gray-600">{t(`fields.${field}`)}</dt>
+              <dt className="font-medium text-fg-muted">{t(`fields.${field}`)}</dt>
               <dd
-                className={value === "" ? "italic text-amber-700" : "text-gray-900"}
+                className={value === "" ? "italic text-amber-700" : "text-fg"}
                 data-testid={`operator-${field}`}
               >
                 {value === "" ? t("pending") : value}
@@ -35,9 +35,9 @@ export function OperatorInfoBlock() {
           );
         })}
         <div className="contents">
-          <dt className="font-medium text-gray-600">{t("fields.email")}</dt>
-          <dd className="text-gray-900">
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-700 hover:underline">
+          <dt className="font-medium text-fg-muted">{t("fields.email")}</dt>
+          <dd className="text-fg">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-accent-text hover:underline">
               {SUPPORT_EMAIL}
             </a>
           </dd>

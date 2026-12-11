@@ -67,3 +67,7 @@ export type {
   ResponsiveTableSort,
   TableSortOrder,
 } from "./ResponsiveTable";
+
+export { SlowLoadingHint } from "./SlowLoadingHint";
+export { errorKindOf } from "./ErrorState";
+export type { ErrorKind } from "./ErrorState";

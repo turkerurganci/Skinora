@@ -19,39 +19,105 @@
   },
   "landing": {
     "hero": {
-      "title": "Custodia segura para el comercio de ítems de CS2",
-      "subtitle": "Tu pago se mantiene en una custodia neutral y verificada automáticamente mientras el vendedor te envía el ítem directamente.",
+      "title": "Compra y vende objetos de CS2 sin estafas.",
+      "subtitle": "El pago del comprador queda en custodia de Skinora. El vendedor envía el objeto directamente al comprador en Steam; cuando se verifica la entrega, el pago pasa al vendedor. Ninguna de las partes tiene que confiar en la otra.",
       "cta": "Iniciar sesión con Steam",
-      "ctaDisabledHint": "La plataforma está en mantenimiento. Inténtalo de nuevo más tarde."
+      "ctaDisabledHint": "La plataforma está en mantenimiento. Inténtalo más tarde.",
+      "eyebrow": "Objetos de CS2 · USDT · Pago en garantía",
+      "secondaryCta": "Cómo funciona",
+      "points": {
+        "password": "Tu contraseña de Steam nunca nos llega",
+        "direct": "El objeto va directo al comprador; Skinora nunca lo retiene",
+        "escrow": "El dinero queda en custodia hasta la entrega"
+      }
     },
     "howItWorks": {
-      "title": "Cómo funciona",
+      "title": "Un intercambio seguro en cuatro pasos",
       "steps": {
         "sellerStarts": {
-          "title": "El vendedor inicia la operación",
-          "description": "Crea una nueva transacción con el ítem y el precio, y luego invita al comprador."
+          "title": "El vendedor publica el objeto",
+          "description": "Elige el objeto de su inventario, fija el precio e invita al comprador con su SteamID o un enlace para compartir."
         },
         "paymentEscrowed": {
-          "title": "El pago entra en custodia",
-          "description": "El vendedor confirma que está listo para enviar; solo entonces se abre la dirección de pago y el comprador paga a la custodia."
+          "title": "El comprador paga a la custodia",
+          "description": "Cuando el vendedor confirma que está listo, el comprador recibe una dirección de pago exclusiva de esa operación. El USDT va allí, a la custodia."
         },
         "sellerDelivers": {
-          "title": "El vendedor envía el ítem",
-          "description": "El vendedor envía el ítem directamente al comprador en Steam; la plataforma nunca lo retiene."
+          "title": "El vendedor envía el objeto",
+          "description": "Cuando el pago llega a la custodia, el vendedor envía el objeto directamente al comprador en Steam. Skinora nunca retiene el objeto."
         },
         "autoSettle": {
-          "title": "Verificación y pago automáticos",
-          "description": "La plataforma verifica la entrega y libera el pago del vendedor."
+          "title": "Entrega verificada, vendedor pagado",
+          "description": "Skinora verifica la entrega en Steam. Cuando termina el periodo de protección de Steam, el pago se envía a la billetera del vendedor."
+        }
+      },
+      "eyebrow": "Cómo funciona",
+      "lead": "En cada paso, la pantalla le dice a quien le toca exactamente qué hacer."
+    },
+    "visual": {
+      "label": "Operación de ejemplo",
+      "badge": "En custodia",
+      "buyer": "Comprador",
+      "escrow": "Custodia Skinora",
+      "seller": "Vendedor",
+      "steps": {
+        "paid": "El comprador pagó · 120.00 USDT en custodia",
+        "sent": "El vendedor envió el objeto en Steam",
+        "protection": "Esperando la protección de intercambio de Steam",
+        "payout": "Pago a la billetera del vendedor"
+      }
+    },
+    "security": {
+      "eyebrow": "¿Dónde está el dinero?",
+      "title": "Nadie tiene el dinero: lo tiene la custodia",
+      "lead": "Comprador y vendedor nunca tienen que entregarse dinero u objetos a ciegas. Las reglas están claras desde el principio.",
+      "items": {
+        "address": {
+          "title": "Una dirección de pago por operación",
+          "body": "El pago llega a una dirección abierta solo para esa operación, así los pagos nunca se mezclan."
+        },
+        "verify": {
+          "title": "La entrega se verifica en Steam",
+          "body": "No basta con que el vendedor diga \"lo envié\". Leemos en Steam que el objeto llegó al comprador."
+        },
+        "protection": {
+          "title": "Se respeta la protección de intercambio",
+          "body": "Steam puede revertir un intercambio en 7 días. El vendedor cobra después de ese plazo; si se revierte, el dinero sigue en custodia."
+        },
+        "refund": {
+          "title": "Si no sale, el dinero vuelve",
+          "body": "Si la venta no se completa, se reembolsa al comprador. Solo se descuenta la comisión de red del envío del reembolso, y se muestra en pantalla."
         }
       }
     },
-    "trust": {
-      "title": "Por qué Skinora",
-      "totalTransactions": "Transacciones completadas",
-      "automation": {
-        "title": "Verificación automática",
-        "body": "Los pasos de pago y entrega son verificados por el sistema, no por una persona."
+    "fees": {
+      "eyebrow": "Comisiones",
+      "title": "Sin comisiones ocultas",
+      "lead": "Publicar es gratis. La comisión se suma a lo que paga el comprador y aparece en su propia línea en la pantalla de pago.",
+      "rows": {
+        "buyer": {
+          "title": "El comprador paga",
+          "body": "El precio publicado + la comisión de la plataforma. En TRON se añade también una línea de comisión de red. Todo se muestra antes de pagar."
+        },
+        "seller": {
+          "title": "El vendedor recibe",
+          "body": "El precio publicado. En TRON, si la comisión de red del pago al vendedor supera una parte fijada de la comisión, se descuenta el exceso."
+        },
+        "refund": {
+          "title": "Cancelaciones y reembolsos",
+          "body": "Los reembolsos son completos (precio y comisión). Solo se descuenta la comisión en cadena por enviar el reembolso."
+        }
       }
+    },
+    "prerequisite": {
+      "title": "¿Compras? Ten tu USDT listo antes",
+      "body": "El plazo de pago es corto y se muestra con una cuenta atrás en la pantalla de la operación. Antes de aceptar, asegúrate de tener USDT que puedas enviar en tu billetera o exchange.",
+      "turkey": "Los exchanges de Turquía suelen permitir retirar el USDT recién comprado solo después de 48–72 horas. Eso no cabe en el plazo de pago: compra tu USDT con antelación."
+    },
+    "final": {
+      "title": "Haz tu primer intercambio con seguridad",
+      "body": "Inicia sesión con tu cuenta de Steam. Tu contraseña nunca nos llega: la escribes en la propia página de Steam.",
+      "cta": "Empezar con Steam"
     }
   },
   "common": {
@@ -64,7 +130,8 @@
     "back": "Volver",
     "next": "Siguiente",
     "copy": "Copiar",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "slowLoading": "Cargando… La conexión puede ser lenta, la página aparecerá en breve."
   },
   "auth": {
     "loginWithSteam": "Iniciar sesión con Steam",
@@ -76,7 +143,8 @@
       "benefitSecurity": "Tu contraseña de Steam nunca se envía a Skinora.",
       "benefitNoPassword": "Sin contraseñas nuevas que recordar — un clic basta.",
       "benefitNoRegistration": "Sin registro aparte: tu perfil de Steam es tu cuenta.",
-      "backToHome": "Volver al inicio"
+      "backToHome": "Volver al inicio",
+      "sessionExpired": "Tu sesión ha terminado. Vuelve a iniciar sesión y regresarás a la página donde estabas."
     },
     "callback": {
       "loading": "Completando inicio de sesión...",
@@ -187,7 +255,14 @@
     "support": "Soporte",
     "signOut": "Cerrar sesión",
     "unread": "no leídas",
-    "adminFallback": "Administrador"
+    "adminFallback": "Administrador",
+    "skipToContent": "Saltar al contenido",
+    "signIn": "Iniciar sesión con Steam",
+    "howItWorks": "Cómo funciona",
+    "fees": "Comisiones",
+    "security": "Seguridad",
+    "newTransaction": "Nueva operación",
+    "accountMenu": "Menú de cuenta"
   },
   "adminNav": {
     "ariaLabel": "Menú de administración",
@@ -825,7 +900,9 @@
   "footer": {
     "tos": "Términos de servicio",
     "privacy": "Política de privacidad",
-    "support": "Soporte"
+    "support": "Soporte",
+    "tagline": "Tu pago queda en custodia hasta que se entrega el objeto.",
+    "ariaLabel": "Menú inferior"
   },
   "legal": {
     "draftNotice": "Este texto es un BORRADOR. Los datos del operador (razón social, dirección, datos fiscales, tribunal competente) aún no se han añadido; hasta que se añadan, el texto sigue siendo un borrador y Skinora no se abre en mainnet (con USDT reales). El texto aún no ha sido revisado por un abogado.",
@@ -2498,5 +2575,120 @@
       "sources": "Fuente: Comunicado General de MASAK (n.º 29), Boletín Oficial de Türkiye 28.06.2025, número 32940, artículo 4; Reglamento sobre Medidas para la Prevención del Blanqueo de Capitales y la Financiación del Terrorismo, artículo 24/A."
     },
     "entityDetails": "Si tu exchange también solicita el nombre y la dirección de la persona jurídica: razón social {legalName}, dirección {address}."
+  },
+  "meta": {
+    "defaultTitle": "Skinora — Compra y vende objetos de CS2 con seguridad",
+    "description": "Comercio con depósito en garantía para objetos de CS2: el pago queda en custodia de Skinora y se libera al vendedor cuando el objeto se entrega.",
+    "titles": {
+      "dashboard": "Panel",
+      "transactions": "Operaciones",
+      "newTransaction": "Nueva operación",
+      "transaction": "Operación",
+      "notifications": "Notificaciones",
+      "profile": "Perfil",
+      "settings": "Ajustes",
+      "publicProfile": "Perfil de usuario",
+      "invite": "Invitación a operación",
+      "login": "Iniciar sesión",
+      "terms": "Términos del servicio",
+      "privacy": "Política de privacidad",
+      "support": "Soporte"
+    }
+  },
+  "theme": {
+    "switchToLight": "Cambiar a tema claro",
+    "switchToDark": "Cambiar a tema oscuro",
+    "label": "Tema",
+    "description": "Aspecto de la interfaz. Tu elección se guarda en este navegador.",
+    "dark": "Oscuro",
+    "light": "Claro"
+  },
+  "errorState": {
+    "generic": {
+      "title": "Algo salió mal",
+      "message": "No se pudo completar la solicitud. Puedes reintentar o volver a tu panel."
+    },
+    "server": {
+      "title": "El servidor no puede responder ahora",
+      "message": "El problema es nuestro. Tus fondos y operaciones no se ven afectados; inténtalo de nuevo en un momento."
+    },
+    "offline": {
+      "title": "Parece que no hay conexión",
+      "message": "Revisa tu conexión e inténtalo de nuevo. Tus operaciones abiertas siguen avanzando en el servidor."
+    },
+    "unauthorized": {
+      "title": "Tu sesión ha terminado",
+      "message": "Por tu seguridad, vuelve a iniciar sesión. Después regresarás a esta página."
+    },
+    "rateLimited": {
+      "title": "Vamos un poco más despacio",
+      "message": "Demasiadas solicitudes en poco tiempo. La página se actualizará sola en unos segundos."
+    },
+    "notFound": {
+      "title": "No encontramos ese registro",
+      "message": "El enlace puede ser incorrecto o el registro puede haberse eliminado."
+    },
+    "forbidden": {
+      "title": "No tienes acceso a esta página",
+      "message": "Este registro pertenece a otra cuenta. Puedes ver tus operaciones en tu panel."
+    },
+    "retryIn": "Reintentando en {seconds} s",
+    "actions": {
+      "signIn": "Iniciar sesión",
+      "retry": "Reintentar",
+      "dashboard": "Volver al panel",
+      "home": "Inicio",
+      "support": "Soporte"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "Página no encontrada",
+    "title": "Esta página no existe",
+    "message": "El enlace puede estar desactualizado o mal escrito. Puedes continuar abajo.",
+    "toDashboard": "Volver al panel",
+    "toHome": "Volver al inicio",
+    "toSupport": "Soporte"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "Esperando al comprador",
+      "ACCEPTED": "Necesita tu confirmación",
+      "SELLER_CONFIRMED": "Esperando el pago del comprador",
+      "PAYMENT_RECEIVED": "Envía el objeto",
+      "ITEM_DELIVERED": "Entregado · periodo de protección",
+      "COMPLETED": "Completada · pagada",
+      "CANCELLED_TIMEOUT": "Expirada",
+      "CANCELLED_SELLER": "Cancelaste",
+      "CANCELLED_BUYER": "El comprador canceló",
+      "CANCELLED_ADMIN": "Cancelada por Skinora",
+      "REFUNDED": "Reembolsada al comprador",
+      "FLAGGED": "En revisión",
+      "EMERGENCY_HOLD": "En pausa"
+    },
+    "buyer": {
+      "CREATED": "Esperando tu aceptación",
+      "ACCEPTED": "Esperando al vendedor",
+      "SELLER_CONFIRMED": "Te toca pagar",
+      "PAYMENT_RECEIVED": "Pagada · el vendedor enviará",
+      "ITEM_DELIVERED": "Objeto recibido",
+      "COMPLETED": "Completada",
+      "CANCELLED_TIMEOUT": "Expirada",
+      "CANCELLED_SELLER": "El vendedor canceló",
+      "CANCELLED_BUYER": "Cancelaste",
+      "CANCELLED_ADMIN": "Cancelada por Skinora",
+      "REFUNDED": "Reembolsada a ti",
+      "FLAGGED": "En revisión",
+      "EMERGENCY_HOLD": "En pausa"
+    }
+  },
+  "supportCard": {
+    "title": "Escribe a nuestro equipo",
+    "body": "El soporte funciona por correo. Cada mensaje que envías lo lee una persona.",
+    "includeId": "Si es sobre una operación, incluye el número de operación (arriba en la página de la operación) y el tx hash si lo tienes.",
+    "neverShare": "Nunca compartas tu contraseña de Steam, tu código de Mobile Authenticator ni la clave de tu billetera; Skinora nunca los pide.",
+    "disputeTitle": "¿Problema con una operación?",
+    "disputeBody": "Las disputas y cancelaciones de una operación abierta se hacen desde la página de la operación, donde corren los plazos.",
+    "toDashboard": "Ir a mis operaciones",
+    "signIn": "Iniciar sesión"
   }
 }

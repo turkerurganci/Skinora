@@ -93,8 +93,18 @@ function redirectToLogin(): void {
   if (window.location.pathname.includes("/auth/")) return;
   // Intentional hard navigation: this runs outside React (no router), after the
   // session was cleared, and a full reload drops every cached query/store.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign("/auth/login");
+  // T172i (tur Orta 26) — kullanıcı oturumu düşünce bulunduğu yere geri döner
+  // ve giriş ekranı "oturumun sona erdi" der; ödeme ekranındaki alıcı adresi
+  // kaybetmez.
+  window.location.assign(buildLoginRedirect(window.location.pathname, window.location.search));
+}
+
+/** `/tr/transactions/x?y` → `/tr/auth/login?returnUrl=%2Ftr%2Ftransactions%2Fx%3Fy&reason=expired`. */
+export function buildLoginRedirect(pathname: string, search: string): string {
+  const first = pathname.split("/")[1] ?? "";
+  const locale = /^(en|tr|es|zh)$/.test(first) ? first : "en";
+  const query = new URLSearchParams({ returnUrl: pathname + search, reason: "expired" });
+  return `/${locale}/auth/login?${query.toString()}`;
 }
 
 /**

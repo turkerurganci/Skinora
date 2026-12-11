@@ -37,6 +37,7 @@ vi.mock("@/lib/legal/operator", async (importOriginal) => {
   };
 });
 vi.mock("@/components/layout/Footer", () => ({ Footer: () => null }));
+vi.mock("@/components/layout/Header", () => ({ Header: () => null }));
 
 function wrap(node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { usePathname, useRouter, setLocaleCookie } from "@/i18n/navigation";
+import { Globe } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import type { Locale } from "next-intl";
 
@@ -65,8 +66,9 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t("ariaLabel")}
-        className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 hover:bg-gray-50"
+        className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
       >
+        <Globe className="h-4 w-4" aria-hidden="true" />
         <span>{current.code}</span>
         <svg
           className={cn("h-4 w-4 transition-transform", open && "rotate-180")}
@@ -84,7 +86,7 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
       {open && (
         <ul
           role="listbox"
-          className="absolute right-0 z-10 mt-1 min-w-[140px] rounded-md border border-gray-200 bg-white py-1 shadow-lg"
+          className="animate-rise absolute right-0 z-50 mt-2 min-w-[160px] rounded-xl border border-line bg-raised p-1 shadow-raised"
         >
           {routing.locales.map((locale) => {
             const info = LOCALE_LABELS[locale];
@@ -95,12 +97,12 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
                   type="button"
                   onClick={() => handleSelect(locale)}
                   className={cn(
-                    "flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-gray-50",
-                    selected ? "font-semibold text-blue-600" : "text-gray-700",
+                    "flex min-h-10 w-full items-center justify-between rounded-md px-3 text-sm hover:bg-surface-2",
+                    selected ? "font-semibold text-accent-text" : "text-fg-muted",
                   )}
                 >
                   <span>{info.label}</span>
-                  <span className="text-xs text-gray-400">{info.code}</span>
+                  <span className="text-xs text-fg-subtle">{info.code}</span>
                 </button>
               </li>
             );

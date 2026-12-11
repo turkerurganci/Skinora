@@ -19,39 +19,105 @@
   },
   "landing": {
     "hero": {
-      "title": "安全的 CS2 物品交易托管",
-      "subtitle": "卖家将物品直接发送给您，您的款项则由中立且自动验证的托管保管。",
-      "cta": "使用 Steam 登录",
-      "ctaDisabledHint": "平台正在维护中,请稍后再试。"
+      "title": "买卖 CS2 饰品，不再担心被骗。",
+      "subtitle": "买家的付款由 Skinora 托管。卖家在 Steam 上把物品直接发给买家；交付经验证后，款项转给卖家。双方都无需信任对方。",
+      "cta": "通过 Steam 登录",
+      "ctaDisabledHint": "平台正在维护，请稍后再试。",
+      "eyebrow": "CS2 饰品 · USDT · 担保付款",
+      "secondaryCta": "如何运作",
+      "points": {
+        "password": "你的 Steam 密码永远不会到达我们",
+        "direct": "物品直接发给买家，Skinora 从不持有物品",
+        "escrow": "交付前资金一直在托管中"
+      }
     },
     "howItWorks": {
-      "title": "运作方式",
+      "title": "四步完成安全交易",
       "steps": {
         "sellerStarts": {
-          "title": "卖家发起交易",
-          "description": "填写物品和价格创建一笔新交易，然后邀请买家。"
+          "title": "卖家发布物品",
+          "description": "从库存中选择物品、设定价格，并通过 SteamID 或分享链接邀请买家。"
         },
         "paymentEscrowed": {
-          "title": "款项进入托管",
-          "description": "卖家确认已准备好发货；此后付款地址才会开放，买家将款项支付至托管。"
+          "title": "买家付款至托管",
+          "description": "卖家确认准备就绪后，买家会获得该交易专属的付款地址。USDT 付到那里，即进入托管。"
         },
         "sellerDelivers": {
           "title": "卖家发送物品",
-          "description": "卖家通过 Steam 将物品直接发送给买家——平台从不持有物品。"
+          "description": "付款到达托管后，卖家在 Steam 上直接把物品发给买家。Skinora 从不持有物品。"
         },
         "autoSettle": {
-          "title": "自动核验与放款",
-          "description": "平台核验交付情况，并向卖家释放款项。"
+          "title": "验证交付，卖家收款",
+          "description": "Skinora 通过 Steam 验证交付。Steam 交易保护期结束后，款项发送到卖家钱包。"
+        }
+      },
+      "eyebrow": "如何运作",
+      "lead": "每一步，屏幕都会告诉轮到的一方该做什么。"
+    },
+    "visual": {
+      "label": "交易示例",
+      "badge": "托管中",
+      "buyer": "买家",
+      "escrow": "Skinora 托管",
+      "seller": "卖家",
+      "steps": {
+        "paid": "买家已付款 · 120.00 USDT 已托管",
+        "sent": "卖家已在 Steam 发送物品",
+        "protection": "等待 Steam 交易保护期结束",
+        "payout": "付款至卖家钱包"
+      }
+    },
+    "security": {
+      "eyebrow": "钱在哪里？",
+      "title": "钱不在任何人手里，而在托管中",
+      "lead": "买卖双方都无需凭信任先交钱或先交货。规则从一开始就明确。",
+      "items": {
+        "address": {
+          "title": "每笔交易单独的付款地址",
+          "body": "付款进入只为该交易开设的地址，不同付款不会混淆。"
+        },
+        "verify": {
+          "title": "通过 Steam 验证交付",
+          "body": "卖家说\"已发送\"还不够。我们从 Steam 读取物品已到达买家。"
+        },
+        "protection": {
+          "title": "遵守交易保护期",
+          "body": "Steam 可在 7 天内撤销交易。保护期结束后才付款给卖家；若交易被撤销，资金仍在托管中。"
+        },
+        "refund": {
+          "title": "交易不成，钱会退回",
+          "body": "若交易未完成，款项退还给买家。只扣除发送退款的网络费用，并在屏幕上显示。"
         }
       }
     },
-    "trust": {
-      "title": "为什么选择 Skinora",
-      "totalTransactions": "已完成交易",
-      "automation": {
-        "title": "自动验证",
-        "body": "支付与交付步骤由系统自动验证,而非人工处理。"
+    "fees": {
+      "eyebrow": "费用",
+      "title": "没有隐藏费用",
+      "lead": "发布免费。佣金加在买家支付的金额中，并在付款页面单独一行显示。",
+      "rows": {
+        "buyer": {
+          "title": "买家支付",
+          "body": "标价 + 平台佣金。在 TRON 上还会增加一行网络费。所有金额在付款前显示。"
+        },
+        "seller": {
+          "title": "卖家收到",
+          "body": "标价。在 TRON 上，如果向卖家付款的网络费超过佣金的一定比例，超出部分会被扣除。"
+        },
+        "refund": {
+          "title": "取消与退款",
+          "body": "退款为全额（价格和佣金）。只从中扣除发送退款的链上费用。"
+        }
       }
+    },
+    "prerequisite": {
+      "title": "如果你是买家：请提前准备好 USDT",
+      "body": "付款时限较短，并在交易页面以倒计时显示。接受前，请确保你的钱包或交易所中有可发送的 USDT。",
+      "turkey": "土耳其的交易所通常在 48–72 小时后才允许提取新买入的 USDT。这超出付款时限，请提前购买 USDT。"
+    },
+    "final": {
+      "title": "安全完成你的第一笔交易",
+      "body": "使用 Steam 账户登录。你的密码不会到达我们，而是在 Steam 自己的页面输入。",
+      "cta": "通过 Steam 开始"
     }
   },
   "common": {
@@ -64,7 +130,8 @@
     "back": "返回",
     "next": "下一步",
     "copy": "复制",
-    "copied": "已复制"
+    "copied": "已复制",
+    "slowLoading": "加载中… 网络可能较慢，页面很快就会显示。"
   },
   "auth": {
     "loginWithSteam": "使用 Steam 登录",
@@ -76,7 +143,8 @@
       "benefitSecurity": "您的 Steam 密码不会发送给 Skinora。",
       "benefitNoPassword": "无需记住新密码 — 一键登录。",
       "benefitNoRegistration": "无需单独注册:您的 Steam 资料即您的账户。",
-      "backToHome": "返回首页"
+      "backToHome": "返回首页",
+      "sessionExpired": "你的会话已结束。重新登录后会回到你之前所在的页面。"
     },
     "callback": {
       "loading": "正在完成登录...",
@@ -187,7 +255,14 @@
     "support": "支持",
     "signOut": "退出",
     "unread": "未读",
-    "adminFallback": "管理员"
+    "adminFallback": "管理员",
+    "skipToContent": "跳到内容",
+    "signIn": "通过 Steam 登录",
+    "howItWorks": "如何运作",
+    "fees": "费用",
+    "security": "安全",
+    "newTransaction": "新交易",
+    "accountMenu": "账户菜单"
   },
   "adminNav": {
     "ariaLabel": "管理员菜单",
@@ -825,7 +900,9 @@
   "footer": {
     "tos": "服务条款",
     "privacy": "隐私政策",
-    "support": "支持"
+    "support": "支持",
+    "tagline": "在物品交付之前，你的付款一直由托管保管。",
+    "ariaLabel": "页脚菜单"
   },
   "legal": {
     "draftNotice": "本文本为草案。运营方信息（法定名称、地址、税务信息、有管辖权的法院）尚未补充；在补充完成之前，本文本仍为草案，Skinora 不会在主网（使用真实 USDT）上线。本文本尚未经律师审核。",
@@ -2498,5 +2575,120 @@
       "sources": "来源：MASAK 一般公告（第 29 号），土耳其官方公报 2025-06-28，第 32940 期，第 4 条；《关于防止犯罪收益洗钱和恐怖主义融资措施的条例》第 24/A 条。"
     },
     "entityDetails": "如果您的交易所还要求提供法人的名称和地址：法定名称 {legalName}，地址 {address}。"
+  },
+  "meta": {
+    "defaultTitle": "Skinora — 安全买卖 CS2 饰品",
+    "description": "CS2 饰品担保交易：款项由 Skinora 托管，物品交付后再支付给卖家。",
+    "titles": {
+      "dashboard": "控制面板",
+      "transactions": "交易",
+      "newTransaction": "新交易",
+      "transaction": "交易",
+      "notifications": "通知",
+      "profile": "个人资料",
+      "settings": "设置",
+      "publicProfile": "用户资料",
+      "invite": "交易邀请",
+      "login": "登录",
+      "terms": "服务条款",
+      "privacy": "隐私政策",
+      "support": "支持"
+    }
+  },
+  "theme": {
+    "switchToLight": "切换到浅色主题",
+    "switchToDark": "切换到深色主题",
+    "label": "主题",
+    "description": "界面外观。你的选择会保存在此浏览器中。",
+    "dark": "深色",
+    "light": "浅色"
+  },
+  "errorState": {
+    "generic": {
+      "title": "出了点问题",
+      "message": "请求未能完成。你可以重试或返回控制面板。"
+    },
+    "server": {
+      "title": "服务器暂时无法响应",
+      "message": "问题出在我们这边。你的资金和交易不受影响，请稍后重试。"
+    },
+    "offline": {
+      "title": "似乎没有网络连接",
+      "message": "请检查网络后重试。你的进行中交易会在服务器上继续处理。"
+    },
+    "unauthorized": {
+      "title": "你的会话已结束",
+      "message": "为了你的安全，请重新登录。登录后会回到此页面。"
+    },
+    "rateLimited": {
+      "title": "请稍慢一点",
+      "message": "短时间内请求过多。页面将在几秒后自动刷新。"
+    },
+    "notFound": {
+      "title": "找不到该记录",
+      "message": "链接可能有误，或记录已被删除。"
+    },
+    "forbidden": {
+      "title": "你无权访问此页面",
+      "message": "该记录属于其他账户。你可以在控制面板查看自己的交易。"
+    },
+    "retryIn": "{seconds} 秒后重试",
+    "actions": {
+      "signIn": "登录",
+      "retry": "重试",
+      "dashboard": "返回控制面板",
+      "home": "首页",
+      "support": "支持"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "页面未找到",
+    "title": "此页面不存在",
+    "message": "链接可能已过期或输入有误。你可以从下方继续。",
+    "toDashboard": "返回控制面板",
+    "toHome": "返回首页",
+    "toSupport": "支持"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "等待买家",
+      "ACCEPTED": "等待你确认",
+      "SELLER_CONFIRMED": "等待买家付款",
+      "PAYMENT_RECEIVED": "请发送物品",
+      "ITEM_DELIVERED": "已交付 · 保护期",
+      "COMPLETED": "已完成 · 已付款",
+      "CANCELLED_TIMEOUT": "已过期",
+      "CANCELLED_SELLER": "你已取消",
+      "CANCELLED_BUYER": "买家已取消",
+      "CANCELLED_ADMIN": "Skinora 已取消",
+      "REFUNDED": "已退款给买家",
+      "FLAGGED": "审核中",
+      "EMERGENCY_HOLD": "已冻结"
+    },
+    "buyer": {
+      "CREATED": "等待你接受",
+      "ACCEPTED": "等待卖家",
+      "SELLER_CONFIRMED": "请你付款",
+      "PAYMENT_RECEIVED": "已付款 · 卖家将发货",
+      "ITEM_DELIVERED": "已收到物品",
+      "COMPLETED": "已完成",
+      "CANCELLED_TIMEOUT": "已过期",
+      "CANCELLED_SELLER": "卖家已取消",
+      "CANCELLED_BUYER": "你已取消",
+      "CANCELLED_ADMIN": "Skinora 已取消",
+      "REFUNDED": "已退款给你",
+      "FLAGGED": "审核中",
+      "EMERGENCY_HOLD": "已冻结"
+    }
+  },
+  "supportCard": {
+    "title": "联系我们的团队",
+    "body": "支持通过电子邮件进行。你发送的每条消息都由真人阅读。",
+    "includeId": "如果与某笔交易有关，请附上交易编号（在交易页面顶部）以及 tx hash（如有）。",
+    "neverShare": "切勿与任何人分享你的 Steam 密码、Mobile Authenticator 验证码或钱包密钥；Skinora 从不索取这些信息。",
+    "disputeTitle": "交易出现问题？",
+    "disputeBody": "进行中交易的争议和取消请在交易页面操作，期限也在那里计算。",
+    "toDashboard": "前往我的交易",
+    "signIn": "登录"
   }
 }

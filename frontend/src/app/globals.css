@@ -1,1 +1,385 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+
+/*
+ * T172i — Skinora tasarım dili (04 §11).
+ *
+ * İki tema: koyu varsayılan, açık seçilebilir. Tema <html data-theme="…">
+ * özniteliğinde durur; sunucu çerezden okuyup ilk HTML'e yazar (yanıp sönme
+ * yok, satır içi betik yok — CSP'ye dokunmaz).
+ *
+ * Katmanlar:
+ *  1. Anlamsal belirteçler (--sk-*) → `bg-surface`, `text-fg`, `bg-accent` …
+ *     Yeni bileşenler YALNIZ bunları kullanır.
+ *  2. Tailwind varsayılan ölçeklerinin (gray, blue, red, …) temaya bağlanması.
+ *     Eski bileşenler (admin dahil) yeniden yazılmadan iki temada okunur kalır:
+ *     koyu temada nötr ölçek ters çevrilir (gray-900 = açık metin), `white`
+ *     yüzey rengine döner, `blue` marka vurgusu camgöbeğine bağlanır.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-bg: var(--sk-bg);
+  --color-surface: var(--sk-surface);
+  --color-surface-2: var(--sk-surface-2);
+  --color-raised: var(--sk-raised);
+  --color-line: var(--sk-line);
+  --color-line-strong: var(--sk-line-strong);
+  --color-fg: var(--sk-fg);
+  --color-fg-muted: var(--sk-fg-muted);
+  --color-fg-subtle: var(--sk-fg-subtle);
+  --color-accent: var(--sk-accent);
+  --color-accent-hover: var(--sk-accent-hover);
+  --color-accent-fg: var(--sk-accent-fg);
+  --color-accent-text: var(--sk-accent-text);
+  --color-accent-soft: var(--sk-accent-soft);
+  --color-success: var(--sk-success);
+  --color-success-soft: var(--sk-success-soft);
+  --color-success-text: var(--sk-success-text);
+  --color-warning: var(--sk-warning);
+  --color-warning-soft: var(--sk-warning-soft);
+  --color-warning-text: var(--sk-warning-text);
+  --color-danger: var(--sk-danger);
+  --color-danger-soft: var(--sk-danger-soft);
+  --color-danger-text: var(--sk-danger-text);
+  --color-danger-fg: var(--sk-danger-fg);
+  --color-info: var(--sk-info);
+  --color-info-soft: var(--sk-info-soft);
+  --color-info-text: var(--sk-info-text);
+
+  --font-sans:
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  --shadow-card: var(--sk-shadow-card);
+  --shadow-raised: var(--sk-shadow-raised);
+  --shadow-glow: 0 0 0 1px var(--sk-accent-soft), 0 8px 32px -8px var(--sk-accent-glow);
+}
+
+@theme {
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.025em;
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-rise: rise 220ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- koyu (varsayılan) */
+html:not([data-theme="light"]) {
+  color-scheme: dark;
+
+  --sk-bg: #0b0e14;
+  --sk-surface: #121722;
+  --sk-surface-2: #1a2130;
+  --sk-raised: #1d2535;
+  --sk-line: #263043;
+  --sk-line-strong: #36435b;
+  --sk-fg: #e8edf5;
+  --sk-fg-muted: #a6b1c4;
+  --sk-fg-subtle: #8591a7;
+  --sk-accent: #2dd4bf;
+  --sk-accent-hover: #5eead4;
+  --sk-accent-fg: #042f2e;
+  --sk-accent-text: #2dd4bf;
+  --sk-accent-soft: rgb(45 212 191 / 0.14);
+  --sk-accent-glow: rgb(45 212 191 / 0.35);
+  --sk-success: #4ade80;
+  --sk-success-soft: rgb(74 222 128 / 0.12);
+  --sk-success-text: #86efac;
+  --sk-warning: #fbbf24;
+  --sk-warning-soft: rgb(251 191 36 / 0.12);
+  --sk-warning-text: #fcd34d;
+  --sk-danger: #f87171;
+  --sk-danger-soft: rgb(248 113 113 / 0.12);
+  --sk-danger-text: #fca5a5;
+  --sk-danger-fg: #1f0707;
+  --sk-info: #94a3b8;
+  --sk-info-soft: rgb(148 163 184 / 0.12);
+  --sk-info-text: #cbd5e1;
+  --sk-shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --sk-shadow-raised:
+    0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --sk-hero-glow: rgb(45 212 191 / 0.16);
+
+  /* Nötr ölçek ters: 50 en koyu zemin, 900 en açık metin. */
+  --color-white: #121722;
+  --color-black: #000;
+  --color-gray-50: #0f131b;
+  --color-gray-100: #1a2130;
+  --color-gray-200: #263043;
+  --color-gray-300: #36435b;
+  --color-gray-400: #74809a;
+  --color-gray-500: #8591a7;
+  --color-gray-600: #a6b1c4;
+  --color-gray-700: #c3cbd9;
+  --color-gray-800: #dce2ec;
+  --color-gray-900: #eef2f8;
+  --color-gray-950: #f7f9fc;
+  --color-slate-50: #0f131b;
+  --color-slate-100: #1a2130;
+  --color-slate-200: #263043;
+  --color-slate-300: #36435b;
+  --color-slate-400: #74809a;
+  --color-slate-500: #8591a7;
+  --color-slate-600: #a6b1c4;
+  --color-slate-700: #c3cbd9;
+  --color-slate-800: #dce2ec;
+  --color-slate-900: #eef2f8;
+
+  /* Marka vurgusu (eski `blue-*` sınıfları) → camgöbeği. */
+  --color-blue-50: rgb(45 212 191 / 0.08);
+  --color-blue-100: rgb(45 212 191 / 0.14);
+  --color-blue-200: rgb(45 212 191 / 0.28);
+  --color-blue-300: rgb(45 212 191 / 0.45);
+  --color-blue-400: #5eead4;
+  --color-blue-500: #2dd4bf;
+  --color-blue-600: #2dd4bf;
+  --color-blue-700: #5eead4;
+  --color-blue-800: #99f6e4;
+  --color-blue-900: #ccfbf1;
+  --color-blue-950: #f0fdfa;
+
+  /* Anlam ölçekleri: açık tonlar saydam zemin, koyu tonlar açık metin. */
+  --color-red-50: rgb(248 113 113 / 0.1);
+  --color-red-100: rgb(248 113 113 / 0.16);
+  --color-red-200: rgb(248 113 113 / 0.3);
+  --color-red-300: rgb(248 113 113 / 0.45);
+  --color-red-400: #f87171;
+  --color-red-500: #f87171;
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+  --color-orange-50: rgb(251 146 60 / 0.1);
+  --color-orange-100: rgb(251 146 60 / 0.16);
+  --color-orange-200: rgb(251 146 60 / 0.3);
+  --color-orange-300: rgb(251 146 60 / 0.45);
+  --color-orange-400: #fb923c;
+  --color-orange-500: #fb923c;
+  --color-orange-600: #fb923c;
+  --color-orange-700: #fdba74;
+  --color-orange-800: #fed7aa;
+  --color-orange-900: #ffedd5;
+  --color-amber-50: rgb(251 191 36 / 0.1);
+  --color-amber-100: rgb(251 191 36 / 0.16);
+  --color-amber-200: rgb(251 191 36 / 0.3);
+  --color-amber-300: rgb(251 191 36 / 0.45);
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #fbbf24;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-yellow-50: rgb(250 204 21 / 0.1);
+  --color-yellow-100: rgb(250 204 21 / 0.16);
+  --color-yellow-200: rgb(250 204 21 / 0.3);
+  --color-yellow-300: rgb(250 204 21 / 0.45);
+  --color-yellow-400: #facc15;
+  --color-yellow-500: #facc15;
+  --color-yellow-600: #facc15;
+  --color-yellow-700: #fde047;
+  --color-yellow-800: #fef08a;
+  --color-yellow-900: #fef9c3;
+  --color-green-50: rgb(74 222 128 / 0.1);
+  --color-green-100: rgb(74 222 128 / 0.16);
+  --color-green-200: rgb(74 222 128 / 0.3);
+  --color-green-300: rgb(74 222 128 / 0.45);
+  --color-green-400: #4ade80;
+  --color-green-500: #4ade80;
+  --color-green-600: #4ade80;
+  --color-green-700: #86efac;
+  --color-green-800: #bbf7d0;
+  --color-green-900: #dcfce7;
+  --color-emerald-50: rgb(52 211 153 / 0.1);
+  --color-emerald-100: rgb(52 211 153 / 0.16);
+  --color-emerald-200: rgb(52 211 153 / 0.3);
+  --color-emerald-300: rgb(52 211 153 / 0.45);
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #34d399;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-purple-50: rgb(192 132 252 / 0.1);
+  --color-purple-100: rgb(192 132 252 / 0.16);
+  --color-purple-200: rgb(192 132 252 / 0.3);
+  --color-purple-300: rgb(192 132 252 / 0.45);
+  --color-purple-400: #c084fc;
+  --color-purple-500: #c084fc;
+  --color-purple-600: #c084fc;
+  --color-purple-700: #d8b4fe;
+  --color-purple-800: #e9d5ff;
+  --color-purple-900: #f3e8ff;
+}
+
+/* ---------------------------------------------------------------- açık */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --sk-bg: #f4f6f9;
+  --sk-surface: #ffffff;
+  --sk-surface-2: #f1f4f8;
+  --sk-raised: #ffffff;
+  --sk-line: #e2e7ef;
+  --sk-line-strong: #cbd3df;
+  --sk-fg: #0f1520;
+  --sk-fg-muted: #4a5568;
+  --sk-fg-subtle: #5f6b80;
+  /* Vurgu #0D9488; düğme zemini ve metin bağlantısı AA için bir ton koyu
+     (#0F766E üstünde beyaz 5,47:1 — #0D9488 üstünde 3,74:1 yetmez). */
+  --sk-accent: #0f766e;
+  --sk-accent-hover: #115e59;
+  --sk-accent-fg: #ffffff;
+  --sk-accent-text: #0f766e;
+  --sk-accent-soft: rgb(13 148 136 / 0.1);
+  --sk-accent-glow: rgb(13 148 136 / 0.25);
+  --sk-success: #15803d;
+  --sk-success-soft: #ecfdf3;
+  --sk-success-text: #166534;
+  --sk-warning: #b45309;
+  --sk-warning-soft: #fffbeb;
+  --sk-warning-text: #92400e;
+  --sk-danger: #dc2626;
+  --sk-danger-soft: #fef2f2;
+  --sk-danger-text: #b91c1c;
+  --sk-danger-fg: #ffffff;
+  --sk-info: #475569;
+  --sk-info-soft: #f1f5f9;
+  --sk-info-text: #334155;
+  --sk-shadow-card: 0 1px 2px rgb(15 21 32 / 0.06), 0 1px 3px rgb(15 21 32 / 0.04);
+  --sk-shadow-raised: 0 24px 48px -12px rgb(15 21 32 / 0.25);
+  --sk-hero-glow: rgb(13 148 136 / 0.12);
+
+  --color-white: #ffffff;
+  --color-blue-50: #f0fdfa;
+  --color-blue-100: #ccfbf1;
+  --color-blue-200: #99f6e4;
+  --color-blue-300: #5eead4;
+  --color-blue-400: #2dd4bf;
+  --color-blue-500: #0d9488;
+  --color-blue-600: #0f766e;
+  --color-blue-700: #115e59;
+  --color-blue-800: #134e4a;
+  --color-blue-900: #042f2e;
+  --color-blue-950: #021a19;
+}
+
+/* ---------------------------------------------------------------- taban */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background-color: var(--sk-bg);
+    color: var(--sk-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background: var(--sk-accent-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--sk-accent);
+    outline-offset: 2px;
+  }
+  /* Tailwind preflight `margin:0` tarayıcının <dialog> ortalamasını siliyor
+     (tur Orta 6 / ConfirmDialogsOpenTopLeft). Bütün modallar ortalı açılır. */
+  dialog {
+    margin: auto;
+    max-height: calc(100dvh - 2rem);
+    background: var(--sk-raised);
+    color: var(--sk-fg);
+    border: 1px solid var(--sk-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--sk-shadow-raised);
+  }
+  dialog::backdrop {
+    background: rgb(5 8 12 / 0.72);
+    backdrop-filter: blur(4px);
+  }
+  dialog[open] {
+    animation: rise 200ms ease-out;
+  }
+  input,
+  select,
+  textarea {
+    color: inherit;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--sk-fg-subtle);
+    opacity: 1;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum", "cv11";
+}
+
+@utility surface-card {
+  background-color: var(--sk-surface);
+  border: 1px solid var(--sk-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--sk-shadow-card);
+}
+
+@utility hero-glow {
+  background-image:
+    radial-gradient(60% 50% at 70% 0%, var(--sk-hero-glow), transparent 70%),
+    radial-gradient(40% 40% at 0% 30%, var(--sk-accent-soft), transparent 70%);
+}
+
+@utility grid-bg {
+  background-image:
+    linear-gradient(to right, var(--sk-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--sk-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+@keyframes flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

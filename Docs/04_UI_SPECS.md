@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.17** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: S06 izsiz item hatası, S07 hazır-onay hataları ve BuyerTradeUrlNotice (takas bağlantısı uyarısı + formu). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.18** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -16,6 +16,7 @@
 8. [Admin Ekranları](#8-admin-ekranları)
 9. [Responsive Tasarım Notları](#9-responsive-tasarım-notları)
 10. [Lokalizasyon Notları](#10-lokalizasyon-notları)
+11. [Tasarım Dili (T172i)](#11-tasarım-dili-t172i)
 
 ---
 
@@ -2005,6 +2006,79 @@ Aşağıdaki terimler tüm dillerde İngilizce kalır:
 - Trade offer
 - CS2
 - Gas fee
+
+---
+
+## 11. Tasarım Dili (T172i)
+
+Bu bölüm görsel dili tanımlar; sonraki her ön yüz işi buna uyar. Kaynak kod: `frontend/src/app/globals.css` (belirteçler), `frontend/src/components/ui/*` (temel bileşenler), `frontend/src/components/brand/Logo.tsx`. Önceki bölümlerdeki "pixel-perfect kapsam dışı" notu bilgi mimarisi için geçerlidir; görünüş bu bölümden okunur.
+
+### 11.1 Temalar
+
+| | Koyu (varsayılan) | Açık |
+|---|---|---|
+| Zemin `bg` | `#0B0E14` | `#F4F6F9` |
+| Yüzey `surface` / `surface-2` / `raised` | `#121722` / `#1A2130` / `#1D2535` | `#FFFFFF` / `#F1F4F8` / `#FFFFFF` |
+| Çizgi `line` / `line-strong` | `#263043` / `#36435B` | `#E2E7EF` / `#CBD3DF` |
+| Metin `fg` / `fg-muted` / `fg-subtle` | `#E8EDF5` / `#A6B1C4` / `#8591A7` | `#0F1520` / `#4A5568` / `#5F6B80` |
+| Vurgu `accent` (düğme zemini) | `#2DD4BF`, üstünde `#042F2E` | `#0F766E`, üstünde `#FFFFFF` |
+| Vurgu rengi (marka, odak, ikon) | `#2DD4BF` | `#0D9488` |
+
+- Tema `<html data-theme>` özniteliğindedir. Tercih `sk_theme` çerezinde (1 yıl) saklanır; kök düzen çerezi sunucuda okur ve ilk HTML'e yazar. İlk boyamada doğru tema gelir; satır içi betik yoktur, CSP'ye dokunmaz. Seçim başlıktaki düğmeden ve Ayarlar'dan yapılır.
+- Açık temada vurgu `#0D9488`'dir; ama bu rengin üstünde beyaz metin 3,74:1 kalır (AA değil). Bu yüzden düğme zemini ve metin bağlantısı bir ton koyu `#0F766E` (5,47:1).
+- Eski bileşenler yeniden yazılmadan iki temada okunur kalsın diye Tailwind ölçekleri temaya bağlanır: koyu temada `gray-*` ters çevrilir (`gray-900` açık metin), `white` yüzey rengine döner, `blue-*` vurguya, `red/amber/green/…-50..300` saydam zemine, `-600..900` açık metne gider. Yeni kod bu ölçekleri değil, anlamsal belirteçleri (`bg-surface`, `text-fg-muted`, `bg-accent` …) kullanır.
+
+### 11.2 Kontrast (ölçülen)
+
+`node frontend/scripts/contrast-check.mjs` iki temada bütün metin/zemin çiftlerini hesaplar ve AA altında hata verir. 2026-12-12 sonucu: en düşük çiftler 4,83:1 (koyu: `fg-subtle` üstü `raised`; açık: tehlike düğmesi), hepsi ≥ 4,5:1.
+
+### 11.3 Yazı ve sayılar
+
+- Yazı tipi Inter Variable (`@fontsource-variable/inter`, kendi barındırılan; Latin + Latin Ext., Türkçe dahil). Çince için sistem yedeği (PingFang SC, Microsoft YaHei, Noto Sans CJK SC).
+- Ölçek: 12 / 13 / 14 / 15 / 16 / 20 / 28 / 32–52 (kahraman). Başlıklar 600 ve hafif eksi harf aralığı, gövde 400, satır yüksekliği 1,5–1,6.
+- Tutarlar ve sayaçlar `num` yardımcı sınıfıyla `tabular-nums`. Tutar biçimi her yerde aynı: `100.00 USDT`.
+
+### 11.4 Şekil, derinlik, hareket
+
+- Köşe: kart 14 px, kontrol 10 px. Aralık 4 px ızgarası; kart içi 20–24, bölümler arası 48–80.
+- Katmanlar: zemin → yüzey (`surface-card`: 1 px çizgi + iç üst kenar ışığı) → yükseltilmiş (modal, menü, bildirim balonu: `shadow-raised`). Vurgulu kart `shadow-glow`.
+- Hareket 150–220 ms ease-out (`animate-rise`, `animate-fade-in`); düğmede basınç `scale(.98)`. `prefers-reduced-motion` açıkken bütün animasyon ve geçişler kapanır.
+
+### 11.5 Durum rozetleri — dört aile
+
+| Aile | Durumlar |
+|---|---|
+| Nötr (süren) | CREATED, ACCEPTED, SELLER_CONFIRMED, PAYMENT_RECEIVED |
+| Başarı | ITEM_DELIVERED, COMPLETED |
+| Uyarı | FLAGGED, EMERGENCY_HOLD |
+| Tehlike | CANCELLED_*, REFUNDED |
+| Vurgu | rol verildiğinde, sıra izleyicideyse ("senin hamlen") |
+
+Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'dan gelir (ör. alıcıya ITEM_DELIVERED "Eşya sende"). Admin ekranları rolsüz, tarafsız metni kullanır.
+
+### 11.6 Temel bileşenler
+
+| Bileşen | Dosya | Kural |
+|---|---|---|
+| Düğme | `ui/Button.tsx` (`buttonClasses` bağlantıya da uygulanır) | primary / secondary / outline / ghost / danger; sm 32, md 40, lg 48 px. Sayfada tek birincil eylem. |
+| Kart | `ui/Card.tsx`, `surface-card` | Başlık + açıklama + isteğe bağlı eylem (`CardHeader`). |
+| Rozet | `ui/Badge.tsx`, `common/StatusBadge.tsx` | §11.5. |
+| Modal | bütün `<dialog>`'lar | Ortalı (`margin:auto` taban kuralı), karartma + 4 px bulanık zemin, `raised` yüzey. |
+| Bildirim balonu | `common/ToastNotification.tsx` | Opak `raised` yüzey, solda anlam renginde 4 px şerit. |
+| İskelet | `common/LoadingState.tsx` + `common/SlowLoadingHint.tsx` | 3 sn'den uzun sürerse "Yükleniyor…" metni. |
+| Boş hâl | `common/EmptyState.tsx` | İkon + başlık + açıklama + isteğe bağlı tek eylem. |
+| Hata hâli | `common/ErrorState.tsx` | Tür başına ayrı metin: 500 / çevrimdışı / 401 / 429 / bulunamadı / erişim yok. Her zaman dönüş yolu (panel ya da ana sayfa + destek). 401'de dönüş adresli giriş; 429'da `Retry-After` kadar sayıp kendiliğinden yeniden dener. |
+| Eşya görseli | `ui/ItemImage.tsx` | Nadirlik ışığı (Steam `type` metninden: Covert kırmızı, Classified pembe …) + alt kenar şeridi. Görsel yoksa ya da yüklenemezse silah sınıfı silueti; kırık resim görünmez. |
+| Logo | `brand/Logo.tsx`, `app/icon.svg` | Kalkan + anahtar deliği; 16 px'te okunur. |
+| İkonlar | `lucide-react` (sabit sürüm) | Emoji ikon kullanılmaz. |
+| Tema düğmesi | `ui/ThemeToggle.tsx` | Başlıkta; Ayarlar'da da seçim. |
+
+### 11.7 Sayfa iskeleti
+
+- Başlık: anonimde logo, (açılışta) sayfa içi menü, dil, tema, "Steam ile giriş". Oturum açmışta logo, Panel, İşlemler, "Yeni işlem", bildirim, dil, tema, hesap menüsü (Profil, Ayarlar, Destek, Çıkış). Mobilde dokunma hedefleri ≥ 44 px; menü panel/işlemler bağlantılarını da taşır. "İçeriğe geç" bağlantısı ilk odak durağıdır.
+- Alt bilgi her sayfada: logo, güven cümlesi, hukuk ve destek.
+- Sekme başlığı "<Sayfa> — Skinora" (`lib/i18n/pageMetadata.ts`).
+- 404 `[locale]` düzeninde, kullanıcının dilinde, panel/ana sayfa ve destek çıkışlıdır.
 
 ---
 

@@ -51,6 +51,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-12 (**T172i — tasarım dili (v4.18):** yeni §11: koyu varsayılan + açık tema (çerezden sunucuda, yanıp sönmesiz), belirteçler, ölçülmüş AA kontrastı, dört durum rozeti ailesi ve rol bilen rozet metni, temel bileşenler (düğme, kart, rozet, ortalı modal, bildirim balonu, iskelet + 3 sn metni, boş/hata hâli, nadirlik ışıklı eşya görseli), logo, ikon kütüphanesi, sayfa iskeleti ve sekme başlıkları**)
+
 2026-12-09 (**T172g — izsiz eşya ve takas bağlantısı (v4.17):** S06 `ITEM_NOT_TRACEABLE` durumu; S07 ACCEPTED hazırlık-onay hataları; yeni `BuyerTradeUrlNotice` (uyarı + form); ITEM_DELIVERED notu 7 gün**)
 
 2026-10-23 (**T170 (v4.16):** S01 güven göstergeleri notu — "Platform çalışma süresi" ölçümü Grafana Networks panosunda (servis + bileşen erişilebilirliği, 30 gün); makine içi ölçüm olduğu için açılış sayfasına geri konmadı (öneriyle kaydedildi — ⚠). Ekran değişikliği yok.)
