@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   EmptyState,
@@ -201,37 +201,53 @@ export function Step1ItemSelection({
             aria-label={t("title")}
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
           >
-            {visible.map((item) => {
+            {visible.map((item, index) => {
               const isSelected = selectedAssetId === item.assetId;
               const listed = listedAssetIds?.has(item.assetId) ?? false;
               const disabled = !item.tradeable || listed;
+              const prev = index > 0 ? visible[index - 1] : undefined;
+              const prevDisabled =
+                prev !== undefined &&
+                (!prev.tradeable || (listedAssetIds?.has(prev.assetId) ?? false));
+              // Seçilemeyen grubun başı: seçilebilenlerden ayrı bir başlık altında.
+              const startsUnavailable = disabled && index > 0 && !prevDisabled;
               return (
-                <div
-                  key={item.assetId}
-                  title={
-                    listed
-                      ? t("listedTooltip")
-                      : !item.tradeable
-                        ? t("nonTradeableTooltip")
-                        : undefined
-                  }
-                  data-listed={listed ? "true" : undefined}
-                >
-                  <ItemCard
-                    variant="selectable"
-                    item={toCardItem(item)}
-                    selected={isSelected && !disabled}
-                    disabled={disabled}
-                    note={
-                      listed ? (
-                        <Badge tone="warning" dot>
-                          {t("listedBadge")}
-                        </Badge>
-                      ) : undefined
+                <Fragment key={item.assetId}>
+                  {startsUnavailable && (
+                    <p
+                      className="col-span-full mt-3 border-t border-line pt-4 text-xs font-medium uppercase tracking-wide text-fg-subtle"
+                      data-testid="unavailable-heading"
+                    >
+                      {t("unavailableHeading")}
+                    </p>
+                  )}
+                  <div
+                    title={
+                      listed
+                        ? t("listedTooltip")
+                        : !item.tradeable
+                          ? t("nonTradeableTooltip")
+                          : undefined
                     }
-                    onSelect={disabled ? undefined : () => onSelect(item)}
-                  />
-                </div>
+                    data-listed={listed ? "true" : undefined}
+                    className="h-full"
+                  >
+                    <ItemCard
+                      variant="selectable"
+                      item={toCardItem(item)}
+                      selected={isSelected && !disabled}
+                      disabled={disabled}
+                      note={
+                        listed ? (
+                          <Badge tone="warning" dot>
+                            {t("listedBadge")}
+                          </Badge>
+                        ) : undefined
+                      }
+                      onSelect={disabled ? undefined : () => onSelect(item)}
+                    />
+                  </div>
+                </Fragment>
               );
             })}
           </div>

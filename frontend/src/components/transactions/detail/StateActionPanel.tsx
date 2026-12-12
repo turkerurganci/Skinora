@@ -258,6 +258,7 @@ export function StateActionPanel({
               deadline={timeout.expiresAt}
               warningThresholdSeconds={computeWarningSeconds(timeout)}
               format="verbose"
+              className="shrink-0 whitespace-nowrap"
             />
           )}
         </div>

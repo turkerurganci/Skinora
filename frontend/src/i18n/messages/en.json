@@ -1447,6 +1447,7 @@
         "notFoundMessage": "Steam reports that this account has no CS2 inventory — it has never held a CS2 item. The item you want to sell must be in this account's CS2 inventory; if it is on another Steam account, sign in with that one. Retrying will not change this."
       },
       "listedBadge": "In an open listing",
+      "unavailableHeading": "Not available right now",
       "listedTooltip": "This item is already in one of your open transactions. It cannot be listed twice."
     },
     "step2": {
@@ -1579,7 +1580,7 @@
       "tronNetworkFee": "TRON network fee",
       "network": "Network",
       "acceptedNetworks": "Accepted networks",
-      "totalExcludingTronFee": "Total (excl. TRON network fee)"
+      "totalExcludingTronFee": "excl. TRON network fee"
     },
     "parties": {
       "seller": "Seller",

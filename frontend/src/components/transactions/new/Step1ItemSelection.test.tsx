@@ -121,5 +121,9 @@ describe("Step1ItemSelection — item already in an open listing (T172i Orta 14)
     expect(
       screen.getByText("1 available · 1 in open listings · 2 items in total"),
     ).toBeInTheDocument();
+    // The unavailable group starts under its own heading.
+    expect(screen.getByTestId("unavailable-heading")).toHaveTextContent(
+      en.newTransaction.step1.unavailableHeading,
+    );
   });
 });

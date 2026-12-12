@@ -60,9 +60,12 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
             {/* Before acceptance the server's total is price + commission; on
                 TRON the buyer will also pay the fee line, so say so here
                 rather than show a figure that is not what TRON costs. */}
-            {!network && accepted.includes(BlockchainNetwork.TRON)
-              ? t("totalExcludingTronFee")
-              : t("total")}
+            {t("total")}
+            {!network && accepted.includes(BlockchainNetwork.TRON) && (
+              <span className="block text-xs font-normal text-fg-muted">
+                {t("totalExcludingTronFee")}
+              </span>
+            )}
           </dt>
           <dd className="num whitespace-nowrap font-semibold text-fg">
             {formatStablecoin(detail.totalAmount, detail.stablecoin)}

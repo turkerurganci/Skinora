@@ -405,6 +405,27 @@ test('setup: seed + one transaction per state', async () => {
   const up = await api.payViaFake(ids.underpaid, { amount: (exp - 20).toFixed(6) });
   console.log('underpaid', up.status, JSON.stringify(up.body).slice(0, 200));
 
+  // T172i doğrulama tur 1 — davet ekranı (S07 açık bağlantı) görüntüsü için bir açık
+  // bağlantılı işlem; anahtar `inviteToken` (/tr/invite/{inviteToken}).
+  await p
+    .request()
+    .query(
+      `UPDATE SystemSettings SET Value='true', UpdatedAt=SYSUTCDATETIME() WHERE [Key]='open_link_enabled'`,
+    );
+  const ol = await api.createTransaction(sT, {
+    itemAssetId: assetOf(idx('spare')),
+    stablecoin: 'USDT',
+    price: '75.00',
+    paymentTimeoutHours: 1,
+    buyerIdentificationMethod: 'OPEN_LINK',
+  } as never);
+  if (ol.ok) {
+    const inviteUrl = String((api.unwrap(ol.body) as { inviteUrl?: string }).inviteUrl ?? '');
+    ids.inviteToken = inviteUrl.split('/invite/')[1] ?? '';
+  } else {
+    console.log('open link', ol.status, JSON.stringify(ol.body).slice(0, 200));
+  }
+
   writeState(ids);
   for (const k of ['timeoutAccept', 'timeoutPayment', 'timeoutDelivery']) {
     console.log(

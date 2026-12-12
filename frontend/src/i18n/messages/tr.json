@@ -1447,6 +1447,7 @@
         "notFoundMessage": "Steam bu hesapta CS2 envanteri olmadığını bildiriyor — hesap hiç CS2 eşyası edinmemiş. Satmak istediğiniz eşya bu hesabın CS2 envanterinde olmalı; başka bir Steam hesabındaysa o hesapla giriş yapın. Tekrar denemek bunu değiştirmez."
       },
       "listedBadge": "Açık ilanda",
+      "unavailableHeading": "Şu an seçilemeyenler",
       "listedTooltip": "Bu eşya zaten açık bir işleminizde. Aynı eşyayla ikinci ilan açılamaz."
     },
     "step2": {
@@ -1579,7 +1580,7 @@
       "tronNetworkFee": "TRON ağ ücreti",
       "network": "Ağ",
       "acceptedNetworks": "Kabul edilen ağlar",
-      "totalExcludingTronFee": "Toplam (TRON ağ ücreti hariç)"
+      "totalExcludingTronFee": "TRON ağ ücreti hariç"
     },
     "parties": {
       "seller": "Satıcı",

@@ -1447,6 +1447,7 @@
         "notFoundMessage": "Steam 显示此账户没有 CS2 库存——该账户从未拥有过 CS2 物品。要出售的物品必须在此账户的 CS2 库存中；如果物品在另一个 Steam 账户中，请使用该账户登录。重试不会改变这一情况。"
       },
       "listedBadge": "已在进行中的挂单",
+      "unavailableHeading": "暂不可选",
       "listedTooltip": "该物品已在你的一笔进行中交易里，不能重复挂单。"
     },
     "step2": {
@@ -1579,7 +1580,7 @@
       "tronNetworkFee": "TRON 网络费",
       "network": "网络",
       "acceptedNetworks": "接受的网络",
-      "totalExcludingTronFee": "合计（不含 TRON 网络费）"
+      "totalExcludingTronFee": "不含 TRON 网络费"
     },
     "parties": {
       "seller": "卖家",

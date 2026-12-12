@@ -1447,6 +1447,7 @@
         "notFoundMessage": "Steam indica que esta cuenta no tiene inventario de CS2: nunca ha tenido un objeto de CS2. El objeto que quieres vender debe estar en el inventario de CS2 de esta cuenta; si está en otra cuenta de Steam, inicia sesión con esa. Reintentar no cambiará esto."
       },
       "listedBadge": "En un anuncio abierto",
+      "unavailableHeading": "No disponibles por ahora",
       "listedTooltip": "Este artículo ya está en una de tus transacciones abiertas. No se puede anunciar dos veces."
     },
     "step2": {
@@ -1579,7 +1580,7 @@
       "tronNetworkFee": "Tarifa de red TRON",
       "network": "Red",
       "acceptedNetworks": "Redes aceptadas",
-      "totalExcludingTronFee": "Total (sin tarifa de red TRON)"
+      "totalExcludingTronFee": "sin tarifa de red TRON"
     },
     "parties": {
       "seller": "Vendedor",

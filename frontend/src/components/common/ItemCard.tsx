@@ -105,7 +105,7 @@ export function ItemCard({
         aria-disabled={disabled || undefined}
         disabled={disabled}
         className={cn(
-          "group relative flex w-full flex-col items-start gap-2.5 rounded-[var(--radius-card)] border bg-surface p-3 text-left transition-[border-color,background-color,transform] duration-150",
+          "group relative flex h-full w-full flex-col items-start gap-2.5 rounded-[var(--radius-card)] border bg-surface p-3 text-left transition-[border-color,background-color,transform] duration-150",
           selected
             ? "border-accent ring-2 ring-accent/30"
             : "border-line hover:border-line-strong hover:bg-raised",

@@ -22,7 +22,7 @@
     <value>Alıcı işlemi kabul etti</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} işlemini kabul etti.</value>
+    <value>{BuyerName} işleminizi kabul etti.</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>Satıcı hazır — ödeme bekleniyor</value>

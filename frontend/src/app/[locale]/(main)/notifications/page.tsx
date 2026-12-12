@@ -8,6 +8,7 @@ import { Bell } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useNotificationList } from "@/lib/hooks/useNotificationList";
+import { useUnreadCount } from "@/lib/hooks/useUnreadCount";
 import { EmptyState, ErrorState, Pagination, Skeleton, SignInRequired } from "@/components/common";
 import { MarkAllReadButton, NotificationList } from "@/components/notifications";
 
@@ -49,6 +50,8 @@ export default function NotificationsPage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentPage = parsePage(searchParams.get("page"));
   const list = useNotificationList({ page: currentPage, pageSize: PAGE_SIZE }, isAuthenticated);
+  // Zil rozetiyle aynı sayı: yalnız bu sayfadaki değil, bütün okunmamış bildirimler.
+  const unreadTotal = useUnreadCount(isAuthenticated);
 
   function handlePageChange(nextPage: number) {
     const params = new URLSearchParams(searchParams.toString());
@@ -102,7 +105,8 @@ export default function NotificationsPage() {
   const { items, totalCount } = list.data;
   const totalPages = pageCountOf(list.data);
   const unreadOnPage = items.filter((item) => !item.isRead).length;
-  const hasUnread = unreadOnPage > 0;
+  const unreadCount = Math.max(unreadTotal.data?.unreadCount ?? 0, unreadOnPage);
+  const hasUnread = unreadCount > 0;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
@@ -112,7 +116,7 @@ export default function NotificationsPage() {
             {t("title")}
           </h1>
           <p className="mt-1 text-sm text-fg-muted">
-            {hasUnread ? t("subtitleUnread", { count: unreadOnPage }) : t("subtitle")}
+            {hasUnread ? t("subtitleUnread", { count: unreadCount }) : t("subtitle")}
           </p>
         </div>
         <MarkAllReadButton enabled={hasUnread} />
