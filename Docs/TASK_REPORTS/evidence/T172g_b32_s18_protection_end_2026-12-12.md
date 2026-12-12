@@ -3,7 +3,7 @@
 **Plan:** `f9-handoff/T172g_OLCUM_10_PLANI.md` (7 madde).
 
 **Yöntem:**
-- Okuyan: deneme yayınındaki Steam servisi (`skinora-trial-skinora-steam-sidecar-1`), platform hesabı C (`trisstan1`).
+- Okuyan: deneme yayınındaki Steam servisi (`skinora-trial-skinora-steam-sidecar-1`), platform hesabı C.
 - Uç: `GET /api/partner-inventory/76561199053273410?token=<A'nın takas belirteci>`. Servis bağlam 16 ve 2'yi okur.
 - Okunan: A = `76561199053273410` (partner 1093007682). C ile A arkadaş değil.
 - Okuyucu betik `f9-handoff/olcum10/poller.sh`. Başlangıç 2026-12-11T20:38:39Z, sıklık 15 dk. Bağlam 2'de eşya görülünce 2 saat boyunca 5 dk.
