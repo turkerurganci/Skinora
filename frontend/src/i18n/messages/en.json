@@ -21,10 +21,10 @@
     "hero": {
       "title": "Buy and sell CS2 items without getting scammed.",
       "subtitle": "The buyer's payment waits in Skinora escrow. The seller sends the item directly to the buyer on Steam; once delivery is verified, the payment goes to the seller. Neither side has to trust the other.",
-      "cta": "Sign in with Steam",
+      "cta": "Sign In with Steam",
       "ctaDisabledHint": "The platform is under maintenance. Please try again later.",
       "eyebrow": "CS2 items · USDT · Escrowed payment",
-      "secondaryCta": "How it works",
+      "secondaryCta": "How It Works",
       "points": {
         "password": "Your Steam password never reaches us",
         "direct": "The item goes straight to the buyer; Skinora never holds it",
@@ -134,7 +134,7 @@
     "slowLoading": "Loading… The connection may be slow, the page will appear shortly."
   },
   "auth": {
-    "loginWithSteam": "Sign in with Steam",
+    "loginWithSteam": "Sign In with Steam",
     "authenticating": "Authenticating...",
     "login": {
       "title": "Sign in to Skinora",
@@ -150,7 +150,7 @@
       "loading": "Completing sign-in...",
       "redirecting": "Sign-in successful. Redirecting...",
       "preparing": "Preparing your account...",
-      "backToHome": "Back to home",
+      "backToHome": "Back to Home",
       "error": {
         "auth_failed": {
           "title": "Sign-in failed",
@@ -210,9 +210,9 @@
       "step3": "Open Steam Guard and follow the Mobile Authenticator setup.",
       "step4": "Wait at least 7 days before initiating a trade (Steam hold period).",
       "steamMobileLink": "Get the Steam mobile app",
-      "recheck": "Check again",
+      "recheck": "Check Again",
       "rechecking": "Checking...",
-      "goToDashboard": "Continue to dashboard",
+      "goToDashboard": "Continue to Dashboard",
       "dashboardNote": "You can browse Skinora, but cannot start a transaction until your authenticator is active.",
       "backToHome": "Back to home",
       "stillInactive": "Authenticator still not detected. If you just enabled it, wait a moment and check again."
@@ -221,27 +221,27 @@
       "title": "Access restricted",
       "description": "Access to Skinora is restricted from your region.",
       "info": "The platform is not available in certain jurisdictions due to legal and compliance requirements. Specific countries are not listed.",
-      "support": "Contact support"
+      "support": "Contact Support"
     },
     "ageGate": {
       "title": "Age requirement not met",
       "description": "You must be at least 18 years old to use Skinora.",
-      "accountAgeTitle": "Your Steam Account Is Too New",
+      "accountAgeTitle": "Your Steam account is too new",
       "accountAgeDescription": "Skinora requires your Steam account to be at least {required} days old. Yours is {days} days old — try again in {remaining} days.",
-      "backToHome": "Back to home"
+      "backToHome": "Back to Home"
     },
     "sanctions": {
       "title": "Action blocked",
       "description": "Your account is restricted by Skinora's compliance policy.",
       "info": "Any active transactions have been placed on emergency hold and an administrator will review your case.",
-      "support": "Contact support"
+      "support": "Contact Support"
     },
     "suspended": {
       "title": "Account suspended",
       "description": "Your account has been suspended by Skinora. You cannot start new transactions or accept existing ones.",
       "activeTransactionsNote": "Some active transactions may continue automatically. Steps that require your action may not advance and may time out. You can still view their details (read-only).",
-      "goToDashboard": "View dashboard",
-      "support": "Contact support"
+      "goToDashboard": "View Dashboard",
+      "support": "Contact Support"
     }
   },
   "nav": {
@@ -253,15 +253,15 @@
     "notifications": "Notifications",
     "settings": "Settings",
     "support": "Support",
-    "signOut": "Sign out",
+    "signOut": "Sign Out",
     "unread": "unread",
     "adminFallback": "Admin",
     "skipToContent": "Skip to content",
-    "signIn": "Sign in with Steam",
+    "signIn": "Sign In with Steam",
     "howItWorks": "How it works",
     "fees": "Fees",
     "security": "Security",
-    "newTransaction": "New trade",
+    "newTransaction": "New Trade",
     "accountMenu": "Account menu"
   },
   "adminNav": {
@@ -1100,18 +1100,18 @@
   },
   "status": {
     "CREATED": "Created",
-    "ACCEPTED": "Awaiting Seller Confirmation",
-    "SELLER_CONFIRMED": "Awaiting Payment",
-    "PAYMENT_RECEIVED": "Awaiting Delivery",
-    "ITEM_DELIVERED": "Delivered — Payout Pending",
+    "ACCEPTED": "Awaiting seller confirmation",
+    "SELLER_CONFIRMED": "Awaiting payment",
+    "PAYMENT_RECEIVED": "Awaiting delivery",
+    "ITEM_DELIVERED": "Delivered — payout pending",
     "COMPLETED": "Completed",
-    "CANCELLED_TIMEOUT": "Timed Out",
-    "CANCELLED_SELLER": "Seller Cancelled",
-    "CANCELLED_BUYER": "Buyer Cancelled",
-    "CANCELLED_ADMIN": "Admin Cancelled",
+    "CANCELLED_TIMEOUT": "Timed out",
+    "CANCELLED_SELLER": "Seller cancelled",
+    "CANCELLED_BUYER": "Buyer cancelled",
+    "CANCELLED_ADMIN": "Cancelled by Skinora",
     "REFUNDED": "Refunded",
-    "FLAGGED": "Under Review",
-    "EMERGENCY_HOLD": "On Hold"
+    "FLAGGED": "Under review",
+    "EMERGENCY_HOLD": "On hold"
   },
   "countdown": {
     "frozen": "Frozen",
@@ -1143,8 +1143,8 @@
     "step": {
       "CREATED": "Created",
       "ACCEPTED": "Accepted",
-      "SELLER_CONFIRMED": "Seller Ready",
-      "PAYMENT_RECEIVED": "Payment Received",
+      "SELLER_CONFIRMED": "Seller ready",
+      "PAYMENT_RECEIVED": "Payment received",
       "ITEM_DELIVERED": "Delivered",
       "COMPLETED": "Completed"
     }
@@ -1163,7 +1163,7 @@
     }
   },
   "disputeForm": {
-    "title": "File a Dispute",
+    "title": "File a dispute",
     "stepLabel": {
       "type": "1/3 — Type selection",
       "checking": "2/3 — Auto-check",
@@ -1202,7 +1202,7 @@
         "title": "Open dispute"
       }
     },
-    "submitTxHash": "Submit TX hash",
+    "submitTxHash": "Submit TX Hash",
     "submitTxHashConfirm": "Verify",
     "txHashLabel": "Transaction hash",
     "txHashPlaceholder": "Paste TRC-20 transaction hash...",
@@ -1271,7 +1271,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "newTransaction": "New trade",
+    "newTransaction": "New Trade",
     "tabs": {
       "ariaLabel": "Transaction list tabs",
       "active": "Active",
@@ -1302,7 +1302,7 @@
       "active": {
         "title": "No open trades",
         "description": "Pick an item from your inventory and open your first listing in a few minutes.",
-        "cta": "Start your first trade"
+        "cta": "Start Your First Trade"
       },
       "completed": {
         "title": "No completed transactions",
@@ -1323,7 +1323,7 @@
     "authRequired": {
       "title": "Sign-in required",
       "description": "Sign in with Steam to view your dashboard.",
-      "cta": "Sign in with Steam"
+      "cta": "Sign In with Steam"
     },
     "greeting": "Hi, {name}",
     "subtitle": "Your trades, whose turn it is and the time left.",
@@ -1347,7 +1347,7 @@
     "authRequired": {
       "title": "Sign-in required",
       "description": "Sign in with Steam to start a new transaction.",
-      "cta": "Sign in with Steam"
+      "cta": "Sign In with Steam"
     },
     "loadError": {
       "title": "Could not load the form",
@@ -1412,7 +1412,7 @@
       "walletMissing": {
         "title": "No payout address on your profile",
         "description": "Listings pay out to the address saved on your profile. Add one in your profile, then come back — for security the address becomes usable 24 hours after you save it.",
-        "cta": "Go to profile"
+        "cta": "Go to Profile"
       },
       "noOpenNetwork": {
         "title": "No network is open for new transactions",
@@ -1519,7 +1519,7 @@
         "networks": "Networks"
       },
       "back": "Back",
-      "submit": "Start transaction",
+      "submit": "Start Transaction",
       "submitting": "Starting...",
       "errors": {
         "generic": "Could not start the transaction. Please try again.",
@@ -1729,8 +1729,8 @@
         "ESCALATED": "Escalated to admin",
         "CLOSED": "Closed"
       },
-      "submitTxHash": "Submit TX hash",
-      "escalate": "Escalate to admin"
+      "submitTxHash": "Submit TX Hash",
+      "escalate": "Escalate to Admin"
     },
     "invite": {
       "shareLinkLabel": "Share this link with the buyer",
@@ -1794,13 +1794,13 @@
       "addressHintNoNetwork": "Choose the payment network first; the refund address must belong to that network.",
       "consequence": "Once you accept, the seller confirms they are ready, then the payment screen opens: you send {amount} on {network}. Your payment stays in escrow until the item is delivered to you.",
       "consequenceNoNetwork": "Once you accept, the seller confirms they are ready, then the payment screen opens. Your payment stays in escrow until the item is delivered to you.",
-      "submitAction": "Accept and continue"
+      "submitAction": "Accept and Continue"
     },
     "actions": {
       "countdownLabel": "Remaining",
       "frozenInfo": "Actions are disabled while this transaction is under review.",
-      "cancel": "Cancel transaction",
-      "dispute": "Open a dispute",
+      "cancel": "Cancel Transaction",
+      "dispute": "Open a Dispute",
       "suspendedReadOnly": "Your account is suspended. You can view this transaction but cannot take actions.",
       "completed": {
         "seller": "Transaction completed. Your payout has been sent.",
@@ -1808,7 +1808,7 @@
       },
       "public": {
         "acceptHint": "Sign in to accept this transaction.",
-        "loginCta": "Sign in and accept"
+        "loginCta": "Sign In and Accept"
       },
       "created": {
         "seller": "Waiting for the buyer to accept this transaction.",
@@ -1819,7 +1819,7 @@
       "accepted": {
         "seller": {
           "title": "The buyer accepted. Are you ready to send the item?",
-          "cta": "I'm ready to send",
+          "cta": "I'm Ready to Send",
           "submitting": "Checking…",
           "itemGoneHint": "You can cancel the transaction, or try again once the item is tradeable.",
           "suspendedHint": "Your account is suspended, so you can't confirm right now.",
@@ -1847,7 +1847,7 @@
       "paymentReceived": {
         "seller": {
           "title": "Payment is in escrow — send the item now.",
-          "cta": "Send the trade offer on Steam",
+          "cta": "Send the Trade Offer on Steam",
           "itemReminderLabel": "Item to send",
           "warning": "Send only the item in this transaction. If you send a different item, the delivery cannot be verified.",
           "missingLink": "The buyer's Steam trade URL is missing, so we cannot open the trade for you. Please contact support.",
@@ -1855,14 +1855,14 @@
         },
         "buyer": {
           "title": "Your payment is in escrow. The seller will send the item on Steam.",
-          "cta": "I received it",
+          "cta": "I Received It",
           "submitting": "Confirming…",
           "cannotCancel": "You cannot cancel — the payment has already been sent.",
           "confirmModal": {
             "title": "Confirm delivery",
             "body": "Do you confirm you received the item? Once you confirm, the payment is released to the seller. This cannot be undone.",
-            "confirm": "Yes, I received it",
-            "dismiss": "Not yet"
+            "confirm": "Yes, I Received It",
+            "dismiss": "Not Yet"
           },
           "errors": {
             "INVALID_STATE_TRANSITION": "This transaction is no longer waiting for your confirmation.",
@@ -1874,7 +1874,7 @@
             "from": "It must come from the seller {seller}.",
             "contents": "The item you receive must be {item}.",
             "nothingAsked": "It must not ask you for any item in return.",
-            "decline": "If any of these does not match, do not accept the offer; report it with \"Open a dispute\" below. Skinora never asks you for anything on Steam."
+            "decline": "If any of these does not match, do not accept the offer; report it with \"Open a Dispute\" below. Skinora never asks you for anything on Steam."
           },
           "ctaHint": "Press only once the item shows in your Steam inventory; confirming releases the payment to the seller and cannot be undone."
         }
@@ -1894,7 +1894,7 @@
       },
       "inventoryHidden": {
         "seller": "The buyer's inventory is private, so we will not be able to verify the delivery automatically — the buyer will have to confirm they received it.",
-        "buyer": "Your Steam inventory is private, so we cannot verify the delivery automatically. When the item arrives, press “I received it” — otherwise the transaction will expire."
+        "buyer": "Your Steam inventory is private, so we cannot verify the delivery automatically. When the item arrives, press “I Received It” — otherwise the transaction will expire."
       },
       "buyerTradeUrlInvalid": {
         "title": "Your Steam trade link no longer works",
@@ -1902,7 +1902,7 @@
         "label": "New Steam trade link",
         "whereToFind": "You can find it under \"Third-Party Sites\" in your Steam privacy settings:",
         "whereToFindLink": "Open Steam trade settings",
-        "save": "Save trade link",
+        "save": "Save Trade Link",
         "saving": "Saving...",
         "errors": {
           "INVALID_TRADE_URL": "This is not a valid Steam trade link of your own account. Copy it again from Steam.",
@@ -1976,11 +1976,11 @@
       "sellerNote": "As a seller, payment for your transactions is sent to this address.",
       "refundTitle": "Buyer refund address",
       "refundNote": "As a buyer, refunds are sent to this address. You cannot accept transactions without a refund address.",
-      "showFull": "Show full address",
+      "showFull": "Show Full Address",
       "hideFull": "Mask",
       "notSet": "No address has been set yet.",
-      "changeButton": "Change address",
-      "addButton": "Add address",
+      "changeButton": "Change Address",
+      "addButton": "Add Address",
       "redirecting": "Redirecting to Steam…",
       "cancel": "Cancel",
       "activeTransactionsNotice": "{count} active transaction(s) will continue using the previous address.",
@@ -2042,7 +2042,7 @@
       }
     },
     "notifications": {
-      "title": "Notification Preferences",
+      "title": "Notification preferences",
       "channels": {
         "platform": {
           "label": "In-app",
@@ -2102,14 +2102,14 @@
       }
     },
     "steamTradeUrl": {
-      "title": "Steam Trade URL",
+      "title": "Steam trade URL",
       "description": "Save your Steam trade URL to start transactions. Saving it also verifies your Steam Mobile Authenticator status.",
       "statusActive": "Mobile Authenticator active",
       "statusInactive": "Mobile Authenticator not verified",
       "label": "Trade URL",
       "whereToFind": "You can find it under \"Third-Party Sites\" in your Steam privacy settings:",
       "whereToFindLink": "Open Steam trade settings",
-      "save": "Save and verify",
+      "save": "Save and Verify",
       "saving": "Verifying…",
       "resultActive": "Your trade URL was saved and the Mobile Authenticator was verified as active. You can now start transactions.",
       "resultInactive": "Your trade link was saved. Steam reports a trade hold on this account, and that has two possible causes: the Mobile Authenticator is not enabled, or it has been enabled for less than 7 days. Steam reports both cases identically, so we cannot tell them apart. If it is already enabled, save this form again once those 7 days have passed.",
@@ -2119,7 +2119,7 @@
       "resultError": "Could not save the trade URL. Please try again."
     },
     "linkedAccounts": {
-      "title": "Linked Accounts",
+      "title": "Linked accounts",
       "connect": "Connect",
       "connecting": "Connecting…",
       "disconnect": "Disconnect",
@@ -2142,7 +2142,7 @@
           "copy": "Copy",
           "copied": "Copied",
           "expiresIn": "Code valid for {seconds} seconds.",
-          "openBot": "Open the bot in Telegram",
+          "openBot": "Open the Bot in Telegram",
           "stillNotConnected": "No connection yet. Make sure you tapped \"Start\" in the bot or sent the message, then try again.",
           "dismiss": "Close",
           "check": "Check",
@@ -2172,24 +2172,24 @@
       }
     },
     "language": {
-      "title": "Language Preference",
+      "title": "Language preference",
       "description": "Choose the interface language. Changes apply immediately.",
       "error": "Language preference could not be saved. Please try again."
     },
     "accountManagement": {
-      "title": "Account Management",
+      "title": "Account management",
       "description": "You can temporarily deactivate your account or permanently delete it.",
       "dismiss": "Cancel",
       "submitting": "Processing…",
       "deactivate": {
         "button": "Deactivate Account",
-        "modalTitle": "Deactivate Account",
+        "modalTitle": "Deactivate account",
         "modalDescription": "Your account will be deactivated. You can reactivate it by signing in again.",
         "confirmButton": "Deactivate"
       },
       "delete": {
         "button": "Delete Account",
-        "modalTitle": "Delete Account",
+        "modalTitle": "Delete account",
         "modalWarning": "This action cannot be undone. All your personal data will be deleted. Your transaction history will be kept anonymously.",
         "confirmLabel": "Type \"{phrase}\" to confirm.",
         "confirmButton": "Delete Account"
@@ -2213,7 +2213,7 @@
   "notificationsInbox": {
     "title": "Notifications",
     "markAllRead": {
-      "label": "Mark all as read",
+      "label": "Mark All as Read",
       "pending": "Marking…"
     },
     "row": {
@@ -2785,9 +2785,9 @@
     },
     "retryIn": "Retrying in {seconds}s",
     "actions": {
-      "signIn": "Sign in",
+      "signIn": "Sign In",
       "retry": "Try again",
-      "dashboard": "Back to dashboard",
+      "dashboard": "Back to Dashboard",
       "home": "Home",
       "support": "Support"
     }
@@ -2796,8 +2796,8 @@
     "metaTitle": "Page not found",
     "title": "This page doesn't exist",
     "message": "The link may be outdated or mistyped. You can continue below.",
-    "toDashboard": "Back to dashboard",
-    "toHome": "Back to home",
+    "toDashboard": "Back to Dashboard",
+    "toHome": "Back to Home",
     "toSupport": "Support"
   },
   "statusRole": {
@@ -2839,7 +2839,7 @@
     "neverShare": "Never share your Steam password, Mobile Authenticator code or wallet key with anyone; Skinora never asks for them.",
     "disputeTitle": "Problem with a trade?",
     "disputeBody": "Disputes and cancellations on an open trade are done from the trade page, where the deadlines run.",
-    "toDashboard": "Go to my trades",
-    "signIn": "Sign in"
+    "toDashboard": "Go to My Trades",
+    "signIn": "Sign In"
   }
 }

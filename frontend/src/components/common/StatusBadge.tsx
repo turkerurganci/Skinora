@@ -34,7 +34,7 @@ export function StatusBadge({ status, role, expired, className, testId }: Status
   const tRole = useTranslations("statusRole");
   const lapsed = Boolean(expired) && !isTerminal(status) && status !== "EMERGENCY_HOLD";
   const yourTurn = !lapsed && isViewerTurn(status, role);
-  // Süresi dolmuşta rol metni ("Eşyayı gönder") eylem gibi okunur; tarafsız aşama adı kalır.
+  // Süresi dolmuşta rol metni ("Eşyayı gönderin") eylem gibi okunur; tarafsız aşama adı kalır.
   const label = lapsed || !role ? t(status) : tRole(`${role}.${status}`);
   return (
     <Badge

@@ -221,7 +221,7 @@ describe("PAYMENT_RECEIVED row", () => {
   it("warns the seller inside the cancel modal that cancelling refunds the buyer (02 §7)", async () => {
     renderPanel(paymentReceived("seller"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Transaction" }));
 
     expect(
       await screen.findByText(
@@ -261,7 +261,7 @@ describe("PAYMENT_RECEIVED row", () => {
   it("states WHY the buyer cannot cancel instead of leaving a bare grey button", () => {
     renderPanel(paymentReceived("buyer"));
 
-    expect(screen.getByRole("button", { name: "Cancel transaction" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel Transaction" })).toBeDisabled();
     expect(screen.getByTestId("cancel-disabled-reason")).toHaveTextContent(
       "You cannot cancel — the payment has already been sent.",
     );
@@ -306,7 +306,7 @@ describe("hidden-inventory notice", () => {
     );
     // The buyer is the one who then has to press the button, so their copy has
     // to say so (03 §3.5 note).
-    expect(screen.getByTestId("inventory-hidden-buyer")).toHaveTextContent(/I received it/);
+    expect(screen.getByTestId("inventory-hidden-buyer")).toHaveTextContent(/I Received It/);
   });
 
   it("stays silent when the baseline was taken", () => {
@@ -449,7 +449,7 @@ describe("unchanged rows", () => {
         availableActions: { canAccept: false, requiresLogin: true },
       }),
     );
-    expect(screen.getByRole("link", { name: "Sign in and accept" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Sign In and Accept" })).toBeVisible();
     cleanup();
 
     const { container } = renderPanel(

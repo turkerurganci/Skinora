@@ -34,7 +34,7 @@ export interface TransactionRowProps {
 
 /**
  * C-list satırı (04 §7.1 + T172i). Eşya adı başlık, kimlik ikincil (Düşük 16);
- * rol rozeti ("Satıyorsun / Alıyorsun") ve rol bilen durum (Orta 11/12);
+ * rol rozeti ("Satıcısınız / Alıcısınız") ve rol bilen durum (Orta 11/12);
  * sıra kullanıcıdaysa vurgu şeridi. Görsel yoksa siluet (Orta 25).
  */
 export function TransactionRow({ item, readOnly, className }: TransactionRowProps) {

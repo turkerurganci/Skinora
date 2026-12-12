@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils/cn";
  * - success: tamamlandı
  * - warning: dikkat, kullanıcı ya da sistem bekleniyor
  * - danger: iptal, iade, donma
- * - accent: marka, rol ("Satıyorsun")
+ * - accent: marka, rol ("Satıcısınız")
  */
 export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "accent";
 
