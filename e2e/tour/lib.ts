@@ -64,7 +64,7 @@ export async function loggedInContext(
     hasTouch: viewport.width < 500,
   });
   if (u) {
-    const t = tokenFor(u);
+    const t = tokenFor(u, u === users.admin ? 'super_admin' : 'user');
     await ctx.addInitScript((tok) => window.localStorage.setItem('access_token', tok), t);
   }
   return ctx;
