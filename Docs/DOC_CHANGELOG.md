@@ -294,7 +294,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2026-12-12 (**T172j — alarmlar Türkçe (⚠ PARA):** §P.4'e iki paragraf: Türkçe metinler (konu/başlık "KRİTİK ALARM", "UYARI", "PARA ALARMI", "ÇÖZÜLDÜ") ve "Değerlendirme hatası para alarmı değildir" (KeepLast, izleme kuralı, Grafana'nın kendi hata alarmları uyarı kanalında; WAL). §P.6 satır 4'ün beklenen Telegram metni Türkçeye çekildi.)
+2026-12-12 (**T172j — alarmlar Türkçe (⚠ PARA):** §P.4'e iki paragraf: Türkçe metinler (konu/başlık "KRİTİK ALARM", "UYARI", "PARA ALARMI", "ÇÖZÜLDÜ") ve "Değerlendirme hatası para alarmı değildir" (KeepLast, izleme kuralı, Grafana'nın kendi hata alarmları uyarı kanalında; WAL). §P.6 satır 4'ün beklenen Telegram metni Türkçeye çekildi; §F madde 5'te kota kuralının yeni adı.)
 
 2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
 
