@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2026-12-12 (**T172g — kriter (10) ölçümü (not, kural değişmedi):** §4.5 "Bilinen sonuçları" satırına gözlem eklendi: 2026-12-12 ölçümünde koruma takas + 7 gün + < 1 sa'te kalktı, gün sınırına yuvarlama gözlenmedi.)
+
 2026-12-09 (**T172g — teslim ve mutabakat eşya iziyle (v4.23, ⚠ PARA):** §4.5 mutabakat süresi 7 gün; §4.5.1 iz kuralları (iki görüş en az 60 dk, 15 dk okuma, inceleme nedenleri); §9.2 iz yolu ile sayım yolu, izsiz eşya `ITEM_NOT_TRACEABLE`, alıcı teklif listesi tabanı, `DELIVERY_BUYER_UNREADABLE`; §10.2 varsayılan 7**)
 
 2026-10-23 (**T169a kapanışı (v4.22, ⚠ PARA):** §4.7 "Depozitten iade günlük tavanı" satırına proje sahibi kararı 2026-10-23 (modal): admin onayı tavanı aşma izni SAYILMAZ, ayrı serbest bırakma AD42 kalır. §4.7 "Platform maliyeti": kesinti iade kuyruğa alınırken hesaplanır ve sabitlenir, onay / tavan beklemesinde yeniden hesaplanmaz, fark iki yönde platformda (doğrulama S4-5, öneriyle kaydedildi — ⚠ PARA).)
@@ -236,6 +238,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-12 (**T172g — kriter (10) ölçümü (not, kural değişmedi):** T172g (6) mutabakat maddesine gözlem eklendi: 2026-12-12 ölçümünde koruma takas + 7 gün + < 1 sa'te kalktı, gün sınırına yuvarlama gözlenmedi.)
 
 2026-12-12 (**T172i — yeni görev (`plan/11_F9.md` v1.38; K1/K2 ⚠ PARA):** "T172i: Arayüz elden geçirme — admin dışı bütün sayfalar". Kaynak 2026-12-11/12 görsel arayüz turu (gerçek backend + LocalDB + sahte sidecar, 297 görüntü): 3 Kritik (satıcı kendi işlemini kabul edebiliyor; eksik/yanlış ödeme ve iadesi ekranda hiç görünmüyor — `paymentEvents` hep boş; USDT'nin önceden hazır olması gerektiği ancak kabul ekranında söyleniyor), 27 Orta, 18 Düşük, ortalama estetik puan 3,4/10. Proje sahibi kararları 2026-12-12: tek görev, kullanıcı gözüyle ve "görsel olarak beğendim mi?" ölçütüyle, cesur yenileme, koyu tema varsayılan + açık seçenek, vurgu camgöbeği. T173'ten önce.)
 

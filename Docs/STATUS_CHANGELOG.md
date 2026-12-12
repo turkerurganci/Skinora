@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-12 — T172i ⬚ yeni görev (arayüz elden geçirme, admin dışı bütün sayfalar; görsel tur 3 Kritik / 27 Orta / 18 Düşük, estetik 3,4/10; K1/K2 ⚠ PARA; T173'ten önce).
+
 **Önceki güncelleme:** 2026-12-09 — T172h ✓ (doğrulama tur 3 PASS, HEAD `e204cb50`; tur 2 ve 3 yalnız Düşük; (6) deneme yayınında gerçek okuma READ, iz `v1:d30:p2:w3e0e0211:s666`; bayat takas belirteci 200 alır, ölçüldü; PR #395; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-09 — T172h ⏳ doğrulamada (doğrulama tur 2 PASS, Düşükler kapatıldı; (6) gerçek okuma READ, iz `v1:d30:p2:w3e0e0211:s666`; PR #395; ⚠ PARA).
