@@ -2,6 +2,7 @@
   "invitePage": {
     "title": "您受邀参与一笔交易",
     "subtitle": "请查看下方的物品和价格，然后使用 Steam 登录以接受。第一个接受的人将成为买家。",
+    "subtitleSignedIn": "请查看物品和价格，然后通过下方表单接受。第一个接受的人将成为买家。",
     "errors": {
       "notFound": {
         "title": "未找到邀请",
@@ -1426,6 +1427,7 @@
     "step1": {
       "title": "选择您要出售的物品",
       "counts": "{tradeable} 件可交易 / 共 {total} 件物品",
+      "countsWithListed": "{selectable} 件可选 · {listed} 件在进行中的交易里 · 共 {total} 件物品",
       "searchPlaceholder": "搜索物品...",
       "nonTradeableTooltip": "不可交易",
       "empty": {
@@ -1925,6 +1927,12 @@
       "disputeDisabled": {
         "active": "此交易已有一个进行中的争议；请在争议框中继续处理。"
       },
+      "countdownForYou": {
+        "accept": "您接受的剩余时间",
+        "seller_confirm": "您确认就绪的剩余时间",
+        "payment": "付款剩余时间",
+        "delivery": "您发送物品的剩余时间"
+      },
       "countdownFor": {
         "accept": "买家接受的剩余时间",
         "seller_confirm": "卖家确认就绪的剩余时间",
@@ -2018,6 +2026,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "您的付款进入托管，而不是付给此人",
+      "body": "在 Skinora，买家从不直接向卖家付款。付款会一直托管，直到物品交付给买家并经过验证；如果未交付，款项不会发送给卖家。评分只根据在 Skinora 完成的交易计算，因此新用户的评分为空。",
+      "link": "运作方式"
+    },
     "errors": {
       "notFound": {
         "title": "用户未找到",

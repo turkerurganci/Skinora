@@ -44,7 +44,7 @@ export function ReputationCard({
         {variant === "public" && <p className="text-xs text-fg-subtle">{t("publicHint")}</p>}
       </div>
       <dl
-        className={`grid grid-cols-2 gap-3 ${variant === "own" ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+        className={`grid gap-2 sm:gap-3 ${variant === "own" ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3"}`}
       >
         <ReputationStat
           icon={<Star className="h-4 w-4" aria-hidden="true" />}
@@ -84,12 +84,14 @@ export function ReputationCard({
 
 function ReputationStat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 p-4">
-      <dt className="flex items-center gap-1.5 text-xs font-medium text-fg-subtle">
-        <span className="text-accent-text">{icon}</span>
+    <div className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 p-3 sm:p-4">
+      <dt className="flex items-start gap-1.5 text-xs font-medium leading-snug text-fg-subtle">
+        <span className="mt-px flex-none text-accent-text">{icon}</span>
         {label}
       </dt>
-      <dd className="num text-2xl font-semibold tracking-tight text-fg">{value}</dd>
+      <dd className="num mt-auto text-xl font-semibold tracking-tight text-fg sm:text-2xl">
+        {value}
+      </dd>
     </div>
   );
 }

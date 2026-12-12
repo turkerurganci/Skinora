@@ -77,18 +77,19 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
     return (
       <ErrorState
         className="my-12"
+        kind="notFound"
         title={t("errors.notFound.title")}
         message={t("errors.notFound.message")}
       />
     );
   }
 
+  // T172i S3-2 — 500 / çevrimdışı / 401 / 429 ayrı metin: tür hatadan çıkar.
   if (invite.isError || !data) {
     return (
       <ErrorState
         className="my-12"
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
+        error={invite.error ?? undefined}
         onRetry={() => invite.refetch()}
       />
     );
@@ -134,11 +135,14 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
         </span>
         <div className="relative">
           <p className="text-lg font-semibold text-fg">{t("title")}</p>
-          <p className="mt-1 text-sm text-fg-muted">{t("subtitle")}</p>
+          <p className="mt-1 text-sm text-fg-muted">
+            {isAuthenticated ? t("subtitleSignedIn") : t("subtitle")}
+          </p>
         </div>
       </div>
 
-      <DetailHeader id={data.id} status={data.status} />
+      {/* T172i S4-5 — başlık eşya adı; kimlik yalnız alttaki satırda, bir kez. */}
+      <DetailHeader id={data.id} status={data.status} itemName={data.item.name} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_1fr]">
         <ItemCard
@@ -157,8 +161,10 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
 
       <PartiesPanel seller={data.seller} buyer={data.buyer} />
 
-      {/* K3 — USDT'nin önceden hazır olması gerektiği kabulden ÖNCE söylenir. */}
-      <PrerequisiteCard headingId="invite-prereq-title" as="h2" />
+      {/* K3 — USDT'nin önceden hazır olması gerektiği kabulden ÖNCE söylenir.
+          Girişli kullanıcıda kabul formu aynı uyarıyı (masak.buyer.short) alanların
+          hemen altında veriyor; iki kez söylememek için kart yalnız anonime. */}
+      {!isAuthenticated && <PrerequisiteCard headingId="invite-prereq-title" as="h2" />}
 
       <StateActionPanel
         detail={data}

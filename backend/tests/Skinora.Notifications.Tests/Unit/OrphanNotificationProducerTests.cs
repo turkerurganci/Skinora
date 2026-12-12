@@ -23,62 +23,8 @@ public class OrphanNotificationProducerTests
     private static readonly Guid Buyer = Guid.NewGuid();
     private static readonly Guid Tx = Guid.NewGuid();
 
-    // ---------- TRANSACTION_FLAGGED ----------
-
-    [Fact]
-    public async Task TransactionFlagged_Notifies_The_Flagged_Party()
-    {
-        var dispatcher = new RecordingNotificationDispatcher();
-        var sut = new TransactionFlaggedNotificationConsumer(
-            dispatcher, new InMemoryProcessedEventStore(),
-            NullLogger<TransactionFlaggedNotificationConsumer>.Instance);
-
-        await sut.Handle(
-            new FraudFlagCreatedEvent(
-                EventId: Guid.NewGuid(),
-                FraudFlagId: Guid.NewGuid(),
-                UserId: Seller,
-                TransactionId: Tx,
-                Scope: FraudFlagScope.TRANSACTION_PRE_CREATE,
-                Type: FraudFlagType.PRICE_DEVIATION,
-                EmergencyHoldAppliedToActiveTransactions: false,
-                OccurredAt: DateTime.UtcNow),
-            CancellationToken.None);
-
-        var request = Assert.Single(dispatcher.Requests);
-        Assert.Equal(Seller, request.UserId);
-        Assert.Equal(NotificationType.TRANSACTION_FLAGGED, request.Type);
-        Assert.Equal(Tx, request.TransactionId);
-        // The template renders {TransactionId}; without the parameter the user
-        // would receive the literal placeholder.
-        Assert.Equal(Tx.ToString("D"), request.Parameters["TransactionId"]);
-    }
-
-    [Fact]
-    public async Task TransactionFlagged_Says_Nothing_For_An_Account_Level_Flag()
-    {
-        // An account-scope flag has no transaction, and "your transaction is
-        // under review" would name one that does not exist. Those reach the
-        // user through the suspension path instead (02 §14.0).
-        var dispatcher = new RecordingNotificationDispatcher();
-        var sut = new TransactionFlaggedNotificationConsumer(
-            dispatcher, new InMemoryProcessedEventStore(),
-            NullLogger<TransactionFlaggedNotificationConsumer>.Instance);
-
-        await sut.Handle(
-            new FraudFlagCreatedEvent(
-                EventId: Guid.NewGuid(),
-                FraudFlagId: Guid.NewGuid(),
-                UserId: Seller,
-                TransactionId: null,
-                Scope: FraudFlagScope.ACCOUNT_LEVEL,
-                Type: FraudFlagType.MULTI_ACCOUNT,
-                EmergencyHoldAppliedToActiveTransactions: false,
-                OccurredAt: DateTime.UtcNow),
-            CancellationToken.None);
-
-        Assert.Empty(dispatcher.Requests);
-    }
+    // TRANSACTION_FLAGGED reads the item name from the transaction row since
+    // T172i, so its tests live in Integration/HappyPathNotificationConsumerTests.
 
     // ---------- FLAG_RESOLVED ----------
 

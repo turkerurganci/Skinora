@@ -51,6 +51,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-12 (**T172i — doğrulama tur 1 düzeltmeleri (v4.20):** §11.2 kontrast ölçümü yumuşak zeminleri (`*-soft`) de kapsıyor, sonuç 188 çift ≥ 4,5:1 (açık temada `accent-soft` 0,10 → 0,08); §11.5 ve §11.8 hitap arayüzle aynı "siz" ("Sıra sizde", "Eşya sizde", "alıcısınız/satıcısınız"); §11.7 başlıkta ayrı "İşlemler" bağlantısı yok — işlem listesi panelin kendisi, `/transactions` panele yönlenir.)
+
 2026-12-12 (**T172i — işlem detayı yerleşimi (v4.19):** yeni §11.8: eşya adı başlık, rol bilen rozet, kartta zaman çizgisi (adım durumları), eylem sütunu önce, tek sayaçlı QR'lı ödeme bloğu, alıcı için teklif tanıma rehberi, bayrak/donma şeridi, basılamayan düğmenin gizlenmesi**)
 
 2026-12-12 (**T172i — tasarım dili (v4.18):** yeni §11: koyu varsayılan + açık tema (çerezden sunucuda, yanıp sönmesiz), belirteçler, ölçülmüş AA kontrastı, dört durum rozeti ailesi ve rol bilen rozet metni, temel bileşenler (düğme, kart, rozet, ortalı modal, bildirim balonu, iskelet + 3 sn metni, boş/hata hâli, nadirlik ışıklı eşya görseli), logo, ikon kütüphanesi, sayfa iskeleti ve sekme başlıkları**)

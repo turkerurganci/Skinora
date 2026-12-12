@@ -1,30 +1,57 @@
 #!/usr/bin/env node
 // T172i — tasarım dili kontrast ölçümü (WCAG 2.1, sRGB göreli parlaklık).
-// globals.css'teki iki temanın metin/zemin çiftlerini hesaplar; AA altını
-// listeler ve sıfırdan farklı çıkış koduyla biter. Çalıştır: `node scripts/contrast-check.mjs`.
+// globals.css'teki iki temanın `--sk-*` belirteçlerini doğrudan okur, metin/zemin
+// çiftlerini hesaplar; AA altını listeler ve sıfırdan farklı çıkış koduyla biter.
+// Çalıştır: `node scripts/contrast-check.mjs`.
+//
+// Ölçülen çiftler:
+//   1. Opak zeminler (bg, surface, surface-2, raised) üstünde bütün metin renkleri.
+//   2. Dolu düğmeler (accent-fg / accent, danger-fg / danger).
+//   3. (S4-3) Yumuşak zeminler (`*-soft`: rozet, uyarı kutusu, bildirim kutusu)
+//      her opak zeminin üstüne bindirilerek (saydamlık hesaplanır) — kendi `*-text`
+//      rengi ve fg / fg-muted ile.
 // Not: tur raporunun ölçümü `lab()` renklerini yanlış çözdüğü için geçersizdi;
-// burada değerler doğrudan hex belirteçlerden okunur.
+// burada değerler hex ya da `rgb(r g b / a)` belirteçlerden okunur.
 
-const themes = {
-  dark: {
-    bg: "#0b0e14", surface: "#121722", surface2: "#1a2130", raised: "#1d2535",
-    fg: "#e8edf5", fgMuted: "#a6b1c4", fgSubtle: "#8591a7",
-    accent: "#2dd4bf", accentFg: "#042f2e", accentText: "#2dd4bf",
-    success: "#86efac", warning: "#fcd34d", danger: "#fca5a5", dangerBtn: "#f87171", dangerFg: "#1f0707",
-    info: "#cbd5e1",
-  },
-  light: {
-    bg: "#f4f6f9", surface: "#ffffff", surface2: "#f1f4f8", raised: "#ffffff",
-    fg: "#0f1520", fgMuted: "#4a5568", fgSubtle: "#5f6b80",
-    accent: "#0f766e", accentFg: "#ffffff", accentText: "#0f766e",
-    success: "#166534", warning: "#92400e", danger: "#b91c1c", dangerBtn: "#dc2626", dangerFg: "#ffffff",
-    info: "#334155",
-  },
-};
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+const here = dirname(fileURLToPath(import.meta.url));
+const css = readFileSync(join(here, "..", "src", "app", "globals.css"), "utf8");
+
+function readBlock(selector) {
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`globals.css: ${selector} bulunamadı`);
+  const end = css.indexOf("\n}", start);
+  const tokens = {};
+  for (const m of css.slice(start, end).matchAll(/--sk-([a-z0-9-]+):\s*([^;]+);/g)) {
+    tokens[m[1]] = m[2].trim();
+  }
+  return tokens;
+}
+
+function parseColor(value) {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+  }
+  const rgb = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*(?:\/\s*([\d.]+))?\s*\)$/i.exec(value);
+  if (rgb) {
+    return { r: +rgb[1], g: +rgb[2], b: +rgb[3], a: rgb[4] === undefined ? 1 : +rgb[4] };
+  }
+  throw new Error(`çözülemeyen renk: ${value}`);
+}
+
+/** Saydam rengi opak zeminin üstüne bindirir. */
+function over(top, base) {
+  const mix = (t, b) => Math.round(t * top.a + b * (1 - top.a));
+  return { r: mix(top.r, base.r), g: mix(top.g, base.g), b: mix(top.b, base.b), a: 1 };
+}
+
+function lum({ r, g, b }) {
+  const c = [r, g, b].map((v) => {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
@@ -35,21 +62,50 @@ function ratio(a, b) {
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
+const themes = {
+  dark: readBlock('html:not([data-theme="light"])'),
+  light: readBlock('html[data-theme="light"]'),
+};
+
+const OPAQUE = ["bg", "surface", "surface-2", "raised"];
+const TEXTS = [
+  "fg",
+  "fg-muted",
+  "fg-subtle",
+  "accent-text",
+  "success-text",
+  "warning-text",
+  "danger-text",
+  "info-text",
+];
+const SOFT_FAMILIES = ["accent", "success", "warning", "danger", "info"];
+
 let fail = 0;
+let count = 0;
 for (const [name, t] of Object.entries(themes)) {
-  const pairs = [];
-  for (const bgKey of ["bg", "surface", "surface2", "raised"]) {
-    for (const fgKey of ["fg", "fgMuted", "fgSubtle", "accentText", "success", "warning", "danger", "info"]) {
-      pairs.push([fgKey, bgKey, 4.5]);
+  const c = (key) => parseColor(t[key]);
+  const rows = [];
+  for (const bgKey of OPAQUE) {
+    for (const fgKey of TEXTS) rows.push([fgKey, bgKey, c(fgKey), c(bgKey)]);
+  }
+  rows.push(["accent-fg", "accent", c("accent-fg"), c("accent")]);
+  rows.push(["danger-fg", "danger", c("danger-fg"), c("danger")]);
+  for (const family of SOFT_FAMILIES) {
+    for (const bgKey of OPAQUE) {
+      const soft = over(c(`${family}-soft`), c(bgKey));
+      for (const fgKey of [`${family}-text`, "fg", "fg-muted"]) {
+        rows.push([fgKey, `${family}-soft/${bgKey}`, c(fgKey), soft]);
+      }
     }
   }
-  pairs.push(["accentFg", "accent", 4.5], ["dangerFg", "dangerBtn", 4.5]);
   console.log(`\n${name}`);
-  for (const [f, b, min] of pairs) {
-    const r = ratio(t[f], t[b]);
-    const ok = r >= min;
+  for (const [f, b, fc, bc] of rows) {
+    const r = ratio(fc, bc);
+    const ok = r >= 4.5;
+    count++;
     if (!ok) fail++;
-    console.log(`  ${ok ? "ok  " : "FAIL"} ${f.padEnd(10)} on ${b.padEnd(8)} ${r.toFixed(2)}:1`);
+    console.log(`  ${ok ? "ok  " : "FAIL"} ${f.padEnd(13)} on ${b.padEnd(22)} ${r.toFixed(2)}:1`);
   }
 }
+console.log(`\n${count} çift, ${fail} AA altı`);
 process.exit(fail ? 1 : 0);

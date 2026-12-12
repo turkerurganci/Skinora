@@ -62,8 +62,7 @@ export default function NewTransactionPage() {
         </div>
       ) : eligibility.isError || params.isError || !eligibility.data || !params.data ? (
         <ErrorState
-          title={t("loadError.title")}
-          message={t("loadError.message")}
+          error={eligibility.error ?? params.error ?? undefined}
           onRetry={() => {
             eligibility.refetch();
             params.refetch();

@@ -70,7 +70,7 @@
     <value>Transaction flagged</value>
   </data>
   <data name="TRANSACTION_FLAGGED_Body" xml:space="preserve">
-    <value>Transaction {TransactionId} is under review.</value>
+    <value>The transaction for {ItemName} is under review.</value>
   </data>
   <data name="PAYMENT_INCORRECT_Title" xml:space="preserve">
     <value>Incorrect payment amount</value>

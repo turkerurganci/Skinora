@@ -67,6 +67,27 @@ describe("refreshAccessToken cross-tab lock", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("stores the rotated token before releasing the lock, so a waiting tab does not rotate again", async () => {
+    localStorage.setItem("access_token", "old");
+    const { request } = installSerialLocks();
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => okRefresh(`new-${fetchMock.mock.calls.length}`));
+
+    // Tab A rotates; its caller has not stored the token yet when the lock is
+    // released. Tab B (another refresh that started with the old token) waits
+    // on the same lock.
+    const tabA = refreshAccessToken();
+    const tabBStarted = request(REFRESH_LOCK_NAME, async () =>
+      localStorage.getItem("access_token"),
+    );
+
+    await expect(tabA).resolves.toBe("new-1");
+    // When tab B gets the lock the store already holds tab A's token.
+    await expect(tabBStarted).resolves.toBe("new-1");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("without Web Locks it still refreshes (per-tab behaviour)", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(okRefresh("new-2"));
     await expect(refreshAccessToken()).resolves.toBe("new-2");

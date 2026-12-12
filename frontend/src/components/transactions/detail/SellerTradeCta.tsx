@@ -1,7 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { CircleCheck, ExternalLink, TriangleAlert } from "lucide-react";
 import type { TransactionDetailItem } from "@/lib/api/transactions";
+import { ItemImage } from "@/components/ui/ItemImage";
+import { buttonClasses } from "@/components/ui/Button";
+import { cn } from "@/lib/utils/cn";
 
 export interface SellerTradeCtaProps {
   /**
@@ -25,13 +29,30 @@ export interface SellerTradeCtaProps {
  * reminder and why the warning about sending the wrong item is not optional
  * decoration: a different item never raises the buyer's expected class count,
  * so delivery is never verified and the case ends up in a dispute (03 §6.3).
+ *
+ * T172i doğrulama S4-6 — ödeme gelmesi satıcı için olumlu bir olay: kart artık
+ * uyarı sarısı değil, başarı/vurgu tonunda; yalnız yanlış eşya cümlesi uyarı
+ * renginde. Eşya görseli `ItemImage` ile (görsel yoksa silah silueti).
  */
 export function SellerTradeCta({ tradeUrl, item }: SellerTradeCtaProps) {
   const t = useTranslations("transactionDetail.actions.paymentReceived.seller");
 
   return (
-    <div className="space-y-3 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3">
-      <p className="text-sm font-medium text-warning-text">{t("title")}</p>
+    <div className="space-y-4 rounded-[var(--radius-card)] border border-success/30 bg-success-soft p-4 sm:p-5">
+      <p className="flex items-start gap-2 text-sm font-semibold text-success-text">
+        <CircleCheck className="mt-px h-4 w-4 flex-none" aria-hidden="true" />
+        {t("title")}
+      </p>
+
+      <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-2.5">
+        <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="sm" />
+        <div className="min-w-0">
+          <p className="text-xs text-fg-subtle">{t("itemReminderLabel")}</p>
+          <p className="truncate text-sm font-semibold text-fg" title={item.name}>
+            {item.name}
+          </p>
+        </div>
+      </div>
 
       {tradeUrl ? (
         <a
@@ -39,9 +60,10 @@ export function SellerTradeCta({ tradeUrl, item }: SellerTradeCtaProps) {
           target="_blank"
           rel="noopener noreferrer"
           data-testid="seller-trade-cta"
-          className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className={cn(buttonClasses({ variant: "primary" }), "w-full sm:w-auto")}
         >
           {t("cta")}
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
       ) : (
         <p
@@ -53,23 +75,13 @@ export function SellerTradeCta({ tradeUrl, item }: SellerTradeCtaProps) {
         </p>
       )}
 
-      <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-warning/30 bg-surface p-2">
-        {item.imageUrl && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={item.imageUrl}
-            alt=""
-            aria-hidden="true"
-            className="h-10 w-10 shrink-0 object-contain"
-          />
-        )}
-        <div className="min-w-0">
-          <p className="text-xs uppercase text-fg-subtle">{t("itemReminderLabel")}</p>
-          <p className="truncate text-sm font-medium text-fg">{item.name}</p>
-        </div>
-      </div>
-
-      <p className="text-xs text-warning-text">{t("warning")}</p>
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-fg-muted">
+        <TriangleAlert
+          className="mt-px h-3.5 w-3.5 flex-none text-warning-text"
+          aria-hidden="true"
+        />
+        {t("warning")}
+      </p>
     </div>
   );
 }

@@ -124,8 +124,7 @@ export default function SettingsPage() {
     return (
       <ErrorState
         className="my-12"
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
+        error={settings.error ?? undefined}
         onRetry={() => settings.refetch()}
       />
     );

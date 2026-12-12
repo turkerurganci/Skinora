@@ -75,6 +75,14 @@ export interface StateActionPanelProps {
  * banner is rendered above by `SuspendedBanner`; here `isSuspended` only
  * controls activation.
  */
+/** Whose move each deadline waits for (timeout.type → acting party). */
+const COUNTDOWN_ACTOR: Record<string, PanelRole> = {
+  accept: "buyer",
+  seller_confirm: "seller",
+  payment: "buyer",
+  delivery: "seller",
+};
+
 export function StateActionPanel({
   detail,
   profileWallets,
@@ -229,7 +237,14 @@ export function StateActionPanel({
           <Timer className="h-4 w-4 text-fg-muted" aria-hidden="true" />
           {/* T172i — whose clock it is (accept / ready / payment / delivery). */}
           <span className="text-sm text-fg-muted">
-            {tDynamic(t, `countdownFor.${timeout.type}`, t("countdownLabel"))}
+            {tDynamic(
+              t,
+              // T172i doğrulama S4-6 — süre izleyicinin kendisininse "sizin" dili.
+              COUNTDOWN_ACTOR[timeout.type] === role
+                ? `countdownForYou.${timeout.type}`
+                : `countdownFor.${timeout.type}`,
+              t("countdownLabel"),
+            )}
           </span>
           {timeout.frozen ? (
             <CountdownTimer

@@ -34,14 +34,14 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
     <dl className="space-y-2 surface-card p-4 text-sm">
       <div className="flex justify-between gap-3">
         <dt className="text-fg-muted">{t("price")}</dt>
-        <dd className="font-semibold text-fg">
+        <dd className="num whitespace-nowrap font-semibold text-fg">
           {formatStablecoin(detail.price, detail.stablecoin)}
         </dd>
       </div>
       {detail.commissionAmount != null && (
         <div className="flex justify-between gap-3">
           <dt className="text-fg-muted">{t("commission")}</dt>
-          <dd className="text-fg">
+          <dd className="num whitespace-nowrap text-fg">
             {formatStablecoin(detail.commissionAmount, detail.stablecoin)}
           </dd>
         </div>
@@ -49,7 +49,9 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
       {feeLine !== null && (
         <div className="flex justify-between gap-3" data-testid="info-network-fee">
           <dt className="text-fg-muted">{t("tronNetworkFee")}</dt>
-          <dd className="text-fg">{formatStablecoin(feeLine, detail.stablecoin)}</dd>
+          <dd className="num whitespace-nowrap text-fg">
+            {formatStablecoin(feeLine, detail.stablecoin)}
+          </dd>
         </div>
       )}
       {detail.totalAmount != null && (
@@ -62,7 +64,7 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
               ? t("totalExcludingTronFee")
               : t("total")}
           </dt>
-          <dd className="font-semibold text-fg">
+          <dd className="num whitespace-nowrap font-semibold text-fg">
             {formatStablecoin(detail.totalAmount, detail.stablecoin)}
           </dd>
         </div>

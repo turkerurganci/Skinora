@@ -70,7 +70,7 @@
     <value>交易已被标记</value>
   </data>
   <data name="TRANSACTION_FLAGGED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 正在审核中。</value>
+    <value>{ItemName} 的交易正在审核中。</value>
   </data>
   <data name="PAYMENT_INCORRECT_Title" xml:space="preserve">
     <value>付款金额有误</value>

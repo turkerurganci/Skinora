@@ -2,7 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { EmptyState, ErrorState, ItemCard, Skeleton, type ItemCardItem } from "@/components/common";
+import {
+  EmptyState,
+  ErrorState,
+  ItemCard,
+  Skeleton,
+  errorKindOf,
+  type ItemCardItem,
+} from "@/components/common";
 import type { SteamInventoryItem } from "@/lib/api/steam";
 import { Badge } from "@/components/ui/Badge";
 
@@ -16,6 +23,8 @@ export interface Step1ItemSelectionProps {
   isLoading: boolean;
   isError: boolean;
   errorCode: string | null;
+  /** T172i S3-2 — hata nesnesi; çevrimdışı / 401 / 429 / 403'te genel tür metni gösterilir. */
+  error?: unknown;
   selectedAssetId: string | null;
   /** T172i Orta 14 — satıcının açık ilanlarındaki eşyalar; seçilemez gösterilir. */
   listedAssetIds?: ReadonlySet<string>;
@@ -41,6 +50,7 @@ export function Step1ItemSelection({
   isLoading,
   isError,
   errorCode,
+  error,
   selectedAssetId,
   listedAssetIds,
   onSelect,
@@ -65,9 +75,23 @@ export function Step1ItemSelection({
   const filtered = useMemo(() => {
     if (!inventory) return [];
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return inventory;
-    return inventory.filter((item) => item.name.toLowerCase().includes(trimmed));
-  }, [inventory, query]);
+    const matches = trimmed
+      ? inventory.filter((item) => item.name.toLowerCase().includes(trimmed))
+      : inventory;
+    // T172i doğrulama S4-6 — seçilebilir eşyalar önce; açık ilandaki ve takas
+    // edilemeyenler sona (sıralama kararlı, Steam sırası grup içinde korunur).
+    const rank = (item: SteamInventoryItem) =>
+      !item.tradeable ? 2 : listedAssetIds?.has(item.assetId) ? 1 : 0;
+    return [...matches].sort((a, b) => rank(a) - rank(b));
+  }, [inventory, query, listedAssetIds]);
+
+  const listedCount = useMemo(
+    () =>
+      inventory && listedAssetIds
+        ? inventory.filter((i) => listedAssetIds.has(i.assetId)).length
+        : 0,
+    [inventory, listedAssetIds],
+  );
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -103,6 +127,19 @@ export function Step1ItemSelection({
     // P2P-InventoryUnauthorizedMapping — Steam's 401: the account has no CS2
     // inventory at all. Permanent like a private profile, so no retry button.
     const isNotFound = errorCode === "INVENTORY_NOT_FOUND";
+    // T172i S3-2 — envanter metni yalnız sunucu/Steam hatasında doğru; bağlantı,
+    // oturum, hız sınırı ve erişim hatası kendi metnini alır.
+    const kind = error !== undefined && error !== null ? errorKindOf(error) : null;
+    if (
+      !isPrivate &&
+      !isNotFound &&
+      kind !== null &&
+      kind !== "server" &&
+      kind !== "generic" &&
+      kind !== "notFound"
+    ) {
+      return <ErrorState error={error} onRetry={onRetry} />;
+    }
     const titleKey = isPrivate
       ? "error.privateTitle"
       : isNotFound
@@ -135,7 +172,13 @@ export function Step1ItemSelection({
         <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
         {typeof tradeableCount === "number" && (
           <p className="text-sm text-fg-muted">
-            {t("counts", { tradeable: tradeableCount, total: totalCount ?? 0 })}
+            {listedCount > 0
+              ? t("countsWithListed", {
+                  selectable: Math.max(tradeableCount - listedCount, 0),
+                  listed: listedCount,
+                  total: totalCount ?? 0,
+                })
+              : t("counts", { tradeable: tradeableCount, total: totalCount ?? 0 })}
           </p>
         )}
       </div>

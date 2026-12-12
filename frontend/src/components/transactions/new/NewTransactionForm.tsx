@@ -265,13 +265,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     return <Skeleton className="h-48 w-full" />;
   }
   if (profile.isError || !profile.data) {
-    return (
-      <ErrorState
-        title={t("loadError.title")}
-        message={t("loadError.message")}
-        onRetry={() => profile.refetch()}
-      />
-    );
+    return <ErrorState error={profile.error ?? undefined} onRetry={() => profile.refetch()} />;
   }
 
   // T156 (T147 validation) — eligible on paper, but no open network carries a
@@ -313,6 +307,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
             isLoading={inventory.isLoading}
             isError={inventory.isError}
             errorCode={inventoryErrorCode}
+            error={inventory.error}
             selectedAssetId={item?.assetId ?? null}
             listedAssetIds={listedAssetIds}
             onSelect={setItem}

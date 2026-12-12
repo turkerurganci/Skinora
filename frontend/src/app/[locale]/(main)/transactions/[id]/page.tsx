@@ -103,24 +103,27 @@ export default function TransactionDetailPage({ params }: TransactionDetailPageP
   if (detail.error instanceof ApiError) {
     if (detail.error.status === 404) {
       return (
-        <ErrorState title={t("errors.notFound.title")} message={t("errors.notFound.message")} />
+        <ErrorState
+          kind="notFound"
+          title={t("errors.notFound.title")}
+          message={t("errors.notFound.message")}
+        />
       );
     }
     if (detail.error.status === 403) {
       return (
-        <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
+        <ErrorState
+          kind="forbidden"
+          title={t("errors.forbidden.title")}
+          message={t("errors.forbidden.message")}
+        />
       );
     }
   }
 
+  // T172i S3-2 (tur Orta 5) — 500 / çevrimdışı / 401 / 429 ayrı metin: tür hatadan çıkar.
   if (detail.isError || !detail.data) {
-    return (
-      <ErrorState
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
-        onRetry={() => detail.refetch()}
-      />
-    );
+    return <ErrorState error={detail.error ?? undefined} onRetry={() => detail.refetch()} />;
   }
 
   const data = detail.data;

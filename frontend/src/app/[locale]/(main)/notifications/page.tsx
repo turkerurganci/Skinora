@@ -94,11 +94,7 @@ export default function NotificationsPage() {
   if (list.isError || !list.data) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState
-          title={t("errors.generic.title")}
-          message={t("errors.generic.message")}
-          onRetry={() => list.refetch()}
-        />
+        <ErrorState error={list.error ?? undefined} onRetry={() => list.refetch()} />
       </div>
     );
   }

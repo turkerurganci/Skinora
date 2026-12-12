@@ -2,6 +2,7 @@
   "invitePage": {
     "title": "Has sido invitado a una transacción",
     "subtitle": "Revisa el artículo y el precio a continuación, luego inicia sesión con Steam para aceptar. La primera persona en aceptar se convierte en el comprador.",
+    "subtitleSignedIn": "Revisa el artículo y el precio, y acepta con el formulario de abajo. La primera persona en aceptar se convierte en el comprador.",
     "errors": {
       "notFound": {
         "title": "Invitación no encontrada",
@@ -1426,6 +1427,7 @@
     "step1": {
       "title": "Elige el artículo que quieres vender",
       "counts": "{tradeable} intercambiables / {total} artículos en total",
+      "countsWithListed": "{selectable} disponibles · {listed} en anuncios abiertos · {total} artículos en total",
       "searchPlaceholder": "Buscar artículos...",
       "nonTradeableTooltip": "No intercambiable",
       "empty": {
@@ -1925,6 +1927,12 @@
       "disputeDisabled": {
         "active": "Ya tienes una disputa abierta en esta transacción; continúala en el cuadro de disputa."
       },
+      "countdownForYou": {
+        "accept": "Tiempo restante para que aceptes",
+        "seller_confirm": "Tiempo restante para que confirmes que estás listo",
+        "payment": "Tiempo restante para pagar",
+        "delivery": "Tiempo restante para que envíes el artículo"
+      },
       "countdownFor": {
         "accept": "Tiempo restante para que el comprador acepte",
         "seller_confirm": "Tiempo restante para que el vendedor confirme que está listo",
@@ -2018,6 +2026,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "Tu pago va a custodia, no a esta persona",
+      "body": "En Skinora el comprador nunca paga directamente al vendedor. El pago queda en custodia hasta que el artículo se entrega al comprador y se verifica; si no se entrega, no se envía al vendedor. La puntuación se calcula solo con las transacciones completadas en Skinora, por eso está vacía en usuarios nuevos.",
+      "link": "Cómo funciona"
+    },
     "errors": {
       "notFound": {
         "title": "Usuario no encontrado",

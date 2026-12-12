@@ -113,5 +113,13 @@ describe("Step1ItemSelection — item already in an open listing (T172i Orta 14)
     listed.click();
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Asiimov/ })).toBeEnabled();
+    // T172i doğrulama S4-6 — selectable items come first, the listed one last,
+    // and the count line says how many are actually selectable.
+    const order = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+    expect(order[0]).toMatch(/Asiimov/);
+    expect(order[1]).toMatch(/Redline/);
+    expect(
+      screen.getByText("1 available · 1 in open listings · 2 items in total"),
+    ).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
   "invitePage": {
     "title": "You're invited to a transaction",
     "subtitle": "Review the item and price below, then sign in with Steam to accept. The first person to accept becomes the buyer.",
+    "subtitleSignedIn": "Review the item and price, then accept with the form below. The first person to accept becomes the buyer.",
     "errors": {
       "notFound": {
         "title": "Invite not found",
@@ -1426,6 +1427,7 @@
     "step1": {
       "title": "Select the item you want to sell",
       "counts": "{tradeable} tradeable / {total} total items",
+      "countsWithListed": "{selectable} available · {listed} in open listings · {total} items in total",
       "searchPlaceholder": "Search items...",
       "nonTradeableTooltip": "Non-tradeable",
       "empty": {
@@ -1925,6 +1927,12 @@
       "disputeDisabled": {
         "active": "You already have an open dispute on this transaction; continue it in the dispute box."
       },
+      "countdownForYou": {
+        "accept": "Time left for you to accept",
+        "seller_confirm": "Time left for you to confirm you are ready",
+        "payment": "Time left to pay",
+        "delivery": "Time left for you to send the item"
+      },
       "countdownFor": {
         "accept": "Time left for the buyer to accept",
         "seller_confirm": "Time left for the seller to confirm readiness",
@@ -2018,6 +2026,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "Your payment goes to escrow, not to this person",
+      "body": "On Skinora the buyer never pays the seller directly. The payment stays in escrow until the item is delivered to the buyer and verified; if it is not delivered, it is not sent to the seller. The score is calculated only from trades completed on Skinora, so it is empty for new users.",
+      "link": "How it works"
+    },
     "errors": {
       "notFound": {
         "title": "User not found",

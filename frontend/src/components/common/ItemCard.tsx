@@ -30,6 +30,28 @@ export interface ItemCardProps {
   className?: string;
 }
 
+export interface ItemNameParts {
+  /** "AK-47", "StatTrak™ AK-47" — null when the name has no "|" part. */
+  weapon: string | null;
+  /** "Redline" — the skin; the whole name when it cannot be split. */
+  skin: string;
+}
+
+/**
+ * Steam market name "AK-47 | Redline (Field-Tested)" → silah + desen. The wear
+ * suffix is dropped because the card shows the wear on its own line (T172i
+ * doğrulama S4-6: sihirbaz kartında aşınma iki kez yazıyordu).
+ */
+export function splitItemName(name: string, wear?: string): ItemNameParts {
+  let rest = name.trim();
+  if (wear && rest.endsWith(`(${wear})`)) rest = rest.slice(0, -(wear.length + 2)).trim();
+  const bar = rest.indexOf("|");
+  if (bar <= 0) return { weapon: null, skin: rest };
+  const weapon = rest.slice(0, bar).trim();
+  const skin = rest.slice(bar + 1).trim();
+  return skin ? { weapon, skin } : { weapon: null, skin: rest };
+}
+
 /**
  * Eşya kartı (T172i): görsel her zaman `ItemImage` (nadirlik ışığı, görsel
  * yoksa silah silueti — kırık resim yok, Orta 25).
@@ -71,6 +93,10 @@ export function ItemCard({
   }
 
   if (variant === "selectable") {
+    const parts = splitItemName(item.name, item.wear);
+    // Seçim ızgarasında "Takas edilebilir" her kartta aynıydı (gürültü); rozet
+    // yalnız istisnada: takas edilemez ya da bir not (ör. açık ilanda).
+    const selectableBadge = note ?? (item.tradeable ? null : statusBadge);
     return (
       <button
         type="button"
@@ -96,11 +122,15 @@ export function ItemCard({
           </span>
         )}
         <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="md" />
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-fg">
-          {item.name}
-        </p>
-        {item.wear && <p className="-mt-1.5 text-xs text-fg-subtle">{item.wear}</p>}
-        {statusBadge}
+        <span className="sr-only">{item.name}</span>
+        <span className="flex w-full min-w-0 flex-col gap-0.5" title={item.name} aria-hidden="true">
+          {parts.weapon && <span className="truncate text-xs text-fg-subtle">{parts.weapon}</span>}
+          <span className="line-clamp-2 text-sm font-semibold leading-snug text-fg">
+            {parts.skin}
+          </span>
+          {item.wear && <span className="truncate text-xs text-fg-muted">{item.wear}</span>}
+        </span>
+        {selectableBadge}
       </button>
     );
   }

@@ -214,6 +214,13 @@ test('setup: seed + one transaction per state', async () => {
   await p.request()
     .query(`UPDATE Users SET SteamDisplayName=N'kAzE_trader' WHERE Id='${users.seller.id}';
      UPDATE Users SET SteamDisplayName=N'Mert.cs2' WHERE Id='${users.buyer.id}';`);
+  // T172i S4-5 — the tour runs in Turkish. The shared e2e seed stores 'en', and a
+  // notification is rendered in the recipient's language when it is created, so
+  // without this the whole TR notification list came out in English (a real
+  // user's language is synced from the UI on sign-in, before any notification).
+  await p.request().query(`UPDATE Users SET PreferredLanguage='tr'
+     WHERE Id IN ('${users.seller.id}', '${users.buyer.id}');
+     DELETE FROM Notifications WHERE UserId IN ('${users.seller.id}', '${users.buyer.id}');`);
 
   // Items + price caches.
   for (const it of ITEMS) {

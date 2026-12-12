@@ -253,7 +253,9 @@ html[data-theme="light"] {
   --sk-accent-hover: #115e59;
   --sk-accent-fg: #ffffff;
   --sk-accent-text: #0f766e;
-  --sk-accent-soft: rgb(13 148 136 / 0.1);
+  --sk-accent-soft: rgb(
+    13 148 136 / 0.08
+  ); /* S4-3: 0,1 iken surface-2 üstünde accent-text 4,42:1 */
   --sk-accent-glow: rgb(13 148 136 / 0.25);
   --sk-success: #15803d;
   --sk-success-soft: #ecfdf3;

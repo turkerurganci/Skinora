@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.19** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §11.8 işlem detayı yerleşimi (v4.19); §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.20** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: doğrulama tur 1 düzeltmeleri (v4.20); §11.8 işlem detayı yerleşimi (v4.19); §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2030,7 +2030,7 @@ Bu bölüm görsel dili tanımlar; sonraki her ön yüz işi buna uyar. Kaynak k
 
 ### 11.2 Kontrast (ölçülen)
 
-`node frontend/scripts/contrast-check.mjs` iki temada bütün metin/zemin çiftlerini hesaplar ve AA altında hata verir. 2026-12-12 sonucu: en düşük çiftler 4,83:1 (koyu: `fg-subtle` üstü `raised`; açık: tehlike düğmesi), hepsi ≥ 4,5:1.
+`node frontend/scripts/contrast-check.mjs` belirteçleri `globals.css`'ten okur; iki temada bütün metin/zemin çiftlerini ve yumuşak zeminleri (`*-soft`: rozet, uyarı ve bildirim kutusu; her opak zeminin üstüne saydamlığıyla bindirilerek, kendi `*-text` rengi ve `fg` / `fg-muted` ile) hesaplar, AA altında hata verir. 2026-12-12 sonucu (188 çift): opak zeminde en düşük 4,83:1 (koyu: `fg-subtle` üstü `raised`; açık: tehlike düğmesi), yumuşak zeminde en düşük 4,53:1 (açık: `accent-text` üstü `accent-soft` / `surface-2`; bunun için açık temada `accent-soft` saydamlığı 0,10 → 0,08), koyuda en düşük 5,27:1; hepsi ≥ 4,5:1.
 
 ### 11.3 Yazı ve sayılar
 
@@ -2052,9 +2052,9 @@ Bu bölüm görsel dili tanımlar; sonraki her ön yüz işi buna uyar. Kaynak k
 | Başarı | ITEM_DELIVERED, COMPLETED |
 | Uyarı | FLAGGED, EMERGENCY_HOLD |
 | Tehlike | CANCELLED_*, REFUNDED |
-| Vurgu | rol verildiğinde, sıra izleyicideyse ("senin hamlen") |
+| Vurgu | rol verildiğinde, sıra izleyicideyse ("Sıra sizde") |
 
-Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'dan gelir (ör. alıcıya ITEM_DELIVERED "Eşya sende"). Admin ekranları rolsüz, tarafsız metni kullanır.
+Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'dan gelir (ör. alıcıya ITEM_DELIVERED "Eşya sizde"). Admin ekranları rolsüz, tarafsız metni kullanır.
 
 ### 11.6 Temel bileşenler
 
@@ -2075,14 +2075,14 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 
 ### 11.7 Sayfa iskeleti
 
-- Başlık: anonimde logo, (açılışta) sayfa içi menü, dil, tema, "Steam ile giriş". Oturum açmışta logo, Panel, İşlemler, "Yeni işlem", bildirim, dil, tema, hesap menüsü (Profil, Ayarlar, Destek, Çıkış). Mobilde dokunma hedefleri ≥ 44 px; menü panel/işlemler bağlantılarını da taşır. "İçeriğe geç" bağlantısı ilk odak durağıdır.
+- Başlık: anonimde logo, (açılışta) sayfa içi menü, dil, tema, "Steam ile giriş". Oturum açmışta logo, Panel, "Yeni işlem", bildirim, dil, tema, hesap menüsü (Profil, Ayarlar, Destek, Çıkış). Ayrı "İşlemler" bağlantısı yoktur: işlem listesi panelin kendisidir (sekmeler + sayfalama), `/transactions` panele yönlenir; ikinci bir bağlantı aynı sayfaya iki ad verip kullanıcıya "başka bir liste var" izlenimi verirdi. Mobilde dokunma hedefleri ≥ 44 px; menü panel / yeni işlem bağlantılarını da taşır. "İçeriğe geç" bağlantısı ilk odak durağıdır.
 - Alt bilgi her sayfada: logo, güven cümlesi, hukuk ve destek.
 - Sekme başlığı "<Sayfa> — Skinora" (`lib/i18n/pageMetadata.ts`).
 - 404 `[locale]` düzeninde, kullanıcının dilinde, panel/ana sayfa ve destek çıkışlıdır.
 
 ### 11.8 İşlem detayı (S07) yerleşimi
 
-- Başlık eşya adıdır; işlem kimliği ikincil satırda kopyalanabilir; "bu işlemde alıcısın/satıcısın" ve role göre rozet metni. Sekme başlığı eşya adı.
+- Başlık eşya adıdır; işlem kimliği ikincil satırda kopyalanabilir; "bu işlemde alıcısınız/satıcısınız" ve role göre rozet metni. Sekme başlığı eşya adı.
 - Zaman çizgisi kartta; her adım `done / current / failed / held / pending`. Başarısız işlemde X durduğu adımın bir sonrasındadır; bayrak ve donmada duraklat işareti.
 - İki sütun (geniş ekranda sağ sütun 360 px): eylem sütunu DOM'da önce gelir (mobilde ödeme bilgisi üstte), sağda eşya, tutarlar ve taraflar. Bayrak ve donmada eylem paneli yerine "ne oluyor / para nerede / nasıl biter" şeridi.
 - Ödeme bloğu: tek geri sayım, ağ etiketi, borsa kuralının belirleyici cümlesi üstte, QR (her temada beyaz zemin), büyük tutar + kopyala, adres + kopyala; diğer borsa kuralları katlanır.

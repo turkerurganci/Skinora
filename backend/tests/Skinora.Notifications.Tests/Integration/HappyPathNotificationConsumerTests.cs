@@ -104,6 +104,66 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
         return tx;
     }
 
+    // ---------- TRANSACTION_FLAGGED (T172i S4-5; unit testlerden taşındı) ----------
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TransactionFlagged_Notifies_The_Flagged_Party_With_The_Item_Name()
+    {
+        var tx = await SeedTransactionAsync(TransactionStatus.FLAGGED, withBuyer: false);
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new TransactionFlaggedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<TransactionFlaggedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagCreatedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: _seller.Id,
+                TransactionId: tx.Id,
+                Scope: FraudFlagScope.TRANSACTION_PRE_CREATE,
+                Type: FraudFlagType.PRICE_DEVIATION,
+                EmergencyHoldAppliedToActiveTransactions: false,
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(_seller.Id, request.UserId);
+        Assert.Equal(NotificationType.TRANSACTION_FLAGGED, request.Type);
+        Assert.Equal(tx.Id, request.TransactionId);
+        // The template renders {ItemName} — the user reads the item, not a GUID.
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
+        Assert.Equal(tx.Id.ToString("D"), request.Parameters["TransactionId"]);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TransactionFlagged_Says_Nothing_For_An_Account_Level_Flag()
+    {
+        // An account-scope flag has no transaction, and "your transaction is
+        // under review" would name one that does not exist. Those reach the
+        // user through the suspension path instead (02 §14.0).
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new TransactionFlaggedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<TransactionFlaggedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagCreatedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: _seller.Id,
+                TransactionId: null,
+                Scope: FraudFlagScope.ACCOUNT_LEVEL,
+                Type: FraudFlagType.MULTI_ACCOUNT,
+                EmergencyHoldAppliedToActiveTransactions: false,
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        Assert.Empty(dispatcher.Requests);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task BuyerAccepted_NotifiesSeller_WithBuyerName()

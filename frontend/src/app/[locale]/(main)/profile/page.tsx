@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
@@ -69,7 +68,6 @@ function captureReAuthFromUrl(): {
  *        backend GETDEL ile single-use garanti.
  */
 export default function ProfilePage() {
-  const t = useTranslations("profile");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -125,8 +123,7 @@ export default function ProfilePage() {
     return (
       <ErrorState
         className="my-12"
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
+        error={profile.error ?? undefined}
         onRetry={() => profile.refetch()}
       />
     );

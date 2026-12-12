@@ -1,7 +1,8 @@
 {
   "invitePage": {
     "title": "Bir işleme davet edildiniz",
-    "subtitle": "Aşağıdaki ürünü ve fiyatı inceleyin, ardından kabul etmek için Steam ile giriş yapın. İlk kabul eden kişi alıcı olur.",
+    "subtitle": "Aşağıdaki eşyayı ve fiyatı inceleyin, ardından kabul etmek için Steam ile giriş yapın. İlk kabul eden kişi alıcı olur.",
+    "subtitleSignedIn": "Eşyayı ve fiyatı inceleyin, ardından aşağıdaki formla kabul edin. İlk kabul eden kişi alıcı olur.",
     "errors": {
       "notFound": {
         "title": "Davet bulunamadı",
@@ -1426,6 +1427,7 @@
     "step1": {
       "title": "Satmak istediğiniz eşyayı seçin",
       "counts": "{tradeable} takas edilebilir / toplam {total} eşya",
+      "countsWithListed": "{selectable} seçilebilir · {listed} açık ilanda · toplam {total} eşya",
       "searchPlaceholder": "Eşya ara...",
       "nonTradeableTooltip": "Takas edilemez",
       "empty": {
@@ -1850,7 +1852,7 @@
           "cta": "Steam'de Takas Teklifi Gönder",
           "itemReminderLabel": "Gönderilecek eşya",
           "warning": "Yalnızca işlemdeki eşyayı gönderin; farklı bir eşya gönderirseniz teslimat doğrulanmaz.",
-          "missingLink": "Alıcının Steam trade URL'i bulunamadı, bu yüzden takası sizin için açamıyoruz. Lütfen destek ile iletişime geçin.",
+          "missingLink": "Alıcının Steam takas bağlantısı bulunamadı, bu yüzden takası sizin için açamıyoruz. Lütfen destek ile iletişime geçin.",
           "cancelWarning": "Ödeme alındı. İptal ederseniz ödeme alıcıya iade edilir ve itibar puanınız etkilenir."
         },
         "buyer": {
@@ -1924,6 +1926,12 @@
       },
       "disputeDisabled": {
         "active": "Bu işlemde açık bir itirazınız var; itiraz kutusundan sürdürebilirsiniz."
+      },
+      "countdownForYou": {
+        "accept": "Kabul etmeniz için kalan süre",
+        "seller_confirm": "Hazır olduğunuzu onaylamanız için kalan süre",
+        "payment": "Ödeme için kalan süre",
+        "delivery": "Eşyayı göndermeniz için kalan süre"
       },
       "countdownFor": {
         "accept": "Alıcının kabul etmesi için kalan süre",
@@ -2018,6 +2026,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "Ödemeniz bu kişiye değil, emanete gider",
+      "body": "Skinora'da alıcı ödemeyi satıcıya doğrudan göndermez. Ödeme, eşya alıcıya teslim edilip doğrulanana kadar emanette durur; teslim olmazsa satıcıya gönderilmez. Puan, yalnız Skinora'da tamamlanan işlemlerden hesaplanır; yeni kullanıcıda boştur.",
+      "link": "Nasıl çalışır?"
+    },
     "errors": {
       "notFound": {
         "title": "Kullanıcı bulunamadı",

@@ -91,7 +91,13 @@ async function withRefreshLock(run: () => Promise<string | null>): Promise<strin
   return await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
     const tokenNow = getAccessToken();
     if (tokenNow && tokenNow !== tokenBefore) return tokenNow;
-    return run();
+    const rotated = await run();
+    // T172i doğrulama S4-7 — the new token is stored BEFORE the lock is
+    // released. Storing it afterwards (in the caller) left a window in which a
+    // waiting tab took the lock, still saw the old token and rotated a second
+    // time.
+    if (rotated) useAuthStore.getState().setAccessToken(rotated);
+    return rotated;
   });
 }
 
