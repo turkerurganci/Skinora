@@ -69,7 +69,10 @@ check_ci_status() {
   fi
 
   local result
-  result="$(gh run list --branch "$branch" --limit 1 --json conclusion,status 2>/dev/null || echo '[]')"
+  # Only the CI workflow: an E2E run started on the branch with
+  # `gh workflow run e2e.yml` is advisory and always green, so the newest run
+  # of any workflow could hide a red CI run (2026-12-12).
+  result="$(gh run list --branch "$branch" --workflow ci.yml --limit 1 --json conclusion,status 2>/dev/null || echo '[]')"
 
   if [ "$result" = "[]" ] || [ -z "$result" ]; then
     echo "none"
@@ -166,7 +169,7 @@ T13-T20 doneminde main CI 5 task ustuste sessizce kirik kaldi; bu
 katman o senaryonun bir daha olusmasini engeller.
 
 Cozum:
-  1. gh run list --branch $pushing_branch --limit 5
+  1. gh run list --branch $pushing_branch --workflow ci.yml --limit 5
      (hangi adimin failed oldugunu gor)
   2. Root cause'u cozup yeniden push et
   3. Eger failure baska bir PR'dan geliyorsa, o PR'i once yesillendir
