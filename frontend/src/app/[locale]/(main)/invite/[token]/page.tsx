@@ -3,6 +3,8 @@
 import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { MailOpen } from "lucide-react";
+import { PrerequisiteCard } from "@/components/landing";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useTransactionByInvite } from "@/lib/hooks/useTransactionByInvite";
@@ -72,14 +74,22 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
   }
 
   if (invite.error instanceof ApiError && invite.error.status === 404) {
-    return <ErrorState title={t("errors.notFound.title")} message={t("errors.notFound.message")} />;
+    return (
+      <ErrorState
+        className="my-12"
+        kind="notFound"
+        title={t("errors.notFound.title")}
+        message={t("errors.notFound.message")}
+      />
+    );
   }
 
+  // T172i S3-2 — 500 / çevrimdışı / 401 / 429 ayrı metin: tür hatadan çıkar.
   if (invite.isError || !data) {
     return (
       <ErrorState
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
+        className="my-12"
+        error={invite.error ?? undefined}
         onRetry={() => invite.refetch()}
       />
     );
@@ -88,7 +98,13 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
   // Spent / progressed invite reached by a non-party visitor — 03 §3.2 step 3
   // "başka bir kullanıcı tarafından kabul edildi".
   if (!isParty && !isCreated) {
-    return <ErrorState title={t("unavailable.title")} message={t("unavailable.message")} />;
+    return (
+      <ErrorState
+        className="my-12"
+        title={t("unavailable.title")}
+        message={t("unavailable.message")}
+      />
+    );
   }
 
   // Party on a non-CREATED invite — the redirect effect is in flight.
@@ -101,17 +117,32 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:py-10">
       <div
-        className="rounded-lg border border-blue-200 bg-blue-50 p-4"
+        className="surface-card relative flex items-start gap-4 overflow-hidden border-accent/30 p-5 sm:p-6"
         role="note"
         aria-label={t("title")}
       >
-        <p className="text-base font-semibold text-blue-900">{t("title")}</p>
-        <p className="mt-1 text-sm text-blue-800">{t("subtitle")}</p>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-accent/10 to-transparent"
+        />
+        <span
+          aria-hidden="true"
+          className="relative flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent-text"
+        >
+          <MailOpen className="h-5 w-5" />
+        </span>
+        <div className="relative">
+          <p className="text-lg font-semibold text-fg">{t("title")}</p>
+          <p className="mt-1 text-sm text-fg-muted">
+            {isAuthenticated ? t("subtitleSignedIn") : t("subtitle")}
+          </p>
+        </div>
       </div>
 
-      <DetailHeader id={data.id} status={data.status} />
+      {/* T172i S4-5 — başlık eşya adı; kimlik yalnız alttaki satırda, bir kez. */}
+      <DetailHeader id={data.id} status={data.status} itemName={data.item.name} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_1fr]">
         <ItemCard
@@ -130,10 +161,16 @@ export default function InviteConsumePage({ params }: InviteConsumePageProps) {
 
       <PartiesPanel seller={data.seller} buyer={data.buyer} />
 
+      {/* K3 — USDT'nin önceden hazır olması gerektiği kabulden ÖNCE söylenir.
+          Girişli kullanıcıda kabul formu aynı uyarıyı (masak.buyer.short) alanların
+          hemen altında veriyor; iki kez söylememek için kart yalnız anonime. */}
+      {!isAuthenticated && <PrerequisiteCard headingId="invite-prereq-title" as="h2" />}
+
       <StateActionPanel
         detail={data}
         profileWallets={profile.data?.wallets ?? []}
         defaultSteamTradeUrl={profile.data?.steamTradeUrl ?? null}
+        viewerSteamId={profile.data?.steamId ?? null}
         isAuthenticated={isAuthenticated}
         isSuspended={isSuspended}
         onRefetch={() => router.replace(`/${locale}/transactions/${data.id}`)}

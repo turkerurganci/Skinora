@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { ArrowLeft } from "lucide-react";
 import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
+import { cn } from "@/lib/utils/cn";
 import { tDynamic } from "@/lib/i18n/dynamicKey";
 import { LEGAL_TEXT_DATE, isOperatorInfoComplete } from "@/lib/legal/operator";
 import { LegalBody } from "./LegalBody";
@@ -23,6 +26,8 @@ export interface LegalPageProps {
   sectionExtras?: Readonly<Record<string, ReactNode>>;
   /** T168 — list the sections at the top (long documents: terms, privacy). */
   showContents?: boolean;
+  /** T172i — başlığın altına konacak blok (destek sayfasının iletişim kartı). */
+  topSlot?: ReactNode;
 }
 
 /**
@@ -42,6 +47,7 @@ export function LegalPage({
   sectionKeys,
   sectionExtras,
   showContents = false,
+  topSlot,
 }: LegalPageProps) {
   const t = useTranslations(namespace);
   const tCommon = useTranslations("legal");
@@ -53,79 +59,101 @@ export function LegalPage({
   const heading = (key: string) => tDynamic(t, `sections.${key}.heading`, key, values);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <header className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
-        <Link
-          href={`/${locale}`}
-          className="text-lg font-semibold text-gray-900"
-          aria-label="Skinora"
-        >
-          Skinora
-        </Link>
-      </header>
+    <div className="flex min-h-screen flex-col bg-bg">
+      <Header />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
-        <Link
-          href={`/${locale}`}
-          className="text-sm text-gray-500 hover:text-gray-900 hover:underline"
-        >
-          ← {tCommon("backToHome")}
-        </Link>
-
-        <h1 className="mt-4 text-3xl font-bold text-gray-900">{t("title")}</h1>
-
-        <p className="mt-2 text-sm text-gray-500" data-testid="legal-last-updated">
-          {tCommon("lastUpdated", {
-            date: format.dateTime(new Date(`${LEGAL_TEXT_DATE}T00:00:00Z`), {
-              dateStyle: "long",
-              timeZone: "UTC",
-            }),
-          })}
-        </p>
-
-        {draft && (
-          <p
-            className="mt-4 rounded-md border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-900"
-            role="note"
-            data-testid="legal-draft-notice"
+      <main id="main" className="relative flex-1">
+        <div
+          aria-hidden="true"
+          className="hero-glow pointer-events-none absolute inset-x-0 top-0 h-72"
+        />
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+          <Link
+            href={`/${locale}`}
+            className="inline-flex items-center gap-1.5 text-sm text-fg-subtle transition-colors hover:text-fg"
           >
-            {tCommon("draftNotice")}
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {tCommon("backToHome")}
+          </Link>
+
+          <h1 className="mt-5 text-3xl font-semibold tracking-[-0.02em] text-fg sm:text-4xl">
+            {t("title")}
+          </h1>
+
+          <p className="mt-2 text-sm text-fg-subtle" data-testid="legal-last-updated">
+            {tCommon("lastUpdated", {
+              date: format.dateTime(new Date(`${LEGAL_TEXT_DATE}T00:00:00Z`), {
+                dateStyle: "long",
+                timeZone: "UTC",
+              }),
+            })}
           </p>
-        )}
 
-        <div className="mt-6">
-          <LegalBody text={t("intro", values)} />
-        </div>
+          {draft && (
+            <p
+              className="mt-5 max-w-3xl rounded-[10px] border border-warning/30 bg-warning-soft p-3.5 text-sm text-warning-text"
+              role="note"
+              data-testid="legal-draft-notice"
+            >
+              {tCommon("draftNotice")}
+            </p>
+          )}
 
-        {showContents && (
-          <nav
-            aria-label={tCommon("contents")}
-            className="mt-6 rounded-md border border-gray-200 p-4"
+          {topSlot && <div className="mt-8">{topSlot}</div>}
+
+          <div
+            className={cn(
+              "mt-8 gap-10",
+              showContents && "lg:grid lg:grid-cols-[240px_minmax(0,1fr)]",
+            )}
           >
-            <p className="text-sm font-semibold text-gray-900">{tCommon("contents")}</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-              {sectionKeys.map((key) => (
-                <li key={key}>
-                  <a href={`#${key}`} className="text-blue-700 hover:underline">
-                    {heading(key)}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
+            {showContents && (
+              <nav aria-label={tCommon("contents")} className="mb-8 lg:mb-0">
+                <div className="surface-card p-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle">
+                    {tCommon("contents")}
+                  </p>
+                  <ol className="mt-3 space-y-0.5 text-sm">
+                    {sectionKeys.map((key, i) => (
+                      <li key={key}>
+                        <a
+                          href={`#${key}`}
+                          className="flex gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                        >
+                          <span className="num w-5 shrink-0 text-fg-subtle">{i + 1}</span>
+                          <span>{heading(key)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </nav>
+            )}
 
-        <div className="mt-8 space-y-8">
-          {sectionKeys.map((key) => (
-            <section key={key} id={key} className="scroll-mt-4">
-              <h2 className="text-xl font-semibold text-gray-900">{heading(key)}</h2>
-              <LegalBody text={tDynamic(t, `sections.${key}.body`, key, values)} />
-              {sectionExtras?.[key]}
-            </section>
-          ))}
+            <article className="max-w-3xl">
+              <div className="text-[15px] leading-relaxed text-fg-muted">
+                <LegalBody text={t("intro", values)} />
+              </div>
+              <div className="mt-10 space-y-10">
+                {sectionKeys.map((key, i) => (
+                  <section key={key} id={key} className="scroll-mt-24 border-t border-line pt-8">
+                    <h2 className="flex items-baseline gap-3 text-xl font-semibold tracking-[-0.01em] text-fg">
+                      {showContents && (
+                        <span className="num text-sm font-medium text-accent-text">{i + 1}.</span>
+                      )}
+                      {heading(key)}
+                    </h2>
+                    <div className="text-[15px] leading-relaxed text-fg-muted">
+                      <LegalBody text={tDynamic(t, `sections.${key}.body`, key, values)} />
+                    </div>
+                    {sectionExtras?.[key]}
+                  </section>
+                ))}
+              </div>
+              <OperatorInfoBlock />
+            </article>
+          </div>
         </div>
-
-        <OperatorInfoBlock />
       </main>
 
       <Footer />

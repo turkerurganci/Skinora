@@ -316,7 +316,9 @@ public sealed class AdminUserService : IAdminUserService
                     : AdminWalletEntryType.Buyer,
                 Network: w.Network.ToString(),
                 Address: BlockchainAddress.ToDisplay(w.Address)!,
-                SetAt: w.ChangedAt,
+                // T172i — a first-ever address has no ChangedAt (no cooldown);
+                // it was set when its row was created.
+                SetAt: w.ChangedAt ?? w.CreatedAt,
                 Current: true))
             .ToList();
 

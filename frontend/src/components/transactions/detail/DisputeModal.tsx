@@ -78,7 +78,10 @@ export function DisputeModal({
   return (
     <dialog
       ref={dialogRef}
-      className={cn("rounded-lg p-0 backdrop:bg-black/50 w-full max-w-lg", className)}
+      className={cn(
+        "rounded-[var(--radius-card)] p-0 backdrop:bg-black/50 w-full max-w-lg",
+        className,
+      )}
       aria-labelledby="dispute-modal-title"
     >
       {open && (

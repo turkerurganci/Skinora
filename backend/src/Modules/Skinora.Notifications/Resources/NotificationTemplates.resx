@@ -22,25 +22,25 @@
     <value>Buyer accepted the transaction</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} accepted your transaction.</value>
+    <value>{BuyerName} accepted your transaction for {ItemName}.</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>The seller is ready — payment due</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>Send {Amount} USDT to {PaymentAddress} to complete the transaction.</value>
+    <value>Send {Amount} USDT to {PaymentAddress} to complete the transaction for {ItemName}.</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>Payment received</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>We received {Amount} USDT for your transaction.</value>
+    <value>We received {Amount} USDT for your transaction for {ItemName}.</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
     <value>Payment is in escrow — send the item</value>
   </data>
   <data name="DELIVERY_EXPECTED_Body" xml:space="preserve">
-    <value>The buyer has paid. Send the item to the buyer on Steam before the delivery deadline.</value>
+    <value>The buyer has paid for {ItemName}. Send the item to the buyer on Steam before the delivery deadline.</value>
   </data>
   <data name="TRANSACTION_COMPLETED_Title" xml:space="preserve">
     <value>Transaction completed</value>
@@ -52,13 +52,13 @@
     <value>Payout sent</value>
   </data>
   <data name="SELLER_PAYMENT_SENT_Body" xml:space="preserve">
-    <value>{Amount} USDT was sent to your wallet.</value>
+    <value>{Amount} USDT for {ItemName} was sent to your wallet.</value>
   </data>
   <data name="TIMEOUT_WARNING_Title" xml:space="preserve">
     <value>Timeout approaching</value>
   </data>
   <data name="TIMEOUT_WARNING_Body" xml:space="preserve">
-    <value>The transaction window closes in {RemainingMinutes} minutes.</value>
+    <value>The window for your {ItemName} transaction closes in {RemainingMinutes} minutes.</value>
   </data>
   <data name="TRANSACTION_CANCELLED_Title" xml:space="preserve">
     <value>Transaction cancelled</value>
@@ -70,7 +70,7 @@
     <value>Transaction flagged</value>
   </data>
   <data name="TRANSACTION_FLAGGED_Body" xml:space="preserve">
-    <value>Transaction {TransactionId} is under review.</value>
+    <value>The transaction for {ItemName} is under review.</value>
   </data>
   <data name="PAYMENT_INCORRECT_Title" xml:space="preserve">
     <value>Incorrect payment amount</value>
@@ -82,25 +82,25 @@
     <value>Late payment refunded</value>
   </data>
   <data name="LATE_PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{Amount} USDT was refunded to your wallet (the {GasFee} USDT network fee of the refund was deducted).</value>
+    <value>{Amount} USDT for the {ItemName} transaction was refunded to your wallet (the {GasFee} USDT network fee of the refund was deducted).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Payment refunded</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>Your payment for transaction {TransactionId} is being refunded to {RefundAddress}. The network fee is deducted from the amount.</value>
+    <value>Your payment for the {ItemName} transaction is being refunded to {RefundAddress}. The network fee is deducted from the amount.</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>Dispute resolved</value>
   </data>
   <data name="DISPUTE_RESULT_Body" xml:space="preserve">
-    <value>The dispute was resolved: {Outcome}.</value>
+    <value>The dispute on the {ItemName} transaction was resolved: {Outcome}.</value>
   </data>
   <data name="FLAG_RESOLVED_Title" xml:space="preserve">
     <value>Flag cleared</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>The review of transaction {TransactionId} has concluded ({Outcome}). Open the transaction to see its current state.</value>
+    <value>The review of the {ItemName} transaction has concluded ({Outcome}). Open the transaction to see its current state.</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>Admin: flag alert</value>
@@ -124,7 +124,7 @@
     <value>Transaction temporarily frozen for review</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} has been temporarily frozen by the platform for review: {Reason}.</value>
+    <value>{ItemName} has been temporarily frozen by the platform for review.</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>Review completed — transaction resumed</value>
@@ -142,19 +142,19 @@
     <value>Insufficient payment — please re-send the correct amount</value>
   </data>
   <data name="INSUFFICIENT_PAYMENT_Body" xml:space="preserve">
-    <value>We received {ReceivedAmount} {Stablecoin} but expected {ExpectedAmount} {Stablecoin}. The received amount minus the {GasFee} {Stablecoin} network fee, {RefundAmount} {Stablecoin}, will be refunded to {RefundAddress}; please send the full {ExpectedAmount} {Stablecoin} again before the timeout.</value>
+    <value>For {ItemName}, we received {ReceivedAmount} {Stablecoin} but expected {ExpectedAmount} {Stablecoin}. The received amount minus the {GasFee} {Stablecoin} network fee, {RefundAmount} {Stablecoin}, will be refunded to {RefundAddress}; please send the full {ExpectedAmount} {Stablecoin} again before the timeout.</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Excess payment refunded</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>You sent {ReceivedAmount} {Stablecoin} but only {ExpectedAmount} {Stablecoin} was required. The {ExcessAmount} {Stablecoin} excess minus the {GasFee} {Stablecoin} network fee, {RefundAmount} {Stablecoin}, is being refunded to {RefundAddress}.</value>
+    <value>For {ItemName}, you sent {ReceivedAmount} {Stablecoin} but only {ExpectedAmount} {Stablecoin} was required. The {ExcessAmount} {Stablecoin} excess minus the {GasFee} {Stablecoin} network fee, {RefundAmount} {Stablecoin}, is being refunded to {RefundAddress}.</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Title" xml:space="preserve">
     <value>Wrong token detected — refunding</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Body" xml:space="preserve">
-    <value>The transaction expected {ExpectedStablecoin} but received {ReceivedAmount} {ActualStablecoin}. The amount minus the {GasFee} {ActualStablecoin} network fee, {RefundAmount} {ActualStablecoin}, is being refunded to {RefundAddress}; please send the correct token.</value>
+    <value>The {ItemName} transaction expected {ExpectedStablecoin} but received {ReceivedAmount} {ActualStablecoin}. The amount minus the {GasFee} {ActualStablecoin} network fee, {RefundAmount} {ActualStablecoin}, is being refunded to {RefundAddress}; please send the correct token.</value>
   </data>
   <data name="ACCOUNT_SUSPENDED_Title" xml:space="preserve">
     <value>Your account has been suspended</value>
@@ -172,7 +172,7 @@
     <value>Payout issue resolved</value>
   </data>
   <data name="PAYOUT_ISSUE_RESOLVED_Body" xml:space="preserve">
-    <value>The payout problem you reported has been resolved. You can review the details on the transaction page.</value>
+    <value>The payout problem you reported for {ItemName} has been resolved. You can review the details on the transaction page.</value>
   </data>
   <data name="DELIVERY_DETECTED_Title" xml:space="preserve">
     <value>Your item seems to have arrived</value>

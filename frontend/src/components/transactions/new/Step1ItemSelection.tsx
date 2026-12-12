@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { EmptyState, ErrorState, ItemCard, Skeleton, type ItemCardItem } from "@/components/common";
+import {
+  EmptyState,
+  ErrorState,
+  ItemCard,
+  Skeleton,
+  errorKindOf,
+  type ItemCardItem,
+} from "@/components/common";
 import type { SteamInventoryItem } from "@/lib/api/steam";
+import { Badge } from "@/components/ui/Badge";
 
 const INITIAL_VISIBLE = 50;
 const PAGE_INCREMENT = 50;
@@ -15,7 +23,11 @@ export interface Step1ItemSelectionProps {
   isLoading: boolean;
   isError: boolean;
   errorCode: string | null;
+  /** T172i S3-2 — hata nesnesi; çevrimdışı / 401 / 429 / 403'te genel tür metni gösterilir. */
+  error?: unknown;
   selectedAssetId: string | null;
+  /** T172i Orta 14 — satıcının açık ilanlarındaki eşyalar; seçilemez gösterilir. */
+  listedAssetIds?: ReadonlySet<string>;
   onSelect: (item: SteamInventoryItem) => void;
   onRetry: () => void;
 }
@@ -38,7 +50,9 @@ export function Step1ItemSelection({
   isLoading,
   isError,
   errorCode,
+  error,
   selectedAssetId,
+  listedAssetIds,
   onSelect,
   onRetry,
 }: Step1ItemSelectionProps) {
@@ -61,9 +75,23 @@ export function Step1ItemSelection({
   const filtered = useMemo(() => {
     if (!inventory) return [];
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return inventory;
-    return inventory.filter((item) => item.name.toLowerCase().includes(trimmed));
-  }, [inventory, query]);
+    const matches = trimmed
+      ? inventory.filter((item) => item.name.toLowerCase().includes(trimmed))
+      : inventory;
+    // T172i doğrulama S4-6 — seçilebilir eşyalar önce; açık ilandaki ve takas
+    // edilemeyenler sona (sıralama kararlı, Steam sırası grup içinde korunur).
+    const rank = (item: SteamInventoryItem) =>
+      !item.tradeable ? 2 : listedAssetIds?.has(item.assetId) ? 1 : 0;
+    return [...matches].sort((a, b) => rank(a) - rank(b));
+  }, [inventory, query, listedAssetIds]);
+
+  const listedCount = useMemo(
+    () =>
+      inventory && listedAssetIds
+        ? inventory.filter((i) => listedAssetIds.has(i.assetId)).length
+        : 0,
+    [inventory, listedAssetIds],
+  );
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -99,6 +127,19 @@ export function Step1ItemSelection({
     // P2P-InventoryUnauthorizedMapping — Steam's 401: the account has no CS2
     // inventory at all. Permanent like a private profile, so no retry button.
     const isNotFound = errorCode === "INVENTORY_NOT_FOUND";
+    // T172i S3-2 — envanter metni yalnız sunucu/Steam hatasında doğru; bağlantı,
+    // oturum, hız sınırı ve erişim hatası kendi metnini alır.
+    const kind = error !== undefined && error !== null ? errorKindOf(error) : null;
+    if (
+      !isPrivate &&
+      !isNotFound &&
+      kind !== null &&
+      kind !== "server" &&
+      kind !== "generic" &&
+      kind !== "notFound"
+    ) {
+      return <ErrorState error={error} onRetry={onRetry} />;
+    }
     const titleKey = isPrivate
       ? "error.privateTitle"
       : isNotFound
@@ -128,10 +169,16 @@ export function Step1ItemSelection({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">{t("title")}</h2>
+        <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
         {typeof tradeableCount === "number" && (
-          <p className="text-sm text-gray-600">
-            {t("counts", { tradeable: tradeableCount, total: totalCount ?? 0 })}
+          <p className="text-sm text-fg-muted">
+            {listedCount > 0
+              ? t("countsWithListed", {
+                  selectable: Math.max(tradeableCount - listedCount, 0),
+                  listed: listedCount,
+                  total: totalCount ?? 0,
+                })
+              : t("counts", { tradeable: tradeableCount, total: totalCount ?? 0 })}
           </p>
         )}
       </div>
@@ -141,7 +188,7 @@ export function Step1ItemSelection({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("searchPlaceholder")}
-        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
         aria-label={t("searchPlaceholder")}
       />
 
@@ -154,22 +201,53 @@ export function Step1ItemSelection({
             aria-label={t("title")}
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
           >
-            {visible.map((item) => {
+            {visible.map((item, index) => {
               const isSelected = selectedAssetId === item.assetId;
-              const disabled = !item.tradeable;
+              const listed = listedAssetIds?.has(item.assetId) ?? false;
+              const disabled = !item.tradeable || listed;
+              const prev = index > 0 ? visible[index - 1] : undefined;
+              const prevDisabled =
+                prev !== undefined &&
+                (!prev.tradeable || (listedAssetIds?.has(prev.assetId) ?? false));
+              // Seçilemeyen grubun başı: seçilebilenlerden ayrı bir başlık altında.
+              const startsUnavailable = disabled && index > 0 && !prevDisabled;
               return (
-                <div
-                  key={item.assetId}
-                  className={disabled ? "pointer-events-none opacity-60" : ""}
-                  title={disabled ? t("nonTradeableTooltip") : undefined}
-                >
-                  <ItemCard
-                    variant="selectable"
-                    item={toCardItem(item)}
-                    selected={isSelected && !disabled}
-                    onSelect={disabled ? undefined : () => onSelect(item)}
-                  />
-                </div>
+                <Fragment key={item.assetId}>
+                  {startsUnavailable && (
+                    <p
+                      className="col-span-full mt-3 border-t border-line pt-4 text-xs font-medium uppercase tracking-wide text-fg-subtle"
+                      data-testid="unavailable-heading"
+                    >
+                      {t("unavailableHeading")}
+                    </p>
+                  )}
+                  <div
+                    title={
+                      listed
+                        ? t("listedTooltip")
+                        : !item.tradeable
+                          ? t("nonTradeableTooltip")
+                          : undefined
+                    }
+                    data-listed={listed ? "true" : undefined}
+                    className="h-full"
+                  >
+                    <ItemCard
+                      variant="selectable"
+                      item={toCardItem(item)}
+                      selected={isSelected && !disabled}
+                      disabled={disabled}
+                      note={
+                        listed ? (
+                          <Badge tone="warning" dot>
+                            {t("listedBadge")}
+                          </Badge>
+                        ) : undefined
+                      }
+                      onSelect={disabled ? undefined : () => onSelect(item)}
+                    />
+                  </div>
+                </Fragment>
               );
             })}
           </div>

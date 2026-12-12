@@ -93,8 +93,8 @@ public class TransactionTimedOutNotificationConsumerTests
     // v3.0 — the delivery phase is the SELLER's responsibility now (02 §3.1);
     // the reason text swapped sides with it.
     [InlineData(TimeoutPhase.Delivery,
-        "Item'ı zamanında göndermediniz, işlem iptal oldu ve ödeme alıcıya iade edildi",
-        "Satıcı item'ı göndermedi, ödemeniz iade edildi")]
+        "Eşyayı zamanında göndermediniz, işlem iptal oldu ve ödeme alıcıya iade edildi",
+        "Satıcı eşyayı göndermedi, ödemeniz iade edildi")]
     public async Task Handle_Emits_Phase_Specific_Reason_Text(
         TimeoutPhase phase, string sellerReason, string buyerReason)
     {

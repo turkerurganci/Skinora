@@ -30,7 +30,7 @@ export function InventoryHiddenNotice({ role }: InventoryHiddenNoticeProps) {
   const t = useTranslations("transactionDetail.actions.inventoryHidden");
   return (
     <p
-      className="rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900"
+      className="rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-3 text-sm text-warning-text"
       role="status"
       data-testid={`inventory-hidden-${role}`}
     >

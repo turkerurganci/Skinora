@@ -25,20 +25,26 @@ namespace Skinora.Notifications.Application.EventHandlers;
 public sealed class LatePaymentRefundRequestedNotificationConsumer
     : NotificationConsumerBase<LatePaymentRefundRequestedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public LatePaymentRefundRequestedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<LatePaymentRefundRequestedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.late-payment-refund";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         LatePaymentRefundRequestedEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
+
         var request = new NotificationRequest
         {
             UserId = domainEvent.BuyerId,
@@ -46,6 +52,9 @@ public sealed class LatePaymentRefundRequestedNotificationConsumer
             TransactionId = domainEvent.TransactionId,
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                // T172i (doğrulama tur 3 S4-1) — the body names the item so a
+                // user with several open transactions can tell which one this is.
+                ["ItemName"] = itemName,
                 // LATE_PAYMENT_REFUNDED_Body template references {Amount}: what
                 // the buyer receives. T159a — the refund row carries the received
                 // amount minus the refund's own network fee (owner decision
@@ -61,7 +70,6 @@ public sealed class LatePaymentRefundRequestedNotificationConsumer
             },
         };
 
-        IReadOnlyCollection<NotificationRequest> requests = [request];
-        return Task.FromResult(requests);
+        return [request];
     }
 }

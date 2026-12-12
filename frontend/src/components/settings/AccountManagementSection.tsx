@@ -42,16 +42,16 @@ function ConfirmModalBody({ mode, submitting, error, onConfirm, onClose }: Confi
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-      <h2 id="account-mgmt-modal-title" className="text-lg font-semibold text-gray-900">
+      <h2 id="account-mgmt-modal-title" className="text-lg font-semibold text-fg">
         {t(isDelete ? "delete.modalTitle" : "deactivate.modalTitle")}
       </h2>
-      <p className={cn("text-sm", isDelete ? "text-red-700" : "text-gray-700")}>
+      <p className={cn("text-sm", isDelete ? "text-danger-text" : "text-fg")}>
         {t(isDelete ? "delete.modalWarning" : "deactivate.modalDescription")}
       </p>
 
       {isDelete && (
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium text-gray-700">
+          <span className="font-medium text-fg">
             {t("delete.confirmLabel", { phrase: DELETE_ACCOUNT_CONFIRMATION })}
           </span>
           <input
@@ -60,18 +60,22 @@ function ConfirmModalBody({ mode, submitting, error, onConfirm, onClose }: Confi
             onChange={(e) => setPhrase(e.target.value)}
             placeholder={DELETE_ACCOUNT_CONFIRMATION}
             autoFocus
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+            className="rounded-[var(--radius-control)] border border-line-strong px-3 py-2 text-sm focus:border-danger focus:outline-none focus:ring-1 focus:ring-danger/30"
           />
         </label>
       )}
 
-      {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-sm text-danger-text">
+          {error}
+        </p>
+      )}
 
       <div className="flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("dismiss")}
         </button>
@@ -79,8 +83,8 @@ function ConfirmModalBody({ mode, submitting, error, onConfirm, onClose }: Confi
           type="submit"
           disabled={!canSubmit || submitting}
           className={cn(
-            "rounded-md px-3 py-2 text-sm font-medium text-white disabled:opacity-50",
-            isDelete ? "bg-red-600 hover:bg-red-700" : "bg-gray-600 hover:bg-gray-700",
+            "rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50",
+            isDelete ? "bg-danger hover:opacity-90" : "bg-gray-600 hover:bg-gray-700",
           )}
         >
           {submitting
@@ -119,7 +123,7 @@ function ConfirmModal({ mode, open, submitting, error, onConfirm, onClose }: Con
   return (
     <dialog
       ref={dialogRef}
-      className="w-full max-w-md rounded-lg p-0 backdrop:bg-black/50"
+      className="w-full max-w-md rounded-[var(--radius-card)] p-0 backdrop:bg-black/50"
       aria-labelledby="account-mgmt-modal-title"
     >
       {open && (
@@ -196,9 +200,9 @@ export function AccountManagementSection() {
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-2 text-lg font-semibold text-gray-900">{t("title")}</h2>
-      <p className="mb-4 text-sm text-gray-600">{t("description")}</p>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-2 text-lg font-semibold text-fg">{t("title")}</h2>
+      <p className="mb-4 text-sm text-fg-muted">{t("description")}</p>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
@@ -207,7 +211,7 @@ export function AccountManagementSection() {
             setMode("deactivate");
             setError(null);
           }}
-          className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("deactivate.button")}
         </button>
@@ -217,7 +221,7 @@ export function AccountManagementSection() {
             setMode("delete");
             setError(null);
           }}
-          className="rounded-md border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-2 text-sm font-medium text-danger-text hover:bg-danger-soft"
         >
           {t("delete.button")}
         </button>

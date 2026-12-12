@@ -76,6 +76,8 @@ public sealed class PayoutCompletedNotificationConsumer
                 Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["Amount"] = MoneyFormat.Display(domainEvent.NetAmount),
+                    // T172i (doğrulama tur 3 S4-1) — the body names the item.
+                    ["ItemName"] = data.ItemName,
                 },
             },
             // 03 §2.4 step 6 / 06 §2.13 — completion notice to the seller.

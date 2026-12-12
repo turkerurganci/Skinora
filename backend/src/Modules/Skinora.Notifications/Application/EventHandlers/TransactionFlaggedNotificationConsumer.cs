@@ -1,8 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Notifications.Application.Notifications;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Outbox;
+using Skinora.Shared.Persistence;
+using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.Notifications.Application.EventHandlers;
 
@@ -31,21 +34,33 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// seller: <c>FraudPreCheckService</c> evaluates price deviation, high volume
 /// and dormancy against the seller (02 §14.4).
 /// </para>
+/// <para>
+/// T172i (doğrulama S4-5) — the body names the item, not the raw transaction
+/// GUID: the event carries no item name, so the consumer does one read-only
+/// <see cref="Transaction"/> lookup (the pattern
+/// <see cref="BuyerAcceptedNotificationConsumer"/> uses for the buyer name).
+/// The outbox dispatches after the creating unit of work commits, so the row
+/// exists; if it somehow does not, the id stands in for the name.
+/// </para>
 /// </remarks>
 public sealed class TransactionFlaggedNotificationConsumer
     : NotificationConsumerBase<FraudFlagCreatedEvent>
 {
+    private readonly AppDbContext _dbContext;
+
     public TransactionFlaggedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        AppDbContext dbContext,
         ILogger<TransactionFlaggedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _dbContext = dbContext;
     }
 
     protected override string ConsumerName => "notifications.transaction-flagged";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         FraudFlagCreatedEvent domainEvent,
         CancellationToken cancellationToken)
     {
@@ -53,27 +68,35 @@ public sealed class TransactionFlaggedNotificationConsumer
         // what the flag MEANS, and reading it directly says so. The null check
         // rides along because TRANSACTION_PRE_CREATE always carries one.
         if (domainEvent.Scope != FraudFlagScope.TRANSACTION_PRE_CREATE
-            || domainEvent.TransactionId is null)
+            || domainEvent.TransactionId is not { } transactionId)
         {
-            IReadOnlyCollection<NotificationRequest> none = [];
-            return Task.FromResult(none);
+            return [];
         }
 
-        var request = new NotificationRequest
-        {
-            UserId = domainEvent.UserId,
-            Type = NotificationType.TRANSACTION_FLAGGED,
-            TransactionId = domainEvent.TransactionId,
-            // The template renders {TransactionId}; the resolver substitutes
-            // only what Parameters carries, so an unset key would reach the
-            // user as the literal placeholder.
-            Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["TransactionId"] = domainEvent.TransactionId.Value.ToString("D"),
-            },
-        };
+        var itemName = await _dbContext.Set<Transaction>()
+            .Where(t => t.Id == transactionId)
+            .Select(t => t.ItemName)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        IReadOnlyCollection<NotificationRequest> requests = [request];
-        return Task.FromResult(requests);
+        var transactionIdText = transactionId.ToString("D");
+
+        return
+        [
+            new NotificationRequest
+            {
+                UserId = domainEvent.UserId,
+                Type = NotificationType.TRANSACTION_FLAGGED,
+                TransactionId = transactionId,
+                // The template renders {ItemName}; the resolver substitutes
+                // only what Parameters carries, so an unset key would reach the
+                // user as the literal placeholder. TransactionId stays for
+                // channels/templates that still reference it.
+                Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["ItemName"] = string.IsNullOrWhiteSpace(itemName) ? transactionIdText : itemName,
+                    ["TransactionId"] = transactionIdText,
+                },
+            },
+        ];
     }
 }

@@ -32,8 +32,12 @@ public sealed class TradeUrlParser : ITradeUrlParser
         var token = query.Get("token");
         if (string.IsNullOrWhiteSpace(partner) || string.IsNullOrWhiteSpace(token))
             return null;
-        if (!partner.All(char.IsDigit)) return null;
-        if (!token.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_')) return null;
+        // T172i S3-1 — ASCII only. char.IsDigit / IsLetterOrDigit admit every
+        // Unicode digit and letter (full-width, Arabic-Indic, …); Steam issues
+        // ASCII partner IDs and tokens, and a width-insensitive comparison
+        // further down must never see a look-alike of someone else's ID.
+        if (!partner.All(char.IsAsciiDigit)) return null;
+        if (!token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')) return null;
         if (partner.Length > 20 || token.Length > 20) return null;
 
         var normalized = $"https://{ExpectedHost}{ExpectedPath}?partner={partner}&token={token}";

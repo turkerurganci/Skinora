@@ -19,20 +19,27 @@ namespace Skinora.Notifications.Application.EventHandlers;
 public sealed class DisputeResolvedNotificationConsumer
     : NotificationConsumerBase<DisputeResolvedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public DisputeResolvedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<DisputeResolvedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.dispute-resolved";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         DisputeResolvedEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        // T172i (doğrulama tur 3 S4-1) — the body names the item.
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
+
         var outcome = domainEvent.Outcome == DisputeResolutionOutcome.BUYER_FAVOR
             ? (domainEvent.BuyerRefunded
                 ? "İtirazınız kabul edildi; iadeniz işleme alındı"
@@ -41,17 +48,18 @@ public sealed class DisputeResolvedNotificationConsumer
 
         var requests = new List<NotificationRequest>(2)
         {
-            BuildRequest(domainEvent, domainEvent.BuyerId, outcome),
-            BuildRequest(domainEvent, domainEvent.SellerId, outcome),
+            BuildRequest(domainEvent, domainEvent.BuyerId, outcome, itemName),
+            BuildRequest(domainEvent, domainEvent.SellerId, outcome, itemName),
         };
 
-        return Task.FromResult<IReadOnlyCollection<NotificationRequest>>(requests);
+        return requests;
     }
 
     private static NotificationRequest BuildRequest(
         DisputeResolvedEvent domainEvent,
         Guid recipientUserId,
-        string outcome) => new()
+        string outcome,
+        string itemName) => new()
         {
             UserId = recipientUserId,
             Type = NotificationType.DISPUTE_RESULT,
@@ -59,6 +67,7 @@ public sealed class DisputeResolvedNotificationConsumer
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Outcome"] = outcome,
+                ["ItemName"] = itemName,
             },
         };
 }

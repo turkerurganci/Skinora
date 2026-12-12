@@ -60,31 +60,64 @@ let refreshInFlight: Promise<string | null> | null = null;
  * (A9, 07 §4.10). Anonymous + cookie-based, so this is a raw credentialed fetch
  * that must NOT route through {@link apiClient} (which would recurse on its own
  * 401 handling). Returns the new access token, or null when the session cannot
- * be refreshed (missing/expired/reused cookie).
+ * be refreshed (missing/expired/reused cookie). Rotation is serialised across
+ * tabs ({@link withRefreshLock}).
  */
 export function refreshAccessToken(): Promise<string | null> {
   if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        });
-        if (!response.ok) return null;
-        const body = (await response.json()) as ApiResponse<{
-          accessToken: string;
-          expiresIn: number;
-        }>;
-        if (!body.success || !body.data?.accessToken) return null;
-        return body.data.accessToken;
-      } catch {
-        return null;
-      } finally {
-        refreshInFlight = null;
-      }
-    })();
+    refreshInFlight = withRefreshLock(rotateRefreshCookie).finally(() => {
+      refreshInFlight = null;
+    });
   }
   return refreshInFlight;
+}
+
+/** Web Locks name shared by every tab of this origin. */
+export const REFRESH_LOCK_NAME = "skinora-auth-refresh";
+
+/**
+ * T172i (DEFERRED_BACKLOG MultiTabSessionRevoked) — `refreshInFlight` only
+ * joins refreshes inside one tab. Two tabs refreshing at once sent the same
+ * refresh cookie twice; the server reads the second as a replayed token and
+ * revokes every session (05 §6.1). A Web Lock serialises the rotation across
+ * tabs: the second tab waits, and when it runs the cookie jar already holds the
+ * rotated cookie. If the first tab already stored a new access token, the
+ * second one takes it without rotating again. Browsers without Web Locks keep
+ * the per-tab behaviour.
+ */
+async function withRefreshLock(run: () => Promise<string | null>): Promise<string | null> {
+  if (typeof navigator === "undefined" || !navigator.locks?.request) return run();
+  const tokenBefore = getAccessToken();
+  return await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
+    const tokenNow = getAccessToken();
+    if (tokenNow && tokenNow !== tokenBefore) return tokenNow;
+    const rotated = await run();
+    // T172i doğrulama S4-7 — the new token is stored BEFORE the lock is
+    // released. Storing it afterwards (in the caller) left a window in which a
+    // waiting tab took the lock, still saw the old token and rotated a second
+    // time.
+    if (rotated) useAuthStore.getState().setAccessToken(rotated);
+    return rotated;
+  });
+}
+
+/** One POST /auth/refresh; null when the session cannot be refreshed. */
+async function rotateRefreshCookie(): Promise<string | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as ApiResponse<{
+      accessToken: string;
+      expiresIn: number;
+    }>;
+    if (!body.success || !body.data?.accessToken) return null;
+    return body.data.accessToken;
+  } catch {
+    return null;
+  }
 }
 
 function redirectToLogin(): void {
@@ -93,8 +126,18 @@ function redirectToLogin(): void {
   if (window.location.pathname.includes("/auth/")) return;
   // Intentional hard navigation: this runs outside React (no router), after the
   // session was cleared, and a full reload drops every cached query/store.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign("/auth/login");
+  // T172i (tur Orta 26) — kullanıcı oturumu düşünce bulunduğu yere geri döner
+  // ve giriş ekranı "oturumun sona erdi" der; ödeme ekranındaki alıcı adresi
+  // kaybetmez.
+  window.location.assign(buildLoginRedirect(window.location.pathname, window.location.search));
+}
+
+/** `/tr/transactions/x?y` → `/tr/auth/login?returnUrl=%2Ftr%2Ftransactions%2Fx%3Fy&reason=expired`. */
+export function buildLoginRedirect(pathname: string, search: string): string {
+  const first = pathname.split("/")[1] ?? "";
+  const locale = /^(en|tr|es|zh)$/.test(first) ? first : "en";
+  const query = new URLSearchParams({ returnUrl: pathname + search, reason: "expired" });
+  return `/${locale}/auth/login?${query.toString()}`;
 }
 
 /**

@@ -1,4 +1,13 @@
 import { NotificationType } from "@/types/enums";
+import {
+  ArrowLeftRight,
+  CircleCheck,
+  CircleX,
+  ShieldAlert,
+  TriangleAlert,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * Six S11 ikon kategorisi tanımlandığı 04 §7.7. The 27 backend
@@ -71,19 +80,31 @@ const CATEGORY_BY_TYPE: Record<NotificationType, NotificationIconCategory> = {
   [NotificationType.ADMIN_PAYMENT_FAILURE]: "flag",
 };
 
-const ICON_BY_CATEGORY: Record<NotificationIconCategory, string> = {
-  transactionUpdate: "🔄",
-  payment: "💰",
-  warning: "⚠",
-  completion: "✅",
-  cancellation: "❌",
-  flag: "🔍",
+/**
+ * T172i (Düşük 13) — emoji yerine lucide ikonu ve anlam tonu. Emoji işletim
+ * sistemine göre farklı görünüyordu (Windows'ta kahverengi işaretler).
+ */
+export type NotificationTone = "accent" | "success" | "warning" | "danger" | "neutral";
+
+const VISUAL_BY_CATEGORY: Record<
+  NotificationIconCategory,
+  { icon: LucideIcon; tone: NotificationTone }
+> = {
+  transactionUpdate: { icon: ArrowLeftRight, tone: "accent" },
+  payment: { icon: Wallet, tone: "accent" },
+  warning: { icon: TriangleAlert, tone: "warning" },
+  completion: { icon: CircleCheck, tone: "success" },
+  cancellation: { icon: CircleX, tone: "danger" },
+  flag: { icon: ShieldAlert, tone: "warning" },
 };
 
 export function categoryForType(type: NotificationType): NotificationIconCategory {
   return CATEGORY_BY_TYPE[type] ?? "transactionUpdate";
 }
 
-export function iconForType(type: NotificationType): string {
-  return ICON_BY_CATEGORY[categoryForType(type)];
+export function visualForType(type: NotificationType): {
+  icon: LucideIcon;
+  tone: NotificationTone;
+} {
+  return VISUAL_BY_CATEGORY[categoryForType(type)];
 }

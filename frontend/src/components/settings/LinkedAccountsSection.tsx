@@ -57,25 +57,25 @@ function AccountRow({
   return (
     <div className="flex items-center justify-between gap-4 py-3">
       <div className="flex-1">
-        <div className="font-medium text-gray-900">{label}</div>
+        <div className="font-medium text-fg">{label}</div>
         <div className="text-sm">
           {connected ? (
-            <span className="text-green-700">
+            <span className="text-success-text">
               {connectedBadge}
-              {username && <span className="ml-2 text-gray-600">{username}</span>}
+              {username && <span className="ml-2 text-fg-muted">{username}</span>}
             </span>
           ) : (
-            <span className="text-gray-500">{notConnectedBadge}</span>
+            <span className="text-fg-subtle">{notConnectedBadge}</span>
           )}
         </div>
-        {!available && <div className="mt-1 text-xs text-gray-500">{unavailableLabel}</div>}
+        {!available && <div className="mt-1 text-xs text-fg-subtle">{unavailableLabel}</div>}
       </div>
       {connected ? (
         <button
           type="button"
           onClick={onDisconnect}
           disabled={disconnecting}
-          className="rounded-md border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-2 text-sm font-medium text-danger-text hover:bg-danger-soft disabled:opacity-50"
         >
           {disconnecting ? disconnectingLabel : disconnectLabel}
         </button>
@@ -84,7 +84,7 @@ function AccountRow({
           type="button"
           onClick={onConnect}
           disabled={connecting || !available}
-          className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {connecting ? connectingLabel : connectLabel}
         </button>
@@ -194,10 +194,10 @@ export function LinkedAccountsSection({ settings }: LinkedAccountsSectionProps) 
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-4 text-lg font-semibold text-gray-900">{t("title")}</h2>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-4 text-lg font-semibold text-fg">{t("title")}</h2>
 
-      <div className="divide-y divide-gray-100">
+      <div className="divide-y divide-line">
         <AccountRow
           label={t("telegram.label")}
           username={settings.notifications.telegram.username}
@@ -236,7 +236,11 @@ export function LinkedAccountsSection({ settings }: LinkedAccountsSectionProps) 
         )}
       </div>
 
-      {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="mt-3 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-sm text-danger-text">
+          {error}
+        </p>
+      )}
 
       <TelegramConnectModal
         open={telegramModalOpen}

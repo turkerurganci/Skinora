@@ -70,19 +70,19 @@ export function TosModal({
         className,
       )}
     >
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-        <h2 id={titleId} className="text-xl font-semibold text-gray-900">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-surface p-6 shadow-xl">
+        <h2 id={titleId} className="text-xl font-semibold text-fg">
           {title ?? t("title")}
         </h2>
-        <p id={descId} className="mt-2 text-sm text-gray-600">
+        <p id={descId} className="mt-2 text-sm text-fg-muted">
           {description ?? t("description")}
         </p>
 
-        <div className="mt-4 rounded-md bg-gray-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <div className="mt-4 rounded-[var(--radius-control)] bg-surface-2 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">
             {t("summaryHeading")}
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-fg">
             {summaryKeys.map((key) => (
               <li key={key}>{t(`summary.${key}`)}</li>
             ))}
@@ -96,27 +96,27 @@ export function TosModal({
               type="checkbox"
               checked={ageChecked}
               onChange={(e) => setAgeChecked(e.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              className="mt-1 h-4 w-4 rounded border-line-strong text-accent-text focus:ring-accent/25"
               data-testid="tos-age-checkbox"
             />
-            <span className="text-sm text-gray-800">{t("ageCheckbox")}</span>
+            <span className="text-sm text-fg">{t("ageCheckbox")}</span>
           </label>
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
               checked={tosChecked}
               onChange={(e) => setTosChecked(e.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              className="mt-1 h-4 w-4 rounded border-line-strong text-accent-text focus:ring-accent/25"
               data-testid="tos-accept-checkbox"
             />
-            <span className="text-sm text-gray-800">
+            <span className="text-sm text-fg">
               {t.rich("tosCheckbox", {
                 link: (chunks) => (
                   <a
                     href={tosHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-blue-600 underline-offset-2 hover:underline"
+                    className="font-medium text-accent-text underline-offset-2 hover:underline"
                   >
                     {chunks}
                   </a>
@@ -127,7 +127,7 @@ export function TosModal({
         </fieldset>
 
         {errorMessage && (
-          <p className="mt-4 text-sm text-red-600" role="alert">
+          <p className="mt-4 text-sm text-danger-text" role="alert">
             {errorMessage}
           </p>
         )}
@@ -140,10 +140,10 @@ export function TosModal({
             aria-busy={submitting || undefined}
             onClick={() => canSubmit && onAccept({ tosVersion, ageOver18: true })}
             className={cn(
-              "inline-flex w-full items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2",
+              "inline-flex w-full items-center justify-center rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2",
               canSubmit
-                ? "bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500"
-                : "cursor-not-allowed bg-gray-300 text-gray-600",
+                ? "bg-accent text-white hover:bg-accent-hover focus:ring-accent/25"
+                : "cursor-not-allowed bg-line-strong text-fg-muted",
             )}
             data-testid="tos-submit"
           >
@@ -153,7 +153,7 @@ export function TosModal({
             <button
               type="button"
               onClick={onAgeRejected}
-              className="text-xs text-gray-500 hover:text-gray-700 hover:underline"
+              className="text-xs text-fg-subtle hover:text-fg hover:underline"
             >
               {t("notEligible")}
             </button>
@@ -163,7 +163,7 @@ export function TosModal({
               type="button"
               onClick={() => setDeclineOpen((v) => !v)}
               aria-expanded={declineOpen}
-              className="text-xs text-gray-500 hover:text-gray-700 hover:underline"
+              className="text-xs text-fg-subtle hover:text-fg hover:underline"
               data-testid="tos-decline-toggle"
             >
               {t("decline.toggle")}
@@ -173,7 +173,7 @@ export function TosModal({
 
         {declineSlot && declineOpen && (
           <div className="mt-4 space-y-3" data-testid="tos-decline-panel">
-            <p className="text-sm text-gray-700">{t("decline.description")}</p>
+            <p className="text-sm text-fg">{t("decline.description")}</p>
             {declineSlot}
           </div>
         )}

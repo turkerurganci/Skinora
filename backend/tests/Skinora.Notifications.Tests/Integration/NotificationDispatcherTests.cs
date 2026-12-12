@@ -285,8 +285,8 @@ public class NotificationDispatcherTests : IntegrationTestBase
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync();
 
-        Assert.Equal("Yeni işlem davetin var", notification.Title);
-        Assert.Contains("AK-47 için işlem daveti aldın", notification.Body);
+        Assert.Equal("Yeni işlem davetiniz var", notification.Title);
+        Assert.Contains("AK-47 için işlem daveti aldınız", notification.Body);
     }
 
     [Fact]

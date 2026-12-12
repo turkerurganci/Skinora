@@ -107,24 +107,26 @@ export function WalletAddressInput({
     return (
       <div
         className={cn(
-          "flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4",
+          "flex flex-col gap-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4",
           className,
         )}
         data-testid="wallet-address-confirm"
       >
-        <p className="text-sm font-medium text-blue-900">{t("confirmTitle")}</p>
-        <p className="text-sm text-blue-900">
+        <p className="text-sm font-medium text-accent-text">{t("confirmTitle")}</p>
+        <p className="text-sm text-accent-text">
           <span className="font-medium">{t("networkLabel")}:</span>{" "}
           <span className="font-semibold" data-testid="wallet-address-confirm-network">
             {label}
           </span>
         </p>
-        <code className="break-all rounded-md bg-white px-3 py-2 text-sm">{value}</code>
+        <code className="break-all rounded-[var(--radius-control)] bg-surface px-3 py-2 text-sm">
+          {value}
+        </code>
         {network === BlockchainNetwork.ETHEREUM && (
-          <p className="text-xs text-blue-900">{t("evmSameAddressNote")}</p>
+          <p className="text-xs text-accent-text">{t("evmSameAddressNote")}</p>
         )}
         {needsChecksumConfirm && (
-          <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+          <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-2 text-sm text-warning-text">
             <input
               type="checkbox"
               checked={checksumConfirmed}
@@ -139,7 +141,7 @@ export function WalletAddressInput({
           <button
             type="button"
             onClick={handleEdit}
-            className="rounded-md border border-blue-300 bg-white px-3 py-2 text-sm text-blue-700 hover:bg-blue-100"
+            className="rounded-[var(--radius-control)] border border-accent/30 bg-surface px-3 py-2 text-sm text-accent-text hover:bg-accent-soft"
           >
             {t("edit")}
           </button>
@@ -147,7 +149,7 @@ export function WalletAddressInput({
             type="button"
             onClick={handleConfirm}
             disabled={needsChecksumConfirm && !checksumConfirmed}
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t("confirm")}
           </button>
@@ -160,7 +162,7 @@ export function WalletAddressInput({
   const hintId = `${inputId}-hint`;
   return (
     <form onSubmit={handleSubmit} className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={inputId} className="text-sm font-medium text-gray-700">
+      <label htmlFor={inputId} className="text-sm font-medium text-fg">
         {t("label", { network: label })}
       </label>
       <input
@@ -176,23 +178,25 @@ export function WalletAddressInput({
         aria-invalid={error ? "true" : undefined}
         aria-describedby={error ? `${hintId} ${errorId}` : hintId}
         className={cn(
-          "rounded-md border bg-white px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2",
-          error ? "border-red-300 focus:ring-red-200" : "border-gray-300 focus:ring-blue-200",
+          "rounded-[var(--radius-control)] border bg-surface px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2",
+          error
+            ? "border-danger/30 focus:ring-danger/30"
+            : "border-line-strong focus:ring-accent/25",
           phase === "validating" && "opacity-60",
         )}
       />
-      <span id={hintId} className="text-xs text-gray-500">
+      <span id={hintId} className="text-xs text-fg-subtle">
         {network === BlockchainNetwork.ETHEREUM ? t("hintEthereum") : t("hintTron")}
       </span>
       {error && (
-        <span id={errorId} role="alert" className="text-xs text-red-600">
+        <span id={errorId} role="alert" className="text-xs text-danger-text">
           {error}
         </span>
       )}
       <button
         type="submit"
         disabled={phase === "validating"}
-        className="inline-flex items-center justify-center gap-2 self-start rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className="inline-flex items-center justify-center gap-2 self-start rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
       >
         {phase === "validating" ? (
           <>

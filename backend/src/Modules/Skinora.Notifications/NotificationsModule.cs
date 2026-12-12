@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Skinora.Notifications.Application.Channels;
+using Skinora.Notifications.Application.EventHandlers;
 using Skinora.Notifications.Application.Inbox;
 using Skinora.Notifications.Application.Notifications;
 using Skinora.Notifications.Application.Templates;
@@ -56,6 +57,9 @@ public static class NotificationsModule
 
         services.AddScoped<INotificationTemplateResolver, ResxNotificationTemplateResolver>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+
+        // T172i (doğrulama tur 3 S4-1) — item name for bodies whose event lacks it.
+        services.AddScoped<ITransactionItemNameSource, TransactionItemNameSource>();
 
         // T38 — platform-in-app inbox endpoints (07 §8.1–§8.4).
         services.AddScoped<INotificationInboxService, NotificationInboxService>();

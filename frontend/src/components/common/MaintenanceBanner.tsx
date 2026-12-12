@@ -11,10 +11,10 @@ export type MaintenanceVariant =
   | "blockchainDegradation";
 
 const VARIANT_STYLES: Record<MaintenanceVariant, string> = {
-  plannedMaintenance: "bg-yellow-100 border-yellow-300 text-yellow-900",
-  activeMaintenance: "bg-red-100 border-red-300 text-red-900",
-  steamOutage: "bg-orange-100 border-orange-300 text-orange-900",
-  blockchainDegradation: "bg-orange-100 border-orange-300 text-orange-900",
+  plannedMaintenance: "bg-warning-soft border-warning/30 text-warning-text",
+  activeMaintenance: "bg-danger-soft border-danger/30 text-danger-text",
+  steamOutage: "bg-warning-soft border-warning/30 text-warning-text",
+  blockchainDegradation: "bg-warning-soft border-warning/30 text-warning-text",
 };
 
 export interface MaintenanceBannerProps {

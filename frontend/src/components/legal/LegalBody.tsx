@@ -39,7 +39,7 @@ export function LegalBody({ text }: { text: string }) {
   }
 
   return (
-    <div className="mt-2 space-y-3 text-base leading-relaxed text-gray-700">
+    <div className="mt-3 space-y-3">
       {runs.map((run, i): ReactNode => {
         if (run.kind === "ul") {
           return (

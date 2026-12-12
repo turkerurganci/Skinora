@@ -35,6 +35,7 @@ public class LatePaymentRefundRequestedNotificationConsumerTests
         var processed = new InMemoryProcessedEventStore();
         var sut = new LatePaymentRefundRequestedNotificationConsumer(
             dispatcher, processed,
+            new FixedTransactionItemNameSource(),
             NullLogger<LatePaymentRefundRequestedNotificationConsumer>.Instance);
 
         var buyerId = Guid.NewGuid();
@@ -58,6 +59,7 @@ public class LatePaymentRefundRequestedNotificationConsumerTests
         var processed = new InMemoryProcessedEventStore();
         var sut = new LatePaymentRefundRequestedNotificationConsumer(
             dispatcher, processed,
+            new FixedTransactionItemNameSource(),
             NullLogger<LatePaymentRefundRequestedNotificationConsumer>.Instance);
 
         var domainEvent = CreateEvent(Guid.NewGuid(), Guid.NewGuid());

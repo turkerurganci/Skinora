@@ -35,10 +35,10 @@ function ToggleRow({
   return (
     <div className="flex items-start justify-between gap-4 py-3">
       <div className="flex-1">
-        <div className="font-medium text-gray-900">{label}</div>
-        {description && <div className="text-sm text-gray-500">{description}</div>}
+        <div className="font-medium text-fg">{label}</div>
+        {description && <div className="text-sm text-fg-subtle">{description}</div>}
         {disabled && disabledReason && (
-          <div className="mt-1 text-xs text-gray-500">{disabledReason}</div>
+          <div className="mt-1 text-xs text-fg-subtle">{disabledReason}</div>
         )}
       </div>
       <button
@@ -50,15 +50,15 @@ function ToggleRow({
         onClick={() => !disabled && onChange(!checked)}
         className={cn(
           "relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
-          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
-          checked ? "bg-blue-600" : "bg-gray-300",
+          "focus:outline-none focus:ring-2 focus:ring-accent/25 focus:ring-offset-2",
+          checked ? "bg-accent" : "bg-line-strong",
           disabled && "cursor-not-allowed opacity-50",
         )}
       >
         <span
           aria-hidden="true"
           className={cn(
-            "inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition",
+            "inline-block h-5 w-5 transform rounded-full bg-surface shadow ring-0 transition",
             checked ? "translate-x-5" : "translate-x-0",
           )}
         />
@@ -228,10 +228,10 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
     emailAvailable && !!email.address && !email.verified && !emailAddressChanged;
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-4 text-lg font-semibold text-gray-900">{t("title")}</h2>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="mb-4 text-lg font-semibold text-fg">{t("title")}</h2>
 
-      <div className="divide-y divide-gray-100">
+      <div className="divide-y divide-line">
         <ToggleRow
           label={t("channels.platform.label")}
           description={t("channels.platform.description")}
@@ -273,21 +273,21 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
                 value={emailAddress}
                 onChange={(e) => setEmailAddress(e.target.value)}
                 placeholder={t("email.placeholder")}
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full rounded-[var(--radius-control)] border border-line-strong px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/25"
               />
               {email.address && email.verified && (
-                <p className="mt-1 text-xs text-green-700">{t("email.verifiedBadge")}</p>
+                <p className="mt-1 text-xs text-success-text">{t("email.verifiedBadge")}</p>
               )}
               {email.address && !email.verified && (
-                <p className="mt-1 text-xs text-amber-700">{t("email.unverifiedBadge")}</p>
+                <p className="mt-1 text-xs text-warning-text">{t("email.unverifiedBadge")}</p>
               )}
-              {emailError && <p className="mt-1 text-xs text-red-600">{emailError}</p>}
+              {emailError && <p className="mt-1 text-xs text-danger-text">{emailError}</p>}
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
                 disabled={!emailAddressChanged || emailSaving}
-                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {emailSaving ? t("email.saving") : t("email.save")}
               </button>
@@ -296,7 +296,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
                   type="button"
                   onClick={handleSendVerification}
                   disabled={verifySending || cooldownActive}
-                  className="rounded-md border border-blue-600 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                  className="rounded-[var(--radius-control)] border border-accent px-3 py-2 text-sm font-medium text-accent-text hover:bg-accent-soft disabled:opacity-50"
                 >
                   {verifySending ? t("verify.sending") : t("verify.sendButton")}
                 </button>
@@ -305,24 +305,24 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
           </form>
 
           {cooldownActive && cooldownUntil !== null && (
-            <p className="mt-2 text-xs text-gray-600" role="status" aria-live="polite">
+            <p className="mt-2 text-xs text-fg-muted" role="status" aria-live="polite">
               {t("verify.resendInLabel")}{" "}
-              <InlineCountdown deadline={cooldownUntil} className="font-medium text-gray-900" />
+              <InlineCountdown deadline={cooldownUntil} className="font-medium text-fg" />
             </p>
           )}
 
           {verifyOpen && (
             <form
               onSubmit={handleVerifyCode}
-              className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3"
+              className="mt-3 rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3"
             >
               {verifySentTo && (
-                <p className="mb-2 text-sm text-blue-900">
+                <p className="mb-2 text-sm text-accent-text">
                   {t("verify.sentTo", { address: verifySentTo })}
                 </p>
               )}
               {codeExpiresAt !== null && (
-                <p className="mb-2 text-xs text-blue-800">
+                <p className="mb-2 text-xs text-accent-text">
                   {t("verify.expiresInLabel")}{" "}
                   <InlineCountdown
                     deadline={codeExpiresAt}
@@ -338,12 +338,12 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value)}
                   placeholder={t("verify.codePlaceholder")}
-                  className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="flex-1 rounded-[var(--radius-control)] border border-line-strong px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/25"
                 />
                 <button
                   type="submit"
                   disabled={!verifyCode.trim() || verifying}
-                  className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {verifying ? t("verify.verifying") : t("verify.verify")}
                 </button>
@@ -354,16 +354,18 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
                     setVerifyCode("");
                     setVerifyError(null);
                   }}
-                  className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {t("verify.cancel")}
                 </button>
               </div>
-              {verifyError && <p className="mt-2 text-xs text-red-600">{verifyError}</p>}
+              {verifyError && <p className="mt-2 text-xs text-danger-text">{verifyError}</p>}
             </form>
           )}
 
-          {!verifyOpen && verifyError && <p className="mt-2 text-xs text-red-600">{verifyError}</p>}
+          {!verifyOpen && verifyError && (
+            <p className="mt-2 text-xs text-danger-text">{verifyError}</p>
+          )}
         </div>
 
         <ToggleRow
