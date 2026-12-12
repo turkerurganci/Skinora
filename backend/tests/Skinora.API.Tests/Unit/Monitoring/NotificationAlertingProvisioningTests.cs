@@ -230,11 +230,14 @@ public sealed class NotificationAlertingProvisioningTests
     public void Watchdog_ReadsGrafanasEvaluationFailures_FromTheScrapedGrafana_OnTheWarningChannel()
     {
         var block = RuleBlock(WatchdogRule);
-        Assert.Contains(
-            "expr: sum(rate(grafana_alerting_rule_evaluation_failures_total{job=\"skinora-grafana\"}[2m])) or vector(0)",
+        // The window itself is checked against the group intervals in
+        // Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment.
+        Assert.Matches(
+            @"\n {14}expr: sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\n",
             block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
-        // 5 minutes: a 1–2 minute lock stays silent, a lasting failure does not.
+        // 5 minutes: a one-minute lock stays silent, a lasting failure does not
+        // (T172j_REPORT "Doğrulama turları", measured on 11.3.0).
         Assert.Matches(@"\n {8}for: 5m\n", block);
         Assert.Contains("severity: warning", block);
         Assert.DoesNotContain("category: money", block);
@@ -245,6 +248,53 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Matches(
             @"- job_name: 'skinora-grafana'\n\s+metrics_path: /metrics\n\s+static_configs:\n\s+- targets: \['skinora-grafana:3000'\]",
             prometheus);
+    }
+
+    [Fact]
+    public void Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment()
+    {
+        // T172j doğrulama S3 (⚠ PARA): a rule in the slowest group that keeps
+        // failing adds one failure per group interval. With a [2m] window and a
+        // 2-minute group the step could fall between the sample before the
+        // window and its first sample: the watchdog read 0 for 9 minutes while
+        // a money rule was blind, and sent "ÇÖZÜLDÜ" meanwhile (measured on
+        // 11.3.0). The window must hold two failures of the slowest group plus
+        // one scrape, whatever the alignment of Grafana's evaluation and
+        // Prometheus' scrape.
+        var rules = Read("rules.yml");
+        var slowestGroup = Regex.Matches(rules, @"\n {4}interval: ([0-9smh]+)\n")
+            .Select(m => Duration(m.Groups[1].Value))
+            .Max();
+
+        var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
+        var job = Regex.Match(prometheus, @"\n  - job_name: 'skinora-grafana'\n((?: {4}[^\n]*\n)+)").Groups[1].Value;
+        Assert.NotEmpty(job);
+        var jobInterval = Regex.Match(job, @"(?m)^ {4}scrape_interval: ([0-9smh]+)$");
+        var scrape = Duration(jobInterval.Success
+            ? jobInterval.Groups[1].Value
+            : Regex.Match(prometheus, @"\nglobal:\n(?: {2}[^\n]*\n)*? {2}scrape_interval: ([0-9smh]+)\n").Groups[1].Value);
+
+        var window = Duration(Regex.Match(
+            RuleBlock(WatchdogRule),
+            @"grafana_alerting_rule_evaluation_failures_total\{[^}]*\}\[([0-9smh]+)\]").Groups[1].Value);
+
+        Assert.True(slowestGroup > TimeSpan.Zero && scrape > TimeSpan.Zero && window > TimeSpan.Zero);
+        Assert.True(
+            window >= 2 * slowestGroup + scrape,
+            $"watchdog window {window} < 2 × slowest group interval {slowestGroup} + scrape interval {scrape}");
+    }
+
+    private static TimeSpan Duration(string text)
+    {
+        var parts = Regex.Matches(text, @"(\d+)(ms|s|m|h)");
+        Assert.True(parts.Count > 0 && string.Concat(parts.Select(p => p.Value)) == text, $"unsupported duration '{text}'");
+        return parts.Aggregate(TimeSpan.Zero, (sum, p) => sum + (p.Groups[2].Value switch
+        {
+            "ms" => TimeSpan.FromMilliseconds(int.Parse(p.Groups[1].Value)),
+            "s" => TimeSpan.FromSeconds(int.Parse(p.Groups[1].Value)),
+            "m" => TimeSpan.FromMinutes(int.Parse(p.Groups[1].Value)),
+            _ => TimeSpan.FromHours(int.Parse(p.Groups[1].Value)),
+        }));
     }
 
     [Fact]
@@ -268,19 +318,60 @@ public sealed class NotificationAlertingProvisioningTests
         var text = Read("contactpoints.yml");
         var receivers = Regex.Split(text, @"\n      - uid: ").Skip(1).ToList();
         Assert.Equal(5, receivers.Count);
+
+        // T172j doğrulama S4-4: every receiver calls ITS template — a money
+        // alarm sent through the warning template arrived as "⚠️ UYARI".
+        var expectedTemplate = new Dictionary<string, string>
+        {
+            ["telegram-critical-1"] = "skinora.telegram.critical",
+            ["email-critical-1"] = "skinora.email.body",
+            ["telegram-warning-1"] = "skinora.telegram.warning",
+            ["money-alarm-telegram"] = "skinora.telegram.money",
+            ["money-alarm-email"] = "skinora.email.body",
+        };
+        Assert.Equal(expectedTemplate.Keys.ToHashSet(), receivers.Select(r => r[..r.IndexOf('\n')]).ToHashSet());
         foreach (var receiver in receivers)
         {
+            var uid = receiver[..receiver.IndexOf('\n')];
+            Assert.Matches($@"\n {{10}}message: '\{{\{{ template ""{Regex.Escape(expectedTemplate[uid])}"" \. \}}\}}'\n", receiver);
             if (receiver.Contains("type: telegram"))
             {
-                Assert.Matches(@"\n {10}message: '\{\{ template ""skinora\.telegram\.(critical|warning|money)"" \. \}\}'\n", receiver);
+                Assert.StartsWith("skinora.telegram.", expectedTemplate[uid]);
             }
             else
             {
                 Assert.Contains("type: email", receiver);
-                Assert.Contains("message: '{{ template \"skinora.email.body\" . }}'", receiver);
                 Assert.Matches(@"\n {10}subject: >-\n {12}\{\{ if \.Alerts\.Firing \}\}\[Skinora\] [^\n]*\{\{ else \}\}\[Skinora\] [^\n]* çözüldü\{\{ end \}\}\n", receiver);
             }
         }
+        Assert.Contains("{{ if .Alerts.Firing }}[Skinora] KRİTİK ALARM ({{ len .Alerts.Firing }}){{ else }}[Skinora] Kritik alarm çözüldü{{ end }}", text);
+        Assert.Contains("{{ if .Alerts.Firing }}[Skinora] PARA ALARMI ({{ len .Alerts.Firing }}){{ else }}[Skinora] Para alarmı çözüldü{{ end }}", text);
+
+        // Each Telegram template carries its own Turkish header; the resolved
+        // block and the line format (alert name — summary) are shared.
+        var templates = Read("templates.yml");
+        foreach (var (name, header) in new[]
+        {
+            ("skinora.telegram.critical", "🔴 KRİTİK ALARM ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.warning", "⚠️ UYARI ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.money", "💰 PARA ALARMI ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.lines", "✅ ÇÖZÜLDÜ ({{ len .Alerts.Resolved }})"),
+        })
+        {
+            Assert.Contains(header, TemplateDefinition(templates, name));
+        }
+        foreach (var name in new[] { "skinora.telegram.critical", "skinora.telegram.warning", "skinora.telegram.money" })
+        {
+            Assert.Contains("{{ template \"skinora.telegram.lines\" . }}", TemplateDefinition(templates, name));
+        }
+        Assert.Contains(
+            "• [{{ template \"skinora.severity\" . }}] {{ .Labels.alertname }} — {{ .Annotations.summary }}",
+            TemplateDefinition(templates, "skinora.telegram.line"));
+        Assert.Contains("{{ range .Alerts.Firing }}{{ template \"skinora.telegram.line\" . }}", TemplateDefinition(templates, "skinora.telegram.lines"));
+        Assert.Contains("{{ range .Alerts.Resolved }}{{ template \"skinora.telegram.line\" . }}", TemplateDefinition(templates, "skinora.telegram.lines"));
+        var severity = TemplateDefinition(templates, "skinora.severity");
+        Assert.Contains("\"critical\" }}KRİTİK", severity);
+        Assert.Contains("\"warning\" }}UYARI", severity);
         // The English headers of T165 (and Grafana's default e-mail list).
         foreach (var english in new[] { "FIRING", "RESOLVED", "WARNING", "alert(s)" })
         {
@@ -632,6 +723,15 @@ public sealed class NotificationAlertingProvisioningTests
         var block = RuleBlock("notification-delivery-exhausted");
         Assert.Contains($"(time() - max by (channel) ({PrometheusNotificationAdminAlertSink.LastExhausted.Name})) or vector(1e12)", block);
         Assert.Matches(@"type: lt\s+params: \[3600\]", block);
+    }
+
+    /// <summary>The text of one named template, up to the next definition.</summary>
+    private static string TemplateDefinition(string templates, string name)
+    {
+        var start = templates.IndexOf($"{{{{ define \"{name}\" -}}}}", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"templates.yml has no template {name}");
+        var next = templates.IndexOf("{{ define \"", start + 1, StringComparison.Ordinal);
+        return next < 0 ? templates[start..] : templates[start..next];
     }
 
     private static string RuleBlock(string uid)

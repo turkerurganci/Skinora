@@ -2167,7 +2167,7 @@ groups:
       # 08 §3.3c). The backend's dispatcher publishes, per network, the refunds
       # the limit holds; any held refund pages until it goes (window or AD42).
       - uid: deposit-refund-daily-limit-held
-        title: İade Günlük Depozit İade Tavanına Takıldı
+        title: Depozit İadesi Günlük Tavana Takıldı
         condition: C
         data:
           - refId: A
@@ -2222,10 +2222,25 @@ groups:
       # one-minute lock of Grafana's own SQLite no longer fires nine money
       # alarms and resolves them a minute later (12 Ara 2026). The price is
       # that a rule that cannot run says nothing — this rule says it, once the
-      # failures have lasted 5 minutes. Source: Grafana's own counter
+      # failures have lasted 5 minutes (`for`). Source: Grafana's own counter
       # (org-wide, no per-rule label — measured on 11.3.0), scraped by
       # Prometheus (job skinora-grafana). Warning, not money: it goes to the
       # warning channel, never as "PARA ALARMI".
+      #
+      # Window [5m] (T172j doğrulama S3, ⚠ PARA): a rule of the 2-minute group
+      # that keeps failing adds one failure every 2 minutes, about a second
+      # after the tick this rule is evaluated on. With [2m] the step could
+      # fall between the sample before the window and its first sample: the
+      # watchdog read 0 for 9 minutes while a money rule was blind, and sent
+      # "ÇÖZÜLDÜ" meanwhile. The window holds two failures of the slowest
+      # group plus one scrape (2 × 2m + 15s ≤ 5m — the test reads both
+      # intervals), so a lasting failure is seen at every evaluation, at every
+      # scrape alignment (measured on 11.3.0, T172j_REPORT "Doğrulama
+      # turları"). This rule is itself in the 2-minute group: `for: 5m` means
+      # true at four evaluations in a row (6 minutes). One failure keeps the
+      # window above 0 for 5 minutes less one scrape, so failures confined to
+      # under 2 minutes stay silent; a lock that hits the 1-minute groups three
+      # ticks in a row can now page — on the warning channel, never as money.
       #
       # The one rule with execErrState: Alerting. When Prometheus itself is
       # down every rule fails — this one too — and KeepLast would keep it
@@ -2242,7 +2257,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(rate(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[2m])) or vector(0)
+              expr: sum(increase(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[5m])) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -2267,18 +2282,24 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: Grafana alarm kuralları 5 dakikadır çalıştırılamıyor — alarmlar kör olabilir
+          summary: Grafana alarm kuralları en az 5 dakikadır çalıştırılamıyor — alarmlar kör olabilir
           description: >-
             Bu bir para olayı değil, izleme hatasıdır. Grafana en az bir alarm
-            kuralını 5 dakikadır değerlendiremiyor; değerlendirilemeyen kural son
-            durumunda kalır (execErrState: KeepLast), yani o kuralın izlediği bir
-            sorun bu sürede yeni alarm üretmez. Kısa (1–2 dakikalık) aksaklıklar
-            bildirim üretmez. Olası nedenler: Prometheus çalışmıyor ya da cevap
+            kuralını en az 5 dakikadır değerlendiremiyor (bu bildirim hatanın
+            başlamasından pratikte 7–9 dakika sonra gelir); değerlendirilemeyen
+            kural son durumunda kalır (execErrState: KeepLast), yani o kuralın
+            izlediği bir sorun bu sürede yeni alarm üretmez. 2 dakikadan kısa
+            aksaklıklar bildirim üretmez. Olası nedenler: Prometheus çalışmıyor ya da cevap
             vermiyor (bu kural da o zaman değerlendirilemez ve hata olarak ateşler),
-            Grafana'nın kendi veritabanı kilitli ("database is locked"). Hangi
-            kuralın hata verdiği Grafana → Alerting → Alert rules ekranında
-            "Error" sağlık durumuyla görünür; ayrıntı skinora-grafana günlüğünde
-            (DEPLOY_RUNBOOK §P.4). Sayaç: grafana_alerting_rule_evaluation_failures_total.
+            Grafana'nın kendi veritabanı kilitli ("database is locked"). Hata veren
+            kural, Grafana → Alerting → Alert rules listesinde örnek durumu
+            "(Error, KeepLast)" olan kuraldır (ör. "Normal (Error, KeepLast)");
+            kuralın sağlık durumu "ok" kalır, Grafana günlüğüne (varsayılan info
+            düzeyi) satır düşmez. Nedeni o örneğin "Error" notundadır. API
+            karşılığı: /api/prometheus/grafana/api/v1/rules cevabında
+            alerts[].state alanında "Error" geçen kurallar, neden
+            alerts[].annotations.Error (DEPLOY_RUNBOOK §P.4). Sayaç:
+            grafana_alerting_rule_evaluation_failures_total.
 
       # T172a doğrulama S4-4 (⚠ PARA) — the dispatcher's stop switch
       # (outbound.dispatch_paused) left on. It is meant for the post-restore

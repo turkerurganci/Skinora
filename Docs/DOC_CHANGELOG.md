@@ -65,7 +65,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-12 (**T172j — alarmlar Türkçe, değerlendirme hatası para alarmı sayılmaz (v3.47, ⚠ PARA):** §9.3'e "Dil ve değerlendirme hatası" paragrafı: kural adları, özet/açıklama, Telegram mesajları ve e-posta konusu/gövdesi Türkçe (ortak şablon `templates.yml`); her kuralda `execErrState: KeepLast` (değerlendirme hatası durumu değiştirmez); Grafana'nın kendi `DatasourceError`/`DatasourceNoData` alarmları para yolundan değil uyarı yolundan; kör kalmayı önleyen "Alarm Kuralları Çalıştırılamıyor" izleme kuralı (Prometheus Grafana'yı kazır, 5 dk); Grafana SQLite WAL kipinde.)
+2026-12-12 (**T172j — alarmlar Türkçe, değerlendirme hatası para alarmı sayılmaz (v3.47, ⚠ PARA):** §9.3'e "Dil ve değerlendirme hatası" paragrafı: kural adları, özet/açıklama, Telegram mesajları ve e-posta konusu/gövdesi Türkçe (ortak şablon `templates.yml`); her kuralda `execErrState: KeepLast` (değerlendirme hatası durumu değiştirmez); Grafana'nın kendi `DatasourceError`/`DatasourceNoData` alarmları para yolundan değil uyarı yolundan; kör kalmayı önleyen "Alarm Kuralları Çalıştırılamıyor" izleme kuralı (Prometheus Grafana'yı kazır; en az 5 dk, pratikte 7–9 dakika — doğrulama tur 1: pencere `increase(…[5m])`, 2 dk grubundaki tek kuralın süren hatası da her değerlendirmede görülür; hata veren kural "(Error, KeepLast)" örnek durumuyla görünür); Grafana SQLite WAL kipinde.)
 
 2026-12-09 (**T172g — teslim ve mutabakat eşya izi (v3.46, ⚠ PARA):** yeni §4.4a (aşama tablosu, teslim kanıtı, mutabakat karar tablosu, savunma dalları, geçersiz bağlantı); ITEM_DELIVERED 7 gün; olay tabloları (`BuyerTradeUrlInvalidEvent`, `SettlementReviewRequiredEvent` nedenleri); §3.2 başvurusu §2.4.1**)
 
@@ -294,7 +294,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2026-12-12 (**T172j — alarmlar Türkçe (⚠ PARA):** §P.4'e iki paragraf: Türkçe metinler (konu/başlık "KRİTİK ALARM", "UYARI", "PARA ALARMI", "ÇÖZÜLDÜ") ve "Değerlendirme hatası para alarmı değildir" (KeepLast, izleme kuralı, Grafana'nın kendi hata alarmları uyarı kanalında; WAL). §P.6 satır 4'ün beklenen Telegram metni Türkçeye çekildi; §F madde 5'te kota kuralının yeni adı.)
+2026-12-12 (**T172j — alarmlar Türkçe (⚠ PARA):** §P.4'e iki paragraf: Türkçe metinler (konu/başlık "KRİTİK ALARM", "UYARI", "PARA ALARMI", "ÇÖZÜLDÜ") ve "Değerlendirme hatası para alarmı değildir" (KeepLast, izleme kuralı, Grafana'nın kendi hata alarmları uyarı kanalında; WAL). §P.6 satır 4'ün beklenen Telegram metni Türkçeye çekildi; §F madde 5'te kota kuralının yeni adı. Doğrulama tur 1: izleme kuralının penceresi `increase(…[5m])` ve gerekçesi (2 dk grubundaki tek kuralın süren hatası `[2m]` ile kazıma hizalamasına göre hiç görülmüyordu); gecikme ölçülene çekildi (en az 5 dk, pratikte 7–9 dakika); "hangi kural hata veriyor" yolu ölçülene çekildi ("(Error, KeepLast)" örnek durumu, `Error` notu, API karşılığı; günlük iddiası kaldırıldı — info düzeyinde satır yok); kurulumda Prometheus'u yeniden oluşturma adımı; §P.6 satır 9: `skinora-grafana` kazıma işi ve sayaç kontrolü.)
 
 2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
 

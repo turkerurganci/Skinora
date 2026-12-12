@@ -19,7 +19,7 @@ Gerçekten süren alarm `ethereum-wallet-eth-low` (0,05 ETH < 0,06 ETH taban) bu
 2. **Ortak şablon (`templates.yml`, yeni):** `skinora.telegram.critical` ("🔴 KRİTİK ALARM (n)"), `skinora.telegram.warning` ("⚠️ UYARI (n)"), `skinora.telegram.money` ("💰 PARA ALARMI (n)"), çözülenler "✅ ÇÖZÜLDÜ (n)"; satır biçimi "• [KRİTİK|UYARI] Alarm adı — özet". Grafana'nın kendi `DatasourceError`/`DatasourceNoData` alarmları "• [İZLEME] Kural adı (para kuralı) — veri gelmiyor, kural durumu bilinmiyor | kural çalıştırılamadı" olarak yazılır. E-posta gövdesi `skinora.email.body`: "SÜREN (n)" / "ÇÖZÜLEN (n)", her alarm için ad, Özet, Açıklama, Başladı/Çözüldü (UTC), Grafana bağlantısı. Şablonda `$` yok (Grafana provisioning `$AD`'ı ortam değişkeni sanıp siler).
 3. **Bağlantı noktaları (`contactpoints.yml`):** Telegram mesajları şablondan; e-posta konuları "[Skinora] KRİTİK ALARM (n)" / "[Skinora] Kritik alarm çözüldü", para e-postası konusu zaten Türkçeydi; iki e-postada `message` Türkçe gövde. Gönderici adı `GF_SMTP_FROM_NAME=Skinora Alarmları`.
 4. **Değerlendirme hatası (`rules.yml`):** 50 kuralın hepsinde `execErrState: KeepLast` — hata durumu değiştirmez; normal kural normal, süren alarm sürer kalır, kısa kilit bildirim üretmez. `noDataState` değişmedi (aşağıda gerekçe).
-5. **İzleme kuralı (yeni, `grafana-rule-evaluation-failing`, "Alarm Kuralları Çalıştırılamıyor"):** `sum(rate(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[2m])) or vector(0) > 0`, `for: 5m`, `severity: warning`, `category` yok → uyarı kanalı. Bu tek kural `execErrState: Alerting`: Prometheus düşünce (kural kendi verisini okuyamaz) KeepLast onu da susturmasın diye. Prometheus'a `skinora-grafana` kazıma işi eklendi (`prometheus.yml`).
+5. **İzleme kuralı (yeni, `grafana-rule-evaluation-failing`, "Alarm Kuralları Çalıştırılamıyor"):** `sum(increase(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[5m])) or vector(0) > 0` (ilk sürümde `rate(…[2m])` idi; doğrulama tur 1 S3 ile `[5m]` — aşağıda "Doğrulama turları"), `for: 5m`, `severity: warning`, `category` yok → uyarı kanalı. Bu tek kural `execErrState: Alerting`: Prometheus düşünce (kural kendi verisini okuyamaz) KeepLast onu da susturmasın diye. Prometheus'a `skinora-grafana` kazıma işi eklendi (`prometheus.yml`).
 6. **Yönlendirme (`policies.yml`):** ilk alt rota `alertname =~ "DatasourceError|DatasourceNoData"` → `telegram-warning` (devam yok). Böylece para kuralının "veri yok"/"veri kaynağı hatası" alarmı para yolundan değil uyarı yolundan gelir. Sonra para (`category = money`, devam yok), kritik (Telegram + e-posta). Kullanılmayan `monitoring-error` bağlantı noktası yoktu; alıcı sayısı 5.
 7. **WAL:** `docker-compose.yml` `skinora-grafana` → `GF_DATABASE_WAL=true` (deneme yayını overlay'i devralır — compose testiyle).
 8. **Testler:** `NotificationAlertingProvisioningTests` (yönlendirme benzetimi — her kuralın etiketleriyle hangi alıcıya gittiği; KeepLast; izleme kuralı; şablon adları tanımlı ve `$`'sız; alıcılar Türkçe; kural metinleri Türkçe ve HTML-güvenli), `dashboard-metrics.test.mjs` (Grafana'nın kendi metrikleri ve kuralların süzdüğü `job` etiketinin Prometheus'ta kazıma işi olarak varlığı), `compose-exposure.test.mjs` (WAL).
@@ -50,7 +50,7 @@ Kurulum: `grafana/grafana:11.3.0` (`--memory 256m`, WAL açık, port 3094) + `pr
 
 ## Kalp atışı servisi (Healthchecks.io) — yalnız rapor
 
-- `scripts/heartbeat.sh` yalnız `GET` ping atar (`HEARTBEAT_URL`, hata için `HEARTBEAT_URL/fail`); gövde/metin göndermez. Metni Healthchecks üretir.
+- `scripts/heartbeat/heartbeat.sh` yalnız `GET` ping atar (`HEARTBEAT_URL`, hata için `HEARTBEAT_URL/fail`); gövde/metin göndermez. Metni Healthchecks üretir.
 - Healthchecks Telegram metni **sabit İngilizce** (`hc/integrations/telegram/templates/telegram_message.html`: "🔴 The check … is DOWN", "🟢 … is now UP"); e-posta konusu "{{ flip.new_status|upper }} | {{ check.name_then_code }}" — DOWN/UP İngilizce.
 - Değiştirilebilen: **kontrol adı** serbest metin (ör. "Skinora sunucusu yanıt vermiyor") — mesajda görünür. Tam Türkçe için Healthchecks'in **Webhook** entegrasyonu: düşüş/çıkış için ayrı URL, yöntem, gövde ve `$NAME`/`$STATUS` yer tutucuları; Telegram Bot API'ye (`sendMessage`) Türkçe metinle gönderilebilir. Bedeli: bot belirteci Healthchecks'te durur (ikinci bir yer). Karar sahipte; bu işte değiştirilmedi.
 - UptimeRobot bildirimleri de İngilizce (ayrıca doğrulanmadı).
@@ -112,6 +112,45 @@ Betik: her satır `sed` ile bozuldu, ilgili testler koşuldu (`dotnet test … -
 | Alan | Sonuç |
 |---|---|
 | Doğrulama durumu | bekliyor (yönetici) |
+
+## Doğrulama turları
+
+### Tur 1 — ✗ FAIL (`fd039852`) → düzeltme: bu turun tek düzeltme commit'i (PR #399, "T172j: doğrulama tur 1 düzeltmeleri"), ardından `origin/main` merge'i
+
+| # | Seviye | Bulgu | Düzeltme |
+|---|---|---|---|
+| 1 | S3 (⚠ PARA) | İzleme kuralı `rate(…[2m])`: 2 dk'lık gruptaki tek kuralın süren hatası kazıma hizalamasına göre hiç görülmüyor (9 dk sessiz, para koşulu doğruyken), hata sürerken "ÇÖZÜLDÜ" | Pencere `increase(…[5m])`. Gerekçe: sürekli hata veren kural sayaca her grup aralığında bir artış ekler; artış ancak pencerede hem öncesinden hem sonrasından bir örnek varsa görülür. Pencere ≥ en uzun grup aralığı + kazıma aralığı her hizalamada bir artışı yakalar; 2 × grup aralığı + kazıma (4 dk 15 sn) bir değerlendirme kaymasına da pay bırakır; 5 dk bunun üstündeki ilk yuvarlak değer. `rate` yerine `increase`: eşik "> 0" aynı, değer "pencerede kaç hata" diye okunur. Bedeli: tek bir hata pencerede ~4 dk 45 sn kalır; izleme kuralı 2 dk'lık grupta olduğu için `for: 5m` = art arda dört doğru değerlendirme (6 dk) — tek ya da iki hatalık (2 dk'dan kısa) aksaklık yine sessiz (ölçüldü, D ve D2); 1 dk'lık grupları art arda üç tikte düşüren kilit artık uyarı kanalına düşebilir (para yolu değil). Yeni test `Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment`: `rules.yml`'deki en uzun `interval`'ı ve `prometheus.yml`'deki `skinora-grafana` kazıma aralığını (yoksa `global`) okur, "pencere ≥ 2 × en uzun grup + kazıma" ister |
+| 2 | S1 | "Error sağlık durumu" ve "günlükte görünür" ölçümle çelişiyor | Açıklama, §P.4 ve 05 §9.3: hata veren kural listede "(Error, KeepLast)" örnek durumuyla görünür, sağlık "ok" kalır; neden o örneğin `Error` notunda (ölçüldü: `[sse.dataQueryError] failed to execute query [A]: …`); API `alerts[].state` "Error", neden `alerts[].annotations.Error`. Günlük iddiası kaldırıldı: info düzeyinde hiç satır yok (bu turda da ölçüldü: hata süresince `docker logs`'ta değerlendirme satırı yok) |
+| 3 | S4 | "5 dakika" ölçülene uymuyor | Özet "en az 5 dakikadır"; açıklama, §P.4, 05 §9.3: "en az 5 dk, pratikte 7–9 dk (ölçülen 7 dk 6 sn – 8 dk 33 sn)" (aşağıdaki tablo) |
+| 4 | S4 | M4b, M4g, M4i yeşil kalıyordu | `ContactPoints_EveryReceiverSpeaksTurkish`: her alıcının şablonu sabit (`money-alarm-telegram` → `skinora.telegram.money` …), dört başlık (`KRİTİK ALARM`, `UYARI`, `PARA ALARMI`, `ÇÖZÜLDÜ`) kendi şablonunda, satır biçimi `alertname — summary`, iki e-posta konusu tam metin |
+| 5 | S4 | Kurulumda Prometheus yeniden okuma adımı ve kontrolü yok | §P.4 "Kurulumda bir kez": `$TRIAL up -d --force-recreate skinora-prometheus`; §P.6 satır 9: `up{job="skinora-grafana"}` = 1 ve sayaç serisi (komut yerel Prometheus v2.53.3'te denendi, iki sorgu da sonuç döndü) |
+| 6 | S4 | Rapordaki kalp atışı yolu; "İade … İade" başlığı | `scripts/heartbeat/heartbeat.sh`; başlık "Depozit İadesi Günlük Tavana Takıldı" (başlığı geçen başka test/belge yok — depoda arandı) |
+
+**Yerel ölçüm (bu tur, Grafana 11.3.0 + Prometheus v2.53.3).** Kurulum doğrulayıcınınki: `grafana/grafana:11.3.0` ve `prom/prometheus:v2.53.3` (her biri `--memory 256m`, kendi ağı `t172j-fix-net`, Grafana `skinora-grafana` takma adıyla, `GF_DATABASE_WAL=true`); provisioning dalın `rules.yml`/`policies.yml`/`templates.yml`'si bayt bayt aynı (`cmp`, ölçüm başında; ölçümden sonra `rules.yml`'de yalnız izleme kuralının özeti, açıklaması ve yorumu ölçülen sayılara çekildi — ifade, `for`, eşik aynı; bu yüzden ölçülen Telegram metninde özet hâlâ "5 dakikadır"), `contactpoints.yml` yalnız yer tutucular sahte değerle; veri kaynağı yerel vekil üzerinden Prometheus'a, vekil seçilen sorguya 500 döner. Telegram: Grafana'nın kendi istemcisi, `api.telegram.org` ağ içinde yerel TLS vekiline (güven deposu yalnız yerel CA, sahte belirteç); e-posta yerel sahte SMTP. Prometheus'ta tek `skinora-grafana` hedefi; kazıma fazı `phase` etiketiyle kaydırıldı. Uyarı grubunun tiki tek dakikaların :40'ı, 1 dk'lık para grubununki :08. Gerçek Telegram/e-posta/Steam/zincire istek yok.
+
+| Faz | Senaryo | Kazıma (tike göre) | Hata | İlk hatalı değerlendirme | Pending | Alerting | Telegram "⚠️ UYARI" | Gecikme (ilk hatadan) | Hata sürerken | Bitiş → Normal → "✅ ÇÖZÜLDÜ" |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | Y4: 2 dk grubundaki tek para kuralı (`deposit-refund-daily-limit-held`) hata, gerçek koşul doğru (`held_rows=2`) | p08, +1,7 sn — doğrulayıcının kör hizalaması (:11,8 / tik :10) | 20:43:13–20:58:03 (14 dk 50 sn, 8 hata) | 20:43:40,96 | 20:45:40 | 20:51:40 | 20:52:14 | 8 dk 33 sn | her değerlendirmede Alerting; ÇÖZÜLDÜ yok, para alarmı yok, başka bildirim yok | 20:58:03 → 21:03:40 → 21:07:14 |
+| B | Y4 aynı | p13, +8,9 sn | 21:07:29–21:20:26 (12 dk 57 sn, 7 hata) | 21:07:40,96 | 21:09:40 | 21:15:40 | 21:16:14 | 8 dk 33 sn | aynı | 21:20:26 → 21:25:40 → 21:26:14 |
+| C | Y3: 1 dk grubundaki para kuralı (`reconciliation-mismatch`, sakin) hata | p13 | 21:42:42–21:53:59 (11 dk 17 sn, 11 hata) | 21:43:08,34 | 21:43:40 | 21:49:40 | 21:50:14 | 7 dk 6 sn | her değerlendirmede Alerting; ÇÖZÜLDÜ yok, para alarmı yok | 21:53:59 → 21:59:40 → 22:00:14 |
+| D | Kısa aksaklık: 1 dk kuralı, 1 hata | p13 | 21:26:31–21:28:04 | 21:27:08,34 | 21:27:40 | — | — | — | Pending 4 dk | 21:33:40 Normal; **bildirim yok** |
+| D2 | Kısa aksaklık: 1 dk kuralı, art arda 2 hata | p13 | 21:33:59–21:35:22 | 21:34:08,34 | 21:35:40 | — | — | — | Pending 4 dk | 21:41:40 Normal; **bildirim yok** |
+
+Aynı veriyle eski ve yeni ifade (`analyze.mjs compare`, Prometheus'a her izleme değerlendirmesi anında sorgu): A'da 8, B'de 7 değerlendirmenin **hepsinde** eski `sum(rate(…[2m]))` = 0 (kör — tur 1'deki hata iki hizalamada da yeniden üretildi), yeni `sum(increase(…[5m]))` ilk değerlendirmede 0 (hata henüz kazınmamış), sonra 1,05–2,11. Sayaç her 2 dk'da bir, tikten ~1 sn sonra artıyor; artış o tikten sonraki ilk kazımada görünüyor.
+
+Gecikme: 2 dk grubundaki hata izleme kuralıyla aynı tikte başlar → her seferinde ~8,5 dk (tik + 2 dk Pending + 6 dk `for` + 30 sn `group_wait`). 1 dk grubundaki hata izleme tikinden 0–2 dk önce başlar → ölçülen 7 dk 6 sn; hesapla 6,5–8,5 dk. Bildirim grubu az önce gönderim yaptıysa `group_interval` (5 dk) kadar ek gecikme olabilir (Known Limitations, değişmedi).
+
+**Yeni bozmalar** (`sed` → `dotnet test … --no-build --filter FullyQualifiedName~NotificationAlertingProvisioningTests` → dosya yedekten geri; sonda `git status` yalnız bu turun değişiklikleri):
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| S3a | İzleme penceresi `[2m]` | ✓ 1 kırmızı — `Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment` |
+| S3b | Uyarı grubu `interval: 3m` (pencere değişmeden) | ✓ 1 kırmızı — aynı test |
+| S3c | `skinora-grafana` işine `scrape_interval: 90s` | ✓ 2 kırmızı — aynı test + `Watchdog_ReadsGrafanasEvaluationFailures_…` (iş bloğu sabit) |
+| S3d | Prometheus `global.scrape_interval: 70s` | ✓ 1 kırmızı — pencere testi (iş kendi aralığını yazmıyor, global okunuyor) |
+| M4b | Para Telegram'ı `skinora.telegram.warning` | ✓ 1 kırmızı — `ContactPoints_EveryReceiverSpeaksTurkish` |
+| M4g | Şablonda "PARA ALARMI (" → "MONEY ALARM (" | ✓ 1 kırmızı — aynı test |
+| M4i | Telegram satırından özet düştü | ✓ 1 kırmızı — aynı test |
 
 ## Gerçek Uç
 
