@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.32** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.32** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3); doğrulama tur 1: §7.5 `token` / `tokenContract` ve olay listesinin görünürlük kararı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1324,12 +1324,15 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
     "refundStatus": "CONFIRMED",
     "refundTxHash": "abc123...",
     "refundedAt": "2026-03-16T15:12:00Z",
-    "occurredAt": "2026-03-16T15:10:00Z"
+    "occurredAt": "2026-03-16T15:10:00Z",
+    "token": "USDT"
   }
 ]
 ```
 
-**Kaynak (T172i — önceden dizi hep boş dönüyordu):** `BlockchainTransactions` defteri. Gelen satırlar `BUYER_PAYMENT` ve `WRONG_TOKEN_INCOMING`, yalnız `CONFIRMED` (tutar doğrulaması onayda koşar; `DETECTED` satırı `payment` bloğu anlatır). İade satırları dört tür: `INCORRECT_AMOUNT_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`; iptal iadesi `BUYER_REFUND` buraya girmez (`refund` bloğunun konusu). İade satırı gelen satıra anahtarla bağlı değildir; ikisi aynı birim işte yazılır ve iade satırının brüt tabanı (`Amount + GasFee`) gelen tutara ya da fazla ödemede `gelen − beklenen`'e eşittir — eşleme bu eşitliğe, uyumlu türe ve zamana bakar. Kabul edilen ödeme (beklenen tutara eşit ya da üstünde, işlemi PAYMENT_RECEIVED'a taşıyan ilk satır) olay değildir; fazlası varsa `EXCESS_AMOUNT` olur. İadesi olmayan reddedilmiş ödeme de olaydır (iade eşiğin altında ya da iade adresi yok — para platformda, admin inceler). Eşleşmeyen iade satırı da gösterilir (`receivedAmount` olmadan). Olaylar zamana göre sıralıdır. Hem satıcıya hem alıcıya döner (gelen ödemenin tx'i zaten iki tarafa açık).
+**Kaynak (T172i — önceden dizi hep boş dönüyordu):** `BlockchainTransactions` defteri. Gelen satırlar `BUYER_PAYMENT` ve `WRONG_TOKEN_INCOMING`, yalnız `CONFIRMED` (tutar doğrulaması onayda koşar; `DETECTED` satırı `payment` bloğu anlatır). İade satırları dört tür: `INCORRECT_AMOUNT_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`; iptal iadesi `BUYER_REFUND` buraya girmez (`refund` bloğunun konusu). İade satırı gelen satıra anahtarla bağlı değildir; ikisi aynı birim işte yazılır ve iade satırının brüt tabanı (`Amount + GasFee`) gelen tutara ya da fazla ödemede `gelen − beklenen`'e eşittir — eşleme bu eşitliğe, uyumlu türe ve zamana bakar. Kabul edilen ödeme (beklenen tutara eşit ya da üstünde, işlemi PAYMENT_RECEIVED'a taşıyan ilk satır) olay değildir; fazlası varsa `EXCESS_AMOUNT` olur. İadesi olmayan reddedilmiş ödeme de olaydır (iade eşiğin altında ya da iade adresi yok — para platformda, admin inceler). Eşleşmeyen iade satırı da gösterilir (`receivedAmount` olmadan). Olaylar zamana göre sıralıdır.
+
+**Görünürlük (T172i doğrulama tur 1, bilinçli karar):** olay listesi — iade tx'i, iade tutarı ve düşülen ücret dahil — hem satıcıya hem alıcıya döner. Gerekçe: gelen ödemenin tx'i `payment` bloğunda zaten iki tarafa açıktır ve iade, aynı depozit adresinden zincirde herkesin görebileceği bir transferdir; satıcı da işlemin neden hâlâ ödeme beklediğini bu listeden okur. Aynı yanıttaki `refund` bloğu (iptal iadesi, alıcının iade adresi) ise yalnız alıcıya döner — o blok alıcının kendi iade sürecini anlatır, olay listesi ise işlemin ödeme geçmişini.
 
 | Alan | Açıklama |
 |------|----------|
@@ -1340,6 +1343,8 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | `refundStatus` | `PENDING`, `CONFIRMED`, `FAILED`; iade satırı yoksa alan yok |
 | `refundTxHash`, `refundedAt` | İade yayınlandıysa tx; `refundedAt` yalnız `CONFIRMED`'da |
 | `occurredAt` | Gelen satırın onay anı (eşleşmeyen iadede iade satırının yazıldığı an) |
+| `token` | *(T172i doğrulama tur 1)* Olaydaki paranın token'ı (`USDT`, `USDC`): `receivedAmount`, `refundAmount` ve `refundFee` bu birimdedir; `expectedAmount` her zaman işlemin kendi stablecoin'indedir. `WRONG_TOKEN`'da gelen (ve aynı token'la iade edilen) token, defter satırının `ActualTokenAddress` kontratından ağın izinli listesiyle çözülür (06 §3.8: satırın `Token` sütunu beklenen token'ı tutar); diğer türlerde işlemin token'ı. Kontrat izinli listede değilse alan dönmez — ekran tutarı birimsiz yazar ve "desteklenmeyen token" der, işlemin token'ını yazmaz |
+| `tokenContract` | *(T172i doğrulama tur 1)* Yalnız `WRONG_TOKEN`: gelen token'ın kontrat adresi (`token` boş olsa da döner) |
 
 Yeni alanlar isteğe bağlıdır (boşsa dönmez). S07 kartı olayı zaman çizelgesi olarak gösterir: geldi → neden sayılmadı → iade (net, düşülen ücret, tx) → işlem hâlâ `SELLER_CONFIRMED` ise alıcıya "kalan sürede tam tutarı yeniden gönderin".
 

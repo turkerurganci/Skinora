@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
+using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.Transactions.Application.Lifecycle;
@@ -78,10 +79,16 @@ public static class PaymentEventProjector
     /// Loads the ledger rows for <paramref name="transactions"/> in two
     /// queries and returns each transaction's events, oldest first.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="contracts"/> names a wrong-token event's token from its
+    /// contract (T172i S1-1); without it such an event carries no symbol (the
+    /// list reads only the event type).
+    /// </remarks>
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PaymentEventDto>>> LoadAsync(
         AppDbContext db,
         IReadOnlyCollection<TransactionFacts> transactions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IStablecoinContractRegistry? contracts = null)
     {
         var result = new Dictionary<Guid, IReadOnlyList<PaymentEventDto>>();
         if (transactions.Count == 0) return result;
@@ -100,7 +107,7 @@ public static class PaymentEventProjector
                         && (_incomingTypes.Contains(b.Type) || _refundTypes.Contains(b.Type)))
             .Select(b => new LedgerRow(
                 b.Id, b.TransactionId, b.Type, b.Status, b.TxHash, b.Amount, b.GasFee,
-                b.CreatedAt, b.ConfirmedAt))
+                b.CreatedAt, b.ConfirmedAt, b.Network, b.Token, b.ActualTokenAddress))
             .ToListAsync(cancellationToken);
 
         foreach (var facts in transactions)
@@ -110,7 +117,8 @@ public static class PaymentEventProjector
                 .Select(e => (decimal?)e.ExpectedAmount)
                 .FirstOrDefault();
             result[facts.Id] = Project(
-                facts, expected, rows.Where(r => r.TransactionId == facts.Id).ToList());
+                facts, expected, rows.Where(r => r.TransactionId == facts.Id).ToList(),
+                contracts is null ? null : new ContractResolver(contracts.ResolveByContract));
         }
 
         return result;
@@ -126,7 +134,17 @@ public static class PaymentEventProjector
         decimal Amount,
         decimal? GasFee,
         DateTime CreatedAt,
-        DateTime? ConfirmedAt);
+        DateTime? ConfirmedAt,
+        BlockchainNetwork Network = BlockchainNetwork.TRON,
+        StablecoinType Token = StablecoinType.USDT,
+        string? ActualTokenAddress = null);
+
+    /// <summary>
+    /// Names the allowlisted token behind a contract on a network
+    /// (<see cref="IStablecoinContractRegistry.ResolveByContract"/>); <c>null</c>
+    /// for anything else.
+    /// </summary>
+    public delegate StablecoinType? ContractResolver(BlockchainNetwork network, string? contractAddress);
 
     /// <summary>
     /// Pure projection — exposed for unit tests. <paramref name="expected"/> is
@@ -135,7 +153,8 @@ public static class PaymentEventProjector
     public static IReadOnlyList<PaymentEventDto> Project(
         TransactionFacts facts,
         decimal? expected,
-        IReadOnlyList<LedgerRow> rows)
+        IReadOnlyList<LedgerRow> rows,
+        ContractResolver? resolveContract = null)
     {
         var incoming = rows
             .Where(r => _incomingTypes.Contains(r.Type) && r.Status == BlockchainTransactionStatus.CONFIRMED)
@@ -201,11 +220,12 @@ public static class PaymentEventProjector
             }
 
             if (type is null) continue;
-            events.Add((At(i), BuildEvent(type, i, refund, expected)));
+            events.Add((At(i), BuildEvent(type, i, refund, expected, resolveContract)));
         }
 
         foreach (var refund in unpairedRefunds)
-            events.Add((refund.CreatedAt, BuildEvent(TypeOfRefund(refund.Type), incoming: null, refund, expected)));
+            events.Add((refund.CreatedAt,
+                BuildEvent(TypeOfRefund(refund.Type), incoming: null, refund, expected, resolveContract)));
 
         return events.OrderBy(e => e.At).Select(e => e.Event).ToList();
     }
@@ -223,8 +243,11 @@ public static class PaymentEventProjector
     }
 
     private static PaymentEventDto BuildEvent(
-        string type, LedgerRow? incoming, LedgerRow? refund, decimal? expected) =>
-        new(
+        string type, LedgerRow? incoming, LedgerRow? refund, decimal? expected,
+        ContractResolver? resolveContract)
+    {
+        var (token, tokenContract) = TokenOf(incoming ?? refund!, resolveContract);
+        return new(
             Type: type,
             ReceivedAmount: incoming is null ? null : MoneyFormat.Display(incoming.Amount),
             ExpectedAmount: expected.HasValue ? MoneyFormat.Display(expected.Value) : null,
@@ -234,7 +257,31 @@ public static class PaymentEventProjector
             RefundAmount: refund is null ? null : MoneyFormat.Display(refund.Amount),
             RefundFee: refund?.GasFee is { } fee ? MoneyFormat.Display(fee) : null,
             RefundStatus: refund?.Status.ToString(),
-            RefundedAt: refund?.Status == BlockchainTransactionStatus.CONFIRMED ? refund.ConfirmedAt : null);
+            RefundedAt: refund?.Status == BlockchainTransactionStatus.CONFIRMED ? refund.ConfirmedAt : null,
+            Token: token,
+            TokenContract: tokenContract);
+    }
+
+    /// <summary>
+    /// T172i S1-1 — the token the event's money moved in. Validation round 1
+    /// measured a wrong-token event drawn as "104.90 USDT received … 102.90
+    /// USDT refunded": the screen used the transaction's token. A wrong-token
+    /// row's <c>Token</c> column holds the EXPECTED stablecoin (06 §3.8) and its
+    /// <c>ActualTokenAddress</c> the contract that actually landed — the refund
+    /// is sent back in that same token — so the symbol comes from the contract
+    /// allowlist, and stays null (with the contract) when it is not on it.
+    /// Every other event moved the transaction's own token.
+    /// </summary>
+    private static (string? Token, string? TokenContract) TokenOf(
+        LedgerRow source, ContractResolver? resolveContract)
+    {
+        if (source.Type is not (BlockchainTransactionType.WRONG_TOKEN_INCOMING
+            or BlockchainTransactionType.WRONG_TOKEN_REFUND))
+            return (source.Token.ToString(), null);
+
+        var resolved = resolveContract?.Invoke(source.Network, source.ActualTokenAddress);
+        return (resolved?.ToString(), source.ActualTokenAddress);
+    }
 
     private static DateTime At(LedgerRow row) => row.ConfirmedAt ?? row.CreatedAt;
 

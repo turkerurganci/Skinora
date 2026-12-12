@@ -1642,6 +1642,7 @@
         "INCORRECT_AMOUNT": "Expected {expected} — the amount was short, so it was not counted.",
         "EXCESS_AMOUNT": "Expected {expected} — the excess is refunded.",
         "WRONG_TOKEN": "Unsupported token — not counted towards this transaction.",
+        "WRONG_TOKEN_NAMED": "{token} is not accepted here — this transaction takes {accepted} only, so it was not counted.",
         "LATE_PAYMENT": "Arrived after the transaction was cancelled."
       },
       "refund": {

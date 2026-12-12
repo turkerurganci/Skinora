@@ -221,7 +221,13 @@ public sealed record PaymentEventDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundAmount = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundFee = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundStatus = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? RefundedAt = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? RefundedAt = null,
+    // T172i S1-1 — the token the event's money moved in (07 §7.5): the
+    // transaction's own stablecoin, or for WRONG_TOKEN the one that actually
+    // arrived (and is refunded). Absent when that token is not on the
+    // allowlist; TokenContract then still names its contract.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Token = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TokenContract = null);
 
 /// <summary>
 /// Available actions block (07 §7.5). Public callers receive only the

@@ -1642,6 +1642,7 @@
         "INCORRECT_AMOUNT": "Beklenen tutar {expected} — eksik geldi, işleme sayılmadı.",
         "EXCESS_AMOUNT": "Beklenen tutar {expected} — fazlası iade edilir.",
         "WRONG_TOKEN": "Desteklenmeyen token — işleme sayılmadı.",
+        "WRONG_TOKEN_NAMED": "Bu işlem yalnız {accepted} kabul ediyor; gelen {token} işleme sayılmadı.",
         "LATE_PAYMENT": "İşlem iptal edildikten sonra geldi."
       },
       "refund": {

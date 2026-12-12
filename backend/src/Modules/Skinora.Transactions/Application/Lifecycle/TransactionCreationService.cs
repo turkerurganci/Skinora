@@ -207,6 +207,33 @@ public sealed class TransactionCreationService : ITransactionCreationService
             return Failure(CreateTransactionStatus.SelfTradeNotAllowed, TransactionErrorCodes.SelfTradeNotAllowed,
                 "buyerSteamId is the seller's own Steam ID; a seller cannot trade with themselves.");
 
+        // ---------- Stage 6: buyer resolution (Steam ID lookup) ----------
+        // T172i S3-1 — resolved here, right after the seller, so the K1 gate
+        // can compare the IDENTITY the database resolves, not only the text.
+        // The two can differ: the column's collation (SQL Server *_CI_AS) is
+        // width-insensitive, so a full-width "７６５６１…" found the seller
+        // while the ordinal text check above let it through (validation
+        // round 1: 201 with SellerId = BuyerId). IsSteamId64 now admits ASCII
+        // digits only; this second check holds even if another collation
+        // quirk maps a different text onto the seller's row.
+        Guid? buyerId = null;
+        if (request.BuyerIdentificationMethod == BuyerIdentificationMethod.STEAM_ID)
+        {
+            // 02 §6.1 — buyer may be platform-registered (notification flow)
+            // or unregistered (invite-link flow). Both cases are valid; we
+            // only resolve the User.Id when present so that downstream
+            // notification fan-out can include them.
+            buyerId = await _db.Set<User>()
+                .AsNoTracking()
+                .Where(u => u.SteamId == request.BuyerSteamId && !u.IsDeleted && !u.IsDeactivated)
+                .Select(u => (Guid?)u.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        if (buyerId == seller.Id)
+            return Failure(CreateTransactionStatus.SelfTradeNotAllowed, TransactionErrorCodes.SelfTradeNotAllowed,
+                "buyerSteamId resolves to the seller's own account; a seller cannot trade with themselves.");
+
         // ---------- Stage 5b: seller payout address pipeline (02 §12.3) ----------
         // The address is read from the PROFILE, never from the request body.
         // Both controls 02 §12.3 assigns to this value — Steam re-authentication
@@ -363,21 +390,6 @@ public sealed class TransactionCreationService : ITransactionCreationService
                 inventoryItem.AssetId, listingTrace.Status, listingTrace.Failure);
             return Failure(CreateTransactionStatus.ItemNotTraceable, TransactionErrorCodes.ItemNotTraceable,
                 "This item cannot be tracked through Steam's trade protection, so it cannot be listed (02 §9.2).");
-        }
-
-        // ---------- Stage 6: buyer resolution (Steam ID lookup) ----------
-        Guid? buyerId = null;
-        if (request.BuyerIdentificationMethod == BuyerIdentificationMethod.STEAM_ID)
-        {
-            // 02 §6.1 — buyer may be platform-registered (notification flow)
-            // or unregistered (invite-link flow). Both cases are valid; we
-            // only resolve the User.Id when present so that downstream
-            // notification fan-out can include them.
-            buyerId = await _db.Set<User>()
-                .AsNoTracking()
-                .Where(u => u.SteamId == request.BuyerSteamId && !u.IsDeleted && !u.IsDeactivated)
-                .Select(u => (Guid?)u.Id)
-                .FirstOrDefaultAsync(cancellationToken);
         }
 
         // ---------- Stage 7: commission + fraud pre-check ----------
@@ -596,9 +608,12 @@ public sealed class TransactionCreationService : ITransactionCreationService
         if (string.IsNullOrWhiteSpace(candidate)) return false;
         if (candidate.Length != SteamId64Length) return false;
         if (!candidate.StartsWith(SteamId64Prefix, StringComparison.Ordinal)) return false;
+        // T172i S3-1 — ASCII 0–9 only. char.IsDigit admits every Unicode
+        // decimal digit (full-width, Arabic-Indic, …); the database collation
+        // then matched a full-width ID to the seller's row.
         for (var i = 0; i < candidate.Length; i++)
         {
-            if (!char.IsDigit(candidate[i])) return false;
+            if (!char.IsAsciiDigit(candidate[i])) return false;
         }
         return true;
     }

@@ -745,6 +745,44 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             .AsNoTracking().Any(t => t.SellerId == user.Id));
     }
 
+    [Theory]
+    // T172i S3-1 — the seller's own ID with non-ASCII decimal digits: full
+    // width (U+FF10–FF19) and Arabic-Indic (U+0660–0669). Validation round 1
+    // measured 201 for both.
+    [InlineData("76561198777990173", "76561１９８７７７９９０１７３")]
+    [InlineData("76561198777990174", "76561١٩٨٧٧٧٩٩٠١٧٤")]
+    public async Task Create_With_A_Steam_Id_In_Non_Ascii_Digits_Returns_400_And_Writes_Nothing(
+        string sellerSteamId, string buyerSteamId)
+    {
+        var user = await _factory.CreateUserAsync(u =>
+        {
+            u.SteamId = sellerSteamId;
+            u.MobileAuthenticatorVerified = true;
+            u.WalletAddresses.Add(UserWalletAddress.For(BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidWallet));
+        });
+        _factory.SeedInventoryItem(user.SteamId, "27348562891", "AK-47 | Redline");
+        await _factory.ConfigureSettingAsync("max_concurrent_transactions", "5");
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        var response = await client.PostAsJsonAsync("/api/v1/transactions", new
+        {
+            itemAssetId = "27348562891",
+            stablecoin = "USDT",
+            price = "100.00",
+            paymentTimeoutHours = 24,
+            buyerIdentificationMethod = "STEAM_ID",
+            buyerSteamId,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest,
+            $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().Any(t => t.SellerId == user.Id));
+    }
+
     private static object CreateRequestBody() => new
     {
         itemAssetId = "27348562891",

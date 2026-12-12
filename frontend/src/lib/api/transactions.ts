@@ -373,6 +373,14 @@ export interface TransactionDetailPaymentEvent {
   refundFee?: string | null;
   refundStatus?: "PENDING" | "CONFIRMED" | "FAILED" | string | null;
   refundedAt?: string | null;
+  /**
+   * T172i S1-1 — the token this event's money moved in: the transaction's
+   * stablecoin, or for WRONG_TOKEN the one that actually arrived (and is
+   * refunded). Absent = a token outside the allowlist; `tokenContract` then
+   * still names its contract.
+   */
+  token?: string | null;
+  tokenContract?: string | null;
 }
 
 /**

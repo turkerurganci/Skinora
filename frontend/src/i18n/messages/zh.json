@@ -1642,6 +1642,7 @@
         "INCORRECT_AMOUNT": "应付 {expected}，金额不足，未计入本交易。",
         "EXCESS_AMOUNT": "应付 {expected}，多付部分将退还。",
         "WRONG_TOKEN": "不支持的代币，未计入本交易。",
+        "WRONG_TOKEN_NAMED": "本交易仅接受 {accepted}，收到的 {token} 未计入本交易。",
         "LATE_PAYMENT": "在交易取消后到账。"
       },
       "refund": {

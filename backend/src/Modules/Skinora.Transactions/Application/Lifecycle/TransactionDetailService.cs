@@ -38,17 +38,20 @@ public sealed class TransactionDetailService : ITransactionDetailService
     private readonly TimeProvider _clock;
     private readonly ITransactionDisputeSummaryProvider _disputeSummaries;
     private readonly INetworkFeeQuoteService _networkFees;
+    private readonly IStablecoinContractRegistry _contracts;
 
     public TransactionDetailService(
         AppDbContext db,
         TimeProvider clock,
         ITransactionDisputeSummaryProvider disputeSummaries,
-        INetworkFeeQuoteService networkFees)
+        INetworkFeeQuoteService networkFees,
+        IStablecoinContractRegistry contracts)
     {
         _db = db;
         _clock = clock;
         _disputeSummaries = disputeSummaries;
         _networkFees = networkFees;
+        _contracts = contracts;
     }
 
     public async Task<TransactionDetailOutcome> GetAsync(
@@ -460,7 +463,8 @@ public sealed class TransactionDetailService : ITransactionDetailService
             _db,
             [new PaymentEventProjector.TransactionFacts(
                 transaction.Id, transaction.PaymentReceivedAt, transaction.CancelledAt)],
-            cancellationToken);
+            cancellationToken,
+            _contracts);
         return events[transaction.Id];
     }
 
