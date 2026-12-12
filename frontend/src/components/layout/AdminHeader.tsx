@@ -25,7 +25,7 @@ export function AdminHeader({ className, onMenuClick }: AdminHeaderProps) {
   return (
     <header
       className={cn(
-        "flex items-center justify-between border-b border-gray-800 bg-gray-900 px-4 py-3 text-gray-100",
+        "flex items-center justify-between border-b border-line bg-surface px-4 py-3 text-fg",
         className,
       )}
     >
@@ -35,7 +35,7 @@ export function AdminHeader({ className, onMenuClick }: AdminHeaderProps) {
             type="button"
             onClick={onMenuClick}
             aria-label={tAdmin("openMenu")}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-gray-700 bg-gray-800 text-gray-100 hover:bg-gray-700 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-2 text-fg hover:bg-raised md:hidden"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -57,18 +57,18 @@ export function AdminHeader({ className, onMenuClick }: AdminHeaderProps) {
           className="text-lg font-semibold"
           aria-label="Skinora Admin"
         >
-          Skinora <span className="text-gray-400">/ Admin</span>
+          Skinora <span className="text-fg-muted">/ Admin</span>
         </Link>
       </div>
 
       <div className="flex items-center gap-3">
-        <span className="hidden text-sm text-gray-300 sm:inline" data-testid="admin-name">
+        <span className="hidden text-sm text-fg-muted sm:inline" data-testid="admin-name">
           {adminName}
         </span>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="inline-flex items-center rounded-md border border-gray-700 bg-gray-800 px-2 py-1 text-sm text-gray-100 hover:bg-gray-700"
+          className="inline-flex items-center rounded-md border border-line bg-surface-2 px-2 py-1 text-sm text-fg hover:bg-raised"
           aria-label={t("signOut")}
         >
           {t("signOut")}

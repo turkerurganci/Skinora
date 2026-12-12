@@ -134,6 +134,50 @@ describe("EligibilityGate — Steam trade eligibility reasons", () => {
   });
 });
 
+describe("EligibilityGate — no payout address card", () => {
+  // T172i doğrulama tur 3 S1-1 — the card used to say the address "becomes
+  // usable 24 hours after you save it". Since Orta 16 the first address of a
+  // type starts no cooldown (07 §5.3): the seller can list right away, and only
+  // a later change waits. This reason fires only when the seller has no payout
+  // address on any network, so every seller who sees the card is in the
+  // first-address case.
+  const COPY = {
+    en: {
+      now: /right after saving it/,
+      change: /change the address later/,
+      old: /usable 24 hours after/,
+    },
+    tr: {
+      now: /kaydettikten hemen sonra işlem başlatabilirsiniz/,
+      change: /sonradan değiştirirseniz/,
+      old: /24 saat sonra kullanılabilir/,
+    },
+    es: {
+      now: /justo después de guardarla/,
+      change: /Si cambias la dirección más adelante/,
+      old: /24 horas después de guardarla/,
+    },
+    zh: { now: /保存后即可立即开始交易/, change: /之后如更改地址/, old: /保存 24 小时后才可使用/ },
+  } as const;
+
+  it("says the first address is usable at once and only a change waits, in every locale", () => {
+    for (const { locale, messages } of LOCALES) {
+      const { unmount } = renderGate(
+        eligibility({ reasons: ["SELLER_WALLET_ADDRESS_MISSING"] }),
+        locale,
+        messages,
+      );
+
+      const copy = COPY[locale];
+      expect(screen.getByText(copy.now), `locale ${locale}`).toBeInTheDocument();
+      expect(screen.getByText(copy.change), `locale ${locale}`).toBeInTheDocument();
+      expect(screen.queryByText(copy.old), `locale ${locale}`).not.toBeInTheDocument();
+      expect(screen.getByRole("link")).toHaveAttribute("href", `/${locale}/profile`);
+      unmount();
+    }
+  });
+});
+
 describe("POST /transactions error codes", () => {
   const stepErrors = (messages: typeof en) =>
     Object.keys(messages.newTransaction.step4.errors).filter((key) => key !== "generic");

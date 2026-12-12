@@ -29,14 +29,14 @@ export function SuspendedHeader({
   return (
     <header
       className={cn(
-        "flex items-center justify-between border-b border-orange-200 bg-orange-50 px-4 py-3",
+        "flex items-center justify-between border-b border-warning/30 bg-warning-soft px-4 py-3",
         className,
       )}
       data-suspended="true"
     >
       <Link
         href={href("/dashboard")}
-        className="text-lg font-semibold text-gray-900"
+        className="text-lg font-semibold text-fg"
         aria-label="Skinora"
       >
         Skinora
@@ -47,7 +47,7 @@ export function SuspendedHeader({
 
         <Link
           href={isExternalSupport ? supportUrl : href(supportUrl)}
-          className="inline-flex items-center rounded-md px-2 py-1 text-sm text-gray-700 hover:bg-orange-100"
+          className="inline-flex items-center rounded-[var(--radius-control)] px-2 py-1 text-sm text-fg hover:bg-warning-soft"
           aria-label={t("support")}
         >
           {t("support")}
@@ -56,7 +56,7 @@ export function SuspendedHeader({
         <button
           type="button"
           onClick={() => void signOut()}
-          className="inline-flex items-center rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 hover:bg-gray-50"
+          className="inline-flex items-center rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-sm text-fg hover:bg-surface-2"
           aria-label={t("signOut")}
         >
           {t("signOut")}

@@ -31,6 +31,7 @@ public class RejectedRefundNetAmountNotificationTests
         var dispatcher = new RecordingNotificationDispatcher();
         var request = await HandleAsync(dispatcher, new BuyerPaymentInsufficientNotificationConsumer(
                 dispatcher, new InMemoryProcessedEventStore(),
+                new FixedTransactionItemNameSource(),
                 NullLogger<BuyerPaymentInsufficientNotificationConsumer>.Instance),
             new BuyerPaymentInsufficientEvent(
                 EventId: Guid.NewGuid(), TransactionId: Guid.NewGuid(), BuyerId: Guid.NewGuid(),
@@ -51,6 +52,7 @@ public class RejectedRefundNetAmountNotificationTests
         var dispatcher = new RecordingNotificationDispatcher();
         var request = await HandleAsync(dispatcher, new BuyerPaymentExcessRefundedNotificationConsumer(
                 dispatcher, new InMemoryProcessedEventStore(),
+                new FixedTransactionItemNameSource(),
                 NullLogger<BuyerPaymentExcessRefundedNotificationConsumer>.Instance),
             new BuyerPaymentExcessRefundedEvent(
                 EventId: Guid.NewGuid(), TransactionId: Guid.NewGuid(), BuyerId: Guid.NewGuid(),
@@ -72,6 +74,7 @@ public class RejectedRefundNetAmountNotificationTests
         var dispatcher = new RecordingNotificationDispatcher();
         var request = await HandleAsync(dispatcher, new WrongTokenRefundRequestedNotificationConsumer(
                 dispatcher, new InMemoryProcessedEventStore(),
+                new FixedTransactionItemNameSource(),
                 NullLogger<WrongTokenRefundRequestedNotificationConsumer>.Instance),
             new WrongTokenRefundRequestedEvent(
                 EventId: Guid.NewGuid(), TransactionId: Guid.NewGuid(), BuyerId: Guid.NewGuid(),
@@ -91,6 +94,7 @@ public class RejectedRefundNetAmountNotificationTests
         var dispatcher = new RecordingNotificationDispatcher();
         var request = await HandleAsync(dispatcher, new LatePaymentRefundRequestedNotificationConsumer(
                 dispatcher, new InMemoryProcessedEventStore(),
+                new FixedTransactionItemNameSource(),
                 NullLogger<LatePaymentRefundRequestedNotificationConsumer>.Instance),
             new LatePaymentRefundRequestedEvent(
                 EventId: Guid.NewGuid(), TransactionId: Guid.NewGuid(), BuyerId: Guid.NewGuid(),
@@ -111,6 +115,7 @@ public class RejectedRefundNetAmountNotificationTests
         var dispatcher = new RecordingNotificationDispatcher();
         var request = await HandleAsync(dispatcher, new BuyerPaymentExcessRefundedNotificationConsumer(
                 dispatcher, new InMemoryProcessedEventStore(),
+                new FixedTransactionItemNameSource(),
                 NullLogger<BuyerPaymentExcessRefundedNotificationConsumer>.Instance),
             new BuyerPaymentExcessRefundedEvent(
                 EventId: Guid.NewGuid(), TransactionId: Guid.NewGuid(), BuyerId: Guid.NewGuid(),

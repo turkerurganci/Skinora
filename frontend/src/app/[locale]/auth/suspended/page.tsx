@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InfoScreen } from "@/components/auth";
+import { UserX } from "lucide-react";
 import { SUPPORT_HREF } from "@/lib/legal/operator";
 
 export default function SuspendedPage() {
@@ -12,27 +13,27 @@ export default function SuspendedPage() {
   return (
     <InfoScreen
       tone="warning"
-      icon="🚷"
+      icon={<UserX />}
       title={t("title")}
       description={t("description")}
       actions={
         <>
           <Link
             href={`/${locale}/dashboard`}
-            className="inline-flex flex-1 items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t("goToDashboard")}
           </Link>
           <a
             href={SUPPORT_HREF}
-            className="inline-flex flex-1 items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
+            className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t("support")}
           </a>
         </>
       }
     >
-      <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-800">
+      <p className="rounded-[var(--radius-control)] bg-warning-soft p-3 text-xs text-warning-text">
         {t("activeTransactionsNote")}
       </p>
     </InfoScreen>

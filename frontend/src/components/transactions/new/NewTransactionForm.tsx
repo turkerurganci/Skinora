@@ -15,6 +15,7 @@ import {
 import { ErrorState, Skeleton } from "@/components/common";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
 import { useSteamInventory } from "@/lib/hooks/useSteamInventory";
+import { useTransactionList } from "@/lib/hooks/useTransactionList";
 import type { SteamInventoryItem } from "@/lib/api/steam";
 import {
   clearWizardDraft,
@@ -133,6 +134,18 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
   }, [item, stablecoin, price, paymentTimeoutHours, method, buyerSteamId, chosenNetworks]);
 
   const inventory = useSteamInventory(!isGated);
+  // T172i Orta 14 — açık ilandaki eşya seçilemesin (hata son adımda ITEM_ALREADY_LISTED
+  // olarak geliyordu). Satıcının aynı anda en çok birkaç açık işlemi olur; tek sayfa yeter.
+  const activeList = useTransactionList({ tab: "active", pageSize: 100 }, !isGated);
+  const listedAssetIds = useMemo(
+    () =>
+      new Set(
+        (activeList.data?.items ?? [])
+          .filter((row) => row.userRole === "seller" && row.itemAssetId)
+          .map((row) => row.itemAssetId as string),
+      ),
+    [activeList.data],
+  );
 
   const inventoryErrorCode = inventory.error instanceof ApiError ? inventory.error.code : null;
 
@@ -147,12 +160,18 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     return null;
   }, [price, params.minPrice, params.maxPrice, t]);
 
+  // T172i K1 — the seller's own Steam ID is refused before submit; the
+  // backend refuses it too (422 SELF_TRADE_NOT_ALLOWED), this only spares the
+  // seller a round trip to step 4.
+  const ownSteamId = profile.data?.steamId ?? null;
   const steamIdError = useMemo(() => {
     if (method !== BuyerIdentificationMethod.STEAM_ID) return null;
     if (buyerSteamId === "") return null;
     if (!STEAM_ID_REGEX.test(buyerSteamId)) return t("step3.buyer.steamId.errors.format");
+    if (ownSteamId !== null && buyerSteamId === ownSteamId)
+      return t("step3.buyer.steamId.errors.self");
     return null;
-  }, [method, buyerSteamId, t]);
+  }, [method, buyerSteamId, ownSteamId, t]);
 
   const isStep1Valid = item !== null && item.tradeable;
   const isStep2Valid =
@@ -170,7 +189,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     isStep2Valid &&
     (method === BuyerIdentificationMethod.OPEN_LINK
       ? params.openLinkEnabled
-      : STEAM_ID_REGEX.test(buyerSteamId));
+      : STEAM_ID_REGEX.test(buyerSteamId) && steamIdError === null);
 
   // Wizard step is mirrored in the URL (WP13 url-state-sync) so the browser
   // back button moves between steps instead of leaving the wizard. The form
@@ -233,7 +252,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
         <EligibilityGate eligibility={eligibility} />
         <Link
           href={`/${locale}/dashboard`}
-          className="inline-block text-sm text-blue-600 hover:underline"
+          className="inline-block text-sm text-accent-text hover:underline"
         >
           {t("gate.backToDashboard")}
         </Link>
@@ -246,13 +265,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
     return <Skeleton className="h-48 w-full" />;
   }
   if (profile.isError || !profile.data) {
-    return (
-      <ErrorState
-        title={t("loadError.title")}
-        message={t("loadError.message")}
-        onRetry={() => profile.refetch()}
-      />
-    );
+    return <ErrorState error={profile.error ?? undefined} onRetry={() => profile.refetch()} />;
   }
 
   // T156 (T147 validation) — eligible on paper, but no open network carries a
@@ -263,7 +276,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
         <NetworkGate reason={networkGate} openNetworks={networkOptions.map((o) => o.network)} />
         <Link
           href={`/${locale}/dashboard`}
-          className="inline-block text-sm text-blue-600 hover:underline"
+          className="inline-block text-sm text-accent-text hover:underline"
         >
           {t("gate.backToDashboard")}
         </Link>
@@ -294,7 +307,9 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
             isLoading={inventory.isLoading}
             isError={inventory.isError}
             errorCode={inventoryErrorCode}
+            error={inventory.error}
             selectedAssetId={item?.assetId ?? null}
+            listedAssetIds={listedAssetIds}
             onSelect={setItem}
             onRetry={() => inventory.refetch()}
           />
@@ -393,7 +408,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
       {backHref ? (
         <Link
           href={backHref}
-          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-4 py-2 text-center text-sm font-medium text-fg hover:bg-surface-2"
         >
           {t("cancel")}
         </Link>
@@ -402,7 +417,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
           type="button"
           onClick={onBack}
           disabled={backDisabled}
-          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("back")}
         </button>
@@ -412,7 +427,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
           type="button"
           onClick={onNext}
           disabled={nextDisabled}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("next")}
         </button>
@@ -464,6 +479,8 @@ export const POST_ERROR_CODES = new Set([
   "TIMEOUT_OUT_OF_RANGE",
   "OPEN_LINK_DISABLED",
   "BUYER_STEAM_ID_NOT_FOUND",
+  // T172i K1 — the STEAM_ID target is the seller's own Steam ID.
+  "SELF_TRADE_NOT_ALLOWED",
   "PAYOUT_ADDRESS_COOLDOWN_ACTIVE",
   "SELLER_WALLET_ADDRESS_MISSING",
   // T147/T156 — one of the ticked networks is not open (no service or under a

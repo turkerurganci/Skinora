@@ -1,6 +1,6 @@
 # T172g — Teslim doğrulaması takas korumasına uyar (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ◐ Doğrulama/ölçüm bekliyor — yapım bitti, (1)–(9) tamam; (10) bekliyor — yönetici 12–13 Ara ölçümüyle ekleyecek | **Tarih:** 2026-12-09
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — (1)–(10) tamam; (10) 2026-12-12 ölçümüyle kapandı | **Tarih:** 2026-12-12
 
 ## Satıcının ödeme bekleme süresi (kabul kriteri 6) — ölçüldü
 
@@ -20,7 +20,7 @@
 
 **Doğrulama tur 1 düzeltmelerinden sonra (2026-12-09):** temiz yolda süre **değişmedi** (aynı test yeniden koşuldu, 7 gün 1 sa 9 dk 30 sn). Yalnız anormal okuma görülen işlemde eskalasyon bir okuma (~15 dk) gecikir; araya anormal okuma giren işlemde ödeme, anomaliden sonraki iki temiz bağlam-2 görüşünü (≥ 60 dk) bekler (aşağıda "Doğrulama tur 1 düzeltmeleri").
 
-**Ölçülmeyenler:** Steam'in 7 gün sonrasındaki gün sınırı payı **r** (testte 0; 12–13 Ara ölçümüyle bulunacak — r kadar bileşen 3 uzar, mutabakat bu sürede bağlam 16 okuyup bekler), gerçek sweep süresi, admin onay süresi. Tahmini gerçek toplam: **7 gün + r + ~1 sa 10 dk + sweep** (+ kapı kapalıyken admin onayı). Bugünkü (T172g öncesi) yol: 8 gün + koruma yüzünden pratikte admin'e düşüyordu (S18 `SETTLEMENT_AMBIGUOUS_DEPARTURE`).
+**Ölçülmeyenler:** Steam'in 7 gün sonrasındaki gün sınırı payı **r** gerçek Steam'de ölçüldü (2026-12-12, S18: koruma takas + 7 gün + 40–55 dk'da kalktı, gün sınırına yuvarlama yok; r ≈ 0, testteki varsayımla uyumlu), gerçek sweep süresi, admin onay süresi. Tahmini gerçek toplam: **7 gün + r + ~1 sa 10 dk + sweep** (+ kapı kapalıyken admin onayı). Bugünkü (T172g öncesi) yol: 8 gün + koruma yüzünden pratikte admin'e düşüyordu (S18 `SETTLEMENT_AMBIGUOUS_DEPARTURE`).
 
 > **Devralındı (2026-12-09):** Önceki yapımcı oturumu yeniden başlayınca durdu (5 commit, son 3'ü push edilmemiş; 38 değişmiş + 9 yeni dosya commit edilmemiş). Bu ajan alt iş talimatlarını (A–F) diff'le karşılaştırdı, eksikleri tamamladı, bütün testleri ve bozmaları kendisi koştu. Ayrıntı "Devralınan işten değişenler".
 
@@ -82,7 +82,7 @@ Steam Takas Koruması (Temmuz 2025) alıcıya gelen eşyayı 7 gün herkese aç�
 | 7 | Geçersiz bağlantı → alıcıdan yenisi; okunamayan süre admin'e | ✓ | `T172g_Buyer_Trade_Link_Invalid_…_Once_Per_24h`, `BuyerTradeLinkInvalid_IsInconclusive_AndAsksTheBuyer…`, yenileme ucu testleri (C), `Trace_Buyer_Unreadable_Past_The_Threshold_Alerts_Admins_Once…` |
 | 8 | Taklit yeni okumayı taklit eder | ✓ | `sidecar-fake` `partnerInventory.test.ts`, `trialSteam.test.ts`, `itemCertificate` testleri; bozma F1–F2 |
 | 9 | Testler (üç sertifika, taban, teslim, geri alma, 16→2, iki görüş, ikiz, okunamama, 429, oturum düşmesi), bozma, 05/06/08/runbook | ✓ | Yukarıdakiler + bozma tablosu (aşağıda) + belgeler |
-| 10 | 12 Ara S18 Tec-9 ölçümü (16 → 2, sertifika alanları aynı) kanıt dosyasında | ✗ **bekliyor** | (10) bekliyor — yönetici 12–13 Ara ölçümüyle ekleyecek |
+| 10 | 12 Ara S18 Tec-9 ölçümü (16 → 2, sertifika alanları aynı) kanıt dosyasında | ✓ | Geçiş 2026-12-12 17:52:01Z – 18:07:05Z (takas + 7 gün + 40–55 dk; gün sınırına yuvarlama yok); sertifika alanları birebir aynı, assetid aynı; hiçbir varsayım çürümedi — `evidence/T172g_b32_s18_protection_end_2026-12-12.md` |
 
 ## Test Sonuçları
 
@@ -147,7 +147,7 @@ Doğrulama tur 1: ✗ FAIL (HEAD `15f46787`; tek sebep S3-1, Orta). Düzeltilenl
 | B-4 (+B-1 yapışkanlığı) | Tek okuma yapışkan eskalasyon üretebiliyordu | `SettlementTraceDecision.ConfirmAnomaly`: `TwinTrace`, `LeftAfterUnprotected`, `NotWithBuyer` (→ `TRACE_AMBIGUOUS`, `AMBIGUOUS_DEPARTURE`, `REVERSAL_GATED`/geri alma) ancak **art arda iki okumada** eskale olur. İlk anormal okuma `AnomalyUnconfirmed` → `Pending`, `Transactions.SettlementAnomalySeenAt` damgalanır, satıcı tarafı okunmaz. Temiz okuma damgayı siler; okunamayan tur dokunmaz. **Ödeme öne çekilmez:** `Verified` yalnız `Decide`'dan gelir ve anomaliden sonraki ilk temiz bağlam-2 görüşü yeni ilk görüş olur. Sütun T172g migration'ına eklendi (main'de değil; Designer + snapshot elle, `dotnet ef migrations has-pending-model-changes` → değişiklik yok; migration provası geçti). e2e geri alma senaryosunun bekleme bütçesi iki tura çıkarıldı |
 | B-6 | `ItemCertificateDecoder` yorumu "dört iz alanı zorunlu" diyordu | Yorum ve 08 §2.3 kodla aynı: decoder `itemid` ister, iz `paintwear` + `paintseed` ister, `defindex`/`paintindex` yoksa anahtarda `-` |
 | B-5 | Kullanıcı Sözleşmesi mutabakat maddesi "8 gün" diyordu | 4 dilde 7 güne ve takas korumasına uyarlandı (iz, teklif listesi, ≥ 60 dk iki okuma). Gizlilik metni değişmedi. **Sapma:** destek SSS'sindeki "8 gün" cevabı da aynı şekilde düzeltildi (sözleşmeyle çelişmesin diye). `NEXT_PUBLIC_TOS_VERSION` artırılmadı — T173 kriterine bağlı (T168 kararı); `LEGAL_TEXT_DATE` zaten 2026-12-09 |
-| B-2, B-3 | Bilgi | Değişiklik yok; (10) ölçümü bağlam 2'nin teklif listesinde sertifika taşıyıp taşımadığına bakmalı |
+| B-2, B-3 | Bilgi | Ölçüldü (2026-12-12, kriter 10): B-2 bağlam 2 cevabı desen, aşınma ve sertifikayı taşıyor (mutabakat bağlam 2'de çalışır); B-3 Steam belirteçsiz okumaya da 200 dönüyor, servis belirteçsiz isteği 400 ile reddediyor, belirteç okuma kapısı değil (ürün yolu her zaman gönderir). Kod değişmedi |
 
 **Testler (düzeltmelerden sonra, kendi koşumum):** sidecar-steam vitest 360/360, tsc + eslint temiz · backend tüm Unit-filter (enum değişti) — Transactions 1194, Shared 714, API 338, Notifications 172, Platform 161, Steam 104, Auth 96, Users 49, Realtime 44, Disputes 25, Fraud 19, hepsi geçti · Transactions Integration (LocalDB) 837/837 · API Integration (Migration/Settlement süzgeci, LocalDB) 47/47 · `dotnet format --verify-no-changes`: CRLF dışında bulgu yok (yerel autocrlf) · frontend vitest 488/488, tsc temiz · e2e tsc temiz (koşulmadı — Docker/deneme yığını kuralı).
 
@@ -203,7 +203,7 @@ Sonda `git diff a825f46a -- backend/src` yalnız amaçlanan değişiklikleri iç
 
 ## Known Limitations / Follow-up
 
-- **(10)** S18 Tec-9 bağlam 16 → 2 ölçümü (12–13 Ara) — yönetici; geçiş anı r'yi de verir.
+- **(10)** kapandı: S18 Tec-9 bağlam 16 → 2 ölçümü 2026-12-12'de yapıldı; r (gün sınırı payı) 0, koruma takas + 7 gün + < 1 sa'te kalktı (`evidence/T172g_b32_s18_protection_end_2026-12-12.md`).
 - Gerçek Steam'le doğrulanmamış biçimler (plan §10): geçersiz belirtecin partnerinventory cevabı (yalnız ölçülmüş metin `INVALID_LINK`, gerisi `UNREADABLE` — güvenli yön), gizli envanter cevabı, oturumsuz cevap biçimi, belirteç/çerez ömrü, geri alınan eşyanın satıcıdaki bağlamı ve assetid'i, sağlama formülü.
 - Platform hesabının refresh token'ı yok: ilk giriş (`platformLogin`) sahibin elle adımı (DEPLOY_RUNBOOK §Q); yapılana dek uç 503 `PLATFORM_SESSION_NOT_CONFIGURED`, alıcı tarafı okunamaz → para park/admin.
 - `WrongItemDisputeAutoChecker` hâlâ açık envanter sınıf tabanına bakıyor (plan §10 madde 12; bu görevde değişmedi).

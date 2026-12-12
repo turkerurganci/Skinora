@@ -3,8 +3,17 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
+import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { HeroSection, HowItWorks, MaintenanceGate, TrustSignals } from "@/components/landing";
+import {
+  FeesSection,
+  FinalCta,
+  HeroSection,
+  HowItWorks,
+  MaintenanceGate,
+  PrerequisiteSection,
+  SecuritySection,
+} from "@/components/landing";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 export default function LandingPage() {
@@ -25,13 +34,17 @@ export default function LandingPage() {
   if (isAuthenticated) return null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-bg">
+      <Header />
       <MaintenanceGate>
         {({ ctaDisabled }) => (
-          <main className="flex-1">
+          <main id="main" className="flex-1">
             <HeroSection ctaDisabled={ctaDisabled} />
             <HowItWorks />
-            <TrustSignals />
+            <SecuritySection />
+            <FeesSection />
+            <PrerequisiteSection />
+            <FinalCta ctaDisabled={ctaDisabled} />
           </main>
         )}
       </MaintenanceGate>

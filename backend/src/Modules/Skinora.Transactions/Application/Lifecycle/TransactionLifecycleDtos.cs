@@ -161,6 +161,11 @@ public enum CreateTransactionStatus
     PriceOutOfRange,
     TimeoutOutOfRange,
     BuyerSteamIdNotFound,
+
+    /// <summary>422 <c>SELF_TRADE_NOT_ALLOWED</c> — the STEAM_ID target is the
+    /// seller's own Steam ID (T172i K1).</summary>
+    SelfTradeNotAllowed,
+
     PayoutAddressCooldownActive,
     SellerWalletAddressMissing,
 

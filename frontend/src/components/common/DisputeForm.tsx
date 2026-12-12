@@ -204,20 +204,15 @@ export function DisputeForm({
   }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-6",
-        className,
-      )}
-    >
+    <div className={cn("flex flex-col gap-4 surface-card p-5 sm:p-6", className)}>
       <header className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{t("title")}</h2>
-        <span className="text-xs text-gray-500">{t(`stepLabel.${step}`)}</span>
+        <span className="text-xs text-fg-subtle">{t(`stepLabel.${step}`)}</span>
       </header>
 
       {errorKey && (
         <p
-          className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
         >
           {tDynamic(tErr, errorKey, tErr("generic"))}
@@ -227,15 +222,15 @@ export function DisputeForm({
       {step === "type" && (
         <form onSubmit={handleTypeSubmit} className="space-y-3">
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-gray-700">{t("typeLegend")}</legend>
+            <legend className="text-sm font-medium text-fg">{t("typeLegend")}</legend>
             {offeredTypes.map((option) => (
               <label
                 key={option}
                 className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm",
+                  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-3 text-sm",
                   type === option
-                    ? "border-blue-500 bg-blue-50"
-                    : "border-gray-300 hover:border-gray-400",
+                    ? "border-accent bg-accent-soft"
+                    : "border-line-strong hover:border-gray-400",
                 )}
               >
                 <input
@@ -249,7 +244,7 @@ export function DisputeForm({
                 />
                 <span>
                   <span className="block font-medium">{t(`type.${option}.title`)}</span>
-                  <span className="block text-xs text-gray-600">
+                  <span className="block text-xs text-fg-muted">
                     {t(`type.${option}.description`)}
                   </span>
                 </span>
@@ -261,7 +256,7 @@ export function DisputeForm({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm text-fg hover:bg-surface-2"
               >
                 {t("cancel")}
               </button>
@@ -269,7 +264,7 @@ export function DisputeForm({
             <button
               type="submit"
               disabled={!type}
-              className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               {t("continue")}
             </button>
@@ -280,15 +275,15 @@ export function DisputeForm({
       {(step === "checking" || step === "txhashChecking") && (
         <div className="flex flex-col items-center gap-3 py-8" role="status">
           <Spinner size="lg" label={t("checking")} />
-          <p className="text-sm text-gray-600">{t("checking")}</p>
+          <p className="text-sm text-fg-muted">{t("checking")}</p>
         </div>
       )}
 
       {step === "result" && (
         <div
           className={cn(
-            "rounded-md p-4 text-sm",
-            resolved ? "bg-green-50 text-green-900" : "bg-yellow-50 text-yellow-900",
+            "rounded-[var(--radius-control)] p-4 text-sm",
+            resolved ? "bg-success-soft text-success-text" : "bg-warning-soft text-warning-text",
           )}
         >
           <p className="font-medium">
@@ -308,7 +303,7 @@ export function DisputeForm({
                   setTxHash("");
                   setStep("txhash");
                 }}
-                className="rounded-md border border-blue-300 bg-white px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                className="rounded-[var(--radius-control)] border border-accent/30 bg-surface px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-soft"
               >
                 {t("submitTxHash")}
               </button>
@@ -320,7 +315,7 @@ export function DisputeForm({
                   setErrorKey(null);
                   setStep("escalation");
                 }}
-                className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                className="rounded-[var(--radius-control)] bg-accent px-3 py-2 text-xs font-medium text-white hover:bg-accent-hover"
               >
                 {t("escalate")}
               </button>
@@ -329,7 +324,7 @@ export function DisputeForm({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-xs font-medium text-fg hover:bg-surface-2"
               >
                 {t("close")}
               </button>
@@ -341,7 +336,7 @@ export function DisputeForm({
       {step === "txhash" && (
         <form onSubmit={handleTxHashSubmit} className="space-y-3">
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-gray-700">{t("txHashLabel")}</span>
+            <span className="font-medium text-fg">{t("txHashLabel")}</span>
             <input
               type="text"
               value={txHash}
@@ -349,10 +344,10 @@ export function DisputeForm({
               required
               autoComplete="off"
               spellCheck={false}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-accent/25"
               placeholder={t("txHashPlaceholder")}
             />
-            <span className="text-xs text-gray-500">{t("txHashHint")}</span>
+            <span className="text-xs text-fg-subtle">{t("txHashHint")}</span>
           </label>
           <div className="flex justify-end gap-2">
             <button
@@ -361,14 +356,14 @@ export function DisputeForm({
                 setErrorKey(null);
                 setStep("result");
               }}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm text-fg hover:bg-surface-2"
             >
               {t("back")}
             </button>
             <button
               type="submit"
               disabled={txHash.trim().length === 0}
-              className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               {t("submitTxHashConfirm")}
             </button>
@@ -379,16 +374,16 @@ export function DisputeForm({
       {step === "escalation" && (
         <form onSubmit={handleEscalate} className="space-y-3">
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-gray-700">{t("detailLabel")}</span>
+            <span className="font-medium text-fg">{t("detailLabel")}</span>
             <textarea
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
               rows={5}
               minLength={10}
               required
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/25"
             />
-            <span className="text-xs text-gray-500">{t("detailHint")}</span>
+            <span className="text-xs text-fg-subtle">{t("detailHint")}</span>
           </label>
           <div className="flex justify-end gap-2">
             <button
@@ -397,14 +392,14 @@ export function DisputeForm({
                 setErrorKey(null);
                 setStep("result");
               }}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm text-fg hover:bg-surface-2"
             >
               {t("back")}
             </button>
             <button
               type="submit"
               disabled={submitting || detail.trim().length < 10}
-              className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               {submitting ? <Spinner size="sm" /> : t("submit")}
             </button>
@@ -413,7 +408,10 @@ export function DisputeForm({
       )}
 
       {step === "done" && (
-        <div className="rounded-md bg-green-50 p-4 text-sm text-green-900" role="status">
+        <div
+          className="rounded-[var(--radius-control)] bg-success-soft p-4 text-sm text-success-text"
+          role="status"
+        >
           <p className="font-medium">{t("submittedTitle")}</p>
           <p className="mt-1">{t("submittedDescription")}</p>
           {onClose && (
@@ -421,7 +419,7 @@ export function DisputeForm({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-green-200 bg-white px-3 py-2 text-xs font-medium text-green-800"
+                className="rounded-[var(--radius-control)] border border-success/30 bg-surface px-3 py-2 text-xs font-medium text-success-text"
               >
                 {t("close")}
               </button>

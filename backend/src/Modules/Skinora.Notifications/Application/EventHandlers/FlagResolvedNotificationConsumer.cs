@@ -3,6 +3,7 @@ using Skinora.Notifications.Application.Notifications;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Outbox;
+using Skinora.Shared.Persistence;
 
 namespace Skinora.Notifications.Application.EventHandlers;
 
@@ -29,16 +30,24 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// notification types, because the catalogue defines ONE type covering both
 /// ("onay veya red"). The renderer decides the wording.
 /// </para>
+/// <para>
+/// T172i (doğrulama tur 2 S4-2) — the body names the item, not the raw
+/// transaction GUID (<see cref="TransactionItemNameLookup"/>).
+/// </para>
 /// </remarks>
 public sealed class FlagResolvedNotificationConsumer
     : NotificationConsumerBase<FraudFlagApprovedEvent>
 {
+    private readonly AppDbContext _dbContext;
+
     public FlagResolvedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        AppDbContext dbContext,
         ILogger<FlagResolvedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _dbContext = dbContext;
     }
 
     protected override string ConsumerName => "notifications.flag-resolved-approved";
@@ -46,16 +55,21 @@ public sealed class FlagResolvedNotificationConsumer
     protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         FraudFlagApprovedEvent domainEvent,
         CancellationToken cancellationToken)
-        => Task.FromResult(BuildFlagResolved(
-            domainEvent.Scope, domainEvent.UserId, domainEvent.TransactionId, "APPROVED"));
+        => BuildFlagResolvedAsync(
+            _dbContext, domainEvent.Scope, domainEvent.UserId, domainEvent.TransactionId,
+            "APPROVED", cancellationToken);
 
-    internal static IReadOnlyCollection<NotificationRequest> BuildFlagResolved(
+    internal static async Task<IReadOnlyCollection<NotificationRequest>> BuildFlagResolvedAsync(
+        AppDbContext dbContext,
         FraudFlagScope scope,
         Guid userId,
         Guid? transactionId,
-        string outcome)
+        string outcome,
+        CancellationToken cancellationToken)
     {
-        if (scope != FraudFlagScope.TRANSACTION_PRE_CREATE || transactionId is null) return [];
+        if (scope != FraudFlagScope.TRANSACTION_PRE_CREATE || transactionId is not { } txId) return [];
+
+        var itemName = await TransactionItemNameLookup.ResolveAsync(dbContext, txId, cancellationToken);
 
         return
         [
@@ -63,11 +77,12 @@ public sealed class FlagResolvedNotificationConsumer
             {
                 UserId = userId,
                 Type = NotificationType.FLAG_RESOLVED,
-                TransactionId = transactionId,
+                TransactionId = txId,
                 Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["Outcome"] = outcome,
-                    ["TransactionId"] = transactionId.Value.ToString("D"),
+                    ["ItemName"] = itemName,
+                    ["TransactionId"] = txId.ToString("D"),
                 },
             },
         ];
@@ -82,12 +97,16 @@ public sealed class FlagResolvedNotificationConsumer
 public sealed class FlagRejectedNotificationConsumer
     : NotificationConsumerBase<FraudFlagRejectedEvent>
 {
+    private readonly AppDbContext _dbContext;
+
     public FlagRejectedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        AppDbContext dbContext,
         ILogger<FlagRejectedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _dbContext = dbContext;
     }
 
     protected override string ConsumerName => "notifications.flag-resolved-rejected";
@@ -95,7 +114,7 @@ public sealed class FlagRejectedNotificationConsumer
     protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         FraudFlagRejectedEvent domainEvent,
         CancellationToken cancellationToken)
-        => Task.FromResult(
-            FlagResolvedNotificationConsumer.BuildFlagResolved(
-                domainEvent.Scope, domainEvent.UserId, domainEvent.TransactionId, "REJECTED"));
+        => FlagResolvedNotificationConsumer.BuildFlagResolvedAsync(
+            _dbContext, domainEvent.Scope, domainEvent.UserId, domainEvent.TransactionId,
+            "REJECTED", cancellationToken);
 }

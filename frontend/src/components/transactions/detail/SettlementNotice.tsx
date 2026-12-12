@@ -8,6 +8,7 @@ import { asFreezeReason, computeWarningSeconds } from "./helpers";
 import type { PanelRole } from "./helpers";
 import type { BlockchainNetwork } from "@/types/enums";
 import { PayoutSourceNotice } from "@/components/masak";
+import { useNow } from "@/lib/hooks/useNow";
 
 export interface SettlementNoticeProps {
   role: PanelRole;
@@ -50,11 +51,12 @@ export interface SettlementNoticeProps {
 export function SettlementNotice({ role, timeout, network }: SettlementNoticeProps) {
   const t = useTranslations("transactionDetail.actions.itemDelivered");
   const locale = useLocale();
+  const now = useNow();
 
   if (role === "buyer") {
     return (
       <div
-        className="space-y-1 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900"
+        className="space-y-1 rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
         role="status"
         data-testid="settlement-notice-buyer"
       >
@@ -71,17 +73,24 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
 
   return (
     <div
-      className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900"
+      className="space-y-2 rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
       role="status"
       data-testid="settlement-notice-seller"
     >
       <p className="font-medium">
         {payoutDate ? t("seller.titleWithDate", { date: payoutDate }) : t("seller.title")}
       </p>
-      <p className="text-green-800">{t("seller.explanation")}</p>
-      {timeout && (
+      <p className="text-success-text">{t("seller.explanation")}</p>
+      {timeout && !timeout.frozen && Date.parse(timeout.expiresAt) <= now && (
+        // T172i — the window has closed but the payout waits for the last
+        // checks (02 §4.5.1); a red "time is up" read like a failure.
+        <p className="text-fg" data-testid="settlement-checking">
+          {t("seller.checking")}
+        </p>
+      )}
+      {timeout && (timeout.frozen || Date.parse(timeout.expiresAt) > now) && (
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium uppercase text-gray-600">
+          <span className="text-xs font-medium uppercase text-fg-muted">
             {t("seller.countdownLabel")}
           </span>
           {/* A frozen window must not tick: 05 §4.5 stops the clock during a
@@ -103,7 +112,7 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
           )}
         </div>
       )}
-      {network && <PayoutSourceNotice network={network} />}
+      {network && <PayoutSourceNotice network={network} collapsible />}
     </div>
   );
 }

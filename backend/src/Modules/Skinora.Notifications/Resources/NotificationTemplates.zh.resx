@@ -22,25 +22,25 @@
     <value>买家已接受交易</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} 已接受您的交易。</value>
+    <value>{BuyerName} 已接受您的 {ItemName} 交易。</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>卖家已就绪 — 等待付款</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>请向 {PaymentAddress} 发送 {Amount} USDT 以完成交易。</value>
+    <value>请向 {PaymentAddress} 发送 {Amount} USDT 以完成 {ItemName} 的交易。</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>已收到付款</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>已收到您交易的 {Amount} USDT。</value>
+    <value>已收到您 {ItemName} 交易的 {Amount} USDT。</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
     <value>款项已托管 — 请发送物品</value>
   </data>
   <data name="DELIVERY_EXPECTED_Body" xml:space="preserve">
-    <value>买家已付款。请在交付截止时间前通过 Steam 将物品发送给买家。</value>
+    <value>买家已为 {ItemName} 付款。请在交付截止时间前通过 Steam 将物品发送给买家。</value>
   </data>
   <data name="TRANSACTION_COMPLETED_Title" xml:space="preserve">
     <value>交易已完成</value>
@@ -52,13 +52,13 @@
     <value>款项已发放</value>
   </data>
   <data name="SELLER_PAYMENT_SENT_Body" xml:space="preserve">
-    <value>{Amount} USDT 已发送至您的钱包。</value>
+    <value>{ItemName} 交易的 {Amount} USDT 已发送至您的钱包。</value>
   </data>
   <data name="TIMEOUT_WARNING_Title" xml:space="preserve">
     <value>即将超时</value>
   </data>
   <data name="TIMEOUT_WARNING_Body" xml:space="preserve">
-    <value>交易窗口将在 {RemainingMinutes} 分钟后关闭。</value>
+    <value>{ItemName} 交易窗口将在 {RemainingMinutes} 分钟后关闭。</value>
   </data>
   <data name="TRANSACTION_CANCELLED_Title" xml:space="preserve">
     <value>交易已取消</value>
@@ -70,7 +70,7 @@
     <value>交易已被标记</value>
   </data>
   <data name="TRANSACTION_FLAGGED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 正在审核中。</value>
+    <value>{ItemName} 的交易正在审核中。</value>
   </data>
   <data name="PAYMENT_INCORRECT_Title" xml:space="preserve">
     <value>付款金额有误</value>
@@ -82,25 +82,25 @@
     <value>逾期付款已退款</value>
   </data>
   <data name="LATE_PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{Amount} USDT 已退回您的钱包（已扣除退款的网络费 {GasFee} USDT）。</value>
+    <value>{ItemName} 交易的 {Amount} USDT 已退回您的钱包（已扣除退款的网络费 {GasFee} USDT）。</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>付款已退款</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
+    <value>{ItemName} 交易的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>争议已解决</value>
   </data>
   <data name="DISPUTE_RESULT_Body" xml:space="preserve">
-    <value>争议已解决：{Outcome}。</value>
+    <value>{ItemName} 交易的争议已解决：{Outcome}。</value>
   </data>
   <data name="FLAG_RESOLVED_Title" xml:space="preserve">
     <value>标记已解除</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 的审核已结束（{Outcome}）。请打开交易查看当前状态。</value>
+    <value>{ItemName} 交易的审核已结束（{Outcome}）。请打开交易查看当前状态。</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>管理员：标记警报</value>
@@ -124,7 +124,7 @@
     <value>交易已临时冻结以待审核</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} 已被平台临时冻结以待审核：{Reason}。</value>
+    <value>{ItemName} 已被平台临时冻结以待审核。</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>审核已完成 — 交易已恢复</value>
@@ -142,19 +142,19 @@
     <value>付款不足 — 请重新发送正确金额</value>
   </data>
   <data name="INSUFFICIENT_PAYMENT_Body" xml:space="preserve">
-    <value>我们收到了 {ReceivedAmount} {Stablecoin}，但应为 {ExpectedAmount} {Stablecoin}。已收到的金额扣除 {GasFee} {Stablecoin} 网络费后，{RefundAmount} {Stablecoin} 将退回至 {RefundAddress}；请在超时之前重新发送完整的 {ExpectedAmount} {Stablecoin}。</value>
+    <value>{ItemName} 交易：我们收到了 {ReceivedAmount} {Stablecoin}，但应为 {ExpectedAmount} {Stablecoin}。已收到的金额扣除 {GasFee} {Stablecoin} 网络费后，{RefundAmount} {Stablecoin} 将退回至 {RefundAddress}；请在超时之前重新发送完整的 {ExpectedAmount} {Stablecoin}。</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>超额付款已退款</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>您发送了 {ReceivedAmount} {Stablecoin}，但仅需 {ExpectedAmount} {Stablecoin}。超出的 {ExcessAmount} {Stablecoin} 扣除 {GasFee} {Stablecoin} 网络费后，{RefundAmount} {Stablecoin} 正在退回至 {RefundAddress}。</value>
+    <value>{ItemName} 交易：您发送了 {ReceivedAmount} {Stablecoin}，但仅需 {ExpectedAmount} {Stablecoin}。超出的 {ExcessAmount} {Stablecoin} 扣除 {GasFee} {Stablecoin} 网络费后，{RefundAmount} {Stablecoin} 正在退回至 {RefundAddress}。</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Title" xml:space="preserve">
     <value>检测到错误代币 — 正在退款</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Body" xml:space="preserve">
-    <value>该交易应为 {ExpectedStablecoin}，但收到的是 {ReceivedAmount} {ActualStablecoin}。该金额扣除 {GasFee} {ActualStablecoin} 网络费后，{RefundAmount} {ActualStablecoin} 正在退回至 {RefundAddress}；请发送正确的代币。</value>
+    <value>{ItemName} 交易应为 {ExpectedStablecoin}，但收到的是 {ReceivedAmount} {ActualStablecoin}。该金额扣除 {GasFee} {ActualStablecoin} 网络费后，{RefundAmount} {ActualStablecoin} 正在退回至 {RefundAddress}；请发送正确的代币。</value>
   </data>
   <data name="ACCOUNT_SUSPENDED_Title" xml:space="preserve">
     <value>您的账户已被暂停</value>
@@ -172,7 +172,7 @@
     <value>付款问题已解决</value>
   </data>
   <data name="PAYOUT_ISSUE_RESOLVED_Body" xml:space="preserve">
-    <value>您报告的付款问题已解决。您可以在交易页面查看详情。</value>
+    <value>您报告的 {ItemName} 交易付款问题已解决。您可以在交易页面查看详情。</value>
   </data>
   <data name="DELIVERY_DETECTED_Title" xml:space="preserve">
     <value>您的物品似乎已到达</value>

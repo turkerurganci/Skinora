@@ -30,7 +30,7 @@ export function CopyButton({ value, className, label }: CopyButtonProps) {
       type="button"
       onClick={handleCopy}
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50",
+        "inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-xs text-fg hover:bg-surface-2",
         className,
       )}
       aria-label={label ?? t("copy")}
@@ -39,7 +39,7 @@ export function CopyButton({ value, className, label }: CopyButtonProps) {
         <>
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            className="h-3.5 w-3.5 text-green-600"
+            className="h-3.5 w-3.5 text-success-text"
             viewBox="0 0 20 20"
             fill="currentColor"
             aria-hidden="true"

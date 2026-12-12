@@ -2,6 +2,7 @@
   "invitePage": {
     "title": "您受邀参与一笔交易",
     "subtitle": "请查看下方的物品和价格，然后使用 Steam 登录以接受。第一个接受的人将成为买家。",
+    "subtitleSignedIn": "请查看物品和价格，然后通过下方表单接受。第一个接受的人将成为买家。",
     "errors": {
       "notFound": {
         "title": "未找到邀请",
@@ -19,39 +20,105 @@
   },
   "landing": {
     "hero": {
-      "title": "安全的 CS2 物品交易托管",
-      "subtitle": "卖家将物品直接发送给您，您的款项则由中立且自动验证的托管保管。",
-      "cta": "使用 Steam 登录",
-      "ctaDisabledHint": "平台正在维护中,请稍后再试。"
+      "title": "买卖 CS2 饰品，不再担心被骗。",
+      "subtitle": "买家的付款由 Skinora 托管。卖家在 Steam 上把物品直接发给买家；交付经验证后，款项转给卖家。双方都无需信任对方。",
+      "cta": "通过 Steam 登录",
+      "ctaDisabledHint": "平台正在维护，请稍后再试。",
+      "eyebrow": "CS2 饰品 · USDT · 担保付款",
+      "secondaryCta": "如何运作",
+      "points": {
+        "password": "你的 Steam 密码永远不会到达我们",
+        "direct": "物品直接发给买家，Skinora 从不持有物品",
+        "escrow": "交付前资金一直在托管中"
+      }
     },
     "howItWorks": {
-      "title": "运作方式",
+      "title": "四步完成安全交易",
       "steps": {
         "sellerStarts": {
-          "title": "卖家发起交易",
-          "description": "填写物品和价格创建一笔新交易，然后邀请买家。"
+          "title": "卖家发布物品",
+          "description": "从库存中选择物品、设定价格，并通过 SteamID 或分享链接邀请买家。"
         },
         "paymentEscrowed": {
-          "title": "款项进入托管",
-          "description": "卖家确认已准备好发货；此后付款地址才会开放，买家将款项支付至托管。"
+          "title": "买家付款至托管",
+          "description": "卖家确认准备就绪后，买家会获得该交易专属的付款地址。USDT 付到那里，即进入托管。"
         },
         "sellerDelivers": {
           "title": "卖家发送物品",
-          "description": "卖家通过 Steam 将物品直接发送给买家——平台从不持有物品。"
+          "description": "付款到达托管后，卖家在 Steam 上直接把物品发给买家。Skinora 从不持有物品。"
         },
         "autoSettle": {
-          "title": "自动核验与放款",
-          "description": "平台核验交付情况，并向卖家释放款项。"
+          "title": "验证交付，卖家收款",
+          "description": "Skinora 通过 Steam 验证交付。Steam 交易保护期结束后，款项发送到卖家钱包。"
+        }
+      },
+      "eyebrow": "如何运作",
+      "lead": "每一步，屏幕都会告诉轮到的一方该做什么。"
+    },
+    "visual": {
+      "label": "交易示例",
+      "badge": "托管中",
+      "buyer": "买家",
+      "escrow": "Skinora 托管",
+      "seller": "卖家",
+      "steps": {
+        "paid": "买家已付款 · 120.00 USDT 已托管",
+        "sent": "卖家已在 Steam 发送物品",
+        "protection": "等待 Steam 交易保护期结束",
+        "payout": "付款至卖家钱包"
+      }
+    },
+    "security": {
+      "eyebrow": "钱在哪里？",
+      "title": "钱不在任何人手里，而在托管中",
+      "lead": "买卖双方都无需凭信任先交钱或先交货。规则从一开始就明确。",
+      "items": {
+        "address": {
+          "title": "每笔交易单独的付款地址",
+          "body": "付款进入只为该交易开设的地址，不同付款不会混淆。"
+        },
+        "verify": {
+          "title": "通过 Steam 验证交付",
+          "body": "卖家说\"已发送\"还不够。我们从 Steam 读取物品已到达买家。"
+        },
+        "protection": {
+          "title": "遵守交易保护期",
+          "body": "Steam 可在 7 天内撤销交易。保护期结束后才付款给卖家；若交易被撤销，资金仍在托管中。"
+        },
+        "refund": {
+          "title": "交易不成，钱会退回",
+          "body": "若交易未完成，款项退还给买家。只扣除发送退款的网络费用，并在屏幕上显示。"
         }
       }
     },
-    "trust": {
-      "title": "为什么选择 Skinora",
-      "totalTransactions": "已完成交易",
-      "automation": {
-        "title": "自动验证",
-        "body": "支付与交付步骤由系统自动验证,而非人工处理。"
+    "fees": {
+      "eyebrow": "费用",
+      "title": "没有隐藏费用",
+      "lead": "发布免费。佣金加在买家支付的金额中，并在付款页面单独一行显示。",
+      "rows": {
+        "buyer": {
+          "title": "买家支付",
+          "body": "标价 + 平台佣金。在 TRON 上还会增加一行网络费。所有金额在付款前显示。"
+        },
+        "seller": {
+          "title": "卖家收到",
+          "body": "标价。在 TRON 上，如果向卖家付款的网络费超过佣金的一定比例，超出部分会被扣除。"
+        },
+        "refund": {
+          "title": "取消与退款",
+          "body": "退款为全额（价格和佣金）。只从中扣除发送退款的链上费用。"
+        }
       }
+    },
+    "prerequisite": {
+      "title": "如果你是买家：请提前准备好 USDT",
+      "body": "付款时限较短，并在交易页面以倒计时显示。接受前，请确保你的钱包或交易所中有可发送的 USDT。",
+      "turkey": "土耳其的交易所通常在 48–72 小时后才允许提取新买入的 USDT。这超出付款时限，请提前购买 USDT。"
+    },
+    "final": {
+      "title": "安全完成你的第一笔交易",
+      "body": "使用 Steam 账户登录。你的密码不会到达我们，而是在 Steam 自己的页面输入。",
+      "cta": "通过 Steam 开始"
     }
   },
   "common": {
@@ -64,7 +131,8 @@
     "back": "返回",
     "next": "下一步",
     "copy": "复制",
-    "copied": "已复制"
+    "copied": "已复制",
+    "slowLoading": "加载中… 网络可能较慢，页面很快就会显示。"
   },
   "auth": {
     "loginWithSteam": "使用 Steam 登录",
@@ -76,7 +144,8 @@
       "benefitSecurity": "您的 Steam 密码不会发送给 Skinora。",
       "benefitNoPassword": "无需记住新密码 — 一键登录。",
       "benefitNoRegistration": "无需单独注册:您的 Steam 资料即您的账户。",
-      "backToHome": "返回首页"
+      "backToHome": "返回首页",
+      "sessionExpired": "你的会话已结束。重新登录后会回到你之前所在的页面。"
     },
     "callback": {
       "loading": "正在完成登录...",
@@ -187,7 +256,15 @@
     "support": "支持",
     "signOut": "退出",
     "unread": "未读",
-    "adminFallback": "管理员"
+    "adminFallback": "管理员",
+    "skipToContent": "跳到内容",
+    "signIn": "通过 Steam 登录",
+    "signInShort": "登录",
+    "howItWorks": "如何运作",
+    "fees": "费用",
+    "security": "安全",
+    "newTransaction": "新交易",
+    "accountMenu": "账户菜单"
   },
   "adminNav": {
     "ariaLabel": "管理员菜单",
@@ -825,7 +902,9 @@
   "footer": {
     "tos": "服务条款",
     "privacy": "隐私政策",
-    "support": "支持"
+    "support": "支持",
+    "tagline": "在物品交付之前，你的付款一直由托管保管。",
+    "ariaLabel": "页脚菜单"
   },
   "legal": {
     "draftNotice": "本文本为草案。运营方信息（法定名称、地址、税务信息、有管辖权的法院）尚未补充；在补充完成之前，本文本仍为草案，Skinora 不会在主网（使用真实 USDT）上线。本文本尚未经律师审核。",
@@ -1078,7 +1157,12 @@
     "minChars": "至少 {count} 个字符",
     "tooShort": "原因过短",
     "dismiss": "保留",
-    "confirm": "取消交易"
+    "confirm": "取消交易",
+    "consequences": {
+      "reputation": "取消会计入你的信誉分。",
+      "limit": "短时间内多次取消可能会使你在一段时间内无法发起新交易。",
+      "final": "取消后无法撤销。"
+    }
   },
   "disputeForm": {
     "title": "提交争议",
@@ -1189,7 +1273,7 @@
   },
   "dashboard": {
     "title": "控制面板",
-    "newTransaction": "+ 发起新交易",
+    "newTransaction": "新交易",
     "tabs": {
       "ariaLabel": "交易列表标签",
       "active": "进行中",
@@ -1197,19 +1281,30 @@
       "cancelled": "已取消"
     },
     "stats": {
-      "completed": "交易数",
+      "completed": "已完成交易",
       "successRate": "成功率",
-      "score": "信誉分"
+      "score": "信誉分",
+      "title": "你的概况",
+      "notEnoughData": "数据尚不足",
+      "newUser": "新用户"
     },
     "row": {
       "noCounterparty": "暂无对方",
-      "rowAriaLabel": "交易 {id} {itemName}"
+      "rowAriaLabel": "交易 {id} {itemName}",
+      "roleSeller": "你在出售",
+      "roleBuyer": "你在购买",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "收到的付款不足，未计入本交易，等待全额付款",
+        "WRONG_TOKEN": "收到错误代币，未计入本交易，等待正确代币",
+        "other": "有一笔付款事件，请打开交易查看详情"
+      },
+      "lapsed": "已超时，交易正在关闭"
     },
     "empty": {
       "active": {
-        "title": "您还没有进行中的交易",
-        "description": "使用下方按钮发起您的第一笔交易。",
-        "cta": "发起第一笔交易"
+        "title": "没有进行中的交易",
+        "description": "从库存中选择一件物品，几分钟内即可发布第一笔交易。",
+        "cta": "开始第一笔交易"
       },
       "completed": {
         "title": "暂无已完成的交易",
@@ -1231,6 +1326,21 @@
       "title": "需要登录",
       "description": "请使用 Steam 登录以查看您的控制面板。",
       "cta": "使用 Steam 登录"
+    },
+    "greeting": "你好，{name}",
+    "subtitle": "你的交易、轮到谁操作以及剩余时间。",
+    "yourMove": {
+      "title": "轮到你了（{count}）",
+      "action": {
+        "buyer": {
+          "CREATED": "查看并接受交易",
+          "SELLER_CONFIRMED": "发送付款"
+        },
+        "seller": {
+          "ACCEPTED": "确认你已准备好",
+          "PAYMENT_RECEIVED": "在 Steam 上发送物品"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1303,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "您的个人资料中没有收款地址",
-        "description": "款项将支付到您个人资料中保存的地址。请先在个人资料中添加地址再返回 — 出于安全考虑，地址在保存 24 小时后才可使用。",
+        "description": "款项将支付到您个人资料中保存的地址。请在个人资料中添加地址，保存后即可立即开始交易。之后如更改地址，出于安全考虑需等待 24 小时。",
         "cta": "前往个人资料"
       },
       "noOpenNetwork": {
@@ -1318,6 +1428,7 @@
     "step1": {
       "title": "选择您要出售的物品",
       "counts": "{tradeable} 件可交易 / 共 {total} 件物品",
+      "countsWithListed": "{selectable} 件可选 · {listed} 件在进行中的交易里 · 共 {total} 件物品",
       "searchPlaceholder": "搜索物品...",
       "nonTradeableTooltip": "不可交易",
       "empty": {
@@ -1335,7 +1446,10 @@
         "privateMessage": "您的 Steam 库存已设为私密。要发起交易,请将库存设为 'public'。",
         "notFoundTitle": "此账户没有 CS2 库存",
         "notFoundMessage": "Steam 显示此账户没有 CS2 库存——该账户从未拥有过 CS2 物品。要出售的物品必须在此账户的 CS2 库存中；如果物品在另一个 Steam 账户中，请使用该账户登录。重试不会改变这一情况。"
-      }
+      },
+      "listedBadge": "已在进行中的挂单",
+      "unavailableHeading": "暂不可选",
+      "listedTooltip": "该物品已在你的一笔进行中交易里，不能重复挂单。"
     },
     "step2": {
       "title": "交易详情",
@@ -1382,7 +1496,8 @@
           "inputLabel": "Steam ID(17 位数字)",
           "hint": "您可以在 Steam 个人资料 URL 中找到 17 位的 SteamID64。",
           "errors": {
-            "format": "Steam ID 必须为 17 位数字。"
+            "format": "Steam ID 必须为 17 位数字。",
+            "self": "不能输入您自己的 Steam ID。"
           }
         },
         "openLink": {
@@ -1436,14 +1551,26 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "收款地址冷却期仍在生效。",
         "SELLER_WALLET_ADDRESS_MISSING": "您的个人资料中没有收款地址。请先在个人资料中添加。",
         "NETWORK_UNAVAILABLE": "所选网络之一暂时不可用。请移除该网络或稍后再试。",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "价格低于您所选某个网络的最低销售金额。请移除该网络或提高价格。"
+        "NETWORK_MIN_AMOUNT_NOT_MET": "价格低于您所选某个网络的最低销售金额。请移除该网络或提高价格。",
+        "SELF_TRADE_NOT_ALLOWED": "不能使用您自己的 Steam ID 发起交易。请输入买家的 Steam ID。"
       },
-      "errorNetwork": "网络：{network}"
+      "errorNetwork": "网络：{network}",
+      "youReceive": "你将收到",
+      "youReceiveHint": "佣金由买家支付；全部价格将发送给你。",
+      "tronFeeNote": "在 TRON 上，如果付款网络费超过佣金的设定比例，超出部分将从此金额中扣除。",
+      "payoutTiming": "物品交付且 Steam 的 7 天交易保护结束后，你的款项才会发出。",
+      "details": "挂单信息"
     }
   },
   "transactionDetail": {
     "header": {
-      "title": "交易 #{id}"
+      "title": "交易 #{id}",
+      "idLabel": "交易",
+      "copyId": "复制交易 ID",
+      "youAre": {
+        "seller": "你是卖家",
+        "buyer": "你是买家"
+      }
     },
     "info": {
       "price": "价格",
@@ -1454,15 +1581,21 @@
       "tronNetworkFee": "TRON 网络费",
       "network": "网络",
       "acceptedNetworks": "接受的网络",
-      "totalExcludingTronFee": "合计（不含 TRON 网络费）"
+      "totalExcludingTronFee": "不含 TRON 网络费"
     },
     "parties": {
       "seller": "卖家",
       "buyer": "买家",
-      "buyerPending": "等待买家接受此交易。"
+      "buyerPending": "等待买家接受此交易。",
+      "title": "交易双方",
+      "buyerTargeted": "正在等待你指定的 Steam 账户接受。",
+      "you": "你",
+      "newUser": "新用户",
+      "completed": "{count, plural, =0 {尚无已完成交易} other {# 笔已完成交易}}",
+      "buyerPendingYou": "接受后，你将成为买家。"
     },
     "paymentInfo": {
-      "title": "付款详情",
+      "title": "发送付款",
       "addressLabel": "付款地址（{network}）",
       "amountLabel": "应付金额",
       "tokenLabel": "代币",
@@ -1480,29 +1613,50 @@
         "price": "价格",
         "commission": "佣金",
         "tronNetworkFee": "TRON 网络费"
-      }
+      },
+      "exchangeCritical": "从交易所付款？你的 USDT 现在就必须可以提现。新买的 USDT 会被扣留 48–72 小时，赶不上这次付款时限。",
+      "exchangeRulesToggle": "从土耳其交易所付款时的规则",
+      "qrLabel": "付款地址二维码",
+      "qrCaption": "用钱包扫描",
+      "copyAmount": "复制金额"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "收到金额不正确",
-        "body": "收到 {received} {token}，但需要 {expected} {token}。款项已退还——请发送正确的金额。"
+        "title": "收到金额不正确"
       },
       "EXCESS_AMOUNT": {
-        "title": "收到超额金额",
-        "body": "超过 {expected} {token} 的部分已退还。交易继续进行。"
+        "title": "收到超额金额"
       },
       "WRONG_TOKEN": {
-        "title": "收到错误代币",
-        "body": "收到不支持的代币，已退还。请仅发送 {token}（{standard}）。"
+        "title": "收到错误代币"
       },
       "LATE_PAYMENT": {
-        "title": "检测到迟到付款",
-        "body": "取消后到达的付款已退还。"
+        "title": "检测到迟到付款"
       },
       "unknown": {
         "body": "已记录一项付款相关事件。"
       },
-      "refundTxHashLabel": "退款 TX"
+      "refundTxHashLabel": "退款 TX",
+      "received": "已收到 {amount}",
+      "incomingTxHashLabel": "转入 TX",
+      "reason": {
+        "INCORRECT_AMOUNT": "应付 {expected}，金额不足，未计入本交易。",
+        "EXCESS_AMOUNT": "应付 {expected}，多付部分将退还。",
+        "WRONG_TOKEN": "不支持的代币，未计入本交易。",
+        "WRONG_TOKEN_NAMED": "本交易仅接受 {accepted}，收到的 {token} 未计入本交易。",
+        "LATE_PAYMENT": "在交易取消后到账。"
+      },
+      "refund": {
+        "CONFIRMED": "已退还 {amount}（已扣除退款网络费 {fee}）。",
+        "PENDING": "正在退还 {amount}（将扣除退款网络费 {fee}）。",
+        "FAILED": "退款发送失败，支持团队正在处理。",
+        "none": "无法自动退款；该金额由平台暂存，支持团队将进行审核。"
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "请在剩余时间内向同一付款地址重新发送全额（{expected}）。",
+        "WRONG_TOKEN": "请在剩余时间内重新发送 {expected}，仅限 {token}（{standard}）。",
+        "seller": "等待买家在剩余时间内发送全额。"
+      }
     },
     "sellerPayout": {
       "title": "结算摘要",
@@ -1528,9 +1682,6 @@
       },
       "cancelledAt": "取消时间",
       "reason": "原因",
-      "paymentRefunded": "款项已退还",
-      "yes": "是",
-      "no": "否",
       "refund": {
         "title": "退款摘要",
         "originalAmount": "原始金额",
@@ -1538,17 +1689,34 @@
         "netRefundAmount": "净退款",
         "refundAddress": "退款地址",
         "txHash": "交易哈希",
-        "refundedAt": "退款时间"
-      }
+        "refundedAt": "退款时间",
+        "gasFeeNote": "将退款发送到你地址的链上转账费用，支付给网络。"
+      },
+      "timeoutAt": {
+        "CREATED": "买家未在时限内接受。",
+        "ACCEPTED": "卖家未在时限内确认就绪。",
+        "SELLER_CONFIRMED": "付款未在时限内到账。",
+        "PAYMENT_RECEIVED": "卖家未在交付时限内发送物品。"
+      },
+      "sellerNonDelivery": "收款后未交付会计入你的信誉。如果再次发生，你的账户会先被审查，之后可能被暂停。因买家账户无法交易而耗尽的时间不计入。",
+      "paymentRefundedYes": "付款已退回到退款地址。",
+      "paymentRefundPending": "付款将退回到退款地址。"
     },
     "flagHold": {
       "flag": {
-        "title": "交易已进入审核"
+        "title": "交易已进入审核",
+        "what": "此交易在创建时被自动安全检查拦下。管理员正在审核；出于安全原因不公开检查细节。",
+        "nothingMoved": "此阶段没有任何资金或物品转移，也没有开始计时。",
+        "outcome": "如果批准，交易开始，计时从那时起算；如果拒绝，交易将被取消。没有固定时长，结果会以通知告诉你。"
       },
       "hold": {
         "title": "交易已临时冻结",
-        "frozenAt": "冻结时间：{value}"
-      }
+        "frozenAt": "冻结时间：{value}",
+        "what": "管理员为进行安全审核暂停了此交易。出于安全原因不公开原因。",
+        "safe": "你的资金和物品保持原状：暂停期间不会进行任何付款或退款，计时也会停止。",
+        "duration": "没有固定时长。审核结束后，交易会从暂停处继续，或按退款规则取消；结果会以通知告诉你。"
+      },
+      "supportLink": "联系客服"
     },
     "dispute": {
       "title": "进行中的争议",
@@ -1570,15 +1738,15 @@
       "escalate": "升级至管理员"
     },
     "invite": {
-      "shareLinkLabel": "将此链接分享给买家",
-      "description": "通过此链接登录的第一位用户可以接受交易。",
+      "shareLinkLabel": "把此链接分享给买家",
+      "description": "第一个通过该链接登录的人可以接受此交易。",
       "buyerNotified": "已通知买家。",
-      "buyerWillBeNotified": "将通知买家。"
+      "buyerWillBeNotified": "将通知买家。",
+      "descriptionTargeted": "只有你指定的 Steam 账户可以接受此交易。把链接发给对方；登录后即可看到接受表单。"
     },
     "accept": {
       "addressLabel": "您的退款地址（{network}）",
       "addressHint": "本交易的所有退款——包括被拒绝的付款（金额错误、代币错误、逾期付款）——都会发送到此 {network} 地址。",
-      "submit": "接受此交易",
       "submitting": "接受中...",
       "change": "更改",
       "changeUnavailable": "按交易覆盖功能将在后续任务中提供。",
@@ -1609,7 +1777,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "请确认您已核对这个不含校验的地址。",
         "NETWORK_NOT_ACCEPTED": "卖家在本交易中不接受 {network}。请选择其他网络。",
         "NETWORK_UNAVAILABLE": "{network} 暂时不可用。请选择其他网络或稍后再试。",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "此金额的销售不能使用 {network}。请选择其他网络。"
+        "NETWORK_MIN_AMOUNT_NOT_MET": "此金额的销售不能使用 {network}。请选择其他网络。",
+        "tradeUrl": {
+          "EMPTY": "请输入你的 Steam 交易链接。",
+          "FORMAT": "这不是 Steam 交易链接。格式应为 https://steamcommunity.com/tradeoffer/new/?partner=…&token=…。",
+          "NOT_OWN": "此链接不属于你的 Steam 账户。请输入你自己的交易链接。"
+        }
       },
       "networkLabel": "付款网络",
       "networkHint": "选择您要付款的网络。您的付款、卖家收款以及任何退款都在此网络上进行。在 TRON 上，网络费在接受时确定。",
@@ -1619,7 +1792,14 @@
         "tronFee": "含 TRON 网络费：{amount}",
         "unavailable": "金额将在接受后显示。"
       },
-      "noChecksumConfirm": "此地址全为小写（或全为大写），不含 EIP-55 校验，无法发现输入错误。我已逐个字符核对。"
+      "noChecksumConfirm": "此地址全为小写（或全为大写），不含 EIP-55 校验，无法发现输入错误。我已逐个字符核对。",
+      "formTitle": "接受交易",
+      "formLead": "需要三项信息：付款网络、你的退款地址和你的 Steam 交易链接。",
+      "addressLabelNoNetwork": "你的退款地址",
+      "addressHintNoNetwork": "请先选择付款网络；退款地址必须属于该网络。",
+      "consequence": "接受后，卖家确认已准备好，随后打开付款页面：你在 {network} 上发送 {amount}。在物品交付给你之前，你的付款一直由平台托管。",
+      "consequenceNoNetwork": "接受后，卖家确认已准备好，随后打开付款页面。在物品交付给你之前，你的付款一直由平台托管。",
+      "submitAction": "接受并继续"
     },
     "actions": {
       "countdownLabel": "剩余",
@@ -1679,7 +1859,7 @@
           "cancelWarning": "款项已收到。如果您取消，款项将退还给买家，并且会影响您的信誉分。"
         },
         "buyer": {
-          "title": "您的款项已托管。卖家正在发送物品。",
+          "title": "你的付款已托管。卖家将通过 Steam 发送物品。",
           "cta": "我已收到",
           "submitting": "确认中…",
           "cannotCancel": "款项已发送，无法取消。",
@@ -1693,7 +1873,15 @@
             "INVALID_STATE_TRANSITION": "该交易不再等待您的确认。",
             "NOT_A_PARTY": "您不是该交易的当事方。",
             "generic": "无法确认。请重试。"
-          }
+          },
+          "expect": "你会在 Steam 上收到一个交易报价。接受前请确认它是真实的报价：",
+          "recognise": {
+            "from": "报价必须来自卖家 {seller}。",
+            "contents": "你收到的物品必须是 {item}。",
+            "nothingAsked": "报价不能要求你给出任何物品作为交换。",
+            "decline": "只要有一项不符，就不要接受报价，并通过下方的“开启争议”报告。Skinora 绝不会在 Steam 上向你索要任何东西。"
+          },
+          "ctaHint": "只有当物品出现在你的 Steam 库存中时才点击；确认后付款将释放给卖家，且无法撤销。"
         }
       },
       "itemDelivered": {
@@ -1701,11 +1889,12 @@
           "title": "物品已交付。您的付款已安排。",
           "titleWithDate": "物品已交付。您的款项最早将于 {date} 支付。",
           "explanation": "Steam 会在 7 天内保持交易可撤销。该期限结束并确认物品仍在买家处后，我们才会向您付款。",
-          "countdownLabel": "距付款"
+          "countdownLabel": "距付款",
+          "checking": "保护期已结束，正在进行最后检查：在间隔至少 60 分钟的两次读取中都确认物品仍在买家处后，将发送你的款项。"
         },
         "buyer": {
           "title": "您的物品已送达！",
-          "guarantee": "如果卖家在保护期内撤销交易，您的款项将被退还。"
+          "guarantee": "如果卖家在保护期内撤回交易，款项不会发放给卖家；该情况将被审核，并由我们的团队作出决定。"
         }
       },
       "inventoryHidden": {
@@ -1737,6 +1926,21 @@
         "INVALID_STATE_TRANSITION": "此交易无法再取消。",
         "NOT_A_PARTY": "您不是此交易的当事方。",
         "VALIDATION_ERROR": "取消原因无效。请提供更多详情。"
+      },
+      "disputeDisabled": {
+        "active": "此交易已有一个进行中的争议；请在争议框中继续处理。"
+      },
+      "countdownForYou": {
+        "accept": "您接受的剩余时间",
+        "seller_confirm": "您确认就绪的剩余时间",
+        "payment": "付款剩余时间",
+        "delivery": "您发送物品的剩余时间"
+      },
+      "countdownFor": {
+        "accept": "买家接受的剩余时间",
+        "seller_confirm": "卖家确认就绪的剩余时间",
+        "payment": "付款剩余时间",
+        "delivery": "卖家发送物品的剩余时间"
       }
     },
     "errors": {
@@ -1753,20 +1957,30 @@
         "message": "无法加载交易详情。请重试。"
       }
     },
-    "viewOnExplorer": "在 {explorer} 上查看"
+    "viewOnExplorer": "在 {explorer} 上查看",
+    "asideLabel": "物品、金额和交易双方"
   },
   "profile": {
     "header": {
       "steamIdLabel": "Steam ID：",
       "copySteamId": "复制 Steam ID",
-      "accountAge": "账户年龄：{age}"
+      "accountAge": "账户年龄：{age}",
+      "steamVerified": "已通过 Steam 验证",
+      "newUser": "新用户",
+      "age": {
+        "day": "{count} 天",
+        "month": "{count} 个月",
+        "year": "{count} 年"
+      }
     },
     "reputation": {
       "title": "信誉",
       "score": "评分",
       "completedCount": "已完成交易",
       "successRate": "成功率",
-      "cancelRate": "取消率"
+      "cancelRate": "取消率",
+      "publicHint": "根据 Skinora 上的交易计算",
+      "fewData": "完成 {count} 笔交易后才显示比率；交易太少时比率会产生误导。"
     },
     "wallet": {
       "sellerTitle": "卖家收款地址",
@@ -1795,9 +2009,13 @@
       "reAuthNote": "系统将要求您重新通过 Steam 验证——在新网络上添加第一个地址时同样适用。"
     },
     "quickLinks": {
-      "title": "快捷链接",
+      "title": "快捷入口",
       "settings": "账户设置",
-      "transactions": "交易历史"
+      "transactions": "我的交易",
+      "settingsHint": "通知、语言、主题、交易链接",
+      "transactionsHint": "进行中和已完成的交易",
+      "support": "支持",
+      "supportHint": "问题咨询与报告"
     },
     "errors": {
       "forbidden": {
@@ -1811,6 +2029,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "您的付款进入托管，而不是付给此人",
+      "body": "在 Skinora，买家从不直接向卖家付款。付款会一直托管，直到物品交付给买家并经过验证；如果未交付，款项不会发送给卖家。评分只根据在 Skinora 完成的交易计算，因此新用户的评分为空。",
+      "link": "运作方式"
+    },
     "errors": {
       "notFound": {
         "title": "用户未找到",
@@ -1925,22 +2148,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "连接到 Telegram",
+          "title": "连接 Telegram",
           "steps": {
-            "openBot": "使用下方按钮打开 Telegram 机器人。",
-            "sendCode": "将下方验证码作为消息发送给机器人。",
-            "wait": "请稍等几秒。",
-            "check": "完成后点击\"检查\"。"
+            "openBot": "点击下方按钮在 Telegram 中打开 Skinora 机器人。",
+            "check": "回到这里点击“检查”。",
+            "pressStart": "在机器人中点击“开始”（Start），验证码会自动发送。"
           },
           "verificationCode": "验证码",
           "copy": "复制",
           "copied": "已复制",
           "expiresIn": "验证码 {seconds} 秒内有效。",
-          "openBot": "打开 Telegram 机器人",
-          "stillNotConnected": "尚未检测到连接。请确认已将验证码发送至 Telegram,然后重试。",
+          "openBot": "在 Telegram 中打开机器人",
+          "stillNotConnected": "尚未连接。请确认已在机器人中点击“开始”或已发送消息，然后重试。",
           "dismiss": "关闭",
           "check": "检查",
-          "checking": "正在检查…"
+          "checking": "正在检查…",
+          "lead": "也在 Telegram 上接收交易通知。",
+          "manualLabel": "如果机器人没有打开，请向它发送这条消息："
         }
       },
       "discord": {
@@ -1991,16 +2215,26 @@
         "invalidConfirmation": "确认文本不正确。",
         "generic": "操作无法完成。请重试。"
       }
+    },
+    "pageSubtitle": "通知、Steam 链接、外观和你的账户。",
+    "sectionsNav": "设置分区",
+    "sections": {
+      "notifications": "通知",
+      "steam": "Steam 交易",
+      "linked": "关联账户",
+      "appearance": "外观与语言",
+      "account": "账户"
     }
   },
   "notificationsInbox": {
     "title": "通知",
     "markAllRead": {
-      "label": "全部标记为已读",
+      "label": "全部标为已读",
       "pending": "处理中…"
     },
     "row": {
-      "unreadAriaPrefix": "未读"
+      "unreadAriaPrefix": "未读",
+      "new": "新"
     },
     "empty": {
       "title": "暂无通知",
@@ -2015,6 +2249,16 @@
         "title": "通知加载失败",
         "message": "无法加载通知，请重试。"
       }
+    },
+    "subtitle": "与你的交易相关的所有动态都在这里。",
+    "subtitleUnread": "{count} 条未读通知",
+    "category": {
+      "transactionUpdate": "交易",
+      "payment": "付款",
+      "warning": "提醒",
+      "completion": "已完成",
+      "cancellation": "已取消",
+      "flag": "审核"
     }
   },
   "adminUserDetail": {
@@ -2498,5 +2742,120 @@
       "sources": "来源：MASAK 一般公告（第 29 号），土耳其官方公报 2025-06-28，第 32940 期，第 4 条；《关于防止犯罪收益洗钱和恐怖主义融资措施的条例》第 24/A 条。"
     },
     "entityDetails": "如果您的交易所还要求提供法人的名称和地址：法定名称 {legalName}，地址 {address}。"
+  },
+  "meta": {
+    "defaultTitle": "Skinora — 安全买卖 CS2 饰品",
+    "description": "CS2 饰品担保交易：款项由 Skinora 托管，物品交付后再支付给卖家。",
+    "titles": {
+      "dashboard": "控制面板",
+      "transactions": "交易",
+      "newTransaction": "新交易",
+      "transaction": "交易",
+      "notifications": "通知",
+      "profile": "个人资料",
+      "settings": "设置",
+      "publicProfile": "用户资料",
+      "invite": "交易邀请",
+      "login": "登录",
+      "terms": "服务条款",
+      "privacy": "隐私政策",
+      "support": "支持"
+    }
+  },
+  "theme": {
+    "switchToLight": "切换到浅色主题",
+    "switchToDark": "切换到深色主题",
+    "label": "主题",
+    "description": "界面外观。你的选择会保存在此浏览器中。",
+    "dark": "深色",
+    "light": "浅色"
+  },
+  "errorState": {
+    "generic": {
+      "title": "出了点问题",
+      "message": "请求未能完成。你可以重试或返回控制面板。"
+    },
+    "server": {
+      "title": "服务器暂时无法响应",
+      "message": "问题出在我们这边。你的资金和交易不受影响，请稍后重试。"
+    },
+    "offline": {
+      "title": "似乎没有网络连接",
+      "message": "请检查网络后重试。你的进行中交易会在服务器上继续处理。"
+    },
+    "unauthorized": {
+      "title": "你的会话已结束",
+      "message": "为了你的安全，请重新登录。登录后会回到此页面。"
+    },
+    "rateLimited": {
+      "title": "请稍慢一点",
+      "message": "短时间内请求过多。页面将在几秒后自动刷新。"
+    },
+    "notFound": {
+      "title": "找不到该记录",
+      "message": "链接可能有误，或记录已被删除。"
+    },
+    "forbidden": {
+      "title": "你无权访问此页面",
+      "message": "该记录属于其他账户。你可以在控制面板查看自己的交易。"
+    },
+    "retryIn": "{seconds} 秒后重试",
+    "actions": {
+      "signIn": "登录",
+      "retry": "重试",
+      "dashboard": "返回控制面板",
+      "home": "首页",
+      "support": "支持"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "页面未找到",
+    "title": "此页面不存在",
+    "message": "链接可能已过期或输入有误。你可以从下方继续。",
+    "toDashboard": "返回控制面板",
+    "toHome": "返回首页",
+    "toSupport": "支持"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "等待买家",
+      "ACCEPTED": "等待你确认",
+      "SELLER_CONFIRMED": "等待买家付款",
+      "PAYMENT_RECEIVED": "请发送物品",
+      "ITEM_DELIVERED": "已交付 · 保护期",
+      "COMPLETED": "已完成 · 已付款",
+      "CANCELLED_TIMEOUT": "已过期",
+      "CANCELLED_SELLER": "你已取消",
+      "CANCELLED_BUYER": "买家已取消",
+      "CANCELLED_ADMIN": "Skinora 已取消",
+      "REFUNDED": "已退款给买家",
+      "FLAGGED": "审核中",
+      "EMERGENCY_HOLD": "已冻结"
+    },
+    "buyer": {
+      "CREATED": "等待你接受",
+      "ACCEPTED": "等待卖家",
+      "SELLER_CONFIRMED": "请你付款",
+      "PAYMENT_RECEIVED": "已付款 · 卖家将发货",
+      "ITEM_DELIVERED": "已收到物品",
+      "COMPLETED": "已完成",
+      "CANCELLED_TIMEOUT": "已过期",
+      "CANCELLED_SELLER": "卖家已取消",
+      "CANCELLED_BUYER": "你已取消",
+      "CANCELLED_ADMIN": "Skinora 已取消",
+      "REFUNDED": "已退款给你",
+      "FLAGGED": "审核中",
+      "EMERGENCY_HOLD": "已冻结"
+    }
+  },
+  "supportCard": {
+    "title": "联系我们的团队",
+    "body": "支持通过电子邮件进行。你发送的每条消息都由真人阅读。",
+    "includeId": "如果与某笔交易有关，请附上交易编号（在交易页面顶部）以及 tx hash（如有）。",
+    "neverShare": "切勿与任何人分享你的 Steam 密码、Mobile Authenticator 验证码或钱包密钥；Skinora 从不索取这些信息。",
+    "disputeTitle": "交易出现问题？",
+    "disputeBody": "进行中交易的争议和取消请在交易页面操作，期限也在那里计算。",
+    "toDashboard": "前往我的交易",
+    "signIn": "登录"
   }
 }

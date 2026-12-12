@@ -183,9 +183,13 @@ public sealed record CancelInfoDto(
 public sealed record FlagInfoDto(string FlagType, string Message);
 
 /// <summary>Emergency hold block (07 §7.5 holdInfo).</summary>
+/// <remarks>
+/// T172i (doğrulama tur 2 S4-1) — carries no <c>reason</c>: the admin's hold
+/// reason is not told to the parties (03 §8.8, 04 §7.3 "hold sebebi
+/// gösterilmez"). It stays on the admin surface (AD18 <c>emergencyHoldReason</c>).
+/// </remarks>
 public sealed record HoldInfoDto(
     string PreviousStatus,
-    string Reason,
     DateTime FrozenAt,
     string Message);
 
@@ -202,13 +206,32 @@ public sealed record DisputeSummaryDto(
 /// <summary>Invite info block — surfaced to the seller before the buyer registers.</summary>
 public sealed record InviteInfoDto(string InviteUrl, bool BuyerRegistered, bool BuyerNotified);
 
-/// <summary>One element of the <c>paymentEvents</c> array (07 §7.5).</summary>
+/// <summary>
+/// One element of the <c>paymentEvents</c> array (07 §7.5). T172i K2 —
+/// filled from the ledger by <see cref="PaymentEventProjector"/>; the five
+/// fields after <c>OccurredAt</c> extend the contract: the incoming transfer's
+/// hash, the refund's net amount and its deducted network fee (02 §4.7,
+/// T159a), the refund row's status (<c>PENDING</c> → <c>CONFIRMED</c> /
+/// <c>FAILED</c>; absent when no refund was queued — the money waits for an
+/// admin) and when the refund confirmed on chain.
+/// </summary>
 public sealed record PaymentEventDto(
     string Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReceivedAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundTxHash,
-    DateTime OccurredAt);
+    DateTime OccurredAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IncomingTxHash = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundAmount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundFee = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? RefundedAt = null,
+    // T172i S1-1 — the token the event's money moved in (07 §7.5): the
+    // transaction's own stablecoin, or for WRONG_TOKEN the one that actually
+    // arrived (and is refunded). Absent when that token is not on the
+    // allowlist; TokenContract then still names its contract.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Token = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TokenContract = null);
 
 /// <summary>
 /// Available actions block (07 §7.5). Public callers receive only the

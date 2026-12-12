@@ -365,6 +365,31 @@ public class TransactionAcceptanceServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Steam_Id_Seller_Cannot_Accept_A_Listing_Targeting_Their_Own_Steam_Id()
+    {
+        // T172i K1 — a STEAM_ID listing whose target is the seller's own Steam
+        // ID (created before the create-time gate, or by any other writer).
+        // The Steam ID match alone would let it through; the party guard
+        // refuses it before any write, so SellerId = BuyerId never persists.
+        var transaction = await CreateTransactionAsync(BuyerIdentificationMethod.STEAM_ID, SellerSteamId);
+
+        var sut = BuildSut();
+        var outcome = await sut.AcceptAsync(
+            _seller.Id, transaction.Id,
+            new AcceptTransactionRequest(ValidWallet2, TradeUrlFor(SellerSteamId)),
+            CancellationToken.None);
+
+        Assert.Equal(AcceptTransactionStatus.NotAParty, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.NotAParty, outcome.ErrorCode);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(TransactionStatus.CREATED, persisted.Status);
+        Assert.Null(persisted.BuyerId);
+        Assert.Empty(_outbox.Published);
+        Assert.Equal(0, _tradeHold.CallCount);
+    }
+
+    [Fact]
     public async Task Refund_Address_Required_When_Empty()
     {
         var transaction = await CreateTransactionAsync(

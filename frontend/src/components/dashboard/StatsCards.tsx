@@ -13,68 +13,71 @@ export interface StatsCardsProps {
   className?: string;
 }
 
-interface CardProps {
-  label: string;
-  value: string;
-  className?: string;
-}
-
-function Card({ label, value, className }: CardProps) {
-  return (
-    <div className={cn("rounded-lg border border-gray-200 bg-white p-4 shadow-sm", className)}>
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-gray-900 tabular-nums">{value}</p>
-    </div>
-  );
-}
+/**
+ * Kullanıcı özeti (T172i): tek kart, üç satır. Az veride oran yerine "henüz
+ * yeterli veri yok" (tur Orta 9 — "1 tamamlanan / %0 başarı" açıklamasız
+ * yan yana duruyordu). Oran API'de kesir (0–1), burada ×100.
+ */
+const MIN_COMPLETED_FOR_RATE = 3;
 
 export function StatsCards({ stats, isLoading, isError, className }: StatsCardsProps) {
   const t = useTranslations("dashboard.stats");
   const locale = useLocale();
 
-  const wrapper = cn(
-    // Mobile (<sm, ~<640): single column to avoid 3-up crush on ~360px viewports.
-    // Tablet (sm..lg): 3-up horizontal grid above the list.
-    // Desktop (>=lg): vertical stack inside the right rail.
-    "grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1",
-    className,
-  );
-
   if (isLoading) {
     return (
-      <div className={wrapper} aria-busy="true">
+      <div className={cn("surface-card space-y-3 p-5", className)} aria-busy="true">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-20" />
+          <Skeleton key={i} className="h-10" />
         ))}
       </div>
     );
   }
 
-  if (isError || !stats) {
-    return (
-      <div className={wrapper}>
-        <Card label={t("completed")} value="—" />
-        <Card label={t("successRate")} value="—" />
-        <Card label={t("score")} value="—" />
-      </div>
-    );
-  }
-
-  const completedValue = formatNumber(stats.completedTransactionCount, locale);
-  const successRateValue = formatPercent(stats.successfulTransactionRate * 100, locale, 0);
-  const scoreValue =
-    stats.reputationScore === null
-      ? "—"
-      : formatNumber(stats.reputationScore, locale, {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        });
+  const rows: Array<{ label: string; value: string; hint?: string }> =
+    isError || !stats
+      ? [
+          { label: t("completed"), value: "—" },
+          { label: t("successRate"), value: "—" },
+          { label: t("score"), value: "—" },
+        ]
+      : [
+          { label: t("completed"), value: formatNumber(stats.completedTransactionCount, locale) },
+          stats.completedTransactionCount < MIN_COMPLETED_FOR_RATE
+            ? { label: t("successRate"), value: "—", hint: t("notEnoughData") }
+            : {
+                label: t("successRate"),
+                value: formatPercent(stats.successfulTransactionRate * 100, locale, 0),
+              },
+          {
+            label: t("score"),
+            value:
+              stats.reputationScore === null
+                ? "—"
+                : formatNumber(stats.reputationScore, locale, {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  }),
+            hint: stats.reputationScore === null ? t("newUser") : undefined,
+          },
+        ];
 
   return (
-    <div className={wrapper}>
-      <Card label={t("completed")} value={completedValue} />
-      <Card label={t("successRate")} value={successRateValue} />
-      <Card label={t("score")} value={scoreValue} />
+    <div className={cn("surface-card p-5", className)}>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle">
+        {t("title")}
+      </p>
+      <dl className="mt-3 divide-y divide-line">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-3 py-2.5">
+            <dt className="text-sm text-fg-muted">{r.label}</dt>
+            <dd className="text-right">
+              <span className="num text-lg font-semibold text-fg">{r.value}</span>
+              {r.hint && <span className="block text-xs text-fg-subtle">{r.hint}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

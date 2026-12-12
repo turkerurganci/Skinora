@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-12 — T172j: §P.4 alarmlar Türkçe, değerlendirme hatası KeepLast + izleme kuralı, Grafana SQLite WAL. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — Deneme yayını kiralık sunucuya (§K.10); T172j: §P.4 Türkçe alarmlar, KeepLast + izleme kuralı, WAL. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1004,6 +1004,8 @@ Servis hiçbir gas miktarını sabit varsaymaz (yönetici kararı, ⚠ PARA; 08 
 
 > **Bağlam (proje sahibi kararı, 2026-10-21).** Kiralık sunucu yok. Deneme yayını proje sahibinin bilgisayarında, **mevcut Docker Desktop** ve **Cloudflare Tunnel** ile yapılır; yalnız test ağları (TRON Nile + Ethereum Sepolia). **Modemde port açılmaz** — dış trafik yalnız tünelden gelir: cloudflared Cloudflare'a **dışarı doğru** bağlanır ve isteği compose iç ağından edge'e (`skinora-reverse-proxy:80`) iletir. Alan adı **`getskinora.com`** (T162, 2026-10-24; `skinora.com` alınamadı); tünel ve Cloudflare Access §K.5. Gerçek ağ (mainnet) için sunucu kararı sonra verilir — aynı compose orada da çalışır (§K.6).
 >
+> **Güncelleme (proje sahibi kararı, 2026-12-12):** deneme yayını **2026-12-13'te kiralık bir Linux sunucuya taşındı** (Contabo Cloud VPS 6) — §K.10. Bu bölümdeki "bu PC" anlatımı ilk kurulumun kaydıdır; komutlar sunucuda aynıdır (klasör `/opt/skinora`, Git Bash öneki ve `MSYS_NO_PATHCONV` gerekmez). Gerçek ağ kararı değişmedi (T171).
+>
 > Deneme yayını, geliştirme stack'inin (`-f docker-compose.yml`, proje `escrow`) **yanında** çalışır ve ona dokunmaz: ayrı proje adı, ayrı container'lar, ayrı ağ, ayrı volume'ler, ayrı `.env.trial`, ayrı `secrets/trial/`.
 
 ### K.1 Geliştirme stack'inden farkı
@@ -1348,6 +1350,40 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Boş USDC iki ağda da kabul edilir (bilinçli).** Kilit 2 ve 3 USDT için "boş = mainnet" sayar ve reddeder; USDC için yalnız **dolu ve mainnet** değeri reddeder. Bu kural TRON'da (Nile'da USDC yok, `TRON_USDC_CONTRACT` boş kalabilir) **ve Ethereum'da** (`ETHEREUM_USDC_CONTRACT`) aynıdır. Boş USDC'de backend mainnet USDC adresine düşer (`StablecoinContractOptions.Fallback`), ama ödeme servisleri test ağındadır (kilit 2 ağ adını ister) — o adres orada gerçek para taşımaz. USDC ile denenecekse test ağı kopyasının adresi yazılır.
 - **Kilit 2 düğüm adresini (`TRON_FULL_NODE_URL` / `TRON_SOLIDITY_URL`) denetlemez (bilinçli).** Gerçek TRON servisi `TRON_NETWORK=nile` iken bile bu değişkenle başka bir düğüme bağlanabilir. Para koruması sözleşme kuralındadır: USDT mainnet-dışı olmak zorunda olduğundan mainnet düğümünde bile izlenen token gerçek USDT değildir. Ana makine adına bakan bir liste her sağlayıcıyı tanıyamaz, yanlış güven verirdi. Açmadan önce `.env.trial`'da düğüm adresinin Nile olduğuna gözle bakın (`.env.example`: `https://nile.trongrid.io`).
 - **Compose işareti (kilit 1) yalnız tanımsız ya da boş `SKINORA_STEAM_FAKE`'i reddeder**; Compose ara değer yerleştirmesi eşitlik denetleyemez. "Tam olarak `=1`" kuralını aç/kapa betiği uygular (`^SKINORA_STEAM_FAKE=1$`); kilit 2 ve 3 bu işarete hiç bakmaz. Overlay'i betik dışında elle vermeyin.
+
+### K.10 Deneme yayını kiralık sunucuda (2026-12-13)
+
+> **Bağlam (proje sahibi kararı, 2026-12-12).** Contabo Cloud VPS 6 — 6 vCPU, 12 GB RAM, 200 GB SSD, AB bölgesi, Ubuntu 24.04; aylık sözleşme, taahhütsüz. Yalnız test ağları; §K.6 seçenek (a): dış trafik yalnız tünelden, gelen trafikte yalnız SSH. **Sunucunun IP adresi repoya yazılmaz** (tünelin sakladığı köken adresi).
+
+| Konu | Sunucudaki hâli |
+|---|---|
+| Erişim | Yalnız SSH anahtarı (ed25519); parola girişi kapalı (`/etc/ssh/sshd_config.d/00-skinora-hardening.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password` — `50-cloud-init.conf`'tan önce okunur, o yüzden geçerli olan bu). Root parolası yalnız sağlayıcı panelinin konsolundan geçer (anahtar kaybında kurtarma yolu) |
+| Güvenlik duvarı | ufw: gelen trafik `deny`, yalnız `22/tcp`. Yığın host'ta yalnız `127.0.0.1:8090/3011/3012` yayımlar (§K.2), ufw'yu atlama tuzağı (§K.6) bu yüzden etkisiz |
+| Sistem | `unattended-upgrades` açık, 4 GB swap, Docker Engine + Compose Docker'ın resmi apt deposundan (29.10 / v5.8.1), log sınırı `/etc/docker/daemon.json` (json-file, 10m × 5) |
+| Klasör ve kod | `/opt/skinora` (root, 700). Sunucuda GitHub kimliği yok (repo private): yönetici PC'sinde `git bundle create x.bundle refs/remotes/origin/main` → `scp` → sunucuda `git -C /opt/skinora fetch /root/x.bundle refs/remotes/origin/main:refs/remotes/origin/main && git -C /opt/skinora checkout -B main origin/main` |
+| İzinler | Repo dosyaları 644/755 · `secrets/trial/` 700, içindeki dosyalar 444 (konteyner kullanıcıları okur; host'ta root dışında kullanıcı yok) · `.env.trial` 600 · `backups/trial/db` 10001:10001, 700 (§N.3) |
+
+**Ölçülen tuzak — `umask 077` ile checkout (2026-12-13):** dosyalar 600 oldu, root olmayan konteyner kullanıcıları bind-mount edilen dosyaları okuyamadı: `skinora-db` `Restarting (126)`, logda `/opt/skinora/mssql-entrypoint.sh: Permission denied`. Düzeltme: `secrets`, `backups`, `.env.trial` ve `.git` dışındaki her şeye `chmod -R u+rwX,go+rX`; ardından yığın açıldı.
+
+**Taşıma (2026-12-13):** PC yığını `$TRIAL stop -t 120` ile durduruldu (SQL Server temiz kapandı: `RecoveryUnit::Shutdown`). Dokuz volume `tar --numeric-owner` arşiviyle birebir taşındı — veritabanı, `ethereum-tx-journal`, `tron-deposit-refunds`, Redis, Grafana, Grafana provisioning, Loki, Prometheus, Uptime Kuma; arşivlerin SHA-256 özetleri iki uçta eşleşti. `steam-fake-state` PC'de kaldı (taklit kapalı, §K.9). Sırlar ve `.env.trial` değiştirilmeden kopyalandı: aynı tohumlar, aynı adres indeksleri, veritabanıyla tutarlı. Sunucudaki SQL Server imajı PC'dekinden yeni (ileri yükseltme; ters yön çalışmaz).
+
+| Kontrol (2026-12-13) | Sonuç |
+|---|---|
+| `$TRIAL up -d --wait` | 16 servis `healthy` / çalışıyor |
+| Veritabanı | `__EFMigrationsHistory` 67 (repo ile eşit); ilk tam yedek `verified` |
+| Tünel | 4 bağlantı (Frankfurt); sunucunun IP'sinden istek Access giriş ekranına (302), `ev-ip` bypass'ı değişmedi |
+| Steam platform oturumu | sunucu IP'sinden yenilendi (`PLATFORM_SESSION_REFRESHED`), telefon onayı gerekmedi |
+| Sunucuda dinlenen | `ss -ltnup`: `22` + `127.0.0.1:8090/3011/3012` |
+| Başka makineden tarama | `nmap -Pn -p-`: yalnız `22/tcp open`, 65534 port `filtered` |
+
+**PC'de çift yığın kilidi:** PC'deki `.env.trial` → `.env.trial.moved-to-vps-20261213` yapıldı; PC'de `$TRIAL` artık `couldn't find env file` ile durur. Aynı tohum ve sıcak anahtarla iki yığın aynı anda açılmaz (§K.3); aynı tünel iki yerde açılırsa Cloudflare trafiği iki ayrı veritabanına böler. PC'deki volume'ler geri dönüş için silinmedi.
+
+**Açık kalanlar (⚠ — gerçek ağdan önce karar):**
+- **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
+- **SSH anahtarı yönetici PC'sinde parolasız.** Gerçek ağdan önce parolalı yeni bir anahtarla değiştirilir.
+- **Yedeğin ikinci kopyası:** yedekler artık sunucunun diskinde. §N.3 kuralı (şifreli arşiv, yalnız USB) için arşiv yönetici PC'sine çekilip USB'ye yazılmalı — yordam henüz yazılmadı.
+- **Steam hız sınırları** ev IP'sinden ölçüldü; veri merkezi IP'sinden ilk ay yeniden ölçülmeli.
+- **KVKK:** sunucu yurt dışında (AB) — yurt dışına aktarım hukuki kontrolü gerçek ağdan önce.
 
 ---
 

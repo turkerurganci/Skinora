@@ -88,8 +88,8 @@ public sealed class TransactionTimedOutNotificationConsumer
 
             // v3.0 — the delivery phase belongs to the seller now (02 §3.1):
             // they are the one who must send the trade.
-            (TimeoutPhase.Delivery, true) => "Item'ı zamanında göndermediniz, işlem iptal oldu ve ödeme alıcıya iade edildi",
-            (TimeoutPhase.Delivery, false) => "Satıcı item'ı göndermedi, ödemeniz iade edildi",
+            (TimeoutPhase.Delivery, true) => "Eşyayı zamanında göndermediniz, işlem iptal oldu ve ödeme alıcıya iade edildi",
+            (TimeoutPhase.Delivery, false) => "Satıcı eşyayı göndermedi, ödemeniz iade edildi",
 
             _ => throw new InvalidOperationException(
                 $"Unhandled timeout phase {phase} (T49 / 03 §4.1–§4.4)."),

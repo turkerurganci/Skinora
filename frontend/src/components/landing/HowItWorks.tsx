@@ -1,54 +1,81 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { BadgeCheck, FilePlus2, Landmark, Send } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 export interface HowItWorksProps {
   className?: string;
 }
 
-// 04 §S01 — the four-step P2P narrative. `paymentEscrowed` replaced the
-// custodial `itemEscrowed` slot in T136: what the platform holds is the
-// money, never the item (02 §2.1).
-const STEP_KEYS = ["sellerStarts", "paymentEscrowed", "sellerDelivers", "autoSettle"] as const;
-const STEP_ICONS: Record<(typeof STEP_KEYS)[number], string> = {
-  sellerStarts: "📝",
-  paymentEscrowed: "🛡️",
-  sellerDelivers: "📦",
-  autoSettle: "✅",
-};
+const STEPS = [
+  { key: "sellerStarts", icon: FilePlus2 },
+  { key: "paymentEscrowed", icon: Landmark },
+  { key: "sellerDelivers", icon: Send },
+  { key: "autoSettle", icon: BadgeCheck },
+] as const;
 
 export function HowItWorks({ className }: HowItWorksProps) {
   const t = useTranslations("landing.howItWorks");
 
   return (
-    <section className={cn("bg-white px-4 py-16", className)} aria-labelledby="how-it-works-title">
-      <div className="mx-auto max-w-5xl">
-        <h2
+    <section
+      id="how-it-works"
+      className={cn("scroll-mt-20 border-t border-line px-4 py-20 sm:px-6", className)}
+      aria-labelledby="how-it-works-title"
+    >
+      <div className="mx-auto max-w-6xl">
+        <SectionHeading
           id="how-it-works-title"
-          className="text-center text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl"
-        >
-          {t("title")}
-        </h2>
-        <ol className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {STEP_KEYS.map((key, index) => (
-            <li
-              key={key}
-              className="flex flex-col items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-6 text-center"
-            >
-              <span
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-2xl"
-                aria-hidden="true"
-              >
-                {STEP_ICONS[key]}
-              </span>
-              <div className="text-sm font-semibold text-blue-700">{index + 1}</div>
-              <h3 className="text-base font-semibold text-gray-900">{t(`steps.${key}.title`)}</h3>
-              <p className="text-sm text-gray-600">{t(`steps.${key}.description`)}</p>
+          eyebrow={t("eyebrow")}
+          title={t("title")}
+          lead={t("lead")}
+        />
+        <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(({ key, icon: Icon }, index) => (
+            <li key={key} className="surface-card relative p-6">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="num text-sm font-semibold text-fg-subtle">0{index + 1}</span>
+              </div>
+              <h3 className="mt-5 text-base font-semibold text-fg">{t(`steps.${key}.title`)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+                {t(`steps.${key}.description`)}
+              </p>
             </li>
           ))}
         </ol>
       </div>
     </section>
+  );
+}
+
+export function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  lead,
+  center = true,
+}: {
+  id?: string;
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+  center?: boolean;
+}) {
+  return (
+    <div className={cn("max-w-2xl", center && "mx-auto text-center")}>
+      {eyebrow && (
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent-text">
+          {eyebrow}
+        </p>
+      )}
+      <h2 id={id} className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-fg sm:text-[2rem]">
+        {title}
+      </h2>
+      {lead && <p className="mt-3 text-base leading-relaxed text-fg-muted">{lead}</p>}
+    </div>
   );
 }

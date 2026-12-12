@@ -12,8 +12,8 @@ import { Header } from "./Header";
  * hesap kapatma sonrası). Altyapı hazırdı — `nav.signOut` dört dilde vardı —
  * eksik olan yalnız düğmeydi. Ortak bilgisayarda gerçek bir sorun.
  *
- * Testler düğmenin VARLIĞINI değil, TIKLANINCA NE OLDUĞUNU ölçüyor: signOut
- * çağrılıyor mu ve kullanıcı oturumdan çıkarılıp ana sayfaya gönderiliyor mu.
+ * T172i — çıkış hesap menüsüne taşındı; anonim ziyaretçi oturum açmış
+ * başlığını görmüyor (tur Orta 1).
  */
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -30,9 +30,14 @@ vi.mock("next/navigation", () => ({
 const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("@/lib/auth/signOut", () => ({ signOut }));
 
+const authState = vi.hoisted(() => ({ isAuthenticated: true }));
 vi.mock("@/lib/stores/auth-store", () => ({
   useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ displayName: "tester", avatarUrl: null }),
+    selector({
+      displayName: "tester",
+      avatarUrl: null,
+      isAuthenticated: authState.isAuthenticated,
+    }),
 }));
 
 function renderHeader() {
@@ -43,7 +48,12 @@ function renderHeader() {
   );
 }
 
+function openMenu() {
+  fireEvent.click(screen.getByTestId("user-menu"));
+}
+
 beforeEach(() => {
+  authState.isAuthenticated = true;
   replace.mockClear();
   signOut.mockReset();
   signOut.mockResolvedValue(undefined);
@@ -52,25 +62,40 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Header — çıkış", () => {
-  it("sıradan kullanıcı için çıkış düğmesi vardır", () => {
+  it("sıradan kullanıcı için hesap menüsünde çıkış düğmesi vardır", () => {
     renderHeader();
+    openMenu();
     expect(screen.getByTestId("sign-out")).toBeInTheDocument();
   });
 
-  it("düğme dört dilde çevrilmiş metni taşır (tr: Çıkış)", () => {
+  it("düğme çevrilmiş metni taşır (tr: Çıkış)", () => {
     renderHeader();
-    expect(screen.getByTestId("sign-out")).toHaveAttribute("aria-label", messages.nav.signOut);
+    openMenu();
+    expect(screen.getByTestId("sign-out")).toHaveTextContent(messages.nav.signOut);
   });
 
   it("tıklanınca signOut çağrılır — yalnız yerel temizlik değil", async () => {
     renderHeader();
+    openMenu();
     fireEvent.click(screen.getByTestId("sign-out"));
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 
   it("çıkıştan SONRA ana sayfaya gönderilir, oturum içi bir sayfada bırakılmaz", async () => {
     renderHeader();
+    openMenu();
     fireEvent.click(screen.getByTestId("sign-out"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/tr/"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/tr"));
+  });
+});
+
+describe("Header — anonim ziyaretçi (T172i, tur Orta 1)", () => {
+  it("bildirim, profil, ayarlar ve çıkış göstermez; giriş düğmesi gösterir", () => {
+    authState.isAuthenticated = false;
+    renderHeader();
+    expect(screen.queryByTestId("nav-notifications")).toBeNull();
+    expect(screen.queryByTestId("user-menu")).toBeNull();
+    expect(screen.queryByTestId("sign-out")).toBeNull();
+    expect(screen.getByTestId("header-sign-in")).toHaveTextContent(messages.nav.signIn);
   });
 });

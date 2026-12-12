@@ -26,29 +26,29 @@ export function SellerPayoutSummary({ payout, stablecoin, network }: SellerPayou
   const locale = useLocale();
   const sellerCovered = parseFloat(payout.gasFeeFromSeller) > 0;
   return (
-    <section className="space-y-3 rounded-lg border border-green-300 bg-green-50 p-4">
-      <h2 className="text-base font-semibold text-gray-900">{t("title")}</h2>
+    <section className="space-y-3 rounded-[var(--radius-card)] border border-success/30 bg-success-soft p-4">
+      <h2 className="text-base font-semibold text-fg">{t("title")}</h2>
       <dl className="space-y-1 text-sm">
         <div className="flex justify-between gap-3">
-          <dt className="text-gray-600">{t("grossAmount")}</dt>
-          <dd className="text-gray-900">{formatStablecoin(payout.grossAmount, stablecoin)}</dd>
+          <dt className="text-fg-muted">{t("grossAmount")}</dt>
+          <dd className="text-fg">{formatStablecoin(payout.grossAmount, stablecoin)}</dd>
         </div>
         {sellerCovered && (
           <div className="flex justify-between gap-3">
-            <dt className="text-gray-600">{t("gasFeeFromSeller")}</dt>
-            <dd className="text-red-700">
+            <dt className="text-fg-muted">{t("gasFeeFromSeller")}</dt>
+            <dd className="text-danger-text">
               −{formatStablecoin(payout.gasFeeFromSeller, stablecoin)}
             </dd>
           </div>
         )}
-        <div className="flex justify-between gap-3 border-t border-green-200 pt-2 text-base">
-          <dt className="font-semibold text-gray-700">{t("netAmount")}</dt>
-          <dd className="font-bold text-green-700">
+        <div className="flex justify-between gap-3 border-t border-success/30 pt-2 text-base">
+          <dt className="font-semibold text-fg">{t("netAmount")}</dt>
+          <dd className="font-bold text-success-text">
             {formatStablecoin(payout.netAmount, stablecoin)}
           </dd>
         </div>
         {sellerCovered && (
-          <div className="rounded-md bg-white p-2 text-xs text-gray-700">
+          <div className="rounded-[var(--radius-control)] bg-surface p-2 text-xs text-fg">
             <p className="mb-0.5 font-medium">{t("gasFeeDetail.title")}</p>
             <p>{t("gasFeeDetail.total", { value: payout.gasFee, token: stablecoin })}</p>
             <p>
@@ -65,11 +65,11 @@ export function SellerPayoutSummary({ payout, stablecoin, network }: SellerPayou
             </p>
           </div>
         )}
-        <div className="space-y-1 border-t border-green-200 pt-2 text-sm">
+        <div className="space-y-1 border-t border-success/30 pt-2 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-gray-600">{t("walletAddress")}</dt>
+            <dt className="text-fg-muted">{t("walletAddress")}</dt>
             <dd
-              className="flex items-center gap-2 font-mono text-xs text-gray-900"
+              className="flex items-center gap-2 font-mono text-xs text-fg"
               title={payout.walletAddress}
             >
               {maskAddress(payout.walletAddress, 8, 6)}
@@ -77,17 +77,14 @@ export function SellerPayoutSummary({ payout, stablecoin, network }: SellerPayou
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-gray-600">{t("txHash")}</dt>
-            <dd
-              className="flex items-center gap-2 font-mono text-xs text-gray-900"
-              title={payout.txHash}
-            >
+            <dt className="text-fg-muted">{t("txHash")}</dt>
+            <dd className="flex items-center gap-2 font-mono text-xs text-fg" title={payout.txHash}>
               <TxHashLink txHash={payout.txHash} network={network} />
             </dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-gray-600">{t("sentAt")}</dt>
-            <dd className="text-gray-900">{formatDateTime(payout.sentAt, locale)}</dd>
+            <dt className="text-fg-muted">{t("sentAt")}</dt>
+            <dd className="text-fg">{formatDateTime(payout.sentAt, locale)}</dd>
           </div>
         </div>
       </dl>

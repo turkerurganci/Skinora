@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
-import { ErrorState, Skeleton } from "@/components/common";
+import { ErrorState, SignInRequired, Skeleton } from "@/components/common";
 import { SuspendedBanner } from "@/components/dashboard";
 import { parseNetwork } from "@/lib/utils/blockchain";
 import type { BlockchainNetwork } from "@/types/enums";
@@ -69,7 +68,6 @@ function captureReAuthFromUrl(): {
  *        backend GETDEL ile single-use garanti.
  */
 export default function ProfilePage() {
-  const t = useTranslations("profile");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -103,14 +101,12 @@ export default function ProfilePage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (profile.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:py-10">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-40 w-full" />
@@ -120,16 +116,14 @@ export default function ProfilePage() {
   }
 
   if (profile.error instanceof ApiError && profile.error.status === 401) {
-    return (
-      <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-    );
+    return <SignInRequired />;
   }
 
   if (profile.isError || !profile.data) {
     return (
       <ErrorState
-        title={t("errors.generic.title")}
-        message={t("errors.generic.message")}
+        className="my-12"
+        error={profile.error ?? undefined}
         onRetry={() => profile.refetch()}
       />
     );
@@ -138,7 +132,7 @@ export default function ProfilePage() {
   const data = profile.data;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:py-10">
       {isSuspended && <SuspendedBanner />}
 
       <ProfileHeader
@@ -147,6 +141,7 @@ export default function ProfilePage() {
         steamId={data.steamId}
         accountAge={data.accountAge}
         variant="own"
+        isNewUser={data.completedTransactionCount === 0}
       />
 
       <ReputationCard
@@ -157,29 +152,31 @@ export default function ProfilePage() {
         cancelRate={data.cancelRate}
       />
 
-      <WalletSection
-        role="seller"
-        wallets={data.wallets ?? []}
-        activeReAuthToken={reAuthToken}
-        activeRoleFromCallback={reAuthRole}
-        activeNetworkFromCallback={reAuthNetwork}
-        onChangeCancelled={() => {
-          if (reAuthRole === "seller") clearReAuth();
-        }}
-        onSavedSuccessfully={clearReAuth}
-      />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <WalletSection
+          role="seller"
+          wallets={data.wallets ?? []}
+          activeReAuthToken={reAuthToken}
+          activeRoleFromCallback={reAuthRole}
+          activeNetworkFromCallback={reAuthNetwork}
+          onChangeCancelled={() => {
+            if (reAuthRole === "seller") clearReAuth();
+          }}
+          onSavedSuccessfully={clearReAuth}
+        />
 
-      <WalletSection
-        role="refund"
-        wallets={data.wallets ?? []}
-        activeReAuthToken={reAuthToken}
-        activeRoleFromCallback={reAuthRole}
-        activeNetworkFromCallback={reAuthNetwork}
-        onChangeCancelled={() => {
-          if (reAuthRole === "refund") clearReAuth();
-        }}
-        onSavedSuccessfully={clearReAuth}
-      />
+        <WalletSection
+          role="refund"
+          wallets={data.wallets ?? []}
+          activeReAuthToken={reAuthToken}
+          activeRoleFromCallback={reAuthRole}
+          activeNetworkFromCallback={reAuthNetwork}
+          onChangeCancelled={() => {
+            if (reAuthRole === "refund") clearReAuth();
+          }}
+          onSavedSuccessfully={clearReAuth}
+        />
+      </div>
 
       <QuickLinks />
     </div>

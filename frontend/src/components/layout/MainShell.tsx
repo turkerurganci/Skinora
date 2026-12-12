@@ -5,6 +5,7 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { useUnreadCount } from "@/lib/hooks/useUnreadCount";
 import { Header } from "./Header";
 import { SuspendedHeader } from "./SuspendedHeader";
+import { Footer } from "./Footer";
 
 export function MainShell({ children }: { children: ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -17,13 +18,16 @@ export function MainShell({ children }: { children: ReactNode }) {
   const unread = useUnreadCount(isAuthenticated && !isSuspended);
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className="flex min-h-screen flex-col bg-bg">
       {isSuspended ? (
         <SuspendedHeader />
       ) : (
         <Header unreadNotifications={unread.data?.unreadCount ?? 0} />
       )}
-      <main className="flex-1">{children}</main>
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <Footer />
     </div>
   );
 }

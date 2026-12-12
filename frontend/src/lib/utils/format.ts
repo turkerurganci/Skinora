@@ -74,13 +74,15 @@ export function formatNumber(
 
 /**
  * Percentage display. Input is a percentage value (e.g. `99.5` → "99.5%"),
- * NOT a fraction. Decimal separator follows locale (04 §10.3).
+ * NOT a fraction. Decimal separator AND the sign's position follow the locale
+ * (04 §10.3; T172i doğrulama S4-8: Türkçede işaret önde, "%99,5").
  */
 export function formatPercent(value: number, locale?: string, fractionDigits: number = 1): string {
-  return `${formatNumber(value, locale, {
+  return formatNumber(value / 100, locale, {
+    style: "percent",
     minimumFractionDigits: 0,
     maximumFractionDigits: fractionDigits,
-  })}%`;
+  });
 }
 
 /**

@@ -298,7 +298,9 @@ mkdir -p secrets/trial
 
 Linux sunucuda cloudflared konteyneri uid `65532` ile çalışır; token dosyası o
 kullanıcının okuyabileceği izinde olmalıdır (`chmod 444` dosya, `chmod 700`
-dizin) — okuyamazsa tünel açılmaz.
+dizin) — okuyamazsa tünel açılmaz. Deneme yayınının sunucusunda (2026-12-13,
+DEPLOY_RUNBOOK §K.10) aynı kural bütün `secrets/trial/*.txt` dosyalarına
+uygulandı: konteynerlerin çoğu root olmayan kullanıcıyla çalışır.
 
 ### Başka dosya
 

@@ -39,8 +39,8 @@ public class ResxNotificationTemplateResolverTests
             "tr",
             new Dictionary<string, string> { ["ItemName"] = "AK-47", ["Amount"] = "50" });
 
-        Assert.Equal("Yeni işlem davetin var", rendered.Title);
-        Assert.Equal("AK-47 için işlem daveti aldın (50 USDT).", rendered.Body);
+        Assert.Equal("Yeni işlem davetiniz var", rendered.Title);
+        Assert.Equal("AK-47 için işlem daveti aldınız (50 USDT).", rendered.Body);
     }
 
     [Fact]
@@ -52,10 +52,10 @@ public class ResxNotificationTemplateResolverTests
         var rendered = sut.Resolve(
             NotificationType.PAYMENT_RECEIVED,
             "zh",
-            new Dictionary<string, string> { ["Amount"] = "100" });
+            new Dictionary<string, string> { ["Amount"] = "100", ["ItemName"] = "AWP" });
 
         Assert.Equal("已收到付款", rendered.Title);
-        Assert.Equal("已收到您交易的 100 USDT。", rendered.Body);
+        Assert.Equal("已收到您 AWP 交易的 100 USDT。", rendered.Body);
     }
 
     [Fact]
@@ -71,10 +71,10 @@ public class ResxNotificationTemplateResolverTests
         var rendered = sut.Resolve(
             NotificationType.TRANSACTION_FLAGGED,
             "fr",
-            new Dictionary<string, string> { ["TransactionId"] = "abc-123" });
+            new Dictionary<string, string> { ["ItemName"] = "AK-47" });
 
         Assert.Equal("Transaction flagged", rendered.Title);
-        Assert.Equal("Transaction abc-123 is under review.", rendered.Body);
+        Assert.Equal("The transaction for AK-47 is under review.", rendered.Body);
     }
 
     [Fact]

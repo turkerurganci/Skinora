@@ -20,8 +20,14 @@ describe("formatPercent", () => {
     expect(formatPercent(99.5, "en")).toBe("99.5%");
   });
 
-  it("uses the tr decimal comma", () => {
-    expect(formatPercent(99.5, "tr")).toBe("99,5%");
+  it("uses the tr decimal comma and puts the sign first (T172i S4-8)", () => {
+    expect(formatPercent(99.5, "tr")).toBe("%99,5");
+    expect(formatPercent(100, "tr", 0)).toBe("%100");
+  });
+
+  it("keeps the value a percentage, not a fraction", () => {
+    expect(formatPercent(42, "en", 0)).toBe("42%");
+    expect(formatPercent(0.4, "en")).toBe("0.4%");
   });
 
   it("falls back to the default locale for unsupported locales", () => {

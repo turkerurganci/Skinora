@@ -2,6 +2,7 @@
   "invitePage": {
     "title": "Has sido invitado a una transacción",
     "subtitle": "Revisa el artículo y el precio a continuación, luego inicia sesión con Steam para aceptar. La primera persona en aceptar se convierte en el comprador.",
+    "subtitleSignedIn": "Revisa el artículo y el precio, y acepta con el formulario de abajo. La primera persona en aceptar se convierte en el comprador.",
     "errors": {
       "notFound": {
         "title": "Invitación no encontrada",
@@ -19,39 +20,105 @@
   },
   "landing": {
     "hero": {
-      "title": "Custodia segura para el comercio de ítems de CS2",
-      "subtitle": "Tu pago se mantiene en una custodia neutral y verificada automáticamente mientras el vendedor te envía el ítem directamente.",
+      "title": "Compra y vende objetos de CS2 sin estafas.",
+      "subtitle": "El pago del comprador queda en custodia de Skinora. El vendedor envía el objeto directamente al comprador en Steam; cuando se verifica la entrega, el pago pasa al vendedor. Ninguna de las partes tiene que confiar en la otra.",
       "cta": "Iniciar sesión con Steam",
-      "ctaDisabledHint": "La plataforma está en mantenimiento. Inténtalo de nuevo más tarde."
+      "ctaDisabledHint": "La plataforma está en mantenimiento. Inténtalo más tarde.",
+      "eyebrow": "Objetos de CS2 · USDT · Pago en garantía",
+      "secondaryCta": "Cómo funciona",
+      "points": {
+        "password": "Tu contraseña de Steam nunca nos llega",
+        "direct": "El objeto va directo al comprador; Skinora nunca lo retiene",
+        "escrow": "El dinero queda en custodia hasta la entrega"
+      }
     },
     "howItWorks": {
-      "title": "Cómo funciona",
+      "title": "Un intercambio seguro en cuatro pasos",
       "steps": {
         "sellerStarts": {
-          "title": "El vendedor inicia la operación",
-          "description": "Crea una nueva transacción con el ítem y el precio, y luego invita al comprador."
+          "title": "El vendedor publica el objeto",
+          "description": "Elige el objeto de su inventario, fija el precio e invita al comprador con su SteamID o un enlace para compartir."
         },
         "paymentEscrowed": {
-          "title": "El pago entra en custodia",
-          "description": "El vendedor confirma que está listo para enviar; solo entonces se abre la dirección de pago y el comprador paga a la custodia."
+          "title": "El comprador paga a la custodia",
+          "description": "Cuando el vendedor confirma que está listo, el comprador recibe una dirección de pago exclusiva de esa operación. El USDT va allí, a la custodia."
         },
         "sellerDelivers": {
-          "title": "El vendedor envía el ítem",
-          "description": "El vendedor envía el ítem directamente al comprador en Steam; la plataforma nunca lo retiene."
+          "title": "El vendedor envía el objeto",
+          "description": "Cuando el pago llega a la custodia, el vendedor envía el objeto directamente al comprador en Steam. Skinora nunca retiene el objeto."
         },
         "autoSettle": {
-          "title": "Verificación y pago automáticos",
-          "description": "La plataforma verifica la entrega y libera el pago del vendedor."
+          "title": "Entrega verificada, vendedor pagado",
+          "description": "Skinora verifica la entrega en Steam. Cuando termina el periodo de protección de Steam, el pago se envía a la billetera del vendedor."
+        }
+      },
+      "eyebrow": "Cómo funciona",
+      "lead": "En cada paso, la pantalla le dice a quien le toca exactamente qué hacer."
+    },
+    "visual": {
+      "label": "Operación de ejemplo",
+      "badge": "En custodia",
+      "buyer": "Comprador",
+      "escrow": "Custodia Skinora",
+      "seller": "Vendedor",
+      "steps": {
+        "paid": "El comprador pagó · 120.00 USDT en custodia",
+        "sent": "El vendedor envió el objeto en Steam",
+        "protection": "Esperando la protección de intercambio de Steam",
+        "payout": "Pago a la billetera del vendedor"
+      }
+    },
+    "security": {
+      "eyebrow": "¿Dónde está el dinero?",
+      "title": "Nadie tiene el dinero: lo tiene la custodia",
+      "lead": "Comprador y vendedor nunca tienen que entregarse dinero u objetos a ciegas. Las reglas están claras desde el principio.",
+      "items": {
+        "address": {
+          "title": "Una dirección de pago por operación",
+          "body": "El pago llega a una dirección abierta solo para esa operación, así los pagos nunca se mezclan."
+        },
+        "verify": {
+          "title": "La entrega se verifica en Steam",
+          "body": "No basta con que el vendedor diga \"lo envié\". Leemos en Steam que el objeto llegó al comprador."
+        },
+        "protection": {
+          "title": "Se respeta la protección de intercambio",
+          "body": "Steam puede revertir un intercambio en 7 días. El vendedor cobra después de ese plazo; si se revierte, el dinero sigue en custodia."
+        },
+        "refund": {
+          "title": "Si no sale, el dinero vuelve",
+          "body": "Si la venta no se completa, se reembolsa al comprador. Solo se descuenta la comisión de red del envío del reembolso, y se muestra en pantalla."
         }
       }
     },
-    "trust": {
-      "title": "Por qué Skinora",
-      "totalTransactions": "Transacciones completadas",
-      "automation": {
-        "title": "Verificación automática",
-        "body": "Los pasos de pago y entrega son verificados por el sistema, no por una persona."
+    "fees": {
+      "eyebrow": "Comisiones",
+      "title": "Sin comisiones ocultas",
+      "lead": "Publicar es gratis. La comisión se suma a lo que paga el comprador y aparece en su propia línea en la pantalla de pago.",
+      "rows": {
+        "buyer": {
+          "title": "El comprador paga",
+          "body": "El precio publicado + la comisión de la plataforma. En TRON se añade también una línea de comisión de red. Todo se muestra antes de pagar."
+        },
+        "seller": {
+          "title": "El vendedor recibe",
+          "body": "El precio publicado. En TRON, si la comisión de red del pago al vendedor supera una parte fijada de la comisión, se descuenta el exceso."
+        },
+        "refund": {
+          "title": "Cancelaciones y reembolsos",
+          "body": "Los reembolsos son completos (precio y comisión). Solo se descuenta la comisión en cadena por enviar el reembolso."
+        }
       }
+    },
+    "prerequisite": {
+      "title": "¿Compras? Ten tu USDT listo antes",
+      "body": "El plazo de pago es corto y se muestra con una cuenta atrás en la pantalla de la operación. Antes de aceptar, asegúrate de tener USDT que puedas enviar en tu billetera o exchange.",
+      "turkey": "Los exchanges de Turquía suelen permitir retirar el USDT recién comprado solo después de 48–72 horas. Eso no cabe en el plazo de pago: compra tu USDT con antelación."
+    },
+    "final": {
+      "title": "Haz tu primer intercambio con seguridad",
+      "body": "Inicia sesión con tu cuenta de Steam. Tu contraseña nunca nos llega: la escribes en la propia página de Steam.",
+      "cta": "Empezar con Steam"
     }
   },
   "common": {
@@ -64,7 +131,8 @@
     "back": "Volver",
     "next": "Siguiente",
     "copy": "Copiar",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "slowLoading": "Cargando… La conexión puede ser lenta, la página aparecerá en breve."
   },
   "auth": {
     "loginWithSteam": "Iniciar sesión con Steam",
@@ -76,7 +144,8 @@
       "benefitSecurity": "Tu contraseña de Steam nunca se envía a Skinora.",
       "benefitNoPassword": "Sin contraseñas nuevas que recordar — un clic basta.",
       "benefitNoRegistration": "Sin registro aparte: tu perfil de Steam es tu cuenta.",
-      "backToHome": "Volver al inicio"
+      "backToHome": "Volver al inicio",
+      "sessionExpired": "Tu sesión ha terminado. Vuelve a iniciar sesión y regresarás a la página donde estabas."
     },
     "callback": {
       "loading": "Completando inicio de sesión...",
@@ -187,7 +256,15 @@
     "support": "Soporte",
     "signOut": "Cerrar sesión",
     "unread": "no leídas",
-    "adminFallback": "Administrador"
+    "adminFallback": "Administrador",
+    "skipToContent": "Saltar al contenido",
+    "signIn": "Iniciar sesión con Steam",
+    "signInShort": "Entrar",
+    "howItWorks": "Cómo funciona",
+    "fees": "Comisiones",
+    "security": "Seguridad",
+    "newTransaction": "Nueva operación",
+    "accountMenu": "Menú de cuenta"
   },
   "adminNav": {
     "ariaLabel": "Menú de administración",
@@ -825,7 +902,9 @@
   "footer": {
     "tos": "Términos de servicio",
     "privacy": "Política de privacidad",
-    "support": "Soporte"
+    "support": "Soporte",
+    "tagline": "Tu pago queda en custodia hasta que se entrega el objeto.",
+    "ariaLabel": "Menú inferior"
   },
   "legal": {
     "draftNotice": "Este texto es un BORRADOR. Los datos del operador (razón social, dirección, datos fiscales, tribunal competente) aún no se han añadido; hasta que se añadan, el texto sigue siendo un borrador y Skinora no se abre en mainnet (con USDT reales). El texto aún no ha sido revisado por un abogado.",
@@ -1078,7 +1157,12 @@
     "minChars": "mínimo {count} caracteres",
     "tooShort": "El motivo es demasiado corto",
     "dismiss": "Mantener",
-    "confirm": "Cancelar"
+    "confirm": "Cancelar",
+    "consequences": {
+      "reputation": "Las cancelaciones cuentan en tu puntuación de reputación.",
+      "limit": "Muchas cancelaciones en poco tiempo pueden impedirte abrir nuevas transacciones durante un tiempo.",
+      "final": "Una cancelación no se puede deshacer."
+    }
   },
   "disputeForm": {
     "title": "Abrir disputa",
@@ -1189,7 +1273,7 @@
   },
   "dashboard": {
     "title": "Panel",
-    "newTransaction": "+ Iniciar una nueva transacción",
+    "newTransaction": "Nueva operación",
     "tabs": {
       "ariaLabel": "Pestañas de la lista de transacciones",
       "active": "Activas",
@@ -1197,19 +1281,30 @@
       "cancelled": "Canceladas"
     },
     "stats": {
-      "completed": "Transacciones",
+      "completed": "Operaciones completadas",
       "successRate": "Tasa de éxito",
-      "score": "Puntuación"
+      "score": "Puntuación de reputación",
+      "title": "Tu resumen",
+      "notEnoughData": "Aún no hay suficientes datos",
+      "newUser": "Usuario nuevo"
     },
     "row": {
       "noCounterparty": "Sin contraparte aún",
-      "rowAriaLabel": "Transacción {id} {itemName}"
+      "rowAriaLabel": "Transacción {id} {itemName}",
+      "roleSeller": "Vendes",
+      "roleBuyer": "Compras",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "Llegó un pago insuficiente y no se contabilizó: se espera el importe completo",
+        "WRONG_TOKEN": "Llegó un token incorrecto y no se contabilizó: se espera el token correcto",
+        "other": "Hay un evento de pago: abre la transacción para ver los detalles"
+      },
+      "lapsed": "Tiempo agotado, la transacción se está cerrando"
     },
     "empty": {
       "active": {
-        "title": "No tienes transacciones activas",
-        "description": "Usa el botón de abajo para iniciar tu primera transacción.",
-        "cta": "Iniciar tu primera transacción"
+        "title": "No tienes operaciones abiertas",
+        "description": "Elige un objeto de tu inventario y abre tu primera publicación en pocos minutos.",
+        "cta": "Inicia tu primera operación"
       },
       "completed": {
         "title": "Sin transacciones completadas",
@@ -1231,6 +1326,21 @@
       "title": "Inicio de sesión requerido",
       "description": "Inicia sesión con Steam para ver tu panel.",
       "cta": "Iniciar sesión con Steam"
+    },
+    "greeting": "Hola, {name}",
+    "subtitle": "Tus operaciones, a quién le toca y el tiempo restante.",
+    "yourMove": {
+      "title": "Te toca ({count})",
+      "action": {
+        "buyer": {
+          "CREATED": "Revisa y acepta la operación",
+          "SELLER_CONFIRMED": "Envía el pago"
+        },
+        "seller": {
+          "ACCEPTED": "Confirma que estás listo",
+          "PAYMENT_RECEIVED": "Envía el objeto en Steam"
+        }
+      }
     }
   },
   "newTransaction": {
@@ -1303,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "No hay dirección de pago en tu perfil",
-        "description": "Los pagos se envían a la dirección guardada en tu perfil. Añade una en tu perfil y vuelve — por seguridad, la dirección se puede usar 24 horas después de guardarla.",
+        "description": "Los pagos se envían a la dirección guardada en tu perfil. Añade una en tu perfil: podrás iniciar una transacción justo después de guardarla. Si cambias la dirección más adelante, por seguridad habrá que esperar 24 horas.",
         "cta": "Ir al perfil"
       },
       "noOpenNetwork": {
@@ -1318,6 +1428,7 @@
     "step1": {
       "title": "Elige el artículo que quieres vender",
       "counts": "{tradeable} intercambiables / {total} artículos en total",
+      "countsWithListed": "{selectable} disponibles · {listed} en anuncios abiertos · {total} artículos en total",
       "searchPlaceholder": "Buscar artículos...",
       "nonTradeableTooltip": "No intercambiable",
       "empty": {
@@ -1335,7 +1446,10 @@
         "privateMessage": "Tu inventario de Steam está configurado como privado. Para iniciar una transacción debes hacerlo 'público'.",
         "notFoundTitle": "Esta cuenta no tiene inventario de CS2",
         "notFoundMessage": "Steam indica que esta cuenta no tiene inventario de CS2: nunca ha tenido un objeto de CS2. El objeto que quieres vender debe estar en el inventario de CS2 de esta cuenta; si está en otra cuenta de Steam, inicia sesión con esa. Reintentar no cambiará esto."
-      }
+      },
+      "listedBadge": "En un anuncio abierto",
+      "unavailableHeading": "No disponibles por ahora",
+      "listedTooltip": "Este artículo ya está en una de tus transacciones abiertas. No se puede anunciar dos veces."
     },
     "step2": {
       "title": "Detalles de la transacción",
@@ -1382,7 +1496,8 @@
           "inputLabel": "Steam ID (17 dígitos)",
           "hint": "Puedes encontrar el SteamID64 de 17 dígitos en la URL del perfil de Steam.",
           "errors": {
-            "format": "El Steam ID debe tener 17 dígitos."
+            "format": "El Steam ID debe tener 17 dígitos.",
+            "self": "No puedes introducir tu propio Steam ID."
           }
         },
         "openLink": {
@@ -1436,14 +1551,26 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "El periodo de espera de la dirección de pago sigue activo.",
         "SELLER_WALLET_ADDRESS_MISSING": "Tu perfil no tiene dirección de pago. Añade una en tu perfil primero.",
         "NETWORK_UNAVAILABLE": "Una de las redes seleccionadas no está disponible temporalmente. Quítala o vuelve a intentarlo más tarde.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "El precio está por debajo del importe mínimo de venta de una red que elegiste. Quita esa red o sube el precio."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "El precio está por debajo del importe mínimo de venta de una red que elegiste. Quita esa red o sube el precio.",
+        "SELF_TRADE_NOT_ALLOWED": "No puedes abrir una transacción con tu propio Steam ID. Introduce el Steam ID del comprador."
       },
-      "errorNetwork": "Red: {network}"
+      "errorNetwork": "Red: {network}",
+      "youReceive": "Recibes",
+      "youReceiveHint": "El comprador paga la comisión; recibes el precio completo.",
+      "tronFeeNote": "En TRON, si la tarifa de red del pago supera la parte fijada de la comisión, el exceso se descuenta de este importe.",
+      "payoutTiming": "Tu pago se envía cuando el artículo se entrega y termina la protección de intercambio de 7 días de Steam.",
+      "details": "Datos del anuncio"
     }
   },
   "transactionDetail": {
     "header": {
-      "title": "Transacción #{id}"
+      "title": "Transacción #{id}",
+      "idLabel": "Transacción",
+      "copyId": "Copiar el ID de la transacción",
+      "youAre": {
+        "seller": "Eres el vendedor",
+        "buyer": "Eres el comprador"
+      }
     },
     "info": {
       "price": "Precio",
@@ -1454,15 +1581,21 @@
       "tronNetworkFee": "Tarifa de red TRON",
       "network": "Red",
       "acceptedNetworks": "Redes aceptadas",
-      "totalExcludingTronFee": "Total (sin tarifa de red TRON)"
+      "totalExcludingTronFee": "sin tarifa de red TRON"
     },
     "parties": {
       "seller": "Vendedor",
       "buyer": "Comprador",
-      "buyerPending": "Esperando a que un comprador acepte esta transacción."
+      "buyerPending": "Esperando a que un comprador acepte esta transacción.",
+      "title": "Partes",
+      "buyerTargeted": "Esperando a que acepte la cuenta de Steam que indicaste.",
+      "you": "Tú",
+      "newUser": "Usuario nuevo",
+      "completed": "{count, plural, =0 {Aún sin transacciones completadas} one {# transacción completada} other {# transacciones completadas}}",
+      "buyerPendingYou": "Cuando aceptes, serás el comprador."
     },
     "paymentInfo": {
-      "title": "Detalles del pago",
+      "title": "Envía el pago",
       "addressLabel": "Dirección de pago ({network})",
       "amountLabel": "Importe a enviar",
       "tokenLabel": "Token",
@@ -1480,29 +1613,50 @@
         "price": "Precio",
         "commission": "Comisión",
         "tronNetworkFee": "Tarifa de red TRON"
-      }
+      },
+      "exchangeCritical": "¿Pagas desde un exchange? Tus USDT ya deben poder retirarse. Los USDT recién comprados quedan retenidos 48–72 horas y no llegarán dentro de este plazo de pago.",
+      "exchangeRulesToggle": "Reglas al pagar desde un exchange turco",
+      "qrLabel": "Código QR de la dirección de pago",
+      "qrCaption": "Escanéalo con tu billetera",
+      "copyAmount": "Copiar importe"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "Importe incorrecto recibido",
-        "body": "Recibimos {received} {token} pero se esperaba {expected} {token}. El pago fue reembolsado — envía el importe correcto."
+        "title": "Importe incorrecto recibido"
       },
       "EXCESS_AMOUNT": {
-        "title": "Importe excedente recibido",
-        "body": "Se reembolsó el importe por encima de {expected} {token}. La transacción continúa."
+        "title": "Importe excedente recibido"
       },
       "WRONG_TOKEN": {
-        "title": "Token incorrecto recibido",
-        "body": "Se recibió un token no admitido y se reembolsó. Envía solo {token} ({standard})."
+        "title": "Token incorrecto recibido"
       },
       "LATE_PAYMENT": {
-        "title": "Pago tardío detectado",
-        "body": "Un pago llegó después de la cancelación y fue reembolsado."
+        "title": "Pago tardío detectado"
       },
       "unknown": {
         "body": "Se registró un evento relacionado con el pago."
       },
-      "refundTxHashLabel": "TX de reembolso"
+      "refundTxHashLabel": "TX de reembolso",
+      "received": "{amount} recibidos",
+      "incomingTxHashLabel": "TX entrante",
+      "reason": {
+        "INCORRECT_AMOUNT": "Se esperaban {expected}: el importe fue insuficiente y no se contabilizó.",
+        "EXCESS_AMOUNT": "Se esperaban {expected}: el excedente se reembolsa.",
+        "WRONG_TOKEN": "Token no admitido: no se contabilizó en esta transacción.",
+        "WRONG_TOKEN_NAMED": "Esta transacción solo acepta {accepted}; los {token} recibidos no se contabilizaron.",
+        "LATE_PAYMENT": "Llegó después de cancelarse la transacción."
+      },
+      "refund": {
+        "CONFIRMED": "{amount} reembolsados (se descontó {fee} de comisión de red del reembolso).",
+        "PENDING": "Se están reembolsando {amount} (se descontará {fee} de comisión de red del reembolso).",
+        "FAILED": "No se pudo enviar el reembolso; nuestro equipo de soporte lo está revisando.",
+        "none": "No fue posible un reembolso automático; el importe está retenido en la plataforma y nuestro equipo de soporte lo revisará."
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "Vuelve a enviar el importe completo ({expected}) a la misma dirección de pago dentro del tiempo restante.",
+        "WRONG_TOKEN": "Vuelve a enviar {expected} dentro del tiempo restante, solo en {token} ({standard}).",
+        "seller": "Esperando a que el comprador envíe el importe completo dentro del tiempo restante."
+      }
     },
     "sellerPayout": {
       "title": "Resumen del pago",
@@ -1528,9 +1682,6 @@
       },
       "cancelledAt": "Cancelada el",
       "reason": "Motivo",
-      "paymentRefunded": "Pago reembolsado",
-      "yes": "Sí",
-      "no": "No",
       "refund": {
         "title": "Resumen del reembolso",
         "originalAmount": "Importe original",
@@ -1538,17 +1689,34 @@
         "netRefundAmount": "Reembolso neto",
         "refundAddress": "Dirección de reembolso",
         "txHash": "Hash de TX",
-        "refundedAt": "Reembolsado el"
-      }
+        "refundedAt": "Reembolsado el",
+        "gasFeeNote": "El coste de la transferencia en cadena que envía el reembolso a tu dirección; se paga a la red."
+      },
+      "timeoutAt": {
+        "CREATED": "El comprador no aceptó a tiempo.",
+        "ACCEPTED": "El vendedor no confirmó que estaba listo a tiempo.",
+        "SELLER_CONFIRMED": "El pago no llegó a tiempo.",
+        "PAYMENT_RECEIVED": "El vendedor no envió el artículo dentro del plazo de entrega."
+      },
+      "sellerNonDelivery": "No entregar tras recibir el pago cuenta en tu reputación. Si se repite, tu cuenta primero se revisa y después puede suspenderse. El tiempo perdido porque la cuenta del comprador no podía intercambiar no cuenta.",
+      "paymentRefundedYes": "El pago se devolvió a la dirección de reembolso.",
+      "paymentRefundPending": "El pago se devolverá a la dirección de reembolso."
     },
     "flagHold": {
       "flag": {
-        "title": "Transacción en revisión"
+        "title": "Transacción en revisión",
+        "what": "Un control de seguridad automático detuvo esta transacción al abrirse. Un administrador la está revisando; los detalles del control no se comparten por seguridad.",
+        "nothingMoved": "En esta etapa no se ha movido dinero ni artículo, y ningún plazo ha empezado.",
+        "outcome": "Si se aprueba, la transacción empieza y sus plazos corren desde entonces; si se rechaza, se cancela. No hay una duración fija; recibirás una notificación con el resultado."
       },
       "hold": {
         "title": "Transacción congelada temporalmente",
-        "frozenAt": "Congelada el {value}"
-      }
+        "frozenAt": "Congelada el {value}",
+        "what": "Un administrador pausó esta transacción para una revisión de seguridad. El motivo no se comparte por seguridad.",
+        "safe": "Tu dinero y tu artículo se quedan donde están: mientras esté pausada no se hace ningún pago ni reembolso, y los plazos se detienen.",
+        "duration": "No hay una duración fija. Al terminar la revisión, la transacción sigue donde se quedó o se cancela según las reglas de reembolso; recibirás una notificación con el resultado."
+      },
+      "supportLink": "Contactar con soporte"
     },
     "dispute": {
       "title": "Disputa activa",
@@ -1571,14 +1739,14 @@
     },
     "invite": {
       "shareLinkLabel": "Comparte este enlace con el comprador",
-      "description": "El primer usuario que inicie sesión con este enlace puede aceptar la transacción.",
+      "description": "La primera persona que inicie sesión con el enlace puede aceptar la transacción.",
       "buyerNotified": "Se notificó al comprador.",
-      "buyerWillBeNotified": "Se notificará al comprador."
+      "buyerWillBeNotified": "Se notificará al comprador.",
+      "descriptionTargeted": "Solo la cuenta de Steam que indicaste puede aceptar esta transacción. Envíale el enlace; al iniciar sesión verá el formulario de aceptación."
     },
     "accept": {
       "addressLabel": "Tu dirección de reembolso ({network})",
       "addressHint": "Todos los reembolsos de esta transacción, incluidos los pagos rechazados (importe o token incorrecto, pago tardío), van a esta dirección {network}.",
-      "submit": "Acepto esta transacción",
       "submitting": "Aceptando...",
       "change": "Cambiar",
       "changeUnavailable": "El cambio por transacción llega en una tarea posterior.",
@@ -1609,7 +1777,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "Confirma que has revisado la dirección sin checksum.",
         "NETWORK_NOT_ACCEPTED": "El vendedor no acepta {network} en esta transacción. Elige otra red.",
         "NETWORK_UNAVAILABLE": "{network} no está disponible temporalmente. Elige otra red o vuelve a intentarlo más tarde.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} no está disponible para una venta de este importe. Elige otra red."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} no está disponible para una venta de este importe. Elige otra red.",
+        "tradeUrl": {
+          "EMPTY": "Introduce tu enlace de intercambio de Steam.",
+          "FORMAT": "Esto no es un enlace de intercambio de Steam. Debe tener la forma https://steamcommunity.com/tradeoffer/new/?partner=…&token=….",
+          "NOT_OWN": "Este enlace no pertenece a tu cuenta de Steam. Introduce tu propio enlace de intercambio."
+        }
       },
       "networkLabel": "Red de pago",
       "networkHint": "Elige la red en la que pagarás. Tu pago, el cobro del vendedor y cualquier reembolso se mueven en esta red. En TRON la tarifa de red se fija al aceptar.",
@@ -1619,7 +1792,14 @@
         "tronFee": "incluye tarifa de red TRON: {amount}",
         "unavailable": "El importe se muestra después de aceptar."
       },
-      "noChecksumConfirm": "Esta dirección está toda en minúsculas (o toda en mayúsculas), así que no lleva checksum EIP-55 y no se puede detectar un error de escritura. La he revisado carácter por carácter."
+      "noChecksumConfirm": "Esta dirección está toda en minúsculas (o toda en mayúsculas), así que no lleva checksum EIP-55 y no se puede detectar un error de escritura. La he revisado carácter por carácter.",
+      "formTitle": "Aceptar la transacción",
+      "formLead": "Se necesitan tres datos: red de pago, tu dirección de reembolso y tu enlace de intercambio de Steam.",
+      "addressLabelNoNetwork": "Tu dirección de reembolso",
+      "addressHintNoNetwork": "Elige primero la red de pago; la dirección de reembolso debe pertenecer a esa red.",
+      "consequence": "Al aceptar, el vendedor confirma que está listo y luego se abre la pantalla de pago: envías {amount} en {network}. Tu pago queda en custodia hasta que recibas el artículo.",
+      "consequenceNoNetwork": "Al aceptar, el vendedor confirma que está listo y luego se abre la pantalla de pago. Tu pago queda en custodia hasta que recibas el artículo.",
+      "submitAction": "Aceptar y continuar"
     },
     "actions": {
       "countdownLabel": "Restante",
@@ -1679,7 +1859,7 @@
           "cancelWarning": "El pago fue recibido. Si cancelas, el dinero se reembolsa al comprador y tu reputación se ve afectada."
         },
         "buyer": {
-          "title": "Tu pago está en custodia. El vendedor está enviando el artículo.",
+          "title": "Tu pago está en custodia. El vendedor enviará el artículo por Steam.",
           "cta": "Lo he recibido",
           "submitting": "Confirmando…",
           "cannotCancel": "No puedes cancelar: el pago ya fue enviado.",
@@ -1693,7 +1873,15 @@
             "INVALID_STATE_TRANSITION": "Esta transacción ya no espera tu confirmación.",
             "NOT_A_PARTY": "No eres parte de esta transacción.",
             "generic": "No se pudo confirmar. Inténtalo de nuevo."
-          }
+          },
+          "expect": "Recibirás una oferta de intercambio en Steam. Antes de aceptarla, comprueba que es la auténtica:",
+          "recognise": {
+            "from": "Debe enviarla el vendedor {seller}.",
+            "contents": "El artículo que recibes debe ser {item}.",
+            "nothingAsked": "No debe pedirte ningún artículo a cambio.",
+            "decline": "Si algo de esto no coincide, no aceptes la oferta y repórtalo con \"Abrir disputa\" abajo. Skinora nunca te pide nada en Steam."
+          },
+          "ctaHint": "Púlsalo solo cuando el artículo aparezca en tu inventario de Steam; confirmar libera el pago al vendedor y no se puede deshacer."
         }
       },
       "itemDelivered": {
@@ -1701,11 +1889,12 @@
           "title": "Artículo entregado. Tu pago está programado.",
           "titleWithDate": "Artículo entregado. Tu pago se enviará como pronto el {date}.",
           "explanation": "Steam mantiene los intercambios reversibles durante 7 días. Tu pago se envía cuando esa ventana se cierra y se confirma que el artículo sigue con el comprador.",
-          "countdownLabel": "Pago en"
+          "countdownLabel": "Pago en",
+          "checking": "El periodo de protección ha terminado. Se están haciendo las últimas comprobaciones: cuando el artículo se vea en poder del comprador en dos lecturas separadas al menos 60 minutos, se enviará tu pago."
         },
         "buyer": {
           "title": "¡Tu artículo ha sido entregado!",
-          "guarantee": "Si el vendedor revierte el intercambio dentro de la ventana de protección, se te reembolsa el pago."
+          "guarantee": "Si el vendedor revierte el intercambio durante el periodo de protección, el pago no se libera al vendedor; el caso se revisa y nuestro equipo decide."
         }
       },
       "inventoryHidden": {
@@ -1737,6 +1926,21 @@
         "INVALID_STATE_TRANSITION": "Esta transacción ya no se puede cancelar.",
         "NOT_A_PARTY": "No formas parte de esta transacción.",
         "VALIDATION_ERROR": "El motivo de cancelación es inválido. Proporciona más detalle."
+      },
+      "disputeDisabled": {
+        "active": "Ya tienes una disputa abierta en esta transacción; continúala en el cuadro de disputa."
+      },
+      "countdownForYou": {
+        "accept": "Tiempo restante para que aceptes",
+        "seller_confirm": "Tiempo restante para que confirmes que estás listo",
+        "payment": "Tiempo restante para pagar",
+        "delivery": "Tiempo restante para que envíes el artículo"
+      },
+      "countdownFor": {
+        "accept": "Tiempo restante para que el comprador acepte",
+        "seller_confirm": "Tiempo restante para que el vendedor confirme que está listo",
+        "payment": "Tiempo restante para pagar",
+        "delivery": "Tiempo restante para que el vendedor envíe el artículo"
       }
     },
     "errors": {
@@ -1753,20 +1957,30 @@
         "message": "No se pudieron cargar los detalles. Inténtalo de nuevo."
       }
     },
-    "viewOnExplorer": "Ver en {explorer}"
+    "viewOnExplorer": "Ver en {explorer}",
+    "asideLabel": "Artículo, importes y partes"
   },
   "profile": {
     "header": {
       "steamIdLabel": "Steam ID:",
       "copySteamId": "Copiar Steam ID",
-      "accountAge": "Antigüedad de la cuenta: {age}"
+      "accountAge": "Antigüedad de la cuenta: {age}",
+      "steamVerified": "Verificado con Steam",
+      "newUser": "Usuario nuevo",
+      "age": {
+        "day": "{count, plural, one {# día} other {# días}}",
+        "month": "{count, plural, one {# mes} other {# meses}}",
+        "year": "{count, plural, one {# año} other {# años}}"
+      }
     },
     "reputation": {
       "title": "Reputación",
       "score": "Puntuación",
       "completedCount": "Transacciones completadas",
       "successRate": "Tasa de éxito",
-      "cancelRate": "Tasa de cancelación"
+      "cancelRate": "Tasa de cancelación",
+      "publicHint": "Calculado a partir de las transacciones en Skinora",
+      "fewData": "Los porcentajes se muestran tras {count} transacciones completadas; con menos serían engañosos."
     },
     "wallet": {
       "sellerTitle": "Dirección de pago del vendedor",
@@ -1795,9 +2009,13 @@
       "reAuthNote": "Se te pedirá volver a autenticarte con Steam; también aplica a la primera dirección en una red nueva."
     },
     "quickLinks": {
-      "title": "Enlaces rápidos",
+      "title": "Accesos directos",
       "settings": "Ajustes de la cuenta",
-      "transactions": "Historial de transacciones"
+      "transactions": "Mis transacciones",
+      "settingsHint": "Notificaciones, idioma, tema, enlace de intercambio",
+      "transactionsHint": "Transacciones en curso y pasadas",
+      "support": "Soporte",
+      "supportHint": "Preguntas y reportes de problemas"
     },
     "errors": {
       "forbidden": {
@@ -1811,6 +2029,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "Tu pago va a custodia, no a esta persona",
+      "body": "En Skinora el comprador nunca paga directamente al vendedor. El pago queda en custodia hasta que el artículo se entrega al comprador y se verifica; si no se entrega, no se envía al vendedor. La puntuación se calcula solo con las transacciones completadas en Skinora, por eso está vacía en usuarios nuevos.",
+      "link": "Cómo funciona"
+    },
     "errors": {
       "notFound": {
         "title": "Usuario no encontrado",
@@ -1823,7 +2046,7 @@
     }
   },
   "settings": {
-    "pageTitle": "Configuración de la Cuenta",
+    "pageTitle": "Ajustes de la cuenta",
     "errors": {
       "forbidden": {
         "title": "Acceso denegado",
@@ -1925,22 +2148,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "Conectar a Telegram",
+          "title": "Conectar Telegram",
           "steps": {
-            "openBot": "Abre el bot de Telegram usando el botón de abajo.",
-            "sendCode": "Envía el siguiente código de verificación al bot como mensaje.",
-            "wait": "Espera unos segundos.",
-            "check": "Haz clic en \"Comprobar\" cuando termines."
+            "openBot": "Abre el bot de Skinora en Telegram con el botón de abajo.",
+            "check": "Vuelve aquí y pulsa \"Comprobar\".",
+            "pressStart": "Pulsa \"Iniciar\" (Start) en el bot; el código de verificación se envía solo."
           },
           "verificationCode": "Código de verificación",
           "copy": "Copiar",
           "copied": "Copiado",
           "expiresIn": "Código válido durante {seconds} segundos.",
-          "openBot": "Abrir Bot de Telegram",
-          "stillNotConnected": "Aún no se detecta conexión. Asegúrate de haber enviado el código a Telegram e inténtalo de nuevo.",
+          "openBot": "Abrir el bot en Telegram",
+          "stillNotConnected": "Aún no hay conexión. Asegúrate de haber pulsado \"Iniciar\" en el bot o de haber enviado el mensaje y vuelve a intentarlo.",
           "dismiss": "Cerrar",
           "check": "Comprobar",
-          "checking": "Comprobando…"
+          "checking": "Comprobando…",
+          "lead": "Recibe también las notificaciones de tus transacciones en Telegram.",
+          "manualLabel": "Si el bot no se abre, envíale este mensaje:"
         }
       },
       "discord": {
@@ -1991,6 +2215,15 @@
         "invalidConfirmation": "El texto de confirmación es incorrecto.",
         "generic": "No se pudo completar la operación. Inténtalo de nuevo."
       }
+    },
+    "pageSubtitle": "Notificaciones, enlace de Steam, apariencia y tu cuenta.",
+    "sectionsNav": "Secciones de ajustes",
+    "sections": {
+      "notifications": "Notificaciones",
+      "steam": "Intercambio en Steam",
+      "linked": "Cuentas vinculadas",
+      "appearance": "Apariencia e idioma",
+      "account": "Cuenta"
     }
   },
   "notificationsInbox": {
@@ -2000,7 +2233,8 @@
       "pending": "Marcando…"
     },
     "row": {
-      "unreadAriaPrefix": "No leída"
+      "unreadAriaPrefix": "No leída",
+      "new": "Nueva"
     },
     "empty": {
       "title": "Sin notificaciones",
@@ -2015,6 +2249,16 @@
         "title": "No se pudieron cargar las notificaciones",
         "message": "No pudimos cargar las notificaciones. Inténtalo de nuevo."
       }
+    },
+    "subtitle": "Todas las novedades de tus transacciones, en un solo lugar.",
+    "subtitleUnread": "{count, plural, one {# notificación sin leer} other {# notificaciones sin leer}}",
+    "category": {
+      "transactionUpdate": "Transacción",
+      "payment": "Pago",
+      "warning": "Aviso",
+      "completion": "Completada",
+      "cancellation": "Cancelada",
+      "flag": "Revisión"
     }
   },
   "adminUserDetail": {
@@ -2498,5 +2742,120 @@
       "sources": "Fuente: Comunicado General de MASAK (n.º 29), Boletín Oficial de Türkiye 28.06.2025, número 32940, artículo 4; Reglamento sobre Medidas para la Prevención del Blanqueo de Capitales y la Financiación del Terrorismo, artículo 24/A."
     },
     "entityDetails": "Si tu exchange también solicita el nombre y la dirección de la persona jurídica: razón social {legalName}, dirección {address}."
+  },
+  "meta": {
+    "defaultTitle": "Skinora — Compra y vende objetos de CS2 con seguridad",
+    "description": "Comercio con depósito en garantía para objetos de CS2: el pago queda en custodia de Skinora y se libera al vendedor cuando el objeto se entrega.",
+    "titles": {
+      "dashboard": "Panel",
+      "transactions": "Operaciones",
+      "newTransaction": "Nueva operación",
+      "transaction": "Operación",
+      "notifications": "Notificaciones",
+      "profile": "Perfil",
+      "settings": "Ajustes",
+      "publicProfile": "Perfil de usuario",
+      "invite": "Invitación a operación",
+      "login": "Iniciar sesión",
+      "terms": "Términos del servicio",
+      "privacy": "Política de privacidad",
+      "support": "Soporte"
+    }
+  },
+  "theme": {
+    "switchToLight": "Cambiar a tema claro",
+    "switchToDark": "Cambiar a tema oscuro",
+    "label": "Tema",
+    "description": "Aspecto de la interfaz. Tu elección se guarda en este navegador.",
+    "dark": "Oscuro",
+    "light": "Claro"
+  },
+  "errorState": {
+    "generic": {
+      "title": "Algo salió mal",
+      "message": "No se pudo completar la solicitud. Puedes reintentar o volver a tu panel."
+    },
+    "server": {
+      "title": "El servidor no puede responder ahora",
+      "message": "El problema es nuestro. Tus fondos y operaciones no se ven afectados; inténtalo de nuevo en un momento."
+    },
+    "offline": {
+      "title": "Parece que no hay conexión",
+      "message": "Revisa tu conexión e inténtalo de nuevo. Tus operaciones abiertas siguen avanzando en el servidor."
+    },
+    "unauthorized": {
+      "title": "Tu sesión ha terminado",
+      "message": "Por tu seguridad, vuelve a iniciar sesión. Después regresarás a esta página."
+    },
+    "rateLimited": {
+      "title": "Vamos un poco más despacio",
+      "message": "Demasiadas solicitudes en poco tiempo. La página se actualizará sola en unos segundos."
+    },
+    "notFound": {
+      "title": "No encontramos ese registro",
+      "message": "El enlace puede ser incorrecto o el registro puede haberse eliminado."
+    },
+    "forbidden": {
+      "title": "No tienes acceso a esta página",
+      "message": "Este registro pertenece a otra cuenta. Puedes ver tus operaciones en tu panel."
+    },
+    "retryIn": "Reintentando en {seconds} s",
+    "actions": {
+      "signIn": "Iniciar sesión",
+      "retry": "Reintentar",
+      "dashboard": "Volver al panel",
+      "home": "Inicio",
+      "support": "Soporte"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "Página no encontrada",
+    "title": "Esta página no existe",
+    "message": "El enlace puede estar desactualizado o mal escrito. Puedes continuar abajo.",
+    "toDashboard": "Volver al panel",
+    "toHome": "Volver al inicio",
+    "toSupport": "Soporte"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "Esperando al comprador",
+      "ACCEPTED": "Necesita tu confirmación",
+      "SELLER_CONFIRMED": "Esperando el pago del comprador",
+      "PAYMENT_RECEIVED": "Envía el objeto",
+      "ITEM_DELIVERED": "Entregado · periodo de protección",
+      "COMPLETED": "Completada · pagada",
+      "CANCELLED_TIMEOUT": "Expirada",
+      "CANCELLED_SELLER": "Cancelaste",
+      "CANCELLED_BUYER": "El comprador canceló",
+      "CANCELLED_ADMIN": "Cancelada por Skinora",
+      "REFUNDED": "Reembolsada al comprador",
+      "FLAGGED": "En revisión",
+      "EMERGENCY_HOLD": "En pausa"
+    },
+    "buyer": {
+      "CREATED": "Esperando tu aceptación",
+      "ACCEPTED": "Esperando al vendedor",
+      "SELLER_CONFIRMED": "Te toca pagar",
+      "PAYMENT_RECEIVED": "Pagada · el vendedor enviará",
+      "ITEM_DELIVERED": "Objeto recibido",
+      "COMPLETED": "Completada",
+      "CANCELLED_TIMEOUT": "Expirada",
+      "CANCELLED_SELLER": "El vendedor canceló",
+      "CANCELLED_BUYER": "Cancelaste",
+      "CANCELLED_ADMIN": "Cancelada por Skinora",
+      "REFUNDED": "Reembolsada a ti",
+      "FLAGGED": "En revisión",
+      "EMERGENCY_HOLD": "En pausa"
+    }
+  },
+  "supportCard": {
+    "title": "Escribe a nuestro equipo",
+    "body": "El soporte funciona por correo. Cada mensaje que envías lo lee una persona.",
+    "includeId": "Si es sobre una operación, incluye el número de operación (arriba en la página de la operación) y el tx hash si lo tienes.",
+    "neverShare": "Nunca compartas tu contraseña de Steam, tu código de Mobile Authenticator ni la clave de tu billetera; Skinora nunca los pide.",
+    "disputeTitle": "¿Problema con una operación?",
+    "disputeBody": "Las disputas y cancelaciones de una operación abierta se hacen desde la página de la operación, donde corren los plazos.",
+    "toDashboard": "Ir a mis operaciones",
+    "signIn": "Iniciar sesión"
   }
 }

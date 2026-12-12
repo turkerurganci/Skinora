@@ -177,6 +177,18 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                 $"Cannot accept transaction in state {transaction.Status} (05 §4.2).");
 
         // ---------- Stage 3: party guard (Yöntem 1 / Yöntem 2 — 02 §6) ----------
+        // T172i K1 — the seller can never be the buyer, on EITHER identification
+        // path. Until T172i this lived only in the OPEN_LINK branch, so a
+        // STEAM_ID listing that targeted the seller's own Steam ID passed the
+        // match below and was accepted with SellerId = BuyerId (UI tour
+        // 2026-12-11, K1). Creation now refuses such a listing too; this check
+        // stays independent of it so a listing created before that gate (or by
+        // any other writer) still cannot be accepted by its seller.
+        if (transaction.SellerId == buyerId)
+            return Failure(AcceptTransactionStatus.NotAParty,
+                TransactionErrorCodes.NotAParty,
+                "Seller cannot accept their own listing (02 §6).");
+
         if (transaction.BuyerIdentificationMethod == BuyerIdentificationMethod.STEAM_ID)
         {
             // 02 §6.1: only the explicitly invited Steam ID can accept.
@@ -187,16 +199,9 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                     TransactionErrorCodes.SteamIdMismatch,
                     "Caller's Steam ID does not match the invited buyer.");
         }
-        else // OPEN_LINK
-        {
-            // 02 §6.2: first-comer wins; the seller cannot accept their own
-            // listing. Single-use semantics are enforced by the CREATED state
-            // guard above (subsequent calls hit ALREADY_ACCEPTED or INVALID_STATE).
-            if (transaction.SellerId == buyerId)
-                return Failure(AcceptTransactionStatus.NotAParty,
-                    TransactionErrorCodes.NotAParty,
-                    "Seller cannot accept their own listing (02 §6.2).");
-        }
+        // OPEN_LINK — 02 §6.2: first-comer wins (the seller is excluded above).
+        // Single-use semantics are enforced by the CREATED state guard above
+        // (subsequent calls hit ALREADY_ACCEPTED or INVALID_STATE).
 
         // ---------- Stage 3b: network choice (11 §F8 K3, 07 §1.3) ----------
         // The chosen network must be one the listing accepts; its row carries

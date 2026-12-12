@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.44** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: §2.24 BUYER_TRACE_SEEN, §3.5 iz kolonları, yeni §3.5c, §3.17 ayarlar 61 ve 84-86. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.45** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §3.1a `UserWalletAddress.ChangedAt` türünün ilk adresinde NULL kalır (ilk kayıt cooldown başlatmaz). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -587,7 +587,7 @@ Kullanıcının ağ başına kayıtlı ödeme (`PAYOUT`) ve iade (`REFUND`) adre
 | `Network` | string(20) | NOT NULL | `BlockchainNetwork` (§2.25). Veritabanı DEFAULT'u yok |
 | `Type` | string(10) | NOT NULL | `WalletAddressType` (§2.26): `PAYOUT` / `REFUND`. Veritabanı DEFAULT'u yok |
 | `Address` | string(50) | NOT NULL | Kanonik biçim (§1.4): EVM küçük harf, TRON base58 dokunulmadan. Kayıtta ağın doğrulayıcısından geçer (TRON base58check; Ethereum EIP-55 — 07 §1.3) |
-| `ChangedAt` | datetime | NULL | Son kayıt zamanı — o ağ ve türün cooldown penceresinin başlangıcı (`wallet.payout_address_cooldown_hours` / `wallet.refund_address_cooldown_hours`, 02 §12.3). Her kayıtta (aynı adresin yeniden kaydı dahil) güncellenir. NULL yalnız değişiklik takibinden (T34) önce kaydedilmiş, T146 migration'ıyla taşınmış adreste — cooldown'u yoktur (öneriyle kaydedildi — ⚠) |
+| `ChangedAt` | datetime | NULL | Son kayıt zamanı — o ağ ve türün cooldown penceresinin başlangıcı (`wallet.payout_address_cooldown_hours` / `wallet.refund_address_cooldown_hours`, 02 §12.3). Her kayıtta (aynı adresin yeniden kaydı dahil) güncellenir — **T172i:** kullanıcının o türde hiçbir ağda adresi yokken yaptığı ilk kayıt hariç (02 §12.3 cooldown'u "değişiklik sonrası" kurar; ilk kayıt değişiklik değildir). NULL iki durumda: türünün ilk adresi (hiç değişmedi) ve değişiklik takibinden (T34) önce kaydedilmiş, T146 migration'ıyla taşınmış adres — ikisinin de cooldown'u yoktur (öneriyle kaydedildi — ⚠) |
 | `CreatedAt` | datetime | NOT NULL | Taşınan satırda `COALESCE(eski *ChangedAt, User.CreatedAt)` |
 | `UpdatedAt` | datetime | NOT NULL | |
 | `RowVersion` | rowversion | NOT NULL | Eşzamanlı güncelleme koruması (`BaseEntity`) |

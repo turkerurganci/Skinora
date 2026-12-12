@@ -16,20 +16,26 @@ namespace Skinora.Notifications.Application.EventHandlers;
 public sealed class WrongTokenRefundRequestedNotificationConsumer
     : NotificationConsumerBase<WrongTokenRefundRequestedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public WrongTokenRefundRequestedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<WrongTokenRefundRequestedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.wrong-token-refund";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         WrongTokenRefundRequestedEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
+
         var request = new NotificationRequest
         {
             UserId = domainEvent.BuyerId,
@@ -37,6 +43,9 @@ public sealed class WrongTokenRefundRequestedNotificationConsumer
             TransactionId = domainEvent.TransactionId,
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                // T172i (doğrulama tur 3 S4-1) — the body names the item so a
+                // user with several open transactions can tell which one this is.
+                ["ItemName"] = itemName,
                 ["ExpectedStablecoin"] = domainEvent.ExpectedStablecoin.ToString(),
                 ["ActualStablecoin"] = domainEvent.ActualStablecoin.ToString(),
                 ["ReceivedAmount"] = MoneyFormat.Display(domainEvent.ReceivedAmount),
@@ -51,7 +60,6 @@ public sealed class WrongTokenRefundRequestedNotificationConsumer
             },
         };
 
-        IReadOnlyCollection<NotificationRequest> requests = [request];
-        return Task.FromResult(requests);
+        return [request];
     }
 }

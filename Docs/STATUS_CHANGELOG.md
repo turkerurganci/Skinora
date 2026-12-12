@@ -4,6 +4,10 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-12 — T172i ◐ doğrulama tur 4 PASS ((1)–(6) ✓; tur 4 S4-1 main birleştirme, S4-2 Türkçe bekleme süresi metinleri, S4-3 kayıtlar; kalan (7) deneme yayınına kurulum, 2026-12-13T12:00Z sonrası, sahip onayıyla; PR #398; ⚠ PARA).
+
+**Önceki güncelleme:** 2026-12-12 — T172g ✓ Tamamlandı: kriter (10) S18 Tec-9 ölçümü kapandı (geçiş takas + 7 gün + 40–55 dk, gün sınırı payı yok, sertifika alanları ve assetid aynı, hiçbir varsayım çürümedi; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-12 — T172i ⬚ yeni görev (arayüz elden geçirme, admin dışı bütün sayfalar; görsel tur 3 Kritik / 27 Orta / 18 Düşük, estetik 3,4/10; K1/K2 ⚠ PARA; T173'ten önce).
 
 **Önceki güncelleme:** 2026-12-09 — T172h ✓ (doğrulama tur 3 PASS, HEAD `e204cb50`; tur 2 ve 3 yalnız Düşük; (6) deneme yayınında gerçek okuma READ, iz `v1:d30:p2:w3e0e0211:s666`; bayat takas belirteci 200 alır, ölçüldü; PR #395; ⚠ PARA).

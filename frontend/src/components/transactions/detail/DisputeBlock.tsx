@@ -31,25 +31,27 @@ export function DisputeBlock({ transactionId, dispute, isSuspended }: DisputeBlo
   const anyActionShown = dispute.canSubmitTxHash || dispute.canEscalate;
 
   return (
-    <section className="space-y-2 rounded-lg border border-orange-300 bg-orange-50 p-4">
-      <h2 className="text-base font-semibold text-orange-900">{t("title")}</h2>
+    <section className="space-y-2 rounded-[var(--radius-card)] border border-warning/30 bg-warning-soft p-4">
+      <h2 className="text-base font-semibold text-warning-text">{t("title")}</h2>
       <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-gray-600">{t("type")}</dt>
-          <dd className="text-gray-900">{tDynamicOrKey(t, `types.${dispute.type}`)}</dd>
+          <dt className="text-fg-muted">{t("type")}</dt>
+          <dd className="text-fg">{tDynamicOrKey(t, `types.${dispute.type}`)}</dd>
         </div>
         <div>
-          <dt className="text-gray-600">{t("status")}</dt>
-          <dd className="text-gray-900">{tDynamicOrKey(t, `statuses.${dispute.status}`)}</dd>
+          <dt className="text-fg-muted">{t("status")}</dt>
+          <dd className="text-fg">{tDynamicOrKey(t, `statuses.${dispute.status}`)}</dd>
         </div>
         <div>
-          <dt className="text-gray-600">{t("createdAt")}</dt>
-          <dd className="text-gray-900">{formatDateTime(dispute.createdAt, locale)}</dd>
+          <dt className="text-fg-muted">{t("createdAt")}</dt>
+          <dd className="text-fg">{formatDateTime(dispute.createdAt, locale)}</dd>
         </div>
         {dispute.autoCheckResult && (
           <div className="sm:col-span-2">
-            <dt className="text-gray-600">{t("autoCheckResult")}</dt>
-            <dd className="rounded-md bg-white p-2 text-gray-900">{dispute.autoCheckResult}</dd>
+            <dt className="text-fg-muted">{t("autoCheckResult")}</dt>
+            <dd className="rounded-[var(--radius-control)] bg-surface p-2 text-fg">
+              {dispute.autoCheckResult}
+            </dd>
           </div>
         )}
       </dl>
@@ -60,7 +62,7 @@ export function DisputeBlock({ transactionId, dispute, isSuspended }: DisputeBlo
               type="button"
               disabled={isSuspended}
               onClick={() => setModalOpen(true)}
-              className="rounded-md border border-orange-300 bg-white px-3 py-1.5 text-sm font-medium text-orange-900 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-warning-text hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t("submitTxHash")}
             </button>
@@ -70,7 +72,7 @@ export function DisputeBlock({ transactionId, dispute, isSuspended }: DisputeBlo
               type="button"
               disabled={isSuspended}
               onClick={() => setModalOpen(true)}
-              className="rounded-md bg-orange-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-[var(--radius-control)] bg-orange-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t("escalate")}
             </button>

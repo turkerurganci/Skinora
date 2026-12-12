@@ -19,7 +19,7 @@ export function TransactionTabs({ active, onChange, className }: TransactionTabs
     <div
       role="tablist"
       aria-label={t("ariaLabel")}
-      className={cn("flex gap-1 border-b border-gray-200", className)}
+      className={cn("inline-flex gap-1 rounded-xl border border-line bg-surface-2 p-1", className)}
     >
       {TABS.map((tab) => {
         const isActive = tab === active;
@@ -32,10 +32,8 @@ export function TransactionTabs({ active, onChange, className }: TransactionTabs
             aria-controls="transaction-list-panel"
             onClick={() => onChange(tab)}
             className={cn(
-              "border-b-2 px-4 py-2 text-sm font-medium transition-colors",
-              isActive
-                ? "border-blue-600 text-blue-700"
-                : "border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900",
+              "h-9 rounded-[var(--radius-card)] px-4 text-sm font-medium transition-colors",
+              isActive ? "bg-surface text-fg shadow-card" : "text-fg-muted hover:text-fg",
             )}
           >
             {t(tab)}
