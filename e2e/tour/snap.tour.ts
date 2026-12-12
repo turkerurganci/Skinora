@@ -17,7 +17,8 @@ test('snap', async ({ browser, baseURL }) => {
   const state = process.env.SNAP_STATE ? readState() : {};
   for (const entry of spec) {
     const name = entry.slice(0, entry.indexOf('='));
-    const rest = entry.slice(entry.indexOf('=') + 1);
+    // İsteğe bağlı "#<düğme metni>": sayfa açılınca o düğmeye tıklanır (modal görüntüsü için).
+    const [rest, clickText] = entry.slice(entry.indexOf('=') + 1).split('#');
     const [rawPath, who = 'anon'] = rest.split('@');
     const urlPath = rawPath.replace(/\{(\w+)\}/g, (_, k: string) => state[k] ?? k);
     const user: TourUser | null = who === 'anon' ? null : users[who as keyof typeof users];
@@ -29,7 +30,11 @@ test('snap', async ({ browser, baseURL }) => {
         const wt = watch(page);
         await page.goto(urlPath, { waitUntil: 'networkidle' }).catch(() => undefined);
         await page.waitForTimeout(800);
-        await shot(page, path.join(out, `${name}-${theme}-${w}`), wt);
+        if (clickText) {
+          await page.getByRole('button', { name: clickText }).first().click().catch(() => undefined);
+          await page.waitForTimeout(500);
+        }
+        await shot(page, path.join(out, `${name}-${theme}-${w}`), wt, !clickText);
         await ctx.close();
       }
     }

@@ -49,8 +49,8 @@
   --color-info-text: var(--sk-info-text);
 
   --font-sans:
-    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   --radius-card: 14px;
   --radius-control: 10px;
@@ -120,8 +120,7 @@ html:not([data-theme="light"]) {
   --sk-info-soft: rgb(148 163 184 / 0.12);
   --sk-info-text: #cbd5e1;
   --sk-shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4);
-  --sk-shadow-raised:
-    0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --sk-shadow-raised: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -12px rgb(0 0 0 / 0.6);
   --sk-hero-glow: rgb(45 212 191 / 0.16);
 
   /* Nötr ölçek ters: 50 en koyu zemin, 900 en açık metin. */
@@ -381,5 +380,13 @@ html[data-theme="light"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* T172i — katmansız: dar ekranda modal kenara yapışmasın (w-full yardımcı sınıfını
+   yalnız telefonda sınırlar; masaüstünde max-w-* aynen geçerli). */
+@media (max-width: 30rem) {
+  dialog {
+    max-width: calc(100vw - 2rem);
   }
 }

@@ -8,7 +8,13 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { useTransactionDetail } from "@/lib/hooks/useTransactionDetail";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
 import { useTransactionRealtime } from "@/lib/hooks/useTransactionRealtime";
-import { ErrorState, ItemCard, Skeleton, TransactionTimeline } from "@/components/common";
+import {
+  ErrorState,
+  ItemCard,
+  Skeleton,
+  SlowLoadingHint,
+  TransactionTimeline,
+} from "@/components/common";
 import { SuspendedBanner } from "@/components/dashboard";
 import {
   CancelInfoBlock,
@@ -84,11 +90,12 @@ export default function TransactionDetailPage({ params }: TransactionDetailPageP
 
   if (detail.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-32 w-full" />
+        <SlowLoadingHint />
       </div>
     );
   }
