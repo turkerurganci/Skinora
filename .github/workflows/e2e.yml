@@ -1,0 +1,214 @@
+name: E2E
+
+# E2E suites (T107 onward) — ADVISORY. Moved out of ci.yml on 2026-12-12
+# (owner decision): the repository went private, and private repositories on
+# GitHub Free get 2,000 Actions minutes a month. Measured over 16 CI runs
+# between 2026-11-12 and 2026-12-12, the twelve E2E legs were 84% of CI
+# job-minutes (1,482 of 1,770; ~135 minutes per full matrix, which ran on 11
+# of the 16 PR runs). They no longer run on every PR:
+#   - weekly on main (Monday 03:00 UTC), the whole matrix;
+#   - on demand for any branch: `gh workflow run e2e.yml --ref <branch>`.
+#     Run it before merge when a PR changes money, settlement or the E2E
+#     harness itself.
+# Still advisory, as before: every leg is continue-on-error and nothing here
+# feeds ci.yml's CI Gate, so the run stays green when a leg fails — read the
+# leg results, not the run badge.
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+# Keep in step with ci.yml's env block.
+env:
+  DOTNET_VERSION: '9.0.x'
+  NODE_VERSION: '24'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # E2E smoke (T107) — ADVISORY / non-blocking. Boots the docker-compose.e2e.yml
+  # backend stack (the fake sidecar stands in for the real Steam/blockchain
+  # sidecars), applies migrations, and drives the P2P chain
+  # CREATED -> SELLER_CONFIRMED -> PAYMENT_RECEIVED -> ITEM_DELIVERED -> COMPLETED
+  # via Playwright. continue-on-error + excluded from ci-gate.needs, so a flaky
+  # run never blocks a merge (owner decision).
+  #
+  # T138 took the matrix from eight legs to ten:
+  #   • "T138 delivery" — the 02 §9.2 delivery-verification suite, which has no
+  #     custody-era ancestor. Given its own leg rather than folded into an
+  #     existing one so the signal has an owner (the T137 lesson: an advisory
+  #     signal dies because nobody owns it, not because it does not block).
+  #   • "happy-path UI" — previously the ONLY spec with no CI leg at all, because
+  #     it needs the frontend + nginx and this job only started the backend. T134
+  #     and T135 rewrote the whole FE status surface (data-status badges, the
+  #     04 §7.3 state x role panel) and nothing measured it. Two matrix keys
+  #     carry the difference: extraServices (started alongside the backend) and
+  #     baseUrl (the nginx origin instead of the bare backend port). The keys are
+  #     hyphen-free on purpose — a GitHub expression cannot reach `matrix.a-b`
+  #     with dot notation, since it parses as a subtraction.
+  # ----------------------------------------------------------------------------
+  e2e-smoke:
+    name: E2E ${{ matrix.suite }} (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    # Twelve E2E suites (eight until T138; T138, T155 and T172g added more),
+    # each on its own isolated docker-compose
+    # stack so they run in parallel — the owner's T114 call to split the former
+    # single sequential job (its cumulative budget no longer scaled; the 80-min
+    # cap was already at its limit at seven suites). Every leg is advisory
+    # (continue-on-error) and is outside ci-gate.needs, so a flake never blocks
+    # merge. Per-leg budget covers the image build + db + migrate + stack up +
+    # one suite.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # timeoutMinutes is per-leg (default 30). The three legs that raise it
+          # all wait out the 02 §4.5.1 settlement window: settlement-verification
+          # runs on a five-minute cron and the payout pipeline behind it on
+          # per-minute ones, so ITEM_DELIVERED -> COMPLETED alone costs up to
+          # eight minutes of real waiting per test that reaches the end.
+          - suite: happy-path
+            script: test:smoke
+            timeoutMinutes: 40
+          - suite: happy-path UI
+            script: test:ui
+            extraServices: skinora-frontend skinora-reverse-proxy
+            baseUrl: http://localhost:8080
+            timeoutMinutes: 45
+          - suite: T108 cancellation
+            script: test:cancel
+          - suite: T109 timeout
+            script: test:timeout
+          - suite: T110 payment edge cases
+            script: test:payment
+          - suite: T111 fraud-flags
+            script: test:fraud
+          - suite: T112 emergency-hold
+            script: test:hold
+            timeoutMinutes: 45
+          - suite: T113 admin-flows
+            script: test:admin
+          - suite: T114 downtime
+            script: test:downtime
+          - suite: T138 delivery
+            script: test:delivery
+          # T155 — both payment networks end to end (11 §F8): the fake answers
+          # TRON on :5200 and Ethereum on :5300. 40 minutes like happy-path:
+          # its happy-path test waits out the settlement window once, for a
+          # TRON and an Ethereum sale in flight together.
+          - suite: T155 multi-network
+            script: test:network
+            timeoutMinutes: 40
+          # T172g — the trace settlement under Steam's Trade Protection: wait
+          # in context 16, two context-2 sightings, payout; the 422 for an
+          # untraceable listing; a reversal during protection escalates
+          # without paying. Its own leg (validation round 2, S2): no other
+          # script's filter matches settlement-trace, so until now it never
+          # ran in CI. 50 minutes: two tests wait out the settlement cron —
+          # scenario 1 up to ~15 minutes (two sightings, then the payout
+          # pipeline), scenario 3 up to 13 (SETTLEMENT_POLL_TIMEOUT_MS) — on
+          # top of the image build and stack start.
+          - suite: T172g settlement-trace
+            script: test:trace
+            timeoutMinutes: 50
+    timeout-minutes: ${{ matrix.timeoutMinutes || 30 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dotnet-ef tool
+        run: dotnet tool install --global dotnet-ef --version 9.0.3
+
+      # The frontend image is only built for the leg that serves a browser.
+      - name: Build e2e images
+        run: docker compose -f docker-compose.e2e.yml build skinora-backend skinora-fake-sidecar ${{ matrix.extraServices && 'skinora-frontend' || '' }}
+
+      - name: Start database
+        run: docker compose -f docker-compose.e2e.yml up -d skinora-db
+
+      - name: Wait for database health
+        run: |
+          for i in $(seq 1 40); do
+            h=$(docker inspect --format '{{.State.Health.Status}}' skinora-e2e-db 2>/dev/null || echo starting)
+            echo "db health: $h"
+            [ "$h" = "healthy" ] && exit 0
+            sleep 5
+          done
+          echo "::error::database did not become healthy"; exit 1
+
+      - name: Apply migrations
+        working-directory: backend
+        env:
+          ConnectionStrings__DefaultConnection: 'Server=localhost,14333;Database=Skinora;User Id=sa;Password=E2e!Strong!Pass!2345;TrustServerCertificate=True;'
+        run: |
+          dotnet ef database update \
+            --project src/Skinora.Shared/Skinora.Shared.csproj \
+            --startup-project src/Skinora.API/Skinora.API.csproj \
+            --context AppDbContext
+
+      # extraServices is empty for every API leg; the UI leg adds the frontend and
+      # the nginx origin in front of it. --wait covers them all — both have a
+      # healthcheck in docker-compose.e2e.yml.
+      - name: Start backend stack
+        run: docker compose -f docker-compose.e2e.yml up -d --wait skinora-backend skinora-fake-sidecar ${{ matrix.extraServices }}
+
+      # The browser download is skipped for the eleven API suites: they drive the
+      # backend with plain fetch and never open a page, so pulling chromium (and
+      # its apt dependencies) would add minutes to every leg for nothing. Only
+      # the UI leg — the one with extraServices — pays for it.
+      - name: Run ${{ matrix.suite }} E2E
+        working-directory: e2e
+        env:
+          # The API suites talk to the backend port directly; the UI suite needs
+          # the nginx origin, which is what serves the frontend and proxies
+          # /api/v1 + /hubs the way production does.
+          E2E_BASE_URL: ${{ matrix.baseUrl || 'http://localhost:5000' }}
+          E2E_FAKE_URL: http://localhost:5200
+        run: |
+          npm ci
+          ${{ matrix.extraServices && 'npx playwright install --with-deps chromium' || '' }}
+          npm run ${{ matrix.script }}
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.e2e.yml logs --tail=200
+
+      # WP4 (T138-E2ENoArtifactUpload) — playwright.config.ts already produces
+      # an HTML report and traces on CI; without this step they were discarded
+      # when the leg ended and the only diagnosis left was 200 lines of compose
+      # log. These legs are advisory, so a red one falls quietly — keeping the
+      # report is what makes it worth looking at afterwards.
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.suite }}
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Teardown
+        if: always()
+        run: docker compose -f docker-compose.e2e.yml down -v

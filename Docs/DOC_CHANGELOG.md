@@ -292,6 +292,10 @@
 
 2026-08-25 (**`Doc12PreP2PStale`** — doküman v3.0 P2P akışına hizalandı. Bu dosya F7 boyunca hiç güncellenmemiş ve **kaldırılmış** kavramları normatif metin olarak taşımaya devam etmişti: `ITEM_ESCROWED` ×11, `TRADE_OFFER_SENT_TO_SELLER` ×9, `TRADE_OFFER_SENT_TO_BUYER` ×6, platform bot'ları ×13 — buna karşılık `SELLER_CONFIRMED`, `DELIVERY_EXPECTED`, `PAYMENT_WINDOW_OPEN` ve "mutabakat" **sıfır** kez. Diğer dokümanlarda aynı statüler yalnız *"v3.0'da kaldırıldı"* tarihsel notu olarak geçerken burada hâlâ **doğrulama kuralıydı**. Güncellenen bölümler: §1.2 kapsam · §3.5 entegrasyon kapsamı · §4.2–§4.6 VAL matrisleri · §7.1 kanıt örneği · §12.1 state geçiş matrisi · §12.2 özel durumlar · §13.1/§13.3/§13.4/§13.5 ek kontroller. Davranış değişikliği yok — protokol koda ve 02/03/06/07'ye hizalandı; state geçişleri `TransactionStateMachine`'den birebir okundu.)
 
+## CI_CD_SETUP.md
+
+2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
+
 ## DEPLOY_RUNBOOK.md
 
 2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)

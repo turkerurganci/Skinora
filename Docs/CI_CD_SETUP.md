@@ -1,6 +1,6 @@
 # Skinora — CI/CD Setup Kılavuzu
 
-**Son güncelleme:** 2026-04-07 (T11 ile oluşturuldu)
+**Son güncelleme:** 2026-12-12 — E2E ayrı workflow'a alındı (haftalık + istek üzerine).
 
 Bu doküman, T11 ile kurulan CI/CD pipeline'ının repo ayarlarında nasıl aktifleştirileceğini ve operasyonel bilgileri içerir. Workflow dosyaları kod tabanında olduğu için git ile yönetilir; ama **branch protection kuralları, secret'lar ve repo ayarları GitHub UI/API'den manuel** yapılmalıdır.
 
@@ -12,6 +12,9 @@ Bu doküman, T11 ile kurulan CI/CD pipeline'ının repo ayarlarında nasıl akti
 |---|---|---|
 | `.github/workflows/ci.yml` | 09 §21.4'teki 6 adımlı pipeline + Docker build doğrulaması | `pull_request` ve `push` (main, develop) |
 | `.github/workflows/docker-publish.yml` | 4 servis image'ini ghcr.io'ya push | `push` (main) + `workflow_dispatch` |
+| `.github/workflows/e2e.yml` | E2E takımları (12 bacak, uyarı amaçlı — CI Gate'e girmez) | `schedule` (pazartesi 03:00 UTC, main) + `workflow_dispatch` (`gh workflow run e2e.yml --ref <dal>`) |
+
+**Dakika bütçesi (2026-12-12, proje sahibi kararı):** Repo private yapıldı; GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunun ölçümünde (2026-11-12 → 12-12) E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si; tam takım ~135 dk). Bu yüzden E2E artık her PR'da koşmaz: haftada bir main'de ve istek üzerine koşar. Para, mutabakat ya da E2E düzeneğinin kendisini değiştiren PR'da merge'den önce `gh workflow run e2e.yml --ref <dal>` ile koşturulur. Tahmini aylık kullanım ~1.700–2.000 dk (PR CI ~1.100 + yayın ~65 + haftalık E2E ~585 + istek üzerine koşular).
 | `.github/pull_request_template.md` | PR şablonu (09 §21.3 kuralları) | PR açılınca otomatik |
 
 ### `ci.yml` job sırası
