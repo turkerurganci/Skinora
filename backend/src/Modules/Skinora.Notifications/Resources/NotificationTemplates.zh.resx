@@ -22,19 +22,19 @@
     <value>买家已接受交易</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} 已接受您的交易。</value>
+    <value>{BuyerName} 已接受您的 {ItemName} 交易。</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>卖家已就绪 — 等待付款</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>请向 {PaymentAddress} 发送 {Amount} USDT 以完成交易。</value>
+    <value>请向 {PaymentAddress} 发送 {Amount} USDT 以完成 {ItemName} 的交易。</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>已收到付款</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>已收到您交易的 {Amount} USDT。</value>
+    <value>已收到您 {ItemName} 交易的 {Amount} USDT。</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
     <value>款项已托管 — 请发送物品</value>
@@ -88,7 +88,7 @@
     <value>付款已退款</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
+    <value>{ItemName} 交易的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>争议已解决</value>
@@ -100,7 +100,7 @@
     <value>标记已解除</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>交易 {TransactionId} 的审核已结束（{Outcome}）。请打开交易查看当前状态。</value>
+    <value>{ItemName} 交易的审核已结束（{Outcome}）。请打开交易查看当前状态。</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>管理员：标记警报</value>
@@ -124,7 +124,7 @@
     <value>交易已临时冻结以待审核</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} 已被平台临时冻结以待审核：{Reason}。</value>
+    <value>{ItemName} 已被平台临时冻结以待审核。</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>审核已完成 — 交易已恢复</value>

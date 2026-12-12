@@ -13,8 +13,9 @@ export interface FlagHoldBannerProps {
  * 04 §7.3 — FLAGGED veya EMERGENCY_HOLD banner. holdInfo precedes flagInfo
  * because EMERGENCY_HOLD is the stronger overlay (06 §2.20).
  *
- * holdInfo.reason is intentionally not surfaced to end users — 04 §7.3 says
- * "hold sebebi gösterilmez (güvenlik)"; the flag's rule is not named either.
+ * The hold reason is not surfaced to end users — 04 §7.3 says
+ * "hold sebebi gösterilmez (güvenlik)", and since T172i (tur 2 S4-1) the API
+ * no longer sends it (03 §8.8); the flag's rule is not named either.
  *
  * T172i (Orta 21, 22): the server's `message` is a fixed Turkish sentence that
  * repeated the title, so the banner now says in the viewer's language what is

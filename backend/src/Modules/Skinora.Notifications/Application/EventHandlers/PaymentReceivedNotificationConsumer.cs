@@ -43,12 +43,12 @@ public sealed class PaymentReceivedNotificationConsumer
         PaymentReceivedEvent domainEvent,
         CancellationToken cancellationToken)
     {
-        var sellerId = await _dbContext.Set<Transaction>()
+        var data = await _dbContext.Set<Transaction>()
             .Where(t => t.Id == domainEvent.TransactionId)
-            .Select(t => t.SellerId)
+            .Select(t => new { t.SellerId, t.ItemName })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (sellerId == Guid.Empty)
+        if (data is null || data.SellerId == Guid.Empty)
         {
             return [];
         }
@@ -57,12 +57,14 @@ public sealed class PaymentReceivedNotificationConsumer
         [
             new NotificationRequest
             {
-                UserId = sellerId,
+                UserId = data.SellerId,
                 Type = NotificationType.PAYMENT_RECEIVED,
                 TransactionId = domainEvent.TransactionId,
                 Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["Amount"] = MoneyFormat.Display(domainEvent.Amount),
+                    // T172i (doğrulama tur 2 S4-2) — the body names the item.
+                    ["ItemName"] = data.ItemName,
                 },
             },
         ];

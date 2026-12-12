@@ -125,7 +125,6 @@ describe("FlagHoldBanner (Orta 21, 22)", () => {
       <FlagHoldBanner
         holdInfo={{
           previousStatus: "PAYMENT_RECEIVED",
-          reason: "sanctions",
           frozenAt: "2026-12-11T10:00:00Z",
           message: "İşleminiz güvenlik incelemesi nedeniyle donduruldu.",
         }}
@@ -134,7 +133,6 @@ describe("FlagHoldBanner (Orta 21, 22)", () => {
     const banner = screen.getByTestId("hold-banner");
     expect(banner).toHaveTextContent(/no payment or refund is made/);
     expect(banner).toHaveTextContent(/no fixed duration/);
-    expect(banner).not.toHaveTextContent("sanctions");
     expect(banner).not.toHaveTextContent("güvenlik");
     expect(screen.getByTestId("hold-support-link")).toHaveAttribute("href", "/en/support");
   });

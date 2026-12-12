@@ -183,9 +183,13 @@ public sealed record CancelInfoDto(
 public sealed record FlagInfoDto(string FlagType, string Message);
 
 /// <summary>Emergency hold block (07 §7.5 holdInfo).</summary>
+/// <remarks>
+/// T172i (doğrulama tur 2 S4-1) — carries no <c>reason</c>: the admin's hold
+/// reason is not told to the parties (03 §8.8, 04 §7.3 "hold sebebi
+/// gösterilmez"). It stays on the admin surface (AD18 <c>emergencyHoldReason</c>).
+/// </remarks>
 public sealed record HoldInfoDto(
     string PreviousStatus,
-    string Reason,
     DateTime FrozenAt,
     string Message);
 

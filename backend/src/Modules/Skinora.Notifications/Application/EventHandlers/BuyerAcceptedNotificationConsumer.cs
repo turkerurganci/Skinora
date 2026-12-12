@@ -61,6 +61,9 @@ public sealed class BuyerAcceptedNotificationConsumer
                 Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["BuyerName"] = string.IsNullOrWhiteSpace(buyerName) ? UnknownBuyerName : buyerName,
+                    // T172i (doğrulama tur 2 S4-2) — the body names the item so
+                    // a seller with several open transactions can tell rows apart.
+                    ["ItemName"] = domainEvent.ItemName,
                 },
             },
         ];

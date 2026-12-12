@@ -25,18 +25,19 @@ Görev iki ayakta yapıldı: **para ve güvenlik ayağı** (K1, K2, Orta 16; dal
 - `origin/main...HEAD`: 232 dosya, +11818 / −2856 (`git diff origin/main...HEAD --stat`).
 - Backend: `Skinora.Transactions` (`TransactionCreationService`, `TransactionAcceptanceService`, `PaymentEventProjector`, `TransactionDetailService/Dto`, `TransactionListService/Dtos`, `TransactionErrorCodes`), `Skinora.Users` (`WalletAddressService`), `Skinora.Notifications` (`NotificationInboxService`, `NotificationListItemDto`: `detail`), `Skinora.Admin` (`AdminUserService`: `SetAt`), `TransactionsController`; ilgili testler.
 - Frontend: tasarım sistemi, ortak bileşenler, admin dışı bütün sayfalar, i18n (4 dil), yeni `lib/utils/tradeUrl.ts`; `e2e/tour/` tur betikleri.
-- Belgeler: 04 UI Specs (§11 tasarım dili, §11.8, §7.3 satırı), 07 v4.31, 06 v6.45, `DEFERRED_BACKLOG.md`, bu rapor, `UI_TOUR_2026-12-11.md`.
+- Belgeler: 04 UI Specs (§11 tasarım dili, §11.8, §7.3 satırı), 07 v4.33 (para ayağı v4.31, tasarım ayağı v4.32, doğrulama tur 2 v4.33), 06 v6.45, `DEFERRED_BACKLOG.md`, bu rapor, `UI_TOUR_2026-12-11.md`.
+- Doğrulama tur 2 düzeltmeleri: `Skinora.Notifications` (bildirim şablonları 4 dil, `EmergencyHoldApplied`/`BuyerAccepted`/`PaymentReceived`/`HappyPathMilestone`/`PaymentRefunded`/`FlagResolved` tüketicileri, yeni `TransactionItemNameLookup`), `Skinora.Realtime` (`EmergencyHoldAppliedRealtimeConsumer`), `Skinora.Transactions` (`PaymentEventProjector.RefundStatusOf`, `HoldInfoDto`), ön yüz `TransactionDetailHoldInfo`; ilgili testler.
 
 ## Kabul Kriterleri Kontrolü
 
 | # | Kriter | Sonuç | Kanıt |
 |---|---|---|---|
 | 1 | Tasarım sistemi: belirteçler, koyu varsayılan + açık tema (başlık ve Ayarlar; tercih saklı, yanıp sönme yok), camgöbeği vurgu, 4 aile rozet, marka yazı tipi, `tabular-nums`, ikon kütüphanesi (emoji yok), logo/favicon/sekme başlıkları, kontrast AA | ✓ | `b6c5952d`, `9389b8d0` (Ayarlar tema bölümü), `382eb3f5` (ikonlar). Tema: `<html data-theme>` + `sk_theme` çerezi sunucuda okunur (satır içi betik yok). Kontrast: `frontend/scripts/contrast-check.mjs`, iki temada bütün çiftler ≥ 4,83:1 (açık tema düğme/bağlantı #0F766E, beyaz üstü 5,47:1). Yanıp sönmenin tarayıcıda ayrıca ölçüldüğü notlarda yok — mekanizma ilk boyamada doğru tema verecek biçimde kurulu |
-| 2 | Ortak bileşenler: düğme, kart, rozet, modal (ortalı, bütün `<dialog>`'lar), bildirim balonu, iskelet (3 sn sonra metin), boş hâl, hata hâli (dönüş yolu; 500/çevrimdışı/401/429/bulunamadı/erişim yok ayrı metin), eşya görseli (nadirlik ışığı, siluet), `prefers-reduced-motion` | ✓ (kısmen belirsiz) | `b6c5952d`, `382eb3f5` (modal), `2225131e` (`ItemCard` → `ItemImage`), `382eb3f5` (`SlowLoadingHint`). Görüntü: `shots/s8` (modallar). `prefers-reduced-motion` desteğinin ve hata hâli 6 ayrı metninin ayrı ayrı ölçüldüğü notlarda yok → doğrulamada bakılacak |
+| 2 | Ortak bileşenler: düğme, kart, rozet, modal (ortalı, bütün `<dialog>`'lar), bildirim balonu, iskelet (3 sn sonra metin), boş hâl, hata hâli (dönüş yolu; 500/çevrimdışı/401/429/bulunamadı/erişim yok ayrı metin), eşya görseli (nadirlik ışığı, siluet), `prefers-reduced-motion` | ✓ | Tur 1'de ✗ idi (S3-2: sayfalar hatayı `ErrorState`'e geçirmiyordu, tür metinleri hiç çıkmıyordu). `7b383736` ile kapandı: bütün `ErrorState` sayfaları hatayı `error` ile verir, 401/403/404/429/5xx/çevrimdışı ayrı metin, 429'da geri sayımlı yeniden deneme. **Tur 2 bağımsız ölçüm:** ✓ — 429'da 6 sn'de 2 istek (fırtına yok), bozma F12 (429 → genel metin) ve F13 (detay sayfası hatayı vermiyor) yakalandı; `<dialog>` ortalaması `globals.css`; görseli olmayan eşyada silah silueti bütün görüntülerde. Diğer bileşenler: `b6c5952d`, `382eb3f5` (modal), `2225131e` (`ItemImage`), `382eb3f5` (`SlowLoadingHint`) |
 | 3 | Admin dışı her sayfa yeni dille, kullanıcı gözüyle; 1440 + 390, iki tema; 4 dilde taşma/çevrilmemiş metin yok; admin bozulmaz (iki temada duman turu) | ✓ (kısmen belirsiz) | Görüntüler: `shots/after1…`, `s3b`, `s5`, `s6`, `s7`, `s8`, `s10lang` (TR, 1440 + 390, iki tema). Admin duman: `shots/s9admin`, `s9admin2` (admin üst çubuğu koyu temada açık kalıyordu → düzeltildi, `140b9434`). i18n: `npm run i18n:check` 4 dil 1991 anahtar eşit (2026-12-12 ölçüldü). EN/ES/ZH ekranlarında taşma taramasının kapsamı notlarda yazılı değil (ES yalnız hitap ölçüldü, ZH'ye dokunulmadı) → doğrulamada bakılacak |
-| 4 | Tur bulguları: 3 Kritik, 27 Orta, 18 Düşük kapanır ya da gerekçesiyle backlog'a yazılır; K1/K2/K3, Orta 8, Orta 16; 4 backlog satırı; Next "SecurityFatalError" | ✓ | Aşağıdaki "Bulgu durumu" tablosu. 4 backlog satırı ✅ (`ConfirmDialogsOpenTopLeft`, `AcceptFormTradeUrlEmpty`, `MultiTabSessionRevoked`, `TelegramLinkInstructionMismatch`); Next 16.4.2 → 16.5.1, `npm audit --omit=dev` 0, derleme çıktısında mesaj görünmüyor (2026-12-12 derlemesi) |
+| 4 | Tur bulguları: 3 Kritik, 27 Orta, 18 Düşük kapanır ya da gerekçesiyle backlog'a yazılır; K1/K2/K3, Orta 8, Orta 16; 4 backlog satırı; Next "SecurityFatalError" | ✓ | Tur 1'de ✗ idi: K1 oluşturma kapısı ASCII olmayan rakamla aşılıyordu (S3-1, tam genişlik → 201 `SellerId = BuyerId`) ve yanlış token olayı USDT gibi yazılıyordu (S1-1). İkisi `4c46856a` (birleşme `c6516b8e`) ile kapandı: `IsSteamId64` yalnız ASCII + ikinci katman `buyerId == seller.Id`, takas bağlantısı ayrıştırıcısı yalnız ASCII; olayda `token`/`tokenContract`. **Tur 2 bağımsız ölçüm:** ✓ — tam genişlik, Arapça-Hint, Devanagari, sıfır genişlikli boşluk, baştaki sıfır, 32 bit ID hepsi 400; satıcının kendi ID'si 422; kabulde iki yöntemde 403 `NOT_A_PARTY`; K2 olayları gerçek defterden, USDC doğru; Orta 16 ✓; Orta 1–27 tek tek tarandı. Tur 2'de kalan küçük parça (Orta 7 — üç bildirim gövdesinde eşya adı yok, S4-2) bu turda kapandı (aşağıda "Doğrulama turları"). 4 backlog satırı ✅ (`ConfirmDialogsOpenTopLeft`, `AcceptFormTradeUrlEmpty`, `MultiTabSessionRevoked`, `TelegramLinkInstructionMismatch`); Next 16.5.1, derlemede SecurityFatalError yok (tur 2 ölçümü) |
 | 5 | Testler: mantık düzeltmelerine birim/bileşen testi (kritik satırlar bozulup yakalanır); e2e süitleri yeşil; tur betikleri `e2e/tour/`, önce/sonra görüntüleri; bağımsız değerlendirmede her ana ekran ≥ 8/10, açık Kritik/Orta görsel bulgu yok; son söz sahibin | ~ | Birim/bileşen: aşağıdaki "Test Sonuçları" (frontend 559/559 bu kapanışta ölçüldü); bozma: para ayağı 11 satır (`T172i_PARA_NOTLARI.md`), ön yüzde kasıtlı kırma (sekmeler arası kilit 3 test, kabul formu, sayfalayıcı vb. — `T172i_TASARIM_NOTLARI.md`). **e2e süitleri koşulmadı** (para ayağı: Docker yok; tasarım ayağında e2e koşusu notlarda yok). Tur betikleri `e2e/tour/` altında (`snap.tour.ts`, `env/`). Önce/sonra görüntüleri var. 8/10 bağımsız değerlendirme: **bekliyor**; kendi bakışım aşağıdaki tabloda, son söz proje sahibinin |
-| 6 | Belgeler: 04 tasarım dili + değişen ekran tarifleri; 07'de K1 hata kodu ve `paymentEvents` doluluğu | ✓ | 04 §11 (tasarım dili), §11.8 (işlem detayı yerleşimi, v4.19), §7.3 satırı (Orta 19); 07 v4.31 (§7.1, §7.2, §7.5, §7.6, §8.1, §5.1/§5.3); 06 v6.45 (§3.1a) |
+| 6 | Belgeler: 04 tasarım dili + değişen ekran tarifleri; 07'de K1 hata kodu ve `paymentEvents` doluluğu | ✓ | 04 §11 (tasarım dili), §11.8 (işlem detayı yerleşimi), §7.3 satırı (Orta 19); 07 v4.33 (§7.1, §7.2, §7.5, §7.6, §8.1, §5.1/§5.3, §11.1); 06 v6.45 (§3.1a) |
 | 7 | Deneme yayınına kurulum: T172g kriter (10) ölçümünden sonra (2026-12-13T12:00Z sonrası), sahip onayıyla | ⏳ bekliyor | Kurulum 2026-12-13T12:00Z sonrası, sahip onayıyla yapılacak; bu görevde yapılmadı |
 
 ### Bulgu durumu (kriter 4)
@@ -54,7 +55,7 @@ Etiketler: **kapandı** (commit) / **backlog** (satır adı) / **bırakıldı** 
 | Orta 4 429 | kısmen — 4xx (408/429 hariç) yeniden denenmez, hata kartı beklemeden çıkar (`382eb3f5`); 429 için ayrı metin ve otomatik yeniden denemenin yapıldığı ve sayfa başı istek sınırının gözden geçirildiği notlarda **kaynakta yok** |
 | Orta 5 hata ekranları | kısmen — `b6c5952d` (notlarda "kısmen" yazılı); işlem sayfası hata kartı ve dönüş düğmeleri için kalan işin kaydı **kaynakta yok** |
 | Orta 6 `<dialog>` sol üst | kapandı — `382eb3f5` (backlog `ConfirmDialogsOpenTopLeft` ✅; görüntü `shots/s8`) |
-| Orta 7 bildirim dili/içeriği | kapandı (arayüz) — `2225131e` (`AuthInitializer` dili eşitler, bildirimde `detail`); backend iptal/bildirim metinlerinin yalnız Türkçe olması → backlog `BackendTextsTurkishOnly` |
+| Orta 7 bildirim dili/içeriği | kapandı — `2225131e` (`AuthInitializer` dili eşitler, bildirimde `detail`); eşya adı: `TRANSACTION_FLAGGED` tur 1 (`7b383736`), `PAYMENT_WINDOW_OPEN` / `BUYER_ACCEPTED` / `PAYMENT_RECEIVED` / `PAYMENT_REFUNDED` / `FLAG_RESOLVED` tur 2 düzeltmesi; saklanan TR iptal sebebi → backlog `BackendTextsTurkishOnly` |
 | Orta 8 oranlar ×100 | kapandı — `9389b8d0` (+ test) |
 | Orta 9 "1 işlem / %0" | kapandı — `2225131e` (3 işlemden azsa oran "—" + açıklama). Sayı çelişkisi (panel/profil) ölçüldü: kök neden tur verisi, ön yüz değil (`66fab2e7` notu); backend `SuccessfulTransactionRate` = 0 gözlemi için aşağıdaki Notlar |
 | Orta 10 hesap yaşı boş / yıldız | kapandı — `576471d2` (taraflar; "Yeni kullanıcı"), profilde `2225131e` |
@@ -117,7 +118,38 @@ Not: bulgu → commit eşlemesi `T172i_TASARIM_NOTLARI.md`'deki adım/commit gru
 | İptal ve teslim alma pencereleri (`shots/s8`) | 4 | 8 |
 | Admin duman testi (`shots/s9admin2`) | koyu temada açık üst çubuk | geçti |
 
-Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıdaki "sonra" puanları yapımcının kendi puanlarıdır, bağımsız değerlendirme beklenir.
+Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıdaki "sonra" puanları yapımcının kendi puanlarıdır.
+
+#### Bağımsız doğrulayıcının puanları (tur 2, HEAD `c6516b8e`) — yapımcı puanının yanında
+
+Kaynak: `f9-handoff\T172i_VALIDATION-2.md` "Ekran puan tablosu" (TR, üretim derlemesi, doğrulayıcının kendi görüntüleri `ui-tour-2026-12-11\shots\val2\shots\`). Yapımcı sütunu yukarıdaki tablodan ve tur 1 düzeltme notundan (`T172i_TASARIM_NOTLARI.md`); ayrı puanlanmamış ekranda "—".
+
+| Ekran | Yapımcı | Bağımsız (tur 2) |
+|---|---|---|
+| Açılış | 8 | 8,5 |
+| Giriş | 8 | 8,5 |
+| Panel (satıcı / alıcı) | 8 | 8 / 8 |
+| İşlem oluşturuldu (satıcı, SteamID) | 8 | 8 |
+| Kabul formu | — | 8 |
+| Ödeme TRON / Ethereum | 8 | 8,5 / 8,5 |
+| Eksik ödeme (alıcı / satıcı) | — | 8,5 / 8 |
+| Yanlış token | — | 8,5 |
+| Ödendi (alıcı) | 8 | 8,5 |
+| Teslim edildi (alıcı) | 8 | 8,5 |
+| Koruma süresi (satıcı) | — | 8 |
+| Teslim zaman aşımı | 8 | 8 |
+| Donduruldu | 8 | 8,5 (metin çelişkisi S4-1 — bu turda kapandı) |
+| Bayraklı | 8 | 8 |
+| Davet (girişli / anonim) | 8 | 8 / 8 |
+| Sihirbaz | 8,5 | 8,5 |
+| Profil | 8 | 8 |
+| Ayarlar | 8 | 8 |
+| Bildirimler | 8 | **7,5** (S4-2 — üç gövdede eşya adı yok; bu turda kapandı, yeni görüntü alınmadı: tur yığını Docker/Redis ister, bu turda Docker yasak) |
+| Destek | 8 | 8 |
+| 404 | 8 | 8,5 |
+| Admin (duman turu) | geçti | bozulma yok |
+
+Bağımsız ölçümde 26 ana ekranın 25'i ≥ 8; tek altı bildirimler (7,5).
 
 ## Test Sonuçları
 
@@ -132,14 +164,51 @@ Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıda
 | `npm run build` (frontend) | belirsiz | Tasarım ayağı üretim derlemesiyle görüntü aldı (`next build` + `next start`); bu kapanışta ayrıca koşulmadı |
 | e2e süitleri | koşulmadı | Docker belleği ve yığın nedeniyle; e2e'de eski metinlere eşleşme olmadığı grep'le bakıldı (adım 6 notu) |
 | Dal CI | yöneticide | Yapım/kapanış ajanı dal CI'ını izlemez |
+| Doğrulama tur 2 düzeltmeleri (LocalDB) | ✓ | Release derleme 0 hata, `dotnet format` temiz; Notifications 287/287, Realtime 44/44, Transactions birim 1234/1234 + ilgili entegrasyon 158/158, API (işlem/bildirim/hold/flag/iade süzgeçleri) 248/248 + 158/158, Fraud 101/101, Admin 22/22; ön yüz lint temiz, Prettier temiz, i18n 2002 × 4, vitest 574/574. Bozma 14 satır, hepsi yakalandı (`T172i_PARA_NOTLARI.md` "Doğrulama tur 2 düzeltmeleri") |
 
 ## Doğrulama
 
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | bekliyor (yönetici başlatır; `[dogrulama]` opus/high) |
-| Bulgu sayısı | — |
-| Düzeltme gerekli mi | — |
+| Doğrulama durumu | tur 1 FAIL, tur 2 FAIL (yalnız dal CI'ı, S2-1); tur 2 düzeltmeleri bu dalda — tur 3 bekliyor (yönetici başlatır) |
+| Bulgu sayısı | tur 1: 3 × S3, 1 × S1, 8 × S4; tur 2: 1 × S2, 7 × S4 |
+| Düzeltme gerekli mi | yapıldı (aşağıda) |
+
+## Doğrulama turları
+
+### Tur 1 — ✗ FAIL (HEAD `48b34c7f`; rapor `f9-handoff\T172i_VALIDATION.md`)
+
+Para düzeltmeleri `4c46856a` (dal `task/T172i-para2`, birleşme `c6516b8e`; ayrıntı `T172i_PARA_NOTLARI.md` "Doğrulama tur 1 düzeltmeleri"), ön yüz düzeltmeleri `7b383736` + `9a1c0a58` (`T172i_TASARIM_NOTLARI.md` "Doğrulama tur 1 düzeltmeleri").
+
+| # | Bulgu | Kapanış |
+|---|---|---|
+| S3-1 ⚠ | K1 oluşturma kapısı tam genişlik / Arapça-Hint rakamla aşılıyor (201, `SellerId = BuyerId`) | `4c46856a` — `IsSteamId64` yalnız ASCII; ikinci katman `buyerId == seller.Id`; `TradeUrlParser` partner/token yalnız ASCII. Tur 2'de kapandı |
+| S3-2 | Hata metinleri türe göre ayrılmıyor (Orta 4/5 kısmen) | `7b383736` — bütün `ErrorState` sayfaları hatayı verir; 429/çevrimdışı/sunucu ayrı. Tur 2'de kapandı |
+| S3-3 | QR, kopyalanan tutar, "fazla iade edilemedi" dalı testsiz | `4c46856a` (`PaymentInfoBlock.test.tsx`, projektör B5 testi). Tur 2'de kapandı |
+| S1-1 | Yanlış token olayı USDT gibi yazılıyor | `4c46856a` — olayda `token`/`tokenContract`, ön yüz olayın token'ıyla yazar. Tur 2'de kapandı |
+| S4-1 | Satıcı iade ayrıntısını görüyor | `4c46856a` — 07 §7.5 görünürlük kararı yazıldı (bilinçli), kod değişmedi |
+| S4-2 | İki ağda aynı anda ilk adres yarışı | backlog `FirstAddressTwoNetworkRace` ⚪ |
+| S4-3 | Kontrast betiği `*-soft` zeminleri ölçmüyor | `7b383736` — 188 çift, AA altında 0 |
+| S4-4 | 04 hitabı, rapor 07 sürümü, backlog ifadesi | `7b383736` (04 "siz", backlog); rapor sürümü tur 2'de kaldı → bu turda |
+| S4-5 | Bildirim GUID, davet sayfası, başlık bağlantısı | `7b383736` (`TRANSACTION_FLAGGED` eşya adı, davet başlığı, 04 §11.7) |
+| S4-6 | 7 ekran 8'in altında | `7b383736`, `9a1c0a58` (bildirim sayısı, davet toplamı, sihirbaz grupları) |
+| S4-7 | Yenileme kilidinde çift döndürme | `7b383736` |
+| S4-8 | TR yüzde biçimi | `7b383736` |
+
+### Tur 2 — ✗ FAIL (HEAD `c6516b8e`; rapor `f9-handoff\T172i_VALIDATION-2.md`)
+
+Ürün tarafı temiz; FAIL'in tek sebebi dal CI'ı (S2-1). Bu turun düzeltmeleri bu commit'te (bozma tablosu `T172i_PARA_NOTLARI.md` "Doğrulama tur 2 düzeltmeleri").
+
+| # | Bulgu | Kapanış |
+|---|---|---|
+| S2-1 | Dal CI'ı kırmızı: Prettier 3 dosyada | `92fd6138` (yönetici; `prettier --write`) |
+| S4-1 | Donmuş işlemde sayfa "sebep paylaşılmaz" derken bildirim admin'in sebebini yazıyor (+ çift nokta) | Karar: 03 §8.8 geçerli, sebep taraflara söylenmez. `EMERGENCY_HOLD_APPLIED` gövdesinden `{Reason}` çıktı (4 dil, cümle tek noktayla biter); tüketici `Reason` parametresini vermez. Ölçülen başka kanallar da kapatıldı: işlem detayı `holdInfo.reason` (taraflara dönüyordu; ön yüz göstermiyordu ama yanıtta vardı) kaldırıldı; SignalR `EmergencyHoldApplied.message` (işlemin grubuna, yani taraflara gidiyordu) artık sabit cümle. E-posta, Telegram ve gelen kutusu `detail` saklanan gövdeyi kullanır — şablonla birlikte kapandı. Admin sebebi AD18 `emergencyHoldReason`'da görmeye devam eder. 07 v4.33 |
+| S4-2 | Bildirimler 7,5: `PAYMENT_WINDOW_OPEN`, `BUYER_ACCEPTED`, `PAYMENT_RECEIVED` gövdesinde eşya adı yok | Üç şablona `{ItemName}` (4 dil, TR "siz"); tüketiciler parametreyi verir (`BuyerAccepted` olaydan, diğerleri işlem satırından). `PAYMENT_REFUNDED` ve `FLAG_RESOLVED` de GUID yerine eşya adı yazıyor (`TransactionItemNameLookup`; satır yoksa kimlik yedek); `BackendTextsTurkishOnly` satırı güncellendi (kalan: saklanan TR iptal sebebi, `{Outcome}` ham değer) |
+| S4-3 | `refundStatus` `DETECTED` ham değeri dönüyor | `PaymentEventProjector.RefundStatusOf`: `DETECTED` → `PENDING`; 07 §7.5 listesi (`PENDING`, `CONFIRMED`, `FAILED`) doğru kalır, satıra not |
+| S4-4 | Rapor 07'yi v4.31 diye anıyor | 07 artık v4.33 (bu tur); rapordaki üç atıf düzeltildi |
+| S4-5 | K1 metin kontrolü tek başına bozulunca test kırılmıyor (B3) | Yeni test: alıcı araması boş dönerken (yüklenen satıcı varlığı veritabanında satırı olmayan bir ID tutuyor) metin kontrolü yine `SELF_TRADE_NOT_ALLOWED` verir; metin satırı bozulunca bu test düşüyor |
+| S4-6 | Yerel tam Transactions entegrasyon koşusunda 16 test 1 ms'de düştü | Kod değişikliği yok; yönetici CI "4. Integration test" sonucunu okur |
+| S4-7 | Evren/instance bitleri farklı SteamID64 K1'i geçiyor (not) | Değişiklik yok (doğrulayıcı önerisi "yok"; kabulde `NOT_A_PARTY`, para/itibar etkisi yok) |
 
 ## Gerçek Uç
 
@@ -153,12 +222,12 @@ Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıda
 
 ## Commit & PR
 - Dal: `task/T172i-arayuz` (para dalı `task/T172i-para` `6531fc58` ile birleşik)
-- Kod/belge son commit: `66fab2e7` — T172i adım 6: arayüz dili
+- Kod/belge: yapım son commit `66fab2e7` (adım 6); doğrulama tur 1 düzeltmeleri `7b383736`, `9a1c0a58`, `4c46856a` (birleşme `c6516b8e`); tur 2 `92fd6138` (prettier) ve bu raporu içeren commit (S4-1…S4-5)
 - PR: #398
 - CI: yöneticide
 
 ## Known Limitations / Follow-up
-- **BackendTextsTurkishOnly** (backlog ⚪, yeni): backend iptal/bildirim metinleri yalnız Türkçe şablon; TR iptal sebebi EN bildirim gövdesinin içine Türkçe gömülü geliyor.
+- **BackendTextsTurkishOnly** (backlog ⚪, yeni): bildirim şablonları 4 dilde; işlemde saklanan TR iptal sebebi EN/ES/ZH gövdesinin içine Türkçe gömülü geliyor, `FLAG_RESOLVED` `{Outcome}` ham `APPROVED`/`REJECTED`. Ham işlem kimliği parçası tur 2'de kapandı.
 - **TosModalOver403Card** (backlog ⚪, yeni): şart penceresinin arkasında 403 kartı (Düşük 8).
 - Hukuk sayfalarında `[şirket bilgisi eklenecek]` yer tutucuları ve "taslak" etiketi — şirket kararı (T168/T173 ön koşulu).
 - 04 UI Specs §7.3 S07 banner metinleri zaman çizelgesine göre yazılmadı (para ayağı notu; ekran tasarımı tasarım ayağında yeniden yapıldı, S07 metin satırlarının güncel olduğu doğrulanmadı).
@@ -171,5 +240,5 @@ Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıda
 - **Dış varsayımlar:** Yeni paket sürümleri ve lisansları yukarıda (Altyapı). Steam/zincir/Telegram/Resend'e bu görevde istek atılmadı. Tur ortamı gerçek backend (Production ortamı) + LocalDB + sahte sidecar (Steam/TRON/Ethereum); gerçek ürün görselleri ve gerçek Steam OpenID gezilemedi (tur raporu §1.5).
 - **Tur ortamı notu:** bir Shopfolio süreci 127.0.0.1:5611'i tuttuğu için tur backend'i 127.0.0.2:5611'e yönlendirildi (`TOUR_STEAM_SIDECAR_URL`); Shopfolio'ya dokunulmadı.
 - **Para dalı birleştirme:** `6531fc58`'de çakışma yalnız i18n'de, iki taraf da korundu.
-- **Sürüm kayıt zinciri:** para ayağının belge sürümleri 07 v4.31 ve 06 v6.45; tasarım ayağı 04 v4.19 (§11.8). Başlık satırı ve DOC_CHANGELOG girdileri ayaklarda yazıldı; kapanışta ayrıca değiştirilmedi.
+- **Sürüm kayıt zinciri:** 07 para ayağında v4.31, tasarım ayağında v4.32, doğrulama tur 2 düzeltmelerinde v4.33; 06 v6.45 (para ayağı); 04 tasarım ayağında v4.19 (§11.8), tur 1 düzeltmesinde v4.20. Başlık satırı ve DOC_CHANGELOG girdileri her adımda yazıldı.
 - **Yönetici düzeni:** rapor, status, memory ve PR kapanış ajanında; dal CI'ı ve doğrulama yöneticide.

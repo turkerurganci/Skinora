@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.32** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3); doğrulama tur 1: §7.5 `token` / `tokenContract` ve olay listesinin görünürlük kararı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.33** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3); doğrulama tur 1: §7.5 `token` / `tokenContract` ve olay listesinin görünürlük kararı; doğrulama tur 2: §7.5 `holdInfo` sebep taşımaz, `refundStatus` yalnız üç değer (`DETECTED` → `PENDING`), §11.1 `EmergencyHoldApplied.message` sabit cümle. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1299,7 +1299,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | `cancelInfo` | İşlem iptal damgası taşıyorsa (`cancelledAt` + `cancelledBy` dolu) — dört `CANCELLED_*` statüsü ve `REFUNDED` bu kapsamdadır |
 | `flagInfo` | FLAGGED state'te |
 | `dispute` | **(WP6b)** İşlemin **en yeni** dispute'u; hiç yoksa `null`. Yalnız işlem taraflarına döner — dispute iki taraf ve admin arasında özeldir, public görünümde sorgulanmaz bile. 02 §10.2 tür başına tek dispute'a izin verdiği için bir işlem birden çok taşıyabilir; blok tarafın **üzerinde işlem yaptığı** olanı anlatır. `canSubmitTxHash` / `canEscalate` uçların fiilen uyguladığı guard'lardan **türetilir** (submit-txhash: PAYMENT türü + `OPEN`; escalate: `ESCALATED`/`CLOSED`/iki admin çözüm statüsü dışında), auto-checker yeniden koşturulmaz — checker bir POST'un yaptığı iştir ve cevabı o ana aittir, her sayfa yüklemesine değil |
-| `holdInfo` | `IsOnHold = true` iken (yanıtta `status: "EMERGENCY_HOLD"` projeksiyonu ile birlikte) — hold bir statü değil, aktif statünün üzerine binen overlay'dir (05 §4.5). `previousStatus` alanı alttaki gerçek statüyü taşır |
+| `holdInfo` | `IsOnHold = true` iken (yanıtta `status: "EMERGENCY_HOLD"` projeksiyonu ile birlikte) — hold bir statü değil, aktif statünün üzerine binen overlay'dir (05 §4.5). `previousStatus` alanı alttaki gerçek statüyü taşır. *(T172i doğrulama tur 2)* Admin'in yazdığı hold sebebi bu blokta **dönmez** — sebep taraflara söylenmez (03 §8.8, 04 §7.3); yalnız admin işlem detayında (`emergencyHoldReason`, AD18) görünür |
 | `inviteInfo` | CREATED, satıcı, alıcı kayıtlı değilse |
 | `paymentEvents` | SELLER_CONFIRMED'dan itibaren — ödeme edge case olayları (eksik/fazla/yanlış tutar, gecikmeli ödeme). CREATED, ACCEPTED ve FLAGGED statülerinde alan hiç dönmez |
 | `deliveredBuyerAssetId` | ITEM_DELIVERED'dan itibaren — teslimat doğrulaması sırasında yazılır (06 §8.4); alıcının envanterinde tespit edilen asset ID. Public view'de `null` |
@@ -1340,7 +1340,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | `expectedAmount` | İşlemin beklenen tutarı (`PaymentAddress.ExpectedAmount`) |
 | `refundAmount` | Alıcıya giden net iade |
 | `refundFee` | İadeden düşülen ağ ücreti (T159a); brüt = `refundAmount + refundFee` |
-| `refundStatus` | `PENDING`, `CONFIRMED`, `FAILED`; iade satırı yoksa alan yok |
+| `refundStatus` | `PENDING`, `CONFIRMED`, `FAILED`; iade satırı yoksa alan yok. *(T172i doğrulama tur 2)* Defterdeki `DETECTED` (iade zincirde görüldü, henüz onaysız) `PENDING` olarak döner — para henüz varmadı; iç değer dışarı çıkmaz |
 | `refundTxHash`, `refundedAt` | İade yayınlandıysa tx; `refundedAt` yalnız `CONFIRMED`'da |
 | `occurredAt` | Gelen satırın onay anı (eşleşmeyen iadede iade satırının yazıldığı an) |
 | `token` | *(T172i doğrulama tur 1)* Olaydaki paranın token'ı (`USDT`, `USDC`): `receivedAmount`, `refundAmount` ve `refundFee` bu birimdedir; `expectedAmount` her zaman işlemin kendi stablecoin'indedir. `WRONG_TOKEN`'da gelen (ve aynı token'la iade edilen) token, defter satırının `ActualTokenAddress` kontratından ağın izinli listesiyle çözülür (06 §3.8: satırın `Token` sütunu beklenen token'ı tutar); diğer türlerde işlemin token'ı. Kontrat izinli listede değilse alan dönmez — ekran tutarı birimsiz yazar ve "desteklenmeyen token" der, işlemin token'ını yazmaz |
@@ -1408,7 +1408,6 @@ Olay yoksa boş array `[]` döner.
 ```json
 {
   "previousStatus": "PAYMENT_RECEIVED",
-  "reason": "Sanctions eşleşmesi tespit edildi",
   "frozenAt": "2026-03-20T10:00:00Z",
   "message": "İşleminiz güvenlik incelemesi nedeniyle donduruldu. Süreç admin tarafından yönetilmektedir."
 }
@@ -2972,7 +2971,7 @@ Frontend sayfa yüklemesinde P2'yi çağırır. Anlık değişiklikler RT2 ile p
 | `PaymentConfirmed` | `{ transactionId, amount, txHash, confirmations }` | 20 blok onay |
 | `DisputeUpdate` | `{ transactionId, disputeId, status, autoCheckResult }` | Dispute durumu değişimi |
 | `FlagResolved` | `{ transactionId, reviewStatus }` | Admin flag kararı |
-| `EmergencyHoldApplied` | `{ transactionId, message }` | İşlem EMERGENCY_HOLD'a alındı |
+| `EmergencyHoldApplied` | `{ transactionId, message }` | İşlem EMERGENCY_HOLD'a alındı. *(T172i doğrulama tur 2)* `message` sabit cümledir, admin'in hold sebebini taşımaz (yayın işlemin grubuna, yani taraflara gider; 03 §8.8) |
 | `EmergencyHoldReleased` | `{ transactionId, action, resumedStatus }` | EMERGENCY_HOLD kaldırıldı (RESUME/CANCEL) |
 
 ### 11.2 RT2 — `/hubs/notifications`

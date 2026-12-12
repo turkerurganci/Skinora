@@ -256,11 +256,25 @@ public static class PaymentEventProjector
             IncomingTxHash: incoming?.TxHash,
             RefundAmount: refund is null ? null : MoneyFormat.Display(refund.Amount),
             RefundFee: refund?.GasFee is { } fee ? MoneyFormat.Display(fee) : null,
-            RefundStatus: refund?.Status.ToString(),
+            RefundStatus: refund is null ? null : RefundStatusOf(refund.Status),
             RefundedAt: refund?.Status == BlockchainTransactionStatus.CONFIRMED ? refund.ConfirmedAt : null,
             Token: token,
             TokenContract: tokenContract);
     }
+
+    /// <summary>
+    /// T172i (doğrulama tur 2 S4-3) — 07 §7.5 lists <c>refundStatus</c> as
+    /// <c>PENDING</c> / <c>CONFIRMED</c> / <c>FAILED</c>. The ledger's
+    /// <c>DETECTED</c> (the refund broadcast was seen on chain but has no
+    /// confirmations yet — measured on a wrong-token refund in the UI tour) is
+    /// not a fourth outcome for the user: the money has not arrived yet, so it
+    /// is reported as <c>PENDING</c> instead of leaking the internal value.
+    /// </summary>
+    public static string RefundStatusOf(BlockchainTransactionStatus status) => status switch
+    {
+        BlockchainTransactionStatus.DETECTED => nameof(BlockchainTransactionStatus.PENDING),
+        _ => status.ToString(),
+    };
 
     /// <summary>
     /// T172i S1-1 — the token the event's money moved in. Validation round 1

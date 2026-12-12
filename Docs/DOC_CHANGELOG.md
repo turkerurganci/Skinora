@@ -150,6 +150,8 @@
 
 ## 07_API_DESIGN.md
 
+2026-12-12 (**T172i — doğrulama tur 2 (v4.33):** §7.5 `holdInfo.reason` kaldırıldı (admin'in hold sebebi taraflara söylenmez, 03 §8.8 / 04 §7.3; admin AD18 `emergencyHoldReason`'da görür); §7.5 `paymentEvents[].refundStatus` yalnız `PENDING` / `CONFIRMED` / `FAILED` — defterdeki `DETECTED` `PENDING` döner; §11.1 `EmergencyHoldApplied.message` sabit cümle, sebep taşımaz.)
+
 2026-12-12 (**T172i — arayüz ayağı (v4.32):** §7.1 satıcı satırında `itemAssetId` (sihirbaz açık ilandaki eşyayı seçtirmez, Orta 14); §8.1 N1 listesinde `detail` (bildirim gövdesi — eşya adı, sebep; boşsa null); bildirim dilinin kaydı ön yüzce arayüz diline eşitlenir (tur Orta 7).)
 
 2026-12-12 (**T172i — para ayağı (v4.31, ⚠ PARA):** §7.2 422 `SELF_TRADE_NOT_ALLOWED` (satıcı kendi Steam ID'sini hedefleyemez); §7.6 403 `NOT_A_PARTY` artık STEAM_ID yönteminde de (satıcı kendi ilanını kabul edemez); §7.5 `paymentEvents` defterden dolar (kaynak ve eşleme kuralı, yeni alanlar `incomingTxHash`, `refundAmount`, `refundFee`, `refundStatus`, `refundedAt`); §7.1 `paymentIssue`; §5.1/§5.3 türünün ilk adresi cooldown başlatmaz (02 §12.3 "değişiklik sonrası"), değişiklik koruması aynı**)

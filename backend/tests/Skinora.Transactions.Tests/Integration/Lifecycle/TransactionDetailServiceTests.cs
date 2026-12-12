@@ -243,6 +243,10 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.False(outcome.Body.AvailableActions.CanDispute!.Value);
         Assert.False(outcome.Body.AvailableActions.CanEscalate!.Value);
         Assert.NotNull(outcome.Body.HoldInfo);
+        // T172i doğrulama tur 2 S4-1 — the admin's hold reason never reaches a
+        // party (03 §8.8, 04 §7.3): not in holdInfo, not anywhere in the body.
+        var json = System.Text.Json.JsonSerializer.Serialize(outcome.Body);
+        Assert.DoesNotContain("Sanctions match", json, StringComparison.Ordinal);
         // WP20 — status is the EMERGENCY_HOLD overlay (07 §7.1/§7.5), not the
         // raw underlying ACCEPTED state, so the FE hold banner + frozen panel
         // (keyed off status=="EMERGENCY_HOLD") fire on the detail surface.

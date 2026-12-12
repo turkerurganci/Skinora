@@ -190,6 +190,8 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
         Assert.Equal(NotificationType.BUYER_ACCEPTED, request.Type);
         Assert.Equal(tx.Id, request.TransactionId);
         Assert.Equal("BuyerTester", request.Parameters["BuyerName"]);
+        // T172i doğrulama tur 2 S4-2 — the body names the item.
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
     }
 
     [Fact]
@@ -217,6 +219,8 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
         Assert.Equal(NotificationType.PAYMENT_RECEIVED, request.Type);
         Assert.Equal(tx.Id, request.TransactionId);
         Assert.Equal("102.00", request.Parameters["Amount"]);
+        // T172i doğrulama tur 2 S4-2 — the body names the item.
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
     }
 
     [Fact]
@@ -245,6 +249,149 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
         Assert.Equal(tx.Id, request.TransactionId);
         Assert.Equal("102.00", request.Parameters["Amount"]);
         Assert.Equal(PaymentAddressValue, request.Parameters["PaymentAddress"]);
+        // T172i doğrulama tur 2 S4-2 — the body names the item.
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
+    }
+
+    // ---------- FLAG_RESOLVED / PAYMENT_REFUNDED (T172i tur 2 S4-2; unit testlerden taşındı) ----------
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task FlagResolved_Reports_An_Approved_Review_With_The_Item_Name()
+    {
+        var tx = await SeedTransactionAsync(TransactionStatus.FLAGGED, withBuyer: false);
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new FlagResolvedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<FlagResolvedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagApprovedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: _seller.Id,
+                TransactionId: tx.Id,
+                Scope: FraudFlagScope.TRANSACTION_PRE_CREATE,
+                Type: FraudFlagType.PRICE_DEVIATION,
+                ReviewedByAdminId: Guid.NewGuid(),
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(_seller.Id, request.UserId);
+        Assert.Equal(NotificationType.FLAG_RESOLVED, request.Type);
+        Assert.Equal("APPROVED", request.Parameters["Outcome"]);
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task FlagResolved_Reports_A_Rejected_Review_Too()
+    {
+        // The catalogue defines ONE type covering "onay veya red", so both
+        // outcomes must arrive — and they must be distinguishable, because an
+        // approved flag cancels the transaction while a rejected one releases
+        // it.
+        var tx = await SeedTransactionAsync(TransactionStatus.FLAGGED, withBuyer: false);
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new FlagRejectedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<FlagRejectedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagRejectedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: _seller.Id,
+                TransactionId: tx.Id,
+                Scope: FraudFlagScope.TRANSACTION_PRE_CREATE,
+                Type: FraudFlagType.PRICE_DEVIATION,
+                ReviewedByAdminId: Guid.NewGuid(),
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(NotificationType.FLAG_RESOLVED, request.Type);
+        Assert.Equal("REJECTED", request.Parameters["Outcome"]);
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task FlagResolved_Says_Nothing_For_An_Account_Level_Flag()
+    {
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new FlagResolvedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<FlagResolvedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagApprovedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: _seller.Id,
+                TransactionId: null,
+                Scope: FraudFlagScope.ACCOUNT_LEVEL,
+                Type: FraudFlagType.MULTI_ACCOUNT,
+                ReviewedByAdminId: Guid.NewGuid(),
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        Assert.Empty(dispatcher.Requests);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PaymentRefunded_Tells_The_Buyer_Where_The_Money_Went_And_For_Which_Item()
+    {
+        var tx = await SeedTransactionAsync(TransactionStatus.PAYMENT_RECEIVED);
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new PaymentRefundedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<PaymentRefundedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new PaymentRefundToBuyerRequestedEvent(
+                EventId: Guid.NewGuid(),
+                TransactionId: tx.Id,
+                BuyerId: _buyer.Id,
+                BuyerRefundAddress: "TRefundAddr000000000000000000000000",
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(_buyer.Id, request.UserId);
+        Assert.Equal(NotificationType.PAYMENT_REFUNDED, request.Type);
+        Assert.Equal("TRefundAddr000000000000000000000000", request.Parameters["RefundAddress"]);
+        Assert.Equal("AK-47 | Redline", request.Parameters["ItemName"]);
+        // Deliberately NOT an amount: the gas fee comes off at broadcast time
+        // (02 §4.6), so a figure quoted here would misstate what arrives.
+        Assert.False(request.Parameters.ContainsKey("Amount"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PaymentRefunded_Falls_Back_To_The_Id_When_The_Row_Is_Missing()
+    {
+        // The template must never render an empty item slot: with no row the
+        // transaction id stands in (TransactionItemNameLookup).
+        var missingId = Guid.NewGuid();
+        var dispatcher = new RecordingNotificationDispatcher();
+        var sut = new PaymentRefundedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), Context,
+            NullLogger<PaymentRefundedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new PaymentRefundToBuyerRequestedEvent(
+                EventId: Guid.NewGuid(),
+                TransactionId: missingId,
+                BuyerId: _buyer.Id,
+                BuyerRefundAddress: "TRefundAddr000000000000000000000000",
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        Assert.Equal(missingId.ToString("D"), request.Parameters["ItemName"]);
     }
 
     [Fact]

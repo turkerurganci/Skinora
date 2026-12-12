@@ -303,7 +303,6 @@ public sealed class TransactionDetailService : ITransactionDetailService
                 : transaction.Status.ToString();
             hold = new HoldInfoDto(
                 PreviousStatus: prev,
-                Reason: transaction.EmergencyHoldReason ?? string.Empty,
                 FrozenAt: transaction.EmergencyHoldAt ?? transaction.TimeoutFrozenAt ?? nowUtc,
                 Message: "İşleminiz güvenlik incelemesi nedeniyle donduruldu. Süreç admin tarafından yönetilmektedir.");
         }

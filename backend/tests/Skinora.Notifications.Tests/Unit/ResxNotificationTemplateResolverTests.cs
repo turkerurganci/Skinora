@@ -52,10 +52,10 @@ public class ResxNotificationTemplateResolverTests
         var rendered = sut.Resolve(
             NotificationType.PAYMENT_RECEIVED,
             "zh",
-            new Dictionary<string, string> { ["Amount"] = "100" });
+            new Dictionary<string, string> { ["Amount"] = "100", ["ItemName"] = "AWP" });
 
         Assert.Equal("已收到付款", rendered.Title);
-        Assert.Equal("已收到您交易的 100 USDT。", rendered.Body);
+        Assert.Equal("已收到您 AWP 交易的 100 USDT。", rendered.Body);
     }
 
     [Fact]

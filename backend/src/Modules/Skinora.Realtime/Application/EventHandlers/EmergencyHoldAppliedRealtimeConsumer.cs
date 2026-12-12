@@ -12,9 +12,17 @@ namespace Skinora.Realtime.Application.EventHandlers;
 /// no <c>TransactionStatusChanged</c> push is emitted; clients use the
 /// <c>frozen</c> flag in subsequent <c>CountdownSync</c> events.
 /// </summary>
+/// <remarks>
+/// T172i (doğrulama tur 2 S4-1) — the push goes to the transaction's group,
+/// i.e. to the parties, so <c>message</c> is a fixed sentence and never the
+/// admin's reason (03 §8.8: the parties are told only that the transaction is
+/// frozen for review). Clients use the push to refetch the detail.
+/// </remarks>
 public sealed class EmergencyHoldAppliedRealtimeConsumer
     : RealtimeConsumerBase<EmergencyHoldAppliedEvent>
 {
+    private const string PartyMessage = "The transaction has been frozen for review.";
+
     private readonly ITransactionRealtimePublisher _publisher;
 
     public EmergencyHoldAppliedRealtimeConsumer(
@@ -34,6 +42,6 @@ public sealed class EmergencyHoldAppliedRealtimeConsumer
         _publisher.PublishEmergencyHoldAppliedAsync(
             new TransactionRealtimePayloads.EmergencyHoldApplied(
                 TransactionId: domainEvent.TransactionId,
-                Message: domainEvent.Reason),
+                Message: PartyMessage),
             cancellationToken);
 }

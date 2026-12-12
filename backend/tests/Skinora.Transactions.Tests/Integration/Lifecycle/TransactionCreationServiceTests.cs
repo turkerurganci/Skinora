@@ -377,6 +377,33 @@ public class TransactionCreationServiceTests : IntegrationTestBase
         Assert.Empty(_inventory.ItemReadFreshness);
     }
 
+    [Fact]
+    public async Task Text_Check_Alone_Refuses_The_Sellers_Own_Id_When_The_Buyer_Lookup_Finds_Nobody()
+    {
+        // T172i doğrulama tur 2 S4-5 — K1 has two layers: the ordinal text
+        // comparison against the loaded seller, then the resolved-identity
+        // comparison (buyerId == seller.Id). In every other test the second
+        // layer also fires, so breaking the first alone went unnoticed (B3).
+        // Here the buyer lookup returns nothing: the loaded seller entity holds
+        // an ID the database has no row for (the tracked instance is what the
+        // service's seller query returns), so only the text layer can refuse.
+        const string idWithoutRow = "76561198000000099";
+        var seller = await Context.Set<User>().SingleAsync(u => u.Id == _seller.Id);
+        seller.SteamId = idWithoutRow; // in memory only — not saved
+        Assert.False(await Context.Set<User>().AsNoTracking().AnyAsync(u => u.SteamId == idWithoutRow));
+
+        var sut = BuildSut();
+        var request = ValidRequest() with { BuyerSteamId = idWithoutRow };
+
+        var outcome = await sut.CreateAsync(_seller.Id, request, CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.SelfTradeNotAllowed, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.SelfTradeNotAllowed, outcome.ErrorCode);
+        Assert.False(await Context.Set<Transaction>().AsNoTracking().AnyAsync());
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_inventory.ItemReadFreshness);
+    }
+
     [Theory]
     // T172i S3-1 — the seller's own ID ("76561198000000060") written with
     // non-ASCII decimal digits. char.IsDigit accepted both; SQL Server's

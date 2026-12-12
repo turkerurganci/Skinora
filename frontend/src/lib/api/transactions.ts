@@ -315,7 +315,6 @@ export interface TransactionDetailFlagInfo {
 
 export interface TransactionDetailHoldInfo {
   previousStatus: string;
-  reason: string;
   frozenAt: string;
   message: string;
 }

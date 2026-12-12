@@ -362,7 +362,7 @@ public class RealtimeConsumerTests
     }
 
     [Fact]
-    public async Task EmergencyHoldApplied_PushesPayloadWithReason()
+    public async Task EmergencyHoldApplied_PushesPayloadWithoutTheAdminReason()
     {
         var publisher = new RecordingRealtimePublisher();
         var sut = new EmergencyHoldAppliedRealtimeConsumer(
@@ -383,7 +383,10 @@ public class RealtimeConsumerTests
         var payload = Assert.IsType<TransactionRealtimePayloads.EmergencyHoldApplied>(
             publisher.Calls.Single().Payload);
         Assert.Equal(ev.TransactionId, payload.TransactionId);
-        Assert.Equal(ev.Reason, payload.Message);
+        // T172i doğrulama tur 2 S4-1 — the push reaches the parties; 03 §8.8
+        // keeps the admin's reason from them.
+        Assert.False(string.IsNullOrWhiteSpace(payload.Message));
+        Assert.DoesNotContain("Şüpheli", payload.Message, StringComparison.Ordinal);
     }
 
     [Fact]

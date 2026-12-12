@@ -73,6 +73,36 @@ public class PaymentEventProjectorTests
     }
 
     [Fact]
+    public void A_Refund_Seen_On_Chain_But_Unconfirmed_Is_Reported_As_Pending_Not_Detected()
+    {
+        // T172i doğrulama tur 2 S4-3 — the UI tour measured a wrong-token
+        // refund at DETECTED; 07 §7.5 lists only PENDING / CONFIRMED / FAILED.
+        var events = Project(Waiting(), Expected,
+        [
+            Incoming(84.90m, minute: 0),
+            Refund(BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, 82.90m, 2.00m, minute: 0,
+                status: BlockchainTransactionStatus.DETECTED, hash: "0xseen"),
+        ]);
+
+        var e = Assert.Single(events);
+        Assert.Equal("PENDING", e.RefundStatus);
+        Assert.Equal("0xseen", e.RefundTxHash);
+        Assert.Null(e.RefundedAt);
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionStatus.DETECTED, "PENDING")]
+    [InlineData(BlockchainTransactionStatus.PENDING, "PENDING")]
+    [InlineData(BlockchainTransactionStatus.CONFIRMED, "CONFIRMED")]
+    [InlineData(BlockchainTransactionStatus.FAILED, "FAILED")]
+    public void Every_Ledger_Status_Maps_Into_The_Documented_Set(
+        BlockchainTransactionStatus status, string expected)
+    {
+        // 07 §7.5 — refundStatus ∈ { PENDING, CONFIRMED, FAILED }.
+        Assert.Equal(expected, RefundStatusOf(status));
+    }
+
+    [Fact]
     public void Wrong_Token_Pairs_With_Its_Wrong_Token_Refund_Only()
     {
         var events = Project(Waiting(), Expected,

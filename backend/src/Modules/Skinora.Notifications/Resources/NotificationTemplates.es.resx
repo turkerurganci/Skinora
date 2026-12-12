@@ -22,19 +22,19 @@
     <value>El comprador aceptó la transacción</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} aceptó tu transacción.</value>
+    <value>{BuyerName} aceptó tu transacción de {ItemName}.</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>El vendedor está listo — pago pendiente</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>Envía {Amount} USDT a {PaymentAddress} para completar la transacción.</value>
+    <value>Envía {Amount} USDT a {PaymentAddress} para completar la transacción de {ItemName}.</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>Pago recibido</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>Recibimos {Amount} USDT para tu transacción.</value>
+    <value>Recibimos {Amount} USDT para tu transacción de {ItemName}.</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
     <value>El pago está en depósito — envía el artículo</value>
@@ -88,7 +88,7 @@
     <value>Pago reembolsado</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>Tu pago de la transacción {TransactionId} se está reembolsando a {RefundAddress}. La comisión de red se descuenta del importe.</value>
+    <value>Tu pago de la transacción de {ItemName} se está reembolsando a {RefundAddress}. La comisión de red se descuenta del importe.</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>Disputa resuelta</value>
@@ -100,7 +100,7 @@
     <value>Marca eliminada</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>La revisión de la transacción {TransactionId} ha concluido ({Outcome}). Abre la transacción para ver su estado actual.</value>
+    <value>La revisión de la transacción de {ItemName} ha concluido ({Outcome}). Abre la transacción para ver su estado actual.</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>Admin: alerta de marca</value>
@@ -124,7 +124,7 @@
     <value>Transacción congelada temporalmente para revisión</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} ha sido congelado temporalmente por la plataforma para su revisión: {Reason}.</value>
+    <value>{ItemName} ha sido congelado temporalmente por la plataforma para su revisión.</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>Revisión completada — transacción reanudada</value>

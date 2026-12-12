@@ -22,19 +22,19 @@
     <value>Alıcı işlemi kabul etti</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} işleminizi kabul etti.</value>
+    <value>{BuyerName}, {ItemName} işleminizi kabul etti.</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>Satıcı hazır — ödeme bekleniyor</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>İşlemi tamamlamak için {PaymentAddress} adresine {Amount} USDT gönderin.</value>
+    <value>{ItemName} işlemini tamamlamak için {PaymentAddress} adresine {Amount} USDT gönderin.</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>Ödeme alındı</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>İşleminiz için {Amount} USDT alındı.</value>
+    <value>{ItemName} işleminiz için {Amount} USDT alındı.</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
     <value>Ödeme emanete alındı — eşyayı gönderin</value>
@@ -88,7 +88,7 @@
     <value>Ödeme iade edildi</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{TransactionId} numaralı işlem için ödemeniz {RefundAddress} adresine iade ediliyor. Ağ ücreti tutardan düşülür.</value>
+    <value>{ItemName} işlemi için ödemeniz {RefundAddress} adresine iade ediliyor. Ağ ücreti tutardan düşülür.</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>Anlaşmazlık çözüldü</value>
@@ -100,7 +100,7 @@
     <value>İşaret kaldırıldı</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>{TransactionId} numaralı işlemin incelemesi sonuçlandı ({Outcome}). Güncel durumu için işlemi açın.</value>
+    <value>{ItemName} işleminin incelemesi sonuçlandı ({Outcome}). Güncel durumu için işlemi açın.</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>Admin: işaret uyarısı</value>
@@ -124,7 +124,7 @@
     <value>İşleminiz inceleme için geçici olarak donduruldu</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} işlemi platform tarafından inceleme nedeniyle geçici olarak donduruldu: {Reason}.</value>
+    <value>{ItemName} işlemi platform tarafından inceleme nedeniyle geçici olarak donduruldu.</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>İnceleme tamamlandı — işlem devam ediyor</value>
