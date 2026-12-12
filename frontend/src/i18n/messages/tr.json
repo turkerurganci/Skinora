@@ -731,7 +731,7 @@
       "new_account_period_days": "Yeni hesap kabul edilme süresi",
       "cancel_limit_count": "İptal limiti — periyot içinde izin verilen iptal sayısı",
       "cancel_limit_period_hours": "İptal limit periyodu",
-      "cancel_cooldown_hours": "İptal sonrası cooldown süresi",
+      "cancel_cooldown_hours": "İptal sonrası bekleme süresi",
       "price_deviation_threshold": "Piyasa fiyatı sapma eşiği",
       "high_volume_amount_threshold": "Yüksek hacim tutar eşiği",
       "high_volume_count_threshold": "Yüksek hacim işlem sayısı eşiği",
@@ -758,8 +758,8 @@
       "hot_wallet_trx_balance_minimum": "Hot wallet TRX bakiye alt eşiği (gas için)",
       "open_link_enabled": "Açık link yöntemi aktif",
       "hot_wallet_limit": "Hot wallet maksimum bakiye limiti",
-      "wallet_payout_address_cooldown_hours": "Satıcı ödeme adresi değişikliği cooldown",
-      "wallet_refund_address_cooldown_hours": "Alıcı iade adresi değişikliği cooldown",
+      "wallet_payout_address_cooldown_hours": "Satıcı ödeme adresi değişikliği bekleme süresi",
+      "wallet_refund_address_cooldown_hours": "Alıcı iade adresi değişikliği bekleme süresi",
       "auth_banned_countries": "Yasaklı ülkeler (ISO-3166-1 alpha-2 CSV; NONE = yok)",
       "auth_min_steam_account_age_days": "Steam hesap minimum yaş eşiği",
       "reputation_min_account_age_days": "Hesap yaşı eşiği — altında reputationScore null",
@@ -1389,10 +1389,10 @@
       },
       "cancelCooldown": {
         "title": "Geçici işlem yasağı",
-        "description": "İptal cooldown'u devam ediyor. Süre dolduğunda tekrar deneyebilirsiniz."
+        "description": "İptal sonrası bekleme süreniz devam ediyor. Süre dolduğunda tekrar deneyebilirsiniz."
       },
       "payoutCooldown": {
-        "title": "Ödeme adresi cooldown'u",
+        "title": "Ödeme adresi bekleme süresi",
         "description": "Ödeme adresiniz yakın zamanda değiştirildi. Güvenlik nedeniyle bekleme süresi boyunca yeni işlem başlatılamaz."
       },
       "steamLimited": {
@@ -1531,7 +1531,7 @@
         "INVALID_WALLET_ADDRESS": "Profilinizdeki ödeme adresi bu ağ için geçerli değil. Profilinizden güncelleyin.",
         "SANCTIONS_MATCH": "Bu cüzdan adresi yaptırım listesindedir. Lütfen başka bir adres kullanın.",
         "CONCURRENT_LIMIT_REACHED": "Aktif işlem limitine ulaştınız. Mevcut işlemleriniz tamamlandığında yeni işlem başlatabilirsiniz.",
-        "CANCEL_COOLDOWN_ACTIVE": "İptal cooldown'u devam ediyor. Süre dolana kadar yeni işlem başlatamazsınız.",
+        "CANCEL_COOLDOWN_ACTIVE": "İptal sonrası bekleme süreniz devam ediyor. Süre dolana kadar yeni işlem başlatamazsınız.",
         "NEW_ACCOUNT_LIMIT_REACHED": "Yeni hesap işlem limitinize ulaştınız.",
         "STEAM_ACCOUNT_LIMITED": "Steam hesabınız kısıtlı olduğu için takas yapamıyor. Steam üzerinden en az 5 USD tutarında bir alışveriş yaptıktan sonra tekrar deneyin.",
         "STEAM_ACCOUNT_TOO_NEW": "Steam hesabınız takas için henüz çok yeni. Steam, yeni hesapların ilk 15 gün takas yapmasına izin vermiyor.",
@@ -1548,7 +1548,7 @@
         "TIMEOUT_OUT_OF_RANGE": "Ödeme süresi platform sınırlarının dışında.",
         "OPEN_LINK_DISABLED": "Açık link yöntemi şu an kapalı. Lütfen Steam ID yöntemini kullanın.",
         "BUYER_STEAM_ID_NOT_FOUND": "Belirttiğiniz Steam ID kayıtlı bir kullanıcıya ait değil.",
-        "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Ödeme adresi cooldown'u devam ediyor.",
+        "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Ödeme adresi bekleme süresi devam ediyor.",
         "SELLER_WALLET_ADDRESS_MISSING": "Profilinizde ödeme adresi yok. Önce profilinizden bir adres ekleyin.",
         "NETWORK_UNAVAILABLE": "Seçtiğiniz ağlardan biri şu anda kullanılamıyor. O ağı kaldırın ya da daha sonra tekrar deneyin.",
         "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin.",
@@ -1759,7 +1759,7 @@
         "REFUND_ADDRESS_REQUIRED": "İade adresi zorunludur.",
         "INVALID_WALLET_ADDRESS": "İade adresi geçerli bir {network} adresi değil.",
         "SANCTIONS_MATCH": "Bu cüzdan adresi yaptırım listesindedir. Lütfen başka bir adres kullanın.",
-        "WALLET_COOLDOWN_ACTIVE": "İade adresiniz yakın zamanda değiştirildi. Cooldown süresinin bitmesini bekleyin.",
+        "WALLET_COOLDOWN_ACTIVE": "İade adresiniz yakın zamanda değiştirildi. Bekleme süresinin bitmesini bekleyin.",
         "STEAM_ID_MISMATCH": "Bu işlem başka bir Steam hesabı için oluşturulmuş.",
         "ALREADY_ACCEPTED": "Bu işlem zaten kabul edildi.",
         "INVALID_STATE_TRANSITION": "Bu işlem artık kabul edilemez.",
