@@ -100,7 +100,9 @@ export function PaymentEventBanners({
                   )}
                 </li>
               )}
-              <li data-testid="payment-event-reason">{reasonLine(event, unit, stablecoin, expected, t)}</li>
+              <li data-testid="payment-event-reason">
+                {reasonLine(event, unit, stablecoin, expected, t)}
+              </li>
               <li
                 className={cn(event.refundStatus === "FAILED" && "text-danger-text")}
                 data-testid="payment-event-refund"

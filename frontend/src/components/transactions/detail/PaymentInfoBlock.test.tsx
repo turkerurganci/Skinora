@@ -51,7 +51,9 @@ function qrPathsFor(value: string): string[] {
   const { container, unmount } = render(
     <QRCodeSVG value={value} size={148} level="M" bgColor="#ffffff" fgColor="#0b0f17" />,
   );
-  const paths = Array.from(container.querySelectorAll("path")).map((p) => p.getAttribute("d") ?? "");
+  const paths = Array.from(container.querySelectorAll("path")).map(
+    (p) => p.getAttribute("d") ?? "",
+  );
   unmount();
   return paths;
 }

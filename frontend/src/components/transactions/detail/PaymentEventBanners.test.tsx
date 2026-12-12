@@ -149,7 +149,9 @@ describe("PaymentEventBanners timeline (T172i K2)", () => {
     );
     const refund = screen.getByTestId("payment-event-refund").textContent ?? "";
     expect(refund).toContain("102.90 USDC refunded (2.00 USDC refund network fee deducted)");
-    expect(screen.getByTestId("payment-event").textContent).not.toMatch(/\d USDT (received|refunded)/);
+    expect(screen.getByTestId("payment-event").textContent).not.toMatch(
+      /\d USDT (received|refunded)/,
+    );
     // What to send again is still the transaction's own token.
     expect(screen.getByTestId("payment-event-resend").textContent).toContain("100.00 USDT");
   });
