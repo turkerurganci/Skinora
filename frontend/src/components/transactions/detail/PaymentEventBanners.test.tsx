@@ -126,6 +126,80 @@ describe("PaymentEventBanners timeline (T172i K2)", () => {
     );
   });
 
+  it("wrong token on the allowlist: amounts in the token that arrived, not the transaction's (S1-1)", () => {
+    renderBanners({
+      events: [
+        {
+          ...underpaid,
+          type: "WRONG_TOKEN",
+          receivedAmount: "104.90",
+          refundAmount: "102.90",
+          token: "USDC",
+          tokenContract: "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8",
+        },
+      ],
+      role: "buyer",
+      awaitingPayment: true,
+    });
+    expect(screen.getByTestId("payment-event-received").textContent).toContain(
+      "104.90 USDC received",
+    );
+    expect(screen.getByTestId("payment-event-reason").textContent).toBe(
+      "USDC is not accepted here — this transaction takes USDT only, so it was not counted.",
+    );
+    const refund = screen.getByTestId("payment-event-refund").textContent ?? "";
+    expect(refund).toContain("102.90 USDC refunded (2.00 USDC refund network fee deducted)");
+    expect(screen.getByTestId("payment-event").textContent).not.toMatch(/\d USDT (received|refunded)/);
+    // What to send again is still the transaction's own token.
+    expect(screen.getByTestId("payment-event-resend").textContent).toContain("100.00 USDT");
+  });
+
+  it("wrong token outside the allowlist: amounts without a unit and 'unsupported token' (S1-1)", () => {
+    renderBanners({
+      events: [
+        {
+          ...underpaid,
+          type: "WRONG_TOKEN",
+          receivedAmount: "104.90",
+          refundAmount: "102.90",
+          token: null,
+          tokenContract: "TUnknownSpamTokenContract000000000",
+        },
+      ],
+    });
+    expect(screen.getByTestId("payment-event-received").textContent).toMatch(/^104\.90 received/);
+    expect(screen.getByTestId("payment-event-reason").textContent).toBe(
+      en.transactionDetail.paymentEvents.reason.WRONG_TOKEN,
+    );
+    expect(screen.getByTestId("payment-event-refund").textContent).toMatch(
+      /^102\.90 refunded \(2\.00 refund network fee deducted\)\./,
+    );
+    expect(screen.getByTestId("payment-event").textContent).not.toContain("USDT");
+  });
+
+  it("other events print the event's own token", () => {
+    renderBanners({ events: [{ ...underpaid, token: "USDC" }], stablecoin: "USDC" });
+    expect(screen.getByTestId("payment-event-received").textContent).toContain(
+      "84.90 USDC received",
+    );
+  });
+
+  it("calm card: only the problem line carries the warning tone, the timeline is neutral", () => {
+    renderBanners({ events: [underpaid], role: "buyer", awaitingPayment: true });
+    const card = screen.getByTestId("payment-event");
+    expect(card.className).not.toMatch(/bg-danger-soft|text-danger-text/);
+    expect(card.className).toContain("text-fg-muted");
+    expect(screen.getByTestId("payment-event-title").className).toContain("text-warning-text");
+    for (const id of ["payment-event-received", "payment-event-reason", "payment-event-refund"]) {
+      expect(screen.getByTestId(id).className).not.toMatch(/danger|warning/);
+    }
+  });
+
+  it("a failed refund is the one timeline line in the danger tone", () => {
+    renderBanners({ events: [{ ...underpaid, refundStatus: "FAILED", refundTxHash: null }] });
+    expect(screen.getByTestId("payment-event-refund").className).toContain("text-danger-text");
+  });
+
   it("excess amount is info and never asks to resend", () => {
     renderBanners({
       events: [

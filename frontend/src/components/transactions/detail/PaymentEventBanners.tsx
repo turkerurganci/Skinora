@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { AlertTriangle, Info } from "lucide-react";
 import type { TransactionDetailPaymentEvent } from "@/lib/api/transactions";
 import { cn } from "@/lib/utils/cn";
 import { formatStablecoin } from "@/lib/utils/format";
@@ -27,13 +28,15 @@ export interface PaymentEventBannersProps {
  * kısa bir zaman çizelgesi: ne geldi (tutar + tx) → neden sayılmadı → iade
  * (net tutar, düşülen iade ağ ücreti, durumu ve tx'i) → işlem hâlâ ödeme
  * bekliyorsa alıcıya "kalan sürede tam tutarı yeniden gönderin".
- * - INCORRECT_AMOUNT: red warning (eksik tutar iade)
- * - EXCESS_AMOUNT: blue info (fazla tutar iade, işlem devam)
- * - WRONG_TOKEN: red warning (yanlış token iade)
- * - LATE_PAYMENT: blue info (cancelled state'te gösterilir — spec)
+ * - INCORRECT_AMOUNT: warning (eksik tutar iade)
+ * - EXCESS_AMOUNT: info (fazla tutar iade, işlem devam)
+ * - WRONG_TOKEN: warning (yanlış token iade)
+ * - LATE_PAYMENT: info (cancelled state'te gösterilir — spec)
  *
- * Görsel dil bilinçli olarak sade (mevcut banner); son görünüşü T172i'nin
- * görsel ayağı verir.
+ * T172i validation round 1: the card is neutral; only the problem line (title
+ * + icon) and the left stripe carry the warning / info tone, the timeline is
+ * neutral text. Received and refunded amounts are in the event's own token
+ * (S1-1); a token outside the allowlist is printed without a unit.
  */
 export function PaymentEventBanners({
   events,
@@ -57,21 +60,35 @@ export function PaymentEventBanners({
       {events.map((event, idx) => {
         const variant = bannerVariant(event.type);
         if (event.type === "LATE_PAYMENT" && !cancelled) return null;
-        const money = (amount: string) => formatStablecoin(amount, stablecoin);
+        // S1-1 — what arrived and what goes back are in the EVENT's token; only
+        // the expected amount is in the transaction's own stablecoin.
+        const unit = eventUnit(event, stablecoin);
+        const money = (amount: string) => (unit ? formatStablecoin(amount, unit) : amount);
+        const expected = (amount: string) => formatStablecoin(amount, stablecoin);
+        const Icon = variant === "warning" ? AlertTriangle : Info;
         return (
           <div
             key={`${event.type}-${event.occurredAt}-${idx}`}
             className={cn(
-              "rounded-[var(--radius-control)] border p-3 text-sm",
-              variant === "warning"
-                ? "border-danger/30 bg-danger-soft text-danger-text"
-                : "border-accent/30 bg-accent-soft text-accent-text",
+              // Calm card: only the problem line carries the warning / info
+              // tone; the timeline below it reads in neutral text.
+              "rounded-[var(--radius-control)] border border-l-4 border-line bg-surface p-3 text-sm text-fg-muted",
+              variant === "warning" ? "border-l-warning" : "border-l-accent",
             )}
             role={variant === "warning" ? "alert" : "status"}
             data-testid="payment-event"
           >
-            <p className="font-medium">{tDynamicOrKey(t, `${event.type}.title`)}</p>
-            <ol className="mt-1 space-y-1">
+            <p
+              className={cn(
+                "flex items-center gap-2 font-semibold",
+                variant === "warning" ? "text-warning-text" : "text-accent-text",
+              )}
+              data-testid="payment-event-title"
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{tDynamicOrKey(t, `${event.type}.title`)}</span>
+            </p>
+            <ol className="mt-1.5 space-y-1 pl-6">
               {event.receivedAmount && (
                 <li data-testid="payment-event-received">
                   {t("received", { amount: money(event.receivedAmount) })}
@@ -83,12 +100,11 @@ export function PaymentEventBanners({
                   )}
                 </li>
               )}
-              <li data-testid="payment-event-reason">
-                {tDynamic(t, `reason.${event.type}`, t("unknown.body"), {
-                  expected: event.expectedAmount ? money(event.expectedAmount) : "",
-                })}
-              </li>
-              <li data-testid="payment-event-refund">
+              <li data-testid="payment-event-reason">{reasonLine(event, unit, stablecoin, expected, t)}</li>
+              <li
+                className={cn(event.refundStatus === "FAILED" && "text-danger-text")}
+                data-testid="payment-event-refund"
+              >
                 {refundLine(event, money, t)}
                 {event.refundTxHash && (
                   <span className="ml-1 inline-flex items-center gap-1 font-mono text-xs">
@@ -98,8 +114,8 @@ export function PaymentEventBanners({
                 )}
               </li>
               {idx === lastResendIndex && (
-                <li className="font-medium" data-testid="payment-event-resend">
-                  {resendLine(event, role, stablecoin, network, money, t)}
+                <li className="font-medium text-fg" data-testid="payment-event-resend">
+                  {resendLine(event, role, stablecoin, network, expected, t)}
                 </li>
               )}
             </ol>
@@ -115,6 +131,33 @@ type Translator = ReturnType<typeof useTranslations<"transactionDetail.paymentEv
 
 function bannerVariant(type: string): Variant {
   return type === "INCORRECT_AMOUNT" || type === "WRONG_TOKEN" ? "warning" : "info";
+}
+
+/**
+ * T172i S1-1 — the unit to print next to the event's amounts. The response
+ * names the event's token; a wrong-token event without one is a token outside
+ * the allowlist, printed without a unit (never as the transaction's token). An
+ * event from a response predating the field falls back to the transaction's
+ * stablecoin, except a wrong-token one.
+ */
+function eventUnit(event: TransactionDetailPaymentEvent, stablecoin: string): string | null {
+  if (event.token) return event.token;
+  return event.type === "WRONG_TOKEN" ? null : stablecoin;
+}
+
+function reasonLine(
+  event: TransactionDetailPaymentEvent,
+  unit: string | null,
+  stablecoin: string,
+  expected: (amount: string) => string,
+  t: Translator,
+): string {
+  if (event.type === "WRONG_TOKEN" && unit) {
+    return t("reason.WRONG_TOKEN_NAMED", { token: unit, accepted: stablecoin });
+  }
+  return tDynamic(t, `reason.${event.type}`, t("unknown.body"), {
+    expected: event.expectedAmount ? expected(event.expectedAmount) : "",
+  });
 }
 
 function refundLine(
@@ -140,11 +183,11 @@ function resendLine(
   role: "seller" | "buyer" | null | undefined,
   stablecoin: string,
   network: BlockchainNetwork | null,
-  money: (amount: string) => string,
+  expectedMoney: (amount: string) => string,
   t: Translator,
 ): string {
   if (role !== "buyer") return t("resend.seller");
-  const expected = event.expectedAmount ? money(event.expectedAmount) : "";
+  const expected = event.expectedAmount ? expectedMoney(event.expectedAmount) : "";
   if (event.type === "WRONG_TOKEN") {
     // 04 §7.3 (T156): the standard follows the buyer's network (TRC-20 /
     // ERC-20). A record without a network is pre-F8, i.e. TRON.

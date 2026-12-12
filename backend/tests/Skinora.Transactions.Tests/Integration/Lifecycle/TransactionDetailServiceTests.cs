@@ -949,7 +949,9 @@ public class TransactionDetailServiceTests : IntegrationTestBase
     // T149 — 0 on every network unless a test sets a line.
     private readonly StubNetworkFeeQuotes _networkFees = new();
 
-    private TransactionDetailService BuildSut() => new(Context, _clock, _disputeSummaries, _networkFees);
+    private TransactionDetailService BuildSut() => new(Context, _clock, _disputeSummaries, _networkFees,
+        Skinora.Transactions.Application.Networks.StablecoinContractRegistry.FromOptions(
+            new Skinora.Transactions.Application.PaymentAddresses.StablecoinContractOptions()));
 
     /// <summary>
     /// WP6b — the dispute block reaches the detail service through a port
@@ -1446,6 +1448,8 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.Equal("2.00", e.RefundFee);
         Assert.Equal("0xback", e.RefundTxHash);
         Assert.Equal("CONFIRMED", e.RefundStatus);
+        Assert.Equal("USDT", e.Token);
+        Assert.Null(e.TokenContract);
     }
 
     [Fact]
@@ -1466,6 +1470,10 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.Equal("WRONG_TOKEN", e.Type);
         Assert.Equal("PENDING", e.RefundStatus);
         Assert.Null(e.RefundTxHash);
+        // T172i S1-1 — the token that arrived (the row's ActualTokenAddress is
+        // the TRON mainnet USDC contract), not the transaction's USDT.
+        Assert.Equal("USDC", e.Token);
+        Assert.Equal("TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8", e.TokenContract);
     }
 
     [Fact]

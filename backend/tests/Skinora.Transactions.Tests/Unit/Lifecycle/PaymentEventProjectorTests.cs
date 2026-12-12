@@ -105,6 +105,104 @@ public class PaymentEventProjectorTests
     }
 
     [Fact]
+    public void An_Accepted_Overpayment_Whose_Excess_Could_Not_Be_Refunded_Is_Still_An_Excess_Event()
+    {
+        // T172i S3-3 (validation round 1 B5) — the excess stayed on the
+        // platform (below the refund minimum, or no refund address): no refund
+        // row exists, yet the buyer must hear that 5.10 more than asked was
+        // received and is held. Nulling this branch went unnoticed before.
+        var facts = new TransactionFacts(TxId, PaymentReceivedAt: T0.AddMinutes(1), CancelledAt: null);
+        var events = Project(facts, Expected, [Incoming(110.00m, minute: 1, hash: "0xover")]);
+
+        var e = Assert.Single(events);
+        Assert.Equal("EXCESS_AMOUNT", e.Type);
+        Assert.Equal("110.00", e.ReceivedAmount);
+        Assert.Equal("104.90", e.ExpectedAmount);
+        Assert.Equal("0xover", e.IncomingTxHash);
+        Assert.Null(e.RefundStatus);
+        Assert.Null(e.RefundAmount);
+        Assert.Null(e.RefundTxHash);
+    }
+
+    // ---------- T172i S1-1: the event's own token ----------
+
+    private const string UsdcContract = "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8";
+    private const string UnknownContract = "TUnknownSpamTokenContract000000000";
+
+    private static StablecoinType? KnownContracts(BlockchainNetwork network, string? contract) =>
+        network == BlockchainNetwork.TRON && contract == UsdcContract ? StablecoinType.USDC : null;
+
+    private static LedgerRow WrongTokenIn(decimal amount, int minute, string contract)
+    {
+        var row = Incoming(amount, minute, type: BlockchainTransactionType.WRONG_TOKEN_INCOMING);
+        return row with { ActualTokenAddress = contract };
+    }
+
+    private static LedgerRow WrongTokenRefund(decimal net, decimal fee, int minute, string contract)
+    {
+        var row = Refund(BlockchainTransactionType.WRONG_TOKEN_REFUND, net, fee, minute);
+        return row with { ActualTokenAddress = contract };
+    }
+
+    [Fact]
+    public void A_Wrong_Token_Event_Names_The_Token_That_Arrived_Not_The_Transactions_Token()
+    {
+        // The row's Token column holds the EXPECTED USDT (06 §3.8); the money
+        // that arrived — and is refunded — is USDC.
+        var events = Project(Waiting(), Expected,
+        [
+            WrongTokenIn(104.90m, minute: 0, UsdcContract),
+            WrongTokenRefund(102.90m, 2.00m, minute: 0, UsdcContract),
+        ], KnownContracts);
+
+        var e = Assert.Single(events);
+        Assert.Equal("WRONG_TOKEN", e.Type);
+        Assert.Equal("USDC", e.Token);
+        Assert.Equal(UsdcContract, e.TokenContract);
+    }
+
+    [Fact]
+    public void A_Wrong_Token_Outside_The_Allowlist_Has_No_Symbol_But_Keeps_Its_Contract()
+    {
+        var events = Project(Waiting(), Expected,
+        [
+            WrongTokenIn(104.90m, minute: 0, UnknownContract),
+            WrongTokenRefund(102.90m, 2.00m, minute: 0, UnknownContract),
+        ], KnownContracts);
+
+        var e = Assert.Single(events);
+        Assert.Null(e.Token);
+        Assert.Equal(UnknownContract, e.TokenContract);
+    }
+
+    [Fact]
+    public void A_Wrong_Token_Refund_Without_Its_Incoming_Row_Still_Names_The_Token()
+    {
+        var events = Project(Waiting(), Expected,
+            [WrongTokenRefund(102.90m, 2.00m, minute: 0, UsdcContract)], KnownContracts);
+
+        var e = Assert.Single(events);
+        Assert.Equal("WRONG_TOKEN", e.Type);
+        Assert.Null(e.ReceivedAmount);
+        Assert.Equal("USDC", e.Token);
+    }
+
+    [Fact]
+    public void Other_Events_Carry_The_Transactions_Own_Token()
+    {
+        var events = Project(Waiting(), Expected,
+        [
+            Incoming(84.90m, minute: 0) with { Token = StablecoinType.USDC },
+            Refund(BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, 82.90m, 2.00m, minute: 0)
+                with { Token = StablecoinType.USDC },
+        ], KnownContracts);
+
+        var e = Assert.Single(events);
+        Assert.Equal("USDC", e.Token);
+        Assert.Null(e.TokenContract);
+    }
+
+    [Fact]
     public void An_Exactly_Paid_Transaction_Has_No_Event()
     {
         var facts = new TransactionFacts(TxId, PaymentReceivedAt: T0.AddMinutes(1), CancelledAt: null);

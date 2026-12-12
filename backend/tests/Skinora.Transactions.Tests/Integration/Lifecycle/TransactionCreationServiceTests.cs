@@ -377,6 +377,51 @@ public class TransactionCreationServiceTests : IntegrationTestBase
         Assert.Empty(_inventory.ItemReadFreshness);
     }
 
+    [Theory]
+    // T172i S3-1 — the seller's own ID ("76561198000000060") written with
+    // non-ASCII decimal digits. char.IsDigit accepted both; SQL Server's
+    // width-insensitive collation then resolved the full-width form to the
+    // seller (validation round 1: 201, SellerId = BuyerId) and the
+    // Arabic-Indic one to nobody (201, a listing aimed at a junk ID).
+    [InlineData("76561１９８０００００００６０")] // full-width U+FF10–FF19
+    [InlineData("76561١٩٨٠٠٠٠٠٠٠٦٠")]           // Arabic-Indic U+0660–0669
+    public async Task Rejects_A_Steam_Id_Written_With_Non_Ascii_Digits_And_Writes_Nothing(string buyerSteamId)
+    {
+        var sut = BuildSut();
+        var request = ValidRequest() with { BuyerSteamId = buyerSteamId };
+
+        var outcome = await sut.CreateAsync(_seller.Id, request, CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.ValidationFailed, outcome.Status);
+        Assert.False(await Context.Set<Transaction>().AsNoTracking().AnyAsync());
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_inventory.ItemReadFreshness);
+    }
+
+    [Fact]
+    public async Task Rejects_A_Target_Whose_Lookup_Resolves_To_The_Seller_Even_When_The_Text_Differs()
+    {
+        // T172i S3-1 second layer — K1 compares the resolved buyer identity,
+        // not only the text. Staged with the seller row holding the full-width
+        // form of the requested ASCII ID: the text check sees two different
+        // strings, the width-insensitive collation finds the seller.
+        const string asciiId = "76561198000000070";
+        var seller = await Context.Set<User>().SingleAsync(u => u.Id == _seller.Id);
+        seller.SteamId = "７６５６１１９８０００００００７０";
+        await Context.SaveChangesAsync();
+
+        var sut = BuildSut();
+        var request = ValidRequest() with { BuyerSteamId = asciiId };
+
+        var outcome = await sut.CreateAsync(_seller.Id, request, CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.SelfTradeNotAllowed, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.SelfTradeNotAllowed, outcome.ErrorCode);
+        Assert.False(await Context.Set<Transaction>().AsNoTracking().AnyAsync());
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_inventory.ItemReadFreshness);
+    }
+
     [Fact]
     public async Task A_Different_Steam_Id_Target_Is_Not_Taken_For_A_Self_Trade()
     {

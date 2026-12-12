@@ -1639,6 +1639,7 @@
         "INCORRECT_AMOUNT": "Se esperaban {expected}: el importe fue insuficiente y no se contabilizó.",
         "EXCESS_AMOUNT": "Se esperaban {expected}: el excedente se reembolsa.",
         "WRONG_TOKEN": "Token no admitido: no se contabilizó en esta transacción.",
+        "WRONG_TOKEN_NAMED": "Esta transacción solo acepta {accepted}; los {token} recibidos no se contabilizaron.",
         "LATE_PAYMENT": "Llegó después de cancelarse la transacción."
       },
       "refund": {
