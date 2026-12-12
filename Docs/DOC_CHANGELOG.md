@@ -318,6 +318,8 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2026-12-13 (**deneme yayını kiralık sunucuya (proje sahibi kararı 2026-12-12):** §K bağlamına güncelleme notu; yeni §K.10 — Contabo Cloud VPS 6, SSH yalnız anahtarla, ufw yalnız 22, kod git bundle ile, izin kuralları ve ölçülen `umask 077` tuzağı (db exit 126), dokuz volume'ün birebir taşınması, kontrol tablosu (16 servis, 67 migration, tünel, Steam oturumu, `ss`, dış `nmap`), PC'de çift yığın kilidi, gerçek ağdan önce açık kalan beş madde. Sunucu IP'si yazılmadı.)
+
 2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
 
 2026-12-09 (**T172h — giriş aracı ve güncelleme adımları:** §Q.2 Windows'ta host yolu (`npx tsx`) birinci yol (konteyner yolu PowerShell'de soru göstermedi, 2026-12-09), konteyner yolu "Linux sunucuda doğrulanmadı" notuyla kaldı; Steam Guard'ın uygulama/e-posta onayı ve kodu (hangisi önce) anlatıldı; §Q.1/§Q.4 Referer notu; §K.4'e "Güncelleme" adımları: EF aralık betiği tek batch (Msg 207 tuzağı), kolon ekleyen ifadelerden sonra `GO` (tek transaction korunur, `sqlcmd -b`), `COMMIT;`'ten önce beklenen satır sayısı kontrolü.)
