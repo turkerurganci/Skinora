@@ -1,0 +1,92 @@
+# T172j — Turkish notification templates for every Grafana alert (Telegram
+# messages and the e-mail body). The owner: "Bana gelen tüm alertleri Türkçe
+# istiyorum" (2026-12-12). contactpoints.yml calls these by name.
+#
+# Rules for this file:
+#   * No dollar sign anywhere: Grafana's provisioning interpolates dollar-
+#     prefixed environment names in every provisioning file (the render step
+#     in docker-compose.yml substitutes only contactpoints.yml). So no
+#     template variables either: everything is read from the dot.
+#   * Telegram messages are sent with parse mode HTML (Grafana's default):
+#     they print only rule titles and summaries, which the tests keep free of
+#     angle brackets and ampersands.
+#   * DatasourceError / DatasourceNoData (Grafana's own alerts for a rule that
+#     could not be evaluated or got no data) are not money events. Every rule
+#     keeps its last state on an evaluation error (execErrState: KeepLast), so
+#     DatasourceError should not appear at all; DatasourceNoData still can
+#     (noDataState untouched). policies.yml routes both to the warning
+#     channel; they are printed with the rule's own title (label rulename).
+#
+# Measured on grafana/grafana:11.3.0 (T172j_REPORT "Ölçüm"): the rendered
+# text of every template, for firing and resolved alerts.
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: skinora
+    template: |
+      {{ define "skinora.severity" -}}
+      {{ if eq .Labels.severity "critical" }}KRİTİK{{ else if eq .Labels.severity "warning" }}UYARI{{ else }}{{ .Labels.severity }}{{ end }}
+      {{- end }}
+
+      {{ define "skinora.telegram.line" -}}
+      {{ if eq .Labels.alertname "DatasourceError" "DatasourceNoData" -}}
+      • [İZLEME] {{ .Labels.rulename }}{{ if eq .Labels.category "money" }} (para kuralı){{ end }} — {{ if eq .Labels.alertname "DatasourceNoData" }}veri gelmiyor, kural durumu bilinmiyor{{ else }}kural çalıştırılamadı{{ end }}
+      {{- else -}}
+      • [{{ template "skinora.severity" . }}] {{ .Labels.alertname }} — {{ .Annotations.summary }}
+      {{- end }}
+      {{- end }}
+
+      {{ define "skinora.telegram.lines" -}}
+      {{ range .Alerts.Firing }}{{ template "skinora.telegram.line" . }}
+      {{ end }}
+      {{- if .Alerts.Resolved }}✅ ÇÖZÜLDÜ ({{ len .Alerts.Resolved }})
+      {{ range .Alerts.Resolved }}{{ template "skinora.telegram.line" . }}
+      {{ end }}{{ end }}
+      {{- end }}
+
+      {{ define "skinora.telegram.critical" -}}
+      {{ if .Alerts.Firing }}🔴 KRİTİK ALARM ({{ len .Alerts.Firing }})
+      {{ end }}{{ template "skinora.telegram.lines" . }}
+      {{- end }}
+
+      {{ define "skinora.telegram.warning" -}}
+      {{ if .Alerts.Firing }}⚠️ UYARI ({{ len .Alerts.Firing }})
+      {{ end }}{{ template "skinora.telegram.lines" . }}
+      {{- end }}
+
+      {{ define "skinora.telegram.money" -}}
+      {{ if .Alerts.Firing }}💰 PARA ALARMI ({{ len .Alerts.Firing }})
+      {{ end }}{{ template "skinora.telegram.lines" . }}
+      {{- end }}
+
+      {{ define "skinora.email.alert" -}}
+      {{ if eq .Labels.alertname "DatasourceError" "DatasourceNoData" -}}
+      {{ template "skinora.telegram.line" . }}
+      {{ else -}}
+      [{{ template "skinora.severity" . }}] {{ .Labels.alertname }}
+      Özet: {{ .Annotations.summary }}
+      {{ if .Annotations.description }}Açıklama: {{ .Annotations.description }}
+      {{ end -}}
+      {{ end -}}
+      Başladı: {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} UTC
+      {{ if eq .Status "resolved" }}Çözüldü: {{ .EndsAt.UTC.Format "2006-01-02 15:04" }} UTC
+      {{ end -}}
+      {{ if .GeneratorURL }}Grafana: {{ .GeneratorURL }}
+      {{ end -}}
+      {{- end }}
+
+      {{ define "skinora.email.body" -}}
+      {{ if .Alerts.Firing -}}
+      SÜREN ({{ len .Alerts.Firing }})
+      {{ range .Alerts.Firing }}
+      {{ template "skinora.email.alert" . }}{{ end }}
+      {{- end }}
+      {{- if and .Alerts.Firing .Alerts.Resolved }}
+      {{ end }}
+      {{- if .Alerts.Resolved -}}
+      ÇÖZÜLEN ({{ len .Alerts.Resolved }})
+      {{ range .Alerts.Resolved }}
+      {{ template "skinora.email.alert" . }}{{ end }}
+      {{- end }}
+      {{- end }}

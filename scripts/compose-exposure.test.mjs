@@ -245,6 +245,12 @@ describe("compose port exposure (T161)", { skip: !HAS_DOCKER && "docker compose 
       assert.ok(model.services["skinora-grafana"], "the checked Grafana service exists under that name");
     });
 
+    test("T172j: Grafana's SQLite runs in WAL mode in the trial (fewer 'database is locked' evaluation errors)", () => {
+      // Measured on 11.3.0 (T172j_REPORT): without WAL a write load locked the
+      // database (116 lines, 35 HTTP 500 in 60 s); with WAL none.
+      assert.equal(model.services["skinora-grafana"].environment.GF_DATABASE_WAL, "true");
+    });
+
     test("T165: Grafana starts through the first-boot guard (no alert to the default example@email.com receiver)", () => {
       // T165 düzeltme turu (doğrulama bulgu 2): without the guard an empty
       // volume ran Grafana's default routing for up to a minute while rules fired.

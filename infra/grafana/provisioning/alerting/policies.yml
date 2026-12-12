@@ -1,11 +1,23 @@
 # T16 — Grafana Alerting notification policies (05 §9.3)
-# T165 — money alarms (label category=money) are routed first, to the
-# money-alarm contact point (Telegram + e-mail), whatever their severity.
+# T165 — money alarms (label category=money) are routed to the money-alarm
+# contact point (Telegram + e-mail), whatever their severity.
 # No `continue`: a money alarm is not sent again through telegram-critical /
 # email-critical. Spam bound: a firing group is announced once (10 s after it
 # starts), then re-announced at most every 4 h while it keeps firing, plus one
 # "resolved" message. Resend's free plan allows 100 e-mails a day (shared with
 # the users' notification e-mails) — keep repeat_interval at hours, not minutes.
+#
+# T172j — Grafana's own DatasourceError / DatasourceNoData alerts go FIRST to
+# the warning channel. Such an alert carries the labels of the rule it stands
+# for — category=money included — so without this route a money rule that
+# could not be evaluated arrived as "PARA ALARMI" (12 Ara 2026: Grafana's
+# SQLite was locked, nine rules fired, resolved a minute later). Every rule
+# now keeps its last state on an evaluation error (rules.yml execErrState:
+# KeepLast), so DatasourceError should not be produced at all; a lasting
+# evaluation failure is announced by the grafana-rule-evaluation-failing rule
+# (warning). Only Grafana's two generated alert names match here — a real
+# rule never has one (NotificationAlertingProvisioningTests), so a real money
+# alarm can never take this route.
 apiVersion: 1
 
 policies:
@@ -16,6 +28,12 @@ policies:
     group_interval: 5m
     repeat_interval: 4h
     routes:
+      - receiver: telegram-warning
+        matchers:
+          - alertname =~ "DatasourceError|DatasourceNoData"
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
       - receiver: money-alarm
         matchers:
           - category = money

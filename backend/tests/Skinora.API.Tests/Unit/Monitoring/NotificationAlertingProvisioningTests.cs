@@ -16,6 +16,11 @@ namespace Skinora.API.Tests.Unit.Monitoring;
 /// point with BOTH Telegram and e-mail, and the message templates are plain
 /// Grafana templates (the T16 Helm-style escaping printed them literally).
 /// A rule naming a metric nobody exports never fires and never errors.
+/// T172j — every text the operator reads is Turkish, every rule keeps its last
+/// state on an evaluation error (one watchdog rule announces lasting
+/// failures), and Grafana's own DatasourceError / DatasourceNoData alerts are
+/// routed to the warning channel, never as a money alarm (routing simulated
+/// from policies.yml).
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class NotificationAlertingProvisioningTests
@@ -93,7 +98,12 @@ public sealed class NotificationAlertingProvisioningTests
         "db-monitor-probe-failing",
         "steam-platform-session-down",
         "steam-platform-token-expiring",
+        // T172j — the watchdog of the other rules' evaluation (warning channel)
+        WatchdogRule,
     ];
+
+    /// <summary>T172j — the one rule that fires on its own evaluation error.</summary>
+    public const string WatchdogRule = "grafana-rule-evaluation-failing";
 
     [Fact]
     public void EveryRule_IsClassified_AsMoneyOrNotMoney()
@@ -136,17 +146,256 @@ public sealed class NotificationAlertingProvisioningTests
     }
 
     [Fact]
-    public void Policy_RoutesMoneyFirst_ToTheMoneyContactPoint_WithoutContinue()
+    public void Policy_MoneyRoute_HasNoContinue_AndRepeatsEvery4h()
+    {
+        var routes = PolicyRoutes();
+        var money = routes.Single(r => r.Receiver == "money-alarm");
+
+        Assert.Equal(new[] { "category = money" }, money.Matchers);
+        Assert.False(money.Continue);
+        Assert.Contains("repeat_interval: 4h", money.Block);
+    }
+
+    // T172j — the routing itself, not the file layout: policies.yml is read
+    // into its routes and every label set the rules can produce is routed the
+    // way Grafana's Alertmanager does (first matching child; `continue` goes
+    // on to the next; no match = the root receiver). Measured against the real
+    // 11.3.0 Alertmanager in T172j_REPORT "Ölçüm" (same receivers).
+
+    [Theory]
+    [MemberData(nameof(MoneyRuleIds))]
+    public void MoneyRule_IsRoutedOnlyToTheMoneyAlarm(string uid)
+    {
+        Assert.Equal(new[] { "money-alarm" }, Route(RuleLabels(uid)));
+    }
+
+    [Theory]
+    [MemberData(nameof(NonMoneyRuleIds))]
+    public void NonMoneyRule_NeverReachesTheMoneyAlarm(string uid)
+    {
+        var labels = RuleLabels(uid);
+        var expected = labels["severity"] == "critical"
+            ? new[] { "telegram-critical", "email-critical" }
+            : new[] { "telegram-warning" };
+        Assert.Equal(expected, Route(labels));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void GrafanasEvaluationAlerts_GoToTheWarningChannel_NeverAsAMoneyAlarm(string uid)
+    {
+        // 12 Ara 2026: a money rule that could not be evaluated fired with its
+        // own labels (category=money) and arrived as "PARA ALARMI". Grafana's
+        // DatasourceError / DatasourceNoData alerts carry the rule's labels
+        // plus alertname and rulename (measured on 11.3.0).
+        foreach (var alertname in new[] { "DatasourceError", "DatasourceNoData" })
+        {
+            var labels = new Dictionary<string, string>(RuleLabels(uid))
+            {
+                ["rulename"] = RuleLabels(uid)["alertname"],
+                ["alertname"] = alertname,
+            };
+            Assert.Equal(new[] { "telegram-warning" }, Route(labels));
+        }
+    }
+
+    [Fact]
+    public void Policy_EvaluationAlertRoute_MatchesOnlyGrafanasTwoAlertNames()
+    {
+        // A real rule never carries one of these names, so a real money alarm
+        // can never take the warning route instead of money-alarm.
+        var first = PolicyRoutes()[0];
+        Assert.Equal("telegram-warning", first.Receiver);
+        Assert.Equal(new[] { "alertname =~ \"DatasourceError|DatasourceNoData\"" }, first.Matchers);
+        Assert.False(first.Continue);
+        Assert.Equal("telegram-warning", RootReceiver());
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void EveryRule_KeepsItsLastStateOnAnEvaluationError_ExceptTheWatchdog(string uid)
+    {
+        // T172j — execErrState was unset (Grafana's default: Alerting). A one-
+        // minute lock of Grafana's SQLite fired nine money rules and resolved
+        // them a minute later. KeepLast keeps the state (measured on 11.3.0:
+        // "Alerting (Error, KeepLast)" / "Normal (Error, KeepLast)", no alert).
+        var block = RuleBlock(uid);
+        var expected = uid == WatchdogRule ? "Alerting" : "KeepLast";
+        Assert.Matches($@"\n {{8}}for: \S+\n {{8}}execErrState: {expected}\n", block);
+        // noDataState stays Grafana's default (the rules end in `or vector(…)`).
+        Assert.DoesNotContain("noDataState", block);
+    }
+
+    [Fact]
+    public void Watchdog_ReadsGrafanasEvaluationFailures_FromTheScrapedGrafana_OnTheWarningChannel()
+    {
+        var block = RuleBlock(WatchdogRule);
+        Assert.Contains(
+            "expr: sum(rate(grafana_alerting_rule_evaluation_failures_total{job=\"skinora-grafana\"}[2m])) or vector(0)",
+            block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        // 5 minutes: a 1–2 minute lock stays silent, a lasting failure does not.
+        Assert.Matches(@"\n {8}for: 5m\n", block);
+        Assert.Contains("severity: warning", block);
+        Assert.DoesNotContain("category: money", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(WatchdogRule)));
+
+        // Prometheus scrapes Grafana under that job name.
+        var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
+        Assert.Matches(
+            @"- job_name: 'skinora-grafana'\n\s+metrics_path: /metrics\n\s+static_configs:\n\s+- targets: \['skinora-grafana:3000'\]",
+            prometheus);
+    }
+
+    [Fact]
+    public void Templates_EveryNamedTemplateCalled_IsDefined_AndHasNoDollarSign()
+    {
+        var templates = Read("templates.yml");
+        var contactPoints = Read("contactpoints.yml");
+        var defined = Regex.Matches(templates, @"\{\{ define ""([a-z.]+)"" -?\}\}").Select(m => m.Groups[1].Value).ToHashSet();
+        var called = Regex.Matches(templates + contactPoints, @"\{\{ template ""([a-z.]+)"" \. \}\}").Select(m => m.Groups[1].Value).ToHashSet();
+
+        Assert.NotEmpty(called);
+        Assert.Subset(defined, called);
+        // Grafana's provisioning interpolates $NAME in every provisioning file
+        // and the render step substitutes only contactpoints.yml.
+        Assert.DoesNotContain("$", templates);
+    }
+
+    [Fact]
+    public void ContactPoints_EveryReceiverSpeaksTurkish()
+    {
+        var text = Read("contactpoints.yml");
+        var receivers = Regex.Split(text, @"\n      - uid: ").Skip(1).ToList();
+        Assert.Equal(5, receivers.Count);
+        foreach (var receiver in receivers)
+        {
+            if (receiver.Contains("type: telegram"))
+            {
+                Assert.Matches(@"\n {10}message: '\{\{ template ""skinora\.telegram\.(critical|warning|money)"" \. \}\}'\n", receiver);
+            }
+            else
+            {
+                Assert.Contains("type: email", receiver);
+                Assert.Contains("message: '{{ template \"skinora.email.body\" . }}'", receiver);
+                Assert.Matches(@"\n {10}subject: >-\n {12}\{\{ if \.Alerts\.Firing \}\}\[Skinora\] [^\n]*\{\{ else \}\}\[Skinora\] [^\n]* çözüldü\{\{ end \}\}\n", receiver);
+            }
+        }
+        // The English headers of T165 (and Grafana's default e-mail list).
+        foreach (var english in new[] { "FIRING", "RESOLVED", "WARNING", "alert(s)" })
+        {
+            Assert.DoesNotContain(english, text[text.IndexOf("contactPoints:", StringComparison.Ordinal)..]);
+            Assert.DoesNotContain(english, Read("templates.yml")[Read("templates.yml").IndexOf("templates:", StringComparison.Ordinal)..]);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void RuleTexts_AreTurkish_AndSafeForTelegramHtml(string uid)
+    {
+        var block = RuleBlock(uid);
+        var title = Regex.Match(block, @"\n {8}title: ([^\n]+)\n").Groups[1].Value;
+        var summary = Regex.Match(block, @"\n {10}summary: ([^\n]+)\n").Groups[1].Value;
+        var description = Regex.Match(block, @"\n {10}description: (?:>-\n((?: {12}[^\n]*\n)+)|([^\n]+)\n)").Value;
+        Assert.False(string.IsNullOrWhiteSpace(title), $"{uid}: no title");
+        Assert.False(string.IsNullOrWhiteSpace(summary), $"{uid}: no summary");
+        Assert.False(string.IsNullOrWhiteSpace(description), $"{uid}: no description");
+
+        // Telegram is sent with parse mode HTML: the message prints the title
+        // (alert name) and the summary.
+        Assert.DoesNotMatch("[<>&]", title + summary);
+
+        // English sentences left over (T16–T172h texts were English). Quoted
+        // text is a log line or a screen name and stays as written.
+        foreach (var text in new[] { title, summary, description })
+        {
+            var prose = Regex.Replace(text, "\"[^\"]*\"", "");
+            Assert.DoesNotMatch(EnglishWords, prose);
+        }
+    }
+
+    private static readonly Regex EnglishWords = new(
+        @"\b(the|is|are|was|were|has|have|will|when|while|which|this|that|and|not|nothing|every|from|into|its|been|could|cannot|does|than|after|before|until|there)\b");
+
+    public static TheoryData<string> NonMoneyRuleIds()
+    {
+        var data = new TheoryData<string>();
+        foreach (var uid in NonMoneyRules) data.Add(uid);
+        return data;
+    }
+
+    public static TheoryData<string> AllRuleIds()
+    {
+        var data = new TheoryData<string>();
+        foreach (var uid in MoneyRules.Concat(NonMoneyRules)) data.Add(uid);
+        return data;
+    }
+
+    private sealed record PolicyRoute(string Receiver, string[] Matchers, bool Continue, string Block);
+
+    private static List<PolicyRoute> PolicyRoutes()
     {
         var text = Read("policies.yml");
-        var routes = text[text.IndexOf("    routes:\n", StringComparison.Ordinal)..];
+        var routes = text[(text.IndexOf("    routes:\n", StringComparison.Ordinal) + "    routes:\n".Length)..];
+        return Regex.Split(routes, @"\n(?=      - receiver: )")
+            .Select(block => block.TrimStart('\n'))
+            .Where(block => block.StartsWith("      - receiver: ", StringComparison.Ordinal))
+            .Select(block => new PolicyRoute(
+                Regex.Match(block, @"- receiver: (\S+)").Groups[1].Value,
+                Regex.Matches(block, @"\n {10}- ([^\n]+)").Select(m => m.Groups[1].Value).ToArray(),
+                Regex.IsMatch(block, @"\n {8}continue: true\b"),
+                block))
+            .ToList();
+    }
 
-        Assert.StartsWith(
-            "    routes:\n      - receiver: money-alarm\n        matchers:\n          - category = money\n",
-            routes);
-        var moneyRoute = routes[..routes.IndexOf("      - receiver: telegram-critical", StringComparison.Ordinal)];
-        Assert.DoesNotContain("continue", moneyRoute);
-        Assert.Contains("repeat_interval: 4h", moneyRoute);
+    private static string RootReceiver() =>
+        Regex.Match(Read("policies.yml"), @"\n  - orgId: 1\n    receiver: (\S+)\n").Groups[1].Value;
+
+    /// <summary>Alertmanager routing of one label set through policies.yml (one level of child routes).</summary>
+    private static string[] Route(IReadOnlyDictionary<string, string> labels)
+    {
+        var receivers = new List<string>();
+        foreach (var route in PolicyRoutes())
+        {
+            if (!route.Matchers.All(m => Matches(m, labels))) continue;
+            receivers.Add(route.Receiver);
+            if (!route.Continue) break;
+        }
+        if (receivers.Count == 0) receivers.Add(RootReceiver());
+        return receivers.ToArray();
+    }
+
+    private static bool Matches(string matcher, IReadOnlyDictionary<string, string> labels)
+    {
+        var m = Regex.Match(matcher, @"^([a-z_]+) (=~|!~|!=|=) ""?(.*?)""?$");
+        Assert.True(m.Success, $"unsupported matcher {matcher}");
+        var value = labels.TryGetValue(m.Groups[1].Value, out var v) ? v : "";
+        var expected = m.Groups[3].Value;
+        return m.Groups[2].Value switch
+        {
+            "=" => value == expected,
+            "!=" => value != expected,
+            "=~" => Regex.IsMatch(value, $"^(?:{expected})$"),
+            _ => !Regex.IsMatch(value, $"^(?:{expected})$"),
+        };
+    }
+
+    /// <summary>The labels a firing alert of this rule carries: alertname = title, plus the rule's labels.</summary>
+    private static Dictionary<string, string> RuleLabels(string uid)
+    {
+        var block = RuleBlock(uid);
+        var labels = new Dictionary<string, string>
+        {
+            ["alertname"] = Regex.Match(block, @"\n {8}title: ([^\n]+)\n").Groups[1].Value,
+            ["grafana_folder"] = "Skinora Alarmları",
+        };
+        var section = Regex.Match(block, @"\n {8}labels:\n((?: {10}[a-z_]+: [^\n]+\n)+)").Groups[1].Value;
+        foreach (Match m in Regex.Matches(section, @" {10}([a-z_]+): ([^\n]+)\n"))
+        {
+            labels[m.Groups[1].Value] = m.Groups[2].Value;
+        }
+        Assert.True(labels.ContainsKey("severity"), $"{uid} has no severity");
+        return labels;
     }
 
     [Fact]
@@ -339,7 +588,9 @@ public sealed class NotificationAlertingProvisioningTests
         // final newline — the subject arrived as "[Skinora] PARA ALARMI (1)=0A".
         var text = Read("contactpoints.yml");
         var block = text[text.IndexOf("    name: money-alarm\n", StringComparison.Ordinal)..];
-        Assert.Matches(@"\n          subject: >-\n            \{\{ if \.Alerts\.Firing \}\}[^\n]*\{\{ end \}\}\n        disableResolveMessage", block);
+        // T172j: the Turkish body (message) follows the subject; the subject is
+        // still one folded line.
+        Assert.Matches(@"\n          subject: >-\n            \{\{ if \.Alerts\.Firing \}\}[^\n]*\{\{ end \}\}\n          message: ", block);
     }
 
     [Fact]
@@ -392,7 +643,9 @@ public sealed class NotificationAlertingProvisioningTests
         return next < 0 ? text[start..] : text[start..next];
     }
 
-    private static string Read(string file)
+    private static string Read(string file) => ReadRepo("infra", "grafana", "provisioning", "alerting", file);
+
+    private static string ReadRepo(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "docker-compose.yml")))
@@ -400,7 +653,6 @@ public sealed class NotificationAlertingProvisioningTests
             dir = dir.Parent;
         }
         if (dir is null) throw new InvalidOperationException("Repository root (docker-compose.yml) not found.");
-        return File.ReadAllText(Path.Combine(dir.FullName, "infra", "grafana", "provisioning", "alerting", file))
-            .Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine([dir.FullName, .. parts])).Replace("\r\n", "\n");
     }
 }

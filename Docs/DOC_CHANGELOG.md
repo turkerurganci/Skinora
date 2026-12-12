@@ -65,6 +65,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-12 (**T172j — alarmlar Türkçe, değerlendirme hatası para alarmı sayılmaz (v3.47, ⚠ PARA):** §9.3'e "Dil ve değerlendirme hatası" paragrafı: kural adları, özet/açıklama, Telegram mesajları ve e-posta konusu/gövdesi Türkçe (ortak şablon `templates.yml`); her kuralda `execErrState: KeepLast` (değerlendirme hatası durumu değiştirmez); Grafana'nın kendi `DatasourceError`/`DatasourceNoData` alarmları para yolundan değil uyarı yolundan; kör kalmayı önleyen "Alarm Kuralları Çalıştırılamıyor" izleme kuralı (Prometheus Grafana'yı kazır, 5 dk); Grafana SQLite WAL kipinde.)
+
 2026-12-09 (**T172g — teslim ve mutabakat eşya izi (v3.46, ⚠ PARA):** yeni §4.4a (aşama tablosu, teslim kanıtı, mutabakat karar tablosu, savunma dalları, geçersiz bağlantı); ITEM_DELIVERED 7 gün; olay tabloları (`BuyerTradeUrlInvalidEvent`, `SettlementReviewRequiredEvent` nedenleri); §3.2 başvurusu §2.4.1**)
 
 2026-12-05 (**T172e tur 2 kapanışı (v3.45, aynı PR; kod değişmez):** §7.6 madde 4 başlığı "çöküş ve kesintide teslim en çok bir kezdir" diye daraltıldı ve iki cümle eklendi: kapsanmayan iki yol — 2.+ denemede yarıda kalan satır ve deploy anında eski kodla yeniden deneme bekleyen (iş parametresi olmayan) işin satırı önceki denemenin hatasıyla `FAILED`'de damgasız kalır (çift gönderim yok; backlog `NotificationDeliveryRetryInterruptedStamp`); sınır — gönderim başarılı olup `SENT` kaydı geçici DB hatasıyla yazılamazsa Hangfire yeniden denemesi ikinci kez gönderir (T78'den kalma). §3.3 depozit defteri: "TRON base58 birebir" yerine SQL karşılaştırmasının kolon harmanlamasıyla harf duyarsız olduğu (T172f doğrulama notu D1). Kaynak: T172e doğrulama tur 2 S4-1/S4-4.)
@@ -237,6 +239,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-12 (**T172j — yeni görev (`plan/11_F9.md` v1.39; ⚠ PARA):** "T172j: Alarmlar Türkçe, değerlendirme hatası para alarmı sayılmaz". Kaynak sahip isteği ("bana gelen tüm alertleri Türkçe istiyorum") ve 2026-12-12 ölçümü: SQLite kilidi ("database is locked") kural değerlendirmesini bozunca `execErrState` varsayılanı "Alerting (Error)" üretiyor, `category: money` kuralları "PARA ALARMI" olarak geliyordu. Kriterler (1)–(7): Türkçe metinler, KeepLast, izleme kuralı, hata alarmlarının uyarı yolu, WAL, heartbeat raporu, testler ve bozma tablosu.)
+
 2026-12-12 (**T172i — yeni görev (`plan/11_F9.md` v1.38; K1/K2 ⚠ PARA):** "T172i: Arayüz elden geçirme — admin dışı bütün sayfalar". Kaynak 2026-12-11/12 görsel arayüz turu (gerçek backend + LocalDB + sahte sidecar, 297 görüntü): 3 Kritik (satıcı kendi işlemini kabul edebiliyor; eksik/yanlış ödeme ve iadesi ekranda hiç görünmüyor — `paymentEvents` hep boş; USDT'nin önceden hazır olması gerektiği ancak kabul ekranında söyleniyor), 27 Orta, 18 Düşük, ortalama estetik puan 3,4/10. Proje sahibi kararları 2026-12-12: tek görev, kullanıcı gözüyle ve "görsel olarak beğendim mi?" ölçütüyle, cesur yenileme, koyu tema varsayılan + açık seçenek, vurgu camgöbeği. T173'ten önce.)
 
 2026-12-09 (**T172h — yeni görev (`plan/11_F9.md` v1.37, ⚠ PARA):** T172g'den sonra "T172h: Teklif listesi okuması gerçek Steam'de çalışır" — kaynak T172g'nin deneme yayınına kurulumu: servisin ilk gerçek okuması 401 `missing required parameter` aldı; Steam teklif sayfası Referer'ı istiyor (Referer'la 200, Tec-9 B32 ile aynı; oturumsuz istek de aynı 401). Ayrıca giriş aracına telefon/e-posta onayı, runbook'a Windows giriş yolu ve EF aralık betiği `GO` notu. Proje sahibi kararı 2026-12-09: T172g (10) ölçümünden önce.)
@@ -289,6 +293,8 @@
 2026-08-25 (**`Doc12PreP2PStale`** — doküman v3.0 P2P akışına hizalandı. Bu dosya F7 boyunca hiç güncellenmemiş ve **kaldırılmış** kavramları normatif metin olarak taşımaya devam etmişti: `ITEM_ESCROWED` ×11, `TRADE_OFFER_SENT_TO_SELLER` ×9, `TRADE_OFFER_SENT_TO_BUYER` ×6, platform bot'ları ×13 — buna karşılık `SELLER_CONFIRMED`, `DELIVERY_EXPECTED`, `PAYMENT_WINDOW_OPEN` ve "mutabakat" **sıfır** kez. Diğer dokümanlarda aynı statüler yalnız *"v3.0'da kaldırıldı"* tarihsel notu olarak geçerken burada hâlâ **doğrulama kuralıydı**. Güncellenen bölümler: §1.2 kapsam · §3.5 entegrasyon kapsamı · §4.2–§4.6 VAL matrisleri · §7.1 kanıt örneği · §12.1 state geçiş matrisi · §12.2 özel durumlar · §13.1/§13.3/§13.4/§13.5 ek kontroller. Davranış değişikliği yok — protokol koda ve 02/03/06/07'ye hizalandı; state geçişleri `TransactionStateMachine`'den birebir okundu.)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-12 (**T172j — alarmlar Türkçe (⚠ PARA):** §P.4'e iki paragraf: Türkçe metinler (konu/başlık "KRİTİK ALARM", "UYARI", "PARA ALARMI", "ÇÖZÜLDÜ") ve "Değerlendirme hatası para alarmı değildir" (KeepLast, izleme kuralı, Grafana'nın kendi hata alarmları uyarı kanalında; WAL). §P.6 satır 4'ün beklenen Telegram metni Türkçeye çekildi.)
 
 2026-12-09 (**T172h — doğrulama tur 1 düzeltmeleri:** §K.4 "Güncelleme" uygulama adımı `SET XACT_ABORT ON;` + `:r` sarmalayıcısıyla koşar; "tek transaction" yalnız XACT_ABORT'la korunur — onsuz `-b` ifade düzeyindeki bir hatada (PK/FK/CHECK ihlali) son batch'teki geçmiş `INSERT`'ini ve `COMMIT;`'i durdurmaz, migration yarım uygulanıp "uygulandı" kaydedilir (LocalDB'de ölçüldü). §Q.2: giriş aracının onay süresi 5 dk (steam-session varsayılanı 30 sn), girdi kapanınca onay beklenir.)
 
