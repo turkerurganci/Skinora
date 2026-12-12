@@ -1,4 +1,4 @@
-# T172i — Arayüz elden geçirme: admin dışı bütün sayfalar (⚠ PARA)
+﻿# T172i — Arayüz elden geçirme: admin dışı bütün sayfalar (⚠ PARA)
 
 **Faz:** F9 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-12
 
@@ -154,7 +154,7 @@ Tur ortalaması önce 3,4/10. **Son söz proje sahibinin** (kriter 5); yukarıda
 ## Commit & PR
 - Dal: `task/T172i-arayuz` (para dalı `task/T172i-para` `6531fc58` ile birleşik)
 - Kod/belge son commit: `66fab2e7` — T172i adım 6: arayüz dili
-- PR: #PR_NO_YAZILACAK
+- PR: #398
 - CI: yöneticide
 
 ## Known Limitations / Follow-up
