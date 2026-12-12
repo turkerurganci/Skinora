@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.33** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3); doğrulama tur 1: §7.5 `token` / `tokenContract` ve olay listesinin görünürlük kararı; doğrulama tur 2: §7.5 `holdInfo` sebep taşımaz, `refundStatus` yalnız üç değer (`DETECTED` → `PENDING`), §11.1 `EmergencyHoldApplied.message` sabit cümle. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.33** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: kendi işlemine taraf olma reddi, §7.5 ödeme olayları, §8.1 bildirim `detail`, ilk adres cooldown başlatmaz (§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 

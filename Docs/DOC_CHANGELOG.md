@@ -51,6 +51,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-12 (**T172i — doğrulama tur 3 (v4.21):** §7.2 Adım 3'teki "sonucu kabul edilen bedel" notu ("ödeme adresi olmayan yeni satıcı ilk ilanını adresi kaydettikten 24 saat sonra açabilir") Orta 16 düzeltmesinden sonra yanlıştı; yerine geçerli kural yazıldı: türünün ilk adresi cooldown başlatmaz, satıcı adresi kaydettiği anda ilk ilanını açar; `wallet.payout_address_cooldown_hours` (varsayılan 24 saat) yalnız adres sonradan değiştirilince başlar (07 §5.1/§5.3, 06 §3.1a). S05 "profilinizde ödeme adresi yok" kartının metni (4 dil) aynı kurala çekildi. Başlık satırı tek cümleye indirildi; önceki başlıktaki v4.18–v4.20 ayrıntısı aşağıdaki girişlerde zaten vardı.)
+
 2026-12-12 (**T172i — doğrulama tur 1 düzeltmeleri (v4.20):** §11.2 kontrast ölçümü yumuşak zeminleri (`*-soft`) de kapsıyor, sonuç 188 çift ≥ 4,5:1 (açık temada `accent-soft` 0,10 → 0,08); §11.5 ve §11.8 hitap arayüzle aynı "siz" ("Sıra sizde", "Eşya sizde", "alıcısınız/satıcısınız"); §11.7 başlıkta ayrı "İşlemler" bağlantısı yok — işlem listesi panelin kendisi, `/transactions` panele yönlenir.)
 
 2026-12-12 (**T172i — işlem detayı yerleşimi (v4.19):** yeni §11.8: eşya adı başlık, rol bilen rozet, kartta zaman çizgisi (adım durumları), eylem sütunu önce, tek sayaçlı QR'lı ödeme bloğu, alıcı için teklif tanıma rehberi, bayrak/donma şeridi, basılamayan düğmenin gizlenmesi**)
@@ -150,7 +152,11 @@
 
 ## 07_API_DESIGN.md
 
+2026-12-12 (**T172i — doğrulama tur 3 (v4.33, içerik değişmedi):** başlık satırı onlarca cümleydi; tek cümleye indirildi (validate.md başlık kuralı, ≤ 150 karakter). Başlıkta olup burada olmayan tek parça — tur 1 notu — aşağıya kendi girişi olarak taşındı.)
+
 2026-12-12 (**T172i — doğrulama tur 2 (v4.33):** §7.5 `holdInfo.reason` kaldırıldı (admin'in hold sebebi taraflara söylenmez, 03 §8.8 / 04 §7.3; admin AD18 `emergencyHoldReason`'da görür); §7.5 `paymentEvents[].refundStatus` yalnız `PENDING` / `CONFIRMED` / `FAILED` — defterdeki `DETECTED` `PENDING` döner; §11.1 `EmergencyHoldApplied.message` sabit cümle, sebep taşımaz.)
+
+2026-12-12 (**T172i — doğrulama tur 1 (v4.32 içinde, sürüm artırılmadı):** §7.5 `paymentEvents[]` satırına `token` (olaydaki paranın token'ı; `WRONG_TOKEN`'da `ActualTokenAddress` kontratından izinli listeyle çözülür, listede yoksa dönmez) ve yalnız `WRONG_TOKEN`'da `tokenContract`; olay listesinin görünürlük kararı — iade tx'i, tutarı ve ücreti dahil iki tarafa döner, `refund` bloğu yalnız alıcıya.)
 
 2026-12-12 (**T172i — arayüz ayağı (v4.32):** §7.1 satıcı satırında `itemAssetId` (sihirbaz açık ilandaki eşyayı seçtirmez, Orta 14); §8.1 N1 listesinde `detail` (bildirim gövdesi — eşya adı, sebep; boşsa null); bildirim dilinin kaydı ön yüzce arayüz diline eşitlenir (tur Orta 7).)
 

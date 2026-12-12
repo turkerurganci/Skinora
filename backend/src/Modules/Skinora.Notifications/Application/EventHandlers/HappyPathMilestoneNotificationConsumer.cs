@@ -94,6 +94,11 @@ public sealed class HappyPathMilestoneNotificationConsumer
                     UserId = data.SellerId,
                     Type = NotificationType.DELIVERY_EXPECTED,
                     TransactionId = domainEvent.TransactionId,
+                    Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        // T172i (doğrulama tur 3 S4-1) — the body names the item.
+                        ["ItemName"] = data.ItemName,
+                    },
                 },
             ];
         }

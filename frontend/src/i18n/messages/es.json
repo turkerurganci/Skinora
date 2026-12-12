@@ -259,6 +259,7 @@
     "adminFallback": "Administrador",
     "skipToContent": "Saltar al contenido",
     "signIn": "Iniciar sesión con Steam",
+    "signInShort": "Entrar",
     "howItWorks": "Cómo funciona",
     "fees": "Comisiones",
     "security": "Seguridad",
@@ -1412,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "No hay dirección de pago en tu perfil",
-        "description": "Los pagos se envían a la dirección guardada en tu perfil. Añade una en tu perfil y vuelve — por seguridad, la dirección se puede usar 24 horas después de guardarla.",
+        "description": "Los pagos se envían a la dirección guardada en tu perfil. Añade una en tu perfil: podrás iniciar una transacción justo después de guardarla. Si cambias la dirección más adelante, por seguridad habrá que esperar 24 horas.",
         "cta": "Ir al perfil"
       },
       "noOpenNetwork": {

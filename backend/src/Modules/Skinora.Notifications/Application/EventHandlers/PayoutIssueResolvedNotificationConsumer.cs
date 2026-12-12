@@ -39,33 +39,44 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// resolution route.
 /// </para>
 /// <para>
-/// The template takes no placeholders, so <c>Parameters</c> is left empty on
-/// purpose: WP7 shipped two templates that asked for values their producer did
-/// not have, and the cheapest defence is a template with nothing to fill.
-/// <c>TransactionId</c> is still set on the request — that is the inbox target
-/// link (07 §8.1), not a template parameter.
+/// The template's only placeholder is <c>{ItemName}</c> (T172i doğrulama tur 3
+/// S4-1), and it is always filled: <see cref="ITransactionItemNameSource"/>
+/// falls back to the transaction id when the row or name is missing. WP7
+/// shipped two templates that asked for values their producer did not have, so
+/// nothing else is added here. <c>TransactionId</c> is still set on the request
+/// — that is the inbox target link (07 §8.1), not a template parameter.
 /// </para>
 /// </remarks>
 public sealed class PayoutIssueResolvedNotificationConsumer
     : NotificationConsumerBase<SellerPayoutIssueResolvedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public PayoutIssueResolvedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<PayoutIssueResolvedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.payout-issue-resolved";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         SellerPayoutIssueResolvedEvent domainEvent,
         CancellationToken cancellationToken)
-        => Task.FromResult(Build(domainEvent));
+    {
+        ArgumentNullException.ThrowIfNull(domainEvent);
+
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
+        return Build(domainEvent, itemName);
+    }
 
     internal static IReadOnlyCollection<NotificationRequest> Build(
-        SellerPayoutIssueResolvedEvent domainEvent)
+        SellerPayoutIssueResolvedEvent domainEvent,
+        string itemName)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
@@ -76,6 +87,10 @@ public sealed class PayoutIssueResolvedNotificationConsumer
                 UserId = domainEvent.SellerId,
                 Type = NotificationType.PAYOUT_ISSUE_RESOLVED,
                 TransactionId = domainEvent.TransactionId,
+                Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["ItemName"] = itemName,
+                },
             },
         ];
     }

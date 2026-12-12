@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.20** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: doğrulama tur 1 düzeltmeleri (v4.20); §11.8 işlem detayı yerleşimi (v4.19); §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.21** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i doğrulama tur 3: §7.2 ilk ödeme adresi hemen kullanılır, bekleme yalnız adres değişince başlar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -850,7 +850,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 >
 > **Neden kaldırıldı — satır içi giriş hiçbir zaman çalışmıyordu.** Eski metin *“profilde yoksa: boş, zorunlu”* diyordu ve sihirbaz bunu uyguluyordu; ama girilen adres istek gövdesine konuyor, backend kapısı ise **profile** bakıyordu, dolayısıyla satıcı dört adımı doldurup 422 ile duvara çarpıyordu (`Prova-InlineSellerWalletUnreachable`). Aynı ayrışmanın güvenlik yüzü daha ağırdı: 02 §12.3'ün adrese atadığı iki kontrol (Steam yeniden-onayı + 24 saatlik cooldown) profil yazma yolunda dururken ödeme gövdedeki adrese gidiyordu.
 >
-> **Sonucu kabul edilen bedel:** ödeme adresi olmayan yeni satıcı ilk ilanını, adresi Ayarlar'dan kaydettikten **24 saat sonra** açabilir (`wallet.payout_address_cooldown_hours`). Bu zaten fiili davranıştı; artık ekranda dürüstçe söyleniyor.
+> **İlk adres hemen kullanılır (T172i):** ödeme adresi olmayan yeni satıcı, adresi profilden kaydettiği anda ilk ilanını açabilir — kullanıcının o türde hiçbir ağda adresi yokken yaptığı ilk kayıt bir değişiklik değildir ve cooldown başlatmaz (07 §5.1/§5.3, 06 §3.1a). Cooldown (`wallet.payout_address_cooldown_hours`, varsayılan 24 saat) yalnız adres sonradan değiştirildiğinde başlar. S05'teki "profilinizde ödeme adresi yok" kartı bunu söyler: adresi ekleyin, hemen işlem başlatın; değiştirirseniz 24 saat beklenir. *(v3.1'den T172i'ye kadar ilk adres de 24 saat bekletiyordu ve bu metin onu "kabul edilen bedel" olarak yazıyordu; Orta 16 ile kalktı.)*
 
 #### Adım 4: Özet ve Onay
 

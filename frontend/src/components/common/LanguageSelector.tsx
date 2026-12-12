@@ -59,19 +59,21 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
   const current = LOCALE_LABELS[currentLocale] ?? LOCALE_LABELS.en;
 
   return (
-    <div ref={containerRef} className={cn("relative inline-block", className)}>
+    // T172i doğrulama tur 3 S4-3 — dar başlıkta "中文" iki satıra kırılıp logoya
+    // yapışıyordu: düğme küçülmez ve metni kırmaz (shrink-0 + nowrap).
+    <div ref={containerRef} className={cn("relative inline-block shrink-0", className)}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t("ariaLabel")}
-        className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] px-2 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:px-2.5"
       >
-        <Globe className="h-4 w-4" aria-hidden="true" />
+        <Globe className="h-4 w-4 flex-none" aria-hidden="true" />
         <span>{current.code}</span>
         <svg
-          className={cn("h-4 w-4 transition-transform", open && "rotate-180")}
+          className={cn("hidden h-4 w-4 transition-transform sm:block", open && "rotate-180")}
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"

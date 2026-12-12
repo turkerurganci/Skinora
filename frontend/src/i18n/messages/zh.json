@@ -259,6 +259,7 @@
     "adminFallback": "管理员",
     "skipToContent": "跳到内容",
     "signIn": "通过 Steam 登录",
+    "signInShort": "登录",
     "howItWorks": "如何运作",
     "fees": "费用",
     "security": "安全",
@@ -1412,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "您的个人资料中没有收款地址",
-        "description": "款项将支付到您个人资料中保存的地址。请先在个人资料中添加地址再返回 — 出于安全考虑，地址在保存 24 小时后才可使用。",
+        "description": "款项将支付到您个人资料中保存的地址。请在个人资料中添加地址，保存后即可立即开始交易。之后如更改地址，出于安全考虑需等待 24 小时。",
         "cta": "前往个人资料"
       },
       "noOpenNetwork": {

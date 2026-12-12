@@ -31,6 +31,17 @@ public class NotificationItemNameTemplateTests
             NotificationType.PAYMENT_RECEIVED,
             NotificationType.PAYMENT_REFUNDED,
             NotificationType.FLAG_RESOLVED,
+            // T172i doğrulama tur 3 S4-1 — the rest of the user-facing
+            // transaction notifications.
+            NotificationType.DELIVERY_EXPECTED,
+            NotificationType.SELLER_PAYMENT_SENT,
+            NotificationType.TIMEOUT_WARNING,
+            NotificationType.LATE_PAYMENT_REFUNDED,
+            NotificationType.DISPUTE_RESULT,
+            NotificationType.INSUFFICIENT_PAYMENT,
+            NotificationType.OVERPAYMENT_REFUNDED,
+            NotificationType.WRONG_TOKEN_REFUND,
+            NotificationType.PAYOUT_ISSUE_RESOLVED,
         ];
         foreach (var type in types)
         {
@@ -55,8 +66,8 @@ public class NotificationItemNameTemplateTests
             provider.GetRequiredService<IStringLocalizer<NotificationTemplates>>(),
             NullLogger<ResxNotificationTemplateResolver>.Instance);
 
-        // The union of what the five producers pass (TransactionId included,
-        // as PAYMENT_REFUNDED and FLAG_RESOLVED still carry it).
+        // The union of what the producers pass (TransactionId included, as
+        // PAYMENT_REFUNDED and FLAG_RESOLVED still carry it).
         var rendered = resolver.Resolve(type, locale, new Dictionary<string, string>
         {
             ["ItemName"] = Item,
@@ -66,6 +77,15 @@ public class NotificationItemNameTemplateTests
             ["PaymentAddress"] = "TPaymentAddr0000000000000000000001",
             ["RefundAddress"] = "TRefundAddr000000000000000000000000",
             ["Outcome"] = "APPROVED",
+            ["RemainingMinutes"] = "15",
+            ["GasFee"] = "1.10",
+            ["Stablecoin"] = "USDT",
+            ["ExpectedAmount"] = "104.90",
+            ["ReceivedAmount"] = "84.90",
+            ["RefundAmount"] = "83.80",
+            ["ExcessAmount"] = "5.00",
+            ["ExpectedStablecoin"] = "USDT",
+            ["ActualStablecoin"] = "USDC",
         });
 
         Assert.Contains(Item, rendered.Body, StringComparison.Ordinal);

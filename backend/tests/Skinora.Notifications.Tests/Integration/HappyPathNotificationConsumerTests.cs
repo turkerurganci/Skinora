@@ -435,7 +435,10 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
         var request = Assert.Single(dispatcher.Requests);
         Assert.Equal(NotificationType.DELIVERY_EXPECTED, request.Type);
         Assert.Equal(tx.Id, request.TransactionId);
-        Assert.Empty(request.Parameters);
+        // T172i doğrulama tur 3 S4-1 — the body names the item, and nothing else
+        // is filled in (the template has no other placeholder).
+        Assert.Equal("AK-47 | Redline", Assert.Single(request.Parameters, p => p.Key == "ItemName").Value);
+        Assert.Single(request.Parameters);
     }
 
     [Fact]
@@ -487,6 +490,8 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
             r => r.Type == NotificationType.SELLER_PAYMENT_SENT);
         Assert.Equal(_seller.Id, sellerPayout.UserId);
         Assert.Equal("99.70", sellerPayout.Parameters["Amount"]);
+        // T172i doğrulama tur 3 S4-1 — the body names the item.
+        Assert.Equal("AK-47 | Redline", sellerPayout.Parameters["ItemName"]);
 
         var completed = dispatcher.Requests
             .Where(r => r.Type == NotificationType.TRANSACTION_COMPLETED)

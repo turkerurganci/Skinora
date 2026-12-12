@@ -40,7 +40,7 @@
     <value>Ödeme emanete alındı — eşyayı gönderin</value>
   </data>
   <data name="DELIVERY_EXPECTED_Body" xml:space="preserve">
-    <value>Alıcı ödemeyi yaptı. Teslimat süresi dolmadan eşyayı Steam üzerinden alıcıya gönderin.</value>
+    <value>Alıcı {ItemName} için ödemeyi yaptı. Teslimat süresi dolmadan eşyayı Steam üzerinden alıcıya gönderin.</value>
   </data>
   <data name="TRANSACTION_COMPLETED_Title" xml:space="preserve">
     <value>İşlem tamamlandı</value>
@@ -52,13 +52,13 @@
     <value>Ödeme gönderildi</value>
   </data>
   <data name="SELLER_PAYMENT_SENT_Body" xml:space="preserve">
-    <value>Cüzdanınıza {Amount} USDT gönderildi.</value>
+    <value>{ItemName} işlemi için cüzdanınıza {Amount} USDT gönderildi.</value>
   </data>
   <data name="TIMEOUT_WARNING_Title" xml:space="preserve">
     <value>Süre dolmak üzere</value>
   </data>
   <data name="TIMEOUT_WARNING_Body" xml:space="preserve">
-    <value>İşlem süresi {RemainingMinutes} dakika sonra dolacak.</value>
+    <value>{ItemName} işleminin süresi {RemainingMinutes} dakika sonra dolacak.</value>
   </data>
   <data name="TRANSACTION_CANCELLED_Title" xml:space="preserve">
     <value>İşlem iptal edildi</value>
@@ -82,7 +82,7 @@
     <value>Geç ödeme iade edildi</value>
   </data>
   <data name="LATE_PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>Cüzdanınıza {Amount} USDT iade edildi (iadenin {GasFee} USDT ağ ücreti düşüldü).</value>
+    <value>{ItemName} işlemi için cüzdanınıza {Amount} USDT iade edildi (iadenin {GasFee} USDT ağ ücreti düşüldü).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Ödeme iade edildi</value>
@@ -94,7 +94,7 @@
     <value>Anlaşmazlık çözüldü</value>
   </data>
   <data name="DISPUTE_RESULT_Body" xml:space="preserve">
-    <value>Anlaşmazlık çözüldü: {Outcome}.</value>
+    <value>{ItemName} işlemindeki anlaşmazlık çözüldü: {Outcome}.</value>
   </data>
   <data name="FLAG_RESOLVED_Title" xml:space="preserve">
     <value>İşaret kaldırıldı</value>
@@ -142,19 +142,19 @@
     <value>Eksik ödeme — doğru tutarı tekrar gönderin</value>
   </data>
   <data name="INSUFFICIENT_PAYMENT_Body" xml:space="preserve">
-    <value>{ReceivedAmount} {Stablecoin} aldık ama beklenen {ExpectedAmount} {Stablecoin} idi. Alınan tutardan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor; lütfen süre dolmadan önce {ExpectedAmount} {Stablecoin} tutarının tamamını tekrar gönderin.</value>
+    <value>{ItemName} işlemi için {ReceivedAmount} {Stablecoin} aldık ama beklenen {ExpectedAmount} {Stablecoin} idi. Alınan tutardan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor; lütfen süre dolmadan önce {ExpectedAmount} {Stablecoin} tutarının tamamını tekrar gönderin.</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Fazla ödeme iade ediliyor</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{ReceivedAmount} {Stablecoin} gönderdiniz ama yalnızca {ExpectedAmount} {Stablecoin} gerekliydi. Aradaki {ExcessAmount} {Stablecoin} farktan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor.</value>
+    <value>{ItemName} işlemi için {ReceivedAmount} {Stablecoin} gönderdiniz ama yalnızca {ExpectedAmount} {Stablecoin} gerekliydi. Aradaki {ExcessAmount} {Stablecoin} farktan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor.</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Title" xml:space="preserve">
     <value>Yanlış token tespit edildi — iade ediliyor</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Body" xml:space="preserve">
-    <value>İşlem {ExpectedStablecoin} bekliyordu ama {ReceivedAmount} {ActualStablecoin} alındı. Tutardan {GasFee} {ActualStablecoin} ağ ücreti düşülerek {RefundAmount} {ActualStablecoin} {RefundAddress} adresine iade ediliyor; lütfen doğru token ile tekrar gönderin.</value>
+    <value>{ItemName} işlemi {ExpectedStablecoin} bekliyordu ama {ReceivedAmount} {ActualStablecoin} alındı. Tutardan {GasFee} {ActualStablecoin} ağ ücreti düşülerek {RefundAmount} {ActualStablecoin} {RefundAddress} adresine iade ediliyor; lütfen doğru token ile tekrar gönderin.</value>
   </data>
   <data name="ACCOUNT_SUSPENDED_Title" xml:space="preserve">
     <value>Hesabınız askıya alındı</value>
@@ -172,7 +172,7 @@
     <value>Ödeme sorununuz çözüldü</value>
   </data>
   <data name="PAYOUT_ISSUE_RESOLVED_Body" xml:space="preserve">
-    <value>Bildirdiğiniz ödeme sorunu çözüldü. Ayrıntıları işlem sayfasından görebilirsiniz.</value>
+    <value>{ItemName} işlemi için bildirdiğiniz ödeme sorunu çözüldü. Ayrıntıları işlem sayfasından görebilirsiniz.</value>
   </data>
   <data name="DELIVERY_DETECTED_Title" xml:space="preserve">
     <value>Eşyanız gelmiş görünüyor</value>

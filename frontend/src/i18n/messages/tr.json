@@ -259,6 +259,7 @@
     "adminFallback": "Admin",
     "skipToContent": "İçeriğe geç",
     "signIn": "Steam ile Giriş",
+    "signInShort": "Giriş Yap",
     "howItWorks": "Nasıl çalışır",
     "fees": "Ücretler",
     "security": "Güvenlik",
@@ -1412,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "Profilinizde ödeme adresi yok",
-        "description": "Ödemeler profilinizde kayıtlı adrese yapılır. Profilinizden bir adres ekleyip geri dönün — güvenlik nedeniyle adres, kaydettikten 24 saat sonra kullanılabilir olur.",
+        "description": "Ödemeler profilinizde kayıtlı adrese yapılır. Profilinizden bir adres ekleyin; kaydettikten hemen sonra işlem başlatabilirsiniz. Adresi sonradan değiştirirseniz güvenlik için 24 saat beklersiniz.",
         "cta": "Profile Git"
       },
       "noOpenNetwork": {

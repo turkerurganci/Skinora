@@ -52,8 +52,8 @@ Etiketler: **kapandı** (commit) / **backlog** (satır adı) / **bırakıldı** 
 | Orta 1 anonim başlık | kapandı — `b6c5952d`; engelleme kartında girişe bağlantı (`SignInRequired`) `6a2c8b92` |
 | Orta 2 açılış | kapandı — `b6c5952d` ("0 işlem" kalktı, vaat metni düzeltildi, K3 kartı) |
 | Orta 3 404 stilsiz | kapandı — `b6c5952d` |
-| Orta 4 429 | kısmen — 4xx (408/429 hariç) yeniden denenmez, hata kartı beklemeden çıkar (`382eb3f5`); 429 için ayrı metin ve otomatik yeniden denemenin yapıldığı ve sayfa başı istek sınırının gözden geçirildiği notlarda **kaynakta yok** |
-| Orta 5 hata ekranları | kısmen — `b6c5952d` (notlarda "kısmen" yazılı); işlem sayfası hata kartı ve dönüş düğmeleri için kalan işin kaydı **kaynakta yok** |
+| Orta 4 429 | kapandı — tur 1 düzeltmesi `7b383736` (S3-2): `ErrorState` 429'a ayrı metin ve geri sayımlı otomatik yeniden deneme; 4xx (408/429 hariç) yeniden denenmez (`382eb3f5`). Tur 2 bağımsız doğrulamasında bozma F12 (429 → genel metin) ve F14 (4xx yeniden deneniyor) yakalandı |
+| Orta 5 hata ekranları | kapandı — tur 1 düzeltmesi `7b383736` (S3-2): bütün `ErrorState` sayfaları hatayı türüyle verir (401/403/404/429/5xx/çevrimdışı), işlem sayfasında 404 kartı. Tur 2 bağımsız doğrulamasında bozma F13 (detay sayfası 404 kartı yok) yakalandı |
 | Orta 6 `<dialog>` sol üst | kapandı — `382eb3f5` (backlog `ConfirmDialogsOpenTopLeft` ✅; görüntü `shots/s8`) |
 | Orta 7 bildirim dili/içeriği | kapandı — `2225131e` (`AuthInitializer` dili eşitler, bildirimde `detail`); eşya adı: `TRANSACTION_FLAGGED` tur 1 (`7b383736`), `PAYMENT_WINDOW_OPEN` / `BUYER_ACCEPTED` / `PAYMENT_RECEIVED` / `PAYMENT_REFUNDED` / `FLAG_RESOLVED` tur 2 düzeltmesi; saklanan TR iptal sebebi → backlog `BackendTextsTurkishOnly` |
 | Orta 8 oranlar ×100 | kapandı — `9389b8d0` (+ test) |
@@ -88,7 +88,7 @@ Etiketler: **kapandı** (commit) / **backlog** (satır adı) / **bırakıldı** 
 | Düşük 10 EN profilde "2 ay" | kapandı — `2225131e` (yerelleştirildi) |
 | Düşük 11 mobil dokunma hedefi | kapandı — `b6c5952d` |
 | Düşük 12 odak halkası / içeriğe atla | kapandı — `b6c5952d` |
-| Düşük 13 emoji ikonlar | kısmen — auth + başlık `b6c5952d`, `382eb3f5` (ikon dosyaları); kalan 13 dosyanın hepsinin temizlendiği notlarda **kaynakta yok** |
+| Düşük 13 emoji ikonlar | kapandı — `b6c5952d`, `382eb3f5` (ikonlar `lucide-react`). Tur 3 bağımsız doğrulaması "emoji ikon kalmadı" dedi; 2026-12-12 taramasında admin dışı `.tsx` dosyalarında emoji yok (kalan `✓` / `★` metin işaretleri; `★` CS2 bıçak adının parçası) |
 | Düşük 14 404 isteği iki kez | kapandı — `382eb3f5` (4xx yeniden denenmez) |
 | Düşük 15 iptal modalı sonuç anlatmıyor | kapandı — `576471d2` |
 | Düşük 16 kimlik anlamsız | kapandı — `6a2c8b92` (panel), `576471d2` (detay: eşya adı başlık, kimlik ikincil) |
@@ -210,6 +210,20 @@ Para düzeltmeleri `4c46856a` (dal `task/T172i-para2`, birleşme `c6516b8e`; ayr
 | S4-6 | Yerel tam Transactions entegrasyon koşusunda 16 test 1 ms'de düştü | Kod değişikliği yok; yönetici CI "4. Integration test" sonucunu okur |
 | S4-7 | Evren/instance bitleri farklı SteamID64 K1'i geçiyor (not) | Değişiklik yok (doğrulayıcı önerisi "yok"; kabulde `NOT_A_PARTY`, para/itibar etkisi yok) |
 
+### Tur 3 — ✗ FAIL (HEAD `394d969e`; rapor `f9-handoff\T172i_VALIDATION-3.md`)
+
+Bütün bulgular tek commit'te kapandı (bu raporu içeren commit, dal `task/T172i-arayuz`).
+
+| # | Bulgu | Kapanış |
+|---|---|---|
+| S1-1 | Sihirbazın "ödeme adresi yok" kartı ilk adres için "24 saat sonra kullanılabilir" diyor; Orta 16'dan sonra yanlış. 04 de aynı eski kuralı yazıyor | `walletMissing.description` 4 dilde yeni kurala göre: ilk adresle hemen işlem başlatılır, adres sonradan değişirse 24 saat beklenir (kart yalnız hiçbir ağda ödeme adresi yokken çıkar, yani her zaman ilk adres durumu). 04 §7.2 notu yeniden yazıldı (v4.21). Tarama (`24 saat`, `24 hours`, `24 horas`, `24 小时`, `cooldown`): eski kuralı yazan başka ekran metni ya da belge yok. Metni kilitleyen test yoktu; `EligibilityGate.test.tsx`'e 4 dilde test eklendi (eski TR metniyle düşüyor — denendi) |
+| S4-1 | `INSUFFICIENT_PAYMENT` ve `WRONG_TOKEN_REFUND` gövdesinde eşya adı yok | Kullanıcıya giden bütün işlem bildirimleri tarandı; eşya adı taşımayan 9 tür vardı, hepsine `{ItemName}` (4 dil): `INSUFFICIENT_PAYMENT`, `WRONG_TOKEN_REFUND`, `OVERPAYMENT_REFUNDED`, `LATE_PAYMENT_REFUNDED`, `DISPUTE_RESULT`, `PAYOUT_ISSUE_RESOLVED` (olayda ad yok → yeni `ITransactionItemNameSource`, `TransactionItemNameLookup` üstünde; satır yoksa işlem kimliği), `DELIVERY_EXPECTED`, `SELLER_PAYMENT_SENT` (işlem satırı zaten okunuyordu), `TIMEOUT_WARNING` (olay adı taşıyordu, şablon kullanmıyordu). Yönetici bildirimleri bilerek kimlik yazar; `PAYMENT_INCORRECT`'in üreticisi yok. Backlog `BackendTextsTurkishOnly` güncellendi. Testler: `TransactionNotificationItemNameTests` (8 tüketici × 4 dil, sorulan kimlik olayınki), `NotificationItemNameTemplateTests` 9 tür eklendi, entegrasyon `DELIVERY_EXPECTED` / `SELLER_PAYMENT_SENT`. Bozma: `BuyerPaymentInsufficient` tüketicisinden adı kaldırınca 8 test, TR `WRONG_TOKEN_REFUND` şablonundan kaldırınca 2 test düştü (geri alındı) |
+| S4-2 | Backlog durum satırı "2 yeni, net −2" | Satırlardan sayıldı: 4 kapandı, 3 yeni (`BackendTextsTurkishOnly`, `TosModalOver403Card`, `FirstAddressTwoNetworkRace`); aktif satır 63 → 62, net −1 |
+| S4-3 | (a) ZH mobil açılışta dil seçici iki satır, logoya yapışık; (b) herkese açık profilde "Tamamlanan işlem" kutu kenarına değiyor | (a) Dil seçici `shrink-0` + `whitespace-nowrap`, telefonda ok ikonu gizli; giriş düğmesi telefonda kısa etiket (`nav.signInShort`: Giriş Yap / Sign In / Entrar / 登录) — uzun etiket alanı yiyordu. (b) Herkese açık profilde kutular telefonda satır (etiket solda, sayı sağda), `sm`'den itibaren üç sütun. Ölçüm: üretim derlemesi (`next start`), 390 px, 4 dil × 2 tema; dil seçici tek satır, logo ile 57–79 px boşluk, yatay taşma yok; profil etiketleri taşmıyor, sayı kutunun içinde. API yanıtları sahte (route interception, backend yok). Görüntüler `f9-handoff\ui-tour-2026-12-11\shots\fix3\` (+ `measure.json`) |
+| S4-4 | Rapor kriter (4) tablosu Orta 4/5, Düşük 13 eski | Tablo güncellendi; bu bölüm eklendi |
+| S4-5 | 07 başlık satırı onlarca cümle | 07 başlığı tek cümle (≤ 150); başlıkta olup DOC_CHANGELOG'da olmayan tur 1 notu oraya taşındı. Aynı durumdaki 04 (224 karakter) ve DEPLOY_RUNBOOK (190) başlıkları da kısaltıldı |
+| S4-6 | Yerel LocalDB yük altında zaman aşımı (not) | Kod değişikliği yok |
+
 ## Gerçek Uç
 
 - Gerçek uç: **yok** — dış uca (Steam, zincir, sidecar HTTP istemcisi, Telegram/Resend API) istek atan kod değişmedi. Ölçüm: `git diff origin/main...HEAD --name-only` içinde `frontend/`, `Docs/`, `e2e/` dışında yalnız `backend/src/Modules/{Transactions,Users,Notifications,Admin}` ve `Skinora.API/Controllers/TransactionsController.cs` + testleri var; sidecar dizinleri (`sidecar-steam`, `sidecar-blockchain`) hiç değişmedi. `git diff origin/main...HEAD -U0 -- . ':!frontend' ':!Docs' ':!e2e'` çıktısında `HttpClient|steamcommunity|api.telegram|resend|fetch(|SidecarClient|https?://` eşleşmesi 0. Ön yüzde yeni `fetch(` yalnız kendi backend'ine (`${API_BASE_URL}/auth/refresh`, sekmeler arası kilit) gidiyor; Telegram bağlantısı yalnız `?start=<kod>` ekleyen metin biçimlendirmesi (tarayıcı açar, kod istek atmaz).
@@ -222,12 +236,12 @@ Para düzeltmeleri `4c46856a` (dal `task/T172i-para2`, birleşme `c6516b8e`; ayr
 
 ## Commit & PR
 - Dal: `task/T172i-arayuz` (para dalı `task/T172i-para` `6531fc58` ile birleşik)
-- Kod/belge: yapım son commit `66fab2e7` (adım 6); doğrulama tur 1 düzeltmeleri `7b383736`, `9a1c0a58`, `4c46856a` (birleşme `c6516b8e`); tur 2 `92fd6138` (prettier) ve bu raporu içeren commit (S4-1…S4-5)
+- Kod/belge: yapım son commit `66fab2e7` (adım 6); doğrulama tur 1 düzeltmeleri `7b383736`, `9a1c0a58`, `4c46856a` (birleşme `c6516b8e`); tur 2 `92fd6138` (prettier) ve `394d969e` (S4-1…S4-5); tur 3 düzeltmeleri bu raporu içeren commit
 - PR: #398
 - CI: yöneticide
 
 ## Known Limitations / Follow-up
-- **BackendTextsTurkishOnly** (backlog ⚪, yeni): bildirim şablonları 4 dilde; işlemde saklanan TR iptal sebebi EN/ES/ZH gövdesinin içine Türkçe gömülü geliyor, `FLAG_RESOLVED` `{Outcome}` ham `APPROVED`/`REJECTED`. Ham işlem kimliği parçası tur 2'de kapandı.
+- **BackendTextsTurkishOnly** (backlog ⚪, yeni): bildirim şablonları 4 dilde; işlemde saklanan TR iptal sebebi EN/ES/ZH gövdesinin içine Türkçe gömülü geliyor, `FLAG_RESOLVED` `{Outcome}` ham `APPROVED`/`REJECTED`, `DISPUTE_RESULT` `{Outcome}` sabit Türkçe. Ham işlem kimliği parçası tur 2'de, kalan eşya adsız kullanıcı bildirimleri tur 3'te kapandı.
 - **TosModalOver403Card** (backlog ⚪, yeni): şart penceresinin arkasında 403 kartı (Düşük 8).
 - Hukuk sayfalarında `[şirket bilgisi eklenecek]` yer tutucuları ve "taslak" etiketi — şirket kararı (T168/T173 ön koşulu).
 - 04 UI Specs §7.3 S07 banner metinleri zaman çizelgesine göre yazılmadı (para ayağı notu; ekran tasarımı tasarım ayağında yeniden yapıldı, S07 metin satırlarının güncel olduğu doğrulanmadı).
@@ -240,5 +254,5 @@ Para düzeltmeleri `4c46856a` (dal `task/T172i-para2`, birleşme `c6516b8e`; ayr
 - **Dış varsayımlar:** Yeni paket sürümleri ve lisansları yukarıda (Altyapı). Steam/zincir/Telegram/Resend'e bu görevde istek atılmadı. Tur ortamı gerçek backend (Production ortamı) + LocalDB + sahte sidecar (Steam/TRON/Ethereum); gerçek ürün görselleri ve gerçek Steam OpenID gezilemedi (tur raporu §1.5).
 - **Tur ortamı notu:** bir Shopfolio süreci 127.0.0.1:5611'i tuttuğu için tur backend'i 127.0.0.2:5611'e yönlendirildi (`TOUR_STEAM_SIDECAR_URL`); Shopfolio'ya dokunulmadı.
 - **Para dalı birleştirme:** `6531fc58`'de çakışma yalnız i18n'de, iki taraf da korundu.
-- **Sürüm kayıt zinciri:** 07 para ayağında v4.31, tasarım ayağında v4.32, doğrulama tur 2 düzeltmelerinde v4.33; 06 v6.45 (para ayağı); 04 tasarım ayağında v4.19 (§11.8), tur 1 düzeltmesinde v4.20. Başlık satırı ve DOC_CHANGELOG girdileri her adımda yazıldı.
+- **Sürüm kayıt zinciri:** 07 para ayağında v4.31, tasarım ayağında v4.32, doğrulama tur 2 düzeltmelerinde v4.33; 06 v6.45 (para ayağı); 04 tasarım ayağında v4.19 (§11.8), tur 1 düzeltmesinde v4.20, tur 3 düzeltmesinde v4.21 (07 tur 3'te yalnız başlık kısaldı, v4.33 kaldı). Başlık satırı ve DOC_CHANGELOG girdileri her adımda yazıldı.
 - **Yönetici düzeni:** rapor, status, memory ve PR kapanış ajanında; dal CI'ı ve doğrulama yöneticide.

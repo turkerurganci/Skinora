@@ -69,12 +69,19 @@ export function Header({ className, unreadNotifications = 0 }: HeaderProps) {
             <>
               <LanguageSelector />
               <ThemeToggle />
+              {/* T172i doğrulama tur 3 S4-3 — 390 px'de uzun etiket ("通过 Steam
+                  登录", "Iniciar sesión con Steam") dil seçiciyi ve logoyu
+                  sıkıştırıyordu; telefonda kısa etiket. */}
               <Link
                 href={href("/auth/login")}
-                className={buttonClasses({ size: "md", className: "ml-1" })}
+                className={buttonClasses({
+                  size: "md",
+                  className: "ml-1 shrink-0 whitespace-nowrap",
+                })}
                 data-testid="header-sign-in"
               >
-                {t("signIn")}
+                <span className="sm:hidden">{t("signInShort")}</span>
+                <span className="hidden sm:inline">{t("signIn")}</span>
               </Link>
             </>
           )}

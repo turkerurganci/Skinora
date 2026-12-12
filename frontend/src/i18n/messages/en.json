@@ -259,6 +259,7 @@
     "adminFallback": "Admin",
     "skipToContent": "Skip to content",
     "signIn": "Sign In with Steam",
+    "signInShort": "Sign In",
     "howItWorks": "How it works",
     "fees": "Fees",
     "security": "Security",
@@ -1412,7 +1413,7 @@
       },
       "walletMissing": {
         "title": "No payout address on your profile",
-        "description": "Listings pay out to the address saved on your profile. Add one in your profile, then come back — for security the address becomes usable 24 hours after you save it.",
+        "description": "Listings pay out to the address saved on your profile. Add one in your profile — you can start a transaction right after saving it. If you change the address later, there is a 24-hour wait for security.",
         "cta": "Go to Profile"
       },
       "noOpenNetwork": {

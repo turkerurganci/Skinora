@@ -34,20 +34,26 @@ namespace Skinora.Notifications.Application.EventHandlers;
 public sealed class DisputeEscalatedNotificationConsumer
     : NotificationConsumerBase<DisputeEscalatedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public DisputeEscalatedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<DisputeEscalatedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.dispute-escalated";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         DisputeEscalatedEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        // T172i (doğrulama tur 3 S4-1) — the body names the item.
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
         var requests = new List<NotificationRequest>(2);
 
         if (domainEvent.AutoEscalated)
@@ -56,8 +62,8 @@ public sealed class DisputeEscalatedNotificationConsumer
             // per-recipient localization of this {Outcome} fragment stays
             // deferred (notification-architecture follow-up); keep the TR fallback.
             const string AutoOutcome = "İşleminiz incelemeye alındı";
-            requests.Add(BuildRequest(domainEvent, domainEvent.BuyerId, AutoOutcome));
-            requests.Add(BuildRequest(domainEvent, domainEvent.SellerId, AutoOutcome));
+            requests.Add(BuildRequest(domainEvent, domainEvent.BuyerId, AutoOutcome, itemName));
+            requests.Add(BuildRequest(domainEvent, domainEvent.SellerId, AutoOutcome, itemName));
         }
         else
         {
@@ -65,16 +71,17 @@ public sealed class DisputeEscalatedNotificationConsumer
             // pre-localizes the outcome in the buyer's locale and rides it on the
             // event. Fall back to Turkish for older events without OutcomeText.
             var manualOutcome = domainEvent.OutcomeText ?? "İtirazınız admin ekibine iletildi";
-            requests.Add(BuildRequest(domainEvent, domainEvent.BuyerId, manualOutcome));
+            requests.Add(BuildRequest(domainEvent, domainEvent.BuyerId, manualOutcome, itemName));
         }
 
-        return Task.FromResult<IReadOnlyCollection<NotificationRequest>>(requests);
+        return requests;
     }
 
     private static NotificationRequest BuildRequest(
         DisputeEscalatedEvent domainEvent,
         Guid recipientUserId,
-        string outcome) => new()
+        string outcome,
+        string itemName) => new()
         {
             UserId = recipientUserId,
             Type = NotificationType.DISPUTE_RESULT,
@@ -82,6 +89,7 @@ public sealed class DisputeEscalatedNotificationConsumer
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Outcome"] = outcome,
+                ["ItemName"] = itemName,
             },
         };
 }

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CircleCheck, CircleSlash, Info, Star, TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
 import { formatPercent, formatScore } from "./helpers";
 
@@ -43,23 +44,30 @@ export function ReputationCard({
         <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
         {variant === "public" && <p className="text-xs text-fg-subtle">{t("publicHint")}</p>}
       </div>
+      {/* T172i doğrulama tur 3 S4-3 — herkese açık profilde üç kutu 390 px'de
+          ~75 px'e düşüyor, "Tamamlanan" / "Transacciones" gibi tek kelime
+          kutuya sığmayıp kenara değiyordu. Telefonda kutular satır olur
+          (etiket solda, sayı sağda); sm'den itibaren üç sütun. */}
       <dl
-        className={`grid gap-2 sm:gap-3 ${variant === "own" ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3"}`}
+        className={`grid gap-2 sm:gap-3 ${variant === "own" ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3"}`}
       >
         <ReputationStat
           icon={<Star className="h-4 w-4" aria-hidden="true" />}
           label={t("score")}
           value={formatScore(reputationScore, locale)}
+          inlineOnMobile={variant === "public"}
         />
         <ReputationStat
           icon={<CircleCheck className="h-4 w-4" aria-hidden="true" />}
           label={t("completedCount")}
           value={formatNumber(completedTransactionCount, locale)}
+          inlineOnMobile={variant === "public"}
         />
         <ReputationStat
           icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
           label={t("successRate")}
           value={rate(successfulTransactionRate)}
+          inlineOnMobile={variant === "public"}
         />
         {variant === "own" && (
           <ReputationStat
@@ -82,14 +90,37 @@ export function ReputationCard({
   );
 }
 
-function ReputationStat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function ReputationStat({
+  icon,
+  label,
+  value,
+  inlineOnMobile = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  /** Telefonda tek satır (etiket solda, sayı sağda); sm'den itibaren kutu. */
+  inlineOnMobile?: boolean;
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 p-3 sm:p-4">
-      <dt className="flex items-start gap-1.5 text-xs font-medium leading-snug text-fg-subtle">
+    <div
+      className={cn(
+        "flex min-w-0 gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 p-3 sm:p-4",
+        inlineOnMobile
+          ? "flex-row items-center justify-between sm:flex-col sm:items-stretch sm:justify-start"
+          : "flex-col",
+      )}
+    >
+      <dt className="flex min-w-0 items-start gap-1.5 text-xs font-medium leading-snug text-fg-subtle">
         <span className="mt-px flex-none text-accent-text">{icon}</span>
         {label}
       </dt>
-      <dd className="num mt-auto text-xl font-semibold tracking-tight text-fg sm:text-2xl">
+      <dd
+        className={cn(
+          "num font-semibold tracking-tight text-fg sm:text-2xl",
+          inlineOnMobile ? "flex-none text-lg sm:mt-auto" : "mt-auto text-xl",
+        )}
+      >
         {value}
       </dd>
     </div>
