@@ -133,7 +133,7 @@ Betik: her satır `sed` ile bozuldu, ilgili testler koşuldu (`dotnet test … -
 
 - Dal: `task/T172j-alarm-tr`
 - Commit'ler: `f3e0f7b7` (kod + test + belge), rapor/status commit'i (son hash PR'da)
-- PR: PR_NO
+- PR: #399
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
