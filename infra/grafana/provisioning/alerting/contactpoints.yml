@@ -1,5 +1,6 @@
 # T16 — Grafana Alerting contact points (05 §9.3)
 # T165 — money-alarm contact point (Telegram + e-mail) and message templates fixed.
+# T172j — every message in Turkish (templates.yml).
 #
 # Values are substituted by the skinora-grafana-provisioning render step
 # (docker-compose.yml), not by Grafana:
@@ -19,6 +20,13 @@
 # They are now plain Grafana notification templates. Grafana's provisioning
 # interpolates dollar-prefixed environment names, so no dollar sign appears in
 # a template here (use .Labels, not the dollar-labels variable).
+#
+# T172j — the texts live in templates.yml (named templates "skinora.*"); a
+# message here only calls one. E-mail: `message` replaces the alert list of
+# Grafana's built-in HTML e-mail with the Turkish body (skinora.email.body);
+# the header (folder › alert title) and Grafana's one-line footer stay.
+# Subjects stay inline and folded (>-): a literal | block kept its final
+# newline, and the subject arrived as "... (1)=0A" (T165 doğrulaması, bulgu 3).
 apiVersion: 1
 
 contactPoints:
@@ -30,12 +38,7 @@ contactPoints:
         settings:
           bottoken: '${TELEGRAM_BOT_TOKEN}'
           chatid: '${TELEGRAM_CHAT_ID}'
-          message: |
-            {{ if .Alerts.Firing }}🔴 FIRING: {{ len .Alerts.Firing }} alert(s){{ end }}
-            {{ if .Alerts.Resolved }}✅ RESOLVED: {{ len .Alerts.Resolved }} alert(s){{ end }}
-            {{ range .Alerts }}
-            {{ .Labels.alertname }} — {{ .Annotations.summary }}
-            {{ end }}
+          message: '{{ template "skinora.telegram.critical" . }}'
         disableResolveMessage: false
 
   - orgId: 1
@@ -46,6 +49,9 @@ contactPoints:
         settings:
           addresses: '${ALERT_EMAIL_TO}'
           singleEmail: true
+          subject: >-
+            {{ if .Alerts.Firing }}[Skinora] KRİTİK ALARM ({{ len .Alerts.Firing }}){{ else }}[Skinora] Kritik alarm çözüldü{{ end }}
+          message: '{{ template "skinora.email.body" . }}'
         disableResolveMessage: false
 
   - orgId: 1
@@ -56,18 +62,13 @@ contactPoints:
         settings:
           bottoken: '${TELEGRAM_BOT_TOKEN}'
           chatid: '${TELEGRAM_CHAT_ID}'
-          message: |
-            {{ if .Alerts.Firing }}⚠️ WARNING: {{ len .Alerts.Firing }} alert(s){{ end }}
-            {{ if .Alerts.Resolved }}✅ RESOLVED: {{ len .Alerts.Resolved }} alert(s){{ end }}
-            {{ range .Alerts }}
-            {{ .Labels.alertname }} — {{ .Annotations.summary }}
-            {{ end }}
+          message: '{{ template "skinora.telegram.warning" . }}'
         disableResolveMessage: false
 
   # T165 — "para alarmı" (money alarm): every rule labelled category=money
-  # (policies.yml routes it here first, whatever its severity). Two
-  # integrations in one contact point, so a money alarm always reaches the
-  # operator on BOTH Telegram and e-mail — the panel is not the only place.
+  # (policies.yml routes it here, whatever its severity). Two integrations in
+  # one contact point, so a money alarm always reaches the operator on BOTH
+  # Telegram and e-mail — the panel is not the only place.
   - orgId: 1
     name: money-alarm
     receivers:
@@ -76,20 +77,14 @@ contactPoints:
         settings:
           bottoken: '${TELEGRAM_BOT_TOKEN}'
           chatid: '${TELEGRAM_CHAT_ID}'
-          message: |
-            {{ if .Alerts.Firing }}💰 PARA ALARMI: {{ len .Alerts.Firing }} alert(s){{ end }}
-            {{ if .Alerts.Resolved }}✅ RESOLVED: {{ len .Alerts.Resolved }} alert(s){{ end }}
-            {{ range .Alerts }}
-            [{{ .Labels.severity }}] {{ .Labels.alertname }} — {{ .Annotations.summary }}
-            {{ end }}
+          message: '{{ template "skinora.telegram.money" . }}'
         disableResolveMessage: false
       - uid: money-alarm-email
         type: email
         settings:
           addresses: '${ALERT_EMAIL_TO}'
           singleEmail: true
-          # >- (folded, strip): a literal | block kept its final newline, and the
-          # subject arrived as "... (1)=0A" (T165 doğrulaması, bulgu 3).
           subject: >-
             {{ if .Alerts.Firing }}[Skinora] PARA ALARMI ({{ len .Alerts.Firing }}){{ else }}[Skinora] Para alarmı çözüldü{{ end }}
+          message: '{{ template "skinora.email.body" . }}'
         disableResolveMessage: false

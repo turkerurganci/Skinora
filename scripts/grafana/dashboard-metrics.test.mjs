@@ -85,6 +85,16 @@ const PROMETHEUS_NET_DEFAULTS = [
   "http_requests_in_progress",
 ];
 
+// T172j — Grafana's own /metrics (job skinora-grafana): the counters the
+// grafana-rule-evaluation-failing rule reads. Measured on grafana/grafana:11.3.0
+// with rules loaded (T172j_REPORT "Ölçüm"): org-wide, label `org` only.
+const GRAFANA_OWN = [
+  "grafana_alerting_rule_evaluation_failures_total",
+  "grafana_alerting_rule_evaluations_total",
+  "grafana_alerting_rule_evaluation_attempt_failures_total",
+  "grafana_alerting_rule_evaluation_attempts_total",
+];
+
 function exportedMetrics() {
   const names = new Set(["up"]);
   const histograms = new Set(["http_request_duration_seconds"]);
@@ -111,10 +121,11 @@ function exportedMetrics() {
   for (const prefix of NODE_PREFIXES) for (const n of PROM_CLIENT_DEFAULTS) names.add(prefix + n);
   histograms.add("skinora_blockchain_nodejs_gc_duration_seconds");
   for (const n of PROMETHEUS_NET_DEFAULTS) names.add(n);
+  for (const n of GRAFANA_OWN) names.add(n);
   return { names, histograms };
 }
 
-const METRIC_TOKEN = /(?<![A-Za-z0-9_:"])(skinora_[a-z0-9_]+|http_[a-z0-9_]+|process_[a-z0-9_]+|dotnet_[a-z0-9_]+|nodejs_[a-z0-9_]+|container_[a-z0-9_]+|up)(?![A-Za-z0-9_])/g;
+const METRIC_TOKEN = /(?<![A-Za-z0-9_:"])(skinora_[a-z0-9_]+|grafana_[a-z0-9_]+|http_[a-z0-9_]+|process_[a-z0-9_]+|dotnet_[a-z0-9_]+|nodejs_[a-z0-9_]+|container_[a-z0-9_]+|up)(?![A-Za-z0-9_])/g;
 
 /** Metric names a PromQL expression reads (string literals and label matchers stripped). */
 function metricsIn(expr) {
@@ -274,6 +285,13 @@ describe("Alert rules — every expression names an exported metric", () => {
       for (const m of metricsIn(expr)) if (!resolves(m, exported)) unknown.push(`${uid}: ${m}`);
     }
     assert.deepEqual(unknown, []);
+  });
+
+  test("job labels the rules filter on are scrape jobs Prometheus has (T172j: skinora-grafana)", () => {
+    const jobs = new Set([...readFileSync(PROMETHEUS, "utf8").matchAll(/job_name: '([^']+)'/g)].map((m) => m[1]));
+    const used = ruleExprs().flatMap(({ uid, expr }) => [...expr.matchAll(/job="([^"]+)"/g)].map((m) => `${uid}: ${m[1]}`));
+    assert.ok(used.some((u) => u.endsWith(": skinora-grafana")), "the watchdog rule reads job skinora-grafana");
+    assert.deepEqual(used.filter((u) => !jobs.has(u.split(": ")[1])), []);
   });
 
   test("the extractor catches a wrong name (bozma)", () => {

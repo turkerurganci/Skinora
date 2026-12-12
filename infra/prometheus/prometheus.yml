@@ -34,6 +34,18 @@ scrape_configs:
         labels:
           service: ethereum-sidecar
 
+  # T172j — Grafana's own metrics: the grafana-rule-evaluation-failing rule
+  # reads grafana_alerting_rule_evaluation_failures_total (every rule keeps
+  # its last state on an evaluation error, this counter is what still says
+  # so). Grafana serves /metrics without login (11.3 default, [metrics]
+  # enabled, no basic auth); the port is the container network's 3000.
+  - job_name: 'skinora-grafana'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['skinora-grafana:3000']
+        labels:
+          service: grafana
+
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']

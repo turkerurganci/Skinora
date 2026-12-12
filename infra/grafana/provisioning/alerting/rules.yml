@@ -1,6 +1,23 @@
 # T16 — Grafana Alerting rules (05 §9.3)
 # Critical: service down, DB connection lost, blockchain/Steam unreachable
 # Warning: error rate high, response time high, disk 80%+, job queue growing
+#
+# T172j — what the operator reads is Turkish: every title (it is the alert
+# name in Telegram and e-mail), summary and description, and the folder name
+# (the e-mail header). uids, labels and group names stay as they are (tests,
+# runbook and routing refer to them). Plain Turkish, a technical term in
+# parentheses where one is needed; no angle brackets or ampersands in a title
+# or summary (Telegram parse mode HTML — templates.yml).
+#
+# T172j — every rule keeps its last state when it cannot be evaluated
+# (execErrState: KeepLast). Before, the default (Alerting) fired the rule with
+# its normal labels on an evaluation error, so a money rule arrived as "PARA
+# ALARMI" whenever Grafana's own SQLite was locked (12 Ara 2026: nine rules at
+# 16:12Z, resolved a minute later). A lasting failure is announced by
+# grafana-rule-evaluation-failing (warning group), the only rule that fires
+# on its own error. noDataState is left at Grafana's default (NoData): the
+# rules end in `or vector(…)`, and a DatasourceNoData alert is routed to the
+# warning channel, never as a money alarm (policies.yml).
 apiVersion: 1
 
 groups:
@@ -17,7 +34,7 @@ groups:
   # ===========================================================================
   - orgId: 1
     name: Skinora Notification And Money Alerts
-    folder: Skinora Alerts
+    folder: Skinora Alarmları
     interval: 1m
     rules:
       # T169 gate (outbound.auto_send_enabled = false): a payout / refund is
@@ -25,7 +42,7 @@ groups:
       # told outside the S22 wallets screen. One message when the first row
       # starts waiting, a reminder every 4 h, "resolved" when all are approved.
       - uid: outbound-awaiting-approval
-        title: Payouts Or Refunds Waiting For Admin Approval
+        title: Admin Onayı Bekleyen Ödeme Ya Da İade
         condition: C
         data:
           - refId: A
@@ -55,25 +72,26 @@ groups:
                     type: last
               refId: C
         for: 1m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: 'A payout or refund is waiting for an admin approval on {{ .Labels.network }}'
+          summary: '{{ .Labels.network }} ağında bir ödeme ya da iade admin onayı bekliyor'
           description: >-
-            While outbound.auto_send_enabled is false (T169, the owner's trial-phase
-            decision) every seller payout and buyer refund waits PENDING until an admin
-            approves it on the admin wallets screen ("Onay bekleyen ödemeler", AD40/AD41).
-            Nothing is sent and the seller / buyer waits. Open the panel, check the row
-            (amount, recipient) and approve it.
-            skinora_backend_outbound_awaiting_approval_oldest_seconds shows how long the
-            oldest row has waited (DEPLOY_RUNBOOK §M).
+            outbound.auto_send_enabled false iken (T169, sahibin deneme dönemi kararı)
+            her satıcı ödemesi ve alıcı iadesi, bir admin admin cüzdanları ekranında
+            ("Onay bekleyen ödemeler", AD40/AD41) onaylayana kadar PENDING bekler.
+            Hiçbir şey gönderilmez, satıcı ya da alıcı bekler. Paneli açın, satırı
+            (tutar, alıcı) kontrol edin ve onaylayın. En eski satırın ne kadar
+            beklediği: skinora_backend_outbound_awaiting_approval_oldest_seconds
+            (DEPLOY_RUNBOOK §M).
 
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner
       # for whoever had the panel open.
       - uid: hot-wallet-threshold-breached
-        title: Hot Wallet Beyond Its Threshold
+        title: Sıcak Cüzdan Eşiğin Dışında
         condition: C
         data:
           - refId: A
@@ -103,20 +121,22 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: 'The {{ .Labels.network }} hot wallet is beyond its {{ .Labels.asset }} threshold ({{ .Labels.direction }})'
+          summary: '{{ .Labels.network }} sıcak cüzdanı {{ .Labels.asset }} eşiğinin dışında ({{ .Labels.direction }})'
           description: >-
-            direction=upper: the hot wallet holds more USDT / USDC than hot_wallet_limit
-            (T169: 4000 per network) — move the excess to cold storage (admin wallets
-            screen, AD39; DEPLOY_RUNBOOK §A #18). direction=lower: the gas asset (TRX) is
-            under hot_wallet.trx_balance_minimum — payouts and refunds will stall; top it
-            up (TRON only — Ethereum's ETH floor is ethereum-wallet-eth-low). The
-            alert resolves on the first monitor run within the threshold. Balance
-            and threshold per network: skinora_backend_hot_wallet_balance and
-            skinora_backend_hot_wallet_threshold (Networks dashboard).
+            direction=upper: sıcak cüzdanda hot_wallet_limit'ten (T169: ağ başına 4000)
+            fazla USDT / USDC var — fazlasını soğuk cüzdana aktarın (admin cüzdanları
+            ekranı, AD39; DEPLOY_RUNBOOK §A #18). direction=lower: yakıt varlığı (TRX)
+            hot_wallet.trx_balance_minimum'un altında — ödemeler ve iadeler durur;
+            bakiyeyi doldurun (yalnız TRON; Ethereum'un ETH tabanı
+            ethereum-wallet-eth-low kuralındadır). Alarm, izleyicinin eşik içinde
+            bulduğu ilk turda çözülür. Ağ başına bakiye ve eşik:
+            skinora_backend_hot_wallet_balance ve skinora_backend_hot_wallet_threshold
+            (Networks panosu).
 
       # T165 düzeltme turu — daily ledger reconciliation (05 §3.3 "admin'e
       # critical alert"): before this a ledger / chain mismatch was an AuditLog
@@ -125,7 +145,7 @@ groups:
       # and scope; the alarm resolves when a later round of that scope is
       # balanced. Admins also get ADMIN_RECONCILIATION_MISMATCH in the inbox.
       - uid: reconciliation-mismatch
-        title: Ledger And Chain Do Not Match
+        title: Defter İle Zincir Uyuşmuyor
         condition: C
         data:
           - refId: A
@@ -155,27 +175,29 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: 'Reconciliation: {{ .Labels.network }} {{ .Labels.scope }} does not match the chain ({{ .Values.A.Value }} mismatch(es))'
+          summary: 'Mutabakat: {{ .Labels.network }} {{ .Labels.scope }} zincirle uyuşmuyor ({{ .Values.A.Value }} uyuşmazlık)'
           description: >-
-            The backend's daily ledger reconciliation (05 §3.3, tolerance zero) found
-            the platform's books and the on-chain balance apart (scope = DepositAddress,
-            HotWallet or ColdWallet). Money may be missing, or a payout / sweep is not in
-            the ledger. Do not approve payouts on that network until it is explained:
-            the per-token detail (expected, actual, delta, block) is in the
-            RECONCILIATION_MISMATCH audit rows of the admin panel. The alarm resolves
-            when a later round of the same scope is balanced (reconciliation.schedule_cron,
-            daily); a backend restart clears it until the next round (DEPLOY_RUNBOOK §P.4).
+            Backend'in günlük defter mutabakatı (05 §3.3, tolerans sıfır) platformun
+            defteriyle zincirdeki bakiyeyi farklı buldu (kapsam = DepositAddress,
+            HotWallet ya da ColdWallet). Para eksik olabilir ya da bir ödeme / sweep
+            defterde yok. Açıklanana kadar o ağda ödeme onaylamayın: token başına
+            ayrıntı (beklenen, gerçek, fark, blok) admin panelindeki
+            RECONCILIATION_MISMATCH denetim kayıtlarındadır. Alarm, aynı kapsamın
+            sonraki bir turu dengeli çıkınca çözülür (reconciliation.schedule_cron,
+            günlük); backend yeniden başlarsa bir sonraki tura kadar silinir
+            (DEPLOY_RUNBOOK §P.4).
 
       # Backend money alarms (IAdminMoneyAlarmObserver): the admin-broadcast
       # consumers for a failed / blocked / deferred money movement publish the
       # time of their latest event. Fires for an hour after each one — also when
       # no admin account or admin channel exists.
       - uid: admin-money-alarm-raised
-        title: Backend Money Alarm Raised
+        title: Backend Para Alarmı Verdi
         condition: C
         data:
           - refId: A
@@ -205,28 +227,29 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: 'Backend money alarm: {{ .Labels.kind }}'
+          summary: 'Backend para alarmı: {{ .Labels.kind }}'
           description: >-
-            The backend raised a money alarm in the last hour; the same event is in
-            every admin's inbox (ADMIN_PAYMENT_FAILURE / ADMIN_ESCALATION) with the
-            transaction id. kind = notifications.transfer-dispatch-failed-admin (a payout
-            / refund / sweep exhausted its retries and is FAILED — retry it from the admin
-            panel), notifications.refund-blocked-admin (a refund could not be made: amount
-            below the minimum or negative after fees — the money stays on the deposit),
-            notifications.seller-payout-deferred-admin (the gas estimate ate the whole
-            payout three times — restore the hot wallet's energy, DEPLOY_RUNBOOK §C.2),
-            notifications.settlement-review-admin (a settlement is parked and holds the
-            buyer's money until an admin decides). Fires for one hour after each event; a
-            backend restart forgets the time.
+            Backend son bir saatte bir para alarmı verdi; aynı olay işlem kimliğiyle her
+            admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE / ADMIN_ESCALATION).
+            kind = notifications.transfer-dispatch-failed-admin (bir ödeme / iade /
+            sweep denemelerini tüketti ve FAILED — admin panelinden yeniden deneyin),
+            notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
+            altında ya da ücretlerden sonra eksi — para depozitte kalır),
+            notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
+            kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
+            notifications.settlement-review-admin (bir settlement parka alındı, admin
+            karar verene kadar alıcının parasını tutuyor). Her olaydan sonra bir saat
+            ateşte kalır; backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a
       # placeholder / malformed one): the channel is treated as switched off.
       - uid: notification-channel-misconfigured
-        title: Notification Channel Misconfigured
+        title: Bildirim Kanalı Yanlış Yapılandırılmış
         condition: C
         data:
           - refId: A
@@ -256,21 +279,22 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: 'Notification channel {{ .Labels.channel }} is selected but not configured — nothing is sent on it'
+          summary: '{{ .Labels.channel }} bildirim kanalı seçili ama yapılandırılmamış — bu kanaldan hiçbir şey gitmiyor'
           description: >-
-            The backend's provider for this channel is the real one (Resend /
-            Telegram), but a secret is missing, still a placeholder or malformed. The
-            channel behaves as switched off: users cannot connect it and nothing is sent
-            on it. The backend's startup log names the missing keys (never their values).
-            Fill them in .env.trial and restart the backend (DEPLOY_RUNBOOK §P).
+            Bu kanalın backend sağlayıcısı gerçek sağlayıcı (Resend / Telegram), ama bir
+            sır eksik, hâlâ yer tutucu ya da biçimi yanlış. Kanal kapalı gibi davranır:
+            kullanıcılar bağlayamaz, bu kanaldan hiçbir şey gönderilmez. Backend açılış
+            günlüğü eksik anahtarların adlarını yazar (değerlerini asla). Sır
+            dosyalarını doldurup backend'i yeniden başlatın (DEPLOY_RUNBOOK §P).
 
       # T165 — an external delivery used up its retries (05 §7.5): a revoked
       # Telegram token, a Resend key that lost its domain, the daily quota.
       - uid: notification-delivery-exhausted
-        title: Notification Delivery Failed After All Retries
+        title: Bildirim Bütün Denemelerden Sonra Gönderilemedi
         condition: C
         data:
           - refId: A
@@ -300,26 +324,28 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: 'A {{ .Labels.channel }} notification could not be delivered after all retries'
+          summary: 'Bir {{ .Labels.channel }} bildirimi bütün denemelerden sonra teslim edilemedi'
           description: >-
-            A notification delivery on this channel exhausted its retries and is
-            FAILED (the in-app notification is still there). One user's blocked bot is
-            routine; several in an hour point at the channel itself: a revoked Telegram
-            token (401), a Resend key without access or an unverified domain (401/403),
-            the Resend daily quota (429, 100 a day on the free plan). Check the backend
-            log line "[T37 admin-alert] Notification delivery exhausted retries" and the
-            provider dashboard (DEPLOY_RUNBOOK §P). Fires for one hour after the last.
+            Bu kanaldaki bir bildirim teslimi denemelerini tüketti ve FAILED oldu
+            (uygulama içi bildirim yerinde). Bir kullanıcının botu engellemesi
+            olağandır; bir saatte birkaç tane kanalın kendisini gösterir: iptal edilmiş
+            Telegram token'ı (401), yetkisiz Resend anahtarı ya da doğrulanmamış alan
+            adı (401/403), Resend günlük kotası (429, ücretsiz planda günde 100).
+            Backend günlüğündeki "[T37 admin-alert] Notification delivery exhausted
+            retries" satırına ve sağlayıcının paneline bakın (DEPLOY_RUNBOOK §P).
+            Sonuncusundan sonra bir saat ateşte kalır.
 
   - orgId: 1
     name: Skinora Critical Alerts
-    folder: Skinora Alerts
+    folder: Skinora Alarmları
     interval: 1m
     rules:
       - uid: backend-down
-        title: Backend Service Down
+        title: Backend Çalışmıyor
         condition: C
         data:
           - refId: A
@@ -349,14 +375,16 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: Backend service is down
-          description: The skinora-backend service has been unreachable for more than 2 minutes.
+          summary: 'Backend hizmeti çalışmıyor'
+          description: >-
+            skinora-backend hizmetine 2 dakikadan uzun süredir ulaşılamıyor.
 
       - uid: steam-sidecar-down
-        title: Steam Sidecar Down
+        title: Steam Servisi Çalışmıyor
         condition: C
         data:
           - refId: A
@@ -386,11 +414,13 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: Steam sidecar is down
-          description: The skinora-steam-sidecar service has been unreachable for more than 2 minutes.
+          summary: 'Steam servisi (sidecar) çalışmıyor'
+          description: >-
+            skinora-steam-sidecar hizmetine 2 dakikadan uzun süredir ulaşılamıyor.
 
       # T172g — the platform Steam account's web session (plan §1). 0 = no
       # session: not configured (empty token file), the refresh token expired
@@ -401,7 +431,7 @@ groups:
       # purpose, so THIS rule is the alarm. `or vector(1)`: no series while the
       # service itself is down — steam-sidecar-down covers that.
       - uid: steam-platform-session-down
-        title: Steam Platform Account Session Down
+        title: Platform Steam Hesabının Oturumu Kapalı
         condition: C
         data:
           - refId: A
@@ -431,21 +461,22 @@ groups:
                     type: last
               refId: C
         for: 10m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: The platform Steam account has no web session
+          summary: 'Platform Steam hesabının web oturumu yok'
           description: >-
-            The Steam service cannot read buyers' partner inventories (trade
-            protection reads, T172g). New transactions stop at the readiness
-            check and delivery / settlement wait; no money is released. The
-            service log names the reason (PLATFORM_SESSION_NOT_CONFIGURED,
-            PLATFORM_REFRESH_TOKEN_INVALID / _EXPIRED, PLATFORM_SESSION_REFRESH_FAILED).
-            Fix: DEPLOY_RUNBOOK "Platform Steam hesabı" — log in again with the
-            login tool and restart the Steam service.
+            Steam servisi alıcıların takas envanterlerini okuyamıyor (takas koruması
+            okumaları, T172g). Yeni işlemler hazırlık kontrolünde durur, teslim ve
+            settlement bekler; hiçbir para serbest bırakılmaz. Nedeni servis günlüğü
+            yazar (PLATFORM_SESSION_NOT_CONFIGURED, PLATFORM_REFRESH_TOKEN_INVALID /
+            _EXPIRED, PLATFORM_SESSION_REFRESH_FAILED). Çözüm: DEPLOY_RUNBOOK "Platform
+            Steam hesabı" — giriş aracıyla yeniden giriş yapın ve Steam servisini
+            yeniden başlatın.
 
       - uid: blockchain-sidecar-down
-        title: Blockchain Sidecar Down
+        title: Blockchain Servisi Çalışmıyor
         condition: C
         data:
           - refId: A
@@ -475,12 +506,14 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: Blockchain sidecar is down
-          description: The skinora-blockchain-sidecar service has been unreachable for more than 2 minutes.
+          summary: 'Blockchain servisi (TRON sidecar) çalışmıyor'
+          description: >-
+            skinora-blockchain-sidecar hizmetine 2 dakikadan uzun süredir ulaşılamıyor.
 
       # T150 — Ethereum `finalized` stopped advancing (08 §3.7.8; 30 min eşiği
       # T142 ölçümünden: olağan gecikme 12,8–18,8 dk). Eşik tekrarlanmıyor:
@@ -491,7 +524,7 @@ groups:
       # başı okuyamıyorsa da yaş büyür. `or vector(0)`: servis kurulu değilken
       # (compose profili "ethereum" kapalı) seri yoktur, kural sessiz kalır.
       - uid: ethereum-finalized-stalled
-        title: Ethereum Finality Stalled
+        title: Ethereum Kesinleşmesi Durdu
         condition: C
         data:
           - refId: A
@@ -521,26 +554,26 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: Ethereum finalized block is older than the stall threshold
+          summary: 'Ethereum''un kesinleşmiş (finalized) bloğu durma eşiğinden eski'
           description: >-
-            The last finalized Ethereum block the Ethereum service read is older
-            than its stall threshold (ETHEREUM_FINALIZED_STALL_SECONDS, 30 min by
-            default; normal finality lag is 13–19 min). No Ethereum payment can
-            be accepted while finality is stalled (11 §F8 K5); the service
-            reports unhealthy, so the backend freezes Ethereum payment timeouts
-            and closes Ethereum for new transactions. TRON is unaffected.
-            Check skinora_ethereum_rpc_failover_total and the providers.
+            Ethereum servisinin okuduğu son kesinleşmiş (finalized) blok durma eşiğinden
+            eski (ETHEREUM_FINALIZED_STALL_SECONDS, varsayılan 30 dk; olağan gecikme
+            13–19 dk). Kesinleşme durmuşken hiçbir Ethereum ödemesi kabul edilemez (11
+            §F8 K5); servis sağlıksız bildirir, backend Ethereum ödeme sürelerini
+            dondurur ve Ethereum'u yeni işlemlere kapatır. TRON etkilenmez.
+            skinora_ethereum_rpc_failover_total'a ve sağlayıcılara bakın.
 
       # T151 (08 §3.7.4, §3.7.8) — bir depozitin token bakiyesi, izleyicinin
       # gördüğü transferlerle uyuşmuyor: sağlayıcı bir log'u hata vermeden
       # atlamış olabilir (T142'de Tenderly'de ölçüldü). Ödeme görülmemiş
       # olabilir. Sayaç artışı 2 saat görünür kalır (saatlik mutabakat).
       - uid: ethereum-deposit-balance-mismatch
-        title: Ethereum Deposit Balance Mismatch
+        title: Ethereum Depozit Bakiyesi Uyuşmuyor
         condition: C
         data:
           - refId: A
@@ -570,25 +603,26 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: An Ethereum deposit's balance does not match the transfers the monitor saw
+          summary: 'Bir Ethereum depozitinin bakiyesi izleyicinin gördüğü transferlerle uyuşmuyor'
           description: >-
-            The hourly reconciliation found a deposit whose USDT/USDC balance at the
-            finalized block moved differently from the Transfer logs the payment
-            monitor received — a transfer was missed (a provider that answers
-            eth_getLogs incompletely without an error). A buyer's payment may be
-            on the deposit unseen. The Ethereum service's error log names the
-            address, the asset and the expected / actual amounts; compare with
-            the backend's records before acting.
+            Saatlik mutabakat, kesinleşmiş bloktaki USDT/USDC bakiyesi ödeme
+            izleyicisinin aldığı Transfer günlüklerinden farklı değişmiş bir depozit
+            buldu — bir transfer kaçırıldı (eth_getLogs'a hata vermeden eksik cevap
+            veren bir sağlayıcı). Bir alıcının ödemesi depozitte görülmeden duruyor
+            olabilir. Ethereum servisinin hata günlüğü adresi, varlığı ve beklenen /
+            gerçek tutarları yazar; işlem yapmadan önce backend kayıtlarıyla
+            karşılaştırın.
 
       # T151 (08 §3.7.1) — USDT ücret anahtarı açıldı, kontrat durduruldu ya da
       # kullanımdan kaldırıldı: servis acceptsPayments=false yayınlar, backend
       # Ethereum'u yeni işlemlere kapatır. USDT sözleşmesi tanımsızken seri yok.
       - uid: ethereum-usdt-status
-        title: Ethereum USDT Contract Not Usable
+        title: Ethereum USDT Sözleşmesi Kullanılamıyor
         condition: C
         data:
           - refId: A
@@ -618,21 +652,22 @@ groups:
                     type: last
               refId: C
         for: 15m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The Ethereum USDT contract is paused, deprecated or charging a fee
+          summary: 'Ethereum USDT sözleşmesi durdurulmuş, kullanımdan kaldırılmış ya da ücret alıyor'
           description: >-
-            The Ethereum service read Tether's switches at the finalized block and
-            one of them is on (fee rate / maximum fee, paused, deprecated) — or it
-            has not been able to read them since start. It declares
-            acceptsPayments=false; the backend reports BLOCKCHAIN_ETHEREUM
-            unhealthy and keeps Ethereum out of supportedNetworks. TRON is
-            unaffected. The service log names the switch.
+            Ethereum servisi Tether'in anahtarlarını kesinleşmiş blokta okudu ve biri
+            açık (ücret oranı / en yüksek ücret, paused, deprecated) — ya da servis
+            açıldığından beri onları okuyamadı. Servis acceptsPayments=false bildirir;
+            backend BLOCKCHAIN_ETHEREUM'u sağlıksız sayar ve Ethereum'u
+            supportedNetworks dışında tutar. TRON etkilenmez. Hangi anahtar olduğunu
+            servis günlüğü yazar.
 
       - uid: ethereum-nonce-conflict
-        title: Ethereum Send Nonce Used Elsewhere
+        title: Ethereum Gönderiminin Nonce'u Başka Yerde Kullanıldı
         condition: C
         data:
           - refId: A
@@ -662,23 +697,24 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: An Ethereum send's nonce was used by a transaction the service did not sign
+          summary: 'Bir Ethereum gönderiminin nonce''unu servisin imzalamadığı bir işlem kullandı'
           description: >-
-            The account nonce of a journalled Ethereum send (payout, refund,
-            sweep or cold transfer) moved past it while none of its signed
-            attempts is on chain (08 §3.7.6). Something outside the Ethereum
-            service signed with that key — a compromised key or a manual send.
-            Nothing is re-signed automatically; the backend row stays DETECTED
-            and its status answers 409 TRANSFER_NONCE_CONFLICT. Stop the
-            service, check the account's transactions on Etherscan and the
-            journal (DEPLOY_RUNBOOK §D) before anything is re-sent.
+            Günlüğe yazılmış bir Ethereum gönderiminin (ödeme, iade, sweep ya da soğuk
+            aktarım) hesap nonce'u onu geçti, ama imzalı denemelerinden hiçbiri zincirde
+            değil (08 §3.7.6). Ethereum servisinin dışında biri o anahtarla imzaladı —
+            ele geçirilmiş anahtar ya da elle gönderim. Hiçbir şey kendiliğinden yeniden
+            imzalanmaz; backend satırı DETECTED kalır ve durum sorgusu 409
+            TRANSFER_NONCE_CONFLICT döner. Servisi durdurun, hesabın işlemlerine
+            Etherscan'de ve günlüğe bakın (DEPLOY_RUNBOOK §D); ondan önce hiçbir şey
+            yeniden gönderilmez.
 
       - uid: ethereum-journal-behind-chain
-        title: Ethereum Journal Behind Chain — Signing Stopped
+        title: Ethereum Günlüğü Zincirin Gerisinde — İmza Durdu
         condition: C
         data:
           - refId: A
@@ -708,25 +744,25 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: An Ethereum send account is ahead of the transaction journal — no new signatures
+          summary: 'Bir Ethereum gönderim hesabı işlem günlüğünün önünde — yeni imza yok'
           description: >-
-            Before a new signature the Ethereum service found the account's
-            nonce on chain (pending included) ahead of the highest nonce its
-            journal holds (08 §3.7.6). Transactions the journal does not know
-            used those nonces: a lost journal volume, a restore from an old
-            backup, or a send outside the service. A request id whose record
-            is no longer in the journal would be signed again with a new
-            nonce — a second payment — so the service signs nothing new for
-            that account (503 JOURNAL_BEHIND_CHAIN; backend rows stay
-            PENDING). Follow DEPLOY_RUNBOOK §D "ethereum-journal-behind-chain"
-            before setting ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES.
+            Ethereum servisi yeni bir imzadan önce hesabın zincirdeki nonce'unu
+            (bekleyenler dahil) günlüğündeki en yüksek nonce'tan ileride buldu (08
+            §3.7.6). O nonce'ları günlüğün bilmediği işlemler kullandı: kaybolmuş günlük
+            volume'u, eski bir yedekten geri yükleme ya da servis dışından gönderim.
+            Kaydı artık günlükte olmayan bir istek kimliği yeni bir nonce'la yeniden
+            imzalanırdı — ikinci bir ödeme — bu yüzden servis o hesap için yeni hiçbir
+            şey imzalamaz (503 JOURNAL_BEHIND_CHAIN; backend satırları PENDING kalır).
+            ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES'ı ayarlamadan önce DEPLOY_RUNBOOK §D
+            "ethereum-journal-behind-chain" adımlarını izleyin.
 
       - uid: ethereum-journal-ack-ahead-of-chain
-        title: Ethereum Journal Acknowledgement Ahead Of Chain — Ignored
+        title: Ethereum Günlük Onayı Zincirin Önünde — Yok Sayıldı
         condition: C
         data:
           - refId: A
@@ -756,27 +792,27 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: An ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES value is above the chain nonce — ignored
+          summary: 'Bir ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES değeri zincirdeki nonce''tan yüksek — yok sayıldı'
           description: >-
-            The acknowledgement configured for an Ethereum send account is
-            higher than the account's nonce on chain (pending included) — a
-            typo or a stale value. It accounts for no transaction that
-            happened, so the service ignores it (T152 doğrulaması): the
-            journal-behind-chain check still runs and, if the journal is
-            behind, ethereum-journal-behind-chain fires with it and nothing is
-            signed. Set the value to the chain nonce found in DEPLOY_RUNBOOK §D
-            "ethereum-journal-behind-chain" step 7 and restart the service.
+            Bir Ethereum gönderim hesabı için yazılan onay, hesabın zincirdeki
+            nonce'undan (bekleyenler dahil) yüksek — yazım hatası ya da eski bir değer.
+            Gerçekleşmiş hiçbir işlemi karşılamadığı için servis onu yok sayar (T152
+            doğrulaması): günlük-zincir kontrolü yine çalışır ve günlük gerideyse
+            ethereum-journal-behind-chain onunla birlikte ateşler, hiçbir şey
+            imzalanmaz. Değeri DEPLOY_RUNBOOK §D "ethereum-journal-behind-chain" adım
+            7'de bulunan zincir nonce'una ayarlayın ve servisi yeniden başlatın.
 
       # T158 (k) — 11 §F8 T151 doğrulamasından: a monitor pass that fails (RPC,
       # retryable webhook answer, T158 (j) 401) is counted and the range is read
       # again; continuous failure means no payment is being reported. The monitor
       # ticks every 15 s, so a healthy service fails a handful of passes at most.
       - uid: ethereum-monitor-scan-failing
-        title: Ethereum Payment Monitor Scan Failing
+        title: Ethereum Ödeme İzleyicisi Taramada Başarısız
         condition: C
         data:
           - refId: A
@@ -806,26 +842,27 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The Ethereum payment monitor keeps failing to read or deliver a block range
+          summary: 'Ethereum ödeme izleyicisi bir blok aralığını okuyamıyor ya da iletemiyor'
           description: >-
-            More than 20 of the monitor's ~60 passes in 15 minutes failed
-            (skinora_ethereum_monitor_scan_failures_total). The failing range is
-            read again every pass, so nothing is lost — but no new Ethereum payment
-            is reported to the backend while it lasts, and a buyer's payment window
-            can run out with the money on chain. Causes: both RPC providers failing
-            eth_getLogs, or the backend refusing the webhook in a retryable way (a
-            401 is a webhook secret mismatch — ethereum-webhook-signature-refused).
-            Read the service log ("payment monitor pass failed") (DEPLOY_RUNBOOK §J).
+            İzleyicinin 15 dakikadaki ~60 turundan 20'den fazlası başarısız oldu
+            (skinora_ethereum_monitor_scan_failures_total). Başarısız aralık her turda
+            yeniden okunur, hiçbir şey kaybolmaz — ama bu sürede backend'e yeni Ethereum
+            ödemesi bildirilmez ve para zincirdeyken alıcının ödeme süresi dolabilir.
+            Nedenler: iki RPC sağlayıcısının da eth_getLogs'ta başarısız olması ya da
+            backend'in webhook'u yeniden denenebilir biçimde reddetmesi (401, webhook
+            sırrı uyuşmazlığıdır — ethereum-webhook-signature-refused). Servis günlüğünü
+            okuyun ("payment monitor pass failed") (DEPLOY_RUNBOOK §J).
 
       # T158 (j) — 11 §F8 T151 doğrulamasından: a 401 used to be a final 4xx and
       # the event was dropped for good; it is now retried, and this rule names the
       # cause directly (ethereum-monitor-scan-failing sees the effect).
       - uid: ethereum-webhook-signature-refused
-        title: Ethereum Webhook Signature Refused By The Backend
+        title: Backend Ethereum Webhook İmzasını Reddediyor
         condition: C
         data:
           - refId: A
@@ -855,24 +892,25 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The backend refuses the Ethereum service's webhook signature (401)
+          summary: 'Backend Ethereum servisinin webhook imzasını reddediyor (401)'
           description: >-
-            The backend answered an Ethereum payment webhook with 401: the two sides
-            hold different webhook secrets (WEBHOOK_SECRET of the Ethereum service vs
-            the backend's ETHEREUM_WEBHOOK_SECRET / Webhook__EthereumSharedSecret).
-            The event is kept and sent again every pass until they agree — nothing is
-            lost, but no payment is reported meanwhile. Put the same value on both
-            sides and restart both (DEPLOY_RUNBOOK §J).
+            Backend bir Ethereum ödeme webhook'una 401 döndü: iki taraf farklı webhook
+            sırrı tutuyor (Ethereum servisinin WEBHOOK_SECRET'ı ile backend'in
+            ETHEREUM_WEBHOOK_SECRET / Webhook__EthereumSharedSecret değeri). Olay
+            saklanır ve iki taraf uyuşana kadar her turda yeniden gönderilir — hiçbir
+            şey kaybolmaz, ama bu arada hiçbir ödeme bildirilmez. İki tarafa aynı değeri
+            yazın ve ikisini de yeniden başlatın (DEPLOY_RUNBOOK §J).
 
       # T158 (g) — 11 §F8 T152 doğrulamasından (⚠ PARA): fail closed. Every
       # status read of an unverifiable row counts again, so the rule keeps firing
       # while such a row exists.
       - uid: ethereum-transfer-status-unverified
-        title: Ethereum Transfer Not Verifiable — Row Not Confirmed
+        title: Ethereum Transferi Doğrulanamıyor — Satır Onaylanmadı
         condition: C
         data:
           - refId: A
@@ -902,20 +940,21 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: A final Ethereum transfer unknown to the journal — its Transfer log does not match the backend row
+          summary: 'Günlüğün bilmediği kesin bir Ethereum transferinin Transfer günlüğü backend satırıyla uyuşmuyor'
           description: >-
-            The status of a mined outgoing Ethereum transfer was asked for a hash the
-            service's transaction journal does not hold (a lost or restored journal),
-            and the receipt's Transfer log does not match the backend row's contract,
-            sender, recipient and amount — or the backend sent no expectation. The
-            service answered UNKNOWN; the backend leaves the row DETECTED (never
-            CONFIRMED, never FAILED) with ErrorMessage TRANSFER_UNVERIFIED. Find the
-            row, compare the hash on Etherscan and decide by hand
-            (DEPLOY_RUNBOOK §J "Doğrulanamayan gönderim").
+            Madenlenmiş bir giden Ethereum transferinin durumu, servisin işlem
+            günlüğünde olmayan bir hash için soruldu (kaybolmuş ya da geri yüklenmiş
+            günlük) ve makbuzun Transfer günlüğü backend satırının sözleşme, gönderen,
+            alıcı ve tutarıyla uyuşmuyor — ya da backend beklenti göndermedi. Servis
+            UNKNOWN cevabı verdi; backend satırı DETECTED bırakır (asla CONFIRMED, asla
+            FAILED değil), ErrorMessage TRANSFER_UNVERIFIED. Satırı bulun, hash'i
+            Etherscan'de karşılaştırın ve elle karar verin (DEPLOY_RUNBOOK §J
+            "Doğrulanamayan gönderim").
 
       # T159a (yönetici kararı, ⚠ PARA) — no gas is assumed: every send and
       # its fuel is estimated. An estimate below 21,000 or above 1,000,000 is
@@ -923,7 +962,7 @@ groups:
       # Every refused attempt counts (the backend asks again each minute), so
       # the rule keeps firing while it lasts.
       - uid: ethereum-gas-estimate-abnormal
-        title: Ethereum Gas Estimate Abnormal — Send Not Signed
+        title: Ethereum Gas Tahmini Olağan Dışı — Gönderim İmzalanmadı
         condition: C
         data:
           - refId: A
@@ -953,19 +992,19 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: An Ethereum send's gas estimate is outside 21,000 to 1,000,000 — nothing signed
+          summary: 'Bir Ethereum gönderiminin gas tahmini 21.000 ile 1.000.000 arasının dışında — hiçbir şey imzalanmadı'
           description: >-
-            eth_estimateGas answered a value the service does not believe for a
-            sweep, payout, refund or cold transfer (leg="token") or for the fuel
-            of a deposit (leg="fuel"). Nothing was signed; the backend keeps the
-            row PENDING and asks again every minute. Check the token contract
-            (an upgrade or a gas-heavy change), the RPC provider's answer and the
-            network's gas tariff before anything else (DEPLOY_RUNBOOK §J
-            "Gas tahmini").
+            eth_estimateGas bir sweep, ödeme, iade ya da soğuk aktarım (leg="token")
+            veya bir depozitin yakıtı (leg="fuel") için servisin inanmadığı bir değer
+            döndü. Hiçbir şey imzalanmadı; backend satırı PENDING tutar ve her dakika
+            yeniden sorar. Her şeyden önce token sözleşmesine (bir yükseltme ya da gas'ı
+            artıran bir değişiklik), RPC sağlayıcısının cevabına ve ağın gas tarifesine
+            bakın (DEPLOY_RUNBOOK §J "Gas tahmini").
 
       # T172b (proje sahibi kararı 2026-10-23, ⚠ PARA) — the TRON signer refused
       # a deposit refund under its own 24-hour deposit refund cap (DEPOSIT_REFUND_DAILY_LIMIT_USDT).
@@ -975,7 +1014,7 @@ groups:
       # a backend asking for more than it should. Every refused attempt counts
       # (the backend asks again every minute), so the rule fires while it lasts.
       - uid: tron-deposit-refund-limit-refused
-        title: TRON Signer Refused A Deposit Refund (24h Cap)
+        title: TRON İmza Servisi Bir Depozit İadesini Reddetti (24 Saat Tavanı)
         condition: C
         data:
           - refId: A
@@ -1005,19 +1044,21 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The TRON signer refused a deposit refund under its 24-hour cap — the refund waits
+          summary: 'TRON imza servisi bir depozit iadesini 24 saatlik tavanı yüzünden reddetti — iade bekliyor'
           description: >-
-            Nothing was signed and nothing spent; the backend keeps the refund
-            row PENDING (no retry spent) and asks again every minute. Read the
-            refusal reason on the series (DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED /
+            Hiçbir şey imzalanmadı, hiçbir şey harcanmadı; backend iade satırını PENDING
+            tutar (deneme harcanmaz) ve her dakika yeniden sorar. Serideki ret nedenini
+            okuyun (DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED /
             DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED / DEPOSIT_REFUND_LEDGER_UNAVAILABLE),
-            compare with the backend's held refunds, and follow DEPLOY_RUNBOOK
-            §D "Depozitten iade tavanı (imza servisi)" — never raise DEPOSIT_REFUND_DAILY_LIMIT_USDT
-            before the refunds counted in the last 24 hours are accounted for.
+            backend'in bekleyen iadeleriyle karşılaştırın ve DEPLOY_RUNBOOK §D
+            "Depozitten iade tavanı (imza servisi)" adımlarını izleyin — son 24 saatte
+            sayılan iadeler açıklanmadan DEPOSIT_REFUND_DAILY_LIMIT_USDT asla
+            yükseltilmez.
 
       # T172b (proje sahibi kararı 2026-10-23, ⚠ PARA) — the Ethereum signer refused
       # a deposit refund under its own 24-hour deposit refund cap (ETHEREUM_DEPOSIT_REFUND_DAILY_LIMIT_USDT).
@@ -1027,7 +1068,7 @@ groups:
       # a backend asking for more than it should. Every refused attempt counts
       # (the backend asks again every minute), so the rule fires while it lasts.
       - uid: ethereum-deposit-refund-limit-refused
-        title: Ethereum Signer Refused A Deposit Refund (24h Cap)
+        title: Ethereum İmza Servisi Bir Depozit İadesini Reddetti (24 Saat Tavanı)
         condition: C
         data:
           - refId: A
@@ -1057,19 +1098,20 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The Ethereum signer refused a deposit refund under its 24-hour cap — the refund waits
+          summary: 'Ethereum imza servisi bir depozit iadesini 24 saatlik tavanı yüzünden reddetti — iade bekliyor'
           description: >-
-            Nothing was signed and nothing spent; the backend keeps the refund
-            row PENDING (no retry spent) and asks again every minute. Read the
-            refusal reason on the series (DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED /
-            DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED),
-            compare with the backend's held refunds, and follow DEPLOY_RUNBOOK
-            §D "Depozitten iade tavanı (imza servisi)" — never raise ETHEREUM_DEPOSIT_REFUND_DAILY_LIMIT_USDT
-            before the refunds counted in the last 24 hours are accounted for.
+            Hiçbir şey imzalanmadı, hiçbir şey harcanmadı; backend iade satırını PENDING
+            tutar (deneme harcanmaz) ve her dakika yeniden sorar. Serideki ret nedenini
+            okuyun (DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED /
+            DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED), backend'in bekleyen iadeleriyle
+            karşılaştırın ve DEPLOY_RUNBOOK §D "Depozitten iade tavanı (imza servisi)"
+            adımlarını izleyin — son 24 saatte sayılan iadeler açıklanmadan
+            ETHEREUM_DEPOSIT_REFUND_DAILY_LIMIT_USDT asla yükseltilmez.
 
       # T164 — SQL Server Express caps one database's data files at 10 GB; past
       # it every INSERT that needs a new page fails (Msg 1105 / 1827) — sales,
@@ -1077,7 +1119,7 @@ groups:
       # the limit (10240 MB on Express; DatabaseStorageMonitor__DataLimitMegabytes
       # overrides); no limit series = not Express = no alarm.
       - uid: db-data-size-critical
-        title: Database Data Files Above 85% Of The Express Limit
+        title: Veritabanı Express Sınırının Yüzde 85'ini Aştı
         condition: C
         data:
           - refId: A
@@ -1107,23 +1149,25 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: The database uses more than 85% of the SQL Server Express 10 GB data limit
+          summary: 'Veritabanı SQL Server Express''in 10 GB veri sınırının yüzde 85''inden fazlasını kullanıyor'
           description: >-
-            Space used in the data files of the Skinora database is above 85% of
-            the limit the backend publishes (skinora_backend_db_data_limit_bytes —
-            10240 MB on Express). At 100% writes fail and the platform stops
-            taking sales and payments. Act now: purge what the retention jobs
-            allow, move to a paid edition, or archive (DEPLOY_RUNBOOK §N.5).
+            Skinora veritabanının veri dosyalarında kullanılan alan, backend'in
+            yayımladığı sınırın yüzde 85'ini aştı (skinora_backend_db_data_limit_bytes —
+            Express'te 10240 MB). Yüzde 100'de yazmalar başarısız olur, platform satış
+            ve ödeme almayı durdurur. Hemen harekete geçin: saklama işlerinin izin
+            verdiğini temizleyin, ücretli sürüme geçin ya da arşivleyin (DEPLOY_RUNBOOK
+            §N.5).
 
       # T164 — the newest scheduled full backup (msdb, copy-only excluded) is
       # older than the threshold the backend publishes (default 26 h = the 24 h
       # schedule + 2 h). A database never backed up reads as timestamp 0 and
       # fires too.
       - uid: db-backup-full-stale
-        title: No Recent Full Database Backup
+        title: Yakın Tarihli Tam Veritabanı Yedeği Yok
         condition: C
         data:
           - refId: A
@@ -1153,17 +1197,18 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: The database has no full backup newer than the alarm threshold
+          summary: 'Veritabanının alarm eşiğinden yeni bir tam yedeği yok'
           description: >-
-            The newest scheduled full backup of the Skinora database finished
-            longer ago than DatabaseStorageMonitor__FullBackupMaxAgeHours (default
-            26 h), or there is none. Check the skinora-db-backup container (docker
-            compose logs skinora-db-backup — "FAILED" lines), the backup folder
-            on the host (disk full, permissions) and that the database is ONLINE
-            (DEPLOY_RUNBOOK §N).
+            Skinora veritabanının en yeni zamanlanmış tam yedeği
+            DatabaseStorageMonitor__FullBackupMaxAgeHours'tan (varsayılan 26 sa) daha
+            önce bitti ya da hiç yok. skinora-db-backup konteynerine (docker compose
+            logs skinora-db-backup — "FAILED" satırları), ana makinedeki yedek klasörüne
+            (disk dolu, izinler) ve veritabanının ONLINE olduğuna bakın (DEPLOY_RUNBOOK
+            §N).
 
       # T164 düzeltme turu (S3 F4) — the size and backup rules above end in
       # "or vector(0)": a series that is never published keeps them silent. A
@@ -1173,7 +1218,7 @@ groups:
       # failed ones included; a part not read once in 15 minutes fires here.
       # A backend that is down publishes nothing: backend-down covers that.
       - uid: db-monitor-probe-failing
-        title: Database Size And Backup Readings Failing
+        title: Veritabanı Boyutu Ve Yedek Okumaları Başarısız
         condition: C
         data:
           - refId: A
@@ -1203,27 +1248,27 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: critical
         annotations:
-          summary: The backend cannot read the database size or the backup history — the backup and 10 GB alarms are blind
+          summary: 'Backend veritabanı boyutunu ya da yedek geçmişini okuyamıyor — yedek ve 10 GB alarmları kör'
           description: >-
-            For 15 minutes every reading of one part (the alert's part label) failed
-            (part=storage: sys.database_files on the Skinora database;
-            part=backup_history: msdb.dbo.backupset). Until it reads again,
-            db-backup-full-stale, db-backup-log-stale and the 10 GB alarms
-            cannot fire. Check the backend log ("Database storage reading
-            failed"), that the database is ONLINE, and that the backend's login
-            can read msdb (sa can; another login needs SELECT on
-            msdb.dbo.backupset). DEPLOY_RUNBOOK §N.5.
+            15 dakikadır bir bölümün (alarmın part etiketi) her okuması başarısız
+            (part=storage: Skinora veritabanında sys.database_files;
+            part=backup_history: msdb.dbo.backupset). Yeniden okunana kadar
+            db-backup-full-stale, db-backup-log-stale ve 10 GB alarmları ateşleyemez.
+            Backend günlüğüne ("Database storage reading failed"), veritabanının ONLINE
+            olduğuna ve backend girişinin msdb'yi okuyabildiğine bakın (sa okur; başka
+            bir giriş msdb.dbo.backupset üzerinde SELECT ister). DEPLOY_RUNBOOK §N.5.
 
   - orgId: 1
     name: Skinora Warning Alerts
-    folder: Skinora Alerts
+    folder: Skinora Alarmları
     interval: 2m
     rules:
       - uid: high-error-rate-backend
-        title: High Error Rate — Backend
+        title: Backend Hata Oranı Yüksek
         condition: C
         data:
           - refId: A
@@ -1258,14 +1303,16 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: Backend error rate above 5%
-          description: The backend 5xx error rate has exceeded 5% for the last 5 minutes.
+          summary: 'Backend hata oranı yüzde 5''in üstünde'
+          description: >-
+            Backend'in 5xx hata oranı son 5 dakikada yüzde 5'i aştı.
 
       - uid: high-response-time-backend
-        title: High Response Time — Backend
+        title: Backend Cevap Süresi Yüksek
         condition: C
         data:
           - refId: A
@@ -1299,14 +1346,16 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: Backend p95 response time above 2s
-          description: The backend p95 response time has exceeded 2 seconds for the last 5 minutes.
+          summary: 'Backend p95 cevap süresi 2 saniyenin üstünde'
+          description: >-
+            Backend'in p95 cevap süresi son 5 dakikada 2 saniyeyi aştı.
 
       - uid: steam-api-errors-high
-        title: High Steam API Error Rate
+        title: Steam API Hata Oranı Yüksek
         condition: C
         data:
           - refId: A
@@ -1336,11 +1385,13 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: Steam API error rate elevated
-          description: Steam API errors are occurring at more than 0.1/s for the last 5 minutes.
+          summary: 'Steam API hata oranı yükseldi'
+          description: >-
+            Steam API hataları son 5 dakikadır saniyede 0,1'den fazla oluyor.
 
       # T172g — the platform account's WebBrowser refresh token cannot renew
       # itself (steam-session README "renewRefreshToken": AccessDenied for
@@ -1348,7 +1399,7 @@ groups:
       # (2 592 000 s). `or vector(1e12)`: no series while no token is
       # installed — steam-platform-session-down covers that.
       - uid: steam-platform-token-expiring
-        title: Steam Platform Account Token Expiring
+        title: Platform Steam Hesabının Token'ı Bitiyor
         condition: C
         data:
           - refId: A
@@ -1378,18 +1429,19 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: The platform Steam account's refresh token expires within 30 days
+          summary: 'Platform Steam hesabının yenileme token''ı 30 gün içinde bitiyor'
           description: >-
-            When it expires the platform session goes down and buyer-side
-            partner-inventory reads stop (steam-platform-session-down). Renew it
-            now: DEPLOY_RUNBOOK "Platform Steam hesabı" — log in with the login
-            tool, replace the secret file, restart the Steam service.
+            Süresi dolunca platform oturumu kapanır ve alıcı tarafındaki takas envanteri
+            okumaları durur (steam-platform-session-down). Şimdi yenileyin:
+            DEPLOY_RUNBOOK "Platform Steam hesabı" — giriş aracıyla giriş yapın, sır
+            dosyasını değiştirin, Steam servisini yeniden başlatın.
 
       - uid: tron-api-errors-high
-        title: High TronGrid API Error Rate
+        title: TronGrid API Hata Oranı Yüksek
         condition: C
         data:
           - refId: A
@@ -1419,12 +1471,14 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: TronGrid API error rate elevated
-          description: TronGrid API errors are occurring at more than 0.1/s for the last 5 minutes.
+          summary: 'TronGrid API hata oranı yükseldi'
+          description: >-
+            TronGrid API hataları son 5 dakikadır saniyede 0,1'den fazla oluyor.
 
       # T139 — TronGrid kota reddi (DEFERRED_BACKLOG → T139-ActiveMonitorQuotaAlarm).
       #
@@ -1450,7 +1504,7 @@ groups:
       # bağlamıdır (integration-metrics paneli çiziyor): alarm ateşlediğinde
       # bakılacak ilk yer o paneldir.
       - uid: tron-quota-rejections
-        title: TronGrid Quota Rejections
+        title: TronGrid Kota Retleri
         condition: C
         data:
           - refId: A
@@ -1484,18 +1538,19 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: TronGrid is rejecting requests with 429 (quota)
+          summary: 'TronGrid istekleri 429 ile reddediyor (kota)'
           description: >-
-            The blockchain sidecar has been receiving HTTP 429 from TronGrid for
-            more than 2 minutes. Payment detection polls every 3s per address
-            awaiting payment and every 15 min per address in its settlement
-            window, so quota exhaustion silently delays or stops deposit
-            detection. Check skinora_blockchain_active_monitors for the current
-            concurrent-monitor count and the TronGrid plan's request budget.
+            Blockchain servisi 2 dakikadan uzun süredir TronGrid'den HTTP 429 alıyor.
+            Ödeme tespiti, ödeme bekleyen her adres için 3 sn'de bir, settlement
+            penceresindeki her adres için 15 dk'da bir sorgular; kota bitince depozit
+            tespiti sessizce gecikir ya da durur. Eşzamanlı izleyici sayısı için
+            skinora_blockchain_active_monitors'a ve TronGrid planının istek bütçesine
+            bakın.
 
       # T139-ActiveMonitorQuotaAlarm — ÖNLEYİCİ yarı (proje sahibi kararı
       # 2026-10-02). Ölçülen TronGrid istek hızı (son 1 saatin ortalaması, güne
@@ -1517,7 +1572,7 @@ groups:
       # içinde değişir (adresler ~8 gün açık kalır, 08 §3.4); 1 saat, ödeme
       # bekleyen kısa patlamaları ortalamaya katıp günlük gidişi gösterir.
       - uid: tron-quota-projection
-        title: TronGrid Daily Quota Projection
+        title: TronGrid Günlük Kota Tahmini
         condition: C
         data:
           - refId: A
@@ -1550,25 +1605,26 @@ groups:
                     type: last
               refId: C
         for: 15m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: TronGrid requests are on course to use 80% of the daily quota
+          summary: 'TronGrid istekleri günlük kotanın yüzde 80''ini kullanma yolunda'
           description: >-
-            Over the last hour the blockchain sidecar's TronGrid request rate,
-            projected to a full day, exceeds 80% of the configured daily budget
-            (skinora_blockchain_trongrid_daily_request_budget). When the quota
-            runs out TronGrid answers 429 and deposit detection slows or stops.
-            Check skinora_blockchain_active_monitors and the per-endpoint rate,
-            then raise the plan (and TRONGRID_DAILY_REQUEST_BUDGET) or lengthen
-            PAYMENT_HOLDING_POLLING_INTERVAL_MS (DEPLOY_RUNBOOK §B, §D).
+            Son bir saatte blockchain servisinin TronGrid istek hızı, tam güne
+            yayıldığında ayarlı günlük bütçenin
+            (skinora_blockchain_trongrid_daily_request_budget) yüzde 80'ini aşıyor. Kota
+            bitince TronGrid 429 döner ve depozit tespiti yavaşlar ya da durur.
+            skinora_blockchain_active_monitors'a ve uç başına hıza bakın, sonra planı
+            (ve TRONGRID_DAILY_REQUEST_BUDGET'ı) yükseltin ya da
+            PAYMENT_HOLDING_POLLING_INTERVAL_MS'yi uzatın (DEPLOY_RUNBOOK §B, §D).
 
       # T151 (08 §3.7.4 "Yerel ETH") — bir depozite yakıt olmayan ETH geldi.
       # Transfer log'u olmadığı için yalnız bakiye mutabakatı görür; otomatik
       # iade yok, karar admin'in.
       - uid: ethereum-deposit-native-eth
-        title: Native ETH On An Ethereum Deposit
+        title: Ethereum Depozitine Yerel ETH Geldi
         condition: C
         data:
           - refId: A
@@ -1598,23 +1654,24 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: Native ETH reached an Ethereum deposit and is not fuel
+          summary: 'Bir Ethereum depozitine yakıt olmayan yerel ETH geldi'
           description: >-
-            The hourly reconciliation saw a deposit's ETH balance rise by more than
-            the fuel the fuel wallet recorded for those blocks. An ETH payment
-            leaves no Transfer log, so nothing reached the backend and nothing is
-            refunded automatically (08 §3.7.4). The Ethereum service's error log
-            names the deposit, the transaction and the amount in wei.
+            Saatlik mutabakat, bir depozitin ETH bakiyesinin o bloklarda yakıt
+            cüzdanının kaydettiği yakıttan fazla arttığını gördü. ETH ödemesi Transfer
+            günlüğü bırakmaz; bu yüzden backend'e hiçbir şey ulaşmadı ve hiçbir şey
+            kendiliğinden iade edilmez (08 §3.7.4). Depoziti, işlemi ve wei cinsinden
+            tutarı Ethereum servisinin hata günlüğü yazar.
 
       # T151 (08 §3.7.4) — mutabakat sessiz kalmaz: `finalized` 25 dakikadan
       # eskiyse (arşiv derinliği) ya da okuma düşerse tur atlanır ve sayılır;
       # 2,5 aralık boyunca hiç tur tamamlanmazsa bu kural çalar.
       - uid: ethereum-reconciliation-stale
-        title: Ethereum Reconciliation Not Running
+        title: Ethereum Mutabakatı Çalışmıyor
         condition: C
         data:
           - refId: A
@@ -1644,19 +1701,19 @@ groups:
                     type: last
               refId: C
         for: 10m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: The Ethereum balance reconciliation has not completed for 2.5 intervals
+          summary: 'Ethereum bakiye mutabakatı 2,5 aralıktır tamamlanmadı'
           description: >-
-            No reconciliation round finished for more than 2.5 times
-            ETHEREUM_RECONCILIATION_INTERVAL_MS. Rounds are skipped — and counted in
-            skinora_ethereum_reconciliation_skipped_total{reason} — when the
-            finalized block is older than 25 min (reading state that deep may need
-            archive access: 2 RU per request on Chainstack, impossible on
-            PublicNode) or when a balance read fails. Missed payments are not
-            caught by the second path meanwhile.
+            ETHEREUM_RECONCILIATION_INTERVAL_MS'nin 2,5 katından uzun süredir hiçbir
+            mutabakat turu bitmedi. Kesinleşmiş blok 25 dk'dan eskiyse (o derinlikte
+            durum okumak arşiv erişimi isteyebilir: Chainstack'te istek başına 2 RU,
+            PublicNode'da imkânsız) ya da bir bakiye okuması başarısız olursa turlar
+            atlanır ve skinora_ethereum_reconciliation_skipped_total{reason}'da sayılır.
+            Bu sürede kaçırılan ödemeler ikinci yoldan yakalanmaz.
 
       # T152 — 08 §3.7.7 "Bekle" eşiği (3 sa, öneriyle kaydedildi — ⚠): an
       # Ethereum sweep / payout / cold transfer kept unsigned by the fee cap (or a
@@ -1664,7 +1721,7 @@ groups:
       # the threshold the service publishes (ETHEREUM_FEE_CAP_WAIT_ALARM_SECONDS,
       # parity with blockchain.ethereum.fee_cap_wait_alarm_minutes).
       - uid: ethereum-transfer-wait
-        title: Ethereum Send Waiting Too Long
+        title: Ethereum Gönderimi Çok Uzun Bekliyor
         condition: C
         data:
           - refId: A
@@ -1694,22 +1751,22 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: An Ethereum send has waited longer than the fee-cap wait threshold
+          summary: 'Bir Ethereum gönderimi ücret tavanı bekleme eşiğinden uzun süredir bekliyor'
           description: >-
-            An Ethereum sweep, payout or cold transfer has not been signed for
-            longer than the threshold (3 h by default) because the network fee
-            is above the platform's cap, no ETH price is available or its gas
-            could not be estimated (GAS_ESTIMATE_UNAVAILABLE /
-            GAS_ESTIMATE_ABNORMAL, T159a) — or a
-            signed send has not been mined for that long (08 §3.7.7). The
-            payout of a waiting sweep waits too. Check the base fee, the ETH
-            price source, skinora_ethereum_transfer_wait_seconds by kind and
-            the blockchain.ethereum.fee_cap_usd_per_transfer setting
-            (DEPLOY_RUNBOOK §D).
+            Bir Ethereum sweep'i, ödemesi ya da soğuk aktarımı eşikten (varsayılan 3 sa)
+            uzun süredir imzalanmadı; çünkü ağ ücreti platformun tavanının üstünde, ETH
+            fiyatı yok ya da gas tahmin edilemedi (GAS_ESTIMATE_UNAVAILABLE /
+            GAS_ESTIMATE_ABNORMAL, T159a) — ya da imzalı bir gönderim o kadar süredir
+            madenlenmedi (08 §3.7.7). Bekleyen bir sweep'in ödemesi de bekler. Taban
+            ücrete, ETH fiyat kaynağına, türe göre
+            skinora_ethereum_transfer_wait_seconds'a ve
+            blockchain.ethereum.fee_cap_usd_per_transfer ayarına bakın (DEPLOY_RUNBOOK
+            §D).
 
       # T153 — 08 §3.7.5 (T142: 0,06 ETH, öneriyle kaydedildi — ⚠): the fuel
       # wallet (gas for every deposit's sweep / refund) or the hot wallet (gas
@@ -1719,7 +1776,7 @@ groups:
       # blockchain.ethereum.{fuel,hot}_wallet_eth_balance_minimum). A wallet
       # without a mounted key publishes no series and stays quiet.
       - uid: ethereum-wallet-eth-low
-        title: Ethereum Platform Wallet ETH Low
+        title: Ethereum Platform Cüzdanında ETH Az
         condition: C
         data:
           - refId: A
@@ -1749,19 +1806,20 @@ groups:
                     type: last
               refId: C
         for: 10m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: An Ethereum platform wallet holds less ETH than its floor
+          summary: 'Bir Ethereum platform cüzdanında taban değerinden az ETH var'
           description: >-
-            The fuel wallet (label wallet="fuel") or the hot wallet
-            (wallet="hot") is below its ETH floor (0.06 ETH by default — seven
-            days of peak sweep fuel at the fee cap plus one crash-day refund,
-            08 §3.7.5). Below it, deposits are not fuelled (FUEL_WALLET_LOW) or
-            payouts wait (HOT_WALLET_GAS_LOW) — nothing is lost, sends wait.
-            Top the wallet up by hand from the operator's wallet
-            (DEPLOY_RUNBOOK §D "Yakıt ve sıcak cüzdan ETH'si").
+            Yakıt cüzdanı (etiket wallet="fuel") ya da sıcak cüzdan (wallet="hot") ETH
+            tabanının altında (varsayılan 0,06 ETH — ücret tavanında yedi günlük en
+            yoğun sweep yakıtı artı bir çöküş günü iadesi, 08 §3.7.5). Altında
+            depozitlere yakıt verilmez (FUEL_WALLET_LOW) ya da ödemeler bekler
+            (HOT_WALLET_GAS_LOW) — hiçbir şey kaybolmaz, gönderimler bekler. Cüzdanı
+            işletmecinin cüzdanından elle doldurun (DEPLOY_RUNBOOK §D "Yakıt ve sıcak
+            cüzdan ETH'si").
 
       # T152 düzeltme turu (proje sahibi kararı 2026-10-18): an Ethereum outbound
       # row is never FAILED for a transient error — it keeps retrying with the
@@ -1771,7 +1829,7 @@ groups:
       # the same 3 h as ethereum-transfer-wait). TRON publishes no threshold, so
       # the division has no TRON series.
       - uid: outbound-transfer-stuck
-        title: Outbound Transfers Stuck On A Network
+        title: Bir Ağda Giden Transferler Takıldı
         condition: C
         data:
           - refId: A
@@ -1801,26 +1859,27 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: Outbound transfers have been waiting PENDING longer than the network's threshold
+          summary: 'Giden transferler ağın eşiğinden uzun süredir PENDING bekliyor'
           description: >-
-            The oldest PENDING outbound transfer (payout, refund or sweep) on a
-            network has waited longer than its threshold (Ethereum: 3 h). On
-            Ethereum such rows are never failed for a transient error — they
-            keep retrying with the same id, so a dead or misbehaving Ethereum
-            service, a fee above the cap or a missing ETH price shows up here.
-            Check skinora_backend_outbound_pending_rows by network, the
-            Ethereum service's /health and skinora_ethereum_transfer_wait_seconds
-            (DEPLOY_RUNBOOK §D "Ethereum gönderim günlüğü").
+            Bir ağdaki en eski PENDING giden transfer (ödeme, iade ya da sweep)
+            eşiğinden uzun süredir bekliyor (Ethereum: 3 sa). Ethereum'da bu satırlar
+            geçici bir hata yüzünden asla FAILED yapılmaz — aynı kimlikle denemeye devam
+            eder; çökmüş ya da yanlış davranan bir Ethereum servisi, tavanın üstünde bir
+            ücret ya da eksik ETH fiyatı burada görünür. Ağa göre
+            skinora_backend_outbound_pending_rows'a, Ethereum servisinin /health'ine ve
+            skinora_ethereum_transfer_wait_seconds'a bakın (DEPLOY_RUNBOOK §D "Ethereum
+            gönderim günlüğü").
 
       # T158 — "RPC gecikmesi" alarmı (11 T158 temel kriter). Bound from 08
       # §3.7.4: a healthy eth_getLogs / eth_call answers in well under a second;
       # 3 s p95 over 15 min is a provider problem, not a burst.
       - uid: ethereum-rpc-latency-high
-        title: Ethereum RPC Latency High
+        title: Ethereum RPC Gecikmesi Yüksek
         condition: C
         data:
           - refId: A
@@ -1850,24 +1909,25 @@ groups:
                     type: last
               refId: C
         for: 15m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: The Ethereum service's JSON-RPC calls are slow (p95 above 3 s)
+          summary: 'Ethereum servisinin JSON-RPC çağrıları yavaş (p95 3 sn''nin üstünde)'
           description: >-
-            The 95th percentile of the Ethereum service's JSON-RPC requests (every
-            provider, method and outcome) has been above 3 seconds for 15 minutes.
-            Slow reads stretch the monitor's catch-up, the hourly reconciliation and
-            the backend's 10-second balance chunks (reconciliation-network-failed),
-            and sends wait longer. Check the providers' status pages and
-            skinora_ethereum_rpc_failover_total; switch ETHEREUM_RPC_PRIMARY_URL if
-            one provider stays slow (DEPLOY_RUNBOOK §J).
+            Ethereum servisinin JSON-RPC isteklerinin (bütün sağlayıcılar, yöntemler ve
+            sonuçlar) yüzde 95'lik dilimi 15 dakikadır 3 saniyenin üstünde. Yavaş
+            okumalar izleyicinin yetişmesini, saatlik mutabakatı ve backend'in 10
+            saniyelik bakiye parçalarını (reconciliation-network-failed) uzatır,
+            gönderimler daha uzun bekler. Sağlayıcıların durum sayfalarına ve
+            skinora_ethereum_rpc_failover_total'a bakın; bir sağlayıcı yavaş kalırsa
+            ETHEREUM_RPC_PRIMARY_URL'yi değiştirin (DEPLOY_RUNBOOK §J).
 
       # T158 (a) — 11 §F8 T150 doğrulamasından: per network, the row count against
       # the threshold published next to it (same pattern as outbound-transfer-stuck).
       - uid: outbound-transfer-backlog
-        title: Outbound Transfers Piling Up On A Network
+        title: Bir Ağda Giden Transferler Birikiyor
         condition: C
         data:
           - refId: A
@@ -1897,26 +1957,26 @@ groups:
                     type: last
               refId: C
         for: 15m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: More PENDING outbound transfers wait on a network than its threshold
+          summary: 'Bir ağda eşiğinden fazla PENDING giden transfer bekliyor'
           description: >-
-            The number of PENDING outbound rows (payouts, refunds, sweeps) on a
-            network has been above the threshold the backend publishes
-            (OutboundQueueAlarm__PendingRowsThreshold, default 25 — more than a
-            dispatcher batch) for 15 minutes. During an outage rows pile up PENDING
-            (Ethereum rows never fail on a transient error); this sees it before
-            the oldest row reaches outbound-transfer-stuck, and on TRON, which has
-            no age threshold. Check the network's service /health and the
-            dispatcher log (DEPLOY_RUNBOOK §J).
+            Bir ağdaki PENDING giden satır sayısı (ödemeler, iadeler, sweep'ler) 15
+            dakikadır backend'in yayımladığı eşiğin üstünde
+            (OutboundQueueAlarm__PendingRowsThreshold, varsayılan 25 — bir gönderici
+            partisinden fazla). Bir kesinti sırasında satırlar PENDING birikir (Ethereum
+            satırları geçici bir hatada asla FAILED olmaz); bu kural bunu en eski satır
+            outbound-transfer-stuck'a ulaşmadan ve yaş eşiği olmayan TRON'da görür. Ağın
+            servis /health'ine ve gönderici günlüğüne bakın (DEPLOY_RUNBOOK §J).
 
       # T158 (i) — 11 §F8 T151 doğrulamasından: a failed round used to be only a
       # warning log line. The gauge is published after each round; a backend
       # restart clears it until the next round.
       - uid: reconciliation-network-failed
-        title: Ledger Reconciliation Round Failed On A Network
+        title: Bir Ağda Defter Mutabakatı Turu Başarısız
         condition: C
         data:
           - refId: A
@@ -1946,23 +2006,23 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: A network's ledger reconciliation round could not read its balances
+          summary: 'Bir ağın defter mutabakatı turu bakiyelerini okuyamadı'
           description: >-
-            The backend's last reconciliation round of a network (label network)
-            aborted because the network's service could not answer the balance
-            snapshot — its books were not checked this round. The alarm clears when a
-            later round of that network completes (the round runs on
-            reconciliation.schedule_cron). On Ethereum the snapshot is read in chunks
-            of 20 addresses under the 10-second client timeout; a slow provider
-            (ethereum-rpc-latency-high) or the service being down shows up here
-            (DEPLOY_RUNBOOK §J).
+            Backend'in bir ağdaki (etiket network) son mutabakat turu, ağın servisi
+            bakiye anlık görüntüsüne cevap veremediği için yarıda kaldı — defteri bu
+            turda kontrol edilmedi. Alarm, o ağın sonraki bir turu tamamlanınca kalkar
+            (tur reconciliation.schedule_cron ile çalışır). Ethereum'da anlık görüntü 10
+            saniyelik istemci zaman aşımı altında 20'şer adreslik parçalarla okunur;
+            yavaş bir sağlayıcı (ethereum-rpc-latency-high) ya da çökmüş servis burada
+            görünür (DEPLOY_RUNBOOK §J).
 
       - uid: gas-fee-fallback-charged
-        title: Gas Fee Charged Without A Live Estimate
+        title: Canlı Tahmin Olmadan Gas Ücreti Kesildi
         condition: C
         data:
           - refId: A
@@ -1992,28 +2052,29 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: A refund deduction or payout split was priced without a live gas estimate
+          summary: 'Bir iade kesintisi ya da ödeme bölüşümü canlı gas tahmini olmadan fiyatlandı'
           description: >-
-            The backend could not get the network's gas estimate (after three tries
-            within 12 s for a refund — T160b), refused one above
-            max_charged_gas_fee_usdt, or had no deposit address to price, and wrote the
-            fee from its fallback instead. Labels: network; flow (refund, hot-wallet
-            refund, payout); basis (measured = the last estimate of the same kind,
-            at most 6 h old, charged because it was below the setting; static =
-            the blockchain.*_gas_fee_estimate_usdt setting: no fresh measurement,
-            or one at or above it — the fallback is min(measured, setting)). The amount is fixed on the row and not corrected later
-            (08 §3.1a): check the service's estimate-fee log and the RPC provider,
-            and compare the row's GasFee with the realized fee (DEPLOY_RUNBOOK §J
-            "Gas tahmini"). The alarm clears an hour after the last fallback.
+            Backend ağın gas tahminini alamadı (bir iade için 12 sn içinde üç denemeden
+            sonra — T160b), max_charged_gas_fee_usdt'nin üstündeki bir tahmini reddetti
+            ya da fiyatlayacak bir depozit adresi yoktu, ve ücreti yedek değerden yazdı.
+            Etiketler: network; flow (iade, sıcak cüzdan iadesi, ödeme); basis (measured
+            = aynı türün en çok 6 sa eski son tahmini, ayardan küçük olduğu için
+            kesildi; static = blockchain.*_gas_fee_estimate_usdt ayarı: taze ölçüm yok
+            ya da ölçüm ayara eşit veya üstünde — yedek değer min(ölçülen, ayar)). Tutar
+            satıra sabitlenir, sonradan düzeltilmez (08 §3.1a): servisin estimate-fee
+            günlüğüne ve RPC sağlayıcısına bakın, satırın GasFee'sini gerçekleşen
+            ücretle karşılaştırın (DEPLOY_RUNBOOK §J "Gas tahmini"). Alarm son yedek
+            kullanımından bir saat sonra kalkar.
 
       # T164 — 70% of the Express data limit: weeks of headroom at the trial's
       # volume; time to plan, not to act (the 85% critical rule is the act-now).
       - uid: db-data-size-warning
-        title: Database Data Files Above 70% Of The Express Limit
+        title: Veritabanı Express Sınırının Yüzde 70'ini Aştı
         condition: C
         data:
           - refId: A
@@ -2043,22 +2104,23 @@ groups:
                     type: last
               refId: C
         for: 15m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: The database uses more than 70% of the SQL Server Express 10 GB data limit
+          summary: 'Veritabanı SQL Server Express''in 10 GB veri sınırının yüzde 70''inden fazlasını kullanıyor'
           description: >-
-            Space used in the data files of the Skinora database is above 70% of
-            the limit the backend publishes (10240 MB on Express). Plan the next
-            step before 85% (db-data-size-critical): which tables grow
-            (sp_spaceused), retention, a paid edition or archiving
+            Skinora veritabanının veri dosyalarında kullanılan alan, backend'in
+            yayımladığı sınırın yüzde 70'ini aştı (Express'te 10240 MB). Yüzde 85'ten
+            (db-data-size-critical) önce sonraki adımı planlayın: hangi tablolar büyüyor
+            (sp_spaceused), saklama süresi, ücretli sürüm ya da arşivleme
             (DEPLOY_RUNBOOK §N.5).
 
       # T164 — only while the database is in FULL recovery: there the
       # transaction log grows until a log backup truncates it, and the log
       # backups are what a point-in-time restore replays.
       - uid: db-backup-log-stale
-        title: No Recent Transaction Log Backup
+        title: Yakın Tarihli İşlem Günlüğü Yedeği Yok
         condition: C
         data:
           - refId: A
@@ -2088,23 +2150,24 @@ groups:
                     type: last
               refId: C
         for: 5m
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: The database is in FULL recovery but its log has not been backed up recently
+          summary: 'Veritabanı FULL kurtarma modelinde ama günlüğü yakın zamanda yedeklenmedi'
           description: >-
-            The newest log backup of the Skinora database is older than
-            DatabaseStorageMonitor__LogBackupMaxAgeMinutes (default 45 min =
-            three missed 15-minute backups), or there is none. Data written since
-            the last log backup is not in any backup, and the transaction log
-            keeps growing. Check docker compose logs skinora-db-backup
+            Skinora veritabanının en yeni günlük (log) yedeği
+            DatabaseStorageMonitor__LogBackupMaxAgeMinutes'tan (varsayılan 45 dk =
+            kaçırılmış üç 15 dakikalık yedek) eski ya da hiç yok. Son günlük yedeğinden
+            beri yazılan veri hiçbir yedekte değil ve işlem günlüğü büyümeye devam
+            ediyor. docker compose logs skinora-db-backup çıktısına bakın
             (DEPLOY_RUNBOOK §N).
 
       # T169a — deposit refund daily limit (proje sahibi kararı 2026-10-21, ⚠ PARA;
       # 08 §3.3c). The backend's dispatcher publishes, per network, the refunds
       # the limit holds; any held refund pages until it goes (window or AD42).
       - uid: deposit-refund-daily-limit-held
-        title: Refund Held By The Deposit Refund Daily Limit
+        title: İade Günlük Depozit İade Tavanına Takıldı
         condition: C
         data:
           - refId: A
@@ -2134,23 +2197,88 @@ groups:
                     type: last
               refId: C
         for: 0m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: A refund is waiting because deposit refunds reached the network's 24-hour limit
+          summary: 'Depozit iadeleri ağın 24 saatlik tavanına ulaştığı için bir iade bekliyor'
           description: >-
-            Refunds that leave deposit addresses on this network have sent
-            blockchain.*.deposit_refund_daily_limit_usdt (the admin setting, seeded
-            100 USDT; the value in force is skinora_backend_deposit_refund_limit_usdt)
-            in the last 24 hours, and the next one would cross it. It waits PENDING (no retry
-            spent, never FAILED) and goes out on its own when the refunds of 24
-            hours ago leave the window; a refund larger than the limit never does.
-            Check skinora_backend_deposit_refund_limit_used_usdt against
-            skinora_backend_deposit_refund_limit_usdt, then the admin wallets
-            screen ("Günlük iade tavanı"): either wait or release the row (AD42,
-            audited) after checking the refund is genuine (DEPLOY_RUNBOOK §M.4).
-            An unexpected burst of refunds is the signal this limit exists for.
+            Bu ağda depozit adreslerinden çıkan iadeler son 24 saatte
+            blockchain.*.deposit_refund_daily_limit_usdt'yi (admin ayarı, başlangıç 100
+            USDT; geçerli değer skinora_backend_deposit_refund_limit_usdt) gönderdi ve
+            sıradaki iade onu aşardı. İade PENDING bekler (deneme harcanmaz, asla FAILED
+            olmaz) ve 24 saat önceki iadeler pencereden çıkınca kendiliğinden gider;
+            tavandan büyük bir iade asla gitmez.
+            skinora_backend_deposit_refund_limit_used_usdt'yi
+            skinora_backend_deposit_refund_limit_usdt ile karşılaştırın, sonra admin
+            cüzdanları ekranına ("Günlük iade tavanı") bakın: ya bekleyin ya da iadenin
+            gerçek olduğunu kontrol ettikten sonra satırı serbest bırakın (AD42, denetim
+            kaydına yazılır) (DEPLOY_RUNBOOK §M.4). Beklenmedik bir iade dalgası, bu
+            tavanın var olma nedenidir.
+
+      # T172j — the watchdog of every rule above and below. Each of them keeps
+      # its last state when it cannot be evaluated (execErrState: KeepLast): a
+      # one-minute lock of Grafana's own SQLite no longer fires nine money
+      # alarms and resolves them a minute later (12 Ara 2026). The price is
+      # that a rule that cannot run says nothing — this rule says it, once the
+      # failures have lasted 5 minutes. Source: Grafana's own counter
+      # (org-wide, no per-rule label — measured on 11.3.0), scraped by
+      # Prometheus (job skinora-grafana). Warning, not money: it goes to the
+      # warning channel, never as "PARA ALARMI".
+      #
+      # The one rule with execErrState: Alerting. When Prometheus itself is
+      # down every rule fails — this one too — and KeepLast would keep it
+      # silent: so its own error counts as firing, after the same 5 minutes
+      # (`for` applies to an error too — measured on 11.3.0: Pending (Error)
+      # first). Grafana itself down is the heartbeat's job (DEPLOY_RUNBOOK §P.5).
+      - uid: grafana-rule-evaluation-failing
+        title: Alarm Kuralları Çalıştırılamıyor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: sum(rate(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[2m])) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 5m
+        execErrState: Alerting
+        labels:
+          severity: warning
+        annotations:
+          summary: Grafana alarm kuralları 5 dakikadır çalıştırılamıyor — alarmlar kör olabilir
+          description: >-
+            Bu bir para olayı değil, izleme hatasıdır. Grafana en az bir alarm
+            kuralını 5 dakikadır değerlendiremiyor; değerlendirilemeyen kural son
+            durumunda kalır (execErrState: KeepLast), yani o kuralın izlediği bir
+            sorun bu sürede yeni alarm üretmez. Kısa (1–2 dakikalık) aksaklıklar
+            bildirim üretmez. Olası nedenler: Prometheus çalışmıyor ya da cevap
+            vermiyor (bu kural da o zaman değerlendirilemez ve hata olarak ateşler),
+            Grafana'nın kendi veritabanı kilitli ("database is locked"). Hangi
+            kuralın hata verdiği Grafana → Alerting → Alert rules ekranında
+            "Error" sağlık durumuyla görünür; ayrıntı skinora-grafana günlüğünde
+            (DEPLOY_RUNBOOK §P.4). Sayaç: grafana_alerting_rule_evaluation_failures_total.
 
       # T172a doğrulama S4-4 (⚠ PARA) — the dispatcher's stop switch
       # (outbound.dispatch_paused) left on. It is meant for the post-restore
@@ -2158,7 +2286,7 @@ groups:
       # payout, refund and sweep on every network. A missing row reads as paused
       # too (a database without the T172a migration).
       - uid: outbound-dispatch-paused
-        title: Outgoing Transfers Paused For Over 30 Minutes
+        title: Giden Transferler 30 Dakikadan Uzun Süredir Durdurulmuş
         condition: C
         data:
           - refId: A
@@ -2188,21 +2316,22 @@ groups:
                     type: last
               refId: C
         for: 30m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: Every outgoing transfer has been paused for over 30 minutes
+          summary: 'Bütün giden transferler 30 dakikadan uzun süredir durdurulmuş'
           description: >-
-            outbound.dispatch_paused has read as paused for 30 minutes: the
-            dispatcher sends no payout, refund or sweep on any network (rows stay
-            PENDING, no retry spent). It is turned on after a database restore
-            (DEPLOY_RUNBOOK §N.8 step 2) and off once every PENDING row is decided
-            (step 6). If no restore is under way, check the row: SELECT [Key],
-            Value FROM SystemSettings WHERE [Key] = 'outbound.dispatch_paused' —
-            'false' sends; any other value, or a missing row (apply the
-            migrations), pauses. The backend logs "Outgoing transfers are paused"
-            every minute while it lasts.
+            outbound.dispatch_paused 30 dakikadır durdurulmuş okunuyor: gönderici hiçbir
+            ağda ödeme, iade ya da sweep göndermiyor (satırlar PENDING kalır, deneme
+            harcanmaz). Bu anahtar veritabanı geri yüklemesinden sonra açılır
+            (DEPLOY_RUNBOOK §N.8 adım 2), her PENDING satır karara bağlanınca kapatılır
+            (adım 6). Süren bir geri yükleme yoksa satırı kontrol edin: SELECT [Key],
+            Value FROM SystemSettings WHERE [Key] = 'outbound.dispatch_paused' — 'false'
+            gönderir; başka her değer ya da satırın olmaması (migration'ları uygulayın)
+            durdurur. Sürdükçe backend her dakika "Outgoing transfers are paused" günlük
+            satırı yazar.
 
   # ===========================================================================
   # T170 — per-network monitoring ("ağ başına alarmlar": the chain is not
@@ -2214,7 +2343,7 @@ groups:
   # ===========================================================================
   - orgId: 1
     name: Skinora Network Alerts
-    folder: Skinora Alerts
+    folder: Skinora Alarmları
     interval: 1m
     rules:
       # The backend's health probe (every minute) found a network's blockchain
@@ -2226,7 +2355,7 @@ groups:
       # stopped (its /health is unhealthy then). A network without a configured
       # service is not probed and has no series.
       - uid: blockchain-service-degraded
-        title: Blockchain Service Degraded On A Network
+        title: Bir Ağın Blockchain Servisi Sağlıksız
         condition: C
         data:
           - refId: A
@@ -2256,20 +2385,20 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: 'The {{ .Labels.network }} blockchain service is unhealthy — the network is closed to new transactions'
+          summary: '{{ .Labels.network }} blockchain servisi sağlıksız — ağ yeni işlemlere kapalı'
           description: >-
-            The backend's health probe has found this network's blockchain service
-            unhealthy several times in a row (HealthProbe:FailureThreshold, 3 by
-            default, one probe a minute). Its active transactions' payment timeouts
-            are frozen and the network is not offered for new transactions; the
-            other network keeps running. Check the service's /health (its checks
-            name the cause: TronGrid / RPC provider unreachable, Ethereum finality
-            stalled), then skinora_backend_platform_component_up and the Networks
-            dashboard. The alert resolves when the probe sees it healthy again.
+            Backend'in sağlık probu bu ağın blockchain servisini art arda birkaç kez
+            sağlıksız buldu (HealthProbe:FailureThreshold, varsayılan 3, dakikada bir
+            prob). Ağdaki etkin işlemlerin ödeme süreleri dondu ve ağ yeni işlemlere
+            sunulmuyor; diğer ağ çalışmaya devam eder. Servisin /health'ine bakın
+            (kontrolleri nedeni yazar: TronGrid / RPC sağlayıcısına ulaşılamıyor,
+            Ethereum kesinleşmesi durdu), sonra skinora_backend_platform_component_up'a
+            ve Networks panosuna. Prob servisi yeniden sağlıklı görünce alarm çözülür.
 
       # TRON chain progress: the solid (irreversible) head the TRON service reads
       # every minute stopped advancing, or the service cannot read it at all.
@@ -2278,7 +2407,7 @@ groups:
       # from the service's start, so a service that never reaches the chain fires
       # too. `or vector(0)`: no TRON service scraped, no series.
       - uid: tron-solid-block-stalled
-        title: TRON Solid Block Not Progressing
+        title: TRON Kesin Bloğu İlerlemiyor
         condition: C
         data:
           - refId: A
@@ -2308,19 +2437,20 @@ groups:
                     type: last
               refId: C
         for: 2m
+        execErrState: KeepLast
         labels:
           severity: critical
           category: money
         annotations:
-          summary: The TRON solid block is older than its stall threshold
+          summary: 'TRON''un kesin (solid) bloğu durma eşiğinden eski'
           description: >-
-            The last solid TRON block the TRON service read is older than
-            TRON_SOLID_BLOCK_STALL_SECONDS (300 s by default; normal is about 60 s).
-            Payments are confirmed against the solid head, so no TRON payment is
-            confirmed while it lasts. Either TronGrid does not answer (see
-            skinora_blockchain_tron_api_errors_total by error_type — network, http_429,
-            http_5xx — and skinora_blockchain_tron_solid_block_read_failures_total) or
-            the chain itself stalled (check tronscan.org). Ethereum is unaffected.
+            TRON servisinin okuduğu son kesin (solid) TRON bloğu
+            TRON_SOLID_BLOCK_STALL_SECONDS'tan (varsayılan 300 sn; olağanı 60 sn civarı)
+            eski. Ödemeler kesin bloğa göre onaylanır; bu sürede hiçbir TRON ödemesi
+            onaylanmaz. Ya TronGrid cevap vermiyor (error_type'a göre
+            skinora_blockchain_tron_api_errors_total — network, http_429, http_5xx — ve
+            skinora_blockchain_tron_solid_block_read_failures_total'a bakın) ya da
+            zincirin kendisi durdu (tronscan.org'a bakın). Ethereum etkilenmez.
 
       # Ethereum provider failing: one RPC provider answers most calls with a
       # transport failure (connection, timeout, HTTP 429/5xx, -32005, wrong chain).
@@ -2332,7 +2462,7 @@ groups:
       # cooldown is asked once per cooldown and fails every time (ratio ~1); a
       # healthy one with an occasional 429 stays far below.
       - uid: ethereum-rpc-provider-failing
-        title: Ethereum RPC Provider Failing
+        title: Ethereum RPC Sağlayıcısı Başarısız
         condition: C
         data:
           - refId: A
@@ -2362,19 +2492,20 @@ groups:
                     type: last
               refId: C
         for: 10m
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: 'Ethereum RPC provider {{ .Labels.provider }} fails most of its calls'
+          summary: 'Ethereum RPC sağlayıcısı {{ .Labels.provider }} çağrılarının çoğunda başarısız'
           description: >-
-            More than half of the calls to this Ethereum RPC provider failed at the
-            transport level over the last 10 minutes (timeouts, HTTP 429/5xx, rate
-            limit, wrong chain id). The Ethereum service fails over to the other
-            provider, so payments continue on one provider only. Check the
-            provider's status page and the plan's quota (Alchemy compute units /
-            Chainstack requests, DEPLOY_RUNBOOK §O row 12); if both fail,
-            ethereum-finalized-stalled and blockchain-service-degraded follow.
+            Son 10 dakikada bu Ethereum RPC sağlayıcısına yapılan çağrıların yarısından
+            fazlası iletim düzeyinde başarısız oldu (zaman aşımları, HTTP 429/5xx, hız
+            sınırı, yanlış chain id). Ethereum servisi diğer sağlayıcıya geçer; ödemeler
+            yalnız tek sağlayıcıyla sürer. Sağlayıcının durum sayfasına ve planın
+            kotasına bakın (Alchemy compute unit'leri / Chainstack istekleri,
+            DEPLOY_RUNBOOK §O satır 12); ikisi de başarısız olursa
+            ethereum-finalized-stalled ve blockchain-service-degraded gelir.
 
       # The hot wallet monitor (every 15 min, hot_wallet.monitor_cron) has not
       # read a network's hot wallet for two hours: its limit and floor alarms
@@ -2383,7 +2514,7 @@ groups:
       # (service down, address mismatch) ages into it too. 2 h = 8 missed runs
       # at the default cron, 2 at an hourly one (öneriyle kaydedildi — ⚠).
       - uid: hot-wallet-monitor-stale
-        title: Hot Wallet Not Checked On A Network
+        title: Bir Ağda Sıcak Cüzdan Kontrol Edilmiyor
         condition: C
         data:
           - refId: A
@@ -2413,18 +2544,20 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: 'The {{ .Labels.network }} hot wallet has not been checked for over two hours'
+          summary: '{{ .Labels.network }} sıcak cüzdanı iki saatten uzun süredir kontrol edilmedi'
           description: >-
-            The backend's hot wallet monitor has not read this network's hot wallet
-            balances for more than two hours, so hot-wallet-threshold-breached cannot
-            fire for it. Look at the backend log ("HotWalletMonitor <network> aborted /
-            skipping"): the network's service is down (see blockchain-service-degraded),
-            or the hot wallet address does not appear in its answer. Until it is fixed,
-            check the balance on the admin wallets screen (S22) by hand.
+            Backend'in sıcak cüzdan izleyicisi bu ağın sıcak cüzdan bakiyelerini iki
+            saatten uzun süredir okumadı; bu yüzden hot-wallet-threshold-breached bu ağ
+            için ateşleyemez. Backend günlüğüne bakın ("HotWalletMonitor <network>
+            aborted / skipping"): ağın servisi çalışmıyor (bkz.
+            blockchain-service-degraded) ya da sıcak cüzdan adresi servisin cevabında
+            yok. Düzelene kadar bakiyeyi admin cüzdanları ekranında (S22) elle kontrol
+            edin.
 
       # TRON Energy delegation that could not be taken back after the deposit's
       # transfer (DEFERRED_BACKLOG admin-alert-consumers — before T170 a log line
@@ -2432,7 +2565,7 @@ groups:
       # Never fires while the hybrid stake is dormant (ENERGY_STAKING_ENABLED=false,
       # the F8 default). Visible 6 h after the event; reminder every 4 h.
       - uid: tron-energy-delegation-stranded
-        title: TRON Energy Delegation Stranded
+        title: TRON Enerji Devri Geri Alınamadı
         condition: C
         data:
           - refId: A
@@ -2462,15 +2595,15 @@ groups:
                     type: last
               refId: C
         for: 0s
+        execErrState: KeepLast
         labels:
           severity: warning
           category: money
         annotations:
-          summary: A TRON Energy delegation could not be taken back (stranded)
+          summary: 'Bir TRON enerji (Energy) devri geri alınamadı (askıda kaldı)'
           description: >-
-            The TRON service delegated Energy from the stake account to a deposit for
-            a sweep or refund and could not undelegate it afterwards. The stake stays
-            lent to that deposit and is not available for the next transfer (they
-            burn TRX instead). Find the deposit in the TRON service log ("Energy
-            undelegate failed — stranded delegation") and undelegate it by hand from
-            the stake account (DEPLOY_RUNBOOK §C.2).
+            TRON servisi bir sweep ya da iade için stake hesabından bir depozite enerji
+            devretti ve sonra geri alamadı. Stake o depozite ödünç kalır ve sonraki
+            transferde kullanılamaz (onlar onun yerine TRX yakar). Depoziti TRON servis
+            günlüğünde bulun ("Energy undelegate failed — stranded delegation") ve stake
+            hesabından elle geri alın (DEPLOY_RUNBOOK §C.2).

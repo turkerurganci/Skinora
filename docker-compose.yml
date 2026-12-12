@@ -753,6 +753,12 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=false
       - GF_ANALYTICS_REPORTING_ENABLED=false
       - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      # T172j — Grafana's own SQLite in WAL mode: readers no longer block the
+      # writer. Without it the database locked under load ("database is
+      # locked": 11–12 Ara 2026, several times) and the rules evaluated in that
+      # minute failed. Base file, so the trial overlay has it too. Measured on
+      # 11.3.0 (T172j_REPORT): grafana.db-wal appears; lock counts below.
+      - GF_DATABASE_WAL=true
       # T165 — e-mail alerts (email-critical, money-alarm) leave through
       # Grafana's own SMTP client. Resend's SMTP relay: smtp.resend.com:587 with
       # STARTTLS, user "resend", password = a Resend API key (a SEPARATE
@@ -768,7 +774,7 @@ services:
       # itself would start with an empty password. An empty file is allowed.
       - GF_SMTP_PASSWORD__FILE=/run/secrets/grafana_smtp_password
       - GF_SMTP_FROM_ADDRESS=${GRAFANA_SMTP_FROM_ADDRESS:-alerts@getskinora.com}
-      - GF_SMTP_FROM_NAME=Skinora Alerts
+      - GF_SMTP_FROM_NAME=Skinora Alarmları
       - GF_SMTP_STARTTLS_POLICY=MandatoryStartTLS
     volumes:
       # Rendered copy, not ./infra/grafana/provisioning — see the render service.
