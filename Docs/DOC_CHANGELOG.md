@@ -51,6 +51,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-12 (**T172i — işlem detayı yerleşimi (v4.19):** yeni §11.8: eşya adı başlık, rol bilen rozet, kartta zaman çizgisi (adım durumları), eylem sütunu önce, tek sayaçlı QR'lı ödeme bloğu, alıcı için teklif tanıma rehberi, bayrak/donma şeridi, basılamayan düğmenin gizlenmesi**)
+
 2026-12-12 (**T172i — tasarım dili (v4.18):** yeni §11: koyu varsayılan + açık tema (çerezden sunucuda, yanıp sönmesiz), belirteçler, ölçülmüş AA kontrastı, dört durum rozeti ailesi ve rol bilen rozet metni, temel bileşenler (düğme, kart, rozet, ortalı modal, bildirim balonu, iskelet + 3 sn metni, boş/hata hâli, nadirlik ışıklı eşya görseli), logo, ikon kütüphanesi, sayfa iskeleti ve sekme başlıkları**)
 
 2026-12-09 (**T172g — izsiz eşya ve takas bağlantısı (v4.17):** S06 `ITEM_NOT_TRACEABLE` durumu; S07 ACCEPTED hazırlık-onay hataları; yeni `BuyerTradeUrlNotice` (uyarı + form); ITEM_DELIVERED notu 7 gün**)

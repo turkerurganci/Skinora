@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.18** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.19** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §11.8 işlem detayı yerleşimi (v4.19); §11 Tasarım Dili (iki tema, belirteçler, kontrast ölçümü, dört rozet ailesi, temel bileşenler, sayfa iskeleti). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2079,6 +2079,15 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 - Alt bilgi her sayfada: logo, güven cümlesi, hukuk ve destek.
 - Sekme başlığı "<Sayfa> — Skinora" (`lib/i18n/pageMetadata.ts`).
 - 404 `[locale]` düzeninde, kullanıcının dilinde, panel/ana sayfa ve destek çıkışlıdır.
+
+### 11.8 İşlem detayı (S07) yerleşimi
+
+- Başlık eşya adıdır; işlem kimliği ikincil satırda kopyalanabilir; "bu işlemde alıcısın/satıcısın" ve role göre rozet metni. Sekme başlığı eşya adı.
+- Zaman çizgisi kartta; her adım `done / current / failed / held / pending`. Başarısız işlemde X durduğu adımın bir sonrasındadır; bayrak ve donmada duraklat işareti.
+- İki sütun (geniş ekranda sağ sütun 360 px): eylem sütunu DOM'da önce gelir (mobilde ödeme bilgisi üstte), sağda eşya, tutarlar ve taraflar. Bayrak ve donmada eylem paneli yerine "ne oluyor / para nerede / nasıl biter" şeridi.
+- Ödeme bloğu: tek geri sayım, ağ etiketi, borsa kuralının belirleyici cümlesi üstte, QR (her temada beyaz zemin), büyük tutar + kopyala, adres + kopyala; diğer borsa kuralları katlanır.
+- Alıcı ödeme sonrası: önce teklifi tanıma rehberi (gönderen, içerik, karşılığında bir şey istenmez), "Teslim Aldım" ikincil düğme.
+- Basılamayan ve sebebi gösterilmeyen düğme (İptal, İtiraz) gizlenir; geri sayım kimin süresi olduğunu söyler.
 
 ---
 
