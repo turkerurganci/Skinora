@@ -1155,7 +1155,12 @@
     "minChars": "至少 {count} 个字符",
     "tooShort": "原因过短",
     "dismiss": "保留",
-    "confirm": "取消交易"
+    "confirm": "取消交易",
+    "consequences": {
+      "reputation": "取消会计入你的信誉分。",
+      "limit": "短时间内多次取消可能会使你在一段时间内无法发起新交易。",
+      "final": "取消后无法撤销。"
+    }
   },
   "disputeForm": {
     "title": "提交争议",
@@ -1555,7 +1560,13 @@
   },
   "transactionDetail": {
     "header": {
-      "title": "交易 #{id}"
+      "title": "交易 #{id}",
+      "idLabel": "交易",
+      "copyId": "复制交易 ID",
+      "youAre": {
+        "seller": "你是卖家",
+        "buyer": "你是买家"
+      }
     },
     "info": {
       "price": "价格",
@@ -1571,10 +1582,16 @@
     "parties": {
       "seller": "卖家",
       "buyer": "买家",
-      "buyerPending": "等待买家接受此交易。"
+      "buyerPending": "等待买家接受此交易。",
+      "title": "交易双方",
+      "buyerTargeted": "正在等待你指定的 Steam 账户接受。",
+      "you": "你",
+      "newUser": "新用户",
+      "completed": "{count, plural, =0 {尚无已完成交易} other {# 笔已完成交易}}",
+      "buyerPendingYou": "接受后，你将成为买家。"
     },
     "paymentInfo": {
-      "title": "付款详情",
+      "title": "发送付款",
       "addressLabel": "付款地址（{network}）",
       "amountLabel": "应付金额",
       "tokenLabel": "代币",
@@ -1592,7 +1609,12 @@
         "price": "价格",
         "commission": "佣金",
         "tronNetworkFee": "TRON 网络费"
-      }
+      },
+      "exchangeCritical": "从交易所付款？你的 USDT 现在就必须可以提现。新买的 USDT 会被扣留 48–72 小时，赶不上这次付款时限。",
+      "exchangeRulesToggle": "从土耳其交易所付款时的规则",
+      "qrLabel": "付款地址二维码",
+      "qrCaption": "用钱包扫描",
+      "copyAmount": "复制金额"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
@@ -1655,9 +1677,6 @@
       },
       "cancelledAt": "取消时间",
       "reason": "原因",
-      "paymentRefunded": "款项已退还",
-      "yes": "是",
-      "no": "否",
       "refund": {
         "title": "退款摘要",
         "originalAmount": "原始金额",
@@ -1665,17 +1684,34 @@
         "netRefundAmount": "净退款",
         "refundAddress": "退款地址",
         "txHash": "交易哈希",
-        "refundedAt": "退款时间"
-      }
+        "refundedAt": "退款时间",
+        "gasFeeNote": "将退款发送到你地址的链上转账费用，支付给网络。"
+      },
+      "timeoutAt": {
+        "CREATED": "买家未在时限内接受。",
+        "ACCEPTED": "卖家未在时限内确认就绪。",
+        "SELLER_CONFIRMED": "付款未在时限内到账。",
+        "PAYMENT_RECEIVED": "卖家未在交付时限内发送物品。"
+      },
+      "sellerNonDelivery": "收款后未交付会计入你的信誉。如果再次发生，你的账户会先被审查，之后可能被暂停。因买家账户无法交易而耗尽的时间不计入。",
+      "paymentRefundedYes": "付款已退回到退款地址。",
+      "paymentRefundPending": "付款将退回到退款地址。"
     },
     "flagHold": {
       "flag": {
-        "title": "交易已进入审核"
+        "title": "交易已进入审核",
+        "what": "此交易在创建时被自动安全检查拦下。管理员正在审核；出于安全原因不公开检查细节。",
+        "nothingMoved": "此阶段没有任何资金或物品转移，也没有开始计时。",
+        "outcome": "如果批准，交易开始，计时从那时起算；如果拒绝，交易将被取消。没有固定时长，结果会以通知告诉你。"
       },
       "hold": {
         "title": "交易已临时冻结",
-        "frozenAt": "冻结时间：{value}"
-      }
+        "frozenAt": "冻结时间：{value}",
+        "what": "管理员为进行安全审核暂停了此交易。出于安全原因不公开原因。",
+        "safe": "你的资金和物品保持原状：暂停期间不会进行任何付款或退款，计时也会停止。",
+        "duration": "没有固定时长。审核结束后，交易会从暂停处继续，或按退款规则取消；结果会以通知告诉你。"
+      },
+      "supportLink": "联系客服"
     },
     "dispute": {
       "title": "进行中的争议",
@@ -1697,10 +1733,11 @@
       "escalate": "升级至管理员"
     },
     "invite": {
-      "shareLinkLabel": "将此链接分享给买家",
-      "description": "通过此链接登录的第一位用户可以接受交易。",
+      "shareLinkLabel": "把此链接分享给买家",
+      "description": "第一个通过该链接登录的人可以接受此交易。",
       "buyerNotified": "已通知买家。",
-      "buyerWillBeNotified": "将通知买家。"
+      "buyerWillBeNotified": "将通知买家。",
+      "descriptionTargeted": "只有你指定的 Steam 账户可以接受此交易。把链接发给对方；登录后即可看到接受表单。"
     },
     "accept": {
       "addressLabel": "您的退款地址（{network}）",
@@ -1817,7 +1854,7 @@
           "cancelWarning": "款项已收到。如果您取消，款项将退还给买家，并且会影响您的信誉分。"
         },
         "buyer": {
-          "title": "您的款项已托管。卖家正在发送物品。",
+          "title": "你的付款已托管。卖家将通过 Steam 发送物品。",
           "cta": "我已收到",
           "submitting": "确认中…",
           "cannotCancel": "款项已发送，无法取消。",
@@ -1831,7 +1868,15 @@
             "INVALID_STATE_TRANSITION": "该交易不再等待您的确认。",
             "NOT_A_PARTY": "您不是该交易的当事方。",
             "generic": "无法确认。请重试。"
-          }
+          },
+          "expect": "你会在 Steam 上收到一个交易报价。接受前请确认它是真实的报价：",
+          "recognise": {
+            "from": "报价必须来自卖家 {seller}。",
+            "contents": "你收到的物品必须是 {item}。",
+            "nothingAsked": "报价不能要求你给出任何物品作为交换。",
+            "decline": "只要有一项不符，就不要接受报价，并通过下方的“开启争议”报告。Skinora 绝不会在 Steam 上向你索要任何东西。"
+          },
+          "ctaHint": "只有当物品出现在你的 Steam 库存中时才点击；确认后付款将释放给卖家，且无法撤销。"
         }
       },
       "itemDelivered": {
@@ -1839,7 +1884,8 @@
           "title": "物品已交付。您的付款已安排。",
           "titleWithDate": "物品已交付。您的款项最早将于 {date} 支付。",
           "explanation": "Steam 会在 7 天内保持交易可撤销。该期限结束并确认物品仍在买家处后，我们才会向您付款。",
-          "countdownLabel": "距付款"
+          "countdownLabel": "距付款",
+          "checking": "保护期已结束，正在进行最后检查：在间隔至少 60 分钟的两次读取中都确认物品仍在买家处后，将发送你的款项。"
         },
         "buyer": {
           "title": "您的物品已送达！",
@@ -1875,6 +1921,15 @@
         "INVALID_STATE_TRANSITION": "此交易无法再取消。",
         "NOT_A_PARTY": "您不是此交易的当事方。",
         "VALIDATION_ERROR": "取消原因无效。请提供更多详情。"
+      },
+      "disputeDisabled": {
+        "active": "此交易已有一个进行中的争议；请在争议框中继续处理。"
+      },
+      "countdownFor": {
+        "accept": "买家接受的剩余时间",
+        "seller_confirm": "卖家确认就绪的剩余时间",
+        "payment": "付款剩余时间",
+        "delivery": "卖家发送物品的剩余时间"
       }
     },
     "errors": {
@@ -1891,7 +1946,8 @@
         "message": "无法加载交易详情。请重试。"
       }
     },
-    "viewOnExplorer": "在 {explorer} 上查看"
+    "viewOnExplorer": "在 {explorer} 上查看",
+    "asideLabel": "物品、金额和交易双方"
   },
   "profile": {
     "header": {

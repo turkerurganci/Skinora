@@ -1155,7 +1155,12 @@
     "minChars": "mínimo {count} caracteres",
     "tooShort": "El motivo es demasiado corto",
     "dismiss": "Mantener",
-    "confirm": "Cancelar"
+    "confirm": "Cancelar",
+    "consequences": {
+      "reputation": "Las cancelaciones cuentan en tu puntuación de reputación.",
+      "limit": "Muchas cancelaciones en poco tiempo pueden impedirte abrir nuevas transacciones durante un tiempo.",
+      "final": "Una cancelación no se puede deshacer."
+    }
   },
   "disputeForm": {
     "title": "Abrir disputa",
@@ -1555,7 +1560,13 @@
   },
   "transactionDetail": {
     "header": {
-      "title": "Transacción #{id}"
+      "title": "Transacción #{id}",
+      "idLabel": "Transacción",
+      "copyId": "Copiar el ID de la transacción",
+      "youAre": {
+        "seller": "Eres el vendedor",
+        "buyer": "Eres el comprador"
+      }
     },
     "info": {
       "price": "Precio",
@@ -1571,10 +1582,16 @@
     "parties": {
       "seller": "Vendedor",
       "buyer": "Comprador",
-      "buyerPending": "Esperando a que un comprador acepte esta transacción."
+      "buyerPending": "Esperando a que un comprador acepte esta transacción.",
+      "title": "Partes",
+      "buyerTargeted": "Esperando a que acepte la cuenta de Steam que indicaste.",
+      "you": "Tú",
+      "newUser": "Usuario nuevo",
+      "completed": "{count, plural, =0 {Aún sin transacciones completadas} one {# transacción completada} other {# transacciones completadas}}",
+      "buyerPendingYou": "Cuando aceptes, serás el comprador."
     },
     "paymentInfo": {
-      "title": "Detalles del pago",
+      "title": "Envía el pago",
       "addressLabel": "Dirección de pago ({network})",
       "amountLabel": "Importe a enviar",
       "tokenLabel": "Token",
@@ -1592,7 +1609,12 @@
         "price": "Precio",
         "commission": "Comisión",
         "tronNetworkFee": "Tarifa de red TRON"
-      }
+      },
+      "exchangeCritical": "¿Pagas desde un exchange? Tus USDT ya deben poder retirarse. Los USDT recién comprados quedan retenidos 48–72 horas y no llegarán dentro de este plazo de pago.",
+      "exchangeRulesToggle": "Reglas al pagar desde un exchange turco",
+      "qrLabel": "Código QR de la dirección de pago",
+      "qrCaption": "Escanéalo con tu billetera",
+      "copyAmount": "Copiar importe"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
@@ -1655,9 +1677,6 @@
       },
       "cancelledAt": "Cancelada el",
       "reason": "Motivo",
-      "paymentRefunded": "Pago reembolsado",
-      "yes": "Sí",
-      "no": "No",
       "refund": {
         "title": "Resumen del reembolso",
         "originalAmount": "Importe original",
@@ -1665,17 +1684,34 @@
         "netRefundAmount": "Reembolso neto",
         "refundAddress": "Dirección de reembolso",
         "txHash": "Hash de TX",
-        "refundedAt": "Reembolsado el"
-      }
+        "refundedAt": "Reembolsado el",
+        "gasFeeNote": "El coste de la transferencia en cadena que envía el reembolso a tu dirección; se paga a la red."
+      },
+      "timeoutAt": {
+        "CREATED": "El comprador no aceptó a tiempo.",
+        "ACCEPTED": "El vendedor no confirmó que estaba listo a tiempo.",
+        "SELLER_CONFIRMED": "El pago no llegó a tiempo.",
+        "PAYMENT_RECEIVED": "El vendedor no envió el artículo dentro del plazo de entrega."
+      },
+      "sellerNonDelivery": "No entregar tras recibir el pago cuenta en tu reputación. Si se repite, tu cuenta primero se revisa y después puede suspenderse. El tiempo perdido porque la cuenta del comprador no podía intercambiar no cuenta.",
+      "paymentRefundedYes": "El pago se devolvió a la dirección de reembolso.",
+      "paymentRefundPending": "El pago se devolverá a la dirección de reembolso."
     },
     "flagHold": {
       "flag": {
-        "title": "Transacción en revisión"
+        "title": "Transacción en revisión",
+        "what": "Un control de seguridad automático detuvo esta transacción al abrirse. Un administrador la está revisando; los detalles del control no se comparten por seguridad.",
+        "nothingMoved": "En esta etapa no se ha movido dinero ni artículo, y ningún plazo ha empezado.",
+        "outcome": "Si se aprueba, la transacción empieza y sus plazos corren desde entonces; si se rechaza, se cancela. No hay una duración fija; recibirás una notificación con el resultado."
       },
       "hold": {
         "title": "Transacción congelada temporalmente",
-        "frozenAt": "Congelada el {value}"
-      }
+        "frozenAt": "Congelada el {value}",
+        "what": "Un administrador pausó esta transacción para una revisión de seguridad. El motivo no se comparte por seguridad.",
+        "safe": "Tu dinero y tu artículo se quedan donde están: mientras esté pausada no se hace ningún pago ni reembolso, y los plazos se detienen.",
+        "duration": "No hay una duración fija. Al terminar la revisión, la transacción sigue donde se quedó o se cancela según las reglas de reembolso; recibirás una notificación con el resultado."
+      },
+      "supportLink": "Contactar con soporte"
     },
     "dispute": {
       "title": "Disputa activa",
@@ -1698,9 +1734,10 @@
     },
     "invite": {
       "shareLinkLabel": "Comparte este enlace con el comprador",
-      "description": "El primer usuario que inicie sesión con este enlace puede aceptar la transacción.",
+      "description": "La primera persona que inicie sesión con el enlace puede aceptar la transacción.",
       "buyerNotified": "Se notificó al comprador.",
-      "buyerWillBeNotified": "Se notificará al comprador."
+      "buyerWillBeNotified": "Se notificará al comprador.",
+      "descriptionTargeted": "Solo la cuenta de Steam que indicaste puede aceptar esta transacción. Envíale el enlace; al iniciar sesión verá el formulario de aceptación."
     },
     "accept": {
       "addressLabel": "Tu dirección de reembolso ({network})",
@@ -1817,7 +1854,7 @@
           "cancelWarning": "El pago fue recibido. Si cancelas, el dinero se reembolsa al comprador y tu reputación se ve afectada."
         },
         "buyer": {
-          "title": "Tu pago está en custodia. El vendedor está enviando el artículo.",
+          "title": "Tu pago está en custodia. El vendedor enviará el artículo por Steam.",
           "cta": "Lo he recibido",
           "submitting": "Confirmando…",
           "cannotCancel": "No puedes cancelar: el pago ya fue enviado.",
@@ -1831,7 +1868,15 @@
             "INVALID_STATE_TRANSITION": "Esta transacción ya no espera tu confirmación.",
             "NOT_A_PARTY": "No eres parte de esta transacción.",
             "generic": "No se pudo confirmar. Inténtalo de nuevo."
-          }
+          },
+          "expect": "Recibirás una oferta de intercambio en Steam. Antes de aceptarla, comprueba que es la auténtica:",
+          "recognise": {
+            "from": "Debe enviarla el vendedor {seller}.",
+            "contents": "El artículo que recibes debe ser {item}.",
+            "nothingAsked": "No debe pedirte ningún artículo a cambio.",
+            "decline": "Si algo de esto no coincide, no aceptes la oferta y repórtalo con \"Abrir disputa\" abajo. Skinora nunca te pide nada en Steam."
+          },
+          "ctaHint": "Púlsalo solo cuando el artículo aparezca en tu inventario de Steam; confirmar libera el pago al vendedor y no se puede deshacer."
         }
       },
       "itemDelivered": {
@@ -1839,7 +1884,8 @@
           "title": "Artículo entregado. Tu pago está programado.",
           "titleWithDate": "Artículo entregado. Tu pago se enviará como pronto el {date}.",
           "explanation": "Steam mantiene los intercambios reversibles durante 7 días. Tu pago se envía cuando esa ventana se cierra y se confirma que el artículo sigue con el comprador.",
-          "countdownLabel": "Pago en"
+          "countdownLabel": "Pago en",
+          "checking": "El periodo de protección ha terminado. Se están haciendo las últimas comprobaciones: cuando el artículo se vea en poder del comprador en dos lecturas separadas al menos 60 minutos, se enviará tu pago."
         },
         "buyer": {
           "title": "¡Tu artículo ha sido entregado!",
@@ -1875,6 +1921,15 @@
         "INVALID_STATE_TRANSITION": "Esta transacción ya no se puede cancelar.",
         "NOT_A_PARTY": "No formas parte de esta transacción.",
         "VALIDATION_ERROR": "El motivo de cancelación es inválido. Proporciona más detalle."
+      },
+      "disputeDisabled": {
+        "active": "Ya tienes una disputa abierta en esta transacción; continúala en el cuadro de disputa."
+      },
+      "countdownFor": {
+        "accept": "Tiempo restante para que el comprador acepte",
+        "seller_confirm": "Tiempo restante para que el vendedor confirme que está listo",
+        "payment": "Tiempo restante para pagar",
+        "delivery": "Tiempo restante para que el vendedor envíe el artículo"
       }
     },
     "errors": {
@@ -1891,7 +1946,8 @@
         "message": "No se pudieron cargar los detalles. Inténtalo de nuevo."
       }
     },
-    "viewOnExplorer": "Ver en {explorer}"
+    "viewOnExplorer": "Ver en {explorer}",
+    "asideLabel": "Artículo, importes y partes"
   },
   "profile": {
     "header": {

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
+import { Timer } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { cancelTransaction, type TransactionDetailResponse } from "@/lib/api/transactions";
 import type { UserWalletEntry } from "@/lib/api/users";
@@ -175,13 +176,21 @@ export function StateActionPanel({
     }
   }
 
-  const cancelButtonShown = availableActions.canCancel != null;
+  // T172i — a cancel button that can never be pressed (and says nothing) is
+  // hidden; the one disabled case that matters, the buyer after paying, keeps
+  // its button and states the reason below it (04 §7.3).
+  const cancelButtonShown =
+    availableActions.canCancel === true ||
+    (row === "paymentReceivedBuyer" && availableActions.canCancel != null);
   const cancelButtonEnabled = Boolean(availableActions.canCancel) && !isSuspended && !cancelling;
   // T92 — server's `canDispute` flag drives both visibility and enablement.
   // The button is shown whenever the server surfaces the flag (i.e. the
   // user is the buyer + transaction is in a disputable state — 02 §10.2)
   // and enabled only when it's true + the session isn't suspended.
-  const disputeButtonShown = availableActions.canDispute != null;
+  // T172i (Düşük 6) — disputes are the buyer's tool (02 §10.2); the seller
+  // always got a greyed-out button with no reason, so it is not shown to them.
+  const disputeButtonShown =
+    role === "buyer" && (availableActions.canDispute === true || Boolean(detail.dispute));
   const disputeButtonEnabled = Boolean(availableActions.canDispute) && !isSuspended;
 
   // 04 §7.3 PAYMENT_RECEIVED — the cancel asymmetry, both halves. The seller may
@@ -194,19 +203,33 @@ export function StateActionPanel({
     row === "paymentReceivedBuyer" && cancelButtonShown && !isSuspended
       ? t("paymentReceived.buyer.cannotCancel")
       : null;
+  const disputeDisabledReason =
+    disputeButtonShown && !availableActions.canDispute && !isSuspended
+      ? t("disputeDisabled.active")
+      : null;
 
   // 04 §7.3 ITEM_DELIVERED — the settlement window owns its own countdown
   // (labelled, day/hour) for the seller and the buyer gets none at all, so the
   // generic timer at the top of the frame is suppressed for both.
   const showFrameCountdown =
-    Boolean(timeout) && row !== "itemDeliveredSeller" && row !== "itemDeliveredBuyer";
+    Boolean(timeout) &&
+    row !== "itemDeliveredSeller" &&
+    row !== "itemDeliveredBuyer" &&
+    // T172i (Orta 23) — the payment block carries the one countdown the buyer
+    // needs while paying; a second timer here showed the same deadline twice.
+    !(row === "sellerConfirmedBuyer" && detail.payment);
 
   return (
     <div className="space-y-4">
       {showFrameCountdown && timeout && (
-        <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-3">
-          <span className="text-xs font-medium uppercase text-fg-subtle">
-            {t("countdownLabel")}
+        <div
+          className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-3"
+          data-testid="frame-countdown"
+        >
+          <Timer className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+          {/* T172i — whose clock it is (accept / ready / payment / delivery). */}
+          <span className="text-sm text-fg-muted">
+            {tDynamic(t, `countdownFor.${timeout.type}`, t("countdownLabel"))}
           </span>
           {timeout.frozen ? (
             <CountdownTimer
@@ -265,7 +288,7 @@ export function StateActionPanel({
                 type="button"
                 disabled={!disputeButtonEnabled}
                 onClick={() => setDisputeOpen(true)}
-                className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-warning-text hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("dispute")}
               </button>
@@ -274,6 +297,11 @@ export function StateActionPanel({
           {cancelDisabledReason && (
             <p className="text-xs text-fg-muted" data-testid="cancel-disabled-reason">
               {cancelDisabledReason}
+            </p>
+          )}
+          {disputeDisabledReason && (
+            <p className="text-xs text-fg-muted" data-testid="dispute-disabled-reason">
+              {disputeDisabledReason}
             </p>
           )}
         </div>
@@ -419,6 +447,8 @@ function PrimaryActionPanel({
         <div className="space-y-3">
           <ConfirmReceiptButton
             transactionId={detail.id}
+            sellerName={detail.seller.displayName}
+            itemName={detail.item.name}
             canConfirmReceipt={Boolean(availableActions.canConfirmReceipt)}
             isSuspended={isSuspended}
             onConfirmed={onAccepted}

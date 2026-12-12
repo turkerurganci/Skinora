@@ -1155,7 +1155,12 @@
     "minChars": "minimum {count} characters",
     "tooShort": "Reason is too short",
     "dismiss": "Keep",
-    "confirm": "Cancel"
+    "confirm": "Cancel",
+    "consequences": {
+      "reputation": "Cancellations count towards your reputation score.",
+      "limit": "Many cancellations in a short time can block you from opening new transactions for a while.",
+      "final": "A cancellation cannot be undone."
+    }
   },
   "disputeForm": {
     "title": "File a Dispute",
@@ -1555,7 +1560,13 @@
   },
   "transactionDetail": {
     "header": {
-      "title": "Transaction #{id}"
+      "title": "Transaction #{id}",
+      "idLabel": "Transaction",
+      "copyId": "Copy transaction ID",
+      "youAre": {
+        "seller": "You are the seller",
+        "buyer": "You are the buyer"
+      }
     },
     "info": {
       "price": "Price",
@@ -1571,10 +1582,16 @@
     "parties": {
       "seller": "Seller",
       "buyer": "Buyer",
-      "buyerPending": "Waiting for a buyer to accept this transaction."
+      "buyerPending": "Waiting for a buyer to accept this transaction.",
+      "title": "Parties",
+      "buyerTargeted": "Waiting for the Steam account you named to accept.",
+      "you": "You",
+      "newUser": "New user",
+      "completed": "{count, plural, =0 {No completed transactions yet} one {# completed transaction} other {# completed transactions}}",
+      "buyerPendingYou": "Once you accept, you become the buyer."
     },
     "paymentInfo": {
-      "title": "Payment details",
+      "title": "Send the payment",
       "addressLabel": "Payment address ({network})",
       "amountLabel": "Amount to send",
       "tokenLabel": "Token",
@@ -1592,7 +1609,12 @@
         "price": "Price",
         "commission": "Commission",
         "tronNetworkFee": "TRON network fee"
-      }
+      },
+      "exchangeCritical": "Paying from an exchange? Your USDT must already be withdrawable. Newly bought USDT is held for 48–72 hours and will not make this payment window.",
+      "exchangeRulesToggle": "Rules when paying from a Turkish exchange",
+      "qrLabel": "QR code of the payment address",
+      "qrCaption": "Scan with your wallet",
+      "copyAmount": "Copy amount"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
@@ -1655,9 +1677,6 @@
       },
       "cancelledAt": "Cancelled at",
       "reason": "Reason",
-      "paymentRefunded": "Payment refunded",
-      "yes": "Yes",
-      "no": "No",
       "refund": {
         "title": "Refund summary",
         "originalAmount": "Original amount",
@@ -1665,17 +1684,34 @@
         "netRefundAmount": "Net refund",
         "refundAddress": "Refund address",
         "txHash": "TX hash",
-        "refundedAt": "Refunded at"
-      }
+        "refundedAt": "Refunded at",
+        "gasFeeNote": "The cost of the on-chain transfer that sends the refund to your address; it is paid to the network."
+      },
+      "timeoutAt": {
+        "CREATED": "The buyer did not accept in time.",
+        "ACCEPTED": "The seller did not confirm readiness in time.",
+        "SELLER_CONFIRMED": "The payment did not arrive in time.",
+        "PAYMENT_RECEIVED": "The seller did not send the item within the delivery window."
+      },
+      "sellerNonDelivery": "Not delivering after payment counts against your reputation. If it happens again your account is first reviewed and may then be suspended. Time lost because the buyer's account could not trade does not count.",
+      "paymentRefundedYes": "The payment was sent back to the refund address.",
+      "paymentRefundPending": "The payment will be sent back to the refund address."
     },
     "flagHold": {
       "flag": {
-        "title": "Transaction is under review"
+        "title": "Transaction is under review",
+        "what": "An automatic security check stopped this transaction when it was opened. An admin is reviewing it; the details of the check are not shared for security reasons.",
+        "nothingMoved": "No money or item has moved at this stage, and no deadline has started.",
+        "outcome": "If approved, the transaction starts and its deadlines begin then; if rejected, it is cancelled. There is no fixed duration; you will be notified of the result."
       },
       "hold": {
         "title": "Transaction temporarily frozen",
-        "frozenAt": "Frozen at {value}"
-      }
+        "frozenAt": "Frozen at {value}",
+        "what": "An admin paused this transaction for a security review. The reason is not shared for security reasons.",
+        "safe": "Your money and item stay where they are: no payment or refund is made while it is paused, and deadlines are stopped.",
+        "duration": "There is no fixed duration. When the review ends the transaction resumes where it stopped, or is cancelled under the refund rules; you will be notified of the result."
+      },
+      "supportLink": "Contact support"
     },
     "dispute": {
       "title": "Active dispute",
@@ -1698,9 +1734,10 @@
     },
     "invite": {
       "shareLinkLabel": "Share this link with the buyer",
-      "description": "The first user who signs in via this link can accept the transaction.",
+      "description": "The first person to sign in through the link can accept the transaction.",
       "buyerNotified": "The buyer has been notified.",
-      "buyerWillBeNotified": "The buyer will be notified."
+      "buyerWillBeNotified": "The buyer will be notified.",
+      "descriptionTargeted": "Only the Steam account you named can accept this transaction. Send them the link; after signing in they see the accept form."
     },
     "accept": {
       "addressLabel": "Your refund address ({network})",
@@ -1817,7 +1854,7 @@
           "cancelWarning": "Payment has been received. If you cancel, the money is refunded to the buyer and your reputation is affected."
         },
         "buyer": {
-          "title": "Your payment is in escrow. The seller is sending the item.",
+          "title": "Your payment is in escrow. The seller will send the item on Steam.",
           "cta": "I received it",
           "submitting": "Confirming…",
           "cannotCancel": "You cannot cancel — the payment has already been sent.",
@@ -1831,7 +1868,15 @@
             "INVALID_STATE_TRANSITION": "This transaction is no longer waiting for your confirmation.",
             "NOT_A_PARTY": "You are not a party to this transaction.",
             "generic": "Could not confirm. Please try again."
-          }
+          },
+          "expect": "A trade offer will arrive on Steam. Before accepting it, check that it is the real one:",
+          "recognise": {
+            "from": "It must come from the seller {seller}.",
+            "contents": "The item you receive must be {item}.",
+            "nothingAsked": "It must not ask you for any item in return.",
+            "decline": "If any of these does not match, do not accept the offer; report it with \"Open a dispute\" below. Skinora never asks you for anything on Steam."
+          },
+          "ctaHint": "Press only once the item shows in your Steam inventory; confirming releases the payment to the seller and cannot be undone."
         }
       },
       "itemDelivered": {
@@ -1839,7 +1884,8 @@
           "title": "Item delivered. Your payout is scheduled.",
           "titleWithDate": "Item delivered. Your payout will be sent on {date} at the earliest.",
           "explanation": "Steam keeps trades reversible for 7 days. Your payout is sent once that window closes and the item is confirmed to still be with the buyer.",
-          "countdownLabel": "Payout in"
+          "countdownLabel": "Payout in",
+          "checking": "The protection window has ended. Final checks are running: once the item is seen with the buyer in two reads at least 60 minutes apart, your payout is sent."
         },
         "buyer": {
           "title": "Your item has been delivered!",
@@ -1875,6 +1921,15 @@
         "INVALID_STATE_TRANSITION": "This transaction can no longer be cancelled.",
         "NOT_A_PARTY": "You are not a party to this transaction.",
         "VALIDATION_ERROR": "The cancellation reason is invalid. Please provide more detail."
+      },
+      "disputeDisabled": {
+        "active": "You already have an open dispute on this transaction; continue it in the dispute box."
+      },
+      "countdownFor": {
+        "accept": "Time left for the buyer to accept",
+        "seller_confirm": "Time left for the seller to confirm readiness",
+        "payment": "Time left to pay",
+        "delivery": "Time left for the seller to send the item"
       }
     },
     "errors": {
@@ -1891,7 +1946,8 @@
         "message": "The transaction details could not be loaded. Please try again."
       }
     },
-    "viewOnExplorer": "View on {explorer}"
+    "viewOnExplorer": "View on {explorer}",
+    "asideLabel": "Item, amounts and parties"
   },
   "profile": {
     "header": {

@@ -66,11 +66,16 @@ function CancelModalForm({
         />
         {tooShort && <span className="text-xs text-danger-text">{t("tooShort")}</span>}
       </label>
-      {refundDescription && (
-        <p className="rounded-[var(--radius-control)] bg-accent-soft px-3 py-2 text-sm text-accent-text">
-          {refundDescription}
-        </p>
-      )}
+      {/* T172i (Düşük 15) — what cancelling costs, before the button (02 §14.2). */}
+      <ul
+        className="list-disc space-y-1 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft py-2 pl-8 pr-3 text-sm text-warning-text"
+        data-testid="cancel-consequences"
+      >
+        {refundDescription && <li className="font-medium">{refundDescription}</li>}
+        <li>{t("consequences.reputation")}</li>
+        <li>{t("consequences.limit")}</li>
+        <li>{t("consequences.final")}</li>
+      </ul>
       <div className="flex justify-end gap-2">
         <button
           type="button"

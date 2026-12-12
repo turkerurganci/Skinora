@@ -343,7 +343,7 @@ describe("hidden-inventory notice", () => {
 describe("ITEM_DELIVERED row", () => {
   const settlementTimeout = {
     type: "settlement",
-    expiresAt: "2026-09-01T12:00:00Z",
+    expiresAt: "2099-09-01T12:00:00Z",
     remainingSeconds: 8 * 86400,
     warningThresholdPercent: 75,
     frozen: false,

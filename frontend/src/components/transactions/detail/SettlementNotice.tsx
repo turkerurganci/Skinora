@@ -8,6 +8,7 @@ import { asFreezeReason, computeWarningSeconds } from "./helpers";
 import type { PanelRole } from "./helpers";
 import type { BlockchainNetwork } from "@/types/enums";
 import { PayoutSourceNotice } from "@/components/masak";
+import { useNow } from "@/lib/hooks/useNow";
 
 export interface SettlementNoticeProps {
   role: PanelRole;
@@ -50,6 +51,7 @@ export interface SettlementNoticeProps {
 export function SettlementNotice({ role, timeout, network }: SettlementNoticeProps) {
   const t = useTranslations("transactionDetail.actions.itemDelivered");
   const locale = useLocale();
+  const now = useNow();
 
   if (role === "buyer") {
     return (
@@ -79,7 +81,14 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
         {payoutDate ? t("seller.titleWithDate", { date: payoutDate }) : t("seller.title")}
       </p>
       <p className="text-success-text">{t("seller.explanation")}</p>
-      {timeout && (
+      {timeout && !timeout.frozen && Date.parse(timeout.expiresAt) <= now && (
+        // T172i — the window has closed but the payout waits for the last
+        // checks (02 §4.5.1); a red "time is up" read like a failure.
+        <p className="text-fg" data-testid="settlement-checking">
+          {t("seller.checking")}
+        </p>
+      )}
+      {timeout && (timeout.frozen || Date.parse(timeout.expiresAt) > now) && (
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium uppercase text-fg-muted">
             {t("seller.countdownLabel")}
@@ -103,7 +112,7 @@ export function SettlementNotice({ role, timeout, network }: SettlementNoticePro
           )}
         </div>
       )}
-      {network && <PayoutSourceNotice network={network} />}
+      {network && <PayoutSourceNotice network={network} collapsible />}
     </div>
   );
 }

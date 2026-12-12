@@ -86,7 +86,10 @@ export function UserCard({ user, variant, className }: UserCardProps) {
         <p className="text-sm text-fg-muted">
           {t("completedTransactions", { count: user.completedTransactions })}
         </p>
-        <p className="text-sm text-fg-muted">{t("accountAge", { age: user.accountAgeText })}</p>
+        {/* T172i (Orta 10) — no age known → no empty "Hesap yaşı:" label. */}
+        {user.accountAgeText && (
+          <p className="text-sm text-fg-muted">{t("accountAge", { age: user.accountAgeText })}</p>
+        )}
       </div>
     </div>
   );
