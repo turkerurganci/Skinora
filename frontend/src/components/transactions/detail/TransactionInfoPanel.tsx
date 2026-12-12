@@ -31,58 +31,63 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
     : buyerNetworkOptions(detail.acceptedNetworks, detail.networkQuotes).map((o) => o.network);
   const feeLine = showsNetworkFeeLine(network) ? (detail.networkFeeAmount ?? null) : null;
   return (
-    <dl className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 text-sm">
+    <dl className="space-y-2 surface-card p-4 text-sm">
       <div className="flex justify-between gap-3">
-        <dt className="text-gray-600">{t("price")}</dt>
-        <dd className="font-semibold text-gray-900">
+        <dt className="text-fg-muted">{t("price")}</dt>
+        <dd className="num whitespace-nowrap font-semibold text-fg">
           {formatStablecoin(detail.price, detail.stablecoin)}
         </dd>
       </div>
       {detail.commissionAmount != null && (
         <div className="flex justify-between gap-3">
-          <dt className="text-gray-600">{t("commission")}</dt>
-          <dd className="text-gray-900">
+          <dt className="text-fg-muted">{t("commission")}</dt>
+          <dd className="num whitespace-nowrap text-fg">
             {formatStablecoin(detail.commissionAmount, detail.stablecoin)}
           </dd>
         </div>
       )}
       {feeLine !== null && (
         <div className="flex justify-between gap-3" data-testid="info-network-fee">
-          <dt className="text-gray-600">{t("tronNetworkFee")}</dt>
-          <dd className="text-gray-900">{formatStablecoin(feeLine, detail.stablecoin)}</dd>
+          <dt className="text-fg-muted">{t("tronNetworkFee")}</dt>
+          <dd className="num whitespace-nowrap text-fg">
+            {formatStablecoin(feeLine, detail.stablecoin)}
+          </dd>
         </div>
       )}
       {detail.totalAmount != null && (
-        <div className="flex justify-between gap-3 border-t border-gray-100 pt-2">
-          <dt className="font-medium text-gray-700">
+        <div className="flex justify-between gap-3 border-t border-line pt-2">
+          <dt className="font-medium text-fg">
             {/* Before acceptance the server's total is price + commission; on
                 TRON the buyer will also pay the fee line, so say so here
                 rather than show a figure that is not what TRON costs. */}
-            {!network && accepted.includes(BlockchainNetwork.TRON)
-              ? t("totalExcludingTronFee")
-              : t("total")}
+            {t("total")}
+            {!network && accepted.includes(BlockchainNetwork.TRON) && (
+              <span className="block text-xs font-normal text-fg-muted">
+                {t("totalExcludingTronFee")}
+              </span>
+            )}
           </dt>
-          <dd className="font-semibold text-gray-900">
+          <dd className="num whitespace-nowrap font-semibold text-fg">
             {formatStablecoin(detail.totalAmount, detail.stablecoin)}
           </dd>
         </div>
       )}
       <div className="flex justify-between gap-3">
-        <dt className="text-gray-600">{t("token")}</dt>
-        <dd className="text-gray-900">{detail.stablecoin}</dd>
+        <dt className="text-fg-muted">{t("token")}</dt>
+        <dd className="text-fg">{detail.stablecoin}</dd>
       </div>
       {network ? (
         <div className="flex justify-between gap-3">
-          <dt className="text-gray-600">{t("network")}</dt>
-          <dd className="font-semibold text-gray-900" data-testid="info-network">
+          <dt className="text-fg-muted">{t("network")}</dt>
+          <dd className="font-semibold text-fg" data-testid="info-network">
             {networkLabel(network)}
           </dd>
         </div>
       ) : (
         accepted.length > 0 && (
           <div className="flex justify-between gap-3">
-            <dt className="text-gray-600">{t("acceptedNetworks")}</dt>
-            <dd className="text-right text-gray-900" data-testid="info-accepted-networks">
+            <dt className="text-fg-muted">{t("acceptedNetworks")}</dt>
+            <dd className="text-right text-fg" data-testid="info-accepted-networks">
               {accepted.map(networkLabel).join(", ")}
             </dd>
           </div>
@@ -90,8 +95,8 @@ export function TransactionInfoPanel({ detail }: TransactionInfoPanelProps) {
       )}
       {detail.createdAt && (
         <div className="flex justify-between gap-3">
-          <dt className="text-gray-600">{t("createdAt")}</dt>
-          <dd className="text-gray-900">{formatDateTime(detail.createdAt, locale)}</dd>
+          <dt className="text-fg-muted">{t("createdAt")}</dt>
+          <dd className="text-fg">{formatDateTime(detail.createdAt, locale)}</dd>
         </div>
       )}
     </dl>

@@ -114,7 +114,7 @@ export function AdminSidebar({
 
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-gray-900/40 transition-opacity md:hidden",
+          "fixed inset-0 z-40 bg-black/40 transition-opacity md:hidden",
           isDrawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         aria-hidden="true"

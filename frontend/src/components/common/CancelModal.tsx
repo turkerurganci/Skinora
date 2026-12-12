@@ -42,13 +42,13 @@ function CancelModalForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-      <h2 id="cancel-modal-title" className="text-lg font-semibold text-gray-900">
+      <h2 id="cancel-modal-title" className="text-lg font-semibold text-fg">
         {t("title")}
       </h2>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium text-gray-700">
+        <span className="font-medium text-fg">
           {t("reasonLabel")}{" "}
-          <span className="text-gray-500">({t("minChars", { count: minReasonLength })})</span>
+          <span className="text-fg-subtle">({t("minChars", { count: minReasonLength })})</span>
         </span>
         <textarea
           value={reason}
@@ -58,26 +58,35 @@ function CancelModalForm({
           required
           rows={4}
           className={cn(
-            "rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2",
-            tooShort ? "border-red-300 focus:ring-red-200" : "border-gray-300 focus:ring-blue-200",
+            "rounded-[var(--radius-control)] border bg-surface px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2",
+            tooShort
+              ? "border-danger/30 focus:ring-danger/30"
+              : "border-line-strong focus:ring-accent/25",
           )}
         />
-        {tooShort && <span className="text-xs text-red-600">{t("tooShort")}</span>}
+        {tooShort && <span className="text-xs text-danger-text">{t("tooShort")}</span>}
       </label>
-      {refundDescription && (
-        <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800">{refundDescription}</p>
-      )}
+      {/* T172i (Düşük 15) — what cancelling costs, before the button (02 §14.2). */}
+      <ul
+        className="list-disc space-y-1 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft py-2 pl-8 pr-3 text-sm text-warning-text"
+        data-testid="cancel-consequences"
+      >
+        {refundDescription && <li className="font-medium">{refundDescription}</li>}
+        <li>{t("consequences.reputation")}</li>
+        <li>{t("consequences.limit")}</li>
+        <li>{t("consequences.final")}</li>
+      </ul>
       <div className="flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("dismiss")}
         </button>
         <button
           type="submit"
-          className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+          className="rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
           disabled={reason.trim().length < minReasonLength}
         >
           {t("confirm")}
@@ -121,7 +130,10 @@ export function CancelModal({
   return (
     <dialog
       ref={dialogRef}
-      className={cn("rounded-lg p-0 backdrop:bg-black/50 w-full max-w-md", className)}
+      className={cn(
+        "rounded-[var(--radius-card)] p-0 backdrop:bg-black/50 w-full max-w-md",
+        className,
+      )}
       aria-labelledby="cancel-modal-title"
     >
       {open && (

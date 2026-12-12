@@ -75,19 +75,19 @@ export function WalletSection({
   const noteKey = role === "seller" ? "sellerNote" : "refundNote";
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="text-lg font-semibold text-gray-900">{t(titleKey)}</h2>
-      <p className="mt-1 text-sm text-gray-600">{t(noteKey)}</p>
-      <p className="mt-1 text-xs text-gray-500">{t("perNetworkNote")}</p>
+    <section className="surface-card p-5 sm:p-6">
+      <h2 className="text-lg font-semibold text-fg">{t(titleKey)}</h2>
+      <p className="mt-1 text-sm text-fg-muted">{t(noteKey)}</p>
+      <p className="mt-1 text-xs text-fg-subtle">{t("perNetworkNote")}</p>
       {/* T167 — where the seller's payouts come from, to declare to an exchange
           before the first one lands (Tedbirler Yönetmeliği m. 24/A-6). */}
       {role === "seller" && (
         <div className="mt-3">
-          <PayoutSourceNotice />
+          <PayoutSourceNotice collapsible />
         </div>
       )}
 
-      <ul className="mt-4 divide-y divide-gray-100">
+      <ul className="mt-4 divide-y divide-line">
         {ALL_NETWORKS.map((network) => (
           <WalletNetworkRow
             key={network}
@@ -205,8 +205,8 @@ function WalletNetworkRow({
 
   return (
     <li className="py-3" data-testid={`wallet-row-${role}-${network}`}>
-      <p className="text-sm font-semibold text-gray-900">
-        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-800">
+      <p className="text-sm font-semibold text-fg">
+        <span className="rounded bg-surface-2 px-2 py-0.5 text-xs font-semibold text-fg">
           {label}
         </span>
       </p>
@@ -215,19 +215,19 @@ function WalletNetworkRow({
         <div className="mt-2 flex flex-col gap-3">
           {currentAddress ? (
             <div className="flex flex-wrap items-center gap-2">
-              <code className="break-all rounded-md bg-gray-100 px-3 py-2 font-mono text-sm text-gray-900">
+              <code className="break-all rounded-[var(--radius-control)] bg-surface-2 px-3 py-2 font-mono text-sm text-fg">
                 {showFull ? currentAddress : maskWalletAddress(currentAddress)}
               </code>
               <button
                 type="button"
                 onClick={() => setShowFull((v) => !v)}
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                className="rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-xs text-fg hover:bg-surface-2"
               >
                 {showFull ? t("hideFull") : t("showFull")}
               </button>
             </div>
           ) : (
-            <p className="text-sm italic text-gray-500">{t("notSet")}</p>
+            <p className="text-sm italic text-fg-subtle">{t("notSet")}</p>
           )}
 
           <div>
@@ -237,17 +237,17 @@ function WalletNetworkRow({
               onClick={handleChangeAddress}
               data-testid={`wallet-change-${role}-${network}`}
               aria-label={`${t(currentAddress ? "changeButton" : "addButton")} — ${label}`}
-              className="inline-flex items-center justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-control)] border border-line-strong bg-surface-2 px-3.5 text-sm font-medium text-fg transition-colors hover:border-accent hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-45"
             >
               {submitting ? t("redirecting") : t(currentAddress ? "changeButton" : "addButton")}
             </button>
             {needsReAuth && !submitting && (
-              <p className="mt-1 text-xs text-gray-500">{t("reAuthNote")}</p>
+              <p className="mt-1 text-xs text-fg-subtle">{t("reAuthNote")}</p>
             )}
           </div>
 
           {savedResult && savedResult.activeTransactionsUsingOldAddress > 0 && (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="rounded-[var(--radius-control)] bg-warning-soft px-3 py-2 text-sm text-warning-text">
               {t("activeTransactionsNotice", {
                 count: savedResult.activeTransactionsUsingOldAddress,
               })}
@@ -255,7 +255,10 @@ function WalletNetworkRow({
           )}
 
           {serverError && (
-            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-sm text-danger-text"
+            >
               {serverError}
             </p>
           )}
@@ -266,14 +269,17 @@ function WalletNetworkRow({
         <div className="mt-2 flex flex-col gap-3">
           <WalletAddressInput network={network} initialValue="" onConfirm={handleConfirm} />
           {serverError && (
-            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-sm text-danger-text"
+            >
               {serverError}
             </p>
           )}
           <button
             type="button"
             onClick={handleCancelChange}
-            className="self-start text-sm text-gray-600 hover:text-gray-900"
+            className="self-start text-sm text-fg-muted hover:text-fg"
             disabled={submitting}
           >
             {t("cancel")}

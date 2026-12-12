@@ -13,34 +13,34 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="TRANSACTION_INVITE_Title" xml:space="preserve">
-    <value>Yeni işlem davetin var</value>
+    <value>Yeni işlem davetiniz var</value>
   </data>
   <data name="TRANSACTION_INVITE_Body" xml:space="preserve">
-    <value>{ItemName} için işlem daveti aldın ({Amount} USDT).</value>
+    <value>{ItemName} için işlem daveti aldınız ({Amount} USDT).</value>
   </data>
   <data name="BUYER_ACCEPTED_Title" xml:space="preserve">
     <value>Alıcı işlemi kabul etti</value>
   </data>
   <data name="BUYER_ACCEPTED_Body" xml:space="preserve">
-    <value>{BuyerName} işlemini kabul etti.</value>
+    <value>{BuyerName}, {ItemName} işleminizi kabul etti.</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Title" xml:space="preserve">
     <value>Satıcı hazır — ödeme bekleniyor</value>
   </data>
   <data name="PAYMENT_WINDOW_OPEN_Body" xml:space="preserve">
-    <value>İşlemi tamamlamak için {PaymentAddress} adresine {Amount} USDT gönder.</value>
+    <value>{ItemName} işlemini tamamlamak için {PaymentAddress} adresine {Amount} USDT gönderin.</value>
   </data>
   <data name="PAYMENT_RECEIVED_Title" xml:space="preserve">
     <value>Ödeme alındı</value>
   </data>
   <data name="PAYMENT_RECEIVED_Body" xml:space="preserve">
-    <value>İşlemin için {Amount} USDT alındı.</value>
+    <value>{ItemName} işleminiz için {Amount} USDT alındı.</value>
   </data>
   <data name="DELIVERY_EXPECTED_Title" xml:space="preserve">
-    <value>Ödeme emanete alındı — item'ı gönder</value>
+    <value>Ödeme emanete alındı — eşyayı gönderin</value>
   </data>
   <data name="DELIVERY_EXPECTED_Body" xml:space="preserve">
-    <value>Alıcı ödemeyi yaptı. Teslimat süresi dolmadan item'ı Steam üzerinden alıcıya gönder.</value>
+    <value>Alıcı {ItemName} için ödemeyi yaptı. Teslimat süresi dolmadan eşyayı Steam üzerinden alıcıya gönderin.</value>
   </data>
   <data name="TRANSACTION_COMPLETED_Title" xml:space="preserve">
     <value>İşlem tamamlandı</value>
@@ -52,13 +52,13 @@
     <value>Ödeme gönderildi</value>
   </data>
   <data name="SELLER_PAYMENT_SENT_Body" xml:space="preserve">
-    <value>Cüzdanına {Amount} USDT gönderildi.</value>
+    <value>{ItemName} işlemi için cüzdanınıza {Amount} USDT gönderildi.</value>
   </data>
   <data name="TIMEOUT_WARNING_Title" xml:space="preserve">
     <value>Süre dolmak üzere</value>
   </data>
   <data name="TIMEOUT_WARNING_Body" xml:space="preserve">
-    <value>İşlem süresi {RemainingMinutes} dakika sonra dolacak.</value>
+    <value>{ItemName} işleminin süresi {RemainingMinutes} dakika sonra dolacak.</value>
   </data>
   <data name="TRANSACTION_CANCELLED_Title" xml:space="preserve">
     <value>İşlem iptal edildi</value>
@@ -70,7 +70,7 @@
     <value>İşlem işaretlendi</value>
   </data>
   <data name="TRANSACTION_FLAGGED_Body" xml:space="preserve">
-    <value>{TransactionId} numaralı işlem inceleme altında.</value>
+    <value>{ItemName} işlemi inceleme altında.</value>
   </data>
   <data name="PAYMENT_INCORRECT_Title" xml:space="preserve">
     <value>Hatalı ödeme tutarı</value>
@@ -82,25 +82,25 @@
     <value>Geç ödeme iade edildi</value>
   </data>
   <data name="LATE_PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>Cüzdanına {Amount} USDT iade edildi (iadenin {GasFee} USDT ağ ücreti düşüldü).</value>
+    <value>{ItemName} işlemi için cüzdanınıza {Amount} USDT iade edildi (iadenin {GasFee} USDT ağ ücreti düşüldü).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Ödeme iade edildi</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{TransactionId} numaralı işlem için ödemeniz {RefundAddress} adresine iade ediliyor. Ağ ücreti tutardan düşülür.</value>
+    <value>{ItemName} işlemi için ödemeniz {RefundAddress} adresine iade ediliyor. Ağ ücreti tutardan düşülür.</value>
   </data>
   <data name="DISPUTE_RESULT_Title" xml:space="preserve">
     <value>Anlaşmazlık çözüldü</value>
   </data>
   <data name="DISPUTE_RESULT_Body" xml:space="preserve">
-    <value>Anlaşmazlık çözüldü: {Outcome}.</value>
+    <value>{ItemName} işlemindeki anlaşmazlık çözüldü: {Outcome}.</value>
   </data>
   <data name="FLAG_RESOLVED_Title" xml:space="preserve">
     <value>İşaret kaldırıldı</value>
   </data>
   <data name="FLAG_RESOLVED_Body" xml:space="preserve">
-    <value>{TransactionId} numaralı işlemin incelemesi sonuçlandı ({Outcome}). Güncel durumu için işlemi açın.</value>
+    <value>{ItemName} işleminin incelemesi sonuçlandı ({Outcome}). Güncel durumu için işlemi açın.</value>
   </data>
   <data name="ADMIN_FLAG_ALERT_Title" xml:space="preserve">
     <value>Admin: işaret uyarısı</value>
@@ -124,7 +124,7 @@
     <value>İşleminiz inceleme için geçici olarak donduruldu</value>
   </data>
   <data name="EMERGENCY_HOLD_APPLIED_Body" xml:space="preserve">
-    <value>{ItemName} işlemi platform tarafından inceleme nedeniyle geçici olarak donduruldu: {Reason}.</value>
+    <value>{ItemName} işlemi platform tarafından inceleme nedeniyle geçici olarak donduruldu.</value>
   </data>
   <data name="EMERGENCY_HOLD_RELEASED_Title" xml:space="preserve">
     <value>İnceleme tamamlandı — işlem devam ediyor</value>
@@ -139,22 +139,22 @@
     <value>{Component} sidecar sağlık durumu: {Status}.</value>
   </data>
   <data name="INSUFFICIENT_PAYMENT_Title" xml:space="preserve">
-    <value>Eksik ödeme — doğru tutarı tekrar gönder</value>
+    <value>Eksik ödeme — doğru tutarı tekrar gönderin</value>
   </data>
   <data name="INSUFFICIENT_PAYMENT_Body" xml:space="preserve">
-    <value>{ReceivedAmount} {Stablecoin} aldık ama beklenen {ExpectedAmount} {Stablecoin} idi. Alınan tutardan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor; lütfen süre dolmadan önce {ExpectedAmount} {Stablecoin} tutarının tamamını tekrar gönder.</value>
+    <value>{ItemName} işlemi için {ReceivedAmount} {Stablecoin} aldık ama beklenen {ExpectedAmount} {Stablecoin} idi. Alınan tutardan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor; lütfen süre dolmadan önce {ExpectedAmount} {Stablecoin} tutarının tamamını tekrar gönderin.</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Title" xml:space="preserve">
     <value>Fazla ödeme iade ediliyor</value>
   </data>
   <data name="OVERPAYMENT_REFUNDED_Body" xml:space="preserve">
-    <value>{ReceivedAmount} {Stablecoin} gönderdin ama yalnızca {ExpectedAmount} {Stablecoin} gerekliydi. Aradaki {ExcessAmount} {Stablecoin} farktan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor.</value>
+    <value>{ItemName} işlemi için {ReceivedAmount} {Stablecoin} gönderdiniz ama yalnızca {ExpectedAmount} {Stablecoin} gerekliydi. Aradaki {ExcessAmount} {Stablecoin} farktan {GasFee} {Stablecoin} ağ ücreti düşülerek {RefundAmount} {Stablecoin} {RefundAddress} adresine iade ediliyor.</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Title" xml:space="preserve">
     <value>Yanlış token tespit edildi — iade ediliyor</value>
   </data>
   <data name="WRONG_TOKEN_REFUND_Body" xml:space="preserve">
-    <value>İşlem {ExpectedStablecoin} bekliyordu ama {ReceivedAmount} {ActualStablecoin} alındı. Tutardan {GasFee} {ActualStablecoin} ağ ücreti düşülerek {RefundAmount} {ActualStablecoin} {RefundAddress} adresine iade ediliyor; lütfen doğru token ile tekrar gönder.</value>
+    <value>{ItemName} işlemi {ExpectedStablecoin} bekliyordu ama {ReceivedAmount} {ActualStablecoin} alındı. Tutardan {GasFee} {ActualStablecoin} ağ ücreti düşülerek {RefundAmount} {ActualStablecoin} {RefundAddress} adresine iade ediliyor; lütfen doğru token ile tekrar gönderin.</value>
   </data>
   <data name="ACCOUNT_SUSPENDED_Title" xml:space="preserve">
     <value>Hesabınız askıya alındı</value>
@@ -169,16 +169,16 @@
     <value>Skinora hesabınız yeniden aktif. Artık normal şekilde işlem başlatıp kabul edebilirsiniz.</value>
   </data>
   <data name="PAYOUT_ISSUE_RESOLVED_Title" xml:space="preserve">
-    <value>Ödeme sorunun çözüldü</value>
+    <value>Ödeme sorununuz çözüldü</value>
   </data>
   <data name="PAYOUT_ISSUE_RESOLVED_Body" xml:space="preserve">
-    <value>Bildirdiğin ödeme sorunu çözüldü. Ayrıntıları işlem sayfasından görebilirsin.</value>
+    <value>{ItemName} işlemi için bildirdiğiniz ödeme sorunu çözüldü. Ayrıntıları işlem sayfasından görebilirsiniz.</value>
   </data>
   <data name="DELIVERY_DETECTED_Title" xml:space="preserve">
-    <value>Item'ın gelmiş görünüyor</value>
+    <value>Eşyanız gelmiş görünüyor</value>
   </data>
   <data name="DELIVERY_DETECTED_Body" xml:space="preserve">
-    <value>{ItemName} Steam envanterinde görünüyor. Kontrol et; geldiyse işlem sayfasında "Teslim Aldım" ile onayla. Gelmediyse bir şey yapma.</value>
+    <value>{ItemName} Steam envanterinizde görünüyor. Kontrol edin; geldiyse işlem sayfasında "Teslim Aldım" ile onaylayın. Gelmediyse bir şey yapmayın.</value>
   </data>
   <data name="ADMIN_RECONCILIATION_MISMATCH_Title" xml:space="preserve">
     <value>Admin: defter / zincir uyuşmazlığı</value>
@@ -187,9 +187,9 @@
     <value>Günlük mutabakat {Network} ağında defter ile zincir arasında {MismatchCount} uyuşmazlık buldu. Ödeme onaylamadan önce RECONCILIATION_MISMATCH denetim kayıtlarını inceleyin.</value>
   </data>
   <data name="BUYER_TRADE_URL_INVALID_Title" xml:space="preserve">
-    <value>Steam takas bağlantın artık çalışmıyor</value>
+    <value>Steam takas bağlantınız artık çalışmıyor</value>
   </data>
   <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
-    <value>Steam, {ItemName} işlemi için kayıtlı takas bağlantını reddetti; büyük olasılıkla bağlantını yeniledin. Yeni takas bağlantını işlem sayfasına kaydet; kaydedene dek teslim ve ödeme bekler.</value>
+    <value>Steam, {ItemName} işlemi için kayıtlı takas bağlantınızı reddetti; büyük olasılıkla bağlantınızı yenilediniz. Yeni takas bağlantınızı işlem sayfasına kaydedin; kaydedene dek teslim ve ödeme bekler.</value>
   </data>
 </root>

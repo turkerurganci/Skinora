@@ -4,17 +4,27 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { Clock3, KeyRound, LogIn, UserCheck } from "lucide-react";
 import { sanitizeReturnUrl } from "@/lib/auth/returnUrl";
+import { LogoMark } from "@/components/brand/Logo";
+import { SteamGlyph } from "@/components/landing/HeroSection";
 import { cn } from "@/lib/utils/cn";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
+/**
+ * S01 Steam girişi. A1 (`/auth/steam?returnUrl=…`) Steam OpenID'ye yönlendirir;
+ * dönüş adresi `sanitizeReturnUrl` ile yerel ayarlı ve uygulama içi tutulur
+ * (F4a/F4b). T172i: markalı kart, Steam düğmesi, oturum düşünce gelen
+ * kullanıcıya "oturumun sona erdi" notu (tur Orta 26 — `reason=expired`).
+ */
 export default function SteamLoginPage() {
   const t = useTranslations("auth.login");
   const tAuth = useTranslations("auth");
   const locale = useLocale();
   const searchParams = useSearchParams();
   const [redirecting, setRedirecting] = useState(false);
+  const expired = searchParams.get("reason") === "expired";
 
   const returnUrl = sanitizeReturnUrl(searchParams.get("returnUrl"), locale);
   const steamLoginHref = useMemo(() => {
@@ -27,73 +37,73 @@ export default function SteamLoginPage() {
     window.location.assign(steamLoginHref);
   }, [redirecting, steamLoginHref]);
 
-  const baseClasses =
-    "inline-flex w-full items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2";
+  const benefits = [
+    { icon: KeyRound, text: t("benefitSecurity") },
+    { icon: LogIn, text: t("benefitNoPassword") },
+    { icon: UserCheck, text: t("benefitNoRegistration") },
+  ];
 
   return (
     <section
       role="region"
       aria-labelledby="steam-login-title"
-      className="mx-auto w-full max-w-md rounded-xl bg-white p-6 shadow-sm ring-1 ring-blue-100"
+      className="surface-card relative mx-auto w-full max-w-md overflow-hidden p-7 shadow-raised sm:p-9"
     >
-      <h1 id="steam-login-title" className="text-2xl font-semibold text-gray-900">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-accent" />
+      <LogoMark className="h-10 w-10" />
+      <h1 id="steam-login-title" className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-fg">
         {t("title")}
       </h1>
-      <p className="mt-2 text-sm text-gray-600">{t("subtitle")}</p>
+      <p className="mt-2 text-sm leading-relaxed text-fg-muted">{t("subtitle")}</p>
 
-      <div className="mt-6 space-y-3">
-        {redirecting ? (
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            aria-busy="true"
-            data-testid="steam-login-loading"
-            className={cn(baseClasses, "cursor-not-allowed bg-slate-300 text-slate-600")}
-          >
-            <span aria-hidden="true">🎮</span>
-            <span>{tAuth("authenticating")}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-testid="steam-login-button"
-            onClick={() => setRedirecting(true)}
-            className={cn(
-              baseClasses,
-              "bg-slate-900 text-white hover:bg-slate-800 focus:ring-slate-500",
-            )}
-          >
-            <span aria-hidden="true">🎮</span>
-            <span>{tAuth("loginWithSteam")}</span>
-          </button>
-        )}
+      {expired && (
+        <p
+          className="mt-5 flex items-start gap-2 rounded-[10px] bg-warning-soft px-3.5 py-3 text-sm text-warning-text"
+          role="status"
+          data-testid="session-expired"
+        >
+          <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {t("sessionExpired")}
+        </p>
+      )}
+
+      <div className="mt-7 space-y-3">
+        <button
+          type="button"
+          data-testid={redirecting ? "steam-login-loading" : "steam-login-button"}
+          disabled={redirecting}
+          aria-disabled={redirecting || undefined}
+          aria-busy={redirecting || undefined}
+          onClick={() => setRedirecting(true)}
+          className={cn(
+            "inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] text-[15px] font-semibold text-[#ffffff] transition-[filter,transform] active:scale-[0.99]",
+            "bg-[linear-gradient(180deg,#2a475e,#1b2838)] shadow-[0_1px_0_0_rgb(255_255_255/0.12)_inset] ring-1 ring-[#66c0f4]/30 hover:brightness-110",
+            redirecting && "cursor-wait opacity-70",
+          )}
+        >
+          <SteamGlyph className="h-5 w-5" />
+          <span>{redirecting ? tAuth("authenticating") : tAuth("loginWithSteam")}</span>
+        </button>
         {redirecting && (
-          <p className="text-center text-xs text-gray-500" role="status">
+          <p className="text-center text-xs text-fg-subtle" role="status">
             {t("redirecting")}
           </p>
         )}
       </div>
 
-      <ul className="mt-6 space-y-2 text-sm text-gray-600">
-        <li className="flex items-start gap-2">
-          <span aria-hidden="true">🔒</span>
-          <span>{t("benefitSecurity")}</span>
-        </li>
-        <li className="flex items-start gap-2">
-          <span aria-hidden="true">⚡</span>
-          <span>{t("benefitNoPassword")}</span>
-        </li>
-        <li className="flex items-start gap-2">
-          <span aria-hidden="true">🎯</span>
-          <span>{t("benefitNoRegistration")}</span>
-        </li>
+      <ul className="mt-7 space-y-3 border-t border-line pt-6 text-sm text-fg-muted">
+        {benefits.map((b) => (
+          <li key={b.text} className="flex items-start gap-3">
+            <b.icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <span>{b.text}</span>
+          </li>
+        ))}
       </ul>
 
-      <div className="mt-6 border-t border-gray-200 pt-4 text-center">
+      <div className="mt-6 text-center">
         <Link
           href={`/${locale}`}
-          className="text-sm text-gray-500 hover:text-gray-700 hover:underline"
+          className="text-sm text-fg-subtle transition-colors hover:text-fg"
         >
           {t("backToHome")}
         </Link>

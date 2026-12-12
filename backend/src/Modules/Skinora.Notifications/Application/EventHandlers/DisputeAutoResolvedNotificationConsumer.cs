@@ -16,20 +16,26 @@ namespace Skinora.Notifications.Application.EventHandlers;
 public sealed class DisputeAutoResolvedNotificationConsumer
     : NotificationConsumerBase<DisputeAutoResolvedEvent>
 {
+    private readonly ITransactionItemNameSource _itemNames;
+
     public DisputeAutoResolvedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        ITransactionItemNameSource itemNames,
         ILogger<DisputeAutoResolvedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _itemNames = itemNames;
     }
 
     protected override string ConsumerName => "notifications.dispute-auto-resolved";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         DisputeAutoResolvedEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        var itemName = await _itemNames.ResolveAsync(domainEvent.TransactionId, cancellationToken);
+
         var request = new NotificationRequest
         {
             UserId = domainEvent.BuyerId,
@@ -38,10 +44,11 @@ public sealed class DisputeAutoResolvedNotificationConsumer
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Outcome"] = domainEvent.Outcome,
+                // T172i (doğrulama tur 3 S4-1) — the body names the item.
+                ["ItemName"] = itemName,
             },
         };
 
-        IReadOnlyCollection<NotificationRequest> result = new[] { request };
-        return Task.FromResult(result);
+        return [request];
     }
 }

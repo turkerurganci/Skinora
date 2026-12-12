@@ -165,6 +165,9 @@ public sealed class TransactionsController : ControllerBase
                 or CreateTransactionStatus.PriceOutOfRange
                 or CreateTransactionStatus.TimeoutOutOfRange
                 or CreateTransactionStatus.BuyerSteamIdNotFound
+                // T172i K1 — 422 SELF_TRADE_NOT_ALLOWED: a business-rule
+                // rejection like its neighbours; the fix is another buyer.
+                or CreateTransactionStatus.SelfTradeNotAllowed
                 or CreateTransactionStatus.PayoutAddressCooldownActive
                 or CreateTransactionStatus.SellerWalletAddressMissing
                 // T121 — 422 INVENTORY_PRIVATE: same status and code the

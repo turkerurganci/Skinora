@@ -57,6 +57,13 @@ export interface TransactionListItem {
   userRole: "seller" | "buyer";
   activeTimeout?: TransactionListActiveTimeout;
   createdAt: string;
+  /**
+   * T172i K2 — while the row still awaits payment, the type of the latest
+   * rejected payment (07 §7.5 paymentEvents type). Absent otherwise.
+   */
+  paymentIssue?: string;
+  /** T172i Orta 14 — listed Steam asset id; seller rows only. */
+  itemAssetId?: string;
 }
 
 export interface TransactionListQuery {
@@ -308,7 +315,6 @@ export interface TransactionDetailFlagInfo {
 
 export interface TransactionDetailHoldInfo {
   previousStatus: string;
-  reason: string;
   frozenAt: string;
   message: string;
 }
@@ -349,9 +355,11 @@ export interface TransactionDetailInviteInfo {
 }
 
 /**
- * Payment edge case event (07 §7.5 paymentEvents). The 04 §7.3 banner copy
- * branches on `type`; INCORRECT_AMOUNT/EXCESS surface received vs expected
- * amounts, WRONG_TOKEN/LATE_PAYMENT are diagnostic-only.
+ * Payment edge case event (07 §7.5 paymentEvents). T172i K2 — filled from the
+ * ledger: one entry per rejected incoming transfer (or refund), with the
+ * incoming side (`receivedAmount`, `incomingTxHash`) and the refund side
+ * (`refundAmount` net, `refundFee` deducted, `refundStatus`, `refundTxHash`).
+ * `refundStatus` absent = no refund was queued (the money waits for an admin).
  */
 export interface TransactionDetailPaymentEvent {
   type: "INCORRECT_AMOUNT" | "EXCESS_AMOUNT" | "WRONG_TOKEN" | "LATE_PAYMENT" | string;
@@ -359,6 +367,19 @@ export interface TransactionDetailPaymentEvent {
   expectedAmount?: string | null;
   refundTxHash?: string | null;
   occurredAt: string;
+  incomingTxHash?: string | null;
+  refundAmount?: string | null;
+  refundFee?: string | null;
+  refundStatus?: "PENDING" | "CONFIRMED" | "FAILED" | string | null;
+  refundedAt?: string | null;
+  /**
+   * T172i S1-1 — the token this event's money moved in: the transaction's
+   * stablecoin, or for WRONG_TOKEN the one that actually arrived (and is
+   * refunded). Absent = a token outside the allowlist; `tokenContract` then
+   * still names its contract.
+   */
+  token?: string | null;
+  tokenContract?: string | null;
 }
 
 /**

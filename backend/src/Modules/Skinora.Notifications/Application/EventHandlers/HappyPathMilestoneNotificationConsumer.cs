@@ -71,6 +71,7 @@ public sealed class HappyPathMilestoneNotificationConsumer
                 t.BuyerId,
                 t.SellerId,
                 t.TotalAmount,
+                t.ItemName,
                 ExpectedAmount = t.PaymentAddress != null ? (decimal?)t.PaymentAddress.ExpectedAmount : null,
                 PaymentAddress = t.PaymentAddress != null ? t.PaymentAddress.Address : null,
             })
@@ -93,6 +94,11 @@ public sealed class HappyPathMilestoneNotificationConsumer
                     UserId = data.SellerId,
                     Type = NotificationType.DELIVERY_EXPECTED,
                     TransactionId = domainEvent.TransactionId,
+                    Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        // T172i (doğrulama tur 3 S4-1) — the body names the item.
+                        ["ItemName"] = data.ItemName,
+                    },
                 },
             ];
         }
@@ -110,6 +116,9 @@ public sealed class HappyPathMilestoneNotificationConsumer
                 {
                     ["Amount"] = MoneyFormat.Display(amount),
                     ["PaymentAddress"] = data.PaymentAddress ?? string.Empty,
+                    // T172i (doğrulama tur 2 S4-2) — the body names the item so
+                    // a buyer with several open transactions can tell rows apart.
+                    ["ItemName"] = data.ItemName,
                 },
             },
         ];

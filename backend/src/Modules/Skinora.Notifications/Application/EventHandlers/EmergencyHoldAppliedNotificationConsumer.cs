@@ -12,9 +12,11 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// </summary>
 /// <remarks>
 /// Both seller and buyer (when registered) are notified that the transaction
-/// has been frozen for review. The admin's reason text is forwarded as the
-/// <c>Reason</c> template parameter so support tools can show the operator's
-/// rationale alongside the notification.
+/// has been frozen for review. T172i (doğrulama tur 2 S4-1) — the admin's
+/// reason is deliberately NOT forwarded: 03 §8.8 step 6 defines the party
+/// notification without a reason (a sanctions / account-takeover suspicion is
+/// not told to the counterparty). The reason stays on the transaction for the
+/// admin surfaces (AD18, audit log).
 /// </remarks>
 public sealed class EmergencyHoldAppliedNotificationConsumer
     : NotificationConsumerBase<EmergencyHoldAppliedEvent>
@@ -56,7 +58,6 @@ public sealed class EmergencyHoldAppliedNotificationConsumer
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["ItemName"] = domainEvent.ItemName,
-                ["Reason"] = domainEvent.Reason,
             },
         };
 }

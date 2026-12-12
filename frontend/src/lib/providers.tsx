@@ -6,6 +6,7 @@ import { RealtimeProvider } from "@/lib/signalr/RealtimeProvider";
 import { AuthInitializer } from "@/lib/auth/AuthInitializer";
 import { TosRepromptGate } from "@/components/auth";
 import { ToastProvider } from "@/components/common";
+import { shouldRetryQuery } from "@/lib/api/queryRetry";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -14,7 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 30 * 1000,
-            retry: 1,
+            retry: shouldRetryQuery,
             refetchOnWindowFocus: false,
           },
         },

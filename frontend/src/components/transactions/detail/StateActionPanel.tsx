@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
+import { Timer } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { cancelTransaction, type TransactionDetailResponse } from "@/lib/api/transactions";
 import type { UserWalletEntry } from "@/lib/api/users";
@@ -34,6 +35,8 @@ export interface StateActionPanelProps {
    */
   profileWallets: readonly UserWalletEntry[];
   defaultSteamTradeUrl: string | null;
+  /** T172i — kabul formunda takas bağlantısının sahiplik kontrolü için. */
+  viewerSteamId?: string | null;
   isAuthenticated: boolean;
   isSuspended: boolean;
   onRefetch: () => void;
@@ -72,10 +75,19 @@ export interface StateActionPanelProps {
  * banner is rendered above by `SuspendedBanner`; here `isSuspended` only
  * controls activation.
  */
+/** Whose move each deadline waits for (timeout.type → acting party). */
+const COUNTDOWN_ACTOR: Record<string, PanelRole> = {
+  accept: "buyer",
+  seller_confirm: "seller",
+  payment: "buyer",
+  delivery: "seller",
+};
+
 export function StateActionPanel({
   detail,
   profileWallets,
   defaultSteamTradeUrl,
+  viewerSteamId,
   isAuthenticated,
   isSuspended,
   onRefetch,
@@ -96,7 +108,7 @@ export function StateActionPanel({
   // rendered by FlagHoldBanner, so all that belongs here is the frozen clock.
   if (row === "frozen") {
     return (
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+      <div className="rounded-[var(--radius-card)] border border-line bg-surface-2 p-4 text-sm text-fg">
         {t("frozenInfo")}
         {timeout && (
           <div className="mt-2">
@@ -129,11 +141,11 @@ export function StateActionPanel({
     // locale on success; pass a locale-less relative path.
     const returnTarget = loginReturnTo ?? `/transactions/${detail.id}`;
     return (
-      <div className="space-y-3 rounded-lg border border-blue-300 bg-blue-50 p-4">
-        <p className="text-sm text-gray-800">{t("public.acceptHint")}</p>
+      <div className="space-y-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4">
+        <p className="text-sm text-fg">{t("public.acceptHint")}</p>
         <Link
           href={`/${locale}/auth/login?returnUrl=${encodeURIComponent(returnTarget)}`}
-          className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+          className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {t("public.loginCta")}
         </Link>
@@ -146,7 +158,7 @@ export function StateActionPanel({
   if (row === "completedSeller" || row === "completedBuyer") {
     return (
       <div
-        className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900"
+        className="rounded-[var(--radius-control)] border border-success/30 bg-success-soft p-3 text-sm text-success-text"
         role="status"
       >
         {row === "completedSeller" ? t("completed.seller") : t("completed.buyer")}
@@ -172,13 +184,21 @@ export function StateActionPanel({
     }
   }
 
-  const cancelButtonShown = availableActions.canCancel != null;
+  // T172i — a cancel button that can never be pressed (and says nothing) is
+  // hidden; the one disabled case that matters, the buyer after paying, keeps
+  // its button and states the reason below it (04 §7.3).
+  const cancelButtonShown =
+    availableActions.canCancel === true ||
+    (row === "paymentReceivedBuyer" && availableActions.canCancel != null);
   const cancelButtonEnabled = Boolean(availableActions.canCancel) && !isSuspended && !cancelling;
   // T92 — server's `canDispute` flag drives both visibility and enablement.
   // The button is shown whenever the server surfaces the flag (i.e. the
   // user is the buyer + transaction is in a disputable state — 02 §10.2)
   // and enabled only when it's true + the session isn't suspended.
-  const disputeButtonShown = availableActions.canDispute != null;
+  // T172i (Düşük 6) — disputes are the buyer's tool (02 §10.2); the seller
+  // always got a greyed-out button with no reason, so it is not shown to them.
+  const disputeButtonShown =
+    role === "buyer" && (availableActions.canDispute === true || Boolean(detail.dispute));
   const disputeButtonEnabled = Boolean(availableActions.canDispute) && !isSuspended;
 
   // 04 §7.3 PAYMENT_RECEIVED — the cancel asymmetry, both halves. The seller may
@@ -191,18 +211,41 @@ export function StateActionPanel({
     row === "paymentReceivedBuyer" && cancelButtonShown && !isSuspended
       ? t("paymentReceived.buyer.cannotCancel")
       : null;
+  const disputeDisabledReason =
+    disputeButtonShown && !availableActions.canDispute && !isSuspended
+      ? t("disputeDisabled.active")
+      : null;
 
   // 04 §7.3 ITEM_DELIVERED — the settlement window owns its own countdown
   // (labelled, day/hour) for the seller and the buyer gets none at all, so the
   // generic timer at the top of the frame is suppressed for both.
   const showFrameCountdown =
-    Boolean(timeout) && row !== "itemDeliveredSeller" && row !== "itemDeliveredBuyer";
+    Boolean(timeout) &&
+    row !== "itemDeliveredSeller" &&
+    row !== "itemDeliveredBuyer" &&
+    // T172i (Orta 23) — the payment block carries the one countdown the buyer
+    // needs while paying; a second timer here showed the same deadline twice.
+    !(row === "sellerConfirmedBuyer" && detail.payment);
 
   return (
     <div className="space-y-4">
       {showFrameCountdown && timeout && (
-        <div className="flex items-center gap-3 rounded-md border border-gray-200 bg-white p-3">
-          <span className="text-xs font-medium uppercase text-gray-500">{t("countdownLabel")}</span>
+        <div
+          className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-3"
+          data-testid="frame-countdown"
+        >
+          <Timer className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+          {/* T172i — whose clock it is (accept / ready / payment / delivery). */}
+          <span className="text-sm text-fg-muted">
+            {tDynamic(
+              t,
+              // T172i doğrulama S4-6 — süre izleyicinin kendisininse "sizin" dili.
+              COUNTDOWN_ACTOR[timeout.type] === role
+                ? `countdownForYou.${timeout.type}`
+                : `countdownFor.${timeout.type}`,
+              t("countdownLabel"),
+            )}
+          </span>
           {timeout.frozen ? (
             <CountdownTimer
               deadline={timeout.expiresAt}
@@ -215,6 +258,7 @@ export function StateActionPanel({
               deadline={timeout.expiresAt}
               warningThresholdSeconds={computeWarningSeconds(timeout)}
               format="verbose"
+              className="shrink-0 whitespace-nowrap"
             />
           )}
         </div>
@@ -236,20 +280,21 @@ export function StateActionPanel({
         detail={detail}
         profileWallets={profileWallets}
         defaultSteamTradeUrl={defaultSteamTradeUrl}
+        viewerSteamId={viewerSteamId}
         isAuthenticated={isAuthenticated}
         isSuspended={isSuspended}
         onAccepted={onRefetch}
       />
 
       {isActivePartyRow(row) && (cancelButtonShown || disputeButtonShown) && (
-        <div className="space-y-2 border-t border-gray-100 pt-3">
+        <div className="space-y-2 border-t border-line pt-3">
           <div className="flex flex-wrap gap-2">
             {cancelButtonShown && (
               <button
                 type="button"
                 disabled={!cancelButtonEnabled}
                 onClick={() => setCancelOpen(true)}
-                className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-1.5 text-sm font-medium text-danger-text hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("cancel")}
               </button>
@@ -259,15 +304,20 @@ export function StateActionPanel({
                 type="button"
                 disabled={!disputeButtonEnabled}
                 onClick={() => setDisputeOpen(true)}
-                className="rounded-md border border-orange-300 bg-white px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-warning-text hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("dispute")}
               </button>
             )}
           </div>
           {cancelDisabledReason && (
-            <p className="text-xs text-gray-600" data-testid="cancel-disabled-reason">
+            <p className="text-xs text-fg-muted" data-testid="cancel-disabled-reason">
               {cancelDisabledReason}
+            </p>
+          )}
+          {disputeDisabledReason && (
+            <p className="text-xs text-fg-muted" data-testid="dispute-disabled-reason">
+              {disputeDisabledReason}
             </p>
           )}
         </div>
@@ -286,7 +336,7 @@ export function StateActionPanel({
       />
       {cancelError && (
         <p
-          className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
           role="alert"
         >
           {cancelError}
@@ -310,6 +360,8 @@ interface PrimaryActionPanelProps {
   detail: TransactionDetailResponse;
   profileWallets: readonly UserWalletEntry[];
   defaultSteamTradeUrl: string | null;
+  /** T172i — kabul formunda takas bağlantısının sahiplik kontrolü için. */
+  viewerSteamId?: string | null;
   isAuthenticated: boolean;
   isSuspended: boolean;
   onAccepted: () => void;
@@ -325,6 +377,7 @@ function PrimaryActionPanel({
   detail,
   profileWallets,
   defaultSteamTradeUrl,
+  viewerSteamId,
   isAuthenticated,
   isSuspended,
   onAccepted,
@@ -348,6 +401,7 @@ function PrimaryActionPanel({
           stablecoin={detail.stablecoin}
           profileWallets={profileWallets}
           defaultSteamTradeUrl={defaultSteamTradeUrl}
+          viewerSteamId={viewerSteamId}
           disabled={cantAccept || isSuspended || !isAuthenticated}
           disabledReason={
             isSuspended
@@ -409,6 +463,8 @@ function PrimaryActionPanel({
         <div className="space-y-3">
           <ConfirmReceiptButton
             transactionId={detail.id}
+            sellerName={detail.seller.displayName}
+            itemName={detail.item.name}
             canConfirmReceipt={Boolean(availableActions.canConfirmReceipt)}
             isSuspended={isSuspended}
             onConfirmed={onAccepted}
@@ -433,7 +489,7 @@ function PrimaryActionPanel({
 /** The "nothing to do, here is why" box the four waiting cells share. */
 function InfoBox({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+    <div className="rounded-[var(--radius-control)] border border-accent/30 bg-accent-soft p-3 text-sm text-accent-text">
       {children}
     </div>
   );

@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { Clock } from "lucide-react";
+import { ItemImage } from "@/components/ui/ItemImage";
+import { buttonClasses } from "@/components/ui/Button";
 import { Spinner } from "@/components/common/LoadingState";
 import { BlockchainNetwork, BuyerIdentificationMethod, StablecoinType } from "@/types/enums";
 import { networkLabel } from "@/lib/utils/blockchain";
@@ -55,76 +59,105 @@ export function Step4Summary({
   const commissionDisplay =
     commission !== null ? formatStablecoin(commission, stablecoin) : `— ${stablecoin}`;
 
+  // Düşük 5 — çift tık iki POST gönderiyordu: isSubmitting bir sonraki
+  // boyamada gelir, kilit aynı tıklama turunda kapanır.
+  const submitLock = useRef(false);
+  useEffect(() => {
+    if (!isSubmitting) submitLock.current = false;
+  }, [isSubmitting]);
+  const handleSubmit = () => {
+    if (submitLock.current || isSubmitting) return;
+    submitLock.current = true;
+    onSubmit();
+  };
+  const hasTron = acceptedNetworks.includes(BlockchainNetwork.TRON);
+
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-semibold text-gray-900">{t("title")}</h2>
+      <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
 
-      <dl className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
-        <Row label={t("rows.item")}>
-          <div className="flex items-center gap-3">
-            {item.imageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.imageUrl} alt={item.name} className="h-10 w-14 rounded object-cover" />
-            )}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-gray-900">{item.name}</p>
-              {item.wear && <p className="truncate text-xs text-gray-500">{item.wear}</p>}
-            </div>
-          </div>
-        </Row>
-        <Row label={t("rows.price")}>
-          <span className="text-sm text-gray-900">{formatStablecoin(price, stablecoin)}</span>
-        </Row>
-        <Row label={t("rows.commission")}>
-          <span className="text-sm text-gray-600">
-            {commissionDisplay} <span className="text-xs">({t("rows.commissionPayer")})</span>
-          </span>
-        </Row>
-        <Row label={t("rows.networks")}>
-          <ul className="space-y-0.5 text-sm text-gray-900" data-testid="summary-networks">
-            {acceptedNetworks.map((network) => (
-              <li key={network}>
-                {stablecoin} · {networkLabel(network)}
-              </li>
-            ))}
-          </ul>
-        </Row>
-        <Row label={t("rows.timeout")}>
-          <span className="text-sm text-gray-900">
-            {t("rows.timeoutValue", { hours: paymentTimeoutHours })}
-          </span>
-        </Row>
-        <Row label={t("rows.buyer")}>
-          {buyerMethod === BuyerIdentificationMethod.STEAM_ID ? (
-            <span className="font-mono text-sm text-gray-900">
-              {t("rows.buyerSteamId", { steamId: buyerSteamId })}
+      {/* Orta 15 — karar anında satıcının eline geçecek tutar ve ne zaman. */}
+      <div className="surface-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+        <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[15px] font-semibold text-fg">{item.name}</p>
+          {item.wear && <p className="mt-0.5 text-xs text-fg-subtle">{item.wear}</p>}
+        </div>
+        <div className="sm:text-right" data-testid="summary-you-receive">
+          <p className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
+            {t("youReceive")}
+          </p>
+          <p className="num mt-1 text-2xl font-semibold text-fg">
+            {formatStablecoin(price, stablecoin)}
+          </p>
+          <p className="mt-1 text-xs text-fg-muted">{t("youReceiveHint")}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-3 rounded-[var(--radius-control)] border border-info/30 bg-info-soft px-4 py-3 text-sm text-fg">
+        <Clock className="mt-0.5 h-4 w-4 flex-none text-info-text" aria-hidden="true" />
+        <div className="space-y-1">
+          <p>{t("payoutTiming")}</p>
+          {hasTron && <p className="text-xs text-fg-muted">{t("tronFeeNote")}</p>}
+        </div>
+      </div>
+
+      <section aria-label={t("details")}>
+        <dl className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
+          <Row label={t("rows.price")}>
+            <span className="num text-sm text-fg">{formatStablecoin(price, stablecoin)}</span>
+          </Row>
+          <Row label={t("rows.commission")}>
+            <span className="num text-sm text-fg-muted">
+              {commissionDisplay} <span className="text-xs">({t("rows.commissionPayer")})</span>
             </span>
-          ) : (
-            <span className="text-sm text-gray-900">{t("rows.buyerOpenLink")}</span>
-          )}
-        </Row>
-        <Row label={t("rows.wallet")}>
-          <ul className="space-y-0.5 text-sm text-gray-900">
-            {acceptedNetworks.map((network) => {
-              const address =
-                networkOptions.find((o) => o.network === network)?.payoutAddress ?? "";
-              return (
+          </Row>
+          <Row label={t("rows.networks")}>
+            <ul className="space-y-0.5 text-sm text-fg" data-testid="summary-networks">
+              {acceptedNetworks.map((network) => (
                 <li key={network}>
-                  <span className="text-xs text-gray-600">{networkLabel(network)}:</span>{" "}
-                  <span className="font-mono" title={address}>
-                    {maskAddress(address)}
-                  </span>
+                  {stablecoin} · {networkLabel(network)}
                 </li>
-              );
-            })}
-          </ul>
-        </Row>
-      </dl>
+              ))}
+            </ul>
+          </Row>
+          <Row label={t("rows.timeout")}>
+            <span className="text-sm text-fg">
+              {t("rows.timeoutValue", { hours: paymentTimeoutHours })}
+            </span>
+          </Row>
+          <Row label={t("rows.buyer")}>
+            {buyerMethod === BuyerIdentificationMethod.STEAM_ID ? (
+              <span className="num text-sm text-fg">
+                {t("rows.buyerSteamId", { steamId: buyerSteamId })}
+              </span>
+            ) : (
+              <span className="text-sm text-fg">{t("rows.buyerOpenLink")}</span>
+            )}
+          </Row>
+          <Row label={t("rows.wallet")}>
+            <ul className="space-y-0.5 text-sm text-fg">
+              {acceptedNetworks.map((network) => {
+                const address =
+                  networkOptions.find((o) => o.network === network)?.payoutAddress ?? "";
+                return (
+                  <li key={network}>
+                    <span className="text-xs text-fg-subtle">{networkLabel(network)}:</span>{" "}
+                    <span className="font-mono" title={address}>
+                      {maskAddress(address)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Row>
+        </dl>
+      </section>
 
       {submitError && (
         <div
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+          className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-3 text-sm text-danger-text"
         >
           <p>{submitError.message}</p>
           {submitError.network && (
@@ -138,15 +171,16 @@ export function Step4Summary({
           type="button"
           onClick={onBack}
           disabled={isSubmitting}
-          className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className={buttonClasses({ variant: "secondary" })}
         >
           {t("back")}
         </button>
         <button
           type="button"
-          onClick={onSubmit}
+          onClick={handleSubmit}
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          aria-busy={isSubmitting || undefined}
+          className={buttonClasses({ size: "lg" })}
         >
           {isSubmitting && <Spinner size="sm" />}
           {isSubmitting ? t("submitting") : t("submit")}
@@ -159,10 +193,8 @@ export function Step4Summary({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
-      <dt className="w-32 flex-shrink-0 text-xs font-medium uppercase tracking-wide text-gray-500">
-        {label}
-      </dt>
-      <dd className="flex-1 min-w-0">{children}</dd>
+      <dt className="w-36 flex-shrink-0 text-xs font-medium text-fg-subtle">{label}</dt>
+      <dd className="min-w-0 flex-1">{children}</dd>
     </div>
   );
 }

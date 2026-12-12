@@ -135,7 +135,7 @@ describe("TransactionInfoPanel", () => {
     expect(screen.getByTestId("info-accepted-networks")).toHaveTextContent(
       "TRON (TRC-20), Ethereum (ERC-20)",
     );
-    expect(screen.getByText("Total (excl. TRON network fee)")).toBeVisible();
+    expect(screen.getByText("excl. TRON network fee")).toBeVisible();
     expect(screen.queryByTestId("info-network")).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 {
   "invitePage": {
     "title": "Bir işleme davet edildiniz",
-    "subtitle": "Aşağıdaki ürünü ve fiyatı inceleyin, ardından kabul etmek için Steam ile giriş yapın. İlk kabul eden kişi alıcı olur.",
+    "subtitle": "Aşağıdaki eşyayı ve fiyatı inceleyin, ardından kabul etmek için Steam ile giriş yapın. İlk kabul eden kişi alıcı olur.",
+    "subtitleSignedIn": "Eşyayı ve fiyatı inceleyin, ardından aşağıdaki formla kabul edin. İlk kabul eden kişi alıcı olur.",
     "errors": {
       "notFound": {
         "title": "Davet bulunamadı",
@@ -19,39 +20,105 @@
   },
   "landing": {
     "hero": {
-      "title": "CS2 Eşya Ticaretinde Güvenli Emanet",
-      "subtitle": "Satıcı eşyayı doğrudan size gönderirken, ödemeniz otomatik doğrulanan tarafsız bir emanette tutulur.",
+      "title": "CS2 eşyalarınızı dolandırılmadan alıp satın.",
+      "subtitle": "Alıcının ödemesi Skinora emanetinde durur. Satıcı eşyayı Steam'de doğrudan alıcıya gönderir; teslim doğrulanınca ödeme satıcıya geçer. İki taraf da karşısındakine güvenmek zorunda kalmaz.",
       "cta": "Steam ile Giriş Yap",
-      "ctaDisabledHint": "Platform şu an bakımda. Daha sonra tekrar deneyin."
+      "ctaDisabledHint": "Platform şu an bakımda. Daha sonra tekrar deneyin.",
+      "eyebrow": "CS2 eşyaları · USDT · Emanetli ödeme",
+      "secondaryCta": "Nasıl Çalışır",
+      "points": {
+        "password": "Steam şifreniz bize hiç gelmez",
+        "direct": "Eşya doğrudan alıcıya gider, Skinora eşyayı tutmaz",
+        "escrow": "Para teslime kadar emanette durur"
+      }
     },
     "howItWorks": {
-      "title": "Nasıl Çalışır",
+      "title": "Dört adımda güvenli takas",
       "steps": {
         "sellerStarts": {
-          "title": "Satıcı işlemi başlatır",
-          "description": "Eşya ve fiyat ile yeni bir işlem oluşturulur, ardından alıcı davet edilir."
+          "title": "Satıcı ilanı açar",
+          "description": "Envanterinden eşyayı seçer, fiyatı belirler ve alıcıyı SteamID'si ya da paylaşım bağlantısıyla davet eder."
         },
         "paymentEscrowed": {
-          "title": "Ödeme emanete alınır",
-          "description": "Satıcı göndermeye hazır olduğunu onaylar; ödeme adresi ancak o zaman açılır ve alıcı ödemeyi emanete gönderir."
+          "title": "Alıcı emanete öder",
+          "description": "Satıcı hazır olduğunu onaylayınca alıcıya o işleme özel bir ödeme adresi açılır. USDT bu adrese, yani emanete gider."
         },
         "sellerDelivers": {
           "title": "Satıcı eşyayı gönderir",
-          "description": "Satıcı eşyayı Steam üzerinden doğrudan alıcıya gönderir — platform eşyayı hiçbir zaman tutmaz."
+          "description": "Ödeme emanete ulaşınca satıcı eşyayı Steam'de doğrudan alıcıya gönderir. Skinora eşyayı hiçbir zaman tutmaz."
         },
         "autoSettle": {
-          "title": "Otomatik doğrulama ve ödeme",
-          "description": "Platform teslimatı doğrular ve satıcının ödemesini serbest bırakır."
+          "title": "Teslim doğrulanır, satıcı ödenir",
+          "description": "Skinora teslimi Steam'den doğrular. Steam'in takas koruma süresi bitince ödeme satıcının cüzdanına gönderilir."
+        }
+      },
+      "eyebrow": "Nasıl çalışır",
+      "lead": "Her adım ekranında, sıra kimdeyse ona ne yapacağı söylenir."
+    },
+    "visual": {
+      "label": "Örnek işlem",
+      "badge": "Emanette",
+      "buyer": "Alıcı",
+      "escrow": "Skinora emanet",
+      "seller": "Satıcı",
+      "steps": {
+        "paid": "Alıcı ödedi · 120.00 USDT emanette",
+        "sent": "Satıcı eşyayı Steam'de gönderdi",
+        "protection": "Steam takas koruma süresi bekleniyor",
+        "payout": "Ödeme satıcının cüzdanına"
+      }
+    },
+    "security": {
+      "eyebrow": "Paranız nerede?",
+      "title": "Para kimsenin elinde değil, emanette",
+      "lead": "Alıcı satıcıya, satıcı alıcıya doğrudan para ya da eşya emanet etmez. Kurallar baştan belli.",
+      "items": {
+        "address": {
+          "title": "Her işleme ayrı ödeme adresi",
+          "body": "Ödeme, yalnız o işlem için açılan bir adrese gelir. Hangi ödemenin hangi işleme ait olduğu karışmaz."
+        },
+        "verify": {
+          "title": "Teslim Steam'den doğrulanır",
+          "body": "Satıcının \"gönderdim\" demesi yetmez. Eşyanın alıcıya ulaştığı Steam'den okunur."
+        },
+        "protection": {
+          "title": "Takas koruma süresi beklenir",
+          "body": "Steam bir takası 7 gün içinde geri alabilir. Ödeme satıcıya bu süre bitince geçer; geri alınan takasta para emanette kalır."
+        },
+        "refund": {
+          "title": "Olmazsa para geri döner",
+          "body": "Satış gerçekleşmezse ödeme alıcıya iade edilir. Yalnız iade gönderiminin ağ ücreti düşülür; tutar ekranda gösterilir."
         }
       }
     },
-    "trust": {
-      "title": "Neden Skinora",
-      "totalTransactions": "Tamamlanan işlem",
-      "automation": {
-        "title": "Otomatik doğrulama",
-        "body": "Ödeme ve teslim adımları sistem tarafından otomatik doğrulanır."
+    "fees": {
+      "eyebrow": "Ücretler",
+      "title": "Gizli ücret yok",
+      "lead": "İlan açmak ücretsiz. Komisyon alıcının ödediği tutara eklenir ve ödeme ekranında ayrı satırda yazar.",
+      "rows": {
+        "buyer": {
+          "title": "Alıcı öder",
+          "body": "İlan fiyatı + platform komisyonu. TRON'da ayrıca ağ ücreti satırı eklenir. Hepsi ödemeden önce kuruşuna kadar gösterilir."
+        },
+        "seller": {
+          "title": "Satıcı alır",
+          "body": "İlan fiyatı. TRON'da satıcıya gönderimin ağ ücreti komisyonun belirli bir payını aşarsa aşan kısım düşülür."
+        },
+        "refund": {
+          "title": "İptal ve iade",
+          "body": "İade tam yapılır (fiyat ve komisyon). Yalnız iadeyi göndermenin zincir ücreti iade tutarından düşülür."
+        }
       }
+    },
+    "prerequisite": {
+      "title": "Alıcıysanız: USDT'niz önceden hazır olsun",
+      "body": "Ödeme süresi kısadır ve işlem ekranında geri sayımla gösterilir. Kabul etmeden önce cüzdanınızda ya da borsanızda gönderilebilir USDT bulunsun.",
+      "turkey": "Türkiye'deki borsalar yeni alınan USDT'yi çoğu zaman 48–72 saat sonra çekime açar. Bu süre ödeme süresine sığmaz; USDT'yi önceden alın."
+    },
+    "final": {
+      "title": "İlk takasınızı güvenle yapın",
+      "body": "Steam hesabınızla giriş yapın; şifreniz bize gelmez, Steam'in kendi sayfasında girilir.",
+      "cta": "Steam ile Başla"
     }
   },
   "common": {
@@ -64,25 +131,27 @@
     "back": "Geri",
     "next": "İleri",
     "copy": "Kopyala",
-    "copied": "Kopyalandı"
+    "copied": "Kopyalandı",
+    "slowLoading": "Yükleniyor… Bağlantı yavaş olabilir, sayfa birazdan gelecek."
   },
   "auth": {
     "loginWithSteam": "Steam ile Giriş Yap",
     "authenticating": "Doğrulanıyor...",
     "login": {
-      "title": "Skinora'ya Giriş Yap",
-      "subtitle": "Skinora kimliğinizi Steam hesabınız üzerinden doğrular. Giriş için Steam'e yönlendirileceksiniz.",
+      "title": "Skinora'ya giriş yapın",
+      "subtitle": "Kimliğiniz Steam hesabınızla doğrulanır. Steam'in kendi giriş sayfasına yönlendirilirsiniz.",
       "redirecting": "Steam'e yönlendiriliyor, lütfen bekleyin...",
       "benefitSecurity": "Steam şifreniz Skinora'ya hiçbir zaman gönderilmez.",
       "benefitNoPassword": "Yeni bir şifre yok — tek tıkla giriş yapın.",
       "benefitNoRegistration": "Ayrı kayıt gerekmez: Steam profiliniz hesabınızdır.",
-      "backToHome": "Ana sayfaya dön"
+      "backToHome": "Ana sayfaya dön",
+      "sessionExpired": "Oturumunuz sona erdi. Yeniden giriş yapınca kaldığınız sayfaya dönersiniz."
     },
     "callback": {
       "loading": "Giriş tamamlanıyor...",
       "redirecting": "Giriş başarılı. Yönlendiriliyorsunuz...",
       "preparing": "Hesabınız hazırlanıyor...",
-      "backToHome": "Ana sayfaya dön",
+      "backToHome": "Ana Sayfaya Dön",
       "error": {
         "auth_failed": {
           "title": "Giriş başarısız",
@@ -108,7 +177,7 @@
       }
     },
     "tos": {
-      "title": "Skinora'ya Hoş Geldiniz",
+      "title": "Skinora'ya hoş geldiniz",
       "description": "Devam etmeden önce lütfen aşağıdakileri inceleyin ve onaylayın.",
       "summaryHeading": "Önemli noktalar",
       "summary": {
@@ -134,7 +203,7 @@
       }
     },
     "mobileAuthenticator": {
-      "title": "Steam Mobile Authenticator Gerekli",
+      "title": "Steam Mobile Authenticator gerekli",
       "description": "Skinora'da işlem başlatabilmek için Steam Mobile Authenticator'ınızın aktif olması gerekiyor.",
       "stepsTitle": "Nasıl aktif edilir",
       "step1": "Telefonunuza Steam mobil uygulamasını yükleyin.",
@@ -150,36 +219,36 @@
       "stillInactive": "Authenticator hâlâ algılanmadı. Yeni etkinleştirdiyseniz biraz bekleyip tekrar kontrol edin."
     },
     "geoBlock": {
-      "title": "Erişim Engellendi",
+      "title": "Erişim engellendi",
       "description": "Bulunduğunuz bölgeden Skinora'ya erişim kısıtlanmıştır.",
       "info": "Platform, yasal ve uyum gereklilikleri nedeniyle bazı bölgelerde kullanılamaz. Spesifik ülke listesi gösterilmez.",
-      "support": "Destek ile iletişime geç"
+      "support": "Destekle İletişime Geç"
     },
     "ageGate": {
-      "title": "Yaş Gereksinimi Karşılanmıyor",
+      "title": "Yaş gereksinimi karşılanmıyor",
       "description": "Skinora'yı kullanmak için en az 18 yaşında olmanız gerekmektedir.",
-      "accountAgeTitle": "Steam Hesabınız Çok Yeni",
+      "accountAgeTitle": "Steam hesabınız çok yeni",
       "accountAgeDescription": "Skinora'yı kullanmak için Steam hesabınızın en az {required} günlük olması gerekiyor. Hesabınız şu an {days} günlük — {remaining} gün sonra tekrar deneyin.",
-      "backToHome": "Ana sayfaya dön"
+      "backToHome": "Ana Sayfaya Dön"
     },
     "sanctions": {
-      "title": "İşlem Engellenmiştir",
+      "title": "İşlem engellendi",
       "description": "Platform uyum politikaları nedeniyle hesabınız kısıtlanmıştır.",
       "info": "Aktif işlemleriniz acil durum hold'una alınmıştır ve bir yönetici durumunuzu inceleyecektir.",
-      "support": "Destek ile iletişime geç"
+      "support": "Destekle İletişime Geç"
     },
     "suspended": {
-      "title": "Hesabınız Askıya Alındı",
+      "title": "Hesabınız askıya alındı",
       "description": "Hesabınız Skinora tarafından askıya alınmıştır. Yeni işlem başlatamaz veya mevcut işlemleri kabul edemezsiniz.",
       "activeTransactionsNote": "Bazı aktif işlemleriniz otomatik olarak devam edebilir. Sizden aksiyon gerektiren adımlarda işlem ilerlemeyebilir veya süre aşımına düşebilir. Detayları salt okunur olarak görüntüleyebilirsiniz.",
       "goToDashboard": "Paneli Görüntüle",
-      "support": "Destek ile iletişime geç"
+      "support": "Destekle İletişime Geç"
     }
   },
   "nav": {
     "primary": "Ana menü",
     "suspendedNav": "Kısıtlı menü",
-    "dashboard": "Kontrol Paneli",
+    "dashboard": "Kontrol paneli",
     "transactions": "İşlemler",
     "profile": "Profil",
     "notifications": "Bildirimler",
@@ -187,7 +256,15 @@
     "support": "Destek",
     "signOut": "Çıkış",
     "unread": "okunmamış",
-    "adminFallback": "Admin"
+    "adminFallback": "Admin",
+    "skipToContent": "İçeriğe geç",
+    "signIn": "Steam ile Giriş",
+    "signInShort": "Giriş Yap",
+    "howItWorks": "Nasıl çalışır",
+    "fees": "Ücretler",
+    "security": "Güvenlik",
+    "newTransaction": "Yeni İşlem",
+    "accountMenu": "Hesap menüsü"
   },
   "adminNav": {
     "ariaLabel": "Admin menü",
@@ -270,7 +347,7 @@
       "notePlaceholder": "Karar gerekçesi",
       "noteRequired": "Admin notu zorunludur.",
       "overrideLabel": "Aykırı karar gerekçesi",
-      "overrideHint": "Bu işlemde teslimat kanıtlanmış durumda. Alıcı lehine karar bu bulguyu geri çevirir ve satıcı item'ı geri alamaz — gerekçesini yazın.",
+      "overrideHint": "Bu işlemde teslimat kanıtlanmış durumda. Alıcı lehine karar bu bulguyu geri çevirir ve satıcı eşyayı geri alamaz — gerekçesini yazın.",
       "overridePlaceholder": "Teslimat kanıtının neden geçersiz sayıldığı",
       "overrideRequired": "En az {min} karakterlik bir gerekçe zorunludur.",
       "error": "İtiraz çözülemedi.",
@@ -324,7 +401,7 @@
       "category": "Kategori",
       "type": "Flag Türü",
       "user": "Kullanıcı",
-      "item": "Item",
+      "item": "Eşya",
       "amount": "Tutar",
       "marketPrice": "Piyasa Fiyatı",
       "signal": "Sinyal Detayı",
@@ -393,7 +470,7 @@
       "linkedAccounts": "İlişkili Hesaplar",
       "supportingSignals": "Destekleyici Sinyaller",
       "reversedTransaction": "Geri Alınan İşlem",
-      "item": "Item",
+      "item": "Eşya",
       "deliveredAt": "Teslim Tarihi",
       "detectedAt": "Tespit Tarihi",
       "buyerVisibility": "Alıcı Envanteri",
@@ -515,7 +592,7 @@
     "actionError": "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
     "columns": {
       "id": "ID",
-      "item": "Item",
+      "item": "Eşya",
       "price": "Fiyat",
       "seller": "Satıcı",
       "buyer": "Alıcı",
@@ -598,7 +675,7 @@
       "cancelTx": "İşlemi İptal Et",
       "emergencyHold": "Emergency Hold Uygula",
       "exceptionalResolution": "Exceptional Resolution Başlat",
-      "exceptionalResolutionHint": "Teslim edilmiş item'lar için exceptional resolution ayrı bir task'ta gelecek.",
+      "exceptionalResolutionHint": "Teslim edilmiş eşyalar için exceptional resolution ayrı bir task'ta gelecek.",
       "deferred": "Yakında",
       "releaseResume": "Hold Kaldır (Devam)",
       "releaseCancel": "Hold Kaldır (İptal Et)",
@@ -825,7 +902,9 @@
   "footer": {
     "tos": "Kullanıcı Sözleşmesi",
     "privacy": "Gizlilik Politikası",
-    "support": "Destek"
+    "support": "Destek",
+    "tagline": "Ödemeniz, eşya teslim edilene kadar emanette durur.",
+    "ariaLabel": "Alt menü"
   },
   "legal": {
     "draftNotice": "Bu metin TASLAKTIR. İşletmeci bilgileri (unvan, adres, vergi bilgileri, yetkili mahkeme) henüz eklenmedi; bu bilgiler eklenene kadar metin taslak kalır ve Skinora gerçek ağda (gerçek USDT ile) açılmaz. Metin henüz bir hukukçu tarafından incelenmedi.",
@@ -1023,16 +1102,16 @@
   },
   "status": {
     "CREATED": "Oluşturuldu",
-    "ACCEPTED": "Satıcı Onayı Bekleniyor",
-    "SELLER_CONFIRMED": "Ödeme Bekleniyor",
-    "PAYMENT_RECEIVED": "Teslimat Bekleniyor",
-    "ITEM_DELIVERED": "Teslim Edildi — Ödeme Bekleniyor",
+    "ACCEPTED": "Satıcı onayı bekleniyor",
+    "SELLER_CONFIRMED": "Ödeme bekleniyor",
+    "PAYMENT_RECEIVED": "Teslimat bekleniyor",
+    "ITEM_DELIVERED": "Teslim edildi — ödeme bekleniyor",
     "COMPLETED": "Tamamlandı",
-    "CANCELLED_TIMEOUT": "Zaman Aşımı",
-    "CANCELLED_SELLER": "Satıcı İptal",
-    "CANCELLED_BUYER": "Alıcı İptal",
-    "CANCELLED_ADMIN": "Admin İptal",
-    "REFUNDED": "İade Edildi",
+    "CANCELLED_TIMEOUT": "Zaman aşımı",
+    "CANCELLED_SELLER": "Satıcı iptal etti",
+    "CANCELLED_BUYER": "Alıcı iptal etti",
+    "CANCELLED_ADMIN": "Skinora iptal etti",
+    "REFUNDED": "İade edildi",
     "FLAGGED": "İnceleniyor",
     "EMERGENCY_HOLD": "Donduruldu"
   },
@@ -1065,10 +1144,10 @@
     "ariaLabel": "İşlem akışı",
     "step": {
       "CREATED": "Oluşturuldu",
-      "ACCEPTED": "Kabul Edildi",
-      "SELLER_CONFIRMED": "Satıcı Hazır",
-      "PAYMENT_RECEIVED": "Ödeme Alındı",
-      "ITEM_DELIVERED": "Teslim Edildi",
+      "ACCEPTED": "Kabul edildi",
+      "SELLER_CONFIRMED": "Satıcı hazır",
+      "PAYMENT_RECEIVED": "Ödeme alındı",
+      "ITEM_DELIVERED": "Teslim edildi",
       "COMPLETED": "Tamamlandı"
     }
   },
@@ -1078,10 +1157,15 @@
     "minChars": "en az {count} karakter",
     "tooShort": "Sebep çok kısa",
     "dismiss": "Vazgeç",
-    "confirm": "İptal Et"
+    "confirm": "İptal Et",
+    "consequences": {
+      "reputation": "İptaller itibar puanınıza işlenir.",
+      "limit": "Kısa sürede çok sayıda iptal, bir süre yeni işlem açmanızı engelleyebilir.",
+      "final": "İptal geri alınamaz."
+    }
   },
   "disputeForm": {
-    "title": "İtiraz Aç",
+    "title": "İtiraz aç",
     "stepLabel": {
       "type": "1/3 — Tür seçimi",
       "checking": "2/3 — Otomatik kontrol",
@@ -1099,11 +1183,11 @@
       },
       "DELIVERY": {
         "title": "Teslim itirazı",
-        "description": "Item teslim edilmedi"
+        "description": "Eşya teslim edilmedi"
       },
       "WRONG_ITEM": {
-        "title": "Yanlış item",
-        "description": "Yanlış item teslim edildi"
+        "title": "Yanlış eşya",
+        "description": "Yanlış eşya teslim edildi"
       }
     },
     "cancel": "Vazgeç",
@@ -1120,7 +1204,7 @@
         "title": "Açık itiraz"
       }
     },
-    "submitTxHash": "TX hash gir",
+    "submitTxHash": "TX Hash Gir",
     "submitTxHashConfirm": "Doğrula",
     "txHashLabel": "İşlem hash'i",
     "txHashPlaceholder": "TRC-20 işlem hash'ini yapıştır...",
@@ -1188,8 +1272,8 @@
     "removeFilter": "{label} filtresini kaldır"
   },
   "dashboard": {
-    "title": "Kontrol Paneli",
-    "newTransaction": "+ Yeni İşlem Başlat",
+    "title": "Panel",
+    "newTransaction": "Yeni İşlem",
     "tabs": {
       "ariaLabel": "İşlem listesi sekmeleri",
       "active": "Aktif",
@@ -1197,19 +1281,30 @@
       "cancelled": "İptal"
     },
     "stats": {
-      "completed": "İşlem",
-      "successRate": "Başarı",
-      "score": "Skor"
+      "completed": "Tamamlanan işlem",
+      "successRate": "Başarı oranı",
+      "score": "İtibar puanı",
+      "title": "Özetiniz",
+      "notEnoughData": "Henüz yeterli veri yok",
+      "newUser": "Yeni kullanıcı"
     },
     "row": {
       "noCounterparty": "Karşı taraf yok",
-      "rowAriaLabel": "İşlem {id} {itemName}"
+      "rowAriaLabel": "İşlem {id} {itemName}",
+      "roleSeller": "Satıcısınız",
+      "roleBuyer": "Alıcısınız",
+      "paymentIssue": {
+        "INCORRECT_AMOUNT": "Eksik ödeme geldi, işleme sayılmadı — tam tutar bekleniyor",
+        "WRONG_TOKEN": "Yanlış token geldi, işleme sayılmadı — doğru token bekleniyor",
+        "other": "Ödemeyle ilgili bir olay var — ayrıntı için işlemi açın"
+      },
+      "lapsed": "Süre doldu, işlem kapanıyor"
     },
     "empty": {
       "active": {
-        "title": "Henüz aktif işleminiz yok",
-        "description": "İlk işleminizi başlatmak için aşağıdaki butonu kullanın.",
-        "cta": "İlk İşleminizi Başlatın"
+        "title": "Açık işleminiz yok",
+        "description": "Envanterinizden bir eşya seçip ilk ilanınızı birkaç dakikada açabilirsiniz.",
+        "cta": "İlk İşlemi Başlat"
       },
       "completed": {
         "title": "Tamamlanmış işlem yok",
@@ -1231,11 +1326,26 @@
       "title": "Giriş yapmanız gerekiyor",
       "description": "Kontrol panelini görmek için Steam ile giriş yapın.",
       "cta": "Steam ile Giriş Yap"
+    },
+    "greeting": "Merhaba, {name}",
+    "subtitle": "İşlemleriniz, sıranın kimde olduğu ve kalan süreler.",
+    "yourMove": {
+      "title": "Sıra sizde ({count})",
+      "action": {
+        "buyer": {
+          "CREATED": "İşlemi inceleyip kabul edin",
+          "SELLER_CONFIRMED": "Ödemeyi gönderin"
+        },
+        "seller": {
+          "ACCEPTED": "Hazır olduğunuzu onaylayın",
+          "PAYMENT_RECEIVED": "Eşyayı Steam'de gönderin"
+        }
+      }
     }
   },
   "newTransaction": {
-    "title": "Yeni İşlem Başlat",
-    "subtitle": "Satmak istediğiniz item'ı seçin, fiyat ve alıcı bilgilerini girin.",
+    "title": "Yeni işlem başlat",
+    "subtitle": "Satmak istediğiniz eşyayı seçin, fiyat ve alıcı bilgilerini girin.",
     "authRequired": {
       "title": "Giriş yapmanız gerekiyor",
       "description": "Yeni işlem başlatmak için Steam ile giriş yapın.",
@@ -1247,7 +1357,7 @@
     },
     "steps": {
       "indicatorLabel": "Adım göstergesi",
-      "step1": "Item Seç",
+      "step1": "Eşya",
       "step2": "Detaylar",
       "step3": "Alıcı",
       "step4": "Özet"
@@ -1263,7 +1373,7 @@
       "ma": {
         "title": "Mobile Authenticator aktif değil",
         "description": "Hesabınızda Steam Mobile Authenticator etkinleştirilmemiş. Güvenlik nedeniyle MA aktif olmadan işlem başlatamazsınız.",
-        "cta": "MA'yı aktifleştir"
+        "cta": "MA'yı Aktifleştir"
       },
       "flagged": {
         "title": "Hesap inceleme altında",
@@ -1303,8 +1413,8 @@
       },
       "walletMissing": {
         "title": "Profilinizde ödeme adresi yok",
-        "description": "Ödemeler profilinizde kayıtlı adrese yapılır. Profilinizden bir adres ekleyip geri dönün — güvenlik nedeniyle adres, kaydettikten 24 saat sonra kullanılabilir olur.",
-        "cta": "Profile git"
+        "description": "Ödemeler profilinizde kayıtlı adrese yapılır. Profilinizden bir adres ekleyin; kaydettikten hemen sonra işlem başlatabilirsiniz. Adresi sonradan değiştirirseniz güvenlik için 24 saat beklersiniz.",
+        "cta": "Profile Git"
       },
       "noOpenNetwork": {
         "title": "Yeni işlem için açık ağ yok",
@@ -1316,17 +1426,18 @@
       }
     },
     "step1": {
-      "title": "Satmak istediğiniz item'ı seçin",
-      "counts": "{tradeable} takas edilebilir / toplam {total} item",
-      "searchPlaceholder": "Item ara...",
+      "title": "Satmak istediğiniz eşyayı seçin",
+      "counts": "{tradeable} takas edilebilir / toplam {total} eşya",
+      "countsWithListed": "{selectable} seçilebilir · {listed} açık ilanda · toplam {total} eşya",
+      "searchPlaceholder": "Eşya ara...",
       "nonTradeableTooltip": "Takas edilemez",
       "empty": {
         "title": "Steam envanteriniz boş",
-        "description": "Steam envanterinizde tradeable item bulunamadı."
+        "description": "Steam envanterinizde takas edilebilir eşya bulunamadı."
       },
       "noMatch": {
-        "title": "Eşleşen item bulunamadı",
-        "description": "\"{query}\" aramasıyla eşleşen item bulunamadı."
+        "title": "Eşleşen eşya bulunamadı",
+        "description": "\"{query}\" aramasıyla eşleşen eşya bulunamadı."
       },
       "error": {
         "title": "Envanter okunamadı",
@@ -1334,12 +1445,15 @@
         "privateTitle": "Envanteriniz gizli",
         "privateMessage": "Steam envanteriniz gizli olarak ayarlanmış. İşlem başlatmak için envanterinizi 'public' yapmalısınız.",
         "notFoundTitle": "Bu hesapta CS2 envanteri yok",
-        "notFoundMessage": "Steam bu hesapta CS2 envanteri olmadığını bildiriyor — hesap hiç CS2 item'ı edinmemiş. Satmak istediğiniz item bu hesabın CS2 envanterinde olmalı; başka bir Steam hesabındaysa o hesapla giriş yapın. Tekrar denemek bunu değiştirmez."
-      }
+        "notFoundMessage": "Steam bu hesapta CS2 envanteri olmadığını bildiriyor — hesap hiç CS2 eşyası edinmemiş. Satmak istediğiniz eşya bu hesabın CS2 envanterinde olmalı; başka bir Steam hesabındaysa o hesapla giriş yapın. Tekrar denemek bunu değiştirmez."
+      },
+      "listedBadge": "Açık ilanda",
+      "unavailableHeading": "Şu an seçilemeyenler",
+      "listedTooltip": "Bu eşya zaten açık bir işleminizde. Aynı eşyayla ikinci ilan açılamaz."
     },
     "step2": {
-      "title": "İşlem Detayları",
-      "selectedItem": "Seçili item",
+      "title": "İşlem detayları",
+      "selectedItem": "Seçili eşya",
       "changeItem": "Değiştir",
       "price": {
         "label": "Fiyat",
@@ -1382,7 +1496,8 @@
           "inputLabel": "Steam ID (17 haneli)",
           "hint": "Steam profil URL'sinden 17 haneli SteamID64'ü bulabilirsiniz.",
           "errors": {
-            "format": "Steam ID 17 haneli rakamlardan oluşmalıdır."
+            "format": "Steam ID 17 haneli rakamlardan oluşmalıdır.",
+            "self": "Kendi Steam ID'nizi giremezsiniz."
           }
         },
         "openLink": {
@@ -1393,9 +1508,9 @@
       }
     },
     "step4": {
-      "title": "İşlem Özeti",
+      "title": "İşlem özeti",
       "rows": {
-        "item": "Item",
+        "item": "Eşya",
         "price": "Fiyat",
         "commission": "Komisyon",
         "commissionPayer": "alıcı öder",
@@ -1422,12 +1537,12 @@
         "STEAM_ACCOUNT_TOO_NEW": "Steam hesabınız takas için henüz çok yeni. Steam, yeni hesapların ilk 15 gün takas yapmasına izin vermiyor.",
         "MOBILE_AUTHENTICATOR_REQUIRED": "Hesabınızda Steam Mobile Authenticator aktif olmalıdır.",
         "ACCOUNT_FLAGGED": "Hesabınız inceleme altında. Yeni işlem başlatılamaz.",
-        "ITEM_NOT_TRADEABLE": "Seçtiğiniz item takas edilemez. Lütfen başka bir item seçin.",
-        "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir item seçin.",
-        "ITEM_NOT_IN_INVENTORY": "Seçtiğiniz item envanterinizde bulunamadı. Envanteri yenileyip tekrar deneyin.",
-        "ITEM_ALREADY_LISTED": "Bu item için zaten açık bir işleminiz var. O işlemi iptal edin veya başka bir item seçin.",
+        "ITEM_NOT_TRADEABLE": "Seçtiğiniz eşya takas edilemez. Lütfen başka bir eşya seçin.",
+        "ITEM_NOT_TRACEABLE": "Bu eşya Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir eşya seçin.",
+        "ITEM_NOT_IN_INVENTORY": "Seçtiğiniz eşya envanterinizde bulunamadı. Envanteri yenileyip tekrar deneyin.",
+        "ITEM_ALREADY_LISTED": "Bu eşya için zaten açık bir işleminiz var. O işlemi iptal edin veya başka bir eşya seçin.",
         "INVENTORY_PRIVATE": "Steam envanteriniz gizli olduğu için kontrol edilemedi. Envanterinizi herkese açık yapıp tekrar deneyin.",
-        "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için item kontrol edilemedi. Item başka bir Steam hesabındaysa o hesapla giriş yapın.",
+        "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için eşya kontrol edilemedi. Eşya başka bir Steam hesabındaysa o hesapla giriş yapın.",
         "STEAM_UNAVAILABLE": "Steam'e ulaşılamadığı için envanteriniz kontrol edilemedi. Lütfen biraz sonra tekrar deneyin.",
         "PRICE_OUT_OF_RANGE": "Fiyat platform sınırlarının dışında. Lütfen yeniden girin.",
         "TIMEOUT_OUT_OF_RANGE": "Ödeme süresi platform sınırlarının dışında.",
@@ -1436,14 +1551,26 @@
         "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Ödeme adresi cooldown'u devam ediyor.",
         "SELLER_WALLET_ADDRESS_MISSING": "Profilinizde ödeme adresi yok. Önce profilinizden bir adres ekleyin.",
         "NETWORK_UNAVAILABLE": "Seçtiğiniz ağlardan biri şu anda kullanılamıyor. O ağı kaldırın ya da daha sonra tekrar deneyin.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "Fiyat, seçtiğiniz bir ağın en düşük satış tutarının altında. O ağı kaldırın ya da fiyatı yükseltin.",
+        "SELF_TRADE_NOT_ALLOWED": "Kendi Steam ID'nizle işlem açamazsınız. Alıcının Steam ID'sini girin."
       },
-      "errorNetwork": "Ağ: {network}"
+      "errorNetwork": "Ağ: {network}",
+      "youReceive": "Elinize geçecek",
+      "youReceiveHint": "Komisyonu alıcı öder; fiyatın tamamı size gönderilir.",
+      "tronFeeNote": "TRON'da gönderim ücreti komisyonun belirlenen payını aşarsa aşan kısım bu tutardan düşülür.",
+      "payoutTiming": "Ödemeniz, eşya alıcıya teslim edilip Steam'in 7 günlük takas koruması bitince gönderilir.",
+      "details": "İlan bilgileri"
     }
   },
   "transactionDetail": {
     "header": {
-      "title": "İşlem #{id}"
+      "title": "İşlem #{id}",
+      "idLabel": "İşlem",
+      "copyId": "İşlem kimliğini kopyala",
+      "youAre": {
+        "seller": "Bu işlemde satıcısınız",
+        "buyer": "Bu işlemde alıcısınız"
+      }
     },
     "info": {
       "price": "Fiyat",
@@ -1454,15 +1581,21 @@
       "tronNetworkFee": "TRON ağ ücreti",
       "network": "Ağ",
       "acceptedNetworks": "Kabul edilen ağlar",
-      "totalExcludingTronFee": "Toplam (TRON ağ ücreti hariç)"
+      "totalExcludingTronFee": "TRON ağ ücreti hariç"
     },
     "parties": {
       "seller": "Satıcı",
       "buyer": "Alıcı",
-      "buyerPending": "İşlemi kabul edecek alıcı bekleniyor."
+      "buyerPending": "İşlemi kabul edecek alıcı bekleniyor.",
+      "title": "Taraflar",
+      "buyerTargeted": "Belirttiğiniz Steam hesabının kabul etmesi bekleniyor.",
+      "you": "Siz",
+      "newUser": "Yeni kullanıcı",
+      "completed": "{count, plural, =0 {Henüz tamamlanan işlem yok} other {# tamamlanan işlem}}",
+      "buyerPendingYou": "Kabul ederseniz alıcı siz olursunuz."
     },
     "paymentInfo": {
-      "title": "Ödeme bilgileri",
+      "title": "Ödemeyi gönderin",
       "addressLabel": "Ödeme adresi ({network})",
       "amountLabel": "Gönderilecek tutar",
       "tokenLabel": "Token",
@@ -1480,33 +1613,54 @@
         "price": "Fiyat",
         "commission": "Komisyon",
         "tronNetworkFee": "TRON ağ ücreti"
-      }
+      },
+      "exchangeCritical": "Borsadan gönderiyorsanız USDT şimdiden çekilebilir olmalı. Yeni alınan USDT borsada 48–72 saat bekler ve bu ödeme süresine yetişmez.",
+      "exchangeRulesToggle": "Türk borsasından gönderirken uyulacak kurallar",
+      "qrLabel": "Ödeme adresinin QR kodu",
+      "qrCaption": "Cüzdanınızla tarayın",
+      "copyAmount": "Tutarı kopyala"
     },
     "paymentEvents": {
       "INCORRECT_AMOUNT": {
-        "title": "Eksik tutar gönderildi",
-        "body": "{received} {token} alındı, beklenen tutar {expected} {token}. Ödemeniz iade edildi — lütfen doğru tutarı gönderin."
+        "title": "Eksik tutar gönderildi"
       },
       "EXCESS_AMOUNT": {
-        "title": "Fazla tutar gönderildi",
-        "body": "{expected} {token} üstündeki kısım iade edildi. İşlem devam ediyor."
+        "title": "Fazla tutar gönderildi"
       },
       "WRONG_TOKEN": {
-        "title": "Yanlış token gönderildi",
-        "body": "Desteklenmeyen token tespit edildi ve iade edildi. Lütfen yalnızca {token} ({standard}) gönderin."
+        "title": "Yanlış token gönderildi"
       },
       "LATE_PAYMENT": {
-        "title": "Gecikmeli ödeme tespit edildi",
-        "body": "İptal sonrası gelen ödeme iade edildi."
+        "title": "Gecikmeli ödeme tespit edildi"
       },
       "unknown": {
         "body": "Ödeme tarafında bir olay kaydedildi."
       },
-      "refundTxHashLabel": "İade TX"
+      "refundTxHashLabel": "İade TX",
+      "received": "{amount} alındı",
+      "incomingTxHashLabel": "Gelen TX",
+      "reason": {
+        "INCORRECT_AMOUNT": "Beklenen tutar {expected} — eksik geldi, işleme sayılmadı.",
+        "EXCESS_AMOUNT": "Beklenen tutar {expected} — fazlası iade edilir.",
+        "WRONG_TOKEN": "Desteklenmeyen token — işleme sayılmadı.",
+        "WRONG_TOKEN_NAMED": "Bu işlem yalnız {accepted} kabul ediyor; gelen {token} işleme sayılmadı.",
+        "LATE_PAYMENT": "İşlem iptal edildikten sonra geldi."
+      },
+      "refund": {
+        "CONFIRMED": "{amount} iade edildi ({fee} iade ağ ücreti düşüldü).",
+        "PENDING": "{amount} iade ediliyor ({fee} iade ağ ücreti düşülecek).",
+        "FAILED": "İade gönderilemedi — destek ekibi inceliyor.",
+        "none": "Otomatik iade yapılamadı; tutar platformda bekliyor ve destek ekibi inceleyecek."
+      },
+      "resend": {
+        "INCORRECT_AMOUNT": "Kalan süre içinde tam tutarı ({expected}) aynı ödeme adresine yeniden gönderin.",
+        "WRONG_TOKEN": "Kalan süre içinde {expected} tutarını yalnız {token} ({standard}) olarak yeniden gönderin.",
+        "seller": "Alıcının kalan süre içinde tam tutarı göndermesi bekleniyor."
+      }
     },
     "sellerPayout": {
       "title": "Ödeme özeti",
-      "grossAmount": "Item fiyatı",
+      "grossAmount": "Eşya fiyatı",
       "gasFeeFromSeller": "Sizden kesilen gas",
       "netAmount": "Net ödeme",
       "gasFeeDetail": {
@@ -1528,9 +1682,6 @@
       },
       "cancelledAt": "İptal tarihi",
       "reason": "Sebep",
-      "paymentRefunded": "Ödeme iade edildi",
-      "yes": "Evet",
-      "no": "Hayır",
       "refund": {
         "title": "İade özeti",
         "originalAmount": "Orijinal tutar",
@@ -1538,17 +1689,34 @@
         "netRefundAmount": "Net iade",
         "refundAddress": "İade adresi",
         "txHash": "TX hash",
-        "refundedAt": "İade tarihi"
-      }
+        "refundedAt": "İade tarihi",
+        "gasFeeNote": "İadeyi adresinize gönderen zincir işleminin maliyeti; ağa ödenir."
+      },
+      "timeoutAt": {
+        "CREATED": "Alıcı işlemi süresi içinde kabul etmedi.",
+        "ACCEPTED": "Satıcı hazır olduğunu süresi içinde onaylamadı.",
+        "SELLER_CONFIRMED": "Ödeme süresi içinde gelmedi.",
+        "PAYMENT_RECEIVED": "Satıcı eşyayı teslim süresi içinde göndermedi."
+      },
+      "sellerNonDelivery": "Ödeme alındıktan sonra teslim etmemek itibarınıza işlenir. Tekrarlanırsa hesabınız önce incelemeye alınır, sonra askıya alınabilir. Alıcının hesabı takas alamadığı için dolan süre sayılmaz.",
+      "paymentRefundedYes": "Ödeme iade adresine geri gönderildi.",
+      "paymentRefundPending": "Ödeme iade adresine geri gönderilecek."
     },
     "flagHold": {
       "flag": {
-        "title": "İşleminiz incelemeye alındı"
+        "title": "İşleminiz incelemeye alındı",
+        "what": "İşlem açılırken otomatik güvenlik kontrolüne takıldı. Bir yönetici inceliyor; kontrolün ayrıntısı güvenlik nedeniyle paylaşılmaz.",
+        "nothingMoved": "Bu aşamada para ya da eşya hareketi yok ve süreler henüz başlamadı.",
+        "outcome": "Onaylanırsa işlem başlar ve süreler o zaman işlemeye başlar; reddedilirse iptal edilir. Sabit bir süre yok, sonuç size bildirim olarak gelir."
       },
       "hold": {
         "title": "İşleminiz geçici olarak donduruldu",
-        "frozenAt": "Donma tarihi: {value}"
-      }
+        "frozenAt": "Donma tarihi: {value}",
+        "what": "Bir yönetici işlemi güvenlik incelemesi için durdurdu. Sebep güvenlik nedeniyle paylaşılmaz.",
+        "safe": "Paranız ve eşyanız yerinde kalır: dondurma süresince hiçbir ödeme ya da iade yapılmaz ve süreler durur.",
+        "duration": "Sabit bir süre yok. İnceleme bitince işlem kaldığı yerden devam eder ya da iptal edilip iade kuralları uygulanır; sonuç size bildirim olarak gelir."
+      },
+      "supportLink": "Destekle iletişime geçin"
     },
     "dispute": {
       "title": "Aktif itiraz",
@@ -1559,33 +1727,33 @@
       "types": {
         "PAYMENT": "Ödeme itirazı",
         "DELIVERY": "Teslim itirazı",
-        "WRONG_ITEM": "Yanlış item itirazı"
+        "WRONG_ITEM": "Yanlış eşya itirazı"
       },
       "statuses": {
         "OPEN": "Açık",
         "ESCALATED": "Admin'e iletildi",
         "CLOSED": "Kapatıldı"
       },
-      "submitTxHash": "TX hash gir",
-      "escalate": "Admin'e ilet"
+      "submitTxHash": "TX Hash Gir",
+      "escalate": "Admin'e İlet"
     },
     "invite": {
-      "shareLinkLabel": "Bu linki alıcıyla paylaşın",
-      "description": "Bu link üzerinden giriş yapan ilk kullanıcı işlemi kabul edebilir.",
+      "shareLinkLabel": "Bu bağlantıyı alıcıyla paylaşın",
+      "description": "Bağlantıyla giriş yapan ilk kişi işlemi kabul edebilir.",
       "buyerNotified": "Alıcıya bildirim gönderildi.",
-      "buyerWillBeNotified": "Alıcıya bildirim gönderilecek."
+      "buyerWillBeNotified": "Alıcıya bildirim gönderilecek.",
+      "descriptionTargeted": "İşlemi yalnız belirttiğiniz Steam hesabı kabul edebilir. Bağlantıyı ona gönderin; giriş yapınca kabul formunu görür."
     },
     "accept": {
       "addressLabel": "İade adresiniz ({network})",
       "addressHint": "Bu işlemin her iadesi — reddedilen ödemeler (yanlış tutar, yanlış token, geç ödeme) dahil — bu {network} adresine gider.",
-      "submit": "Kabul Ediyorum",
       "submitting": "Kabul ediliyor...",
       "change": "Değiştir",
       "changeUnavailable": "İşlem bazlı değiştirme bir sonraki task'ta eklenecek.",
       "usingDefault": "Profil iade adresiniz kullanılıyor.",
-      "tradeUrlLabel": "Steam trade URL adresiniz",
-      "tradeUrlHint": "Satıcı item’ı doğrudan bu adrese gönderir. Steam → Envanter → Takas Teklifleri → Bana kimler takas teklifi gönderebilir bölümünden kopyalayın.",
-      "tradeUrlUsingProfile": "Profilinizden dolduruldu. Steam trade URL’iniz değiştiyse güncelleyin.",
+      "tradeUrlLabel": "Steam takas bağlantınız",
+      "tradeUrlHint": "Satıcı eşyayı doğrudan bu bağlantıya gönderir. Steam → Envanter → Takas teklifleri → \"Bana kimler takas teklifi gönderebilir?\" bölümünden kopyalayın.",
+      "tradeUrlUsingProfile": "Profilinizdeki bağlantı kullanıldı. Steam takas bağlantınız değiştiyse güncelleyin.",
       "maSetupLink": "Steam Mobile Authenticator nasıl kurulur?",
       "errors": {
         "REFUND_ADDRESS_REQUIRED": "İade adresi zorunludur.",
@@ -1609,7 +1777,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "Sağlaması olmayan adresi kontrol ettiğinizi onaylayın.",
         "NETWORK_NOT_ACCEPTED": "Satıcı bu işlemde {network} kabul etmiyor. Başka bir ağ seçin.",
         "NETWORK_UNAVAILABLE": "{network} şu anda kullanılamıyor. Başka bir ağ seçin ya da daha sonra tekrar deneyin.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} bu tutardaki satışlarda kullanılamaz. Başka bir ağ seçin."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} bu tutardaki satışlarda kullanılamaz. Başka bir ağ seçin.",
+        "tradeUrl": {
+          "EMPTY": "Steam takas bağlantınızı girin.",
+          "FORMAT": "Bu bir Steam takas bağlantısı değil. Bağlantı https://steamcommunity.com/tradeoffer/new/?partner=…&token=… biçiminde olmalı.",
+          "NOT_OWN": "Bu bağlantı sizin Steam hesabınıza ait değil. Kendi takas bağlantınızı girin."
+        }
       },
       "networkLabel": "Ödeme ağı",
       "networkHint": "Ödeme yapacağınız ağı seçin. Ödemeniz, satıcıya ödeme ve her türlü iade bu ağda yapılır. TRON'da ağ ücreti kabul anında sabitlenir.",
@@ -1619,7 +1792,14 @@
         "tronFee": "TRON ağ ücreti dahil: {amount}",
         "unavailable": "Tutar kabulden sonra gösterilir."
       },
-      "noChecksumConfirm": "Bu adres tümüyle küçük (ya da tümüyle büyük) harfli; EIP-55 sağlaması taşımadığı için yazım hatası fark edilemez. Adresi karakter karakter kontrol ettim."
+      "noChecksumConfirm": "Bu adres tümüyle küçük (ya da tümüyle büyük) harfli; EIP-55 sağlaması taşımadığı için yazım hatası fark edilemez. Adresi karakter karakter kontrol ettim.",
+      "formTitle": "İşlemi kabul edin",
+      "formLead": "Üç bilgi gerekli: ödeme ağı, iade adresiniz ve Steam takas bağlantınız.",
+      "addressLabelNoNetwork": "İade adresiniz",
+      "addressHintNoNetwork": "Önce ödeme ağını seçin; iade adresi o ağa ait olmalı.",
+      "consequence": "Kabul edince satıcı hazır olduğunu onaylar, sonra ödeme ekranı açılır: {network} ağında {amount} gönderirsiniz. Ödemeniz, eşya size teslim edilene kadar emanette durur.",
+      "consequenceNoNetwork": "Kabul edince satıcı hazır olduğunu onaylar, sonra ödeme ekranı açılır. Ödemeniz, eşya size teslim edilene kadar emanette durur.",
+      "submitAction": "Kabul Et ve Devam Et"
     },
     "actions": {
       "countdownLabel": "Kalan",
@@ -1646,14 +1826,14 @@
           "title": "Alıcı kabul etti! Göndermeye hazır mısınız?",
           "cta": "Göndermeye Hazırım",
           "submitting": "Kontrol ediliyor…",
-          "itemGoneHint": "İşlemi iptal edebilir veya item tekrar gönderilebilir olduğunda yeniden deneyebilirsiniz.",
+          "itemGoneHint": "İşlemi iptal edebilir veya eşya tekrar gönderilebilir olduğunda yeniden deneyebilirsiniz.",
           "suspendedHint": "Hesabınız askıya alındığı için şu anda onay veremezsiniz.",
           "errors": {
-            "ITEM_NO_LONGER_AVAILABLE": "Item artık gönderilebilir durumda değil — envanterinizde yok ya da takas edilebilir değil.",
+            "ITEM_NO_LONGER_AVAILABLE": "Eşya artık gönderilebilir durumda değil — envanterinizde yok ya da takas edilebilir değil.",
             "INVENTORY_PRIVATE": "Profiliniz gizli olduğu için Steam envanteriniz okunamadı. Envanterinizi herkese açık yapıp tekrar deneyin.",
-            "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için item doğrulanamadı. Tekrar denemek bunu değiştirmez — item hâlâ envanterinizdeyse destekle iletişime geçin.",
+            "INVENTORY_NOT_FOUND": "Steam bu hesapta CS2 envanteri olmadığını bildirdiği için eşya doğrulanamadı. Tekrar denemek bunu değiştirmez — eşya hâlâ envanterinizdeyse destekle iletişime geçin.",
             "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "Alıcının Steam Mobile Authenticator'ı henüz aktif değil. Alıcı bilgilendirildi — aktif ettiğinde tekrar deneyebilirsiniz.",
-            "ITEM_NOT_TRACEABLE": "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir item ile ilan açın.",
+            "ITEM_NOT_TRACEABLE": "Bu eşya Steam'in takas koruması boyunca izlenemiyor, bu yüzden işlem devam edemez. İşlemi iptal edip başka bir eşya ile ilan açın.",
             "BUYER_TRADE_URL_INVALID": "Alıcının takas bağlantısı geçersiz. Alıcıdan yenisi istendi — alıcı yeni bağlantıyı kaydettiğinde tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_LIMITED": "Alıcının Steam hesabı kısıtlı; Steam bu hesaba takas gönderilmesine izin vermiyor. Alıcı bilgilendirildi — kısıt kalktığında tekrar deneyebilirsiniz.",
             "BUYER_STEAM_ACCOUNT_TOO_NEW": "Alıcının Steam hesabı takas için henüz çok yeni (Steam ilk 15 gün izin vermiyor). Süre dolduğunda tekrar deneyebilirsiniz.",
@@ -1671,58 +1851,67 @@
       },
       "paymentReceived": {
         "seller": {
-          "title": "Ödeme emanete alındı — item'ı şimdi gönderin.",
-          "cta": "Steam'de Trade Offer Gönder",
-          "itemReminderLabel": "Gönderilecek item",
-          "warning": "Yalnızca işlemdeki item'ı gönderin; farklı bir item gönderirseniz teslimat doğrulanmaz.",
-          "missingLink": "Alıcının Steam trade URL'i bulunamadı, bu yüzden takası sizin için açamıyoruz. Lütfen destek ile iletişime geçin.",
+          "title": "Ödeme emanete alındı — eşyayı şimdi gönderin.",
+          "cta": "Steam'de Takas Teklifi Gönder",
+          "itemReminderLabel": "Gönderilecek eşya",
+          "warning": "Yalnızca işlemdeki eşyayı gönderin; farklı bir eşya gönderirseniz teslimat doğrulanmaz.",
+          "missingLink": "Alıcının Steam takas bağlantısı bulunamadı, bu yüzden takası sizin için açamıyoruz. Lütfen destek ile iletişime geçin.",
           "cancelWarning": "Ödeme alındı. İptal ederseniz ödeme alıcıya iade edilir ve itibar puanınız etkilenir."
         },
         "buyer": {
-          "title": "Ödemeniz emanete alındı. Satıcı item'ı gönderiyor.",
+          "title": "Ödemeniz emanette. Satıcı eşyayı Steam'den gönderecek.",
           "cta": "Teslim Aldım",
           "submitting": "Onaylanıyor…",
           "cannotCancel": "Ödeme gönderildiği için iptal edemezsiniz.",
           "confirmModal": {
             "title": "Teslimatı onaylayın",
-            "body": "Item'ı aldığınızı onaylıyor musunuz? Onayladığınızda ödeme satıcıya aktarılacak. Bu işlem geri alınamaz.",
-            "confirm": "Evet, teslim aldım",
-            "dismiss": "Henüz almadım"
+            "body": "Eşyayı aldığınızı onaylıyor musunuz? Onayladığınızda ödeme satıcıya aktarılacak. Bu işlem geri alınamaz.",
+            "confirm": "Evet, Teslim Aldım",
+            "dismiss": "Henüz Almadım"
           },
           "errors": {
             "INVALID_STATE_TRANSITION": "Bu işlem artık onayınızı beklemiyor.",
             "NOT_A_PARTY": "Bu işlemin tarafı değilsiniz.",
             "generic": "Onay verilemedi. Lütfen tekrar deneyin."
-          }
+          },
+          "expect": "Steam'e bir takas teklifi gelecek. Kabul etmeden önce gerçek teklif olduğunu şöyle anlayın:",
+          "recognise": {
+            "from": "Teklifi gönderen satıcı {seller} olmalı.",
+            "contents": "Teklifte size gelen eşya {item} olmalı.",
+            "nothingAsked": "Karşılığında sizden hiçbir eşya istenmemeli.",
+            "decline": "Bu üçünden biri tutmuyorsa teklifi kabul etmeyin ve aşağıdaki \"İtiraz Et\" ile bildirin. Skinora Steam'de sizden hiçbir şey istemez."
+          },
+          "ctaHint": "Yalnız eşya Steam envanterinizde görünüyorsa basın; onay ödemeyi satıcıya açar ve geri alınamaz."
         }
       },
       "itemDelivered": {
         "seller": {
-          "title": "Item teslim edildi. Ödemeniz planlandı.",
-          "titleWithDate": "Item teslim edildi. Ödemeniz en erken {date} tarihinde yapılacak.",
-          "explanation": "Steam, trade'leri 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, item'ın alıcıda kaldığı doğrulanarak yapılacak.",
-          "countdownLabel": "Ödemeye kalan"
+          "title": "Eşya teslim edildi. Ödemeniz planlandı.",
+          "titleWithDate": "Eşya teslim edildi. Ödemeniz en erken {date} tarihinde yapılacak.",
+          "explanation": "Steam, takasları 7 gün boyunca geri alınabilir tutuyor. Ödemeniz bu süre kapandıktan sonra, eşyanın alıcıda kaldığı doğrulanarak yapılacak.",
+          "countdownLabel": "Ödemeye kalan",
+          "checking": "Koruma süresi bitti. Son kontroller yapılıyor: eşyanın alıcıda kaldığı en az 60 dakika arayla iki okumada görülünce ödemeniz gönderilir."
         },
         "buyer": {
-          "title": "Item'ınız teslim edildi!",
-          "guarantee": "Satıcı koruma süresi içinde trade'i geri alırsa paranız iade edilir."
+          "title": "Eşyanız teslim edildi!",
+          "guarantee": "Satıcı koruma süresi içinde takası geri alırsa ödeme satıcıya gönderilmez; durum incelenir ve kararı ekibimiz verir."
         }
       },
       "inventoryHidden": {
         "seller": "Alıcının envanteri gizli olduğu için teslimatı otomatik doğrulayamayacağız — alıcının “Teslim Aldım” onayı gerekecek.",
-        "buyer": "Steam envanteriniz gizli olduğu için teslimatı otomatik doğrulayamıyoruz. Item elinize geçtiğinde “Teslim Aldım” butonuna basmanız gerekiyor — aksi hâlde işlemin süresi dolar."
+        "buyer": "Steam envanteriniz gizli olduğu için teslimatı otomatik doğrulayamıyoruz. Eşya elinize geçtiğinde “Teslim Aldım” butonuna basmanız gerekiyor — aksi hâlde işlemin süresi dolar."
       },
       "buyerTradeUrlInvalid": {
         "title": "Steam takas bağlantınız artık çalışmıyor",
         "body": "Steam bu işlem için verdiğiniz takas bağlantısını reddetti; büyük olasılıkla bağlantınızı yenilediniz. Yeni takas bağlantınızı aşağıya kaydedin; kaydedene dek teslim denetimi ve satıcının ödemesi bekler.",
         "label": "Yeni Steam takas bağlantısı",
         "whereToFind": "Bağlantıyı Steam gizlilik ayarlarınızın altındaki \"Üçüncü Taraf Siteler\" bölümünde bulabilirsiniz:",
-        "whereToFindLink": "Steam takas ayarlarını aç",
-        "save": "Takas bağlantısını kaydet",
+        "whereToFindLink": "Steam takas ayarlarını açın",
+        "save": "Takas Bağlantısını Kaydet",
         "saving": "Kaydediliyor...",
         "errors": {
           "INVALID_TRADE_URL": "Bu, kendi hesabınıza ait geçerli bir Steam takas bağlantısı değil. Bağlantıyı Steam'den yeniden kopyalayın.",
-          "MOBILE_AUTHENTICATOR_REQUIRED": "Item'ı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı.",
+          "MOBILE_AUTHENTICATOR_REQUIRED": "Eşyayı alabilmeniz için hesabınızda Steam Mobile Authenticator aktif olmalı.",
           "STEAM_UNAVAILABLE": "Bağlantıyı denetlemek için Steam'e ulaşılamadı. Lütfen biraz sonra tekrar deneyin.",
           "INVALID_STATE_TRANSITION": "Bu işlem artık yeni bir takas bağlantısı kabul etmiyor.",
           "TRANSACTION_ON_HOLD": "İşlem askıda olduğu için takas bağlantısı şu an değiştirilemez.",
@@ -1737,6 +1926,21 @@
         "INVALID_STATE_TRANSITION": "Bu işlem artık iptal edilemez.",
         "NOT_A_PARTY": "Bu işlemin tarafı değilsiniz.",
         "VALIDATION_ERROR": "İptal sebebi geçersiz. Lütfen daha açıklayıcı yazın."
+      },
+      "disputeDisabled": {
+        "active": "Bu işlemde açık bir itirazınız var; itiraz kutusundan sürdürebilirsiniz."
+      },
+      "countdownForYou": {
+        "accept": "Kabul etmeniz için kalan süre",
+        "seller_confirm": "Hazır olduğunuzu onaylamanız için kalan süre",
+        "payment": "Ödeme için kalan süre",
+        "delivery": "Eşyayı göndermeniz için kalan süre"
+      },
+      "countdownFor": {
+        "accept": "Alıcının kabul etmesi için kalan süre",
+        "seller_confirm": "Satıcının hazır olduğunu onaylaması için kalan süre",
+        "payment": "Ödeme için kalan süre",
+        "delivery": "Satıcının eşyayı göndermesi için kalan süre"
       }
     },
     "errors": {
@@ -1753,25 +1957,35 @@
         "message": "İşlem detayları yüklenemedi. Lütfen tekrar deneyin."
       }
     },
-    "viewOnExplorer": "{explorer}'da görüntüle"
+    "viewOnExplorer": "{explorer}'da görüntüle",
+    "asideLabel": "Eşya, tutarlar ve taraflar"
   },
   "profile": {
     "header": {
       "steamIdLabel": "Steam ID:",
       "copySteamId": "Steam ID kopyala",
-      "accountAge": "Hesap yaşı: {age}"
+      "accountAge": "Hesap yaşı: {age}",
+      "steamVerified": "Steam ile doğrulandı",
+      "newUser": "Yeni kullanıcı",
+      "age": {
+        "day": "{count} gün",
+        "month": "{count} ay",
+        "year": "{count} yıl"
+      }
     },
     "reputation": {
       "title": "İtibar",
       "score": "Skor",
-      "completedCount": "Tamamlanan İşlem",
-      "successRate": "Başarı Oranı",
-      "cancelRate": "İptal Oranı"
+      "completedCount": "Tamamlanan işlem",
+      "successRate": "Başarı oranı",
+      "cancelRate": "İptal oranı",
+      "publicHint": "Skinora'daki işlemlerden hesaplanır",
+      "fewData": "Oranlar {count} tamamlanan işlemden sonra gösterilir; az işlemde yanıltıcı olur."
     },
     "wallet": {
-      "sellerTitle": "Satıcı Ödeme Adresi",
+      "sellerTitle": "Satıcı ödeme adresi",
       "sellerNote": "Satıcı olarak işlem ödemesi bu adrese gönderilir.",
-      "refundTitle": "Alıcı İade Adresi",
+      "refundTitle": "Alıcı iade adresi",
       "refundNote": "Alıcı olarak iade durumunda ödemeniz bu adrese gönderilir. İade adresi olmadan işlem kabul edemezsiniz.",
       "showFull": "Tüm Adresi Göster",
       "hideFull": "Maskele",
@@ -1795,9 +2009,13 @@
       "reAuthNote": "Steam ile yeniden doğrulamanız istenecek — yeni bir ağdaki ilk adres için de geçerlidir."
     },
     "quickLinks": {
-      "title": "Hızlı Linkler",
-      "settings": "Hesap Ayarları",
-      "transactions": "İşlem Geçmişi"
+      "title": "Kısayollar",
+      "settings": "Hesap ayarları",
+      "transactions": "İşlemlerim",
+      "settingsHint": "Bildirim, dil, tema, takas bağlantısı",
+      "transactionsHint": "Süren ve geçmiş işlemler",
+      "support": "Destek",
+      "supportHint": "Soru ve sorun bildirimi"
     },
     "errors": {
       "forbidden": {
@@ -1811,6 +2029,11 @@
     }
   },
   "publicProfile": {
+    "protection": {
+      "title": "Ödemeniz bu kişiye değil, emanete gider",
+      "body": "Skinora'da alıcı ödemeyi satıcıya doğrudan göndermez. Ödeme, eşya alıcıya teslim edilip doğrulanana kadar emanette durur; teslim olmazsa satıcıya gönderilmez. Puan, yalnız Skinora'da tamamlanan işlemlerden hesaplanır; yeni kullanıcıda boştur.",
+      "link": "Nasıl çalışır?"
+    },
     "errors": {
       "notFound": {
         "title": "Kullanıcı bulunamadı",
@@ -1823,7 +2046,7 @@
     }
   },
   "settings": {
-    "pageTitle": "Hesap Ayarları",
+    "pageTitle": "Hesap ayarları",
     "errors": {
       "forbidden": {
         "title": "Erişim reddedildi",
@@ -1835,27 +2058,27 @@
       }
     },
     "notifications": {
-      "title": "Bildirim Tercihleri",
+      "title": "Bildirim tercihleri",
       "channels": {
         "platform": {
-          "label": "Platform İçi",
+          "label": "Platform içi",
           "description": "Bildirimler uygulama içinde gösterilir.",
           "locked": "Platform içi bildirimler kapatılamaz."
         },
         "email": {
           "label": "Email",
-          "description": "Bildirimleri email ile al.",
+          "description": "Bildirimleri email ile alın.",
           "noAddress": "Önce email adresinizi tanımlayın."
         },
         "telegram": {
           "label": "Telegram",
-          "description": "Bildirimleri Telegram üzerinden al.",
+          "description": "Bildirimleri Telegram üzerinden alın.",
           "connected": "Bağlı: {username}",
           "notConnected": "Bildirim almak için önce Telegram hesabınızı bağlayın."
         },
         "discord": {
           "label": "Discord",
-          "description": "Bildirimleri Discord üzerinden al.",
+          "description": "Bildirimleri Discord üzerinden alın.",
           "connected": "Bağlı: {username}",
           "notConnected": "Bildirim almak için önce Discord hesabınızı bağlayın."
         },
@@ -1895,14 +2118,14 @@
       }
     },
     "steamTradeUrl": {
-      "title": "Steam Takas Bağlantısı",
+      "title": "Steam takas bağlantısı",
       "description": "İşlem başlatabilmek için Steam takas bağlantınızı kaydedin. Kaydettiğinizde Steam Mobile Authenticator durumunuz da doğrulanır.",
       "statusActive": "Mobile Authenticator aktif",
       "statusInactive": "Mobile Authenticator doğrulanmadı",
       "label": "Takas bağlantısı",
       "whereToFind": "Bağlantıyı Steam gizlilik ayarlarınızın altındaki \"Üçüncü Taraf Siteler\" bölümünde bulabilirsiniz:",
-      "whereToFindLink": "Steam takas ayarlarını aç",
-      "save": "Kaydet ve doğrula",
+      "whereToFindLink": "Steam takas ayarlarını açın",
+      "save": "Kaydet ve Doğrula",
       "saving": "Doğrulanıyor…",
       "resultActive": "Takas bağlantınız kaydedildi ve Mobile Authenticator aktif olarak doğrulandı. Artık işlem başlatabilirsiniz.",
       "resultInactive": "Takas bağlantınız kaydedildi. Ancak Steam bu hesap için takas bekletmesi bildiriyor ve bunun iki sebebi olabilir: Mobile Authenticator kurulu değil, ya da kurulalı 7 gün olmamış. Steam ikisini de aynı şekilde raporladığı için hangisi olduğunu ayırt edemiyoruz. Kuruluysa, 7 günü dolduktan sonra bu formu tekrar kaydedin.",
@@ -1912,7 +2135,7 @@
       "resultError": "Takas bağlantısı kaydedilemedi. Lütfen tekrar deneyin."
     },
     "linkedAccounts": {
-      "title": "Bağlı Hesaplar",
+      "title": "Bağlı hesaplar",
       "connect": "Bağla",
       "connecting": "Bağlanıyor…",
       "disconnect": "Bağlantıyı Kaldır",
@@ -1925,22 +2148,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "Telegram'a Bağla",
+          "title": "Telegram bağlantısı",
           "steps": {
-            "openBot": "Aşağıdaki butonla Telegram bot'unu açın.",
-            "sendCode": "Bot'a aşağıdaki doğrulama kodunu mesaj olarak gönderin.",
-            "wait": "Birkaç saniye bekleyin.",
-            "check": "Tamamlandığında \"Kontrol Et\" tıklayın."
+            "openBot": "Aşağıdaki düğmeyle Skinora botunu Telegram'da açın.",
+            "check": "Buraya dönüp \"Kontrol Et\" düğmesine basın.",
+            "pressStart": "Botta \"Başlat\" (Start) düğmesine basın; doğrulama kodu kendiliğinden gider."
           },
           "verificationCode": "Doğrulama kodu",
           "copy": "Kopyala",
           "copied": "Kopyalandı",
           "expiresIn": "Kod {seconds} saniye geçerli.",
-          "openBot": "Telegram Bot'u Aç",
-          "stillNotConnected": "Henüz bağlantı görünmüyor. Kodu Telegram'a gönderdiğinizden emin olun, sonra tekrar deneyin.",
+          "openBot": "Telegram'da Botu Aç",
+          "stillNotConnected": "Henüz bağlantı görünmüyor. Botta \"Başlat\"a bastığınızdan ya da mesajı gönderdiğinizden emin olun, sonra yeniden deneyin.",
           "dismiss": "Kapat",
           "check": "Kontrol Et",
-          "checking": "Kontrol ediliyor…"
+          "checking": "Kontrol ediliyor…",
+          "lead": "İşlem bildirimleri Telegram'dan da gelsin.",
+          "manualLabel": "Bot açılmazsa bota bu mesajı gönderin:"
         }
       },
       "discord": {
@@ -1964,24 +2188,24 @@
       }
     },
     "language": {
-      "title": "Dil Tercihi",
+      "title": "Dil tercihi",
       "description": "Arayüz dilini seçin. Değişiklik anında uygulanır.",
       "error": "Dil tercihi kaydedilemedi. Lütfen tekrar deneyin."
     },
     "accountManagement": {
-      "title": "Hesap Yönetimi",
+      "title": "Hesap yönetimi",
       "description": "Hesabınızı geçici olarak deaktif edebilir veya kalıcı olarak silebilirsiniz.",
       "dismiss": "Vazgeç",
       "submitting": "İşleniyor…",
       "deactivate": {
         "button": "Hesabı Deaktif Et",
-        "modalTitle": "Hesabı Deaktif Et",
+        "modalTitle": "Hesabı deaktif et",
         "modalDescription": "Hesabınız deaktif edilecek. Tekrar giriş yaparak aktif edebilirsiniz.",
         "confirmButton": "Deaktif Et"
       },
       "delete": {
         "button": "Hesabı Sil",
-        "modalTitle": "Hesabı Sil",
+        "modalTitle": "Hesabı sil",
         "modalWarning": "Bu işlem geri alınamaz. Tüm kişisel verileriniz silinecek. İşlem geçmişiniz anonim olarak saklanacaktır.",
         "confirmLabel": "Onaylamak için \"{phrase}\" yazın.",
         "confirmButton": "Hesabı Sil"
@@ -1991,16 +2215,26 @@
         "invalidConfirmation": "Onay metni hatalı.",
         "generic": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
       }
+    },
+    "pageSubtitle": "Bildirimler, Steam bağlantısı, görünüm ve hesabınız.",
+    "sectionsNav": "Ayar bölümleri",
+    "sections": {
+      "notifications": "Bildirimler",
+      "steam": "Steam takası",
+      "linked": "Bağlı hesaplar",
+      "appearance": "Görünüm ve dil",
+      "account": "Hesap"
     }
   },
   "notificationsInbox": {
     "title": "Bildirimler",
     "markAllRead": {
-      "label": "Tüm Bildirimleri Okundu İşaretle",
+      "label": "Tümünü Okundu İşaretle",
       "pending": "İşaretleniyor…"
     },
     "row": {
-      "unreadAriaPrefix": "Okunmamış"
+      "unreadAriaPrefix": "Okunmamış",
+      "new": "Yeni"
     },
     "empty": {
       "title": "Bildiriminiz yok",
@@ -2015,6 +2249,16 @@
         "title": "Bildirimler yüklenemedi",
         "message": "Bildirimler yüklenemedi. Lütfen tekrar deneyin."
       }
+    },
+    "subtitle": "İşlemlerinizle ilgili her gelişme burada.",
+    "subtitleUnread": "{count, plural, one {# okunmamış bildirim} other {# okunmamış bildirim}}",
+    "category": {
+      "transactionUpdate": "İşlem",
+      "payment": "Ödeme",
+      "warning": "Uyarı",
+      "completion": "Tamamlandı",
+      "cancellation": "İptal",
+      "flag": "İnceleme"
     }
   },
   "adminUserDetail": {
@@ -2108,7 +2352,7 @@
       "type": {
         "PAYMENT": "Ödeme",
         "DELIVERY": "Teslimat",
-        "WRONG_ITEM": "Yanlış item"
+        "WRONG_ITEM": "Yanlış eşya"
       },
       "status": {
         "OPEN": "Açık",
@@ -2498,5 +2742,120 @@
       "sources": "Kaynak: MASAK Genel Tebliği (Sıra No: 29), Resmî Gazete 28.06.2025, sayı 32940, madde 4; Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik, madde 24/A."
     },
     "entityDetails": "Borsanız tüzel kişinin unvanını ve adresini de isterse: unvan {legalName}, adres {address}."
+  },
+  "meta": {
+    "defaultTitle": "Skinora — CS2 eşyalarını güvenle al ve sat",
+    "description": "CS2 eşyaları için emanetli alım satım: ödeme Skinora emanetinde durur, eşya teslim edilince satıcıya geçer.",
+    "titles": {
+      "dashboard": "Panel",
+      "transactions": "İşlemler",
+      "newTransaction": "Yeni işlem",
+      "transaction": "İşlem",
+      "notifications": "Bildirimler",
+      "profile": "Profil",
+      "settings": "Ayarlar",
+      "publicProfile": "Kullanıcı profili",
+      "invite": "İşlem daveti",
+      "login": "Giriş",
+      "terms": "Kullanıcı Sözleşmesi",
+      "privacy": "Gizlilik Politikası",
+      "support": "Destek"
+    }
+  },
+  "theme": {
+    "switchToLight": "Açık temaya geç",
+    "switchToDark": "Koyu temaya geç",
+    "label": "Tema",
+    "description": "Arayüzün görünümü. Tercihiniz bu tarayıcıda saklanır.",
+    "dark": "Koyu",
+    "light": "Açık"
+  },
+  "errorState": {
+    "generic": {
+      "title": "Bir şeyler ters gitti",
+      "message": "İstek tamamlanamadı. Yeniden deneyebilir ya da panele dönebilirsiniz."
+    },
+    "server": {
+      "title": "Sunucu şu an cevap veremiyor",
+      "message": "Sorun bizde. Paranız ve işlemleriniz etkilenmez; biraz sonra yeniden deneyin."
+    },
+    "offline": {
+      "title": "İnternet bağlantısı yok gibi",
+      "message": "Bağlantınızı kontrol edip yeniden deneyin. Açık işlemleriniz sunucuda işlemeye devam eder."
+    },
+    "unauthorized": {
+      "title": "Oturumunuz sona erdi",
+      "message": "Güvenliğiniz için yeniden giriş yapmanız gerekiyor. Giriş yaptıktan sonra bu sayfaya dönersiniz."
+    },
+    "rateLimited": {
+      "title": "Biraz yavaşlayalım",
+      "message": "Kısa sürede çok fazla istek yapıldı. Sayfa birkaç saniye içinde kendiliğinden yenilenecek."
+    },
+    "notFound": {
+      "title": "Aradığınız kayıt bulunamadı",
+      "message": "Bağlantı yanlış olabilir ya da kayıt kaldırılmış olabilir."
+    },
+    "forbidden": {
+      "title": "Bu sayfaya erişiminiz yok",
+      "message": "Bu kayıt başka bir hesaba ait. Kendi işlemlerinizi panelden görebilirsiniz."
+    },
+    "retryIn": "{seconds} sn sonra yeniden denenecek",
+    "actions": {
+      "signIn": "Giriş Yap",
+      "retry": "Yeniden Dene",
+      "dashboard": "Panele Dön",
+      "home": "Ana Sayfa",
+      "support": "Destek"
+    }
+  },
+  "notFoundPage": {
+    "metaTitle": "Sayfa bulunamadı",
+    "title": "Bu sayfa yok",
+    "message": "Bağlantı eski ya da hatalı olabilir. Aşağıdan devam edebilirsiniz.",
+    "toDashboard": "Panele Dön",
+    "toHome": "Ana Sayfaya Dön",
+    "toSupport": "Destek"
+  },
+  "statusRole": {
+    "seller": {
+      "CREATED": "Alıcı bekleniyor",
+      "ACCEPTED": "Onayınızı bekliyor",
+      "SELLER_CONFIRMED": "Alıcının ödemesi bekleniyor",
+      "PAYMENT_RECEIVED": "Eşyayı gönderin",
+      "ITEM_DELIVERED": "Teslim edildi · koruma süresi",
+      "COMPLETED": "Tamamlandı · ödendi",
+      "CANCELLED_TIMEOUT": "Süre doldu",
+      "CANCELLED_SELLER": "Siz iptal ettiniz",
+      "CANCELLED_BUYER": "Alıcı iptal etti",
+      "CANCELLED_ADMIN": "Skinora iptal etti",
+      "REFUNDED": "Alıcıya iade edildi",
+      "FLAGGED": "İnceleniyor",
+      "EMERGENCY_HOLD": "Donduruldu"
+    },
+    "buyer": {
+      "CREATED": "Kabulünüzü bekliyor",
+      "ACCEPTED": "Satıcı onayı bekleniyor",
+      "SELLER_CONFIRMED": "Ödemeniz bekleniyor",
+      "PAYMENT_RECEIVED": "Ödendi · satıcı gönderecek",
+      "ITEM_DELIVERED": "Eşya sizde",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED_TIMEOUT": "Süre doldu",
+      "CANCELLED_SELLER": "Satıcı iptal etti",
+      "CANCELLED_BUYER": "Siz iptal ettiniz",
+      "CANCELLED_ADMIN": "Skinora iptal etti",
+      "REFUNDED": "Size iade edildi",
+      "FLAGGED": "İnceleniyor",
+      "EMERGENCY_HOLD": "Donduruldu"
+    }
+  },
+  "supportCard": {
+    "title": "Ekibimize yazın",
+    "body": "Destek e-postayla yürür. Yazdığınız her mesaj bir kişi tarafından okunur.",
+    "includeId": "Bir işlemle ilgiliyse işlem numarasını (işlem sayfasının başında) ve varsa tx hash'ini ekleyin.",
+    "neverShare": "Steam şifrenizi, Mobile Authenticator kodunuzu ya da cüzdan anahtarınızı kimseyle paylaşmayın; Skinora bunları hiç istemez.",
+    "disputeTitle": "İşlemde sorun mu var?",
+    "disputeBody": "Açık bir işlemde itiraz ve iptal, işlem sayfasından yapılır; süreler orada işler.",
+    "toDashboard": "İşlemlerime Git",
+    "signIn": "Giriş Yap"
   }
 }

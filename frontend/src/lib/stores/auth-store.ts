@@ -20,6 +20,9 @@ function persistAccessToken(token: string | null): void {
 
 interface AuthState {
   isAuthenticated: boolean;
+  /** AuthInitializer localStorage'ı okuduktan sonra true (T172i: SSR/ilk boyamada "giriş yap" kartı yanıp sönmesin). */
+  isAuthReady: boolean;
+  markAuthReady: () => void;
   accessToken: string | null;
   isAdmin: boolean;
   isSuspended: boolean;
@@ -37,6 +40,8 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
+  isAuthReady: false,
+  markAuthReady: () => set({ isAuthReady: true }),
   accessToken: null,
   isAdmin: false,
   isSuspended: false,
@@ -44,7 +49,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   avatarUrl: null,
   setAccessToken: (token) => {
     persistAccessToken(token);
-    set({ accessToken: token, isAuthenticated: !!token });
+    set({ accessToken: token, isAuthenticated: !!token, isAuthReady: true });
   },
   setProfile: (profile) => set((state) => ({ ...state, ...profile })),
   logout: () => {

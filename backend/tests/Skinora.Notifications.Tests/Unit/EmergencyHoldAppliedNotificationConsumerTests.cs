@@ -1,6 +1,10 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Notifications.Application.EventHandlers;
 using Skinora.Notifications.Application.Notifications;
+using Skinora.Notifications.Application.Templates;
+using Skinora.Notifications.Resources;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Outbox;
@@ -45,8 +49,57 @@ public class EmergencyHoldAppliedNotificationConsumerTests
             Assert.Equal(NotificationType.EMERGENCY_HOLD_APPLIED, r.Type);
             Assert.Equal(domainEvent.TransactionId, r.TransactionId);
             Assert.Equal("AK-47 | Vulcan", r.Parameters["ItemName"]);
-            Assert.Equal("Sanctions screening", r.Parameters["Reason"]);
+            // T172i doğrulama tur 2 S4-1 — 03 §8.8: the admin's reason is not
+            // told to the parties, so it is not even handed to the renderer.
+            Assert.False(r.Parameters.ContainsKey("Reason"));
+            Assert.DoesNotContain("Sanctions screening", r.Parameters.Values);
         });
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("tr")]
+    [InlineData("es")]
+    [InlineData("zh")]
+    public async Task Rendered_Body_Names_The_Item_But_Not_The_Reason(string locale)
+    {
+        // T172i doğrulama tur 2 S4-1 — the body each party reads (inbox
+        // `detail`, email, Telegram all carry this stored body) names the item
+        // and stops there: no reason, no unfilled placeholder, no ".." left
+        // over from the removed ": {Reason}." tail.
+        const string reason = "Supheli hareket incelemesi.";
+        var dispatcher = new RecordingDispatcher();
+        var sut = new EmergencyHoldAppliedNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(),
+            NullLogger<EmergencyHoldAppliedNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new EmergencyHoldAppliedEvent(
+                EventId: Guid.NewGuid(),
+                TransactionId: Guid.NewGuid(),
+                SellerId: Guid.NewGuid(),
+                BuyerId: null,
+                ItemName: "AK-47 | Vulcan",
+                Reason: reason,
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        var request = Assert.Single(dispatcher.Requests);
+        var services = new ServiceCollection();
+        services.AddLocalization();
+        services.AddLogging();
+        using var provider = services.BuildServiceProvider();
+        var resolver = new ResxNotificationTemplateResolver(
+            provider.GetRequiredService<IStringLocalizer<NotificationTemplates>>(),
+            NullLogger<ResxNotificationTemplateResolver>.Instance);
+
+        var rendered = resolver.Resolve(request.Type, locale, request.Parameters);
+
+        Assert.Contains("AK-47 | Vulcan", rendered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Supheli", rendered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("{", rendered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("..", rendered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Supheli", rendered.Title, StringComparison.Ordinal);
     }
 
     [Fact]

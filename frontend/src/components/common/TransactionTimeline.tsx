@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { TransactionStatus } from "@/types/enums";
+import { Check, Pause, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 export interface TransactionTimelineProps {
@@ -58,14 +59,27 @@ function indexForStatus(status: TransactionStatus): number {
   return index === -1 ? 0 : index;
 }
 
-export function TransactionTimeline({
+/**
+ * T172i — adım hâli bir öznitelikte (`data-state`), görünüş ondan türer;
+ * testler sınıf adına değil buna bakar.
+ */
+export type TimelineStepState = "done" | "current" | "failed" | "held" | "pending";
+
+/**
+ * Adım hâllerini hesaplar. T172i Orta 20: iptal/iade işaretini akışın
+ * ULAŞTIĞI adımın değil, GERÇEKLEŞMEYEN bir sonraki adımın üstüne koyar
+ * (teslim zaman aşımında X "Ödeme alındı"da değil "Teslim edildi"de);
+ * ulaşılan adım tamamlanmış görünür.
+ */
+export function timelineStates({
   status,
   cancelled,
   flagged,
   stoppedAtStatus,
-  className,
-}: TransactionTimelineProps) {
-  const t = useTranslations("timeline");
+}: Pick<
+  TransactionTimelineProps,
+  "status" | "cancelled" | "flagged" | "stoppedAtStatus"
+>): TimelineStepState[] {
   const isCancelled =
     cancelled ||
     status === TransactionStatus.CANCELLED_TIMEOUT ||
@@ -74,114 +88,94 @@ export function TransactionTimeline({
     status === TransactionStatus.CANCELLED_ADMIN ||
     status === TransactionStatus.REFUNDED;
   const isFlagged = flagged || status === TransactionStatus.FLAGGED;
-  const activeIndex = indexForStatus(status);
-  // For an off-timeline terminal state `activeIndex` is -1 by definition, so the
-  // marker needs a position from somewhere else: the step the flow stopped at.
-  // `stoppedAtStatus` can itself be off-timeline (FLAGGED → CANCELLED_ADMIN
-  // reports FLAGGED as the previous status), which lands back on -1 and the
-  // clamp restores the old step-1 fallback.
-  const stoppedIndex = stoppedAtStatus ? indexForStatus(stoppedAtStatus) : -1;
-  const effectiveIndex =
-    isCancelled || isFlagged
-      ? Math.max(0, stoppedIndex >= 0 ? stoppedIndex : activeIndex)
-      : activeIndex;
-  // 04 §C05 — COMPLETED is the last step AND a finished one. Without this flag
-  // `completed = idx < effectiveIndex` never covers the final step, so the
-  // terminal state rendered as the blue pulsing "active" step instead of a
-  // green check.
   const isFinished = !isCancelled && !isFlagged && status === TransactionStatus.COMPLETED;
+  const last = TIMELINE_STEPS.length - 1;
+
+  if (isFinished) return TIMELINE_STEPS.map(() => "done");
+
+  if (isCancelled) {
+    // stoppedAtStatus off-timeline (FLAGGED → CANCELLED_ADMIN) ya da yok: eski
+    // davranış, X 1. adımda.
+    const reached = stoppedAtStatus ? indexForStatus(stoppedAtStatus) : -1;
+    const failedAt = reached >= 0 ? Math.min(reached + 1, last) : 0;
+    return TIMELINE_STEPS.map((_, i) =>
+      i < failedAt ? "done" : i === failedAt ? "failed" : "pending",
+    );
+  }
+
+  const current = isFlagged
+    ? Math.max(0, stoppedAtStatus ? indexForStatus(stoppedAtStatus) : indexForStatus(status))
+    : Math.max(0, indexForStatus(status));
+  return TIMELINE_STEPS.map((_, i) =>
+    i < current ? "done" : i === current ? (isFlagged ? "held" : "current") : "pending",
+  );
+}
+
+const MARKER: Record<TimelineStepState, string> = {
+  done: "bg-success text-white",
+  current: "bg-accent text-accent-fg ring-4 ring-accent/20",
+  failed: "bg-danger text-white",
+  held: "bg-warning text-black",
+  pending: "border border-line-strong bg-surface text-fg-subtle",
+};
+
+export function TransactionTimeline({
+  status,
+  cancelled,
+  flagged,
+  stoppedAtStatus,
+  className,
+}: TransactionTimelineProps) {
+  const t = useTranslations("timeline");
+  const states = timelineStates({ status, cancelled, flagged, stoppedAtStatus });
 
   return (
     <ol
-      className={cn("flex flex-col gap-2 md:flex-row md:items-center md:gap-0", className)}
+      className={cn("grid grid-cols-1 gap-0 md:grid-cols-6 md:gap-0", className)}
       aria-label={t("ariaLabel")}
     >
       {TIMELINE_STEPS.map((step, idx) => {
-        const completed = isFinished || idx < effectiveIndex;
-        const active = !isFinished && idx === effectiveIndex;
-        const pending = !isFinished && idx > effectiveIndex;
+        const state = states[idx];
+        const next = states[idx + 1];
+        const isLast = idx === TIMELINE_STEPS.length - 1;
+        const lineDone = state === "done" && next !== undefined && next !== "pending";
         return (
           <li
             key={step}
-            className="flex items-center gap-2 md:flex-1 md:flex-col md:items-stretch md:gap-1"
+            data-state={state}
+            className="relative flex items-center gap-3 pb-2 last:pb-0 md:flex-col md:gap-2 md:pb-0 md:text-center"
           >
-            <div className="flex items-center md:flex-row md:items-center">
+            {!isLast && (
               <span
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ring-2 ring-white",
-                  completed && "bg-green-500 text-white",
-                  active && !isCancelled && !isFlagged && "bg-blue-500 text-white animate-pulse",
-                  active && isCancelled && "bg-red-500 text-white",
-                  active && isFlagged && "bg-orange-500 text-white",
-                  pending && "bg-gray-200 text-gray-500",
-                )}
-                aria-current={active ? "step" : undefined}
-              >
-                {completed && (
-                  <svg
-                    className="h-4 w-4"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.5-3.5a1 1 0 011.42-1.42L8.5 12.08l6.79-6.79a1 1 0 011.42 0z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                )}
-                {active && isCancelled && (
-                  <svg
-                    className="h-4 w-4"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                )}
-                {active && isFlagged && (
-                  <svg
-                    className="h-4 w-4"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M5 4a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1zm10 0a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                )}
-                {active && !isCancelled && !isFlagged && <span>{idx + 1}</span>}
-                {pending && <span>{idx + 1}</span>}
-              </span>
-              {idx < TIMELINE_STEPS.length - 1 && (
-                <span
-                  className={cn(
-                    "ml-2 h-px flex-1 md:ml-0 md:mt-0 md:hidden",
-                    completed ? "bg-green-500" : "bg-gray-200",
-                  )}
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            <span className="text-xs text-gray-600 md:text-center">{t(`step.${step}`)}</span>
-            {idx < TIMELINE_STEPS.length - 1 && (
-              <span
-                className={cn(
-                  "hidden h-px flex-1 md:block",
-                  completed ? "bg-green-500" : "bg-gray-200",
-                )}
                 aria-hidden="true"
+                className={cn(
+                  "absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-px md:left-[calc(50%+18px)] md:top-[13px] md:h-px md:w-[calc(100%-36px)]",
+                  lineDone ? "bg-success" : "bg-line-strong",
+                )}
               />
             )}
+            <span
+              data-step-marker
+              className={cn(
+                "relative z-10 flex h-7 w-7 flex-none items-center justify-center rounded-full text-xs font-semibold",
+                MARKER[state],
+              )}
+              aria-current={state === "current" || state === "held" ? "step" : undefined}
+            >
+              {state === "done" && <Check className="h-4 w-4" aria-hidden="true" />}
+              {state === "failed" && <X className="h-4 w-4" aria-hidden="true" />}
+              {state === "held" && <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
+              {(state === "current" || state === "pending") && <span>{idx + 1}</span>}
+            </span>
+            <span
+              className={cn(
+                "text-sm md:text-xs md:leading-tight",
+                state === "pending" ? "text-fg-subtle" : "font-medium text-fg",
+                state === "failed" && "text-danger-text",
+              )}
+            >
+              {t(`step.${step}`)}
+            </span>
           </li>
         );
       })}

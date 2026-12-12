@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils/cn";
 
@@ -10,7 +11,7 @@ export interface PaginationProps {
   className?: string;
 }
 
-function buildPageList(current: number, total: number): (number | "...")[] {
+export function buildPageList(current: number, total: number): (number | "...")[] {
   if (total <= 7) {
     return Array.from({ length: total }, (_, i) => i + 1);
   }
@@ -24,13 +25,19 @@ function buildPageList(current: number, total: number): (number | "...")[] {
   return pages;
 }
 
+const baseButton =
+  "inline-flex h-9 min-w-9 items-center justify-center rounded-control border px-2 text-sm num transition-colors " +
+  "focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+
 export function Pagination({ currentPage, totalPages, onPageChange, className }: PaginationProps) {
   const t = useTranslations("pagination");
-  if (totalPages <= 1) return null;
+  // Geçersiz sayfa sayısı (undefined/NaN) gelirse hiç çizme — eski boş düğme hatası.
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return null;
+  const total = Math.floor(totalPages);
 
-  const pages = buildPageList(currentPage, totalPages);
+  const pages = buildPageList(currentPage, total);
   const canPrev = currentPage > 1;
-  const canNext = currentPage < totalPages;
+  const canNext = currentPage < total;
 
   return (
     <nav aria-label={t("ariaLabel")} className={cn("flex items-center gap-1", className)}>
@@ -38,14 +45,14 @@ export function Pagination({ currentPage, totalPages, onPageChange, className }:
         type="button"
         onClick={() => canPrev && onPageChange(currentPage - 1)}
         disabled={!canPrev}
-        className="rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+        className={cn(baseButton, "border-line text-fg-muted hover:bg-surface-2 hover:text-fg")}
         aria-label={t("previous")}
       >
-        «
+        <ChevronLeft className="size-4" aria-hidden />
       </button>
       {pages.map((p, i) =>
         p === "..." ? (
-          <span key={`gap-${i}`} className="px-2 text-sm text-gray-400">
+          <span key={`gap-${i}`} className="px-1.5 text-sm text-fg-subtle" aria-hidden>
             …
           </span>
         ) : (
@@ -55,10 +62,10 @@ export function Pagination({ currentPage, totalPages, onPageChange, className }:
             onClick={() => onPageChange(p)}
             aria-current={p === currentPage ? "page" : undefined}
             className={cn(
-              "min-w-[2rem] rounded-md border px-2 py-1 text-sm",
+              baseButton,
               p === currentPage
-                ? "border-blue-500 bg-blue-50 font-semibold text-blue-700"
-                : "border-gray-300 text-gray-700 hover:bg-gray-50",
+                ? "border-accent bg-accent-soft font-semibold text-accent-text"
+                : "border-line text-fg-muted hover:bg-surface-2 hover:text-fg",
             )}
           >
             {p}
@@ -69,10 +76,10 @@ export function Pagination({ currentPage, totalPages, onPageChange, className }:
         type="button"
         onClick={() => canNext && onPageChange(currentPage + 1)}
         disabled={!canNext}
-        className="rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+        className={cn(baseButton, "border-line text-fg-muted hover:bg-surface-2 hover:text-fg")}
         aria-label={t("next")}
       >
-        »
+        <ChevronRight className="size-4" aria-hidden />
       </button>
     </nav>
   );

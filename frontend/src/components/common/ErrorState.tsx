@@ -1,51 +1,168 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  CircleAlert,
+  Clock,
+  FileQuestion,
+  LockKeyhole,
+  ServerCrash,
+  ShieldX,
+  WifiOff,
+} from "lucide-react";
+import { ApiError } from "@/lib/api/client";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import { buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
+
+/**
+ * T172i kriter 2 — hata hâli. Her zaman bir dönüş yolu var (panel ya da ana
+ * sayfa + destek); 500 / çevrimdışı / 401 / 429 / bulunamadı / erişim yok ayrı
+ * metin (tur Orta 4 ve 5). 429'da `Retry-After` kadar sayıp kendiliğinden
+ * yeniden dener.
+ */
+export type ErrorKind =
+  | "generic"
+  | "server"
+  | "offline"
+  | "unauthorized"
+  | "rateLimited"
+  | "notFound"
+  | "forbidden";
+
+export function errorKindOf(error: unknown): ErrorKind {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "unauthorized";
+    if (error.status === 403) return "forbidden";
+    if (error.status === 404) return "notFound";
+    if (error.status === 429) return "rateLimited";
+    if (error.status >= 500) return "server";
+    return "generic";
+  }
+  if (error instanceof TypeError) return "offline";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+  return "server";
+}
+
+const ICON: Record<ErrorKind, ReactNode> = {
+  generic: <CircleAlert className="h-6 w-6" />,
+  server: <ServerCrash className="h-6 w-6" />,
+  offline: <WifiOff className="h-6 w-6" />,
+  unauthorized: <LockKeyhole className="h-6 w-6" />,
+  rateLimited: <Clock className="h-6 w-6" />,
+  notFound: <FileQuestion className="h-6 w-6" />,
+  forbidden: <ShieldX className="h-6 w-6" />,
+};
 
 export interface ErrorStateProps {
   title?: string;
   message?: string;
+  /** Başlık/mesaj verilmezse türe göre metin seçilir. */
+  kind?: ErrorKind;
+  /** Hata nesnesi verilirse tür ve 429 bekleme süresi buradan çıkarılır. */
+  error?: unknown;
   onRetry?: () => void;
+  /** Panel/ana sayfa ve destek bağlantılarını gizler (sayfa zaten bir çıkış veriyorsa). */
+  hideNavigation?: boolean;
   className?: string;
 }
 
-export function ErrorState({ title, message, onRetry, className }: ErrorStateProps) {
-  const t = useTranslations("common");
+export function ErrorState({
+  title,
+  message,
+  kind,
+  error,
+  onRetry,
+  hideNavigation = false,
+  className,
+}: ErrorStateProps) {
+  const t = useTranslations("errorState");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+  const pathname = usePathname();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const resolved: ErrorKind = kind ?? (error !== undefined ? errorKindOf(error) : "generic");
+  const retryAfter =
+    error instanceof ApiError && error.status === 429 ? (error.retryAfterSeconds ?? 10) : null;
+  const [remaining, setRemaining] = useState<number | null>(retryAfter);
+
+  useEffect(() => {
+    if (remaining === null || !onRetry) return;
+    if (remaining <= 0) {
+      onRetry();
+      return;
+    }
+    const id = window.setTimeout(() => setRemaining((r) => (r === null ? r : r - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [remaining, onRetry]);
+
+  const tone =
+    resolved === "rateLimited" || resolved === "offline"
+      ? "text-warning-text bg-warning-soft"
+      : resolved === "notFound" || resolved === "unauthorized"
+        ? "text-accent-text bg-accent-soft"
+        : "text-danger-text bg-danger-soft";
+
+  // usePathname SSR ve istemcide aynı değeri verir (window okumak hidrasyon uyuşmazlığı yapıyordu).
+  const loginHref = `/${locale}/auth/login?returnUrl=${encodeURIComponent(pathname ?? `/${locale}`)}`;
+
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 px-6 py-12 text-center",
+        "surface-card mx-auto flex w-full max-w-lg flex-col items-center px-6 py-10 text-center",
         className,
       )}
       role="alert"
+      data-error-kind={resolved}
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-12 w-12 text-red-500"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={1.5}
+      <span
+        className={cn("inline-flex h-12 w-12 items-center justify-center rounded-full", tone)}
         aria-hidden="true"
       >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
-        />
-      </svg>
-      <h3 className="mt-4 text-sm font-semibold text-red-900">{title ?? t("error")}</h3>
-      {message && <p className="mt-1 max-w-md text-sm text-red-700">{message}</p>}
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-6 inline-flex items-center rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700"
-        >
-          {t("retry")}
-        </button>
+        {ICON[resolved]}
+      </span>
+      <h3 className="mt-4 text-base font-semibold text-fg">{title ?? t(`${resolved}.title`)}</h3>
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-fg-muted">
+        {message ?? t(`${resolved}.message`)}
+      </p>
+      {remaining !== null && onRetry && remaining > 0 && (
+        <p className="num mt-2 text-sm text-warning-text" aria-live="polite">
+          {t("retryIn", { seconds: remaining })}
+        </p>
       )}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        {resolved === "unauthorized" ? (
+          <a href={loginHref} className={buttonClasses({ variant: "primary" })}>
+            {t("actions.signIn")}
+          </a>
+        ) : (
+          onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className={buttonClasses({ variant: "primary" })}
+            >
+              {tCommon("retry")}
+            </button>
+          )
+        )}
+        {!hideNavigation && (
+          <>
+            <Link
+              href={isAuthenticated ? `/${locale}/dashboard` : `/${locale}`}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              {isAuthenticated ? t("actions.dashboard") : t("actions.home")}
+            </Link>
+            <Link href={`/${locale}/support`} className={buttonClasses({ variant: "ghost" })}>
+              {t("actions.support")}
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   );
 }

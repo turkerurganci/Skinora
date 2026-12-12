@@ -1,12 +1,15 @@
 "use client";
 
+import { pageCountOf } from "@/types/api";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Bell } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useNotificationList } from "@/lib/hooks/useNotificationList";
-import { EmptyState, ErrorState, Pagination, Skeleton } from "@/components/common";
+import { useUnreadCount } from "@/lib/hooks/useUnreadCount";
+import { EmptyState, ErrorState, Pagination, Skeleton, SignInRequired } from "@/components/common";
 import { MarkAllReadButton, NotificationList } from "@/components/notifications";
 
 const PAGE_SIZE = 20;
@@ -47,6 +50,8 @@ export default function NotificationsPage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentPage = parsePage(searchParams.get("page"));
   const list = useNotificationList({ page: currentPage, pageSize: PAGE_SIZE }, isAuthenticated);
+  // Zil rozetiyle aynı sayı: yalnız bu sayfadaki değil, bütün okunmamış bildirimler.
+  const unreadTotal = useUnreadCount(isAuthenticated);
 
   function handlePageChange(nextPage: number) {
     const params = new URLSearchParams(searchParams.toString());
@@ -60,18 +65,14 @@ export default function NotificationsPage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
-      </div>
-    );
+    return <SignInRequired />;
   }
 
   // Skeleton (C14): initial load only — `keepPreviousData` keeps the rows
   // visible across page changes, so subsequent fetches don't flash.
   if (list.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
         <div className="flex items-center justify-between">
           <Skeleton className="h-7 w-40" />
           <Skeleton className="h-5 w-32" />
@@ -88,7 +89,7 @@ export default function NotificationsPage() {
   if (list.error instanceof ApiError && list.error.status === 401) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState title={t("errors.forbidden.title")} message={t("errors.forbidden.message")} />
+        <SignInRequired className="w-full" />
       </div>
     );
   }
@@ -96,28 +97,34 @@ export default function NotificationsPage() {
   if (list.isError || !list.data) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <ErrorState
-          title={t("errors.generic.title")}
-          message={t("errors.generic.message")}
-          onRetry={() => list.refetch()}
-        />
+        <ErrorState error={list.error ?? undefined} onRetry={() => list.refetch()} />
       </div>
     );
   }
 
-  const { items, totalCount, totalPages } = list.data;
-  const hasUnread = items.some((item) => !item.isRead);
+  const { items, totalCount } = list.data;
+  const totalPages = pageCountOf(list.data);
+  const unreadOnPage = items.filter((item) => !item.isRead).length;
+  const unreadCount = Math.max(unreadTotal.data?.unreadCount ?? 0, unreadOnPage);
+  const hasUnread = unreadCount > 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-gray-900">{t("title")}</h1>
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
+            {t("title")}
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            {hasUnread ? t("subtitleUnread", { count: unreadCount }) : t("subtitle")}
+          </p>
+        </div>
         <MarkAllReadButton enabled={hasUnread} />
       </div>
 
       {totalCount === 0 ? (
         <EmptyState
-          icon={<span className="text-4xl">🔔</span>}
+          icon={<Bell className="h-8 w-8" aria-hidden="true" />}
           title={t("empty.title")}
           description={t("empty.description")}
         />

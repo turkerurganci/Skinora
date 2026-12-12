@@ -3,6 +3,7 @@ using Skinora.Notifications.Application.Notifications;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Outbox;
+using Skinora.Shared.Persistence;
 
 namespace Skinora.Notifications.Application.EventHandlers;
 
@@ -32,25 +33,36 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// (02 §4.6) and quoting a pre-deduction figure here would misstate what
 /// arrives.
 /// </para>
+/// <para>
+/// T172i (doğrulama tur 2 S4-2) — the body names the item, not the raw
+/// transaction GUID (<see cref="TransactionItemNameLookup"/>).
+/// </para>
 /// </remarks>
 public sealed class PaymentRefundedNotificationConsumer
     : NotificationConsumerBase<PaymentRefundToBuyerRequestedEvent>
 {
+    private readonly AppDbContext _dbContext;
+
     public PaymentRefundedNotificationConsumer(
         INotificationDispatcher dispatcher,
         IProcessedEventStore processedEventStore,
+        AppDbContext dbContext,
         ILogger<PaymentRefundedNotificationConsumer> logger)
         : base(dispatcher, processedEventStore, logger)
     {
+        _dbContext = dbContext;
     }
 
     protected override string ConsumerName => "notifications.payment-refunded";
 
-    protected override Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
+    protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
         PaymentRefundToBuyerRequestedEvent domainEvent,
         CancellationToken cancellationToken)
     {
-        IReadOnlyCollection<NotificationRequest> requests =
+        var itemName = await TransactionItemNameLookup.ResolveAsync(
+            _dbContext, domainEvent.TransactionId, cancellationToken);
+
+        return
         [
             new NotificationRequest
             {
@@ -60,11 +72,10 @@ public sealed class PaymentRefundedNotificationConsumer
                 Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["RefundAddress"] = domainEvent.BuyerRefundAddress,
+                    ["ItemName"] = itemName,
                     ["TransactionId"] = domainEvent.TransactionId.ToString("D"),
                 },
             },
         ];
-
-        return Task.FromResult(requests);
     }
 }

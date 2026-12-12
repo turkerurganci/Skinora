@@ -24,6 +24,7 @@ public class BuyerPaymentAmountNotificationConsumerTests
         var dispatcher = new RecordingNotificationDispatcher();
         var sut = new BuyerPaymentInsufficientNotificationConsumer(
             dispatcher, new InMemoryProcessedEventStore(),
+            new FixedTransactionItemNameSource(),
             NullLogger<BuyerPaymentInsufficientNotificationConsumer>.Instance);
 
         await sut.Handle(
@@ -52,6 +53,7 @@ public class BuyerPaymentAmountNotificationConsumerTests
         var dispatcher = new RecordingNotificationDispatcher();
         var sut = new BuyerPaymentExcessRefundedNotificationConsumer(
             dispatcher, new InMemoryProcessedEventStore(),
+            new FixedTransactionItemNameSource(),
             NullLogger<BuyerPaymentExcessRefundedNotificationConsumer>.Instance);
 
         await sut.Handle(

@@ -43,6 +43,15 @@ public static class TransactionErrorCodes
     public const string TimeoutOutOfRange = "TIMEOUT_OUT_OF_RANGE";
     public const string OpenLinkDisabled = "OPEN_LINK_DISABLED";
     public const string BuyerSteamIdNotFound = "BUYER_STEAM_ID_NOT_FOUND";
+
+    /// <summary>
+    /// T172i K1 — 422 on create: the STEAM_ID-targeted buyer is the seller
+    /// themselves. A self-trade would let one account inflate its completed
+    /// count and move money through escrow with itself (wash trading / AML).
+    /// The accept path answers the same pair with <see cref="NotAParty"/>
+    /// (07 §7.6), the code it already used for the OPEN_LINK case.
+    /// </summary>
+    public const string SelfTradeNotAllowed = "SELF_TRADE_NOT_ALLOWED";
     public const string AccountFlagged = "ACCOUNT_FLAGGED";
     // T105a — suspended account cannot take fund/asset-flow action.
     public const string AccountSuspended = "ACCOUNT_SUSPENDED";

@@ -684,6 +684,105 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             body.GetProperty("error").GetProperty("code").GetString());
     }
 
+    [Fact]
+    public async Task First_Payout_Address_Saved_Through_The_Profile_Does_Not_Block_Listing()
+    {
+        // T172i Orta 16 — measured end to end: a new seller saves their very
+        // first payout address through U3 and lists straight away. 02 §12.3
+        // puts the cooldown after an address CHANGE; a first-ever address is
+        // not one. Before T172i the first save stamped ChangedAt = now and the
+        // seller met 422 PAYOUT_ADDRESS_COOLDOWN_ACTIVE for 24 hours.
+        var user = await _factory.CreateUserAsync(u => u.MobileAuthenticatorVerified = true);
+        _factory.SeedInventoryItem(user.SteamId, "27348562891", "AK-47 | Redline");
+        await _factory.ConfigureSettingAsync("max_concurrent_transactions", "5");
+        await _factory.ConfigureSettingAsync("wallet.payout_address_cooldown_hours", "24");
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        var save = await client.PutAsJsonAsync("/api/v1/users/me/wallet/seller", new { walletAddress = ValidWallet });
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+
+        var response = await client.PostAsJsonAsync("/api/v1/transactions", CreateRequestBody());
+
+        Assert.True(response.StatusCode == HttpStatusCode.Created,
+            $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+    }
+
+    [Fact]
+    public async Task Create_Targeting_The_Sellers_Own_Steam_Id_Returns_422_SELF_TRADE_NOT_ALLOWED()
+    {
+        // T172i K1 over the wire — the create half of the self-trade hole.
+        // The fixture's generated Steam IDs are 19 digits (prefix + suffix),
+        // which the create endpoint refuses as a format error before the
+        // self-trade gate; this seller gets a real 17-digit SteamID64.
+        var user = await _factory.CreateUserAsync(u =>
+        {
+            u.SteamId = "76561198777990172";
+            u.MobileAuthenticatorVerified = true;
+            u.WalletAddresses.Add(UserWalletAddress.For(BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidWallet));
+        });
+        _factory.SeedInventoryItem(user.SteamId, "27348562891", "AK-47 | Redline");
+        await _factory.ConfigureSettingAsync("max_concurrent_transactions", "5");
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        var response = await client.PostAsJsonAsync("/api/v1/transactions", new
+        {
+            itemAssetId = "27348562891",
+            stablecoin = "USDT",
+            price = "100.00",
+            paymentTimeoutHours = 24,
+            buyerIdentificationMethod = "STEAM_ID",
+            buyerSteamId = user.SteamId,
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        Assert.Equal("SELF_TRADE_NOT_ALLOWED",
+            body.GetProperty("error").GetProperty("code").GetString());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().Any(t => t.SellerId == user.Id));
+    }
+
+    [Theory]
+    // T172i S3-1 — the seller's own ID with non-ASCII decimal digits: full
+    // width (U+FF10–FF19) and Arabic-Indic (U+0660–0669). Validation round 1
+    // measured 201 for both.
+    [InlineData("76561198777990173", "76561１９８７７７９９０１７３")]
+    [InlineData("76561198777990174", "76561١٩٨٧٧٧٩٩٠١٧٤")]
+    public async Task Create_With_A_Steam_Id_In_Non_Ascii_Digits_Returns_400_And_Writes_Nothing(
+        string sellerSteamId, string buyerSteamId)
+    {
+        var user = await _factory.CreateUserAsync(u =>
+        {
+            u.SteamId = sellerSteamId;
+            u.MobileAuthenticatorVerified = true;
+            u.WalletAddresses.Add(UserWalletAddress.For(BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidWallet));
+        });
+        _factory.SeedInventoryItem(user.SteamId, "27348562891", "AK-47 | Redline");
+        await _factory.ConfigureSettingAsync("max_concurrent_transactions", "5");
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+        var response = await client.PostAsJsonAsync("/api/v1/transactions", new
+        {
+            itemAssetId = "27348562891",
+            stablecoin = "USDT",
+            price = "100.00",
+            paymentTimeoutHours = 24,
+            buyerIdentificationMethod = "STEAM_ID",
+            buyerSteamId,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest,
+            $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().Any(t => t.SellerId == user.Id));
+    }
+
     private static object CreateRequestBody() => new
     {
         itemAssetId = "27348562891",
@@ -852,6 +951,33 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         Assert.Equal("STEAM_ID_MISMATCH",
             body.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Accept_By_The_Seller_Of_A_Listing_Targeting_Their_Own_Steam_Id_Returns_403_NOT_A_PARTY()
+    {
+        // T172i K1 over the wire — the UI tour reproduced exactly this: a
+        // STEAM_ID listing aimed at the seller, accepted by the seller (200).
+        var seller = await _factory.CreateUserAsync();
+        var transactionId = await _factory.SeedTransactionAsync(
+            seller.Id, targetBuyerSteamId: seller.SteamId);
+
+        var client = BuildAuthenticatedClient(seller.Id, seller.SteamId);
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/transactions/{transactionId:D}/accept",
+            new { refundWalletAddress = ValidWallet, steamTradeUrl = TradeUrlFor(seller.SteamId) });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        Assert.Equal("NOT_A_PARTY",
+            body.GetProperty("error").GetProperty("code").GetString());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = db.Set<Skinora.Transactions.Domain.Entities.Transaction>()
+            .AsNoTracking().Single(t => t.Id == transactionId);
+        Assert.Null(persisted.BuyerId);
+        Assert.Equal(TransactionStatus.CREATED, persisted.Status);
     }
 
     [Fact]
@@ -2240,7 +2366,10 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
                 TosAcceptedVersion = "1.0",
                 TosAcceptedAt = DateTime.UtcNow,
                 AgeConfirmedAt = DateTime.UtcNow,
-                SteamId = $"{SteamId}{suffix:D2}",
+                // T172i — 19 digits for every suffix up to 999999: the old
+                // `{SteamId}{suffix:D2}` grew to 20 digits at the 100th user of
+                // the class and overflowed `ulong` in TradeUrlFor.
+                SteamId = $"{SteamId[..^4]}{suffix:D6}",
                 SteamDisplayName = "Tester",
                 PreferredLanguage = "en",
                 CreatedAt = DateTime.UtcNow.AddDays(-200),

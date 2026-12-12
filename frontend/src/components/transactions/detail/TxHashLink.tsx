@@ -33,7 +33,7 @@ export function TxHashLink({ txHash, network, lead = 8, tail = 6 }: TxHashLinkPr
         target="_blank"
         rel="noopener noreferrer"
         title={t("viewOnExplorer", { explorer: networkMeta(effective).explorerName })}
-        className="text-blue-600 hover:text-blue-700 hover:underline"
+        className="text-accent-text hover:text-accent-text hover:underline"
       >
         {maskAddress(txHash, lead, tail)}
       </a>

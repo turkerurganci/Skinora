@@ -191,7 +191,7 @@ describe("NewTransactionForm — network choice (T156)", () => {
     expect(screen.getByTestId("summary-networks")).toHaveTextContent(
       "USDT · TRON (TRC-20)USDT · Ethereum (ERC-20)",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Start transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Transaction" }));
     await waitFor(() =>
       expect(createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -235,7 +235,7 @@ describe("NewTransactionForm — no TRON below its own minimum (T169)", () => {
     ];
     searchParamsState.value = "step=4";
     renderForm([BlockchainNetwork.TRON, BlockchainNetwork.ETHEREUM], en, "en", MINS);
-    fireEvent.click(screen.getByRole("button", { name: "Start transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Transaction" }));
     await waitFor(() =>
       expect(createTransaction).toHaveBeenCalledWith(
         expect.objectContaining({ acceptedNetworks: [BlockchainNetwork.ETHEREUM] }),

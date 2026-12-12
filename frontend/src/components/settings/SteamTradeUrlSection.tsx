@@ -91,14 +91,14 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
   }
 
   return (
-    <section className={cn("rounded-lg border border-gray-200 bg-white p-6", className)}>
-      <h2 className="mb-2 text-lg font-semibold text-gray-900">{t("title")}</h2>
-      <p className="mb-4 text-sm text-gray-600">{t("description")}</p>
+    <section className={cn("surface-card p-5 sm:p-6", className)}>
+      <h2 className="mb-2 text-lg font-semibold text-fg">{t("title")}</h2>
+      <p className="mb-4 text-sm text-fg-muted">{t("description")}</p>
 
       <div
         className={cn(
-          "mb-4 inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium",
-          maActive ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700",
+          "mb-4 inline-flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-1.5 text-xs font-medium",
+          maActive ? "bg-success-soft text-success-text" : "bg-warning-soft text-warning-text",
         )}
         data-testid="ma-status"
         data-active={maActive}
@@ -109,7 +109,7 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         <label className="block">
-          <span className="mb-1 block text-sm font-medium text-gray-700">{t("label")}</span>
+          <span className="mb-1 block text-sm font-medium text-fg">{t("label")}</span>
           <input
             type="url"
             inputMode="url"
@@ -120,23 +120,23 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
             data-testid="trade-url-input"
             aria-invalid={outcome.kind === "invalid" || undefined}
             className={cn(
-              "w-full rounded-md border px-3 py-2 text-sm",
+              "w-full rounded-[var(--radius-control)] border px-3 py-2 text-sm",
               "focus:outline-none focus:ring-1",
               outcome.kind === "invalid"
-                ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                : "border-gray-300 focus:border-blue-500 focus:ring-blue-500",
+                ? "border-danger focus:border-danger focus:ring-danger/30"
+                : "border-line-strong focus:border-accent focus:ring-accent/25",
               saving && "opacity-50",
             )}
           />
         </label>
 
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {t("whereToFind")}{" "}
           <a
             href="https://steamcommunity.com/id/me/tradeoffers/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-blue-600 hover:underline"
+            className="font-medium text-accent-text hover:underline"
           >
             {t("whereToFindLink")}
             <span aria-hidden="true"> ↗</span>
@@ -149,9 +149,9 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
           aria-busy={saving || undefined}
           data-testid="trade-url-save"
           className={cn(
-            "inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2",
-            "text-sm font-semibold text-white shadow-sm hover:bg-blue-700",
-            "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
+            "inline-flex items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2",
+            "text-sm font-semibold text-white shadow-sm hover:bg-accent-hover",
+            "focus:outline-none focus:ring-2 focus:ring-accent/25 focus:ring-offset-2",
             "disabled:cursor-not-allowed disabled:bg-blue-300",
           )}
         >
@@ -160,13 +160,13 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
       </form>
 
       {outcome.kind === "active" && (
-        <p className="mt-3 text-sm text-green-700" role="status" aria-live="polite">
+        <p className="mt-3 text-sm text-success-text" role="status" aria-live="polite">
           {t("resultActive")}
         </p>
       )}
 
       {outcome.kind === "inactive" && (
-        <p className="mt-3 text-sm text-amber-700" role="status" aria-live="polite">
+        <p className="mt-3 text-sm text-warning-text" role="status" aria-live="polite">
           {t("resultInactive")}{" "}
           {outcome.setupGuideUrl && (
             <a
@@ -183,19 +183,19 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
       )}
 
       {outcome.kind === "pending" && (
-        <p className="mt-3 text-sm text-amber-700" role="status" aria-live="polite">
+        <p className="mt-3 text-sm text-warning-text" role="status" aria-live="polite">
           {t("resultPending")}
         </p>
       )}
 
       {outcome.kind === "invalid" && (
-        <p className="mt-3 text-sm text-red-600" role="alert">
+        <p className="mt-3 text-sm text-danger-text" role="alert">
           {t("resultInvalid")}
         </p>
       )}
 
       {outcome.kind === "error" && (
-        <p className="mt-3 text-sm text-red-600" role="alert">
+        <p className="mt-3 text-sm text-danger-text" role="alert">
           {t("resultError")}
         </p>
       )}

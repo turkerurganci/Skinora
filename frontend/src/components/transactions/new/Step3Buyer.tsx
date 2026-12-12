@@ -25,12 +25,12 @@ export function Step3Buyer({
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-semibold text-gray-900">{t("title")}</h2>
+      <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-gray-700">{t("buyer.label")}</legend>
+        <legend className="text-sm font-medium text-fg">{t("buyer.label")}</legend>
 
-        <label className="flex items-start gap-3 rounded-md border border-gray-200 bg-white p-3 hover:border-gray-300">
+        <label className="flex items-start gap-3 rounded-[var(--radius-control)] border border-line bg-surface p-3 hover:border-line-strong">
           <input
             type="radio"
             name="buyerMethod"
@@ -39,17 +39,17 @@ export function Step3Buyer({
             className="mt-1"
           />
           <div className="flex-1">
-            <p className="text-sm font-medium text-gray-900">{t("buyer.steamId.title")}</p>
-            <p className="text-xs text-gray-600">{t("buyer.steamId.description")}</p>
+            <p className="text-sm font-medium text-fg">{t("buyer.steamId.title")}</p>
+            <p className="text-xs text-fg-muted">{t("buyer.steamId.description")}</p>
           </div>
         </label>
 
         <label
           className={cn(
-            "flex items-start gap-3 rounded-md border bg-white p-3",
+            "flex items-start gap-3 rounded-[var(--radius-control)] border bg-surface p-3",
             openLinkEnabled
-              ? "border-gray-200 hover:border-gray-300"
-              : "cursor-not-allowed border-gray-200 opacity-60",
+              ? "border-line hover:border-line-strong"
+              : "cursor-not-allowed border-line opacity-60",
           )}
         >
           <input
@@ -61,8 +61,8 @@ export function Step3Buyer({
             className="mt-1"
           />
           <div className="flex-1">
-            <p className="text-sm font-medium text-gray-900">{t("buyer.openLink.title")}</p>
-            <p className="text-xs text-gray-600">
+            <p className="text-sm font-medium text-fg">{t("buyer.openLink.title")}</p>
+            <p className="text-xs text-fg-muted">
               {openLinkEnabled ? t("buyer.openLink.description") : t("buyer.openLink.disabled")}
             </p>
           </div>
@@ -71,7 +71,7 @@ export function Step3Buyer({
 
       {method === BuyerIdentificationMethod.STEAM_ID && (
         <div className="space-y-1">
-          <label htmlFor="buyerSteamId" className="text-sm font-medium text-gray-700">
+          <label htmlFor="buyerSteamId" className="text-sm font-medium text-fg">
             {t("buyer.steamId.inputLabel")}
           </label>
           <input
@@ -84,18 +84,18 @@ export function Step3Buyer({
             autoComplete="off"
             spellCheck={false}
             className={cn(
-              "w-full rounded-md border bg-white px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2",
+              "w-full rounded-[var(--radius-control)] border bg-surface px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2",
               steamIdError
-                ? "border-red-300 focus:ring-red-200"
-                : "border-gray-300 focus:ring-blue-200",
+                ? "border-danger/30 focus:ring-danger/30"
+                : "border-line-strong focus:ring-accent/25",
             )}
             aria-invalid={steamIdError ? "true" : undefined}
             aria-describedby="buyerSteamId-hint"
           />
-          <p id="buyerSteamId-hint" className="text-xs text-gray-500">
+          <p id="buyerSteamId-hint" className="text-xs text-fg-subtle">
             {t("buyer.steamId.hint")}
           </p>
-          {steamIdError && <p className="text-xs text-red-600">{steamIdError}</p>}
+          {steamIdError && <p className="text-xs text-danger-text">{steamIdError}</p>}
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.30** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-09 — T172g: §7.6c alıcının takas bağlantısını yenileme ucu; `ITEM_NOT_TRACEABLE`, `BUYER_TRADE_URL_INVALID`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.33** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: kendi işlemine taraf olma reddi, §7.5 ödeme olayları, §8.1 bildirim `detail`, ilk adres cooldown başlatmaz (§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -591,7 +591,7 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 
 `sellerWalletAddress` / `refundWalletAddress`: Tam adres, `null` ise tanımlanmamış. **T146'dan beri yalnız TRON adresleridir** — bugünkü istemci için korunur; ağ başına bütün adresler `wallets[]`'tadır.
 
-`wallets` *(T146)*: kayıtlı her adres, ağ başına ve tür başına bir giriş (06 §3.1a); sıra TRON → ETHEREUM, her ağda `PAYOUT` → `REFUND`. `address` gösterim biçimindedir (06 §1.4): Ethereum adresi EIP-55 karışık harfle, TRON adresi olduğu gibi. `changedAt` son değişiklik — o ağ ve türün cooldown başlangıcı; değişiklik takibinden önce kaydedilmiş, taşınmış adreste `null`.
+`wallets` *(T146)*: kayıtlı her adres, ağ başına ve tür başına bir giriş (06 §3.1a); sıra TRON → ETHEREUM, her ağda `PAYOUT` → `REFUND`. `address` gösterim biçimindedir (06 §1.4): Ethereum adresi EIP-55 karışık harfle, TRON adresi olduğu gibi. `changedAt` son değişiklik — o ağ ve türün cooldown başlangıcı; değişiklik takibinden önce kaydedilmiş, taşınmış adreste ve *(T172i)* kullanıcının o türdeki ilk adresinde (hiç değişmedi) `null`.
 
 `steamTradeUrl` *(v3.0 — T119a)*: §5.16a ile kaydedilmiş normalize trade URL; kaydedilmemişse `null`. Salt okunur — yazma yolu yalnız §5.16a'dır. §7.6 kabul formundaki zorunlu `steamTradeUrl` alanının ön-doldurma kaynağıdır.
 
@@ -634,7 +634,7 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 
 **Doğrulama:** `walletAddress` merkezi doğrulama pipeline'ından geçer (02 §12.3): (1) **ağın** format geçerliliği — TRON: base58check (`T` ile başlar, 34 karakter, 0x41 sürüm baytı ve SHA-256 sağlaması; T146 öncesi yalnız alfabe/uzunluk/önek bakılıyordu); Ethereum: `0x` + 40 hex, karışık harfte EIP-55 sağlaması zorunlu, tek harfte `confirmLowercase: true` zorunlu; (2) **o ağın** yaptırım listesinde tarama (06 §3.25). Geçersiz veya yaptırımlı adres → ilgili hata. Adres kanonik biçimde saklanır (06 §1.4 — Ethereum küçük harf).
 
-**Ağ başına kurallar (T146):** adres, `X-ReAuth-Token` gereği, cooldown (`wallet.payout_address_cooldown_hours`) ve geçmiş satırı ağ başınadır. Bir ağda ilk kez adres kaydetmek de, kullanıcının başka bir ağda aynı türde adresi varsa yeniden onay ister (T147 — ele geçirilmiş oturum ikinci bir ödeme hedefi ekleyemesin; 11 §F8 T146 kararı xv); o türde hiç adresi olmayan kullanıcının ilk kaydı onaysızdır. Bir ağın adresini değiştirmek yalnız o ağın cooldown'unu başlatır. Aynı adresin farklı harf yazımı (Ethereum) değişiklik sayılmaz — geçmiş satırı yazılmaz. Format ve onay kontrolü `X-ReAuth-Token` tüketilmeden **önce** yapılır: onay isteyen 400 yanıtı tek kullanımlık token'ı yakmaz, istemci aynı token'la `confirmLowercase: true` gönderir.
+**Ağ başına kurallar (T146):** adres, `X-ReAuth-Token` gereği, cooldown (`wallet.payout_address_cooldown_hours`) ve geçmiş satırı ağ başınadır. Bir ağda ilk kez adres kaydetmek de, kullanıcının başka bir ağda aynı türde adresi varsa yeniden onay ister (T147 — ele geçirilmiş oturum ikinci bir ödeme hedefi ekleyemesin; 11 §F8 T146 kararı xv); o türde hiç adresi olmayan kullanıcının ilk kaydı onaysızdır. Bir ağın adresini değiştirmek yalnız o ağın cooldown'unu başlatır. **İlk adres cooldown başlatmaz (T172i):** 02 §12.3 cooldown'u "değişiklik sonrası" kurar; kullanıcının o türde **hiçbir ağda** adresi yokken yaptığı ilk kayıt bir değişiklik değildir, `changedAt` `null` kalır ve satıcı ilk ilanını hemen açabilir (önceden her yeni satıcı ilk ilanı için 24 saat bekliyordu — 422 `PAYOUT_ADDRESS_COOLDOWN_ACTIVE`). Muafiyet yeniden onay muafiyetiyle aynı koşuldur; yeniden onay isteyen her kayıt — adres değiştirme, aynı adresi yeniden kaydetme, başka bir ağda aynı türün ilk adresi (T147 xv) — cooldown'u yine başlatır. Aynı adresin farklı harf yazımı (Ethereum) değişiklik sayılmaz — geçmiş satırı yazılmaz. Format ve onay kontrolü `X-ReAuth-Token` tüketilmeden **önce** yapılır: onay isteyen 400 yanıtı tek kullanımlık token'ı yakmaz, istemci aynı token'la `confirmLowercase: true` gönderir.
 
 **Response (200) `data`:**
 ```json
@@ -647,7 +647,7 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 }
 ```
 
-`walletAddress`: kaydedilen adresin gösterim biçimi (Ethereum EIP-55, TRON olduğu gibi). `network`: adresin ağı (T146). `updatedAt`: adresin kaydedildiği an — o ağın cooldown başlangıcı. `activeTransactionsUsingOldAddress`: aynı ağ ve türdeki eski adresle devam eden işlem sayısı (03 §9.2/6). `checksumVerified` *(T146)*: girdiyi bir sağlama korudu mu — TRON base58check ve karışık harfli EIP-55'te `true`, `confirmLowercase` ile kabul edilen tek harfli Ethereum adresinde `false`.
+`walletAddress`: kaydedilen adresin gösterim biçimi (Ethereum EIP-55, TRON olduğu gibi). `network`: adresin ağı (T146). `updatedAt`: adresin kaydedildiği an — o ağın cooldown başlangıcı (T172i: türünün ilk adresinde cooldown başlamaz, `updatedAt` yalnız kayıt anıdır). `activeTransactionsUsingOldAddress`: aynı ağ ve türdeki eski adresle devam eden işlem sayısı (03 §9.2/6). `checksumVerified` *(T146)*: girdiyi bir sağlama korudu mu — TRON base58check ve karışık harfli EIP-55'te `true`, `confirmLowercase` ile kabul edilen tek harfli Ethereum adresinde `false`.
 
 **400 `INVALID_WALLET_ADDRESS` `error.details`** *(T146)*: `{ "network": "ETHEREUM", "reason": "CHECKSUM_CONFIRMATION_REQUIRED", "requiresConfirmation": true }`. `reason`: `INVALID_FORMAT` (ağın biçimi değil), `CHECKSUM_MISMATCH` (biçim doğru, sağlama yanlış — TRON base58check ya da karışık harfli EIP-55), `CHECKSUM_CONFIRMATION_REQUIRED` (tek harfli Ethereum adresi, `confirmLowercase` yok). `requiresConfirmation` yalnız sonuncusunda `true` — istemci kullanıcıya adresi yeniden gösterip onay ister ve `confirmLowercase: true` ile tekrar gönderir (02 §12.1 "yanlış adres koruması").
 
@@ -1057,6 +1057,10 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 `counterparty`: Karşı taraf, henüz alıcı yoksa `null`. `activeTimeout`: Aktif countdown, yoksa `null`.
 
+`paymentIssue` *(T172i, isteğe bağlı)*: Satır hâlâ ödeme bekliyorken (`SELLER_CONFIRMED`, askıda değil) reddedilmiş bir ödeme geldiyse son olayın türü — §7.5 `paymentEvents[].type` değerlerinden biri (`INCORRECT_AMOUNT`, `WRONG_TOKEN`, …). Liste, iade edilmiş bir eksik ödemeyi düz "ödeme bekleniyor" ile karıştırmasın diye vardır; yoksa alan hiç dönmez. Kaynak ve kurallar §7.5 ile aynıdır (tek projeksiyon).
+
+`itemAssetId` *(T172i, isteğe bağlı)*: İlandaki eşyanın Steam asset kimliği; **yalnız satıcı satırlarında** döner (alıcı satırında yok). Yeni işlem sihirbazı, açık ilandaki eşyayı seçilemez gösterir (aksi hâlde hata ancak son adımda `ITEM_ALREADY_LISTED` olarak geliyordu; tur Orta 14).
+
 ### 7.2 T2 — `POST /transactions`
 
 **Amaç:** Yeni işlem oluşturma (S06, 03 §2.2).
@@ -1111,7 +1115,7 @@ Response header: `Location: /api/v1/transactions/guid`
 
 **Ağın kendi en düşük tutarı (T169, proje sahibi kararı 2026-10-21):** bir ağın kendi en düşük satış tutarı olabilir — bugün yalnız TRON: `blockchain.tron.min_transaction_amount_usdt` (50; 06 §3.17). Fiyatı bunun altındaki ilan o ağı kabul edemez: 422 `NETWORK_MIN_AMOUNT_NOT_MET` + `details.network` + `details.minAmount` (2 ondalık metin). İlan sessizce ağdan arındırılmaz — satıcı ağı işaretlediyse nedenini duyar (sihirbaz zaten devre dışı gösterir, §7.4). Kontrol fiyat aralığı (`PRICE_OUT_OF_RANGE`) kontrolünden sonra, Steam yoklamalarından önce koşar; hiçbir şey yazılmaz.
 
-**Hatalar:** 400 `VALIDATION_ERROR` (T147: `acceptedNetworks` boş, tekrarlı ya da tanınmayan değer), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`), 403 `SANCTIONS_MATCH` (+ `details.network`), 422 `SELLER_WALLET_ADDRESS_MISSING` *(v3.1 — profilde ödeme adresi yok; T147: kabul edilen ağda, + `details.network`)*, 422 `PAYOUT_ADDRESS_COOLDOWN_ACTIVE` *(v3.1 — adres kaydedileli `wallet.payout_address_cooldown_hours` dolmadı; T147: o ağın adresi, + `details.network`)*, 503 `NETWORK_UNAVAILABLE` *(T147 — kabul edilen bir ağın servisi yok ya da donmuş, + `details.network`; tekrar denenebilir)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169 — fiyat kabul edilen bir ağın kendi en düşük tutarının altında; + `details.network`, `details.minAmount`)*, 422 `CONCURRENT_LIMIT_REACHED`, 422 `CANCEL_COOLDOWN_ACTIVE`, 422 `NEW_ACCOUNT_LIMIT_REACHED`, 422 `MOBILE_AUTHENTICATOR_REQUIRED`, 422 `ITEM_NOT_TRADEABLE`, 422 `ITEM_NOT_TRACEABLE` *(T172g — item'ın kullanılabilir izi yok: Item Certificate okunamıyor ya da paintwear/seed eksik; teslimat Steam'in takas koruması boyunca doğrulanamayacağı için ilan açılmaz — proje sahibi kararı S2. Item için kalıcıdır, tekrar denemek düzeltmez; satıcıya başka item seçmesi söylenir)*, 422 `ITEM_NOT_IN_INVENTORY`, 422 `ITEM_ALREADY_LISTED` *(v3.0)*, 422 `INVENTORY_PRIVATE` *(v3.0)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok, §6.1)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — tekrar denenebilir)*, 422 `PRICE_OUT_OF_RANGE`, 422 `TIMEOUT_OUT_OF_RANGE`, 422 `OPEN_LINK_DISABLED`, 422 `BUYER_STEAM_ID_NOT_FOUND`, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — satıcının Steam hesabı kısıtlı, hiç takas edemez; 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — Steam'in 15 günlük takas beklemesi sürüyor)*
+**Hatalar:** 400 `VALIDATION_ERROR` (T147: `acceptedNetworks` boş, tekrarlı ya da tanınmayan değer), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`), 403 `SANCTIONS_MATCH` (+ `details.network`), 422 `SELLER_WALLET_ADDRESS_MISSING` *(v3.1 — profilde ödeme adresi yok; T147: kabul edilen ağda, + `details.network`)*, 422 `PAYOUT_ADDRESS_COOLDOWN_ACTIVE` *(v3.1 — adres kaydedileli `wallet.payout_address_cooldown_hours` dolmadı; T147: o ağın adresi, + `details.network`)*, 503 `NETWORK_UNAVAILABLE` *(T147 — kabul edilen bir ağın servisi yok ya da donmuş, + `details.network`; tekrar denenebilir)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169 — fiyat kabul edilen bir ağın kendi en düşük tutarının altında; + `details.network`, `details.minAmount`)*, 422 `CONCURRENT_LIMIT_REACHED`, 422 `CANCEL_COOLDOWN_ACTIVE`, 422 `NEW_ACCOUNT_LIMIT_REACHED`, 422 `MOBILE_AUTHENTICATOR_REQUIRED`, 422 `ITEM_NOT_TRADEABLE`, 422 `ITEM_NOT_TRACEABLE` *(T172g — item'ın kullanılabilir izi yok: Item Certificate okunamıyor ya da paintwear/seed eksik; teslimat Steam'in takas koruması boyunca doğrulanamayacağı için ilan açılmaz — proje sahibi kararı S2. Item için kalıcıdır, tekrar denemek düzeltmez; satıcıya başka item seçmesi söylenir)*, 422 `ITEM_NOT_IN_INVENTORY`, 422 `ITEM_ALREADY_LISTED` *(v3.0)*, 422 `INVENTORY_PRIVATE` *(v3.0)*, 422 `INVENTORY_NOT_FOUND` *(2026-10-02 — satıcının CS2 envanteri yok, §6.1)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — tekrar denenebilir)*, 422 `PRICE_OUT_OF_RANGE`, 422 `TIMEOUT_OUT_OF_RANGE`, 422 `OPEN_LINK_DISABLED`, 422 `BUYER_STEAM_ID_NOT_FOUND`, 422 `SELF_TRADE_NOT_ALLOWED` *(T172i — `buyerSteamId` satıcının kendi Steam ID'si; satıcı kendisiyle işlem yapamaz, 02 §6. Satıcı kaydı okunduktan hemen sonra, ödeme adresi kontrollerinden ve Steam çağrılarından önce koşar; hiçbir şey yazılmaz)*, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — satıcının Steam hesabı kısıtlı, hiç takas edemez; 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — Steam'in 15 günlük takas beklemesi sürüyor)*
 
 > **Aynı item ikinci kez listelenemez (v3.0, 02 §2.3 — T128):** Satıcının aynı `itemAssetId` üzerinde terminal olmayan bir işlemi varsa uç 422 `ITEM_ALREADY_LISTED` döner. Kural bir düzen kuralı değil, para güvenliği kuralıdır: teslimat kanıtı item **sınıfı** üzerinden sayılır (02 §9.2), dolayısıyla aynı asset'i hedefleyen iki canlı işlem gelen item'ı yanlış işleme atfeder ve parayı yanlış satıcıya gönderir. Aynı değişmez 06 §5.1'de `UQ_Transactions_SellerId_ItemAssetId_Active` filtered unique index'i olarak yazılıdır; uç, indeksin filtresini birebir aynalayan bir ön-kontrolle aynı cevabı verir ve iki eşzamanlı isteğin yarıştığı durumda indeksin ürettiği çakışmayı da aynı koda çevirir — yani cevap tek, kaynak iki. Terminal statüler (`COMPLETED`, dört `CANCELLED_*`, `REFUNDED`) kapsam dışıdır: işlem bittikten sonra satıcı aynı item'ı yeniden listeleyebilir.
 
@@ -1295,7 +1299,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | `cancelInfo` | İşlem iptal damgası taşıyorsa (`cancelledAt` + `cancelledBy` dolu) — dört `CANCELLED_*` statüsü ve `REFUNDED` bu kapsamdadır |
 | `flagInfo` | FLAGGED state'te |
 | `dispute` | **(WP6b)** İşlemin **en yeni** dispute'u; hiç yoksa `null`. Yalnız işlem taraflarına döner — dispute iki taraf ve admin arasında özeldir, public görünümde sorgulanmaz bile. 02 §10.2 tür başına tek dispute'a izin verdiği için bir işlem birden çok taşıyabilir; blok tarafın **üzerinde işlem yaptığı** olanı anlatır. `canSubmitTxHash` / `canEscalate` uçların fiilen uyguladığı guard'lardan **türetilir** (submit-txhash: PAYMENT türü + `OPEN`; escalate: `ESCALATED`/`CLOSED`/iki admin çözüm statüsü dışında), auto-checker yeniden koşturulmaz — checker bir POST'un yaptığı iştir ve cevabı o ana aittir, her sayfa yüklemesine değil |
-| `holdInfo` | `IsOnHold = true` iken (yanıtta `status: "EMERGENCY_HOLD"` projeksiyonu ile birlikte) — hold bir statü değil, aktif statünün üzerine binen overlay'dir (05 §4.5). `previousStatus` alanı alttaki gerçek statüyü taşır |
+| `holdInfo` | `IsOnHold = true` iken (yanıtta `status: "EMERGENCY_HOLD"` projeksiyonu ile birlikte) — hold bir statü değil, aktif statünün üzerine binen overlay'dir (05 §4.5). `previousStatus` alanı alttaki gerçek statüyü taşır. *(T172i doğrulama tur 2)* Admin'in yazdığı hold sebebi bu blokta **dönmez** — sebep taraflara söylenmez (03 §8.8, 04 §7.3); yalnız admin işlem detayında (`emergencyHoldReason`, AD18) görünür |
 | `inviteInfo` | CREATED, satıcı, alıcı kayıtlı değilse |
 | `paymentEvents` | SELLER_CONFIRMED'dan itibaren — ödeme edge case olayları (eksik/fazla/yanlış tutar, gecikmeli ödeme). CREATED, ACCEPTED ve FLAGGED statülerinde alan hiç dönmez |
 | `deliveredBuyerAssetId` | ITEM_DELIVERED'dan itibaren — teslimat doğrulaması sırasında yazılır (06 §8.4); alıcının envanterinde tespit edilen asset ID. Public view'de `null` |
@@ -1312,13 +1316,37 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 [
   {
     "type": "INCORRECT_AMOUNT",
-    "receivedAmount": "50.00",
+    "receivedAmount": "84.90",
     "expectedAmount": "102.00",
+    "incomingTxHash": "def456...",
+    "refundAmount": "82.90",
+    "refundFee": "2.00",
+    "refundStatus": "CONFIRMED",
     "refundTxHash": "abc123...",
-    "occurredAt": "2026-03-16T15:10:00Z"
+    "refundedAt": "2026-03-16T15:12:00Z",
+    "occurredAt": "2026-03-16T15:10:00Z",
+    "token": "USDT"
   }
 ]
 ```
+
+**Kaynak (T172i — önceden dizi hep boş dönüyordu):** `BlockchainTransactions` defteri. Gelen satırlar `BUYER_PAYMENT` ve `WRONG_TOKEN_INCOMING`, yalnız `CONFIRMED` (tutar doğrulaması onayda koşar; `DETECTED` satırı `payment` bloğu anlatır). İade satırları dört tür: `INCORRECT_AMOUNT_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`; iptal iadesi `BUYER_REFUND` buraya girmez (`refund` bloğunun konusu). İade satırı gelen satıra anahtarla bağlı değildir; ikisi aynı birim işte yazılır ve iade satırının brüt tabanı (`Amount + GasFee`) gelen tutara ya da fazla ödemede `gelen − beklenen`'e eşittir — eşleme bu eşitliğe, uyumlu türe ve zamana bakar. Kabul edilen ödeme (beklenen tutara eşit ya da üstünde, işlemi PAYMENT_RECEIVED'a taşıyan ilk satır) olay değildir; fazlası varsa `EXCESS_AMOUNT` olur. İadesi olmayan reddedilmiş ödeme de olaydır (iade eşiğin altında ya da iade adresi yok — para platformda, admin inceler). Eşleşmeyen iade satırı da gösterilir (`receivedAmount` olmadan). Olaylar zamana göre sıralıdır.
+
+**Görünürlük (T172i doğrulama tur 1, bilinçli karar):** olay listesi — iade tx'i, iade tutarı ve düşülen ücret dahil — hem satıcıya hem alıcıya döner. Gerekçe: gelen ödemenin tx'i `payment` bloğunda zaten iki tarafa açıktır ve iade, aynı depozit adresinden zincirde herkesin görebileceği bir transferdir; satıcı da işlemin neden hâlâ ödeme beklediğini bu listeden okur. Aynı yanıttaki `refund` bloğu (iptal iadesi, alıcının iade adresi) ise yalnız alıcıya döner — o blok alıcının kendi iade sürecini anlatır, olay listesi ise işlemin ödeme geçmişini.
+
+| Alan | Açıklama |
+|------|----------|
+| `receivedAmount`, `incomingTxHash` | Gelen ödemenin tutarı ve tx'i (eşleşmeyen iadede yok) |
+| `expectedAmount` | İşlemin beklenen tutarı (`PaymentAddress.ExpectedAmount`) |
+| `refundAmount` | Alıcıya giden net iade |
+| `refundFee` | İadeden düşülen ağ ücreti (T159a); brüt = `refundAmount + refundFee` |
+| `refundStatus` | `PENDING`, `CONFIRMED`, `FAILED`; iade satırı yoksa alan yok. *(T172i doğrulama tur 2)* Defterdeki `DETECTED` (iade zincirde görüldü, henüz onaysız) `PENDING` olarak döner — para henüz varmadı; iç değer dışarı çıkmaz |
+| `refundTxHash`, `refundedAt` | İade yayınlandıysa tx; `refundedAt` yalnız `CONFIRMED`'da |
+| `occurredAt` | Gelen satırın onay anı (eşleşmeyen iadede iade satırının yazıldığı an) |
+| `token` | *(T172i doğrulama tur 1)* Olaydaki paranın token'ı (`USDT`, `USDC`): `receivedAmount`, `refundAmount` ve `refundFee` bu birimdedir; `expectedAmount` her zaman işlemin kendi stablecoin'indedir. `WRONG_TOKEN`'da gelen (ve aynı token'la iade edilen) token, defter satırının `ActualTokenAddress` kontratından ağın izinli listesiyle çözülür (06 §3.8: satırın `Token` sütunu beklenen token'ı tutar); diğer türlerde işlemin token'ı. Kontrat izinli listede değilse alan dönmez — ekran tutarı birimsiz yazar ve "desteklenmeyen token" der, işlemin token'ını yazmaz |
+| `tokenContract` | *(T172i doğrulama tur 1)* Yalnız `WRONG_TOKEN`: gelen token'ın kontrat adresi (`token` boş olsa da döner) |
+
+Yeni alanlar isteğe bağlıdır (boşsa dönmez). S07 kartı olayı zaman çizelgesi olarak gösterir: geldi → neden sayılmadı → iade (net, düşülen ücret, tx) → işlem hâlâ `SELLER_CONFIRMED` ise alıcıya "kalan sürede tam tutarı yeniden gönderin".
 
 | `type` değerleri | Açıklama | S07 banner |
 |-----------------|----------|-----------|
@@ -1380,7 +1408,6 @@ Olay yoksa boş array `[]` döner.
 ```json
 {
   "previousStatus": "PAYMENT_RECEIVED",
-  "reason": "Sanctions eşleşmesi tespit edildi",
   "frozenAt": "2026-03-20T10:00:00Z",
   "message": "İşleminiz güvenlik incelemesi nedeniyle donduruldu. Süreç admin tarafından yönetilmektedir."
 }
@@ -1515,7 +1542,7 @@ Freeze semantiği: Freeze süresince `remainingSeconds` azalmaz. Freeze kalktı�
 
 **Kabulün yazdıkları (T147):** `Transaction.Network` = seçilen ağ, `Transaction.SellerPayoutAddress` = ilanın o ağdaki snapshot'ı (06 §3.5b), `BuyerRefundAddress` = kanonik iade adresi. Kayıttan sonra depozit adresi **seçilen ağda** ayrılır (en iyi çaba; ayrılamazsa `EnsurePaymentAddressJob` dakikalık taramayla tamamlar — adres zaten yalnız §7.6a'dan sonra gösterilir).
 
-**Hatalar:** 409 `INVALID_STATE_TRANSITION`, 403 `STEAM_ID_MISMATCH`, 409 `ALREADY_ACCEPTED`, 400 `VALIDATION_ERROR` (T147: tanınmayan `network`), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`, `details.reason`, `details.requiresConfirmation` — T156 doğrulaması), 422 `NETWORK_NOT_ACCEPTED` *(T147)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169)*, 503 `NETWORK_UNAVAILABLE` *(T147)*, 400 `INVALID_TRADE_URL` *(v3.0 — format veya sahiplik)*, 403 `MOBILE_AUTHENTICATOR_REQUIRED` *(v3.0)*, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — 08 §2.2a)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — MA ya da takas uygunluğu doğrulanamadı, tekrar denenebilir)*, 403 `SANCTIONS_MATCH`, 403 `WALLET_CHANGE_COOLDOWN_ACTIVE`, 403 `ACCOUNT_FLAGGED` (hesap-flag accept gate, 02 §14.0 — WP4a), 403 `NOT_A_PARTY` (OPEN_LINK'te satıcı kendi listesini kabul edemez, 02 §6.2)
+**Hatalar:** 409 `INVALID_STATE_TRANSITION`, 403 `STEAM_ID_MISMATCH`, 409 `ALREADY_ACCEPTED`, 400 `VALIDATION_ERROR` (T147: tanınmayan `network`), 400 `INVALID_WALLET_ADDRESS` (+ `details.network`, `details.reason`, `details.requiresConfirmation` — T156 doğrulaması), 422 `NETWORK_NOT_ACCEPTED` *(T147)*, 422 `NETWORK_MIN_AMOUNT_NOT_MET` *(T169)*, 503 `NETWORK_UNAVAILABLE` *(T147)*, 400 `INVALID_TRADE_URL` *(v3.0 — format veya sahiplik)*, 403 `MOBILE_AUTHENTICATOR_REQUIRED` *(v3.0)*, 403 `STEAM_ACCOUNT_LIMITED` *(v3.2 — 08 §2.2a)*, 403 `STEAM_ACCOUNT_TOO_NEW` *(v3.2 — 08 §2.2a)*, 503 `STEAM_UNAVAILABLE` *(v3.0 — MA ya da takas uygunluğu doğrulanamadı, tekrar denenebilir)*, 403 `SANCTIONS_MATCH`, 403 `WALLET_CHANGE_COOLDOWN_ACTIVE`, 403 `ACCOUNT_FLAGGED` (hesap-flag accept gate, 02 §14.0 — WP4a), 403 `NOT_A_PARTY` (satıcı kendi ilanını kabul edemez, 02 §6 — OPEN_LINK'te ve *(T172i)* STEAM_ID'de; kontrol yöntem dalından önce koşar, ilan kendi Steam ID'sini hedeflese bile)
 
 > **Not (T119a):** `INVALID_TRADE_URL` bu uçta **400**, §5.16a (U17 profil kaydı) ucunda **422** döner. İki ucun statüsü bilinçli olarak farklı bırakılmıştır (her biri kendi bölümünde tanımlıdır); ortaklaştırma T133a doküman turunun konusudur.
 
@@ -1793,6 +1820,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
   "id": "notif-guid",
   "type": "BUYER_ACCEPTED",
   "message": "Alıcı işlemi kabul etti",
+  "detail": "AK-47 | Redline (Field-Tested) işlemini alıcı kabul etti.",
   "targetType": "transaction",
   "targetId": "transaction-guid",
   "isRead": false,
@@ -1832,6 +1860,8 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `ACCOUNT_UNSUSPENDED` | İlgili kullanıcı | Hesap askısı kaldırıldı | null |
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (§7.11, 02 §10.3) | transaction |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) | null |
+
+`message` bildirimin başlığı (`Notification.Title`), `detail` gövdesi (`Notification.Body` — eşya adı, sebep; boşsa `null`; T172i, aynı tipteki satırlar ayırt edilsin diye). İkisi de kullanıcının kayıtlı dilinde üretilir (`User.PreferredLanguage`); ön yüz kayıtlı dili oturum açık kullanıcının arayüz diline eşitler (§5.10 U8).
 
 `targetType`: Frontend route mapping için. `null` → tıklama yönlendirmez. Eşleme `NotificationTargetMapper`'da tutulur: `ADMIN_FLAG_ALERT` kendi `FlagId` kolonuna, `ADMIN_PLATFORM_OUTAGE` platform geneli, `ADMIN_RECONCILIATION_MISMATCH` ağ başına olduğu için hiçbir hedefe bağlanmaz; hesap seviyesi iki tip bir işleme bağlı olmadığı için `null` döner, kalan tipler işlem referansını taşır.
 
@@ -2941,7 +2971,7 @@ Frontend sayfa yüklemesinde P2'yi çağırır. Anlık değişiklikler RT2 ile p
 | `PaymentConfirmed` | `{ transactionId, amount, txHash, confirmations }` | 20 blok onay |
 | `DisputeUpdate` | `{ transactionId, disputeId, status, autoCheckResult }` | Dispute durumu değişimi |
 | `FlagResolved` | `{ transactionId, reviewStatus }` | Admin flag kararı |
-| `EmergencyHoldApplied` | `{ transactionId, message }` | İşlem EMERGENCY_HOLD'a alındı |
+| `EmergencyHoldApplied` | `{ transactionId, message }` | İşlem EMERGENCY_HOLD'a alındı. *(T172i doğrulama tur 2)* `message` sabit cümledir, admin'in hold sebebini taşımaz (yayın işlemin grubuna, yani taraflara gider; 03 §8.8) |
 | `EmergencyHoldReleased` | `{ transactionId, action, resumedStatus }` | EMERGENCY_HOLD kaldırıldı (RESUME/CANCEL) |
 
 ### 11.2 RT2 — `/hubs/notifications`

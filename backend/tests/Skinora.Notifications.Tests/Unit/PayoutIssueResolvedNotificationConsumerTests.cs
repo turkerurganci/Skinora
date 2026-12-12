@@ -17,8 +17,8 @@ namespace Skinora.Notifications.Tests.Unit;
 /// the seller who asked "where is my payout?" was the only participant never
 /// told the answer. These tests pin the two things that made this gap worth a
 /// new notification type rather than a reuse: it must reach the SELLER, and it
-/// must carry no parameters — the near-miss type promises an amount this event
-/// does not have.
+/// must carry no amount — the near-miss type promises an amount this event
+/// does not have. Its only parameter is the item name (T172i doğrulama tur 3).
 /// </remarks>
 [Trait("Category", "Unit")]
 public class PayoutIssueResolvedNotificationConsumerTests
@@ -42,6 +42,7 @@ public class PayoutIssueResolvedNotificationConsumerTests
         var dispatcher = new RecordingNotificationDispatcher();
         var sut = new PayoutIssueResolvedNotificationConsumer(
             dispatcher, new InMemoryProcessedEventStore(),
+            new FixedTransactionItemNameSource(),
             NullLogger<PayoutIssueResolvedNotificationConsumer>.Instance);
 
         await sut.Handle(domainEvent, CancellationToken.None);
@@ -75,7 +76,7 @@ public class PayoutIssueResolvedNotificationConsumerTests
     }
 
     [Fact]
-    public async Task Carries_No_Template_Parameters()
+    public async Task Carries_Only_The_Item_Name()
     {
         var dispatcher = await HandleAsync(Event("0xpayout-hash", resolvedByAdminId: null));
 
@@ -83,7 +84,11 @@ public class PayoutIssueResolvedNotificationConsumerTests
         // value its producer does not have renders the literal placeholder to
         // the user (05 §7.3 substitutes rather than throws) — which is exactly
         // why SELLER_PAYMENT_SENT and its {Amount} could not be reused here.
-        Assert.Empty(Assert.Single(dispatcher.Requests).Parameters);
+        // T172i doğrulama tur 3 S4-1: the one value added is the item name,
+        // which the source always supplies (transaction id as the fallback).
+        var parameter = Assert.Single(Assert.Single(dispatcher.Requests).Parameters);
+        Assert.Equal("ItemName", parameter.Key);
+        Assert.Equal(FixedTransactionItemNameSource.DefaultItemName, parameter.Value);
     }
 
     [Fact]
@@ -104,6 +109,7 @@ public class PayoutIssueResolvedNotificationConsumerTests
         var store = new InMemoryProcessedEventStore();
         var sut = new PayoutIssueResolvedNotificationConsumer(
             dispatcher, store,
+            new FixedTransactionItemNameSource(),
             NullLogger<PayoutIssueResolvedNotificationConsumer>.Instance);
         var domainEvent = Event("0xpayout-hash", resolvedByAdminId: null);
 

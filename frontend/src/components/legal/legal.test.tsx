@@ -25,6 +25,7 @@ import { LegalPage } from "./LegalPage";
  */
 
 vi.mock("@/components/layout/Footer", () => ({ Footer: () => null }));
+vi.mock("@/components/layout/Header", () => ({ Header: () => null }));
 
 type Messages = typeof en;
 const LOCALES = { tr, en, es, zh } as const satisfies Record<string, Messages>;

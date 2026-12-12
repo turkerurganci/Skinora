@@ -71,12 +71,7 @@ export function ResponsiveTable<T>({
 }: ResponsiveTableProps<T>) {
   if (data.length === 0 && emptyMessage !== undefined) {
     return (
-      <div
-        className={cn(
-          "rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500",
-          className,
-        )}
-      >
+      <div className={cn("surface-card p-5 sm:p-6 text-center text-sm text-fg-subtle", className)}>
         {emptyMessage}
       </div>
     );
@@ -92,7 +87,7 @@ export function ResponsiveTable<T>({
           aria-label={ariaLabel}
         >
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-line bg-surface-2 text-xs font-medium uppercase tracking-wide text-fg-subtle">
               {columns.map((col) => {
                 const sortable = !!sort && !!col.sortKey;
                 const active = sortable && sort!.by === col.sortKey;
@@ -109,12 +104,12 @@ export function ResponsiveTable<T>({
                       <button
                         type="button"
                         onClick={() => sort!.onSort(col.sortKey!)}
-                        className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-gray-900"
+                        className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-fg"
                       >
                         {col.header}
                         <span
                           aria-hidden="true"
-                          className={cn(active ? "text-gray-900" : "text-gray-400")}
+                          className={cn(active ? "text-fg" : "text-fg-subtle")}
                         >
                           {active ? (sort!.order === "asc" ? "▲" : "▼") : "↕"}
                         </span>
@@ -129,11 +124,11 @@ export function ResponsiveTable<T>({
           </thead>
           <tbody>
             {data.map((row) => (
-              <tr key={getRowKey(row)} className="border-b border-gray-100 last:border-b-0">
+              <tr key={getRowKey(row)} className="border-b border-line last:border-b-0">
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={cn("px-3 py-2 align-middle text-gray-900", col.cellClassName)}
+                    className={cn("px-3 py-2 align-middle text-fg", col.cellClassName)}
                   >
                     {col.cell(row)}
                   </td>
@@ -146,10 +141,7 @@ export function ResponsiveTable<T>({
 
       <ul role="list" aria-label={ariaLabel} className="flex flex-col gap-3 md:hidden">
         {data.map((row) => (
-          <li
-            key={getRowKey(row)}
-            className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm"
-          >
+          <li key={getRowKey(row)} className="surface-card p-5 sm:p-6">
             {mobileRender ? (
               mobileRender(row)
             ) : (
@@ -159,13 +151,13 @@ export function ResponsiveTable<T>({
                     <div
                       className={cn(
                         "flex items-start justify-between gap-3 text-sm",
-                        idx === 0 && "font-semibold text-gray-900",
+                        idx === 0 && "font-semibold text-fg",
                       )}
                     >
-                      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
                         {col.header}
                       </dt>
-                      <dd className="text-right text-gray-900">{col.cell(row)}</dd>
+                      <dd className="text-right text-fg">{col.cell(row)}</dd>
                     </div>
                   </Fragment>
                 ))}

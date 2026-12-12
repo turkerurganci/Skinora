@@ -76,10 +76,10 @@ export function Step2Details({
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-semibold text-gray-900">{t("title")}</h2>
+      <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium text-gray-700">{t("selectedItem")}</p>
+        <p className="text-sm font-medium text-fg">{t("selectedItem")}</p>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <ItemCard variant="compact" item={toCardItem(item)} />
@@ -87,7 +87,7 @@ export function Step2Details({
           <button
             type="button"
             onClick={onChangeItem}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t("changeItem")}
           </button>
@@ -98,8 +98,8 @@ export function Step2Details({
           always USDT; the price suffix below names it. */}
 
       <fieldset className="space-y-2" aria-describedby="networks-hint">
-        <legend className="text-sm font-medium text-gray-700">{t("networks.label")}</legend>
-        <p id="networks-hint" className="text-xs text-gray-500">
+        <legend className="text-sm font-medium text-fg">{t("networks.label")}</legend>
+        <p id="networks-hint" className="text-xs text-fg-subtle">
           {t("networks.hint")}
         </p>
         <ul className="space-y-2">
@@ -110,9 +110,9 @@ export function Step2Details({
               <li
                 key={option.network}
                 className={cn(
-                  "rounded-md border p-3",
-                  checked ? "border-blue-600 bg-blue-50" : "border-gray-300 bg-white",
-                  !option.selectable && "bg-gray-50",
+                  "rounded-[var(--radius-control)] border p-3",
+                  checked ? "border-accent bg-accent-soft" : "border-line-strong bg-surface",
+                  !option.selectable && "bg-surface-2",
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -127,10 +127,10 @@ export function Step2Details({
                     data-testid={`network-option-${option.network}`}
                   />
                   <div className="min-w-0 flex-1">
-                    <label htmlFor={id} className="text-sm font-semibold text-gray-900">
+                    <label htmlFor={id} className="text-sm font-semibold text-fg">
                       {networkLabel(option.network)}
                     </label>
-                    <div id={`${id}-note`} className="space-y-0.5 text-xs text-gray-600">
+                    <div id={`${id}-note`} className="space-y-0.5 text-xs text-fg-muted">
                       {option.payoutAddress ? (
                         <p>
                           {t("networks.payoutAddress")}:{" "}
@@ -139,7 +139,7 @@ export function Step2Details({
                           </span>
                         </p>
                       ) : (
-                        <p className="text-red-700">
+                        <p className="text-danger-text">
                           {t("networks.noPayoutAddress")}{" "}
                           <Link href={`/${locale}/profile`} className="underline">
                             {t("networks.addInProfile")}
@@ -148,7 +148,7 @@ export function Step2Details({
                       )}
                       {option.belowMinPrice && (
                         <p
-                          className="text-amber-800"
+                          className="text-warning-text"
                           data-testid={`network-below-min-${option.network}`}
                         >
                           {t("networks.belowNetworkMin", {
@@ -170,17 +170,17 @@ export function Step2Details({
           })}
         </ul>
         {acceptedNetworks.length === 0 && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="text-xs text-danger-text">
             {t("networks.noneSelected")}
           </p>
         )}
       </fieldset>
 
       <div className="space-y-1">
-        <label htmlFor="price" className="text-sm font-medium text-gray-700">
+        <label htmlFor="price" className="text-sm font-medium text-fg">
           {t("price.label")}
         </label>
-        <div className="flex items-stretch gap-0 overflow-hidden rounded-md border border-gray-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200">
+        <div className="flex items-stretch gap-0 overflow-hidden rounded-[var(--radius-control)] border border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30">
           <input
             id="price"
             type="number"
@@ -194,25 +194,25 @@ export function Step2Details({
             aria-describedby="price-hint"
             aria-invalid={priceError ? "true" : undefined}
           />
-          <span className="flex items-center bg-gray-50 px-3 text-sm font-semibold text-gray-700">
+          <span className="flex items-center bg-surface-2 px-3 text-sm font-semibold text-fg">
             {stablecoin}
           </span>
         </div>
-        <p id="price-hint" className="text-xs text-gray-500">
+        <p id="price-hint" className="text-xs text-fg-subtle">
           {t("price.range", { min: params.minPrice, max: params.maxPrice })}
         </p>
-        {priceError && <p className="text-xs text-red-600">{priceError}</p>}
+        {priceError && <p className="text-xs text-danger-text">{priceError}</p>}
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="paymentTimeout" className="text-sm font-medium text-gray-700">
+        <label htmlFor="paymentTimeout" className="text-sm font-medium text-fg">
           {t("timeout.label")}
         </label>
         <select
           id="paymentTimeout"
           value={paymentTimeoutHours}
           onChange={(e) => onChangeTimeout(Number(e.target.value))}
-          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+          className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
         >
           {timeoutOptions.map((h) => (
             <option key={h} value={h}>
@@ -220,12 +220,12 @@ export function Step2Details({
             </option>
           ))}
         </select>
-        <p className="text-xs text-gray-500">{t("timeout.hint")}</p>
+        <p className="text-xs text-fg-subtle">{t("timeout.hint")}</p>
       </div>
 
-      <div className="rounded-md border border-gray-200 bg-gray-50 p-3">
-        <p className="text-xs font-medium text-gray-700">{t("commission.label")}</p>
-        <p className="mt-1 text-sm text-gray-900">
+      <div className="rounded-[var(--radius-control)] border border-line bg-surface-2 p-3">
+        <p className="text-xs font-medium text-fg">{t("commission.label")}</p>
+        <p className="mt-1 text-sm text-fg">
           {commission
             ? t("commission.value", { percent: commissionPercent, amount: commission })
             : t("commission.placeholder", { percent: commissionPercent })}
