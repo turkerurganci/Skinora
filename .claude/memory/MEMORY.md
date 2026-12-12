@@ -1,4 +1,4 @@
-﻿# Skinora Project Memory
+# Skinora Project Memory
 
 ## Project Overview
 - **Name:** Skinora — CS2 item escrow platform

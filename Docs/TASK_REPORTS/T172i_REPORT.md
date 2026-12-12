@@ -1,4 +1,4 @@
-﻿# T172i — Arayüz elden geçirme: admin dışı bütün sayfalar (⚠ PARA)
+# T172i — Arayüz elden geçirme: admin dışı bütün sayfalar (⚠ PARA)
 
 **Faz:** F9 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-12
 
