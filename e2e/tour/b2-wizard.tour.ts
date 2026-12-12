@@ -5,13 +5,20 @@ import { DESKTOP, MOBILE, loggedInContext, shot, watch, users } from './lib';
 const NEXT = /İleri|Next/;
 
 async function next(page: Page) {
-  await page.getByRole('button', { name: NEXT }).last().click({ timeout: 4000 }).catch(() => undefined);
+  await page
+    .getByRole('button', { name: NEXT })
+    .last()
+    .click({ timeout: 4000 })
+    .catch(() => undefined);
   await page.waitForTimeout(800);
 }
 
 test('B2: wizard', async ({ browser }) => {
   test.setTimeout(20 * 60 * 1000);
-  for (const [vpName, vp] of [['d', DESKTOP], ['m', MOBILE]] as const) {
+  for (const [vpName, vp] of [
+    ['d', DESKTOP],
+    ['m', MOBILE],
+  ] as const) {
     const ctx = await loggedInContext(browser, users.seller, vp);
     const page = await ctx.newPage();
     const w = watch(page);
@@ -61,11 +68,19 @@ test('B2: wizard', async ({ browser }) => {
       await shot(page, `B2-${tag}-wiz3-self`, w);
       if (process.env.TOUR_SELF === '1') {
         // Submit with the seller's own id: what does the backend say, and how is it shown?
-        await page.getByRole('button', { name: /İşlemi Başlat|Start/ }).last().click().catch(() => undefined);
+        await page
+          .getByRole('button', { name: /İşlemi Başlat|Start/ })
+          .last()
+          .click()
+          .catch(() => undefined);
         await page.waitForTimeout(2500);
         await shot(page, `B2-${tag}-self-submit`, w);
       }
-      await page.getByRole('button', { name: /Geri|Back/ }).last().click().catch(() => undefined);
+      await page
+        .getByRole('button', { name: /Geri|Back/ })
+        .last()
+        .click()
+        .catch(() => undefined);
       await page.waitForTimeout(600);
       await steam.fill('76561198000000061');
       await steam.blur();

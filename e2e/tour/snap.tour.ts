@@ -6,7 +6,16 @@
 // yoldaki {anahtar} state.json'dan doldurulur (ör. /tr/transactions/{paid}).
 import path from 'node:path';
 import { test } from '@playwright/test';
-import { DESKTOP, MOBILE, loggedInContext, readState, shot, users, watch, type TourUser } from './lib';
+import {
+  DESKTOP,
+  MOBILE,
+  loggedInContext,
+  readState,
+  shot,
+  users,
+  watch,
+  type TourUser,
+} from './lib';
 
 const spec = (process.env.SNAP || '').split(';').filter(Boolean);
 const themes = (process.env.SNAP_THEMES || 'dark,light').split(',');
@@ -31,7 +40,11 @@ test('snap', async ({ browser, baseURL }) => {
         await page.goto(urlPath, { waitUntil: 'networkidle' }).catch(() => undefined);
         await page.waitForTimeout(800);
         if (clickText) {
-          await page.getByRole('button', { name: clickText }).first().click().catch(() => undefined);
+          await page
+            .getByRole('button', { name: clickText })
+            .first()
+            .click()
+            .catch(() => undefined);
           await page.waitForTimeout(500);
         }
         await shot(page, path.join(out, `${name}-${theme}-${w}`), wt, !clickText);

@@ -12,7 +12,13 @@ const PAGES: [string, string][] = [
   ['new', '/transactions/new'],
 ];
 
-async function visitAll(browser: import('@playwright/test').Browser, u: TourUser, tag: string, locs: string[], vps: [string, { width: number; height: number }][]) {
+async function visitAll(
+  browser: import('@playwright/test').Browser,
+  u: TourUser,
+  tag: string,
+  locs: string[],
+  vps: [string, { width: number; height: number }][],
+) {
   for (const [vpName, vp] of vps) {
     for (const loc of locs) {
       const ctx = await loggedInContext(browser, u, vp);
@@ -38,36 +44,65 @@ async function wizard(page: Page, w: ReturnType<typeof watch>, tag: string) {
   await items.nth(n - 1).click();
   await page.waitForTimeout(500);
   await shot(page, `B-${tag}-wiz1-selected`, w);
-  await page.getByRole('button', { name: /İleri|Devam|Next/ }).last().click().catch(() => undefined);
+  await page
+    .getByRole('button', { name: /İleri|Devam|Next/ })
+    .last()
+    .click()
+    .catch(() => undefined);
   await page.waitForTimeout(800);
   await shot(page, `B-${tag}-wiz2-empty`, w);
   // invalid price first (form validation)
-  await page.locator('#price').fill('0.5').catch(() => undefined);
-  await page.getByRole('button', { name: /İleri|Devam|Next/ }).last().click().catch(() => undefined);
+  await page
+    .locator('#price')
+    .fill('0.5')
+    .catch(() => undefined);
+  await page
+    .getByRole('button', { name: /İleri|Devam|Next/ })
+    .last()
+    .click()
+    .catch(() => undefined);
   await page.waitForTimeout(500);
   await shot(page, `B-${tag}-wiz2-invalid`, w);
-  await page.locator('#price').fill('100').catch(() => undefined);
+  await page
+    .locator('#price')
+    .fill('100')
+    .catch(() => undefined);
   await page.waitForTimeout(500);
   await shot(page, `B-${tag}-wiz2-filled`, w);
-  await page.getByRole('button', { name: /İleri|Devam|Next/ }).last().click().catch(() => undefined);
+  await page
+    .getByRole('button', { name: /İleri|Devam|Next/ })
+    .last()
+    .click()
+    .catch(() => undefined);
   await page.waitForTimeout(800);
   await shot(page, `B-${tag}-wiz3`, w);
   const steam = page.locator('input[placeholder="76561198XXXXXXXXX"]');
   if (await steam.count()) {
     await steam.fill('12345');
-    await page.getByRole('button', { name: /İleri|Devam|Next/ }).last().click().catch(() => undefined);
+    await page
+      .getByRole('button', { name: /İleri|Devam|Next/ })
+      .last()
+      .click()
+      .catch(() => undefined);
     await page.waitForTimeout(500);
     await shot(page, `B-${tag}-wiz3-invalid`, w);
     await steam.fill('76561198000000061');
   }
-  await page.getByRole('button', { name: /İleri|Devam|Next/ }).last().click().catch(() => undefined);
+  await page
+    .getByRole('button', { name: /İleri|Devam|Next/ })
+    .last()
+    .click()
+    .catch(() => undefined);
   await page.waitForTimeout(800);
   await shot(page, `B-${tag}-wiz4`, w);
 }
 
 test('B: account pages', async ({ browser }) => {
   test.setTimeout(40 * 60 * 1000);
-  const both: [string, { width: number; height: number }][] = [['d', DESKTOP], ['m', MOBILE]];
+  const both: [string, { width: number; height: number }][] = [
+    ['d', DESKTOP],
+    ['m', MOBILE],
+  ];
   await visitAll(browser, users.seller, 'seller', ['tr', 'en'], both);
   await visitAll(browser, users.buyer, 'buyer', ['tr'], [['d', DESKTOP]]);
   await visitAll(browser, users.empty, 'empty', ['tr'], both);
@@ -77,7 +112,9 @@ test('B: account pages', async ({ browser }) => {
     const ctx = await loggedInContext(browser, users.seller, DESKTOP);
     const page = await ctx.newPage();
     const w = watch(page);
-    for (const [name, path] of PAGES.filter(([n]) => ['dashboard', 'new', 'settings'].includes(n))) {
+    for (const [name, path] of PAGES.filter(([n]) =>
+      ['dashboard', 'new', 'settings'].includes(n),
+    )) {
       await page.goto(`/${loc}${path}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(800);
       await shot(page, `B-seller-${name}-${loc}-d`, w);

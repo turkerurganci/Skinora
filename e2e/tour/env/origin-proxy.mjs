@@ -30,7 +30,8 @@ server.on('upgrade', (req, socket, head) => {
   const port = target(req.url);
   const up = net.connect(port, '127.0.0.1', () => {
     let raw = `${req.method} ${req.url} HTTP/1.1\r\n`;
-    for (let i = 0; i < req.rawHeaders.length; i += 2) raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+    for (let i = 0; i < req.rawHeaders.length; i += 2)
+      raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
     up.write(raw + '\r\n');
     if (head && head.length) up.write(head);
     up.pipe(socket);
@@ -40,4 +41,6 @@ server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => up.destroy());
 });
 
-server.listen(listen, '127.0.0.1', () => console.log(`origin-proxy :${listen} -> fe:${fe} be:${be}`));
+server.listen(listen, '127.0.0.1', () =>
+  console.log(`origin-proxy :${listen} -> fe:${fe} be:${be}`),
+);

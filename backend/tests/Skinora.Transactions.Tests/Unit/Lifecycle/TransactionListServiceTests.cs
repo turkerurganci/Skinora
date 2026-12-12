@@ -205,20 +205,34 @@ public sealed class TransactionListServiceTests : IDisposable
         _db.Set<BlockchainTransaction>().AddRange(
             new BlockchainTransaction
             {
-                Id = Guid.NewGuid(), TransactionId = waiting.Id, PaymentAddressId = depositId,
-                Type = BlockchainTransactionType.BUYER_PAYMENT, TxHash = "0xunder",
-                FromAddress = ValidWallet, ToAddress = "TDepositAddr00000000000000000000001",
-                Amount = 84.90m, Token = StablecoinType.USDT,
-                Status = BlockchainTransactionStatus.CONFIRMED, BlockNumber = 1, ConfirmationCount = 20,
-                CreatedAt = at, ConfirmedAt = at,
+                Id = Guid.NewGuid(),
+                TransactionId = waiting.Id,
+                PaymentAddressId = depositId,
+                Type = BlockchainTransactionType.BUYER_PAYMENT,
+                TxHash = "0xunder",
+                FromAddress = ValidWallet,
+                ToAddress = "TDepositAddr00000000000000000000001",
+                Amount = 84.90m,
+                Token = StablecoinType.USDT,
+                Status = BlockchainTransactionStatus.CONFIRMED,
+                BlockNumber = 1,
+                ConfirmationCount = 20,
+                CreatedAt = at,
+                ConfirmedAt = at,
             },
             new BlockchainTransaction
             {
-                Id = Guid.NewGuid(), TransactionId = waiting.Id,
-                Type = BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, TxHash = null,
-                FromAddress = string.Empty, ToAddress = ValidWallet,
-                Amount = 82.90m, GasFee = 2.00m, Token = StablecoinType.USDT,
-                Status = BlockchainTransactionStatus.PENDING, CreatedAt = at,
+                Id = Guid.NewGuid(),
+                TransactionId = waiting.Id,
+                Type = BlockchainTransactionType.INCORRECT_AMOUNT_REFUND,
+                TxHash = null,
+                FromAddress = string.Empty,
+                ToAddress = ValidWallet,
+                Amount = 82.90m,
+                GasFee = 2.00m,
+                Token = StablecoinType.USDT,
+                Status = BlockchainTransactionStatus.PENDING,
+                CreatedAt = at,
             });
         await _db.SaveChangesAsync();
 

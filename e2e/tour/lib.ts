@@ -6,8 +6,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { e2eConfig } from '../src/config';
 import { mintAccessToken } from '../src/jwt';
 
-export const TOUR_DIR = process.env.TOUR_DIR ||
-  path.join(__dirname, '..', 'tour-output');
+export const TOUR_DIR = process.env.TOUR_DIR || path.join(__dirname, '..', 'tour-output');
 export const SHOTS = path.join(TOUR_DIR, 'shots');
 export const STATE_FILE = path.join(TOUR_DIR, 'env', 'state.json');
 
@@ -35,15 +34,39 @@ export interface TourUser {
   name: string;
 }
 export const users = {
-  seller: { id: '11111111-1111-1111-1111-111111111111', steamId: '76561198000000060', name: 'E2E Seller' },
-  buyer: { id: '22222222-2222-2222-2222-222222222222', steamId: '76561198000000061', name: 'E2E Buyer' },
+  seller: {
+    id: '11111111-1111-1111-1111-111111111111',
+    steamId: '76561198000000060',
+    name: 'E2E Seller',
+  },
+  buyer: {
+    id: '22222222-2222-2222-2222-222222222222',
+    steamId: '76561198000000061',
+    name: 'E2E Buyer',
+  },
   // fresh user: no ToS/18+ stamps, no trade URL
-  fresh: { id: '33333333-3333-3333-3333-333333333301', steamId: '76561198000000071', name: 'Yeni Oyuncu' },
+  fresh: {
+    id: '33333333-3333-3333-3333-333333333301',
+    steamId: '76561198000000071',
+    name: 'Yeni Oyuncu',
+  },
   // ToS done, MA not verified, no wallet, no trade URL
-  noMa: { id: '33333333-3333-3333-3333-333333333302', steamId: '76561198000000072', name: 'MA Yok' },
+  noMa: {
+    id: '33333333-3333-3333-3333-333333333302',
+    steamId: '76561198000000072',
+    name: 'MA Yok',
+  },
   // ToS done, MA ok, no payout wallet, no trade URL, no transactions (empty lists)
-  empty: { id: '33333333-3333-3333-3333-333333333303', steamId: '76561198000000073', name: 'Bos Hesap' },
-  admin: { id: '55555555-5555-5555-5555-555555555555', steamId: '76561198000000099', name: 'E2E Admin' },
+  empty: {
+    id: '33333333-3333-3333-3333-333333333303',
+    steamId: '76561198000000073',
+    name: 'Bos Hesap',
+  },
+  admin: {
+    id: '55555555-5555-5555-5555-555555555555',
+    steamId: '76561198000000099',
+    name: 'E2E Admin',
+  },
 } satisfies Record<string, TourUser>;
 
 export function tokenFor(u: TourUser, role: 'user' | 'super_admin' = 'user'): string {
@@ -86,7 +109,8 @@ export function watch(page: Page): { errors: string[]; failed: string[] } {
   const errors: string[] = [];
   const failed: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, Number(process.env.TOUR_ERR_LEN || 300)));
+    if (m.type() === 'error')
+      errors.push(m.text().slice(0, Number(process.env.TOUR_ERR_LEN || 300)));
   });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + String(e).slice(0, 300)));
   page.on('response', (r) => {
@@ -109,10 +133,19 @@ export async function shot(
   const overflowX = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   );
-  log.push({ file: `${name}.png`, url: page.url(), consoleErrors: [...w.errors], failedRequests: [...w.failed], overflowX });
+  log.push({
+    file: `${name}.png`,
+    url: page.url(),
+    consoleErrors: [...w.errors],
+    failedRequests: [...w.failed],
+    overflowX,
+  });
   w.errors.length = 0;
   w.failed.length = 0;
-  fs.writeFileSync(path.join(TOUR_DIR, `shotlog-${process.env.TOUR_PART || 'x'}.json`), JSON.stringify(log, null, 2));
+  fs.writeFileSync(
+    path.join(TOUR_DIR, `shotlog-${process.env.TOUR_PART || 'x'}.json`),
+    JSON.stringify(log, null, 2),
+  );
 }
 
 export function readState(): Record<string, string> {

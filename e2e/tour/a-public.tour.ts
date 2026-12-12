@@ -23,7 +23,10 @@ const PAGES: [string, string][] = [
 
 test('A: public pages', async ({ browser }) => {
   test.setTimeout(30 * 60 * 1000);
-  for (const [vpName, vp] of [['d', DESKTOP], ['m', MOBILE]] as const) {
+  for (const [vpName, vp] of [
+    ['d', DESKTOP],
+    ['m', MOBILE],
+  ] as const) {
     for (const loc of ['tr', 'en']) {
       const ctx = await loggedInContext(browser, null, vp);
       const page = await ctx.newPage();
@@ -40,7 +43,9 @@ test('A: public pages', async ({ browser }) => {
     const ctx = await loggedInContext(browser, null, DESKTOP);
     const page = await ctx.newPage();
     const w = watch(page);
-    for (const [name, path] of PAGES.filter(([n]) => ['home', 'login', 'terms', '404'].includes(n))) {
+    for (const [name, path] of PAGES.filter(([n]) =>
+      ['home', 'login', 'terms', '404'].includes(n),
+    )) {
       await page.goto(`/${loc}${path}`, { waitUntil: 'networkidle' }).catch(() => undefined);
       await shot(page, `A-${name}-${loc}-d`, w);
     }

@@ -13,31 +13,154 @@ import * as api from '../src/api';
 import { db, closeDb, users, tokenFor, writeState } from './lib';
 
 const ITEMS: { key: string; name: string; type: string; exterior: string; catalog: string }[] = [
-  { key: 'created', name: 'AK-47 | Redline (Field-Tested)', type: 'Rifle', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'createdMulti', name: 'AWP | Asiimov (Field-Tested)', type: 'Sniper Rifle', exterior: 'Field-Tested', catalog: 'AWP_ASIIMOV' },
-  { key: 'accepted', name: 'M4A1-S | Printstream (Minimal Wear)', type: 'Rifle', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'confirmedTron', name: 'USP-S | Kill Confirmed (Minimal Wear)', type: 'Pistol', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'confirmedEth', name: 'Glock-18 | Fade (Factory New)', type: 'Pistol', exterior: 'Factory New', catalog: 'AWP_ASIIMOV' },
-  { key: 'paid', name: 'Desert Eagle | Blaze (Factory New)', type: 'Pistol', exterior: 'Factory New', catalog: 'AK47_REDLINE' },
-  { key: 'traded', name: 'AK-47 | Fire Serpent (Field-Tested)', type: 'Rifle', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'delivered', name: 'AWP | Dragon Lore (Battle-Scarred)', type: 'Sniper Rifle', exterior: 'Battle-Scarred', catalog: 'AWP_ASIIMOV' },
-  { key: 'completed', name: 'M4A4 | Howl (Field-Tested)', type: 'Rifle', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'cancelledSeller', name: 'P250 | Asiimov (Field-Tested)', type: 'Pistol', exterior: 'Field-Tested', catalog: 'AWP_ASIIMOV' },
-  { key: 'timeoutPayment', name: 'Five-SeveN | Hyper Beast (Minimal Wear)', type: 'Pistol', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'timeoutDelivery', name: 'MP9 | Starlight Protector (Minimal Wear)', type: 'SMG', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'dispute', name: 'Galil AR | Chatterbox (Field-Tested)', type: 'Rifle', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'hold', name: 'FAMAS | Roll Cage (Minimal Wear)', type: 'Rifle', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'flagged', name: 'StatTrak™ AK-47 | Neon Rider (Factory New)', type: 'Rifle', exterior: 'Factory New', catalog: 'AK47_REDLINE' },
-  { key: 'wrongToken', name: 'AUG | Akihabara Accept (Field-Tested)', type: 'Rifle', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'underpaid', name: 'SSG 08 | Dragonfire (Minimal Wear)', type: 'Sniper Rifle', exterior: 'Minimal Wear', catalog: 'AWP_ASIIMOV' },
-  { key: 'cancelledBuyer', name: 'Nova | Hyper Beast (Field-Tested)', type: 'Shotgun', exterior: 'Field-Tested', catalog: 'AK47_REDLINE' },
-  { key: 'timeoutAccept', name: 'MAC-10 | Neon Rider (Minimal Wear)', type: 'SMG', exterior: 'Minimal Wear', catalog: 'AK47_REDLINE' },
-  { key: 'spare', name: 'Sawed-Off | The Kraken (Factory New)', type: 'Shotgun', exterior: 'Factory New', catalog: 'AWP_ASIIMOV' },
+  {
+    key: 'created',
+    name: 'AK-47 | Redline (Field-Tested)',
+    type: 'Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'createdMulti',
+    name: 'AWP | Asiimov (Field-Tested)',
+    type: 'Sniper Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AWP_ASIIMOV',
+  },
+  {
+    key: 'accepted',
+    name: 'M4A1-S | Printstream (Minimal Wear)',
+    type: 'Rifle',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'confirmedTron',
+    name: 'USP-S | Kill Confirmed (Minimal Wear)',
+    type: 'Pistol',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'confirmedEth',
+    name: 'Glock-18 | Fade (Factory New)',
+    type: 'Pistol',
+    exterior: 'Factory New',
+    catalog: 'AWP_ASIIMOV',
+  },
+  {
+    key: 'paid',
+    name: 'Desert Eagle | Blaze (Factory New)',
+    type: 'Pistol',
+    exterior: 'Factory New',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'traded',
+    name: 'AK-47 | Fire Serpent (Field-Tested)',
+    type: 'Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'delivered',
+    name: 'AWP | Dragon Lore (Battle-Scarred)',
+    type: 'Sniper Rifle',
+    exterior: 'Battle-Scarred',
+    catalog: 'AWP_ASIIMOV',
+  },
+  {
+    key: 'completed',
+    name: 'M4A4 | Howl (Field-Tested)',
+    type: 'Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'cancelledSeller',
+    name: 'P250 | Asiimov (Field-Tested)',
+    type: 'Pistol',
+    exterior: 'Field-Tested',
+    catalog: 'AWP_ASIIMOV',
+  },
+  {
+    key: 'timeoutPayment',
+    name: 'Five-SeveN | Hyper Beast (Minimal Wear)',
+    type: 'Pistol',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'timeoutDelivery',
+    name: 'MP9 | Starlight Protector (Minimal Wear)',
+    type: 'SMG',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'dispute',
+    name: 'Galil AR | Chatterbox (Field-Tested)',
+    type: 'Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'hold',
+    name: 'FAMAS | Roll Cage (Minimal Wear)',
+    type: 'Rifle',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'flagged',
+    name: 'StatTrak™ AK-47 | Neon Rider (Factory New)',
+    type: 'Rifle',
+    exterior: 'Factory New',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'wrongToken',
+    name: 'AUG | Akihabara Accept (Field-Tested)',
+    type: 'Rifle',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'underpaid',
+    name: 'SSG 08 | Dragonfire (Minimal Wear)',
+    type: 'Sniper Rifle',
+    exterior: 'Minimal Wear',
+    catalog: 'AWP_ASIIMOV',
+  },
+  {
+    key: 'cancelledBuyer',
+    name: 'Nova | Hyper Beast (Field-Tested)',
+    type: 'Shotgun',
+    exterior: 'Field-Tested',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'timeoutAccept',
+    name: 'MAC-10 | Neon Rider (Minimal Wear)',
+    type: 'SMG',
+    exterior: 'Minimal Wear',
+    catalog: 'AK47_REDLINE',
+  },
+  {
+    key: 'spare',
+    name: 'Sawed-Off | The Kraken (Factory New)',
+    type: 'Shotgun',
+    exterior: 'Factory New',
+    catalog: 'AWP_ASIIMOV',
+  },
 ];
 const assetOf = (i: number) => String(22220000001 + i);
 const classOf = (i: number) => String(910000000 + i);
 
-async function insertUser(u: { id: string; steamId: string; name: string }, opts: { tos: boolean; ma: boolean }) {
+async function insertUser(
+  u: { id: string; steamId: string; name: string },
+  opts: { tos: boolean; ma: boolean },
+) {
   const p = await db();
   await p
     .request()
@@ -82,24 +205,37 @@ test('setup: seed + one transaction per state', async () => {
   // Limits that a 20-transaction tour would trip (harness-style admin settings).
   await p.request().query(`UPDATE SystemSettings SET Value='100', UpdatedAt=SYSUTCDATETIME()
      WHERE [Key] IN ('max_concurrent_transactions','high_volume_count_threshold','cancel_limit_count')`);
-  await p.request().query(`UPDATE SystemSettings SET Value='1000000', UpdatedAt=SYSUTCDATETIME() WHERE [Key]='high_volume_amount_threshold'`);
+  await p
+    .request()
+    .query(
+      `UPDATE SystemSettings SET Value='1000000', UpdatedAt=SYSUTCDATETIME() WHERE [Key]='high_volume_amount_threshold'`,
+    );
   // Seller's real-looking display name for the tour.
-  await p.request().query(`UPDATE Users SET SteamDisplayName=N'kAzE_trader' WHERE Id='${users.seller.id}';
+  await p.request()
+    .query(`UPDATE Users SET SteamDisplayName=N'kAzE_trader' WHERE Id='${users.seller.id}';
      UPDATE Users SET SteamDisplayName=N'Mert.cs2' WHERE Id='${users.buyer.id}';`);
 
   // Items + price caches.
   for (const it of ITEMS) {
-    await p
-      .request()
-      .input('name', sql.NVarChar(200), it.name)
+    await p.request().input('name', sql.NVarChar(200), it.name)
       .query(`DELETE FROM ItemPriceCaches WHERE MarketHashName=@name;
         INSERT INTO ItemPriceCaches (Id, MarketHashName, MedianPrice, LowestPrice, FetchedAt, Source, CreatedAt, UpdatedAt)
         VALUES (NEWID(), @name, 100.00, 98.50, SYSUTCDATETIME(), 'STEAM_MARKET', SYSUTCDATETIME(), SYSUTCDATETIME());`);
   }
   const inv = await api.setFakeInventory(seed.sellerSteamId, {
     items: [
-      { catalog: 'AK47_REDLINE', assetId: seed.itemAssetId, name: seed.itemMarketHashName, marketHashName: seed.itemMarketHashName },
-      { catalog: 'AWP_ASIIMOV', assetId: seed.secondItemAssetId, name: seed.secondItemMarketHashName, marketHashName: seed.secondItemMarketHashName },
+      {
+        catalog: 'AK47_REDLINE',
+        assetId: seed.itemAssetId,
+        name: seed.itemMarketHashName,
+        marketHashName: seed.itemMarketHashName,
+      },
+      {
+        catalog: 'AWP_ASIIMOV',
+        assetId: seed.secondItemAssetId,
+        name: seed.secondItemMarketHashName,
+        marketHashName: seed.secondItemMarketHashName,
+      },
       ...ITEMS.map((it, i) => ({
         catalog: it.catalog,
         assetId: assetOf(i),
@@ -176,26 +312,50 @@ test('setup: seed + one transaction per state', async () => {
 
   await toPaid('paid');
   await toPaid('traded');
-  const tradeT = await api.simulateFakeTrade(seed.sellerSteamId, seed.buyerSteamId, assetOf(idx('traded')));
+  const tradeT = await api.simulateFakeTrade(
+    seed.sellerSteamId,
+    seed.buyerSteamId,
+    assetOf(idx('traded')),
+  );
   expect(tradeT.ok).toBeTruthy();
 
   await toPaid('delivered');
-  const tradeD = await api.simulateFakeTrade(seed.sellerSteamId, seed.buyerSteamId, assetOf(idx('delivered')));
+  const tradeD = await api.simulateFakeTrade(
+    seed.sellerSteamId,
+    seed.buyerSteamId,
+    assetOf(idx('delivered')),
+  );
   expect(tradeD.ok).toBeTruthy();
   expect((await api.confirmReceipt(bT, ids.delivered)).ok).toBeTruthy();
 
   await toPaid('completed', 'ETHEREUM', ['TRON', 'ETHEREUM']);
-  const tradeC = await api.simulateFakeTrade(seed.sellerSteamId, seed.buyerSteamId, assetOf(idx('completed')));
+  const tradeC = await api.simulateFakeTrade(
+    seed.sellerSteamId,
+    seed.buyerSteamId,
+    assetOf(idx('completed')),
+  );
   expect(tradeC.ok).toBeTruthy();
   expect((await api.confirmReceipt(bT, ids.completed)).ok).toBeTruthy();
   await waitFor('completed', 'ITEM_DELIVERED');
   await releaseProtectionAndOpenSettlement(ids.completed, api.newAssetIdOf(tradeC));
 
   await create('cancelledSeller');
-  expect((await api.cancelTransaction(sT, ids.cancelledSeller, 'Fiyati yanlis girdim, yeniden listeleyecegim.')).ok).toBeTruthy();
+  expect(
+    (
+      await api.cancelTransaction(
+        sT,
+        ids.cancelledSeller,
+        'Fiyati yanlis girdim, yeniden listeleyecegim.',
+      )
+    ).ok,
+  ).toBeTruthy();
   await create('cancelledBuyer');
   await accept('cancelledBuyer');
-  const cb = await api.cancelTransaction(bT, ids.cancelledBuyer, 'Vazgectim, baska bir esya alacagim.');
+  const cb = await api.cancelTransaction(
+    bT,
+    ids.cancelledBuyer,
+    'Vazgectim, baska bir esya alacagim.',
+  );
   console.log('buyer cancel', cb.status, JSON.stringify(cb.body));
 
   await create('timeoutAccept');
@@ -240,7 +400,12 @@ test('setup: seed + one transaction per state', async () => {
 
   writeState(ids);
   for (const k of ['timeoutAccept', 'timeoutPayment', 'timeoutDelivery']) {
-    console.log(k, await api.pollStatus(bT, ids[k], 'CANCELLED_TIMEOUT', { timeoutMs: 60_000 }).catch((e) => String(e)));
+    console.log(
+      k,
+      await api
+        .pollStatus(bT, ids[k], 'CANCELLED_TIMEOUT', { timeoutMs: 60_000 })
+        .catch((e) => String(e)),
+    );
   }
   console.log(JSON.stringify(ids, null, 2));
   await closeDb();

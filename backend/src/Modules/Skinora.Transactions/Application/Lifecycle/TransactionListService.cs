@@ -112,12 +112,12 @@ public sealed class TransactionListService : ITransactionListService
         var items = pageRows
             .Select(r => MapRow(r, callerId, counterpartyById, nowUtc, warningPercent)
                 with
-                {
-                    PaymentIssue = paymentIssueById.GetValueOrDefault(r.Id),
-                    // T172i Orta 14 — only the seller sees their own asset id (the
-                    // wizard greys out items already committed to an open listing).
-                    ItemAssetId = r.SellerId == callerId ? r.ItemAssetId : null,
-                })
+            {
+                PaymentIssue = paymentIssueById.GetValueOrDefault(r.Id),
+                // T172i Orta 14 — only the seller sees their own asset id (the
+                // wizard greys out items already committed to an open listing).
+                ItemAssetId = r.SellerId == callerId ? r.ItemAssetId : null,
+            })
             .ToList();
 
         return new PagedResult<TransactionListItemDto>

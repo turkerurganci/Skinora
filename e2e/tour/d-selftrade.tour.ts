@@ -6,9 +6,11 @@ import { DESKTOP, db, closeDb, loggedInContext, shot, tokenFor, users, watch } f
 
 test('D: self-trade probe', async ({ browser }) => {
   const p = await db();
-  const r = await p.request().query(
-    `SELECT TOP 1 CAST(Id AS varchar(40)) id FROM Transactions WHERE SellerId=BuyerId AND Status='CREATED' ORDER BY CreatedAt DESC`,
-  );
+  const r = await p
+    .request()
+    .query(
+      `SELECT TOP 1 CAST(Id AS varchar(40)) id FROM Transactions WHERE SellerId=BuyerId AND Status='CREATED' ORDER BY CreatedAt DESC`,
+    );
   const id = r.recordset[0]?.id as string;
   console.log('self tx', id);
   const ctx = await loggedInContext(browser, users.seller, DESKTOP);
@@ -20,7 +22,10 @@ test('D: self-trade probe', async ({ browser }) => {
   const sT = tokenFor(users.seller);
   const det = await api.getTransaction(sT, id);
   const d = api.unwrap(det.body);
-  console.log('role/canAccept', JSON.stringify({ role: d.role ?? d.viewerRole, available: d.availableActions ?? d.actions }));
+  console.log(
+    'role/canAccept',
+    JSON.stringify({ role: d.role ?? d.viewerRole, available: d.availableActions ?? d.actions }),
+  );
   const acc = await api.acceptTransaction(
     sT,
     id,
