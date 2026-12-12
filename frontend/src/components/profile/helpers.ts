@@ -23,6 +23,28 @@ export function formatPercent(value: number | null, locale?: string): string {
   return formatPercentBase(value * 100, locale, 1);
 }
 
+export type AccountAgeUnit = "day" | "month" | "year";
+
+// Anahtarlar arka ucun ürettiği metindir (dış veri), tanımlayıcı değil.
+const AGE_UNITS = new Map<string, AccountAgeUnit>([
+  ["gün", "day"],
+  ["ay", "month"],
+  ["yıl", "year"],
+]);
+
+/**
+ * Backend hesap yaşını Türkçe sabit kalıpta yollar (`AccountAgeFormatter`:
+ * "3 gün", "6 ay", "2 yıl"). T172i Düşük 10: EN profilde "Account age: 2 ay"
+ * görünüyordu. Kalıp çözülürse sayı + birim döner (metin i18n'den kurulur);
+ * çözülmezse null — çağıran ham metni gösterir.
+ */
+export function parseAccountAge(raw: string): { count: number; unit: AccountAgeUnit } | null {
+  const match = /^(\d+)\s+(gün|ay|yıl)$/.exec(raw.trim());
+  if (!match) return null;
+  const unit = AGE_UNITS.get(match[2]);
+  return unit ? { count: Number(match[1]), unit } : null;
+}
+
 export function formatScore(value: number | null, locale?: string): string {
   if (value === null) return "—";
   return formatNumber(value, locale, {

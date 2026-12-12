@@ -62,6 +62,8 @@ export interface TransactionListItem {
    * rejected payment (07 §7.5 paymentEvents type). Absent otherwise.
    */
   paymentIssue?: string;
+  /** T172i Orta 14 — listed Steam asset id; seller rows only. */
+  itemAssetId?: string;
 }
 
 export interface TransactionListQuery {

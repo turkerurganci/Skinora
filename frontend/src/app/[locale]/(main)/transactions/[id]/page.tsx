@@ -223,6 +223,7 @@ export default function TransactionDetailPage({ params }: TransactionDetailPageP
         detail={data}
         profileWallets={profile.data?.wallets ?? []}
         defaultSteamTradeUrl={profile.data?.steamTradeUrl ?? null}
+        viewerSteamId={profile.data?.steamId ?? null}
         isAuthenticated={isAuthenticated}
         isSuspended={isSuspended}
         onRefetch={handleRefetch}

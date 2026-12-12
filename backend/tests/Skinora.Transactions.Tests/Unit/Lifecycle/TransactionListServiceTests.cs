@@ -363,6 +363,21 @@ public sealed class TransactionListServiceTests : IDisposable
         Assert.Equal("buyer", Assert.Single(result.Items).UserRole);
     }
 
+    // ─── T172i Orta 14 — listed asset id, seller rows only ────────────────
+
+    [Fact]
+    public async Task ItemAssetId_Is_Shown_To_The_Seller_Only()
+    {
+        await SeedUsersAsync();
+        var tx = await SeedTxAsync(TransactionStatus.ACCEPTED, sellerId: _seller.Id, buyerId: _buyer.Id);
+
+        var asSeller = await _sut.ListAsync(_seller.Id, Query(TransactionListTab.Active), default);
+        var asBuyer = await _sut.ListAsync(_buyer.Id, Query(TransactionListTab.Active), default);
+
+        Assert.Equal(tx.ItemAssetId, Assert.Single(asSeller.Items).ItemAssetId);
+        Assert.Null(Assert.Single(asBuyer.Items).ItemAssetId);
+    }
+
     // ─── Counterparty resolution ───────────────────────────────────────────
 
     [Fact]

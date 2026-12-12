@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
+import { buttonClasses } from "@/components/ui/Button";
 import { CountdownTimer } from "@/components/common";
 import type { EligibilityResponse } from "@/lib/api/transactions";
 import type { NetworkGateReason } from "@/lib/transactions/networkChoice";
@@ -84,10 +85,10 @@ function ReasonBanner({ reason, eligibility, locale, t }: ReasonBannerProps) {
   switch (reason) {
     case REASON.MA:
       return (
-        <Banner tone="red" title={t("ma.title")} description={t("ma.description")}>
+        <Banner tone="setup" title={t("ma.title")} description={t("ma.description")}>
           <Link
             href={`/${locale}/auth/mobile-authenticator`}
-            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className={buttonClasses({ variant: "primary", size: "sm" })}
           >
             {t("ma.cta")}
           </Link>
@@ -142,13 +143,13 @@ function ReasonBanner({ reason, eligibility, locale, t }: ReasonBannerProps) {
     case REASON.WALLET_MISSING:
       return (
         <Banner
-          tone="red"
+          tone="setup"
           title={t("walletMissing.title")}
           description={t("walletMissing.description")}
         >
           <Link
             href={`/${locale}/profile`}
-            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className={buttonClasses({ variant: "primary", size: "sm" })}
           >
             {t("walletMissing.cta")}
           </Link>
@@ -222,7 +223,7 @@ export function NetworkGate({ reason, openNetworks }: NetworkGateProps) {
         />
       ) : (
         <Banner
-          tone="red"
+          tone="setup"
           title={t("noPayoutOnOpenNetwork.title")}
           description={t("noPayoutOnOpenNetwork.description", {
             networks: openNetworks.map(networkLabel).join(", "),
@@ -230,7 +231,7 @@ export function NetworkGate({ reason, openNetworks }: NetworkGateProps) {
         >
           <Link
             href={`/${locale}/profile`}
-            className="inline-flex items-center justify-center rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className={buttonClasses({ variant: "primary", size: "sm" })}
           >
             {t("walletMissing.cta")}
           </Link>
@@ -240,9 +241,11 @@ export function NetworkGate({ reason, openNetworks }: NetworkGateProps) {
   );
 }
 
-type BannerTone = "red" | "orange" | "amber";
+// Orta 16 — kurulum adımı (MA, ödeme adresi) hata değildir: nötr kart + vurgu.
+type BannerTone = "setup" | "red" | "orange" | "amber";
 
 const TONE_STYLES: Record<BannerTone, string> = {
+  setup: "surface-card border-accent/30 text-fg [&_p]:text-fg-muted",
   red: "border-danger/30 bg-danger-soft text-danger-text",
   orange: "border-warning/30 bg-warning-soft text-warning-text",
   amber: "border-warning/30 bg-warning-soft text-warning-text",
@@ -257,7 +260,11 @@ interface BannerProps {
 
 function Banner({ tone, title, description, children }: BannerProps) {
   return (
-    <div role="alert" className={`rounded-[var(--radius-card)] border p-4 ${TONE_STYLES[tone]}`}>
+    <div
+      role={tone === "setup" ? "note" : "alert"}
+      className={`rounded-[var(--radius-card)] border p-4 ${TONE_STYLES[tone]}`}
+      data-tone={tone}
+    >
       <h3 className="text-sm font-semibold">{title}</h3>
       {description && <p className="mt-1 text-sm">{description}</p>}
       {children && <div className="mt-3">{children}</div>}

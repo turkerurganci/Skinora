@@ -31,6 +31,27 @@ function renderRow(item: TransactionListItem) {
 
 afterEach(cleanup);
 
+describe("TransactionRow lapsed deadline", () => {
+  it("an expired your-turn row is not your move and says it is closing", () => {
+    const { container } = renderRow({
+      ...base,
+      status: "PAYMENT_RECEIVED" as TransactionListItem["status"],
+      userRole: "seller",
+      activeTimeout: {
+        type: "DELIVERY",
+        expiresAt: "2020-01-01T00:00:00Z",
+        remainingSeconds: 0,
+        warningThresholdPercent: 10,
+      },
+    });
+    expect(screen.getAllByTestId("transaction-row-lapsed")[0].textContent).toBe(
+      en.dashboard.row.lapsed,
+    );
+    expect(container.querySelector("[data-your-turn]")).toBeNull();
+    expect(screen.getByText(en.status.PAYMENT_RECEIVED)).toBeTruthy();
+  });
+});
+
 describe("TransactionRow payment issue (T172i K2)", () => {
   it("plain awaiting payment has no secondary line", () => {
     renderRow(base);

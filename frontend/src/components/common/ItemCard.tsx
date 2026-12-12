@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { Check } from "lucide-react";
+import { ItemImage } from "@/components/ui/ItemImage";
+import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils/cn";
 
 export type ItemCardVariant = "compact" | "detailed" | "selectable";
@@ -20,25 +23,34 @@ export interface ItemCardProps {
   variant: ItemCardVariant;
   selected?: boolean;
   onSelect?: (item: ItemCardItem) => void;
+  /** Seçilemez (takas edilemez ya da açık ilanda); kart sönük, tıklanmaz. */
+  disabled?: boolean;
+  /** Kartın altında durum notu (ör. "Açık ilanda") — rozet yerine. */
+  note?: ReactNode;
   className?: string;
 }
 
-const PLACEHOLDER =
-  "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%20120%2090'%3E%3Crect%20fill%3D'%23e5e7eb'%20width%3D'120'%20height%3D'90'/%3E%3Ctext%20x%3D'50%25'%20y%3D'50%25'%20text-anchor%3D'middle'%20fill%3D'%239ca3af'%20font-family%3D'sans-serif'%20font-size%3D'14'%20dy%3D'.3em'%3ECS2%3C/text%3E%3C/svg%3E";
-
-export function ItemCard({ item, variant, selected, onSelect, className }: ItemCardProps) {
+/**
+ * Eşya kartı (T172i): görsel her zaman `ItemImage` (nadirlik ışığı, görsel
+ * yoksa silah silueti — kırık resim yok, Orta 25).
+ */
+export function ItemCard({
+  item,
+  variant,
+  selected,
+  onSelect,
+  disabled,
+  note,
+  className,
+}: ItemCardProps) {
   const t = useTranslations("itemCard");
-  const [imgSrc, setImgSrc] = useState(item.imageUrl ?? PLACEHOLDER);
 
-  const tradeableBadge = (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        item.tradeable ? "bg-green-100 text-success-text" : "bg-danger-soft text-danger-text",
-      )}
-    >
+  const statusBadge = note ? (
+    note
+  ) : (
+    <Badge tone={item.tradeable ? "success" : "danger"} dot>
       {item.tradeable ? t("tradeable") : t("nonTradeable")}
-    </span>
+    </Badge>
   );
 
   if (variant === "compact") {
@@ -49,15 +61,10 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
           className,
         )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={imgSrc}
-          alt={item.name}
-          onError={() => setImgSrc(PLACEHOLDER)}
-          className="h-10 w-14 flex-shrink-0 rounded object-cover"
-        />
+        <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="xs" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{item.name}</p>
+          <p className="truncate text-sm font-medium text-fg">{item.name}</p>
+          {item.wear && <p className="truncate text-xs text-fg-subtle">{item.wear}</p>}
         </div>
       </div>
     );
@@ -67,56 +74,52 @@ export function ItemCard({ item, variant, selected, onSelect, className }: ItemC
     return (
       <button
         type="button"
-        onClick={() => onSelect?.(item)}
+        onClick={disabled ? undefined : () => onSelect?.(item)}
         aria-pressed={selected}
+        aria-disabled={disabled || undefined}
+        disabled={disabled}
         className={cn(
-          "flex w-full flex-col items-start gap-2 rounded-[var(--radius-card)] border-2 bg-surface p-3 text-left transition-colors hover:border-accent/30",
-          selected ? "border-accent ring-2 ring-accent/30" : "border-line",
+          "group relative flex w-full flex-col items-start gap-2.5 rounded-[var(--radius-card)] border bg-surface p-3 text-left transition-[border-color,background-color,transform] duration-150",
+          selected
+            ? "border-accent ring-2 ring-accent/30"
+            : "border-line hover:border-line-strong hover:bg-raised",
+          disabled && "cursor-not-allowed opacity-55 hover:border-line hover:bg-surface",
           className,
         )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={imgSrc}
-          alt={item.name}
-          onError={() => setImgSrc(PLACEHOLDER)}
-          className="h-24 w-full rounded object-cover"
-        />
-        <p className="line-clamp-2 text-sm font-medium">{item.name}</p>
-        {item.wear && <p className="text-xs text-fg-subtle">{item.wear}</p>}
-        {tradeableBadge}
+        {selected && (
+          <span
+            aria-hidden="true"
+            className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-fg"
+          >
+            <Check className="h-3.5 w-3.5" />
+          </span>
+        )}
+        <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="md" />
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-fg">
+          {item.name}
+        </p>
+        {item.wear && <p className="-mt-1.5 text-xs text-fg-subtle">{item.wear}</p>}
+        {statusBadge}
       </button>
     );
   }
 
   return (
-    <div className={cn("flex flex-col gap-3 surface-card p-4", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={imgSrc}
-        alt={item.name}
-        onError={() => setImgSrc(PLACEHOLDER)}
-        className="h-40 w-full rounded object-cover"
-      />
-      <div className="space-y-1">
-        <h3 className="text-base font-semibold">{item.name}</h3>
-        {item.type && (
-          <p className="text-sm text-fg-muted">
-            {t("type")}: {item.type}
-          </p>
-        )}
-        {item.wear && (
-          <p className="text-sm text-fg-muted">
-            {t("wear")}: {item.wear}
-          </p>
-        )}
+    <div className={cn("surface-card flex flex-col gap-4 p-4 sm:p-5", className)}>
+      <ItemImage src={item.imageUrl} name={item.name} type={item.type} size="lg" />
+      <div className="space-y-2">
+        <h3 className="text-lg font-semibold leading-snug text-fg">{item.name}</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {item.wear && <Badge tone="neutral">{item.wear}</Badge>}
+          {item.type && <Badge tone="neutral">{item.type}</Badge>}
+        </div>
         {item.steamItemId && (
-          <p className="text-sm text-fg-muted">
-            {t("assetId")}: <span className="font-mono text-xs">{item.steamItemId}</span>
+          <p className="text-xs text-fg-subtle">
+            {t("assetId")}: <span className="num font-mono">{item.steamItemId}</span>
           </p>
         )}
       </div>
-      <div>{tradeableBadge}</div>
     </div>
   );
 }

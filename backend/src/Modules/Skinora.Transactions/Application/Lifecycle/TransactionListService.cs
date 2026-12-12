@@ -84,6 +84,7 @@ public sealed class TransactionListService : ITransactionListService
                 Id = t.Id,
                 ItemName = t.ItemName,
                 ItemIconUrl = t.ItemIconUrl,
+                ItemAssetId = t.ItemAssetId,
                 Status = t.Status,
                 Price = t.Price,
                 Stablecoin = t.StablecoinType,
@@ -110,7 +111,13 @@ public sealed class TransactionListService : ITransactionListService
         var warningPercent = await TimeoutWarningThreshold.ReadPercentAsync(_db, cancellationToken);
         var items = pageRows
             .Select(r => MapRow(r, callerId, counterpartyById, nowUtc, warningPercent)
-                with { PaymentIssue = paymentIssueById.GetValueOrDefault(r.Id) })
+                with
+                {
+                    PaymentIssue = paymentIssueById.GetValueOrDefault(r.Id),
+                    // T172i Orta 14 — only the seller sees their own asset id (the
+                    // wizard greys out items already committed to an open listing).
+                    ItemAssetId = r.SellerId == callerId ? r.ItemAssetId : null,
+                })
             .ToList();
 
         return new PagedResult<TransactionListItemDto>
@@ -265,6 +272,7 @@ public sealed class TransactionListService : ITransactionListService
         public Guid Id { get; init; }
         public string ItemName { get; init; } = string.Empty;
         public string? ItemIconUrl { get; init; }
+        public string ItemAssetId { get; init; } = string.Empty;
         public TransactionStatus Status { get; init; }
         public decimal Price { get; init; }
         public StablecoinType Stablecoin { get; init; }

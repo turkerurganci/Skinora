@@ -34,7 +34,7 @@ export default function PublicProfilePage({ params }: PublicProfilePageProps) {
 
   if (profile.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-24 w-full" />
       </div>
@@ -42,12 +42,21 @@ export default function PublicProfilePage({ params }: PublicProfilePageProps) {
   }
 
   if (profile.error instanceof ApiError && profile.error.status === 404) {
-    return <ErrorState title={t("errors.notFound.title")} message={t("errors.notFound.message")} />;
+    return (
+      <div className="px-4 py-12">
+        <ErrorState
+          kind="notFound"
+          title={t("errors.notFound.title")}
+          message={t("errors.notFound.message")}
+        />
+      </div>
+    );
   }
 
   if (profile.isError || !profile.data) {
     return (
       <ErrorState
+        className="my-12"
         title={t("errors.generic.title")}
         message={t("errors.generic.message")}
         onRetry={() => profile.refetch()}
@@ -58,13 +67,14 @@ export default function PublicProfilePage({ params }: PublicProfilePageProps) {
   const data = profile.data;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
       <ProfileHeader
         displayName={data.displayName}
         avatarUrl={data.avatarUrl}
         steamId={null}
         accountAge={data.accountAge}
         variant="public"
+        isNewUser={data.completedTransactionCount === 0}
       />
 
       <ReputationCard

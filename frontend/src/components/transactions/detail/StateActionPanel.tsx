@@ -34,6 +34,8 @@ export interface StateActionPanelProps {
    */
   profileWallets: readonly UserWalletEntry[];
   defaultSteamTradeUrl: string | null;
+  /** T172i — kabul formunda takas bağlantısının sahiplik kontrolü için. */
+  viewerSteamId?: string | null;
   isAuthenticated: boolean;
   isSuspended: boolean;
   onRefetch: () => void;
@@ -76,6 +78,7 @@ export function StateActionPanel({
   detail,
   profileWallets,
   defaultSteamTradeUrl,
+  viewerSteamId,
   isAuthenticated,
   isSuspended,
   onRefetch,
@@ -238,6 +241,7 @@ export function StateActionPanel({
         detail={detail}
         profileWallets={profileWallets}
         defaultSteamTradeUrl={defaultSteamTradeUrl}
+        viewerSteamId={viewerSteamId}
         isAuthenticated={isAuthenticated}
         isSuspended={isSuspended}
         onAccepted={onRefetch}
@@ -312,6 +316,8 @@ interface PrimaryActionPanelProps {
   detail: TransactionDetailResponse;
   profileWallets: readonly UserWalletEntry[];
   defaultSteamTradeUrl: string | null;
+  /** T172i — kabul formunda takas bağlantısının sahiplik kontrolü için. */
+  viewerSteamId?: string | null;
   isAuthenticated: boolean;
   isSuspended: boolean;
   onAccepted: () => void;
@@ -327,6 +333,7 @@ function PrimaryActionPanel({
   detail,
   profileWallets,
   defaultSteamTradeUrl,
+  viewerSteamId,
   isAuthenticated,
   isSuspended,
   onAccepted,
@@ -350,6 +357,7 @@ function PrimaryActionPanel({
           stablecoin={detail.stablecoin}
           profileWallets={profileWallets}
           defaultSteamTradeUrl={defaultSteamTradeUrl}
+          viewerSteamId={viewerSteamId}
           disabled={cantAccept || isSuspended || !isAuthenticated}
           disabledReason={
             isSuspended

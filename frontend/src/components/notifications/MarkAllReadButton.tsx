@@ -1,6 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { CheckCheck } from "lucide-react";
+import { buttonClasses } from "@/components/ui/Button";
 import { useMarkAllRead } from "@/lib/hooks/useNotificationMutations";
 
 export interface MarkAllReadButtonProps {
@@ -22,8 +24,9 @@ export function MarkAllReadButton({ enabled }: MarkAllReadButtonProps) {
       type="button"
       onClick={() => markAll.mutate()}
       disabled={disabled}
-      className="text-sm font-medium text-accent-text hover:text-accent-text disabled:cursor-not-allowed disabled:text-fg-subtle"
+      className={buttonClasses({ variant: "secondary", size: "sm", className: "gap-1.5" })}
     >
+      <CheckCheck className="h-4 w-4" aria-hidden="true" />
       {markAll.isPending ? t("markAllRead.pending") : t("markAllRead.label")}
     </button>
   );

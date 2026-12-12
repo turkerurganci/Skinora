@@ -97,23 +97,42 @@ export function FeesSection() {
   );
 }
 
-export function PrerequisiteSection() {
+/**
+ * K3 — USDT ön koşul kartı. Açılışta bölüm olarak, davet sayfasında kabul
+ * formundan önce tek başına kullanılır (alıcı bunu kabul ekranında öğrenmesin).
+ */
+export function PrerequisiteCard({
+  headingId,
+  as: Heading = "h2",
+}: {
+  headingId: string;
+  as?: "h2" | "h3";
+}) {
   const t = useTranslations("landing.prerequisite");
+  return (
+    <div
+      className="surface-card flex flex-col gap-5 border-warning/30 p-6 sm:flex-row sm:items-start sm:p-8"
+      data-testid="usdt-prerequisite"
+    >
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-text">
+        <Landmark className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div>
+        <Heading id={headingId} className="text-lg font-semibold text-fg">
+          {t("title")}
+        </Heading>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">{t("body")}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">{t("turkey")}</p>
+      </div>
+    </div>
+  );
+}
+
+export function PrerequisiteSection() {
   return (
     <section className="border-t border-line px-4 py-16 sm:px-6" aria-labelledby="prereq-title">
       <div className="mx-auto max-w-6xl">
-        <div className="surface-card flex flex-col gap-5 border-warning/30 p-6 sm:flex-row sm:items-start sm:p-8">
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-text">
-            <Landmark className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="prereq-title" className="text-lg font-semibold text-fg">
-              {t("title")}
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">{t("body")}</p>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">{t("turkey")}</p>
-          </div>
-        </div>
+        <PrerequisiteCard headingId="prereq-title" />
       </div>
     </section>
   );

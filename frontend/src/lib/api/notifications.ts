@@ -11,6 +11,8 @@ export interface NotificationListItem {
   id: string;
   type: NotificationType;
   message: string;
+  /** T172i — bildirim gövdesi (eşya adı, sebep); boşsa null. Eski sunucuda yok. */
+  detail?: string | null;
   targetType: "transaction" | "flag" | null;
   targetId: string | null;
   isRead: boolean;

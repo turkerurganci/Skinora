@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useLocale } from "next-intl";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { updateLanguage, type SupportedLanguage } from "@/lib/api/settings";
 import { getMe } from "@/lib/api/auth";
 import { isAdminRole } from "@/lib/auth/roles";
 import { useAuthStore } from "@/lib/stores/auth-store";
@@ -50,6 +52,28 @@ export function AuthInitializer() {
       avatarUrl: data.avatarUrl,
     });
   }, [data, setProfile]);
+
+  // T172i Orta 7 — bildirimler kullanıcının kayıtlı dilinde üretilir (varsayılan
+  // "en"); arayüz TR iken bildirimler İngilizce geliyordu. Kayıtlı dil, oturum
+  // açık kullanıcının gördüğü arayüz diline eşitlenir (oturum başına bir kez).
+  const locale = useLocale() as SupportedLanguage;
+  const queryClient = useQueryClient();
+  const syncedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || !data.language || data.language === locale) return;
+    const key = `${data.id}:${locale}`;
+    if (syncedFor.current === key) return;
+    syncedFor.current = key;
+    updateLanguage(locale)
+      .then(() => {
+        queryClient.setQueryData(["auth", "me"], { ...data, language: locale });
+        void queryClient.invalidateQueries({ queryKey: ["users", "me", "settings"] });
+      })
+      .catch(() => {
+        // Sessiz: bir sonraki sayfa açılışında yeniden denenir.
+        syncedFor.current = null;
+      });
+  }, [data, locale, queryClient]);
 
   return null;
 }

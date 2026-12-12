@@ -9,10 +9,7 @@ export interface NotificationListProps {
 
 export function NotificationList({ items }: NotificationListProps) {
   return (
-    <ul
-      role="list"
-      className="divide-y divide-line rounded-[var(--radius-control)] border border-line bg-surface"
-    >
+    <ul role="list" className="surface-card divide-y divide-line overflow-hidden">
       {items.map((notification) => (
         <li key={notification.id}>
           <NotificationRow notification={notification} />

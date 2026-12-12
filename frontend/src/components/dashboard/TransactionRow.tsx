@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronRight, Hourglass, TriangleAlert } from "lucide-react";
 import { CountdownTimer, StatusBadge } from "@/components/common";
 import { ItemImage } from "@/components/ui/ItemImage";
 import { Badge } from "@/components/ui/Badge";
-import { isViewerTurn } from "@/lib/transactions/roleStatus";
+import { isDeadlinePassed, isViewerTurn } from "@/lib/transactions/roleStatus";
+import { useNow } from "@/lib/hooks/useNow";
 import { cn } from "@/lib/utils/cn";
 import { formatDateTime, formatStablecoin } from "@/lib/utils/format";
 import type { TransactionListItem } from "@/lib/api/transactions";
@@ -40,8 +41,11 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
   const t = useTranslations("dashboard.row");
   const locale = useLocale();
   const detailHref = `/${locale}/transactions/${item.id}`;
-  const yourTurn = isViewerTurn(item.status, item.userRole);
+  const now = useNow();
   const frozen = item.status === "EMERGENCY_HOLD";
+  // Süre dolmuş, kapanış bekleniyor: hamle değil, eylemsiz gösterilir.
+  const lapsed = !frozen && isDeadlinePassed(item.activeTimeout, now);
+  const yourTurn = !lapsed && isViewerTurn(item.status, item.userRole);
 
   const counterparty = item.counterparty;
   const warningSeconds = item.activeTimeout
@@ -52,6 +56,24 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
         ),
       )
     : 0;
+
+  const timeLeft = !item.activeTimeout ? null : lapsed ? (
+    <span
+      className="inline-flex items-center gap-1 text-xs font-medium text-fg-subtle"
+      data-testid="transaction-row-lapsed"
+    >
+      <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />
+      {t("lapsed")}
+    </span>
+  ) : (
+    <CountdownTimer
+      deadline={item.activeTimeout.expiresAt}
+      warningThresholdSeconds={warningSeconds}
+      frozen={frozen}
+      format="verbose"
+      className="text-xs"
+    />
+  );
 
   const rowClasses = cn(
     "group relative flex items-start gap-3 rounded-[var(--radius-card)] border bg-surface p-3.5 transition-[border-color,background-color] duration-150 sm:items-center sm:gap-4 sm:p-4",
@@ -84,7 +106,7 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
           <Badge tone={item.userRole === "seller" ? "accent" : "neutral"} className="ring-0">
             {t(item.userRole === "seller" ? "roleSeller" : "roleBuyer")}
           </Badge>
-          <StatusBadge status={item.status} role={item.userRole} />
+          <StatusBadge status={item.status} role={item.userRole} expired={lapsed} />
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
           {counterparty ? (
@@ -110,15 +132,7 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
           <span className="num text-[15px] font-semibold text-fg">
             {formatStablecoin(item.price, item.stablecoin)}
           </span>
-          {item.activeTimeout && (
-            <CountdownTimer
-              deadline={item.activeTimeout.expiresAt}
-              warningThresholdSeconds={warningSeconds}
-              frozen={frozen}
-              format="verbose"
-              className="text-xs"
-            />
-          )}
+          {timeLeft}
         </div>
 
         {/* T172i K2 — "ödeme bekleniyor" satırında reddedilip iade edilen bir
@@ -138,15 +152,7 @@ export function TransactionRow({ item, readOnly, className }: TransactionRowProp
         <span className="num text-[15px] font-semibold text-fg">
           {formatStablecoin(item.price, item.stablecoin)}
         </span>
-        {item.activeTimeout && (
-          <CountdownTimer
-            deadline={item.activeTimeout.expiresAt}
-            warningThresholdSeconds={warningSeconds}
-            frozen={frozen}
-            format="verbose"
-            className="text-xs"
-          />
-        )}
+        {timeLeft}
       </div>
       {!readOnly && (
         <ChevronRight

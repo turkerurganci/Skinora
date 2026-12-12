@@ -26,7 +26,10 @@ public sealed record TransactionListItemDto(
     // paymentEvents: INCORRECT_AMOUNT / WRONG_TOKEN …), so the list does not
     // read "awaiting payment" over a payment that arrived and was refunded.
     // Absent otherwise.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentIssue = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentIssue = null,
+    // T172i Orta 14 — the Steam asset id of the listed item, seller rows only
+    // (the new-transaction wizard marks items already in an open listing).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ItemAssetId = null);
 
 /// <summary>
 /// Counterparty snapshot (07 §7.1) — null when the other party has not

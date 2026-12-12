@@ -83,7 +83,7 @@ export function WalletSection({
           before the first one lands (Tedbirler Yönetmeliği m. 24/A-6). */}
       {role === "seller" && (
         <div className="mt-3">
-          <PayoutSourceNotice />
+          <PayoutSourceNotice collapsible />
         </div>
       )}
 

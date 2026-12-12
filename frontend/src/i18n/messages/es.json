@@ -1290,7 +1290,8 @@
         "INCORRECT_AMOUNT": "Llegó un pago insuficiente y no se contabilizó: se espera el importe completo",
         "WRONG_TOKEN": "Llegó un token incorrecto y no se contabilizó: se espera el token correcto",
         "other": "Hay un evento de pago: abre la transacción para ver los detalles"
-      }
+      },
+      "lapsed": "Tiempo agotado, la transacción se está cerrando"
     },
     "empty": {
       "active": {
@@ -1437,7 +1438,9 @@
         "privateMessage": "Tu inventario de Steam está configurado como privado. Para iniciar una transacción debes hacerlo 'público'.",
         "notFoundTitle": "Esta cuenta no tiene inventario de CS2",
         "notFoundMessage": "Steam indica que esta cuenta no tiene inventario de CS2: nunca ha tenido un objeto de CS2. El objeto que quieres vender debe estar en el inventario de CS2 de esta cuenta; si está en otra cuenta de Steam, inicia sesión con esa. Reintentar no cambiará esto."
-      }
+      },
+      "listedBadge": "En un anuncio abierto",
+      "listedTooltip": "Este artículo ya está en una de tus transacciones abiertas. No se puede anunciar dos veces."
     },
     "step2": {
       "title": "Detalles de la transacción",
@@ -1702,7 +1705,6 @@
     "accept": {
       "addressLabel": "Tu dirección de reembolso ({network})",
       "addressHint": "Todos los reembolsos de esta transacción, incluidos los pagos rechazados (importe o token incorrecto, pago tardío), van a esta dirección {network}.",
-      "submit": "Acepto esta transacción",
       "submitting": "Aceptando...",
       "change": "Cambiar",
       "changeUnavailable": "El cambio por transacción llega en una tarea posterior.",
@@ -1733,7 +1735,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "Confirma que has revisado la dirección sin checksum.",
         "NETWORK_NOT_ACCEPTED": "El vendedor no acepta {network} en esta transacción. Elige otra red.",
         "NETWORK_UNAVAILABLE": "{network} no está disponible temporalmente. Elige otra red o vuelve a intentarlo más tarde.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} no está disponible para una venta de este importe. Elige otra red."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} no está disponible para una venta de este importe. Elige otra red.",
+        "tradeUrl": {
+          "EMPTY": "Introduce tu enlace de intercambio de Steam.",
+          "FORMAT": "Esto no es un enlace de intercambio de Steam. Debe tener la forma https://steamcommunity.com/tradeoffer/new/?partner=…&token=….",
+          "NOT_OWN": "Este enlace no pertenece a tu cuenta de Steam. Introduce tu propio enlace de intercambio."
+        }
       },
       "networkLabel": "Red de pago",
       "networkHint": "Elige la red en la que pagarás. Tu pago, el cobro del vendedor y cualquier reembolso se mueven en esta red. En TRON la tarifa de red se fija al aceptar.",
@@ -1743,7 +1750,14 @@
         "tronFee": "incluye tarifa de red TRON: {amount}",
         "unavailable": "El importe se muestra después de aceptar."
       },
-      "noChecksumConfirm": "Esta dirección está toda en minúsculas (o toda en mayúsculas), así que no lleva checksum EIP-55 y no se puede detectar un error de escritura. La he revisado carácter por carácter."
+      "noChecksumConfirm": "Esta dirección está toda en minúsculas (o toda en mayúsculas), así que no lleva checksum EIP-55 y no se puede detectar un error de escritura. La he revisado carácter por carácter.",
+      "formTitle": "Aceptar la transacción",
+      "formLead": "Se necesitan tres datos: red de pago, tu dirección de reembolso y tu enlace de intercambio de Steam.",
+      "addressLabelNoNetwork": "Tu dirección de reembolso",
+      "addressHintNoNetwork": "Elige primero la red de pago; la dirección de reembolso debe pertenecer a esa red.",
+      "consequence": "Al aceptar, el vendedor confirma que está listo y luego se abre la pantalla de pago: envías {amount} en {network}. Tu pago queda en custodia hasta que recibas el artículo.",
+      "consequenceNoNetwork": "Al aceptar, el vendedor confirma que está listo y luego se abre la pantalla de pago. Tu pago queda en custodia hasta que recibas el artículo.",
+      "submitAction": "Aceptar y continuar"
     },
     "actions": {
       "countdownLabel": "Restante",
@@ -1883,14 +1897,23 @@
     "header": {
       "steamIdLabel": "Steam ID:",
       "copySteamId": "Copiar Steam ID",
-      "accountAge": "Antigüedad de la cuenta: {age}"
+      "accountAge": "Antigüedad de la cuenta: {age}",
+      "steamVerified": "Verificado con Steam",
+      "newUser": "Usuario nuevo",
+      "age": {
+        "day": "{count, plural, one {# día} other {# días}}",
+        "month": "{count, plural, one {# mes} other {# meses}}",
+        "year": "{count, plural, one {# año} other {# años}}"
+      }
     },
     "reputation": {
       "title": "Reputación",
       "score": "Puntuación",
       "completedCount": "Transacciones completadas",
       "successRate": "Tasa de éxito",
-      "cancelRate": "Tasa de cancelación"
+      "cancelRate": "Tasa de cancelación",
+      "publicHint": "Calculado a partir de las transacciones en Skinora",
+      "fewData": "Los porcentajes se muestran tras {count} transacciones completadas; con menos serían engañosos."
     },
     "wallet": {
       "sellerTitle": "Dirección de pago del vendedor",
@@ -1919,9 +1942,13 @@
       "reAuthNote": "Se te pedirá volver a autenticarte con Steam; también aplica a la primera dirección en una red nueva."
     },
     "quickLinks": {
-      "title": "Enlaces rápidos",
+      "title": "Accesos directos",
       "settings": "Ajustes de la cuenta",
-      "transactions": "Historial de transacciones"
+      "transactions": "Mis transacciones",
+      "settingsHint": "Notificaciones, idioma, tema, enlace de intercambio",
+      "transactionsHint": "Transacciones en curso y pasadas",
+      "support": "Soporte",
+      "supportHint": "Preguntas y reportes de problemas"
     },
     "errors": {
       "forbidden": {
@@ -1947,7 +1974,7 @@
     }
   },
   "settings": {
-    "pageTitle": "Configuración de la Cuenta",
+    "pageTitle": "Ajustes de la cuenta",
     "errors": {
       "forbidden": {
         "title": "Acceso denegado",
@@ -2049,22 +2076,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "Conectar a Telegram",
+          "title": "Conectar Telegram",
           "steps": {
-            "openBot": "Abre el bot de Telegram usando el botón de abajo.",
-            "sendCode": "Envía el siguiente código de verificación al bot como mensaje.",
-            "wait": "Espera unos segundos.",
-            "check": "Haz clic en \"Comprobar\" cuando termines."
+            "openBot": "Abre el bot de Skinora en Telegram con el botón de abajo.",
+            "check": "Vuelve aquí y pulsa \"Comprobar\".",
+            "pressStart": "Pulsa \"Iniciar\" (Start) en el bot; el código de verificación se envía solo."
           },
           "verificationCode": "Código de verificación",
           "copy": "Copiar",
           "copied": "Copiado",
           "expiresIn": "Código válido durante {seconds} segundos.",
-          "openBot": "Abrir Bot de Telegram",
-          "stillNotConnected": "Aún no se detecta conexión. Asegúrate de haber enviado el código a Telegram e inténtalo de nuevo.",
+          "openBot": "Abrir el bot en Telegram",
+          "stillNotConnected": "Aún no hay conexión. Asegúrate de haber pulsado \"Iniciar\" en el bot o de haber enviado el mensaje y vuelve a intentarlo.",
           "dismiss": "Cerrar",
           "check": "Comprobar",
-          "checking": "Comprobando…"
+          "checking": "Comprobando…",
+          "lead": "Recibe también las notificaciones de tus transacciones en Telegram.",
+          "manualLabel": "Si el bot no se abre, envíale este mensaje:"
         }
       },
       "discord": {
@@ -2115,6 +2143,15 @@
         "invalidConfirmation": "El texto de confirmación es incorrecto.",
         "generic": "No se pudo completar la operación. Inténtalo de nuevo."
       }
+    },
+    "pageSubtitle": "Notificaciones, enlace de Steam, apariencia y tu cuenta.",
+    "sectionsNav": "Secciones de ajustes",
+    "sections": {
+      "notifications": "Notificaciones",
+      "steam": "Intercambio en Steam",
+      "linked": "Cuentas vinculadas",
+      "appearance": "Apariencia e idioma",
+      "account": "Cuenta"
     }
   },
   "notificationsInbox": {
@@ -2124,7 +2161,8 @@
       "pending": "Marcando…"
     },
     "row": {
-      "unreadAriaPrefix": "No leída"
+      "unreadAriaPrefix": "No leída",
+      "new": "Nueva"
     },
     "empty": {
       "title": "Sin notificaciones",
@@ -2139,6 +2177,16 @@
         "title": "No se pudieron cargar las notificaciones",
         "message": "No pudimos cargar las notificaciones. Inténtalo de nuevo."
       }
+    },
+    "subtitle": "Todas las novedades de tus transacciones, en un solo lugar.",
+    "subtitleUnread": "{count, plural, one {# notificación sin leer} other {# notificaciones sin leer}}",
+    "category": {
+      "transactionUpdate": "Transacción",
+      "payment": "Pago",
+      "warning": "Aviso",
+      "completion": "Completada",
+      "cancellation": "Cancelada",
+      "flag": "Revisión"
     }
   },
   "adminUserDetail": {

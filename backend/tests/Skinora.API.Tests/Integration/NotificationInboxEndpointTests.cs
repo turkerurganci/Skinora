@@ -101,6 +101,8 @@ public class NotificationInboxEndpointTests : IClassFixture<NotificationInboxEnd
         Assert.Equal(newer.Id.ToString(), first.GetProperty("id").GetString());
         Assert.Equal("PAYMENT_RECEIVED", first.GetProperty("type").GetString());
         Assert.Equal("Ödeme doğrulandı", first.GetProperty("message").GetString());
+        // T172i Orta 7 — body is surfaced so rows of the same type differ.
+        Assert.Equal("Daha uzun açıklama metni.", first.GetProperty("detail").GetString());
         Assert.False(first.GetProperty("isRead").GetBoolean());
 
         // TransactionId is null in the seed (creating a valid Transaction has

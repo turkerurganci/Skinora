@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { ArrowLeftRight, Bell, Link2, Palette, UserCog } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAccountSettings } from "@/lib/hooks/useAccountSettings";
@@ -105,7 +106,7 @@ export default function SettingsPage() {
 
   if (settings.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-8 sm:py-10">
         <Skeleton className="h-12 w-48" />
         <Skeleton className="h-72 w-full" />
         <Skeleton className="h-48 w-full" />
@@ -122,6 +123,7 @@ export default function SettingsPage() {
   if (settings.isError || !settings.data) {
     return (
       <ErrorState
+        className="my-12"
         title={t("errors.generic.title")}
         message={t("errors.generic.message")}
         onRetry={() => settings.refetch()}
@@ -132,26 +134,70 @@ export default function SettingsPage() {
   const data = settings.data;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
       {isSuspended && <SuspendedBanner />}
 
-      <header>
-        <h1 className="text-2xl font-bold text-fg">{t("pageTitle")}</h1>
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
+          {t("pageTitle")}
+        </h1>
+        <p className="mt-1 text-sm text-fg-muted">{t("pageSubtitle")}</p>
       </header>
 
       {discordCallback.status && (
-        <DiscordCallbackBanner status={discordCallback.status} onDismiss={dismissDiscordBanner} />
+        <div className="mb-4">
+          <DiscordCallbackBanner status={discordCallback.status} onDismiss={dismissDiscordBanner} />
+        </div>
       )}
 
-      <NotificationPreferencesSection settings={data} />
-      <SteamTradeUrlSection />
-      <LinkedAccountsSection settings={data} />
-      <ThemePreferenceSection />
-      <LanguagePreferenceSection settings={data} />
-      <AccountManagementSection />
+      {/* T172i: geniş ekranda solda yapışkan bölüm menüsü; dar ekranda yatay sekme şeridi. */}
+      <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
+        <nav
+          aria-label={t("sectionsNav")}
+          className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 pb-1 lg:sticky lg:top-24 lg:mx-0 lg:mb-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0"
+        >
+          {SETTINGS_SECTIONS.map(({ id, icon: Icon }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="inline-flex flex-none items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {t(`sections.${id}`)}
+            </a>
+          ))}
+        </nav>
+
+        <div className="space-y-4">
+          <div id="notifications" className="scroll-mt-24">
+            <NotificationPreferencesSection settings={data} />
+          </div>
+          <div id="steam" className="scroll-mt-24">
+            <SteamTradeUrlSection />
+          </div>
+          <div id="linked" className="scroll-mt-24">
+            <LinkedAccountsSection settings={data} />
+          </div>
+          <div id="appearance" className="scroll-mt-24 grid gap-4 md:grid-cols-2">
+            <ThemePreferenceSection />
+            <LanguagePreferenceSection settings={data} />
+          </div>
+          <div id="account" className="scroll-mt-24">
+            <AccountManagementSection />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
+
+const SETTINGS_SECTIONS = [
+  { id: "notifications", icon: Bell },
+  { id: "steam", icon: ArrowLeftRight },
+  { id: "linked", icon: Link2 },
+  { id: "appearance", icon: Palette },
+  { id: "account", icon: UserCog },
+] as const;
 
 interface DiscordCallbackBannerProps {
   status: DiscordCallbackStatus;

@@ -38,6 +38,32 @@ export function isViewerTurn(status: StatusKey, role: ViewerRole | null | undefi
   return status === TransactionStatus.ACCEPTED || status === TransactionStatus.PAYMENT_RECEIVED;
 }
 
+/**
+ * Süresi dolmuş ama arka uç henüz kapatmamış işlem (zaman aşımı işi birkaç
+ * dakika sonra durumu CANCELLED_TIMEOUT yapar). Bu aralıkta işlem kimsenin
+ * hamlesi değildir; panel onu yapılacak iş gibi göstermez.
+ */
+export function isDeadlinePassed(
+  activeTimeout: { expiresAt: string } | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!activeTimeout) return false;
+  const deadline = Date.parse(activeTimeout.expiresAt);
+  return Number.isFinite(deadline) && deadline <= now;
+}
+
+/** Sıra izleyicide ve süre dolmamış: yalnız bunlar "senin hamlen"dir. */
+export function isActionableForViewer(
+  item: {
+    status: StatusKey;
+    userRole: ViewerRole | null | undefined;
+    activeTimeout?: { expiresAt: string } | null;
+  },
+  now: number = Date.now(),
+): boolean {
+  return isViewerTurn(item.status, item.userRole) && !isDeadlinePassed(item.activeTimeout, now);
+}
+
 export function isTerminal(status: StatusKey): boolean {
   return (
     status === TransactionStatus.COMPLETED ||

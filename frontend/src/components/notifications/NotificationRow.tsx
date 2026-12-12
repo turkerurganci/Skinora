@@ -2,14 +2,27 @@
 
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { iconForType } from "@/lib/utils/notification-icons";
+import {
+  categoryForType,
+  visualForType,
+  type NotificationTone,
+} from "@/lib/utils/notification-icons";
 import { useMarkRead } from "@/lib/hooks/useNotificationMutations";
 import type { NotificationListItem } from "@/lib/api/notifications";
 
 export interface NotificationRowProps {
   notification: NotificationListItem;
 }
+
+const TILE: Record<NotificationTone, string> = {
+  accent: "bg-accent-soft text-accent-text",
+  success: "bg-success-soft text-success-text",
+  warning: "bg-warning-soft text-warning-text",
+  danger: "bg-danger-soft text-danger-text",
+  neutral: "bg-surface-2 text-fg-muted",
+};
 
 /**
  * Maps `targetType` + `targetId` to the in-app route segment for S11 → S07
@@ -27,6 +40,11 @@ function targetHref(locale: string, notification: NotificationListItem): string 
   }
 }
 
+/**
+ * S11 satırı (T172i): anlam tonlu ikon kutusu (emoji yok — Düşük 13), üstte
+ * kategori + göreli zaman, altında mesaj; okunmamışta vurgu noktası ve
+ * kalın metin, tıklanabilirde sağda ok.
+ */
 export function NotificationRow({ notification }: NotificationRowProps) {
   const t = useTranslations("notificationsInbox");
   const router = useRouter();
@@ -36,7 +54,8 @@ export function NotificationRow({ notification }: NotificationRowProps) {
 
   const href = targetHref(locale, notification);
   const interactive = Boolean(href);
-  const icon = iconForType(notification.type);
+  const { icon: Icon, tone } = visualForType(notification.type);
+  const category = categoryForType(notification.type);
   const createdAt = new Date(notification.createdAt);
 
   function handleClick() {
@@ -65,11 +84,11 @@ export function NotificationRow({ notification }: NotificationRowProps) {
       tabIndex={interactive ? 0 : undefined}
       onClick={interactive ? handleClick : undefined}
       onKeyDown={interactive ? handleKeyDown : undefined}
+      data-unread={notification.isRead ? undefined : "true"}
       className={cn(
-        "flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0",
-        notification.isRead ? "bg-surface" : "bg-accent-soft/40",
-        interactive &&
-          "cursor-pointer hover:bg-surface-2 focus:outline-none focus:ring-2 focus:ring-accent/25",
+        "group relative flex items-start gap-3.5 px-4 py-4 transition-colors duration-150 sm:px-5",
+        !notification.isRead && "bg-accent-soft/30",
+        interactive && "cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2",
       )}
       aria-label={
         notification.isRead
@@ -77,27 +96,60 @@ export function NotificationRow({ notification }: NotificationRowProps) {
           : `${t("row.unreadAriaPrefix")} — ${notification.message}`
       }
     >
-      <div className="relative flex-shrink-0 pt-0.5" aria-hidden="true">
-        <span className="text-xl leading-none">{icon}</span>
-        {!notification.isRead && (
-          <span
-            className="absolute -left-2 top-1 inline-block h-2 w-2 rounded-full bg-accent"
-            aria-hidden="true"
-          />
+      {!notification.isRead && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-4 left-0 w-[3px] rounded-r-full bg-accent"
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex h-10 w-10 flex-none items-center justify-center rounded-[var(--radius-control)]",
+          TILE[tone],
+        )}
+      >
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
+          <span className="font-medium text-fg-muted">{t(`category.${category}`)}</span>
+          <span aria-hidden="true">·</span>
+          <time
+            dateTime={notification.createdAt}
+            title={format.dateTime(createdAt, { dateStyle: "medium", timeStyle: "short" })}
+          >
+            {format.relativeTime(createdAt, new Date())}
+          </time>
+          {!notification.isRead && (
+            <span className="inline-flex items-center gap-1 font-medium text-accent-text">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+              {t("row.new")}
+            </span>
+          )}
+        </p>
+        <p
+          className={cn(
+            "mt-1 text-[15px] leading-snug",
+            notification.isRead ? "text-fg-muted" : "font-medium text-fg",
+          )}
+        >
+          {notification.message}
+        </p>
+        {notification.detail && (
+          <p className="mt-1 line-clamp-2 text-sm leading-snug text-fg-subtle">
+            {notification.detail}
+          </p>
         )}
       </div>
 
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-sm", notification.isRead ? "text-fg" : "font-medium text-fg")}>
-          {notification.message}
-        </p>
-        <p className="mt-1 text-xs text-fg-subtle">
-          <time dateTime={notification.createdAt}>
-            {format.relativeTime(createdAt, new Date())}
-          </time>
-        </p>
-      </div>
-
+      {interactive && (
+        <ChevronRight
+          aria-hidden="true"
+          className="mt-3 h-4 w-4 flex-none text-fg-subtle transition-transform group-hover:translate-x-0.5"
+        />
+      )}
       {!notification.isRead && <span className="sr-only">{t("row.unreadAriaPrefix")}</span>}
     </div>
   );

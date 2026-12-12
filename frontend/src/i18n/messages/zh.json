@@ -1290,7 +1290,8 @@
         "INCORRECT_AMOUNT": "收到的付款不足，未计入本交易，等待全额付款",
         "WRONG_TOKEN": "收到错误代币，未计入本交易，等待正确代币",
         "other": "有一笔付款事件，请打开交易查看详情"
-      }
+      },
+      "lapsed": "已超时，交易正在关闭"
     },
     "empty": {
       "active": {
@@ -1437,7 +1438,9 @@
         "privateMessage": "您的 Steam 库存已设为私密。要发起交易,请将库存设为 'public'。",
         "notFoundTitle": "此账户没有 CS2 库存",
         "notFoundMessage": "Steam 显示此账户没有 CS2 库存——该账户从未拥有过 CS2 物品。要出售的物品必须在此账户的 CS2 库存中；如果物品在另一个 Steam 账户中，请使用该账户登录。重试不会改变这一情况。"
-      }
+      },
+      "listedBadge": "已在进行中的挂单",
+      "listedTooltip": "该物品已在你的一笔进行中交易里，不能重复挂单。"
     },
     "step2": {
       "title": "交易详情",
@@ -1702,7 +1705,6 @@
     "accept": {
       "addressLabel": "您的退款地址（{network}）",
       "addressHint": "本交易的所有退款——包括被拒绝的付款（金额错误、代币错误、逾期付款）——都会发送到此 {network} 地址。",
-      "submit": "接受此交易",
       "submitting": "接受中...",
       "change": "更改",
       "changeUnavailable": "按交易覆盖功能将在后续任务中提供。",
@@ -1733,7 +1735,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "请确认您已核对这个不含校验的地址。",
         "NETWORK_NOT_ACCEPTED": "卖家在本交易中不接受 {network}。请选择其他网络。",
         "NETWORK_UNAVAILABLE": "{network} 暂时不可用。请选择其他网络或稍后再试。",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "此金额的销售不能使用 {network}。请选择其他网络。"
+        "NETWORK_MIN_AMOUNT_NOT_MET": "此金额的销售不能使用 {network}。请选择其他网络。",
+        "tradeUrl": {
+          "EMPTY": "请输入你的 Steam 交易链接。",
+          "FORMAT": "这不是 Steam 交易链接。格式应为 https://steamcommunity.com/tradeoffer/new/?partner=…&token=…。",
+          "NOT_OWN": "此链接不属于你的 Steam 账户。请输入你自己的交易链接。"
+        }
       },
       "networkLabel": "付款网络",
       "networkHint": "选择您要付款的网络。您的付款、卖家收款以及任何退款都在此网络上进行。在 TRON 上，网络费在接受时确定。",
@@ -1743,7 +1750,14 @@
         "tronFee": "含 TRON 网络费：{amount}",
         "unavailable": "金额将在接受后显示。"
       },
-      "noChecksumConfirm": "此地址全为小写（或全为大写），不含 EIP-55 校验，无法发现输入错误。我已逐个字符核对。"
+      "noChecksumConfirm": "此地址全为小写（或全为大写），不含 EIP-55 校验，无法发现输入错误。我已逐个字符核对。",
+      "formTitle": "接受交易",
+      "formLead": "需要三项信息：付款网络、你的退款地址和你的 Steam 交易链接。",
+      "addressLabelNoNetwork": "你的退款地址",
+      "addressHintNoNetwork": "请先选择付款网络；退款地址必须属于该网络。",
+      "consequence": "接受后，卖家确认已准备好，随后打开付款页面：你在 {network} 上发送 {amount}。在物品交付给你之前，你的付款一直由平台托管。",
+      "consequenceNoNetwork": "接受后，卖家确认已准备好，随后打开付款页面。在物品交付给你之前，你的付款一直由平台托管。",
+      "submitAction": "接受并继续"
     },
     "actions": {
       "countdownLabel": "剩余",
@@ -1883,14 +1897,23 @@
     "header": {
       "steamIdLabel": "Steam ID：",
       "copySteamId": "复制 Steam ID",
-      "accountAge": "账户年龄：{age}"
+      "accountAge": "账户年龄：{age}",
+      "steamVerified": "已通过 Steam 验证",
+      "newUser": "新用户",
+      "age": {
+        "day": "{count} 天",
+        "month": "{count} 个月",
+        "year": "{count} 年"
+      }
     },
     "reputation": {
       "title": "信誉",
       "score": "评分",
       "completedCount": "已完成交易",
       "successRate": "成功率",
-      "cancelRate": "取消率"
+      "cancelRate": "取消率",
+      "publicHint": "根据 Skinora 上的交易计算",
+      "fewData": "完成 {count} 笔交易后才显示比率；交易太少时比率会产生误导。"
     },
     "wallet": {
       "sellerTitle": "卖家收款地址",
@@ -1919,9 +1942,13 @@
       "reAuthNote": "系统将要求您重新通过 Steam 验证——在新网络上添加第一个地址时同样适用。"
     },
     "quickLinks": {
-      "title": "快捷链接",
+      "title": "快捷入口",
       "settings": "账户设置",
-      "transactions": "交易历史"
+      "transactions": "我的交易",
+      "settingsHint": "通知、语言、主题、交易链接",
+      "transactionsHint": "进行中和已完成的交易",
+      "support": "支持",
+      "supportHint": "问题咨询与报告"
     },
     "errors": {
       "forbidden": {
@@ -2049,22 +2076,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "连接到 Telegram",
+          "title": "连接 Telegram",
           "steps": {
-            "openBot": "使用下方按钮打开 Telegram 机器人。",
-            "sendCode": "将下方验证码作为消息发送给机器人。",
-            "wait": "请稍等几秒。",
-            "check": "完成后点击\"检查\"。"
+            "openBot": "点击下方按钮在 Telegram 中打开 Skinora 机器人。",
+            "check": "回到这里点击“检查”。",
+            "pressStart": "在机器人中点击“开始”（Start），验证码会自动发送。"
           },
           "verificationCode": "验证码",
           "copy": "复制",
           "copied": "已复制",
           "expiresIn": "验证码 {seconds} 秒内有效。",
-          "openBot": "打开 Telegram 机器人",
-          "stillNotConnected": "尚未检测到连接。请确认已将验证码发送至 Telegram,然后重试。",
+          "openBot": "在 Telegram 中打开机器人",
+          "stillNotConnected": "尚未连接。请确认已在机器人中点击“开始”或已发送消息，然后重试。",
           "dismiss": "关闭",
           "check": "检查",
-          "checking": "正在检查…"
+          "checking": "正在检查…",
+          "lead": "也在 Telegram 上接收交易通知。",
+          "manualLabel": "如果机器人没有打开，请向它发送这条消息："
         }
       },
       "discord": {
@@ -2115,16 +2143,26 @@
         "invalidConfirmation": "确认文本不正确。",
         "generic": "操作无法完成。请重试。"
       }
+    },
+    "pageSubtitle": "通知、Steam 链接、外观和你的账户。",
+    "sectionsNav": "设置分区",
+    "sections": {
+      "notifications": "通知",
+      "steam": "Steam 交易",
+      "linked": "关联账户",
+      "appearance": "外观与语言",
+      "account": "账户"
     }
   },
   "notificationsInbox": {
     "title": "通知",
     "markAllRead": {
-      "label": "全部标记为已读",
+      "label": "全部标为已读",
       "pending": "处理中…"
     },
     "row": {
-      "unreadAriaPrefix": "未读"
+      "unreadAriaPrefix": "未读",
+      "new": "新"
     },
     "empty": {
       "title": "暂无通知",
@@ -2139,6 +2177,16 @@
         "title": "通知加载失败",
         "message": "无法加载通知，请重试。"
       }
+    },
+    "subtitle": "与你的交易相关的所有动态都在这里。",
+    "subtitleUnread": "{count} 条未读通知",
+    "category": {
+      "transactionUpdate": "交易",
+      "payment": "付款",
+      "warning": "提醒",
+      "completion": "已完成",
+      "cancellation": "已取消",
+      "flag": "审核"
     }
   },
   "adminUserDetail": {

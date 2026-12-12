@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, Zap } from "lucide-react";
 import { CountdownTimer } from "@/components/common";
 import { ItemImage } from "@/components/ui/ItemImage";
-import { isViewerTurn } from "@/lib/transactions/roleStatus";
+import { isActionableForViewer } from "@/lib/transactions/roleStatus";
+import { useNow } from "@/lib/hooks/useNow";
 import { formatStablecoin } from "@/lib/utils/format";
 import type { TransactionListItem } from "@/lib/api/transactions";
 
@@ -17,7 +18,9 @@ import type { TransactionListItem } from "@/lib/api/transactions";
 export function YourMoveStrip({ items }: { items: TransactionListItem[] | undefined }) {
   const t = useTranslations("dashboard.yourMove");
   const locale = useLocale();
-  const mine = (items ?? []).filter((i) => isViewerTurn(i.status, i.userRole));
+  const now = useNow();
+  // Süresi dolan işlem kimsenin hamlesi değildir (yönetici notu 2026-12-12).
+  const mine = (items ?? []).filter((i) => isActionableForViewer(i, now));
   if (mine.length === 0) return null;
 
   return (

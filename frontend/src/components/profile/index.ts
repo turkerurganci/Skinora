@@ -9,4 +9,4 @@ export type { WalletSectionProps, WalletRole } from "./WalletSection";
 
 export { QuickLinks } from "./QuickLinks";
 
-export { maskWalletAddress, formatPercent, formatScore } from "./helpers";
+export { maskWalletAddress, formatPercent, formatScore, parseAccountAge } from "./helpers";

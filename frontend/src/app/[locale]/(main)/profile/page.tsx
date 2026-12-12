@@ -108,7 +108,7 @@ export default function ProfilePage() {
 
   if (profile.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:py-10">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-40 w-full" />
@@ -124,6 +124,7 @@ export default function ProfilePage() {
   if (profile.isError || !profile.data) {
     return (
       <ErrorState
+        className="my-12"
         title={t("errors.generic.title")}
         message={t("errors.generic.message")}
         onRetry={() => profile.refetch()}
@@ -134,7 +135,7 @@ export default function ProfilePage() {
   const data = profile.data;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8 sm:py-10">
       {isSuspended && <SuspendedBanner />}
 
       <ProfileHeader
@@ -143,6 +144,7 @@ export default function ProfilePage() {
         steamId={data.steamId}
         accountAge={data.accountAge}
         variant="own"
+        isNewUser={data.completedTransactionCount === 0}
       />
 
       <ReputationCard
@@ -153,29 +155,31 @@ export default function ProfilePage() {
         cancelRate={data.cancelRate}
       />
 
-      <WalletSection
-        role="seller"
-        wallets={data.wallets ?? []}
-        activeReAuthToken={reAuthToken}
-        activeRoleFromCallback={reAuthRole}
-        activeNetworkFromCallback={reAuthNetwork}
-        onChangeCancelled={() => {
-          if (reAuthRole === "seller") clearReAuth();
-        }}
-        onSavedSuccessfully={clearReAuth}
-      />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <WalletSection
+          role="seller"
+          wallets={data.wallets ?? []}
+          activeReAuthToken={reAuthToken}
+          activeRoleFromCallback={reAuthRole}
+          activeNetworkFromCallback={reAuthNetwork}
+          onChangeCancelled={() => {
+            if (reAuthRole === "seller") clearReAuth();
+          }}
+          onSavedSuccessfully={clearReAuth}
+        />
 
-      <WalletSection
-        role="refund"
-        wallets={data.wallets ?? []}
-        activeReAuthToken={reAuthToken}
-        activeRoleFromCallback={reAuthRole}
-        activeNetworkFromCallback={reAuthNetwork}
-        onChangeCancelled={() => {
-          if (reAuthRole === "refund") clearReAuth();
-        }}
-        onSavedSuccessfully={clearReAuth}
-      />
+        <WalletSection
+          role="refund"
+          wallets={data.wallets ?? []}
+          activeReAuthToken={reAuthToken}
+          activeRoleFromCallback={reAuthRole}
+          activeNetworkFromCallback={reAuthNetwork}
+          onChangeCancelled={() => {
+            if (reAuthRole === "refund") clearReAuth();
+          }}
+          onSavedSuccessfully={clearReAuth}
+        />
+      </div>
 
       <QuickLinks />
     </div>

@@ -57,11 +57,63 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AcceptForm — network choice (T156)", () => {
-  it("with several networks, nothing is preselected and accept stays disabled", () => {
+  it("with several networks, nothing is preselected; accepting names the missing choice", async () => {
     renderForm();
     expect(screen.getByTestId("accept-network-TRON")).not.toBeChecked();
     expect(screen.getByTestId("accept-network-ETHEREUM")).not.toBeChecked();
-    expect(screen.getByTestId("accept-submit")).toBeDisabled();
+    // T172i Orta 24 — the button no longer greys out silently; it says why.
+    fireEvent.click(screen.getByTestId("accept-submit"));
+    expect(
+      await screen.findByText(messages.transactionDetail.accept.errors.NETWORK_REQUIRED),
+    ).toBeVisible();
+    expect(acceptTransaction).not.toHaveBeenCalled();
+  });
+
+  it("shows every field problem at once, the obvious fake trade link included (Orta 24)", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AcceptForm
+          transactionId="tx-1"
+          acceptedNetworks={["TRON"]}
+          networkQuotes={QUOTES}
+          stablecoin="USDT"
+          profileWallets={[]}
+          defaultSteamTradeUrl={null}
+          viewerSteamId="76561198000000061"
+          onAccepted={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByTestId("accept-trade-url-input"), {
+      target: { value: TRADE_URL },
+    });
+    fireEvent.click(screen.getByTestId("accept-submit"));
+    const errors = messages.transactionDetail.accept.errors;
+    expect(await screen.findByText(errors.REFUND_ADDRESS_REQUIRED)).toBeVisible();
+    expect(screen.getByText(errors.tradeUrl.NOT_OWN)).toBeVisible();
+    expect(screen.getByTestId("accept-trade-url-input")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("accept-refund-input")).toHaveAttribute("aria-invalid", "true");
+    expect(acceptTransaction).not.toHaveBeenCalled();
+  });
+
+  it("AcceptFormTradeUrlEmpty: late profile fills the trade link", () => {
+    const view = (url: string | null) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AcceptForm
+          transactionId="tx-1"
+          acceptedNetworks={["TRON"]}
+          networkQuotes={QUOTES}
+          stablecoin="USDT"
+          profileWallets={[]}
+          defaultSteamTradeUrl={url}
+          onAccepted={vi.fn()}
+        />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view(null));
+    expect(screen.getByTestId("accept-trade-url-input")).toHaveValue("");
+    rerender(view(TRADE_URL));
+    expect(screen.getByTestId("accept-trade-url-input")).toHaveValue(TRADE_URL);
   });
 
   it("with a single network it is preselected", () => {

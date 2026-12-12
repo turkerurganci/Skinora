@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { EmptyState, ErrorState, ItemCard, Skeleton, type ItemCardItem } from "@/components/common";
 import type { SteamInventoryItem } from "@/lib/api/steam";
+import { Badge } from "@/components/ui/Badge";
 
 const INITIAL_VISIBLE = 50;
 const PAGE_INCREMENT = 50;
@@ -16,6 +17,8 @@ export interface Step1ItemSelectionProps {
   isError: boolean;
   errorCode: string | null;
   selectedAssetId: string | null;
+  /** T172i Orta 14 — satıcının açık ilanlarındaki eşyalar; seçilemez gösterilir. */
+  listedAssetIds?: ReadonlySet<string>;
   onSelect: (item: SteamInventoryItem) => void;
   onRetry: () => void;
 }
@@ -39,6 +42,7 @@ export function Step1ItemSelection({
   isError,
   errorCode,
   selectedAssetId,
+  listedAssetIds,
   onSelect,
   onRetry,
 }: Step1ItemSelectionProps) {
@@ -156,17 +160,32 @@ export function Step1ItemSelection({
           >
             {visible.map((item) => {
               const isSelected = selectedAssetId === item.assetId;
-              const disabled = !item.tradeable;
+              const listed = listedAssetIds?.has(item.assetId) ?? false;
+              const disabled = !item.tradeable || listed;
               return (
                 <div
                   key={item.assetId}
-                  className={disabled ? "pointer-events-none opacity-60" : ""}
-                  title={disabled ? t("nonTradeableTooltip") : undefined}
+                  title={
+                    listed
+                      ? t("listedTooltip")
+                      : !item.tradeable
+                        ? t("nonTradeableTooltip")
+                        : undefined
+                  }
+                  data-listed={listed ? "true" : undefined}
                 >
                   <ItemCard
                     variant="selectable"
                     item={toCardItem(item)}
                     selected={isSelected && !disabled}
+                    disabled={disabled}
+                    note={
+                      listed ? (
+                        <Badge tone="warning" dot>
+                          {t("listedBadge")}
+                        </Badge>
+                      ) : undefined
+                    }
                     onSelect={disabled ? undefined : () => onSelect(item)}
                   />
                 </div>

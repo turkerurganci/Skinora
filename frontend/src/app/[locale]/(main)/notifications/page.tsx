@@ -4,6 +4,7 @@ import { pageCountOf } from "@/types/api";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Bell } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useNotificationList } from "@/lib/hooks/useNotificationList";
@@ -68,7 +69,7 @@ export default function NotificationsPage() {
   // visible across page changes, so subsequent fetches don't flash.
   if (list.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
         <div className="flex items-center justify-between">
           <Skeleton className="h-7 w-40" />
           <Skeleton className="h-5 w-32" />
@@ -104,18 +105,26 @@ export default function NotificationsPage() {
 
   const { items, totalCount } = list.data;
   const totalPages = pageCountOf(list.data);
-  const hasUnread = items.some((item) => !item.isRead);
+  const unreadOnPage = items.filter((item) => !item.isRead).length;
+  const hasUnread = unreadOnPage > 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
+            {t("title")}
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            {hasUnread ? t("subtitleUnread", { count: unreadOnPage }) : t("subtitle")}
+          </p>
+        </div>
         <MarkAllReadButton enabled={hasUnread} />
       </div>
 
       {totalCount === 0 ? (
         <EmptyState
-          icon={<span className="text-4xl">🔔</span>}
+          icon={<Bell className="h-8 w-8" aria-hidden="true" />}
           title={t("empty.title")}
           description={t("empty.description")}
         />

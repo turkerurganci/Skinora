@@ -84,3 +84,34 @@ describe("Step1ItemSelection — inventory read failures", () => {
     },
   );
 });
+
+describe("Step1ItemSelection — item already in an open listing (T172i Orta 14)", () => {
+  it("shows the listed item as not selectable and says why", () => {
+    const onSelect = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Step1ItemSelection
+          inventory={[
+            { assetId: "a1", name: "AK-47 | Redline (Field-Tested)", tradeable: true },
+            { assetId: "a2", name: "AWP | Asiimov (Field-Tested)", tradeable: true },
+          ]}
+          totalCount={2}
+          tradeableCount={2}
+          isLoading={false}
+          isError={false}
+          errorCode={null}
+          selectedAssetId={null}
+          listedAssetIds={new Set(["a1"])}
+          onSelect={onSelect}
+          onRetry={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    const listed = screen.getByRole("button", { name: /Redline/ });
+    expect(listed).toBeDisabled();
+    expect(screen.getByText(en.newTransaction.step1.listedBadge)).toBeInTheDocument();
+    listed.click();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Asiimov/ })).toBeEnabled();
+  });
+});

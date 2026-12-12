@@ -1,6 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { CircleAlert } from "lucide-react";
+import { buttonClasses } from "@/components/ui/Button";
+import { cn } from "@/lib/utils/cn";
+import { checkTradeUrl } from "@/lib/utils/tradeUrl";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/client";
@@ -32,6 +36,8 @@ export interface AcceptFormProps {
    * empty and they paste it here.
    */
   defaultSteamTradeUrl: string | null;
+  /** Görüntüleyenin SteamID64 değeri — takas bağlantısı kendisine ait mi (Orta 24). */
+  viewerSteamId?: string | null;
   disabled?: boolean;
   disabledReason?: string;
   onAccepted: () => void;
@@ -68,6 +74,7 @@ export function AcceptForm({
   stablecoin,
   profileWallets,
   defaultSteamTradeUrl,
+  viewerSteamId,
   disabled,
   disabledReason,
   onAccepted,
@@ -84,8 +91,13 @@ export function AcceptForm({
   const [checksumConfirmed, setChecksumConfirmed] = useState(false);
   // The server asked for the second confirmation (400 CHECKSUM_CONFIRMATION_REQUIRED).
   const [serverWantsConfirm, setServerWantsConfirm] = useState(false);
-  const [tradeUrl, setTradeUrl] = useState(defaultSteamTradeUrl ?? "");
+  // AcceptFormTradeUrlEmpty — profil form çizildikten sonra gelirse alan boş
+  // kalıyordu: kullanıcı yazana kadar değer profilden türetilir.
+  const [typedTradeUrl, setTypedTradeUrl] = useState<string | null>(null);
+  const tradeUrl = typedTradeUrl ?? defaultSteamTradeUrl ?? "";
   const [submitting, setSubmitting] = useState(false);
+  // T172i Orta 24 — alan başına hata, hepsi birden; sunucu hatası ayrı.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   // T119a doğrulaması — 03 §3.2 adım 7, MA reddinde kurulum rehberine yönlendirme.
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -95,6 +107,7 @@ export function AcceptForm({
   const address = hasDefault ? profileAddress : typedAddress;
   const shape = network && address ? checkAddressShape(network, address) : null;
   const needsChecksumConfirm = shape === "NO_CHECKSUM" || serverWantsConfirm;
+  const chosenQuote = network ? options.find((o) => o.network === network)?.quote : undefined;
 
   function chooseNetwork(next: BlockchainNetwork) {
     if (next === network) return;
@@ -105,36 +118,36 @@ export function AcceptForm({
     setTypedAddress("");
     setChecksumConfirmed(false);
     setServerWantsConfirm(false);
+    setFieldErrors({});
     setError(null);
     setErrorCode(null);
+  }
+
+  function validate(): FieldErrors {
+    const next: FieldErrors = {};
+    if (!network) {
+      next.network = t("errors.NETWORK_REQUIRED");
+    } else if (!address.trim()) {
+      next.address = t("errors.REFUND_ADDRESS_REQUIRED");
+    } else if (!hasDefault && checkAddressShape(network, address.trim()) === "INVALID_FORMAT") {
+      next.address = t("errors.addressFormat", { network: networkLabel(network) });
+    } else if (needsChecksumConfirm && !checksumConfirmed) {
+      next.checksum = t("errors.CHECKSUM_CONFIRMATION_REQUIRED");
+    }
+    const tradeProblem = checkTradeUrl(tradeUrl, viewerSteamId);
+    if (tradeProblem) next.tradeUrl = t(`errors.tradeUrl.${tradeProblem}`);
+    return next;
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (disabled) return;
     setErrorCode(null);
-    if (!network) {
-      setError(t("errors.NETWORK_REQUIRED"));
-      return;
-    }
-    if (!address.trim()) {
-      setError(t("errors.REFUND_ADDRESS_REQUIRED"));
-      return;
-    }
-    if (!hasDefault && checkAddressShape(network, address.trim()) === "INVALID_FORMAT") {
-      setError(t("errors.addressFormat", { network: networkLabel(network) }));
-      return;
-    }
-    if (needsChecksumConfirm && !checksumConfirmed) {
-      setError(t("errors.CHECKSUM_CONFIRMATION_REQUIRED"));
-      return;
-    }
-    if (!tradeUrl.trim()) {
-      setError(t("errors.INVALID_TRADE_URL"));
-      return;
-    }
-    setSubmitting(true);
     setError(null);
+    const problems = validate();
+    setFieldErrors(problems);
+    if (Object.keys(problems).length > 0 || !network) return;
+    setSubmitting(true);
     try {
       await acceptTransaction(transactionId, {
         refundWalletAddress: address.trim(),
@@ -152,13 +165,18 @@ export function AcceptForm({
           setServerWantsConfirm(true);
           setChecksumConfirmed(false);
           setErrorCode(code);
-          setError(t("errors.CHECKSUM_CONFIRMATION_REQUIRED"));
+          setFieldErrors({ checksum: t("errors.CHECKSUM_CONFIRMATION_REQUIRED") });
           return;
         }
         setErrorCode(code ?? null);
-        setError(
-          tDynamic(t, `errors.${code}`, t("errors.generic"), { network: networkLabel(network) }),
-        );
+        const message = tDynamic(t, `errors.${code}`, t("errors.generic"), {
+          network: networkLabel(network),
+        });
+        // Alanı belli sunucu hataları alanın altında, kırmızı kenarla.
+        if (code === "INVALID_TRADE_URL") setFieldErrors({ tradeUrl: message });
+        else if (code === "INVALID_WALLET_ADDRESS" || code === "SANCTIONS_MATCH")
+          setFieldErrors({ address: message });
+        else setError(message);
       } else {
         setError(t("errors.generic"));
       }
@@ -168,18 +186,38 @@ export function AcceptForm({
   }
 
   const fieldsDisabled = submitting || disabled;
+  const inputClass = (invalid: boolean) =>
+    cn(
+      "w-full rounded-[var(--radius-control)] border bg-surface px-3 py-2.5 font-mono text-sm text-fg focus:outline-none focus:ring-2 disabled:bg-surface-2",
+      invalid
+        ? "border-danger focus:ring-danger/25"
+        : "border-line-strong focus:border-accent focus:ring-accent/25",
+    );
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4"
+      noValidate
+      className="surface-card space-y-5 border-accent/35 p-5 shadow-glow sm:p-6"
     >
-      <fieldset className="space-y-2" aria-describedby="accept-network-hint">
-        <legend className="text-sm font-medium text-fg">{t("networkLabel")}</legend>
+      <div>
+        <h3 className="text-base font-semibold text-fg">{t("formTitle")}</h3>
+        <p className="mt-1 text-sm text-fg-muted">{t("formLead")}</p>
+      </div>
+
+      <fieldset
+        className="space-y-2"
+        aria-describedby="accept-network-hint"
+        aria-invalid={fieldErrors.network ? true : undefined}
+      >
+        <legend className="text-sm font-medium text-fg">
+          <span className="num mr-2 text-accent-text">1</span>
+          {t("networkLabel")}
+        </legend>
         <p id="accept-network-hint" className="text-xs text-fg-muted">
           {t("networkHint")}
         </p>
-        <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           {options.map((option) => {
             const id = `accept-network-${option.network}`;
             const checked = option.network === network;
@@ -188,9 +226,15 @@ export function AcceptForm({
               <label
                 key={option.network}
                 htmlFor={id}
-                className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border bg-surface p-3 ${
-                  checked ? "border-accent ring-2 ring-accent/30" : "border-line-strong"
-                }`}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border bg-surface p-3 transition-colors",
+                  checked
+                    ? "border-accent ring-2 ring-accent/30"
+                    : fieldErrors.network
+                      ? "border-danger"
+                      : "border-line-strong hover:border-accent/50",
+                  option.belowMinPrice && "cursor-not-allowed opacity-70",
+                )}
               >
                 <input
                   id={id}
@@ -200,7 +244,7 @@ export function AcceptForm({
                   checked={checked}
                   disabled={fieldsDisabled || Boolean(option.belowMinPrice)}
                   onChange={() => chooseNetwork(option.network)}
-                  className="mt-1"
+                  className="mt-1 accent-[var(--color-accent)]"
                   data-testid={`accept-network-${option.network}`}
                 />
                 <span className="min-w-0 flex-1 text-sm">
@@ -218,7 +262,10 @@ export function AcceptForm({
                       })}
                     </span>
                   ) : quote ? (
-                    <span className="block text-fg" data-testid={`accept-quote-${option.network}`}>
+                    <span
+                      className="num block text-fg"
+                      data-testid={`accept-quote-${option.network}`}
+                    >
                       {t("quote.total", {
                         amount: formatStablecoin(quote.totalAmount, stablecoin),
                       })}
@@ -238,87 +285,118 @@ export function AcceptForm({
             );
           })}
         </div>
+        <FieldError id="accept-network-error" message={fieldErrors.network} />
       </fieldset>
 
-      {network && (
-        <div className="space-y-1">
-          <label htmlFor="refund-address" className="text-sm font-medium text-fg">
-            {t("addressLabel", { network: networkLabel(network) })}
+      <div className="space-y-1.5">
+        <label htmlFor="refund-address" className="text-sm font-medium text-fg">
+          <span className="num mr-2 text-accent-text">2</span>
+          {network
+            ? t("addressLabel", { network: networkLabel(network) })
+            : t("addressLabelNoNetwork")}
+        </label>
+        <p id="refund-address-hint" className="text-xs text-fg-muted">
+          {network
+            ? t("addressHint", { network: networkLabel(network) })
+            : t("addressHintNoNetwork")}
+        </p>
+        <input
+          id="refund-address"
+          data-testid="accept-refund-input"
+          type="text"
+          value={address}
+          onChange={(e) => {
+            setTypedAddress(e.target.value);
+            setChecksumConfirmed(false);
+            setServerWantsConfirm(false);
+            setFieldErrors((f) => ({ ...f, address: undefined, checksum: undefined }));
+          }}
+          disabled={!network || hasDefault || fieldsDisabled}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={network ? networkMeta(network).addressPlaceholder : ""}
+          aria-describedby={cn(
+            "refund-address-hint",
+            fieldErrors.address && "refund-address-error",
+          )}
+          aria-invalid={fieldErrors.address ? true : undefined}
+          className={inputClass(Boolean(fieldErrors.address))}
+        />
+        <FieldError id="refund-address-error" message={fieldErrors.address} />
+        {hasDefault && (
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-fg-muted">{t("usingDefault")}</span>
+            <button
+              type="button"
+              disabled
+              title={t("changeUnavailable")}
+              className="text-accent-text underline disabled:cursor-not-allowed disabled:text-fg-subtle disabled:no-underline"
+            >
+              {t("change")}
+            </button>
+          </div>
+        )}
+        {network && needsChecksumConfirm && (
+          <label
+            className={cn(
+              "flex items-start gap-2 rounded-[var(--radius-control)] border bg-warning-soft p-2.5 text-xs text-warning-text",
+              fieldErrors.checksum ? "border-danger" : "border-warning/30",
+            )}
+          >
+            <input
+              type="checkbox"
+              checked={checksumConfirmed}
+              onChange={(e) => {
+                setChecksumConfirmed(e.target.checked);
+                setFieldErrors((f) => ({ ...f, checksum: undefined }));
+              }}
+              disabled={fieldsDisabled}
+              className="mt-0.5"
+              data-testid="accept-checksum-confirm"
+            />
+            <span>{t("noChecksumConfirm")}</span>
           </label>
-          <p id="refund-address-hint" className="text-xs text-fg-muted">
-            {t("addressHint", { network: networkLabel(network) })}
-          </p>
-          <input
-            id="refund-address"
-            data-testid="accept-refund-input"
-            type="text"
-            value={address}
-            onChange={(e) => {
-              setTypedAddress(e.target.value);
-              setChecksumConfirmed(false);
-              setServerWantsConfirm(false);
-            }}
-            disabled={hasDefault || fieldsDisabled}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={networkMeta(network).addressPlaceholder}
-            aria-describedby="refund-address-hint"
-            required
-            className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-surface-2"
-          />
-          {hasDefault && (
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-fg-muted">{t("usingDefault")}</span>
-              <button
-                type="button"
-                disabled
-                title={t("changeUnavailable")}
-                className="text-accent-text underline disabled:cursor-not-allowed disabled:text-fg-subtle disabled:no-underline"
-              >
-                {t("change")}
-              </button>
-            </div>
-          )}
-          {needsChecksumConfirm && (
-            <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-warning/30 bg-warning-soft p-2 text-xs text-warning-text">
-              <input
-                type="checkbox"
-                checked={checksumConfirmed}
-                onChange={(e) => setChecksumConfirmed(e.target.checked)}
-                disabled={fieldsDisabled}
-                className="mt-0.5"
-                data-testid="accept-checksum-confirm"
-              />
-              <span>{t("noChecksumConfirm")}</span>
-            </label>
-          )}
-        </div>
-      )}
+        )}
+        <FieldError id="accept-checksum-error" message={fieldErrors.checksum} />
+      </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label htmlFor="steam-trade-url" className="text-sm font-medium text-fg">
+          <span className="num mr-2 text-accent-text">3</span>
           {t("tradeUrlLabel")}
         </label>
-        <p className="text-xs text-fg-muted">{t("tradeUrlHint")}</p>
+        <p id="steam-trade-url-hint" className="text-xs text-fg-muted">
+          {t("tradeUrlHint")}
+        </p>
         <input
           id="steam-trade-url"
           data-testid="accept-trade-url-input"
           type="text"
           value={tradeUrl}
-          onChange={(e) => setTradeUrl(e.target.value)}
+          onChange={(e) => {
+            setTypedTradeUrl(e.target.value);
+            setFieldErrors((f) => ({ ...f, tradeUrl: undefined }));
+          }}
           disabled={fieldsDisabled}
           autoComplete="off"
+          spellCheck={false}
           placeholder="https://steamcommunity.com/tradeoffer/new/?partner=...&token=..."
-          required
-          className="w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-surface-2"
+          aria-describedby={cn(
+            "steam-trade-url-hint",
+            fieldErrors.tradeUrl && "steam-trade-url-error",
+          )}
+          aria-invalid={fieldErrors.tradeUrl ? true : undefined}
+          className={inputClass(Boolean(fieldErrors.tradeUrl))}
         />
-        {defaultSteamTradeUrl && (
-          <p className="text-xs text-fg-muted">{t("tradeUrlUsingProfile")}</p>
+        <FieldError id="steam-trade-url-error" message={fieldErrors.tradeUrl} />
+        {defaultSteamTradeUrl && !fieldErrors.tradeUrl && (
+          <p className="text-xs text-fg-subtle">{t("tradeUrlUsingProfile")}</p>
         )}
       </div>
+
       {error && (
         <div
-          className="space-y-1 rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-2 text-sm text-danger-text"
+          className="space-y-1 rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft p-3 text-sm text-danger-text"
           role="alert"
         >
           <p>{error}</p>
@@ -334,21 +412,54 @@ export function AcceptForm({
         </div>
       )}
       {disabled && disabledReason && (
-        <p className="rounded-[var(--radius-control)] border border-line bg-surface-2 p-2 text-sm text-fg">
+        <p className="rounded-[var(--radius-control)] border border-line bg-surface-2 p-3 text-sm text-fg">
           {disabledReason}
         </p>
       )}
       {/* T167 — before committing: the payment window is far shorter than a
           Turkish exchange's 48/72-hour withdrawal wait (MASAK Tebliğ 29 m. 4/3). */}
       <BuyerExchangeNotice variant="short" />
-      <button
-        type="submit"
-        data-testid="accept-submit"
-        disabled={fieldsDisabled || network === null}
-        className="w-full rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-      >
-        {submitting ? t("submitting") : t("submit")}
-      </button>
+
+      {/* Orta 24 — "Kabul Ediyorum" neyi kabul ettiğini söylemiyordu. */}
+      <div className="space-y-3 border-t border-line pt-4">
+        <p className="text-xs leading-relaxed text-fg-muted" data-testid="accept-consequence">
+          {chosenQuote
+            ? t("consequence", {
+                amount: formatStablecoin(chosenQuote.totalAmount, stablecoin),
+                network: networkLabel(network!),
+              })
+            : t("consequenceNoNetwork")}
+        </p>
+        <button
+          type="submit"
+          data-testid="accept-submit"
+          disabled={fieldsDisabled}
+          className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}
+        >
+          {submitting ? t("submitting") : t("submitAction")}
+        </button>
+      </div>
     </form>
+  );
+}
+
+interface FieldErrors {
+  network?: string;
+  address?: string;
+  checksum?: string;
+  tradeUrl?: string;
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="flex items-start gap-1.5 text-xs font-medium text-danger-text"
+    >
+      <CircleAlert className="mt-px h-3.5 w-3.5 flex-none" aria-hidden="true" />
+      {message}
+    </p>
   );
 }

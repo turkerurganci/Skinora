@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.31** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.32** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §8.1 N1 `detail` alanı (bildirim gövdesi), §7.1 satıcı satırında `itemAssetId`; kendi Steam ID'siyle işlem reddi (§7.2 `SELF_TRADE_NOT_ALLOWED`, §7.6 `NOT_A_PARTY` iki yöntemde), `paymentEvents` defterden dolar (§7.5), listede `paymentIssue` (§7.1), türünün ilk adresi cooldown başlatmaz (§5.1/§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1059,6 +1059,8 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 `paymentIssue` *(T172i, isteğe bağlı)*: Satır hâlâ ödeme bekliyorken (`SELLER_CONFIRMED`, askıda değil) reddedilmiş bir ödeme geldiyse son olayın türü — §7.5 `paymentEvents[].type` değerlerinden biri (`INCORRECT_AMOUNT`, `WRONG_TOKEN`, …). Liste, iade edilmiş bir eksik ödemeyi düz "ödeme bekleniyor" ile karıştırmasın diye vardır; yoksa alan hiç dönmez. Kaynak ve kurallar §7.5 ile aynıdır (tek projeksiyon).
 
+`itemAssetId` *(T172i, isteğe bağlı)*: İlandaki eşyanın Steam asset kimliği; **yalnız satıcı satırlarında** döner (alıcı satırında yok). Yeni işlem sihirbazı, açık ilandaki eşyayı seçilemez gösterir (aksi hâlde hata ancak son adımda `ITEM_ALREADY_LISTED` olarak geliyordu; tur Orta 14).
+
 ### 7.2 T2 — `POST /transactions`
 
 **Amaç:** Yeni işlem oluşturma (S06, 03 §2.2).
@@ -1814,6 +1816,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
   "id": "notif-guid",
   "type": "BUYER_ACCEPTED",
   "message": "Alıcı işlemi kabul etti",
+  "detail": "AK-47 | Redline (Field-Tested) işlemini alıcı kabul etti.",
   "targetType": "transaction",
   "targetId": "transaction-guid",
   "isRead": false,
@@ -1853,6 +1856,8 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `ACCOUNT_UNSUSPENDED` | İlgili kullanıcı | Hesap askısı kaldırıldı | null |
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (§7.11, 02 §10.3) | transaction |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) | null |
+
+`message` bildirimin başlığı (`Notification.Title`), `detail` gövdesi (`Notification.Body` — eşya adı, sebep; boşsa `null`; T172i, aynı tipteki satırlar ayırt edilsin diye). İkisi de kullanıcının kayıtlı dilinde üretilir (`User.PreferredLanguage`); ön yüz kayıtlı dili oturum açık kullanıcının arayüz diline eşitler (§5.10 U8).
 
 `targetType`: Frontend route mapping için. `null` → tıklama yönlendirmez. Eşleme `NotificationTargetMapper`'da tutulur: `ADMIN_FLAG_ALERT` kendi `FlagId` kolonuna, `ADMIN_PLATFORM_OUTAGE` platform geneli, `ADMIN_RECONCILIATION_MISMATCH` ağ başına olduğu için hiçbir hedefe bağlanmaz; hesap seviyesi iki tip bir işleme bağlı olmadığı için `null` döner, kalan tipler işlem referansını taşır.
 

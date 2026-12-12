@@ -1290,7 +1290,8 @@
         "INCORRECT_AMOUNT": "Short payment arrived and was not counted — full amount awaited",
         "WRONG_TOKEN": "Wrong token arrived and was not counted — correct token awaited",
         "other": "There is a payment event — open the transaction for details"
-      }
+      },
+      "lapsed": "Time's up, transaction is closing"
     },
     "empty": {
       "active": {
@@ -1437,7 +1438,9 @@
         "privateMessage": "Your Steam inventory is set to private. Make it public to start a transaction.",
         "notFoundTitle": "No CS2 inventory on this account",
         "notFoundMessage": "Steam reports that this account has no CS2 inventory — it has never held a CS2 item. The item you want to sell must be in this account's CS2 inventory; if it is on another Steam account, sign in with that one. Retrying will not change this."
-      }
+      },
+      "listedBadge": "In an open listing",
+      "listedTooltip": "This item is already in one of your open transactions. It cannot be listed twice."
     },
     "step2": {
       "title": "Transaction details",
@@ -1702,7 +1705,6 @@
     "accept": {
       "addressLabel": "Your refund address ({network})",
       "addressHint": "Every refund of this transaction — including rejected payments (wrong amount, wrong token, late payment) — goes to this {network} address.",
-      "submit": "I accept this transaction",
       "submitting": "Accepting...",
       "change": "Change",
       "changeUnavailable": "Per-transaction override ships in a follow-up task.",
@@ -1733,7 +1735,12 @@
         "CHECKSUM_CONFIRMATION_REQUIRED": "Confirm that you checked the address without a checksum.",
         "NETWORK_NOT_ACCEPTED": "The seller does not accept {network} for this transaction. Choose another network.",
         "NETWORK_UNAVAILABLE": "{network} is temporarily unavailable. Choose another network or try again later.",
-        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} is not available for a sale of this amount. Choose another network."
+        "NETWORK_MIN_AMOUNT_NOT_MET": "{network} is not available for a sale of this amount. Choose another network.",
+        "tradeUrl": {
+          "EMPTY": "Enter your Steam trade link.",
+          "FORMAT": "This is not a Steam trade link. It should look like https://steamcommunity.com/tradeoffer/new/?partner=…&token=….",
+          "NOT_OWN": "This link does not belong to your Steam account. Enter your own trade link."
+        }
       },
       "networkLabel": "Payment network",
       "networkHint": "Choose the network you will pay on. Your payment, the seller's payout and any refund all move on this network. On TRON the network fee is fixed when you accept.",
@@ -1743,7 +1750,14 @@
         "tronFee": "includes TRON network fee: {amount}",
         "unavailable": "Amount shown after you accept."
       },
-      "noChecksumConfirm": "This address is all lowercase (or all uppercase), so it carries no EIP-55 checksum and a typo cannot be detected. I have checked it character by character."
+      "noChecksumConfirm": "This address is all lowercase (or all uppercase), so it carries no EIP-55 checksum and a typo cannot be detected. I have checked it character by character.",
+      "formTitle": "Accept the transaction",
+      "formLead": "Three things are needed: payment network, your refund address and your Steam trade link.",
+      "addressLabelNoNetwork": "Your refund address",
+      "addressHintNoNetwork": "Choose the payment network first; the refund address must belong to that network.",
+      "consequence": "Once you accept, the seller confirms they are ready, then the payment screen opens: you send {amount} on {network}. Your payment stays in escrow until the item is delivered to you.",
+      "consequenceNoNetwork": "Once you accept, the seller confirms they are ready, then the payment screen opens. Your payment stays in escrow until the item is delivered to you.",
+      "submitAction": "Accept and continue"
     },
     "actions": {
       "countdownLabel": "Remaining",
@@ -1883,14 +1897,23 @@
     "header": {
       "steamIdLabel": "Steam ID:",
       "copySteamId": "Copy Steam ID",
-      "accountAge": "Account age: {age}"
+      "accountAge": "Account age: {age}",
+      "steamVerified": "Verified with Steam",
+      "newUser": "New user",
+      "age": {
+        "day": "{count, plural, one {# day} other {# days}}",
+        "month": "{count, plural, one {# month} other {# months}}",
+        "year": "{count, plural, one {# year} other {# years}}"
+      }
     },
     "reputation": {
       "title": "Reputation",
       "score": "Score",
       "completedCount": "Completed transactions",
       "successRate": "Success rate",
-      "cancelRate": "Cancel rate"
+      "cancelRate": "Cancel rate",
+      "publicHint": "Calculated from transactions on Skinora",
+      "fewData": "Rates are shown after {count} completed transactions; with fewer they would mislead."
     },
     "wallet": {
       "sellerTitle": "Seller payout address",
@@ -1919,9 +1942,13 @@
       "reAuthNote": "You will be asked to re-authenticate with Steam — this also applies to a first address on a new network."
     },
     "quickLinks": {
-      "title": "Quick links",
+      "title": "Shortcuts",
       "settings": "Account settings",
-      "transactions": "Transaction history"
+      "transactions": "My transactions",
+      "settingsHint": "Notifications, language, theme, trade link",
+      "transactionsHint": "Ongoing and past transactions",
+      "support": "Support",
+      "supportHint": "Questions and issue reports"
     },
     "errors": {
       "forbidden": {
@@ -1947,7 +1974,7 @@
     }
   },
   "settings": {
-    "pageTitle": "Account Settings",
+    "pageTitle": "Account settings",
     "errors": {
       "forbidden": {
         "title": "Access denied",
@@ -2049,22 +2076,23 @@
       "telegram": {
         "label": "Telegram",
         "modal": {
-          "title": "Connect to Telegram",
+          "title": "Connect Telegram",
           "steps": {
-            "openBot": "Open the Telegram bot using the button below.",
-            "sendCode": "Send the verification code below to the bot as a message.",
-            "wait": "Wait a few seconds.",
-            "check": "Click \"Check\" when done."
+            "openBot": "Open the Skinora bot in Telegram with the button below.",
+            "check": "Come back here and press \"Check\".",
+            "pressStart": "Tap \"Start\" in the bot; the verification code is sent automatically."
           },
           "verificationCode": "Verification code",
           "copy": "Copy",
           "copied": "Copied",
           "expiresIn": "Code valid for {seconds} seconds.",
-          "openBot": "Open Telegram Bot",
-          "stillNotConnected": "Connection not detected yet. Make sure you sent the code to Telegram, then try again.",
+          "openBot": "Open the bot in Telegram",
+          "stillNotConnected": "No connection yet. Make sure you tapped \"Start\" in the bot or sent the message, then try again.",
           "dismiss": "Close",
           "check": "Check",
-          "checking": "Checking…"
+          "checking": "Checking…",
+          "lead": "Get transaction notifications on Telegram too.",
+          "manualLabel": "If the bot does not open, send it this message:"
         }
       },
       "discord": {
@@ -2115,16 +2143,26 @@
         "invalidConfirmation": "Confirmation text is incorrect.",
         "generic": "The operation could not be completed. Please try again."
       }
+    },
+    "pageSubtitle": "Notifications, Steam link, appearance and your account.",
+    "sectionsNav": "Settings sections",
+    "sections": {
+      "notifications": "Notifications",
+      "steam": "Steam trading",
+      "linked": "Linked accounts",
+      "appearance": "Appearance & language",
+      "account": "Account"
     }
   },
   "notificationsInbox": {
     "title": "Notifications",
     "markAllRead": {
-      "label": "Mark All as Read",
+      "label": "Mark all as read",
       "pending": "Marking…"
     },
     "row": {
-      "unreadAriaPrefix": "Unread"
+      "unreadAriaPrefix": "Unread",
+      "new": "New"
     },
     "empty": {
       "title": "No notifications",
@@ -2139,6 +2177,16 @@
         "title": "Could not load notifications",
         "message": "We couldn’t load your notifications. Please try again."
       }
+    },
+    "subtitle": "Every update about your transactions, in one place.",
+    "subtitleUnread": "{count, plural, one {# unread notification} other {# unread notifications}}",
+    "category": {
+      "transactionUpdate": "Transaction",
+      "payment": "Payment",
+      "warning": "Warning",
+      "completion": "Completed",
+      "cancellation": "Cancelled",
+      "flag": "Review"
     }
   },
   "adminUserDetail": {

@@ -15,6 +15,7 @@ import {
 import { ErrorState, Skeleton } from "@/components/common";
 import { useMyProfile } from "@/lib/hooks/useMyProfile";
 import { useSteamInventory } from "@/lib/hooks/useSteamInventory";
+import { useTransactionList } from "@/lib/hooks/useTransactionList";
 import type { SteamInventoryItem } from "@/lib/api/steam";
 import {
   clearWizardDraft,
@@ -133,6 +134,18 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
   }, [item, stablecoin, price, paymentTimeoutHours, method, buyerSteamId, chosenNetworks]);
 
   const inventory = useSteamInventory(!isGated);
+  // T172i Orta 14 — açık ilandaki eşya seçilemesin (hata son adımda ITEM_ALREADY_LISTED
+  // olarak geliyordu). Satıcının aynı anda en çok birkaç açık işlemi olur; tek sayfa yeter.
+  const activeList = useTransactionList({ tab: "active", pageSize: 100 }, !isGated);
+  const listedAssetIds = useMemo(
+    () =>
+      new Set(
+        (activeList.data?.items ?? [])
+          .filter((row) => row.userRole === "seller" && row.itemAssetId)
+          .map((row) => row.itemAssetId as string),
+      ),
+    [activeList.data],
+  );
 
   const inventoryErrorCode = inventory.error instanceof ApiError ? inventory.error.code : null;
 
@@ -301,6 +314,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
             isError={inventory.isError}
             errorCode={inventoryErrorCode}
             selectedAssetId={item?.assetId ?? null}
+            listedAssetIds={listedAssetIds}
             onSelect={setItem}
             onRetry={() => inventory.refetch()}
           />
