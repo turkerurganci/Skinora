@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { StatusBadge } from "@/components/common";
 import type { ExtendedStatus } from "@/components/common";
@@ -9,10 +10,18 @@ import { formatDateTime, formatStablecoin } from "@/lib/utils/format";
 import { explorerTxUrl, networkLabel, networkMeta, parseNetwork } from "@/lib/utils/blockchain";
 import { BlockchainNetwork, EmergencyHoldReleaseAction, TransactionStatus } from "@/types/enums";
 import type { AdminTransactionDetail, AdminTransactionParty } from "@/lib/api/admin";
+import { getMe } from "@/lib/api/auth";
+import {
+  CLEAR_SETTLEMENT_REASON_MIN,
+  canShowClearSettlement,
+  clearSettlementBlocker,
+  clearSettlementErrorKey,
+} from "@/lib/admin/settlement";
 import { useApproveFlag, useRejectFlag } from "@/lib/hooks/useAdminFlagMutations";
 import {
   useApplyEmergencyHold,
   useCancelTransaction,
+  useClearSettlement,
   useReleaseEmergencyHold,
 } from "@/lib/hooks/useAdminTransactionMutations";
 import {
@@ -20,6 +29,7 @@ import {
   type FlagActionReasonConfig,
   type FlagActionTone,
 } from "./FlagActionModal";
+import { SettlementPanel } from "./SettlementPanel";
 
 const CANCEL_REASON_MIN = 10;
 const HOLD_REASON_MIN = 10;
@@ -47,7 +57,8 @@ type Action =
   | { kind: "hold" }
   | { kind: "release"; releaseAction: EmergencyHoldReleaseAction }
   | { kind: "approveFlag" }
-  | { kind: "rejectFlag" };
+  | { kind: "rejectFlag" }
+  | { kind: "clearSettlement" };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -103,6 +114,7 @@ export interface TransactionDetailViewProps {
 export function TransactionDetailView({ transaction: tx, onRefetch }: TransactionDetailViewProps) {
   const t = useTranslations("adminTransactions");
   const td = useTranslations("adminTransactions.detail");
+  const ts = useTranslations("adminTransactions.settlement");
   const locale = useLocale();
 
   const cancelTx = useCancelTransaction();
@@ -110,6 +122,17 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
   const releaseHold = useReleaseEmergencyHold();
   const approveFlag = useApproveFlag();
   const rejectFlag = useRejectFlag();
+  const clearSettlementMutation = useClearSettlement();
+
+  // T172l — the AD32 button also needs MANAGE_DISPUTES. Same cached query as
+  // AdminSidebar; until it resolves the button stays hidden (the request would
+  // 403 otherwise). Not a security boundary — the endpoint checks again.
+  const { data: me } = useQuery({ queryKey: ["auth", "me"], queryFn: getMe });
+  const showClearSettlement = canShowClearSettlement(tx, me?.role, me?.permissions);
+  const settlementBlocker = me ? clearSettlementBlocker(tx, me.role, me.permissions) : null;
+  const settlementErrorMessage = clearSettlementMutation.isError
+    ? ts(`errors.${clearSettlementErrorKey(clearSettlementMutation.error)}`)
+    : null;
 
   const [action, setAction] = useState<Action | null>(null);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
@@ -129,7 +152,9 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
     applyHold.isPending ||
     releaseHold.isPending ||
     approveFlag.isPending ||
-    rejectFlag.isPending;
+    rejectFlag.isPending ||
+    clearSettlementMutation.isPending;
+  // The AD32 failure has its own, specific message (settlementErrorMessage).
   const actionError =
     cancelTx.isError ||
     applyHold.isError ||
@@ -164,7 +189,23 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
         { id: pendingFlagId },
         { onSuccess: () => done(t("success.flagResolved")) },
       );
+    } else if (action.kind === "clearSettlement" && reason) {
+      clearSettlementMutation.mutate(
+        { id: tx.id, reason },
+        {
+          onSuccess: () => done(ts("success")),
+          // 404/409/422 mean the transaction moved under us: show the message
+          // in the open dialog and refresh the detail behind it.
+          onError: () => onRefetch(),
+        },
+      );
     }
+  }
+
+  function openClearSettlement() {
+    clearSettlementMutation.reset();
+    setResultMessage(null);
+    setAction({ kind: "clearSettlement" });
   }
 
   // ── Modal config per action ────────────────────────────────────────────
@@ -233,6 +274,43 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
     modalDescription = t("confirm.cancelFlag");
     modalConfirm = t("actions.cancelFlag");
     modalTone = "reject";
+  } else if (action?.kind === "clearSettlement") {
+    // T172l — AD32 (07 §9.22b): say what the decision does before it is taken.
+    modalTitle = ts("action");
+    modalDescription = ts("confirm");
+    modalConfirm = ts("action");
+    modalTone = "approve";
+    modalReason = {
+      label: ts("reasonLabel"),
+      placeholder: ts("reasonPlaceholder"),
+      minLength: CLEAR_SETTLEMENT_REASON_MIN,
+      tooShort: t("reason.minChars", { count: CLEAR_SETTLEMENT_REASON_MIN }),
+    };
+    modalInfo = (
+      <div className="flex flex-col gap-2">
+        <div
+          data-testid="clear-settlement-effect"
+          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm"
+        >
+          <p className="mb-1 font-medium text-amber-800">{ts("effectTitle")}</p>
+          <ul className="list-disc space-y-0.5 pl-4 text-amber-900">
+            <li>{ts("effectQueue")}</li>
+            <li>{ts("effectApproval")}</li>
+            <li>{ts("effectBuyerSide")}</li>
+            <li>{ts("effectNoUndo")}</li>
+          </ul>
+        </div>
+        {settlementErrorMessage && (
+          <p
+            role="alert"
+            data-testid="clear-settlement-error"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {settlementErrorMessage}
+          </p>
+        )}
+      </div>
+    );
   }
 
   function renderParty(party: AdminTransactionParty | null) {
@@ -594,6 +672,11 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
             </Section>
           )}
 
+          {/* T172l — settlement re-check (07 §9.7 `settlement`) */}
+          {tx.settlement && (
+            <SettlementPanel settlement={tx.settlement} blocker={settlementBlocker} />
+          )}
+
           {isTerminal ? (
             <Section title={td("actions")}>
               <p className="text-sm text-gray-500">{td("readOnly")}</p>
@@ -632,6 +715,19 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
                     className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {t("actions.cancelTx")}
+                  </button>
+                )}
+
+                {/* T172l — AD32: only where the server would accept, only with MANAGE_DISPUTES */}
+                {showClearSettlement && (
+                  <button
+                    type="button"
+                    data-testid="clear-settlement-button"
+                    onClick={openClearSettlement}
+                    disabled={actionPending}
+                    className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {ts("action")}
                   </button>
                 )}
 
@@ -709,6 +805,9 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
                 )}
 
                 {actionError && <p className="text-sm text-red-600">{t("actionError")}</p>}
+                {settlementErrorMessage && action === null && (
+                  <p className="text-sm text-red-600">{settlementErrorMessage}</p>
+                )}
                 {resultMessage && <p className="text-sm text-emerald-700">{resultMessage}</p>}
               </div>
             </Section>

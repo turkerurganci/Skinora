@@ -829,6 +829,65 @@ public class AdminTransactionServiceTests : IntegrationTestBase
         Assert.Null(persisted.SettlementVerifiedAt);
     }
 
+    /// <summary>
+    /// T172l — the admin button reads <see cref="SettlementClearanceRule.CanClear"/>;
+    /// AD32 runs its own ordered checks. This is the visibility table (status ×
+    /// hold × dispute × settlement state), and every row is run through BOTH:
+    /// the predicate must say "clearable" exactly where AD32 answers Cleared.
+    /// </summary>
+    [Theory]
+    [InlineData("escalated", TransactionStatus.ITEM_DELIVERED, false, false, false, false, true, true)]
+    [InlineData("hold", TransactionStatus.ITEM_DELIVERED, true, false, false, false, true, false)]
+    [InlineData("dispute", TransactionStatus.ITEM_DELIVERED, false, true, false, false, true, false)]
+    [InlineData("hold+dispute", TransactionStatus.ITEM_DELIVERED, true, true, false, false, true, false)]
+    [InlineData("verified", TransactionStatus.ITEM_DELIVERED, false, false, true, false, true, false)]
+    [InlineData("reversed", TransactionStatus.ITEM_DELIVERED, false, false, false, true, true, false)]
+    [InlineData("not escalated", TransactionStatus.ITEM_DELIVERED, false, false, false, false, false, false)]
+    [InlineData("payment received", TransactionStatus.PAYMENT_RECEIVED, false, false, false, false, true, false)]
+    [InlineData("completed", TransactionStatus.COMPLETED, false, false, true, false, true, false)]
+    public async Task ClearSettlement_Predicate_Matches_The_Endpoint_On_Every_Visibility_Row(
+        string row, TransactionStatus status, bool onHold, bool activeDispute,
+        bool verified, bool reversed, bool escalated, bool expected)
+    {
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var tx = await CreateTransactionAsync(status, withBuyer: true,
+            configure: t =>
+            {
+                t.PayoutEligibleAt = nowUtc.AddDays(-1);
+                if (escalated)
+                {
+                    t.SettlementEscalatedAt = nowUtc.AddHours(-2);
+                    t.SettlementEscalationReason = SettlementReviewReasons.AmbiguousDeparture;
+                }
+                if (verified) t.SettlementVerifiedAt = nowUtc.AddHours(-1);
+                if (reversed) t.DeliveryReversedAt = nowUtc.AddHours(-1);
+                t.HasActiveDispute = activeDispute;
+                if (onHold)
+                {
+                    t.IsOnHold = true;
+                    t.EmergencyHoldAt = nowUtc;
+                    t.EmergencyHoldReason = "pre-existing hold";
+                    t.EmergencyHoldByAdminId = _admin.Id;
+                    t.PreviousStatusBeforeHold = (int)t.Status;
+                    t.TimeoutFreezeReason = TimeoutFreezeReason.EMERGENCY_HOLD;
+                    t.TimeoutFrozenAt = nowUtc;
+                    t.TimeoutRemainingSeconds = 600;
+                }
+            });
+
+        var loaded = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        var predicate = SettlementClearanceRule.CanClear(loaded);
+
+        var outcome = await BuildSut().ClearSettlementAsync(
+            _admin.Id, tx.Id,
+            new ClearSettlementRequest("Görünürlük tablosu satırı: " + row),
+            ipAddress: null,
+            CancellationToken.None);
+
+        Assert.Equal(expected, predicate);
+        Assert.Equal(expected, outcome.Status == ClearSettlementStatus.Cleared);
+    }
+
     // ─────────────────────────────────────────────────────────────────────
     //  fixtures
     // ─────────────────────────────────────────────────────────────────────

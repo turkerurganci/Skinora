@@ -619,7 +619,8 @@
       "ACTIVE": "Activas",
       "COMPLETED": "Completadas",
       "CANCELLED": "Canceladas",
-      "FLAGGED": "Marcadas"
+      "FLAGGED": "Marcadas",
+      "SETTLEMENT_REVIEW": "Liquidación pendiente de decisión"
     },
     "detail": {
       "back": "← Transacciones",
@@ -710,6 +711,82 @@
       "held": "Retención de emergencia aplicada.",
       "released": "Retención de emergencia levantada.",
       "flagResolved": "Marca resuelta."
+    },
+    "settlement": {
+      "title": "Liquidación",
+      "awaitingBadge": "Pendiente de decisión",
+      "awaitingBadgeTitle": "Liquidación escalada a un administrador, pendiente de decisión",
+      "payoutEligibleAt": "Pago habilitado desde",
+      "escalatedAt": "Escalada el",
+      "notEscalated": "No escalada",
+      "reason": "Motivo",
+      "recordedDetail": "Registro de la verificación",
+      "detailFromEarlierReason": "Este registro corresponde al primer hallazgo ({reason}); el motivo se elevó después.",
+      "detailMissing": "El registro de la verificación ya no se conserva (venció el periodo de retención).",
+      "verifiedAt": "Verificada el",
+      "notVerified": "Aún no verificada",
+      "closedBy": "Cerrada por",
+      "closedByCheck": "Verificación automática",
+      "reversedAt": "Revertida (reembolsada) el",
+      "unknownReason": "Motivo desconocido ({code})",
+      "reasons": {
+        "SETTLEMENT_UNREADABLE": {
+          "label": "Inventario ilegible",
+          "description": "El inventario del comprador no se pudo leer durante todo el periodo umbral. Es falta de información, no un hallazgo."
+        },
+        "SETTLEMENT_NO_DELIVERY_REFERENCE": {
+          "label": "Sin registro de entrega para medir",
+          "description": "La entrega no dejó referencia para medir (el inventario del comprador era privado y la entrega se cerró con su confirmación). La verificación no puede concluir sola; revise la confirmación del comprador y si hay alguna queja."
+        },
+        "SETTLEMENT_AMBIGUOUS_DEPARTURE": {
+          "label": "El artículo salió del comprador y no volvió al vendedor",
+          "description": "El artículo ya no se ve en el comprador y no se vio volver al vendedor. Puede ser una reversión o que el comprador lo haya transferido; si la protección terminó, lo probable es la transferencia. Decida con la confirmación del comprador y el historial de intercambios de Steam."
+        },
+        "SETTLEMENT_REVERSAL_GATED": {
+          "label": "Firma de reversión (reembolso automático desactivado)",
+          "description": "El artículo salió del comprador y reapareció en el vendedor. El reembolso automático está desactivado, así que decide un administrador; si se confirma la reversión, la decisión a favor del comprador va por una disputa."
+        },
+        "SETTLEMENT_UNTRACEABLE_ITEM": {
+          "label": "El artículo no tiene rastro",
+          "description": "La transacción se abrió sin rastro del artículo, así que no hay verificación automática. Revise la confirmación del comprador, el historial de intercambios de Steam y si hay alguna queja."
+        },
+        "SETTLEMENT_TRACE_ALREADY_HELD": {
+          "label": "El comprador ya tenía el mismo rastro",
+          "description": "Al confirmar que estaba listo, el inventario de ofertas del comprador ya tenía el mismo rastro, así que la entrega no se distingue automáticamente. Decida con la confirmación del comprador y el historial de intercambios de Steam."
+        },
+        "SETTLEMENT_TRACE_AMBIGUOUS": {
+          "label": "Varios artículos con el mismo rastro",
+          "description": "Una lectura vio varios artículos con el mismo rastro en el comprador (una copia o un segundo artículo). Decida con el historial de lecturas y la confirmación del comprador."
+        },
+        "SETTLEMENT_PROTECTION_OVERDUE": {
+          "label": "No verificada a tiempo",
+          "description": "Sigue sin verificarse 48 horas después de habilitarse el pago; el registro de la verificación indica la causa. Lecturas limpias posteriores aún pueden verificarla por sí solas."
+        }
+      },
+      "blockers": {
+        "hold": "La transacción está en retención de emergencia. Levante la retención antes de cerrar a favor del vendedor.",
+        "dispute": "Hay una disputa abierta; la decisión se toma en la pantalla de Disputas.",
+        "permission": "Cerrar a favor del vendedor requiere el permiso MANAGE_DISPUTES."
+      },
+      "action": "Cerrar a favor del vendedor",
+      "confirm": "¿Cerrar la liquidación a favor del vendedor?",
+      "effectTitle": "Qué ocurre",
+      "effectQueue": "El depósito se barre a la cartera caliente y luego el pago al vendedor entra en la cola. La transacción sigue en \"Entregado\" hasta que se envía el pago.",
+      "effectApproval": "El dinero solo sale cuando se aprueba el pago saliente (Carteras → Pagos pendientes de aprobación).",
+      "effectBuyerSide": "Una decisión a favor del comprador (reembolso) no se toma con este botón; va por una disputa abierta por el comprador.",
+      "effectNoUndo": "No hay ningún botón que deshaga esta decisión.",
+      "reasonLabel": "Motivo de la decisión",
+      "reasonPlaceholder": "Escriba qué revisó: confirmación del comprador, historial de intercambios de Steam, sin quejas…",
+      "success": "Liquidación cerrada a favor del vendedor; el pago entrará en la cola.",
+      "errors": {
+        "NOT_FOUND": "Transacción no encontrada. Actualice la página.",
+        "NOT_ESCALATED": "La liquidación de esta transacción no se escaló a un administrador; solo se puede cerrar una liquidación escalada.",
+        "ALREADY_RESOLVED": "La liquidación ya está resuelta. Se actualizó el detalle.",
+        "STATE_CONFLICT": "La transacción cambió: ya no está en \"Entregado\", está en retención de emergencia o hay una disputa abierta. Se actualizó el detalle.",
+        "VALIDATION": "El motivo debe tener al menos 10 caracteres.",
+        "FORBIDDEN": "Esta acción requiere el permiso MANAGE_DISPUTES.",
+        "GENERIC": "No se pudo cerrar la liquidación. Revise su conexión e inténtelo de nuevo."
+      }
     }
   },
   "adminSettings": {

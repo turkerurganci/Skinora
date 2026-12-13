@@ -50,6 +50,12 @@ public interface IAdminTransactionQueryService
 /// dashboard "Active Transactions" card and its <c>?tab=active</c> deep-link
 /// consistent. ACTIVE therefore includes <c>FLAGGED</c>; the separate
 /// <c>FLAGGED</c> group narrows to just flagged transactions.
+/// <para>
+/// <c>SETTLEMENT_REVIEW</c> (T172l) is not a status bucket but the S15 way to
+/// find what an admin owes a decision on: an escalated settlement that is still
+/// open (<see cref="SettlementClearanceRule.AwaitsAdmin"/>). Before it, the
+/// only way to list those rows was the DEPLOY_RUNBOOK §I.3 SQL query.
+/// </para>
 /// </remarks>
 public enum AdminTransactionStatusGroup
 {
@@ -57,6 +63,7 @@ public enum AdminTransactionStatusGroup
     COMPLETED,
     CANCELLED,
     FLAGGED,
+    SETTLEMENT_REVIEW,
 }
 
 /// <summary>Filter inputs for AD6 (07 §9.6).</summary>

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   cancelAdminTransaction,
   applyEmergencyHold,
+  clearSettlement,
   releaseEmergencyHold,
   type EmergencyHoldReleaseAction,
 } from "@/lib/api/admin";
@@ -50,6 +51,19 @@ export function useReleaseEmergencyHold() {
       action: EmergencyHoldReleaseAction;
       note: string;
     }) => releaseEmergencyHold(id, action, note),
+    onSuccess: () => invalidateAdminTransactionQueries(queryClient),
+  });
+}
+
+/**
+ * AD32 — close an escalated settlement in the seller's favour (07 §9.22b, T172l).
+ * The list badge and the SETTLEMENT_REVIEW filter change with it, so the same
+ * admin transaction queries are invalidated.
+ */
+export function useClearSettlement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => clearSettlement(id, reason),
     onSuccess: () => invalidateAdminTransactionQueries(queryClient),
   });
 }

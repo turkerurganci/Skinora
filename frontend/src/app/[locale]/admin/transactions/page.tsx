@@ -18,7 +18,14 @@ const PAGE_SIZE = 20;
 // AD6 sort columns (07 §9.6 — server falls back to createdAt desc for others).
 const SORT_KEYS = ["createdAt", "price", "status"] as const;
 
-const STATUS_GROUP_VALUES = ["ACTIVE", "COMPLETED", "CANCELLED", "FLAGGED"] as const;
+// SETTLEMENT_REVIEW (T172l) — escalated settlements waiting for an admin decision.
+const STATUS_GROUP_VALUES = [
+  "ACTIVE",
+  "COMPLETED",
+  "CANCELLED",
+  "FLAGGED",
+  "SETTLEMENT_REVIEW",
+] as const;
 const STABLECOIN_VALUES = [StablecoinType.USDT, StablecoinType.USDC] as const;
 const NETWORK_VALUES = [BlockchainNetwork.TRON, BlockchainNetwork.ETHEREUM] as const;
 
