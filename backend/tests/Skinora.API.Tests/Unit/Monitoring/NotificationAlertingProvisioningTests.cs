@@ -16,6 +16,11 @@ namespace Skinora.API.Tests.Unit.Monitoring;
 /// point with BOTH Telegram and e-mail, and the message templates are plain
 /// Grafana templates (the T16 Helm-style escaping printed them literally).
 /// A rule naming a metric nobody exports never fires and never errors.
+/// T172j — every text the operator reads is Turkish, every rule keeps its last
+/// state on an evaluation error (one watchdog rule announces lasting
+/// failures), and Grafana's own DatasourceError / DatasourceNoData alerts are
+/// routed to the warning channel, never as a money alarm (routing simulated
+/// from policies.yml).
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class NotificationAlertingProvisioningTests
@@ -93,7 +98,20 @@ public sealed class NotificationAlertingProvisioningTests
         "db-monitor-probe-failing",
         "steam-platform-session-down",
         "steam-platform-token-expiring",
+        // T172j — the watchdogs of the other rules' evaluation (warning channel)
+        WatchdogRule,
+        UnavailableWatchdogRule,
     ];
+
+    /// <summary>T172j — the watchdog of some rules failing (Grafana's failure counter).</summary>
+    public const string WatchdogRule = "grafana-rule-evaluation-failing";
+
+    /// <summary>
+    /// T172j doğrulama tur 3 — the watchdog of every rule failing (Prometheus down,
+    /// Grafana's SQLite locked) or Grafana not scraped: the one rule that fires
+    /// on its own evaluation error.
+    /// </summary>
+    public const string UnavailableWatchdogRule = "grafana-alerting-unavailable";
 
     [Fact]
     public void EveryRule_IsClassified_AsMoneyOrNotMoney()
@@ -136,17 +154,484 @@ public sealed class NotificationAlertingProvisioningTests
     }
 
     [Fact]
-    public void Policy_RoutesMoneyFirst_ToTheMoneyContactPoint_WithoutContinue()
+    public void Policy_MoneyRoute_HasNoContinue_AndRepeatsEvery4h()
+    {
+        var routes = PolicyRoutes();
+        var money = routes.Single(r => r.Receiver == "money-alarm");
+
+        Assert.Equal(new[] { "category = money" }, money.Matchers);
+        Assert.False(money.Continue);
+        Assert.Contains("repeat_interval: 4h", money.Block);
+    }
+
+    // T172j — the routing itself, not the file layout: policies.yml is read
+    // into its routes and every label set the rules can produce is routed the
+    // way Grafana's Alertmanager does (first matching child; `continue` goes
+    // on to the next; no match = the root receiver). Measured against the real
+    // 11.3.0 Alertmanager in T172j_REPORT "Ölçüm" (same receivers).
+
+    [Theory]
+    [MemberData(nameof(MoneyRuleIds))]
+    public void MoneyRule_IsRoutedOnlyToTheMoneyAlarm(string uid)
+    {
+        Assert.Equal(new[] { "money-alarm" }, Route(RuleLabels(uid)));
+    }
+
+    [Theory]
+    [MemberData(nameof(NonMoneyRuleIds))]
+    public void NonMoneyRule_NeverReachesTheMoneyAlarm(string uid)
+    {
+        var labels = RuleLabels(uid);
+        var expected = labels["severity"] == "critical"
+            ? new[] { "telegram-critical", "email-critical" }
+            : new[] { "telegram-warning" };
+        Assert.Equal(expected, Route(labels));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void GrafanasEvaluationAlerts_GoToTheWarningChannel_NeverAsAMoneyAlarm(string uid)
+    {
+        // 12 Ara 2026: a money rule that could not be evaluated fired with its
+        // own labels (category=money) and arrived as "PARA ALARMI". Grafana's
+        // DatasourceError / DatasourceNoData alerts carry the rule's labels
+        // plus alertname and rulename (measured on 11.3.0).
+        foreach (var alertname in new[] { "DatasourceError", "DatasourceNoData" })
+        {
+            var labels = new Dictionary<string, string>(RuleLabels(uid))
+            {
+                ["rulename"] = RuleLabels(uid)["alertname"],
+                ["alertname"] = alertname,
+            };
+            Assert.Equal(new[] { "telegram-warning" }, Route(labels));
+        }
+    }
+
+    [Fact]
+    public void Policy_EvaluationAlertRoute_MatchesOnlyGrafanasTwoAlertNames()
+    {
+        // A real rule never carries one of these names, so a real money alarm
+        // can never take the warning route instead of money-alarm.
+        var first = PolicyRoutes()[0];
+        Assert.Equal("telegram-warning", first.Receiver);
+        Assert.Equal(new[] { "alertname =~ \"DatasourceError|DatasourceNoData\"" }, first.Matchers);
+        Assert.False(first.Continue);
+        Assert.Equal("telegram-warning", RootReceiver());
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void EveryRule_KeepsItsLastStateOnAnEvaluationError_ExceptTheUnavailableWatchdog(string uid)
+    {
+        // T172j — execErrState was unset (Grafana's default: Alerting). A one-
+        // minute lock of Grafana's SQLite fired nine money rules and resolved
+        // them a minute later. KeepLast keeps the state (measured on 11.3.0:
+        // "Alerting (Error, KeepLast)" / "Normal (Error, KeepLast)", no alert).
+        // Doğrulama tur 3 bulgu 1a: the counter watchdog keeps its last state
+        // too — firing on its own error, its Pending ran on into the true
+        // evaluations its windows give after a lock, and a 3m20s lock of every
+        // rule paged.
+        var block = RuleBlock(uid);
+        var expected = uid == UnavailableWatchdogRule ? "Alerting" : "KeepLast";
+        Assert.Matches($@"\n {{8}}for: \S+\n {{8}}execErrState: {expected}\n", block);
+        // noDataState stays Grafana's default (the rules end in `or vector(…)`).
+        Assert.DoesNotContain("noDataState", block);
+    }
+
+    [Fact]
+    public void Watchdog_ReadsGrafanasEvaluationFailures_FromTheScrapedGrafana_OnTheWarningChannel()
+    {
+        var block = RuleBlock(WatchdogRule);
+        // The windows and `for` are checked against the group intervals and
+        // the owner's numbers in Watchdogs_PageOnlyOnAboutSixMinutesOfFailure_WithinTheirLongestDelay.
+        // A failure in every half minute of the outer window.
+        Assert.Matches(
+            @"\n {14}expr: min_over_time\(\(\(sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\) > bool 0\)\[[0-9smh]+:[0-9smh]+\]\)\n",
+            block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Contains("severity: warning", block);
+        Assert.DoesNotContain("category: money", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(WatchdogRule)));
+
+        // Prometheus scrapes Grafana under that job name.
+        var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
+        Assert.Matches(
+            @"- job_name: 'skinora-grafana'\n\s+metrics_path: /metrics\n\s+static_configs:\n\s+- targets: \['skinora-grafana:3000'\]",
+            prometheus);
+    }
+
+    [Fact]
+    public void UnavailableWatchdog_ReadsGrafanasScrape_WithNoWindow_OnTheWarningChannel()
+    {
+        var block = RuleBlock(UnavailableWatchdogRule);
+        // Doğrulama tur 2 bulgu 6: Grafana not scraped — `up` 0 or no series —
+        // reads 1 (the counter would read a silent 0). No range and no
+        // subquery (tur 3 bulgu 1a): after a lock the rule is Normal at its
+        // next evaluation, so only its own error of `for` pages.
+        Assert.Matches(
+            @"\n {14}expr: \(max\(up\{job=""skinora-grafana""\}\) or vector\(0\)\) < bool 1\n",
+            block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Contains("severity: warning", block);
+        Assert.DoesNotContain("category: money", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(UnavailableWatchdogRule)));
+    }
+
+    /// <summary>Grafana 11.3's [unified_alerting] evaluation_timeout (default; docker-compose does not set it).</summary>
+    private static readonly TimeSpan GrafanaEvaluationTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Owner, 2026-12-13 (doğrulama tur 2 and tur 3 bulgu 1a): warn only when the failures go on for about 6 minutes without a break.</summary>
+    private static readonly TimeSpan OwnersUnbrokenFailure = TimeSpan.FromMinutes(6);
+
+    /// <summary>
+    /// The counter watchdog's half-minute grid: the shortest failure that can
+    /// page at the luckiest alignment is the owner's 6 minutes less one step
+    /// (5m30s; tur 3 measured: 6 minutes did not page, it takes about 6.5–7.5).
+    /// </summary>
+    private static readonly TimeSpan LargestOuterStep = TimeSpan.FromSeconds(30);
+
+    /// <summary>Owner, 2026-12-13: a lasting failure of a few rules may be heard after up to about 10 minutes (documented 9–11).</summary>
+    private static readonly TimeSpan LongestDelayOfALastingFailure = TimeSpan.FromMinutes(11);
+
+    /// <summary>Owner, 2026-12-13 (tur 3 bulgu 1a): Prometheus down is heard after about 6.5 minutes instead of 3.5.</summary>
+    private static readonly TimeSpan LongestDelayWhenEveryRuleFails = TimeSpan.FromSeconds(450);
+
+    [Fact]
+    public void Watchdogs_PageOnlyOnAboutSixMinutesOfFailure_WithinTheirLongestDelay()
+    {
+        // T172j doğrulama tur 1 S3 (⚠ PARA): a [2m] window missed a lasting
+        // failure of the 2-minute group (the watchdog read 0 for 9 minutes and
+        // sent "ÇÖZÜLDÜ" meanwhile). Tur 2 bulgu 1: increase(…[5m]) + for 5m
+        // in the 2-minute group paged on an 80 s and a 110 s lock. Tur 3 bulgu
+        // 1a: a 3m20s lock of every rule paged (own error + `for` 3m); bulgu
+        // 4: nothing bounded the delay. Measured on 11.3.0, T172j_REPORT
+        // "Doğrulama turları".
+        var rules = Read("rules.yml");
+        var slowestGroup = Regex.Matches(rules, @"\n {4}interval: ([0-9smh]+)\n")
+            .Select(m => Duration(m.Groups[1].Value))
+            .Max();
+
+        var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
+        var job = Regex.Match(prometheus, @"\n  - job_name: 'skinora-grafana'\n((?: {4}[^\n]*\n)+)").Groups[1].Value;
+        Assert.NotEmpty(job);
+        var jobInterval = Regex.Match(job, @"(?m)^ {4}scrape_interval: ([0-9smh]+)$");
+        var scrape = Duration(jobInterval.Success
+            ? jobInterval.Groups[1].Value
+            : Regex.Match(prometheus, @"\nglobal:\n(?: {2}[^\n]*\n)*? {2}scrape_interval: ([0-9smh]+)\n").Groups[1].Value);
+
+        // Both watchdogs are routed through the root policy (warning channel).
+        var groupWait = Duration(Regex.Match(Read("policies.yml"), @"\n {4}group_wait: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(slowestGroup > TimeSpan.Zero && scrape > TimeSpan.Zero && groupWait > TimeSpan.Zero);
+
+        // --- grafana-rule-evaluation-failing: the counter (KeepLast) ---
+        var block = RuleBlock(WatchdogRule);
+        var group = GroupIntervalOf(rules, WatchdogRule);
+        var inner = Duration(Regex.Match(block, @"grafana_alerting_rule_evaluation_failures_total\{[^}]*\}\[([0-9smh]+)\]").Groups[1].Value);
+        var outerMatch = Regex.Match(block, @"\)\[([0-9smh]+):([0-9smh]+)\]\)\n");
+        var outer = Duration(outerMatch.Groups[1].Value);
+        var step = Duration(outerMatch.Groups[2].Value);
+        var pendingSpan = PendingSpan(block, group);
+        Assert.True(inner > TimeSpan.Zero && outer > TimeSpan.Zero && step > TimeSpan.Zero);
+
+        // (1) A lasting failure is above 0 at every step of the inner window:
+        // a failing rule of the slowest group adds a failure at most one group
+        // interval + the evaluation timeout after the previous one, and it is
+        // seen from the first scrape after it.
+        Assert.True(
+            inner >= slowestGroup + GrafanaEvaluationTimeout + scrape,
+            $"inner window {inner} < slowest group {slowestGroup} + evaluation timeout {GrafanaEvaluationTimeout} + scrape {scrape}");
+
+        // (2) The outer window is sampled at least every half minute.
+        Assert.True(step <= LargestOuterStep, $"outer step {step} > {LargestOuterStep}");
+
+        // (3) About 6 minutes of failure before a page. One failure keeps the
+        // inner window above 0 for less than failure + inner, so its true
+        // evaluations span less than failure + inner − outer + step; `for`
+        // spans pendingSpan. The rule keeps its last state on its own error
+        // (KeepLast), so nothing else adds to its Pending.
+        var shortest = outer - inner - step + pendingSpan;
+        Assert.True(
+            shortest >= OwnersUnbrokenFailure - LargestOuterStep,
+            $"a {shortest} failure can page (outer {outer} − inner {inner} − step {step} + for {pendingSpan})");
+
+        // (4) The longest delay from the first failure to the message: seen at
+        // the next scrape, the outer window filled, the next tick, `for`, the
+        // policy's group_wait.
+        var longest = scrape + outer + group + pendingSpan + groupWait;
+        Assert.True(
+            longest <= LongestDelayOfALastingFailure,
+            $"a lasting failure is heard after up to {longest} (scrape {scrape} + outer {outer} + tick {group} + for {pendingSpan} + group_wait {groupWait})");
+
+        // --- grafana-alerting-unavailable: own error or Grafana not scraped (Alerting) ---
+        var unavailable = RuleBlock(UnavailableWatchdogRule);
+        var unavailableGroup = GroupIntervalOf(rules, UnavailableWatchdogRule);
+        var unavailableSpan = PendingSpan(unavailable, unavailableGroup);
+
+        // (5) Its own error pages only after `for`: a lock of every rule (or
+        // Prometheus down) must outlast it — the rule reads no window, so it is
+        // Normal at the first evaluation after the lock.
+        Assert.True(
+            unavailableSpan >= OwnersUnbrokenFailure,
+            $"a lock of every rule pages after {unavailableSpan} < {OwnersUnbrokenFailure}");
+
+        // (6) The longest delay: the next tick, `for`, group_wait.
+        var unavailableLongest = unavailableGroup + unavailableSpan + groupWait;
+        Assert.True(
+            unavailableLongest <= LongestDelayWhenEveryRuleFails,
+            $"every rule failing is heard after up to {unavailableLongest} (tick {unavailableGroup} + for {unavailableSpan} + group_wait {groupWait})");
+    }
+
+    /// <summary>The interval of the group a rule is in (the last group header before it).</summary>
+    private static TimeSpan GroupIntervalOf(string rules, string uid)
+    {
+        var at = rules.IndexOf($"- uid: {uid}\n", StringComparison.Ordinal);
+        Assert.True(at > 0, $"{uid} not found");
+        return Duration(Regex.Matches(rules[..at], @"\n {4}interval: ([0-9smh]+)\n").Last().Groups[1].Value);
+    }
+
+    /// <summary>`for` rounded up to the group's evaluations: the span from the first to the firing evaluation.</summary>
+    private static TimeSpan PendingSpan(string block, TimeSpan group)
+    {
+        var pending = Duration(Regex.Match(block, @"\n {8}for: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(pending > TimeSpan.Zero && group > TimeSpan.Zero);
+        return TimeSpan.FromTicks((long)Math.Ceiling((double)pending.Ticks / group.Ticks) * group.Ticks);
+    }
+
+    private static TimeSpan Duration(string text)
+    {
+        var parts = Regex.Matches(text, @"(\d+)(ms|s|m|h)");
+        Assert.True(parts.Count > 0 && string.Concat(parts.Select(p => p.Value)) == text, $"unsupported duration '{text}'");
+        return parts.Aggregate(TimeSpan.Zero, (sum, p) => sum + (p.Groups[2].Value switch
+        {
+            "ms" => TimeSpan.FromMilliseconds(int.Parse(p.Groups[1].Value)),
+            "s" => TimeSpan.FromSeconds(int.Parse(p.Groups[1].Value)),
+            "m" => TimeSpan.FromMinutes(int.Parse(p.Groups[1].Value)),
+            _ => TimeSpan.FromHours(int.Parse(p.Groups[1].Value)),
+        }));
+    }
+
+    [Fact]
+    public void Templates_EveryNamedTemplateCalled_IsDefined_AndHasNoDollarSign()
+    {
+        var templates = Read("templates.yml");
+        var contactPoints = Read("contactpoints.yml");
+        var defined = Regex.Matches(templates, @"\{\{ define ""([a-z.]+)"" -?\}\}").Select(m => m.Groups[1].Value).ToHashSet();
+        var called = Regex.Matches(templates + contactPoints, @"\{\{ template ""([a-z.]+)"" \. \}\}").Select(m => m.Groups[1].Value).ToHashSet();
+
+        Assert.NotEmpty(called);
+        Assert.Subset(defined, called);
+        // Grafana's provisioning interpolates $NAME in every provisioning file
+        // and the render step substitutes only contactpoints.yml.
+        Assert.DoesNotContain("$", templates);
+    }
+
+    [Fact]
+    public void ContactPoints_EveryReceiverSpeaksTurkish()
+    {
+        var text = Read("contactpoints.yml");
+        var receivers = Regex.Split(text, @"\n      - uid: ").Skip(1).ToList();
+        Assert.Equal(5, receivers.Count);
+
+        // T172j doğrulama S4-4: every receiver calls ITS template — a money
+        // alarm sent through the warning template arrived as "⚠️ UYARI".
+        var expectedTemplate = new Dictionary<string, string>
+        {
+            ["telegram-critical-1"] = "skinora.telegram.critical",
+            ["email-critical-1"] = "skinora.email.body",
+            ["telegram-warning-1"] = "skinora.telegram.warning",
+            ["money-alarm-telegram"] = "skinora.telegram.money",
+            ["money-alarm-email"] = "skinora.email.body",
+        };
+        Assert.Equal(expectedTemplate.Keys.ToHashSet(), receivers.Select(r => r[..r.IndexOf('\n')]).ToHashSet());
+        foreach (var receiver in receivers)
+        {
+            var uid = receiver[..receiver.IndexOf('\n')];
+            Assert.Matches($@"\n {{10}}message: '\{{\{{ template ""{Regex.Escape(expectedTemplate[uid])}"" \. \}}\}}'\n", receiver);
+            if (receiver.Contains("type: telegram"))
+            {
+                Assert.StartsWith("skinora.telegram.", expectedTemplate[uid]);
+            }
+            else
+            {
+                Assert.Contains("type: email", receiver);
+                Assert.Matches(@"\n {10}subject: >-\n {12}\{\{ if \.Alerts\.Firing \}\}\[Skinora\] [^\n]*\{\{ else \}\}\[Skinora\] [^\n]* çözüldü\{\{ end \}\}\n", receiver);
+            }
+        }
+        Assert.Contains("{{ if .Alerts.Firing }}[Skinora] KRİTİK ALARM ({{ len .Alerts.Firing }}){{ else }}[Skinora] Kritik alarm çözüldü{{ end }}", text);
+        Assert.Contains("{{ if .Alerts.Firing }}[Skinora] PARA ALARMI ({{ len .Alerts.Firing }}){{ else }}[Skinora] Para alarmı çözüldü{{ end }}", text);
+
+        // Each Telegram template carries its own Turkish header; the resolved
+        // block and the line format (alert name — summary) are shared.
+        var templates = Read("templates.yml");
+        foreach (var (name, header) in new[]
+        {
+            ("skinora.telegram.critical", "🔴 KRİTİK ALARM ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.warning", "⚠️ UYARI ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.money", "💰 PARA ALARMI ({{ len .Alerts.Firing }})"),
+            ("skinora.telegram.lines", "✅ ÇÖZÜLDÜ ({{ len .Alerts.Resolved }})"),
+        })
+        {
+            Assert.Contains(header, TemplateDefinition(templates, name));
+        }
+        foreach (var name in new[] { "skinora.telegram.critical", "skinora.telegram.warning", "skinora.telegram.money" })
+        {
+            Assert.Contains("{{ template \"skinora.telegram.lines\" . }}", TemplateDefinition(templates, name));
+        }
+        Assert.Contains(
+            "• [{{ template \"skinora.severity\" . }}] {{ .Labels.alertname }} — {{ .Annotations.summary }}",
+            TemplateDefinition(templates, "skinora.telegram.line"));
+        Assert.Contains("{{ range .Alerts.Firing }}{{ template \"skinora.telegram.line\" . }}", TemplateDefinition(templates, "skinora.telegram.lines"));
+        Assert.Contains("{{ range .Alerts.Resolved }}{{ template \"skinora.telegram.line\" . }}", TemplateDefinition(templates, "skinora.telegram.lines"));
+        var severity = TemplateDefinition(templates, "skinora.severity");
+        Assert.Contains("\"critical\" }}KRİTİK", severity);
+        Assert.Contains("\"warning\" }}UYARI", severity);
+
+        // Doğrulama tur 2 bulgu 5: Grafana's own evaluation alerts carry the
+        // [İZLEME] mark (not a severity) — on Telegram and in the e-mail.
+        const string indent = "\n      ";
+        var line = TemplateDefinition(templates, "skinora.telegram.line");
+        Assert.Contains(
+            "{{ if eq .Labels.alertname \"DatasourceError\" \"DatasourceNoData\" -}}" + indent + "• [İZLEME] {{ .Labels.rulename }}",
+            line);
+        var emailAlert = TemplateDefinition(templates, "skinora.email.alert");
+        Assert.Contains(
+            "{{ if eq .Labels.alertname \"DatasourceError\" \"DatasourceNoData\" -}}" + indent + "{{ template \"skinora.telegram.line\" . }}",
+            emailAlert);
+        // Bulgu 2: a resolved alert prints "Çözüldü" only — Grafana sets a
+        // resolved instance's StartsAt to the resolve moment (measured), so
+        // "Başladı" is printed for a firing alert only.
+        Assert.Contains(
+            "{{ if eq .Status \"resolved\" }}Çözüldü: {{ .EndsAt.UTC.Format \"2006-01-02 15:04\" }} UTC" + indent
+            + "{{ else }}Başladı: {{ .StartsAt.UTC.Format \"2006-01-02 15:04\" }} UTC" + indent + "{{ end -}}",
+            emailAlert);
+        Assert.Single(Regex.Matches(emailAlert, "Başladı"));
+        Assert.Single(Regex.Matches(emailAlert, "Çözüldü"));
+        // Doğrulama tur 4 bulgu 4: the e-mail body's labels are pinned too —
+        // "Özet:" → "Summary:" stayed green before.
+        Assert.Contains(indent + "[{{ template \"skinora.severity\" . }}] {{ .Labels.alertname }}" + indent + "Özet: {{ .Annotations.summary }}" + indent, emailAlert);
+        Assert.Contains("{{ if .Annotations.description }}Açıklama: {{ .Annotations.description }}" + indent, emailAlert);
+        var emailBody = TemplateDefinition(templates, "skinora.email.body");
+        Assert.Contains("{{ if .Alerts.Firing -}}" + indent + "SÜREN ({{ len .Alerts.Firing }})" + indent, emailBody);
+        Assert.Contains("{{- if .Alerts.Resolved -}}" + indent + "ÇÖZÜLEN ({{ len .Alerts.Resolved }})" + indent, emailBody);
+        // The English headers of T165 (and Grafana's default e-mail list).
+        foreach (var english in new[] { "FIRING", "RESOLVED", "WARNING", "alert(s)" })
+        {
+            Assert.DoesNotContain(english, text[text.IndexOf("contactPoints:", StringComparison.Ordinal)..]);
+            Assert.DoesNotContain(english, Read("templates.yml")[Read("templates.yml").IndexOf("templates:", StringComparison.Ordinal)..]);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllRuleIds))]
+    public void RuleTexts_AreTurkish_AndSafeForTelegramHtml(string uid)
+    {
+        var block = RuleBlock(uid);
+        var title = Regex.Match(block, @"\n {8}title: ([^\n]+)\n").Groups[1].Value;
+        var summary = Regex.Match(block, @"\n {10}summary: ([^\n]+)\n").Groups[1].Value;
+        var description = Regex.Match(block, @"\n {10}description: (?:>-\n((?: {12}[^\n]*\n)+)|([^\n]+)\n)").Value;
+        Assert.False(string.IsNullOrWhiteSpace(title), $"{uid}: no title");
+        Assert.False(string.IsNullOrWhiteSpace(summary), $"{uid}: no summary");
+        Assert.False(string.IsNullOrWhiteSpace(description), $"{uid}: no description");
+
+        // Telegram is sent with parse mode HTML: the message prints the title
+        // (alert name) and the summary.
+        Assert.DoesNotMatch("[<>&]", title + summary);
+
+        // English sentences left over (T16–T172h texts were English). Quoted
+        // text is a log line or a screen name and stays as written.
+        foreach (var text in new[] { title, summary, description })
+        {
+            var prose = Regex.Replace(text, "\"[^\"]*\"", "");
+            Assert.DoesNotMatch(EnglishWords, prose);
+        }
+    }
+
+    // Doğrulama tur 2 bulgu 5: case-insensitive — "Ledger Does Not Match The
+    // Chain" passed the case-sensitive pattern. Culture-invariant, so the
+    // Turkish dotted/dotless i does not decide a match.
+    private static readonly Regex EnglishWords = new(
+        @"\b(the|is|are|was|were|has|have|will|when|while|which|this|that|and|not|nothing|every|from|into|its|been|could|cannot|does|than|after|before|until|there)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static TheoryData<string> NonMoneyRuleIds()
+    {
+        var data = new TheoryData<string>();
+        foreach (var uid in NonMoneyRules) data.Add(uid);
+        return data;
+    }
+
+    public static TheoryData<string> AllRuleIds()
+    {
+        var data = new TheoryData<string>();
+        foreach (var uid in MoneyRules.Concat(NonMoneyRules)) data.Add(uid);
+        return data;
+    }
+
+    private sealed record PolicyRoute(string Receiver, string[] Matchers, bool Continue, string Block);
+
+    private static List<PolicyRoute> PolicyRoutes()
     {
         var text = Read("policies.yml");
-        var routes = text[text.IndexOf("    routes:\n", StringComparison.Ordinal)..];
+        var routes = text[(text.IndexOf("    routes:\n", StringComparison.Ordinal) + "    routes:\n".Length)..];
+        return Regex.Split(routes, @"\n(?=      - receiver: )")
+            .Select(block => block.TrimStart('\n'))
+            .Where(block => block.StartsWith("      - receiver: ", StringComparison.Ordinal))
+            .Select(block => new PolicyRoute(
+                Regex.Match(block, @"- receiver: (\S+)").Groups[1].Value,
+                Regex.Matches(block, @"\n {10}- ([^\n]+)").Select(m => m.Groups[1].Value).ToArray(),
+                Regex.IsMatch(block, @"\n {8}continue: true\b"),
+                block))
+            .ToList();
+    }
 
-        Assert.StartsWith(
-            "    routes:\n      - receiver: money-alarm\n        matchers:\n          - category = money\n",
-            routes);
-        var moneyRoute = routes[..routes.IndexOf("      - receiver: telegram-critical", StringComparison.Ordinal)];
-        Assert.DoesNotContain("continue", moneyRoute);
-        Assert.Contains("repeat_interval: 4h", moneyRoute);
+    private static string RootReceiver() =>
+        Regex.Match(Read("policies.yml"), @"\n  - orgId: 1\n    receiver: (\S+)\n").Groups[1].Value;
+
+    /// <summary>Alertmanager routing of one label set through policies.yml (one level of child routes).</summary>
+    private static string[] Route(IReadOnlyDictionary<string, string> labels)
+    {
+        var receivers = new List<string>();
+        foreach (var route in PolicyRoutes())
+        {
+            if (!route.Matchers.All(m => Matches(m, labels))) continue;
+            receivers.Add(route.Receiver);
+            if (!route.Continue) break;
+        }
+        if (receivers.Count == 0) receivers.Add(RootReceiver());
+        return receivers.ToArray();
+    }
+
+    private static bool Matches(string matcher, IReadOnlyDictionary<string, string> labels)
+    {
+        var m = Regex.Match(matcher, @"^([a-z_]+) (=~|!~|!=|=) ""?(.*?)""?$");
+        Assert.True(m.Success, $"unsupported matcher {matcher}");
+        var value = labels.TryGetValue(m.Groups[1].Value, out var v) ? v : "";
+        var expected = m.Groups[3].Value;
+        return m.Groups[2].Value switch
+        {
+            "=" => value == expected,
+            "!=" => value != expected,
+            "=~" => Regex.IsMatch(value, $"^(?:{expected})$"),
+            _ => !Regex.IsMatch(value, $"^(?:{expected})$"),
+        };
+    }
+
+    /// <summary>The labels a firing alert of this rule carries: alertname = title, plus the rule's labels.</summary>
+    private static Dictionary<string, string> RuleLabels(string uid)
+    {
+        var block = RuleBlock(uid);
+        var labels = new Dictionary<string, string>
+        {
+            ["alertname"] = Regex.Match(block, @"\n {8}title: ([^\n]+)\n").Groups[1].Value,
+            ["grafana_folder"] = "Skinora Alarmları",
+        };
+        var section = Regex.Match(block, @"\n {8}labels:\n((?: {10}[a-z_]+: [^\n]+\n)+)").Groups[1].Value;
+        foreach (Match m in Regex.Matches(section, @" {10}([a-z_]+): ([^\n]+)\n"))
+        {
+            labels[m.Groups[1].Value] = m.Groups[2].Value;
+        }
+        Assert.True(labels.ContainsKey("severity"), $"{uid} has no severity");
+        return labels;
     }
 
     [Fact]
@@ -339,7 +824,9 @@ public sealed class NotificationAlertingProvisioningTests
         // final newline — the subject arrived as "[Skinora] PARA ALARMI (1)=0A".
         var text = Read("contactpoints.yml");
         var block = text[text.IndexOf("    name: money-alarm\n", StringComparison.Ordinal)..];
-        Assert.Matches(@"\n          subject: >-\n            \{\{ if \.Alerts\.Firing \}\}[^\n]*\{\{ end \}\}\n        disableResolveMessage", block);
+        // T172j: the Turkish body (message) follows the subject; the subject is
+        // still one folded line.
+        Assert.Matches(@"\n          subject: >-\n            \{\{ if \.Alerts\.Firing \}\}[^\n]*\{\{ end \}\}\n          message: ", block);
     }
 
     [Fact]
@@ -383,6 +870,15 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Matches(@"type: lt\s+params: \[3600\]", block);
     }
 
+    /// <summary>The text of one named template, up to the next definition.</summary>
+    private static string TemplateDefinition(string templates, string name)
+    {
+        var start = templates.IndexOf($"{{{{ define \"{name}\" -}}}}", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"templates.yml has no template {name}");
+        var next = templates.IndexOf("{{ define \"", start + 1, StringComparison.Ordinal);
+        return next < 0 ? templates[start..] : templates[start..next];
+    }
+
     private static string RuleBlock(string uid)
     {
         var text = Read("rules.yml");
@@ -392,7 +888,9 @@ public sealed class NotificationAlertingProvisioningTests
         return next < 0 ? text[start..] : text[start..next];
     }
 
-    private static string Read(string file)
+    private static string Read(string file) => ReadRepo("infra", "grafana", "provisioning", "alerting", file);
+
+    private static string ReadRepo(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "docker-compose.yml")))
@@ -400,7 +898,6 @@ public sealed class NotificationAlertingProvisioningTests
             dir = dir.Parent;
         }
         if (dir is null) throw new InvalidOperationException("Repository root (docker-compose.yml) not found.");
-        return File.ReadAllText(Path.Combine(dir.FullName, "infra", "grafana", "provisioning", "alerting", file))
-            .Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine([dir.FullName, .. parts])).Replace("\r\n", "\n");
     }
 }
