@@ -619,7 +619,8 @@
       "ACTIVE": "Aktif",
       "COMPLETED": "Tamamlanan",
       "CANCELLED": "İptal",
-      "FLAGGED": "Flag'lenmiş"
+      "FLAGGED": "Flag'lenmiş",
+      "SETTLEMENT_REVIEW": "Mutabakat kararı bekleyen"
     },
     "detail": {
       "back": "← İşlemler",
@@ -710,6 +711,85 @@
       "held": "Emergency hold uygulandı.",
       "released": "Emergency hold kaldırıldı.",
       "flagResolved": "Flag çözümlendi."
+    },
+    "settlement": {
+      "title": "Mutabakat",
+      "awaitingBadge": "Karar bekliyor",
+      "awaitingBadgeTitle": "Mutabakat admin'e eskale edildi, karar bekliyor",
+      "payoutEligibleAt": "Ödeme uygun zamanı",
+      "escalatedAt": "Eskale zamanı",
+      "notEscalated": "Eskale edilmedi",
+      "reason": "Gerekçe",
+      "recordedDetail": "Kontrolün kaydı",
+      "detailFromEarlierReason": "Bu kayıt ilk bulguya ait ({reason}); gerekçe sonradan güçlendi.",
+      "detailMissing": "Kontrolün kaydı saklama süresi dolduğu için artık yok.",
+      "verifiedAt": "Doğrulanma zamanı",
+      "notVerified": "Henüz doğrulanmadı",
+      "closedBy": "Kapatan",
+      "closedByCheck": "Otomatik kontrol",
+      "reversedAt": "Geri alma (iade) zamanı",
+      "unknownReason": "Bilinmeyen gerekçe ({code})",
+      "reasons": {
+        "SETTLEMENT_UNREADABLE": {
+          "label": "Envanter okunamadı",
+          "description": "Alıcının envanteri eşik süresi boyunca okunamadı. Bu bir bulgu değil, bilgi yokluğudur."
+        },
+        "SETTLEMENT_NO_DELIVERY_REFERENCE": {
+          "label": "Ölçülecek teslimat kaydı yok",
+          "description": "Teslimatta ölçüm referansı oluşmadı (alıcının envanteri gizliydi, teslim alıcı onayıyla kapandı). Kontrol kendiliğinden sonuçlanamaz; alıcı onayına ve itiraz olmadığına bakılır."
+        },
+        "SETTLEMENT_AMBIGUOUS_DEPARTURE": {
+          "label": "Eşya alıcıdan ayrıldı, satıcıya dönmedi",
+          "description": "Eşya alıcıda görülmüyor ve satıcıya döndüğü görülmedi. Geri alma da olabilir, alıcının eşyayı devretmesi de; koruma bittiyse olası açıklama devirdir. Alıcı onayı ve Steam takas geçmişiyle karar verilir."
+        },
+        "SETTLEMENT_REVERSAL_GATED": {
+          "label": "Geri alma imzası (otomatik iade kapalı)",
+          "description": "Eşya alıcıdan gitti ve satıcıda yeniden göründü. Otomatik iade kapalı olduğu için karar admin'de; geri alma doğrulanırsa alıcı lehine karar itiraz (dispute) yoludur."
+        },
+        "SETTLEMENT_UNTRACEABLE_ITEM": {
+          "label": "Eşyanın izi yok",
+          "description": "İşlem eşya izi olmadan açılmış; otomatik doğrulama yok. Alıcı onayına, Steam takas geçmişine ve itiraz olmadığına bakılır."
+        },
+        "SETTLEMENT_TRACE_ALREADY_HELD": {
+          "label": "Alıcıda aynı iz zaten vardı",
+          "description": "Hazır onayında alıcının teklif listesinde aynı iz vardı; teslimat otomatik ayırt edilemez. Alıcı onayı ve Steam takas geçmişiyle karar verilir."
+        },
+        "SETTLEMENT_TRACE_AMBIGUOUS": {
+          "label": "Aynı izli birden çok eşya",
+          "description": "Bir okumada alıcıda aynı izli birden çok eşya görüldü (kopya ya da ikinci bir eşya). Okuma geçmişi ve alıcı onayıyla karar verilir."
+        },
+        "SETTLEMENT_PROTECTION_OVERDUE": {
+          "label": "Süresinde doğrulanmadı",
+          "description": "Ödeme uygun zamanından sonra süre aşımı eşiği (ayar: settlement.protection_overdue_hours, varsayılan 48 saat) doldu ve hâlâ doğrulanmadı; kontrolün kaydı nedeni söyler. Sonraki temiz okumalar mutabakatı kendiliğinden doğrulayabilir."
+        }
+      },
+      "blockers": {
+        "hold": "İşlem acil bekletmede. Satıcı lehine kapatmak için önce bekletmeyi kaldırın.",
+        "dispute": "Açık bir itiraz (dispute) var; karar İtirazlar ekranından verilir.",
+        "permission": "Satıcı lehine kapatmak için MANAGE_DISPUTES yetkisi gerekir."
+      },
+      "action": "Satıcı lehine kapat",
+      "confirm": "Mutabakat satıcı lehine kapatılsın mı?",
+      "effectTitle": "Ne olur?",
+      "effectQueue": "Depozit sıcak cüzdana süpürülür, ardından satıcının ödemesi kuyruğa girer. İşlem, ödeme gönderilene kadar \"Teslim edildi\" durumunda kalır.",
+      "effectApproval": "Para ancak giden ödeme onaylandığında çıkar (Cüzdanlar → Onay bekleyen ödemeler).",
+      "effectBuyerSide": "Alıcı lehine karar (iade) bu düğmeyle verilmez; alıcının açtığı itiraz (dispute) üzerinden verilir.",
+      "effectNoUndo": "Bu kararı geri alan bir düğme yoktur.",
+      "reasonLabel": "Karar gerekçesi",
+      "reasonPlaceholder": "Neye bakıldığını yazın: alıcı onayı, Steam takas geçmişi, itiraz yok…",
+      "ownTransactionWarning": "Dikkat: bu işlemin tarafı (satıcı ya da alıcı) sizsiniz. Kendi işleminizin mutabakatını kapatıyorsunuz; mümkünse kararı başka bir admin versin.",
+      "noLongerClearable": "İşlemin güncel hâli artık bu düğmeyle kapatılamaz. Pencereyi kapatıp detaya bakın.",
+      "success": "Mutabakat satıcı lehine kapatıldı; ödeme kuyruğa girecek.",
+      "errors": {
+        "NOT_FOUND": "İşlem bulunamadı. Sayfayı yenileyin.",
+        "NOT_ESCALATED": "Bu işlemin mutabakatı admin'e eskale edilmemiş; yalnız eskale edilmiş mutabakat kapatılabilir.",
+        "ALREADY_RESOLVED": "Mutabakat zaten sonuçlanmış. Detay yenilendi.",
+        "STATE_CONFLICT": "İşlemin durumu değişti: \"Teslim edildi\" durumunda değil, acil bekletmede ya da açık bir itiraz var. Detay yenilendi.",
+        "CHANGED_MEANWHILE": "İşlem bu arada değişti (aynı anda başka bir karar, itiraz ya da bekletme geldi); hiçbir şey kaydedilmedi. Detay yenilendi, güncel hâline bakıp yeniden karar verin.",
+        "VALIDATION": "Gerekçe en az 10 karakter olmalı.",
+        "FORBIDDEN": "Bu işlem için MANAGE_DISPUTES yetkisi gerekir.",
+        "GENERIC": "Mutabakat kapatılamadı. Bağlantıyı kontrol edip tekrar deneyin."
+      }
     }
   },
   "adminSettings": {

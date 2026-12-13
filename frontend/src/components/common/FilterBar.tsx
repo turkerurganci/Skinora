@@ -17,6 +17,8 @@ export interface FilterField {
   kind: "select" | "text" | "date";
   options?: FilterFieldOption[];
   placeholder?: string;
+  /** Wider minimum width for long option labels (e.g. a 4-language select). */
+  wide?: boolean;
 }
 
 export interface ActiveFilter {
@@ -77,7 +79,13 @@ export function FilterBar({
     <div className={cn("flex flex-col gap-3 surface-card p-5 sm:p-6", className)}>
       <div className="flex flex-wrap items-end gap-3">
         {fields.map((field) => (
-          <label key={field.key} className="flex min-w-[150px] flex-1 flex-col gap-1 text-xs">
+          <label
+            key={field.key}
+            className={cn(
+              "flex flex-1 flex-col gap-1 text-xs",
+              field.wide ? "min-w-[17rem]" : "min-w-[150px]",
+            )}
+          >
             <span className="font-medium text-fg">{field.label}</span>
             {field.kind === "select" ? (
               <select

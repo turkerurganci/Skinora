@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.21** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i doğrulama tur 3: §7.2 ilk ödeme adresi hemen kullanılır, bekleme yalnız adres değişince başlar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.22** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172l: §8.4 mutabakat kararı bekleyen süzgeci ve rozeti, §8.5 mutabakat bölümü ve "Satıcı lehine kapat" düğmesi; kendi işlemi uyarısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1561,7 +1561,7 @@ S13'te hesap flag'i seçildiğinde S14 farklı bir layout gösterir:
 **Erişim:** Admin (işlem görüntüleme yetkisi).
 
 **Filter Bar (C17):**
-- Durum: Tümü / Aktif / Tamamlanan / İptal / Flag'lenmiş
+- Durum: Tümü / Aktif / Tamamlanan / İptal / Flag'lenmiş / Mutabakat kararı bekleyen *(T172l — mutabakatı admin'e eskale edilmiş ve henüz karara bağlanmamış işlemler: ITEM_DELIVERED, `SettlementEscalatedAt` dolu, doğrulanmamış ve geri alınmamış; hold'da ya da dispute'lu olanlar da listelenir — karar hâlâ bekleniyor. Açık vakalar için DEPLOY_RUNBOOK §I.3'teki SQL'in yerini alır; o SQL yalnız kapanmış vakaların sayımı için kalır)*
 - Tarih aralığı: Başlangıç — Bitiş
 - Kullanıcı: Steam ID veya kullanıcı adı (arama)
 - Tutar aralığı: Min — Max
@@ -1578,7 +1578,7 @@ S13'te hesap flag'i seçildiğinde S14 farklı bir layout gösterir:
 | Ağ *(T157)* | `TRON (TRC-20)` / `Ethereum (ERC-20)`; kabulden önce "—" |
 | Satıcı | Ad + avatar, tıklanabilir → S20 |
 | Alıcı | Ad + avatar (varsa), tıklanabilir → S20 |
-| Durum | Status badge (C01) |
+| Durum | Status badge (C01); mutabakatı admin kararı bekleyen satırda yanında sarı "Karar bekliyor" rozeti *(T172l)* |
 | Oluşturulma | Tarih |
 | Tamamlanma/İptal | Tarih (varsa) |
 
@@ -1632,10 +1632,17 @@ S07'deki tüm bilgiler + admin'e özel ek bilgiler:
 9. **Flag Geçmişi** (varsa)
    - Flag türü, tarih, admin kararı, admin notu
 
+10. **Mutabakat** *(T172l — işlem ödeme penceresine girdikten sonra; sağ sütunda, aksiyonların üstünde)*
+    - Ödeme uygun zamanı, eskale zamanı (ya da "Eskale edilmedi"), doğrulanma zamanı (ya da "Henüz doğrulanmadı"), kapatan (admin adı + Steam ID ya da "Otomatik kontrol"), geri alma (iade) zamanı (varsa)
+    - Gerekçe: kodun Türkçe etiketi + ne anlama geldiği ve neye bakılarak karar verileceği (8 kod: `SETTLEMENT_UNREADABLE`, `_NO_DELIVERY_REFERENCE`, `_AMBIGUOUS_DEPARTURE`, `_REVERSAL_GATED`, `_UNTRACEABLE_ITEM`, `_TRACE_ALREADY_HELD`, `_TRACE_AMBIGUOUS`, `_PROTECTION_OVERDUE`; bilinmeyen kod kendisiyle gösterilir)
+    - "Kontrolün kaydı": kontrolün eskalasyon anında yazdığı ayrıntı (07 §9.7 `settlement.escalationDetail`). Gerekçe sonradan güçlendiyse kaydın ilk bulguya ait olduğu yazılır; saklama süresi dolduysa (`retention.outbox_message_days`) "artık yok" yazılır
+    - Karar bekleniyorsa sarı "Karar bekliyor" rozeti; düğme gösterilemiyorsa nedeni: acil bekletmede (önce hold kaldırılır), açık itiraz (karar İtirazlar ekranından), yetki yok (`MANAGE_DISPUTES`)
+
 **Aksiyonlar:**
 - FLAGGED durumundaysa: yalnızca "İşleme Devam Et" / "İptal Et" butonları gösterilir (S14 terminolojisi). Genel "İşlemi İptal Et" butonu FLAGGED state'te gizlenir — flag resolution aksiyonları ile operasyonel cancel karışmasını önlemek için
 - CREATED → PAYMENT_RECEIVED arası aktif state'lerde (FLAGGED hariç — FLAGGED için yukarıdaki flag resolution aksiyonları geçerlidir): "İşlemi İptal Et" butonu (kırmızı) — `CANCEL_TRANSACTIONS` yetkisi gerektirir. Tıklandığında iptal modal'ı açılır: sebep (zorunlu textarea) + iade bilgisi + onay/vazgeç butonları (03 §8.7)
 - ITEM_DELIVERED state'inde: "İşlemi İptal Et" butonu görünmez. Bunun yerine "Exceptional Resolution Başlat" butonu (turuncu) — item alıcıya teslim edilmiş, standart iptal uygulanamaz (02 §7)
+- *(T172l)* Mutabakat eskale edilmiş ve AD32'nin kabul edeceği durumdaysa (07 §9.7 `adminActions.canClearSettlement`: ITEM_DELIVERED, hold yok, aktif dispute yok, eskale, doğrulanmamış, geri alınmamış) **ve** admin `MANAGE_DISPUTES` yetkisine sahipse (super_admin her zaman): "Satıcı lehine kapat" butonu (yeşil). Tıklandığında onay modal'ı: ne olacağı (depozit süpürülür, ardından satıcı ödemesi kuyruğa girer, işlem ödeme gönderilene kadar ITEM_DELIVERED kalır; para ancak giden ödeme onayıyla çıkar — Cüzdanlar → Onay bekleyen ödemeler; alıcı lehine karar bu butonla değil, alıcının açtığı itiraz üzerinden; kararı geri alan buton yok) + karar gerekçesi (zorunlu, ≥ 10 karakter) + onay/vazgeç. AD32 (07 §9.22b) çağrılır; başarıda detay yenilenir ve "Mutabakat satıcı lehine kapatıldı" yazılır. Hatalar modal içinde Türkçe: 404 işlem bulunamadı, 422 eskale edilmemiş / zaten sonuçlanmış, 409 durum değişti (teslim edildi değil, hold ya da itiraz), 409 `TRANSACTION_CHANGED_CONCURRENTLY` işlem bu arada değişti, hiçbir şey kaydedilmedi (aynı anda gelen ikinci karar, itiraz ya da hold), 400 gerekçe kısa, 403 yetki yok, diğerleri genel mesaj; 404/409/422'de detay arkada yenilenir ve yenilenen detayda düğme artık uygun değilse modal'ın onay butonu kapanır, yerine "artık bu düğmeyle kapatılamaz" yazılır. Oturumdaki admin işlemin satıcısı ya da alıcısıysa (Steam ID) modal'ın başında kırmızı uyarı: "kendi işleminizin mutabakatını kapatıyorsunuz" — ara önlem, buton yine çalışır; görevler ayrılığı kararı açık (DEFERRED_BACKLOG `AdminCanClearOwnSettlement`). "Para ancak giden ödeme onayıyla çıkar" maddesi otomatik gönderim kapısı kapalıyken doğrudur; kapı açılırken (T175) güncellenir. Alıcı lehine karşılığı yoktur (03 §8.8 itiraz yolu)
 - Tüm aktif state'lerde: "Emergency Hold Uygula" butonu (sarı) — `EMERGENCY_HOLD` yetkisi gerektirir. Tıklandığında hold modal'ı açılır: sebep (zorunlu textarea) + onay/vazgeç butonları (03 §8.8)
 - EMERGENCY_HOLD state'inde: "Hold Kaldır (Devam)" ve "Hold Kaldır (İptal Et)" butonları + hold sebebi ve süresi gösterilir. Otomatik tetiklenen hold'larda (sanctions match) "Auto-Hold — Sanctions Match" etiketi gösterilir. ITEM_DELIVERED'da "İptal Et" → exceptional resolution akışına yönlendirir (03 §8.8)
 - Terminal state'lerde (COMPLETED, CANCELLED_*): salt okunur

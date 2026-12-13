@@ -619,7 +619,8 @@
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled",
-      "FLAGGED": "Flagged"
+      "FLAGGED": "Flagged",
+      "SETTLEMENT_REVIEW": "Settlement awaiting decision"
     },
     "detail": {
       "back": "← Transactions",
@@ -710,6 +711,85 @@
       "held": "Emergency hold applied.",
       "released": "Emergency hold released.",
       "flagResolved": "Flag resolved."
+    },
+    "settlement": {
+      "title": "Settlement",
+      "awaitingBadge": "Awaiting decision",
+      "awaitingBadgeTitle": "Settlement escalated to an admin, awaiting a decision",
+      "payoutEligibleAt": "Payout eligible at",
+      "escalatedAt": "Escalated at",
+      "notEscalated": "Not escalated",
+      "reason": "Reason",
+      "recordedDetail": "Check's record",
+      "detailFromEarlierReason": "This record belongs to the first finding ({reason}); the reason was raised later.",
+      "detailMissing": "The check's record is no longer kept (retention period passed).",
+      "verifiedAt": "Verified at",
+      "notVerified": "Not verified yet",
+      "closedBy": "Closed by",
+      "closedByCheck": "Automatic check",
+      "reversedAt": "Reversed (refunded) at",
+      "unknownReason": "Unknown reason ({code})",
+      "reasons": {
+        "SETTLEMENT_UNREADABLE": {
+          "label": "Inventory unreadable",
+          "description": "The buyer's inventory could not be read for the whole threshold period. This is missing information, not a finding."
+        },
+        "SETTLEMENT_NO_DELIVERY_REFERENCE": {
+          "label": "No delivery record to measure",
+          "description": "The delivery left no reference to measure against (the buyer's inventory was private and delivery closed on the buyer's confirmation). The check cannot conclude on its own; look at the buyer's confirmation and whether there is a complaint."
+        },
+        "SETTLEMENT_AMBIGUOUS_DEPARTURE": {
+          "label": "Item left the buyer, not back with the seller",
+          "description": "The item is no longer seen with the buyer and was not seen returning to the seller. It may be a reversal or the buyer passing the item on; once protection has ended, passing it on is the likely explanation. Decide with the buyer's confirmation and the Steam trade history."
+        },
+        "SETTLEMENT_REVERSAL_GATED": {
+          "label": "Reversal signature (auto-refund off)",
+          "description": "The item left the buyer and reappeared with the seller. Automatic refund is off, so an admin decides; if a reversal is confirmed, the buyer-favour decision goes through a dispute."
+        },
+        "SETTLEMENT_UNTRACEABLE_ITEM": {
+          "label": "Item has no trace",
+          "description": "The transaction was opened without an item trace, so there is no automatic verification. Look at the buyer's confirmation, the Steam trade history and whether there is a complaint."
+        },
+        "SETTLEMENT_TRACE_ALREADY_HELD": {
+          "label": "Buyer already held the same trace",
+          "description": "At ready confirmation the buyer's trade-offer inventory already held the same trace, so delivery cannot be told apart automatically. Decide with the buyer's confirmation and the Steam trade history."
+        },
+        "SETTLEMENT_TRACE_AMBIGUOUS": {
+          "label": "Several items with the same trace",
+          "description": "One read saw several items with the same trace at the buyer (a copy or a second item). Decide with the read history and the buyer's confirmation."
+        },
+        "SETTLEMENT_PROTECTION_OVERDUE": {
+          "label": "Not verified in time",
+          "description": "Still not verified after the overdue threshold past payout eligibility (setting: settlement.protection_overdue_hours, default 48 hours); the check's record names the cause. Later clean reads can still verify the settlement on their own."
+        }
+      },
+      "blockers": {
+        "hold": "The transaction is under emergency hold. Release the hold before closing in the seller's favour.",
+        "dispute": "A dispute is open; the decision is made on the Disputes screen.",
+        "permission": "Closing in the seller's favour requires the MANAGE_DISPUTES permission."
+      },
+      "action": "Close in seller's favour",
+      "confirm": "Close the settlement in the seller's favour?",
+      "effectTitle": "What happens",
+      "effectQueue": "The deposit is swept to the hot wallet, then the seller's payout is queued. The transaction stays \"Delivered\" until the payout is sent.",
+      "effectApproval": "Money leaves only when the outgoing payment is approved (Wallets → Payments waiting for approval).",
+      "effectBuyerSide": "A buyer-favour decision (refund) is not made with this button; it goes through a dispute opened by the buyer.",
+      "effectNoUndo": "There is no button that undoes this decision.",
+      "reasonLabel": "Decision reason",
+      "reasonPlaceholder": "Write what you checked: buyer confirmation, Steam trade history, no complaint…",
+      "ownTransactionWarning": "Warning: you are a party to this transaction (seller or buyer). You are closing the settlement of your own transaction; if possible, let another admin decide.",
+      "noLongerClearable": "The transaction's current state can no longer be closed with this button. Close this dialog and check the detail.",
+      "success": "Settlement closed in the seller's favour; the payout will be queued.",
+      "errors": {
+        "NOT_FOUND": "Transaction not found. Refresh the page.",
+        "NOT_ESCALATED": "This transaction's settlement was not escalated to an admin; only an escalated settlement can be closed.",
+        "ALREADY_RESOLVED": "The settlement is already resolved. The detail was refreshed.",
+        "STATE_CONFLICT": "The transaction changed: it is no longer \"Delivered\", it is under emergency hold or a dispute is open. The detail was refreshed.",
+        "CHANGED_MEANWHILE": "The transaction changed meanwhile (another decision, a dispute or a hold arrived at the same moment); nothing was saved. The detail was refreshed — check its current state and decide again.",
+        "VALIDATION": "The reason must be at least 10 characters.",
+        "FORBIDDEN": "This action requires the MANAGE_DISPUTES permission.",
+        "GENERIC": "The settlement could not be closed. Check your connection and try again."
+      }
     }
   },
   "adminSettings": {

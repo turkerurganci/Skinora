@@ -619,7 +619,8 @@
       "ACTIVE": "进行中",
       "COMPLETED": "已完成",
       "CANCELLED": "已取消",
-      "FLAGGED": "已标记"
+      "FLAGGED": "已标记",
+      "SETTLEMENT_REVIEW": "结算待裁定"
     },
     "detail": {
       "back": "← 交易",
@@ -710,6 +711,85 @@
       "held": "已应用紧急冻结。",
       "released": "已解除紧急冻结。",
       "flagResolved": "标记已处理。"
+    },
+    "settlement": {
+      "title": "结算",
+      "awaitingBadge": "待裁定",
+      "awaitingBadgeTitle": "结算已升级给管理员，等待裁定",
+      "payoutEligibleAt": "可付款时间",
+      "escalatedAt": "升级时间",
+      "notEscalated": "未升级",
+      "reason": "原因",
+      "recordedDetail": "检查记录",
+      "detailFromEarlierReason": "此记录属于首次发现（{reason}）；原因后来已升级。",
+      "detailMissing": "检查记录已超过保留期，不再保存。",
+      "verifiedAt": "验证时间",
+      "notVerified": "尚未验证",
+      "closedBy": "关闭者",
+      "closedByCheck": "自动检查",
+      "reversedAt": "撤回（退款）时间",
+      "unknownReason": "未知原因（{code}）",
+      "reasons": {
+        "SETTLEMENT_UNREADABLE": {
+          "label": "库存无法读取",
+          "description": "在整个阈值期间都无法读取买家的库存。这是信息缺失，而不是发现。"
+        },
+        "SETTLEMENT_NO_DELIVERY_REFERENCE": {
+          "label": "没有可衡量的交付记录",
+          "description": "交付没有留下可衡量的参照（买家库存为私密，交付以买家确认结束）。检查无法自行得出结论；请查看买家的确认以及是否有投诉。"
+        },
+        "SETTLEMENT_AMBIGUOUS_DEPARTURE": {
+          "label": "物品已离开买家，未回到卖家",
+          "description": "买家处已看不到该物品，也未见其回到卖家。可能是撤回，也可能是买家转手；保护期结束后，转手更有可能。请根据买家的确认和 Steam 交易历史裁定。"
+        },
+        "SETTLEMENT_REVERSAL_GATED": {
+          "label": "撤回特征（自动退款已关闭）",
+          "description": "物品离开买家后又出现在卖家处。自动退款已关闭，由管理员裁定；若确认撤回，有利于买家的裁定通过争议进行。"
+        },
+        "SETTLEMENT_UNTRACEABLE_ITEM": {
+          "label": "物品没有追踪标识",
+          "description": "交易开立时没有物品追踪标识，因此无法自动验证。请查看买家的确认、Steam 交易历史以及是否有投诉。"
+        },
+        "SETTLEMENT_TRACE_ALREADY_HELD": {
+          "label": "买家已持有相同追踪标识",
+          "description": "确认就绪时，买家的交易报价库存中已有相同的追踪标识，因此无法自动区分交付。请根据买家的确认和 Steam 交易历史裁定。"
+        },
+        "SETTLEMENT_TRACE_AMBIGUOUS": {
+          "label": "多个物品具有相同追踪标识",
+          "description": "一次读取在买家处看到多个具有相同追踪标识的物品（副本或第二件物品）。请根据读取历史和买家的确认裁定。"
+        },
+        "SETTLEMENT_PROTECTION_OVERDUE": {
+          "label": "未按时验证",
+          "description": "可付款后超过逾期阈值（设置：settlement.protection_overdue_hours，默认 48 小时）仍未验证；检查记录写明了原因。之后的正常读取仍可自动完成验证。"
+        }
+      },
+      "blockers": {
+        "hold": "该交易处于紧急冻结中。请先解除冻结，再以有利于卖家的方式关闭。",
+        "dispute": "存在未结争议；请在争议页面裁定。",
+        "permission": "以有利于卖家的方式关闭需要 MANAGE_DISPUTES 权限。"
+      },
+      "action": "以有利于卖家的方式关闭",
+      "confirm": "以有利于卖家的方式关闭结算？",
+      "effectTitle": "会发生什么",
+      "effectQueue": "押金先归集到热钱包，然后卖家付款进入队列。在付款发出前，交易保持“已交付”状态。",
+      "effectApproval": "只有在出款获得批准后资金才会转出（钱包 → 待批准的付款）。",
+      "effectBuyerSide": "有利于买家的裁定（退款）不通过此按钮进行，而是通过买家发起的争议。",
+      "effectNoUndo": "没有可撤销此裁定的按钮。",
+      "reasonLabel": "裁定理由",
+      "reasonPlaceholder": "写明您核查的内容：买家确认、Steam 交易历史、无投诉……",
+      "ownTransactionWarning": "注意：您是此交易的一方（卖家或买家）。您正在关闭自己交易的结算；如有可能，请由其他管理员裁定。",
+      "noLongerClearable": "交易的当前状态已无法通过此按钮关闭。请关闭此窗口并查看详情。",
+      "success": "结算已以有利于卖家的方式关闭；付款将进入队列。",
+      "errors": {
+        "NOT_FOUND": "未找到交易。请刷新页面。",
+        "NOT_ESCALATED": "该交易的结算未升级给管理员；只能关闭已升级的结算。",
+        "ALREADY_RESOLVED": "结算已有结论。详情已刷新。",
+        "STATE_CONFLICT": "交易已变化：不再处于“已交付”状态、处于紧急冻结或存在未结争议。详情已刷新。",
+        "CHANGED_MEANWHILE": "交易在此期间已变化（同时有其他裁定、争议或冻结）；未保存任何内容。详情已刷新，请查看当前状态后重新裁定。",
+        "VALIDATION": "理由至少需要 10 个字符。",
+        "FORBIDDEN": "此操作需要 MANAGE_DISPUTES 权限。",
+        "GENERIC": "无法关闭结算。请检查网络连接后重试。"
+      }
     }
   },
   "adminSettings": {

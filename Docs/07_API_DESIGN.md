@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.33** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: kendi işlemine taraf olma reddi, §7.5 ödeme olayları, §8.1 bildirim `detail`, ilk adres cooldown başlatmaz (§5.3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.34** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172l: AD6 `SETTLEMENT_REVIEW` süzgeci ve rozet alanı, AD7 `settlement` bölümü ve `canClearSettlement`, AD32 ön yüzü ve 409 eşzamanlılık kodu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2116,6 +2116,7 @@ Ek field: `pendingCount` — bekleyen flag sayısı (badge).
 | `COMPLETED` | `COMPLETED` |
 | `CANCELLED` | `CANCELLED_TIMEOUT`, `CANCELLED_SELLER`, `CANCELLED_BUYER`, `CANCELLED_ADMIN` |
 | `FLAGGED` | `FLAGGED` (ACTIVE'in daralan alt kümesi) |
+| `SETTLEMENT_REVIEW` *(T172l)* | Mutabakatı admin kararı bekleyenler: `ITEM_DELIVERED` ∧ `SettlementEscalatedAt` NOT NULL ∧ `SettlementVerifiedAt` NULL ∧ `DeliveryReversedAt` NULL (hold'da ya da aktif dispute'lu olanlar dahil — karar hâlâ bekleniyor). Durum kümesi değil; S15'te eskale vakaları SQL'siz bulmanın yolu. Kural tek yerde: `SettlementClearanceRule.AwaitsAdmin` |
 
 `status` ve `statusGroup` birlikte verilirse ikisi de uygulanır (AND); S15 UI yalnızca birini gönderir.
 
@@ -2133,11 +2134,14 @@ Ek field: `pendingCount` — bekleyen flag sayısı (badge).
   "createdAt": "2026-03-16T10:00:00Z",
   "completedAt": "2026-03-16T17:00:00Z",
   "cancelledAt": null,
-  "network": "ETHEREUM"
+  "network": "ETHEREUM",
+  "settlementAwaitingAdmin": false
 }
 ```
 
 `completedAt` / `cancelledAt`: işlemin terminal durumuna göre biri dolu, diğeri null (04 §8.4 "Tamamlanma/İptal" kolonu).
+
+`settlementAwaitingAdmin` *(T172l)*: satır `SETTLEMENT_REVIEW` kümesindeyse `true` (04 §8.4 "Karar bekliyor" rozeti); süzgeç ve rozet aynı kuraldır.
 
 `network` *(T157)*: işlemin ödeme ağı (`"TRON"` / `"ETHEREUM"`, makine değeri; etiket istemcide üretilir); alıcı kabul etmeden önce `null` (06 §1.4).
 
@@ -2158,7 +2162,8 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 | `notificationHistory` | Gönderilen bildirimler: `[{ type, recipient, channels, sentAt, content }]` (`content` = gönderilen bildirim gövdesi, 04 §8.5 "içerik") |
 | `disputeHistory` | Dispute'lar: `[{ id, type, status, autoCheckResult, escalatedAt, closedAt }]` |
 | `flagHistory` | Flag'ler: `[{ id, type, reviewStatus, adminNote, reviewedAt }]` |
-| `adminActions` | `{ canApproveFlag, canRejectFlag, canCancel }` |
+| `adminActions` | `{ canApproveFlag, canRejectFlag, canCancel, canClearSettlement }` — `canClearSettlement` *(T172l)*: AD32 (§9.22b) şu an kabul eder mi; AD32'nin ön koşullarının birebir aynısı (`SettlementClearanceRule.CanClear`, eşlik testi `ClearSettlement_Predicate_Matches_The_Endpoint_On_Every_Visibility_Row`). Çağıranın yetkisini içermez — istemci `MANAGE_DISPUTES` kontrolünü ekler |
+| `settlement` *(T172l)* | Mutabakat (02 §4.5.1): `{ payoutEligibleAt, escalatedAt, escalationReason, escalationDetail, escalationDetailReason, verifiedAt, clearedByAdmin: { id, displayName, steamId } \| null, deliveryReversedAt, awaitingAdmin }`. İşlem ödeme penceresine girmeden (`PayoutEligibleAt`, eskalasyon, doğrulama, geri alma hepsi NULL) `null`. `escalationReason` kayıtlı `SettlementReviewReasons` kodudur (yalnız güçlenir — DEPLOY_RUNBOOK §I.1; etiket istemcide). `escalationDetail` kontrolün eskalasyon anındaki kendi özeti — tek kaydı `SettlementReviewRequiredEvent` outbox satırı olduğu için oradan okunur (`DELIVERY_BUYER_UNREADABLE` uyarısı atlanır) ve `retention.outbox_message_days` sonra `null` olur; `escalationDetailReason` özetin yazıldığı koddur, gerekçe sonradan güçlendiyse `escalationReason`'dan farklıdır (güçlendirme ikinci olay yayınlamaz). `clearedByAdmin` AD32 ile kapatan admin (`SettlementClearedByAdminId`), kontrol kendisi kapattıysa `null`. `awaitingAdmin` = AD6 `SETTLEMENT_REVIEW` kuralı |
 
 ### 9.8 AD8 — `GET /admin/settings`
 
@@ -2565,7 +2570,9 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **Karşı yön yoktur.** Alıcı lehine karar (iade) dispute üzerinden AD29'dur; iki kol **aynı sonucu üretmez** — yalnız otomatik geri alma dalı `DeliveryReversedAt` yazar, dolayısıyla itibar paydası (06 §3.1) ve `DELIVERY_REVERSED` fraud flag'i yalnız orada oluşur.
 
-**Hatalar:** 422 `SETTLEMENT_NOT_ESCALATED`, 422 `SETTLEMENT_ALREADY_RESOLVED`, 409 `INVALID_STATE_TRANSITION` (statü ITEM_DELIVERED değil / hold / aktif dispute), 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
+**Hatalar:** 422 `SETTLEMENT_NOT_ESCALATED`, 422 `SETTLEMENT_ALREADY_RESOLVED`, 409 `INVALID_STATE_TRANSITION` (statü ITEM_DELIVERED değil / hold / aktif dispute), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172l — ön koşullar geçtikten sonra satır değişti: aynı anda gelen ikinci AD32, dispute ya da hold; `RowVersion` çakışması. Damga, history ve audit tek `SaveChanges`'ta olduğu için hiçbiri yazılmaz; istemci detayı yeniler ve yeniden karar verilir. Önceden işlenmemiş 500'dü)*, 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
+
+**Ön yüz *(T172l)*:** S16 "Satıcı lehine kapat" düğmesi (04 §8.5) — AD7 `adminActions.canClearSettlement` ∧ `MANAGE_DISPUTES` ise görünür; her hata kodu kendi Türkçe mesajıyla gösterilir.
 
 ### 9.23 AD22 — `GET /admin/sanctions/addresses`
 

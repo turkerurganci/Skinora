@@ -123,7 +123,21 @@ export function TransactionListTable({ transactions, className, sort }: Transact
       key: "status",
       header: t("columns.status"),
       sortKey: "status",
-      cell: (row) => <StatusBadge status={row.status} />,
+      cell: (row) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={row.status} />
+          {/* T172l — escalated settlement waiting for an admin decision */}
+          {row.settlementAwaitingAdmin && (
+            <span
+              data-testid="settlement-awaiting-badge"
+              title={t("settlement.awaitingBadgeTitle")}
+              className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800"
+            >
+              {t("settlement.awaitingBadge")}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: "createdAt",

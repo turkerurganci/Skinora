@@ -20,7 +20,8 @@ public sealed record AdminTransactionListItemDto(
     DateTime CreatedAt,
     DateTime? CompletedAt,
     DateTime? CancelledAt,
-    BlockchainNetwork? Network = null);
+    BlockchainNetwork? Network = null,
+    bool SettlementAwaitingAdmin = false);
 
 /// <summary>Buyer/seller view used by the AD6 list (07 §9.6) — light snapshot.</summary>
 public sealed record AdminTransactionPartyDto(
@@ -85,7 +86,52 @@ public sealed record AdminTransactionDetailDto(
     IReadOnlyList<AdminTxDisputeDto> DisputeHistory,
     IReadOnlyList<AdminTxFlagDto> FlagHistory,
     AdminTxAdminActionsDto AdminActions,
-    BlockchainNetwork? Network = null);
+    BlockchainNetwork? Network = null,
+    AdminTxSettlementDto? Settlement = null);
+
+/// <summary>
+/// <c>settlement</c> (T172l, 07 §9.7) — the 02 §4.5.1 settlement re-check as
+/// the admin needs it to decide an escalated case without SQL: when payout
+/// became eligible, whether and why the check handed the row to a person, and
+/// who closed it. <c>null</c> until the transaction reaches the settlement
+/// window (no <c>PayoutEligibleAt</c>, no escalation, no verification).
+/// </summary>
+/// <param name="PayoutEligibleAt">When the settlement window ended and the re-check could start.</param>
+/// <param name="EscalatedAt">When the check handed the row to an admin; <c>null</c> = never escalated.</param>
+/// <param name="EscalationReason">
+/// The recorded <c>SettlementReviewReasons</c> code — the strongest finding seen,
+/// never lowered (DEPLOY_RUNBOOK §I.1). The UI localizes it.
+/// </param>
+/// <param name="EscalationDetail">
+/// The check's own summary at escalation time, read from the escalation event
+/// (the only place it is recorded). <c>null</c> once the outbox retention
+/// (<c>retention.outbox_message_days</c>) has removed the event.
+/// </param>
+/// <param name="EscalationDetailReason">
+/// The code the detail was written for. It differs from
+/// <paramref name="EscalationReason"/> when a later round raised the code — a
+/// raise publishes no second event, so the detail describes the first finding.
+/// </param>
+/// <param name="VerifiedAt">When the settlement closed (payout gate open); <c>null</c> = still open.</param>
+/// <param name="ClearedByAdmin">The admin who closed it through AD32; <c>null</c> when the check closed it itself.</param>
+/// <param name="DeliveryReversedAt">When the automatic reversal branch refunded the buyer.</param>
+/// <param name="AwaitingAdmin">An escalation is open and nobody has decided it yet (see <c>SettlementClearanceRule.AwaitsAdmin</c>).</param>
+public sealed record AdminTxSettlementDto(
+    DateTime? PayoutEligibleAt,
+    DateTime? EscalatedAt,
+    string? EscalationReason,
+    string? EscalationDetail,
+    string? EscalationDetailReason,
+    DateTime? VerifiedAt,
+    AdminTxActorDto? ClearedByAdmin,
+    DateTime? DeliveryReversedAt,
+    bool AwaitingAdmin);
+
+/// <summary>An admin named on the detail (T172l — who closed a settlement).</summary>
+public sealed record AdminTxActorDto(
+    Guid Id,
+    string DisplayName,
+    string? SteamId);
 
 /// <summary>One row of <c>statusHistory</c> (07 §9.7).</summary>
 public sealed record AdminTxStatusHistoryDto(
@@ -156,8 +202,14 @@ public sealed record AdminTxFlagDto(
     string? AdminNote,
     DateTime? ReviewedAt);
 
-/// <summary><c>adminActions</c> — derived from current state (07 §9.7).</summary>
+/// <summary>
+/// <c>adminActions</c> — derived from current state (07 §9.7).
+/// <c>CanClearSettlement</c> (T172l) is <see cref="SettlementClearanceRule.CanClear"/>:
+/// true exactly when AD32 would accept. It says nothing about the caller's
+/// permission — the client adds the <c>MANAGE_DISPUTES</c> check.
+/// </summary>
 public sealed record AdminTxAdminActionsDto(
     bool CanApproveFlag,
     bool CanRejectFlag,
-    bool CanCancel);
+    bool CanCancel,
+    bool CanClearSettlement = false);

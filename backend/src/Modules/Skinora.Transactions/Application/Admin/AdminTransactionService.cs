@@ -820,7 +820,25 @@ public sealed class AdminTransactionService : IAdminTransactionService
             cancellationToken);
 
         // ---------- Stage 6: atomic commit ----------
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172l (S4-1) — the row changed between the guards above and this
+            // write: a second AD32 click from another tab, or a dispute / hold
+            // that landed in the same moment. The RowVersion token lets the
+            // other writer win and this UPDATE match zero rows; nothing of this
+            // request was written (stamp, history and audit share the one
+            // SaveChanges). Answer "changed meanwhile" (409) instead of an
+            // unhandled 500, and drop the stale tracked state so nothing in
+            // this scope can flush it later.
+            _db.ChangeTracker.Clear();
+            return ClearSettlementFailure(ClearSettlementStatus.ConcurrentModification,
+                AdminTransactionErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the settlement was being cleared; reload and decide again.");
+        }
 
         return new ClearSettlementOutcome(
             Status: ClearSettlementStatus.Cleared,

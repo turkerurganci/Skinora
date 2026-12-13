@@ -20,4 +20,8 @@ public static class AdminTransactionErrorCodes
     // AD32 — settlement clearance (T129 fix round, 07 §9.22b).
     public const string SettlementNotEscalated = "SETTLEMENT_NOT_ESCALATED";
     public const string SettlementAlreadyResolved = "SETTLEMENT_ALREADY_RESOLVED";
+
+    // T172l (S4-1) — RowVersion conflict on commit: the transaction changed
+    // meanwhile (concurrent AD32, dispute or hold); nothing was written.
+    public const string TransactionChangedConcurrently = "TRANSACTION_CHANGED_CONCURRENTLY";
 }

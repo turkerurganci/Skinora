@@ -420,8 +420,15 @@ export function resolveAdminDispute(
  * the multi-status ACTIVE / CANCELLED buckets, so AD6 resolves the group
  * server-side (07 §9.6, T101 backend addition). ACTIVE = non-terminal (includes
  * FLAGGED, matches the AD1 dashboard `activeTransactions` counter).
+ * SETTLEMENT_REVIEW (T172l) = escalated settlements still waiting for an admin
+ * decision (ITEM_DELIVERED, escalated, neither verified nor reversed).
  */
-export type AdminTransactionStatusGroup = "ACTIVE" | "COMPLETED" | "CANCELLED" | "FLAGGED";
+export type AdminTransactionStatusGroup =
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "FLAGGED"
+  | "SETTLEMENT_REVIEW";
 
 /**
  * RESUME or CANCEL — the AD19c release-hold action (07 §9.22).
@@ -459,6 +466,11 @@ export interface AdminTransactionListItem {
   createdAt: string;
   completedAt: string | null;
   cancelledAt: string | null;
+  /**
+   * T172l — an escalated settlement is open and waits for an admin decision.
+   * Optional so a response from an older backend still parses (reads as false).
+   */
+  settlementAwaitingAdmin?: boolean;
 }
 
 /** AD6 page envelope — `PagedResult<T>` (07 §2.4 / §9.6). */
@@ -553,6 +565,38 @@ export interface AdminTxAdminActions {
   canApproveFlag: boolean;
   canRejectFlag: boolean;
   canCancel: boolean;
+  /**
+   * T172l — AD32 would accept a "close in the seller's favour" now (server
+   * rule `SettlementClearanceRule.CanClear`). Says nothing about the caller's
+   * permission; the UI adds the MANAGE_DISPUTES check. Absent = false.
+   */
+  canClearSettlement?: boolean;
+}
+
+/** T172l — the admin who closed a settlement (07 §9.7 `settlement.clearedByAdmin`). */
+export interface AdminTxActor {
+  id: string;
+  displayName: string;
+  steamId: string | null;
+}
+
+/**
+ * T172l — the settlement re-check (02 §4.5.1) on AD7 (07 §9.7). `null` on the
+ * detail until the transaction reaches the settlement window.
+ */
+export interface AdminTxSettlement {
+  payoutEligibleAt: string | null;
+  escalatedAt: string | null;
+  /** `SettlementReviewReasons` code; localized via `adminTransactions.settlement.reasons.*`. */
+  escalationReason: string | null;
+  /** The check's own summary at escalation time; `null` once the outbox retention removed it. */
+  escalationDetail: string | null;
+  /** The code the detail was written for — differs when a later round raised the code. */
+  escalationDetailReason: string | null;
+  verifiedAt: string | null;
+  clearedByAdmin: AdminTxActor | null;
+  deliveryReversedAt: string | null;
+  awaitingAdmin: boolean;
 }
 
 /** AD7 detail body (07 §9.7). */
@@ -591,6 +635,8 @@ export interface AdminTransactionDetail {
   disputeHistory: AdminTxDispute[];
   flagHistory: AdminTxFlag[];
   adminActions: AdminTxAdminActions;
+  /** T172l — settlement re-check; absent from an older backend. */
+  settlement?: AdminTxSettlement | null;
 }
 
 // ── AD19 / AD19b / AD19c lifecycle responses (07 §9.20–§9.22) ────────────────
@@ -612,6 +658,13 @@ export interface ReleaseEmergencyHoldResult {
   releasedAt: string;
   action: EmergencyHoldReleaseAction;
   paymentRefunded: boolean | null;
+}
+
+/** AD32 success body (07 §9.22b). */
+export interface ClearSettlementResult {
+  status: TransactionStatus;
+  settlementVerifiedAt: string;
+  escalationReason: string;
 }
 
 export function listAdminTransactions(
@@ -670,6 +723,18 @@ export function releaseEmergencyHold(
   return apiClient<ReleaseEmergencyHoldResult>(
     `/admin/transactions/${encodeURIComponent(id)}/release-hold`,
     { method: "POST", body: JSON.stringify({ action, note }) },
+  );
+}
+
+/**
+ * AD32 — close an escalated settlement in the SELLER's favour (07 §9.22b,
+ * T172l button). `reason` must be ≥10 chars. Opens the payout gate; the money
+ * still leaves only through the outbound approval gate (DEPLOY_RUNBOOK §M).
+ */
+export function clearSettlement(id: string, reason: string): Promise<ClearSettlementResult> {
+  return apiClient<ClearSettlementResult>(
+    `/admin/transactions/${encodeURIComponent(id)}/clear-settlement`,
+    { method: "POST", body: JSON.stringify({ reason }) },
   );
 }
 

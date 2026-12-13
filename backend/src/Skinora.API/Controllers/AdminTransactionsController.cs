@@ -294,6 +294,9 @@ public sealed class AdminTransactionsController : ControllerBase
 
             ClearSettlementStatus.InvalidStateTransition => Conflict(ClearSettlementEnvelope(outcome)),
 
+            // T172l (S4-1) — RowVersion conflict on commit; nothing written.
+            ClearSettlementStatus.ConcurrentModification => Conflict(ClearSettlementEnvelope(outcome)),
+
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
     }

@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — §P.4 T172k: aktive olmamış TRON depozitinde yanlış mutabakat uyuşmazlığı (sürümden önce / sonra). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — §I T172l: eskale mutabakat admin ekranından bulunur ve "Satıcı lehine kapat" düğmesiyle kapatılır (SQL/API yerine). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -820,7 +820,7 @@ Son dört satır kapının **dışındadır**. Alıcının item'ı başkasına d
 
 ### I.3 Kapıyı açma adımları
 
-1. **En az bir gerçek geri alma vakası gözlenmiş olmalı.** Eskale edilmiş işlemler:
+1. **En az bir gerçek geri alma vakası gözlenmiş olmalı.** **Açık vakalar SQL'siz (T172l):** Admin UI → İşlemler → Durum: *Mutabakat kararı bekleyen* (AD6 `statusGroup=SETTLEMENT_REVIEW`); satırda "Karar bekliyor" rozeti, işlem detayında (S16) **Mutabakat** bölümü — ödeme uygun zamanı, eskale zamanı, gerekçe (Türkçe etiket + anlamı), kontrolün kaydı, doğrulanma zamanı ve kapatan admin. Aşağıdaki SQL yalnız **kapanmış** vakaların dökümü (kapı kararı için sayım) için kalır:
    ```sql
    SELECT Id, SellerId, BuyerId, ItemDeliveredAt, PayoutEligibleAt,
           SettlementCheckedAt, SettlementEscalatedAt, SettlementEscalationReason,
@@ -831,14 +831,14 @@ Son dört satır kapının **dışındadır**. Alıcının item'ı başkasına d
    ```
    Son üç kolon **kapalı** vakaları ayırt etmek içindir: `SettlementVerifiedAt` doluysa mutabakat kapanmıştır (`SettlementClearedByAdminId` doluysa kararı bir admin verdi, boşsa kontrol kendi sonuçlandı), `DeliveryReversedAt` doluysa geri alma uygulanmıştır. `SettlementEscalationReason` ile gruplayın — `SETTLEMENT_NO_DELIVERY_REFERENCE` satırları bu kapıyla ilgili **değildir**, prosedürleri §I.5'tedir.
 2. **Her vakayı insan incele:** Steam trade geçmişi gerçekten bir rollback gösteriyor mu, yoksa alıcı item'ı mı devretti? Sonuç `INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §7'ye işlenir — geri alma sonrası asset ID'nin korunup korunmadığı bu incelemede öğrenilir ve servisin imzası ona göre daraltılabilir.
-3. **Karar veren kolu doğru seç.** Satıcı lehine kapatma AD32 (`clear-settlement`); alıcı lehine iade AD29 (`admin_resolve_refund`, dispute gerektirir). §I.1'deki uyarıya bakın — ikisi aynı sonucu üretmez.
+3. **Karar veren kolu doğru seç.** Satıcı lehine kapatma AD32 (`clear-settlement`) — **T172l'den beri S16'daki "Satıcı lehine kapat" düğmesi** (yetki `MANAGE_DISPUTES`; düğme yalnız AD32'nin kabul edeceği durumda görünür, hold'da ya da açık itirazda yerine nedeni yazılır); alıcı lehine iade AD29 (`admin_resolve_refund`, dispute gerektirir). §I.1'deki uyarıya bakın — ikisi aynı sonucu üretmez.
 4. **Kapıyı aç.** Admin UI → Ayarlar → *Mutabakat* → `Geri alma tespitinde otomatik iade` = `true`. Env ile açılamaz (§C'deki aynı gerekçe).
 5. **Geri alınabilir.** Şüpheli bir vaka görülürse `false` yapılır; tespit ve eskalasyon sürer, otomatik iade durur.
 
 ### I.4 Kapı açılmadan yapılmaması gerekenler
 
 - `payout_settlement_days`'i 7'nin altına indirmek (validator reddeder). **T172g:** varsayılan artık 7'dir; "tam 7 marjsızdır" kaygısını marj günü değil iz kuralı karşılar — ödeme, iz korumasız bağlamda (2) en az 60 dk arayla iki okumada görülmeden açılmaz (§I.6); bu yüzden değeri 7'nin üstüne çıkarmak da gerekmez.
-- Eskale edilmiş işlemi **veritabanında** `SettlementVerifiedAt` elle damgalayarak "çözmek". O damga payout'u serbest bırakır ve `COMPLETED` guard'ını açar, ama ne audit satırı ne history satırı ne de kararı verenin kaydı kalır. Satıcı lehine karar için **AD32** (`POST /admin/transactions/:id/clear-settlement`) kullanılır: aynı damgayı atar, üstüne `SettlementClearedByAdminId` + `SETTLEMENT_CLEARED_ADMIN` audit satırı + `AdminClearSettlement` history satırı yazar ve en az 10 karakterlik gerekçe ister. Alıcı lehine karar dispute üzerinden AD29'dur.
+- Eskale edilmiş işlemi **veritabanında** `SettlementVerifiedAt` elle damgalayarak "çözmek". O damga payout'u serbest bırakır ve `COMPLETED` guard'ını açar, ama ne audit satırı ne history satırı ne de kararı verenin kaydı kalır. Satıcı lehine karar için **AD32** (`POST /admin/transactions/:id/clear-settlement`; S16 "Satıcı lehine kapat" düğmesi, T172l) kullanılır: aynı damgayı atar, üstüne `SettlementClearedByAdminId` + `SETTLEMENT_CLEARED_ADMIN` audit satırı + `AdminClearSettlement` history satırı yazar ve en az 10 karakterlik gerekçe ister. Alıcı lehine karar dispute üzerinden AD29'dur.
 
 ### I.5 Karar girdisi üretilememiş vakalar (`SETTLEMENT_NO_DELIVERY_REFERENCE`)
 
@@ -846,7 +846,7 @@ Bu sınıf kapıyla ilgili **değildir** ve §I.3'ün "Steam trade geçmişi rol
 
 **Nasıl oluşur:** alıcının envanteri `SELLER_CONFIRMED` anında gizliyse baseline bilinçli olarak NULL bırakılır (03 §2.3 — gizli envanter işlemi durdurmaz, yalnız kanıt yolunu kapatır) ve teslimat alıcı onayıyla kapanırsa envanter hiç okunmadığı için `DeliveredBuyerAssetId` de yazılmaz. Mutabakat kontrolünün iki rotası da girdisiz kalır ve **iki kolon da ITEM_DELIVERED'dan sonra hiçbir yolla dolmaz**. Bu yüzden bu sınıf eşiği beklemez: ilk turda eskale edilir, çünkü tekrar denemenin kazanacağı bir şey yoktur.
 
-**Triyaj:**
+**Triyaj:** Admin UI → İşlemler → Durum: *Mutabakat kararı bekleyen*; gerekçesi "Ölçülecek teslimat kaydı yok" olan satırlar (T172l). SQL karşılığı (yedek):
 
 ```sql
 SELECT Id, SellerId, BuyerId, ItemName, ItemDeliveredAt, PayoutEligibleAt, SettlementEscalatedAt
@@ -859,7 +859,7 @@ ORDER  BY SettlementEscalatedAt;
 
 1. **Alıcının teslimatı onayladığını doğrula.** `BuyerConfirmedReceiptAt` dolu ve `DeliveryEvidence` `BUYER_CONFIRMED` içeriyorsa alıcı item'ı aldığını kendisi beyan etmiştir; bu, platformun elindeki tek kanıttır ve 02 §9.2 onu yeterli sayar.
 2. **Alıcı tarafında açık bir şikâyet olmadığını doğrula.** Dispute varsa AD29 yolu işler; AD32 zaten aktif dispute'ta reddeder.
-3. **Satıcı lehine kapat.** AD32 → `POST /admin/transactions/:id/clear-settlement`, gerekçe alanına neye bakıldığı yazılır. Payout bir sonraki `SellerPayoutQueueJob` turunda kuyruğa girer.
+3. **Satıcı lehine kapat.** İşlem detayında (S16) "Satıcı lehine kapat" düğmesi (AD32 → `POST /admin/transactions/:id/clear-settlement`), gerekçe alanına neye bakıldığı yazılır. Önce depozit süpürülür, ardından payout bir sonraki `SellerPayoutQueueJob` turunda kuyruğa girer; para §M onay kapısından çıkar.
 4. **Alıcı sonradan geri alma bildirirse** olağan yol dispute'tur (03 §8.8); AD32 kararı `SETTLEMENT_CLEARED_ADMIN` audit satırıyla izlenebilir durumdadır.
 
 **Hacim beklentisi:** bu sınıf gizli envanterli alıcılarla sınırlıdır. Kuyruk şişerse çare admin sayısı değil, alıcı envanterini `SELLER_CONFIRMED` anında okunabilir hâle getiren ürün tarafı düzeltmesidir — kayıt: `Docs/DEFERRED_BACKLOG.md`.
@@ -882,7 +882,7 @@ Anormal sonuçlar (iz alıcıda yok, ikiz iz → `AMBIGUOUS_DEPARTURE`, `REVERSA
 
 **Bekleme tavanı (doğrulama tur 2, S1).** `PayoutEligibleAt + settlement.protection_overdue_hours` (48 sa) geçmiş ve hâlâ `SettlementVerifiedAt` yoksa bekleyen her tur admin'e **bir kez** düşer: `SETTLEMENT_PROTECTION_OVERDUE`. Nedenden bağımsızdır — iz hâlâ 16'da, ikinci bağlam-2 görüşü tamamlanmadı ya da anormal ve temiz okumalar dönüşümlü (ör. aralıklı görünen bir ikiz; o zaman ne iki görüş ne iki ardışık anomali tamamlanır ve tavan olmadan işlem sessizce süresiz beklerdi). Olayın ayrıntısı (admin bildirimi) nedeni adıyla yazar. Ödeme açılmaz; okunamama eşiği (`settlement.unreadable_escalation_hours`) ayrıdır. Admin alarmı mevcut `admin-money-alarm-raised` kuralından gelir (`kind = notifications.settlement-review-admin`); yeni Grafana kuralı gerekmez.
 
-**Yeni gerekçe kodları ve admin adımları** (hepsinde para parkta; satıcı lehine kapatma AD32, alıcı lehine dispute üzerinden AD29 — §I.1 uyarısı geçerli). Triyaj:
+**Yeni gerekçe kodları ve admin adımları** (hepsinde para parkta; satıcı lehine kapatma AD32 — S16 "Satıcı lehine kapat" düğmesi, T172l —, alıcı lehine dispute üzerinden AD29 — §I.1 uyarısı geçerli). Triyaj: Admin UI → İşlemler → Durum: *Mutabakat kararı bekleyen* (detayda gerekçe etiketi, anlamı ve kontrolün kaydı); SQL karşılığı (yedek, iz kolonlarıyla):
 
 ```sql
 SELECT Id, SellerId, BuyerId, ItemName, ItemDeliveredAt, PayoutEligibleAt, SettlementEscalatedAt,

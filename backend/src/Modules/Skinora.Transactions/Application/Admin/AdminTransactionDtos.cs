@@ -146,6 +146,12 @@ public enum ClearSettlementStatus
     NotEscalated,
     AlreadyResolved,
     InvalidStateTransition,
+
+    /// <summary>
+    /// T172l (S4-1) — the transaction row changed between the guards and the
+    /// commit (RowVersion conflict); nothing was written. Maps to 409.
+    /// </summary>
+    ConcurrentModification,
 }
 
 public sealed record ClearSettlementOutcome(

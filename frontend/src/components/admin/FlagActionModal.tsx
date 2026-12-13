@@ -41,6 +41,11 @@ export interface FlagActionModalProps {
    */
   infoBlock?: ReactNode;
   pending?: boolean;
+  /**
+   * Keeps the confirm button disabled regardless of the reason field — e.g.
+   * the refreshed transaction no longer allows the action (T172l S4-5).
+   */
+  confirmDisabled?: boolean;
   onConfirm: (reason?: string) => void;
   onClose: () => void;
   className?: string;
@@ -54,6 +59,7 @@ interface FlagActionFormProps {
   reason?: FlagActionReasonConfig;
   infoBlock?: ReactNode;
   pending?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: (reason?: string) => void;
   onClose: () => void;
 }
@@ -66,6 +72,7 @@ function FlagActionForm({
   reason,
   infoBlock,
   pending,
+  confirmDisabled,
   onConfirm,
   onClose,
 }: FlagActionFormProps) {
@@ -77,6 +84,7 @@ function FlagActionForm({
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (confirmDisabled) return;
     if (reason !== undefined) {
       setTouched(true);
       if (tooShort) return;
@@ -129,7 +137,7 @@ function FlagActionForm({
         </button>
         <button
           type="submit"
-          disabled={pending || (reason !== undefined && tooShort)}
+          disabled={pending || confirmDisabled || (reason !== undefined && tooShort)}
           className={cn(
             "rounded-md px-3 py-2 text-sm font-medium text-white disabled:opacity-50",
             TONE_CLASS[tone],
@@ -159,6 +167,7 @@ export function FlagActionModal({
   reason,
   infoBlock,
   pending,
+  confirmDisabled,
   onConfirm,
   onClose,
   className,
@@ -203,6 +212,7 @@ export function FlagActionModal({
           reason={reason}
           infoBlock={infoBlock}
           pending={pending}
+          confirmDisabled={confirmDisabled}
           onConfirm={onConfirm}
           onClose={onClose}
         />

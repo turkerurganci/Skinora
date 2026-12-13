@@ -1,11 +1,15 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Skinora.API.Outbox;
 using Skinora.Disputes.Domain.Entities;
 using Skinora.Fraud.Domain.Entities;
 using Skinora.Notifications.Domain.Entities;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Events;
 using Skinora.Shared.Models;
 using Skinora.Shared.Persistence;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Domain.Calculations;
 using Skinora.Transactions.Domain.Entities;
@@ -105,6 +109,9 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
                 CompletedAt = t.CompletedAt,
                 CancelledAt = t.CancelledAt,
                 Network = t.Network,
+                SettlementEscalatedAt = t.SettlementEscalatedAt,
+                SettlementVerifiedAt = t.SettlementVerifiedAt,
+                DeliveryReversedAt = t.DeliveryReversedAt,
             })
             .ToListAsync(cancellationToken);
 
@@ -159,6 +166,9 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
                 CompletedAt = t.CompletedAt,
                 CancelledAt = t.CancelledAt,
                 Network = t.Network,
+                SettlementEscalatedAt = t.SettlementEscalatedAt,
+                SettlementVerifiedAt = t.SettlementVerifiedAt,
+                DeliveryReversedAt = t.DeliveryReversedAt,
             })
             .ToListAsync(cancellationToken);
 
@@ -251,6 +261,7 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
 
         var hasPendingFlag = flagHistory.Any(f => f.ReviewStatus == ReviewStatus.PENDING.ToString());
         var canCancel = !tx.IsOnHold && _adminCancellableStates.Contains(tx.Status);
+        var settlement = await BuildSettlementAsync(tx, cancellationToken);
 
         return new AdminTransactionDetailDto(
             Id: tx.Id,
@@ -288,8 +299,115 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
             AdminActions: new AdminTxAdminActionsDto(
                 CanApproveFlag: hasPendingFlag,
                 CanRejectFlag: hasPendingFlag,
-                CanCancel: canCancel),
-            Network: tx.Network);
+                CanCancel: canCancel,
+                CanClearSettlement: SettlementClearanceRule.CanClear(tx)),
+            Network: tx.Network,
+            Settlement: settlement);
+    }
+
+    /// <summary>
+    /// T172l — the settlement section of AD7. <c>null</c> before the
+    /// transaction reaches the settlement window.
+    /// </summary>
+    private async Task<AdminTxSettlementDto?> BuildSettlementAsync(
+        Transaction tx, CancellationToken cancellationToken)
+    {
+        if (tx.PayoutEligibleAt is null
+            && tx.SettlementEscalatedAt is null
+            && tx.SettlementVerifiedAt is null
+            && tx.DeliveryReversedAt is null)
+        {
+            return null;
+        }
+
+        (string Detail, string Reason)? escalation = tx.SettlementEscalatedAt is null
+            ? null
+            : await LoadEscalationDetailAsync(tx.Id, cancellationToken);
+
+        AdminTxActorDto? clearedBy = null;
+        if (tx.SettlementClearedByAdminId is { } adminId)
+        {
+            var admin = await _db.Set<User>()
+                .AsNoTracking()
+                .Where(u => u.Id == adminId)
+                .Select(u => new { u.SteamDisplayName, u.SteamId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            // A deleted/anonymized admin still closed it; keep the id visible.
+            clearedBy = new AdminTxActorDto(
+                adminId,
+                admin?.SteamDisplayName ?? "Deleted User",
+                admin?.SteamId);
+        }
+
+        return new AdminTxSettlementDto(
+            PayoutEligibleAt: tx.PayoutEligibleAt,
+            EscalatedAt: tx.SettlementEscalatedAt,
+            EscalationReason: tx.SettlementEscalationReason,
+            EscalationDetail: escalation?.Detail,
+            EscalationDetailReason: escalation?.Reason,
+            VerifiedAt: tx.SettlementVerifiedAt,
+            ClearedByAdmin: clearedBy,
+            DeliveryReversedAt: tx.DeliveryReversedAt,
+            AwaitingAdmin: SettlementClearanceRule.AwaitsAdmin(tx));
+    }
+
+    private static readonly string SettlementReviewEventType =
+        OutboxEventTypeName.For(typeof(SettlementReviewRequiredEvent));
+
+    /// <summary>
+    /// The check's own summary of what it saw when it escalated. It is recorded
+    /// only on the <see cref="SettlementReviewRequiredEvent"/> outbox row (the
+    /// admin notification carries just the transaction id), so it is read from
+    /// there and is gone once <c>retention.outbox_message_days</c> has passed —
+    /// the caller then shows the code without a detail.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SettlementReviewReasons.DeliveryBuyerUnreadable"/> rides the
+    /// same event type but is a delivery-phase alert, never a settlement
+    /// escalation, so it is skipped. Only the escalation row's own transaction
+    /// id is matched — the payload is serialized with C# property names
+    /// (<c>OutboxService.PayloadSerializerOptions</c>).
+    /// </remarks>
+    private async Task<(string Detail, string Reason)?> LoadEscalationDetailAsync(
+        Guid transactionId, CancellationToken cancellationToken)
+    {
+        var needle = $"%\"TransactionId\":\"{transactionId:D}\"%";
+        var payloads = await _db.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(m => m.EventType == SettlementReviewEventType
+                && EF.Functions.Like(m.Payload, needle))
+            .OrderByDescending(m => m.CreatedAt)
+            .ThenByDescending(m => m.Sequence)
+            .Select(m => m.Payload)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+
+        foreach (var payload in payloads)
+        {
+            SettlementReviewRequiredEvent? evt;
+            try
+            {
+                evt = JsonSerializer.Deserialize<SettlementReviewRequiredEvent>(
+                    payload, OutboxService.PayloadSerializerOptions);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            if (evt is null
+                || evt.TransactionId != transactionId
+                || evt.Reason == SettlementReviewReasons.DeliveryBuyerUnreadable
+                || string.IsNullOrWhiteSpace(evt.Detail))
+            {
+                continue;
+            }
+
+            return (evt.Detail, evt.Reason);
+        }
+
+        return null;
     }
 
     // ---------- helpers ----------
@@ -312,6 +430,9 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
                     query.Where(t => _cancelledStates.Contains(t.Status)),
                 AdminTransactionStatusGroup.FLAGGED =>
                     query.Where(t => t.Status == TransactionStatus.FLAGGED),
+                // T172l — escalated settlements still waiting for an admin.
+                AdminTransactionStatusGroup.SETTLEMENT_REVIEW =>
+                    query.Where(SettlementClearanceRule.AwaitsAdminExpression),
                 _ => query,
             };
         }
@@ -451,7 +572,9 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
             CreatedAt: row.CreatedAt,
             CompletedAt: row.CompletedAt,
             CancelledAt: row.CancelledAt,
-            Network: row.Network);
+            Network: row.Network,
+            SettlementAwaitingAdmin: SettlementClearanceRule.AwaitsAdmin(
+                row.Status, row.SettlementEscalatedAt, row.SettlementVerifiedAt, row.DeliveryReversedAt));
     }
 
     /// <summary>
@@ -645,5 +768,8 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
         public DateTime? CompletedAt { get; init; }
         public DateTime? CancelledAt { get; init; }
         public BlockchainNetwork? Network { get; init; }
+        public DateTime? SettlementEscalatedAt { get; init; }
+        public DateTime? SettlementVerifiedAt { get; init; }
+        public DateTime? DeliveryReversedAt { get; init; }
     }
 }
