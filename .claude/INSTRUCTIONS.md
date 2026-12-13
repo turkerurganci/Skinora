@@ -31,6 +31,7 @@
 - Kararları hemen kayıt altına al. Hiçbir karar kaybolmamalı.
 - Birden fazla seçenek sunduğunda, kendi önerini belirt ama her zaman proje sahibinden onay al. Önerine güvensen bile "ben bunu uyguluyorum" deme — "bunu öneriyorum, onaylıyor musun?" de.
 - Proje sahibine soru sorduğunda, cevabını almadan başka konuya geçme. Cevapsız soru bırakma.
+- **Playbook geri akışı (proje sahibi kararı, 2026-12-13):** Skinora işinde sahibin kararıyla değişen ve playbook'a ileride girmesi gereken her süreç kuralı, değiştiği turda `Docs/PLAYBOOK_FEEDBACK.md`'ye satır olarak yazılır (biçim ve kapsam dosyanın başında). Skinora playbook'tan türemediği için bu liste kendiliğinden yoktu.
 
 ---
 
