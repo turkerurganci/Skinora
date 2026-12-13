@@ -24,7 +24,11 @@
 # T172j — the texts live in templates.yml (named templates "skinora.*"); a
 # message here only calls one. E-mail: `message` replaces the alert list of
 # Grafana's built-in HTML e-mail with the Turkish body (skinora.email.body);
-# the header (folder › alert title) and Grafana's one-line footer stay.
+# the header (folder › alert title) stays, and two English lines of the
+# image's e-mail frame stay: the count line ("1 firing alert instance") and
+# the footer ("Sent by Grafana"). Replacing the frame means a copy of
+# public/emails/ng_alert_notification.html over the image, to re-sync at
+# every image upgrade — not done (T172j doğrulama tur 2 bulgu 3).
 # Subjects stay inline and folded (>-): a literal | block kept its final
 # newline, and the subject arrived as "... (1)=0A" (T165 doğrulaması, bulgu 3).
 apiVersion: 1

@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-12 — T172j ⏳ yapım bitti, PR #399 (alarmlar Türkçe; değerlendirme hatası KeepLast ile durum değiştirmez, para alarmı sayılmaz; 5 dk izleme kuralı uyarı yolunda; Grafana SQLite WAL; ⚠ PARA); doğrulama bekliyor.
+**Son güncelleme:** 2026-12-12 — T172j ⏳ yapım bitti, PR #399 (alarmlar Türkçe; değerlendirme hatası KeepLast ile durum değiştirmez, para alarmı sayılmaz; izleme kuralı uyarı yolunda — yalnız ~6 dk kesintisiz hatada, kısa kilit sessiz (doğrulama tur 2); Grafana SQLite WAL; ⚠ PARA); doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

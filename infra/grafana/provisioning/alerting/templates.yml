@@ -17,6 +17,10 @@
 #     (noDataState untouched). policies.yml routes both to the warning
 #     channel; they are printed with the rule's own title (label rulename).
 #
+#   * A resolved alert prints only "Çözüldü": Grafana sets a resolved
+#     instance's StartsAt to the moment it resolved (doğrulama tur 2 bulgu 2,
+#     measured: "Başladı" showed the resolve minute in 3 of 3 e-mails).
+#
 # Measured on grafana/grafana:11.3.0 (T172j_REPORT "Ölçüm"): the rendered
 # text of every template, for firing and resolved alerts.
 apiVersion: 1
@@ -69,8 +73,8 @@ templates:
       {{ if .Annotations.description }}Açıklama: {{ .Annotations.description }}
       {{ end -}}
       {{ end -}}
-      Başladı: {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} UTC
       {{ if eq .Status "resolved" }}Çözüldü: {{ .EndsAt.UTC.Format "2006-01-02 15:04" }} UTC
+      {{ else }}Başladı: {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} UTC
       {{ end -}}
       {{ if .GeneratorURL }}Grafana: {{ .GeneratorURL }}
       {{ end -}}

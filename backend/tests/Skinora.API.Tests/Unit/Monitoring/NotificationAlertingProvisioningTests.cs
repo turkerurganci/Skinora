@@ -230,15 +230,15 @@ public sealed class NotificationAlertingProvisioningTests
     public void Watchdog_ReadsGrafanasEvaluationFailures_FromTheScrapedGrafana_OnTheWarningChannel()
     {
         var block = RuleBlock(WatchdogRule);
-        // The window itself is checked against the group intervals in
-        // Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment.
+        // The windows and `for` are checked against the group intervals and
+        // the owner's numbers in Watchdog_Windows_SeeALastingFailure_AndNoLockUnderThreeMinutesPages.
+        // Term 1: a failure in every half minute of the outer window. Term 2
+        // (doğrulama tur 2 bulgu 6): Grafana not scraped — `up` 0 or no
+        // series — reads 1, not the counter's silent 0.
         Assert.Matches(
-            @"\n {14}expr: sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\n",
+            @"\n {14}expr: min_over_time\(\(\(\(sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\) > bool 0\) \+ \(\(max\(up\{job=""skinora-grafana""\}\) or vector\(0\)\) < bool 1\)\)\[[0-9smh]+:[0-9smh]+\]\)\n",
             block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
-        // 5 minutes: a one-minute lock stays silent, a lasting failure does not
-        // (T172j_REPORT "Doğrulama turları", measured on 11.3.0).
-        Assert.Matches(@"\n {8}for: 5m\n", block);
         Assert.Contains("severity: warning", block);
         Assert.DoesNotContain("category: money", block);
         Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(WatchdogRule)));
@@ -250,21 +250,32 @@ public sealed class NotificationAlertingProvisioningTests
             prometheus);
     }
 
+    /// <summary>Grafana 11.3's [unified_alerting] evaluation_timeout (default; docker-compose does not set it).</summary>
+    private static readonly TimeSpan GrafanaEvaluationTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Owner, 2026-12-13 (doğrulama tur 2 bulgu 1): a lock shorter than about 3 minutes sends nothing.</summary>
+    private static readonly TimeSpan ShortestLockThatMayPage = TimeSpan.FromMinutes(3);
+
+    /// <summary>Owner, 2026-12-13: warn only when the failures go on for about 6 minutes without a break.</summary>
+    private static readonly TimeSpan OwnersUnbrokenFailure = TimeSpan.FromMinutes(6);
+
     [Fact]
-    public void Watchdog_Window_SeesEveryFailureOfTheSlowestGroup_AtEveryScrapeAlignment()
+    public void Watchdog_Windows_SeeALastingFailure_AndNoLockUnderThreeMinutesPages()
     {
-        // T172j doğrulama S3 (⚠ PARA): a rule in the slowest group that keeps
-        // failing adds one failure per group interval. With a [2m] window and a
-        // 2-minute group the step could fall between the sample before the
-        // window and its first sample: the watchdog read 0 for 9 minutes while
-        // a money rule was blind, and sent "ÇÖZÜLDÜ" meanwhile (measured on
-        // 11.3.0). The window must hold two failures of the slowest group plus
-        // one scrape, whatever the alignment of Grafana's evaluation and
-        // Prometheus' scrape.
+        // T172j doğrulama tur 1 S3 (⚠ PARA): a [2m] window missed a lasting
+        // failure of the 2-minute group (the watchdog read 0 for 9 minutes and
+        // sent "ÇÖZÜLDÜ" meanwhile). Tur 2 bulgu 1: increase(…[5m]) + for 5m
+        // in the 2-minute group paged on an 80 s and a 110 s lock. Measured on
+        // 11.3.0, T172j_REPORT "Doğrulama turları".
         var rules = Read("rules.yml");
         var slowestGroup = Regex.Matches(rules, @"\n {4}interval: ([0-9smh]+)\n")
             .Select(m => Duration(m.Groups[1].Value))
             .Max();
+        var block = RuleBlock(WatchdogRule);
+        var watchdogGroup = Duration(Regex.Matches(
+                rules[..rules.IndexOf($"- uid: {WatchdogRule}\n", StringComparison.Ordinal)],
+                @"\n {4}interval: ([0-9smh]+)\n")
+            .Last().Groups[1].Value);
 
         var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
         var job = Regex.Match(prometheus, @"\n  - job_name: 'skinora-grafana'\n((?: {4}[^\n]*\n)+)").Groups[1].Value;
@@ -274,14 +285,38 @@ public sealed class NotificationAlertingProvisioningTests
             ? jobInterval.Groups[1].Value
             : Regex.Match(prometheus, @"\nglobal:\n(?: {2}[^\n]*\n)*? {2}scrape_interval: ([0-9smh]+)\n").Groups[1].Value);
 
-        var window = Duration(Regex.Match(
-            RuleBlock(WatchdogRule),
-            @"grafana_alerting_rule_evaluation_failures_total\{[^}]*\}\[([0-9smh]+)\]").Groups[1].Value);
+        var inner = Duration(Regex.Match(block, @"grafana_alerting_rule_evaluation_failures_total\{[^}]*\}\[([0-9smh]+)\]").Groups[1].Value);
+        var outerMatch = Regex.Match(block, @"\)\[([0-9smh]+):([0-9smh]+)\]\)\n");
+        var outer = Duration(outerMatch.Groups[1].Value);
+        var step = Duration(outerMatch.Groups[2].Value);
+        var pending = Duration(Regex.Match(block, @"\n {8}for: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(slowestGroup > TimeSpan.Zero && watchdogGroup > TimeSpan.Zero && scrape > TimeSpan.Zero);
+        Assert.True(inner > TimeSpan.Zero && outer > TimeSpan.Zero && step > TimeSpan.Zero && pending > TimeSpan.Zero);
 
-        Assert.True(slowestGroup > TimeSpan.Zero && scrape > TimeSpan.Zero && window > TimeSpan.Zero);
+        // (1) A lasting failure is above 0 at every step of the inner window:
+        // a failing rule of the slowest group adds a failure at most one group
+        // interval + the evaluation timeout after the previous one, and it is
+        // seen from the first scrape after it.
         Assert.True(
-            window >= 2 * slowestGroup + scrape,
-            $"watchdog window {window} < 2 × slowest group interval {slowestGroup} + scrape interval {scrape}");
+            inner >= slowestGroup + GrafanaEvaluationTimeout + scrape,
+            $"inner window {inner} < slowest group {slowestGroup} + evaluation timeout {GrafanaEvaluationTimeout} + scrape {scrape}");
+
+        // (2) The outer window asks for the owner's unbroken ~6 minutes.
+        Assert.True(outer >= OwnersUnbrokenFailure, $"outer window {outer} < {OwnersUnbrokenFailure}");
+
+        // (3) No lock under 3 minutes pages. One lock keeps the inner window
+        // above 0 for less than lock + inner, so a true evaluation needs a lock
+        // longer than outer − inner − step. `for` = the evaluations of the
+        // watchdog's group it spans; the rule's own error (execErrState:
+        // Alerting) counts as true.
+        var pendingSpan = TimeSpan.FromTicks((long)Math.Ceiling((double)pending.Ticks / watchdogGroup.Ticks) * watchdogGroup.Ticks);
+        var ownErrorOnly = pendingSpan;
+        var ownErrorThenTrue = outer - step - watchdogGroup;
+        var trueOnly = outer - inner - step + pendingSpan;
+        var shortest = new[] { ownErrorOnly, ownErrorThenTrue, trueOnly }.Min();
+        Assert.True(
+            shortest >= ShortestLockThatMayPage,
+            $"a {shortest} lock can page (own error only {ownErrorOnly}, own error then true {ownErrorThenTrue}, true only {trueOnly})");
     }
 
     private static TimeSpan Duration(string text)
@@ -372,6 +407,27 @@ public sealed class NotificationAlertingProvisioningTests
         var severity = TemplateDefinition(templates, "skinora.severity");
         Assert.Contains("\"critical\" }}KRİTİK", severity);
         Assert.Contains("\"warning\" }}UYARI", severity);
+
+        // Doğrulama tur 2 bulgu 5: Grafana's own evaluation alerts carry the
+        // [İZLEME] mark (not a severity) — on Telegram and in the e-mail.
+        const string indent = "\n      ";
+        var line = TemplateDefinition(templates, "skinora.telegram.line");
+        Assert.Contains(
+            "{{ if eq .Labels.alertname \"DatasourceError\" \"DatasourceNoData\" -}}" + indent + "• [İZLEME] {{ .Labels.rulename }}",
+            line);
+        var emailAlert = TemplateDefinition(templates, "skinora.email.alert");
+        Assert.Contains(
+            "{{ if eq .Labels.alertname \"DatasourceError\" \"DatasourceNoData\" -}}" + indent + "{{ template \"skinora.telegram.line\" . }}",
+            emailAlert);
+        // Bulgu 2: a resolved alert prints "Çözüldü" only — Grafana sets a
+        // resolved instance's StartsAt to the resolve moment (measured), so
+        // "Başladı" is printed for a firing alert only.
+        Assert.Contains(
+            "{{ if eq .Status \"resolved\" }}Çözüldü: {{ .EndsAt.UTC.Format \"2006-01-02 15:04\" }} UTC" + indent
+            + "{{ else }}Başladı: {{ .StartsAt.UTC.Format \"2006-01-02 15:04\" }} UTC" + indent + "{{ end -}}",
+            emailAlert);
+        Assert.Single(Regex.Matches(emailAlert, "Başladı"));
+        Assert.Single(Regex.Matches(emailAlert, "Çözüldü"));
         // The English headers of T165 (and Grafana's default e-mail list).
         foreach (var english in new[] { "FIRING", "RESOLVED", "WARNING", "alert(s)" })
         {
@@ -405,8 +461,12 @@ public sealed class NotificationAlertingProvisioningTests
         }
     }
 
+    // Doğrulama tur 2 bulgu 5: case-insensitive — "Ledger Does Not Match The
+    // Chain" passed the case-sensitive pattern. Culture-invariant, so the
+    // Turkish dotted/dotless i does not decide a match.
     private static readonly Regex EnglishWords = new(
-        @"\b(the|is|are|was|were|has|have|will|when|while|which|this|that|and|not|nothing|every|from|into|its|been|could|cannot|does|than|after|before|until|there)\b");
+        @"\b(the|is|are|was|were|has|have|will|when|while|which|this|that|and|not|nothing|every|from|into|its|been|could|cannot|does|than|after|before|until|there)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static TheoryData<string> NonMoneyRuleIds()
     {
