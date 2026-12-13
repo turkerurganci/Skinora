@@ -118,3 +118,4 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-12 09:32 UTC | Türker urgancı | task/T172i-arayuz | `48b34c7f` | [ci-failure] T172i: kirmizi CI 1. Lint (dotnet format + e2e prettier) duzeltme push'u; kok neden bu commit'te giderildi |
 | 2026-12-12 13:56 UTC | Türker urgancı | task/T172i-arayuz | `92fd6138` | [ci-failure] T172i tur 2 S2-1: kirmizi CI 1. Lint (prettier 3 dosya) duzeltme push'u |
 | 2026-12-13 08:13 UTC | Türker urgancı | task/T172j-alarm-tr | `b01872e9` | [ci-failure] T172j tur 2: dal CI 49035288613 kirmizisi yalniz 7 Disputes entegrasyon testi (EF modul kaydi yarisi); duzeltmesi main eb44bb6a bu push'ta merge edildi |
+| 2026-12-13 16:33 UTC | Türker urgancı | task/T172k-tron-bakiye | (commit-msg) | **[bundled-pr]** Sahte pozitif: yerel main ana calisma kopyasinda check-out (cf1b334e), guncellenemiyor; dal origin/main (89f012d1) uzerinden acildi, origin/main..HEAD yalniz T172k. — yabanci TXX: T172j |

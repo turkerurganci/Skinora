@@ -1,4 +1,5 @@
 import TronWeb from 'tronweb';
+import { canonicalAddress } from '../address/canonicalAddress.js';
 import { config } from '../config/index.js';
 import { logger } from '../logger.js';
 import { tronApiErrorsTotal, tronApiRequestDuration } from '../metrics.js';
@@ -84,6 +85,48 @@ export interface TransferLogEntry {
  * shape TronGrid returns in `log[].topics`.
  */
 const TRANSFER_EVENT_TOPIC = 'ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+/** A decimal unsigned integer as TronGrid writes raw amounts. */
+const UNSIGNED_INTEGER = /^\d+$/;
+
+/** One ABI-encoded uint256 return word (64 hex digits, no 0x). */
+const UINT256_WORD = /^[0-9a-fA-F]{64}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * TRX balance (SUN) of an activated account. TronGrid omits `balance` for an
+ * account holding 0 TRX; anything present must be a non-negative integer.
+ */
+function parseTrxBalance(balance: unknown): string {
+  if (balance === undefined) return '0';
+  if (typeof balance === 'number' && Number.isSafeInteger(balance) && balance >= 0) {
+    return balance.toString();
+  }
+  if (typeof balance === 'string' && UNSIGNED_INTEGER.test(balance)) {
+    return balance;
+  }
+  throw new TronGridUnexpectedResponseError(
+    'accounts.get',
+    'balance is not a non-negative integer',
+  );
+}
+
+/**
+ * A base58 Tron address as the 20-byte hex an ABI `address` argument carries
+ * (no `41` prefix, lower-case), or null when it does not parse.
+ */
+function tronAddressToHex(base58Address: string): string | null {
+  try {
+    const hex = TronWeb.address.toHex(base58Address);
+    if (typeof hex !== 'string' || !/^41[0-9a-fA-F]{40}$/.test(hex)) return null;
+    return hex.slice(2).toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 interface RawTransactionLog {
   address?: string;
@@ -291,52 +334,185 @@ export class TronGridClient {
   }
 
   /**
-   * Returns the TRX + TRC-20 balances at a single Tron account, taken from
-   * the TronGrid extended-account endpoint (`GET /v1/accounts/{address}`).
-   * Used by the reconciliation job (T76 — 05 §3.3) to compare on-chain state
-   * against the platform ledger. Raw integer amounts are returned verbatim;
-   * the caller applies the token's <c>decimals</c> to convert to a
-   * human-scale amount. Empty TRX balance is reported as <c>'0'</c>;
-   * missing TRC-20 entries reflect "no balance for that token at this
-   * address" — the caller decides whether that is a finding.
+   * Returns the TRX + TRC-20 balances at a single Tron account. Used by the
+   * reconciliation job (T76 — 05 §3.3), the hot wallet monitor and the admin
+   * wallet overview to compare on-chain state against the platform ledger.
+   * Raw integer amounts are returned verbatim; the caller applies the token's
+   * <c>decimals</c> to convert to a human-scale amount.
+   *
+   * <para>
+   * TRX and the TRC-20 list come from the TronGrid extended-account endpoint
+   * (`GET /v1/accounts/{address}`). An account TRON has never activated (it
+   * never received TRX — every deposit address until it is swept) is answered
+   * with `{"data": [], "success": true}` (Nile probe 2026-12-13, S18 deposit
+   * holding 51.77 USDT): TRX is exactly 0 then, but that answer says NOTHING
+   * about its tokens — a TRC-20 balance lives in the token contract, not in
+   * the account. T172k: before it, `data: []` was read as "every token 0" and
+   * reconciliation reported a phantom mismatch for every unswept deposit.
+   * </para>
+   *
+   * <para>
+   * So every contract in <paramref name="tokenContracts"/> is guaranteed a
+   * value in the result: taken from the account's TRC-20 list when the list
+   * carries it, otherwise read from the contract itself (`balanceOf` through
+   * the read-only `triggerconstantcontract` — {@link getTrc20BalanceOf}).
+   * Absence is never turned into zero. The extra reads cost one TronGrid
+   * request per such token, only for addresses whose list lacks it.
+   * </para>
+   *
+   * <para>
+   * Error is not zero: an HTTP failure, a 429 past the retry budget, or an
+   * answer of an unexpected shape (no `success: true`, no `data` array, a
+   * non-numeric TRX balance, a non-numeric value for a requested token)
+   * throws — the caller sees the failure instead of a silent 0. Malformed
+   * entries for tokens nobody asked for are still ignored.
+   * </para>
    */
-  async getAccountBalances(address: string): Promise<AccountBalances> {
+  async getAccountBalances(
+    address: string,
+    tokenContracts: readonly string[] = [],
+  ): Promise<AccountBalances> {
     const url = `${this.fullNodeUrl}/v1/accounts/${encodeURIComponent(address)}`;
-    const json = await this.getJson<{
-      data?: Array<{
-        balance?: number | string;
-        trc20?: Array<Record<string, string>>;
-      }>;
-    }>(url, 'accounts.get');
+    const json = await this.getJson<unknown>(url, 'accounts.get');
 
-    const data = Array.isArray(json.data) && json.data.length > 0 ? json.data[0] : undefined;
-    if (!data) {
-      // TronGrid returns `data: []` for an address with no on-chain footprint.
-      // Treat this as a zero-balance account so reconciliation can still
-      // produce a comparison (expected may also be zero).
-      return { address, trx: '0', trc20: {} };
+    if (!isRecord(json) || json.success !== true || !Array.isArray(json.data)) {
+      throw new TronGridUnexpectedResponseError(
+        'accounts.get',
+        'no success:true with a data array',
+      );
     }
 
-    const trx =
-      typeof data.balance === 'number'
-        ? Math.trunc(data.balance).toString()
-        : typeof data.balance === 'string' && data.balance.length > 0
-          ? data.balance
-          : '0';
-
+    let trx = '0';
     const trc20: Record<string, string> = {};
-    if (Array.isArray(data.trc20)) {
-      for (const entry of data.trc20) {
-        if (!entry || typeof entry !== 'object') continue;
-        for (const [contractAddress, rawValue] of Object.entries(entry)) {
-          if (typeof rawValue === 'string') {
-            trc20[contractAddress] = rawValue;
+    const requested = new Set(tokenContracts.map((contract) => canonicalAddress(contract)));
+
+    // `data: []` — an account the chain has never activated: TRX is 0 and
+    // there is no TRC-20 list (the tokens are read from their contracts below).
+    const data: unknown = json.data.length > 0 ? json.data[0] : undefined;
+    if (data !== undefined) {
+      if (!isRecord(data)) {
+        throw new TronGridUnexpectedResponseError('accounts.get', 'data[0] is not an object');
+      }
+      trx = parseTrxBalance(data.balance);
+
+      if (Array.isArray(data.trc20)) {
+        for (const entry of data.trc20) {
+          if (!isRecord(entry)) continue;
+          for (const [contractAddress, rawValue] of Object.entries(entry)) {
+            if (typeof rawValue === 'string' && UNSIGNED_INTEGER.test(rawValue)) {
+              trc20[contractAddress] = rawValue;
+            } else if (requested.has(canonicalAddress(contractAddress))) {
+              // A token the caller reconciles came back unreadable: failing is
+              // the only answer that is not a guess.
+              throw new TronGridUnexpectedResponseError(
+                'accounts.get',
+                `trc20 value for ${contractAddress} is not an unsigned integer string`,
+              );
+            }
           }
         }
       }
     }
 
+    const listed = new Set(Object.keys(trc20).map((contract) => canonicalAddress(contract)));
+    const missing = [...new Set(tokenContracts)].filter(
+      (contract) => !listed.has(canonicalAddress(contract)),
+    );
+    // At most the platform's allow-list (USDT + USDC): parallel keeps an
+    // unactivated address at two round trips instead of 1 + tokens.
+    const read = await Promise.all(
+      missing.map((contract) => this.getTrc20BalanceOf(contract, address)),
+    );
+    missing.forEach((contract, index) => {
+      trc20[contract] = read[index];
+    });
+
     return { address, trx, trc20 };
+  }
+
+  /**
+   * T172k — the TRC-20 balance of <paramref name="ownerAddress"/> as the token
+   * contract itself reports it: `balanceOf(address)` run through the full
+   * node's read-only `POST /wallet/triggerconstantcontract`. Nothing is signed
+   * or broadcast; the node executes the view call against current state.
+   *
+   * <para>
+   * Works for an account TRON has never activated: with the queried address as
+   * `owner_address` Nile answered `result.result: true` and
+   * `constant_result[0]` = 51770000 for the S18 deposit (2026-12-13) — the same
+   * value Tronscan shows. Without `owner_address` the node refuses
+   * (`OTHER_ERROR … owner_address isn't set.`).
+   * </para>
+   *
+   * <para>
+   * Only a node that ran the call AND returned one 32-byte word is an answer.
+   * A refusal (no `result.result: true` — e.g. `CONTRACT_VALIDATE_ERROR` for an
+   * address that is not a contract, measured on Nile), a revert
+   * (`result.message` or a non-SUCCESS `transaction.ret`) or a malformed word
+   * throws {@link TronGridUnexpectedResponseError}; an HTTP failure or a 429
+   * past the retry budget throws as every other call does.
+   * </para>
+   */
+  async getTrc20BalanceOf(contractAddress: string, ownerAddress: string): Promise<string> {
+    const endpointLabel = 'wallet.triggerconstantcontract.balanceof';
+    const ownerHex = tronAddressToHex(ownerAddress);
+    if (!ownerHex) {
+      throw new TronGridUnexpectedResponseError(
+        endpointLabel,
+        `unparseable address ${ownerAddress}`,
+      );
+    }
+    const json = await this.postJson<unknown>(
+      `${this.fullNodeUrl}/wallet/triggerconstantcontract`,
+      {
+        owner_address: ownerAddress,
+        contract_address: contractAddress,
+        function_selector: 'balanceOf(address)',
+        parameter: ownerHex.padStart(64, '0'),
+        visible: true,
+      },
+      endpointLabel,
+    );
+
+    if (!isRecord(json) || !isRecord(json.result) || json.result.result !== true) {
+      const message =
+        isRecord(json) && isRecord(json.result) && typeof json.result.message === 'string'
+          ? json.result.message
+          : 'call not executed';
+      throw new TronGridUnexpectedResponseError(endpointLabel, `node refused: ${message}`);
+    }
+    if (typeof json.result.message === 'string' && json.result.message.length > 0) {
+      throw new TronGridUnexpectedResponseError(
+        endpointLabel,
+        `call failed: ${json.result.message}`,
+      );
+    }
+    const transaction = isRecord(json.transaction) ? json.transaction : undefined;
+    const failedRet = Array.isArray(transaction?.ret)
+      ? transaction.ret.find(
+          (entry) =>
+            isRecord(entry) &&
+            typeof entry.ret === 'string' &&
+            entry.ret !== '' &&
+            entry.ret !== 'SUCCESS',
+        )
+      : undefined;
+    if (failedRet !== undefined) {
+      throw new TronGridUnexpectedResponseError(endpointLabel, 'call reverted');
+    }
+    const word = Array.isArray(json.constant_result) ? json.constant_result[0] : undefined;
+    if (
+      !Array.isArray(json.constant_result) ||
+      json.constant_result.length !== 1 ||
+      typeof word !== 'string' ||
+      !UINT256_WORD.test(word)
+    ) {
+      throw new TronGridUnexpectedResponseError(
+        endpointLabel,
+        'constant_result is not one 32-byte word',
+      );
+    }
+    return BigInt(`0x${word}`).toString();
   }
 
   /**
@@ -561,6 +737,23 @@ export class TronGridHttpError extends Error {
   ) {
     super(`TronGrid HTTP ${status} ${statusText}`);
     this.name = 'TronGridHttpError';
+  }
+}
+
+/**
+ * T172k — TronGrid answered 200 but not with the shape the call needs (a
+ * balance read without `success: true` and a `data` array, a non-numeric
+ * amount, a `balanceOf` call the node refused or reverted). Thrown instead of
+ * reading the answer as zero: a balance nobody could read is a failure the
+ * caller must see, not an empty account.
+ */
+export class TronGridUnexpectedResponseError extends Error {
+  constructor(
+    public readonly endpoint: string,
+    detail: string,
+  ) {
+    super(`TronGrid ${endpoint} unexpected response: ${detail}`);
+    this.name = 'TronGridUnexpectedResponseError';
   }
 }
 
