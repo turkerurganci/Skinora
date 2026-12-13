@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-13 — T172i ✓ ve T172j ✓ Tamamlandı: kriter (7) deneme yayınına kurulum yapıldı (`e40258a6`, E2E run 49124097259 12/12 success; sahip onayıyla; backend yeniden oluşunca nginx `restart` gerekti — DEPLOY_RUNBOOK §K.10; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-13 — T172j ◐ doğrulama tur 4 PASS ((1)–(6) ✓; alarmlar Türkçe; KeepLast; iki izleme kuralı uyarı yolunda — bazı kurallar düşerse sayaç kuralı, bütün kurallar düşerse ya da Grafana kazınamazsa `grafana-alerting-unavailable`, yalnız ~6 dk kesintisiz hatada; WAL; tur 4 S4'ler kapatıldı; kalan (7) deneme yayınına kurulum, sahip onayıyla; PR #399; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-12 — T172j ⏳ yapım bitti, PR #399 (alarmlar Türkçe; değerlendirme hatası KeepLast ile durum değiştirmez, para alarmı sayılmaz; izleme kuralı uyarı yolunda — yalnız ~6 dk kesintisiz hatada, kısa kilit sessiz (doğrulama tur 2); Grafana SQLite WAL; ⚠ PARA); doğrulama bekliyor.
