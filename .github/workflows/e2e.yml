@@ -5,9 +5,15 @@ name: E2E
 # GitHub Free get 2,000 Actions minutes a month. Measured over 16 CI runs
 # between 2026-11-12 and 2026-12-12, the twelve E2E legs were 84% of CI
 # job-minutes (1,482 of 1,770; ~135 minutes per full matrix, which ran on 11
-# of the 16 PR runs). They no longer run on every PR:
-#   - weekly on main (Monday 03:00 UTC), the whole matrix;
-#   - on demand for any branch: `gh workflow run e2e.yml --ref <branch>`.
+# of the 16 PR runs). They no longer run on every PR, and since 2026-12-13
+# (owner decision) not on a timer either; a weekly run spent ~135 minutes
+# even in weeks when nothing they test had changed. They run only on demand:
+#   - after a merge to main the owner is asked, when code these suites
+#     exercise changed since the last fully green run
+#     (`node scripts/e2e-due.mjs` decides; Docs/CI_CD_SETUP.md §1);
+#   - before a trial deploy the owner is always asked when such code changed
+#     (`node scripts/e2e-due.mjs --deploy`; Docs/DEPLOY_RUNBOOK.md §K.10);
+#   - any branch, any time: `gh workflow run e2e.yml --ref <branch>`.
 #     Run it before merge when a PR changes money, settlement or the E2E
 #     harness itself.
 # Still advisory, as before: every leg is continue-on-error and nothing here
@@ -15,8 +21,6 @@ name: E2E
 # leg results, not the run badge.
 
 on:
-  schedule:
-    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 # Keep in step with ci.yml's env block.
@@ -148,7 +152,7 @@ jobs:
 
       - name: Wait for database health
         run: |
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             h=$(docker inspect --format '{{.State.Health.Status}}' skinora-e2e-db 2>/dev/null || echo starting)
             echo "db health: $h"
             [ "$h" = "healthy" ] && exit 0

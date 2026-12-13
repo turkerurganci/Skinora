@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — Deneme yayını kiralık sunucuya (§K.10); T172j: §P.4 Türkçe alarmlar, KeepLast + iki izleme kuralı, WAL. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — §K.10: sunucuya kurulumdan önce E2E sorusu; Deneme yayını kiralık sunucuya (§K.10); T172j: §P.4 Türkçe alarmlar, KeepLast + iki izleme kuralı, WAL. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1362,6 +1362,8 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 | Sistem | `unattended-upgrades` açık, 4 GB swap, Docker Engine + Compose Docker'ın resmi apt deposundan (29.10 / v5.8.1), log sınırı `/etc/docker/daemon.json` (json-file, 10m × 5) |
 | Klasör ve kod | `/opt/skinora` (root, 700). Sunucuda GitHub kimliği yok (repo private): yönetici PC'sinde `git bundle create x.bundle refs/remotes/origin/main` → `scp` → sunucuda `git -C /opt/skinora fetch /root/x.bundle refs/remotes/origin/main:refs/remotes/origin/main && git -C /opt/skinora checkout -B main origin/main` |
 | İzinler | Repo dosyaları 644/755 · `secrets/trial/` 700, içindeki dosyalar 444 (konteyner kullanıcıları okur; host'ta root dışında kullanıcı yok) · `.env.trial` 600 · `backups/trial/db` 10001:10001, 700 (§N.3) |
+
+**Kurulumdan önce E2E sorusu (proje sahibi kararı, 2026-12-13):** sunucuya yeni kod kurulmadan önce yönetici PC'sinde, kurulacak commit'le `node scripts/e2e-due.mjs --deploy --target <commit>` koşulur. `GEREKLİ` (çıkış 3) ya da belirlenemedi (çıkış 1) derse proje sahibine "E2E çalıştırılsın mı?" diye sorulur. Evet → `gh workflow run e2e.yml --ref main`; koşu bitince bacak sonuçları sahibine bildirilir, kurulum ondan sonra yapılır. Hayır → kurulur. E2E zamanlayıcıyla koşmadığı için (CI_CD_SETUP §1) kurulan kodun E2E'den geçip geçmediğini yalnız bu soru gösterir.
 
 **Ölçülen tuzak — `umask 077` ile checkout (2026-12-13):** dosyalar 600 oldu, root olmayan konteyner kullanıcıları bind-mount edilen dosyaları okuyamadı: `skinora-db` `Restarting (126)`, logda `/opt/skinora/mssql-entrypoint.sh: Permission denied`. Düzeltme: `secrets`, `backups`, `.env.trial` ve `.git` dışındaki her şeye `chmod -R u+rwX,go+rX`; ardından yığın açıldı.
 
