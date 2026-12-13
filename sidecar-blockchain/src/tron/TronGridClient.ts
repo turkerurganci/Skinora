@@ -108,10 +108,7 @@ function parseTrxBalance(balance: unknown): string {
   if (typeof balance === 'string' && UNSIGNED_INTEGER.test(balance)) {
     return balance;
   }
-  throw new TronGridUnexpectedResponseError(
-    'accounts.get',
-    'balance is not a non-negative integer',
-  );
+  throw unexpectedResponse('accounts.get', 'balance is not a non-negative integer');
 }
 
 /**
@@ -376,10 +373,7 @@ export class TronGridClient {
     const json = await this.getJson<unknown>(url, 'accounts.get');
 
     if (!isRecord(json) || json.success !== true || !Array.isArray(json.data)) {
-      throw new TronGridUnexpectedResponseError(
-        'accounts.get',
-        'no success:true with a data array',
-      );
+      throw unexpectedResponse('accounts.get', 'no success:true with a data array');
     }
 
     let trx = '0';
@@ -391,7 +385,7 @@ export class TronGridClient {
     const data: unknown = json.data.length > 0 ? json.data[0] : undefined;
     if (data !== undefined) {
       if (!isRecord(data)) {
-        throw new TronGridUnexpectedResponseError('accounts.get', 'data[0] is not an object');
+        throw unexpectedResponse('accounts.get', 'data[0] is not an object');
       }
       trx = parseTrxBalance(data.balance);
 
@@ -404,7 +398,7 @@ export class TronGridClient {
             } else if (requested.has(canonicalAddress(contractAddress))) {
               // A token the caller reconciles came back unreadable: failing is
               // the only answer that is not a guess.
-              throw new TronGridUnexpectedResponseError(
+              throw unexpectedResponse(
                 'accounts.get',
                 `trc20 value for ${contractAddress} is not an unsigned integer string`,
               );
@@ -457,10 +451,7 @@ export class TronGridClient {
     const endpointLabel = 'wallet.triggerconstantcontract.balanceof';
     const ownerHex = tronAddressToHex(ownerAddress);
     if (!ownerHex) {
-      throw new TronGridUnexpectedResponseError(
-        endpointLabel,
-        `unparseable address ${ownerAddress}`,
-      );
+      throw unexpectedResponse(endpointLabel, `unparseable address ${ownerAddress}`);
     }
     const json = await this.postJson<unknown>(
       `${this.fullNodeUrl}/wallet/triggerconstantcontract`,
@@ -479,13 +470,10 @@ export class TronGridClient {
         isRecord(json) && isRecord(json.result) && typeof json.result.message === 'string'
           ? json.result.message
           : 'call not executed';
-      throw new TronGridUnexpectedResponseError(endpointLabel, `node refused: ${message}`);
+      throw unexpectedResponse(endpointLabel, `node refused: ${message}`);
     }
     if (typeof json.result.message === 'string' && json.result.message.length > 0) {
-      throw new TronGridUnexpectedResponseError(
-        endpointLabel,
-        `call failed: ${json.result.message}`,
-      );
+      throw unexpectedResponse(endpointLabel, `call failed: ${json.result.message}`);
     }
     const transaction = isRecord(json.transaction) ? json.transaction : undefined;
     const failedRet = Array.isArray(transaction?.ret)
@@ -498,7 +486,7 @@ export class TronGridClient {
         )
       : undefined;
     if (failedRet !== undefined) {
-      throw new TronGridUnexpectedResponseError(endpointLabel, 'call reverted');
+      throw unexpectedResponse(endpointLabel, 'call reverted');
     }
     const word = Array.isArray(json.constant_result) ? json.constant_result[0] : undefined;
     if (
@@ -507,10 +495,7 @@ export class TronGridClient {
       typeof word !== 'string' ||
       !UINT256_WORD.test(word)
     ) {
-      throw new TronGridUnexpectedResponseError(
-        endpointLabel,
-        'constant_result is not one 32-byte word',
-      );
+      throw unexpectedResponse(endpointLabel, 'constant_result is not one 32-byte word');
     }
     return BigInt(`0x${word}`).toString();
   }
@@ -755,6 +740,19 @@ export class TronGridUnexpectedResponseError extends Error {
     super(`TronGrid ${endpoint} unexpected response: ${detail}`);
     this.name = 'TronGridUnexpectedResponseError';
   }
+}
+
+/**
+ * T172k doğrulama B4 — every {@link TronGridUnexpectedResponseError} is thrown
+ * through here so it lands in `skinora_blockchain_tron_api_errors_total`
+ * (`error_type="unexpected_response"`) and `tron-api-errors-high` sees it: the
+ * answer was HTTP 200, so neither `http_<code>` nor the duration metric's
+ * error status counted it. Not counted twice: an HTTP failure throws
+ * {@link TronGridHttpError} from `fetchResilient`, never this error.
+ */
+function unexpectedResponse(endpoint: string, detail: string): TronGridUnexpectedResponseError {
+  tronApiErrorsTotal.inc({ endpoint, error_type: 'unexpected_response' });
+  return new TronGridUnexpectedResponseError(endpoint, detail);
 }
 
 /**

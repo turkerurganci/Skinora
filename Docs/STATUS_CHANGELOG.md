@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-13 — T172k ⏳ yapım bitti, PR [#406](https://github.com/turkerurganci/Skinora/pull/406) (aktive olmamış TRON adresinde token bakiyesi kontrattan okunur, hata sıfır sayılmaz; Nile gerçek uç 51770000 USDT; ⚠ PARA); doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-13 — T172k ◐ yeni görev (TRON bakiyesi aktive olmamış adreste 0 okunuyor → yanlış mutabakat uyuşmazlığı; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-13 — T172i ✓ ve T172j ✓ Tamamlandı: kriter (7) deneme yayınına kurulum yapıldı (`e40258a6`, E2E run 49124097259 12/12 success; sahip onayıyla; backend yeniden oluşunca nginx `restart` gerekti — DEPLOY_RUNBOOK §K.10; ⚠ PARA).

@@ -81,7 +81,10 @@ public sealed record BlockchainNetworkPolicy(
         ReportsFeeInWei: false)
     {
         // T172k — chunked like Ethereum; the arithmetic is on the property and
-        // in TronBalanceSnapshotBudgetTests.
+        // in TronBalanceSnapshotBudgetTests. The 21-s worst case leaves out
+        // 429 back-off (per call 0.25 + 0.5 + 1 s): under sustained 429 a chunk
+        // runs past its budget, the round fails (fail closed) and
+        // tron-quota-rejections fires.
         BalanceSnapshotChunkSize = 10,
     };
 

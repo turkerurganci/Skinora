@@ -1,6 +1,6 @@
 # T172k — TRON bakiyesi aktive olmamış adreste doğru okunur (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ yapım bitti, doğrulama bekliyor — (1)–(6) tamam; (7) deneme yayınına kurulum yöneticide, sahip onayıyla | **Tarih:** 2026-12-13
+**Faz:** F9 | **Durum:** ◐ doğrulama tur 1 PASS (yalnız S4, kapatıldı) — (1)–(6) ✓; (7) deneme yayınına kurulum bekliyor (yönetici, sahip onayıyla) | **Tarih:** 2026-12-13
 
 ## Hata
 
@@ -84,6 +84,22 @@ Backend parça boyu bozması koşulmadı (yeniden derleme gerekirdi): `TronBalan
 ## Altyapı Değişiklikleri
 
 Yok (yeni paket, compose, secret, migration, alarm kuralı yok). Yeni metrik etiketi: `skinora_blockchain_tron_api_*{endpoint="wallet.triggerconstantcontract.balanceof"}` (mevcut metrikler; `tron-quota-projection` tüm uçları toplar, kural değişmedi).
+
+## Doğrulama turları
+
+### Tur 1 — ✓ PASS (`92575b59`, yalnız 5 S4) → kapanış: bu turun tek kapanış commit'i (PR #406, "T172k: doğrulama tur 1 S4 kapanışı")
+
+Bakiye okuma mantığı (hangi token nasıl okunur, hata → 502, 10 adreslik parça) ve alarm kuralları değişmedi; yalnız hata sayacı, yorum, belge ve test.
+
+| # | Seviye | Bulgu | Kapanış |
+|---|---|---|---|
+| B1 | S4 | 05 §3.3 maliyet "binde birinden azı" rapordaki ölçüyle çelişiyor (~%0,3) | 05 §3.3 ve DOC_CHANGELOG v3.48 girdisi: "binde ~3'ünün altında (en kötü ≈ 300 istek/gün)" |
+| B2 | S4 | `Docs/plan/11_F9.md` CRLF → LF çevrilmiş, diff 1293 satır | Dosya main'deki CRLF hâline döndü, T172k değişikliği CRLF ile yeniden uygulandı (blob `--no-filters` ile); `git diff --stat origin/main` 40 ekleme, 1 silme |
+| B3 | S4 | TRON'da USDC okuması sürekli düşerse sıcak cüzdan turu iptal, USDT eşiği de susar | Davranış kalır (yanlış 0'dan iyi). DEPLOY_RUNBOOK §J.2 `reconciliation-network-failed` satırına TRON notu: yanlış/erişilemez token kontratı (`TRON_USDC_CONTRACT` dahil) bütün bakiye okumasını düşürür, USDT eşik alarmı o sürede değerlendirilmez, `hot-wallet-monitor-stale` 2 saatte çalar |
+| B4 | S4 | `TronGridUnexpectedResponseError` hata sayacına girmiyor (HTTP 200) | Dokuz atılma yeri `unexpectedResponse()` yardımcısından geçer: `tronApiErrorsTotal.inc({ endpoint, error_type: 'unexpected_response' })`. HTTP hatası `fetchResilient`'te `TronGridHttpError` olarak atılır, bu yoldan geçmez → iki kez sayılmaz. `tron-api-errors-high` bütün `error_type`'ları topladığı için kural değişmedi; DEPLOY_RUNBOOK §P.7 listesine eklendi. Test: hesap ve `balanceOf` için beklenmedik her cevapta sayaç +1; 400'de `http_400` +1, `unexpected_response` değişmez. Bozma: `inc` satırı silinince 23 test kırmızı, geri alındı |
+| B5 | S4 | 21 sn en kötü durum 429 beklemelerini içermiyor | `BlockchainNetworkPolicy.Tron` yorumu ve `TronBalanceSnapshotBudgetTests` açıklaması: 429 beklemeleri (çağrı başına 0,25 + 0,5 + 1 sn) hesapta yok; sürekli 429'da parça zaman aşımına düşer, tur düşer, `tron-quota-rejections` çalar |
+
+Testler: sidecar `npm test` 877/877 (43 dosya; `TronGridClient.test.ts` 68), `npm run lint` ve `tsc --noEmit` temiz; `TronBalanceSnapshotBudgetTests` 1/1 (LocalDB, `--no-build`); `dotnet format Skinora.sln --verify-no-changes --severity error` temiz.
 
 ## Mini güvenlik kontrolü
 

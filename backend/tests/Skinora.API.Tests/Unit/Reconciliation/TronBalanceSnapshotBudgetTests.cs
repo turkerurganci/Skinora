@@ -20,6 +20,9 @@ namespace Skinora.API.Tests.Unit.Reconciliation;
 /// rounds up to 1 s. Before T172k TRON was one request for the whole round
 /// (up to 98 deposits + hot + cold): already ≈ 80 s at one round trip per
 /// address, past the budget — the chunk fixes that too.
+/// The 21 s worst case leaves out 429 back-off (per call 0.25 + 0.5 + 1 s):
+/// under sustained 429 a chunk runs past its budget, the chunk times out, the
+/// round fails (fail closed) and <c>tron-quota-rejections</c> fires.
 /// </remarks>
 [Trait("Category", "Unit")]
 public sealed class TronBalanceSnapshotBudgetTests

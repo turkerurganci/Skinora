@@ -494,6 +494,17 @@ function balanceOfAnswer(value: bigint): { status: number; body: unknown } {
 
 const UNACTIVATED = { status: 200, body: { data: [], success: true, meta: { page_size: 1 } } };
 
+const BALANCE_OF_ENDPOINT = 'wallet.triggerconstantcontract.balanceof';
+
+/** Current value of skinora_blockchain_tron_api_errors_total{endpoint,error_type} (0 when unset). */
+async function apiErrorCount(endpoint: string, errorType: string): Promise<number> {
+  return (
+    (await tronApiErrorsTotal.get()).values.find(
+      (v) => v.labels.endpoint === endpoint && v.labels.error_type === errorType,
+    )?.value ?? 0
+  );
+}
+
 describe('TronGridClient.getAccountBalances() — T76 reconciliation', () => {
   it('returns trx balance and trc20 contract→raw map from /v1/accounts/{addr}', async () => {
     const { mock, calls } = buildFetchMock([
@@ -726,10 +737,13 @@ describe('TronGridClient.getAccountBalances() — T172k unactivated address and 
       balanceOf: { [NILE_USDT]: balanceOfAnswer(51_770_000n) },
     });
     const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const before = await apiErrorCount('accounts.get', 'unexpected_response');
     await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
       TronGridUnexpectedResponseError,
     );
     expect(calls).toHaveLength(1); // no fallback read guesses past a bad answer
+    // B4 — counted once, so tron-api-errors-high sees an HTTP 200 that was not an answer.
+    expect(await apiErrorCount('accounts.get', 'unexpected_response')).toBe(before + 1);
   });
 
   it.each([
@@ -778,11 +792,29 @@ describe('TronGridClient.getAccountBalances() — T172k unactivated address and 
         balanceOf: { [NILE_USDT]: { status: 200, body } },
       });
       const client = new TronGridClient('https://full', 'https://solid', '', mock);
+      const before = await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response');
       await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
         TronGridUnexpectedResponseError,
       );
+      // B4 — a refused/reverted balanceOf is HTTP 200: only this counter shows it.
+      expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response')).toBe(before + 1);
     },
   );
+
+  it('B4 — an HTTP failure on balanceOf is counted once as http_<code>, not also as unexpected_response', async () => {
+    const { mock } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: { status: 400, body: {} } },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const http400Before = await apiErrorCount(BALANCE_OF_ENDPOINT, 'http_400');
+    const unexpectedBefore = await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response');
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridHttpError,
+    );
+    expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'http_400')).toBe(http400Before + 1);
+    expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response')).toBe(unexpectedBefore);
+  });
 
   it('an unparseable owner address never reaches the node', async () => {
     const { mock, calls } = buildBalanceFetchMock({
