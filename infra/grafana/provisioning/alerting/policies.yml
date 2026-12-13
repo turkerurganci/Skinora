@@ -14,10 +14,10 @@
 # SQLite was locked, nine rules fired, resolved a minute later). Every rule
 # now keeps its last state on an evaluation error (rules.yml execErrState:
 # KeepLast), so DatasourceError should not be produced at all; a lasting
-# evaluation failure is announced by the grafana-rule-evaluation-failing rule
-# (warning). Only Grafana's two generated alert names match here — a real
-# rule never has one (NotificationAlertingProvisioningTests), so a real money
-# alarm can never take this route.
+# evaluation failure is announced by the watchdog rules (warning; rules.yml
+# "Skinora Alerting Watchdog"). Only Grafana's two generated alert names
+# match here — a real rule never has one (NotificationAlertingProvisioningTests),
+# so a real money alarm can never take this route.
 apiVersion: 1
 
 policies:

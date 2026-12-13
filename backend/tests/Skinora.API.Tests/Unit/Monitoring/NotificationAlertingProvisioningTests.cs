@@ -98,12 +98,20 @@ public sealed class NotificationAlertingProvisioningTests
         "db-monitor-probe-failing",
         "steam-platform-session-down",
         "steam-platform-token-expiring",
-        // T172j — the watchdog of the other rules' evaluation (warning channel)
+        // T172j — the watchdogs of the other rules' evaluation (warning channel)
         WatchdogRule,
+        UnavailableWatchdogRule,
     ];
 
-    /// <summary>T172j — the one rule that fires on its own evaluation error.</summary>
+    /// <summary>T172j — the watchdog of some rules failing (Grafana's failure counter).</summary>
     public const string WatchdogRule = "grafana-rule-evaluation-failing";
+
+    /// <summary>
+    /// T172j doğrulama tur 3 — the watchdog of every rule failing (Prometheus down,
+    /// Grafana's SQLite locked) or Grafana not scraped: the one rule that fires
+    /// on its own evaluation error.
+    /// </summary>
+    public const string UnavailableWatchdogRule = "grafana-alerting-unavailable";
 
     [Fact]
     public void EveryRule_IsClassified_AsMoneyOrNotMoney()
@@ -213,14 +221,18 @@ public sealed class NotificationAlertingProvisioningTests
 
     [Theory]
     [MemberData(nameof(AllRuleIds))]
-    public void EveryRule_KeepsItsLastStateOnAnEvaluationError_ExceptTheWatchdog(string uid)
+    public void EveryRule_KeepsItsLastStateOnAnEvaluationError_ExceptTheUnavailableWatchdog(string uid)
     {
         // T172j — execErrState was unset (Grafana's default: Alerting). A one-
         // minute lock of Grafana's SQLite fired nine money rules and resolved
         // them a minute later. KeepLast keeps the state (measured on 11.3.0:
         // "Alerting (Error, KeepLast)" / "Normal (Error, KeepLast)", no alert).
+        // Doğrulama tur 3 bulgu 1a: the counter watchdog keeps its last state
+        // too — firing on its own error, its Pending ran on into the true
+        // evaluations its windows give after a lock, and a 3m20s lock of every
+        // rule paged.
         var block = RuleBlock(uid);
-        var expected = uid == WatchdogRule ? "Alerting" : "KeepLast";
+        var expected = uid == UnavailableWatchdogRule ? "Alerting" : "KeepLast";
         Assert.Matches($@"\n {{8}}for: \S+\n {{8}}execErrState: {expected}\n", block);
         // noDataState stays Grafana's default (the rules end in `or vector(…)`).
         Assert.DoesNotContain("noDataState", block);
@@ -231,12 +243,10 @@ public sealed class NotificationAlertingProvisioningTests
     {
         var block = RuleBlock(WatchdogRule);
         // The windows and `for` are checked against the group intervals and
-        // the owner's numbers in Watchdog_Windows_SeeALastingFailure_AndNoLockUnderThreeMinutesPages.
-        // Term 1: a failure in every half minute of the outer window. Term 2
-        // (doğrulama tur 2 bulgu 6): Grafana not scraped — `up` 0 or no
-        // series — reads 1, not the counter's silent 0.
+        // the owner's numbers in Watchdogs_PageOnlyOnAboutSixMinutesOfFailure_WithinTheirLongestDelay.
+        // A failure in every half minute of the outer window.
         Assert.Matches(
-            @"\n {14}expr: min_over_time\(\(\(\(sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\) > bool 0\) \+ \(\(max\(up\{job=""skinora-grafana""\}\) or vector\(0\)\) < bool 1\)\)\[[0-9smh]+:[0-9smh]+\]\)\n",
+            @"\n {14}expr: min_over_time\(\(\(sum\(increase\(grafana_alerting_rule_evaluation_failures_total\{job=""skinora-grafana""\}\[[0-9smh]+\]\)\) or vector\(0\)\) > bool 0\)\[[0-9smh]+:[0-9smh]+\]\)\n",
             block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
         Assert.Contains("severity: warning", block);
@@ -250,32 +260,56 @@ public sealed class NotificationAlertingProvisioningTests
             prometheus);
     }
 
+    [Fact]
+    public void UnavailableWatchdog_ReadsGrafanasScrape_WithNoWindow_OnTheWarningChannel()
+    {
+        var block = RuleBlock(UnavailableWatchdogRule);
+        // Doğrulama tur 2 bulgu 6: Grafana not scraped — `up` 0 or no series —
+        // reads 1 (the counter would read a silent 0). No range and no
+        // subquery (tur 3 bulgu 1a): after a lock the rule is Normal at its
+        // next evaluation, so only its own error of `for` pages.
+        Assert.Matches(
+            @"\n {14}expr: \(max\(up\{job=""skinora-grafana""\}\) or vector\(0\)\) < bool 1\n",
+            block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Contains("severity: warning", block);
+        Assert.DoesNotContain("category: money", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(UnavailableWatchdogRule)));
+    }
+
     /// <summary>Grafana 11.3's [unified_alerting] evaluation_timeout (default; docker-compose does not set it).</summary>
     private static readonly TimeSpan GrafanaEvaluationTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>Owner, 2026-12-13 (doğrulama tur 2 bulgu 1): a lock shorter than about 3 minutes sends nothing.</summary>
-    private static readonly TimeSpan ShortestLockThatMayPage = TimeSpan.FromMinutes(3);
-
-    /// <summary>Owner, 2026-12-13: warn only when the failures go on for about 6 minutes without a break.</summary>
+    /// <summary>Owner, 2026-12-13 (doğrulama tur 2 and tur 3 bulgu 1a): warn only when the failures go on for about 6 minutes without a break.</summary>
     private static readonly TimeSpan OwnersUnbrokenFailure = TimeSpan.FromMinutes(6);
 
+    /// <summary>
+    /// The counter watchdog's half-minute grid: the shortest failure that can
+    /// page at the luckiest alignment is the owner's 6 minutes less one step
+    /// (5m30s; tur 3 measured: 6 minutes did not page, it takes about 6.5–7.5).
+    /// </summary>
+    private static readonly TimeSpan LargestOuterStep = TimeSpan.FromSeconds(30);
+
+    /// <summary>Owner, 2026-12-13: a lasting failure of a few rules may be heard after up to about 10 minutes (documented 9–11).</summary>
+    private static readonly TimeSpan LongestDelayOfALastingFailure = TimeSpan.FromMinutes(11);
+
+    /// <summary>Owner, 2026-12-13 (tur 3 bulgu 1a): Prometheus down is heard after about 6.5 minutes instead of 3.5.</summary>
+    private static readonly TimeSpan LongestDelayWhenEveryRuleFails = TimeSpan.FromSeconds(450);
+
     [Fact]
-    public void Watchdog_Windows_SeeALastingFailure_AndNoLockUnderThreeMinutesPages()
+    public void Watchdogs_PageOnlyOnAboutSixMinutesOfFailure_WithinTheirLongestDelay()
     {
         // T172j doğrulama tur 1 S3 (⚠ PARA): a [2m] window missed a lasting
         // failure of the 2-minute group (the watchdog read 0 for 9 minutes and
         // sent "ÇÖZÜLDÜ" meanwhile). Tur 2 bulgu 1: increase(…[5m]) + for 5m
-        // in the 2-minute group paged on an 80 s and a 110 s lock. Measured on
-        // 11.3.0, T172j_REPORT "Doğrulama turları".
+        // in the 2-minute group paged on an 80 s and a 110 s lock. Tur 3 bulgu
+        // 1a: a 3m20s lock of every rule paged (own error + `for` 3m); bulgu
+        // 4: nothing bounded the delay. Measured on 11.3.0, T172j_REPORT
+        // "Doğrulama turları".
         var rules = Read("rules.yml");
         var slowestGroup = Regex.Matches(rules, @"\n {4}interval: ([0-9smh]+)\n")
             .Select(m => Duration(m.Groups[1].Value))
             .Max();
-        var block = RuleBlock(WatchdogRule);
-        var watchdogGroup = Duration(Regex.Matches(
-                rules[..rules.IndexOf($"- uid: {WatchdogRule}\n", StringComparison.Ordinal)],
-                @"\n {4}interval: ([0-9smh]+)\n")
-            .Last().Groups[1].Value);
 
         var prometheus = ReadRepo("infra", "prometheus", "prometheus.yml");
         var job = Regex.Match(prometheus, @"\n  - job_name: 'skinora-grafana'\n((?: {4}[^\n]*\n)+)").Groups[1].Value;
@@ -285,13 +319,19 @@ public sealed class NotificationAlertingProvisioningTests
             ? jobInterval.Groups[1].Value
             : Regex.Match(prometheus, @"\nglobal:\n(?: {2}[^\n]*\n)*? {2}scrape_interval: ([0-9smh]+)\n").Groups[1].Value);
 
+        // Both watchdogs are routed through the root policy (warning channel).
+        var groupWait = Duration(Regex.Match(Read("policies.yml"), @"\n {4}group_wait: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(slowestGroup > TimeSpan.Zero && scrape > TimeSpan.Zero && groupWait > TimeSpan.Zero);
+
+        // --- grafana-rule-evaluation-failing: the counter (KeepLast) ---
+        var block = RuleBlock(WatchdogRule);
+        var group = GroupIntervalOf(rules, WatchdogRule);
         var inner = Duration(Regex.Match(block, @"grafana_alerting_rule_evaluation_failures_total\{[^}]*\}\[([0-9smh]+)\]").Groups[1].Value);
         var outerMatch = Regex.Match(block, @"\)\[([0-9smh]+):([0-9smh]+)\]\)\n");
         var outer = Duration(outerMatch.Groups[1].Value);
         var step = Duration(outerMatch.Groups[2].Value);
-        var pending = Duration(Regex.Match(block, @"\n {8}for: ([0-9smh]+)\n").Groups[1].Value);
-        Assert.True(slowestGroup > TimeSpan.Zero && watchdogGroup > TimeSpan.Zero && scrape > TimeSpan.Zero);
-        Assert.True(inner > TimeSpan.Zero && outer > TimeSpan.Zero && step > TimeSpan.Zero && pending > TimeSpan.Zero);
+        var pendingSpan = PendingSpan(block, group);
+        Assert.True(inner > TimeSpan.Zero && outer > TimeSpan.Zero && step > TimeSpan.Zero);
 
         // (1) A lasting failure is above 0 at every step of the inner window:
         // a failing rule of the slowest group adds a failure at most one group
@@ -301,22 +341,60 @@ public sealed class NotificationAlertingProvisioningTests
             inner >= slowestGroup + GrafanaEvaluationTimeout + scrape,
             $"inner window {inner} < slowest group {slowestGroup} + evaluation timeout {GrafanaEvaluationTimeout} + scrape {scrape}");
 
-        // (2) The outer window asks for the owner's unbroken ~6 minutes.
-        Assert.True(outer >= OwnersUnbrokenFailure, $"outer window {outer} < {OwnersUnbrokenFailure}");
+        // (2) The outer window is sampled at least every half minute.
+        Assert.True(step <= LargestOuterStep, $"outer step {step} > {LargestOuterStep}");
 
-        // (3) No lock under 3 minutes pages. One lock keeps the inner window
-        // above 0 for less than lock + inner, so a true evaluation needs a lock
-        // longer than outer − inner − step. `for` = the evaluations of the
-        // watchdog's group it spans; the rule's own error (execErrState:
-        // Alerting) counts as true.
-        var pendingSpan = TimeSpan.FromTicks((long)Math.Ceiling((double)pending.Ticks / watchdogGroup.Ticks) * watchdogGroup.Ticks);
-        var ownErrorOnly = pendingSpan;
-        var ownErrorThenTrue = outer - step - watchdogGroup;
-        var trueOnly = outer - inner - step + pendingSpan;
-        var shortest = new[] { ownErrorOnly, ownErrorThenTrue, trueOnly }.Min();
+        // (3) About 6 minutes of failure before a page. One failure keeps the
+        // inner window above 0 for less than failure + inner, so its true
+        // evaluations span less than failure + inner − outer + step; `for`
+        // spans pendingSpan. The rule keeps its last state on its own error
+        // (KeepLast), so nothing else adds to its Pending.
+        var shortest = outer - inner - step + pendingSpan;
         Assert.True(
-            shortest >= ShortestLockThatMayPage,
-            $"a {shortest} lock can page (own error only {ownErrorOnly}, own error then true {ownErrorThenTrue}, true only {trueOnly})");
+            shortest >= OwnersUnbrokenFailure - LargestOuterStep,
+            $"a {shortest} failure can page (outer {outer} − inner {inner} − step {step} + for {pendingSpan})");
+
+        // (4) The longest delay from the first failure to the message: seen at
+        // the next scrape, the outer window filled, the next tick, `for`, the
+        // policy's group_wait.
+        var longest = scrape + outer + group + pendingSpan + groupWait;
+        Assert.True(
+            longest <= LongestDelayOfALastingFailure,
+            $"a lasting failure is heard after up to {longest} (scrape {scrape} + outer {outer} + tick {group} + for {pendingSpan} + group_wait {groupWait})");
+
+        // --- grafana-alerting-unavailable: own error or Grafana not scraped (Alerting) ---
+        var unavailable = RuleBlock(UnavailableWatchdogRule);
+        var unavailableGroup = GroupIntervalOf(rules, UnavailableWatchdogRule);
+        var unavailableSpan = PendingSpan(unavailable, unavailableGroup);
+
+        // (5) Its own error pages only after `for`: a lock of every rule (or
+        // Prometheus down) must outlast it — the rule reads no window, so it is
+        // Normal at the first evaluation after the lock.
+        Assert.True(
+            unavailableSpan >= OwnersUnbrokenFailure,
+            $"a lock of every rule pages after {unavailableSpan} < {OwnersUnbrokenFailure}");
+
+        // (6) The longest delay: the next tick, `for`, group_wait.
+        var unavailableLongest = unavailableGroup + unavailableSpan + groupWait;
+        Assert.True(
+            unavailableLongest <= LongestDelayWhenEveryRuleFails,
+            $"every rule failing is heard after up to {unavailableLongest} (tick {unavailableGroup} + for {unavailableSpan} + group_wait {groupWait})");
+    }
+
+    /// <summary>The interval of the group a rule is in (the last group header before it).</summary>
+    private static TimeSpan GroupIntervalOf(string rules, string uid)
+    {
+        var at = rules.IndexOf($"- uid: {uid}\n", StringComparison.Ordinal);
+        Assert.True(at > 0, $"{uid} not found");
+        return Duration(Regex.Matches(rules[..at], @"\n {4}interval: ([0-9smh]+)\n").Last().Groups[1].Value);
+    }
+
+    /// <summary>`for` rounded up to the group's evaluations: the span from the first to the firing evaluation.</summary>
+    private static TimeSpan PendingSpan(string block, TimeSpan group)
+    {
+        var pending = Duration(Regex.Match(block, @"\n {8}for: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(pending > TimeSpan.Zero && group > TimeSpan.Zero);
+        return TimeSpan.FromTicks((long)Math.Ceiling((double)pending.Ticks / group.Ticks) * group.Ticks);
     }
 
     private static TimeSpan Duration(string text)

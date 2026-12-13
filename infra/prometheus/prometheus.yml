@@ -34,8 +34,8 @@ scrape_configs:
         labels:
           service: ethereum-sidecar
 
-  # T172j — Grafana's own metrics: the grafana-rule-evaluation-failing rule
-  # reads grafana_alerting_rule_evaluation_failures_total (every rule keeps
+  # T172j — Grafana's own metrics: the watchdog rules (rules.yml) read
+  # grafana_alerting_rule_evaluation_failures_total and `up` (every rule keeps
   # its last state on an evaluation error, this counter is what still says
   # so). Grafana serves /metrics without login (11.3 default, [metrics]
   # enabled, no basic auth); the port is the container network's 3000.

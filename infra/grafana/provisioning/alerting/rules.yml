@@ -14,9 +14,11 @@
 # its normal labels on an evaluation error, so a money rule arrived as "PARA
 # ALARMI" whenever Grafana's own SQLite was locked (12 Ara 2026: nine rules at
 # 16:12Z, resolved a minute later). A failure that goes on for about 6
-# minutes is announced by grafana-rule-evaluation-failing (its own group at
-# the end of the file, warning channel), the only rule that fires on its own
-# error. noDataState is left at Grafana's default (NoData): the
+# minutes is announced by the two watchdog rules (their own group at the end
+# of the file, warning channel): grafana-rule-evaluation-failing when some
+# rules fail, grafana-alerting-unavailable — the only rule that fires on its
+# own error — when every rule fails or Grafana is not scraped.
+# noDataState is left at Grafana's default (NoData): the
 # rules end in `or vector(…)`, and a DatasourceNoData alert is routed to the
 # warning channel, never as a money alarm (policies.yml).
 apiVersion: 1
@@ -2547,9 +2549,28 @@ groups:
             hesabından elle geri alın (DEPLOY_RUNBOOK §C.2).
 
   # ===========================================================================
-  # T172j — the watchdog of every rule above. Its own group (doğrulama tur 2):
-  # evaluated every minute, so `for` counts minutes, not the 2-minute steps of
-  # the warning group (where the rule was until tur 2).
+  # T172j — the watchdogs of every rule above. Their own group (doğrulama tur
+  # 2): evaluated every minute, so `for` counts minutes, not the 2-minute
+  # steps of the warning group (where the first rule was until tur 2).
+  #
+  # Owner (2026-12-13, doğrulama tur 2 and tur 3 bulgu 1a): warn only when
+  # the failures go on for about 6 minutes without a break — whether a few
+  # rules fail or every rule does (Grafana's SQLite locked, Prometheus down),
+  # this watchdog included. A shorter lock sends nothing: no warning, no
+  # warning + "ÇÖZÜLDÜ" pair. Accepted price: a lasting failure of a few rules
+  # is heard after about 9–11 minutes; Prometheus down after about 6.5
+  # minutes instead of 3.5.
+  #
+  # Two rules, not one (tur 3): a single rule that fires on its own error
+  # (execErrState: Alerting) keeps its Pending across the end of a lock — the
+  # error evaluations and the true evaluations its windows still give after
+  # the lock add up — so a lock of every rule paged after 3m20s (tur 3, `for`
+  # 3m) and would page after about 4 minutes with `[3m:30s]` + `for: 6m`.
+  #   grafana-rule-evaluation-failing  the counter; keeps its last state on
+  #       its own error like every rule above (no tail after a lock).
+  #   grafana-alerting-unavailable     fires on its own error (Prometheus
+  #       down or every rule failing) or when Grafana is not scraped; reads no
+  #       window, so it is Normal at the first evaluation after a lock.
   # ===========================================================================
   - orgId: 1
     name: Skinora Alerting Watchdog
@@ -2563,43 +2584,35 @@ groups:
       # rule says it. Source: Grafana's own counter (org-wide, no per-rule
       # label — measured on 11.3.0), scraped by Prometheus (job
       # skinora-grafana). Warning, not money: it goes to the warning channel,
-      # never as "PARA ALARMI".
-      #
-      # Owner (2026-12-13, doğrulama tur 2 bulgu 1): warn only when the
-      # failures go on for about 6 minutes without a break; a lock shorter
-      # than about 3 minutes sends nothing — no warning, no warning +
-      # "ÇÖZÜLDÜ" pair. Accepted price: a lasting failure is heard after about
-      # 10 minutes instead of 8.5 (measured on 11.3.0: 9m25s–10m06s; an 80 s,
-      # 110 s and 170 s lock sent nothing — T172j_REPORT "Doğrulama turları").
-      # Tur 1's `increase(…[5m])` + `for: 5m` in the 2-minute group paged on
-      # an 80 s and a 110 s lock (measured).
+      # never as "PARA ALARMI". Tur 1's `increase(…[5m])` + `for: 5m` in the
+      # 2-minute group paged on an 80 s and a 110 s lock (measured).
       #
       #   inner  increase(…[3m]) > 0: a failure in the last 3 minutes. A rule
       #          that keeps failing adds one failure per group interval — at
       #          most 2m + 30s apart (evaluation_timeout 30s) — and a failure
       #          is seen from the first scrape after it (15s), so 3m stays
       #          above 0 at every step of a lasting failure, at every scrape
-      #          alignment.
+      #          alignment. It also bridges a gap under about 2m45s between
+      #          two failures: short locks that come back within that gap
+      #          count as one failure (tur 3 bulgu 1b — kept by the manager:
+      #          the rules are blind again and again meanwhile).
       #   outer  min_over_time(…[6m:30s]): above 0 at every half minute of the
       #          last 6 minutes. One lock keeps the inner window above 0 for
-      #          less than lock + 3m, so one true evaluation needs a lock
-      #          longer than 6m − 3m − 30s.
+      #          less than lock + 3m, so true evaluations span less than
+      #          lock + 3m − 6m + 30s.
       #   for    3m: four true evaluations in a row (one-minute group).
       #
-      # Shortest lock that can page (Watchdog_Windows_… re-derives it):
-      #   own error only (this rule fails too): 3m — `for`;
-      #   own error, then true: 6m − 30s − 1m = 4m30s;
-      #   true only: 6m − 3m − 30s + 3m = 5m30s.
+      # Shortest failure that can page: 6m − 3m − 30s + 3m = 5m30s; by
+      # alignment about 6.5–7.5 minutes (tur 3: 6 minutes did not page).
+      # Longest delay from the first failure to the message: scrape 15s +
+      # outer 6m + tick 1m + `for` 3m + group_wait 30s = 10m45s (measured
+      # 9m25s–10m34s). Watchdogs_… in NotificationAlertingProvisioningTests
+      # re-derive both.
       #
-      # The one rule with execErrState: Alerting. When Prometheus itself is
-      # down every rule fails — this one too — and KeepLast would keep it
-      # silent: so its own error counts as firing, after the same `for`
-      # (measured on 11.3.0: Pending (Error) first); a shorter own error
-      # resets to Normal at the next evaluation, the outer window being 0.
-      # Grafana not scraped (`up` 0 or no series — doğrulama tur 2 bulgu 6):
-      # the counter would read 0 and the rule would go blind with it, so the
-      # second term reads 1 then. Grafana itself down is the heartbeat's job
-      # (DEPLOY_RUNBOOK §P.5).
+      # KeepLast like every rule above: when this rule cannot run either
+      # (Prometheus down, every rule failing) grafana-alerting-unavailable
+      # speaks. Grafana not scraped: the counter reads 0 — that rule speaks
+      # too.
       - uid: grafana-rule-evaluation-failing
         title: Alarm Kuralları Çalıştırılamıyor
         condition: C
@@ -2610,7 +2623,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: min_over_time((((sum(increase(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[3m])) or vector(0)) > bool 0) + ((max(up{job="skinora-grafana"}) or vector(0)) < bool 1))[6m:30s])
+              expr: min_over_time(((sum(increase(grafana_alerting_rule_evaluation_failures_total{job="skinora-grafana"}[3m])) or vector(0)) > bool 0)[6m:30s])
               instant: true
               refId: A
           - refId: C
@@ -2631,29 +2644,94 @@ groups:
                     type: last
               refId: C
         for: 3m
-        execErrState: Alerting
+        execErrState: KeepLast
         labels:
           severity: warning
         annotations:
-          summary: Grafana alarm kuralları kesintisiz çalıştırılamıyor ya da Grafana izlenemiyor — alarmlar kör olabilir
+          summary: Bazı alarm kuralları kesintisiz çalıştırılamıyor — o kurallar kör olabilir
           description: >-
-            Bu bir para olayı değil, izleme hatasıdır. Grafana alarm kurallarını
-            yaklaşık 6 dakikadır kesintisiz değerlendiremiyor ya da Prometheus
-            Grafana'yı bu süre boyunca kazıyamıyor (up{job="skinora-grafana"} 0 ya da
-            seri yok). Değerlendirilemeyen kural son durumunda kalır (execErrState:
-            KeepLast), yani o kuralın izlediği bir sorun bu sürede yeni alarm üretmez.
-            Bildirim süren hatanın başlamasından yaklaşık 9,5–10 dakika sonra gelir
-            (11.3.0'da ölçüldü: 9 dk 25 sn – 10 dk 6 sn); Prometheus tümden düşerse (bu
-            kural da çalıştırılamaz, hatası ateş sayılır) yaklaşık 4,5 dakikada (ölçülen
-            4 dk 24 sn). Yaklaşık 3 dakikadan kısa bir kilit hiç bildirim üretmez
-            (ölçüldü: 80, 110 ve 170 saniyelik kilit, bu kuralın kendi hatası dahil).
-            Olası nedenler: Prometheus çalışmıyor ya da cevap vermiyor, Grafana'nın
-            kendi veritabanı kilitli ("database is locked"), Prometheus Grafana'nın
-            /metrics adresine ulaşamıyor. Hata veren kural, Grafana → Alerting →
-            Alert rules listesinde örnek durumu "(Error, KeepLast)" olan kuraldır (ör.
-            "Normal (Error, KeepLast)"); kuralın sağlık durumu "ok" kalır, Grafana
-            günlüğüne (varsayılan info düzeyi) satır düşmez. Nedeni o örneğin "Error"
+            Bu bir para olayı değil, izleme hatasıdır. Grafana bazı alarm kurallarını
+            yaklaşık 6 dakikadır kesintisiz değerlendiremiyor. Değerlendirilemeyen kural
+            son durumunda kalır (execErrState: KeepLast), yani o kuralın izlediği bir
+            sorun bu sürede yeni alarm üretmez. Bildirim için hatanın hizaya göre
+            yaklaşık 6,5–7,5 dakika kesintisiz sürmesi gerekir; bildirim süren hatanın
+            başlamasından yaklaşık 9–11 dakika sonra gelir (11.3.0'da ölçüldü: 9 dk
+            25 sn – 10 dk 34 sn). Aralarında yaklaşık 2 dk 45 sn'den kısa boşluk olan
+            kısa kilitler tek hata sayılır ve bu uyarıyı getirebilir: o sürede kurallar
+            tekrar tekrar kör kalır. Bütün kurallar çalıştırılamıyorsa (Prometheus
+            düşük, Grafana'nın veritabanı kilitli) ya da Grafana izlenemiyorsa bu kural
+            da susar; o durumu "Alarm Kuralları Hiç Çalışmıyor Ya Da Grafana
+            İzlenemiyor" uyarısı bildirir. Olası nedenler: Grafana'nın kendi
+            veritabanı kilitli ("database is locked"), Prometheus bazı sorgulara cevap
+            vermiyor. Hata veren kural, Grafana → Alerting → Alert rules listesinde
+            örnek durumu "(Error, KeepLast)" olan kuraldır (ör. "Normal (Error,
+            KeepLast)"); kuralın sağlık durumu "ok" kalır, Grafana günlüğüne
+            (varsayılan info düzeyi) satır düşmez. Nedeni o örneğin "Error"
             notundadır. API karşılığı: /api/prometheus/grafana/api/v1/rules cevabında
             alerts[].state alanında "Error" geçen kurallar, neden
             alerts[].annotations.Error (DEPLOY_RUNBOOK §P.4). Sayaç:
             grafana_alerting_rule_evaluation_failures_total.
+
+      # The one rule with execErrState: Alerting. When Prometheus itself is
+      # down, or Grafana can evaluate no rule at all, every rule fails — this
+      # one too — and KeepLast would keep it silent: so its own error counts
+      # as firing (measured on 11.3.0: Pending (Error) first). It reads no
+      # window, so after a lock it is Normal at the next evaluation: only an
+      # own error (or a scrape failure) of about 6 minutes without a break
+      # pages — `for` 6m = seven evaluations in a row, a lock longer than 6
+      # minutes; message 6m30s–7m30s after the failure starts (tick 1m +
+      # `for` 6m + group_wait 30s).
+      # Grafana not scraped (`up` 0 or no series — doğrulama tur 2 bulgu 6):
+      # the counter would read 0 and grafana-rule-evaluation-failing would go
+      # blind with it, so this rule reads 1 then. Grafana itself down is the
+      # heartbeat's job (DEPLOY_RUNBOOK §P.5).
+      - uid: grafana-alerting-unavailable
+        title: Alarm Kuralları Hiç Çalışmıyor Ya Da Grafana İzlenemiyor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (max(up{job="skinora-grafana"}) or vector(0)) < bool 1
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 6m
+        execErrState: Alerting
+        labels:
+          severity: warning
+        annotations:
+          summary: Grafana hiçbir alarm kuralını çalıştıramıyor ya da Grafana izlenemiyor — bütün alarmlar kör olabilir
+          description: >-
+            Bu bir para olayı değil, izleme hatasıdır. Bu kural yaklaşık 6 dakikadır
+            kesintisiz çalıştırılamıyor ya da Prometheus Grafana'yı bu süre boyunca
+            kazıyamıyor (up{job="skinora-grafana"} 0 ya da seri yok). Kuralın kendisi
+            çalıştırılamıyorsa büyük olasılıkla hiçbir kural çalışmıyor: hepsi son
+            durumunda kalır (execErrState: KeepLast), yani bu sürede hiçbir yeni alarm
+            gelmez. Bildirim için hatanın 6 dakikadan uzun kesintisiz sürmesi gerekir
+            (7 dakikalık bir kilit her zaman yeter); bildirim hatanın başlamasından
+            yaklaşık 6,5–7,5 dakika sonra gelir. Hata biter bitmez bir sonraki
+            değerlendirmede ÇÖZÜLDÜ gelir. Olası nedenler: Prometheus çalışmıyor ya da
+            cevap vermiyor, Grafana'nın kendi veritabanı kilitli ("database is
+            locked"), Prometheus Grafana'nın /metrics adresine ulaşamıyor. Nedeni
+            Grafana → Alerting → Alert rules listesinde bu kuralın örneğindeki "Error"
+            notundadır (DEPLOY_RUNBOOK §P.4).

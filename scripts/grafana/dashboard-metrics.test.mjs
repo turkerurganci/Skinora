@@ -86,7 +86,7 @@ const PROMETHEUS_NET_DEFAULTS = [
 ];
 
 // T172j — Grafana's own /metrics (job skinora-grafana): the counters the
-// grafana-rule-evaluation-failing rule reads. Measured on grafana/grafana:11.3.0
+// watchdog rule grafana-rule-evaluation-failing reads. Measured on grafana/grafana:11.3.0
 // with rules loaded (T172j_REPORT "Ölçüm"): org-wide, label `org` only.
 const GRAFANA_OWN = [
   "grafana_alerting_rule_evaluation_failures_total",

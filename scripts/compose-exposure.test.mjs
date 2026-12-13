@@ -251,6 +251,12 @@ describe("compose port exposure (T161)", { skip: !HAS_DOCKER && "docker compose 
       assert.equal(model.services["skinora-grafana"].environment.GF_DATABASE_WAL, "true");
     });
 
+    test("T172j: alert e-mails come from the Turkish sender name in the trial", () => {
+      // Doğrulama tur 3 bulgu 4: the sender name the operator sees in the inbox
+      // ("Skinora Alerts" before T172j) was pinned by no test.
+      assert.equal(model.services["skinora-grafana"].environment.GF_SMTP_FROM_NAME, "Skinora Alarmları");
+    });
+
     test("T165: Grafana starts through the first-boot guard (no alert to the default example@email.com receiver)", () => {
       // T165 düzeltme turu (doğrulama bulgu 2): without the guard an empty
       // volume ran Grafana's default routing for up to a minute while rules fired.
