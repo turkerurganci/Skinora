@@ -1,6 +1,6 @@
 # T172i — Arayüz elden geçirme: admin dışı bütün sayfalar (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-12
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — (1)–(7); deneme yayınına kuruldu 2026-12-13 (`e40258a6`) | **Tarih:** 2026-12-12
 
 ---
 
@@ -250,6 +250,13 @@ Kriter (1)–(6) ✓, (7) ⏳ (2026-12-13T12:00Z sonrası, sahip onayıyla). Ü�
 - PR: #398
 - CI: yöneticide
 
+## Deneme yayınına kurulum (kriter 7, 2026-12-13)
+
+- Kurulum öncesi: E2E run 49124097259 (`e40258a6`) 12 bacağın 12'si success; `node scripts/e2e-due.mjs --deploy --target e40258a6` → "GEREKMİYOR". Kurulum sahip onayıyla ("Evet, kur").
+- Yapılan: VPS'e git bundle ile `e40258a6`; `$TRIAL build skinora-backend skinora-frontend` (15:28–15:56Z); `$TRIAL up -d --wait` (15:57–15:59Z); `$TRIAL up -d --wait --force-recreate skinora-grafana-provisioning skinora-grafana skinora-prometheus` (16:00Z). Veritabanı değişikliği yok.
+- Kontroller: 15 sürekli servis Up/healthy; `/tr` 200; `/api/health` 200 (tuzak düzeltildikten sonra).
+- **Ölçülen tuzak:** backend yeniden oluşunca reverse-proxy (nginx) eski backend IP'sinde kaldı; `/api/*` ~5 dk 502 verdi (günlük: `connect() failed (111) … upstream: http://172.30.161.8:5000`). `$TRIAL restart skinora-reverse-proxy` sonrası `/api/health` 200. Çözüm DEPLOY_RUNBOOK §K.10 "Kod güncelleme (sunucuda)" adımlarına yazıldı.
+
 ## Known Limitations / Follow-up
 - **BackendTextsTurkishOnly** (backlog ⚪, yeni): bildirim şablonları 4 dilde; işlemde saklanan TR iptal sebebi EN/ES/ZH gövdesinin içine Türkçe gömülü geliyor, `FLAG_RESOLVED` `{Outcome}` ham `APPROVED`/`REJECTED`, `DISPUTE_RESULT` `{Outcome}` sabit Türkçe. Ham işlem kimliği parçası tur 2'de, kalan eşya adsız kullanıcı bildirimleri tur 3'te kapandı.
 - **TosModalOver403Card** (backlog ⚪, yeni): şart penceresinin arkasında 403 kartı (Düşük 8).
@@ -257,7 +264,6 @@ Kriter (1)–(6) ✓, (7) ⏳ (2026-12-13T12:00Z sonrası, sahip onayıyla). Ü�
 - 04 UI Specs §7.3 S07 banner metinleri zaman çizelgesine göre yazılmadı (para ayağı notu; ekran tasarımı tasarım ayağında yeniden yapıldı, S07 metin satırlarının güncel olduğu doğrulanmadı).
 - Başarı oranı: kAzE_trader 1 tamamlanan işlemle `SuccessfulTransactionRate` = 0,0000 gözlemi — tur verisindeki zaman aşımı iptallerinin satıcıya yazılmasından olabilir (**tahmin; kaynağı ölçülmedi**). Ön yüz 3 işlemden az olunca oranı zaten göstermiyor.
 - `usePlatformStats` kancası duruyor (açılıştaki "0 işlem" sayacı bileşeni silindi; ileride geri gelebilir).
-- Kriter (7) deneme yayınına kurulum bekliyor (2026-12-13T12:00Z sonrası, sahip onayıyla).
 
 ## Notlar
 - **Working tree:** kapanış başında worktree `C:\projects\Escrow-T172i` temiz, dal `task/T172i-arayuz` `66fab2e7`'de (`git status` boş). Ana worktree `C:\projects\Escrow`'da izlenmeyen `sh.exe.stackdump` var (bu görevin dosyası değil).

@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-13 — T172j ◐ doğrulama tur 4 PASS ((1)–(6) ✓; alarmlar Türkçe; KeepLast; iki izleme kuralı uyarı yolunda — bazı kurallar düşerse sayaç kuralı, bütün kurallar düşerse ya da Grafana kazınamazsa `grafana-alerting-unavailable`, yalnız ~6 dk kesintisiz hatada; WAL; tur 4 S4'ler kapatıldı; kalan (7) deneme yayınına kurulum, sahip onayıyla; PR #399; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-12 — T172j ⏳ yapım bitti, PR #399 (alarmlar Türkçe; değerlendirme hatası KeepLast ile durum değiştirmez, para alarmı sayılmaz; izleme kuralı uyarı yolunda — yalnız ~6 dk kesintisiz hatada, kısa kilit sessiz (doğrulama tur 2); Grafana SQLite WAL; ⚠ PARA); doğrulama bekliyor.
 
 **Önceki güncelleme:** 2026-12-12 — T172i ◐ doğrulama tur 4 PASS ((1)–(6) ✓; tur 4 S4-1 main birleştirme, S4-2 Türkçe bekleme süresi metinleri, S4-3 kayıtlar; kalan (7) deneme yayınına kurulum, 2026-12-13T12:00Z sonrası, sahip onayıyla; PR #398; ⚠ PARA).

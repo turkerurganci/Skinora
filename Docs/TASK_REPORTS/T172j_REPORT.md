@@ -1,6 +1,6 @@
 # T172j — Alarmlar Türkçe; değerlendirme hatası para alarmı sayılmaz (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ doğrulamada — yapım bitti, (1)–(6) tamam; (7) deneme yayınına kurulum yöneticide (2026-12-13T12:00Z sonrası, sahip onayıyla) | **Tarih:** 2026-12-12
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — (1)–(7); deneme yayınına kuruldu 2026-12-13 (`e40258a6`) | **Tarih:** 2026-12-12
 
 ---
 
@@ -304,6 +304,13 @@ Testler: `NotificationAlertingProvisioningTests` 270/270, Monitoring 344/344 (Lo
 - Commit'ler: `f3e0f7b7` (kod + test + belge), rapor/status commit'i (son hash PR'da)
 - PR: #399
 - CI: yönetici izler
+
+## Deneme yayınına kurulum (kriter 7, 2026-12-13)
+
+- Kurulum öncesi: E2E run 49124097259 (`e40258a6`) 12 bacağın 12'si success; `node scripts/e2e-due.mjs --deploy --target e40258a6` → "GEREKMİYOR". Kurulum sahip onayıyla ("Evet, kur").
+- Yapılan: VPS'e git bundle ile `e40258a6`; `$TRIAL build skinora-backend skinora-frontend` (15:28–15:56Z); `$TRIAL up -d --wait` (15:57–15:59Z); `$TRIAL up -d --wait --force-recreate skinora-grafana-provisioning skinora-grafana skinora-prometheus` (16:00Z). Veritabanı değişikliği yok.
+- Kontroller: 15 sürekli servis Up/healthy; §P.6 satır 9: `up{job="skinora-grafana"}` = 1, `grafana_alerting_rule_evaluation_failures_total{org="1"}` = 0; Grafana'da 52 kural yüklü (`sum(grafana_alerting_rule_group_rules)` = 52); `grafana.db-wal` var; `GF_DATABASE_WAL=true`, `GF_SMTP_FROM_NAME=Skinora Alarmları`; Grafana günlüğünde hata/uyarı yok; `/tr` 200.
+- **Ölçülen tuzak:** backend yeniden oluşunca reverse-proxy (nginx) eski backend IP'sinde kaldı; `/api/*` ~5 dk 502 verdi (günlük: `connect() failed (111) … upstream: http://172.30.161.8:5000`). `$TRIAL restart skinora-reverse-proxy` sonrası `/api/health` 200. Çözüm DEPLOY_RUNBOOK §K.10 "Kod güncelleme (sunucuda)" adımlarına yazıldı.
 
 ## Known Limitations / Follow-up
 
