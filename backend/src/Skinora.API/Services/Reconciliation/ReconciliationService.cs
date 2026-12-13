@@ -392,7 +392,7 @@ public sealed class ReconciliationService : IReconciliationService
     /// <summary>
     /// T158 (i) — the balance snapshot in chunks of the network's
     /// <see cref="BlockchainNetworkPolicy.BalanceSnapshotChunkSize"/> (Ethereum
-    /// 10; TRON one request). The Ethereum service paces its reads through a
+    /// 10; TRON 10 since T172k — two TronGrid round trips per unswept deposit). The Ethereum service paces its reads through a
     /// 200 CU/s pacer it shares with the payment scanner and its hourly
     /// reconciliation, interleaved per call: an address is 3 calls (72 CU),
     /// each waiting at most one scanner <c>eth_getLogs</c> (60 CU) and one

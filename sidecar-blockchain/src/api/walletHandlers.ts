@@ -146,30 +146,38 @@ export function walletBalancesHandler(
     }
 
     const tronClient = client ?? new TronGridClient();
+    const configuredContracts = contractToSymbolOverride ?? buildContractToSymbol();
+    const supportedContracts = Object.keys(configuredContracts);
     // Keyed by the canonical contract (06 §1.4, T145) so the lookup below
     // does not depend on the letter case either side reports an EVM contract
     // in; TRON contracts are their own canonical form.
     const contractToSymbol = Object.fromEntries(
-      Object.entries(contractToSymbolOverride ?? buildContractToSymbol()).map(
-        ([contract, symbol]) => [canonicalAddress(contract), symbol],
-      ),
+      Object.entries(configuredContracts).map(([contract, symbol]) => [
+        canonicalAddress(contract),
+        symbol,
+      ]),
     );
 
     try {
       const blockNumber = await tronClient.getNowSolidBlock();
       const balances: AddressBalances[] = [];
       for (const address of addresses) {
-        const snapshot = await tronClient.getAccountBalances(address);
+        // T172k — the client returns a value for every supported contract:
+        // from the account's TRC-20 list, or from the contract's balanceOf
+        // when the list lacks it (an unactivated deposit has no list at all).
+        const snapshot = await tronClient.getAccountBalances(address, supportedContracts);
         const tokens: Record<string, string> = { TRX: snapshot.trx };
         for (const [contract, rawValue] of Object.entries(snapshot.trc20)) {
           const symbol = contractToSymbol[canonicalAddress(contract)];
           if (symbol) tokens[symbol] = rawValue;
         }
-        // Ensure supported tokens always appear (zero balance is a valid
-        // reconciliation result; absence would otherwise collapse to "no
-        // comparison made").
+        // A supported token without a value is a read that did not happen —
+        // before T172k it was filled with '0' here, which turned every unswept
+        // TRON deposit into a phantom reconciliation mismatch. Fail instead.
         for (const symbol of Object.values(contractToSymbol)) {
-          if (!(symbol in tokens)) tokens[symbol] = '0';
+          if (!(symbol in tokens)) {
+            throw new Error(`balance snapshot for ${address} lacks supported token ${symbol}`);
+          }
         }
         balances.push({ address, tokens });
       }

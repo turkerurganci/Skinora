@@ -4,6 +4,7 @@ import {
   TronGridClient,
   TronGridHttpError,
   TronGridRateLimitError,
+  TronGridUnexpectedResponseError,
   configureTronApiKeys,
   extractTransferLogEntries,
 } from './TronGridClient.js';
@@ -440,12 +441,77 @@ describe('TronGridClient.resolveTransferEventIndices()', () => {
   });
 });
 
+/**
+ * Fetch mock routed by endpoint: `/v1/accounts/` answers the account read,
+ * `/wallet/triggerconstantcontract` answers balanceOf per contract (from the
+ * request body). Records every call so tests can count TronGrid requests.
+ */
+function buildBalanceFetchMock(options: {
+  account: { status: number; body: unknown };
+  balanceOf?: Record<string, { status: number; body: unknown }>;
+}): { mock: typeof fetch; calls: FetchInvocation[] } {
+  const calls: FetchInvocation[] = [];
+  const mock: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : (input as URL).toString();
+    calls.push({ url, init });
+    let step: { status: number; body: unknown };
+    if (url.includes('/v1/accounts/')) {
+      step = options.account;
+    } else if (url.endsWith('/wallet/triggerconstantcontract')) {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { contract_address?: string };
+      const scripted = options.balanceOf?.[body.contract_address ?? ''];
+      if (!scripted) throw new Error(`unexpected balanceOf for ${body.contract_address}`);
+      step = scripted;
+    } else {
+      throw new Error(`unexpected url ${url}`);
+    }
+    return new Response(JSON.stringify(step.body), {
+      status: step.status,
+      statusText: step.status === 200 ? 'OK' : 'ERR',
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  return { mock, calls };
+}
+
+/** The S18 deposit and Nile USDT measured on 2026-12-13 (T172k). */
+const S18_DEPOSIT = 'TKqTu5vNAWHZQpHcn6E3fj3ipPJ5CpRYKd';
+const NILE_USDT = 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf';
+const USDC_CONTRACT = 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8';
+
+/** A `triggerconstantcontract` answer for balanceOf = <value> (Nile's real shape). */
+function balanceOfAnswer(value: bigint): { status: number; body: unknown } {
+  return {
+    status: 200,
+    body: {
+      result: { result: true },
+      energy_used: 935,
+      constant_result: [value.toString(16).padStart(64, '0')],
+      transaction: { ret: [{}] },
+    },
+  };
+}
+
+const UNACTIVATED = { status: 200, body: { data: [], success: true, meta: { page_size: 1 } } };
+
+const BALANCE_OF_ENDPOINT = 'wallet.triggerconstantcontract.balanceof';
+
+/** Current value of skinora_blockchain_tron_api_errors_total{endpoint,error_type} (0 when unset). */
+async function apiErrorCount(endpoint: string, errorType: string): Promise<number> {
+  return (
+    (await tronApiErrorsTotal.get()).values.find(
+      (v) => v.labels.endpoint === endpoint && v.labels.error_type === errorType,
+    )?.value ?? 0
+  );
+}
+
 describe('TronGridClient.getAccountBalances() — T76 reconciliation', () => {
   it('returns trx balance and trc20 contract→raw map from /v1/accounts/{addr}', async () => {
     const { mock, calls } = buildFetchMock([
       {
         status: 200,
         body: {
+          success: true,
           data: [
             {
               address: 'TDeposit',
@@ -457,49 +523,62 @@ describe('TronGridClient.getAccountBalances() — T76 reconciliation', () => {
       },
     ]);
     const client = new TronGridClient('https://full', 'https://solid', '', mock);
-    const snapshot = await client.getAccountBalances('TDeposit');
+    const snapshot = await client.getAccountBalances('TDeposit', ['TUSDT', 'TUSDC']);
     expect(snapshot.address).toBe('TDeposit');
     expect(snapshot.trx).toBe('123456789');
     expect(snapshot.trc20).toEqual({ TUSDT: '100500000', TUSDC: '50000000' });
+    expect(calls).toHaveLength(1); // both tokens listed → no contract read
     expect(calls[0].url).toBe('https://full/v1/accounts/TDeposit');
     expect(calls[0].init?.method).toBe('GET');
   });
 
-  it('returns zero balances when TronGrid reports data: []', async () => {
-    const { mock } = buildFetchMock([{ status: 200, body: { data: [] } }]);
+  it('with no token asked for, data: [] is TRX 0 and nothing else', async () => {
+    const { mock, calls } = buildFetchMock([UNACTIVATED]);
     const client = new TronGridClient('https://full', 'https://solid', '', mock);
     const snapshot = await client.getAccountBalances('TUntouched');
     expect(snapshot.trx).toBe('0');
     expect(snapshot.trc20).toEqual({});
+    expect(calls).toHaveLength(1);
   });
 
   it('coerces string balance fields into a stable string representation', async () => {
     const { mock } = buildFetchMock([
-      { status: 200, body: { data: [{ balance: '99', trc20: [] }] } },
+      { status: 200, body: { success: true, data: [{ balance: '99', trc20: [] }] } },
     ]);
     const client = new TronGridClient('https://full', 'https://solid', '', mock);
     const snapshot = await client.getAccountBalances('TDeposit');
     expect(snapshot.trx).toBe('99');
   });
 
-  it('ignores malformed trc20 entries instead of throwing', async () => {
+  it('reads an omitted TRX balance (TronGrid leaves it out at 0) as 0', async () => {
+    const { mock } = buildFetchMock([
+      { status: 200, body: { success: true, data: [{ trc20: [{ TUSDT: '7' }] }] } },
+    ]);
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const snapshot = await client.getAccountBalances('TDeposit', ['TUSDT']);
+    expect(snapshot.trx).toBe('0');
+    expect(snapshot.trc20).toEqual({ TUSDT: '7' });
+  });
+
+  it('ignores malformed trc20 entries of tokens nobody asked for', async () => {
     const { mock } = buildFetchMock([
       {
         status: 200,
         body: {
+          success: true,
           data: [
             {
               balance: 0,
-              // Mix of valid and malformed: only the string-valued entries
-              // should survive into the result map.
-              trc20: [{ TUSDT: '100' }, null, { TNULL: null }, 'junk'],
+              // Mix of valid and malformed: only the well-formed entries
+              // survive; none of the malformed ones is a requested token.
+              trc20: [{ TUSDT: '100' }, null, { TNULL: null }, 'junk', { TNEG: '-5' }],
             },
           ],
         },
       },
     ]);
     const client = new TronGridClient('https://full', 'https://solid', '', mock);
-    const snapshot = await client.getAccountBalances('TDeposit');
+    const snapshot = await client.getAccountBalances('TDeposit', ['TUSDT']);
     expect(snapshot.trc20).toEqual({ TUSDT: '100' });
   });
 
@@ -510,5 +589,253 @@ describe('TronGridClient.getAccountBalances() — T76 reconciliation', () => {
       sleepFn: noSleep,
     });
     await expect(client.getAccountBalances('TDeposit')).rejects.toBeInstanceOf(TronGridHttpError);
+  });
+});
+
+describe('TronGridClient.getAccountBalances() — T172k unactivated address and error ≠ zero', () => {
+  it('reads every requested token from its contract when TronGrid answers data: [] (S18: 51.77 USDT)', async () => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: {
+        [NILE_USDT]: balanceOfAnswer(51_770_000n),
+        [USDC_CONTRACT]: balanceOfAnswer(0n),
+      },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+
+    const snapshot = await client.getAccountBalances(S18_DEPOSIT, [NILE_USDT, USDC_CONTRACT]);
+
+    expect(snapshot).toEqual({
+      address: S18_DEPOSIT,
+      trx: '0',
+      trc20: { [NILE_USDT]: '51770000', [USDC_CONTRACT]: '0' },
+    });
+    expect(calls).toHaveLength(3); // account + one balanceOf per token
+  });
+
+  it('sends the read-only balanceOf call Nile answered on 2026-12-13 (owner = the queried address)', async () => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: balanceOfAnswer(51_770_000n) },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+
+    await client.getAccountBalances(S18_DEPOSIT, [NILE_USDT]);
+
+    const call = calls[1];
+    expect(call.url).toBe('https://full/wallet/triggerconstantcontract');
+    expect(call.init?.method).toBe('POST');
+    expect(JSON.parse(String(call.init?.body))).toEqual({
+      owner_address: S18_DEPOSIT,
+      contract_address: NILE_USDT,
+      function_selector: 'balanceOf(address)',
+      // The S18 deposit's 20-byte hex, left-padded to one word — the exact
+      // parameter of the Nile probe that returned 51770000.
+      parameter: '0'.repeat(24) + '6c3a5d942b2388d54a0b1264b4c5525ad1a871aa',
+      visible: true,
+    });
+  });
+
+  it('an activated address whose list carries the token makes no contract read', async () => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: {
+        status: 200,
+        body: {
+          success: true,
+          data: [{ balance: 143_101_300, trc20: [{ [NILE_USDT]: '889830000' }] }],
+        },
+      },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+
+    const snapshot = await client.getAccountBalances('TWrbG7F38xPMty4jRhgnBxrfAPtS84KmHK', [
+      NILE_USDT,
+    ]);
+
+    expect(snapshot.trx).toBe('143101300');
+    expect(snapshot.trc20).toEqual({ [NILE_USDT]: '889830000' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('an activated address whose list lacks a requested token reads that token from its contract', async () => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: {
+        status: 200,
+        body: { success: true, data: [{ balance: 5, trc20: [{ [NILE_USDT]: '10' }] }] },
+      },
+      balanceOf: { [USDC_CONTRACT]: balanceOfAnswer(42n) },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+
+    const snapshot = await client.getAccountBalances(S18_DEPOSIT, [NILE_USDT, USDC_CONTRACT]);
+
+    expect(snapshot.trc20).toEqual({ [NILE_USDT]: '10', [USDC_CONTRACT]: '42' });
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(String(calls[1].init?.body)).contract_address).toBe(USDC_CONTRACT);
+  });
+
+  it('a 429 on balanceOf past the retry budget throws — never a silent 0', async () => {
+    const { mock } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: { status: 429, body: {} } },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock, {
+      maxRetries: 1,
+      sleepFn: noSleep,
+    });
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridRateLimitError,
+    );
+  });
+
+  it('a 429 on the account read past the retry budget throws', async () => {
+    const { mock } = buildBalanceFetchMock({ account: { status: 429, body: {} } });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock, {
+      maxRetries: 1,
+      sleepFn: noSleep,
+    });
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridRateLimitError,
+    );
+  });
+
+  it('a 5xx on balanceOf past the retry budget throws TronGridHttpError', async () => {
+    const { mock } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: { status: 502, body: {} } },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock, {
+      maxRetries: 1,
+      sleepFn: noSleep,
+    });
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridHttpError,
+    );
+  });
+
+  it.each([
+    ['success:false', { success: false, error: 'boom' }],
+    ['no success flag', { data: [] }],
+    ['no data array', { success: true }],
+    ['data is an object', { success: true, data: {} }],
+    ['data[0] is not an object', { success: true, data: ['x'] }],
+    ['negative TRX balance', { success: true, data: [{ balance: -1 }] }],
+    ['fractional TRX balance', { success: true, data: [{ balance: 1.5 }] }],
+    ['TRX balance not a number', { success: true, data: [{ balance: 'abc' }] }],
+    [
+      'requested token with a non-integer value',
+      { success: true, data: [{ trc20: [{ [NILE_USDT]: '1.5' }] }] },
+    ],
+    [
+      'requested token with a null value',
+      { success: true, data: [{ trc20: [{ [NILE_USDT]: null }] }] },
+    ],
+    ['non-object body', 'not json object'],
+  ])('an unexpected account answer (%s) throws instead of reading 0', async (_label, body) => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: { status: 200, body },
+      balanceOf: { [NILE_USDT]: balanceOfAnswer(51_770_000n) },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const before = await apiErrorCount('accounts.get', 'unexpected_response');
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridUnexpectedResponseError,
+    );
+    expect(calls).toHaveLength(1); // no fallback read guesses past a bad answer
+    // B4 — counted once, so tron-api-errors-high sees an HTTP 200 that was not an answer.
+    expect(await apiErrorCount('accounts.get', 'unexpected_response')).toBe(before + 1);
+  });
+
+  it.each([
+    [
+      'refused (CONTRACT_VALIDATE_ERROR — not a contract, Nile)',
+      { result: { code: 'CONTRACT_VALIDATE_ERROR', message: 'Smart contract is not exist.' } },
+    ],
+    [
+      'refused (OTHER_ERROR — owner_address missing, Nile)',
+      { result: { code: 'OTHER_ERROR', message: "owner_address isn't set." } },
+    ],
+    [
+      'executed but reverted (message)',
+      {
+        result: { result: true, message: 'REVERT opcode executed' },
+        constant_result: ['00'.repeat(32)],
+      },
+    ],
+    [
+      'executed but reverted (ret)',
+      {
+        result: { result: true },
+        constant_result: ['00'.repeat(32)],
+        transaction: { ret: [{ ret: 'REVERT' }] },
+      },
+    ],
+    ['no constant_result', { result: { result: true } }],
+    ['empty constant_result', { result: { result: true }, constant_result: [] }],
+    ['short word', { result: { result: true }, constant_result: ['0315f290'] }],
+    ['non-hex word', { result: { result: true }, constant_result: ['zz'.repeat(32)] }],
+    [
+      'two words',
+      { result: { result: true }, constant_result: ['00'.repeat(32), '00'.repeat(32)] },
+    ],
+    ['empty body', {}],
+    [
+      'not executed (result.result false) though a word is present',
+      { result: { result: false }, constant_result: ['00'.repeat(31) + '2a'] },
+    ],
+    ['no result flag though a word is present', { constant_result: ['00'.repeat(31) + '2a'] }],
+  ])(
+    'a balanceOf answer that is not one word (%s) throws instead of reading 0',
+    async (_label, body) => {
+      const { mock } = buildBalanceFetchMock({
+        account: UNACTIVATED,
+        balanceOf: { [NILE_USDT]: { status: 200, body } },
+      });
+      const client = new TronGridClient('https://full', 'https://solid', '', mock);
+      const before = await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response');
+      await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+        TronGridUnexpectedResponseError,
+      );
+      // B4 — a refused/reverted balanceOf is HTTP 200: only this counter shows it.
+      expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response')).toBe(before + 1);
+    },
+  );
+
+  it('B4 — an HTTP failure on balanceOf is counted once as http_<code>, not also as unexpected_response', async () => {
+    const { mock } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: { status: 400, body: {} } },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const http400Before = await apiErrorCount(BALANCE_OF_ENDPOINT, 'http_400');
+    const unexpectedBefore = await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response');
+    await expect(client.getAccountBalances(S18_DEPOSIT, [NILE_USDT])).rejects.toBeInstanceOf(
+      TronGridHttpError,
+    );
+    expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'http_400')).toBe(http400Before + 1);
+    expect(await apiErrorCount(BALANCE_OF_ENDPOINT, 'unexpected_response')).toBe(unexpectedBefore);
+  });
+
+  it('an unparseable owner address never reaches the node', async () => {
+    const { mock, calls } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: balanceOfAnswer(1n) },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    await expect(client.getTrc20BalanceOf(NILE_USDT, 'not-an-address')).rejects.toBeInstanceOf(
+      TronGridUnexpectedResponseError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it('decodes a balance above 2^53 exactly (raw integer string, no float)', async () => {
+    const big = 2n ** 64n + 12_345n;
+    const { mock } = buildBalanceFetchMock({
+      account: UNACTIVATED,
+      balanceOf: { [NILE_USDT]: balanceOfAnswer(big) },
+    });
+    const client = new TronGridClient('https://full', 'https://solid', '', mock);
+    const snapshot = await client.getAccountBalances(S18_DEPOSIT, [NILE_USDT]);
+    expect(snapshot.trc20[NILE_USDT]).toBe(big.toString());
   });
 });
