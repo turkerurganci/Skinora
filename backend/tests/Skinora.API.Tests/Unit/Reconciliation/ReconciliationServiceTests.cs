@@ -1401,21 +1401,52 @@ public sealed class ReconciliationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task T158_Tron_IsStillOneRequest_AndAnAbortedRoundIsReportedFailed()
+    public async Task T172k_Tron_AnAbortedChunk_FailsTheRound_AndIsReportedFailed()
     {
+        // T158 sent TRON as one request; since T172k it is chunked like
+        // Ethereum (an unswept deposit costs two TronGrid round trips —
+        // TronBalanceSnapshotBudgetTests). The first chunk failing stops the round.
         for (var i = 0; i < 45; i++) await SeedDepositAddressAsync($"TDeposit{i:D30}");
         _sidecar.QueueUnavailable();
 
-        await _sut.RunAsync(CancellationToken.None);
+        var outcome = await _sut.RunAsync(CancellationToken.None);
 
-        Assert.Equal(45, Assert.Single(_sidecar.Calls).Count);
+        Assert.Equal(10, Assert.Single(_sidecar.Calls).Count);
+        Assert.Equal(0, outcome.DepositAddressesChecked);
         Assert.Equal((BlockchainNetwork.TRON, false), Assert.Single(_runs.Reports));
+    }
+
+    [Fact]
+    public async Task T172k_Tron_BalanceSnapshot_IsReadInChunksOfTen_AndEveryAddressIsChecked()
+    {
+        var tron = new EchoBalancesSidecar();
+        var sut = TronSut(tron);
+        for (var i = 0; i < 45; i++) await SeedDepositAddressAsync($"TDeposit{i:D30}");
+
+        var outcome = await sut.RunAsync(CancellationToken.None);
+
+        Assert.Equal(45, outcome.DepositAddressesChecked);
+        Assert.Equal(new[] { 10, 10, 10, 10, 5 }, tron.Calls.Select(c => c.Count).ToArray());
+        Assert.Equal(45, tron.Calls.SelectMany(c => c).Distinct().Count());
+        Assert.Equal((BlockchainNetwork.TRON, true), Assert.Single(_runs.Reports));
     }
 
     private ReconciliationService EthereumSut(IBlockchainSidecarClient eth) =>
         new(
             _db,
             new FakeBlockchainServiceRegistry().With(BlockchainNetwork.ETHEREUM, sidecar: eth),
+            _publisher,
+            _walletAddresses,
+            _runs,
+            _outbox,
+            Contracts,
+            _clock,
+            NullLogger<ReconciliationService>.Instance);
+
+    private ReconciliationService TronSut(IBlockchainSidecarClient tron) =>
+        new(
+            _db,
+            FakeBlockchainServiceRegistry.ForTron(sidecar: tron),
             _publisher,
             _walletAddresses,
             _runs,

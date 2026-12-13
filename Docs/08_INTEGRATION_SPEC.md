@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.56** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-09 — T172h: §2.4.1 teklif listesi isteği teklif sayfası Referer'ını taşır; 401 dayanağı (§2.7). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-13 — T172k: §3 TronGrid uçları — hesap okuması ve aktive olmamış adreste `balanceOf` ile token bakiyesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -552,7 +552,8 @@ Tüm blockchain işlemleri (adres üretimi, ödeme izleme, transfer, iade) ağ b
 | `POST /wallet/broadcasttransaction` | İmzalanmış transaction yayınlama | Her transfer işleminde |
 | `GET /v1/accounts/{address}/transactions/trc20` | Adrese gelen TRC-20 transferlerini sorgulama | Ödeme monitoring (ödeme beklenirken 3 sn, onaylandıktan sonra sweep'e kadar 15 dk — 05 §3.3, §3.4) |
 | `POST /wallet/triggersmartcontract` | TRC-20 token transfer fonksiyonu çağrısı | Satıcıya ödeme, iade |
-| `POST /wallet/triggerconstantcontract` | TRC-20 bakiye sorgulama (read-only) | Doğrulama |
+| `GET /v1/accounts/{address}` | Adresin TRX bakiyesi ve TRC-20 listesi; hiç TRX almamış (aktive olmamış) adres için `{"data": [], "success": true}` — token bakiyesi hakkında bilgi değildir | Bakiye anlık görüntüsü (`POST /api/wallet/balances`): mutabakat günde bir, sıcak cüzdan izleyicisi 15 dk, admin cüzdan özeti (05 §3.3) |
+| `POST /wallet/triggerconstantcontract` | Salt okur kontrat çağrısı (imza ve yayın yok): transfer Energy simülasyonu ve TRC-20 `balanceOf` — T172k: hesabın listesinde olmayan izinli token'ın bakiyesi (aktive olmamış depozitin her token'ı), `owner_address` = okunan adres (Nile 2026-12-13: aktive olmamış adreste çalışıyor; `owner_address` yoksa düğüm reddediyor). Reddedilen, geri dönen ya da tek sözcük döndürmeyen çağrı hatadır, sıfır değil | Ücret tahmini; bakiye anlık görüntüsü (05 §3.3) |
 | `POST /walletsolidity/gettransactioninfobyid` | Confirmed/solidified transaction detayı sorgulama (tx block numarası dahil) | Onay sayısı kontrolü — yalnızca solidified veri döner, mempool dahil edilmez |
 | `GET /walletsolidity/getnowblock` | Mevcut solidified block yüksekliğini sorgulama | Finality hesabı: `currentSolidBlock - txBlock >= 20` ise PAYMENT_RECEIVED |
 | `POST /wallet/createtransaction` | TRX transfer transaction oluşturma | Gas (Energy) yönetimi |

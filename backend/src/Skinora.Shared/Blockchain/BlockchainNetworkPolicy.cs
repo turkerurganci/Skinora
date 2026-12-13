@@ -78,7 +78,12 @@ public sealed record BlockchainNetworkPolicy(
         NativeAssetDecimals: 6,
         NativeFeeUnit: "SUN",
         ReportsTronResourceUsage: true,
-        ReportsFeeInWei: false);
+        ReportsFeeInWei: false)
+    {
+        // T172k — chunked like Ethereum; the arithmetic is on the property and
+        // in TronBalanceSnapshotBudgetTests.
+        BalanceSnapshotChunkSize = 10,
+    };
 
     /// <summary>Ethereum — <c>finalized</c> blocks, ETH in wei, no Energy (08 §3.7).</summary>
     public static readonly BlockchainNetworkPolicy Ethereum = new(
@@ -144,6 +149,18 @@ public sealed record BlockchainNetworkPolicy(
     /// <c>HttpBlockchainSidecarClient.GetWalletBalancesAsync</c>); the T158
     /// value 20 ≈ 33 s worst case would not fit even that, and it ran on the
     /// 10-s wallet client (T158 doğrulaması, bulgu (i)).
+    /// <para>
+    /// T172k — TRON is chunked too (10). Its service reads an address with
+    /// sequential TronGrid round trips: the account (TRX + TRC-20 list) and,
+    /// for a token the list lacks — every token of an unactivated deposit,
+    /// i.e. every deposit until its sweep — that token's <c>balanceOf</c>
+    /// (the tokens in parallel). So an unswept deposit costs two round trips;
+    /// measured on Nile 2026-12-13 one round trip took 0.70–0.83 s, a
+    /// two-address request 1.18 s. Before T172k TRON was one request for the
+    /// whole round (up to 98 deposits + hot + cold): ≈ 80 s of round trips
+    /// even at one per address, past the 30-s budget. 10 addresses at two
+    /// round trips of ≤ 1 s each is ≤ 20 s.
+    /// </para>
     /// </summary>
     public int? BalanceSnapshotChunkSize { get; init; }
 

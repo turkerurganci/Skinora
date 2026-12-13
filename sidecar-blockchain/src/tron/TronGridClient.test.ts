@@ -765,6 +765,11 @@ describe('TronGridClient.getAccountBalances() — T172k unactivated address and 
       { result: { result: true }, constant_result: ['00'.repeat(32), '00'.repeat(32)] },
     ],
     ['empty body', {}],
+    [
+      'not executed (result.result false) though a word is present',
+      { result: { result: false }, constant_result: ['00'.repeat(31) + '2a'] },
+    ],
+    ['no result flag though a word is present', { constant_result: ['00'.repeat(31) + '2a'] }],
   ])(
     'a balanceOf answer that is not one word (%s) throws instead of reading 0',
     async (_label, body) => {
