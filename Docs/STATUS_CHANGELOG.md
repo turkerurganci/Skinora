@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-12 — T172j ⏳ yapım bitti, PR #399 (alarmlar Türkçe; değerlendirme hatası KeepLast ile durum değiştirmez, para alarmı sayılmaz; izleme kuralı uyarı yolunda — yalnız ~6 dk kesintisiz hatada, kısa kilit sessiz (doğrulama tur 2); Grafana SQLite WAL; ⚠ PARA); doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-12 — T172i ◐ doğrulama tur 4 PASS ((1)–(6) ✓; tur 4 S4-1 main birleştirme, S4-2 Türkçe bekleme süresi metinleri, S4-3 kayıtlar; kalan (7) deneme yayınına kurulum, 2026-12-13T12:00Z sonrası, sahip onayıyla; PR #398; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-12 — T172g ✓ Tamamlandı: kriter (10) S18 Tec-9 ölçümü kapandı (geçiş takas + 7 gün + 40–55 dk, gün sınırı payı yok, sertifika alanları ve assetid aynı, hiçbir varsayım çürümedi; ⚠ PARA).
