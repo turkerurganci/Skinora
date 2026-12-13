@@ -778,9 +778,10 @@ jobs:
 
   # ----------------------------------------------------------------------------
   # E2E suites — moved to e2e.yml on 2026-12-12 (owner decision; the repo went
-  # private and the legs were 84% of CI minutes). They run weekly on main and
-  # on demand: `gh workflow run e2e.yml --ref <branch>`. They were advisory and
-  # outside ci-gate.needs here too, so the gate below is unchanged.
+  # private and the legs were 84% of CI minutes). Since 2026-12-13 they run
+  # only on demand (`gh workflow run e2e.yml --ref <branch>`; when to ask:
+  # Docs/CI_CD_SETUP.md §1). They were advisory and outside ci-gate.needs here
+  # too, so the gate below is unchanged.
   # ----------------------------------------------------------------------------
 
   # ----------------------------------------------------------------------------

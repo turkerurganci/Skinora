@@ -1,6 +1,6 @@
 # Skinora — CI/CD Setup Kılavuzu
 
-**Son güncelleme:** 2026-12-12 — E2E ayrı workflow'a alındı (haftalık + istek üzerine).
+**Son güncelleme:** 2026-12-13 — E2E yalnız istek üzerine: merge sonrası ve kurulumdan önce proje sahibine sorulur.
 
 Bu doküman, T11 ile kurulan CI/CD pipeline'ının repo ayarlarında nasıl aktifleştirileceğini ve operasyonel bilgileri içerir. Workflow dosyaları kod tabanında olduğu için git ile yönetilir; ama **branch protection kuralları, secret'lar ve repo ayarları GitHub UI/API'den manuel** yapılmalıdır.
 
@@ -12,10 +12,16 @@ Bu doküman, T11 ile kurulan CI/CD pipeline'ının repo ayarlarında nasıl akti
 |---|---|---|
 | `.github/workflows/ci.yml` | 09 §21.4'teki 6 adımlı pipeline + Docker build doğrulaması | `pull_request` ve `push` (main, develop) |
 | `.github/workflows/docker-publish.yml` | 4 servis image'ini ghcr.io'ya push | `push` (main) + `workflow_dispatch` |
-| `.github/workflows/e2e.yml` | E2E takımları (12 bacak, uyarı amaçlı — CI Gate'e girmez) | `schedule` (pazartesi 03:00 UTC, main) + `workflow_dispatch` (`gh workflow run e2e.yml --ref <dal>`) |
-
-**Dakika bütçesi (2026-12-12, proje sahibi kararı):** Repo private yapıldı; GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunun ölçümünde (2026-11-12 → 12-12) E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si; tam takım ~135 dk). Bu yüzden E2E artık her PR'da koşmaz: haftada bir main'de ve istek üzerine koşar. Para, mutabakat ya da E2E düzeneğinin kendisini değiştiren PR'da merge'den önce `gh workflow run e2e.yml --ref <dal>` ile koşturulur. Tahmini aylık kullanım ~1.700–2.000 dk (PR CI ~1.100 + yayın ~65 + haftalık E2E ~585 + istek üzerine koşular).
+| `.github/workflows/e2e.yml` | E2E takımları (12 bacak, uyarı amaçlı — CI Gate'e girmez) | yalnız `workflow_dispatch` (`gh workflow run e2e.yml --ref <dal>`); ne zaman sorulacağı aşağıda |
 | `.github/pull_request_template.md` | PR şablonu (09 §21.3 kuralları) | PR açılınca otomatik |
+
+**Dakika bütçesi (2026-12-12, proje sahibi kararı):** Repo private yapıldı; GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunun ölçümünde (2026-11-12 → 12-12) E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si; tam takım ~135 dk). Bu yüzden E2E artık her PR'da koşmaz. Para, mutabakat ya da E2E düzeneğinin kendisini değiştiren PR'da merge'den önce `gh workflow run e2e.yml --ref <dal>` ile koşturulur. Tahmini aylık kullanım: PR CI ~1.100 + yayın ~65 dk + sahibin onayladığı her E2E koşusu için ~135 dk.
+
+**E2E sorusu (2026-12-13, proje sahibi kararı):** E2E'nin zamanlayıcısı yok; haftalık koşu, sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu. Yerine:
+- **Main'e merge'den sonra:** `node scripts/e2e-due.mjs` E2E'nin sınadığı kod (`backend/`, `frontend/`, `nginx/`, `e2e/`, `sidecar-fake/`, `docker-compose.e2e.yml`, `e2e.yml`) son **tam yeşil** koşudan beri değişti mi diye bakar. `GEREKLİ` derse (çıkış 3) proje sahibine "E2E çalıştırılsın mı?" diye sorulur; art arda merge'lerde tek soru. Evet → `gh workflow run e2e.yml --ref main`, koşu bitince her bacağın sonucu bildirilir. Hayır → `node scripts/e2e-due.mjs --decline`; sonraki merge'ler yalnız bundan sonraki değişiklikleri sorar. Durum belirlenemezse (çıkış 1) de sorulur. Merge'ü alt ajan yaptıysa soru onun son raporunda yöneticiye, oradan sahibine gider.
+- **Deneme yayınına kurulumdan önce:** `node scripts/e2e-due.mjs --deploy` — `--decline` kaydını saymaz; son tam yeşil koşudan beri bu kod değiştiyse her zaman sorulur ([DEPLOY_RUNBOOK §K.10](DEPLOY_RUNBOOK.md)).
+- **"Tam yeşil" bacak bacak ölçülür**, koşunun sonucuyla değil: bacaklar `continue-on-error` olduğundan kırmızı bacaklı koşu da `success` biter (ölçüldü: `ci.yml` koşusu 48230120588 yedi kırmızı E2E bacağıyla `success`).
+- **Güvence:** proje sahibinin makinesinde kullanıcı düzeyi bir hook, bu repoda her `gh pr merge`'den sonra betiği koşar ve sonucu oturumun bağlamına koyar. Betik koşu başlatmaz; yalnız sorunun gerekip gerekmediğini söyler.
 
 ### `ci.yml` job sırası
 
