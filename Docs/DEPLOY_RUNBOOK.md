@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — T172j: §P.4 Türkçe alarmlar, KeepLast + iki izleme kuralı, WAL. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-13 — §K.10 kod güncelleme adımları + nginx yeniden başlatma tuzağı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1379,6 +1379,17 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 | Başka makineden tarama | `nmap -Pn -p-`: yalnız `22/tcp open`, 65534 port `filtered` |
 
 **PC'de çift yığın kilidi:** PC'deki `.env.trial` → `.env.trial.moved-to-vps-20261213` yapıldı; PC'de `$TRIAL` artık `couldn't find env file` ile durur. Aynı tohum ve sıcak anahtarla iki yığın aynı anda açılmaz (§K.3); aynı tünel iki yerde açılırsa Cloudflare trafiği iki ayrı veritabanına böler. PC'deki volume'ler geri dönüş için silinmedi.
+
+**Kod güncelleme (sunucuda) — ölçülen sıra (T172i + T172j kurulumu, 2026-12-13):**
+
+1. Yönetici PC'sinde `node scripts/e2e-due.mjs --deploy --target <commit>` (yukarıdaki E2E sorusu); gerekirse sahibe sor, onay al.
+2. Kodu getir: PC'de `git bundle create x.bundle refs/remotes/origin/main` → `scp` → sunucuda `git -C /opt/skinora fetch /root/x.bundle refs/remotes/origin/main:refs/remotes/origin/main && git -C /opt/skinora checkout -B main origin/main`.
+3. İzin kontrolü: `umask 077` ile checkout edildiyse yukarıdaki `chmod -R u+rwX,go+rX` düzeltmesi (`secrets`, `backups`, `.env.trial`, `.git` hariç); aksi hâlde `skinora-db` `Permission denied` ile döner.
+4. `$TRIAL build <değişen imajlar>` (örnek: `skinora-backend skinora-frontend`; 28 dk sürdü, 15:28–15:56Z).
+5. `$TRIAL up -d --wait` (yaklaşık 2 dk).
+6. Değişen yapılandırmaya göre ek `$TRIAL up -d --wait --force-recreate <servisler>` (örnek: Grafana alarm dosyaları değiştiyse `skinora-grafana-provisioning skinora-grafana skinora-prometheus`).
+7. **Backend ya da frontend yeniden oluştuysa `$TRIAL restart skinora-reverse-proxy`.** Ölçülen tuzak: nginx eski backend IP'sinde kalır, `/api/*` ~5 dk 502 verir (günlük: `connect() failed (111) … upstream`). Yerel yığındaki aynı tuzak gibi.
+8. Doğrula: `/api/health` 200, `/tr` 200, 15 sürekli servis Up/healthy, §P.6 kontrolleri (alarm kuralları değiştiyse satır 9: `up{job="skinora-grafana"}` = 1, `grafana_alerting_rule_evaluation_failures_total{org="1"}` = 0, kural sayısı).
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.

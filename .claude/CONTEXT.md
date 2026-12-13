@@ -158,6 +158,7 @@ Skinora: CS2 item ticaretinde alıcı ve satıcı arasında güvenli, otomatik b
 | `.gitattributes` | Shell script + YAML LF line ending zorunluluğu |
 | `Docs/CI_CD_SETUP.md` | Branch protection setup kılavuzu (discipline-only rejim + hedef konfigürasyon) |
 | `Docs/BYPASS_LOG.md` | Direct push bypass kayıtları (pre-push hook otomatik yazar) |
+| `Docs/PLAYBOOK_FEEDBACK.md` | Playbook'a ileride girecek süreç kuralları (Skinora'nın geri akış listesi; INSTRUCTIONS §2) |
 | `scripts/git-hooks/pre-push` | main/develop direct push bloklama + bypass auto-log |
 | `scripts/git-hooks/install.sh` | `git config core.hooksPath scripts/git-hooks` ile hook kurulumu |
 | `scripts/git-hooks/README.md` | Hook onboarding, test, bypass, devre dışı bırakma rehberi |

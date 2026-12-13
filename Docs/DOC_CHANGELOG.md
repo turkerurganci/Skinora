@@ -322,7 +322,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2026-12-13 (**E2E sorusu (proje sahibi kararı):** §K.10'a kurulumdan önce `node scripts/e2e-due.mjs --deploy --target <commit>`; `GEREKLİ` ya da belirlenemedi derse sahibine "E2E çalıştırılsın mı?" diye sorulur. E2E artık zamanlayıcıyla koşmuyor (CI_CD_SETUP §1).)
+2026-12-13 (**Kod güncelleme adımları (T172i + T172j kurulumu):** §K.10'a "Kod güncelleme (sunucuda)" sırası — e2e-due, bundle/checkout, izin kontrolü, build, up, gerekirse force-recreate, backend ya da frontend yeniden oluştuysa `restart skinora-reverse-proxy` (ölçülen tuzak: nginx eski backend IP'sinde kalır, `/api/*` ~5 dk 502), sonra `/api/health` ve §P.6.) · 2026-12-13 (**E2E sorusu (proje sahibi kararı):** §K.10'a kurulumdan önce `node scripts/e2e-due.mjs --deploy --target <commit>`; `GEREKLİ` ya da belirlenemedi derse sahibine "E2E çalıştırılsın mı?" diye sorulur. E2E artık zamanlayıcıyla koşmuyor (CI_CD_SETUP §1).)
 
 2026-12-13 (**deneme yayını kiralık sunucuya (proje sahibi kararı 2026-12-12):** §K bağlamına güncelleme notu; yeni §K.10 — Contabo Cloud VPS 6, SSH yalnız anahtarla, ufw yalnız 22, kod git bundle ile, izin kuralları ve ölçülen `umask 077` tuzağı (db exit 126), dokuz volume'ün birebir taşınması, kontrol tablosu (16 servis, 67 migration, tünel, Steam oturumu, `ss`, dış `nmap`), PC'de çift yığın kilidi, gerçek ağdan önce açık kalan beş madde. Sunucu IP'si yazılmadı.)
 
