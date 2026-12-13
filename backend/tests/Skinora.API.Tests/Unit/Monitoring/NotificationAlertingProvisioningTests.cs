@@ -506,6 +506,13 @@ public sealed class NotificationAlertingProvisioningTests
             emailAlert);
         Assert.Single(Regex.Matches(emailAlert, "Başladı"));
         Assert.Single(Regex.Matches(emailAlert, "Çözüldü"));
+        // Doğrulama tur 4 bulgu 4: the e-mail body's labels are pinned too —
+        // "Özet:" → "Summary:" stayed green before.
+        Assert.Contains(indent + "[{{ template \"skinora.severity\" . }}] {{ .Labels.alertname }}" + indent + "Özet: {{ .Annotations.summary }}" + indent, emailAlert);
+        Assert.Contains("{{ if .Annotations.description }}Açıklama: {{ .Annotations.description }}" + indent, emailAlert);
+        var emailBody = TemplateDefinition(templates, "skinora.email.body");
+        Assert.Contains("{{ if .Alerts.Firing -}}" + indent + "SÜREN ({{ len .Alerts.Firing }})" + indent, emailBody);
+        Assert.Contains("{{- if .Alerts.Resolved -}}" + indent + "ÇÖZÜLEN ({{ len .Alerts.Resolved }})" + indent, emailBody);
         // The English headers of T165 (and Grafana's default e-mail list).
         foreach (var english in new[] { "FIRING", "RESOLVED", "WARNING", "alert(s)" })
         {

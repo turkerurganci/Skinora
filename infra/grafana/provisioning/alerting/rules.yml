@@ -2612,7 +2612,10 @@ groups:
       # KeepLast like every rule above: when this rule cannot run either
       # (Prometheus down, every rule failing) grafana-alerting-unavailable
       # speaks. Grafana not scraped: the counter reads 0 — that rule speaks
-      # too.
+      # too. Gap (tur 4 bulgu 1, kept by the manager): if every rule fails
+      # but grafana-alerting-unavailable's own `up` query still answers, both
+      # watchdogs stay silent however long it lasts — seen only with a
+      # selective injected failure; a lock or Prometheus down fails both.
       - uid: grafana-rule-evaluation-failing
         title: Alarm Kuralları Çalıştırılamıyor
         condition: C
@@ -2661,7 +2664,10 @@ groups:
             tekrar tekrar kör kalır. Bütün kurallar çalıştırılamıyorsa (Prometheus
             düşük, Grafana'nın veritabanı kilitli) ya da Grafana izlenemiyorsa bu kural
             da susar; o durumu "Alarm Kuralları Hiç Çalışmıyor Ya Da Grafana
-            İzlenemiyor" uyarısı bildirir. Olası nedenler: Grafana'nın kendi
+            İzlenemiyor" uyarısı bildirir — ama yalnız o kural da çalıştırılamıyorsa
+            ya da Grafana kazınamıyorsa. Bu kural dahil her kural düşüp yalnız o kural
+            çalışırsa ikisi de susar (yalnız yapay hata enjeksiyonuyla görüldü;
+            DEPLOY_RUNBOOK §P.4). Olası nedenler: Grafana'nın kendi
             veritabanı kilitli ("database is locked"), Prometheus bazı sorgulara cevap
             vermiyor. Hata veren kural, Grafana → Alerting → Alert rules listesinde
             örnek durumu "(Error, KeepLast)" olan kuraldır (ör. "Normal (Error,
@@ -2729,8 +2735,9 @@ groups:
             durumunda kalır (execErrState: KeepLast), yani bu sürede hiçbir yeni alarm
             gelmez. Bildirim için hatanın 6 dakikadan uzun kesintisiz sürmesi gerekir
             (7 dakikalık bir kilit her zaman yeter); bildirim hatanın başlamasından
-            yaklaşık 6,5–7,5 dakika sonra gelir. Hata biter bitmez bir sonraki
-            değerlendirmede ÇÖZÜLDÜ gelir. Olası nedenler: Prometheus çalışmıyor ya da
+            yaklaşık 6,5–7,5 dakika sonra gelir. Hata bitince kural bir sonraki
+            değerlendirmede Normal'e döner; ÇÖZÜLDÜ mesajı bildirim grubunun 5
+            dakikalık aralığı yüzünden yaklaşık 3–5 dakika sonra gelir. Olası nedenler: Prometheus çalışmıyor ya da
             cevap vermiyor, Grafana'nın kendi veritabanı kilitli ("database is
             locked"), Prometheus Grafana'nın /metrics adresine ulaşamıyor. Nedeni
             Grafana → Alerting → Alert rules listesinde bu kuralın örneğindeki "Error"

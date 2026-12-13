@@ -269,6 +269,19 @@ Toplam: A 11 Telegram + 2 e-posta, B 13 Telegram + 2 e-posta (B0 ve kurulumdan s
 | R18 | Sayaç kuralından `execErrState` silindi | ✓ 1 kırmızı — `EveryRule_KeepsItsLastState…` |
 | R19 | Sayaç kuralına `up` terimi geri eklendi | ✓ 1 kırmızı — `Watchdog_ReadsGrafanasEvaluationFailures_…` |
 
+### Tur 4 — ✓ PASS (`5cb0677b`, yalnız S4) → kapanış: bu turun tek kapanış commit'i (PR #399, "T172j: doğrulama tur 4 S4 kapanışı")
+
+Para kuralları, iki izleme kuralının ifadesi, penceresi, `for`'u ve `execErrState`'i değişmedi; yalnız metin, belge ve test.
+
+| # | Seviye | Bulgu | Kapanış |
+|---|---|---|---|
+| 1 | S4 | Bütün kurallar (sayaç kuralı dahil) düşüp yalnız `grafana-alerting-unavailable`'ın `up` sorgusu cevap alırsa iki izleme kuralı da susar (yalnız seçici, yapay hata enjeksiyonuyla görüldü, 10 dk uyarı yok) | Yönetici kararı: davranış kalır, belgelendi. 05 §9.3 ve DEPLOY_RUNBOOK §P.4'te "İki izleme kuralının birlikte sustuğu durum": ne zaman olabilir (tahmin: Prometheus yalnız ağır sorgulara cevap veremezken), para alarmı kalıcı susmaz (değerlendirme dönünce çalar), elle görme (kural listesinde "(Error, KeepLast)", sayaç kuralı da öyleyken öteki Normal). Sayaç kuralının açıklaması ve `rules.yml` yorumu "öteki kural yalnız kendisi de düşerse ya da Grafana kazınamazsa bildirir" diye düzeltildi; §P.4'teki "bütün kurallar düşünce … aşağıdaki kural bildirir" cümlesi de |
+| 2 | S4 | `grafana-alerting-unavailable` açıklaması "hata biter bitmez ÇÖZÜLDÜ gelir" diyordu | Açıklama: "bir sonraki değerlendirmede Normal'e döner; ÇÖZÜLDÜ mesajı 5 dk'lık grup aralığı yüzünden ~3–5 dk sonra gelir". §P.4'e ölçülen aralık eklendi (3 dk 1 sn – 4 dk 33 sn); başka belgede aynı ifade yok |
+| 3 | S4 | Repo MEMORY ve IMPLEMENTATION_STATUS T172j satırları tur 2 düzenini anlatıyordu; DEPLOY_RUNBOOK başlığı 158 karakter | İki kayıt iki kurallı düzene çekildi, durum ◐ ((7) kurulum bekliyor; eski "Son güncelleme" STATUS_CHANGELOG'a taşındı). Runbook başlığı tek cümle, ≤ 150 karakter; çıkarılan §K.10 ayrıntısı DOC_CHANGELOG'da |
+| 4 | S4 | E-posta gövdesindeki etiketler testte sabit değildi ("Özet:" → "Summary:" yeşil kaldı) | `ContactPoints_EveryReceiverSpeaksTurkish` "Özet:", "Açıklama:", "SÜREN (", "ÇÖZÜLEN (" satırlarını sabitler. Bozma (her biri tek değişiklik, 270 test): "Özet:" → "Summary:", "Açıklama:" → "Description:", "SÜREN (" → "FIRING (", "ÇÖZÜLEN (" → "RESOLVED (" — dördü de 1 kırmızı |
+
+Testler: `NotificationAlertingProvisioningTests` 270/270, Monitoring 344/344 (LocalDB, `--no-build`), `node --test "scripts/**/*.test.mjs"` 303/303, `dotnet format --verify-no-changes --severity error` temiz.
+
 ## Gerçek Uç
 
 - Gerçek uç: **yöneticide / kurulumda.** Dış uca istek atan kod değişmedi (Grafana'nın Telegram/SMTP gönderimi aynı), ama Telegram'a giden metin değişti. Gerçek Telegram/e-postaya gönderim yapılmadı: deneme yayınına dokunmak yasak, sırlar okunmuyor. Telegram HTML kipine uygunluk testle (`<>&` yok) ve yerel webhook çıktısıyla gösterildi; gerçek görünüm kurulumda DEPLOY_RUNBOOK §P.6 deneme alarmıyla görülmeli.
