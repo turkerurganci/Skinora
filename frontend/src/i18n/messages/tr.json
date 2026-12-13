@@ -760,7 +760,7 @@
         },
         "SETTLEMENT_PROTECTION_OVERDUE": {
           "label": "Süresinde doğrulanmadı",
-          "description": "Ödeme uygun zamanından 48 saat sonra hâlâ doğrulanmadı; kontrolün kaydı nedeni söyler. Sonraki temiz okumalar mutabakatı kendiliğinden doğrulayabilir."
+          "description": "Ödeme uygun zamanından sonra süre aşımı eşiği (ayar: settlement.protection_overdue_hours, varsayılan 48 saat) doldu ve hâlâ doğrulanmadı; kontrolün kaydı nedeni söyler. Sonraki temiz okumalar mutabakatı kendiliğinden doğrulayabilir."
         }
       },
       "blockers": {
@@ -777,12 +777,15 @@
       "effectNoUndo": "Bu kararı geri alan bir düğme yoktur.",
       "reasonLabel": "Karar gerekçesi",
       "reasonPlaceholder": "Neye bakıldığını yazın: alıcı onayı, Steam takas geçmişi, itiraz yok…",
+      "ownTransactionWarning": "Dikkat: bu işlemin tarafı (satıcı ya da alıcı) sizsiniz. Kendi işleminizin mutabakatını kapatıyorsunuz; mümkünse kararı başka bir admin versin.",
+      "noLongerClearable": "İşlemin güncel hâli artık bu düğmeyle kapatılamaz. Pencereyi kapatıp detaya bakın.",
       "success": "Mutabakat satıcı lehine kapatıldı; ödeme kuyruğa girecek.",
       "errors": {
         "NOT_FOUND": "İşlem bulunamadı. Sayfayı yenileyin.",
         "NOT_ESCALATED": "Bu işlemin mutabakatı admin'e eskale edilmemiş; yalnız eskale edilmiş mutabakat kapatılabilir.",
         "ALREADY_RESOLVED": "Mutabakat zaten sonuçlanmış. Detay yenilendi.",
         "STATE_CONFLICT": "İşlemin durumu değişti: \"Teslim edildi\" durumunda değil, acil bekletmede ya da açık bir itiraz var. Detay yenilendi.",
+        "CHANGED_MEANWHILE": "İşlem bu arada değişti (aynı anda başka bir karar, itiraz ya da bekletme geldi); hiçbir şey kaydedilmedi. Detay yenilendi, güncel hâline bakıp yeniden karar verin.",
         "VALIDATION": "Gerekçe en az 10 karakter olmalı.",
         "FORBIDDEN": "Bu işlem için MANAGE_DISPUTES yetkisi gerekir.",
         "GENERIC": "Mutabakat kapatılamadı. Bağlantıyı kontrol edip tekrar deneyin."

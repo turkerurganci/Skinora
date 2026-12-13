@@ -1,6 +1,6 @@
 # T172l — Admin panelinde "mutabakatı satıcı lehine kapat" düğmesi (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ doğrulama bekliyor — (1)–(6) ✓; (7) deneme yayınına kurulum yöneticide (sahip onayıyla) | **Tarih:** 2026-12-13
+**Faz:** F9 | **Durum:** ◐ doğrulama tur 1 PASS (yalnız 7 S4, aynı dalda kapatıldı) — (1)–(6) ✓; (7) deneme yayınına kurulum bekliyor (yönetici, sahip onayıyla) | **Tarih:** 2026-12-13 (tur 1 kapanışı 2026-12-14)
 
 ## Sorun
 
@@ -19,7 +19,7 @@ AD32 `POST /admin/transactions/:id/clear-settlement` (T129) eskale mutabakatı s
   - "Satıcı lehine kapat" düğmesi yalnız `canClearSettlement` doğru ve kullanıcıda `MANAGE_DISPUTES` (super_admin her zaman) varsa görünür.
   - Onay penceresi: "Ne olur?" listesi (süpürme, sonra ödeme kuyruğa girer, işlem ödeme gönderilene kadar "Teslim edildi"; para ancak giden ödeme onayıyla çıkar — Cüzdanlar → Onay bekleyen ödemeler; alıcı lehine karar dispute yoludur; geri alan düğme yok); gerekçe zorunlu, ≥ 10 karakter (kırpılmış), gönderilen metin kırpılmış.
   - Hata eşlemesi: 404 → bulunamadı; 422 `SETTLEMENT_NOT_ESCALATED` / `SETTLEMENT_ALREADY_RESOLVED` ayrı metin; 409 → durum değişti; 400 → gerekçe; 403 → yetki; diğer → genel. Hata pencerede gösterilir, detay yeniden çekilir. Başarıda bildirim + detay ve liste sorguları yenilenir.
-  - Liste: durum hücresinde "Mutabakat admin bekliyor" rozeti; filtre seçeneği.
+  - Liste: durum hücresinde "Karar bekliyor" rozeti; filtre seçeneği "Mutabakat kararı bekleyen".
   - Metinler tr, en, es, zh (`adminTransactions.settlement.*`, `statusGroup.SETTLEMENT_REVIEW`); i18n eşliği 2056 anahtar, yeni uyarı yok.
 - **Belgeler:** 04 §8.4–§8.5 (v4.22), 07 §9.6, §9.7, §9.22b (v4.34), DEPLOY_RUNBOOK §I.3–§I.6 (SQL/API yerine ekran ve düğme; SQL yedek yol olarak kaldı), DOC_CHANGELOG, plan `11_F9.md` v1.41.
 
@@ -69,6 +69,7 @@ Yığın sonunda `docker compose -f docker-compose.e2e.yml down -v` ile kapatıl
 - `dotnet format Skinora.sln --verify-no-changes` (`backend/`) → hata yok.
 - Ön yüz: `npx vitest run` → **62 dosya, 619/619** ✓ (yeni `SettlementClearance.test.tsx` 44); `npm run lint` 0; `tsc --noEmit` 0; `prettier --check --end-of-line auto` temiz; `npm run i18n:check` eşlik tamam.
 - `node --test "scripts/**/*.test.mjs"` → **303/303** ✓.
+- **Tur 1 kapanışı (2026-12-14):** `Skinora.Transactions.Tests` filtre `AdminTransactionServiceTests|Settlement` → **181/181** ✓ (+1 eşzamanlılık testi); `Skinora.API.Tests` filtre `AdminTransaction|Settlement` → **22/22** ✓; `npx vitest run` → **62 dosya, 632/632** ✓ (`SettlementClearance.test.tsx` 57); lint 0, `tsc` 0, prettier (değişen dosyalar) temiz, `i18n:check` 2059 anahtar × 4 eşlik tamam; `dotnet format --verify-no-changes` değişen dosyalarda temiz (yalnız dokunulmamış `AdminTransactionSettlementTests.cs` yerel LF/CRLF uyarısı); `node --test` **303/303** ✓.
 
 ### Bozma — backend (satırı boz → derle → ilgili testler → geri yaz)
 
@@ -110,6 +111,22 @@ Yok (paket, compose, secret, migration, alarm kuralı yok). Liste filtresi mevcu
 - Girdi: gerekçe kırpılıp gönderilir; sunucu ≥ 10 kuralı değişmedi. Outbox yükü yalnız JSON olarak çözülür, ham gösterilmez (React metin olarak basar).
 - Sır: yok. Deneme yayınına bağlanılmadı; `secrets/**`, `.env*` okunmadı; gerçek ağa ve Steam'e istek yok.
 
+## Doğrulama turları
+
+### Tur 1 — ✓ PASS (`d0dbca06`, yalnız 7 S4) → kapanış: bu turun tek kapanış commit'i ("T172l: doğrulama tur 1 S4 kapanışı")
+
+Düğmenin görünürlük kuralı (`SettlementClearanceRule.CanClear`), AD32'nin kabul kuralları ve giden ödeme onay kapısı değişmedi.
+
+| # | Seviye | Bulgu | Kapanış |
+|---|---|---|---|
+| S4-1 | S4 | Eşzamanlı iki AD32 ya da AD32 ile aynı anda açılan dispute → `DbUpdateConcurrencyException` → 500, ekranda yanıltıcı genel mesaj | AD32 commit'i `DbUpdateConcurrencyException`'ı yakalar: `ChangeTracker.Clear()` + 409 `TRANSACTION_CHANGED_CONCURRENTLY` (yeni `ClearSettlementStatus.ConcurrentModification`). Tek `SaveChanges` ve `RowVersion` aynı; damga, history, audit yazılmaz. Ön yüz kodu ayrı anahtara eşler (`CHANGED_MEANWHILE`, 4 dil: "işlem bu arada değişti, hiçbir şey kaydedilmedi; detay yenilendi"), detay yenilenir. Test: `ClearSettlementAsync_When_The_Row_Changes_Before_Commit_Returns_ConcurrentModification` (izlenen varlık eski, satır `ExecuteUpdate` ile dispute'lu → istisna; sonuç 409 kodu, hiçbir şey yazılmamış); ön yüz eşleme tablosu + pencere mesajı. Bozma: `catch` → `throw;` → test kırmızı (`DbUpdateConcurrencyException`), geri alındı; eşleme satırı silinince 2 ön yüz testi kırmızı. 07 §9.22b "Hatalar" |
+| S4-2 | S4 | "Para ancak onayla çıkar" cümlesi koşulsuz; T175'te kapı açılınca yanlış olur | `plan/11_F9.md` T175 kabul kriterlerine "kapı açılırken `effectApproval` metni (4 dil, 04 §8.5) kapının durumuna göre güncellenir" maddesi; dosya CRLF kaldı (`git diff --stat` 6 ekleme, 1 silme). 04 §8.5'e aynı not |
+| S4-3 | S4 | İşlemin tarafı olan admin kendi mutabakatını tek tıkla kapatabiliyor | Ara önlem: oturumdaki adminin Steam ID'si işlemin satıcısı ya da alıcısıyla aynıysa pencerenin başında kırmızı uyarı (`isOwnTransaction`, 4 dil); düğme yine çalışır. Backlog `AdminCanClearOwnSettlement` satırına ara önlem ve "görevler ayrılığı kararı T173'ten önce sahibe" notu. Test: satıcı/alıcı/ilgisiz/`me` yüklenmemiş tablosu + pencerede uyarı var (satıcı, alıcı; düğme çalışır) / yok. Bozma: uyarı hiç çizilmez → 2 kırmızı; alıcı karşılaştırması silinir → 2 kırmızı |
+| S4-4 | S4 | Detayın outbox okumasında `EventType` indeksi yok | Kod değişmedi; backlog §13'e ⚪ `SettlementOutboxEventTypeUnindexed` (hacim izlenir, gerekirse `(EventType, CreatedAt)` indeksi) |
+| S4-5 | S4 | 422/409 sonrası pencere açık, onay düğmesi etkin | `FlagActionModal`'a `confirmDisabled`; yenilenen detayda düğme artık gösterilemiyorsa (`canShowClearSettlement` yanlış) onay düğmesi kapanır, gönderim engellenir ve "artık bu düğmeyle kapatılamaz" yazılır. Test (yenilemeyi taklit eden düzenek): 422 `ALREADY_RESOLVED` ve 409 `TRANSACTION_CHANGED_CONCURRENTLY` sonrası uygun değil → kapalı, ikinci istek yok; hâlâ uygun → açık. Bozma: prop geçilmez → 2 kırmızı; modal prop'u yok sayar → 2 kırmızı |
+| S4-6 | S4 | (a) rapordaki rozet adı ekrandakinden farklı; (b) 04 §8.4 ile RUNBOOK §I.3 SQL ifadesi uyumsuz; (c) `SETTLEMENT_PROTECTION_OVERDUE` açıklamasında sabit "48 saat"; (d) liste süzgecinde uzun seçenek kesiliyor | (a) rapor "Karar bekliyor"; (b) 04 §8.4: SQL açık vakalar için yerini bırakır, kapanmış vakaların sayımı için kalır (RUNBOOK §I.3 ile aynı); (c) açıklama ayara atıf yapar (`settlement.protection_overdue_hours`, varsayılan 48 saat; 4 dil); (d) `FilterField.wide` → Durum süzgeci en az 17rem. Görüntü `f9-handoff\T172l_shots\10-list-filter-wide-{tr,es}-{light,dark}.png` (yalnız `next dev` + sahte API cevapları; ölçüm: kutu 270 px, en uzun metin es 227 px + 16 px iç boşluk, kesilme yok — `10-list-filter-wide.log`) |
+| S4-7 | S4 | main'in son 3 koşusundan biri iptal edilmiş E2E; validate.md harfiyen "dur" diyor | Yönetici kararı: kabul — iptal olan koşu elle başlatılmış isteğe bağlı E2E, push koşuları yeşil |
+
 ## Commit & PR
 
 - Dal: `task/T172l-mutabakat-dugme` (origin/main `33b91f50` üzerinden)
@@ -118,7 +135,7 @@ Yok (paket, compose, secret, migration, alarm kuralı yok). Liste filtresi mevcu
 
 ## Known Limitations / Follow-up
 
-- ⚪ `AdminCanClearOwnSettlement` (backlog) bu görevle çözülmedi: işlemin tarafı olan admin kendi mutabakatını düğmeyle de kapatabilir (kural AD32'de; görev kapsamı dışında). S18 sahibin kendi işlemi olabilir; görevler ayrılığı kararı açık.
+- ⚪ `AdminCanClearOwnSettlement` (backlog) bu görevle çözülmedi: işlemin tarafı olan admin kendi mutabakatını düğmeyle de kapatabilir (kural AD32'de; görev kapsamı dışında). Tur 1 S4-3 ara önlemi: onay penceresinde "kendi işleminiz" uyarısı. Görevler ayrılığı kararı T173'ten önce sahibe sorulacak; S18 sahibin kendi işlemiyse bu bilinçli yapılmalı.
 - Outbox 30 gün saklanır; daha eski eskalasyonda kayıtlı açıklama görünmez (ekran bunu yazar, kod ve zamanlar kalır).
 - (7) kurulum ve S18'in düğmeyle kapatılması yöneticide/sahipte.
 

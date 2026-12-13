@@ -133,6 +133,8 @@ export default function AdminTransactionsPage() {
       label: t("filters.status"),
       kind: "select",
       placeholder: t("filters.allStatuses"),
+      // "Mutabakat kararı bekleyen" / "Liquidación pendiente de decisión" (T172l S4-6d).
+      wide: true,
       options: STATUS_GROUP_VALUES.map((v) => ({ value: v, label: tGroup(v) })),
     },
     {

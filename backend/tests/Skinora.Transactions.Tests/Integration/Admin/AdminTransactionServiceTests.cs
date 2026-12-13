@@ -830,6 +830,53 @@ public class AdminTransactionServiceTests : IntegrationTestBase
     }
 
     /// <summary>
+    /// T172l (S4-1) — a dispute lands between AD32's guards and its commit. The
+    /// tracked entity still shows no dispute (the guards pass), the row in the
+    /// database has a new RowVersion, so the UPDATE matches zero rows. The
+    /// outcome is the "changed meanwhile" conflict, not an unhandled exception,
+    /// and nothing of the request — stamp, history, audit — is written.
+    /// </summary>
+    [Fact]
+    public async Task ClearSettlementAsync_When_The_Row_Changes_Before_Commit_Returns_ConcurrentModification()
+    {
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var tx = await CreateTransactionAsync(TransactionStatus.ITEM_DELIVERED, withBuyer: true,
+            configure: t =>
+            {
+                t.PayoutEligibleAt = nowUtc.AddDays(-1);
+                t.SettlementEscalatedAt = nowUtc.AddHours(-2);
+                t.SettlementEscalationReason = SettlementReviewReasons.AmbiguousDeparture;
+            });
+
+        // A set-based UPDATE bypasses the change tracker: the tracked `tx` keeps
+        // its old RowVersion and HasActiveDispute = false.
+        await Context.Set<Transaction>()
+            .Where(t => t.Id == tx.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.HasActiveDispute, true));
+
+        var outcome = await BuildSut().ClearSettlementAsync(
+            _admin.Id, tx.Id,
+            new ClearSettlementRequest("Aynı anda açılan itirazla yarış"),
+            ipAddress: null,
+            CancellationToken.None);
+
+        Assert.Equal(ClearSettlementStatus.ConcurrentModification, outcome.Status);
+        Assert.Equal(AdminTransactionErrorCodes.TransactionChangedConcurrently, outcome.ErrorCode);
+        Assert.Null(outcome.Body);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        Assert.Null(persisted.SettlementVerifiedAt);
+        Assert.Null(persisted.SettlementClearedByAdminId);
+        Assert.True(persisted.HasActiveDispute);
+        Assert.False(await Context.Set<TransactionHistory>().AsNoTracking()
+            .AnyAsync(h => h.TransactionId == tx.Id
+                && h.Trigger == AdminTransactionService.ClearSettlementTrigger));
+        Assert.False(await Context.Set<AuditLog>().AsNoTracking()
+            .AnyAsync(a => a.EntityId == tx.Id.ToString()
+                && a.Action == AuditAction.SETTLEMENT_CLEARED_ADMIN));
+    }
+
+    /// <summary>
     /// T172l — the admin button reads <see cref="SettlementClearanceRule.CanClear"/>;
     /// AD32 runs its own ordered checks. This is the visibility table (status ×
     /// hold × dispute × settlement state), and every row is run through BOTH:

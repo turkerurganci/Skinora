@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-13 — T172l ⏳ doğrulama bekliyor (admin işlem detayında mutabakat paneli + "Satıcı lehine kapat" düğmesi, listede "mutabakat kararı bekleyen" filtresi ve rozeti; yerel yığında uçtan uca denendi; ⚠ PARA). (7) deneme yayınına kurulum yöneticide.
+
 **Önceki güncelleme:** 2026-12-13 — T172l ◐ yeni görev (admin panelinde mutabakatı satıcı lehine kapat düğmesi; AD32'nin ön yüzü yok, eskale işlem yalnız SQL ile bulunuyor; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-13 — T172k ◐ doğrulama tur 1 PASS (yalnız 5 S4, PR [#406](https://github.com/turkerurganci/Skinora/pull/406) dalında kapatıldı: 05 kota oranı, plan CRLF, runbook TRON notu, beklenmedik cevap hata sayacında, 429 bütçe notu; ⚠ PARA); (7) deneme yayınına kurulum bekliyor.

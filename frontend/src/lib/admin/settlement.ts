@@ -57,12 +57,29 @@ export function clearSettlementBlocker(
   return null;
 }
 
+/**
+ * T172l (S4-3) — is the signed-in admin the seller or the buyer of this
+ * transaction? Then closing the settlement is a decision in their own favour
+ * (or against their own refund); the dialog warns. An interim measure until
+ * the separation-of-duties decision (backlog `AdminCanClearOwnSettlement`) —
+ * the button still works. Compared by Steam ID, the identity both the party
+ * view and `/auth/me` carry.
+ */
+export function isOwnTransaction(
+  tx: Pick<AdminTransactionDetail, "seller" | "buyer">,
+  meSteamId: string | null | undefined,
+): boolean {
+  if (!meSteamId) return false;
+  return tx.seller?.steamId === meSteamId || tx.buyer?.steamId === meSteamId;
+}
+
 /** i18n key under `adminTransactions.settlement.errors`. */
 export type ClearSettlementErrorKey =
   | "NOT_FOUND"
   | "NOT_ESCALATED"
   | "ALREADY_RESOLVED"
   | "STATE_CONFLICT"
+  | "CHANGED_MEANWHILE"
   | "VALIDATION"
   | "FORBIDDEN"
   | "GENERIC";
@@ -70,8 +87,10 @@ export type ClearSettlementErrorKey =
 /**
  * Map an AD32 failure to a message key (07 §9.22b "Hatalar"): 404 not found,
  * 422 not escalated / already resolved, 409 state conflict (status changed,
- * hold or dispute), 400 validation, 403 no permission. Anything else —
- * network drop, 5xx, rate limit — is the generic message.
+ * hold or dispute) or 409 `TRANSACTION_CHANGED_CONCURRENTLY` (the row changed
+ * between the server's checks and its write — nothing was written), 400
+ * validation, 403 no permission. Anything else — network drop, 5xx, rate
+ * limit — is the generic message.
  */
 export function clearSettlementErrorKey(error: unknown): ClearSettlementErrorKey {
   if (!(error instanceof ApiError)) return "GENERIC";
@@ -83,6 +102,7 @@ export function clearSettlementErrorKey(error: unknown): ClearSettlementErrorKey
       if (error.code === "SETTLEMENT_ALREADY_RESOLVED") return "ALREADY_RESOLVED";
       return "GENERIC";
     case 409:
+      if (error.code === "TRANSACTION_CHANGED_CONCURRENTLY") return "CHANGED_MEANWHILE";
       return "STATE_CONFLICT";
     case 400:
       return "VALIDATION";

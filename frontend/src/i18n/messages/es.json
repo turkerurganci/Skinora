@@ -760,7 +760,7 @@
         },
         "SETTLEMENT_PROTECTION_OVERDUE": {
           "label": "No verificada a tiempo",
-          "description": "Sigue sin verificarse 48 horas después de habilitarse el pago; el registro de la verificación indica la causa. Lecturas limpias posteriores aún pueden verificarla por sí solas."
+          "description": "Sigue sin verificarse pasado el umbral de retraso desde que se habilitó el pago (ajuste: settlement.protection_overdue_hours, 48 horas por defecto); el registro de la verificación indica la causa. Lecturas limpias posteriores aún pueden verificarla por sí solas."
         }
       },
       "blockers": {
@@ -777,12 +777,15 @@
       "effectNoUndo": "No hay ningún botón que deshaga esta decisión.",
       "reasonLabel": "Motivo de la decisión",
       "reasonPlaceholder": "Escriba qué revisó: confirmación del comprador, historial de intercambios de Steam, sin quejas…",
+      "ownTransactionWarning": "Atención: usted es parte de esta transacción (vendedor o comprador). Está cerrando la liquidación de su propia transacción; si es posible, deje que decida otro administrador.",
+      "noLongerClearable": "El estado actual de la transacción ya no permite cerrarla con este botón. Cierre esta ventana y revise el detalle.",
       "success": "Liquidación cerrada a favor del vendedor; el pago entrará en la cola.",
       "errors": {
         "NOT_FOUND": "Transacción no encontrada. Actualice la página.",
         "NOT_ESCALATED": "La liquidación de esta transacción no se escaló a un administrador; solo se puede cerrar una liquidación escalada.",
         "ALREADY_RESOLVED": "La liquidación ya está resuelta. Se actualizó el detalle.",
         "STATE_CONFLICT": "La transacción cambió: ya no está en \"Entregado\", está en retención de emergencia o hay una disputa abierta. Se actualizó el detalle.",
+        "CHANGED_MEANWHILE": "La transacción cambió mientras tanto (llegó al mismo tiempo otra decisión, una disputa o una retención); no se guardó nada. Se actualizó el detalle: revise su estado actual y decida de nuevo.",
         "VALIDATION": "El motivo debe tener al menos 10 caracteres.",
         "FORBIDDEN": "Esta acción requiere el permiso MANAGE_DISPUTES.",
         "GENERIC": "No se pudo cerrar la liquidación. Revise su conexión e inténtelo de nuevo."

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.34** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-13 — T172l: AD6 `SETTLEMENT_REVIEW` süzgeci ve rozet alanı, AD7 `settlement` bölümü ve `canClearSettlement`, AD32 ön yüzü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.34** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172l: AD6 `SETTLEMENT_REVIEW` süzgeci ve rozet alanı, AD7 `settlement` bölümü ve `canClearSettlement`, AD32 ön yüzü ve 409 eşzamanlılık kodu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2570,7 +2570,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **Karşı yön yoktur.** Alıcı lehine karar (iade) dispute üzerinden AD29'dur; iki kol **aynı sonucu üretmez** — yalnız otomatik geri alma dalı `DeliveryReversedAt` yazar, dolayısıyla itibar paydası (06 §3.1) ve `DELIVERY_REVERSED` fraud flag'i yalnız orada oluşur.
 
-**Hatalar:** 422 `SETTLEMENT_NOT_ESCALATED`, 422 `SETTLEMENT_ALREADY_RESOLVED`, 409 `INVALID_STATE_TRANSITION` (statü ITEM_DELIVERED değil / hold / aktif dispute), 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
+**Hatalar:** 422 `SETTLEMENT_NOT_ESCALATED`, 422 `SETTLEMENT_ALREADY_RESOLVED`, 409 `INVALID_STATE_TRANSITION` (statü ITEM_DELIVERED değil / hold / aktif dispute), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172l — ön koşullar geçtikten sonra satır değişti: aynı anda gelen ikinci AD32, dispute ya da hold; `RowVersion` çakışması. Damga, history ve audit tek `SaveChanges`'ta olduğu için hiçbiri yazılmaz; istemci detayı yeniler ve yeniden karar verilir. Önceden işlenmemiş 500'dü)*, 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
 
 **Ön yüz *(T172l)*:** S16 "Satıcı lehine kapat" düğmesi (04 §8.5) — AD7 `adminActions.canClearSettlement` ∧ `MANAGE_DISPUTES` ise görünür; her hata kodu kendi Türkçe mesajıyla gösterilir.
 

@@ -16,6 +16,7 @@ import {
   canShowClearSettlement,
   clearSettlementBlocker,
   clearSettlementErrorKey,
+  isOwnTransaction,
 } from "@/lib/admin/settlement";
 import { useApproveFlag, useRejectFlag } from "@/lib/hooks/useAdminFlagMutations";
 import {
@@ -133,9 +134,15 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
   const settlementErrorMessage = clearSettlementMutation.isError
     ? ts(`errors.${clearSettlementErrorKey(clearSettlementMutation.error)}`)
     : null;
+  // S4-3 — interim warning: the admin is a party to this transaction.
+  const settlementOwnTransaction = isOwnTransaction(tx, me?.steamId);
 
   const [action, setAction] = useState<Action | null>(null);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
+  // S4-5 — the dialog stays open after a 404/409/422 and the detail behind it
+  // is refreshed; once that refresh says AD32 would no longer accept, the
+  // confirm button goes dead instead of inviting the same error again.
+  const settlementNoLongerClearable = action?.kind === "clearSettlement" && !showClearSettlement;
 
   const sym = tx.stablecoin;
   const network = parseNetwork(tx.network);
@@ -288,6 +295,15 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
     };
     modalInfo = (
       <div className="flex flex-col gap-2">
+        {settlementOwnTransaction && (
+          <p
+            role="alert"
+            data-testid="clear-settlement-own-warning"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+          >
+            {ts("ownTransactionWarning")}
+          </p>
+        )}
         <div
           data-testid="clear-settlement-effect"
           className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm"
@@ -307,6 +323,14 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
             className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
           >
             {settlementErrorMessage}
+          </p>
+        )}
+        {settlementNoLongerClearable && (
+          <p
+            data-testid="clear-settlement-no-longer"
+            className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700"
+          >
+            {ts("noLongerClearable")}
           </p>
         )}
       </div>
@@ -825,6 +849,7 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
         reason={modalReason}
         infoBlock={modalInfo}
         pending={actionPending}
+        confirmDisabled={settlementNoLongerClearable}
         onConfirm={confirmAction}
         onClose={() => setAction(null)}
       />

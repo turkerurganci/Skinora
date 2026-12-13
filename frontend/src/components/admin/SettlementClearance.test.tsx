@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { useState } from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ApiError } from "@/lib/api/client";
 import type {
@@ -10,6 +11,7 @@ import {
   canShowClearSettlement,
   clearSettlementBlocker,
   clearSettlementErrorKey,
+  isOwnTransaction,
 } from "@/lib/admin/settlement";
 import { StablecoinType, TransactionStatus } from "@/types/enums";
 import { TransactionDetailView } from "./TransactionDetailView";
@@ -27,7 +29,14 @@ import { renderWithProviders } from "./walletTestUtils";
 
 const mocks = vi.hoisted(() => ({
   clearSettlement: vi.fn(),
-  me: { current: null as null | { id: string; role: string; permissions: string[] } },
+  me: {
+    current: null as null | {
+      id: string;
+      steamId?: string;
+      role: string;
+      permissions: string[];
+    },
+  },
 }));
 
 vi.mock("@/lib/api/admin", async (importOriginal) => ({
@@ -331,6 +340,11 @@ describe("clearSettlementErrorKey — AD32 failures (07 §9.22b)", () => {
     ["422 already resolved", apiError(422, "SETTLEMENT_ALREADY_RESOLVED"), "ALREADY_RESOLVED"],
     ["422 unknown code", apiError(422, "SOMETHING_ELSE"), "GENERIC"],
     ["409", apiError(409, "INVALID_STATE_TRANSITION"), "STATE_CONFLICT"],
+    [
+      "409 changed meanwhile",
+      apiError(409, "TRANSACTION_CHANGED_CONCURRENTLY"),
+      "CHANGED_MEANWHILE",
+    ],
     ["400", apiError(400, "VALIDATION_ERROR"), "VALIDATION"],
     ["403", apiError(403, "FORBIDDEN"), "FORBIDDEN"],
     ["500", apiError(500, "INTERNAL"), "GENERIC"],
@@ -342,7 +356,8 @@ describe("clearSettlementErrorKey — AD32 failures (07 §9.22b)", () => {
 
 describe("TransactionDetailView — a refused close", () => {
   it.each<[number, string, string]>([
-    [409, "INVALID_STATE_TRANSITION", "The transaction changed"],
+    [409, "INVALID_STATE_TRANSITION", "The transaction changed:"],
+    [409, "TRANSACTION_CHANGED_CONCURRENTLY", "changed meanwhile"],
     [422, "SETTLEMENT_ALREADY_RESOLVED", "The settlement is already resolved."],
     [422, "SETTLEMENT_NOT_ESCALATED", "only an escalated settlement can be closed"],
     [404, "TRANSACTION_NOT_FOUND", "Transaction not found."],
@@ -365,6 +380,121 @@ describe("TransactionDetailView — a refused close", () => {
       expect(screen.queryByText("The action could not be completed. Please try again.")).toBeNull();
     },
   );
+});
+
+// S4-5 — the refreshed detail behind an open dialog decides whether the
+// confirm button may still be pressed. The harness models AD7's refetch: the
+// view's onRefetch swaps in what the server now says.
+function RefetchHarness({
+  initial,
+  refreshed,
+}: {
+  initial: AdminTransactionDetail;
+  refreshed: AdminTransactionDetail;
+}) {
+  const [tx, setTx] = useState(initial);
+  return <TransactionDetailView transaction={tx} onRefetch={() => setTx(refreshed)} />;
+}
+
+describe("TransactionDetailView — the dialog after a refused close (S4-5)", () => {
+  async function refuse(refreshed: AdminTransactionDetail, status: number, code: string) {
+    mocks.clearSettlement.mockRejectedValue(apiError(status, code));
+    renderWithProviders(<RefetchHarness initial={detail()} refreshed={refreshed} />);
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByRole("textbox", { hidden: true }), {
+      target: { value: "Buyer confirmed receipt" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: BUTTON, hidden: true }));
+    await within(dialog).findByTestId("clear-settlement-error");
+    return dialog;
+  }
+
+  it.each<[number, string]>([
+    [422, "SETTLEMENT_ALREADY_RESOLVED"],
+    [409, "TRANSACTION_CHANGED_CONCURRENTLY"],
+  ])(
+    "%i %s: the refreshed detail no longer allows it — confirm goes dead and says so",
+    async (status, code) => {
+      const dialog = await refuse(
+        detail({
+          adminActions: { ...detail().adminActions, canClearSettlement: false },
+          settlement: settlement({ awaitingAdmin: false, verifiedAt: "2026-12-13T10:00:00Z" }),
+        }),
+        status,
+        code,
+      );
+
+      const confirm = within(dialog).getByRole("button", { name: BUTTON, hidden: true });
+      await waitFor(() => expect(confirm).toBeDisabled());
+      expect(within(dialog).getByTestId("clear-settlement-no-longer")).toHaveTextContent(
+        "can no longer be closed with this button",
+      );
+      fireEvent.submit(confirm.closest("form")!);
+      expect(mocks.clearSettlement).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("the refreshed detail still allows it: confirm stays usable", async () => {
+    const dialog = await refuse(detail(), 409, "TRANSACTION_CHANGED_CONCURRENTLY");
+
+    const confirm = within(dialog).getByRole("button", { name: BUTTON, hidden: true });
+    expect(confirm).toBeEnabled();
+    expect(within(dialog).queryByTestId("clear-settlement-no-longer")).toBeNull();
+  });
+});
+
+// ── S4-3 own transaction warning ──────────────────────────────────────────
+
+describe("isOwnTransaction — is the admin a party?", () => {
+  const buyer = { steamId: "9999", displayName: "Buyer", avatarUrl: null };
+  it.each<[string, string | undefined, boolean]>([
+    ["seller", "7656", true],
+    ["buyer", "9999", true],
+    ["neither", "1234", false],
+    ["me not loaded", undefined, false],
+  ])("%s", (_name, steamId, expected) => {
+    expect(isOwnTransaction(detail({ buyer }), steamId)).toBe(expected);
+  });
+
+  it("a transaction without a buyer never matches an empty id", () => {
+    expect(isOwnTransaction(detail({ buyer: null }), "")).toBe(false);
+  });
+});
+
+describe("TransactionDetailView — own transaction warning (S4-3)", () => {
+  const OWN = "you are a party to this transaction";
+
+  it("warns when the admin is the seller, and the button still works", async () => {
+    mocks.me.current = { ...MANAGER, steamId: party.steamId };
+    mocks.clearSettlement.mockResolvedValue({
+      status: TransactionStatus.ITEM_DELIVERED,
+      settlementVerifiedAt: "2026-12-13T12:00:00Z",
+      escalationReason: "SETTLEMENT_AMBIGUOUS_DEPARTURE",
+    });
+    renderDetail(detail());
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByTestId("clear-settlement-own-warning")).toHaveTextContent(OWN);
+    fireEvent.change(within(dialog).getByRole("textbox", { hidden: true }), {
+      target: { value: "Buyer confirmed receipt" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: BUTTON, hidden: true }));
+    await waitFor(() => expect(mocks.clearSettlement).toHaveBeenCalled());
+  });
+
+  it("warns when the admin is the buyer", async () => {
+    mocks.me.current = { ...MANAGER, steamId: "9999" };
+    renderDetail(detail({ buyer: { steamId: "9999", displayName: "Buyer", avatarUrl: null } }));
+    const dialog = await openDialog();
+    expect(within(dialog).getByTestId("clear-settlement-own-warning")).toHaveTextContent(OWN);
+  });
+
+  it("stays silent for an unrelated admin", async () => {
+    mocks.me.current = { ...MANAGER, steamId: "1234" };
+    renderDetail(detail());
+    const dialog = await openDialog();
+    expect(within(dialog).queryByTestId("clear-settlement-own-warning")).toBeNull();
+  });
 });
 
 // ── AD7 settlement section ────────────────────────────────────────────────

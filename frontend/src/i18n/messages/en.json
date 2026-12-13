@@ -760,7 +760,7 @@
         },
         "SETTLEMENT_PROTECTION_OVERDUE": {
           "label": "Not verified in time",
-          "description": "Still not verified 48 hours after payout became eligible; the check's record names the cause. Later clean reads can still verify the settlement on their own."
+          "description": "Still not verified after the overdue threshold past payout eligibility (setting: settlement.protection_overdue_hours, default 48 hours); the check's record names the cause. Later clean reads can still verify the settlement on their own."
         }
       },
       "blockers": {
@@ -777,12 +777,15 @@
       "effectNoUndo": "There is no button that undoes this decision.",
       "reasonLabel": "Decision reason",
       "reasonPlaceholder": "Write what you checked: buyer confirmation, Steam trade history, no complaint…",
+      "ownTransactionWarning": "Warning: you are a party to this transaction (seller or buyer). You are closing the settlement of your own transaction; if possible, let another admin decide.",
+      "noLongerClearable": "The transaction's current state can no longer be closed with this button. Close this dialog and check the detail.",
       "success": "Settlement closed in the seller's favour; the payout will be queued.",
       "errors": {
         "NOT_FOUND": "Transaction not found. Refresh the page.",
         "NOT_ESCALATED": "This transaction's settlement was not escalated to an admin; only an escalated settlement can be closed.",
         "ALREADY_RESOLVED": "The settlement is already resolved. The detail was refreshed.",
         "STATE_CONFLICT": "The transaction changed: it is no longer \"Delivered\", it is under emergency hold or a dispute is open. The detail was refreshed.",
+        "CHANGED_MEANWHILE": "The transaction changed meanwhile (another decision, a dispute or a hold arrived at the same moment); nothing was saved. The detail was refreshed — check its current state and decide again.",
         "VALIDATION": "The reason must be at least 10 characters.",
         "FORBIDDEN": "This action requires the MANAGE_DISPUTES permission.",
         "GENERIC": "The settlement could not be closed. Check your connection and try again."

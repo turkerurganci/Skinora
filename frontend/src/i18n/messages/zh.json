@@ -760,7 +760,7 @@
         },
         "SETTLEMENT_PROTECTION_OVERDUE": {
           "label": "未按时验证",
-          "description": "可付款后 48 小时仍未验证；检查记录写明了原因。之后的正常读取仍可自动完成验证。"
+          "description": "可付款后超过逾期阈值（设置：settlement.protection_overdue_hours，默认 48 小时）仍未验证；检查记录写明了原因。之后的正常读取仍可自动完成验证。"
         }
       },
       "blockers": {
@@ -777,12 +777,15 @@
       "effectNoUndo": "没有可撤销此裁定的按钮。",
       "reasonLabel": "裁定理由",
       "reasonPlaceholder": "写明您核查的内容：买家确认、Steam 交易历史、无投诉……",
+      "ownTransactionWarning": "注意：您是此交易的一方（卖家或买家）。您正在关闭自己交易的结算；如有可能，请由其他管理员裁定。",
+      "noLongerClearable": "交易的当前状态已无法通过此按钮关闭。请关闭此窗口并查看详情。",
       "success": "结算已以有利于卖家的方式关闭；付款将进入队列。",
       "errors": {
         "NOT_FOUND": "未找到交易。请刷新页面。",
         "NOT_ESCALATED": "该交易的结算未升级给管理员；只能关闭已升级的结算。",
         "ALREADY_RESOLVED": "结算已有结论。详情已刷新。",
         "STATE_CONFLICT": "交易已变化：不再处于“已交付”状态、处于紧急冻结或存在未结争议。详情已刷新。",
+        "CHANGED_MEANWHILE": "交易在此期间已变化（同时有其他裁定、争议或冻结）；未保存任何内容。详情已刷新，请查看当前状态后重新裁定。",
         "VALIDATION": "理由至少需要 10 个字符。",
         "FORBIDDEN": "此操作需要 MANAGE_DISPUTES 权限。",
         "GENERIC": "无法关闭结算。请检查网络连接后重试。"
