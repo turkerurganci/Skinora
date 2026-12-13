@@ -96,7 +96,7 @@ Yok (yeni paket, compose, secret, migration, alarm kuralı yok). Yeni metrik eti
 
 - Dal: `task/T172k-tron-bakiye` (origin/main `89f012d1` üzerinden)
 - Commit'ler: `96e12a40` (görev tanımı), `d891786d` (servis kodu + testler), test/backend/belge commit'i, rapor/status commit'i (son hash PR'da)
-- PR: #PR_NO
+- PR: [#406](https://github.com/turkerurganci/Skinora/pull/406)
 
 ## Known Limitations / Follow-up
 
