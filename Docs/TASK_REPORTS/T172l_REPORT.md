@@ -114,7 +114,7 @@ Yok (paket, compose, secret, migration, alarm kuralı yok). Liste filtresi mevcu
 
 - Dal: `task/T172l-mutabakat-dugme` (origin/main `33b91f50` üzerinden)
 - Commit'ler: `dcc66a46` (görev tanımı), `add4b629` (kod + testler + belgeler), rapor/status commit'i (son hash PR'da)
-- PR: PR_PLACEHOLDER
+- PR: [#407](https://github.com/turkerurganci/Skinora/pull/407)
 
 ## Known Limitations / Follow-up
 
