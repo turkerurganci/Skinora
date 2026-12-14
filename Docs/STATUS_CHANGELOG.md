@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-14 — T172k ✓ Tamamlandı: kriter (7) deneme yayınına kuruldu (`33b91f50`, 2026-12-13, sahip onayıyla; E2E sahip kararıyla koşulmadı), 2026-12-14 03:00Z mutabakatı iki ağda da dengeli — yanlış `reconciliation-mismatch` bitti (⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-14 — T172l ◐ doğrulama tur 1 PASS (yalnız 7 S4, PR [#407](https://github.com/turkerurganci/Skinora/pull/407) dalında kapatıldı: AD32 eşzamanlı değişiklikte 409, kendi işlemi uyarısı, hata sonrası onay düğmesi kapanır, belge/metin düzeltmeleri, T175 metin maddesi, backlog notları; ⚠ PARA); (7) deneme yayınına kurulum bekliyor.
 
 **Önceki güncelleme:** 2026-12-13 — T172l ⏳ doğrulama bekliyor (admin işlem detayında mutabakat paneli + "Satıcı lehine kapat" düğmesi, listede "mutabakat kararı bekleyen" filtresi ve rozeti; yerel yığında uçtan uca denendi; ⚠ PARA). (7) deneme yayınına kurulum yöneticide.
