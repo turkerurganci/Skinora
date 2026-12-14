@@ -1,6 +1,6 @@
 # T172l — Admin panelinde "mutabakatı satıcı lehine kapat" düğmesi (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ◐ doğrulama tur 1 PASS (yalnız 7 S4, aynı dalda kapatıldı) — (1)–(6) ✓; (7) deneme yayınına kurulum bekliyor (yönetici, sahip onayıyla) | **Tarih:** 2026-12-13 (tur 1 kapanışı 2026-12-14)
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — (1)–(7) ✓; doğrulama tur 1 PASS (yalnız 7 S4, kapatıldı); deneme yayınına kuruldu, sahip S18'i düğmeyle kapattı, satıcı ödemesi zincirde | **Tarih:** 2026-12-13 (kapanış 2026-12-14)
 
 ## Sorun
 
@@ -33,7 +33,7 @@ AD32 `POST /admin/transactions/:id/clear-settlement` (T129) eskale mutabakatı s
 | 4 | Dört dil; T172i admin diliyle aynı; açık/koyu; her yeni hâlin görüntüsü | ✓ | i18n eşliği; görüntüler aşağıda |
 | 5 | Testler + bozma tablosu + yerel uçtan uca deneme | ✓ | Aşağıda |
 | 6 | Belgeler; T129 backlog önerisi bu görevle kapanır notu | ✓ | Aşağıda "Notlar" |
-| 7 | Deneme yayınına kurulum (yönetici, sahip onayıyla); S18 sahip düğmeyle kapatır | ⏳ yöneticide | — |
+| 7 | Deneme yayınına kurulum (yönetici, sahip onayıyla); S18 sahip düğmeyle kapatır | ✓ | `9bc92454` 2026-12-14 15:14Z'de deneme yayınına kuruldu. Sahip S18'i (`56340d46-9ac9-437d-8c9a-8cdde4fef7e1`) admin panelinde "Satıcı lehine kapat" düğmesiyle kapattı, satıcı ödemesini Cüzdanlar → Onay bekleyen ödemeler'den onayladı. Zincir (TRON Nile, TronGrid salt okur): süpürme `1d17c9be…` 19:06:21Z, depozit `TKqTu5…RYKd` → sıcak cüzdan `TNNudX…JhS`, 51,77 USDT; satıcı ödemesi `3d7e6e41…` 19:15:15Z, sıcak cüzdan → satıcı B ödeme adresi `TKMDz7…yvzH`, 50,00 USDT (ilan fiyatı 50,00), receipt SUCCESS, blok 73575488. İşlem durumu sunucu DB'sinden okunmadı (sahip VPS bağlantısını yasakladı); kanıt zincirdir |
 
 ## Yerel uçtan uca deneme (kriter 5)
 
@@ -137,7 +137,7 @@ Düğmenin görünürlük kuralı (`SettlementClearanceRule.CanClear`), AD32'nin
 
 - ⚪ `AdminCanClearOwnSettlement` (backlog) bu görevle çözülmedi: işlemin tarafı olan admin kendi mutabakatını düğmeyle de kapatabilir (kural AD32'de; görev kapsamı dışında). Tur 1 S4-3 ara önlemi: onay penceresinde "kendi işleminiz" uyarısı. Görevler ayrılığı kararı T173'ten önce sahibe sorulacak; S18 sahibin kendi işlemiyse bu bilinçli yapılmalı.
 - Outbox 30 gün saklanır; daha eski eskalasyonda kayıtlı açıklama görünmez (ekran bunu yazar, kod ve zamanlar kalır).
-- (7) kurulum ve S18'in düğmeyle kapatılması yöneticide/sahipte.
+- (7) kapandı: kurulum 2026-12-14 15:14Z, S18 düğmeyle kapatıldı, satıcı ödemesi 19:15:15Z zincirde. ⚪ `AdminCanClearOwnSettlement` açık kalır (görevler ayrılığı kararı T173'ten önce sahibe sorulacak).
 
 ## Notlar
 
