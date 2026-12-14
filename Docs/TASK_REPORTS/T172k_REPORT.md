@@ -1,6 +1,6 @@
 # T172k — TRON bakiyesi aktive olmamış adreste doğru okunur (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ◐ doğrulama tur 1 PASS (yalnız S4, kapatıldı) — (1)–(6) ✓; (7) deneme yayınına kurulum bekliyor (yönetici, sahip onayıyla) | **Tarih:** 2026-12-13
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — (1)–(7) ✓; doğrulama tur 1 PASS (yalnız S4, kapatıldı); deneme yayınına kuruldu, 2026-12-14 03:00Z mutabakatı dengeli | **Tarih:** 2026-12-13 (kapanış 2026-12-14)
 
 ## Hata
 
@@ -42,7 +42,7 @@ Deneme yayınında `reconciliation-mismatch` (para alarmı) 2026-12-07 03:00Z'de
 | 4 | Gerçek uç: yerel servis Nile'a, `TKqTu5…RYKd` → 51770000 USDT | ✓ | [`evidence/T172k_live_balances_nile_2026-12-13.md`](evidence/T172k_live_balances_nile_2026-12-13.md): 2026-12-13T16:38:55Z, HTTP 200, `USDT":"51770000"`; anahtarsız, imza malzemesi yok |
 | 5 | Ethereum servisinde benzer boş-cevap yolu | ✓ (rapor) | Aşağıda "Ethereum" |
 | 6 | Belgeler | ✓ | 05 §3.3, 08 §3, DEPLOY_RUNBOOK §P.4, DOC_CHANGELOG |
-| 7 | Deneme yayınına kurulum + mutabakat bu adreste uyuşmazlık üretmez | ⏳ yöneticide | Sahip onayıyla; kurulumdan sonraki 03:00 turu (ya da elle tetiklenen tur) `TKqTu5…RYKd` için dengeli olmalı |
+| 7 | Deneme yayınına kurulum + mutabakat bu adreste uyuşmazlık üretmez | ✓ | `33b91f50` 2026-12-13'te kuruldu (sahip onayı "Evet, kur"; E2E sahip kararıyla koşulmadı — değişikliğe dokunan E2E testi yok). 2026-12-14 03:00Z mutabakatı: iki ağda da "4 deposit address(es) + hot … all balanced" (backend günlüğü 03:00:25Z ve 03:00:27Z); `reconciliation-mismatch` ateşlenmedi, `skinora_reconciliation_mismatches_total` serisi boş |
 
 ### Ethereum (kriter 5 — yalnız rapor)
 
@@ -119,7 +119,7 @@ Testler: sidecar `npm test` 877/877 (43 dosya; `TronGridClient.test.ts` 68), `np
 - S18'in 51,77 USDT'si süpürülmedi (kapsam dışı, sahip kararı).
 - Aktive adreste listede bulunan token'ın değeri TronGrid indeksinden gelir (bugünkü davranış); kontratla karşılaştırma yalnız tek adreste ölçüldü (aynı).
 - Mutabakat tavanı 98 depozit + 2 cüzdan değişmedi; parçalama ile her parça bütçe içinde, turun toplam süresi adres sayısıyla doğrusal (~1,6 sn / aktive olmamış depozit, Nile ölçümü; sunucudan TronGrid gecikmesi ölçülmedi).
-- (7) kurulum ve ilk mutabakat turunun gözlemi yöneticide.
+- (7) kapandı: kurulum 2026-12-13, ilk mutabakat turu 2026-12-14 03:00Z dengeli.
 
 ## Notlar
 
