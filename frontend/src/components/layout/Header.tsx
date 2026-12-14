@@ -12,6 +12,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/auth-store";
@@ -119,7 +120,22 @@ function AuthedNav() {
   const t = useTranslations("nav");
   const locale = useLocale();
   const pathname = usePathname();
-  const links = [{ href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard }];
+  const isAdmin = useAuthStore((s) => s.isAdmin);
+  const links: { href: string; label: string; icon: typeof LayoutDashboard; testId?: string }[] = [
+    { href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard },
+  ];
+  // T172m (backlog FE-AdminPanelLinkInMainHeader) — the super admin could not
+  // find the panel after signing in and typed the address by hand. Same rule
+  // as AdminGuard: `isAdmin` is `isAdminRole(me.role)` (AuthInitializer); a
+  // non-admin never gets the link rendered. The panel still guards itself.
+  if (isAdmin) {
+    links.push({
+      href: `/${locale}/admin/dashboard`,
+      label: t("adminPanel"),
+      icon: ShieldCheck,
+      testId: "nav-admin-panel",
+    });
+  }
   return (
     <nav className="hidden items-center gap-1 md:flex" aria-label={t("primary")}>
       {links.map((l) => {
@@ -128,6 +144,7 @@ function AuthedNav() {
           <Link
             key={l.href}
             href={l.href}
+            data-testid={l.testId}
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm transition-colors",
@@ -188,6 +205,7 @@ function UserMenu() {
   const router = useRouter();
   const displayName = useAuthStore((s) => s.displayName);
   const avatarUrl = useAuthStore((s) => s.avatarUrl);
+  const isAdmin = useAuthStore((s) => s.isAdmin);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   // Menü hangi yolda açıldıysa yalnız orada açık sayılır: gezinince kendiliğinden kapanır.
@@ -269,6 +287,18 @@ function UserMenu() {
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t("newTransaction")}
             </Link>
+            {/* T172m — the phone menu carries the same admin link as the desktop nav. */}
+            {isAdmin && (
+              <Link
+                role="menuitem"
+                href={`/${locale}/admin/dashboard`}
+                className={item}
+                data-testid="nav-admin-panel-mobile"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                {t("adminPanel")}
+              </Link>
+            )}
           </div>
           <div className="py-1">
             <Link

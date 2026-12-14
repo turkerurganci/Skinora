@@ -18,6 +18,28 @@
 # "Skinora Alerting Watchdog"). Only Grafana's two generated alert names
 # match here — a real rule never has one (NotificationAlertingProvisioningTests),
 # so a real money alarm can never take this route.
+#
+# T172m (backlog AlertNoiseTelegramVolume; T172 rehearsal: 53–75 bot messages a
+# day, every short TRON outage 4 messages) — the money route groups by EVERY
+# label ('...': one group per alert instance) and flushes a group every 30 m
+# instead of 5 m. Owner's condition (2026-12-14): no money alarm's FIRST
+# notification is silenced or delayed — only repeats and short on/off flaps
+# are reduced. What that gives, by Alertmanager's rules:
+#  * First notification: a new instance is a new group, announced after
+#    group_wait 10s — as before for a new group, and FASTER than before for an
+#    instance that used to join an already-firing group of the same alert name
+#    (it waited for that group's next 5 m tick).
+#  * Flap: an instance that resolves and fires again before its group's next
+#    tick is still firing at that tick, the firing set equals the one already
+#    sent, so neither "ÇÖZÜLDÜ" nor a new "PARA ALARMI" goes out. Nothing is
+#    hidden by that: no "ÇÖZÜLDÜ" was sent, so for the operator the alarm never
+#    stopped. Once "ÇÖZÜLDÜ" has gone out, the next firing is a new group and is
+#    announced after group_wait 10s.
+#  * Cost: "ÇÖZÜLDÜ" arrives at the group's next tick — up to 30 m after the
+#    alarm cleared (was up to 5 m); two instances that fire together (e.g. TRON
+#    and ETHEREUM) are two messages instead of one.
+#  * repeat_interval stays 4h (a standing money alarm is re-announced as before).
+# Rules' `for:` and every threshold are unchanged.
 apiVersion: 1
 
 policies:
@@ -37,8 +59,9 @@ policies:
       - receiver: money-alarm
         matchers:
           - category = money
+        group_by: ['...']
         group_wait: 10s
-        group_interval: 5m
+        group_interval: 30m
         repeat_interval: 4h
       - receiver: telegram-critical
         matchers:

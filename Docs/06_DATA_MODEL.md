@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.45** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-12 — T172i: §3.1a `UserWalletAddress.ChangedAt` türünün ilk adresinde NULL kalır (ilk kayıt cooldown başlatmaz). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.46** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: AuditLog.EntityId 100 karakter; IAuditableEntity olmayan varlıklar da CreatedAt/UpdatedAt damgası alır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -71,6 +71,8 @@ AdminRole ─── 1:N ──→ AdminRolePermission
 User ─── 1:N ──→ AuditLog (as Actor)
 User ─── 1:N ──→ AuditLog (as Subject, opsiyonel)
 ```
+
+> **Zaman damgaları (T172m, backlog `CreatedAtNotStampedOnNonAuditable`):** `AppDbContext.SaveChanges` `IAuditableEntity` varlıklarına ek olarak artık **her** varlığın `CreatedAt`/`UpdatedAt`'ini de damgalar: yeni satırda alan boşsa (`0001-01-01`) kaydetme anı yazılır, çağıranın verdiği değer korunur; `BaseEntity` değişince `UpdatedAt` tazelenir. Önceden `IAuditableEntity` olmayanlar (`PaymentAddress`, `SanctionedAddress`, `ItemPriceCache` …) `0001-01-01` ile kaydediliyordu. **Eski satırlar geriye doldurulmaz** (uydurma tarih yazılmaz); onları gösteren uç (yaptırım listesi, 07 §9.23) bilinmeyen tarihi `null` döndürür. `PaymentAddress.CreatedAt` ile sıralayan işler (mutabakat, ödeme izleme işi) eski satırları yine en başta görür — davranış değişmedi.
 
 ### 1.3 Silme Stratejisi
 
@@ -1447,7 +1449,7 @@ Fon hareketleri, admin aksiyonları ve güvenlik olaylarının kalıcı, immutab
 | `ActorType` | ActorType | NOT NULL | Enum: User, Admin, System |
 | `Action` | AuditAction | NOT NULL | Enum: AuditAction (§2.19) |
 | `EntityType` | string(100) | NOT NULL | Etkilenen entity tipi (ör: "Wallet", "Transaction", "User") |
-| `EntityId` | string(50) | NOT NULL | Etkilenen entity ID |
+| `EntityId` | string(100) | NOT NULL | Etkilenen entity ID. **T172m:** 50 → 100 (`SystemSetting.Key` uzunluğu; ayar değişikliğinde EntityId = ayar anahtarı, 51 karakterlik iki anahtar kaydedilemiyordu — migration `T172m_AuditLogEntityIdLength`) |
 | `OldValue` | text | NULL | Önceki değer (JSON) |
 | `NewValue` | text | NULL | Yeni değer (JSON) |
 | `IpAddress` | string(45) | NULL | İşlemi yapanın IP adresi (IPv6 desteği) |

@@ -241,12 +241,39 @@ describe("PAYMENT_RECEIVED row", () => {
     fireEvent.click(screen.getByTestId("confirm-receipt-open"));
     // 04 §7.3: the dialog must appear BEFORE anything is sent.
     expect(confirmReceipt).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(/Once you confirm, the payment is released to the seller/),
-    ).toBeVisible();
+    // T172m — the dialog says what the confirmation does since T172g: it
+    // records the delivery; the payout waits for Steam's trade protection and
+    // the settlement check. It must not promise an immediate payout.
+    const dialogText = screen.getByText(/Your confirmation records the delivery/);
+    expect(dialogText).toBeVisible();
+    expect(dialogText).toHaveTextContent(/does not go to the seller right away/);
+    expect(dialogText).toHaveTextContent(/trade protection has ended/);
+    expect(dialogText).toHaveTextContent(/cannot be undone/);
+    expect(screen.queryByText(/payment is released to the seller/)).toBeNull();
 
     fireEvent.click(screen.getByTestId("confirm-receipt-submit"));
     await waitFor(() => expect(confirmReceipt).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the receipt button as secondary, with the hint saying when to press it (T172m)", () => {
+    renderPanel(paymentReceived("buyer"));
+
+    const button = screen.getByTestId("confirm-receipt-open");
+    expect(button).toHaveClass("bg-surface-2");
+    expect(button).not.toHaveClass("bg-accent");
+    expect(
+      screen.getByText(/Skinora verifies delivery on its own\. Press this only if the item has arrived/),
+    ).toBeVisible();
+    expect(screen.queryByText(/releases the payment to the seller/)).toBeNull();
+  });
+
+  it("keeps the button behaviour: disabled when the server says canConfirmReceipt=false", () => {
+    renderPanel(
+      paymentReceived("buyer", {
+        availableActions: { canAccept: false, canConfirmReceipt: false, canCancel: false },
+      }),
+    );
+    expect(screen.getByTestId("confirm-receipt-open")).toBeDisabled();
   });
 
   it("sends nothing when the buyer backs out of the dialog", async () => {
@@ -307,6 +334,12 @@ describe("hidden-inventory notice", () => {
     // The buyer is the one who then has to press the button, so their copy has
     // to say so (03 §3.5 note).
     expect(screen.getByTestId("inventory-hidden-buyer")).toHaveTextContent(/I Received It/);
+    // T172m — since T172g delivery is read from the trade-offer list, not the
+    // public inventory: the notice must not claim verification is impossible.
+    expect(screen.getByTestId("inventory-hidden-buyer")).toHaveTextContent(/trade offer list/);
+    expect(screen.getByTestId("inventory-hidden-buyer")).not.toHaveTextContent(
+      /cannot verify the delivery automatically/,
+    );
   });
 
   it("stays silent when the baseline was taken", () => {

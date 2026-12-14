@@ -174,6 +174,56 @@ public class AppDbContext : DbContext
                 entry.Entity.UpdatedAt = now;
             }
         }
+
+        StampNonAuditableTimestamps(now);
+    }
+
+    /// <summary>
+    /// T172m (backlog <c>CreatedAtNotStampedOnNonAuditable</c>) — entities that
+    /// carry <c>CreatedAt</c> / <c>UpdatedAt</c> columns without being
+    /// <see cref="IAuditableEntity"/> (<c>PaymentAddress</c>,
+    /// <c>SanctionedAddress</c>, <c>ItemPriceCache</c> — all
+    /// <see cref="BaseEntity"/>) were saved with <c>0001-01-01</c> because
+    /// nothing wrote the columns (T172 rehearsal: nine of nine deposit addresses,
+    /// the sanction row's <c>createdAt/updatedAt</c>).
+    /// </summary>
+    /// <remarks>
+    /// Only a value the caller left at <c>default</c> is filled on insert, so an
+    /// entity that stamps its own <c>CreatedAt</c> (the append-only rows, the
+    /// outbox) keeps its value; <see cref="IAuditableEntity"/> rows were handled
+    /// above and are skipped. On update only a non-auditable
+    /// <see cref="BaseEntity"/> gets <c>UpdatedAt</c>, and only when the caller
+    /// did not set it. Rows saved before T172m are not back-filled: their real
+    /// creation time is unknown, and a made-up date would read as a fact.
+    /// </remarks>
+    private void StampNonAuditableTimestamps(DateTime now)
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is IAuditableEntity) continue;
+
+            if (entry.State == EntityState.Added)
+            {
+                StampIfDefault(entry, "CreatedAt", now);
+                StampIfDefault(entry, "UpdatedAt", now);
+            }
+            else if (entry.State == EntityState.Modified && entry.Entity is BaseEntity baseEntity)
+            {
+                if (!entry.Property(nameof(BaseEntity.UpdatedAt)).IsModified)
+                    baseEntity.UpdatedAt = now;
+            }
+        }
+    }
+
+    private static void StampIfDefault(
+        Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string propertyName, DateTime now)
+    {
+        var property = entry.Metadata.FindProperty(propertyName);
+        if (property is null || property.ClrType != typeof(DateTime)) return;
+
+        var value = entry.Property(propertyName);
+        if (value.CurrentValue is DateTime current && current == default)
+            value.CurrentValue = now;
     }
 
     // 06 §4.2: Append-only entity'lerde INSERT sonrası UPDATE/DELETE tanımlı

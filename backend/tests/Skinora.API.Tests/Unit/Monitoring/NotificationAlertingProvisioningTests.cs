@@ -164,6 +164,42 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Contains("repeat_interval: 4h", money.Block);
     }
 
+    /// <summary>
+    /// T172m (backlog AlertNoiseTelegramVolume, ⚠ PARA) — owner's condition: a
+    /// money alarm's FIRST notification is never silenced or delayed; only
+    /// repeats and short on/off flaps are reduced. One group per alert instance
+    /// ('...') keeps every first notification at group_wait (a new instance never
+    /// waits for another instance's group tick); the 30 m group_interval absorbs
+    /// a resolve + re-fire between two ticks. The pre-T172m values the first
+    /// notification depended on are pinned: group_wait 10s, repeat 4h, no
+    /// continue (another receiver would be a second copy, not a first).
+    /// </summary>
+    [Fact]
+    public void Policy_MoneyRoute_OneGroupPerInstance_FirstNotificationNotDelayed_FlapsAbsorbed()
+    {
+        var money = PolicyRoutes().Single(r => r.Receiver == "money-alarm");
+
+        Assert.Matches(@"\n {8}group_by: \['\.\.\.'\]\n", money.Block);
+        Assert.Equal(TimeSpan.FromSeconds(10), RouteDuration(money, "group_wait"));
+        Assert.Equal(TimeSpan.FromMinutes(30), RouteDuration(money, "group_interval"));
+        Assert.Equal(TimeSpan.FromHours(4), RouteDuration(money, "repeat_interval"));
+        Assert.False(money.Continue);
+
+        // Only the money route changed: the DatasourceError route and the root
+        // keep grouping by alert name (a Grafana lock produced many instances of
+        // one generated alert; per-instance groups would multiply them).
+        var datasource = PolicyRoutes().Single(r => r.Matchers.Any(m => m.Contains("DatasourceError")));
+        Assert.DoesNotContain("group_by", datasource.Block);
+        Assert.Contains("group_by: ['grafana_folder', 'alertname']", Read("policies.yml"));
+    }
+
+    private static TimeSpan RouteDuration(PolicyRoute route, string key)
+    {
+        var match = Regex.Match(route.Block, $@"\n {{8}}{key}: ([0-9smh]+)\b");
+        Assert.True(match.Success, $"{route.Receiver} has no {key}");
+        return Duration(match.Groups[1].Value);
+    }
+
     // T172j — the routing itself, not the file layout: policies.yml is read
     // into its routes and every label set the rules can produce is routed the
     // way Grafana's Alertmanager does (first matching child; `continue` goes

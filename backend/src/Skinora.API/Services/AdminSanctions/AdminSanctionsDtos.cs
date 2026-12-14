@@ -9,8 +9,8 @@ namespace Skinora.API.Services.AdminSanctions;
 /// <param name="ListedAt">Listeye eklenme tarihi.</param>
 /// <param name="AddedBy">Adresi ekleyen admin (MANUAL için; auto-sync için <c>null</c>).</param>
 /// <param name="IsActive">Aktif/deaktif.</param>
-/// <param name="CreatedAt">Satırın oluşturulma tarihi.</param>
-/// <param name="UpdatedAt">Son güncelleme (deactivate dahil).</param>
+/// <param name="CreatedAt">Satırın oluşturulma tarihi; T172m öncesi satırlarda bilinmiyor → <c>null</c>.</param>
+/// <param name="UpdatedAt">Son güncelleme (deactivate dahil); T172m öncesi satırlarda bilinmiyor → <c>null</c>.</param>
 public sealed record SanctionedAddressDto(
     Guid Id,
     string Address,
@@ -20,8 +20,8 @@ public sealed record SanctionedAddressDto(
     DateTime ListedAt,
     SanctionedAddressAdminDto? AddedBy,
     bool IsActive,
-    DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime? CreatedAt,
+    DateTime? UpdatedAt);
 
 public sealed record SanctionedAddressAdminDto(Guid Id, string DisplayName);
 

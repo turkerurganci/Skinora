@@ -22,16 +22,22 @@ export interface ConfirmReceiptButtonProps {
 /**
  * 04 §7.3 PAYMENT_RECEIVED × alıcı — **[Teslim Aldım]**.
  *
- * The confirmation is against the buyer's own interest — once given, the payout
- * is released to the seller — which is exactly why it counts as sufficient
- * proof on its own (06 §2.24, 03 §3.5) and why 04 §7.3 requires an explicit
- * confirmation dialog before it is sent: it cannot be taken back.
+ * The confirmation is against the buyer's own interest, which is why it counts
+ * as sufficient proof of DELIVERY on its own (06 §2.24, 03 §3.5) and why 04
+ * §7.3 requires an explicit confirmation dialog: it cannot be taken back.
  *
- * It is also not the only route to ITEM_DELIVERED. When the buyer's inventory
- * is readable the evidence engine can verify delivery without them (02 §9.2),
- * so this button is an accelerator in the normal case and the ONLY route when
- * the baseline could not be taken — which is what the sibling
- * `InventoryHiddenNotice` tells the buyer.
+ * T172m — it does NOT pay the seller. The server moves the transaction to
+ * ITEM_DELIVERED and opens the settlement window
+ * (`DeliveryConfirmationService` → `SettlementWindowStamper`); the payout is
+ * queued only after Steam's trade protection has ended and the settlement
+ * round sees the item still with the buyer (T172g, 02 §4.5.1). The dialog
+ * used to say "the payment will be transferred to the seller", the pre-T172g
+ * behaviour; it now says what the confirmation does.
+ *
+ * It is also not the only route to ITEM_DELIVERED: the evidence engine reads
+ * the buyer's trade-offer list and verifies delivery without them (02 §9.2).
+ * So the button is secondary and its hint says when to press it — the item
+ * has arrived but the page still waits for delivery.
  *
  * The endpoint is idempotent (07 §7.6b): a repeat on an already-delivered
  * transaction answers 200 with the current state, so a double submit or a retry

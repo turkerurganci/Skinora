@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.34** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172l: AD6 `SETTLEMENT_REVIEW` süzgeci ve rozet alanı, AD7 `settlement` bölümü ve `canClearSettlement`, AD32 ön yüzü ve 409 eşzamanlılık kodu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.35** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: AD22 createdAt/updatedAt nullable (eski satırda bilinmiyor), AD24 updatedAt tazelenir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2597,6 +2597,8 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 ```
 
 `addedBy`: MANUAL kaynak için admin objesi (`null` döndürülmez); OFAC/EU/UN auto-sync için `null` (SYSTEM aktör — post-MVP).
+
+`createdAt` / `updatedAt` **nullable (T172m, backlog `CreatedAtNotStampedOnNonAuditable`):** T172m'den önce kaydedilen satırlarda bu iki alan veritabanında damgasızdır (`0001-01-01`); uç o değeri `null` döndürür, uydurma tarih yazılmaz. T172m'den sonra eklenen satırda `createdAt = updatedAt = listedAt`; AD24 devre dışı bırakınca `updatedAt` tazelenir. Satırın listeye giriş zamanı her zaman `listedAt`'tedir.
 
 **Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 400 `VALIDATION_ERROR` (sayfalama parametreleri)
 

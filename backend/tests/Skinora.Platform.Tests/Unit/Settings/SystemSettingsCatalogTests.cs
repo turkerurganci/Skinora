@@ -12,6 +12,31 @@ namespace Skinora.Platform.Tests.Unit.Settings;
 /// </summary>
 public class SystemSettingsCatalogTests
 {
+    /// <summary>
+    /// T172m (backlog <c>SettingAuditEntityIdTooShort</c>) — a setting change is
+    /// audited with its key as <c>AuditLogs.EntityId</c>. Every key the panel can
+    /// write must fit that column, and so must the longest key the settings
+    /// table itself accepts; otherwise the save answers 500 on SQL Server.
+    /// </summary>
+    [Fact]
+    public void Every_Setting_Key_Fits_The_Audit_EntityId_Column()
+    {
+        Assert.True(
+            AuditLogConfiguration.EntityIdMaxLength >= SystemSettingConfiguration.KeyMaxLength,
+            "AuditLogs.EntityId is shorter than SystemSettings.Key");
+
+        var tooLong = SystemSettingSeed.All.Select(s => s.Key)
+            .Concat(SystemSettingsCatalog.All.Select(m => m.Key))
+            .Distinct(StringComparer.Ordinal)
+            .Where(k => k.Length > AuditLogConfiguration.EntityIdMaxLength)
+            .OrderBy(k => k)
+            .ToList();
+        Assert.Empty(tooLong);
+
+        // The keys that broke the panel in the T172 rehearsal really are > 50.
+        Assert.Contains(SystemSettingSeed.All, s => s.Key.Length > 50);
+    }
+
     [Fact]
     public void Catalog_Covers_Every_Seeded_Key()
     {
