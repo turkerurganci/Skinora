@@ -166,24 +166,34 @@ public sealed class NotificationAlertingProvisioningTests
 
     /// <summary>
     /// T172m (backlog AlertNoiseTelegramVolume, ⚠ PARA) — owner's condition: a
-    /// money alarm's FIRST notification is never silenced or delayed; only
-    /// repeats and short on/off flaps are reduced. One group per alert instance
-    /// ('...') keeps every first notification at group_wait (a new instance never
-    /// waits for another instance's group tick); the 30 m group_interval absorbs
-    /// a resolve + re-fire between two ticks. The pre-T172m values the first
-    /// notification depended on are pinned: group_wait 10s, repeat 4h, no
-    /// continue (another receiver would be a second copy, not a first).
+    /// money alarm's FIRST notification is never silenced or delayed. One group
+    /// per alert instance ('...') keeps every first notification at group_wait (a
+    /// new instance never waits for another instance's group tick).
+    /// group_interval is the longest a money event can wait inside an existing
+    /// group (an instance that clears and fires again — a money alarm's labels do
+    /// not tell a second payment from the first — is announced, or held until
+    /// the repeat, at the group's next tick). A 30 m value was tried and reverted
+    /// (T172m validation round 1, S2-1), so it is pinned to at most the pre-T172m
+    /// 5 m. Also pinned: group_wait 10s, repeat 4h, no continue (another receiver
+    /// would be a second copy, not a first), and no mute / active time interval
+    /// anywhere in the policy tree.
     /// </summary>
     [Fact]
-    public void Policy_MoneyRoute_OneGroupPerInstance_FirstNotificationNotDelayed_FlapsAbsorbed()
+    public void Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes()
     {
         var money = PolicyRoutes().Single(r => r.Receiver == "money-alarm");
 
         Assert.Matches(@"\n {8}group_by: \['\.\.\.'\]\n", money.Block);
         Assert.Equal(TimeSpan.FromSeconds(10), RouteDuration(money, "group_wait"));
-        Assert.Equal(TimeSpan.FromMinutes(30), RouteDuration(money, "group_interval"));
+        Assert.True(
+            RouteDuration(money, "group_interval") <= TimeSpan.FromMinutes(5),
+            "money route group_interval must stay <= 5m: a longer tick holds a new money event back (T172m S2-1)");
         Assert.Equal(TimeSpan.FromHours(4), RouteDuration(money, "repeat_interval"));
         Assert.False(money.Continue);
+
+        var policies = Read("policies.yml");
+        Assert.DoesNotContain("mute_time_intervals", policies);
+        Assert.DoesNotContain("active_time_intervals", policies);
 
         // Only the money route changed: the DatasourceError route and the root
         // keep grouping by alert name (a Grafana lock produced many instances of

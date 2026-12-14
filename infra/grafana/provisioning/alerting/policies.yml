@@ -19,25 +19,34 @@
 # match here — a real rule never has one (NotificationAlertingProvisioningTests),
 # so a real money alarm can never take this route.
 #
-# T172m (backlog AlertNoiseTelegramVolume; T172 rehearsal: 53–75 bot messages a
-# day, every short TRON outage 4 messages) — the money route groups by EVERY
-# label ('...': one group per alert instance) and flushes a group every 30 m
-# instead of 5 m. Owner's condition (2026-12-14): no money alarm's FIRST
-# notification is silenced or delayed — only repeats and short on/off flaps
-# are reduced. What that gives, by Alertmanager's rules:
+# T172m (backlog AlertNoiseTelegramVolume) — the money route groups by EVERY
+# label ('...': one group per alert instance). Owner's condition (2026-12-14):
+# no money alarm's FIRST notification is silenced or delayed. group_interval
+# stays 5m, as before T172m: a 30m value was tried and reverted (validation
+# round 1, S2-1) because it could hold back a NEW money event for up to 4 h —
+# see "Re-fire" below. NotificationAlertingProvisioningTests pins
+# group_interval <= 5m for this route. What the route gives, by Alertmanager's
+# rules:
 #  * First notification: a new instance is a new group, announced after
 #    group_wait 10s — as before for a new group, and FASTER than before for an
 #    instance that used to join an already-firing group of the same alert name
 #    (it waited for that group's next 5 m tick).
-#  * Flap: an instance that resolves and fires again before its group's next
-#    tick is still firing at that tick, the firing set equals the one already
-#    sent, so neither "ÇÖZÜLDÜ" nor a new "PARA ALARMI" goes out. Nothing is
-#    hidden by that: no "ÇÖZÜLDÜ" was sent, so for the operator the alarm never
-#    stopped. Once "ÇÖZÜLDÜ" has gone out, the next firing is a new group and is
-#    announced after group_wait 10s.
-#  * Cost: "ÇÖZÜLDÜ" arrives at the group's next tick — up to 30 m after the
-#    alarm cleared (was up to 5 m); two instances that fire together (e.g. TRON
-#    and ETHEREUM) are two messages instead of one.
+#  * Re-fire before "ÇÖZÜLDÜ": an instance that clears and fires again before
+#    its group's next tick (at most 5 m after it cleared) is firing at that
+#    tick, the firing set equals the one already sent, so no message goes out;
+#    the next one is the 4 h repeat. A money alarm's labels do not tell events
+#    apart (e.g. outbound-awaiting-approval is `max by (network)`), so such a
+#    re-fire can be a NEW event (a second payment waiting for approval). This
+#    window is the same as before T172m (same 5 m tick, same dedup). Operator
+#    rule (DEPLOY_RUNBOOK §P.4): an alarm is over only when "ÇÖZÜLDÜ" arrives.
+#  * After "ÇÖZÜLDÜ": Grafana keeps sending a resolved instance for
+#    resolved_alert_retention (15m by default). Estimate, not measured: a
+#    firing in that time may join a group re-created by such a resend and wait
+#    for its next tick — at most 5 m, as before T172m.
+#  * Cost: two instances that fire together (e.g. TRON and ETHEREUM) are two
+#    messages instead of one. Message volume is NOT reduced by this route; the
+#    main source is the backend's duplicate DEGRADED/RECOVERED notice
+#    (backlog PlatformOutageAdminAlertDuplicatesGrafana, owner's decision).
 #  * repeat_interval stays 4h (a standing money alarm is re-announced as before).
 # Rules' `for:` and every threshold are unchanged.
 apiVersion: 1
@@ -61,7 +70,7 @@ policies:
           - category = money
         group_by: ['...']
         group_wait: 10s
-        group_interval: 30m
+        group_interval: 5m
         repeat_interval: 4h
       - receiver: telegram-critical
         matchers:

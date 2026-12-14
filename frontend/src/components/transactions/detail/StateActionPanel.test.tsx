@@ -263,7 +263,7 @@ describe("PAYMENT_RECEIVED row", () => {
     expect(button).not.toHaveClass("bg-accent");
     expect(
       screen.getByText(
-        /Skinora verifies delivery on its own\. Press this only if the item has arrived/,
+        /^In most transactions Skinora verifies delivery on its own\. Press this only if the item has arrived/,
       ),
     ).toBeVisible();
     expect(screen.queryByText(/releases the payment to the seller/)).toBeNull();

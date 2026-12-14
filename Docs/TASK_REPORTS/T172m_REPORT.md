@@ -1,6 +1,6 @@
 # T172m — Küçük işler paketi: Teslim Aldım metni, yönetici bağlantısı, uzun ayar, zaman damgası, alarm gürültüsü, runbook (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti, doğrulama bekliyor | **Tarih:** 2026-12-14
+**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 1 ✗ (S2-1) → düzeltildi, tur 2 bekliyor | **Tarih:** 2026-12-14 (tur 1 düzeltmeleri 2026-12-15)
 
 ## Sorun
 
@@ -17,12 +17,12 @@ Altı küçük iş tek görevde, tek kurulumda yapıldı (sahip kararı 2026-12-
 
 - **(1) Teslim Aldım:**
   - Pencere metni 4 dilde. Onay teslimi kaydeder; ödeme takas koruması bitip eşyanın alıcıda kaldığı doğrulanınca yapılır; onay geri alınamaz.
-  - Düğme zaten ikincildi (T172i). İpucu (`ctaHint`) yeniden yazıldı.
+  - Düğme zaten ikincildi (T172i). İpucu (`ctaHint`) yeniden yazıldı. Tur 1 (S4-1) sonrası "**Çoğu işlemde** teslimi Skinora kendisi doğrular" der: iz tabanı hazır-onayında zaten alıcıdaysa (`BuyerTraceAlreadyHeldAt`) ve T172g öncesi izsiz eski işlemlerde karar admin'dedir. Davranış değişmedi.
   - Kodda doğrulandı: `DeliveryConfirmationService` `BuyerConfirmedReceiptAt` + `SettlementWindowStamper` (`PayoutEligibleAt = now + SettlementDays`) yazar ve `ITEM_DELIVERED`'a geçirir. Satıcı ödemesi yalnız `SettlementVerificationService` (iz) geçince kuyruğa girer.
   - Yerelde de ölçüldü (aşağıda): onaydan 65 sn sonra `SELLER_PAYOUT` satırı yok; `PayoutEligibleAt` = onay + 7 gün.
   - Aynı yanlış iddia şu yerlerde düzeltildi:
     - SSS'deki "Eşyayı aldım" maddesi (4 dil);
-    - kullanım koşulları teslim maddeleri 3–5 (4 dil; `LEGAL_TEXT_DATE` 2026-12-14);
+    - kullanım koşulları teslim maddeleri 3–5 (4 dil); tur 1 (S4-3) sonrası sorumluluk maddesindeki "teslimat doğrulanınca satıcıya aktarılması" da: artık "doğrulandıktan sonra mutabakat süresi bitip süre sonundaki kontrol geçince" der ("Mutabakat süresi ve satıcıya ödeme" bölümüne atıfla; 4 dil). `LEGAL_TEXT_DATE` 2026-12-15 (metin değişince tarih ilerler — `operator.ts` kuralı); ToS sürümü artırılmadı;
     - 02 §9.2, 03 §3.5 ve §6.2 Sonuç D, 04 §7.3.
   - **Gizli envanter uyarısı** (`InventoryHiddenNotice`) kodla çelişiyordu: "teslimatı otomatik doğrulayamayız" diyordu. T172g'den beri iz yolu herkese açık envanteri değil, teklif listesini takas bağlantısıyla okur. Metin buna göre düzeltildi. Uyarının çıkma koşulu (`buyerInventoryVisible=false`) ve davranış değişmedi.
 - **(2) Yönetici paneli bağlantısı:**
@@ -32,27 +32,28 @@ Altı küçük iş tek görevde, tek kurulumda yapıldı (sahip kararı 2026-12-
 - **(3) Uzun ayar:**
   - `AuditLogs.EntityId` 50 → 100. `AuditLogConfiguration.EntityIdMaxLength = SystemSettingConfiguration.KeyMaxLength`; iki sütun artık ayrışamaz.
   - Migration `20261214201608_T172m_AuditLogEntityIdLength` yalnız genişletir. EF betiği tek işlemde indeksi düşürür, sütunu genişletir ve indeksi yeniden kurar (betik okunarak görüldü).
+  - Yan etki (tur 1 S4-2): `HotWalletService` Ethereum soğuk transfer audit satırına `EntityId = TxHash` yazar; Ethereum hash'i 66 karakter, eski 50 sınırını aşıyordu. Bu satır da artık sığar (tahmin, ölçülmedi).
 - **(4) Zaman damgası:**
   - `AppDbContext.UpdateAuditFields` → yeni `StampNonAuditableTimestamps`. Yeni satırda `CreatedAt`/`UpdatedAt` boşsa (`default`) kaydetme anı yazılır; çağıranın değeri korunur. `BaseEntity` değişince `UpdatedAt` tazelenir.
   - Eski satırlara uydurma tarih yazılmaz.
   - `0001-01-01` yalnız yaptırım listesi ucunda görünüyordu (AD22/AD23, `SanctionedAddressDto`). Alanlar `DateTime?` oldu, bilinmeyen değer `null` döner. Ön yüzde bu alanları gösteren ekran yok. `PaymentAddress.CreatedAt` hiçbir uçta görünmüyor.
   - Servis artık ekleme ve devre dışı bırakmada tarihleri kendisi yazar.
 - **(5) Alarm gürültüsü:**
-  - `policies.yml` para rotası: `group_by: ['...']` (her alarm örneği ayrı grup), `group_interval` 5m → 30m. `group_wait` 10s ve `repeat_interval` 4h aynı. Kuralların `for:` süreleri ve eşikleri değişmedi.
-  - Etkisi ve tahmini aşağıda.
+  - `policies.yml` para rotası: `group_by: ['...']` (her alarm örneği ayrı grup). `group_interval` 5m'de kaldı: ilk yapımdaki 30m tur 1'de geri alındı (S2-1, aşağıda). `group_wait` 10s ve `repeat_interval` 4h aynı. Kuralların `for:` süreleri ve eşikleri değişmedi. Para dışı rotalar değişmedi.
+  - Etkisi ve tahmini aşağıda. **Mesaj sayısı bu görevle azalmadı**; backlog `AlertNoiseTelegramVolume` açık kaldı.
 - **(6) Runbook (prova satırlarından okunarak):**
   - §O #10: 2.60 → 2.80 (seed 50).
   - §L.9 adım 5: desen `redis-cli.* -a`; eski desen `cp -a` satırını yakalıyordu.
-  - §P.6 #4: ≤ 3 dk (ölçülen 2 dk 28 sn), "ÇÖZÜLDÜ" ≤ 30 dk.
+  - §P.6 #4: ≤ 3 dk (ölçülen 2 dk 28 sn); "ÇÖZÜLDÜ" onaydan ~6 dk içinde, gelmezse aynı ağda onay bekleyen başka satır var demektir (tur 1 sonrası).
   - §P.7 #1: olağan "No data" panelleri.
   - §P.7 #2: `.env.trial` satırı konteynere ulaşmıyor; override dosyası kullanılır; ölçülen süreler (3 dk 10 sn / 8 dk 10 sn).
   - §P.7 #3: yedek sağlayıcı yalnız birincil hata verince denenir; alarm için birincil bozulur.
   - §P.7 #4: okuma koşulu.
-  - Ayrıca §P.4 (yeni gruplama) ve §K.10 (T172m kurulum notu) yazıldı.
+  - Ayrıca §P.4 (yeni gruplama + operatör kuralı) ve §K.10 (T172m kurulum notu) yazıldı.
 - **Belgeler:**
   - 02 v4.24, 03 v3.15, 04 v4.23 (§4.2 bağlantı, S07 pencere/ipucu, gizli envanter uyarısı);
   - 06 v6.46 (§1.2 zaman damgası notu, §3.20 EntityId 100), 07 v4.35 (§9.23 nullable);
-  - DEPLOY_RUNBOOK, DOC_CHANGELOG, DEFERRED_BACKLOG (5 satır ✅, 1 yeni ⚪), `plan/11_F9.md` v1.42 (görev tanımı).
+  - DEPLOY_RUNBOOK, DOC_CHANGELOG, DEFERRED_BACKLOG (4 satır ✅, `AlertNoiseTelegramVolume` açık ve T172m notlu, 1 yeni ⚪; 64 → 61), `plan/11_F9.md` v1.42 (görev tanımı).
 
 ## Kabul Kriterleri Kontrolü
 
@@ -60,9 +61,9 @@ Altı küçük iş tek görevde, tek kurulumda yapıldı (sahip kararı 2026-12-
 |---|---|---|---|
 | 1 | Teslim Aldım metni ve yeri. Davranış (uç, yetki, `canConfirmReceipt`) değişmedi. Aynı yanlış başka yerlerde düzeltildi. `InventoryHiddenNotice` yalnız çelişen yerde düzeltildi. | ✓ | `StateActionPanel.test.tsx` (yeni metin, eski cümle yok, ikincil + ipucu, `canConfirmReceipt=false` → kapalı); `confirm-receipt-copy.test.ts` (4 dil × 3); görüntü 04, 05; onay sonrası DB ölçümü |
 | 2 | Yönetici bağlantısı: AdminGuard kuralı, admin olmayana çizilmez, mobil menüde de var; Header testinde iki durum | ✓ | `Header.test.tsx` 3 test (admin masaüstü + mobil `href`, admin değil, anonim); görüntü 01–03 |
-| 3 | Uzun ayar + migration; adlı ayar admin yolundan değişiyor | ✓ | `SystemSettingsServiceTests.UpdateAsync_Key_Longer_Than_50_Saves_And_Writes_Audit` (2 anahtar, SQL Server); `SystemSettingsCatalogTests.Every_Setting_Key_Fits_The_Audit_EntityId_Column`; `InitialMigrationTests.Schema_AuditLogsEntityId_IsWidenedTo100_ByMigrations`; e2e SQL Server'a `dotnet ef database update` → 68 migration, `max_length` 200 bayt |
+| 3 | Uzun ayar + migration; adlı ayar admin ayar servisinden değişiyor | ✓ | Servis düzeyinde SQL Server testi: `SystemSettingsServiceTests.UpdateAsync_Key_Longer_Than_50_Saves_And_Writes_Audit` (2 anahtar; `AdminController.UpdateSetting` anahtarı doğrudan bu servise geçirir; HTTP uç testleri SQLite'ta koştuğu için uzunluğu zorlamaz); `SystemSettingsCatalogTests.Every_Setting_Key_Fits_The_Audit_EntityId_Column`; `InitialMigrationTests.Schema_AuditLogsEntityId_IsWidenedTo100_ByMigrations`; e2e SQL Server'a `dotnet ef database update` → 68 migration, `max_length` 200 bayt |
 | 4 | Yeni satırlar damgalı, eskilere uydurma tarih yok, `0001` yerine boş | ✓ | `EfCoreGlobalConfigTests` +4; `AdminSanctionsEndpointTests.ListAddresses_RowSavedBeforeT172m_AnswersNullDates_NotYearOne` + ekleme testi `createdAt = updatedAt = listedAt` |
-| 5 | Hiçbir para alarmının ilk bildirimi susturulmaz/geciktirilmez; tahmin; Grafana yeniden başlatma notu | ✓ | `NotificationAlertingProvisioningTests.Policy_MoneyRoute_OneGroupPerInstance_FirstNotificationNotDelayed_FlapsAbsorbed`; Grafana 11.3.0 yerelde dosyayı kabul etti (`/api/v1/provisioning/policies` → `"group_by":["..."]`, `"group_interval":"30m"`); runbook §P.4, §K.10 |
+| 5 | Hiçbir para alarmının ilk bildirimi susturulmaz/geciktirilmez; tahmin; Grafana yeniden başlatma notu | ✓ (tur 1'de ✗, düzeltildi) | `NotificationAlertingProvisioningTests.Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes` (`group_by` `...`, `group_wait` 10s, `group_interval` ≤ 5m, repeat 4h, `continue` yok, mute/active zaman aralığı yok); Grafana 11.3.0 yerelde `group_by: ['...']`'i kabul etti (ilk yapımdaki 30m'li dosyayla ölçüldü; 5m ile yeniden ölçülmedi — eski, provada çalışan değer); runbook §P.4, §K.10. Gürültü azalmadı (aşağıda) |
 | 6 | Runbook düzeltmeleri, satır kapanır | ✓ | DEPLOY_RUNBOOK §O, §L.9, §P.6, §P.7; backlog ✅ |
 | 7 | 4 dil; açık/koyu görüntüler (yalnız yerel) | ✓ | i18n eşliği 2060 anahtar, yeni uyarı yok; görüntüler aşağıda |
 | 8 | Testler + bozma tablosu; belgeler | ✓ | aşağıda |
@@ -76,19 +77,21 @@ Alertmanager kuralları:
 - açık grup yalnız `group_interval` tikinde yeniden gönderilir, o da yalnız ateşteki küme değiştiyse ya da `repeat_interval` dolduysa;
 - grup tamamen çözülüp "çözüldü" gönderilince silinir.
 
-Bu kurallara göre:
+Bu kurallara göre (son hâl: `group_by: ['...']`, `group_wait` 10s, `group_interval` 5m, `repeat_interval` 4h):
 
-- **İlk bildirim:** her yeni örnek yeni gruptur, 10 sn sonra gider. Eskiden aynı adlı açık bir grubu olan örnek o grubun 5 dk'lık tikini bekliyordu. Artık beklemez; ilk bildirim hiçbir durumda gecikmez.
-- **Aç-kapa:** örnek grubun bir sonraki tikinden önce kapanıp yeniden açılırsa, tikte ateşteki küme gönderilenle aynıdır. Ne "ÇÖZÜLDÜ" ne yeni "PARA ALARMI" gider. Operatör "ÇÖZÜLDÜ" görmediği için alarm onun gözünde hiç kapanmamıştır; gizlenen bir şey yok.
-- **Bedel:** "ÇÖZÜLDÜ" en çok 30 dk gecikir (eskiden 5 dk). Aynı anda açılan iki ağ (TRON + ETHEREUM) iki ayrı mesaj olur.
+- **İlk bildirim:** her yeni örnek yeni gruptur, 10 sn sonra gider. Eskiden aynı adlı açık bir grubu olan örnek o grubun 5 dk'lık tikini bekliyordu; artık beklemez.
+- **"ÇÖZÜLDÜ"den önce yeniden açılma (T172m'den önce de böyleydi):** örnek grubun bir sonraki tikinden önce (kapandıktan en çok 5 dk sonra) yeniden açılırsa, tikte ateşteki küme gönderilenle aynıdır; ne "ÇÖZÜLDÜ" ne yeni "PARA ALARMI" gider, sonraki mesaj 4 saatlik hatırlatmadır. Para alarmlarının etiketleri olayı ayırt etmez (ör. `outbound-awaiting-approval` `max by (network)`), bu yeniden açılma **yeni bir olay** olabilir (ikinci onay bekleyen ödeme). Bu pencere 5 dk'dır ve T172m öncesiyle aynıdır. Runbook §P.4'e operatör kuralı yazıldı: alarm ancak "ÇÖZÜLDÜ" gelince bitmiştir; onaydan ~6 dk sonra gelmezse onay bekleyen başka satıra bakılır. Daha kısa bir `group_interval` pencereyi daraltır ama tik başına mesaj sayısını artırabilir (tahmin); bu sahip kararıdır, bu görevde 5 dk'da kaldı.
+- **Geri alınan 30 dk (tur 1, S2-1):** ilk yapım `group_interval`'ı 30 dk yapmıştı. Bu pencereyi 30 dk'ya çıkarıyordu: ödeme #1 onaylanıp alarm kapandıktan sonra 30 dk içinde gelen ödeme #2 4 saate kadar duyurulmayabiliyordu. Bu sahip koşuluna aykırıydı; değer 5 dk'ya döndü ve test para rotasında `group_interval` ≤ 5 dk'yı bağlar. İlk yapımdaki "ilk bildirim hiçbir durumda gecikmez" ve "gizlenen bir şey yok" cümleleri yanlıştı; kaldırıldı.
+- **"ÇÖZÜLDÜ"den sonra — `resolved_alert_retention` (tahmin, ölçülmedi):** Grafana 11.3.0'da varsayılan 15 dk (doğrulayıcı imajın `defaults.ini`'sinden ölçtü). Çözülen örnek bu süre boyunca Alertmanager'a yeniden gönderilir. Tahminim: her yeniden gönderim, silinmiş grubu yalnız çözülmüş örnekle kısa süre yeniden kurar; bu grup bildirim göndermez (son bildirimde ateşte örnek yok). Bu sırada alarm yeniden açılırsa ya yeni gruba düşer (10 sn) ya da o kısa ömürlü grubun bir sonraki tikini bekler: en çok 5 dk. Bir sonraki tikte ateşteki küme son bildirime göre yenidir, mesaj gider; yutulmaz. 30 dk'lık hâlde bu bekleme 30 dk olabilirdi; 5 dk'da T172m öncesiyle aynı.
+- **Bedel:** aynı anda açılan iki örnek (ör. TRON + ETHEREUM) iki ayrı mesajdır.
+- **Para dışı alarmlar:** T172m root, `DatasourceError` ve kritik/uyarı rotalarını değiştirmedi. Bu yüzden bu görevin para dışı bir gürültü azaltması yok; o rotalardaki "ÇÖZÜLDÜ"den önce yeniden açılma davranışı (kendi `group_interval`'ları kadar: 1 dk / 5 dk) T172m öncesiyle aynıdır.
 
-**Tahmin (ölçülmedi):**
+**Önce/sonra mesaj sayısı (tahmin, ölçülmedi):**
 
 - Provada günde 69 / 75 / 53 mesaj vardı. 12-04 16:41Z'den beri 7 kısa TRON kesintisi oldu, her biri 4 mesaj: backend DEGRADED, Grafana PARA ALARMI, backend RECOVERED, Grafana ÇÖZÜLDÜ (`T172_PROVA_SONUC.md` 670).
-- Bu değişiklik yalnız Grafana'nın 2 mesajını etkiler, o da kesinti ilk bildirimden sonraki 30 dk içinde tekrarlarsa. Tekrar eden kesinti dizisinde N kesinti 4N yerine yaklaşık 2N + 2 mesaj olur.
-- Prova günlüğünde kesintilerin saatleri olmadığı için ne kadar kümelendikleri bilinmiyor. Tahmini düşüş günde 0 ile ~12 mesaj arası (53–75 → ~41–75).
-- Prova günlüğündeki onay bekleyen ödeme alarmı örneğinde (669: 18:45 / 18:55, 19:54 / 20:14, 20:33 / 01:57) mesaj sayısı değişmezdi; yalnız "ÇÖZÜLDÜ"ler geç gelirdi.
-- Asıl büyük pay backend'in kendi DEGRADED / RECOVERED kopyası: kesinti başına 2 mesaj, 12-04'te ~14. O değiştirilmedi (açık kalan, aşağıda).
+- Son hâlde Grafana'nın kesinti başına 2 mesajı aynen kalır (5 dk'lık tik T172m öncesiyle aynı). Değişen tek şey aynı anda açılan iki örneğin iki mesaj olması: sayı aynı kalır ya da biraz artar. Tahmin: günde 53–75 → 53–75 (+0…birkaç).
+- Prova günlüğündeki onay bekleyen ödeme alarmı örneğinde (669: 18:45 / 18:55, 19:54 / 20:14, 20:33 / 01:57) mesaj sayısı da zamanlaması da değişmez.
+- Asıl pay backend'in kendi DEGRADED / RECOVERED kopyası: kesinti başına 2 mesaj, 12-04'te ~14. Backlog `PlatformOutageAdminAlertDuplicatesGrafana` satırında sahip kararı bekliyor; bu görevde değişmedi. `AlertNoiseTelegramVolume` bu yüzden açık kaldı (T172m notu satırda).
 
 **Kurulumda:** `policies.yml` değişti. `skinora-grafana` yeniden oluşturulmadan yeni yönlendirme devreye girmez (`GrafanaProvisioningRestartCoupling`, §G.5; §K.10 adım 6 `--force-recreate skinora-grafana-provisioning skinora-grafana`).
 
@@ -123,7 +126,7 @@ Bu satır çözülmedi.
 Grafana: aynı makinede kurulu `grafana/grafana:11.3.0` imajı geçici bir konteynerde çalıştırıldı.
 
 - Gerçek `policies.yml` ile, kapalı yerel porta giden yer tutucu alıcılar kullanıldı; kural yoktu.
-- Dosya hatasız yüklendi. `/api/v1/provisioning/policies` para rotasını `"group_by":["..."]`, `"group_wait":"10s"`, `"group_interval":"30m"`, `"repeat_interval":"4h"` olarak döndü.
+- Dosya hatasız yüklendi. `/api/v1/provisioning/policies` para rotasını `"group_by":["..."]`, `"group_wait":"10s"`, `"group_interval":"30m"`, `"repeat_interval":"4h"` olarak döndü (ilk yapımın 30m hâli; son hâlde 5m — bu yeniden ölçülmedi, kurulumda §P.4 okuması bakar).
 - Konteyner `docker rm -f -v` ile silindi.
 
 Yığın sonunda `docker compose -f docker-compose.e2e.yml down -v` ile kapatıldı. Bu dalın imajları silindi. Shopfolio konteynerlerine dokunulmadı.
@@ -153,6 +156,12 @@ Yığın sonunda `docker compose -f docker-compose.e2e.yml down -v` ile kapatıl
 | `dotnet format Skinora.sln --verify-no-changes --severity error` | temiz |
 | `node --test "scripts/**/*.test.mjs"` | **303/303** |
 | Yerel e2e (görüntü koşusu) | 1 passed |
+| **Tur 1 düzeltmelerinden sonra (2026-12-15):** ön yüz `npx vitest run` | 63 dosya, **657/657** (+8: ipucu ve sorumluluk maddesi, 4 dil × 2) |
+| … `npx tsc --noEmit`, `npm run lint`, `npm run format:check` (Prettier `--check`) | temiz |
+| … `npm run i18n:check` | 4 dil, 2060 anahtar, eşlik OK; 18 tavsiye uyarısı aynı |
+| … API `NotificationAlertingProvisioning` (LocalDB, `--no-build`) | **271/271** |
+| … `dotnet format Skinora.sln --verify-no-changes --severity error` | temiz |
+| … `node --test "scripts/**/*.test.mjs"` | **303/303** |
 
 Her `dotnet test` komutu aynı komutta `INTEGRATION_TEST_SQL_SERVER` = LocalDB ile koşuldu.
 
@@ -164,9 +173,13 @@ Her `dotnet test` komutu aynı komutta `INTEGRATION_TEST_SQL_SERVER` = LocalDB i
 | `UpdateAuditFields` içinde `StampNonAuditableTimestamps` çağrısı kapalı | `NonAuditableBaseEntity_CreatedAtAndUpdatedAt_StampedOnAdd`, `…_UpdatedAt_StampedOnModify_CreatedAtKept`, `SelfStampedRow_ExplicitCreatedAt_IsKept_DefaultIsStamped` |
 | `KnownOrNull` değeri olduğu gibi döner | `ListAddresses_RowSavedBeforeT172m_AnswersNullDates_NotYearOne` |
 | Migration `Up` → nvarchar(60) | `Schema_AuditLogsEntityId_IsWidenedTo100_ByMigrations` |
-| `policies.yml` para rotası `group_interval: 5m` | `Policy_MoneyRoute_OneGroupPerInstance_…` |
-| para rotasından `group_by: ['...']` silindi | aynı test |
-| para rotası `group_wait: 1m` (ilk bildirim gecikir) | aynı test |
+| `policies.yml` para rotası `group_by: ['...']` silindi (ilk yapım, 30m hâli) | `Policy_MoneyRoute_OneGroupPerInstance_…` |
+| para rotası `group_wait: 1m` (ilk bildirim gecikir; ilk yapım) | aynı test |
+| **Tur 1 sonrası** para rotası `group_interval: 30m` | `Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes` |
+| **Tur 1 sonrası** `group_interval: 6m` | aynı test |
+| **Tur 1 sonrası** para rotasına `mute_time_intervals: [night]` | aynı test |
+| **Tur 1 sonrası** para rotasından `group_by: ['...']` silindi | aynı test |
+| **Tur 1 sonrası** `group_interval: 3m` (izinli, ≤ 5m) | geçer (beklenen) |
 
 ### Bozma — ön yüz
 
@@ -175,6 +188,9 @@ Her `dotnet test` komutu aynı komutta `INTEGRATION_TEST_SQL_SERVER` = LocalDB i
 | `Header` admin koşulu `if (true)` | "admin olmayan kullanıcıda bağlantı yok" |
 | en pencere metni eski hâline ("payment is released to the seller") | `confirm-receipt-copy` en; `StateActionPanel` pencere testi |
 | düğme `variant: "primary"` | `StateActionPanel` "ikincil düğme + ipucu" |
+| **Tur 1 sonrası** tr ipucu eski hâline ("Skinora teslimi kendisi doğrular.") | `confirm-receipt-copy` tr "the hint does not claim every delivery…" |
+| **Tur 1 sonrası** en ipucu eski hâline | `StateActionPanel` "ikincil düğme + ipucu" |
+| **Tur 1 sonrası** en sorumluluk maddesi eski cümleye ("passed to the seller once it is") | `confirm-receipt-copy` en: eski cümle + "settlement period" testi (2 kırmızı) |
 
 Her bozmadan sonra dosya geri yazıldı, diff boş olarak doğrulandı.
 
@@ -194,23 +210,38 @@ Yok. Dış uca (Steam, TRON, Ethereum, Telegram, e-posta) istek atan kod değiş
 - **Teslim Aldım uç ve yetkisi değişmedi** (`canConfirmReceipt`, `POST …/confirm-receipt`). Yalnız metin değişti.
 - **Audit:** uzun ayar artık audit kaydıyla kaydedilir. Provada G13 yakıt tabanı SQL ile, audit'siz değişmişti; bu yol artık gerekmez.
 - **Zaman damgası** yalnız boş alanı doldurur. Çağıranın verdiği değer korunur (testli). Para alanına dokunulmaz.
-- **Alarm:** hiçbir para alarmının ilk bildirimi gecikmez; testle sabit (`group_wait` 10s, `group_by` `...`). Kurallar, eşikler ve `for:` süreleri aynı.
+- **Alarm:** yeni para alarmı örneği 10 sn'de gider; kapanıp yeniden açılan örnek en çok 5 dk'lık tikte değerlendirilir (T172m öncesiyle aynı pencere; §P.4 operatör kuralı). Testle sabit: `group_by` `...`, `group_wait` 10s, `group_interval` ≤ 5m, mute/active zaman aralığı yok. Kurallar, eşikler ve `for:` süreleri aynı.
 - Sır okunmadı ya da yazdırılmadı. Gerçek ağa, Steam'e, Telegram'a istek gitmedi. Sunucuya bağlanılmadı.
+
+## Doğrulama tur 1 bulguları nasıl işlendi (2026-12-15, yönetici kararıyla)
+
+Tur 1 (HEAD `f6cd4724`): ✗ FAIL — 1 × S2, 6 × S4.
+
+| Bulgu | Karar | Yapılan |
+|---|---|---|
+| **S2-1** para alarmında 30 dk'lık aralık gerçek ikinci olayı 4 saate kadar duyurmuyor (⚠ PARA) | Düzeltildi | `policies.yml` para rotası `group_interval` 30m → 5m (T172m öncesi değer); `group_by: ['...']` kaldı. Başka para gecikmesi yok: rotada `continue` yok, `repeat_interval` 4h aynı, provisioning'de mute / active zaman aralığı ve inhibit yok, `rules.yml` değişmedi. Test yeniden adlandırıldı ve `group_interval` ≤ 5m + mute/active yok koruması eklendi (bozma tablosunda 30m / 6m / mute kırmızı, 3m yeşil). Yanlış cümleler düzeltildi: `policies.yml` yorumu, runbook §P.4 (operatör kuralı + `resolved_alert_retention` tahmini), §P.6 #4, §P.7 #2, §K.10, bu rapor (iş 5, kriter 5, alarm bölümü, güvenlik, açık kalanlar), backlog, DOC_CHANGELOG, MEMORY. Mesaj sayısı tahmini yeniden yazıldı: azalma yok. `AlertNoiseTelegramVolume` açık kaldı (✅ geri alındı; aktif 61). Para dışı rotalar T172m'de değişmedi. |
+| **S4-1** "Skinora teslimi kendisi doğrular" her işlemde doğru değil | Düzeltildi | `ctaHint` dört dilde "Çoğu işlemde / In most transactions / En la mayoría de las transacciones / 大多数交易中" ile başlar; 04 §7.3 alıntısı aynı. Davranış değişmedi. Test: ipucu bu ifadeyle başlar (4 dil); `StateActionPanel` testi yeni metni bekler. SSS zaten "çoğu zaman" diyordu. |
+| **S4-2** ETH soğuk transfer audit satırı da artık sığar | Not | Raporda iş (3) altında (tahmin, ölçülmedi). Backlog yok. |
+| **S4-3** kullanım koşullarında "doğrulanınca satıcıya aktarılması" mutabakatı atlıyor | Düzeltildi | Sorumluluk maddesi dört dilde mutabakat süresi ve süre sonu kontrolünü söyler, "Mutabakat süresi ve satıcıya ödeme" bölümüne atıf yapar. `LEGAL_TEXT_DATE` 2026-12-15; ToS sürümü değişmedi. Test: eski cümle yok, madde "mutabakat süresi" der (4 dil). |
+| **S4-4** kriter (3) testi HTTP ucundan değil | Düzeltildi (belge) | Kriter 3 satırı "servis düzeyinde SQL Server testi" diyor; HTTP uç testlerinin SQLite'ta koştuğu yazıldı. |
+| S4-5 yerel Grafana kabulü yeniden ölçülmedi | Yönetici işi | Dokunulmadı. |
+| S4-6 dal CI'ı yeşil değil | Yönetici işi | Dokunulmadı. |
 
 ## Commit & PR
 
 - Dal: `task/T172m-kucuk-isler` (`origin/main` `a622700b`'den).
 - Görev tanımı: `5e0ed792`.
-- Yapım: `f1c58b25`. Rapor ve durum satırı bir sonraki commit'te.
+- Yapım: `f1c58b25`. Rapor ve durum satırı `907157e5`; Prettier `f6cd4724`.
+- Doğrulama tur 1 düzeltmeleri: bir sonraki commit (dalın son commit'i).
 - PR: [#410](https://github.com/turkerurganci/Skinora/pull/410). CI'yi yönetici izler.
 
 ## Known Limitations / Follow-up
 
 - **Backend sağlık bildirimi ile Grafana alarmının ikilenmesi** (`PlatformOutageAdminAlertDuplicatesGrafana`, yeni ⚪). Kesinti başına 2 mesaj sürüyor. Outbox olayı bandı ve audit'i de beslediği için dokunulmadı; hangi kopyanın kapanacağı sahip kararıdır.
 - **Gizli envanterde `partnerinventory` cevabı ölçülmedi** (`PrivateInventoryForcesManualPayout` açık). İtiraz mesajındaki "herkese açık yapın" önerisi bu ölçüme kadar kaldı.
-- **"ÇÖZÜLDÜ" 30 dk'ya kadar gecikir.** Runbook §P.4, §P.6, §P.7 buna göre yazıldı; operatör beklentisi değişti.
+- **Alarm gürültüsü azalmadı** (`AlertNoiseTelegramVolume` açık). Para alarmında "ÇÖZÜLDÜ"den önce yeniden açılan örnek (yeni bir olay olabilir) 5 dk'lık pencerede yeni mesaj üretmez — T172m öncesiyle aynı; §P.4 operatör kuralıyla karşılandı. Pencereyi daraltmak sahip kararıdır.
 - **Eski satırlar damgasız kaldı** (bilinçli). `PaymentAddress.CreatedAt` ile sıralayan mutabakat ve ödeme izleme işleri eski satırları yine en başta görür; davranış değişmedi.
-- **Kullanım koşulları:** metin değişti (`LEGAL_TEXT_DATE` 2026-12-14), ToS sürümü artırılmadı. Kullanıcıdan yeniden onay istenmez (T168 kararı, T172g'deki gibi).
+- **Kullanım koşulları:** metin değişti (`LEGAL_TEXT_DATE` 2026-12-15), ToS sürümü artırılmadı. Kullanıcıdan yeniden onay istenmez (T168 kararı, T172g'deki gibi).
 
 ## Notlar
 
@@ -219,5 +250,5 @@ Yok. Dış uca (Steam, TRON, Ethereum, Telegram, e-posta) istek atan kod değiş
 - **Dış varsayımlar:**
   - Alertmanager gruplama kuralları (`'...'` = her etiketle grupla; tik ve tekrar davranışı) Grafana 11.3 belgesine dayanır.
   - `'...'`'nin kabul edildiği yerelde ölçüldü.
-  - Aç-kapa yutma davranışı çalışan bir alarmla ölçülmedi (tahmin).
+  - Aç-kapa / yeniden açılma davranışı ve `resolved_alert_retention` etkisi çalışan bir alarmla ölçülmedi (tahmin).
 - **CRLF:** `Docs/plan/11_F9.md` index'te CRLF, korundu. Öteki belgeler çalışma kopyasında CRLF; Edit/Node betikleriyle satır sonu korunarak düzenlendi.
