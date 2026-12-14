@@ -63,7 +63,7 @@ Altı küçük iş tek görevde, tek kurulumda yapıldı (sahip kararı 2026-12-
 | 2 | Yönetici bağlantısı: AdminGuard kuralı, admin olmayana çizilmez, mobil menüde de var; Header testinde iki durum | ✓ | `Header.test.tsx` 3 test (admin masaüstü + mobil `href`, admin değil, anonim); görüntü 01–03 |
 | 3 | Uzun ayar + migration; adlı ayar admin ayar servisinden değişiyor | ✓ | Servis düzeyinde SQL Server testi: `SystemSettingsServiceTests.UpdateAsync_Key_Longer_Than_50_Saves_And_Writes_Audit` (2 anahtar; `AdminController.UpdateSetting` anahtarı doğrudan bu servise geçirir; HTTP uç testleri SQLite'ta koştuğu için uzunluğu zorlamaz); `SystemSettingsCatalogTests.Every_Setting_Key_Fits_The_Audit_EntityId_Column`; `InitialMigrationTests.Schema_AuditLogsEntityId_IsWidenedTo100_ByMigrations`; e2e SQL Server'a `dotnet ef database update` → 68 migration, `max_length` 200 bayt |
 | 4 | Yeni satırlar damgalı, eskilere uydurma tarih yok, `0001` yerine boş | ✓ | `EfCoreGlobalConfigTests` +4; `AdminSanctionsEndpointTests.ListAddresses_RowSavedBeforeT172m_AnswersNullDates_NotYearOne` + ekleme testi `createdAt = updatedAt = listedAt` |
-| 5 | Hiçbir para alarmının ilk bildirimi susturulmaz/geciktirilmez; tahmin; Grafana yeniden başlatma notu | ✓ (tur 1'de ✗, düzeltildi) | `NotificationAlertingProvisioningTests.Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes` (`group_by` `...`, `group_wait` 10s, `group_interval` ≤ 5m, repeat 4h, `continue` yok, mute/active zaman aralığı yok); Grafana 11.3.0 yerelde `group_by: ['...']`'i kabul etti (ilk yapımdaki 30m'li dosyayla ölçüldü; 5m ile yeniden ölçülmedi — eski, provada çalışan değer); runbook §P.4, §K.10. Gürültü azalmadı (aşağıda) |
+| 5 | Hiçbir para alarmının ilk bildirimi susturulmaz/geciktirilmez; tahmin; Grafana yeniden başlatma notu | ~ Kısmi (tur 1'de ✗, düzeltildi; tur 2 S4-1): gecikme şartı sağlandı ve ikinci ağın ilk para bildirimi hızlandı, ama mesaj sayısı azalmadı (asıl kaynak `PlatformOutageAdminAlertDuplicatesGrafana`, sahip kararı bekliyor; `AlertNoiseTelegramVolume` açık) | `NotificationAlertingProvisioningTests.Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes` (`group_by` `...`, `group_wait` 10s, `group_interval` ≤ 5m, repeat 4h, `continue` yok, mute/active zaman aralığı yok); Grafana 11.3.0 yerelde `group_by: ['...']`'i kabul etti (ilk yapımdaki 30m'li dosyayla ölçüldü; 5m ile yeniden ölçülmedi — eski, provada çalışan değer); runbook §P.4, §K.10. Gürültü azalmadı (aşağıda) |
 | 6 | Runbook düzeltmeleri, satır kapanır | ✓ | DEPLOY_RUNBOOK §O, §L.9, §P.6, §P.7; backlog ✅ |
 | 7 | 4 dil; açık/koyu görüntüler (yalnız yerel) | ✓ | i18n eşliği 2060 anahtar, yeni uyarı yok; görüntüler aşağıda |
 | 8 | Testler + bozma tablosu; belgeler | ✓ | aşağıda |
@@ -136,7 +136,7 @@ Yığın sonunda `docker compose -f docker-compose.e2e.yml down -v` ile kapatıl
 - 01 başlık + yönetici bağlantısı;
 - 02 mobil menüde bağlantı;
 - 03 admin olmayan, bağlantı yok;
-- 04 Teslim Aldım düğmesi + ipucu;
+- 04 Teslim Aldım düğmesi + ipucu (görüntü ipucunun ESKİ metnini gösterir; yeni metin yeniden çekilmedi, `ctaHint` testleriyle doğrulandı: dört dilde "Çoğu işlemde..." ile başlar);
 - 05 onay penceresi;
 - 06 onaydan sonra.
 
@@ -226,6 +226,17 @@ Tur 1 (HEAD `f6cd4724`): ✗ FAIL — 1 × S2, 6 × S4.
 | **S4-4** kriter (3) testi HTTP ucundan değil | Düzeltildi (belge) | Kriter 3 satırı "servis düzeyinde SQL Server testi" diyor; HTTP uç testlerinin SQLite'ta koştuğu yazıldı. |
 | S4-5 yerel Grafana kabulü yeniden ölçülmedi | Yönetici işi | Dokunulmadı. |
 | S4-6 dal CI'ı yeşil değil | Yönetici işi | Dokunulmadı. |
+
+Tur 2 (HEAD `c20b3d85`): ✓ PASS — 6 × S4 öneri.
+
+| Öneri | Karar | Yapılan |
+|---|---|---|
+| **S4-1** alarm kriteri (5) "✓" ama gürültü azalmadı | Düzeltildi (belge) | Kriter 5 "kısmi": gecikme şartı sağlandı, ikinci ağın ilk para bildirimi hızlandı, mesaj sayısı azalmadı (`PlatformOutageAdminAlertDuplicatesGrafana` sahip kararı bekliyor; `AlertNoiseTelegramVolume` açık). Durum satırı da aynı. Plan kriter metni değişmedi. |
+| **S4-2** görüntü 04 eski ipucu metnini gösteriyor | Not | Yeni görüntü alınmadı (yerel yığın gerekir); görüntü listesine eski metin notu yazıldı, yeni metin `ctaHint` testleriyle doğrulandı. |
+| **S4-3** 03 §3.5 ipucu cümlesi | Düzeltildi | "çoğu işlemde Skinora teslimi kendisi doğrular" (04 §7.3 ve `ctaHint` ile aynı anlam). |
+| **S4-4** `confirm-receipt-copy` zh koruması zayıf | Düzeltildi | zh anahtar ifadesi "结算期" yerine "待结算期" (ana cümlede geçer, bölüm atfında geçmez). Bozma F5 (zh ana cümleden mutabakat süresi çıkarıldı) yeniden yapıldı: test KIRMIZI (1 başarısız / 20), geri alındı, 20/20 yeşil. |
+| **S4-5** runbook §P.4 "~6 dk" | Düzeltildi | "~7 dk (tahmin)"; aynı ifade §K.10 satırında da. |
+| **S4-6** dal CI'ı | Yönetici işi | Dokunulmadı. |
 
 ## Commit & PR
 

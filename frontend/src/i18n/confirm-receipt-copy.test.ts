@@ -75,7 +75,7 @@ const settlementPeriodWord: Record<keyof typeof locales, string> = {
   tr: "mutabakat süresi",
   en: "settlement period",
   es: "período de liquidación",
-  zh: "结算期",
+  zh: "待结算期",
 };
 
 function texts(m: (typeof locales)[keyof typeof locales]): string[] {
