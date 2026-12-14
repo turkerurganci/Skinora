@@ -124,3 +124,4 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-13 16:53 UTC | Türker urgancı | task/T172k-tron-bakiye | `15c55252` | [bundled-pr] Sahte pozitif: yerel main ana calisma kopyasinda check-out (cf1b334e), guncellenemiyor; origin/main..HEAD yalniz T172k. |
 | 2026-12-13 16:54 UTC | Türker urgancı | task/T172k-tron-bakiye | (commit-msg) | **[bundled-pr]** Sahte pozitif: yerel main ana calisma kopyasinda check-out (cf1b334e), guncellenemiyor; origin/main..HEAD yalniz T172k. — yabanci TXX: T172j |
 | 2026-12-13 16:54 UTC | Türker urgancı | task/T172k-tron-bakiye | `92575b59` | [bundled-pr] Sahte pozitif: yerel main check-out (cf1b334e), guncellenemiyor; origin/main..HEAD yalniz T172k. |
+| 2026-12-14 21:00 UTC | Türker urgancı | task/T172m-kucuk-isler | `f6cd4724` | [ci-failure] T172m CI Lint kirmizisinin duzeltmesi: StateActionPanel.test.tsx Prettier bicimi (run 49390633621) |

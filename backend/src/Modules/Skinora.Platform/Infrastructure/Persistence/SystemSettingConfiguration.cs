@@ -11,6 +11,15 @@ namespace Skinora.Platform.Infrastructure.Persistence;
 /// </summary>
 public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting>
 {
+    /// <summary>
+    /// <c>SystemSettings.Key</c> column length (06 §3.17). The audit row of a
+    /// setting change carries the key as its <c>EntityId</c>, so
+    /// <see cref="AuditLogConfiguration.EntityIdMaxLength"/> must never be
+    /// shorter (T172m — a 51-character key could not be saved from the admin
+    /// panel while EntityId was 50).
+    /// </summary>
+    public const int KeyMaxLength = 100;
+
     public void Configure(EntityTypeBuilder<SystemSetting> builder)
     {
         builder.ToTable("SystemSettings", t =>
@@ -24,7 +33,7 @@ public class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting
         // --- Properties ---
         builder.Property(s => s.Key)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(KeyMaxLength);
 
         builder.Property(s => s.Value)
             .HasMaxLength(500);

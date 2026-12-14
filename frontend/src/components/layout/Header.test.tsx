@@ -30,13 +30,14 @@ vi.mock("next/navigation", () => ({
 const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("@/lib/auth/signOut", () => ({ signOut }));
 
-const authState = vi.hoisted(() => ({ isAuthenticated: true }));
+const authState = vi.hoisted(() => ({ isAuthenticated: true, isAdmin: false }));
 vi.mock("@/lib/stores/auth-store", () => ({
   useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
       displayName: "tester",
       avatarUrl: null,
       isAuthenticated: authState.isAuthenticated,
+      isAdmin: authState.isAdmin,
     }),
 }));
 
@@ -54,6 +55,7 @@ function openMenu() {
 
 beforeEach(() => {
   authState.isAuthenticated = true;
+  authState.isAdmin = false;
   replace.mockClear();
   signOut.mockReset();
   signOut.mockResolvedValue(undefined);
@@ -86,6 +88,46 @@ describe("Header — çıkış", () => {
     openMenu();
     fireEvent.click(screen.getByTestId("sign-out"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/tr"));
+  });
+});
+
+/**
+ * T172m — backlog `FE-AdminPanelLinkInMainHeader`: süper admin girişten sonra
+ * paneli bulamadı, adresi elle yazdı. Görünme kuralı AdminGuard ile aynı
+ * (`isAdmin` = `isAdminRole(me.role)`, AuthInitializer); admin olmayanda bağlantı
+ * hiç render edilmez — yalnız gizlenmez.
+ */
+describe("Header — yönetici paneli bağlantısı (T172m)", () => {
+  it("admin rolünde başlıkta ve telefon menüsünde /tr/admin/dashboard bağlantısı vardır", () => {
+    authState.isAdmin = true;
+    renderHeader();
+
+    const desktop = screen.getByTestId("nav-admin-panel");
+    expect(desktop).toHaveAttribute("href", "/tr/admin/dashboard");
+    expect(desktop).toHaveTextContent(messages.nav.adminPanel);
+
+    openMenu();
+    const mobile = screen.getByTestId("nav-admin-panel-mobile");
+    expect(mobile).toHaveAttribute("href", "/tr/admin/dashboard");
+    expect(mobile).toHaveTextContent(messages.nav.adminPanel);
+  });
+
+  it("admin olmayan kullanıcıda bağlantı DOM'da hiç yoktur (menü açıkken de)", () => {
+    authState.isAdmin = false;
+    renderHeader();
+    expect(screen.queryByTestId("nav-admin-panel")).toBeNull();
+
+    openMenu();
+    expect(screen.queryByTestId("nav-admin-panel-mobile")).toBeNull();
+    expect(screen.queryByText(messages.nav.adminPanel)).toBeNull();
+    expect(document.querySelector('a[href="/tr/admin/dashboard"]')).toBeNull();
+  });
+
+  it("anonim ziyaretçide bağlantı yoktur", () => {
+    authState.isAuthenticated = false;
+    authState.isAdmin = true;
+    renderHeader();
+    expect(screen.queryByTestId("nav-admin-panel")).toBeNull();
   });
 });
 

@@ -26,6 +26,19 @@ public class TestChildEntity : BaseEntity, IAuditableEntity
     public TestParentEntity Parent { get; set; } = null!;
 }
 
+/// <summary>T172m — a BaseEntity that is NOT IAuditableEntity (PaymentAddress shape).</summary>
+public class TestPlainEntity : BaseEntity
+{
+    public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>T172m — a row that stamps its own CreatedAt (append-only shape).</summary>
+public class TestSelfStampedRow
+{
+    public long Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 #endregion
 
 #region Test DbContext
@@ -40,6 +53,8 @@ public class TestDbContext : AppDbContext
     public DbSet<TestEntity> TestEntities => Set<TestEntity>();
     public DbSet<TestParentEntity> TestParents => Set<TestParentEntity>();
     public DbSet<TestChildEntity> TestChildren => Set<TestChildEntity>();
+    public DbSet<TestPlainEntity> TestPlainEntities => Set<TestPlainEntity>();
+    public DbSet<TestSelfStampedRow> TestSelfStampedRows => Set<TestSelfStampedRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -72,6 +87,16 @@ public class TestDbContext : AppDbContext
                 .IsConcurrencyToken()
                 .HasDefaultValue(Array.Empty<byte>());
         });
+
+        modelBuilder.Entity<TestPlainEntity>(b =>
+        {
+            b.HasKey(e => e.Id);
+            b.Property(e => e.RowVersion)
+                .IsConcurrencyToken()
+                .HasDefaultValue(Array.Empty<byte>());
+        });
+
+        modelBuilder.Entity<TestSelfStampedRow>(b => b.HasKey(e => e.Id));
     }
 }
 
@@ -262,6 +287,80 @@ public class EfCoreGlobalConfigTests : IDisposable
         // Assert: CreatedAt unchanged, UpdatedAt advanced
         Assert.Equal(originalCreatedAt, entity.CreatedAt);
         Assert.True(entity.UpdatedAt > originalUpdatedAt);
+    }
+
+    // ---------- T172m — CreatedAtNotStampedOnNonAuditable ----------
+
+    [Fact]
+    public async Task NonAuditableBaseEntity_CreatedAtAndUpdatedAt_StampedOnAdd()
+    {
+        var entity = new TestPlainEntity { Id = Guid.NewGuid(), Name = "deposit address" };
+        var beforeSave = DateTime.UtcNow;
+
+        _context.TestPlainEntities.Add(entity);
+        await _context.SaveChangesAsync();
+
+        Assert.True(entity.CreatedAt >= beforeSave);
+        Assert.True(entity.UpdatedAt >= beforeSave);
+
+        _context.ChangeTracker.Clear();
+        var reread = await _context.TestPlainEntities.SingleAsync(e => e.Id == entity.Id);
+        Assert.NotEqual(default, reread.CreatedAt);
+    }
+
+    [Fact]
+    public async Task NonAuditableBaseEntity_UpdatedAt_StampedOnModify_CreatedAtKept()
+    {
+        var entity = new TestPlainEntity { Id = Guid.NewGuid(), Name = "sanction row" };
+        _context.TestPlainEntities.Add(entity);
+        await _context.SaveChangesAsync();
+        var createdAt = entity.CreatedAt;
+        var updatedAt = entity.UpdatedAt;
+
+        await Task.Delay(10);
+        entity.Name = "deactivated";
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(createdAt, entity.CreatedAt);
+        Assert.True(entity.UpdatedAt > updatedAt);
+    }
+
+    [Fact]
+    public async Task NonAuditableBaseEntity_CallerSetValues_AreKept()
+    {
+        var created = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        var entity = new TestPlainEntity
+        {
+            Id = Guid.NewGuid(),
+            Name = "explicit",
+            CreatedAt = created,
+            UpdatedAt = created,
+        };
+        _context.TestPlainEntities.Add(entity);
+        await _context.SaveChangesAsync();
+        Assert.Equal(created, entity.CreatedAt);
+        Assert.Equal(created, entity.UpdatedAt);
+
+        var updated = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
+        entity.Name = "explicit update";
+        entity.UpdatedAt = updated;
+        await _context.SaveChangesAsync();
+        Assert.Equal(updated, entity.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task SelfStampedRow_ExplicitCreatedAt_IsKept_DefaultIsStamped()
+    {
+        var created = new DateTime(2026, 11, 30, 8, 0, 0, DateTimeKind.Utc);
+        var explicitRow = new TestSelfStampedRow { CreatedAt = created };
+        var defaultRow = new TestSelfStampedRow();
+        var beforeSave = DateTime.UtcNow;
+
+        _context.TestSelfStampedRows.AddRange(explicitRow, defaultRow);
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(created, explicitRow.CreatedAt);
+        Assert.True(defaultRow.CreatedAt >= beforeSave);
     }
 
     [Fact]

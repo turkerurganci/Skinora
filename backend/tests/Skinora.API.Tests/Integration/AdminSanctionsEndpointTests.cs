@@ -166,9 +166,34 @@ public class AdminSanctionsEndpointTests
         Assert.Equal("MANUAL", data.GetProperty("source").GetString());
         Assert.True(data.GetProperty("isActive").GetBoolean());
 
+        // T172m — 07 §9.24 "ListedAt = CreatedAt"; T172 rehearsal (566) read
+        // createdAt/updatedAt 0001-01-01 here.
+        var listedAt = data.GetProperty("listedAt").GetDateTime();
+        Assert.Equal(listedAt, data.GetProperty("createdAt").GetDateTime());
+        Assert.Equal(listedAt, data.GetProperty("updatedAt").GetDateTime());
+
         // Persisted.
         var live = await _factory.GetActiveSanctionsCountAsync(SanctionedAddress1);
         Assert.Equal(1, live);
+    }
+
+    [Fact]
+    public async Task ListAddresses_RowSavedBeforeT172m_AnswersNullDates_NotYearOne()
+    {
+        var admin = await _factory.CreateUserAsync();
+        var id = await _factory.AddSanctionedAddressAsync(SanctionedAddress1, admin.Id, isActive: true);
+        await _factory.SetSanctionTimestampsToDefaultAsync(id);
+
+        var client = BuildClient(admin.Id, admin.SteamId, AuthRoles.SuperAdmin);
+        var response = await client.GetAsync("/api/v1/admin/sanctions/addresses");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var item = body.GetProperty("data").GetProperty("items")[0];
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("createdAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("updatedAt").ValueKind);
+        // listedAt was always written — it stays a real date.
+        Assert.NotEqual(default, item.GetProperty("listedAt").GetDateTime());
     }
 
     [Fact]
@@ -617,6 +642,21 @@ public class AdminSanctionsEndpointTests
             db.Set<SanctionedAddress>().Add(entity);
             await db.SaveChangesAsync();
             return entity.Id;
+        }
+
+        /// <summary>
+        /// T172m — reproduce a row saved before T172m: nothing wrote CreatedAt /
+        /// UpdatedAt, so the database holds the CLR default. Raw SQL because
+        /// SaveChanges now stamps the columns.
+        /// </summary>
+        public async Task SetSanctionTimestampsToDefaultAsync(Guid id)
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Set<SanctionedAddress>().AsNoTracking().SingleAsync(s => s.Id == id);
+            var updated = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE SanctionedAddresses SET CreatedAt = {DateTime.MinValue}, UpdatedAt = {DateTime.MinValue} WHERE Id = {row.Id}");
+            Assert.Equal(1, updated);
         }
 
         public async Task<int> GetActiveSanctionsCountAsync(string address)

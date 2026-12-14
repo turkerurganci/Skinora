@@ -164,6 +164,52 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Contains("repeat_interval: 4h", money.Block);
     }
 
+    /// <summary>
+    /// T172m (backlog AlertNoiseTelegramVolume, ⚠ PARA) — owner's condition: a
+    /// money alarm's FIRST notification is never silenced or delayed. One group
+    /// per alert instance ('...') keeps every first notification at group_wait (a
+    /// new instance never waits for another instance's group tick).
+    /// group_interval is the longest a money event can wait inside an existing
+    /// group (an instance that clears and fires again — a money alarm's labels do
+    /// not tell a second payment from the first — is announced, or held until
+    /// the repeat, at the group's next tick). A 30 m value was tried and reverted
+    /// (T172m validation round 1, S2-1), so it is pinned to at most the pre-T172m
+    /// 5 m. Also pinned: group_wait 10s, repeat 4h, no continue (another receiver
+    /// would be a second copy, not a first), and no mute / active time interval
+    /// anywhere in the policy tree.
+    /// </summary>
+    [Fact]
+    public void Policy_MoneyRoute_OneGroupPerInstance_NewEventNotHeldLongerThanFiveMinutes()
+    {
+        var money = PolicyRoutes().Single(r => r.Receiver == "money-alarm");
+
+        Assert.Matches(@"\n {8}group_by: \['\.\.\.'\]\n", money.Block);
+        Assert.Equal(TimeSpan.FromSeconds(10), RouteDuration(money, "group_wait"));
+        Assert.True(
+            RouteDuration(money, "group_interval") <= TimeSpan.FromMinutes(5),
+            "money route group_interval must stay <= 5m: a longer tick holds a new money event back (T172m S2-1)");
+        Assert.Equal(TimeSpan.FromHours(4), RouteDuration(money, "repeat_interval"));
+        Assert.False(money.Continue);
+
+        var policies = Read("policies.yml");
+        Assert.DoesNotContain("mute_time_intervals", policies);
+        Assert.DoesNotContain("active_time_intervals", policies);
+
+        // Only the money route changed: the DatasourceError route and the root
+        // keep grouping by alert name (a Grafana lock produced many instances of
+        // one generated alert; per-instance groups would multiply them).
+        var datasource = PolicyRoutes().Single(r => r.Matchers.Any(m => m.Contains("DatasourceError")));
+        Assert.DoesNotContain("group_by", datasource.Block);
+        Assert.Contains("group_by: ['grafana_folder', 'alertname']", Read("policies.yml"));
+    }
+
+    private static TimeSpan RouteDuration(PolicyRoute route, string key)
+    {
+        var match = Regex.Match(route.Block, $@"\n {{8}}{key}: ([0-9smh]+)\b");
+        Assert.True(match.Success, $"{route.Receiver} has no {key}");
+        return Duration(match.Groups[1].Value);
+    }
+
     // T172j — the routing itself, not the file layout: policies.yml is read
     // into its routes and every label set the rules can produce is routed the
     // way Grafana's Alertmanager does (first matching child; `continue` goes

@@ -199,6 +199,10 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             ListedAt = nowUtc,
             AddedByAdminId = adminId,
             IsActive = true,
+            // T172m — 07 §9.24 "ListedAt = CreatedAt"; before T172m nothing
+            // wrote these columns and the row answered 0001-01-01.
+            CreatedAt = nowUtc,
+            UpdatedAt = nowUtc,
         };
 
         _db.Set<SanctionedAddress>().Add(entity);
@@ -304,6 +308,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
 
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         row.IsActive = false;
+        row.UpdatedAt = nowUtc; // 07 §9.25 — the deactivation is the update (T172m)
 
         await _audit.LogAsync(new AuditLogEntry(
             UserId: null,
@@ -361,7 +366,17 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             ListedAt: row.ListedAt,
             AddedBy: addedBy,
             IsActive: row.IsActive,
-            CreatedAt: row.CreatedAt,
-            UpdatedAt: row.UpdatedAt);
+            CreatedAt: KnownOrNull(row.CreatedAt),
+            UpdatedAt: KnownOrNull(row.UpdatedAt));
+    }
+
+    /// <summary>
+    /// T172m — a row saved before T172m carries <c>0001-01-01</c> (nothing wrote
+    /// the column). That is "unknown", not a date: answered as <c>null</c> and
+    /// never back-filled with a made-up value.
+    /// </summary>
+    internal static DateTime? KnownOrNull(DateTime value)
+    {
+        return value == default ? null : value;
     }
 }

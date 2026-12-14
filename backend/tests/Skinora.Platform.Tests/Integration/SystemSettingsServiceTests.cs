@@ -212,6 +212,40 @@ public class SystemSettingsServiceTests : IntegrationTestBase
         Assert.Contains("0.03", audit.NewValue);
     }
 
+    /// <summary>
+    /// T172m (backlog <c>SettingAuditEntityIdTooShort</c>) — the two 51-character
+    /// keys could not be saved from the admin panel: the audit row's EntityId
+    /// was 50 characters and SQL Server refused the INSERT ("String or binary
+    /// data would be truncated"; T172 rehearsal 491 — the fuel floor was then
+    /// changed by SQL, without an audit row). This is the admin panel's own
+    /// write path (PUT /admin/settings/:key → UpdateAsync) on SQL Server, which
+    /// enforces the column length (the SQLite endpoint tests do not).
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("blockchain.ethereum.fuel_wallet_eth_balance_minimum", "0.005")]
+    [InlineData("blockchain.ethereum.deposit_refund_daily_limit_usdt", "120")]
+    public async Task UpdateAsync_Key_Longer_Than_50_Saves_And_Writes_Audit(string key, string value)
+    {
+        Assert.True(key.Length > 50);
+        var service = CreateService();
+
+        var outcome = await service.UpdateAsync(
+            key, new UpdateSettingRequest(value), _admin.Id, ipAddress: "10.0.0.2", CancellationToken.None);
+
+        var success = Assert.IsType<UpdateSettingOutcome.Success>(outcome);
+        Assert.Equal(value, success.Response.Value);
+
+        await using var readCtx = CreateContext();
+        var setting = await readCtx.Set<SystemSetting>().FirstAsync(s => s.Key == key);
+        Assert.Equal(value, setting.Value);
+        var audit = await readCtx.Set<AuditLog>()
+            .Where(a => a.EntityType == nameof(SystemSetting) && a.EntityId == key)
+            .SingleAsync();
+        Assert.Equal(AuditAction.SYSTEM_SETTING_CHANGED, audit.Action);
+        Assert.Equal(_admin.Id, audit.ActorId);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task UpdateAsync_Unconfigured_Setting_Hydrates_And_Marks_Configured()

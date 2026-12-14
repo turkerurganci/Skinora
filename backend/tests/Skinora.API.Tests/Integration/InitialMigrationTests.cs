@@ -128,4 +128,29 @@ public class InitialMigrationTests : IntegrationTestBase
 
         Assert.Equal(1, exists);
     }
+
+    [Fact]
+    public async Task Schema_AuditLogsEntityId_IsWidenedTo100_ByMigrations()
+    {
+        // T172m (SettingAuditEntityIdTooShort): the migration chain — not
+        // EnsureCreated — must leave AuditLogs.EntityId as nvarchar(100), the
+        // length of SystemSettings.Key, while the column stays in
+        // IX_AuditLogs_EntityType_EntityId. sys.columns.max_length is in bytes
+        // (nvarchar = 2 bytes a character).
+        var maxLengthBytes = await Context.Database
+            .SqlQueryRaw<short>(
+                "SELECT c.max_length AS Value FROM sys.columns c " +
+                "WHERE c.object_id = OBJECT_ID('AuditLogs') AND c.name = 'EntityId'")
+            .SingleAsync();
+        var indexed = await Context.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS Value FROM sys.index_columns ic " +
+                "JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id " +
+                "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
+                "WHERE i.name = 'IX_AuditLogs_EntityType_EntityId' AND c.name = 'EntityId'")
+            .SingleAsync();
+
+        Assert.Equal(200, maxLengthBytes);
+        Assert.Equal(1, indexed);
+    }
 }

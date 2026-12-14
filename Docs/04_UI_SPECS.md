@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.22** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172l: §8.4 mutabakat kararı bekleyen süzgeci ve rozeti, §8.5 mutabakat bölümü ve "Satıcı lehine kapat" düğmesi; kendi işlemi uyarısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.23** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: Teslim Aldım penceresi ve ipucu metni, gizli envanter uyarısı, §4.2 yönetici paneli bağlantısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -265,7 +265,8 @@ S05 Dashboard
  ├── İşlem satırı tıkla ───→ S07 İşlem Detay
  ├── Bildirim ikonu ────────→ S11 Bildirimler
  ├── Profil ikonu ──────────→ S08 Profil (Kendi)
- └── Ayarlar ───────────────→ S10 Hesap Ayarları
+ ├── Ayarlar ───────────────→ S10 Hesap Ayarları
+ └── Yönetici paneli ───────→ S12 Admin Dashboard (yalnız admin rolünde, T172m)
 
 S07 İşlem Detay
  ├── Satıcı/alıcı avatarı tıkla ──→ S09 Profil (Public)
@@ -279,6 +280,8 @@ S08 Profil (Kendi)
 S11 Bildirimler
  └── Bildirim tıkla ──→ S07 (ilgili işlem)
 ```
+
+> **Yönetici paneli bağlantısı (T172m, backlog `FE-AdminPanelLinkInMainHeader`):** Kullanıcı arayüzünün üst çubuğunda (masaüstü gezinme satırı ve mobil kullanıcı menüsü) "Yönetici paneli" bağlantısı `/{locale}/admin/dashboard`'a gider. Kural AdminGuard'ınkiyle aynıdır: `isAdminRole(me.role)`. Admin olmayan ve giriş yapmamış kullanıcıda bağlantı DOM'da hiç yoktur (gizlenmiş değil, çizilmemiş). Bağlantı erişim vermez; panel sayfaları ve API yetkileri değişmedi.
 
 ### 4.3 Admin Navigasyonu
 
@@ -981,7 +984,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 > - **Alıcının takas bağlantısı geçersiz (T172g, `BUYER_TRADE_URL_INVALID`, 422) →** hata: "Alıcının takas bağlantısı geçersiz. Alıcıdan yenisi istendi — alıcı yeni bağlantıyı kaydettiğinde tekrar deneyebilirsiniz." Geçici: buton yeniden aktif kalır; alıcı tarafında `BuyerTradeUrlNotice` açılır (aşağıda)
 > - **Alıcının teklif listesi okunamadı (`STEAM_UNAVAILABLE`) →** mevcut Steam hatası: "Steam'e ulaşılamadı, lütfen tekrar deneyin"; ödemeden önce olduğu için tekrar denenir
 > - **Alıcı MA aktif değil →** bilgi bildirimi, işlem beklemede kalır
-> - **Alıcı envanteri gizli →** işlem ilerler ama uyarı gösterilir: "Alıcının envanteri gizli olduğu için teslimatı otomatik doğrulayamayacağız — alıcının 'Teslim aldım' onayı gerekecek."
+> - **Alıcı envanteri gizli →** işlem ilerler ama uyarı gösterilir (`InventoryHiddenNotice`, `transactionDetail.inventoryHidden.seller`; T172m metni): "Alıcının Steam envanteri herkese kapalı. Teslimatı alıcının takas teklifi listesinden izliyoruz; bu liste okunamazsa teslimat alıcının "Teslim Aldım" onayıyla kaydedilir." **T172m düzeltmesi:** eski metin "teslimatı otomatik doğrulayamayacağız" diyordu; T172g'den beri iz yolu herkese açık envanteri değil teklif listesini okur. Uyarı yalnız herkese açık sınıf tabanı alınamadığında (`buyerInventoryVisible=false`) çıkar; davranış değişmedi. Gizli envanterde teklif listesinin cevabı ölçülmedi (backlog `PrivateInventoryForcesManualPayout`)
 
 ##### SELLER_CONFIRMED Durumu
 
@@ -1035,7 +1038,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 
 > **[Steam'de Trade Offer Gönder] (v3.0):** `https://steamcommunity.com/tradeoffer/new/?partner=…&token=…` adresine yeni sekmede açılır. **Item önceden seçili gelmez** — Steam arayüzünde item seçimini satıcı yapar. Buton altında hatırlatma: "Yalnızca işlemdeki item'ı gönderin; farklı bir item gönderirseniz teslimat doğrulanmaz."
 >
-> **[Teslim Aldım] (v3.0):** Alıcı item'ın envanterine geçtiğini onaylar → işlem anında `ITEM_DELIVERED`'a geçer. Onay geri alınamaz olduğu için tıklamadan önce doğrulama modal'ı gösterilir: "Item'ı aldığınızı onaylıyor musunuz? Onayladığınızda ödeme satıcıya aktarılacak." Alıcı onaylamazsa arka planda envanter kanıtı da teslimatı doğrulayabilir (02 §9.2) — buton tek yol değildir.
+> **[Teslim Aldım] (v3.0):** Alıcı item'ın envanterine geçtiğini onaylar → işlem anında `ITEM_DELIVERED`'a geçer. Onay geri alınamaz olduğu için tıklamadan önce doğrulama modal'ı gösterilir (T172m metni, `transactionDetail.actions.paymentReceived.buyer.confirmModal.body`): "Eşyayı Steam envanterinizde gördüğünüzü onaylıyor musunuz? Onayınız teslimi kaydeder; ödeme satıcıya hemen gitmez. Ödeme, Steam'in takas koruması bitip eşyanın sizde kaldığı doğrulandıktan sonra yapılır. Bu onay geri alınamaz." **T172m düzeltmesi:** eski metin "Onayladığınızda ödeme satıcıya aktarılacak" diyordu; kod öyle çalışmıyor — onay `ITEM_DELIVERED` + ödeme uygunluk zamanı damgalar, ödeme iz mutabakatı geçince yapılır (02 §4.5.1, T172g). Düğme **ikincil** görünümdedir (birincil değil) ve yanında kısa ipucu durur (`ctaHint`): "Çoğu işlemde teslimi Skinora kendisi doğrular. Eşya envanterinize geldiği hâlde bu sayfa hâlâ teslimat bekliyorsa basın; onay geri alınamaz." Alıcı onaylamazsa arka planda envanter kanıtı da teslimatı doğrulayabilir (02 §9.2) — buton tek yol değildir.
 >
 > **İptal asimetrisi:** Bu durumda satıcı iptal edebilir ama alıcı edemez (02 §7). Sebep: alıcının parası emanettedir ve satıcı göndermekten vazgeçebilmelidir; kapatılsaydı satıcı hiçbir şey yapmayıp timeout'u bekler, alıcı parasına daha geç kavuşurdu.
 

@@ -18,6 +18,37 @@
 # "Skinora Alerting Watchdog"). Only Grafana's two generated alert names
 # match here — a real rule never has one (NotificationAlertingProvisioningTests),
 # so a real money alarm can never take this route.
+#
+# T172m (backlog AlertNoiseTelegramVolume) — the money route groups by EVERY
+# label ('...': one group per alert instance). Owner's condition (2026-12-14):
+# no money alarm's FIRST notification is silenced or delayed. group_interval
+# stays 5m, as before T172m: a 30m value was tried and reverted (validation
+# round 1, S2-1) because it could hold back a NEW money event for up to 4 h —
+# see "Re-fire" below. NotificationAlertingProvisioningTests pins
+# group_interval <= 5m for this route. What the route gives, by Alertmanager's
+# rules:
+#  * First notification: a new instance is a new group, announced after
+#    group_wait 10s — as before for a new group, and FASTER than before for an
+#    instance that used to join an already-firing group of the same alert name
+#    (it waited for that group's next 5 m tick).
+#  * Re-fire before "ÇÖZÜLDÜ": an instance that clears and fires again before
+#    its group's next tick (at most 5 m after it cleared) is firing at that
+#    tick, the firing set equals the one already sent, so no message goes out;
+#    the next one is the 4 h repeat. A money alarm's labels do not tell events
+#    apart (e.g. outbound-awaiting-approval is `max by (network)`), so such a
+#    re-fire can be a NEW event (a second payment waiting for approval). This
+#    window is the same as before T172m (same 5 m tick, same dedup). Operator
+#    rule (DEPLOY_RUNBOOK §P.4): an alarm is over only when "ÇÖZÜLDÜ" arrives.
+#  * After "ÇÖZÜLDÜ": Grafana keeps sending a resolved instance for
+#    resolved_alert_retention (15m by default). Estimate, not measured: a
+#    firing in that time may join a group re-created by such a resend and wait
+#    for its next tick — at most 5 m, as before T172m.
+#  * Cost: two instances that fire together (e.g. TRON and ETHEREUM) are two
+#    messages instead of one. Message volume is NOT reduced by this route; the
+#    main source is the backend's duplicate DEGRADED/RECOVERED notice
+#    (backlog PlatformOutageAdminAlertDuplicatesGrafana, owner's decision).
+#  * repeat_interval stays 4h (a standing money alarm is re-announced as before).
+# Rules' `for:` and every threshold are unchanged.
 apiVersion: 1
 
 policies:
@@ -37,6 +68,7 @@ policies:
       - receiver: money-alarm
         matchers:
           - category = money
+        group_by: ['...']
         group_wait: 10s
         group_interval: 5m
         repeat_interval: 4h

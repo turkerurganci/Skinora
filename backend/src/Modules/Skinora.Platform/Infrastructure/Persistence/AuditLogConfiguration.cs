@@ -16,6 +16,19 @@ namespace Skinora.Platform.Infrastructure.Persistence;
 /// </remarks>
 public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 {
+    /// <summary>
+    /// <c>AuditLogs.EntityId</c> length (06 §3.20). T172m: 50 → 100. A setting
+    /// change is audited with the setting key as its EntityId, and two seeded
+    /// keys are 51 characters long
+    /// (<c>blockchain.ethereum.fuel_wallet_eth_balance_minimum</c>,
+    /// <c>blockchain.ethereum.deposit_refund_daily_limit_usdt</c>): the admin
+    /// panel answered 500 ("String or binary data would be truncated") and the
+    /// T172 rehearsal had to change the fuel floor by SQL, without an audit
+    /// row. Equal to <see cref="SystemSettingConfiguration.KeyMaxLength"/>: any
+    /// <c>SystemSettings.Key</c> also fits <c>AuditLogs.EntityId</c>.
+    /// </summary>
+    public const int EntityIdMaxLength = SystemSettingConfiguration.KeyMaxLength;
+
     public void Configure(EntityTypeBuilder<AuditLog> builder)
     {
         builder.ToTable("AuditLogs");
@@ -45,7 +58,7 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 
         builder.Property(a => a.EntityId)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(EntityIdMaxLength);
 
         builder.Property(a => a.OldValue);
 
