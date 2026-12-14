@@ -273,6 +273,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-14 (**T172m — yeni görev (`plan/11_F9.md` v1.42; ⚠ PARA):** "T172m: Küçük işler paketi". Sahip kararı 2026-12-14 (modal): altı iş tek görevde, tek kurulumda — (1) "Teslim Aldım" onay penceresi T172g sonrası davranışı söyler (onay teslimi kaydeder, ödeme takas koruması bitip eşya alıcıda doğrulanınca), düğme ikincil + açıklama, SSS ve 02/03/04 metinleri; (2) backlog `FE-AdminPanelLinkInMainHeader`; (3) `SettingAuditEntityIdTooShort` (migration); (4) `CreatedAtNotStampedOnNonAuditable`; (5) `AlertNoiseTelegramVolume` (para alarmının ilk bildirimi susturulmaz/geciktirilmez); (6) `TrialRunbookCorrections`.)
+
 2026-12-14 (**T172l doğrulama tur 1 kapanışı (`plan/11_F9.md` v1.41 içinde):** T175 kabul kriterlerine madde: otomatik gönderim kapısı açılırken S16 onay penceresindeki "Para ancak giden ödeme onaylandığında çıkar" metni (`adminTransactions.settlement.effectApproval`, 4 dil) kapının durumuna göre güncellenir (S4-2).)
 
 2026-12-13 (**T172l — yeni görev (`plan/11_F9.md` v1.41; ⚠ PARA):** "T172l: Admin panelinde 'mutabakatı satıcı lehine kapat' düğmesi". Kaynak yönetici ölçümü 2026-12-13: AD32 `clear-settlement` (T129) eskale mutabakatı satıcı lehine kapatan tek yol, ön yüzde çağrısı yok; AD7 mutabakat kolonlarını taşımıyor (T129 raporunun önerdiği backlog satırı yazılmamıştı); deneme yayınında S18 2026-12-05'ten beri `SETTLEMENT_AMBIGUOUS_DEPARTURE` ile eskale. Kriterler (1)–(7): AD7'de mutabakat durumu, yetki ve sunucu kuralına bağlı düğme + onay penceresi + Türkçe hata mesajları, listede admin bekleyen işlemler, dört dil ve iki tema, testler + bozma tablosu + yerel uçtan uca deneme, belgeler, deneme yayınına kurulum.)
