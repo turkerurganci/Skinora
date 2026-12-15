@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-15 — T172m ✓ ve T172n ✓ Tamamlandı: ikisi birlikte deneme yayınına kuruldu (`c3eff00b`, E2E run 49443588686 yeşil; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-15 — T172n ⏳ yapım bitti (PR #411, `da52a575`): ağ kesintisinin Telegram/e-postası yalnız Grafana alarmından, Steam bildirimi kalır; doğrulama bekliyor (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-15 — T172n ◐ yeni görev (kısa kesintide kopya bildirim: sunucunun `ADMIN_PLATFORM_OUTAGE` Telegram/e-postası, Grafana karşılığı olan bileşende kapanır; ⚠ PARA).

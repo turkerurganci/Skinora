@@ -1,0 +1,94 @@
+zaman: 2026-12-15T17:26:17Z
+--- sistem
+Ubuntu 24.04.5 LTS
+6.8.0-155-generic
+6
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       2.9Gi       6.6Gi        59Mi       2.6Gi       8.7Gi
+Swap:          4.0Gi       1.4Gi       2.6Gi
+/dev/sda1       193G   34G  160G  18% /
+Filesystem      Size  Used Avail Use% Mounted on
+--- docker
+server 29.10.2 client 29.10.2
+containerd.io 2.4.3-1~ubuntu.24.04~noble
+dbus-user-session 1.14.10-4ubuntu4.2
+docker-buildx-plugin 0.39.1-1~ubuntu.24.04~noble
+docker-ce 5:29.10.2-1~ubuntu.24.04~noble
+docker-ce-cli 5:29.10.2-1~ubuntu.24.04~noble
+docker-ce-rootless-extras 5:29.10.2-1~ubuntu.24.04~noble
+docker-compose-plugin 5.8.1-1~ubuntu.24.04~noble
+driver=overlayfs root=/var/lib/docker cgroup=2/systemd sec=[name=apparmor,profile=default name=seccomp,profile=builtin name=cgroupns]
+--- userns / apparmor
+kernel.apparmor_restrict_unprivileged_userns = 1
+kernel.unprivileged_userns_clone = 1
+user.max_user_namespaces = 47688
+rootlesskit
+--- kullanicilar ve subuid
+ubuntu:100000:65536
+ubuntu:100000:65536
+ubuntu 1000 /home/ubuntu /bin/bash
+0 root no active
+--- skinora klasoru (yalniz sahiplik/izin)
+root:root 700 /opt/skinora
+root:root 700 /opt/skinora/secrets
+root:root 700 /opt/skinora/secrets/trial
+root:root 600 /opt/skinora/.env.trial
+root:root 700 /opt/skinora/backups
+root:root 700 /opt/skinora/backups/trial
+UNKNOWN:UNKNOWN 700 /opt/skinora/backups/trial/db
+9.5G	/opt/skinora/backups/trial/db
+--- birimler (volume) ve boyut
+skinora-trial_skinora-db-data 1.4G
+skinora-trial_skinora-ethereum-tx-journal 60K
+skinora-trial_skinora-grafana-data 26M
+skinora-trial_skinora-grafana-provisioning 284K
+skinora-trial_skinora-loki-data 41M
+skinora-trial_skinora-prometheus-data 436M
+skinora-trial_skinora-redis-data 332K
+skinora-trial_skinora-tron-deposit-refunds 16K
+skinora-trial_skinora-uptime-kuma-data 284K
+--- konteynerler: imaj, kullanici, bind mount
+skinora-trial-skinora-backend-1 user= restart=unless-stopped binds=/opt/skinora/secrets/trial/blockchain_sidecar_internal_key.txt;/opt/skinora/secrets/trial/blockchain_webhook_secret.txt;/opt/skinora/secrets/trial/ethereum_sidecar_internal_key.txt;/opt/skinora/secrets/trial/ethereum_webhook_secret.txt;/opt/skinora/secrets/trial/jwt_secret.txt;/opt/skinora/secrets/trial/mssql_sa_password.txt;/opt/skinora/secrets/trial/redis_password.txt;/opt/skinora/secrets/trial/resend_api_key.txt;/opt/skinora/secrets/trial/resend_webhook_signing_secret.txt;/opt/skinora/secrets/trial/steam_api_key.txt;/opt/skinora/secrets/trial/steam_sidecar_internal_key.txt;/opt/skinora/secrets/trial/telegram_bot_token.txt;/opt/skinora/secrets/trial/telegram_webhook_secret_token.txt;
+skinora-trial-skinora-blockchain-sidecar-1 user= restart=unless-stopped binds=/opt/skinora/secrets/trial/blockchain_sidecar_internal_key.txt;/opt/skinora/secrets/trial/blockchain_webhook_secret.txt;/opt/skinora/secrets/trial/tron_api_key.txt;/opt/skinora/secrets/trial/tron_api_key_secondary.txt;/opt/skinora/secrets/trial/tron_hd_mnemonic.txt;/opt/skinora/secrets/trial/tron_hot_wallet_private_key.txt;
+skinora-trial-skinora-cloudflared-1 user=65532:65532 restart=unless-stopped binds=/opt/skinora/secrets/trial/cloudflare_tunnel_token.txt;
+skinora-trial-skinora-db-1 user=mssql restart=unless-stopped binds=/opt/skinora/scripts/db/mssql-entrypoint.sh;/opt/skinora/secrets/trial/mssql_sa_password.txt;/opt/skinora/backups/trial/db;
+skinora-trial-skinora-db-backup-1 user=mssql restart=unless-stopped binds=/opt/skinora/scripts/db-backup/db-backup.sh;/opt/skinora/secrets/trial/mssql_sa_password.txt;/opt/skinora/backups/trial/db;
+skinora-trial-skinora-ethereum-sidecar-1 user= restart=unless-stopped binds=/opt/skinora/secrets/trial/ethereum_fuel_wallet_private_key.txt;/opt/skinora/secrets/trial/ethereum_hd_mnemonic.txt;/opt/skinora/secrets/trial/ethereum_hot_wallet_private_key.txt;/opt/skinora/secrets/trial/ethereum_rpc_backup_url.txt;/opt/skinora/secrets/trial/ethereum_rpc_primary_url.txt;/opt/skinora/secrets/trial/ethereum_sidecar_internal_key.txt;/opt/skinora/secrets/trial/ethereum_webhook_secret.txt;
+skinora-trial-skinora-frontend-1 user=nextjs restart=unless-stopped binds=
+skinora-trial-skinora-grafana-1 user=472 restart=unless-stopped binds=/opt/skinora/scripts/grafana/first-boot.sh;/opt/skinora/secrets/trial/grafana_admin_password.txt;/opt/skinora/secrets/trial/grafana_smtp_password.txt;
+skinora-trial-skinora-heartbeat-1 user=curl_user restart=unless-stopped binds=/opt/skinora/scripts/heartbeat/heartbeat.sh;/opt/skinora/secrets/trial/heartbeat_url.txt;
+skinora-trial-skinora-loki-1 user=10001 restart=unless-stopped binds=/opt/skinora/infra/loki/loki-config.yml;
+skinora-trial-skinora-prometheus-1 user=nobody restart=unless-stopped binds=/opt/skinora/infra/prometheus/prometheus.yml;
+skinora-trial-skinora-redis-1 user= restart=unless-stopped binds=/opt/skinora/scripts/redis/redis-entrypoint.sh;/opt/skinora/secrets/trial/redis_password.txt;
+skinora-trial-skinora-reverse-proxy-1 user= restart=unless-stopped binds=/opt/skinora/nginx/nginx.conf;
+skinora-trial-skinora-steam-sidecar-1 user= restart=unless-stopped binds=/opt/skinora/secrets/trial/redis_password.txt;/opt/skinora/secrets/trial/steam_api_key.txt;/opt/skinora/secrets/trial/steam_platform_refresh_token.txt;/opt/skinora/secrets/trial/steam_sidecar_internal_key.txt;
+skinora-trial-skinora-uptime-kuma-1 user= restart=unless-stopped binds=
+--- docker cagiran zamanlanmis isler
+sysstat-collect.timer sysstat-collect.service
+fwupd-refresh.timer fwupd-refresh.service
+update-notifier-download.timer update-notifier-download.service
+systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+dpkg-db-backup.timer dpkg-db-backup.service
+logrotate.timer logrotate.service
+sysstat-summary.timer sysstat-summary.service
+apt-daily.timer apt-daily.service
+motd-news.timer motd-news.service
+man-db.timer man-db.service
+apt-daily-upgrade.timer apt-daily-upgrade.service
+e2scrub_all.timer e2scrub_all.service
+fstrim.timer fstrim.service
+update-notifier-motd.timer update-notifier-motd.service
+apport-autoreport.timer apport-autoreport.service
+snapd.snap-repair.timer snapd.snap-repair.service
+ua-timer.timer ua-timer.service
+--- docker grubu ve root disi docker erisimi
+docker:x:988:
+--- ag
+bridge bridge
+host host
+none null
+skinora-trial_skinora-network bridge
+
+nameserver 127.0.0.53
+options edns0 trust-ad
+search .

@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-15 — T172m kurulumu: §K.4 migration uygulamasına `sa_sqlcmd -l 60` (DB AUTO_CLOSE). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-15 — T172o: §K.10 rootless sonrası komutlar (`skinora`, `DOCKER_HOST`), yeni §K.11 rootless'a geçiş, prova ve geri alma; §N.3 notu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1355,6 +1355,18 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 
 > **Bağlam (proje sahibi kararı, 2026-12-12).** Contabo Cloud VPS 6 — 6 vCPU, 12 GB RAM, 200 GB SSD, AB bölgesi, Ubuntu 24.04; aylık sözleşme, taahhütsüz. Yalnız test ağları; §K.6 seçenek (a): dış trafik yalnız tünelden, gelen trafikte yalnız SSH. **Sunucunun IP adresi repoya yazılmaz** (tünelin sakladığı köken adresi).
 
+> **Rootless Docker'dan sonra (T172o — §K.11'deki taşıma sunucuda yapıldığı andan itibaren geçerli).** Yığın root Docker'da değil, `skinora` kullanıcısının rootless Docker servisinde çalışır; root Docker kapalı ve maskelidir. Bu bölümdeki ve §K.4/§K.9/§N'deki **bütün compose ve git komutları `skinora` kullanıcısıyla, `XDG_RUNTIME_DIR` ve `DOCKER_HOST` açıkça verilerek** koşar (`runuser`/`sudo` ikisini de taşımaz):
+> ```bash
+> U=$(id -u skinora)
+> AS_SKINORA="runuser -u skinora -- env HOME=/home/skinora XDG_RUNTIME_DIR=/run/user/$U DOCKER_HOST=unix:///run/user/$U/docker.sock"
+> cd /opt/skinora
+> TRIAL="$AS_SKINORA docker compose -p skinora-trial --env-file .env.trial -f docker-compose.yml -f docker-compose.trial.yml"
+> ```
+> - Root kabuğunda düz `docker ps` artık bağlanamaz (root Docker maskeli) — beklenen durum; `$AS_SKINORA docker ps`. Steam taklidi betiği (§K.9) de aynı önekle: `$AS_SKINORA env STEAM_FAKE_PROFILES="--profile ethereum --profile tunnel" scripts/trial/steam-fake.sh …`.
+> - **Kod getirme:** paket `skinora`'nın okuyabileceği yere konur ve git `skinora` olarak koşar (root koşarsa yeni dosyalar root sahipli olur, rootless servis okuyamaz): `install -o skinora -g skinora -m 600 /root/x.bundle /home/skinora/x.bundle && $AS_SKINORA git -C /opt/skinora fetch /home/skinora/x.bundle refs/remotes/origin/main:refs/remotes/origin/main && $AS_SKINORA git -C /opt/skinora checkout -B main origin/main && rm /home/skinora/x.bundle`. İzin düzeltmesi (adım 3) de `$AS_SKINORA chmod …`.
+> - **Sahiplik:** `/opt/skinora` `skinora:skinora` (modlar aynı: `secrets/trial/` 700, sır dosyaları 444, `.env.trial` 600); `backups/trial/db` konteyner uid 10001'in eşlendiği host uid'i (`/etc/subuid` başlangıcı + 10000; `40-ownership.sh` hesaplar ve yazar), 700. §N.3'teki `chown 10001:10001` rootless'ta bu uid'dir.
+> - **Kontrol merkezi:** 2C yardımcısı `/usr/local/sbin/skinora-ops` (root sahipli) `skinora` kullanıcısı olarak çalışır; sudo kuralı `panel ALL=(skinora) NOPASSWD: /usr/local/sbin/skinora-ops <sabit argümanlar>` biçimindedir. `env_reset` açık olduğundan betik `XDG_RUNTIME_DIR=/run/user/<uid>` ve `DOCKER_HOST=unix:///run/user/<uid>/docker.sock` değerlerini **kendisi** koyar (uid'i `id -u skinora` ile okur). G10 ölçümlerindeki `docker ps` / `StartedAt` de `DOCKER_HOST` ile okunur. `skinora` sudo almaz, `docker` grubunda değildir.
+
 | Konu | Sunucudaki hâli |
 |---|---|
 | Erişim | Yalnız SSH anahtarı (ed25519); parola girişi kapalı (`/etc/ssh/sshd_config.d/00-skinora-hardening.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password` — `50-cloud-init.conf`'tan önce okunur, o yüzden geçerli olan bu). Root parolası yalnız sağlayıcı panelinin konsolundan geçer (anahtar kaybında kurtarma yolu) |
@@ -1402,6 +1414,71 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Yedeğin ikinci kopyası:** yedekler artık sunucunun diskinde. §N.3 kuralı (şifreli arşiv, yalnız USB) için arşiv yönetici PC'sine çekilip USB'ye yazılmalı — yordam henüz yazılmadı.
 - **Steam hız sınırları** ev IP'sinden ölçüldü; veri merkezi IP'sinden ilk ay yeniden ölçülmeli.
 - **KVKK:** sunucu yurt dışında (AB) — yurt dışına aktarım hukuki kontrolü gerçek ağdan önce.
+
+### K.11 Rootless Docker'a geçiş ve geri alma (T172o, ⚠ PARA ⚠ GÜVENLİK)
+
+> **Neden (sahip kararı 2026-12-15, kontrol merkezi Faz 2D):** root Docker servisi ve konteynerlerdeki root süreçler host'ta root'tur; bir konteyner kaçışı sunucunun tamamını verir. Rootless'ta Docker servisi ve bütün konteynerler `skinora` kullanıcısının yetkisiyle çalışır. Uygulama sunucuda yönetici tarafından, kontrol merkezi Faz 2 birleşik denemesinin içinde ve sahip onaylı VPS değişiklik listesiyle yapılır (11 T172o kriter 9); o sırada deneme yayınına başka kurulum yapılmaz.
+
+**Betikler** (`scripts/rootless/`, hepsi root ile `sudo` altında koşar): varsayılan **önizleme** — `--apply` verilmeden hiçbir şey değişmez, salt okur ölçümler koşar ve her değişiklik adımı geri alma yoluyla birlikte "PREVIEW (not run)" diye yazılır. Her koşu `/root/skinora-rootless/<run-id>/logs/` altına kayıt yazar (klasör 700). Hiçbiri sır içeriği okumaz ya da yazdırmaz: sırlar yalnız `chown` edilir; veritabanı parolası veritabanı konteynerinin, Grafana parolası Grafana konteynerinin içinde okunur. Bütün adımlar aynı `--run-id` ile koşar (örnek `rl-20261216`).
+
+| Betik | Ne yapar | Geri alma |
+|---|---|---|
+| `00-host-prepare.sh --user skinora` | `uidmap` + `slirp4netns` (`apt-get install --no-upgrade`, `NEEDRESTART_MODE=l` — hiçbir servisi yeniden başlatmaz); kullanıcı (parola kilitli, `nologin`, sudo/docker grubu/SSH anahtarı yok); çakışmayan 65536'lık subuid/subgid aralığı; `loginctl enable-linger`; AppArmor ölçümü (`kernel.apparmor_restrict_unprivileged_userns` 1 kalır, kurulu `rootlesskit` yoluna bağlanan profil bulunur ve yüklü olduğu görülür — yoksa durur); kullanıcı `daemon.json` (json-file 10m × 5, root'takiyle aynı) ve ağ ayarı; `dockerd-rootless-setuptool.sh install`. Ölçüt: `docker info` güvenlik seçeneklerinde `name=rootless`, rootlesskit `--net=slirp4netns --port-driver=builtin --disable-host-loopback` ile | `skinora` olarak `dockerd-rootless-setuptool.sh uninstall`; `loginctl disable-linger skinora`; `systemctl stop user@<uid>`; `userdel -r skinora`; `apt-get remove uidmap slirp4netns` (kayıt: `host-prepare-skinora.changes`) |
+| `15-images.sh --user skinora` | Yığının imajları + yardımcı imaj `docker save` (root) → `docker load` (skinora), tek akış, diske dosya yazmaz; iki uçta `RootFS.Layers` eşit. **Kesinti dışında** koşar (canlı yığın çalışırken) | `skinora` olarak `docker image rm …` |
+| `50-verify.sh` | Salt okur ölçüm (aşağıda); `--apply` almaz | — |
+| `20-export.sh --from root` | Yığın **durmuşken** her named volume'ü yardımcı konteynerde (ağsız, volume salt okur) `tar --numeric-owner` ile `export-root/`'a; arşiv SHA-256, sahip/mod/boyut + dosya başına SHA-256 manifesti, özet `export.tsv`; veritabanı yedek bind mount'unun yolu konteynerden okunur. Eksik ya da listede olmayan proje volume'ü, çalışan yığın, var olan arşiv, 65535 üstü uid → durur | Gerekmez (yalnız okur). `export-root/` veritabanı verisi taşır — §K.11 "Silme" |
+| `60-root-docker.sh --state off` | Root Docker'da konteyner çalışıyorsa durur; `systemctl disable --now` + `mask docker.service docker.socket` (açılışta ve `docker` çağrısıyla başlamaz). `/var/lib/docker`'a dokunmaz | `60-root-docker.sh --state on` (unmask + enable --now) |
+| `40-ownership.sh --to user --user skinora` | Önce her girdinin sahip ve modu `ownership-before.txt`'ye; modlar denetlenir (sır klasörleri 700, sır dosyaları 444, `.env.trial` 600, yedek klasörü 700 — değilse durur); `/opt/skinora` → `skinora:skinora` (yedek klasörü hariç), `backups/trial/db` → konteyner 10001'in **`/etc/subuid`'den hesaplanan** host uid/gid'i. Yedek klasöründe 10001 ya da hedef uid dışında sahip → durur (yanlış uid). Sonra modların değişmediği ölçülür | `40-ownership.sh --to root` (root:root, yedek klasörü 10001:10001; `ownership-before.txt` ile karşılaştırır) |
+| `30-import.sh --to user --user skinora` | `export-root/` tam mı (`export.done`) ve her arşiv SHA-256'sıyla eşit mi; prova (`--live-copy`) arşivi gerçek kullanıcıya **asla** alınmaz; hedefte daha önce çalışmış proje konteyneri varsa durur. Volume'leri **compose oluşturur** (`up --no-start --no-build --pull never` — etiketler compose'un; hiçbir şey başlamaz); her volume boşaltılır, arşiv stdin'den rootless yardımcı konteynerde uid 0 olarak `--numeric-owner` ile açılır, yeniden arşivlenip manifest dışa aktarılanla karşılaştırılır — tek fark durdurur | `skinora` olarak `$TRIAL down -v` (root volume'leri hiç değişmedi) |
+| `70-prova.sh setup\|db\|teardown` | Kuru prova (aşağıda) | `teardown` |
+
+**Tasarım kararları ve gerekçeleri:**
+- **Ağ: slirp4netns** (Docker'ın rootless varsayılanı), port sürücüsü `builtin`, `--disable-host-loopback`. Yayımlanan `127.0.0.1:8090/3011/3012` aynı adreste dinlenir (builtin sürücü yayımlama adresine uyar); konteynerden host'un `127.0.0.1` kapıları (`10.0.2.2`) kapalıdır — kontrol merkezi G3. Bedeli: yayımlanan kapıda kaynak IP konteynere `127.0.0.1`/iç adres olarak gelir; Skinora'nın gerçek IP zinciri bundan etkilenmez, çünkü dış trafik yalnız tünelden, compose ağı içinde cloudflared (`172.30.161.250`) → reverse-proxy (`set_real_ip_from 172.30.161.250`) yolundan gelir (değişmeyen compose ağı). **pasta seçilmedi:** Ubuntu 24.04'teki `passt` sürümü eski; pasta'nın örtük kapı yönlendirmesi ve host loopback davranışı bu sunucuda ölçülmedi; slirp4netns'in davranışı belgeli ve yaygın. Bedel: slirp4netns'in ağ hızı düşüktür (tahmin; deneme yayınının trafiği küçük).
+- **İmajlar:** rootless servisin ayrı imaj deposu var; yeniden derleme (28 dk, §K.10) ve yeni etiket çekme riski yerine aynı imajlar taşınır.
+- **Volume etiketleri:** volume'leri `docker volume create` değil compose oluşturur; aksi hâlde compose onları "dış" sayıp uyarır ya da yeniden oluşturmaya kalkar.
+- **uid eşlemesi:** rootlesskit konteyner uid 0'ı `skinora`'nın kendisine, uid n'yi (1 ≤ n ≤ 65536) `subuid başlangıcı + n − 1`'e eşler. Sabit yazılmaz: `useradd` aralığı ayırır (`ubuntu:100000:65536`'dan sonra beklenen `165536` — tahmin; betik ölçer). Envanter ve beklenen host uid'leri: `Docs/TASK_REPORTS/T172o_REPORT.md`.
+- **Root'un `skinora` olarak çalışması:** `runuser -u skinora -- env HOME=… XDG_RUNTIME_DIR=/run/user/<uid> DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus DOCKER_HOST=unix:///run/user/<uid>/docker.sock …` (`lib.sh as_user`). `machinectl shell` kullanılmaz (sunucuda `systemd-container` kurulu olduğu ölçülmedi; gerekmez).
+- **AppArmor:** Ubuntu 24.04'te `apparmor_restrict_unprivileged_userns=1` iken rootlesskit kullanıcı ad alanını ancak kendisine bağlanan bir profille açabilir. Betik profili ad biçimiyle (`profile <ad> <yol>`) ya da yol biçimiyle (`"<yol>" flags=…` — Docker belgesindeki biçim) arar; yol `command -v rootlesskit` ile ölçülür. Profil yoksa ya da yüklü değilse **durur**; profil yazmak ayrı, onaylı bir değişikliktir. Joker (`/{,usr/}bin/…`) biçimli bir profil tanınmaz — betik durur, profil elle okunur.
+- **Root Docker:** taşımadan sonra kapalı **ve maskeli**; `/var/lib/docker` en az 7 gün silinmez.
+
+**Beklenen kesinti (tahmin — prova süreleri düzeltir):** yığını durdurma ~2 dk + veritabanı ölçümü (CHECKDB, 1,4 GB) ~2–4 dk + dışa aktarma (~1,9 GB) ~3–5 dk + sahiplik ~1 dk + içe aktarma ve karşılaştırma ~5–8 dk + yığını açma ~2–3 dk (imajlar hazır) + ölçüm ~3 dk = **~15–25 dk**. Dış izleme (§P, Healthchecks) bu sürede alarm verir: kesintiden önce bekletilir ya da beklenen alarm olarak sahibe önceden bildirilir.
+
+**Kuru prova (gerçek taşımadan önce; canlı yığın durdurulmaz — kriter 5):**
+1. `00-host-prepare.sh --user skinora-prova --memory-max <değer> --run-id P --apply` — prova kullanıcısının bütün süreçleri `user-<uid>.slice`'ta, `MemoryMax` canlı yığını korur (2026-12-15 ölçümü: 11 GiB, 8,7 GiB kullanılabilir; öneri **4G**, tahmin).
+2. `70-prova.sh setup --run-id P --apply` — `/home/skinora-prova/skinora`: kurulu commit'in `git archive`'ı (`.git` ve sır yok), compose'un andığı her sır için **boş** dosya (444; hiçbir para anahtarı provaya gelmez) + yeni rastgele `sa` parolası (yazdırılmaz), yalnız `SKINORA_TRIAL_STACK=1` içeren `.env.trial`, en yeni tam yedek ve ondan sonraki log yedeklerinin kopyası.
+3. `40-ownership.sh --to user --user skinora-prova --deploy-dir /home/skinora-prova/skinora --run-id P --apply`
+4. `15-images.sh --user skinora-prova --run-id P --apply`
+5. `20-export.sh --from root --live-copy --run-id P --apply` — canlı yığın çalışırken kopya (tutarlı yedek değil; işaretlenir, gerçek kullanıcıya alınamaz). Süre = kesinti tahmininin dışa aktarma kalemi.
+6. `30-import.sh --to user --user skinora-prova --deploy-dir /home/skinora-prova/skinora --run-id P --apply` — süre ve manifest karşılaştırması = içe aktarma kalemi.
+7. `70-prova.sh db --run-id P --apply` — kopyalanan veritabanı volume'ü boşaltılır, **yalnız `skinora-db`** başlar (konteyner bellek sınırı `--db-memory`, varsayılan 2560m — SQL Server dilimin sınırını görmez), yedek zinciri `db-backup.sh restore Skinora_restored` ile geri yüklenir (§N.6 yolu); `50-verify.sh` CHECKDB'yi ve para tablolarını, canlı veritabanının **aynı ana kadar** sayımıyla karşılaştırır (`--as-of` = geri yükleme noktası; canlıda CHECKDB koşmaz). Sonra prova konteynerinden dış ad çözümü ve host `127.0.0.1:8090`'ın kapalı olduğu ölçülür (`prova-network.txt`). Para servisleri, tünel, heartbeat ve bildirim kanalları hiç başlamaz; para defteri volume'leri (`ethereum-tx-journal`, `tron-deposit-refunds`) içe aktarma manifestiyle ölçülür.
+8. `70-prova.sh teardown --run-id P --apply` — `down -v`, servis kaldırılır, linger kapanır, `userdel -r`, `MemoryMax` eki silinir, bu koşunun arşivleri (canlı veri) silinir; kullanıcının, id'lerinin, ev klasörünün, süreçlerinin ve dosyalarının kalmadığı ölçülür. Kayıtlar ve ölçümler kalır. Süreler rapora (kesinti tahmini).
+
+**Gerçek taşıma (sıra):**
+- *Kesintiden önce:* §K.10 E2E sorusu; `00-host-prepare.sh --user skinora --run-id R --apply`; `15-images.sh --user skinora --run-id R --apply`; `50-verify.sh --side root --stage before --run-id R` (yığın açıkken: sağlık, alarm listesi, gerçek IP zinciri, kapılar).
+- *Kesinti:*
+  1. `$TRIAL --profile ethereum --profile tunnel stop -t 120` (root Docker, §K.10 eski `TRIAL`; profiller verilmezse tünel ve Ethereum servisi açık kalır — `20-export.sh` o zaman durur), sonra `$TRIAL start skinora-db` ve sağlıklı olunca `50-verify.sh --side root --stage before --db-only --run-id R` (CHECKDB + para tabloları, hiçbir şey yazmıyorken), `$TRIAL stop -t 120 skinora-db`.
+  2. `20-export.sh --from root --run-id R --apply`
+  3. `60-root-docker.sh --state off --run-id R --apply`
+  4. `40-ownership.sh --to user --user skinora --run-id R --apply`
+  5. `30-import.sh --to user --user skinora --run-id R --apply`
+  6. Yeni `TRIAL` (§K.10 başı) ile `$TRIAL --profile ethereum --profile tunnel up -d --wait skinora-db`; `50-verify.sh --side user --user skinora --stage after --db-only --run-id R` → `db.money.equal PASS` olmadan devam edilmez.
+  7. `$TRIAL --profile ethereum --profile tunnel up -d --wait`; `50-verify.sh --side user --user skinora --stage after --network --tailscale-ip <VPS Tailscale adresi> --run-id R` — her satır PASS (yeni alarm yok, hiçbir Skinora süreci host'ta uid 0 değil, root Docker kapalı ve etkin değil, dış ad çözülür, host loopback ve köprü geçidi kapalı, Tailscale adresi 2xx/3xx dönmez).
+- *Kesintiden sonra:* aşağıdaki prova ölçütleri; açılışta kendiliğinden başlama denemesi: `systemctl restart user@<uid>.service` (yığın ~2 dk iner) → linger ile servis ve `restart: unless-stopped` konteynerler geri gelir, `50-verify.sh … --stage after` yeniden PASS. **VPS yeniden başlatma denemesi yapılmaz** (G10, Faz 2'de yasak) — açık nokta: ilk izinli yeniden başlatmada aynı ölçüm.
+
+**Geri alma (2f):** rootless'ta yeni para kaydı oluşmuş olabilir; eski root volume'lerine **körlemesine dönülmez**, rootless'taki güncel veri geri taşınır:
+1. Steam taklidi açıksa önce §K.9 ile kapatılır. `skinora-trial_skinora-steam-fake-state` volume'ü taşıma listesinde yok; `20-export.sh` onu görünce durur (taklidin durumu geri alma yolunda taşınmaz — açık nokta; volume ancak taklit kapalıyken ve sahip onayıyla silinir). `$TRIAL --profile ethereum --profile tunnel stop -t 120` (rootless), `$TRIAL start skinora-db` → `50-verify.sh --side user --user skinora --stage before --db-only --phase rollback --run-id R` → `$TRIAL stop -t 120 skinora-db`.
+2. `20-export.sh --from user --user skinora --run-id R --apply` (`export-user/`).
+3. `40-ownership.sh --to root --user skinora --run-id R --apply`
+4. `60-root-docker.sh --state on --run-id R --apply`
+5. `30-import.sh --to root --user skinora --run-id R --apply` — önce taşımadan önceki `export-root/` da sağlam mı bakılır (geri dönüşün geri dönüşü için); root volume'leri **güncel** veriyle üzerine yazılır.
+6. Eski `TRIAL` ile `up -d --wait skinora-db` → `50-verify.sh --side root --stage after --db-only --phase rollback --run-id R` (`db.money.equal PASS`), sonra yığın; `50-verify.sh --side root --stage after --phase rollback --run-id R`.
+7. `skinora`'nın rootless servisi: `$AS_SKINORA systemctl --user disable --now docker` (kullanıcı ve veri, sebep anlaşılana kadar kalır).
+
+**Silme (ayrı, onaylı adım):** taşımadan en az 7 gün sonra ve sahip onayıyla: root Docker'ın verisi (`/var/lib/docker`, önce `du -sh` ölçülür) ve `/root/skinora-rootless/R/export-*` arşivleri (veritabanı ve para defteri verisi taşır). Kayıtlar ve ölçüm dosyaları kalır.
+
+**Taşımadan sonra Skinora prova ölçütleri (kriter 6 — T172 prova planından seçim, gerekçe raporda):** sağlık ve açılış (S0.6–S0.12: volume'ler, sağlık, kenar, açılış kayıtları, migration, tünel, Grafana kuralları), heartbeat ve mutabakat işi (S0.14, S0.16, S0.18), HTTPS ve gerçek IP (S1.1, S1.6 — `UserLoginLogs` IP'si `172.30.161.x` değil), Steam taklidi açık + tohum (EK-4, §K.9), Nile'da küçük depozit görülür (S5.1–S5.4), Sepolia'da küçük depozit görülür (S8.1–S8.4), ardından admin iptali → `BUYER_REFUND` onaylanır ve onaylanmış görünür (imza servisleri anahtarlarını okuyor ve defter volume'leri yeni uid eşlemesinde yazılabilir), sonraki 03:00 mutabakatı temiz (S17.4), çalan para alarmı yok (S17.7).
+
+**Kontrol merkezi G10 için beklenen farklar (deneme planı önceden yazar):** bütün Skinora konteynerleri yeniden oluşur (yeni `StartedAt`), `docker ps` `DOCKER_HOST` ile okunur; konteyner süreçleri host'ta `skinora` ve onun subuid aralığındaki uid'lerle görünür; volume'ler `~skinora/.local/share/docker` altında; `/opt/skinora` sahipliği değişir; Docker'ın root `iptables` zincirleri root servis durunca kalır ya da silinir (ölçülecek); rootless ağın kuralları kendi ağ ad alanındadır. `/etc/resolv.conf` ve `resolvectl status` değişmez.
 
 ---
 
@@ -1703,7 +1780,7 @@ Betik: [`scripts/db-backup/db-backup.sh`](../scripts/db-backup/db-backup.sh). Ta
   icacls backups /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" "SYSTEM:(OI)(CI)F"
   ```
   Sonra bir yedek alıp çalıştığını görün (`$TRIAL exec skinora-db-backup bash /opt/skinora/db-backup.sh full izin-testi`). Disk **BitLocker** ile şifreli olmalı (§L'deki — T163 — öneriyle aynı; sahip kararı 2026-10-22: deneme yayınında veritabanı şifrelemesi **BitLocker + şifreli yedek**, 05 §8.6).
-- **İzin (Linux sunucu):** Docker eksik klasörü `root` sahipli açar ve SQL Server (uid 10001) yazamaz — betik `backup directory ... is missing or not writable` diyerek durur. Önce: `mkdir -p backups/db && sudo chown 10001:10001 backups/db && sudo chmod 700 backups/db`.
+- **İzin (Linux sunucu):** Docker eksik klasörü `root` sahipli açar ve SQL Server (uid 10001) yazamaz — betik `backup directory ... is missing or not writable` diyerek durur. Önce: `mkdir -p backups/db && sudo chown 10001:10001 backups/db && sudo chmod 700 backups/db`. **Rootless Docker'da (§K.11, T172o)** 10001 yerine konteyner uid 10001'in eşlendiği host uid'i yazılır (`/etc/subuid`'deki `skinora` başlangıcı + 10000; `scripts/rootless/40-ownership.sh` hesaplar).
 - **İkinci kopya (⚠ PARA; yer: sahip kararı 2026-10-22 — yalnız USB, bulut yok):** yedekler bu PC'nin diskinde durur — disk ya da PC kaybolursa yedekler de gider. **Haftada bir** (ve her kurulum/güncellemeden önce) en yeni tam yedek ile ondan sonraki loglar **şifrelenip** makine dışına kopyalanır. Araç imza sırlarının çevrimdışı yedeğiyle (§L, T163) aynı: **GnuPG simetrik**, AES-256, S2K SHA-512 / 65.011.712. Parola aynı kuralla (uzun, rastgele, kâğıtta ve parola yöneticisinde), cüzdan arşivinin parolasından **ayrı**:
   ```bash
   D=backups/trial/db
