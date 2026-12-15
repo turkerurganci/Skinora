@@ -83,10 +83,19 @@ log "kernel.apparmor_restrict_unprivileged_userns=$userns (kept as is)"
 RK="$(command -v rootlesskit || true)"
 [ -n "$RK" ] || die "rootlesskit not found (docker-ce-rootless-extras)"
 APPARMOR_DIR="${ROOTLESS_APPARMOR_DIR:-/etc/apparmor.d}"
-PROFILE_FILE="$(grep -lE "^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+${RK}([[:space:]]|\$)" "$APPARMOR_DIR"/* 2>/dev/null | head -n 1 || true)"
+# Two profile forms attach to a path: `profile <name> <path> ...` (name given)
+# and `<path> ...` / `"<path>" ...` (the path is the name — the form the Docker
+# docs use for rootlesskit on Ubuntu 24.04).
+NAMED_RE="^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+\"?${RK}\"?([[:space:]]|\$)"
+PATH_RE="^[[:space:]]*\"?${RK}\"?([[:space:]]|\{|\$)"
+PROFILE_FILE="$(grep -lE "$NAMED_RE|$PATH_RE" "$APPARMOR_DIR"/* 2>/dev/null | head -n 1 || true)"
 if [ "$userns" = 1 ]; then
   [ -n "$PROFILE_FILE" ] || die "no AppArmor profile in $APPARMOR_DIR attaches to $RK — with apparmor_restrict_unprivileged_userns=1 rootlesskit cannot create its user namespace. Create the profile (Docker docs, rootless on Ubuntu 24.04) as a separately approved change; this script does not."
-  PROFILE_NAME="$(grep -hE '^[[:space:]]*profile[[:space:]]' "$PROFILE_FILE" | head -n 1 | awk '{print $2}')"
+  if grep -qE "$NAMED_RE" "$PROFILE_FILE"; then
+    PROFILE_NAME="$(grep -hE "$NAMED_RE" "$PROFILE_FILE" | head -n 1 | awk '{print $2}')"
+  else
+    PROFILE_NAME="$RK"
+  fi
   log "AppArmor: $RK → profile '$PROFILE_NAME' in $PROFILE_FILE"
   if [ -r /sys/kernel/security/apparmor/profiles ]; then
     if grep -q "^$PROFILE_NAME " /sys/kernel/security/apparmor/profiles; then

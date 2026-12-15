@@ -464,6 +464,26 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
     assert.match(r.out, /db\.money\.snapshot\s+FAIL\s+13 lines for 14 tables/);
   });
 
+  test("50-verify --phase rollback: its own before/after pair, the forward pair untouched", () => {
+    const fwd = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|-|-`).join("\n") + "\n";
+    const now = fwd.replace("T0|0|", "T0|5|"); // new money rows made on the rootless stack
+    writeFileSync(join(fake, "root", "money.tsv"), fwd);
+    let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    writeFileSync(join(fake, "user", "money.tsv"), now);
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "before", "--db-only", "--phase", "rollback", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    writeFileSync(join(fake, "root", "money.tsv"), now);
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--db-only", "--phase", "rollback", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /db\.money\.equal\s+PASS/);
+    assert.equal(readFileSync(join(state, "r1", "verify", "money-before.tsv"), "utf8"), fwd);
+    assert.ok(existsSync(join(state, "r1", "verify-rollback", "result-after-root-db.txt")));
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--db-only", "--phase", "back", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /--phase must be/);
+  });
+
   test("50-verify: CHECKDB output or error fails the check", () => {
     const full = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|-|-`).join("\n") + "\n";
     writeFileSync(join(fake, "root", "money.tsv"), full);
@@ -512,22 +532,28 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
     assert.match(r.out, /Ubuntu 24.04 only/);
   });
 
-  test("preview: every step is listed with its rollback, nothing is changed", () => {
-    // the path the script will find, measured the same way (command -v)
-    const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
-    assert.match(rk, /rootlesskit$/);
-    writeFileSync(join(fake, "apparmor", "rootlesskit"), `abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile rootlesskit ${rk} flags=(unconfined) {\n  userns,\n}\n`);
-    writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n");
-    writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\n");
-    const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
-    assert.equal(r.code, 0, r.out);
-    for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /enable-linger skinora/,
-      /docker.service drop-in \(slirp4netns, builtin ports, host loopback off\)/, /dockerd-rootless-setuptool.sh install/]) {
-      assert.match(r.out, step);
-    }
-    assert.equal((r.out.match(/PREVIEW \(not run\)/g) || []).length, (r.out.match(/rollback:/g) || []).length);
-    assert.doesNotMatch(calls(), /^(useradd|usermod|loginctl|apt-get|setuptool|systemctl)/m);
-  });
+  // Both forms that attach a profile to a path: named, and the path as the name
+  // (the Docker docs' form for rootlesskit on Ubuntu 24.04).
+  for (const form of ["named", "path"]) {
+    test(`preview (${form} AppArmor profile): every step is listed with its rollback, nothing is changed`, () => {
+      // the path the script will find, measured the same way (command -v)
+      const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
+      assert.match(rk, /rootlesskit$/);
+      const head = form === "named" ? `profile rootlesskit ${rk}` : `"${rk}"`;
+      writeFileSync(join(fake, "apparmor", "rootlesskit"), `abi <abi/4.0>,\ninclude <tunables/global>\n\n${head} flags=(unconfined) {\n  userns,\n}\n`);
+      writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n");
+      writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\n");
+      const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.out, form === "named" ? /profile 'rootlesskit'/ : /profile '[^']*rootlesskit'/);
+      for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /enable-linger skinora/,
+        /docker.service drop-in \(slirp4netns, builtin ports, host loopback off\)/, /dockerd-rootless-setuptool.sh install/]) {
+        assert.match(r.out, step);
+      }
+      assert.equal((r.out.match(/PREVIEW \(not run\)/g) || []).length, (r.out.match(/rollback:/g) || []).length);
+      assert.doesNotMatch(calls(), /^(useradd|usermod|loginctl|apt-get|setuptool|systemctl)/m);
+    });
+  }
 });
 
 describe("40-ownership.sh — stops before changing an owner (Linux modes and uids)", { skip: IS_WIN && "needs Linux file modes" }, () => {

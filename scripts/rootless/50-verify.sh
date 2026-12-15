@@ -8,6 +8,8 @@
 #   sudo scripts/rootless/50-verify.sh --side user --user skinora --stage after --network \
 #        [--tailscale-ip <100.x>] --run-id <id>
 #   rehearsal: --database Skinora_restored --as-of <restore point, UTC> (see 70-prova.sh)
+#   rollback (2f): --phase rollback — its own pair in verify-rollback/ (before =
+#   the rootless stack just stopped, after = back on the root daemon)
 #
 # Database (always): DBCC CHECKDB clean; the money tables' row counts, newest
 #   CreatedAt and newest UpdatedAt (lib.sh MONEY_TABLES) written to
@@ -31,7 +33,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/rootless/lib.sh
 . "$HERE/lib.sh"
 
-SIDE="" USER_NAME="" RUN_ID="" STAGE="" DB_ONLY=0 NETWORK=0 DB_NAME="Skinora" AS_OF="" TS_IP="" SKIP_CHECKDB=0
+SIDE="" USER_NAME="" RUN_ID="" STAGE="" DB_ONLY=0 NETWORK=0 DB_NAME="Skinora" AS_OF="" TS_IP="" SKIP_CHECKDB=0 PHASE=forward
 DEPLOY_DIR="$ROOTLESS_DEFAULT_DEPLOY_DIR" PROFILES="$ROOTLESS_DEFAULT_PROFILES"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -39,6 +41,7 @@ while [ $# -gt 0 ]; do
     --user) USER_NAME="${2:-}"; shift 2 ;;
     --run-id) RUN_ID="${2:-}"; shift 2 ;;
     --stage) STAGE="${2:-}"; shift 2 ;;
+    --phase) PHASE="${2:-}"; shift 2 ;;
     --db-only) DB_ONLY=1; shift ;;
     --network) NETWORK=1; shift ;;
     --skip-checkdb) SKIP_CHECKDB=1; shift ;;
@@ -55,6 +58,7 @@ done
 validate_side "$SIDE"
 validate_run_id "$RUN_ID"
 case "$STAGE" in before|after) ;; *) die "--stage must be 'before' or 'after' (got '$STAGE')" ;; esac
+case "$PHASE" in forward|rollback) ;; *) die "--phase must be 'forward' or 'rollback' (got '$PHASE')" ;; esac
 [[ "$DB_NAME" =~ ^[A-Za-z][A-Za-z0-9_]{0,63}$ ]] || die "--database must be a plain name (got '$DB_NAME')"
 [ -z "$TS_IP" ] || [[ "$TS_IP" =~ ^100\.([0-9]{1,3}\.){2}[0-9]{1,3}$ ]] || die "--tailscale-ip must be a 100.x.y.z address"
 [ -z "$TS_IP" ] || [ "$NETWORK" = 1 ] || die "--tailscale-ip needs --network"
@@ -71,7 +75,9 @@ else
   [ "${DEPLOY_DIR%/}" = "$ROOTLESS_DEFAULT_DEPLOY_DIR" ] || die "--side root works on $ROOTLESS_DEFAULT_DEPLOY_DIR only"
 fi
 RUN_DIR="$(run_dir_of "$RUN_ID")"
-VDIR="$RUN_DIR/verify"
+# The rollback (2f) has its own before/after pair: "before" = the rootless
+# stack just stopped, "after" = the data back on the root daemon.
+if [ "$PHASE" = rollback ]; then VDIR="$RUN_DIR/verify-rollback"; else VDIR="$RUN_DIR/verify"; fi
 start_log "$RUN_DIR"
 umask 077
 mkdir -p "$VDIR"
