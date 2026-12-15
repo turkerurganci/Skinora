@@ -283,6 +283,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-15 (**T172n — yeni görev (`plan/11_F9.md` v1.43; ⚠ PARA):** "T172n: Kısa kesintide kopya bildirim — sunucunun admin kanalı bildirimi kapanır". Sahip kararı 2026-12-14 (modal): "Sunucununki kapansın" — backend sağlık probunun `ADMIN_PLATFORM_OUTAGE` (DEGRADED / RECOVERED) Telegram ve e-posta teslimi, Grafana'da karşılığı olan bileşende kapanır; uygulama içi bildirim, gerçek zamanlı bildirim, outbox olayı ve audit değişmez; karşılığı olmayan bileşen sahibe soru. Grafana kuralları ve bildirim politikası değişmez. Önce bileşen × Grafana kuralı eşleme tablosu, önce/sonra mesaj sayısı, testler + bozma tablosu, belgeler, backlog `PlatformOutageAdminAlertDuplicatesGrafana` kapanır.)
+
 2026-12-14 (**T172m — yeni görev (`plan/11_F9.md` v1.42; ⚠ PARA):** "T172m: Küçük işler paketi". Sahip kararı 2026-12-14 (modal): altı iş tek görevde, tek kurulumda — (1) "Teslim Aldım" onay penceresi T172g sonrası davranışı söyler (onay teslimi kaydeder, ödeme takas koruması bitip eşya alıcıda doğrulanınca), düğme ikincil + açıklama, SSS ve 02/03/04 metinleri; (2) backlog `FE-AdminPanelLinkInMainHeader`; (3) `SettingAuditEntityIdTooShort` (migration); (4) `CreatedAtNotStampedOnNonAuditable`; (5) `AlertNoiseTelegramVolume` (para alarmının ilk bildirimi susturulmaz/geciktirilmez); (6) `TrialRunbookCorrections`.)
 
 2026-12-14 (**T172l doğrulama tur 1 kapanışı (`plan/11_F9.md` v1.41 içinde):** T175 kabul kriterlerine madde: otomatik gönderim kapısı açılırken S16 onay penceresindeki "Para ancak giden ödeme onaylandığında çıkar" metni (`adminTransactions.settlement.effectApproval`, 4 dil) kapının durumuna göre güncellenir (S4-2).)

@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-14 — T172m ⏳ yapım bitti (PR #410, `f1c58b25`): Teslim Aldım metni, yönetici bağlantısı, uzun ayar (migration), zaman damgası, para alarmı gruplaması, runbook; doğrulama bekliyor (⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-14 — T172m ◐ yeni görev (küçük işler paketi: Teslim Aldım metni, admin paneli bağlantısı, uzun adlı ayarlar, tarih damgası, alarm gürültüsü, runbook; ⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-14 — T172l ✓ Tamamlandı: kriter (7) deneme yayınına kuruldu (`9bc92454`, 15:14Z); sahip S18'i (`56340d46…`) admin panelinde "Satıcı lehine kapat" düğmesiyle kapattı ve satıcı ödemesini Cüzdanlar → Onay bekleyen ödemeler'den onayladı. Zincir kanıtı (TRON Nile): süpürme `1d17c9be…` 19:06:21Z (depozit `TKqTu5…RYKd` → sıcak cüzdan `TNNudX…JhS`, 51,77 USDT), satıcı ödemesi `3d7e6e41…` 19:15:15Z (sıcak cüzdan → satıcı `TKMDz7…yvzH`, 50,00 USDT = ilan fiyatı, SUCCESS, blok 73575488). İşlem durumu sunucu DB'sinden okunmadı (kanıt zincir). (⚠ PARA)
