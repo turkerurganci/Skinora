@@ -1,6 +1,6 @@
 # T172o — Deneme yayını rootless Docker'a taşınır (⚠ PARA ⚠ GÜVENLİK)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti, doğrulama bekliyor | **Tarih:** 2026-12-15
+**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 1 FAIL → bulgular düzeltildi, yeniden doğrulama bekliyor | **Tarih:** 2026-12-15
 
 ## Sorun
 
@@ -37,6 +37,7 @@ Kaynak: compose dosyaları + sunucu ölçümü `evidence/T172o_rootless-inventor
 - **`scripts/rootless/`** (bash, `set -euo pipefail`; ortak `lib.sh`): `00-host-prepare.sh`, `15-images.sh`, `20-export.sh`, `30-import.sh`, `40-ownership.sh`, `50-verify.sh` (salt okur), `60-root-docker.sh`, `70-prova.sh`. Varsayılan önizleme; `--apply` olmadan hiçbir şey değişmez ve her değişiklik adımı geri alma yoluyla yazılır; `--apply` root ister; her koşu `/root/skinora-rootless/<run-id>/logs/`'a kayıt yazar; kullanıcı yalnız `skinora` / `skinora-prova`; prova `/opt/skinora`'yı kullanamaz.
 - **Testler:** `scripts/rootless/rootless.test.mjs` (CI'deki `node --test "scripts/**/*.test.mjs"` toplar) + `test-fakes/docker` (iki daemon'u `DOCKER_HOST`'a göre taklit eder). CI `3c` işine `shellcheck -x scripts/rootless/*.sh scripts/rootless/test-fakes/docker` adımı.
 - **Belgeler:** DEPLOY_RUNBOOK §K.10 başı (rootless sonrası komutlar, `skinora-ops`), yeni §K.11 (sıra, kesinti tahmini, prova, gerçek taşıma, geri alma, silme, prova ölçütleri, G10 farkları), §N.3 notu; 05 §8.3 (v3.50); DOC_CHANGELOG; plan T172o (v1.44); tracker.
+- **Tur 1'de bulunan ikinci sessiz çıkış (bulgu dışı):** `70-prova.sh setup`'ın `sa` parolası satırı `tr -dc … < /dev/urandom | head -c 32` idi; `tr` her zaman SIGPIPE alır, `pipefail` + alt kabukta miras kalan `set -e` provanın kurulumunu parola dosyasını yazarken **sebep yazmadan** bitirirdi (yerelde ölçüldü: çıkış 141). `head -c 32 < <(tr …)` + uzunluk denetimiyle düzeltildi; testteki kalıp taraması bu biçimi bir daha yakalar.
 - **Testle bulunan hata:** `50-verify.sh`'te `RESULT="…$([ "$NETWORK" = 1 ] && echo -net).txt"` — koşul yanlışken atama 1 döner ve `set -e` betiği **sessizce** bitirir (her `--db-only` ölçümü hiçbir şey yazmadan biterdi). `if` ile düzeltildi; aynı kalıp başka yerde yok (`grep '\$(\['`: kalan üçü `|| echo` ile).
 
 ## Kabul Kriterleri Kontrolü
@@ -48,17 +49,17 @@ Kaynak: compose dosyaları + sunucu ölçümü `evidence/T172o_rootless-inventor
 | 2b | Dışa aktarma | ✓ (betik) | `20-export.sh`: yığın durmuş olmalı; `tar --numeric-owner`, SHA-256, manifest (sahip/mod/boyut + dosya SHA-256), özet; klasör 700 |
 | 2c | İçe aktarma | ✓ (betik) | `30-import.sh`: volume'leri compose oluşturur (`up --no-start --no-build --pull never`), etiketler denetlenir; içerik rootless konteynerde uid 0 olarak `--numeric-owner --same-owner -xpf` |
 | 2d | Sahiplik | ✓ (betik) | `40-ownership.sh`: modlar önce/sonra; yedek klasörü `/etc/subuid`'den hesaplanan uid'e; yanlış uid → durur |
-| 2e | Doğrulama | ✓ (betik) | Manifest eşitliği (her volume); `50-verify.sh`: CHECKDB, para tabloları önce/sonra (aşağıda), sağlık + kenar, Grafana çalan alarm listesi (önce/sonra fark), konteyner durumları, gerçek IP zinciri, kapılar, `name=rootless`, root Docker `inactive` + etkin değil, hiçbir proje süreci host'ta uid 0 değil (`.State.Pid` + `ps` ile alt süreçler; `docker top` kayda) |
+| 2e | Doğrulama | ✓ (betik) | Manifest eşitliği (her volume); `50-verify.sh`: CHECKDB, para tabloları önce/sonra (aşağıda; eşitlik yalnız `--db-only` çiftinde, yığın açıkken yalnız kayıt — S1-1), sağlık + kenar, Grafana çalan alarm listesi (önce/sonra fark), konteyner durumları, gerçek IP zinciri, kapılar, `name=rootless`, root Docker `inactive` + etkin değil, hiçbir proje süreci host'ta uid 0 değil (`.State.Pid` + `ps` ile alt süreçler; `docker top` kayda) |
 | 2f | Geri alma | ✓ (betik + runbook) | `20-export --from user` → `40 --to root` → `60 --state on` → `30 --to root` (önce taşıma öncesi arşiv sağlam mı); güncel veriyle, eski volume'lere körlemesine dönmez; `50-verify --phase rollback` kendi önce/sonra çifti; root verisi 7 gün silinmez, silme ayrı onaylı adım (§K.11) |
-| 3 | Ağ ve ad çözümü | ✓ (seçim + ölçüm betiği) | slirp4netns + builtin + host loopback kapalı (gerekçe aşağıda); `50-verify --network`: dış ad, `10.0.2.2:8090` kapalı, köprü geçidi kapalı, Tailscale adresi 2xx/3xx değil; gerçek IP zinciri ölçülür; provada da önceden ölçülür (`prova-network.txt`) |
+| 3 | Ağ ve ad çözümü | ✓ (seçim + ölçüm betiği) | slirp4netns + builtin + host loopback kapalı (gerekçe aşağıda); `50-verify --network`: dış ad, `10.0.2.2:8090` kapalı, köprü geçidi kapalı, Tailscale adresine bağlanılamaz (yalnız `000` geçer, her HTTP cevabı FAIL — S4-8); gerçek IP zinciri ölçülür; provada da önceden ölçülür (`prova-network.txt`) |
 | 4 | Kurulum yolu | ✓ | §K.10 başı (`AS_SKINORA`, yeni `TRIAL`, git `skinora` olarak, paket yeri, `skinora-ops` yolu ve kullanıcısı); §K.11 sıra, kesinti tahmini, geri alma adımları |
-| 5 | Kuru prova | ✓ (yordam + betik) | `70-prova.sh` + §K.11: `skinora-prova`, `MemoryMax`, canlı kopya (yığın durmaz), en son tam yedek + loglar `Skinora_restored`'a, yalnız `skinora-db` (bellek sınırlı), sırlar boş, para servisleri/tünel/heartbeat/bildirim açılmaz, teardown silinmeyi ölçer; süreler kayda |
-| 6 | Taşıma sonrası prova ölçütleri | ✓ (seçim) | Aşağıda |
+| 5 | Kuru prova | Yordam hazır, sunucu koşusu kriter 9 ile yöneticide | `70-prova.sh` + §K.11: `skinora-prova`, `MemoryMax`, canlı kopya (yığın durmaz), en son tam yedek + loglar `Skinora_restored`'a, yalnız `skinora-db` (bellek sınırlı), sırlar boş, para servisleri/tünel/heartbeat/bildirim açılmaz, teardown silinmeyi ölçer; süreler kayda |
+| 6 | Taşıma sonrası prova ölçütleri | Seçim hazır (aşağıda), sunucu koşusu kriter 9 ile yöneticide | Aşağıda |
 | 7 | Testler | ✓ | Aşağıda |
 | 8 | Belgeler | ✓ | Yukarıda |
 | 9 | Sunucuda uygulama | Yöneticide | Faz 2 birleşik denemesi, sahip onaylı VPS değişiklik listesi; önce `node scripts/e2e-due.mjs --deploy --target <commit>` |
 
-**Para tabloları (2e):** `Transactions`, `TransactionHistory`, `TransactionNetworkOptions`, `BlockchainTransactions`, `PaymentAddresses`, `ColdWalletTransfers`, `OutboundRowClosures`, `SellerPayoutIssues`, `DepositRefundLimitLocks`, `UserWalletAddresses`, `WalletAddressHistory`, `AuditLogs`, `SystemSettings`, `__EFMigrationsHistory` — satır sayısı, en yeni `CreatedAt`, en yeni `UpdatedAt` (sütun varsa; `COL_LENGTH` ile). Tablo yoksa SQL hatası → ölçüm FAIL (kapalı kalır). Sorgu salt okur (dinamik SQL yalnız sabit listeden, `QUOTENAME`).
+**Para tabloları (2e):** `Transactions`, `TransactionHistory`, `TransactionNetworkOptions`, `BlockchainTransactions`, `PaymentAddresses`, `ColdWalletTransfers`, `OutboundRowClosures`, `SellerPayoutIssues`, `DepositRefundLimitLocks`, `UserWalletAddresses`, `WalletAddressHistory`, `AuditLogs`, `SystemSettings`, `__EFMigrationsHistory`, ve tur 1'de (S4-5) eklenen `OutboxMessages`, `ProcessedEvents`, `ProcessedNonces`, `ExternalIdempotencyRecords`, `Disputes` — satır sayısı, en yeni oluşturma zamanı (`CreatedAt`; ikisi de olmayan `ProcessedEvents`/`ProcessedNonces`'ta `ProcessedAt`), en yeni `UpdatedAt` (sütun varsa; `COL_LENGTH` ile). Eklenen beşinin şemada olduğu `AppDbContextModelSnapshot.cs`'ten doğrulandı (`ToTable`); `TradeOffers` eklenmedi — `20260809162642_T117_P2P_Pivot` migration'ı onu düşürdü, modelde yok (eklenseydi sorgu SQL hatasıyla FAIL verirdi). **Karşılaştırma yalnız `--db-only` çiftinde** (yalnız veritabanı açık, hiçbir şey yazmıyor); yığın açıkken alınan ölçüm yalnız kayda yazılır (S1-1). Tablo yoksa SQL hatası → ölçüm FAIL (kapalı kalır). Sorgu salt okur (dinamik SQL yalnız sabit listeden, `QUOTENAME`).
 
 ## Tasarım kararları
 
@@ -67,7 +68,7 @@ Kaynak: compose dosyaları + sunucu ölçümü `evidence/T172o_rootless-inventor
 - **Root'un `skinora` olarak çalışması:** `runuser -u skinora -- env HOME XDG_RUNTIME_DIR=/run/user/<uid> DBUS_SESSION_BUS_ADDRESS DOCKER_HOST=unix:///run/user/<uid>/docker.sock`. `machinectl` yok (`systemd-container` kurulu olduğu ölçülmedi, gerekmez).
 - **AppArmor (Ubuntu 24.04):** `apparmor_restrict_unprivileged_userns=1` kalır. Betik `command -v rootlesskit` yolunu ölçer ve `/etc/apparmor.d`'de o yola bağlanan profili iki biçimde arar (`profile <ad> <yol>` ve Docker belgesindeki `"<yol>" flags=…`), `/sys/kernel/security/apparmor/profiles`'ta yüklü olduğunu görür; yoksa durur (profil yazmak ayrı onaylı değişiklik). Envanterde `rootlesskit` satırı var ama yol ölçülmedi. Joker biçimli profil tanınmaz (betik durur; elle okunur).
 - **Açılışta başlama:** linger + kullanıcı `docker.service` etkin + konteynerlerde `restart: unless-stopped` (ölçüm). VPS yeniden başlatılamadığı için (G10) deneme `systemctl restart user@<uid>.service` ile; **gerçek yeniden başlatma açık nokta**.
-- **`skinora-ops` (2C):** root sahipli `/usr/local/sbin/skinora-ops`, `panel ALL=(skinora) NOPASSWD: …` ile `skinora` olarak; `env_reset` yüzünden `XDG_RUNTIME_DIR`/`DOCKER_HOST`'u betik kendisi koyar.
+- **`skinora-ops` (2C):** yönetici kararı 2026-12-15: sudo yok, systemd soket etkinleştirmesi — `skinora-ops.socket` (`root:panel` 0660, `Accept=yes`, `MaxConnections=2`) her bağlantı için `skinora-ops@.service`'i `User=skinora` ile, sıkı kum havuzunda açar; root sahipli `/usr/local/sbin/skinora-ops` `XDG_RUNTIME_DIR`/`DOCKER_HOST`'u kendisi koyar; panel `NoNewPrivileges=yes` kalır (§K.10).
 - **Provada SQL Server belleği:** SQL Server kendi cgroup'unun sınırına bakar, dilimin `MemoryMax`'ını görmez (tahmin, belgeye dayalı); `70-prova.sh db` başlatmadan önce `docker update --memory` (varsayılan 2560m) koyar ve compose'un konteyneri yeniden yaratmadığını denetler.
 - **Root Docker:** `disable --now` + `mask` (açılışta ve socket etkinleşmesiyle başlamaz); `/var/lib/docker` korunur.
 - **Kesinti tahmini:** ~15–25 dk (tahmin; dökümü §K.11) — prova dışa/içe aktarma sürelerini ölçer.
@@ -89,11 +90,16 @@ Kaynak: T172 prova planı (kilitli, sahibin çalışma klasöründe; senaryo kim
 
 ## Test Sonuçları
 
+Güncel sayılar (tur 1 düzeltmelerinden sonra; ilk yapımın ve CI düzeltmesinin sayıları aşağıdaki bölümlerde kendi tarihleriyle kalır):
+
 ```
-bash -n scripts/rootless/*.sh                         → 9/9 temiz
-shellcheck 0.12.0 -x scripts/rootless/*.sh test-fakes/docker → 0 bulgu (yerel, koalaman/shellcheck:stable)
-node --test scripts/rootless/rootless.test.mjs (Windows, Git Bash)      → 55/55 (40-ownership'in 2 testi Linux mod/uid ister, Windows'ta atlanır)
-node --test scripts/rootless/rootless.test.mjs (node:24-bookworm, yerel Linux konteyneri, node kullanıcısı) → 57/57
+bash -n scripts/rootless/*.sh test-fakes/docker                         → 10/10 temiz
+shellcheck 0.12.0 -x scripts/rootless/*.sh test-fakes/docker            → 0 bulgu (yerel, koalaman/shellcheck-alpine:stable, LF kopya)
+node --test scripts/rootless/rootless.test.mjs (Windows, Git Bash)      → 65 test: 64 geçti, 1 atlandı ("permission denied"); 40-ownership takımı (3 test) Windows'ta atlanır
+node --test scripts/rootless/rootless.test.mjs (node:24-bookworm, yerel Linux konteyneri, node kullanıcısı) → 68/68
+node --test "scripts/**/*.test.mjs" (CI komutu) Windows                 → 368 test: 367 geçti, 1 atlandı, 0 kaldı
+node --test "scripts/**/*.test.mjs" (CI komutu) Linux konteyneri        → 295/295 (Docker isteyen takımlar konteynerde yok)
+Para sorgusu (money_snapshot_sql) yerel LocalDB'de 19 tabloluk sahte şemada  → 19 satır; --as-of ProcessedAt'e de uygulanıyor; eksik tablo → Msg 208, çıkış 1
 ```
 
 Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa / bozuk satır; `map_container_id` 0, 1, 10001 → 175536, 65534, aralık dışı; `next_free_subid_start`; çakışma); manifest (sıradan bağımsız eşit, bir bayt fark → durur); para sorgusu (bütün tablolar, yazma ifadesi yok, `$(` yok, `--as-of` doğrulaması); `VOLUME_KEYS` = compose; 27 argüman denetimi (yasak kullanıcı, eksik/bozuk run-id, prova + `/opt/skinora`, root olmadan `--apply`, `50-verify --apply`, `--phase`, `--db-memory` vb. — hiçbirinde değiştiren komut çağrılmadı); her betik `bash -n` ve `set -euo pipefail`; host'ta sır dosyası okuyan komut yok, konteyner içi sır yolu tam iki yerde; önizleme hiçbir şey değiştirmez (00'da çağrı kaydı boş, 20'de arşiv yok); dışa→içe aktarma uçtan uca eşit; geri alma koruması; `50-verify` önce/sonra ve `--phase rollback`.
@@ -120,6 +126,12 @@ Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa
 | AppArmor profili kurulu yola bağlanmıyor / Ubuntu 22.04 | `00` durur | ✓ |
 | AppArmor profili var ama yüklü değil (yüklü listede yok, grep çıkış 1) | `00` durur | ✓ |
 | Yüklü profil listesi okunamıyor (dosya yok / izin yok, grep çıkış 2) | `00` önizlemede uyarır ("not measured"), `--apply`'da hiçbir şey yapmadan durur | ✓ (izin yok durumu yalnız Linux, root olmayan kullanıcı) |
+| `--db-only` çiftinde `AuditLogs` farkı (tur 1, S1-1) | `db.money.equal FAIL`, çıkış ≠ 0 | ✓ |
+| Aynı fark yığın açıkken (tur 1, S1-1) | FAIL **değil**: `db.money.snapshot PASS … snapshot only`, fark `INFO (not a check)`; `money-after.tsv` değişmez | ✓ |
+| Tailscale adresi 401/403/503/200/302 döner (tur 1, S4-8) | `net.tailscale-panel FAIL`; yalnız `000` PASS | ✓ |
+| Konteynerin çalışan imajı etiketin bugünkü imajı değil (tur 1, S4-2) | `15-images` `--apply`'da save/load olmadan durur | ✓ |
+| Teardown gerçek taşımanın run-id'siyle (`live_copy=0`, ya da `export.done` ve `prova-setup.txt` yok) (tur 1, S4-3) | `70-prova teardown --apply` hiçbir şey silmeden durur | ✓ |
+| `x="$(cmd \| head)"` + pipefail (tur 1, S4-4) | Eski kalıp sessiz çıkar (testte gösterildi); `first_lines` sebebi yazarak durur | ✓ |
 
 ### CI düzeltmesi (CI run `49616457085`, iş 3c)
 
@@ -131,7 +143,7 @@ Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa
 
 ## Gerçek Uç
 
-Yok. Betikler yerelde yalnız sahte `docker`/`systemctl`/`getent` ile koştu; sunucuya, VPS'e ya da uzak bir Docker'a bağlanılmadı (talimat). Yerel Docker Desktop yalnız shellcheck ve Linux test konteyneri için kullanıldı. Uygulama kodu ve diğer ortamların compose davranışı değişmedi; sır yok.
+Ürün ya da istemci kodunda dış servise giden yeni istek yok. Betiklerde iki **bağlantı yoklaması** var, ikisi de `50-verify.sh --network`'te ve yalnız sunucuda (kriter 9) koşar: (1) heartbeat konteynerinden `https://api.telegram.org/` köküne kimliksiz bir GET — dış ad çözümü ve dışa çıkış ölçümü; (2) `--tailscale-ip` verilirse VPS'in Tailscale adresine bir istek — erişilemezlik ölçümü (G3). İkisi de ürün entegrasyon isteği değildir: başlık, kimlik, gövde ya da beklenen veri yok; sonuçları yalnız bir HTTP kodu ya da bağlantı yokluğudur ve bu sonuç kriter 3 ölçümünün kendisidir (T172g gerçek uç kapısının konusu olan "gerçek servisle veri alışverişi" değil). Testlerde ikisi de sahte `docker compose exec` cevabıdır. Betikler yerelde yalnız sahte `docker`/`systemctl`/`getent`/`curl`/`ss`/`ps` ile koştu; sunucuya, VPS'e ya da uzak bir Docker'a bağlanılmadı (talimat). Yerel Docker Desktop yalnız shellcheck ve Linux test konteyneri için kullanıldı; para sorgusu yerel LocalDB'de geçici bir sahte veritabanında denendi ve veritabanı silindi. Uygulama kodu ve diğer ortamların compose davranışı değişmedi; sır yok.
 
 ## Altyapı Değişiklikleri
 
@@ -152,6 +164,8 @@ Yok. Betikler yerelde yalnız sahte `docker`/`systemctl`/`getent` ile koştu; su
 
 ## Known Limitations / Follow-up
 
+- **Testte koşmayan yollar (kök ve gerçek Docker ister; kod okumasıyla):** `40-ownership --to root`'un chown + kayıttan geri verme yolu (planı üreten `owners_off_default` ayrı testli; son karşılaştırma kayıtla yapılır), `70-prova setup/db`, `50-verify`'ın gerçek yığın ölçümleri. Kuru prova (kriter 5) bunların ilk gerçek koşusudur.
+- **Provanın `--as-of` karşılaştırması:** `OutboxMessages` ve `ProcessedNonces` saklama temizliği (`OutboxRetentionCleanupJob`, `ProcessedNonceCleanupJob`) geri yükleme noktası ile canlı sayım arasında koşarsa fark verir; prova ölçümü zaten yalnız uyarıdır, §K.11 adım 7 notu. Gerçek taşımada iki ölçüm de durmuş veritabanında alınır.
 - **VPS yeniden başlatma** denenemiyor (G10): açılışta başlama yalnız `user@<uid>` yeniden başlatmasıyla sınanır; ilk izinli yeniden başlatmada aynı ölçüm.
 - **Steam taklidi volume'ü** (`skinora-steam-fake-state`) taşıma listesinde yok: geri almada taklit açıksa `20-export --from user` durur; taklidin durumu geri alma yolunda taşınmaz (§K.11).
 - **Tahminler:** `skinora` subuid başlangıcı 165536 ve uid 1001; redis/nginx/curl imaj uid'leri; kesinti süresi; slirp4netns ve SQL Server bellek davranışı belgeye dayalı — prova ve `00`'ın ölçümü düzeltir.
@@ -165,3 +179,20 @@ Yok. Betikler yerelde yalnız sahte `docker`/`systemctl`/`getent` ile koştu; su
 - **Main CI (başlangıç):** son main koşuları yeşil — `49443588686` (E2E), `49443487352`, `49443487327` (T172n), `49434271967` (E2E), `49407257190` (T172m).
 - **Bağımlılık:** T172n tracker'da ⏳ (doğrulama bekliyor); T172o ona kodla bağlı değil (yalnız sıra).
 - **Dış varsayımlar:** Docker rootless belgesi (setuptool, slirp4netns varsayılanı, rootlesskit bayrakları, Ubuntu 24.04 AppArmor profili, cgroup v2 bellek yetkisi) — ölçülmedi, betikler sunucuda ölçer ya da durur. Sunucu olguları envanter dosyasından.
+
+## Tur 1 bulgu düzeltmeleri
+
+Kaynak: doğrulama tur 1 raporu (✗ FAIL, HEAD `8f445b02`); kararlar yöneticinin.
+
+| Bulgu | Ne yapıldı | Test |
+|---|---|---|
+| S1-1 — yığın açıkken para eşitliği tasarım gereği FAIL | Öneri (a): `50-verify.sh`'te `db.money.equal` yalnız `--db-only` ile; yığın açıkken ölçüm `money-<stage>-stack-<saat>.tsv`'ye yazılır, `db.money.snapshot PASS … (snapshot only: stack running, equality is the --db-only pair)`, `money-before.tsv`'ye göre fark yalnız `INFO (not a check)` satırı; `money-before/after.tsv` adlarını hiç almaz. Runbook §K.11 gerçek taşıma adım 7 ve geri alma adım 6 buna göre; beklenen fark yazıldı (`RestartRecoveryService` → `AuditLogs` `TIMEOUT_AUTO_EXTENDED`, etkin işlemlerin son tarihleri/`UpdatedAt`) | "50-verify S1-1": yığın açık `after` ölçümünde `AuditLogs` farkı → `db.money.equal` satırı yok, `db.*` FAIL yok, `money-after.tsv` değişmedi; aynı fark `--db-only` çiftinde → `db.money.equal FAIL` (bozma) |
+| S4-1 — (5)(6) ✓ sayılmış | Rapor tablosu ve tracker: "(5)(6) yordam hazır, sunucu koşusu kriter 9 ile yöneticide" | — (belge) |
+| S4-2 — imaj etiketle taşınıyor | `15-images.sh`: her konteynerin `inspect .Image`'i etiketin `image inspect .Id`'siyle karşılaştırılır, farklıysa save/load'dan önce durur (sebep ve çözüm yazılır); konteyner/imaj listesi hataları da sebep yazarak durur | "15-images S4-2": eşitken önizleme 3 imaj; `c2` eski kimlikle çalışırken `--apply` durur, `docker save/load` çağrılmaz |
+| S4-3 — teardown run-id denetlemiyor | `70-prova.sh teardown` her şeyden önce: `export-root` varsa `export.done`'da `live_copy=1` ister; `export.done` yoksa `prova-setup.txt` ister; değilse durur (önizlemede de) | "70-prova teardown S4-3": `live_copy=0` + `--apply` → durur, arşiv yerinde, `userdel`/`loginctl`/`systemctl stop` yok; `export.done` ve `prova-setup.txt` yok → durur; `prova-setup.txt` ya da `live_copy=1` → önizleme geçer |
+| S4-4 — `\| head` atamaları sessiz çıkabilir | `lib.sh first_lines <n> <komut…>`: çıktıyı bütün okur, komut hata verirse "'<komut>' failed (exit N) — not measured, stopping" yazarak durur. `40-ownership`'teki bütün `find/awk \| head` atamaları, `20-export` ve `70-prova`'daki veritabanı konteyneri, `70-prova` teardown'ın kalan dosya araması ve `00`'ın profil adı buna geçti; `70-prova`'daki `\| tail` atamaları (en yeni yedek, geri yükleme noktası) değişken üstünde parametre açılımına çevrildi; `50-verify`'da cloudflared `compose ps` hatası `stack.realip-chain FAIL` satırı yazar, `ps` hatası ve pid'i okunamayan konteyner `proc.no-host-root FAIL` yazar (önce `ps \| awk` sessiz çıkabiliyordu); `check_helper_image` `\|\| true` + ayrı denetim. Ayrıca bulgu dışı: `70-prova setup`'ın parola satırı (`tr </dev/urandom \| head`) kesin sessiz çıkıştı (çıkış 141, ölçüldü) — düzeltildi | "first_lines": eski kalıbın sessiz çıktığı gösterilir; `first_lines 2 seq 1 200000` → 2 satır, çıkış 0; `first_lines 3 false` → STOP mesajı. Kalıp taraması: hiçbir betikte `\|\| true`'suz `x="$(… \| head/tail …)"` ve `/dev/urandom \| head` yok |
+| S4-5 — idempotency/olay tabloları listede yok | `MONEY_TABLES` 14 → 19: `OutboxMessages`, `ProcessedEvents`, `ProcessedNonces`, `ExternalIdempotencyRecords`, `Disputes` (hepsi `AppDbContextModelSnapshot.cs`'te `ToTable` ile var). `TradeOffers` eklenmedi: `T117_P2P_Pivot` migration'ı düşürdü, modelde yok. `CreatedAt`'i olmayan iki tablo için oluşturma zamanı `ProcessedAt` (`--as-of` filtresi dahil) | Para sorgusu testi (19 tablo, `TradeOffers` yok, `ProcessedAt` düşüşü, yazma ifadesi yok); yerel LocalDB'de 19 tabloluk sahte şemada sorgu 19 satır döndü, `--as-of` `ProcessedAt`'e uygulandı, eksik tablo → Msg 208 / çıkış 1 |
+| S4-6 — geri alma toptan root:root | `lib.sh owners_off_default`: kayıtta root'un varsayılanı (0:0; yedek klasöründe 10001:10001) olmayan girdiler. `40 --to user` önizlemesi bugün root:root olmayanları listeler; `--to root` önizlemesi kayıttan geri verilecekleri listeler, `--apply` kayıt yoksa durur, varsa root:root + 10001 sonra kayıttaki sahipleri tek tek geri verir; sonra kayıttaki yollar kayıtla, sonradan oluşan yollar varsayılanla karşılaştırılır | "owners_off_default" (yol eki sınırı `db`/`dbx`, boşluklu yol, yedek klasöründe 0:0); Linux "S4-6: the preview lists…" (önizleme `.env.trial`'ı root dışı listeler). `--to root` chown yolu kök + `/opt/skinora` ister, testte koşmaz |
+| S4-7 — rapor tutarsızlıkları | "Test Sonuçları" güncel sayılarla yeniden yazıldı (eski 55/55 kaldırıldı); "Gerçek Uç" iki bağlantı yoklamasını ve neden ürün isteği olmadıklarını yazıyor | — (belge) |
+| S4-8 — Tailscale 4xx/5xx'i PASS sayıyor | Yalnız `000` (bağlantı yok) PASS; boş dahil her başka değer FAIL; adres sonuca yazılmaz | "50-verify S4-8": 000 → PASS; 401, 403, 503, 200, 302 → FAIL |
+| Ek (yönetici) — §K.10 kontrol merkezi sudo anlatımı eskidi | §K.10 "Kontrol merkezi" maddesi systemd soket etkinleştirmesine göre yeniden yazıldı (`skinora-ops.socket` `root:panel` 0660, `Accept=yes`, `MaxConnections=2`; `skinora-ops@.service` `User=skinora`, kum havuzu, 90 sn / 128 MB; istek `restart\|logs <servis>`; sudo kuralı yok). Raporun tasarım kararlarındaki aynı sudo cümlesi de. Başka yerde sudo anlatımı yok (`grep NOPASSWD\|panel ALL` repo belgelerinde boş) | — (belge) |
