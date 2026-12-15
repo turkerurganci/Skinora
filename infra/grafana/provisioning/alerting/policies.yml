@@ -44,9 +44,10 @@
 #    firing in that time may join a group re-created by such a resend and wait
 #    for its next tick — at most 5 m, as before T172m.
 #  * Cost: two instances that fire together (e.g. TRON and ETHEREUM) are two
-#    messages instead of one. Message volume is NOT reduced by this route; the
-#    main source is the backend's duplicate DEGRADED/RECOVERED notice
-#    (backlog PlatformOutageAdminAlertDuplicatesGrafana, owner's decision).
+#    messages instead of one. Message volume is NOT reduced by this route. The
+#    backend's duplicate DEGRADED/RECOVERED notice for TRON/ETHEREUM was closed
+#    by T172n (its Telegram/e-mail now comes only from blockchain-service-
+#    degraded); remaining noise: backlog AlertNoiseTelegramVolume.
 #  * repeat_interval stays 4h (a standing money alarm is re-announced as before).
 # Rules' `for:` and every threshold are unchanged.
 apiVersion: 1

@@ -23,7 +23,10 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// copies are not sent: the money alarm <c>blockchain-service-degraded</c>
 /// (T170) fires on <c>skinora_backend_blockchain_service_degraded{network}</c>,
 /// the probe's own outage state, so every DEGRADED / RECOVERED of a blockchain
-/// component reached the operator twice. The in-app row, the realtime push,
+/// component reached the operator twice. Known limit (owner accepted,
+/// DEPLOY_RUNBOOK §P.4): an outage lasting ~one probe interval can fall between
+/// two of Grafana's one-minute evaluations and is then announced only in the
+/// panel and the audit log (estimate ~5%). The in-app row, the realtime push,
 /// the outbox event and the audit row are unchanged. STEAM keeps every channel:
 /// no Grafana rule reads its probe state (<c>steam-sidecar-down</c> covers only
 /// an unreachable service, not a Steam Web API / Community outage).

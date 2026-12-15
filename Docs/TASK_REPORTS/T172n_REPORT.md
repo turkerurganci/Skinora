@@ -21,6 +21,8 @@ Kaynak: `PlatformHealthProbeJob`, `PlatformHealthMetrics`, `SidecarHealthClient`
 
 **Sahibe soru (Steam):** Steam kesintisinin backend bildirimi Telegram/e-postaya gitmeye devam ediyor, çünkü Grafana'da karşılığı yok. Bunu kapatmak için önce Grafana'ya `skinora_backend_platform_component_up{component="STEAM"}` (ya da Steam için ayrı bir kesinti göstergesi) üzerinde bir kural gerekir; o zaman aynı ikilenme Steam'de de doğar ve sunucununki kapatılabilir. Bu görevde Grafana kuralı eklenmedi (kriter 3).
 
+**Cevap (yönetici kararı, 2026-12-15):** Steam için Grafana kuralı eklenmez. Steam kesintisinde kopya yok; bildirim sunucudan bütün kanallara (panel, Telegram, e-posta) gelmeye devam eder.
+
 ## Yapılan İşler
 
 - **`NotificationRequest.SuppressedChannels`** (yeni, varsayılan boş): üreticinin bu bildirim için istemediği dış kanallar.
@@ -101,11 +103,12 @@ Yok. Dış uca (Steam, TRON, Ethereum, Telegram, e-posta) istek atan kod değiş
 ## Altyapı Değişiklikleri
 
 - Yok: migration, yeni paket, yeni env, Grafana provisioning değişikliği yok. Kurulum yalnız backend imajı.
+- Doğrulama tur 1 kapanışı: `policies.yml`'de yalnız bir yorum değişti (S4-3); hiçbir anahtar/değer değişmedi, Grafana'nın davranışı aynı. Grafana yeniden oluşturması (`--force-recreate skinora-grafana-provisioning skinora-grafana`) T172m kurulumunda zaten var (DEPLOY_RUNBOOK §P.4); bu yorum için ayrıca yeniden başlatma gerekmez.
 
 ## Mini güvenlik kontrolü
 
 - **⚠ PARA etkisi:** kapanan bildirim ağın donduğunu ve yeni işlemlere kapandığını haber veriyordu. Operatöre aynı haberi para alarmı (`for: 0s`, `group_wait` 10 sn) getirir; para alarmının hiçbir kuralı, süresi ya da yönü değişmedi. Panel gelen kutusu ve anlık bildirim sürer.
-- **Kalan risk (tahmin, ölçülmedi):** (a) Grafana ya da Prometheus düşükken ağ kesintisi artık Telegram/e-postaya hiç gelmez, yalnız panelde görünür; Grafana'nın düşmesini `grafana-alerting-unavailable` ve dış heartbeat (§P.5) duyurur. Sahip kararı bu yolu seçti. (b) En kısa kesinti (DEGRADED'den bir prob sonra RECOVERED, ~1 dk) gösterge 1'de ~60 sn kalır; Prometheus 15 sn'de bir kazır, kural dakikada bir değerlendirilir — hesapla en az bir değerlendirme denk gelir, ama sınırda kaçabilir. Bu kadar kısa bir kesintinin para etkisi ~1 dk donmadır.
+- **Kalan risk (tahmin, ölçülmedi):** (a) Grafana ya da Prometheus düşükken ağ kesintisi artık Telegram/e-postaya hiç gelmez, yalnız panelde görünür; Grafana'nın düşmesini `grafana-alerting-unavailable` ve dış heartbeat (§P.5) duyurur. Sahip kararı bu yolu seçti. (b) En kısa kesinti (DEGRADED'den bir prob sonra RECOVERED, ~1 dk) Grafana'dan hiç duyurulmayabilir. **Düzeltildi (doğrulama tur 1, S4-1):** ilk yazılan "hesapla en az bir değerlendirme denk gelir" yanlıştı. Gösterge 1 penceresi başarısız prob turunun bitişinden sağlıklı turun bitişine kadardır; başarısız tur daha uzun sürdüğü için (provada ~4,0 sn / sağlıklı ~0,8 sn, `T172_PROVA_SONUC` 670) pencere ~56,8 sn'dir, kural dakikada bir anlık değer okur. Kaçırma olasılığı ≈ (4,0 − 0,8) / 60 ≈ %5 (tahmin, ölçülmedi); fazlar yeniden başlatmaya kadar sabit kaldığı için kötü hizalı kurulumda bu tip kesintilerin çoğu kaçabilir (provada 7/7 geldi). O zaman ne "PARA ALARMI" ne "ÇÖZÜLDÜ" gelir. Para etkisi ~1 dk otomatik donma ve kendiliğinden çözülme; olay panelde ve denetim kaydında kalır. Sahip kararı 2026-12-15 (modal): "Kabul, belgeye yaz" — DEPLOY_RUNBOOK §P.4 madde 3'e bilinen sınır olarak yazıldı, Grafana kuralı değişmedi. (c) Grafana ayakta ama gönderemiyorsa (geçersiz bot belirteci vb.) bunu izleyen kural yok — backlog `GrafanaNotificationDeliveryFailureAlert` ⚪ (S4-2).
 - **Yetki / girdi:** değişmedi. Yeni alan yalnız iç çağıranlardan dolar; dışarıdan gelen bir istek onu dolduramaz.
 - Sır okunmadı ya da yazdırılmadı. Gerçek ağa, Steam'e, Telegram'a istek gitmedi. Deneme yayınına bağlanılmadı.
 
@@ -118,10 +121,21 @@ Yok. Dış uca (Steam, TRON, Ethereum, Telegram, e-posta) istek atan kod değiş
 
 ## Known Limitations / Follow-up
 
-- **Steam kesintisi kopyasız ama Grafana karşılığı da yok** → backend bildirimi bütün kanallarda kalır; sahibe soru (Eşleme tablosu).
-- **`policies.yml` yorumu bayat:** 47–49. satırlar mesaj hacminin asıl kaynağını "backend's duplicate DEGRADED/RECOVERED notice (… owner's decision)" diye anar. Kriter 3 gereği dosyaya dokunulmadı (yorum dahil); dosya bir sonraki değiştiğinde düzeltilir.
+- **Steam kesintisi kopyasız ama Grafana karşılığı da yok** → backend bildirimi bütün kanallarda kalır; yönetici kararı (2026-12-15): Steam için Grafana kuralı eklenmez (Eşleme tablosu).
+- **Kısa kesinti Grafana'dan kaçabilir** (~%5, tahmin) — sahip kabul etti, DEPLOY_RUNBOOK §P.4 madde 3'te bilinen sınır (S4-1).
+- ~~**`policies.yml` yorumu bayat**~~ → doğrulama tur 1 kapanışında düzeltildi (S4-3; yalnız yorum, aşağıda).
 - **Mesaj sayısı ölçülmedi** (kriter 4 tahmin); kurulumdan sonraki ilk kısa TRON kesintisinde Telegram'da sayılabilir.
 - `AlertNoiseTelegramVolume` açık: kalan gürültü (sık kısa kesinti, diğer kurallar).
+
+## Doğrulama tur 1 kapanışı (✓ PASS, yalnız S4 — 2026-12-15)
+
+| Bulgu | Nasıl kapandı |
+|---|---|
+| S4-1 kısa kesinti Grafana'dan kaçabilir (⚠ PARA) | Sahip kararı "Kabul, belgeye yaz": DEPLOY_RUNBOOK §P.4 madde 3'e bilinen sınır; rapordaki "en az bir değerlendirme denk gelir" hesabı düzeltildi (Kalan risk (b)); tüketicinin XML yorumuna sınır notu. Grafana kuralı değişmedi |
+| S4-2 Grafana gönderim hatası izlenmiyor | Backlog §14 ⚪ `GrafanaNotificationDeliveryFailureAlert` (kapsam: bütün para alarmları + ağ kesintisi bildirimi; mevcut satır kapsamıyordu); runbook §P.4 madde 3'te not |
+| S4-3 `policies.yml` bayat yorum | Yorum düzeltildi, anahtar/değer değişmedi (`git diff` yalnız `#` satırları); T172m para rotası testi yeşil; Grafana yeniden oluşturması T172m kurulumunda zaten var |
+| Steam sorusu | Yönetici kararı: Steam için Grafana kuralı eklenmez, bildirim sunucudan gelmeye devam eder |
+| Ek (sahip kararı) | Backlog §7 🟡 `DependabotAlertsBeforeMainnet` (224 açık, kritik 22; T173 ön koşulu), Öne Çıkanlar'da da |
 
 ## Notlar
 
