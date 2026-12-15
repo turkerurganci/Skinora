@@ -254,6 +254,19 @@ Tur 2 (HEAD `c20b3d85`): ✓ PASS — 6 × S4 öneri.
 - **Eski satırlar damgasız kaldı** (bilinçli). `PaymentAddress.CreatedAt` ile sıralayan mutabakat ve ödeme izleme işleri eski satırları yine en başta görür; davranış değişmedi.
 - **Kullanım koşulları:** metin değişti (`LEGAL_TEXT_DATE` 2026-12-15), ToS sürümü artırılmadı. Kullanıcıdan yeniden onay istenmez (T168 kararı, T172g'deki gibi).
 
+## Deneme yayınına kurulum (kriter 9, 2026-12-15)
+
+Sahip onayıyla ("kur"), T172m ile T172n birlikte, `c3eff00b` (main).
+
+- **E2E:** main `c3eff00b` run 49443588686 — 12 bacak, 43 passed, 0 failed (T172m'in kendi E2E'si `18cc510e` run 49434271967 de yeşil).
+- **Yedek:** `Skinora_FULL_20261215T171817Z_predeploy-t172mn.bak` (verified).
+- **Kod:** VPS'e git bundle ile `c3eff00b`; `$TRIAL build skinora-backend skinora-frontend` (17:20–17:27Z).
+- **Migration:** backend durduruldu; `20261214201608_T172m_AuditLogEntityIdLength` aralık betiğiyle tek işlemde (`SET XACT_ABORT ON`, geçmiş sayısı kontrolü) uygulandı. Geçmiş 67 → 68, `AuditLogs.EntityId` 50 → 100, 1395 satır korundu, indeks yeniden kuruldu (17:30Z).
+- **Yığın:** `up -d --wait --no-build`; `--force-recreate skinora-grafana-provisioning skinora-grafana`; `restart skinora-reverse-proxy` (17:33Z).
+- **Kontroller (17:34Z):** 15 sürekli servis Up/healthy; dış adreste `/api/health` `{"status":"healthy"}` ve `/tr` 200; Grafana `/api/v1/provisioning/policies` para rotası `group_by ["..."]`, `group_wait 10s`, `group_interval 5m`, `repeat_interval 4h`; `up{job="skinora-grafana"}` = 1; `grafana_alerting_rule_evaluation_failures_total` = 0; backend günlüğünde ilk 10 dk hata satırı 0.
+- **Ölçülen tuzak:** backend durunca `Skinora` veritabanı `is_auto_close_on = 1` olduğu için kapanıyor (DB günlüğü "Starting up database 'Skinora'"). Kurulumdan hemen sonraki yükte (load ~9) ilk `sqlcmd` varsayılan 8 sn giriş süresinde zaman aşımına düştü ("Login timeout expired"), hiçbir şey uygulanmadı; `-l 60` ile yeniden çalıştırıldı ve geçti. `DEPLOY_RUNBOOK` §K.4 komutuna `-l 60` eklendi.
+- **Açık:** alarm gürültüsü azalmadı (kriter 5 kısmi, backlog `AlertNoiseTelegramVolume` açık).
+
 ## Notlar
 
 - **Çalışma ağacı:** worktree `origin/main`'den temiz açıldı. Ana checkout'taki `sh.exe.stackdump`'a dokunulmadı.
