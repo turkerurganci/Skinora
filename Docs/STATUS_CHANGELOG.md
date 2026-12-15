@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-15 — T172n ◐ yeni görev (kısa kesintide kopya bildirim: sunucunun `ADMIN_PLATFORM_OUTAGE` Telegram/e-postası, Grafana karşılığı olan bileşende kapanır; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-14 — T172m ⏳ yapım bitti (PR #410, `f1c58b25`): Teslim Aldım metni, yönetici bağlantısı, uzun ayar (migration), zaman damgası, para alarmı gruplaması, runbook; doğrulama bekliyor (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-14 — T172m ◐ yeni görev (küçük işler paketi: Teslim Aldım metni, admin paneli bağlantısı, uzun adlı ayarlar, tarih damgası, alarm gürültüsü, runbook; ⚠ PARA).
