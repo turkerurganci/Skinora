@@ -22,6 +22,8 @@
 #           chain is restored into Skinora_restored (db-backup.sh restore, the
 #           §N.6 path) and 50-verify.sh measures CHECKDB and the money tables
 #           against the live database counted up to the same instant (--as-of).
+#           Then (criterion 3, before the real move) from a rehearsal container: an
+#           outside name resolves, the host's 127.0.0.1:8090 does not answer.
 #           Money services, tunnel, heartbeat and notification channels never
 #           start. The database is stopped again at the end.
 # teardown: compose down -v, the user's daemon uninstalled, linger off,
@@ -137,6 +139,18 @@ if [ "$CMD" = db ]; then
       --database Skinora_restored --as-of "$asof" --run-id "$RUN_ID" || warn "rehearsal measurement not all PASS — read verify/result-after-user-db.txt"
     P stop
     log "rehearsal database part took $((SECONDS - started)) s"
+    # Criterion 3 measured before the real move, on the rehearsal daemon (same
+    # network setup): an outside name resolves; the host's 127.0.0.1:8090 (the
+    # LIVE stack, slirp4netns 10.0.2.2) does not answer.
+    local name loop
+    name="$(dk user run --rm --entrypoint getent "$ROOTLESS_HELPER_IMAGE" hosts api.telegram.org 2>&1 | head -n 1 || true)"
+    # shellcheck disable=SC2016 # runs inside the container
+    loop="$(dk user run --rm --entrypoint bash "$ROOTLESS_HELPER_IMAGE" -c \
+      'if timeout 5 bash -c "exec 3<>/dev/tcp/10.0.2.2/8090" 2>/dev/null; then echo OPEN; else echo CLOSED; fi' 2>&1 | tail -n 1 || true)"
+    printf 'outside_name=%s\nhost_loopback_8090=%s\n' "${name:-none}" "$loop" > "$RUN_DIR/prova-network.txt"
+    log "network: api.telegram.org → '${name:-none}'; host 127.0.0.1:8090 from a container → $loop (want CLOSED)"
+    [ -n "$name" ] || warn "outside name did not resolve from a rehearsal container"
+    [ "$loop" = CLOSED ] || warn "host loopback answered from a rehearsal container — disable-host-loopback not in effect"
   }
   act "rehearsal database: empty the copied volume, start ONLY skinora-db, restore the backup chain, measure (e), stop" \
       "70-prova.sh teardown" step_db
