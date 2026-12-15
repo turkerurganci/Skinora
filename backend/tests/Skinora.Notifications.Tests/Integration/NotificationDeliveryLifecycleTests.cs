@@ -820,8 +820,11 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
             new FixedAdminRecipients(_admin.Id),
             NullLogger<PlatformOutageAdminNotificationConsumer>.Instance);
 
+        // T172n — STEAM: no Grafana rule reads its probe state, so its outage
+        // notice still goes out by e-mail (a network component's does not —
+        // AdminPlatformOutage_NetworkComponent_NoTelegramOrEmail_InAppStays).
         await consumer.Handle(
-            new PlatformOutageAlertEvent(Guid.NewGuid(), "BLOCKCHAIN_ETHEREUM", "DOWN", 3, DateTime.UtcNow),
+            new PlatformOutageAlertEvent(Guid.NewGuid(), "STEAM", "DEGRADED", 3, DateTime.UtcNow),
             CancellationToken.None);
 
         Assert.Empty(_scheduler.EnqueuedCalls);
@@ -835,6 +838,53 @@ public class NotificationDeliveryLifecycleTests : IntegrationTestBase
         await using var verify = CreateContext();
         var notification = await verify.Set<Notification>().SingleAsync(n => n.UserId == _admin.Id);
         Assert.Equal(NotificationType.ADMIN_PLATFORM_OUTAGE, notification.Type);
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("BLOCKCHAIN_TRON")]
+    [InlineData("BLOCKCHAIN_ETHEREUM")]
+    public async Task AdminPlatformOutage_NetworkComponent_NoTelegramOrEmail_InAppStays(string component)
+    {
+        // T172n (owner's decision 2026-12-14) — Grafana's money alarm
+        // blockchain-service-degraded already sends this outage to Telegram and
+        // e-mail. The admin has both channels connected; neither gets a row.
+        await using (var seed = CreateContext())
+        {
+            seed.Set<UserNotificationPreference>().Add(new UserNotificationPreference
+            {
+                Id = Guid.NewGuid(),
+                UserId = _admin.Id,
+                Channel = NotificationChannel.TELEGRAM,
+                IsEnabled = true,
+                ExternalId = "424242",
+                VerifiedAt = DateTime.UtcNow,
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var producer = CreateEnqueueingContext();
+        var consumer = new PlatformOutageAdminNotificationConsumer(
+            CreateDispatcher(producer),
+            new InMemoryProcessedEventStore(),
+            new FixedAdminRecipients(_admin.Id),
+            NullLogger<PlatformOutageAdminNotificationConsumer>.Instance);
+
+        await consumer.Handle(
+            new PlatformOutageAlertEvent(Guid.NewGuid(), component, "DEGRADED", 3, DateTime.UtcNow),
+            CancellationToken.None);
+        await consumer.Handle(
+            new PlatformOutageAlertEvent(Guid.NewGuid(), component, "RECOVERED", 0, DateTime.UtcNow),
+            CancellationToken.None);
+        await producer.SaveChangesAsync();
+
+        Assert.Empty(_scheduler.EnqueuedCalls);
+        Assert.Empty(_email.Sends);
+        await using var verify = CreateContext();
+        Assert.Empty(await verify.Set<NotificationDelivery>().ToListAsync());
+        var notifications = await verify.Set<Notification>().Where(n => n.UserId == _admin.Id).ToListAsync();
+        Assert.Equal(2, notifications.Count);
+        Assert.All(notifications, n => Assert.Equal(NotificationType.ADMIN_PLATFORM_OUTAGE, n.Type));
     }
 
     // ---- production wiring ----

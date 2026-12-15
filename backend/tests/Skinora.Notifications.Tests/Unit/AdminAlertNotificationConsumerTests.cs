@@ -380,6 +380,91 @@ public class AdminAlertNotificationConsumerTests
         Assert.Equal(2, dispatcher.Requests.Count);
     }
 
+    // ---- T172n — platform outage: no Telegram / e-mail copy of a Grafana alarm ----
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData("BLOCKCHAIN_TRON", "DEGRADED")]
+    [InlineData("BLOCKCHAIN_TRON", "RECOVERED")]
+    [InlineData("BLOCKCHAIN_ETHEREUM", "DEGRADED")]
+    [InlineData("BLOCKCHAIN_ETHEREUM", "RECOVERED")]
+    public async Task PlatformOutage_NetworkComponent_SuppressesTelegramAndEmail_ForEveryAdmin(
+        string component, string status)
+    {
+        var dispatcher = new RecordingDispatcher();
+        var sut = new PlatformOutageAdminNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), TwoAdmins(),
+            NullLogger<PlatformOutageAdminNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new PlatformOutageAlertEvent(Guid.NewGuid(), component, status, 3, DateTime.UtcNow),
+            CancellationToken.None);
+
+        // Still one in-app notification per admin (the dispatcher writes it);
+        // only the two external channels Grafana's money alarm uses are dropped.
+        Assert.Equal(2, dispatcher.Requests.Count);
+        Assert.All(dispatcher.Requests, r =>
+        {
+            Assert.Equal(NotificationType.ADMIN_PLATFORM_OUTAGE, r.Type);
+            Assert.Equal(component, r.Parameters["Component"]);
+            Assert.Equal(status, r.Parameters["Status"]);
+            Assert.Equal(
+                new HashSet<NotificationChannel> { NotificationChannel.TELEGRAM, NotificationChannel.EMAIL },
+                r.SuppressedChannels.ToHashSet());
+        });
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData("STEAM", "DEGRADED")]
+    [InlineData("STEAM", "RECOVERED")]
+    // A component the probe may add later: not silenced until a Grafana rule covers it.
+    [InlineData("SOMETHING_NEW", "DEGRADED")]
+    public async Task PlatformOutage_ComponentWithoutGrafanaRule_KeepsEveryChannel(
+        string component, string status)
+    {
+        var dispatcher = new RecordingDispatcher();
+        var sut = new PlatformOutageAdminNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), TwoAdmins(),
+            NullLogger<PlatformOutageAdminNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new PlatformOutageAlertEvent(Guid.NewGuid(), component, status, 3, DateTime.UtcNow),
+            CancellationToken.None);
+
+        Assert.Equal(2, dispatcher.Requests.Count);
+        Assert.All(dispatcher.Requests, r =>
+        {
+            Assert.Equal(NotificationType.ADMIN_PLATFORM_OUTAGE, r.Type);
+            Assert.Empty(r.SuppressedChannels);
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task OtherAdminAlerts_SuppressNoChannel()
+    {
+        var dispatcher = new RecordingDispatcher();
+        var sut = new FraudFlagCreatedAdminNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), TwoAdmins(),
+            NullLogger<FraudFlagCreatedAdminNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new FraudFlagCreatedEvent(
+                EventId: Guid.NewGuid(),
+                FraudFlagId: Guid.NewGuid(),
+                UserId: Guid.NewGuid(),
+                TransactionId: null,
+                Scope: FraudFlagScope.ACCOUNT_LEVEL,
+                Type: FraudFlagType.HIGH_VOLUME,
+                EmergencyHoldAppliedToActiveTransactions: false,
+                OccurredAt: DateTime.UtcNow),
+            CancellationToken.None);
+
+        Assert.Equal(2, dispatcher.Requests.Count);
+        Assert.All(dispatcher.Requests, r => Assert.Empty(r.SuppressedChannels));
+    }
+
     // ---- T165 — money-alarm category ("para alarmı") ----
 
     [Fact]

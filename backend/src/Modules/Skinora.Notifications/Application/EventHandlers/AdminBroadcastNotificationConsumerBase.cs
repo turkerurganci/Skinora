@@ -99,6 +99,7 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
                 TransactionId = template.TransactionId,
                 FlagId = template.FlagId,
                 Parameters = template.Parameters,
+                SuppressedChannels = template.SuppressedChannels ?? Array.Empty<NotificationChannel>(),
             })
             .ToList();
     }
@@ -113,8 +114,13 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
 /// <param name="Parameters">Template placeholder substitutions.</param>
 /// <param name="TransactionId">Related transaction (inbox "transaction" target), if any.</param>
 /// <param name="FlagId">Related fraud flag (inbox "flag" target for ADMIN_FLAG_ALERT), if any.</param>
+/// <param name="SuppressedChannels">
+/// T172n — external channels not to deliver on (see
+/// <see cref="NotificationRequest.SuppressedChannels"/>); <c>null</c> = none.
+/// </param>
 public sealed record AdminNotificationTemplate(
     NotificationType Type,
     IReadOnlyDictionary<string, string> Parameters,
     Guid? TransactionId = null,
-    Guid? FlagId = null);
+    Guid? FlagId = null,
+    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null);
