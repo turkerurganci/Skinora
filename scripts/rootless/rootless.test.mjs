@@ -1,0 +1,564 @@
+// T172o — scripts/rootless/ (rootless Docker migration, DEPLOY_RUNBOOK §K.11).
+// The real run is on the server (criterion 9, the manager). This suite pins:
+//   * the uid mapping computed from /etc/subuid (never a constant),
+//   * the argument checks (allowed users, the rehearsal never on /opt/skinora,
+//     --apply only as root, read-only verify),
+//   * preview changes nothing,
+//   * the stops of the "bozma" table: wrong uid, missing / unexpected volume,
+//     running stack, corrupted archive, content that differs after import,
+//     a live (rehearsal) copy offered for the real user, a target that already
+//     ran, money tables that differ, CHECKDB output, missing AppArmor profile,
+//   * the volume list stays equal to docker-compose.yml,
+//   * no host-side read of a secret file.
+// Needs bash + GNU tar (CI: ubuntu; locally Git Bash). Ownership cases need
+// Linux file modes and uids and are skipped on Windows.
+
+import { test, describe, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname, delimiter } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "../..");
+const IS_WIN = process.platform === "win32";
+// Git Bash: a "C:/..." argument to GNU tar -f means a remote host "C"; use /c/...
+const posix = (p) => p.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`);
+const script = (name) => posix(join(HERE, name));
+
+const VOLUMES = [
+  "skinora-db-data", "skinora-redis-data", "skinora-loki-data", "skinora-prometheus-data",
+  "skinora-grafana-data", "skinora-grafana-provisioning", "skinora-uptime-kuma-data",
+  "skinora-ethereum-tx-journal", "skinora-tron-deposit-refunds",
+];
+const vol = (k) => `skinora-trial_${k}`;
+
+// docker: state per daemon under $FAKE_DIR/<root|user>/ (the side follows DOCKER_HOST).
+const FAKE_DOCKER = readFileSync(join(HERE, "test-fakes", "docker"), "utf8");
+
+const RECORDER = (name, out = "") => `#!/usr/bin/env bash
+printf '${name} %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+${out}
+exit 0
+`;
+
+const FAKES = {
+  docker: FAKE_DOCKER,
+  runuser: `#!/usr/bin/env bash
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
+shift
+exec "$@"
+`,
+  getent: `#!/usr/bin/env bash
+[ -f "$FAKE_DIR/users/$2" ] && { cat "$FAKE_DIR/users/$2"; exit 0; }
+exit 2
+`,
+  "dpkg-query": `#!/usr/bin/env bash
+p="\${@: -1}"
+case "$p" in uidmap|slirp4netns) [ -f "$FAKE_DIR/pkg_$p" ] && echo -n "install ok installed" || echo -n "unknown ok not-installed" ;;
+  *) case "$*" in *Version*) echo -n "1.0" ;; *) echo -n "install ok installed" ;; esac ;; esac
+`,
+  sysctl: `#!/usr/bin/env bash
+echo 1
+`,
+  rootlesskit: RECORDER("rootlesskit"),
+  "dockerd-rootless-setuptool.sh": RECORDER("setuptool"),
+  id: `#!/usr/bin/env bash
+echo "$2"
+`,
+  useradd: RECORDER("useradd"),
+  usermod: RECORDER("usermod"),
+  userdel: RECORDER("userdel"),
+  loginctl: RECORDER("loginctl"),
+  "apt-get": RECORDER("apt-get"),
+  systemctl: `#!/usr/bin/env bash
+printf 'systemctl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+case "$1" in
+  is-active) [ -f "$FAKE_DIR/root_active" ] && { echo active; exit 0; }; echo inactive; exit 3 ;;
+  is-enabled) echo masked; exit 1 ;;
+esac
+exit 0
+`,
+};
+
+let work, fake, bin, state;
+
+function setup() {
+  work = mkdtempSync(join(tmpdir(), "t172o-rootless-"));
+  fake = join(work, "fake");
+  bin = join(work, "bin");
+  state = join(work, "state");
+  for (const d of [fake, bin, state, join(fake, "users"), join(fake, "root", "vols"), join(fake, "user", "vols")]) mkdirSync(d, { recursive: true });
+  for (const [name, body] of Object.entries(FAKES)) {
+    writeFileSync(join(bin, name), body.replace(/\r/g, ""));
+    chmodSync(join(bin, name), 0o755);
+  }
+  writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:231072:65536\n");
+  writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:231072:65536\n");
+  mkdirSync(join(work, "home", "skinora"), { recursive: true });
+  writeFileSync(join(fake, "users", "skinora"), `skinora:x:1001:1001::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
+  writeFileSync(join(fake, "users", "skinora-prova"), `skinora-prova:x:1002:1002::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
+  // Root daemon: every volume present, with a little content.
+  writeFileSync(join(fake, "root", "volumes.txt"), VOLUMES.map(vol).join("\n") + "\n");
+  writeFileSync(join(fake, "root", "all.txt"), "c1\nc2\n");
+  for (const k of VOLUMES) {
+    const d = join(fake, "root", "vols", vol(k));
+    mkdirSync(join(d, "sub dir"), { recursive: true });
+    writeFileSync(join(d, "data.bin"), `content of ${k}\n`);
+    writeFileSync(join(d, "sub dir", "ledger.json"), `{"k":"${k}"}\n`);
+  }
+}
+
+function env(extra = {}) {
+  const base = { ...process.env };
+  const pathKey = Object.keys(base).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const path = base[pathKey];
+  for (const k of Object.keys(base)) if (k.toUpperCase() === "PATH") delete base[k];
+  return {
+    ...base,
+    // native form: Git Bash converts a Windows PATH itself at start
+    PATH: `${bin}${delimiter}${path}`,
+    FAKE_DIR: posix(fake),
+    FAKE_KEYS: VOLUMES.join(" "),
+    ROOTLESS_STATE_DIR: posix(state),
+    ROOTLESS_SUBUID_FILE: posix(join(fake, "subuid")),
+    ROOTLESS_SUBGID_FILE: posix(join(fake, "subgid")),
+    ROOTLESS_TEST_EUID: "1000",
+    MSYS_NO_PATHCONV: "1",
+    ...extra,
+  };
+}
+
+function run(name, args, extra = {}) {
+  const r = spawnSync("bash", [script(name), ...args], { encoding: "utf8", env: env(extra) });
+  return { code: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+// Source lib.sh and run one function.
+function lib(fn, extra = {}) {
+  const r = spawnSync("bash", ["-c", `set -euo pipefail; . "${script("lib.sh")}"; ${fn}`], { encoding: "utf8", env: env(extra) });
+  return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout };
+}
+
+const calls = () => (existsSync(join(fake, "calls.log")) ? readFileSync(join(fake, "calls.log"), "utf8") : "");
+
+// ---------------------------------------------------------------------------------------------
+describe("scripts/rootless lib.sh — uid mapping from /etc/subuid (T172o 2d)", () => {
+  beforeEach(setup);
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  test("subid_range finds the user's single range by name or uid", () => {
+    assert.equal(lib(`subid_range skinora 1001 "$ROOTLESS_SUBUID_FILE"`).stdout.trim(), "165536 65536");
+    writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n1001:300000:70000\n");
+    assert.equal(lib(`subid_range skinora 1001 "$ROOTLESS_SUBUID_FILE"`).stdout.trim(), "300000 70000");
+  });
+
+  test("subid_range stops on no range, two ranges, a short range, a malformed line", () => {
+    for (const [content, msg] of [
+      ["ubuntu:100000:65536\n", /has no range/],
+      ["skinora:165536:65536\nskinora:300000:65536\n", /has 2 ranges/],
+      ["skinora:165536:1000\n", /at least 65536/],
+      ["skinora:abc:65536\n", /malformed/],
+    ]) {
+      writeFileSync(join(fake, "subuid"), content);
+      const r = lib(`subid_range skinora 1001 "$ROOTLESS_SUBUID_FILE"`);
+      assert.notEqual(r.code, 0, content);
+      assert.match(r.out, msg);
+    }
+  });
+
+  test("map_container_id: 0 → the user, n → start + n - 1, outside the range stops", () => {
+    assert.equal(lib("map_container_id 0 1001 165536 65536").stdout.trim(), "1001");
+    assert.equal(lib("map_container_id 10001 1001 165536 65536").stdout.trim(), "175536");
+    assert.equal(lib("map_container_id 1 1001 165536 65536").stdout.trim(), "165536");
+    assert.equal(lib("map_container_id 65534 1001 165536 65536").stdout.trim(), "231069");
+    // a different range gives a different host uid — nothing is hard-coded
+    assert.equal(lib("map_container_id 10001 1002 231072 65536").stdout.trim(), "241072");
+    let r = lib("map_container_id 65537 1001 165536 65536");
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /outside the mapped range/);
+    r = lib("map_container_id x 1001 165536 65536");
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /non-numeric/);
+  });
+
+  test("next_free_subid_start is after every range of both files; overlap stops", () => {
+    writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n");
+    writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nother:200000:65536\n");
+    assert.equal(lib(`next_free_subid_start "$ROOTLESS_SUBUID_FILE" "$ROOTLESS_SUBGID_FILE"`).stdout.trim(), "265536");
+    writeFileSync(join(fake, "subuid"), "");
+    writeFileSync(join(fake, "subgid"), "");
+    assert.equal(lib(`next_free_subid_start "$ROOTLESS_SUBUID_FILE" "$ROOTLESS_SUBGID_FILE"`).stdout.trim(), "100000");
+    writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\nskinora:150000:65536\n");
+    const r = lib(`subid_check_no_overlap skinora 1001 "$ROOTLESS_SUBUID_FILE"`);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /overlaps ubuntu/);
+  });
+});
+
+describe("scripts/rootless lib.sh — manifests, SQL, volume list", () => {
+  beforeEach(setup);
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  test("archive_manifest is order independent; compare_manifests stops on a changed byte", () => {
+    const d = posix(join(fake, "root", "vols", vol("skinora-db-data")));
+    const a = posix(join(work, "a.tar"));
+    const b = posix(join(work, "b.tar"));
+    // same entries, different order in the archive (GNU tar of Git Bash / Linux, not bsdtar)
+    const r = lib(`tar --numeric-owner -C "${d}" -cf "${a}" . && \
+      tar --numeric-owner --no-recursion -C "${d}" -cf "${b}" "./sub dir/ledger.json" ./data.bin "./sub dir" . && \
+      archive_manifest "${a}" > "${a}.m" && archive_manifest "${b}" > "${b}.m" && compare_manifests "${a}.m" "${b}.m" vol`);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /OK vol: manifest equal \(4 2 /);
+    assert.match(readFileSync(join(work, "a.tar.m"), "utf8"), /^F [0-9a-f]{64} \.\/sub dir\/ledger\.json$/m);
+    appendFileSync(join(fake, "root", "vols", vol("skinora-db-data"), "data.bin"), "x");
+    const r2 = lib(`tar --numeric-owner -C "${d}" -cf "${b}" . && archive_manifest "${b}" > "${b}.m" && compare_manifests "${a}.m" "${b}.m" vol`);
+    assert.notEqual(r2.code, 0);
+    assert.match(r2.out, /MISMATCH in vol/);
+    assert.match(r2.out, /data\.bin/);
+  });
+
+  test("money_snapshot_sql names every money table, is read only and validates --as-of", () => {
+    const r = lib("money_snapshot_sql; echo; money_snapshot_sql 2026-12-15T17:00:00Z");
+    assert.equal(r.code, 0, r.out);
+    for (const t of ["Transactions", "BlockchainTransactions", "PaymentAddresses", "ColdWalletTransfers", "OutboundRowClosures",
+      "SellerPayoutIssues", "DepositRefundLimitLocks", "TransactionHistory", "AuditLogs", "__EFMigrationsHistory"]) {
+      assert.match(r.stdout, new RegExp(`N'${t}'`));
+    }
+    assert.doesNotMatch(r.stdout, /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|MERGE|xp_)\b/i);
+    assert.doesNotMatch(r.stdout, /\$\(/, "sqlcmd would treat $( as a scripting variable");
+    assert.match(r.stdout, /DECLARE @asof datetime2 = '2026-12-15T17:00:00'/);
+    const bad = lib("money_snapshot_sql \"2026-12-15'; DROP TABLE x;--\"");
+    assert.notEqual(bad.code, 0);
+    assert.match(bad.out, /--as-of must be/);
+  });
+
+  test("VOLUME_KEYS equals docker-compose.yml's top-level volumes", () => {
+    const compose = readFileSync(join(REPO, "docker-compose.yml"), "utf8").split(/\r?\n/);
+    const start = compose.indexOf("volumes:");
+    assert.ok(start > 0);
+    const keys = [];
+    for (const line of compose.slice(start + 1)) {
+      if (/^\S/.test(line)) break;
+      const m = /^ {2}([a-z0-9-]+):\s*$/.exec(line);
+      if (m) keys.push(m[1]);
+    }
+    const r = lib('printf "%s\\n" "${VOLUME_KEYS[@]}"');
+    assert.deepEqual(r.stdout.trim().split("\n").sort(), keys.sort());
+    assert.deepEqual(keys.sort(), [...VOLUMES].sort());
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+describe("scripts/rootless — argument checks", () => {
+  beforeEach(setup);
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  const cases = [
+    ["00-host-prepare.sh", ["--user", "root", "--run-id", "r1"], /not allowed/],
+    ["00-host-prepare.sh", ["--user", "ubuntu", "--run-id", "r1"], /not allowed/],
+    ["00-host-prepare.sh", ["--user", "skinora"], /--run-id must match/],
+    ["00-host-prepare.sh", ["--user", "skinora", "--run-id", "../x"], /--run-id must match/],
+    ["00-host-prepare.sh", ["--user", "skinora-prova", "--run-id", "r1"], /needs --memory-max/],
+    ["00-host-prepare.sh", ["--user", "skinora", "--memory-max", "3G", "--run-id", "r1"], /rehearsal user only/],
+    ["00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", "--bogus"], /unknown argument/],
+    ["00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", "--apply"], /--apply needs root/],
+    ["15-images.sh", ["--user", "nobody", "--run-id", "r1"], /not allowed/],
+    ["20-export.sh", ["--from", "both", "--run-id", "r1"], /side must be/],
+    ["20-export.sh", ["--from", "user", "--user", "skinora", "--live-copy", "--run-id", "r1"], /rehearsal's export from the root daemon only/],
+    ["20-export.sh", ["--from", "root", "--run-id", "r1", "--apply"], /--apply needs root/],
+    ["30-import.sh", ["--to", "user", "--user", "skinora-prova", "--run-id", "r1"], /must not use the live deployment/],
+    ["30-import.sh", ["--to", "user", "--user", "skinora", "--deploy-dir", "/srv/x", "--run-id", "r1"], /works on \/opt\/skinora only/],
+    ["30-import.sh", ["--to", "root", "--user", "skinora-prova", "--deploy-dir", "/home/skinora-prova/skinora", "--run-id", "r1"], /rehearsal never imports into the root daemon/],
+    ["30-import.sh", ["--to", "user", "--user", "skinora", "--profiles", "x;rm", "--run-id", "r1"], /--profiles/],
+    ["40-ownership.sh", ["--to", "user", "--user", "skinora-prova", "--deploy-dir", "relative", "--run-id", "r1"], /absolute path/],
+    ["40-ownership.sh", ["--to", "root", "--user", "skinora-prova", "--deploy-dir", "/home/skinora-prova/skinora", "--run-id", "r1"], /deleted, not given back/],
+    ["50-verify.sh", ["--side", "root", "--stage", "before", "--run-id", "r1", "--apply"], /read only/],
+    ["50-verify.sh", ["--side", "root", "--stage", "later", "--run-id", "r1"], /--stage must be/],
+    ["50-verify.sh", ["--side", "root", "--stage", "before", "--database", "x;--", "--run-id", "r1"], /plain name/],
+    ["50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--skip-checkdb", "--run-id", "r1"], /--skip-checkdb is only/],
+    ["50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--tailscale-ip", "10.0.0.1", "--network", "--run-id", "r1"], /100\.x\.y\.z/],
+    ["60-root-docker.sh", ["--state", "maybe", "--run-id", "r1"], /--state must be/],
+    ["70-prova.sh", ["restore", "--run-id", "r1"], /setup, db or teardown/],
+  ];
+  for (const [name, args, msg] of cases) {
+    test(`${name} ${args.join(" ")} → stops`, () => {
+      const r = run(name, args);
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, msg);
+      assert.doesNotMatch(calls(), /^(docker (run|save|load|compose)|useradd|usermod|loginctl|apt-get|systemctl (disable|enable|mask|unmask|set-property|stop))/m);
+    });
+  }
+
+  test("every script parses (bash -n) and runs under set -euo pipefail", () => {
+    for (const f of readdirSync(HERE).filter((n) => n.endsWith(".sh"))) {
+      const r = spawnSync("bash", ["-n", script(f)], { encoding: "utf8" });
+      assert.equal(r.status, 0, `${f}: ${r.stderr}`);
+      if (f !== "lib.sh") assert.match(readFileSync(join(HERE, f), "utf8"), /^set -euo pipefail$/m, f);
+    }
+  });
+
+  test("no host-side read of a secret file; the container secret path appears only in the two container commands", () => {
+    let inContainer = 0;
+    for (const f of readdirSync(HERE).filter((n) => n.endsWith(".sh"))) {
+      const src = readFileSync(join(HERE, f), "utf8");
+      // reading commands or an input redirection on a host secret file
+      assert.doesNotMatch(src, /\b(cat|less|more|tail|base64|xxd|od|cp|scp|rsync|sha256sum|md5sum)\b[^\n|;>]*secrets\/trial/, `${f} reads a secret file on the host`);
+      assert.doesNotMatch(src, /<\s*"?[^\n"(]*secrets\/trial/, `${f} redirects a secret file into a command`);
+      inContainer += (src.match(/\/run\/secrets\//g) || []).length;
+    }
+    assert.equal(inContainer, 2, "db_query (sa password) and the Grafana alert read — inside their containers");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+describe("scripts/rootless — preview and the bozma table (fake docker)", () => {
+  beforeEach(setup);
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  test("20-export preview: measures, writes no archive, runs no container", () => {
+    const r = run("20-export.sh", ["--from", "root", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /PREVIEW \(not run\): export 9 volumes/);
+    assert.ok(!existsSync(join(state, "r1", "export-root")));
+    assert.doesNotMatch(calls(), /docker run/);
+    assert.ok(readdirSync(join(state, "r1", "logs")).some((n) => n.startsWith("20-export")), "log file written");
+  });
+
+  test("20-export stops on a missing volume, an unexpected volume, a running stack", () => {
+    writeFileSync(join(fake, "root", "volumes.txt"), VOLUMES.filter((k) => k !== "skinora-tron-deposit-refunds").map(vol).join("\n") + "\n");
+    let r = run("20-export.sh", ["--from", "root", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /skinora-trial_skinora-tron-deposit-refunds is missing/);
+
+    writeFileSync(join(fake, "root", "volumes.txt"), [...VOLUMES.map(vol), "skinora-trial_skinora-steam-fake-state"].join("\n") + "\n");
+    r = run("20-export.sh", ["--from", "root", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /unexpected project volume.*steam-fake-state/);
+
+    writeFileSync(join(fake, "root", "volumes.txt"), VOLUMES.map(vol).join("\n") + "\n");
+    writeFileSync(join(fake, "root", "running.txt"), "c1\n");
+    r = run("20-export.sh", ["--from", "root", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /stack runs on the root daemon/);
+  });
+
+  test("bozma: a uid above 65535 in a volume stops the export (not mappable)", () => {
+    const r = run("20-export.sh", ["--from", "root", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0", FAKE_OWNER: "70000" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /max_uid=70000/);
+    assert.match(r.out, /holds uid\/gid above 65535/);
+    assert.ok(!existsSync(join(state, "r1", "export-root", "export.done")));
+  });
+
+  function exportAll(extraArgs = []) {
+    const r = run("20-export.sh", ["--from", "root", "--run-id", "r1", "--apply", ...extraArgs], { ROOTLESS_TEST_EUID: "0" });
+    assert.equal(r.code, 0, r.out);
+    return r;
+  }
+
+  test("export → import: every volume arrives equal; the labels are compose's", () => {
+    exportAll();
+    const tsv = readFileSync(join(state, "r1", "export-root", "export.tsv"), "utf8").trim().split("\n");
+    assert.equal(tsv.length, 1 + VOLUMES.length);
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.equal(r.code, 0, r.out);
+    for (const k of VOLUMES) assert.match(r.out, new RegExp(`OK skinora-trial_${k}: manifest equal`));
+    assert.match(r.out, /OK 9 volumes exist with compose labels/);
+    assert.ok(existsSync(join(state, "r1", "verify-user", "import.done")));
+    assert.match(calls(), /docker compose -p skinora-trial .*up --no-start --no-build --pull never/);
+    assert.equal(readFileSync(join(fake, "user", "vols", vol("skinora-db-data"), "data.bin"), "utf8"), "content of skinora-db-data\n");
+  });
+
+  test("bozma: content that differs after import stops", () => {
+    exportAll();
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"],
+      { ROOTLESS_TEST_EUID: "0", FAKE_CORRUPT: vol("skinora-ethereum-tx-journal") });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /MISMATCH in skinora-trial_skinora-ethereum-tx-journal/);
+    assert.ok(!existsSync(join(state, "r1", "verify-user", "import.done")));
+  });
+
+  test("bozma: a corrupted archive stops before anything is imported", () => {
+    exportAll();
+    appendFileSync(join(state, "r1", "export-root", "skinora-db-data.tar"), "garbage");
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /does not match its sha256/);
+    assert.doesNotMatch(calls(), /docker compose .*up --no-start/);
+  });
+
+  test("bozma: a volume missing on the target after compose stops", () => {
+    exportAll();
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"],
+      { ROOTLESS_TEST_EUID: "0", FAKE_MISSING_ON_TARGET: "skinora-redis-data" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /skinora-trial_skinora-redis-data is missing on the user daemon/);
+  });
+
+  test("bozma: a volume not created by compose (labels) stops", () => {
+    exportAll();
+    writeFileSync(join(fake, "user", "badlabel"), "");
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /carries labels 'x y'/);
+  });
+
+  test("bozma: a rehearsal (--live-copy) export is never imported for the real user", () => {
+    writeFileSync(join(fake, "root", "running.txt"), "c1\n");
+    exportAll(["--live-copy"]);
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /--live-copy \(rehearsal\) export — never imported for the real user/);
+  });
+
+  test("bozma: a target whose containers already ran is not overwritten", () => {
+    exportAll();
+    writeFileSync(join(fake, "user", "all.txt"), "u1\n");
+    writeFileSync(join(fake, "user", "started"), "2026-12-20T10:00:00Z\n");
+    const r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /has run before/);
+  });
+
+  test("rollback guard: --to root needs the rootless export and the pre-migration export intact", () => {
+    const root0 = { ROOTLESS_TEST_EUID: "0" };
+    exportAll();
+    // the rootless side's export (export-user) does not exist yet
+    let r = run("30-import.sh", ["--to", "root", "--user", "skinora", "--run-id", "r1", "--apply"], root0);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /export-user has no export\.done/);
+    // migrate, export the rootless side, then damage the pre-migration archive
+    r = run("30-import.sh", ["--to", "user", "--user", "skinora", "--run-id", "r1", "--apply"], root0);
+    assert.equal(r.code, 0, r.out);
+    r = run("20-export.sh", ["--from", "user", "--user", "skinora", "--run-id", "r1", "--apply"], root0);
+    assert.equal(r.code, 0, r.out);
+    appendFileSync(join(state, "r1", "export-root", "skinora-tron-deposit-refunds.tar"), "x");
+    r = run("30-import.sh", ["--to", "root", "--user", "skinora", "--run-id", "r1", "--apply"], root0);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /rollback guard/);
+    assert.match(r.out, /export-root: an archive does not match its sha256/);
+    assert.doesNotMatch(readFileSync(join(fake, "root", "calls.log"), "utf8"), /up --no-start/,
+      "nothing was created on the root daemon");
+  });
+
+  test("50-verify: equal money tables pass; a changed row count stops (bozma)", () => {
+    const full = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|2026-12-15T16:00:0${i % 10}|-`).join("\n") + "\n";
+    writeFileSync(join(fake, "root", "money.tsv"), full);
+    writeFileSync(join(fake, "user", "money.tsv"), full);
+    let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /db\.money\.equal\s+PASS/);
+    writeFileSync(join(fake, "user", "money.tsv"), full.replace("T3|3|", "T3|4|"));
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /db\.money\.equal\s+FAIL/);
+    // one table short (a missing table is a SQL error in the real query; here: fewer lines)
+    writeFileSync(join(fake, "user", "money.tsv"), full.split("\n").slice(1).join("\n"));
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /db\.money\.snapshot\s+FAIL\s+13 lines for 14 tables/);
+  });
+
+  test("50-verify: CHECKDB output or error fails the check", () => {
+    const full = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|-|-`).join("\n") + "\n";
+    writeFileSync(join(fake, "root", "money.tsv"), full);
+    writeFileSync(join(fake, "root", "checkdb"), "Msg 8928, Level 16: Object ID 5 ... could not be processed.\n");
+    const r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /db\.checkdb\s+FAIL/);
+  });
+
+  test("60-root-docker: off refuses while a root container runs; preview changes nothing", () => {
+    writeFileSync(join(fake, "root_active"), "");
+    writeFileSync(join(fake, "root", "running.txt"), "c1\n");
+    let r = run("60-root-docker.sh", ["--state", "off", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /still run on the root daemon/);
+    writeFileSync(join(fake, "root", "running.txt"), "");
+    r = run("60-root-docker.sh", ["--state", "off", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /PREVIEW \(not run\): root Docker off/);
+    assert.doesNotMatch(calls(), /systemctl (disable|mask)/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+describe("00-host-prepare.sh — preview and AppArmor", () => {
+  beforeEach(() => {
+    setup();
+    writeFileSync(join(fake, "os-release"), 'ID=ubuntu\nVERSION_ID="24.04"\n');
+    mkdirSync(join(fake, "apparmor"));
+    rmSync(join(fake, "users", "skinora"));
+  });
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+  const extra = () => ({ ROOTLESS_OS_RELEASE: posix(join(fake, "os-release")), ROOTLESS_APPARMOR_DIR: posix(join(fake, "apparmor")) });
+
+  test("stops when no AppArmor profile attaches to the installed rootlesskit", () => {
+    writeFileSync(join(fake, "apparmor", "rootlesskit"), "profile rootlesskit /usr/bin/rootlesskit flags=(unconfined) {\n  userns,\n}\n");
+    const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /no AppArmor profile .* attaches to .*rootlesskit/);
+  });
+
+  test("stops on another Ubuntu release", () => {
+    writeFileSync(join(fake, "os-release"), 'ID=ubuntu\nVERSION_ID="22.04"\n');
+    const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /Ubuntu 24.04 only/);
+  });
+
+  test("preview: every step is listed with its rollback, nothing is changed", () => {
+    // the path the script will find, measured the same way (command -v)
+    const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
+    assert.match(rk, /rootlesskit$/);
+    writeFileSync(join(fake, "apparmor", "rootlesskit"), `abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile rootlesskit ${rk} flags=(unconfined) {\n  userns,\n}\n`);
+    writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n");
+    writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\n");
+    const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+    assert.equal(r.code, 0, r.out);
+    for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /enable-linger skinora/,
+      /docker.service drop-in \(slirp4netns, builtin ports, host loopback off\)/, /dockerd-rootless-setuptool.sh install/]) {
+      assert.match(r.out, step);
+    }
+    assert.equal((r.out.match(/PREVIEW \(not run\)/g) || []).length, (r.out.match(/rollback:/g) || []).length);
+    assert.doesNotMatch(calls(), /^(useradd|usermod|loginctl|apt-get|setuptool|systemctl)/m);
+  });
+});
+
+describe("40-ownership.sh — stops before changing an owner (Linux modes and uids)", { skip: IS_WIN && "needs Linux file modes" }, () => {
+  let deploy;
+  beforeEach(() => {
+    setup();
+    deploy = join(work, "deploy");
+    for (const d of ["secrets/trial", "backups/trial/db"]) mkdirSync(join(deploy, d), { recursive: true });
+    writeFileSync(join(deploy, "secrets", "trial", "jwt_secret.txt"), "");
+    writeFileSync(join(deploy, ".env.trial"), "SKINORA_TRIAL_STACK=1\n");
+    writeFileSync(join(deploy, "backups", "trial", "db", "Skinora_FULL_20261215T000000Z.bak"), "");
+    chmodSync(join(deploy, "secrets"), 0o700);
+    chmodSync(join(deploy, "secrets", "trial"), 0o700);
+    chmodSync(join(deploy, "secrets", "trial", "jwt_secret.txt"), 0o444);
+    chmodSync(join(deploy, ".env.trial"), 0o600);
+    chmodSync(join(deploy, "backups", "trial", "db"), 0o700);
+  });
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+  const args = () => ["--to", "user", "--user", "skinora-prova", "--deploy-dir", posix(deploy), "--run-id", "r1"];
+
+  test("bozma: a backup file owned by an unexpected uid stops (wrong uid)", () => {
+    const r = run("40-ownership.sh", args());
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /container 10001:10001 = host 241072:241072/);
+    assert.match(r.out, /owned by neither 10001:10001 nor 241072:241072 \(wrong uid\?\)/);
+  });
+
+  test("bozma: a secret file that is not 444 stops", () => {
+    chmodSync(join(deploy, "secrets", "trial", "jwt_secret.txt"), 0o644);
+    const r = run("40-ownership.sh", args());
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /jwt_secret\.txt=644\(want 444\)/);
+  });
+});

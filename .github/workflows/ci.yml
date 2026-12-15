@@ -478,6 +478,9 @@ jobs:
   #
   # T161 — compose-exposure.test.mjs needs the runner's docker CLI (Compose
   # >= 2.24 for `!reset`); it fails, not skips, when CI has none.
+  #
+  # T172o — the rootless migration scripts (scripts/rootless/) must stay
+  # shellcheck-clean (11 T172o criterion 7); the runner image carries shellcheck.
   # ----------------------------------------------------------------------------
   scripts-test:
     name: 3c. Script test (node --test)
@@ -495,6 +498,11 @@ jobs:
 
       - name: Run script test suites
         run: node --test "scripts/**/*.test.mjs"
+
+      - name: Shellcheck scripts/rootless (T172o)
+        run: |
+          shellcheck --version
+          shellcheck -x scripts/rootless/*.sh scripts/rootless/test-fakes/docker
 
   # ----------------------------------------------------------------------------
   # 3. Unit test  (09 §21.4 step 3)

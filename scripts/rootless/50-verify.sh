@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# =============================================================================
+# T172o (2e, 3) — measurements before and after the move (DEPLOY_RUNBOOK §K.11).
+# READ ONLY: changes nothing, so it has no --apply.
+#
+#   sudo scripts/rootless/50-verify.sh --side root --stage before --db-only --run-id <id>
+#   sudo scripts/rootless/50-verify.sh --side user --user skinora --stage after --db-only --run-id <id>
+#   sudo scripts/rootless/50-verify.sh --side user --user skinora --stage after --network \
+#        [--tailscale-ip <100.x>] --run-id <id>
+#   rehearsal: --database Skinora_restored --as-of <restore point, UTC> (see 70-prova.sh)
+#
+# Database (always): DBCC CHECKDB clean; the money tables' row counts, newest
+#   CreatedAt and newest UpdatedAt (lib.sh MONEY_TABLES) written to
+#   verify/money-<stage>.tsv; at --stage after compared with money-before.tsv.
+#   Take both with ONLY the database running (--db-only), so nothing writes.
+# Stack (without --db-only): every container up/healthy (one-shots exited 0),
+#   /api/health 200 and /nginx-health "ok" on 127.0.0.1:8090, Grafana's firing
+#   alert list (verify/alerts-<stage>.txt; after: no alert that was not firing
+#   before), the cloudflared address nginx trusts (172.30.161.250) unchanged,
+#   published ports only on 127.0.0.1.
+#   --side user also: the daemon is rootless; the root daemon is inactive and
+#   not enabled; NO process of any project container runs as host uid 0.
+# --network: from inside a container an outside name resolves and answers;
+#   the host's 127.0.0.1 ports (slirp4netns 10.0.2.2) and the bridge gateway do
+#   not answer on 8090; --tailscale-ip: the VPS's Tailscale address does not
+#   return a 2xx/3xx (control center G3).
+# Exit 0 only when every check is PASS; the table is in verify/result-*.txt.
+# =============================================================================
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/rootless/lib.sh
+. "$HERE/lib.sh"
+
+SIDE="" USER_NAME="" RUN_ID="" STAGE="" DB_ONLY=0 NETWORK=0 DB_NAME="Skinora" AS_OF="" TS_IP="" SKIP_CHECKDB=0
+DEPLOY_DIR="$ROOTLESS_DEFAULT_DEPLOY_DIR" PROFILES="$ROOTLESS_DEFAULT_PROFILES"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --side) SIDE="${2:-}"; shift 2 ;;
+    --user) USER_NAME="${2:-}"; shift 2 ;;
+    --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --stage) STAGE="${2:-}"; shift 2 ;;
+    --db-only) DB_ONLY=1; shift ;;
+    --network) NETWORK=1; shift ;;
+    --skip-checkdb) SKIP_CHECKDB=1; shift ;;
+    --database) DB_NAME="${2:-}"; shift 2 ;;
+    --as-of) AS_OF="${2:-}"; shift 2 ;;
+    --tailscale-ip) TS_IP="${2:-}"; shift 2 ;;
+    --deploy-dir) DEPLOY_DIR="${2:-}"; shift 2 ;;
+    --profiles) PROFILES="${2:-}"; shift 2 ;;
+    --apply) die "50-verify.sh is read only and takes no --apply" ;;
+    -h|--help) sed -n '3,11p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) die "unknown argument: $1" ;;
+  esac
+done
+validate_side "$SIDE"
+validate_run_id "$RUN_ID"
+case "$STAGE" in before|after) ;; *) die "--stage must be 'before' or 'after' (got '$STAGE')" ;; esac
+[[ "$DB_NAME" =~ ^[A-Za-z][A-Za-z0-9_]{0,63}$ ]] || die "--database must be a plain name (got '$DB_NAME')"
+[ -z "$TS_IP" ] || [[ "$TS_IP" =~ ^100\.([0-9]{1,3}\.){2}[0-9]{1,3}$ ]] || die "--tailscale-ip must be a 100.x.y.z address"
+[ -z "$TS_IP" ] || [ "$NETWORK" = 1 ] || die "--tailscale-ip needs --network"
+[[ "$PROFILES" =~ ^[a-z\ ]*$ ]] || die "--profiles takes lower-case profile names separated by spaces"
+# Only the rehearsal's "before" count of the LIVE database skips CHECKDB (no
+# extra load on the live server; the live database is not what is checked).
+[ "$SKIP_CHECKDB" = 0 ] || { [ "$STAGE" = before ] && [ "$SIDE" = root ] && [ -n "$AS_OF" ]; } \
+  || die "--skip-checkdb is only for the rehearsal's live count (--side root --stage before --as-of)"
+if [ "$SIDE" = user ]; then
+  validate_user "$USER_NAME"
+  validate_deploy_dir "$USER_NAME" "$DEPLOY_DIR"
+else
+  [ -z "$USER_NAME" ] || [ "$USER_NAME" = skinora ] || die "--side root uses the live deployment; --user $USER_NAME makes no sense there"
+  [ "${DEPLOY_DIR%/}" = "$ROOTLESS_DEFAULT_DEPLOY_DIR" ] || die "--side root works on $ROOTLESS_DEFAULT_DEPLOY_DIR only"
+fi
+RUN_DIR="$(run_dir_of "$RUN_ID")"
+VDIR="$RUN_DIR/verify"
+start_log "$RUN_DIR"
+umask 077
+mkdir -p "$VDIR"
+chmod 700 "$VDIR"
+# (a plain `$([ ... ] && echo)` would end the script under set -e when false)
+SUFFIX=""
+if [ "$DB_ONLY" = 1 ]; then SUFFIX="$SUFFIX-db"; fi
+if [ "$NETWORK" = 1 ]; then SUFFIX="$SUFFIX-net"; fi
+RESULT="$VDIR/result-$STAGE-$SIDE$SUFFIX.txt"
+: > "$RESULT"
+[ "$SIDE" = user ] && load_user "$USER_NAME"
+
+FAILS=0
+check() { # check <name> PASS|FAIL|UNMEASURED <detail>
+  printf '%-34s %-10s %s\n' "$1" "$2" "$3" | tee -a "$RESULT"
+  [ "$2" = PASS ] || FAILS=$((FAILS + 1))
+}
+C() { compose "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$@"; }
+
+# ---- database ----------------------------------------------------------------------------------
+if [ "$SKIP_CHECKDB" = 1 ]; then
+  log "db.checkdb skipped (rehearsal: live database, count only)"
+elif out="$(db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "DBCC CHECKDB ([$DB_NAME]) WITH NO_INFOMSGS, ALL_ERRORMSGS" 2>&1)"; then
+  if [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ]; then check "db.checkdb" PASS "$DB_NAME clean"
+  else check "db.checkdb" FAIL "$(printf '%s' "$out" | head -c 400)"; fi
+else
+  check "db.checkdb" FAIL "sqlcmd failed: $(printf '%s' "$out" | head -c 400)"
+fi
+
+MONEY="$VDIR/money-$STAGE.tsv"
+if [ "$STAGE" = after ] && [ -e "$MONEY" ]; then MONEY="$VDIR/money-$STAGE-$(date -u +%H%M%S).tsv"; fi
+if db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "$(money_snapshot_sql "$AS_OF")" > "$MONEY.part" 2>&1; then
+  mv "$MONEY.part" "$MONEY"
+  n="$(grep -c '|' "$MONEY" || true)"
+  if [ "$n" = "${#MONEY_TABLES[@]}" ]; then check "db.money.snapshot" PASS "$n tables → $MONEY${AS_OF:+ (as of $AS_OF)}"
+  else check "db.money.snapshot" FAIL "$n lines for ${#MONEY_TABLES[@]} tables (see $MONEY)"; fi
+  if [ "$STAGE" = after ]; then
+    if [ -f "$VDIR/money-before.tsv" ]; then
+      if cmp -s "$VDIR/money-before.tsv" "$MONEY"; then check "db.money.equal" PASS "row counts and newest timestamps equal before/after"
+      else
+        check "db.money.equal" FAIL "differs: $(diff "$VDIR/money-before.tsv" "$MONEY" | grep -E '^[<>]' | head -n 6 | tr '\n' ' ')"
+      fi
+    else
+      check "db.money.equal" UNMEASURED "no $VDIR/money-before.tsv (run --stage before first)"
+    fi
+  fi
+else
+  check "db.money.snapshot" FAIL "query failed: $(head -c 400 "$MONEY.part")"
+fi
+
+# ---- stack -----------------------------------------------------------------------------------------
+if [ "$DB_ONLY" = 0 ]; then
+  bad=""
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    line="$(dk "$SIDE" inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c")"
+    read -r svc st code health <<<"$line"
+    case "$svc" in
+      skinora-grafana-provisioning|skinora-tunnel-preflight)
+        [ "$st" = exited ] && [ "$code" = 0 ] || bad="$bad $svc=$st/$code" ;;
+      *)
+        [ "$st" = running ] && { [ "$health" = healthy ] || [ "$health" = - ]; } || bad="$bad $svc=$st/$health" ;;
+    esac
+  done < <(dk "$SIDE" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT")
+  if [ -z "$bad" ]; then check "stack.containers" PASS "all up/healthy, one-shots exited 0"
+  else check "stack.containers" FAIL "$bad"; fi
+
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8090/api/health 2>/dev/null || true)"
+  if [ "$code" = 200 ]; then check "stack.health" PASS "/api/health 200"
+  else check "stack.health" FAIL "/api/health '$code'"; fi
+  body="$(curl -sS --max-time 15 http://127.0.0.1:8090/nginx-health 2>/dev/null || true)"
+  if [ "$(printf '%s' "$body" | tr -d '[:space:]')" = ok ]; then check "stack.edge" PASS "/nginx-health ok"
+  else check "stack.edge" FAIL "/nginx-health '$body'"; fi
+
+  ALERTS="$VDIR/alerts-$STAGE.txt"
+  # The Grafana password is read inside the Grafana container from its own
+  # secret file and given to curl on stdin (-K -) — never on a command line.
+  # shellcheck disable=SC2016 # expanded inside the container
+  if raw="$(C exec -T skinora-grafana sh -c 'printf "user = \"%s:%s\"\n" "${GF_SECURITY_ADMIN_USER:-admin}" "$(cat /run/secrets/grafana_admin_password)" | curl -sS -f --max-time 20 -K - http://127.0.0.1:3000/api/prometheus/grafana/api/v1/alerts' 2>/dev/null)"; then
+    printf '%s' "$raw" | tr -d '\n' | sed 's/{"labels":/\n&/g' \
+      | sed -n 's/.*"alertname":"\([^"]*\)".*"state":"\([^"]*\)".*/\1 \2/p' | LC_ALL=C sort -u > "$ALERTS"
+    check "stack.alerts.read" PASS "$(wc -l < "$ALERTS") active alert(s) → $ALERTS"
+    if [ "$STAGE" = after ]; then
+      if [ -f "$VDIR/alerts-before.txt" ]; then
+        new="$(LC_ALL=C comm -13 "$VDIR/alerts-before.txt" "$ALERTS" | tr '\n' ';')"
+        if [ -z "$new" ]; then check "stack.alerts.no-new" PASS "no alert that was not active before"
+        else check "stack.alerts.no-new" FAIL "new: $new (wait for the stack to settle and re-run; read each in Grafana Alerting)"; fi
+      else
+        check "stack.alerts.no-new" UNMEASURED "no alerts-before.txt"
+      fi
+    fi
+  else
+    check "stack.alerts.read" UNMEASURED "could not read Grafana's alert list — read Alerting → Firing by hand (§P.4)"
+  fi
+
+  cf="$(C ps -q skinora-cloudflared 2>/dev/null | head -n 1)"
+  if [ -n "$cf" ]; then
+    ip="$(dk "$SIDE" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cf")"
+    if grep -q 'set_real_ip_from 172.30.161.250;' "$DEPLOY_DIR/nginx/nginx.conf" && [ "$ip" = 172.30.161.250 ]; then
+      check "stack.realip-chain" PASS "cloudflared 172.30.161.250 = nginx set_real_ip_from"
+    else
+      check "stack.realip-chain" FAIL "cloudflared '$ip' / nginx.conf set_real_ip_from"
+    fi
+  else
+    check "stack.realip-chain" UNMEASURED "no cloudflared container"
+  fi
+
+  listen="$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E ':(8090|3011|3012)$' | sort -u | tr '\n' ' ' || true)"
+  if [ -n "$listen" ] && ! grep -qvE '^127\.0\.0\.1:' <<<"$(tr ' ' '\n' <<<"$listen" | sed '/^$/d')"; then
+    check "stack.ports" PASS "$listen"
+  else
+    check "stack.ports" FAIL "listening: '${listen:-none}' (want 127.0.0.1:8090/3011/3012 only)"
+  fi
+
+  if [ "$SIDE" = user ]; then
+    if is_rootless_daemon user; then check "daemon.rootless" PASS "$(dk user info --format '{{json .SecurityOptions}}')"
+    else check "daemon.rootless" FAIL "docker info of $U_NAME has no name=rootless"; fi
+    active="$(systemctl is-active docker.service docker.socket 2>/dev/null | tr '\n' ' ' || true)"
+    enabled="$(systemctl is-enabled docker.service docker.socket 2>/dev/null | tr '\n' ' ' || true)"
+    if ! grep -qE '(^| )active' <<<"$active" && ! grep -qE '(^| )(enabled|static)' <<<"$enabled"; then
+      check "daemon.root-off" PASS "root docker: active='$active' enabled='$enabled'"
+    else
+      check "daemon.root-off" FAIL "root docker: active='$active' enabled='$enabled'"
+    fi
+    pids=""
+    for c in $(dk user ps -q --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT"); do
+      pid="$(dk user inspect -f '{{.State.Pid}}' "$c")"
+      is_uint "$pid" && [ "$pid" -gt 0 ] && pids="$pids $pid"
+      log "docker top $c (namespace view):"
+      dk user top "$c" -eo user,pid,comm 2>/dev/null | sed 's/^/    /' || true
+    done
+    report="$(ps -e -o pid=,ppid=,ruid=,euid=,comm= | awk -v roots="$pids" '
+      BEGIN { n = split(roots, r, " "); for (i = 1; i <= n; i++) keep[r[i]] = 1 }
+      { pid[NR] = $1; par[$1] = $2; ru[$1] = $3; eu[$1] = $4; cm[$1] = $5 }
+      END {
+        do { changed = 0
+             for (i = 1; i <= NR; i++) { p = pid[i]; if (!(p in keep) && (par[p] in keep)) { keep[p] = 1; changed = 1 } }
+        } while (changed)
+        for (p in keep) if (p in ru) { cnt++; if (ru[p] == 0 || eu[p] == 0) bad = bad " " p "/" cm[p] }
+        printf "%d|%s\n", cnt, bad
+      }')"
+    cnt="${report%%|*}" rootp="${report#*|}"
+    if [ -z "$pids" ]; then check "proc.no-host-root" UNMEASURED "no running container pid"
+    elif [ -n "$rootp" ]; then check "proc.no-host-root" FAIL "host uid 0:$rootp"
+    else check "proc.no-host-root" PASS "$cnt processes in $(wc -w <<<"$pids") containers, none host uid 0"; fi
+  fi
+fi
+
+# ---- network (3) --------------------------------------------------------------------------------------
+if [ "$NETWORK" = 1 ]; then
+  # skinora-heartbeat (curl image) is outbound-only and holds no money key.
+  hb() { C exec -T skinora-heartbeat curl -sS -o /dev/null -w '%{http_code}' --max-time "$@" 2>/dev/null || true; }
+  code="$(hb 15 https://api.telegram.org/)"
+  case "$code" in 000|'') check "net.outside-name" FAIL "api.telegram.org from a container: '$code'" ;;
+                  *) check "net.outside-name" PASS "api.telegram.org from a container: HTTP $code" ;; esac
+  code="$(hb 5 http://10.0.2.2:8090/nginx-health)"
+  if [ "$code" = 000 ]; then check "net.host-loopback-closed" PASS "10.0.2.2:8090 unreachable"
+  else check "net.host-loopback-closed" FAIL "10.0.2.2:8090 answered '$code'"; fi
+  gw="$(dk "$SIDE" network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "${ROOTLESS_PROJECT}_skinora-network" 2>/dev/null || true)"
+  if [ -n "$gw" ]; then
+    code="$(hb 5 "http://$gw:8090/nginx-health")"
+    if [ "$code" = 000 ]; then check "net.gateway-8090-closed" PASS "$gw:8090 unreachable"
+    else check "net.gateway-8090-closed" FAIL "$gw:8090 answered '$code'"; fi
+  else
+    check "net.gateway-8090-closed" UNMEASURED "no gateway on ${ROOTLESS_PROJECT}_skinora-network"
+  fi
+  if [ -n "$TS_IP" ]; then
+    code="$(C exec -T skinora-heartbeat curl -sS -k -o /dev/null -w '%{http_code}' --max-time 8 "https://$TS_IP/" 2>/dev/null || true)"
+    case "$code" in 2??|3??) check "net.tailscale-panel" FAIL "https://<tailscale-ip>/ answered $code" ;;
+                    *) check "net.tailscale-panel" PASS "https://<tailscale-ip>/ → '$code' (no answer or refused)" ;; esac
+  fi
+fi
+
+log "result: $RESULT"
+[ "$FAILS" = 0 ] || die "$FAILS check(s) not PASS — see $RESULT"
+log "ALL PASS"
