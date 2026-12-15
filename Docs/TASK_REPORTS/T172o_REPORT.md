@@ -138,9 +138,8 @@ Yok. Betikler yerelde yalnız sahte `docker`/`systemctl`/`getent` ile koştu; su
 
 ## Commit & PR
 
-- Dal: `task/T172o-rootless-docker` (`origin/main` `c3eff00b`'den).
-- Commit'ler: görev tanımı `b4882b3a`; betikler + testler + CI `b4fd8411`; AppArmor yol biçimi + `--phase rollback` `b72db2d1`; prova bellek sınırı `e01934e4`; prova ağ ölçümü `4c188939`; belgeler + rapor bir sonraki commit.
-- PR: açılınca eklenir. CI'yi yönetici izler.
+- Dal: `task/T172o-rootless-docker` — `origin/main` `c3eff00b`'den açıldı, PR'dan önce `b1ff21cc`'nin (T172m + T172n kapanışı, #412) üstüne yeniden kuruldu (yalnız belge başlıkları ve tracker satırları çakıştı; `11_F9.md` ana daldaki CRLF satır sonlarıyla korundu).
+- Commit'ler: görev tanımı `21890e41`; betikler + testler + CI `a08f7217`; AppArmor yol biçimi + `--phase rollback` `23624d30`; prova bellek sınırı `4b1fc288`; prova ağ ölçümü `715a8242`; belgeler + rapor `990c6c8e`; PR numarası bir sonraki commit.
 
 ## Known Limitations / Follow-up
 
