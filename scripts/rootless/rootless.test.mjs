@@ -282,6 +282,8 @@ describe("scripts/rootless — argument checks", () => {
     ["50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--tailscale-ip", "10.0.0.1", "--network", "--run-id", "r1"], /100\.x\.y\.z/],
     ["60-root-docker.sh", ["--state", "maybe", "--run-id", "r1"], /--state must be/],
     ["70-prova.sh", ["restore", "--run-id", "r1"], /setup, db or teardown/],
+    ["70-prova.sh", ["db", "--run-id", "r1", "--db-memory", "unlimited"], /--db-memory must look like/],
+    ["70-prova.sh", ["setup", "--run-id", "r1", "--apply"], /--apply needs root/],
   ];
   for (const [name, args, msg] of cases) {
     test(`${name} ${args.join(" ")} → stops`, () => {

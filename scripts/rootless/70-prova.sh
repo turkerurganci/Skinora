@@ -4,7 +4,7 @@
 # (DEPLOY_RUNBOOK §K.11 "Kuru prova"). The live stack is NOT stopped.
 #
 #   sudo scripts/rootless/70-prova.sh setup    --run-id <id> [--apply]
-#   sudo scripts/rootless/70-prova.sh db       --run-id <id> [--apply]
+#   sudo scripts/rootless/70-prova.sh db       --run-id <id> [--db-memory 2560m] [--apply]
 #   sudo scripts/rootless/70-prova.sh teardown --run-id <id> [--apply]
 #
 # Uses the user skinora-prova (00-host-prepare.sh --memory-max) with its own
@@ -17,7 +17,8 @@
 #           SKINORA_TRIAL_STACK=1, and a copy of the newest full backup plus the
 #           log backups after it.
 # db:       the imported database volume is emptied (it is a live, inconsistent
-#           copy — 20-export.sh --live-copy), ONLY skinora-db starts, the backup
+#           copy — 20-export.sh --live-copy), ONLY skinora-db starts (with a
+#           container memory limit, --db-memory, below the slice MemoryMax), the backup
 #           chain is restored into Skinora_restored (db-backup.sh restore, the
 #           §N.6 path) and 50-verify.sh measures CHECKDB and the money tables
 #           against the live database counted up to the same instant (--as-of).
@@ -35,10 +36,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CMD="${1:-}"
 [ $# -gt 0 ] && shift
-RUN_ID="" PROFILES="$ROOTLESS_DEFAULT_PROFILES"
+RUN_ID="" PROFILES="$ROOTLESS_DEFAULT_PROFILES" DB_MEMORY="2560m"
 while [ $# -gt 0 ]; do
   case "$1" in
     --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --db-memory) DB_MEMORY="${2:-}"; shift 2 ;;
     --apply) APPLY=1; shift ;;
     -h|--help) sed -n '3,9p' "${BASH_SOURCE[0]}"; exit 2 ;;
     *) die "unknown argument: $1" ;;
@@ -46,6 +48,7 @@ while [ $# -gt 0 ]; do
 done
 case "$CMD" in setup|db|teardown) ;; *) die "first argument must be setup, db or teardown (got '$CMD')" ;; esac
 validate_run_id "$RUN_ID"
+[[ "$DB_MEMORY" =~ ^[1-9][0-9]*[mg]$ ]] || die "--db-memory must look like 2560m or 3g (got '$DB_MEMORY')"
 require_root_for_apply
 RUN_DIR="$(run_dir_of "$RUN_ID")"
 start_log "$RUN_DIR"
@@ -109,7 +112,19 @@ if [ "$CMD" = db ]; then
     local started=$SECONDS out asof
     dk user run --rm --network none --user 0:0 -v "$(volume_name skinora-db-data):/v" --entrypoint find \
       "$ROOTLESS_HELPER_IMAGE" /v -mindepth 1 -delete
+    # SQL Server sizes itself from ITS cgroup's limit; the slice's MemoryMax is
+    # one level up and invisible to it. A container limit keeps it below the
+    # slice (otherwise the rehearsal's database would be OOM-killed, not the
+    # live stack — still safe, but the rehearsal would fail).
+    local dbc
+    dbc="$(dk user ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" --filter "label=com.docker.compose.service=skinora-db" | head -n 1)"
+    [ -n "$dbc" ] || die "no skinora-db container for $PROVA_USER (30-import.sh creates it)"
+    dk user update --memory "$DB_MEMORY" --memory-swap "$DB_MEMORY" "$dbc" >/dev/null
+    log "skinora-db memory limit: $(dk user inspect -f '{{.HostConfig.Memory}}' "$dbc") bytes"
     P up -d --wait --no-build --pull never skinora-db
+    # compose must have started THAT container, not a recreated one without the limit
+    [ "$(P ps -q skinora-db | head -n 1 | cut -c1-12)" = "$(printf '%s' "$dbc" | cut -c1-12)" ] \
+      || { P stop; die "compose recreated skinora-db (the memory limit is gone) — stopped"; }
     log "SQL Server up in $((SECONDS - started)) s"
     out="$(P run --rm --no-deps -T skinora-db-backup restore Skinora_restored 2>&1)" || { printf '%s\n' "$out"; die "restore failed"; }
     printf '%s\n' "$out" | tail -n 5
