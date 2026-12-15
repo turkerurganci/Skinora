@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-15 — T172n: §P.4 madde 3 ve §P.7 — ağ kesintisinin Telegram/e-postası yalnız Grafana alarmından; Steam bildirimi kalır. Doğrulama tur 1: §P.4 madde 3'e bilinen sınırlar (kısa kesinti Grafana'dan kaçabilir — sahip kabul etti; Grafana'nın gönderim hatası izlenmez). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-15 — T172m kurulumu: §K.4 migration uygulamasına `sa_sqlcmd -l 60` (DB AUTO_CLOSE). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1152,7 +1152,7 @@ COMMIT;
 printf 'SET XACT_ABORT ON;\n:r /tmp/update.sql\n' > "${TMPDIR:-/tmp}/trial-apply.sql"
 MSYS_NO_PATHCONV=1 $TRIAL cp "${TMPDIR:-/tmp}/trial-update.sql" skinora-db:/tmp/update.sql
 MSYS_NO_PATHCONV=1 $TRIAL cp "${TMPDIR:-/tmp}/trial-apply.sql" skinora-db:/tmp/apply.sql
-sa_sqlcmd -b -I -d Skinora -i /tmp/apply.sql
+sa_sqlcmd -l 60 -b -I -d Skinora -i /tmp/apply.sql   # -l 60: backend durunca DB AUTO_CLOSE yüzünden kapanır; yük altında ilk giriş 8 sn'yi aşabilir (T172m kurulumu, 2026-12-15)
 # e) Doğrula: (a) artık <sonraki>'yi verir; migration sayısı repodaki dosya sayısına eşit
 ```
 

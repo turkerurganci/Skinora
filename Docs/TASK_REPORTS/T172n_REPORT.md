@@ -137,6 +137,10 @@ Yok. Dış uca (Steam, TRON, Ethereum, Telegram, e-posta) istek atan kod değiş
 | Steam sorusu | Yönetici kararı: Steam için Grafana kuralı eklenmez, bildirim sunucudan gelmeye devam eder |
 | Ek (sahip kararı) | Backlog §7 🟡 `DependabotAlertsBeforeMainnet` (224 açık, kritik 22; T173 ön koşulu), Öne Çıkanlar'da da |
 
+## Deneme yayınına kurulum (kriter 7, 2026-12-15)
+
+T172m ile birlikte kuruldu (yalnız backend imajı), sahip onayıyla, `c3eff00b` (main). E2E main `c3eff00b` run 49443588686: 12 bacak, 43 passed, 0 failed. Kurulum sonrası kontroller (17:34Z): 15 sürekli servis Up/healthy, dış adreste `/api/health` healthy, Grafana `up{job="skinora-grafana"}` = 1, alarm değerlendirme hatası 0, backend günlüğünde ilk 10 dk hata satırı 0. Ayrıntı ve ölçülen `sqlcmd -l 60` tuzağı: `T172m_REPORT.md` §"Deneme yayınına kurulum".
+
 ## Notlar
 
 - **Çalışma ağacı:** worktree `C:\projects\Escrow-T172n` `origin/main` `18cc510e`'den temiz açıldı. Ana checkout'taki izlenmeyen `sh.exe.stackdump`'a dokunulmadı.
