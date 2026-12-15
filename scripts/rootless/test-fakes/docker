@@ -28,10 +28,18 @@ case "$1" in
     case "$all" in
       *StartedAt*) cat "$S/started" 2>/dev/null || echo 0001-01-01T00:00:00Z ;;
       *Mounts*) echo /opt/skinora/backups/trial/db ;;
+      # tag|running image id; $S/cimage_<container> = an id the tag no longer points to
+      *'{{.Config.Image}}|{{.Image}}'*) echo "img-$last|$(cat "$S/cimage_$last" 2>/dev/null || echo sha256:aa)" ;;
       *Config.Image*) echo "img-$last" ;;
       *) echo "/c img user=" ;;
     esac ;;
-  image) [ -f "$S/noimage" ] && exit 1; echo '["sha256:aa"]' ;;
+  image)
+    [ -f "$S/noimage" ] && exit 1
+    case "$all" in
+      *'{{.Id}}'*) echo sha256:aa ;;
+      *'{{.Size}}'*) echo 100 ;;
+      *) echo '["sha256:aa"]' ;;
+    esac ;;
   run)
     v=""; prev=""; ep=""
     for a in "$@"; do
@@ -58,6 +66,14 @@ case "$1" in
           [ "${FAKE_MISSING_ON_TARGET:-}" = "$k" ] && continue
           echo "skinora-trial_$k" >> "$S/volumes.txt"; mkdir -p "$S/vols/skinora-trial_$k"
         done ;;
+      # 50-verify --network: curl's %{http_code} from the heartbeat container;
+      # $S/ts_code = the Tailscale address's answer (default 000, no connection)
+      *"skinora-heartbeat curl"*)
+        case "$all" in
+          *https://100.*) printf '%s' "$(cat "$S/ts_code" 2>/dev/null || echo 000)" ;;
+          *api.telegram.org*) printf 200 ;;
+          *) printf 000 ;;
+        esac ;;
       *"DBCC CHECKDB"*) cat "$S/checkdb" 2>/dev/null; exit "$(cat "$S/checkdb_exit" 2>/dev/null || echo 0)" ;;
       *COUNT_BIG*) cat "$S/money.tsv" ;;
     esac ;;

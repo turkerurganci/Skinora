@@ -92,7 +92,8 @@ PROFILE_FILE="$(grep -lE "$NAMED_RE|$PATH_RE" "$APPARMOR_DIR"/* 2>/dev/null | he
 if [ "$userns" = 1 ]; then
   [ -n "$PROFILE_FILE" ] || die "no AppArmor profile in $APPARMOR_DIR attaches to $RK — with apparmor_restrict_unprivileged_userns=1 rootlesskit cannot create its user namespace. Create the profile (Docker docs, rootless on Ubuntu 24.04) as a separately approved change; this script does not."
   if grep -qE "$NAMED_RE" "$PROFILE_FILE"; then
-    PROFILE_NAME="$(grep -hE "$NAMED_RE" "$PROFILE_FILE" | head -n 1 | awk '{print $2}')"
+    PROFILE_NAME="$(first_lines 1 grep -hE "$NAMED_RE" "$PROFILE_FILE")"
+    PROFILE_NAME="$(awk '{print $2}' <<<"$PROFILE_NAME")"
   else
     PROFILE_NAME="$RK"
   fi

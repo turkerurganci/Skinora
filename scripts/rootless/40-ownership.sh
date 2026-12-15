@@ -20,9 +20,13 @@
 #   * the backup directory → the host uid/gid that container uid/gid 10001 maps
 #     to, COMPUTED from /etc/subuid and /etc/subgid (start + 10001 - 1).
 #   Before anything changes: every entry's owner and mode is written to
-#   ownership-before.txt (paths and numbers only, never content).
-# --to root: back to root:root, the backup directory back to 10001:10001; then
-#   compared with ownership-before.txt.
+#   ownership-before.txt (paths and numbers only, never content). The preview
+#   lists the entries that are NOT root-owned today (they are given back one by
+#   one in a rollback).
+# --to root (needs ownership-before.txt): root:root and the backup directory
+#   10001:10001, then every entry the record holds with another owner gets THAT
+#   owner back (not root:root wholesale); entries created after the move stay
+#   root:root. Then compared with ownership-before.txt.
 # Stops on: a secret file that is not 444, a secrets directory that is not 700,
 # .env.trial not 600, a backup directory entry owned by anything other than the
 # expected container uid (wrong uid), a backup directory outside <deploy-dir>.
@@ -82,6 +86,41 @@ else
   WANT_OWNER="0:0" WANT_DB="$DB_CONTAINER_UID:$DB_CONTAINER_GID" FROM_DB="$MAPPED_UID:$MAPPED_GID"
 fi
 
+listing() {
+  find "$DEPLOY_DIR" -xdev -printf '%U:%G %m %p\n' | LC_ALL=C sort -k3
+}
+BEFORE="$RUN_DIR/ownership-before.txt"
+
+# ---- owners that are not root's default (validation round 1, S4-6) ---------------------------
+# --to user: measured now — they go into the record and a rollback gives them back.
+# --to root: read from the record — these are restored one by one after root:root.
+if [ "$TO" = user ]; then
+  [ ! -e "$BEFORE" ] || log "record already exists (re-run): $BEFORE — it is kept, not rewritten"
+  # (informational; the record itself is written by step_chown)
+  OFF="$(owners_off_default <(listing) "$DB_DIR")"
+  if [ -n "$OFF" ]; then
+    log "entries NOT owned by root:root (backup dir: not $DB_CONTAINER_UID:$DB_CONTAINER_GID) — recorded, a rollback gives them back: $(wc -l <<<"$OFF")"
+    sed -n '1,20p' <<<"$OFF" | sed 's/^/    /'
+  else
+    log "every entry is root:root (backup dir $DB_CONTAINER_UID:$DB_CONTAINER_GID)"
+  fi
+else
+  if [ ! -f "$BEFORE" ]; then
+    if [ "$APPLY" = 1 ]; then
+      die "$BEFORE missing — without the record the old owners cannot be given back (did 40-ownership.sh --to user run in this run-id?)"
+    fi
+    warn "$BEFORE missing — --apply will stop"
+  else
+    OFF="$(owners_off_default "$BEFORE" "$DB_DIR")"
+    if [ -n "$OFF" ]; then
+      log "owners to give back from the record (not root:root): $(wc -l <<<"$OFF")"
+      sed -n '1,20p' <<<"$OFF" | sed 's/^/    /'
+    else
+      log "the record holds only root:root (backup dir $DB_CONTAINER_UID:$DB_CONTAINER_GID) — nothing to give back one by one"
+    fi
+  fi
+fi
+
 # ---- modes that must survive (criterion 2d) -------------------------------------------------
 check_modes() {
   local bad="" f m
@@ -111,51 +150,77 @@ check_modes
 # moving away from (or already to the target — a re-run).
 check_db_owners() {
   local odd
-  odd="$(find "$DB_DIR" \( ! -uid "${FROM_DB%:*}" -o ! -gid "${FROM_DB#*:}" \) \( ! -uid "${WANT_DB%:*}" -o ! -gid "${WANT_DB#*:}" \) -printf '%U:%G %p\n' | head -n 20)"
+  odd="$(first_lines 20 find "$DB_DIR" \( ! -uid "${FROM_DB%:*}" -o ! -gid "${FROM_DB#*:}" \) \( ! -uid "${WANT_DB%:*}" -o ! -gid "${WANT_DB#*:}" \) -printf '%U:%G %p\n')"
   [ -z "$odd" ] || die "entries in $DB_DIR owned by neither $FROM_DB nor $WANT_DB (wrong uid?):
 $odd"
   log "OK $DB_DIR: every entry is $FROM_DB or already $WANT_DB"
 }
 check_db_owners
 
-listing() {
-  find "$DEPLOY_DIR" -xdev -printf '%U:%G %m %p\n' | LC_ALL=C sort -k3
-}
-
-BEFORE="$RUN_DIR/ownership-before.txt"
 step_chown() {
   if [ "$TO" = user ]; then
-    [ -e "$BEFORE" ] || listing > "$BEFORE"
+    if [ ! -e "$BEFORE" ]; then
+      listing > "$BEFORE" || die "could not list $DEPLOY_DIR into $BEFORE"
+    fi
     chmod 600 "$BEFORE"
     log "owners and modes before: $BEFORE ($(wc -l < "$BEFORE") entries)"
   fi
-  local mbefore
+  local mbefore line own p n=0
   mbefore="$(listing | cut -d' ' -f2-)"
   find "$DEPLOY_DIR" -xdev -path "$DB_DIR" -prune -o -exec chown -h "$WANT_OWNER" {} +
   chown -R -h "$WANT_DB" "$DB_DIR"
+  if [ "$TO" = root ]; then
+    # The recorded owners that were not root's default, one by one (S4-6).
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      own="${line%% *}" p="${line#* }"
+      if [ -e "$p" ] || [ -L "$p" ]; then
+        chown -h "$own" "$p"
+        n=$((n + 1))
+      else
+        log "  recorded but not there any more: $p"
+      fi
+    done < <(owners_off_default "$BEFORE" "$DB_DIR")
+    log "gave $n recorded owner(s) back"
+  fi
   [ "$(listing | cut -d' ' -f2-)" = "$mbefore" ] || die "a mode changed while changing owners (setuid/setgid bit?) — compare with $BEFORE"
   log "OK modes unchanged"
 }
-act "chown $DEPLOY_DIR → $WANT_OWNER (backup dir excluded), $DB_DIR → $WANT_DB" \
-    "$([ "$TO" = user ] && echo "40-ownership.sh --to root (root:root, backup dir $DB_CONTAINER_UID:$DB_CONTAINER_GID)" || echo "40-ownership.sh --to user")" step_chown
+if [ "$TO" = user ]; then
+  act "chown $DEPLOY_DIR → $WANT_OWNER (backup dir excluded), $DB_DIR → $WANT_DB" \
+      "40-ownership.sh --to root (root:root, backup dir $DB_CONTAINER_UID:$DB_CONTAINER_GID, recorded non-root owners back)" step_chown
+else
+  act "chown $DEPLOY_DIR → $WANT_OWNER (backup dir excluded), $DB_DIR → $WANT_DB, then the recorded non-root owners back" \
+      "40-ownership.sh --to user" step_chown
+fi
 
 if [ "$APPLY" = 1 ]; then
-  odd="$(find "$DEPLOY_DIR" -xdev -path "$DB_DIR" -prune -o \( ! -uid "${WANT_OWNER%:*}" -o ! -gid "${WANT_OWNER#*:}" \) -printf '%U:%G %p\n' | head -n 20)"
-  [ -z "$odd" ] || die "entries not owned by $WANT_OWNER after chown:
-$odd"
-  odd="$(find "$DB_DIR" \( ! -uid "${WANT_DB%:*}" -o ! -gid "${WANT_DB#*:}" \) -printf '%U:%G %p\n' | head -n 20)"
-  [ -z "$odd" ] || die "entries in $DB_DIR not owned by $WANT_DB after chown:
-$odd"
   check_modes
-  if [ "$TO" = root ] && [ -f "$BEFORE" ]; then
+  if [ "$TO" = user ]; then
+    odd="$(first_lines 20 find "$DEPLOY_DIR" -xdev -path "$DB_DIR" -prune -o \( ! -uid "${WANT_OWNER%:*}" -o ! -gid "${WANT_OWNER#*:}" \) -printf '%U:%G %p\n')"
+    [ -z "$odd" ] || die "entries not owned by $WANT_OWNER after chown:
+$odd"
+    odd="$(first_lines 20 find "$DB_DIR" \( ! -uid "${WANT_DB%:*}" -o ! -gid "${WANT_DB#*:}" \) -printf '%U:%G %p\n')"
+    [ -z "$odd" ] || die "entries in $DB_DIR not owned by $WANT_DB after chown:
+$odd"
+    log "OK owners: $DEPLOY_DIR $WANT_OWNER, $DB_DIR $WANT_DB"
+  else
     # Paths present before and now: owner and mode must be what they were.
-    diffs="$(awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); b[k] = $1 " " $2; next }
+    # shellcheck disable=SC2016 # awk program, not shell
+    diffs="$(first_lines 20 awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); b[k] = $1 " " $2; next }
                   { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); if ((k in b) && b[k] != $1 " " $2) print b[k] " -> " $1 " " $2 " " k }' \
-             "$BEFORE" <(listing) | head -n 20)"
+             "$BEFORE" <(listing))"
     [ -z "$diffs" ] || die "owner/mode differs from $BEFORE (before, now, path):
 $diffs"
     log "OK every path that existed before the migration has its old owner and mode back"
+    # Paths made after the move: root's default (root:root, backup dir container uid).
+    # shellcheck disable=SC2016 # awk program, not shell
+    newodd="$(first_lines 20 awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); b[k] = 1; next }
+                  { k = $0; sub(/^[^ ]+ /, "", k); if (!(k in b)) print }' \
+             "$BEFORE" <(owners_off_default <(listing) "$DB_DIR"))"
+    [ -z "$newodd" ] || die "entries made after the move are not root's default owner:
+$newodd"
+    log "OK owners: the recorded ones back, the rest $WANT_OWNER, $DB_DIR $WANT_DB"
   fi
-  log "OK owners: $DEPLOY_DIR $WANT_OWNER, $DB_DIR $WANT_DB"
 fi
 log "done"

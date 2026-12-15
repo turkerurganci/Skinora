@@ -10,8 +10,10 @@
 # newer tags than the ones that run today. The images run unchanged, so this
 # runs while the live stack is still up — it is not part of the downtime.
 # Every image of every project container (running or exited) plus the helper
-# image, `docker save | docker load` as one stream (no file on disk). Check:
-# the layer list (RootFS.Layers) of every image is equal on both daemons.
+# image, `docker save | docker load` as one stream (no file on disk). Before:
+# every container's running image id equals the id its tag points to today
+# (otherwise stops — the tag would move a different image). After: the layer
+# list (RootFS.Layers) of every image is equal on both daemons.
 # Rollback: as the user, `docker image rm <images>` (or leave them; nothing uses
 # them while the root stack runs).
 # =============================================================================
@@ -36,10 +38,26 @@ require_root_for_apply
 RUN_DIR="$(run_dir_of "$RUN_ID")"
 start_log "$RUN_DIR"
 
-mapfile -t CONTAINERS < <(dk root ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT")
+LIST="$(dk root ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT")" \
+  || die "cannot list the $ROOTLESS_PROJECT containers on the root daemon"
+mapfile -t CONTAINERS < <(sed '/^$/d' <<<"$LIST")
 [ "${#CONTAINERS[@]}" -gt 0 ] || die "no $ROOTLESS_PROJECT container on the root daemon — nothing to take the image list from"
-mapfile -t IMAGES < <({ for c in "${CONTAINERS[@]}"; do dk root inspect -f '{{.Config.Image}}' "$c"; done; printf '%s\n' "$ROOTLESS_HELPER_IMAGE"; } | sort -u)
-log "images (${#IMAGES[@]}):"
+# The image a container RUNS is its image id, not its tag: a tag pulled or built
+# again after the container was created points to another image. Moving the tag
+# would then put a different image under the rootless stack (validation round 1,
+# S4-2) — stop instead; the operator recreates the container or re-tags.
+TAGS=""
+for c in "${CONTAINERS[@]}"; do
+  ci="$(dk root inspect -f '{{.Config.Image}}|{{.Image}}' "$c")" || die "cannot inspect container $c"
+  tag="${ci%%|*}" cid="${ci#*|}"
+  [ -n "$tag" ] && [ -n "$cid" ] || die "container $c: no image tag or id ('$ci')"
+  tid="$(dk root image inspect -f '{{.Id}}' "$tag" 2>/dev/null)" \
+    || die "image $tag (used by container $c) is not on the root daemon"
+  [ "$tid" = "$cid" ] || die "container $c runs image $cid, but the tag $tag now points to $tid — the tag is not what runs (recreate the container on the tag or re-tag its image first)"
+  TAGS="$TAGS$tag"$'\n'
+done
+mapfile -t IMAGES < <(printf '%s%s\n' "$TAGS" "$ROOTLESS_HELPER_IMAGE" | sed '/^$/d' | LC_ALL=C sort -u)
+log "images (${#IMAGES[@]}; every container's running image id equals its tag's id):"
 for i in "${IMAGES[@]}"; do
   dk root image inspect "$i" >/dev/null 2>&1 || die "image $i (used by a project container) is not on the root daemon"
   log "  $i  size=$(dk root image inspect -f '{{.Size}}' "$i") bytes"

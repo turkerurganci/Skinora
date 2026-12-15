@@ -59,7 +59,11 @@ readonly VOLUME_KEYS=(
 )
 
 # Money tables compared before / after (criterion 2e). Row count, newest
-# CreatedAt and newest UpdatedAt (when the table has the column).
+# creation time (CreatedAt, or ProcessedAt for the two dedup tables that have
+# no CreatedAt) and newest UpdatedAt (when the table has the column).
+# The last five (validation round 1, S4-5): outbox, consumer/webhook dedup and
+# the external idempotency records — a lost row there can replay a money event.
+# (TradeOffers is not here: dropped by migration T117_P2P_Pivot.)
 readonly MONEY_TABLES=(
   Transactions
   TransactionHistory
@@ -75,6 +79,11 @@ readonly MONEY_TABLES=(
   AuditLogs
   SystemSettings
   __EFMigrationsHistory
+  OutboxMessages
+  ProcessedEvents
+  ProcessedNonces
+  ExternalIdempotencyRecords
+  Disputes
 )
 
 APPLY=0
@@ -86,6 +95,19 @@ ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 log() { printf '%s [%s] %s\n' "$(ts)" "$SCRIPT_NAME" "$*"; }
 warn() { log "WARN: $*" >&2; }
 die() { log "STOP: $*" >&2; exit 1; }
+
+# first_lines <n> <command...> — the first n output lines of the command. A
+# failing command stops WITH its name and exit code. (A plain `x="$(cmd | head)"`
+# under pipefail ends the script without a word when cmd fails or is killed by
+# SIGPIPE once head has enough — validation round 1, S4-4.) The output is read
+# whole, so nothing is cut off early.
+first_lines() {
+  local n="$1" out rc=0
+  shift
+  out="$("$@")" || rc=$?
+  [ "$rc" = 0 ] || die "'$1' failed (exit $rc) — not measured, stopping"
+  [ -z "$out" ] || sed -n "1,${n}p" <<<"$out"
+}
 
 # start_log <run_dir> — every later line also goes to <run_dir>/logs/<script>-<time>.log
 start_log() {
@@ -317,8 +339,11 @@ check_helper_image() {
     || die "helper image $ROOTLESS_HELPER_IMAGE is not on the $side daemon (15-images.sh moves it)"
   # A throwaway container is still a change on the host: preview stops at the inspect.
   [ "$APPLY" = 1 ] || return 0
-  v="$(dk "$side" run --rm --network none --user 0:0 --entrypoint tar "$ROOTLESS_HELPER_IMAGE" --version 2>/dev/null | head -n 1)"
-  [[ "$v" == *"GNU tar"* ]] || die "helper image on the $side daemon has no GNU tar ('$v')"
+  # (|| true: a failing run must reach the check below and say why, not end the
+  # script silently under pipefail)
+  v="$(dk "$side" run --rm --network none --user 0:0 --entrypoint tar "$ROOTLESS_HELPER_IMAGE" --version 2>&1 || true)"
+  v="${v%%$'\n'*}"
+  [[ "$v" == *"GNU tar"* ]] || die "helper image on the $side daemon: no GNU tar or the container did not run ('$v')"
 }
 
 # ---- archives and manifests ----------------------------------------------------------
@@ -362,6 +387,19 @@ compare_manifests() {
 
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 
+# ---- ownership record ------------------------------------------------------------------
+# owners_off_default <listing> <db_dir> — entries of a `%U:%G %m %p` listing
+# (40-ownership.sh, ownership-before.txt) whose owner is not what the root
+# daemon's layout gives by default: 0:0, and under the database backup
+# directory the container uid/gid. Prints "uid:gid path", one per line. These
+# are the owners a rollback (--to root) must give back one by one.
+owners_off_default() {
+  awk -v db="$2" -v dbo="$DB_CONTAINER_UID:$DB_CONTAINER_GID" '
+    { own = $1; p = $0; sub(/^[^ ]+ [^ ]+ /, "", p)
+      want = (p == db || index(p, db "/") == 1) ? dbo : "0:0"
+      if (own != want) print own " " p }' "$1"
+}
+
 # ---- database (read only) ------------------------------------------------------------
 # db_query <side> <deploy_dir> <profiles> <database> <query> — the sa password is
 # read inside the database container from its own secret file; -b makes a SQL
@@ -376,7 +414,9 @@ db_query() {
 
 # money_snapshot_sql [as_of] — read-only; table names come from MONEY_TABLES only.
 # A missing table is a SQL error (fail closed). With as_of only rows created up to
-# that instant are counted (rehearsal: the restored backup ends at as_of).
+# that instant are counted (rehearsal: the restored backup ends at as_of). The
+# creation column is CreatedAt, else ProcessedAt (ProcessedEvents, ProcessedNonces);
+# a table with neither is counted whole.
 money_snapshot_sql() {
   local asof="${1:-}" values="" t
   if [ -n "$asof" ]; then
@@ -390,10 +430,12 @@ money_snapshot_sql() {
   printf '%s' "SET NOCOUNT ON; DECLARE @asof datetime2 = $asof; DECLARE @sql nvarchar(max) = N''; \
 SELECT @sql = @sql + CASE WHEN @sql = N'' THEN N'' ELSE N' UNION ALL ' END \
  + N'SELECT N''' + t.n + N''' AS t, COUNT_BIG(*) AS c, ' \
- + CASE WHEN COL_LENGTH(N'dbo.' + t.n, 'CreatedAt') IS NULL THEN N'''-''' ELSE N'ISNULL(CONVERT(varchar(33), MAX(CreatedAt), 126), ''-'')' END + N' AS lc, ' \
+ + CASE WHEN k.tc IS NULL THEN N'''-''' ELSE N'ISNULL(CONVERT(varchar(33), MAX(' + QUOTENAME(k.tc) + N'), 126), ''-'')' END + N' AS lc, ' \
  + CASE WHEN COL_LENGTH(N'dbo.' + t.n, 'UpdatedAt') IS NULL OR @asof IS NOT NULL THEN N'''-''' ELSE N'ISNULL(CONVERT(varchar(33), MAX(UpdatedAt), 126), ''-'')' END + N' AS lu FROM dbo.' + QUOTENAME(t.n) \
- + CASE WHEN @asof IS NOT NULL AND COL_LENGTH(N'dbo.' + t.n, 'CreatedAt') IS NOT NULL THEN N' WHERE CreatedAt <= @asof' ELSE N'' END \
-FROM (VALUES $values) AS t(n); \
+ + CASE WHEN @asof IS NOT NULL AND k.tc IS NOT NULL THEN N' WHERE ' + QUOTENAME(k.tc) + N' <= @asof' ELSE N'' END \
+FROM (VALUES $values) AS t(n) \
+CROSS APPLY (SELECT CASE WHEN COL_LENGTH(N'dbo.' + t.n, 'CreatedAt') IS NOT NULL THEN N'CreatedAt' \
+                         WHEN COL_LENGTH(N'dbo.' + t.n, 'ProcessedAt') IS NOT NULL THEN N'ProcessedAt' END) AS k(tc); \
 SET @sql = N'SELECT t, c, lc, lu FROM (' + @sql + N') x ORDER BY t'; \
 EXEC sp_executesql @sql, N'@asof datetime2', @asof = @asof;"
 }

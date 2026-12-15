@@ -12,9 +12,12 @@
 #   the rootless stack just stopped, after = back on the root daemon)
 #
 # Database (always): DBCC CHECKDB clean; the money tables' row counts, newest
-#   CreatedAt and newest UpdatedAt (lib.sh MONEY_TABLES) written to
-#   verify/money-<stage>.tsv; at --stage after compared with money-before.tsv.
-#   Take both with ONLY the database running (--db-only), so nothing writes.
+#   CreatedAt and newest UpdatedAt (lib.sh MONEY_TABLES). With --db-only (ONLY
+#   the database running, nothing writes): verify/money-<stage>.tsv, and at
+#   --stage after compared with money-before.tsv (db.money.equal). Without
+#   --db-only the stack runs and the backend writes on start (restart recovery:
+#   AuditLogs TIMEOUT_AUTO_EXTENDED, active transactions' deadlines), so that
+#   snapshot is only written (money-<stage>-stack-<time>.tsv), never compared.
 # Stack (without --db-only): every container up/healthy (one-shots exited 0),
 #   /api/health 200 and /nginx-health "ok" on 127.0.0.1:8090, Grafana's firing
 #   alert list (verify/alerts-<stage>.txt; after: no alert that was not firing
@@ -24,8 +27,8 @@
 #   not enabled; NO process of any project container runs as host uid 0.
 # --network: from inside a container an outside name resolves and answers;
 #   the host's 127.0.0.1 ports (slirp4netns 10.0.2.2) and the bridge gateway do
-#   not answer on 8090; --tailscale-ip: the VPS's Tailscale address does not
-#   return a 2xx/3xx (control center G3).
+#   not answer on 8090; --tailscale-ip: no connection at all to the VPS's
+#   Tailscale address (curl 000; any HTTP answer fails — control center G3).
 # Exit 0 only when every check is PASS; the table is in verify/result-*.txt.
 # =============================================================================
 set -euo pipefail
@@ -107,14 +110,33 @@ else
   check "db.checkdb" FAIL "sqlcmd failed: $(printf '%s' "$out" | head -c 400)"
 fi
 
-MONEY="$VDIR/money-$STAGE.tsv"
-if [ "$STAGE" = after ] && [ -e "$MONEY" ]; then MONEY="$VDIR/money-$STAGE-$(date -u +%H%M%S).tsv"; fi
+# Equality is the --db-only pair's job: only then is nothing writing. With the
+# stack running the backend's restart recovery (RestartRecoveryService) writes an
+# AuditLogs row (TIMEOUT_AUTO_EXTENDED) after any outage above its threshold and
+# moves the deadlines of active transactions (UpdatedAt) — a difference there is
+# expected, so that snapshot is only written down, never compared (validation
+# round 1, S1-1). It never takes the money-before/after.tsv names.
+if [ "$DB_ONLY" = 1 ]; then
+  MONEY="$VDIR/money-$STAGE.tsv"
+  if [ "$STAGE" = after ] && [ -e "$MONEY" ]; then MONEY="$VDIR/money-$STAGE-$(date -u +%H%M%S).tsv"; fi
+else
+  MONEY="$VDIR/money-$STAGE-stack-$(date -u +%H%M%S).tsv"
+fi
 if db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "$(money_snapshot_sql "$AS_OF")" > "$MONEY.part" 2>&1; then
   mv "$MONEY.part" "$MONEY"
   n="$(grep -c '|' "$MONEY" || true)"
-  if [ "$n" = "${#MONEY_TABLES[@]}" ]; then check "db.money.snapshot" PASS "$n tables → $MONEY${AS_OF:+ (as of $AS_OF)}"
+  if [ "$n" = "${#MONEY_TABLES[@]}" ]; then
+    if [ "$DB_ONLY" = 1 ]; then check "db.money.snapshot" PASS "$n tables → $MONEY${AS_OF:+ (as of $AS_OF)}"
+    else check "db.money.snapshot" PASS "$n tables → $MONEY (snapshot only: stack running, equality is the --db-only pair)"; fi
   else check "db.money.snapshot" FAIL "$n lines for ${#MONEY_TABLES[@]} tables (see $MONEY)"; fi
-  if [ "$STAGE" = after ]; then
+  if [ "$DB_ONLY" = 0 ] && [ -f "$VDIR/money-before.tsv" ]; then
+    # Information only (expected: AuditLogs, Transactions' UpdatedAt, new rows).
+    d="$(diff "$VDIR/money-before.tsv" "$MONEY" || true)"
+    d="$(grep -E '^[<>]' <<<"$d" || true)"
+    if [ -n "$d" ]; then log "INFO (not a check) stack-running snapshot vs money-before.tsv:"; sed -n '1,12p' <<<"$d" | sed 's/^/    /'
+    else log "INFO (not a check) stack-running snapshot equals money-before.tsv"; fi
+  fi
+  if [ "$STAGE" = after ] && [ "$DB_ONLY" = 1 ]; then
     if [ -f "$VDIR/money-before.tsv" ]; then
       if cmp -s "$VDIR/money-before.tsv" "$MONEY"; then check "db.money.equal" PASS "row counts and newest timestamps equal before/after"
       else
@@ -173,8 +195,17 @@ if [ "$DB_ONLY" = 0 ]; then
     check "stack.alerts.read" UNMEASURED "could not read Grafana's alert list — read Alerting → Firing by hand (§P.4)"
   fi
 
-  cf="$(C ps -q skinora-cloudflared 2>/dev/null | head -n 1)"
-  if [ -n "$cf" ]; then
+  # (no `| head` in the assignment: a failing compose must write its result line)
+  rc=0
+  cf="$(C ps -q skinora-cloudflared 2>/dev/null)" || rc=$?
+  if [ "$rc" != 0 ]; then
+    check "stack.realip-chain" FAIL "compose ps skinora-cloudflared failed (exit $rc)"
+    cf="-"
+  fi
+  cf="${cf%%$'\n'*}"
+  if [ "$cf" = - ]; then
+    :
+  elif [ -n "$cf" ]; then
     ip="$(dk "$SIDE" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cf")"
     if grep -q 'set_real_ip_from 172.30.161.250;' "$DEPLOY_DIR/nginx/nginx.conf" && [ "$ip" = 172.30.161.250 ]; then
       check "stack.realip-chain" PASS "cloudflared 172.30.161.250 = nginx set_real_ip_from"
@@ -202,14 +233,18 @@ if [ "$DB_ONLY" = 0 ]; then
     else
       check "daemon.root-off" FAIL "root docker: active='$active' enabled='$enabled'"
     fi
-    pids=""
+    pids="" nopid=""
     for c in $(dk user ps -q --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT"); do
-      pid="$(dk user inspect -f '{{.State.Pid}}' "$c")"
-      is_uint "$pid" && [ "$pid" -gt 0 ] && pids="$pids $pid"
+      pid="$(dk user inspect -f '{{.State.Pid}}' "$c" 2>/dev/null || true)"
+      if is_uint "$pid" && [ "$pid" -gt 0 ]; then pids="$pids $pid"; else nopid="$nopid $c"; fi
       log "docker top $c (namespace view):"
       dk user top "$c" -eo user,pid,comm 2>/dev/null | sed 's/^/    /' || true
     done
-    report="$(ps -e -o pid=,ppid=,ruid=,euid=,comm= | awk -v roots="$pids" '
+    # (ps read whole first: a failing ps must write its result line, not end the
+    # script silently under pipefail — S4-4)
+    psout="" psrc=0
+    psout="$(ps -e -o pid=,ppid=,ruid=,euid=,comm=)" || psrc=$?
+    report="$(awk -v roots="$pids" '
       BEGIN { n = split(roots, r, " "); for (i = 1; i <= n; i++) keep[r[i]] = 1 }
       { pid[NR] = $1; par[$1] = $2; ru[$1] = $3; eu[$1] = $4; cm[$1] = $5 }
       END {
@@ -218,9 +253,11 @@ if [ "$DB_ONLY" = 0 ]; then
         } while (changed)
         for (p in keep) if (p in ru) { cnt++; if (ru[p] == 0 || eu[p] == 0) bad = bad " " p "/" cm[p] }
         printf "%d|%s\n", cnt, bad
-      }')"
+      }' <<<"$psout")"
     cnt="${report%%|*}" rootp="${report#*|}"
-    if [ -z "$pids" ]; then check "proc.no-host-root" UNMEASURED "no running container pid"
+    if [ "$psrc" != 0 ]; then check "proc.no-host-root" FAIL "ps failed (exit $psrc) — not measured"
+    elif [ -n "$nopid" ]; then check "proc.no-host-root" FAIL "no pid for running container(s):$nopid — not measured"
+    elif [ -z "$pids" ]; then check "proc.no-host-root" UNMEASURED "no running container pid"
     elif [ -n "$rootp" ]; then check "proc.no-host-root" FAIL "host uid 0:$rootp"
     else check "proc.no-host-root" PASS "$cnt processes in $(wc -w <<<"$pids") containers, none host uid 0"; fi
   fi
@@ -246,8 +283,10 @@ if [ "$NETWORK" = 1 ]; then
   fi
   if [ -n "$TS_IP" ]; then
     code="$(C exec -T skinora-heartbeat curl -sS -k -o /dev/null -w '%{http_code}' --max-time 8 "https://$TS_IP/" 2>/dev/null || true)"
-    case "$code" in 2??|3??) check "net.tailscale-panel" FAIL "https://<tailscale-ip>/ answered $code" ;;
-                    *) check "net.tailscale-panel" PASS "https://<tailscale-ip>/ → '$code' (no answer or refused)" ;; esac
+    # Only "no connection" (curl's 000) passes: any HTTP answer, 401/403/5xx
+    # included, means the address is reachable from a container (S4-8).
+    if [ "$code" = 000 ]; then check "net.tailscale-panel" PASS "https://<tailscale-ip>/ → 000 (no connection)"
+    else check "net.tailscale-panel" FAIL "https://<tailscale-ip>/ answered '$code' (only 000, no connection, passes)"; fi
   fi
 fi
 

@@ -80,7 +80,7 @@ fi
 check_helper_image "$FROM"
 
 # The backup bind mount's host path, from the database container itself (never from .env.trial).
-DB_CONTAINER="$(dk "$FROM" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" --filter "label=com.docker.compose.service=skinora-db" | head -n 1)"
+DB_CONTAINER="$(first_lines 1 dk "$FROM" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" --filter "label=com.docker.compose.service=skinora-db")"
 [ -n "$DB_CONTAINER" ] || die "no skinora-db container on the $FROM daemon"
 DB_BACKUP_DIR="$(dk "$FROM" inspect -f '{{range .Mounts}}{{if eq .Destination "/var/opt/mssql/backup"}}{{.Source}}{{end}}{{end}}' "$DB_CONTAINER")"
 [ -n "$DB_BACKUP_DIR" ] || die "skinora-db has no /var/opt/mssql/backup mount"

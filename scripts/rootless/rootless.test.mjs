@@ -35,6 +35,9 @@ const VOLUMES = [
   "skinora-ethereum-tx-journal", "skinora-tron-deposit-refunds",
 ];
 const vol = (k) => `skinora-trial_${k}`;
+// lib.sh MONEY_TABLES (14 + 5 added in validation round 1, S4-5)
+const MONEY_COUNT = 19;
+const moneyRows = (fmt) => Array.from({ length: MONEY_COUNT }, (_, i) => fmt(i)).join("\n") + "\n";
 
 // docker: state per daemon under $FAKE_DIR/<root|user>/ (the side follows DOCKER_HOST).
 const FAKE_DOCKER = readFileSync(join(HERE, "test-fakes", "docker"), "utf8");
@@ -74,6 +77,18 @@ echo "$2"
   userdel: RECORDER("userdel"),
   loginctl: RECORDER("loginctl"),
   "apt-get": RECORDER("apt-get"),
+  // 50-verify's stack part: no real request to 127.0.0.1:8090 and no real ss/ps from a test.
+  curl: `#!/usr/bin/env bash
+printf 'curl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+case "$*" in *http_code*) printf 200 ;; *) echo ok ;; esac
+`,
+  ss: `#!/usr/bin/env bash
+printf 'LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:*\\n' 8090 3011 3012
+`,
+  ps: `#!/usr/bin/env bash
+cat "$FAKE_DIR/ps.txt" 2>/dev/null
+exit 0
+`,
   systemctl: `#!/usr/bin/env bash
 printf 'systemctl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
 case "$1" in
@@ -225,9 +240,15 @@ describe("scripts/rootless lib.sh — manifests, SQL, volume list", () => {
     const r = lib("money_snapshot_sql; echo; money_snapshot_sql 2026-12-15T17:00:00Z");
     assert.equal(r.code, 0, r.out);
     for (const t of ["Transactions", "BlockchainTransactions", "PaymentAddresses", "ColdWalletTransfers", "OutboundRowClosures",
-      "SellerPayoutIssues", "DepositRefundLimitLocks", "TransactionHistory", "AuditLogs", "__EFMigrationsHistory"]) {
+      "SellerPayoutIssues", "DepositRefundLimitLocks", "TransactionHistory", "AuditLogs", "__EFMigrationsHistory",
+      // round 1, S4-5: outbox, dedup, idempotency, disputes
+      "OutboxMessages", "ProcessedEvents", "ProcessedNonces", "ExternalIdempotencyRecords", "Disputes"]) {
       assert.match(r.stdout, new RegExp(`N'${t}'`));
     }
+    assert.doesNotMatch(r.stdout, /TradeOffers/, "dropped by migration T117_P2P_Pivot");
+    assert.equal(lib('echo "${#MONEY_TABLES[@]}"').stdout.trim(), String(MONEY_COUNT));
+    // creation column: CreatedAt, else ProcessedAt (the two dedup tables have no CreatedAt)
+    assert.match(r.stdout, /THEN N'CreatedAt'\s+WHEN COL_LENGTH\(N'dbo\.' \+ t\.n, 'ProcessedAt'\) IS NOT NULL THEN N'ProcessedAt'/);
     assert.doesNotMatch(r.stdout, /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|MERGE|xp_)\b/i);
     assert.doesNotMatch(r.stdout, /\$\(/, "sqlcmd would treat $( as a scripting variable");
     assert.match(r.stdout, /DECLARE @asof datetime2 = '2026-12-15T17:00:00'/);
@@ -249,6 +270,59 @@ describe("scripts/rootless lib.sh — manifests, SQL, volume list", () => {
     const r = lib('printf "%s\\n" "${VOLUME_KEYS[@]}"');
     assert.deepEqual(r.stdout.trim().split("\n").sort(), keys.sort());
     assert.deepEqual(keys.sort(), [...VOLUMES].sort());
+  });
+
+  // round 1, S4-4: `x="$(cmd | head)"` under pipefail ends the script with no word.
+  test("first_lines: cuts after reading everything; a failing command stops WITH its reason", () => {
+    const silent = lib('x="$(seq 1 200000 | head -n 2)"; echo "after $x"');
+    assert.notEqual(silent.code, 0, "the old pattern: SIGPIPE ends the script");
+    assert.doesNotMatch(silent.out, /after/);
+    assert.doesNotMatch(silent.out, /STOP/, "…and says nothing");
+    let r = lib('x="$(first_lines 2 seq 1 200000)"; echo "after $x"');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.stdout, /^after 1\n2$/m);
+    r = lib('x="$(first_lines 3 false)"; echo "after $x"');
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: 'false' failed \(exit 1\) — not measured, stopping/);
+    assert.doesNotMatch(r.out, /after/);
+    r = lib('x="$(first_lines 3 true)"; echo "after [$x]"');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.stdout, /after \[\]/);
+  });
+
+  test("no script assigns from a `| head`/`| tail` pipeline without `|| true`; no `tr < /dev/urandom | head`", () => {
+    for (const f of readdirSync(HERE).filter((n) => n.endsWith(".sh"))) {
+      const lines = readFileSync(join(HERE, f), "utf8").split("\n");
+      lines.forEach((line, i) => {
+        if (/^\s*#/.test(line)) return;
+        if (/=\s*"\$\(.*\|\s*(head|tail)\b/.test(line)) assert.match(line, /\|\| true\)"/, `${f}:${i + 1}: ${line.trim()}`);
+        assert.doesNotMatch(line, /\/dev\/urandom\s*\|\s*head/, `${f}:${i + 1}: tr gets SIGPIPE → silent exit`);
+      });
+    }
+  });
+
+  // round 1, S4-6: the owners a rollback gives back one by one.
+  test("owners_off_default: entries not root:root (backup dir: not 10001:10001), paths with spaces", () => {
+    const rec = join(work, "own.txt");
+    writeFileSync(rec, [
+      "0:0 700 /opt/skinora",
+      "1000:1000 644 /opt/skinora/notes.txt",
+      "0:0 600 /opt/skinora/.env.trial",
+      "0:0 700 /opt/skinora/backups/trial",
+      "10001:10001 700 /opt/skinora/backups/trial/db",
+      "10001:10001 600 /opt/skinora/backups/trial/db/a.bak",
+      "0:0 600 /opt/skinora/backups/trial/db/b.bak",
+      "5:5 700 /opt/skinora/backups/trial/dbx",
+      "1000:0 644 /opt/skinora/sp ace.txt",
+    ].join("\n") + "\n");
+    const r = lib(`owners_off_default "${posix(rec)}" /opt/skinora/backups/trial/db`);
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(r.stdout.trim().split("\n"), [
+      "1000:1000 /opt/skinora/notes.txt",
+      "0:0 /opt/skinora/backups/trial/db/b.bak",
+      "5:5 /opt/skinora/backups/trial/dbx",
+      "1000:0 /opt/skinora/sp ace.txt",
+    ]);
   });
 });
 
@@ -448,7 +522,7 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
   });
 
   test("50-verify: equal money tables pass; a changed row count stops (bozma)", () => {
-    const full = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|2026-12-15T16:00:0${i % 10}|-`).join("\n") + "\n";
+    const full = moneyRows((i) => `T${i}|${i}|2026-12-15T16:00:0${i % 10}|-`);
     writeFileSync(join(fake, "root", "money.tsv"), full);
     writeFileSync(join(fake, "user", "money.tsv"), full);
     let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
@@ -464,11 +538,11 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
     writeFileSync(join(fake, "user", "money.tsv"), full.split("\n").slice(1).join("\n"));
     r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
     assert.notEqual(r.code, 0);
-    assert.match(r.out, /db\.money\.snapshot\s+FAIL\s+13 lines for 14 tables/);
+    assert.match(r.out, /db\.money\.snapshot\s+FAIL\s+18 lines for 19 tables/);
   });
 
   test("50-verify --phase rollback: its own before/after pair, the forward pair untouched", () => {
-    const fwd = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|-|-`).join("\n") + "\n";
+    const fwd = moneyRows((i) => `T${i}|${i}|-|-`);
     const now = fwd.replace("T0|0|", "T0|5|"); // new money rows made on the rootless stack
     writeFileSync(join(fake, "root", "money.tsv"), fwd);
     let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
@@ -488,12 +562,95 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
   });
 
   test("50-verify: CHECKDB output or error fails the check", () => {
-    const full = Array.from({ length: 14 }, (_, i) => `T${i}|${i}|-|-`).join("\n") + "\n";
+    const full = moneyRows((i) => `T${i}|${i}|-|-`);
     writeFileSync(join(fake, "root", "money.tsv"), full);
     writeFileSync(join(fake, "root", "checkdb"), "Msg 8928, Level 16: Object ID 5 ... could not be processed.\n");
     const r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
     assert.notEqual(r.code, 0);
     assert.match(r.out, /db\.checkdb\s+FAIL/);
+  });
+
+  // round 1, S1-1: on start the backend's restart recovery writes (AuditLogs
+  // TIMEOUT_AUTO_EXTENDED, active transactions' deadlines) — expected while the stack runs.
+  test("50-verify S1-1: with the stack running the money snapshot is only written; the --db-only pair fails on the same difference", () => {
+    const before = moneyRows((i) => `T${i}|${i}|2026-12-15T16:00:00|-`);
+    const started = before.replace("T0|0|2026-12-15T16:00:00|-", "T0|1|2026-12-15T16:30:00|-");
+    writeFileSync(join(fake, "root", "money.tsv"), before);
+    let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    writeFileSync(join(fake, "user", "money.tsv"), before);
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /db\.money\.equal\s+PASS/);
+
+    // runbook "Gerçek taşıma" step 7: the whole stack up, then measured
+    writeFileSync(join(fake, "user", "money.tsv"), started);
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--run-id", "r1"]);
+    assert.match(r.out, /db\.money\.snapshot\s+PASS\s+19 tables → \S*money-after-stack-\d{6}\.tsv \(snapshot only: stack running, equality is the --db-only pair\)/);
+    assert.doesNotMatch(r.out, /db\.money\.equal/);
+    assert.match(r.out, /INFO \(not a check\) stack-running snapshot vs money-before\.tsv:\n    < T0\|0\|2026-12-15T16:00:00\|-\n    > T0\|1\|2026-12-15T16:30:00\|-/);
+    const result = readFileSync(join(state, "r1", "verify", "result-after-user.txt"), "utf8");
+    assert.doesNotMatch(result, /^db\.\S+\s+(FAIL|UNMEASURED)/m, result);
+    // the --db-only files are untouched; the stack snapshot has its own name
+    assert.equal(readFileSync(join(state, "r1", "verify", "money-after.tsv"), "utf8"), before);
+    assert.ok(readdirSync(join(state, "r1", "verify")).some((n) => /^money-after-stack-\d{6}\.tsv$/.test(n)));
+
+    // bozma: the same difference in the --db-only pair (nothing should write) fails
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /db\.money\.equal\s+FAIL\s+differs: .*T0\|1\|/);
+  });
+
+  test("50-verify S4-8: the Tailscale address passes only with no connection (000); any HTTP code fails", () => {
+    writeFileSync(join(fake, "root", "money.tsv"), moneyRows((i) => `T${i}|${i}|-|-`));
+    for (const [code, want] of [["000", "PASS"], ["401", "FAIL"], ["403", "FAIL"], ["503", "FAIL"], ["200", "FAIL"], ["302", "FAIL"]]) {
+      writeFileSync(join(fake, "root", "ts_code"), code);
+      const r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--network", "--tailscale-ip", "100.64.0.1", "--run-id", "r1"]);
+      assert.match(r.out, new RegExp(`net\\.tailscale-panel\\s+${want}\\s`), `${code}: ${r.out}`);
+      assert.match(r.out, /net\.outside-name\s+PASS/);
+      const result = readFileSync(join(state, "r1", "verify", "result-before-root-db-net.txt"), "utf8");
+      assert.doesNotMatch(result, /100\.64\.0\.1/, "the address is not written into the result");
+    }
+  });
+
+  test("15-images S4-2: stops when a container runs another image than its tag points to now", () => {
+    let r = run("15-images.sh", ["--user", "skinora", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /images \(3; every container's running image id equals its tag's id\)/);
+    assert.match(r.out, /PREVIEW \(not run\): docker save \(root\) \| docker load \(skinora\): 3 images/);
+    writeFileSync(join(fake, "root", "cimage_c2"), "sha256:old\n");
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r2", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: container c2 runs image sha256:old, but the tag img-c2 now points to sha256:aa/);
+    assert.doesNotMatch(calls(), /^docker (save|load)/m);
+  });
+
+  test("70-prova teardown S4-3: deletes only a rehearsal run's archive", () => {
+    const er = join(state, "r1", "export-root");
+    mkdirSync(er, { recursive: true });
+    writeFileSync(join(er, "skinora-db-data.tar"), "pre-migration copy");
+    // the real migration's export (live_copy=0): stops before anything, also with --apply
+    writeFileSync(join(er, "export.done"), "from=root\nlive_copy=0\ntime=2026-12-16T10:00:00Z\n");
+    let r = run("70-prova.sh", ["teardown", "--run-id", "r1", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: \S*export-root is not a rehearsal export \(export\.done has no live_copy=1\)/);
+    assert.ok(existsSync(join(er, "skinora-db-data.tar")));
+    assert.doesNotMatch(calls(), /^(userdel|loginctl|systemctl stop)/m);
+    // no finished export and no prova-setup.txt: stops too
+    rmSync(join(er, "export.done"));
+    r = run("70-prova.sh", ["teardown", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /has no export\.done and this run has no prova-setup\.txt/);
+    // a rehearsal: setup ran in this run-id, or its export says live_copy=1
+    writeFileSync(join(state, "r1", "prova-setup.txt"), "commit=x\n");
+    r = run("70-prova.sh", ["teardown", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    rmSync(join(state, "r1", "prova-setup.txt"));
+    writeFileSync(join(er, "export.done"), "from=root\nlive_copy=1\ntime=2026-12-16T10:00:00Z\n");
+    r = run("70-prova.sh", ["teardown", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /export-root of run r1 is a rehearsal's/);
+    assert.match(r.out, /PREVIEW \(not run\): remove the rehearsal/);
   });
 
   test("60-root-docker: off refuses while a root container runs; preview changes nothing", () => {
@@ -631,6 +788,12 @@ describe("40-ownership.sh — stops before changing an owner (Linux modes and ui
     assert.notEqual(r.code, 0);
     assert.match(r.out, /container 10001:10001 = host 241072:241072/);
     assert.match(r.out, /owned by neither 10001:10001 nor 241072:241072 \(wrong uid\?\)/);
+  });
+
+  test("S4-6: the preview lists the entries that are not root:root (recorded; a rollback gives them back)", () => {
+    const r = run("40-ownership.sh", args());
+    assert.match(r.out, /entries NOT owned by root:root \(backup dir: not 10001:10001\) — recorded, a rollback gives them back: \d+/);
+    assert.match(r.out, /^\s+\d+:\d+ \S*\/deploy\/\.env\.trial$/m);
   });
 
   test("bozma: a secret file that is not 444 stops", () => {
