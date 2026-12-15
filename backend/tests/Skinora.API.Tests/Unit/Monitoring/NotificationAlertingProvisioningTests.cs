@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Monitoring;
 using Skinora.API.Services.HotWallet;
+using Skinora.Notifications.Application.EventHandlers;
 using Skinora.Transactions.Application.Reconciliation;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Notifications;
@@ -923,6 +924,70 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.True(start >= 0, $"templates.yml has no template {name}");
         var next = templates.IndexOf("{{ define \"", start + 1, StringComparison.Ordinal);
         return next < 0 ? templates[start..] : templates[start..next];
+    }
+
+    // ---- T172n — the backend's outage notice is silenced only where Grafana covers it ----
+
+    [Fact]
+    public void SilencedOutageComponents_AreExactlyTheProbedNetworks()
+    {
+        // A component's Telegram / e-mail copy is dropped only when the probe
+        // publishes its outage state to skinora_backend_blockchain_service_degraded
+        // (PlatformHealthMetrics.Publish: every component with a network). A new
+        // network fails here until it is placed in the set; STEAM stays out.
+        var silenced = PlatformOutageAdminNotificationConsumer.ComponentsAlertedByGrafana;
+        foreach (var component in PlatformComponents.All)
+        {
+            Assert.Equal(PlatformComponents.TryGetNetwork(component, out _), silenced.Contains(component));
+        }
+        Assert.Subset(PlatformComponents.All.ToHashSet(), silenced.ToHashSet());
+        Assert.DoesNotContain(PlatformComponents.Steam, silenced);
+    }
+
+    [Fact]
+    public void SilencedOutageComponents_AreCoveredByTheMoneyAlarm_OnTelegramAndEmail_WithNoDelay()
+    {
+        // The rule fires on the very state the backend notice reported (the
+        // debounced outage, set in the same probe run), at once (for: 0s), and
+        // resolves when the probe sees the service healthy again — the
+        // RECOVERED notice's counterpart is Grafana's "ÇÖZÜLDÜ".
+        var block = RuleBlock("blockchain-service-degraded");
+        Assert.Contains($"expr: max by (network) ({PlatformHealthMetrics.BlockchainServiceDegraded.Name}) or vector(0)", block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Contains("\n        for: 0s\n", block);
+        Assert.Equal(new[] { "money-alarm" }, Route(RuleLabels("blockchain-service-degraded")));
+
+        // The channels the backend drops are exactly the money alarm's (Telegram + e-mail).
+        Assert.Equal(
+            new HashSet<NotificationChannel> { NotificationChannel.TELEGRAM, NotificationChannel.EMAIL },
+            PlatformOutageAdminNotificationConsumer.ChannelsCoveredByGrafana.ToHashSet());
+        MoneyContactPoint_HasTelegramAndEmail();
+
+        foreach (var component in PlatformOutageAdminNotificationConsumer.ComponentsAlertedByGrafana)
+        {
+            Assert.True(PlatformComponents.TryGetNetwork(component, out var network));
+            PlatformHealthMetrics.Publish(component, healthy: false, inOutage: true);
+            Assert.Equal(1, PlatformHealthMetrics.BlockchainServiceDegraded.WithLabels(network.ToString()).Value);
+            PlatformHealthMetrics.Publish(component, healthy: true, inOutage: false);
+            Assert.Equal(0, PlatformHealthMetrics.BlockchainServiceDegraded.WithLabels(network.ToString()).Value);
+        }
+    }
+
+    [Fact]
+    public void Steam_HasNoRuleOnItsProbeState_SoItsOutageNoticeKeepsEveryChannel()
+    {
+        // STEAM's probe DEGRADED (Steam Web API / Community unreachable, or the
+        // service down) has no Grafana counterpart: steam-sidecar-down sees only
+        // an unreachable service. If a rule on the probe's per-component series is
+        // added, this fails and STEAM's silencing has to be decided (T172n).
+        // A rule's query part: from `data:` to its `for:` (annotations, which may
+        // name the series for the operator, come after).
+        var queries = Regex.Matches(Read("rules.yml"), @"\n {8}data:\n(.*?)\n {8}for: ", RegexOptions.Singleline)
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+        Assert.Equal(MoneyRules.Length + NonMoneyRules.Length, queries.Count);
+        Assert.DoesNotContain(queries, q => q.Contains(PlatformHealthMetrics.ComponentUp.Name, StringComparison.Ordinal));
+        Assert.DoesNotContain(PlatformComponents.Steam, PlatformOutageAdminNotificationConsumer.ComponentsAlertedByGrafana);
     }
 
     private static string RuleBlock(string uid)

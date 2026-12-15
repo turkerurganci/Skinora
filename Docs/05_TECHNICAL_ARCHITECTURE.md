@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.48** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-13 — T172k: §3.3 TRON zincir bakiyesi okuması — aktive olmamış adreste token kontrattan okunur, hata sıfır sayılmaz. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.49** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-15 — T172n: §7.4 üreticinin kapattığı kanal; ağ kesintisinin `ADMIN_PLATFORM_OUTAGE` bildirimi Telegram/e-postaya gitmez. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -887,6 +887,7 @@ State geçişi → Outbox (DB) → Hangfire Dispatcher → Notification Consumer
 - Platform içi bildirim her zaman aktif (kapatılamaz)
 - Email ve Telegram/Discord ayrı ayrı açılıp kapatılabilir
 - Bildirim tipi bazlı granüler kontrol MVP'de yok, ileride eklenebilir
+- **Üreticinin kapattığı kanal (T172n):** bir bildirim, aynı olayı o kanala başka bir yol zaten taşıyorsa belirli dış kanalları kapatabilir (`NotificationRequest.SuppressedChannels`): o kanala teslim satırı açılmaz, tercih değişmez; platform içi kayıt ve SignalR anlık bildirimi her zaman yazılır. Tek kullanım: `ADMIN_PLATFORM_OUTAGE` ağ bileşenlerinde (`BLOCKCHAIN_TRON`, `BLOCKCHAIN_ETHEREUM`) Telegram ve e-postaya gitmez — aynı DEGRADED / RECOVERED geçişini Grafana para alarmı `blockchain-service-degraded` operatöre gönderir (§9.3; sahip kararı 2026-12-14). `STEAM` bütün kanallara gider: Grafana'da probun Steam durumunu okuyan kural yok
 
 ### 7.5 Retry Stratejisi
 
@@ -899,7 +900,7 @@ State geçişi → Outbox (DB) → Hangfire Dispatcher → Notification Consumer
 
 ### 7.6 Teslim Satırının Yaşam Döngüsü (T172e)
 
-Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationDeliveryJob`) kullanıcı bildirimleri ve admin e-postaları (`ADMIN_PLATFORM_OUTAGE`, `ADMIN_PAYMENT_FAILURE` vb.) için aynı yoldan gider:
+Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationDeliveryJob`) kullanıcı bildirimleri ve admin e-postaları (`ADMIN_PLATFORM_OUTAGE` — T172n'den beri yalnız Steam bileşeninde, §7.4 —, `ADMIN_PAYMENT_FAILURE` vb.) için aynı yoldan gider:
 
 1. **Satır:** `NotificationDispatcher` satırı `PENDING`, `AttemptCount = 0` olarak üreticinin iş birimine ekler; kaydetmez, işi de kuyruğa koymaz. Outbox dispatcher'ın tek `SaveChanges`'ı satırı ve outbox durumunu birlikte yazar.
 2. **Kuyruk commit'ten sonra:** `NotificationDeliveryEnqueueInterceptor` (EF `SaveChanges` + işlem kesicisi) eklenen `PENDING` satırların kimliğini kaydetme anında yakalar; işi yalnız yazı **commit edildikten sonra** kuyruğa koyar (açık işlem yoksa `SavedChanges`, varsa `TransactionCommitted`). Kayıt başarısızsa, iptal edilirse ya da işlem geri alınırsa hiçbir şey kuyruğa girmez, hiçbir şey gönderilmez. T172e öncesi iş commit'ten önce kuyruğa giriyordu; önce çalışan iş satırı bulamayıp düşüyor, satır sonsuza dek `PENDING` kalıyordu.

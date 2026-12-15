@@ -196,6 +196,48 @@ public class NotificationDispatcherTests : IntegrationTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task DispatchAsync_SuppressedChannels_GetNoDeliveryRow_InAppAndRealtimeStay()
+    {
+        // T172n — the caller drops Telegram and e-mail (a Grafana alarm already
+        // carries the event there). Every channel is connected, enabled and
+        // available; only the unsuppressed one gets a delivery row and a job.
+        await SetPreferenceAsync(NotificationChannel.EMAIL, enabled: true, externalId: "admin@example.com");
+        await SetPreferenceAsync(NotificationChannel.TELEGRAM, enabled: true, externalId: "9876");
+        await SetPreferenceAsync(NotificationChannel.DISCORD, enabled: true, externalId: "112233");
+
+        var (dispatcher, scheduler, realtimePublisher) = CreateSut();
+        await dispatcher.DispatchAsync(
+            new NotificationRequest
+            {
+                UserId = _user.Id,
+                Type = NotificationType.ADMIN_PLATFORM_OUTAGE,
+                Parameters = new Dictionary<string, string>
+                {
+                    ["Component"] = "BLOCKCHAIN_TRON",
+                    ["Status"] = "DEGRADED",
+                },
+                SuppressedChannels = [NotificationChannel.TELEGRAM, NotificationChannel.EMAIL],
+            },
+            CancellationToken.None);
+
+        await _dispatchContext.SaveChangesAsync();
+
+        await using var verify = CreateContext();
+        var delivery = Assert.Single(await verify.Set<NotificationDelivery>().ToListAsync());
+        Assert.Equal(NotificationChannel.DISCORD, delivery.Channel);
+        Assert.Single(scheduler.EnqueuedCalls);
+
+        // The in-app row and the realtime push are written as for any notification.
+        var notification = await verify.Set<Notification>().SingleAsync(n => n.UserId == _user.Id);
+        Assert.Equal(NotificationType.ADMIN_PLATFORM_OUTAGE, notification.Type);
+        Assert.Contains(realtimePublisher.Calls, c => c.Method == "NewNotification");
+        Assert.Contains(realtimePublisher.Calls, c => c.Method == "UnreadCountChanged");
+        // The preferences are not touched — the next notification uses them.
+        Assert.Equal(3, await verify.Set<UserNotificationPreference>().CountAsync(p => p.IsEnabled));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task DispatchAsync_UnavailableChannels_GetNoDeliveryRow_AndNoJob()
     {
         // T165 — Discord switched off (production) and Telegram selected but

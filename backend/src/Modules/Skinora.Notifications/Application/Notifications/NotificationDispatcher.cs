@@ -145,6 +145,23 @@ public sealed class NotificationDispatcher : INotificationDispatcher
                 skipped);
         }
 
+        // T172n — channels the caller excluded for this notification (another
+        // path already delivers the same event there). No delivery row, so no
+        // send and no retry; the in-app row above is written regardless.
+        if (request.SuppressedChannels.Count > 0)
+        {
+            var suppressed = enabledPreferences.RemoveAll(p => request.SuppressedChannels.Contains(p.Channel));
+            if (suppressed > 0)
+            {
+                _logger.LogInformation(
+                    "Notification {Type} for {UserId}: {Suppressed} enabled channel(s) suppressed by the caller ({Channels}).",
+                    request.Type,
+                    request.UserId,
+                    suppressed,
+                    string.Join(",", request.SuppressedChannels));
+            }
+        }
+
         foreach (var preference in enabledPreferences)
         {
             var delivery = new NotificationDelivery

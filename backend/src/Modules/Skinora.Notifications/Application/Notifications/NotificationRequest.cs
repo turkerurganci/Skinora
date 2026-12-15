@@ -39,4 +39,15 @@ public sealed class NotificationRequest
     /// </summary>
     public IReadOnlyDictionary<string, string> Parameters { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// T172n — external channels this notification must NOT be delivered on,
+    /// even when the recipient has them connected and enabled. The in-app row
+    /// and the realtime push are not affected (the platform channel is always
+    /// on, 05 §7.4). Used where another path already carries the same event to
+    /// that channel — e.g. a Grafana money alarm for a network outage — so the
+    /// operator is not told twice. Empty (the default) = every enabled channel.
+    /// </summary>
+    public IReadOnlyCollection<NotificationChannel> SuppressedChannels { get; init; } =
+        Array.Empty<NotificationChannel>();
 }
