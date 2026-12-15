@@ -118,6 +118,14 @@ Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa
 | CHECKDB çıktı verdi | `50-verify` FAIL | ✓ |
 | Root'ta konteyner çalışırken root Docker'ı kapatma | `60` durur | ✓ |
 | AppArmor profili kurulu yola bağlanmıyor / Ubuntu 22.04 | `00` durur | ✓ |
+| AppArmor profili var ama yüklü değil (yüklü listede yok, grep çıkış 1) | `00` durur | ✓ |
+| Yüklü profil listesi okunamıyor (dosya yok / izin yok, grep çıkış 2) | `00` önizlemede uyarır ("not measured"), `--apply`'da hiçbir şey yapmadan durur | ✓ (izin yok durumu yalnız Linux, root olmayan kullanıcı) |
+
+### CI düzeltmesi (CI run `49616457085`, iş 3c)
+
+- **Kök neden:** GitHub runner'ında `/sys/kernel/security/apparmor/profiles` var ve `[ -r ]` doğru dönüyor, ama root olmayan kullanıcıya `grep` "Permission denied" (çıkış 2) veriyor. Betik çıkış 2'yi "yüklü değil" (çıkış 1) sayıp durdu → iki önizleme testi (named/path) kırmızı. Testler gerçek yolu okuyordu; yerel Linux konteynerinde dosya olmadığı için görülmedi.
+- **Değişiklik:** `00-host-prepare.sh` grep çıkışını ayırır — 0 yüklü, 1 durur, 2+ (okunamıyor) önizlemede uyarı, `--apply`'da durur (fail-closed; `--apply` zaten root ister, root dosyayı okuyabilir). Yol `ROOTLESS_APPARMOR_PROFILES` ile verilebilir (varsayılan gerçek yol, diğer `ROOTLESS_*` sahte yollarıyla aynı düzen). Testler her zaman sahte yüklü liste verir; "yüklü değil" ve "okunamıyor" (dosya yok + izin yok) için 3 test eklendi.
+- **Test:** `node --test "scripts/**/*.test.mjs"` Windows (node 24.12, Git Bash) 361 test → 360 geçti, 1 atlandı (izin yok testi), 0 kaldı; Linux (`node:24-bookworm`, `node` kullanıcısı) 287/287 (Docker isteyen 5 takım konteynerde atlanır); `rootless.test.mjs` tek başına Windows 57/57 + 1 atlandı, Linux 60/60. `bash -n` 9/9, shellcheck 0 bulgu.
 
 İlk Linux koşusunda sahte docker'ın açma komutu `-p` olmadan açıyordu ve betiğin `umask 077`'si modları değiştirdi → karşılaştırma **yakaladı** (gerçek betik `-xpf` kullanıyor; sahte düzeltildi). Yani mod farkı da manifestte görünüyor.
 

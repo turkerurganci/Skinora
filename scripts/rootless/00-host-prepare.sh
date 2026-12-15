@@ -97,15 +97,23 @@ if [ "$userns" = 1 ]; then
     PROFILE_NAME="$RK"
   fi
   log "AppArmor: $RK → profile '$PROFILE_NAME' in $PROFILE_FILE"
-  if [ -r /sys/kernel/security/apparmor/profiles ]; then
-    if grep -q "^$PROFILE_NAME " /sys/kernel/security/apparmor/profiles; then
-      log "AppArmor: profile '$PROFILE_NAME' loaded: $(grep "^$PROFILE_NAME " /sys/kernel/security/apparmor/profiles)"
-    else
-      die "AppArmor profile '$PROFILE_NAME' exists but is not loaded"
-    fi
-  else
-    warn "cannot read /sys/kernel/security/apparmor/profiles (not root?) — loaded state not measured"
-  fi
+  # Loaded state. grep exit 1 = not loaded (stop); exit 2 = the file cannot be
+  # read (missing, or "Permission denied" when not root even though -r may say
+  # readable). Unreadable is not "not loaded": preview warns (not measured),
+  # --apply stops (fail-closed — a root run must be able to read it).
+  AA_LOADED="${ROOTLESS_APPARMOR_PROFILES:-/sys/kernel/security/apparmor/profiles}"
+  loaded_rc=0
+  loaded_line="$(grep -m 1 "^$PROFILE_NAME " "$AA_LOADED" 2>/dev/null)" || loaded_rc=$?
+  case "$loaded_rc" in
+    0) log "AppArmor: profile '$PROFILE_NAME' loaded: $loaded_line" ;;
+    1) die "AppArmor profile '$PROFILE_NAME' exists but is not loaded (not in $AA_LOADED)" ;;
+    *)
+      if [ "$APPLY" = 1 ]; then
+        die "cannot read $AA_LOADED (grep exit $loaded_rc) — loaded state of AppArmor profile '$PROFILE_NAME' not measured; --apply stops (fail-closed)"
+      fi
+      warn "cannot read $AA_LOADED (grep exit $loaded_rc; not root?) — loaded state of AppArmor profile '$PROFILE_NAME' not measured; --apply will stop here unless it can be read"
+      ;;
+  esac
 fi
 SETUPTOOL="$(command -v dockerd-rootless-setuptool.sh || true)"
 [ -n "$SETUPTOOL" ] || die "dockerd-rootless-setuptool.sh not found (docker-ce-rootless-extras)"

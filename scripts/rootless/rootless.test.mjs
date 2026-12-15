@@ -7,7 +7,8 @@
 //   * the stops of the "bozma" table: wrong uid, missing / unexpected volume,
 //     running stack, corrupted archive, content that differs after import,
 //     a live (rehearsal) copy offered for the real user, a target that already
-//     ran, money tables that differ, CHECKDB output, missing AppArmor profile,
+//     ran, money tables that differ, CHECKDB output, missing / not loaded AppArmor
+//     profile, unreadable loaded-profile list (preview warns, --apply stops),
 //   * the volume list stays equal to docker-compose.yml,
 //   * no host-side read of a secret file.
 // Needs bash + GNU tar (CI: ubuntu; locally Git Bash). Ownership cases need
@@ -518,7 +519,23 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
     rmSync(join(fake, "users", "skinora"));
   });
   afterEach(() => rmSync(work, { recursive: true, force: true }));
-  const extra = () => ({ ROOTLESS_OS_RELEASE: posix(join(fake, "os-release")), ROOTLESS_APPARMOR_DIR: posix(join(fake, "apparmor")) });
+  // ROOTLESS_APPARMOR_PROFILES: the kernel's loaded-profile list (/sys/kernel/security/apparmor/profiles).
+  // Always a fake file — the CI runner has the real one, unreadable by a non-root user.
+  const extra = (more = {}) => ({
+    ROOTLESS_OS_RELEASE: posix(join(fake, "os-release")),
+    ROOTLESS_APPARMOR_DIR: posix(join(fake, "apparmor")),
+    ROOTLESS_APPARMOR_PROFILES: posix(join(fake, "apparmor-loaded")),
+    ...more,
+  });
+  // the path the script will find, measured the same way (command -v)
+  const rootlesskitPath = () => {
+    const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
+    assert.match(rk, /rootlesskit$/);
+    return rk;
+  };
+  const writeProfile = (head) =>
+    writeFileSync(join(fake, "apparmor", "rootlesskit"), `abi <abi/4.0>,\ninclude <tunables/global>\n\n${head} flags=(unconfined) {\n  userns,\n}\n`);
+  const noChange = () => assert.doesNotMatch(calls(), /^(useradd|usermod|loginctl|apt-get|setuptool|systemctl)/m);
 
   test("stops when no AppArmor profile attaches to the installed rootlesskit", () => {
     writeFileSync(join(fake, "apparmor", "rootlesskit"), "profile rootlesskit /usr/bin/rootlesskit flags=(unconfined) {\n  userns,\n}\n");
@@ -538,23 +555,56 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
   // (the Docker docs' form for rootlesskit on Ubuntu 24.04).
   for (const form of ["named", "path"]) {
     test(`preview (${form} AppArmor profile): every step is listed with its rollback, nothing is changed`, () => {
-      // the path the script will find, measured the same way (command -v)
-      const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
-      assert.match(rk, /rootlesskit$/);
-      const head = form === "named" ? `profile rootlesskit ${rk}` : `"${rk}"`;
-      writeFileSync(join(fake, "apparmor", "rootlesskit"), `abi <abi/4.0>,\ninclude <tunables/global>\n\n${head} flags=(unconfined) {\n  userns,\n}\n`);
+      const rk = rootlesskitPath();
+      writeProfile(form === "named" ? `profile rootlesskit ${rk}` : `"${rk}"`);
+      // loaded under its name: the given name, or the path when the path is the name
+      writeFileSync(join(fake, "apparmor-loaded"), `docker-default (enforce)\n${form === "named" ? "rootlesskit" : rk} (unconfined)\n`);
       writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\n");
       writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\n");
       const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
       assert.equal(r.code, 0, r.out);
       assert.match(r.out, form === "named" ? /profile 'rootlesskit'/ : /profile '[^']*rootlesskit'/);
+      assert.match(r.out, /AppArmor: profile '[^']*rootlesskit' loaded: \S*rootlesskit \(unconfined\)/);
       for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /enable-linger skinora/,
         /docker.service drop-in \(slirp4netns, builtin ports, host loopback off\)/, /dockerd-rootless-setuptool.sh install/]) {
         assert.match(r.out, step);
       }
       assert.equal((r.out.match(/PREVIEW \(not run\)/g) || []).length, (r.out.match(/rollback:/g) || []).length);
-      assert.doesNotMatch(calls(), /^(useradd|usermod|loginctl|apt-get|setuptool|systemctl)/m);
+      noChange();
     });
+  }
+
+  test("bozma: the profile exists but is not loaded — stops", () => {
+    writeProfile(`profile rootlesskit ${rootlesskitPath()}`);
+    writeFileSync(join(fake, "apparmor-loaded"), "docker-default (enforce)\nrootlesskit-old (unconfined)\n");
+    const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: AppArmor profile 'rootlesskit' exists but is not loaded/);
+    noChange();
+  });
+
+  // Unreadable is not "not loaded" (grep exit 2, not 1): preview says "not measured",
+  // --apply stops. "permission denied" is the CI runner's case (non-root); it needs
+  // Linux file modes and a non-root user.
+  const canDenyRead = !IS_WIN && process.getuid?.() !== 0;
+  for (const why of ["missing", "permission denied"]) {
+    test(`bozma: the loaded-profile list cannot be read (${why}) — preview warns, --apply stops`,
+      { skip: why !== "missing" && !canDenyRead && "needs Linux file modes and a non-root user" }, () => {
+        writeProfile(`profile rootlesskit ${rootlesskitPath()}`);
+        if (why !== "missing") {
+          writeFileSync(join(fake, "apparmor-loaded"), "rootlesskit (unconfined)\n");
+          chmodSync(join(fake, "apparmor-loaded"), 0o000);
+        }
+        let r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
+        assert.equal(r.code, 0, r.out);
+        assert.match(r.out, /WARN: cannot read \S*apparmor-loaded \(grep exit 2; not root\?\) — loaded state of AppArmor profile 'rootlesskit' not measured/);
+        assert.match(r.out, /PREVIEW \(not run\): create user skinora/);
+        r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r2", "--apply"], extra({ ROOTLESS_TEST_EUID: "0" }));
+        assert.notEqual(r.code, 0);
+        assert.match(r.out, /STOP: cannot read \S*apparmor-loaded \(grep exit 2\) — .* --apply stops \(fail-closed\)/);
+        assert.doesNotMatch(r.out, /DO: /);
+        noChange();
+      });
   }
 });
 
