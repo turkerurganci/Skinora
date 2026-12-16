@@ -10,7 +10,8 @@
 #      needrestart only lists, restarts nothing — a restarted root dockerd would
 #      restart the live stack)
 #   2. the user: no password (locked), no sudo, no SSH key, shell nologin,
-#      not in the docker group (an existing user: the same is checked, or it stops)
+#      not in the docker group (an existing user: the same is checked, or it stops),
+#      with an EXPLICIT uid/gid (T172p — below; never useradd's next free uid)
 #   3. one subordinate uid/gid range of 65536 ids that overlaps no other range
 #   4. (rehearsal user only) systemd MemoryMax on user-<uid>.slice — protects the live stack
 #   5. loginctl enable-linger (the user's systemd starts at boot without a login)
@@ -22,6 +23,27 @@
 #      driver, host loopback disabled
 #   8. dockerd-rootless-setuptool.sh install → the user's docker.service
 #   Criterion: `docker info` security options contain name=rootless.
+#
+# uid/gid of the user (T172p). A root Docker container's process runs with its
+# container uid AS the host uid; useradd's next free uid (2026-12-16: 1001) was
+# the uid of the live frontend (`nextjs`), and a uid-wide kill hit it. The ids
+# in use are measured (lib.sh id_set_measure): every process' uids and gids
+# (root Docker containers' included), every root Docker container's
+# Config.User — stopped ones too; a name is resolved from a running container
+# of the same image, otherwise --apply stops —, every passwd and group entry,
+# every subordinate range. Rule: the smallest id >= 42000 used by none of them,
+# the same value as uid and gid (groupadd --gid, useradd --uid --gid).
+# Why 42000: inside the regular-user range of Ubuntu (login.defs UID_MIN 1000 ..
+# UID_MAX 60000; above it systemd's reserved ranges and nobody 65534), and away
+# from where container images put their users — 0..1099 (useradd's own band,
+# node/nextjs 1000/1001, alpine/nginx 100/101, grafana 472, redis 999),
+# 10000..10099 (mssql/loki 10001), 50000 (airflow), 65532/65534 (distroless,
+# nobody) — so that an image pulled later is unlikely to bring this uid.
+# Measured, never assumed: the preview writes the chosen value and the measured
+# set; --apply measures again right before useradd. An EXISTING user whose
+# uid or gid is in the set (its own slice, passwd entry and group left out)
+# stops the script before any change, with the way out. Measurement that
+# fails (Docker unreadable, ps/getent failing): preview warns, --apply stops.
 # =============================================================================
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -153,6 +175,37 @@ if getent passwd "$USER_NAME" >/dev/null; then
   fi
 else
   log "user $USER_NAME does not exist (created by step 2)"
+  ! getent group "$USER_NAME" >/dev/null \
+    || die "group $USER_NAME exists without the user $USER_NAME (left over?) — check and remove it (groupdel $USER_NAME), then run again"
+fi
+
+# ---- uid/gid: measured against every id in use on the host (header, T172p) ----------
+IDSET="$RUN_DIR/ids-in-use-$USER_NAME.txt"
+IDRANGES="$RUN_DIR/subid-ranges-$USER_NAME.txt"
+# measure_ids — measures; a gap stops --apply, preview only warns.
+measure_ids() {
+  if [ "$USER_EXISTS" = 1 ]; then id_set_measure "$IDSET" "$IDRANGES" "$U_NAME" "$U_UID"
+  else id_set_measure "$IDSET" "$IDRANGES" "" ""; fi
+  id_set_summary "$IDSET" "$IDRANGES" | while IFS= read -r l; do log "$l"; done
+  if [ -n "$IDSET_GAPS" ]; then
+    [ "$APPLY" = 1 ] && die "ids in use not measured: $IDSET_GAPS — --apply stops (fail-closed; no user is created or kept with an unmeasured uid)"
+    warn "ids in use not measured: $IDSET_GAPS — the value below is not final; --apply will stop here unless it can be measured"
+  fi
+  log "measured set: $IDSET, $IDRANGES"
+}
+measure_ids
+if [ "$USER_EXISTS" = 1 ]; then
+  clash="$(id_users "$U_UID" "$IDSET" "$IDRANGES"; [ "$U_GID" = "$U_UID" ] || id_users "$U_GID" "$IDSET" "$IDRANGES")"
+  if [ -n "$clash" ]; then
+    die "uid collision: user $U_NAME exists with uid $U_UID / gid $U_GID, and that id is also used by:
+$(sed -n '1,20p' <<<"$clash" | sed 's/^/    /')
+  Nothing was changed. Way out (DEPLOY_RUNBOOK §K.11 'uid çakışması'): if $U_NAME carries nothing yet (rehearsal user, or before the move), stop ITS units (systemctl stop user@$U_UID.service user-$U_UID.slice — never a uid-wide kill), loginctl disable-linger $U_NAME, userdel -r $U_NAME, then run this script again (it picks a free uid). If it already carries the stack, a new uid is a separately approved change (usermod --uid/--gid + chown), not done here."
+  fi
+  log "OK uid $U_UID / gid $U_GID of $U_NAME are used by nothing else (outside its own slice, passwd and group entry)"
+else
+  NEW_ID="$(id_choose "$IDSET" "$IDRANGES")"
+  [ -n "$NEW_ID" ] || die "no free id in $NEW_ID_BASE..$NEW_ID_MAX"
+  log "uid/gid for the new user $USER_NAME: $NEW_ID (rule: the smallest id >= $NEW_ID_BASE that no process, root Docker container, passwd/group entry or subordinate range uses; uid = gid)"
 fi
 
 # ---- steps ---------------------------------------------------------------------------
@@ -169,13 +222,21 @@ if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
 fi
 
 step_user() {
-  useradd --create-home --shell /usr/sbin/nologin --user-group "$USER_NAME"
-  record "user $USER_NAME"
+  local clash
+  # measured again right before: a container may have started since
+  measure_ids
+  clash="$(id_users "$NEW_ID" "$IDSET" "$IDRANGES")"
+  [ -z "$clash" ] || die "uid $NEW_ID is in use now (since the first measurement): $clash — nothing created; run again"
+  groupadd --gid "$NEW_ID" "$USER_NAME"
+  record "group $USER_NAME $NEW_ID"
+  useradd --create-home --shell /usr/sbin/nologin --uid "$NEW_ID" --gid "$NEW_ID" "$USER_NAME"
+  record "user $USER_NAME $NEW_ID"
   load_user "$USER_NAME"
+  [ "$U_UID" = "$NEW_ID" ] && [ "$U_GID" = "$NEW_ID" ] || die "user $USER_NAME has uid $U_UID / gid $U_GID, not $NEW_ID"
 }
 if [ "$USER_EXISTS" = 0 ]; then
-  act "create user $USER_NAME (locked password, nologin, no sudo, no SSH key)" \
-      "userdel -r $USER_NAME (after 'loginctl disable-linger' and stopping user@<uid>.service)" step_user
+  act "create user $USER_NAME with uid/gid $NEW_ID (locked password, nologin, no sudo, no SSH key)" \
+      "userdel -r $USER_NAME (after 'loginctl disable-linger' and stopping user@$NEW_ID.service; removes the group $USER_NAME too — if useradd failed: groupdel $USER_NAME)" step_user
 fi
 
 step_subids() {

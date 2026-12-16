@@ -32,6 +32,11 @@ case "$1" in
     esac ;;
   inspect)
     case "$all" in
+      # 00-host-prepare (T172p): "image|running|pid|Config.User" per container;
+      # $S/cuser_<container> overrides (default: stopped, root), $S/cuser_fail = inspect fails
+      *Config.User*)
+        [ -f "$S/cuser_fail" ] && { echo "Error response from daemon: inspect failed" >&2; exit 1; }
+        cat "$S/cuser_$last" 2>/dev/null || echo "sha256:img-$last|false|0|" ;;
       *StartedAt*) cat "$S/started" 2>/dev/null || echo 0001-01-01T00:00:00Z ;;
       *Mounts*) echo /opt/skinora/backups/trial/db ;;
       # 50-verify stack.containers: "service status exitcode health"; $S/cstate_<container> overrides
