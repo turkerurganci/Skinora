@@ -16,7 +16,7 @@
 
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname, delimiter } from "node:path";
@@ -55,8 +55,20 @@ while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
 shift
 exec "$@"
 `,
+  // passwd = $FAKE_DIR/users/*; group = one per user (its name, its gid) + $FAKE_DIR/group.extra;
+  // without a key: the whole database ($FAKE_DIR/getent_fail = that fails)
   getent: `#!/usr/bin/env bash
-[ -f "$FAKE_DIR/users/$2" ] && { cat "$FAKE_DIR/users/$2"; exit 0; }
+db() {
+  case "$1" in
+    passwd) for f in "$FAKE_DIR"/users/*; do [ -f "$f" ] && cat "$f"; done ;;
+    group) for f in "$FAKE_DIR"/users/*; do [ -f "$f" ] && awk -F: '{ print $1 ":x:" $4 ":" }' "$f"; done
+           cat "$FAKE_DIR/group.extra" 2>/dev/null ;;
+  esac
+  return 0
+}
+if [ $# -eq 1 ]; then [ -f "$FAKE_DIR/getent_fail" ] && exit 1; db "$1"; exit 0; fi
+line="$(db "$1" | awk -F: -v k="$2" '$1 == k')"
+[ -n "$line" ] && { echo "$line"; exit 0; }
 exit 2
 `,
   "dpkg-query": `#!/usr/bin/env bash
@@ -72,10 +84,28 @@ echo 1
   id: `#!/usr/bin/env bash
 echo "$2"
 `,
-  useradd: RECORDER("useradd"),
+  // creates the passwd entry it was asked for (T172p: only with an explicit --uid)
+  useradd: `#!/usr/bin/env bash
+printf 'useradd %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+u=""; g=""
+while [ $# -gt 1 ]; do case "$1" in --uid) u="$2"; shift ;; --gid) g="$2"; shift ;; esac; shift; done
+[ -n "$u" ] && printf '%s:x:%s:%s::/home/%s:/usr/sbin/nologin\\n' "$1" "$u" "\${g:-$u}" "$1" > "$FAKE_DIR/users/$1"
+exit 0
+`,
+  groupadd: RECORDER("groupadd"),
   usermod: RECORDER("usermod"),
-  userdel: RECORDER("userdel"),
+  // like the real one: the user and its subordinate ranges are gone afterwards
+  userdel: `#!/usr/bin/env bash
+printf 'userdel %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+u="\${@: -1}"
+rm -f "$FAKE_DIR/users/$u"
+for f in subuid subgid; do grep -v "^$u:" "$FAKE_DIR/$f" > "$FAKE_DIR/$f.tmp"; mv "$FAKE_DIR/$f.tmp" "$FAKE_DIR/$f"; done
+exit 0
+`,
   loginctl: RECORDER("loginctl"),
+  // T172p: no script may select processes by uid or user name and signal them
+  pkill: RECORDER("pkill"),
+  killall: RECORDER("killall"),
   "apt-get": RECORDER("apt-get"),
   // 50-verify's stack part: no real request to 127.0.0.1:8090 and no real ss/ps from a test.
   curl: `#!/usr/bin/env bash
@@ -98,16 +128,32 @@ printf 'passwd %s\\n' "$*" >> "$FAKE_DIR/calls.log"
 [ -f "$FAKE_DIR/passwd_fail" ] && { echo "passwd: You may not view or modify password information for $2." >&2; exit 1; }
 echo "$2 $(cat "$FAKE_DIR/passwd_state" 2>/dev/null || echo L) 12/16/2026 0 99999 7 -1"
 `,
+  // T172p: the host process list with ids and cgroup (lib.sh host_processes) = $FAKE_DIR/ps_ids.txt
+  // ($FAKE_DIR/hostps_fail = ps fails); one process (-p <pid>) = $FAKE_DIR/ps_pid_<pid>;
+  // anything else = $FAKE_DIR/ps.txt
   ps: `#!/usr/bin/env bash
+case " $* " in
+  *" -p "*) cat "$FAKE_DIR/ps_pid_\${@: -1}" 2>/dev/null || exit 1; exit 0 ;;
+  *cgroup=*) [ -f "$FAKE_DIR/hostps_fail" ] && exit 1; cat "$FAKE_DIR/ps_ids.txt" 2>/dev/null; exit 0 ;;
+esac
 cat "$FAKE_DIR/ps.txt" 2>/dev/null
 exit 0
 `,
-  // one line per unit like the real one; $FAKE_DIR/systemctl_silent = answers nothing
+  // one line per unit like the real one; $FAKE_DIR/systemctl_silent = answers nothing.
+  // stop of user-<uid>.slice ends exactly the processes in it (ps_ids.txt lines of that cgroup);
+  // show -p ActiveState: $FAKE_DIR/unit_state (default inactive)
   systemctl: `#!/usr/bin/env bash
 printf 'systemctl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
 cmd="$1"; shift
 units=(); for a in "$@"; do case "$a" in -*) ;; *) units+=("$a") ;; esac; done
 case "$cmd" in
+  stop)
+    for u in "\${units[@]}"; do
+      case "$u" in user-*.slice) [ -f "$FAKE_DIR/ps_ids.txt" ] && { grep -vF "/user.slice/$u" "$FAKE_DIR/ps_ids.txt" > "$FAKE_DIR/ps_ids.tmp"; mv "$FAKE_DIR/ps_ids.tmp" "$FAKE_DIR/ps_ids.txt"; } ;; esac
+    done
+    # $FAKE_DIR/ps_after_stop: processes that appear meanwhile (after the pre-check)
+    [ -f "$FAKE_DIR/ps_after_stop" ] && cat "$FAKE_DIR/ps_after_stop" >> "$FAKE_DIR/ps_ids.txt" ;;
+  show) cat "$FAKE_DIR/unit_state" 2>/dev/null || echo inactive ;;
   is-active)
     [ -f "$FAKE_DIR/systemctl_silent" ] && exit 4
     if [ -f "$FAKE_DIR/root_active" ]; then for u in "\${units[@]}"; do echo active; done; exit 0; fi
@@ -1174,6 +1220,451 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
         noChange();
       });
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// T172p — uid/gid of a rootless user, the rehearsal's teardown by units, the STOP line.
+// (2026-12-16: useradd gave skinora-prova uid 1001, the uid of the live frontend's `nextjs`
+// in root Docker; the teardown's `pkill -KILL -u 1001` killed the frontend; the STOP line
+// was in neither the log file nor the unit's journal.)
+
+// One host_processes line: pid, ruid euid suid fuid, rgid egid sgid fgid, cgroup.
+const proc = (pid, uid, gid, cgroup) => `${pid} ${uid} ${uid} ${uid} ${uid} ${gid} ${gid} ${gid} ${gid} ${cgroup}\n`;
+const LIVE_FRONTEND = "0::/system.slice/docker-f1e2.scope"; // a root Docker container's cgroup
+const inSlice = (uid) => `0::/user.slice/user-${uid}.slice/user@${uid}.service/app.slice/docker.service`;
+
+// Commands that pick processes by uid or user name and signal them. kill -0 <pid> (is it
+// alive) and a kill by unit (systemctl stop) are not among them.
+const SIGNAL_BY_USER = [
+  /\bpkill\b/, /\bkillall\b/, /\bskill\b/, /\bsnice\b/,
+  /\bkill\b[^\n]*\$\(\s*pgrep\b/, /\bkill\b[^\n]*`\s*pgrep\b/, /\bpgrep\b[^\n]*\|\s*xargs\b[^\n]*\bkill\b/,
+  /\bloginctl\s+(kill-user|terminate-user)\b/,
+  /\bkill\s+(-\S+\s+)*-1\b/, // kill -1: every process the caller may signal (e.g. after runuser)
+  /\bfuser\b[^\n]*\s-k\b/,
+];
+const signalByUser = (src) => src.split("\n").filter((l) => !/^\s*#/.test(l)).filter((l) => SIGNAL_BY_USER.some((r) => r.test(l)));
+
+describe("T172p — no uid-wide signal in scripts/rootless", () => {
+  test("the scan finds every form it looks for (its own check)", () => {
+    const bad = [
+      'pkill -KILL -u "$U_UID" 2>/dev/null || true',
+      'kill -9 $(pgrep -u 1001)',
+      "killall -u skinora-prova",
+      "loginctl terminate-user skinora-prova",
+      "as_user kill -9 -1",
+      "pgrep -u 1001 | xargs kill",
+    ];
+    assert.equal(signalByUser(bad.join("\n")).length, bad.length);
+    const fine = ['kill -0 "$LOG_TEE_PID" 2>/dev/null', 'systemctl stop "user@$U_UID.service" "$SLICE"', 'pgrep -a -u "$U_UID" -x rootlesskit', "# pkill -u in a comment"];
+    assert.deepEqual(signalByUser(fine.join("\n")), []);
+  });
+
+  test("no script selects processes by uid or user name and signals them", () => {
+    for (const f of readdirSync(HERE).filter((n) => n.endsWith(".sh"))) {
+      assert.deepEqual(signalByUser(readFileSync(join(HERE, f), "utf8")), [], f);
+    }
+    assert.deepEqual(signalByUser(FAKE_DOCKER), []);
+  });
+});
+
+describe("00-host-prepare.sh — uid/gid of the user (T172p)", () => {
+  beforeEach(() => {
+    setup();
+    writeFileSync(join(fake, "os-release"), 'ID=ubuntu\nVERSION_ID="24.04"\n');
+    mkdirSync(join(fake, "apparmor"));
+    rmSync(join(fake, "users", "skinora"));
+    const rk = spawnSync("bash", ["-c", "command -v rootlesskit"], { encoding: "utf8", env: env() }).stdout.trim();
+    writeFileSync(join(fake, "apparmor", "rootlesskit"), `profile rootlesskit ${rk} flags=(unconfined) {\n  userns,\n}\n`);
+    writeFileSync(join(fake, "apparmor-loaded"), "rootlesskit (unconfined)\n");
+  });
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+  const extra = (more = {}) => ({
+    ROOTLESS_OS_RELEASE: posix(join(fake, "os-release")),
+    ROOTLESS_APPARMOR_DIR: posix(join(fake, "apparmor")),
+    ROOTLESS_APPARMOR_PROFILES: posix(join(fake, "apparmor-loaded")),
+    ...more,
+  });
+  const prepare = (args = [], more = {}) => run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", ...args], extra(more));
+  const apply = (more = {}) => run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r2", "--apply"], extra({ ROOTLESS_TEST_EUID: "0", ...more }));
+  const noChange = () => assert.doesNotMatch(calls(), /^(useradd|groupadd|usermod|loginctl|apt-get|setuptool|systemctl|pkill|killall)/m);
+  const cuser = (c, v) => writeFileSync(join(fake, "root", `cuser_${c}`), `${v}\n`);
+
+  test("a process with the candidate uid (or gid) → the next free value; the preview writes the value and the measured set", () => {
+    let r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /uid\/gid for the new user skinora: 42000 \(rule: the smallest id >= 42000/);
+    assert.match(r.out, /PREVIEW \(not run\): create user skinora with uid\/gid 42000/);
+    // the live frontend's case, at the candidate: a root Docker container's process with uid 42000, another with gid 42001
+    writeFileSync(join(fake, "ps_ids.txt"), proc(3675709, 42000, 42000, LIVE_FRONTEND) + proc(812, 0, 42001, "0::/system.slice/cron.service"));
+    r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /ids in use \(\d+\): [0-9 ]*\b42000 42001\b/);
+    assert.match(r.out, /by source: processes 16, root Docker Config\.User 2, passwd 1, group 1/);
+    assert.match(r.out, /subordinate range 100000\+65536 \(ubuntu, /);
+    assert.match(r.out, /uid\/gid for the new user skinora: 42002 /);
+    assert.match(r.out, /PREVIEW \(not run\): create user skinora with uid\/gid 42002/);
+    assert.match(readFileSync(join(state, "r1", "ids-in-use-skinora.txt"), "utf8"), /^42000 process 3675709 \(0::\/system\.slice\/docker-f1e2\.scope\)$/m);
+    noChange();
+  });
+
+  test("a root Docker container's Config.User alone holds the candidate (stopped, no process) → not chosen; a name comes from a running container of the same image", () => {
+    writeFileSync(join(fake, "root", "all.txt"), "c1\nc2\nc3\n");
+    cuser("c1", "sha256:old|false|0|42000"); // stopped, numeric
+    cuser("c2", "sha256:front|true|4242|nextjs"); // running, a name
+    writeFileSync(join(fake, "ps_pid_4242"), "  42001  42002\n");
+    cuser("c3", "sha256:front|false|0|nextjs"); // stopped, same image and user → resolved from c2's process
+    const r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /container c1 Config\.User '42000'/);
+    assert.match(r.out, /42001 container c3 Config\.User 'nextjs' \(uid of pid 4242\)/);
+    assert.match(r.out, /42002 container c2 Config\.User 'nextjs' \(gid of pid 4242\)/);
+    assert.match(r.out, /uid\/gid for the new user skinora: 42003 /);
+    assert.doesNotMatch(r.out, /WARN: ids in use not measured/);
+    noChange();
+  });
+
+  test("bozma: a name in Config.User that cannot be resolved → preview warns, --apply stops before any change", () => {
+    cuser("c2", "sha256:other|false|0|app:app"); // stopped; no running container of that image
+    let r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN: ids in use not measured: root Docker container c2: Config\.User 'app:app' holds a name and no running container of its image \(sha256:other\) has that Config\.User — not resolved — the value below is not final/);
+    r = apply();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: ids in use not measured: .*Config\.User 'app:app'.* --apply stops \(fail-closed/);
+    assert.doesNotMatch(r.out, /DO: /);
+    noChange();
+  });
+
+  for (const [what, file, msg] of [
+    ["root Docker unreadable", ["root", "ps_fail"], /root Docker containers \(docker ps -a exit 1\)/],
+    ["a container's inspect fails", ["root", "cuser_fail"], /root Docker container c1 \(inspect exit 1\)/],
+    ["ps fails", ["hostps_fail"], /processes \(ps exit 1\)/],
+    ["getent fails", ["getent_fail"], /getent passwd \(exit 1\)/],
+  ]) {
+    test(`bozma: measurement fails (${what}) → preview warns, --apply stops`, () => {
+      writeFileSync(join(fake, ...file), "");
+      let r = prepare();
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.out, /WARN: ids in use not measured: /);
+      assert.match(r.out, msg);
+      r = apply();
+      assert.notEqual(r.code, 0);
+      assert.match(r.out, /STOP: ids in use not measured: /);
+      assert.match(r.out, msg);
+      assert.doesNotMatch(r.out, /DO: /);
+      noChange();
+    });
+  }
+
+  test("an existing user whose uid is used outside its own slice stops before any change; its own slice does not count", () => {
+    writeFileSync(join(fake, "users", "skinora"), `skinora:x:1001:1001::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1001, 1001, inSlice(1001)) + proc(101, 165537, 165537, inSlice(1001)));
+    let r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /OK uid 1001 \/ gid 1001 of skinora are used by nothing else/);
+    // the live frontend: root Docker, host uid 1001
+    appendFileSync(join(fake, "ps_ids.txt"), proc(3675709, 1001, 1001, LIVE_FRONTEND));
+    for (const rr of [prepare(), apply()]) {
+      assert.notEqual(rr.code, 0);
+      assert.match(rr.out, /STOP: uid collision: user skinora exists with uid 1001 \/ gid 1001, and that id is also used by:\n\s+1001 process 3675709 \(0::\/system\.slice\/docker-f1e2\.scope\)/);
+      assert.match(rr.out, /Nothing was changed\. Way out .*stop ITS units \(systemctl stop user@1001\.service user-1001\.slice — never a uid-wide kill\)/);
+      assert.doesNotMatch(rr.out, /DO: /);
+    }
+    // only a stopped root Docker container's Config.User holds it: stops too
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1001, 1001, inSlice(1001)));
+    cuser("c1", "sha256:front|false|0|1001:1001");
+    r = prepare();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: uid collision: .*\n\s+1001 container c1 Config\.User '1001:1001'/);
+    noChange();
+  });
+
+  test("--apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid)", () => {
+    writeFileSync(join(fake, "ps_ids.txt"), proc(3675709, 42000, 42000, LIVE_FRONTEND));
+    for (const f of ["subuid", "subgid"]) writeFileSync(join(fake, f), "ubuntu:100000:65536\n");
+    const r = apply();
+    // The fakes cut the run at the next step (usermod --add-subuids is only recorded): a known stop.
+    assert.match(r.out, /STOP: skinora has no range in /, r.out);
+    assert.equal((r.out.match(/measured set: /g) || []).length, 2, "measured before the preview of the steps and again right before useradd");
+    const c = calls();
+    assert.match(c, /^groupadd --gid 42001 skinora$/m);
+    assert.match(c, /^useradd --create-home --shell \/usr\/sbin\/nologin --uid 42001 --gid 42001 skinora$/m);
+    assert.doesNotMatch(c, /^useradd (?!.*--uid 42001 --gid 42001)/m);
+  });
+
+  // validation round 1, S4-1 (a): the choice skips every subordinate range, of both files
+  test("bozma: a subordinate uid range and a subordinate gid range cover the candidates → the first id after both", () => {
+    appendFileSync(join(fake, "subuid"), "other:42000:10\n");
+    appendFileSync(join(fake, "subgid"), "other:42010:5\n");
+    const r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /subordinate range 42000\+10 \(other, /);
+    assert.match(r.out, /subordinate range 42010\+5 \(other, /);
+    assert.match(r.out, /uid\/gid for the new user skinora: 42015 /);
+    assert.match(r.out, /PREVIEW \(not run\): create user skinora with uid\/gid 42015/);
+    noChange();
+  });
+
+  // validation round 1, S4-1 (b): a group left over without its user stops in both modes
+  test("bozma: a group with the user's name but no user (left over) → stops before any change (preview and --apply)", () => {
+    writeFileSync(join(fake, "group.extra"), "skinora:x:5000:\n");
+    for (const r of [prepare(), apply()]) {
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, /STOP: group skinora exists without the user skinora \(left over\?\) — check and remove it \(groupdel skinora\), then run again/);
+      assert.doesNotMatch(r.out, /DO: |uid\/gid for the new user/);
+    }
+    noChange();
+  });
+});
+
+describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)", () => {
+  let home, residue, control;
+  beforeEach(() => {
+    setup();
+    // a rehearsal run (setup ran in this run-id); skinora-prova = uid/gid 1002, ranges 231072+65536
+    mkdirSync(join(state, "r1"), { recursive: true });
+    writeFileSync(join(state, "r1", "prova-setup.txt"), "commit=x\n");
+    home = join(work, "prova-home-gone");
+    residue = join(work, "residue");
+    control = join(work, "system.control");
+    mkdirSync(residue);
+    mkdirSync(join(control, "user-1002.slice.d"), { recursive: true });
+  });
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+  const teardown = (args = []) => run("70-prova.sh", ["teardown", "--run-id", "r1", ...args], {
+    ROOTLESS_PROVA_HOME: posix(home), ROOTLESS_RESIDUE_DIRS: posix(residue), ROOTLESS_SYSTEMD_CONTROL_DIR: posix(control),
+    ...(args.includes("--apply") ? { ROOTLESS_TEST_EUID: "0" } : {}),
+  });
+  const nothingStopped = () => assert.doesNotMatch(calls(), /^(userdel|loginctl|systemctl (stop|daemon-reload)|pkill|killall|setuptool|docker compose)/m);
+
+  test("bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply)", () => {
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)) + proc(3675709, 1002, 1002, LIVE_FRONTEND));
+    for (const r of [teardown(), teardown(["--apply"])]) {
+      assert.notEqual(r.code, 0);
+      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 1002 \/ gid 1002 or its subordinate ranges \(231072\+65536, 231072\+65536\) but are NOT in user-1002\.slice/);
+      assert.match(r.out, /pid 3675709 uids 1002\/1002\/1002\/1002 gids 1002\/1002\/1002\/1002 cgroup 0::\/system\.slice\/docker-f1e2\.scope/);
+      assert.match(r.out, /Nothing was changed/);
+      assert.doesNotMatch(r.out, /DO: |PREVIEW \(not run\): remove the rehearsal/);
+    }
+    nothingStopped();
+    assert.ok(existsSync(join(fake, "users", "skinora-prova")));
+    // an id of the subordinate range (a container uid of the rehearsal's mapping), outside the slice: stops too
+    writeFileSync(join(fake, "ps_ids.txt"), proc(9, 231077, 0, "0::/system.slice/other.service"));
+    const r = teardown(["--apply"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: uid collision: .*\n\s+pid 9 uids 231077/);
+    nothingStopped();
+  });
+
+  test("teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes", () => {
+    writeFileSync(join(fake, "ps_ids.txt"),
+      proc(100, 1002, 1002, inSlice(1002)) + proc(101, 231073, 231073, inSlice(1002)) + proc(3675709, 1001, 1001, LIVE_FRONTEND));
+    const r = teardown(["--apply"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /OK pre-check: no process with uid 1002 \/ gid 1002 or an id of 231072\+65536 \/ 231072\+65536 outside user-1002\.slice/);
+    assert.match(r.out, /units stopped: user@1002\.service, user-1002\.slice/);
+    assert.match(r.out, /OK rehearsal removed: user, ids, home, processes, archives/);
+    const c = calls();
+    assert.match(c, /^systemctl stop user@1002\.service user-1002\.slice$/m);
+    assert.match(c, /^userdel -r skinora-prova$/m);
+    assert.ok(c.indexOf("systemctl stop user@1002") < c.indexOf("userdel -r"), "units stopped before userdel");
+    assert.doesNotMatch(c, /^(pkill|killall)/m);
+    assert.equal(readFileSync(join(fake, "ps_ids.txt"), "utf8"), proc(3675709, 1001, 1001, LIVE_FRONTEND), "only the rehearsal's slice ended");
+    assert.ok(!existsSync(join(control, "user-1002.slice.d")));
+  });
+
+  test("bozma: the slice still active after systemctl stop → stops, userdel not run", () => {
+    writeFileSync(join(fake, "unit_state"), "deactivating\n");
+    const r = teardown(["--apply"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: user@1002\.service is 'deactivating' after systemctl stop — userdel not run/);
+    assert.doesNotMatch(calls(), /^userdel/m);
+  });
+
+  test("bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o)", () => {
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)));
+    writeFileSync(join(fake, "ps_after_stop"), proc(4711, 1002, 1002, "0::/system.slice/docker-late.scope"));
+    const r = teardown(["--apply"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: 1 process\(es\) still run under the rehearsal's ids \(first 5\):\n\s+pid 4711 /);
+    assert.doesNotMatch(calls(), /^(pkill|killall)/m);
+  });
+
+  // validation round 1, S4-1 (c): the other tests give both ranges the same start, so the
+  // subgid range was never checked on its own
+  test("bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything", () => {
+    writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:300000:65536\n");
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)) + proc(9, 0, 300005, "0::/system.slice/other.service"));
+    for (const r of [teardown(), teardown(["--apply"])]) {
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 1002 \/ gid 1002 or its subordinate ranges \(231072\+65536, 300000\+65536\)/);
+      assert.match(r.out, /pid 9 uids 0\/0\/0\/0 gids 300005\/300005\/300005\/300005 cgroup 0::\/system\.slice\/other\.service/);
+      assert.doesNotMatch(r.out, /DO: |PREVIEW \(not run\): remove the rehearsal/);
+    }
+    nothingStopped();
+    assert.ok(existsSync(join(fake, "users", "skinora-prova")));
+  });
+
+  test("bozma: the pre-check cannot read the processes → stops before anything", () => {
+    writeFileSync(join(fake, "hostps_fail"), "");
+    const r = teardown(["--apply"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: ps failed \(exit 1\) — the processes of the rehearsal's ids are not measured; teardown stops/);
+    nothingStopped();
+  });
+});
+
+describe("T172p (3) — the STOP line is not lost", () => {
+  beforeEach(setup);
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+  const newestLog = (dir) => {
+    const d = join(dir, "logs");
+    return readFileSync(join(d, readdirSync(d).sort().pop()), "utf8");
+  };
+
+  test("an exit under set -e without die gets a STOP line; a die in a subshell writes it once", () => {
+    const dir = posix(join(state, "x"));
+    let r = lib(`start_log "${dir}"; log "before"; false; log "never"`);
+    assert.equal(r.code, 1);
+    let l = newestLog(join(state, "x"));
+    assert.match(l, /before\n.*STOP: exit status 1 without a STOP message \(a command failed under set -e; last failed command: false \(line \d+(?: of \S+)?\)\)\n$/);
+    assert.match(r.out, /STOP: exit status 1 without a STOP message/);
+    assert.doesNotMatch(l, /never/);
+    rmSync(join(state, "x"), { recursive: true });
+    r = lib(`start_log "${dir}"; v="$(die "inner reason")"; log "never"`);
+    assert.equal(r.code, 1);
+    l = newestLog(join(state, "x"));
+    assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+    assert.equal((r.out.match(/STOP: /g) || []).length, 1, r.out);
+    assert.match(l, /STOP: inner reason/);
+  });
+
+  // validation round 1, S4-3: without errtrace the ERR trap did not hold inside functions and
+  // the name was "unknown" — and every changing step runs in a function (act … step_*).
+  test("errtrace: a command failing inside a function (act … step_*) is named in the STOP line", () => {
+    const dir = posix(join(state, "x"));
+    const r = lib(`APPLY=1; start_log "${dir}"; step_x() { log "in step"; false; log "never"; }; act "a step" "none" step_x`);
+    assert.equal(r.code, 1, r.out);
+    assert.match(newestLog(join(state, "x")),
+      /in step\n.*STOP: exit status 1 without a STOP message \(a command failed under set -e; last failed command: false \(line \d+(?: of \S+)?, in step_x\)\)\n$/);
+  });
+
+  test("errtrace changes nothing where set -e does not stop (|| true, if, !, a function in ||) nor first_lines", () => {
+    const dir = posix(join(state, "x"));
+    let r = lib(`start_log "${dir}"; f() { false || true; if false; then :; fi; ! false; x="$(false)" || true; return 0; }; f; ` +
+      `g() { false; return 3; }; g || log "g failed, handled"; v="$(first_lines 1 printf 'a\\nb\\n')"; log "v=$v"; log "done"`);
+    assert.equal(r.code, 0, r.out);
+    let l = newestLog(join(state, "x"));
+    assert.match(l, /g failed, handled\n.*v=a\n.*done\n$/);
+    assert.doesNotMatch(l, /STOP/);
+    // first_lines inside a function: a failing command stops with its own reason, once
+    rmSync(join(state, "x"), { recursive: true });
+    r = lib(`start_log "${dir}"; f() { local v; v="$(first_lines 1 false)"; log "never"; }; f`);
+    assert.equal(r.code, 1, r.out);
+    l = newestLog(join(state, "x"));
+    assert.match(l, /STOP: 'false' failed \(exit 1\) — not measured, stopping\n$/);
+    assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+    assert.doesNotMatch(l, /never/);
+  });
+
+  // validation round 1, S4-2: a die in a subshell wrote its line straight into the file and the
+  // starter's output, ahead of the lines tee had not written yet. One output stream (2>&1) so
+  // that the starter's order can be read; tee starts reading 1 s late.
+  const slowBin = (teeDelay) => {
+    const slow = join(work, `slowbin-${teeDelay}`);
+    if (!existsSync(slow)) {
+      mkdirSync(slow);
+      const realTee = spawnSync("bash", ["-c", "command -v tee"], { encoding: "utf8", env: env() }).stdout.trim();
+      writeFileSync(join(slow, "tee"), `#!/usr/bin/env bash\nsleep ${teeDelay}\nexec ${realTee} "$@"\n`);
+      chmodSync(join(slow, "tee"), 0o755);
+    }
+    return slow;
+  };
+  test("a die in a subshell keeps the order: its STOP line after every earlier line, in the log file and the starter's output (tee 1 s late)", () => {
+    const dir = posix(join(state, "x"));
+    const e = env();
+    e.PATH = `${slowBin(1)}${delimiter}${e.PATH}`;
+    const r = spawnSync("bash", ["-c", `exec 2>&1; set -euo pipefail; . "${script("lib.sh")}"; ` +
+      `start_log "${dir}"; log "before 1"; log "before 2"; v="$(die "inner reason")"; log "never"`], { encoding: "utf8", env: e });
+    assert.equal(r.status, 1, r.stdout);
+    const order = /log: [^\n]*\n[^\n]*mode: PREVIEW\n[^\n]*before 1\n[^\n]*before 2\n[^\n]*STOP: inner reason\n$/;
+    assert.match(newestLog(join(state, "x")), order);
+    assert.match(r.stdout, order);
+    assert.equal((r.stdout.match(/STOP: /g) || []).length, 1, r.stdout);
+    assert.deepEqual(readdirSync(join(state, "x", "logs")).filter((n) => n.endsWith(".stop-pending")), [], "pending file removed");
+  });
+
+  // systemd-run --wait (KillMode=control-group): once the main process ends, what is left of
+  // the unit is killed. Emulated: the script runs in its own process group, killed with SIGKILL
+  // the moment the main process exits. The log writer (tee) starts reading 1 s late — what the
+  // kill races with, made deterministic (measured with the real tee: lost in 1 of 40 runs under
+  // CPU load before T172p).
+  // killedRun(args, teeDelay): 70-prova.sh in its own process group, SIGKILL to the group when
+  // the main process exits; tee starts reading teeDelay seconds late.
+  const killedRun = (args, teeDelay) => new Promise((res) => {
+    const e = env();
+    e.PATH = `${slowBin(teeDelay)}${delimiter}${e.PATH}`;
+    const ch = spawn("bash", [script("70-prova.sh"), ...args], { env: e, detached: true });
+    let out = "";
+    ch.stdout.on("data", (d) => { out += d; });
+    ch.stderr.on("data", (d) => { out += d; });
+    ch.on("exit", () => { try { process.kill(-ch.pid, "SIGKILL"); } catch { /* group already gone */ } });
+    ch.on("close", (code) => res({ code, out }));
+  });
+  const stop = /STOP: \S+export-root has no export\.done and this run has no prova-setup\.txt/;
+
+  test("STOP line in the log file and in the starter's output although the process group is killed as soon as the main process ends",
+    { skip: IS_WIN && "needs POSIX process groups" }, async () => {
+      // a stop: export-root of a run that is no rehearsal
+      mkdirSync(join(state, "r1", "export-root"), { recursive: true });
+      let r = await killedRun(["teardown", "--run-id", "r1"], 1);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, stop);
+      assert.match(newestLog(join(state, "r1")), stop);
+      assert.match(newestLog(join(state, "r1")), /mode: PREVIEW\n[^]*STOP: /, "the lines before the STOP line too, in order");
+      // a normal end: every line, the last one included
+      rmSync(join(state, "r1", "logs"), { recursive: true });
+      writeFileSync(join(state, "r1", "prova-setup.txt"), "commit=x\n");
+      r = await killedRun(["teardown", "--run-id", "r1"], 1);
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.out, /\[70-prova\.sh\] done\n/);
+      assert.match(newestLog(join(state, "r1")), /PREVIEW \(not run\): remove the rehearsal[^]*\[70-prova\.sh\] done\n$/);
+    });
+
+  // die does not wait for tee forever (10 s): a stuck writer still gets no say over the STOP line
+  test("a log writer stuck longer than 10 s: the STOP line is still in the log file and the starter's output",
+    { skip: IS_WIN && "needs POSIX process groups" }, async () => {
+      mkdirSync(join(state, "r1", "export-root"), { recursive: true });
+      const r = await killedRun(["teardown", "--run-id", "r1"], 30);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /WARN: the log writer \(tee, pid \d+\) still runs after 10 s/);
+      assert.match(r.out, stop);
+      assert.match(newestLog(join(state, "r1")), stop);
+    });
+
+  // S4-2 in a real script: the teardown reads the rehearsal's range in a subshell
+  // (`read … < <(subid_range …)`); no range → die there. Tee 1 s late: the line comes after the
+  // earlier lines, once; tee stuck: the pending file still brings it into both places.
+  const subStop = /STOP: skinora-prova has no range in \S+subuid/;
+  test("a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer",
+    { skip: IS_WIN && "needs POSIX process groups" }, async () => {
+      writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\nskinora:165536:65536\n");
+      let r = await killedRun(["teardown", "--run-id", "r1"], 1);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, subStop);
+      let l = newestLog(join(state, "r1"));
+      assert.match(l, /^[^\n]*log: [^\n]*\n[^\n]*mode: PREVIEW\n[^]*STOP: skinora-prova has no range in \S+subuid\n$/, l);
+      assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+      assert.match(r.out, /mode: PREVIEW\n[^]*STOP: skinora-prova has no range/, "the starter's output in order too");
+      rmSync(join(state, "r1", "logs"), { recursive: true });
+      r = await killedRun(["teardown", "--run-id", "r1"], 30);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /WARN: the log writer \(tee, pid \d+\) still runs after 10 s/);
+      assert.match(r.out, subStop);
+      l = newestLog(join(state, "r1"));
+      assert.match(l, subStop);
+      assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+    });
 });
 
 describe("40-ownership.sh — stops before changing an owner (Linux modes and uids)", { skip: IS_WIN && "needs Linux file modes" }, () => {

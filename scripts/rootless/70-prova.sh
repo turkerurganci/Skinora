@@ -26,9 +26,16 @@
 #           outside name resolves, the host's 127.0.0.1:8090 does not answer.
 #           Money services, tunnel, heartbeat and notification channels never
 #           start. The database is stopped again at the end.
-# teardown: compose down -v, the user's daemon uninstalled, linger off,
-#           user@<uid> stopped, `userdel -r`, the MemoryMax drop-in removed, the
-#           run's archives (live data) deleted; logs and measurements kept.
+# teardown: first a pre-check (T172p): a process that runs with the rehearsal's
+#           uid/gid or an id of its subordinate ranges but is NOT in its
+#           user-<uid>.slice (e.g. a root Docker container whose image user has
+#           the same uid) stops the teardown before anything changes ("uid
+#           collision"). Then compose down -v, the user's daemon uninstalled,
+#           linger off, its processes stopped BY ITS UNITS (user@<uid>.service,
+#           user-<uid>.slice — never by uid: a uid-wide kill reached the live
+#           frontend on 2026-12-16), `userdel -r`, the MemoryMax drop-in removed,
+#           the run's archives (live data) deleted; logs and measurements kept;
+#           the residue check (user, ids, home, processes, files) at the end.
 # Order and the other steps: §K.11.
 # =============================================================================
 set -euo pipefail
@@ -186,34 +193,56 @@ if [ "$CMD" = teardown ]; then
   else
     load_user "$PROVA_USER"
     read -r S C < <(subid_range "$U_NAME" "$U_UID" "$ROOTLESS_SUBUID_FILE")
+    read -r SG CG < <(subid_range "$U_NAME" "$U_UID" "$ROOTLESS_SUBGID_FILE")
+    SLICE="user-$U_UID.slice"
+    # rehearsal_processes [<slice uid>] — processes with the rehearsal's ids (outside that slice).
+    rehearsal_processes() {
+      local out rc=0
+      out="$(host_processes)" || rc=$?
+      [ "$rc" = 0 ] || die "ps failed (exit $rc) — the processes of the rehearsal's ids are not measured; teardown stops (fail-closed)"
+      processes_using_ids "$U_UID" "$U_GID" "$S" "$C" "$SG" "$CG" "${1:-}" <<<"$out"
+    }
+    # Pre-check (T172p), before anything is changed — also in preview.
+    clash="$(rehearsal_processes "$U_UID")"
+    if [ -n "$clash" ]; then
+      die "uid collision: $(wc -l <<<"$clash") process(es) run with the rehearsal's uid $U_UID / gid $U_GID or its subordinate ranges ($S+$C, $SG+$CG) but are NOT in $SLICE (first 10):
+$(sed -n '1,10p' <<<"$clash" | sed 's/^/    /')
+  Nothing was changed. Such a process belongs to something else (e.g. a root Docker container whose image user has this uid); teardown stops the rehearsal only by its units and would leave the user's ids shared. Way out: DEPLOY_RUNBOOK §K.11 'uid çakışması'."
+    fi
+    log "OK pre-check: no process with uid $U_UID / gid $U_GID or an id of $S+$C / $SG+$CG outside $SLICE"
     step_teardown() {
-      local _
+      local state u
       if [ -S "$U_DOCKER_HOST_PATH" ]; then
         [ -d "$PDIR" ] && compose user "$PDIR" "$PROFILES" down -v --remove-orphans || true
         as_user dockerd-rootless-setuptool.sh uninstall || true
       fi
       loginctl disable-linger "$U_NAME" || true
-      systemctl stop "user@$U_UID.service" || true
-      for _ in $(seq 1 30); do
-        pgrep -u "$U_UID" >/dev/null || break
-        sleep 1
+      # By the units only: everything of the rehearsal (its systemd manager, its
+      # rootless dockerd, every container) is in its slice; stop waits for the
+      # processes to end. (A unit that is not loaded any more answers non-zero.)
+      systemctl stop "user@$U_UID.service" "$SLICE" || true
+      for u in "user@$U_UID.service" "$SLICE"; do
+        state="$(systemctl show -p ActiveState --value "$u")"
+        case "$state" in inactive|failed) ;; *) die "$u is '$state' after systemctl stop — userdel not run (the user and its ids stay; see the unit's journal)";; esac
       done
-      pkill -KILL -u "$U_UID" 2>/dev/null || true
+      log "units stopped: user@$U_UID.service, $SLICE"
       userdel -r "$U_NAME" 2>&1 | grep -v 'mail spool' || true
-      rm -rf "/run/systemd/system.control/user-$U_UID.slice.d"
+      rm -rf "$ROOTLESS_SYSTEMD_CONTROL_DIR/$SLICE.d"
       systemctl daemon-reload
       rm -rf "$RUN_DIR/export-root" "$RUN_DIR/verify-user"
     }
     U_DOCKER_HOST_PATH="$U_RUNTIME/docker.sock"
-    act "remove the rehearsal: stack + volumes, daemon, linger, user and home, MemoryMax drop-in, this run's archives" \
+    act "remove the rehearsal: stack + volumes, daemon, linger, its units (user@$U_UID.service, $SLICE), user and home, MemoryMax drop-in, this run's archives" \
         "none (the rehearsal holds nothing that is not on the live stack)" step_teardown
     if [ "$APPLY" = 1 ]; then
       getent passwd "$PROVA_USER" >/dev/null && die "$PROVA_USER still exists"
       grep -qE "^($PROVA_USER|$U_UID):" "$ROOTLESS_SUBUID_FILE" "$ROOTLESS_SUBGID_FILE" && die "subordinate ids of $PROVA_USER still listed"
       [ ! -e "$PROVA_HOME" ] || die "$PROVA_HOME still exists"
-      left="$(ps -e -o uid= | awk -v u="$U_UID" -v s="$S" -v c="$C" '$1 == u || ($1 >= s && $1 < s + c)' | wc -l)"
-      [ "$left" = 0 ] || die "$left process(es) still run under the rehearsal's uids"
-      left="$(first_lines 5 find /home /tmp /var/tmp -xdev \( -uid "$U_UID" -o \( -uid +"$((S - 1))" -uid -"$((S + C))" \) \) -print)"
+      left="$(rehearsal_processes)"
+      [ -z "$left" ] || die "$(wc -l <<<"$left") process(es) still run under the rehearsal's ids (first 5):
+$(sed -n '1,5p' <<<"$left" | sed 's/^/    /')"
+      # shellcheck disable=SC2086 # a list of directories
+      left="$(first_lines 5 find $ROOTLESS_RESIDUE_DIRS -xdev \( -uid "$U_UID" -o \( -uid +"$((S - 1))" -uid -"$((S + C))" \) \) -print)"
       [ -z "$left" ] || die "files still owned by the rehearsal's uids: $left"
       log "OK rehearsal removed: user, ids, home, processes, archives"
     fi

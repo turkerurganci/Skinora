@@ -28,6 +28,9 @@ ROOTLESS_STATE_DIR="${ROOTLESS_STATE_DIR:-/root/skinora-rootless}"
 ROOTLESS_SUBUID_FILE="${ROOTLESS_SUBUID_FILE:-/etc/subuid}"
 ROOTLESS_SUBGID_FILE="${ROOTLESS_SUBGID_FILE:-/etc/subgid}"
 ROOTLESS_ROOT_DOCKER_HOST="${ROOTLESS_ROOT_DOCKER_HOST:-unix:///var/run/docker.sock}"
+# 70-prova.sh teardown: where the MemoryMax drop-in lives, where leftover files are searched
+ROOTLESS_SYSTEMD_CONTROL_DIR="${ROOTLESS_SYSTEMD_CONTROL_DIR:-/run/systemd/system.control}"
+ROOTLESS_RESIDUE_DIRS="${ROOTLESS_RESIDUE_DIRS:-/home /tmp /var/tmp}"
 # The database image: Ubuntu-based, so it carries GNU tar and GNU find. It is
 # already in both image stores (15-images.sh moves it), so no pull is needed.
 ROOTLESS_HELPER_IMAGE="${ROOTLESS_HELPER_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}"
@@ -88,13 +91,110 @@ readonly MONEY_TABLES=(
 
 APPLY=0
 LOG_FILE=""
+LOG_TEE_PID="" LOG_MAIN_PID="" LOG_OUT_FD="" LOG_ERR_FD="" LOG_PIPE_FD="" LOG_PENDING="" LOG_STOPPED="" LOG_LAST_CMD=""
 SCRIPT_NAME="$(basename "${0:-rootless}")"
 
 # ---- logging -----------------------------------------------------------------
+# After start_log every line goes through a pipe to `tee`, a process of its own
+# that writes the log file and the starter's output (under systemd-run: the
+# unit's journal). When the main process exits, systemd kills what is left of
+# the unit (KillMode=control-group) — a tee that had not yet read the last lines
+# lost them, the STOP line included (T172p; measured locally with the group
+# killed as soon as the main process ended: 1 in 40 runs under CPU load, every
+# run with a slow tee). So:
+#   * die in the main shell writes its STOP line itself, straight into the log
+#     file and the starter's output — never only through tee — after letting
+#     tee drain (the order of the lines is kept);
+#   * die in a subshell ($(…), < <(…)) cannot wait for tee (the main shell
+#     still holds the pipe): it writes the line into the pipe, behind every
+#     earlier line (the order is kept), and into a pending file; at exit the
+#     main shell, once tee has drained, writes every pending line that is not
+#     in the log file itself (validation round 1, S4-2: written straight, the
+#     line could come before earlier ones);
+#   * on every exit the main shell waits (at most 10 s) until tee has written
+#     everything (log_finish, the EXIT trap);
+#   * an exit with a non-zero status and no STOP line (a command failed under
+#     set -e) gets a STOP line naming the last failed command, its line and
+#     the function it ran in (set -E: the ERR trap holds inside functions too —
+#     validation round 1, S4-3; without it the name was mostly "unknown").
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 log() { printf '%s [%s] %s\n' "$(ts)" "$SCRIPT_NAME" "$*"; }
 warn() { log "WARN: $*" >&2; }
-die() { log "STOP: $*" >&2; exit 1; }
+
+# log_drain — main shell only: give back the original stdout/stderr (closes
+# this shell's end of the pipe) and wait until tee has written everything.
+log_drain() {
+  local i=0
+  [ -n "$LOG_TEE_PID" ] || return 0
+  [ "$BASHPID" = "$LOG_MAIN_PID" ] || return 0
+  exec 1>&"$LOG_OUT_FD" 2>&"$LOG_ERR_FD" {LOG_PIPE_FD}>&-
+  while kill -0 "$LOG_TEE_PID" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -gt 100 ]; then
+      printf '%s [%s] WARN: the log writer (tee, pid %s) still runs after 10 s — a process started by this script keeps its output open\n' \
+        "$(ts)" "$SCRIPT_NAME" "$LOG_TEE_PID" >&2
+      break
+    fi
+    sleep 0.1
+  done
+  LOG_TEE_PID=""
+}
+
+# stop_line <text> — one STOP line into the log file AND the starter's output.
+# Main shell: written by this shell itself once tee has drained. Subshell
+# ($(…), < <(…)): the main shell still holds the pipe, so tee cannot drain;
+# the line goes into the pipe (behind the earlier lines, whatever this
+# subshell's stdout/stderr are redirected to) and into the pending file that
+# log_finish writes out if tee did not.
+stop_line() {
+  local line
+  line="$(ts) [$SCRIPT_NAME] STOP: $*"
+  if [ -z "$LOG_FILE" ]; then
+    printf '%s\n' "$line" >&2
+    return 0
+  fi
+  if [ "$BASHPID" = "$LOG_MAIN_PID" ]; then
+    log_drain
+    log_pending_out
+    printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >> "$LOG_FILE"
+  else
+    printf '%s\n' "$line" >> "$LOG_PENDING"
+    printf '%s\n' "$line" >&"$LOG_PIPE_FD"
+  fi
+}
+
+# log_pending_out — main shell, after log_drain: every pending STOP line of a
+# subshell that tee did not write (stuck, or killed) goes into the log file and
+# the starter's output now.
+log_pending_out() {
+  local line
+  [ -n "$LOG_PENDING" ] && [ -f "$LOG_PENDING" ] || return 0
+  while IFS= read -r line; do
+    grep -qxF -- "$line" "$LOG_FILE" 2>/dev/null && continue
+    printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >> "$LOG_FILE"
+  done < "$LOG_PENDING"
+  rm -f "$LOG_PENDING"
+}
+
+die() {
+  LOG_STOPPED=1
+  stop_line "$*"
+  exit 1
+}
+
+# log_finish — the EXIT trap of every script that called start_log.
+log_finish() {
+  local rc=$?
+  [ "$BASHPID" = "$LOG_MAIN_PID" ] || return "$rc"
+  log_drain
+  log_pending_out
+  if [ "$rc" != 0 ] && [ -z "$LOG_STOPPED" ] && ! grep -qF "[$SCRIPT_NAME] STOP: " "$LOG_FILE" 2>/dev/null; then
+    stop_line "exit status $rc without a STOP message (a command failed under set -e; last failed command: ${LOG_LAST_CMD:-unknown})"
+  fi
+  return "$rc"
+}
 
 # first_lines <n> <command...> — the first n output lines of the command. A
 # failing command stops WITH its name and exit code. (A plain `x="$(cmd | head)"`
@@ -136,7 +236,20 @@ start_log() {
   LOG_FILE="$dir/${SCRIPT_NAME%.sh}-$(date -u +%Y%m%dT%H%M%SZ).log"
   : > "$LOG_FILE"
   chmod 600 "$LOG_FILE" 2>/dev/null || true
+  # the starter's output, kept for log_drain / stop_line
+  exec {LOG_OUT_FD}>&1 {LOG_ERR_FD}>&2
   exec > >(tee -a "$LOG_FILE") 2>&1
+  LOG_TEE_PID=$!
+  LOG_MAIN_PID=$BASHPID
+  # the pipe to tee, for a STOP line of a subshell (stop_line); its pending file
+  exec {LOG_PIPE_FD}>&1
+  LOG_PENDING="$dir/.$(basename "$LOG_FILE").stop-pending"
+  # errtrace: the ERR trap also inside functions, $(…) and subshells — the
+  # changing steps all run in functions (act … step_*). It only records the
+  # command; where set -e does not stop (`|| true`, `if`, `!`) it does not run.
+  set -E
+  trap 'LOG_LAST_CMD="$BASH_COMMAND (line $LINENO${BASH_SOURCE[0]:+ of ${BASH_SOURCE[0]##*/}}${FUNCNAME[0]:+, in ${FUNCNAME[0]}})"' ERR
+  trap log_finish EXIT
   log "log: $LOG_FILE"
   log "mode: $([ "$APPLY" = 1 ] && echo APPLY || echo PREVIEW)"
 }
@@ -265,6 +378,161 @@ subid_check_no_overlap() {
       die "$name's range $s+$c in $file overlaps $owner's range $start+$count"
     fi
   done < "$file"
+}
+
+# ---- ids in use on the host (T172p) ------------------------------------------------
+# A rootless user's uid must be shared with nothing else on the host: a process
+# of a root Docker container runs with the container's uid AS the host uid
+# (2026-12-16: the frontend's `nextjs` = host uid 1001 = the uid useradd gave
+# skinora-prova; the teardown's `pkill -u 1001` killed the live frontend).
+
+# Range of a new user's uid/gid (00-host-prepare.sh header: the rule and why).
+readonly NEW_ID_BASE=42000
+readonly NEW_ID_MAX=59999
+
+# host_processes — one line per process: "pid ruid euid suid fuid rgid egid sgid fgid cgroup".
+# cgroup (procps-ng, cgroup v2): "0::/<path>"; "-" for the root cgroup.
+host_processes() {
+  ps -e -ww -o pid=,ruid=,euid=,suid=,fuid=,rgid=,egid=,sgid=,fgid=,cgroup=
+}
+
+# The awk part shared by the two readers of host_processes' lines: cg() is the
+# cgroup column (a path with spaces is joined back), in_slice(u) is true when the
+# process is in user-<u>.slice or below it (a user's systemd manager, its
+# rootless dockerd and every container of it live there).
+# shellcheck disable=SC2016 # awk program
+readonly AWK_PROC_LIB='
+function cg(   s, i) { s = $10; for (i = 11; i <= NF; i++) s = s " " $i; return s }
+function in_slice(u,   p, c) { if (u == "") return 0; p = "0::/user.slice/user-" u ".slice"; c = cg()
+  return (c == p || substr(c, 1, length(p) + 1) == p "/") }'
+
+# processes_using_ids <uid> <gid> <subuid start> <count> <subgid start> <count> [<slice uid>]
+# Reads host_processes lines on stdin; prints those that run with the uid (real,
+# effective, saved or filesystem), the gid, or an id of the two subordinate
+# ranges — leaving out the processes in user-<slice uid>.slice.
+processes_using_ids() {
+  awk -v u="$1" -v g="$2" -v us="$3" -v uc="$4" -v gs="$5" -v gc="$6" -v own="${7:-}" "$AWK_PROC_LIB"'
+    NF >= 10 {
+      hit = 0
+      for (i = 2; i <= 5; i++) if ($i == u || ($i >= us && $i < us + uc)) hit = 1
+      for (i = 6; i <= 9; i++) if ($i == g || ($i >= gs && $i < gs + gc)) hit = 1
+      if (hit && !in_slice(own)) print "pid " $1 " uids " $2 "/" $3 "/" $4 "/" $5 " gids " $6 "/" $7 "/" $8 "/" $9 " cgroup " cg()
+    }'
+}
+
+# id_set_measure <set file> <ranges file> <own name> <own uid>
+# Every uid and gid in use on the host, one "<id> <source>" line each, into
+# <set file>; every subordinate range "<start> <count> <owner> <file>" into
+# <ranges file>. Left out: the given user's own passwd entry, its own group
+# (same name) and the processes in its own user-<uid>.slice (an existing
+# user's uid is in use by itself). Sources:
+#   * every process (real/effective/saved/fs uid and gid) — root Docker
+#     containers' processes included;
+#   * every root Docker container, stopped ones included: Config.User; a name
+#     is resolved from the process of a RUNNING container of the same image with
+#     the same Config.User (no container is started or created for it);
+#   * every passwd and group entry;
+#   * every subordinate uid/gid range.
+# What could not be measured goes into IDSET_GAPS (callers: preview warns,
+# --apply stops).
+IDSET_GAPS=""
+idset_gap() { IDSET_GAPS="${IDSET_GAPS:+$IDSET_GAPS; }$*"; }
+id_set_measure() {
+  local set="$1" ranges="$2" own="$3" own_uid="$4" out rc f tbl cs c line
+  local img user u g rpid ids src
+  IDSET_GAPS=""
+  : > "$set"
+  : > "$ranges"
+
+  rc=0; out="$(host_processes)" || rc=$?
+  if [ "$rc" = 0 ]; then
+    awk -v own="$own_uid" "$AWK_PROC_LIB"'
+      NF >= 10 && !in_slice(own) { for (i = 2; i <= 9; i++) print $i " process " $1 " (" cg() ")" }' <<<"$out" >> "$set"
+  else
+    idset_gap "processes (ps exit $rc)"
+  fi
+
+  # Root Docker: one "id|image|running|pid|Config.User" line per container.
+  tbl="$set.containers"
+  : > "$tbl"
+  rc=0; cs="$(dk root ps -aq --no-trunc)" || rc=$?
+  if [ "$rc" != 0 ]; then
+    idset_gap "root Docker containers (docker ps -a exit $rc)"
+  else
+    for c in $cs; do
+      rc=0; line="$(dk root inspect --format '{{.Image}}|{{.State.Running}}|{{.State.Pid}}|{{.Config.User}}' "$c")" || rc=$?
+      if [ "$rc" != 0 ]; then idset_gap "root Docker container ${c:0:12} (inspect exit $rc)"; continue; fi
+      printf '%s|%s\n' "$c" "${line%%$'\n'*}" >> "$tbl"
+    done
+  fi
+  local rows
+  rows="$(cat "$tbl")"
+  while IFS="|" read -r c img _ _ user; do
+    [ -n "$c" ] || continue
+    src="container ${c:0:12} Config.User '$user'"
+    # "user", "user:group"; empty user = root; no group = the user's primary group
+    u="${user%%:*}"
+    g=""
+    [[ "$user" != *:* ]] || g="${user#*:}"
+    [ -n "$u" ] || u=0
+    is_uint "$u" && printf '%s %s\n' "$u" "$src" >> "$set"
+    [ -n "$g" ] && is_uint "$g" && printf '%s %s\n' "$g" "$src" >> "$set"
+    # a name (or a name's primary group) only from a running container's process
+    if ! is_uint "$u" || { [ -n "$g" ] && ! is_uint "$g"; }; then
+      rpid="$(awk -F'|' -v i="$img" -v u="$user" '$2 == i && $5 == u && $3 == "true" && $4 + 0 > 0 { print $4; exit }' "$tbl")"
+      if [ -z "$rpid" ]; then
+        idset_gap "root Docker container ${c:0:12}: Config.User '$user' holds a name and no running container of its image (${img:0:19}) has that Config.User — not resolved"
+        continue
+      fi
+      rc=0; ids="$(ps -o euid=,egid= -p "$rpid")" || rc=$?
+      ids="$(awk 'NR == 1 { print $1 " " $2 }' <<<"$ids")"
+      if [ "$rc" != 0 ] || ! is_uint "${ids% *}" || ! is_uint "${ids#* }"; then
+        idset_gap "root Docker container ${c:0:12}: Config.User '$user' — process $rpid not readable (ps exit $rc)"
+        continue
+      fi
+      is_uint "$u" || printf '%s %s (uid of pid %s)\n' "${ids% *}" "$src" "$rpid" >> "$set"
+      { [ -n "$g" ] && is_uint "$g"; } || printf '%s %s (gid of pid %s)\n' "${ids#* }" "$src" "$rpid" >> "$set"
+    fi
+  done <<<"$rows"
+
+  for f in passwd group; do
+    rc=0; out="$(getent "$f")" || rc=$?
+    if [ "$rc" != 0 ]; then idset_gap "getent $f (exit $rc)"; continue; fi
+    awk -F: -v own="$own" -v f="$f" '$1 != "" && $1 != own { print $3 " " f " " $1 }' <<<"$out" >> "$set"
+  done
+
+  for f in "$ROOTLESS_SUBUID_FILE" "$ROOTLESS_SUBGID_FILE"; do
+    [ -e "$f" ] || continue
+    if [ ! -r "$f" ]; then idset_gap "cannot read $f"; continue; fi
+    awk -F: -v f="$f" '$1 !~ /^#/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { print $2 " " $3 " " $1 " " f }' "$f" >> "$ranges"
+  done
+}
+
+# id_set_summary <set file> <ranges file> — the measured set for the log.
+id_set_summary() {
+  printf 'ids in use (%s): %s\n' "$(awk '{print $1}' "$1" | sort -un | wc -l)" "$(awk '{print $1}' "$1" | sort -un | tr '\n' ' ')"
+  printf '  by source: processes %s, root Docker Config.User %s, passwd %s, group %s\n' \
+    "$(awk '$2 == "process"' "$1" | wc -l)" "$(awk '$2 == "container"' "$1" | wc -l)" \
+    "$(awk '$2 == "passwd"' "$1" | wc -l)" "$(awk '$2 == "group"' "$1" | wc -l)"
+  awk '$2 == "container" { print "  " $0 }' "$1"
+  awk '{ printf "  subordinate range %s+%s (%s, %s)\n", $1, $2, $3, $4 }' "$2"
+}
+
+# id_users <id> <set file> <ranges file> — what uses the id (empty: free).
+id_users() {
+  awk -v id="$1" '$1 == id' "$2" | sort -u | sed -n '1,10p'
+  awk -v id="$1" 'id >= $1 && id < $1 + $2 { print id " in subordinate range " $1 "+" $2 " of " $3 " (" $4 ")" }' "$3"
+}
+
+# id_choose <set file> <ranges file> — the smallest id in NEW_ID_BASE..NEW_ID_MAX
+# that is in neither file; empty when there is none.
+id_choose() {
+  awk -v lo="$NEW_ID_BASE" -v hi="$NEW_ID_MAX" '
+    FILENAME == ARGV[1] { used[$1] = 1; next }
+    { rs[++n] = $1; rc[n] = $2 }
+    END { for (v = lo; v <= hi; v++) { if (v in used) continue
+            free = 1; for (i = 1; i <= n; i++) if (v >= rs[i] && v < rs[i] + rc[i]) free = 0
+            if (free) { print v; exit } } }' "$1" "$2"
 }
 
 # ---- the rootless user -----------------------------------------------------------
