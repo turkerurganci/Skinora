@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-16 — T172p ⏳ yapım bitti (PR #414): rootless kullanıcısı ölçülen açık uid/gid ile, prova silme birimlerle + ön denetim, STOP satırı kaybolmaz; doğrulama bekliyor, sunucu koşusu yöneticide (⚠ PARA ⚠ GÜVENLİK).
+
 **Önceki güncelleme:** 2026-12-16 — T172o ◐ doğrulama tur 3 PASS (6 × S4 aynı dalda kapatıldı, PR #413): kod birleşmeye hazır; (5)(6)(9) sunucu koşusu kontrol merkezi birleşik denemesinde bekliyor (⚠ PARA ⚠ GÜVENLİK).
 
 **Önceki güncelleme:** 2026-12-16 — T172o ⏳ doğrulama tur 2 FAIL (S1-1 + 4 × S4) düzeltildi (PR #413); yeniden doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).

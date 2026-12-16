@@ -1,6 +1,6 @@
 # T172p — Rootless kullanıcılarının uid'i root Docker konteynerleriyle çakışmaz; prova silme yalnız prova kullanıcısının süreçlerini durdurur (⚠ PARA ⚠ GÜVENLİK)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti — doğrulama bekliyor; (6) sunucu koşusu yöneticide | **Tarih:** 2026-12-16
+**Faz:** F9 | **Durum:** ◐ Doğrulama tur 1 ✓ PASS (4 × S4, bu dalda kapatıldı) — kod birleşmeye hazır; (6) sunucu koşusu yöneticide | **Tarih:** 2026-12-16
 
 ## Sorun
 
@@ -29,9 +29,10 @@ Kaynak: yöneticinin deneme sonuç kaydı ve kanıt dosyaları (yerel, özel rep
   - Kalıntı denetimi korundu. Kullanıcı, id'ler, ev klasörü, süreçler (artık uid/gid ve iki aralıkla, dilimden bağımsız) ve dosyalar denetlenir.
   - Testler için iki yol ortamdan verilebilir: `MemoryMax` ekinin klasörü (`ROOTLESS_SYSTEMD_CONTROL_DIR`) ve kalıntı aranan klasörler (`ROOTLESS_RESIDUE_DIRS`). Varsayılanlar eskisiyle aynıdır.
 - **STOP satırı (`lib.sh`):**
-  - `start_log` başlatanın stdout/stderr'ini saklar ve `tee`'nin pid'ini tutar. Ardından bir EXIT trap'i (`log_finish`) ve bir ERR trap'i kurar.
-  - `die` STOP satırını `tee`'ye bırakmaz, **kendisi** kayıt dosyasına ve başlatanın çıktısına yazar. Ana kabukta önce `tee`'nin elindeki satırların yazılmasını en çok 10 sn bekler; sıra korunur. Alt kabukta (`$(…)`, `< <(…)`) beklemeden doğrudan yazar.
-  - Her çıkışta ana kabuk `tee` bitene kadar en çok 10 sn bekler. `set -e` ile iletisiz bir çıkışta `STOP: exit status N without a STOP message … last failed command: <komut> (line L)` satırı yazılır.
+  - `start_log` başlatanın stdout/stderr'ini ve `tee`'ye giden akışı saklar, `tee`'nin pid'ini tutar. Ardından `set -E` (errtrace) açar, bir EXIT trap'i (`log_finish`) ve bir ERR trap'i kurar.
+  - Ana kabukta `die` STOP satırını `tee`'ye bırakmaz, **kendisi** kayıt dosyasına ve başlatanın çıktısına yazar. Önce `tee`'nin elindeki satırların yazılmasını en çok 10 sn bekler; sıra korunur.
+  - Alt kabukta (`$(…)`, `< <(…)`) `tee` beklenemez (akışı ana kabuk da tutuyor). `die` satırı `tee`'ye giden akışa, önceki satırların arkasına yazar; ayrıca bir bekleme dosyasına (`logs/.<kayıt>.stop-pending`). Ana kabuk çıkarken `tee`'yi bekler, kayıt dosyasında olmayan bekleyen satırı kendisi yazar ve bekleme dosyasını siler. Sıra korunur; yalnız `tee` 10 sn'den uzun takılırsa satır sona eklenir (doğrulama tur 1 S4-2).
+  - Her çıkışta ana kabuk `tee` bitene kadar en çok 10 sn bekler. `set -e` ile iletisiz bir çıkışta `STOP: exit status N without a STOP message … last failed command: <komut> (line L of <dosya>, in <fonksiyon>)` satırı yazılır. `set -E` olmadan ERR trap'i fonksiyonlara geçmiyordu ve ad çoğunlukla `unknown` kalıyordu (doğrulama tur 1 S4-3).
 - **Testler** (`scripts/rootless/rootless.test.mjs`, 19 yeni test): aşağıda. Sahte araçlar (fake) şunları da taklit eder: süreç listesi (`ps_ids.txt`), `ps -p`, `getent` veritabanı dökümü, `groupadd`, `useradd`'ın açtığı girdi, `userdel`'in sildiği girdi ve aralıklar, `systemctl stop`'un yalnız o dilimin süreçlerini bitirmesi, `systemctl show`, `pkill`/`killall` kaydı, sahte `docker inspect`'in `Config.User` çıktısı.
 - **Belgeler:**
   - DEPLOY_RUNBOOK §K.11: "Durma iletisi (STOP satırı)" paragrafı, `00-host-prepare.sh` satırı, "uid seçimi" ve "uid çakışması — çıkış yolu" kararları, kuru prova adım 8.
@@ -51,10 +52,10 @@ Kaynak: yöneticinin deneme sonuç kaydı ve kanıt dosyaları (yerel, özel rep
 
 | # | Kriter | Sonuç | Kanıt |
 |---|---|---|---|
-| 1 | Uid/gid seçimi: açık `--uid`/`--gid`; küme (süreç uid/gid'leri, root Docker `Config.User` — durmuşlar dahil, ad → aynı imajdan çalışan konteynerin süreci, çözülemezse `--apply` durur; passwd/group; subuid/subgid); kural ve taban gerekçeli; önizleme değer + küme; var olan kullanıcı çakışırsa durur + çıkış yolu; ölçülemezse `--apply` durur | ✓ | `00-host-prepare.sh` (başlık, `measure_ids`, `step_user`), `lib.sh` (`id_set_measure`, `id_choose`, `id_users`); testler "00-host-prepare.sh — uid/gid of the user (T172p)" (9 test); runbook §K.11 "uid seçimi"; bu rapor "Seçim kuralı ve taban" |
-| 2 | Prova silme birimlerle (`user@<uid>.service`, `user-<uid>.slice`); `scripts/rootless/` altında uid/ad ile sinyal gönderen komut yok; yıkıcı adımlardan önce ön denetim (slice dışında prova uid'i/aralığı → "uid çakışması", hiçbir şey değişmez); kalıntı denetimi korunur | ✓ | `70-prova.sh` teardown; testler "70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)" (5 test) ve "T172p — no uid-wide signal in scripts/rootless" (2 test, tarama + taramanın kendi denetimi); runbook §K.11 adım 8 |
-| 3 | STOP satırı kayıtta ve başlatanın çıktısında; ana süreç biter bitmez grup öldürülse de kaybolmaz | ✓ (yerel benzetim) | `lib.sh` `die`/`stop_line`/`log_drain`/`log_finish`; testler "T172p (3) — the STOP line is not lost" (3 test; ikisi Linux'a özgü); yeniden üretim ve sonrası: `evidence/T172p_local-measurements_2026-12-16.md` §1. Gerçek `systemd-run` altında ölçüm kriter 6 koşusunda |
-| 4 | Testler + bozma tablosu | ✓ | aşağıda "Test Sonuçları" ve "Bozma tablosu" |
+| 1 | Uid/gid seçimi: açık `--uid`/`--gid`; küme (süreç uid/gid'leri, root Docker `Config.User` — durmuşlar dahil, ad → aynı imajdan çalışan konteynerin süreci, çözülemezse `--apply` durur; passwd/group; subuid/subgid); kural ve taban gerekçeli; önizleme değer + küme; var olan kullanıcı çakışırsa durur + çıkış yolu; ölçülemezse `--apply` durur | ✓ | `00-host-prepare.sh` (başlık, `measure_ids`, `step_user`), `lib.sh` (`id_set_measure`, `id_choose`, `id_users`); testler "00-host-prepare.sh — uid/gid of the user (T172p)" (11 test); runbook §K.11 "uid seçimi"; bu rapor "Seçim kuralı ve taban" |
+| 2 | Prova silme birimlerle (`user@<uid>.service`, `user-<uid>.slice`); `scripts/rootless/` altında uid/ad ile sinyal gönderen komut yok; yıkıcı adımlardan önce ön denetim (slice dışında prova uid'i/aralığı → "uid çakışması", hiçbir şey değişmez); kalıntı denetimi korunur | ✓ | `70-prova.sh` teardown; testler "70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)" (6 test) ve "T172p — no uid-wide signal in scripts/rootless" (2 test, tarama + taramanın kendi denetimi); runbook §K.11 adım 8 |
+| 3 | STOP satırı kayıtta ve başlatanın çıktısında; ana süreç biter bitmez grup öldürülse de kaybolmaz | ✓ (yerel benzetim) | `lib.sh` `die`/`stop_line`/`log_drain`/`log_finish`; testler "T172p (3) — the STOP line is not lost" (7 test; üçü Linux'a özgü; alt kabuktaki durmada sıra ve bekleme dosyası, `set -E` ile komut adı — doğrulama tur 1 S4-2, S4-3); yeniden üretim ve sonrası: `evidence/T172p_local-measurements_2026-12-16.md` §1. Gerçek `systemd-run` altında ölçüm kriter 6 koşusunda |
+| 4 | Testler + bozma tablosu | ✓ | aşağıda "Test Sonuçları" ve "Bozma tablosu" (21 bozma, hepsi kırmızı; doğrulama tur 1 S4-1 ile eksik üç kuralın testi eklendi, kapsam bölümün sonunda) |
 | 5 | Belgeler: §K.11, §K.10 uid'e dayanan yer, 05, DOC_CHANGELOG, tracker | ✓ | `Docs/DEPLOY_RUNBOOK.md` §K.10 notu, §K.11; `Docs/05_TECHNICAL_ARCHITECTURE.md` §8.3 v3.51; `Docs/DOC_CHANGELOG.md` (05, 11, DEPLOY_RUNBOOK); `Docs/IMPLEMENTATION_STATUS.md` |
 | 6 | Sunucuda koşu bu task'ta yok (VPS'e dokunulmaz) | ✓ (yöneticide) | Bu yapımda VPS'e bağlanılmadı; bütün ölçümler yerel (Docker kapları, Git Bash). Sunucu koşusu T172o (5)(9) ile birlikte yöneticide |
 
@@ -62,55 +63,88 @@ Kaynak: yöneticinin deneme sonuç kaydı ve kanıt dosyaları (yerel, özel rep
 
 | Tür | Sonuç | Detay |
 |---|---|---|
-| Betik testleri — Linux | ✓ 101/101 | `docker run --user 1000:1000 node:24-bookworm node --test scripts/rootless/rootless.test.mjs` (Debian bookworm, bash 5.2, root olmayan kullanıcı; Linux'a özgü testler dahil) |
-| Betik testleri — Windows (Git Bash) | ✓ 95/95 (98 testten 3'ü atlandı) | `node --test scripts/rootless/rootless.test.mjs`; Linux dosya kipi ve POSIX süreç grubu isteyen testler atlanır (CI 3c koşar) |
+| Betik testleri — Linux | ✓ 108/108 (tur 1 düzeltmesinden sonra; önce 101/101) | `docker run --user 1000:1000 node:24-bookworm node --test scripts/rootless/rootless.test.mjs` (Debian bookworm, bash 5.2, root olmayan kullanıcı; Linux'a özgü testler dahil) |
+| Betik testleri — Windows (Git Bash) | ✓ 101/101 (105 testten 4'ü atlandı; önce 95/95, 3 atlandı) | `node --test scripts/rootless/rootless.test.mjs`; Linux dosya kipi ve POSIX süreç grubu isteyen testler atlanır (CI 3c koşar) |
 | T172o testleri | ✓ 82/82 | Var olan bütün testler değişmeden geçiyor; yalnız sahte araçlar genişledi |
-| `bash -n` | ✓ | `scripts/rootless/*.sh` |
-| shellcheck | ✓ temiz | `koalaman/shellcheck:stable` 0.12.0: `shellcheck -x scripts/rootless/*.sh`; `test-fakes/docker` (CR'ları atılarak, Windows checkout'u) |
+| `bash -n` | ✓ | her dosya ayrı: `for f in scripts/rootless/*.sh; do bash -n "$f"; done` (9 dosya) |
+| shellcheck | ✓ temiz | `koalaman/shellcheck:stable` 0.12.0: `shellcheck -x scripts/rootless/*.sh` (tur 1 düzeltmesinden sonra yeniden koşuldu); `test-fakes/docker` (CR'ları atılarak, Windows checkout'u; değişmedi) |
 
-Yeni testler (19):
+Yeni testler (26; 19'u yapımda, 7'si doğrulama tur 1 S4-1/S4-2/S4-3 için):
 - **Tarama (2):** uid ya da kullanıcı adıyla süreç seçip sinyal gönderen komut yok: `pkill`, `killall`, `skill`, `snice`, `kill $(pgrep …)`, `` kill `pgrep …` ``, `pgrep … | xargs kill`, `loginctl kill-user|terminate-user`, `kill … -1`, `fuser -k`. Yorum satırları sayılmaz. Taramanın kendisi bilinen kötü ve iyi örneklerle sınanır (`kill -0 <pid>` ve `systemctl stop` serbest).
-- **00 uid seçimi (9):**
+- **00 uid seçimi (11):**
   - Aday uid'le (ve gid'le) çalışan süreç varsa sonraki boş değer seçilir; önizleme değeri ve kümeyi yazar.
   - Adayı yalnız durmuş bir root Docker konteynerinin `Config.User`'ı tutuyorsa seçilmez. Ad, aynı imajdan çalışan konteynerin sürecinden çözülür.
   - Çözülemeyen ad: önizleme uyarır, `--apply` durur.
   - Ölçüm başarısız (4 ayrı test: Docker okunamıyor, `inspect` başarısız, `ps` başarısız, `getent` başarısız): önizleme uyarır, `--apply` durur.
   - Var olan kullanıcı çakışıyorsa (dilim dışı süreç; yalnız durmuş konteynerin `Config.User`'ı) durur ve değiştiren komut çağrılmaz. Kendi dilimindeki süreçler sayılmaz.
   - `--apply` iki kez ölçer, `groupadd --gid` ve `useradd --uid --gid` ile açar.
-- **Teardown (5):**
+  - (tur 1 S4-1) Adayları bir subuid aralığı (42000+10) ve ayrı bir subgid aralığı (42010+5) kapsıyorsa ikisinin de arkasındaki ilk değer (42015) seçilir.
+  - (tur 1 S4-1) Kullanıcı yokken aynı adlı grup varsa önizleme ve `--apply` hiçbir şey değiştirmeden durur.
+- **Teardown (6):**
   - Slice dışında aynı uid'li süreç (ve aralıktaki bir id) varsa durur. `userdel`, `loginctl`, `systemctl stop`, `daemon-reload`, `pkill`/`killall`, `setuptool`, `docker compose` çağrılmaz.
   - Birimlerle durdurur. Başka uid'li canlı süreç kalır, kalıntı denetimi geçer.
   - Birim `inactive` değilse `userdel` yok.
   - Ön denetimden sonra beliren süreci kalıntı denetimi yakalar.
   - Süreçler okunamıyorsa durur.
-- **STOP satırı (3):**
+  - (tur 1 S4-1) subgid aralığı subuid aralığından farklıyken (300000+65536) yalnız subgid aralığındaki bir gid'le dilim dışında çalışan süreç → önizleme ve `--apply` hiçbir şey değiştirmeden durur.
+- **STOP satırı (7):**
   - `set -e` ile iletisiz çıkışa STOP satırı yazılır; alt kabuktaki `die` satırı bir kez yazar.
   - Linux: ana süreç biter bitmez süreç grubu SIGKILL'le öldürülse de STOP satırı kayıtta ve çıktıda, normal bitişte son satır ("done") da yerinde. `tee` 1 sn geç okur.
   - Linux: `tee` 30 sn takılı kalsa da STOP satırı kayıtta ve çıktıda; 10 sn sonra uyarı yazılır.
+  - (tur 1 S4-3) `act` içindeki bir `step_*` fonksiyonunda başarısız olan komut STOP satırında adıyla ve fonksiyonuyla yazılır (`false (line N, in step_x)`).
+  - (tur 1 S4-3) `set -E` `set -e`'nin durmadığı yerleri değiştirmez: fonksiyon içinde `|| true`, `if`, `!`, `$(false) || true`, `||` ile çağrılan başarısız fonksiyon, `first_lines` — betik sonuna kadar koşar, STOP satırı yok; `first_lines`'ın başarısız komutu kendi iletisiyle bir kez durur.
+  - (tur 1 S4-2) Alt kabuktaki `die` (`v="$(die …)"`), `tee` 1 sn geç okurken: STOP satırı önceki bütün satırların arkasında, kayıt dosyasında ve tek akışlı başlatan çıktısında bir kez; bekleme dosyası silinmiş. (Windows'ta da koşar.)
+  - (tur 1 S4-2) Linux: gerçek betikte alt kabukta durma (`70-prova.sh teardown`, prova kullanıcısının subuid aralığı yok → `< <(subid_range …)` içinde `die`), grup ana süreç biter bitmez öldürülürken: `tee` 1 sn geçken satır bir kez ve önceki satırların arkasında; `tee` 30 sn takılıyken satır yine kayıtta ve çıktıda (bekleme dosyasından).
 
 ## Bozma tablosu
 
-Her yeni durma ve seçim kuralı `scripts/rootless`'ın bir kopyasında bozuldu, bütün dosya koştu (Linux kabı). Betik ve çıktının tamamı: `evidence/T172p_local-measurements_2026-12-16.md` §3.
+Bir kural `scripts/rootless`'ın bir kopyasında bozuldu, bütün test dosyası koştu (Linux kabı `node:24-bookworm`, root olmayan kullanıcı). Betik ve ilk koşunun (B1–B15, 101 test) tam çıktısı: `evidence/T172p_local-measurements_2026-12-16.md` §3. Doğrulama tur 1'den sonra B16–B21 eklendi ve `lib.sh` değiştiği için **21 bozmanın hepsi** 108 testlik dosyayla yeniden koşuldu; aşağıdaki sayılar bu koşunun, tam çıktı evidence §4.
 
-| # | Betik | Bozulan kural | Kırmızı test | Kırmızı testler |
+| # | Betik | Bozulan kural | Kırmızı test | Kırmızı testler (kısaltılmış; tam adlar evidence §4) |
 |---|---|---|---|---|
-| B1 | `00` | Seçim host süreçlerini saymaz | 3 | a process with the candidate uid (or gid) → the next free value; the preview writes the value and the measured set; an existing user whose uid is used outside its own slice stops before any change; its own slice does not count; --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid) |
-| B2 | `00` | Sayısal `Config.User` kümeye girmez | 2 | a process with the candidate uid (or gid) → the next free value; the preview writes the value and the measured set; a root Docker container's Config.User alone holds the candidate (stopped, no process) → not chosen; a name comes from a running container of the same image |
-| B3 | `00` | Çözülemeyen ad ölçüm eksiği sayılmaz | 1 | bozma: a name in Config.User that cannot be resolved → preview warns, --apply stops before any change |
-| B4 | `00` | Root Docker okunamaması ölçüm eksiği sayılmaz | 1 | bozma: measurement fails (root Docker unreadable) → preview warns, --apply stops |
-| B5 | `00` | Ölçüm eksiği `--apply`'ı durdurmaz | 5 | bozma: a name in Config.User that cannot be resolved → preview warns, --apply stops before any change; bozma: measurement fails (root Docker unreadable) → preview warns, --apply stops; bozma: measurement fails (a container's inspect fails) → preview warns, --apply stops; bozma: measurement fails (ps fails) → preview warns, --apply stops; bozma: measurement fails (getent fails) → preview warns, --apply stops |
-| B6 | `00` | Var olan kullanıcının çakışması durdurmaz | 1 | an existing user whose uid is used outside its own slice stops before any change; its own slice does not count |
-| B7 | `00` | `useradd` açık uid/gid'siz (eski davranış) | 1 | --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid) |
-| B8 | `00` | `useradd`'dan hemen önce yeniden ölçüm yok | 1 | --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid) |
-| B9 | `70` | Teardown ön denetimi yok | 1 | bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply) |
-| B10 | `70` | Teardown yine uid'e göre öldürür (`pkill -KILL -u`) | 3 | no script selects processes by uid or user name and signals them; teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes; bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o) |
-| B11 | `70` | Ön denetim provanın kendi dilimini de sayar | 3 | bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply); teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes; bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o) |
-| B12 | `70` | Birimler etkinken `userdel` durmaz | 1 | bozma: the slice still active after systemctl stop → stops, userdel not run |
-| B13 | `lib` | `die` STOP satırını yalnız `tee`'ye bırakır | 1 | a log writer stuck longer than 10 s: the STOP line is still in the log file and the starter's output |
-| B14 | `lib` | Çıkışta `tee` beklenmez (EXIT trap yok) | 2 | an exit under set -e without die gets a STOP line; a die in a subshell writes it once; STOP line in the log file and in the starter's output although the process group is killed as soon as the main process ends |
-| B15 | `lib` | `set -e` ile iletisiz çıkışa STOP satırı yazılmaz | 1 | an exit under set -e without die gets a STOP line; a die in a subshell writes it once |
+| B1 | `00` | Seçim host süreçlerini saymaz | 3 | aday uid'li süreç → sonraki değer; var olan kullanıcının dilim dışı çakışması; `--apply` iki ölçüm + açık uid |
+| B2 | `00` | Sayısal `Config.User` kümeye girmez | 2 | aday uid'li süreç → sonraki değer; yalnız durmuş konteynerin `Config.User`'ı → seçilmez |
+| B3 | `00` | Çözülemeyen ad ölçüm eksiği sayılmaz | 1 | çözülemeyen ad → `--apply` durur |
+| B4 | `00` | Root Docker okunamaması ölçüm eksiği sayılmaz | 1 | ölçüm başarısız (root Docker okunamıyor) |
+| B5 | `00` | Ölçüm eksiği `--apply`'ı durdurmaz | 5 | çözülemeyen ad; ölçüm başarısız × 4 (Docker, `inspect`, `ps`, `getent`) |
+| B6 | `00` | Var olan kullanıcının çakışması durdurmaz | 1 | var olan kullanıcının dilim dışı çakışması |
+| B7 | `00` | `useradd` açık uid/gid'siz (eski davranış) | 1 | `--apply` iki ölçüm + açık uid |
+| B8 | `00` | `useradd`'dan hemen önce yeniden ölçüm yok | 1 | `--apply` iki ölçüm + açık uid |
+| B9 | `70` | Teardown ön denetimi yok | 2 | dilim dışı prova uid'li süreç; dilim dışı subgid aralığındaki gid'li süreç |
+| B10 | `70` | Teardown yine uid'e göre öldürür (`pkill -KILL -u`) | 3 | uid ile sinyal taraması; birimlerle durdurma; ön denetimden sonra beliren süreç |
+| B11 | `70` | Ön denetim provanın kendi dilimini de sayar | 4 | dilim dışı prova uid'li süreç; birimlerle durdurma; ön denetimden sonra beliren süreç; subgid aralığı |
+| B12 | `70` | Birimler etkinken `userdel` durmaz | 1 | birim `deactivating` → `userdel` yok |
+| B13 | `lib` | `die` STOP satırını yalnız `tee`'ye bırakır | 2 | `tee` 10 sn'den uzun takılı; alt kabukta durma + grup öldürülür (Linux) |
+| B14 | `lib` | Çıkışta `tee` beklenmez (EXIT trap yok) | 5 | iletisiz `set -e` çıkışı; errtrace `act`/`step_*`; alt kabuk sırası (`tee` 1 sn geç); grup öldürülür; alt kabukta durma + grup öldürülür |
+| B15 | `lib` | `set -e` ile iletisiz çıkışa STOP satırı yazılmaz | 2 | iletisiz `set -e` çıkışı; errtrace `act`/`step_*` |
+| B16 | `lib` | Seçim subuid/subgid aralıklarını dışlamaz (tur 1 S4-1, P9) | 1 | aralıklar adayları kapsıyor → 42015 |
+| B17 | `00` | Kullanıcısız kalmış aynı adlı grup durdurmaz (tur 1 S4-1, P11) | 1 | kalıntı grup → iki kipte durur |
+| B18 | `lib` | Ön denetim subgid aralığını yok sayar (tur 1 S4-1, T8) | 1 | dilim dışı subgid aralığındaki gid'li süreç |
+| B19 | `lib` | Alt kabuktaki `die` satırı doğrudan yazar (tur 1 S4-2, eski davranış) | 2 | alt kabuk sırası (`tee` 1 sn geç); alt kabukta durma + grup öldürülür (Linux) |
+| B20 | `lib` | Alt kabuktaki `die` bekleme dosyasına yazmaz (tur 1 S4-2) | 1 | alt kabukta durma + `tee` takılı (Linux) |
+| B21 | `lib` | `set -E` yok (tur 1 S4-3) | 1 | errtrace `act`/`step_*` |
 
-Bozulmamış kopya: 101/101 geçti. 15 bozmanın hepsi en az bir testi kırmızıya çevirdi; uygulanamayan bozma yok. Tam koşudan sonra bir testin adı değişti (virgül eklendi; deponun sır kalıbı denetimi 12 küçük harfli kelimeyi durdurdu); o adı içeren B1, B7, B8 yeni adla yeniden koşuldu, sonuç aynı (evidence §3).
+Bozulmamış kopya: 108/108 geçti. 21 bozmanın hepsi en az bir testi kırmızıya çevirdi; uygulanamayan bozma yok.
+
+**Kapsam (doğrulama tur 1 S4-4 ile düzeltildi):** Yapım raporunun ilk hâli "her yeni durma ve seçim kuralı bozuldu" diyordu. Bu geniş bir iddiaydı: seçimde subid aralığı dışlaması, kullanıcısız kalan aynı adlı grup ve ön denetimde subgid aralığı bozulmamıştı ve testleri yoktu; doğrulayıcı üçünü bozdu, hiçbir test kırmızıya dönmedi. Üçünün testi eklendi (B16–B18). Tablo şimdi şunu kapsar: T172p'nin seçim kuralları, ölçüm eksiğinde durma, var olan kullanıcının çakışması, açık uid ile `useradd` ve yeniden ölçüm, teardown'un ön denetimi, birimlerle durdurma, birim denetimi ve STOP satırının kuralları. Bozulmamış, yalnız testle ya da hiç sınanmamış T172p durmaları:
+- Ölçüm eksiğinin öteki kaynakları (`inspect`, `ps`, `getent`) ayrı ayrı bozulmadı; her birinin kendi testi iletisini denetler. Okunamayan subid dosyasının ölçüm eksiği sayılmasının testi yok.
+- `step_user`'daki üç güvenlik ağı testsiz ve bozmasız: ilk ölçümle ikincisi arasında aday kullanılmaya başladıysa durma, 42000–59999'da boş değer yoksa durma, `useradd`'dan sonra uid/gid seçilen değer değilse durma.
+- Teardown'da süreçler okunamayınca ve kalıntı süreç bulununca durmanın testleri var (yapımda bozulmadı; doğrulayıcının T7 ve T6 bozmaları kırmızıydı).
+
+## Doğrulama
+
+| Alan | Sonuç |
+|---|---|
+| Doğrulama durumu | ✓ PASS — tur 1 (2026-12-16, incelenen HEAD `1645868d`; bağımsız doğrulama alt ajanı) |
+| Bulgu sayısı | 4 × S4 (engel değil); S1/S2/S3 yok |
+| Düzeltme gerekli mi | Hayır (PASS); dördü de aynı dalda kapatıldı (`550e3ac0` + bu rapor) |
+| Rapor | yerel, repoda değil: yöneticinin çalışma klasöründe `T172p-DOGRULAMA-RAPORU-1.md` |
+
+Tur 1 bulgularının kapatılışı (bu dal: S4-1–S4-3 commit `550e3ac0`, S4-4 kapanış commit'i):
+- **S4-1 — üç yeni kuralın testi yoktu** (seçimde subid aralığı dışlaması, kullanıcısız kalmış aynı adlı grup, ön denetimde subgid aralığı): üç test eklendi; her kural bozuldu, test kırmızıya döndü, geri alındı (bozma tablosu B16, B17, B18).
+- **S4-2 — alt kabuktaki `die`'ın STOP satırı önceki satırlardan önce yazılabiliyordu:** runbook'u gerçeğe göre yazmak yerine **sıra düzeltildi**. Gerekçe: satırın kendisi zaten iki yere yazılıyordu, eksik olan yalnız sıraydı; `tee`'ye giden akış FIFO olduğu için alt kabuğun satırı o akışa yazması önceki satırların arkasına düşmesini kendiliğinden sağlar. Kaybolmama güvencesi (kriter 3) bekleme dosyasıyla korunur: ana süreç çıkarken `tee`'yi bekler, dosyada olmayan satırı kendisi yazar. Risk küçük: değişiklik alt kabuk dalında; ana kabuk yoluna yalnız `tee` beklendikten sonra bekleyen satırların yazılması eklendi; T172o ve T172p'nin bütün testleri geçiyor. Kanıt: alt kabuk sırası testi (Windows ve Linux; `tee` 1 sn geç), gerçek betikte alt kabukta durma + grup öldürülür testi (Linux; `tee` 1 sn geç ve 30 sn takılı); bozma B19 (eski davranış) 2 kırmızı, B20 (bekleme dosyası yok) 1 kırmızı. Runbook §K.11 STOP paragrafı yeni davranışa göre yazıldı (`tee` 10 sn'den uzun takılırsa satır sona eklenir).
+- **S4-3 — "last failed command" çoğunlukla `unknown`:** `start_log` `set -E` açar; ERR trap'i komutu, satırı, dosyayı ve fonksiyonu yazar. Var olan davranışın bozulmadığı: `act … step_*` içindeki başarısız komut adıyla yazılır (yeni test); `|| true`, `if`, `!`, `$(…) || true`, `||` ile çağrılan fonksiyon ve `first_lines` değişmedi (yeni test); bütün dosya Linux'ta 108/108, Windows'ta 101/101. Bozma B21 (`set -E` yok) 1 kırmızı.
+- **S4-4 — rapordaki bozma iddiası kapsamdan genişti:** "Bozma tablosu" bölümü yeniden yazıldı; sonunda bozulmamış ya da testsiz kalan T172p durmaları açıkça sayıldı.
 
 ## Dış Varsayımlar (Adım 4)
 
@@ -134,7 +168,7 @@ Bozulmamış kopya: 101/101 geçti. 15 bozmanın hepsi en az bir testi kırmız�
 
 ## Commit & PR
 - Branch: `task/T172p-rootless-uid`
-- Commit: `5ed6df1e` (kod, testler, belgeler, kanıt) + rapor/tracker commit'i
+- Commit: `5ed6df1e` (kod, testler, belgeler, kanıt) + `1645868d` (rapor, tracker, memory) + `550e3ac0` (doğrulama tur 1 S4-1/S4-2/S4-3 düzeltmesi) + kapanış commit'i (rapor, tracker, memory)
 - PR: #414
 - CI: yöneticide (yönetici düzeni istisnası)
 
@@ -144,6 +178,7 @@ Bozulmamış kopya: 101/101 geçti. 15 bozmanın hepsi en az bir testi kırmız�
 - **Durmuş konteynerde ad:** ad içeren `Config.User`'ı olan durmuş bir konteynerin imajından çalışan konteyner yoksa `--apply` durur (tanım gereği). Sunucuda böyle bir konteyner varsa (ör. eski tek seferlik bir iş) yönetici ya onu sahip onayıyla siler ya da durumu sahibe sorar. Konteyner başlatılarak ad çözülmez.
 - **Yeni kullanıcının subuid aralığı:** aralığı `useradd` ayırır (`SUB_UID_MIN` 100000 ve sonrası). Bu aralığın ölçülen kümedeki bir id'yi içerip içermediği `00`'da denetlenmiyor. Ölçülen konteyner uid'lerinin en büyüğü 65534 olduğu için bugün çakışma yoktur. Provada teardown'un ön denetimi aralığı da kapsar. (öneriyle kaydedildi — ⚠: yeni durma kuralı eklenmedi, kapsam tanımdaki küme)
 - **Silinen kullanıcının uid'inin yeniden kullanılması:** prova silinip `skinora` sonra açılırsa aynı değeri (42000) alabilir. Prova teardown'unun kalıntı denetimi `/home`, `/tmp`, `/var/tmp`'de prova uid'li dosya kalmadığını ölçer; başka yerlerde kalan dosya `skinora`'ya geçmiş olur. Bu, Linux'ta uid yeniden kullanımının genel sınırıdır. Prova verisi canlı veri değildir.
+- **Testsiz güvenlik ağları:** `step_user`'daki üç durma (iki ölçüm arasında aday kullanılmaya başladı, boş değer yok, `useradd` sonrası uid/gid farklı) ve okunamayan subid dosyasının ölçüm eksiği sayılması testsiz (bozma tablosu "Kapsam"). Doğrulama tur 1 bunları bulgu saymadı; istenirse ayrı küçük bir test işi.
 - **(6) sunucu koşusu:** prova ve `skinora` kullanıcılarının uid'i, ön denetim kaydı ve STOP satırının `systemd-run` altında birim kaydında görünmesi kontrol merkezi Faz 2'nin yeni deneme planında ölçülür (yönetici).
 
 ## Notlar
