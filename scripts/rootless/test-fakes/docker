@@ -7,6 +7,11 @@ S="$FAKE_DIR/$side"
 printf 'docker %s\n' "$*" >> "$S/calls.log"
 all="$*"
 last="${!#}"
+# $S/compose_warn: every compose call writes these lines to stderr first, the way
+# compose warns about a variable missing from .env.trial; $S/cli_warn: the same
+# for every other docker call (validation round 3, S4-1)
+if [ "$1" = compose ]; then [ -f "$S/compose_warn" ] && cat "$S/compose_warn" >&2
+else [ -f "$S/cli_warn" ] && cat "$S/cli_warn" >&2; fi
 case "$1" in
   info)
     if [ "$side" = user ]; then echo '["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]'
@@ -34,6 +39,10 @@ case "$1" in
       # tag|running image id; $S/cimage_<container> = an id the tag no longer points to
       *'{{.Config.Image}}|{{.Image}}'*) echo "img-$last|$(cat "$S/cimage_$last" 2>/dev/null || echo sha256:aa)" ;;
       *Config.Image*) echo "img-$last" ;;
+      # 50-verify stack.realip-chain: the cloudflared address; $S/inspect_fail = that inspect fails
+      *NetworkSettings*)
+        [ -f "$S/inspect_fail" ] && { echo "Error response from daemon: No such object: $last" >&2; exit 1; }
+        echo 172.30.161.250 ;;
       *) echo "/c img user=" ;;
     esac ;;
   image)
@@ -70,6 +79,12 @@ case "$1" in
       *"config --services"*)
         [ -f "$S/config_fail" ] && { echo "invalid compose file" >&2; exit 15; }
         cat "$S/services.txt" 2>/dev/null ;;
+      # 15-images: compose's image list ($S/images.txt); $S/images_fail = compose config fails
+      *"config --images"*)
+        [ -f "$S/images_fail" ] && { echo "invalid compose file" >&2; exit 15; }
+        cat "$S/images.txt" 2>/dev/null ;;
+      # 50-verify stack.realip-chain: the cloudflared container ($S/cloudflared; none by default)
+      *"ps -q skinora-cloudflared"*) cat "$S/cloudflared" 2>/dev/null ;;
       # 50-verify: Grafana's alert list ($S/alerts.json; default: none firing)
       *"exec -T skinora-grafana"*)
         if [ -f "$S/alerts.json" ]; then cat "$S/alerts.json"; else printf '%s' '{"status":"success","data":{"alerts":[]}}'; fi ;;
@@ -88,7 +103,7 @@ case "$1" in
           *) printf 000 ;;
         esac ;;
       *"DBCC CHECKDB"*) cat "$S/checkdb" 2>/dev/null; exit "$(cat "$S/checkdb_exit" 2>/dev/null || echo 0)" ;;
-      *COUNT_BIG*) cat "$S/money.tsv" ;;
+      *COUNT_BIG*) cat "$S/money.tsv"; exit "$(cat "$S/money_exit" 2>/dev/null || echo 0)" ;;
     esac ;;
 esac
 exit 0

@@ -10,7 +10,7 @@
 #      needrestart only lists, restarts nothing — a restarted root dockerd would
 #      restart the live stack)
 #   2. the user: no password (locked), no sudo, no SSH key, shell nologin,
-#      not in the docker group
+#      not in the docker group (an existing user: the same is checked, or it stops)
 #   3. one subordinate uid/gid range of 65536 ids that overlaps no other range
 #   4. (rehearsal user only) systemd MemoryMax on user-<uid>.slice — protects the live stack
 #   5. loginctl enable-linger (the user's systemd starts at boot without a login)
@@ -129,6 +129,28 @@ if getent passwd "$USER_NAME" >/dev/null; then
     case "$g" in docker|sudo|admin|wheel) die "user $U_NAME is in group '$g' — it must have no root Docker access and no sudo";; esac
   done
   [ ! -e "$U_HOME/.ssh/authorized_keys" ] || die "user $U_NAME has $U_HOME/.ssh/authorized_keys — no SSH key is allowed"
+  # An existing user must not be able to log in either, as step 2 would have
+  # made it: shell nologin and password locked (`passwd -S` field 2 = L;
+  # validation round 3, S4-6). passwd -S needs root: unreadable in preview
+  # warns (not measured), --apply stops (fail-closed).
+  pw="$(getent passwd "$U_NAME")" || die "cannot read the passwd entry of $U_NAME"
+  shell="${pw##*:}"
+  case "$shell" in
+    */nologin) ;;
+    *) die "user $U_NAME exists with shell '$shell' — it must be nologin (usermod --shell /usr/sbin/nologin $U_NAME, then run again)" ;;
+  esac
+  PERR="$RUN_DIR/passwd-S-$U_NAME.err" prc=0
+  pst="$(passwd -S "$U_NAME" 2>"$PERR")" || prc=$?
+  if [ "$prc" != 0 ]; then
+    if [ "$APPLY" = 1 ]; then
+      die "passwd -S $U_NAME failed (exit $prc; $(stderr_tail "$PERR")) — password state not measured; --apply stops (fail-closed)"
+    fi
+    warn "passwd -S $U_NAME failed (exit $prc; not root?) — password state not measured; --apply will stop here unless it can be read"
+  else
+    read -r _ pstate _ <<<"$pst"
+    [ "$pstate" = L ] || die "user $U_NAME exists and its password is not locked (passwd -S: '$pst') — lock it (passwd -l $U_NAME), then run again"
+    log "user $U_NAME: password locked (passwd -S: L), shell $shell"
+  fi
 else
   log "user $USER_NAME does not exist (created by step 2)"
 fi

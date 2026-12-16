@@ -25,7 +25,10 @@
 #   /api/health 200 and /nginx-health "ok" on 127.0.0.1:8090, Grafana's firing
 #   alert list (verify/alerts-<stage>.txt; after: no alert that was not firing
 #   before), the cloudflared address nginx trusts (172.30.161.250) unchanged,
-#   published ports only on 127.0.0.1.
+#   all three published ports (8090, 3011, 3012) on 127.0.0.1 and nowhere else.
+# Lists and query results are read from stdout only; the stderr of each measured
+# command (compose's warnings, e.g. a variable missing from .env.trial) goes to
+# verify/<name>-<stage>-<side>.err and into the log.
 #   --side user also: the daemon is rootless; the root daemon is inactive and
 #   not enabled; NO process of any project container runs as host uid 0.
 # --network: from inside a container an outside name resolves and answers;
@@ -95,6 +98,9 @@ if [ "$DB_ONLY" = 1 ]; then SUFFIX="$SUFFIX-db"; fi
 if [ "$NETWORK" = 1 ]; then SUFFIX="$SUFFIX-net"; fi
 RESULT="$VDIR/result-$STAGE-$SIDE$SUFFIX.txt"
 : > "$RESULT"
+# stderr of a measured command: its own file next to the result, and the log
+# (lib.sh log_stderr; validation round 3, S4-1)
+err_file() { printf '%s/%s-%s-%s%s.err' "$VDIR" "$1" "$STAGE" "$SIDE" "$SUFFIX"; }
 [ "$SIDE" = user ] && load_user "$USER_NAME"
 
 FAILS=0
@@ -105,13 +111,18 @@ check() { # check <name> PASS|FAIL|UNMEASURED <detail>
 C() { compose "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$@"; }
 
 # ---- database ----------------------------------------------------------------------------------
+# (stdout only is the result: sqlcmd prints CHECKDB's messages there; compose's
+# warnings on stderr go to their own file — S4-1)
 if [ "$SKIP_CHECKDB" = 1 ]; then
   log "db.checkdb skipped (rehearsal: live database, count only)"
-elif out="$(db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "DBCC CHECKDB ([$DB_NAME]) WITH NO_INFOMSGS, ALL_ERRORMSGS" 2>&1)"; then
-  if [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ]; then check "db.checkdb" PASS "$DB_NAME clean"
-  else check "db.checkdb" FAIL "$(printf '%s' "$out" | head -c 400)"; fi
 else
-  check "db.checkdb" FAIL "sqlcmd failed: $(printf '%s' "$out" | head -c 400)"
+  ERR="$(err_file checkdb)" rc=0
+  out="$(db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "DBCC CHECKDB ([$DB_NAME]) WITH NO_INFOMSGS, ALL_ERRORMSGS" 2>"$ERR")" || rc=$?
+  log_stderr "$ERR" "DBCC CHECKDB"
+  if [ "$rc" != 0 ]; then
+    check "db.checkdb" FAIL "sqlcmd failed (exit $rc): $(printf '%s' "$out" | head -c 300 | tr '\n' ' ') — $(stderr_tail "$ERR")"
+  elif [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ]; then check "db.checkdb" PASS "$DB_NAME clean"
+  else check "db.checkdb" FAIL "$(printf '%s' "$out" | head -c 400)"; fi
 fi
 
 # Equality is the --db-only pair's job: only then is nothing writing. With the
@@ -126,7 +137,10 @@ if [ "$DB_ONLY" = 1 ]; then
 else
   MONEY="$VDIR/money-$STAGE-stack-$(date -u +%H%M%S).tsv"
 fi
-if db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "$(money_snapshot_sql "$AS_OF")" > "$MONEY.part" 2>&1; then
+ERR="$(err_file money)" rc=0
+db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "$(money_snapshot_sql "$AS_OF")" > "$MONEY.part" 2>"$ERR" || rc=$?
+log_stderr "$ERR" "the money query"
+if [ "$rc" = 0 ]; then
   mv "$MONEY.part" "$MONEY"
   n="$(grep -c '|' "$MONEY" || true)"
   if [ "$n" = "${#MONEY_TABLES[@]}" ]; then
@@ -151,7 +165,7 @@ if db_query "$SIDE" "$DEPLOY_DIR" "$PROFILES" "$DB_NAME" "$(money_snapshot_sql "
     fi
   fi
 else
-  check "db.money.snapshot" FAIL "query failed: $(head -c 400 "$MONEY.part")"
+  check "db.money.snapshot" FAIL "query failed (exit $rc): $(head -c 300 "$MONEY.part" | tr '\n' ' ') — $(stderr_tail "$ERR")"
 fi
 
 # ---- stack -----------------------------------------------------------------------------------------
@@ -159,23 +173,28 @@ if [ "$DB_ONLY" = 0 ]; then
   # Expected services: compose's own list for the same files and profiles that
   # `up -d` uses (`config --services`), not a copy kept here. An empty or failed
   # list, a failed `docker ps` or no container is never PASS (round 2, S4-4).
+  # The lists are stdout only; stderr (compose's warnings) has its own file (S4-1).
   rc=0 crc=0 expected="" cids=""
-  expected="$(C config --services 2>&1)" || rc=$?
-  cids="$(dk "$SIDE" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" 2>&1)" || crc=$?
+  CERR="$(err_file compose-config)" PERR="$(err_file docker-ps)" IERR="$(err_file docker-inspect)"
+  expected="$(C config --services 2>"$CERR")" || rc=$?
+  log_stderr "$CERR" "compose config --services"
+  cids="$(dk "$SIDE" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" 2>"$PERR")" || crc=$?
+  log_stderr "$PERR" "docker ps"
   if [ "$rc" != 0 ]; then
-    check "stack.containers" FAIL "compose config --services failed (exit $rc): ${expected:0:200}"
+    check "stack.containers" FAIL "compose config --services failed (exit $rc)${expected:+: ${expected:0:200}} — $(stderr_tail "$CERR")"
   elif [ -z "$(tr -d '[:space:]' <<<"$expected")" ]; then
     check "stack.containers" UNMEASURED "compose config --services listed no service"
   elif [ "$crc" != 0 ]; then
-    check "stack.containers" FAIL "docker ps failed (exit $crc): ${cids:0:200}"
+    check "stack.containers" FAIL "docker ps failed (exit $crc)${cids:+: ${cids:0:200}} — $(stderr_tail "$PERR")"
   elif [ -z "$(tr -d '[:space:]' <<<"$cids")" ]; then
     check "stack.containers" FAIL "no $ROOTLESS_PROJECT container (expected: $(tr '\n' ' ' <<<"$expected"))"
   else
     bad="" seen=" " missing="" extra="" nexp=0
+    : > "$IERR"
     while IFS= read -r c; do
       [ -n "$c" ] || continue
       line="" irc=0
-      line="$(dk "$SIDE" inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>&1)" || irc=$?
+      line="$(dk "$SIDE" inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>>"$IERR")" || irc=$?
       if [ "$irc" != 0 ] || [ -z "$line" ]; then bad="$bad $c=inspect-failed"; continue; fi
       read -r svc st code health <<<"$line"
       seen="$seen$svc "
@@ -186,6 +205,7 @@ if [ "$DB_ONLY" = 0 ]; then
           [ "$st" = running ] && { [ "$health" = healthy ] || [ "$health" = - ]; } || bad="$bad $svc=$st/$health" ;;
       esac
     done <<<"$cids"
+    log_stderr "$IERR" "docker inspect (containers)"
     while IFS= read -r s; do
       [ -n "$s" ] || continue
       nexp=$((nexp + 1))
@@ -248,8 +268,14 @@ if [ "$DB_ONLY" = 0 ]; then
   if [ "$cf" = - ]; then
     :
   elif [ -n "$cf" ]; then
-    ip="$(dk "$SIDE" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cf")"
-    if grep -q 'set_real_ip_from 172.30.161.250;' "$DEPLOY_DIR/nginx/nginx.conf" && [ "$ip" = 172.30.161.250 ]; then
+    # (a failing inspect writes its result line; it used to end the script under
+    # set -e with no line at all — validation round 3, S4-5)
+    ip="" irc=0 RERR="$(err_file realip-inspect)"
+    ip="$(dk "$SIDE" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cf" 2>"$RERR")" || { irc=$?; ip=""; }
+    log_stderr "$RERR" "docker inspect (cloudflared)"
+    if [ "$irc" != 0 ]; then
+      check "stack.realip-chain" FAIL "docker inspect of the cloudflared container failed (exit $irc) — $(stderr_tail "$RERR")"
+    elif grep -q 'set_real_ip_from 172.30.161.250;' "$DEPLOY_DIR/nginx/nginx.conf" && [ "$ip" = 172.30.161.250 ]; then
       check "stack.realip-chain" PASS "cloudflared 172.30.161.250 = nginx set_real_ip_from"
     else
       check "stack.realip-chain" FAIL "cloudflared '$ip' / nginx.conf set_real_ip_from"
@@ -258,11 +284,20 @@ if [ "$DB_ONLY" = 0 ]; then
     check "stack.realip-chain" UNMEASURED "no cloudflared container"
   fi
 
+  # All three published ports on 127.0.0.1 and none of them anywhere else
+  # (one of three was enough before — validation round 3, S4-4).
   listen="$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E ':(8090|3011|3012)$' | sort -u | tr '\n' ' ' || true)"
-  if [ -n "$listen" ] && ! grep -qvE '^127\.0\.0\.1:' <<<"$(tr ' ' '\n' <<<"$listen" | sed '/^$/d')"; then
+  pmissing="" pother=""
+  for p in 8090 3011 3012; do
+    case " $listen " in *" 127.0.0.1:$p "*) ;; *) pmissing="$pmissing 127.0.0.1:$p" ;; esac
+  done
+  for a in $listen; do
+    case "$a" in 127.0.0.1:*) ;; *) pother="$pother $a" ;; esac
+  done
+  if [ -z "$pmissing" ] && [ -z "$pother" ]; then
     check "stack.ports" PASS "$listen"
   else
-    check "stack.ports" FAIL "listening: '${listen:-none}' (want 127.0.0.1:8090/3011/3012 only)"
+    check "stack.ports" FAIL "${pmissing:+not listening:$pmissing; }${pother:+not on 127.0.0.1:$pother; }listening: '${listen:-none}' (want 127.0.0.1:8090/3011/3012 only)"
   fi
 
   if [ "$SIDE" = user ]; then

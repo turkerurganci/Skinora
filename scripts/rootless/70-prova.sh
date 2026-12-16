@@ -108,7 +108,7 @@ if [ "$CMD" = setup ]; then
   }
   act "rehearsal directory $PDIR: repo at $COMMIT, empty secret files + new sa password, minimal .env.trial, backup chain copy" \
       "70-prova.sh teardown" step_setup
-  log "next: 40-ownership.sh --to user --user $PROVA_USER --deploy-dir $PDIR, 15-images.sh, 20-export.sh --from root --live-copy, 30-import.sh --to user --user $PROVA_USER --deploy-dir $PDIR (§K.11)"
+  log "next: 40-ownership.sh --to user --user $PROVA_USER --deploy-dir $PDIR, 15-images.sh --user $PROVA_USER --deploy-dir $PDIR, 20-export.sh --from root --live-copy, 30-import.sh --to user --user $PROVA_USER --deploy-dir $PDIR (§K.11)"
 fi
 
 # ---------------------------------------------------------------------------------------------------

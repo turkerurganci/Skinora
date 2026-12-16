@@ -4,6 +4,8 @@
 # daemon into the user's rootless daemon (DEPLOY_RUNBOOK §K.11).
 #
 #   sudo scripts/rootless/15-images.sh --user skinora --run-id <id> [--apply]
+#   sudo scripts/rootless/15-images.sh --user skinora-prova \
+#        --deploy-dir /home/skinora-prova/skinora --run-id <id> [--apply]   (rehearsal, 5)
 #
 # The rootless daemon has its own image store: without this step compose would
 # rebuild backend / frontend / sidecars (28 min measured, §K.10) and could pull
@@ -14,6 +16,12 @@
 # every container's running image id equals the id its tag points to today
 # (otherwise stops — the tag would move a different image). After: the layer
 # list (RootFS.Layers) of every image is equal on both daemons.
+# Compose's own image list (`config --images`, same files and profiles as
+# `up -d` in <deploy-dir>) is compared with that list: an image compose wants
+# that no project container uses (e.g. a one-shot whose container is gone) and
+# that the user's daemon does not have would only show up inside the downtime,
+# at 30-import's `--pull never`. --apply stops before the transfer, preview warns
+# (validation round 3, S4-2). Compose's stderr goes to its own file.
 # Rollback: as the user, `docker image rm <images>` (or leave them; nothing uses
 # them while the root stack runs).
 # =============================================================================
@@ -22,18 +30,22 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/rootless/lib.sh
 . "$HERE/lib.sh"
 
-USER_NAME="" RUN_ID=""
+USER_NAME="" RUN_ID="" DEPLOY_DIR="$ROOTLESS_DEFAULT_DEPLOY_DIR" PROFILES="$ROOTLESS_DEFAULT_PROFILES"
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) USER_NAME="${2:-}"; shift 2 ;;
     --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --deploy-dir) DEPLOY_DIR="${2:-}"; shift 2 ;;
+    --profiles) PROFILES="${2:-}"; shift 2 ;;
     --apply) APPLY=1; shift ;;
-    -h|--help) sed -n '3,6p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    -h|--help) sed -n '3,8p' "${BASH_SOURCE[0]}"; exit 2 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 validate_user "$USER_NAME"
 validate_run_id "$RUN_ID"
+validate_deploy_dir "$USER_NAME" "$DEPLOY_DIR"
+[[ "$PROFILES" =~ ^[a-z\ ]*$ ]] || die "--profiles takes lower-case profile names separated by spaces"
 require_root_for_apply
 RUN_DIR="$(run_dir_of "$RUN_ID")"
 start_log "$RUN_DIR"
@@ -65,6 +77,42 @@ done
 
 load_user "$USER_NAME"
 is_rootless_daemon user || die "the daemon of $U_NAME is not rootless/not running (00-host-prepare.sh first)"
+
+# ---- compose's own image list (S4-2) -----------------------------------------------------
+# Read with the root CLI: before 40-ownership.sh, .env.trial is root's (600).
+# `config` reads files only; it does not talk to a daemon.
+gap() { # --apply: stop before anything moves; preview: say what --apply will do
+  if [ "$APPLY" = 1 ]; then die "$1 — --apply stops before the transfer"; fi
+  warn "$1 — --apply will stop here"
+}
+IERR="$RUN_DIR/compose-images-$USER_NAME.err"
+wrc=0
+WANT_RAW="$(compose root "$DEPLOY_DIR" "$PROFILES" config --images 2>"$IERR")" || wrc=$?
+log_stderr "$IERR" "compose config --images"
+mapfile -t WANT < <(sed '/^$/d' <<<"$WANT_RAW" | LC_ALL=C sort -u)
+if [ "$wrc" != 0 ]; then
+  gap "compose config --images failed (exit $wrc) — $(stderr_tail "$IERR"); compose's image list not measured"
+elif [ "${#WANT[@]}" = 0 ]; then
+  gap "compose config --images listed no image — compose's image list not measured"
+else
+  MOVED=" "
+  for i in "${IMAGES[@]}"; do MOVED="$MOVED$(image_ref_norm "$i") "; done
+  NOT_THERE=""
+  for w in "${WANT[@]}"; do
+    case "$MOVED" in *" $(image_ref_norm "$w") "*) continue ;; esac
+    if dk user image inspect "$w" >/dev/null 2>&1; then
+      log "image $w: compose wants it, no project container uses it — already on $U_NAME's daemon"
+      continue
+    fi
+    if dk root image inspect "$w" >/dev/null 2>&1; then NOT_THERE="$NOT_THERE $w (on the root daemon)"
+    else NOT_THERE="$NOT_THERE $w (not on the root daemon either)"; fi
+  done
+  if [ -n "$NOT_THERE" ]; then
+    gap "compose wants image(s) that no project container uses and $U_NAME's daemon does not have:$NOT_THERE — 30-import.sh (--pull never) would stop inside the downtime; bring them to $U_NAME's daemon first (docker save on the root daemon | docker load as $U_NAME) and run 15-images.sh again"
+  else
+    log "OK compose config --images (${#WANT[@]}): every image is in the transfer list or already on $U_NAME's daemon"
+  fi
+fi
 
 step_transfer() {
   local started=$SECONDS

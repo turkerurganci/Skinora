@@ -109,6 +109,25 @@ first_lines() {
   [ -z "$out" ] || sed -n "1,${n}p" <<<"$out"
 }
 
+# A list or a query result is read from a command's stdout only; its stderr goes
+# to a file of its own. Compose writes warnings there (e.g. a variable missing
+# from .env.trial) even when it succeeds — mixed in with `2>&1` such a line became
+# a "service" or a result row (validation round 3, S4-1).
+# log_stderr <file> <what> — the file's first lines into the log; nothing when empty.
+log_stderr() {
+  [ -s "$1" ] || return 0
+  log "stderr of $2 ($(wc -l < "$1") line(s), kept in $1):"
+  sed -n '1,10p' "$1" | sed 's/^/    /'
+}
+
+# stderr_tail <file> — "stderr → <file>: <last non-empty line>", for a FAIL/STOP reason.
+stderr_tail() {
+  local l
+  l="$(grep -v '^[[:space:]]*$' "$1" 2>/dev/null || true)"
+  l="${l##*$'\n'}"
+  printf 'stderr → %s%s' "$1" "${l:+: ${l:0:200}}"
+}
+
 # start_log <run_dir> — every later line also goes to <run_dir>/logs/<script>-<time>.log
 start_log() {
   local dir="$1/logs"
@@ -302,6 +321,17 @@ is_rootless_daemon() {
   local sec
   sec="$(dk "$1" info --format '{{json .SecurityOptions}}' 2>/dev/null)" || return 2
   [[ "$sec" == *name=rootless* ]]
+}
+
+# image_ref_norm <ref> — one spelling per image reference, so that compose's
+# `config --images` and a container's .Config.Image compare: no docker.io/ or
+# library/ prefix, ":latest" when neither a tag nor a digest is given.
+image_ref_norm() {
+  local r="$1"
+  r="${r#docker.io/}"
+  r="${r#library/}"
+  case "${r##*/}" in *:*|*@*) ;; *) r="$r:latest" ;; esac
+  printf '%s\n' "$r"
 }
 
 # volume_name <key> — full name of a compose volume.

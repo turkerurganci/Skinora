@@ -82,8 +82,21 @@ echo "$2"
 printf 'curl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
 case "$*" in *http_code*) printf 200 ;; *) echo ok ;; esac
 `,
+  // $FAKE_DIR/ss.txt: the listening addresses, one per line (default: all three on 127.0.0.1)
   ss: `#!/usr/bin/env bash
+if [ -f "$FAKE_DIR/ss.txt" ]; then
+  while read -r a; do [ -n "$a" ] && printf 'LISTEN 0 4096 %s 0.0.0.0:*\\n' "$a"; done < "$FAKE_DIR/ss.txt"
+  exit 0
+fi
 printf 'LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:*\\n' 8090 3011 3012
+`,
+  // passwd -S like Ubuntu's: "<user> <L|P|NP> <date> …"; $FAKE_DIR/passwd_state (default L),
+  // $FAKE_DIR/passwd_fail = not root ("You may not view …")
+  ["passwd"]: `#!/usr/bin/env bash
+printf 'passwd %s\\n' "$*" >> "$FAKE_DIR/calls.log"
+[ "$1" = -S ] || exit 1
+[ -f "$FAKE_DIR/passwd_fail" ] && { echo "passwd: You may not view or modify password information for $2." >&2; exit 1; }
+echo "$2 $(cat "$FAKE_DIR/passwd_state" 2>/dev/null || echo L) 12/16/2026 0 99999 7 -1"
 `,
   ps: `#!/usr/bin/env bash
 cat "$FAKE_DIR/ps.txt" 2>/dev/null
@@ -127,6 +140,8 @@ function setup() {
   // Root daemon: every volume present, with a little content.
   writeFileSync(join(fake, "root", "volumes.txt"), VOLUMES.map(vol).join("\n") + "\n");
   writeFileSync(join(fake, "root", "all.txt"), "c1\nc2\n");
+  // compose config --images (15-images, S4-2): the images of those two containers
+  writeFileSync(join(fake, "root", "images.txt"), "img-c1\nimg-c2\n");
   for (const k of VOLUMES) {
     const d = join(fake, "root", "vols", vol(k));
     mkdirSync(join(d, "sub dir"), { recursive: true });
@@ -377,6 +392,33 @@ describe("scripts/rootless lib.sh — manifests, SQL, volume list", () => {
     assert.match(src, /if \[ "\$APPLY" = 1 \]; then\n  check_modes\n[\s\S]*ownership_rollback_check "\$BEFORE" "\$AFTER"/);
   });
 
+  // round 3, S4-2: compose's `config --images` and a container's .Config.Image compare
+  test("image_ref_norm: one spelling per image reference", () => {
+    const norm = (ref) => lib(`image_ref_norm '${ref}'`).stdout.trim();
+    assert.equal(norm("nginx"), "nginx:latest");
+    assert.equal(norm("docker.io/library/nginx:alpine"), "nginx:alpine");
+    assert.equal(norm("library/redis:7-alpine"), "redis:7-alpine");
+    assert.equal(norm("mcr.microsoft.com/mssql/server:2022-latest"), "mcr.microsoft.com/mssql/server:2022-latest");
+    assert.equal(norm("skinora-trial-skinora-backend"), "skinora-trial-skinora-backend:latest");
+    assert.equal(norm("localhost:5000/x"), "localhost:5000/x:latest");
+    assert.equal(norm("alpine@sha256:ab12"), "alpine@sha256:ab12");
+  });
+
+  // round 3, S4-1: stderr kept apart, its last line in a reason
+  test("log_stderr / stderr_tail: lines into the log, the last non-empty line in a reason; empty says nothing", () => {
+    const f = join(work, "x.err");
+    writeFileSync(f, "time=1 level=warning msg=a\nError: boom\n\n");
+    let r = lib(`log_stderr "${posix(f)}" "compose config"; stderr_tail "${posix(f)}"`);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.stdout, /stderr of compose config \(3 line\(s\), kept in \S+x\.err\):\n    time=1 level=warning msg=a\n    Error: boom\n/);
+    assert.match(r.stdout, /stderr → \S+x\.err: Error: boom$/);
+    writeFileSync(f, "");
+    r = lib(`log_stderr "${posix(f)}" "compose config"; stderr_tail "${posix(f)}"`);
+    assert.equal(r.code, 0, r.out);
+    assert.doesNotMatch(r.stdout, /stderr of/);
+    assert.match(r.stdout, /^stderr → \S+x\.err$/);
+  });
+
   test("live_tar_warnings_only: only GNU tar's 'file changed / removed while read' lines", () => {
     const f = join(work, "err.txt");
     const only = (text) => { writeFileSync(f, text); return lib(`live_tar_warnings_only "${posix(f)}" && echo yes || echo no`).stdout.trim(); };
@@ -403,6 +445,7 @@ describe("scripts/rootless — argument checks", () => {
     ["00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", "--bogus"], /unknown argument/],
     ["00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", "--apply"], /--apply needs root/],
     ["15-images.sh", ["--user", "nobody", "--run-id", "r1"], /not allowed/],
+    ["15-images.sh", ["--user", "skinora-prova", "--run-id", "r1"], /must not use the live deployment/],
     ["20-export.sh", ["--from", "both", "--run-id", "r1"], /side must be/],
     ["20-export.sh", ["--from", "user", "--user", "skinora", "--live-copy", "--run-id", "r1"], /rehearsal's export from the root daemon only/],
     ["20-export.sh", ["--from", "root", "--run-id", "r1", "--apply"], /--apply needs root/],
@@ -864,6 +907,137 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
     assert.match(r.out, /PREVIEW \(not run\): root Docker off/);
     assert.doesNotMatch(calls(), /systemctl (disable|mask)/);
   });
+
+  // ---- validation round 3 ----------------------------------------------------------------------
+  // compose's own warning (Compose v5.1.0, measured by the round 3 validator) for a variable
+  // missing from .env.trial — written to stderr on every compose call, also when it succeeds
+  const WARN = [
+    'time="2026-12-16T10:00:00Z" level=warning msg="The \\"TELEGRAM_CHAT_ID\\" variable is not set. Defaulting to a blank string."',
+    'time="2026-12-16T10:00:00Z" level=warning msg="The \\"ALERT_EMAIL_TO\\" variable is not set. Defaulting to a blank string."',
+  ].join("\n") + "\n";
+
+  test("50-verify S4-1 (round 3): compose's warnings go to their own .err file and the log; service list and query results come from stdout only", () => {
+    const vdir = join(state, "r1", "verify");
+    stackUp("root");
+    stackUp("user");
+    for (const side of ["root", "user"]) {
+      writeFileSync(join(fake, side, "compose_warn"), WARN);
+      writeFileSync(join(fake, side, "cli_warn"), "WARNING: a docker CLI warning\n");
+    }
+    // database pair: the warning lines are not result rows
+    let r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /db\.checkdb\s+PASS/);
+    assert.match(r.out, /db\.money\.snapshot\s+PASS\s+19 tables/);
+    assert.doesNotMatch(readFileSync(join(vdir, "money-before.tsv"), "utf8"), /level=warning/);
+    assert.equal(readFileSync(join(vdir, "money-before-root-db.err"), "utf8"), WARN);
+    assert.equal(readFileSync(join(vdir, "checkdb-before-root-db.err"), "utf8"), WARN);
+    assert.match(r.out, /stderr of the money query \(2 line\(s\), kept in \S+money-before-root-db\.err\):\n    time=\S+ level=warning msg="The \\"TELEGRAM_CHAT_ID\\" variable is not set/);
+    // the other side warns too (or not at all): equal
+    rmSync(join(fake, "user", "compose_warn"));
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--db-only", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /db\.money\.equal\s+PASS/);
+    // the stack: compose's list is the two services, not the warning lines
+    r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--run-id", "r1"]);
+    assert.match(r.out, /stack\.containers\s+PASS\s+2\/2 services of compose config --services/, r.out);
+    assert.doesNotMatch(r.out, /no container for:/);
+    assert.equal(readFileSync(join(vdir, "compose-config-before-root.err"), "utf8"), WARN);
+    assert.equal(readFileSync(join(vdir, "docker-ps-before-root.err"), "utf8"), "WARNING: a docker CLI warning\n");
+    assert.match(readFileSync(join(vdir, "docker-inspect-before-root.err"), "utf8"), /^(WARNING: a docker CLI warning\n){2}$/);
+    for (const name of ["db.checkdb", "db.money.snapshot", "stack.containers", "stack.alerts.read", "stack.ports"]) {
+      assert.equal(line(r.out, name), "PASS", `${name}: ${r.out}`);
+    }
+    // the exit code is still checked: a failure with warnings FAILs with its reason
+    writeFileSync(join(fake, "root", "config_fail"), "");
+    r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--run-id", "r1"]);
+    assert.match(r.out, /stack\.containers\s+FAIL\s+compose config --services failed \(exit 15\) — stderr → \S+compose-config-before-root\.err: invalid compose file/);
+    rmSync(join(fake, "root", "config_fail"));
+    writeFileSync(join(fake, "root", "checkdb"), "Msg 8928, Level 16: Object ID 5 could not be processed.\n");
+    writeFileSync(join(fake, "root", "checkdb_exit"), "1");
+    writeFileSync(join(fake, "root", "money_exit"), "1");
+    r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--db-only", "--run-id", "r2"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /db\.checkdb\s+FAIL\s+sqlcmd failed \(exit 1\): Msg 8928, Level 16.* — stderr → \S+checkdb-before-root-db\.err: time=/);
+    assert.match(r.out, /db\.money\.snapshot\s+FAIL\s+query failed \(exit 1\): T0\|0\|.* — stderr → \S+money-before-root-db\.err: time=/);
+  });
+
+  test("15-images S4-2 (round 3): compose config --images is compared with the transfer list; an image nobody moves stops --apply, preview warns", () => {
+    const images = (...l) => writeFileSync(join(fake, "root", "images.txt"), l.join("\n") + "\n");
+    // compose's spelling differs from the container's (docker.io/library/, :latest): still the same image
+    images("docker.io/library/img-c1:latest", "img-c2");
+    writeFileSync(join(fake, "root", "compose_warn"), WARN);
+    let r = run("15-images.sh", ["--user", "skinora", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /OK compose config --images \(2\): every image is in the transfer list or already on skinora's daemon/);
+    assert.match(r.out, /stderr of compose config --images \(2 line\(s\), kept in \S+r1\/compose-images-skinora\.err\)/);
+    assert.match(calls(), /docker compose -p skinora-trial --project-directory \/opt\/skinora --env-file \/opt\/skinora\/\.env\.trial .*--profile ethereum --profile tunnel config --images/);
+    // a one-shot's image: no container uses it, skinora's daemon does not have it
+    images("img-c1", "img-c2", "alpine:3.20");
+    writeFileSync(join(fake, "user", "noimage"), "");
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN: compose wants image\(s\) that no project container uses and skinora's daemon does not have: alpine:3\.20 \(on the root daemon\) — 30-import\.sh \(--pull never\) would stop inside the downtime; .* — --apply will stop here/);
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r2", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: compose wants image\(s\) .* alpine:3\.20 \(on the root daemon\) .* --apply stops before the transfer/);
+    assert.doesNotMatch(calls(), /^docker (save|load)/m);
+    // already on skinora's daemon: not a gap
+    rmSync(join(fake, "user", "noimage"));
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /image alpine:3\.20: compose wants it, no project container uses it — already on skinora's daemon/);
+    assert.doesNotMatch(r.out, /WARN: compose wants/);
+    // compose's list not measured (compose fails / lists nothing): preview warns, --apply stops
+    writeFileSync(join(fake, "root", "images_fail"), "");
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN: compose config --images failed \(exit 15\) — stderr → \S+compose-images-skinora\.err: invalid compose file; compose's image list not measured — --apply will stop here/);
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r3", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: compose config --images failed \(exit 15\)/);
+    rmSync(join(fake, "root", "images_fail"));
+    images("");
+    r = run("15-images.sh", ["--user", "skinora", "--run-id", "r4", "--apply"], { ROOTLESS_TEST_EUID: "0" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: compose config --images listed no image/);
+    assert.doesNotMatch(calls(), /^docker (save|load)/m);
+    // the rehearsal reads its own copy's compose files
+    images("img-c1", "img-c2");
+    r = run("15-images.sh", ["--user", "skinora-prova", "--deploy-dir", "/home/skinora-prova/skinora", "--run-id", "p1"]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(calls(), /--project-directory \/home\/skinora-prova\/skinora .*config --images/);
+  });
+
+  test("50-verify S4-4 (round 3): stack.ports wants 8090, 3011 and 3012 all on 127.0.0.1 and names the missing one", () => {
+    stackUp("root");
+    const ports = (lines) => {
+      if (lines) writeFileSync(join(fake, "ss.txt"), lines.join("\n") + "\n");
+      return run("50-verify.sh", ["--side", "root", "--stage", "before", "--run-id", "r1"]).out;
+    };
+    assert.match(ports(), /stack\.ports\s+PASS\s+127\.0\.0\.1:3011 127\.0\.0\.1:3012 127\.0\.0\.1:8090/);
+    assert.match(ports(["127.0.0.1:8090", "127.0.0.1:3012"]), /stack\.ports\s+FAIL\s+not listening: 127\.0\.0\.1:3011; listening: '127\.0\.0\.1:3012 127\.0\.0\.1:8090 '/);
+    assert.match(ports(["127.0.0.1:8090"]), /stack\.ports\s+FAIL\s+not listening: 127\.0\.0\.1:3011 127\.0\.0\.1:3012;/);
+    assert.match(ports(["127.0.0.1:8090", "127.0.0.1:3011", "127.0.0.1:3012", "0.0.0.0:3012"]), /stack\.ports\s+FAIL\s+not on 127\.0\.0\.1: 0\.0\.0\.0:3012;/);
+    assert.match(ports(["127.0.0.1:22"]), /stack\.ports\s+FAIL\s+not listening: 127\.0\.0\.1:8090 127\.0\.0\.1:3011 127\.0\.0\.1:3012; listening: 'none'/);
+  });
+
+  test("50-verify S4-5 (round 3): a failing inspect of cloudflared writes a FAIL line with its reason and the script goes on", () => {
+    const dep = join(work, "deploy");
+    mkdirSync(join(dep, "nginx"), { recursive: true });
+    writeFileSync(join(dep, "nginx", "nginx.conf"), "set_real_ip_from 172.30.161.250;\n");
+    stackUp("user");
+    writeFileSync(join(fake, "user", "cloudflared"), "cf1\n");
+    const verify = () => run("50-verify.sh", ["--side", "user", "--user", "skinora-prova", "--deploy-dir", posix(dep), "--stage", "after", "--run-id", "r1"]).out;
+    assert.match(verify(), /stack\.realip-chain\s+PASS\s+cloudflared 172\.30\.161\.250 = nginx set_real_ip_from/);
+    writeFileSync(join(fake, "user", "inspect_fail"), "");
+    const out = verify();
+    assert.match(out, /stack\.realip-chain\s+FAIL\s+docker inspect of the cloudflared container failed \(exit 1\) — stderr → \S+realip-inspect-after-user\.err: Error response from daemon: No such object: cf1/);
+    // the lines after it are still written (no silent end under set -e)
+    assert.match(out, /stack\.ports\s+PASS/);
+    assert.match(out, /daemon\.rootless\s+PASS/);
+    assert.match(readFileSync(join(state, "r1", "verify", "result-after-user.txt"), "utf8"), /^stack\.realip-chain\s+FAIL/m);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -936,6 +1110,44 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
     const r = run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1"], extra());
     assert.notEqual(r.code, 0);
     assert.match(r.out, /STOP: AppArmor profile 'rootlesskit' exists but is not loaded/);
+    noChange();
+  });
+
+  // round 3, S4-6: an existing user is taken only when it cannot log in either
+  test("S4-6 (round 3): an existing user needs a locked password (passwd -S: L) and a nologin shell, or it stops", () => {
+    writeProfile(`profile rootlesskit ${rootlesskitPath()}`);
+    writeFileSync(join(fake, "apparmor-loaded"), "rootlesskit (unconfined)\n");
+    const existing = (shell) => writeFileSync(join(fake, "users", "skinora"), `skinora:x:1001:1001::${posix(join(work, "home", "skinora"))}:${shell}\n`);
+    const prepare = (more = {}, args = []) => run("00-host-prepare.sh", ["--user", "skinora", "--run-id", "r1", ...args], extra(more));
+    existing("/usr/sbin/nologin");
+    let r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /user skinora: password locked \(passwd -S: L\), shell \/usr\/sbin\/nologin/);
+    assert.match(calls(), /^passwd -S skinora$/m);
+    noChange();
+    // a password that can be used (P) / no password (NP) stops
+    for (const st of ["P", "NP"]) {
+      writeFileSync(join(fake, "passwd_state"), st);
+      r = prepare();
+      assert.notEqual(r.code, 0);
+      assert.match(r.out, new RegExp(`STOP: user skinora exists and its password is not locked \\(passwd -S: 'skinora ${st} 12/16/2026 0 99999 7 -1'\\) — lock it \\(passwd -l skinora\\)`));
+    }
+    rmSync(join(fake, "passwd_state"));
+    // a login shell stops (before passwd -S is even asked)
+    existing("/bin/bash");
+    r = prepare();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: user skinora exists with shell '\/bin\/bash' — it must be nologin/);
+    // passwd -S cannot be read (not root): preview warns, --apply stops before any change
+    existing("/usr/sbin/nologin");
+    writeFileSync(join(fake, "passwd_fail"), "");
+    r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN: passwd -S skinora failed \(exit 1; not root\?\) — password state not measured; --apply will stop here/);
+    r = prepare({ ROOTLESS_TEST_EUID: "0" }, ["--apply"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: passwd -S skinora failed \(exit 1; stderr → \S+passwd-S-skinora\.err: passwd: You may not view or modify password information for skinora\.\) — password state not measured; --apply stops \(fail-closed\)/);
+    assert.doesNotMatch(r.out, /DO: /);
     noChange();
   });
 
