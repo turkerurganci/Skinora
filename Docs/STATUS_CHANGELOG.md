@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-15 — T172o ⏳ doğrulama tur 1 FAIL (S1-1 + 8 × S4) düzeltildi (PR #413); yeniden doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).
+
 **Önceki güncelleme:** 2026-12-15 — T172o ⏳ yapım bitti (PR #413): rootless Docker'a geçiş betikleri (`scripts/rootless/`), testler, prova yordamı, DEPLOY_RUNBOOK §K.11; sunucuda uygulama yöneticide; doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).
 
 **Önceki güncelleme:** 2026-12-15 — T172m ✓ ve T172n ✓ Tamamlandı: ikisi birlikte deneme yayınına kuruldu (`c3eff00b`, E2E run 49443588686 yeşil; ⚠ PARA).

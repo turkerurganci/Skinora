@@ -1,6 +1,6 @@
 # T172o — Deneme yayını rootless Docker'a taşınır (⚠ PARA ⚠ GÜVENLİK)
 
-**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 1 FAIL → bulgular düzeltildi, yeniden doğrulama bekliyor | **Tarih:** 2026-12-15
+**Faz:** F9 | **Durum:** ⏳ Doğrulama tur 2 FAIL → bulgular düzeltildi, yeniden doğrulama bekliyor | **Tarih:** 2026-12-16
 
 ## Sorun
 
@@ -49,9 +49,9 @@ Kaynak: compose dosyaları + sunucu ölçümü `evidence/T172o_rootless-inventor
 | 2b | Dışa aktarma | ✓ (betik) | `20-export.sh`: yığın durmuş olmalı; `tar --numeric-owner`, SHA-256, manifest (sahip/mod/boyut + dosya SHA-256), özet; klasör 700 |
 | 2c | İçe aktarma | ✓ (betik) | `30-import.sh`: volume'leri compose oluşturur (`up --no-start --no-build --pull never`), etiketler denetlenir; içerik rootless konteynerde uid 0 olarak `--numeric-owner --same-owner -xpf` |
 | 2d | Sahiplik | ✓ (betik) | `40-ownership.sh`: modlar önce/sonra; yedek klasörü `/etc/subuid`'den hesaplanan uid'e; yanlış uid → durur |
-| 2e | Doğrulama | ✓ (betik) | Manifest eşitliği (her volume); `50-verify.sh`: CHECKDB, para tabloları önce/sonra (aşağıda; eşitlik yalnız `--db-only` çiftinde, yığın açıkken yalnız kayıt — S1-1), sağlık + kenar, Grafana çalan alarm listesi (önce/sonra fark), konteyner durumları, gerçek IP zinciri, kapılar, `name=rootless`, root Docker `inactive` + etkin değil, hiçbir proje süreci host'ta uid 0 değil (`.State.Pid` + `ps` ile alt süreçler; `docker top` kayda) |
-| 2f | Geri alma | ✓ (betik + runbook) | `20-export --from user` → `40 --to root` → `60 --state on` → `30 --to root` (önce taşıma öncesi arşiv sağlam mı); güncel veriyle, eski volume'lere körlemesine dönmez; `50-verify --phase rollback` kendi önce/sonra çifti; root verisi 7 gün silinmez, silme ayrı onaylı adım (§K.11) |
-| 3 | Ağ ve ad çözümü | ✓ (seçim + ölçüm betiği) | slirp4netns + builtin + host loopback kapalı (gerekçe aşağıda); `50-verify --network`: dış ad, `10.0.2.2:8090` kapalı, köprü geçidi kapalı, Tailscale adresine bağlanılamaz (yalnız `000` geçer, her HTTP cevabı FAIL — S4-8); gerçek IP zinciri ölçülür; provada da önceden ölçülür (`prova-network.txt`) |
+| 2e | Doğrulama | ✓ (betik) | Manifest eşitliği (her volume); `50-verify.sh`: CHECKDB, para tabloları önce/sonra (aşağıda; eşitlik yalnız `--db-only` çiftinde, yığın açıkken yalnız kayıt — S1-1), sağlık + kenar, Grafana çalan alarm listesi (önce/sonra fark; cevap alarm listesi değilse UNMEASURED — tur 2 S4-4), konteyner durumları (compose `config --services`'teki her servisin konteyneri var mı; boş/hatalı liste PASS değil — tur 2 S4-4), gerçek IP zinciri, kapılar, `name=rootless`, root Docker `inactive` + etkin değil, hiçbir proje süreci host'ta uid 0 değil (`.State.Pid` + `ps` ile alt süreçler; `docker top` kayda) |
+| 2f | Geri alma | ✓ (betik + runbook) | `20-export --from user` → `40 --to root` → `60 --state on` → `30 --to root` (önce taşıma öncesi arşiv sağlam mı); güncel veriyle, eski volume'lere körlemesine dönmez; `50-verify --phase rollback` kendi önce/sonra çifti (alarm listesinin "önce"si geri alma adım 1'de, rootless yığın durdurulmadan alınır — tur 2 S1-1); `40 --to root`'un son denetimi sahipleri karşılaştırır, mod farkı bilgi (tur 2 S4-3); root verisi 7 gün silinmez, silme ayrı onaylı adım (§K.11) |
+| 3 | Ağ ve ad çözümü | ✓ (seçim + ölçüm betiği) | slirp4netns + builtin + host loopback kapalı (gerekçe aşağıda); `50-verify --network`: dış ad, `10.0.2.2:8090` kapalı, köprü geçidi kapalı, Tailscale adresine bağlanılamaz (yalnız `000` geçer, her HTTP cevabı FAIL — S4-8; kontrol merkezinin G3'ünden bilerek daha sıkı — tur 2 S4-2); gerçek IP zinciri ölçülür; provada da önceden ölçülür (`prova-network.txt`) |
 | 4 | Kurulum yolu | ✓ | §K.10 başı (`AS_SKINORA`, yeni `TRIAL`, git `skinora` olarak, paket yeri, `skinora-ops` yolu ve kullanıcısı); §K.11 sıra, kesinti tahmini, geri alma adımları |
 | 5 | Kuru prova | Yordam hazır, sunucu koşusu kriter 9 ile yöneticide | `70-prova.sh` + §K.11: `skinora-prova`, `MemoryMax`, canlı kopya (yığın durmaz), en son tam yedek + loglar `Skinora_restored`'a, yalnız `skinora-db` (bellek sınırlı), sırlar boş, para servisleri/tünel/heartbeat/bildirim açılmaz, teardown silinmeyi ölçer; süreler kayda |
 | 6 | Taşıma sonrası prova ölçütleri | Seçim hazır (aşağıda), sunucu koşusu kriter 9 ile yöneticide | Aşağıda |
@@ -90,15 +90,15 @@ Kaynak: T172 prova planı (kilitli, sahibin çalışma klasöründe; senaryo kim
 
 ## Test Sonuçları
 
-Güncel sayılar (tur 1 düzeltmelerinden sonra; ilk yapımın ve CI düzeltmesinin sayıları aşağıdaki bölümlerde kendi tarihleriyle kalır):
+Güncel sayılar (tur 2 düzeltmelerinden sonra; ilk yapımın ve CI düzeltmesinin sayıları aşağıdaki bölümlerde kendi tarihleriyle kalır):
 
 ```
 bash -n scripts/rootless/*.sh test-fakes/docker                         → 10/10 temiz
-shellcheck 0.12.0 -x scripts/rootless/*.sh test-fakes/docker            → 0 bulgu (yerel, koalaman/shellcheck-alpine:stable, LF kopya)
-node --test scripts/rootless/rootless.test.mjs (Windows, Git Bash)      → 65 test: 64 geçti, 1 atlandı ("permission denied"); 40-ownership takımı (3 test) Windows'ta atlanır
-node --test scripts/rootless/rootless.test.mjs (node:24-bookworm, yerel Linux konteyneri, node kullanıcısı) → 68/68
-node --test "scripts/**/*.test.mjs" (CI komutu) Windows                 → 368 test: 367 geçti, 1 atlandı, 0 kaldı
-node --test "scripts/**/*.test.mjs" (CI komutu) Linux konteyneri        → 295/295 (Docker isteyen takımlar konteynerde yok)
+shellcheck 0.12.0 -x scripts/rootless/*.sh test-fakes/docker            → 0 bulgu (yerel, koalaman/shellcheck-alpine:stable, LF kopya; tur 2 sonrası)
+node --test scripts/rootless/rootless.test.mjs (Windows, Git Bash)      → 71 test: 70 geçti, 1 atlandı ("permission denied"); 40-ownership takımı (3 test) Windows'ta atlanır
+node --test scripts/rootless/rootless.test.mjs (node:24-bookworm, yerel Linux konteyneri, node kullanıcısı) → 74/74
+node --test "scripts/**/*.test.mjs" (CI komutu) Windows                 → 374 test: 373 geçti, 1 atlandı, 0 kaldı
+node --test "scripts/**/*.test.mjs" (CI komutu) Linux konteyneri        → 301/301 (Docker isteyen takımlar konteynerde yok)
 Para sorgusu (money_snapshot_sql) yerel LocalDB'de 19 tabloluk sahte şemada  → 19 satır; --as-of ProcessedAt'e de uygulanıyor; eksik tablo → Msg 208, çıkış 1
 ```
 
@@ -132,6 +132,13 @@ Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa
 | Konteynerin çalışan imajı etiketin bugünkü imajı değil (tur 1, S4-2) | `15-images` `--apply`'da save/load olmadan durur | ✓ |
 | Teardown gerçek taşımanın run-id'siyle (`live_copy=0`, ya da `export.done` ve `prova-setup.txt` yok) (tur 1, S4-3) | `70-prova teardown --apply` hiçbir şey silmeden durur | ✓ |
 | `x="$(cmd \| head)"` + pipefail (tur 1, S4-4) | Eski kalıp sessiz çıkar (testte gösterildi); `first_lines` sebebi yazarak durur | ✓ |
+| Geri almada adım 1'de çalmayan bir alarm adım 6'da çalıyor (tur 2, S1-1) | `stack.alerts.no-new FAIL new: …` | ✓ |
+| Geri almada adım 1'in yığın ölçümü yok (tur 2, S1-1) | `stack.alerts.no-new UNMEASURED`, çıkış ≠ 0 | ✓ |
+| `--live-copy` değil, tar çıkış 1 "file changed" (tur 2, S4-1) | `20-export` sebebiyle durur, `export.done` yazılmaz | ✓ |
+| `--live-copy`, tar çıkış 1 ama başka bir ileti de var / tar çıkış 2 (tur 2, S4-1) | `20-export` durur | ✓ |
+| Geri almanın son denetiminde bir sahip kayıttakinden farklı (tur 2, S4-3) | `ownership_rollback_check` durur; mod farkları durdurma sebebi değil | ✓ |
+| Compose'un listelediği bir servisin konteyneri yok / hiç konteyner yok / `docker ps` ya da `compose config` hata / liste boş (tur 2, S4-4) | `stack.containers` FAIL (liste boşsa UNMEASURED) | ✓ |
+| `systemctl` cevap vermiyor; Grafana alarm listesi yerine başka bir sayfa (tur 2, S4-4) | `daemon.root-off` / `stack.alerts.read` UNMEASURED | ✓ |
 
 ### CI düzeltmesi (CI run `49616457085`, iş 3c)
 
@@ -159,18 +166,19 @@ Kapsam: uid hesabı (`subid_range` ad/uid ile, aralık yok / iki aralık / kısa
 ## Commit & PR
 
 - Dal: `task/T172o-rootless-docker` — `origin/main` `c3eff00b`'den açıldı, PR'dan önce `b1ff21cc`'nin (T172m + T172n kapanışı, #412) üstüne yeniden kuruldu (yalnız belge başlıkları ve tracker satırları çakıştı; `11_F9.md` ana daldaki CRLF satır sonlarıyla korundu).
-- Commit'ler: görev tanımı `21890e41`; betikler + testler + CI `a08f7217`; AppArmor yol biçimi + `--phase rollback` `23624d30`; prova bellek sınırı `4b1fc288`; prova ağ ölçümü `715a8242`; belgeler + rapor `990c6c8e`, rapor güncellemesi `15450887`; PR numarası bir sonraki commit; CI 3c düzeltmesi `8f445b02`; doğrulama tur 1 düzeltmeleri: betikler + testler `bff5ece3`, belgeler `79e14206`.
+- Commit'ler: görev tanımı `21890e41`; betikler + testler + CI `a08f7217`; AppArmor yol biçimi + `--phase rollback` `23624d30`; prova bellek sınırı `4b1fc288`; prova ağ ölçümü `715a8242`; belgeler + rapor `990c6c8e`, rapor güncellemesi `15450887`; PR numarası bir sonraki commit; CI 3c düzeltmesi `8f445b02`; doğrulama tur 1 düzeltmeleri: betikler + testler `bff5ece3`, belgeler `79e14206`; doğrulama tur 2 düzeltmeleri: betikler + testler `cfc21f0b`, belgeler + rapor bir sonraki commit.
 - PR: [#413](https://github.com/turkerurganci/Skinora/pull/413). CI'yi yönetici izler.
 
 ## Known Limitations / Follow-up
 
-- **Testte koşmayan yollar (kök ve gerçek Docker ister; kod okumasıyla):** `40-ownership --to root`'un chown + kayıttan geri verme yolu (planı üreten `owners_off_default` ayrı testli; son karşılaştırma kayıtla yapılır), `70-prova setup/db`, `50-verify`'ın gerçek yığın ölçümleri. Kuru prova (kriter 5) bunların ilk gerçek koşusudur.
+- **Testte koşmayan yollar (kök ve gerçek Docker ister; kod okumasıyla):** `40-ownership --to root`'un chown + kayıttan geri verme yolu (planı üreten `owners_off_default` ve son denetim `ownership_rollback_check` ayrı testli), `70-prova setup/db`, `50-verify`'ın gerçek yığın ölçümleri. Kuru prova (kriter 5) bunların ilk gerçek koşusudur.
 - **Provanın `--as-of` karşılaştırması:** `OutboxMessages` ve `ProcessedNonces` saklama temizliği (`OutboxRetentionCleanupJob`, `ProcessedNonceCleanupJob`) geri yükleme noktası ile canlı sayım arasında koşarsa fark verir; prova ölçümü zaten yalnız uyarıdır, §K.11 adım 7 notu. Gerçek taşımada iki ölçüm de durmuş veritabanında alınır.
 - **VPS yeniden başlatma** denenemiyor (G10): açılışta başlama yalnız `user@<uid>` yeniden başlatmasıyla sınanır; ilk izinli yeniden başlatmada aynı ölçüm.
 - **Steam taklidi volume'ü** (`skinora-steam-fake-state`) taşıma listesinde yok: geri almada taklit açıksa `20-export --from user` durur; taklidin durumu geri alma yolunda taşınmaz (§K.11).
 - **Tahminler:** `skinora` subuid başlangıcı 165536 ve uid 1001; redis/nginx/curl imaj uid'leri; kesinti süresi; slirp4netns ve SQL Server bellek davranışı belgeye dayalı — prova ve `00`'ın ölçümü düzeltir.
 - **AppArmor joker profili** tanınmaz (fail-closed).
-- **Grafana alarm okuması** Grafana imajında `curl` olduğunu varsayar; yoksa satır `UNMEASURED` olur (elle Alerting → Firing).
+- **Grafana alarm okuması** Grafana imajında `curl` olduğunu varsayar; yoksa satır `UNMEASURED` olur (elle Alerting → Firing). Cevabın Prometheus biçiminde (`"status":"success"`, `"alerts":`) olduğu varsayımı Grafana'nın Prometheus uyumlu uç belgesine dayanır (tahmin, sunucuda ölçülmedi); biçim farklıysa satır yine `UNMEASURED` olur, PASS değil.
+- **`--live-copy`'de tar:** canlı SQL Server dosyalarında "file changed" çıkacağı tahmin (tur 2 doğrulayıcısı yerelde GNU tar 1.34 ile ölçtü; sunucuda ölçülmedi). "File shrank" gibi kabul listesinde olmayan bir ileti provayı durdurur (fail-closed); o zaman prova yeni `--run-id` ile tekrarlanır.
 - G10 iptables farkı (root Docker zincirleri servis durunca kalır mı) ölçülecek.
 
 ## Notlar
@@ -196,3 +204,15 @@ Kaynak: doğrulama tur 1 raporu (✗ FAIL, HEAD `8f445b02`); kararlar yöneticin
 | S4-7 — rapor tutarsızlıkları | "Test Sonuçları" güncel sayılarla yeniden yazıldı (eski 55/55 kaldırıldı); "Gerçek Uç" iki bağlantı yoklamasını ve neden ürün isteği olmadıklarını yazıyor | — (belge) |
 | S4-8 — Tailscale 4xx/5xx'i PASS sayıyor | Yalnız `000` (bağlantı yok) PASS; boş dahil her başka değer FAIL; adres sonuca yazılmaz | "50-verify S4-8": 000 → PASS; 401, 403, 503, 200, 302 → FAIL |
 | Ek (yönetici) — §K.10 kontrol merkezi sudo anlatımı eskidi | §K.10 "Kontrol merkezi" maddesi systemd soket etkinleştirmesine göre yeniden yazıldı (`skinora-ops.socket` `root:panel` 0660, `Accept=yes`, `MaxConnections=2`; `skinora-ops@.service` `User=skinora`, kum havuzu, 90 sn / 128 MB; istek `restart\|logs <servis>`; sudo kuralı yok). Raporun tasarım kararlarındaki aynı sudo cümlesi de. Başka yerde sudo anlatımı yok (`grep NOPASSWD\|panel ALL` repo belgelerinde boş) | — (belge) |
+
+## Tur 2 bulgu düzeltmeleri
+
+Kaynak: doğrulama tur 2 raporu (✗ FAIL, HEAD `0c4fc93a`); kararlar yöneticinin.
+
+| Bulgu | Ne yapıldı | Test |
+|---|---|---|
+| S1-1 — geri alma adım 6'nın alarm satırı her koşuda UNMEASURED | Raporun önerisi (a): runbook geri alma adım 1'e, rootless yığın durdurulmadan önce yığın açıkken `50-verify.sh --side user --user skinora --stage before --phase rollback` eklendi → `verify-rollback/alerts-before.txt`. Bu ölçümde geri almanın sebebi olan FAIL satırları beklenir, aranan `stack.alerts.read PASS`; o sırada çalan alarmlar adım 6'da "yeni" sayılmaz. Liste yoksa (Grafana okunamadı, yığın hiç açılmadı) adım 6'nın alarm satırı `UNMEASURED` kalır; runbook o durumda alarmların iki uçta elle okunmasını (§P.4) ve adım 6'da yalnız bu satırın PASS dışı kalabileceğini yazar. Adım 6 metni karşılaştırmanın adım 1'in listesiyle yapıldığını söyler. `50-verify` UNMEASURED iletisi neyin eksik olduğunu ve hangi adımın koşacağını yazar | "50-verify S1-1 (round 2)": adım 1 (yığın) → adım 1 ve 6a (`--db-only`) → adım 6b: `db.*`, `stack.containers/health/edge/alerts.read/alerts.no-new/ports` PASS; test makinesinde geçemeyen tek satır `stack.realip-chain` (`/opt/skinora/nginx` ve cloudflared yok). Bozma: adım 1'de çalmayan alarm → `no-new FAIL`; adım 1 ölçümü yok (başka run-id) → `UNMEASURED`, çıkış ≠ 0 |
+| S4-1 — `--live-copy`'de tar'ın "file changed" çıkış 1'i provayı sessizce durdurabilir | **Seçim:** tar çağrısı iki modda aynı kalır (`--warning=no-file-changed` verilmez — hangi dosyaların değiştiği kayda geçsin diye); karar çıkış kodu ve iletiyle verilir. Tar'ın stderr'i dosyaya alınır ve kayda yazılır. `--live-copy`'de çıkış 1 **ve** iletilerin hepsi GNU tar'ın iki "okunurken değişti/silindi" uyarısıysa (`lib.sh LIVE_TAR_WARNING`): uyarı, değişen dosyalar `<anahtar>.tar.changed`'e, toplam `export.done`'a (`live_changed_files`), dışa aktarma sürer. **Gerekçe:** prova kopyasında tutarlılık zaten iddia edilmiyor (`live_copy=1` işaretli, gerçek kullanıcıya alınamaz); arşiv dosyaları okunduğu hâliyle taşır, SHA-256'sı ve manifesti arşivin kendisinden alınır ve içe aktarma onunla karşılaştırır, yani provanın ölçtüğü (süre, içe aktarma eşitliği, geri yükleme) bozulmaz. Başka bir ileti, çıkış ≥ 2 ve `--live-copy` olmadan çıkış 1 sebebi yazılarak durdurur (gerçek taşımada yığın durmuş olmalı; çıkış 1 orada bir şeyin hâlâ yazdığını gösterir). Runbook prova adım 5 ve `20-export` satırı | "20-export S4-1 (round 2)": `--live-copy` + çıkış 1 iki "file changed" → çıkış 0, `.tar.changed` iki yol, `export.done` `live_changed_files=2`, dokuz volume'ün hepsi; aynı durum `--live-copy` olmadan → durur, `export.done` yok; `--live-copy` + çıkış 1 ve "Permission denied" → durur; çıkış 2 → durur. "live_tar_warnings_only": iki uyarı biçimi, iki nokta içeren yol, boş dosya, karışık ileti, "File shrank" |
+| S4-2 — Tailscale ölçütü kontrol merkezinin G3'ünden ayrışıyor | Skinora'nın sıkı ölçütü (yalnız `000`) kaldı. Runbook gerçek taşıma adım 7'ye: G3 reddedilen isteği (ör. 403) de geçer sayar; Skinora bilerek daha sıkıdır, çünkü kontrol merkezi `skinora` kullanıcısının Tailscale aralığına çıkışını host kuralıyla reddeder ve beklenen sonuç zaten `000`'dır. `50-verify.sh` başlığı ve kod yorumu aynı | — (belge; ölçüt testi tur 1'deki "S4-8" testi) |
+| S4-3 — geri almanın son denetimi mod farkında duruyor | `lib.sh ownership_compare` (kayıt ve şimdiki liste: `OWNER`/`MODE` farkları) ve `ownership_rollback_check`: sahip farkı durdurur, mod farkı taşıma öncesi kayıtla karşılaştırılarak `INFO (not a stop)` olarak listelenir. `40-ownership --to root` son listeyi `ownership-after-rollback.txt`'ye (600) yazar ve bu denetimi `check_modes`'tan **sonra** koşar: sır klasörleri 700, sır dosyaları 444, `.env.trial` 600, yedek klasörü 700 ayrıca durdurmaya devam eder. Runbook `40-ownership` satırı | "ownership_rollback_check" (Windows'ta da koşar): iki mod farkı + kayıtta olmayan yeni dosya → çıkış 0, INFO iki satır; bir sahip farkı (boşluklu yol) → STOP, mod satırları durdurma sebebine girmez; `40-ownership.sh`'in `check_modes`'tan sonra çağırdığı kaynakta sabitlenir. `--to root --apply` yolu uçtan uca testte koşmaz (kök + `/opt/skinora` ister) |
+| S4-4 — boş ölçüm PASS veriyor | `stack.containers`: beklenen liste **compose'un kendisinden** — `docker compose … config --services`, `up -d` ile aynı dosyalar (`docker-compose.yml` + `docker-compose.trial.yml`, `.env.trial`) ve profiller (`--profiles`, varsayılan `ethereum tunnel`); burada bir kopya liste tutulmaz. Her beklenen servisin konteyneri olmalı ve sağlıklı olmalı; `compose config` hatası, `docker ps` hatası ve hiç konteyner olmaması FAIL, boş liste UNMEASURED, `inspect` hatası FAIL; listede olmayan proje konteyneri (ör. §K.9 taklidi) yine denetlenir ve `INFO` satırında adı yazılır. `daemon.root-off`: `systemctl` iki birimin ikisi için de cevap vermezse UNMEASURED. Ek: Grafana cevabı Prometheus biçiminde alarm listesi değilse (`"status":"success"` + `"alerts":`) `stack.alerts.read` UNMEASURED (boş sayfa "alarm yok" sayılmaz) | "50-verify S4-4 (round 2)" iki test: 2/2 PASS; eksik servis, hiç konteyner, `docker ps` hatası, `compose config` hatası → FAIL; boş liste → UNMEASURED; sağlıksız → FAIL; fazladan konteyner → PASS + INFO. `systemctl` sessiz → UNMEASURED, normal → PASS, root açık → FAIL; Grafana giriş sayfası → `alerts.read UNMEASURED`, `no-new` satırı yok, `alerts-after.txt` yazılmaz |
