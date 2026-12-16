@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Fake docker for rootless.test.mjs. State per daemon under $FAKE_DIR/<root|user>/;
+# the daemon follows DOCKER_HOST like the real client.
+printf 'docker %s\n' "$*" >> "$FAKE_DIR/calls.log"
+case "${DOCKER_HOST:-}" in *run/user*) side=user ;; *) side=root ;; esac
+S="$FAKE_DIR/$side"
+printf 'docker %s\n' "$*" >> "$S/calls.log"
+all="$*"
+last="${!#}"
+# $S/compose_warn: every compose call writes these lines to stderr first, the way
+# compose warns about a variable missing from .env.trial; $S/cli_warn: the same
+# for every other docker call (validation round 3, S4-1)
+if [ "$1" = compose ]; then [ -f "$S/compose_warn" ] && cat "$S/compose_warn" >&2
+else [ -f "$S/cli_warn" ] && cat "$S/cli_warn" >&2; fi
+case "$1" in
+  info)
+    if [ "$side" = user ]; then echo '["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]'
+    else echo '["name=apparmor,profile=default"]'; fi ;;
+  volume)
+    case "$2" in
+      ls) cat "$S/volumes.txt" 2>/dev/null ;;
+      inspect)
+        if [ -f "$S/badlabel" ]; then echo "x y"; else echo "skinora-trial ${last#skinora-trial_}"; fi ;;
+    esac ;;
+  ps)
+    [ -f "$S/ps_fail" ] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
+    case "$all" in
+      *status=running*) cat "$S/running.txt" 2>/dev/null ;;
+      *service=skinora-db*) echo dbcid ;;
+      "ps -aq"*) cat "$S/all.txt" 2>/dev/null ;;
+      *) cat "$S/running.txt" 2>/dev/null ;;
+    esac ;;
+  inspect)
+    case "$all" in
+      *StartedAt*) cat "$S/started" 2>/dev/null || echo 0001-01-01T00:00:00Z ;;
+      *Mounts*) echo /opt/skinora/backups/trial/db ;;
+      # 50-verify stack.containers: "service status exitcode health"; $S/cstate_<container> overrides
+      *com.docker.compose.service*) cat "$S/cstate_$last" 2>/dev/null || echo "svc-$last running 0 healthy" ;;
+      # tag|running image id; $S/cimage_<container> = an id the tag no longer points to
+      *'{{.Config.Image}}|{{.Image}}'*) echo "img-$last|$(cat "$S/cimage_$last" 2>/dev/null || echo sha256:aa)" ;;
+      *Config.Image*) echo "img-$last" ;;
+      # 50-verify stack.realip-chain: the cloudflared address; $S/inspect_fail = that inspect fails
+      *NetworkSettings*)
+        [ -f "$S/inspect_fail" ] && { echo "Error response from daemon: No such object: $last" >&2; exit 1; }
+        echo 172.30.161.250 ;;
+      *) echo "/c img user=" ;;
+    esac ;;
+  image)
+    [ -f "$S/noimage" ] && exit 1
+    case "$all" in
+      *'{{.Id}}'*) echo sha256:aa ;;
+      *'{{.Size}}'*) echo 100 ;;
+      *) echo '["sha256:aa"]' ;;
+    esac ;;
+  run)
+    v=""; prev=""; ep=""
+    for a in "$@"; do
+      [ "$prev" = -v ] && v="${a%%:*}"
+      [ "$prev" = --entrypoint ] && ep="$a"
+      prev="$a"
+    done
+    d="$S/vols/$v"
+    case "$ep:$all" in
+      tar:*--version*) echo "tar (GNU tar) 1.34" ;;
+      # Owner as a container would see it (a non-root test cannot chown; on
+      # Windows the file owners are large SIDs). FAKE_OWNER tests the > 65535 stop.
+      tar:*-cf*)
+        tar --numeric-owner --owner="${FAKE_OWNER:-10001}" --group="${FAKE_OWNER:-10001}" -C "$d" -cf - .
+        # FAKE_TAR_VOL: that volume's tar also writes FAKE_TAR_MSG to stderr and exits FAKE_TAR_EXIT
+        if [ "${FAKE_TAR_VOL:-}" = "$v" ]; then printf '%b\n' "${FAKE_TAR_MSG:-}" >&2; exit "${FAKE_TAR_EXIT:-1}"; fi ;;
+      tar:*-xpf*)
+        mkdir -p "$d"; tar -C "$d" -xpf -  # -p like the real call (the scripts run under umask 077)
+        if [ "${FAKE_CORRUPT:-}" = "$v" ]; then f="$(find "$d" -type f | head -n 1)"; printf 'x' >> "$f"; fi ;;
+      find:*-delete*) rm -rf "$d"; mkdir -p "$d" ;;
+    esac ;;
+  compose)
+    case "$all" in
+      # 50-verify: compose's service list ($S/services.txt); $S/config_fail = compose config fails
+      *"config --services"*)
+        [ -f "$S/config_fail" ] && { echo "invalid compose file" >&2; exit 15; }
+        cat "$S/services.txt" 2>/dev/null ;;
+      # 15-images: compose's image list ($S/images.txt); $S/images_fail = compose config fails
+      *"config --images"*)
+        [ -f "$S/images_fail" ] && { echo "invalid compose file" >&2; exit 15; }
+        cat "$S/images.txt" 2>/dev/null ;;
+      # 50-verify stack.realip-chain: the cloudflared container ($S/cloudflared; none by default)
+      *"ps -q skinora-cloudflared"*) cat "$S/cloudflared" 2>/dev/null ;;
+      # 50-verify: Grafana's alert list ($S/alerts.json; default: none firing)
+      *"exec -T skinora-grafana"*)
+        if [ -f "$S/alerts.json" ]; then cat "$S/alerts.json"; else printf '%s' '{"status":"success","data":{"alerts":[]}}'; fi ;;
+      *"up --no-start"*)
+        : > "$S/volumes.txt"
+        for k in $FAKE_KEYS; do
+          [ "${FAKE_MISSING_ON_TARGET:-}" = "$k" ] && continue
+          echo "skinora-trial_$k" >> "$S/volumes.txt"; mkdir -p "$S/vols/skinora-trial_$k"
+        done ;;
+      # 50-verify --network: curl's %{http_code} from the heartbeat container;
+      # $S/ts_code = the Tailscale address's answer (default 000, no connection)
+      *"skinora-heartbeat curl"*)
+        case "$all" in
+          *https://100.*) printf '%s' "$(cat "$S/ts_code" 2>/dev/null || echo 000)" ;;
+          *api.telegram.org*) printf 200 ;;
+          *) printf 000 ;;
+        esac ;;
+      *"DBCC CHECKDB"*) cat "$S/checkdb" 2>/dev/null; exit "$(cat "$S/checkdb_exit" 2>/dev/null || echo 0)" ;;
+      *COUNT_BIG*) cat "$S/money.tsv"; exit "$(cat "$S/money_exit" 2>/dev/null || echo 0)" ;;
+    esac ;;
+esac
+exit 0

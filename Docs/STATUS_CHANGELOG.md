@@ -4,6 +4,14 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-16 — T172o ⏳ doğrulama tur 2 FAIL (S1-1 + 4 × S4) düzeltildi (PR #413); yeniden doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).
+
+**Önceki güncelleme:** 2026-12-15 — T172o ⏳ doğrulama tur 1 FAIL (S1-1 + 8 × S4) düzeltildi (PR #413); yeniden doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).
+
+**Önceki güncelleme:** 2026-12-15 — T172o ⏳ yapım bitti (PR #413): rootless Docker'a geçiş betikleri (`scripts/rootless/`), testler, prova yordamı, DEPLOY_RUNBOOK §K.11; sunucuda uygulama yöneticide; doğrulama bekliyor (⚠ PARA ⚠ GÜVENLİK).
+
+**Önceki güncelleme:** 2026-12-15 — T172m ✓ ve T172n ✓ Tamamlandı: ikisi birlikte deneme yayınına kuruldu (`c3eff00b`, E2E run 49443588686 yeşil; ⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-15 — T172n ⏳ yapım bitti (PR #411, `da52a575`): ağ kesintisinin Telegram/e-postası yalnız Grafana alarmından, Steam bildirimi kalır; doğrulama bekliyor (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-15 — T172n ◐ yeni görev (kısa kesintide kopya bildirim: sunucunun `ADMIN_PLATFORM_OUTAGE` Telegram/e-postası, Grafana karşılığı olan bileşende kapanır; ⚠ PARA).

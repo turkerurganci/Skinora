@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.49** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-15 — T172n: §7.4 üreticinin kapattığı kanal; ağ kesintisinin `ADMIN_PLATFORM_OUTAGE` bildirimi Telegram/e-postaya gitmez. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.50** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-15 — T172o: §8.3 deneme yayını kiralık sunucuda ve rootless Docker. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -950,10 +950,12 @@ Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationD
 
 | Aşama | Hosting | Gerekçe |
 |---|---|---|
-| Deneme yayını (F9, proje sahibi kararı 2026-10-21) | Proje sahibinin bilgisayarı — Docker Desktop + Cloudflare Tunnel, yalnız test ağları | Kiralık sunucu yok; modemde port açılmaz. Ayrı compose projesi `skinora-trial` (DEPLOY_RUNBOOK §K) |
+| Deneme yayını (F9, proje sahibi kararı 2026-10-21; 2026-12-13'ten beri kiralık sunucu, karar 2026-12-12) | Önce proje sahibinin bilgisayarı (Docker Desktop); şimdi Contabo Cloud VPS (Ubuntu 24.04) — Cloudflare Tunnel, yalnız test ağları; T172o ile **rootless Docker** (aşağıda) | Ayrı compose projesi `skinora-trial`; gelen trafikte yalnız SSH, dış trafik yalnız tünelden (DEPLOY_RUNBOOK §K.10) |
 | MVP / Başlangıç (gerçek ağ — sunucu kararı mainnet öncesi) | VPS (Hetzner, DigitalOcean, Contabo) | Düşük maliyet, tam kontrol, Docker Compose ile deploy |
 | Büyüme | VPS + managed DB | Veritabanı güvenilirliği artırılır |
 | Ölçek | Kubernetes (gerekirse) | Container image'lar aynı kalır, orchestration değişir |
+
+**Rootless Docker (T172o, sahip kararı 2026-12-15 — kontrol merkezi Faz 2D; ⚠ GÜVENLİK).** Deneme yayınının sunucusunda Docker servisi ve bütün konteynerler root değil, ayrı `skinora` kullanıcısının yetkisiyle çalışır (rootlesskit kullanıcı ad alanı): konteynerdeki uid 0 host'ta `skinora`'dır, konteyner uid n host'ta `skinora`'nın subuid aralığındaki `başlangıç + n − 1`'dir; bir konteyner kaçışı sunucunun root'unu vermez. Root Docker servisi kapalı ve maskelidir. Ağ slirp4netns (builtin kapı sürücüsü, host loopback'e erişim kapalı); yayımlanan kapılar yine yalnız `127.0.0.1:8090/3011/3012`, compose ağı ve gerçek IP zinciri (cloudflared → reverse-proxy) değişmez. Compose dosyaları ve imajlar ortamlar arasında aynıdır — fark yalnız servisi çalıştıran kullanıcı ve dosya sahipliğidir. Geçiş, prova ve geri alma: DEPLOY_RUNBOOK §K.11 (`scripts/rootless/`). Gerçek ağ sunucusu için aynı kurulum öneridir; karar mainnet öncesi.
 
 ### 8.4 CI/CD Pipeline
 
