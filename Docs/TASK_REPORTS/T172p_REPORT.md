@@ -134,8 +134,8 @@ Bozulmamış kopya: 101/101 geçti. 15 bozmanın hepsi en az bir testi kırmız�
 
 ## Commit & PR
 - Branch: `task/T172p-rootless-uid`
-- Commit: COMMIT_LINE
-- PR: PR_LINE
+- Commit: `5ed6df1e` (kod, testler, belgeler, kanıt) + rapor/tracker commit'i
+- PR: #414
 - CI: yöneticide (yönetici düzeni istisnası)
 
 ## Known Limitations / Follow-up
