@@ -17,11 +17,15 @@
 #   db-backup-dir      host path of the database backup bind mount
 #   inventory.tsv      container, image, configured user, bind mounts (no content)
 #   export.done        written last; import refuses an export without it
+#   <key>.tar.changed  --live-copy only: files tar saw change while reading
 # The stack must be STOPPED on that daemon (a running SQL Server's files are not
 # a consistent copy). --live-copy skips that check for the rehearsal; such an
-# export is marked and 30-import.sh refuses it for the real user.
+# export is marked and 30-import.sh refuses it for the real user. On a live copy
+# GNU tar's exit 1 with only "file changed/removed as we read it" is recorded
+# (<key>.tar.changed, export.done live_changed_files) and the export goes on.
 # Stops on: a missing or unexpected project volume, a running stack, an
-# archive that would be overwritten, a uid/gid above 65535 (cannot map rootless).
+# archive that would be overwritten, a uid/gid above 65535 (cannot map rootless),
+# any other tar failure, and tar exit 1 without --live-copy.
 # Rollback: none needed — reads volumes, writes only into the run directory.
 # =============================================================================
 set -euo pipefail
@@ -86,6 +90,7 @@ DB_BACKUP_DIR="$(dk "$FROM" inspect -f '{{range .Mounts}}{{if eq .Destination "/
 [ -n "$DB_BACKUP_DIR" ] || die "skinora-db has no /var/opt/mssql/backup mount"
 log "database backup bind mount: $DB_BACKUP_DIR"
 
+CHANGED_TOTAL=0
 step_export() {
   local k vol a sum
   mkdir -p "$OUT"
@@ -98,9 +103,31 @@ step_export() {
   for k in "${VOLUME_KEYS[@]}"; do
     vol="$(volume_name "$k")"
     a="$OUT/$k.tar"
-    local started=$SECONDS
+    local started=$SECONDS rc=0 n
     dk "$FROM" run --rm --network none --user 0:0 -v "$vol:/v:ro" --entrypoint tar "$ROOTLESS_HELPER_IMAGE" \
-      --numeric-owner -C /v -cf - . > "$a.part"
+      --numeric-owner -C /v -cf - . > "$a.part" 2> "$a.err" || rc=$?
+    if [ -s "$a.err" ]; then log "tar ($vol, exit $rc) wrote:"; sed -n '1,20p' "$a.err" | sed 's/^/    /'; fi
+    if [ "$rc" != 0 ]; then
+      # GNU tar exit 1 = a file changed (or vanished) while it was read. On a
+      # running stack (--live-copy, rehearsal only) that is expected: the archive
+      # holds every file as read, is hashed and compared on import as usual, and
+      # the copy never claimed to be consistent — so it is recorded and the export
+      # goes on. Any other exit or message, and exit 1 without --live-copy (the
+      # stack must be stopped there), stops (validation round 2, S4-1).
+      if [ "$rc" = 1 ] && [ "$LIVE_COPY" = 1 ] && live_tar_warnings_only "$a.err"; then
+        grep -E "$LIVE_TAR_WARNING" "$a.err" | sed -E 's/^tar: (.*): [^:]*$/\1/' > "$a.changed"
+        n="$(wc -l < "$a.changed")"
+        CHANGED_TOTAL=$((CHANGED_TOTAL + n))
+        warn "LIVE COPY: $vol — tar exit 1: $n file(s) changed or vanished while read (listed in $a.changed); recorded, the export goes on (rehearsal copy, not a consistent backup)"
+      elif [ "$rc" = 1 ] && [ "$LIVE_COPY" = 1 ]; then
+        die "tar exit 1 for $vol with a message other than 'file changed/removed while read' (lines above) — stops, also for a live copy"
+      elif [ "$rc" = 1 ]; then
+        die "tar exit 1 for $vol: a file changed while read (lines above) — the $ROOTLESS_PROJECT stack is not stopped or something writes into the volume; a real export never accepts that"
+      else
+        die "tar in the helper container failed for $vol (exit $rc; lines above)"
+      fi
+    fi
+    rm -f "$a.err"
     mv "$a.part" "$a"
     sum="$(sha256_of "$a")"
     printf '%s  %s\n' "$sum" "$k.tar" > "$a.sha256"
@@ -112,7 +139,8 @@ step_export() {
       die "$vol holds uid/gid above 65535 — not mappable by a 65536-id rootless range"
     fi
   done
-  printf 'from=%s\nlive_copy=%s\ntime=%s\n' "$FROM" "$LIVE_COPY" "$(ts)" > "$OUT/export.done"
+  printf 'from=%s\nlive_copy=%s\nlive_changed_files=%s\ntime=%s\n' "$FROM" "$LIVE_COPY" "$CHANGED_TOTAL" "$(ts)" > "$OUT/export.done"
+  [ "$CHANGED_TOTAL" = 0 ] || warn "LIVE COPY: $CHANGED_TOTAL file(s) in all changed while read — see $OUT/*.tar.changed"
 }
 act "export ${#VOLUME_KEYS[@]} volumes from the $FROM daemon into $OUT (root only, 700)" \
     "none — volumes are only read; delete $OUT when it is no longer needed (it holds database data)" step_export

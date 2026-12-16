@@ -26,7 +26,9 @@
 # --to root (needs ownership-before.txt): root:root and the backup directory
 #   10001:10001, then every entry the record holds with another owner gets THAT
 #   owner back (not root:root wholesale); entries created after the move stay
-#   root:root. Then compared with ownership-before.txt.
+#   root:root. Then compared with ownership-before.txt: another OWNER stops,
+#   another MODE is only listed (the secret and .env.trial modes stop on their
+#   own, see below); the listing stays in ownership-after-rollback.txt.
 # Stops on: a secret file that is not 444, a secrets directory that is not 700,
 # .env.trial not 600, a backup directory entry owned by anything other than the
 # expected container uid (wrong uid), a backup directory outside <deploy-dir>.
@@ -205,19 +207,18 @@ $odd"
 $odd"
     log "OK owners: $DEPLOY_DIR $WANT_OWNER, $DB_DIR $WANT_DB"
   else
-    # Paths present before and now: owner and mode must be what they were.
-    # shellcheck disable=SC2016 # awk program, not shell
-    diffs="$(first_lines 20 awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); b[k] = $1 " " $2; next }
-                  { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); if ((k in b) && b[k] != $1 " " $2) print b[k] " -> " $1 " " $2 " " k }' \
-             "$BEFORE" <(listing))"
-    [ -z "$diffs" ] || die "owner/mode differs from $BEFORE (before, now, path):
-$diffs"
-    log "OK every path that existed before the migration has its old owner and mode back"
+    # Paths present before and now: the owner must be the recorded one (stops);
+    # a mode that differs is listed, not a stop — the modes that matter were
+    # checked just above by check_modes (round 2, S4-3).
+    AFTER="$RUN_DIR/ownership-after-rollback.txt"
+    listing > "$AFTER" || die "could not list $DEPLOY_DIR into $AFTER"
+    chmod 600 "$AFTER"
+    ownership_rollback_check "$BEFORE" "$AFTER"
     # Paths made after the move: root's default (root:root, backup dir container uid).
     # shellcheck disable=SC2016 # awk program, not shell
     newodd="$(first_lines 20 awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); b[k] = 1; next }
                   { k = $0; sub(/^[^ ]+ /, "", k); if (!(k in b)) print }' \
-             "$BEFORE" <(owners_off_default <(listing) "$DB_DIR"))"
+             "$BEFORE" <(owners_off_default "$AFTER" "$DB_DIR"))"
     [ -z "$newodd" ] || die "entries made after the move are not root's default owner:
 $newodd"
     log "OK owners: the recorded ones back, the rest $WANT_OWNER, $DB_DIR $WANT_DB"

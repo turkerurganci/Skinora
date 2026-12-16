@@ -9,7 +9,8 @@
 #        [--tailscale-ip <100.x>] --run-id <id>
 #   rehearsal: --database Skinora_restored --as-of <restore point, UTC> (see 70-prova.sh)
 #   rollback (2f): --phase rollback — its own pair in verify-rollback/ (before =
-#   the rootless stack just stopped, after = back on the root daemon)
+#   the rootless stack: first up (alert list), then only the database; after =
+#   back on the root daemon: only the database, then the stack)
 #
 # Database (always): DBCC CHECKDB clean; the money tables' row counts, newest
 #   CreatedAt and newest UpdatedAt (lib.sh MONEY_TABLES). With --db-only (ONLY
@@ -18,7 +19,9 @@
 #   --db-only the stack runs and the backend writes on start (restart recovery:
 #   AuditLogs TIMEOUT_AUTO_EXTENDED, active transactions' deadlines), so that
 #   snapshot is only written (money-<stage>-stack-<time>.tsv), never compared.
-# Stack (without --db-only): every container up/healthy (one-shots exited 0),
+# Stack (without --db-only): every service of `compose config --services` (same
+#   files and profiles as `up -d`) has a container, each up/healthy (one-shots
+#   exited 0); an empty or failed list is never PASS;
 #   /api/health 200 and /nginx-health "ok" on 127.0.0.1:8090, Grafana's firing
 #   alert list (verify/alerts-<stage>.txt; after: no alert that was not firing
 #   before), the cloudflared address nginx trusts (172.30.161.250) unchanged,
@@ -28,7 +31,8 @@
 # --network: from inside a container an outside name resolves and answers;
 #   the host's 127.0.0.1 ports (slirp4netns 10.0.2.2) and the bridge gateway do
 #   not answer on 8090; --tailscale-ip: no connection at all to the VPS's
-#   Tailscale address (curl 000; any HTTP answer fails — control center G3).
+#   Tailscale address (curl 000; any HTTP answer fails). Stricter than the
+#   control center's G3, which also accepts a refused request (DEPLOY_RUNBOOK §K.11).
 # Exit 0 only when every check is PASS; the table is in verify/result-*.txt.
 # =============================================================================
 set -euo pipefail
@@ -54,7 +58,7 @@ while [ $# -gt 0 ]; do
     --deploy-dir) DEPLOY_DIR="${2:-}"; shift 2 ;;
     --profiles) PROFILES="${2:-}"; shift 2 ;;
     --apply) die "50-verify.sh is read only and takes no --apply" ;;
-    -h|--help) sed -n '3,11p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    -h|--help) sed -n '3,13p' "${BASH_SOURCE[0]}"; exit 2 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -79,7 +83,7 @@ else
 fi
 RUN_DIR="$(run_dir_of "$RUN_ID")"
 # The rollback (2f) has its own before/after pair: "before" = the rootless
-# stack just stopped, "after" = the data back on the root daemon.
+# stack (its alert list while still up, rollback step 1), "after" = root daemon.
 if [ "$PHASE" = rollback ]; then VDIR="$RUN_DIR/verify-rollback"; else VDIR="$RUN_DIR/verify"; fi
 start_log "$RUN_DIR"
 umask 077
@@ -152,20 +156,51 @@ fi
 
 # ---- stack -----------------------------------------------------------------------------------------
 if [ "$DB_ONLY" = 0 ]; then
-  bad=""
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    line="$(dk "$SIDE" inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c")"
-    read -r svc st code health <<<"$line"
-    case "$svc" in
-      skinora-grafana-provisioning|skinora-tunnel-preflight)
-        [ "$st" = exited ] && [ "$code" = 0 ] || bad="$bad $svc=$st/$code" ;;
-      *)
-        [ "$st" = running ] && { [ "$health" = healthy ] || [ "$health" = - ]; } || bad="$bad $svc=$st/$health" ;;
-    esac
-  done < <(dk "$SIDE" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT")
-  if [ -z "$bad" ]; then check "stack.containers" PASS "all up/healthy, one-shots exited 0"
-  else check "stack.containers" FAIL "$bad"; fi
+  # Expected services: compose's own list for the same files and profiles that
+  # `up -d` uses (`config --services`), not a copy kept here. An empty or failed
+  # list, a failed `docker ps` or no container is never PASS (round 2, S4-4).
+  rc=0 crc=0 expected="" cids=""
+  expected="$(C config --services 2>&1)" || rc=$?
+  cids="$(dk "$SIDE" ps -aq --filter "label=com.docker.compose.project=$ROOTLESS_PROJECT" 2>&1)" || crc=$?
+  if [ "$rc" != 0 ]; then
+    check "stack.containers" FAIL "compose config --services failed (exit $rc): ${expected:0:200}"
+  elif [ -z "$(tr -d '[:space:]' <<<"$expected")" ]; then
+    check "stack.containers" UNMEASURED "compose config --services listed no service"
+  elif [ "$crc" != 0 ]; then
+    check "stack.containers" FAIL "docker ps failed (exit $crc): ${cids:0:200}"
+  elif [ -z "$(tr -d '[:space:]' <<<"$cids")" ]; then
+    check "stack.containers" FAIL "no $ROOTLESS_PROJECT container (expected: $(tr '\n' ' ' <<<"$expected"))"
+  else
+    bad="" seen=" " missing="" extra="" nexp=0
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      line="" irc=0
+      line="$(dk "$SIDE" inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>&1)" || irc=$?
+      if [ "$irc" != 0 ] || [ -z "$line" ]; then bad="$bad $c=inspect-failed"; continue; fi
+      read -r svc st code health <<<"$line"
+      seen="$seen$svc "
+      case "$svc" in
+        skinora-grafana-provisioning|skinora-tunnel-preflight)
+          [ "$st" = exited ] && [ "$code" = 0 ] || bad="$bad $svc=$st/$code" ;;
+        *)
+          [ "$st" = running ] && { [ "$health" = healthy ] || [ "$health" = - ]; } || bad="$bad $svc=$st/$health" ;;
+      esac
+    done <<<"$cids"
+    while IFS= read -r s; do
+      [ -n "$s" ] || continue
+      nexp=$((nexp + 1))
+      case "$seen" in *" $s "*) ;; *) missing="$missing $s" ;; esac
+    done <<<"$expected"
+    for s in $seen; do
+      grep -qxF -- "$s" <<<"$expected" || extra="$extra $s"
+    done
+    # A project container compose does not list (e.g. the §K.9 Steam overlay) is
+    # still checked above; it is only named here.
+    [ -z "$extra" ] || log "INFO (not a check) project container(s) of a service compose config does not list:$extra"
+    if [ -n "$missing" ]; then check "stack.containers" FAIL "no container for:$missing${bad:+ — also:$bad}"
+    elif [ -n "$bad" ]; then check "stack.containers" FAIL "$bad"
+    else check "stack.containers" PASS "$nexp/$nexp services of compose config --services up/healthy, one-shots exited 0"; fi
+  fi
 
   code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8090/api/health 2>/dev/null || true)"
   if [ "$code" = 200 ]; then check "stack.health" PASS "/api/health 200"
@@ -178,19 +213,26 @@ if [ "$DB_ONLY" = 0 ]; then
   # The Grafana password is read inside the Grafana container from its own
   # secret file and given to curl on stdin (-K -) — never on a command line.
   # shellcheck disable=SC2016 # expanded inside the container
-  if raw="$(C exec -T skinora-grafana sh -c 'printf "user = \"%s:%s\"\n" "${GF_SECURITY_ADMIN_USER:-admin}" "$(cat /run/secrets/grafana_admin_password)" | curl -sS -f --max-time 20 -K - http://127.0.0.1:3000/api/prometheus/grafana/api/v1/alerts' 2>/dev/null)"; then
+  # An answer that is not the Prometheus-style alert list ({"status":"success",
+  # "data":{"alerts":[…]}}) — empty, an HTML page — is not "no alerts" (S4-4).
+  if raw="$(C exec -T skinora-grafana sh -c 'printf "user = \"%s:%s\"\n" "${GF_SECURITY_ADMIN_USER:-admin}" "$(cat /run/secrets/grafana_admin_password)" | curl -sS -f --max-time 20 -K - http://127.0.0.1:3000/api/prometheus/grafana/api/v1/alerts' 2>/dev/null)" \
+     && [[ "$raw" =~ \"status\"[[:space:]]*:[[:space:]]*\"success\" ]] && [[ "$raw" =~ \"alerts\"[[:space:]]*: ]]; then
     printf '%s' "$raw" | tr -d '\n' | sed 's/{"labels":/\n&/g' \
       | sed -n 's/.*"alertname":"\([^"]*\)".*"state":"\([^"]*\)".*/\1 \2/p' | LC_ALL=C sort -u > "$ALERTS"
     check "stack.alerts.read" PASS "$(wc -l < "$ALERTS") active alert(s) → $ALERTS"
     if [ "$STAGE" = after ]; then
+      # Rollback: "before" is taken in rollback step 1 with the rootless stack
+      # still up (§K.11; round 2, S1-1) — its firing alerts are not "new" here.
       if [ -f "$VDIR/alerts-before.txt" ]; then
         new="$(LC_ALL=C comm -13 "$VDIR/alerts-before.txt" "$ALERTS" | tr '\n' ';')"
         if [ -z "$new" ]; then check "stack.alerts.no-new" PASS "no alert that was not active before"
         else check "stack.alerts.no-new" FAIL "new: $new (wait for the stack to settle and re-run; read each in Grafana Alerting)"; fi
       else
-        check "stack.alerts.no-new" UNMEASURED "no alerts-before.txt"
+        check "stack.alerts.no-new" UNMEASURED "no $VDIR/alerts-before.txt — run --stage before with the stack up first (rollback: step 1, before the stop)"
       fi
     fi
+  elif [ -n "${raw:-}" ]; then
+    check "stack.alerts.read" UNMEASURED "Grafana's answer is not an alert list ('${raw:0:120}') — read Alerting → Firing by hand (§P.4)"
   else
     check "stack.alerts.read" UNMEASURED "could not read Grafana's alert list — read Alerting → Firing by hand (§P.4)"
   fi
@@ -228,7 +270,10 @@ if [ "$DB_ONLY" = 0 ]; then
     else check "daemon.rootless" FAIL "docker info of $U_NAME has no name=rootless"; fi
     active="$(systemctl is-active docker.service docker.socket 2>/dev/null | tr '\n' ' ' || true)"
     enabled="$(systemctl is-enabled docker.service docker.socket 2>/dev/null | tr '\n' ' ' || true)"
-    if ! grep -qE '(^| )active' <<<"$active" && ! grep -qE '(^| )(enabled|static)' <<<"$enabled"; then
+    # one word per unit from each, or it was not measured (S4-4: silence is not "off")
+    if [ "$(wc -w <<<"$active")" != 2 ] || [ "$(wc -w <<<"$enabled")" != 2 ]; then
+      check "daemon.root-off" UNMEASURED "systemctl did not answer for both units: active='$active' enabled='$enabled'"
+    elif ! grep -qE '(^| )active' <<<"$active" && ! grep -qE '(^| )(enabled|static)' <<<"$enabled"; then
       check "daemon.root-off" PASS "root docker: active='$active' enabled='$enabled'"
     else
       check "daemon.root-off" FAIL "root docker: active='$active' enabled='$enabled'"
@@ -284,7 +329,9 @@ if [ "$NETWORK" = 1 ]; then
   if [ -n "$TS_IP" ]; then
     code="$(C exec -T skinora-heartbeat curl -sS -k -o /dev/null -w '%{http_code}' --max-time 8 "https://$TS_IP/" 2>/dev/null || true)"
     # Only "no connection" (curl's 000) passes: any HTTP answer, 401/403/5xx
-    # included, means the address is reachable from a container (S4-8).
+    # included, means the address is reachable from a container (S4-8). Kept
+    # stricter than G3 on purpose (round 2, S4-2): the control center rejects
+    # skinora's traffic to the Tailscale range on the host, so 000 is expected.
     if [ "$code" = 000 ]; then check "net.tailscale-panel" PASS "https://<tailscale-ip>/ → 000 (no connection)"
     else check "net.tailscale-panel" FAIL "https://<tailscale-ip>/ answered '$code' (only 000, no connection, passes)"; fi
   fi

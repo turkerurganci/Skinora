@@ -89,11 +89,19 @@ printf 'LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:*\\n' 8090 3011 3012
 cat "$FAKE_DIR/ps.txt" 2>/dev/null
 exit 0
 `,
+  // one line per unit like the real one; $FAKE_DIR/systemctl_silent = answers nothing
   systemctl: `#!/usr/bin/env bash
 printf 'systemctl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
-case "$1" in
-  is-active) [ -f "$FAKE_DIR/root_active" ] && { echo active; exit 0; }; echo inactive; exit 3 ;;
-  is-enabled) echo masked; exit 1 ;;
+cmd="$1"; shift
+units=(); for a in "$@"; do case "$a" in -*) ;; *) units+=("$a") ;; esac; done
+case "$cmd" in
+  is-active)
+    [ -f "$FAKE_DIR/systemctl_silent" ] && exit 4
+    if [ -f "$FAKE_DIR/root_active" ]; then for u in "\${units[@]}"; do echo active; done; exit 0; fi
+    for u in "\${units[@]}"; do echo inactive; done; exit 3 ;;
+  is-enabled)
+    [ -f "$FAKE_DIR/systemctl_silent" ] && exit 4
+    for u in "\${units[@]}"; do echo masked; done; exit 1 ;;
 esac
 exit 0
 `,
@@ -323,6 +331,60 @@ describe("scripts/rootless lib.sh — manifests, SQL, volume list", () => {
       "5:5 /opt/skinora/backups/trial/dbx",
       "1000:0 /opt/skinora/sp ace.txt",
     ]);
+  });
+
+  // round 2, S4-3: the rollback's last check — another owner stops, another mode is information.
+  test("ownership_rollback_check: an owner difference stops, a mode difference is only listed", () => {
+    const rec = join(work, "before.txt");
+    const now = join(work, "after.txt");
+    writeFileSync(rec, [
+      "0:0 700 /opt/skinora",
+      "0:0 644 /opt/skinora/app.js",
+      "1000:1000 644 /opt/skinora/notes.txt",
+      "0:0 600 /opt/skinora/.env.trial",
+      "0:0 644 /opt/skinora/sp ace.txt",
+    ].join("\n") + "\n");
+    const after = (lines) => writeFileSync(now, lines.join("\n") + "\n");
+    after([
+      "0:0 700 /opt/skinora",
+      "0:0 664 /opt/skinora/app.js", // a checkout with skinora's umask
+      "1000:1000 640 /opt/skinora/notes.txt", // a deliberate chmod
+      "0:0 600 /opt/skinora/.env.trial",
+      "0:0 644 /opt/skinora/sp ace.txt",
+      "0:0 666 /opt/skinora/new.txt", // made after the move: not in the record, skipped here
+    ]);
+    let r = lib(`ownership_compare "${posix(rec)}" "${posix(now)}"`);
+    assert.deepEqual(r.stdout.trim().split("\n"), ["MODE 644 -> 664 /opt/skinora/app.js", "MODE 644 -> 640 /opt/skinora/notes.txt"]);
+    r = lib(`ownership_rollback_check "${posix(rec)}" "${posix(now)}"; echo after`);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /INFO \(not a stop\) 2 path\(s\) have another mode than in \S+before\.txt \(before -> now, path\):\n    644 -> 664 \/opt\/skinora\/app\.js\n    644 -> 640 \/opt\/skinora\/notes\.txt/);
+    assert.match(r.out, /OK every path that existed before the migration has its old owner back \(mode differences above: information only\)\nafter/);
+    // bozma: one owner not given back (a path with a space) — stops; the mode lines are not the reason
+    after([
+      "0:0 700 /opt/skinora",
+      "0:0 664 /opt/skinora/app.js",
+      "1000:1000 644 /opt/skinora/notes.txt",
+      "0:0 600 /opt/skinora/.env.trial",
+      "1001:1001 644 /opt/skinora/sp ace.txt",
+    ]);
+    r = lib(`ownership_rollback_check "${posix(rec)}" "${posix(now)}"; echo after`);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: owner differs from \S+before\.txt \(before -> now, path\):\n    0:0 -> 1001:1001 \/opt\/skinora\/sp ace\.txt/);
+    assert.doesNotMatch(r.out, /STOP:[^\n]*\n(    [^\n]*\n)*    644 -> 664/);
+    assert.doesNotMatch(r.out, /\nafter/);
+    // 40-ownership --to root runs it after check_modes (the secret / .env.trial modes still stop there)
+    const src = readFileSync(join(HERE, "40-ownership.sh"), "utf8");
+    assert.match(src, /if \[ "\$APPLY" = 1 \]; then\n  check_modes\n[\s\S]*ownership_rollback_check "\$BEFORE" "\$AFTER"/);
+  });
+
+  test("live_tar_warnings_only: only GNU tar's 'file changed / removed while read' lines", () => {
+    const f = join(work, "err.txt");
+    const only = (text) => { writeFileSync(f, text); return lib(`live_tar_warnings_only "${posix(f)}" && echo yes || echo no`).stdout.trim(); };
+    assert.equal(only("tar: ./data.mdf: file changed as we read it\ntar: ./log: File removed before we read it\n\n"), "yes");
+    assert.equal(only("tar: ./a: b: file changed as we read it\n"), "yes");
+    assert.equal(only(""), "no");
+    assert.equal(only("tar: ./data.mdf: file changed as we read it\ntar: ./x: Cannot open: Permission denied\n"), "no");
+    assert.equal(only("tar: ./data.mdf: File shrank by 10 bytes; padding with zeros\n"), "no");
   });
 });
 
@@ -611,6 +673,143 @@ describe("scripts/rootless — preview and the bozma table (fake docker)", () =>
       const result = readFileSync(join(state, "r1", "verify", "result-before-root-db-net.txt"), "utf8");
       assert.doesNotMatch(result, /100\.64\.0\.1/, "the address is not written into the result");
     }
+  });
+
+  // ---- validation round 2 ----------------------------------------------------------------------
+  // A running stack in the fake: compose's service list and one healthy container per service.
+  const alertsJson = (...names) => JSON.stringify({
+    status: "success",
+    data: { alerts: names.map((n) => ({ labels: { alertname: n, severity: "critical" }, annotations: {}, state: "Alerting", activeAt: "2026-12-16T10:00:00Z", value: "1" })) },
+  });
+  function stackUp(side, services = ["skinora-backend", "skinora-db"]) {
+    writeFileSync(join(fake, side, "services.txt"), services.join("\n") + "\n");
+    writeFileSync(join(fake, side, "all.txt"), services.map((_, i) => `c${i + 1}`).join("\n") + "\n");
+    services.forEach((s, i) => writeFileSync(join(fake, side, `cstate_c${i + 1}`), `${s} running 0 healthy\n`));
+    writeFileSync(join(fake, side, "money.tsv"), moneyRows((i) => `T${i}|${i}|-|-`));
+  }
+  const line = (out, name) => (new RegExp(`^${name.replace(/\./g, "\\.")}\\s+(\\S+)\\s*(.*)$`, "m").exec(out) || [])[1];
+
+  test("50-verify S1-1 (round 2): the rollback pair measures alerts — step 1 (rootless stack up) then step 6 PASS; a new alert FAILs; no step-1 list is UNMEASURED", () => {
+    stackUp("user");
+    stackUp("root");
+    // rollback step 1: the rootless stack is still up (and failing — the reason for the rollback)
+    writeFileSync(join(fake, "user", "alerts.json"), alertsJson("BackendDown"));
+    let r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "before", "--phase", "rollback", "--run-id", "r1"]);
+    assert.equal(line(r.out, "stack.alerts.read"), "PASS", r.out);
+    assert.equal(readFileSync(join(state, "r1", "verify-rollback", "alerts-before.txt"), "utf8"), "BackendDown Alerting\n");
+    // …then the stop and the database-only pair (step 1 and step 6a)
+    r = run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "before", "--db-only", "--phase", "rollback", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--db-only", "--phase", "rollback", "--run-id", "r1"]);
+    assert.equal(r.code, 0, r.out);
+    // step 6b: back on the root daemon, the stack up; the alert that fired before is not "new"
+    writeFileSync(join(fake, "root", "alerts.json"), alertsJson("BackendDown"));
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--phase", "rollback", "--run-id", "r1"]);
+    for (const name of ["db.checkdb", "db.money.snapshot", "stack.containers", "stack.health", "stack.edge", "stack.alerts.read", "stack.alerts.no-new", "stack.ports"]) {
+      assert.equal(line(r.out, name), "PASS", `${name}: ${r.out}`);
+    }
+    // the only line that cannot pass here is the test machine's: no /opt/skinora/nginx and no cloudflared
+    const result = readFileSync(join(state, "r1", "verify-rollback", "result-after-root.txt"), "utf8");
+    assert.deepEqual(result.split("\n").filter((l) => l && !/^\S+\s+PASS\s/.test(l)).map((l) => l.split(/\s+/)[0]), ["stack.realip-chain"]);
+    // bozma: an alert that did not fire in step 1
+    writeFileSync(join(fake, "root", "alerts.json"), alertsJson("BackendDown", "DatabaseBackupStale"));
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--phase", "rollback", "--run-id", "r1"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /stack\.alerts\.no-new\s+FAIL\s+new: DatabaseBackupStale Alerting;/);
+    // step 1's stack measurement missing (another run-id): not measured, never PASS
+    r = run("50-verify.sh", ["--side", "root", "--stage", "after", "--phase", "rollback", "--run-id", "r2"]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /stack\.alerts\.no-new\s+UNMEASURED\s+no \S*r2\/verify-rollback\/alerts-before\.txt — run --stage before with the stack up first \(rollback: step 1, before the stop\)/);
+  });
+
+  test("50-verify S4-4 (round 2): stack.containers is compared with compose config --services; empty or failed is never PASS", () => {
+    stackUp("root");
+    const containers = () => {
+      const r = run("50-verify.sh", ["--side", "root", "--stage", "before", "--run-id", "r1"]);
+      return { st: line(r.out, "stack.containers"), out: r.out };
+    };
+    let c = containers();
+    assert.equal(c.st, "PASS", c.out);
+    assert.match(c.out, /stack\.containers\s+PASS\s+2\/2 services of compose config --services up\/healthy/);
+    // a service without a container (one never created)
+    writeFileSync(join(fake, "root", "all.txt"), "c1\n");
+    c = containers();
+    assert.match(c.out, /stack\.containers\s+FAIL\s+no container for: skinora-db/);
+    // no container at all / docker ps fails / compose lists nothing / compose fails
+    writeFileSync(join(fake, "root", "all.txt"), "");
+    assert.match(containers().out, /stack\.containers\s+FAIL\s+no skinora-trial container \(expected: skinora-backend skinora-db \)/);
+    stackUp("root");
+    writeFileSync(join(fake, "root", "ps_fail"), "");
+    assert.match(containers().out, /stack\.containers\s+FAIL\s+docker ps failed \(exit 1\)/);
+    rmSync(join(fake, "root", "ps_fail"));
+    writeFileSync(join(fake, "root", "services.txt"), "");
+    assert.match(containers().out, /stack\.containers\s+UNMEASURED\s+compose config --services listed no service/);
+    writeFileSync(join(fake, "root", "config_fail"), "");
+    assert.match(containers().out, /stack\.containers\s+FAIL\s+compose config --services failed \(exit 15\)/);
+    rmSync(join(fake, "root", "config_fail"));
+    // an unhealthy one; an extra project container (not in compose's list) is named, still checked
+    stackUp("root");
+    writeFileSync(join(fake, "root", "cstate_c2"), "skinora-db exited 1 -\n");
+    assert.match(containers().out, /stack\.containers\s+FAIL\s+ skinora-db=exited\/-/);
+    stackUp("root");
+    writeFileSync(join(fake, "root", "all.txt"), "c1\nc2\nc3\n");
+    writeFileSync(join(fake, "root", "cstate_c3"), "skinora-steam-fake running 0 healthy\n");
+    c = containers();
+    assert.equal(c.st, "PASS", c.out);
+    assert.match(c.out, /INFO \(not a check\) project container\(s\) of a service compose config does not list: skinora-steam-fake/);
+  });
+
+  test("50-verify S4-4 (round 2): daemon.root-off — silence is UNMEASURED; a Grafana answer that is no alert list is UNMEASURED", () => {
+    stackUp("user");
+    const verify = () => run("50-verify.sh", ["--side", "user", "--user", "skinora", "--stage", "after", "--run-id", "r1"]).out;
+    let out = verify();
+    assert.match(out, /daemon\.root-off\s+PASS\s+root docker: active='inactive inactive ' enabled='masked masked '/);
+    writeFileSync(join(fake, "systemctl_silent"), "");
+    out = verify();
+    assert.match(out, /daemon\.root-off\s+UNMEASURED\s+systemctl did not answer for both units/);
+    rmSync(join(fake, "systemctl_silent"));
+    writeFileSync(join(fake, "root_active"), "");
+    assert.match(verify(), /daemon\.root-off\s+FAIL/);
+    rmSync(join(fake, "root_active"));
+    // Grafana: a login page instead of the alert list
+    writeFileSync(join(fake, "user", "alerts.json"), "<html>login</html>");
+    rmSync(join(state, "r1", "verify", "alerts-after.txt")); // written by the runs above
+    out = verify();
+    assert.match(out, /stack\.alerts\.read\s+UNMEASURED\s+Grafana's answer is not an alert list \('<html>login<\/html>'\)/);
+    assert.doesNotMatch(out, /stack\.alerts\.no-new/);
+    assert.ok(!existsSync(join(state, "r1", "verify", "alerts-after.txt")));
+  });
+
+  test("20-export S4-1 (round 2): --live-copy records tar's 'file changed' exit 1 and goes on; a real export stops on it; any other tar failure stops", () => {
+    const root0 = { ROOTLESS_TEST_EUID: "0" };
+    const changed = { FAKE_TAR_VOL: vol("skinora-db-data"), FAKE_TAR_EXIT: "1", FAKE_TAR_MSG: "tar: ./data.bin: file changed as we read it\\ntar: ./sub dir: file changed as we read it" };
+    // rehearsal: the live stack runs
+    writeFileSync(join(fake, "root", "running.txt"), "c1\n");
+    let r = run("20-export.sh", ["--from", "root", "--live-copy", "--run-id", "p1", "--apply"], { ...root0, ...changed });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN: LIVE COPY: skinora-trial_skinora-db-data — tar exit 1: 2 file\(s\) changed or vanished while read/);
+    const ex = join(state, "p1", "export-root");
+    assert.equal(readFileSync(join(ex, "skinora-db-data.tar.changed"), "utf8"), "./data.bin\n./sub dir\n");
+    assert.match(readFileSync(join(ex, "export.done"), "utf8"), /^live_copy=1\nlive_changed_files=2$/m);
+    assert.ok(existsSync(join(ex, "skinora-db-data.tar")) && existsSync(join(ex, "skinora-tron-deposit-refunds.manifest")), "every volume exported");
+    // the same exit 1 in a real export (stack stopped): stops, no export.done
+    writeFileSync(join(fake, "root", "running.txt"), "");
+    r = run("20-export.sh", ["--from", "root", "--run-id", "r1", "--apply"], { ...root0, ...changed });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: tar exit 1 for skinora-trial_skinora-db-data: a file changed while read .* a real export never accepts that/);
+    assert.ok(!existsSync(join(state, "r1", "export-root", "export.done")));
+    // live copy, but exit 1 with another message too / a fatal tar error: stops
+    writeFileSync(join(fake, "root", "running.txt"), "c1\n");
+    r = run("20-export.sh", ["--from", "root", "--live-copy", "--run-id", "p2", "--apply"],
+      { ...root0, ...changed, FAKE_TAR_MSG: "tar: ./data.bin: file changed as we read it\\ntar: ./x: Cannot open: Permission denied" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: tar exit 1 for skinora-trial_skinora-db-data with a message other than 'file changed\/removed while read'/);
+    assert.ok(!existsSync(join(state, "p2", "export-root", "export.done")));
+    r = run("20-export.sh", ["--from", "root", "--live-copy", "--run-id", "p3", "--apply"],
+      { ...root0, ...changed, FAKE_TAR_EXIT: "2", FAKE_TAR_MSG: "tar: Error is not recoverable: exiting now" });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: tar in the helper container failed for skinora-trial_skinora-db-data \(exit 2; lines above\)/);
+    assert.match(r.out, /tar: Error is not recoverable/);
   });
 
   test("15-images S4-2: stops when a container runs another image than its tag points to now", () => {

@@ -387,6 +387,19 @@ compare_manifests() {
 
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 
+# GNU tar's two "the file moved under me" warnings (exit 1 when creating) — the
+# only tar complaints a --live-copy export accepts (20-export.sh, round 2 S4-1).
+readonly LIVE_TAR_WARNING='^tar: .+: (file changed as we read it|File removed before we read it)$'
+
+# live_tar_warnings_only <stderr file> — 0 when it holds at least one line and
+# every non-empty line is one of those two warnings.
+live_tar_warnings_only() {
+  local other
+  grep -qE "$LIVE_TAR_WARNING" "$1" || return 1
+  other="$(grep -cvE "$LIVE_TAR_WARNING|^$" "$1" || true)"
+  [ "$other" = 0 ]
+}
+
 # ---- ownership record ------------------------------------------------------------------
 # owners_off_default <listing> <db_dir> — entries of a `%U:%G %m %p` listing
 # (40-ownership.sh, ownership-before.txt) whose owner is not what the root
@@ -398,6 +411,37 @@ owners_off_default() {
     { own = $1; p = $0; sub(/^[^ ]+ [^ ]+ /, "", p)
       want = (p == db || index(p, db "/") == 1) ? dbo : "0:0"
       if (own != want) print own " " p }' "$1"
+}
+
+# ownership_compare <record> <listing> — for every path in both `%U:%G %m %p`
+# listings: "OWNER <before> -> <now> <path>" when the owner differs, "MODE
+# <before> -> <now> <path>" when the mode differs. Paths in only one are skipped.
+ownership_compare() {
+  awk 'NR == FNR { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k); bo[k] = $1; bm[k] = $2; next }
+       { k = $0; sub(/^[^ ]+ [^ ]+ /, "", k)
+         if (!(k in bo)) next
+         if (bo[k] != $1) print "OWNER " bo[k] " -> " $1 " " k
+         if (bm[k] != $2) print "MODE " bm[k] " -> " $2 " " k }' "$1" "$2"
+}
+
+# ownership_rollback_check <record> <listing> — the last check of a rollback
+# (40-ownership.sh --to root): an owner that is not the recorded one stops; a
+# mode that is not the recorded one is only listed. After the move a mode can
+# change for a good reason (a checkout with skinora's umask, a deliberate chmod
+# of §K.10); the modes that matter — secrets 700/444, .env.trial 600, backup
+# dir 700 — are checked on their own and stop there (check_modes; round 2, S4-3).
+ownership_rollback_check() {
+  local cmp owners modes
+  cmp="$(ownership_compare "$1" "$2")" || die "could not compare $2 with $1"
+  owners="$(grep '^OWNER ' <<<"$cmp" || true)"
+  modes="$(grep '^MODE ' <<<"$cmp" || true)"
+  if [ -n "$modes" ]; then
+    log "INFO (not a stop) $(wc -l <<<"$modes") path(s) have another mode than in $1 (before -> now, path):"
+    sed -n '1,20p' <<<"$modes" | sed 's/^MODE /    /'
+  fi
+  [ -z "$owners" ] || die "owner differs from $1 (before -> now, path):
+$(sed -n '1,20p' <<<"$owners" | sed 's/^OWNER /    /')"
+  log "OK every path that existed before the migration has its old owner back${modes:+ (mode differences above: information only)}"
 }
 
 # ---- database (read only) ------------------------------------------------------------

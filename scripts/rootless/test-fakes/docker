@@ -18,6 +18,7 @@ case "$1" in
         if [ -f "$S/badlabel" ]; then echo "x y"; else echo "skinora-trial ${last#skinora-trial_}"; fi ;;
     esac ;;
   ps)
+    [ -f "$S/ps_fail" ] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
     case "$all" in
       *status=running*) cat "$S/running.txt" 2>/dev/null ;;
       *service=skinora-db*) echo dbcid ;;
@@ -28,6 +29,8 @@ case "$1" in
     case "$all" in
       *StartedAt*) cat "$S/started" 2>/dev/null || echo 0001-01-01T00:00:00Z ;;
       *Mounts*) echo /opt/skinora/backups/trial/db ;;
+      # 50-verify stack.containers: "service status exitcode health"; $S/cstate_<container> overrides
+      *com.docker.compose.service*) cat "$S/cstate_$last" 2>/dev/null || echo "svc-$last running 0 healthy" ;;
       # tag|running image id; $S/cimage_<container> = an id the tag no longer points to
       *'{{.Config.Image}}|{{.Image}}'*) echo "img-$last|$(cat "$S/cimage_$last" 2>/dev/null || echo sha256:aa)" ;;
       *Config.Image*) echo "img-$last" ;;
@@ -52,7 +55,10 @@ case "$1" in
       tar:*--version*) echo "tar (GNU tar) 1.34" ;;
       # Owner as a container would see it (a non-root test cannot chown; on
       # Windows the file owners are large SIDs). FAKE_OWNER tests the > 65535 stop.
-      tar:*-cf*) tar --numeric-owner --owner="${FAKE_OWNER:-10001}" --group="${FAKE_OWNER:-10001}" -C "$d" -cf - . ;;
+      tar:*-cf*)
+        tar --numeric-owner --owner="${FAKE_OWNER:-10001}" --group="${FAKE_OWNER:-10001}" -C "$d" -cf - .
+        # FAKE_TAR_VOL: that volume's tar also writes FAKE_TAR_MSG to stderr and exits FAKE_TAR_EXIT
+        if [ "${FAKE_TAR_VOL:-}" = "$v" ]; then printf '%b\n' "${FAKE_TAR_MSG:-}" >&2; exit "${FAKE_TAR_EXIT:-1}"; fi ;;
       tar:*-xpf*)
         mkdir -p "$d"; tar -C "$d" -xpf -  # -p like the real call (the scripts run under umask 077)
         if [ "${FAKE_CORRUPT:-}" = "$v" ]; then f="$(find "$d" -type f | head -n 1)"; printf 'x' >> "$f"; fi ;;
@@ -60,6 +66,13 @@ case "$1" in
     esac ;;
   compose)
     case "$all" in
+      # 50-verify: compose's service list ($S/services.txt); $S/config_fail = compose config fails
+      *"config --services"*)
+        [ -f "$S/config_fail" ] && { echo "invalid compose file" >&2; exit 15; }
+        cat "$S/services.txt" 2>/dev/null ;;
+      # 50-verify: Grafana's alert list ($S/alerts.json; default: none firing)
+      *"exec -T skinora-grafana"*)
+        if [ -f "$S/alerts.json" ]; then cat "$S/alerts.json"; else printf '%s' '{"status":"success","data":{"alerts":[]}}'; fi ;;
       *"up --no-start"*)
         : > "$S/volumes.txt"
         for k in $FAKE_KEYS; do
