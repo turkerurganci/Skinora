@@ -1391,6 +1391,30 @@ describe("00-host-prepare.sh — uid/gid of the user (T172p)", () => {
     assert.match(c, /^useradd --create-home --shell \/usr\/sbin\/nologin --uid 42001 --gid 42001 skinora$/m);
     assert.doesNotMatch(c, /^useradd (?!.*--uid 42001 --gid 42001)/m);
   });
+
+  // validation round 1, S4-1 (a): the choice skips every subordinate range, of both files
+  test("bozma: a subordinate uid range and a subordinate gid range cover the candidates → the first id after both", () => {
+    appendFileSync(join(fake, "subuid"), "other:42000:10\n");
+    appendFileSync(join(fake, "subgid"), "other:42010:5\n");
+    const r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /subordinate range 42000\+10 \(other, /);
+    assert.match(r.out, /subordinate range 42010\+5 \(other, /);
+    assert.match(r.out, /uid\/gid for the new user skinora: 42015 /);
+    assert.match(r.out, /PREVIEW \(not run\): create user skinora with uid\/gid 42015/);
+    noChange();
+  });
+
+  // validation round 1, S4-1 (b): a group left over without its user stops in both modes
+  test("bozma: a group with the user's name but no user (left over) → stops before any change (preview and --apply)", () => {
+    writeFileSync(join(fake, "group.extra"), "skinora:x:5000:\n");
+    for (const r of [prepare(), apply()]) {
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, /STOP: group skinora exists without the user skinora \(left over\?\) — check and remove it \(groupdel skinora\), then run again/);
+      assert.doesNotMatch(r.out, /DO: |uid\/gid for the new user/);
+    }
+    noChange();
+  });
 });
 
 describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)", () => {
@@ -1466,6 +1490,21 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
     assert.doesNotMatch(calls(), /^(pkill|killall)/m);
   });
 
+  // validation round 1, S4-1 (c): the other tests give both ranges the same start, so the
+  // subgid range was never checked on its own
+  test("bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything", () => {
+    writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:300000:65536\n");
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)) + proc(9, 0, 300005, "0::/system.slice/other.service"));
+    for (const r of [teardown(), teardown(["--apply"])]) {
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 1002 \/ gid 1002 or its subordinate ranges \(231072\+65536, 300000\+65536\)/);
+      assert.match(r.out, /pid 9 uids 0\/0\/0\/0 gids 300005\/300005\/300005\/300005 cgroup 0::\/system\.slice\/other\.service/);
+      assert.doesNotMatch(r.out, /DO: |PREVIEW \(not run\): remove the rehearsal/);
+    }
+    nothingStopped();
+    assert.ok(existsSync(join(fake, "users", "skinora-prova")));
+  });
+
   test("bozma: the pre-check cannot read the processes → stops before anything", () => {
     writeFileSync(join(fake, "hostps_fail"), "");
     const r = teardown(["--apply"]);
@@ -1488,7 +1527,7 @@ describe("T172p (3) — the STOP line is not lost", () => {
     let r = lib(`start_log "${dir}"; log "before"; false; log "never"`);
     assert.equal(r.code, 1);
     let l = newestLog(join(state, "x"));
-    assert.match(l, /before\n.*STOP: exit status 1 without a STOP message \(a command failed under set -e; last failed command: false \(line \d+\)\)\n$/);
+    assert.match(l, /before\n.*STOP: exit status 1 without a STOP message \(a command failed under set -e; last failed command: false \(line \d+(?: of \S+)?\)\)\n$/);
     assert.match(r.out, /STOP: exit status 1 without a STOP message/);
     assert.doesNotMatch(l, /never/);
     rmSync(join(state, "x"), { recursive: true });
@@ -1500,6 +1539,61 @@ describe("T172p (3) — the STOP line is not lost", () => {
     assert.match(l, /STOP: inner reason/);
   });
 
+  // validation round 1, S4-3: without errtrace the ERR trap did not hold inside functions and
+  // the name was "unknown" — and every changing step runs in a function (act … step_*).
+  test("errtrace: a command failing inside a function (act … step_*) is named in the STOP line", () => {
+    const dir = posix(join(state, "x"));
+    const r = lib(`APPLY=1; start_log "${dir}"; step_x() { log "in step"; false; log "never"; }; act "a step" "none" step_x`);
+    assert.equal(r.code, 1, r.out);
+    assert.match(newestLog(join(state, "x")),
+      /in step\n.*STOP: exit status 1 without a STOP message \(a command failed under set -e; last failed command: false \(line \d+(?: of \S+)?, in step_x\)\)\n$/);
+  });
+
+  test("errtrace changes nothing where set -e does not stop (|| true, if, !, a function in ||) nor first_lines", () => {
+    const dir = posix(join(state, "x"));
+    let r = lib(`start_log "${dir}"; f() { false || true; if false; then :; fi; ! false; x="$(false)" || true; return 0; }; f; ` +
+      `g() { false; return 3; }; g || log "g failed, handled"; v="$(first_lines 1 printf 'a\\nb\\n')"; log "v=$v"; log "done"`);
+    assert.equal(r.code, 0, r.out);
+    let l = newestLog(join(state, "x"));
+    assert.match(l, /g failed, handled\n.*v=a\n.*done\n$/);
+    assert.doesNotMatch(l, /STOP/);
+    // first_lines inside a function: a failing command stops with its own reason, once
+    rmSync(join(state, "x"), { recursive: true });
+    r = lib(`start_log "${dir}"; f() { local v; v="$(first_lines 1 false)"; log "never"; }; f`);
+    assert.equal(r.code, 1, r.out);
+    l = newestLog(join(state, "x"));
+    assert.match(l, /STOP: 'false' failed \(exit 1\) — not measured, stopping\n$/);
+    assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+    assert.doesNotMatch(l, /never/);
+  });
+
+  // validation round 1, S4-2: a die in a subshell wrote its line straight into the file and the
+  // starter's output, ahead of the lines tee had not written yet. One output stream (2>&1) so
+  // that the starter's order can be read; tee starts reading 1 s late.
+  const slowBin = (teeDelay) => {
+    const slow = join(work, `slowbin-${teeDelay}`);
+    if (!existsSync(slow)) {
+      mkdirSync(slow);
+      const realTee = spawnSync("bash", ["-c", "command -v tee"], { encoding: "utf8", env: env() }).stdout.trim();
+      writeFileSync(join(slow, "tee"), `#!/usr/bin/env bash\nsleep ${teeDelay}\nexec ${realTee} "$@"\n`);
+      chmodSync(join(slow, "tee"), 0o755);
+    }
+    return slow;
+  };
+  test("a die in a subshell keeps the order: its STOP line after every earlier line, in the log file and the starter's output (tee 1 s late)", () => {
+    const dir = posix(join(state, "x"));
+    const e = env();
+    e.PATH = `${slowBin(1)}${delimiter}${e.PATH}`;
+    const r = spawnSync("bash", ["-c", `exec 2>&1; set -euo pipefail; . "${script("lib.sh")}"; ` +
+      `start_log "${dir}"; log "before 1"; log "before 2"; v="$(die "inner reason")"; log "never"`], { encoding: "utf8", env: e });
+    assert.equal(r.status, 1, r.stdout);
+    const order = /log: [^\n]*\n[^\n]*mode: PREVIEW\n[^\n]*before 1\n[^\n]*before 2\n[^\n]*STOP: inner reason\n$/;
+    assert.match(newestLog(join(state, "x")), order);
+    assert.match(r.stdout, order);
+    assert.equal((r.stdout.match(/STOP: /g) || []).length, 1, r.stdout);
+    assert.deepEqual(readdirSync(join(state, "x", "logs")).filter((n) => n.endsWith(".stop-pending")), [], "pending file removed");
+  });
+
   // systemd-run --wait (KillMode=control-group): once the main process ends, what is left of
   // the unit is killed. Emulated: the script runs in its own process group, killed with SIGKILL
   // the moment the main process exits. The log writer (tee) starts reading 1 s late — what the
@@ -1508,15 +1602,8 @@ describe("T172p (3) — the STOP line is not lost", () => {
   // killedRun(args, teeDelay): 70-prova.sh in its own process group, SIGKILL to the group when
   // the main process exits; tee starts reading teeDelay seconds late.
   const killedRun = (args, teeDelay) => new Promise((res) => {
-    const slow = join(work, `slowbin-${teeDelay}`);
-    if (!existsSync(slow)) {
-      mkdirSync(slow);
-      const realTee = spawnSync("bash", ["-c", "command -v tee"], { encoding: "utf8", env: env() }).stdout.trim();
-      writeFileSync(join(slow, "tee"), `#!/usr/bin/env bash\nsleep ${teeDelay}\nexec ${realTee} "$@"\n`);
-      chmodSync(join(slow, "tee"), 0o755);
-    }
     const e = env();
-    e.PATH = `${slow}${delimiter}${e.PATH}`;
+    e.PATH = `${slowBin(teeDelay)}${delimiter}${e.PATH}`;
     const ch = spawn("bash", [script("70-prova.sh"), ...args], { env: e, detached: true });
     let out = "";
     ch.stdout.on("data", (d) => { out += d; });
@@ -1553,6 +1640,30 @@ describe("T172p (3) — the STOP line is not lost", () => {
       assert.match(r.out, /WARN: the log writer \(tee, pid \d+\) still runs after 10 s/);
       assert.match(r.out, stop);
       assert.match(newestLog(join(state, "r1")), stop);
+    });
+
+  // S4-2 in a real script: the teardown reads the rehearsal's range in a subshell
+  // (`read … < <(subid_range …)`); no range → die there. Tee 1 s late: the line comes after the
+  // earlier lines, once; tee stuck: the pending file still brings it into both places.
+  const subStop = /STOP: skinora-prova has no range in \S+subuid/;
+  test("a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer",
+    { skip: IS_WIN && "needs POSIX process groups" }, async () => {
+      writeFileSync(join(fake, "subuid"), "ubuntu:100000:65536\nskinora:165536:65536\n");
+      let r = await killedRun(["teardown", "--run-id", "r1"], 1);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, subStop);
+      let l = newestLog(join(state, "r1"));
+      assert.match(l, /^[^\n]*log: [^\n]*\n[^\n]*mode: PREVIEW\n[^]*STOP: skinora-prova has no range in \S+subuid\n$/, l);
+      assert.equal((l.match(/STOP: /g) || []).length, 1, l);
+      assert.match(r.out, /mode: PREVIEW\n[^]*STOP: skinora-prova has no range/, "the starter's output in order too");
+      rmSync(join(state, "r1", "logs"), { recursive: true });
+      r = await killedRun(["teardown", "--run-id", "r1"], 30);
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /WARN: the log writer \(tee, pid \d+\) still runs after 10 s/);
+      assert.match(r.out, subStop);
+      l = newestLog(join(state, "r1"));
+      assert.match(l, subStop);
+      assert.equal((l.match(/STOP: /g) || []).length, 1, l);
     });
 });
 

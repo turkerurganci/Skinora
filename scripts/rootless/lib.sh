@@ -91,7 +91,7 @@ readonly MONEY_TABLES=(
 
 APPLY=0
 LOG_FILE=""
-LOG_TEE_PID="" LOG_MAIN_PID="" LOG_OUT_FD="" LOG_ERR_FD="" LOG_STOPPED="" LOG_LAST_CMD=""
+LOG_TEE_PID="" LOG_MAIN_PID="" LOG_OUT_FD="" LOG_ERR_FD="" LOG_PIPE_FD="" LOG_PENDING="" LOG_STOPPED="" LOG_LAST_CMD=""
 SCRIPT_NAME="$(basename "${0:-rootless}")"
 
 # ---- logging -----------------------------------------------------------------
@@ -102,13 +102,21 @@ SCRIPT_NAME="$(basename "${0:-rootless}")"
 # lost them, the STOP line included (T172p; measured locally with the group
 # killed as soon as the main process ended: 1 in 40 runs under CPU load, every
 # run with a slow tee). So:
-#   * die writes its STOP line itself, straight into the log file and the
-#     starter's output — never only through tee — after letting tee drain
-#     (the order of the lines is kept);
+#   * die in the main shell writes its STOP line itself, straight into the log
+#     file and the starter's output — never only through tee — after letting
+#     tee drain (the order of the lines is kept);
+#   * die in a subshell ($(…), < <(…)) cannot wait for tee (the main shell
+#     still holds the pipe): it writes the line into the pipe, behind every
+#     earlier line (the order is kept), and into a pending file; at exit the
+#     main shell, once tee has drained, writes every pending line that is not
+#     in the log file itself (validation round 1, S4-2: written straight, the
+#     line could come before earlier ones);
 #   * on every exit the main shell waits (at most 10 s) until tee has written
 #     everything (log_finish, the EXIT trap);
 #   * an exit with a non-zero status and no STOP line (a command failed under
-#     set -e) gets a STOP line naming the last command.
+#     set -e) gets a STOP line naming the last failed command, its line and
+#     the function it ran in (set -E: the ERR trap holds inside functions too —
+#     validation round 1, S4-3; without it the name was mostly "unknown").
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 log() { printf '%s [%s] %s\n' "$(ts)" "$SCRIPT_NAME" "$*"; }
 warn() { log "WARN: $*" >&2; }
@@ -119,7 +127,7 @@ log_drain() {
   local i=0
   [ -n "$LOG_TEE_PID" ] || return 0
   [ "$BASHPID" = "$LOG_MAIN_PID" ] || return 0
-  exec 1>&"$LOG_OUT_FD" 2>&"$LOG_ERR_FD"
+  exec 1>&"$LOG_OUT_FD" 2>&"$LOG_ERR_FD" {LOG_PIPE_FD}>&-
   while kill -0 "$LOG_TEE_PID" 2>/dev/null; do
     i=$((i + 1))
     if [ "$i" -gt 100 ]; then
@@ -132,9 +140,12 @@ log_drain() {
   LOG_TEE_PID=""
 }
 
-# stop_line <text> — one STOP line into the log file AND the starter's output,
-# written by this shell itself. In a subshell ($(…), < <(…)) the pipe stays
-# open in the parent, so the line goes straight to the saved output there.
+# stop_line <text> — one STOP line into the log file AND the starter's output.
+# Main shell: written by this shell itself once tee has drained. Subshell
+# ($(…), < <(…)): the main shell still holds the pipe, so tee cannot drain;
+# the line goes into the pipe (behind the earlier lines, whatever this
+# subshell's stdout/stderr are redirected to) and into the pending file that
+# log_finish writes out if tee did not.
 stop_line() {
   local line
   line="$(ts) [$SCRIPT_NAME] STOP: $*"
@@ -144,11 +155,27 @@ stop_line() {
   fi
   if [ "$BASHPID" = "$LOG_MAIN_PID" ]; then
     log_drain
+    log_pending_out
     printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >> "$LOG_FILE"
   else
-    printf '%s\n' "$line" >&"$LOG_ERR_FD"
+    printf '%s\n' "$line" >> "$LOG_PENDING"
+    printf '%s\n' "$line" >&"$LOG_PIPE_FD"
   fi
-  printf '%s\n' "$line" >> "$LOG_FILE"
+}
+
+# log_pending_out — main shell, after log_drain: every pending STOP line of a
+# subshell that tee did not write (stuck, or killed) goes into the log file and
+# the starter's output now.
+log_pending_out() {
+  local line
+  [ -n "$LOG_PENDING" ] && [ -f "$LOG_PENDING" ] || return 0
+  while IFS= read -r line; do
+    grep -qxF -- "$line" "$LOG_FILE" 2>/dev/null && continue
+    printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >> "$LOG_FILE"
+  done < "$LOG_PENDING"
+  rm -f "$LOG_PENDING"
 }
 
 die() {
@@ -162,6 +189,7 @@ log_finish() {
   local rc=$?
   [ "$BASHPID" = "$LOG_MAIN_PID" ] || return "$rc"
   log_drain
+  log_pending_out
   if [ "$rc" != 0 ] && [ -z "$LOG_STOPPED" ] && ! grep -qF "[$SCRIPT_NAME] STOP: " "$LOG_FILE" 2>/dev/null; then
     stop_line "exit status $rc without a STOP message (a command failed under set -e; last failed command: ${LOG_LAST_CMD:-unknown})"
   fi
@@ -213,7 +241,14 @@ start_log() {
   exec > >(tee -a "$LOG_FILE") 2>&1
   LOG_TEE_PID=$!
   LOG_MAIN_PID=$BASHPID
-  trap 'LOG_LAST_CMD="$BASH_COMMAND (line $LINENO)"' ERR
+  # the pipe to tee, for a STOP line of a subshell (stop_line); its pending file
+  exec {LOG_PIPE_FD}>&1
+  LOG_PENDING="$dir/.$(basename "$LOG_FILE").stop-pending"
+  # errtrace: the ERR trap also inside functions, $(…) and subshells — the
+  # changing steps all run in functions (act … step_*). It only records the
+  # command; where set -e does not stop (`|| true`, `if`, `!`) it does not run.
+  set -E
+  trap 'LOG_LAST_CMD="$BASH_COMMAND (line $LINENO${BASH_SOURCE[0]:+ of ${BASH_SOURCE[0]##*/}}${FUNCNAME[0]:+, in ${FUNCNAME[0]}})"' ERR
   trap log_finish EXIT
   log "log: $LOG_FILE"
   log "mode: $([ "$APPLY" = 1 ] && echo APPLY || echo PREVIEW)"

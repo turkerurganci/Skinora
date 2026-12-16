@@ -282,3 +282,113 @@ B8 no second measurement right before useradd: pass 100 fail 1
     red: --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid)
     red: 00-host-prepare.sh — uid/gid of the user (T172p)
 ```
+
+## §4 Doğrulama tur 1 sonrası — S4-1/S4-2/S4-3 bozmaları ve yeniden koşu
+
+Doğrulama tur 1 (✓ PASS, 4 × S4) üç kuralın testi olmadığını (S4-1), alt kabuktaki `die`'ın STOP satırını önceki satırlardan önce yazabildiğini (S4-2) ve ERR trap'inin `set -E` olmadan fonksiyonlara geçmediğini (S4-3) buldu. Yedi test eklendi, `lib.sh` düzeltildi; §3'teki `bozma.mjs`'in `BREAKS` listesine altı bozma eklendi (B16–B21) ve **21 bozmanın hepsi** yeniden koşuldu (`lib.sh` değiştiği için B1–B15 de). Kap: `node:24-bookworm`, `--user 1000:1000`, dal çalışma ağacı salt okur bağlı; bozmalar dört kapta paralel koştu.
+
+Eklenen bozmalar:
+
+```js
+  ["B16 the choice ignores the subordinate ranges", "lib.sh",
+    "if (v >= rs[i] && v < rs[i] + rc[i]) free = 0", "if (v >= rs[i] && v < rs[i] + rc[i]) free = 1"],
+  ["B17 a left-over group without its user does not stop", "00-host-prepare.sh",
+    '  ! getent group "$USER_NAME" >/dev/null \\\n', "  true \\\n"],
+  ["B18 the teardown pre-check ignores the subgid range", "lib.sh",
+    "if ($i == g || ($i >= gs && $i < gs + gc)) hit = 1", "if ($i == g) hit = 1"],
+  ["B19 a die in a subshell writes straight (before tee's earlier lines)", "lib.sh",
+    "    printf '%s\\n' \"$line\" >> \"$LOG_PENDING\"\n    printf '%s\\n' \"$line\" >&\"$LOG_PIPE_FD\"\n",
+    "    printf '%s\\n' \"$line\" >&\"$LOG_ERR_FD\"\n    printf '%s\\n' \"$line\" >> \"$LOG_FILE\"\n"],
+  ["B20 a die in a subshell leaves no pending line (only the pipe)", "lib.sh",
+    "    printf '%s\\n' \"$line\" >> \"$LOG_PENDING\"\n", ""],
+  ["B21 no errtrace (set -E)", "lib.sh", "  set -E\n", ""],
+```
+
+Bozulmamış kopya (aynı kap, `node --test scripts/rootless/rootless.test.mjs`): **108/108** geçti, 0 atlandı. "PATCH NOT APPLIED" yok. Çıktı:
+
+```
+B1 choice ignores the host processes: pass 105 fail 3
+    red: a process with the candidate uid (or gid) → the next free value; the preview writes the value and the measured set
+    red: an existing user whose uid is used outside its own slice stops before any change; its own slice does not count
+    red: --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid)
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B2 a numeric Config.User is not counted: pass 106 fail 2
+    red: a process with the candidate uid (or gid) → the next free value; the preview writes the value and the measured set
+    red: a root Docker container's Config.User alone holds the candidate (stopped, no process) → not chosen; a name comes from a running container of the same image
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B3 an unresolved Config.User name is no gap: pass 107 fail 1
+    red: bozma: a name in Config.User that cannot be resolved → preview warns, --apply stops before any change
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B4 root Docker unreadable is no gap: pass 107 fail 1
+    red: bozma: measurement fails (root Docker unreadable) → preview warns, --apply stops
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B5 a measurement gap does not stop --apply: pass 103 fail 5
+    red: bozma: a name in Config.User that cannot be resolved → preview warns, --apply stops before any change
+    red: bozma: measurement fails (root Docker unreadable) → preview warns, --apply stops
+    red: bozma: measurement fails (a container's inspect fails) → preview warns, --apply stops
+    red: bozma: measurement fails (ps fails) → preview warns, --apply stops
+    red: bozma: measurement fails (getent fails) → preview warns, --apply stops
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B6 an existing user's collision does not stop: pass 107 fail 1
+    red: an existing user whose uid is used outside its own slice stops before any change; its own slice does not count
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B7 useradd without an explicit uid/gid: pass 107 fail 1
+    red: --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid)
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B8 no second measurement right before useradd: pass 107 fail 1
+    red: --apply measures again, then creates the user with the explicit uid and gid (never useradd's next free uid)
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B9 teardown without the uid pre-check: pass 106 fail 2
+    red: bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply)
+    red: bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything
+    red: 70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)
+B10 teardown back to a uid-wide kill: pass 105 fail 3
+    red: no script selects processes by uid or user name and signals them
+    red: T172p — no uid-wide signal in scripts/rootless
+    red: teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes
+    red: bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o)
+    red: 70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)
+B11 pre-check counts the rehearsal's own slice: pass 104 fail 4
+    red: bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply)
+    red: teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes
+    red: bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o)
+    red: bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything
+    red: 70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)
+B12 units still active do not stop userdel: pass 107 fail 1
+    red: bozma: the slice still active after systemctl stop → stops, userdel not run
+    red: 70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)
+B13 die writes the STOP line only through tee: pass 106 fail 2
+    red: a log writer stuck longer than 10 s: the STOP line is still in the log file and the starter's output
+    red: a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer
+    red: T172p (3) — the STOP line is not lost
+B14 no drain of tee on exit (EXIT trap): pass 103 fail 5
+    red: an exit under set -e without die gets a STOP line; a die in a subshell writes it once
+    red: errtrace: a command failing inside a function (act … step_*) is named in the STOP line
+    red: a die in a subshell keeps the order: its STOP line after every earlier line, in the log file and the starter's output (tee 1 s late)
+    red: STOP line in the log file and in the starter's output although the process group is killed as soon as the main process ends
+    red: a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer
+    red: T172p (3) — the STOP line is not lost
+B15 a silent set -e exit gets no STOP line: pass 106 fail 2
+    red: an exit under set -e without die gets a STOP line; a die in a subshell writes it once
+    red: errtrace: a command failing inside a function (act … step_*) is named in the STOP line
+    red: T172p (3) — the STOP line is not lost
+B16 the choice ignores the subordinate ranges: pass 107 fail 1
+    red: bozma: a subordinate uid range and a subordinate gid range cover the candidates → the first id after both
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B17 a left-over group without its user does not stop: pass 107 fail 1
+    red: bozma: a group with the user's name but no user (left over) → stops before any change (preview and --apply)
+    red: 00-host-prepare.sh — uid/gid of the user (T172p)
+B18 the teardown pre-check ignores the subgid range: pass 107 fail 1
+    red: bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything
+    red: 70-prova.sh teardown — by the rehearsal's units, after a uid pre-check (T172p)
+B19 a die in a subshell writes straight (before tee's earlier lines): pass 106 fail 2
+    red: a die in a subshell keeps the order: its STOP line after every earlier line, in the log file and the starter's output (tee 1 s late)
+    red: a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer
+    red: T172p (3) — the STOP line is not lost
+B20 a die in a subshell leaves no pending line (only the pipe): pass 107 fail 1
+    red: a die in a subshell of the script, the group killed as soon as the main process ends: the STOP line once, after the earlier lines; also with a stuck log writer
+    red: T172p (3) — the STOP line is not lost
+B21 no errtrace (set -E): pass 107 fail 1
+    red: errtrace: a command failing inside a function (act … step_*) is named in the STOP line
+    red: T172p (3) — the STOP line is not lost
+```
