@@ -41,7 +41,7 @@ Tarama: `grep -rn "steamcommunity\.com\|steampowered\.com" sidecar-steam/src` + 
 |---|---|---|---|
 | 1 | Envanter: her istek yeri × bugünkü × yeni başlıklar | ✓ | Yukarıdaki tablo; tarama komutu tabloda |
 | 2 | Tek ortak kaynaktan açık `Accept-Language: en-US`; paket istekleri mümkünse aynı | ✓ | `steamRequestHeaders.ts`; yedi istek yeri ona bağlı (diff `32d6e68d`); `steam-session` agent ile — `steamRequestHeaders.test.ts` "steam-session requests carry the header" (gerçek `LoginSession`, `https.request` yerel sokete yönlendirilerek: `login.steampowered.com/jwt/finalizelogin` ve `api.steampowered.com/IAuthenticationService/…` istekleri `en-US` taşıyor) |
-| 3 | Başka davranış değişmez | ✓ | Var olan testler değişmeden yeşil (sayfalama, 401/403/429 eşlemesi, yeniden deneme, Referer, Cookie). Başlıkları tam eşitlikle kilitleyen testler: `HttpInventoryFetcher` (her sayfa/yeniden denemede `Referer`+`Accept`+dil, `l=english`), `PlatformHttpClient` T172h (`Accept`+`Cookie`+`Referer`+dil), `TradeHoldService` (anahtar+dil), `LimitedAccountService` (yalnız dil) |
+| 3 | Başka davranış değişmez | ✓ | Var olan testler yeşil; ikisi bilinçli değişti (profil okumasının "başlık taşımaz" testi "yalnız dil başlığı" oldu, teklif listesinin tam başlık kontrolüne dil eklendi — Notlar) (sayfalama, 401/403/429 eşlemesi, yeniden deneme, Referer, Cookie). Başlıkları tam eşitlikle kilitleyen testler: `HttpInventoryFetcher` (her sayfa/yeniden denemede `Referer`+`Accept`+dil, `l=english`), `PlatformHttpClient` T172h (`Accept`+`Cookie`+`Referer`+dil), `TradeHoldService` (anahtar+dil), `LimitedAccountService` (yalnız dil) |
 | 4 | Her istek yerinde başlık testi + bozma tablosu; var olan testler yeşil | ✓ | 13 yeni test; bozma tablosu: 11 bozmanın 11'i kırmızı; steam servisi 427/427 |
 | 5 | Belgeler | ✓ | 08 §2.5a (v3.58), `STEAM_INVENTORY_READ_BEHAVIOR.md` §10, DEPLOY_RUNBOOK §Q.6 + §K.10, DOC_CHANGELOG, `11_F9.md` v1.46, tracker |
 | 6 | VPS'te dalın imajıyla üç gerçek okuma 200 / `READ` | ✓ (yönetici, 2026-12-18) | 3 tur × 3 okuma: envanter 200 (Tec-9), profil 200 `limited:false` (canlı, 3 örnek), teklif listesi 200 `READ`; her turda aynı dakikada eski biçim 429 — `evidence/T172q_live_reads_vps_2026-12-18.md`, `STEAM_INVENTORY_READ_BEHAVIOR.md` §10.1 |
@@ -117,12 +117,13 @@ Her bozma tek dosyada `sed` ile yapıldı, steam servisinin **bütün** birim te
 - CI: yöneticide (yönetici düzeni — yapım ajanı CI izlemez)
 
 ## Known Limitations / Follow-up
-- **Agent kancası Node'un `ClientRequest` → `agent.addRequest` sırasına dayanır** (`agent-base` ve proxy agent'larının da dayandığı sıra; `@types/node`'da yok). Bir Node sürümü başlıkları daha önce yazarsa kanca başlığı **sessizce** atlar (oturumu kırmamak için bilinçli); `steamRequestHeaders.test.ts`'in agent ve steam-session testleri bunu CI'da kırmızıya çevirir. Konteyner Node 20, CI Node 24 — ikisinde de aynı sıra beklenir; Node 20'de yerelde koşulmadı.
+- **Agent kancası Node'un `ClientRequest` → `agent.addRequest` sırasına dayanır** (`agent-base` ve proxy agent'larının da dayandığı sıra; `@types/node`'da yok). Bir Node sürümü başlıkları daha önce yazarsa kanca başlığı **sessizce** atlar (oturumu kırmamak için bilinçli); `steamRequestHeaders.test.ts`'in agent ve steam-session testleri bunu CI'da kırmızıya çevirir. Konteyner Node 20, CI Node 24. Node 20'de sıra yönetici tarafından servisin kendi konteynerinde ölçüldü (doğrulama tur 1 S4-2; `v20.20.2`, imajdaki `applySteamRequestHeaders` + yerel sunucu: kancalı agent iki istekte de `en-US`, kancasız başlık yok — `evidence/T172q_live_reads_vps_2026-12-18.md` "Ek ölçümler"); CI yalnız Node 24'te koşar, bir Node 20 güncellemesi sırayı değiştirirse CI bunu görmez.
 - **`SteamCommunityInventoryFetcher` dil başlığı taşımaz** — üretimde bağlı değil (yalnız sözleşme testi). Yeniden bağlanırsa başlık eklenmeli (08 §2.5a notu).
 - `*` ile başlıksız istek ayrımı ve ev IP'sinde karşılaştırma ölçülmedi (`STEAM_INVENTORY_READ_BEHAVIOR.md` §10).
 - Sahibin giriş aracı (`platformLogin`) başlığı artık gönderiyor; araç elle ve nadiren koşar, bir sonraki girişte davranışı gözlenir (kimlik bilgisiyle ya da QR).
 
 ## Notlar
+- **Doğrulama tur 1 (2026-12-18, HEAD `6bd556c8`): PASS, yalnız S4** (`f9-handoff/T172q_VALIDATION.md`). Kapanış (aynı dal): S4-1 kriter 3 satırı iki bilinçli test değişikliğini anıyor; S4-2 Node 20 sırası servisin konteynerinde ölçüldü (kanıt "Ek ölçümler", Known Limitations); S4-3 §10.1'deki curl ek ölçümü kanıt dosyasına yazıldı.
 - Working tree: temiz (yeni worktree `C:\projects\Escrow-T172q`, `origin/main` `a69cb727`'den). Ana checkout'taki izlenmeyen `sh.exe.stackdump`'a dokunulmadı.
 - Main CI (Adım 0): `49786823184` success, `49786823140` success, `49718214202` success.
 - Bağımlılık: yok (T172h/T172g birleşik).

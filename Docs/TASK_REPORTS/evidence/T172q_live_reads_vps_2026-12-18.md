@@ -21,6 +21,10 @@ Kontrol = Node `fetch` ile doğrudan Steam envanteri, servisin eski başlıklar�
 - 22:44:00Z'den ölçüm sonuna kadar servis kaydında uyarı/hata (level ≥ 40) satırı: **0**.
 - Teklif listesi cevabındaki bağlamların eşya sayısı bu betikle sayılamadı (cevap biçimi); B'nin CS2 envanteri herkese açık okumada boş (2026-12-18).
 
+## Ek ölçümler
+- **Değiştirmeden önce, 22:07:31Z (host curl, 1/1):** aynı envanter URL'sine curl ile Node `fetch`'in varsayılan başlıkları elle verildi (`-A node`, `accept-language: *`, `sec-fetch-mode: cors`, `accept-encoding: gzip, deflate`, ayrıca `Referer` ve `Accept`) → **200**. Aynı dakikalarda Node `fetch` aynı başlıklarla 429 (22:07:40Z), `Accept-Language: en-US` ile 200 (22:07:45Z, 22:08:15Z); yalnız `User-Agent: Mozilla…` ile 429 (22:08:10Z, 22:08:23Z).
+- **Doğrulama tur 1 S4-2 için, 2026-12-18 ~23:10Z (konteyner, Node `v20.20.2`):** imajdaki `dist/steamRequestHeaders.js`'in `applySteamRequestHeaders`'ı bir `http.Agent({ keepAlive: true })`'a uygulandı, `127.0.0.1`'de gelen `accept-language`'ı geri yazan yerel sunucuya istek atıldı: kancalı agent ilk istekte **`en-US`**, aynı bağlantıyla ikinci istekte **`en-US`**; kancasız agent **başlık yok**. Yani kanca, `ClientRequest`'in başlıkları yazmadan agent'a verilmesi sırasına servisin çalıştığı Node 20'de de dayanabiliyor (yalnız yerel istek; Steam'e gitmedi).
+
 ## Okuma
 Aynı IP'den, aynı dakikalarda eski biçim her turda 429, yeni servis her turda 200 / `READ` (3/3 × 3 okuma). Düzeltme üç okumada da Steam reddini kaldırıyor. Bu ölçüm `*` ile hiç gönderilmeyen başlık arasındaki ayrımı yapmaz.
 
