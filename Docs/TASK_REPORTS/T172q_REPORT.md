@@ -1,6 +1,6 @@
 # T172q — Steam isteklerine dil başlığı: her istek `Accept-Language: en-US`, sunucu IP'sinde 429 kalkar (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti — doğrulama bekliyor; kriter (6) yöneticide | **Tarih:** 2026-12-19
+**Faz:** F9 | **Durum:** ⏳ Yapım bitti, kriter (6) ✓ (yönetici) — doğrulama bekliyor | **Tarih:** 2026-12-19
 
 ---
 
@@ -44,7 +44,7 @@ Tarama: `grep -rn "steamcommunity\.com\|steampowered\.com" sidecar-steam/src` + 
 | 3 | Başka davranış değişmez | ✓ | Var olan testler değişmeden yeşil (sayfalama, 401/403/429 eşlemesi, yeniden deneme, Referer, Cookie). Başlıkları tam eşitlikle kilitleyen testler: `HttpInventoryFetcher` (her sayfa/yeniden denemede `Referer`+`Accept`+dil, `l=english`), `PlatformHttpClient` T172h (`Accept`+`Cookie`+`Referer`+dil), `TradeHoldService` (anahtar+dil), `LimitedAccountService` (yalnız dil) |
 | 4 | Her istek yerinde başlık testi + bozma tablosu; var olan testler yeşil | ✓ | 13 yeni test; bozma tablosu: 11 bozmanın 11'i kırmızı; steam servisi 427/427 |
 | 5 | Belgeler | ✓ | 08 §2.5a (v3.58), `STEAM_INVENTORY_READ_BEHAVIOR.md` §10, DEPLOY_RUNBOOK §Q.6 + §K.10, DOC_CHANGELOG, `11_F9.md` v1.46, tracker |
-| 6 | VPS'te dalın imajıyla üç gerçek okuma 200 / `READ` | ? yöneticide | Yapım ajanı deneme yayınına bağlanmaz (talimat). Yönetici merge'den önce yapar, sonucu `STEAM_INVENTORY_READ_BEHAVIOR.md` §10.1'e ve bu raporun "Gerçek Uç" bölümüne yazar |
+| 6 | VPS'te dalın imajıyla üç gerçek okuma 200 / `READ` | ✓ (yönetici, 2026-12-18) | 3 tur × 3 okuma: envanter 200 (Tec-9), profil 200 `limited:false` (canlı, 3 örnek), teklif listesi 200 `READ`; her turda aynı dakikada eski biçim 429 — `evidence/T172q_live_reads_vps_2026-12-18.md`, `STEAM_INVENTORY_READ_BEHAVIOR.md` §10.1 |
 
 ## Test Sonuçları
 
@@ -102,7 +102,7 @@ Her bozma tek dosyada `sed` ile yapıldı, steam servisinin **bütün** birim te
 | Gerçek Steam'e, ağa istek yok | ✓ | Bütün yeni testler 127.0.0.1'e gider; steam-session testleri `https.request`'i yerel, bağlantıyı hemen kesen sokete yönlendirir |
 
 ## Gerçek Uç
-- Gerçek uç: **yöneticide** — dış uca istek atan kod değişti (yedi istek yeri). Yapım ajanı deneme yayınına bağlanmaz (talimat). Kriter (6): merge'den önce VPS'te dalın `skinora-steam-sidecar` imajıyla üç gerçek okuma (açık envanter `/api/inventory/<id>`, profil `/api/account-limited/<id>`, teklif listesi `/api/partner-inventory/<id>`) 200 / `READ`; kanıt dosyası yöneticide, sonuç `STEAM_INVENTORY_READ_BEHAVIOR.md` §10.1'e.
+- Gerçek uç: **yapıldı (yönetici, 2026-12-18 22:40–22:51Z)** — dalın `6f38a35e` kaynağından deneme VPS'inde (rootless Docker) `skinora-steam-sidecar` imajı derlendi ve yalnız bu servis yeniden oluşturuldu. 3 tur × 3 okuma (açık envanter `/api/inventory/<id>?refresh=true`, profil `/api/account-limited/<id>` önbellek silinerek, teklif listesi `/api/partner-inventory/<id>` platform oturumuyla): hepsi 200 / `READ`; her turda aynı dakikada eski biçimli kontrol isteği 429. Servis kaydında o andan sonra uyarı/hata 0; konteyner Node `v20.20.2`, platform oturumu agent'la yenilendi. Kanıt `evidence/T172q_live_reads_vps_2026-12-18.md`; özet `STEAM_INVENTORY_READ_BEHAVIOR.md` §10.1. Steam servisi sunucuda dalın imajıyla çalışmaya devam ediyor (merge'den sonra main'den yeniden derlenir; geri alma etiketi `:pre-t172q`).
 
 ## Altyapı Değişiklikleri
 - Migration: Yok

@@ -502,3 +502,15 @@ Deneme yayını 2026-12-13'te ev IP'sinden kiralık sunucuya (veri merkezi IP'si
 **Okuma:** ayırt edici değişken `Accept-Language`'dir: User-Agent tek başına sonucu değiştirmedi; curl ve wget varsayılanlarıyla `Accept-Language` göndermez (araçların varsayılanı — bu ölçümde istek başlıkları kaydedilmedi) ve 200 aldı. Yani 429'u getiren başlığın yokluğu değil, `*` değeri olabilir; bu ayrım ölçülmedi. Node `fetch`'in başlık verilmezse `accept-language: *` gönderdiği yerelde ölçüldü (`sidecar-steam/src/steamRequestHeaders.test.ts`, yerel HTTP sunucusu; Node 24 — konteynerdeki Node 20 için yöneticinin ölçümü). Ev IP'sinde servis aynı başlıklarla okuyordu ve 200 alıyordu (ör. teklif listesi, servisin kendi istemcisiyle 2026-12-09 — 08 §2.4.1, `t172g_service_first_read_2026-12-09.md`); Steam'in `*`'ı yalnız veri merkezi IP'lerinde cezalandırdığı buradan çıkan bir **varsayımdır (ölçülmedi)** — ev IP'sinde `*` ile `en-US` karşılaştırması yapılmadı. Benzer eski bulgular: F2 #269 (`steamcommunity` paketinin `request` yığını 429, düz `fetch` 200 — §2 ve 08 §2.3), T172h #395 (`Referer`'sız partnerinventory 401).
 
 **Düzeltme (T172q):** Steam'e giden her istek tek kaynaktan açık `Accept-Language: en-US` taşır (08 §2.5a; istek yerleri tablosu orada). **Merge'den önce** dalın imajıyla sunucuda üç gerçek okuma (envanter, profil, teklif listesi) 200 / `READ` vermelidir — yönetici yapar ve sonucu bu bölüme §10.1 olarak işler.
+
+### 10.1 Merge öncesi gerçek uç — dalın imajıyla deneme VPS'i (2026-12-18)
+
+Kanıt: `Docs/TASK_REPORTS/evidence/T172q_live_reads_vps_2026-12-18.md` (yönetici). Dalın `6f38a35e` kaynağı VPS'te `skinora`'nın rootless Docker'ında derlendi (2 dk 56 sn), yalnız `skinora-steam-sidecar` yeniden oluşturuldu (Node `v20.20.2`; platform oturumu agent'la yenilendi).
+
+| Tur | Eski biçim kontrol (Node `fetch`, dil başlığı yok, doğrudan Steam envanteri) | Envanter `/api/inventory` | Profil `/api/account-limited` (önbellek silinip, 3 örnek) | Teklif listesi `/api/partner-inventory` |
+|---|---|---|---|---|
+| 1 (22:44Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+| 2 (22:48Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+| 3 (22:51Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+
+Değiştirmeden sonra servis kaydında uyarı/hata 0. Ek ölçüm (değiştirmeden önce, 22:07:31Z, 1/1): curl'e Node'un varsayılan başlıkları (`user-agent: node`, `accept-language: *`, `sec-fetch-mode: cors`) elle verilince de **200** — yani `*` tek başına curl'ü reddettirmedi; ret yalnız Node istemcisi + `*` birleşiminde görüldü (nedeni ölçülmedi). Açık `en-US` Node istemcisinde üç okumayı da düzeltiyor.
