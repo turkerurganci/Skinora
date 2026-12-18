@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-19 — T172q ⏳ yapım bitti (PR #415): Steam'e giden her istek tek kaynaktan `Accept-Language: en-US`; doğrulama bekliyor; (6) ✓ VPS'te dalın imajıyla üç gerçek okuma 3/3 tur 200 / `READ` (⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-19 — T172q ◐ yapım başladı: Steam isteklerine `Accept-Language: en-US` (sunucu IP'sinde envanter/profil 429, teklif listesi `RATE_LIMITED`) (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-16 — T172p ◐ doğrulama tur 1 PASS (4 × S4 aynı dalda kapatıldı, PR #414): kod birleşmeye hazır; (6) sunucu koşusu kontrol merkezi yeni deneme planında bekliyor (⚠ PARA ⚠ GÜVENLİK).

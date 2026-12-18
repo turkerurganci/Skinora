@@ -1,6 +1,6 @@
 # T172q — Steam isteklerine dil başlığı: her istek `Accept-Language: en-US`, sunucu IP'sinde 429 kalkar (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti, kriter (6) ✓ (yönetici) — doğrulama bekliyor | **Tarih:** 2026-12-19
+**Faz:** F9 | **Durum:** ✓ Tamamlandı — #415 `6938065c`, doğrulama tur 1 PASS, deneme yayınına kuruldu (2026-12-18 23:28Z) | **Tarih:** 2026-12-19
 
 ---
 
@@ -131,3 +131,9 @@ Her bozma tek dosyada `sed` ile yapıldı, steam servisinin **bütün** birim te
 - Sır taraması: test parolası ilk hâlinde commit kancasına takıldı, tanınan yer tutucu (`your_password`) yapıldı; gerçek sır yok.
 - Yeni adlar İngilizce (`withSteamRequestHeaders`, `applySteamRequestHeaders`, `createSteamHttpsAgent`, `STEAM_ACCEPT_LANGUAGE`).
 - Kapsam dışı: yok → backlog satırı açılmadı.
+
+## Kurulum (yönetici, 2026-12-18)
+- #415 squash `6938065c` (CI tamamı yeşil, dal head `fb45df50`). Sunucu kodu `c3eff00b` → `6938065c` (paketle; aradaki fark sidecar-steam, Docs, `scripts/rootless/`, `.github/`, `.claude/` — çalışan başka servise dokunan dosya yok, betik önce bunu denetledi).
+- Yalnız steam servisi main'den derlendi (2 dk 42 sn, rootless) ve yeniden oluşturuldu: 23:28:21Z healthy, site 200.
+- Kurulum sonrası okuma (23:28Z): eski biçim 429; yeni servisle envanter 200 (Tec-9 görünür), profil 200 `limited:false`, teklif listesi 200 `READ`.
+- Temizlik: deneme derleme klasörü, arşiv ve iki geçici imaj etiketi (`t172q-6f38a35e`, `pre-t172q`) silindi; disk %28.
