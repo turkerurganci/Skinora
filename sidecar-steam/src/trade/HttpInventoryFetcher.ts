@@ -1,6 +1,7 @@
 import type CEconItem from 'steamcommunity/classes/CEconItem.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
 import type { InventoryFetcher, InventoryFetchResult } from './InventoryService.js';
+import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
  * 08 §2.3 — Steam Community envanter okuma, doğrudan HTTP ile.
@@ -175,10 +176,12 @@ export class HttpInventoryFetcher implements InventoryFetcher {
     let lastStatus = 0;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const response = await this.fetchImpl(url.toString(), {
-        headers: {
+        // T172q — Accept-Language: en-US (steamRequestHeaders.ts): without it
+        // undici sends `*` and Steam answered 429 from the server IP.
+        headers: withSteamRequestHeaders({
           Referer: `https://steamcommunity.com/profiles/${steamId}/inventory`,
           Accept: 'application/json, text/plain, */*',
-        },
+        }),
       });
 
       if (response.ok) return (await response.json()) as SteamInventoryResponse;

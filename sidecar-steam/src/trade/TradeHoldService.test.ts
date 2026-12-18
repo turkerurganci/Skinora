@@ -70,6 +70,18 @@ describe('TradeHoldService', () => {
     expect(capturedHeaders?.['x-webapi-key']).toBe(API_KEY);
   });
 
+  it('T172q: sends exactly the key and Accept-Language: en-US', async () => {
+    const fetchFn = vi.fn<FetchLike>(() => okJson(escrowPayload(0)));
+    const sut = new TradeHoldService(API_KEY, undefined, fetchFn);
+
+    await sut.getTradeHold(STEAM_ID, TOKEN);
+
+    expect(fetchFn.mock.calls[0][1]?.headers).toEqual({
+      'x-webapi-key': API_KEY,
+      'Accept-Language': 'en-US',
+    });
+  });
+
   it('throws SteamApiKeyMissingError when the key is absent', async () => {
     const fetchFn = vi.fn<FetchLike>(() => okJson(escrowPayload(0)));
     const sut = new TradeHoldService('', undefined, fetchFn);

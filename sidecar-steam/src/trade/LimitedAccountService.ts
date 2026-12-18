@@ -2,6 +2,7 @@ import { SidecarError } from '../errors/SidecarError.js';
 import type { TaskQueue } from '../queue/RateLimitedQueue.js';
 import type { LimitedAccountCache } from '../cache/LimitedAccountCache.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
+import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
  * 08 §2.2a — Steam "limited account" kontrolü (🔴 `Prova-LimitedAccountNeverChecked`).
@@ -214,7 +215,9 @@ export class LimitedAccountService {
 
     let response: Awaited<ReturnType<TextFetchLike>>;
     try {
-      response = await this.fetchFn(url, { method: 'GET' });
+      // T172q — the language header only (steamRequestHeaders.ts); no key, no
+      // cookie: this read is anonymous.
+      response = await this.fetchFn(url, { method: 'GET', headers: withSteamRequestHeaders() });
     } catch (err) {
       throw new SteamProfileUnreadableError(
         `Steam profile XML transport failure: ${(err as Error).message}`,

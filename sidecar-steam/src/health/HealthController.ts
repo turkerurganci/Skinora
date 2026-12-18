@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 interface HealthCheck {
   name: string;
@@ -32,7 +33,7 @@ const CACHE_TTL_MS = 5000;
 
 type FetchLike = (
   url: string,
-  init?: { signal?: AbortSignal },
+  init?: { signal?: AbortSignal; headers?: Record<string, string> },
 ) => Promise<{ ok: boolean; status: number }>;
 
 export interface HealthDeps {
@@ -148,7 +149,11 @@ async function runSteamProbe(fetchImpl: FetchLike): Promise<HealthCheck> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(STEAM_SERVER_INFO_URL, { signal: controller.signal });
+    // T172q — Accept-Language: en-US like every other Steam request (steamRequestHeaders.ts).
+    const response = await fetchImpl(STEAM_SERVER_INFO_URL, {
+      signal: controller.signal,
+      headers: withSteamRequestHeaders(),
+    });
     if (!response.ok) {
       return {
         name: 'steam-api',

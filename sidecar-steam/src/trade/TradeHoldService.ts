@@ -1,6 +1,7 @@
 import { SidecarError, SteamApiError } from '../errors/SidecarError.js';
 import type { RateLimitedQueue } from '../queue/RateLimitedQueue.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
+import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
  * Steam Web API trade-hold (escrow) duration check — 08 §2.2.
@@ -81,7 +82,8 @@ export class TradeHoldService {
     try {
       response = await this.fetchFn(url, {
         method: 'GET',
-        headers: { 'x-webapi-key': this.apiKey },
+        // T172q — plus Accept-Language: en-US (steamRequestHeaders.ts).
+        headers: withSteamRequestHeaders({ 'x-webapi-key': this.apiKey }),
       });
     } catch (err) {
       throw new SteamApiError(`GetTradeHoldDurations transport failure: ${(err as Error).message}`);

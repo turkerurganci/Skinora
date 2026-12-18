@@ -1,6 +1,6 @@
 # Steam Envanter Okuma — Canlı Davranış Ölçümü — T122
 
-Gerçek Steam'e karşı yapılmış **salt-okunur** ölçümün kaydı. Referans: 02 §9.2, 08 §2.3, 08 §2.6, 08 §2.7. **T172g (2026-12-08): takas koruması, teklif listesi okuması ve sertifikanın kalıcılığı §9'da.**
+Gerçek Steam'e karşı yapılmış **salt-okunur** ölçümün kaydı. Referans: 02 §9.2, 08 §2.3, 08 §2.6, 08 §2.7. **T172g (2026-12-08): takas koruması, teklif listesi okuması ve sertifikanın kalıcılığı §9'da. T172q (2026-12-18): sunucu IP'sinde 429 ve `Accept-Language` §10'da.**
 
 > **Bu runbook neden var:** T122'nin plandaki hâli iki gerçek Steam hesabı arasında bir trade yapılmasını
 > şart koşuyordu (11 §P2.5). Proje sahibi bu ölçümü yapamayacağını bildirdi (2026-08-13). Ölçümün
@@ -485,3 +485,32 @@ Okuyan A oturumu, hedef B, `contextid=2`, teklif sayfası belirteçli açık. Ra
 ### §9.7 Açık ölçümler (görev kapanışının koşulu)
 
 11 §T172g kriter 10: S18 Tec-9'unun **12 Aralık 2026** korumasız geçişi — bağlam 16 → 2, sertifika alanlarının aynı kalması, assetid'nin aynı kalıp kalmadığı ve **geçiş anı** (Steam'in gün sınırına yuvarlama payı). Okuma ~15 dk arayla 12 Aralık 00:00Z – 13 Aralık 12:00Z önerilir; sonuç `PartnerInventoryObservations` (06 §3.5c) ya da elle kayıtla bu dosyaya §9.8 olarak işlenir. Sonuç beklenenle uyuşmazsa görev kapanmaz. **Ölçüldü (2026-12-12, kriter 10 kapandı):** geçiş 17:52:01Z ile 18:07:05Z arasında, yani takas + 7 gün + 40–55 dk; gün sınırına yuvarlama gözlenmedi; sertifika alanları ve assetid aynı; kanıt `Docs/TASK_REPORTS/evidence/T172g_b32_s18_protection_end_2026-12-12.md`.
+
+## §10 Sunucu IP'sinde 429 — `Accept-Language` başlığı (T172q, 2026-12-18)
+
+Deneme yayını 2026-12-13'te ev IP'sinden kiralık sunucuya (veri merkezi IP'si, DEPLOY_RUNBOOK §K.10) taşındı. Servisin Steam istekleri sunucu IP'sinde bu tarihe kadar hiç ölçülmemişti. **Ölçüm yöneticinin** (deneme VPS'i, `skinora-steam-sidecar` konteyneri, tek dış IP, 2026-12-18 21:53–22:14Z; kanıt yöneticide, sunucu ayrıntısı bu repoya yazılmaz):
+
+| İstek | Başlıklar | Sonuç |
+|---|---|---|
+| `/inventory/<A>/730/2?l=english&count=1000` | servisin başlıkları (Node `fetch`: `Referer`, `Accept`; undici'nin `accept-language: *`'ı) | **9/9 429**, gövde `null` |
+| aynı | + yalnız `Accept-Language: en-US` | **2/2 200** |
+| aynı | + yalnız tarayıcı `User-Agent` (`Mozilla…`) | 0/2 (429) |
+| aynı URL | curl (host), wget (konteyner) | her denemede 200 |
+| profil XML'i `?xml=1` (`LimitedAccountService`) | servisin başlıkları | 21:53–22:01Z 5/5 429 (HTML), sonra 200 — satıcıya "Steam could not be checked" |
+| `/api/partner-inventory` (platform oturumu, B) | servisin başlıkları | 503 `RATE_LIMITED` → S19'un teslim bulma ve 7 günlük okuması çalışmaz |
+
+**Okuma:** ayırt edici değişken `Accept-Language`'dir: User-Agent tek başına sonucu değiştirmedi; curl ve wget varsayılanlarıyla `Accept-Language` göndermez (araçların varsayılanı — bu ölçümde istek başlıkları kaydedilmedi) ve 200 aldı. Yani 429'u getiren başlığın yokluğu değil, `*` değeri olabilir; bu ayrım ölçülmedi. Node `fetch`'in başlık verilmezse `accept-language: *` gönderdiği yerelde ölçüldü (`sidecar-steam/src/steamRequestHeaders.test.ts`, yerel HTTP sunucusu; Node 24 — konteynerdeki Node 20 için yöneticinin ölçümü). Ev IP'sinde servis aynı başlıklarla okuyordu ve 200 alıyordu (ör. teklif listesi, servisin kendi istemcisiyle 2026-12-09 — 08 §2.4.1, `t172g_service_first_read_2026-12-09.md`); Steam'in `*`'ı yalnız veri merkezi IP'lerinde cezalandırdığı buradan çıkan bir **varsayımdır (ölçülmedi)** — ev IP'sinde `*` ile `en-US` karşılaştırması yapılmadı. Benzer eski bulgular: F2 #269 (`steamcommunity` paketinin `request` yığını 429, düz `fetch` 200 — §2 ve 08 §2.3), T172h #395 (`Referer`'sız partnerinventory 401).
+
+**Düzeltme (T172q):** Steam'e giden her istek tek kaynaktan açık `Accept-Language: en-US` taşır (08 §2.5a; istek yerleri tablosu orada). **Merge'den önce** dalın imajıyla sunucuda üç gerçek okuma (envanter, profil, teklif listesi) 200 / `READ` vermelidir — yönetici yapar ve sonucu bu bölüme §10.1 olarak işler.
+
+### 10.1 Merge öncesi gerçek uç — dalın imajıyla deneme VPS'i (2026-12-18)
+
+Kanıt: `Docs/TASK_REPORTS/evidence/T172q_live_reads_vps_2026-12-18.md` (yönetici). Dalın `6f38a35e` kaynağı VPS'te `skinora`'nın rootless Docker'ında derlendi (2 dk 56 sn), yalnız `skinora-steam-sidecar` yeniden oluşturuldu (Node `v20.20.2`; platform oturumu agent'la yenilendi).
+
+| Tur | Eski biçim kontrol (Node `fetch`, dil başlığı yok, doğrudan Steam envanteri) | Envanter `/api/inventory` | Profil `/api/account-limited` (önbellek silinip, 3 örnek) | Teklif listesi `/api/partner-inventory` |
+|---|---|---|---|---|
+| 1 (22:44Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+| 2 (22:48Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+| 3 (22:51Z) | 429 | 200 | 200 `limited:false` | 200 `READ` |
+
+Değiştirmeden sonra servis kaydında uyarı/hata 0. Ek ölçüm (değiştirmeden önce, 22:07:31Z, 1/1): curl'e Node'un varsayılan başlıkları (`user-agent: node`, `accept-language: *`, `sec-fetch-mode: cors`) elle verilince de **200** — yani `*` tek başına curl'ü reddettirmedi; ret yalnız Node istemcisi + `*` birleşiminde görüldü (nedeni ölçülmedi). Açık `en-US` Node istemcisinde üç okumayı da düzeltiyor.

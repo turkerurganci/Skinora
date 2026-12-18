@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { EAuthSessionGuardType, EAuthTokenPlatformType, LoginSession } from 'steam-session';
 import { readRefreshTokenClaims } from '../config/platformCredentials.js';
+import { createSteamHttpsAgent } from '../steamRequestHeaders.js';
 
 /**
  * T172g — one-off login for the platform Steam account (plan §1; DEPLOY_RUNBOOK
@@ -154,9 +155,13 @@ export const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 /**
  * The login session with {@link LOGIN_TIMEOUT_MS}. Set at construction: the
  * library refuses (throws) a new `loginTimeout` once polling has started.
+ * T172q — its agent puts Accept-Language: en-US on every request the library
+ * sends (steamRequestHeaders.ts).
  */
 export function createLoginSession(): LoginSession {
-  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser);
+  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser, {
+    agent: createSteamHttpsAgent(),
+  });
   session.loginTimeout = LOGIN_TIMEOUT_MS;
   return session;
 }

@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-16 — T172p: §K.11 uid seçimi, uid çakışması çıkış yolu, prova silme birimlerle ve ön denetim, STOP satırı; §K.10 uid notu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-19 — T172q: §Q.6 dil başlığı — sunucuda 429'da önce `Accept-Language: en-US`'ye bakılır; kurulum ve üç gerçek okuma. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1413,7 +1413,7 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
 - **SSH anahtarı yönetici PC'sinde parolasız.** Gerçek ağdan önce parolalı yeni bir anahtarla değiştirilir.
 - **Yedeğin ikinci kopyası:** yedekler artık sunucunun diskinde. §N.3 kuralı (şifreli arşiv, yalnız USB) için arşiv yönetici PC'sine çekilip USB'ye yazılmalı — yordam henüz yazılmadı.
-- **Steam hız sınırları** ev IP'sinden ölçüldü; veri merkezi IP'sinden ilk ay yeniden ölçülmeli.
+- **Steam hız sınırları** ev IP'sinden ölçüldü; veri merkezi IP'sinden ilk ay yeniden ölçülmeli. İlk sunucu bulgusu (2026-12-18): Node `fetch`'in `accept-language: *`'ıyla envanter ve profil okumaları 429 aldı — T172q, §Q.6 "Dil başlığı".
 - **KVKK:** sunucu yurt dışında (AB) — yurt dışına aktarım hukuki kontrolü gerçek ağdan önce.
 
 ### K.11 Rootless Docker'a geçiş ve geri alma (T172o, ⚠ PARA ⚠ GÜVENLİK)
@@ -2453,3 +2453,5 @@ Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 
 | `STEAM_SIDECAR_PLATFORM_COOLDOWN_SECONDS` | `STEAM_PLATFORM_COOLDOWN_SECONDS` | 60 |
 
 429'da istek **tekrarlanmaz** (okuma `RATE_LIMITED` döner); hesap soğumaya girer, üst üste 429'da 60 → 120 → 240 → … en çok 600 sn. Soğumadaki ya da kuyrukta okumanın başından itibaren 20 sn'yi aşacak istek hemen `RATE_LIMITED` döner (backend istemcisi 30 sn'de keser). Üretim IP'si (veri merkezi) ev IP'sinden sıkı olabilir — ilk haftada `rate_limited` sayacı izlenir, gerekirse değer düşürülüp servis yeniden oluşturulur.
+
+**Dil başlığı (T172q, ⚠ PARA).** Steam servisinin Steam'e giden **her** isteği `Accept-Language: en-US` taşır (tek kaynak `sidecar-steam/src/steamRequestHeaders.ts`, 08 §2.5a). Başlık verilmezse Node `fetch` `accept-language: *` gönderir; sunucu IP'sinde (2026-12-18, yönetici ölçümü) bu başlıkla envanter 9/9 ve profil XML'i 5/5 **429** aldı, teklif listesi `RATE_LIMITED` döndü; yalnız `Accept-Language: en-US` eklenince envanter 2/2 200 (`INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §10). Yani sunucuda süreklileşen 429'u **hız ayarı sanıp değeri düşürmeden önce** isteklerin başlığı taşıdığına bakılır: çalışan imaj T172q'yu içeriyor mu (`$TRIAL images` / imajın commit'i), ve aynı URL'ye konteynerden `wget` 200 alıyor mu. T172q kurulumu yalnız `skinora-steam-sidecar` imajını değiştirir (§K.10 "Kod güncelleme" adım 4'te `$TRIAL build skinora-steam-sidecar`, adım 5); kurulumdan sonra üç gerçek okuma — açık envanter (`/api/inventory/<id>`), profil (`/api/account-limited/<id>`), teklif listesi (`/api/partner-inventory/<id>`) — 200 / `READ` vermelidir. Değer ölçülmüş değerdir; sunucu IP'sinden yeni ölçüm olmadan değiştirilmez.

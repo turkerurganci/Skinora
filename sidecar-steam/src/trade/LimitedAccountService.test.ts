@@ -247,7 +247,7 @@ describe('LimitedAccountService', () => {
     expect(onOutcome).toHaveBeenLastCalledWith('unreadable');
   });
 
-  it('profil URL’i ?xml=1 ile çağrılır ve anahtar/başlık taşımaz', async () => {
+  it('profil URL’i ?xml=1 ile çağrılır; tek başlığı Accept-Language: en-US (anahtar/çerez yok — T172q)', async () => {
     const fetchFn = vi.fn<TextFetchLike>(() => okText(profileXml('1')));
     const sut = serviceWith(fetchFn);
 
@@ -257,6 +257,18 @@ describe('LimitedAccountService', () => {
       `https://steamcommunity.com/profiles/${STEAM_ID}?xml=1`,
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(fetchFn.mock.calls[0][1]).not.toHaveProperty('headers');
+    expect(fetchFn.mock.calls[0][1]?.headers).toEqual({ 'Accept-Language': 'en-US' });
+  });
+
+  it('T172q: her örnek (temiz hesapta 3 örnek) Accept-Language: en-US taşır', async () => {
+    const fetchFn = vi.fn<TextFetchLike>(() => okText(profileXml('0')));
+    const sut = serviceWith(fetchFn);
+
+    await sut.isLimited(STEAM_ID);
+
+    expect(fetchFn.mock.calls.length).toBe(3);
+    for (const [, init] of fetchFn.mock.calls) {
+      expect(init?.headers?.['Accept-Language']).toBe('en-US');
+    }
   });
 });

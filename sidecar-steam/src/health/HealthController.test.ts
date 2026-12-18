@@ -11,7 +11,10 @@ import { healthCheckFactory, resetHealthCacheForTests } from './HealthController
  * could never fire.
  */
 async function serve(
-  fetchImpl: () => Promise<{ ok: boolean; status: number }>,
+  fetchImpl: (
+    url: string,
+    init?: { signal?: AbortSignal; headers?: Record<string, string> },
+  ) => Promise<{ ok: boolean; status: number }>,
   communityHealth?: { isUnhealthy(): boolean },
 ) {
   const app = express();
@@ -37,6 +40,22 @@ describe('steam sidecar /health', () => {
       const body = (await res.json()) as { status: string; checks: Array<{ name: string }> };
       expect(body.status).toBe('healthy');
       expect(body.checks.map((c) => c.name)).toContain('steam-api');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('T172q: the Steam probe carries Accept-Language: en-US', async () => {
+    const seen: { url: string; headers?: Record<string, string> }[] = [];
+    const s = await serve((url, init) => {
+      seen.push({ url, headers: init?.headers });
+      return Promise.resolve({ ok: true, status: 200 });
+    });
+    try {
+      await fetch(s.url);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].url).toBe('https://api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/');
+      expect(seen[0].headers).toEqual({ 'Accept-Language': 'en-US' });
     } finally {
       await s.close();
     }

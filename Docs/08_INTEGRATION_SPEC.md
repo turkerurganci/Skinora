@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-13 — T172k: §3 TronGrid uçları — hesap okuması ve aktive olmamış adreste `balanceOf` ile token bakiyesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.58** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-19 — T172q: §2.5a Steam istek başlıkları — her Steam isteği tek kaynaktan `Accept-Language: en-US` taşır (sunucu IP'sinde 429). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -410,6 +410,23 @@ Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır (yarım `READ` yok
 | `package-lock.json` commit edilir | Deterministic build |
 | Major versiyon yükseltmeleri manuel | Breaking change riski — Steam kütüphaneleri community-maintained |
 | Güvenlik yaması | Otomatik (dependabot veya benzeri) |
+
+### 2.5a Steam istek başlıkları — `Accept-Language: en-US` (T172q, ⚠ PARA)
+
+Steam servisinin Steam'e giden **her** isteği açık `Accept-Language: en-US` taşır. Başlığın tek kaynağı `sidecar-steam/src/steamRequestHeaders.ts`'tir (`withSteamRequestHeaders` — `fetch` çağrıları; `createSteamHttpsAgent` — `steam-session` istekleri); çağıranın verdiği `Accept-Language` (büyük/küçük harf fark etmeksizin) bununla değiştirilir, öteki başlıklar olduğu gibi geçer.
+
+**Neden (yönetici ölçümü, deneme VPS'i, 2026-12-18 21:53–22:14Z, servis konteyneri, aynı dış IP):** envanter ucu (§2.3, `?l=english&count=1000`) servisin kendi başlıklarıyla (Node `fetch`) 9/9 **429** (gövde `null`); yalnız `Accept-Language: en-US` eklenince 2/2 **200**; yalnız tarayıcı `User-Agent`'ı eklenince 0/2; aynı URL curl (host) ve wget (konteyner) ile her denemede 200. Aynı pencerede profil XML'i (§2.2a) 5/5 429 (HTML) ve teklif listesi (§2.4.1) `RATE_LIMITED`. Node `fetch` (undici) başlık verilmezse `accept-language: *` gönderir (yerel sunucuda ölçüldü — `steamRequestHeaders.test.ts`). Deneme yayını 2026-12-13'e kadar ev IP'sindeydi; bu istekler sunucu IP'sinde daha önce ölçülmemişti. Ayrıntı `INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §10. Değer ölçülmüş değerdir; sunucu IP'sinden yeni ölçüm olmadan değiştirilmez.
+
+| İstek yeri | Uç | Bugün giden başlıklar (T172q'dan sonra) |
+|---|---|---|
+| `HttpInventoryFetcher` (§2.3) | `GET steamcommunity.com/inventory/{id}/730/2` | `Referer` (profil envanter sayfası), `Accept`, `Accept-Language` — her sayfa ve her yeniden denemede |
+| `LimitedAccountService` (§2.2a) | `GET steamcommunity.com/profiles/{id}?xml=1` | yalnız `Accept-Language` (anahtar, çerez yok) — her örnekte |
+| `PlatformHttpClient` ← `PartnerInventoryFetcher` (§2.4.1) | `GET steamcommunity.com/tradeoffer/new/partnerinventory/` | `Accept`, `Cookie`, `Referer` (teklif sayfası, T172h), `Accept-Language` — her bağlam, sayfa ve tekrarda |
+| `TradeHoldService` (§2.2) | `GET api.steampowered.com/IEconService/GetTradeHoldDurations/v1/` | `x-webapi-key`, `Accept-Language` |
+| `/health` probu (`HealthController`) | `GET api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/` | `Accept-Language` |
+| `steam-session` — platform oturumunun çerez yenilemesi (`PlatformSession`) ve sahibin giriş aracı (`tools/platformLogin.ts`) | `login.steampowered.com/jwt/finalizelogin`, çerez aktarımları, `api.steampowered.com/IAuthenticationService/*` | kütüphanenin kendi başlıkları + `Accept-Language` (kütüphanenin başlık seçeneği yok; `LoginSession`'ın `agent` seçeneğine başlığı ekleyen agent verilir) |
+
+`steamcommunity` paketi üretimde istek atmaz: envanter F2'den beri `HttpInventoryFetcher` ile okunur, `SteamCommunityInventoryFetcher` yalnız sözleşme testinde kurulur. `CommunityHealth` istek atmaz (var olan çağrıların sonucunu sayar). Başka davranış değişmedi: `Referer`, `Cookie`, yeniden deneme, sayfalama, hata eşlemesi ve `l=` parametresi T172q'dan önceki gibidir.
 
 ### 2.6 API Limitleri ve Rate Limiting
 

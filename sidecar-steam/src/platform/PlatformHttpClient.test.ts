@@ -95,6 +95,8 @@ describe('PlatformHttpClient allowlist (T172g)', () => {
       Accept: 'application/json, text/javascript, */*; q=0.01',
       Cookie: 'sessionid=aabbccddeeff001122334455; steamLoginSecure=fake%7C%7Cjwt',
       Referer: 'https://steamcommunity.com/tradeoffer/new/?partner=1093007682&token=AbC-12_x',
+      // T172q — the language header (steamRequestHeaders.ts).
+      'Accept-Language': 'en-US',
     });
   });
 
