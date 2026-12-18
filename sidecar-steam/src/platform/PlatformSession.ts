@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { EAuthTokenPlatformType, LoginSession } from 'steam-session';
 import { logger as defaultLogger, type Logger } from '../logger.js';
+import { createSteamHttpsAgent } from '../steamRequestHeaders.js';
 
 /**
  * T172g — the platform Steam account's web session (plan §1, owner decisions
@@ -69,9 +70,15 @@ export type WebCookieSource = (refreshToken: string) => Promise<string[]>;
 export type CancelTimer = () => void;
 export type Scheduler = (fn: () => void, delayMs: number) => CancelTimer;
 
-/** The production cookie source: a WebBrowser LoginSession fed the stored refresh token. */
+/**
+ * The production cookie source: a WebBrowser LoginSession fed the stored refresh token.
+ * T172q — its agent puts Accept-Language: en-US on every request the library
+ * sends (the library has no header option; steamRequestHeaders.ts).
+ */
 export const steamSessionWebCookies: WebCookieSource = async (refreshToken) => {
-  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser);
+  const session = new LoginSession(EAuthTokenPlatformType.WebBrowser, {
+    agent: createSteamHttpsAgent(),
+  });
   session.refreshToken = refreshToken;
   return session.getWebCookies();
 };

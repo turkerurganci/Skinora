@@ -1,5 +1,6 @@
 import type { PlatformCookies } from './PlatformSession.js';
 import { tradeOfferPageReferer } from './tradeOfferReferer.js';
+import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
  * T172g — the ONLY HTTP client that carries the platform account's session
@@ -93,7 +94,9 @@ function requestHeaders(
     }
     headers.Referer = referer;
   }
-  return headers;
+  // T172q — Accept-Language: en-US (steamRequestHeaders.ts; 2026-12-18 the
+  // server IP got RATE_LIMITED here while it sent undici's `*`).
+  return withSteamRequestHeaders(headers);
 }
 
 /** Throws unless `method url` is on the allowlist; returns the parsed URL. */

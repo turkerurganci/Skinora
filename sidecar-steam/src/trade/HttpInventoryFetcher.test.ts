@@ -259,4 +259,24 @@ describe('HttpInventoryFetcher (F2)', () => {
       Referer: 'https://steamcommunity.com/profiles/765/inventory',
     });
   });
+
+  it('T172q: her sayfa ve her yeniden deneme Accept-Language: en-US taşır, öteki başlıklar aynı', async () => {
+    const { fetcher, fetchImpl } = makeFetcher([
+      jsonResponse(PAGE_ONE),
+      jsonResponse(null, 429),
+      jsonResponse(PAGE_TWO),
+    ]);
+
+    await fetcher.fetch('765', 'english');
+
+    expect(fetchImpl.mock.calls.length).toBe(3);
+    for (const [url, init] of fetchImpl.mock.calls) {
+      expect(String(url)).toContain('l=english');
+      expect((init as RequestInit).headers).toEqual({
+        Referer: 'https://steamcommunity.com/profiles/765/inventory',
+        Accept: 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US',
+      });
+    }
+  });
 });

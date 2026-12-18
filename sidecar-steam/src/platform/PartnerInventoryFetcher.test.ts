@@ -511,6 +511,8 @@ describe('PartnerInventoryFetcher + PlatformHttpClient — Referer on every requ
     ]);
     for (const s of t.sent) {
       expect(s.headers.Referer).toBe(REFERER);
+      // T172q — and the language header, on every page and the repeat.
+      expect(s.headers['Accept-Language']).toBe('en-US');
       expect(`${s.url.origin}${s.url.pathname}`).toBe(
         'https://steamcommunity.com/tradeoffer/new/partnerinventory/',
       );
