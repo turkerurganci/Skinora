@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.35** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: AD22 createdAt/updatedAt nullable (eski satırda bilinmiyor), AD24 updatedAt tazelenir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.36** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172s: §9.36 izleme uçları (AD43–AD51), §10.4 ziyaret ölçümü (P4), `VIEW_MONITORING` yetkisi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -226,6 +226,9 @@ X-RateLimit-Reset: 1710600000
 | Admin okuma | 1 dk | 120 |
 | Admin yazma | 1 dk | 30 |
 | Public | 1 dk | 30 |
+| Ziyaret ölçümü (P4, T172s) — IP başına | 1 dk | 120 |
+
+> **P4 istisnası:** limit aşıldığında ve sayaç deposu erişilemezken cevap yine 204'tür ve yukarıdaki header'lar yazılmaz (§10.4).
 
 ### 2.10 İç Tutarlılık (K10)
 
@@ -266,6 +269,7 @@ X-RateLimit-Reset: 1710600000
 | S19 | AD11, AD15 | AD12, AD13, AD14, AD17 |
 | S20 | AD16, AD16b | — |
 | S21 | AD18 | — |
+| S23 | AD43–AD51 | — |
 
 **Ekrana bağlı olmayan endpoint'ler:**
 
@@ -274,6 +278,7 @@ X-RateLimit-Reset: 1710600000
 | A8 | Logout — tüm authenticated sayfalardaki header'dan tetiklenir |
 | A9 | Token refresh — auth interceptor tarafından otomatik çağrılır |
 | W1 | Telegram webhook — Telegram sunucuları tarafından çağrılır, kullanıcı ekranıyla ilişkisi yok |
+| P4 | Ziyaret ölçümü — `/admin` ve `/dev` dışındaki her sayfadan arka planda (T172s) |
 
 ### 3.2 İleri İzlenebilirlik: Akışlar → Endpoint'ler
 
@@ -1927,8 +1932,9 @@ Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint 
 | `VIEW_DISPUTES` | İtiraz kuyruğunu görüntüle (AD27, AD28) |
 | `MANAGE_DISPUTES` | İtirazları çöz (AD29) + eskale edilmiş mutabakatı satıcı lehine kapatma (AD32) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet (AD22, AD23, AD24) |
+| `VIEW_MONITORING` | İzleme ekranlarını görüntüle (AD43–AD51, T172s) |
 
-> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **12 giriş**).
+> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **13 giriş**).
 
 ### 9.1 AD1 — `GET /admin/dashboard`
 
@@ -2251,7 +2257,8 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
     { "key": "EMERGENCY_HOLD", "label": "İşlemleri acil dondurma/kaldırma" },
     { "key": "VIEW_DISPUTES", "label": "İtirazları görüntüle" },
     { "key": "MANAGE_DISPUTES", "label": "İtirazları çöz" },
-    { "key": "MANAGE_SANCTIONS", "label": "Sanctions listesi yönet" }
+    { "key": "MANAGE_SANCTIONS", "label": "Sanctions listesi yönet" },
+    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" }
   ]
 }
 ```
@@ -2861,6 +2868,158 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 
 **Depozit iade tavanı ile onay (T169a, 08 §3.3c):** gönderim işi önce onay kapısını, sonra tavanı sınar; onay bekleyen satır tavana tartılmaz. Onaylanmış bir iade tavanı aşacaksa bekler — onay tavanı kaldırmaz, tavanı aşmak AD42'nin ayrı ve audit'li kararıdır (öneriyle kaydedildi — ⚠ PARA).
 
+### 9.36 AD43–AD51 — İzleme (`/admin/monitoring/*`, T172s)
+
+**Amaç:** S23 "İzleme" ekranının sekmeleri: site ziyaretleri, girişler, işlemler, para sayıları, bakılması gerekenler ve sistemin durumu. **Hepsi salt okurdur**; işlem, ödeme ya da hesap durumunu değiştiren uç yoktur. Permission: `VIEW_MONITORING`. Limit: admin okuma (§2.9).
+
+| Uç | İçerik |
+|---|---|
+| AD43 `GET /admin/monitoring/overview` | Sayılar, önceki döneme göre karşılaştırma, zaman serisi, işlem hunisi, aşama süreleri |
+| AD44 `GET /admin/monitoring/activity` | Birleşik olay akışı |
+| AD45 `GET /admin/monitoring/logins` | Başarılı ve reddedilen girişler |
+| AD46 `GET /admin/monitoring/visits` | Ziyaret özeti |
+| AD47 `GET /admin/monitoring/visits/sessions` | Ziyaret listesi |
+| AD48 `GET /admin/monitoring/visits/sessions/:id` | Bir ziyaretin zaman çizgisi |
+| AD49 `GET /admin/monitoring/attention` | Şu an bakılması gerekenler |
+| AD50 `GET /admin/monitoring/system` | Bileşenler, kuyruklar, mutabakat, veritabanı |
+| AD51 `GET /admin/monitoring/export` | CSV |
+
+**Ortak sorgu değerleri**
+
+| Alan | Kural |
+|---|---|
+| `from`, `to` | ISO 8601 UTC; aralık `[from, to)`. Verilmezse `to` = şimdi, `from` = `to` − 24 saat. En çok 366 gün |
+| `tzOffset` (AD43, AD46) | UTC'den **ileri** dakika (Türkiye `180`), −840..840, varsayılan 0. Yalnız günlük kovaların gün sınırını belirler |
+| `page`, `pageSize` | §2.6; `pageSize` 100'ün üstündeyse 100'e indirilir |
+
+Bozuk değer → 400 `VALIDATION_ERROR`; mesaj alanı adıyla söyler. Zaman UTC, para ondalık metin (en çok 6 hane, binlik ayracı yok).
+
+**Kovalar:** aralık 48 saate kadarsa `HOUR` (UTC saati), uzunsa `DAY` (`tzOffset`'e göre yerel gün). Boş kovalar 0 ile döner. İlk kova `from`'dan önce başlayabilir; içinde yalnız aralıktaki kayıtlar sayılır.
+
+#### AD43 — `GET /admin/monitoring/overview?from&to&tzOffset`
+
+```json
+{
+  "period": { "from": "…", "to": "…" }, "previousPeriod": { "from": "…", "to": "…" },
+  "bucket": "HOUR", "generatedAt": "…",
+  "kpis": [{ "key": "COMPLETED_VOLUME", "value": "1250.5", "previousValue": "900", "unit": "USDT" }],
+  "series": [{ "bucketStart": "…", "visits": 0, "visitors": 0, "logins": 0, "rejectedLogins": 0, "newUsers": 0,
+               "transactionsCreated": 0, "transactionsCompleted": 0, "transactionsCancelled": 0, "completedVolume": "0" }],
+  "acquisition": { "visitors": 0, "logins": 0, "usersLoggedIn": 0, "newUsers": 0, "usersCreatedTransaction": 0 },
+  "transactionFunnel": [{ "stage": "CREATED", "reached": 10, "lost": 2, "inProgress": 1 }],
+  "stageDurations": [{ "from": "CREATED", "to": "ACCEPTED", "sampleSize": 7, "medianMinutes": 12.5, "p90Minutes": 40 }],
+  "statusDistribution": [{ "status": "CREATED", "count": 3 }],
+  "cancellations": [{ "status": "CANCELLED_TIMEOUT", "stage": "ACCEPTED", "count": 1 }],
+  "networks": [{ "network": "TRON", "completedCount": 4, "completedVolume": "800" }]
+}
+```
+
+`previousPeriod` aynı uzunlukta, hemen önceki aralıktır. `value`, tanımsızsa `null`'dur (bölünecek kayıt ya da örnek yok); 0 ile karışmaz.
+
+**Sayıların tanımı** (`kpis`, bu sırayla). "Aralıkta" = zaman `[from, to)` içinde.
+
+| `key` | Birim | Tanım |
+|---|---|---|
+| `VISITS` | COUNT | Aralıkta başlayan ziyaret (`Visit.StartedAt`) |
+| `VISITORS` | COUNT | O ziyaretlerin farklı `VisitorKey` sayısı. Anahtar her UTC gününde değiştiği için birden çok günde **günlük tekillerin toplamıdır** |
+| `LOGINS` | COUNT | Başarılı giriş (`UserLoginLog.CreatedAt`; silinmiş hesaplarınki dahil) |
+| `USERS_LOGGED_IN` | COUNT | O girişlerin farklı hesap sayısı |
+| `REJECTED_LOGINS` | COUNT | Reddedilen giriş (`LoginRejection.CreatedAt`) |
+| `NEW_USERS` | COUNT | Açılan hesap (`User.CreatedAt`; sistem hesabı hariç, silinmişler dahil) |
+| `TRANSACTIONS_CREATED` | COUNT | Oluşturulan işlem (`Transaction.CreatedAt`) |
+| `TRANSACTIONS_COMPLETED` | COUNT | `Status = COMPLETED`, `CompletedAt` aralıkta (AD1'in "tamamlanan" tanımı) |
+| `TRANSACTIONS_CANCELLED` | COUNT | Durumu iptal kümesinde (`CANCELLED_*` ve `REFUNDED`), `CancelledAt` aralıkta |
+| `COMPLETION_RATE` | PERCENT | 100 × tamamlanan / (tamamlanan + iptal) |
+| `COMPLETED_VOLUME` | USDT | Σ `Price` — tamamlanan işlemler (komisyon hariç eşya fiyatı) |
+| `AVERAGE_TRANSACTION_VALUE` | USDT | `COMPLETED_VOLUME` / tamamlanan, 2 hane |
+| `COMMISSION_REVENUE` | USDT | Σ `CommissionAmount` — aynı işlemler. Brüttür: ağ maliyeti düşülmez |
+| `NETWORK_COST` | USDT | Σ `BlockchainTransaction.PlatformNetworkCostUsdt` — `CONFIRMED`, `ConfirmedAt` aralıkta, her tür. Maliyeti ölçülmemiş satır (`NULL`) 0 sayılır, yani **alt sınırdır** |
+| `REFUNDED_AMOUNT` | USDT | Σ `Amount` — onaylanmış iade satırları (`BUYER_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `INCORRECT_AMOUNT_REFUND`, `LATE_PAYMENT_REFUND`), `ConfirmedAt` aralıkta. Alıcının eline geçen net tutardır; kesilen ağ ücreti (`GasFee`) içinde değildir (AD38 `refundFees` ile aynı satırlar) |
+| `DISPUTES_OPENED` | COUNT | `Dispute.CreatedAt` |
+| `FLAGS_CREATED` | COUNT | `FraudFlag.CreatedAt` |
+| `MEDIAN_COMPLETION_MINUTES` | MINUTES | Tamamlanan işlemlerde `CompletedAt − CreatedAt` medyanı |
+
+USDC tutarlar USDT ile 1:1 toplanır (AD38'deki gibi).
+
+- **`transactionFunnel` kohorttur:** aralıkta **oluşturulan** işlemlerden her aşamaya kaçı ulaştı. `lost` = o aşamada kalıp kapanan, `inProgress` = o aşamada bekleyen. Sonraki aşamaya ulaşan öncekine de ulaşmış sayılır; bu yüzden her satırda `reached = sonraki reached + lost + inProgress` tutar. Aşamanın zaman damgası yoksa `TransactionHistory`'ye bakılır.
+- **`stageDurations`** adımın **bittiği** ana göre seçilir. Yüzdelikler ara değer hesabıyladır (SQL `PERCENTILE_CONT` tanımı). Medyanlar en yeni 20.000 satırdan hesaplanır; `sampleSize` kullanılan satır sayısıdır.
+- **`statusDistribution`** aralığa bakmaz: şu anki bütün işlemler.
+- **`cancellations.stage`** iptalden önceki durumdur; geçmiş söylemiyorsa `null`.
+
+#### AD44 — `GET /admin/monitoring/activity?types&steamId&transactionId&from&to&cursor&pageSize`
+
+En yeni üstte. `types` virgüllü çoklu; `pageSize` varsayılan 50. Yanıt `{ items, nextCursor }`; `nextCursor` `null` ise son sayfa. İmleç (zaman, tür, kimlik) konumudur: aynı ana denk gelen olaylar ne atlanır ne yinelenir. Bozuk imleç → 400.
+
+`items[]`: `id`, `occurredAt`, `type`, `severity` (`INFO` / `SUCCESS` / `WARNING` / `CRITICAL`), `user` (`{ steamId, displayName }` ya da `null`), `actorType` (`USER` / `ADMIN` / `SYSTEM` / `null`), `transactionId`, `transactionItemName`, `data` (düz metin alanlar).
+
+| `type` | Zamanı | `data` |
+|---|---|---|
+| `LOGIN` | giriş | `ipAddress, countryCode, device, isVpn` |
+| `LOGIN_REJECTED` | ret | `reason, ipAddress, countryCode, detail` |
+| `USER_REGISTERED` | hesap açılışı | — |
+| `TRANSACTION_STATUS` | durum geçişi | `previousStatus, newStatus, trigger, price` |
+| `PAYMENT_MOVEMENT` | satırın yazıldığı an; `status` şu anki durum | `movementType, status, network, token, amount, txHash` |
+| `DISPUTE_OPENED`, `DISPUTE_RESOLVED` | açılış / çözüm | `disputeType, status` |
+| `FLAG_CREATED`, `FLAG_REVIEWED` | oluşma / inceleme | `flagType, status, scope` |
+| `ADMIN_ACTION` | denetim kaydı | `action, category` — eski ve yeni değer **taşınmaz**, yeri AD18'dir (ayrı yetki) |
+| `NOTIFICATION_FAILED` | vazgeçildiği an | `channel, error` — alıcı adresi hata metninden de çıkarılır |
+| `VISIT_STARTED` | ziyaretin başı | `entryRouteKey, referrerHost, device, countryCode, visitId` |
+
+`steamId` süzgeci hesabın kendisini, taraf olduğu işlemleri ve (hesap yoksa) o kimliğin reddedilen girişlerini getirir. `transactionId` süzgeci işleme bağlı olmayan türleri dışarıda bırakır.
+
+#### AD45 — `GET /admin/monitoring/logins?outcome&reason&search&countryCode&from&to&page&pageSize`
+
+`{ items, totalCount, page, pageSize, summary }`. `outcome`: `SUCCESS` / `REJECTED`; `reason` (06 §2.28) verilirse yalnız retler. `search` (en çok 100 karakter): Steam kimliği ya da IP başlangıcı, görünen adın içi. `countryCode`: iki harf.
+
+- `items[]`: `id` (`S-12` başarılı, `R-7` ret), `occurredAt`, `outcome`, `reason`, `detail`, `user`, `steamId`, `ipAddress`, `countryCode`, `device`, `userAgent`, `isVpn` (rette `null`: VPN işareti yalnız başarılı girişte okunur).
+- `summary`: `success, rejected, distinctUsers, distinctIps, vpn, byReason[], byCountry[]` (en çok 20), `topRejectedIps[]` (en çok 10). Aralığa, aramaya ve ülkeye uyar; `outcome` ve `reason` süzgeçleri özeti **daraltmaz**.
+
+#### AD46 — `GET /admin/monitoring/visits?from&to&tzOffset`
+
+`{ totalViews, dailyVisitors, authenticatedViews, totalVisits, knownVisits, averageDurationSeconds, averageActiveSeconds, series[{bucketStart, views, visitors}], topPages[], referrers[], devices[], countries[], locales[], topActions[], topErrors[], exitPages[] }` — listeler en çok 20.
+
+Görüntüleme sayıları sayfanın açıldığı ana, ziyaret sayıları ziyaretin başına göre seçilir. `dailyVisitors` = AD43 `VISITORS`. `authenticatedViews`: şu an bir hesaba bağlı ziyaretlerin görüntülemeleri (girişten önceki adımlar dahil). `exitPages` yalnız bitmiş ziyaretleri sayar. Ortalamalar ziyaret yoksa `null`.
+
+#### AD47 — `GET /admin/monitoring/visits/sessions?steamId&identity&transactionId&hasErrors&from&to&page&pageSize`
+
+`identity`: `ALL` (varsayılan) / `KNOWN` / `ANONYMOUS`. Sayfalı; her öğe: `id, user, startedAt, lastSeenAt, durationSeconds` (baştan sona), `activeSeconds` (sitenin ekranda olduğu süre), `endedAt, endReason` (06 §2.31), `presence` (`ACTIVE` / `BACKGROUND` / `ENDED`), `entryRouteKey, exitRouteKey, referrerHost, device, deviceType, countryCode, locale, pageViews, actions, errors, visitNumber`. `visitNumber` hesabın **saklanan** ziyaretleri içinde kaçıncı olduğudur (06 §6.1; süresi dolanlar sayılmaz), kimliksizde `null`.
+
+#### AD48 — `GET /admin/monitoring/visits/sessions/:id`
+
+AD47 alanları + `timeline[]`: `occurredAt, source` (`SITE` / `SYSTEM`), `kind` (06 §2.30), `routeKey, transactionId, transactionItemName, actionKey, detail, durationSeconds` (sonraki sayfaya kadar; son sayfada ve öteki adımlarda `null`), `activity` (yalnız `SYSTEM`; AD44 öğesi). `SYSTEM` satırları hesabın ziyaret boyunca ve son işaretten sonraki 2 dakikada kendisinin yaptıklarıdır: `LOGIN`, `USER_REGISTERED`, kendi tetiklediği `TRANSACTION_STATUS`, `DISPUTE_OPENED` (en çok 500). Ziyaret yoksa 404 `NOT_FOUND`.
+
+#### AD49 — `GET /admin/monitoring/attention`
+
+`{ generatedAt, items[{ key, severity, count, oldestAt, samples[{ transactionId, label, at }] }] }` — yalnız `count > 0`, en çok 5 örnek, eskiden yeniye.
+
+| `key` | Önem | Ne sayılır |
+|---|---|---|
+| `COMPONENT_OUTAGE` | CRITICAL | Sağlık yoklamasının kesinti saydığı bileşenler; Redis bağlantısı koptuysa o da |
+| `RECONCILIATION_MISMATCH` | CRITICAL | Son mutabakatta uyuşmazlık bulunan ağlar. Backend yeniden başladıktan sonra henüz karşılaştırma yapılmadıysa son 25 saatin denetim kayıtları |
+| `PAYOUT_AWAITING_APPROVAL` | WARNING | AD40'ın satırları; otomatik gönderim açıkken yok |
+| `OUTBOUND_FAILED` | CRITICAL | `FAILED` giden satırlar. Aynı işlem, tür, alıcı ve tutarla **sonradan onaylanmış** bir satır varsa sayılmaz |
+| `SETTLEMENT_AWAITING_ADMIN` | WARNING | Admin kararı bekleyen mutabakat (AD32'nin koşulu) |
+| `DISPUTE_ESCALATED` | WARNING | Eskale edilmiş itiraz |
+| `FLAG_PENDING` | WARNING | İncelenmemiş flag |
+| `TRANSACTION_OVERDUE` | WARNING | Bulunduğu aşamanın son tarihi 15 dakikadan uzun geçmiş; süresi donmuş ya da beklemede olan sayılmaz |
+| `TRANSACTION_ON_HOLD` | WARNING | Acil beklemedeki işlemler |
+| `NOTIFICATION_FAILED` | WARNING | Son 24 saatte vazgeçilen dış bildirimler |
+| `LOGIN_REJECTION_SPIKE` | WARNING | Son 1 saatte 10 ve üzeri ret alan IP'ler |
+
+#### AD50 — `GET /admin/monitoring/system`
+
+`{ generatedAt, components[], outbound[], notifications[], reconciliation[], database, heartbeat }`. Veritabanından ve arka plan yoklamalarının bellekte bıraktığından okunur; **ekranı açmak hiçbir servise istek göndermez**. Bilinmeyen değer uydurulmaz: `UNKNOWN` ya da `null`.
+
+- `components[]`: `DATABASE, REDIS, STEAM, BLOCKCHAIN_TRON, BLOCKCHAIN_ETHEREUM` — `status` (`UP` / `DOWN` / `UNKNOWN`), `lastCheckedAt`, `note` (`OUTAGE` = kesinti ilan edildi, `PROBE_FAILED` = son yoklama başarısız ama henüz kesinti değil, yoksa `null`).
+- `outbound[]` (ağ başına): `pending`, `awaitingApproval`, `failed` (bütün `FAILED` giden satırlar; AD49'un eleme kuralı uygulanmaz), `oldestPendingAt`.
+- `notifications[]` (kanal başına): `sent` ve `failed` son 24 saat; `pending` yaşı ne olursa olsun bekleyenler.
+- `reconciliation[]`: `lastRunAt, lastRunOk, mismatchCount` — backend yeniden başlayınca ilk tura kadar `null`.
+- `database`: `usedBytes, limitBytes, lastFullBackupAt` ya da `null`. `heartbeat`: `lastAt` (06 §3.23) ya da `null`.
+
+#### AD51 — `GET /admin/monitoring/export?dataset&from&to`
+
+`dataset`: `ACTIVITY`, `LOGINS`, `TRANSACTIONS` ya da `VISITS` (ziyaret adımı başına satır). Yanıt `text/csv; charset=utf-8` (BOM'lu), dosya adı `skinora-<dataset>-<from>-<to>.csv`; zarf yoktur. En yeni 10.000 satır; fazlası varsa `X-Export-Truncated: true`. `=`, `+`, `-`, `@`, TAB ya da CR ile başlayan hücrenin başına `'` konur: ad ve tarayıcı metni dışarıdan gelir, elektronik tabloda formül olarak çalışmamalıdır. İndiren admin, veri kümesi, aralık ve satır sayısı yapılandırılmış loga yazılır.
+
 ---
 
 ## 10. Platform Endpoints
@@ -2949,6 +3108,38 @@ Frontend sayfa yüklemesinde P2'yi çağırır. Anlık değişiklikler RT2 ile p
 - Yalnız sıcak cüzdan adresi yapılandırılmış ağlar listelenir (enum sırası); yapılandırılmamış ağ `null` değerle değil, **hiç** gönderilmez. Hiçbiri yoksa `sources: []`.
 - `address` gösterim biçimindedir (Ethereum EIP-55, 06 §1.4). Soğuk cüzdan ve yakıt cüzdanı **gösterilmez** — payout onlardan çıkmaz.
 - **Herkese açık olmasının gerekçesi** (öneriyle kaydedildi — ⚠ GÜVENLİK): adres, payout alan her satıcının zincirde gördüğü adrestir; gizli değildir. Sayfa yardım metninde oturumsuz da okunur. Bedeli: sıcak cüzdan bakiyesinin herkesçe izlenebilmesi (zaten zincirde açık).
+
+### 10.4 P4 — `POST /telemetry/events` (T172s)
+
+**Amaç:** Tarayıcı, ziyarette ne olduğunu bildirir: açılan sayfa, kullanılan düğme, görülen hata, sitenin öne/arkaya geçmesi. Kayıt 06 §3.28–§3.29; okuyan ekran S23 (§9.36). `/admin` ve `/dev` ölçülmez. Dış analitik servisi yoktur, veri dışarı çıkmaz.
+
+| Konu | Değer |
+|------|-------|
+| Auth | Public. Geçerli `Bearer` varsa ziyaret o hesaba bağlanır; süresi geçmiş ya da bozuk belirteç **anonim** sayılır, 401 dönmez |
+| Rate limit | Ziyaret ölçümü grubu (§2.9: IP başına 1 dk'da 120) |
+| Gövde | En çok 16 KB, en çok 50 olay |
+
+**Request:**
+```json
+{
+  "visitId": "3f0c…", "locale": "tr", "referrerHost": "google.com",
+  "events": [
+    { "kind": "PAGE_VIEW", "routeKey": "/transactions/[id]", "transactionId": "9a1b…", "ageMs": 1200 },
+    { "kind": "ACTION", "routeKey": "/transactions/[id]", "actionKey": "PAYMENT_ADDRESS_COPY", "ageMs": 0 },
+    { "kind": "HEARTBEAT" }
+  ]
+}
+```
+
+**Response: her zaman 204, gövdesiz.** Kabul, ret, limit, tavan ve Redis kesintisi aynı cevabı verir: çağıran neyin yazıldığını öğrenemez ve ölçümün arızası siteye yansımaz.
+
+**Kurallar:**
+- `kind`: 06 §2.30 değerleri + `HEARTBEAT` (satır yazılmaz).
+- `routeKey` ve `actionKey` sunucudaki izin listesinde olmalıdır (`TelemetryCatalog`; ön yüzün `src/lib/telemetry` kataloğuna eşlik testiyle bağlı). `detail` yalnız `^[A-Z0-9_]{1,100}$`. Uymayan **olay** tek başına atılır, ötekiler yazılır.
+- `ageMs`: olayın kaç ms önce olduğu; 60.000'e kırpılır. Zaman sunucu saatinden hesaplanır.
+- Gövdedeki kullanıcıya bakılmaz. Aynı `visitId` iki hesapla gelirse iki ayrı ziyaret olur; adımlar karışmaz.
+- Yalnız yaşam işareti (`HEARTBEAT`, `HIDDEN`, `VISIBLE`, `LEFT`) yeni ziyaret açmaz.
+- Robotların isteği (tarayıcı metnine göre; metin yoksa da) yazılmaz. IP ve tarayıcı metni saklanmaz.
 
 ---
 
