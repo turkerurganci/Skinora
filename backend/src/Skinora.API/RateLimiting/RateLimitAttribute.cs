@@ -28,4 +28,13 @@ public sealed class RateLimitAttribute : Attribute
     /// caller is a full-page navigation, not a fetch that can read JSON.
     /// </summary>
     public bool RedirectToSteamCallbackOnReject { get; init; }
+
+    /// <summary>
+    /// T172s — when true, a rejected request and an unreachable limiter store
+    /// are both answered with the endpoint's own 204, without rate-limit
+    /// headers and without running the endpoint. For fire-and-forget telemetry
+    /// whose contract is "always 204" (07 §10.4): the caller must neither learn
+    /// what was dropped nor see an error when Redis is down.
+    /// </summary>
+    public bool SilentOnReject { get; init; }
 }

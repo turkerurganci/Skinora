@@ -131,7 +131,8 @@ public sealed class PlatformHealthMonitorState
     /// Records a probe result for <paramref name="component"/> and returns the
     /// resulting state transition (edge-detected).
     /// </summary>
-    public HealthTransition Record(string component, bool healthy, int failureThreshold)
+    public HealthTransition Record(
+        string component, bool healthy, int failureThreshold, DateTime? checkedAt = null)
     {
         lock (_lock)
         {
@@ -142,6 +143,8 @@ public sealed class PlatformHealthMonitorState
             }
 
             health.LastHealthy = healthy;
+            health.LastCheckedAt = checkedAt;
+            health.FailingSince = healthy ? null : health.FailingSince ?? checkedAt;
             if (healthy)
             {
                 var wasOutage = health.InOutage;
@@ -221,8 +224,24 @@ public sealed class PlatformHealthMonitorState
         }
     }
 
+    /// <summary>
+    /// T172s — everything known about a component, for the monitoring screen;
+    /// null when it was never probed (not configured, or no probe since start).
+    /// </summary>
+    public ComponentHealthSnapshot? Snapshot(string component)
+    {
+        lock (_lock)
+        {
+            return _state.TryGetValue(component, out var health) && health.LastHealthy is { } healthy
+                ? new ComponentHealthSnapshot(healthy, health.InOutage, health.LastCheckedAt, health.FailingSince)
+                : null;
+        }
+    }
+
     private sealed class ComponentHealth
     {
+        public DateTime? LastCheckedAt;
+        public DateTime? FailingSince;
         public int ConsecutiveFailures;
         public bool InOutage;
         public bool? LastHealthy;

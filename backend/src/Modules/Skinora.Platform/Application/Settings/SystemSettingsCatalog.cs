@@ -182,6 +182,9 @@ public static class SystemSettingsCatalog
         new("retention.batch_size_outbox",                "retention",            "Outbox cleanup batch boyutu",                               "adet"),
         new("retention.batch_size_notification",          "retention",            "Bildirim cleanup batch boyutu",                             "adet"),
         new("retention.batch_size_user_login_log",        "retention",            "UserLoginLog cleanup batch boyutu",                         "adet"),
+        // T172s — site visits.
+        new("retention.visit_days",                       "retention",            "Site ziyaretlerinin saklama süresi",                        "gün"),
+        new("monitoring.visit_event_daily_cap",           "retention",            "Günde kaydedilecek en çok ziyaret adımı",                   "adet"),
 
         // --- Delivery verification launch gate (T125 — 02 §9.2, DEPLOY_RUNBOOK §H) ---
         new("delivery.inventory_evidence_auto_release_enabled", "delivery_verification",

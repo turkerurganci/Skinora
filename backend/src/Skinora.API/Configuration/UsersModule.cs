@@ -133,6 +133,8 @@ public static class UsersModule
         // here at the composition root.
         services.AddScoped<IUserActiveTransactionChecker, UserActiveTransactionChecker>();
         services.AddScoped<INotificationAccountAnonymizer, NotificationAccountAnonymizer>();
+        // T172s — site visits are Platform's; same port split.
+        services.AddScoped<IVisitAccountAnonymizer, Skinora.Platform.Application.Visits.VisitAccountAnonymizer>();
         services.AddScoped<IAuthAccountAnonymizer, AuthAccountAnonymizer>();
         services.AddScoped<IAccountLifecycleService, AccountLifecycleService>();
 

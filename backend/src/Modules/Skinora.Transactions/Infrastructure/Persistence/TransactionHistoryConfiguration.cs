@@ -55,5 +55,9 @@ public class TransactionHistoryConfiguration : IEntityTypeConfiguration<Transact
         // --- Performance indexes (06 §5.2) ---
         builder.HasIndex(h => h.TransactionId)
             .HasDatabaseName("IX_TransactionHistory_TransactionId");
+
+        // T172s — the monitoring screens read by time range (06 §5.2).
+        builder.HasIndex(h => h.CreatedAt)
+            .HasDatabaseName("IX_TransactionHistory_CreatedAt");
     }
 }

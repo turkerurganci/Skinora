@@ -305,5 +305,9 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
 
         builder.HasIndex(b => b.FromAddress)
             .HasDatabaseName("IX_BlockchainTransactions_FromAddress");
+
+        // T172s — the monitoring screens read by time range (06 §5.2).
+        builder.HasIndex(b => b.CreatedAt)
+            .HasDatabaseName("IX_BlockchainTransactions_CreatedAt");
     }
 }

@@ -66,6 +66,10 @@ public sealed class PrometheusDatabaseStorageObserver
 
     private readonly DatabaseStorageMonitorOptions _options;
     private readonly TimeProvider _clock;
+    private volatile DatabaseStorageStatus? _latest;
+
+    /// <summary>T172s — the last successful reading, for the monitoring screen; null before the first one.</summary>
+    public DatabaseStorageStatus? Latest => _latest;
 
     public PrometheusDatabaseStorageObserver(IOptions<DatabaseStorageMonitorOptions> options, TimeProvider clock)
     {
@@ -110,6 +114,15 @@ public sealed class PrometheusDatabaseStorageObserver
             : DatabaseStorageMonitorOptions.DefaultLogBackupMaxAgeMinutes;
         BackupAlarmAgeSeconds.WithLabels("full").Set(fullMaxHours * 3600d);
         BackupAlarmAgeSeconds.WithLabels("log").Set(logMaxMinutes * 60d);
+
+        _latest = new DatabaseStorageStatus(
+            snapshot.DataUsedBytes,
+            ResolveLimitBytes(snapshot.EngineEdition, _options.DataLimitMegabytes),
+            snapshot.BackupHistoryRead
+                ? snapshot.FullBackupAgeSeconds is { } fullAge
+                    ? _clock.GetUtcNow().UtcDateTime.AddSeconds(-fullAge)
+                    : null
+                : _latest?.LastFullBackupAt);
 
         // An unreadable history keeps the last published value (a frozen
         // timestamp still ages into the stale alarm); with none published yet,

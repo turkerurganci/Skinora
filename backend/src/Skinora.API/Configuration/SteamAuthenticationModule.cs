@@ -49,6 +49,8 @@ public static class SteamAuthenticationModule
         services.AddScoped<IRefreshTokenGenerator, RefreshTokenGenerator>();
         services.AddScoped<IUserProvisioningService, UserProvisioningService>();
         services.AddScoped<ILoginAuditService, LoginAuditService>();
+        services.AddScoped<ILoginRejectionRecorder, LoginRejectionRecorder>();
+        services.AddScoped<ILoginCountryLookup, LoginCountryLookup>();
 
         // T30 / T83 — Access control pipeline: geo-block + age gate.
         // ChainedCountryResolver tries each registered ICountryResolver

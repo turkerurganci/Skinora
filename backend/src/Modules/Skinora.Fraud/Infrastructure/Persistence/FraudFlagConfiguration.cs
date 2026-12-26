@@ -62,6 +62,10 @@ public class FraudFlagConfiguration : IEntityTypeConfiguration<FraudFlag>
         builder.HasIndex(f => f.UserId)
             .HasDatabaseName("IX_FraudFlags_UserId");
 
+        // T172s — the monitoring screens read by time range (06 §5.2).
+        builder.HasIndex(f => f.CreatedAt)
+            .HasDatabaseName("IX_FraudFlags_CreatedAt");
+
         // --- Scope-based CHECK constraints (06 §3.12) ---
         // ACCOUNT_LEVEL → TransactionId NULL
         builder.ToTable(t => t.HasCheckConstraint("CK_FraudFlags_AccountLevel_TransactionId",
