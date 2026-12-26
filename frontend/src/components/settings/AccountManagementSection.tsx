@@ -81,6 +81,7 @@ function ConfirmModalBody({ mode, submitting, error, onConfirm, onClose }: Confi
         </button>
         <button
           type="submit"
+          data-track={isDelete ? "ACCOUNT_DELETE" : "ACCOUNT_DEACTIVATE"}
           disabled={!canSubmit || submitting}
           className={cn(
             "rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50",

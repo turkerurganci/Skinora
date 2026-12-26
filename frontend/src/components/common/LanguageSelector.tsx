@@ -97,6 +97,8 @@ export function LanguageSelector({ className, onSelect }: LanguageSelectorProps)
               <li key={locale} role="option" aria-selected={selected}>
                 <button
                   type="button"
+                  data-track="LANGUAGE_CHANGE"
+                  data-track-detail={locale}
                   onClick={() => handleSelect(locale)}
                   className={cn(
                     "flex min-h-10 w-full items-center justify-between rounded-[var(--radius-control)] px-3 text-sm hover:bg-surface-2",

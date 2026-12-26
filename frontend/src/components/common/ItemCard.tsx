@@ -100,6 +100,7 @@ export function ItemCard({
     return (
       <button
         type="button"
+        data-track="TX_CREATE_ITEM_SELECT"
         onClick={disabled ? undefined : () => onSelect?.(item)}
         aria-pressed={selected}
         aria-disabled={disabled || undefined}

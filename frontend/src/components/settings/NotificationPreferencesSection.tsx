@@ -17,6 +17,7 @@ type Channel = "email" | "telegram" | "discord";
 
 interface ToggleRowProps {
   label: string;
+  channel: "PLATFORM" | "EMAIL" | "TELEGRAM" | "DISCORD";
   description?: string;
   checked: boolean;
   disabled?: boolean;
@@ -25,6 +26,7 @@ interface ToggleRowProps {
 }
 
 function ToggleRow({
+  channel,
   label,
   description,
   checked,
@@ -47,6 +49,8 @@ function ToggleRow({
         aria-checked={checked}
         aria-label={label}
         disabled={disabled}
+        data-track="NOTIFICATION_CHANNEL_TOGGLE"
+        data-track-detail={channel}
         onClick={() => !disabled && onChange(!checked)}
         className={cn(
           "relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
@@ -233,6 +237,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
 
       <div className="divide-y divide-line">
         <ToggleRow
+          channel="PLATFORM"
           label={t("channels.platform.label")}
           description={t("channels.platform.description")}
           checked={settings.notifications.platform.enabled}
@@ -245,6 +250,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
 
         <div className="py-3">
           <ToggleRow
+            channel="EMAIL"
             label={t("channels.email.label")}
             description={t("channels.email.description")}
             checked={email.enabled}
@@ -286,6 +292,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
             <div className="flex gap-2">
               <button
                 type="submit"
+                data-track="EMAIL_SAVE"
                 disabled={!emailAddressChanged || emailSaving}
                 className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -294,6 +301,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
               {canSendVerification && (
                 <button
                   type="button"
+                  data-track="EMAIL_VERIFY_SEND"
                   onClick={handleSendVerification}
                   disabled={verifySending || cooldownActive}
                   className="rounded-[var(--radius-control)] border border-accent px-3 py-2 text-sm font-medium text-accent-text hover:bg-accent-soft disabled:opacity-50"
@@ -342,6 +350,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
                 />
                 <button
                   type="submit"
+                  data-track="EMAIL_VERIFY_CONFIRM"
                   disabled={!verifyCode.trim() || verifying}
                   className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
@@ -369,6 +378,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
         </div>
 
         <ToggleRow
+          channel="TELEGRAM"
           label={t("channels.telegram.label")}
           description={
             telegram.connected && telegram.username
@@ -389,6 +399,7 @@ export function NotificationPreferencesSection({ settings }: NotificationPrefere
 
         {discordAvailable && (
           <ToggleRow
+            channel="DISCORD"
             label={t("channels.discord.label")}
             description={
               discord.connected && discord.username

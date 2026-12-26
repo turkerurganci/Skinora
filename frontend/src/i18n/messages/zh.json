@@ -272,6 +272,7 @@
     "openMenu": "打开管理菜单",
     "closeMenu": "关闭管理菜单",
     "dashboard": "仪表盘",
+    "monitoring": "监控",
     "flags": "标记",
     "disputes": "争议",
     "transactions": "交易",
@@ -961,7 +962,8 @@
       "EMERGENCY_HOLD": "对交易应用/解除紧急冻结",
       "VIEW_DISPUTES": "查看争议",
       "MANAGE_DISPUTES": "处理争议",
-      "MANAGE_SANCTIONS": "管理制裁名单"
+      "MANAGE_SANCTIONS": "管理制裁名单",
+      "VIEW_MONITORING": "查看监控页面"
     },
     "assignment": {
       "heading": "用户角色分配",
@@ -1008,7 +1010,7 @@
     },
     "privacy": {
       "title": "隐私政策与 KVKK 告知声明",
-      "intro": "本文本是根据土耳其第 6698 号《个人数据保护法》（KVKK）第 10 条作出的告知声明，同时也是 Skinora 的隐私政策。它说明您使用 Skinora 时我们处理哪些个人数据、处理的目的和法律依据、向谁传输这些数据，以及您享有哪些权利。我们只收集服务所需的数据；我们不出售个人数据，也不将其用于广告。",
+      "intro": "本文本是根据土耳其第 6698 号《个人数据保护法》（KVKK）第 10 条作出的告知声明，同时也是 Skinora 的隐私政策。它说明您使用 Skinora 时我们处理哪些个人数据、处理的目的和法律依据、向谁传输这些数据，以及您享有哪些权利。我们只收集提供服务、保障服务安全和改进服务所需的数据；我们不出售个人数据，也不将其用于广告。",
       "sections": {
         "controller": {
           "heading": "数据控制者",
@@ -1016,15 +1018,15 @@
         },
         "dataWeCollect": {
           "heading": "我们处理的个人数据",
-          "body": "- Steam 账户数据：Steam ID、显示名称、头像、Steam 账户的创建日期和交易资格（Mobile Authenticator 状态、交易冻结时长、交易限制）。\n- Steam 库存数据：交易的物品，以及交易期间为核实交付而从卖家和买家的公开库存中读取的物品记录；如果您是买家，还包括您的交易报价库存中的物品记录（含处于交易保护中的物品）。\n- 您的 Steam 交易链接（trade URL）。\n- 钱包数据：您为每个网络保存的卖家付款地址和退款地址、地址变更历史、付款来源地址以及交易哈希。\n- 交易数据：挂单、价格、付款、退款、取消及其原因、争议和管理员裁决，以及构成您信誉评分的交易结果。\n- 联系数据（可选）：您的电子邮件地址、您绑定的 Telegram 和 Discord 账户的 ID、您的通知和语言偏好。\n- 同意记录：您接受用户协议的日期和版本，以及您作出年满 18 岁声明的日期。\n- 技术和安全数据：您的 IP 地址及据此得出的国家、您登录所用的设备和浏览器、会话记录、欺诈和安全信号（例如同一个钱包地址被多个账户使用）。\n- 客服往来：您发送给我们的电子邮件。\n\n我们绝不会获取您的 Steam 密码、Mobile Authenticator 验证码，或您钱包的私钥或助记词。我们不索要身份证件；不进行身份验证（KYC）。"
+          "body": "- Steam 账户数据：Steam ID、显示名称、头像、Steam 账户的创建日期和交易资格（Mobile Authenticator 状态、交易冻结时长、交易限制）。\n- Steam 库存数据：交易的物品，以及交易期间为核实交付而从卖家和买家的公开库存中读取的物品记录；如果您是买家，还包括您的交易报价库存中的物品记录（含处于交易保护中的物品）。\n- 您的 Steam 交易链接（trade URL）。\n- 钱包数据：您为每个网络保存的卖家付款地址和退款地址、地址变更历史、付款来源地址以及交易哈希。\n- 交易数据：挂单、价格、付款、退款、取消及其原因、争议和管理员裁决，以及构成您信誉评分的交易结果。\n- 联系数据（可选）：您的电子邮件地址、您绑定的 Telegram 和 Discord 账户的 ID、您的通知和语言偏好。\n- 同意记录：您接受用户协议的日期和版本，以及您作出年满 18 岁声明的日期。\n- 技术和安全数据：您的 IP 地址及据此得出的国家、您登录所用的设备和浏览器、会话记录、欺诈和安全信号（例如同一个钱包地址被多个账户使用）。\n- 被拒绝的登录尝试：未完成的登录的时间、IP 地址、浏览器信息、国家、被拒绝的原因，以及 Steam 已确认身份时的 Steam ID。\n- 网站使用记录：每次访问中您打开了哪些页面、点击了哪些按钮、看到了哪些错误及其时间；访问时长、设备类型、国家、所选语言以及您从哪个网站来到本站。如果您已登录，这些记录会与您的账户关联。您的 IP 地址不会写入这些记录，您输入的内容（例如地址、消息、电子邮件）也不会被记录。\n- 客服往来：您发送给我们的电子邮件。\n\n我们绝不会获取您的 Steam 密码、Mobile Authenticator 验证码，或您钱包的私钥或助记词。我们不索要身份证件；不进行身份验证（KYC）。"
         },
         "collectionMethod": {
           "heading": "我们如何收集数据",
-          "body": "- 您使用 Steam 登录时从 Steam（Steam OpenID 和 Steam Web API）接收的数据。\n- 通过 Steam Web API 读取的公开库存和交易资格数据。\n- 为核实交付，使用您作为买家提供的交易链接（trade URL），通过 Skinora 自己的 Steam 账户读取的您的 Steam 交易报价库存（含处于交易保护中的物品）。此读取是只读的：Skinora 不会创建或发送交易报价。\n- 您输入的数据：钱包地址、trade URL、电子邮件、绑定的账户、争议和取消说明。\n- 从公开区块链（TRON、Ethereum）读取的转账。\n- 您使用网站期间自动生成的记录：IP 地址、设备数据、会话记录。\n\n数据以电子方式、通过自动或部分自动的方式收集。"
+          "body": "- 您使用 Steam 登录时从 Steam（Steam OpenID 和 Steam Web API）接收的数据。\n- 通过 Steam Web API 读取的公开库存和交易资格数据。\n- 为核实交付，使用您作为买家提供的交易链接（trade URL），通过 Skinora 自己的 Steam 账户读取的您的 Steam 交易报价库存（含处于交易保护中的物品）。此读取是只读的：Skinora 不会创建或发送交易报价。\n- 您输入的数据：钱包地址、trade URL、电子邮件、绑定的账户、争议和取消说明。\n- 从公开区块链（TRON、Ethereum）读取的转账。\n- 您使用网站期间自动生成的记录：IP 地址、设备数据、会话记录、被拒绝的登录尝试和网站使用记录。网站使用情况仅由我们自己记录；我们不使用外部分析服务。\n\n数据以电子方式、通过自动或部分自动的方式收集。"
         },
         "purposes": {
           "heading": "目的和法律依据",
-          "body": "目的：\n- 登录、管理您的账户、记录您的年满 18 岁声明以及您对协议的接受。\n- 建立并执行交易：生成付款地址、核实付款、通过库存核实交付、向卖家付款和退款。\n- 处理争议和客服请求。\n- 防止欺诈、洗钱和滥用；制裁筛查、地域屏蔽和交易限额。\n- 通过您开启的渠道（应用内、电子邮件、Telegram、Discord）发送通知。\n- 保障服务安全、跟踪错误并保留审计记录。\n- 履行法定义务并答复有权机关的请求。\n\n法律依据（KVKK 规定的处理条件）：\n- 为订立和履行合同所必需：账户、交易、付款、交付、退款、争议和通知。\n- 为履行我们的法定义务所必需：记录保存、有权机关的请求。\n- 为确立、行使或维护权利所必需：争议、法律主张、审计记录。\n- 在不损害您的基本权利和自由的前提下，为我们的合法利益所必需：防止欺诈、安全。\n- 由您自行公开：您的公开 Steam 个人资料和库存、区块链上的转账。\n\n我们不进行任何基于明示同意的处理，也不发送营销信息。"
+          "body": "目的：\n- 登录、管理您的账户、记录您的年满 18 岁声明以及您对协议的接受。\n- 建立并执行交易：生成付款地址、核实付款、通过库存核实交付、向卖家付款和退款。\n- 处理争议和客服请求。\n- 防止欺诈、洗钱和滥用；制裁筛查、地域屏蔽和交易限额。\n- 通过您开启的渠道（应用内、电子邮件、Telegram、Discord）发送通知。\n- 保障服务安全、跟踪错误并保留审计记录。\n- 了解网站的使用情况，发现并修复用户遇到困难的环节和看到的错误。\n- 履行法定义务并答复有权机关的请求。\n\n法律依据（KVKK 规定的处理条件）：\n- 为订立和履行合同所必需：账户、交易、付款、交付、退款、争议和通知。\n- 为履行我们的法定义务所必需：记录保存、有权机关的请求。\n- 为确立、行使或维护权利所必需：争议、法律主张、审计记录。\n- 在不损害您的基本权利和自由的前提下，为我们的合法利益所必需：防止欺诈、安全、衡量和改进网站的使用。\n- 由您自行公开：您的公开 Steam 个人资料和库存、区块链上的转账。\n\n我们不进行任何基于明示同意的处理，也不发送营销信息。"
         },
         "dataSharing": {
           "heading": "我们向谁传输数据及原因",
@@ -1036,11 +1038,11 @@
         },
         "dataRetention": {
           "heading": "保存与删除",
-          "body": "- 您的账户处于开启状态期间，我们为提供服务而保存您的数据。关闭（停用）账户不会删除数据；您再次登录时账户会重新开启。\n- 您删除账户时，您的 Steam ID 会被替换为匿名标识符；您的显示名称、头像、电子邮件地址、trade URL、已保存的钱包地址、通知渠道以及会话记录中的设备和 IP 数据将被删除或匿名化。\n- 登录记录（每次登录的时间、IP 地址、浏览器信息，以及根据 IP 地址得出的安全信号）为保障账户安全以及识别多重账户和欺诈，自记录之日起保存 1 年，之后永久删除。删除账户不会立即删除这些记录；它们与匿名化的账户关联，保留至该期限届满。\n- 交易历史和审计记录（资金流动、地址变更历史、管理员裁决、安全事件）在删除后将无限期保存，并与匿名化的账户关联；它们是处理争议、会计、防止欺诈和履行法定义务所必需的。这些记录中的钱包地址和交易哈希不会被删除，因为它们在链上本已公开。\n- 受法定保存义务约束的记录，在该义务要求的期限内保存。"
+          "body": "- 您的账户处于开启状态期间，我们为提供服务而保存您的数据。关闭（停用）账户不会删除数据；您再次登录时账户会重新开启。\n- 您删除账户时，您的 Steam ID 会被替换为匿名标识符；您的显示名称、头像、电子邮件地址、trade URL、已保存的钱包地址、通知渠道以及会话记录中的设备和 IP 数据将被删除或匿名化。\n- 登录记录（每次登录的时间、IP 地址、浏览器信息，以及根据 IP 地址得出的安全信号）为保障账户安全以及识别多重账户和欺诈，自记录之日起保存 1 年，之后永久删除。删除账户不会立即删除这些记录；它们与匿名化的账户关联，保留至该期限届满。\n- 被拒绝的登录尝试同样自记录之日起保存 1 年，之后永久删除。您删除账户时，这些记录中的 Steam ID 会立即被清除；记录的其余部分保留至期限届满。\n- 网站使用记录保存 180 天，之后永久删除。您删除账户时，这些记录与您账户的关联会立即解除。\n- 交易历史和审计记录（资金流动、地址变更历史、管理员裁决、安全事件）在删除后将无限期保存，并与匿名化的账户关联；它们是处理争议、会计、防止欺诈和履行法定义务所必需的。这些记录中的钱包地址和交易哈希不会被删除，因为它们在链上本已公开。\n- 受法定保存义务约束的记录，在该义务要求的期限内保存。"
         },
         "yourRights": {
           "heading": "您的权利",
-          "body": "根据 KVKK 第 11 条，您有权向数据控制者提出申请，以：\n- 了解您的个人数据是否被处理，\n- 在数据已被处理的情况下要求获得相关信息，\n- 了解处理目的以及数据是否按该目的使用，\n- 知悉数据被传输到的土耳其境内或境外的第三方，\n- 在数据不完整或不准确时要求更正，\n- 要求删除或销毁，\n- 要求将更正、删除或销毁通知数据被传输到的第三方，\n- 对完全通过自动化系统分析而产生的对您不利的结果提出异议，\n- 因违法处理而遭受损害时请求赔偿。\n\n行使权利的方式：\n- 如需关闭或删除账户，请使用账户设置中的“账户管理”部分。即使您尚未接受用户协议，也可以通过接受界面上的“我不接受这些条款”选项关闭或删除账户。账户有进行中的交易时，无法关闭或删除。\n- 如有其他请求，请写信至 {supportEmail}，并附上您账户的 Steam ID。在处理请求之前，我们会核实该账户确属于您（例如要求您使用 Steam 登录）。\n- 我们最迟在 30 天内免费答复请求。\n- 如果您认为我们的答复不充分，可以向土耳其个人数据保护委员会（Kişisel Verileri Koruma Kurulu）投诉。\n- 删除权的限制：交易历史和审计记录以匿名化形式保存，登录记录保留至其 1 年期限届满（“保存与删除”）。"
+          "body": "根据 KVKK 第 11 条，您有权向数据控制者提出申请，以：\n- 了解您的个人数据是否被处理，\n- 在数据已被处理的情况下要求获得相关信息，\n- 了解处理目的以及数据是否按该目的使用，\n- 知悉数据被传输到的土耳其境内或境外的第三方，\n- 在数据不完整或不准确时要求更正，\n- 要求删除或销毁，\n- 要求将更正、删除或销毁通知数据被传输到的第三方，\n- 对完全通过自动化系统分析而产生的对您不利的结果提出异议，\n- 因违法处理而遭受损害时请求赔偿。\n\n行使权利的方式：\n- 如需关闭或删除账户，请使用账户设置中的“账户管理”部分。即使您尚未接受用户协议，也可以通过接受界面上的“我不接受这些条款”选项关闭或删除账户。账户有进行中的交易时，无法关闭或删除。\n- 如有其他请求，请写信至 {supportEmail}，并附上您账户的 Steam ID。在处理请求之前，我们会核实该账户确属于您（例如要求您使用 Steam 登录）。\n- 我们最迟在 30 天内免费答复请求。\n- 如果您认为我们的答复不充分，可以向土耳其个人数据保护委员会（Kişisel Verileri Koruma Kurulu）投诉。\n- 删除权的限制：交易历史和审计记录以匿名化形式保存，登录记录和被拒绝的登录尝试（已清除 Steam ID）保留至其 1 年期限届满，网站使用记录（已与您的账户解除关联）保留至其 180 天期限届满（“保存与删除”）。"
         },
         "security": {
           "heading": "安全",
@@ -1048,7 +1050,7 @@
         },
         "cookies": {
           "heading": "Cookie 和浏览器存储",
-          "body": "我们只使用服务运行所需的内容：\n- 会话续期 cookie：保持您的登录状态；浏览器脚本无法读取。\n- 登录期间的短期安全 cookie：保护从 Steam 登录返回的过程。\n- 语言 cookie：记住您选择的语言。\n- 浏览器存储：会话访问令牌和未完成的挂单表单草稿保存在您的浏览器中。\n\n我们不使用广告、分析或第三方跟踪 cookie。"
+          "body": "我们仅为服务运行而使用 cookie。除服务所需的信息外，浏览器存储中还保存一个访问 ID，用于衡量网站的使用情况：\n- 会话续期 cookie：保持您的登录状态；浏览器脚本无法读取。\n- 登录期间的短期安全 cookie：保护从 Steam 登录返回的过程。\n- 语言 cookie：记住您选择的语言。\n- 浏览器存储：会话访问令牌和未完成的挂单表单草稿保存在您的浏览器中。\n- 访问 ID（浏览器存储）：随机生成的标识符，在您使用网站期间有效；它把同一次访问中的页面和步骤关联起来。当您离开网站、退出登录或长时间未使用后，下次使用会获得新的 ID。\n\n我们不使用广告、分析或第三方跟踪 cookie，也不使用外部分析服务。"
         },
         "minors": {
           "heading": "未满 18 岁",
@@ -2938,5 +2940,1051 @@
     "disputeBody": "进行中交易的争议和取消请在交易页面操作，期限也在那里计算。",
     "toDashboard": "前往我的交易",
     "signIn": "登录"
+  },
+  "adminMonitoring": {
+    "title": "监控",
+    "subtitle": "现在有没有问题、业务进展如何、到底发生了什么。本页只供查看，不会改变任何内容。",
+    "tabsLabel": "监控分区",
+    "tabs": {
+      "overview": "总览",
+      "activity": "实时动态",
+      "logins": "登录",
+      "visits": "访问",
+      "system": "系统"
+    },
+    "empty": "该时段没有数据。",
+    "noData": "无数据",
+    "unknown": "未知",
+    "unknownCountry": "国家未知",
+    "unknownDevice": "设备未知",
+    "torNetwork": "Tor 网络",
+    "justNow": "刚刚",
+    "loadError": "此部分加载失败，请几秒后重试。",
+    "forbidden": "您没有查看此部分的权限。管理员可在“角色”页面授予权限。",
+    "units": {
+      "count": "数量",
+      "usdt": "USDT"
+    },
+    "duration": {
+      "seconds": "{seconds} 秒",
+      "lessThanMinute": "不到 1 分钟",
+      "minutes": "{minutes} 分钟",
+      "hours": "{hours} 小时",
+      "hoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "days": "{days} 天",
+      "daysHours": "{days} 天 {hours} 小时"
+    },
+    "refresh": {
+      "auto": "自动刷新（30 秒）",
+      "updated": "最后更新：{time}",
+      "now": "立即刷新",
+      "failed": "刷新失败。当前显示的是 {time} 的数据，稍后会再次尝试。"
+    },
+    "period": {
+      "label": "时段",
+      "presets": {
+        "24h": "最近 24 小时",
+        "7d": "7 天",
+        "30d": "30 天",
+        "90d": "90 天",
+        "custom": "自定义"
+      },
+      "from": "开始",
+      "to": "结束",
+      "apply": "应用",
+      "errors": {
+        "missing": "请选择开始和结束日期。",
+        "order": "结束日期不能早于开始日期。",
+        "tooLong": "时段最长为 365 天。"
+      }
+    },
+    "export": {
+      "busy": "正在准备…",
+      "truncated": "文件已下载，但不完整：仅包含最新的 10,000 行。请选择更短的时段。",
+      "done": "文件已下载。",
+      "failed": "无法生成文件，请稍后重试。",
+      "scope": "文件包含所选时段的全部数据，不受屏幕上筛选条件的影响。",
+      "datasets": {
+        "ACTIVITY": "下载事件（CSV）",
+        "LOGINS": "下载登录记录（CSV）",
+        "TRANSACTIONS": "下载交易（CSV）",
+        "VISITS": "下载访问步骤（CSV）"
+      }
+    },
+    "chart": {
+      "time": "时间",
+      "asChart": "以图表显示",
+      "asTable": "以表格显示",
+      "slider": "{title}：使用左右方向键读取数值",
+      "hint": "单位：{unit}。将光标移到图表上或点按即可查看数值。"
+    },
+    "help": {
+      "button": "说明：{topic}",
+      "what": "这是什么意思？",
+      "how": "如何计算？",
+      "action": "我该怎么做？"
+    },
+    "kpiGroups": {
+      "visits": "访问与会员",
+      "transactions": "交易",
+      "money": "资金",
+      "problems": "问题"
+    },
+    "kpis": {
+      "VISITS": "访问次数",
+      "VISITORS": "访客",
+      "LOGINS": "登录次数",
+      "USERS_LOGGED_IN": "登录用户",
+      "REJECTED_LOGINS": "被拒绝的登录",
+      "NEW_USERS": "新会员",
+      "TRANSACTIONS_CREATED": "新建交易",
+      "TRANSACTIONS_COMPLETED": "已完成交易",
+      "TRANSACTIONS_CANCELLED": "未完成的交易",
+      "COMPLETION_RATE": "完成率",
+      "COMPLETED_VOLUME": "已完成交易金额",
+      "AVERAGE_TRANSACTION_VALUE": "平均交易金额",
+      "COMMISSION_REVENUE": "佣金收入",
+      "NETWORK_COST": "已付网络费",
+      "REFUNDED_AMOUNT": "退款金额",
+      "DISPUTES_OPENED": "新争议",
+      "FLAGS_CREATED": "进入审核",
+      "MEDIAN_COMPLETION_MINUTES": "通常完成用时"
+    },
+    "change": {
+      "none": "上一时段没有",
+      "notRecorded": "无法比较：自 {date} 起才开始记录",
+      "same": "与上一时段相同",
+      "up": "上升 {amount}",
+      "down": "下降 {amount}",
+      "points": "{value} 个百分点",
+      "good": "向好",
+      "bad": "不利"
+    },
+    "series": {
+      "visits": "访问次数",
+      "visitors": "访客",
+      "logins": "登录",
+      "rejectedLogins": "被拒绝的登录",
+      "newUsers": "新会员",
+      "transactionsCreated": "新建",
+      "transactionsCompleted": "已完成",
+      "transactionsCancelled": "未完成",
+      "completedVolume": "完成金额"
+    },
+    "panels": {
+      "visitsTrend": "访问趋势",
+      "loginsTrend": "登录趋势",
+      "newUsersTrend": "新会员趋势",
+      "transactionsTrend": "交易趋势",
+      "volumeTrend": "完成金额趋势",
+      "acquisition": "从访问到交易",
+      "funnel": "交易停在哪一步？",
+      "stageDurations": "每一步需要多久？",
+      "statusDistribution": "全部交易的当前状态",
+      "cancellations": "未完成的原因",
+      "networks": "支付网络",
+      "activity": "事件",
+      "loginReasons": "拒绝原因",
+      "loginCountries": "登录来源国家",
+      "loginTopIps": "被拒绝最多的地址",
+      "loginTable": "登录尝试",
+      "sessionList": "访问列表",
+      "timeline": "这次访问做了什么？",
+      "viewsTrend": "页面浏览趋势",
+      "topPages": "浏览最多的页面",
+      "exitPages": "访问结束的页面",
+      "topActions": "使用最多的按钮",
+      "topErrors": "最常见的错误",
+      "referrers": "访客从哪里来？",
+      "devices": "设备类型",
+      "countries": "国家",
+      "locales": "网站语言",
+      "components": "我们依赖的服务",
+      "outbound": "待发送的付款",
+      "notifications": "通知（最近 24 小时）",
+      "reconciliation": "资金核对",
+      "database": "数据库",
+      "heartbeat": "后台任务"
+    },
+    "acquisition": {
+      "visitors": "来到网站",
+      "logins": "登录次数",
+      "usersLoggedIn": "登录用户",
+      "newUsers": "成为会员",
+      "usersCreatedTransaction": "创建交易的用户"
+    },
+    "funnel": {
+      "description": "本时段创建的交易各走到了哪一步。",
+      "empty": "本时段没有新建交易。",
+      "lost": "{count} 笔在此中止",
+      "inProgress": "{count} 笔在此等待",
+      "stages": {
+        "CREATED": "交易已创建",
+        "ACCEPTED": "买家已接受",
+        "SELLER_CONFIRMED": "卖家已就绪",
+        "PAYMENT_RECEIVED": "已收到付款",
+        "ITEM_DELIVERED": "物品已交付",
+        "COMPLETED": "已完成"
+      }
+    },
+    "durations": {
+      "stage": "步骤",
+      "median": "通常用时",
+      "p90": "九成交易短于",
+      "sample": "统计的交易数",
+      "smallSample": "仅 {count} 笔，不可靠"
+    },
+    "cancellations": {
+      "stage": "停在：{stage}",
+      "unknownStage": "不清楚停在哪一步"
+    },
+    "networks": {
+      "count": "已完成 {count} 笔交易"
+    },
+    "attention": {
+      "title": "现在需要您处理的事项",
+      "description": "始终显示当前状态，与所选时段无关。",
+      "allGood": "一切正常。目前没有待办事项，也没有故障。",
+      "critical": "紧急：",
+      "warning": "注意：",
+      "other": "有 {count} 条记录需要查看",
+      "otherAction": "详情请查看“实时动态”分页。",
+      "oldest": "最早的：{time}",
+      "open": "打开相关页面",
+      "items": {
+        "COMPONENT_OUTAGE": {
+          "title": "有 {count} 项服务无法工作",
+          "action": "请在“系统”分页查看是哪一项。Steam 或支付网络中断时，交易计时会自动暂停；若持续较久，请通知用户。"
+        },
+        "RECONCILIATION_MISMATCH": {
+          "title": "钱包资金与记录不符（{count}）",
+          "action": "在批准任何付款之前，请先到“钱包”页面查明原因。"
+        },
+        "PAYOUT_AWAITING_APPROVAL": {
+          "title": "有 {count} 笔付款等待您批准",
+          "action": "请在“钱包”页面核对地址和金额后批准。批准之前用户收不到钱。"
+        },
+        "OUTBOUND_FAILED": {
+          "title": "有 {count} 笔付款未能发送",
+          "action": "请在“钱包”页面查看原因，多数情况是余额或网络费不足。"
+        },
+        "SETTLEMENT_AWAITING_ADMIN": {
+          "title": "有 {count} 笔交易需要您确认交付",
+          "action": "系统无法自行确定。请打开交易，确认物品已在买家手中。"
+        },
+        "DISPUTE_ESCALATED": {
+          "title": "有 {count} 个争议等待您裁决",
+          "action": "请在“争议”页面阅读双方说明后作出决定。"
+        },
+        "FLAG_PENDING": {
+          "title": "有 {count} 条记录等待审核",
+          "action": "请查看可疑的交易或账户，然后批准或拒绝。"
+        },
+        "TRANSACTION_OVERDUE": {
+          "title": "有 {count} 笔交易已过期但仍未关闭",
+          "action": "它们本应自动关闭。请在“系统”分页确认后台任务是否在运行。"
+        },
+        "TRANSACTION_ON_HOLD": {
+          "title": "有 {count} 笔交易处于冻结状态",
+          "action": "如果冻结原因已消除，请打开交易继续或取消。"
+        },
+        "NOTIFICATION_FAILED": {
+          "title": "最近 24 小时有 {count} 条通知未送达",
+          "action": "若集中在同一渠道，可能是该渠道设置有误；若只有几条，通常是用户屏蔽了机器人或地址有误。"
+        },
+        "LOGIN_REJECTION_SPIKE": {
+          "title": "有 {count} 个地址连续被拒绝登录",
+          "action": "一小时内同一地址尝试了 10 次以上。请在“登录”分页查看原因。"
+        }
+      }
+    },
+    "severity": {
+      "INFO": "信息",
+      "SUCCESS": "成功",
+      "WARNING": "注意",
+      "CRITICAL": "紧急"
+    },
+    "activityTypes": {
+      "VISIT_STARTED": "访问",
+      "LOGIN": "登录",
+      "LOGIN_REJECTED": "被拒绝的登录",
+      "USER_REGISTERED": "新会员",
+      "TRANSACTION_STATUS": "交易步骤",
+      "PAYMENT_MOVEMENT": "资金变动",
+      "DISPUTE_OPENED": "新争议",
+      "DISPUTE_RESOLVED": "已解决的争议",
+      "FLAG_CREATED": "进入审核",
+      "FLAG_REVIEWED": "审核完成",
+      "ADMIN_ACTION": "管理员操作",
+      "NOTIFICATION_FAILED": "未送达的通知"
+    },
+    "activity": {
+      "typeFilter": "事件类型",
+      "allTypes": "全部",
+      "empty": "该时段内没有符合筛选条件的事件。",
+      "paused": "您正在查看较早的事件，自动刷新已暂停，以免列表移动。更改筛选条件或切换分页即可恢复。",
+      "more": "加载更多",
+      "loadingMore": "正在加载…",
+      "moreFailed": "较早的事件加载失败，请重试。",
+      "otherAdminAction": "管理操作",
+      "aUser": "某位用户",
+      "anonymousVisitor": "匿名访客",
+      "someone": "有人",
+      "aTransaction": "某笔交易",
+      "byAdmin": "由管理员执行",
+      "bySystem": "由系统自动执行",
+      "vpn": "有 VPN 或 Tor 迹象",
+      "ip": "IP：{ip}",
+      "cameFrom": "来自 {host}",
+      "cameDirectly": "直接访问",
+      "firstPage": "首个页面：{page}",
+      "openVisit": "查看这次访问",
+      "unknownPrice": "金额未知",
+      "VISIT_STARTED": "<user></user> 来到网站 — {country}，{device}",
+      "LOGIN": "<user></user> 已登录 — {country}，{device}",
+      "LOGIN_REJECTED": "<user></user> 未能登录：{reason} — {country}",
+      "USER_REGISTERED": "<user></user> 成为会员",
+      "TRANSACTION_CREATED": "新建交易：<tx></tx>，{price}",
+      "TRANSACTION_STATUS": "<tx></tx> 的新状态：{status}",
+      "TRANSACTION_UPDATED": "<tx></tx> 的一项信息已更新",
+      "PAYMENT_MOVEMENT": "{movement}：{amount}，{network} 网络 — {status}",
+      "DISPUTE_OPENED": "<tx></tx> 出现争议：{kind}",
+      "DISPUTE_RESOLVED": "<tx></tx> 的争议已解决：{result}",
+      "FLAG_CREATED": "进入审核：{kind}",
+      "FLAG_REVIEWED": "审核完成：{kind} — {result}",
+      "ADMIN_ACTION": "管理员操作：{action}",
+      "NOTIFICATION_FAILED": "{channel} 通知未送达：{reason}",
+      "other": "记录了一个事件",
+      "notificationErrors": {
+        "refused": "被收件人或服务拒绝",
+        "notFound": "找不到地址",
+        "rateLimited": "发送过多，被服务暂缓",
+        "timeout": "服务未及时响应",
+        "unavailable": "无法连接服务",
+        "other": "服务报告了错误"
+      }
+    },
+    "filters": {
+      "steamId": "用户（Steam ID）",
+      "steamIdPlaceholder": "17 位 Steam ID",
+      "transactionId": "交易编号",
+      "transactionIdPlaceholder": "交易页面上的长编号",
+      "search": "搜索",
+      "searchPlaceholder": "Steam ID、名称或 IP",
+      "outcome": "结果",
+      "reason": "拒绝原因",
+      "countryCode": "国家代码",
+      "countryCodePlaceholder": "TR、DE、US…",
+      "identity": "访客",
+      "hasErrors": "错误",
+      "errors": {
+        "steamId": "Steam ID 由 17 位数字组成。",
+        "transactionId": "请粘贴完整的交易编号（位于交易页面的网址中）。"
+      }
+    },
+    "reasons": {
+      "AUTH_FAILED": "无法验证 Steam 登录",
+      "GEO_BLOCKED": "所在国家未开放",
+      "SANCTIONS_MATCH": "与制裁名单匹配",
+      "AGE_BLOCKED": "Steam 账户过新",
+      "ACCOUNT_BANNED": "账户已被封禁",
+      "other": "其他原因"
+    },
+    "logins": {
+      "empty": "该时段没有登录尝试。",
+      "unknownPerson": "身份未知",
+      "columns": {
+        "time": "时间",
+        "user": "用户",
+        "outcome": "结果",
+        "place": "国家",
+        "device": "设备",
+        "ip": "IP 地址"
+      },
+      "outcome": {
+        "SUCCESS": "已登录",
+        "REJECTED": "已拒绝"
+      },
+      "success": "成功登录",
+      "rejected": "被拒绝的登录",
+      "distinctUsers": "不同用户",
+      "distinctIps": "不同 IP 地址",
+      "vpn": "通过 VPN 或 Tor 登录",
+      "noRejectedIps": "没有被拒绝的尝试。",
+      "attempts": "{count} 次尝试",
+      "lastAttempt": "最近一次：{time}",
+      "sanctionsList": "名单：{list}",
+      "accountAge": "账户创建 {days} 天，至少需要 {required} 天"
+    },
+    "visits": {
+      "empty": "该时段内没有符合筛选条件的访问。",
+      "anonymous": "匿名访客",
+      "visitNumber": "第 {number} 次访问",
+      "duration": "{total}（屏幕显示 {active}）",
+      "pages": "{count} 个页面",
+      "actions": "{count} 次按钮操作",
+      "errors": "{count} 个错误",
+      "from": "来自 {host}",
+      "fromDirect": "直接访问",
+      "path": "首个页面：{entry}，最后页面：{exit}",
+      "presence": {
+        "ACTIVE": "正在网站上",
+        "BACKGROUND": "标签页在后台"
+      },
+      "back": "返回访问列表",
+      "notFound": "找不到这次访问",
+      "notFoundHint": "访问记录保留 180 天，该记录可能已被删除。",
+      "direct": "直接访问或未知",
+      "allOfUser": "该用户的全部访问",
+      "facts": {
+        "started": "开始时间",
+        "state": "状态",
+        "duration": "时长",
+        "counts": "活动量",
+        "source": "来源",
+        "country": "国家",
+        "device": "设备",
+        "language": "网站语言"
+      },
+      "totalVisits": "访问次数",
+      "visitors": "访客",
+      "knownVisits": "已知用户的访问",
+      "averageDuration": "平均访问时长",
+      "averageActive": "屏幕显示 {time}",
+      "totalViews": "页面浏览量",
+      "authenticatedViews": "会员的浏览量",
+      "pageVisitors": "{count} 位访客",
+      "identity": {
+        "KNOWN": "已登录用户",
+        "ANONYMOUS": "匿名访客"
+      },
+      "withErrors": "遇到过错误",
+      "count": "{count} 次访问",
+      "beforeRecording": "该时段没有数据：当时尚未开始记录访问。"
+    },
+    "endReasons": {
+      "CLOSED": "关闭了网站",
+      "LOGGED_OUT": "退出了登录",
+      "IDLE": "留下打开的标签页后离开",
+      "LOST": "连接中断或浏览器已关闭",
+      "other": "访问已结束"
+    },
+    "timeline": {
+      "PAGE_VIEW": "打开页面：{page}",
+      "arrivedFrom": "从 {host} 来到网站，打开：{page}",
+      "arrived": "直接来到网站，打开：{page}",
+      "actionWithDetail": "{action}（{detail}）",
+      "ERROR": "遇到错误：{error}",
+      "leftToSteam": "前往 Steam 登录",
+      "HIDDEN": "切换到其他标签页或应用",
+      "VISIBLE": "回到网站",
+      "RETURNED": "回到之前未关闭的标签页",
+      "other": "记录了一个步骤",
+      "unknownTransaction": "交易 #{id}（未找到）",
+      "onPage": "页面：{page}",
+      "errorCode": "支持代码：{code}",
+      "stayed": "在此页面停留 {time}"
+    },
+    "routes": {
+      "landing": "首页",
+      "notFound": "页面不存在",
+      "ageGate": "账户过新提示",
+      "authCallback": "从 Steam 返回",
+      "geoBlock": "国家未开放提示",
+      "login": "登录",
+      "mobileAuthenticator": "Mobile Authenticator 提示",
+      "sanctions": "制裁提示",
+      "suspended": "账户已停用",
+      "dashboard": "控制台",
+      "invite": "邀请",
+      "notifications": "通知",
+      "privacy": "隐私政策",
+      "profile": "个人资料",
+      "settings": "设置",
+      "support": "支持",
+      "terms": "使用条款",
+      "transactions": "我的交易",
+      "transactionDetail": "交易详情",
+      "newTransaction": "新建交易",
+      "publicProfile": "其他用户的资料",
+      "other": "其他页面"
+    },
+    "actions": {
+      "SIGN_IN_STEAM": "点击了 Steam 登录按钮",
+      "SIGN_OUT": "点击了退出登录",
+      "TOS_ACCEPT": "接受了使用条款",
+      "TOS_DECLINE_OPEN": "准备拒绝使用条款",
+      "AUTHENTICATOR_RECHECK": "重新检查了 Mobile Authenticator",
+      "TX_CREATE_ITEM_SELECT": "选择了要出售的物品",
+      "TX_CREATE_ITEM_NEXT": "新建交易：完成物品步骤",
+      "TX_CREATE_NETWORK_TOGGLE": "新建交易：更改了支付网络",
+      "TX_CREATE_PRICE_NEXT": "新建交易：完成价格步骤",
+      "TX_CREATE_BUYER_NEXT": "新建交易：完成买家步骤",
+      "TX_CREATE_BACK": "新建交易：返回上一步",
+      "TX_CREATE_SUBMIT": "点击了创建交易",
+      "INVITE_LINK_COPY": "复制了邀请链接",
+      "TX_ACCEPT_NETWORK": "接受时选择了支付网络",
+      "TX_ACCEPT_SUBMIT": "点击了接受交易",
+      "SELLER_READY_CONFIRM": "以卖家身份确认已就绪",
+      "PAYMENT_ADDRESS_COPY": "复制了付款地址",
+      "PAYMENT_AMOUNT_COPY": "复制了付款金额",
+      "TRADE_OFFER_OPEN": "打开了 Steam 交易页面",
+      "RECEIPT_OPEN": "打开了确认收货窗口",
+      "RECEIPT_CONFIRM": "确认已收到物品",
+      "TX_CANCEL_OPEN": "打开了取消窗口",
+      "TX_CANCEL_CONFIRM": "确认取消",
+      "DISPUTE_OPEN": "打开了争议表单",
+      "DISPUTE_SUBMIT": "提交了争议",
+      "DISPUTE_TX_HASH_SUBMIT": "为争议提交了付款凭证",
+      "DISPUTE_ESCALATE": "将争议提交给管理员",
+      "TRADE_URL_SAVE": "保存了交易链接",
+      "WALLET_CHANGE_START": "开始更改钱包地址",
+      "WALLET_ADDRESS_CONFIRM": "确认了钱包地址",
+      "EMAIL_SAVE": "保存了电子邮箱",
+      "EMAIL_VERIFY_SEND": "请求了邮箱验证码",
+      "EMAIL_VERIFY_CONFIRM": "提交了邮箱验证码",
+      "NOTIFICATION_CHANNEL_TOGGLE": "开启或关闭了通知渠道",
+      "ACCOUNT_LINK": "绑定了通知账户",
+      "ACCOUNT_UNLINK": "解除了通知账户",
+      "NOTIFICATIONS_READ_ALL": "将全部通知标为已读",
+      "LANGUAGE_CHANGE": "更改了网站语言",
+      "THEME_CHANGE": "更改了主题",
+      "SUPPORT_CONTACT": "联系了支持",
+      "ACCOUNT_DEACTIVATE": "准备停用账户",
+      "ACCOUNT_DELETE": "准备删除账户",
+      "other": "点击了一个按钮"
+    },
+    "actionDetails": {
+      "TR": "土耳其语",
+      "EN": "英语",
+      "ES": "西班牙语",
+      "ZH": "中文",
+      "DARK": "深色",
+      "LIGHT": "浅色",
+      "SYSTEM": "跟随设备"
+    },
+    "errors": {
+      "UI_CRASH": "页面意外崩溃",
+      "NETWORK_ERROR": "无法连接服务器（可能断网）",
+      "UNKNOWN": "未知错误",
+      "INTERNAL_ERROR": "服务器发生意外错误",
+      "UNAUTHORIZED": "登录状态无效",
+      "FORBIDDEN": "没有此操作的权限",
+      "NOT_FOUND": "找不到该记录",
+      "RATE_LIMIT_EXCEEDED": "尝试过于频繁，需要等待",
+      "VALIDATION_ERROR": "输入的信息未被接受",
+      "AUTH_FAILED": "无法验证 Steam 登录",
+      "STEAM_UNAVAILABLE": "Steam 没有响应",
+      "STEAM_API_UNAVAILABLE": "Steam 没有响应",
+      "TEMPORARILY_LOCKED": "暂时被锁定",
+      "ACCOUNT_BANNED": "账户已被封禁",
+      "AGE_BLOCKED": "Steam 账户过新",
+      "GEO_BLOCKED": "所在国家未开放",
+      "SANCTIONS_MATCH": "与制裁名单匹配",
+      "TOS_NOT_ACCEPTED": "尚未接受使用条款",
+      "ACCOUNT_FLAGGED": "账户正在审核",
+      "ACCOUNT_SUSPENDED": "账户已停用",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "未启用 Mobile Authenticator",
+      "STEAM_ACCOUNT_LIMITED": "Steam 账户受限",
+      "STEAM_ACCOUNT_TOO_NEW": "Steam 账户过新，无法交易",
+      "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "买家未启用 Mobile Authenticator",
+      "BUYER_STEAM_ACCOUNT_LIMITED": "买家的 Steam 账户受限",
+      "BUYER_STEAM_ACCOUNT_TOO_NEW": "买家的 Steam 账户过新",
+      "BUYER_STEAM_ID_NOT_FOUND": "没有使用该 Steam ID 注册的买家",
+      "STEAM_ID_MISMATCH": "该交易属于另一个 Steam 账户",
+      "SELF_TRADE_NOT_ALLOWED": "试图与自己交易",
+      "INVENTORY_PRIVATE": "Steam 库存为私密",
+      "INVENTORY_NOT_FOUND": "找不到 Steam 库存",
+      "ITEM_ALREADY_LISTED": "物品已在另一笔交易中",
+      "ITEM_NOT_IN_INVENTORY": "物品不在库存中",
+      "ITEM_NOT_TRACEABLE": "无法跟踪该物品",
+      "ITEM_NOT_TRADEABLE": "该物品不可交易",
+      "ITEM_NO_LONGER_AVAILABLE": "卖家已不再持有该物品",
+      "PRICE_OUT_OF_RANGE": "价格超出允许范围",
+      "TIMEOUT_OUT_OF_RANGE": "时限超出允许范围",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "金额低于该网络的最低要求",
+      "NETWORK_NOT_ACCEPTED": "卖家不接受该网络",
+      "NETWORK_UNAVAILABLE": "该支付网络目前关闭",
+      "CONCURRENT_LIMIT_REACHED": "已达到同时进行的交易上限",
+      "NEW_ACCOUNT_LIMIT_REACHED": "已达到新账户的交易上限",
+      "CANCEL_COOLDOWN_ACTIVE": "取消过多，需要等待",
+      "SELLER_WALLET_ADDRESS_MISSING": "卖家没有钱包地址",
+      "REFUND_ADDRESS_REQUIRED": "未填写退款地址",
+      "INVALID_WALLET_ADDRESS": "钱包地址无效",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "刚更改过钱包，需要等待",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "收款地址较新，需要等待",
+      "INVALID_TRADE_URL": "交易链接无效",
+      "BUYER_TRADE_URL_INVALID": "买家的交易链接无效",
+      "TRANSACTION_NOT_FOUND": "找不到该交易",
+      "TRANSACTION_ON_HOLD": "交易已冻结",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "交易在此刻发生了变化",
+      "INVALID_STATE_TRANSITION": "交易当前的步骤不允许此操作",
+      "ALREADY_ACCEPTED": "交易已被接受",
+      "NOT_A_PARTY": "不是该交易的参与方",
+      "NOT_BUYER": "只有买家可以操作",
+      "NOT_SELLER": "只有卖家可以操作",
+      "PAYMENT_ALREADY_SENT": "付款已发送",
+      "DUPLICATE_DISPUTE": "相同的争议已存在",
+      "DISPUTE_CLOSED": "争议已关闭",
+      "INVALID_VERIFICATION_CODE": "验证码错误",
+      "VERIFICATION_CODE_EXPIRED": "验证码已过期",
+      "VERIFICATION_COOLDOWN": "需要等待才能获取新验证码",
+      "CHANNEL_UNAVAILABLE": "该通知渠道已关闭",
+      "ALREADY_LINKED": "该账户已绑定",
+      "HAS_ACTIVE_TRANSACTIONS": "有进行中的交易，无法操作",
+      "USER_NOT_FOUND": "找不到该用户",
+      "other": "一个尚无说明的错误"
+    },
+    "triggers": {
+      "Create": "卖家创建了交易",
+      "BuyerAccept": "买家已接受",
+      "SellerConfirmReady": "卖家确认可以发送",
+      "ConfirmPayment": "付款已验证",
+      "DeliverItem": "已确认物品交付",
+      "Complete": "已向卖家付款",
+      "DeliveryReversed": "交易被撤回",
+      "Timeout": "时间已到",
+      "SellerCancel": "卖家取消",
+      "BuyerCancel": "买家取消",
+      "AdminCancel": "管理员取消",
+      "SellerDecline": "卖家放弃",
+      "AdminApprove": "审核后批准",
+      "AdminReject": "审核后拒绝",
+      "AdminResolveRefund": "管理员决定退款",
+      "AdminClearSettlement": "管理员确认了交付",
+      "BuyerTradeUrlUpdate": "买家更改了交易链接"
+    },
+    "movements": {
+      "BUYER_PAYMENT": "买家付款",
+      "SELLER_PAYOUT": "向卖家付款",
+      "BUYER_REFUND": "向买家退款",
+      "EXCESS_REFUND": "退还多付的款项",
+      "WRONG_TOKEN_INCOMING": "收到错误币种的付款",
+      "WRONG_TOKEN_REFUND": "退还错误币种",
+      "SPAM_TOKEN_INCOMING": "收到无价值（垃圾）代币",
+      "LATE_PAYMENT_REFUND": "退还逾期付款",
+      "INCORRECT_AMOUNT_REFUND": "退还不足额付款",
+      "SWEEP": "付款转入主钱包",
+      "REFUND_FEE_SWEEP": "退款手续费转入主钱包"
+    },
+    "movementStatus": {
+      "DETECTED": "已发现，等待确认",
+      "PENDING": "等待发送",
+      "CONFIRMED": "已完成",
+      "FAILED": "失败"
+    },
+    "disputeTypes": {
+      "PAYMENT": "付款问题",
+      "DELIVERY": "交付问题",
+      "WRONG_ITEM": "物品错误"
+    },
+    "disputeStatus": {
+      "OPEN": "进行中",
+      "ESCALATED": "等待管理员裁决",
+      "CLOSED": "已关闭",
+      "RESOLVED_FOR_SELLER": "裁定卖家胜",
+      "RESOLVED_FOR_BUYER": "裁定买家胜"
+    },
+    "flagTypes": {
+      "PRICE_DEVIATION": "价格与市场相差过大",
+      "HIGH_VOLUME": "短时间内金额过高",
+      "ABNORMAL_BEHAVIOR": "异常行为",
+      "MULTI_ACCOUNT": "可能是同一人的多个账户",
+      "SANCTIONS_MATCH": "与制裁名单匹配",
+      "DELIVERY_REVERSED": "已交付的交易被撤回"
+    },
+    "flagStatus": {
+      "PENDING": "等待中",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝"
+    },
+    "channels": {
+      "PLATFORM": "站内",
+      "EMAIL": "电子邮件",
+      "TELEGRAM": "Telegram",
+      "DISCORD": "Discord"
+    },
+    "components": {
+      "DATABASE": "数据库",
+      "REDIS": "高速缓存（Redis）",
+      "STEAM": "Steam 连接",
+      "BLOCKCHAIN_TRON": "TRON 支付网络",
+      "BLOCKCHAIN_ETHEREUM": "Ethereum 支付网络"
+    },
+    "deviceTypes": {
+      "DESKTOP": "电脑",
+      "MOBILE": "手机",
+      "TABLET": "平板"
+    },
+    "system": {
+      "description": "此分页始终显示当前情况，与所选时段无关。",
+      "status": {
+        "UP": "正常",
+        "DOWN": "无法工作",
+        "UNKNOWN": "未知"
+      },
+      "notes": {
+        "OUTAGE": "已宣布中断，受影响交易的计时已暂停。",
+        "PROBE_FAILED": "最近一次检查失败。若持续下去，将宣布中断。"
+      },
+      "lastChecked": "最近检查：",
+      "neverChecked": "尚未检查",
+      "neverRun": "尚未运行",
+      "nothingWaiting": "没有等待项",
+      "columns": {
+        "network": "网络",
+        "awaitingApproval": "待批准",
+        "pending": "排队中",
+        "failed": "失败",
+        "oldest": "最早",
+        "channel": "渠道",
+        "sent": "已送达"
+      },
+      "reconciliation": {
+        "unknown": "未知",
+        "mismatch": "{count} 处不符",
+        "failed": "最近一次核对未完成",
+        "ok": "记录一致"
+      },
+      "heartbeat": {
+        "late": "可能已停止",
+        "ok": "正常运行",
+        "last": "最近信号："
+      },
+      "database": {
+        "unknown": "尚未测量数据库。",
+        "usage": "上限 {limit}，已使用 {used}（{share}）。",
+        "usageNoLimit": "大小：{used}。此安装没有容量上限。",
+        "nearlyFull": "即将用满。达到上限后网站将无法保存任何内容，请升级托管方案。",
+        "backup": "最近一次完整备份：",
+        "noBackup": "没有备份记录"
+      }
+    },
+    "userDetail": {
+      "logins": "登录历史",
+      "visits": "访问记录",
+      "all": "查看全部",
+      "activity": "查看该用户的全部活动"
+    },
+    "transactionDetail": {
+      "visits": "与此交易相关的访问"
+    },
+    "helpTopics": {
+      "VISITS": {
+        "what": "网站被访问的次数。同一人一天来三次，计为三次访问。",
+        "how": "打开网站时开始，关闭时结束。刷新、打开第二个标签页或前往 Steam 再返回，都不算新的访问。不计机器人和管理页面。",
+        "action": "若下降，请检查公告和广告来源。若访问增加而登录不增加，可能是首页不够吸引人。"
+      },
+      "VISITORS": {
+        "what": "最接近“有多少不同的人来过”的数字。",
+        "how": "同一浏览器一天计一次。跨多天时，该数字是每日数字之和：连续来三天的人计三次。",
+        "action": "时段较长时不要理解为不同人数，请用它来比较各天的变化。"
+      },
+      "LOGINS": {
+        "what": "通过 Steam 成功登录的次数。",
+        "how": "每次成功登录计一次；同一用户可多次登录。",
+        "action": "若有访问却无登录，请在“登录”分页查看是否被拒，并在“系统”分页查看 Steam。"
+      },
+      "USERS_LOGGED_IN": {
+        "what": "该时段至少登录过一次的不同用户数。",
+        "how": "无论登录多少次，每位用户只计一次。",
+        "action": "与新会员数比较：差额就是回访的老用户。"
+      },
+      "REJECTED_LOGINS": {
+        "what": "未被放行的登录尝试。",
+        "how": "因 Steam 未验证、国家未开放、命中制裁名单、账户过新或被封禁而被拒绝的每次尝试。",
+        "action": "若增加，请在“登录”分页查看原因。同一地址大量尝试可能是攻击。"
+      },
+      "NEW_USERS": {
+        "what": "首次登录并成为会员的人。",
+        "how": "该时段开设的账户，包括之后被删除的。",
+        "action": "若访问增加而新会员不增加，请在“访问”分页查看谁在登录页离开。"
+      },
+      "TRANSACTIONS_CREATED": {
+        "what": "卖家新建的交易数。",
+        "how": "该时段创建的全部交易，包括之后取消的。",
+        "action": "若下降，请在“访问”分页查看卖家在选择物品或定价时是否遇到错误。"
+      },
+      "TRANSACTIONS_COMPLETED": {
+        "what": "物品已交付且已向卖家付款的交易。",
+        "how": "按完成时间计算，交易可能更早创建。由于 Steam 的交易保护，完成需要数天。",
+        "action": "新建多而完成少？请看下方“交易停在哪一步？”。"
+      },
+      "TRANSACTIONS_CANCELLED": {
+        "what": "没有结果就关闭的交易：超时、取消或退款。",
+        "how": "计算该时段内关闭的交易。",
+        "action": "若增加，请在“未完成的原因”中查看哪种原因突出。"
+      },
+      "COMPLETION_RATE": {
+        "what": "每 100 笔已关闭的交易中有多少笔成功完成。",
+        "how": "已完成 ÷（已完成 + 未完成）。仍在进行的交易不计入。",
+        "action": "交易较少时比率波动很大，请勿仓促下结论。"
+      },
+      "COMPLETED_VOLUME": {
+        "what": "已完成交易中物品的总价。",
+        "how": "将该时段完成的交易价格相加。这不是您的收入，您的收入是佣金。",
+        "action": "这是衡量增长的主要数字，请与交易数量一起看。"
+      },
+      "AVERAGE_TRANSACTION_VALUE": {
+        "what": "一笔已完成交易的平均价格。",
+        "how": "完成金额 ÷ 已完成交易数。",
+        "action": "若变小，网络费占佣金的比例会上升，请与已付网络费对照。"
+      },
+      "COMMISSION_REVENUE": {
+        "what": "Skinora 从已完成交易中赚取的佣金。",
+        "how": "将该时段完成的交易佣金相加，未扣除网络费。",
+        "action": "减去已付网络费，即为实际剩余。"
+      },
+      "NETWORK_COST": {
+        "what": "为发送资金向支付网络（TRON、Ethereum）支付的费用。",
+        "how": "该时段内每笔已确认转账给平台带来的成本，以 USDT 计。",
+        "action": "若接近佣金收入，请考虑提高最低金额或关闭昂贵的网络。"
+      },
+      "REFUNDED_AMOUNT": {
+        "what": "退还给买家的资金。",
+        "how": "该时段内确认的全部退款：取消，以及不足额、多付或逾期付款。",
+        "action": "若增加，请查看取消原因和争议。"
+      },
+      "DISPUTES_OPENED": {
+        "what": "用户因出现问题而提出的争议。",
+        "how": "计算该时段内提出的争议。",
+        "action": "每个争议都意味着有用户在等待，请尽快查看“争议”页面。"
+      },
+      "FLAGS_CREATED": {
+        "what": "系统认为可疑并留待审核的交易和账户。",
+        "how": "被价格异常、金额过高或多账户等规则发现的记录。",
+        "action": "若多数属实，说明规则有效；若您批准了多数，说明限制可能过严。"
+      },
+      "MEDIAN_COMPLETION_MINUTES": {
+        "what": "从创建交易到向卖家付款的通常用时。",
+        "how": "将已完成交易按用时排序，取中间值，因此少数特别长的不会影响结果。其中包含 Steam 的交易保护时间。",
+        "action": "若变长，请在“每一步需要多久？”中查看哪一步变慢。"
+      },
+      "attention": {
+        "what": "您现在需要处理或了解的事项。",
+        "how": "每次刷新都会重新检查待批准项、未解决的争议、延误的交易、服务中断和资金差异。",
+        "action": "请先处理标为“紧急”的事项。列表为空则无需操作。"
+      },
+      "visitsTrend": {
+        "what": "访问次数和访客按小时或按天的变化。",
+        "how": "两天以内按小时显示，更长按天显示。开始记录之前的时间留空。",
+        "action": "突然下降请查看“系统”分页，突然上升请看“访客从哪里来？”。"
+      },
+      "loginsTrend": {
+        "what": "成功与被拒绝的登录随时间的变化。",
+        "how": "每次尝试计入发生的小时或日期。",
+        "action": "若被拒绝的超过成功的，请在“登录”分页查找原因。"
+      },
+      "newUsersTrend": {
+        "what": "每小时或每天有多少人成为会员。",
+        "how": "以首次登录的时刻计算。",
+        "action": "可在此查看公告或广告是否有效。"
+      },
+      "transactionsTrend": {
+        "what": "新建、完成和未完成的交易随时间的变化。",
+        "how": "交易分别计入创建、完成或关闭的日期，因此同一笔可能出现在两天。",
+        "action": "若未完成的超过已完成的，说明某一步有问题，请看下方分区。"
+      },
+      "volumeTrend": {
+        "what": "每小时或每天完成的交易金额。",
+        "how": "将该时间内完成的交易价格相加。",
+        "action": "一笔大额交易就可能拉高柱形，请与交易数量一起看。"
+      },
+      "acquisition": {
+        "what": "来访者中有多少继续登录并创建交易。",
+        "how": "各数字分别计算，并不跟踪同一批人，因此下面的数字可能大于上面的。",
+        "action": "请先改善下降最多的环节。"
+      },
+      "funnel": {
+        "what": "所选时段内“创建”的交易逐步走到了哪里。",
+        "how": "只跟踪该时段创建的交易；更早创建而现在完成的不在此处，因此可能与上方“已完成交易”不同。",
+        "action": "红色“在此中止”最多的步骤就是问题所在；“等待”的仍在进行。"
+      },
+      "stageDurations": {
+        "what": "从一步到下一步需要多久。",
+        "how": "统计该时段内结束的步骤。“通常用时”取中间那笔交易。少于 5 笔时结果可能是偶然，数量会标在旁边。",
+        "action": "若付款变慢，请检查付款页面；若交付变慢，请检查卖家是否收到通知。"
+      },
+      "statusDistribution": {
+        "what": "迄今全部交易的当前状态。",
+        "how": "不受时段影响，统计所有未删除的交易。",
+        "action": "若大量停留在“等待交付”之类的中间状态，请逐一打开查看。"
+      },
+      "cancellations": {
+        "what": "交易为何、在哪一步没有结果就结束。",
+        "how": "将该时段关闭的交易按原因和关闭前的状态分组。",
+        "action": "若以超时为主，可能时限过短或通知未送达；若以取消为主，请询问用户原因。"
+      },
+      "networks": {
+        "what": "完成金额在各支付网络之间的分布。",
+        "how": "按付款所用网络汇总该时段完成的交易。",
+        "action": "若便宜网络占比低，引导卖家使用它可降低网络费。"
+      },
+      "activity": {
+        "what": "网站上发生的一切，最新的在上，以句子呈现。",
+        "how": "访问、登录、交易、资金、争议、管理员操作和通知合并在一个列表中。",
+        "action": "输入 Steam ID 查看某用户的经历，或输入交易编号跟踪一笔交易。"
+      },
+      "loginSuccess": {
+        "what": "成功进入的尝试。",
+        "how": "受搜索和国家筛选影响，不受结果和原因筛选影响。",
+        "action": "若为零，请在“系统”分页检查 Steam 连接。"
+      },
+      "loginRejected": {
+        "what": "被拒绝的尝试。",
+        "how": "受搜索和国家筛选影响。自 2026 年 12 月 27 日开始记录，更早的时段显示“无数据”。",
+        "action": "原因分布见下方。"
+      },
+      "loginUsers": {
+        "what": "成功登录的不同用户数。",
+        "how": "每位用户只计一次。",
+        "action": "若登录次数远多于用户数，用户可能无法保持登录状态。"
+      },
+      "loginIps": {
+        "what": "尝试来自多少个不同的网络地址。",
+        "how": "成功和被拒绝的尝试的 IP 地址各计一次。",
+        "action": "若远少于用户数，说明许多账户来自同一处，可能是同一人的多个账户。"
+      },
+      "loginVpn": {
+        "what": "通过隐藏位置的网络（VPN 或 Tor）进行的登录。",
+        "how": "将地址与已知的此类网络比对，仅检查成功的登录。",
+        "action": "这本身并无不妥。若同一用户还有其他可疑迹象，请进一步查看。"
+      },
+      "loginReasons": {
+        "what": "登录被拒绝的原因。",
+        "how": "每次拒绝只对应一个原因。",
+        "action": "若以“账户过新”为主，可能正在流失真实用户；该限制在“设置”页面。"
+      },
+      "loginCountries": {
+        "what": "登录尝试来自哪些国家。",
+        "how": "国家根据网络地址判断，使用 VPN 时可能有误。",
+        "action": "若某个意外国家突然增多，请查看拒绝原因。"
+      },
+      "loginTopIps": {
+        "what": "被拒绝次数最多的网络地址。",
+        "how": "按地址统计被拒绝的尝试。点击地址即可筛选列表。",
+        "action": "短时间内数十次尝试多半是程序而不是人。"
+      },
+      "loginTable": {
+        "what": "每一次登录尝试：谁、何时、从哪里、用什么设备。",
+        "how": "最新的在上。记录保留 1 年。",
+        "action": "若用户说无法登录，请搜索其 Steam ID，该行会写明原因。"
+      },
+      "visitTotal": {
+        "what": "打开的页面数量。",
+        "how": "每次打开都计数，重复打开同一页面也计。",
+        "action": "除以访问次数，即可知道每次平均浏览几个页面。"
+      },
+      "visitVisitors": {
+        "what": "最接近“有多少不同的人来过”的数字。",
+        "how": "同一浏览器一天计一次。跨多天时为每日数字之和。",
+        "action": "请用于比较各天；时段较长时，实际不同人数更少。"
+      },
+      "visitAuthenticated": {
+        "what": "已登录用户打开的页面。",
+        "how": "若用户在访问过程中登录，登录前打开的页面也计入。",
+        "action": "若占比很小，说明访客没有成为会员就离开了。"
+      },
+      "visitSessions": {
+        "what": "网站被访问的次数。",
+        "how": "打开网站时开始，最后一个标签页关闭时结束。刷新、第二个标签页以及前往 Steam 再返回都属于同一次访问。",
+        "action": "可在列表中逐一打开每次访问。"
+      },
+      "visitKnown": {
+        "what": "知道是谁的访问。",
+        "how": "只要用户在访问中的任意时刻登录，整次访问就归属于该用户，其余保持匿名。",
+        "action": "若远少于总访问数，说明多数人未登录就离开。"
+      },
+      "visitDuration": {
+        "what": "一次访问的平均时长，以及其中网站真正显示在屏幕上的时间。",
+        "how": "从第一个动作到最后一个动作计算。停留在其他标签页的时间不算“屏幕显示”。",
+        "action": "若很短，访客可能没找到想要的内容，请看“访问结束的页面”。"
+      },
+      "sessionList": {
+        "what": "每行一次访问：是谁、第几次来、停留多久、如何结束。",
+        "how": "有四种结束方式：关闭了网站 · 退出了登录 · 留下打开的标签页后离开（30 分钟无活动）· 连接中断。最后一种并不确定：浏览器 2 分钟没有信号时会这样记录。",
+        "action": "点击一行即可逐步查看那次访问做了什么。"
+      },
+      "timeline": {
+        "what": "这次访问中的每个动作及其时间。",
+        "how": "列出打开的页面、点击的按钮和遇到的错误，并穿插登录和交易步骤。绝不记录输入的文字、地址或密码。",
+        "action": "红色行是用户看到的错误，查看其前一步即可知道卡在哪里。"
+      },
+      "viewsTrend": {
+        "what": "页面浏览量和访客随时间的变化。",
+        "how": "两天以内按小时，更长按天。",
+        "action": "若浏览量增加而访客不变，说明大家浏览得更多。"
+      },
+      "topPages": {
+        "what": "打开次数最多的页面。",
+        "how": "每次打开都计数，下方标明访客数。",
+        "action": "若“页面不存在”排名靠前，说明某处有失效链接。"
+      },
+      "exitPages": {
+        "what": "访问在哪个页面结束。",
+        "how": "统计每次已结束访问的最后页面，仍在进行的不计。",
+        "action": "若许多人在登录或付款步骤离开，说明该页面存在障碍。"
+      },
+      "topActions": {
+        "what": "访客点击最多的按钮。",
+        "how": "只统计预先确定的重要按钮，不记录输入内容。",
+        "action": "若某按钮点击很多但交易没有进展，之后可能出现了错误。"
+      },
+      "topErrors": {
+        "what": "访客最常遇到的错误。",
+        "how": "统计网站显示的每个错误和页面崩溃。",
+        "action": "“服务器发生意外错误”和“页面意外崩溃”是我们的问题，请告知开发人员。其余多为用户信息不全。"
+      },
+      "referrers": {
+        "what": "访客来自哪些网站。",
+        "how": "只记录网站名称。直接输入网址或隐藏来源的访客显示为“直接访问”。",
+        "action": "可在此查看哪种推广有效。"
+      },
+      "devices": {
+        "what": "电脑、手机和平板的占比。",
+        "how": "按设备类型统计页面浏览量。",
+        "action": "若手机占比高，新功能请先在手机上测试。"
+      },
+      "countries": {
+        "what": "访客来自哪些国家。",
+        "how": "国家根据网络地址判断，地址本身不保存。使用 VPN 时可能有误。",
+        "action": "若某国突出，可考虑用其语言发布公告。"
+      },
+      "locales": {
+        "what": "网站以哪些语言被使用。",
+        "how": "按页面语言统计浏览量。",
+        "action": "请优先完善使用最多的语言的翻译。"
+      },
+      "components": {
+        "what": "网站运行所需的服务。",
+        "how": "显示后台定期检查的最新结果，打开本页不会触发新的检查。",
+        "action": "若某项长时间“无法工作”，请检查托管或服务商。若是 Steam 中断，等待即可。"
+      },
+      "outbound": {
+        "what": "待发送的资金：给卖家的付款和给买家的退款。",
+        "how": "“待批准”等待您处理，“排队中”等待系统发送。",
+        "action": "请在“钱包”页面批准；若有失败，请检查钱包余额。"
+      },
+      "notifications": {
+        "what": "最近 24 小时通过电子邮件、Telegram 和 Discord 发送的通知。",
+        "how": "按渠道统计每次发送，不含站内通知。",
+        "action": "若某渠道失败多于送达，说明其连接已损坏。"
+      },
+      "reconciliation": {
+        "what": "将钱包中的实际资金与我们的记录进行比对。",
+        "how": "系统定期从网络读取余额并与记录比较。",
+        "action": "若有不符，在查明之前请勿批准付款。"
+      },
+      "database": {
+        "what": "存放全部记录之处的占用情况及最近备份。",
+        "how": "定期测量占用量和最近一次完整备份的时间。",
+        "action": "若备份超过一天，或占用超过 80%，请告知开发人员。"
+      },
+      "heartbeat": {
+        "what": "时限和付款等后台工作是否在运行。",
+        "how": "后台程序每 30 秒留下一个信号。超过 5 分钟没有信号即视为停止。",
+        "action": "若已停止，时限和付款都不会推进，可能需要重启服务器。"
+      }
+    }
   }
 }

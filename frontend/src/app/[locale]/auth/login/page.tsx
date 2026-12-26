@@ -74,6 +74,7 @@ export default function SteamLoginPage() {
           disabled={redirecting}
           aria-disabled={redirecting || undefined}
           aria-busy={redirecting || undefined}
+          data-track="SIGN_IN_STEAM"
           onClick={() => setRedirecting(true)}
           className={cn(
             "inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] text-[15px] font-semibold text-[#ffffff] transition-[filter,transform] active:scale-[0.99]",

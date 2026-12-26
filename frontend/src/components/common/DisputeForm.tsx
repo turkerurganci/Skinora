@@ -263,6 +263,7 @@ export function DisputeForm({
             )}
             <button
               type="submit"
+              data-track="DISPUTE_SUBMIT"
               disabled={!type}
               className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -362,6 +363,7 @@ export function DisputeForm({
             </button>
             <button
               type="submit"
+              data-track="DISPUTE_TX_HASH_SUBMIT"
               disabled={txHash.trim().length === 0}
               className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -398,6 +400,7 @@ export function DisputeForm({
             </button>
             <button
               type="submit"
+              data-track="DISPUTE_ESCALATE"
               disabled={submitting || detail.trim().length < 10}
               className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >

@@ -30,6 +30,7 @@ import {
   type FlagActionReasonConfig,
   type FlagActionTone,
 } from "./FlagActionModal";
+import { TransactionVisitsLink } from "./monitoring/UserMonitoring";
 import { SettlementPanel } from "./SettlementPanel";
 
 const CANCEL_REASON_MIN = 10;
@@ -376,6 +377,7 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
           <StatusBadge status={headerStatus} />
           <span className="text-sm text-gray-500">{formatDateTime(tx.createdAt, locale)}</span>
         </div>
+        <TransactionVisitsLink transactionId={tx.id} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">

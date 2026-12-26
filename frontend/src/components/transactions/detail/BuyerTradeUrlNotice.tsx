@@ -102,6 +102,7 @@ export function BuyerTradeUrlNotice({
           type="submit"
           disabled={disabled || !value.trim()}
           aria-busy={saving || undefined}
+          data-track="TRADE_URL_SAVE"
           data-testid="buyer-trade-url-save"
           className="w-full rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:opacity-50 sm:w-auto"
         >

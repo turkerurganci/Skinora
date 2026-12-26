@@ -1,5 +1,5 @@
 /**
- * Client mirror of the backend `PermissionCatalog` (07 §9.11 / 04 §8.8 — the 12
+ * Client mirror of the backend `PermissionCatalog` (07 §9.11 / 04 §8.8 — the 13
  * admin permissions). The AD11 response already returns `availablePermissions`
  * in this order, so the S19 yetki matrix maps over the server list directly;
  * this constant exists so the i18n `adminRoles.permissions.*` block has a
@@ -7,7 +7,7 @@
  *
  * The server `label` is Turkish-fixed, so the UI localizes each permission by
  * `key` and only falls back to the server label for a key not yet in the i18n
- * catalog (forward-compat if a 13th permission is added backend-side before the
+ * catalog (forward-compat if a 14th permission is added backend-side before the
  * frontend catches up).
  */
 export const KNOWN_PERMISSION_KEYS = [
@@ -23,6 +23,8 @@ export const KNOWN_PERMISSION_KEYS = [
   "VIEW_DISPUTES",
   "MANAGE_DISPUTES",
   "MANAGE_SANCTIONS",
+  // T172s — S23 monitoring.
+  "VIEW_MONITORING",
 ] as const;
 
 export type KnownPermissionKey = (typeof KNOWN_PERMISSION_KEYS)[number];

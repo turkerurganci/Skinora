@@ -80,6 +80,7 @@ export function ConfirmReadyButton({
       <p className="text-sm text-accent-text">{t("title")}</p>
       <button
         type="button"
+        data-track="SELLER_READY_CONFIRM"
         data-testid="confirm-ready-submit"
         disabled={disabled}
         onClick={handleClick}
