@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.API.Retention;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Platform.Infrastructure.Persistence;
+using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Users.Domain.Entities;
@@ -99,6 +100,29 @@ public class UserLoginLogRetentionCleanupJobTests : IntegrationTestBase
         await OverrideSettingAsync(UserLoginLogRetentionCleanupJob.RetentionDaysKey, "30");
 
         Assert.Equal(1, await NewJob().ExecuteAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Refused_Logins_Share_The_Window_And_The_Batches()
+    {
+        await OverrideSettingAsync(UserLoginLogRetentionCleanupJob.BatchSizeKey, "2");
+        await SeedLogAsync(DateTime.UtcNow.AddDays(-400));
+        foreach (var days in new[] { 400, 401, 402, 30 })
+        {
+            Context.Set<LoginRejection>().Add(new LoginRejection
+            {
+                Reason = LoginRejectionReason.AUTH_FAILED,
+                IpAddress = "127.0.0.1",
+                CreatedAt = DateTime.UtcNow.AddDays(-days),
+            });
+        }
+        await Context.SaveChangesAsync();
+
+        Assert.Equal(4, await NewJob().ExecuteAsync(CancellationToken.None));
+
+        var left = Assert.Single(await Context.Set<LoginRejection>().AsNoTracking().ToListAsync());
+        Assert.True(left.CreatedAt > DateTime.UtcNow.AddDays(-31));
     }
 
     private UserLoginLogRetentionCleanupJob NewJob() =>

@@ -103,9 +103,11 @@ public class SeedDataTests : IntegrationTestBase
         //   settlement.unprotected_second_sighting_minutes,
         //   settlement.trace_read_interval_minutes,
         //   settlement.protection_overdue_hours).
+        // + 2 T172s site-visit rows (seed indices 87–88: retention.visit_days,
+        //   monitoring.visit_event_daily_cap).
         var rows = await Context.Set<SystemSetting>().ToListAsync();
-        Assert.Equal(83, rows.Count);
-        Assert.Equal(83, rows.Select(r => r.Key).Distinct().Count());
+        Assert.Equal(85, rows.Count);
+        Assert.Equal(85, rows.Select(r => r.Key).Distinct().Count());
     }
 
     [Fact]
