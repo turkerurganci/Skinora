@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.23** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: Teslim Aldım penceresi ve ipucu metni, gizli envanter uyarısı, §4.2 yönetici paneli bağlantısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.24** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172s: S23 İzleme ekranı, `VIEW_MONITORING` yetkisi, S20 ve S16'ya izleme bağlantıları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -72,6 +72,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S20 | Kullanıcı Detay (Admin) | Admin | `/admin/users/:steamId` |
 | S21 | Audit Log | Admin | `/admin/audit-logs` |
 | S22 | Cüzdanlar | Admin | `/admin/wallets` |
+| S23 | İzleme | Admin | `/admin/monitoring` |
 
 > **Not:** S04 numarası atlanmıştır. ToS kabul adımı S02 içinde modal olarak yer alır (ayrı ekran gerektirmez).
 
@@ -183,7 +184,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | Cüzdan güvenliği | §12 | S07 (alıcı iade adresi), S08, S06 |
 | İtibar skoru | §13 | S08, S09, S07 |
 | Fraud / abuse | §14 | S07 (FLAGGED), S13, S14, S17 |
-| Admin paneli | §16 | S12–S17, S19–S21 |
+| Admin paneli | §16 | S12–S17, S19–S21, S23 |
 | Kullanıcı dashboard | §17 | S05 |
 | Bildirimler | §18 | S11, S10 (tercihler) |
 | Hesap yönetimi | §19 | S10 |
@@ -220,6 +221,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S19 | 8.6 | §16.1 |
 | S20 | — (GAP-6'dan türetildi) | §16 (implied) |
 | S21 | — | §16.2 (audit log görüntüleme) |
+| S23 | — (T172s'ten türetildi) | §16 (platform durumunun izlenmesi) |
 
 ---
 
@@ -287,6 +289,7 @@ S11 Bildirimler
 
 ```
 S12 Admin Dashboard
+ ├── İzleme ───────────────→ S23 İzleme
  ├── Flag sayısı kartı ────→ S13 Flag Kuyruğu
  ├── İşlem sayısı kartı ──→ S15 İşlem Listesi
  ├── Ayarlar ──────────────→ S17 Parametre Yönetimi
@@ -305,10 +308,17 @@ S15 İşlem Listesi
  └── İşlem satırı tıkla ──→ S16 İşlem Detay (Admin)
 
 S16 İşlem Detay (Admin)
- └── Kullanıcı adı tıkla ──→ S20 Kullanıcı Detay
+ ├── Kullanıcı adı tıkla ──→ S20 Kullanıcı Detay
+ └── İlgili ziyaretler ────→ S23 İzleme (bu işlem)
 
 S20 Kullanıcı Detay
- └── İşlem satırı tıkla ──→ S16 İşlem Detay (Admin)
+ ├── İşlem satırı tıkla ──→ S16 İşlem Detay (Admin)
+ └── Giriş / ziyaret ──────→ S23 İzleme (bu kullanıcı)
+
+S23 İzleme
+ ├── Dikkat satırı ────────→ S13, S15, S22 veya itiraz kuyruğu
+ ├── Kullanıcı adı ────────→ S20 Kullanıcı Detay
+ └── İşlem ────────────────→ S16 İşlem Detay (Admin)
 ```
 
 ---
@@ -1599,6 +1609,8 @@ S13'te hesap flag'i seçildiğinde S14 farklı bir layout gösterir:
 
 **İçerik:**
 
+Başlıkta, `VIEW_MONITORING` yetkisi varsa, "Bu işlemle ilgili ziyaretler" bağlantısı (→ S23, bu işlemle süzülmüş).
+
 S07'deki tüm bilgiler + admin'e özel ek bilgiler:
 
 1. **İşlem Bilgileri** (S07 ile aynı)
@@ -1800,7 +1812,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 #### Yetki Matrisi
 
-> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 12 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
+> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 13 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
 
 | Anahtar | Yetki | Açıklama |
 |---------|-------|----------|
@@ -1816,6 +1828,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | `VIEW_DISPUTES` | İtirazları görüntüle | Eskale edilmiş itiraz kuyruğuna ve itiraz detayına erişim — `/admin/disputes` (02 §10.4, 07 §9.30 AD27/AD28) |
 | `MANAGE_DISPUTES` | İtirazları çöz | Eskale edilmiş itirazı satıcı veya alıcı lehine karara bağlama ve eskale edilmiş mutabakat kontrolünü satıcı lehine kapatma (07 §9.30 AD29, §9.22b AD32). `VIEW_DISPUTES`'ten ayrıdır: kuyruğu okuyan admin karar veremez (least-privilege) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet | Yaptırımlı cüzdan adresleri listesinin yönetimi — ekleme/listeleme/deaktive (02 §21.1, 03 §11a.3, 07 §9.23–§9.25 AD22/AD23/AD24). `MANAGE_SETTINGS`'ten ayrıdır: sanctions admin'i sistem ayarlarına dokunmaz (least-privilege) |
+| `VIEW_MONITORING` | İzlemeyi görüntüle | S23'e, S20'deki giriş geçmişi ve ziyaretler bölümlerine, S16'daki ziyaret bağlantısına erişim. IP adresi ve cihaz bilgisi gösterir |
 
 > **Not (v3.0, P2P geçişi):** "Steam hesaplarını görüntüle" (`VIEW_STEAM_ACCOUNTS`) ve "Steam recovery yönet" (`MANAGE_STEAM_RECOVERY`) satırları kaldırılmıştır (T132) — koruyacakları S18 ekranı ve recovery kuyruğu yoktur (02 §15, §8.7).
 
@@ -1868,6 +1881,11 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 7. **Alıcı-Satıcı İlişkileri**
    - En sık işlem yaptığı karşı taraflar (wash trading tespiti için)
    - Her çift: karşı taraf adı, işlem sayısı, son işlem tarihi
+
+8. **Giriş geçmişi ve ziyaretler** *(T172s, yalnız `VIEW_MONITORING`)*
+   - Son 20 giriş denemesi (zaman, sonuç, ülke, cihaz, IP) ve son 10 ziyaret (→ S23 ziyaret ayrıntısı); "Tümünü gör" → S23, bu kullanıcıyla süzülmüş
+   - "Bu kullanıcının yaptığı her şey" → S23 Canlı akış
+   - Yetki yoksa bölümler hiç görünmez, isteği de gitmez
 
 ---
 
@@ -1932,6 +1950,43 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 ---
 
+### 8.12 S23 — İzleme *(T172s)*
+
+**Amaç:** Teknik olmayan platform sahibinin üç soruya tek yerden cevap alması: "Şu an bir sorun var mı?", "İşler nasıl gidiyor?", "Tam olarak ne oldu?". Ekran salt okurdur; hiçbir kaydı değiştirmez.
+
+**Erişim:** Admin (`VIEW_MONITORING`). Yetkisi olmayan admin menüde bu satırı görmez; adresi elle açarsa "bu bölümü görme yetkiniz yok" cümlesini görür (boş hata yok).
+
+**Adres:** `/admin/monitoring?tab=…&period=…` — sekme, dönem, süzgeçler ve açık ziyaret adreste durur; bağlantı paylaşılabilir, tarayıcının geri düğmesi çalışır.
+
+**Ortak kurallar:**
+- **Dönem:** Son 24 saat (varsayılan) / 7 / 30 / 90 gün / özel aralık (en çok 365 gün). 24 saat kayandır; gün seçenekleri yerel gece yarısından başlar, bugün dahildir. Sistem sekmesinde dönem yoktur, hep şimdiyi gösterir.
+- **Yenileme:** 30 sn'de bir kendiliğinden (düğmeyle kapatılır), "Son güncelleme" saati ve "Şimdi yenile". Yenileme sayfayı oynatmaz, süzgeci ve açık açıklamayı kapatmaz. Yenileme başarısızsa eldeki veri kalır, üstünde uyarı çıkar. Canlı akışta eski olaylar yüklenmişse yenileme durur (liste kaymaz) ve bunu yazar.
+- **"?" açıklaması:** her sayı, grafik ve bölümün yanında; üç soruya cevap verir: ne anlama gelir, nasıl hesaplanır, ne yapmalıyım. Klavye ve dokunmayla açılır; Esc ya da dışarı tıklamayla kapanır.
+- **Dil:** ekranda kod adı, boş değer işareti ya da ham hata metni görünmez; tanınmayan değer okunur bir cümleye düşer. Tek istisna: tanınmayan hata kodu, genel cümlenin yanında "destek kodu" olarak yazılır.
+- **Karşılaştırma:** önceki eşit uzunluktaki dönemle; yön (arttı/azaldı) ve anlam (iyi/kötü) ayrı yazılır. Önceki değer 0 ise yüzde yazılmaz ("önceki dönemde yoktu"). Kayıt başlangıcından (2026-12-27) önceye denk gelen ziyaret ve reddedilen giriş sayıları 0 değil "veri yok" gösterir.
+- **Grafikler:** satır içi SVG; eksenli, birimli; değer fareyle, dokunmayla ve ok tuşlarıyla okunur; "Tablo olarak göster" aynı sayıları verir. Çizgiler renk yanında çizgi biçimiyle de ayrılır.
+- **CSV:** seçili dönemin tamamını indirir (ekrandaki süzgeçler uygulanmaz, düğmenin yanında yazar); 10.000 satırda kesilirse uyarır.
+
+**Sekmeler:**
+
+| Sekme | İçerik |
+|-------|--------|
+| Genel bakış | "Şu an ilgilenmeniz gerekenler" (önem, sayı, en eskisi, örnekler, ne yapılacağı, ilgili sayfaya bağlantı; boşsa "Her şey yolunda"); 18 gösterge dört grupta (ziyaret ve üyelik, işlemler, para, sorunlar); zaman grafikleri; işlem hunisi (her aşamada kalan, duran, bekleyen); aşama süreleri (tipik ve 10 işlemin 9'u; 5'ten az örnekte "güvenilir değil"); durum dağılımı; bitmeme nedenleri; ağlar |
+| Canlı akış | Olan her şey en yeni üstte, tam cümlelerle; olay türü, kullanıcı ve işlem süzgeci; "Daha fazla yükle" |
+| Girişler | Başarılı ve reddedilen giriş denemeleri: zaman, kişi, sonuç ve nedeni, ülke, cihaz, IP; özet sayılar, red nedenleri, ülkeler, en çok reddedilen adresler |
+| Ziyaretler | Ziyaret listesi (kim, kaçıncı ziyareti, süre ve ekranda kalan süre, sayfa/düğme/hata sayısı, "şu an sitede" / "sekme arka planda" / nasıl bitti); kullanıcı, işlem, kimlik ve "hata görenler" süzgeci; en çok görülen ve terk edilen sayfalar, en çok kullanılan düğmeler, en sık hatalar, kaynak, cihaz, ülke, dil |
+| Sistem | Bağlı servisler, gönderilecek ödemeler, son 24 saatin bildirimleri, para kontrolü, veritabanı doluluğu ve son yedek, arka plan işleri |
+
+**Ziyaret ayrıntısı (`?tab=visits&visit=<id>`):** ziyaretin künyesi ve adım adım zaman çizgisi — açılan sayfalar (kalınan süreyle), basılan düğmeler, görülen hatalar, başka sekmeye geçip dönmeler ve aynı andaki sistem olayları tek listede. Bitiş dört türlüdür: siteyi kapattı · çıkış yaptı · sekmeyi açık bırakıp ayrıldı · bağlantısı kesildi ya da tarayıcı kapandı (sonuncusu kesin değildir, "?" bunu söyler). Silinmiş ziyaret: "Bu ziyaret bulunamadı" (180 gün saklanır).
+
+**Ziyaret kaydı (sitenin her sayfasında, `/admin` ve `/dev` hariç):** sayfa şablonu, işlem kimliği, eylem anahtarı (`data-track`), hata kodu ve ziyaretin başı/sonu yazılır. Yazılan metin, cüzdan adresi, takas bağlantısı, e-posta, davet kodu ve adres sorgusu hiçbir olayda yer almaz. Kayıt kullanıcıya görünmez: hatası sessizdir, oturuma dokunmaz.
+
+**State'ler:** yükleniyor (iskelet) · veri yok (cümle) · yüklenemedi ("Tekrar dene") · yetki yok (tekrar deneme düğmesi olmadan).
+
+**Responsive:** sekmeler satıra sığmazsa alta geçer; tablolar kart görünümüne geçer (§9.4); açıklama kutusu 360 px'te pencerenin içinde kalır.
+
+---
+
 ## 9. Responsive Tasarım Notları
 
 ### 9.1 Breakpoint'ler
@@ -1949,7 +2004,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | S05 Dashboard | İşlem listesi + sağ panel (istatistikler) | Tek kolon, istatistikler üstte | Tek kolon, kompakt kart |
 | S06 İşlem Oluşturma | Merkezi form (max 600px) | Aynı | Tam genişlik |
 | S07 İşlem Detay | Item sol, bilgiler sağ | Tek kolon | Tek kolon, kompakt |
-| S12-S22 Admin | Sol menü + içerik | Hamburger menü + içerik | Hamburger menü + tam genişlik |
+| S12-S23 Admin | Sol menü + içerik | Hamburger menü + içerik | Hamburger menü + tam genişlik |
 | Tablolar (S13, S15) | Tam tablo | Yatay scroll | Kart görünümüne geçiş |
 
 ### 9.3 C05 Transaction Timeline
@@ -2034,6 +2089,7 @@ Bu bölüm görsel dili tanımlar; sonraki her ön yüz işi buna uyar. Kaynak k
 | Vurgu `accent` (düğme zemini) | `#2DD4BF`, üstünde `#042F2E` | `#0F766E`, üstünde `#FFFFFF` |
 | Vurgu rengi (marka, odak, ikon) | `#2DD4BF` | `#0D9488` |
 
+- Grafik renkleri (T172s, S23): `chart-1` / `chart-2` / `chart-3` koyuda `#14A899` / `#E8690F` / `#8B5CF6`, açıkta `#0D9488` / `#D9560B` / `#7C3AED`. Sıra sabittir; renk seriye aittir. Renk körlüğü ayrımı ve zemin kontrastı ölçüldü; çizgi biçimi ikinci ayraçtır.
 - Tema `<html data-theme>` özniteliğindedir. Tercih `sk_theme` çerezinde (1 yıl) saklanır; kök düzen çerezi sunucuda okur ve ilk HTML'e yazar. İlk boyamada doğru tema gelir; satır içi betik yoktur, CSP'ye dokunmaz. Seçim başlıktaki düğmeden ve Ayarlar'dan yapılır.
 - Açık temada vurgu `#0D9488`'dir; ama bu rengin üstünde beyaz metin 3,74:1 kalır (AA değil). Bu yüzden düğme zemini ve metin bağlantısı bir ton koyu `#0F766E` (5,47:1).
 - Eski bileşenler yeniden yazılmadan iki temada okunur kalsın diye Tailwind ölçekleri temaya bağlanır: koyu temada `gray-*` ters çevrilir (`gray-900` açık metin), `white` yüzey rengine döner, `blue-*` vurguya, `red/amber/green/…-50..300` saydam zemine, `-600..900` açık metne gider. Yeni kod bu ölçekleri değil, anlamsal belirteçleri (`bg-surface`, `text-fg-muted`, `bg-accent` …) kullanır.
