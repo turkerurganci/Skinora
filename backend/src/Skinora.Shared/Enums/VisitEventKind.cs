@@ -22,7 +22,7 @@ public enum VisitEventKind
     /// <summary>The site came back to the foreground.</summary>
     VISIBLE,
 
-    /// <summary>The visit ended in the browser (<c>Detail</c> = CLOSED, LOGGED_OUT or IDLE).</summary>
+    /// <summary>The visit ended in the browser (<c>Detail</c> = CLOSED, STEAM, LOGGED_OUT, IDLE or ADMIN).</summary>
     LEFT,
 
     /// <summary>The visitor came back (to a visit that had ended, or to a tab left open).</summary>

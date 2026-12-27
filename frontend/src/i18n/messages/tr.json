@@ -3367,6 +3367,7 @@
       "LOGGED_OUT": "çıkış yaptı",
       "IDLE": "sekmeyi açık bırakıp ayrıldı",
       "LOST": "bağlantısı kesildi ya da tarayıcı kapandı",
+      "ADMIN": "yönetim paneline geçti",
       "other": "ziyaret bitti"
     },
     "timeline": {
@@ -3903,7 +3904,7 @@
       },
       "sessionList": {
         "what": "Her satır bir ziyaret: kim, kaçıncı gelişi, ne kadar kaldı, nasıl ayrıldı.",
-        "how": "Dört bitiş vardır: siteyi kapattı · çıkış yaptı · sekmeyi açık bırakıp ayrıldı (30 dakika hareketsiz) · bağlantısı kesildi. Sonuncusu kesin değildir: tarayıcıdan 2 dakika haber alınamayınca böyle yazılır.",
+        "how": "Beş bitiş vardır: siteyi kapattı · çıkış yaptı · yönetim paneline geçti (oradaki gezinti kaydedilmez) · sekmeyi açık bırakıp ayrıldı (30 dakika hareketsiz) · bağlantısı kesildi. Sonuncusu kesin değildir: tarayıcıdan 2 dakika haber alınamayınca böyle yazılır.",
         "action": "Satıra basınca o ziyarette adım adım ne yapıldığını görürsünüz."
       },
       "timeline": {

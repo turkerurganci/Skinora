@@ -121,7 +121,7 @@ public static class VisitLifecycle
         (at - visit.StartedAt).Ticks / TimeSpan.TicksPerSecond;
 
     /// <summary>
-    /// The browser may name <c>LOGGED_OUT</c> and <c>IDLE</c>; anything else is a
+    /// The browser may name <c>LOGGED_OUT</c>, <c>IDLE</c> and <c>ADMIN</c>; anything else is a
     /// plain close. <c>LOST</c> is never accepted from it — a browser that can
     /// say so is not lost.
     /// </summary>
@@ -129,6 +129,7 @@ public static class VisitLifecycle
     {
         nameof(VisitEndReason.LOGGED_OUT) => VisitEndReason.LOGGED_OUT,
         nameof(VisitEndReason.IDLE) => VisitEndReason.IDLE,
+        nameof(VisitEndReason.ADMIN) => VisitEndReason.ADMIN,
         _ => VisitEndReason.CLOSED,
     };
 }

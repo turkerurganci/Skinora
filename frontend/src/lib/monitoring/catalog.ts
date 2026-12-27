@@ -134,7 +134,7 @@ export const VISIT_EVENT_KINDS = [
 ] as const;
 export type VisitEventKind = (typeof VISIT_EVENT_KINDS)[number];
 
-export const VISIT_END_REASONS = ["CLOSED", "LOGGED_OUT", "IDLE", "LOST"] as const;
+export const VISIT_END_REASONS = ["CLOSED", "LOGGED_OUT", "IDLE", "LOST", "ADMIN"] as const;
 export type VisitEndReason = (typeof VISIT_END_REASONS)[number];
 
 /**

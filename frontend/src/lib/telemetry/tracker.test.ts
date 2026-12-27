@@ -501,6 +501,74 @@ describe("what never leaves the browser", () => {
   });
 });
 
+describe("going on to the admin panel", () => {
+  const ADMIN = "/tr/admin/monitoring";
+
+  it("ends the visit on the page being left, and nothing in the panel is sent", () => {
+    openPage(TX_PAGE);
+    pass(10 * SECOND);
+    trackPage(ADMIN, "tr");
+    pass(6 * SECOND);
+    const before = events().length;
+    expect(events().at(-1)).toMatchObject({
+      kind: "LEFT",
+      detail: "ADMIN",
+      routeKey: "/transactions/[id]",
+      transactionId: TX,
+    });
+
+    trackPage("/tr/admin/users", "tr");
+    trackPage("/en/admin/users", "en");
+    touch();
+    setVisibility("hidden");
+    setVisibility("visible");
+    pass(5 * MINUTE);
+    closePage();
+    expect(events()).toHaveLength(before);
+    expect(JSON.stringify(sent())).not.toContain("admin/");
+  });
+
+  it("coming back goes on with the same visit", () => {
+    openPage();
+    trackPage(ADMIN, "tr");
+    pass(5 * MINUTE);
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(visitIds()).toHaveLength(1);
+    expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW", "LEFT", "PAGE_VIEW"]);
+  });
+
+  it("does not end while another tab shows the site", () => {
+    openPage();
+    const second = otherTab();
+    second.ensure(null);
+    trackPage(ADMIN, "tr");
+    pass(6 * SECOND);
+    expect(kinds("LEFT")).toHaveLength(0);
+  });
+
+  it("a tab in the panel does not count as showing the site", () => {
+    openPage();
+    const second = otherTab();
+    second.ensure(null);
+    second.setHidden(false);
+    trackPage(ADMIN, "tr");
+    expect(second.isAnotherTabVisible()).toBe(false);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(second.isAnotherTabVisible()).toBe(false);
+    trackPage("/tr/dashboard", "tr");
+    expect(second.isAnotherTabVisible()).toBe(true);
+  });
+
+  it("opening the panel directly records nothing", () => {
+    openPage(ADMIN);
+    pass(MINUTE);
+    closePage();
+    expect(events()).toHaveLength(0);
+  });
+});
+
 describe("it never gets in the way", () => {
   it("a 401 neither refreshes the session nor signs out", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 401 }));
@@ -532,6 +600,30 @@ describe("it never gets in the way", () => {
     pass(6 * SECOND);
     const auth = requests().map(([, i]) => (i.headers as Record<string, string>).Authorization);
     expect(auth).toEqual([undefined, `Bearer ${token("user-1")}`]);
+  });
+
+  const tokenAt = (sub: string, exp: number) => `h.${btoa(JSON.stringify({ sub, exp }))}.s`;
+  const authorizations = () =>
+    requests().map(([, i]) => (i.headers as Record<string, string>).Authorization);
+
+  it("pages queued with an expired token are sent with the renewed one", () => {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, tokenAt("user-1", 1));
+    openPage("/tr");
+    trackPage("/tr/dashboard", "tr");
+    pass(SECOND);
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, tokenAt("user-1", 2));
+    trackPage("/tr/admin/monitoring", "tr");
+    pass(6 * SECOND);
+    expect(authorizations()).toEqual([`Bearer ${tokenAt("user-1", 2)}`]);
+    expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW", "PAGE_VIEW", "LEFT"]);
+  });
+
+  it("another account's token never signs what was queued before it", () => {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token("user-1"));
+    openPage();
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token("user-2"));
+    pass(6 * SECOND);
+    expect(authorizations()).toEqual([`Bearer ${token("user-1")}`]);
   });
 
   it("works from memory when the browser refuses storage", () => {

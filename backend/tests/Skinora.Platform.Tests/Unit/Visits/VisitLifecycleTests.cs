@@ -49,6 +49,7 @@ public class VisitLifecycleTests
     [InlineData("STEAM", VisitEndReason.CLOSED)]
     [InlineData("LOGGED_OUT", VisitEndReason.LOGGED_OUT)]
     [InlineData("IDLE", VisitEndReason.IDLE)]
+    [InlineData("ADMIN", VisitEndReason.ADMIN)]
     [InlineData("LOST", VisitEndReason.CLOSED)] // only the server can say "lost"
     public void Left_EndsWithTheReportedReason(string? detail, VisitEndReason expected)
     {

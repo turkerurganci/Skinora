@@ -157,6 +157,8 @@
 
 ## 06_DATA_MODEL.md
 
+2026-12-27 (**T172s düzeltmesi — v6.48:** §2.31 `VisitEndReason.ADMIN` (yönetim paneline geçiş; kolon metin, migration yok) ve §2.30 `LEFT` ayrıntı listesi.)
+
 2026-12-27 (**T172s — v6.47, izleme kayıtları:** §2.28–§2.31 enum'lar; §3.27 `LoginRejection`, §3.28 `Visit`, §3.29 `VisitEvent` ve §1.1/§1.3/§4/§5/§7.1 satırları; §3.2 `UserLoginLog.CountryCode`; §3.17 `retention.visit_days` (seed 87) ve `monitoring.visit_event_daily_cap` (seed 88); §5.2 zaman indeksleri; §6.1 saklama süreleri; §6.2 hesap silmede temizlik; §8.11 ziyaret ölçümünün üç Redis anahtarı.)
 
 2026-12-14 (**T172m — uzun ayar anahtarı ve zaman damgası (v6.46):** §3.20 `AuditLog.EntityId` string(50) → string(100) (`SystemSetting.Key` uzunluğu; migration `T172m_AuditLogEntityIdLength`; backlog `SettingAuditEntityIdTooShort`). §1.2 sonu not: `SaveChanges` `IAuditableEntity` olmayan varlıkların `CreatedAt`/`UpdatedAt`'ini de damgalar; eski satırlar geriye doldurulmaz (backlog `CreatedAtNotStampedOnNonAuditable`).)

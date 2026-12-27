@@ -46,7 +46,7 @@ public class EnumTests
         Assert.Equal(
             ["PAGE_VIEW", "ACTION", "ERROR", "HIDDEN", "VISIBLE", "LEFT", "RETURNED"],
             Enum.GetNames<VisitEventKind>());
-        Assert.Equal(["CLOSED", "LOGGED_OUT", "IDLE", "LOST"], Enum.GetNames<VisitEndReason>());
+        Assert.Equal(["CLOSED", "LOGGED_OUT", "IDLE", "LOST", "ADMIN"], Enum.GetNames<VisitEndReason>());
     }
 
     // ── TransactionStatus (12) ──────────────────────────────────────

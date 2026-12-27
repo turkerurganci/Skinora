@@ -71,6 +71,12 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 - Açılıştan sonra: 15 servis sağlıklı, `/api/health` 200, izleme ucu girişsiz 401, sunucu günlüğünde hata 0.
 - Kayıt denemesi: sunucudan bir istek ve gerçek tarayıcıyla bir ziyaret (ana sayfa → tema düğmesi → giriş sayfası); ikisi de adım adım yazıldı, ülke `TR`. Bu iki anonim ziyaret kayıtta duruyor.
 
+## Yayın sonrası düzeltme (2026-12-27, sahip isteği)
+
+- Uzun aradan sonra gelen girişli kişi anonim görünüyordu: ilk sayfalar süresi geçmiş anahtarla kuyruğa giriyor, 5 sn sonra aynı anahtarla gidiyordu. Gönderirken aynı hesabın yenilenmiş anahtarı kullanılır; başka hesabın anahtarı asla.
+- Siteden yönetim paneline geçen ziyaret "bağlantısı kesildi" diye bitiyordu. Yeni bitiş nedeni `ADMIN` ("yönetim paneline geçti"); paneldeki gezinti yine kaydedilmez, siteye dönünce ziyaret sürer.
+- Kurulumdan önce yazılmış anonim ziyaretler geriye dönük bağlanmaz.
+
 ## Gerçek Uç
 - Gerçek uç: yok — dış istek atan kod değişmedi.
 
