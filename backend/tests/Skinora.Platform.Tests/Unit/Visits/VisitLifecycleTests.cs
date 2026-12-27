@@ -12,7 +12,10 @@ public class VisitLifecycleTests
 
     private static Visit NewVisit() => new()
     {
-        Id = Guid.NewGuid(), ClientVisitId = Guid.NewGuid(), StartedAt = Start, LastSeenAt = Start,
+        Id = Guid.NewGuid(),
+        ClientVisitId = Guid.NewGuid(),
+        StartedAt = Start,
+        LastSeenAt = Start,
     };
 
     private static DateTime At(double minutes) => Start.AddMinutes(minutes);

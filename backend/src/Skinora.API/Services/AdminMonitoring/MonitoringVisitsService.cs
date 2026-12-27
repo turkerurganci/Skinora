@@ -168,7 +168,10 @@ public sealed class MonitoringVisitsService : IMonitoringVisitsService
             {
                 return new PagedResult<VisitSessionDto>
                 {
-                    Items = [], TotalCount = 0, Page = q.Page, PageSize = q.PageSize,
+                    Items = [],
+                    TotalCount = 0,
+                    Page = q.Page,
+                    PageSize = q.PageSize,
                 };
             }
             visits = visits.Where(v => v.UserId == userId);
@@ -191,7 +194,10 @@ public sealed class MonitoringVisitsService : IMonitoringVisitsService
             .ToListAsync(ct);
         return new PagedResult<VisitSessionDto>
         {
-            Items = await ToDtosAsync(rows, ct), TotalCount = total, Page = q.Page, PageSize = q.PageSize,
+            Items = await ToDtosAsync(rows, ct),
+            TotalCount = total,
+            Page = q.Page,
+            PageSize = q.PageSize,
         };
     }
 

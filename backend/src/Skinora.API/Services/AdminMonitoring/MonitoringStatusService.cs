@@ -112,7 +112,9 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
             await AddQueryAsync(items, "PAYOUT_AWAITING_APPROVAL", AttentionSeverity.WARNING,
                 AwaitingApproval().Select(b => new Finding
                 {
-                    At = b.CreatedAt, TransactionId = b.TransactionId, Label = b.Transaction.ItemName,
+                    At = b.CreatedAt,
+                    TransactionId = b.TransactionId,
+                    Label = b.Transaction.ItemName,
                 }), ct);
         }
 
@@ -130,14 +132,18 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
                         && r.CreatedAt > b.CreatedAt))
                 .Select(b => new Finding
                 {
-                    At = b.CreatedAt, TransactionId = b.TransactionId, Label = b.Transaction.ItemName,
+                    At = b.CreatedAt,
+                    TransactionId = b.TransactionId,
+                    Label = b.Transaction.ItemName,
                 }), ct);
 
         var transactions = _db.Set<Transaction>().AsNoTracking();
         await AddQueryAsync(items, "SETTLEMENT_AWAITING_ADMIN", AttentionSeverity.WARNING,
             transactions.Where(SettlementClearanceRule.AwaitsAdminExpression).Select(t => new Finding
             {
-                At = t.SettlementEscalatedAt, TransactionId = t.Id, Label = t.ItemName,
+                At = t.SettlementEscalatedAt,
+                TransactionId = t.Id,
+                Label = t.ItemName,
             }), ct);
 
         await AddQueryAsync(items, "DISPUTE_ESCALATED", AttentionSeverity.WARNING,
@@ -171,7 +177,9 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
         await AddQueryAsync(items, "TRANSACTION_ON_HOLD", AttentionSeverity.WARNING,
             transactions.Where(t => t.IsOnHold).Select(t => new Finding
             {
-                At = t.EmergencyHoldAt, TransactionId = t.Id, Label = t.ItemName,
+                At = t.EmergencyHoldAt,
+                TransactionId = t.Id,
+                Label = t.ItemName,
             }), ct);
 
         var notificationsSince = now - NotificationWindow;

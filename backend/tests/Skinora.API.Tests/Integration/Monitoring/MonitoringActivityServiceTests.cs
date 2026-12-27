@@ -210,8 +210,12 @@ public class MonitoringActivityServiceTests : MonitoringTestBase
 
         var notification = new Notification
         {
-            Id = Guid.NewGuid(), UserId = seller.Id, TransactionId = transaction.Id,
-            Type = NotificationType.TRANSACTION_COMPLETED, Title = "t", Body = "b",
+            Id = Guid.NewGuid(),
+            UserId = seller.Id,
+            TransactionId = transaction.Id,
+            Type = NotificationType.TRANSACTION_COMPLETED,
+            Title = "t",
+            Body = "b",
         };
         var visit = NewVisit(Ago(10));
         visit.ReferrerHost = "google.com";
@@ -220,33 +224,55 @@ public class MonitoringActivityServiceTests : MonitoringTestBase
             Rejection(Ago(2), LoginRejectionReason.SANCTIONS_MATCH, steamId: "76561198999999999"),
             new Dispute
             {
-                Id = Guid.NewGuid(), TransactionId = transaction.Id, OpenedByUserId = buyer.Id, AdminId = admin.Id,
-                Type = DisputeType.PAYMENT, Status = DisputeStatus.RESOLVED_FOR_SELLER, ResolvedAt = Ago(6),
+                Id = Guid.NewGuid(),
+                TransactionId = transaction.Id,
+                OpenedByUserId = buyer.Id,
+                AdminId = admin.Id,
+                Type = DisputeType.PAYMENT,
+                Status = DisputeStatus.RESOLVED_FOR_SELLER,
+                ResolvedAt = Ago(6),
             },
             new FraudFlag
             {
-                Id = Guid.NewGuid(), UserId = seller.Id, Scope = FraudFlagScope.ACCOUNT_LEVEL,
-                Type = FraudFlagType.HIGH_VOLUME, Details = "{}", Status = ReviewStatus.APPROVED,
-                ReviewedAt = Ago(7), ReviewedByAdminId = admin.Id,
+                Id = Guid.NewGuid(),
+                UserId = seller.Id,
+                Scope = FraudFlagScope.ACCOUNT_LEVEL,
+                Type = FraudFlagType.HIGH_VOLUME,
+                Details = "{}",
+                Status = ReviewStatus.APPROVED,
+                ReviewedAt = Ago(7),
+                ReviewedByAdminId = admin.Id,
             },
             new AuditLog
             {
-                ActorId = admin.Id, ActorType = ActorType.ADMIN, Action = AuditAction.EMERGENCY_HOLD_APPLIED,
-                EntityType = nameof(Transaction), EntityId = transaction.Id.ToString(),
-                OldValue = "old-secret", NewValue = "new-secret", CreatedAt = Ago(8),
+                ActorId = admin.Id,
+                ActorType = ActorType.ADMIN,
+                Action = AuditAction.EMERGENCY_HOLD_APPLIED,
+                EntityType = nameof(Transaction),
+                EntityId = transaction.Id.ToString(),
+                OldValue = "old-secret",
+                NewValue = "new-secret",
+                CreatedAt = Ago(8),
             },
             // The system's own audit rows are not an administrator's action.
             new AuditLog
             {
-                ActorId = admin.Id, ActorType = ActorType.SYSTEM, Action = AuditAction.WALLET_DEPOSIT,
-                EntityType = "X", EntityId = "1", CreatedAt = Ago(8),
+                ActorId = admin.Id,
+                ActorType = ActorType.SYSTEM,
+                Action = AuditAction.WALLET_DEPOSIT,
+                EntityType = "X",
+                EntityId = "1",
+                CreatedAt = Ago(8),
             },
             notification,
             visit);
         await AddAsync(new NotificationDelivery
         {
-            Id = Guid.NewGuid(), NotificationId = notification.Id, Channel = NotificationChannel.EMAIL,
-            TargetExternalId = "seller@example.com", Status = DeliveryStatus.FAILED,
+            Id = Guid.NewGuid(),
+            NotificationId = notification.Id,
+            Channel = NotificationChannel.EMAIL,
+            TargetExternalId = "seller@example.com",
+            Status = DeliveryStatus.FAILED,
             LastError = "Invalid to: seller@example.com",
         });
 

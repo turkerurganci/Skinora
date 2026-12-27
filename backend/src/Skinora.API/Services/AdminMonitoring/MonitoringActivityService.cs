@@ -209,46 +209,46 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
         switch (type)
         {
             case ActivityType.LOGIN:
-            {
-                var rows = _db.Set<UserLoginLog>().AsNoTracking().IgnoreQueryFilters();
-                if (user is not null) rows = rows.Where(l => l.UserId == user);
-                return rows.Select(l => new NumericKey { At = l.CreatedAt, Id = l.Id });
-            }
+                {
+                    var rows = _db.Set<UserLoginLog>().AsNoTracking().IgnoreQueryFilters();
+                    if (user is not null) rows = rows.Where(l => l.UserId == user);
+                    return rows.Select(l => new NumericKey { At = l.CreatedAt, Id = l.Id });
+                }
             case ActivityType.LOGIN_REJECTED:
-            {
-                var rows = _db.Set<LoginRejection>().AsNoTracking();
-                if (f.SteamId is not null)
                 {
-                    var steamId = f.SteamId;
-                    rows = user is null
-                        ? rows.Where(r => r.SteamId == steamId)
-                        : rows.Where(r => r.SteamId == steamId || r.UserId == user);
+                    var rows = _db.Set<LoginRejection>().AsNoTracking();
+                    if (f.SteamId is not null)
+                    {
+                        var steamId = f.SteamId;
+                        rows = user is null
+                            ? rows.Where(r => r.SteamId == steamId)
+                            : rows.Where(r => r.SteamId == steamId || r.UserId == user);
+                    }
+                    return rows.Select(r => new NumericKey { At = r.CreatedAt, Id = r.Id });
                 }
-                return rows.Select(r => new NumericKey { At = r.CreatedAt, Id = r.Id });
-            }
             case ActivityType.TRANSACTION_STATUS:
-            {
-                var rows = _db.Set<TransactionHistory>().AsNoTracking().IgnoreQueryFilters();
-                if (f.TransactionId is { } transactionId) rows = rows.Where(h => h.TransactionId == transactionId);
-                if (user is not null)
                 {
-                    rows = f.OwnOnly
-                        ? rows.Where(h => h.ActorType == ActorType.USER && h.ActorId == user)
-                        : rows.Where(h => h.Transaction.SellerId == user || h.Transaction.BuyerId == user);
+                    var rows = _db.Set<TransactionHistory>().AsNoTracking().IgnoreQueryFilters();
+                    if (f.TransactionId is { } transactionId) rows = rows.Where(h => h.TransactionId == transactionId);
+                    if (user is not null)
+                    {
+                        rows = f.OwnOnly
+                            ? rows.Where(h => h.ActorType == ActorType.USER && h.ActorId == user)
+                            : rows.Where(h => h.Transaction.SellerId == user || h.Transaction.BuyerId == user);
+                    }
+                    return rows.Select(h => new NumericKey { At = h.CreatedAt, Id = h.Id });
                 }
-                return rows.Select(h => new NumericKey { At = h.CreatedAt, Id = h.Id });
-            }
             case ActivityType.ADMIN_ACTION:
-            {
-                var rows = _db.Set<AuditLog>().AsNoTracking().Where(a => a.ActorType == ActorType.ADMIN);
-                if (f.TransactionId is { } transactionId)
                 {
-                    var entityId = transactionId.ToString();
-                    rows = rows.Where(a => a.EntityType == nameof(Transaction) && a.EntityId == entityId);
+                    var rows = _db.Set<AuditLog>().AsNoTracking().Where(a => a.ActorType == ActorType.ADMIN);
+                    if (f.TransactionId is { } transactionId)
+                    {
+                        var entityId = transactionId.ToString();
+                        rows = rows.Where(a => a.EntityType == nameof(Transaction) && a.EntityId == entityId);
+                    }
+                    if (user is not null) rows = rows.Where(a => a.UserId == user || a.ActorId == user);
+                    return rows.Select(a => new NumericKey { At = a.CreatedAt, Id = a.Id });
                 }
-                if (user is not null) rows = rows.Where(a => a.UserId == user || a.ActorId == user);
-                return rows.Select(a => new NumericKey { At = a.CreatedAt, Id = a.Id });
-            }
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
         }
@@ -260,20 +260,20 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
         switch (type)
         {
             case ActivityType.USER_REGISTERED:
-            {
-                var rows = _db.Set<User>().AsNoTracking().IgnoreQueryFilters()
-                    .Where(u => u.Id != SeedConstants.SystemUserId);
-                if (user is not null) rows = rows.Where(u => u.Id == user);
-                return rows.Select(u => new GuidKey { At = u.CreatedAt, Id = u.Id });
-            }
+                {
+                    var rows = _db.Set<User>().AsNoTracking().IgnoreQueryFilters()
+                        .Where(u => u.Id != SeedConstants.SystemUserId);
+                    if (user is not null) rows = rows.Where(u => u.Id == user);
+                    return rows.Select(u => new GuidKey { At = u.CreatedAt, Id = u.Id });
+                }
             case ActivityType.PAYMENT_MOVEMENT:
-            {
-                var rows = _db.Set<BlockchainTransaction>().AsNoTracking().IgnoreQueryFilters();
-                if (f.TransactionId is { } transactionId) rows = rows.Where(b => b.TransactionId == transactionId);
-                if (user is not null)
-                    rows = rows.Where(b => b.Transaction.SellerId == user || b.Transaction.BuyerId == user);
-                return rows.Select(b => new GuidKey { At = b.CreatedAt, Id = b.Id });
-            }
+                {
+                    var rows = _db.Set<BlockchainTransaction>().AsNoTracking().IgnoreQueryFilters();
+                    if (f.TransactionId is { } transactionId) rows = rows.Where(b => b.TransactionId == transactionId);
+                    if (user is not null)
+                        rows = rows.Where(b => b.Transaction.SellerId == user || b.Transaction.BuyerId == user);
+                    return rows.Select(b => new GuidKey { At = b.CreatedAt, Id = b.Id });
+                }
             case ActivityType.DISPUTE_OPENED:
                 return Disputes(f).Select(d => new GuidKey { At = d.CreatedAt, Id = d.Id });
             case ActivityType.DISPUTE_RESOLVED:
@@ -285,26 +285,26 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
                 return Flags(f).Where(x => x.ReviewedAt != null)
                     .Select(x => new GuidKey { At = x.ReviewedAt!.Value, Id = x.Id });
             case ActivityType.NOTIFICATION_FAILED:
-            {
-                // FAILED is final, so the last update is the moment it was given up.
-                var rows = _db.Set<NotificationDelivery>().AsNoTracking()
-                    .Where(d => d.Status == DeliveryStatus.FAILED);
-                if (user is not null || f.TransactionId is not null)
                 {
-                    var notifications = _db.Set<Notification>().AsNoTracking().IgnoreQueryFilters();
-                    if (user is not null) notifications = notifications.Where(n => n.UserId == user);
-                    if (f.TransactionId is { } transactionId)
-                        notifications = notifications.Where(n => n.TransactionId == transactionId);
-                    rows = rows.Where(d => notifications.Any(n => n.Id == d.NotificationId));
+                    // FAILED is final, so the last update is the moment it was given up.
+                    var rows = _db.Set<NotificationDelivery>().AsNoTracking()
+                        .Where(d => d.Status == DeliveryStatus.FAILED);
+                    if (user is not null || f.TransactionId is not null)
+                    {
+                        var notifications = _db.Set<Notification>().AsNoTracking().IgnoreQueryFilters();
+                        if (user is not null) notifications = notifications.Where(n => n.UserId == user);
+                        if (f.TransactionId is { } transactionId)
+                            notifications = notifications.Where(n => n.TransactionId == transactionId);
+                        rows = rows.Where(d => notifications.Any(n => n.Id == d.NotificationId));
+                    }
+                    return rows.Select(d => new GuidKey { At = d.UpdatedAt, Id = d.Id });
                 }
-                return rows.Select(d => new GuidKey { At = d.UpdatedAt, Id = d.Id });
-            }
             case ActivityType.VISIT_STARTED:
-            {
-                var rows = _db.Set<Visit>().AsNoTracking();
-                if (user is not null) rows = rows.Where(v => v.UserId == user);
-                return rows.Select(v => new GuidKey { At = v.StartedAt, Id = v.Id });
-            }
+                {
+                    var rows = _db.Set<Visit>().AsNoTracking();
+                    if (user is not null) rows = rows.Where(v => v.UserId == user);
+                    return rows.Select(v => new GuidKey { At = v.StartedAt, Id = v.Id });
+                }
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
         }
@@ -417,7 +417,13 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
                         .Where(h => numbers.Contains(h.Id))
                         .Select(h => new
                         {
-                            h.Id, h.TransactionId, h.PreviousStatus, h.NewStatus, h.Trigger, h.ActorType, h.ActorId,
+                            h.Id,
+                            h.TransactionId,
+                            h.PreviousStatus,
+                            h.NewStatus,
+                            h.Trigger,
+                            h.ActorType,
+                            h.ActorId,
                             h.Transaction.Price,
                         })
                         .ToListAsync(ct))
@@ -437,8 +443,16 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
                         .Where(b => guids.Contains(b.Id))
                         .Select(b => new
                         {
-                            b.Id, b.TransactionId, b.Type, b.Status, b.Network, b.Token, b.Amount, b.TxHash,
-                            b.Transaction.SellerId, b.Transaction.BuyerId,
+                            b.Id,
+                            b.TransactionId,
+                            b.Type,
+                            b.Status,
+                            b.Network,
+                            b.Token,
+                            b.Amount,
+                            b.TxHash,
+                            b.Transaction.SellerId,
+                            b.Transaction.BuyerId,
                         })
                         .ToListAsync(ct))
                     .ToDictionary(b => Id(b.Id), b => new Draft(

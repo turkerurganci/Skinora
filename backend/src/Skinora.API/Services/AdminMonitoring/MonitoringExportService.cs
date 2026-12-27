@@ -108,9 +108,24 @@ public sealed class MonitoringExportService : IMonitoringExportService
             .Take(MaxRows + 1)
             .Select(t => new
             {
-                t.Id, t.CreatedAt, t.Status, t.ItemName, t.SellerId, t.BuyerId, t.Network, t.StablecoinType,
-                t.Price, t.CommissionAmount, t.TotalAmount, t.AcceptedAt, t.SellerReadyConfirmedAt,
-                t.PaymentReceivedAt, t.ItemDeliveredAt, t.CompletedAt, t.CancelledAt, t.CancelReason,
+                t.Id,
+                t.CreatedAt,
+                t.Status,
+                t.ItemName,
+                t.SellerId,
+                t.BuyerId,
+                t.Network,
+                t.StablecoinType,
+                t.Price,
+                t.CommissionAmount,
+                t.TotalAmount,
+                t.AcceptedAt,
+                t.SellerReadyConfirmedAt,
+                t.PaymentReceivedAt,
+                t.ItemDeliveredAt,
+                t.CompletedAt,
+                t.CancelledAt,
+                t.CancelReason,
             })
             .ToListAsync(ct));
         var users = await MonitoringLookups.UsersAsync(
@@ -146,9 +161,20 @@ public sealed class MonitoringExportService : IMonitoringExportService
             .Take(MaxRows + 1)
             .Select(e => new
             {
-                e.VisitId, e.OccurredAt, e.Kind, e.RouteKey, e.TransactionId, e.ActionKey, e.Detail,
-                e.Visit.UserId, e.Visit.StartedAt, e.Visit.ReferrerHost, e.Visit.Device, e.Visit.DeviceType,
-                e.Visit.CountryCode, e.Visit.Locale,
+                e.VisitId,
+                e.OccurredAt,
+                e.Kind,
+                e.RouteKey,
+                e.TransactionId,
+                e.ActionKey,
+                e.Detail,
+                e.Visit.UserId,
+                e.Visit.StartedAt,
+                e.Visit.ReferrerHost,
+                e.Visit.Device,
+                e.Visit.DeviceType,
+                e.Visit.CountryCode,
+                e.Visit.Locale,
             })
             .ToListAsync(ct));
         var users = await MonitoringLookups.UsersAsync(_db, rows.Select(r => r.UserId), ct);

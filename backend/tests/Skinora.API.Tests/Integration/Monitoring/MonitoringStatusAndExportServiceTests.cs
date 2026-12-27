@@ -88,24 +88,39 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
 
         var notification = new Notification
         {
-            Id = Guid.NewGuid(), UserId = seller.Id, Type = NotificationType.TRANSACTION_COMPLETED, Title = "t", Body = "b",
+            Id = Guid.NewGuid(),
+            UserId = seller.Id,
+            Type = NotificationType.TRANSACTION_COMPLETED,
+            Title = "t",
+            Body = "b",
         };
         await AddAsync(
             new Dispute
             {
-                Id = Guid.NewGuid(), TransactionId = delivered.Id, OpenedByUserId = seller.Id,
-                Type = DisputeType.PAYMENT, Status = DisputeStatus.ESCALATED,
+                Id = Guid.NewGuid(),
+                TransactionId = delivered.Id,
+                OpenedByUserId = seller.Id,
+                Type = DisputeType.PAYMENT,
+                Status = DisputeStatus.ESCALATED,
             },
             new FraudFlag
             {
-                Id = Guid.NewGuid(), UserId = seller.Id, Scope = FraudFlagScope.ACCOUNT_LEVEL,
-                Type = FraudFlagType.HIGH_VOLUME, Details = "{}", Status = ReviewStatus.PENDING,
+                Id = Guid.NewGuid(),
+                UserId = seller.Id,
+                Scope = FraudFlagScope.ACCOUNT_LEVEL,
+                Type = FraudFlagType.HIGH_VOLUME,
+                Details = "{}",
+                Status = ReviewStatus.PENDING,
             },
             notification);
         await AddAsync(new NotificationDelivery
         {
-            Id = Guid.NewGuid(), NotificationId = notification.Id, Channel = NotificationChannel.TELEGRAM,
-            TargetExternalId = "5551234", Status = DeliveryStatus.FAILED, LastError = "x",
+            Id = Guid.NewGuid(),
+            NotificationId = notification.Id,
+            Channel = NotificationChannel.TELEGRAM,
+            TargetExternalId = "5551234",
+            Status = DeliveryStatus.FAILED,
+            LastError = "x",
         });
         await using (var db = CreateContext())
             await db.Set<NotificationDelivery>().ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, Ago(3)));
@@ -173,8 +188,12 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
     {
         AuditLog Mismatch(string address, DateTime at) => new()
         {
-            ActorType = ActorType.SYSTEM, ActorId = Skinora.Shared.Domain.Seed.SeedConstants.SystemUserId,
-            Action = AuditAction.RECONCILIATION_MISMATCH, EntityType = "HotWallet", EntityId = address, CreatedAt = at,
+            ActorType = ActorType.SYSTEM,
+            ActorId = Skinora.Shared.Domain.Seed.SeedConstants.SystemUserId,
+            Action = AuditAction.RECONCILIATION_MISMATCH,
+            EntityType = "HotWallet",
+            EntityId = address,
+            CreatedAt = at,
         };
         await AddAsync(Mismatch("wallet-1", Ago(20)), Mismatch("wallet-1", Ago(10)), Mismatch("wallet-2", Ago(26)));
 
@@ -237,12 +256,20 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
         {
             var notification = new Notification
             {
-                Id = Guid.NewGuid(), UserId = user.Id, Type = NotificationType.TRANSACTION_COMPLETED, Title = "t", Body = "b",
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                Type = NotificationType.TRANSACTION_COMPLETED,
+                Title = "t",
+                Body = "b",
             };
             var delivery = new NotificationDelivery
             {
-                Id = Guid.NewGuid(), NotificationId = notification.Id, Channel = NotificationChannel.EMAIL,
-                TargetExternalId = "a@b.c", Status = status, LastError = "x",
+                Id = Guid.NewGuid(),
+                NotificationId = notification.Id,
+                Channel = NotificationChannel.EMAIL,
+                TargetExternalId = "a@b.c",
+                Status = status,
+                LastError = "x",
                 SentAt = status == DeliveryStatus.SENT ? at : null,
             };
             await AddAsync(notification);

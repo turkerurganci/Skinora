@@ -145,8 +145,11 @@ public sealed class AccountLifecycleServiceTests : IDisposable
         _db.Set<User>().Add(user);
         LoginRejection Rejection(string? id, Guid? userId) => new()
         {
-            Reason = LoginRejectionReason.AGE_BLOCKED, SteamId = id, UserId = userId,
-            IpAddress = "1.2.3.4", CreatedAt = DateTime.UtcNow,
+            Reason = LoginRejectionReason.AGE_BLOCKED,
+            SteamId = id,
+            UserId = userId,
+            IpAddress = "1.2.3.4",
+            CreatedAt = DateTime.UtcNow,
         };
         _db.Set<LoginRejection>().AddRange(
             Rejection(steamId, null), Rejection(steamId, user.Id), Rejection("76561198000000903", null));

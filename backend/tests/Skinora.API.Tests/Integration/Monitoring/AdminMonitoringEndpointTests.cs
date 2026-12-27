@@ -133,8 +133,13 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
         var token = Token(user, AuthRoles.Admin, "VIEW_MONITORING");
         await AddAsync(new LoginRejection
         {
-            Reason = LoginRejectionReason.GEO_BLOCKED, SteamId = user.SteamId, UserId = user.Id,
-            Detail = "IR", IpAddress = "203.0.113.1", CountryCode = "IR", CreatedAt = DateTime.UtcNow.AddMinutes(-1),
+            Reason = LoginRejectionReason.GEO_BLOCKED,
+            SteamId = user.SteamId,
+            UserId = user.Id,
+            Detail = "IR",
+            IpAddress = "203.0.113.1",
+            CountryCode = "IR",
+            CreatedAt = DateTime.UtcNow.AddMinutes(-1),
         });
 
         using var logins = await GetAsync(client, "/logins", token);

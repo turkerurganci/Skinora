@@ -87,13 +87,20 @@ public class MonitoringOverviewServiceTests : MonitoringTestBase
             NewVisit(Ago(30), null, "c"),
             new Dispute
             {
-                Id = Guid.NewGuid(), TransactionId = first.Id, OpenedByUserId = seller.Id,
-                Type = DisputeType.PAYMENT, Status = DisputeStatus.OPEN,
+                Id = Guid.NewGuid(),
+                TransactionId = first.Id,
+                OpenedByUserId = seller.Id,
+                Type = DisputeType.PAYMENT,
+                Status = DisputeStatus.OPEN,
             },
             new FraudFlag
             {
-                Id = Guid.NewGuid(), UserId = seller.Id, Scope = FraudFlagScope.ACCOUNT_LEVEL,
-                Type = FraudFlagType.MULTI_ACCOUNT, Details = "{}", Status = ReviewStatus.PENDING,
+                Id = Guid.NewGuid(),
+                UserId = seller.Id,
+                Scope = FraudFlagScope.ACCOUNT_LEVEL,
+                Type = FraudFlagType.MULTI_ACCOUNT,
+                Details = "{}",
+                Status = ReviewStatus.PENDING,
             });
         await StampAsync();
 

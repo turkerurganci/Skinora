@@ -137,15 +137,15 @@ public abstract class MonitoringTestBase : IntegrationTestBase
     protected static VisitEvent Step(
         Visit visit, double afterSeconds, VisitEventKind kind, string routeKey = "/",
         string? actionKey = null, string? detail = null, Guid? transactionId = null) => new()
-    {
-        VisitId = visit.Id,
-        Kind = kind,
-        RouteKey = routeKey,
-        ActionKey = actionKey,
-        Detail = detail,
-        TransactionId = transactionId,
-        OccurredAt = visit.StartedAt.AddSeconds(afterSeconds),
-    };
+        {
+            VisitId = visit.Id,
+            Kind = kind,
+            RouteKey = routeKey,
+            ActionKey = actionKey,
+            Detail = detail,
+            TransactionId = transactionId,
+            OccurredAt = visit.StartedAt.AddSeconds(afterSeconds),
+        };
 
     protected static UserLoginLog Login(User user, DateTime at, string ip = "10.0.0.1", string? country = "TR", bool vpn = false) => new()
     {
@@ -160,12 +160,12 @@ public abstract class MonitoringTestBase : IntegrationTestBase
     protected static LoginRejection Rejection(
         DateTime at, LoginRejectionReason reason = LoginRejectionReason.AUTH_FAILED,
         string ip = "10.0.0.9", string? steamId = null, Guid? userId = null, string? country = null) => new()
-    {
-        Reason = reason,
-        SteamId = steamId,
-        UserId = userId,
-        IpAddress = ip,
-        CountryCode = country,
-        CreatedAt = at,
-    };
+        {
+            Reason = reason,
+            SteamId = steamId,
+            UserId = userId,
+            IpAddress = ip,
+            CountryCode = country,
+            CreatedAt = at,
+        };
 }
