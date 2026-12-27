@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Outbox;
@@ -98,14 +99,14 @@ public class OutboundApprovalTests : IntegrationTestBase
     }
 
     private OutboundApprovalService Service(AppDbContext ctx) =>
-        new(ctx, Contracts, new BlockchainNetworkSettingsProvider(ctx), _clock, NullLogger<OutboundApprovalService>.Instance);
+        new(ctx, new ActiveDisputeReader(ctx), Contracts, new BlockchainNetworkSettingsProvider(ctx), _clock, NullLogger<OutboundApprovalService>.Instance);
 
     private async Task DispatchAsync()
     {
         var registry = new FakeBlockchainServiceRegistry().With(BlockchainNetwork.TRON, transfers: _tron);
         await using var ctx = CreateContext();
         var dispatch = new OutgoingTransferDispatchJob(
-            ctx, registry, AlwaysHealthyBlockchainNetworks.Instance, new OneMinuteRetryPolicy(),
+            ctx, new ActiveDisputeReader(ctx), registry, AlwaysHealthyBlockchainNetworks.Instance, new OneMinuteRetryPolicy(),
             new OutboxService(ctx), Contracts,
             new BlockchainNetworkSettingsProvider(ctx), NullOutboundQueueObserver.Instance,
             new StubPlatformWalletAddressProvider(), NullDepositRefundLimitObserver.Instance, NullOutboundDispatchPauseObserver.Instance,

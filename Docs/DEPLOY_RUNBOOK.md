@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172r: §I.6 okuma sıklığı ve sık okumayı kapatma; ikinci görüş süresi 60 → 10 dk (§C, §G.4, §I, §K.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §M.5: "gönderilmedi" beyanı yapılmaz; kesin gitmemiş satırın aracı ve yordamı F10 T179 ile gelir (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1423,6 +1423,29 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Kontrol:** (1) admin panelinde İzleme açılır, "Sistem" sekmesinde Redis ve veritabanı çalışıyor görünür; Steam ve ağlar birkaç dakika "bilinmiyor" kalabilir, mutabakat ilk günlük tura kadar boştur; (2) gizli pencerede ana sayfa açılıp bir sayfa gezilir → "Ziyaretler"de kimliksiz ziyaret; (3) giriş yapılır → aynı ziyaret hesaba bağlanır ve "Girişler"de ülke görünür. Ziyaret hiç görünmüyorsa önce Redis'e bakılır: Redis yokken kayıt sessizce atlanır.
 - **Beklenen boşluk:** ziyaretler ve giriş retleri kurulumdan önceki tarihler için yoktur; geriye doldurulamaz.
 
+**T172t kurulumuna özel (⚠ PARA):**
+- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az **300 saniye** bekleyin, kurulum bitince `false`. Neden 300: anahtar her satırdan önce okunur ama o an süren isteği kesmez, ve backend bir gönderim isteğinin cevabını 300 sn'ye kadar bekler (`BlockchainSidecar:TransferTimeoutSeconds`; büyütülmüşse o kadar bekleyin). Neden durdurulur: migration damgayı yalnız denendiği görülen satırlara yazar; eski sürümün **yarıda kalmış ilk ödeme gönderimi** iz bırakmaz.
+- **Kurulumdan önce bakın** (gönderim durduktan sonra, migration'dan önce; ikisi de salt okur):
+  1. Migration'ın damgalayacağı satırlar. TRON'da `PENDING` olanlar kurulumdan sonraki ilk turda `FAILED` olur ve her biri için bir admin uyarısı gelir; §M.5'e göre bakılır. Sayı 0 ise yapılacak bir şey yok:
+     ```sql
+     SELECT Network, [Type], [Status], COUNT(*) AS RowCnt, SUM(Amount) AS Total
+     FROM Skinora.dbo.BlockchainTransactions
+     WHERE TxHash IS NULL AND [Status] IN ('PENDING', 'FAILED') AND (
+           ([Type] IN ('SELLER_PAYOUT', 'BUYER_REFUND') AND RetryCount > 0)
+        OR (Network = 'TRON' AND [Type] IN ('BUYER_REFUND', 'EXCESS_REFUND', 'WRONG_TOKEN_REFUND', 'INCORRECT_AMOUNT_REFUND', 'LATE_PAYMENT_REFUND')
+            AND (RetryCount > 0 OR ([Status] = 'PENDING' AND DepositRefundCountedAt IS NOT NULL))))
+     GROUP BY Network, [Type], [Status];
+     ```
+  2. Denenip denenmediği **bilinemeyen** satırlar (migration bunları damgalamaz, gönderim açılınca gider). Onaylı ya da kapı açıkken bekleyen her satırı gezginde alıcı adres ve tutarla arayın; zincirde varsa gönderimi açmadan önce hash'i kapatma aracıyla (AD33–AD37) bağlayın:
+     ```sql
+     SELECT Id, TransactionId, Network, [Type], ToAddress, Amount, CreatedAt, ApprovedAt
+     FROM Skinora.dbo.BlockchainTransactions
+     WHERE TxHash IS NULL AND [Status] = 'PENDING' AND RetryCount = 0
+       AND ([Type] = 'SELLER_PAYOUT' OR (Network = 'ETHEREUM' AND [Type] = 'BUYER_REFUND'));
+     ```
+- **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
+- **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
+
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
 - **SSH anahtarı yönetici PC'sinde parolasız.** Gerçek ağdan önce parolalı yeni bir anahtarla değiştirilir.
@@ -1754,6 +1777,26 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 
 ---
 
+### M.5 Engelli ödeme ve iade satırları (T172t, ⚠ PARA)
+**Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme sonucu belirsiz" admin bildirimi (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`); satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
+1. **Hiçbir şey göndermeden önce** Tronscan'de satırın alıcı adresini ve tutarını arayın: satıcı ödemesi sıcak cüzdandan, iadeler işlemin depozit adresinden çıkar. `DispatchStartedAt`'ten sonraki transferlere bakın; "yok" demek için `DispatchStartedAt`'ten en az 10 dk geçmiş olsun (servis, cevap kaybolduktan sonra da birkaç dakika yayınlayabilir).
+2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Kapatma aracı `FAILED` satırı kabul etmez; hash'i kayda geçirin (itiraz varsa yönetici notuna).
+3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama bugün satırı yeniden gönderen bir araç yoktur; "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
+4. **Satıra elle yalnız hash yazmayın.** `FAILED` + hash "zincirde geri döndü, para çıkmadı" demektir ve aynı işlemin iadesini açar.
+5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan ya da elle göndermeden önce 1. adımdaki gibi zincire bakın.
+
+Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
+
+**Engelli satırlar.** Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
+- **Dondurma / açık itiraz:** yapılacak bir şey yok. Dondurma kalkınca ya da itiraz satıcı lehine kapanınca satır yeniden onaylanabilir; önceden onaylıysa kendiliğinden gider.
+- **İade yoluna girdi:** satır kendiliğinden kapanır (`FAILED`, `REFUND_SUPERSEDED_PAYOUT`; audit `SELLER_PAYOUT_CLOSED_FOR_REFUND`). Başarısız transfer değildir, elle işlem gerekmez.
+- **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödemeyi gezginde alıcı adres ve tutarla arayın, sonra ödeme satırının durumuna bakın:
+  - **Zincirde var, satır `PENDING`:** hash'i kapatma aracıyla (AD33–AD37) satıra bağlayın. Satıcı ödenmiştir, iade yapılmaz.
+  - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
+  - **Zincirde yok:** elle SQL yazmayın; bugün satırı açan bir araç yoktur, "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
+  - Böyle bir iade beklerken `outbound-awaiting-approval` alarmı çalar (onaylı olsa da, otomatik gönderim açık olsa da).
+- **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
+
 ## N. Veritabanı yedeği ve geri dönüş planı (T164)
 
 > Bölüm harfi **N**: §L = imza sırları (T163), §M = ödeme onay kapısı (T169), §O = kurulum günü listesi (T169/T171).
@@ -1915,7 +1958,7 @@ Geri yüklenen veritabanı `T_yedek` anındadır (§N.6 adım 3'ün yazdığı a
 #### Tehlikeler
 
 **(a) Tekrar gönderim — en ciddisi.** `T_yedek`'ten sonra zincire çıkmış bir ödeme/iade/sweep iki biçimde geri gelir:
-- **Geri yüklenen veritabanında `PENDING` satır** (aynı kimlik). İmza servisi açılınca **TRON**'da **yeniden gönderilir** (TRON servisinin gönderim günlüğü yok); **Ethereum**'da imzalı işlem günlüğünden (`skinora-ethereum-tx-journal` volume'ü) **tekrar oynatılır, yeniden imzalanmaz** — bu yüzden günlük volume'ü veritabanıyla birlikte geri alınmaz.
+- **Geri yüklenen veritabanında `PENDING` satır** (aynı kimlik). İmza servisi açılınca **TRON**'da satırın damgasına (`DispatchStartedAt`) bağlıdır: **damgasızsa yeniden gönderilir** (TRON servisinin gönderim günlüğü yok; satır yedekten sonra gönderilmiş olabilir); **damgalıysa** ödeme/iade gönderilmez, gönderim açılınca ilk turda `FAILED` olur ve "sonuç belirsiz" uyarısı gelir (T172t). Kapatma aracı `FAILED` olan bu satırı kabul etmez: zincirde bulunanın hash'i gönderim **durdurulmuşken**, satır `PENDING` iken bağlanır (adım 5). Sweep'e damga yazılmaz. **Ethereum**'da satır imzalı işlem günlüğünden (`skinora-ethereum-tx-journal` volume'ü) **tekrar oynatılır, yeniden imzalanmaz** — bu yüzden günlük volume'ü veritabanıyla birlikte geri alınmaz.
 - **Hiç olmayan satır — backend açılır açılmaz yeniden oluşur, YENİ kimlikle.** `SellerPayoutQueueJob` her dakika "teslim edilmiş, sweep'i onaylı, ödeme satırı olmayan" işlemlere `SELLER_PAYOUT` açar; yedek anında işlenmemiş outbox olayları yeniden işlenir (ör. `PaymentRefundToBuyerRequestedEvent` → `BUYER_REFUND`); `SweepQueueJob` / `RefundFeeSweepQueueJob` aynı biçimde. Yeni kimlik = günlükte yok = **yeni imza**: iki ağda da **ikinci ödeme/iade**. Bu satırlar `OLD`'da yoktur; yalnız "OLD'da olup burada olmayan" ya da "iki tarafta durumu farklı" satırları arayan bir karşılaştırma onları **göstermez** (T164 doğrulaması F1).
 - **EMERGENCY_HOLD kilit değildir.** Hold yalnız o işlem için **yeni satır açılmasını** durdurur (`SellerPayoutQueueJob`, `SweepQueueJob` hold'daki işlemi atlar). Var olan bir `PENDING` satırı gönderim işi (`OutgoingTransferDispatchJob`) hold'a bakmadan gönderir.
 - **Kilit iki katmandır:** (1) imza servisleri kapalıyken hiçbir şey imzalanmaz; (2) onay kapısı kapalıyken `SELLER_PAYOUT` ve `*_REFUND` satırı, imza servisleri açıldıktan sonra da **onaysız gitmez** — geri yüklemeden sonra açılan her yeni satır onaysızdır. Geri yüklenen veritabanında **önceden onaylanmış** (`ApprovedAt` dolu) ama `PENDING` satırlar ise kapıdan geçer: aşağıda adım 5'te tek tek bakılır. `SWEEP`, `REFUND_FEE_SWEEP` ve sıcak→soğuk aktarım kapıya takılmaz (platformun kendi cüzdanları arası); tekrar edilen bir sweep zaten boşalmış depozitten gönderemez (TRON'da enerji/TRX yakabilir, para platformdan çıkmaz) — yine de adım 5'te kapatılır.
@@ -2209,7 +2252,7 @@ Ayrıntı: [TELEGRAM_SETUP.md](INTEGRATION_RUNBOOKS/TELEGRAM_SETUP.md). **Tek bo
 
 | Alarm | Kaynak | Yol |
 |---|---|---|
-| `outbound-awaiting-approval` — onay kapısında bekleyen ödeme/iade (T169, §M) | dispatch işi her dakika ağ başına sayar | Grafana (uyarı, para): bekleme başlayınca bir kez, 4 sa'te bir hatırlatma, hepsi onaylanınca "resolved" |
+| `outbound-awaiting-approval` — onay kapısında bekleyen ödeme/iade (T169, §M); satıcı ödemesi gitmiş olabileceği için bekletilen iade (T172t, §M.5) | dispatch işi her dakika ağ başına sayar | Grafana (uyarı, para): bekleme başlayınca bir kez, 4 sa'te bir hatırlatma, hepsi onaylanınca "resolved" |
 | `hot-wallet-threshold-breached` — sıcak cüzdan limiti aşıldı (T170: TRON **ve** Ethereum) / TRX tabanının altında (TRON) | T77 izleyicisi (T170: ağ başına) | Grafana (uyarı, para). Önceden yalnız AuditLog + açık paneldeki SignalR bandı vardı |
 | `admin-money-alarm-raised` — payout/iade/sweep denemeleri tükendi (FAILED), iade yapılamadı, satıcı ödemesi ertelendi, park edilmiş settlement | backend admin olayları | Grafana (kritik, para) + panel + admin kanalları |
 | `reconciliation-mismatch` — günlük mutabakat defter ile zincir arasında uyuşmazlık buldu (ağ + kapsam: deposit / sıcak / soğuk; tolerans sıfır, 05 §3.3) | mutabakat turu, `skinora_backend_reconciliation_mismatches{network,scope}` | Grafana (kritik, para): ilk tur bir kez, 4 sa'te bir hatırlatma, aynı kapsamın sonraki dengeli turunda "çözüldü" + her admin'e `ADMIN_RECONCILIATION_MISMATCH` (gelen kutusu + kanalları, her uyuşmazlıklı turda). Ayrıntı (beklenen, gerçek, fark, blok) paneldeki `RECONCILIATION_MISMATCH` denetim kayıtlarında; açıklanana kadar o ağda ödeme onaylanmaz. Önceden yalnız AuditLog + açık paneldeki SignalR bandıydı (T165 düzeltme turu). **T172c (⚠ PARA):** T172c'den önceki sürüm onaylı satıcı ödemelerini sıcak cüzdan çıkışı saymıyordu — ilk ödemeden sonra sıcak cüzdan kapsamında, gerçek bakiye beklenenden ödeme toplamı kadar **az** görünen yanlış uyuşmazlık. T172c'li sürümle göndereni boş eski ödemeler de kendi ağında sayılır; o fark sürümden sonraki ilk turda kendiliğinden kapanır (veri düzeltmesi yok). Fark ödeme toplamına eşit değilse gerçek uyuşmazlıktır. **T172f (⚠ PARA):** T172f'den önceki sürüm depozitten çıkan iadeleri (`BUYER_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`, `INCORRECT_AMOUNT_REFUND`) depozit çıkışı saymıyor (iade satırında `PaymentAddressId` NULL), geç ödeme ile yanlış token satırını `DETECTED`'da bırakıp hiç saymıyor, spam satırlarını (Ethereum'da yerel ETH'nin `0xff…fe` günlüğü dahil) USDT beklentisine katıyordu — iade görmüş her depozit her gece deposit kapsamında yanlış uyuşmazlık verirdi (beklenen > 0 iken zincir 0; geç ödemede beklenen negatif). T172f'li sürüm çıkışı göndereniyle (aynı ağda `FromAddress` = depozit) bağlar, satırı zincirdeki token'ına sayar; eski `DETECTED` geç ödeme / yanlış token satırlarını migration `T172f_FinalInboundConfirmed` (yalnız veri, şema yok) `CONFIRMED` yapar. **Migration'dan önce** dokunacağı satırları say (salt okur; sorgunun `FROM … WHERE` kısmı migration'daki `SelectionSql` sabitinin elle kopyasıdır — ikisini bağlayan test yok, migration değişirse bu satır da aynı tutulmalı): `SELECT bt.Id, bt.Network, bt.Type, bt.Amount, bt.CreatedAt, t.CancelledAt FROM BlockchainTransactions bt INNER JOIN Transactions t ON t.Id = bt.TransactionId WHERE bt.Status = 'DETECTED' AND bt.TxHash IS NOT NULL AND bt.PaymentAddressId IS NOT NULL AND (bt.Type = 'WRONG_TOKEN_INCOMING' OR (bt.Type = 'BUYER_PAYMENT' AND t.CancelledAt IS NOT NULL AND bt.CreatedAt >= t.CancelledAt));` — deneme yayını DB'sinde beklenen: iki geç ödeme (`TASUAP…` 62,05 TRON, `0x525b…` 10,20 Ethereum) + varsa yanlış token satırları; başka satır çıkarsa durup incele. Sürümden sonraki ilk tur o depozitlerde dengeli olmalı; kalan fark gerçek uyuşmazlıktır. İptalden **önce** kaydedilip onayı hiç gelmemiş `DETECTED` ödemeye dokunulmaz (zincirde olup olmadığı bilinmez — mutabakat onu gösterirse doğru sinyaldir). **T172k (⚠ PARA):** T172k'den önceki sürüm hiç TRX almamış (TRON'da aktive olmamış) adresin token bakiyesini **0** okuyordu — TronGrid `GET /v1/accounts/{adres}` böyle bir adres için `data: []` döner ve servis bunu "her token 0" sayıyordu. Süpürülmeyi bekleyen her TRON depoziti deposit kapsamında yanlış uyuşmazlık verirdi (gerçek 0, fark = −beklenen; deneme yayınında S18 depoziti 2026-12-07'den beri). T172k'li sürüm listede olmayan izinli token'ı kontratın `balanceOf`'u ile okur (05 §3.3); TronGrid hata ya da 429 verirse, cevap beklenmedik biçimdeyse sıfır yazılmaz, tur düşer (`reconciliation-network-failed`). Kurulumdan sonraki ilk tur bu depozitlerde dengeli olmalı; fark sürerse gerçek uyuşmazlıktır. TRON bakiye isteği artık 10 adreslik parçalarla gider (aktive olmamış adres iki TronGrid gidiş-dönüşü) |

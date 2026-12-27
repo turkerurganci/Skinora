@@ -1,6 +1,6 @@
 # Skinora — Product Discovery Status
 
-**Versiyon: v1.8** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-27
+**Versiyon: v1.9** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-28
 
 > Bu doküman, ürün keşif (product discovery) sürecinde alınan tüm kararları kayıt altında tutan ara dokümandır.
 > Product discovery tamamlanmıştır. Final dokümanlar üretilmiştir.
@@ -297,7 +297,7 @@ Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öne
 | Zaman | Canlıya çıkıştan önce | Sahip |
 | Yöntem | Playbook aşamaları: keşif → belgeler → plan → yapım; ayrı faz | Sahip sordu, öneri yazıldı, itiraz gelmedi |
 | P2P | Etkilenmez; pazar yeri kolaylık için kendi akışını kullanabilir | Sahip |
-| P2P'ye dokunan istisnalar | Tam liste 02 §24.1'de. Göndermeden önceki son denetim listeye girmez: P2P'deki ayrı bir hata düzeltmesidir (T172t), pazar yerinden bağımsız ve önce yapılır. Steam envanter okuma sınırı da ortaktır: Steam engel koyarsa P2P adımları gecikebilir; pazar yeri okumalarına üst sınır konur (08) | Öneri ⚠ |
+| P2P'ye dokunan istisnalar | Tam liste 02 §24.1'de. Göndermeden önceki son denetim listeye girmez: P2P'deki ayrı bir hata düzeltmesidir, pazar yerinden bağımsız ve önce yapıldı (T172t, PR #429). Steam envanter okuma sınırı da ortaktır: Steam engel koyarsa P2P adımları gecikebilir; pazar yeri okumalarına üst sınır konur (08) | Öneri ⚠ |
 | Giriş sayfası (**özellikle gösterilecek**) | Giriş yapmış kullanıcı `/` adresinde bugünkü gibi paneline gider. Girişsiz ziyaretçi pazar yerini görür; bugünkü tanıtım sayfası `/private-sale` adresine taşınır. Girişli kullanıcı `/private-sale` sayfasını da görür; pazar yeri kapalıyken bu adres `/`'a yönlendirilir | Öneri ⚠ |
 | Sipariş sırası | Önce satıcı onayı, sonra ödeme | Sahip |
 | Onay beklerken işaret, askı, yaptırım (güvenlik / uyum) | Taraflardan biri işaretlenir, askıya alınır ya da yaptırım listesiyle eşleşirse onay bekleyen siparişleri o an kapanır; satıcı onayında iki hesap ve sabitlenen adresler yeniden denetlenir. Karşı tarafa neden söylenmez, hiçbir sayaca yazılmaz | Öneri ⚠ |

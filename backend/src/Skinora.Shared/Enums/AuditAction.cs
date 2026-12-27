@@ -151,5 +151,13 @@ public enum AuditAction
     // transactionId, network, type, token, amount, toAddress, limitUsdt,
     // usedLast24hUsdt, heldAt}. ActorType = ADMIN. FUND_MOVEMENT category:
     // the release lets the money leave.
-    DEPOSIT_REFUND_LIMIT_RELEASED
+    DEPOSIT_REFUND_LIMIT_RELEASED,
+
+    // T172t — a seller payout that was never sent was closed for good because
+    // its transaction went the refund way (a buyer-favour ruling, a settlement
+    // reversal). ⚠ PARA. EntityType = "BlockchainTransaction"; EntityId = its
+    // Id; NewValue = {blockchainTransactionId, transactionId, network, type,
+    // token, amount, toAddress, approvedAt}. ActorType = ADMIN (the ruling) or
+    // SYSTEM (the dispatcher). FUND_MOVEMENT category: the seller is not paid.
+    SELLER_PAYOUT_CLOSED_FOR_REFUND
 }

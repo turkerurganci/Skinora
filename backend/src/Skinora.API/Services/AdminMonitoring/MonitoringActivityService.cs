@@ -11,6 +11,7 @@ using Skinora.Shared.Domain;
 using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
+using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Domain.Entities;
 
@@ -451,12 +452,16 @@ public sealed partial class MonitoringActivityService : IMonitoringActivityServi
                             b.Token,
                             b.Amount,
                             b.TxHash,
+                            b.ErrorMessage,
                             b.Transaction.SellerId,
                             b.Transaction.BuyerId,
                         })
                         .ToListAsync(ct))
                     .ToDictionary(b => Id(b.Id), b => new Draft(
-                        SeverityOf(b.Type, b.Status),
+                        // T172t — a payout closed for a refund is not a failed transfer.
+                        b.ErrorMessage?.StartsWith(PayoutRefundExclusivity.SupersededPayoutCode, StringComparison.Ordinal) == true
+                            ? ActivitySeverity.WARNING
+                            : SeverityOf(b.Type, b.Status),
                         b.Type switch
                         {
                             BlockchainTransactionType.SELLER_PAYOUT => b.SellerId,

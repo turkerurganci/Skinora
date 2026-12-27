@@ -59,6 +59,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
     private static readonly BlockchainTransactionType[] ApprovalTypes = OutboundApprovalGate.ApprovalTypes;
 
     private readonly AppDbContext _db;
+    private readonly IActiveDisputeReader _disputes;
     private readonly PlatformHealthMonitorState _health;
     private readonly IReconciliationRunHistory _reconciliation;
     private readonly PrometheusDatabaseStorageObserver _storage;
@@ -67,6 +68,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
 
     public MonitoringStatusService(
         AppDbContext db,
+        IActiveDisputeReader disputes,
         PlatformHealthMonitorState health,
         IReconciliationRunHistory reconciliation,
         PrometheusDatabaseStorageObserver storage,
@@ -74,6 +76,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
         TimeProvider clock)
     {
         _db = db;
+        _disputes = disputes;
         _health = health;
         _reconciliation = reconciliation;
         _storage = storage;
@@ -110,7 +113,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
         if (!await OutboundApprovalGate.IsAutoSendEnabledAsync(_db, ct))
         {
             await AddQueryAsync(items, "PAYOUT_AWAITING_APPROVAL", AttentionSeverity.WARNING,
-                AwaitingApproval().Select(b => new Finding
+                AwaitingApproval(await BlockedRowIdsAsync(ct)).Select(b => new Finding
                 {
                     At = b.CreatedAt,
                     TransactionId = b.TransactionId,
@@ -120,9 +123,11 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
 
         // A failed row stays FAILED for ever, so one whose replacement went
         // through (same purpose, recipient and amount) no longer counts.
+        // Nor does a payout closed for a refund (T172t): it never was a transfer.
         var ledger = Ledger();
         await AddQueryAsync(items, "OUTBOUND_FAILED", AttentionSeverity.CRITICAL,
-            ledger.Where(b => OutboundTypes.Contains(b.Type)
+            ledger.Where(PayoutRefundExclusivity.IsNotSupersededPayout)
+                .Where(b => OutboundTypes.Contains(b.Type)
                     && b.Status == BlockchainTransactionStatus.FAILED
                     && !ledger.Any(r => r.TransactionId == b.TransactionId
                         && r.Type == b.Type
@@ -335,12 +340,13 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
             .ToListAsync(ct);
         var failed = await Ledger()
             .Where(b => OutboundTypes.Contains(b.Type) && b.Status == BlockchainTransactionStatus.FAILED)
+            .Where(PayoutRefundExclusivity.IsNotSupersededPayout)
             .GroupBy(b => b.Network)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToListAsync(ct);
         var awaiting = autoSend
             ? []
-            : await AwaitingApproval()
+            : await AwaitingApproval(await BlockedRowIdsAsync(ct))
                 .GroupBy(b => b.Network)
                 .Select(g => new NetworkCount { Network = g.Key, Count = g.Count() })
                 .ToListAsync(ct);
@@ -390,10 +396,15 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
     private IQueryable<BlockchainTransaction> Ledger() =>
         _db.Set<BlockchainTransaction>().AsNoTracking().IgnoreQueryFilters();
 
-    /// <summary>The same rows as the approval queue screen (AD40).</summary>
-    private IQueryable<BlockchainTransaction> AwaitingApproval() =>
+    /// <summary>T172t — a blocked row cannot be approved, so it asks nothing of the admin.</summary>
+    private async Task<List<Guid>> BlockedRowIdsAsync(CancellationToken ct) =>
+        (await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, _disputes, ct)).Select(b => b.Id).ToList();
+
+    /// <summary>The approval queue screen's rows (AD40), without the blocked ones.</summary>
+    private IQueryable<BlockchainTransaction> AwaitingApproval(List<Guid> blockedIds) =>
         Ledger().Where(b => b.Status == BlockchainTransactionStatus.PENDING
             && b.TxHash == null
             && b.ApprovedAt == null
-            && ApprovalTypes.Contains(b.Type));
+            && ApprovalTypes.Contains(b.Type)
+            && !blockedIds.Contains(b.Id));
 }

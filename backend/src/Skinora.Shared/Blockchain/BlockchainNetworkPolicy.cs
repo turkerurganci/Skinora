@@ -177,7 +177,9 @@ public sealed record BlockchainNetworkPolicy(
     /// may already have been signed and a re-send cannot pay twice — while a
     /// <c>FAILED</c> row invites a manual re-send under a NEW id that could
     /// (proje sahibi kararı 2026-10-18). Only the service's permanent refusals
-    /// (400) end a row. TRON's service has no such journal: <c>false</c>.
+    /// (400) end a row. TRON's service has no such journal: <c>false</c> — there a
+    /// payout or refund with an unknown outcome is not sent again (T172t,
+    /// <c>SingleAttemptSends</c>).
     /// </summary>
     public bool OutboundSendsAreIdempotent { get; init; }
 

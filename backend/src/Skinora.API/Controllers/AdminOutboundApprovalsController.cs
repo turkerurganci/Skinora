@@ -55,6 +55,8 @@ public sealed class AdminOutboundApprovalsController : ControllerBase
             ApprovalError.RowNotApprovable => (StatusCodes.Status422UnprocessableEntity, "ROW_NOT_APPROVABLE"),
             ApprovalError.RowNotOpen => (StatusCodes.Status409Conflict, "ROW_NOT_OPEN"),
             ApprovalError.AlreadyApproved => (StatusCodes.Status409Conflict, "ALREADY_APPROVED"),
+            // T172t — the code is the reason itself (07 §9.35).
+            ApprovalError.TransactionBlocked => (StatusCodes.Status409Conflict, result.BlockReason!.Value.ToString()),
             _ => (StatusCodes.Status500InternalServerError, "INTERNAL_ERROR"),
         };
         return StatusCode(status, ApiResponse<object>.Fail(

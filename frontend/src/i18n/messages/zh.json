@@ -353,6 +353,11 @@
       "overridePlaceholder": "为何推翻交付证据",
       "overrideRequired": "理由至少需要 {min} 个字符。",
       "error": "解决争议失败。",
+      "errors": {
+        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送，因此无法作出支持买家的裁决。请在钱包页面查看该付款记录。",
+        "OUTBOUND_DISPATCH_PAUSED": "对外付款已暂停，且此交易有一笔未发送的卖家付款。在确定该付款是否已发出之前，无法作出支持买家的裁决。",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "交易在此期间已发生变化，裁决未保存。请刷新页面后重试。"
+      },
       "cancel": "取消",
       "confirm": "解决"
     }
@@ -583,7 +588,8 @@
       "OUTBOUND_ROW_CLOSURE_REJECTED": "已拒绝关闭出款记录",
       "OUTBOUND_ROW_CLOSURE_REFUSED": "已驳回关闭出款记录",
       "OUTBOUND_TRANSFER_APPROVED": "出账付款已批准",
-      "DEPOSIT_REFUND_LIMIT_RELEASED": "已解除押金退款限额"
+      "DEPOSIT_REFUND_LIMIT_RELEASED": "已解除押金退款限额",
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款"
     }
   },
   "adminTransactions": {
@@ -1305,6 +1311,7 @@
       "NOT_BUYER": "仅买家可以为此交易开启或更新争议。",
       "INVALID_STATE_TRANSITION": "在交易当前状态下无法开启争议。",
       "DUPLICATE_DISPUTE": "此交易已存在相同类型的争议。",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "交易在此期间已发生变化。请刷新页面后重试。",
       "NOT_PAYMENT_DISPUTE": "TX 哈希仅适用于付款争议。",
       "DISPUTE_CLOSED": "此争议已关闭，无法更新。",
       "ALREADY_ESCALATED": "此争议已升级至管理员。",
@@ -2724,6 +2731,13 @@
       },
       "gasFee": "网络费用：{amount}",
       "approve": "批准",
+      "blocked": "无法批准：{reason}",
+      "blockReason": {
+        "TRANSACTION_ON_HOLD": "交易已被冻结。解除冻结后才能批准。",
+        "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决后才能批准。",
+        "REFUND_STARTED": "交易已进入退款流程。此付款不会发送，并会自动关闭。",
+        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。此退款无法发送。"
+      },
       "confirm": {
         "title": "批准付款",
         "warning": "批准后该金额将在链上真实发送且无法撤销。请核对网络、金额和收款地址。",
@@ -2772,6 +2786,10 @@
       "ROW_NOT_FOUND": "未找到该出款记录。",
       "ROW_NOT_APPROVABLE": "该记录不是卖家付款或退款，不需要批准。",
       "ALREADY_APPROVED": "该记录已被批准。",
+      "TRANSACTION_ON_HOLD": "交易已被冻结。解除冻结之前无法批准此记录。",
+      "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决之前无法批准此付款。",
+      "REFUND_STARTED": "交易已进入退款流程。此卖家付款无法再发送。",
+      "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。同一交易不能再退款。",
       "ROW_NOT_HELD": "此退款未被每日退款限额挂起，无需解除。",
       "ALREADY_RELEASED": "此退款已解除。",
       "CLOSURE_NOT_FOUND": "未找到该关闭申请。",

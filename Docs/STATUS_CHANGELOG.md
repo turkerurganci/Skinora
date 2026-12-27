@@ -4,6 +4,12 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-28 — T172t ✓ (PR #429, doğrulama tur 3 PASS, ⚠ PARA): aynı işlem için hem ödeme hem iade gidemez; sonucu belirsiz TRON gönderimi yinelenmez, yönetici "önce zincire bakın" bildirimi alır.
+
+**Önceki güncelleme:** 2026-12-27 — F10 (Pazar Yeri) planı yazıldı: 47 görev, T176–T222; hepsi bekliyor. T173 ve T175 F10 kapısından (T219) sonra.
+
+**Önceki güncelleme:** 2026-12-28 — T172t ⏳ yapım bitti (PR #429, ⚠ PARA): satıcı ödemesi ve alıcı iadesi gönderilmeden hemen önce işlem kilit altında yeniden okunur; aynı işlem için ikisi birden gidemez. Backlog 🔴 `QueuedPayoutSkipsHoldCheck` kapandı. Doğrulama tur 1 FAIL (tek bulgu: itiraz bayrağı yarışta yanlış kalabiliyordu) düzeltildi. Düzeltme 3 (sahip kararı): sonucu belirsiz TRON ödemesi/iadesi yeniden gönderilmez, elle bakılır; yeniden doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-27 — T172r ✓ (PR #420, doğrulama tur 1 PASS): koruma biterken 20 sn'de bir mutabakat okuması, ikinci görüş 10 dk (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-27 — T172r ⏳ yapım bitti (PR #420): takas koruması biterken mutabakat okuması 20 sn'de bir (platform kuyruğunun en çok yarısı), ikinci görüş 60 → 10 dk, erken okuma karar vermez; T172s (#421, #422) dala alındı, migration onun üstüne yeniden üretildi; doğrulama bekliyor (⚠ PARA).

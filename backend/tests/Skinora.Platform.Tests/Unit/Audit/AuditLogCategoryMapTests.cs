@@ -66,8 +66,10 @@ public class AuditLogCategoryMapTests
 
         // 5 wallet base + 1 T77 hot→cold consolidation + 3 T157 outbound-row
         // closure steps (proposed / approved / rejected) + 1 T169 outbound
-        // transfer approval + 1 T169a deposit refund limit release = 11.
-        Assert.Equal(11, actions.Count);
+        // transfer approval + 1 T169a deposit refund limit release
+        // + 1 T172t payout closed for a refund = 12.
+        Assert.Equal(12, actions.Count);
+        Assert.Contains(AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND, actions);
         Assert.Contains(AuditAction.OUTBOUND_TRANSFER_APPROVED, actions);
         Assert.Contains(AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED, actions);
         Assert.Contains(AuditAction.OUTBOUND_ROW_CLOSURE_PROPOSED, actions);

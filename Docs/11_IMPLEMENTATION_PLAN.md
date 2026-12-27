@@ -1,6 +1,6 @@
 # Skinora — Implementation Plan
 
-**Versiyon: v1.20** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — F10 (Pazar Yeri, T176–T222) eklendi, T222 TRON gönderim günlüğü; T173 ve T175 F10 kapısından sonra. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
+**Versiyon: v1.21** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — F10'un T172t koşulu karşılandı (#429); T222'ye imza öncesi TRON hataları eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
 
 **Atıf haritası (v1.18):** Plan faz başına bölündü; bir görevin kabul kriteri için tüm bu dosyayı değil yalnız ilgili faz dosyasını oku. Bölüm numaraları ve başlık metinleri taşındığı dosyada aynen korunur ("11 §F8", "11 §7.6", "11 T150" atıfları anlamını korur).
 
@@ -79,7 +79,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6
                   F4 (kısmen F2 ile paralel başlayabilir — sidecar iskeletleri F0'da kurulur)
 ```
 
-> **Sonraki fazlar:** F6 → F7 → F8 → F9 sıralıdır (F8 içindeki paralellik §F8 "Sıra" notunda). **F10 bu sıranın istisnasıdır:** T172t'den sonra başlar, F10 kapısı (T219) T173 ve T175'ten önce geçer (F10 içindeki paralellik §F10 "Paralel gruplar"da).
+> **Sonraki fazlar:** F6 → F7 → F8 → F9 sıralıdır (F8 içindeki paralellik §F8 "Sıra" notunda). **F10 bu sıranın istisnasıdır:** T172t'den sonra başlar (birleşti, PR #429: koşul karşılandı), F10 kapısı (T219) T173 ve T175'ten önce geçer (F10 içindeki paralellik §F10 "Paralel gruplar"da).
 
 > **Not:** F4'ün sidecar iskeletleri F0'da kurulur (T14, T15). F4'ün iş mantığı task'ları F3'e bağımlıdır. F5 frontend task'ları F2+F3+F4 API'lerine bağımlıdır.
 
@@ -247,4 +247,4 @@ Aşağıdaki özellikler MVP kapsamı dışıdır (10_MVP_SCOPE §3). Task liste
 
 ---
 
-*Skinora — Implementation Plan v1.20*
+*Skinora — Implementation Plan v1.21*

@@ -14,6 +14,9 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// <see cref="NotificationType.ADMIN_PAYMENT_FAILURE"/> in-app notification for
 /// every admin. The outbound transfer (payout / refund / sweep) exhausted its
 /// retries and is parked in FAILED awaiting a manual admin retry.
+/// T172t (⚠ PARA): when the outcome is unknown the type is
+/// <see cref="NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN"/> — the money may
+/// have left, and the text says to look at the chain before sending by hand.
 /// </summary>
 public sealed class TransferDispatchFailedAdminNotificationConsumer
     : AdminBroadcastNotificationConsumerBase<TransferDispatchFailedEvent>
@@ -34,7 +37,9 @@ public sealed class TransferDispatchFailedAdminNotificationConsumer
 
     protected override AdminNotificationTemplate BuildAdminTemplate(TransferDispatchFailedEvent domainEvent) =>
         new(
-            Type: NotificationType.ADMIN_PAYMENT_FAILURE,
+            Type: domainEvent.OutcomeUnknown
+                ? NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN
+                : NotificationType.ADMIN_PAYMENT_FAILURE,
             Parameters: new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["TransactionId"] = domainEvent.TransactionId.ToString("D"),

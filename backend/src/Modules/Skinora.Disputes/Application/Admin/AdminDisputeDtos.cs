@@ -114,4 +114,6 @@ public enum AdminResolveDisputeStatus
     TransactionOnHold,
     InvalidStateTransition,
     ValidationFailed,
+    PayoutBlocksRefund,
+    ConcurrentModification,
 }

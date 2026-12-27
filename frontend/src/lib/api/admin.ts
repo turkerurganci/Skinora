@@ -1387,7 +1387,16 @@ export interface OutboundApprovalRow {
   toAddress: string;
   retryCount: number;
   createdAt: string;
+  /** T172t — why the row would not be sent even when approved; null when nothing blocks it. */
+  blockReason?: OutboundBlockReason | null;
 }
+
+/** T172t — also the 409 code AD41 answers with (07 §9.35). */
+export type OutboundBlockReason =
+  | "TRANSACTION_ON_HOLD"
+  | "ACTIVE_DISPUTE"
+  | "REFUND_STARTED"
+  | "PAYOUT_MAY_HAVE_LEFT";
 
 export interface OutboundApprovalQueue {
   /** The gate's state: true = rows leave without approval. */

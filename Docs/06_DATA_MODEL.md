@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.60** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — §9.4 `OutflowHeldAt`'i boşaltan yollara TRON'un belirsiz cevabı, §9.10 yer bekleyen iade tanımı (hedef; ⚠ PARA). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.61** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi (⚠ PARA): §9.8 ve §9.9 yeni değerleri T172t'nin değerlerinden sonra gelir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -302,9 +302,10 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (backlog `F7Gate-EventsWithoutConsumer`, 07 §7.11, 02 §10.3) |
 | `DELIVERY_DETECTED` | Alıcı | Teslimat taraması item'ın satıcıdan çıkıp alıcıya geldiğini aynı turda gördü, envanter kanıtı kapısı kapalı; alıcıdan kontrol edip onaylaması istenir (`P2P-DeliveryPollingJob`, 02 §9.2) |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) |
-| `BUYER_TRADE_URL_INVALID` | Alıcı | **(T172g)** Steam alıcının işleme kayıtlı takas bağlantısını reddetti (alıcı yeniden üretmiş); alıcı işlem sayfasından yenisini kaydetmeli (03 §3.5a, 07 §7.6c). İşlem başına en çok 24 saatte bir. Enum'un son değeri (int olarak saklanır) |
+| `BUYER_TRADE_URL_INVALID` | Alıcı | **(T172g)** Steam alıcının işleme kayıtlı takas bağlantısını reddetti (alıcı yeniden üretmiş); alıcı işlem sayfasından yenisini kaydetmeli (03 §3.5a, 07 §7.6c). İşlem başına en çok 24 saatte bir |
+| `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | **(T172t, ⚠ PARA)** Bir ödeme ya da iade gönderiminin sonucu belirsiz: para gitmiş olabilir, elle göndermeden önce zincire bakılır (05 §3.3, DEPLOY_RUNBOOK §M.5). Kesin başarısızlık `ADMIN_PAYMENT_FAILURE` olarak kalır. Enum'un son değeri (int olarak saklanır) |
 
-> **v3.0 (P2P) değişikliği:** `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti). `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). **Toplam 29 değer** — `DELIVERY_DETECTED` (2026-10-02, `P2P-DeliveryPollingJob`) ve ardından `ADMIN_RECONCILIATION_MISMATCH` (2026-10-23, T165: günlük mutabakatın defter ↔ zincir uyuşmazlığı adminlerin gelen kutusuna ve kanallarına; ağ başına olduğu için işleme bağlı `ADMIN_PAYMENT_FAILURE` kullanılamadı) en sona eklendi; `Notification.Type` int olarak saklandığı için mevcut değerlerin sırası değişmedi. `PAYOUT_ISSUE_RESOLVED` backlog `F7Gate-EventsWithoutConsumer` ile eklendi: `SellerPayoutIssueResolvedEvent` yayınlanıyor ama tüketicisi yoktu, dolayısıyla sorununu bildiren satıcı çözüldüğünde hiçbir şey duymuyordu. En yakın tip (`SELLER_PAYMENT_SENT`) yeniden kullanılamadı çünkü şablonu `{Amount}` istiyor ve bu olay tutar taşımıyor; admin yolunda ise gözlenmiş bir transfer değil bir karar vardır. `ADMIN_PLATFORM_OUTAGE` (T63a) bu tabloda eksikti, eklendi. Katalog ile `NotificationTemplates.*.resx` arasındaki eşleşme `NotificationTemplateParityTests` ile 4 dilde zorlanır (T118).
+> **v3.0 (P2P) değişikliği:** `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti). `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). **Toplam 31 değer** (son ikisi T172g ve T172t) — `DELIVERY_DETECTED` (2026-10-02, `P2P-DeliveryPollingJob`) ve ardından `ADMIN_RECONCILIATION_MISMATCH` (2026-10-23, T165: günlük mutabakatın defter ↔ zincir uyuşmazlığı adminlerin gelen kutusuna ve kanallarına; ağ başına olduğu için işleme bağlı `ADMIN_PAYMENT_FAILURE` kullanılamadı) en sona eklendi; `Notification.Type` int olarak saklandığı için mevcut değerlerin sırası değişmedi. `PAYOUT_ISSUE_RESOLVED` backlog `F7Gate-EventsWithoutConsumer` ile eklendi: `SellerPayoutIssueResolvedEvent` yayınlanıyor ama tüketicisi yoktu, dolayısıyla sorununu bildiren satıcı çözüldüğünde hiçbir şey duymuyordu. En yakın tip (`SELLER_PAYMENT_SENT`) yeniden kullanılamadı çünkü şablonu `{Amount}` istiyor ve bu olay tutar taşımıyor; admin yolunda ise gözlenmiş bir transfer değil bir karar vardır. `ADMIN_PLATFORM_OUTAGE` (T63a) bu tabloda eksikti, eklendi. Katalog ile `NotificationTemplates.*.resx` arasındaki eşleşme `NotificationTemplateParityTests` ile 4 dilde zorlanır (T118).
 
 ### 2.14 NotificationChannel
 
@@ -392,8 +393,9 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `OUTBOUND_ROW_CLOSURE_REFUSED` | Güvenlik | Onay, gözden geçirenin görmesi gereken bir sebeple reddedildi: aynı admin, hash uyuşmazlığı, zincirde başarısız ya da bilinmeyen hash (07 §9.32, T157) |
 | `OUTBOUND_TRANSFER_APPROVED` | Fon | **T169 ⚠ PARA.** Admin, `outbound.auto_send_enabled` kapalıyken bir satıcı ödemesini ya da alıcı iadesini gönderime bıraktı (07 §9.35 AD41). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, ücreti, alıcı adresi; satırın tutarı ve alıcısı değişmez |
 | `DEPOSIT_REFUND_LIMIT_RELEASED` | Fon | **T169a ⚠ PARA.** Admin, ağın depozit iade günlük tavanına takılan bir iadeyi tavanın üstünde gönderime bıraktı (07 §9.35 AD42, 08 §3.3c). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, tavan, son 24 saatin toplamı, ilk bekleme anı; tutar ve alıcı değişmez, satır toplama sayılır |
+| `SELLER_PAYOUT_CLOSED_FOR_REFUND` | Fon | **T172t ⚠ PARA.** Gönderilmemiş satıcı ödemesi, işlem iade yoluna girdiği için kalıcı olarak kapatıldı (05 §3.3 "Ödeme / iade dışlaması"). `EntityType=BlockchainTransaction`; aktör kararı veren admin ya da `SYSTEM` (gönderim işi). `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, varsa onay anı |
 
-> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **35 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
+> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **36 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
 
 ### 2.20 TimeoutFreezeReason
 
@@ -1038,7 +1040,8 @@ Tüm blockchain transferlerinin kaydı — gelen ödemeler, iadeler ve satıcı 
 | `ErrorMessage` | string(500) | NULL | Giden transfer hata durumunda mesaj (bekleyen gönderimde bekleme sebebi, ör. `FEE_ABOVE_CAP: …`) |
 | `ApprovedAt` | datetime | NULL | **T169 ⚠ PARA.** Admin'in bu giden satırı gönderime bıraktığı an (07 §9.35 AD41). `outbound.auto_send_enabled` `false` iken gönderim işi `SELLER_PAYOUT` ve `*_REFUND` satırını yalnız bu doluysa gönderir; `SWEEP` ve `REFUND_FEE_SWEEP` (T160c) beklemez. Onaysız satır `PENDING` kalır, `RetryCount` artmaz, `FAILED` olmaz. Bir kez yazılır, silinmez |
 | `ApprovedByAdminId` | Guid | NULL | **T169.** Onaylayan admin (`ApprovedAt` ile birlikte dolar). FK yok — onaylayan `OUTBOUND_TRANSFER_APPROVED` audit satırında da durur |
-| `DepositRefundCountedAt` | datetime | NULL | **T169a ⚠ PARA.** Gönderim işinin bu iadeyi ağın depozit iade günlük tavanına saydığı an (08 §3.3c): depozitten çıkan iade ailesi satırı tartıya girip geçince, **yayından önce**, ağın kilit satırı altında yazılır. Tavan = son 24 saatte bu alanı dolu, `FAILED` olmayan satırların `Amount` toplamı. NULL = sayılmadı (henüz gönderilmedi, tavanda bekliyor ya da depozit iadesi değil — sıcak cüzdan iadesi, payout, sweep) |
+| `DispatchStartedAt` | datetime | NULL | **T172t ⚠ PARA.** Gönderim işinin satırı imza servisine verdiği an; **yayından önce** commit edilir (`SELLER_PAYOUT` / `BUYER_REFUND`'da işlemin satır kilidi altında). Türler: iki ağda `SELLER_PAYOUT` ve `BUYER_REFUND`; TRON'da ayrıca öteki `*_REFUND` türleri. Dolu ve hash'siz satır "gitmiş olabilir" sayılır: ödemede doluysa alıcı lehine karar ve iade engellenir. **TRON'da** damgalı, hash'siz satır bir daha gönderilmez: `FAILED` olur ve damgası kalır. Servis kesin "imzalanmadı" derse geri NULL olur. Sweep türlerinde hep NULL. Migration hash'siz `PENDING` / `FAILED` satırları `CreatedAt` ile doldurur: denenmiş (`RetryCount > 0`) ödeme ve alıcı iadesi, TRON'da denenmiş bütün iade türleri ve TRON'da `DepositRefundCountedAt` dolu `PENDING` iadeler (o alan yayından hemen önce yazılır; çökmede geriye kalan iz odur) |
+| `DepositRefundCountedAt` | datetime | NULL | **T169a ⚠ PARA.** Gönderim işinin bu iadeyi ağın depozit iade günlük tavanına saydığı an (08 §3.3c): depozitten çıkan iade ailesi satırı tartıya girip geçince, **yayından önce**, ağın kilit satırı altında yazılır. Tavan = son 24 saatte bu alanı dolu, `FAILED` olmayan satırların `Amount` toplamı; TRON'da sonucu belirsiz `FAILED` satır da sayılır (hash boş, `DispatchStartedAt` dolu — T172t). NULL = sayılmadı (henüz gönderilmedi, tavanda bekliyor ya da depozit iadesi değil — sıcak cüzdan iadesi, payout, sweep) |
 | `DepositRefundLimitHeldAt` | datetime | NULL | **T169a.** Tavanın bu satırı ilk beklettiği an (admin alarmı bu geçişte bir kez); satır gidince de tarihçe olarak kalır. Şu an bekliyor = `Status = PENDING`, bu alan dolu, `DepositRefundCountedAt` NULL |
 | `DepositRefundLimitReleasedAt` | datetime | NULL | **T169a ⚠ PARA.** Admin'in bekleyen iadeyi tavanın üstünde gönderime bıraktığı an (AD42, `DEPOSIT_REFUND_LIMIT_RELEASED`). Dolu satır toplamdan bağımsız gider, toplama yine sayılır |
 | `DepositRefundLimitReleasedByAdminId` | Guid | NULL | **T169a.** Serbest bırakan admin (`DepositRefundLimitReleasedAt` ile birlikte dolar). FK yok — audit satırında da durur |
@@ -1049,11 +1052,13 @@ Tüm blockchain transferlerinin kaydı — gelen ödemeler, iadeler ve satıcı 
 >
 > **Gönderim kuralı (2026-09-06 ölçümü):** Bu ayrım yüzünden `WRONG_TOKEN_REFUND` satırı **olduğu gibi broadcast edilemez.** Sidecar kendisine gönderilen sembolü kontrata çevirir (`RefundService.resolveContract`), dolayısıyla `Token` alanı iletilirse depozit adresinden onda **bulunmayan** token istenmiş olur ve iade hiç yayınlanamaz. `OutgoingTransferDispatchJob` bu tek tipte `ActualTokenAddress`'i sembole geri çevirip onu gönderir (allowlist gereği daima USDT ya da USDC); kontrat çözülemezse satır `WRONG_TOKEN_CONTRACT_UNRESOLVED` ile terminal FAILED olur ve admin uyarısı düşer.
 >
+> **İade nedeniyle kapatılan ödeme (T172t, ⚠ PARA):** `SELLER_PAYOUT` satırı `FAILED` olur, `ErrorMessage` `REFUND_SUPERSEDED_PAYOUT` ile başlar ve `DispatchStartedAt` NULL kalır: para çıkmamıştır, yeniden denenmez. Yeni durum değeri eklenmedi; izleme ekranı bu satırı başarısız transfer saymaz (07 §9.36).
+>
 > **Silme politikası:** Workflow Record (Arşivlenebilir) — DELETE tanımlı değil; yaşam döngüsü boyunca Status, ConfirmationCount, RetryCount güncellenir. Terminal state sonrası frozen. Archive tabloya taşınabilir (§8.8).
 >
-> **Retry notu:** Giden transferlerde (SELLER_PAYOUT, BUYER_REFUND, EXCESS_REFUND, WRONG_TOKEN_REFUND, LATE_PAYMENT_REFUND, INCORRECT_AMOUNT_REFUND, SWEEP) başarısız olursa exponential backoff ile yeniden denenir (3 deneme: 1dk, 5dk, 15dk — 05 §3.3). RetryCount ve ErrorMessage bu süreci takip eder.
+> **Retry notu:** Giden transferlerde (SELLER_PAYOUT, BUYER_REFUND, EXCESS_REFUND, WRONG_TOKEN_REFUND, LATE_PAYMENT_REFUND, INCORRECT_AMOUNT_REFUND, SWEEP) başarısız olursa exponential backoff ile yeniden denenir (3 deneme: 1dk, 5dk, 15dk — 05 §3.3). RetryCount ve ErrorMessage bu süreci takip eder. **TRON'da SWEEP dışındaki türler yalnız imzalanmadığı kesinse yeniden denenir** (T172t, ⚠ PARA); sonuç belirsizse satır hemen `FAILED` olur (`TxHash` NULL, `DispatchStartedAt` dolu, `RetryCount` artmaz). `TxHash` dolu `FAILED` satır ise zincirde geri dönmüştür: para çıkmamıştır. **İstisna:** T172t'den önce birden çok denenmiş TRON satırı; hash yalnız son denemenindir, önceki bir deneme gitmiş olabilir. `RetryCount > 0` bunu gösterir, ama çökmeyle kesilen deneme sayaca yazılmaz; önce zincire bakılır (DEPLOY_RUNBOOK §M.5). TRON toplamasında (SWEEP) da hash'li `FAILED` tek başına kanıt değildir: toplama yeniden denendiği için önceki denemesi gitmiş olabilir (05 §12.10 "TRON'da belirsiz gönderim", istisnalar).
 >
-> **Ethereum gönderimi (T152, 08 §3.7.6–§3.7.7):** Ethereum servisi bir satırı (`Id`) imzaladığında imzalı baytları kendi günlüğüne yazar; aynı `Id` ile gelen her yeniden deneme **aynı** işlemi döndürür (yeni nonce yok). Ücret tavanının üstünde, ETH kuru yokken ya da göndericide gas yokken servis imzalamaz ve "bekle" der: satır PENDING kalır, `RetryCount` artmaz, `FAILED` olmaz (yukarıdaki `NextAttemptAt`). **Ethereum satırı geçici hatada (zaman aşımı, bağlantı kopması, 5xx) da hiç `FAILED` olmaz** (proje sahibi kararı 2026-10-18): 3 deneme bitince son aralıkla (15 dk) aynı `Id` ile denemeye devam eder, `RetryCount` artmaya devam eder; yalnız servisin kalıcı reddi (400) `FAILED` yapar. TRON'da yukarıdaki kural (3 deneme, sonra `FAILED`) geçerli. Aynı nonce ile ücret artırımı zincire giren işlemin hash'ini değiştirebilir; onay işi satırı `CONFIRMED`/`FAILED` yaparken `TxHash`'i servisin bildirdiği (zincirdeki) hash'le günceller (kanonik küçük harf).
+> **Ethereum gönderimi (T152, 08 §3.7.6–§3.7.7):** Ethereum servisi bir satırı (`Id`) imzaladığında imzalı baytları kendi günlüğüne yazar; aynı `Id` ile gelen her yeniden deneme **aynı** işlemi döndürür (yeni nonce yok). Ücret tavanının üstünde, ETH kuru yokken ya da göndericide gas yokken servis imzalamaz ve "bekle" der: satır PENDING kalır, `RetryCount` artmaz, `FAILED` olmaz (yukarıdaki `NextAttemptAt`). **Ethereum satırı geçici hatada (zaman aşımı, bağlantı kopması, 5xx) da hiç `FAILED` olmaz** (proje sahibi kararı 2026-10-18): 3 deneme bitince son aralıkla (15 dk) aynı `Id` ile denemeye devam eder, `RetryCount` artmaya devam eder; yalnız servisin kalıcı reddi (400) `FAILED` yapar. TRON'da yukarıdaki kural (kesin imzalanmadıysa 3 deneme, belirsizse hemen `FAILED`) geçerli. Aynı nonce ile ücret artırımı zincire giren işlemin hash'ini değiştirebilir; onay işi satırı `CONFIRMED`/`FAILED` yaparken `TxHash`'i servisin bildirdiği (zincirdeki) hash'le günceller (kanonik küçük harf).
 >
 > **Type-dependent CHECK constraint'ler:**
 > - **Gelen ödeme** (`BUYER_PAYMENT`): `PaymentAddressId NOT NULL`, `ActualTokenAddress NULL`.
@@ -2030,7 +2035,7 @@ Bakım veya Steam kesintisinde (02 §3.3, §23). Resume modeli: **TimeoutRemaini
 | User | CompletedTransactionCount | İşlem COMPLETED olduğunda | Eventual (cross-module) |
 | User | SuccessfulTransactionRate | İşlem COMPLETED, CANCELLED veya mutabakat sonu geri almasıyla REFUNDED (`DeliveryReversedAt NOT NULL`, T129) olduğunda — sadece sorumlu tarafın skoru güncellenir (§3.1 formül detayı). Geri alma dalında refresh terminal statü flush edildikten **sonra** çağrılır, aksi hâlde payda geri alınan işlemi saymadan hesaplanır | Eventual (cross-module) |
 | User | CooldownExpiresAt | İptal limiti aşıldığında | Eventual (cross-module) |
-| Transaction | HasActiveDispute | Dispute açıldığında true, tüm dispute'lar kapandığında false | Atomic (same-module) |
+| Transaction | HasActiveDispute | Dispute açıldığında, yükseltildiğinde, kapandığında ya da karara bağlandığında dispute satırlarından yeniden hesaplanır; değer değişmese de satır yazılır (`RowVersion` ilerler — T172t, tek yazan `ActiveDisputeFlag`) | Atomic (same-module) |
 
 > **Consistency modeli:** Same-module güncellemeler aynı DB transaction'da atomik yapılır. Cross-module güncellemeler Outbox dispatcher üzerinden eventual consistency ile gerçekleşir — idempotent event handler + reconciliation job gerektirir. Detay: 09 §9.6.
 
@@ -2588,7 +2593,7 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir, seed 89'dan ba
 
 ### 9.8 Bildirim Tipleri
 
-`NotificationType` tam sayı saklandığı için değerler **sona**, `BUYER_TRADE_URL_INVALID`'den sonra bu sırayla eklenir. Dört dilde şablon aynı görevde gelir (`NotificationTemplateParityTests`).
+`NotificationType` tam sayı saklandığı için değerler **sona**, bugünkü son değer `ADMIN_PAYMENT_OUTCOME_UNKNOWN`'dan (T172t) sonra bu sırayla eklenir. Dört dilde şablon aynı görevde gelir (`NotificationTemplateParityTests`).
 
 | Değer | Hedef | 03 §12.4 karşılığı |
 |---|---|---|
@@ -2614,7 +2619,7 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir, seed 89'dan ba
 
 **Yetkiler** (`PermissionCatalog`'a eklenir): `VIEW_MARKET` (S32'yi görür) · `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma). Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister (04 §8.13).
 
-**`AuditAction`** (sona eklenir; T172t'nin değeri kendi görevinde gelir):
+**`AuditAction`** (sona, bugünkü son değer `SELLER_PAYOUT_CLOSED_FOR_REFUND`'dan (T172t) sonra eklenir):
 
 | Değer | Grup | Ne zaman |
 |---|---|---|
@@ -2671,7 +2676,7 @@ Hesap **kapatma** (deaktif) ilanı silmez: yayın koşulu `IsDeactivated`'a bakt
 
 ### 9.12 Geçiş (Migration) Sırası
 
-Her adım tek başına yayınlanabilir ve pazar yeri kapalıyken davranış değiştirmez. **Ön koşul:** T172t birleşmiş olmalı; numaralar ve `AuditAction` sırası onun üstüne gelir.
+Her adım tek başına yayınlanabilir ve pazar yeri kapalıyken davranış değiştirmez. **Ön koşul karşılandı:** T172t birleşti (PR #429); numaralar, `AuditAction` ve `NotificationType` sırası onun üstüne gelir.
 
 | # | Migration | İçerik | Neden bu sırada |
 |---|---|---|---|

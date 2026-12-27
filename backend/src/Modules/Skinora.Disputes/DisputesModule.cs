@@ -33,6 +33,12 @@ public static class DisputesModule
             Skinora.Transactions.Application.Delivery.IDeliveryMisdeliveryEscalator,
             MisdeliveryDisputeEscalator>();
 
+        // T172t (⚠ PARA) — same shape: the last check before a payout is sent
+        // reads the dispute rows, not only the transaction's flag.
+        services.AddScoped<
+            Skinora.Transactions.Application.Transfers.IActiveDisputeReader,
+            ActiveDisputeReader>();
+
         return services;
     }
 }

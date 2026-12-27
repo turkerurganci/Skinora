@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v5.9 (⚠ PARA):** §4.5 ve §24.1: göndermeden önceki son denetim yapıldı.)
+
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı (v5.8; ⚠ PARA), hedef; kod yok:** §24.1 "İstisna sayılmayan ayrı iş"e T222: TRON'da belirsiz gönderimin yeniden kendiliğinden denenmesi P2P'yi de kapsar; öneri — ⚠.)
 
 2026-12-27 (**pazar yeri sahip kararları ve plan doğrulaması tur 2 kapanışı (v5.7; ⚠ PARA), hedef; kod yok:** üç proje sahibi kararı: Ethereum izlemesi ücretsiz planda, bakiye mutabakatı 6 saatte bir (§24.1 istisna 7, §24.7); ortak tavan dolunca P2P satıcı ödemesi de sırada bekler, tavan değişmez (§4.5, §24.1 yeni istisna 14, §24.7); belirsiz gönderim için "gönderilmedi" beyanı yapılmaz (§24.7). Sıcak cüzdandan çıkan P2P iadesinin beklemesi öneridir — ⚠.)
@@ -69,6 +71,10 @@
 
 ## 03_USER_FLOWS.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.25:** kural değişmedi; §2.4 adım 5'te son denetim (bugün) ile tavanda bekleme (hedef) yan yana. İki dal v3.20–v3.21 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
+2026-12-28 (**T172t kapanışı (v3.21; ⚠ PARA):** §12.3'e sonucu belirsiz ödeme/iadenin ayrı yönetici bildirimi.)
+
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri (v3.24), hedef; kod yok:** §13.17 kapasite alarmı 3 günden uzun bekleyen pazar yeri iadesini de kapsar.)
 
 2026-12-27 (**pazar yeri sahip kararları ve plan doğrulaması tur 2 kapanışı (v3.23; ⚠ PARA), hedef; kod yok:** §2.4 adım 5 ve §13.18 adım 9: P2P ödemesi günlük tavanda bekler; §13.17: belirsiz gönderim elle çözülür, zamanı belirsiz ödemede tek yöneticinin kararı yeter, yönetici bekleyen P2P toplamını görür.)
@@ -78,6 +84,8 @@
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri (v3.21; ⚠ PARA), hedef; kod yok:** §13.2 en çok 5 dakikalık okuma; §13.4 toplu yeniden açma; §13.14 küçük ödeme, kesinleşmeyen ödeme, ayrı iade; §13.17 yönetici iptalinde iade, bekleme nedeni, takılan ödeme; §13.20 dört yeni satır.)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 1 düzeltmeleri (v3.20; ⚠ PARA), hedef; kod yok:** §13.2, §13.5 ve §13.11 okuma yoğunluğu; §13.14 zamanı okunamayan ve tutma sırasında kesinleşen ödeme; §13.17 pazar yeri ödemesinin onayı ve ödeme zamanı kararı; §13.18 onay para çıkmadan önce, yaptırımlı hedef bekler.)
+
+2026-12-27 (**T172t — gönderimden önceki son denetim (v3.20; ⚠ PARA):** §2.4 adım 5'e iki madde: dondurma/itirazda ödeme bekler, iade yolunda kalıcı kapanır, onay geçersiz kılmaz; ters yönde gitmiş ya da gitmiş olabilecek ödemede alıcı lehine karar ve iade yok.)
 
 2026-12-27 (**pazar yeri akış ve ekran doğrulaması tur 2 kapanış düzeltmeleri (v3.19; ⚠ PARA):** §13.1 `/private-sale` ve girişten dönüş; §13.2 yeni ağa ilk ödeme adresi, yoğunluk engeli, gizli başlayan ilan; §13.9 ve §13.15 tek nedensiz satıcı metni; §13.13 yoldaki ödeme uyarısı; §13.15 yoğunluk hâli, açılma eşiği, bildirimsiz ağ gizlenmesi; §13.17 ve §13.20 yönetici iptali; §13.18 en kötü bekleme ve gönderim anı denetimi; §12.4.)
 
@@ -95,6 +103,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v4.34:** kural değişmedi. İki dal v4.27 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri (v4.33), hedef; kod yok:** S32'ye yer bekleyen pazar yeri iadelerinin sayısı ve toplamı; bekleyen P2P satırına iadeler dahil; S22 metni "{n} gönderim sırada".)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 4 düzeltmeleri (v4.32), hedef; kod yok:** S22'nin tavanda bekleyen sayısı sıcak cüzdandan çıkan P2P iadelerini de kapsar.)
@@ -108,6 +118,8 @@
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri (v4.28; ⚠ PARA), hedef; kod yok:** S27, S28 ve S30'a kişi başına okuma sınırı metni; S29'da iade edilemeyen küçük ödeme bildirimi; S30'da toplu yeniden açma ve eksik hesap koşulunun kaynağı; S32'de karar bekleyen ödeme sayısı, sıranın bekleme nedeni, takılan ödeme.)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 1 düzeltmeleri (v4.27; ⚠ PARA), hedef; kod yok:** S27, S28, S29 ve S30'a okuma yoğunluğu metni; S29 süreleri ve "listeye döndü" sözünün kaynağı; §7.8 menü ve §7.17 S08 uyarısının kaynak ucu; §8.13 S22'de pazar yeri ödemesi onay listesi, S32'de ödeme zamanı kararı.)
+
+2026-12-27 (**T172t (v4.27; ⚠ PARA):** §8.11 S22 onay paneline "Engelli satır": Onayla kapalı, nedeni yazılı (dört neden); sonradan doğan engel onay penceresinde hata.)
 
 2026-12-27 (**pazar yeri akış ve ekran doğrulaması tur 2 kapanış düzeltmeleri (v4.26; ⚠ PARA):** S24, S25, S27, S30 yoğunluk hâli; S27 yeni ağ adresi uyarısı ve gizli yayın sonucu; S29 nedensiz alıcı kapanış metni, yönetici iptali, satıcı iptal penceresi, payından büyük iade metni; S30 "Kaldırıldı" nedenleri; S32 iptal penceresi ve açılma eşiği; §7.17 S01 ve S02; §3.1–§3.3 izlenebilirlik.)
 
@@ -145,7 +157,13 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.65 (⚠ PARA):** §12.10 ve §12.13'te T172t "yapıldı"; T179'a kadar DEPLOY_RUNBOOK §M.5'in geçerli olduğu yazıldı. İki dal v3.54–v3.58 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı — v3.64 (⚠ PARA), hedef tasarım; kod yok:** §12.10: yeniden gönderme aracı satırın zincirde taşıdığı token'ı arar; "Yer bekleyen pazar yeri iadesi" yalnız yeri açılmamış iadedir; tabloda gereksiz belirsiz sayılan cevap kalmadığı için o cümle silindi; #429'un güncellediği satırların listesi tamamlandı; TRON'da otomatik denemenin geri gelmesi sahip kararı değil öneridir.)
+
+2026-12-28 (**T172t kapanışı (v3.58; ⚠ PARA):** §3.3: belirsiz sonuç olayda açık alan (`OutcomeUnknown`) ve ayrı bildirim; hash'li `FAILED` = para çıkmadı kuralına T172t'den önce birden çok denenmiş TRON satırı istisnası.)
+
+2026-12-28 (**T172t düzeltme 3 (v3.57; ⚠ PARA):** §3.3 "Retry stratejisi"ne TRON istisnası: sonucu belirsiz ödeme/iade yeniden gönderilmez, hemen `FAILED` + alarm; damga TRON'da bütün iade türlerinde. Ethereum paragrafındaki "TRON'da kural değişmedi" düzeltildi.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri — v3.63 (⚠ PARA); proje sahibi kararı:** §12.10 "TRON'da belirsiz gönderim" yeniden yazıldı: belirsiz kalan TRON ödeme ve iadesi yeniden denenmez, hemen `FAILED` olur, alarm verir, elle çözülür (T172t, #429); eski "ikinci ödeme ancak elle doğar" gerekçesi yanlıştı. Hash'li `FAILED`'ın anlamı ve istisnaları (T172t'den önceki satır, toplama). Yeniden gönderme aracı TRON'da her satır türünde sahipsiz gönderim arar, damga yoksa `CreatedAt`'ten; `RetryCount` 0 olur. Elle yordam: benzer açık satır, iki başarılı gönderim, 300 saniye bekleme. "Yer bekleyen pazar yeri iadesi" tanımı ve 72 saat alarmı. §12.13 TRON ön koşullarına gönderim günlüğü (T222).)
 
@@ -164,6 +182,12 @@
 2026-12-27 (**Pazar yeri API ve dış bağlantı — v3.56, hedef tasarım; kod yok:** Onay bekleyen ödemeye ayrı sınır konmadı, alarm eklendi; ödeme ve iade gönderilmeden hedef adres yaptırım listesinde aranır. §12.2'ye iki satır (işlem detayının pazar yeri görünümü; yönetici sorgusu ve bildirim hedefi) ve yaptırım taramasının sabitlenmiş adresleri; §12.5 P2P ret kodunun adı; §12.6 "Listeye yeni adres eklenince" tablosu (⚠ GÜVENLİK); §12.10 yönetici onayı bekleyen ödeme yer tutmaz ve arkasındakileri durdurmaz, onaylanınca yeniden tartılır (⚠ PARA); §12.10 ve §12.13 TRON, backlog `TronRefundAfterSweepFromDeposit` kapanmadan açılmaz; §12.11 satıcının kendi eşya numarası istisnası; §12.14 07 ve 08'deki karşılıkların haritası.)
 
 2026-12-27 (**Pazar yeri mimarisi — v3.55, hedef tasarım; kod yok:** yeni §12: modül sınırı ve P2P koduna dokunulan yerlerin listesi, ilan ve sipariş durum makineleri, siparişin aynı kimlikle `Transaction`'a dönüşmesi, eşya ayırma kilidi, dönüşüm anındaki denetimler, kesinleşme payı, işler, Steam okuma öncelikleri, ödeme payı ve sırası, liste ve satıcı gizliliği, olaylar ve alarmlar, açma-kapatma; §3.1 ve §11'e birer satır. v3.54 T172t'nindir (ayrı dal); onun bölümlerine dokunulmadı.)
+
+2026-12-27 (**T172t düzeltme 2 (v3.56; ⚠ PARA):** §3.3 "Ödeme / iade dışlaması": itiraz satırları ham SQL ipucu (`NOLOCK`) yerine ayrı bağlantı havuzunda `READ UNCOMMITTED` ile okunur; davranış aynı. Ayrı havuzun nedeni: yalıtım düzeyi havuza dönen bağlantıda kalır.)
+
+2026-12-27 (**T172t düzeltme 1 (v3.55; ⚠ PARA):** §3.3 "Ödeme / iade dışlaması": açık itiraz hem bayraktan hem itiraz satırından okunur; bayrak satırlardan hesaplanır ve işlem satırı her itiraz yazımında yazılır; itiraz satırlarının kilitsiz okunma gerekçesi. Belirsiz cevapta "AD33–AD37 ile kapatır" yönlendirmesi §M.5'e çevrildi: araç `FAILED` satırı kabul etmiyor.)
+
+2026-12-27 (**T172t (v3.54; ⚠ PARA):** §3.3 tablosuna "Ödeme / iade dışlaması" satırı: satır kilidi + `RowVersion`, `DispatchStartedAt` damgası yayından önce commit, kilit sırası, belirsiz cevapta fail-closed, kapsam dışı türler.)
 
 2026-12-27 (**T172r (v3.53; ⚠ PARA):** §4.4a: yeni "Okuma sıklığı" (pencere, 6 istek/dk bütçe, olağan sıra, 10 sn'lik iş, `SkipWhenRunning`, `SettlementFastPoll:Enabled`) ve "`PayoutEligibleAt`'ten önce karar yok" (`HoldUntilEligible`, `SettlementSightingsCompletedAt`) paragrafları; anomali teyidi süreye bağlandı; karar tablosu 60 → 10 dk.)
 
@@ -233,7 +257,13 @@
 
 ## 06_DATA_MODEL.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v6.61 (⚠ PARA):** §9.8 değerleri `ADMIN_PAYMENT_OUTCOME_UNKNOWN`'dan, §9.9 değerleri `SELLER_PAYOUT_CLOSED_FOR_REFUND`'dan sonra eklenir; §3.8 retry notuna TRON toplaması istisnası (05 §12.10); §9.12 ön koşulu karşılandı. İki dal v6.50–v6.53 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı — v6.60 (⚠ PARA), hedef tasarım; kod yok:** §9.4 `OutflowHeldAt`'i boşaltması gereken yollara `HandleUnknownOutcomeAsync` ve iki çağıranı; §9.10 yer bekleyen iade "yeri açılmamış" koşulunu taşır.)
+
+2026-12-28 (**T172t kapanışı (v6.53; ⚠ PARA):** §2.13 `ADMIN_PAYMENT_OUTCOME_UNKNOWN` (31 değer, sona eklendi; migration yok); §3.8 retry notunda hash'li `FAILED` satırın T172t öncesi istisnası.)
+
+2026-12-28 (**T172t düzeltme 3 (v6.52; ⚠ PARA):** `DispatchStartedAt` TRON'da bütün iade türlerine yazılır, migration doldurması genişledi; belirsiz `FAILED` iade tavana sayılır; retry notunda TRON kuralı.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri — v6.59 (⚠ PARA), hedef tasarım; kod yok:** §9.4 TRON'da belirsiz denemenin damgaları kalır, satır yeniden denenmez; `OutflowHeldAt`'i boşaltan yollara çökmeden kalan TRON satırı eklendi; §9.10 yer bekleyen pazar yeri iadesi.)
 
@@ -252,6 +282,10 @@
 2026-12-27 (**Pazar yeri API ve dış bağlantı — v6.52, hedef tasarım; kod yok:** §9.3.4 `ApprovalAttempts` eklendi (04 §8.13 onay denemelerini ister, tabloda yeri yoktu), `PayoutQueuedAt` yönetici onayından sonra yer kalmamasını da kapsar; §9.7 TRON'un ön koşulu ve Steam okuma ayarlarının ölçüm atfı; §9.10 "Ödeme payı" yönetici onayı bekleyen ödemeyi saymaz.)
 
 2026-12-27 (**Pazar yeri veri modeli — v6.51, hedef tasarım; kod yok:** yeni §9: sekiz varlık (`MarketplaceAccount`, `Product`, `Listing`, `ListingNetwork`, `Order`, `Review`, `SellerFault`, `NetworkState`), enum'lar, `Transaction` / `BlockchainTransaction` / `User` / `Notification` alanları, kısıt ve indeksler, `marketplace.*` ayarları, bildirim tipleri, yetkiler, saklama, geçiş sırası, izlenebilirlik; §1.1 ve §7.1'e işaret satırları. v6.50 T172t'nindir (ayrı dal); onun bölümlerine dokunulmadı.)
+
+2026-12-27 (**T172t düzeltme 1 (v6.51; ⚠ PARA):** `Transaction.HasActiveDispute` satırı: dispute satırlarından hesaplanır, değer değişmese de yazılır.)
+
+2026-12-27 (**T172t (v6.50; ⚠ PARA):** §3.8 `BlockchainTransaction.DispatchStartedAt` (+ migration doldurması) ve iade nedeniyle kapatılan ödeme notu (`FAILED` + `REFUND_SUPERSEDED_PAYOUT`); §2.19 `SELLER_PAYOUT_CLOSED_FOR_REFUND` (36 değer).)
 
 2026-12-27 (**T172s düzeltmesi — v6.49:** §2.31 `VisitEndReason.ADMIN` (yönetim paneline geçiş; kolon metin, migration yok) ve §2.30 `LEFT` ayrıntı listesi.)
 
@@ -286,6 +320,14 @@
 
 ## 07_API_DESIGN.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v4.46:** kural değişmedi. İki dal v4.37–v4.41 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
+2026-12-28 (**T172t kapanışı (v4.41; ⚠ PARA):** §8.1 `ADMIN_PAYMENT_OUTCOME_UNKNOWN`; §7.11 sonucu belirsiz ödemede satıcı metni "inceleniyor", satıcının dilinde.)
+
+2026-12-28 (**T172t doğrulama tur 2 eki (v4.40; ⚠ PARA):** §7.10 409 `DISPUTE_CLOSED` karara bağlanmış itirazı da kapsar: alıcı karardan sonra itirazı yeniden yükseltip satıcı ödemesini bekletemez.)
+
+2026-12-28 (**T172t düzeltme 3 (v4.39; ⚠ PARA):** §9.35 `PAYOUT_MAY_HAVE_LEFT` satırı: TRON'da sonucu belirsiz her ödeme `FAILED` olur ve kapatma aracıyla bağlanamaz.)
+
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri — v4.45, hedef tasarım; kod yok:** §13.8 AD63 `marketRefundsWaitingCount`, `marketRefundsWaitingTotal`; bekleyen P2P sayılarına iadeler dahil.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 4 düzeltmeleri — v4.44, hedef tasarım; kod yok:** §13.9 AD38 bekleyen P2P sayıları sıcak cüzdandan çıkan iadeleri de kapsar.)
@@ -301,6 +343,10 @@
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 1 düzeltmeleri — v4.39 (⚠ PARA), hedef tasarım; kod yok:** `MARKET_BUSY`, `ORDER_REQUEST_IN_PROGRESS`, kişi başına Steam okuması sınırı; MK6, MK7, MK8, MK14 sahiplik kuralı ve testi, bütün yeni uçlar için "başkasının kaydı yok gibi" kuralı; MK2 kapalı listeleri; MK13 sayılar; MK16 `amount` tanımı; MK21 `isExtended`, sabitlenen süreler, `listing`; yeni AD64 (pazar yeri ödemesinin onayı) ve AD65 (ödeme zamanı kararı); AD40 `marketPayouts` ve `DESTINATION_SANCTIONED`; kapatma siparişleri tek tek kapatır; nginx logunda sorgu kesilir.)
 
 2026-12-27 (**Pazar yeri uçları — v4.38, hedef tasarım; kod yok:** yeni §13: 24 kullanıcı ucu (MK1–MK24) ve 12 yönetici ucu (AD52–AD63), her birinin yetkisi, isteği, cevabı, hata kodları, istek sınırı ve tekrar gelen istekteki davranışı; satıcı adını süzme kuralı; hangi alanın kime döndüğü; `GET /users/:steamId` için ayrı istek sınırı; P2P'nin yeni ret kodu `ITEM_HAS_MARKET_ORDER`; `market-order` canlı mesajları; izlenebilirlik. Var olan 14 uca ve RT1'e kısa hedef notu. v4.37 T172t'nindir.)
+
+2026-12-27 (**T172t düzeltme 1 (v4.38; ⚠ PARA):** §7.9 ve §7.10'a 409 `TRANSACTION_CHANGED_CONCURRENTLY`; §7.8'de aynı kodun ikinci nedeni; §9.35 `PAYOUT_MAY_HAVE_LEFT` satırında kapatma aracının sınırı.)
+
+2026-12-27 (**T172t (v4.37; ⚠ PARA):** §9.30 AD29 409 `PAYOUT_MAY_HAVE_LEFT` / `OUTBOUND_DISPATCH_PAUSED` / `TRANSACTION_CHANGED_CONCURRENTLY`; §9.35 AD40 `blockReason` ve AD41'in aynı adlı dört 409 kodu; §7.8, §9.21, §9.22a 409 `TRANSACTION_CHANGED_CONCURRENTLY`; §9.36 izleme sayılarında kapatılan ve engelli satır sayılmaz.)
 
 2026-12-27 (**T172s — v4.36, izleme uçları:** §9.36 AD43–AD51 (`/admin/monitoring/*`) ve sayıların formülleri; §10.4 P4 `POST /telemetry/events` (her zaman 204); §2.9 ziyaret ölçümü limiti; §3.1 S23 satırı; §9 ve §9.11 `VIEW_MONITORING` (13. yetki).)
 
@@ -360,7 +406,11 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.70 (⚠ PARA):** kod listesinin aslı §3.3b'dedir, §11.5 ona işaret eder; belirsiz satırına imzadan önceki iki hâl ve T222 (14). İki dal v3.60–v3.61 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı — v3.69 (⚠ PARA):** §11.5 tablosunun TRON sütunu T172t'nin koduna eşitlendi: dört TRX adımı kodu ve `INVALID_MASTER_MNEMONIC` kesin kümede, `STAKE_ACCOUNT_MISCONFIGURED` çıktı; tek liste koddadır, tablo §3.3b'ye işaret eder. Ethereum sütununun bir kısmı bugün uygulanıyor.)
+
+2026-12-28 (**T172t düzeltme 3 (v3.61; ⚠ PARA):** §3.3b'ye "TRON'da tek deneme" satırı: imzalanmadığı kesin sayılan cevapların listesi, ötekiler belirsiz. Hata tablosu ve §3.7 yeniden deneme satırı hizalandı. Servis sözleşmesi değişmedi.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri — v3.68 (⚠ PARA):** §11.5 tablosunun TRON sütunu T172t'den beri uygulanır; TRON'da belirsiz cevaptan sonra servise yeniden sorulmaz, "Eski damga" hâli doğmaz; günlük kaybında gönderimi durdurma adımını T179 yazar. §3.3a'da okunamayan geçmişin damgası.)
 
@@ -377,6 +427,8 @@
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 1 düzeltmeleri — v3.62 (⚠ PARA), hedef tasarım; kod yok:** §11.2 okuma yeri işleme ayrılır, kuyrukta bekleme kalktı, P2P yalnız kendi okumalarını sayar, çok sayfalı envanter, süreler tek tabloda, taşınabilen sipariş hesabı; §11.3 takas kısıtı ucunun engel kodu; §11.4 yalnız beklenen token'ın reddi adresi kilitler; §11.5 kesinleşmiş blokla sorulur, cevaptaki ağ denetlenir; §11.6 sipariş başına gönderim yükü eklendi, tablo ve ücretli plan maliyeti yeniden hesaplandı, ayrı hesap üçüncü yol.)
 
 2026-12-27 (**Pazar yeri entegrasyonları — v3.61, hedef tasarım; kod yok:** Ethereum mutabakatı saatlik varsayılır, ücretli plan açılıştan önce sorulur. yeni §11: Steam envanter kuyruğunun altı sınıfı ve sınırı, engelin ayırt edilmesi, okunup teslim edilmiş son blok zamanı (⚠ PARA), imza servisinin tavanı ve kalanı bildirmesi (⚠ PARA), Ethereum bakiye mutabakatının sıklığı ve iki yükü birlikte hesaplayan kota tablosu, kota alarmı, TRON sipariş tavanının formülü, defter mutabakatının yükü, pazar yerinin ayrı Steam fiyat istemcisi, ölçülecekler (Ö1–Ö8). §2.6, §3.7.4 ve §7'ye kısa hedef notu. v3.60 T172t'nindir.)
+
+2026-12-27 (**T172t (v3.60; ⚠ PARA):** §3.3b "Son denetim" satırı: satır kilidi altında yeniden okuma, damganın hangi servis cevabında geri alındığı. Servis sözleşmesi değişmedi.)
 
 2026-12-27 (**T172r (v3.59; ⚠ PARA):** §2.6 tablosuna "Mutabakat okuma bütçesi" satırı (sık okuma ≤ 6 istek/dk, mutabakatın toplamı ≤ 8/12); §2.3.1 bilinen sınır paragrafında anomali teyidi. İstek biçimi ve 429 soğuması değişmedi.)
 
@@ -447,6 +499,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v1.21; `plan/11_F10.md` v1.6, `plan/11_F9.md` v1.49 (⚠ PARA):** F10'un T172t koşulu karşılandı; T222'ye (14) imza öncesi TRON hataları (backlog `TronPreSignErrorsLookUnknown`), 15 kriter; T179 (11)'den gereksiz kalan backlog kapatma ibaresi çıktı; T178, T179, FK10-2 atıfları. İki dal `plan/11_F9.md` v1.48 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
+
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı (`plan/11_F10.md` v1.5; ⚠ PARA):** T222 yeniden yazıldı (14 kriter): günlüğün başlangıç anı geri yüklemeyi de sayar ve damgası ondan eski satır yeniden imzalanmaz; süresi dolmuş ama ölümü kanıtlanmamış kayıtta "bekle"; bloğa hiç girmeyen işlemin çıkışı; "zaten var" cevabı başarıdır; TRON'da kuyruk yaşı alarmı; otomatik denemenin geri gelmesi öneri — ⚠. T179'da zincirdeki token, arama yapılamazsa ret, sidecar testi ve T180 / T198 ile çakışma; T204 (12); T219 (3) ve FK10-6. Ana dosya değişmedi.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri (v1.20; `plan/11_F10.md` v1.4; ⚠ PARA):** yeni T222 (TRON servisine gönderim günlüğü, ardından otomatik deneme; T179, T203 ve T220'den sonra, T221'den önce; kapıyı bekletmez), F10 47 görev. T179'da TRON araması her satır türünde, Ethereum'da kabul edilen satırın gerçekten gönderilmesi, T172t'den önceki satırlar, §D adımı; T203 (11) ve (14) TRON'un yeni kuralı; T204'te yer bekleyen pazar yeri iadesi; T221 T222'yi bekler; §7.7.)
@@ -458,6 +512,8 @@
 2026-12-27 (**pazar yeri sahip kararları ve plan doğrulaması tur 2 kapanışı (`plan/11_F10.md` v1.1; ⚠ PARA):** "Sahibe sorulacaklar" dokuz satır, ilk dördü cevaplandı, dokuzuncusu hukuk metni; T180 6 saatlik mutabakat ve eşikler; T179 "gönderilmedi" beyanı yok, elle çözüm yordamı; T203 P2P ödemesi de ortak tavanda bekler (başlığı değişti), T201, T204, T212, T213, T215 ekleri; T176 kabul edilmiş ödeme satırı yoksa davranışı; T182 ve T197 tamamlanan satış sayısı; T204 → T196, T215 → T204, T210 ve T211 → T191 bağımlılıkları; FK10-2, FK10-3, FK10-5, FK10-6 ve §7.7 güncellendi. Ana dosya değişmedi.)
 
 2026-12-27 (**F10 — Pazar Yeri fazı (v1.19; yeni `plan/11_F10.md` v1.0, `plan/11_F9.md` v1.48):** 46 görev, T176–T221 (aynı dosyalara dokunan ya da aynı konudaki küçük komşu işler tek görevde): P2P'de bugün var olan açıklar (T176–T180), zemin (T181–T188), ilan (T189–T192), sipariş (T193–T197), para (T198–T205), yönetim ve açma-kapatma (T206, T207), arayüz (T208–T215), uçtan uca test, ölçüm, prova ve kapı (T216–T219), TRON'a özgü işler (T220, T221; ilk açılışı engellemez). Ortak kriterler O1–O7, "Sahibe sorulacaklar" tablosu, bağımlılık çizelgesi, 20 paralel grup, FK10-1 … FK10-8 ve §7.7 izlenebilirlik (iki yönlü). Ana dosyada atıf haritası, §3, §3.1, §5, §6.2, §7 ve altbilgi sürümü güncellendi. T173 ve T175 F10 kapısına (T219) bağlandı (sahip kararı 2026-12-27). Kaynak: 02 §24, 03 §13, 04 S24–S32, 05 §12, 06 §9, 07 §13, 08 §11.)
+
+2026-12-27 (**T172t — görev tanımı (`plan/11_F9.md` v1.48; ⚠ PARA):** satıcı ödemesi gönderilmeden önce son denetim; on kabul kriteri, sıra canlıdan ve pazar yerinin ödeme kısmından önce.)
 
 2026-12-27 (**T172r — yeni görev (`plan/11_F9.md` v1.47; ⚠ PARA):** "T172r: Sık mutabakat okuması — takas koruması biterken alıcının teklif listesi 20 sn'de bir okunur; ikinci görüş süresi 60 → 10 dk", T172q'nun arkasına, T173'ten önce. Kaynak backlog `BuyerEarlyExitPollWindow` (sahip kararı 2026-12-27), S19 ölçümü.)
 
@@ -537,6 +593,16 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — §M.5 (⚠ PARA):** "araç yapılmayacaktır" cümlesi daraltıldı: yapılmayacak olan "gönderilmedi" beyanıdır (sahip kararı); kesin gitmemiş satırın iki kişilik aracı ve elle çözüm yordamı F10 T179'dadır (öneri — ⚠).)
+
+2026-12-28 (**T172t kapanışı (⚠ PARA):** §K.10 durdurmadan sonra bekleme 1 dk → en az 300 sn; §N.8 (a) damgalı TRON `PENDING` satırı yeniden gönderilmez, `FAILED` olur; §M.5 T172t öncesi satır istisnası, yeni bildirim adı, "gönderilmedi" aracının yapılmayacağı.)
+
+2026-12-28 (**T172t düzeltme 3 (⚠ PARA):** §M.5 başına sonucu belirsiz TRON satırı (önce Tronscan; elle yalnız hash yazılmaz); §K.10'a kurulumdan önce bakılacak iki sorgu.)
+
+2026-12-27 (**T172t düzeltme 1 (⚠ PARA):** §M.5 "Satıcı ödemesi gitmiş olabilir" satır durumuna göre ayrıldı: `FAILED` satır kapatma aracıyla bağlanamaz. Bekletilen iade `outbound-awaiting-approval` alarmına girer (alarm tablosu).)
+
+2026-12-27 (**T172t (⚠ PARA):** yeni §M.5 engelli ödeme ve iade satırları; §K.10 kurulum notu: migration gönderim durdurulmuşken uygulanır.)
 
 2026-12-27 (**T172r (⚠ PARA):** §I.6 "Okuma sıklığı" (pencere, gözlem satırı hacmi, süren 429'da `SETTLEMENT_FAST_POLL_ENABLED=false`, panelde *Deleted* turlar) ve karar tablosu; §C ayar satırları (60 → 10), §G.4 10a ve kısayol notları, §I.3–§I.4, §K.9.)
 
