@@ -165,7 +165,7 @@ MVP'nin hedefi:
 - Satıcıya fiyat rehberi (sitedeki en ucuz teklif ve Steam fiyatı)
 - Pazar yerine ayrı süreler, limitler ve yönetici açma-kapama ayarı
 - İlk açılışta yalnız Ethereum; TRON, izleme kapasitesi büyütülünce açılır (02 §24.7)
-- P2P akışının davranışı değişmez (02 §24.1'deki iki sayaç istisnası dışında)
+- P2P akışının davranışı değişmez (istisnaların tam listesi: 02 §24.1)
 
 ---
 
