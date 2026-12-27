@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v4.25** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — T172r: §4.5.1 sık okuma (süre bitiminden 10 dk önce, 20 sn'de bir), ikinci görüş 60 → 10 dk, anomali teyidi ≥ 10 dk. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.0** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — §24 Pazar Yeri eklendi (hedef; canlıya çıkıştan önce); §2.3 ve §4.3 istisnaları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -44,7 +44,7 @@ Platformdaki her işlem aşağıdaki 8 adımdan oluşur:
 
 - Her işlem tek bir item içerir
 - Sadece item karşılığı kripto ödeme yapılır (barter yok)
-- İşlemi her zaman satıcı başlatır
+- İşlemi her zaman satıcı başlatır (istisna: pazar yerinde siparişi alıcı başlatır, ilanı satıcı açar — §24)
 - İşlem detayları (item, fiyat, kabul edilen ağlar) oluşturulduktan sonra değiştirilemez — değiştirmek isteyen satıcı iptal edip yeniden başlatır
 - Sadece tradeable item'larla işlem yapılabilir (trade lock'lu ve trade-protected item'lar desteklenmez)
 - Aynı item aynı anda birden fazla açık işlemde kullanılamaz — ikinci işlem oluşturma denemesi reddedilir
@@ -125,7 +125,7 @@ Her işlem adımı için ayrı timeout süresi bulunur:
 
 - Satıcı fiyatı doğrudan stablecoin miktarı olarak girer (örn: 100 USDT)
 - Platform fiyata müdahale etmez — iki taraf anlaştıysa fiyat serbesttir
-- MVP'de kullanıcıya piyasa fiyatı gösterilmez
+- MVP'de kullanıcıya piyasa fiyatı gösterilmez (istisna: pazar yerinde satıcıya fiyat rehberi — §24.2)
 - Arka planda piyasa fiyat verisi çekilir ancak sadece fraud tespiti için kullanılır
 
 ### 4.4 Ödeme Edge Case'leri
@@ -722,4 +722,114 @@ Platform kendi sürecini garanti eder, üçüncü taraflardan (Steam, blockchain
 
 ---
 
-*Skinora — Product Requirements v4.13*
+## 24. Pazar Yeri Gereksinimleri
+
+> **Durum: hedef — henüz uygulanmadı** (keşif 2026-12-27). Proje sahibi kararı: pazar yeri canlıya çıkıştan **önce** yapılır. Karar kaydı ve her kararın kaynağı: `PRODUCT_DISCOVERY_STATUS.md` §5.29.
+
+### 24.1 Tanım ve P2P ile İlişki
+
+Satıcı, Steam envanterindeki eşyayı fiyatıyla herkese açık listeye koyar. Alıcı aynı ürünü satanları karşılaştırır, istediği satıcıdan alır. Ödeme, teslim ve satıcıya ödeme emanet modeliyle yapılır (§2.1): eşya satıcıdan alıcıya doğrudan gider, platform yalnız parayı tutar.
+
+- **P2P davranışı değişmez.** Bugünkü akış (satıcının belirli bir alıcı için işlem açması) kuralları, süreleri, limitleri ve ekranlarıyla aynen kalır. Kabul ölçütü: P2P'nin mevcut testleri değiştirilmeden geçer.
+- **Ortak kalanlar:** ödeme doğrulama (§4), komisyon hesabı (§5), teslim doğrulama (§9.2), mutabakat ve satıcıya ödeme (§4.5), iade (§4.6), anlaşmazlık (§10). Pazar yeri için bu kuralların ikinci bir sürümü yazılmaz.
+- **Pazar yerine özgü olanlar:** ilan, ürün sayfası, sipariş, süreler (§24.5) ve limitler (§24.6).
+- Pazar yeri tek bir yönetici ayarıyla kapatılır. Kapanınca yeni ilan ve sipariş alınmaz; süren siparişler ve P2P etkilenmez. Ayar kapalı başlar.
+
+### 24.2 İlan
+
+| Gereksinim | Detay |
+|---|---|
+| Kim açabilir | P2P'de işlem açabilen satıcı: Mobile Authenticator aktif, Steam hesabı takasa uygun (§9.1a), hesabı engelsiz, kabul ettiği her ağda kayıtlı ödeme adresi var |
+| Hangi eşya | Takas edilebilir ve izi kurulabilen eşya (§9.2). Kasa, çıkartma, ajan gibi izsiz eşya satışa konamaz |
+| Toplu satışa koyma | Satıcı birden çok eşya seçer, her birine fiyat yazar, tek seferde yayınlar. Uygun olmayan eşya nedeni yazılarak dışarıda kalır, diğerleri yayınlanır |
+| Fiyat sınırı | İşlem limitleri geçerlidir (§8). 50 USDT altında TRON kabul edilmez (§4.2) |
+| Fiyat rehberi | Satıcı fiyat girerken sitedeki en ucuz teklifi ve Steam pazar fiyatını görür. Steam fiyatının yanında "genelde daha yüksektir" notu durur; fiyat alınamazsa alan boş kalır, ilan engellenmez. Alıcı Steam fiyatını görmez |
+| Fiyat sapması | Steam fiyatından sapma eşiğini (§14.4) aşan ilan yayınlanmaz, yönetici incelemesine düşer. Fiyat değişikliğinde kontrol yinelenir |
+| Fiyat değiştirme | Sipariş yokken serbesttir. Alıcı "Satın al" dediği anda fiyat o siparişe sabitlenir. Fiyat, alıcı sayfayı açtıktan sonra değiştiyse sipariş oluşmaz, alıcıya yeni fiyat gösterilip yeniden onayı istenir |
+| Ömür | 30 gün. 3 gün kala satıcıya bildirim gider; satıcı ilanlarını tek işlemle 30 gün uzatır. Uzatılmayan ilan listeden kalkar, silinmez, yeniden açılabilir |
+| Kaldırma | Satıcı istediği an kaldırır. Siparişi süren eşyada önce sipariş iptal edilir (§24.4) |
+| P2P ile çakışma | Aynı eşya aynı anda iki açık işlemde olamaz (§2.3). Satıcı ilandaki eşya için P2P işlemi açarsa ilan kendiliğinden kalkar; eşyanın süren siparişi varsa P2P işlemi mevcut §2.3 kuralıyla reddedilir |
+
+### 24.3 Liste ve Ürün Sayfası
+
+- **Girişsiz erişim:** ürünler, fiyatlar ve satıcılar Steam girişi olmadan görülür. Giriş satın alırken ve satışa koyarken istenir. Erişim engelleri (§21.1) herkese uygulanır.
+- **Aynı ürün** = aynı Steam pazar adı: eşya, desen ailesi, aşınma sınıfı, StatTrak / Souvenir ayrımı. Örnek: "AK-47 | Redline (Field-Tested)". Her birinin tek ürün sayfası vardır.
+- **Teklif satırı:** satıcının fiyatı, aşınma değeri, desen numarası, çıkartmalar, satıcının adı, puanı ve tamamlanan işlem sayısı, kabul ettiği ağlar.
+- **Sıralama:** satın alınabilir en ucuz teklif başta. Eşit fiyatta önce puanı yüksek olan, sonra ilanı eski olan gelir. Alıcı en ucuzu almak zorunda değildir, istediği satıcıyı seçer.
+- **Fiyat gösterimi:** listede satıcının fiyatı görünür. Komisyon ve varsa ağ ücreti satın alma adımında ayrı satırlardır; toplam, onaydan önce gösterilir.
+- **Arama ve filtre:** ad, silah türü, aşınma sınıfı ve değer aralığı, fiyat aralığı, StatTrak / Souvenir, kabul edilen ağ.
+- **Satıcı gizliliği:** satıcının Steam profil bağlantısı ve SteamID'si liste ve ürün sayfasında gösterilmez, yanıtlarda da yer almaz. Gerekçe: tarafları site dışında anlaşmaya ve sahte hesap dolandırıcılığına açar. Taraflar birbirinin Steam profilini sipariş onaylandıktan sonra görür (§22).
+
+### 24.4 Sipariş Akışı
+
+| Adım | Ne olur | P2P karşılığı (§2.2) |
+|---|---|---|
+| 1. Satın al | Alıcı teklifi ve ağı seçer, toplamı görür, onaylar. Takas bağlantısı ve o ağın iade adresi profilinden gelir; yoksa bir kez istenir ve kaydedilir. Eşya alıcıya ayrılır, başkası alamaz | Alıcı kabulü (adım 2) |
+| 2. Satıcı onayı | Satıcı tek işlemle onaylar. Onay hazırlık onayıdır: eşyanın hâlâ satıcıda ve takas edilebilir olduğu, izi ve alıcının takas bağlantısı bu anda doğrulanır (§9.2). Doğrulama yapılamazsa onay verilmez | Hazırlık onayı (adım 3) |
+| 3–7. Ödeme → satıcıya ödeme | Değişmez | Adım 4–8 |
+
+**Para, satıcı onaylamadan istenmez.** Ödeme adresi alıcıya onaydan önce gösterilmez (§2.2 adım 3 ile aynı kural). Gerekçe: cevap vermeyen satıcı yüzünden zincir üzerinde iade ve ağ ücreti doğmaz.
+
+| Durum | Sonuç |
+|---|---|
+| Satıcı süresinde cevap vermez | Sipariş kapanır. Satıcının **bütün** ilanları listeden gizlenir; satıcı dönünce tek işlemle yeniden açar. Alıcıya aynı ürünün satın alınabilir en ucuz teklifi önerilir; yeni sipariş alıcının onayıyla açılır, kendiliğinden açılmaz. Satıcının puanı düşmez; yaptırım gizlemedir (§24.6) |
+| Satıcı reddeder | Sipariş kapanır, o ilan listeden kalkar, alıcıya sıradaki teklif önerilir. Satıcının puanı düşmez (§24.6) |
+| Alıcı, satıcı onayından önce vazgeçer | Sipariş kapanır, ilan listeye döner. Puana etkisi yoktur |
+| Alıcı, onaydan sonra ve ödemeden önce vazgeçer ya da ödeme süresi dolar | İptal edilir, ilan listeye döner. Alıcının puanına ve iptal limitine yazılır (§13, §14.2) |
+| Satıcı onayladıktan sonra iptal eder ya da göndermez | P2P kuralları (§7, §3.2, §14.2) |
+| İptal sonrası gelen ödeme | §4.4 gecikmeli ödeme kuralı: iade adresine döner. İlan bu sırada yeniden satılabilir; her siparişin ödeme adresi ayrıdır |
+
+Alıcı kendi ilanını satın alamaz.
+
+### 24.5 Süreler
+
+| Adım | Varsayılan |
+|---|---|
+| Satıcının siparişi onaylaması | 30 dakika |
+| Alıcının ödemesi | 60 dakika |
+| Satıcının eşyayı göndermesi | 12 saat |
+
+Süreler P2P ayarlarından ayrı ayarlardır, yönetici değiştirir. Dondurma (§3.3) ve uyarı (§3.4) kuralları geçerlidir. Sipariş, satıcıya bütün açık bildirim kanallarından (§18.1) gider.
+
+### 24.6 Limitler ve Kötüye Kullanım
+
+| Limit | Olağan hesap | Yeni hesap (§14.3 süresi içinde) |
+|---|---|---|
+| Listedeki ilan | 100 | 10 |
+| Satıcının teslim etmediği açık sipariş | 5 | 3 |
+| Alıcının ödemediği açık sipariş | 3 | 3 |
+
+- Teslim edilmiş ve mutabakat bekleyen satışlar satıcı limitine sayılmaz. **P2P limitinden farklıdır:** P2P'de mutabakat bekleyen işlem de sayılır; aynı kural pazar yerinde satıcıyı haftada 5 satışla sınırlardı.
+- Pazar yeri siparişleri P2P'nin eşzamanlı işlem ve yeni hesap limitlerine, P2P işlemleri de pazar yeri limitlerine sayılmaz.
+- Satıcı limite ulaşınca ilanları gizlenir, bir teslimat tamamlanınca kendiliğinden geri gelir.
+- 7 gün içinde 3 siparişi reddeden ya da cevapsız bırakan satıcı 24 saat satışa çıkamaz. Gerekçe: göstermelik düşük fiyatla başa geçmeyi önler.
+- Teslim etmeme yaptırımı (§14.2) ve aynı çift arasında işlem kuralı (§14.1) iki kanalı birlikte sayar.
+- Değerlerin hepsi yönetici ayarıdır.
+
+### 24.7 İlanın Güncel Kalması
+
+Steam envanter okuması dakikada yaklaşık 10 istekle sınırlıdır ve teslim doğrulamasıyla aynı kuyruğu paylaşır (08 §2.6). Bütün ilanlar sürekli taranmaz; doğruluk, paranın hareketinden önceki adımda sağlanır:
+
+| An | Kontrol | Okunamazsa |
+|---|---|---|
+| Satışa koyma | Eşya satıcıda, takas edilebilir, izi kurulabilir | İlan yayınlanmaz |
+| Satın al | Satıcının envanteri taze okunur; eşya yoksa ilan kalkar, satıcı rahatsız edilmez | Sipariş açılır — sonraki satır korur, para henüz istenmemiştir |
+| Satıcı onayı | §24.4 adım 2 | Onay verilmez, ödeme adresi gösterilmez |
+| Arka plan | Kuyrukta boş yer varken, en uzun süredir bakılmamış satıcıdan başlanır | Atlanır, ilan kalır |
+
+- **Öncelik:** teslim doğrulama ve satıcı onayı okumaları her zaman ilan okumalarından önce gelir.
+- Okuma satıcı başınadır: tek okuma satıcının bütün ilanlarını yeniler.
+- Kabul edilen sonuç: site dışında satılmış eşya, biri satın almak isteyene ya da arka plan sırası gelene kadar listede görünür. Para kaybına yol açmaz.
+
+### 24.8 Yönetim
+
+- Yönetici ilanları ve siparişleri arar, bir ilanı gerekçe yazarak kaldırır, fiyat sapmasıyla bekleyen ilanı onaylar ya da reddeder. Her işlem denetim kaydına yazılır.
+- Pazar yeri ekranları ve eylemleri izleme sistemine eklenir (S23); arama metni kaydedilmez.
+
+### 24.9 İlk Sürüm Dışı
+
+Pazarlık (fiyat teklifi), alım emri, açık artırma, sepet (birden çok eşyayı tek ödemeyle alma), kullanıcı yorumu, izsiz eşya satışı, platform bakiyesi.
+
+---
+
+*Skinora — Product Requirements v5.0*

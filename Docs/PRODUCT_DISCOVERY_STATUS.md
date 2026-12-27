@@ -1,6 +1,6 @@
 # Skinora — Product Discovery Status
 
-**Versiyon: v1.5** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-04-05
+**Versiyon: v1.6** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-27
 
 > Bu doküman, ürün keşif (product discovery) sürecinde alınan tüm kararları kayıt altında tutan ara dokümandır.
 > Product discovery tamamlanmıştır. Final dokümanlar üretilmiştir.
@@ -287,9 +287,39 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 | Güven | Tekrar kullanım oranı |
 | Hedef rakamlar | Sonraya bırakıldı |
 
+### 5.29 Pazar Yeri (2026-12-27)
+
+Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öneri ⚠** = proje sahibi "çok kritik sorun varsa sor, diğerlerini kendin önerinle devam et" dedikten sonra öneriyle kaydedildi; faz kapısından önce tek listede gösterilir.
+
+| Başlık | Karar | Kaynak |
+|---|---|---|
+| Özellik | Satıcı envanterinden satışa koyar; aynı ürünün satıcıları tek sayfada fiyatlarıyla listelenir, satın alınabilir en ucuz başta; teslim satıcıdan alıcıya P2P altyapısıyla | Sahip |
+| Zaman | Canlıya çıkıştan önce | Sahip |
+| Yöntem | Playbook aşamaları: keşif → belgeler → plan → yapım; ayrı faz | Sahip |
+| P2P | Etkilenmez; pazar yeri kolaylık için kendi akışını kullanabilir | Sahip |
+| Sipariş sırası | Önce satıcı onayı, sonra ödeme | Sahip |
+| Cevap vermeyen satıcı | Süre dolunca ilanları gizlenir, sıradaki teklif başa geçer; dönünce tek işlemle açar | Sahip |
+| Satıcı seçimi | Alıcı baştaki teklife mecbur değil | Sahip |
+| İlk sürüm | Girer: arama, filtre, ürün sayfası, satın alma, toplu satışa koyma, fiyat değiştirme. Sonraya: pazarlık, alım emri, açık artırma, sepet | Sahip |
+| Komisyon gösterimi | Listede satıcının fiyatı; komisyon satın alırken ayrı satır, alıcı öder | Sahip |
+| Süreler | Satıcı onayı 30 dk · ödeme 60 dk · gönderim 12 saat | Sahip |
+| Girişsiz gezme | Açık; giriş satın alırken ve satarken | Sahip |
+| Satıcıya fiyat rehberi | Sitedeki en ucuz + Steam fiyatı, yalnız satıcıya | Sahip |
+| İlan ömrü | 30 gün, tek işlemle uzatma | Sahip |
+| Limitler | İlan 100 / yeni hesap 10; teslim edilmemiş sipariş 5 / 3; mutabakat bekleyen satış sayılmaz | Öneri ⚠ |
+| Ödemeyen alıcı | En çok 3 ödenmemiş sipariş; onaydan sonra vazgeçme ya da ödememe alıcının puanına ve iptal limitine yazılır | Öneri ⚠ |
+| Göstermelik satıcı | 7 günde 3 ret ya da cevapsız sipariş → 24 saat satışa çıkamaz | Öneri ⚠ |
+| Aynı ürün tanımı | Aynı Steam pazar adı; aşınma, desen, çıkartma teklif satırında | Öneri ⚠ |
+| Satıcı gizliliği | Sipariş onaylanmadan Steam profili gösterilmez | Öneri ⚠ |
+| İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma | Öneri ⚠ |
+| Fiyat sapması | Eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer | Öneri ⚠ |
+| Açma-kapama | Pazar yeri ayrı ayarla kapanır, kapalı başlar; süren siparişler ve P2P etkilenmez | Öneri ⚠ |
+
 ---
 
 ## 6. Rekabet ve Konumlandırma
+
+> **2026-12-27:** pazar yeri kararıyla (§5.29) ilk madde yalnız P2P akışı için geçerlidir.
 
 - Marketplace'lerden (CS.Money, Skinport, Buff163) farkı: eşleştirme yapmıyor, zaten anlaşmış taraflara güvenli teslim hizmeti sunuyor
 - Middleman hizmetlerinden farkı: süreç otomatik ve kişiye bağımlı değil
@@ -297,7 +327,7 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 ---
 
 ## 7. Kapsam Dışı (MVP'de Olmayacak)
-- Marketplace özellikleri (listeleme, arama, eşleştirme)
+- ~~Marketplace özellikleri (listeleme, arama, eşleştirme)~~ → kapsama alındı (2026-12-27, §5.29)
 - Barter (item-item takas)
 - Çoklu item işlemleri
 - Trade lock'lu item desteği
@@ -306,7 +336,7 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 - Admin eskalasyon sürecinin detayları
 - Mobil uygulama
 - Kullanıcı yorum/değerlendirme sistemi
-- Kullanıcıya fiyat referansı / piyasa fiyatı gösterimi
+- Kullanıcıya fiyat referansı / piyasa fiyatı gösterimi (istisna: pazar yerinde satıcıya fiyat rehberi, §5.29)
 - Ek gelir kanalları (premium üyelik vb.)
 - Diğer Steam oyunları desteği (Dota 2, TF2, Rust vb.)
 
@@ -370,4 +400,4 @@ Aşağıdaki başlıklar "olacağına karar verildi ama detayları ileriye bıra
 
 ---
 
-*Skinora — Product Discovery Status v1.5*
+*Skinora — Product Discovery Status v1.6*

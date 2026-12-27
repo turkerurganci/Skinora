@@ -10,9 +10,11 @@
 
 ## 01_PROJECT_VISION.md
 
-2026-10-17 (**T141** — §6.1 ödeme ağı ve token: yalnız USDT, TRON + Ethereum; 11 §F8 K1–K3) · 2026-03-15
+2026-12-27 (**pazar yeri keşfi (v1.3; proje sahibi kararı):** §1 "marketplace değildir" tanımı iki kullanım yoluna çevrildi (özel satış + pazar yeri), §5.3 rekabet farkı.) · 2026-10-17 (**T141** — §6.1 ödeme ağı ve token: yalnız USDT, TRON + Ethereum; 11 §F8 K1–K3) · 2026-03-15
 
 ## 02_PRODUCT_REQUIREMENTS.md
+
+2026-12-27 (**pazar yeri keşfi (v5.0; proje sahibi kararı, kararların kaynağı PRODUCT_DISCOVERY_STATUS §5.29):** yeni §24 — ilan, ürün sayfası, sipariş akışı, süreler, limitler, ilan güncelliği, yönetim, ilk sürüm dışı; §2.3 ve §4.3 istisna notları. Hedef kuraldır, kod yok.)
 
 2026-12-27 (**T172r — sık mutabakat okuması (v4.25; ⚠ PARA; proje sahibi kararı 2026-12-27):** §4.5.1: okuma süre bitiminden 10 dk önce başlar, 20 sn'de bir (bütün işlemler birlikte platform kuyruğunun en çok yarısı; 1/2/3 işlem 20/40/60 sn), 2 saat sonra 15 dk'ya döner; ikinci korumasız görüş ≥ 60 → ≥ 10 dk; anormal sonuç art arda iki okuma yerine ≥ 10 dk sürerse admin'e; yeni satır "Süre bitmeden yapılan okuma" (karar vermez, tamamlanan çift saklanır); "Bilinen sonuçları" bekleme payı 1 sa → 10 dk.)
 
@@ -314,6 +316,8 @@
 2026-10-18 (**T147 — işlem akışında ağ seçimi**: §9.5 snapshot tablosu — satıcı ödeme adresi oluşturmada kabul edilen her ağ için `TransactionNetworkOption`'da, kabulde seçilen ağın satırından `Transaction.SellerPayoutAddress`'e (06 §3.5b).) · 2026-10-18 (**T146 — kullanıcı adresleri ağ başına**: §9.5 snapshot tablosu ve örneği `UserWalletAddress` satırına çevrildi (06 §3.1a); kaynak, işlemin ağındaki profil adresi — T147'ye kadar TRON.) · 2026-10-18 (**T144 — ödenecek tutar 2 ondalıklı**: §7.2 "Ödenecek tutar" ve "Gösterim metni" satırları (komisyon kuruşa aşağı, gösterilen = beklenen, `MoneyFormat.Display` yuvarlamasız, FE önizlemesi tamsayı kuruşla); §14.2 ödenecek tutarlar 2 ondalık; §14.3 komisyon satırı (öneriyle kaydedildi — ⚠); §14.4 formül; §14.5 ızgara testi.) · 2026-10-17 (**T141** — §7.2'ye F8 hedef notu: alıcının ödeyeceği toplam 2 ondalıklı ve gösterilen = beklenen; bugünkü 6 haneli beklenen tutar / 2 haneli gösterim farkı T144'te kapanır, 11 §F8) · 2026-10-01 (**§14.4 — satıcı alacağı sıfır ya da altındaysa** — ödeme gönderilmez, ertelenir ve üçüncü ertelemede admin alert (02 §4.7, `PayoutStallsOnNonPositiveNet`).) · 2026-08-19 (**T133** — §4.4.1 Steam sidecar dizin ağacı gerçek yapıya çekildi: `bot/` ve `webhook/` dizinleri ile `TradeOfferService.ts` silindi, `TradeHoldService`/`cache`/`queue` eklendi. Yalnız ağaç güncellendi, kural metni değişmedi.)
 
 ## 10_MVP_SCOPE.md
+
+2026-12-27 (**pazar yeri keşfi (v2.4; proje sahibi kararı):** yeni §2.17; §3.3 fiyat gösterimi istisnası ve ilk sürüm dışı özellikler.)
 
 2026-12-27 (**T172r (v2.3; ⚠ PARA):** §2 ve §4'te iki görüş arası ≥ 60 → ≥ 10 dk.)
 

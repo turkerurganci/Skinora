@@ -1,6 +1,6 @@
 # Skinora — MVP Scope
 
-**Versiyon: v2.3** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — T172r: mutabakatın iki görüşü arası 60 → 10 dk (§2, §4). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#10_mvp_scopemd)
+**Versiyon: v2.4** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — §2.17 Pazar Yeri kapsama alındı (02 §24); §3.3 istisnaları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#10_mvp_scopemd)
 
 ---
 
@@ -154,6 +154,18 @@ MVP'nin hedefi:
 - Yasaklı bölge erişim engeli (OFAC/AB/BM yaptırım listesi, IP bazlı geo-block, admin tarafından güncellenebilir)
 - Yaş kısıtı (minimum 18 yaş, Steam hesap yaşı + kullanıcı beyanı ile kontrol)
 
+### 2.17 Pazar Yeri
+
+> Kapsama 2026-12-27'de alındı (proje sahibi kararı; canlıya çıkıştan önce). Kurallar: 02 §24. Henüz uygulanmadı.
+
+- Envanterden toplu satışa koyma, fiyat değiştirme, 30 günlük ilan
+- Girişsiz gezilebilen liste, arama ve filtre
+- Aynı ürünün satıcılarını en ucuzdan sıralayan ürün sayfası
+- Sipariş: alıcı seçer → satıcı 30 dakikada onaylar → alıcı öder → P2P teslim ve ödeme altyapısı
+- Satıcıya fiyat rehberi (sitedeki en ucuz teklif ve Steam fiyatı)
+- Pazar yerine ayrı süreler, limitler ve yönetici açma-kapama ayarı
+- P2P akışının davranışı değişmez
+
 ---
 
 ## 3. MVP'de Olmayan Özellikler
@@ -181,7 +193,8 @@ MVP'nin hedefi:
 |---|---|
 | Mobil uygulama | Web ile başlamak yeterli |
 | Kullanıcı yorum/değerlendirme sistemi | İtibar skoru başlangıç için yeterli |
-| Kullanıcıya piyasa fiyatı gösterimi | Fiyat serbesttir, fraud tespiti arka planda yapılır |
+| Kullanıcıya piyasa fiyatı gösterimi | Fiyat serbesttir, fraud tespiti arka planda yapılır. İstisna: pazar yerinde satıcıya fiyat rehberi (§2.17) |
+| Pazarlık, alım emri, açık artırma, sepet | Pazar yerinin ilk sürümünü geciktirir (02 §24.9) |
 
 ### 3.4 İş Modeli Genişletmeleri
 
@@ -266,4 +279,4 @@ Hedef rakamlar MVP lansmanı sonrası belirlenecektir.
 
 ---
 
-*Skinora — MVP Scope v2.2*
+*Skinora — MVP Scope v2.4*
