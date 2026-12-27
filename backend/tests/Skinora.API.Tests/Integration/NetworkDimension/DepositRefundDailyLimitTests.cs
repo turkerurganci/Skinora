@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Outbox;
@@ -88,6 +89,7 @@ public class DepositRefundDailyLimitTests : IntegrationTestBase
     private OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx) =>
         new(
             ctx,
+            new ActiveDisputeReader(ctx),
             new FakeBlockchainServiceRegistry().With(BlockchainNetwork.TRON, transfers: _tron),
             AlwaysHealthyBlockchainNetworks.Instance,
             new OneMinuteRetryPolicy(),
@@ -108,7 +110,7 @@ public class DepositRefundDailyLimitTests : IntegrationTestBase
     }
 
     private OutboundApprovalService Service(AppDbContext ctx) =>
-        new(ctx, Contracts, new BlockchainNetworkSettingsProvider(ctx), _clock, NullLogger<OutboundApprovalService>.Instance);
+        new(ctx, new ActiveDisputeReader(ctx), Contracts, new BlockchainNetworkSettingsProvider(ctx), _clock, NullLogger<OutboundApprovalService>.Instance);
 
     private async Task<BlockchainTransaction> ReloadAsync(Guid id)
     {

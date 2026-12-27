@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Outbox;
@@ -126,6 +127,7 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
     private OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx) =>
         new(
             ctx,
+            new ActiveDisputeReader(ctx),
             new FakeBlockchainServiceRegistry()
                 .With(BlockchainNetwork.TRON, transfers: _tron)
                 .With(BlockchainNetwork.ETHEREUM, transfers: _ethereum),

@@ -112,8 +112,7 @@ public sealed class PaymentRefundToBuyerConsumer
         // The buyer-favour ruling already refuses that case; this is the second
         // layer for every other source of the event. The dispatcher checks once
         // more, under the transaction's lock, before the refund is sent.
-        var exclusivity = await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken);
-        if (exclusivity.PayoutMayHaveLeft)
+        if ((await PayoutRefundExclusivity.ReadPayoutAsync(_db, transaction.Id, cancellationToken)).MayHaveLeft)
         {
             await _refundBlockedAlert.RaiseAsync(
                 transaction.Id,

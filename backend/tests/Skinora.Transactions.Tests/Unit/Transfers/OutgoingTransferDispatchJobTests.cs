@@ -75,6 +75,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         // which is what SeedRefundAsync's ActualTokenAddress fixture matches.
         _sut = new OutgoingTransferDispatchJob(
             _db,
+            _disputes,
             _registry,
             _health,
             _retryPolicy,
@@ -111,6 +112,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         other.SaveChanges();
     }
 
+    private readonly StubActiveDisputeReader _disputes = new();
     private readonly SeededNetworkSettings _settings = new();
     private readonly CapturingQueueObserver _observer = new();
     private readonly CapturingLimitObserver _limitObserver = new();
@@ -1178,6 +1180,62 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
 
         Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.TRON]);
         Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.ETHEREUM]);
+    }
+
+    // T172t doğrulama Bulgu 3 — a refund held back because the seller's payout
+    // may have left moves only with a person. It alarms on both networks
+    // whatever the gate and the approval say; TRON has no queue-age alarm.
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, false, false)]
+    [InlineData(BlockchainNetwork.ETHEREUM, false, false)]
+    [InlineData(BlockchainNetwork.TRON, false, true)]
+    [InlineData(BlockchainNetwork.ETHEREUM, true, false)]
+    public async Task T172t_A_Refund_Blocked_By_A_Payout_That_May_Have_Left_Always_Alarms(
+        BlockchainNetwork network, bool gateOpen, bool approved)
+    {
+        SetAutoSend(gateOpen ? "true" : "false");
+        _registry.With(BlockchainNetwork.ETHEREUM, transfers: _client);
+        var payout = await SeedPayoutAsync(amount: 100m);
+        payout.PayoutRow.Network = network;
+        payout.PayoutRow.Status = BlockchainTransactionStatus.FAILED;
+        payout.PayoutRow.DispatchStartedAt = _clock.GetUtcNow().UtcDateTime;
+        _db.Set<BlockchainTransaction>().Add(new BlockchainTransaction
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = payout.Transaction.Id,
+            Network = network,
+            Type = BlockchainTransactionType.BUYER_REFUND,
+            FromAddress = string.Empty,
+            ToAddress = "TBuyerRefund",
+            Amount = 100m,
+            Token = StablecoinType.USDT,
+            Status = BlockchainTransactionStatus.PENDING,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime,
+            ApprovedAt = approved ? _clock.GetUtcNow().UtcDateTime : null,
+        });
+        await _db.SaveChangesAsync();
+        _clock.Advance(TimeSpan.FromMinutes(9));
+
+        await _sut.ExecuteAsync();
+
+        Assert.Empty(_client.Calls);
+        Assert.Equal((1, TimeSpan.FromMinutes(9).TotalSeconds), _observer.Awaiting[network]);
+        Assert.Equal(0, _observer.Last[network].Rows);      // one alarm, not two
+    }
+
+    // T172t — a payout held back by a dispute asks nothing of the approver, also
+    // when only the dispute row says so (the flag on the transaction is off).
+    [Fact]
+    public async Task T172t_A_Payout_With_An_Open_Dispute_Row_Is_Not_Sent_And_Does_Not_Alarm()
+    {
+        var disputed = await SeedPayoutAsync(amount: 100m);
+        _disputes.Disputed.Add(disputed.Transaction.Id);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Empty(_client.Calls);
+        Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.TRON]);
+        Assert.Equal(0, _observer.Last[BlockchainNetwork.TRON].Rows);
     }
 
     [Fact]

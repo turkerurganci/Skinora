@@ -190,11 +190,12 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     }
 
     protected OutboundApprovalService Approvals(AppDbContext ctx) =>
-        new(ctx, Contracts, new BlockchainNetworkSettingsProvider(ctx), Clock, NullLogger<OutboundApprovalService>.Instance);
+        new(ctx, new ActiveDisputeReader(ctx), Contracts, new BlockchainNetworkSettingsProvider(ctx), Clock, NullLogger<OutboundApprovalService>.Instance);
 
     protected OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx, IBlockchainTransferClient? chain = null) =>
         new(
             ctx,
+            new ActiveDisputeReader(ctx),
             new FakeBlockchainServiceRegistry()
                 .With(BlockchainNetwork.TRON, transfers: chain ?? Chain)
                 .With(BlockchainNetwork.ETHEREUM, transfers: chain ?? Chain),
@@ -252,8 +253,9 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         Assert.Equal(ReleaseEmergencyHoldStatus.Released, outcome.Status);
     }
 
-    /// <summary>An ESCALATED dispute row; <paramref name="blocks"/> false leaves the flag off so only the ruling can stop the payout.</summary>
-    protected async Task<Guid> SeedEscalatedDisputeAsync(Transaction tx, bool blocks = true)
+    /// <summary>An ESCALATED dispute row; <paramref name="flag"/> false leaves <c>HasActiveDispute</c> wrongly off.</summary>
+    protected async Task<Guid> SeedEscalatedDisputeAsync(
+        Transaction tx, bool flag = true, DisputeType type = DisputeType.WRONG_ITEM)
     {
         await using var ctx = CreateContext();
         var dispute = new Dispute
@@ -261,14 +263,14 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             Id = Guid.NewGuid(),
             TransactionId = tx.Id,
             OpenedByUserId = Buyer.Id,
-            Type = DisputeType.WRONG_ITEM,
+            Type = type,
             Status = DisputeStatus.ESCALATED,
             CreatedAt = Start.UtcDateTime,
             UpdatedAt = Start.UtcDateTime,
         };
         ctx.Set<Dispute>().Add(dispute);
         await ctx.SaveChangesAsync();
-        if (blocks)
+        if (flag)
         {
             await ctx.Set<Transaction>().Where(t => t.Id == tx.Id)
                 .ExecuteUpdateAsync(u => u.SetProperty(t => t.HasActiveDispute, true));

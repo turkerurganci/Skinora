@@ -352,6 +352,33 @@ public class MisdeliveryDisputeEscalatorTests : IntegrationTestBase
     }
 
     /// <summary>
+    /// T172t (⚠ PARA) — an unresolved dispute found by the round always writes
+    /// the transaction row: a flag that is wrongly off is turned on, and a flag
+    /// that is already on still moves <c>RowVersion</c>, so an admin ruling that
+    /// read the transaction before this round cannot save.
+    /// </summary>
+    [Theory]
+    [InlineData(DisputeStatus.OPEN, false)]
+    [InlineData(DisputeStatus.OPEN, true)]
+    [InlineData(DisputeStatus.ESCALATED, false)]
+    [InlineData(DisputeStatus.ESCALATED, true)]
+    public async Task An_Unresolved_Dispute_Always_Writes_The_Flag(DisputeStatus status, bool flagBefore)
+    {
+        var tx = await CreateTransactionAsync();
+        await AddDisputeAsync(tx, status);
+        await Context.Set<Transaction>().Where(t => t.Id == tx.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.HasActiveDispute, flagBefore));
+        var before = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+
+        await EscalateAsync(tx);
+        await Context.SaveChangesAsync();
+
+        var after = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        Assert.True(after.HasActiveDispute);
+        Assert.NotEqual(before.RowVersion, after.RowVersion);
+    }
+
+    /// <summary>
     /// The port contract: rows land on the caller's tracked context and nothing
     /// is saved here. The escalation and the evidence capture that justifies it
     /// have to commit together — a capture saying "the item went somewhere else"

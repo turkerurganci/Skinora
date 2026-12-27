@@ -54,6 +54,11 @@ public enum OutboundBlockReason
 /// Lock order everywhere: Transactions, then BlockchainTransactions.
 /// </para>
 /// <para>
+/// <b>Disputes are read twice.</b> <c>Transaction.HasActiveDispute</c> and,
+/// next to it, the open dispute rows (<see cref="IActiveDisputeReader"/>, read
+/// without a lock): one of them is enough to hold the payout back.
+/// </para>
+/// <para>
 /// <b>What is not covered on purpose.</b> Refunds other than
 /// <c>BUYER_REFUND</c> (excess, wrong token, late or incorrect amount) return
 /// money that is not the escrowed total, and sweeps stay inside the platform. A
@@ -135,14 +140,30 @@ public static class PayoutRefundExclusivity
         };
     }
 
+    /// <summary>The seller's payout of one transaction, for the refund side.</summary>
+    public sealed record PayoutState(bool MayHaveLeft, bool IsUnsent);
+
+    public static async Task<PayoutState> ReadPayoutAsync(
+        AppDbContext db, Guid transactionId, CancellationToken cancellationToken)
+    {
+        var payouts = db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(b => b.TransactionId == transactionId && b.Type == BlockchainTransactionType.SELLER_PAYOUT);
+        return new PayoutState(
+            await payouts.Where(MayHaveLeft).AnyAsync(cancellationToken),
+            await payouts.Where(IsUnsent).AnyAsync(cancellationToken));
+    }
+
     public static async Task<State> ReadAsync(
-        AppDbContext db, Guid transactionId, CancellationToken cancellationToken) =>
-        (await ReadManyAsync(db, [transactionId], cancellationToken)).GetValueOrDefault(transactionId)
+        AppDbContext db, IActiveDisputeReader disputes, Guid transactionId, CancellationToken cancellationToken) =>
+        (await ReadManyAsync(db, disputes, [transactionId], cancellationToken)).GetValueOrDefault(transactionId)
         ?? throw new InvalidOperationException($"Transaction {transactionId} does not exist.");
 
     /// <summary>The state of several transactions, always read from the database.</summary>
     public static async Task<IReadOnlyDictionary<Guid, State>> ReadManyAsync(
-        AppDbContext db, IReadOnlyCollection<Guid> transactionIds, CancellationToken cancellationToken)
+        AppDbContext db, IActiveDisputeReader disputes, IReadOnlyCollection<Guid> transactionIds,
+        CancellationToken cancellationToken)
     {
         if (transactionIds.Count == 0) return new Dictionary<Guid, State>();
 
@@ -152,6 +173,7 @@ public static class PayoutRefundExclusivity
             .Where(t => transactionIds.Contains(t.Id))
             .Select(t => new { t.Id, t.IsOnHold, t.HasActiveDispute, t.Status, t.DeliveryReversedAt })
             .ToListAsync(cancellationToken);
+        var disputed = await disputes.FindDisputedAsync(transactionIds, cancellationToken);
 
         var rows = db.Set<BlockchainTransaction>()
             .AsNoTracking()
@@ -169,7 +191,7 @@ public static class PayoutRefundExclusivity
             t => t.Id,
             t => new State(
                 t.IsOnHold,
-                t.HasActiveDispute,
+                t.HasActiveDispute || disputed.Contains(t.Id),
                 RefundPathStatuses.Contains(t.Status) || t.DeliveryReversedAt is not null || refunded.Contains(t.Id),
                 left.Contains(t.Id),
                 unsent.Contains(t.Id)));
@@ -189,13 +211,13 @@ public static class PayoutRefundExclusivity
     /// that an unsent payout of a refunded transaction is closed.
     /// </summary>
     public static async Task<Claim> ClaimAsync(
-        AppDbContext db, Guid rowId, Guid transactionId, BlockchainTransactionType type,
-        DateTime now, CancellationToken cancellationToken)
+        AppDbContext db, IActiveDisputeReader disputes, Guid rowId, Guid transactionId,
+        BlockchainTransactionType type, DateTime now, CancellationToken cancellationToken)
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockTransactionAsync(db, transactionId, cancellationToken);
 
-        var state = await ReadAsync(db, transactionId, cancellationToken);
+        var state = await ReadAsync(db, disputes, transactionId, cancellationToken);
         var block = state.BlockFor(type);
         if (block == OutboundBlockReason.REFUND_STARTED)
         {
@@ -296,7 +318,8 @@ public static class PayoutRefundExclusivity
 
     /// <summary>A PENDING payout or buyer refund that may not leave right now.</summary>
     public sealed record BlockedRow(
-        Guid Id, Guid TransactionId, BlockchainTransactionType Type, OutboundBlockReason Reason);
+        Guid Id, Guid TransactionId, BlockchainTransactionType Type, OutboundBlockReason Reason,
+        BlockchainNetwork Network, DateTime CreatedAt);
 
     /// <summary>
     /// Every queued payout and buyer refund that is blocked, for lists and
@@ -309,7 +332,7 @@ public static class PayoutRefundExclusivity
     /// its shared locks in the opposite order to a ruling and deadlocks with it.
     /// </remarks>
     public static async Task<IReadOnlyList<BlockedRow>> ReadBlockedRowsAsync(
-        AppDbContext db, CancellationToken cancellationToken)
+        AppDbContext db, IActiveDisputeReader disputes, CancellationToken cancellationToken)
     {
         var queued = await db.Set<BlockchainTransaction>()
             .AsNoTracking()
@@ -317,16 +340,17 @@ public static class PayoutRefundExclusivity
             .Where(b => b.Status == BlockchainTransactionStatus.PENDING
                 && (b.Type == BlockchainTransactionType.SELLER_PAYOUT
                     || b.Type == BlockchainTransactionType.BUYER_REFUND))
-            .Select(b => new { b.Id, b.TransactionId, b.Type })
+            .Select(b => new { b.Id, b.TransactionId, b.Type, b.Network, b.CreatedAt })
             .ToListAsync(cancellationToken);
         var states = await ReadManyAsync(
-            db, queued.Select(b => b.TransactionId).Distinct().ToList(), cancellationToken);
+            db, disputes, queued.Select(b => b.TransactionId).Distinct().ToList(), cancellationToken);
 
         var blocked = new List<BlockedRow>();
         foreach (var row in queued)
         {
             if (states[row.TransactionId].BlockFor(row.Type) is { } reason)
-                blocked.Add(new BlockedRow(row.Id, row.TransactionId, row.Type, reason));
+                blocked.Add(new BlockedRow(
+                    row.Id, row.TransactionId, row.Type, reason, row.Network, row.CreatedAt));
         }
         return blocked;
     }
@@ -338,11 +362,12 @@ public static class PayoutRefundExclusivity
     /// </summary>
     /// <returns>True when a payout was closed; false also when it may have left.</returns>
     public static async Task<bool> CloseSupersededPayoutAsync(
-        AppDbContext db, Guid transactionId, DateTime now, CancellationToken cancellationToken)
+        AppDbContext db, IActiveDisputeReader disputes, Guid transactionId, DateTime now,
+        CancellationToken cancellationToken)
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockTransactionAsync(db, transactionId, cancellationToken);
-        var state = await ReadAsync(db, transactionId, cancellationToken);
+        var state = await ReadAsync(db, disputes, transactionId, cancellationToken);
         var closed = state.OnRefundPath
             && await CloseUnsentPayoutAsync(db, transactionId, null, now, cancellationToken);
         await dbTx.CommitAsync(cancellationToken);

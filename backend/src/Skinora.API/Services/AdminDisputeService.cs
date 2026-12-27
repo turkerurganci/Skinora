@@ -307,9 +307,9 @@ public sealed class AdminDisputeService : IAdminDisputeService
         // here it keeps the admin from getting a half-explained conflict.
         if (request.Outcome == DisputeResolutionOutcome.BUYER_FAVOR)
         {
-            var payout = await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken);
-            if (payout.PayoutMayHaveLeft) return PayoutMayHaveLeftFailure();
-            if (payout.HasUnsentPayout && await OutboundDispatchPause.IsPausedAsync(_db, cancellationToken))
+            var payout = await PayoutRefundExclusivity.ReadPayoutAsync(_db, transaction.Id, cancellationToken);
+            if (payout.MayHaveLeft) return PayoutMayHaveLeftFailure();
+            if (payout.IsUnsent && await OutboundDispatchPause.IsPausedAsync(_db, cancellationToken))
                 return Fail(AdminResolveDisputeStatus.PayoutBlocksRefund,
                     DisputeErrorCodes.OutboundDispatchPaused,
                     "Outgoing transfers are paused and this transaction has a queued payout; after a restore "
@@ -387,7 +387,10 @@ public sealed class AdminDisputeService : IAdminDisputeService
         dispute.ResolvedAt = now;
         dispute.UpdatedAt = now;
 
-        await UpdateActiveDisputeFlagAsync(transaction, dispute.Id, cancellationToken);
+        // Stays on while a sibling dispute is active (03 §6 allows several types
+        // at once). Always writes the transaction: of two rulings made in the
+        // same moment only the first is saved (T172t).
+        await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
         // ---------- Stage 8: notification + audit ----------
         // The buyer comes from the TRANSACTION, not from who opened the dispute
@@ -453,7 +456,7 @@ public sealed class AdminDisputeService : IAdminDisputeService
                 await _db.SaveChangesAsync(cancellationToken);
                 await PayoutRefundExclusivity.CloseUnsentPayoutAsync(
                     _db, transaction.Id, adminUserId, now, cancellationToken);
-                if ((await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken)).PayoutMayHaveLeft)
+                if ((await PayoutRefundExclusivity.ReadPayoutAsync(_db, transaction.Id, cancellationToken)).MayHaveLeft)
                 {
                     await dbTx.RollbackAsync(cancellationToken);
                     _db.ChangeTracker.Clear();
@@ -514,23 +517,6 @@ public sealed class AdminDisputeService : IAdminDisputeService
     /// </remarks>
     private static bool RequiresOverrideReason(TransactionStatus status)
         => status == TransactionStatus.ITEM_DELIVERED;
-
-    private async Task UpdateActiveDisputeFlagAsync(
-        Transaction transaction, Guid currentDisputeId, CancellationToken cancellationToken)
-    {
-        // Active = OPEN or ESCALATED only. The current dispute is being mutated
-        // to a resolved terminal in-flight; exclude it so the probe reflects the
-        // post-commit state. 03 §6 allows concurrent different-type disputes, so
-        // resolving one must not clear the flag while a sibling stays active.
-        var otherActiveExist = await _db.Set<Dispute>()
-            .AnyAsync(
-                d => d.TransactionId == transaction.Id
-                     && d.Id != currentDisputeId
-                     && (d.Status == DisputeStatus.OPEN || d.Status == DisputeStatus.ESCALATED),
-                cancellationToken);
-
-        transaction.HasActiveDispute = otherActiveExist;
-    }
 
     private async Task<Dictionary<Guid, AdminDisputePartyDto>> LoadPartiesAsync(
         IReadOnlyList<Guid> userIds, CancellationToken cancellationToken)

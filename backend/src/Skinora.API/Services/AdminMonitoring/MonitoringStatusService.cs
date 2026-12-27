@@ -59,6 +59,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
     private static readonly BlockchainTransactionType[] ApprovalTypes = OutboundApprovalGate.ApprovalTypes;
 
     private readonly AppDbContext _db;
+    private readonly IActiveDisputeReader _disputes;
     private readonly PlatformHealthMonitorState _health;
     private readonly IReconciliationRunHistory _reconciliation;
     private readonly PrometheusDatabaseStorageObserver _storage;
@@ -67,6 +68,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
 
     public MonitoringStatusService(
         AppDbContext db,
+        IActiveDisputeReader disputes,
         PlatformHealthMonitorState health,
         IReconciliationRunHistory reconciliation,
         PrometheusDatabaseStorageObserver storage,
@@ -74,6 +76,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
         TimeProvider clock)
     {
         _db = db;
+        _disputes = disputes;
         _health = health;
         _reconciliation = reconciliation;
         _storage = storage;
@@ -395,7 +398,7 @@ public sealed class MonitoringStatusService : IMonitoringStatusService
 
     /// <summary>T172t — a blocked row cannot be approved, so it asks nothing of the admin.</summary>
     private async Task<List<Guid>> BlockedRowIdsAsync(CancellationToken ct) =>
-        (await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, ct)).Select(b => b.Id).ToList();
+        (await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, _disputes, ct)).Select(b => b.Id).ToList();
 
     /// <summary>The approval queue screen's rows (AD40), without the blocked ones.</summary>
     private IQueryable<BlockchainTransaction> AwaitingApproval(List<Guid> blockedIds) =>

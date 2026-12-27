@@ -178,6 +178,7 @@ public sealed record ApprovalResult(
 public sealed class OutboundApprovalService : IOutboundApprovalService
 {
     private readonly AppDbContext _db;
+    private readonly IActiveDisputeReader _disputes;
     private readonly IStablecoinContractRegistry _contracts;
     private readonly IBlockchainNetworkSettingsProvider _networkSettings;
     private readonly TimeProvider _clock;
@@ -185,12 +186,14 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
 
     public OutboundApprovalService(
         AppDbContext db,
+        IActiveDisputeReader disputes,
         IStablecoinContractRegistry contracts,
         IBlockchainNetworkSettingsProvider networkSettings,
         TimeProvider clock,
         ILogger<OutboundApprovalService> logger)
     {
         _db = db;
+        _disputes = disputes;
         _contracts = contracts;
         _networkSettings = networkSettings;
         _clock = clock;
@@ -228,7 +231,7 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
 
         // T172t — the rows an approval would not send, and why.
         var states = await PayoutRefundExclusivity.ReadManyAsync(
-            _db, rows.Select(r => r.TransactionId).Distinct().ToList(), cancellationToken);
+            _db, _disputes, rows.Select(r => r.TransactionId).Distinct().ToList(), cancellationToken);
 
         // T169a — the deposit refund daily limit: every network's numbers and
         // the refunds it holds (AD42 releases one).
@@ -371,7 +374,7 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
         // T172t — says it now instead of recording an approval that sends
         // nothing. The dispatcher asks again before the send, so an approval
         // given earlier does not get past a later hold or dispute either.
-        var state = await PayoutRefundExclusivity.ReadAsync(_db, row.TransactionId, cancellationToken);
+        var state = await PayoutRefundExclusivity.ReadAsync(_db, _disputes, row.TransactionId, cancellationToken);
         if (state.BlockFor(row.Type) is { } block)
             return ApprovalResult.Blocked(block);
 

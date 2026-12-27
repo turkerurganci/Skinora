@@ -1,6 +1,6 @@
 # T172t — Satıcı ödemesi gönderilmeden önce son denetim: aynı işlem için hem ödeme hem iade gidemez (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) | **Tarih:** 2026-12-27
+**Faz:** F9 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 FAIL → düzeltme 1 yapıldı, yeniden doğrulama bekliyor) | **Tarih:** 2026-12-27
 
 ---
 
@@ -17,13 +17,43 @@ Commit `524b2c08`: yalnız test, üretim kodu `origin/main` ile aynı. Gerçek i
 
 Düzeltmeden sonra aynı testler kırmızıya döndü; beklentileri ters çevrilip `PayoutRefundExclusivityTests`'in ilk iki testi oldu.
 
+## Doğrulama tur 1 ve düzeltme 1
+
+**Sonuç: FAIL, tek engel Bulgu 1.** İlk yapımın son denetimi `HasActiveDispute` bayrağını okuyordu; bayrak iki eşzamanlı itiraz yazımında kalıcı olarak yanlış kalabiliyordu.
+
+| Bulgu | Ne | Yapılan |
+|---|---|---|
+| 1 (S1) | Bayrak zaten açıkken açılan ikinci itiraz işlem satırını yazmıyordu. Aynı anda verilen karar bayrağı kapatıyor, ödeme **açık itiraz varken** gidiyordu. Tersi: aynı anda iki karar bayrağı kalıcı açık bırakıyor, ödeme takılıyordu | İki katman (aşağıda) |
+| 2 (S4) | "Kapatma aracıyla bağlayın" yönergesi `FAILED` satırda işlemiyor | Aracın davranışı değişmedi. İki log metni, §M.5, 05, 07 ve backlog satırı düzeltildi |
+| 3 (S4) | "Ödeme gitmiş olabilir" diye bekletilen, onaysız iade alarmsız kalabiliyordu | Böyle iade onaylı olsun olmasın, otomatik gönderim açık olsun olmasın `outbound-awaiting-approval` alarmına girer. Kuyruk yaşı sayısından çıkarıldı (aynı satır iki alarm çalmasın) |
+| 4, 5 (S4) | İlk denemede kısa servis kesintisi; migration'da dar boşluk | Kod değişmedi; backlog `PayoutNotSentAttestationTool` satırına not |
+
+**Yeniden üretim:** commit `8fa6ee51`, yalnız test. İki sıra, iki ağ: değiştirilmemiş kodda 4/4 geçti, yani hata var. Düzeltmeden sonra beklentileri ters çevrildi.
+
+**Birinci katman — bayrak doğru kalır.** Bayrağı yalnız `ActiveDisputeFlag.RecomputeAsync` yazar: değeri itiraz satırlarından hesaplar ve **değer değişmese de** işlem satırını yazar. `RowVersion` ilerlediği için aynı işlemi okumuş iki yazandan yalnız ilki kaydeder; ikincisi var olan 409 `TRANSACTION_CHANGED_CONCURRENTLY` yanıtını alır. Hash gönderme ve yükseltme uçları da bu yanıtı artık verir (önceden 500 olurdu). Steam okuması kilit altında değildir.
+
+**İkinci katman — bayrağa güvenilmez.** Gönderim öncesi son denetim, onay, onay listesi ve izleme açık itiraz satırına da bakar (`IActiveDisputeReader` portu Transactions'ta, uyarlaması Disputes'ta). Kilit sırası değişmedi.
+
+**İtiraz satırı neden kilitsiz (`NOLOCK`) okunur:** itiraz yazan yol önce itiraz satırını, sonra işlem satırını yazar; gönderim ise işlem satırını kilitlemiş hâlde itiraz satırını okur. Kilitli okuma ikisini birbirine kilitlerdi. Commit edilmemiş bir itiraz görülürse ödeme yalnız bir tur bekler; yön güvenlidir. Commit edilmemiş bir kapanış okunursa bayrak hâlâ açıktır ve ödeme yine bekler.
+
+**`HasActiveDispute` yazan yollar (tarama):**
+
+| Yol | Durum |
+|---|---|
+| `DisputeService.OpenAsync`: alıcı itirazı, açılırken otomatik kapanma dahil | ✓ `RecomputeAsync` |
+| `DisputeService.SubmitTxHashAsync`: hash'le otomatik kapanma | ✓ `RecomputeAsync` |
+| `DisputeService.EscalateAsync` | ✓ `RecomputeAsync` |
+| `MisdeliveryDisputeEscalator`: sistem itirazı açma, yükseltme, zaten yükseltilmiş, karardan sonra yeniden yükseltme | ✓ dört kol da `RecomputeAsync` |
+| `AdminDisputeService.ResolveAsync`: iki karar yönü | ✓ `RecomputeAsync` |
+| İptal, zaman aşımı, mutabakat, yönetici dondurması | Bayrağı yazmaz, yalnız okur |
+
 ## Yapılan İşler
 
 - **Tek kural, tek yer:** `PayoutRefundExclusivity`. Gönderim işi, onay (AD40/AD41), alıcı lehine karar (AD29), iade kuyruğu ve izleme ekranı aynı tanımı okur.
 
 | Satır | Durum | Sonuç |
 |---|---|---|
-| Satıcı ödemesi | Dondurulmuş ya da açık/eskale itiraz | Gitmez, `PENDING` bekler, deneme hakkı harcanmaz; engel kalkınca kendiliğinden gider |
+| Satıcı ödemesi | Dondurulmuş ya da açık/eskale itiraz (bayrak **ya da** itiraz satırı) | Gitmez, `PENDING` bekler, deneme hakkı harcanmaz; engel kalkınca kendiliğinden gider |
 | Satıcı ödemesi | İade yolunda (iptal/iade durumu, geri alınmış teslimat ya da iade satırı var) | Kalıcı kapanır: `FAILED` + `REFUND_SUPERSEDED_PAYOUT`, denetim kaydı `SELLER_PAYOUT_CLOSED_FOR_REFUND` |
 | Alıcı iadesi | Ödeme gitmiş ya da gitmiş olabilir | Kuyruğa yazılmaz, yazılmışsa gitmez; alarm / hata logu |
 | Alıcı iadesi | Dondurulmuş | Bekler |
@@ -50,6 +80,8 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 
 **Testin bulduğu hata:** ilk yazımda aday sorgusu iki tabloyu birleştiriyordu ve eşzamanlı kararla kilitlendi (deadlock; çift gönderim olmadı, tur düştü). Engelli satırlar artık tablo tablo okunuyor; kilit sırası her yerde önce `Transactions`, sonra `BlockchainTransactions`.
 
+**İtiraz yazanların kendi yarışı (düzeltme 1):** `Two_Dispute_Writers_At_The_Same_Moment_Leave_The_Flag_Right`: karar ↔ yeni itiraz ve karar ↔ karar, 2 ağ, 15'er tur. Her turda bayrak itiraz satırlarıyla aynı kaldı.
+
 ## Başlatma yollarının taraması (kriter 8)
 
 | Yol | Kapsam |
@@ -57,7 +89,7 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 | Yönetici dondurması (AD19b), kullanıcı bazlı toplu dondurma (AD19d) | ✓ kapsanıyor |
 | Hesap işareti ve yaptırım eşleşmesinin otomatik dondurması | ✓ aynı `IsOnHold`; bkz. sınırlılık 3 |
 | Dondurmanın kaldırılması (AD19c), dondurmadan iptal | ✓ kalkınca gider; iptalde ödeme kapanır |
-| Alıcının açtığı ve sistemin açtığı itiraz | ✓ `HasActiveDispute` |
+| Alıcının açtığı ve sistemin açtığı itiraz | ✓ bayrak ve itiraz satırı. İlk yapımda yalnız bayrağa bakılıyordu ve bayrak yarışta yanlış kalabiliyordu (tur 1, Bulgu 1) |
 | Alıcı lehine karar (AD29) | ✓ ödeme aynı işlemde kapanır ya da karar reddedilir |
 | Satıcı lehine karar | ✓ engel kalkar, ödeme kendiliğinden gider |
 | Mutabakatta geri alınmış teslimat (otomatik iade) | ✓ iade yolu |
@@ -71,11 +103,12 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 
 - `backend/src/Modules/Skinora.Transactions/Application/Transfers/`: `PayoutRefundExclusivity.cs` (yeni), `OutgoingTransferDispatchJob.cs`, `PaymentRefundToBuyerConsumer.cs`
 - `backend/src/Modules/Skinora.Transactions/Application/Admin/`, `.../Domain/Entities/BlockchainTransaction.cs`, `BlockchainTransactionConfiguration.cs`
-- `backend/src/Modules/Skinora.Disputes/Application/`: `DisputeService.cs`, hata kodları ve sonuç türleri
+- `backend/src/Modules/Skinora.Disputes/Application/`: `DisputeService.cs`, hata kodları ve sonuç türleri; düzeltme 1: `ActiveDisputeFlag.cs`, `ActiveDisputeReader.cs` (yeni), `MisdeliveryDisputeEscalator.cs`, `DisputesModule.cs`; port `Skinora.Transactions/Application/Transfers/IActiveDisputeReader.cs` (yeni)
+- `infra/grafana/provisioning/alerting/rules.yml`: alarm açıklaması (düzeltme 1)
 - `backend/src/Skinora.API/`: `Services/AdminDisputeService.cs`, `Services/OutboundApprovals/`, `Services/AdminMonitoring/`, dört denetleyici
 - `backend/src/Skinora.Shared/`: `AuditAction`, `RefundBlockedReason`, migration `20261227161046_T172t_OutboundDispatchStartedAt`; `Skinora.Platform` `AuditLogCategoryMap`
 - `frontend/src/`: `OutboundApprovalPanel.tsx`, `DisputeResolveModal.tsx`, `lib/api/admin.ts`, `types/enums.ts`, `i18n/messages/{tr,en,es,zh}.json`
-- Belgeler: 03 v3.20, 04 v4.27, 05 v3.54, 06 v6.50, 07 v4.37, 08 v3.60, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
+- Belgeler: 03 v3.20, 04 v4.27, 05 v3.55, 06 v6.51, 07 v4.38, 08 v3.60, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
 
 ## Kabul Kriterleri Kontrolü (yapım)
 
@@ -84,7 +117,7 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 | # | Kriter | Sonuç | Kanıt |
 |---|---|---|---|
 | 1 | Önce yeniden üretim | ✓ | Commit `524b2c08`, 2/2; yukarıda |
-| 2 | Dondurma / itirazda gitmez, `PENDING`, hak harcanmaz, sonra kendiliğinden gider | ✓ | `An_Approved_Payout_Waits_For_The_Dispute_…`, `…_For_The_Hold_…`, `A_Hold_Or_Dispute_Landing_Mid_Run_…`, `Blocked_Payouts_Do_Not_Starve_The_Batch` |
+| 2 | Dondurma / itirazda gitmez, `PENDING`, hak harcanmaz, sonra kendiliğinden gider | ✓ | `An_Approved_Payout_Waits_For_The_Dispute_…`, `…_For_The_Hold_…`, `A_Hold_Or_Dispute_Landing_Mid_Run_…`, `Blocked_Payouts_Do_Not_Starve_The_Batch`. Tur 1'de kısmi ✗ (Bulgu 1); düzeltme 1: `ActiveDisputeFlagTests` (14), `An_Unresolved_Dispute_Always_Writes_The_Flag` |
 | 3 | İade yolunda ödeme kalıcı kapanır + denetim kaydı | ✓ | `An_Already_Approved_Payout_Is_Closed_By_The_Buyer_Ruling_And_Audited`, `The_Dispatcher_Closes_…`, `The_Payout_Claim_Refuses_And_Closes_…` |
 | 4 | Onay geçersiz kılmaz, anlaşılır hata, listede engel (4 dil) | ✓ | `The_Approval_List_And_The_Approval_Name_The_Same_Reason`, `AdminOutboundApprovalsEndpointTests`, `OutboundApprovalPanel.test.tsx` |
 | 5 | Ters yön: ödeme gitmiş/belirsizse karar ve iade yok | ✓ | `A_Buyer_Ruling_Is_Refused_…` (6 hâl × 2 ağ), `A_Refund_Is_Neither_Queued_Nor_Sent_…`, `DisputeResolveModal.test.tsx` |
@@ -101,6 +134,11 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 - `FinalInboundConfirmedMigrationRehearsalTests` (yardımcı metot): satırı eski şema düzeyinde bütün kolonlarıyla okuyordu, yeni kolon orada yok. Artık yalnız karşılaştırdığı üç kolonu okur; beklentiler aynı.
 
 Davranış beklentisi değişen test yok.
+
+**Düzeltme 1'de değişen var olan testler** (beklentiler aynı, yalnız kurulum):
+- `DepositRefundDailyLimitTests`, `NetworkQueueIsolationTests`, `OutboundApprovalTests`, `OutboundRowClosureTests`, `PayoutHotWalletReconciliationTests`, `TradeProtectionWaitTimeTests`: yeni kurucu parametresi.
+- `PayoutRefundExclusivityTests`: `The_Stamp_Is_Committed_Before_The_Request_Leaves` ve eşzamanlı testin alıcı kararı kolu, bayrağı kapalı ama itirazı açık bir işlemle başlıyordu. Açık itiraz satırı artık tek başına gönderimi durdurduğu için itiraz gönderim sırasında açılıp karara bağlanıyor.
+- `MonitoringStatusAndExportServiceTests.Attention_ListsEveryKindOfProblem`: aynı neden; eskale itiraz, onay bekleyen ödemesi olmayan işleme taşındı.
 
 ## Test Sonuçları
 
@@ -119,6 +157,16 @@ Yerel, LocalDB, 2026-12-27. Docker isteyen Notifications testleri koşulmadı, C
 | E2E | Koşulmadı | |
 
 Birim ve Transactions testleri main birleştirmesinden önceki kod hâlinde koşuldu; #427 yalnız belge değiştirdi. Sonrasında üretim kodunda yalnız iki log metni değişti.
+
+### Düzeltme 1'den sonra
+
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Disputes, tam | ✓ 88/88 | |
+| Transactions, tam | ✓ 2235/2235 | |
+| API, tam | ✓ 1779/1779 | |
+| Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
+| Öteki backend projeleri, frontend, E2E | Koşulmadı | Ön yüz değişmedi; öteki projeler CI'a kaldı |
 
 ## Bozma tablosu
 
@@ -169,12 +217,40 @@ M7, M8 ve M26b'nin gösterdiği üç boşluk için iki test eklendi (`The_Dispat
 
 **M26a yeşil kalır, beklenen:** kararın ilk denetimi yalnız erken cevap içindir; aynı kuralı kilit altındaki ikinci denetim de uygular ve aynı kodu döner. İkisi birden kalkınca kırmızıdır (M26c).
 
+### Düzeltme 1
+
+M1–M34 yeniden koşulmadı.
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| D1 | Bayrak değeri değişmeyince işlem satırı yazılmaz | RED (11) |
+| D2 | Bayrak hesabı öteki itiraz satırlarına bakmaz | RED (7) |
+| D3 | Açmada bayrak yalnız kapalıysa yazılır (eski kod) | RED (5) |
+| D4 | Otomatik kapanmada bayrak hesaplanmaz | RED (1) |
+| D5 | Yükseltmede bayrak yazılmaz | RED (1) |
+| D6 | Kararda bayrak hesaplanmaz | RED (9) |
+| D7 | Hash göndermede çakışma yakalanmaz | RED (1) |
+| D8 | Yükseltmede çakışma yakalanmaz | RED (1) |
+| D9 | Kararda çakışma yakalanmaz | RED (7) |
+| D10 | Açık itiraz satırına bakılmaz (ikinci katman) | RED (3) |
+| D11 | İtiraz satırı kilit bekleyerek okunur | RED (1) |
+| D12 | İtiraz okuyucusunun kaydı kalkar | RED (1) |
+| D13 | Sistem itiraz açarken bayrak yazılmaz | RED (1) |
+| D14 | Sistem yükseltirken bayrak yazılmaz | İlk koşuda **GREEN** → test eklendi → RED (2) |
+| D15 | Zaten yükseltilmiş itirazda bayrak yazılmaz | İlk koşuda **GREEN** → test eklendi → RED (2) |
+| D16 | Karardan sonra yeniden yükseltmede bayrak yazılmaz | RED (2) |
+| D17 | Bekletilen iade alarma girmez | RED (4) |
+| D18 | Bekletilen iade kuyruk yaşı sayısında da kalır | RED (2) |
+
+D14 ve D15 için eklenen test: `MisdeliveryDisputeEscalatorTests.An_Unresolved_Dispute_Always_Writes_The_Flag`.
+
 ## Kararlar (öneriyle kaydedildi — ⚠ PARA, yönetici/sahip görmeli)
 
-1. **Belirsizlik iadeyi durdurur.** Ödemenin cevabı alınamadıysa alıcı lehine karar verilemez. Ters seçim çift ödeme riski taşır. Bedeli: operatör hash'i bulup kapatma aracıyla (AD33–AD37) bağlayana kadar alıcı bekler.
+1. **Belirsizlik iadeyi durdurur.** Ödemenin cevabı alınamadıysa alıcı lehine karar verilemez. Ters seçim çift ödeme riski taşır. Bedeli: operatör ödemeyi zincirde bulana kadar alıcı bekler. Kapatma aracı (AD33–AD37) hash'i yalnız `PENDING` satıra bağlar; deneme hakkı bitmiş `FAILED` satır bağlanamaz (DEPLOY_RUNBOOK §M.5).
 2. **İtiraz, alıcı iadesini durdurmaz;** dondurma durdurur. İade satırı varken işlem zaten kapanmıştır ve iade alıcının istediği şeydir.
 3. **Kapatılan ödeme için yeni durum değeri açılmadı** (`FAILED` + kod). Yeni durum, veritabanı kısıtlarını ve bütün raporları etkilerdi.
 4. **Gönderim durdurulmuşken karar engeli** yalnız gönderilmemiş ödemesi olan işlemde geçerlidir.
+5. **Bekletilen iade için yeni alarm açılmadı** (düzeltme 1); var olan `outbound-awaiting-approval` kullanıldı, çünkü TRON'da kuyruk yaşı alarmı yok.
 
 ## Gerçek Uç
 - Gerçek uç: yok. İmza servislerine giden isteğin biçimi değişmedi; yalnız isteğin gönderilip gönderilmeyeceği değişti. Servis cevaplarının anlamı (`deferred`, 400 kodları) `sidecar-*` kodundan okundu, gerçek ağda denenmedi.
@@ -186,16 +262,17 @@ M7, M8 ve M26b'nin gösterdiği üç boşluk için iki test eklendi (`The_Dispat
 
 ## Commit & PR
 - Branch: `task/T172t-odeme-son-denetim`
-- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor
+- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor · `8fa6ee51` (düzeltme 1: Bulgu 1 yeniden üretimi) · düzeltme 1: kod, testler, belgeler, rapor (sonraki commit)
 - PR: #429
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
-1. **"Gönderilmedi" diyebilen araç yok.** Cevabı belirsiz kalan ödeme zincirde bulunamazsa alıcı lehine karar yolu kapalı kalır (backlog `PayoutNotSentAttestationTool`).
+1. **"Gönderilmedi" diyebilen araç yok.** Cevabı belirsiz kalan ödeme zincirde bulunamazsa alıcı lehine karar yolu kapalı kalır. `FAILED` olmuş belirsiz ödeme zincirde bulunsa bile bağlanamaz, işlem kendiliğinden tamamlanmaz (backlog `PayoutNotSentAttestationTool`).
 2. **Dondurulmuşken zincirde onaylanan ödeme işlemi tamamlamıyor;** T172t'den önce de böyleydi (backlog `HeldPayoutConfirmationNeverCompletes`, koddan okundu).
 3. **Otomatik toplu dondurma eşzamanlı değişiklikte bütünüyle düşer;** önceden de böyleydi (backlog `CascadeHoldLosesRowVersionRace`, koddan okundu).
 4. **Geri yüklemeden sonra hiç bulunmayan ödeme satırı** (yedekten eski) görülemez; §N.8 mutabakatı geçerlidir.
 5. **Kurulum anında yarıda kesilmiş gönderim** migration'da ayırt edilemez; bu yüzden gönderim önce durdurulur.
+6. **Onayın itiraz denetimi kilit altında değildir;** kesin denetim gönderimden hemen önce kilit altında yapılır. Onaydan hemen sonra açılan itiraz ödemeyi yine durdurur.
 
 ## Notlar
 - Working tree: temiz (yeni worktree `C:\projects\Escrow-T172t`, `origin/main` `ba7517f1`'den).

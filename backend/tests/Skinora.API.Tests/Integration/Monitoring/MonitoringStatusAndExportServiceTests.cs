@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -32,7 +33,7 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
         var services = new ServiceCollection();
         if (withRedis) services.AddSingleton(_redis.Object);
         return new MonitoringStatusService(
-            Context, _health, Reconciliation,
+            Context, new ActiveDisputeReader(Context), _health, Reconciliation,
             new PrometheusDatabaseStorageObserver(Options.Create(new DatabaseStorageMonitorOptions()), Clock),
             services.BuildServiceProvider(), Clock);
     }
@@ -98,7 +99,7 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
             new Dispute
             {
                 Id = Guid.NewGuid(),
-                TransactionId = delivered.Id,
+                TransactionId = overdue.Id, // T172t — an open dispute on `delivered` would block its payout
                 OpenedByUserId = seller.Id,
                 Type = DisputeType.PAYMENT,
                 Status = DisputeStatus.ESCALATED,

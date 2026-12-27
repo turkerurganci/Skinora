@@ -353,7 +353,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
             // And the claim refuses on its own, without the candidate query.
             await using var ctx = CreateContext();
             var claim = await PayoutRefundExclusivity.ClaimAsync(
-                ctx, refund.Id, tx.Id, BlockchainTransactionType.BUYER_REFUND, Start.UtcDateTime, CancellationToken.None);
+                ctx, new ActiveDisputeReader(ctx), refund.Id, tx.Id, BlockchainTransactionType.BUYER_REFUND,
+                Start.UtcDateTime, CancellationToken.None);
             Assert.Equal((state, false), (state, claim.Granted));
             Assert.Equal(OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT, claim.Block);
         }
@@ -510,7 +511,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
         await using var ctx = CreateContext();
         var claim = await PayoutRefundExclusivity.ClaimAsync(
-            ctx, refund.Id, tx.Id, BlockchainTransactionType.BUYER_REFUND, Start.UtcDateTime, CancellationToken.None);
+            ctx, new ActiveDisputeReader(ctx), refund.Id, tx.Id, BlockchainTransactionType.BUYER_REFUND, Start.UtcDateTime,
+            CancellationToken.None);
 
         Assert.True(claim.Granted);
         Assert.True(claim.PayoutClosed);
@@ -526,7 +528,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
         await using var ctx = CreateContext();
         var claim = await PayoutRefundExclusivity.ClaimAsync(
-            ctx, payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT, Start.UtcDateTime, CancellationToken.None);
+            ctx, new ActiveDisputeReader(ctx), payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT, Start.UtcDateTime,
+            CancellationToken.None);
 
         Assert.False(claim.Granted);
         Assert.True(claim.PayoutClosed);
@@ -631,10 +634,11 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
         var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
         var payout = await SeedPayoutAsync(tx);
-        var disputeId = await SeedEscalatedDisputeAsync(tx, blocks: false);
         AdminResolveDisputeOutcome? ruling = null;
-        // The signer has the request; the backend has no answer yet.
-        Chain.OnBroadcast = async _ => ruling = await RuleAsync(disputeId, DisputeResolutionOutcome.BUYER_FAVOR);
+        // The signer has the request; the backend has no answer yet. (An open
+        // dispute row alone stops the send, so the dispute arrives now too.)
+        Chain.OnBroadcast = async _ =>
+            ruling = await RuleAsync(await OpenDisputeAsync(tx), DisputeResolutionOutcome.BUYER_FAVOR);
 
         await DispatchAsync();
 
@@ -681,7 +685,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         {
             await using var ctx = CreateContext();
             return await PayoutRefundExclusivity.ClaimAsync(
-                ctx, payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT, Start.UtcDateTime, CancellationToken.None);
+                ctx, new ActiveDisputeReader(ctx), payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT,
+                Start.UtcDateTime, CancellationToken.None);
         });
         Assert.NotSame(claim, await Task.WhenAny(claim, Task.Delay(TimeSpan.FromSeconds(2))));
 
@@ -743,7 +748,6 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         {
             var tx = await SeedDeliveredAsync(network);
             var payout = await SeedPayoutAsync(tx);
-            var disputeId = rival == Rival.BuyerRuling ? await SeedEscalatedDisputeAsync(tx, blocks: false) : Guid.Empty;
             using var start = new Barrier(2);
 
             var send = Task.Run(async () =>
@@ -763,9 +767,7 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
                         new OpenDisputeRequest(DisputeType.WRONG_ITEM), CancellationToken.None)).ErrorCode,
                     Rival.Hold => (await Holds(ctx).ApplyEmergencyHoldAsync(Admin.Id, tx.Id,
                         new ApplyEmergencyHoldRequest("İnceleme için donduruldu."), null, CancellationToken.None)).ErrorCode,
-                    _ => (await Rulings(ctx).ResolveAsync(Admin.Id, disputeId,
-                        new AdminResolveDisputeRequest(DisputeResolutionOutcome.BUYER_FAVOR, "Not.", OverrideReason),
-                        null, CancellationToken.None)).ErrorCode,
+                    _ => await OpenAndRuleForTheBuyerAsync(tx),
                 };
             });
             await send;
@@ -811,6 +813,16 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         }
 
         output.WriteLine($"{network} / {rival}: sent first {sentFirst}, rival first {rivalFirst}, refused rivals {refused}");
+    }
+
+    /// <summary>A dispute and its buyer-favour ruling back to back; the error of the first that is refused.</summary>
+    private async Task<string?> OpenAndRuleForTheBuyerAsync(Transaction tx)
+    {
+        await using var ctx = CreateContext();
+        var opened = await Disputes(ctx).OpenAsync(
+            Buyer.Id, tx.Id, new OpenDisputeRequest(DisputeType.WRONG_ITEM), CancellationToken.None);
+        return opened.ErrorCode
+            ?? (await RuleAsync(opened.Body!.Id, DisputeResolutionOutcome.BUYER_FAVOR)).ErrorCode;
     }
 
     private async Task RunRefundConsumerIfRefundedAsync(Transaction tx)

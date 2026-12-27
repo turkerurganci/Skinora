@@ -86,7 +86,9 @@ groups:
             her satıcı ödemesi ve alıcı iadesi, bir admin admin cüzdanları ekranında
             ("Onay bekleyen ödemeler", AD40/AD41) onaylayana kadar PENDING bekler.
             Hiçbir şey gönderilmez, satıcı ya da alıcı bekler. Paneli açın, satırı
-            (tutar, alıcı) kontrol edin ve onaylayın. En eski satırın ne kadar
+            (tutar, alıcı) kontrol edin ve onaylayın. Satırda "Onaylanamaz" ve satıcı
+            ödemesi gönderilmiş olabilir yazıyorsa iade onaylanamaz: önce ödemeyi
+            zincirde arayın (DEPLOY_RUNBOOK §M.5). En eski satırın ne kadar
             beklediği: skinora_backend_outbound_awaiting_approval_oldest_seconds
             (DEPLOY_RUNBOOK §M).
 

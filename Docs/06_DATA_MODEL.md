@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.50** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: BlockchainTransaction.DispatchStartedAt; AuditAction SELLER_PAYOUT_CLOSED_FOR_REFUND. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.51** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: BlockchainTransaction.DispatchStartedAt; SELLER_PAYOUT_CLOSED_FOR_REFUND; HasActiveDispute yazma kuralı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2031,7 +2031,7 @@ Bakım veya Steam kesintisinde (02 §3.3, §23). Resume modeli: **TimeoutRemaini
 | User | CompletedTransactionCount | İşlem COMPLETED olduğunda | Eventual (cross-module) |
 | User | SuccessfulTransactionRate | İşlem COMPLETED, CANCELLED veya mutabakat sonu geri almasıyla REFUNDED (`DeliveryReversedAt NOT NULL`, T129) olduğunda — sadece sorumlu tarafın skoru güncellenir (§3.1 formül detayı). Geri alma dalında refresh terminal statü flush edildikten **sonra** çağrılır, aksi hâlde payda geri alınan işlemi saymadan hesaplanır | Eventual (cross-module) |
 | User | CooldownExpiresAt | İptal limiti aşıldığında | Eventual (cross-module) |
-| Transaction | HasActiveDispute | Dispute açıldığında true, tüm dispute'lar kapandığında false | Atomic (same-module) |
+| Transaction | HasActiveDispute | Dispute açıldığında, yükseltildiğinde, kapandığında ya da karara bağlandığında dispute satırlarından yeniden hesaplanır; değer değişmese de satır yazılır (`RowVersion` ilerler — T172t, tek yazan `ActiveDisputeFlag`) | Atomic (same-module) |
 
 > **Consistency modeli:** Same-module güncellemeler aynı DB transaction'da atomik yapılır. Cross-module güncellemeler Outbox dispatcher üzerinden eventual consistency ile gerçekleşir — idempotent event handler + reconciliation job gerektirir. Detay: 09 §9.6.
 

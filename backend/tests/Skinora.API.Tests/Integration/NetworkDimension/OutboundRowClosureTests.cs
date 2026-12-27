@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Outbox;
@@ -1637,7 +1638,7 @@ public class OutboundRowClosureTests : IntegrationTestBase
             .With(BlockchainNetwork.TRON, transfers: _tronChain);
         await using var ctx = CreateContext();
         var dispatch = new OutgoingTransferDispatchJob(
-            ctx, registry, AlwaysHealthyBlockchainNetworks.Instance, new OneMinuteRetryPolicy(),
+            ctx, new ActiveDisputeReader(ctx), registry, AlwaysHealthyBlockchainNetworks.Instance, new OneMinuteRetryPolicy(),
             new OutboxService(ctx), Contracts,
             new BlockchainNetworkSettingsProvider(ctx), NullOutboundQueueObserver.Instance,
             Wallets(), NullDepositRefundLimitObserver.Instance, NullOutboundDispatchPauseObserver.Instance, _clock, NullLogger<OutgoingTransferDispatchJob>.Instance);

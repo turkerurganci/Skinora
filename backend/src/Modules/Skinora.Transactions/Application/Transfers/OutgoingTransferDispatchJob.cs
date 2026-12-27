@@ -90,6 +90,7 @@ public sealed class OutgoingTransferDispatchJob
     ];
 
     private readonly AppDbContext _db;
+    private readonly IActiveDisputeReader _disputes;
     private readonly IBlockchainServiceRegistry _services;
     private readonly IBlockchainNetworkHealth _health;
     private readonly ITransferRetryPolicy _retryPolicy;
@@ -105,6 +106,7 @@ public sealed class OutgoingTransferDispatchJob
 
     public OutgoingTransferDispatchJob(
         AppDbContext db,
+        IActiveDisputeReader disputes,
         IBlockchainServiceRegistry services,
         IBlockchainNetworkHealth health,
         ITransferRetryPolicy retryPolicy,
@@ -119,6 +121,7 @@ public sealed class OutgoingTransferDispatchJob
         ILogger<OutgoingTransferDispatchJob> logger)
     {
         _db = db;
+        _disputes = disputes;
         _services = services;
         _health = health;
         _retryPolicy = retryPolicy;
@@ -153,7 +156,7 @@ public sealed class OutgoingTransferDispatchJob
         // simply is not picked, so it never takes a batch slot either.
         var autoSend = await OutboundApprovalGate.IsAutoSendEnabledAsync(_db, cancellationToken);
         // T172t — payouts and refunds their transaction's state holds back.
-        var blocked = await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, cancellationToken);
+        var blocked = await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, _disputes, cancellationToken);
         await ReportAwaitingApprovalAsync(now, autoSend, blocked, cancellationToken);
         await ReportQueueAsync(now, autoSend, blocked, cancellationToken);
 
@@ -299,6 +302,9 @@ public sealed class OutgoingTransferDispatchJob
     /// network on every run (zeros when the gate is open or nothing waits), so
     /// the <c>outbound-awaiting-approval</c> money alarm reaches the operator's
     /// Telegram chat / e-mail and resolves once the rows are approved.
+    /// T172t — a refund held back because the seller's payout may have left is
+    /// counted there too, approved or not and with the gate open or closed: it
+    /// never moves without a person, and TRON has no queue-age alarm.
     /// </summary>
     private async Task ReportAwaitingApprovalAsync(
         DateTime now,
@@ -306,7 +312,7 @@ public sealed class OutgoingTransferDispatchJob
         IReadOnlyList<PayoutRefundExclusivity.BlockedRow> blocked,
         CancellationToken cancellationToken)
     {
-        // T172t — a blocked row cannot be approved; there is nothing to ask for.
+        // T172t — a blocked row cannot be approved; there is nothing to approve.
         var blockedIds = blocked.Select(b => b.Id).ToList();
         var waiting = new List<AwaitingApproval>();
         if (!autoSend)
@@ -333,11 +339,18 @@ public sealed class OutgoingTransferDispatchJob
 
         foreach (var network in Enum.GetValues<BlockchainNetwork>())
         {
-            var group = waiting.FirstOrDefault(w => w.Network == network);
+            var since = blocked
+                .Where(b => b.Network == network && b.Reason == OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT)
+                .Select(b => b.CreatedAt)
+                .ToList();
+            var rows = since.Count;
+            if (waiting.FirstOrDefault(w => w.Network == network) is { } group)
+            {
+                rows += group.Count;
+                since.Add(group.Oldest);
+            }
             _queueObserver.ReportAwaitingApproval(
-                network,
-                group?.Count ?? 0,
-                group is null ? 0d : Math.Max(0d, (now - group.Oldest).TotalSeconds));
+                network, rows, since.Count == 0 ? 0d : Math.Max(0d, (now - since.Min()).TotalSeconds));
         }
     }
 
@@ -356,13 +369,9 @@ public sealed class OutgoingTransferDispatchJob
         IReadOnlyList<PayoutRefundExclusivity.BlockedRow> blocked,
         CancellationToken cancellationToken)
     {
-        // T172t — a payout held back by a hold, a dispute or a refund waits for a
-        // person, not for the network. A refund held back because the payout may
-        // have left stays counted: that one needs an operator.
-        var waitingForPeople = blocked
-            .Where(b => b.Reason != OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT)
-            .Select(b => b.Id)
-            .ToList();
+        // T172t — a blocked row waits for a person, not for the network. The one
+        // an operator has to settle alarms in ReportAwaitingApprovalAsync.
+        var waitingForPeople = blocked.Select(b => b.Id).ToList();
         var pending = await _db.Set<BlockchainTransaction>()
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -514,7 +523,8 @@ public sealed class OutgoingTransferDispatchJob
         {
             if (row.Reason == OutboundBlockReason.REFUND_STARTED)
             {
-                if (await PayoutRefundExclusivity.CloseSupersededPayoutAsync(_db, row.TransactionId, now, cancellationToken))
+                if (await PayoutRefundExclusivity.CloseSupersededPayoutAsync(
+                        _db, _disputes, row.TransactionId, now, cancellationToken))
                 {
                     _logger.LogWarning(
                         "Seller payout row {Id} of transaction {TransactionId} was closed unsent: the transaction went the refund way.",
@@ -523,14 +533,14 @@ public sealed class OutgoingTransferDispatchJob
                 else
                 {
                     _logger.LogError(
-                        "Seller payout row {Id} of refunded transaction {TransactionId} may already have left; it is not sent again and not closed. Find it on chain and close its row (AD33-AD37).",
+                        "Seller payout row {Id} of refunded transaction {TransactionId} may already have left; it is not sent again and not closed. Find it on chain by recipient and amount (DEPLOY_RUNBOOK M.5).",
                         row.Id, row.TransactionId);
                 }
             }
             else if (row.Reason == OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT)
             {
                 _logger.LogError(
-                    "Buyer refund row {Id} of transaction {TransactionId} is NOT sent: the seller payout left or may have left. Find the payout on chain and close its row (AD33-AD37) before anything else.",
+                    "Buyer refund row {Id} of transaction {TransactionId} is NOT sent: the seller payout left or may have left. Find the payout on chain by recipient and amount before anything else (DEPLOY_RUNBOOK M.5).",
                     row.Id, row.TransactionId);
             }
         }
@@ -770,7 +780,7 @@ public sealed class OutgoingTransferDispatchJob
         {
             var claimedAt = _clock.GetUtcNow().UtcDateTime;
             var claim = await PayoutRefundExclusivity.ClaimAsync(
-                _db, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken);
+                _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken);
             if (!claim.Granted)
             {
                 // Drop the unsaved sender so no later save writes it.
