@@ -131,7 +131,16 @@ test('monitoring is closed to users, and the numbers match the database', async 
   await seedHappyPath();
   await ensureAdmin();
   const userToken = mintAccessToken({ userId: seed.buyerId, steamId: seed.buyerSteamId });
-  for (const path of ['overview', 'activity', 'logins', 'visits', 'visits/sessions', 'attention', 'system', 'export?dataset=LOGINS']) {
+  for (const path of [
+    'overview',
+    'activity',
+    'logins',
+    'visits',
+    'visits/sessions',
+    'attention',
+    'system',
+    'export?dataset=LOGINS',
+  ]) {
     expect((await api.getMonitoring(userToken, path)).status, path).toBe(403);
   }
 

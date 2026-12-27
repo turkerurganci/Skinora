@@ -68,7 +68,7 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 
 ## Commit & PR
 - Branch: `task/T172s-izleme` (ön yüz `task/T172s-izleme-fe` birleştirildi)
-- PR: @@PR@@
+- PR: #421
 
 ## Known Limitations / Follow-up
 - Ziyaretler ve reddedilen girişler kurulumdan itibaren birikir; öncesi "veri yok" görünür.
