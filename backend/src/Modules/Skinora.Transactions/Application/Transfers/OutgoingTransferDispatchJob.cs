@@ -523,14 +523,14 @@ public sealed class OutgoingTransferDispatchJob
                 else
                 {
                     _logger.LogError(
-                        "Seller payout row {Id} of refunded transaction {TransactionId} may already have left; it is not sent again and not closed. Find it on chain and close its row (AD35-AD39).",
+                        "Seller payout row {Id} of refunded transaction {TransactionId} may already have left; it is not sent again and not closed. Find it on chain and close its row (AD33-AD37).",
                         row.Id, row.TransactionId);
                 }
             }
             else if (row.Reason == OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT)
             {
                 _logger.LogError(
-                    "Buyer refund row {Id} of transaction {TransactionId} is NOT sent: the seller payout left or may have left. Find the payout on chain and close its row (AD35-AD39) before anything else.",
+                    "Buyer refund row {Id} of transaction {TransactionId} is NOT sent: the seller payout left or may have left. Find the payout on chain and close its row (AD33-AD37) before anything else.",
                     row.Id, row.TransactionId);
             }
         }

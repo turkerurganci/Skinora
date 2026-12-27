@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172r: §I.6 okuma sıklığı ve sık okumayı kapatma; ikinci görüş süresi 60 → 10 dk (§C, §G.4, §I, §K.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172t: §M.5 engelli ödeme/iade satırı; §K.10 kurulum notu (gönderim durdurulmuşken migration). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1423,6 +1423,11 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Kontrol:** (1) admin panelinde İzleme açılır, "Sistem" sekmesinde Redis ve veritabanı çalışıyor görünür; Steam ve ağlar birkaç dakika "bilinmiyor" kalabilir, mutabakat ilk günlük tura kadar boştur; (2) gizli pencerede ana sayfa açılıp bir sayfa gezilir → "Ziyaretler"de kimliksiz ziyaret; (3) giriş yapılır → aynı ziyaret hesaba bağlanır ve "Girişler"de ülke görünür. Ziyaret hiç görünmüyorsa önce Redis'e bakılır: Redis yokken kayıt sessizce atlanır.
 - **Beklenen boşluk:** ziyaretler ve giriş retleri kurulumdan önceki tarihler için yoktur; geriye doldurulamaz.
 
+**T172t kurulumuna özel (⚠ PARA):**
+- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az 1 dk bekleyin (süren tur bitsin), kurulum bitince `false`. Neden: yeni `DispatchStartedAt` damgası eski sürümün yarıda kalmış bir gönderimini bilemez; migration yalnız en az bir kez denenmiş satırları işaretler.
+- **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması. §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
+- **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
+
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
 - **SSH anahtarı yönetici PC'sinde parolasız.** Gerçek ağdan önce parolalı yeni bir anahtarla değiştirilir.
@@ -1753,6 +1758,13 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 - **İkinci katman (T172b):** imza servisleri de tavanı kendileri sayar; ele geçirilmiş ya da hatalı backend'in istediği depozit iadesi tavanı aşıyorsa imzalanmaz (DEFERRED_BACKLOG `DepositRefundLimitBackendOnly` ✅). Prosedür §D.
 
 ---
+
+### M.5 Engelli ödeme ve iade satırları (T172t, ⚠ PARA)
+Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
+- **Dondurma / açık itiraz:** yapılacak bir şey yok. Dondurma kalkınca ya da itiraz satıcı lehine kapanınca satır yeniden onaylanabilir; önceden onaylıysa kendiliğinden gider.
+- **İade yoluna girdi:** satır kendiliğinden kapanır (`FAILED`, `REFUND_SUPERSEDED_PAYOUT`; audit `SELLER_PAYOUT_CLOSED_FOR_REFUND`). Başarısız transfer değildir, elle işlem gerekmez.
+- **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödeme satırının hash'ini gezginde alıcı adres ve tutarla arayın. **Bulunursa** kapatma aracıyla (AD33–AD37) satıra bağlayın; satıcı ödenmiştir, iade yapılmaz. **Bulunmazsa** elle SQL yazmayın: satırı açan bir araç yoktur (backlog `PayoutNotSentAttestationTool`); itiraz satıcı lehine kapanırsa `PENDING` satır yeniden denenir (gitmediğinden emin olmadan yapmayın).
+- **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
 
 ## N. Veritabanı yedeği ve geri dönüş planı (T164)
 

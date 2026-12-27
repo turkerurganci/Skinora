@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.59** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — T172r: §2.6 mutabakat okuma bütçesi — sık okuma platform kuyruğunun en çok yarısı (6 istek/dk). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.60** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — T172t: §3.3b "Son denetim" satırı — ödeme / iade dışlaması, damga ve servis cevabına göre geri alma. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -784,6 +784,7 @@ Blockchain sidecar yalnız *nasıl* imzalayacağını değil, **neyi imzalamayac
 | **Onay** | AD41 (07 §9.35) yalnız `BlockchainTransaction.ApprovedAt` / `ApprovedByAdminId` yazar ve `OUTBOUND_TRANSFER_APPROVED` audit satırını ekler; tutar ve alıcı değişmez, onay para göndermez. Satırı sonraki tur gönderir — kapı yokmuş gibi, aynı istekle |
 | **Alarm** | Ethereum ücret "bekle" alarmı (§3.7.7, `FeeCapWaitAlarmMinutes`) onay bekleyen satırı saymaz; onaylanan satırın yaşı onay anından başlar |
 | **Durdurma anahtarı (T172a)** | `outbound.dispatch_paused` (06 §3.17; seed `false`). `false` dışında okunan her değer — ve satırın yokluğu (T172a doğrulama S4-2, öneriyle kaydedildi — ⚠ PARA) — gönderim işini durdurur: **hiçbir** satır (onaylı ödeme/iade, sweep, toplama; her ağ) gönderilmez, deneme hakkı harcanmaz, `FAILED` olmaz. Tur başında ve her satırdan önce yeniden okunur. Onay işi sürer. Her tur durum `skinora_backend_outbound_dispatch_paused` göstergesine yazılır; 30 dk açık kalırsa `outbound-dispatch-paused` alarmı (S4-4). **Kapsamadığı:** Ethereum servisinin keeper'ı günlükteki zaten imzalanmış işlemleri yeniden yayınlar / ücret yükseltir (aynı nonce, ikinci ödeme yok — S4-3); AD39 elle aktarım. Kullanım: veritabanı geri yüklemesinden sonra imza servisleri kapatma aracının (07 §9.32) zincir okuması için açıkken — DEPLOY_RUNBOOK §N.8 |
+| **Son denetim (T172t)** ⚠ PARA | `SELLER_PAYOUT` ve `BUYER_REFUND` satırı servise verilmeden hemen önce işlem, satır kilidi altında yeniden okunur (05 §3.3 "Ödeme / iade dışlaması"); geçerse `DispatchStartedAt` commit edilir. **Damganın geri alınması (kesin "imzalanmadı"):** `deferred` cevabı — ilk denemede her ağda; sonraki denemelerde yalnız Ethereum'da (servis günlüğü satır kimliğiyle tutar, imzalanmış kimliğe `deferred` demez); 400 — yalnız ilk denemede ve kod `IDEMPOTENCY_CONFLICT` / `TRANSFER_NONCE_CONFLICT` değilse. Öteki her cevapta (zaman aşımı, 5xx) damga kalır. İstek gövdesi ve cevap biçimi değişmedi |
 
 Prosedür (günlük onay, kapıyı açma/kapatma) DEPLOY_RUNBOOK §M.
 

@@ -1,0 +1,145 @@
+# T172t — Satıcı ödemesi gönderilmeden önce son denetim: aynı işlem için hem ödeme hem iade gidemez (⚠ PARA)
+
+**Faz:** F9 | **Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) | **Tarih:** 2026-12-27
+
+---
+
+## Sorun
+
+`SellerPayoutQueueJob` dondurmaya ve itiraza yalnız ödeme satırını **yazarken** bakıyordu; `OutgoingTransferDispatchJob` satırı gönderirken bakmıyordu. Yönetici onayı kapısı açıkken (T169) satır günlerce bekleyebilir. Bu sırada açılan itiraz ödemeyi durdurmuyor, alıcı lehine karardan sonra aynı işlem için hem ödeme hem iade gidebiliyordu (backlog 🔴 `QueuedPayoutSkipsHoldCheck`).
+
+## Yeniden üretim (kriter 1)
+
+Commit `524b2c08`: yalnız test, üretim kodu `origin/main` ile aynı. Gerçek itiraz, karar, iade, onay ve gönderim servisleri; migration uygulanmış SQL Server; zincir yerine kayıt tutan istemci. İkisi de değiştirilmemiş kodda geçti, yani hata var:
+
+1. **Ethereum:** onay bekleyen ödeme varken itiraz açılır, yönetici onaylar → ödeme **itiraz açıkken gönderilir**. Ardından alıcı lehine karar → iade de gönderilir. Aynı işlem için **iki transfer**.
+2. Karar önce verilirse gönderilmemiş ödeme satırı `PENDING` kalır ve sonradan onaylanıp gönderilebilir.
+
+Düzeltmeden sonra aynı testler kırmızıya döndü; beklentileri ters çevrilip `PayoutRefundExclusivityTests`'in ilk iki testi oldu.
+
+## Yapılan İşler
+
+- **Tek kural, tek yer:** `PayoutRefundExclusivity`. Gönderim işi, onay (AD40/AD41), alıcı lehine karar (AD29), iade kuyruğu ve izleme ekranı aynı tanımı okur.
+
+| Satır | Durum | Sonuç |
+|---|---|---|
+| Satıcı ödemesi | Dondurulmuş ya da açık/eskale itiraz | Gitmez, `PENDING` bekler, deneme hakkı harcanmaz; engel kalkınca kendiliğinden gider |
+| Satıcı ödemesi | İade yolunda (iptal/iade durumu, geri alınmış teslimat ya da iade satırı var) | Kalıcı kapanır: `FAILED` + `REFUND_SUPERSEDED_PAYOUT`, denetim kaydı `SELLER_PAYOUT_CLOSED_FOR_REFUND` |
+| Alıcı iadesi | Ödeme gitmiş ya da gitmiş olabilir | Kuyruğa yazılmaz, yazılmışsa gitmez; alarm / hata logu |
+| Alıcı iadesi | Dondurulmuş | Bekler |
+
+- **"Gitmiş olabilir" damgası:** yeni kolon `BlockchainTransaction.DispatchStartedAt`. İmza servisine istek gitmeden **önce** commit edilir. Servis kesin "imzalanmadı" derse silinir; zaman aşımı, 5xx ya da çökmede kalır.
+- **Alıcı lehine karar (AD29):** ödemeyi aynı veritabanı işleminde kapatır; gitmiş olabilecek ödemede 409 `PAYOUT_MAY_HAVE_LEFT`. Gönderim durdurulmuşken (`outbound.dispatch_paused`) ve gönderilmemiş ödeme varken 409 `OUTBOUND_DISPATCH_PAUSED`: geri yüklemeden sonra satır, ödemenin gittiğini bilmeyebilir.
+- **Onay:** engelli satırda 409, kod engelin adıdır (`TRANSACTION_ON_HOLD`, `ACTIVE_DISPUTE`, `REFUND_STARTED`, `PAYOUT_MAY_HAVE_LEFT`). Listede `blockReason`; ekranda Onayla kapalı, altında nedeni (4 dil). İtiraz çözme penceresi ret nedenini gösterir (4 dil).
+- **İtiraz açma, dondurma (tekli ve toplu):** eşzamanlı değişiklikte 500 yerine 409 `TRANSACTION_CHANGED_CONCURRENTLY`.
+- **İzleme (T172s):** kapatılan ödeme "başarısız gönderim", engelli satır "onay bekliyor" sayılmaz.
+
+## Yarış: yöntem ve gerekçe (kriter 6)
+
+**Seçilen:** işlemin satır kilidi + `RowVersion`. İkisi de kodda var olan desenler: kilit `DepositRefundDailyLimit.LockAsync` gibi `UPDATE` ile alınır ve yayından önce commit edilir; sürüm denetimi AD32'deki 409 `TRANSACTION_CHANGED_CONCURRENTLY` gibi çalışır.
+
+Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar, commit eder, sonra gönderir.
+
+- Rakip (itiraz, dondurma, karar) **önce** commit ettiyse görülür, gönderilmez.
+- Rakip işlemi **önce okuyup sonra** yazıyorsa kaydı düşer: kilit satırı yazdığı için `RowVersion` ilerlemiştir.
+- Rakip **sonra** başlarsa damgayı görür; alıcı lehine karar reddedilir.
+
+**Neden yalnız biri yetmez:** yalnız kilit, işlemi önceden okumuş rakibi yakalamaz. Yalnız sürüm denetimi, "ödeme başladı" bilgisini sonraki okuyucuya bırakmaz. Kilit zincir çağrısı boyunca **tutulmaz** (çağrı dakikalar sürebilir); bu yüzden damga gerekir.
+
+**Eşzamanlı test:** `Send_And_Rival_At_The_Same_Moment_Only_One_Happens`: 3 rakip × 2 ağ × 25 tur, aynı anda başlatılır. İki sıra da gerçekten oluştu (tur başına gönderim önce 9–15, rakip önce 10–16). Gönderimin kazandığı her turda alıcı lehine karar reddedildi; hiçbir turda iki transfer olmadı.
+
+**Testin bulduğu hata:** ilk yazımda aday sorgusu iki tabloyu birleştiriyordu ve eşzamanlı kararla kilitlendi (deadlock; çift gönderim olmadı, tur düştü). Engelli satırlar artık tablo tablo okunuyor; kilit sırası her yerde önce `Transactions`, sonra `BlockchainTransactions`.
+
+## Başlatma yollarının taraması (kriter 8)
+
+| Yol | Kapsam |
+|---|---|
+| Yönetici dondurması (AD19b), kullanıcı bazlı toplu dondurma (AD19d) | ✓ kapsanıyor |
+| Hesap işareti ve yaptırım eşleşmesinin otomatik dondurması | ✓ aynı `IsOnHold`; bkz. sınırlılık 3 |
+| Dondurmanın kaldırılması (AD19c), dondurmadan iptal | ✓ kalkınca gider; iptalde ödeme kapanır |
+| Alıcının açtığı ve sistemin açtığı itiraz | ✓ `HasActiveDispute` |
+| Alıcı lehine karar (AD29) | ✓ ödeme aynı işlemde kapanır ya da karar reddedilir |
+| Satıcı lehine karar | ✓ engel kalkar, ödeme kendiliğinden gider |
+| Mutabakatta geri alınmış teslimat (otomatik iade) | ✓ iade yolu |
+| Zaman aşımı, satıcı/alıcı iptali, yönetici iptali (AD19) | ✓ iptal durumu; iade kuyruğunda ve gönderimde denetim |
+| Platform genelinde süre dondurma (bakım, Steam ya da ağ kesintisi) | Kapsam dışı: süreleri durdurur, işlemi şüpheli saymaz |
+| Kullanıcı askıya alma (AD20) | Kapsam dışı: tek başına işlemi dondurmaz (bugünkü kural) |
+| Fazla / eksik / yanlış token / geç ödeme iadeleri | Kapsam dışı: emanet tutarı değildir, satıcı ödemesiyle çakışmaz |
+| Depozit → sıcak cüzdan toplaması, sıcak → soğuk aktarım (AD39) | Kapsam dışı: para platformda kalır |
+
+## Etkilenen Modüller / Dosyalar
+
+- `backend/src/Modules/Skinora.Transactions/Application/Transfers/`: `PayoutRefundExclusivity.cs` (yeni), `OutgoingTransferDispatchJob.cs`, `PaymentRefundToBuyerConsumer.cs`
+- `backend/src/Modules/Skinora.Transactions/Application/Admin/`, `.../Domain/Entities/BlockchainTransaction.cs`, `BlockchainTransactionConfiguration.cs`
+- `backend/src/Modules/Skinora.Disputes/Application/`: `DisputeService.cs`, hata kodları ve sonuç türleri
+- `backend/src/Skinora.API/`: `Services/AdminDisputeService.cs`, `Services/OutboundApprovals/`, `Services/AdminMonitoring/`, dört denetleyici
+- `backend/src/Skinora.Shared/`: `AuditAction`, `RefundBlockedReason`, migration `20261227161046_T172t_OutboundDispatchStartedAt`; `Skinora.Platform` `AuditLogCategoryMap`
+- `frontend/src/`: `OutboundApprovalPanel.tsx`, `DisputeResolveModal.tsx`, `lib/api/admin.ts`, `types/enums.ts`, `i18n/messages/{tr,en,es,zh}.json`
+- Belgeler: 03 v3.20, 04 v4.27, 05 v3.54, 06 v6.50, 07 v4.37, 08 v3.60, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
+
+## Kabul Kriterleri Kontrolü (yapım)
+
+Test adları `PayoutRefundExclusivityTests` içindedir.
+
+| # | Kriter | Sonuç | Kanıt |
+|---|---|---|---|
+| 1 | Önce yeniden üretim | ✓ | Commit `524b2c08`, 2/2; yukarıda |
+| 2 | Dondurma / itirazda gitmez, `PENDING`, hak harcanmaz, sonra kendiliğinden gider | ✓ | `An_Approved_Payout_Waits_For_The_Dispute_…`, `…_For_The_Hold_…`, `A_Hold_Or_Dispute_Landing_Mid_Run_…`, `Blocked_Payouts_Do_Not_Starve_The_Batch` |
+| 3 | İade yolunda ödeme kalıcı kapanır + denetim kaydı | ✓ | `An_Already_Approved_Payout_Is_Closed_By_The_Buyer_Ruling_And_Audited`, `The_Dispatcher_Closes_…`, `The_Payout_Claim_Refuses_And_Closes_…` |
+| 4 | Onay geçersiz kılmaz, anlaşılır hata, listede engel (4 dil) | ✓ | `The_Approval_List_And_The_Approval_Name_The_Same_Reason`, `AdminOutboundApprovalsEndpointTests`, `OutboundApprovalPanel.test.tsx` |
+| 5 | Ters yön: ödeme gitmiş/belirsizse karar ve iade yok | ✓ | `A_Buyer_Ruling_Is_Refused_…` (6 hâl × 2 ağ), `A_Refund_Is_Neither_Queued_Nor_Sent_…`, `DisputeResolveModal.test.tsx` |
+| 6 | Yarışta yalnız biri | ✓ | Yukarıda; ayrıca `A_Send_Waits_For_An_Uncommitted_Dispute_…`, `A_Dispute_That_Read_…`, `A_Hold_That_Read_…` |
+| 7 | İki ağ; olağan yol değişmez; var olan testler değişmeden geçer | ✓ | Testler iki ağda; değişen üç test dosyası aşağıda, hepsi sayı/liste eşliği |
+| 8 | Başlatma yolları taraması | ✓ | Yukarıdaki tablo |
+| 9 | Belgeler | ✓ | Yukarıdaki liste |
+| 10 | Bozma tablosu | ✓ | Aşağıda |
+
+**Değişen var olan testler:**
+- `EnumTests` (35 → 36 değer) ve `AuditLogCategoryMapTests` (11 → 12): yeni denetim kaydı türü.
+- `AdminOutboundApprovalsEndpointTests.EveryRefusal_…`: yeni ret nedeni için dört satır. Dosyadaki `EveryApprovalError_HasARowInTheMappingTable` her yeni ret için satır istiyor.
+- `catalog-parity.test.ts` (35 → 36): aynı denetim kaydı türü.
+
+Davranış beklentisi değişen test yok.
+
+## Test Sonuçları
+
+@@TESTS@@
+
+## Bozma tablosu
+
+Her bozma tek tek uygulandı, ilgili testler LocalDB'de koşuldu, dosya geri alındı.
+
+@@MUT@@
+
+## Kararlar (öneriyle kaydedildi — ⚠ PARA, yönetici/sahip görmeli)
+
+1. **Belirsizlik iadeyi durdurur.** Ödemenin cevabı alınamadıysa alıcı lehine karar verilemez. Ters seçim çift ödeme riski taşır. Bedeli: operatör hash'i bulup kapatma aracıyla (AD33–AD37) bağlayana kadar alıcı bekler.
+2. **İtiraz, alıcı iadesini durdurmaz;** dondurma durdurur. İade satırı varken işlem zaten kapanmıştır ve iade alıcının istediği şeydir.
+3. **Kapatılan ödeme için yeni durum değeri açılmadı** (`FAILED` + kod). Yeni durum, veritabanı kısıtlarını ve bütün raporları etkilerdi.
+4. **Gönderim durdurulmuşken karar engeli** yalnız gönderilmemiş ödemesi olan işlemde geçerlidir.
+
+## Gerçek Uç
+- Gerçek uç: yok. İmza servislerine giden isteğin biçimi değişmedi; yalnız isteğin gönderilip gönderilmeyeceği değişti. Servis cevaplarının anlamı (`deferred`, 400 kodları) `sidecar-*` kodundan okundu, gerçek ağda denenmedi.
+
+## Altyapı Değişiklikleri
+- Migration: Var — `20261227161046_T172t_OutboundDispatchStartedAt` (nullable kolon + denenmiş, hash'siz ödeme/iade satırlarının doldurulması). Down kolonu düşürür.
+- **Kurulum:** gönderim durdurulmuşken uygulanır (DEPLOY_RUNBOOK §K.10).
+- Config/env, Docker, yeni bağımlılık: Yok
+
+## Commit & PR
+- Branch: `task/T172t-odeme-son-denetim`
+- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor
+- PR: @@PR@@
+- CI: yönetici izler
+
+## Known Limitations / Follow-up
+1. **"Gönderilmedi" diyebilen araç yok.** Cevabı belirsiz kalan ödeme zincirde bulunamazsa alıcı lehine karar yolu kapalı kalır (backlog `PayoutNotSentAttestationTool`).
+2. **Dondurulmuşken zincirde onaylanan ödeme işlemi tamamlamıyor;** T172t'den önce de böyleydi (backlog `HeldPayoutConfirmationNeverCompletes`, koddan okundu).
+3. **Otomatik toplu dondurma eşzamanlı değişiklikte bütünüyle düşer;** önceden de böyleydi (backlog `CascadeHoldLosesRowVersionRace`, koddan okundu).
+4. **Geri yüklemeden sonra hiç bulunmayan ödeme satırı** (yedekten eski) görülemez; §N.8 mutabakatı geçerlidir.
+5. **Kurulum anında yarıda kesilmiş gönderim** migration'da ayırt edilemez; bu yüzden gönderim önce durdurulur.
+
+## Notlar
+- Working tree: temiz (yeni worktree `C:\projects\Escrow-T172t`, `origin/main` `ba7517f1`'den).
+- Main CI (Adım 0): `52133678615` (#426 CI) success, `52133678630` (#426 Docker) success, `52109477492` (#425 CI) success.
+- Bağımlılık: yok (T169, T172a birleşik).

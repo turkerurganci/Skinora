@@ -625,6 +625,34 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         Assert.Null((await ReloadRowAsync(payout.Id)).DispatchStartedAt);
     }
 
+    [Fact]
+    public async Task A_Hold_That_Read_The_Transaction_Before_The_Send_Is_Refused_And_Writes_Nothing()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
+        await SeedPayoutAsync(tx);
+
+        // Both contexts read the row, then the payout is sent.
+        await using var single = CreateContext();
+        await using var bulk = CreateContext();
+        await single.Set<Transaction>().SingleAsync(t => t.Id == tx.Id);
+        await bulk.Set<Transaction>().SingleAsync(t => t.Id == tx.Id);
+        await DispatchAsync();
+        Assert.Single(Chain.Sent);
+
+        var one = await Holds(single).ApplyEmergencyHoldAsync(
+            Admin.Id, tx.Id, new ApplyEmergencyHoldRequest("İnceleme için donduruldu."), null, CancellationToken.None);
+        Assert.Equal(ApplyEmergencyHoldStatus.ConcurrentModification, one.Status);
+        Assert.Equal(AdminTransactionErrorCodes.TransactionChangedConcurrently, one.ErrorCode);
+        var all = await Holds(bulk).HoldAllUserTransactionsAsync(
+            Admin.Id, Seller.Id, new HoldUserTransactionsRequest("İnceleme için donduruldu."), null, CancellationToken.None);
+        Assert.Equal(HoldUserTransactionsStatus.ConcurrentModification, all.Status);
+        Assert.Equal(AdminTransactionErrorCodes.TransactionChangedConcurrently, all.ErrorCode);
+
+        Assert.False((await ReloadAsync(tx)).IsOnHold);
+        Assert.Equal(0, await CountAuditAsync(AuditAction.EMERGENCY_HOLD_APPLIED));
+    }
+
     public enum Rival { Dispute, Hold, BuyerRuling }
 
     /// <summary>

@@ -165,6 +165,31 @@ public class MonitoringStatusAndExportServiceTests : MonitoringTestBase
         Assert.Equal([Ago(7), Ago(6), Ago(5), Ago(4), Ago(3)], item.Samples.Select(s => s.At!.Value));
     }
 
+    /// <summary>T172t — a payout closed for a refund is no failed transfer, and a blocked row asks nothing of the admin.</summary>
+    [Fact]
+    public async Task Attention_And_System_LeaveOutTheClosedAndTheBlockedPayout()
+    {
+        var seller = await UserAsync("Seller");
+        var refunded = await TransactionAsync(seller, Ago(5), TransactionStatus.REFUNDED, t => (t.CancelledBy, t.CancelReason, t.CancelledAt) = (CancelledByType.ADMIN, "refund", Ago(2)));
+        await LedgerAsync(refunded, BlockchainTransactionType.SELLER_PAYOUT, BlockchainTransactionStatus.FAILED, Ago(2),
+            b => b.ErrorMessage = PayoutRefundExclusivity.SupersededPayoutCode + ": closed");
+        var disputed = await TransactionAsync(
+            seller, Ago(5), TransactionStatus.ITEM_DELIVERED, t => t.HasActiveDispute = true);
+        await LedgerAsync(disputed, BlockchainTransactionType.SELLER_PAYOUT, BlockchainTransactionStatus.PENDING, Ago(1));
+
+        Assert.Empty((await Status().AttentionAsync(default)).Items);
+        var tron = (await Status().SystemAsync(default)).Outbound[0];
+        Assert.Equal((0, 0), (tron.Failed, tron.AwaitingApproval));
+
+        await using (var db = CreateContext())
+        {
+            await db.Set<Transaction>().Where(t => t.Id == disputed.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.HasActiveDispute, false));
+        }
+
+        Assert.Equal("PAYOUT_AWAITING_APPROVAL", Assert.Single((await Status().AttentionAsync(default)).Items).Key);
+    }
+
     [Fact]
     public async Task Attention_NothingAwaitsApproval_WhenSendingIsAutomatic()
     {

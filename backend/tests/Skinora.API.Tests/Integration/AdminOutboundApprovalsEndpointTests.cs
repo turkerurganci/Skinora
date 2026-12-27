@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Skinora.API.Services.OutboundApprovals;
 using Skinora.Auth.Configuration;
 using Skinora.Shared.Enums;
+using Skinora.Transactions.Application.Transfers;
 
 namespace Skinora.API.Tests.Integration;
 
@@ -108,11 +109,18 @@ public class AdminOutboundApprovalsEndpointTests : IClassFixture<AdminWalletsEnd
     [InlineData(ApprovalError.RowNotApprovable, HttpStatusCode.UnprocessableEntity, "ROW_NOT_APPROVABLE")]
     [InlineData(ApprovalError.RowNotOpen, HttpStatusCode.Conflict, "ROW_NOT_OPEN")]
     [InlineData(ApprovalError.AlreadyApproved, HttpStatusCode.Conflict, "ALREADY_APPROVED")]
+    // T172t — the code is the block reason itself.
+    [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "TRANSACTION_ON_HOLD")]
+    [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "ACTIVE_DISPUTE")]
+    [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "REFUND_STARTED")]
+    [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "PAYOUT_MAY_HAVE_LEFT")]
     public async Task EveryRefusal_MapsToItsStatusAndCode(
         ApprovalError error, HttpStatusCode status, string code)
     {
         var admin = await _factory.CreateUserAsync();
-        _factory.ApprovalFake.Result = ApprovalResult.Fail(error, "reason text");
+        _factory.ApprovalFake.Result = error == ApprovalError.TransactionBlocked
+            ? ApprovalResult.Blocked(Enum.Parse<OutboundBlockReason>(code))
+            : ApprovalResult.Fail(error, "reason text");
         var client = BuildClient(admin.Id, admin.SteamId, ["MANAGE_SETTINGS"]);
 
         var response = await client.PostAsJsonAsync($"{Base}/{Guid.NewGuid()}/approve", new { });
