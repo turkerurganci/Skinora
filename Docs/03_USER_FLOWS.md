@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.23** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — §2.4, §13.17, §13.18: P2P ödemesi de günlük tavanda bekler, belirsiz gönderim elle çözülür (sahip kararları; hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.24** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — §13.17: kapasite alarmı uzun bekleyen pazar yeri iadesini de kapsar (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -893,7 +893,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 | Alıcı | Satıcı onayladı | "Satıcı onayladı. 60 dakika içinde öde" | §13.6 |
 | Alıcı | Sipariş kapandı | "Siparişin kapandı" + neden + varsa sıradaki teklif. Satıcının hesap durumundan kapandıysa neden yerine "Satıcı şu an satış yapamıyor" yazar. Alıcının kendisi vazgeçtiyse gitmez (öneriyle kaydedildi — ⚠) | §13.7–§13.11, §13.13, §13.15 |
 | Yönetici | İlan ya da satıcı incelemeye düştü | "İnceleme bekleyen ilan" · "İnceleme bekleyen satıcı" | §13.17 |
-| Yönetici | Kota yaklaştı, ödeme 3 günden uzun bekledi, ağ kuyruk sınırıyla kapandı | "Kapasite alarmı: {ağ}, {neden}" | §13.17, §13.18 |
+| Yönetici | Kota yaklaştı, ödeme ya da iade 3 günden uzun bekledi, ağ kuyruk sınırıyla kapandı | "Kapasite alarmı: {ağ}, {neden}" | §13.17, §13.18 |
 
 > Bildirim metinlerinde onaydan önce karşı tarafın Steam adı, profili ya da SteamID'si yer almaz (§13.1 adım 7).
 
@@ -1192,7 +1192,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Zamanı belirsiz ödeme (⚠ PARA; öneriyle kaydedildi — ⚠):** yöneticiye alarm gider; karar bekleyen siparişler listenin en üstünde durur. Yönetici sipariş ayrıntısında ödemeyi ve zincir kaydının bağlantısını görür, gerekçe yazarak "Süresinde say" ya da "İade et" der. Tek yöneticinin kararı yeter; not zorunludur (öneriyle kaydedildi — ⚠). Karar bir kez verilir ve denetim kaydına yazılır.
 
-**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme 3 günden uzun bekleyince, onay bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aşınca (öneriyle kaydedildi — ⚠) ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠). Yönetici sıranın neden beklediğini görür; ör. yönetici onayı bekleyen P2P ödemeleri ya da gidip gitmediği belirsiz gönderimler tavandaki yeri tutuyor olabilir. Gitmediği kesin olup başarısız kalan ödeme ayrı alarm verir, arkasındakileri tutmaz; yönetici onu, ikinci bir yöneticinin de onayıyla yeniden gönderime açar (araç bugün yoktur, pazar yeri açılmadan önce yapılır; 05 §12.10). Belirsiz gönderim de alarm verir, çözülene kadar yerini korur (öneriyle kaydedildi — ⚠); bunun için ekranda araç yoktur ve yapılmaz, zincir kanıtına bakılarak elle, veritabanı işiyle çözülür (proje sahibi kararı, 2026-12-27; 05 §12.10). Yönetici, tavan dolduğu için bekleyen P2P ödemelerinin sayısını ve toplamını da görür.
+**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme ya da sıcak cüzdandan çıkacak bir pazar yeri iadesi 3 günden uzun bekleyince, onay bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aşınca (öneriyle kaydedildi — ⚠) ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠). Yönetici sıranın neden beklediğini görür; ör. yönetici onayı bekleyen P2P ödemeleri ya da gidip gitmediği belirsiz gönderimler tavandaki yeri tutuyor olabilir. Gitmediği kesin olup başarısız kalan ödeme ayrı alarm verir, arkasındakileri tutmaz; yönetici onu, ikinci bir yöneticinin de onayıyla yeniden gönderime açar (araç bugün yoktur, pazar yeri açılmadan önce yapılır; 05 §12.10). Belirsiz gönderim de alarm verir, çözülene kadar yerini korur (öneriyle kaydedildi — ⚠); bunun için ekranda araç yoktur ve yapılmaz, zincir kanıtına bakılarak elle, veritabanı işiyle çözülür (proje sahibi kararı, 2026-12-27; 05 §12.10). Yönetici, tavan dolduğu için bekleyen P2P ödemelerinin sayısını ve toplamını da görür.
 
 ### 13.18 Teslim, Mutabakat ve Ödemenin Sırada Beklemesi
 

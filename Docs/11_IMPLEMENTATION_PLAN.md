@@ -1,6 +1,6 @@
 # Skinora — Implementation Plan
 
-**Versiyon: v1.19** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — F10 (Pazar Yeri, T176–T221) eklendi; T173 ve T175 F10 kapısından sonra. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
+**Versiyon: v1.20** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — F10 (Pazar Yeri, T176–T222) eklendi, T222 TRON gönderim günlüğü; T173 ve T175 F10 kapısından sonra. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
 
 **Atıf haritası (v1.18):** Plan faz başına bölündü; bir görevin kabul kriteri için tüm bu dosyayı değil yalnız ilgili faz dosyasını oku. Bölüm numaraları ve başlık metinleri taşındığı dosyada aynen korunur ("11 §F8", "11 §7.6", "11 T150" atıfları anlamını korur).
 
@@ -9,7 +9,7 @@
 | §F0–F7 (T01–T140), §7.1–§7.5, §6.2 F7 gate notu | [`plan/11_F0-F7_ARCHIVE.md`](plan/11_F0-F7_ARCHIVE.md) |
 | §F8 (T141–T160, K1–K9, "Txxx kararları", T159a, T159b), §7.6, FK8 (§6.2 F8 satırı) | [`plan/11_F8.md`](plan/11_F8.md) |
 | §F9 (T161–T175) | [`plan/11_F9.md`](plan/11_F9.md) |
-| §F10 (T176–T221, ortak kriterler O1–O7, bağımlılık çizelgesi, paralel gruplar), §7.7, FK10 (§6.2 F10 satırı) | [`plan/11_F10.md`](plan/11_F10.md) |
+| §F10 (T176–T222, ortak kriterler O1–O7, bağımlılık çizelgesi, paralel gruplar), §7.7, FK10 (§6.2 F10 satırı) | [`plan/11_F10.md`](plan/11_F10.md) |
 | §1–§4, §5 girişi, §6 (faz kapıları özeti), §7 girişi, §8, §9 | bu dosya |
 
 ---
@@ -63,7 +63,7 @@ Tüm task'lar 11 faza ayrılmıştır (F0–F10). Her faz bir önceki faz tamaml
 | F7 | P2P Geçişi | Item custody'nin kaldırılması, teslimat doğrulama, bot katmanının emekliye ayrılması | T115–T140 |
 | F8 | Çok Ağlı Ödeme | TRON'un yanına Ethereum (USDT ERC-20): ağ boyutu, Ethereum servisi, ağ seçimi, ağ ücreti politikası; ağdan bağımsız iki açılış hatası (HD yolu, tutar) | T141–T160 |
 | F9 | Canlıya Çıkış | Sunucu, HTTPS, sır ve veritabanı yedeği, bildirimler, MASAK akışı, hukuk metni, kurulum, prova, mainnet pilotu, çıkış kapısı | T161–T175 |
-| F10 | Pazar Yeri | Herkese açık ilan listesi, sipariş, kesinleşme payı, ödeme sırası, yönetim ve ekranlar; önce P2P'de bugün var olan para ve yaptırım açıkları. İlk açılış yalnız Ethereum | T176–T221 |
+| F10 | Pazar Yeri | Herkese açık ilan listesi, sipariş, kesinleşme payı, ödeme sırası, yönetim ve ekranlar; önce P2P'de bugün var olan para ve yaptırım açıkları. İlk açılış yalnız Ethereum | T176–T222 |
 
 > **F8 neden var (2026-10-17):** TRON'da bir satışın ağ ücreti platforma 5–7 $ (kilitle ~0,67 $ ama ~35 bin $ TRX bağlanıyor); %2 komisyonla küçük satışlar zarar ediyor. Ucuz ağ araştırması: Türkiye'deki 9 borsanın hepsinde bulunan yalnız TRON ve Ethereum var; Ethereum'da satış başı ağ ücreti ~0,05 $. TRON kalır, Ethereum eklenir, açılış ikisi hazır olunca (ayrıntı §F8). **F9** canlıya çıkış listesidir ve iki ağı birlikte kurar.
 
@@ -153,7 +153,7 @@ Task TXX: [Task adı]
 
 > **§F9 — Canlıya Çıkış (T161–T175)** taşındı → [`plan/11_F9.md`](plan/11_F9.md)
 
-> **§F10 — Pazar Yeri (T176–T221)** → [`plan/11_F10.md`](plan/11_F10.md)
+> **§F10 — Pazar Yeri (T176–T222)** → [`plan/11_F10.md`](plan/11_F10.md)
 
 ---
 
@@ -247,4 +247,4 @@ Aşağıdaki özellikler MVP kapsamı dışıdır (10_MVP_SCOPE §3). Task liste
 
 ---
 
-*Skinora — Implementation Plan v1.19*
+*Skinora — Implementation Plan v1.20*
