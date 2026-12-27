@@ -163,7 +163,7 @@ test('UI happy path: badge tracks CREATED → COMPLETED for both parties', async
     // End Steam's trade protection of the buyer's copy (T172g: the fake leaves a
     // received item protected for 7 days) and bring the settlement window
     // forward, then let the real jobs run — two readings of the buyer's partner
-    // inventory, one tick of the five-minute cron each.
+    // inventory, at least a minute apart (seeded).
     await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
     const verified = await pollSettlementVerified(txId);
     expect(

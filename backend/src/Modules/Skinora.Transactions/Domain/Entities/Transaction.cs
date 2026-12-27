@@ -181,10 +181,19 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     public DateTime? SettlementUnprotectedFirstSeenAt { get; set; }
 
     // Settlement: the first round of the current run of anomalous reads
-    // (twin trace, not with the buyer). An anomaly escalates only when the
-    // NEXT read shows one again; a clean read clears this (T172g validation
-    // round 1, B-1/B-4). NULL = the last read was not anomalous.
+    // (twin trace, not with the buyer). An anomaly escalates only when a read
+    // at least settlement.unprotected_second_sighting_minutes later shows one
+    // again; a clean read clears this (T172g validation round 1, B-1/B-4; the
+    // gap is T172r). NULL = the last read was not anomalous.
     public DateTime? SettlementAnomalySeenAt { get; set; }
+
+    // T172r — the round that completed the two context-2 sightings BEFORE
+    // PayoutEligibleAt. The trade can no longer be reversed from here on, but the
+    // payout may not open yet; without this column the proof would have to be
+    // repeated at PayoutEligibleAt, by when the buyer may have moved the item.
+    // Once set, the row is not read again: SettlementVerifiedAt follows at
+    // PayoutEligibleAt. NULL when the pair completed at or after it.
+    public DateTime? SettlementSightingsCompletedAt { get; set; }
 
     // A read answered "trade link invalid" (the buyer regenerated it); cleared
     // when the buyer saves a new one.

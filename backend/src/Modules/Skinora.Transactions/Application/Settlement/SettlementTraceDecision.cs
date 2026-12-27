@@ -96,16 +96,22 @@ public static class SettlementTraceDecision
             or SettlementTraceStepKind.NotWithBuyer;
 
     /// <summary>
-    /// An anomaly counts only when two reads IN A ROW show one (T172g
-    /// validation round 1, B-1 / B-4): one read can catch a passing Steam state
-    /// (an item between contexts, a momentary empty answer), and the
-    /// escalation it would raise is sticky — an honest seller's payout waits
-    /// for an admin. The first anomalous read is
-    /// <see cref="SettlementTraceStepKind.AnomalyUnconfirmed"/> (wait); a clean
-    /// read in between starts the count over; an unreadable round is no read
-    /// and changes nothing.
+    /// An anomaly counts only when it is still there
+    /// <paramref name="confirmationMinutes"/> after it was first seen, with no
+    /// clean read in between (T172g validation round 1, B-1 / B-4; the time gap
+    /// is T172r): one read can catch a passing Steam state (an item between
+    /// contexts, a momentary empty answer), and the escalation it would raise is
+    /// sticky — an honest seller's payout waits for an admin. Until then every
+    /// anomalous read is <see cref="SettlementTraceStepKind.AnomalyUnconfirmed"/>
+    /// (wait); a clean read starts the count over; an unreadable round is no
+    /// read and changes nothing.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// <b>Why a gap and not just "the next read".</b> The rule was written when
+    /// reads were 15 minutes apart. In the fast window they are 20 seconds
+    /// apart, and two reads that close can show the same passing state.
+    /// </para>
     /// <para>
     /// <b>Payment is never brought forward.</b> This only delays the
     /// escalation. <see cref="SettlementTraceStepKind.Verified"/> still comes
@@ -113,8 +119,8 @@ public static class SettlementTraceDecision
     /// configured minutes apart — and a context-2 sighting pair that straddles
     /// an anomaly does not count: the first clean context-2 read after an
     /// anomaly becomes a NEW first sighting (<c>WaitFirstUnprotected</c>), so
-    /// the item must again be seen twice, ≥ 60 min apart, with no anomaly
-    /// between.
+    /// the item must again be seen twice, the configured minutes apart, with no
+    /// anomaly between.
     /// </para>
     /// <para>
     /// The deferred step keeps the raw step's <c>UnprotectedFirstSeenAt</c>, so
@@ -124,10 +130,15 @@ public static class SettlementTraceDecision
     /// </remarks>
     /// <param name="raw">The step <see cref="Decide"/> returned for this read.</param>
     /// <param name="anomalySeenAt"><c>Transaction.SettlementAnomalySeenAt</c> before this read.</param>
+    /// <param name="confirmationMinutes">
+    /// The second-sighting gap (<c>settlement.unprotected_second_sighting_minutes</c>)
+    /// — one setting for "two reads far enough apart to be two observations".
+    /// </param>
     public static SettlementAnomalyGate ConfirmAnomaly(
         SettlementTraceStep raw,
         DateTime? anomalySeenAt,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        int confirmationMinutes)
     {
         ArgumentNullException.ThrowIfNull(raw);
 
@@ -136,16 +147,16 @@ public static class SettlementTraceDecision
 
         if (IsAnomaly(raw.Kind))
         {
-            if (anomalySeenAt is not null)
-                return new(raw, anomalySeenAt);
+            if (anomalySeenAt is { } since && nowUtc - since >= TimeSpan.FromMinutes(confirmationMinutes))
+                return new(raw, since);
 
             return new(
                 new SettlementTraceStep(
                     SettlementTraceStepKind.AnomalyUnconfirmed,
                     raw.UnprotectedFirstSeenAt,
-                    raw.Detail + " İlk anormal okuma — bir sonraki okumada da görülürse admin'e gider; "
-                    + "ödeme bekler."),
-                nowUtc);
+                    raw.Detail + $" Anormal okuma henüz teyitsiz — ilk görülüşünden {confirmationMinutes} dk sonra, "
+                    + "araya temiz okuma girmeden yine görülürse admin'e gider; ödeme bekler."),
+                anomalySeenAt ?? nowUtc);
         }
 
         if (anomalySeenAt is not null
@@ -164,7 +175,48 @@ public static class SettlementTraceDecision
     }
 
     /// <summary>
-    /// True for the steps that only wait: the item is with the buyer (or one
+    /// T172r — nothing is decided before <c>PayoutEligibleAt</c>. Fast reading
+    /// starts ten minutes ahead of it, and what those reads find is only
+    /// recorded: a completed pair of sightings becomes
+    /// <see cref="SettlementTraceStepKind.VerifiedBeforeEligible"/> (the caller
+    /// stamps it, the payout opens at <c>PayoutEligibleAt</c>), a confirmed
+    /// anomaly stays unconfirmed until the first read at or after it.
+    /// </summary>
+    /// <remarks>
+    /// Runs after <see cref="ConfirmAnomaly"/>. The stamps of the step are
+    /// carried, so the first read past <c>PayoutEligibleAt</c> reaches the same
+    /// conclusion the early one would have.
+    /// </remarks>
+    public static SettlementTraceStep HoldUntilEligible(
+        SettlementTraceStep step,
+        DateTime payoutEligibleAt,
+        DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        if (nowUtc >= payoutEligibleAt) return step;
+
+        if (step.Kind == SettlementTraceStepKind.Verified)
+            return step with
+            {
+                Kind = SettlementTraceStepKind.VerifiedBeforeEligible,
+                Detail = step.Detail + $" Ödeme zamanı ({payoutEligibleAt:O}) henüz gelmedi — sonuç saklandı, "
+                    + "ödeme o anda açılır.",
+            };
+
+        if (IsAnomaly(step.Kind))
+            return step with
+            {
+                Kind = SettlementTraceStepKind.AnomalyUnconfirmed,
+                Detail = step.Detail + $" Ödeme zamanından ({payoutEligibleAt:O}) önce karar verilmez — "
+                    + "sonraki okumada da görülürse o zaman değerlendirilir.",
+            };
+
+        return step;
+    }
+
+    /// <summary>
+    /// True for the steps that only wait: the item is with the buyer (or an
     /// anomalous read is not yet confirmed) and a later read is expected to
     /// settle it.
     /// </summary>
@@ -182,8 +234,8 @@ public static class SettlementTraceDecision
     /// <see cref="SettlementTraceStepKind.ProtectionOverdue"/> — whatever the
     /// wait was for: the item still in context 16, a second context-2 sighting
     /// not yet due, or anomalous and clean reads alternating so that neither
-    /// the two-sighting count nor the two-anomalies-in-a-row count ever
-    /// completes. Without it the last case waited forever, silently.
+    /// the two-sighting count nor the anomaly confirmation ever completes.
+    /// Without it the last case waited forever, silently.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -216,7 +268,7 @@ public static class SettlementTraceDecision
                 "eşya hâlâ alıcının korumalı bağlamında (16) — koruma beklenenden uzun sürdü",
             SettlementTraceStepKind.AnomalyUnconfirmed =>
                 "son okuma anormal (teyitsiz) — anormal ve temiz okumalar dönüşümlü geliyor olabilir",
-            _ => "eşya bağlam 2'de, ama 60 dk arayla iki temiz görüş tamamlanamadı "
+            _ => "eşya bağlam 2'de, ama yeterli arayla iki temiz görüş tamamlanamadı "
                 + "(araya anormal okuma girmiş olabilir)",
         };
 
@@ -253,10 +305,17 @@ public enum SettlementTraceStepKind
     Unreadable,
 
     /// <summary>
-    /// The first of a run of anomalous reads (<see cref="SettlementTraceDecision.ConfirmAnomaly"/>):
-    /// wait for the next read before escalating.
+    /// An anomalous read whose run is not old enough yet
+    /// (<see cref="SettlementTraceDecision.ConfirmAnomaly"/>), or that came before
+    /// <c>PayoutEligibleAt</c>: wait before escalating.
     /// </summary>
     AnomalyUnconfirmed,
+
+    /// <summary>
+    /// T172r — both context-2 sightings are in, but <c>PayoutEligibleAt</c> is
+    /// still ahead (<see cref="SettlementTraceDecision.HoldUntilEligible"/>).
+    /// </summary>
+    VerifiedBeforeEligible,
 }
 
 /// <param name="UnprotectedFirstSeenAt">The value <c>Transaction.SettlementUnprotectedFirstSeenAt</c> must hold after this step.</param>

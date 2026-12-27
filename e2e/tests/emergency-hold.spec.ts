@@ -57,8 +57,8 @@ import * as api from '../src/api';
  * hold reason/note text is fixed test data.
  */
 
-// Longer than one period of the settlement cron (*/5 * * * *) plus a margin, so a
-// tick is guaranteed to fall inside the parked window of scenario 3.
+// Many settlement ticks (*/10 * * * * * since T172r, reads 20 s apart) fall inside
+// the parked window of scenario 3; it dates from the five-minute cron.
 const HOLD_PARK_WINDOW_MS = 330_000;
 
 const HOLD_REASON = 'E2E emergency-hold scenario — sanctions review (automated).';

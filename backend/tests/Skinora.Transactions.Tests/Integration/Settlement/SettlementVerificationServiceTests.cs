@@ -169,21 +169,22 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task SecondContext2Sighting_LessThanAnHourLater_IsPending()
+    public async Task SecondContext2Sighting_OneSecondShortOfTenMinutes_IsPending()
     {
-        var transaction = await CreateDeliveredAsync(unprotectedFirstSeenAt: Now.AddMinutes(-59));
+        var firstSeen = Now.AddMinutes(-10).AddSeconds(1);
+        var transaction = await CreateDeliveredAsync(unprotectedFirstSeenAt: firstSeen);
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
 
         var result = await Verify(transaction);
 
         Assert.Equal(SettlementVerdict.Pending, result.Verdict);
-        Assert.Equal(Now.AddMinutes(-59), transaction.SettlementUnprotectedFirstSeenAt);
+        Assert.Equal(firstSeen, transaction.SettlementUnprotectedFirstSeenAt);
     }
 
     [Fact]
-    public async Task SecondContext2Sighting_AnHourLater_IsVerified()
+    public async Task SecondContext2Sighting_TenMinutesLater_IsVerified()
     {
-        var transaction = await CreateDeliveredAsync(unprotectedFirstSeenAt: Now.AddMinutes(-60));
+        var transaction = await CreateDeliveredAsync(unprotectedFirstSeenAt: Now.AddMinutes(-10));
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
 
         var result = await Verify(transaction);
@@ -235,7 +236,7 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
     [InlineData(1, 1)]
     public async Task TwinTraceAtTheBuyer_IsTraceAmbiguous(int c16, int c2)
     {
-        // The previous read showed an anomaly too (two in a row — B-1/B-4).
+        // The anomaly has lasted longer than the second-sighting gap (B-1/B-4, T172r).
         var transaction = await CreateDeliveredAsync(
             unprotectedFirstSeenAt: Now.AddHours(-2), anomalySeenAt: Now.AddMinutes(-15));
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, c16, c2);
@@ -264,12 +265,12 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
         Assert.Equal(1, observation.Context2MatchCount);
     }
 
-    // ===== B-1 / B-4 — an anomaly escalates only on two reads in a row =====
+    // ===== B-1 / B-4, T172r — an anomaly escalates only when it lasts the second-sighting gap =====
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FirstAnomalousRead_IsPending_WithoutASellerRead_TheSecondInARow_IsTheVerdict(bool twin)
+    public async Task FirstAnomalousRead_IsPending_WithoutASellerRead_StillThereTenMinutesLater_IsTheVerdict(bool twin)
     {
         var transaction = await CreateDeliveredAsync(
             evidence: DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN);
@@ -284,11 +285,16 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
         Assert.Equal(Now, transaction.SettlementAnomalySeenAt);
         Assert.Empty(_inventory.PublicTraceSearches);
 
-        _clock.Advance(TimeSpan.FromMinutes(15));
+        // The fast window repeats the read 20 seconds later: no second opinion yet.
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(SettlementVerdict.Pending, (await Verify(transaction)).Verdict);
+        Assert.Empty(_inventory.PublicTraceSearches);
+
+        _clock.Advance(TimeSpan.FromSeconds(580));
         var second = await Verify(transaction);
 
         Assert.Equal(twin ? SettlementVerdict.TraceAmbiguous : SettlementVerdict.ReversalSignature, second.Verdict);
-        Assert.Equal(Now.AddMinutes(-15), transaction.SettlementAnomalySeenAt);
+        Assert.Equal(Now.AddMinutes(-10), transaction.SettlementAnomalySeenAt);
     }
 
     [Fact]
@@ -313,23 +319,23 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
     [Fact]
     public async Task AnAnomalyBetweenTheTwoContext2Sightings_DoesNotPay_UntilTwoNewSightings()
     {
-        // Payment is never brought forward: 2 → gone once → 2 an hour after the
-        // first sighting is NOT verified; the item must be seen twice again.
+        // Payment is never brought forward: 2 → gone once → 2 ten minutes after
+        // the first sighting is NOT verified; the item must be seen twice again.
         var transaction = await CreateDeliveredAsync();
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
         var t0 = Now;
 
         var verdicts = new List<SettlementVerdict> { (await Verify(transaction)).Verdict };
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey);
-        _clock.Advance(TimeSpan.FromMinutes(15));
+        _clock.Advance(TimeSpan.FromMinutes(4));
         verdicts.Add((await Verify(transaction)).Verdict);
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
-        _clock.Advance(TimeSpan.FromMinutes(45));
+        _clock.Advance(TimeSpan.FromMinutes(6));
         verdicts.Add((await Verify(transaction)).Verdict);
-        Assert.Equal(t0.AddMinutes(60), transaction.SettlementUnprotectedFirstSeenAt);
-        _clock.Advance(TimeSpan.FromMinutes(45));
+        Assert.Equal(t0.AddMinutes(10), transaction.SettlementUnprotectedFirstSeenAt);
+        _clock.Advance(TimeSpan.FromMinutes(6));
         verdicts.Add((await Verify(transaction)).Verdict);
-        _clock.Advance(TimeSpan.FromMinutes(15));
+        _clock.Advance(TimeSpan.FromMinutes(4));
         verdicts.Add((await Verify(transaction)).Verdict);
 
         Assert.Equal(
@@ -388,8 +394,8 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
     }
 
     // ================= Not with the buyer: reversal or departure =================
-    // Each case below is the CONFIRMING round: the previous read was anomalous
-    // too (B-1/B-4 — an anomaly escalates only on two reads in a row).
+    // Each case below is the CONFIRMING round: the anomaly was first seen longer
+    // ago than the second-sighting gap (B-1/B-4, T172r).
 
     private DateTime PreviousRoundAnomalous => Now.AddMinutes(-15);
 
@@ -499,6 +505,58 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
         Assert.DoesNotContain(_inventory.PartnerReads, r => r.SteamId == SellerSteamId);
     }
 
+    // ================= T172r — rounds before PayoutEligibleAt =================
+
+    [Fact]
+    public async Task APairCompletedBeforeEligible_IsKept_AndPaysAtEligible_EvenIfTheBuyerMovedTheItem()
+    {
+        // Possible only with a gap shorter than the ten-minute lead: the first
+        // read comes ten minutes ahead, so the seeded gap completes at
+        // PayoutEligibleAt at the earliest. An operator may set less.
+        var settings = Settings() with { UnprotectedSecondSightingMinutes = 5 };
+        var eligible = Now.AddMinutes(10);
+        var transaction = await CreateDeliveredAsync(payoutEligibleAt: eligible);
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
+
+        Assert.Equal(SettlementVerdict.Pending, (await Verify(transaction, settings)).Verdict);
+        Assert.Null(transaction.SettlementSightingsCompletedAt);
+
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        var completed = await Verify(transaction, settings);
+        Assert.Equal(SettlementVerdict.Pending, completed.Verdict);
+        Assert.Equal(Now, transaction.SettlementSightingsCompletedAt);
+
+        // Protection is over; the buyer trades the item on.
+        _inventory.SetPartnerTrace(BuyerSteamId, TraceKey);
+        _clock.Advance(TimeSpan.FromMinutes(5).Subtract(TimeSpan.FromTicks(1)));
+        Assert.Equal(SettlementVerdict.Pending, (await Verify(transaction, settings)).Verdict);
+
+        _clock.Advance(TimeSpan.FromTicks(1));
+        Assert.Equal(eligible, Now);
+        var atEligible = await Verify(transaction, settings);
+
+        Assert.Equal(SettlementVerdict.Verified, atEligible.Verdict);
+        // Two reads made the pair; nothing was read after it.
+        Assert.Equal(2, _inventory.PartnerReads.Count);
+    }
+
+    [Fact]
+    public async Task AReversalSeenBeforeEligible_IsConcludedOnlyFromEligibleOn()
+    {
+        var eligible = Now.AddMinutes(1);
+        var transaction = await CreateDeliveredAsync(
+            evidence: DeliveryEvidence.SELLER_ASSET_GONE | DeliveryEvidence.BUYER_TRACE_SEEN,
+            payoutEligibleAt: eligible, anomalySeenAt: Now.AddMinutes(-20));
+        _inventory.SetPartnerTrace(SellerSteamId, TraceKey, context2: 1);
+
+        var early = await Verify(transaction);
+        Assert.Equal(SettlementVerdict.Pending, early.Verdict);
+        Assert.Empty(_inventory.PublicTraceSearches);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(SettlementVerdict.ReversalSignature, (await Verify(transaction)).Verdict);
+    }
+
     // ================= Buyer-confirmed delivery takes the same road =================
 
     [Fact]
@@ -510,7 +568,7 @@ public class SettlementVerificationServiceTests : IntegrationTestBase
         _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
 
         var first = await Verify(transaction);
-        _clock.Advance(TimeSpan.FromMinutes(60));
+        _clock.Advance(TimeSpan.FromMinutes(10));
         var second = await Verify(transaction);
 
         Assert.Equal(SettlementVerdict.Pending, first.Verdict);

@@ -23,14 +23,15 @@ namespace Skinora.Transactions.Tests.Integration.Settlement;
 /// <summary>
 /// T172g validation round 2, S1 — the ceiling on waiting, run through the real
 /// <see cref="SettlementVerificationJob"/> and <see cref="SettlementVerificationService"/>
-/// on SQL Server with a fake clock, at the production cadence (a tick every
-/// 5 minutes, a read every <c>settlement.trace_read_interval_minutes</c>).
+/// on SQL Server with a fake clock, at the production read cadence: every 20
+/// seconds in the fast window (T172r), then every
+/// <c>settlement.trace_read_interval_minutes</c>.
 /// </summary>
 /// <remarks>
-/// Without the ceiling, anomalous and clean reads alternating (2, 2, twin, …)
-/// kept a transaction waiting forever: the two-sighting count never reached
-/// 60 minutes, the anomaly was never seen twice in a row, and the Pending arm
-/// tells nobody. The ceiling turns any wait past
+/// Without the ceiling, anomalous and clean reads alternating (2, twin, 2, …)
+/// kept a transaction waiting forever: neither the two-sighting count nor the
+/// anomaly ever lasted the second-sighting gap, and the Pending arm tells
+/// nobody. The ceiling turns any wait past
 /// <c>PayoutEligibleAt + settlement.protection_overdue_hours</c> into a single
 /// <c>SETTLEMENT_PROTECTION_OVERDUE</c> escalation; it never moves money.
 /// </remarks>
@@ -73,13 +74,18 @@ public class SettlementOverdueCeilingTests : IntegrationTestBase
         _buyer = new User { Id = Guid.NewGuid(), SteamId = BuyerSteamId, SteamDisplayName = "Buyer" };
         context.Set<User>().AddRange(_seller, _buyer);
         await context.SaveChangesAsync();
-        _clock = new FakeTimeProvider(new DateTimeOffset(EligibleAt));
+        // Before the fast window opens, so the early reads are part of every run.
+        _clock = new FakeTimeProvider(new DateTimeOffset(EligibleAt.AddMinutes(-15)));
     }
 
-    /// <summary>The S1 shape: 2, 2, twin, 2, 2, twin … one per settlement read.</summary>
+    /// <summary>
+    /// The S1 shape: 2, twin, 2, twin … one per settlement read. (Two clean reads
+    /// in a row are 15 minutes apart past the fast window — since T172r that is
+    /// a completed pair.)
+    /// </summary>
     private void SetAlternating(int readIndex)
     {
-        if (readIndex % 3 == 2)
+        if (readIndex % 2 == 1)
             _world.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 2);
         else
             _world.SetPartnerTrace(BuyerSteamId, TraceKey, context2: 1);
@@ -137,7 +143,7 @@ public class SettlementOverdueCeilingTests : IntegrationTestBase
     {
         // The ceiling only tells a human; it is not sticky (strength 0, like the
         // context-16 overdue it generalises): when the item then shows up in
-        // context 2 on two reads ≥ 60 min apart with no anomaly between, the
+        // context 2 on two reads a gap apart with no anomaly between, the
         // round advances on its own (DEPLOY_RUNBOOK §I.6) — the payout still
         // goes through the outbound approval gate.
         var id = await SeedDeliveredAsync();
@@ -154,17 +160,26 @@ public class SettlementOverdueCeilingTests : IntegrationTestBase
         var row = await ReloadAsync(id);
         Assert.NotNull(row.SettlementEscalatedAt);
         Assert.NotNull(row.SettlementVerifiedAt);
-        Assert.True(row.SettlementVerifiedAt > settlesAt.AddMinutes(60));
+        // An escalated row is read hourly.
+        Assert.True(row.SettlementVerifiedAt >= settlesAt.AddMinutes(60));
         Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(24)]
-    public async Task NormalPath_ProtectionEnds_TwoSightings_NotCaughtByTheCeiling(int marginHours)
+    // Already over when the first read comes at E − 10 min: paid at E, not before.
+    [InlineData(-30, 30, 30)]
+    // Ends inside the fast window: ten minutes later, give or take a read.
+    [InlineData(-5, 10, 11)]
+    [InlineData(0, 10, 11)]
+    // First sighting just before the two-hour cap: the window waits for its pair.
+    [InlineData(119, 10, 11)]
+    // Past the window: two reads on the ordinary interval.
+    [InlineData(24 * 60, 10, 40)]
+    public async Task NormalPath_ProtectionEnds_TwoSightings_NotCaughtByTheCeiling(
+        int liftsAfterEligibleMinutes, int verifiedFromMinutes, int verifiedToMinutes)
     {
         var id = await SeedDeliveredAsync();
-        var liftsAt = EligibleAt.AddHours(marginHours);
+        var liftsAt = EligibleAt.AddMinutes(liftsAfterEligibleMinutes);
 
         await RunAsync(id, EligibleAt.AddHours(OverdueHours + 2), _ =>
         {
@@ -176,16 +191,61 @@ public class SettlementOverdueCeilingTests : IntegrationTestBase
 
         var row = await ReloadAsync(id);
         Assert.NotNull(row.SettlementVerifiedAt);
-        Assert.InRange(row.SettlementVerifiedAt!.Value, liftsAt.AddMinutes(60), liftsAt.AddMinutes(80));
+        Assert.InRange(row.SettlementVerifiedAt!.Value,
+            liftsAt.AddMinutes(verifiedFromMinutes), liftsAt.AddMinutes(verifiedToMinutes));
+        Assert.True(row.SettlementVerifiedAt >= EligibleAt);
         Assert.Null(row.SettlementEscalatedAt);
         Assert.Empty(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+    }
+
+    [Fact]
+    public async Task ThePairCompletedEarly_SurvivesTheBuyerMovingTheItem_PaidAtEligible()
+    {
+        // The gap is set below the ten-minute lead, so the pair completes at
+        // E − 5 min. The buyer trades the item on at E − 4 min.
+        await Context.ConfigureSettingAsync(SettlementSettingsProvider.UnprotectedSecondSightingMinutesKey, "5");
+        var id = await SeedDeliveredAsync();
+
+        await RunAsync(id, EligibleAt.AddMinutes(30), _ =>
+            _world.SetPartnerTrace(BuyerSteamId, TraceKey,
+                context2: _clock.GetUtcNow().UtcDateTime < EligibleAt.AddMinutes(-4) ? 1 : 0));
+
+        var row = await ReloadAsync(id);
+        Assert.Equal(EligibleAt.AddMinutes(-10), row.SettlementUnprotectedFirstSeenAt);
+        Assert.Equal(EligibleAt.AddMinutes(-5), row.SettlementSightingsCompletedAt);
+        Assert.Equal(EligibleAt, row.SettlementVerifiedAt);
+        Assert.Null(row.SettlementEscalatedAt);
+        Assert.Empty(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+        // Nothing was read once the pair was in.
+        Assert.Equal(0, await CountReadsAsync(id, after: EligibleAt.AddMinutes(-5)));
+    }
+
+    [Fact]
+    public async Task AnItemGoneBeforeEligible_ReachesTheAdmin_OnlyAtEligible()
+    {
+        // Gone from the buyer in every read from E − 10 min on: ten minutes of
+        // anomaly are up at E, the first moment anything may be concluded.
+        var id = await SeedDeliveredAsync();
+
+        await RunAsync(id, EligibleAt.AddMinutes(5), _ => _world.SetPartnerTrace(BuyerSteamId, TraceKey));
+
+        var row = await ReloadAsync(id);
+        Assert.Equal(EligibleAt.AddMinutes(-10), row.SettlementAnomalySeenAt);
+        Assert.Equal(EligibleAt, row.SettlementEscalatedAt);
+        Assert.Equal(SettlementReviewReasons.AmbiguousDeparture, row.SettlementEscalationReason);
+        Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+        Assert.Null(row.SettlementVerifiedAt);
     }
 
     // ---------------- harness ----------------
 
     private sealed record Run(List<(DateTime Now, DateTime? EscalatedAt)> EscalatedAtByTick);
 
-    /// <summary>Tick the real job every 5 minutes until <paramref name="end"/> or the row is verified.</summary>
+    /// <summary>
+    /// Tick the real job until <paramref name="end"/> or the row is verified:
+    /// every 20 seconds while the fast window can be open, every 5 minutes after
+    /// it (the ticks in between would find nothing due).
+    /// </summary>
     private async Task<Run> RunAsync(Guid id, DateTime end, Action<int> setWorldBeforeRead)
     {
         var ticks = new List<(DateTime, DateTime?)>();
@@ -202,7 +262,7 @@ public class SettlementOverdueCeilingTests : IntegrationTestBase
             var row = await ReloadAsync(id);
             ticks.Add((now, row.SettlementEscalatedAt));
             if (row.SettlementVerifiedAt is not null) break;
-            _clock.Advance(TimeSpan.FromMinutes(5));
+            _clock.Advance(now < EligibleAt.AddMinutes(135) ? TimeSpan.FromSeconds(20) : TimeSpan.FromMinutes(5));
         }
         return new Run(ticks);
     }

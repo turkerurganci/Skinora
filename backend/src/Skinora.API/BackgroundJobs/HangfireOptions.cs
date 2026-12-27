@@ -31,6 +31,13 @@ public sealed class HangfireOptions
     public int PollingIntervalSeconds { get; set; } = 15;
 
     /// <summary>
+    /// How often the server looks for due recurring and delayed jobs, in
+    /// seconds. Must stay below the shortest recurring period — the settlement
+    /// check's 10 s (T172r); Hangfire's own default (15 s) would skip ticks.
+    /// </summary>
+    public int SchedulePollingIntervalSeconds { get; set; } = 5;
+
+    /// <summary>
     /// Default automatic retry attempts applied to every job (09 §13.5).
     /// </summary>
     public int DefaultRetryAttempts { get; set; } = 3;

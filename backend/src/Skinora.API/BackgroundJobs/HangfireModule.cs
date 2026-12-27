@@ -117,17 +117,25 @@ public static class HangfireModule
         // For T09 the API host runs both web and worker; a dedicated worker
         // container can be split out later (T16 / post-MVP) without changing
         // application code.
-        services.AddHangfireServer(serverOptions =>
-        {
-            if (hangfireOptions.WorkerCount is int workerCount)
-            {
-                serverOptions.WorkerCount = workerCount;
-            }
-            // Server name left to default (machine + GUID) so multiple
-            // instances coexist without manual configuration.
-        });
+        services.AddHangfireServer(serverOptions => ConfigureServer(serverOptions, hangfireOptions));
 
         return services;
+    }
+
+    /// <summary>Maps <see cref="HangfireOptions"/> onto the processing server.</summary>
+    public static void ConfigureServer(BackgroundJobServerOptions serverOptions, HangfireOptions hangfireOptions)
+    {
+        ArgumentNullException.ThrowIfNull(serverOptions);
+        ArgumentNullException.ThrowIfNull(hangfireOptions);
+
+        if (hangfireOptions.WorkerCount is int workerCount)
+        {
+            serverOptions.WorkerCount = workerCount;
+        }
+        serverOptions.SchedulePollingInterval =
+            TimeSpan.FromSeconds(hangfireOptions.SchedulePollingIntervalSeconds);
+        // Server name left to default (machine + GUID) so multiple
+        // instances coexist without manual configuration.
     }
 
     /// <summary>

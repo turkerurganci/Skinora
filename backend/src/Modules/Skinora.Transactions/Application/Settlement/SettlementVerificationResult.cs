@@ -79,8 +79,9 @@ public enum SettlementVerdict
 
     /// <summary>
     /// T172g — the trace route is waiting: the item is still trade-protected
-    /// (context 16), or the second context-2 sighting is not due yet. Nothing
-    /// is escalated; the row is re-read after <c>settlement.trace_read_interval_minutes</c>.
+    /// (context 16), the second context-2 sighting is not due yet, or the read
+    /// came before <c>PayoutEligibleAt</c> (T172r). Nothing is escalated; the row
+    /// is re-read at the pace of <see cref="SettlementReadSchedule"/>.
     /// </summary>
     Pending,
 
