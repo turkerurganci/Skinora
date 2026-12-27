@@ -13,7 +13,7 @@ import { isExpired } from "./accessToken";
  * before (sign-in page).
  */
 
-/** A click may be leaving the page; a renewal cut off half way would cost the session. */
+/** A click may be leaving the page or signing out; most are gone by then. */
 export const RENEWAL_DELAY_MS = 1_000;
 /** The network is often not up yet when a laptop wakes. */
 export const RETRY_AFTER_MS = 20_000;
@@ -30,6 +30,13 @@ function readToken(): string | null {
   }
 }
 
+let paused = false;
+
+/** While signing out: a renewal started now would outlive the session. */
+export function setTokenRenewalPaused(value: boolean): void {
+  paused = value;
+}
+
 /** Starts listening; the returned function stops it. */
 export function startTokenRenewal(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -41,7 +48,9 @@ export function startTokenRenewal(): () => void {
   let clockIsWrong = false;
 
   const mayRenew = (token: string | null): token is string => {
-    if (clockIsWrong || running || !isExpired(token, Date.now())) return false;
+    if (paused || clockIsWrong || running || !isExpired(token, Date.now())) return false;
+    // Offline attempts would use up the few there are.
+    if (navigator.onLine === false) return false;
     if (token !== attemptedToken) return true;
     return attempts < MAX_ATTEMPTS_PER_TOKEN && Date.now() - lastAttemptAt >= RETRY_AFTER_MS;
   };
@@ -57,11 +66,7 @@ export function startTokenRenewal(): () => void {
     running = true;
     try {
       const renewed = await refreshAccessToken();
-      // Signed out while waiting: a late answer must not sign back in.
-      const current = readToken();
-      if (renewed && (current === token || current === renewed)) {
-        useAuthStore.getState().setAccessToken(renewed);
-      }
+      if (renewed) useAuthStore.getState().setAccessToken(renewed);
       clockIsWrong = renewed !== null && isExpired(renewed, Date.now());
     } finally {
       running = false;
@@ -75,11 +80,13 @@ export function startTokenRenewal(): () => void {
 
   const options = { capture: true, passive: true } as const;
   document.addEventListener("visibilitychange", onActivity);
+  window.addEventListener("online", onActivity);
   for (const name of ACTIVITY_EVENTS) document.addEventListener(name, onActivity, options);
 
   return () => {
     if (timer !== null) clearTimeout(timer);
     document.removeEventListener("visibilitychange", onActivity);
+    window.removeEventListener("online", onActivity);
     for (const name of ACTIVITY_EVENTS) document.removeEventListener(name, onActivity, options);
   };
 }

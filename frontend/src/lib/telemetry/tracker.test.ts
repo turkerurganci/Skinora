@@ -573,6 +573,27 @@ describe("going on to the admin panel", () => {
     expect(visitIds()).toHaveLength(1);
   });
 
+  it("opening the panel is not a movement on the site: thirty untouched minutes still end it", () => {
+    openPage();
+    pass(20 * MINUTE);
+    trackPage(ADMIN, "tr");
+    pass(11 * MINUTE);
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(visitIds()).toHaveLength(2);
+  });
+
+  it("the panel does not bring a visit back that ended long ago", () => {
+    openPage();
+    closePage();
+    pass(10 * MINUTE);
+    openPage(ADMIN);
+    pass(MINUTE);
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(visitIds()).toHaveLength(2);
+  });
+
   it("a panel page restored by the back button does not count as showing the site", () => {
     openPage();
     const second = otherTab();

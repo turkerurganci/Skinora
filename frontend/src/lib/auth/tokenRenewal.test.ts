@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCESS_TOKEN_STORAGE_KEY, useAuthStore } from "@/lib/stores/auth-store";
 import { startTracker, trackPage } from "@/lib/telemetry/tracker";
+import { REFRESH_SETTLE_MS } from "@/lib/api/client";
 import { isExpired, userIdOf } from "./accessToken";
+import { signOut } from "./signOut";
 import {
   MAX_ATTEMPTS_PER_TOKEN,
   RENEWAL_DELAY_MS,
@@ -153,6 +155,32 @@ describe("it asks no more than needed", () => {
     expect(isExpired(stored(), Date.now())).toBe(false);
   });
 
+  it("waits between two attempts", async () => {
+    refresh = () => Promise.resolve(new Response("{}", { status: 401 }));
+    await pass(40 * MINUTE);
+    for (let i = 0; i < 9; i++) {
+      touch();
+      await pass(2_000);
+    }
+    expect(renewals()).toBe(1);
+  });
+
+  it("offline does not use up the attempts; it goes as soon as the network is back", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await pass(40 * MINUTE);
+    for (let i = 0; i < 5; i++) {
+      touch();
+      await pass(MINUTE);
+    }
+    expect(renewals()).toBe(0);
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await pass(RENEWAL_DELAY_MS);
+    online.mockRestore();
+    expect(renewals()).toBe(1);
+    expect(isExpired(stored(), Date.now())).toBe(false);
+  });
+
   it("stops when this device's clock runs ahead", async () => {
     refresh = () => Promise.resolve(ok(tokenFor("user-1", Date.now() - MINUTE)));
     await pass(40 * MINUTE);
@@ -161,6 +189,101 @@ describe("it asks no more than needed", () => {
       await pass(MINUTE);
     }
     expect(renewals()).toBe(1);
+  });
+});
+
+/** Exclusive, first come first served — what the browser's Web Locks do. */
+function stubWebLocks() {
+  let tail: Promise<unknown> = Promise.resolve();
+  const request = (_name: string, run: () => Promise<unknown>) => {
+    const result = tail.then(run);
+    tail = result.catch(() => undefined);
+    return result;
+  };
+  Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+}
+
+describe.each(["with Web Locks", "without Web Locks"])("leaving during a renewal, %s", (mode) => {
+  let answerRefresh: (response: Response) => void;
+
+  beforeEach(async () => {
+    if (mode === "with Web Locks") stubWebLocks();
+    refresh = () => new Promise((resolve) => (answerRefresh = resolve));
+    await pass(40 * MINUTE);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
+  const fresh = () => ok(tokenFor("user-1", Date.now() + LIFETIME));
+
+  it("closing the tab does not cut the request off", async () => {
+    touch();
+    await pass(RENEWAL_DELAY_MS);
+    expect(callsTo("/auth/refresh")[0][1]).toMatchObject({ keepalive: true, method: "POST" });
+  });
+
+  it("signing out waits for it, then revokes the session it produced", async () => {
+    touch();
+    await pass(RENEWAL_DELAY_MS);
+    const done = signOut();
+    await pass(1_000);
+    expect(callsTo("/auth/logout")).toHaveLength(0);
+
+    const renewed = fresh();
+    const token = ((await renewed.clone().json()) as { data: { accessToken: string } }).data
+      .accessToken;
+    answerRefresh(renewed);
+    await pass(1_000);
+    await done;
+
+    const [[, init]] = callsTo("/auth/logout");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${token}`);
+    expect(stored()).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it("no renewal starts while signing out", async () => {
+    let answerLogout: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith("/auth/logout")
+        ? new Promise((resolve) => (answerLogout = resolve))
+        : Promise.resolve(fresh()),
+    );
+    touch();
+    const done = signOut();
+    await pass(10_000);
+    touch();
+    await pass(10_000);
+    expect(renewals()).toBe(0);
+    answerLogout(new Response(JSON.stringify({ success: true, data: null })));
+    await done;
+    expect(stored()).toBeNull();
+  });
+
+  it("an answer that never comes does not keep anyone signed in, and a late one changes nothing", async () => {
+    touch();
+    await pass(RENEWAL_DELAY_MS);
+    const done = signOut();
+    await pass(REFRESH_SETTLE_MS);
+    await done;
+    expect(stored()).toBeNull();
+
+    answerRefresh(fresh());
+    await pass(1_000);
+    expect(stored()).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it("a late answer does not replace the account that signed in meanwhile", async () => {
+    touch();
+    await pass(RENEWAL_DELAY_MS);
+    const other = tokenFor("user-2", Date.now() + LIFETIME);
+    useAuthStore.getState().setAccessToken(other);
+    answerRefresh(fresh());
+    await pass(1_000);
+    expect(stored()).toBe(other);
   });
 });
 

@@ -87,6 +87,10 @@ public class VisitLifecycleTests
 
         Assert.Equal(new VisitState(VisitPresence.ENDED, At(3), VisitEndReason.ADMIN), StateAt(visit, At(32)));
         Assert.Equal(At(3), visit.LastSeenAt);
+
+        // Any other ending is news: the visitor came back in between and left again.
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(33), "CLOSED");
+        Assert.Equal(new VisitState(VisitPresence.ENDED, At(33), VisitEndReason.CLOSED), StateAt(visit, At(33)));
     }
 
     [Fact]
