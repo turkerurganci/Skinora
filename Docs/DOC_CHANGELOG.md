@@ -316,7 +316,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.64, hedef tasarım; kod yok:** §11.2 büyüme yolu tek bir ikinci okuma hesabıdır, hesabı proje sahibi sağlar (sahip kararı); görev ayrımı, girişsiz okumaya dönüş, ölçülmemiş noktalar; §11.10 Ö9 genişletildi.)
+2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.64, hedef tasarım; kod yok:** §11.2 büyüme yolu tek bir ikinci okuma hesabıdır, hesabı proje sahibi sağlar (sahip kararı); görev ayrımı, girişsiz okumaya dönüş, ölçülmemiş noktalar; §11.10 Ö9 genişletildi; ikinci hesabın 2026-12-27 ölçümü ve okuma aralığı kuralı §11.2'ye yazıldı.)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri — v3.63 (⚠ PARA), hedef tasarım; kod yok:** §11.2 büyüme yolu: ayrı Steam okuma hesapları (proje sahibi kararı), ayrı çıkış adresi yalnız yedek; kısmi takas denetimi, onaya ayrılan yer, 5 dakikalık okuma, tek isteğin 10 sn'de kesilmesi, kapasite tablosu; §11.4 200 ile düşürülen bildirimin kabul sayılmaması; §11.5 TRON farkı; §11.7 TRON tavanının formülü; §11.10 Ö9.)
 

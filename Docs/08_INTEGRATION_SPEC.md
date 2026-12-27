@@ -1927,7 +1927,9 @@ Yeni alıcı satırları siparişin 5 okumasıyla hesaplandı. Satıcı fiyatlar
 | Hesap engellenir, kapanır ya da oturumu düşerse | Okuma bugünkü girişsiz yola döner. Para tarafı etkilenmez |
 | Kapsam dışı | Alıcının takas kısıtı denetimi profil sayfasını okur. Bu uç hesapla ölçülmedi, bu yüzden bugünkü sınırda kalır |
 | Gizlilik | Hesabın adı ve SteamID'si belgelere ve repoya yazılmaz; kimlik bilgisi bugünkü okuma hesabınınki gibi yalnız sır olarak verilir |
-| Ölçülmedi | (1) Aynı IP'deki iki hesabın sınırının ayrı sayılıp sayılmadığı (ölçüm bekliyor) ve sunucu IP'sindeki durum. (2) Hesabın bu yolla kendi envanterini, takas bağlantısı platformda kayıtlı olmayan satıcıyı ve gizli envanteri okuyup okuyamadığı (§11.10, Ö9) |
+| Ölçüm (2026-12-27, ev IP'si, ikinci hesap tarayıcıda oturumlu, `GET /inventory/{steamId}/730/2`, hedef hesabın kendi envanteri) | Üç turda 240 hızlı istek, tur başına ~2,4 dakika, turlar arasında 1 dakika ara: **429 hiç gelmedi**. Ama başarılı okumadan sonraki 2 saniye içinde gelen her istek (119 istek) **500** aldı; 2 saniyeden uzun beklenince 200 döndü. 2026-12-08'de `partnerinventory` ucu benzer sıklıkta ~29 istekte 429 vermişti (§2.6); iki uç farklı davranıyor. Nedeni bilinmiyor |
+| Ölçümden çıkan kural | Bu hesapta iki okumanın arası en az 3 saniyedir. 500 geçici sayılır: envanter gizli ya da eşya yok anlamına **gelmez**, okuma bir kez, en az 3 saniye sonra yinelenir (öneriyle kaydedildi — ⚠) |
+| Ölçülmedi | (1) Aynı IP'deki iki hesabın sınırının ayrı sayılıp sayılmadığı (2026-12-27 denemesinde sınıra ulaşılmadığı için cevap çıkmadı; sahip kararıyla sonraya bırakıldı, yapımı bekletmez) ve sunucu IP'sindeki durum. (2) Hesabın `partnerinventory` yoluyla kendi envanterini, takas bağlantısı platformda kayıtlı olmayan satıcıyı ve gizli envanteri okuyup okuyamadığı (§11.10, Ö9) |
 
 Yukarıdaki sayılar girişsiz yolun hesabıdır ve alt sınır olarak kalır: ikinci hesap düşerse bu yola dönülür. Steam girişsiz yola da engel koyarsa onlar da tutmaz (aşağıdaki uyarı). İkinci hesap için ölçümden önce kapasite sayısı yazılmaz. Ölçümden sonra bu bölümün kuyruk tablosu güncellenir.
 
