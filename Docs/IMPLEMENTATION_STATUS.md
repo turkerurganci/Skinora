@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-27 — T172t ⏳ yapım bitti (PR #429, ⚠ PARA): satıcı ödemesi ve alıcı iadesi gönderilmeden hemen önce işlem kilit altında yeniden okunur; aynı işlem için ikisi birden gidemez. Backlog 🔴 `QueuedPayoutSkipsHoldCheck` kapandı. Doğrulama tur 1 FAIL (tek bulgu: itiraz bayrağı yarışta yanlış kalabiliyordu) düzeltildi; yeniden doğrulama bekliyor.
+**Son güncelleme:** 2026-12-28 — T172t ⏳ yapım bitti (PR #429, ⚠ PARA): satıcı ödemesi ve alıcı iadesi gönderilmeden hemen önce işlem kilit altında yeniden okunur; aynı işlem için ikisi birden gidemez. Backlog 🔴 `QueuedPayoutSkipsHoldCheck` kapandı. Doğrulama tur 1 FAIL (tek bulgu: itiraz bayrağı yarışta yanlış kalabiliyordu) düzeltildi. Düzeltme 3 (sahip kararı): sonucu belirsiz TRON ödemesi/iadesi yeniden gönderilmez, elle bakılır; yeniden doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

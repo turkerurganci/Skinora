@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-27, T172t son denetim; dal `task/T172t-odeme-son-denetim`):** 1 satır kapandı (`QueuedPayoutSkipsHoldCheck` 🔴 → ✅); 3 yeni satır §13'te: 🟡 `HeldPayoutConfirmationNeverCompletes`, 🟡 `PayoutNotSentAttestationTool`, ⚪ `CascadeHoldLosesRowVersionRace`. Net aktif +2. **Açık 🔴 YOK.**
+> **Durum (2026-12-27, T172t son denetim; dal `task/T172t-odeme-son-denetim`):** 1 satır kapandı (`QueuedPayoutSkipsHoldCheck` 🔴 → ✅); 3 yeni satır §13'te: 🟡 `HeldPayoutConfirmationNeverCompletes`, 🟡 `PayoutNotSentAttestationTool`, ⚪ `CascadeHoldLosesRowVersionRace`. Net aktif +2. Düzeltme 3 (2026-12-28): 🟡 `TronTransientExhaustionMayDoublePay` satırının para riski kapandı, kalan işi servise gönderim günlüğü. **Açık 🔴 YOK.**
 >
 > **Durum (2026-12-27, pazar yeri keşfi; dal `docs/marketplace-discovery`):** yeni satır yok; `QueuedPayoutSkipsHoldCheck` ⚪ → 🔴 (⚠ PARA): yönetici onayı beklerken açılan itiraz ödemeyi durdurmuyor, pencere 1 dakika değil. Canlıya çıkıştan önce kapatılır. **Açık 🔴: 1.**
 >
