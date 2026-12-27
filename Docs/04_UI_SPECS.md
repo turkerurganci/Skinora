@@ -1913,7 +1913,7 @@ Birden çok neden varsa hepsi alt alta yazar. Kendiliğinden biten nedende açma
 | Sitede en ucuz | Başka satıcıların en ucuz teklifi |
 | Fiyatın | — |
 | Kalan | Gün; 3 gün ve altında uyarı rengi |
-| Eylem | Düzenle, Kaldır; siparişte "Siparişe git"; kapananda "Yeniden aç" |
+| Eylem | Düzenle, Kaldır; siparişte "Siparişe git"; kapananda "Yeniden aç" (reddedilende yok; ekibimizin kaldırdığında açık soru, 03 §13.4) |
 
 Durum rozetleri: "En ucuz sensin" · "Listede" · "Sipariş var" · "İncelemede" · "Gizli" + neden (ilana özgü: "Satılabilir ağ yok", "Ödeme adresin bekleme süresinde") · "Süresi doldu" · "Reddedildi" + gerekçe · "Kaldırıldı" + neden (sen kaldırdın, ekibimiz kaldırdı + gerekçe, eşya envanterinde yok, siparişi reddettin, özel satışa kondu) · "Satıldı". Süzgeç: satışta, gizli, incelemede, kapananlar.
 
