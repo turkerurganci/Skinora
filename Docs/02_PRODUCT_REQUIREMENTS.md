@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.7** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — §24 sahip kararları: 6 saatlik Ethereum mutabakatı, P2P ödemesi de tavanda bekler, "gönderilmedi" beyanı yok (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.8** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-28 — §24.1: TRON'da otomatik denemenin geri gelmesi (T222) "istisna sayılmayan ayrı iş"e eklendi (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -784,7 +784,7 @@ Uyuyan hesap kuralı tamamlanan işlem sayısına bakar; puan iki kanalı saydı
 13. Göndermeden hemen önce hedef adresin yaptırım listesinde aranması (§24.7) iki kanala birden gelir: listedeki adrese P2P ödemesi ve iadesi de gitmez, bekler. Güvenlik gereğidir; backlog `SanctionsScanMissesPinnedAddresses` ile gelir.
 14. Ağın günlük ödeme tavanı dolunca P2P satıcı ödemesi başarısız olmaz, sırada bekler ve yer açılınca kendiliğinden gider (§24.7; **proje sahibi kararı, 2026-12-27**; ⚠ PARA). Pazar yeri ayarına bağlı değildir: görev T203 kurulunca başlar, pazar yeri kapalıyken de geçerlidir. Tavanın değeri ve P2P'nin önceliği değişmez.
 
-**İstisna sayılmayan ayrı iş:** ödeme göndermeden hemen önceki son denetim (§4.5) P2P'de var olan bir hatanın düzeltmesidir (backlog `QueuedPayoutSkipsHoldCheck`, görev T172t). Pazar yerinden bağımsız yapılır ve pazar yeri açılmadan önce biter.
+**İstisna sayılmayan ayrı iş:** ödeme göndermeden hemen önceki son denetim (§4.5) P2P'de var olan bir hatanın düzeltmesidir (backlog `QueuedPayoutSkipsHoldCheck`, görev T172t). Pazar yerinden bağımsız yapılır ve pazar yeri açılmadan önce biter. Görev T222 de böyledir (⚠ PARA; öneri — ⚠): TRON servisine gönderim günlüğü eklenir ve TRON'da sonucu belirsiz kalan gönderim, P2P'de de, elle çözüm yerine yeniden kendiliğinden denenir. Pazar yeri ayarına bağlı değildir; ilk açılışı bekletmez, TRON pazar yerinde açılmadan önce biter.
 
 **Kabul ölçütü** (istisnalar dışında): (a) P2P'nin mevcut testleri değiştirilmeden geçer (taban, T172t düzeltmesi birleştikten sonraki test kümesidir; katalog sayısını sabitleyen, adıyla sayılmış testler hariç — liste 05 §12.2); (b) pazar yerinde kaydı olan bir kullanıcıyla P2P akışı, kaydı olmayanla aynı sonucu verir; (c) aynı P2P işlemi, pazar yeri açıkken ve kapalıyken aynı sonucu verir (Steam engelinden doğan gecikme istisna 12'dir).
 
