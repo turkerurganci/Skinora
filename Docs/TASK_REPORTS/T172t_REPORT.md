@@ -187,7 +187,7 @@ M7, M8 ve M26b'nin gösterdiği üç boşluk için iki test eklendi (`The_Dispat
 ## Commit & PR
 - Branch: `task/T172t-odeme-son-denetim`
 - Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor
-- PR: @@PR@@
+- PR: #429
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
