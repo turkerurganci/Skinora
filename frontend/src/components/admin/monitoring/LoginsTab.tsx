@@ -12,7 +12,7 @@ import {
 import { resolvePeriod, type PeriodSelection } from "@/lib/monitoring/period";
 import { useCanOpen, useMonitoringLogins, type RefreshInterval } from "@/lib/hooks/useMonitoring";
 import { useNow } from "@/lib/hooks/useNow";
-import { formatDateTime } from "@/lib/utils/format";
+import { formatDateTimeSeconds } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { ExportButton } from "./ExportButton";
 import { useMonitoringLabels } from "./labels";
@@ -38,7 +38,9 @@ export function LoginTable({ rows, hideUser }: { rows: readonly LoginRow[]; hide
         {
           key: "time",
           header: t("logins.columns.time"),
-          cell: (row) => <span className="num">{formatDateTime(row.occurredAt, locale)}</span>,
+          cell: (row) => (
+            <span className="num">{formatDateTimeSeconds(row.occurredAt, locale)}</span>
+          ),
         },
         ...(hideUser
           ? []

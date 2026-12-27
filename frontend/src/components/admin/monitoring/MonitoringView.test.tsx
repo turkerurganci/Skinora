@@ -464,6 +464,14 @@ describe("sign-ins", () => {
     expect(document.body.textContent).not.toContain("AGE_BLOCKED");
   });
 
+  it("shows the seconds, so midnight does not look like a missing time", async () => {
+    const midnight = new Date(2026, 11, 27, 0, 0, 42).toISOString();
+    answers["/logins"] = logins(NOW, { items: [loginRow(NOW, { occurredAt: midnight })] });
+    open("tab=logins");
+    const table = await screen.findByRole("region", { name: "Sign-in attempts" });
+    expect(table).toHaveTextContent(/12:00:42/);
+  });
+
   it("empty and unknown values are readable", async () => {
     answers["/logins"] = EMPTY_LOGINS;
     const { unmount } = open("tab=logins");
