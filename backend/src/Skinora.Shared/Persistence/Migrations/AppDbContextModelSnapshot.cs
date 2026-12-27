@@ -297,6 +297,9 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.HasIndex("AdminId");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Disputes_CreatedAt");
+
                     b.HasIndex("OpenedByUserId");
 
                     b.HasIndex("Status")
@@ -373,6 +376,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_FraudFlags_CreatedAt");
 
                     b.HasIndex("ReviewedByAdminId");
 
@@ -571,6 +577,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("IX_NotificationDeliveries_UpdatedAt");
 
                     b.HasIndex("NotificationId", "Channel")
                         .IsUnique()
@@ -1971,6 +1980,32 @@ namespace Skinora.Shared.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000057"),
+                            Category = "Retention",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Site ziyaretlerinin (Visit ve adımları VisitEvent) saklama süresi (gün, 06 §3.28, §6.1). Başlangıcı bu süreden eski ziyaretler gece işiyle adımlarıyla birlikte kalıcı silinir (T172s).",
+                            IsConfigured = true,
+                            Key = "retention.visit_days",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "180"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000058"),
+                            Category = "Monitoring",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Bir UTC gününde kaydedilecek en çok ziyaret adımı (06 §3.29). Aşılınca o gün yeni adım yazılmaz ve bir kez uyarı loglanır; site etkilenmez (T172s).",
+                            IsConfigured = true,
+                            Key = "monitoring.visit_event_daily_cap",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "500000"
+                        },
+                        new
+                        {
                             Id = new Guid("0aa51010-0000-0000-0000-000000000053"),
                             Category = "Settlement",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -1982,6 +2017,146 @@ namespace Skinora.Shared.Persistence.Migrations
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "false"
                         });
+                });
+
+            modelBuilder.Entity("Skinora.Platform.Domain.Entities.Visit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ActiveSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ClientVisitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Device")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("DeviceType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EntryRouteKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsForeground")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<int>("PageViewCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("VisitorKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("IX_Visits_StartedAt");
+
+                    b.HasIndex("ClientVisitId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Visits_ClientVisitId_UserId");
+
+                    b.HasIndex("UserId", "StartedAt")
+                        .HasDatabaseName("IX_Visits_UserId_StartedAt")
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("Visits", (string)null);
+                });
+
+            modelBuilder.Entity("Skinora.Platform.Domain.Entities.VisitEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActionKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RouteKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("TransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VisitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("IX_VisitEvents_OccurredAt");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("IX_VisitEvents_TransactionId")
+                        .HasFilter("[TransactionId] IS NOT NULL");
+
+                    b.HasIndex("VisitId", "OccurredAt")
+                        .HasDatabaseName("IX_VisitEvents_VisitId_OccurredAt");
+
+                    b.ToTable("VisitEvents", (string)null);
                 });
 
             modelBuilder.Entity("Skinora.Shared.Persistence.Outbox.ExternalIdempotencyRecord", b =>
@@ -2272,6 +2447,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_BlockchainTransactions_CreatedAt");
 
                     b.HasIndex("FromAddress")
                         .HasDatabaseName("IX_BlockchainTransactions_FromAddress");
@@ -3137,6 +3315,9 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.HasIndex("ActorId");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_TransactionHistory_CreatedAt");
+
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("IX_TransactionHistory_TransactionId");
 
@@ -3171,6 +3352,60 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasDatabaseName("UQ_TransactionNetworkOptions_TransactionId_Network");
 
                     b.ToTable("TransactionNetworkOptions", (string)null);
+                });
+
+            modelBuilder.Entity("Skinora.Users.Domain.Entities.LoginRejection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("SteamId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_LoginRejections_CreatedAt");
+
+                    b.HasIndex("SteamId")
+                        .HasDatabaseName("IX_LoginRejections_SteamId")
+                        .HasFilter("[SteamId] IS NOT NULL");
+
+                    b.ToTable("LoginRejections", (string)null);
                 });
 
             modelBuilder.Entity("Skinora.Users.Domain.Entities.User", b =>
@@ -3293,6 +3528,9 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Users_CreatedAt");
+
                     b.HasIndex("SteamId")
                         .IsUnique()
                         .HasDatabaseName("UQ_Users_SteamId");
@@ -3323,6 +3561,12 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength();
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -3357,6 +3601,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_UserLoginLogs_CreatedAt");
 
                     b.HasIndex("DeviceFingerprint")
                         .HasDatabaseName("IX_UserLoginLogs_DeviceFingerprint");
@@ -3620,6 +3867,17 @@ namespace Skinora.Shared.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("Skinora.Platform.Domain.Entities.VisitEvent", b =>
+                {
+                    b.HasOne("Skinora.Platform.Domain.Entities.Visit", "Visit")
+                        .WithMany("Events")
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.BlockchainTransaction", b =>
                 {
                     b.HasOne("Skinora.Transactions.Domain.Entities.PaymentAddress", "PaymentAddress")
@@ -3787,6 +4045,11 @@ namespace Skinora.Shared.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Skinora.Platform.Domain.Entities.Visit", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PaymentAddress", b =>
