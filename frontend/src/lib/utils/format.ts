@@ -49,6 +49,17 @@ export function formatDateTime(value: string | Date, locale?: string): string {
 }
 
 /**
+ * Date + time to the second — for records where the exact moment matters. A
+ * sign-in at midnight shown as "00:00" reads like a missing time (T172s).
+ */
+export function formatDateTimeSeconds(value: string | Date, locale?: string): string {
+  return new Intl.DateTimeFormat(normalizeLocale(locale), {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }).format(toDate(value));
+}
+
+/**
  * Long date for headers/timeline labels. Intl `dateStyle:"long"` yields
  * "March 14, 2026" (en), "14 Mart 2026" (tr), "14 de marzo de 2026" (es),
  * "2026年3月14日" (zh).
