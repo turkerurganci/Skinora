@@ -71,6 +71,15 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 - Açılıştan sonra: 15 servis sağlıklı, `/api/health` 200, izleme ucu girişsiz 401, sunucu günlüğünde hata 0.
 - Kayıt denemesi: sunucudan bir istek ve gerçek tarayıcıyla bir ziyaret (ana sayfa → tema düğmesi → giriş sayfası); ikisi de adım adım yazıldı, ülke `TR`. Bu iki anonim ziyaret kayıtta duruyor.
 
+## Yayın sonrası düzeltme (2026-12-27, sahip isteği)
+
+- Uzun aradan sonra gelen girişli kişi anonim görünüyordu: ilk sayfalar süresi geçmiş anahtarla kuyruğa giriyor, 5 sn sonra aynı anahtarla gidiyordu. Gönderirken aynı hesabın yenilenmiş anahtarı kullanılır; başka hesabın anahtarı asla.
+- Siteden yönetim paneline geçen ziyaret "bağlantısı kesildi" diye bitiyordu. Yeni bitiş nedeni `ADMIN` ("yönetim paneline geçti"); paneldeki gezinti yine kaydedilmez, siteye dönünce ziyaret sürer.
+- Açık bırakılmış sekmeye dönmek hiçbir istek doğurmuyor, anahtar yenilenmiyordu (doğrulama tur 1, tek engel). Uygulama artık sekmeye dönülünce ya da ilk dokunuşta süresi geçmiş anahtarı sessizce yeniler (`tokenRenewal.ts`); başarısız olursa ekranda bir şey değişmez, bir anahtar için en çok üç deneme yapılır.
+- Sessiz yenilemenin iki yan etkisi doğrulama tur 2'de bulundu ve kapatıldı: yenileme sürerken sekme kapanınca oturum düşüyordu (istek artık `keepalive`); yenileme sürerken çıkış yapan yeniden girişli olabiliyordu (çıkış süren yenilemeyi en çok 5 sn bekler, bu sırada yenisi başlamaz, geç gelen cevap yazılmaz).
+- Tur 1'in küçük bulguları: panel sayfasını yenilemek ziyareti bölmez, unutulmuş arka plan sekmesi bitiş nedenini değiştirmez, başka hesabın ziyareti panele geçişle bitirilmez, eksik üç test eklendi. Panel adresinin elle yazılması bilinen sınırdır (neden "siteyi kapattı").
+- Kurulumdan önce yazılmış anonim ziyaretler geriye dönük bağlanmaz.
+
 ## Gerçek Uç
 - Gerçek uç: yok — dış istek atan kod değişmedi.
 

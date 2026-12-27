@@ -3367,6 +3367,7 @@
       "LOGGED_OUT": "cerró la sesión",
       "IDLE": "dejó la pestaña abierta y se fue",
       "LOST": "perdió la conexión o se cerró el navegador",
+      "ADMIN": "pasó al panel de administración",
       "other": "la visita terminó"
     },
     "timeline": {
@@ -3903,7 +3904,7 @@
       },
       "sessionList": {
         "what": "Una línea por visita: quién, qué número de visita, cuánto estuvo y cómo terminó.",
-        "how": "Hay cuatro finales: cerró el sitio · cerró la sesión · dejó la pestaña abierta y se fue (30 minutos sin actividad) · perdió la conexión. El último no es seguro: se escribe cuando el navegador lleva 2 minutos sin dar señales.",
+        "how": "Hay cinco finales: cerró el sitio · cerró la sesión · pasó al panel de administración (lo que se hace allí no se registra) · dejó la pestaña abierta y se fue (30 minutos sin actividad) · perdió la conexión. El último no es seguro: se escribe cuando el navegador lleva 2 minutos sin dar señales.",
         "action": "Pulse una línea para ver paso a paso lo que se hizo."
       },
       "timeline": {

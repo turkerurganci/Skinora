@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.48** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: Transaction.SettlementSightingsCompletedAt; ikinci görüş süresi ayarı 60 → 10 dk. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.49** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: Transaction.SettlementSightingsCompletedAt; ikinci görüş süresi ayarı 60 → 10 dk. · T172s düzeltmesi: VisitEndReason.ADMIN. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -515,7 +515,7 @@ Girişi reddeden kapı — giriş hattının (07 §4.3) her ret sonucu için bir
 | `ERROR` | Ziyaretçiye bir hata gösterildi (`Detail` = hata kodu) |
 | `HIDDEN` | Site arka plana geçti |
 | `VISIBLE` | Site öne geldi |
-| `LEFT` | Tarayıcı ziyaretin bittiğini bildirdi (`Detail` = `CLOSED`, `STEAM`, `LOGGED_OUT` ya da `IDLE`) |
+| `LEFT` | Tarayıcı ziyaretin bittiğini bildirdi (`Detail` = `CLOSED`, `STEAM`, `LOGGED_OUT`, `IDLE` ya da `ADMIN`) |
 | `RETURNED` | Ziyaretçi geri döndü |
 
 > Tarayıcı ayrıca `HEARTBEAT` gönderir (ön planda 30 sn'de bir). Satır yazılmaz; yalnız ziyaretin saatlerini ilerletir. Bu yüzden enum değeri değildir.
@@ -528,6 +528,7 @@ Girişi reddeden kapı — giriş hattının (07 §4.3) her ret sonucu için bir
 | `LOGGED_OUT` | Çıkış yapıldı |
 | `IDLE` | Sekme açık bırakıldı: 30 dakikadan uzun arka planda kaldı ya da hiç dokunulmadı. Ön plandaki dokunulmama yalnız tarayıcıdan öğrenilir; sunucunun kendi kuralı arka plan içindir |
 | `LOST` | Site ön plandayken yaşam işareti 2 dakikadan uzun kesildi (internet, pil, tarayıcının sekmeyi öldürmesi). Yalnız sunucu verir; tarayıcıdan gelirse `CLOSED` sayılır |
+| `ADMIN` | Ziyaretçi ölçülen bir sayfadan yönetim paneline geçti ve ekranda başka Skinora sekmesi yok. Paneldeki gezinti kaydedilmez; siteye 30 dakika içinde dönerse ziyaret sürer. Panelin adresi elle yazılırsa tarayıcı nereye gidildiğini bilmez, neden `CLOSED` olur. Bitmiş ziyarete sonradan gelen `IDLE` nedeni ve saati değiştirmez |
 
 ---
 

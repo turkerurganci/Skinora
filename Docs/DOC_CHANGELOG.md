@@ -163,6 +163,8 @@
 
 ## 06_DATA_MODEL.md
 
+2026-12-27 (**T172s düzeltmesi — v6.49:** §2.31 `VisitEndReason.ADMIN` (yönetim paneline geçiş; kolon metin, migration yok) ve §2.30 `LEFT` ayrıntı listesi.)
+
 2026-12-27 (**T172r (v6.48; ⚠ PARA):** §3.5 yeni kolon `SettlementSightingsCompletedAt` (migration `T172r_SettlementFastPoll`); `SettlementAnomalySeenAt` ve `SettlementVerifiedAt` açıklamaları; §3.17 `settlement.unprotected_second_sighting_minutes` 60 → 10, `settlement.trace_read_interval_minutes` sık okuma dışında.)
 
 2026-12-27 (**T172s — v6.47, izleme kayıtları:** §2.28–§2.31 enum'lar; §3.27 `LoginRejection`, §3.28 `Visit`, §3.29 `VisitEvent` ve §1.1/§1.3/§4/§5/§7.1 satırları; §3.2 `UserLoginLog.CountryCode`; §3.17 `retention.visit_days` (seed 87) ve `monitoring.visit_event_daily_cap` (seed 88); §5.2 zaman indeksleri; §6.1 saklama süreleri; §6.2 hesap silmede temizlik; §8.11 ziyaret ölçümünün üç Redis anahtarı.)

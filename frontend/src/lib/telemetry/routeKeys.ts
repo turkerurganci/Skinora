@@ -58,6 +58,11 @@ export function stripLocale(pathname: string, locales: readonly string[]): strin
   return `/${segments.join("/")}`;
 }
 
+/** `/admin` and everything below it, for a locale-free path. */
+export function isAdminPath(path: string): boolean {
+  return path.split("/").filter(Boolean)[0] === "admin";
+}
+
 /**
  * Template of a locale-free path, or `null` when the page is not measured
  * (admin, dev). Static segments win over parameters, as in the router:

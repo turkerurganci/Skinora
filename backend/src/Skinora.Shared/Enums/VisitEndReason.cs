@@ -13,5 +13,8 @@ public enum VisitEndReason
     IDLE,
 
     /// <summary>The life signs stopped without a closing sign (network, battery, killed tab).</summary>
-    LOST
+    LOST,
+
+    /// <summary>The visitor went on to the admin panel, where browsing is not recorded.</summary>
+    ADMIN
 }

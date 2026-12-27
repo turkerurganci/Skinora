@@ -49,6 +49,7 @@ public class VisitLifecycleTests
     [InlineData("STEAM", VisitEndReason.CLOSED)]
     [InlineData("LOGGED_OUT", VisitEndReason.LOGGED_OUT)]
     [InlineData("IDLE", VisitEndReason.IDLE)]
+    [InlineData("ADMIN", VisitEndReason.ADMIN)]
     [InlineData("LOST", VisitEndReason.CLOSED)] // only the server can say "lost"
     public void Left_EndsWithTheReportedReason(string? detail, VisitEndReason expected)
     {
@@ -75,6 +76,21 @@ public class VisitLifecycleTests
         Assert.Equal(VisitPresence.ACTIVE, StateAt(visit, At(13)).Presence);
         // Ten minutes at Steam are not ten minutes on our screen.
         Assert.Equal(45, visit.ActiveSeconds);
+    }
+
+    [Fact]
+    public void IdleNoticeOfAForgottenTab_DoesNotRewriteTheEnd()
+    {
+        var visit = NewVisit();
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(3), "ADMIN");
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(32), "IDLE");
+
+        Assert.Equal(new VisitState(VisitPresence.ENDED, At(3), VisitEndReason.ADMIN), StateAt(visit, At(32)));
+        Assert.Equal(At(3), visit.LastSeenAt);
+
+        // Any other ending is news: the visitor came back in between and left again.
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(33), "CLOSED");
+        Assert.Equal(new VisitState(VisitPresence.ENDED, At(33), VisitEndReason.CLOSED), StateAt(visit, At(33)));
     }
 
     [Fact]

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { VISIT_END_REASONS } from "@/lib/monitoring/catalog";
 
 /**
  * T134 — enum katalog bekçisi.
@@ -25,6 +26,7 @@ import { dirname, join } from "node:path";
  * in the frontend are NOT compared against C# by anything. WP6a closed the one
  * known case: `EmergencyHoldReleaseAction` was a bare string union in
  * `lib/api/admin.ts` and now lives in `enums.ts`, so this guard covers it.
+ * One union is compared by hand: the visit endings (T172s).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -88,6 +90,11 @@ describe("enum catalogue parity (frontend copy ↔ C# source, 06 §2)", () => {
     // PlatformSteamBotStatus; the frontend kept all three until T134.
     const orphans = [...frontendEnums.keys()].filter((n) => !backendEnums.has(n));
     expect(orphans).toEqual([]);
+  });
+
+  // T172s — a string union, not a TS `enum`; its texts are looked up by name.
+  it("VISIT_END_REASONS matches the C# member list, in order", () => {
+    expect([...VISIT_END_REASONS]).toEqual(backendEnums.get("VisitEndReason"));
   });
 
   it.each(sharedNames)("%s matches the C# member list, in order", (name) => {

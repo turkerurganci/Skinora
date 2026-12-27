@@ -175,6 +175,19 @@ export class VisitSession {
     return next;
   }
 
+  /**
+   * A page that is not measured opened in this tab. It starts no visit, but a
+   * live one goes on: reloading the admin panel must not count as closing the
+   * site.
+   */
+  rejoin(): void {
+    const now = this.now();
+    const record = this.current();
+    if (!record || now - record.touchedAt >= IDLE_MS || !this.isAlive(record, now)) return;
+    this.write({ ...record, aliveAt: now, closedAt: null });
+    this.attachedTo = record.id;
+  }
+
   /** The visitor did something; only the time is kept. */
   touch(): void {
     const record = this.current();

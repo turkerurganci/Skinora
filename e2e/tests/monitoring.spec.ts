@@ -121,10 +121,21 @@ test('a visit is recorded step by step, linked at sign-in and shown to the admin
   await openTab(admin, `tab=visits&visit=${live.id}`, 'visit');
   await expect(admin.getByText('What happened in this visit?')).toBeVisible();
   await expect(admin.getByText(/changed the theme/i).first()).toBeVisible();
-  await adminContext.close();
 
   // 5. The admin's own browsing of the panel is not a visit.
   expect(await visitsOf(seed.adminSteamId)).toHaveLength(0);
+
+  // 6. Going from the site to the panel ends the visit with that reason, not as
+  //    a lost connection, and the visit carries the admin's name.
+  await admin.goto('/en/dashboard', { waitUntil: 'networkidle' });
+  await admin.getByTestId('nav-admin-panel').click();
+  await admin.waitForURL('**/en/admin/**');
+  await expect
+    .poll(async () => (await visitsOf(seed.adminSteamId)).map((v) => [v.presence, v.endReason]), {
+      timeout: 60_000,
+    })
+    .toEqual([['ENDED', 'ADMIN']]);
+  await adminContext.close();
 });
 
 test('monitoring is closed to users, and the numbers match the database', async () => {

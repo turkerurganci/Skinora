@@ -3367,6 +3367,7 @@
       "LOGGED_OUT": "signed out",
       "IDLE": "left the tab open and went away",
       "LOST": "lost the connection or the browser was closed",
+      "ADMIN": "went to the admin panel",
       "other": "the visit ended"
     },
     "timeline": {
@@ -3903,7 +3904,7 @@
       },
       "sessionList": {
         "what": "One line per visit: who, which visit of theirs, how long and how it ended.",
-        "how": "There are four endings: closed the site · signed out · left the tab open and went away (30 minutes without activity) · lost the connection. The last one is not certain: it is written when the browser has been silent for 2 minutes.",
+        "how": "There are five endings: closed the site · signed out · went to the admin panel (browsing there is not recorded) · left the tab open and went away (30 minutes without activity) · lost the connection. The last one is not certain: it is written when the browser has been silent for 2 minutes.",
         "action": "Press a line to see step by step what was done in that visit."
       },
       "timeline": {

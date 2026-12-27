@@ -1,7 +1,14 @@
+import { userIdOf } from "@/lib/auth/accessToken";
 import { ACCESS_TOKEN_STORAGE_KEY } from "@/lib/stores/auth-store";
 import { routing } from "@/i18n/routing";
 import { isActionKey, type ActionKey } from "./actionKeys";
-import { stripLocale, toRouteKey, transactionIdOf, type PageViewRouteKey } from "./routeKeys";
+import {
+  isAdminPath,
+  stripLocale,
+  toRouteKey,
+  transactionIdOf,
+  type PageViewRouteKey,
+} from "./routeKeys";
 import { IDLE_MS, safeStore, VisitSession, type EnsuredVisit } from "./visitSession";
 
 /**
@@ -96,16 +103,14 @@ function readToken(): string | null {
   }
 }
 
-/** Account id inside the access token; used only to notice a user change. */
-export function userIdOf(token: string | null): string | null {
-  if (!token) return null;
-  try {
-    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const sub = (JSON.parse(atob(payload)) as { sub?: unknown }).sub;
-    return typeof sub === "string" ? sub : null;
-  } catch {
-    return null;
-  }
+/**
+ * The first pages after a long break are queued with an expired token, which
+ * the server reads as an anonymous visitor. By the time they are sent the app
+ * has usually renewed it; the newer token of the same account is used then.
+ */
+function freshest(own: string | null, latest: string | null): string | null {
+  const userId = userIdOf(own);
+  return userId !== null && userId === userIdOf(latest) ? latest : own;
 }
 
 function newId(): string {
@@ -164,8 +169,10 @@ export function flush(): void {
   if (s.flushTimer !== null) clearTimeout(s.flushTimer);
   s.flushTimer = null;
 
+  const latest = readToken();
   const groups = new Map<string, QueuedEvent[]>();
-  for (const event of s.queue.splice(0)) {
+  for (const queued of s.queue.splice(0)) {
+    const event = { ...queued, token: freshest(queued.token, latest) };
     const key = `${event.visitId}|${event.token ?? ""}`;
     const group = groups.get(key);
     if (group) group.push(event);
@@ -242,13 +249,41 @@ export function endVisitOnSignOut(): void {
   s.session.end();
 }
 
+/** A tab showing a page that is not measured counts as one off the screen. */
+function syncOnScreen(s: TrackerState): void {
+  const unmeasured = s.path !== null && routeOf(s) === null;
+  s.session.setHidden(document.visibilityState === "hidden" || unmeasured);
+}
+
+/**
+ * The admin panel is not recorded, so without this line the visit would look
+ * like a lost connection. It is written on the page being left, and only while
+ * no other tab keeps the site on the screen. Coming back continues the visit.
+ * Not flushed at once: the token may be about to be renewed (see `freshest`).
+ */
+function leaveForAdmin(s: TrackerState): void {
+  if (routeOf(s) === null || s.session.isIdle() || s.session.isAnotherTabVisible()) return;
+  const visit = s.session.current();
+  if (!visit) return;
+  // Another account signed in here and went straight to the panel: the open
+  // visit is not theirs to end.
+  const userId = userIdOf(readToken());
+  if (visit.userId !== null && userId !== null && visit.userId !== userId) return;
+  enqueue(s, visit.id, "LEFT", { detail: "ADMIN" });
+}
+
 /** One call per route change; the locale prefix is not part of the page. */
 export function trackPage(pathname: string, locale: string): void {
   const s = state;
   if (!s) return;
   s.locale = locale;
   const path = stripLocale(pathname, routing.locales);
+  if (isAdminPath(path)) {
+    leaveForAdmin(s);
+    s.session.rejoin();
+  }
   s.path = path;
+  syncOnScreen(s);
   if (path === s.countedPath) return;
   s.countedPath = path;
   if (routeOf(s) === null) return;
@@ -288,7 +323,7 @@ function onVisibility(): void {
   const s = state;
   if (!s || s.left) return;
   const hidden = document.visibilityState === "hidden";
-  s.session.setHidden(hidden);
+  syncOnScreen(s);
   if (routeOf(s) === null) return;
   if (hidden) {
     const visit = s.session.current();
@@ -328,7 +363,7 @@ function onPageShow(event: PageTransitionEvent): void {
   const s = state;
   if (!s || !event.persisted) return;
   s.left = false;
-  s.session.setHidden(false);
+  syncOnScreen(s);
   if (routeOf(s) !== null) reportVisible(s);
 }
 

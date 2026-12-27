@@ -86,7 +86,8 @@ export const REFRESH_LOCK_NAME = "skinora-auth-refresh";
  * second one takes it without rotating again. Browsers without Web Locks keep
  * the per-tab behaviour.
  */
-async function withRefreshLock(run: () => Promise<string | null>): Promise<string | null> {
+async function withRefreshLock(rotate: () => Promise<string | null>): Promise<string | null> {
+  const run = () => unlessSignedOut(rotate);
   if (typeof navigator === "undefined" || !navigator.locks?.request) return run();
   const tokenBefore = getAccessToken();
   return await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
@@ -102,12 +103,56 @@ async function withRefreshLock(run: () => Promise<string | null>): Promise<strin
   });
 }
 
-/** One POST /auth/refresh; null when the session cannot be refreshed. */
+/**
+ * T172s — a rotated token is dropped if `localStorage` changed meanwhile:
+ * the visitor signed out (null) or another account signed in (its token). A
+ * late answer must never bring the old session back.
+ */
+async function unlessSignedOut(rotate: () => Promise<string | null>): Promise<string | null> {
+  const before = getAccessToken();
+  const rotated = await rotate();
+  const current = getAccessToken();
+  return current === before ? rotated : current;
+}
+
+/** Longest a sign-out waits for a running rotation. */
+export const REFRESH_SETTLE_MS = 5_000;
+
+/**
+ * T172s — resolves when no tab is rotating the refresh cookie. Signing out in
+ * the middle of a rotation would either leave the freshly issued cookie valid
+ * or make the server read the rotation as a replay and close every session.
+ */
+export async function whenRefreshSettled(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, REFRESH_SETTLE_MS);
+  });
+  const settled = async () => {
+    await refreshInFlight;
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      await navigator.locks.request(REFRESH_LOCK_NAME, async () => undefined);
+    }
+  };
+  try {
+    await Promise.race([settled().catch(() => undefined), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * One POST /auth/refresh; null when the session cannot be refreshed.
+ * `keepalive`: closing the tab must not cut the answer off. The server would
+ * have rotated the cookie, the browser would still hold the old one, and the
+ * next visit would look like a stolen token (05 §6.1).
+ */
 async function rotateRefreshCookie(): Promise<string | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      keepalive: true,
     });
     if (!response.ok) return null;
     const body = (await response.json()) as ApiResponse<{
