@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCESS_TOKEN_STORAGE_KEY, useAuthStore } from "@/lib/stores/auth-store";
 import { startTracker, trackPage } from "@/lib/telemetry/tracker";
-import { REFRESH_SETTLE_MS } from "@/lib/api/client";
+import { REFRESH_LOCK_NAME, REFRESH_SETTLE_MS, refreshAccessToken } from "@/lib/api/client";
 import { isExpired, userIdOf } from "./accessToken";
 import { signOut } from "./signOut";
 import {
@@ -244,6 +244,21 @@ describe.each(["with Web Locks", "without Web Locks"])("leaving during a renewal
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 
+  it.runIf(mode === "with Web Locks")("signing out waits for another tab's too", async () => {
+    let otherTabDone: () => void = () => undefined;
+    void navigator.locks.request(
+      REFRESH_LOCK_NAME,
+      () => new Promise<void>((resolve) => (otherTabDone = resolve)),
+    );
+    const done = signOut();
+    await pass(1_000);
+    expect(callsTo("/auth/logout")).toHaveLength(0);
+    otherTabDone();
+    await pass(1_000);
+    await done;
+    expect(callsTo("/auth/logout")).toHaveLength(1);
+  });
+
   it("no renewal starts while signing out", async () => {
     let answerLogout: (response: Response) => void = () => undefined;
     fetchMock.mockImplementation((url: string) =>
@@ -280,9 +295,13 @@ describe.each(["with Web Locks", "without Web Locks"])("leaving during a renewal
     touch();
     await pass(RENEWAL_DELAY_MS);
     const other = tokenFor("user-2", Date.now() + LIFETIME);
+    // The API client may be waiting for the same rotation; it goes on with the
+    // account that is signed in now instead of ending the session.
+    const waiting = refreshAccessToken();
     useAuthStore.getState().setAccessToken(other);
     answerRefresh(fresh());
     await pass(1_000);
+    expect(await waiting).toBe(other);
     expect(stored()).toBe(other);
   });
 });
