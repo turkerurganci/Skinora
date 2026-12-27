@@ -160,7 +160,8 @@ MVP'nin hedefi:
 
 - Envanterden toplu satışa koyma, fiyat değiştirme, 30 günlük ilan
 - Girişsiz gezilebilen liste, arama ve filtre
-- Aynı ürünün satıcılarını en ucuzdan sıralayan ürün sayfası
+- Aynı ürünün satıcılarını en ucuzdan sıralayan ürün sayfası; satıcının ortalama onay süresi ve teslim oranı
+- Herkese açık satıcı profili, satıcının ödemeler sayfası, siparişin işlem kaydı
 - Sipariş: alıcı seçer → satıcı 30 dakikada onaylar → alıcı öder → P2P teslim ve ödeme altyapısı
 - Satıcıya fiyat rehberi (sitedeki en ucuz teklif ve Steam fiyatı)
 - Pazar yerine ayrı süreler, limitler ve yönetici açma-kapama ayarı
@@ -196,6 +197,7 @@ MVP'nin hedefi:
 | Kullanıcı yorum/değerlendirme sistemi | İtibar skoru başlangıç için yeterli |
 | Kullanıcıya piyasa fiyatı gösterimi | Fiyat serbesttir, fraud tespiti arka planda yapılır. İstisna: pazar yerinde satıcıya fiyat rehberi (§2.17) |
 | Pazarlık, alım emri, açık artırma, sepet | Pazar yerinin ilk sürümünü geciktirir (02 §24.9) |
+| Takip listesi, fiyat alarmı, fiyat geçmişi, satış raporları, PDF özeti | Açılışta satış verisi az olur (02 §24.9) |
 
 ### 3.4 İş Modeli Genişletmeleri
 
