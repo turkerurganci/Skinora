@@ -42,18 +42,19 @@ public sealed class SettlementSettingsProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task The_Seeded_Rows_Give_The_T172g_Defaults()
+    public async Task The_Seeded_Rows_Give_The_Defaults()
     {
         var settings = await new SettlementSettingsProvider(_db).GetAsync(CancellationToken.None);
 
         Assert.Equal(7, settings.SettlementDays);
-        Assert.Equal(60, settings.UnprotectedSecondSightingMinutes);
+        // T172r — 60 → 10 (owner decision, 2026-12-27).
+        Assert.Equal(10, settings.UnprotectedSecondSightingMinutes);
         Assert.Equal(15, settings.TraceReadIntervalMinutes);
         Assert.Equal(48, settings.ProtectionOverdueHours);
     }
 
     [Theory]
-    [InlineData(SettlementSettingsProvider.UnprotectedSecondSightingMinutesKey, 60)]
+    [InlineData(SettlementSettingsProvider.UnprotectedSecondSightingMinutesKey, 10)]
     [InlineData(SettlementSettingsProvider.TraceReadIntervalMinutesKey, 15)]
     [InlineData(SettlementSettingsProvider.ProtectionOverdueHoursKey, 48)]
     public async Task Zero_Negative_Garbage_And_Unconfigured_Fall_Back_To_The_Default(string key, int fallback)

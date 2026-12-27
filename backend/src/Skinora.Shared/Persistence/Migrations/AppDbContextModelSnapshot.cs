@@ -1936,12 +1936,12 @@ namespace Skinora.Shared.Persistence.Migrations
                             Category = "Settlement",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             DataType = "int",
-                            Description = "Mutabakatta eşyanın izi alıcının korumasız bağlamında (2) iki AYRI okumada görülmeli; iki görüş arasındaki en kısa süre (dakika, T172g). Tek bayat/aykırı okumaya ve sınırdan hemen önce başlatılmış bir geri almanın görünüme gecikmeli yansımasına karşı. Büyütülebilir; 0 ya da geçersiz değer varsayılana (60) düşer — asla 'tek görüş yeter'e değil.",
+                            Description = "Mutabakatta eşyanın izi alıcının korumasız bağlamında (2) iki AYRI okumada görülmeli; iki görüş arasındaki en kısa süre (dakika, T172g; T172r: 60 → 10). Tek bayat/aykırı okumaya ve sınırdan hemen önce başlatılmış bir geri almanın görünüme gecikmeli yansımasına karşı. Anormal bir okumanın admin'e gitmesi için de aynı süre geçmiş olmalı. 0 ya da geçersiz değer varsayılana (10) düşer — asla 'tek görüş yeter'e değil.",
                             IsConfigured = true,
                             Key = "settlement.unprotected_second_sighting_minutes",
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Value = "60"
+                            Value = "10"
                         },
                         new
                         {
@@ -1949,7 +1949,7 @@ namespace Skinora.Shared.Persistence.Migrations
                             Category = "Settlement",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             DataType = "int",
-                            Description = "Mutabakat penceresindeki bir işlemin alıcının teklif listesinin kaç dakikada bir yeniden okunacağı (T172g). Her okuma platform hesabının hız sınırlı kuyruğundan (08 §2.6) iki istek harcar.",
+                            Description = "Mutabakat penceresindeki bir işlemin alıcının teklif listesinin kaç dakikada bir yeniden okunacağı (T172g). Yalnız sık okuma penceresi (PayoutEligibleAt − 10 dk ile + 2 sa arası, 20 sn'de bir; T172r) dışında geçerlidir. Her okuma platform hesabının hız sınırlı kuyruğundan (08 §2.6) iki istek harcar.",
                             IsConfigured = true,
                             Key = "settlement.trace_read_interval_minutes",
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -2984,6 +2984,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<string>("SettlementEscalationReason")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("SettlementSightingsCompletedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("SettlementUnprotectedFirstSeenAt")
                         .HasColumnType("datetime2");

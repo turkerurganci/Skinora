@@ -118,6 +118,10 @@ public static class TransactionsModule
             Skinora.Transactions.Application.Settlement.SettlementSettingsProvider>();
         services.AddScoped<Skinora.Transactions.Application.Settlement.ISettlementVerificationService,
             Skinora.Transactions.Application.Settlement.SettlementVerificationService>();
+        // T172r — the fast-read window's off switch (SettlementFastPoll section).
+        services.Configure<Skinora.Transactions.Application.Settlement.SettlementFastPollOptions>(
+            configuration.GetSection(
+                Skinora.Transactions.Application.Settlement.SettlementFastPollOptions.SectionName));
 
         // T83a — user transaction list (07 §7.1). F4 retro recovery: T45
         // doc-ref claimed §7.1–§7.4 but the list endpoint was never

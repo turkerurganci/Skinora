@@ -41,11 +41,17 @@ namespace Skinora.Transactions.Application.Settlement;
 /// <para>
 /// <b>What this service never does.</b> It never converts an unreadable
 /// inventory into a finding (08 §2.3) and never returns a verdict that moves
-/// money on partial information. It mutates exactly two decision columns,
-/// <c>SettlementUnprotectedFirstSeenAt</c> and <c>SettlementAnomalySeenAt</c>
-/// (an anomaly escalates only on two reads in a row —
-/// <see cref="SettlementTraceDecision.ConfirmAnomaly"/>), and appends
-/// observation rows; the job saves.
+/// money on partial information. It mutates exactly three decision columns,
+/// <c>SettlementUnprotectedFirstSeenAt</c>, <c>SettlementAnomalySeenAt</c>
+/// (an anomaly escalates only when it lasts —
+/// <see cref="SettlementTraceDecision.ConfirmAnomaly"/>) and
+/// <c>SettlementSightingsCompletedAt</c> (T172r), and appends observation rows;
+/// the job saves.
+/// </para>
+/// <para>
+/// <b>Before <c>PayoutEligibleAt</c> (T172r).</b> The job may ask up to ten
+/// minutes early. Such a round answers <c>Pending</c> or <c>Inconclusive</c>
+/// and nothing else; what it learned is kept in the three columns.
 /// </para>
 /// </remarks>
 public sealed class SettlementVerificationService : ISettlementVerificationService
@@ -101,6 +107,22 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
                 "Alıcının teklif listesi tabanı hiç alınmadı — iz karşılaştırmasının referansı yok (06 §3.5).");
 
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var payoutEligibleAt = transaction.PayoutEligibleAt ?? nowUtc;
+
+        // T172r — both sightings came in before PayoutEligibleAt. That already
+        // proved the trade can no longer be reversed; the buyer is free to move
+        // the item since, so another read could only turn a proven delivery into
+        // an ambiguous departure.
+        if (transaction.SettlementSightingsCompletedAt is { } completedAt)
+        {
+            var completedDetail =
+                $"Eşya alıcının açık bağlamında (2) iki ayrı okumada görüldü ({transaction.SettlementUnprotectedFirstSeenAt:O} "
+                + $"ve {completedAt:O}) — koruma ödeme zamanından önce bitti, yeniden okunmadı.";
+            return nowUtc < payoutEligibleAt
+                ? Result(SettlementVerdict.Pending, completedDetail, buyerHolds: true)
+                : Result(SettlementVerdict.Verified, completedDetail, buyerHolds: true);
+        }
+
         var settings = _settings is null
             ? new SettlementSettings(
                 SettlementSettingsProvider.DefaultSettlementDays,
@@ -139,15 +161,21 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
             nowUtc: nowUtc,
             secondSightingMinutes: settings.UnprotectedSecondSightingMinutes);
 
-        // B-1 / B-4 — an anomaly escalates only on the second read in a row.
-        var gate = SettlementTraceDecision.ConfirmAnomaly(rawStep, transaction.SettlementAnomalySeenAt, nowUtc);
+        // B-1 / B-4 — an anomaly escalates only when it is still there a
+        // second-sighting gap later, with no clean read between.
+        var anomalyIsNew = transaction.SettlementAnomalySeenAt is null;
+        var gate = SettlementTraceDecision.ConfirmAnomaly(
+            rawStep, transaction.SettlementAnomalySeenAt, nowUtc, settings.UnprotectedSecondSightingMinutes);
         transaction.SettlementAnomalySeenAt = gate.AnomalySeenAt;
+
+        // T172r — an early read records, it never concludes.
+        var heldStep = SettlementTraceDecision.HoldUntilEligible(gate.Step, payoutEligibleAt, nowUtc);
 
         // Validation round 2, S1 — no wait outlives the overdue ceiling,
         // whatever it waits for (16, the second sighting, an unconfirmed anomaly).
         var step = SettlementTraceDecision.CapOverdue(
-            gate.Step,
-            payoutEligibleAt: transaction.PayoutEligibleAt ?? nowUtc,
+            heldStep,
+            payoutEligibleAt: payoutEligibleAt,
             nowUtc: nowUtc,
             protectionOverdueHours: settings.ProtectionOverdueHours);
 
@@ -173,6 +201,10 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
                     ExpectedClassCount: null,
                     Detail: step.Detail);
 
+            case SettlementTraceStepKind.VerifiedBeforeEligible:
+                transaction.SettlementSightingsCompletedAt = nowUtc;
+                return Result(SettlementVerdict.Pending, step.Detail, buyerHolds: true);
+
             case SettlementTraceStepKind.WaitProtected:
             case SettlementTraceStepKind.WaitProtectedAgain:
             case SettlementTraceStepKind.WaitFirstUnprotected:
@@ -180,10 +212,15 @@ public sealed class SettlementVerificationService : ISettlementVerificationServi
                 return Result(SettlementVerdict.Pending, step.Detail, buyerHolds: true);
 
             case SettlementTraceStepKind.AnomalyUnconfirmed:
-                _logger.LogWarning(
-                    "Transaction {TransactionId}: settlement read an anomaly ({RawKind}) for the first time — "
-                    + "escalated only if the next read shows one again; the payout stays parked",
-                    transaction.Id, rawStep.Kind);
+                // Once per run of anomalous reads: the fast window repeats this
+                // every 20 seconds until the run is confirmed or broken.
+                if (anomalyIsNew)
+                {
+                    _logger.LogWarning(
+                        "Transaction {TransactionId}: settlement read an anomaly ({RawKind}) for the first time — "
+                        + "escalated only if it is still there {Minutes} min later; the payout stays parked",
+                        transaction.Id, rawStep.Kind, settings.UnprotectedSecondSightingMinutes);
+                }
                 return Result(SettlementVerdict.Pending, step.Detail);
 
             case SettlementTraceStepKind.ProtectionOverdue:

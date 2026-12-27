@@ -1,6 +1,10 @@
+using System.Reflection;
+using Hangfire;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
@@ -52,6 +56,7 @@ public sealed class SettlementVerificationJobTests : IDisposable
     private Guid _sellerId;
     private Guid _buyerId;
     private Guid _adminId;
+    private long _seeded;
 
     public SettlementVerificationJobTests()
     {
@@ -62,13 +67,13 @@ public sealed class SettlementVerificationJobTests : IDisposable
             .Options);
         _db.Database.EnsureCreated();
 
-        _verification = new StubVerificationService();
         _settings = new StubSettlementSettings();
         _flags = new RecordingFlagWriter();
         _reputation = new RecordingReputationRefresher(_db);
         _outbox = new RecordingOutbox();
         _clock = new FakeTimeProvider();
         _clock.SetUtcNow(new DateTimeOffset(2026, 8, 24, 12, 0, 0, TimeSpan.Zero));
+        _verification = new StubVerificationService(_clock);
 
         _sut = new SettlementVerificationJob(
             _db, _verification, _settings, _flags, _reputation, _outbox, _clock,
@@ -658,8 +663,9 @@ public sealed class SettlementVerificationJobTests : IDisposable
     [Fact]
     public async Task TraceReadInterval_ARowCheckedRecentlyIsNotReadAgain()
     {
+        // Past the fast window — the ordinary interval applies there.
         var now = _clock.GetUtcNow().UtcDateTime;
-        await SeedAsync(configure: t => t.SettlementCheckedAt = now.AddMinutes(-14));
+        await SeedAsync(now.AddHours(-5), t => t.SettlementCheckedAt = now.AddMinutes(-14));
         _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
 
         await _sut.ExecuteAsync();
@@ -674,7 +680,7 @@ public sealed class SettlementVerificationJobTests : IDisposable
     public async Task TraceReadInterval_ComesFromTheSetting()
     {
         var now = _clock.GetUtcNow().UtcDateTime;
-        await SeedAsync(configure: t => t.SettlementCheckedAt = now.AddMinutes(-20));
+        await SeedAsync(now.AddHours(-5), t => t.SettlementCheckedAt = now.AddMinutes(-20));
         _settings.TraceReadIntervalMinutes = 30;
         _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
 
@@ -686,20 +692,355 @@ public sealed class SettlementVerificationJobTests : IDisposable
         Assert.Equal(1, _verification.CallCount);
     }
 
-    [Fact]
-    public async Task WindowNotYetOpen_IsNotRead()
+    // ================= T172r — the fast window =================
+
+    /// <summary>
+    /// The window's edges, asked of the query the job runs and of
+    /// <see cref="SettlementReadSchedule.IsInFastWindow"/> at once: the two are
+    /// written separately and must agree. The row was read 20 seconds ago, so
+    /// only the fast lane can read it — the ordinary interval is 15 minutes.
+    /// </summary>
+    [Theory]
+    [InlineData(-601, false, false)]
+    [InlineData(-600, false, true)]
+    [InlineData(-1, false, true)]
+    [InlineData(0, false, true)]
+    [InlineData(2 * 3600 - 1, false, true)]
+    [InlineData(2 * 3600, false, false)]
+    // A first context-2 sighting is in: the end moves out by the 10-minute gap.
+    [InlineData(-601, true, false)]
+    [InlineData(-600, true, true)]
+    [InlineData(2 * 3600, true, true)]
+    [InlineData(2 * 3600 + 599, true, true)]
+    [InlineData(2 * 3600 + 600, true, false)]
+    public async Task FastWindow_Edges(int secondsFromEligible, bool firstSightingIn, bool expectedRead)
     {
-        // PayoutEligibleAt (delivery + payout_settlement_days) is when the
-        // frequent reading starts — not a minute before.
-        await SeedAsync(payoutEligibleAt: _clock.GetUtcNow().UtcDateTime.AddMinutes(1));
-        _verification.Result = Verdict(SettlementVerdict.Verified, buyerHoldsItem: true);
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var eligible = now.AddSeconds(-secondsFromEligible);
+        DateTime? firstSeen = firstSightingIn ? now.AddMinutes(-5) : null;
+        await SeedAsync(eligible, t =>
+        {
+            t.SettlementCheckedAt = now.AddSeconds(-20);
+            t.SettlementUnprotectedFirstSeenAt = firstSeen;
+        });
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
 
         await _sut.ExecuteAsync();
 
-        Assert.Equal(0, _verification.CallCount);
+        Assert.Equal(expectedRead ? 1 : 0, _verification.CallCount);
+        Assert.Equal(expectedRead, SettlementReadSchedule.IsInFastWindow(eligible, firstSeen, 10, now));
+    }
+
+    [Theory]
+    [InlineData(1, 20)]
+    [InlineData(2, 40)]
+    [InlineData(3, 60)]
+    [InlineData(6, 120)]
+    public async Task FastLane_SharesHalfOfThePlatformQueue(int transactions, int expectedGapSeconds)
+    {
+        // Ten minutes of ticks, each a little late and by a different amount,
+        // and reads that take three seconds.
+        var eligible = _clock.GetUtcNow().UtcDateTime.AddMinutes(5);
+        for (var i = 0; i < transactions; i++) await SeedAsync(eligible);
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+        _verification.OnCall = () => _clock.Advance(TimeSpan.FromSeconds(3));
+
+        await RunTicksAsync(TimeSpan.FromMinutes(10));
+
+        // 6 of the 12 requests a minute; a read is two.
+        Assert.Equal(30, _verification.Calls.Count);
+        AssertAtMostPerMinute(3, _verification.Calls);
+        foreach (var rowReads in _verification.Calls.GroupBy(c => c.Id))
+        {
+            var ticks = rowReads.Select(c => c.Tick).ToList();
+            Assert.All(ticks.Zip(ticks.Skip(1)),
+                pair => Assert.Equal(expectedGapSeconds, (pair.Second - pair.First) * 10));
+        }
+        Assert.Equal(transactions, _verification.Calls.Select(c => c.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task BothLanesFull_StayWithinEightRequestsAMinute_AndTheFastPaceHolds()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var fast = new HashSet<Guid>();
+        for (var i = 0; i < 3; i++) fast.Add((await SeedAsync(now.AddMinutes(5))).Id);
+        for (var i = 0; i < 20; i++) await SeedAsync(now.AddHours(-10));
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await RunTicksAsync(TimeSpan.FromMinutes(10));
+
+        var fastReads = _verification.Calls.Where(c => fast.Contains(c.Id)).ToList();
+        var ordinaryReads = _verification.Calls.Where(c => !fast.Contains(c.Id)).ToList();
+        Assert.Equal(30, fastReads.Count);
+        Assert.Equal(10, ordinaryReads.Count);
+        AssertAtMostPerMinute(3, fastReads);
+        AssertAtMostPerMinute(1, ordinaryReads);
+    }
+
+    [Fact]
+    public async Task OrdinaryLaneAlone_ReadsAtMostTwiceAMinute_LongestWaitingFirst()
+    {
+        // The ceiling of the five-minute batch of ten, without its bursts.
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var ids = new List<Guid>();
+        for (var i = 0; i < 20; i++)
+        {
+            var checkedAt = now.AddMinutes(-60 + i);
+            ids.Add((await SeedAsync(now.AddHours(-10), t => t.SettlementCheckedAt = checkedAt)).Id);
+        }
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await RunTicksAsync(TimeSpan.FromMinutes(5));
+
+        AssertAtMostPerMinute(2, _verification.Calls);
+        Assert.Equal(ids.Take(10), _verification.Calls.Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task StillProtected_TwoHoursAfterEligible_FallsBackToTheOrdinaryInterval()
+    {
+        var eligible = _clock.GetUtcNow().UtcDateTime.AddMinutes(11);
+        await SeedAsync(eligible);
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await RunTicksAsync(TimeSpan.FromMinutes(11 + 185));
+
+        var at = _verification.Calls.Select(c => c.StartedAt).ToList();
+        Assert.InRange(at[0], eligible.AddMinutes(-10), eligible.AddMinutes(-10).AddSeconds(10));
+
+        // 130 minutes of fast reading, three a minute.
+        var capAt = eligible.AddHours(2);
+        Assert.Equal(390, at.Count(t => t < capAt));
+
+        var after = at.Where(t => t >= capAt).ToList();
+        Assert.Equal(4, after.Count);
+        Assert.All(at.TakeLast(5).Zip(after), pair =>
+            Assert.InRange(pair.Second - pair.First, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15.4)));
+    }
+
+    [Fact]
+    public async Task FastPollSwitchedOff_NothingIsReadBeforeEligible_ThenEveryFifteenMinutes()
+    {
+        var eligible = _clock.GetUtcNow().UtcDateTime.AddMinutes(11);
+        await SeedAsync(eligible);
+        _verification.Result = Verdict(SettlementVerdict.Pending, buyerHoldsItem: true);
+        var sut = new SettlementVerificationJob(
+            _db, _verification, _settings, _flags, _reputation, _outbox, _clock,
+            NullLogger<SettlementVerificationJob>.Instance,
+            Options.Create(new SettlementFastPollOptions { Enabled = false }));
+
+        await RunTicksAsync(TimeSpan.FromMinutes(11 + 40), sut);
+
+        var at = _verification.Calls.Select(c => c.StartedAt).ToList();
+        Assert.Equal(3, at.Count);
+        Assert.InRange(at[0], eligible, eligible.AddSeconds(10));
+        Assert.All(at.Zip(at.Skip(1)), pair =>
+            Assert.InRange(pair.Second - pair.First, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15.4)));
+    }
+
+    [Fact]
+    public async Task AnEscalatedRowInItsFastWindow_IsReadHourly_NotFast()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await SeedAsync(now.AddMinutes(-30), t =>
+        {
+            t.SettlementCheckedAt = now.AddMinutes(-59);
+            t.SettlementEscalatedAt = now.AddMinutes(-20);
+            t.SettlementEscalationReason = SettlementReviewReasons.TraceAmbiguous;
+        });
+        _verification.Result = Verdict(SettlementVerdict.Pending);
+
+        await _sut.ExecuteAsync();
+        Assert.Empty(_verification.Calls);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _sut.ExecuteAsync();
+        Assert.Single(_verification.Calls);
+    }
+
+    // ================= T172r — nothing is decided early =================
+
+    /// <summary>
+    /// The verification service answers early rounds with Pending; the job
+    /// refuses anything else on its own account, because this is where a payout
+    /// opens and a refund starts.
+    /// </summary>
+    [Theory]
+    [InlineData(SettlementVerdict.Verified)]
+    [InlineData(SettlementVerdict.ReversalSignature)]
+    [InlineData(SettlementVerdict.AmbiguousDeparture)]
+    [InlineData(SettlementVerdict.TraceAmbiguous)]
+    [InlineData(SettlementVerdict.ProtectionOverdue)]
+    [InlineData(SettlementVerdict.NoDeliveryReference)]
+    public async Task AVerdictBeforeEligible_IsNotActedOn(SettlementVerdict verdict)
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var tx = await SeedAsync(payoutEligibleAt: now.AddSeconds(1));
+        _settings.ReversalAutoRefundEnabled = true;
+        _verification.Result = Verdict(verdict, buyerHoldsItem: false, sellerAssetReturned: true);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(1, _verification.CallCount);
+        var persisted = await ReloadAsync(tx.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, persisted.Status);
+        Assert.Null(persisted.SettlementVerifiedAt);
+        Assert.Null(persisted.DeliveryReversedAt);
+        Assert.Null(persisted.SettlementEscalatedAt);
+        Assert.Equal(now, persisted.SettlementCheckedAt);
+        Assert.Empty(_outbox.Published);
+        Assert.Empty(_flags.Calls);
+        Assert.Empty(_reputation.Calls);
+    }
+
+    [Fact]
+    public async Task AVerdictThatArrivesAfterEligible_IsStampedWithTheTimeItArrived()
+    {
+        // The read started a second early and took five.
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var eligible = now.AddSeconds(1);
+        var tx = await SeedAsync(payoutEligibleAt: eligible);
+        _verification.Result = Verdict(SettlementVerdict.Verified, buyerHoldsItem: true);
+        _verification.OnCall = () => _clock.Advance(TimeSpan.FromSeconds(5));
+
+        await _sut.ExecuteAsync();
+
+        var persisted = await ReloadAsync(tx.Id);
+        Assert.Equal(now.AddSeconds(5), persisted.SettlementVerifiedAt);
+        Assert.True(persisted.SettlementVerifiedAt >= eligible);
+        Assert.Equal(now, persisted.SettlementCheckedAt);
+    }
+
+    [Fact]
+    public async Task ACompletedPair_IsSettledAtEligible_WithoutWaitingForAReadSlot()
+    {
+        // Another transaction takes the tick's fast read; the completed one needs none.
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var done = await SeedAsync(now.AddSeconds(10), t =>
+        {
+            t.SettlementUnprotectedFirstSeenAt = now.AddMinutes(-9);
+            t.SettlementSightingsCompletedAt = now.AddSeconds(-30);
+            t.SettlementCheckedAt = now.AddSeconds(-30);
+        });
+        var reading = await SeedAsync(now.AddMinutes(5));
+        _verification.Answer = t => Verdict(
+            t.Id == done.Id ? SettlementVerdict.Verified : SettlementVerdict.Pending, buyerHoldsItem: true);
+
+        await _sut.ExecuteAsync();
+        Assert.DoesNotContain(done.Id, _verification.Calls.Select(c => c.Id));
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(now.AddSeconds(10), (await ReloadAsync(done.Id)).SettlementVerifiedAt);
+        Assert.Contains(reading.Id, _verification.Calls.Select(c => c.Id));
+    }
+
+    // ================= T172r — rows that need no read, lost updates, overlap =================
+
+    [Fact]
+    public async Task RowsWithoutATrace_CostNoReadSlot_TenPerTick()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        for (var i = 0; i < 12; i++) await SeedAsync(now.AddMinutes(-5), t => t.ItemTraceKey = null);
+        var traced = await SeedAsync(now.AddMinutes(-5));
+        _verification.Answer = t => Verdict(
+            t.ItemTraceKey is null ? SettlementVerdict.Untraceable : SettlementVerdict.Pending);
+
+        await _sut.ExecuteAsync();
+        Assert.Equal(11, _verification.Calls.Count);
+        Assert.Contains(traced.Id, _verification.Calls.Select(c => c.Id));
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await _sut.ExecuteAsync();
+        Assert.Equal(13, _verification.Calls.Count);
+        Assert.Equal(12, _outbox.Published.OfType<SettlementReviewRequiredEvent>().Count());
+    }
+
+    [Fact]
+    public async Task ALostConcurrentUpdate_SavesNothing_AndTheOtherRowsGoOn()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var lost = await SeedAsync(now.AddMinutes(-5));
+        var ordinary = await SeedAsync(now.AddHours(-5));
+        _verification.Result = Verdict(SettlementVerdict.Verified, buyerHoldsItem: true);
+
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_connection)
+            .AddInterceptors(new FirstSaveLosesInterceptor())
+            .Options);
+        var sut = new SettlementVerificationJob(
+            db, _verification, _settings, _flags, _reputation, _outbox, _clock,
+            NullLogger<SettlementVerificationJob>.Instance);
+
+        await sut.ExecuteAsync();
+
+        var untouched = await ReloadAsync(lost.Id);
+        Assert.Null(untouched.SettlementVerifiedAt);
+        Assert.Null(untouched.SettlementCheckedAt);
+        Assert.Equal(now, (await ReloadAsync(ordinary.Id)).SettlementVerifiedAt);
+    }
+
+    [Fact]
+    public void TheEntryPoint_SkipsWhenRunning_NeverWaitsOnAWorker_AndDoesNotRetry()
+    {
+        var entry = typeof(SettlementVerificationJob).GetMethod(nameof(SettlementVerificationJob.Execute))!;
+
+        Assert.NotNull(entry.GetCustomAttribute<SkipWhenRunningAttribute>());
+        Assert.Null(entry.GetCustomAttribute<DisableConcurrentExecutionAttribute>());
+        var retry = entry.GetCustomAttribute<AutomaticRetryAttribute>();
+        Assert.NotNull(retry);
+        Assert.Equal(0, retry.Attempts);
+        Assert.Equal(AttemptsExceededAction.Delete, retry.OnAttemptsExceeded);
     }
 
     // ================= Helpers =================
+
+    /// <summary>
+    /// Runs the job on a ten-second grid as the scheduler does: a tick starts up
+    /// to six seconds late, and a tick whose predecessor is still running is
+    /// skipped. No transaction may be examined twice in one tick.
+    /// </summary>
+    private async Task RunTicksAsync(TimeSpan duration, SettlementVerificationJob? sut = null)
+    {
+        var start = _clock.GetUtcNow();
+        var ticks = (int)(duration / SettlementReadSchedule.Tick);
+        for (var i = 0; i < ticks; i++)
+        {
+            var due = start + i * SettlementReadSchedule.Tick;
+            if (_clock.GetUtcNow() > due + TimeSpan.FromSeconds(9)) continue;
+            var startAt = due + TimeSpan.FromMilliseconds(i * 1700 % 6000);
+            if (startAt > _clock.GetUtcNow()) _clock.SetUtcNow(startAt);
+
+            _verification.Tick = i;
+            _db.ChangeTracker.Clear();
+            await (sut ?? _sut).ExecuteAsync();
+        }
+
+        Assert.All(_verification.Calls.GroupBy(c => (c.Tick, c.Id)), g => Assert.Single(g));
+    }
+
+    private static void AssertAtMostPerMinute(int limit, IReadOnlyList<StubVerificationService.Call> calls)
+    {
+        // Any six consecutive ticks, not calendar minutes.
+        foreach (var call in calls)
+            Assert.InRange(calls.Count(c => c.Tick >= call.Tick && c.Tick < call.Tick + 6), 0, limit);
+    }
+
+    /// <summary>The first save of the context loses to a concurrent writer.</summary>
+    private sealed class FirstSaveLosesInterceptor : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (_done) return ValueTask.FromResult(result);
+            _done = true;
+            throw new DbUpdateConcurrencyException("row changed");
+        }
+    }
 
     private async Task<Transaction> ReloadAsync(Guid id)
     {
@@ -725,10 +1066,12 @@ public sealed class SettlementVerificationJobTests : IDisposable
         _buyerId = Guid.NewGuid();
         _adminId = Guid.NewGuid();
 
+        // SteamId is unique; every seeded transaction brings its own people.
+        var steamId = 76561198000000290 + 10 * _seeded++;
         _db.Set<User>().AddRange(
-            new User { Id = _sellerId, SteamId = "76561198000000290", SteamDisplayName = "Seller" },
-            new User { Id = _buyerId, SteamId = "76561198000000291", SteamDisplayName = "Buyer" },
-            new User { Id = _adminId, SteamId = "76561198000000292", SteamDisplayName = "Admin" });
+            new User { Id = _sellerId, SteamId = $"{steamId}", SteamDisplayName = "Seller" },
+            new User { Id = _buyerId, SteamId = $"{steamId + 1}", SteamDisplayName = "Buyer" },
+            new User { Id = _adminId, SteamId = $"{steamId + 2}", SteamDisplayName = "Admin" });
 
         var tx = new Transaction
         {
@@ -737,10 +1080,12 @@ public sealed class SettlementVerificationJobTests : IDisposable
             SellerId = _sellerId,
             BuyerId = _buyerId,
             BuyerIdentificationMethod = BuyerIdentificationMethod.STEAM_ID,
-            TargetBuyerSteamId = "76561198000000291",
+            TargetBuyerSteamId = $"{steamId + 1}",
             BuyerRefundAddress = "TBuyerRefund000000000000000000000000",
             BuyerTradeUrl = "https://steamcommunity.com/tradeoffer/new/?partner=1&token=abc",
-            ItemAssetId = "27348562891",
+            ItemAssetId = $"{27348562891 + _seeded}",
+            ItemTraceKey = $"trace-{_seeded}",
+            BuyerTraceBaselineAt = nowUtc.AddDays(-9),
             ItemClassId = "310776959",
             ItemName = "AK-47 | Redline",
             StablecoinType = StablecoinType.USDT,
@@ -773,21 +1118,35 @@ public sealed class SettlementVerificationJobTests : IDisposable
         _connection.Dispose();
     }
 
-    private sealed class StubVerificationService : ISettlementVerificationService
+    private sealed class StubVerificationService(TimeProvider clock) : ISettlementVerificationService
     {
         public SettlementVerificationResult Result { get; set; } =
             new(SettlementVerdict.Inconclusive, null, null, null, null, null, null, "stub");
 
+        /// <summary>Per-transaction answer; <see cref="Result"/> when null.</summary>
+        public Func<Transaction, SettlementVerificationResult>? Answer { get; set; }
+
+        /// <summary>Runs inside the call — a read that takes time advances the clock here.</summary>
+        public Action? OnCall { get; set; }
+
         public Exception? Throw { get; set; }
 
-        public int CallCount { get; private set; }
+        /// <summary>Set by <c>RunTicksAsync</c>.</summary>
+        public int Tick { get; set; }
+
+        public sealed record Call(Guid Id, int Tick, DateTime StartedAt);
+
+        public List<Call> Calls { get; } = [];
+
+        public int CallCount => Calls.Count;
 
         public Task<SettlementVerificationResult> VerifyAsync(
             Transaction transaction, CancellationToken cancellationToken)
         {
-            CallCount++;
+            Calls.Add(new Call(transaction.Id, Tick, clock.GetUtcNow().UtcDateTime));
+            OnCall?.Invoke();
             if (Throw is not null) throw Throw;
-            return Task.FromResult(Result);
+            return Task.FromResult(Answer?.Invoke(transaction) ?? Result);
         }
     }
 

@@ -127,6 +127,10 @@ services:
       # T158 (a) — PENDING outbound rows per network above which the
       # outbound-transfer-backlog alert fires (default 25, DEPLOY_RUNBOOK §J).
       - OutboundQueueAlarm__PendingRowsThreshold=${OUTBOUND_PENDING_ROWS_ALARM_THRESHOLD:-25}
+      # T172r — 20-second settlement reads around the end of Steam's trade
+      # protection (08 §2.6). false = the 15-minute interval only, for a Steam
+      # 429 that does not pass on its own (DEPLOY_RUNBOOK §I.6).
+      - SettlementFastPoll__Enabled=${SETTLEMENT_FAST_POLL_ENABLED:-true}
       # T172a — per-network floor for the next deposit HD index, set only after
       # a database restore (DEPLOY_RUNBOOK §N.8 (b)). 0 = no floor. The next
       # index is max(MAX(HdWalletIndex) + 1, floor): a floor can never reuse one.

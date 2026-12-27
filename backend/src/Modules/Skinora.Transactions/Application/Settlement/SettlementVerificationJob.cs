@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
@@ -45,26 +46,34 @@ namespace Skinora.Transactions.Application.Settlement;
 /// refill every batch and starve settlements that came due today — the same
 /// starvation T127 found in the delivery scanner.
 /// </para>
+/// <para>
+/// <b>Three lanes per tick (T172r).</b> Rows that need no Steam read are
+/// settled first; then at most ONE row in its fast window is read, then at most
+/// ONE row on the ordinary interval. Each reading lane has its own pace
+/// (<see cref="SettlementReadSchedule"/>), measured from the last
+/// <c>SettlementCheckedAt</c> in that lane — the database, not process memory,
+/// so a restart or a second instance does not double the budget. One read per
+/// lane and tick also keeps a run short: a long run makes the following ticks
+/// skip (<see cref="SkipWhenRunningAttribute"/>), and those carry fast reads.
+/// </para>
 /// </remarks>
 public sealed class SettlementVerificationJob
 {
     public const string RecurringJobId = "settlement-verification";
 
     /// <summary>
-    /// Cron — every five minutes. The window this job closes is measured in
-    /// days, so minute-level granularity buys nothing, while each candidate
-    /// costs one or two rate-limited Steam reads (08 §2.3). Deliberately slower
-    /// than the per-minute transfer jobs for that reason.
+    /// Cron with a seconds field — every ten seconds (owner decision,
+    /// 2026-12-27; five minutes before T172r). The tick only decides whether a
+    /// read is due; how often Steam is read is <see cref="SettlementReadSchedule"/>'s
+    /// business. The server's <c>SchedulePollingInterval</c> must stay below this.
     /// </summary>
-    public const string Cron = "*/5 * * * *";
+    public const string Cron = "*/10 * * * * *";
 
-    /// <summary>
-    /// Batch size — smaller than the transfer jobs' 20 because every row here
-    /// spends Steam reads rather than database work.
-    /// </summary>
+    /// <summary>Rows settled without a Steam read, per tick.</summary>
     public const int BatchSize = 10;
 
-    public const int ConcurrencyLockTimeoutSeconds = 280;
+    /// <summary>Name of the lock that keeps two runs apart, across instances.</summary>
+    public const string ConcurrencyLockResource = "skinora:settlement-verification";
 
     /// <summary>
     /// How often a transaction that has ALREADY been escalated is re-checked.
@@ -73,9 +82,9 @@ public sealed class SettlementVerificationJob
     /// Re-checking an escalated row still has a point — an unreadable inventory
     /// may open, and then the platform resolves what a human would otherwise
     /// have to — but a human is already looking, so it does not need to happen
-    /// at the batch cadence. Steam reads are rate-limited (08 §2.3, T120), and
-    /// without this throttle a handful of permanently ambiguous rows would spend
-    /// two reads each, twelve times an hour, forever.
+    /// at the ordinary pace, let alone the fast one. Steam reads are rate-limited
+    /// (08 §2.3, T120), and without this throttle a handful of permanently
+    /// ambiguous rows would hold the reading lanes forever.
     /// </remarks>
     public static readonly TimeSpan EscalatedRecheckInterval = TimeSpan.FromHours(1);
 
@@ -87,6 +96,7 @@ public sealed class SettlementVerificationJob
     private readonly IOutboxService _outbox;
     private readonly TimeProvider _clock;
     private readonly ILogger<SettlementVerificationJob> _logger;
+    private readonly bool _fastPollEnabled;
 
     public SettlementVerificationJob(
         AppDbContext db,
@@ -96,7 +106,8 @@ public sealed class SettlementVerificationJob
         ITransactionReputationRefresher reputation,
         IOutboxService outbox,
         TimeProvider clock,
-        ILogger<SettlementVerificationJob> logger)
+        ILogger<SettlementVerificationJob> logger,
+        IOptions<SettlementFastPollOptions>? fastPoll = null)
     {
         _db = db;
         _verification = verification;
@@ -106,6 +117,7 @@ public sealed class SettlementVerificationJob
         _outbox = outbox;
         _clock = clock;
         _logger = logger;
+        _fastPollEnabled = (fastPoll?.Value ?? new SettlementFastPollOptions()).Enabled;
     }
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
@@ -113,31 +125,78 @@ public sealed class SettlementVerificationJob
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var settings = await _settings.GetAsync(cancellationToken);
 
-        // Soft-delete query filter excludes IsDeleted rows. A held or disputed
-        // transaction is skipped exactly as in the payout/sweep jobs: 03 §2.4
-        // step 1 says a dispute opened during the window blocks the payment and
-        // waits for the dispute's own outcome, and a hold freezes everything.
-        var escalatedRecheckBefore = nowUtc - EscalatedRecheckInterval;
+        foreach (var id in await DueWithoutReadAsync(settings, nowUtc, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ProcessAsync(id, settings, TimeSpan.Zero, cancellationToken);
+        }
 
-        // T172g — a row in the window is re-read every
-        // settlement.trace_read_interval_minutes, not every tick: each round
-        // spends a read on the platform account's rate-limited queue (08 §2.6;
-        // ~12 requests/min, 2 per read), and the protection boundary is a
-        // day-scale event.
-        var traceRecheckBefore = nowUtc - TimeSpan.FromMinutes(settings.TraceReadIntervalMinutes);
+        // The fast lane goes first: an ordinary read that waits on the platform
+        // queue must not eat into its pace.
+        var fastId = _fastPollEnabled
+            ? await NextFastAsync(settings, nowUtc, cancellationToken)
+            : null;
+        if (fastId is { } fast
+            && SettlementReadSchedule.IsSlotFree(
+                await LastFastReadAtAsync(settings, nowUtc, cancellationToken),
+                SettlementReadSchedule.FastReadSpacing,
+                nowUtc))
+        {
+            await ProcessAsync(fast, settings, SettlementReadSchedule.FastLead, cancellationToken);
+        }
 
-        var candidateIds = await _db.Set<Transaction>()
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var ordinaryId = await NextOrdinaryAsync(settings, nowUtc, cancellationToken);
+        if (ordinaryId is { } ordinary
+            && SettlementReadSchedule.IsSlotFree(
+                await LastOrdinaryReadAtAsync(settings, nowUtc, cancellationToken),
+                fastId is null
+                    ? SettlementReadSchedule.OrdinaryReadSpacing
+                    : SettlementReadSchedule.OrdinaryReadSpacingBesideFast,
+                nowUtc))
+        {
+            await ProcessAsync(ordinary, settings, TimeSpan.Zero, cancellationToken);
+        }
+    }
+
+    // ---------------- lanes ----------------
+
+    /// <summary>
+    /// Every delivered row the check may still decide. Soft-delete query filter
+    /// excludes IsDeleted rows. A held or disputed transaction is skipped exactly
+    /// as in the payout/sweep jobs: 03 §2.4 step 1 says a dispute opened during
+    /// the window blocks the payment and waits for the dispute's own outcome, and
+    /// a hold freezes everything.
+    /// </summary>
+    private IQueryable<Transaction> Undecided() =>
+        _db.Set<Transaction>()
             .AsNoTracking()
             .Where(t => t.Status == TransactionStatus.ITEM_DELIVERED
                 && !t.IsOnHold
                 && !t.HasActiveDispute
                 && t.SettlementVerifiedAt == null
                 && t.DeliveryReversedAt == null
-                && t.PayoutEligibleAt != null
-                && t.PayoutEligibleAt <= nowUtc
-                && (t.SettlementCheckedAt == null || t.SettlementCheckedAt <= traceRecheckBefore)
-                // Already with an admin → re-checked hourly rather than every
-                // tick (see EscalatedRecheckInterval).
+                && t.PayoutEligibleAt != null);
+
+    /// <summary>
+    /// The rows whose answer costs no Steam request: the sightings were completed
+    /// early (T172r — due the moment <c>PayoutEligibleAt</c> arrives), or the
+    /// trace question cannot be asked at all (escalated, then looked at hourly).
+    /// </summary>
+    private Task<List<Guid>> DueWithoutReadAsync(
+        SettlementSettings settings, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var recheckBefore = nowUtc - TimeSpan.FromMinutes(settings.TraceReadIntervalMinutes);
+        var escalatedRecheckBefore = nowUtc - EscalatedRecheckInterval;
+
+        return Undecided()
+            .Where(t => t.PayoutEligibleAt <= nowUtc
+                && (t.SettlementSightingsCompletedAt != null
+                    || ((t.ItemTraceKey == null
+                            || t.BuyerTraceAlreadyHeldAt != null
+                            || t.BuyerTraceBaselineAt == null)
+                        && (t.SettlementCheckedAt == null || t.SettlementCheckedAt <= recheckBefore)))
                 && (t.SettlementEscalatedAt == null
                     || t.SettlementCheckedAt == null
                     || t.SettlementCheckedAt <= escalatedRecheckBefore))
@@ -147,29 +206,139 @@ public sealed class SettlementVerificationJob
             .Take(BatchSize)
             .Select(t => t.Id)
             .ToListAsync(cancellationToken);
-
-        if (candidateIds.Count == 0) return;
-
-        _logger.LogInformation(
-            "SettlementVerificationJob picked up {Count} transactions whose settlement window has closed",
-            candidateIds.Count);
-
-        foreach (var id in candidateIds)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await ProcessAsync(id, settings, cancellationToken);
-        }
     }
+
+    /// <summary>The rows only a read of the buyer's trade-offer inventory can answer.</summary>
+    private static IQueryable<Transaction> NeedingRead(IQueryable<Transaction> rows) =>
+        rows.Where(t => t.ItemTraceKey != null
+            && t.BuyerTraceAlreadyHeldAt == null
+            && t.BuyerTraceBaselineAt != null
+            && t.SettlementSightingsCompletedAt == null);
+
+    /// <summary>
+    /// <see cref="SettlementReadSchedule.IsInFastWindow"/> as a query. The two
+    /// must agree; <c>SettlementVerificationJobTests</c> pins both at each edge.
+    /// </summary>
+    private static IQueryable<Transaction> InFastWindow(
+        IQueryable<Transaction> rows, SettlementSettings settings, DateTime nowUtc)
+    {
+        var opensUpTo = nowUtc + SettlementReadSchedule.FastLead;
+        var closedAt = nowUtc - SettlementReadSchedule.FastCap;
+        var closedAfterSightingAt = nowUtc
+            - SettlementReadSchedule.FastCapAfterFirstSighting(settings.UnprotectedSecondSightingMinutes);
+
+        return rows.Where(t => t.PayoutEligibleAt <= opensUpTo
+            && (t.PayoutEligibleAt > closedAt
+                || (t.SettlementUnprotectedFirstSeenAt != null
+                    && t.PayoutEligibleAt > closedAfterSightingAt)));
+    }
+
+    /// <summary>
+    /// The row in its fast window that has waited longest for a read. An
+    /// escalated row is not in this lane: a human has it, and it is re-read hourly.
+    /// </summary>
+    private Task<Guid?> NextFastAsync(
+        SettlementSettings settings, DateTime nowUtc, CancellationToken cancellationToken) =>
+        LongestUnread(InFastWindow(NeedingRead(Undecided()), settings, nowUtc)
+                .Where(t => t.SettlementEscalatedAt == null))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// When the fast lane last read. Asked of every delivered row in its window,
+    /// also the ones that just left the lane (verified, held, disputed): their
+    /// reads were spent all the same.
+    /// </summary>
+    private Task<DateTime?> LastFastReadAtAsync(
+        SettlementSettings settings, DateTime nowUtc, CancellationToken cancellationToken) =>
+        InFastWindow(DeliveredWithTrace(), settings, nowUtc)
+            .MaxAsync(t => t.SettlementCheckedAt, cancellationToken);
+
+    /// <summary>
+    /// The row on the ordinary interval that has waited longest: past its fast
+    /// window (or the window is switched off), or escalated — then hourly.
+    /// </summary>
+    private Task<Guid?> NextOrdinaryAsync(
+        SettlementSettings settings, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var recheckBefore = nowUtc - TimeSpan.FromMinutes(settings.TraceReadIntervalMinutes);
+        var escalatedRecheckBefore = nowUtc - EscalatedRecheckInterval;
+
+        return LongestUnread(OutsideFastWindow(NeedingRead(Undecided()), settings, nowUtc)
+                .Where(t => (t.SettlementCheckedAt == null || t.SettlementCheckedAt <= recheckBefore)
+                    && (t.SettlementEscalatedAt == null
+                        || t.SettlementCheckedAt == null
+                        || t.SettlementCheckedAt <= escalatedRecheckBefore)))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private Task<DateTime?> LastOrdinaryReadAtAsync(
+        SettlementSettings settings, DateTime nowUtc, CancellationToken cancellationToken) =>
+        OutsideFastWindow(DeliveredWithTrace(), settings, nowUtc)
+            .MaxAsync(t => t.SettlementCheckedAt, cancellationToken);
+
+    /// <summary>The complement of the fast lane among rows whose <c>PayoutEligibleAt</c> has come.</summary>
+    private IQueryable<Transaction> OutsideFastWindow(
+        IQueryable<Transaction> rows, SettlementSettings settings, DateTime nowUtc)
+    {
+        var due = rows.Where(t => t.PayoutEligibleAt <= nowUtc);
+        if (!_fastPollEnabled) return due;
+
+        var closedAt = nowUtc - SettlementReadSchedule.FastCap;
+        var closedAfterSightingAt = nowUtc
+            - SettlementReadSchedule.FastCapAfterFirstSighting(settings.UnprotectedSecondSightingMinutes);
+
+        return due.Where(t => t.SettlementEscalatedAt != null
+            || (t.PayoutEligibleAt <= closedAt
+                && (t.SettlementUnprotectedFirstSeenAt == null
+                    || t.PayoutEligibleAt <= closedAfterSightingAt)));
+    }
+
+    private IQueryable<Transaction> DeliveredWithTrace() =>
+        _db.Set<Transaction>()
+            .AsNoTracking()
+            .Where(t => t.Status == TransactionStatus.ITEM_DELIVERED && t.ItemTraceKey != null);
+
+    private static IQueryable<Guid?> LongestUnread(IQueryable<Transaction> rows) =>
+        rows.OrderBy(t => t.SettlementCheckedAt == null ? 0 : 1)
+            .ThenBy(t => t.SettlementCheckedAt)
+            .ThenBy(t => t.PayoutEligibleAt)
+            .Select(t => (Guid?)t.Id);
+
+    // ---------------- one row ----------------
 
     private async Task ProcessAsync(
         Guid transactionId,
         SettlementSettings settings,
+        TimeSpan lead,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DecideAsync(transactionId, settings, lead, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // A hold, a dispute or an admin decision was written while Steam was
+            // being read. That write wins: drop everything this round staged
+            // (stamps, observation, outbox) and let a later tick see the row as
+            // it is now. The other rows of this tick are not affected.
+            _db.ChangeTracker.Clear();
+            _logger.LogInformation(ex,
+                "Transaction {TransactionId}: settlement round lost a concurrent update — nothing from it was saved",
+                transactionId);
+        }
+    }
+
+    private async Task DecideAsync(
+        Guid transactionId,
+        SettlementSettings settings,
+        TimeSpan lead,
         CancellationToken cancellationToken)
     {
         var transaction = await _db.Set<Transaction>()
             .FirstOrDefaultAsync(t => t.Id == transactionId, cancellationToken);
 
-        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var startedAtUtc = _clock.GetUtcNow().UtcDateTime;
 
         // Re-validate inside the loop (09 §13.3): a concurrent admin hold,
         // dispute, resolution or a pushed-out window must not be overwritten by
@@ -181,10 +350,12 @@ public sealed class SettlementVerificationJob
             || transaction.SettlementVerifiedAt is not null
             || transaction.DeliveryReversedAt is not null
             || transaction.PayoutEligibleAt is not { } eligibleAt
-            || eligibleAt > nowUtc)
+            || eligibleAt > startedAtUtc + lead)
         {
             return;
         }
+
+        var before = TraceState.Of(transaction);
 
         SettlementVerificationResult result;
         try
@@ -194,18 +365,36 @@ public sealed class SettlementVerificationJob
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A read that threw is absence of information, not a finding. Stamp
-            // the round so the queue rotates and try again next tick.
+            // the round so the queue rotates and try again on a later tick.
             _logger.LogWarning(ex,
                 "Transaction {TransactionId}: settlement verification threw — treated as inconclusive",
                 transaction.Id);
-            transaction.SettlementCheckedAt = nowUtc;
+            transaction.SettlementCheckedAt = startedAtUtc;
             await _db.SaveChangesAsync(cancellationToken);
             return;
         }
 
         // Written on every arm, including the ones that conclude nothing: this
-        // is the column the batch ordering depends on.
-        transaction.SettlementCheckedAt = nowUtc;
+        // is the column the lane ordering and the read pace depend on.
+        transaction.SettlementCheckedAt = startedAtUtc;
+
+        // The verdict is acted on at the time it exists, not the time the round
+        // began: a read that starts just before PayoutEligibleAt may end after it.
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+
+        // T172r — nothing is paid, refunded or escalated before PayoutEligibleAt.
+        // The verification service already answers early rounds with Pending;
+        // this is the same rule where the money moves.
+        if (nowUtc < eligibleAt
+            && result.Verdict is not (SettlementVerdict.Pending or SettlementVerdict.Inconclusive))
+        {
+            _logger.LogError(
+                "Transaction {TransactionId}: settlement returned {Verdict} before PayoutEligibleAt "
+                + "({EligibleAt:O}) — ignored, the row is examined again",
+                transaction.Id, result.Verdict, eligibleAt);
+            await _db.SaveChangesAsync(cancellationToken);
+            return;
+        }
 
         switch (result.Verdict)
         {
@@ -243,7 +432,10 @@ public sealed class SettlementVerificationJob
             // PayoutEligibleAt + settlement.protection_overdue_hours comes back
             // as ProtectionOverdue instead (SettlementTraceDecision.CapOverdue).
             case SettlementVerdict.Pending:
-                _logger.LogInformation(
+                // Information when the round changed what is known, Debug when it
+                // only repeated it: in the fast window this line comes every 20 s.
+                _logger.Log(
+                    before == TraceState.Of(transaction) ? LogLevel.Debug : LogLevel.Information,
                     "Transaction {TransactionId}: settlement waiting on the trace — {Detail}",
                     transaction.Id, result.Detail);
                 await _db.SaveChangesAsync(cancellationToken);
@@ -488,7 +680,7 @@ public sealed class SettlementVerificationJob
             return;
         }
 
-        _logger.LogInformation(
+        _logger.LogDebug(
             "Transaction {TransactionId}: settlement check inconclusive ({Detail}) — retrying; "
             + "{Hours:F1}h of {Threshold}h before escalation",
             transaction.Id, result.Detail, stuckFor.TotalHours, settings.UnreadableEscalationHours);
@@ -590,9 +782,21 @@ public sealed class SettlementVerificationJob
     }
 
     // Hangfire serializes Expression<Action<T>>; expose a sync wrapper.
-    // [DisableConcurrentExecution] keeps two ticks from re-reading and
-    // re-deciding the same rows — the reads are rate-limited and the decisions
-    // move money.
-    [DisableConcurrentExecution(ConcurrencyLockTimeoutSeconds)]
+    // One run at a time: two of them would re-read and re-decide the same rows,
+    // and the reads are rate-limited and the decisions move money. A tick that
+    // finds a run in progress ends at once — it must not hold a worker while it
+    // waits (SkipWhenRunningAttribute). No retries either: the next tick is the
+    // retry, and at this period three retries per failure would pile up.
+    [SkipWhenRunning(ConcurrencyLockResource)]
+    [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Delete)]
     public void Execute() => ExecuteAsync().GetAwaiter().GetResult();
+
+    /// <summary>What the trace rounds have established so far — compared to see whether a round learned anything.</summary>
+    private readonly record struct TraceState(DateTime? FirstSeenAt, DateTime? CompletedAt, DateTime? AnomalySeenAt)
+    {
+        public static TraceState Of(Transaction transaction) => new(
+            transaction.SettlementUnprotectedFirstSeenAt,
+            transaction.SettlementSightingsCompletedAt,
+            transaction.SettlementAnomalySeenAt);
+    }
 }
