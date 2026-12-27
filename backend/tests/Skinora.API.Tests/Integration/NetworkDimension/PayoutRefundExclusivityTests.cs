@@ -625,6 +625,123 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
     }
 
     // =================================================================
+    // An earlier attempt with an unknown outcome outlives a later known one
+    // =================================================================
+
+    public enum FirstAttempt { TimedOut, Crashed, None }
+
+    /// <summary>
+    /// The first attempt of <paramref name="row"/> ends without an answer (or
+    /// there is none), the last one gets a hash and is reverted on chain.
+    /// </summary>
+    private async Task SendAndRevertAsync(BlockchainTransaction row, FirstAttempt first)
+    {
+        if (first == FirstAttempt.TimedOut)
+        {
+            Chain.Answer = _ => new(TransferBroadcastStatus.TransientFailure, null, "TRANSPORT_FAILURE", "timeout");
+            await DispatchAsync();
+            Chain.Answer = null;
+        }
+        else if (first == FirstAttempt.Crashed)
+        {
+            Chain.OnBroadcast = _ => throw new InvalidOperationException("process died");
+            await Assert.ThrowsAsync<InvalidOperationException>(DispatchAsync);
+            Chain.OnBroadcast = null;
+        }
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        await DispatchAsync();
+        await RevertBroadcastsOnChainAsync();
+
+        var reverted = await ReloadRowAsync(row.Id);
+        Assert.Equal(BlockchainTransactionStatus.FAILED, reverted.Status);
+        Assert.NotNull(reverted.TxHash);
+        // The retry counter cannot tell a crash from a single attempt.
+        Assert.Equal(first == FirstAttempt.TimedOut ? 1 : 0, reverted.RetryCount);
+        Assert.Equal(first == FirstAttempt.None ? 1 : 2, Chain.Sent.Count);
+    }
+
+    /// <summary>TRON signs a new transfer on every attempt: the reverted one says nothing about the first.</summary>
+    [Theory]
+    [InlineData(FirstAttempt.TimedOut)]
+    [InlineData(FirstAttempt.Crashed)]
+    public async Task A_Reverted_Tron_Payout_With_An_Earlier_Unknown_Attempt_Still_Rules_Out_The_Refund(FirstAttempt first)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        await SendAndRevertAsync(await SeedPayoutAsync(tx), first);
+        var sent = Chain.Sent.Count;
+
+        var disputeId = await OpenDisputeAsync(tx);
+        Assert.Equal(DisputeErrorCodes.PayoutMayHaveLeft,
+            (await RuleAsync(disputeId, DisputeResolutionOutcome.BUYER_FAVOR)).ErrorCode);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await ReloadAsync(tx)).Status);
+
+        // Any other source of the refund event queues nothing and alerts.
+        await RunRefundConsumerAsync(tx);
+        Assert.Null(await FindRowAsync(tx, BlockchainTransactionType.BUYER_REFUND));
+        Assert.Equal(1, await CountAuditAsync(AuditAction.REFUND_BLOCKED));
+
+        // A refund row that got there some other way is held, with the reason on it.
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "false");
+        var refund = await SeedRefundAsync(tx);
+        await using (var ctx = CreateContext())
+        {
+            var queue = await Approvals(ctx).ListPendingAsync(CancellationToken.None);
+            Assert.Equal(OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT, Assert.Single(queue.Rows).BlockReason);
+        }
+        Assert.Equal(OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT, (await ApproveAsync(refund.Id)).BlockReason);
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        await DispatchAsync();
+        Assert.Equal(sent, Chain.Sent.Count);
+        await AssertUntouchedAsync(refund);
+    }
+
+    /// <summary>
+    /// One attempt, reverted: nothing else can be on chain. On Ethereum neither
+    /// after an unknown attempt: the same id is the same signed transfer.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, FirstAttempt.None)]
+    [InlineData(BlockchainNetwork.ETHEREUM, FirstAttempt.None)]
+    [InlineData(BlockchainNetwork.ETHEREUM, FirstAttempt.TimedOut)]
+    [InlineData(BlockchainNetwork.ETHEREUM, FirstAttempt.Crashed)]
+    public async Task A_Reverted_Payout_Whose_Every_Attempt_Is_Known_Lets_The_Refund_Leave(
+        BlockchainNetwork network, FirstAttempt first)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(network);
+        await SendAndRevertAsync(await SeedPayoutAsync(tx), first);
+
+        var disputeId = await OpenDisputeAsync(tx);
+        Assert.Equal(AdminResolveDisputeStatus.Resolved,
+            (await RuleAsync(disputeId, DisputeResolutionOutcome.BUYER_FAVOR)).Status);
+        await RunRefundConsumerAsync(tx);
+        await DispatchAsync();
+
+        var refund = await FindRowAsync(tx, BlockchainTransactionType.BUYER_REFUND);
+        Assert.Equal(refund!.Id, Chain.Sent[^1].BlockchainTransactionId);
+    }
+
+    /// <summary>The other direction: a refund row of any outcome keeps the payout from leaving.</summary>
+    [Theory]
+    [InlineData(FirstAttempt.TimedOut)]
+    [InlineData(FirstAttempt.Crashed)]
+    public async Task A_Reverted_Tron_Refund_With_An_Earlier_Unknown_Attempt_Keeps_The_Payout_From_Leaving(FirstAttempt first)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        await SendAndRevertAsync(await SeedRefundAsync(tx), first);
+        var sent = Chain.Sent.Count;
+
+        var payout = await SeedPayoutAsync(tx);
+        await DispatchAsync();
+        await DispatchAsync();
+
+        Assert.Equal(sent, Chain.Sent.Count);
+        Assert.StartsWith(Superseded, (await ReloadRowAsync(payout.Id)).ErrorMessage);
+    }
+
+    // =================================================================
     // Races
     // =================================================================
 

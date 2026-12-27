@@ -228,6 +228,21 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         await Dispatcher(ctx).ExecuteAsync();
     }
 
+    /// <summary>The chain reverts every broadcast hash and the real confirmation job reads it.</summary>
+    protected async Task RevertBroadcastsOnChainAsync()
+    {
+        Chain.Status = new TransferStatusResult(TransferStatusOutcome.Failed, 100, 20, "REVERT", null);
+        await using var ctx = CreateContext();
+        await new OutgoingTransferConfirmationJob(
+                ctx,
+                new FakeBlockchainServiceRegistry()
+                    .With(BlockchainNetwork.TRON, transfers: Chain)
+                    .With(BlockchainNetwork.ETHEREUM, transfers: Chain),
+                AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts, _wallets,
+                Clock, NullLogger<OutgoingTransferConfirmationJob>.Instance)
+            .ExecuteAsync();
+    }
+
     protected async Task<Guid> OpenDisputeAsync(Transaction tx)
     {
         await using var ctx = CreateContext();
@@ -411,8 +426,11 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
                 "0x" + Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"), null, null);
         }
 
+        /// <summary>What the chain says about every hash (default: not final yet).</summary>
+        public TransferStatusResult Status { get; set; } = new(TransferStatusOutcome.Pending, null, null, null, null);
+
         public Task<TransferStatusResult> GetStatusAsync(string txHash, CancellationToken cancellationToken) =>
-            Task.FromResult(new TransferStatusResult(TransferStatusOutcome.Pending, null, null, null, null));
+            Task.FromResult(Status);
 
         public Task<TransferStatusResult> GetStatusAsync(
             string txHash, TransferStatusExpectation? expected, CancellationToken cancellationToken) =>
