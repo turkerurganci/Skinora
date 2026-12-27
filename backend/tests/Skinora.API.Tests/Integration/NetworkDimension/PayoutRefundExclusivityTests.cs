@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Moq;
+using Skinora.API.Services;
 using Skinora.API.Services.OutboundApprovals;
 using Skinora.Disputes.Application.Admin;
 using Skinora.Disputes.Application.Disputes;
+using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Interfaces;
 using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
@@ -432,6 +436,69 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
                 a.Action == AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND && a.EntityId == payout.Id.ToString());
             Assert.Equal(ActorType.SYSTEM, audit.ActorType);
         }
+    }
+
+    /// <summary>The refund path is more than a status: a reversed delivery, or a refund row that already exists.</summary>
+    [Fact]
+    public async Task The_Dispatcher_Closes_The_Payout_Of_A_Reversed_Or_Already_Refunded_Delivery()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var reversed = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        var reversedPayout = await SeedPayoutAsync(reversed);
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<Transaction>().Where(t => t.Id == reversed.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(t => t.DeliveryReversedAt, Start.UtcDateTime));
+        }
+        var refunded = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
+        var refundedPayout = await SeedPayoutAsync(refunded);
+        var refund = await SeedRefundAsync(refunded);
+
+        await DispatchAsync();
+
+        Assert.Equal(refund.Id, Assert.Single(Chain.Sent).BlockchainTransactionId);
+        foreach (var payout in new[] { reversedPayout, refundedPayout })
+        {
+            var closed = await ReloadRowAsync(payout.Id);
+            Assert.Equal(BlockchainTransactionStatus.FAILED, closed.Status);
+            Assert.StartsWith(Superseded, closed.ErrorMessage);
+        }
+    }
+
+    /// <summary>
+    /// The closure tool binds a hash without the transaction's lock. When that
+    /// lands after the ruling's first check, the second one (at the commit) has
+    /// to see it, and nothing of the ruling may stay.
+    /// </summary>
+    [Fact]
+    public async Task A_Payout_Found_On_Chain_While_The_Buyer_Ruling_Is_Written_Undoes_The_Ruling()
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
+        var payout = await SeedPayoutAsync(tx);
+        var disputeId = await SeedEscalatedDisputeAsync(tx);
+        var outbox = new Mock<IOutboxService>();
+        outbox.Setup(o => o.PublishAsync(It.IsAny<IDomainEvent>(), It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await using var tool = CreateContext();
+                await tool.Set<BlockchainTransaction>().Where(b => b.Id == payout.Id && b.TxHash == null)
+                    .ExecuteUpdateAsync(u => u
+                        .SetProperty(b => b.TxHash, Hash(BlockchainNetwork.ETHEREUM))
+                        .SetProperty(b => b.Status, BlockchainTransactionStatus.DETECTED));
+            });
+
+        await using (var ctx = CreateContext())
+        {
+            var outcome = await new AdminDisputeService(ctx, outbox.Object, new AuditLogger(ctx, Clock), Clock)
+                .ResolveAsync(Admin.Id, disputeId,
+                    new AdminResolveDisputeRequest(DisputeResolutionOutcome.BUYER_FAVOR, "Not.", OverrideReason),
+                    null, CancellationToken.None);
+            Assert.Equal(DisputeErrorCodes.PayoutMayHaveLeft, outcome.ErrorCode);
+        }
+
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await ReloadAsync(tx)).Status);
+        Assert.Equal(BlockchainTransactionStatus.DETECTED, (await ReloadRowAsync(payout.Id)).Status);
+        Assert.Equal(0, await CountAuditAsync(AuditAction.DISPUTE_RESOLVED));
     }
 
     [Fact]

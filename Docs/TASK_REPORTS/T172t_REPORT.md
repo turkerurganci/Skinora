@@ -46,7 +46,7 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 
 **Neden yalnız biri yetmez:** yalnız kilit, işlemi önceden okumuş rakibi yakalamaz. Yalnız sürüm denetimi, "ödeme başladı" bilgisini sonraki okuyucuya bırakmaz. Kilit zincir çağrısı boyunca **tutulmaz** (çağrı dakikalar sürebilir); bu yüzden damga gerekir.
 
-**Eşzamanlı test:** `Send_And_Rival_At_The_Same_Moment_Only_One_Happens`: 3 rakip × 2 ağ × 25 tur, aynı anda başlatılır. İki sıra da gerçekten oluştu (tur başına gönderim önce 9–15, rakip önce 10–16). Gönderimin kazandığı her turda alıcı lehine karar reddedildi; hiçbir turda iki transfer olmadı.
+**Eşzamanlı test:** `Send_And_Rival_At_The_Same_Moment_Only_One_Happens`: 3 rakip × 2 ağ × 25 tur, aynı anda başlatılır. İki sıra da gerçekten oluştu (25 turda gönderim önce 9–21, rakip önce 4–16; üç koşu). Gönderimin kazandığı her turda alıcı lehine karar reddedildi; hiçbir turda iki transfer olmadı.
 
 **Testin bulduğu hata:** ilk yazımda aday sorgusu iki tabloyu birleştiriyordu ve eşzamanlı kararla kilitlendi (deadlock; çift gönderim olmadı, tur düştü). Engelli satırlar artık tablo tablo okunuyor; kilit sırası her yerde önce `Transactions`, sonra `BlockchainTransactions`.
 
@@ -89,7 +89,7 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 | 4 | Onay geçersiz kılmaz, anlaşılır hata, listede engel (4 dil) | ✓ | `The_Approval_List_And_The_Approval_Name_The_Same_Reason`, `AdminOutboundApprovalsEndpointTests`, `OutboundApprovalPanel.test.tsx` |
 | 5 | Ters yön: ödeme gitmiş/belirsizse karar ve iade yok | ✓ | `A_Buyer_Ruling_Is_Refused_…` (6 hâl × 2 ağ), `A_Refund_Is_Neither_Queued_Nor_Sent_…`, `DisputeResolveModal.test.tsx` |
 | 6 | Yarışta yalnız biri | ✓ | Yukarıda; ayrıca `A_Send_Waits_For_An_Uncommitted_Dispute_…`, `A_Dispute_That_Read_…`, `A_Hold_That_Read_…` |
-| 7 | İki ağ; olağan yol değişmez; var olan testler değişmeden geçer | ✓ | Testler iki ağda; değişen üç test dosyası aşağıda, hepsi sayı/liste eşliği |
+| 7 | İki ağ; olağan yol değişmez; var olan testler değişmeden geçer | ✓ | Testler iki ağda; değişen beş test dosyası aşağıda; hiçbirinde davranış beklentisi değişmedi |
 | 8 | Başlatma yolları taraması | ✓ | Yukarıdaki tablo |
 | 9 | Belgeler | ✓ | Yukarıdaki liste |
 | 10 | Bozma tablosu | ✓ | Aşağıda |
@@ -98,18 +98,76 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 - `EnumTests` (35 → 36 değer) ve `AuditLogCategoryMapTests` (11 → 12): yeni denetim kaydı türü.
 - `AdminOutboundApprovalsEndpointTests.EveryRefusal_…`: yeni ret nedeni için dört satır. Dosyadaki `EveryApprovalError_HasARowInTheMappingTable` her yeni ret için satır istiyor.
 - `catalog-parity.test.ts` (35 → 36): aynı denetim kaydı türü.
+- `FinalInboundConfirmedMigrationRehearsalTests` (yardımcı metot): satırı eski şema düzeyinde bütün kolonlarıyla okuyordu, yeni kolon orada yok. Artık yalnız karşılaştırdığı üç kolonu okur; beklentiler aynı.
 
 Davranış beklentisi değişen test yok.
 
 ## Test Sonuçları
 
-@@TESTS@@
+Yerel, LocalDB, 2026-12-27. Docker isteyen Notifications testleri koşulmadı, CI'a kaldı.
+
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Shared · Platform · Transactions | ✓ 737/737 · 257/257 · 2230/2230 | İlk koşuda |
+| Disputes · Fraud | ✓ 83/83 · 101/101 | |
+| Payments · Steam · Users · Auth · Admin · Realtime | ✓ 6 · 104 · 62 · 148 · 22 · 44 | |
+| API, tam | 1762/1763 | Düşen: `FinalInboundConfirmedMigrationRehearsalTests.RunningTheCorrectionAgain_…` (aşağıda). Tam paket bu düzeltmeden sonra yeniden koşulmadı |
+| API, düzeltmeden sonra | ✓ 47/47 | Bütün migration provaları |
+| `PayoutRefundExclusivityTests`, son hâl | ✓ 54/54 | Yarış testleri dahil; sonradan eklenen iki testle |
+| Frontend | ✓ 941 geçti, 1 atlandı | Tam vitest; tsc, eslint (değişen klasörler), prettier (değişen dosyalar), `i18n:check` temiz |
+| Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
+| E2E | Koşulmadı | |
+
+Birim ve Transactions testleri main birleştirmesinden önceki kod hâlinde koşuldu; #427 yalnız belge değiştirdi. Sonrasında üretim kodunda yalnız iki log metni değişti.
 
 ## Bozma tablosu
 
 Her bozma tek tek uygulandı, ilgili testler LocalDB'de koşuldu, dosya geri alındı.
 
-@@MUT@@
+| # | Bozma | Sonuç |
+|---|---|---|
+| M1 | Ödemede dondurma denetimi kalkar | RED (2) |
+| M2 | Ödemede itiraz denetimi kalkar | RED (2) |
+| M3 | Ödemede iade yolu denetimi kalkar | RED (1) |
+| M4 | İadede "ödeme gitmiş olabilir" denetimi kalkar | RED (2) |
+| M5 | İadede dondurma denetimi kalkar | RED (1) |
+| M6 | İade yolu: iptal/iade durumları sayılmaz | RED (3) |
+| M7 | İade yolu: geri alınmış teslimat sayılmaz | İlk koşuda **GREEN** → test eklendi → RED (1) |
+| M8 | İade yolu: iade satırının varlığı sayılmaz | İlk koşuda **GREEN** → test eklendi → RED (1) |
+| M9 | Damgalı PENDING ödeme "gitmiş olabilir" sayılmaz | RED (2) |
+| M10 | Damgalı FAILED ödeme "gitmiş olabilir" sayılmaz | RED (2) |
+| M11 | Geri yükleme notu sayılmaz | RED (2) |
+| M12 | Zincirde geri dönmüş ödeme de "gitmiş" sayılır | RED (2) |
+| M13 | Damga yazılmaz | RED (1) |
+| M14 | Satır kilidi alınmaz | RED (2) |
+| M15 | Gönderimden önceki denetim hiç çağrılmaz | RED (2) |
+| M16 | Belirsiz cevapta da damga silinir | RED (2) |
+| M17 | Damga hiç silinmez | RED (5) |
+| M18 | Sonraki denemenin "ertelendi" cevabı TRON'da da damgayı siler | RED (1) |
+| M19 | Sonraki denemenin reddi damgayı siler | RED (2) |
+| M20 | "Bu kimlikle imzalandı" retleri damgayı siler | RED (2) |
+| M21 | Engelli satır parti yerini alır | RED (1) |
+| M22 | Gönderim işi iade yolundaki ödemeyi kapatmaz | RED (1) |
+| M23 | İade gönderilirken bekleyen ödeme kapatılmaz | RED (1) |
+| M24 | Kapatma denetim kaydına yazılmaz | RED (2) |
+| M25 | Karar bekleyen ödemeyi kapatmaz | RED (2) |
+| M26a | Kararın ilk denetimi kalkar (ikinci katman durur) | **GREEN** — bilinçli çift katman (M26c) |
+| M26b | Kararın kilit altındaki ikinci denetimi kalkar (ilki durur) | İlk koşuda **GREEN** → test eklendi → RED (1) |
+| M26c | Kararın iki denetimi birden kalkar | RED (2) |
+| M27 | Gönderim durdurulmuşken karar engellenmez | RED (1) |
+| M28 | İade kuyruğa alınırken denetim yapılmaz | RED (2) |
+| M29 | Onay denetlemez | RED (1) |
+| M30 | Onay listesi engeli göstermez | RED (1) |
+| M31 | İtiraz açmada çakışma yakalanmaz | RED (1) |
+| M32 | Dondurmada çakışma yakalanmaz (tekli ve toplu) | RED (1) |
+| M33 | İzleme kapatılan ödemeyi başarısız sayar | RED (1) |
+| M34 | Migration eski denenmiş satırları damgalamaz | RED (1) |
+| F1 | Engelli satırda Onayla açık kalır (ön yüz) | RED (4) |
+| F2 | İtiraz penceresi ret nedenini göstermez (ön yüz) | RED (3) |
+
+M7, M8 ve M26b'nin gösterdiği üç boşluk için iki test eklendi (`The_Dispatcher_Closes_The_Payout_Of_A_Reversed_Or_Already_Refunded_Delivery`, `A_Payout_Found_On_Chain_While_The_Buyer_Ruling_Is_Written_Undoes_The_Ruling`).
+
+**M26a yeşil kalır, beklenen:** kararın ilk denetimi yalnız erken cevap içindir; aynı kuralı kilit altındaki ikinci denetim de uygular ve aynı kodu döner. İkisi birden kalkınca kırmızıdır (M26c).
 
 ## Kararlar (öneriyle kaydedildi — ⚠ PARA, yönetici/sahip görmeli)
 
