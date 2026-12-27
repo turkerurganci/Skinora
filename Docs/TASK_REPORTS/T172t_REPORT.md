@@ -1,6 +1,6 @@
 # T172t — Satıcı ödemesi gönderilmeden önce son denetim: aynı işlem için hem ödeme hem iade gidemez (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 FAIL → düzeltme 1 yapıldı, yeniden doğrulama bekliyor) | **Tarih:** 2026-12-27
+**Faz:** F9 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 FAIL → düzeltme 1 ve CI düzeltmesi (düzeltme 2) yapıldı, yeniden doğrulama bekliyor) | **Tarih:** 2026-12-27
 
 ---
 
@@ -34,7 +34,7 @@ Düzeltmeden sonra aynı testler kırmızıya döndü; beklentileri ters çevril
 
 **İkinci katman — bayrağa güvenilmez.** Gönderim öncesi son denetim, onay, onay listesi ve izleme açık itiraz satırına da bakar (`IActiveDisputeReader` portu Transactions'ta, uyarlaması Disputes'ta). Kilit sırası değişmedi.
 
-**İtiraz satırı neden kilitsiz (`NOLOCK`) okunur:** itiraz yazan yol önce itiraz satırını, sonra işlem satırını yazar; gönderim ise işlem satırını kilitlemiş hâlde itiraz satırını okur. Kilitli okuma ikisini birbirine kilitlerdi. Commit edilmemiş bir itiraz görülürse ödeme yalnız bir tur bekler; yön güvenlidir. Commit edilmemiş bir kapanış okunursa bayrak hâlâ açıktır ve ödeme yine bekler.
+**İtiraz satırı neden kilit beklemeden okunur (`READ UNCOMMITTED`; yöntem: düzeltme 2):** itiraz yazan yol önce itiraz satırını, sonra işlem satırını yazar; gönderim ise işlem satırını kilitlemiş hâlde itiraz satırını okur. Kilitli okuma ikisini birbirine kilitlerdi. Commit edilmemiş bir itiraz görülürse ödeme yalnız bir tur bekler; yön güvenlidir. Commit edilmemiş bir kapanış okunursa bayrak hâlâ açıktır ve ödeme yine bekler.
 
 **`HasActiveDispute` yazan yollar (tarama):**
 
@@ -46,6 +46,20 @@ Düzeltmeden sonra aynı testler kırmızıya döndü; beklentileri ters çevril
 | `MisdeliveryDisputeEscalator`: sistem itirazı açma, yükseltme, zaten yükseltilmiş, karardan sonra yeniden yükseltme | ✓ dört kol da `RecomputeAsync` |
 | `AdminDisputeService.ResolveAsync`: iki karar yönü | ✓ `RecomputeAsync` |
 | İptal, zaman aşımı, mutabakat, yönetici dondurması | Bayrağı yazmaz, yalnız okur |
+
+## Düzeltme 2 (CI)
+
+**Sorun:** CI "3. Unit test" kırmızıydı (`NoRawSqlConventionTests.ProductionSource_DoesNotUseRawSql`). `ActiveDisputeReader` itiraz satırlarını ham SQL ipucuyla (`NOLOCK`) okuyordu; üretim kodunda ham SQL yasak. Düzeltme 1'de birim testlerinin tamamı koşulmadığı için yerelde görülmedi.
+
+**Yapılan:** olağan LINQ sorgusu, ikinci bir bağlantıda `READ UNCOMMITTED` veritabanı işlemiyle. Davranış aynı; konvansiyon testi değişmedi.
+
+**Neden ayrı bağlantı havuzu:** SQL Server yalıtım düzeyini havuza dönen bağlantıda bırakıyor. Ölçüldü (LocalDB, SQL Server 2019 15.0.4382, tek bağlantılı havuz): okuma ortak havuzdan yapılınca çağıranın sonraki sorgusu `READ UNCOMMITTED` (1) ile çalıştı; ayrı havuzla `READ COMMITTED` (2). Okuyucunun bağlantı dizesi yalnız uygulama adıyla ayrılır (`Skinora.ActiveDisputeReader`), bu yüzden o havuzu başka kimse kullanmaz. Aynı kapsamdan ikinci `AppDbContext` almak (`IServiceScopeFactory`) ortak havuzu kullanırdı ve düzeyi her yolda geri almayı gerektirirdi. İşlem satırını kilitli tutan çağıran da kendi havuzundan ikinci bağlantı beklemez.
+
+**Çağıranlar tarandı:** gönderim işi, onay ve onay listesi, izleme. Hiçbiri kendi veritabanı işleminde itiraz yazmıyor; yazsaydı da satırı commit'ten önce görürdü (testte ölçüldü).
+
+**Bilinen fark:** itiraz okuması artık ayrı oturumda olduğu için yalıtım düzeyi yanlışlıkla yükseltilirse SQL Server bunu kilitlenme olarak göremez, okuma zaman aşımına kadar bekler. E1 bozması bunu yakalar.
+
+**Eklenen testler** (`ActiveDisputeFlagTests`): `An_Uncommitted_New_Dispute_Holds_The_Payout_Until_It_Is_Rolled_Back` (2 ağ), `A_Dispute_Writer_Waiting_For_The_Claim_Does_Not_Lock_It_Up` (gerçek itiraz servisi), `Reading_Disputes_Leaves_The_Callers_Connections_Read_Committed`.
 
 ## Yapılan İşler
 
@@ -108,7 +122,7 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 - `backend/src/Skinora.API/`: `Services/AdminDisputeService.cs`, `Services/OutboundApprovals/`, `Services/AdminMonitoring/`, dört denetleyici
 - `backend/src/Skinora.Shared/`: `AuditAction`, `RefundBlockedReason`, migration `20261227161046_T172t_OutboundDispatchStartedAt`; `Skinora.Platform` `AuditLogCategoryMap`
 - `frontend/src/`: `OutboundApprovalPanel.tsx`, `DisputeResolveModal.tsx`, `lib/api/admin.ts`, `types/enums.ts`, `i18n/messages/{tr,en,es,zh}.json`
-- Belgeler: 03 v3.20, 04 v4.27, 05 v3.55, 06 v6.51, 07 v4.38, 08 v3.60, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
+- Belgeler: 03 v3.20, 04 v4.27, 05 v3.56, 06 v6.51, 07 v4.38, 08 v3.60, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
 
 ## Kabul Kriterleri Kontrolü (yapım)
 
@@ -167,6 +181,16 @@ Birim ve Transactions testleri main birleştirmesinden önceki kod hâlinde koş
 | API, tam | ✓ 1779/1779 | |
 | Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
 | Öteki backend projeleri, frontend, E2E | Koşulmadı | Ön yüz değişmedi; öteki projeler CI'a kaldı |
+
+### Düzeltme 2'den sonra
+
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Birim, bütün çözüm | ✓ 3457/3457 | CI "3. Unit test" adımının süzgeci; `NoRawSqlConventionTests` dahil |
+| Disputes, tam | ✓ 88/88 | |
+| Transactions, tam | ✓ 2235/2235 | |
+| API: NetworkDimension, itiraz, izleme, onay | ✓ 840/840 | Tam API paketi yeniden koşulmadı, CI'a kaldı |
+| Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
 
 ## Bozma tablosu
 
@@ -244,6 +268,13 @@ M1–M34 yeniden koşulmadı.
 
 D14 ve D15 için eklenen test: `MisdeliveryDisputeEscalatorTests.An_Unresolved_Dispute_Always_Writes_The_Flag`.
 
+### Düzeltme 2
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| E1 | İtiraz okuması `READ COMMITTED` olur | RED (4) |
+| E2 | Okuyucu çağıranın bağlantı havuzunu kullanır | RED (1): sonraki sorgu `READ UNCOMMITTED` |
+
 ## Kararlar (öneriyle kaydedildi — ⚠ PARA, yönetici/sahip görmeli)
 
 1. **Belirsizlik iadeyi durdurur.** Ödemenin cevabı alınamadıysa alıcı lehine karar verilemez. Ters seçim çift ödeme riski taşır. Bedeli: operatör ödemeyi zincirde bulana kadar alıcı bekler. Kapatma aracı (AD33–AD37) hash'i yalnız `PENDING` satıra bağlar; deneme hakkı bitmiş `FAILED` satır bağlanamaz (DEPLOY_RUNBOOK §M.5).
@@ -262,7 +293,7 @@ D14 ve D15 için eklenen test: `MisdeliveryDisputeEscalatorTests.An_Unresolved_D
 
 ## Commit & PR
 - Branch: `task/T172t-odeme-son-denetim`
-- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor · `8fa6ee51` (düzeltme 1: Bulgu 1 yeniden üretimi) · düzeltme 1: kod, testler, belgeler, rapor (sonraki commit)
+- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor · `8fa6ee51` (düzeltme 1: Bulgu 1 yeniden üretimi) · düzeltme 1: kod, testler, belgeler, rapor (sonraki commit) · düzeltme 2 (ham SQL yerine `READ UNCOMMITTED` + ayrı bağlantı havuzu)
 - PR: #429
 - CI: yönetici izler
 

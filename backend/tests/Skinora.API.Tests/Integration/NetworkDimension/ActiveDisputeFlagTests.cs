@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Skinora.API.Outbox;
@@ -11,6 +12,7 @@ using Skinora.Platform.Application.Audit;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Interfaces;
+using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
 
@@ -282,7 +284,154 @@ public sealed class ActiveDisputeFlagTests : PayoutRefundScenario
         Assert.Equal(OutboundBlockReason.ACTIVE_DISPUTE, (await claim).Block);
     }
 
+    /// <summary>A dispute that is inserted but not committed holds the payout; undone, it no longer does.</summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    [InlineData(BlockchainNetwork.TRON)]
+    public async Task An_Uncommitted_New_Dispute_Holds_The_Payout_Until_It_Is_Rolled_Back(BlockchainNetwork network)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(network);
+        var payout = await SeedPayoutAsync(tx);
+
+        await using var writer = CreateContext();
+        await using var dbTx = await writer.Database.BeginTransactionAsync();
+        writer.Set<Dispute>().Add(new Dispute
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = tx.Id,
+            OpenedByUserId = Buyer.Id,
+            Type = DisputeType.WRONG_ITEM,
+            Status = DisputeStatus.OPEN,
+            CreatedAt = Start.UtcDateTime,
+            UpdatedAt = Start.UtcDateTime,
+        });
+        await writer.SaveChangesAsync();
+
+        var asked = Task.Run(async () =>
+        {
+            await DispatchAsync();
+            await using var ctx = CreateContext();
+            return await PayoutRefundExclusivity.ClaimAsync(
+                ctx, new ActiveDisputeReader(ctx), payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT,
+                Start.UtcDateTime, CancellationToken.None);
+        });
+        var finished = await Task.WhenAny(asked, Task.Delay(TimeSpan.FromSeconds(10)));
+        // A caller that wrote the dispute itself sees it too, before its commit.
+        var seenByWriter = finished == asked
+            ? await new ActiveDisputeReader(writer).FindDisputedAsync([tx.Id], CancellationToken.None)
+            : new HashSet<Guid>();
+        await dbTx.RollbackAsync(); // lets a waiting claim end before the assertion
+
+        Assert.Same(asked, finished);
+        Assert.Equal(OutboundBlockReason.ACTIVE_DISPUTE, (await asked).Block);
+        Assert.Equal([tx.Id], seenByWriter);
+        Assert.Empty(Chain.Sent);
+
+        await DispatchAsync();
+        Assert.Equal(payout.Id, Assert.Single(Chain.Sent).BlockchainTransactionId);
+    }
+
+    /// <summary>
+    /// <see cref="DisputeService"/> wrote its dispute row, then waits for the
+    /// transaction row held by the claim; the claim still gets its answer.
+    /// </summary>
+    [Fact]
+    public async Task A_Dispute_Writer_Waiting_For_The_Claim_Does_Not_Lock_It_Up()
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
+        var payout = await SeedPayoutAsync(tx);
+        var writerReadTransaction = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var claimHoldsTransaction = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var opening = Task.Run(async () =>
+        {
+            await using var ctx = CreateContext();
+            return await Disputes(ctx, duringAutoCheck: async () =>
+                {
+                    writerReadTransaction.SetResult();
+                    await claimHoldsTransaction.Task;
+                })
+                .OpenAsync(Buyer.Id, tx.Id, new OpenDisputeRequest(DisputeType.WRONG_ITEM), CancellationToken.None);
+        });
+        await writerReadTransaction.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        await using var claimCtx = CreateContext();
+        var reader = new HookedDisputeReader(new ActiveDisputeReader(claimCtx), async () =>
+        {
+            claimHoldsTransaction.SetResult();
+            await WaitForBlockedSessionAsync();
+        });
+        var claim = await PayoutRefundExclusivity.ClaimAsync(
+                claimCtx, reader, payout.Id, tx.Id, BlockchainTransactionType.SELLER_PAYOUT,
+                Start.UtcDateTime, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(OutboundBlockReason.ACTIVE_DISPUTE, claim.Block);
+        Assert.Equal(OpenDisputeStatus.Opened, (await opening.WaitAsync(TimeSpan.FromSeconds(30))).Status);
+        await AssertFlagMatchesRowsAsync(tx, active: 1);
+        Assert.Null((await ReloadRowAsync(payout.Id)).DispatchStartedAt);
+    }
+
+    /// <summary>
+    /// SQL Server keeps the isolation level on a pooled connection. With a pool
+    /// of one, the caller's next query is certain to reuse what the reader gave back.
+    /// </summary>
+    [Fact]
+    public async Task Reading_Disputes_Leaves_The_Callers_Connections_Read_Committed()
+    {
+        const int readCommitted = 2; // sys.dm_exec_sessions.transaction_isolation_level
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        await SeedEscalatedDisputeAsync(tx);
+        var onePooledConnection = new SqlConnectionStringBuilder(ConnectionString) { MaxPoolSize = 1, ConnectTimeout = 5 };
+        await using var ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(onePooledConnection.ConnectionString).Options);
+        var reader = new ActiveDisputeReader(ctx);
+
+        Assert.Equal([tx.Id], await reader.FindDisputedAsync([tx.Id], CancellationToken.None));
+        Assert.Equal(readCommitted, await ReadIsolationLevelAsync(ctx));
+
+        // The caller holds its only connection: the reader must not need it.
+        await using (var dbTx = await ctx.Database.BeginTransactionAsync())
+        {
+            Assert.Equal([tx.Id], await reader.FindDisputedAsync([tx.Id], CancellationToken.None));
+            Assert.Equal(readCommitted, await ReadIsolationLevelAsync(ctx));
+        }
+        Assert.Equal(readCommitted, await ReadIsolationLevelAsync(ctx));
+    }
+
     // ---------------- steps ----------------
+
+    private static Task<int> ReadIsolationLevelAsync(AppDbContext ctx) =>
+        ctx.Database.SqlQueryRaw<int>(
+            "SELECT CAST(transaction_isolation_level AS int) AS [Value] FROM sys.dm_exec_sessions WHERE session_id = @@SPID")
+            .SingleAsync();
+
+    /// <summary>Returns once a session of this test's database waits for another one's lock.</summary>
+    private async Task WaitForBlockedSessionAsync()
+    {
+        await using var ctx = CreateContext();
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var blocked = await ctx.Database.SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS [Value] FROM sys.dm_exec_requests WHERE blocking_session_id <> 0 AND database_id = DB_ID()")
+                .SingleAsync();
+            if (blocked > 0) return;
+            await Task.Delay(50);
+        }
+        Assert.Fail("The dispute writer never waited for the transaction row.");
+    }
+
+    /// <summary>Runs <paramref name="beforeRead"/> when the claim, already holding the transaction row, asks for disputes.</summary>
+    private sealed class HookedDisputeReader(IActiveDisputeReader inner, Func<Task> beforeRead) : IActiveDisputeReader
+    {
+        public async Task<IReadOnlySet<Guid>> FindDisputedAsync(
+            IReadOnlyCollection<Guid> transactionIds, CancellationToken cancellationToken)
+        {
+            await beforeRead();
+            return await inner.FindDisputedAsync(transactionIds, cancellationToken);
+        }
+    }
 
     /// <summary>A seller-favour ruling with <paramref name="meanwhile"/> running after its reads and before its save.</summary>
     private async Task<AdminResolveDisputeOutcome> RuleWhileAsync(Guid disputeId, Func<Task> meanwhile)

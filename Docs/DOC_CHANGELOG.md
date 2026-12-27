@@ -113,6 +113,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-27 (**T172t düzeltme 2 (v3.56; ⚠ PARA):** §3.3 "Ödeme / iade dışlaması": itiraz satırları ham SQL ipucu (`NOLOCK`) yerine ayrı bağlantı havuzunda `READ UNCOMMITTED` ile okunur; davranış aynı. Ayrı havuzun nedeni: yalıtım düzeyi havuza dönen bağlantıda kalır.)
+
 2026-12-27 (**T172t düzeltme 1 (v3.55; ⚠ PARA):** §3.3 "Ödeme / iade dışlaması": açık itiraz hem bayraktan hem itiraz satırından okunur; bayrak satırlardan hesaplanır ve işlem satırı her itiraz yazımında yazılır; itiraz satırlarının kilitsiz okunma gerekçesi. Belirsiz cevapta "AD33–AD37 ile kapatır" yönlendirmesi §M.5'e çevrildi: araç `FAILED` satırı kabul etmiyor.)
 
 2026-12-27 (**T172t (v3.54; ⚠ PARA):** §3.3 tablosuna "Ödeme / iade dışlaması" satırı: satır kilidi + `RowVersion`, `DispatchStartedAt` damgası yayından önce commit, kilit sırası, belirsiz cevapta fail-closed, kapsam dışı türler.)
