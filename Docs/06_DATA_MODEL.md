@@ -2170,12 +2170,13 @@ Hangfire kendi tablolarını otomatik oluşturur (`Hangfire.Job`, `Hangfire.Stat
 
 Redis'te saklanan veriler (session cache, rate limiting counter'ları, envanter cache) bu dokümanın kapsamı dışındadır — kalıcı veri modeli değil, geçici cache'lerdir.
 
-**Ziyaret ölçümü (T172s)** iki kısa ömürlü anahtar tutar; ikisi de 48 saatte silinir:
+**Ziyaret ölçümü (T172s)** üç kısa ömürlü anahtar tutar; üçü de 48 saatte silinir:
 
 | Anahtar | İçerik |
 |---------|--------|
 | `skinora:visits:salt:{yyyyMMdd}` | O UTC gününün rastgele tuzu (32 bayt, `SET NX`). Hiçbir yere loglanmaz ve kopyalanmaz: silindikten sonra eski `VisitorKey` değerleri kimseyle eşleştirilemez |
 | `skinora:visits:events:{yyyyMMdd}` | O gün gelen adım sayısı (`monitoring.visit_event_daily_cap`) |
+| `skinora:visits:events:{yyyyMMdd}:{kaynak}` | Tek bir adresten o gün gelen adım sayısı. Kaynak, IP'nin (IPv6'da /64) o günün tuzuyla özetidir; IP yazılmaz. Bir adres günlük tavanın en çok 1/20'sini kullanır (en az 1000), böylece ölçümü herkes için durduramaz |
 
 Redis erişilemezse ziyaret **yazılmaz**; tuzsuz ya da sabit tuzlu kayıt yapılmaz, site etkilenmez.
 

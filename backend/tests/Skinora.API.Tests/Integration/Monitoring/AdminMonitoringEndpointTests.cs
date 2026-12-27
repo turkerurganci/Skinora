@@ -378,7 +378,7 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
         public Task<string> GetOrCreateDailySaltAsync(DateOnly day) =>
             down ? throw new InvalidOperationException("redis is down") : Task.FromResult("salt" + day.DayNumber);
 
-        public Task<long> AddDailyEventsAsync(DateOnly day, int count) =>
+        public Task<long> AddDailyEventsAsync(DateOnly day, int count, string? source = null) =>
             down ? throw new InvalidOperationException("redis is down") : Task.FromResult(Interlocked.Add(ref _events, count));
     }
 

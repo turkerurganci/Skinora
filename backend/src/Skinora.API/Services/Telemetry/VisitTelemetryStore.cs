@@ -14,8 +14,11 @@ public interface IVisitTelemetryStore
     /// <summary>The salt of a UTC day, created on first use. Never logged, never persisted elsewhere.</summary>
     Task<string> GetOrCreateDailySaltAsync(DateOnly day);
 
-    /// <summary>Adds to the day's event counter and returns the new total.</summary>
-    Task<long> AddDailyEventsAsync(DateOnly day, int count);
+    /// <summary>
+    /// Adds to the day's event counter and returns the new total. With a
+    /// <paramref name="source"/> (a salted hash, never an address) the counter is that source's own.
+    /// </summary>
+    Task<long> AddDailyEventsAsync(DateOnly day, int count, string? source = null);
 }
 
 /// <inheritdoc cref="IVisitTelemetryStore"/>
@@ -51,10 +54,10 @@ public sealed class RedisVisitTelemetryStore : IVisitTelemetryStore
             : throw new InvalidOperationException("The daily visitor salt could not be stored.");
     }
 
-    public async Task<long> AddDailyEventsAsync(DateOnly day, int count)
+    public async Task<long> AddDailyEventsAsync(DateOnly day, int count, string? source = null)
     {
         var db = Database();
-        var key = $"{Prefix}:events:{Stamp(day)}";
+        var key = $"{Prefix}:events:{Stamp(day)}{(source is null ? "" : ":" + source)}";
         var total = await db.StringIncrementAsync(key, count);
         if (total == count) await db.KeyExpireAsync(key, KeyLifetime);
         return total;

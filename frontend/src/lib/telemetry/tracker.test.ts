@@ -131,6 +131,16 @@ describe("the same visit goes on", () => {
     expect(second.ensure(null).id).toBe(id);
   });
 
+  it("when the visible tab closes and only a background tab stays: off the screen, not lost", () => {
+    openPage();
+    const second = otherTab();
+    second.ensure(null);
+    second.setHidden(true);
+    closePage();
+    expect(kinds("LEFT")).toHaveLength(0);
+    expect(kinds("HIDDEN")).toHaveLength(1);
+  });
+
   it("when a duplicated tab closes: two tabs never share one tab id", () => {
     openPage();
     const id = JSON.parse(localStorage.getItem(VISIT_KEY)!).id as string;
@@ -279,6 +289,17 @@ describe("signs of life", () => {
     pass(6 * SECOND);
     expect(kinds("HIDDEN")).toHaveLength(1);
     expect(kinds("VISIBLE")).toHaveLength(1);
+  });
+
+  it("a page opened in a background tab is not on the screen until it is looked at", () => {
+    visibility = "hidden";
+    stop = startTracker();
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW", "HIDDEN"]);
+    setVisibility("visible");
+    pass(6 * SECOND);
+    expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW", "HIDDEN", "VISIBLE"]);
   });
 
   it("an error in a tab nobody uses neither starts nor prolongs a visit", () => {

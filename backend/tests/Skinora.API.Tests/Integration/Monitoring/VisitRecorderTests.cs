@@ -293,6 +293,27 @@ public class VisitRecorderTests : MonitoringTestBase
     }
 
     [Fact]
+    public async Task OneAddress_CannotUseUpTheDayForEverybody()
+    {
+        const int cap = 40_000;
+        const int share = cap / VisitRecorder.SourceShareDivisor;
+        await using (var db = CreateContext())
+        {
+            await db.Set<SystemSetting>().Where(s => s.Key == VisitRecorder.DailyCapKey)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Value, cap.ToString()));
+        }
+        _store.UseUpAllSourcesTo(share - 1);
+
+        await SendAsync(null, Sign(), Sign(), Sign());
+        await SendAsync(null, Sign());
+
+        Assert.Single(Assert.Single(await VisitsAsync()).Events);
+        Assert.Equal(1, _log.Problems);
+        // What the share refused did not touch the common counter.
+        Assert.Equal(1, _store.CommonEvents);
+    }
+
+    [Fact]
     public async Task OneVisit_KeepsAtMostAThousandSteps_ButItsClockRuns()
     {
         var visit = NewVisit(Now.AddSeconds(-10));
@@ -376,8 +397,11 @@ public class VisitRecorderTests : MonitoringTestBase
     private sealed class FakeStore : IVisitTelemetryStore
     {
         private readonly object _lock = new();
-        private long _events;
+        private readonly Dictionary<string, long> _bySource = [];
+        private long _startOfSource;
 
+        public long CommonEvents { get; private set; }
+        public void UseUpAllSourcesTo(long count) => _startOfSource = count;
         public bool IsDown { get; set; }
         public Dictionary<DateOnly, string> Salts { get; } = [];
 
@@ -391,10 +415,16 @@ public class VisitRecorderTests : MonitoringTestBase
             }
         }
 
-        public Task<long> AddDailyEventsAsync(DateOnly day, int count) =>
-            IsDown
-                ? throw new InvalidOperationException("redis is down")
-                : Task.FromResult(Interlocked.Add(ref _events, count));
+        public Task<long> AddDailyEventsAsync(DateOnly day, int count, string? source = null)
+        {
+            if (IsDown) throw new InvalidOperationException("redis is down");
+            lock (_lock)
+            {
+                if (source is null) return Task.FromResult(CommonEvents += count);
+                return Task.FromResult(
+                    _bySource[source] = _bySource.GetValueOrDefault(source, _startOfSource) + count);
+            }
+        }
     }
 
     private sealed class CountingLogger : ILogger<VisitRecorder>

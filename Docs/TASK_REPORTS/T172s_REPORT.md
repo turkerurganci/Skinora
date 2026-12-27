@@ -62,7 +62,7 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 - Gerçek uç: yok — dış istek atan kod değişmedi.
 
 ## Altyapı Değişiklikleri
-- Migration: var — `LoginRejections`, `Visits`, `VisitEvents`, `UserLoginLogs.CountryCode`, zaman dizinleri, üç ayar (DEPLOY_RUNBOOK §K.10).
+- Migration: var — `LoginRejections`, `Visits`, `VisitEvents`, `UserLoginLogs.CountryCode`, zaman dizinleri, iki ayar (DEPLOY_RUNBOOK §K.10).
 - Config/env değişikliği: `appsettings.json` `telemetry` hız politikası.
 - Docker değişikliği: yok. Kurulumda backend, frontend ve Grafana sağlama yenilenir.
 
@@ -75,6 +75,7 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 - Pil bitmesi ya da bağlantı kopması tarayıcıdan bildirilemez; ziyaret son işaretten 2 dakika sonra `LOST` ile kapanır.
 - Tekil ziyaretçi gün içinde sayılır; çok günlük dönemde günlük tekillerin toplamıdır (ekranda yazar).
 - Onay penceresi yok (sahip kararı 2026-12-27); T175 hukuk kontrolünde yeniden bakılır.
+- Ziyaret kimliği tarayıcıda durur. Onu bilen biri o ziyarete sahte satır ekletebilir ya da anonim bir ziyareti kendi hesabına bağlayabilir; kimlik rastgeledir, hiçbir ekranda görünmez, para ve yetki etkilenmez.
 - Backlog: `LokiRetentionNotEnabled`.
 
 ## Notlar

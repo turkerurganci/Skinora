@@ -40,6 +40,8 @@ public sealed class VisitRecorder : IVisitRecorder
     public const string DailyCapKey = "monitoring.visit_event_daily_cap";
     public const int DefaultDailyCap = 500_000;
     public const int MaxEventsPerVisit = 1000;
+    /// <summary>One address may fill this part of the daily cap, so it cannot switch the log off for everybody.</summary>
+    public const int SourceShareDivisor = 20;
     private const int MaxAttempts = 4;
     private const int DeadlockVictim = 1205;
 
@@ -69,7 +71,8 @@ public sealed class VisitRecorder : IVisitRecorder
 
             var now = _clock.GetUtcNow().UtcDateTime;
             var today = DateOnly.FromDateTime(now);
-            var signs = await WithinDailyCapAsync(batch.Signs, today, cancellationToken);
+            var salt = await _store.GetOrCreateDailySaltAsync(today);
+            var signs = await WithinDailyCapAsync(batch.Signs, today, SourceKey(salt, caller), cancellationToken);
             if (signs.Count == 0) return;
 
             var steps = signs
@@ -86,7 +89,7 @@ public sealed class VisitRecorder : IVisitRecorder
                 userId = null;
             }
 
-            var visitorKey = VisitorKey(await _store.GetOrCreateDailySaltAsync(today), caller);
+            var visitorKey = VisitorKey(salt, caller);
 
             for (var attempt = 1; ; attempt++)
             {
@@ -301,12 +304,29 @@ public sealed class VisitRecorder : IVisitRecorder
     }
 
     private async Task<IReadOnlyList<VisitSign>> WithinDailyCapAsync(
-        IReadOnlyList<VisitSign> signs, DateOnly today, CancellationToken cancellationToken)
+        IReadOnlyList<VisitSign> signs, DateOnly today, string source, CancellationToken cancellationToken)
     {
         var stored = signs.Count(s => s.Kind is not null);
         if (stored == 0) return signs;
 
         var cap = await ReadDailyCapAsync(cancellationToken);
+
+        // The source's share comes first: what it refuses must not eat the common cap.
+        var share = Math.Max(MaxEventsPerVisit, cap / SourceShareDivisor);
+        var fromSource = await _store.AddDailyEventsAsync(today, stored, source);
+        if (fromSource > share)
+        {
+            if (fromSource - stored <= share)
+            {
+                _logger.LogWarning(
+                    "One address used its share of {Share} site visit events; its further steps are not recorded until the next UTC day.",
+                    share);
+            }
+            signs = KeepSteps(signs, share - (fromSource - stored));
+            stored = signs.Count(s => s.Kind is not null);
+            if (stored == 0) return signs;
+        }
+
         var total = await _store.AddDailyEventsAsync(today, stored);
         if (total <= cap) return signs;
 
@@ -319,7 +339,12 @@ public sealed class VisitRecorder : IVisitRecorder
                 cap, DailyCapKey);
         }
 
-        var allowed = (int)Math.Max(0, cap - before);
+        return KeepSteps(signs, cap - before);
+    }
+
+    /// <summary>Signs of life always pass; of the steps only the first <paramref name="allowed"/>.</summary>
+    private static List<VisitSign> KeepSteps(IReadOnlyList<VisitSign> signs, long allowed)
+    {
         var kept = new List<VisitSign>(signs.Count);
         foreach (var sign in signs)
         {
@@ -341,15 +366,24 @@ public sealed class VisitRecorder : IVisitRecorder
             : DefaultDailyCap;
     }
 
-    private static string VisitorKey(string salt, VisitCaller caller)
+    private static string VisitorKey(string salt, VisitCaller caller) =>
+        Hash(salt, $"{AddressOf(caller)?.ToString() ?? "unknown"}|{caller.UserAgent}");
+
+    /// <summary>The address alone; for IPv6 its /64, because one line owns all of that.</summary>
+    private static string SourceKey(string salt, VisitCaller caller)
     {
-        var ip = IPAddress.TryParse(caller.IpAddress, out var parsed)
-            ? (parsed.IsIPv4MappedToIPv6 ? parsed.MapToIPv4() : parsed).ToString()
-            : "unknown";
-        var hash = HMACSHA256.HashData(
-            Encoding.UTF8.GetBytes(salt), Encoding.UTF8.GetBytes($"{ip}|{caller.UserAgent}"));
-        return Convert.ToHexStringLower(hash)[..32];
+        var bytes = AddressOf(caller)?.GetAddressBytes() ?? [];
+        return Hash(salt, "source|" + Convert.ToHexString(bytes.Length == 16 ? bytes[..8] : bytes));
     }
+
+    private static IPAddress? AddressOf(VisitCaller caller) =>
+        !IPAddress.TryParse(caller.IpAddress, out var parsed) ? null
+        : parsed.IsIPv4MappedToIPv6 ? parsed.MapToIPv4()
+        : parsed;
+
+    private static string Hash(string salt, string value) =>
+        Convert.ToHexStringLower(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes(salt), Encoding.UTF8.GetBytes(value)))[..32];
 
     private sealed record Step(VisitSign Sign, DateTime At)
     {

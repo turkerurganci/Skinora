@@ -94,8 +94,12 @@ export default function SteamCallbackPage() {
   const [tosError, setTosError] = useState<string | null>(null);
 
   // T172s — the refused sign-in arrives as a query parameter, not as an API error.
+  // Anyone can type into the address bar, so only the known codes are recorded.
   useEffect(() => {
-    if (rawError) trackError(rawError.toUpperCase());
+    if (!rawError) return;
+    const isKnown =
+      Object.hasOwn(POLICY_BLOCK_ROUTES, rawError) || asErrorCode(rawError) !== "unknown";
+    trackError(isKnown ? rawError.toUpperCase() : "UNKNOWN");
   }, [rawError]);
 
   // success / new_user → exchange the HttpOnly refresh cookie (set by the

@@ -75,17 +75,27 @@ public sealed class MonitoringVisitsService : IMonitoringVisitsService
             })
             .FirstOrDefaultAsync(ct);
 
-        var buckets = (await p.BucketRows(
+        // Distinct pairs first, then a plain count: COUNT(DISTINCT) per group
+        // took half a minute at 100 000 visits.
+        var bucketViews = await p.CountByBucketAsync(views.Select(e => e.OccurredAt), ct);
+        var bucketVisitors = (await p.BucketRows(
                 views.Select(e => new TimedKey { At = e.OccurredAt, Key = e.Visit.VisitorKey }))
+            .Select(r => new { r.Bucket, r.Key })
+            .Distinct()
             .GroupBy(r => r.Bucket)
-            .Select(g => new { g.Key, Views = g.Count(), Visitors = g.Select(x => x.Key).Distinct().Count() })
-            .ToListAsync(ct)).ToDictionary(r => r.Key);
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(ct)).ToDictionary(r => r.Key, r => r.Count);
 
         var pages = await views
-            .Select(e => new { e.RouteKey, e.Visit.VisitorKey })
-            .GroupBy(x => x.RouteKey)
-            .Select(g => new { g.Key, Views = g.Count(), Visitors = g.Select(x => x.VisitorKey).Distinct().Count() })
+            .GroupBy(e => e.RouteKey)
+            .Select(g => new { g.Key, Views = g.Count() })
             .OrderByDescending(x => x.Views).ThenBy(x => x.Key).Take(MaxListItems).ToListAsync(ct);
+        var pageVisitors = (await views
+            .Select(e => new { e.RouteKey, e.Visit.VisitorKey })
+            .Distinct()
+            .GroupBy(x => x.RouteKey)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(ct)).ToDictionary(r => r.Key, r => r.Count);
         var referrers = await views.GroupBy(e => e.Visit.ReferrerHost)
             .Select(g => new { g.Key, Views = g.Count() })
             .OrderByDescending(x => x.Views).ThenBy(x => x.Key).Take(MaxListItems).ToListAsync(ct);
@@ -136,9 +146,10 @@ public sealed class MonitoringVisitsService : IMonitoringVisitsService
             AverageActiveSeconds: totals is null ? null : (int)Math.Round(totals.Active),
             Series: p.BucketStarts().Select((start, i) => new VisitSeriesPointDto(
                 start,
-                buckets.GetValueOrDefault(i)?.Views ?? 0,
-                buckets.GetValueOrDefault(i)?.Visitors ?? 0)).ToList(),
-            TopPages: pages.Select(x => new PageCountDto(x.Key, x.Views, x.Visitors)).ToList(),
+                bucketViews.GetValueOrDefault(i),
+                bucketVisitors.GetValueOrDefault(i))).ToList(),
+            TopPages: pages.Select(x => new PageCountDto(
+                x.Key, x.Views, pageVisitors.GetValueOrDefault(x.Key))).ToList(),
             Referrers: referrers.Select(x => new ReferrerCountDto(x.Key, x.Views)).ToList(),
             Devices: devices.Select(x => new DeviceCountDto(x.Key, x.Views)).ToList(),
             Countries: countries.Select(x => new CountryViewsDto(x.Key, x.Views)).ToList(),

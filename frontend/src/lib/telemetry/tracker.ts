@@ -252,7 +252,10 @@ export function trackPage(pathname: string, locale: string): void {
   if (path === s.countedPath) return;
   s.countedPath = path;
   if (routeOf(s) === null) return;
-  enqueue(s, currentVisit(s, true).id, "PAGE_VIEW");
+  const visit = currentVisit(s, true);
+  enqueue(s, visit.id, "PAGE_VIEW");
+  // Opened in a background tab: a page view alone would count as being watched.
+  if (document.visibilityState === "hidden") enqueue(s, visit.id, "HIDDEN");
 }
 
 function onTrackedElement(event: Event): void {
@@ -309,7 +312,11 @@ function onPageHide(): void {
   const visit = s.session.current();
   const idle = s.session.isIdle();
   const how = s.session.leave();
-  if (visit && how && !idle) enqueue(s, visit.id, "LEFT", { detail: how });
+  if (visit && how && !idle) {
+    // Only background tabs are left: the visit goes on, but off the screen.
+    if (how === "BACKGROUND") enqueue(s, visit.id, "HIDDEN");
+    else enqueue(s, visit.id, "LEFT", { detail: how });
+  }
   flush();
 }
 

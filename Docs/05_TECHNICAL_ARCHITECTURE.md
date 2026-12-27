@@ -1083,7 +1083,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 | Okuma | Doğrudan işlem veritabanından, salt okur. Ayrı özet tablosu yok; toplamlar SQL'de hesaplanır, zaman aralığı en çok 366 gün |
 | Olay akışı | Ayrı olay tablosu yok: on iki tür var olan tablolardan okunur. Her kaynaktan yalnız bir sayfalık anahtar istenir, birleştirilir, yalnız görünen satırların tamamı okunur |
 | Sistem durumu | Sağlık yoklamasının (T157), mutabakatın ve veritabanı ölçümünün bellekte bıraktığı son sonuç. **Ekran hiçbir servise istek göndermez** — zorlanan bir bileşene yük bindirmez. Backend yeniden başlayınca ilk tura kadar "bilinmiyor" |
-| Ziyaret ölçümü | Kendi ucumuz (07 §10.4), dış analitik yok, çerez yok. IP ve tarayıcı metni yazılmaz; günlük değişen tuzla anahtar (06 §8.11). Redis yoksa, günlük tavan aşıldıysa ya da yazma hata verirse kayıt atlanır; site ve cevap değişmez |
+| Ziyaret ölçümü | Kendi ucumuz (07 §10.4), dış analitik yok, çerez yok. IP ve tarayıcı metni yazılmaz; günlük değişen tuzla anahtar (06 §8.11). Redis yoksa, günlük tavan ya da bir adresin tavandaki payı (1/20) aşıldıysa ya da yazma hata verirse kayıt atlanır; site ve cevap değişmez |
 | Bitiş kuralı | Tek yerde (`VisitLifecycle`); okuma anında hesaplanır, `visit-retention-cleanup` işi (her gün 05:00 UTC) yazar ve süresi dolanı siler |
 
 ---

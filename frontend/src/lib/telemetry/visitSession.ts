@@ -200,15 +200,22 @@ export class VisitSession {
     if (record) this.write({ ...record, leftToSteamAt: this.now() });
   }
 
-  /** This tab goes away. Returns how, or `null` while another tab is open. */
-  leave(): "CLOSED" | "STEAM" | null {
+  /**
+   * This tab goes away. Returns how: `null` while another tab is on the screen
+   * (or this one was not), "BACKGROUND" when only hidden tabs stay open.
+   */
+  leave(): "CLOSED" | "STEAM" | "BACKGROUND" | null {
     const now = this.now();
     const tabs = this.tabs();
     delete tabs[this.tabId];
     this.shared.setItem(TABS_KEY, JSON.stringify(tabs));
 
     const record = this.current();
-    if (!record || Object.values(tabs).some((entry) => this.isOpen(entry, now))) return null;
+    if (!record) return null;
+    const open = Object.values(tabs).filter((entry) => this.isOpen(entry, now));
+    if (open.length > 0) {
+      return !this.hidden && open.every((entry) => entry.hidden) ? "BACKGROUND" : null;
+    }
     const toSteam =
       record.leftToSteamAt !== null && now - record.leftToSteamAt <= STEAM_EXIT_WINDOW_MS;
     this.write({ ...record, closedAt: now, leftToSteamAt: toSteam ? record.leftToSteamAt : null });
