@@ -1,6 +1,6 @@
 # T172s — Admin izleme sistemi: girişler, ziyaretler, işlem hunisi, canlı akış
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti — doğrulama ve kurulum bekliyor | **Tarih:** 2026-12-27
+**Faz:** F9 | **Durum:** ✓ Tamamlandı | **Tarih:** 2026-12-27
 
 ---
 
@@ -45,7 +45,7 @@
 | 6 | Ön yüz | ✓ | 893/893 vitest; 34 görüntü (iki tema, 360 px, boş, yoğun) |
 | 7 | Gizlilik metni, Grafana paneli | ✓ | `legal.test.tsx`, `scripts/grafana` testleri |
 | 8 | Belgeler | ✓ | 04, 05, 06, 07, 09, DEPLOY_RUNBOOK, DOC_CHANGELOG |
-| 9 | Deneme yayınına kurulum | ? | Yönetici yapar |
+| 9 | Deneme yayınına kurulum | ✓ | 2026-12-27 04:25Z; ayrıntı aşağıda. Admin ekranı kurulumdan sonra oturumla açılmadı, sahibin bakışına kaldı |
 
 ## Test Sonuçları
 
@@ -64,6 +64,13 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 - Tur 2 (`84ce70c2`, tam kapsam): **PASS** — engelleyen bulgu yok; para sayıları elle hesapla aynı; 42 bozmanın 38'i yakalandı, kalan dördü için test eklendi.
 - PASS'ten sonra yalnız küçük bulgular düzeltildi: arka planda açılan bağlantı ziyareti ekrandan düşürmez, sayfa yenileme "siteyi kapattı" diye yazılmaz, eksik dört test, akış testinde üst sınır. Farkı yönetici inceledi.
 
+## Kurulum (2026-12-27, deneme yayını)
+
+- Önce tam yedek (`Skinora_FULL_20261227T040242Z_predeploy.bak`, doğrulandı); eski imajlar sunucuda `izleme-rollback/skinora-backend:before` ve `…-frontend:before` etiketiyle duruyor (eski sürüm `6938065c`).
+- Derleme yığın açıkken 5,5 dk. Migration önce geri alınan önizlemeyle, sonra korumalı betikle uygulandı: geçmiş 68 → 69, ayar 83 → 85, üç yeni tablo; kullanıcı, giriş ve para satırlarının sayısı değişmedi.
+- Açılıştan sonra: 15 servis sağlıklı, `/api/health` 200, izleme ucu girişsiz 401, sunucu günlüğünde hata 0.
+- Kayıt denemesi: sunucudan bir istek ve gerçek tarayıcıyla bir ziyaret (ana sayfa → tema düğmesi → giriş sayfası); ikisi de adım adım yazıldı, ülke `TR`. Bu iki anonim ziyaret kayıtta duruyor.
+
 ## Gerçek Uç
 - Gerçek uç: yok — dış istek atan kod değişmedi.
 
@@ -74,7 +81,7 @@ Notifications veritabanlı testleri yerelde koşulmadı (Docker ister), CI'da ko
 
 ## Commit & PR
 - Branch: `task/T172s-izleme` (ön yüz `task/T172s-izleme-fe` birleştirildi)
-- PR: #421
+- PR: #421 — squash `ead9bc18`
 
 ## Known Limitations / Follow-up
 - Ziyaretler ve reddedilen girişler kurulumdan itibaren birikir; öncesi "veri yok" görünür.

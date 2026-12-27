@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-27 — T172s ⏳ yapım bitti: admin izleme sistemi (girişler, ziyaret ziyaret kim ne yaptı, işlem hunisi, canlı akış); bağımsız doğrulama ve kurulum bekliyor.
+
 **Önceki güncelleme:** 2026-12-19 — T172q ✓ (#415 `6938065c`, doğrulama tur 1 PASS, 3 × S4 kapatıldı): Steam'e giden her istek `Accept-Language: en-US`; 2026-12-18 23:28Z deneme yayınına kuruldu (yalnız steam servisi main'den), üç gerçek okuma 200 / `READ`, eski biçim 429 (⚠ PARA).
 
 **Önceki güncelleme:** 2026-12-19 — T172q ⏳ yapım bitti (PR #415): Steam'e giden her istek tek kaynaktan `Accept-Language: en-US`; doğrulama bekliyor; (6) ✓ VPS'te dalın imajıyla üç gerçek okuma 3/3 tur 200 / `READ` (⚠ PARA).
