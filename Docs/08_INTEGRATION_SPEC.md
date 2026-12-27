@@ -2013,9 +2013,9 @@ Deneme yayını (Sepolia) aynı sağlayıcı hesabını kullanıyorsa onun yük�
 | 12 saat | 1.462 | 107 | 2.388 | 174 |
 | 24 saat | 2.193 | 160 | 3.582 | 261 |
 
-> **02 §24.7'deki sayılarla farkı:** 02, saatlik mutabakatta kotanın günde ~14 ödenmemiş ya da ~54 ödenmiş siparişle dolduğunu yazar. O hesap T142'nin yük modeline dayanır (aralık başına bir sorgu, cüzdan okumaları yok, günlük defter okuması yok). Koddaki çağrılarla sınır daha erken gelir: yalnız ödenmemiş siparişle günde ~10, yalnız ödenmişle günde ~37 (hesap). Sonuç aynıdır: saatlik sıklık ücretsiz planla açılışa yetmez.
+> **02 §24.7'nin eski sayılarıyla farkı (v5.2'ye kadar):** 02, saatlik mutabakatta kotanın günde ~14 ödenmemiş ya da ~54 ödenmiş siparişle dolduğunu yazıyordu; v5.3'te bu bölüme göre düzeltildi. Eski hesap T142'nin yük modeline dayanır (aralık başına bir sorgu, cüzdan okumaları yok, günlük defter okuması yok). Koddaki çağrılarla sınır daha erken gelir: yalnız ödenmemiş siparişle günde ~10, yalnız ödenmişle günde ~37 (hesap). Sonuç aynıdır: saatlik sıklık ücretsiz planla açılışa yetmez.
 
-**İki yol vardır (02 §24.7 ikisine de izin verir; seçim proje sahibinindir):**
+**İki yol vardır (02 §24.7 ikisine de izin verir). Tasarım varsayılanı bugünkü saatlik sıklıktır, P2P'nin fark etme süresi değişmez. Ücretli plana geçmek para harcayan bir adımdır; pazar yeri açılmadan önce proje sahibine sorulur, öneri ilk yoldur (öneriyle kaydedildi — ⚠). O karar verilmeden pazar yeri açılmaz:**
 
 | Yol | Maliyet | Sonucu |
 |---|---|---|

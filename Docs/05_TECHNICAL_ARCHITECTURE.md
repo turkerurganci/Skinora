@@ -1322,6 +1322,8 @@ Dondurma getirmeyen işaretler ve askı (çoklu hesap, teslim etmeme) kilit alma
 | İşaret zaten varsa | İşleyici bugün, bekleyen yaptırım işareti olan kullanıcıda hiçbir şey yapmadan döner. Pazar yeri taraması bu hâlde de eşleşen işlemin donmuş olduğunu denetler, değilse dondurur |
 | Yarış | Tarama, adres listeye yazıldıktan sonra çalışır. O sırada dönüşen sipariş §12.6'nın ikinci bakışına takılır |
 
+**Bitmiş işlemin çıkmamış parası (⚠ GÜVENLİK):** iptal edilmiş işlem aktif sayılmaz ve dondurulmaz, ama iadesi henüz gönderilmemiş olabilir. Bu yüzden `OutgoingTransferDispatchJob`, satıcı ödemesini ve alıcı iadesini imzaya göndermeden hemen önce **hedef adresi** güncel yaptırım listesinde arar. Eşleşirse satır gönderilmez, `PENDING` kalır, deneme hakkı harcanmaz ve yöneticiye alarm gider; yönetici onayı bu denetimi geçersiz kılmaz. Ne yapılacağına yönetici karar verir (öneriyle kaydedildi — ⚠). Denetim iki kanalda da çalışır; P2P tarafı aşağıdaki backlog satırıyla gelir.
+
 P2P işlemlerindeki aynı açık pazar yerinden bağımsızdır ve canlıya çıkıştan önce kapatılır (backlog `SanctionsScanMissesPinnedAddresses`). O iş bitince tek tarama iki kanala birden bakar, buradaki port kalkar.
 
 ### 12.7 Kesinleşme Payı
@@ -1422,7 +1424,7 @@ Damga için T172t'nin `DispatchStartedAt` kolonu kullanılmadı: onun anlamı "g
 | Onaylandı, yer yok | `PENDING` bekler. "Ayrılan yer"e girdiği için onun yeri sonraki ödemelere verilmez. İlk beklemede `PayoutQueuedAt` yazılır, satıcıya "Ödemen sırada bekliyor" gider |
 | Aynı anda birkaç satır | `PayoutEligibleAt`, sonra `Id` sırasıyla tartılır; sığmayan satırda durulur |
 
-**Sonucu:** ödeme kaydı sweep bittikten sonra oluştuğu için onay bekleyen ödemenin parası sıcak cüzdandadır. Elle onay açıkken (`outbound.auto_send_enabled = false`) onay bekleyenler yer tutmadığından, birikecek toplamı pay sınırlamaz. Bu toplama ayrı bir sınır konup konmayacağı proje sahibinin kararıdır.
+**Sonucu:** ödeme kaydı sweep bittikten sonra oluştuğu için onay bekleyen ödemenin parası sıcak cüzdandadır. Elle onay açıkken (`outbound.auto_send_enabled = false`) onay bekleyenler yer tutmadığından, birikecek toplamı günlük pay sınırlamaz. Toplam yine de sınırsız değildir: işlem ödeme zincirde kesinleşene kadar `ITEM_DELIVERED` kalır, yani onay bekleyen ödeme "ödenmiş ama gitmemiş" toplama girer ve kuyruk sınırında (60.000 USDT) ağ yeni siparişe kapanır. Ayrı bir sınır konmaz (öneriyle kaydedildi — ⚠ PARA); konsaydı onay bekleyen ödeme arkasındakileri durdururdu (02 §24.7 sıra kuralına aykırı). Bunun yerine onay bekleyen pazar yeri toplamı bir günlük payı aşınca yöneticiye alarm gider; `hot_wallet_limit` alarmı da bugünkü gibi işler.
 
 **Ödeme imzalandıktan sonra gelen alıcı lehine karar:** T172t'nin kuralı aynen geçerlidir; pazar yeri ikinci bir kural yazmaz. Damga yazılmışsa ödeme gitmiş olabilir: karar 409 alır, iade gönderilmez. Damga yoksa karar ödemeyi aynı veritabanı işleminde kapatır ve iade yürür. Pazar yerinde bu pencere daha dardır, çünkü sırada bekleyen paranın ödeme kaydı yoktur. **Pazar yeri T172t birleşmeden açılmaz.**
 
@@ -1494,6 +1496,8 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Sıra ilerlemiyor | Yer var ama 30 dakikadır hiçbir ödemeye yer açılmadı | Para |
 | Kesinleşme beklemesi uzadı | §12.7 | Para |
 | Paydan büyük satış mümkün | En yüksek işlem tutarı > pay | Para |
+| Onay bekleyen birikti | Yönetici onayı bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aştı (§12.10) | Para |
+| Yaptırımlı hedef adres | Gönderilmek üzere olan ödeme ya da iadenin hedefi yaptırım listesinde (§12.6) | Para |
 | Sağlayıcı kotası | Eşik ve kaynak 08 §11.7 | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 

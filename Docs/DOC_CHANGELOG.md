@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2026-12-27 (**pazar yeri teknik tasarımı — kota sayıları (v5.3):** §24.7 ücretsiz Ethereum planının dolduğu sipariş sayıları 14/54 → 10/37 (hesap; koddaki çağrılarla, 08 §11.6). Kural değişmedi.)
+
 2026-12-27 (**pazar yeri akış ve ekran doğrulaması tur 2 kapanış düzeltmeleri (v5.2; ⚠ PARA):** §24.7 en kötü ek bekleme tutara göre (küçük ~10, 2.000 USDT üstü ~15 gün, hesap), pay ve tavanın gönderim anında yeniden denetimi, kuyrukta %90 yeniden açılma eşiği, ağ kaynaklı gizlenmede bildirim yok; §24.4 yönetici iptalinde ilanın durumu; §24.1 istisna 12 (Steam okuma sınırı) ve kabul ölçütü; §24.2 satılabilir ağ; §24.8 bildirim istisnası.)
 
 2026-12-27 (**pazar yeri akış ve ekran doğrulaması tur 1 düzeltmeleri (v5.1; ⚠ güvenlik / uyum, ⚠ PARA görünürlüğü):** §24.4 onay bekleyen siparişte hesap işareti, askı ve yaptırım denetimi (olay anında kapanma, satıcı onayında yeniden denetim, işleme dönüşle bölünemezlik); §24.1 P2P istisna listesi tamamlandı (hesap silme, mutabakat okumaları, giriş sayfası, varsayılan görünüm, var olan ekran ekleri, profil ucu) ve §4.5 son denetim ayrı P2P düzeltmesi (T172t) olarak ayrıldı; §24.3 ölçü tanımları, "tamamlanan satış" terimi, satıcı adı süzme ve S09 sınırı; §24.7 en kötü ek bekleme (~10 gün, hesap) ve 98 adres atfı; §24.8 satıcı incelemesinin sonucu, ödemeler sayfası bölümü.)
@@ -109,7 +111,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-27 (**Pazar yeri API ve dış bağlantı — v3.56, hedef tasarım; kod yok:** §12.2'ye iki satır (işlem detayının pazar yeri görünümü; yönetici sorgusu ve bildirim hedefi) ve yaptırım taramasının sabitlenmiş adresleri; §12.5 P2P ret kodunun adı; §12.6 "Listeye yeni adres eklenince" tablosu (⚠ GÜVENLİK); §12.10 yönetici onayı bekleyen ödeme yer tutmaz ve arkasındakileri durdurmaz, onaylanınca yeniden tartılır (⚠ PARA); §12.10 ve §12.13 TRON, backlog `TronRefundAfterSweepFromDeposit` kapanmadan açılmaz; §12.11 satıcının kendi eşya numarası istisnası; §12.14 07 ve 08'deki karşılıkların haritası.)
+2026-12-27 (**Pazar yeri API ve dış bağlantı — v3.56, hedef tasarım; kod yok:** Onay bekleyen ödemeye ayrı sınır konmadı, alarm eklendi; ödeme ve iade gönderilmeden hedef adres yaptırım listesinde aranır. §12.2'ye iki satır (işlem detayının pazar yeri görünümü; yönetici sorgusu ve bildirim hedefi) ve yaptırım taramasının sabitlenmiş adresleri; §12.5 P2P ret kodunun adı; §12.6 "Listeye yeni adres eklenince" tablosu (⚠ GÜVENLİK); §12.10 yönetici onayı bekleyen ödeme yer tutmaz ve arkasındakileri durdurmaz, onaylanınca yeniden tartılır (⚠ PARA); §12.10 ve §12.13 TRON, backlog `TronRefundAfterSweepFromDeposit` kapanmadan açılmaz; §12.11 satıcının kendi eşya numarası istisnası; §12.14 07 ve 08'deki karşılıkların haritası.)
 
 2026-12-27 (**Pazar yeri mimarisi — v3.55, hedef tasarım; kod yok:** yeni §12: modül sınırı ve P2P koduna dokunulan yerlerin listesi, ilan ve sipariş durum makineleri, siparişin aynı kimlikle `Transaction`'a dönüşmesi, eşya ayırma kilidi, dönüşüm anındaki denetimler, kesinleşme payı, işler, Steam okuma öncelikleri, ödeme payı ve sırası, liste ve satıcı gizliliği, olaylar ve alarmlar, açma-kapatma; §3.1 ve §11'e birer satır. v3.54 T172t'nindir (ayrı dal); onun bölümlerine dokunulmadı.)
 
@@ -278,7 +280,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-27 (**Pazar yeri entegrasyonları — v3.61, hedef tasarım; kod yok:** yeni §11: Steam envanter kuyruğunun altı sınıfı ve sınırı, engelin ayırt edilmesi, okunup teslim edilmiş son blok zamanı (⚠ PARA), imza servisinin tavanı ve kalanı bildirmesi (⚠ PARA), Ethereum bakiye mutabakatının sıklığı ve iki yükü birlikte hesaplayan kota tablosu, kota alarmı, TRON sipariş tavanının formülü, defter mutabakatının yükü, pazar yerinin ayrı Steam fiyat istemcisi, ölçülecekler (Ö1–Ö8). §2.6, §3.7.4 ve §7'ye kısa hedef notu. v3.60 T172t'nindir.)
+2026-12-27 (**Pazar yeri entegrasyonları — v3.61, hedef tasarım; kod yok:** Ethereum mutabakatı saatlik varsayılır, ücretli plan açılıştan önce sorulur. yeni §11: Steam envanter kuyruğunun altı sınıfı ve sınırı, engelin ayırt edilmesi, okunup teslim edilmiş son blok zamanı (⚠ PARA), imza servisinin tavanı ve kalanı bildirmesi (⚠ PARA), Ethereum bakiye mutabakatının sıklığı ve iki yükü birlikte hesaplayan kota tablosu, kota alarmı, TRON sipariş tavanının formülü, defter mutabakatının yükü, pazar yerinin ayrı Steam fiyat istemcisi, ölçülecekler (Ö1–Ö8). §2.6, §3.7.4 ve §7'ye kısa hedef notu. v3.60 T172t'nindir.)
 
 2026-12-27 (**T172r (v3.59; ⚠ PARA):** §2.6 tablosuna "Mutabakat okuma bütçesi" satırı (sık okuma ≤ 6 istek/dk, mutabakatın toplamı ≤ 8/12); §2.3.1 bilinen sınır paragrafında anomali teyidi. İstek biçimi ve 429 soğuması değişmedi.)
 

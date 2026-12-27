@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.2** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — §24: ödeme beklemesi ve gönderim anı denetimi, kuyrukta açılma eşiği, yönetici iptali, Steam okuma sınırı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.3** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — §24.7: Ethereum kota sayıları koddaki çağrılara göre düzeltildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -916,7 +916,7 @@ Steam'in açık envanter okuması dakikada 10 istekle yapılandırılmıştır; 
 
 - **TRON**, pazar yerinde ancak izleme kapasitesi ücretli plan ya da kendi düğümle büyütüldükten sonra açılır. O zamana kadar pazar yeri yalnız Ethereum ile çalışır.
 - TRON açıldığında **ödeme bekleyen ve yeni iptal edilmiş sipariş tavanı** olur (yönetici ayarı). Tavan dolunca TRON yeni pazar yeri siparişine kapanır; Ethereum ve P2P sürer.
-- **Ethereum'da sipariş tavanı yoktur.** Ödeme taraması bütün adresleri tek sorguda okur (en çok 1.000 adres, 08 §3.7.4), ama saatlik bakiye mutabakatı her adresi ayrı okur. Bugünkü sıklıkla ücretsiz sağlayıcı planı, hiç ödenmiş sipariş yokken günde yaklaşık 14 ödenmemiş siparişte, hiç ödenmemiş sipariş yokken günde yaklaşık 54 ödenmiş siparişte dolar (hesap, ölçüm değil; iki yük toplanır, 08'de birlikte hesaplanır). Bu yüzden pazar yeri açılmadan önce ya mutabakat iki yükü de karşılayacak kadar seyrekleştirilir ya da ücretli plana geçilir; kota izlenir, yaklaşınca yöneticiye alarm gider.
+- **Ethereum'da sipariş tavanı yoktur.** Ödeme taraması bütün adresleri tek sorguda okur (en çok 1.000 adres, 08 §3.7.4), ama saatlik bakiye mutabakatı her adresi ayrı okur. Bugünkü sıklıkla ücretsiz sağlayıcı planı, hiç ödenmiş sipariş yokken günde yaklaşık 10 ödenmemiş siparişte, hiç ödenmemiş sipariş yokken günde yaklaşık 37 ödenmiş siparişte dolar (hesap, ölçüm değil; iki yük toplanır, 08'de birlikte hesaplanır). Bu yüzden pazar yeri açılmadan önce ya mutabakat iki yükü de karşılayacak kadar seyrekleştirilir ya da ücretli plana geçilir; kota izlenir, yaklaşınca yöneticiye alarm gider.
 
 **Ödeme kapasitesi:** ödemelerin çıktığı cüzdanın ağ başına 24 saatlik çıkış tavanı (bugün 9.000 USDT, DEPLOY_RUNBOOK §C.3; kural 08 §3.3a ve §3.7.6) ortaktır ve para güvenliği sınırıdır; bu belge onu yükseltmez.
 
@@ -945,4 +945,4 @@ Pazarlık (fiyat teklifi), alım emri, açık artırma, sepet (birden çok eşya
 
 ---
 
-*Skinora — Product Requirements v5.2*
+*Skinora — Product Requirements v5.3*
