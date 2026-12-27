@@ -278,6 +278,43 @@ public class MonitoringOverviewServiceTests : MonitoringTestBase
     }
 
     /// <summary>Audited rows are stamped with the real clock on insert; move them into the tested day.</summary>
+    [Fact]
+    public async Task RefundsAndNetworkCosts_BelongToTheDayTheyWereConfirmed()
+    {
+        var seller = await UserAsync("Seller");
+        var transaction = await TransactionAsync(seller, Ago(60), TransactionStatus.REFUNDED, t => t.CancelledAt = Ago(40));
+        var row = await LedgerAsync(
+            transaction, BlockchainTransactionType.BUYER_REFUND, BlockchainTransactionStatus.CONFIRMED, Ago(2),
+            b => { b.Amount = 47m; b.PlatformNetworkCostUsdt = 0.5m; });
+        await using (var db = CreateContext())
+        {
+            await db.Set<BlockchainTransaction>().Where(b => b.Id == row.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.CreatedAt, Ago(30)));
+        }
+
+        var r = await GetAsync();
+
+        Assert.Equal(("47", "0"), (Value(r, "REFUNDED_AMOUNT"), Before(r, "REFUNDED_AMOUNT")));
+        Assert.Equal(("0.5", "0"), (Value(r, "NETWORK_COST"), Before(r, "NETWORK_COST")));
+    }
+
+    [Fact]
+    public async Task PreviousPeriod_IsAsLongAsTheChosenOne()
+    {
+        var seller = await UserAsync("Seller");
+        foreach (var (hoursAgo, price) in new[] { (24, 1m), (24 * 8, 10m), (24 * 13, 100m), (24 * 15, 1000m) })
+        {
+            await TransactionAsync(seller, Ago(hoursAgo + 1), TransactionStatus.COMPLETED, t =>
+            {
+                t.Price = price; t.CompletedAt = Ago(hoursAgo);
+            });
+        }
+
+        var r = await GetAsync(new MonitoringPeriod(Now.AddDays(-7), Now, 0));
+
+        Assert.Equal(("1", "110"), (Value(r, "COMPLETED_VOLUME"), Before(r, "COMPLETED_VOLUME")));
+    }
+
     private async Task StampAsync()
     {
         await using var db = CreateContext();

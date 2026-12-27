@@ -41,10 +41,13 @@ const OTHER_ICON = <DoorOpen className={`${ICON} text-fg-subtle`} aria-hidden="t
 function Step({
   entry,
   arrival,
+  cameBack,
 }: {
   entry: VisitTimelineEntry;
   /** Set on the first page: where the visitor came from. */
   arrival: { host: string | null } | null;
+  /** The site closed but the visit went on: a reload or a quick return. */
+  cameBack: boolean;
 }) {
   const t = useTranslations("adminMonitoring.timeline");
   const locale = useLocale();
@@ -70,8 +73,9 @@ function Step({
       sentence = t("ERROR", { error: labels.error(entry.detail) });
       break;
     case "LEFT":
-      sentence =
-        entry.detail === "STEAM" ? t("leftToSteam") : labels.endReason(entry.detail ?? "CLOSED");
+      if (entry.detail === "STEAM") sentence = t("leftToSteam");
+      else if (cameBack) sentence = t("leftAndCameBack");
+      else sentence = labels.endReason(entry.detail ?? "CLOSED");
       break;
     case "HIDDEN":
     case "VISIBLE":
@@ -130,6 +134,8 @@ function Step({
 /** Timeline rows, plus the ending when the browser never reported one. */
 export function timelineRows(visit: VisitSessionDetail): (DayListRow & { ending?: true })[] {
   const firstPage = visit.timeline.findIndex((entry) => entry.kind === "PAGE_VIEW");
+  // System rows may follow the last step of the visitor by a moment.
+  const lastStep = visit.timeline.filter((entry) => entry.source === "SITE").at(-1);
   const rows: (DayListRow & { ending?: true })[] = visit.timeline.map((entry, i) => ({
     key: `${i}-${entry.occurredAt}`,
     at: entry.occurredAt,
@@ -142,11 +148,13 @@ export function timelineRows(visit: VisitSessionDetail): (DayListRow & { ending?
     content: entry.activity ? (
       <ActivitySentence item={entry.activity} />
     ) : (
-      <Step entry={entry} arrival={i === firstPage ? { host: visit.referrerHost } : null} />
+      <Step
+        entry={entry}
+        arrival={i === firstPage ? { host: visit.referrerHost } : null}
+        cameBack={entry.detail === "CLOSED" && entry !== lastStep}
+      />
     ),
   }));
-  // System rows may follow the last step of the visitor by a moment.
-  const lastStep = visit.timeline.filter((entry) => entry.source === "SITE").at(-1);
   if (visit.presence === "ENDED" && visit.endedAt && lastStep?.kind !== "LEFT") {
     rows.push({
       key: "ending",

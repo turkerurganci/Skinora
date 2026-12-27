@@ -189,6 +189,13 @@ export class VisitSession {
     return record !== null && this.now() - record.touchedAt >= IDLE_MS;
   }
 
+  isAnotherTabVisible(): boolean {
+    const now = this.now();
+    return Object.entries(this.tabs()).some(
+      ([id, entry]) => id !== this.tabId && !entry.hidden && this.isOpen(entry, now),
+    );
+  }
+
   setHidden(hidden: boolean): void {
     this.hidden = hidden;
     this.markTab(this.now());

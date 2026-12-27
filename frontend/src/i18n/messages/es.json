@@ -3375,6 +3375,7 @@
       "arrived": "Llegó directamente al sitio y abrió: {page}",
       "actionWithDetail": "{action} ({detail})",
       "ERROR": "Vio un error: {error}",
+      "leftAndCameBack": "recargó la página, o la cerró y volvió enseguida",
       "leftToSteam": "fue a Steam para acceder",
       "HIDDEN": "pasó a otra pestaña o aplicación",
       "VISIBLE": "volvió al sitio",

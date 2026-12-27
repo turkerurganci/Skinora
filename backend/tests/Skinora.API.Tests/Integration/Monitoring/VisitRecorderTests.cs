@@ -29,12 +29,16 @@ public class VisitRecorderTests : MonitoringTestBase
 
     private Task SendAsync(User? user, params VisitSign[] signs) => SendAsync(user, _browser, Chrome, signs);
 
-    private async Task SendAsync(User? user, Guid browser, string userAgent, params VisitSign[] signs)
+    private Task SendAsync(User? user, Guid browser, string userAgent, params VisitSign[] signs) =>
+        SendFromAsync(Ip, user, browser, userAgent, signs);
+
+    private async Task SendFromAsync(
+        string ip, User? user, Guid browser, string userAgent, params VisitSign[] signs)
     {
         await using var db = CreateContext();
         await new VisitRecorder(db, _store, Clock, _log).RecordAsync(
             new VisitEventBatch(browser, "tr", "google.com", signs),
-            new VisitCaller(user?.Id, Ip, userAgent, "TR", "skinora.test"),
+            new VisitCaller(user?.Id, ip, userAgent, "TR", "skinora.test"),
             default);
     }
 
@@ -106,9 +110,11 @@ public class VisitRecorderTests : MonitoringTestBase
         anonymous.ClientVisitId = _browser;
         anonymous.PageViewCount = 1;
         anonymous.EntryRouteKey = "/support";
+        anonymous.ActiveSeconds = 200;
         var own = NewVisit(Now.AddSeconds(-10), ali);
         own.ClientVisitId = _browser;
         own.PageViewCount = 1;
+        own.ActiveSeconds = 90;
         await AddAsync(anonymous, own);
         await AddAsync(Step(anonymous, 0, VisitEventKind.PAGE_VIEW, "/support"), Step(own, 0, VisitEventKind.PAGE_VIEW));
 
@@ -117,6 +123,8 @@ public class VisitRecorderTests : MonitoringTestBase
         var visit = Assert.Single(await VisitsAsync());
         Assert.Equal((own.Id, 3, 3, "/support", Now.AddSeconds(-20)),
             (visit.Id, visit.PageViewCount, visit.Events.Count, visit.EntryRouteKey, visit.StartedAt));
+        // The same minutes in two tabs: the longer one (plus the ten seconds since), not the sum.
+        Assert.Equal(210, visit.ActiveSeconds);
     }
 
     [Fact]
@@ -314,6 +322,17 @@ public class VisitRecorderTests : MonitoringTestBase
     }
 
     [Fact]
+    public async Task OneIPv6Line_IsOneSource()
+    {
+        await SendFromAsync("2001:db8:1:2::1", null, _browser, Chrome, Sign());
+        await SendFromAsync("2001:db8:1:2:ffff::9", null, _browser, Chrome, Sign());
+        Assert.Equal(1, _store.SourceCount);
+
+        await SendFromAsync("2001:db8:1:3::1", null, _browser, Chrome, Sign());
+        Assert.Equal(2, _store.SourceCount);
+    }
+
+    [Fact]
     public async Task OneVisit_KeepsAtMostAThousandSteps_ButItsClockRuns()
     {
         var visit = NewVisit(Now.AddSeconds(-10));
@@ -400,6 +419,7 @@ public class VisitRecorderTests : MonitoringTestBase
         private readonly Dictionary<string, long> _bySource = [];
         private long _startOfSource;
 
+        public int SourceCount => _bySource.Count;
         public long CommonEvents { get; private set; }
         public void UseUpAllSourcesTo(long count) => _startOfSource = count;
         public bool IsDown { get; set; }

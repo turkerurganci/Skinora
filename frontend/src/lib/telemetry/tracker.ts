@@ -255,7 +255,10 @@ export function trackPage(pathname: string, locale: string): void {
   const visit = currentVisit(s, true);
   enqueue(s, visit.id, "PAGE_VIEW");
   // Opened in a background tab: a page view alone would count as being watched.
-  if (document.visibilityState === "hidden") enqueue(s, visit.id, "HIDDEN");
+  // While another tab is on the screen the visit as a whole still is.
+  if (document.visibilityState === "hidden" && !s.session.isAnotherTabVisible()) {
+    enqueue(s, visit.id, "HIDDEN");
+  }
 }
 
 function onTrackedElement(event: Event): void {

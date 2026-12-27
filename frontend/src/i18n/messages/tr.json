@@ -3375,6 +3375,7 @@
       "arrived": "Siteye doğrudan geldi, açtığı sayfa: {page}",
       "actionWithDetail": "{action} ({detail})",
       "ERROR": "Hata gördü: {error}",
+      "leftAndCameBack": "sayfayı yeniledi ya da kapatıp hemen geri döndü",
       "leftToSteam": "Giriş yapmak için Steam'e gitti",
       "HIDDEN": "başka sekmeye ya da uygulamaya geçti",
       "VISIBLE": "siteye geri döndü",

@@ -158,6 +158,7 @@ public class MonitoringActivityServiceTests : MonitoringTestBase
                 cursor: next is null ? null : ActivityCursor.TryDecode(next), pageSize: pageSize));
             Assert.InRange(page.Items.Count, 1, pageSize);
             seen.AddRange(page.Items.Select(i => i.Id));
+            Assert.True(seen.Count <= expected.Count, "The cursor returns rows it has already returned.");
             next = page.NextCursor;
         }
         while (next is not null);

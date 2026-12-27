@@ -3375,6 +3375,7 @@
       "arrived": "直接来到网站，打开：{page}",
       "actionWithDetail": "{action}（{detail}）",
       "ERROR": "遇到错误：{error}",
+      "leftAndCameBack": "刷新了页面，或关闭后马上返回",
       "leftToSteam": "前往 Steam 登录",
       "HIDDEN": "切换到其他标签页或应用",
       "VISIBLE": "回到网站",

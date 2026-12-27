@@ -573,6 +573,19 @@ describe("visits", () => {
     expect(text.match(/closed the site/g)).toHaveLength(1);
   });
 
+  it("a reload is not told as closing the site", async () => {
+    const visit = visitDetail(NOW);
+    visit.timeline.splice(1, 0, {
+      ...visit.timeline.at(-1)!,
+      occurredAt: visit.timeline[0].occurredAt,
+    });
+    answers[`/visits/sessions/${VISIT_ID}`] = visit;
+    open(`tab=visits&visit=${VISIT_ID}`);
+    const timeline = await screen.findByRole("region", { name: "What happened in this visit?" });
+    expect(timeline).toHaveTextContent("reloaded the page, or closed it and came right back");
+    expect(timeline.textContent!.match(/closed the site/g)).toHaveLength(1);
+  });
+
   it("a visit that ended without a notice gets its ending from the server", async () => {
     const visit = visitDetail(NOW, { endReason: "LOST" });
     visit.timeline = visit.timeline.slice(0, -1);

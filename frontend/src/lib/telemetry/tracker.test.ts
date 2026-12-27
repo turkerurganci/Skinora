@@ -302,6 +302,16 @@ describe("signs of life", () => {
     expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW", "HIDDEN", "VISIBLE"]);
   });
 
+  it("a link opened in the background while another tab is read does not hide the visit", () => {
+    const reading = otherTab();
+    reading.ensure(null);
+    visibility = "hidden";
+    stop = startTracker();
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(events().map((e) => e.kind)).toEqual(["PAGE_VIEW"]);
+  });
+
   it("an error in a tab nobody uses neither starts nor prolongs a visit", () => {
     openPage();
     setVisibility("hidden");

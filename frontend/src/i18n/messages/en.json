@@ -3375,6 +3375,7 @@
       "arrived": "Came directly to the site, opening: {page}",
       "actionWithDetail": "{action} ({detail})",
       "ERROR": "Saw an error: {error}",
+      "leftAndCameBack": "reloaded the page, or closed it and came right back",
       "leftToSteam": "went to Steam to sign in",
       "HIDDEN": "switched to another tab or app",
       "VISIBLE": "came back to the site",
