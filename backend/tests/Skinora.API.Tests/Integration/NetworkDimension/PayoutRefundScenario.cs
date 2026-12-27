@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using Skinora.API.Outbox;
 using Skinora.API.Services;
 using Skinora.API.Services.OutboundApprovals;
@@ -12,13 +13,18 @@ using Skinora.Disputes.Domain.Entities;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Application.Wallets;
 using Skinora.Platform.Domain.Entities;
+using Skinora.Shared.Domain;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Tests.Integration;
+using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
+using Skinora.Transactions.Application.PostCancel;
+using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Domain.Entities;
@@ -87,6 +93,12 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         tx.DeliveryVerifiedAt = now.AddDays(-8);
         tx.PayoutEligibleAt = now.AddHours(-1);
         tx.SettlementVerifiedAt = now.AddHours(-1);
+        if (TransactionStatusSets.Cancelled.Contains(status))
+        {
+            tx.CancelledBy = CancelledByType.ADMIN;
+            tx.CancelReason = "T172t test";
+            tx.CancelledAt = now;
+        }
         ctx.Set<Transaction>().Add(tx);
         await ctx.SaveChangesAsync();
 
@@ -168,6 +180,15 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     protected AdminDisputeService Rulings(AppDbContext ctx) =>
         new(ctx, new OutboxService(ctx), new AuditLogger(ctx, Clock), Clock);
 
+    protected AdminTransactionService Holds(AppDbContext ctx)
+    {
+        var scheduling = Mock.Of<ITimeoutSchedulingService>();
+        return new AdminTransactionService(
+            ctx, new OutboxService(ctx), new AuditLogger(ctx, Clock), scheduling,
+            new TimeoutFreezeService(ctx, Mock.Of<IBackgroundJobScheduler>(), scheduling, Clock),
+            Mock.Of<IPostCancelMonitorStarter>(), Clock);
+    }
+
     protected OutboundApprovalService Approvals(AppDbContext ctx) =>
         new(ctx, Contracts, new BlockchainNetworkSettingsProvider(ctx), Clock, NullLogger<OutboundApprovalService>.Instance);
 
@@ -213,6 +234,52 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             Buyer.Id, tx.Id, new OpenDisputeRequest(DisputeType.WRONG_ITEM), CancellationToken.None);
         Assert.Equal(OpenDisputeStatus.Opened, outcome.Status);
         return await ctx.Set<Dispute>().Where(d => d.TransactionId == tx.Id).Select(d => d.Id).SingleAsync();
+    }
+
+    protected async Task<ApplyEmergencyHoldOutcome> HoldAsync(Transaction tx)
+    {
+        await using var ctx = CreateContext();
+        return await Holds(ctx).ApplyEmergencyHoldAsync(
+            Admin.Id, tx.Id, new ApplyEmergencyHoldRequest("İnceleme için donduruldu."), null, CancellationToken.None);
+    }
+
+    protected async Task ReleaseHoldAsync(Transaction tx)
+    {
+        await using var ctx = CreateContext();
+        var outcome = await Holds(ctx).ReleaseEmergencyHoldAsync(
+            Admin.Id, tx.Id, new ReleaseEmergencyHoldRequest(EmergencyHoldReleaseAction.RESUME, "Devam."),
+            null, CancellationToken.None);
+        Assert.Equal(ReleaseEmergencyHoldStatus.Released, outcome.Status);
+    }
+
+    /// <summary>An ESCALATED dispute row; <paramref name="blocks"/> false leaves the flag off so only the ruling can stop the payout.</summary>
+    protected async Task<Guid> SeedEscalatedDisputeAsync(Transaction tx, bool blocks = true)
+    {
+        await using var ctx = CreateContext();
+        var dispute = new Dispute
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = tx.Id,
+            OpenedByUserId = Buyer.Id,
+            Type = DisputeType.WRONG_ITEM,
+            Status = DisputeStatus.ESCALATED,
+            CreatedAt = Start.UtcDateTime,
+            UpdatedAt = Start.UtcDateTime,
+        };
+        ctx.Set<Dispute>().Add(dispute);
+        await ctx.SaveChangesAsync();
+        if (blocks)
+        {
+            await ctx.Set<Transaction>().Where(t => t.Id == tx.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(t => t.HasActiveDispute, true));
+        }
+        return dispute.Id;
+    }
+
+    protected async Task<int> CountAuditAsync(AuditAction action)
+    {
+        await using var ctx = CreateContext();
+        return await ctx.Set<AuditLog>().CountAsync(a => a.Action == action);
     }
 
     protected async Task<AdminResolveDisputeOutcome> RuleAsync(Guid disputeId, DisputeResolutionOutcome outcome)

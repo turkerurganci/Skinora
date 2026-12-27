@@ -11,6 +11,7 @@ using Skinora.Shared.Interfaces;
 using Skinora.Shared.Models;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.History;
+using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 using Skinora.Users.Domain.Entities;
@@ -301,6 +302,20 @@ public sealed class AdminDisputeService : IAdminDisputeService
                     $"overrideReason must be at most {MaxOverrideReasonLength} characters.");
         }
 
+        // ---------- Stage 5c: the money leaves once (T172t, ⚠ PARA) ----------
+        // Checked again under the transaction's lock at the commit (Stage 9);
+        // here it keeps the admin from getting a half-explained conflict.
+        if (request.Outcome == DisputeResolutionOutcome.BUYER_FAVOR)
+        {
+            var payout = await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken);
+            if (payout.PayoutMayHaveLeft) return PayoutMayHaveLeftFailure();
+            if (payout.HasUnsentPayout && await OutboundDispatchPause.IsPausedAsync(_db, cancellationToken))
+                return Fail(AdminResolveDisputeStatus.PayoutBlocksRefund,
+                    DisputeErrorCodes.OutboundDispatchPaused,
+                    "Outgoing transfers are paused and this transaction has a queued payout; after a restore "
+                    + "it may be on chain already. Resume sending first (DEPLOY_RUNBOOK §N.8).");
+        }
+
         var now = _clock.GetUtcNow().UtcDateTime;
         var previousTxStatus = transaction.Status;
         var buyerRefunded = false;
@@ -427,7 +442,39 @@ public sealed class AdminDisputeService : IAdminDisputeService
             cancellationToken);
 
         // ---------- Stage 9: atomic commit ----------
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            if (request.Outcome == DisputeResolutionOutcome.BUYER_FAVOR)
+            {
+                // T172t — saving the transaction takes its row lock, the same one
+                // the dispatcher's claim takes; from here no payout can start.
+                // The unsent payout is closed in this same database transaction.
+                await using var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+                await PayoutRefundExclusivity.CloseUnsentPayoutAsync(
+                    _db, transaction.Id, adminUserId, now, cancellationToken);
+                if ((await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken)).PayoutMayHaveLeft)
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    _db.ChangeTracker.Clear();
+                    return PayoutMayHaveLeftFailure();
+                }
+                await dbTx.CommitAsync(cancellationToken);
+            }
+            else
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172t — a payout being sent, a hold or another ruling moved the
+            // row first (RowVersion). Nothing of this ruling was written.
+            _db.ChangeTracker.Clear();
+            return Fail(AdminResolveDisputeStatus.ConcurrentModification,
+                DisputeErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the dispute was being resolved; reload and decide again.");
+        }
 
         return new AdminResolveDisputeOutcome(
             Status: AdminResolveDisputeStatus.Resolved,
@@ -442,6 +489,12 @@ public sealed class AdminDisputeService : IAdminDisputeService
     }
 
     // ---------- helpers ----------
+
+    private static AdminResolveDisputeOutcome PayoutMayHaveLeftFailure() =>
+        Fail(AdminResolveDisputeStatus.PayoutBlocksRefund,
+            DisputeErrorCodes.PayoutMayHaveLeft,
+            "The seller's payout was sent or may have been sent; the buyer cannot be refunded as well. "
+            + "Check the payout on chain first.");
 
     /// <summary>
     /// T131 — the single definition of the override gate (02 §10.4, 03 §6.4),

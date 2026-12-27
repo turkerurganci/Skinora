@@ -223,7 +223,20 @@ public sealed class DisputeService : IDisputeService
                 cancellationToken);
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172t — the transaction moved while the auto-check ran, e.g. its
+            // payout was being sent (PayoutRefundExclusivity). Nothing of the
+            // dispute was written; the buyer opens it again on the fresh row.
+            _db.ChangeTracker.Clear();
+            return OpenFailure(OpenDisputeStatus.ConcurrentModification,
+                DisputeErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the dispute was being opened; try again.");
+        }
 
         // Stage 9 — assemble response per 07 §7.8.
         var body = new OpenDisputeResponse(

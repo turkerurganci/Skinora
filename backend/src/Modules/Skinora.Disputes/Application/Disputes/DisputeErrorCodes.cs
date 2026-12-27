@@ -28,4 +28,16 @@ public static class DisputeErrorCodes
     // T131 — ruling for the buyer on a delivery the platform already proved
     // (03 §6.4, 02 §10.4). The exception needs its own reason on the record.
     public const string OverrideReasonRequired = "OVERRIDE_REASON_REQUIRED";
+
+    // T172t (⚠ PARA) — ruling for the buyer while the seller's payout left or
+    // may have left (07 §9.30): the money cannot go to both.
+    public const string PayoutMayHaveLeft = "PAYOUT_MAY_HAVE_LEFT";
+
+    // T172t — an unsent payout exists but outbound.dispatch_paused is on (after
+    // a restore the row may be on chain already): not decidable until resumed.
+    public const string OutboundDispatchPaused = "OUTBOUND_DISPATCH_PAUSED";
+
+    // T172t — another writer (a payout being sent, a hold) moved the
+    // transaction in the same moment; nothing was written, try again.
+    public const string TransactionChangedConcurrently = "TRANSACTION_CHANGED_CONCURRENTLY";
 }

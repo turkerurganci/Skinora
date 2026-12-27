@@ -108,6 +108,26 @@ public sealed class PaymentRefundToBuyerConsumer
             return;
         }
 
+        // T172t (⚠ PARA) — never next to a payout that left or may have left.
+        // The buyer-favour ruling already refuses that case; this is the second
+        // layer for every other source of the event. The dispatcher checks once
+        // more, under the transaction's lock, before the refund is sent.
+        var exclusivity = await PayoutRefundExclusivity.ReadAsync(_db, transaction.Id, cancellationToken);
+        if (exclusivity.PayoutMayHaveLeft)
+        {
+            await _refundBlockedAlert.RaiseAsync(
+                transaction.Id,
+                new RefundDecision(
+                    RefundOutcome.Block, NetRefund: 0m, Threshold: 0m, GasFee: 0m,
+                    TotalPaid: transaction.TotalAmount, RefundBlockedReason.PayoutMayHaveLeft),
+                cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogError(
+                "BuyerRefund NOT queued — transaction {TransactionId}: the seller payout left or may have left; admins alerted.",
+                transaction.Id);
+            return;
+        }
+
         // Runtime pre-send estimate of the actual refund transfer (deposit →
         // buyer); the static refund setting only as fallback
         // (Prova-GasFeeChargedIsFixedGuess — owner decision 2026-09-02). The

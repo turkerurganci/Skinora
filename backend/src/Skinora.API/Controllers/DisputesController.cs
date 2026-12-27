@@ -55,6 +55,7 @@ public sealed class DisputesController : ControllerBase
 
             OpenDisputeStatus.InvalidStateTransition
                 or OpenDisputeStatus.DuplicateDispute
+                or OpenDisputeStatus.ConcurrentModification
                 => Conflict(OpenErrorEnvelope(outcome)),
 
             OpenDisputeStatus.ValidationFailed => BadRequest(OpenErrorEnvelope(outcome)),

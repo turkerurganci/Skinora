@@ -106,6 +106,8 @@ public sealed class AdminDisputesController : ControllerBase
             AdminResolveDisputeStatus.NotEscalated
                 or AdminResolveDisputeStatus.TransactionOnHold
                 or AdminResolveDisputeStatus.InvalidStateTransition
+                or AdminResolveDisputeStatus.PayoutBlocksRefund
+                or AdminResolveDisputeStatus.ConcurrentModification
                 => Conflict(ResolveEnvelope(outcome)),
 
             AdminResolveDisputeStatus.ValidationFailed => BadRequest(ResolveEnvelope(outcome)),

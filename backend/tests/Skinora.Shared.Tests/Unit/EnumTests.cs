@@ -461,8 +461,10 @@ public class EnumTests
     // ── AuditAction (33) ────────────────────────────────────────────
 
     [Fact]
-    public void AuditAction_ShouldHave35Values()
+    public void AuditAction_ShouldHave36Values()
     {
+        // 36 after T172t added SELLER_PAYOUT_CLOSED_FOR_REFUND (an unsent payout
+        // closed because its transaction went the refund way, 06 §2.19).
         // 35 after T169a added DEPOSIT_REFUND_LIMIT_RELEASED (an admin lets a
         // refund held by the deposit refund daily limit go, 07 §9.35 AD42).
         // 34 after T169 added OUTBOUND_TRANSFER_APPROVED (admin approval of a
@@ -491,10 +493,11 @@ public class EnumTests
         // row there — and never the reverse: do NOT delete enum values to
         // "align", every one of them has a writer.
         var values = Enum.GetValues<AuditAction>();
-        Assert.Equal(35, values.Length);
+        Assert.Equal(36, values.Length);
     }
 
     [Theory]
+    [InlineData(nameof(AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND))]
     [InlineData(nameof(AuditAction.WALLET_DEPOSIT))]
     [InlineData(nameof(AuditAction.WALLET_WITHDRAW))]
     [InlineData(nameof(AuditAction.WALLET_ESCROW_LOCK))]

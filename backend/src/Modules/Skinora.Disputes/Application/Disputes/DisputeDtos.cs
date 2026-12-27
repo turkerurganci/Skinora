@@ -42,6 +42,7 @@ public enum OpenDisputeStatus
     InvalidStateTransition,
     DuplicateDispute,
     ValidationFailed,
+    ConcurrentModification,
 }
 
 // ---------- POST /transactions/:id/disputes/:disputeId/submit-txhash (07 §7.9) ----------

@@ -2365,6 +2365,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<Guid?>("DepositRefundLimitReleasedByAdminId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("DispatchStartedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<long?>("EnergyUsageTotal")
                         .HasColumnType("bigint");
 

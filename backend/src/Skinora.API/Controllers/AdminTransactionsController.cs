@@ -171,6 +171,7 @@ public sealed class AdminTransactionsController : ControllerBase
 
             ApplyEmergencyHoldStatus.AlreadyOnHold
                 or ApplyEmergencyHoldStatus.InvalidStateTransition
+                or ApplyEmergencyHoldStatus.ConcurrentModification
                 => Conflict(HoldEnvelope(outcome)),
 
             _ => StatusCode(StatusCodes.Status500InternalServerError),
@@ -241,6 +242,9 @@ public sealed class AdminTransactionsController : ControllerBase
         return outcome.Status switch
         {
             HoldUserTransactionsStatus.Applied => Ok(outcome.Body),
+
+            HoldUserTransactionsStatus.ConcurrentModification => Conflict(ApiResponse<object>.Fail(
+                outcome.ErrorCode!, outcome.ErrorMessage!, traceId: HttpContext.TraceIdentifier)),
 
             HoldUserTransactionsStatus.ValidationFailed => BadRequest(ApiResponse<object>.Fail(
                 outcome.ErrorCode ?? AdminTransactionErrorCodes.ValidationError,

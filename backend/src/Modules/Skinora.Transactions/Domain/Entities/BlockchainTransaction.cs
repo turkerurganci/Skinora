@@ -135,6 +135,17 @@ public class BlockchainTransaction
     public string? ErrorMessage { get; set; }
 
     /// <summary>
+    /// T172t (⚠ PARA) — SELLER_PAYOUT and BUYER_REFUND: when the dispatcher
+    /// first handed this row to the signing service. Committed BEFORE the
+    /// request is sent, so a crash or a lost answer leaves it behind: from then
+    /// on the transfer may be on chain even while <see cref="TxHash"/> is NULL.
+    /// Cleared only when the service states that nothing was signed. NULL =
+    /// never handed over (or the type does not use it). Read by
+    /// <c>PayoutRefundExclusivity</c>: a payout with it set rules out a refund.
+    /// </summary>
+    public DateTime? DispatchStartedAt { get; set; }
+
+    /// <summary>
     /// T169 — when an admin approved this outbound row for sending (AD41,
     /// 07 §9.35). While <c>outbound.auto_send_enabled</c> is false the
     /// dispatcher sends a SELLER_PAYOUT or *_REFUND row only once this is set;

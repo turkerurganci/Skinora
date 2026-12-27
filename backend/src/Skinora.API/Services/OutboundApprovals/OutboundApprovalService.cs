@@ -97,6 +97,7 @@ public sealed record LimitReleaseResult(DepositRefundLimitReleaseDto? Value, Lim
 /// <param name="Token">The stablecoin the transaction expected (06 §3.8 <c>Token</c>).</param>
 /// <param name="ChainToken">The stablecoin the row moves on chain (a wrong-token refund: the one that arrived); null when unresolvable.</param>
 /// <param name="GasFee">The network fee already deducted from the amount (refunds) or charged to the seller (payout); null when none.</param>
+/// <param name="BlockReason">T172t — why the row would not be sent even when approved (<see cref="PayoutRefundExclusivity"/>); null when nothing blocks it.</param>
 public sealed record OutboundApprovalRowDto(
     Guid BlockchainTransactionId,
     Guid TransactionId,
@@ -108,7 +109,8 @@ public sealed record OutboundApprovalRowDto(
     decimal? GasFee,
     string ToAddress,
     int RetryCount,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    OutboundBlockReason? BlockReason = null);
 
 /// <summary>AD41 response: who approved what, when.</summary>
 public sealed record OutboundApprovalDto(
@@ -126,10 +128,26 @@ public enum ApprovalError
     RowNotApprovable,
     RowNotOpen,
     AlreadyApproved,
+
+    /// <summary>T172t — the transaction's state forbids the transfer (<see cref="ApprovalResult.BlockReason"/>).</summary>
+    TransactionBlocked,
 }
 
-public sealed record ApprovalResult(OutboundApprovalDto? Value, ApprovalError? Error, string? Message)
+public sealed record ApprovalResult(
+    OutboundApprovalDto? Value, ApprovalError? Error, string? Message, OutboundBlockReason? BlockReason = null)
 {
+    public static ApprovalResult Blocked(OutboundBlockReason reason) =>
+        new(null, ApprovalError.TransactionBlocked, reason switch
+        {
+            OutboundBlockReason.TRANSACTION_ON_HOLD =>
+                "The transaction is under emergency hold; release the hold first.",
+            OutboundBlockReason.ACTIVE_DISPUTE =>
+                "The transaction has an active dispute; resolve the dispute first.",
+            OutboundBlockReason.REFUND_STARTED =>
+                "The transaction went the refund way; this payout will never be sent.",
+            _ => "The seller's payout was sent or may have been sent; this refund cannot be sent as well.",
+        }, reason);
+
     public static ApprovalResult Ok(OutboundApprovalDto value) => new(value, null, null);
     public static ApprovalResult Fail(ApprovalError error, string message) => new(null, error, message);
 }
@@ -208,6 +226,10 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
             })
             .ToListAsync(cancellationToken);
 
+        // T172t — the rows an approval would not send, and why.
+        var states = await PayoutRefundExclusivity.ReadManyAsync(
+            _db, rows.Select(r => r.TransactionId).Distinct().ToList(), cancellationToken);
+
         // T169a — the deposit refund daily limit: every network's numbers and
         // the refunds it holds (AD42 releases one).
         var now = _clock.GetUtcNow().UtcDateTime;
@@ -247,7 +269,8 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
             rows.Select(r => new OutboundApprovalRowDto(
                     r.Id, r.TransactionId, r.Network, r.Type, r.Token,
                     OutboundTransferExpectation.ChainToken(r.Network, r.Type, r.Token, r.ActualTokenAddress, _contracts),
-                    r.Amount, r.GasFee, r.ToAddress, r.RetryCount, r.CreatedAt))
+                    r.Amount, r.GasFee, r.ToAddress, r.RetryCount, r.CreatedAt,
+                    states[r.TransactionId].BlockFor(r.Type)))
                 .ToList(),
             limits,
             held.Select(r => new DepositRefundHeldRowDto(
@@ -344,6 +367,13 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
         if (row.Status != BlockchainTransactionStatus.PENDING || row.TxHash is not null)
             return ApprovalResult.Fail(ApprovalError.RowNotOpen,
                 $"The row is {row.Status}{(row.TxHash is null ? string.Empty : " with a hash")} — only a PENDING row without a hash can be approved.");
+
+        // T172t — says it now instead of recording an approval that sends
+        // nothing. The dispatcher asks again before the send, so an approval
+        // given earlier does not get past a later hold or dispute either.
+        var state = await PayoutRefundExclusivity.ReadAsync(_db, row.TransactionId, cancellationToken);
+        if (state.BlockFor(row.Type) is { } block)
+            return ApprovalResult.Blocked(block);
 
         var now = _clock.GetUtcNow().UtcDateTime;
         row.ApprovedAt = now;
