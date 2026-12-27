@@ -1,3 +1,4 @@
+import { userIdOf } from "@/lib/auth/accessToken";
 import { ACCESS_TOKEN_STORAGE_KEY } from "@/lib/stores/auth-store";
 import { routing } from "@/i18n/routing";
 import { isActionKey, type ActionKey } from "./actionKeys";
@@ -97,18 +98,6 @@ export function externalReferrerHost(referrer: string, ownHost: string): string 
 function readToken(): string | null {
   try {
     return window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** Account id inside the access token; used only to notice a user change. */
-export function userIdOf(token: string | null): string | null {
-  if (!token) return null;
-  try {
-    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const sub = (JSON.parse(atob(payload)) as { sub?: unknown }).sub;
-    return typeof sub === "string" ? sub : null;
   } catch {
     return null;
   }
@@ -275,7 +264,12 @@ function syncOnScreen(s: TrackerState): void {
 function leaveForAdmin(s: TrackerState): void {
   if (routeOf(s) === null || s.session.isIdle() || s.session.isAnotherTabVisible()) return;
   const visit = s.session.current();
-  if (visit) enqueue(s, visit.id, "LEFT", { detail: "ADMIN" });
+  if (!visit) return;
+  // Another account signed in here and went straight to the panel: the open
+  // visit is not theirs to end.
+  const userId = userIdOf(readToken());
+  if (visit.userId !== null && userId !== null && visit.userId !== userId) return;
+  enqueue(s, visit.id, "LEFT", { detail: "ADMIN" });
 }
 
 /** One call per route change; the locale prefix is not part of the page. */
@@ -284,7 +278,10 @@ export function trackPage(pathname: string, locale: string): void {
   if (!s) return;
   s.locale = locale;
   const path = stripLocale(pathname, routing.locales);
-  if (isAdminPath(path)) leaveForAdmin(s);
+  if (isAdminPath(path)) {
+    leaveForAdmin(s);
+    s.session.rejoin();
+  }
   s.path = path;
   syncOnScreen(s);
   if (path === s.countedPath) return;

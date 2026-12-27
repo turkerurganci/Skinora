@@ -72,6 +72,11 @@ public static class VisitLifecycle
     /// </summary>
     public static void ApplySign(Visit visit, VisitEventKind? kind, DateTime at, string? detail)
     {
+        // A forgotten background tab gives up half an hour later. A visit that
+        // has already ended keeps the reason and the time it ended with.
+        if (kind is VisitEventKind.LEFT && visit.EndedAt is not null && EndReasonOf(detail) is VisitEndReason.IDLE)
+            return;
+
         // Batches of two tabs can arrive out of order. An older sign is still a
         // step of the visit, but it says nothing about the present.
         var isLate = at < visit.LastSeenAt;

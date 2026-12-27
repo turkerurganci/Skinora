@@ -8,7 +8,6 @@ import {
   trackAction,
   trackError,
   trackPage,
-  userIdOf,
 } from "./tracker";
 import { TAB_ID_KEY, TABS_KEY, VISIT_KEY, VisitSession, safeStore } from "./visitSession";
 
@@ -561,6 +560,50 @@ describe("going on to the admin panel", () => {
     expect(second.isAnotherTabVisible()).toBe(true);
   });
 
+  it("reloading the panel does not split the visit", () => {
+    openPage();
+    trackPage(ADMIN, "tr");
+    pass(MINUTE);
+    closePage();
+    pass(2 * SECOND);
+    openPage(ADMIN);
+    pass(10 * MINUTE);
+    trackPage("/tr/dashboard", "tr");
+    pass(6 * SECOND);
+    expect(visitIds()).toHaveLength(1);
+  });
+
+  it("a panel page restored by the back button does not count as showing the site", () => {
+    openPage();
+    const second = otherTab();
+    second.ensure(null);
+    second.setHidden(true);
+    trackPage(ADMIN, "tr");
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(second.isAnotherTabVisible()).toBe(false);
+  });
+
+  it("does not end a visit that was already given up as idle", () => {
+    openPage();
+    pass(31 * MINUTE);
+    const before = kinds("LEFT").length;
+    trackPage(ADMIN, "tr");
+    pass(6 * SECOND);
+    expect(kinds("LEFT")).toHaveLength(before);
+    expect(kinds("LEFT").map((e) => e.detail)).not.toContain("ADMIN");
+  });
+
+  it("another account going straight to the panel does not end the first one's visit", () => {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token("user-1"));
+    openPage();
+    pass(6 * SECOND);
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token("user-2"));
+    trackPage(ADMIN, "tr");
+    pass(6 * SECOND);
+    expect(kinds("LEFT")).toHaveLength(0);
+  });
+
   it("opening the panel directly records nothing", () => {
     openPage(ADMIN);
     pass(MINUTE);
@@ -647,11 +690,5 @@ describe("it never gets in the way", () => {
     openPage();
     pass(6 * SECOND);
     expect(visitIds()).toHaveLength(1);
-  });
-
-  it("reads the account id from the token, and nothing from a broken one", () => {
-    expect(userIdOf(token("abc"))).toBe("abc");
-    expect(userIdOf("garbage")).toBeNull();
-    expect(userIdOf(null)).toBeNull();
   });
 });

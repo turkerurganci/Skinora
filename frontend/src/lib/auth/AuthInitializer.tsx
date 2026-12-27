@@ -7,6 +7,7 @@ import { updateLanguage, type SupportedLanguage } from "@/lib/api/settings";
 import { getMe } from "@/lib/api/auth";
 import { isAdminRole } from "@/lib/auth/roles";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { startTokenRenewal } from "./tokenRenewal";
 
 /**
  * Hydrates session state on app mount (T105a). The access token survives a
@@ -31,6 +32,9 @@ export function AuthInitializer() {
     if (stored) setAccessToken(stored);
     else markAuthReady();
   }, [accessToken, setAccessToken, markAuthReady]);
+
+  // T172s — a tab left open makes no request when the visitor returns to it.
+  useEffect(() => startTokenRenewal(), []);
 
   const { data } = useQuery({
     queryKey: ["auth", "me"],

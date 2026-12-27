@@ -528,7 +528,7 @@ Girişi reddeden kapı — giriş hattının (07 §4.3) her ret sonucu için bir
 | `LOGGED_OUT` | Çıkış yapıldı |
 | `IDLE` | Sekme açık bırakıldı: 30 dakikadan uzun arka planda kaldı ya da hiç dokunulmadı. Ön plandaki dokunulmama yalnız tarayıcıdan öğrenilir; sunucunun kendi kuralı arka plan içindir |
 | `LOST` | Site ön plandayken yaşam işareti 2 dakikadan uzun kesildi (internet, pil, tarayıcının sekmeyi öldürmesi). Yalnız sunucu verir; tarayıcıdan gelirse `CLOSED` sayılır |
-| `ADMIN` | Ziyaretçi ölçülen bir sayfadan yönetim paneline geçti ve ekranda başka Skinora sekmesi yok. Paneldeki gezinti kaydedilmez; siteye 30 dakika içinde dönerse ziyaret sürer |
+| `ADMIN` | Ziyaretçi ölçülen bir sayfadan yönetim paneline geçti ve ekranda başka Skinora sekmesi yok. Paneldeki gezinti kaydedilmez; siteye 30 dakika içinde dönerse ziyaret sürer. Panelin adresi elle yazılırsa tarayıcı nereye gidildiğini bilmez, neden `CLOSED` olur. Bitmiş ziyarete sonradan gelen `IDLE` nedeni ve saati değiştirmez |
 
 ---
 

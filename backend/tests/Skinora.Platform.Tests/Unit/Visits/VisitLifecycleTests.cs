@@ -79,6 +79,17 @@ public class VisitLifecycleTests
     }
 
     [Fact]
+    public void IdleNoticeOfAForgottenTab_DoesNotRewriteTheEnd()
+    {
+        var visit = NewVisit();
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(3), "ADMIN");
+        VisitLifecycle.ApplySign(visit, VisitEventKind.LEFT, At(32), "IDLE");
+
+        Assert.Equal(new VisitState(VisitPresence.ENDED, At(3), VisitEndReason.ADMIN), StateAt(visit, At(32)));
+        Assert.Equal(At(3), visit.LastSeenAt);
+    }
+
+    [Fact]
     public void NothingContinues_AfterSignOut_OrAfterMoreThanThirtySilentMinutes()
     {
         var signedOut = NewVisit();
