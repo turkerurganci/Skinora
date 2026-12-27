@@ -1960,6 +1960,8 @@ Bugün sidecar 429'u içeride 3 kez dener, sonra 503 `STEAM_UNAVAILABLE` döner.
 
 **Uç (iki zincir servisinde de):** `POST /api/monitor/progress`
 
+> **Yapım sırası:** ilk açılış yalnız Ethereum ile olduğu için önce Ethereum servisinin ucu yapılır (11 §F10 T198). TRON servisinin ucu, TRON pazar yerinde açılmadan önce yapılır (T220).
+
 ```json
 { "network": "ETHEREUM", "addresses": ["0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"] }
 ```
@@ -2010,6 +2012,8 @@ En çok 100 adres. Cevap servisin belleğinden gelir, sağlayıcıya istek **at�
 ### 11.5 İmza Servisinin Tavanı ve Kalanı Bildirmesi (⚠ PARA)
 
 **Uç (iki zincir servisinde de):** `GET /api/transfer/outflow-capacity`
+
+> **Yapım sırası:** §11.4'teki gibi; TRON servisinin ucu, TRON pazar yerinde açılmadan önce yapılır (11 §F10 T220).
 
 ```json
 {

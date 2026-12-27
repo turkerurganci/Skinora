@@ -129,7 +129,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.59 (⚠ PARA), hedef tasarım; kod yok:** §12.2 `PayoutRefundExclusivity` dokunulan yerlere taşındı, 0 blok zamanı NULL yazılır; §12.5 `PayoutQueuedAt` ayrı işlemde; §12.7 eşik altı ödemenin günlük tartması, süre dolmadan kaydedilen ödeme, sıra kuralı, ücret tahmininin kilitten önce alınması, tutma sırasında yanlış token iadesi; §12.10 "itirazsız" ve "kesin gitmemiş / belirsiz" tanımları, yer hesabı, bugün olmayan yeniden gönderme aracı, yeni bekleme nedeni; §12.12 belirsiz gönderim alarmı; §12.13 üç yeni ön koşul, iki yeni sahip sorusu, ikinci Steam okuma hesabı kararı.)
+2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.59 (⚠ PARA), hedef tasarım; kod yok:** §12.2 `PayoutRefundExclusivity` dokunulan yerlere taşındı, 0 blok zamanı NULL yazılır; §12.5 `PayoutQueuedAt` ayrı işlemde; §12.7 eşik altı ödemenin günlük tartması, süre dolmadan kaydedilen ödeme, sıra kuralı, ücret tahmininin kilitten önce alınması, tutma sırasında yanlış token iadesi; §12.10 "itirazsız" ve "kesin gitmemiş / belirsiz" tanımları, yer hesabı, bugün olmayan yeniden gönderme aracı, yeni bekleme nedeni; §12.12 belirsiz gönderim alarmı; §12.13 üç yeni ön koşul, iki yeni sahip sorusu, ikinci Steam okuma hesabı kararı. §12.7 P2P'nin eşik altı ödemesi: sonuç yazılır, günlük tartma yok (öneriyle kaydedildi — ⚠).)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri — v3.58 (⚠ PARA), hedef tasarım; kod yok:** §12.7 her ödeme satırının kalıcı sonucu, tek adım, bekleten satır, on iki hâlin para ve ilan sonucu; §12.10 gönderilebilir tanımı, takılan ödemenin yerini bırakması, bekleyen P2P çıkışının tanımı, bekleme nedeni; §12.8 ödeme uyarısını veritabanından okuyan iş atar; §12.9 onaya ayrılan yer, kısmi takas denetimi, 5 dakikalık okuma, taşınan yük; §12.5 silmede kilit altında denetim ve kilit sırası; §12.2 dokunulan sınıflar; §12.13 iki açık nokta: ödeme zamanı kararı (sahibe soru) ve ayrı Steam okuma hesapları (sahip kararı).)
 
@@ -207,7 +207,7 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v6.55 (⚠ PARA), hedef tasarım; kod yok:** §9.4 `BlockchainTransaction.RefundEvaluatedAt` (CHECK, indeks ve geçiş adımıyla), 0 blok zamanı; §9.7 TRON'un ikinci ön koşulu ve teknik değerler; §9.10 ödeme payı ve bekleyen P2P çıkışının tanımı.)
+2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v6.55 (⚠ PARA), hedef tasarım; kod yok:** §9.4 `BlockchainTransaction.RefundEvaluatedAt` (CHECK, indeks ve geçiş adımıyla), 0 blok zamanı; §9.7 TRON'un ikinci ön koşulu ve teknik değerler; §9.10 ödeme payı ve bekleyen P2P çıkışının tanımı. §9.4 `PaymentOutcome`: P2P'de de yazılır, günlük tartma yalnız pazar yerinde, `RefundEvaluatedAt` P2P'de boş (öneriyle kaydedildi — ⚠).)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri — v6.54 (⚠ PARA), hedef tasarım; kod yok:** §9.3 `MarketplaceOrder.CloseDetail`, `CloseNote`, `MarketplaceNetworkState.PayoutWaitReason`; §9.4 `BlockchainTransaction.PaymentOutcome`, `RefundSourcePaymentId`; §9.6 kısıt ve indeksler; §9.7 okuma değerleri ve Redis kayıtları; §9.10 ödeme payının tanımları; §9.12 geçişlerin sırası ve eski ödeme satırlarına sonuç yazılması.)
 
@@ -316,7 +316,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.64, hedef tasarım; kod yok:** §11.2 büyüme yolu tek bir ikinci okuma hesabıdır, hesabı proje sahibi sağlar (sahip kararı); görev ayrımı, girişsiz okumaya dönüş, ölçülmemiş noktalar; §11.10 Ö9 genişletildi; ikinci hesabın 2026-12-27 ölçümü ve okuma aralığı kuralı §11.2'ye yazıldı.)
+2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 3 kapanışı — v3.64, hedef tasarım; kod yok:** §11.2 büyüme yolu tek bir ikinci okuma hesabıdır, hesabı proje sahibi sağlar (sahip kararı); görev ayrımı, girişsiz okumaya dönüş, ölçülmemiş noktalar; §11.10 Ö9 genişletildi; ikinci hesabın 2026-12-27 ölçümü ve okuma aralığı kuralı §11.2'ye yazıldı; TRON servisinin ilerleme ve tavan uçlarının TRON açılmadan önce yapılacağı §11.4 ve §11.5'e not düşüldü.)
 
 2026-12-27 (**pazar yeri teknik tasarımı doğrulama tur 2 düzeltmeleri — v3.63 (⚠ PARA), hedef tasarım; kod yok:** §11.2 büyüme yolu: ayrı Steam okuma hesapları (proje sahibi kararı), ayrı çıkış adresi yalnız yedek; kısmi takas denetimi, onaya ayrılan yer, 5 dakikalık okuma, tek isteğin 10 sn'de kesilmesi, kapasite tablosu; §11.4 200 ile düşürülen bildirimin kabul sayılmaması; §11.5 TRON farkı; §11.7 TRON tavanının formülü; §11.10 Ö9.)
 
@@ -393,7 +393,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-27 (**F10 — Pazar Yeri fazı (v1.19; yeni `plan/11_F10.md` v1.0, `plan/11_F9.md` v1.48):** 57 görev, T176–T232: P2P'de bugün var olan açıklar (T176–T182), zemin (T183–T192), ilan (T193–T198), sipariş (T199–T203), para (T204–T212), yönetim ve açma-kapatma (T213, T214), arayüz (T215–T224), uçtan uca test, ölçüm, prova ve kapı (T225–T228), TRON'a özgü işler (T229–T232; ilk açılışı engellemez). Ortak kriterler O1–O6, bağımlılık çizelgesi, 23 paralel grup, FK10-1 … FK10-8 ve §7.7 izlenebilirlik (iki yönlü). Ana dosyada atıf haritası, §3, §3.1, §5, §6.2, §7 ve altbilgi sürümü güncellendi. T173 ve T175 F10 kapısına (T228) bağlandı (sahip kararı 2026-12-27). Kaynak: 02 §24, 03 §13, 04 S24–S32, 05 §12, 06 §9, 07 §13, 08 §11.)
+2026-12-27 (**F10 — Pazar Yeri fazı (v1.19; yeni `plan/11_F10.md` v1.0, `plan/11_F9.md` v1.48):** 45 görev, T176–T220 (aynı dosyalara dokunan ya da aynı konudaki küçük komşu işler tek görevde): P2P'de bugün var olan açıklar (T176–T180), zemin (T181–T188), ilan (T189–T192), sipariş (T193–T197), para (T198–T205), yönetim ve açma-kapatma (T206, T207), arayüz (T208–T214), uçtan uca test, ölçüm, prova ve kapı (T215–T218), TRON'a özgü işler (T219, T220; ilk açılışı engellemez). Ortak kriterler O1–O6, bağımlılık çizelgesi, 18 paralel grup, FK10-1 … FK10-8 ve §7.7 izlenebilirlik (iki yönlü). Ana dosyada atıf haritası, §3, §3.1, §5, §6.2, §7 ve altbilgi sürümü güncellendi. T173 ve T175 F10 kapısına (T218) bağlandı (sahip kararı 2026-12-27). Kaynak: 02 §24, 03 §13, 04 S24–S32, 05 §12, 06 §9, 07 §13, 08 §11.)
 
 2026-12-27 (**T172r — yeni görev (`plan/11_F9.md` v1.47; ⚠ PARA):** "T172r: Sık mutabakat okuması — takas koruması biterken alıcının teklif listesi 20 sn'de bir okunur; ikinci görüş süresi 60 → 10 dk", T172q'nun arkasına, T173'ten önce. Kaynak backlog `BuyerEarlyExitPollWindow` (sahip kararı 2026-12-27), S19 ölçümü.)
 
