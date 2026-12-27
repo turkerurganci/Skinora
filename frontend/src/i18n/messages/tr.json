@@ -353,6 +353,11 @@
       "overridePlaceholder": "Teslimat kanıtının neden geçersiz sayıldığı",
       "overrideRequired": "En az {min} karakterlik bir gerekçe zorunludur.",
       "error": "İtiraz çözülemedi.",
+      "errors": {
+        "PAYOUT_MAY_HAVE_LEFT": "Satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir; alıcı lehine karar verilemez. Cüzdanlar ekranında ödeme satırının durumuna bakın.",
+        "OUTBOUND_DISPATCH_PAUSED": "Giden ödemeler duraklatılmış ve bu işlemin gönderilmemiş bir satıcı ödemesi var. Ödemenin gidip gitmediği kesinleşmeden alıcı lehine karar verilemez.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "İşlem bu sırada değişti, karar kaydedilmedi. Ekranı yenileyip tekrar deneyin."
+      },
       "cancel": "İptal",
       "confirm": "Çöz"
     }
@@ -583,7 +588,8 @@
       "OUTBOUND_ROW_CLOSURE_REJECTED": "Giden satır kapatma reddedildi",
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Giden satır kapatma geri çevrildi",
       "OUTBOUND_TRANSFER_APPROVED": "Giden ödeme onaylandı",
-      "DEPOSIT_REFUND_LIMIT_RELEASED": "Depozit iade tavanı serbest bırakıldı"
+      "DEPOSIT_REFUND_LIMIT_RELEASED": "Depozit iade tavanı serbest bırakıldı",
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı"
     }
   },
   "adminTransactions": {
@@ -1305,6 +1311,7 @@
       "NOT_BUYER": "Bu işlem için yalnızca alıcı itiraz açabilir veya güncelleyebilir.",
       "INVALID_STATE_TRANSITION": "İşlemin mevcut durumunda itiraz açılamaz.",
       "DUPLICATE_DISPUTE": "Bu işlem için aynı türde itiraz zaten açılmış.",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "İşlem bu sırada değişti. Sayfayı yenileyip tekrar deneyin.",
       "NOT_PAYMENT_DISPUTE": "TX hash yalnızca ödeme itirazlarında gönderilebilir.",
       "DISPUTE_CLOSED": "Bu itiraz kapatılmış ve güncellenemez.",
       "ALREADY_ESCALATED": "Bu itiraz zaten admin ekibine iletilmiş.",
@@ -2724,6 +2731,13 @@
       },
       "gasFee": "Ağ ücreti: {amount}",
       "approve": "Onayla",
+      "blocked": "Onaylanamaz: {reason}",
+      "blockReason": {
+        "TRANSACTION_ON_HOLD": "işlem dondurulmuş. Dondurma kalkınca onaylanabilir.",
+        "ACTIVE_DISPUTE": "işlemde açık itiraz var. İtiraz karara bağlanınca onaylanabilir.",
+        "REFUND_STARTED": "işlem iade yoluna girdi. Bu ödeme gönderilmeyecek, kendiliğinden kapanır.",
+        "PAYOUT_MAY_HAVE_LEFT": "satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Bu iade gönderilemez."
+      },
       "confirm": {
         "title": "Ödemeyi onayla",
         "warning": "Onaydan sonra bu tutar zincirde gerçekten gönderilir ve geri alınamaz. Ağı, tutarı ve alıcı adresini kontrol edin.",
@@ -2772,6 +2786,10 @@
       "ROW_NOT_FOUND": "Giden satır bulunamadı.",
       "ROW_NOT_APPROVABLE": "Bu satır bir satıcı ödemesi ya da iade değil; onay beklemez.",
       "ALREADY_APPROVED": "Bu satır zaten onaylanmış.",
+      "TRANSACTION_ON_HOLD": "İşlem dondurulmuş. Bu satır, dondurma kalkmadan onaylanamaz.",
+      "ACTIVE_DISPUTE": "İşlemde açık itiraz var. Bu ödeme, itiraz karara bağlanmadan onaylanamaz.",
+      "REFUND_STARTED": "İşlem iade yoluna girdi. Bu satıcı ödemesi artık gönderilemez.",
+      "PAYOUT_MAY_HAVE_LEFT": "Satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Aynı işlem için iade gönderilemez.",
       "ROW_NOT_HELD": "Bu iade günlük iade tavanına takılı değil; serbest bırakılacak bir şey yok.",
       "ALREADY_RELEASED": "Bu iade zaten serbest bırakılmış.",
       "CLOSURE_NOT_FOUND": "Kapatma bulunamadı.",

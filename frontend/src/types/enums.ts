@@ -267,6 +267,8 @@ export enum AuditAction {
   OUTBOUND_TRANSFER_APPROVED = "OUTBOUND_TRANSFER_APPROVED",
   // T169a — admin let a refund held by the deposit refund daily limit go (AD42)
   DEPOSIT_REFUND_LIMIT_RELEASED = "DEPOSIT_REFUND_LIMIT_RELEASED",
+  // T172t — an unsent seller payout closed because its transaction went the refund way
+  SELLER_PAYOUT_CLOSED_FOR_REFUND = "SELLER_PAYOUT_CLOSED_FOR_REFUND",
 }
 
 // §2.20 — 4 values
