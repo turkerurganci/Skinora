@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.31** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — S07 ve S22: tavanda bekleyenin arkasındaki P2P ödemesi de "sırada" sayılır (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.32** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — S22: tavanda bekleyen sayısı P2P iadelerini de kapsar (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2633,7 +2633,7 @@ Her eylem denetim kaydına (S21) yazılır.
 | S17 | Yeni "Pazar yeri" grubu (aşağıda) |
 | S20 | Pazar yeri bölümü: ilan sayıları, siparişler, satış yasağı sayacı ve olayları, alıcı sınırları ve yasakları, ölçüler |
 | S21 | İlan onay, ret, kaldırma; satıcı incelemesi; ayar değişikliği kayıtları |
-| S22 | Ağ başına, günlük tavanda bekleyen P2P ödemelerinin sayısı ve toplamı yazar: "Günlük gönderim tavanı doldu: {n} ödeme sırada, toplam {tutar} USDT. Yer açılınca kendiliğinden gider." (pazar yeri kapalıyken de; 07 AD38; sayı, tavanda bekleyenin arkasında kalanları da kapsar, 05 §12.10 "Tavanda bekleyen"). Sonucu belirsiz gönderimde düğme yoktur; satır "Gidip gitmediği belirsiz. Buradan çözülemez, işletim yordamı izlenir." yazar (proje sahibi kararı, 2026-12-27; 05 §12.10). Bekleyen pazar yeri ödemeleri toplam olarak yazar ve S32 Kapasite'ye bağlanır. **Yönetici onayı bekleyen** pazar yeri ödemeleri onay panelinde ayrı bir "Pazar yeri ödemeleri" listesinde durur: sipariş no, ağ, tutar, alıcı adresi, ne zamandır beklediği, engel nedeni; "Onayla" onay penceresini açar (07 AD64). Onaylanan ödeme sıraya girer, hemen gitmez; pencere bunu yazar. Onaylanmış ama yer bekleyen ödeme bu listede görünmez, toplamdadır. Hedef adresi yaptırım listesinde olan satır "Alıcı adresi yaptırım listesinde" nedeniyle durur ve onaylanamaz (03 §13.17, §13.18) |
+| S22 | Ağ başına, günlük tavanda bekleyen P2P ödemelerinin sayısı ve toplamı yazar: "Günlük gönderim tavanı doldu: {n} ödeme sırada, toplam {tutar} USDT. Yer açılınca kendiliğinden gider." (pazar yeri kapalıyken de; 07 AD38; sayı, tavanda bekleyenin arkasında kalanları ve sıcak cüzdandan çıkan iadeleri de kapsar, 05 §12.10 "Tavanda bekleyen"). Sonucu belirsiz gönderimde düğme yoktur; satır "Gidip gitmediği belirsiz. Buradan çözülemez, işletim yordamı izlenir." yazar (proje sahibi kararı, 2026-12-27; 05 §12.10). Bekleyen pazar yeri ödemeleri toplam olarak yazar ve S32 Kapasite'ye bağlanır. **Yönetici onayı bekleyen** pazar yeri ödemeleri onay panelinde ayrı bir "Pazar yeri ödemeleri" listesinde durur: sipariş no, ağ, tutar, alıcı adresi, ne zamandır beklediği, engel nedeni; "Onayla" onay penceresini açar (07 AD64). Onaylanan ödeme sıraya girer, hemen gitmez; pencere bunu yazar. Onaylanmış ama yer bekleyen ödeme bu listede görünmez, toplamdadır. Hedef adresi yaptırım listesinde olan satır "Alıcı adresi yaptırım listesinde" nedeniyle durur ve onaylanamaz (03 §13.17, §13.18) |
 | S23 | Pazar yeri ekranları, düğmeleri ve olayları izlemeye eklenir. **Arama metni ve adresteki süzgeçler kaydedilmez** |
 
 **S17 — Pazar yeri grubu:**
