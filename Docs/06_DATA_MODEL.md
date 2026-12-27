@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.51** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9 Pazar Yeri Veri Modeli (hedef, kodda yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.52** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9 Pazar Yeri (hedef): onay bekleyen ödeme yer tutmaz, TRON ön koşulu, sıra damgası. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2349,13 +2349,14 @@ Mobile Authenticator, hesap işareti, askı ve kapalı hesap burada saklanmaz; `
 | `ApprovalReminderSentAt` | datetime | NULL | |
 | `ApprovalStartedAt` | datetime | NULL | Süren onay denemesinin başı |
 | `ApprovalFirstAttemptedAt` | datetime | NULL | Boşsa satıcı hiç denemedi |
+| `ApprovalAttempts` | string(2000) | NULL | Son 20 onay denemesinin anı ve sonucu (JSON). Yalnız yönetici görür: S32 ayrıntı penceresi "onay denemeleri ve nedenleri"ni gösterir (04 §8.13; öneriyle kaydedildi — ⚠) |
 | `TimeoutFrozenAt` | datetime | NULL | Bakım ya da Steam kesintisi (02 §3.3) |
 | `TimeoutFreezeReason` | string(30) | NULL | Yalnız `MAINTENANCE` / `STEAM_OUTAGE` |
 | `TimeoutRemainingSeconds` | int | NULL | |
 | `ConvertedAt` | datetime | NULL | |
 | `ClosedAt` | datetime | NULL | |
 | `ClosedByAdminId` | guid | FK → User, NULL | |
-| `PayoutQueuedAt` | datetime | NULL | Mutabakatı bitmiş ödeme ilk kez yer bulamadı: sıra bildirimi, S30 "Sırada", 3 gün alarmı |
+| `PayoutQueuedAt` | datetime | NULL | Mutabakatı bitmiş ödeme ilk kez yer bulamadı (yönetici onayından sonra yer kalmaması dahil): sıra bildirimi, S30 "Sırada", 3 gün alarmı |
 
 > **İşlem kaydı (S29):** ayrı bir olay tablosu açılmadı. Sipariş öncesi adımlar bu satırın damgalarından, sonrası `TransactionHistory` ve `BlockchainTransaction`'dan okunur.
 
@@ -2495,7 +2496,7 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir, seed 89'dan ba
 |---|---|---|---|---|
 | `marketplace.enabled` | bool | false | — | Açmanın ön koşulları 05 §12.13 |
 | `marketplace.ethereum.enabled` | bool | true | — | |
-| `marketplace.tron.enabled` | bool | false | — | `marketplace.tron.order_cap > 0` |
+| `marketplace.tron.enabled` | bool | false | — | `marketplace.tron.order_cap > 0`. Elle doğrulanan ön koşul: backlog `TronRefundAfterSweepFromDeposit` kapandı (05 §12.13) |
 | `marketplace.approval_timeout_minutes` | int | 30 | dakika | 5–1.440 |
 | `marketplace.payment_timeout_minutes` | int | 60 | dakika | 15–1.440 |
 | `marketplace.delivery_timeout_minutes` | int | 720 | dakika | 60–10.080 |
@@ -2534,8 +2535,8 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir, seed 89'dan ba
 | `marketplace.payout_queue_reopen_ratio` | decimal | 0.90 | kapanma sınırının oranı | 0 < x < 1 |
 | `marketplace.payout_wait_alarm_hours` | int | 72 | saat | 1–720 |
 | `marketplace.tron.order_cap` | int | 0 | sipariş | ≥ 0; 0 = TRON'da sipariş yok. Değeri TRON açılmadan belirlenir |
-| `marketplace.steam_inventory_reads_per_minute` | int | 4 | istek / dakika | 1–10 (öneriyle kaydedildi — ⚠; ölçüm 08'de) |
-| `marketplace.background_inventory_reads_per_hour` | int | 12 | satıcı / saat | 0–120; 0 = kapalı (öneriyle kaydedildi — ⚠; ölçüm 08'de) |
+| `marketplace.steam_inventory_reads_per_minute` | int | 4 | istek / dakika | 1–10 (öneriyle kaydedildi — ⚠; ölçüm 08 §11.2) |
+| `marketplace.background_inventory_reads_per_hour` | int | 12 | satıcı / saat | 0–120; 0 = kapalı (öneriyle kaydedildi — ⚠; ölçüm 08 §11.2) |
 | `retention.marketplace_days` | int | 365 | gün | ≥ 30 (öneriyle kaydedildi — ⚠) |
 
 - **Ortak kalan ayarlar:** `commission_rate`, `min_transaction_amount`, `max_transaction_amount`, `blockchain.tron.min_transaction_amount_usdt`, `wallet.payout_address_cooldown_hours`, `wallet.refund_address_cooldown_hours`, `payout_settlement_days`, `new_account_period_days`, `timeout_warning_ratio`, `dormant_account_*`, `outbound.*`, iade günlük tavanları. Pazar yeri bunların kopyasını açmaz.
@@ -2595,7 +2596,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED` ile yazılır.
 | Pazar yeri iptal limiti | Son 24 saatte `CANCELLED_BUYER` ya da ödeme alınmadan (`PaymentReceivedAt` boş) `CANCELLED_TIMEOUT` olan pazar yeri işlemleri, alıcı olarak |
 | Yüksek hacim (pazar yeri kararı) | P2P işlemleri bugünkü tanımla + `PaymentReceivedAt` penceredeki pazar yeri işlemleri |
 | Uyuyan hesap | P2P kararı `P2PCompletedTransactionCount`; pazar yeri kararı `CompletedTransactionCount` |
-| **Ödeme payı** | `OutflowShareCountedAt` son 24 saatte olan satırların `Amount` toplamı + `PayoutReleasedAt` dolu, henüz sayılmamış ve şu an gönderilebilir işlemler (05 §12.10) |
+| **Ödeme payı** | `OutflowShareCountedAt` son 24 saatte olan satırların `Amount` toplamı + `PayoutReleasedAt` dolu, henüz sayılmamış ve şu an gönderilebilir işlemler. Yönetici onayı bekleyen ödeme sayılmaz; onaylanınca yeniden tartılır (05 §12.10) |
 | İade payı | `DepositRefundCountedAt` son 24 saatte olan, `DepositRefundLimitReleasedAt` boş pazar yeri satırları |
 | Ödenmiş ama gitmemiş toplam | `PAYMENT_RECEIVED` + `ITEM_DELIVERED` pazar yeri işlemlerinin satıcıya gidecek tutarı |
 

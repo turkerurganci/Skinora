@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.59** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — T172r: §2.6 mutabakat okuma bütçesi — sık okuma platform kuyruğunun en çok yarısı (6 istek/dk). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.61** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — Yeni §11: pazar yerinin Steam kuyruğu, blok ilerlemesi, çıkış tavanı ve kota sözleşmeleri (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -16,6 +16,7 @@
 8. [Bağımlılık Risk Matrisi](#8-bağımlılık-risk-matrisi)
 9. [Ortam Konfigürasyonu](#9-ortam-konfigürasyonu)
 10. [Geolocation ve VPN Sinyali (Geo-block)](#10-geolocation-ve-vpn-sinyali-geo-block--02-211-03-11a1)
+11. [Pazar Yeri Entegrasyonları (hedef)](#11-pazar-yeri-entegrasyonları-hedef)
 
 ---
 
@@ -429,6 +430,8 @@ Steam servisinin Steam'e giden **her** isteği açık `Accept-Language: en-US` t
 `steamcommunity` paketi üretimde istek atmaz: envanter F2'den beri `HttpInventoryFetcher` ile okunur, `SteamCommunityInventoryFetcher` yalnız sözleşme testinde kurulur. `CommunityHealth` istek atmaz (var olan çağrıların sonucunu sayar). Başka davranış değişmedi: `Referer`, `Cookie`, yeniden deneme, sayfalama, hata eşlemesi ve `l=` parametresi T172q'dan önceki gibidir.
 
 ### 2.6 API Limitleri ve Rate Limiting
+
+> **Hedef (pazar yeri; kodda yok):** kuyruğun öncelik sınıfları ve üst sınırı §11.2, Steam engelinin ayırt edilmesi §11.3.
 
 Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk deneyimi ve pratik gözlemlere dayanır:
 
@@ -997,6 +1000,8 @@ Filtresiz sonuçtan, beklenen token kontratı dışında kalan transferler aşa�
 
 #### 3.7.4 Ödeme izleme ve kabul (K5)
 
+> **Hedef (pazar yeri; kodda yok):** okuma ilerlemesini bildiren uç §11.4, bakiye mutabakatının sıklığı ve kota hesabı §11.6.
+
 | Konu | Karar |
 |---|---|
 | Sorgu | Tek bir `eth_getLogs` çağrısı, token kontratlarının `Transfer(address,address,uint256)` olayını **alıcı adresi aktif depozitlerden biri olan** kayıtlara süzerek tüm aktif depozitleri birlikte okur (adres başına ayrı sorgu yok). **Ölçülen sınırlar (T142):** (1) **Adres listesi tek sorguda en çok 1.000** — geth'in varsayılan `LogQueryLimit`'i; mainnet PublicNode 5.000'i hata ile reddetti (Sepolia PublicNode 5.000'i kabul etti), Tenderly Sepolia'da 5.000'lik listeyle **hata vermeden eksik** döndü (aynı 20 gerçek adres için 1.569 yerine 622 log, iki kez tekrarlandı). Liste 1.000'i aşarsa en çok 1.000'lik parçalara bölünür. (2) **Blok aralığı sağlayıcı başına bir ayardır:** Alchemy Free 10 blok, Chainstack Developer 100 blok (belgeleri); anahtarsız uçlarda dRPC ~100, 1RPC 50, PublicNode 8.000 (geçmişte en çok ~8–9 bin blok geriye) ölçüldü. Aralık sınırı aşarsa parçalara bölünür. (3) Sonuç sayısı da sınırlıdır (Tenderly 20.000, Infura 10.000) — sınır hatası alan parça yarıya bölünüp yeniden sorulur. `finalized` her epoch'ta 32 blok ilerlediği için olağan bir yoklama 32 blokluk tek aralık okur **Uygulandı (T151):** `sidecar-ethereum/src/monitor/PaymentScanner.ts` — aralık başına iki sorgu: (1) kontrat filtresiz `Transfer`, `topic2` = izlenen depozitler (beklenen token, izin listesindeki yanlış token ve spam tek sorguda; ERC-721 `Transfer` dört konulu olduğu için atlanır); (2) USDT/USDC kontratlarından `topic1` = depozitler (depozitten çıkan transferler — bildirilmez, yalnız mutabakatta sayılır). **Adressiz sorgu her sağlayıcıda açık değil (T151 canlı probu, 2026-10-18 12:45 UTC, Sepolia, anahtarsız):** PublicNode adressiz `eth_getLogs`'u `-32701 Please specify an address` ile reddetti; dRPC, Tenderly ve 1RPC aynı 10 blokta aynı 87 log'u (21'i USDC, 23 kontrat) döndürdü. Sağlayıcı reddederse (1) aynı alıcı listesiyle yalnız USDT/USDC kontratlarına daraltılır: ödeme ve yanlış token yine görülür, o aralıkta yalnız spam görünmez (`skinora_ethereum_monitor_spam_scan_unavailable_total` + uyarı). Alchemy ve Chainstack anahtarsız denenemedi — anahtarlı prob T158/T169. Bölme kuralları T150 istemcisinden; sahte zincir testleri 1.500 depozit + 10 blokluk aralıkla ve sonuç sınırı yarılamasıyla koşar |
@@ -1496,6 +1501,8 @@ DM channel ID cache'lenir (Redis). Mesaj gönderimi sıralı kuyrukta, header-dr
 
 ## 7. Piyasa Fiyat Verisi
 
+> **Hedef (pazar yeri; kodda yok):** pazar yeri aynı uca ayrı bir istemci kaydıyla gider; P2P kaydı değişmez (§11.9).
+
 ### 7.1 Veri Kaynağı
 
 **Karar:** Steam Market Price API (unofficial) — ücretsiz
@@ -1795,6 +1802,327 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 | MaxMind MMDB downstream taze değil | Yeni ülke kodları eksik → eski liste kullanılır | Aylık MMDB güncellemesi ops cron'unda |
 | torproject.org outage | VPN sinyali stale veya `false` | Soft fail — login bloke olmaz, supportive nature |
 | Cloudflare CF-IPCountry header gelmemesi | MaxMind katmanına düşer veya `null` → fail-open | Operasyonel: edge config check |
+
+---
+
+## 11. Pazar Yeri Entegrasyonları (hedef)
+
+> **Durum: hedef — kodda henüz yok** (2026-12-27). Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+>
+> **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
+
+### 11.1 Özet
+
+| # | Sözleşme | Bugün | Hedef |
+|---|---|---|---|
+| 1 | Envanter kuyruğu | İlk gelen ilk işlenir; öncelik ve iptal yok | Altı sınıf, pazar yerine üst sınır (§11.2) |
+| 2 | Steam engeli (429) | Backend'e "Steam cevap vermiyor" diye gelir, ayırt edilemez | Ayrı kod ve bekleme süresi (§11.3) |
+| 3 | Okuma ilerlemesi | Zincir servislerinin hiçbir ucu bildirmez | `POST /api/monitor/progress` (§11.4) |
+| 4 | Çıkış tavanı ve kalanı | Yalnız imza sırasında ret olarak görülür | `GET /api/transfer/outflow-capacity` (§11.5) |
+| 5 | Ethereum bakiye mutabakatı | Saatte bir, bütün adresler | Sıklık adres sayısına göre seçilir (§11.6) |
+| 6 | Ethereum kota alarmı | Yok | Sayaç + aylık gidiş alarmı (§11.7) |
+| 7 | Günlük defter mutabakatı | Ağ başına en eski 98 adres | Bütün adresler (§11.8) |
+| 8 | Pazar yerinin Steam fiyatı | Tek istemci, P2P'ye bağlı ve kapalı | Ayrı istemci kaydı (§11.9) |
+
+### 11.2 Envanter Kuyruğunun Sınıfları
+
+Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited account) denetimi aynı anonim Community kuyruğunu kullanır (§2.2a, §2.6). Kuyruk bugün dakikada 10 istekle yapılandırılmıştır.
+
+**İstek:** `GET /api/inventory/:steamId` ve takas kısıtı ucu iki isteğe bağlı parametre alır.
+
+| Parametre | Değer | Verilmezse |
+|---|---|---|
+| `queueClass` | Aşağıdaki sınıflardan biri | `P2P` — bugünkü çağrılar değişmeden en üstte kalır |
+| `maxWaitMs` | Kuyrukta en çok bekleme | Sınırsız (bugünkü davranış) |
+
+| Sıra | `queueClass` | Kim kullanır | Kuyrukta en çok bekler | 429'da yeniden dener mi |
+|---|---|---|---|---|
+| 1 | `P2P` | P2P'nin bütün okumaları | Sınırsız | Bugünkü gibi: en çok 3 deneme |
+| 2 | `MARKET_VERIFY` | Pazar yerinin teslim taraması ve mutabakatı | 60 sn | Hayır |
+| 3 | `MARKET_APPROVE` | Satıcı onayı | 15 sn | Hayır |
+| 4 | `MARKET_BUY` | "Satın al" | 15 sn | Hayır |
+| 5 | `MARKET_PUBLISH` | Satışa koyma, yeniden açma, S27 envanteri | 15 sn | Hayır |
+| 6 | `MARKET_BACKGROUND` | Arka plan taraması | 5 sn | Hayır |
+
+(Sıra 02 §24.7'dendir; 60 ve 5 saniye öneriyle kaydedildi — ⚠.)
+
+**Kurallar:**
+
+- Kuyruk her boşaldığında en yüksek sınıfın en eski isteğini alır. Steam'e gitmiş istek kesilmez; P2P'nin pazar yeri yüzünden beklemesi en çok bir isteğin süresi kadardır.
+- Pazar yeri sınıflarının **toplamı** son 60 saniyede `marketplace.steam_inventory_reads_per_minute` (4) isteği geçemez. Değer backend'den her istekte taşınır (`marketLimitPerMinute`); servis ikinci bir ayar tutmaz.
+- **İstek sayılır, okuma değil.** 1.000 eşyadan büyük envanter sayfa sayfa okunur ve her sayfa Steam'e ayrı istektir. Bugün bütün sayfalar ve yeniden denemeler tek kuyruk yeri sayılıyor; pazar yeri sınıflarında her sayfa sınıra ayrı yazılır.
+- Takas kısıtı denetimi önbellekte yoksa 3 istektir (§2.2a). Temiz sonuç bugünkü gibi 24 saat saklanır.
+- Bekleme sınırı dolan istek kuyruktan çıkar ve Steam'e hiç gitmez. İstemci bağlantıyı kapatırsa da çıkar.
+- `P2P` sınıfının yolu, denemeleri ve önbelleği değişmez (02 §24.1).
+- Ölçüm: `skinora_steam_queue_depth` metriğine `class` etiketi, sınıf ve sonuç başına istek sayacı, bekleme süresi.
+
+**Platform hesabı kuyruğu** (alıcının envanteri ve iz; §2.6) da aynı parametreleri alır. Pazar yerinin mutabakatı P2P'nin sık okuma bütçesine (6 istek/dk) girmez; kuyrukta P2P isteği varken yeni okuma başlatmaz.
+
+**Değerler:**
+
+| Sayı | Değer | Tür |
+|---|---|---|
+| Anonim kuyruk, ev IP'si | 6 sn arayla ~18 istekte (~90 sn) 429; 15 sn arayla engel sürdü | ölçüm, 2026-08-13 |
+| Aynı, ikinci koşu | 8 sn arayla 15 istek geçti, 16.'sı 429; 4 dakika sonra açıldı | ölçüm, 2026-10-02 |
+| Uzun süre dayanılan hız | Bilinmiyor; engel dakikalık hızdan uzun bir pencereye bakıyor | — |
+| Sunucunun (VPS) sınırı | Bilinmiyor. `Accept-Language` başlığı düzeltildikten sonra yalnız birkaç okuma yapıldı (§2.5a) | — |
+| Pazar yeri sınırı 4 / dk | Kuyruğun %40'ı; P2P'ye en az 6 kalır | tahmin (⚠) |
+| Arka plan 12 satıcı / saat | Dakikada 0,2 istek; 100 satıcıda bir tur ~8 saat | hesap; değerin kendisi tahmin (⚠) |
+| Bir siparişin anonim okuması | "Satın al" 1–4 istek (envanter + önbellekte yoksa 3 istekli kısıt denetimi), onay 1–4 istek | hesap |
+| Sınırın yettiği sipariş | Dakikada 4 istekle saatte ~30–120 sipariş, Steam engel koymazsa | hesap |
+
+> **Uyarı:** ölçülen pencere ~15–18 istektir. Dakikada 4 istek bile bu pencereyi yaklaşık 4 dakikada doldurabilir. Bu yüzden sınırın değeri açılıştan önce **sunucunun IP'sinden** ölçülür (§11.10, Ö1). Engel gelirse sipariş durmaz: satın almada sipariş yine açılır, onayda satıcı yeniden dener.
+
+### 11.3 Steam Engelinin Ayırt Edilmesi
+
+Bugün sidecar 429'u içeride 3 kez dener, sonra 503 `STEAM_UNAVAILABLE` döner. Backend, kota engelini gerçek kesintiden ayıramaz. Hedefte cevabın kendisi değişmez, yalnız kod ayrılır:
+
+| Hâl | HTTP | `code` | Ek alan | Kim nasıl davranır |
+|---|---|---|---|---|
+| Okundu | 200 | — | — | — |
+| Gizli / envanter yok | 422 / 404 | Bugünkü | — | Gizli envanter "cevap vermedi" sayılmaz |
+| Steam engel koydu (429) | 503 | `STEAM_RATE_LIMITED` | `retryAfterSeconds` | Pazar yeri okuması hemen "cevap vermiyor" sayılır; arka plan taraması bu süre + 10 dakika durur |
+| Kuyrukta süre doldu | 503 | `STEAM_QUEUE_TIMEOUT` | — | Aynı; engel sayılmaz, arka plan durmaz |
+| Steam hatası, ağ hatası | 503 | `STEAM_UNAVAILABLE` | — | Bugünkü |
+
+- **P2P değişmez:** P2P çağrıları 503'ü bugünkü gibi "okunamadı" sayar; yeni kodlara bakmaz.
+- **Engel penceresi:** Steam `Retry-After` göndermiyor (ölçüm, 2026-08-13). Kuyruk 429 görünce pazar yeri sınıflarına 240 saniye kapanır; üst üste engelde süre ikiye katlanır, en çok 1.800 saniye olur; ilk başarılı okuma sıfırlar (öneriyle kaydedildi — ⚠). 240 saniye, ölçümde engelin 4 dakika sonra kalkmış olmasından gelir.
+- Pencere açıkken gelen pazar yeri isteği Steam'e gitmeden `STEAM_RATE_LIMITED` alır. P2P isteği bugünkü gibi gider; başarılı olursa pencere kapanır.
+- `STEAM_RATE_LIMITED` platform hesabının bugünkü `RATE_LIMITED` kodundan ayrıdır: iki kuyruğun sınırı ayrıdır (§2.6).
+- **Kesinti sayılmaz:** engel tek başına `STEAM_OUTAGE` dondurması başlatmaz; dondurmayı bugünkü sağlık yoklaması başlatır.
+
+### 11.4 Okunup Teslim Edilmiş Son Blok Zamanı (⚠ PARA)
+
+**Neden gerekir:** ödeme süresi dolan sipariş, ancak süre içinde zincire girmiş bir ödemenin kalmadığı kesinleşince iptal edilir (05 §12.7). Zincirin ilerlediğini bilmek yetmez; servisin o bloğa kadar **okuyup backend'e teslim ettiğini** bilmek gerekir. Bugün iki servisin hiçbir ucu bunu bildirmez.
+
+**Uç (iki zincir servisinde de):** `POST /api/monitor/progress`
+
+```json
+{ "network": "ETHEREUM", "addresses": ["0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"] }
+```
+
+```json
+{
+  "network": "ETHEREUM",
+  "readAt": "2026-12-27T18:20:05Z",
+  "addresses": [
+    {
+      "address": "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+      "state": "OK",
+      "deliveredThroughBlock": "21500031",
+      "deliveredThroughTime": "2026-12-27T18:05:11Z"
+    }
+  ]
+}
+```
+
+En çok 100 adres. Cevap servisin belleğinden gelir, sağlayıcıya istek **atılmaz**; bu yüzden kotaya yükü yoktur ve her 30 saniyede sorulabilir. Diğer uçlar gibi `X-Internal-Key` ve ağ denetimi ister.
+
+**Verilen söz:** `deliveredThroughTime` = T ise, bu adrese T anına kadar (T dahil) kesinleşmiş bloklarda gelen **her** transfer backend'e bildirilmiş ve backend tarafından kabul edilmiştir.
+
+| `state` | Anlamı | Backend |
+|---|---|---|
+| `OK` | Söz geçerli | T, `PaymentDeadline`'dan sonraysa iptal koşulu 2 sağlanır |
+| `CATCHING_UP` | Servis geçmişi okuyor (yeniden başlama) | Bekler |
+| `REFUSED_EVENT` | Backend bir bildirimi kalıcı reddetti (4xx) | Bekler; yöneticiye para alarmı |
+| `NOT_WATCHED` | Adres bu serviste kayıtlı değil | Bekler; dakikalık yeniden kurma işi adresi ekler |
+
+`OK` dışındaki hâllerde iki `deliveredThrough…` alanı `null`'dır. Cevap yoksa, 5xx ise ya da adres cevapta yoksa backend **bekler**. Hiçbir hata iptal sonucuna çevrilmez.
+
+**Servislerin değeri nereden ürettiği:**
+
+| | Ethereum | TRON |
+|---|---|---|
+| Bugün var olan | Adres başına kesintisiz okunmuş blok (`contiguousThrough`); imleç, olaylar teslim edilince ilerler | Aşama başına zaman imleci; kesinleşmiş blok 60 saniyede bir okunur (`SolidBlockTracker`) |
+| Blok | `contiguousThrough` | Yoklamadan **önce** okunmuş son kesinleşmiş blok |
+| Zaman | O blok bir `finalized` başıysa başın zamanı; değilse geçilmiş son başın zamanı | O bloğun zamanı |
+| Ne zaman ilerler | O bloğa kadar bütün bildirimler kabul edilince | O yoklama iki aşamayı da son sayfasına kadar okudu, bütün kayıtlar işlendi **ve** o blokta ya da öncesinde kesinleşme bekleyen kayıt yok |
+| Olağan gecikme | Kesinleşme 12,8–18,8 dk (ölçüm, 2026-10-17) + en çok 45 sn yoklama (hesap) | Kesinleşme ~1 dk (hesap: 20 blok × 3 sn) + en çok 60 sn blok okuması (hesap) |
+
+- **Reddedilen bildirim (⚠ PARA):** bugün iki servis de kalıcı ret (4xx) alan bildirimi düşürüp **işlenmiş sayar** ve ilerler. Bu uçta öyle sayılamaz: ödeme backend'e ulaşmamıştır. Servis adresi `REFUSED_EVENT` durumuna alır ve değer ilerlemez. Alarm: `skinora_*_monitor_refused_events` > 0, para seviyesinde. Bildirimin kendisi bugünkü gibi yeniden gönderilmez; yönetici nedeni giderip servisi yeniden başlatınca adres baştan okunur.
+- **TRON'un liste gecikmesi:** TronGrid'in liste ucu, kesinleşmiş bir transferi bir süre göstermeyebilir. Bu gecikme ölçülmedi (§11.10, Ö4). Ölçülene kadar TRON'da değer 60 saniye geriden bildirilir (öneriyle kaydedildi — ⚠). TRON pazar yerinde zaten kapalıdır.
+- **Yeniden başlama:** kayıt bellektedir. Servis açılınca adresler `NOT_WATCHED`, sonra `CATCHING_UP` olur; hiçbir an yanlış `OK` dönmez.
+- **Tek kaynak:** kesinleşme payının uzunluğu (25 ve 5 dakika) ile bu uç ayrı işlerdir. Pay dolmadan iptal yok; pay dolunca da bu uç onaylamadan iptal yok.
+
+### 11.5 İmza Servisinin Tavanı ve Kalanı Bildirmesi (⚠ PARA)
+
+**Uç (iki zincir servisinde de):** `GET /api/transfer/outflow-capacity`
+
+```json
+{
+  "network": "ETHEREUM",
+  "token": "USDT",
+  "windowHours": 24,
+  "dailyCap": "9000.00",
+  "usedOnChain": "2450.00",
+  "inFlight": "120.00",
+  "remaining": "6430.00",
+  "maxSingleTransfer": "3000.00",
+  "readAt": "2026-12-27T18:20:05Z"
+}
+```
+
+(`maxSingleTransfer` örnek değerdir.)
+
+| Konu | Kural |
+|---|---|
+| Hesap | İmza anındaki denetimin (`TransferGuard`) **aynı metodu**; ikinci bir hesap yazılmaz. `remaining` = tavan − zincirde görülen − imzalanmış ama görülmemiş; sıfırın altına inmez |
+| Kapsam | Sıcak cüzdandan çıkan her şey: iki kanalın ödemeleri ve sıcak cüzdandan çıkan iadeler. Soğuk cüzdana aktarım sayılmaz |
+| Bağlayıcı mı | Hayır. Yer ayırmaz; son söz imza anındadır. Backend pay hesabını kendi kilidi altında yapar (05 §12.10) |
+| Okunamazsa | 503 `OUTFLOW_HISTORY_UNAVAILABLE` / `OUTFLOW_HISTORY_INCOMPLETE`; tavan ayarlı değilse 503 `TRANSFER_LIMIT_NOT_CONFIGURED`. Backend yer açmaz, ödeme bekler |
+| Ne zaman sorulur | Yalnız sırada aday varken, dakikada en çok bir. Cevap 60 saniyeden eskiyse kullanılmaz |
+| İmza anında ret | Pazar yeri satırında `DAILY_OUTFLOW_LIMIT_EXCEEDED` "bekle" demektir: satır `PENDING` kalır, deneme hakkı harcanmaz. P2P satırında bugünkü gibi `FAILED` |
+
+**Backend'in yer hesabı:** pazar yeri ödemesi ancak iki koşul birden sağlanırsa serbest kalır:
+
+1. kullanılan pay + ayrılan yer + bu ödeme ≤ tavan × `marketplace.payout_share_ratio` (bugün 6.000 USDT)
+2. bu ödeme ≤ `remaining` − bekleyen P2P ödemeleri − ayrılan yer
+
+**Yönetici onayı bekleyen ödeme** (02 §24.7 ve 03 §13.18'in buraya bıraktığı soru): yer tutmaz, "ayrılan yer"e girmez ve arkasındakileri durdurmaz. Onaylanınca iki koşul yeniden tartılır; yer yoksa bekler ve o andan sonra "ayrılan yer"e girer. Ayrıntı 05 §12.10.
+
+**Yük:** Ethereum'da yalnız son okumadan sonraki bloklar okunur; sürekli aday varken ayda en çok ~1,6 M CU (hesap: günde 225 baş × 4 aralık × 60 CU). TRON'da her çağrı cüzdanın 24 saatlik gönderim listesini sayfa sayfa okur: çağrı başına 1–10 istek, sürekli aday varken günde en az 1.440 istek (hesap).
+
+### 11.6 Ethereum Bakiye Mutabakatının Sıklığı ve Kota
+
+**Kota:** Alchemy Free, ayda 30 M CU (belge, §3.7.1). İki yük vardır: adres sayısından bağımsız sabit yük ve adres başına mutabakat.
+
+**Sabit yük, aylık (hesap — koddaki çağrılar × belgedeki CU):**
+
+| Çağrı | Mainnet |
+|---|---|
+| `finalized` başı, 30 sn'de bir | 1,73 M |
+| Ödeme taraması: günde 225 kez, 10 blokluk 4 aralık, aralık başına **iki** sorgu | 3,24 M |
+| Cüzdan bakiyesi 5 dk'da bir (iki cüzdan), USDT anahtarları 10 dk'da bir | 0,79 M |
+| Gönderim ve ücret okumaları (T142'nin yük modeli) | 0,69 M |
+| **Toplam** | **~6,5 M** |
+
+Deneme yayını (Sepolia) aynı sağlayıcı hesabını kullanıyorsa onun yükü de aynı kotadan çıkar: birlikte ~12,9 M. Tavan ucuyla (§11.5) ~14,5 M.
+
+**Adres başına yük (hesap):** mutabakat turunda 72 CU (ETH 20 + USDT 26 + USDC 26) + günlük defter mutabakatında günde 72 CU.
+
+**Kaç adres izlenir (hesap):** ödenmemiş sipariş adresi 30 gün, ödenmiş sipariş adresi ~7,7 gün izlenir. Yani adres ≈ 30 × günlük ödenmemiş + 7,7 × günlük ödenmiş. İki kanal birlikte sayılır. Ödemesi sırada bekleyen siparişin adresi bekleme kadar daha uzun izlenir.
+
+**İki yük birlikte (hesap; sabit yük 14,5 M, her 5 ödenmiş siparişe 1 ödenmemiş):**
+
+| Mutabakat aralığı | Alarm sınırındaki (%80) adres | Alarm sınırındaki ödenmiş sipariş / gün | Kotayı dolduran (%100) adres | Kotayı dolduran ödenmiş sipariş / gün |
+|---|---|---|---|---|
+| 1 saat (bugün) | 175 | 13 | 286 | 21 |
+| 2 saat | 337 | 25 | 551 | 40 |
+| 4 saat | 626 | 46 | 1.023 | 75 |
+| 6 saat | 877 | 64 | 1.432 | 105 |
+| 12 saat | 1.462 | 107 | 2.388 | 174 |
+| 24 saat | 2.193 | 160 | 3.582 | 261 |
+
+> **02 §24.7'deki sayılarla farkı:** 02, saatlik mutabakatta kotanın günde ~14 ödenmemiş ya da ~54 ödenmiş siparişle dolduğunu yazar. O hesap T142'nin yük modeline dayanır (aralık başına bir sorgu, cüzdan okumaları yok, günlük defter okuması yok). Koddaki çağrılarla sınır daha erken gelir: yalnız ödenmemiş siparişle günde ~10, yalnız ödenmişle günde ~37 (hesap). Sonuç aynıdır: saatlik sıklık ücretsiz planla açılışa yetmez.
+
+**İki yol vardır (02 §24.7 ikisine de izin verir; seçim proje sahibinindir):**
+
+| Yol | Maliyet | Sonucu |
+|---|---|---|
+| Saatlik kalır, kullandıkça öde planı | 300 adreste ayda ~16 $, 1.500 adreste ~50 $, 3.000 adreste ~93 $ (hesap: 1 M CU = 0,525 $, T142 belgesi) | Sapma bugünkü gibi en geç ~1 saatte görülür. P2P için de bir şey değişmez |
+| Ücretsiz plan, mutabakat 6 saatte bir | 0 $; ~1.400 adrese kadar | Kaçan ya da eksik okunan bir ödeme en geç ~6 saatte görülür. P2P işlemlerinde de böyledir (02 §24.1 istisna 7) |
+
+Sıklık `ETHEREUM_RECONCILIATION_INTERVAL_MS` ile değişir; kod değişikliği istemez. Bayatlama alarmı (`ethereum-reconciliation-stale`) aralığın 2,5 katına kendiliğinden uyar: 6 saatte 15 saat olur. Mutabakat yalnız alarm üretir, hiçbir ödemeyi durdurmaz ya da başlatmaz; bu yüzden seyrekleşmesi ödeme kararını değiştirmez, bir hatanın fark edilmesini geciktirir.
+
+**1.000 adresin üstü:** ödeme taraması adresleri en çok 1.000'lik parçalara böler (§3.7.4). 1.001. adreste tarama yükü ikiye katlanır (+3,24 M CU / ay, hesap); yukarıdaki tabloda 1.000'in üstündeki satırlar bu kadar iyimserdir.
+
+### 11.7 Sağlayıcı Kotası Alarmı
+
+| Ağ | Bugün | Hedef |
+|---|---|---|
+| TRON | `tron-quota-projection`: son 1 saatin istek hızı × 24 saat, günlük bütçenin %80'ini 15 dakika aşarsa. `tron-quota-rejections`: ilk 429 | Değişmez; pazar yeri istekleri aynı sayaca girer |
+| Ethereum | Kota sayacı yok; yalnız sağlayıcı hatası ve gecikme alarmları | Aşağıda |
+
+**Ethereum için:**
+
+- Sayaç `skinora_ethereum_rpc_compute_units_total{provider,method}`: gönderilen her çağrı, yöntemin belgedeki CU değeriyle toplanır. Başarısız ve yeniden denenen çağrılar da sayılır.
+- Ayar `ETHEREUM_RPC_MONTHLY_CU_BUDGET` (varsayılan 30.000.000). Aynı sağlayıcı hesabını iki ortam paylaşıyorsa her ortama kendi payı yazılır, çünkü sayaç yalnız kendi ortamını görür.
+- Alarm `ethereum-quota-projection` (para): son **24 saatin** CU toplamı × 30, bütçenin %80'ini 1 saat aşarsa. Pencere 24 saattir; mutabakat 6 saatte bir çalışınca 1 saatlik pencere yanlış alarm verirdi (öneriyle kaydedildi — ⚠).
+- Alarm `ethereum-quota-rejections` (para): birincil sağlayıcının ilk kota reddi (429).
+- **Doğrulama:** sayaç belgedeki değerlerle hesaplar, sağlayıcının faturasını görmez. Yayından sonra 7 günlük toplam, sağlayıcı panelindeki sayıyla karşılaştırılır (§11.10, Ö5).
+
+S32 "Kapasite" sekmesi iki ağın yüzdesini bu sayaçlardan gösterir; okunamayan değer "Okunamadı" yazar. İki alarm da `ADMIN_MARKET_CAPACITY_ALERT` değil, bugünkü Grafana para alarmı yolunu kullanır: aynı olay iki kez bildirilmez.
+
+**Kota dolarsa:** Ethereum'da yedek sağlayıcı devreye girer (§3.7.1); o da dolarsa ağ bugünkü kuralla donar. Pazar yeri ağı `BLOCKCHAIN_DEGRADATION` süresince yeni siparişe kapalıdır.
+
+**TRON kotası (hesap; 100.000 istek / gün ücretsiz plan, §3.4'teki sıklıklar):**
+
+| Yük | İstek |
+|---|---|
+| Ödenmemiş sipariş, ilk gün | 8.160 (1 saat × 3 sn'de bir × 2 + 24 saat × 30 sn'de bir × 2) |
+| Ödenmemiş sipariş, 30 günün toplamı | ~12.700 |
+| Ödenmiş sipariş, toplam | En çok ~3.900 (ödeme aşaması en çok 2.400 + 8 gün × 192) |
+| Kesinleşmiş blok okuması | Günde 1.440 |
+| Tavan ucu (§11.5) | Aday varken günde en az 1.440 |
+
+Günlük yük ≈ 12.700 × ödenmemiş + 3.900 × ödenmiş + ~2.900. Alarm sınırı 80.000 istektir: yalnız ödenmemiş siparişle günde ~6, yalnız ödenmişle günde ~20. P2P'nin yükü de aynı bütçeden çıkar. TRON bu yüzden kapasite büyütülmeden açılmaz.
+
+**`marketplace.tron.order_cap` nasıl belirlenir:** tavanın saydığı yer başına günde en çok ~12.200 istek gider (hesap: 12.700 × 24 ÷ 25 saat). `order_cap` ≤ (günlük bütçe × 0,8 − P2P'nin ölçülen günlük yükü − 2.900) ÷ 12.200. Örnek: bütçe 1.000.000 ve P2P yükü 60.000 ise ~60. Gerçek değer, plan alınınca ölçülen P2P yüküyle hesaplanır.
+
+### 11.8 Günlük Defter Mutabakatının Yükü
+
+98 adres sınırı kalkınca (05 §12.10) backend iki ağda bütün izlenen adreslerin bakiyesini günde bir kez okur. Servis ucu (`POST /api/wallet/balances`) ve 10'luk parça değişmez.
+
+| | Ethereum | TRON |
+|---|---|---|
+| Adres başına | 72 CU | Boş adreste 1, sweep edilmemiş ödemesi olan adreste en çok 3 istek |
+| 1.000 adreste günlük kota | 72.000 CU (aylık 2,2 M; kotanın %7'si) | 1.000–3.000 istek (kotanın %1–3'ü) |
+| 1.000 adreste süre | ~6 dk; tarama ve mutabakat aynı anda çalışırsa en çok ~28 dk | Ölçülmedi (§11.10, Ö6) |
+| Kaynak | hesap (0,36 sn ve en kötü 1,65 sn / adres, §3.7.4) | hesap (koddan istek sayısı) |
+
+- Bir parça okunamazsa bugünkü kural sürer: o ağın turu düşer, sonuç bildirilmez, uyuşmazlık uydurulmaz. Adres çoğaldıkça bir parçanın düşme olasılığı artar; bu yüzden düşen parça tur içinde en çok 2 kez, 30 saniye arayla yeniden okunur (öneriyle kaydedildi — ⚠).
+- Tur uzadıkça zincir ile defter arasında gerçek hareket olabilir. Karşılaştırma bugünkü gibi parçanın okunduğu ana göredir; tur bir saati geçerse uyarı alarmı verilir (öneriyle kaydedildi — ⚠).
+
+### 11.9 Pazar Yerinin Steam Fiyat İstemcisi
+
+Bugün tek bir fiyat istemcisi vardır (`ISteamMarketPriceClient`); `STEAM_MARKET_PROVIDER` varsayılanı `logging`'dir, yani kapalıdır ve P2P'nin fiyat denetimi çalışmaz. Aynı kaydı pazar yeri için açmak P2P'yi de açardı (02 §24.2 buna izin vermez).
+
+| Konu | Karar |
+|---|---|
+| Kayıt | Aynı sınıfın ikinci, **adlı** kaydı: `marketplace`. P2P'nin kaydı ve ayarı değişmez. Gerekçe: istek ve ayrıştırma kodu tek kalır, açma-kapama ayrılır |
+| Açma | `marketplace.steam_price_enabled` (06 §9.7). Kapalıyken istek çıkmaz |
+| Nereye yazılır | `MarketplaceProduct.SteamPrice…`; `ItemPriceCache`'e **yazılmaz ve ondan okunmaz** (05 §12.2) |
+| Uç, ayrıştırma | §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır |
+| Tazelik | 24 saatten eski fiyat yenilenir. 48 saatten eski fiyat denetimde kullanılmaz ve satıcıya "Alınamadı" gösterilir (§7.3'teki süreler) |
+| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat |
+| Hız | Dakikada en çok 10 istek (öneriyle kaydedildi — ⚠). İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider |
+| Engel (429) | Yalnız fiyat okuması durur: 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠) |
+| Alınamazsa | İlan yayınlanır, fiyat gelince denetlenir (02 §24.2) |
+| Yük | 1.000 ürün günde 1.000 istek ≈ dakikada 0,7 (hesap) |
+
+| Sayı | Tür |
+|---|---|
+| Fiyat ucunun sınırı ~20 istek / dk | tahmin (topluluk bilgisi, §7.1) |
+| Fiyat ucu ile envanter okumasının aynı IP sınırını paylaşıp paylaşmadığı | **bilinmiyor.** İkisi de `steamcommunity.com`'a aynı sunucudan gider. Paylaşıyorsa fiyat okuması P2P envanterini de geciktirebilir; bu yüzden Ö2 açılıştan önce ölçülür |
+| 1.800 $ üstü eşyada fiyat yok | tahmin (§7.1); pazar yerinin üst sınırı 2.900 USDT olduğu için bu aralıktaki ilanlar fiyat denetimsiz yayınlanır |
+
+### 11.10 Ölçülecekler
+
+Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütunu o işin konusudur. Dış uca giden ölçümler sahip onayıyla ve sunucudan yapılır.
+
+| # | Ne ölçülecek | Nasıl | Hangi iş | Neyi belirler |
+|---|---|---|---|---|
+| Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6 ve 10 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, `background_inventory_reads_per_hour`, 240 sn |
+| Ö2 | Fiyat ucu ile envanter ucunun sınırı ortak mı | Biri engellenince öteki hemen denenir | Fiyat istemcisi; açılıştan önce | Fiyat hızı (10 / dk) |
+| Ö3 | Fiyat ucunun kendi sınırı | 5, 10 ve 20 istek / dk'da birer saat | Fiyat istemcisi | Aynı |
+| Ö4 | TronGrid listesinin kesinleşmiş bloğun gerisinde kalma süresi | Nile'da 50 transfer: kesinleşme anı ile listede görünme anı | İlerleme ucu; TRON açılmadan önce | TRON'un 60 sn payı |
+| Ö5 | Alchemy'nin gerçek CU sayısı | 7 günlük sayaç, sağlayıcı paneliyle karşılaştırılır | Ethereum kota sayacı | §11.6 tablosu |
+| Ö6 | Defter mutabakatının süresi | Test ağında 200 ve 1.000 adresle tam tur | Mutabakatın bütün adresleri kapsaması | Tur süresi alarmı |
+| Ö7 | Fazla sayıda adreste ilerleme ucunun doğruluğu | Sahte zincir testi: geciken, bölünen ve reddedilen bildirim; ayrıca servis yeniden başlatılarak | İlerleme ucu; açılıştan önce | §11.4'teki söz |
+| Ö8 | TRON kesinleşme payı (5 dk) | Ana ağda 100 bloğun kesinleşme süresi | TRON açılmadan önce | `marketplace.tron.payment_grace_minutes` |
+
+### 11.11 İzlenebilirlik
+
+| Kaynak | Konu | Yer |
+|---|---|---|
+| 02 §24.7 öncelik, arka plan | Kuyruk sınıfları, sınır | §11.2 |
+| 02 §24.4 "Steam cevap vermedi" | Engelin ayrılması | §11.3 |
+| 02 §24.4 "okuyup işlediği son blok", 05 §12.7 | İlerleme sözleşmesi | §11.4 |
+| 02 §24.7 pay ve tavan, onay bekleyen kayıt | Tavan ucu | §11.5 |
+| 02 §24.7 "mutabakat seyrekleştirilir ya da ücretli plan" | Sıklık ve kota | §11.6 |
+| 02 §24.7 "kota izlenir, alarm gider" | Kota alarmı, TRON tavanı | §11.7 |
+| 02 §24.7 defter mutabakatı | Bütün adresler | §11.8 |
+| 02 §24.2 fiyat kaynağı | Ayrı istemci | §11.9 |
 
 ---
 
