@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.28** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri: kişi başına okuma sınırı metni, S29'da iade edilemeyen küçük ödeme, S30'da toplu yeniden açma, S32'de bekleme nedeni ve karar bekleyen ödeme (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.29** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri: S29'da küçük ödemenin yeniden tartıldığını söyleyen metin, S32'de yeni bekleme nedeni (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1877,7 +1877,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Yönetici iptali | "Sipariş ekibimiz tarafından iptal edildi." + not | Aynı metin + not. Onaydan önceyse "İlanın listeye döndü. Sana kusur yazılmadı."; onaydan sonraysa "İlan listeye dönmedi, yeniden yayınlayabilirsin." (öneriyle kaydedildi — ⚠) |
 
 - "İlanın listeye döndü" yalnız ilan gerçekten görünürse yazar; başka bir gizlenme nedeni varsa o neden yazılır (kaynak: 07 MK21 `listing`)
-- **İade edilemeyen küçük ödeme (yalnız alıcı, her evrede):** "Gelen {tutar} USDT iade edilemeyecek kadar küçük, bu yüzden geri gönderilmedi." + işlem hash'i (kaynak: 07 MK21 `paymentNotices`; öneriyle kaydedildi — ⚠)
+- **İade edilemeyen küçük ödeme (yalnız alıcı, her evrede):** yeniden tartılan ödemede (`willRetry`) "Gelen {tutar} USDT bugünkü ağ ücretiyle iade edilemeyecek kadar küçük. Ücret düşerse kendiliğinden iade edilir."; tartılmayanda (ör. kabul edilmiş ödemenin küçük fazlası) "Gelen fazla {tutar} USDT iade edilemeyecek kadar küçük, bu yüzden geri gönderilmedi." İkisinde de işlem hash'i. İade açılınca bu satır kalkar, olağan iade satırı görünür (kaynak: 07 MK21 `paymentNotices`; öneriyle kaydedildi — ⚠)
 - Adım çubuğundaki süreler siparişe sabitlenen sürelerdir (07 MK21), güncel ayar değildir
 - Alıcı yasaklandıysa sıradaki teklif yerine yasak metni (§7.13) gösterilir
 - Onaydan sonra satıcının ödemeden önce iptal ettiği siparişte de sıradaki teklif gösterilir
@@ -2599,7 +2599,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | İncelemeler | İki tablo. **İlan:** eşya, satıcı (→ S20), girilen fiyat, Steam fiyatı, sapma, nedenlerin tamamı (fiyat yüksek / fiyat düşük / uyuyan hesap / daha önce kaldırıldı — önceki gerekçe, tarih ve yöneticiyle), bekleme süresi. **Satıcı (yüksek hacim):** satıcı, 24 saatteki sayı ve tutar (iki kanal ayrı ayrı), eşik, gizlenen ilan ve kapanan sipariş sayısı |
 | İlanlar | Arama (eşya adı, satıcı adı ya da SteamID, ilan no), durum ve ağ süzgeci. Satırda durum, gizlenme nedenlerinin tamamı, fiyat, bitiş, süren sipariş |
 | Siparişler | Arama (sipariş no, taraf, eşya), evre, ağ ve tarih süzgeci. Onaydan sonraki sipariş → S16; önceki, bu ekranda ayrıntı penceresi: taraflar, sabitlenen değerler, işlem kaydı, onay denemeleri ve nedenleri. Zamanı belirsiz ödemesi olan sipariş (03 §13.17) en üstte "Ödeme zamanı kararı bekliyor" rozetiyle durur ve ayrıntısı bu ekranda açılır; ayrıntıda gelen her ödeme ayrı satırdır: tutar, zamanı, sonucu, iade edilen |
-| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Sıra bekliyorsa **nedeni** yazar: "Pazar yeri payı dolu" · "Ortak tavan dolu" · "Bekleyen P2P ödemeleri önce gidecek" · "Yönetici onayı bekleyen P2P ödemeleri yeri tutuyor" (→ S22) · "İmza servisi cevap vermiyor". Gönderimi başarısız olmuş ödeme sayısı ayrıca ve hata rengiyle durur (→ S22; öneriyle kaydedildi — ⚠). Okunamayan değer 0 değil "Okunamadı" yazar |
+| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Sıra bekliyorsa **nedeni** yazar: "Pazar yeri payı dolu" · "Ortak tavan dolu" · "Bekleyen P2P ödemeleri önce gidecek" · "Yönetici onayı bekleyen P2P ödemeleri yeri tutuyor" (→ S22) · "Sonucu belirsiz ya da ilerleyemeyen gönderimler yeri tutuyor" (→ S22) · "İmza servisi cevap vermiyor". Gönderimi başarısız olmuş ödeme sayısı ayrıca ve hata rengiyle durur (→ S22; öneriyle kaydedildi — ⚠). Okunamayan değer 0 değil "Okunamadı" yazar |
 
 **Eylemler:**
 
@@ -2884,4 +2884,4 @@ Yeni zemin ve metin çiftleri uygulamada `contrast-check.mjs`'e eklenir; AA alt�
 
 ---
 
-*Skinora — UI Specifications v4.28*
+*Skinora — UI Specifications v4.29*

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.63** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — §11 düzeltmesi: ayrı Steam okuma hesapları kararı, kısmi yer ayırma, satıcı onayına ayrılan yer, yayın kapasitesi, "kabul edildi" sözünün tanımı, TRON sipariş tavanının formülü (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.64** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-27 — §11 düzeltmesi: ikinci Steam okuma hesabı (sahibin sağladığı hesap), görev ayrımı ve ölçülmemiş noktalar (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -1916,19 +1916,20 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 
 Yeni alıcı satırları siparişin 5 okumasıyla hesaplandı. Satıcı fiyatları 5 dakikadan uzun sürede girerse yayın ikinci bir okuma ister ve işlem sayısı yarıya iner. Kişi başına yayın payı (10 dakikada 3, 07 §13.1) bu payın alt ucuna eşittir: art arda okuma başlatan tek satıcı yoğun anda payı doldurabilir. Aynı dakikada iki yeni alıcı taşınamaz: ikincisi "yoğun" alır. P2P okudukça bu sayılar düşer; P2P dakikada 10 okuyorsa pazar yeri hiç okuyamaz.
 
-**Büyüme yolu: ayrı okuma hesapları (proje sahibi kararı, 2026-12-27).** Pazar yerinin envanter okumaları, platformun kendi açtığı ve yalnız okuyan ek Steam hesaplarına dağıtılır. Ayrı çıkış adresi (ikinci IP) yalnız yedek seçenektir.
+**Büyüme yolu: ikinci okuma hesabı (proje sahibi kararı, 2026-12-27).** Pazar yerinin envanter okumaları için ikinci bir Steam okuma hesabı kullanılır. Hesabı proje sahibi sağlar; yeni açılmış olması gerekmez. Ayrı çıkış adresi (ikinci IP) yalnız yedek seçenektir.
 
 | Konu | Kural |
 |---|---|
-| Dayanak (ölçüm, §2.6 ve §2.4.1) | Oturumlu hesapta dakikada 20 istek temiz geçti; aynı IP'de oturumlu istek engelliyken oturumsuz istek 200 aldı (2026-12-08). Yeni, Steam Guard'sız bir hesap başka birinin eşyasını okuyabildi |
-| Hangi hesap | Okuma hesapları, mutabakatı okuyan bugünkü platform hesabından **ayrıdır**. O hesabın kuyruğu pazar yerinin envanter okumalarına açılmaz (⚠ PARA) |
+| Dayanak (ölçüm, §2.6 ve §2.4.1) | Oturumlu hesapta dakikada 20 istek temiz geçti; aynı IP'de oturumlu istek engelliyken oturumsuz istek 200 aldı (2026-12-08). Steam Guard'sız bir hesap başka birinin eşyasını okuyabildi |
+| Görev ayrımı | Bugünkü okuma hesabı teslim, mutabakat ve ödeme doğrulamasında kalır. Pazar yerinin envanter okumaları (satın alma, onay, yayın, arka plan) onun kuyruğuna **girmez** (⚠ PARA) |
 | Nasıl okur | Var olan `PlatformAccountQueue` düzeni: hesap başına bir kuyruk, 429'da yalnız o hesap soğur. İstemci yalnız `GET` izin listesiyle çalışır (§2.4.1) |
-| Yapamadığı | Teklif gönderilmez, hesapta eşya ve para tutulmaz |
-| Hesap düşer ya da kapanırsa | Okuma kalan hesaplara, onlar da yoksa bugünkü oturumsuz yola iner. Para etkilenmez |
+| Yapmadığı | Platform bu hesapla teklif göndermez, eşya ve para taşımaz |
+| Hesap engellenir, kapanır ya da oturumu düşerse | Okuma bugünkü girişsiz yola döner. Para tarafı etkilenmez |
 | Kapsam dışı | Alıcının takas kısıtı denetimi profil sayfasını okur. Bu uç hesapla ölçülmedi, bu yüzden bugünkü sınırda kalır |
-| Ölçülmedi | Aynı IP'deki iki hesabın sınırının ayrı olup olmadığı; sunucu IP'sindeki durum (§11.10, Ö9) |
+| Gizlilik | Hesabın adı ve SteamID'si belgelere ve repoya yazılmaz; kimlik bilgisi bugünkü okuma hesabınınki gibi yalnız sır olarak verilir |
+| Ölçülmedi | (1) Aynı IP'deki iki hesabın sınırının ayrı sayılıp sayılmadığı (ölçüm bekliyor) ve sunucu IP'sindeki durum. (2) Hesabın bu yolla kendi envanterini, takas bağlantısı platformda kayıtlı olmayan satıcıyı ve gizli envanteri okuyup okuyamadığı (§11.10, Ö9) |
 
-Yukarıdaki sayılar oturumsuz yolun hesabıdır ve alt sınır olarak kalır: bütün hesaplar düşerse bu yola dönülür. Steam oturumsuz yola da engel koyarsa onlar da tutmaz (aşağıdaki uyarı). Okuma hesapları için ölçümden önce kapasite sayısı yazılmaz. Ölçümden sonra bu bölümün kuyruk tablosu güncellenir.
+Yukarıdaki sayılar girişsiz yolun hesabıdır ve alt sınır olarak kalır: ikinci hesap düşerse bu yola dönülür. Steam girişsiz yola da engel koyarsa onlar da tutmaz (aşağıdaki uyarı). İkinci hesap için ölçümden önce kapasite sayısı yazılmaz. Ölçümden sonra bu bölümün kuyruk tablosu güncellenir.
 
 > **Uyarı:** ölçülen pencere ~15–18 istektir. Dakikada 4 istek bile bu pencereyi yaklaşık 4 dakikada doldurabilir; yukarıdaki sipariş sayıları bu yüzden üst sınırdır, söz değildir. Sınırın değeri açılıştan önce **sunucunun IP'sinden** ölçülür (§11.10, Ö1). Engel gelince: satıcının envanteri okunamazsa sipariş yine açılır; **alıcının takas denetimi okunamazsa sipariş açılmaz**; onayda satıcı yeniden dener.
 
@@ -2177,7 +2178,7 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 | Ö6 | Defter mutabakatının süresi | Test ağında 200 ve 1.000 adresle tam tur | Mutabakatın bütün adresleri kapsaması | Tur süresi alarmı |
 | Ö7 | Fazla sayıda adreste ilerleme ucunun doğruluğu | Sahte zincir testi: geciken, bölünen ve reddedilen bildirim; ayrıca servis yeniden başlatılarak | İlerleme ucu; açılıştan önce | §11.4'teki söz |
 | Ö8 | TRON kesinleşme payı (5 dk) | Ana ağda 100 bloğun kesinleşme süresi | TRON açılmadan önce | `marketplace.tron.payment_grace_minutes` |
-| Ö9 | Okuma hesaplarının sınırı: aynı IP'deki iki hesap ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve oturumsuz yol hemen denenir | Okuma hesapları; açılıştan önce | §11.2 kuyruk tablosu, gereken hesap sayısı |
+| Ö9 | İkinci okuma hesabı: aynı IP'deki iki hesabın sınırı ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu; hesabın kendi envanteri, takas bağlantısı kayıtlı olmayan satıcı ve gizli envanter ne cevap veriyor | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve girişsiz yol hemen denenir; sonra üç özel hâl tek tek okunur | İkinci okuma hesabı; açılıştan önce | §11.2 kuyruk tablosu, hangi okumanın girişsiz yolda kalacağı |
 
 ### 11.11 İzlenebilirlik
 

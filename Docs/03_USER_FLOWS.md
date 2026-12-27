@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.21** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri §13: toplu yeniden açma, iade edilemeyecek kadar küçük ve kesinleşmeyen ödeme, yönetici iptalinde ödeme ödeme iade (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.22** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri §13: küçük ödemenin günlük yeniden tartılması, başarısız ve belirsiz gönderimin yönetici akışı (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -1109,10 +1109,10 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    - **İki taraf da iptal edemez**
 5. **Süre dolmadan zincire girmiş, tutarı yeterli ödeme bu payda kesinleşirse →** sipariş sürer; fazlası varsa iade edilir (02 §4.4)
 6. **Ağ ya da platformun okuması gecikirse →** bekleme, platformun okuyup işlediği kesinleşmiş son blok ödeme süresinin bitişini geçene kadar uzar. Bu sırada başlayan dondurma (02 §3.3) yalnız beklemeyi uzatır, yeniden ödeme hakkı vermez. Alıcı "Ağ yavaş, beklemeye devam ediyoruz" görür
-7. **Uygun ödeme yoksa →** payın sonunda sipariş iptal olur (§13.12 ödememe). Eksik tutar ya da süreden sonra zincire girmiş ödeme siparişi yaşatmaz ve iptali durdurmaz; her ödeme 02 §4.4'e göre ayrı iade edilir. **İade edilemeyecek kadar küçükse** (02 §4.6) geri gönderilmez, alıcı sipariş ekranında bunu görür (öneriyle kaydedildi — ⚠)
+7. **Uygun ödeme yoksa →** payın sonunda sipariş iptal olur (§13.12 ödememe). Eksik tutar ya da süreden sonra zincire girmiş ödeme siparişi yaşatmaz ve iptali durdurmaz; her ödeme 02 §4.4'e göre ayrı iade edilir. **İade edilemeyecek kadar küçükse** (02 §4.6) o an geri gönderilmez, alıcı sipariş ekranında bunu görür. Sistem günde bir güncel ağ ücretiyle yeniden bakar; iade mümkün olunca kendiliğinden gönderir, sipariş geri dönmez (öneriyle kaydedildi — ⚠)
 8. **Ödeme zincirde görüldü ama kesinleşmiyorsa →** paydan sonra en çok 60 dakika daha beklenir; sonra yöneticiye alarm gider ve sipariş iptal olur. Ödeme sonradan kesinleşirse iade edilir (öneriyle kaydedildi — ⚠)
-9. **Tutarı yeterli ödeme kesinleşti ama zincire girdiği an okunamadıysa →** ne kabul ne iade edilir, sipariş bekler; kararı yönetici verir (§13.17)
-10. **Sipariş tutulmuşken ödeme kesinleşirse →** tutma kalkınca ödeme yeniden değerlendirilir ve süresinde sayılır; yönetici siparişi iptal ederse ödeme iade edilir (02 §24.4)
+9. **Tutarı yeterli ödeme kesinleşti ama zincire girdiği an okunamadıysa →** platform ödemeyi süre dolmadan gördüyse süresinde sayılır. Süreden sonra gördüyse ne kabul ne iade edilir, sipariş bekler; kararı yönetici verir (§13.17)
+10. **Sipariş tutulmuşken ödeme kesinleşirse →** tutma kalkınca ödeme yeniden değerlendirilir ve süresinde sayılır; yönetici siparişi iptal ederse ödeme iade edilir (02 §24.4). Yanlış token iadesi tutmayı beklemez, bugünkü gibi gider
 
 **İptal sonrası gelen ödeme:** §5.4 işler, para alıcının iade adresine döner. İlan bu sırada yeniden satılabilir; her siparişin ödeme adresi ayrıdır, ödemeler karışmaz.
 
@@ -1191,7 +1191,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Zamanı belirsiz ödeme (⚠ PARA; öneriyle kaydedildi — ⚠):** yöneticiye alarm gider; karar bekleyen siparişler listenin en üstünde durur. Yönetici sipariş ayrıntısında ödemeyi ve zincir kaydının bağlantısını görür, gerekçe yazarak "Süresinde say" ya da "İade et" der. Karar bir kez verilir ve denetim kaydına yazılır.
 
-**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme 3 günden uzun bekleyince, onay bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aşınca (öneriyle kaydedildi — ⚠) ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠). Yönetici sıranın neden beklediğini görür; ör. yönetici onayı bekleyen P2P ödemeleri tavandaki yeri tutuyor olabilir. Gönderimi başarısız olan ödeme ayrı alarm verir, arkasındakileri tutmaz (öneriyle kaydedildi — ⚠).
+**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme 3 günden uzun bekleyince, onay bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aşınca (öneriyle kaydedildi — ⚠) ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠). Yönetici sıranın neden beklediğini görür; ör. yönetici onayı bekleyen P2P ödemeleri ya da gidip gitmediği belirsiz gönderimler tavandaki yeri tutuyor olabilir. Gitmediği kesin olup başarısız kalan ödeme ayrı alarm verir, arkasındakileri tutmaz; yönetici onu, ikinci bir yöneticinin de onayıyla yeniden gönderime açar (araç bugün yoktur, pazar yeri açılmadan önce yapılır; 05 §12.10). Belirsiz gönderim de alarm verir, çözülene kadar yerini korur (öneriyle kaydedildi — ⚠).
 
 ### 13.18 Teslim, Mutabakat ve Ödemenin Sırada Beklemesi
 
@@ -1230,9 +1230,9 @@ Tam liste 02 §24.1'dedir; burada yalnız kullanıcının gördüğü iki hâl y
 | Alıcı onaydan önce vazgeçer | §13.12 | Listeye döner | Alıcının günlük sınırı |
 | Alıcı onaydan sonra vazgeçer ya da ödemez | §13.12 | Listeye döner | Alıcının puanı ve iptal limiti |
 | Ödeme süresi doldu | §13.14 | Bekler | Sonuca göre |
-| Gelen ödeme iade edilemeyecek kadar küçük | §13.14 | Payın sonunda listeye döner | Ödememe gibi: alıcının puanı ve iptal limiti |
+| Gelen ödeme iade edilemeyecek kadar küçük | §13.14 | Payın sonunda listeye döner; sonradan açılan iade ilanı etkilemez | Ödememe gibi: alıcının puanı ve iptal limiti |
 | Ödeme görüldü ama kesinleşmiyor | §13.14 | Üst sürenin sonunda listeye döner | Ödememe gibi |
-| Ödemenin zincire girdiği an okunamadı | §13.14, §13.17 | Karara kadar bekler | Sonuca göre |
+| Ödemenin zincire girdiği an okunamadı | §13.14, §13.17 | Süre dolmadan görüldüyse sipariş sürer; değilse karara kadar bekler | Sonuca göre |
 | Sipariş tutulmuşken ödeme kesinleşti | §13.14 | Tutma kalkana kadar bekler | Sonuca göre |
 | Satıcı onaydan sonra, ödemeden önce iptal eder | §13.13 | Dönmez | Satıcının puanı ve satış yasağı sayacı |
 | Ödemeden sonra satıcı göndermez | §13.13 | Dönmez | P2P kuralları (02 §3.2, §14.2) |
@@ -1244,4 +1244,4 @@ Tam liste 02 §24.1'dedir; burada yalnız kullanıcının gördüğü iki hâl y
 
 ---
 
-*Skinora — User Flows v3.21*
+*Skinora — User Flows v3.22*
