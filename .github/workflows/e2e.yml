@@ -125,6 +125,12 @@ jobs:
           - suite: T172g settlement-trace
             script: test:trace
             timeoutMinutes: 50
+          # T172s — a browser visit is recorded and read back on the admin's
+          # monitoring page (tracker -> nginx -> backend -> Redis + SQL Server).
+          - suite: T172s monitoring
+            script: test:monitoring
+            extraServices: skinora-frontend skinora-reverse-proxy
+            baseUrl: http://localhost:8080
     timeout-minutes: ${{ matrix.timeoutMinutes || 30 }}
     steps:
       - name: Checkout
@@ -212,6 +218,16 @@ jobs:
             e2e/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+      # T172s — the screens themselves are the evidence of this leg.
+      - name: Upload monitoring screenshots
+        if: success() && matrix.script == 'test:monitoring'
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-screenshots
+          path: e2e/test-results/*.png
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Teardown
         if: always()

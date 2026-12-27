@@ -323,6 +323,16 @@ export function listAuditLogs(
   return call('GET', `/api/v1/admin/audit-logs${qs ? `?${qs}` : ''}`, token);
 }
 
+/** T172s — GET /admin/monitoring/* (07 §9.36). Requires VIEW_MONITORING. */
+export function getMonitoring(
+  token: string,
+  path: string,
+  query: Record<string, string> = {},
+): Promise<ApiResult> {
+  const qs = new URLSearchParams(query).toString();
+  return call('GET', `/api/v1/admin/monitoring/${path}${qs ? `?${qs}` : ''}`, token);
+}
+
 // ---------------------------------------------------------------------------
 // Platform maintenance / downtime control (T114 — 03 §11 downtime flows). The
 // freeze/resume endpoints are gated by MANAGE_SETTINGS, satisfied by a
