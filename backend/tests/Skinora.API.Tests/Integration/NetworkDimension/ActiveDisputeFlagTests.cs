@@ -31,6 +31,45 @@ namespace Skinora.API.Tests.Integration.NetworkDimension;
 /// </remarks>
 public sealed class ActiveDisputeFlagTests : PayoutRefundScenario
 {
+    /// <summary>
+    /// T172t doğrulama turu 2, Bulgu 2 — alıcı karardan sonra aynı itirazı
+    /// yeniden yükseltip satıcının ödemesini her seferinde bekletebiliyordu.
+    /// </summary>
+    [Theory]
+    [InlineData(DisputeResolutionOutcome.SELLER_FAVOR, DisputeStatus.RESOLVED_FOR_SELLER)]
+    [InlineData(DisputeResolutionOutcome.BUYER_FAVOR, DisputeStatus.RESOLVED_FOR_BUYER)]
+    public async Task A_Ruled_Dispute_Cannot_Be_Escalated_Again(DisputeResolutionOutcome ruling, DisputeStatus ruled)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        var payout = await SeedPayoutAsync(tx);
+        var disputeId = await SeedEscalatedDisputeAsync(tx);
+        Assert.Equal(AdminResolveDisputeStatus.Resolved, (await RuleAsync(disputeId, ruling)).Status);
+
+        await using (var ctx = CreateContext())
+        {
+            var outcome = await Disputes(ctx).EscalateAsync(Buyer.Id, tx.Id, disputeId,
+                new EscalateDisputeRequest("Karara katılmıyorum, yeniden bakılsın."), CancellationToken.None);
+            Assert.Equal(EscalateDisputeStatus.DisputeClosed, outcome.Status);
+            Assert.Equal(DisputeErrorCodes.DisputeClosed, outcome.ErrorCode);
+        }
+
+        await using (var ctx = CreateContext())
+        {
+            var dispute = await ctx.Set<Dispute>().AsNoTracking().SingleAsync(d => d.Id == disputeId);
+            Assert.Equal(ruled, dispute.Status);
+            Assert.Null(dispute.UserDescription);
+        }
+        Assert.False((await ReloadAsync(tx)).HasActiveDispute);
+
+        // The queued payout leaves on the next run after a seller ruling; after a buyer ruling it stays closed.
+        await DispatchAsync();
+        if (ruling == DisputeResolutionOutcome.SELLER_FAVOR)
+            Assert.Equal(payout.Id, Assert.Single(Chain.Sent).BlockchainTransactionId);
+        else
+            Assert.Empty(Chain.Sent);
+    }
+
     // =================================================================
     // The reproduction, turned round
     // =================================================================

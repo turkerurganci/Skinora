@@ -228,6 +228,8 @@
 
 ## 07_API_DESIGN.md
 
+2026-12-28 (**T172t doğrulama tur 2 eki (v4.40; ⚠ PARA):** §7.10 409 `DISPUTE_CLOSED` karara bağlanmış itirazı da kapsar: alıcı karardan sonra itirazı yeniden yükseltip satıcı ödemesini bekletemez.)
+
 2026-12-28 (**T172t düzeltme 3 (v4.39; ⚠ PARA):** §9.35 `PAYOUT_MAY_HAVE_LEFT` satırı: TRON'da sonucu belirsiz her ödeme `FAILED` olur ve kapatma aracıyla bağlanamaz.)
 
 2026-12-27 (**T172t düzeltme 1 (v4.38; ⚠ PARA):** §7.9 ve §7.10'a 409 `TRANSACTION_CHANGED_CONCURRENTLY`; §7.8'de aynı kodun ikinci nedeni; §9.35 `PAYOUT_MAY_HAVE_LEFT` satırında kapatma aracının sınırı.)

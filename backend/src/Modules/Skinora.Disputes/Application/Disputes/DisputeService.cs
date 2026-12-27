@@ -387,7 +387,10 @@ public sealed class DisputeService : IDisputeService
             return EscalateFailure(EscalateDisputeStatus.AlreadyEscalated,
                 DisputeErrorCodes.AlreadyEscalated,
                 "Dispute is already escalated (07 §7.10).");
-        if (dispute.Status == DisputeStatus.CLOSED)
+        // T172t (⚠ PARA) — a ruled dispute is over too: re-opening it would hold
+        // the seller's payout back again after every ruling.
+        if (dispute.Status is DisputeStatus.CLOSED
+            or DisputeStatus.RESOLVED_FOR_SELLER or DisputeStatus.RESOLVED_FOR_BUYER)
             return EscalateFailure(EscalateDisputeStatus.DisputeClosed,
                 DisputeErrorCodes.DisputeClosed,
                 "Dispute is closed (07 §7.10).");

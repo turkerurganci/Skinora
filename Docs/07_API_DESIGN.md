@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.39** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: AD29/AD40/AD41 ödeme-iade dışlaması hataları, `blockReason`; itiraz ve dondurmada 409 çakışma. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.40** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: §7.10 karara bağlanmış itiraz yeniden yükseltilemez (409 `DISPUTE_CLOSED`); ödeme-iade dışlaması hataları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1759,7 +1759,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 }
 ```
 
-**Hatalar:** 409 `ALREADY_ESCALATED`, 409 `DISPUTE_CLOSED`, 400 `VALIDATION_ERROR`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem ya da itiraz o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
+**Hatalar:** 409 `ALREADY_ESCALATED`, 409 `DISPUTE_CLOSED` *(kapanmış ya da karara bağlanmış itiraz: `CLOSED`, `RESOLVED_FOR_SELLER`, `RESOLVED_FOR_BUYER` — T172t)*, 400 `VALIDATION_ERROR`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem ya da itiraz o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
 
 ### 7.11 T11 — `POST /transactions/:id/report-payout-issue`
 

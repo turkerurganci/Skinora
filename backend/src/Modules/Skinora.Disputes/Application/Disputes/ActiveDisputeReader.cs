@@ -29,9 +29,12 @@ namespace Skinora.Disputes.Application.Disputes;
 /// connection never waits here for another one from the same pool.
 /// </para>
 /// <para>
-/// Filtered by status in memory: the seek stays on <c>TransactionId</c>, which
-/// never changes, so an unlocked read cannot miss a row whose status is being
-/// moved inside the filtered status index.
+/// Filtered by status in memory, so the query does not depend on the filtered
+/// status index, inside which a row moves while its status changes. That makes a
+/// missed row unlikely, not impossible: SQL Server picks the plan, and an
+/// unlocked scan may in theory skip a row. The barrier is
+/// <c>HasActiveDispute</c>, read under the transaction's lock; this read is the
+/// second layer.
 /// </para>
 /// </remarks>
 public sealed class ActiveDisputeReader(AppDbContext db) : IActiveDisputeReader
