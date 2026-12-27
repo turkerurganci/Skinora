@@ -46,6 +46,11 @@ public class NotificationDeliveryConfiguration : IEntityTypeConfiguration<Notifi
             .IsUnique()
             .HasDatabaseName("UQ_NotificationDeliveries_NotificationId_Channel");
 
+        // T172s — the monitoring screens read by time range (06 §5.2). A
+        // failure is dated by UpdatedAt, the moment the row turned FAILED.
+        builder.HasIndex(d => d.UpdatedAt)
+            .HasDatabaseName("IX_NotificationDeliveries_UpdatedAt");
+
         // --- State-dependent CHECK constraints (06 §3.13a) ---
         // SENT → SentAt NOT NULL
         builder.ToTable(t => t.HasCheckConstraint("CK_NotificationDeliveries_Sent_SentAt",

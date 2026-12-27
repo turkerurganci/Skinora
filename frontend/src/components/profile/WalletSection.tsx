@@ -234,6 +234,8 @@ function WalletNetworkRow({
             <button
               type="button"
               disabled={submitting}
+              data-track="WALLET_CHANGE_START"
+              data-track-detail={network}
               onClick={handleChangeAddress}
               data-testid={`wallet-change-${role}-${network}`}
               aria-label={`${t(currentAddress ? "changeButton" : "addButton")} — ${label}`}

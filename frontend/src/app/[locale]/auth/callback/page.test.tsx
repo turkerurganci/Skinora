@@ -43,6 +43,12 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
   refreshAccessToken,
 }));
 
+const { trackError } = vi.hoisted(() => ({ trackError: vi.fn() }));
+vi.mock("@/lib/telemetry/tracker", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/telemetry/tracker")>()),
+  trackError,
+}));
+
 // T168 — the first-time ToS modal's decline path reuses the settings
 // account-management section; its API calls are mocked here.
 const { deleteAccount, deactivateAccount } = vi.hoisted(() => ({
@@ -254,5 +260,26 @@ describe("SteamCallbackPage — reddedip silince pencere oturumla kapanır (T168
     await waitFor(() => expect(screen.queryByTestId("tos-submit")).toBeNull());
     expect(screen.queryByText(messages.auth.tos.title)).toBeNull();
     expect(screen.queryByTestId("tos-decline-toggle")).toBeNull();
+  });
+});
+
+describe("T172s — the visit log gets known codes only", () => {
+  it.each([
+    ["auth_failed", "AUTH_FAILED"],
+    ["age_blocked", "AGE_BLOCKED"],
+    ["TXYZabcdefghijkmnopqrstuvwxyz12345", "UNKNOWN"],
+    ["constructor", "UNKNOWN"],
+  ])("%s is recorded as %s", async (error, recorded) => {
+    trackError.mockClear();
+    params = new URLSearchParams({ error });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="tr" messages={messages}>
+          <SteamCallbackPage />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(trackError).toHaveBeenCalledWith(recorded));
+    expect(trackError).toHaveBeenCalledTimes(1);
   });
 });

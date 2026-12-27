@@ -21,6 +21,12 @@ public class UserLoginLog : ISoftDeletable
     /// </summary>
     public bool HasVpnSignal { get; set; }
 
+    /// <summary>
+    /// T172s — ISO-3166-1 alpha-2 country of the login, from the same resolver
+    /// the geo-block uses. NULL when unresolved and on rows older than T172s.
+    /// </summary>
+    public string? CountryCode { get; set; }
+
     // --- ISoftDeletable ---
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

@@ -105,8 +105,9 @@ public class NetworkFeePolicyMigrationRehearsalTests : IntegrationTestBase
         // 75 after T149 + 2 T169 rows (TRON minimum price, outbound launch gate)
         // + 2 T169a rows (deposit refund daily limit per network)
         // + 1 T172a row (outbound.dispatch_paused)
-        // + 3 T172g rows (settlement trace: second sighting, read interval, protection overdue).
-        Assert.Equal("83", Assert.Single(await QueryAsync(
+        // + 3 T172g rows (settlement trace: second sighting, read interval, protection overdue)
+        // + 2 T172s rows (visit retention, daily cap of visit steps).
+        Assert.Equal("85", Assert.Single(await QueryAsync(
             "SELECT CAST(COUNT(*) AS nvarchar(10)) AS Value FROM SystemSettings")));
     }
 

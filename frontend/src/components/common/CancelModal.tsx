@@ -86,6 +86,7 @@ function CancelModalForm({
         </button>
         <button
           type="submit"
+          data-track="TX_CANCEL_CONFIRM"
           className="rounded-[var(--radius-control)] bg-danger px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
           disabled={reason.trim().length < minReasonLength}
         >

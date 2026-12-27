@@ -39,6 +39,8 @@ export function ThemePreferenceSection() {
               role="radio"
               aria-checked={selected}
               data-testid={`theme-option-${value}`}
+              data-track="THEME_CHANGE"
+              data-track-detail={value}
               onClick={() => setTheme(value)}
               className={cn(
                 "inline-flex h-9 items-center gap-2 rounded-[8px] px-4 text-sm font-medium transition-colors",

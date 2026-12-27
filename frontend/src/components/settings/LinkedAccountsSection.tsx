@@ -19,6 +19,7 @@ export interface LinkedAccountsSectionProps {
 }
 
 interface AccountRowProps {
+  channel: "TELEGRAM" | "DISCORD";
   label: string;
   username: string | null;
   connected: boolean;
@@ -38,6 +39,7 @@ interface AccountRowProps {
 }
 
 function AccountRow({
+  channel,
   label,
   username,
   connected,
@@ -73,6 +75,8 @@ function AccountRow({
       {connected ? (
         <button
           type="button"
+          data-track="ACCOUNT_UNLINK"
+          data-track-detail={channel}
           onClick={onDisconnect}
           disabled={disconnecting}
           className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-2 text-sm font-medium text-danger-text hover:bg-danger-soft disabled:opacity-50"
@@ -82,6 +86,8 @@ function AccountRow({
       ) : (
         <button
           type="button"
+          data-track="ACCOUNT_LINK"
+          data-track-detail={channel}
           onClick={onConnect}
           disabled={connecting || !available}
           className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
@@ -199,6 +205,7 @@ export function LinkedAccountsSection({ settings }: LinkedAccountsSectionProps) 
 
       <div className="divide-y divide-line">
         <AccountRow
+          channel="TELEGRAM"
           label={t("telegram.label")}
           username={settings.notifications.telegram.username}
           connected={settings.notifications.telegram.connected}
@@ -217,6 +224,7 @@ export function LinkedAccountsSection({ settings }: LinkedAccountsSectionProps) 
         />
         {showDiscord && (
           <AccountRow
+            channel="DISCORD"
             label={t("discord.label")}
             username={settings.notifications.discord.username}
             connected={settings.notifications.discord.connected}

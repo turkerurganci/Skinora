@@ -26,7 +26,7 @@
     {
       "type": "stat",
       "title": "Kimlik doğrulama hataları",
-      "description": "Backend logunda \"authentication\" + \"failed\" geçen satırlar (seçili aralık).",
+      "description": "Steam'in kimliği doğrulamadığı girişler ve yeniden doğrulamalar: backend logunda \"assertion rejected\" geçen satırlar (seçili aralık). Öteki giriş retleri (ülke, yaptırım, hesap yaşı, yasaklı hesap) burada sayılmaz; hepsi admin panelinde İzleme › Girişler sekmesinde.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -70,7 +70,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"skinora-backend\"} |= \"authentication\" |= \"failed\" [$__range]))",
+          "expr": "sum(count_over_time({service=\"skinora-backend\"} |= \"assertion rejected\" [$__range]))",
           "refId": "A"
         }
       ],

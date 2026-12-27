@@ -59,6 +59,7 @@ export function SellerTradeCta({ tradeUrl, item }: SellerTradeCtaProps) {
           href={tradeUrl}
           target="_blank"
           rel="noopener noreferrer"
+          data-track="TRADE_OFFER_OPEN"
           data-testid="seller-trade-cta"
           className={cn(buttonClasses({ variant: "primary" }), "w-full sm:w-auto")}
         >

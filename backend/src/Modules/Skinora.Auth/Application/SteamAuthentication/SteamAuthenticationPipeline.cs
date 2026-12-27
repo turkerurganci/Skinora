@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using System.Globalization;
+using Skinora.Shared.Enums;
 using Skinora.Shared.Sanctions;
 
 namespace Skinora.Auth.Application.SteamAuthentication;
@@ -11,6 +13,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
     private readonly IAccessTokenGenerator _accessTokenGenerator;
     private readonly IRefreshTokenGenerator _refreshTokenGenerator;
     private readonly ILoginAuditService _loginAudit;
+    private readonly ILoginRejectionRecorder _rejections;
     private readonly IGeoBlockCheck _geoBlock;
     private readonly ISanctionsCheck _sanctions;
     private readonly ISanctionsViolationHandler _sanctionsViolation;
@@ -25,6 +28,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         IAccessTokenGenerator accessTokenGenerator,
         IRefreshTokenGenerator refreshTokenGenerator,
         ILoginAuditService loginAudit,
+        ILoginRejectionRecorder rejections,
         IGeoBlockCheck geoBlock,
         ISanctionsCheck sanctions,
         ISanctionsViolationHandler sanctionsViolation,
@@ -38,6 +42,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         _accessTokenGenerator = accessTokenGenerator;
         _refreshTokenGenerator = refreshTokenGenerator;
         _loginAudit = loginAudit;
+        _rejections = rejections;
         _geoBlock = geoBlock;
         _sanctions = sanctions;
         _sanctionsViolation = sanctionsViolation;
@@ -57,6 +62,10 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         if (!validation.IsValid || validation.SteamId64 is null)
         {
             _logger.LogWarning("Steam OpenID assertion rejected: {Reason}", validation.FailureReason);
+            // No Steam id here: the claimed one was not vouched for by Steam.
+            await RecordRejectionAsync(new LoginRejectionEntry(
+                LoginRejectionReason.AUTH_FAILED, null, null,
+                validation.FailureReason ?? "unknown", ipAddress, userAgent));
             return new AuthenticationOutcome.AuthFailed(validation.FailureReason ?? "unknown");
         }
 
@@ -64,7 +73,12 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
 
         var geo = await _geoBlock.EvaluateAsync(ipAddress, cancellationToken);
         if (geo.IsBlocked)
+        {
+            await RecordRejectionAsync(new LoginRejectionEntry(
+                LoginRejectionReason.GEO_BLOCKED, steamId64, null,
+                geo.CountryCode, ipAddress, userAgent));
             return new AuthenticationOutcome.GeoBlocked(geo.CountryCode);
+        }
 
         var sanctions = await _sanctions.EvaluateAsync(steamId64, cancellationToken);
         if (sanctions.IsMatch)
@@ -77,6 +91,10 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
             await _sanctionsViolation.RecordLoginAttemptAsync(
                 steamId64, sanctions.MatchedList ?? "UNKNOWN", cancellationToken);
 
+            await RecordRejectionAsync(new LoginRejectionEntry(
+                LoginRejectionReason.SANCTIONS_MATCH, steamId64, null,
+                sanctions.MatchedList, ipAddress, userAgent));
+
             return new AuthenticationOutcome.SanctionsMatch(sanctions.MatchedList);
         }
 
@@ -84,13 +102,25 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
 
         var age = await _ageGate.EvaluateAsync(profile?.AccountCreatedAt, cancellationToken);
         if (age.IsBlocked)
+        {
+            await RecordRejectionAsync(new LoginRejectionEntry(
+                LoginRejectionReason.AGE_BLOCKED, steamId64, null,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"accountAgeDays={age.AccountAgeDays};requiredDays={age.RequiredDays}"),
+                ipAddress, userAgent));
             return new AuthenticationOutcome.AgeBlocked(age.AccountAgeDays!.Value, age.RequiredDays!.Value);
+        }
 
         var provisioning = await _provisioning.UpsertFromSteamLoginAsync(
             steamId64, profile, preferredLanguage, cancellationToken);
 
         if (provisioning.User.IsDeactivated)
+        {
+            await RecordRejectionAsync(new LoginRejectionEntry(
+                LoginRejectionReason.ACCOUNT_BANNED, steamId64, provisioning.User.Id,
+                null, ipAddress, userAgent));
             return new AuthenticationOutcome.AccountBanned(provisioning.User.Id);
+        }
 
         var access = await _accessTokenGenerator.GenerateAsync(
             provisioning.User, cancellationToken);
@@ -110,5 +140,21 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
 
         return new AuthenticationOutcome.Success(
             provisioning.User, access, refresh, provisioning.IsNewUser);
+    }
+
+    /// <summary>
+    /// T172s — monitoring only. The decision is already made when this runs; a
+    /// recorder that throws must not turn a refusal into a 500.
+    /// </summary>
+    private async Task RecordRejectionAsync(LoginRejectionEntry entry)
+    {
+        try
+        {
+            await _rejections.RecordAsync(entry);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Refused login ({Reason}) could not be recorded.", entry.Reason);
+        }
     }
 }

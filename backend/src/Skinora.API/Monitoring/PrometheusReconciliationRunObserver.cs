@@ -17,7 +17,7 @@ namespace Skinora.API.Monitoring;
 /// mismatches the last completed round found per scope, read by the
 /// <c>reconciliation-mismatch</c> money alarm (critical, Telegram + e-mail).
 /// </summary>
-public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObserver
+public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObserver, IReconciliationRunHistory
 {
     public static readonly Gauge LastRunFailed = Metrics.CreateGauge(
         "skinora_backend_reconciliation_last_run_failed",
@@ -35,6 +35,9 @@ public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObse
         new GaugeConfiguration { LabelNames = ["network", "scope"] });
 
     private readonly TimeProvider _clock;
+    private readonly object _lock = new();
+    private readonly Dictionary<BlockchainNetwork, (DateTime At, bool Succeeded)> _runs = [];
+    private readonly Dictionary<(BlockchainNetwork Network, ReconciliationScope Scope), int> _mismatches = [];
 
     public PrometheusReconciliationRunObserver(TimeProvider clock)
     {
@@ -43,6 +46,8 @@ public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObse
 
     public void Report(BlockchainNetwork network, bool succeeded)
     {
+        lock (_lock) _runs[network] = (_clock.GetUtcNow().UtcDateTime, succeeded);
+
         var label = network.ToString();
         LastRunFailed.WithLabels(label).Set(succeeded ? 0 : 1);
         if (succeeded)
@@ -51,6 +56,21 @@ public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObse
         }
     }
 
-    public void ReportMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches) =>
+    public void ReportMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches)
+    {
+        lock (_lock) _mismatches[(network, scope)] = mismatches;
         Mismatches.WithLabels(network.ToString(), scope.ToString()).Set(mismatches);
+    }
+
+    /// <inheritdoc/>
+    public ReconciliationRunSnapshot? LastRun(BlockchainNetwork network)
+    {
+        lock (_lock)
+        {
+            if (!_runs.TryGetValue(network, out var run)) return null;
+            var counts = _mismatches.Where(m => m.Key.Network == network).Select(m => m.Value).ToList();
+            return new ReconciliationRunSnapshot(
+                run.At, run.Succeeded, counts.Count == 0 ? null : counts.Sum());
+        }
+    }
 }

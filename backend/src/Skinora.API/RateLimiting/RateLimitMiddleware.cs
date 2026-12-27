@@ -81,6 +81,12 @@ public sealed class RateLimitMiddleware
         }
 
         var partitionKey = ResolvePartitionKey(context, attribute.PolicyName);
+        if (attribute.SilentOnReject)
+        {
+            await InvokeSilentlyAsync(context, attribute.PolicyName, policy, partitionKey);
+            return;
+        }
+
         var result = await _store.CheckAndIncrementAsync(
             attribute.PolicyName,
             policy,
@@ -96,6 +102,32 @@ public sealed class RateLimitMiddleware
         }
 
         await WriteRateLimitedResponseAsync(context, result, attribute);
+    }
+
+    /// <summary><see cref="RateLimitAttribute.SilentOnReject"/> endpoints.</summary>
+    private async Task InvokeSilentlyAsync(
+        HttpContext context, string policyName, RateLimitPolicy policy, string partitionKey)
+    {
+        bool allowed;
+        try
+        {
+            allowed = (await _store.CheckAndIncrementAsync(
+                policyName, policy, partitionKey, context.RequestAborted)).Allowed;
+        }
+        catch (Exception ex)
+        {
+            // Debug: with Redis down this would be one line per page view, and
+            // the health probe already reports the outage.
+            _logger.LogDebug(ex, "Rate-limit store unavailable for silent policy {Policy}.", policyName);
+            allowed = false;
+        }
+
+        if (allowed)
+        {
+            await _next(context);
+            return;
+        }
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
     /// <summary>

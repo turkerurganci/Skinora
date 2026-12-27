@@ -103,9 +103,11 @@ public class SeedDataTests : IntegrationTestBase
         //   settlement.unprotected_second_sighting_minutes,
         //   settlement.trace_read_interval_minutes,
         //   settlement.protection_overdue_hours).
+        // + 2 T172s site-visit rows (seed indices 87–88: retention.visit_days,
+        //   monitoring.visit_event_daily_cap).
         var rows = await Context.Set<SystemSetting>().ToListAsync();
-        Assert.Equal(83, rows.Count);
-        Assert.Equal(83, rows.Select(r => r.Key).Distinct().Count());
+        Assert.Equal(85, rows.Count);
+        Assert.Equal(85, rows.Select(r => r.Key).Distinct().Count());
     }
 
     [Fact]
@@ -200,6 +202,8 @@ public class SeedDataTests : IntegrationTestBase
             "hot_wallet.monitor_cron",
             "hot_wallet.trx_balance_minimum",
             "min_refund_threshold_ratio",
+            // T172s — most visit steps written per UTC day (500 000).
+            "monitoring.visit_event_daily_cap",
             "monitoring_post_cancel_24h_polling_seconds",
             "monitoring_post_cancel_30d_polling_seconds",
             "monitoring_post_cancel_7d_polling_seconds",
@@ -238,6 +242,8 @@ public class SeedDataTests : IntegrationTestBase
             "retention.outbox_message_days",
             "retention.processed_event_days",
             "retention.user_login_log_days",
+            // T172s — how long site visits are kept (180 days).
+            "retention.visit_days",
             // T129 — both ship CONFIGURED for the same reason the T125 gate
             // does: the auto-refund switch must not be flippable from a deploy
             // variable (06 §8.9), and the escalation threshold has a documented

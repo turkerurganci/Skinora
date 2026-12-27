@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.6** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-05 — T172e: §13.5 commit sonrası kuyruk, kaybolan iş süpürücüsü ve dış yan etkili işte en çok bir kez kuralları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.7** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172s: §13.7 giriş kayıtları ve site ziyaretlerinin saklama süreleri. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1545,6 +1545,8 @@ RecurringJob.AddOrUpdate<IRetentionCleanupService>(
 |--------|-----------|-------|
 | OutboxMessage | 30 gün | `ProcessedAt != null AND ProcessedAt < UtcNow - 30 gün` |
 | ProcessedEvent | 30 gün | `ProcessedAt < UtcNow - 30 gün` |
+| UserLoginLog, LoginRejection (T172s) | 365 gün | `CreatedAt < UtcNow - 365 gün` (06 §6.1) |
+| Visit + VisitEvent (T172s) | 180 gün | `StartedAt < UtcNow - 180 gün`; adımlar ziyaretle birlikte (06 §6.1) |
 
 Retention süreleri admin-configurable (SystemSetting).
 

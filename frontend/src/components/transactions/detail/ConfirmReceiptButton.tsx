@@ -123,6 +123,7 @@ export function ConfirmReceiptButton({
       <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center">
         <button
           type="button"
+          data-track="RECEIPT_OPEN"
           data-testid="confirm-receipt-open"
           disabled={disabled}
           onClick={() => setOpen(true)}
@@ -170,6 +171,7 @@ export function ConfirmReceiptButton({
               </button>
               <button
                 type="button"
+                data-track="RECEIPT_CONFIRM"
                 data-testid="confirm-receipt-submit"
                 onClick={handleConfirm}
                 disabled={submitting}

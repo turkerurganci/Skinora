@@ -243,6 +243,8 @@ export function AcceptForm({
                   value={option.network}
                   checked={checked}
                   disabled={fieldsDisabled || Boolean(option.belowMinPrice)}
+                  data-track="TX_ACCEPT_NETWORK"
+                  data-track-detail={option.network}
                   onChange={() => chooseNetwork(option.network)}
                   className="mt-1 accent-[var(--color-accent)]"
                   data-testid={`accept-network-${option.network}`}
@@ -432,6 +434,7 @@ export function AcceptForm({
         </p>
         <button
           type="submit"
+          data-track="TX_ACCEPT_SUBMIT"
           data-testid="accept-submit"
           disabled={fieldsDisabled}
           className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}

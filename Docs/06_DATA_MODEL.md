@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.46** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-14 — T172m: AuditLog.EntityId 100 karakter; IAuditableEntity olmayan varlıklar da CreatedAt/UpdatedAt damgası alır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.47** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172s: izleme kayıtları (LoginRejection, Visit, VisitEvent), giriş ülkesi, iki ayar, zaman indeksleri. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -44,6 +44,9 @@ Bu doküman, Skinora platformundaki tüm veri yapılarını tanımlar. Entity'le
 | 27 | Kullanıcı & Kimlik | **UserWalletAddress** *(T146 — §1.4, §3.1a)* | Kullanıcının ağ başına ödeme ve iade adresi |
 | 28 | İşlem | **TransactionNetworkOption** *(T147 — §1.4, §3.5b)* | İlanın kabul ettiği ağlar ve her ağ için satıcı ödeme adresi snapshot'ı |
 | 29 | Finans | **OutboundRowClosure** *(T157 — §3.8b; T172a TRON)* | Giden satırı zincirdeki hash'le kapatma önerisi ve iki aşamalı onayı (⚠ PARA — para göndermez, satırı bağlar) |
+| 30 | Kullanıcı & Kimlik | **LoginRejection** *(T172s — §3.27)* | Reddedilen giriş denemesi ve nedeni |
+| 31 | İzleme | **Visit** *(T172s — §3.28)* | Bir tarayıcının siteye bir ziyareti: başı, sonu, süresi |
+| 32 | İzleme | **VisitEvent** *(T172s — §3.29)* | Ziyaretin adımı: sayfa, kullanılan düğme, görülen hata |
 
 ### 1.2 İlişki Diyagramı
 
@@ -109,6 +112,8 @@ Tüm entity'ler silme davranışına göre üç kategoriye ayrılır:
 > | Entity | Retention sonrası hard purge | Süre |
 > |--------|----------------------------|------|
 > | UserLoginLog | Evet | 1 yıl (§6.1) |
+> | LoginRejection *(T172s; soft delete yok)* | Evet | UserLoginLog ile aynı ayar ve aynı iş (§6.1) |
+> | Visit + VisitEvent *(T172s; soft delete yok)* | Evet | 180 gün (§6.1) — adımlar ziyaretle birlikte |
 > | RefreshToken | Evet | Süresi dolan + revoke edilenler periyodik temizlenir |
 > | Notification (TransactionId NOT NULL) | Arşivleme | Transaction arşivlendiğinde bağlı bildirimler de archive set ile taşınır (§8.4) |
 > | Notification (TransactionId = NULL) | Evet | Bağımsız bildirimler için ayrı retention (ör: 1 yıl, §6.1) |
@@ -485,6 +490,45 @@ ITEM_DELIVERED  ⟸  SELLER_ASSET_GONE  AND  (INVENTORY_DELTA  OR  BUYER_TRACE_S
 
 > **Kaynak:** §3.8b. `OutboundRowClosure.Status` kolonu bu adı saklar (`nvarchar(20)`).
 
+### 2.28 LoginRejectionReason *(T172s)*
+
+Girişi reddeden kapı — giriş hattının (07 §4.3) her ret sonucu için bir değer. Kolon adı saklar.
+
+| Değer | Açıklama |
+|-------|----------|
+| `AUTH_FAILED` | Steam kimliği doğrulamadı (OpenID onayı geçersiz) |
+| `GEO_BLOCKED` | Ülke kısıtı |
+| `SANCTIONS_MATCH` | Yaptırım listesi eşleşmesi |
+| `AGE_BLOCKED` | Steam hesabı istenen yaştan küçük |
+| `ACCOUNT_BANNED` | Yasaklı hesap |
+
+### 2.29 VisitDeviceType *(T172s)*
+
+`DESKTOP`, `MOBILE`, `TABLET` — tarayıcı metninden okunan kaba cihaz sınıfı. Metnin kendisi ziyarete yazılmaz.
+
+### 2.30 VisitEventKind *(T172s)*
+
+| Değer | Açıklama |
+|-------|----------|
+| `PAGE_VIEW` | Bir sayfa açıldı |
+| `ACTION` | Katalogdaki bir düğme kullanıldı (`ActionKey`) |
+| `ERROR` | Ziyaretçiye bir hata gösterildi (`Detail` = hata kodu) |
+| `HIDDEN` | Site arka plana geçti |
+| `VISIBLE` | Site öne geldi |
+| `LEFT` | Tarayıcı ziyaretin bittiğini bildirdi (`Detail` = `CLOSED`, `STEAM`, `LOGGED_OUT` ya da `IDLE`) |
+| `RETURNED` | Ziyaretçi geri döndü |
+
+> Tarayıcı ayrıca `HEARTBEAT` gönderir (ön planda 30 sn'de bir). Satır yazılmaz; yalnız ziyaretin saatlerini ilerletir. Bu yüzden enum değeri değildir.
+
+### 2.31 VisitEndReason *(T172s)*
+
+| Değer | Ne zaman |
+|-------|----------|
+| `CLOSED` | Son sekme kapandı ya da başka siteye gidildi |
+| `LOGGED_OUT` | Çıkış yapıldı |
+| `IDLE` | Sekme açık bırakıldı: 30 dakikadan uzun arka planda kaldı ya da hiç dokunulmadı. Ön plandaki dokunulmama yalnız tarayıcıdan öğrenilir; sunucunun kendi kuralı arka plan içindir |
+| `LOST` | Site ön plandayken yaşam işareti 2 dakikadan uzun kesildi (internet, pil, tarayıcının sekmeyi öldürmesi). Yalnız sunucu verir; tarayıcıdan gelirse `CLOSED` sayılır |
+
 ---
 
 ## 3. Entity Tanımları
@@ -614,6 +658,7 @@ IP ve cihaz parmak izi kaydı — çoklu hesap tespiti ve güvenlik audit'i içi
 | `DeviceFingerprint` | string(256) | NULL | Cihaz parmak izi hash'i |
 | `UserAgent` | string(500) | NULL | Browser user agent |
 | `HasVpnSignal` | bool | NOT NULL, DEFAULT 0 | T83 destekleyici sinyal — login anında IP adresi Tor exit node listesindeyse `true`. Tek başına engelleme sebebi değildir; gelecekteki fraud kuralları bu alanı tüketir (02 §21.1) |
+| `CountryCode` | char(2) | NULL | **T172s** — giriş anındaki ülke (ISO 3166-1 alfa-2; ülke kısıtıyla aynı çözücü, `ICountryResolver`). Bilinmiyorsa ve T172s'ten eski satırlarda NULL |
 | `IsDeleted` | bool | NOT NULL, DEFAULT 0 | Soft delete flag |
 | `DeletedAt` | datetime | NULL | Silinme zamanı |
 | `CreatedAt` | datetime | NOT NULL | Login zamanı |
@@ -1348,6 +1393,8 @@ Tablo seed sırasıyla (`SystemSettingSeed`) listelenir; toplam **79 anahtar** (
 | `retention.external_idempotency_days` | Retention | int | 30 | ExternalIdempotencyRecord retention süresi (gün) (T63b, 06 §3.21) |
 | `retention.orphan_notification_days` | Retention | int | 365 | Bağımsız bildirim (TransactionId IS NULL) retention süresi (gün) (T63b, 06 §6.1) |
 | `retention.user_login_log_days` | Retention | int | 365 | UserLoginLog retention süresi (gün) (T63b, 06 §6.1) |
+| `retention.visit_days` | Retention | int | 180 | **(T172s, seed 87)** Site ziyaretlerinin saklama süresi (gün). Başlangıcı bundan eski ziyaretler gece işiyle adımlarıyla birlikte kalıcı silinir (§3.28, §6.1) |
+| `monitoring.visit_event_daily_cap` | Monitoring | int | 500000 | **(T172s, seed 88)** Bir UTC gününde kaydedilecek en çok ziyaret adımı. Aşılınca o gün yeni adım yazılmaz ve bir kez uyarı loglanır; site etkilenmez (§3.29). Geçersiz ya da 0 → varsayılan |
 | `retention.batch_size_outbox` | Retention | int | 1000 | Outbox retention job batch boyutu (tek iterasyon max kayıt) (T63b) |
 | `retention.batch_size_notification` | Retention | int | 500 | Bağımsız bildirim retention job batch boyutu (T63b) |
 | `retention.batch_size_user_login_log` | Retention | int | 1000 | UserLoginLog retention job batch boyutu (T63b) |
@@ -1629,6 +1676,67 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 
 > **Satır yoksa** tartı yapılmaz ve iade gönderilmez (hata loglanır) — kilitsiz bir tartı iki iadenin aynı toplamı okumasına izin verirdi.
 
+### 3.27 LoginRejection *(T172s)*
+
+Reddedilen giriş denemesi. Append-only. Giriş hattı kararını verdikten **sonra**, kendi veritabanı bağlamında yazılır; yazılamazsa hata loglanır ve kullanıcıya dönen cevap değişmez.
+
+| Field | Tip | Kısıt | Açıklama |
+|-------|-----|-------|----------|
+| `Id` | long | PK, IDENTITY | |
+| `Reason` | string(30) | NOT NULL | `LoginRejectionReason` (§2.28) |
+| `SteamId` | string(20) | NULL | Yalnız Steam'in doğruladığı kimlik; `AUTH_FAILED`'da NULL (iddia edilen kimlik yazılmaz) |
+| `UserId` | guid | NULL | O kimliğe ait hesap varsa. FK yok: güvenlik kaydı hesabın ömrüne bağlı değildir |
+| `Detail` | string(200) | NULL | Nedenin ayrıntısı: Steam'in ret nedeni, ülke kodu, eşleşen liste, `accountAgeDays=…;requiredDays=…` |
+| `IpAddress` | string(45) | NOT NULL | Bilinmiyorsa `unknown` |
+| `CountryCode` | char(2) | NULL | §3.2 ile aynı çözücü |
+| `UserAgent` | string(256) | NULL | |
+| `CreatedAt` | datetime | NOT NULL | |
+
+> **Kapsam dışı:** yeniden doğrulama (07 §4.6–§4.7) retleri buraya yazılmaz; giriş değildir ve oturumu olan bir hesabın içinden gelir. İkisi de teknik logda kalır.
+
+### 3.28 Visit *(T172s)*
+
+Bir tarayıcının siteye bir ziyareti. Admin izleme ekranı (07 §9.36) içindir; işlem ve para mantığı okumaz. Kim ne yazabilir: 07 §10.4.
+
+| Field | Tip | Kısıt | Açıklama |
+|-------|-----|-------|----------|
+| `Id` | guid | PK | |
+| `ClientVisitId` | guid | NOT NULL | Tarayıcının ziyaret kimliği. Ziyaret bitip aynı kimlikle yenisi açılırsa ya da hesap silinirse satırın kendi `Id`'sine çevrilir (tarayıcıyla bağı kopar) |
+| `UserId` | guid | NULL | Yalnız doğrulanmış oturumdan; istek gövdesinden asla. Kimliksiz ziyaret ilk oturumlu işarette hesaba bağlanır. FK yok |
+| `VisitorKey` | varchar(32) | NOT NULL | HMAC-SHA256(günün rastgele tuzu, IP + `\|` + tarayıcı metni), ilk 32 hex. Tuz her UTC gününde değişir (§8.11): tekil ziyaretçi yalnız gün içinde sayılabilir |
+| `StartedAt` | datetime | NOT NULL | İlk işaret |
+| `LastSeenAt` | datetime | NOT NULL | Son işaret |
+| `ActiveSeconds` | int | NOT NULL | Sitenin ekranda olduğu süre: ön plandaki iki işaretin arası, en çok 45 sn sayılır |
+| `IsForeground` | bool | NOT NULL | Son işarette site ön planda mıydı — bitiş kuralının girdisi |
+| `EndedAt` | datetime | NULL | Bitiş; NULL = süren ya da henüz yazılmamış |
+| `EndReason` | string(10) | NULL | `VisitEndReason` (§2.31) |
+| `EntryRouteKey` | string(100) | NOT NULL | İlk sayfanın şablonu |
+| `ReferrerHost` | string(100) | NULL | Geldiği sitenin alan adı; yol ve sorgu yok, kendi alan adımız yazılmaz |
+| `DeviceType` | string(10) | NOT NULL | §2.29 |
+| `Device` | string(60) | NULL | Kısa ad (`Chrome · Windows`) |
+| `CountryCode` | char(2) | NULL | |
+| `Locale` | string(5) | NOT NULL | Sitenin dili |
+| `PageViewCount`, `ActionCount`, `ErrorCount` | int | NOT NULL | Yazılan adımların sayısı |
+
+**Yaşam kuralı** (tek yer: `VisitLifecycle`): bitiş yazılmışsa ziyaret bitmiştir. Yazılmamışsa ön planda 2 dakikadan uzun sessizlik `LOST`, arka planda 30 dakikadan uzun sessizlik `IDLE` sayılır; bitiş anı son işarettir. Okuma bunu anında hesaplar, gece işi satıra yazar. `LEFT`'ten sonra hareket gelirse bitiş kaldırılır; çıkıştan ya da 30 dakikadan uzun sessizlikten sonra gelen hareket ise yeni ziyaret açar.
+
+> **IP ve ham tarayıcı metni bu tablolarda hiçbir kolonda yoktur.** Yazılan metin, cüzdan adresi, takas bağlantısı, e-posta, davet kodu ve sorgu dizesi de yoktur: sunucu yalnız izin listesindeki sayfa ve düğme anahtarlarını ve kod biçimli (`^[A-Z0-9_]{1,100}$`) ayrıntıyı kabul eder.
+
+### 3.29 VisitEvent *(T172s)*
+
+Ziyaretin bir adımı. Append-only; ziyaret başına en çok 1000 satır (fazlası yazılmaz, ziyaretin saatleri işlemeye devam eder).
+
+| Field | Tip | Kısıt | Açıklama |
+|-------|-----|-------|----------|
+| `Id` | long | PK, IDENTITY | |
+| `VisitId` | guid | FK → Visit, NOT NULL | |
+| `Kind` | string(10) | NOT NULL | §2.30 |
+| `RouteKey` | string(100) | NOT NULL | Sayfa şablonu (`/transactions/[id]`); gerçek kimlik ya da davet kodu değil |
+| `TransactionId` | guid | NULL | Sayfa bir işlemle ilgiliyse. FK yok ve varlığı denetlenmez; bulunamazsa ekran bağlantısız gösterir |
+| `ActionKey` | string(60) | NULL | Yalnız `ACTION`'da; katalog 07 §10.4 |
+| `Detail` | string(100) | NULL | Hata kodu, ağ adı gibi kod |
+| `OccurredAt` | datetime | NOT NULL | Sunucu saati − tarayıcının bildirdiği yaş (en çok 60 sn) |
+
 ---
 
 ## 4. İlişkiler
@@ -1674,6 +1782,9 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 | SanctionedAddress | AddedByAdminId | User | N:1 (opsiyonel — MANUAL kaynak için admin; auto-sync için NULL/SYSTEM) |
 | AuditLog | ActorId | User | N:1 |
 | AuditLog | UserId | User | N:1 (opsiyonel) |
+| VisitEvent | VisitId | Visit | N:1 (T172s) |
+
+> **T172s:** `LoginRejection.UserId`, `Visit.UserId` ve `VisitEvent.TransactionId` bilerek FK değildir (§3.27–§3.29).
 
 ### 4.2 Cascade Kuralları
 
@@ -1692,6 +1803,7 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 | AdminRole → AdminUserRole | NO ACTION | Soft delete — rol silindiğinde atamalar da soft delete edilir (uygulama seviyesinde) |
 | Transaction → SellerPayoutIssue | NO ACTION | Payout issue kaydı asla silinmez |
 | User → AuditLog | NO ACTION | Audit kaydı asla silinmez |
+| Visit → VisitEvent | NO ACTION | Gece işi önce adımları, sonra ziyareti siler (T172s) |
 
 > **Genel prensip:** Tüm entity'ler NO ACTION cascade kullanır. Silme işlemleri soft delete ile uygulama seviyesinde yönetilir. Append-only entity'lerde (TransactionHistory, AuditLog, ColdWalletTransfer) INSERT sonrası UPDATE/DELETE tanımlı değildir. Workflow record entity'lerde (BlockchainTransaction, SellerPayoutIssue) DELETE tanımlı değildir; state/status güncellemesi alırlar ama terminal state sonrası fiilen frozen olurlar. Arşivlenebilir entity'ler transaction archive set ile birlikte archive tabloya taşınabilir (§8.8); kalıcı entity'ler (AuditLog, ColdWalletTransfer) süresiz canlı tabloda kalır.
 
@@ -1729,6 +1841,7 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 | SellerPayoutIssue | TransactionId (WHERE VerificationStatus != RESOLVED) | Bir transaction için aynı anda en fazla bir aktif payout issue |
 | NotificationDelivery | NotificationId + Channel | Bir bildirim için kanal başına tek delivery kaydı — tek satır workflow modeli (§3.13a) |
 | ItemPriceCache | MarketHashName | Steam Market item başına tek cache satırı — upsert garantisi (§3.24, 08 §7.3) |
+| Visit | ClientVisitId + UserId (**filtresiz**) | Tarayıcı kimliği ve hesap başına tek ziyaret; eşzamanlı ilk iki istek tek satır üretir (T172s). `UserId` NULL olabildiği için EF'in kendiliğinden eklediği `IS NOT NULL` filtresi bilerek kaldırıldı: filtreyle kimliksiz ziyaret iki kez açılabilirdi |
 
 ### 5.2 Performans İndeksleri
 
@@ -1769,6 +1882,15 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 | SellerPayoutIssue | VerificationStatus | Filtered (aktif durumlar) | Çözülmemiş payout sorunları — `WHERE VerificationStatus NOT IN (RESOLVED)` |
 | AuditLog | CreatedAt | Standard | Tarih bazlı sorgular, kronolojik listeleme |
 | ItemPriceCache | FetchedAt | Standard | Stale cache satırlarını tarama — arka plan yenileme job'ı için (§3.24, 08 §7.3) |
+| User, UserLoginLog, TransactionHistory, BlockchainTransaction, Dispute, FraudFlag | CreatedAt | Standard | İzleme ekranlarının zaman aralığı sorguları (T172s, 07 §9.36) |
+| NotificationDelivery | UpdatedAt | Standard | Son 24 saatin başarısız bildirimleri (T172s) |
+| LoginRejection | CreatedAt | Standard | Zaman aralığı ve saklama süresi (T172s) |
+| LoginRejection | SteamId | Filtered (SteamId IS NOT NULL) | Bir kimliğin retleri; hesap silme (T172s) |
+| Visit | StartedAt | Standard | Zaman aralığı ve saklama süresi (T172s) |
+| Visit | UserId + StartedAt | Filtered (UserId IS NOT NULL) | Bir hesabın ziyaretleri ve kaçıncı ziyaret olduğu (T172s) |
+| VisitEvent | VisitId + OccurredAt | Composite | Ziyaretin zaman çizgisi (T172s) |
+| VisitEvent | OccurredAt | Standard | Sayfa ve düğme sayıları (T172s) |
+| VisitEvent | TransactionId | Filtered (TransactionId IS NOT NULL) | Bir işlemi ilgilendiren ziyaretler (T172s) |
 
 > **Not:** Filtered index'ler SQL Server'a özgüdür. EF Core migration'larında `HasFilter()` ile tanımlanır.
 >
@@ -1786,6 +1908,8 @@ Depozitten iade günlük tavanının (08 §3.3c) **ağ başına kilit satırı**
 | Blockchain kayıtları (BlockchainTransaction) | Süresiz | Finansal audit |
 | Bildirimler (Notification + NotificationDelivery) | Transaction arşivlemesi ile paralel — işlem arşivlendiğinde ilgili bildirimler ve delivery kayıtları birlikte arşivlenir. Bağımsız bildirimler (TransactionId = NULL) ve bağlı delivery kayıtları için ayrı retention belirlenir (ör: 1 yıl) — birlikte purge edilir (önce delivery, sonra notification). | — |
 | Login logları (UserLoginLog) | 1 yıl (önerilen) | Fraud tespiti yeterli periyodu |
+| Reddedilen girişler (LoginRejection) | 1 yıl — `retention.user_login_log_days` ile aynı ayar, aynı gece işi (T172s) | Aynı tür kayıt |
+| Site ziyaretleri (Visit + VisitEvent) | 180 gün — `retention.visit_days`, her gece 05:00 UTC (T172s) | İzleme; adımlar ziyaretle birlikte silinir |
 | Refresh token'lar (RefreshToken) | Süresi dolan token'lar periyodik temizlenir | — |
 | Outbox/ProcessedEvent/ExternalIdempotencyRecord | İşlenen kayıtlar 30 gün sonra temizlenebilir (retention-based, toplu hard delete) | — |
 | Audit logları (AuditLog) | Süresiz | Finansal ve yasal uyumluluk |
@@ -1807,6 +1931,8 @@ Kullanıcı hesabını sildiğinde (02 §19, 05 §6.5):
 | TransactionHistory | Korunur (audit trail) |
 | AuditLog | Korunur (immutable audit trail — cüzdan, admin, güvenlik kayıtları) |
 | UserLoginLog | Korunur (fraud audit) — ancak KVKK talebiyle temizlenebilir |
+| LoginRejection | Satır güvenlik kaydı olarak kalır; `SteamId` ve `UserId` temizlenir — hesap açılmadan önce aynı Steam kimliğiyle yazılmış satırlar dahil (T172s) |
+| Visit | `UserId` temizlenir ve `ClientVisitId` satırın kendi kimliğine çevrilir: ziyaret kimliksiz kalır, aynı tarayıcının sonraki işaretleri ona eklenemez (T172s) |
 | **Bağlı Entity Cleanup** | |
 | UserNotificationPreference | Tüm kayıtlar soft delete edilir + `ExternalId` temizlenir (email, Telegram chat ID, Discord user ID kişisel veridir) |
 | RefreshToken | Tüm aktif token'lar revoke edilir (`IsRevoked = true`, `RevokedAt = NOW`) + soft delete. `DeviceInfo` ve `IpAddress` temizlenir |
@@ -1846,6 +1972,7 @@ Kullanıcı hesabını sildiğinde (02 §19, 05 §6.5):
 | 02 §9.2 | Teslimat doğrulama | Transaction (`DeliveryEvidence`, baseline alanları) · DeliveryEvidenceCapture (§3.5a) | Alıcı onayı + envanter kanıtı; sayım yolu launch kapısına bağlı (T125, DEPLOY_RUNBOOK §H); **T172g:** iz yolu (`BUYER_TRACE_SEEN`) kapıyı beklemez — Transaction iz kolonları (§3.5) · PartnerInventoryObservation (§3.5c) |
 | 02 §16 | Admin paneli | AdminRole, AdminRolePermission, AdminUserRole, SystemSetting | Dinamik rol ve parametre |
 | 02 §17 | Dashboard | — (sorgu bazlı) | Mevcut entity'lerden türetilir |
+| 11 T172s (sahip isteği 2026-12-27) | Admin izleme sistemi | LoginRejection, Visit, VisitEvent, UserLoginLog (`CountryCode`) | 07 §9.36, §10.4 |
 | 02 §18 | Bildirimler | Notification, UserNotificationPreference, NotificationDelivery | Platform içi + dış kanal teslimat takibi |
 | 02 §19 | Hesap yönetimi | User (IsDeactivated, IsDeleted) | Soft delete, anonimleştirme |
 | 02 §23 | Downtime | Transaction (TimeoutFrozenAt) | Timeout dondurma |
@@ -2042,6 +2169,16 @@ Hangfire kendi tablolarını otomatik oluşturur (`Hangfire.Job`, `Hangfire.Stat
 ### 8.11 Redis Veri Yapıları
 
 Redis'te saklanan veriler (session cache, rate limiting counter'ları, envanter cache) bu dokümanın kapsamı dışındadır — kalıcı veri modeli değil, geçici cache'lerdir.
+
+**Ziyaret ölçümü (T172s)** üç kısa ömürlü anahtar tutar; üçü de 48 saatte silinir:
+
+| Anahtar | İçerik |
+|---------|--------|
+| `skinora:visits:salt:{yyyyMMdd}` | O UTC gününün rastgele tuzu (32 bayt, `SET NX`). Hiçbir yere loglanmaz ve kopyalanmaz: silindikten sonra eski `VisitorKey` değerleri kimseyle eşleştirilemez |
+| `skinora:visits:events:{yyyyMMdd}` | O gün gelen adım sayısı (`monitoring.visit_event_daily_cap`) |
+| `skinora:visits:events:{yyyyMMdd}:{kaynak}` | Tek bir adresten o gün gelen adım sayısı. Kaynak, IP'nin (IPv6'da /64) o günün tuzuyla özetidir; IP yazılmaz. Bir adres günlük tavanın en çok 1/20'sini kullanır (en az 1000), böylece ölçümü herkes için durduramaz |
+
+Redis erişilemezse ziyaret **yazılmaz**; tuzsuz ya da sabit tuzlu kayıt yapılmaz, site etkilenmez.
 
 ---
 

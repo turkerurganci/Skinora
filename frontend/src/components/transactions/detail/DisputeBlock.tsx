@@ -61,6 +61,7 @@ export function DisputeBlock({ transactionId, dispute, isSuspended }: DisputeBlo
             <button
               type="button"
               disabled={isSuspended}
+              data-track="DISPUTE_OPEN"
               onClick={() => setModalOpen(true)}
               className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-warning-text hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -71,6 +72,7 @@ export function DisputeBlock({ transactionId, dispute, isSuspended }: DisputeBlo
             <button
               type="button"
               disabled={isSuspended}
+              data-track="DISPUTE_OPEN"
               onClick={() => setModalOpen(true)}
               className="rounded-[var(--radius-control)] bg-orange-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >

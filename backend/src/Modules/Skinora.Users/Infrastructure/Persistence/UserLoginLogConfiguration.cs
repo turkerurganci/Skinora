@@ -36,6 +36,11 @@ public class UserLoginLogConfiguration : IEntityTypeConfiguration<UserLoginLog>
             .IsRequired()
             .HasDefaultValue(false);
 
+        builder.Property(l => l.CountryCode)
+            .HasMaxLength(2)
+            .IsFixedLength()
+            .IsUnicode(false);
+
         // --- Soft delete ---
         builder.Property(l => l.IsDeleted)
             .IsRequired()
@@ -59,5 +64,9 @@ public class UserLoginLogConfiguration : IEntityTypeConfiguration<UserLoginLog>
 
         builder.HasIndex(l => l.DeviceFingerprint)
             .HasDatabaseName("IX_UserLoginLogs_DeviceFingerprint");
+
+        // T172s — the monitoring screens read by time range.
+        builder.HasIndex(l => l.CreatedAt)
+            .HasDatabaseName("IX_UserLoginLogs_CreatedAt");
     }
 }

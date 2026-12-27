@@ -87,8 +87,8 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
         // 14 permissions after WP5 added VIEW_DISPUTES / MANAGE_DISPUTES;
         // 12 after T132 removed VIEW_STEAM_ACCOUNTS / MANAGE_STEAM_RECOVERY —
         // the platform runs no Steam bots, so there is no S18 surface for them
-        // to guard (02 §15, 07 §9.11, 04 §8.8).
-        Assert.Equal(12, available.GetArrayLength());
+        // to guard (02 §15, 07 §9.11, 04 §8.8). 13 with T172s: VIEW_MONITORING.
+        Assert.Equal(13, available.GetArrayLength());
         var keys = new List<string>();
         foreach (var entry in available.EnumerateArray())
             keys.Add(entry.GetProperty("key").GetString()!);
@@ -99,6 +99,7 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
         Assert.Contains("MANAGE_SANCTIONS", keys);
         Assert.Contains("VIEW_DISPUTES", keys);
         Assert.Contains("MANAGE_DISPUTES", keys);
+        Assert.Contains("VIEW_MONITORING", keys);
 
         var roles = data.GetProperty("roles");
         Assert.Equal(1, roles.GetArrayLength());

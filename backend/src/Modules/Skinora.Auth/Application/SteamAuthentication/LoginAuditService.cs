@@ -6,10 +6,12 @@ namespace Skinora.Auth.Application.SteamAuthentication;
 public sealed class LoginAuditService : ILoginAuditService
 {
     private readonly AppDbContext _db;
+    private readonly ILoginCountryLookup _country;
 
-    public LoginAuditService(AppDbContext db)
+    public LoginAuditService(AppDbContext db, ILoginCountryLookup country)
     {
         _db = db;
+        _country = country;
     }
 
     public async Task RecordLoginAsync(
@@ -25,6 +27,7 @@ public sealed class LoginAuditService : ILoginAuditService
             IpAddress = string.IsNullOrWhiteSpace(ipAddress) ? "unknown" : TruncateRequired(ipAddress, 45),
             UserAgent = Truncate(userAgent, 256),
             HasVpnSignal = hasVpnSignal,
+            CountryCode = _country.Resolve(ipAddress),
             CreatedAt = DateTime.UtcNow,
         };
 

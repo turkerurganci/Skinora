@@ -395,6 +395,7 @@ builder.Services.AddHangfireProcessingServer(builder.Configuration);
 builder.Services.AddScoped<OutboxRetentionCleanupJob>();
 builder.Services.AddScoped<OrphanNotificationRetentionCleanupJob>();
 builder.Services.AddScoped<UserLoginLogRetentionCleanupJob>();
+builder.Services.AddScoped<VisitRetentionJob>();
 builder.Services.AddScoped<ProcessedNonceCleanupJob>();
 builder.Services.AddHostedService<RetentionJobsRegistrar>();
 
@@ -431,6 +432,10 @@ builder.Services.Configure<DatabaseStorageMonitorOptions>(
 builder.Services.AddSingleton<PrometheusDatabaseStorageObserver>();
 builder.Services.AddScoped<IDatabaseStorageProbe, SqlServerDatabaseStorageProbe>();
 builder.Services.AddHostedService<DatabaseStorageMonitorService>();
+
+// T172s — admin monitoring screens (07 §9.36) and the site-visit log behind
+// them (07 §10.4).
+builder.Services.AddAdminMonitoringModule();
 
 // Account suspension (T105a) — admin suspend/unsuspend service + the temp-block
 // auto-unsuspend recurring job (lifts expired suspensions every 6h).

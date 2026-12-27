@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Pagination, ResponsiveTable, Skeleton } from "@/components/common";
 import type { ResponsiveTableColumn } from "@/components/common";
+import { UserMonitoring } from "./monitoring/UserMonitoring";
 import { TransactionListTable } from "./TransactionListTable";
 import { UserProfileCard } from "./UserProfileCard";
 import { UserStatsCard } from "./UserStatsCard";
@@ -285,6 +286,8 @@ export function UserDetailView({ steamId, detail }: UserDetailViewProps) {
           emptyMessage={t("counterparties.empty")}
         />
       </SectionCard>
+
+      <UserMonitoring steamId={steamId} />
     </div>
   );
 }

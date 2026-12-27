@@ -34,6 +34,7 @@ import { StepIndicator } from "./StepIndicator";
 import { Step1ItemSelection } from "./Step1ItemSelection";
 import { Step2Details } from "./Step2Details";
 import { Step3Buyer } from "./Step3Buyer";
+import type { ActionKey } from "@/lib/telemetry/actionKeys";
 import { Step4Summary } from "./Step4Summary";
 
 type StepNumber = 1 | 2 | 3 | 4;
@@ -316,6 +317,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
           <NavButtons
             backDisabled
             nextDisabled={!isStep1Valid}
+            nextTrack="TX_CREATE_ITEM_NEXT"
             onNext={() => setStep(2)}
             backHref={`/${locale}/dashboard`}
           />
@@ -340,6 +342,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
           />
           <NavButtons
             onBack={() => setStep(1)}
+            nextTrack="TX_CREATE_PRICE_NEXT"
             onNext={() => setStep(3)}
             nextDisabled={!isStep2Valid}
           />
@@ -358,6 +361,7 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
           />
           <NavButtons
             onBack={() => setStep(2)}
+            nextTrack="TX_CREATE_BUYER_NEXT"
             onNext={() => setStep(4)}
             nextDisabled={!isStep3Valid}
           />
@@ -396,12 +400,20 @@ export function NewTransactionForm({ eligibility, params }: NewTransactionFormPr
 interface NavButtonsProps {
   onBack?: () => void;
   onNext?: () => void;
+  nextTrack?: ActionKey;
   backDisabled?: boolean;
   nextDisabled?: boolean;
   backHref?: string;
 }
 
-function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: NavButtonsProps) {
+function NavButtons({
+  onBack,
+  onNext,
+  nextTrack,
+  backDisabled,
+  nextDisabled,
+  backHref,
+}: NavButtonsProps) {
   const t = useTranslations("newTransaction.nav");
   return (
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
@@ -415,6 +427,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
       ) : (
         <button
           type="button"
+          data-track="TX_CREATE_BACK"
           onClick={onBack}
           disabled={backDisabled}
           className="rounded-[var(--radius-control)] border border-line bg-surface-2 px-4 h-10 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-raised disabled:cursor-not-allowed disabled:opacity-45"
@@ -425,6 +438,7 @@ function NavButtons({ onBack, onNext, backDisabled, nextDisabled, backHref }: Na
       {onNext && (
         <button
           type="button"
+          data-track={nextTrack}
           onClick={onNext}
           disabled={nextDisabled}
           className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"

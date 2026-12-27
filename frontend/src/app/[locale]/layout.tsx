@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { Providers } from "@/lib/providers";
+import { VisitTracker } from "@/components/telemetry/VisitTracker";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme/theme";
 import "../globals.css";
 
@@ -50,6 +51,7 @@ export default async function RootLayout({
     <html lang={locale} data-theme={theme} suppressHydrationWarning>
       <body className="min-h-screen bg-bg text-fg">
         <NextIntlClientProvider locale={locale} messages={messages}>
+          <VisitTracker />
           <Providers>{children}</Providers>
         </NextIntlClientProvider>
       </body>
