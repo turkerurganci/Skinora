@@ -186,6 +186,50 @@ public class MonitoringOverviewServiceTests : MonitoringTestBase
     }
 
     [Fact]
+    public async Task Unfinished_MoneyRows_AndTheUpperBound_DoNotCount()
+    {
+        var seller = await UserAsync("Seller");
+        // Dated like the finished ones, but the status says otherwise.
+        var open = await TransactionAsync(seller, Ago(5), TransactionStatus.ITEM_DELIVERED, t =>
+        {
+            t.Price = 900m; t.CommissionAmount = 18m; t.CompletedAt = Ago(2);
+        });
+        await LedgerAsync(open, BlockchainTransactionType.BUYER_REFUND, BlockchainTransactionStatus.DETECTED, Ago(2),
+            b => { b.Amount = 500m; b.PlatformNetworkCostUsdt = 4m; b.ConfirmedAt = Ago(2); });
+        await AddAsync(NewVisit(Now));
+
+        var r = await GetAsync();
+
+        string[] zero =
+        [
+            "TRANSACTIONS_COMPLETED", "COMPLETED_VOLUME", "COMMISSION_REVENUE", "NETWORK_COST", "REFUNDED_AMOUNT",
+            "VISITS", "VISITORS",
+        ];
+        Assert.All(zero, key => Assert.Equal((key, "0"), (key, Value(r, key))));
+        Assert.All(r.Series, p => Assert.Equal((0, "0"), (p.Visits, p.CompletedVolume)));
+    }
+
+    [Theory]
+    [InlineData(TransactionStatus.ACCEPTED)]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED)]
+    [InlineData(TransactionStatus.ITEM_DELIVERED)]
+    public async Task Funnel_TakesAMissingStampFromTheHistory(TransactionStatus stage)
+    {
+        var seller = await UserAsync("Seller");
+        var closed = await TransactionAsync(
+            seller, Ago(5), TransactionStatus.CANCELLED_ADMIN, t => t.CancelledAt = Ago(3));
+        await HistoryAsync(closed, TransactionStatus.CREATED, stage, Ago(4));
+
+        var funnel = (await GetAsync()).TransactionFunnel;
+
+        var reached = funnel.TakeWhile(f => f.Reached == 1).ToList();
+        Assert.Equal(stage, reached[^1].Stage);
+        Assert.Equal(1, reached[^1].Lost);
+        Assert.All(funnel.Skip(reached.Count), f => Assert.Equal((0, 0), (f.Reached, f.Lost)));
+    }
+
+    [Fact]
     public async Task DayBuckets_FollowTheViewersMidnight()
     {
         var seller = await UserAsync("Seller");
