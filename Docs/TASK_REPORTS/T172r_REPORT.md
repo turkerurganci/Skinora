@@ -139,8 +139,8 @@ M19: bellek içi Hangfire deposu bağlantı kapanınca kilidi kendisi düşürd�
 
 ## Commit & PR
 - Branch: `task/T172r-settlement-fast-poll`
-- Commit: @@COMMITS@@
-- PR: #PRNO
+- Commit: `6bced489` (görev tanımı) · `09e4ddf6` (kod + testler) · `05ffb5d3` (belgeler, rapor) · PR numarası commit'i
+- PR: #420
 - CI: yöneticide (yönetici düzeni — yapım ajanı CI izlemez)
 
 ## Known Limitations / Follow-up
