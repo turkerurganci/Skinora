@@ -11,19 +11,16 @@ import { e2eConfig } from './src/config';
  * floors at 7 days — unshortenable by any setting (SystemSettingsValidator). A
  * test that wants to see COMPLETED therefore brings the eligibility clock forward
  * (DEPLOY_RUNBOOK §G.4 control 10a) and then waits out the REAL jobs behind it:
- * settlement-verification on a five-minute cron, then the payout queue, dispatch
- * and confirmation jobs on per-minute ones. Worst case that is ~8 minutes on top
- * of the flow itself, which does not fit inside 12.
+ * settlement-verification (then on a five-minute cron), then the payout queue,
+ * dispatch and confirmation jobs on per-minute ones. Worst case that was ~8
+ * minutes on top of the flow itself, which did not fit inside 12.
  *
  * T172g raised it again, 20 to 30 minutes. The settlement is a trace
  * settlement: the item must be seen twice in the buyer's unprotected context,
- * and the two sightings are two ticks of that same five-minute cron, so one
- * verdict now costs up to ~10 minutes instead of ~5 (the 60-minute gap between
- * sightings and the 15-minute read interval are shortened to 1 minute by
- * seedHappyPath; the cron is a const). Worst case to COMPLETED is ~10 + ~8
- * minutes on top of the flow, and the emergency-hold scenario adds a 5.5-minute
- * parked window that must span a whole cron period. The settlement-trace suite's
- * protected-then-released scenario adds one more tick (~5) in front of that.
+ * and on the five-minute cron of the time one verdict cost up to ~10 minutes.
+ * T172r reads a due row every 20 seconds, so a verdict now costs ~1.5 minutes
+ * (the gap between sightings is shortened to 1 minute by seedHappyPath). The
+ * ceiling is left as it is: it bounds a failure, it does not slow a pass.
  */
 export default defineConfig({
   testDir: './tests',

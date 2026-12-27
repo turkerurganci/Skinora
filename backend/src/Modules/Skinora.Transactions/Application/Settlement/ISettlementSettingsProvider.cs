@@ -31,11 +31,14 @@ public sealed record SettlementSettings(
     int UnreadableEscalationHours,
     bool ReversalAutoRefundEnabled)
 {
-    /// <summary>T172g — minimum gap between the two context-2 sightings.</summary>
+    /// <summary>
+    /// T172g — minimum gap between the two context-2 sightings; T172r — also how
+    /// long an anomaly must last before it is escalated.
+    /// </summary>
     public int UnprotectedSecondSightingMinutes { get; init; } =
         SettlementSettingsProvider.DefaultUnprotectedSecondSightingMinutes;
 
-    /// <summary>T172g — re-read cadence of a row in the settlement window.</summary>
+    /// <summary>T172g — re-read cadence of a row outside its fast window (T172r).</summary>
     public int TraceReadIntervalMinutes { get; init; } =
         SettlementSettingsProvider.DefaultTraceReadIntervalMinutes;
 

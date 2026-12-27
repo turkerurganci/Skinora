@@ -34,7 +34,7 @@ namespace Skinora.Transactions.Tests.Integration.Settlement;
 /// minute: the seller's item leaves at the trade, sits in the buyer's protected
 /// context (16) for Steam's 7 days and then appears in the unprotected context
 /// (2). Each job runs on its own production cadence (delivery poll and the
-/// transfer jobs every minute, settlement every 5 minutes) and the time of every
+/// transfer jobs every minute, settlement every 10 seconds) and the time of every
 /// step is written to the test output.
 /// </summary>
 /// <remarks>
@@ -125,18 +125,6 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
                 await BuildPoll(ctx, world).ExecuteAsync();
             }
 
-            if (now.Minute % 5 == 0)   // SettlementVerificationJob.Cron = "*/5 * * * *"
-            {
-                await using var ctx = CreateContext();
-                var before = await ctx.Set<PartnerInventoryObservation>().AsNoTracking()
-                    .CountAsync(o => o.TransactionId == id && o.Phase == "SETTLEMENT");
-                await BuildSettlement(ctx, world).ExecuteAsync();
-                var after = await ctx.Set<PartnerInventoryObservation>().AsNoTracking()
-                    .CountAsync(o => o.TransactionId == id && o.Phase == "SETTLEMENT");
-                if (after > before)
-                    settlementReads.Add((now, now < ProtectionLiftsAt ? "16" : "2"));
-            }
-
             await using (var ctx = CreateContext())
             {
                 await new SweepQueueJob(ctx, new OneHotWallet(), _clock, NullLogger<SweepQueueJob>.Instance)
@@ -176,16 +164,29 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
             if (broadcastAt is not null) break;
             if (payoutRowAt is { } queued && now >= queued.AddHours(1)) break;
 
-            // Nothing can move while the delivered row waits out its window.
+            // The settlement ticks of this minute (SettlementVerificationJob.Cron
+            // = "*/10 * * * * *"); the clock only runs forward, so they come last.
             var row = await ReloadAsync(id);
+            for (var second = 0; second < 60 && row.PayoutEligibleAt is not null && row.SettlementVerifiedAt is null; second += 10)
+            {
+                var tickAt = now.AddSeconds(second);
+                _clock.SetUtcNow(new DateTimeOffset(tickAt));
+                await using var ctx = CreateContext();
+                await BuildSettlement(ctx, WorldAt(tickAt)).ExecuteAsync();
+                row = await ReloadAsync(id);
+                if (row.SettlementCheckedAt == tickAt)
+                    settlementReads.Add((tickAt, tickAt < ProtectionLiftsAt ? "16" : "2"));
+            }
+
+            // Nothing can move while the delivered row waits for its fast window.
             var next = now.AddMinutes(1);
             if (row.Status == TransactionStatus.ITEM_DELIVERED
                 && row.SettlementVerifiedAt is null
                 && row.PayoutEligibleAt is { } eligible
-                && next < eligible.AddMinutes(-5))
+                && next < eligible.AddMinutes(-12))
             {
                 next = new DateTime(eligible.Year, eligible.Month, eligible.Day, eligible.Hour, eligible.Minute, 0, DateTimeKind.Utc)
-                    .AddMinutes(-5);
+                    .AddMinutes(-12);
             }
             _clock.SetUtcNow(new DateTimeOffset(next));
         }
@@ -198,7 +199,7 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
 
         var lines = new List<string>
         {
-            $"T172g wait-time measurement — outbound.auto_send_enabled = {autoSendEnabled.ToString().ToLowerInvariant()}",
+            $"Wait-time measurement — outbound.auto_send_enabled = {autoSendEnabled.ToString().ToLowerInvariant()}",
             $"trade accepted at Steam          {TradeAt:yyyy-MM-dd HH:mm:ss}",
             $"protection lifts (7 d + r, r=0)  {ProtectionLiftsAt:yyyy-MM-dd HH:mm:ss}",
             Row("1 trade -> delivery verified (poll)", TradeAt, deliveredAt),
@@ -215,7 +216,8 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
             broadcastAt is { } sent2
                 ? Row("TOTAL trade -> broadcast", TradeAt, sent2)
                 : "TOTAL trade -> broadcast                        + admin approval time (not measured)",
-            "settlement reads: " + string.Join(", ", settlementReads.Select(r => $"{r.At:MM-dd HH:mm}[ctx {r.Context}]")),
+            "settlement reads: " + string.Join(", ", settlementReads.GroupBy(r => r.Context)
+                .Select(g => $"{g.Count()} in ctx {g.Key} ({g.Min(r => r.At):MM-dd HH:mm:ss} .. {g.Max(r => r.At):HH:mm:ss})")),
             "NOT measured: Steam day-boundary margin r (modelled 0), real sweep time (faked 0), admin approval time (gate closed).",
         };
         foreach (var line in lines) _output.WriteLine(line);
@@ -225,14 +227,19 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
         Assert.Equal(16, final.BuyerTraceFirstSeenContext);
         Assert.InRange(deliveredAt - TradeAt, TimeSpan.Zero, TimeSpan.FromSeconds(DeliveryPollingOptionsRecheck + 60));
         Assert.Equal(TimeSpan.FromDays(7), eligibleAt - deliveredAt);
-        Assert.InRange(firstSighting - eligibleAt, TimeSpan.Zero, TimeSpan.FromMinutes(5));
-        Assert.Equal(TimeSpan.FromMinutes(60), verifiedAt - firstSighting);
+        Assert.InRange(firstSighting - ProtectionLiftsAt, TimeSpan.Zero, TimeSpan.FromSeconds(20));
+        Assert.InRange(verifiedAt - firstSighting, TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(620));
+        Assert.True(verifiedAt >= eligibleAt);
         // Within one minute each: production runs these jobs every minute in no fixed order.
         Assert.InRange(sweepQueuedAt.Value - verifiedAt, TimeSpan.Zero, TimeSpan.FromMinutes(1));
         Assert.InRange(payoutRowAt.Value - sweepConfirmedAt.Value, TimeSpan.Zero, TimeSpan.FromMinutes(1));
-        Assert.InRange(payoutRowAt.Value - TradeAt, TimeSpan.FromDays(7), TimeSpan.FromDays(7) + TimeSpan.FromMinutes(90));
-        Assert.Equal(5, settlementReads.Count);
-        Assert.All(settlementReads, r => Assert.Equal("2", r.Context));
+        Assert.InRange(payoutRowAt.Value - TradeAt, TimeSpan.FromDays(7), TimeSpan.FromDays(7) + TimeSpan.FromMinutes(13));
+        // Every 20 s from ten minutes before eligible until the pair is in. The poll
+        // found the trade 9.5 min late here, so protection ends early in the window.
+        Assert.InRange(settlementReads[0].At - eligibleAt, TimeSpan.FromMinutes(-10), TimeSpan.FromSeconds(-590));
+        Assert.All(settlementReads.Zip(settlementReads.Skip(1)),
+            pair => Assert.Equal(TimeSpan.FromSeconds(20), pair.Second.At - pair.First.At));
+        Assert.InRange(settlementReads.Count, 32, 34);
         if (autoSendEnabled)
         {
             Assert.InRange(broadcastAt!.Value - payoutRowAt.Value, TimeSpan.Zero, TimeSpan.FromMinutes(1));
@@ -250,10 +257,10 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
 
     private static string Row(string label, DateTime from, DateTime to)
     {
-        var span = to - from;
-        var text = span.TotalDays >= 1
+        var span = (to - from).Duration();
+        var text = (to < from ? "-" : "") + (span.TotalDays >= 1
             ? $"{(int)span.TotalDays} d {span.Hours:00} h {span.Minutes:00} min {span.Seconds:00} s"
-            : $"{(int)span.TotalHours:00} h {span.Minutes:00} min {span.Seconds:00} s";
+            : $"{(int)span.TotalHours:00} h {span.Minutes:00} min {span.Seconds:00} s");
         return $"{label,-48}{text}   ({from:MM-dd HH:mm:ss} -> {to:MM-dd HH:mm:ss})";
     }
 

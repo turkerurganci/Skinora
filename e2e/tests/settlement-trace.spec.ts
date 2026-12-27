@@ -38,10 +38,10 @@ import * as api from '../src/api';
  * Levers, all on the fake or in the DB, none on a verdict: the protection is
  * ended on the fake (`expire-protection`), the eligibility clock is brought
  * forward (DEPLOY_RUNBOOK §G.4 control 10a), and seedHappyPath shortens the
- * two settlement settings (second-sighting gap and read interval, seeded 60 and
- * 15 minutes) to 1 minute. The cron itself is a five-minute const, so a verdict
- * costs real time: scenario 1 spends up to ~15 minutes before COMPLETED's
- * payout pipeline, scenario 3 up to ~5.
+ * two settlement settings (second-sighting gap and read interval, seeded 10 and
+ * 15 minutes) to 1 minute. The job ticks every 10 seconds and reads a due row
+ * every 20 (T172r, consts), so a verdict costs ~1.5 minutes of real time before
+ * COMPLETED's payout pipeline.
  */
 
 test.beforeEach(async () => {
@@ -232,10 +232,10 @@ test('the seller reverses the trade during the protection: the settlement does n
   // AMBIGUOUS_DEPARTURE is the expected one here; REVERSAL_GATED covers a delivery
   // round that did see it), and both are admin cases.
   //
-  // An anomaly escalates only when two reads IN A ROW show it (T172g
-  // validation round 1, B-1/B-4): the first round only stamps
-  // SettlementAnomalySeenAt and waits, so the escalation costs two ticks of
-  // the five-minute cron — the same budget as a verdict.
+  // An anomaly escalates only when it is still there a second-sighting gap after
+  // it was first seen (T172g B-1/B-4, T172r; seeded 1 minute): the first round
+  // only stamps SettlementAnomalySeenAt and waits, so the escalation costs the
+  // same as a verdict.
   await setPayoutEligibleNow(txId);
   const escalated = await pollSettlementState(txId, (s) => s.settlementEscalatedAt !== null, {
     timeoutMs: SETTLEMENT_POLL_TIMEOUT_MS,

@@ -71,7 +71,7 @@ public class TradeProtectionTraceMigrationRehearsalTests : IntegrationTestBase
             {
                 "settlement.protection_overdue_hours=48|1",
                 "settlement.trace_read_interval_minutes=15|1",
-                "settlement.unprotected_second_sighting_minutes=60|1",
+                "settlement.unprotected_second_sighting_minutes=10|1",
             },
             rows);
     }

@@ -40,9 +40,9 @@ import * as api from '../src/api';
  *   4. A listing refuses a network it does not accept (07 §1.3).
  *
  * The two happy paths run CONCURRENTLY in one test: the settlement window
- * (02 §4.5.1) costs up to ~10 minutes of real cron time per test that reaches
- * COMPLETED (T172g: two context-2 sightings = two ticks of the five-minute
- * cron, plus the payout pipeline), and the two transactions wait it out
+ * (02 §4.5.1) costs minutes of real cron time per test that reaches
+ * COMPLETED (T172g: two context-2 sightings a minute apart, plus the payout
+ * pipeline), and the two transactions wait it out
  * together.
  */
 

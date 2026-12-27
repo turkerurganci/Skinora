@@ -42,14 +42,16 @@ public sealed class SettlementSettingsProvider : ISettlementSettingsProvider
     public const string ProtectionOverdueHoursKey = "settlement.protection_overdue_hours";
 
     /// <summary>
-    /// Plan K9: two context-2 sightings at least an hour apart — guards against
-    /// one stale or outlying read, and against a reversal started just before
-    /// the boundary showing up late. Settable upward; a non-positive value
-    /// falls back here (never to "one sighting is enough").
+    /// Two context-2 sightings at least this far apart — guards against one stale
+    /// or outlying read, and against a reversal started just before the boundary
+    /// showing up late. T172r (owner decision, 2026-12-27): 60 → 10; the hour was
+    /// itself the time in which a buyer could move the item on and leave the
+    /// payout to an admin. A non-positive value falls back here (never to "one
+    /// sighting is enough").
     /// </summary>
-    public const int DefaultUnprotectedSecondSightingMinutes = 60;
+    public const int DefaultUnprotectedSecondSightingMinutes = 10;
 
-    /// <summary>How often a trace-route row is re-read (rate budget, 08 §2.6).</summary>
+    /// <summary>How often a trace-route row is re-read outside its fast window (T172r; rate budget, 08 §2.6).</summary>
     public const int DefaultTraceReadIntervalMinutes = 15;
 
     /// <summary>Context 16 this long past the window start → admin.</summary>

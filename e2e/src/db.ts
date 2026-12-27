@@ -180,14 +180,16 @@ export async function seedHappyPath(): Promise<typeof seed> {
   );
 
   // T172g — the trace settlement (02 §4.5.1) needs TWO context-2 sightings at
-  // least `settlement.unprotected_second_sighting_minutes` apart (seeded 60),
-  // and re-reads a row only every `settlement.trace_read_interval_minutes`
+  // least `settlement.unprotected_second_sighting_minutes` apart (seeded 10),
+  // and outside the fast window (T172r: 10 min before PayoutEligibleAt to 2 h
+  // after it) re-reads a row only every `settlement.trace_read_interval_minutes`
   // (seeded 15). Both are admin-tunable and read straight from the table on
   // every job tick (no cache), so the harness shortens them to 1 minute the way
   // it opens the payout gate above. This shortens only the WAITING: the job
   // still reads the buyer's partner inventory for real, twice, and decides
-  // from what it sees. The cron itself (every 5 minutes, a const) is not
-  // touched, so a verdict costs two ticks = up to ~10 minutes of real time.
+  // from what it sees. The cron (every 10 seconds) and the fast window's
+  // 20-second pace are consts and are not touched: a verdict costs the gap plus
+  // a read or two, ~1.5 minutes of real time.
   await r().query(
     `UPDATE SystemSettings SET Value = '1', IsConfigured = 1, UpdatedAt = SYSUTCDATETIME()
      WHERE [Key] IN ('settlement.unprotected_second_sighting_minutes',
@@ -1112,16 +1114,15 @@ export async function pollSettlementState(
   return last;
 }
 
-/** Worst case for ONE settlement verdict on the trace route: the job runs on a
- *  five-minute cron (SettlementVerificationJob.Cron — a const, not a knob; each
- *  candidate costs rate-limited Steam reads), and a verdict needs two context-2
- *  sightings, i.e. two ticks (first sighting, then ≥ 1 minute later the second)
- *  = up to ~10 minutes, plus the round itself. */
+/** Generous ceiling for ONE settlement verdict on the trace route. Since T172r a
+ *  row in its fast window is read every 20 seconds and a verdict needs two
+ *  context-2 sightings ≥ 1 minute apart (seeded), so ~1.5 minutes is typical;
+ *  the ceiling dates from the five-minute cron and only bounds a failure. */
 export const SETTLEMENT_POLL_TIMEOUT_MS = 780_000;
 
 /** Poll until `SettlementVerifiedAt` is stamped — the 02 §4.5.1 re-read that
  *  `seller-payout-queue` requires before it queues anything. Since T172g that is
- *  two ticks of the five-minute cron (see {@link SETTLEMENT_POLL_TIMEOUT_MS}).
+ *  two separate reads (see {@link SETTLEMENT_POLL_TIMEOUT_MS}).
  *  Returns the last-seen row so a timeout reports WHY it never came. */
 export function pollSettlementVerified(
   transactionId: string,

@@ -51,7 +51,7 @@ import * as api from '../src/api';
  *   it sees it in the buyer's context 16, then needs two context-2 sightings. So
  *   the scenario also ends the protection of the buyer's copy
  *   (releaseProtectionAndOpenSettlement); the gap between the two sightings is
- *   shortened to 1 minute by seedHappyPath, the cron stays five minutes.
+ *   shortened to 1 minute by seedHappyPath; the reads are 20 s apart (T172r).
  */
 
 // WP19 inbox notifications across the P2P happy path, one per producer. Two of
@@ -178,8 +178,8 @@ test('happy path: CREATED → COMPLETED through the P2P chain, with WP19 notific
   //    the received item protected for 7 days (context 16), and the trace
   //    settlement waits while it sees it there. This makes the row a CANDIDATE
   //    and nothing more: settlement-verification reads the buyer's partner
-  //    inventory for real, twice (the e2e seed shortens the gap to 1 minute —
-  //    two ticks of the five-minute cron), and stamps SettlementVerifiedAt only
+  //    inventory for real, twice (the e2e seed shortens the gap to 1 minute),
+  //    and stamps SettlementVerifiedAt only
   //    because the traded item is genuinely there, unprotected.
   await releaseProtectionAndOpenSettlement(txId, api.newAssetIdOf(trade));
   const verified = await pollSettlementVerified(txId);

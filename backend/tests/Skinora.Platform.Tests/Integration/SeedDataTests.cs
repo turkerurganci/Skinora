@@ -114,14 +114,14 @@ public class SeedDataTests : IntegrationTestBase
     [Trait("Category", "Integration")]
     public async Task Seed_T172g_Trace_Settlement_Rows_Ship_Configured_With_Their_Defaults()
     {
-        // T172g (02 §4.5.1): two context-2 sightings ≥ 60 min apart, re-read
-        // every 15 min, context 16 past 48 h → admin; payout_settlement_days
+        // T172g (02 §4.5.1): two context-2 sightings ≥ 10 min apart (T172r; 60 before), re-read
+        // every 15 min outside the fast window, context 16 past 48 h → admin; payout_settlement_days
         // 8 → 7 (owner decision S3/K3).
         var rows = await Context.Set<SystemSetting>().AsNoTracking()
             .Where(s => s.Key.StartsWith("settlement.") || s.Key == "payout_settlement_days")
             .ToDictionaryAsync(s => s.Key);
 
-        Assert.Equal("60", rows["settlement.unprotected_second_sighting_minutes"].Value);
+        Assert.Equal("10", rows["settlement.unprotected_second_sighting_minutes"].Value);
         Assert.Equal("15", rows["settlement.trace_read_interval_minutes"].Value);
         Assert.Equal("48", rows["settlement.protection_overdue_hours"].Value);
         Assert.Equal("7", rows["payout_settlement_days"].Value);
