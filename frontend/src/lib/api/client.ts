@@ -115,7 +115,11 @@ async function unlessSignedOut(rotate: () => Promise<string | null>): Promise<st
   return current === before ? rotated : current;
 }
 
-/** Longest a sign-out waits for a running rotation. */
+/**
+ * Longest a sign-out waits here for a running rotation. When the server refuses
+ * the access token too, the sign-out request itself waits for the rotation, as
+ * any request does; that wait has no limit of its own.
+ */
 export const REFRESH_SETTLE_MS = 5_000;
 
 /**
