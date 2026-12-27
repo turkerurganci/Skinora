@@ -50,7 +50,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 
 | # | Ekran | Kategori | URL Pattern |
 |---|-------|----------|-------------|
-| S01 | Landing Page | Genel | `/` |
+| S01 | Landing Page | Genel | `/` (pazar yeri açıkken `/private-sale` — hedef, §7.17) |
 | S02 | Steam Login (+ ToS modal) | Genel | `/auth/steam`, `/auth/callback` |
 | S03 | Mobile Authenticator Uyarısı | Genel | `/auth/authenticator-required` |
 | S03a | Erişim Engeli (Geo-Block) | Genel | `/access-denied/geo` |
@@ -191,9 +191,9 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | 13.6–13.11 | Satıcı onayı, cevapsızlık, ret, engeller, Steam cevap vermedi | S29, S30 |
 | 13.12–13.13 | Alıcı ve satıcı iptalleri, ödememe, göndermeme | S29 |
 | 13.14 | Ödeme ve kesinleşme payı | S29 |
-| 13.15 | İlanların gizlenmesi ve dönmesi | S30 |
+| 13.15 | İlanların gizlenmesi ve dönmesi; işaret, askı, yaptırımda siparişin kapanması | S30, S29 |
 | 13.16 | Limitler ve yasaklar | S27, S28, S30, S31 |
-| 13.17 | Yönetici incelemesi, kaldırma, kapatma, kapasite | S32, S17, S16 |
+| 13.17 | Yönetici incelemesi, kaldırma, kapatma, kapasite; satıcının gördüğü sonuç | S32, S17, S16, S27, S30 |
 | 13.18 | Teslim, mutabakat, ödemenin sırada beklemesi | S29, S30 (Ödemeler), S32 (Kapasite) |
 | 13.19 | P2P ile kesişme, hesap silme | S06, S10, S30 |
 | 12.4 | Pazar yeri bildirimleri | S11 |
@@ -223,19 +223,19 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | Erişim / dil desteği | §21 | Tüm ekranlar (responsive + i18n) |
 | Kullanıcı sözleşmesi | §22 | S02 (ToS modal) |
 | Downtime yönetimi | §23 | Global banner bileşeni |
-| Pazar yeri — tanım, P2P ile ilişki | §24.1 | S06, S09, S17, §7.17 |
+| Pazar yeri — tanım, P2P ile ilişki | §24.1 | S01, S06, S09, S10, S17, §7.17 |
 | Pazar yeri — ilan | §24.2 | S27, S30, S32 |
 | Pazar yeri — liste, ürün, satıcı gizliliği | §24.3 | S24, S25, S26 |
-| Pazar yeri — sipariş akışı ve süreler | §24.4, §24.5 | S28, S29, S31 |
-| Pazar yeri — limitler ve yasaklar | §24.6 | S27, S28, S30, S17 |
-| Pazar yeri — güncellik ve kapasite | §24.7 | S28, S29, S30, S32 |
-| Pazar yeri — yönetim ve bildirimler | §24.8 | S32, S11, S23, S30 (Ödemeler) |
+| Pazar yeri — sipariş akışı ve süreler | §24.4, §24.5 | S28, S29, S30, S31 |
+| Pazar yeri — limitler ve yasaklar | §24.6 | S27, S28, S30, S31, S17 |
+| Pazar yeri — güncellik ve kapasite | §24.7 | S27, S28, S29, S30, S32, S17 |
+| Pazar yeri — yönetim ve bildirimler | §24.8 | S32, S10, S11, S16, S17, S23, S27, S29 (işlem kaydı), S30 (Ödemeler) |
 
 ### 3.3 Geri İzlenebilirlik: Ekranlar → Kaynaklar
 
 | Ekran | Akışlar (03) | Gereksinimler (02) |
 |-------|--------------|--------------------|
-| S01 | 2.1/1-2 | §11, §20, §21 |
+| S01 | 2.1/1-2 | §11, §20, §21, §24.1 |
 | S02 | 2.1/2-7, 3.1/2-5 | §11, §22 |
 | S03 | 2.1/6 | §11 |
 | S03a | 11a.1 (geo-block) | §21.1 (yasaklı bölgeler, geo-block) |
@@ -243,31 +243,31 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S03c | 11a.3 (sanctions) | §21.1 (sanctions screening) |
 | S03d | S14 hesap flag → Askıya Al kararı | §14.0 (hesap flag'i), §16.2 (flag'lenmiş hesap yönetimi) |
 | S05 | 2.1/8, 2.2/1 | §17 |
-| S06 | 2.2/2-16 | §2, §4, §5, §6, §8, §9, §12 |
+| S06 | 2.2/2-16, 13.19 | §2, §4, §5, §6, §8, §9, §12, §24.1 |
 | S07 | 2.2/17-20, 2.3-2.5, 3.2-3.5, 4.x, 5.x, 6.x, 7.x | §2-§5, §7, §10, §12.2, §13, §14 |
 | S08 | 9.1-9.3 | §12, §13 |
-| S09 | 9.3 | §13 |
-| S10 | 10.1-10.2 | §18.1, §19 |
-| S11 | 12.1-12.3 | §18 |
+| S09 | 9.3 | §13, §24.1 |
+| S10 | 10.1-10.2, 13.19 | §18.1, §19, §24.1, §24.8 |
+| S11 | 12.1-12.4 | §18, §24.8 |
 | S12 | 8.1 | §16 |
 | S13 | 8.2/1-2, 7.x | §14, §16 |
 | S14 | 8.2/3-4 | §14, §16 |
 | S15 | 8.3/1-2 | §16 |
-| S16 | 8.3/3 | §16 |
-| S17 | 8.4 | §3, §4.6, §5, §6.2, §8, §14, §16.2 |
+| S16 | 8.3/3, 13.17 | §16, §24.8 |
+| S17 | 8.4, 13.17 | §3, §4.6, §5, §6.2, §8, §14, §16.2, §24.1, §24.6, §24.7, §24.8 |
 | ~~S18~~ | — | **v3.0'da kaldırıldı** — kaynak akış (03 §8.5) ve gereksinim (02 §15) da kaldırıldı (§2.2, §8.7) |
 | S19 | 8.6 | §16.1 |
 | S20 | — (GAP-6'dan türetildi) | §16 (implied) |
 | S21 | — | §16.2 (audit log görüntüleme) |
-| S23 | — (T172s'ten türetildi) | §16 (platform durumunun izlenmesi) |
+| S23 | — (T172s'ten türetildi) | §16 (platform durumunun izlenmesi), §24.8 |
 | S24 | 13.1 | §24.3 |
 | S25 | 13.1, 13.5 | §24.3 |
 | S26 | 13.1 | §24.3 (satıcı profili, gizlilik) |
-| S27 | 13.2, 13.16 | §24.2, §24.6 |
-| S28 | 13.5, 13.16 | §24.4, §24.6 |
-| S29 | 13.5–13.14, 13.18 | §24.4, §24.5, §24.7, §24.8 (işlem kaydı) |
-| S30 | 13.3, 13.4, 13.7, 13.15, 13.16, 13.18 | §24.2, §24.6, §24.7, §24.8 (ödemeler sayfası) |
-| S31 | 13.5, 13.16 | §24.4 |
+| S27 | 13.2, 13.16, 13.17 | §24.2, §24.6, §24.7, §24.8 |
+| S28 | 13.5, 13.16 | §24.4, §24.5, §24.6, §24.7 |
+| S29 | 13.5–13.15, 13.18 | §24.4, §24.5, §24.7, §24.8 (işlem kaydı) |
+| S30 | 13.3, 13.4, 13.6–13.11, 13.15–13.19 | §24.2, §24.4, §24.5, §24.6, §24.7, §24.8 (ödemeler sayfası) |
+| S31 | 13.5, 13.16 | §24.4, §24.5, §24.6 |
 | S32 | 13.17, 13.18 | §24.7, §24.8 |
 
 ---
@@ -335,11 +335,14 @@ S11 Bildirimler
 ### 4.2a Pazar Yeri Navigasyonu (hedef)
 
 ```
+[Pazar yeri açıkken `/`] ── girişsiz ──→ S24 Pazar Yeri
+                         └─ girişli ───→ S05 Dashboard (bugünkü gibi)
+
 S24 Pazar Yeri
  ├── Ürün kartı ───────────→ S25 Ürün
  ├── "Satışa koy" ─────────→ S27 Satışa Koy ──→ S30 Satıcı Paneli
  ├── Hesap menüsü ─────────→ S31 Siparişlerim / S30 Satıcı Paneli
- └── "Özel satış" ─────────→ S05 Dashboard (girişsiz: S01)
+ └── "Özel satış" ─────────→ S05 Dashboard (girişsiz: S01, `/private-sale`)
 
 S25 Ürün
  ├── Satıcı adı ───────────→ S26 Satıcı Profili ──→ S28
@@ -639,7 +642,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 
 **Amaç:** Ziyaretçiyi platforma tanıtmak ve kayıt/giriş yaptırmak.
 
-**Erişim:** Herkese açık (auth gerekmez). Giriş yapmış kullanıcı `/` adresine gelirse S05'e yönlendirilir.
+**Erişim:** Herkese açık (auth gerekmez). Giriş yapmış kullanıcı `/` adresine gelirse S05'e yönlendirilir. *(Hedef: pazar yeri açılınca girişsiz ziyaretçi `/` adresinde S24'ü görür, bu sayfa `/private-sale` adresine taşınır; girişli kullanıcı için kural değişmez — §7.17.)*
 
 **Bilgi Hiyerarşisi:**
 
@@ -1505,7 +1508,7 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- Logo → S24. "Özel satış" → giriş yapmışta S05, yapmamışta S01'in özel satış tanıtımı (§7.17). "Yardım" → destek sayfası
+- Logo → S24 (`/market`). "Özel satış" → giriş yapmışta S05, yapmamışta S01'in özel satış tanıtımı (`/private-sale`, §7.17). "Yardım" → destek sayfası
 - Girişsizde "Bildirimler" ve hesap menüsü yerine "Steam ile giriş" durur; "Satışa koy" görünür, basınca girişe gider ve S27'ye döner
 - Hesap menüsü: Siparişlerim (S31), Satıcı paneli (S30), Özel satış paneli (S05), Profil (S08), Ayarlar (S10), Destek, Çıkış; yönetici rolünde "Yönetici paneli" (§4.2 kuralı)
 - Taslakta olmayan "Hafif makineli" ve "Ağır silah" eklendi: yoksa bu silahlar yalnız aramayla bulunurdu (öneriyle kaydedildi — ⚠). Kasa, çıkartma ve ajan kategorisi yoktur; satışa konamazlar
@@ -1519,13 +1522,14 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 | Yanıtta yer almaz | SteamID, Steam profil adresi, takas bağlantısı, inceleme bağlantısı. Hata yanıtları, sayfanın ilk HTML'i ve canlı güncellemeler dahil |
 | Avatar | Steam avatarı yerine adın baş harfi gösterilir. Steam avatarının adresi görselle aranıp profile götürebilir (öneriyle kaydedildi — ⚠) |
 | Eşyanın Steam kayıt numarası | Verilmez; ilan kendi kimliğini taşır (öneriyle kaydedildi — ⚠) |
-| S09 ile ilişki | S09'un adresi ve sunucu yanıtı SteamID taşır (`/users/:steamId`, 07 §5.5). Pazar yeri S09'a onaydan önce **hiç bağlantı vermez**; yerine S26 kullanılır. S09 değişmez ve pazar yeri bilgisi göstermez, `sellerId` ile SteamID'yi eşleyen herkese açık bir uç yoktur |
+| S09 ile ilişki | S09'un adresi ve sunucu yanıtı SteamID taşır (`/users/:steamId`, 07 §5.5). Pazar yeri S09'a onaydan önce **hiç bağlantı vermez**; yerine S26 kullanılır. S09 değişmez ve pazar yeri bilgisi göstermez, `sellerId` ile SteamID'yi doğrudan eşleyen herkese açık bir uç yoktur. Sınır: S09'un ucu girişsizdir; SteamID'si başka yerden bulunan adayı puan, hesap yaşı ve sayılarla doğrulamaya yarayabilir (02 §24.3 "Sınır" — ⚠). Bu uca istek sınırı 07'de kararlaştırılır (bugün "Public" grubu, 07 §2.9) |
+| Satıcı adı | Görünen addaki bağlantı ve SteamID benzeri metin gösterilmeden süzülür; süzme sunucuda yapılır, ham ad yanıtta yer almaz (kural 07'de) |
 | Onaydan sonra | İki taraf S29'da birbirinin Steam adını, avatarını ve S09 bağlantısını görür |
 | Alıcının gizliliği | Aynı kural alıcı için de geçerlidir: satıcı onaydan önce yalnız "Bir alıcı" ve puanını görür (öneriyle kaydedildi — ⚠) |
 
 **Ağ gösterimi:** ekranlar ağ adını sabit yazmaz; pazar yerinde açık ağların listesinden ve ilanın satılabilir ağlarından (02 §24.2) okur. Tek ağ açıkken seçim alanı yerine düz metin durur. Ağ adı her zaman `Ethereum (ERC-20)` / `TRON (TRC-20)` biçimindedir.
 
-**Ölçü gösterimi:** 3'ten az siparişi olan satıcıda ortalama onay ve teslim oranı yerine "Yeni satıcı" yazar. Puanı oluşmamış satıcıda puan yerine "Puanı henüz yok" yazar; 0 gösterilmez.
+**Ölçü gösterimi:** tanımlar 02 §24.3'tedir. 3 sipariş eşiği her ölçünün kendi paydasına uygulanır; eşiğin altındaki ölçünün yerine "Yeni satıcı" yazar, öteki ölçü yine gösterilir. İkisi de eşiğin altındaysa "Yeni satıcı" bir kez yazar. Puanı oluşmamış satıcıda puan yerine "Puanı henüz yok" yazar; 0 gösterilmez.
 
 **Hitap:** pazar yeri metinleri "sen" dilindedir ve "eşya" der (onaylanan taslak). P2P ekranlarının "siz" dili ve "item" sözcüğü değişmez.
 
@@ -1538,7 +1542,7 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 | S29, S30, S31 | Çalışır. S30'da ilanlar "Pazar yeri kapalı" nedeniyle gizli görünür; yalnız kaldırma açıktır (öneriyle kaydedildi — ⚠) |
 | Menüler | Süren siparişi ya da ilanı olmayan kullanıcıda pazar yeri bağlantıları çizilmez |
 
-**Askıdaki hesap (kısıtlı oturum):** S24–S26 herkese açık hâliyle gezilir. S29, S30 ve S31 salt okunur açılır, bütün eylemler gizlenir. S27 ve S28 → S03d.
+**Askıdaki hesap (kısıtlı oturum):** S24–S26 herkese açık hâliyle gezilir. S29, S30 ve S31 salt okunur açılır, bütün eylemler gizlenir. S27 ve S28 → S03d (öneriyle kaydedildi — ⚠). Onay bekleyen siparişleri askı anında kapanmıştır (03 §13.15).
 
 ---
 
@@ -1546,7 +1550,7 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 
 **Amaç:** satıştaki eşyaları gezmek, aramak ve süzmek.
 
-**Erişim:** herkese açık (`/market`). Erişim engelleri (§6.4) geçerlidir.
+**Erişim:** herkese açık (`/market`; pazar yeri açıkken girişsiz ziyaretçiye `/` adresinde de bu ekran açılır). Erişim engelleri (§6.4) geçerlidir.
 
 **Yerleşim:**
 
@@ -1638,13 +1642,13 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 | Alan | Açıklama |
 |---|---|
 | Ürün bilgisi | Nadirlik, ad, aşınma sınıfı, StatTrak / Souvenir, satıcı sayısı, satıştaki tekliflerin aşınma aralığı |
-| En ucuz teklif kutusu | Fiyat, satıcı (→ S26), puan ve tamamlanan işlem, komisyon, ağ ücreti, toplam, "Satın al". Altında: "Şimdi ödeme yapmazsın. Önce satıcı onaylar." |
+| En ucuz teklif kutusu | Fiyat, satıcı (→ S26), puan ve tamamlanan satış, komisyon, ağ ücreti, toplam, "Satın al". Altında: "Şimdi ödeme yapmazsın. Önce satıcı onaylar." |
 | Ağ ücreti satırı | Teklifin ağı ücret almıyorsa "Yok". Teklif birden çok ağ kabul ediyorsa kutu en düşük toplamı veren ağla hesaplanır ve ağın adını yazar; seçim S28'dedir (öneriyle kaydedildi — ⚠) |
-| Teklif satırı | Satıcı (ad, puan, tamamlanan işlem), ortalama onay, teslim oranı, aşınma değeri ve çubuğu, desen numarası, varsa desen fazı, çıkartmalar (üzerine gelince ya da dokununca adları), satılabilir ağlar, fiyat, "Satın al" |
+| Teklif satırı | Satıcı (ad, puan, tamamlanan satış), ortalama onay, teslim oranı, aşınma değeri ve çubuğu, desen numarası, varsa desen fazı, çıkartmalar (üzerine gelince ya da dokununca adları), satılabilir ağlar, fiyat, "Satın al" |
 | Etiketler | İlk satırda "En ucuz"; kullanıcının kendi ilanında "Senin ilanın" ve düğme yerine "Düzenle" (→ S30) |
 | Sıralama | En düşük fiyat (varsayılan, eşitlik kuralı 02 §24.3), en düşük aşınma, en hızlı onay |
 
-> **"En hızlı onay" seçeneği:** 02 §24.3 "ölçüler sıralamayı etkilemez" der. Bu, varsayılan sıraya uygulanır; alıcının kendi seçtiği görünüm sırası ayrıdır ve "En ucuz" etiketini değiştirmez. "Yeni satıcı"lar bu sıralamada sona gelir (öneriyle kaydedildi — ⚠).
+> **"En hızlı onay" seçeneği:** ölçüler varsayılan sıralamayı etkilemez, alıcı isterse onay süresine göre sıralar (02 §24.3). Bu seçim "En ucuz" etiketini değiştirmez. Onay süresi ölçüsü oluşmamış satıcılar bu sıralamada sona gelir (öneriyle kaydedildi — ⚠).
 
 > Steam fiyatı alıcıya gösterilmez ve bu ekranın sunucu yanıtında yer almaz (02 §24.2).
 
@@ -1674,7 +1678,7 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 **Yerleşim ve alanlar:**
 
 1. **Başlık:** baş harf, görünen ad, "Mart 2026'dan beri üye", etiketler: "Steam ile giriş yaptı"; son bilinen sonuca göre "Mobil doğrulama açık"; görünür ilanı varsa "Şu an satışta" (etiketler onaylanan taslaktandır, 02'de yazmaz — öneriyle kaydedildi — ⚠)
-2. **Ölçüler:** puan, tamamlanan satış, ortalama onay, teslim oranı. Tamamlanan satış, satıcının iki kanalda tamamladığı satışların sayısıdır (öneriyle kaydedildi — ⚠)
+2. **Ölçüler:** puan, tamamlanan satış, ortalama onay, teslim oranı. Tamamlanan satış, satıcının iki kanalda tamamladığı satışların sayısıdır; alımları sayılmaz (02 §24.3)
 3. **Uyarı:** "Satıcının Steam profili, siparişin onaylandıktan sonra görünür. Skinora dışında ödeme isteyen satıcıyı destek ekibine bildir."
 4. **İlanları:** S24 kartları; satıcı sayısı yerine "Hemen al" yazar ve kart o ilanla S28'i açar
 
@@ -1720,7 +1724,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Senin fiyatın | En çok iki hane, USDT |
 | Alıcı öder | Fiyat + komisyon. TRON kabul ediliyorsa altında "TRON'da ağ ücreti eklenir" |
 | Ağlar | Pazar yerinde açık ağlar; ödeme adresi olmayan ağ seçilemez, "Profilinden adres ekle" yazar. Alt sınırın altındaki satırda "Bu fiyatta TRON kullanılamaz" |
-| Yayın özeti | Eşya sayısı, 30 gün, ağlar, maskeli ödeme adresleri, fiyatların toplamı "Eline geçecek toplam". TRON seçiliyse "TRON'da gönderim ücretinin bir kısmı alacağından düşebilir" (02 §4.7) |
+| Yayın özeti | Eşya sayısı, 30 gün, ağlar, maskeli ödeme adresleri, fiyatların toplamı "Eline geçecek toplam". TRON seçiliyse "TRON'da gönderim ücretinin bir kısmı alacağından düşebilir" (02 §4.7). Her zaman: "Ödemen teslimden en erken 7 gün sonra gönderilir; yoğun günlerde sırada bekleyebilir." (02 §24.7; gün mutabakat ayarından okunur) |
 
 **Seçilemeyen eşyanın nedenleri:** "Steam takas kilidinde" · "Teslimi doğrulanamıyor (kasa, çıkartma, ajan)" · "Açık bir özel satış işleminde" · "Zaten satışta".
 
@@ -1733,7 +1737,9 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Envanter gizli | "Steam envanterin gizli. Herkese açık yapınca burada görünür." + Steam ayar bağlantısı + "Yeniden oku" |
 | Satılabilir eşya yok | "Envanterinde satışa konabilecek eşya yok." + nedenlerin özeti |
 | Yayınlanıyor | Düğme bekler; ikinci basış istek göndermez |
-| Sonuç | Eşya eşya: "Yayınlandı" · "İncelemede — fiyat Steam fiyatından çok farklı, ekibimiz bakacak" · "Yayınlanmadı" + neden. Düğmeler: "Satıcı paneline git", "Kalanları düzelt" |
+| Yayınlama isteğinin sonucu belirsiz (zaman aşımı, bağlantı koptu) | "Sonuç denetleniyor…"; hangi eşyaların yayınlandığına bakılır. Yayınlananlar sonuç listesine geçer, kalanlar fiyatlarıyla formda durur ve yeniden denenir. Denetim de olmazsa "Sonucu öğrenemedik. Yeniden denemeden önce Satıcı paneline bak." Aynı eşya iki kez yayınlanmaz (yinelenen istek kuralı 07'de) |
+| Hata | C15 + "Tekrar dene"; seçim ve fiyatlar korunur |
+| Sonuç | Eşya eşya: "Yayınlandı" · "İncelemede" + nedene göre metin (fiyat: "Fiyat Steam fiyatından çok farklı, ekibimiz bakacak"; daha önce kaldırılmış eşya: "Bu eşyanın önceki ilanını ekibimiz kaldırmıştı, yeniden bakacağız"; uyuyan hesap: yalnız "Ekibimiz bakacak"; birden çoksa hepsi) · "Yayınlanmadı" + neden. Düğmeler: "Satıcı paneline git", "Kalanları düzelt" |
 | Kapalı | §7.8 |
 
 **Engeller (form yerine kutu):**
@@ -1742,6 +1748,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 |---|---|
 | Satış yasağı | "Şu an satışa çıkamazsın. Son 7 günde 3 siparişi tamamlamadın. Yasak {saat}'te kendiliğinden biter." + geri sayım |
 | Satıcı incelemesi | "Satışların incelemede. Sonuç çıkınca haber vereceğiz." |
+| Satıcı incelemesi onaylanmadı | "Satışların incelendi ve onaylanmadı. Yeni ilan açamazsın. Yanlış olduğunu düşünüyorsan destek ekibine yaz." + "Desteğe yaz" |
 | İlan sınırı dolu | "En çok {n} ilanın olabilir. Yer açmak için bir ilanını kaldır." |
 | Ödeme adresi yok | "Açık ağlarda ödeme adresin yok. Profilinden ekle." |
 | Adres bekleme süresinde | "Ödeme adresini yeni değiştirdin. Güvenlik için {süre} sonra satışa koyabilirsin." |
@@ -1765,8 +1772,8 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 
 1. **Eşya ve satıcı:** görsel, ad, aşınma, desen, çıkartmalar; satıcı adı ve ölçüleri
 2. **Ağ:** satılabilir ağlar, her birinin toplamı ("Ethereum — 51.00 USDT"). Tek ağda düz metin; birden çoksa hiçbiri seçili gelmez (S07 ile aynı)
-3. **Teslim ve iade:** takas bağlantısı ve seçilen ağın iade adresi profilden, maskeli. Yoksa giriş alanı (iade adresi C11) ve "Profiline kaydedilir". Bu siparişe özel adres girilmez; "Değiştir" → S08 ve bekleme süresi uyarısı
-4. **Ödeme özeti:** eşya fiyatı, komisyon (%2), ağ ücreti, toplam; "Siparişi ver". Altında: "Şimdi para istenmez. Satıcı 30 dakika içinde onaylarsa ödemen için 60 dakikan olur. Onaydan sonra ödemezsen puanın düşer."
+3. **Teslim ve iade:** takas bağlantısı ve seçilen ağın iade adresi profilden, maskeli. Yoksa giriş alanı (iade adresi C11) ve "Profiline kaydedilir". Bu siparişe özel adres girilmez; "Değiştir" → S08 ve bekleme süresi uyarısı. **Başka ağda iade adresi olan alıcı** yeni ağa ilk adresini eklerken Steam onayı verir ve bekleme süresi başlar (02 §12.3, 03 §13.5); giriş alanının yanında önceden yazar: "Bu ağa adres eklersen güvenlik için {süre} bu ağda sipariş veremezsin." Kayıttan sonra "Siparişi ver" kapalıdır ve kalan süre görünür. Hiç iade adresi olmayan alıcıda onay ve bekleme yoktur
+4. **Ödeme özeti:** eşya fiyatı, komisyon (%2), ağ ücreti, toplam; "Siparişi ver". Altında: "Şimdi para istenmez. Satıcı 30 dakika içinde onaylarsa ödemen için 60 dakikan olur. Onaydan sonra ödemezsen puanın düşer." Hemen altında: "USDT'n cüzdanında hazır olsun. Borsadan ilk çekim 48–72 saat sürebilir." (S07'deki T167 uyarısının erken ve kısa hâli)
 
 **Durumlar:**
 
@@ -1780,6 +1787,9 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Başkası aldı | "Bu eşyayı az önce başkası aldı." + sıradaki teklif kartı |
 | Teklif satışta değil | "Bu teklif artık satışta değil." + sıradaki teklif kartı. Satıcı tarafındaki neden söylenmez |
 | Kendi ilanı | "Kendi ilanını satın alamazsın." |
+| Sipariş isteğinin sonucu belirsiz (zaman aşımı, bağlantı koptu) | "Siparişin oluşup oluşmadığına bakıyoruz…"; oluştuysa S29 açılır, oluşmadıysa "Sipariş oluşmadı" + "Yeniden dene". Denetim de olmazsa "Sonucu öğrenemedik. Başka sipariş vermeden önce Siparişlerim'e bak." + S31. Yeniden deneme ikinci sipariş açmaz (yinelenen istek kuralı 07'de) |
+| İlan bulunamadı (404) | "Bu ilan bulunamadı." + "Pazar yerine dön" |
+| Hata (sayfa yüklenemedi) | C15 + "Tekrar dene"; ağ seçimi korunur |
 | Kapalı | §7.8 |
 
 **Engeller:**
@@ -1837,9 +1847,9 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Ödeme bekleniyor | S07 ödeme bloğu + geri sayım. Eylem: **Siparişi iptal et** (sebep zorunlu, puan uyarısı) | "Alıcının ödemesi bekleniyor. Eşyayı henüz gönderme." Eylem: **Siparişi iptal et** (sebep zorunlu; puan ve satış yasağı uyarısı) |
 | Kesinleşme bekleniyor | "Ödeme süresi doldu. **Yeni ödeme gönderme.** Gönderdiysen kesinleşmesi bekleniyor." Adres, tutar, QR gösterilmez. İptal yok. Pay uzadıysa "Ağ yavaş, beklemeye devam ediyoruz" | "Ödeme süresi doldu, sonucu bekliyoruz. Eşyayı henüz gönderme." İptal yok |
 | Teslim bekleniyor | S07 `PAYMENT_RECEIVED` alıcı | S07 `PAYMENT_RECEIVED` satıcı |
-| Teslim edildi | S07 `ITEM_DELIVERED` alıcı | S07 `ITEM_DELIVERED` satıcı. Ödeme sırada bekliyorsa: "Ödemen sırada bekliyor. Bugünkü gönderim sınırı doldu; sıra sana gelince kendiliğinden gönderilir. Paran emanette, senden bir şey beklenmiyor." |
+| Teslim edildi | S07 `ITEM_DELIVERED` alıcı | S07 `ITEM_DELIVERED` satıcı. Ödeme sırada bekliyorsa: "Ödemen sırada bekliyor. Bugünkü gönderim sınırı doldu; sıra sana gelince kendiliğinden gönderilir. Paran emanette, senden bir şey beklenmiyor." Mutabakat bitti, sıra sorunu yok ama ödeme henüz gitmediyse (yönetici onayı, yeniden deneme, ücret ertelemesi): "Gönderim hazırlanıyor. Senden bir şey beklenmiyor." |
 | Tamamlandı | S07 `COMPLETED` | S07 `COMPLETED` + ödeme özeti |
-| İptal / iade | S07 `CANCELLED_*` / `REFUNDED`. İade sınırda bekliyorsa: "İaden onay bekliyor. Paran güvende, onaylanınca iade adresine gönderilir." | S07 `CANCELLED_*` / `REFUNDED` |
+| İptal / iade | S07 `CANCELLED_*` / `REFUNDED`. İade sınırda bekliyorsa: "İaden sırada bekliyor. Paran güvende; sıra gelince ya da ekibimiz onaylayınca iade adresine gönderilir." | S07 `CANCELLED_*` / `REFUNDED` |
 | İnceleme, dondurma, itiraz | S07 ile aynı | S07 ile aynı |
 
 **Onaydan önce kapanan siparişin metinleri:**
@@ -1853,6 +1863,8 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Steam cevap vermedi | "Steam cevap vermediği için sipariş onaylanamadı." + sıradaki teklif | "Steam cevap vermedi. Sana kusur yazılmadı, ilanın listeye döndü." |
 | Alıcı vazgeçti | "Siparişten vazgeçtin." + kalan hak | "Alıcı vazgeçti, ilanın listeye döndü." |
 | Satıcının limiti, yasağı ya da incelemesi | "Satıcı şu an satış yapamıyor." + sıradaki teklif | S30'daki gizlenme nedeni |
+| Satıcı işaretlendi, askıya alındı ya da yaptırımla eşleşti | "Satıcı şu an satış yapamıyor." + sıradaki teklif; ayrıntı yazılmaz | "Sipariş kapandı." + kendi hesabının durumu (S07'deki neden metni; yaptırımda S03c, askıda S03d) |
+| Alıcı işaretlendi, askıya alındı ya da yaptırımla eşleşti | "Sipariş kapandı. Senden para istenmedi." + kendi hesabının durumu (aynı kaynaklar). Sıradaki teklif gösterilmez | "Sipariş kapandı. Sana kusur yazılmadı, ilanın listeye döndü." Neden yazılmaz |
 | Pazar yeri kapatıldı | "Pazar yeri geçici olarak kapatıldı. Senden para istenmedi." | "Pazar yeri geçici olarak kapatıldı." |
 | Yönetici iptali | "Sipariş ekibimiz tarafından iptal edildi." + not | Aynı |
 
@@ -1860,11 +1872,11 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 - Alıcı yasaklandıysa sıradaki teklif yerine yasak metni (§7.13) gösterilir
 - Onaydan sonra satıcının ödemeden önce iptal ettiği siparişte de sıradaki teklif gösterilir
 
-**Onaylama hataları (satıcı, sipariş açık kalır):** "Steam şu an cevap vermiyor. Süren bitmeden yeniden dene; süre dolarsa sana kusur yazılmaz." · "Sipariş artık açık değil" (süre doldu, alıcı vazgeçti; sayfa yenilenir).
+**Onaylama hataları (satıcı, sipariş açık kalır):** "Steam şu an cevap vermiyor. Süren bitmeden yeniden dene; süre dolarsa sana kusur yazılmaz." · "Sipariş artık açık değil" (süre doldu, alıcı vazgeçti, taraflardan birinin hesap durumu değişti; neden ayrıca yazılmaz, sayfa yenilenir).
 
-**Onay pencereleri:** Reddet — "Bu ilan listeden kalkar. 7 günde 3 farklı alıcıyla 3 kez olursa 24 saat satışa çıkamazsın." · Siparişten vazgeç — "Puanın etkilenmez. 24 saatte {n} hakkın kaldı."
+**Onay pencereleri:** Siparişi iptal et (alıcı, onaydan sonra) — S07 penceresine ek: "Ödeme gönderdiysen iptal etme. Ödemenin görünmesi zaman alır (Ethereum'da 13–19 dakika); iptal edersen ağ ücreti kesilerek iade edilir." · Reddet — "Bu ilan listeden kalkar. 7 günde 3 farklı alıcıyla 3 kez olursa 24 saat satışa çıkamazsın." · Siparişten vazgeç — "Puanın etkilenmez. 24 saatte {n} hakkın kaldı."
 
-**İşlem kaydı:** siparişin zaman damgalı adımları, en eski üstte: sipariş oluşturuldu, eşyanın satıcıda olduğu doğrulandı, satıcıya bildirim gitti, onaylandı, ödeme görüldü ve kesinleşti, teslim doğrulandı, ödeme gönderildi (işlem hash'iyle) ya da kapanış nedeni. Karşı tarafın engel ayrıntısı, SteamID'si ve onaydan önceki adı yazılmaz.
+**İşlem kaydı:** siparişin zaman damgalı adımları, en eski üstte: sipariş oluşturuldu, eşyanın satıcıda olduğu doğrulandı, satıcıya bildirim gitti, onaylandı, ödeme kesinleşti (platform yalnız kesinleşmiş ödemeyi görür, 02 §24.5), teslim doğrulandı, ödeme gönderildi (işlem hash'iyle) ya da kapanış nedeni. Karşı tarafın engel ayrıntısı, SteamID'si ve onaydan önceki adı yazılmaz.
 
 **Durumlar:** yükleniyor (iskelet) · hata (C15) · bulunamadı (404) · bağlantı koptu ("Bilgiler güncel olmayabilir" + yenile). Evre değişince sayfa kendiliğinden güncellenir. Dondurulan sürede C02'nin donmuş hâli gösterilir.
 
@@ -1897,7 +1909,8 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Anahtar kapalı | "Satışta değilsin. Alıcılar ilanlarını görmüyor." | Anahtar |
 | Sipariş sınırı | "Teslim etmediğin {n} siparişin var. Birini teslim edince ilanların döner." | "Siparişlere git" |
 | Satış yasağı | "{saat}'e kadar satışa çıkamazsın. Son 7 günde 3 siparişi tamamlamadın." | Geri sayım |
-| Satıcı incelemesi | "Satışların incelemede. Onaylanmış siparişlerin sürüyor." | — |
+| Satıcı incelemesi | "Satışların incelemede. Onaylanmış siparişlerin sürüyor. Sonuç çıkınca haber vereceğiz." | — |
+| Satıcı incelemesi onaylanmadı | "Satışların incelendi ve onaylanmadı, ilanların kapalı. Onaylanmış siparişlerin sürüyor. Yanlış olduğunu düşünüyorsan destek ekibine yaz." | "Desteğe yaz" |
 | Hesap koşulu | S27'deki neden metni | İlgili sayfa |
 | Pazar yeri kapalı | "Pazar yeri geçici olarak kapalı. Açılınca ilanların kendiliğinden döner." | — |
 
@@ -1927,9 +1940,10 @@ Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüz
 |---|---|
 | Kesinleşmeyi bekleyen | Teslim edilmiş siparişler; tutar, en erken ödeme tarihi ("en erken" sözüyle, §7.3) |
 | Sırada bekleyen | Mutabakatı tamamlanmış, günlük sınır yüzünden bekleyenler; tutar, ne zamandır beklediği, "Paran emanette, sıra gelince kendiliğinden gönderilir". Kesin gün yazılmaz |
+| Gönderimi hazırlanan | Mutabakatı tamamlanmış, sırada beklemeyen ama henüz gitmemiş ödemeler: yönetici onayı bekleyen, başarısız olup yeniden denenen, ağ ücreti yüzünden ertelenen (02 §4.5, §4.7). Tutar, ne zamandan beri; "Gönderim hazırlanıyor. Senden bir şey beklenmiyor." Neden ve kesin gün yazılmaz (öneriyle kaydedildi — ⚠) |
 | Gönderilen | Tarih, net tutar, ağ, maskeli adres, işlem hash'i |
 
-Üstte her bölümün toplamı. Yalnız pazar yeri satışları listelenir. İtirazlı ya da dondurulmuş ödeme bölümünde "İncelemede" rozetiyle durur. CSV yoktur.
+Üstte her bölümün toplamı. Teslim edilmiş her sipariş, ödemesi gidene ya da iade edilene kadar tam bir bölümde durur; hiçbir an sayfadan kaybolmaz. Yalnız pazar yeri satışları listelenir. İtirazlı ya da dondurulmuş ödeme bölümünde "İncelemede" rozetiyle durur. CSV yoktur.
 
 **Durumlar:** her sekmede yükleniyor (iskelet), boş ("Henüz siparişin yok", "Henüz ödemen yok"), hata (C15). Kapalı ve askı: §7.8.
 
@@ -1953,12 +1967,12 @@ Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüz
 
 ### 7.17 Pazar Yerinin Var Olan Ekranlara Etkisi
 
-P2P ekranlarının görünüşü ve davranışı değişmez. Aşağıdakiler dışında dokunulmaz.
+P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dışında değişmez (02 §24.1 istisna 8–10). Bütün siteyi etkileyen tek görünüş değişikliği varsayılan temanın açık olmasıdır (§11.9).
 
 | Ekran | Etki |
 |---|---|
 | Başlık (S05–S11) | Başa "Pazar yeri" bağlantısı eklenir; Panel, "Yeni işlem" ve diğerleri yerinde kalır. Hesap menüsüne "Siparişlerim" ve "Satıcı paneli" eklenir. Pazar yeri kapalıysa §7.8 kuralı |
-| S01 Açılış | Pazar yeri **açıkken** `/` S24'ü açar; S01 `/private-sale` adresinde özel satış tanıtımı olarak kalır, içeriği değişmez. **Kapalıyken** bugünkü gibidir (girişsize S01, girişliye S05) (öneriyle kaydedildi — ⚠) |
+| S01 Açılış | Pazar yeri **açıkken** girişsiz ziyaretçi `/` adresinde S24'ü görür; **giriş yapmış kullanıcı bugünkü gibi S05'e gider.** S01 `/private-sale` adresinde özel satış tanıtımı olarak kalır, içeriği değişmez (02 §24.1 istisna 8). **Kapalıyken** bugünkü gibidir (girişsize S01, girişliye S05) (öneriyle kaydedildi — ⚠) |
 | S02 Giriş | Dönüş adresi varsa oraya (S27, S28, S29); yoksa bugünkü gibi S05 |
 | S05 Panel | Yalnız P2P işlemlerini listeler. Puan ve başarı oranı iki kanalı birlikte sayar (02 §24.1 istisna 1) |
 | S06 İşlem oluşturma | Yeni ret metni: "Bu eşyanın pazar yerinde süren bir siparişi var. Sipariş sonuçlanınca yeniden dene." (02 §24.1 istisna 2). Satıştaki eşya seçilebilir; ilan kendiliğinden kalkar |
@@ -1966,7 +1980,7 @@ P2P ekranlarının görünüşü ve davranışı değişmez. Aşağıdakiler dı
 | S08 Profil | Alanlar aynı. Ödeme adresini değiştirme uyarısına, ilanı olan satıcıda "Bu ağdaki ilanların bekleme süresi bitene kadar satın alınamaz" eklenir |
 | S09 Profil (Public) | Değişmez, pazar yerinden bağlantı verilmez (§7.8). S29'da onaydan sonra bağlantı verilir |
 | S10 Ayarlar | Kapatma ve silmede onay bekleyen sipariş aktif işlem sayılır. Silme uyarısına "İlanların kaldırılır" eklenir |
-| S11 Bildirimler | Yeni türler: sipariş, ilan, ödeme sırası (03 §12.4). Sipariş bildirimi → S29, ilan bildirimi → S30, "İlanların gizlendi" → S30 durum kutusu |
+| S11 Bildirimler | Yeni türler: sipariş, ilan, satıcı incelemesinin sonucu, ödeme sırası (03 §12.4). Sipariş bildirimi → S29, ilan bildirimi → S30, "İlanların gizlendi" ve satıcı incelemesinin sonucu → S30 durum kutusu |
 | S03, S03a–S03d | Değişmez; pazar yerinden de aynı kurallarla açılır |
 | Alt bilgi | Pazar yeri sayfalarında sütunlu: Pazar yeri (Tüm eşyalar, Satışa koy, Özel satış), Yardım, Yasal. "Valve ve Steam ile bağlantılı değildir." P2P sayfalarındaki alt bilgi değişmez |
 | Yönetici ekranları | §8.13 |
@@ -2571,7 +2585,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 | Sekme | İçerik |
 |---|---|
-| İncelemeler | İki tablo. **İlan:** eşya, satıcı (→ S20), girilen fiyat, Steam fiyatı, sapma, neden (fiyat yüksek / fiyat düşük / uyuyan hesap), bekleme süresi. **Satıcı (yüksek hacim):** satıcı, 24 saatteki sayı ve tutar (iki kanal ayrı ayrı), eşik, gizlenen ilan ve kapanan sipariş sayısı |
+| İncelemeler | İki tablo. **İlan:** eşya, satıcı (→ S20), girilen fiyat, Steam fiyatı, sapma, nedenlerin tamamı (fiyat yüksek / fiyat düşük / uyuyan hesap / daha önce kaldırıldı — önceki gerekçe, tarih ve yöneticiyle), bekleme süresi. **Satıcı (yüksek hacim):** satıcı, 24 saatteki sayı ve tutar (iki kanal ayrı ayrı), eşik, gizlenen ilan ve kapanan sipariş sayısı |
 | İlanlar | Arama (eşya adı, satıcı adı ya da SteamID, ilan no), durum ve ağ süzgeci. Satırda durum, gizlenme nedenlerinin tamamı, fiyat, bitiş, süren sipariş |
 | Siparişler | Arama (sipariş no, taraf, eşya), evre, ağ ve tarih süzgeci. Onaydan sonraki sipariş → S16; önceki, bu ekranda ayrıntı penceresi: taraflar, sabitlenen değerler, işlem kaydı, onay denemeleri ve nedenleri |
 | Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Okunamayan değer 0 değil "Okunamadı" yazar |
@@ -2582,8 +2596,8 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 |---|---|
 | İlanı onayla | "Bu fiyat ve daha düşüğü için geçerlidir." İsteğe bağlı not |
 | İlanı reddet | Gerekçe zorunlu, satıcıya gösterilir |
-| Satıcıyı onayla | "İlanları döner; yüksek hacim kuralı 24 saat yeniden uygulanmaz." |
-| Satıcıyı onaylama | "İlanları gizli kalır." + hesap kararı için S20 / S14 bağlantısı. "Hesap işareti ve askı P2P'yi de etkiler" uyarısı |
+| Satıcıyı onayla | "İlanları döner; yüksek hacim kuralı 24 saat yeniden uygulanmaz. Satıcıya sonuç bildirilir." |
+| Satıcıyı onaylama | "İlanları gizli kalır, satıcıya sonuç bildirilir." Satır "Onaylanmayanlar" süzgecinde kalır; karar oradan sonradan onaya çevrilebilir (öneriyle kaydedildi — ⚠). + hesap kararı için S20 / S14 bağlantısı. "Hesap işareti ve askı P2P'yi de etkiler" uyarısı |
 | İlanı kaldır | Gerekçe zorunlu, satıcıya gösterilir. Süren sipariş varsa: "Sipariş sürer. Onu ayrıca iptal etmelisin." |
 | Siparişi iptal et | Sebep zorunlu. Onay bekleyende "Para istenmedi, iade yok"; sonrası S16'daki pencere |
 
@@ -2635,7 +2649,7 @@ Her eylem denetim kaydına (S21) yazılır.
 | TRON sipariş tavanı | Değeri TRON açılmadan belirlenir |
 
 - **Pazar yerini kapatma** penceresi: "{n} onay bekleyen sipariş kapanacak, kimseye kusur yazılmayacak. Onaylanmış {m} sipariş ve özel satış sürecek."
-- Açma, kapatma ve açık ağlar hemen uygulanır. Süre ve pay değişikliği süren siparişin sabitlenmiş değerlerini değiştirmez (öneriyle kaydedildi — ⚠)
+- Açma, kapatma ve açık ağlar hemen uygulanır. Süre ve **kesinleşme payı** değişikliği süren siparişi etkilemez; **ödeme ve iade payı** ile kuyruk sınırı kapasite ayarıdır, bekleyenler dahil hemen uygulanır (öneriyle kaydedildi — ⚠)
 - Ortak para çıkış tavanları burada yoktur; dağıtım ayarıdır (02 §24.7)
 
 ---
@@ -2814,7 +2828,7 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 
 ### 11.9 Pazar yeri görünüşü (hedef)
 
-Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve anlam renkleri §11.1–§11.3'tür; taslak bugünkü temadan türetildi. **Aşağıdakiler yalnız S24–S31'de geçerlidir; P2P ekranları ve ortak bileşenlerin varsayılan görünüşü değişmez.**
+Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve anlam renkleri §11.1–§11.3'tür; taslak bugünkü temadan türetildi. **Aşağıdakiler yalnız S24–S31'de geçerlidir; P2P ekranlarının yerleşimi ve ortak bileşenlerin kuralları değişmez. Tek istisna "Varsayılan tema" satırıdır: o bütün siteyi etkiler.**
 
 **Taslak ile §11 farkları:**
 

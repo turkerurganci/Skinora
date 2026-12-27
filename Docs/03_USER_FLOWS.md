@@ -826,7 +826,7 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 1. Kullanıcı cüzdan adresi tanımlar veya ödeme gönderir
 2. Sistem cüzdan adresini yaptırımlı adres listesiyle karşılaştırır
 3. **Eşleşme →** Yeni işlem/adres kaydı engellenir, hesap flag'lenir (hesap flag'i), admin'e bildirim gider
-4. **Aktif işlem varsa →** Kullanıcının tüm aktif işlemlerine otomatik EMERGENCY_HOLD uygulanır (§8.8). Timeout durur, akışlar bekler. Admin inceleyip karar verir (devam/iptal)
+4. **Aktif işlem varsa →** Kullanıcının tüm aktif işlemlerine otomatik EMERGENCY_HOLD uygulanır (§8.8). Timeout durur, akışlar bekler. Admin inceleyip karar verir (devam/iptal). *Pazar yeri (hedef): satıcı onayı bekleyen sipariş henüz işlem değildir; dondurulmaz, o an kapanır (§13.15)*
 5. **Eşleşme yok →** Normal akış devam eder
 6. Tarama listesi admin tarafından güncellenebilir
 
@@ -887,9 +887,10 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 | Satıcı | İlanlar gizlendi | "İlanların gizlendi" + neden + varsa açma bağlantısı | §13.15 |
 | Satıcı | İlanın bitmesine 3 gün kaldı | "{n} ilanının süresi bitiyor. Tek işlemle uzat" | §13.4 |
 | Satıcı | İlan incelemeye düştü / sonuçlandı / yönetici kaldırdı | "İlanın incelemede" · "İlanın onaylandı" · "İlanın reddedildi" + gerekçe · "İlanın kaldırıldı" + gerekçe (sonuncusu öneriyle kaydedildi — ⚠) | §13.17 |
+| Satıcı | Satıcı incelemesi sonuçlandı | "Satış incelemen tamamlandı, ilanların yeniden satışta" · "Satış incelemen tamamlandı, satışların onaylanmadı" + destek bağlantısı | §13.17 |
 | Satıcı | Ödeme günlük sınıra takıldı | "Ödemen sırada bekliyor" | §13.18 |
 | Alıcı | Satıcı onayladı | "Satıcı onayladı. 60 dakika içinde öde" | §13.6 |
-| Alıcı | Sipariş kapandı | "Siparişin kapandı" + neden + varsa sıradaki teklif. Alıcının kendisi vazgeçtiyse gitmez (öneriyle kaydedildi — ⚠) | §13.7–§13.11, §13.13, §13.15 |
+| Alıcı | Sipariş kapandı | "Siparişin kapandı" + neden + varsa sıradaki teklif. Satıcının hesap durumundan kapandıysa neden yerine "Satıcı şu an satış yapamıyor" yazar. Alıcının kendisi vazgeçtiyse gitmez (öneriyle kaydedildi — ⚠) | §13.7–§13.11, §13.13, §13.15 |
 | Yönetici | İlan ya da satıcı incelemeye düştü | "İnceleme bekleyen ilan" · "İnceleme bekleyen satıcı" | §13.17 |
 | Yönetici | Kota yaklaştı, ödeme 3 günden uzun bekledi, ağ kuyruk sınırıyla kapandı | "Kapasite alarmı: {ağ}, {neden}" | §13.17, §13.18 |
 
@@ -909,7 +910,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 | Evre | Ne bekleniyor | P2P karşılığı |
 |---|---|---|
-| Satıcı onayı bekleniyor | Satıcının onayı; eşya alıcıya ayrıldı, para istenmedi | Yok — sipariş bu evrede işlem sayılmaz, sorumluluk haritasına (02 §13) girmez |
+| Satıcı onayı bekleniyor | Satıcının onayı; eşya alıcıya ayrıldı, para istenmedi | Yok — sipariş bu evrede işlem sayılmaz, sorumluluk haritasına (02 §13) girmez. Dondurulamaz; taraflardan biri işaretlenir, askıya alınır ya da yaptırımla eşleşirse kapanır (§13.15) |
 | Onaydan önce kapandı | — (son) | Yok — iptal sayılmaz, sebep sorulmaz, puana yazılmaz (02 §7) |
 | Ödeme bekleniyor | Alıcının ödemesi | `SELLER_CONFIRMED` |
 | Ödemenin kesinleşmesi bekleniyor | Ödeme süresi doldu, kesinleşme payı işliyor; yeni ödeme alınmaz | `SELLER_CONFIRMED` (P2P'de bu bekleme yoktur) |
@@ -921,12 +922,12 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.1 Gezme ve Arama
 
-1. Ziyaretçi pazar yerini açar. Steam girişi istenmez; erişim engelleri (§11a.1) burada da uygulanır
+1. Ziyaretçi pazar yerini açar. Girişsiz ziyaretçide `/` adresi pazar yeridir; giriş yapmış kullanıcı `/` adresinde bugünkü gibi kendi paneline gider ve pazar yerini başlıktaki bağlantıdan açar. Steam girişi istenmez; erişim engelleri (§11a.1) burada da uygulanır
 2. **Sistem kontrolü:** pazar yeri açık mı? **Hayır →** "Pazar yeri şu an kapalı" sayfası gösterilir; özel satış çalışmaya devam eder
 3. Ürünler listelenir. Her ürün aynı Steam pazar adını taşıyan ilanların tek kaydıdır; yalnız yayın koşulunu sağlayan ilanlar (02 §24.2) sayılır. Satırda en düşük fiyat ve satıcı sayısı yazar
 4. Ziyaretçi ada göre arar; silah türü, aşınma sınıfı ve değeri, fiyat, StatTrak / Souvenir, ağ, satıcı puanı ve ortalama onay süresiyle süzer. Bir ürün, bütün süzgeçlere **aynı anda** uyan en az bir teklifi varsa listelenir; gösterilen fiyat ve satıcı sayısı uyan tekliflerden gelir (öneriyle kaydedildi — ⚠). Puana ya da onay süresine göre süzünce, bu ölçüsü henüz oluşmamış satıcının teklifleri gelmez (öneriyle kaydedildi — ⚠)
 5. Ürünü açar: teklifler en ucuzdan başlayarak sıralanır. Eşit fiyatta puanı yüksek olan, sonra eski ilan öndedir; puanı oluşmamış satıcı puanlılardan sonra gelir
-6. Teklifte satıcının adına basınca pazar yerindeki satıcı profili açılır: görünen ad, üyelik tarihi, puan, tamamlanan satış, ortalama onay süresi, teslim oranı, listedeki ilanlar
+6. Teklifte satıcının adına basınca pazar yerindeki satıcı profili açılır: görünen ad, üyelik tarihi, puan, tamamlanan satış (iki kanal, alımlar sayılmaz), ortalama onay süresi, teslim oranı (tanımları 02 §24.3), listedeki ilanlar
 7. **Gizlilik:** 3–6. adımların hiçbirinde satıcının Steam profili, SteamID'si, SteamID taşıyan bağlantı (inceleme bağlantısı, takas bağlantısı) ekranda, adreste ya da sunucu yanıtında yer almaz. Satıcı, pazar yerine özgü rastgele bir kimlikle adreslenir. Steam avatarı ve eşyanın Steam'deki kayıt numarası da onaydan önce verilmez: ikisi de başka sitelerde aranarak profile götürebilir (öneriyle kaydedildi — ⚠)
 
 ### 13.2 Satışa Koyma
@@ -936,20 +937,20 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    - Pazar yeri kapalı
    - Mobile Authenticator kapalı, Steam hesabı takasa uygun değil (02 §9.1a) ya da hesap işaretli / askıda
    - Pazar yerinde açık hiçbir ağda ödeme adresi yok ya da adresin bekleme süresi dolmamış (02 §12.3)
-   - Satış yasağı sürüyor ya da satıcı incelemede — bu iki hâlde yeni ilan da açılmaz (öneriyle kaydedildi — ⚠; 02 yalnız ilanların gizleneceğini yazar)
+   - Satış yasağı sürüyor, satıcı incelemede ya da incelemesi onaylanmadı — bu hâllerde yeni ilan da açılmaz (öneriyle kaydedildi — ⚠; 02 yalnız ilanların gizleneceğini yazar)
    - İlan sınırı dolu (100; yeni hesapta 10). Satışta, gizli ve incelemedeki ilanlar sayılır; süresi dolan ve kapanan ilan sayılmaz (öneriyle kaydedildi — ⚠)
 3. Platform satıcının Steam envanterini taze okur. **Okunamazsa** ilan yayınlanmaz, "Steam şu an cevap vermiyor, biraz sonra yeniden dene" denir. **Envanter gizliyse** herkese açması istenir
 4. Satıcı bir ya da birden çok eşya seçer. Takas edilemeyen, izi kurulamayan (kasa, çıkartma, ajan), açık P2P işleminde olan ya da zaten satışta olan eşya seçilemez; nedeni yanında yazar
 5. Satıcı kabul ettiği ağları seçer. Yalnız pazar yerinde açık ve ödeme adresi olan ağlar seçilebilir; seçim bu yayındaki bütün eşyalara uygulanır (öneriyle kaydedildi — ⚠)
 6. Her eşyaya fiyat yazar. Yanında **fiyat rehberi** durur: sitedeki en ucuz teklif ve Steam fiyatı ("genelde daha yüksektir" notuyla). Fiyat arka planda gelir; gelmezse alan boş kalır, ilan engellenmez
 7. **Sistem kontrolü (eşya başına):** fiyat işlem sınırları içinde mi (02 §8)? Seçilen ağlardan en az birinin alt sınırını sağlıyor mu (TRON 50 USDT, 02 §4.2)? **Hayır →** o satırda hata yazar
-8. Satıcı özeti görür (eşya sayısı, ilan süresi, ağlar, ödeme adresleri) ve yayınlar
+8. Satıcı özeti görür (eşya sayısı, ilan süresi, ağlar, ödeme adresleri, "yoğun günlerde ödemen sırada bekleyebilir" uyarısı) ve yayınlar
 9. **Sistem kontrolü (eşya başına):**
    - Uygun değilse → o eşya dışarıda kalır, nedeni yazılır; diğerleri yayınlanır
    - Fiyat Steam fiyatının üst (%100) ya da alt (%60) eşiğini aşıyorsa ya da uyuyan hesap kuralına takılıyorsa (02 §14.4) ya da eşyanın önceki ilanını yönetici kaldırdıysa (02 §24.8) → ilan yayınlanmaz, **incelemeye** düşer (§13.17)
    - Steam fiyatı alınamadıysa → yayınlanır; fiyat gelince denetlenir, gerekirse incelemeye çekilir. O an süren sipariş etkilenmez
    - Sorun yoksa → 30 gün için listeye girer. "Satıştayım" anahtarı kapalıysa ilan gizli başlar ve bu yazılır
-10. Sonuç eşya eşya gösterilir: yayınlandı / incelemede / yayınlanmadı + neden
+10. Sonuç eşya eşya gösterilir: yayınlandı / incelemede / yayınlanmadı + neden. İsteğin sonucu gelmezse önce hangi eşyaların yayınlandığına bakılır, yalnız kalanlar yeniden denenir
 
 ### 13.3 Fiyat Değiştirme
 
@@ -966,7 +967,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 1. Satıcı ilanları seçer; "en ucuza eşitle" ya da "yüzdeyle değiştir"i seçer
    - **En ucuza eşitle:** fiyat, aynı üründe **başka** satıcıların satın alınabilir en ucuz teklifine eşitlenir. Başka teklif yoksa ya da satıcı zaten en ucuzsa fiyat değişmez (öneriyle kaydedildi — ⚠)
-   - **Yüzdeyle:** girilen oran kadar artar ya da azalır; sonuç iki haneye yuvarlanır
+   - **Yüzdeyle:** girilen oran kadar artar ya da azalır; sonuç iki haneye yuvarlanır (öneriyle kaydedildi — ⚠)
 2. Uygulamadan önce eski ve yeni fiyatlar yan yana gösterilir
 3. Satıcı onaylar. Her fiyat tek tek girilmiş gibi denetlenir. Geçemeyen ilanın **eski fiyatı kalır** ve nedeni yazılır; diğerleri değişir
 
@@ -975,8 +976,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 **Uzatma:**
 
 1. İlanın bitmesine 3 gün kala satıcıya bildirim gider
-2. Satıcı ilanlarını tek işlemle uzatır; yeni bitiş, uzatma gününden 30 gün sonradır (öneriyle kaydedildi — ⚠)
-3. **Uzatmazsa →** ilan listeden kalkar, silinmez; satıcı panelinde "Süresi doldu" olarak durur ve yeniden açılabilir. Süren siparişi varsa sipariş tamamlanır, yalnız ilan listeye dönmez
+2. Satıcı ilanlarını tek işlemle uzatır; yeni bitiş, uzatma gününden 30 gün sonradır (öneriyle kaydedildi — ⚠). Uzatmada da yayın koşulunun tamamına bakılır (02 §24.2); koşulu sağlamayan ilanın süresi uzar ama neden bitene kadar gizli kalır ve neden yazılır (öneriyle kaydedildi — ⚠)
+3. **Uzatmazsa →** ilan listeden kalkar, silinmez; satıcı panelinde "Süresi doldu" olarak durur ve yeniden açılabilir. Süren siparişi varsa sipariş tamamlanır, yalnız ilan listeye dönmez (öneriyle kaydedildi — ⚠)
 
 **Kaldırma:**
 
@@ -985,14 +986,16 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Yeniden açma:** satıcı, süresi dolan ya da listeden kalkan ilanı yeniden açabilir. Yeniden açma ilk yayınla aynı denetimlerden geçer (envanter taze okunur, 30 gün yeniden başlar). Reddedilen ilan yeniden açılmaz, satıcı farklı fiyatla yeni ilan açar. Yöneticinin kaldırdığı ilan da yeniden açılmaz; aynı eşyayla konan yeni ilan incelemeye düşer (02 §24.8).
 
-**"Satıştayım" anahtarı:** satıcı kapatınca bütün ilanları gizlenir, açınca yayın koşulunu sağlayanlar döner. Anahtar kapalıyken önceden gelmiş siparişler sürer ve onay bekler.
+**"Satıştayım" anahtarı:** satıcı kapatınca bütün ilanları gizlenir, açınca yayın koşulunu sağlayanlar döner. Anahtar kapalıyken önceden gelmiş siparişler sürer ve onay bekler (öneriyle kaydedildi — ⚠).
 
 ### 13.5 Satın Alma
 
 1. Alıcı bir teklifte "Satın al"a basar. Giriş yapmamışsa Steam girişine gider ve aynı teklife döner
 2. Satın alma sayfasında ağı seçer. Yalnız ilanın satılabilir ağları (02 §24.2) gösterilir; tek ağ varsa seçili gelir
 3. Takas bağlantısı ve seçtiği ağın iade adresi profilinden gelir. **Yoksa** bir kez istenir, denetlenir (§9 merkezi doğrulama) ve profile kaydedilir
-4. Alıcı eşya fiyatını, komisyonu, varsa TRON ağ ücretini ve toplamı ayrı satırlarda görür
+   - **Hiç iade adresi yoksa →** ilk kayıt Steam onayı istemez, bekleme süresi başlamaz; hemen sipariş verilebilir
+   - **Başka bir ağda iade adresi varsa →** yeni ağın ilk adresi Steam onayı ister (02 §12.3) ve bekleme süresini başlatır (bugünkü P2P kuralı). Süre dolana kadar **o ağda** sipariş verilemez; alıcıya kayıttan **önce** bu ve süre söylenir
+4. Alıcı eşya fiyatını, komisyonu, varsa TRON ağ ücretini ve toplamı ayrı satırlarda görür. Onaydan sonra 60 dakikası olacağı ve USDT'nin cüzdanında hazır olması gerektiği (borsadan ilk çekim 48–72 saat sürebilir) burada yazar
 5. Alıcı "Siparişi ver"e basar. **Sistem kontrolü (eşya ayrılmadan önce):**
 
    | Kontrol | Geçmezse |
@@ -1007,22 +1010,22 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    | Satıcının envanteri taze okunur: eşya duruyor mu | Eşya yoksa ilan kalkar; envanter gizliyse satıcının **bütün** ilanları gizlenir. İkisinde de sipariş açılmaz, sıradaki teklif önerilir. **Steam geçici olarak cevap vermiyorsa sipariş yine açılır** — satıcı onayında yeniden bakılır, para henüz istenmemiştir |
 
 6. **Aynı anda iki alıcı:** eşya ilk siparişe ayrılır. İkinci alıcı "Bu eşyayı az önce başkası aldı" mesajını ve sıradaki teklifi görür
-7. Sipariş oluşur. Fiyat, komisyon oranı, ağ, ağ ücreti satırı, satıcının o ağdaki ödeme adresi, alıcının iade adresi ve takas bağlantısı sabitlenir. İlan listeden çıkar
+7. Sipariş oluşur. İsteğin sonucu alıcıya ulaşmazsa (zaman aşımı) önce siparişin oluşup oluşmadığına bakılır; oluştuysa o sipariş açılır, ikinci sipariş oluşmaz. Fiyat, komisyon oranı, ağ, ağ ücreti satırı, satıcının o ağdaki ödeme adresi, alıcının iade adresi ve takas bağlantısı sabitlenir. İlan listeden çıkar
 8. Satıcıya açık bütün bildirim kanallarından "Sipariş geldi — 30 dakika içinde onayla" gider
 9. Alıcı sipariş sayfasında bekler. **Ödeme adresi gösterilmez**, para istenmez
 
-**Sıradaki teklif:** aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Yeni sipariş yalnız alıcının onayıyla açılır, kendiliğinden açılmaz. Başka teklif yoksa ürün sayfasına dönüş gösterilir.
+**Sıradaki teklif:** aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez (öneriyle kaydedildi — ⚠). Yeni sipariş yalnız alıcının onayıyla açılır, kendiliğinden açılmaz. Başka teklif yoksa ürün sayfasına dönüş gösterilir.
 
 ### 13.6 Satıcı Onayı
 
 1. Satıcı bildirimden ya da satıcı panelinden siparişi açar. Alıcının Steam profili ve takas bağlantısı bu aşamada gösterilmez
 2. Sürenin yarısı kaldığında ve satıcı henüz cevap vermediyse bir hatırlatma gider
-3. Satıcı "Onayla"ya basar. Onay hazırlık onayıdır; §2.3 adım 3'teki kontrollerin aynısı yapılır (eşya satıcıda ve takas edilebilir, iz aynı, alıcının hesabı ve takas bağlantısı geçerli, alıcının teklif listesi tabanı)
+3. Satıcı "Onayla"ya basar. Onay hazırlık onayıdır; §2.3 adım 3'teki kontrollerin aynısı yapılır (eşya satıcıda ve takas edilebilir, iz aynı, alıcının hesabı ve takas bağlantısı geçerli, alıcının teklif listesi tabanı). **Ek denetim (⚠ güvenlik / uyum):** iki tarafın hesap işareti ve askısı ile sabitlenen adreslerin (alıcının iade, satıcının ödeme adresi) yaptırım durumu yeniden bakılır. Bu denetim ile siparişin işleme dönüşmesi bölünemez (02 §24.4)
 4. **Hepsi geçerse →** sipariş ödeme evresine geçer:
    - Alıcıya "Satıcı onayladı — 60 dakika içinde öde" bildirimi gider, ödeme adresi gösterilir
    - Taraflar birbirinin Steam profilini görür (02 §22)
    - Sipariş satıcının "onaylanmış ve teslim edilmemiş" sayısına girer. Sayı sınıra (5; yeni hesapta 3) ulaşırsa ilanları gizlenir ve onay bekleyen diğer siparişleri kusursuz kapanır (§13.15)
-5. **Geçmezse →** engelin kimden geldiğine göre §13.9 (alıcı), §13.10 (satıcı) ya da §13.11 (Steam) işler
+5. **Geçmezse →** engelin kimden geldiğine göre §13.9 (alıcı), §13.10 (satıcı) ya da §13.11 (Steam) işler. Ek denetim geçmediyse §13.15 "işaret, askı, yaptırım" satırı işler: sipariş kapanır, hiçbir sayaca yazılmaz, karşı tarafa neden söylenmez
 
 ### 13.7 Satıcı Süresinde Hiç Cevap Vermez
 
@@ -1042,7 +1045,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.9 Engel Alıcıdan
 
-**Tetikleyici:** satıcı onaylamayı denedi; alıcının hesabı takas yapamıyor ya da takas bağlantısı geçersiz.
+**Tetikleyici:** satıcı onaylamayı denedi; alıcının hesabı takas yapamıyor ya da takas bağlantısı geçersiz. Hesap işareti, askı ve yaptırım buraya girmez (§13.15).
 
 1. Sipariş hemen kapanır, ilan listeye döner
 2. Satıcıya "Alıcının hesabı şu an takas yapamıyor. Sipariş kapandı, sana kusur yazılmadı" gösterilir; ayrıntı verilmez
@@ -1053,7 +1056,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.10 Engel Satıcıdan: Eşya Gitmiş, Envanter Gizli
 
-**Tetikleyici:** satıcı onaylamayı denedi; eşya envanterinde yok, takas edilemiyor, izi kurulamıyor ya da değişmiş, envanter gizli ya da satıcının hesap koşulu düşmüş.
+**Tetikleyici:** satıcı onaylamayı denedi; eşya envanterinde yok, takas edilemiyor, izi kurulamıyor ya da değişmiş, envanter gizli ya da satıcının hesap koşulu düşmüş (işaret, askı ve yaptırım hariç: §13.15).
 
 1. Sipariş kapanır, o ilan listeden kalkar
 2. **Envanter gizliyse →** satıcının bütün ilanları gizlenir. Satıcı envanterini Steam'de açınca tek işlemle yeniden açar; platform envanteri yeniden okur, hâlâ gizliyse ilanlar açılmaz. Bu hâl "Steam cevap vermedi" sayılmaz
@@ -1082,7 +1085,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Onaydan sonra, ödemeden önce vazgeçme:**
 
-1. Alıcı "Siparişi iptal et"e basar. "Bu iptal puanına ve pazar yeri iptal limitine yazılır" uyarısı ve zorunlu sebep alanı gösterilir (§3.3)
+1. Alıcı "Siparişi iptal et"e basar. "Bu iptal puanına ve pazar yeri iptal limitine yazılır" uyarısı ve zorunlu sebep alanı gösterilir (§3.3). Ayrıca "Ödeme gönderdiysen iptal etme: ağda görünmesi zaman alır (Ethereum'da 13–19 dakika), iptal edersen ödemen ağ ücreti kesilerek iade edilir" yazar
 2. Sipariş `CANCELLED_BUYER` olur, ilan listeye döner, satıcıya bildirim gider
 3. Alıcının puanına ve iptal limitine (24 saatte 3; yeni hesapta 2) yazılır
 
@@ -1115,7 +1118,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 |---|---|---|
 | Onaylanmış ve teslim edilmemiş sipariş sınırı doldu | Bütün ilanlar; onay bekleyen diğer siparişler kusursuz kapanır, alıcılarına sıradaki teklif önerilir | Kendiliğinden — sayı sınırın altına inince |
 | Satılabilir ağ kalmadı (ağ kapandı, tavan ya da kuyruk doldu, adres bekleme süresinde) | O ilan. Tek ağ düştüyse ilan diğer ağla satışta kalır | Kendiliğinden |
-| Hesap koşulu düştü (Mobile Authenticator, takas uygunluğu, hesap işareti, askı) | Bütün ilanlar | Kendiliğinden |
+| Hesap koşulu düştü (Mobile Authenticator, takas uygunluğu) | Bütün ilanlar; onay bekleyen sipariş sürer, koşula onayda yeniden bakılır (§13.10) | Kendiliğinden |
+| Satıcı işaretlendi, askıya alındı ya da yaptırım listesiyle eşleşti (⚠ güvenlik / uyum) | Bütün ilanlar; onay bekleyen siparişleri **o an** kapanır, alıcılarına neden söylenmeden sıradaki teklif önerilir. Onaylanmışlarda 02 §14.0 işler | Kendiliğinden — işaret ya da askı kalkınca |
 | Satış yasağı | Bütün ilanlar; bekleyen siparişler kusursuz kapanır, onaylanmışlar sürer | Kendiliğinden — 24 saat sonra |
 | Satıcı incelemesi (yüksek hacim) | Bütün ilanlar; bekleyen siparişler kusursuz kapanır, onaylanmışlar sürer | Yönetici onaylayınca |
 | Pazar yeri kapatıldı | Bütün liste | Kendiliğinden — açılınca |
@@ -1128,6 +1132,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 1. Satıcı kaynaklı ya da kendiliğinden gizlenmede satıcıya "İlanların gizlendi" bildirimi gider: neden, ne yapması gerektiği, varsa açma bağlantısı. Satıcının kendi yaptığı işlemde (anahtar, sipariş onayı) bildirim gitmez, ekranda yazar (öneriyle kaydedildi — ⚠)
 2. Birden çok neden varsa ilan hepsi bitince döner; satıcı bütün nedenleri görür
 3. Dönüşte yayın koşulunun tamamına (02 §24.2) yeniden bakılır
+4. **Alıcı** işaretlenir, askıya alınır ya da yaptırım listesiyle eşleşirse onun da onay bekleyen siparişleri o an kapanır; ilanlar listeye döner. Satıcı yalnız "Sipariş kapandı, sana kusur yazılmadı" görür. Alıcıya sıradaki teklif önerilmez, kendi hesabının durumu gösterilir
+5. 4. maddede ve tablodaki işaret / askı / yaptırım satırında kimsenin sayacına yazılmaz; işaretlenen tarafın sonucunu hesap incelemesi belirler (öneriyle kaydedildi — ⚠)
 
 ### 13.16 Limitler ve Yasaklar
 
@@ -1151,10 +1157,10 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.17 Yönetici Akışları
 
-**İlan incelemesi (fiyat sapması, uyuyan hesap):**
+**İlan incelemesi (fiyat sapması, uyuyan hesap, yöneticinin daha önce kaldırdığı eşya):**
 
 1. İlan incelemeye düşer; satıcıya "İlanın incelemede", yöneticiye "İnceleme bekleyen ilan" bildirimi gider
-2. Yönetici ilanı, satıcıyı, girilen fiyatı, Steam fiyatını ve sapmayı görür
+2. Yönetici ilanı, satıcıyı, inceleme nedenlerinin tamamını, girilen fiyatı, Steam fiyatını ve sapmayı görür; eşya daha önce kaldırıldıysa önceki gerekçeyi ve tarihi de görür. Satıcıya söylenen neden: fiyat ya da önceki kaldırma. Uyuyan hesapta yalnız "ekibimiz bakacak" denir, kural açıklanmaz (öneriyle kaydedildi — ⚠)
 3. **Onaylar →** ilan yayın koşuluna bakılarak listeye girer; onay o ilanda o fiyat ve daha düşüğü için geçerlidir
 4. **Reddeder →** gerekçe yazar, ilan kapanır. Satıcı farklı fiyatla yeni ilan açabilir
 5. Satıcıya sonuç bildirilir, işlem denetim kaydına yazılır
@@ -1163,8 +1169,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 1. Sipariş anında satıcının iki kanaldaki hacmi (pazar yerinden yalnız ödenmiş siparişler) 24 saatte 20 siparişi ya da 10.000 USDT'yi aşar; o sipariş oluşmaz
 2. İnceleme satıcıya açılır: bütün ilanları gizlenir, onay bekleyen siparişleri kusursuz kapanır, onaylanmışlar sürer, alıcılara sıradaki teklif önerilir. Yöneticiye bildirim gider
-3. **Yönetici onaylarsa →** ilanlar döner; kural o satıcıya bir sayım süresi (24 saat) boyunca yeniden uygulanmaz
-4. **Onaylamazsa →** ilanlar gizli kalır; yönetici hesap için 02 §14.0'a göre karar verir. Hesap işareti ya da askı P2P'yi de etkiler (02 §24.1 istisna 5)
+3. **Yönetici onaylarsa →** ilanlar döner, satıcıya "Satış incelemen tamamlandı, ilanların yeniden satışta" bildirimi gider; kural o satıcıya bir sayım süresi (24 saat) boyunca yeniden uygulanmaz
+4. **Onaylamazsa →** ilanlar gizli kalır; satıcıya "Satış incelemen tamamlandı, satışların onaylanmadı" bildirimi gider, ekranı destek yolunu gösterir. Yönetici kararını sonradan onaya çevirebilir (öneriyle kaydedildi — ⚠; yoksa destek başvurusunun sonucu olmaz). Yönetici hesap için 02 §14.0'a göre karar verir. Hesap işareti ya da askı P2P'yi de etkiler (02 §24.1 istisna 5)
 
 **İlan kaldırma:** yönetici ilanı arar, zorunlu gerekçeyle kaldırır. İlan listeden çıkar, satıcı gerekçeyi görür, denetim kaydı yazılır. Süren sipariş iptal **olmaz**.
 
@@ -1184,13 +1190,13 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 1. Ödeme kesinleşince satıcı eşyayı gönderir, teslim §3.5'teki gibi doğrulanır. Süre uyarısı §4.5, geçersiz takas bağlantısı §3.5a, itiraz §6, dondurma §8.8 aynen işler
 2. Mutabakat §2.4'teki gibi yapılır
 3. Mutabakat tamamlanınca **sistem kontrolü:** o ağda pazar yerinin günlük ödeme payında ve ortak tavanda yer var mı (02 §24.7)?
-   - **Evet →** ödeme §2.4 adım 3'ten devam eder
+   - **Evet →** ödeme §2.4 adım 3'ten devam eder. Gönderilene kadar (yönetici onayı, yeniden deneme, ağ ücreti yüzünden erteleme; 02 §4.5, §4.7) satıcı "Gönderim hazırlanıyor" görür
    - **Hayır →** ödeme **sırada bekler**, başarısız sayılmaz. Para siparişin kendi ödeme adresinde kalır, ödeme kaydı oluşmaz. Satıcıya "Ödemen sırada bekliyor" bildirimi gider; yönetici bekleyen toplamı görür
 4. Sıra en eskiden başlar; küçük ödeme bekleyen büyüğün önüne geçmez. İtirazlı, dondurulmuş ya da yönetici onayı bekleyen ödeme arkasındakileri tutmaz
 5. **Göndermeden hemen önce (⚠ PARA)** itiraz, dondurma ve iade yeniden denetlenir. İtiraz ya da dondurma varsa gitmez; işlem iade edildiyse ödeme iptal olur. Aynı işlem için hem ödeme hem iade gönderilmez; yönetici onayı bu denetimi geçersiz kılmaz
 6. Yer açılınca ödeme gider, satıcıya "Ödemen gönderildi" bildirimi gelir, sipariş tamamlanır
-7. **Kuyruk büyürse:** bir ağda ödenmiş ama satıcıya gitmemiş toplam 60.000 USDT'yi aşarsa o ağ yeni siparişe kapanır. Verilmiş siparişler, onay bekleyenler dahil, sürer
-8. **İade de bekleyebilir:** kendiliğinden giden pazar yeri iadesi günlük iade payını aşarsa yönetici serbest bırakana kadar bekler (02 §4.6, §24.7). Alıcı "İaden onay bekliyor" görür, para kaybolmaz
+7. **Kuyruk büyürse:** bir ağda ödenmiş ama satıcıya gitmemiş toplam 60.000 USDT'yi aşarsa o ağ yeni siparişe kapanır. Verilmiş siparişler, onay bekleyenler dahil, sürer. Sınır çok hızlı dolarsa son satıcının ek beklemesi en kötü yaklaşık 10 gündür (hesap, 02 §24.7)
+8. **İade de bekleyebilir:** kendiliğinden giden pazar yeri iadesi günlük iade payını ya da ortak tavanı aşarsa bekler; son 24 saatlik pencerede yer açılınca ya da yönetici serbest bırakınca gider (02 §4.6, §24.7). Tek başına paydan büyük iade kendiliğinden gidemez, yönetici kararı ister. Sıcak cüzdandan çıkan pazar yeri iadesi bu paya değil **ödeme payına** girer; o pay doluysa yer açılana kadar bekler (02 §24.7). Alıcı iki hâlde de "İaden sırada bekliyor" görür, para kaybolmaz
 
 ### 13.19 P2P ile Kesişme
 
@@ -1210,6 +1216,7 @@ Tam liste 02 §24.1'dedir; burada yalnız kullanıcının gördüğü iki hâl y
 | Satıcı süresinde hiç denemez | §13.7 | Satıcının hepsi gizlenir | Satış yasağı sayacı |
 | Engel alıcıdan | §13.9 | Listeye döner | Alıcının günlük sınırı |
 | Engel satıcıdan | §13.10 | Kalkar; envanter gizliyse hepsi gizlenir | Satış yasağı sayacı |
+| Onay beklerken ya da onay anında işaret, askı, yaptırım | §13.6, §13.15 | Alıcıysa listeye döner; satıcıysa hepsi gizlenir | Kimseye |
 | Steam cevap vermedi | §13.11 | Listeye döner | Kimseye |
 | Satıcı reddeder | §13.8 | Kalkar | Satış yasağı sayacı |
 | Alıcı onaydan önce vazgeçer | §13.12 | Listeye döner | Alıcının günlük sınırı |
