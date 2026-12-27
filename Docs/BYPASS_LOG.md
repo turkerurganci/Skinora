@@ -126,3 +126,4 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-13 16:54 UTC | Türker urgancı | task/T172k-tron-bakiye | `92575b59` | [bundled-pr] Sahte pozitif: yerel main check-out (cf1b334e), guncellenemiyor; origin/main..HEAD yalniz T172k. |
 | 2026-12-14 21:00 UTC | Türker urgancı | task/T172m-kucuk-isler | `f6cd4724` | [ci-failure] T172m CI Lint kirmizisinin duzeltmesi: StateActionPanel.test.tsx Prettier bicimi (run 49390633621) |
 | 2026-12-27 02:22 UTC | Türker urgancı | task/T172s-izleme | `84ce70c2` | [ci-failure] T172s #421: kirmizi CI'in (prettier, monitoring.spec.ts) duzeltmesi bu push'ta |
+| 2026-12-27 20:25 UTC | Türker urgancı | task/T172t-odeme-son-denetim | `574407f2` | [ci-failure] ci-failure fix-forward: NoRawSqlConventionTests kirmizisinin koku bu commit'te duzeltildi (T172t duzeltme 2, PR 429) |
