@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §13 düzeltmesi: küçük ödeme bildiriminde `willRetry`, AD63'te `HELD_BY_STUCK_ROWS`, AD65'in kapsamı (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.42** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §13: T5 `sellerPayoutQueued`, AD38 ve AD63'te tavanda bekleyen P2P ödemeleri (sahip kararı; hedef, kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1206,7 +1206,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 
 ### 7.5 T5 — `GET /transactions/:id`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** pazar yeri işlemini yalnız tarafları görür; kesinleşme beklenirken ödeme adresi, tutar ve QR dönmez.
+> **Hedef (pazar yeri, §13.9; kodda yok):** pazar yeri işlemini yalnız tarafları görür; kesinleşme beklenirken ödeme adresi, tutar ve QR dönmez. P2P'de satıcıya `sellerPayoutQueued` (02 §24.1 istisna 14).
 
 **Amaç:** İşlem detay (S07). Platformun en karmaşık endpoint'i — state × role'e göre farklı veri döner.
 
@@ -2854,7 +2854,7 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 
 ### 9.33 AD38 — `GET /admin/wallets` (T157)
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** ağ başına `marketPayoutsPendingTotal`.
+> **Hedef (pazar yeri, §13.9; kodda yok):** ağ başına `marketPayoutsPendingTotal` ve tavanda bekleyen P2P ödemeleri (`p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt`).
 
 **Amaç:** Platform cüzdanları, bakiyeler ve transferler **ağ başına** (S22, 04 §8.11). Permission: `MANAGE_SETTINGS` (cüzdan adreslerini salt okunur gösteren AD8 ile aynı).
 
@@ -3883,9 +3883,9 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 | AD60 | `GET /admin/market/orders` | `q` (sipariş no, taraf, eşya), `stage`, `network`, `dateFrom`, `dateTo`, `needsPaymentTimingDecision`. Satır: `orderId`, `number`, `itemName`, `seller`, `buyer`, `totalAmount`, `network`, `stage`, `closeReason`, `createdAt`, `needsPaymentTimingDecision` (sonucu `AWAITING_DECISION` olan ödemesi var). Bu alanı `true` olanlar her zaman en üsttedir, sonra yeni sipariş önce |
 | AD61 | `GET /admin/market/orders/:orderId` | Taraflar, sabitlenen değerler (adresler ve takas bağlantısı dahil), gerçek `closeReason`, `restrictedParty`, `approvalAttempts[]` (`at`, `result`; 06 §9.3.4), işlem kaydı. `paymentDeadline` ve `payments[]`: gelen her ödeme (`blockchainTransactionId`, `txHash`, `amount`, `status`, `blockTime`, `outcome`, `timingDecision`, `refundedAmount`); `outcome = AWAITING_DECISION` olan AD65'i bekler |
 | AD62 | `POST /admin/market/orders/:orderId/cancel` | Yetki `CANCEL_TRANSACTIONS`. `{ "reason": "…" }` zorunlu, 10–500 karakter; `CloseNote`'a yazılır, iki taraf da görür. Yalnız onay bekleyen sipariş |
-| AD63 | `GET /admin/market/capacity` | Ağ başına: `queuedCount`, `queuedTotal`, `oldestQueuedAt`, `shareUsed`, `shareLimit`, `sharedCap`, `sharedRemaining`, `awaitingApprovalCount`, `awaitingApprovalTotal`, `unpaidOutTotal`, `queueCloseLimit`, `queueReopenLimit`, `isQueueClosed`, `refundShareUsed`, `refundShareLimit`, `providerQuotaRatio`, `tronOrderCap`, `tronOrderCount`, `stuckPayoutCount`, `pendingP2pTotal`, `pendingP2pAwaitingApprovalTotal`, `waitReason`. `waitReason` sıranın neden beklediğidir: `SHARE_FULL`, `SHARED_CAP_FULL`, `P2P_PENDING`, `P2P_AWAITING_APPROVAL` (yeri yalnız yönetici onayı bekleyen P2P ödemeleri tutuyor), `HELD_BY_STUCK_ROWS` (yeri gidemeyen satırlar tutuyor: sonucu belirsiz gönderim ya da ilerleyemeyen iade; 05 §12.10), `SIGNER_UNAVAILABLE` ya da `null`. `stuckPayoutCount` kesin gitmemiş `FAILED` ödemeleri sayar; onlar yer tutmaz. Okunamayan alan `null` döner; ekran "Okunamadı" yazar, 0 yazmaz |
+| AD63 | `GET /admin/market/capacity` | Ağ başına: `queuedCount`, `queuedTotal`, `oldestQueuedAt`, `shareUsed`, `shareLimit`, `sharedCap`, `sharedRemaining`, `awaitingApprovalCount`, `awaitingApprovalTotal`, `unpaidOutTotal`, `queueCloseLimit`, `queueReopenLimit`, `isQueueClosed`, `refundShareUsed`, `refundShareLimit`, `providerQuotaRatio`, `tronOrderCap`, `tronOrderCount`, `stuckPayoutCount`, `pendingP2pTotal`, `pendingP2pAwaitingApprovalTotal`, `p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt` (ortak tavan dolduğu için bekleyen P2P satırları; `pendingP2pTotal`'ın içindedir), `waitReason`. `waitReason` sıranın neden beklediğidir: `SHARE_FULL`, `SHARED_CAP_FULL`, `P2P_PENDING`, `P2P_AWAITING_APPROVAL` (yeri yalnız yönetici onayı bekleyen P2P ödemeleri tutuyor), `HELD_BY_STUCK_ROWS` (yeri gidemeyen satırlar tutuyor: sonucu belirsiz gönderim ya da ilerleyemeyen iade; 05 §12.10), `SIGNER_UNAVAILABLE` ya da `null`. `stuckPayoutCount` kesin gitmemiş `FAILED` ödemeleri sayar; onlar yer tutmaz. Okunamayan alan `null` döner; ekran "Okunamadı" yazar, 0 yazmaz |
 | AD64 | `POST /admin/market/orders/:orderId/approve-payout` | **⚠ PARA.** Satıcı ödemesini, para siparişin adresinden çıkmadan **önce** onaylar (05 §12.10). Yetki `MANAGE_SETTINGS` (AD41 ile aynı). `{ "expectedAmount": "49.00" }` — yöneticinin listede gördüğü tutar. `PayoutApprovedAt`, `PayoutApprovedByAdminId`, `PayoutApprovedAmount` ve `OUTBOUND_TRANSFER_APPROVED` denetim kaydı aynı kayıtta yazılır. **Hiçbir şey göndermez:** ödeme sıraya girer, yer açılınca toplama yapılır, ödeme kaydı onaylı doğar ve son denetim yine çalışır. Cevap `{ "orderId", "network", "amount", "toAddress", "approvedAt", "approvedByAdminId" }` |
-| AD65 | `POST /admin/market/orders/:orderId/payment-timing` | **⚠ PARA (öneriyle kaydedildi — ⚠).** Blok zamanı gelmemiş, ödeme süresinden sonra kaydedilmiş ve sonucu `AWAITING_DECISION` olan ödeme için yönetici kararı (05 §12.7). Yetki `CANCEL_TRANSACTIONS`. `{ "blockchainTransactionId": "…", "decision": "IN_TIME" \| "REFUND", "note": "…" }`; not zorunlu, en az 10 karakter (yöneticinin zincir gezgininde gördüğü zaman). `IN_TIME`: ödeme süresinde sayılır. `REFUND`: gecikmiş ödeme gibi iade edilir. Karar bir kez verilir; `MARKETPLACE_PAYMENT_TIMING_DECIDED` denetim kaydı düşer |
+| AD65 | `POST /admin/market/orders/:orderId/payment-timing` | **⚠ PARA (öneriyle kaydedildi — ⚠).** Blok zamanı gelmemiş, ödeme süresinden sonra kaydedilmiş ve sonucu `AWAITING_DECISION` olan ödeme için yönetici kararı (05 §12.7). Yetki `CANCEL_TRANSACTIONS`. `{ "blockchainTransactionId": "…", "decision": "IN_TIME" \| "REFUND", "note": "…" }`; not zorunlu, en az 10 karakter (yöneticinin zincir gezgininde gördüğü zaman). `IN_TIME`: ödeme süresinde sayılır. `REFUND`: gecikmiş ödeme gibi iade edilir. Karar bir kez verilir; `MARKETPLACE_PAYMENT_TIMING_DECIDED` denetim kaydı düşer. Tek yöneticinin kararı yeter, ikinci onay yoktur (öneriyle kaydedildi — ⚠; 05 §12.13) |
 
 | Uç | Tekrar gelen istek | Hatalar |
 |---|---|---|
@@ -3911,7 +3911,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 |---|---|
 | **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır |
 | **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar |
-| **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` |
+| **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` ve yalnız satıcıya `sellerPayoutQueued`: ödemesi ağın günlük tavanında bekliyorsa `true` (06 §9.4 `OutflowHeldAt`; 02 §24.1 istisna 14; alan öneriyle kaydedildi — ⚠). Alıcıya ve taraf olmayana dönmez. Pazar yeri siparişinde bu bilgi MK21 `payoutState`'tir |
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
@@ -3924,7 +3924,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |
 | **AD23** | Yan etki: işlemlere sabitlenmiş adresler de taranır. Pazar yeri 05 §12.6; P2P backlog `SanctionsScanMissesPinnedAddresses` |
 | **AD19** | Pazar yeri işleminde iade, işlemin toplamından değil gelen ve iade edilmemiş paradan hesaplanır; her ödeme satırı ayrı iade edilir, tutma sırasında gelen ve zamanı bilinmeyen ödeme dahil (05 §12.7). P2P işleminde bugünkü gibi |
-| **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir |
+| **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir. Ayrıca ortak tavanda bekleyen P2P ödemeleri: `p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt` (AD63 ile aynı kaynak; pazar yeri kapalıyken de döner) |
 | **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED`: hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
 | **AD43–AD51** | "Bakılması gerekenler"deki `PAYOUT_AWAITING_APPROVAL`, `marketPayouts` dizisini de sayar; engelli satır sayılmaz |
 | **P4** | Pazar yeri sayfaları ve düğmeleri kataloğa eklenir; adres süzgeçsiz, arama metinsiz yazılır |

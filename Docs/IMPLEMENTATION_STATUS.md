@@ -436,7 +436,7 @@
 | T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
 | T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |
 | T202 | Pazar yeri ödemesinin yönetici onayı (⚠ PARA) | ⬚ Bekliyor |
-| T203 | Pazar yeri satırlarının gönderimi ve iade payı (⚠ PARA) | ⬚ Bekliyor |
+| T203 | Pazar yeri satırlarının gönderimi, P2P ödemesinin tavanda beklemesi ve iade payı (⚠ PARA) | ⬚ Bekliyor |
 | T204 | Ağ kapasitesi, kuyruk sınırı ve para alarmları (⚠ PARA) | ⬚ Bekliyor |
 | T205 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |

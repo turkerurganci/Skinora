@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.55** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9 Pazar Yeri (hedef): eşik altı ödemenin son tartma zamanı, blok zamanı gelmeyen webhook, yer hesabının tanımları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.56** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9 (hedef): `OutflowHeldAt` (P2P ödemesi tavanda bekler, sahip kararı), `CompletedSaleCount`'un kaynağı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2271,7 +2271,7 @@ Kullanıcı başına tam bir satır; kullanıcı kaydıyla aynı veritabanı iş
 | `AverageApprovalSeconds` | int | NULL | 3 örneğin altında NULL |
 | `DeliverySampleCount` | int | NOT NULL, DEFAULT 0 | Son 90 günde ödenip sonuçlanan sipariş |
 | `DeliveryRate` | decimal(5,4) | NULL | 3 örneğin altında NULL |
-| `CompletedSaleCount` | int | NOT NULL, DEFAULT 0 | İki kanalda **satıcı olarak** tamamlanan işlem. `User.CompletedTransactionCount` kullanılamaz: o alımları da sayar |
+| `CompletedSaleCount` | int | NOT NULL, DEFAULT 0 | İki kanalda **satıcı olarak** tamamlanan işlem. `User.CompletedTransactionCount` kullanılamaz: o alımları da sayar. Kaynağı `Transaction`'dır (`SellerId`, `COMPLETED`): 3. geçiş geçmiş işlemlerden doldurur (§9.12), işlem tamamlanınca iki kanalda da bir kez artar, gece işi (`MarketplaceSellerMetricsJob`) baştan hesaplar |
 | `CreatedAt`, `UpdatedAt` | datetime | NOT NULL | |
 
 Mobile Authenticator, hesap işareti, askı ve kapalı hesap burada saklanmaz; `User` ve `FraudFlag`'ten o an okunur, ikinci kopya eskirdi.
@@ -2447,6 +2447,7 @@ Satış yasağı: `OccurredAt > max(şimdi − pencere, SalesFaultsCountedFrom)`
 | `BlockchainTransaction` | `RefundEvaluatedAt` | datetime | NULL | **⚠ PARA.** Eşik altı kalan (`REFUND_BLOCKED`) ödemenin son tartıldığı an. Sonuçla birlikte yazılır, 24 saatte bir yenilenir (05 §12.7). İade adresi bulunamadığı için `REFUND_BLOCKED` olan satırda NULL kalır; o satır tartılmaz |
 | `BlockchainTransaction` | `RefundSourcePaymentId` | guid | NULL, FK → BlockchainTransaction | **⚠ PARA.** Pazar yeri iade satırının hangi ödeme satırına ait olduğu. "Gelen ve iade edilmemiş tutar" bundan hesaplanır: ödeme − (iadelerin `Amount` + `GasFee` toplamı) |
 | `BlockchainTransaction` | `OutflowShareCountedAt` | datetime | NULL | **⚠ PARA.** Pazar yerinin `SELLER_PAYOUT` ve sıcak cüzdandan çıkan iade satırı ödeme payına bu anda sayıldı. `DispatchStartedAt` ile aynı veritabanı işleminde, imzadan **önce** yazılır: son denetim reddederse yazılmaz, kesin "imzalanmadı" cevabında ikisi birlikte boşalır. Yeniden denemede damga 24 saatten eskiyse yeniden tartılır |
+| `BlockchainTransaction` | `OutflowHeldAt` | datetime | NULL | **⚠ PARA (proje sahibi kararı, 2026-12-27; alan adı ve biçimi öneriyle kaydedildi — ⚠).** P2P satırı ortak günlük tavan yüzünden ilk kez bu anda bekletildi; doluyken satır `PENDING`'dir, deneme hakkı harcanmaz. Sonraki bir deneme tavana takılmazsa boşalır. Pazar yeri satırında her zaman NULL: onun beklemesi `MarketplaceOrder.PayoutQueuedAt`'tir (05 §12.10) |
 | `User` | `P2PCompletedTransactionCount` | int | NOT NULL, DEFAULT 0 | P2P'nin uyuyan hesap kuralı buna bakar. `CompletedTransactionCount` iki kanalı saymaya devam eder (puan) |
 | `Notification` | `MarketplaceOrderId` | guid | NULL | Onay öncesi sipariş bildiriminin hedefi. FK değildir: `TransactionId` kullanılamaz (işlem henüz yok), `Skinora.Notifications` da pazar yeri modülüne başvurmaz |
 
@@ -2499,7 +2500,7 @@ Bütün silme kuralları `NO ACTION` (§4.2). `MarketplaceOrder.Id` ↔ `Transac
 | Transaction | `Channel = 'MARKETPLACE'` → `PaymentGraceEndsAt` ve `DeliveryTimeoutMinutes` dolu; `Channel = 'P2P'` → bu ikisi, `PayoutReleasedAt` ve üç `PayoutApproved…` alanı NULL |
 | Transaction | `PayoutApprovedAt`, `PayoutApprovedByAdminId` ve `PayoutApprovedAmount` birlikte dolu ya da birlikte boş |
 | BlockchainTransaction | `PaymentTimingDecision` dolu → satır gelen ödeme (`BUYER_PAYMENT`) ve `BlockTime` NULL |
-| BlockchainTransaction | `PaymentOutcome` dolu → satır `BUYER_PAYMENT` ve `CONFIRMED`; `RefundSourcePaymentId` dolu → satır iade türünde; `RefundEvaluatedAt` dolu → `PaymentOutcome` `REFUND_BLOCKED` ya da `REFUND_QUEUED` |
+| BlockchainTransaction | `PaymentOutcome` dolu → satır `BUYER_PAYMENT` ve `CONFIRMED`; `RefundSourcePaymentId` dolu → satır iade türünde; `RefundEvaluatedAt` dolu → `PaymentOutcome` `REFUND_BLOCKED` ya da `REFUND_QUEUED`; `OutflowHeldAt` dolu → satır `SELLER_PAYOUT` ya da `BUYER_REFUND` ve `PENDING` |
 | MarketplaceListing | `CLOSED` ⇔ `CloseReason` ve `ClosedAt` dolu; `RESERVED` ⇔ `ActiveOrderId` dolu; `ACTIVE` / `RESERVED` → `ExpiresAt` dolu; `Price > 0`; `WearValue` 0–1 |
 | MarketplaceListing | `ADMIN_REMOVED` / `REVIEW_REJECTED` → `ClosedByAdminId` ve `CloseNote` dolu |
 | MarketplaceOrder | `CLOSED` ⇔ `CloseReason` ve `ClosedAt` dolu; `CONVERTED` ⇔ `ConvertedAt` dolu; `AWAITING_SELLER` → iki adres ve `BuyerTradeUrl` dolu |
@@ -2525,6 +2526,7 @@ Bütün silme kuralları `NO ACTION` (§4.2). `MarketplaceOrder.Id` ↔ `Transac
 | Transaction | (Network, Status, PayoutEligibleAt) WHERE Channel = `MARKETPLACE` | Ödeme sırası, onay bekleyen ödemeler, ödenmemiş toplam |
 | Transaction | (SellerId, Status) WHERE Channel = `MARKETPLACE` | Satıcının açık sipariş sınırı |
 | BlockchainTransaction | (Network, OutflowShareCountedAt) WHERE OutflowShareCountedAt IS NOT NULL | Kullanılan pay |
+| BlockchainTransaction | (Network, OutflowHeldAt) WHERE OutflowHeldAt IS NOT NULL | Tavanda bekleyen P2P satırları: gönderim sırası, bekleyen toplam |
 | BlockchainTransaction | (RefundEvaluatedAt) WHERE PaymentOutcome = `REFUND_BLOCKED` | Eşik altı ödemenin günlük tartması |
 
 ### 9.7 Sistem Ayarları
@@ -2641,7 +2643,8 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | İade payı | `DepositRefundCountedAt` son 24 saatte olan, `DepositRefundLimitReleasedAt` boş pazar yeri satırları |
 | Ödenmiş ama gitmemiş toplam | `PAYMENT_RECEIVED` + `ITEM_DELIVERED` pazar yeri işlemlerinin satıcıya gidecek tutarı |
 | TRON sipariş tavanı | TRON pazar yeri işlemleri: `SELLER_CONFIRMED` + adresi `POST_CANCEL_24H` olan iptaller (05 §12.10) |
-| Bekleyen P2P çıkışı | Gitmemiş P2P ödeme ve iade satırları; yönetici onayı bekleyen ve belirsiz (gitmiş olabilecek) olan dahil. Dondurulmuş, itirazlı, hedefi yaptırımlı ve kesin gitmemiş hâlde `FAILED` olan hariç (05 §12.10) |
+| Tavanda bekleyen P2P ödemesi (S22, S32) | `OutflowHeldAt` dolu `PENDING` satırlar; ağ başına sayı, `Amount` toplamı, en eskisi |
+| Bekleyen P2P çıkışı | Gitmemiş P2P ödeme ve iade satırları; yönetici onayı bekleyen, ortak tavanda bekleyen ve belirsiz (gitmiş olabilecek) olan dahil. Dondurulmuş, itirazlı, hedefi yaptırımlı ve kesin gitmemiş hâlde `FAILED` olan hariç (05 §12.10) |
 
 ### 9.11 Saklama ve Anonimleştirme
 
@@ -2673,8 +2676,8 @@ Her adım tek başına yayınlanabilir ve pazar yeri kapalıyken davranış değ
 |---|---|---|---|
 | 1 | `MarketplaceChannel` | `Transaction.Channel`, `PaymentGraceEndsAt`, `DeliveryTimeoutMinutes`, `PayoutReleasedAt` + bu kolonların CHECK'i (`PayoutApproved…` alanlarını anan kısım 4. adımda eklenir); `User.P2PCompletedTransactionCount` (= `CompletedTransactionCount`, bugün bütün işlemler P2P); aynı yayında P2P sayaçlarının `Channel` süzgeci | İlk pazar yeri işlemi doğmadan P2P sayaçları ayrılmış olmalı |
 | 2 | `PaymentBlockTime` | `BlockchainTransaction.BlockTime`, `PaymentTimingDecision`, `PaymentOutcome`, `RefundSourcePaymentId`, `RefundEvaluatedAt` (indeks ve CHECK'leriyle) ve webhook'un blok zamanını yazması. `PaymentOutcome` ve `RefundSourcePaymentId`'yi P2P'nin `HeldPaymentNeverReprocessed` işi önce gelirse o açar; o zaman burada yalnız kalan üçü vardır | Kesinleşme payı bu değere bağlı; açılıştan önce gerçek ödemelerle doğrulanır |
-| 3 | `MarketplaceCore` | §9.3 tabloları (`MarketplaceNetworkState` seed'iyle), **var olan her kullanıcıya bir `MarketplaceAccount` satırı** (`PublicId` rastgele), `Notification.MarketplaceOrderId`, ayarlar, yetkiler, enum değerleri. Yeni kullanıcıda satırı açan kod aynı yayındadır | Ayar kapalı gelir. P2P'nin kilidi (05 §12.5) ancak satırlar yazıldıktan sonra devreye girer. Eski sürüm çalışırken kaydolan kullanıcının satırını kod ilk ihtiyaçta açar (05 §12.5) |
-| 4 | `MarketplacePayoutShare` | `BlockchainTransaction.OutflowShareCountedAt`, `Transaction.PayoutApproved…` alanları, 1. adımdaki CHECK'in bu alanlarla yenilenmesi, ödeme sırası indeksleri | Para yolu ayrı incelenir |
+| 3 | `MarketplaceCore` | §9.3 tabloları (`MarketplaceNetworkState` seed'iyle), **var olan her kullanıcıya bir `MarketplaceAccount` satırı** (`PublicId` rastgele; `CompletedSaleCount` kullanıcının satıcı olduğu `COMPLETED` işlemlerin sayısı), `Notification.MarketplaceOrderId`, ayarlar, yetkiler, enum değerleri. Yeni kullanıcıda satırı açan kod aynı yayındadır | Ayar kapalı gelir. P2P'nin kilidi (05 §12.5) ancak satırlar yazıldıktan sonra devreye girer. Eski sürüm çalışırken kaydolan kullanıcının satırını kod ilk ihtiyaçta açar (05 §12.5) |
+| 4 | `MarketplacePayoutShare` | `BlockchainTransaction.OutflowShareCountedAt`, `BlockchainTransaction.OutflowHeldAt` (CHECK ve indeksiyle), `Transaction.PayoutApproved…` alanları, 1. adımdaki CHECK'in bu alanlarla yenilenmesi, ödeme sırası indeksleri | Para yolu ayrı incelenir |
 | — | Kod | Mutabakatın bütün adresleri kapsaması, kuyruk öncelikleri, P2P portları (05 §12.2) | Migration yok; açılıştan önce |
 
 **Geri alma:** pazar yeri siparişi oluştuktan sonra 1. adımın `Down`'ı `Channel <> 'P2P'` satır varsa hata verip durur; satırı P2P'ye çevirmek süreleri ve sayaçları bozardı (T146'daki kalıp).
@@ -2689,7 +2692,7 @@ Her adım tek başına yayınlanabilir ve pazar yeri kapalıyken davranış değ
 | 02 §24.4 | Sipariş, sabitlenen değerler, kapanışlar, kesinleşme payı, ödeme satırının sonucu | `MarketplaceOrder`, `Transaction.PaymentGraceEndsAt`, `BlockchainTransaction.BlockTime`, `PaymentTimingDecision`, `PaymentOutcome`, `RefundEvaluatedAt`, `RefundSourcePaymentId` |
 | 02 §24.5 | Süreler | `MarketplaceOrder`, `Transaction.DeliveryTimeoutMinutes`, ayarlar |
 | 02 §24.6 | Limitler, yasaklar | `MarketplaceSellerFault`, `MarketplaceAccount`, ayarlar |
-| 02 §24.7 | Pay, sıra, onay, kapılar | `MarketplaceNetworkState`, `Transaction.PayoutReleasedAt`, `Transaction.PayoutApproved…`, `BlockchainTransaction.OutflowShareCountedAt`, `MarketplaceOrder.PayoutQueuedAt` |
+| 02 §24.7 | Pay, sıra, onay, kapılar | `MarketplaceNetworkState`, `Transaction.PayoutReleasedAt`, `Transaction.PayoutApproved…`, `BlockchainTransaction.OutflowShareCountedAt`, `BlockchainTransaction.OutflowHeldAt` (P2P'nin beklemesi), `MarketplaceOrder.PayoutQueuedAt` |
 | 02 §24.8 | Yönetim, bildirim, saklama | `MarketplaceReview`, `AuditAction`, `NotificationType`, §9.11 |
 
 ---

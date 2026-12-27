@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.29** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri: S29'da küçük ödemenin yeniden tartıldığını söyleyen metin, S32'de yeni bekleme nedeni (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.30** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — S07'de "ödemeniz sırada bekliyor", S22 ve S32'de bekleyen P2P toplamı (sahip kararı; hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1155,6 +1155,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 > - **Alıcıya:** "Satıcı koruma süresi içinde takası geri alırsa ödeme satıcıya gönderilmez; durum incelenir ve kararı ekibimiz verir." — alıcı için bu bir **güvence** mesajıdır, uyarı değil (T172i Orta 19: otomatik iade kapalıyken — `settlement.reversal_auto_refund_enabled` = false — "paranız iade edilir" vaadi kaldırıldı)
 > - Geri sayım gün ve saat cinsinden gösterilir (dakika hassasiyeti gereksiz)
 > - Ödeme öncesi son kontrol başarısız olursa (trade geri alınmışsa) işlem REFUNDED'a geçer; her iki tarafa açıklayıcı bildirim gider
+> - **Ödeme günlük tavanda bekliyorsa (hedef, kodda yok; görev T203, T204 ve T212; proje sahibi kararı, 2026-12-27):** satıcıya tarih yerine "Ödemeniz sırada bekliyor. Bugünkü gönderim sınırı doldu; sıra size gelince kendiliğinden gönderilir. Paranız emanette, sizden bir şey beklenmiyor." yazar (kaynak: 07 T5 `sellerPayoutQueued`; 02 §24.7). Alıcı görünümü değişmez, ayrı bildirim gitmez (öneriyle kaydedildi — ⚠)
 >
 > **Uygulandı (T167 — MASAK):** satıcı görünümünde ödemenin çıkacağı adres gösterilir — "Skinora ödeme gönderim adresi (<ağ>)" + kopyala; Türk borsası göndericiyi sorarsa gönderici Skinora'dır, Skinora'nın ödemeleri her ağda hep aynı adresten (o ağın sıcak cüzdanı) çıkar (Tedbirler Yönetmeliği m. 24/A-6). Adres `GET /platform/payout-sources`'tan (07 §10.3) okunur; okunamazsa "ödeme geldiğinde göndericiyi işlem hash'inden görebilirsiniz" yazar. Aynı kutu COMPLETED ödeme özetinin altında da vardır.
 
@@ -1978,7 +1979,7 @@ Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüz
 
 ### 7.17 Pazar Yerinin Var Olan Ekranlara Etkisi
 
-P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dışında değişmez (02 §24.1 istisna 8–10). Bütün siteyi etkileyen tek görünüş değişikliği varsayılan temanın açık olmasıdır (§11.9).
+P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dışında değişmez (02 §24.1 istisna 8–10 ve 14). Bütün siteyi etkileyen tek görünüş değişikliği varsayılan temanın açık olmasıdır (§11.9).
 
 | Ekran | Etki |
 |---|---|
@@ -1987,7 +1988,7 @@ P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dı�
 | S02 Giriş | Dönüş adresi varsa oraya (S27, S28, S29); S24, S25 ya da S26'dan girişte bulunulan sayfaya; yoksa bugünkü gibi S05 |
 | S05 Panel | Yalnız P2P işlemlerini listeler. Puan ve başarı oranı iki kanalı birlikte sayar (02 §24.1 istisna 1) |
 | S06 İşlem oluşturma | Yeni ret metni: "Bu eşyanın pazar yerinde süren bir siparişi var. Sipariş sonuçlanınca yeniden dene." (02 §24.1 istisna 2). Satıştaki eşya seçilebilir; ilan kendiliğinden kalkar |
-| S07 İşlem detay | Değişmez. Pazar yeri siparişinin adresi S29'a yönlendirir |
+| S07 İşlem detay | Tek ek: ödemesi ağın günlük tavanında bekleyen P2P satıcısına "Ödemeniz sırada bekliyor" satırı (§7.3 ITEM_DELIVERED; 02 §24.1 istisna 14). Pazar yeri siparişinin adresi S29'a yönlendirir |
 | S08 Profil | Alanlar aynı. Ödeme adresini değiştirme uyarısına, ilanı olan satıcıda "Bu ağdaki ilanların bekleme süresi bitene kadar satın alınamaz" eklenir (ağ başına ilan sayısı 07 MK13'ten) |
 | S09 Profil (Public) | Değişmez, pazar yerinden bağlantı verilmez (§7.8). S29'da onaydan sonra bağlantı verilir |
 | S10 Ayarlar | Kapatma ve silmede onay bekleyen sipariş aktif işlem sayılır. Silme uyarısına "İlanların kaldırılır" eklenir |
@@ -2599,7 +2600,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | İncelemeler | İki tablo. **İlan:** eşya, satıcı (→ S20), girilen fiyat, Steam fiyatı, sapma, nedenlerin tamamı (fiyat yüksek / fiyat düşük / uyuyan hesap / daha önce kaldırıldı — önceki gerekçe, tarih ve yöneticiyle), bekleme süresi. **Satıcı (yüksek hacim):** satıcı, 24 saatteki sayı ve tutar (iki kanal ayrı ayrı), eşik, gizlenen ilan ve kapanan sipariş sayısı |
 | İlanlar | Arama (eşya adı, satıcı adı ya da SteamID, ilan no), durum ve ağ süzgeci. Satırda durum, gizlenme nedenlerinin tamamı, fiyat, bitiş, süren sipariş |
 | Siparişler | Arama (sipariş no, taraf, eşya), evre, ağ ve tarih süzgeci. Onaydan sonraki sipariş → S16; önceki, bu ekranda ayrıntı penceresi: taraflar, sabitlenen değerler, işlem kaydı, onay denemeleri ve nedenleri. Zamanı belirsiz ödemesi olan sipariş (03 §13.17) en üstte "Ödeme zamanı kararı bekliyor" rozetiyle durur ve ayrıntısı bu ekranda açılır; ayrıntıda gelen her ödeme ayrı satırdır: tutar, zamanı, sonucu, iade edilen |
-| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Sıra bekliyorsa **nedeni** yazar: "Pazar yeri payı dolu" · "Ortak tavan dolu" · "Bekleyen P2P ödemeleri önce gidecek" · "Yönetici onayı bekleyen P2P ödemeleri yeri tutuyor" (→ S22) · "Sonucu belirsiz ya da ilerleyemeyen gönderimler yeri tutuyor" (→ S22) · "İmza servisi cevap vermiyor". Gönderimi başarısız olmuş ödeme sayısı ayrıca ve hata rengiyle durur (→ S22; öneriyle kaydedildi — ⚠). Okunamayan değer 0 değil "Okunamadı" yazar |
+| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Sıra bekliyorsa **nedeni** yazar: "Pazar yeri payı dolu" · "Ortak tavan dolu" · "Bekleyen P2P ödemeleri önce gidecek" · "Yönetici onayı bekleyen P2P ödemeleri yeri tutuyor" (→ S22) · "Sonucu belirsiz ya da ilerleyemeyen gönderimler yeri tutuyor" (→ S22) · "İmza servisi cevap vermiyor". Gönderimi başarısız olmuş ödeme sayısı ayrıca ve hata rengiyle durur (→ S22; öneriyle kaydedildi — ⚠). Ortak tavan dolduğu için bekleyen **P2P ödemeleri** ayrı satırdadır: sayı, toplam, en eskisinin yaşı (07 AD63). Okunamayan değer 0 değil "Okunamadı" yazar |
 
 **Eylemler:**
 
@@ -2611,7 +2612,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | Satıcıyı onaylama | "İlanları gizli kalır, satıcıya sonuç bildirilir." Satır "Onaylanmayanlar" süzgecinde kalır; karar oradan sonradan onaya çevrilebilir (öneriyle kaydedildi — ⚠). + hesap kararı için S20 / S14 bağlantısı. "Hesap işareti ve askı P2P'yi de etkiler" uyarısı |
 | İlanı kaldır | Gerekçe zorunlu, satıcıya gösterilir. Süren sipariş varsa: "Sipariş sürer. Onu ayrıca iptal etmelisin." |
 | Siparişi iptal et | Sebep zorunlu. Onay bekleyende "Para istenmedi, iade yok. İlan yayın koşuluna bakılarak listeye döner, kimseye kusur yazılmaz"; sonrası S16'daki pencere + "İlan listeye dönmez, satıcı yeniden yayınlayabilir. Gelen ödeme varsa iade edilir." (öneriyle kaydedildi — ⚠) |
-| Ödeme zamanına karar ver (⚠ PARA) | Ödemenin tutarı, siparişin ödeme süresinin bittiği an, zincir gezgini bağlantısı. "Süresinde say" / "İade et"; gerekçe zorunlu. "Bu karar değiştirilemez." (öneriyle kaydedildi — ⚠). `CANCEL_TRANSACTIONS` ister |
+| Ödeme zamanına karar ver (⚠ PARA) | Ödemenin tutarı, siparişin ödeme süresinin bittiği an, zincir gezgini bağlantısı. "Süresinde say" / "İade et"; gerekçe zorunlu. Tek yöneticinin kararı yeter, ikinci onay istenmez. "Bu karar değiştirilemez." (öneriyle kaydedildi — ⚠). `CANCEL_TRANSACTIONS` ister |
 
 Her eylem denetim kaydına (S21) yazılır.
 
@@ -2632,7 +2633,7 @@ Her eylem denetim kaydına (S21) yazılır.
 | S17 | Yeni "Pazar yeri" grubu (aşağıda) |
 | S20 | Pazar yeri bölümü: ilan sayıları, siparişler, satış yasağı sayacı ve olayları, alıcı sınırları ve yasakları, ölçüler |
 | S21 | İlan onay, ret, kaldırma; satıcı incelemesi; ayar değişikliği kayıtları |
-| S22 | Bekleyen pazar yeri ödemeleri toplam olarak yazar ve S32 Kapasite'ye bağlanır. **Yönetici onayı bekleyen** pazar yeri ödemeleri onay panelinde ayrı bir "Pazar yeri ödemeleri" listesinde durur: sipariş no, ağ, tutar, alıcı adresi, ne zamandır beklediği, engel nedeni; "Onayla" onay penceresini açar (07 AD64). Onaylanan ödeme sıraya girer, hemen gitmez; pencere bunu yazar. Onaylanmış ama yer bekleyen ödeme bu listede görünmez, toplamdadır. Hedef adresi yaptırım listesinde olan satır "Alıcı adresi yaptırım listesinde" nedeniyle durur ve onaylanamaz (03 §13.17, §13.18) |
+| S22 | Ağ başına, günlük tavanda bekleyen P2P ödemelerinin sayısı ve toplamı yazar: "Günlük gönderim tavanı doldu: {n} ödeme sırada, toplam {tutar} USDT. Yer açılınca kendiliğinden gider." (pazar yeri kapalıyken de; 07 AD38). Sonucu belirsiz gönderimde düğme yoktur; satır "Gidip gitmediği belirsiz. Buradan çözülemez, işletim yordamı izlenir." yazar (proje sahibi kararı, 2026-12-27; 05 §12.10). Bekleyen pazar yeri ödemeleri toplam olarak yazar ve S32 Kapasite'ye bağlanır. **Yönetici onayı bekleyen** pazar yeri ödemeleri onay panelinde ayrı bir "Pazar yeri ödemeleri" listesinde durur: sipariş no, ağ, tutar, alıcı adresi, ne zamandır beklediği, engel nedeni; "Onayla" onay penceresini açar (07 AD64). Onaylanan ödeme sıraya girer, hemen gitmez; pencere bunu yazar. Onaylanmış ama yer bekleyen ödeme bu listede görünmez, toplamdadır. Hedef adresi yaptırım listesinde olan satır "Alıcı adresi yaptırım listesinde" nedeniyle durur ve onaylanamaz (03 §13.17, §13.18) |
 | S23 | Pazar yeri ekranları, düğmeleri ve olayları izlemeye eklenir. **Arama metni ve adresteki süzgeçler kaydedilmez** |
 
 **S17 — Pazar yeri grubu:**
@@ -2657,7 +2658,7 @@ Her eylem denetim kaydına (S21) yazılır.
 | Yüksek hacim | 24 saatte 20 sipariş ya da 10.000 USDT |
 | Arka plan envanter taraması sınırı | Değeri 05 / 08'de belirlenir |
 | Ödeme payı / kendiliğinden giden iade payı | Üçte iki / yarı |
-| Ödeme kuyruğu sınırı | Günlük payın (mutabakat günü + 3) katı; bugün 60.000 USDT |
+| Ödeme kuyruğu sınırı | Günlük payın (mutabakat günü + 3) katı; bugün 60.000 USDT. Yanında bu hesabın güncel değeri yazar (06 §9.7) |
 | Kuyrukta yeniden açılma eşiği | Kapanma sınırının %90'ı; bugün 54.000 USDT |
 | TRON sipariş tavanı | Değeri TRON açılmadan belirlenir |
 
@@ -2884,4 +2885,4 @@ Yeni zemin ve metin çiftleri uygulamada `contrast-check.mjs`'e eklenir; AA alt�
 
 ---
 
-*Skinora — UI Specifications v4.29*
+*Skinora — UI Specifications v4.30*
