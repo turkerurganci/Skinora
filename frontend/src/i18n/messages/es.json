@@ -272,6 +272,7 @@
     "openMenu": "Abrir menú de administración",
     "closeMenu": "Cerrar menú de administración",
     "dashboard": "Panel",
+    "monitoring": "Seguimiento",
     "flags": "Marcadas",
     "disputes": "Disputas",
     "transactions": "Transacciones",
@@ -961,7 +962,8 @@
       "EMERGENCY_HOLD": "Aplicar/retirar retención de emergencia en transacciones",
       "VIEW_DISPUTES": "Ver disputas",
       "MANAGE_DISPUTES": "Resolver disputas",
-      "MANAGE_SANCTIONS": "Gestionar lista de sanciones"
+      "MANAGE_SANCTIONS": "Gestionar lista de sanciones",
+      "VIEW_MONITORING": "Ver las pantallas de seguimiento"
     },
     "assignment": {
       "heading": "Asignación de Usuario-Rol",
@@ -1008,7 +1010,7 @@
     },
     "privacy": {
       "title": "Política de Privacidad y Aviso Informativo KVKK",
-      "intro": "Este texto es el aviso informativo conforme al artículo 10 de la Ley turca n.º 6698 de Protección de Datos Personales (KVKK) y la política de privacidad de Skinora. Explica qué datos personales tratamos cuando usas Skinora, con qué finalidad y sobre qué base legal, a quién los transferimos y cuáles son tus derechos. Recopilamos solo lo que el servicio necesita; no vendemos datos personales ni los usamos para publicidad.",
+      "intro": "Este texto es el aviso informativo conforme al artículo 10 de la Ley turca n.º 6698 de Protección de Datos Personales (KVKK) y la política de privacidad de Skinora. Explica qué datos personales tratamos cuando usas Skinora, con qué finalidad y sobre qué base legal, a quién los transferimos y cuáles son tus derechos. Recopilamos solo lo que necesitamos para prestar el servicio, mantenerlo seguro y mejorarlo; no vendemos datos personales ni los usamos para publicidad.",
       "sections": {
         "controller": {
           "heading": "Responsable del tratamiento",
@@ -1016,15 +1018,15 @@
         },
         "dataWeCollect": {
           "heading": "Datos personales que tratamos",
-          "body": "- Datos de la cuenta de Steam: Steam ID, nombre visible, foto de perfil, fecha de creación de la cuenta de Steam y aptitud para intercambiar (estado de Mobile Authenticator, duración de la retención de intercambios, restricción de intercambio).\n- Datos del inventario de Steam: el artículo intercambiado y los registros de artículos leídos de los inventarios públicos del vendedor y del comprador durante la transacción para verificar la entrega; si eres el comprador, también los registros de artículos de tu inventario de ofertas de intercambio (incluidos los artículos con protección de intercambio).\n- Tu enlace de intercambio de Steam (trade URL).\n- Datos de la billetera: las direcciones de pago y de reembolso que guardas para cada red, el historial de cambios de dirección, la dirección desde la que llegó un pago y los hashes de transacción.\n- Datos de las transacciones: anuncios, precios, pagos, reembolsos, cancelaciones y sus motivos, disputas y decisiones del administrador, y los resultados de las transacciones que componen tu puntuación de reputación.\n- Datos de contacto (opcionales): tu dirección de correo electrónico, los ID de las cuentas de Telegram y Discord que conectas, tus preferencias de notificación e idioma.\n- Registros de consentimiento: la fecha y la versión de tu aceptación del Acuerdo de Usuario, y la fecha de tu declaración de mayoría de edad (18+).\n- Datos técnicos y de seguridad: tu dirección IP y el país derivado de ella, el dispositivo y el navegador con los que inicias sesión, registros de sesión, señales de fraude y seguridad (por ejemplo, que la misma dirección de billetera sea usada por más de una cuenta).\n- Correspondencia de soporte: los correos electrónicos que nos envías.\n\nNunca recibimos tu contraseña de Steam, los códigos de Mobile Authenticator, ni la clave privada o la frase de recuperación de tu billetera. No pedimos documentos de identidad; no se realiza ninguna verificación de identidad (KYC)."
+          "body": "- Datos de la cuenta de Steam: Steam ID, nombre visible, foto de perfil, fecha de creación de la cuenta de Steam y aptitud para intercambiar (estado de Mobile Authenticator, duración de la retención de intercambios, restricción de intercambio).\n- Datos del inventario de Steam: el artículo intercambiado y los registros de artículos leídos de los inventarios públicos del vendedor y del comprador durante la transacción para verificar la entrega; si eres el comprador, también los registros de artículos de tu inventario de ofertas de intercambio (incluidos los artículos con protección de intercambio).\n- Tu enlace de intercambio de Steam (trade URL).\n- Datos de la billetera: las direcciones de pago y de reembolso que guardas para cada red, el historial de cambios de dirección, la dirección desde la que llegó un pago y los hashes de transacción.\n- Datos de las transacciones: anuncios, precios, pagos, reembolsos, cancelaciones y sus motivos, disputas y decisiones del administrador, y los resultados de las transacciones que componen tu puntuación de reputación.\n- Datos de contacto (opcionales): tu dirección de correo electrónico, los ID de las cuentas de Telegram y Discord que conectas, tus preferencias de notificación e idioma.\n- Registros de consentimiento: la fecha y la versión de tu aceptación del Acuerdo de Usuario, y la fecha de tu declaración de mayoría de edad (18+).\n- Datos técnicos y de seguridad: tu dirección IP y el país derivado de ella, el dispositivo y el navegador con los que inicias sesión, registros de sesión, señales de fraude y seguridad (por ejemplo, que la misma dirección de billetera sea usada por más de una cuenta).\n- Intentos de inicio de sesión rechazados: la hora, la dirección IP, la información del navegador y el país de un inicio de sesión que no se completó, el motivo del rechazo y el Steam ID si Steam lo había confirmado.\n- Registros de uso del sitio: en cada visita, qué páginas abriste, qué botones pulsaste, los errores que viste y cuándo; la duración de la visita, tu tipo de dispositivo, tu país, el idioma elegido y el sitio desde el que llegaste. Si has iniciado sesión, estos registros se vinculan a tu cuenta. Tu dirección IP no se escribe en estos registros y lo que escribes (por ejemplo, direcciones, mensajes, correo electrónico) no se registra.\n- Correspondencia de soporte: los correos electrónicos que nos envías.\n\nNunca recibimos tu contraseña de Steam, los códigos de Mobile Authenticator, ni la clave privada o la frase de recuperación de tu billetera. No pedimos documentos de identidad; no se realiza ninguna verificación de identidad (KYC)."
         },
         "collectionMethod": {
           "heading": "Cómo recopilamos los datos",
-          "body": "- Datos recibidos de Steam (Steam OpenID y Steam Web API) cuando inicias sesión con Steam.\n- Datos de inventario público y de aptitud para intercambiar leídos mediante la Steam Web API.\n- Para verificar la entrega, tu inventario de ofertas de intercambio de Steam (incluidos los artículos con protección de intercambio), leído con el enlace de intercambio (trade URL) que diste como comprador, a través de la propia cuenta de Steam de Skinora. Esta lectura es de solo lectura: Skinora no crea ni envía ofertas de intercambio.\n- Datos que introduces: direcciones de billetera, trade URL, correo electrónico, cuentas conectadas, descripciones de disputas y cancelaciones.\n- Transferencias leídas de las blockchains públicas (TRON, Ethereum).\n- Registros creados automáticamente mientras usas el sitio: dirección IP, datos del dispositivo, registros de sesión.\n\nLos datos se recopilan por medios electrónicos, de forma automatizada o parcialmente automatizada."
+          "body": "- Datos recibidos de Steam (Steam OpenID y Steam Web API) cuando inicias sesión con Steam.\n- Datos de inventario público y de aptitud para intercambiar leídos mediante la Steam Web API.\n- Para verificar la entrega, tu inventario de ofertas de intercambio de Steam (incluidos los artículos con protección de intercambio), leído con el enlace de intercambio (trade URL) que diste como comprador, a través de la propia cuenta de Steam de Skinora. Esta lectura es de solo lectura: Skinora no crea ni envía ofertas de intercambio.\n- Datos que introduces: direcciones de billetera, trade URL, correo electrónico, cuentas conectadas, descripciones de disputas y cancelaciones.\n- Transferencias leídas de las blockchains públicas (TRON, Ethereum).\n- Registros creados automáticamente mientras usas el sitio: dirección IP, datos del dispositivo, registros de sesión, intentos de inicio de sesión rechazados y registros de uso del sitio. Solo nosotros registramos cómo se usa el sitio; no utilizamos ningún servicio de análisis externo.\n\nLos datos se recopilan por medios electrónicos, de forma automatizada o parcialmente automatizada."
         },
         "purposes": {
           "heading": "Finalidades y bases legales",
-          "body": "Finalidades:\n- Iniciar sesión, gestionar tu cuenta, registrar tu declaración de mayoría de edad (18+) y tu aceptación del Acuerdo.\n- Crear y ejecutar transacciones: generar la dirección de pago, verificar el pago, verificar la entrega a partir de los inventarios, pagos a vendedores y reembolsos.\n- Gestionar disputas y solicitudes de soporte.\n- Prevenir el fraude, el blanqueo de capitales y el abuso; control de sanciones, bloqueo geográfico y límites de transacciones.\n- Enviar notificaciones por los canales que actives (en la aplicación, correo electrónico, Telegram, Discord).\n- Mantener la seguridad del servicio, hacer seguimiento de errores y conservar registros de auditoría.\n- Cumplir obligaciones legales y atender solicitudes de las autoridades competentes.\n\nBases legales (condiciones de tratamiento enumeradas en la KVKK):\n- Necesario para celebrar y ejecutar el contrato: cuenta, transacciones, pago, entrega, reembolsos, disputas y notificaciones.\n- Necesario para cumplir nuestras obligaciones legales: conservación de registros, solicitudes de las autoridades.\n- Necesario para el establecimiento, ejercicio o defensa de un derecho: disputas, reclamaciones legales, registros de auditoría.\n- Necesario para nuestros intereses legítimos, siempre que no se perjudiquen tus derechos y libertades fundamentales: prevención del fraude, seguridad.\n- Hecho público por ti: tu perfil e inventario públicos de Steam, las transferencias en la blockchain.\n\nNo realizamos ningún tratamiento basado en el consentimiento explícito y no enviamos mensajes de marketing."
+          "body": "Finalidades:\n- Iniciar sesión, gestionar tu cuenta, registrar tu declaración de mayoría de edad (18+) y tu aceptación del Acuerdo.\n- Crear y ejecutar transacciones: generar la dirección de pago, verificar el pago, verificar la entrega a partir de los inventarios, pagos a vendedores y reembolsos.\n- Gestionar disputas y solicitudes de soporte.\n- Prevenir el fraude, el blanqueo de capitales y el abuso; control de sanciones, bloqueo geográfico y límites de transacciones.\n- Enviar notificaciones por los canales que actives (en la aplicación, correo electrónico, Telegram, Discord).\n- Mantener la seguridad del servicio, hacer seguimiento de errores y conservar registros de auditoría.\n- Entender cómo se usa el sitio, y encontrar y corregir los puntos en los que los usuarios se atascan y los errores que ven.\n- Cumplir obligaciones legales y atender solicitudes de las autoridades competentes.\n\nBases legales (condiciones de tratamiento enumeradas en la KVKK):\n- Necesario para celebrar y ejecutar el contrato: cuenta, transacciones, pago, entrega, reembolsos, disputas y notificaciones.\n- Necesario para cumplir nuestras obligaciones legales: conservación de registros, solicitudes de las autoridades.\n- Necesario para el establecimiento, ejercicio o defensa de un derecho: disputas, reclamaciones legales, registros de auditoría.\n- Necesario para nuestros intereses legítimos, siempre que no se perjudiquen tus derechos y libertades fundamentales: prevención del fraude, seguridad, medición y mejora del uso del sitio.\n- Hecho público por ti: tu perfil e inventario públicos de Steam, las transferencias en la blockchain.\n\nNo realizamos ningún tratamiento basado en el consentimiento explícito y no enviamos mensajes de marketing."
         },
         "dataSharing": {
           "heading": "A quién transferimos datos y por qué",
@@ -1036,11 +1038,11 @@
         },
         "dataRetention": {
           "heading": "Retención y eliminación",
-          "body": "- Conservamos tus datos para el servicio mientras tu cuenta esté abierta. Cerrar (desactivar) la cuenta no elimina los datos; la cuenta se reabre cuando vuelves a iniciar sesión.\n- Cuando eliminas tu cuenta, tu Steam ID se sustituye por un identificador anónimo; tu nombre visible, foto de perfil, correo electrónico, trade URL, direcciones de billetera guardadas, canales de notificación y los datos de dispositivo e IP de tus registros de sesión se eliminan o se anonimizan.\n- Los registros de inicio de sesión (la hora, la dirección IP y la información del navegador de cada inicio de sesión, y una señal de seguridad derivada de la dirección IP) se conservan durante 1 año desde la fecha de registro, para la seguridad de la cuenta y la detección de cuentas múltiples y fraude, y después se eliminan de forma permanente. Eliminar tu cuenta no los elimina de inmediato; permanecen, vinculados a la cuenta anonimizada, hasta que termina ese plazo.\n- El historial de transacciones y los registros de auditoría (movimientos de dinero, historial de cambios de dirección, decisiones del administrador, eventos de seguridad) se conservan indefinidamente tras la eliminación, vinculados a la cuenta anonimizada; son necesarios para disputas, contabilidad, prevención del fraude y obligaciones legales. Las direcciones de billetera y los hashes de transacción de estos registros no se eliminan, porque ya son públicos en la cadena.\n- Los registros sujetos a una obligación legal de conservación se mantienen durante el tiempo que exija dicha obligación."
+          "body": "- Conservamos tus datos para el servicio mientras tu cuenta esté abierta. Cerrar (desactivar) la cuenta no elimina los datos; la cuenta se reabre cuando vuelves a iniciar sesión.\n- Cuando eliminas tu cuenta, tu Steam ID se sustituye por un identificador anónimo; tu nombre visible, foto de perfil, correo electrónico, trade URL, direcciones de billetera guardadas, canales de notificación y los datos de dispositivo e IP de tus registros de sesión se eliminan o se anonimizan.\n- Los registros de inicio de sesión (la hora, la dirección IP y la información del navegador de cada inicio de sesión, y una señal de seguridad derivada de la dirección IP) se conservan durante 1 año desde la fecha de registro, para la seguridad de la cuenta y la detección de cuentas múltiples y fraude, y después se eliminan de forma permanente. Eliminar tu cuenta no los elimina de inmediato; permanecen, vinculados a la cuenta anonimizada, hasta que termina ese plazo.\n- Los intentos de inicio de sesión rechazados también se conservan durante 1 año desde la fecha de registro y después se eliminan de forma permanente. Cuando eliminas tu cuenta, tu Steam ID se borra de estos registros de inmediato; el resto del registro permanece hasta que termina su plazo.\n- Los registros de uso del sitio se conservan durante 180 días y después se eliminan de forma permanente. Cuando eliminas tu cuenta, el vínculo entre estos registros y tu cuenta se elimina de inmediato.\n- El historial de transacciones y los registros de auditoría (movimientos de dinero, historial de cambios de dirección, decisiones del administrador, eventos de seguridad) se conservan indefinidamente tras la eliminación, vinculados a la cuenta anonimizada; son necesarios para disputas, contabilidad, prevención del fraude y obligaciones legales. Las direcciones de billetera y los hashes de transacción de estos registros no se eliminan, porque ya son públicos en la cadena.\n- Los registros sujetos a una obligación legal de conservación se mantienen durante el tiempo que exija dicha obligación."
         },
         "yourRights": {
           "heading": "Tus derechos",
-          "body": "Conforme al artículo 11 de la KVKK, tienes derecho, dirigiéndote al responsable del tratamiento, a:\n- saber si tus datos personales se tratan,\n- solicitar información si se han tratado,\n- conocer la finalidad del tratamiento y si los datos se usan conforme a dicha finalidad,\n- conocer los terceros, en Türkiye o en el extranjero, a quienes se han transferido,\n- solicitar su corrección si están incompletos o son inexactos,\n- solicitar su eliminación o destrucción,\n- solicitar que las correcciones, eliminaciones o destrucciones se notifiquen a los terceros a quienes se transfirieron,\n- oponerte a un resultado desfavorable para ti derivado de un análisis realizado exclusivamente por sistemas automatizados,\n- reclamar una indemnización si sufres un daño por un tratamiento ilícito.\n\nCómo ejercer tus derechos:\n- Para cerrar o eliminar tu cuenta, usa la sección \"Gestión de la Cuenta\" de la configuración de tu cuenta. Aunque no hayas aceptado el Acuerdo de Usuario, puedes cerrar o eliminar tu cuenta desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa.\n- Para cualquier otra solicitud, escribe a {supportEmail} e incluye el Steam ID de tu cuenta. Antes de atender una solicitud verificamos que la cuenta es tuya (por ejemplo, pidiéndote que inicies sesión con Steam).\n- Respondemos a las solicitudes en un máximo de 30 días y de forma gratuita.\n- Si consideras insuficiente nuestra respuesta, puedes presentar una reclamación ante la Junta turca de Protección de Datos Personales (Kişisel Verileri Koruma Kurulu).\n- Límite del derecho de eliminación: el historial de transacciones y los registros de auditoría se conservan de forma anonimizada, y los registros de inicio de sesión permanecen hasta que termina su plazo de 1 año (\"Retención y eliminación\")."
+          "body": "Conforme al artículo 11 de la KVKK, tienes derecho, dirigiéndote al responsable del tratamiento, a:\n- saber si tus datos personales se tratan,\n- solicitar información si se han tratado,\n- conocer la finalidad del tratamiento y si los datos se usan conforme a dicha finalidad,\n- conocer los terceros, en Türkiye o en el extranjero, a quienes se han transferido,\n- solicitar su corrección si están incompletos o son inexactos,\n- solicitar su eliminación o destrucción,\n- solicitar que las correcciones, eliminaciones o destrucciones se notifiquen a los terceros a quienes se transfirieron,\n- oponerte a un resultado desfavorable para ti derivado de un análisis realizado exclusivamente por sistemas automatizados,\n- reclamar una indemnización si sufres un daño por un tratamiento ilícito.\n\nCómo ejercer tus derechos:\n- Para cerrar o eliminar tu cuenta, usa la sección \"Gestión de la Cuenta\" de la configuración de tu cuenta. Aunque no hayas aceptado el Acuerdo de Usuario, puedes cerrar o eliminar tu cuenta desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa.\n- Para cualquier otra solicitud, escribe a {supportEmail} e incluye el Steam ID de tu cuenta. Antes de atender una solicitud verificamos que la cuenta es tuya (por ejemplo, pidiéndote que inicies sesión con Steam).\n- Respondemos a las solicitudes en un máximo de 30 días y de forma gratuita.\n- Si consideras insuficiente nuestra respuesta, puedes presentar una reclamación ante la Junta turca de Protección de Datos Personales (Kişisel Verileri Koruma Kurulu).\n- Límite del derecho de eliminación: el historial de transacciones y los registros de auditoría se conservan de forma anonimizada, los registros de inicio de sesión y los intentos rechazados (sin el Steam ID) permanecen hasta que termina su plazo de 1 año, y los registros de uso del sitio (ya sin vínculo con tu cuenta) hasta que termina su plazo de 180 días (\"Retención y eliminación\")."
         },
         "security": {
           "heading": "Seguridad",
@@ -1048,7 +1050,7 @@
         },
         "cookies": {
           "heading": "Cookies y almacenamiento del navegador",
-          "body": "Solo usamos lo que el servicio necesita para funcionar:\n- Cookie de renovación de sesión: te mantiene con la sesión iniciada; los scripts del navegador no pueden leerla.\n- Cookies de seguridad de corta duración durante el inicio de sesión: protegen el retorno desde el inicio de sesión de Steam.\n- Cookie de idioma: recuerda el idioma que elegiste.\n- Almacenamiento del navegador: el token de acceso de la sesión y el borrador de un formulario de anuncio sin terminar se guardan en tu navegador.\n\nNo usamos cookies publicitarias, de análisis ni de seguimiento de terceros."
+          "body": "Usamos cookies solo para que el servicio funcione. El almacenamiento del navegador guarda, además de lo que el servicio necesita, un ID de visita que nos permite medir cómo se usa el sitio:\n- Cookie de renovación de sesión: te mantiene con la sesión iniciada; los scripts del navegador no pueden leerla.\n- Cookies de seguridad de corta duración durante el inicio de sesión: protegen el retorno desde el inicio de sesión de Steam.\n- Cookie de idioma: recuerda el idioma que elegiste.\n- Almacenamiento del navegador: el token de acceso de la sesión y el borrador de un formulario de anuncio sin terminar se guardan en tu navegador.\n- ID de visita (almacenamiento del navegador): un identificador generado al azar que es válido mientras usas el sitio; une las páginas y los pasos de una misma visita. Cuando sales del sitio, cierras sesión o te ausentas durante mucho tiempo, tu siguiente uso recibe un ID nuevo.\n\nNo usamos cookies publicitarias, de análisis ni de seguimiento de terceros, ni ningún servicio de análisis externo."
         },
         "minors": {
           "heading": "Menores de 18 años",
@@ -2938,5 +2940,1051 @@
     "disputeBody": "Las disputas y cancelaciones de una operación abierta se hacen desde la página de la operación, donde corren los plazos.",
     "toDashboard": "Ir a mis operaciones",
     "signIn": "Iniciar sesión"
+  },
+  "adminMonitoring": {
+    "title": "Seguimiento",
+    "subtitle": "Si hay algún problema ahora, cómo va el negocio y qué pasó exactamente. Esta página solo muestra; no cambia nada.",
+    "tabsLabel": "Secciones de seguimiento",
+    "tabs": {
+      "overview": "Resumen",
+      "activity": "En directo",
+      "logins": "Accesos",
+      "visits": "Visitas",
+      "system": "Sistema"
+    },
+    "empty": "No hay datos en este periodo.",
+    "noData": "sin datos",
+    "unknown": "desconocido",
+    "unknownCountry": "país desconocido",
+    "unknownDevice": "dispositivo desconocido",
+    "torNetwork": "red Tor",
+    "justNow": "ahora mismo",
+    "loadError": "No se pudo cargar esta sección. Inténtelo de nuevo en unos segundos.",
+    "forbidden": "No tiene permiso para ver esta sección. Un administrador puede concederlo en la página Roles.",
+    "units": {
+      "count": "cantidad",
+      "usdt": "USDT"
+    },
+    "duration": {
+      "seconds": "{seconds} s",
+      "lessThanMinute": "menos de 1 minuto",
+      "minutes": "{minutes} min",
+      "hours": "{hours} h",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "days": "{days} d",
+      "daysHours": "{days} d {hours} h"
+    },
+    "refresh": {
+      "auto": "Actualizar automáticamente (30 s)",
+      "updated": "Última actualización: {time}",
+      "now": "Actualizar ahora",
+      "failed": "No se pudo actualizar. Está viendo los datos de las {time}; se volverá a intentar."
+    },
+    "period": {
+      "label": "Periodo",
+      "presets": {
+        "24h": "Últimas 24 horas",
+        "7d": "7 días",
+        "30d": "30 días",
+        "90d": "90 días",
+        "custom": "Personalizado"
+      },
+      "from": "Inicio",
+      "to": "Fin",
+      "apply": "Aplicar",
+      "errors": {
+        "missing": "Elija la fecha de inicio y la de fin.",
+        "order": "La fecha de fin no puede ser anterior a la de inicio.",
+        "tooLong": "El periodo puede durar como máximo 365 días."
+      }
+    },
+    "export": {
+      "busy": "Preparando…",
+      "truncated": "El archivo se descargó, pero no está completo: contiene las 10.000 filas más recientes. Elija un periodo más corto.",
+      "done": "Archivo descargado.",
+      "failed": "No se pudo preparar el archivo. Inténtelo de nuevo en un momento.",
+      "scope": "El archivo incluye todo el periodo elegido; los filtros de la pantalla no se aplican.",
+      "datasets": {
+        "ACTIVITY": "Descargar eventos (CSV)",
+        "LOGINS": "Descargar accesos (CSV)",
+        "TRANSACTIONS": "Descargar transacciones (CSV)",
+        "VISITS": "Descargar pasos de las visitas (CSV)"
+      }
+    },
+    "chart": {
+      "time": "Hora",
+      "asChart": "Ver como gráfico",
+      "asTable": "Ver como tabla",
+      "slider": "{title}: use las flechas izquierda y derecha para leer los valores",
+      "hint": "Unidad: {unit}. Señale o toque el gráfico para ver un valor."
+    },
+    "help": {
+      "button": "Explicación: {topic}",
+      "what": "¿Qué significa?",
+      "how": "¿Cómo se calcula?",
+      "action": "¿Qué debo hacer?"
+    },
+    "kpiGroups": {
+      "visits": "Visitas y miembros",
+      "transactions": "Transacciones",
+      "money": "Dinero",
+      "problems": "Problemas"
+    },
+    "kpis": {
+      "VISITS": "Visitas",
+      "VISITORS": "Visitantes",
+      "LOGINS": "Accesos",
+      "USERS_LOGGED_IN": "Usuarios que accedieron",
+      "REJECTED_LOGINS": "Accesos rechazados",
+      "NEW_USERS": "Nuevos miembros",
+      "TRANSACTIONS_CREATED": "Transacciones abiertas",
+      "TRANSACTIONS_COMPLETED": "Transacciones completadas",
+      "TRANSACTIONS_CANCELLED": "Transacciones sin terminar",
+      "COMPLETION_RATE": "Tasa de finalización",
+      "COMPLETED_VOLUME": "Valor de las transacciones completadas",
+      "AVERAGE_TRANSACTION_VALUE": "Valor medio por transacción",
+      "COMMISSION_REVENUE": "Ingresos por comisión",
+      "NETWORK_COST": "Comisiones de red pagadas",
+      "REFUNDED_AMOUNT": "Importe reembolsado",
+      "DISPUTES_OPENED": "Disputas abiertas",
+      "FLAGS_CREATED": "Enviado a revisión",
+      "MEDIAN_COMPLETION_MINUTES": "Tiempo habitual hasta completar"
+    },
+    "change": {
+      "none": "nada en el periodo anterior",
+      "notRecorded": "sin comparación: el registro empezó el {date}",
+      "same": "igual que en el periodo anterior",
+      "up": "sube {amount}",
+      "down": "baja {amount}",
+      "points": "{value} puntos",
+      "good": "bueno",
+      "bad": "malo"
+    },
+    "series": {
+      "visits": "Visitas",
+      "visitors": "Visitantes",
+      "logins": "Accesos",
+      "rejectedLogins": "Accesos rechazados",
+      "newUsers": "Nuevos miembros",
+      "transactionsCreated": "Abiertas",
+      "transactionsCompleted": "Completadas",
+      "transactionsCancelled": "Sin terminar",
+      "completedVolume": "Valor completado"
+    },
+    "panels": {
+      "visitsTrend": "Visitas a lo largo del tiempo",
+      "loginsTrend": "Accesos a lo largo del tiempo",
+      "newUsersTrend": "Nuevos miembros a lo largo del tiempo",
+      "transactionsTrend": "Transacciones a lo largo del tiempo",
+      "volumeTrend": "Valor completado a lo largo del tiempo",
+      "acquisition": "De la visita a la transacción",
+      "funnel": "¿Dónde se detienen las transacciones?",
+      "stageDurations": "¿Cuánto tarda cada paso?",
+      "statusDistribution": "Estado actual de todas las transacciones",
+      "cancellations": "Por qué no terminaron",
+      "networks": "Redes de pago",
+      "activity": "Eventos",
+      "loginReasons": "Motivos de rechazo",
+      "loginCountries": "Países de los accesos",
+      "loginTopIps": "Direcciones más rechazadas",
+      "loginTable": "Intentos de acceso",
+      "sessionList": "Lista de visitas",
+      "timeline": "¿Qué hizo en esta visita?",
+      "viewsTrend": "Páginas vistas a lo largo del tiempo",
+      "topPages": "Páginas más vistas",
+      "exitPages": "Páginas donde terminan las visitas",
+      "topActions": "Botones más usados",
+      "topErrors": "Errores más frecuentes",
+      "referrers": "¿De dónde vienen?",
+      "devices": "Tipos de dispositivo",
+      "countries": "Países",
+      "locales": "Idioma del sitio",
+      "components": "Servicios de los que dependemos",
+      "outbound": "Pagos por enviar",
+      "notifications": "Notificaciones (últimas 24 horas)",
+      "reconciliation": "Comprobación del dinero",
+      "database": "Base de datos",
+      "heartbeat": "Tareas en segundo plano"
+    },
+    "acquisition": {
+      "visitors": "Llegaron al sitio",
+      "logins": "Accesos realizados",
+      "usersLoggedIn": "Usuarios que accedieron",
+      "newUsers": "Se hicieron miembros",
+      "usersCreatedTransaction": "Usuarios que abrieron una transacción"
+    },
+    "funnel": {
+      "description": "Hasta dónde llegaron las transacciones abiertas en este periodo.",
+      "empty": "No se abrió ninguna transacción en este periodo.",
+      "lost": "{count} se detuvieron aquí",
+      "inProgress": "{count} esperan aquí",
+      "stages": {
+        "CREATED": "Transacción abierta",
+        "ACCEPTED": "El comprador aceptó",
+        "SELLER_CONFIRMED": "El vendedor está listo",
+        "PAYMENT_RECEIVED": "Llegó el pago",
+        "ITEM_DELIVERED": "Artículo entregado",
+        "COMPLETED": "Completada"
+      }
+    },
+    "durations": {
+      "stage": "Paso",
+      "median": "Tiempo habitual",
+      "p90": "9 de cada 10 tardan menos de",
+      "sample": "Transacciones medidas",
+      "smallSample": "solo {count}: poco fiable"
+    },
+    "cancellations": {
+      "stage": "Se detuvo en: {stage}",
+      "unknownStage": "No se sabe en qué paso se detuvo"
+    },
+    "networks": {
+      "count": "Transacciones completadas: {count}"
+    },
+    "attention": {
+      "title": "Lo que necesita su atención ahora",
+      "description": "Siempre el estado actual, sea cual sea el periodo elegido.",
+      "allGood": "Todo va bien. No hay nada pendiente ni averiado.",
+      "critical": "Urgente:",
+      "warning": "Atención:",
+      "other": "Registros que conviene mirar: {count}",
+      "otherAction": "Consulte los detalles en la pestaña En directo.",
+      "oldest": "El más antiguo: {time}",
+      "open": "Abrir la página relacionada",
+      "items": {
+        "COMPONENT_OUTAGE": {
+          "title": "Servicios que no funcionan: {count}",
+          "action": "Mire cuál es en la pestaña Sistema. Si falla Steam o una red de pago, los plazos se detienen solos; si se alarga, avise a los usuarios."
+        },
+        "RECONCILIATION_MISMATCH": {
+          "title": "El dinero de las carteras no coincide con los registros ({count})",
+          "action": "Averigüe el motivo en la página Carteras antes de aprobar ningún pago."
+        },
+        "PAYOUT_AWAITING_APPROVAL": {
+          "title": "Pagos que esperan su aprobación: {count}",
+          "action": "Compruebe la dirección y el importe en la página Carteras y apruébelos. El usuario no recibe el dinero hasta entonces."
+        },
+        "OUTBOUND_FAILED": {
+          "title": "Pagos que no se pudieron enviar: {count}",
+          "action": "Mire el motivo en la página Carteras; casi siempre faltó saldo o comisión de red."
+        },
+        "SETTLEMENT_AWAITING_ADMIN": {
+          "title": "Entregas que debe confirmar: {count}",
+          "action": "El sistema no pudo asegurarse por sí solo. Abra la transacción y compruebe que el comprador tiene el artículo."
+        },
+        "DISPUTE_ESCALATED": {
+          "title": "Disputas que esperan su decisión: {count}",
+          "action": "Lea lo que dicen ambas partes en la página Disputas y decida."
+        },
+        "FLAG_PENDING": {
+          "title": "Registros pendientes de revisión: {count}",
+          "action": "Revise las transacciones o cuentas sospechosas y apruébelas o rechácelas."
+        },
+        "TRANSACTION_OVERDUE": {
+          "title": "Transacciones vencidas que siguen abiertas: {count}",
+          "action": "Deberían haberse cerrado solas. Compruebe en la pestaña Sistema que funcionan las tareas en segundo plano."
+        },
+        "TRANSACTION_ON_HOLD": {
+          "title": "Transacciones congeladas: {count}",
+          "action": "Si ya no existe el motivo, abra la transacción y continúela o cancélela."
+        },
+        "NOTIFICATION_FAILED": {
+          "title": "Notificaciones no entregadas en las últimas 24 horas: {count}",
+          "action": "Si hay muchas en un mismo canal, puede estar mal configurado. Si son pocas, el usuario bloqueó el bot o dio una dirección errónea."
+        },
+        "LOGIN_REJECTION_SPIKE": {
+          "title": "Direcciones con accesos rechazados repetidos: {count}",
+          "action": "Llegaron 10 o más intentos desde la misma dirección en una hora. Mire el motivo en la pestaña Accesos."
+        }
+      }
+    },
+    "severity": {
+      "INFO": "Información",
+      "SUCCESS": "Correcto",
+      "WARNING": "Atención",
+      "CRITICAL": "Urgente"
+    },
+    "activityTypes": {
+      "VISIT_STARTED": "Visitas",
+      "LOGIN": "Accesos",
+      "LOGIN_REJECTED": "Accesos rechazados",
+      "USER_REGISTERED": "Nuevos miembros",
+      "TRANSACTION_STATUS": "Pasos de transacciones",
+      "PAYMENT_MOVEMENT": "Movimientos de dinero",
+      "DISPUTE_OPENED": "Disputas abiertas",
+      "DISPUTE_RESOLVED": "Disputas resueltas",
+      "FLAG_CREATED": "Enviado a revisión",
+      "FLAG_REVIEWED": "Revisiones terminadas",
+      "ADMIN_ACTION": "Acciones de administradores",
+      "NOTIFICATION_FAILED": "Notificaciones no entregadas"
+    },
+    "activity": {
+      "typeFilter": "Tipo de evento",
+      "allTypes": "Todos",
+      "empty": "No hay eventos en este periodo con estos filtros.",
+      "paused": "La actualización automática está en pausa mientras mira eventos antiguos, para que la lista no se mueva. Cambie un filtro o la pestaña para reanudarla.",
+      "more": "Cargar más",
+      "loadingMore": "Cargando…",
+      "moreFailed": "No se pudieron cargar los eventos anteriores. Inténtelo de nuevo.",
+      "otherAdminAction": "Acción de administración",
+      "aUser": "Un usuario",
+      "anonymousVisitor": "Un visitante anónimo",
+      "someone": "Alguien",
+      "aTransaction": "una transacción",
+      "byAdmin": "lo hizo un administrador",
+      "bySystem": "lo hizo el propio sistema",
+      "vpn": "indicios de VPN o Tor",
+      "ip": "IP: {ip}",
+      "cameFrom": "llegó desde {host}",
+      "cameDirectly": "llegó directamente",
+      "firstPage": "primera página: {page}",
+      "openVisit": "Abrir la visita",
+      "unknownPrice": "importe desconocido",
+      "VISIT_STARTED": "<user></user> llegó al sitio — {country}, {device}",
+      "LOGIN": "<user></user> accedió — {country}, {device}",
+      "LOGIN_REJECTED": "<user></user> no pudo acceder: {reason} — {country}",
+      "USER_REGISTERED": "<user></user> se hizo miembro",
+      "TRANSACTION_CREATED": "Nueva transacción abierta: <tx></tx>, {price}",
+      "TRANSACTION_STATUS": "Nuevo estado de <tx></tx>: {status}",
+      "TRANSACTION_UPDATED": "Se actualizó un dato de <tx></tx>",
+      "PAYMENT_MOVEMENT": "{movement}: {amount} en {network} — {status}",
+      "DISPUTE_OPENED": "Se abrió una disputa sobre <tx></tx>: {kind}",
+      "DISPUTE_RESOLVED": "Se resolvió la disputa sobre <tx></tx>: {result}",
+      "FLAG_CREATED": "Enviado a revisión: {kind}",
+      "FLAG_REVIEWED": "Revisión terminada: {kind} — {result}",
+      "ADMIN_ACTION": "Acción de un administrador: {action}",
+      "NOTIFICATION_FAILED": "Notificación por {channel} no entregada: {reason}",
+      "other": "Se registró un evento",
+      "notificationErrors": {
+        "refused": "el destinatario o el servicio la rechazó",
+        "notFound": "no se encontró la dirección",
+        "rateLimited": "se enviaron demasiadas y el servicio las retuvo",
+        "timeout": "el servicio no respondió a tiempo",
+        "unavailable": "no se pudo contactar con el servicio",
+        "other": "el servicio informó de un error"
+      }
+    },
+    "filters": {
+      "steamId": "Usuario (Steam ID)",
+      "steamIdPlaceholder": "Steam ID de 17 dígitos",
+      "transactionId": "Número de transacción",
+      "transactionIdPlaceholder": "El número largo de la página de la transacción",
+      "search": "Buscar",
+      "searchPlaceholder": "Steam ID, nombre o IP",
+      "outcome": "Resultado",
+      "reason": "Motivo de rechazo",
+      "countryCode": "Código de país",
+      "countryCodePlaceholder": "TR, DE, US…",
+      "identity": "Visitante",
+      "hasErrors": "Errores",
+      "errors": {
+        "steamId": "Un Steam ID tiene 17 dígitos.",
+        "transactionId": "Pegue el número completo (está en la dirección de la página de la transacción)."
+      }
+    },
+    "reasons": {
+      "AUTH_FAILED": "no se pudo verificar el acceso con Steam",
+      "GEO_BLOCKED": "el acceso desde su país está cerrado",
+      "SANCTIONS_MATCH": "coincide con una lista de sanciones",
+      "AGE_BLOCKED": "la cuenta de Steam es demasiado nueva",
+      "ACCOUNT_BANNED": "la cuenta está vetada",
+      "other": "otro motivo"
+    },
+    "logins": {
+      "empty": "No hubo intentos de acceso en este periodo.",
+      "unknownPerson": "no se sabe quién",
+      "columns": {
+        "time": "Hora",
+        "user": "Usuario",
+        "outcome": "Resultado",
+        "place": "País",
+        "device": "Dispositivo",
+        "ip": "Dirección IP"
+      },
+      "outcome": {
+        "SUCCESS": "Accedió",
+        "REJECTED": "Rechazado"
+      },
+      "success": "Accesos correctos",
+      "rejected": "Accesos rechazados",
+      "distinctUsers": "Usuarios distintos",
+      "distinctIps": "Direcciones IP distintas",
+      "vpn": "Accesos por VPN o Tor",
+      "noRejectedIps": "No hay intentos rechazados.",
+      "attempts": "intentos: {count}",
+      "lastAttempt": "último intento {time}",
+      "sanctionsList": "lista: {list}",
+      "accountAge": "la cuenta tiene {days} días, se exigen {required}"
+    },
+    "visits": {
+      "empty": "No hay visitas en este periodo con estos filtros.",
+      "anonymous": "Visitante anónimo",
+      "visitNumber": "visita n.º {number}",
+      "duration": "{total} ({active} en pantalla)",
+      "pages": "páginas: {count}",
+      "actions": "botones: {count}",
+      "errors": "errores: {count}",
+      "from": "llegó desde {host}",
+      "fromDirect": "llegó directamente",
+      "path": "primera página: {entry}, última página: {exit}",
+      "presence": {
+        "ACTIVE": "en el sitio ahora",
+        "BACKGROUND": "pestaña en segundo plano"
+      },
+      "back": "Volver a la lista de visitas",
+      "notFound": "No se encontró esta visita",
+      "notFoundHint": "Las visitas se guardan 180 días; puede que este registro se haya eliminado.",
+      "direct": "Directo o desconocido",
+      "allOfUser": "Todas las visitas de este usuario",
+      "facts": {
+        "started": "Inicio",
+        "state": "Estado",
+        "duration": "Duración",
+        "counts": "Cuánto hizo",
+        "source": "Vino de",
+        "country": "País",
+        "device": "Dispositivo",
+        "language": "Idioma del sitio"
+      },
+      "totalVisits": "Visitas",
+      "visitors": "Visitantes",
+      "knownVisits": "Visitas de usuarios conocidos",
+      "averageDuration": "Duración media de la visita",
+      "averageActive": "{time} en pantalla",
+      "totalViews": "Páginas vistas",
+      "authenticatedViews": "Páginas vistas por miembros",
+      "pageVisitors": "visitantes: {count}",
+      "identity": {
+        "KNOWN": "Usuarios con sesión",
+        "ANONYMOUS": "Visitantes anónimos"
+      },
+      "withErrors": "Vieron un error",
+      "count": "Visitas: {count}",
+      "beforeRecording": "No hay datos de este periodo: las visitas aún no se registraban."
+    },
+    "endReasons": {
+      "CLOSED": "cerró el sitio",
+      "LOGGED_OUT": "cerró la sesión",
+      "IDLE": "dejó la pestaña abierta y se fue",
+      "LOST": "perdió la conexión o se cerró el navegador",
+      "other": "la visita terminó"
+    },
+    "timeline": {
+      "PAGE_VIEW": "Abrió una página: {page}",
+      "arrivedFrom": "Llegó al sitio desde {host} y abrió: {page}",
+      "arrived": "Llegó directamente al sitio y abrió: {page}",
+      "actionWithDetail": "{action} ({detail})",
+      "ERROR": "Vio un error: {error}",
+      "leftToSteam": "fue a Steam para acceder",
+      "HIDDEN": "pasó a otra pestaña o aplicación",
+      "VISIBLE": "volvió al sitio",
+      "RETURNED": "volvió a una pestaña que había dejado abierta",
+      "other": "se registró un paso",
+      "unknownTransaction": "transacción #{id} (no encontrada)",
+      "onPage": "página: {page}",
+      "errorCode": "código para soporte: {code}",
+      "stayed": "estuvo {time} en esta página"
+    },
+    "routes": {
+      "landing": "Página de inicio",
+      "notFound": "Página no encontrada",
+      "ageGate": "Aviso de cuenta demasiado nueva",
+      "authCallback": "Vuelta desde Steam",
+      "geoBlock": "Aviso de país cerrado",
+      "login": "Acceso",
+      "mobileAuthenticator": "Aviso de Mobile Authenticator",
+      "sanctions": "Aviso de sanciones",
+      "suspended": "Cuenta suspendida",
+      "dashboard": "Panel",
+      "invite": "Invitación",
+      "notifications": "Notificaciones",
+      "privacy": "Política de privacidad",
+      "profile": "Perfil",
+      "settings": "Ajustes",
+      "support": "Soporte",
+      "terms": "Condiciones de uso",
+      "transactions": "Mis transacciones",
+      "transactionDetail": "Detalle de la transacción",
+      "newTransaction": "Nueva transacción",
+      "publicProfile": "Perfil de otro usuario",
+      "other": "Otra página"
+    },
+    "actions": {
+      "SIGN_IN_STEAM": "pulsó acceder con Steam",
+      "SIGN_OUT": "pulsó cerrar sesión",
+      "TOS_ACCEPT": "aceptó las condiciones de uso",
+      "TOS_DECLINE_OPEN": "empezó a rechazar las condiciones de uso",
+      "AUTHENTICATOR_RECHECK": "pidió comprobar otra vez el Mobile Authenticator",
+      "TX_CREATE_ITEM_SELECT": "eligió un artículo para vender",
+      "TX_CREATE_ITEM_NEXT": "nueva transacción: terminó el paso del artículo",
+      "TX_CREATE_NETWORK_TOGGLE": "nueva transacción: cambió una red de pago",
+      "TX_CREATE_PRICE_NEXT": "nueva transacción: terminó el paso del precio",
+      "TX_CREATE_BUYER_NEXT": "nueva transacción: terminó el paso del comprador",
+      "TX_CREATE_BACK": "nueva transacción: volvió un paso atrás",
+      "TX_CREATE_SUBMIT": "pulsó crear transacción",
+      "INVITE_LINK_COPY": "copió el enlace de invitación",
+      "TX_ACCEPT_NETWORK": "eligió la red de pago al aceptar",
+      "TX_ACCEPT_SUBMIT": "pulsó aceptar transacción",
+      "SELLER_READY_CONFIRM": "confirmó que está listo como vendedor",
+      "PAYMENT_ADDRESS_COPY": "copió la dirección de pago",
+      "PAYMENT_AMOUNT_COPY": "copió el importe del pago",
+      "TRADE_OFFER_OPEN": "abrió la página de intercambio de Steam",
+      "RECEIPT_OPEN": "abrió la ventana de artículo recibido",
+      "RECEIPT_CONFIRM": "confirmó que recibió el artículo",
+      "TX_CANCEL_OPEN": "abrió la ventana de cancelación",
+      "TX_CANCEL_CONFIRM": "confirmó la cancelación",
+      "DISPUTE_OPEN": "abrió el formulario de disputa",
+      "DISPUTE_SUBMIT": "envió una disputa",
+      "DISPUTE_TX_HASH_SUBMIT": "envió el comprobante de pago para una disputa",
+      "DISPUTE_ESCALATE": "llevó la disputa a un administrador",
+      "TRADE_URL_SAVE": "guardó el enlace de intercambio",
+      "WALLET_CHANGE_START": "empezó a cambiar la dirección de la cartera",
+      "WALLET_ADDRESS_CONFIRM": "confirmó la dirección de la cartera",
+      "EMAIL_SAVE": "guardó su correo electrónico",
+      "EMAIL_VERIFY_SEND": "pidió un código de verificación por correo",
+      "EMAIL_VERIFY_CONFIRM": "envió el código de verificación del correo",
+      "NOTIFICATION_CHANNEL_TOGGLE": "activó o desactivó un canal de notificaciones",
+      "ACCOUNT_LINK": "vinculó una cuenta de notificaciones",
+      "ACCOUNT_UNLINK": "quitó una cuenta de notificaciones",
+      "NOTIFICATIONS_READ_ALL": "marcó todas las notificaciones como leídas",
+      "LANGUAGE_CHANGE": "cambió el idioma del sitio",
+      "THEME_CHANGE": "cambió el tema",
+      "SUPPORT_CONTACT": "contactó con soporte",
+      "ACCOUNT_DEACTIVATE": "empezó a desactivar su cuenta",
+      "ACCOUNT_DELETE": "empezó a eliminar su cuenta",
+      "other": "pulsó un botón"
+    },
+    "actionDetails": {
+      "TR": "turco",
+      "EN": "inglés",
+      "ES": "español",
+      "ZH": "chino",
+      "DARK": "oscuro",
+      "LIGHT": "claro",
+      "SYSTEM": "ajuste del dispositivo"
+    },
+    "errors": {
+      "UI_CRASH": "la página falló de forma inesperada",
+      "NETWORK_ERROR": "no se pudo contactar con el servidor (quizá sin internet)",
+      "UNKNOWN": "error desconocido",
+      "INTERNAL_ERROR": "error inesperado en el servidor",
+      "UNAUTHORIZED": "la sesión no es válida",
+      "FORBIDDEN": "no tiene permiso para esto",
+      "NOT_FOUND": "no se encontró el registro",
+      "RATE_LIMIT_EXCEEDED": "lo intentó demasiadas veces y debe esperar",
+      "VALIDATION_ERROR": "no se aceptaron los datos introducidos",
+      "AUTH_FAILED": "no se pudo verificar el acceso con Steam",
+      "STEAM_UNAVAILABLE": "Steam no respondió",
+      "STEAM_API_UNAVAILABLE": "Steam no respondió",
+      "TEMPORARILY_LOCKED": "bloqueado temporalmente",
+      "ACCOUNT_BANNED": "la cuenta está vetada",
+      "AGE_BLOCKED": "la cuenta de Steam es demasiado nueva",
+      "GEO_BLOCKED": "el acceso desde su país está cerrado",
+      "SANCTIONS_MATCH": "coincide con una lista de sanciones",
+      "TOS_NOT_ACCEPTED": "no ha aceptado las condiciones de uso",
+      "ACCOUNT_FLAGGED": "la cuenta está en revisión",
+      "ACCOUNT_SUSPENDED": "la cuenta está suspendida",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Mobile Authenticator no está activo",
+      "STEAM_ACCOUNT_LIMITED": "la cuenta de Steam está limitada",
+      "STEAM_ACCOUNT_TOO_NEW": "la cuenta de Steam es demasiado nueva para intercambiar",
+      "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "el Mobile Authenticator del comprador no está activo",
+      "BUYER_STEAM_ACCOUNT_LIMITED": "la cuenta de Steam del comprador está limitada",
+      "BUYER_STEAM_ACCOUNT_TOO_NEW": "la cuenta de Steam del comprador es demasiado nueva",
+      "BUYER_STEAM_ID_NOT_FOUND": "no hay ningún comprador registrado con ese Steam ID",
+      "STEAM_ID_MISMATCH": "la transacción es para otra cuenta de Steam",
+      "SELF_TRADE_NOT_ALLOWED": "intentó hacer una transacción consigo mismo",
+      "INVENTORY_PRIVATE": "el inventario de Steam es privado",
+      "INVENTORY_NOT_FOUND": "no se encontró el inventario de Steam",
+      "ITEM_ALREADY_LISTED": "el artículo ya está en otra transacción",
+      "ITEM_NOT_IN_INVENTORY": "el artículo no está en el inventario",
+      "ITEM_NOT_TRACEABLE": "no se puede seguir el artículo",
+      "ITEM_NOT_TRADEABLE": "el artículo no se puede intercambiar",
+      "ITEM_NO_LONGER_AVAILABLE": "el vendedor ya no tiene el artículo",
+      "PRICE_OUT_OF_RANGE": "el precio está fuera del rango permitido",
+      "TIMEOUT_OUT_OF_RANGE": "el plazo está fuera del rango permitido",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "el importe es demasiado pequeño para esta red",
+      "NETWORK_NOT_ACCEPTED": "el vendedor no acepta esta red",
+      "NETWORK_UNAVAILABLE": "esta red de pago está cerrada ahora",
+      "CONCURRENT_LIMIT_REACHED": "alcanzó el límite de transacciones abiertas",
+      "NEW_ACCOUNT_LIMIT_REACHED": "alcanzó el límite de las cuentas nuevas",
+      "CANCEL_COOLDOWN_ACTIVE": "debe esperar por haber cancelado demasiado",
+      "SELLER_WALLET_ADDRESS_MISSING": "el vendedor no tiene dirección de cartera",
+      "REFUND_ADDRESS_REQUIRED": "no indicó una dirección de reembolso",
+      "INVALID_WALLET_ADDRESS": "la dirección de la cartera no es válida",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "debe esperar tras cambiar la cartera",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "debe esperar porque la dirección de cobro es nueva",
+      "INVALID_TRADE_URL": "el enlace de intercambio no es válido",
+      "BUYER_TRADE_URL_INVALID": "el enlace de intercambio del comprador no es válido",
+      "TRANSACTION_NOT_FOUND": "no se encontró la transacción",
+      "TRANSACTION_ON_HOLD": "la transacción está congelada",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "la transacción cambió en ese momento",
+      "INVALID_STATE_TRANSITION": "la transacción no está en el paso adecuado",
+      "ALREADY_ACCEPTED": "la transacción ya estaba aceptada",
+      "NOT_A_PARTY": "no participa en esta transacción",
+      "NOT_BUYER": "solo puede hacerlo el comprador",
+      "NOT_SELLER": "solo puede hacerlo el vendedor",
+      "PAYMENT_ALREADY_SENT": "el pago ya se envió",
+      "DUPLICATE_DISPUTE": "la misma disputa ya está abierta",
+      "DISPUTE_CLOSED": "la disputa está cerrada",
+      "INVALID_VERIFICATION_CODE": "el código de verificación es incorrecto",
+      "VERIFICATION_CODE_EXPIRED": "el código de verificación caducó",
+      "VERIFICATION_COOLDOWN": "debe esperar para pedir otro código",
+      "CHANNEL_UNAVAILABLE": "este canal de notificaciones está cerrado",
+      "ALREADY_LINKED": "esta cuenta ya está vinculada",
+      "HAS_ACTIVE_TRANSACTIONS": "no es posible con una transacción abierta",
+      "USER_NOT_FOUND": "no se encontró al usuario",
+      "other": "un error que no tenemos descrito"
+    },
+    "triggers": {
+      "Create": "el vendedor abrió la transacción",
+      "BuyerAccept": "el comprador aceptó",
+      "SellerConfirmReady": "el vendedor confirmó que está listo para enviar",
+      "ConfirmPayment": "se verificó el pago",
+      "DeliverItem": "se comprobó la entrega del artículo",
+      "Complete": "se pagó al vendedor",
+      "DeliveryReversed": "se revirtió el intercambio",
+      "Timeout": "se acabó el tiempo",
+      "SellerCancel": "canceló el vendedor",
+      "BuyerCancel": "canceló el comprador",
+      "AdminCancel": "canceló un administrador",
+      "SellerDecline": "el vendedor renunció",
+      "AdminApprove": "aprobada tras la revisión",
+      "AdminReject": "rechazada tras la revisión",
+      "AdminResolveRefund": "un administrador decidió reembolsar",
+      "AdminClearSettlement": "un administrador confirmó la entrega",
+      "BuyerTradeUrlUpdate": "el comprador cambió el enlace de intercambio"
+    },
+    "movements": {
+      "BUYER_PAYMENT": "Pago del comprador",
+      "SELLER_PAYOUT": "Pago al vendedor",
+      "BUYER_REFUND": "Reembolso al comprador",
+      "EXCESS_REFUND": "Devolución del pago de más",
+      "WRONG_TOKEN_INCOMING": "Pago recibido en otra moneda",
+      "WRONG_TOKEN_REFUND": "Devolución de la moneda equivocada",
+      "SPAM_TOKEN_INCOMING": "Moneda sin valor (spam) recibida",
+      "LATE_PAYMENT_REFUND": "Devolución de un pago tardío",
+      "INCORRECT_AMOUNT_REFUND": "Devolución de un pago incompleto",
+      "SWEEP": "Pago trasladado a la cartera principal",
+      "REFUND_FEE_SWEEP": "Comisión de reembolso trasladada a la cartera principal"
+    },
+    "movementStatus": {
+      "DETECTED": "visto, pendiente de confirmación",
+      "PENDING": "pendiente de envío",
+      "CONFIRMED": "hecho",
+      "FAILED": "falló"
+    },
+    "disputeTypes": {
+      "PAYMENT": "problema con el pago",
+      "DELIVERY": "problema con la entrega",
+      "WRONG_ITEM": "artículo equivocado"
+    },
+    "disputeStatus": {
+      "OPEN": "abierta",
+      "ESCALATED": "espera la decisión de un administrador",
+      "CLOSED": "cerrada",
+      "RESOLVED_FOR_SELLER": "a favor del vendedor",
+      "RESOLVED_FOR_BUYER": "a favor del comprador"
+    },
+    "flagTypes": {
+      "PRICE_DEVIATION": "precio muy alejado del mercado",
+      "HIGH_VOLUME": "importe muy alto en poco tiempo",
+      "ABNORMAL_BEHAVIOR": "comportamiento inusual",
+      "MULTI_ACCOUNT": "posibles varias cuentas de una persona",
+      "SANCTIONS_MATCH": "coincidencia con una lista de sanciones",
+      "DELIVERY_REVERSED": "se revirtió un intercambio entregado"
+    },
+    "flagStatus": {
+      "PENDING": "pendiente",
+      "APPROVED": "aprobado",
+      "REJECTED": "rechazado"
+    },
+    "channels": {
+      "PLATFORM": "En el sitio",
+      "EMAIL": "Correo electrónico",
+      "TELEGRAM": "Telegram",
+      "DISCORD": "Discord"
+    },
+    "components": {
+      "DATABASE": "Base de datos",
+      "REDIS": "Memoria rápida (Redis)",
+      "STEAM": "Conexión con Steam",
+      "BLOCKCHAIN_TRON": "Red de pago TRON",
+      "BLOCKCHAIN_ETHEREUM": "Red de pago Ethereum"
+    },
+    "deviceTypes": {
+      "DESKTOP": "Ordenador",
+      "MOBILE": "Teléfono",
+      "TABLET": "Tableta"
+    },
+    "system": {
+      "description": "Esta pestaña muestra siempre el momento actual, no el periodo elegido.",
+      "status": {
+        "UP": "Funciona",
+        "DOWN": "No funciona",
+        "UNKNOWN": "Desconocido"
+      },
+      "notes": {
+        "OUTAGE": "Se declaró una interrupción; los plazos de las transacciones afectadas están detenidos.",
+        "PROBE_FAILED": "La última comprobación falló. Si continúa, se declarará una interrupción."
+      },
+      "lastChecked": "Última comprobación:",
+      "neverChecked": "aún sin comprobar",
+      "neverRun": "aún no se ha ejecutado",
+      "nothingWaiting": "nada pendiente",
+      "columns": {
+        "network": "Red",
+        "awaitingApproval": "Por aprobar",
+        "pending": "En cola",
+        "failed": "Fallidos",
+        "oldest": "Más antiguo",
+        "channel": "Canal",
+        "sent": "Entregadas"
+      },
+      "reconciliation": {
+        "unknown": "Desconocido",
+        "mismatch": "diferencias: {count}",
+        "failed": "La última comprobación no terminó",
+        "ok": "Los registros coinciden"
+      },
+      "heartbeat": {
+        "late": "Puede haberse parado",
+        "ok": "Funciona",
+        "last": "Última señal:"
+      },
+      "database": {
+        "unknown": "Todavía no se ha medido la base de datos.",
+        "usage": "Se usan {used} del límite de {limit} ({share}).",
+        "usageNoLimit": "Tamaño: {used}. Esta instalación no tiene límite de tamaño.",
+        "nearlyFull": "Casi llena. Al llegar al límite el sitio no podrá guardar nada; contrate un plan mayor.",
+        "backup": "Última copia completa:",
+        "noBackup": "no consta ninguna copia"
+      }
+    },
+    "userDetail": {
+      "logins": "Historial de accesos",
+      "visits": "Sus visitas",
+      "all": "Ver todo",
+      "activity": "Ver todo lo que hizo este usuario"
+    },
+    "transactionDetail": {
+      "visits": "Visitas relacionadas con esta transacción"
+    },
+    "helpTopics": {
+      "VISITS": {
+        "what": "Cuántas veces se entró en el sitio. Quien entra tres veces en un día cuenta como tres visitas.",
+        "how": "Empieza al abrir el sitio y termina al cerrarlo. Recargar, abrir otra pestaña o ir a Steam y volver no inicia otra. No se cuentan robots ni las páginas de administración.",
+        "action": "Si baja, revise sus anuncios. Si sube pero no los accesos, quizá la página de inicio no convence."
+      },
+      "VISITORS": {
+        "what": "La medida más cercana a cuántas personas distintas vinieron.",
+        "how": "Un navegador cuenta una vez al día. En varios días es la suma de los números diarios: quien viene tres días seguidos cuenta tres veces.",
+        "action": "No lo lea como número de personas distintas en periodos largos; úselo para comparar días."
+      },
+      "LOGINS": {
+        "what": "Accesos correctos con Steam.",
+        "how": "Cuenta cada acceso correcto; un usuario puede acceder varias veces.",
+        "action": "Si hay visitas pero no accesos, mire los rechazos en Accesos y el estado de Steam en Sistema."
+      },
+      "USERS_LOGGED_IN": {
+        "what": "Usuarios distintos que accedieron al menos una vez en el periodo.",
+        "how": "Cada usuario cuenta una vez, acceda las veces que acceda.",
+        "action": "Compárelo con los nuevos miembros: la diferencia son usuarios que vuelven."
+      },
+      "REJECTED_LOGINS": {
+        "what": "Intentos de acceso que no se admitieron.",
+        "how": "Cada intento rechazado porque Steam no lo verificó, el país está cerrado, hay coincidencia con sanciones o la cuenta es muy nueva o está vetada.",
+        "action": "Si sube, mire los motivos en la pestaña Accesos. Muchos intentos desde una dirección pueden ser un ataque."
+      },
+      "NEW_USERS": {
+        "what": "Personas que accedieron por primera vez y se hicieron miembros.",
+        "how": "Cuentas abiertas en el periodo, incluidas las que se eliminaron después.",
+        "action": "Si suben las visitas y esto no, mire en Visitas quién se va en la página de acceso."
+      },
+      "TRANSACTIONS_CREATED": {
+        "what": "Transacciones nuevas abiertas por vendedores.",
+        "how": "Todas las creadas en el periodo, también las canceladas después.",
+        "action": "Si baja, compruebe en Visitas si los vendedores ven errores al elegir artículo o precio."
+      },
+      "TRANSACTIONS_COMPLETED": {
+        "what": "Transacciones con el artículo entregado y el vendedor pagado.",
+        "how": "Se cuentan al completarse; pudieron abrirse antes. La protección de intercambios de Steam hace que tarden días.",
+        "action": "¿Muchas abiertas y pocas completadas? Mire abajo «¿Dónde se detienen las transacciones?»."
+      },
+      "TRANSACTIONS_CANCELLED": {
+        "what": "Transacciones cerradas sin resultado: vencidas, canceladas o reembolsadas.",
+        "how": "Se cuentan las cerradas en el periodo.",
+        "action": "Si sube, mire qué motivo destaca en «Por qué no terminaron»."
+      },
+      "COMPLETION_RATE": {
+        "what": "Cuántas de cada 100 transacciones cerradas terminaron bien.",
+        "how": "Completadas ÷ (completadas + sin terminar). Las que siguen en curso no cuentan.",
+        "action": "Con pocas transacciones la tasa varía mucho; no saque conclusiones rápidas."
+      },
+      "COMPLETED_VOLUME": {
+        "what": "Precio total de los artículos de las transacciones completadas.",
+        "how": "Suma de los precios de las completadas en el periodo. No es su ingreso; su ingreso es la comisión.",
+        "action": "Es el número principal de crecimiento; léalo junto con la cantidad de transacciones."
+      },
+      "AVERAGE_TRANSACTION_VALUE": {
+        "what": "Precio medio de una transacción completada.",
+        "how": "Valor completado ÷ número de transacciones completadas.",
+        "action": "Si baja, las comisiones de red se comen más parte de la suya; compárelo con lo pagado a las redes."
+      },
+      "COMMISSION_REVENUE": {
+        "what": "La comisión que ganó Skinora con las transacciones completadas.",
+        "how": "Suma de las comisiones de las completadas en el periodo. No se restan las comisiones de red.",
+        "action": "Reste las comisiones de red pagadas para ver lo que queda."
+      },
+      "NETWORK_COST": {
+        "what": "Lo que pagó a las redes de pago (TRON, Ethereum) por enviar dinero.",
+        "how": "Coste para la plataforma de cada envío confirmado en el periodo, en USDT.",
+        "action": "Si se acerca a los ingresos por comisión, suba el importe mínimo o cierre la red cara."
+      },
+      "REFUNDED_AMOUNT": {
+        "what": "Dinero devuelto a los compradores.",
+        "how": "Todos los reembolsos confirmados en el periodo: cancelaciones y pagos incompletos, de más o tardíos.",
+        "action": "Si sube, mire los motivos de cancelación y las disputas."
+      },
+      "DISPUTES_OPENED": {
+        "what": "Disputas que abrieron los usuarios porque algo va mal.",
+        "how": "Se cuentan las abiertas en el periodo.",
+        "action": "Cada una es un usuario esperando. Mire la página Disputas sin demora."
+      },
+      "FLAGS_CREATED": {
+        "what": "Transacciones y cuentas que el sistema vio sospechosas y apartó para revisar.",
+        "how": "Registros detectados por reglas como un precio raro, un importe alto o varias cuentas.",
+        "action": "Si casi todos son ciertos, las reglas funcionan; si aprueba casi todos, quizá son demasiado estrictas."
+      },
+      "MEDIAN_COMPLETION_MINUTES": {
+        "what": "Tiempo habitual desde que se abre una transacción hasta que se paga al vendedor.",
+        "how": "Se ordenan por duración y se toma la del medio, así unas pocas muy largas no lo distorsionan. Incluye la protección de intercambios de Steam.",
+        "action": "Si aumenta, mire qué paso se ralentizó en «¿Cuánto tarda cada paso?»."
+      },
+      "attention": {
+        "what": "Lo que debe hacer o saber ahora mismo.",
+        "how": "En cada actualización se revisan aprobaciones pendientes, disputas, retrasos, interrupciones y diferencias de dinero.",
+        "action": "Empiece por lo «Urgente». Si la lista está vacía, no tiene que hacer nada."
+      },
+      "visitsTrend": {
+        "what": "Cómo cambian las visitas y los visitantes por hora o por día.",
+        "how": "Hasta dos días se muestra por horas; más, por días. El tiempo anterior al inicio del registro queda vacío.",
+        "action": "Si cae de golpe, mire Sistema; si sube de golpe, «¿De dónde vienen?»."
+      },
+      "loginsTrend": {
+        "what": "Accesos correctos y rechazados a lo largo del tiempo.",
+        "how": "Cada intento se cuenta en la hora o el día en que se hizo.",
+        "action": "Si los rechazados superan a los correctos, busque el motivo en Accesos."
+      },
+      "newUsersTrend": {
+        "what": "Cuántas personas se hicieron miembros en cada hora o día.",
+        "how": "Cuenta el momento del primer acceso.",
+        "action": "Aquí se ve si un anuncio funcionó."
+      },
+      "transactionsTrend": {
+        "what": "Transacciones abiertas, completadas y sin terminar a lo largo del tiempo.",
+        "how": "Cada una se cuenta el día en que se abrió, completó o cerró; por eso puede aparecer en dos días.",
+        "action": "Si las sin terminar superan a las completadas, algún paso falla; mire la sección de abajo."
+      },
+      "volumeTrend": {
+        "what": "Valor de las transacciones completadas en cada hora o día.",
+        "how": "Se suman los precios de las completadas en ese tiempo.",
+        "action": "Una sola transacción grande puede alargar la columna; léalo con el número de transacciones."
+      },
+      "acquisition": {
+        "what": "Cuántos de los que llegan acceden y abren una transacción.",
+        "how": "Cada número se calcula por separado; no se sigue a las mismas personas. Por eso una línea inferior puede ser mayor que la superior.",
+        "action": "Mejore primero el punto con la mayor caída."
+      },
+      "funnel": {
+        "what": "Hasta qué paso llegaron las transacciones ABIERTAS en el periodo elegido.",
+        "how": "Solo se siguen las abiertas en ese periodo; las abiertas antes y completadas ahora no están aquí. Por eso puede diferir de «Transacciones completadas».",
+        "action": "El paso con más «se detuvieron aquí» en rojo es donde está el problema. Las que «esperan» siguen en curso."
+      },
+      "stageDurations": {
+        "what": "Cuánto se tarda en pasar de un paso al siguiente.",
+        "how": "Se miden los pasos terminados en el periodo. El «tiempo habitual» es el de la transacción del medio. Con menos de 5 puede ser casualidad; en ese caso se indica al lado.",
+        "action": "Si tarda el pago, revise la pantalla de pago; si tarda la entrega, si los vendedores reciben avisos."
+      },
+      "statusDistribution": {
+        "what": "El estado actual de todas las transacciones abiertas hasta hoy.",
+        "how": "No depende del periodo; se cuentan todas las no eliminadas.",
+        "action": "Si se acumulan en un estado intermedio, abra esas transacciones una por una."
+      },
+      "cancellations": {
+        "what": "Por qué y en qué paso acabaron sin resultado.",
+        "how": "Las cerradas en el periodo se agrupan por motivo y por el estado justo anterior al cierre.",
+        "action": "Si predominan los vencimientos, los plazos pueden ser cortos o no llegan los avisos; si predominan las cancelaciones, pregunte a los usuarios."
+      },
+      "networks": {
+        "what": "Cómo se reparte el valor completado entre las redes de pago.",
+        "how": "Las completadas en el periodo se suman según la red en la que se pagó.",
+        "action": "Si la red barata tiene poca parte, guiar a los vendedores hacia ella reduce costes."
+      },
+      "activity": {
+        "what": "Todo lo que pasa en el sitio, lo más nuevo arriba, en frases.",
+        "how": "Visitas, accesos, transacciones, dinero, disputas, acciones de administradores y notificaciones en una sola lista.",
+        "action": "Escriba un Steam ID para ver qué vivió un usuario, o un número de transacción para seguirla."
+      },
+      "loginSuccess": {
+        "what": "Intentos que lograron entrar.",
+        "how": "Respeta la búsqueda y el país; los filtros de resultado y motivo no lo cambian.",
+        "action": "Si es cero, compruebe la conexión con Steam en Sistema."
+      },
+      "loginRejected": {
+        "what": "Intentos no admitidos.",
+        "how": "Respeta la búsqueda y el país. El registro empezó el 27 de diciembre de 2026; antes aparece «sin datos».",
+        "action": "Mire los motivos justo debajo."
+      },
+      "loginUsers": {
+        "what": "Usuarios distintos que accedieron.",
+        "how": "Cada usuario cuenta una vez.",
+        "action": "Si hay muchos más accesos que usuarios, quizá se les cierra la sesión."
+      },
+      "loginIps": {
+        "what": "Direcciones de internet distintas de las que llegaron los intentos.",
+        "how": "Direcciones IP de los intentos correctos y rechazados, cada una una vez.",
+        "action": "Muchas menos que usuarios significa varias cuentas desde un mismo lugar; quizá de la misma persona."
+      },
+      "loginVpn": {
+        "what": "Accesos por una red que oculta la ubicación (VPN o Tor).",
+        "how": "La dirección se compara con redes conocidas de ese tipo; solo en accesos correctos.",
+        "action": "Por sí solo no es una falta. Revise si el mismo usuario tiene otras señales sospechosas."
+      },
+      "loginReasons": {
+        "what": "Por qué se rechazaron los accesos.",
+        "how": "Cada rechazo tiene un único motivo.",
+        "action": "Si destaca «cuenta demasiado nueva», quizá pierde usuarios reales; el límite está en Ajustes."
+      },
+      "loginCountries": {
+        "what": "Países de los que llegaron los intentos.",
+        "how": "El país se deduce de la dirección de internet; con VPN puede ser erróneo.",
+        "action": "Si sube de golpe un país inesperado, mire los motivos de rechazo."
+      },
+      "loginTopIps": {
+        "what": "Las direcciones de internet más rechazadas.",
+        "how": "Intentos rechazados contados por dirección. Pulse una para filtrar la lista.",
+        "action": "Decenas de intentos en poco tiempo suelen ser un programa, no una persona."
+      },
+      "loginTable": {
+        "what": "Cada intento de acceso: quién, cuándo, desde dónde y con qué dispositivo.",
+        "how": "Lo más nuevo arriba. Los registros se guardan 1 año.",
+        "action": "Si un usuario dice que no puede entrar, busque su Steam ID; la fila indica el motivo."
+      },
+      "visitTotal": {
+        "what": "Número de páginas abiertas.",
+        "how": "Cuenta cada apertura, también si se repite la misma página.",
+        "action": "Divídalo entre las visitas para saber cuántas páginas se ven cada vez."
+      },
+      "visitVisitors": {
+        "what": "La medida más cercana a cuántas personas distintas vinieron.",
+        "how": "Un navegador cuenta una vez al día. En varios días es la suma de los números diarios.",
+        "action": "Úselo para comparar días; en periodos largos las personas distintas son menos."
+      },
+      "visitAuthenticated": {
+        "what": "Páginas abiertas por usuarios con sesión.",
+        "how": "Si alguien accede durante la visita, se incluyen las páginas que abrió antes.",
+        "action": "Si es una parte pequeña del total, los visitantes se van sin hacerse miembros."
+      },
+      "visitSessions": {
+        "what": "Cuántas veces se entró en el sitio.",
+        "how": "Empieza al abrir el sitio y termina al cerrar la última pestaña. Recargar, otra pestaña o ir a Steam y volver es la misma visita.",
+        "action": "En la lista puede abrir cada visita."
+      },
+      "visitKnown": {
+        "what": "Visitas en las que sabemos quién era.",
+        "how": "Si el usuario accede en cualquier momento, toda la visita se vincula a él. Las demás quedan anónimas.",
+        "action": "Si son muchas menos que el total, la mayoría se va sin acceder."
+      },
+      "visitDuration": {
+        "what": "Duración media de una visita y cuánto de ella estuvo el sitio realmente en pantalla.",
+        "how": "Se mide del primer al último movimiento. El tiempo en otra pestaña no cuenta como «en pantalla».",
+        "action": "Si es muy corta, quizá no encuentran lo que buscan; mire «Páginas donde terminan las visitas»."
+      },
+      "sessionList": {
+        "what": "Una línea por visita: quién, qué número de visita, cuánto estuvo y cómo terminó.",
+        "how": "Hay cuatro finales: cerró el sitio · cerró la sesión · dejó la pestaña abierta y se fue (30 minutos sin actividad) · perdió la conexión. El último no es seguro: se escribe cuando el navegador lleva 2 minutos sin dar señales.",
+        "action": "Pulse una línea para ver paso a paso lo que se hizo."
+      },
+      "timeline": {
+        "what": "Todo lo que se hizo en esta visita, con su hora.",
+        "how": "Se anotan páginas abiertas, botones pulsados y errores vistos, con los accesos y pasos de transacciones intercalados. Nunca se guardan textos escritos, direcciones ni contraseñas.",
+        "action": "Las líneas rojas son errores que vio el usuario; lo inmediatamente anterior indica dónde se atascó."
+      },
+      "viewsTrend": {
+        "what": "Cómo cambian las páginas vistas y los visitantes.",
+        "how": "Por horas hasta dos días; por días en periodos más largos.",
+        "action": "Si suben las páginas y no los visitantes, la gente explora más."
+      },
+      "topPages": {
+        "what": "Las páginas más abiertas.",
+        "how": "Cuenta cada apertura; debajo se indica cuántos visitantes la abrieron.",
+        "action": "Si «Página no encontrada» está arriba, hay un enlace roto en algún sitio."
+      },
+      "exitPages": {
+        "what": "La página en la que terminaron las visitas.",
+        "how": "Última página de cada visita terminada; las que siguen en curso no cuentan.",
+        "action": "Muchas salidas en el acceso o el pago indican un obstáculo en esa página."
+      },
+      "topActions": {
+        "what": "Los botones que más se pulsan.",
+        "how": "Se cuenta una lista fija de botones importantes; no se guarda lo escrito.",
+        "action": "Si un botón se pulsa mucho pero nada avanza, quizá aparece un error después."
+      },
+      "topErrors": {
+        "what": "Los errores que más ven los visitantes.",
+        "how": "Se cuentan todos los errores mostrados y los fallos de página.",
+        "action": "«Error inesperado en el servidor» y «la página falló» son culpa nuestra; avise al desarrollador. Los demás suelen ser datos que faltan al usuario."
+      },
+      "referrers": {
+        "what": "Los sitios de los que vienen los visitantes.",
+        "how": "Solo se guarda el nombre del sitio. Quien escribe la dirección u oculta el dato aparece como «directo».",
+        "action": "Aquí se ve qué promoción funciona."
+      },
+      "devices": {
+        "what": "Proporción de ordenadores, teléfonos y tabletas.",
+        "how": "Páginas vistas contadas por tipo de dispositivo.",
+        "action": "Si predominan los teléfonos, pruebe las novedades primero en uno."
+      },
+      "countries": {
+        "what": "Países de los visitantes.",
+        "how": "El país se deduce de la dirección de internet, que no se guarda. Con VPN puede ser erróneo.",
+        "action": "Si destaca un país, piense en un anuncio en su idioma."
+      },
+      "locales": {
+        "what": "Idiomas en los que se usa el sitio.",
+        "how": "Páginas vistas contadas por el idioma de la página.",
+        "action": "Dé prioridad a las traducciones del idioma más usado."
+      },
+      "components": {
+        "what": "Los servicios que el sitio necesita para funcionar.",
+        "how": "Se muestra el último resultado de comprobaciones periódicas; abrir esta página no inicia otra.",
+        "action": "Si alguno sigue en «No funciona», mire el alojamiento o el proveedor. Si es Steam, basta con esperar."
+      },
+      "outbound": {
+        "what": "Dinero por enviar: pagos a vendedores y reembolsos a compradores.",
+        "how": "«Por aprobar» le espera a usted; «en cola» espera a que lo envíe el sistema.",
+        "action": "Apruebe los pendientes en Carteras; si hay fallidos, compruebe el saldo."
+      },
+      "notifications": {
+        "what": "Notificaciones enviadas por correo, Telegram y Discord en las últimas 24 horas.",
+        "how": "Cada envío se cuenta por canal. No se incluyen las del propio sitio.",
+        "action": "Si en un canal fallan más de las que llegan, su conexión está rota."
+      },
+      "reconciliation": {
+        "what": "Comparación del dinero real de las carteras con nuestros registros.",
+        "how": "El sistema lee con regularidad el saldo de la red y lo compara con los registros.",
+        "action": "Si hay diferencias, no apruebe pagos hasta aclararlas."
+      },
+      "database": {
+        "what": "Cuánto está lleno el lugar donde se guardan los registros y su última copia.",
+        "how": "El uso y la hora de la última copia completa se miden con regularidad.",
+        "action": "Avise al desarrollador si la copia tiene más de un día o se usa más del 80 %."
+      },
+      "heartbeat": {
+        "what": "Si funcionan las tareas en segundo plano, como plazos y pagos.",
+        "how": "El proceso deja una señal cada 30 segundos. Tras 5 minutos sin ella se considera parado.",
+        "action": "Si se paró, los plazos y pagos no avanzan; quizá haya que reiniciar el servidor."
+      }
+    }
   }
 }

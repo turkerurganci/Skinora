@@ -147,6 +147,7 @@ export function WalletAddressInput({
           </button>
           <button
             type="button"
+            data-track="WALLET_ADDRESS_CONFIRM"
             onClick={handleConfirm}
             disabled={needsChecksumConfirm && !checksumConfirmed}
             className="rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"

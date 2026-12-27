@@ -293,6 +293,7 @@ export function StateActionPanel({
               <button
                 type="button"
                 disabled={!cancelButtonEnabled}
+                data-track="TX_CANCEL_OPEN"
                 onClick={() => setCancelOpen(true)}
                 className="rounded-[var(--radius-control)] border border-danger/30 bg-surface px-3 py-1.5 text-sm font-medium text-danger-text hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -303,6 +304,7 @@ export function StateActionPanel({
               <button
                 type="button"
                 disabled={!disputeButtonEnabled}
+                data-track="DISPUTE_OPEN"
                 onClick={() => setDisputeOpen(true)}
                 className="rounded-[var(--radius-control)] border border-warning/30 bg-surface px-3 py-1.5 text-sm font-medium text-warning-text hover:bg-warning-soft disabled:cursor-not-allowed disabled:opacity-50"
               >

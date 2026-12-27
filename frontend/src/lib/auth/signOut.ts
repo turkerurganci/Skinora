@@ -1,5 +1,6 @@
 import { logout as logoutRequest } from "@/lib/api/auth";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { endVisitOnSignOut } from "@/lib/telemetry/tracker";
 
 /**
  * Ends the session on BOTH sides: revokes the refresh token server-side (A8)
@@ -25,6 +26,7 @@ export async function signOut(): Promise<void> {
   } catch {
     // Best-effort — see above.
   } finally {
+    endVisitOnSignOut();
     useAuthStore.getState().logout();
   }
 }

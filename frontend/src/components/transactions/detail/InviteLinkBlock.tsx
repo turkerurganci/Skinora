@@ -70,7 +70,7 @@ export function InviteLinkBlock({ inviteInfo }: InviteLinkBlockProps) {
         <span className="min-w-0 flex-1 break-all" data-testid="invite-link-url">
           {url}
         </span>
-        <CopyButton value={url} />
+        <CopyButton value={url} track="INVITE_LINK_COPY" />
       </div>
     </section>
   );

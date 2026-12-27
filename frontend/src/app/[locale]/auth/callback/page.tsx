@@ -11,6 +11,7 @@ import { ApiError, refreshAccessToken } from "@/lib/api/client";
 import { acceptTos } from "@/lib/api/auth";
 import { sanitizeReturnUrl } from "@/lib/auth/returnUrl";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { trackError } from "@/lib/telemetry/tracker";
 
 type CallbackStatus = "loading" | "success" | "new_user" | "error";
 type CallbackErrorCode =
@@ -91,6 +92,11 @@ export default function SteamCallbackPage() {
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [tosSubmitting, setTosSubmitting] = useState(false);
   const [tosError, setTosError] = useState<string | null>(null);
+
+  // T172s — the refused sign-in arrives as a query parameter, not as an API error.
+  useEffect(() => {
+    if (rawError) trackError(rawError.toUpperCase());
+  }, [rawError]);
 
   // success / new_user → exchange the HttpOnly refresh cookie (set by the
   // backend on the Steam callback) for an access token and store it (WP11,

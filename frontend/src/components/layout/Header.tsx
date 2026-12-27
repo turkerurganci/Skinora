@@ -333,6 +333,7 @@ function UserMenu() {
               type="button"
               role="menuitem"
               onClick={() => void handleSignOut()}
+              data-track="SIGN_OUT"
               data-testid="sign-out"
               className={cn(item, "hover:text-danger-text")}
             >

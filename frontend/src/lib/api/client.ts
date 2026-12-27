@@ -1,5 +1,6 @@
 import type { ApiResponse, ApiErrorDetail } from "@/types/api";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { trackError } from "@/lib/telemetry/tracker";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
@@ -147,14 +148,53 @@ export function buildLoginRedirect(pathname: string, search: string): string {
  * WP11 — sends credentials (so the refresh cookie flows on same-site requests)
  * and, on a 401, rotates the refresh cookie once and retries the original
  * request. If the refresh fails the session is cleared and the browser is sent
- * to the login page. `isRetry` is internal (recursion guard) — callers pass two
- * args.
+ * to the login page.
  */
-export async function apiClient<T>(
+export async function apiClient<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await authorizedFetch(url, options);
+  const body: ApiResponse<T> = await response.json();
+
+  if (!body.success || body.error) throw toApiError(body, response);
+
+  return body.data as T;
+}
+
+export interface ApiDownload {
+  blob: Blob;
+  /** The server stopped at its row limit (`X-Export-Truncated`). */
+  truncated: boolean;
+}
+
+/** T172s — file response (CSV export) behind the same session handling. */
+export async function apiDownload(url: string): Promise<ApiDownload> {
+  const response = await authorizedFetch(url);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as ApiResponse<unknown> | null;
+    throw toApiError(body, response);
+  }
+  return {
+    blob: await response.blob(),
+    truncated: response.headers.get("X-Export-Truncated") === "true",
+  };
+}
+
+function toApiError(body: ApiResponse<unknown> | null, response: Response): ApiError {
+  const error = body?.error ?? { code: "UNKNOWN", message: "Unknown error", details: null };
+  // T172s — the visit log keeps the code of every error a visitor runs into.
+  trackError(error.code);
+  return new ApiError(
+    error,
+    body?.traceId ?? "",
+    response.status,
+    parseRetryAfter(response.headers.get("Retry-After")),
+  );
+}
+
+async function authorizedFetch(
   url: string,
   options?: RequestInit,
   isRetry = false,
-): Promise<T> {
+): Promise<Response> {
   const token = getAccessToken();
 
   const headers: Record<string, string> = {
@@ -166,11 +206,18 @@ export async function apiClient<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${url}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${url}`, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+  } catch (error) {
+    // Leaving the page aborts running requests; that is not a visitor's error.
+    if (!(error instanceof DOMException)) trackError("NETWORK_ERROR");
+    throw error;
+  }
 
   // 401 → rotate the refresh cookie once, then retry. The refresh endpoint
   // itself and already-retried requests are excluded to prevent recursion.
@@ -178,23 +225,12 @@ export async function apiClient<T>(
     const newToken = await refreshAccessToken();
     if (newToken) {
       useAuthStore.getState().setAccessToken(newToken);
-      return apiClient<T>(url, options, true);
+      return authorizedFetch(url, options, true);
     }
     // Refresh failed → session is over; clear it and bounce to login.
     useAuthStore.getState().logout();
     redirectToLogin();
   }
 
-  const body: ApiResponse<T> = await response.json();
-
-  if (!body.success || body.error) {
-    throw new ApiError(
-      body.error ?? { code: "UNKNOWN", message: "Unknown error", details: null },
-      body.traceId,
-      response.status,
-      parseRetryAfter(response.headers.get("Retry-After")),
-    );
-  }
-
-  return body.data as T;
+  return response;
 }

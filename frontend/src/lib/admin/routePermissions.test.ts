@@ -23,6 +23,7 @@ describe("admin route → permission map", () => {
     // moves backend-side this list is what should fail first.
     expect(ADMIN_ROUTE_PERMISSIONS).toEqual({
       "/admin/dashboard": null,
+      "/admin/monitoring": "VIEW_MONITORING",
       "/admin/flags": "VIEW_FLAGS",
       "/admin/disputes": "VIEW_DISPUTES",
       "/admin/transactions": "VIEW_TRANSACTIONS",

@@ -67,6 +67,7 @@ export function LanguagePreferenceSection({ settings }: LanguagePreferenceSectio
       <label className="block max-w-xs">
         <span className="sr-only">{t("title")}</span>
         <select
+          data-track="LANGUAGE_CHANGE"
           value={current}
           onChange={(e) => void handleChange(e.target.value as SupportedLanguage)}
           disabled={saving}

@@ -147,7 +147,11 @@ export function PaymentInfoBlock({
               <span className="num text-3xl font-bold text-fg" data-testid="payment-amount">
                 {formatStablecoin(payment.expectedAmount, payment.stablecoin)}
               </span>
-              <CopyButton value={payment.expectedAmount} label={t("copyAmount")} />
+              <CopyButton
+                value={payment.expectedAmount}
+                track="PAYMENT_AMOUNT_COPY"
+                label={t("copyAmount")}
+              />
             </div>
             <p className="mt-1 text-xs text-fg-muted" data-testid="payment-breakdown">
               {t("breakdown.price")}: {formatStablecoin(price, payment.stablecoin)}
@@ -175,7 +179,7 @@ export function PaymentInfoBlock({
               <span className="min-w-0 flex-1 break-all" data-testid="payment-address">
                 {payment.address}
               </span>
-              <CopyButton value={payment.address} />
+              <CopyButton value={payment.address} track="PAYMENT_ADDRESS_COPY" />
             </div>
             <p className="mt-1 text-xs text-fg-muted">
               {t("tokenLabel")}: {payment.stablecoin} ({meta.standard})
