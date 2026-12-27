@@ -82,6 +82,8 @@ export interface BarItem {
   key: string;
   label: ReactNode;
   value: number;
+  /** A host name: shown as it is, without a capital first letter. */
+  verbatim?: boolean;
   /** Text at the end of the row; defaults to the plain number. */
   text: string;
   hint?: ReactNode;
@@ -96,7 +98,14 @@ export function BarList({ items, label }: { items: readonly BarItem[]; label: st
       {items.map((item) => (
         <li key={item.key}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 break-words text-fg">{item.label}</span>
+            <span
+              className={cn(
+                "min-w-0 break-words text-fg",
+                !item.verbatim && "first-letter:uppercase",
+              )}
+            >
+              {item.label}
+            </span>
             <span className="shrink-0 font-medium text-fg num">{item.text}</span>
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-surface-2" aria-hidden="true">

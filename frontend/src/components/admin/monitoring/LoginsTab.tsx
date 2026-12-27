@@ -13,6 +13,7 @@ import { resolvePeriod, type PeriodSelection } from "@/lib/monitoring/period";
 import { useCanOpen, useMonitoringLogins, type RefreshInterval } from "@/lib/hooks/useMonitoring";
 import { useNow } from "@/lib/hooks/useNow";
 import { formatDateTime } from "@/lib/utils/format";
+import { cn } from "@/lib/utils/cn";
 import { ExportButton } from "./ExportButton";
 import { useMonitoringLabels } from "./labels";
 import { BarList, Freshness, MaybeLink, NoData, Panel, QueryBlock, Stat } from "./primitives";
@@ -98,7 +99,16 @@ export function LoginTable({ rows, hideUser }: { rows: readonly LoginRow[]; hide
         {
           key: "ip",
           header: t("logins.columns.ip"),
-          cell: (row) => <span className="break-all num">{row.ipAddress ?? t("unknown")}</span>,
+          cell: (row) => (
+            <span
+              className={cn(
+                "num",
+                row.ipAddress?.includes(":") ? "break-all" : "whitespace-nowrap",
+              )}
+            >
+              {row.ipAddress ?? t("unknown")}
+            </span>
+          ),
         },
       ]}
     />

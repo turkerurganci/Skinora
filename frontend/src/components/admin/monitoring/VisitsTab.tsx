@@ -77,9 +77,10 @@ function Summary({ data }: { data: VisitStats }) {
     },
     {
       help: "referrers",
-      items: data.referrers.map((row) =>
-        count(row.host ?? "none", row.host ?? t("visits.direct"), row.views),
-      ),
+      items: data.referrers.map((row) => ({
+        ...count(row.host ?? "none", row.host ?? t("visits.direct"), row.views),
+        verbatim: row.host !== null,
+      })),
     },
     {
       help: "devices",

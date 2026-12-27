@@ -114,7 +114,7 @@ function Step({
     <div className="min-w-0 text-sm">
       <p
         className={cn(
-          "first-letter:uppercase",
+          entry.kind !== "PAGE_VIEW" && "first-letter:uppercase",
           entry.kind === "ERROR" ? "font-medium text-danger-text" : "text-fg",
         )}
       >

@@ -3284,7 +3284,7 @@
     },
     "reasons": {
       "AUTH_FAILED": "Steam girişi doğrulanamadı",
-      "GEO_BLOCKED": "ülkesinden erişim kapalı",
+      "GEO_BLOCKED": "bulunduğu ülkeden erişim kapalı",
       "SANCTIONS_MATCH": "yaptırım listesiyle eşleşti",
       "AGE_BLOCKED": "Steam hesabı çok yeni",
       "ACCOUNT_BANNED": "hesabı yasaklı",
@@ -3479,7 +3479,7 @@
       "TEMPORARILY_LOCKED": "geçici olarak kilitlendi",
       "ACCOUNT_BANNED": "hesabı yasaklı",
       "AGE_BLOCKED": "Steam hesabı çok yeni",
-      "GEO_BLOCKED": "ülkesinden erişim kapalı",
+      "GEO_BLOCKED": "bulunduğu ülkeden erişim kapalı",
       "SANCTIONS_MATCH": "yaptırım listesiyle eşleşti",
       "TOS_NOT_ACCEPTED": "kullanım koşullarını kabul etmemiş",
       "ACCOUNT_FLAGGED": "hesabı incelemede",

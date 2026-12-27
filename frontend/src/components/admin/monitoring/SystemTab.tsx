@@ -97,7 +97,7 @@ function Status({ data }: { data: SystemStatus }) {
             ariaLabel={t("panels.outbound")}
             data={data.outbound}
             getRowKey={(row) => row.network}
-            emptyMessage={t("empty")}
+            emptyMessage={t("noData")}
             columns={[
               {
                 key: "network",
@@ -143,7 +143,7 @@ function Status({ data }: { data: SystemStatus }) {
             ariaLabel={t("panels.notifications")}
             data={data.notifications}
             getRowKey={(row) => row.channel}
-            emptyMessage={t("empty")}
+            emptyMessage={t("noData")}
             columns={[
               {
                 key: "channel",
@@ -170,7 +170,7 @@ function Status({ data }: { data: SystemStatus }) {
         </Panel>
         <Panel title={t("panels.reconciliation")} help="reconciliation">
           {data.reconciliation.length === 0 ? (
-            <NoData />
+            <NoData>{t("noData")}</NoData>
           ) : (
             <ul className="space-y-3 text-sm">
               {data.reconciliation.map((row) => (

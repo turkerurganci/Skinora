@@ -49,7 +49,12 @@ function Trends({ data }: { data: MonitoringOverview }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {charts.map(({ help, series, kind }) => (
-        <Panel key={help} title={t(`panels.${help}`)} help={help}>
+        <Panel
+          key={help}
+          title={t(`panels.${help}`)}
+          help={help}
+          className="last:odd:lg:col-span-2"
+        >
           <TimeSeriesChart
             title={t(`panels.${help}`)}
             starts={starts}
