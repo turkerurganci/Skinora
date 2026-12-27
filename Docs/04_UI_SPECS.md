@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.27** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri: Steam okuma yoğunluğu metni, S22'de pazar yeri ödemesinin onayı, S32'de zamanı belirsiz ödeme, sayıların kaynağı (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.28** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri: kişi başına okuma sınırı metni, S29'da iade edilemeyen küçük ödeme, S30'da toplu yeniden açma, S32'de bekleme nedeni ve karar bekleyen ödeme (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1738,6 +1738,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Envanter yükleniyor | İskelet; 3 saniyeden sonra "Steam'den okunuyor…" |
 | Steam cevap vermedi | "Steam şu an cevap vermiyor. Biraz sonra yeniden dene." + "Tekrar dene" |
 | Okuma yoğunluğu (07 `MARKET_BUSY`) | "Şu an yoğunluk var, az sonra yeniden dene." + "Tekrar dene"; düğme cevaptaki süre kadar kapalı kalır. Seçim ve fiyatlar korunur |
+| Kişi başına okuma sınırı (429) | "Kısa sürede çok fazla istek yaptın. {süre} sonra yeniden dene."; süre cevaptaki `Retry-After`'dır, düğme o kadar kapalı kalır. Seçim ve fiyatlar korunur |
 | Envanter gizli | "Steam envanterin gizli. Herkese açık yapınca burada görünür." + Steam ayar bağlantısı + "Yeniden oku" |
 | Satılabilir eşya yok | "Envanterinde satışa konabilecek eşya yok." + nedenlerin özeti |
 | Yayınlanıyor | Düğme bekler; ikinci basış istek göndermez |
@@ -1808,6 +1809,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Mobile Authenticator, takas uygunluğu, hesap işareti, iade adresi bekleme süresi, yaptırım eşleşmesi | S07 kabul ekranındaki nedenlerle aynı (§7.3) |
 | Steam alıcının hesabını doğrulayamadı | "Hesabın Steam üzerinden doğrulanamadı. Bu geçici, biraz sonra yeniden dene." |
 | Okuma yoğunluğu (07 `MARKET_BUSY`) | "Şu an yoğunluk var, az sonra yeniden dene. Sipariş oluşmadı." Düğme cevaptaki süre kadar kapalı kalır |
+| Kişi başına okuma sınırı (429) | "Kısa sürede çok fazla istek yaptın. {süre} sonra yeniden dene. Sipariş oluşmadı." Düğme `Retry-After` kadar kapalı kalır |
 | Seçilen ağ kapandı | "{Ağ} şu an yeni siparişe kapalı." + kalan ağlar |
 
 **Sıradaki teklif kartı (S28 ve S29 ortak):** satıcı, ölçüleri, aşınma, fiyat, toplam, önceki teklifle fark; düğme "Bu teklife bak" → o teklifin S28'i. Kendiliğinden sipariş açılmaz. Teklif yoksa "Bu ürünü şu an başka satan yok" + "Pazar yerine dön".
@@ -1875,6 +1877,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Yönetici iptali | "Sipariş ekibimiz tarafından iptal edildi." + not | Aynı metin + not. Onaydan önceyse "İlanın listeye döndü. Sana kusur yazılmadı."; onaydan sonraysa "İlan listeye dönmedi, yeniden yayınlayabilirsin." (öneriyle kaydedildi — ⚠) |
 
 - "İlanın listeye döndü" yalnız ilan gerçekten görünürse yazar; başka bir gizlenme nedeni varsa o neden yazılır (kaynak: 07 MK21 `listing`)
+- **İade edilemeyen küçük ödeme (yalnız alıcı, her evrede):** "Gelen {tutar} USDT iade edilemeyecek kadar küçük, bu yüzden geri gönderilmedi." + işlem hash'i (kaynak: 07 MK21 `paymentNotices`; öneriyle kaydedildi — ⚠)
 - Adım çubuğundaki süreler siparişe sabitlenen sürelerdir (07 MK21), güncel ayar değildir
 - Alıcı yasaklandıysa sıradaki teklif yerine yasak metni (§7.13) gösterilir
 - Onaydan sonra satıcının ödemeden önce iptal ettiği siparişte de sıradaki teklif gösterilir
@@ -1912,13 +1915,13 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Neden | Metin | Düğme |
 |---|---|---|
 | Cevapsızlık | "Bir siparişe süresinde cevap vermedin, ilanların gizlendi." | **İlanlarımı yeniden aç** |
-| Gizli envanter | "Steam envanterin gizli, ilanların gizlendi. Önce envanterini herkese aç." | Steam ayarı + **Yeniden aç** (hâlâ gizliyse "Envanterin hâlâ gizli"; okuma yoğunluğunda "Şu an yoğunluk var, az sonra yeniden dene") |
+| Gizli envanter | "Steam envanterin gizli, ilanların gizlendi. Önce envanterini herkese aç." | Steam ayarı + **Yeniden aç** (hâlâ gizliyse "Envanterin hâlâ gizli"; okuma yoğunluğunda ve kişi başına okuma sınırında S27'deki metinler) |
 | Anahtar kapalı | "Satışta değilsin. Alıcılar ilanlarını görmüyor." | Anahtar |
 | Sipariş sınırı | "Teslim etmediğin {n} siparişin var. Birini teslim edince ilanların döner." | "Siparişlere git" |
 | Satış yasağı | "{saat}'e kadar satışa çıkamazsın. Son 7 günde 3 siparişi tamamlamadın." | Geri sayım |
 | Satıcı incelemesi | "Satışların incelemede. Onaylanmış siparişlerin sürüyor. Sonuç çıkınca haber vereceğiz." | — |
 | Satıcı incelemesi onaylanmadı | "Satışların incelendi ve onaylanmadı, ilanların kapalı. Onaylanmış siparişlerin sürüyor. Yanlış olduğunu düşünüyorsan destek ekibine yaz." | "Desteğe yaz" |
-| Hesap koşulu | S27'deki neden metni | İlgili sayfa |
+| Hesap koşulu | Eksik koşulun S27'deki neden metni; birden çoksa hepsi (kaynak: 07 MK13 `conditions`) | İlgili sayfa |
 | Yoğunluk (satılabilir ağ kalmadı: kuyruk ya da sipariş tavanı) | "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak. Senin bir şey yapman gerekmiyor." Bildirim gitmez (02 §24.7 — ⚠) | — |
 | Pazar yeri kapalı | "Pazar yeri geçici olarak kapalı. Açılınca ilanların kendiliğinden döner." | — |
 
@@ -1938,7 +1941,7 @@ Birden çok neden varsa hepsi alt alta yazar. Kendiliğinden biten nedende açma
 
 Durum rozetleri: "En ucuz sensin" · "Listede" · "Sipariş var" · "İncelemede" · "Gizli" + neden (ilana özgü: "Satılabilir ağ yok", "Ödeme adresin bekleme süresinde") · "Süresi doldu" · "Reddedildi" + gerekçe · "Kaldırıldı" + neden (sen kaldırdın, ekibimiz kaldırdı + gerekçe, eşya envanterinde yok, eşya takas edilemiyor ya da doğrulanamıyor, hesap koşulun sağlanmadı, siparişi reddettin, onaydan sonra iptal ettin, eşyayı göndermedin, ekibimiz siparişi iptal etti, özel satışa kondu) · "Satıldı". Süzgeç: satışta, gizli, incelemede, kapananlar.
 
-Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüzdeyle; önizlemede eski ve yeni fiyat, sonuçta değişmeyenlerin nedeni) · **Hepsini 30 gün uzat**. Düzenle penceresi yalnız fiyatı değiştirir; iki rehber fiyat görünür. Ağ değiştirmek için ilan kaldırılıp yeniden konur (öneriyle kaydedildi — ⚠). İnceleme isteyen fiyatta: "Bu fiyat ekibimizin onayını ister." + "Eski fiyatla devam et" / "İncelemeye gönder".
+Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüzdeyle; önizlemede eski ve yeni fiyat, sonuçta değişmeyenlerin nedeni) · **Hepsini 30 gün uzat** · "Kapananlar" süzgecinde **Seçilenleri yeniden aç** (en çok 100; sonuç S27'deki gibi ilan ilan yazar, yoğunluk ve okuma sınırı metinleri aynıdır). Düzenle penceresi yalnız fiyatı değiştirir; iki rehber fiyat görünür. Ağ değiştirmek için ilan kaldırılıp yeniden konur (öneriyle kaydedildi — ⚠). İnceleme isteyen fiyatta: "Bu fiyat ekibimizin onayını ister." + "Eski fiyatla devam et" / "İncelemeye gönder".
 
 **Siparişler sekmesi:** onay bekleyen (geri sayımla, üstte), süren, biten. Sütunlar: sipariş no, eşya, fiyat, evre, kalan süre, tarih. Satır → S29.
 
@@ -2587,7 +2590,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 **Erişim:** Admin (`/admin/market?tab=…`). İki yeni yetki önerilir: `VIEW_MARKET` (ekranı görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma) (öneriyle kaydedildi — ⚠). §8.8'deki yetki tablosu kod kataloğunun aynası olduğu için bu iki satır oraya uygulayan görevde eklenir. Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister.
 
-**Üst şerit:** pazar yeri açık / kapalı, inceleme bekleyen ilan ve satıcı sayısı, onay bekleyen sipariş, açık kapasite alarmı.
+**Üst şerit:** pazar yeri açık / kapalı, inceleme bekleyen ilan ve satıcı sayısı, onay bekleyen sipariş, ödeme zamanı kararı bekleyen sipariş (⚠ PARA; basınca Siparişler sekmesi o süzgeçle açılır), açık kapasite alarmı.
 
 **Sekmeler:**
 
@@ -2595,8 +2598,8 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 |---|---|
 | İncelemeler | İki tablo. **İlan:** eşya, satıcı (→ S20), girilen fiyat, Steam fiyatı, sapma, nedenlerin tamamı (fiyat yüksek / fiyat düşük / uyuyan hesap / daha önce kaldırıldı — önceki gerekçe, tarih ve yöneticiyle), bekleme süresi. **Satıcı (yüksek hacim):** satıcı, 24 saatteki sayı ve tutar (iki kanal ayrı ayrı), eşik, gizlenen ilan ve kapanan sipariş sayısı |
 | İlanlar | Arama (eşya adı, satıcı adı ya da SteamID, ilan no), durum ve ağ süzgeci. Satırda durum, gizlenme nedenlerinin tamamı, fiyat, bitiş, süren sipariş |
-| Siparişler | Arama (sipariş no, taraf, eşya), evre, ağ ve tarih süzgeci. Onaydan sonraki sipariş → S16; önceki, bu ekranda ayrıntı penceresi: taraflar, sabitlenen değerler, işlem kaydı, onay denemeleri ve nedenleri. Zamanı belirsiz ödemesi olan sipariş (03 §13.17) en üstte "Ödeme zamanı kararı bekliyor" rozetiyle durur ve ayrıntısı bu ekranda açılır |
-| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Okunamayan değer 0 değil "Okunamadı" yazar |
+| Siparişler | Arama (sipariş no, taraf, eşya), evre, ağ ve tarih süzgeci. Onaydan sonraki sipariş → S16; önceki, bu ekranda ayrıntı penceresi: taraflar, sabitlenen değerler, işlem kaydı, onay denemeleri ve nedenleri. Zamanı belirsiz ödemesi olan sipariş (03 §13.17) en üstte "Ödeme zamanı kararı bekliyor" rozetiyle durur ve ayrıntısı bu ekranda açılır; ayrıntıda gelen her ödeme ayrı satırdır: tutar, zamanı, sonucu, iade edilen |
+| Kapasite | Ağ başına: bekleyen ödeme sayısı ve toplamı, en eski beklemenin yaşı, bugün kullanılan pazar yeri payı ve ortak tavan, ödenmiş ama satıcıya gitmemiş toplam / kuyruk sınırı, iade payı, sağlayıcı kotası; TRON açıksa sipariş tavanı. Sıra bekliyorsa **nedeni** yazar: "Pazar yeri payı dolu" · "Ortak tavan dolu" · "Bekleyen P2P ödemeleri önce gidecek" · "Yönetici onayı bekleyen P2P ödemeleri yeri tutuyor" (→ S22) · "İmza servisi cevap vermiyor". Gönderimi başarısız olmuş ödeme sayısı ayrıca ve hata rengiyle durur (→ S22; öneriyle kaydedildi — ⚠). Okunamayan değer 0 değil "Okunamadı" yazar |
 
 **Eylemler:**
 
@@ -2607,7 +2610,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | Satıcıyı onayla | "İlanları döner; yüksek hacim kuralı 24 saat yeniden uygulanmaz. Satıcıya sonuç bildirilir." |
 | Satıcıyı onaylama | "İlanları gizli kalır, satıcıya sonuç bildirilir." Satır "Onaylanmayanlar" süzgecinde kalır; karar oradan sonradan onaya çevrilebilir (öneriyle kaydedildi — ⚠). + hesap kararı için S20 / S14 bağlantısı. "Hesap işareti ve askı P2P'yi de etkiler" uyarısı |
 | İlanı kaldır | Gerekçe zorunlu, satıcıya gösterilir. Süren sipariş varsa: "Sipariş sürer. Onu ayrıca iptal etmelisin." |
-| Siparişi iptal et | Sebep zorunlu. Onay bekleyende "Para istenmedi, iade yok. İlan yayın koşuluna bakılarak listeye döner, kimseye kusur yazılmaz"; sonrası S16'daki pencere + "İlan listeye dönmez, satıcı yeniden yayınlayabilir" (öneriyle kaydedildi — ⚠) |
+| Siparişi iptal et | Sebep zorunlu. Onay bekleyende "Para istenmedi, iade yok. İlan yayın koşuluna bakılarak listeye döner, kimseye kusur yazılmaz"; sonrası S16'daki pencere + "İlan listeye dönmez, satıcı yeniden yayınlayabilir. Gelen ödeme varsa iade edilir." (öneriyle kaydedildi — ⚠) |
 | Ödeme zamanına karar ver (⚠ PARA) | Ödemenin tutarı, siparişin ödeme süresinin bittiği an, zincir gezgini bağlantısı. "Süresinde say" / "İade et"; gerekçe zorunlu. "Bu karar değiştirilemez." (öneriyle kaydedildi — ⚠). `CANCEL_TRANSACTIONS` ister |
 
 Her eylem denetim kaydına (S21) yazılır.
@@ -2881,4 +2884,4 @@ Yeni zemin ve metin çiftleri uygulamada `contrast-check.mjs`'e eklenir; AA alt�
 
 ---
 
-*Skinora — UI Specifications v4.27*
+*Skinora — UI Specifications v4.28*

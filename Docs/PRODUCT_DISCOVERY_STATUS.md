@@ -1,6 +1,6 @@
 # Skinora — Product Discovery Status
 
-**Versiyon: v1.6** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-27
+**Versiyon: v1.7** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-27
 
 > Bu doküman, ürün keşif (product discovery) sürecinde alınan tüm kararları kayıt altında tutan ara dokümandır.
 > Product discovery tamamlanmıştır. Final dokümanlar üretilmiştir.
@@ -336,6 +336,7 @@ Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öne
 | Satıcı gizliliğinin sınırı (**özellikle gösterilecek**) | Bugünkü herkese açık profil sayfası (S09) değişmez. SteamID'si başka yerden bulunan bir adayın o satıcı olduğu, bu sayfadaki puan ve sayılarla doğrulanabilir; bu yol kabul edilir, uca istek sınırı 07'de kararlaştırılır | Öneri ⚠ |
 | Yeni ağa ilk iade ve ödeme adresi (**özellikle gösterilecek**) | Bugünkü P2P kuralı aynen: başka ağda iade adresi olan alıcı, başka ağda ödeme adresi olan satıcı yeni ağa adres eklerken Steam onayı verir; bekleme süresi dolana kadar alıcı o ağda sipariş veremez, satıcı satışa koyamaz. Pazar yeri yalnız Ethereum'la açılacağı için TRON kullanan bugünkü alıcılar ilk siparişte, satıcılar ilk ilanda bekler; ekranda önceden söylenir | Öneri ⚠ |
 | İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma. Gizli envanter bütün ilanları gizler. Kendi koşulu yüzünden geçemeyen "Satın al" denemesi saatte 10 | Öneri ⚠ |
+| Steam okuma hesapları | Pazar yerinin envanter okumaları, platformun kendi açtığı ve yalnız okuyan ek Steam hesaplarına dağıtılır. Bunlar mutabakatı okuyan bugünkü platform hesabından ayrıdır; teklif göndermez, eşya ve para tutmaz. Hesap düşerse okuma kalan hesaplara, sonra oturumsuz yola iner. Ayrı çıkış adresi yalnız yedektir. Aynı IP'de iki hesabın sınırı ve sunucu IP'si ölçülmedi (08 §11.2) | Sahip |
 | Fiyat sapması | Üst (%100) ya da alt (%60) eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer (değerler varsayım). Fiyat kaynağı ve eşikler P2P'den ayrı; P2P'nin fiyat denetimi bugünkü hâlinde kalır | Öneri ⚠ |
 | Açma-kapama | Pazar yeri ayrı ayarla kapanır, kapalı başlar; onaylanmış siparişler ve P2P etkilenmez, onay bekleyenler kusursuz kapanır | Öneri ⚠ |
 
