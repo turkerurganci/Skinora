@@ -240,9 +240,11 @@ groups:
           summary: 'Backend para alarmı: {{ .Labels.kind }}'
           description: >-
             Backend son bir saatte bir para alarmı verdi; aynı olay işlem kimliğiyle her
-            admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE / ADMIN_ESCALATION).
+            admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE /
+            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION).
             kind = notifications.transfer-dispatch-failed-admin (bir ödeme / iade /
-            sweep denemelerini tüketti ve FAILED — admin panelinden yeniden deneyin),
+            sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
+            gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
             notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
             altında ya da ücretlerden sonra eksi — para depozitte kalır),
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç

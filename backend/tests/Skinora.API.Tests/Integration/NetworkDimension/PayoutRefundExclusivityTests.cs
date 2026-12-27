@@ -1,5 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using Skinora.API.Outbox;
 using Skinora.API.Services;
 using Skinora.API.Services.OutboundApprovals;
 using Skinora.Disputes.Application.Admin;
@@ -791,9 +794,77 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
             m.EventType.Contains(nameof(TransferDispatchFailedEvent))));
     }
 
+    /// <summary>
+    /// The queued event says in a field of its own that the outcome is unknown;
+    /// one queued before the field existed still reads, as an ordinary failure.
+    /// </summary>
+    [Fact]
+    public async Task The_Queued_Alarm_Carries_The_Unknown_Outcome_And_An_Older_One_Still_Reads()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        await SeedPayoutAsync(await SeedDeliveredAsync(BlockchainNetwork.TRON));
+        Chain.Answer = _ => new(TransferBroadcastStatus.TransientFailure, null, "TRANSPORT_FAILURE", "timeout");
+        await DispatchAsync();
+
+        await using var ctx = CreateContext();
+        var payload = (await ctx.Set<OutboxMessage>().SingleAsync(m =>
+            m.EventType.Contains(nameof(TransferDispatchFailedEvent)))).Payload;
+        Assert.True(Read(payload).OutcomeUnknown);
+
+        var older = JsonNode.Parse(payload)!.AsObject();
+        var field = Assert.Single(older, p =>
+            string.Equals(p.Key, nameof(TransferDispatchFailedEvent.OutcomeUnknown), StringComparison.OrdinalIgnoreCase)).Key;
+        Assert.True(older.Remove(field));
+        var read = Read(older.ToJsonString());
+        Assert.False(read.OutcomeUnknown);
+        Assert.Equal("TRANSPORT_FAILURE", read.LastErrorCode);
+
+        static TransferDispatchFailedEvent Read(string json) =>
+            JsonSerializer.Deserialize<TransferDispatchFailedEvent>(json, OutboxService.PayloadSerializerOptions)!;
+    }
+
     // =================================================================
     // Races
     // =================================================================
+
+    /// <summary>
+    /// Two runs at once (the job lock was lost): this run has already picked both
+    /// rows when the other run stamps and sends the second one. It must not send
+    /// that row as well — on TRON a second send is a second transfer.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainTransactionType.SELLER_PAYOUT)]
+    [InlineData(BlockchainTransactionType.LATE_PAYMENT_REFUND)]
+    public async Task A_Row_Another_Run_Has_Just_Taken_Is_Not_Sent_Again(BlockchainTransactionType type)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var rows = new List<BlockchainTransaction>();
+        for (var i = 0; i < 2; i++)
+        {
+            var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+            rows.Add(type == BlockchainTransactionType.SELLER_PAYOUT
+                ? await SeedPayoutAsync(tx)
+                // Small enough for both to pass the daily limit of deposit refunds.
+                : await SeedRefundAsync(tx, r => (r.Type, r.Amount) = (type, 10m)));
+        }
+        var otherRunsStamp = Start.UtcDateTime.AddSeconds(-5);
+        Chain.OnBroadcast = async request =>
+        {
+            await using var otherRun = CreateContext();
+            await otherRun.Set<BlockchainTransaction>()
+                .Where(b => b.Type == type && b.Id != request.BlockchainTransactionId && b.DispatchStartedAt == null)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, otherRunsStamp));
+        };
+
+        await DispatchAsync();
+
+        var sent = Assert.Single(Chain.Sent).BlockchainTransactionId;
+        var taken = await ReloadRowAsync(Assert.Single(rows, r => r.Id != sent).Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, taken.Status);
+        Assert.Equal(otherRunsStamp, taken.DispatchStartedAt);
+        Assert.Null(taken.TxHash);
+        Assert.Equal(0, taken.RetryCount);
+    }
 
     [Fact]
     public async Task The_Stamp_Is_Committed_Before_The_Request_Leaves()

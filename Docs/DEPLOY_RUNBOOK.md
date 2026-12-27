@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172t: §M.5 sonucu belirsiz TRON satırı (önce Tronscan); §K.10 kurulum öncesi bakılacak satırlar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — T172t: §K.10 durdurmadan sonra en az 300 sn beklenir; §N.8 damgalı TRON satırı yeniden gönderilmez; §M.5 sonucu belirsiz TRON satırı ve T172t öncesi istisna. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1424,7 +1424,7 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Beklenen boşluk:** ziyaretler ve giriş retleri kurulumdan önceki tarihler için yoktur; geriye doldurulamaz.
 
 **T172t kurulumuna özel (⚠ PARA):**
-- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az 1 dk bekleyin (süren tur bitsin), kurulum bitince `false`. Neden: migration damgayı yalnız denendiği görülen satırlara yazar; eski sürümün **yarıda kalmış ilk ödeme gönderimi** iz bırakmaz.
+- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az **300 saniye** bekleyin, kurulum bitince `false`. Neden 300: anahtar her satırdan önce okunur ama o an süren isteği kesmez, ve backend bir gönderim isteğinin cevabını 300 sn'ye kadar bekler (`BlockchainSidecar:TransferTimeoutSeconds`; büyütülmüşse o kadar bekleyin). Neden durdurulur: migration damgayı yalnız denendiği görülen satırlara yazar; eski sürümün **yarıda kalmış ilk ödeme gönderimi** iz bırakmaz.
 - **Kurulumdan önce bakın** (gönderim durduktan sonra, migration'dan önce; ikisi de salt okur):
   1. Migration'ın damgalayacağı satırlar. TRON'da `PENDING` olanlar kurulumdan sonraki ilk turda `FAILED` olur ve her biri için bir admin uyarısı gelir; §M.5'e göre bakılır. Sayı 0 ise yapılacak bir şey yok:
      ```sql
@@ -1778,11 +1778,12 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 ---
 
 ### M.5 Engelli ödeme ve iade satırları (T172t, ⚠ PARA)
-**Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme başarısız" admin uyarısı; satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
+**Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme sonucu belirsiz" admin bildirimi (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`); satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
 1. **Hiçbir şey göndermeden önce** Tronscan'de satırın alıcı adresini ve tutarını arayın: satıcı ödemesi sıcak cüzdandan, iadeler işlemin depozit adresinden çıkar. `DispatchStartedAt`'ten sonraki transferlere bakın; "yok" demek için `DispatchStartedAt`'ten en az 10 dk geçmiş olsun (servis, cevap kaybolduktan sonra da birkaç dakika yayınlayabilir).
 2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Kapatma aracı `FAILED` satırı kabul etmez; hash'i kayda geçirin (itiraz varsa yönetici notuna).
-3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama satırı yeniden gönderen bir araç yoktur (backlog `PayoutNotSentAttestationTool`). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
+3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama satırı yeniden gönderen bir araç yoktur ve yapılmayacaktır (sahip kararı 2026-12-27: elle çözülür). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
 4. **Satıra elle yalnız hash yazmayın.** `FAILED` + hash "zincirde geri döndü, para çıkmadı" demektir ve aynı işlemin iadesini açar.
+5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan ya da elle göndermeden önce 1. adımdaki gibi zincire bakın.
 
 Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
 
@@ -1792,7 +1793,7 @@ Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
 - **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödemeyi gezginde alıcı adres ve tutarla arayın, sonra ödeme satırının durumuna bakın:
   - **Zincirde var, satır `PENDING`:** hash'i kapatma aracıyla (AD33–AD37) satıra bağlayın. Satıcı ödenmiştir, iade yapılmaz.
   - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
-  - **Zincirde yok:** elle SQL yazmayın, satırı açan bir araç yoktur (backlog `PayoutNotSentAttestationTool`). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
+  - **Zincirde yok:** elle SQL yazmayın, satırı açan bir araç yoktur ve yapılmayacaktır (sahip kararı 2026-12-27). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
   - Böyle bir iade beklerken `outbound-awaiting-approval` alarmı çalar (onaylı olsa da, otomatik gönderim açık olsa da).
 - **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
 
@@ -1957,7 +1958,7 @@ Geri yüklenen veritabanı `T_yedek` anındadır (§N.6 adım 3'ün yazdığı a
 #### Tehlikeler
 
 **(a) Tekrar gönderim — en ciddisi.** `T_yedek`'ten sonra zincire çıkmış bir ödeme/iade/sweep iki biçimde geri gelir:
-- **Geri yüklenen veritabanında `PENDING` satır** (aynı kimlik). İmza servisi açılınca **TRON**'da **yeniden gönderilir** (TRON servisinin gönderim günlüğü yok); **Ethereum**'da imzalı işlem günlüğünden (`skinora-ethereum-tx-journal` volume'ü) **tekrar oynatılır, yeniden imzalanmaz** — bu yüzden günlük volume'ü veritabanıyla birlikte geri alınmaz.
+- **Geri yüklenen veritabanında `PENDING` satır** (aynı kimlik). İmza servisi açılınca **TRON**'da satırın damgasına (`DispatchStartedAt`) bağlıdır: **damgasızsa yeniden gönderilir** (TRON servisinin gönderim günlüğü yok; satır yedekten sonra gönderilmiş olabilir); **damgalıysa** ödeme/iade gönderilmez, gönderim açılınca ilk turda `FAILED` olur ve "sonuç belirsiz" uyarısı gelir (T172t). Kapatma aracı `FAILED` olan bu satırı kabul etmez: zincirde bulunanın hash'i gönderim **durdurulmuşken**, satır `PENDING` iken bağlanır (adım 5). Sweep'e damga yazılmaz. **Ethereum**'da satır imzalı işlem günlüğünden (`skinora-ethereum-tx-journal` volume'ü) **tekrar oynatılır, yeniden imzalanmaz** — bu yüzden günlük volume'ü veritabanıyla birlikte geri alınmaz.
 - **Hiç olmayan satır — backend açılır açılmaz yeniden oluşur, YENİ kimlikle.** `SellerPayoutQueueJob` her dakika "teslim edilmiş, sweep'i onaylı, ödeme satırı olmayan" işlemlere `SELLER_PAYOUT` açar; yedek anında işlenmemiş outbox olayları yeniden işlenir (ör. `PaymentRefundToBuyerRequestedEvent` → `BUYER_REFUND`); `SweepQueueJob` / `RefundFeeSweepQueueJob` aynı biçimde. Yeni kimlik = günlükte yok = **yeni imza**: iki ağda da **ikinci ödeme/iade**. Bu satırlar `OLD`'da yoktur; yalnız "OLD'da olup burada olmayan" ya da "iki tarafta durumu farklı" satırları arayan bir karşılaştırma onları **göstermez** (T164 doğrulaması F1).
 - **EMERGENCY_HOLD kilit değildir.** Hold yalnız o işlem için **yeni satır açılmasını** durdurur (`SellerPayoutQueueJob`, `SweepQueueJob` hold'daki işlemi atlar). Var olan bir `PENDING` satırı gönderim işi (`OutgoingTransferDispatchJob`) hold'a bakmadan gönderir.
 - **Kilit iki katmandır:** (1) imza servisleri kapalıyken hiçbir şey imzalanmaz; (2) onay kapısı kapalıyken `SELLER_PAYOUT` ve `*_REFUND` satırı, imza servisleri açıldıktan sonra da **onaysız gitmez** — geri yüklemeden sonra açılan her yeni satır onaysızdır. Geri yüklenen veritabanında **önceden onaylanmış** (`ApprovedAt` dolu) ama `PENDING` satırlar ise kapıdan geçer: aşağıda adım 5'te tek tek bakılır. `SWEEP`, `REFUND_FEE_SWEEP` ve sıcak→soğuk aktarım kapıya takılmaz (platformun kendi cüzdanları arası); tekrar edilen bir sweep zaten boşalmış depozitten gönderemez (TRON'da enerji/TRX yakabilir, para platformdan çıkmaz) — yine de adım 5'te kapatılır.

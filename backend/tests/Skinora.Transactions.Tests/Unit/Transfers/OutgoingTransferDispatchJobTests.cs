@@ -621,6 +621,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         Assert.Equal(BlockchainTransactionType.EXCESS_REFUND, failedEvent.Type);
         Assert.Equal("TRANSFER_BUILD_FAILED", failedEvent.LastErrorCode);
         Assert.Equal(3, failedEvent.RetryCount);
+        Assert.False(failedEvent.OutcomeUnknown);
     }
 
     [Fact]
@@ -978,6 +979,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         var alarm = Assert.Single(
             _outbox.Events.OfType<TransferDispatchFailedEvent>(), e => e.BlockchainTransactionId == rowId);
         Assert.Equal(code, alarm.LastErrorCode);
+        Assert.True(alarm.OutcomeUnknown);
     }
 
     public static TheoryData<BlockchainTransactionType> SingleAttemptTypes => new(OutboundApprovalGate.ApprovalTypes);

@@ -19,6 +19,7 @@ public class NotificationTargetMapperTests
     [InlineData(NotificationType.DISPUTE_RESULT)]
     [InlineData(NotificationType.ADMIN_ESCALATION)]
     [InlineData(NotificationType.ADMIN_PAYMENT_FAILURE)]
+    [InlineData(NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN)]
     public void Resolve_TransactionTypes_WithTransactionId_ReturnsTransactionTarget(
         NotificationType type)
     {

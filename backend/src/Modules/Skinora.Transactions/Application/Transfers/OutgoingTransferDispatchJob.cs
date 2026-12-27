@@ -561,8 +561,14 @@ public sealed class OutgoingTransferDispatchJob
     /// T172t (⚠ PARA) — rows whose send was cut off before an answer was recorded
     /// (<see cref="SingleAttemptSends.IsInterrupted"/>). They are settled without
     /// asking the service and whatever else holds the row (approval, a block, an
-    /// outage): the money may already be on chain. Only one run works at a time,
-    /// so no such row belongs to a send that is still going on.
+    /// outage): the money may already be on chain. Runs do not normally overlap
+    /// (the job lock), so such a row belongs to a send that is over. If the lock
+    /// is lost, the row may belong to another run's send that is still going on.
+    /// That is safe: this run sends nothing, a later success still records its
+    /// hash on the row, and the cost is one needless alarm. A run that loaded the
+    /// row before the other one stamped it is stopped by the
+    /// <c>singleAttempt &amp;&amp; !firstAttempt</c> check in
+    /// <see cref="DispatchOneAsync"/>; do not remove that check as redundant.
     /// </summary>
     private async Task SettleInterruptedSendsAsync(CancellationToken cancellationToken)
     {
@@ -1090,7 +1096,10 @@ public sealed class OutgoingTransferDispatchJob
             LastErrorCode: result.ErrorCode,
             LastErrorMessage: result.ErrorMessage,
             RetryCount: row.RetryCount,
-            OccurredAt: _clock.GetUtcNow().UtcDateTime);
+            OccurredAt: _clock.GetUtcNow().UtcDateTime,
+            // The stamp outlives the attempt only when nothing proves that no
+            // transfer was signed (same rule as PayoutRefundExclusivity.MayHaveLeft).
+            OutcomeUnknown: row.DispatchStartedAt is not null);
 
     private static string? TrimError(string? code, string? message)
     {

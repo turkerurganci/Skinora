@@ -177,6 +177,9 @@ export enum NotificationType {
   // it); the buyer is asked to save the new one on the transaction page
   // (07 §7.6c).
   BUYER_TRADE_URL_INVALID = "BUYER_TRADE_URL_INVALID",
+  // T172t — the outcome of a payout / refund send is unknown; the money may
+  // have left, so the admin looks at the chain first (admin-only).
+  ADMIN_PAYMENT_OUTCOME_UNKNOWN = "ADMIN_PAYMENT_OUTCOME_UNKNOWN",
 }
 
 // §2.14 — 3 values

@@ -10,8 +10,8 @@ namespace Skinora.Shared.Events;
 /// transient failure. The row is flipped to <c>Status=FAILED</c>; this event
 /// pushes an admin alert through the notification pipeline (08 §3.3 "tüm
 /// denemeler başarısızsa admin'e critical alert"). T172t: also emitted at once
-/// when a TRON payout or refund ends with an unknown outcome; the message then
-/// says to look at the chain first.
+/// when a TRON payout or refund ends with an unknown outcome
+/// (<paramref name="OutcomeUnknown"/>).
 /// </summary>
 /// <remarks>
 /// User-facing notifications (buyer/seller) are intentionally not emitted —
@@ -30,6 +30,12 @@ namespace Skinora.Shared.Events;
 /// <param name="LastErrorMessage">Sidecar error message from the final attempt.</param>
 /// <param name="RetryCount">Number of attempts performed (matches the row's RetryCount column).</param>
 /// <param name="OccurredAt">UTC timestamp the event was committed.</param>
+/// <param name="OutcomeUnknown">
+/// T172t (⚠ PARA) — true: the transfer may be on chain, so nobody may send it
+/// again by hand before looking there. Sweeps are never marked (the money stays
+/// inside the platform). Optional, so an
+/// event queued before the field existed still reads (as false).
+/// </param>
 public record TransferDispatchFailedEvent(
     Guid EventId,
     Guid BlockchainTransactionId,
@@ -41,4 +47,5 @@ public record TransferDispatchFailedEvent(
     string? LastErrorCode,
     string? LastErrorMessage,
     int RetryCount,
-    DateTime OccurredAt) : IDomainEvent;
+    DateTime OccurredAt,
+    bool OutcomeUnknown = false) : IDomainEvent;

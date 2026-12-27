@@ -6,6 +6,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Domain.Entities;
+using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Transactions.Application.PayoutIssues;
 
@@ -40,7 +41,10 @@ namespace Skinora.Transactions.Application.PayoutIssues;
 ///   <item>Local row FAILED, or no payout row at all on a COMPLETED
 ///   transaction → <c>AnomalyDetected</c>. A completed sale with no payout
 ///   record is a real inconsistency and is exactly the case a human should
-///   see; the seller's complaint is then correct, not mistaken.</item>
+///   see; the seller's complaint is then correct, not mistaken. A FAILED row
+///   whose outcome is unknown (T172t: no hash, <c>DispatchStartedAt</c> set)
+///   has the same outcome but its own text: the money may have left, so the
+///   seller is not told that it failed.</item>
 ///   <item>Row exists but was never broadcast (<c>TxHash</c> null) →
 ///   <c>StillPending</c>: the dispatcher has not picked it up yet, which the
 ///   retry path handles.</item>
@@ -56,6 +60,8 @@ namespace Skinora.Transactions.Application.PayoutIssues;
 /// Messages are user-facing (they land in the 07 §7.11 response body and, on
 /// the resolved path, in the seller's notification), so they are written in
 /// Turkish like the rest of that surface and never leak internal state names.
+/// The unknown-outcome text (T172t) is in the seller's own language
+/// (<see cref="PayoutUnderReviewMessage"/>).
 /// </para>
 /// </remarks>
 public sealed class BlockchainPayoutVerifier : IPayoutVerifier
@@ -87,7 +93,7 @@ public sealed class BlockchainPayoutVerifier : IPayoutVerifier
             .Where(b => b.TransactionId == transactionId
                         && b.Type == BlockchainTransactionType.SELLER_PAYOUT)
             .OrderByDescending(b => b.CreatedAt)
-            .Select(b => new { b.TxHash, b.Status, b.Network })
+            .Select(b => new { b.TxHash, b.Status, b.Network, b.DispatchStartedAt })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (payout is null)
@@ -130,6 +136,11 @@ public sealed class BlockchainPayoutVerifier : IPayoutVerifier
                 return Anomaly(
                     "Ödeme kaydı tutarsız görünüyor — admin incelemesi başlatıldı.");
 
+            case BlockchainTransactionStatus.FAILED
+                when payout.TxHash is null && payout.DispatchStartedAt is not null:
+                return Anomaly(PayoutUnderReviewMessage.For(
+                    await SellerLanguageAsync(transactionId, cancellationToken)));
+
             case BlockchainTransactionStatus.FAILED:
                 return Anomaly(
                     "Ödeme transferi zincirde başarısız olmuş — admin incelemesi başlatıldı.");
@@ -168,6 +179,12 @@ public sealed class BlockchainPayoutVerifier : IPayoutVerifier
                 "Blockchain doğrulaması şu an yapılamadı — admin incelemesi başlatıldı."),
         };
     }
+
+    private Task<string?> SellerLanguageAsync(Guid transactionId, CancellationToken cancellationToken) =>
+        (from transaction in _db.Set<Transaction>().IgnoreQueryFilters()
+         join seller in _db.Set<User>().IgnoreQueryFilters() on transaction.SellerId equals seller.Id
+         where transaction.Id == transactionId
+         select (string?)seller.PreferredLanguage).FirstOrDefaultAsync(cancellationToken);
 
     private static PayoutVerificationResult Anomaly(string message)
         => new(PayoutVerificationOutcome.AnomalyDetected, null, message);

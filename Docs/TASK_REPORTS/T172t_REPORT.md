@@ -1,6 +1,6 @@
 # T172t — Satıcı ödemesi gönderilmeden önce son denetim: aynı işlem için hem ödeme hem iade gidemez (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 FAIL → düzeltme 1 ve 2; tur 2'den sonra düzeltme 3 (belirsiz TRON gönderimi) ve iki ek; yeniden doğrulama bekliyor) | **Tarih:** 2026-12-27
+**Faz:** F9 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 FAIL, tur 2 FAIL, tur 3 PASS) | **Tarih:** 2026-12-28
 
 ---
 
@@ -105,6 +105,27 @@ Düzeltmeden sonra aynı testler kırmızıya döndü; beklentileri ters çevril
 - **Bulgu 2 (S4):** alıcı, karara bağlanmış itirazı API'den yeniden yükseltip satıcı ödemesini bekletebiliyordu. `DisputeService.EscalateAsync` artık `RESOLVED_FOR_SELLER` / `RESOLVED_FOR_BUYER` için de 409 `DISPUTE_CLOSED` döner. Test: `ActiveDisputeFlagTests.A_Ruled_Dispute_Cannot_Be_Escalated_Again` (iki karar; itiraz ve bayrak değişmez, satıcı lehine kararda ödeme sonraki turda gider). Koruma yokken 2/2 kırmızı. 07 §7.10 güncellendi.
 - **Bulgu 3 (S4):** `ActiveDisputeReader` yorumundaki "satır kaçıramaz" iddiası yumuşatıldı: planı SQL Server seçer; asıl engel bayraktır, bu okuma ikinci katmandır.
 
+## Doğrulama
+
+| Tur | Commit | Sonuç | Neden |
+|---|---|---|---|
+| 1 (2026-12-27) | `1151181e` | ✗ FAIL | İtiraz bayrağı iki eşzamanlı yazımda yanlış kalabiliyordu; açık itiraz varken ödeme gidiyordu |
+| 2 (2026-12-27) | `7d573898` | ✗ FAIL | Yalnız kırık test: `ActiveDisputeReader` üretim kodunda ham SQL kullanıyordu. Para davranışında engel yok |
+| 3 (2026-12-28) | `170412f8` | ✓ PASS | 1 × S3, 3 × S4; kriter 10 kısmi (~) |
+
+**Tur 3 bulgularının kapanışı** (aynı dalda; bu kapanış commit'i ayrıca doğrulanmadı):
+
+| Bulgu | Ne | Yapılan |
+|---|---|---|
+| 1 (S3) | Üst üste binen iki turu durduran denetimin testi yoktu | Test `A_Row_Another_Run_Has_Just_Taken_Is_Not_Sent_Again` (`SELLER_PAYOUT`, `LATE_PAYMENT_REFUND`). İki koşul ayrı ayrı bozulunca kırmızı (K1, K2); kriter 10 tamam. Üretim davranışı değişmedi |
+| 2 (S4) | Yönetici bildirimi "başarısız" diyordu, "gitmiş olabilir" demiyordu | Olayda açık alan `TransferDispatchFailedEvent.OutcomeUnknown` ve ayrı bildirim türü `ADMIN_PAYMENT_OUTCOME_UNKNOWN` (4 dil). Alansız eski olay okunur, olağan başarısızlık sayılır. Satıcının ödeme sorunu cevabı da bu hâlde "inceleniyor" der, satıcının dilinde (4 dil). Kesin başarısızlığın metinleri aynı |
+| 3 (S4) | İmzadan önceki iki TRON hatası belirsiz sayılıyor | Servis değişmedi; backlog 🟡 `TronPreSignErrorsLookUnknown` |
+| 4 (S4) | Yorum "aynı anda tek tur çalışır" diyordu | Yorum kilidin düşmesi hâlini, sonucunu ve son denetimin neden gerektiğini anlatıyor |
+
+**`OutcomeUnknown` nereden gelir:** satır `FAILED` olurken damganın (`DispatchStartedAt`) durup durmadığından; hata kodu listesi yok, `MayHaveLeft` ile aynı kural. Bu yüzden Ethereum'da servis "bu kimlikle zaten imzalandı" diye reddettiğinde ya da ret önceki belirsiz bir denemeden sonra geldiğinde de yönetici yeni metni görür.
+
+**Bildirim sayısı testi:** `EnumTests` 30 → 31 (yeni tür); başka beklenti değişmedi.
+
 ## Yapılan İşler
 
 - **Tek kural, tek yer:** `PayoutRefundExclusivity`. Gönderim işi, onay (AD40/AD41), alıcı lehine karar (AD29), iade kuyruğu ve izleme ekranı aynı tanımı okur.
@@ -167,7 +188,8 @@ Gönderim işi kilidi alır, durumu kilit altında yeniden okur, damgayı yazar,
 - `backend/src/Skinora.Shared/`: `AuditAction`, `RefundBlockedReason`, migration `20261227161046_T172t_OutboundDispatchStartedAt`; `Skinora.Platform` `AuditLogCategoryMap`
 - `frontend/src/`: `OutboundApprovalPanel.tsx`, `DisputeResolveModal.tsx`, `lib/api/admin.ts`, `types/enums.ts`, `i18n/messages/{tr,en,es,zh}.json`
 - düzeltme 3: `SingleAttemptSends.cs` (yeni), `OutgoingTransferDispatchJob.cs`, `HttpBlockchainTransferClient.cs`, `IBlockchainTransferClient.cs`, `UnconfiguredBlockchainService.cs`, `DepositRefundDailyLimit.cs`, migration
-- Belgeler: 03 v3.20, 04 v4.27, 05 v3.57, 06 v6.52, 07 v4.40, 08 v3.61, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
+- kapanış: `TransferDispatchFailedEvent.cs`, `NotificationType.cs`, `TransferDispatchFailedAdminNotificationConsumer.cs`, `EmailCategoryMap.cs`, `NotificationTemplates*.resx`, `BlockchainPayoutVerifier.cs`, `PayoutUnderReviewMessage.cs` (yeni), `rules.yml`, ön yüzde `enums.ts` ve `notification-icons.ts`
+- Belgeler: 03 v3.21, 04 v4.27, 05 v3.58, 06 v6.53, 07 v4.41, 08 v3.61, `plan/11_F9.md` v1.48, DEPLOY_RUNBOOK (§K.10, §M.5), DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
 
 ## Kabul Kriterleri Kontrolü (yapım)
 
@@ -181,10 +203,10 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 | 4 | Onay geçersiz kılmaz, anlaşılır hata, listede engel (4 dil) | ✓ | `The_Approval_List_And_The_Approval_Name_The_Same_Reason`, `AdminOutboundApprovalsEndpointTests`, `OutboundApprovalPanel.test.tsx` |
 | 5 | Ters yön: ödeme gitmiş/belirsizse karar ve iade yok | ✓ | `A_Buyer_Ruling_Is_Refused_…` (6 hâl × 2 ağ), `A_Refund_Is_Neither_Queued_Nor_Sent_…`, `DisputeResolveModal.test.tsx` |
 | 6 | Yarışta yalnız biri | ✓ | Yukarıda; ayrıca `A_Send_Waits_For_An_Uncommitted_Dispute_…`, `A_Dispute_That_Read_…`, `A_Hold_That_Read_…` |
-| 7 | İki ağ; olağan yol değişmez; var olan testler değişmeden geçer | ✓ | Testler iki ağda; değişen beş test dosyası aşağıda; hiçbirinde davranış beklentisi değişmedi |
+| 7 | İki ağ; olağan yol değişmez; var olan testler değişmeden geçer | ✓ | Testler iki ağda; değişen test dosyaları aşağıda. Düzeltme 3'e kadar davranış beklentisi değişmedi; düzeltme 3'te TRON'da belirsiz cevap sonrası beklentiler sahip kararıyla değişti ("Düzeltme 3" bölümündeki tablo) |
 | 8 | Başlatma yolları taraması | ✓ | Yukarıdaki tablo |
 | 9 | Belgeler | ✓ | Yukarıdaki liste |
-| 10 | Bozma tablosu | ✓ | Aşağıda |
+| 10 | Bozma tablosu | ✓ | Aşağıda; tur 3'te kısmi (~) idi, kapanıştaki K1 ve K2 ile tamam |
 
 **Değişen var olan testler:**
 - `EnumTests` (35 → 36 değer) ve `AuditLogCategoryMapTests` (11 → 12): yeni denetim kaydı türü.
@@ -192,7 +214,7 @@ Test adları `PayoutRefundExclusivityTests` içindedir.
 - `catalog-parity.test.ts` (35 → 36): aynı denetim kaydı türü.
 - `FinalInboundConfirmedMigrationRehearsalTests` (yardımcı metot): satırı eski şema düzeyinde bütün kolonlarıyla okuyordu, yeni kolon orada yok. Artık yalnız karşılaştırdığı üç kolonu okur; beklentiler aynı.
 
-Davranış beklentisi değişen test yok.
+İlk yapımda davranış beklentisi değişen test yok (düzeltme 3'ünkiler kendi bölümünde).
 
 **Düzeltme 1'de değişen var olan testler** (beklentiler aynı, yalnız kurulum):
 - `DepositRefundDailyLimitTests`, `NetworkQueueIsolationTests`, `OutboundApprovalTests`, `OutboundRowClosureTests`, `PayoutHotWalletReconciliationTests`, `TradeProtectionWaitTimeTests`: yeni kurucu parametresi.
@@ -247,6 +269,18 @@ Birim ve Transactions testleri main birleştirmesinden önceki kod hâlinde koş
 | API, tam | ✓ 1794/1794 | |
 | Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
 | Ön yüz, E2E, gerçek TRON servisi | Koşulmadı | Ön yüz ve servis kodu değişmedi |
+
+### Kapanıştan sonra (2026-12-28)
+
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Birim, bütün çözüm | ✓ 3491/3491 | CI "3. Unit test" adımının süzgeci |
+| Notifications, tam | ✓ 371/371 | |
+| Transactions, tam | ✓ 2265/2265 | |
+| API: `NetworkDimension` ve ödeme sorunu | ✓ 300/300 | Tam API paketi koşulmadı, CI'a kaldı |
+| Frontend | ✓ 941 geçti, 1 atlandı | Tam vitest; tsc ve değişen dosyalarda eslint, prettier temiz |
+| Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
+| E2E | Koşulmadı | |
 
 ## Bozma tablosu
 
@@ -353,6 +387,19 @@ D14 ve D15 için eklenen test: `MisdeliveryDisputeEscalatorTests.An_Unresolved_D
 
 M, D ve E bozmaları yeniden koşulmadı.
 
+### Kapanış
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| K1 | Gönderim işindeki `singleAttempt && !firstAttempt` denetimi etkisiz | RED (2: iki tür) |
+| K2 | `TryStampAsync`'te `DispatchStartedAt == null` koşulu yok | RED (1: `LATE_PAYMENT_REFUND`; ödeme bu yolu kullanmaz) |
+| K3 | `OutcomeUnknown` hiç dolmaz | RED (12 birim + 1 API) |
+| K4 | Bildirim alana bakmaz | RED (1) |
+| K5 | Satıcı metni belirsiz hâli ayırmaz | RED (4: dört dil) |
+| K6 | Satıcı metni zincirde geri dönmüş satırda da "inceleniyor" der | RED (1) |
+
+Önceki bozmalar kapanışta yeniden koşulmadı.
+
 ## Kararlar (öneriyle kaydedildi — ⚠ PARA, yönetici/sahip görmeli)
 
 1. **Belirsizlik iadeyi durdurur.** Ödemenin cevabı alınamadıysa alıcı lehine karar verilemez. Ters seçim çift ödeme riski taşır. Bedeli: operatör ödemeyi zincirde bulana kadar alıcı bekler. Kapatma aracı (AD33–AD37) hash'i yalnız `PENDING` satıra bağlar; deneme hakkı bitmiş `FAILED` satır bağlanamaz (DEPLOY_RUNBOOK §M.5).
@@ -374,19 +421,20 @@ M, D ve E bozmaları yeniden koşulmadı.
 
 ## Commit & PR
 - Branch: `task/T172t-odeme-son-denetim`
-- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor · `8fa6ee51` (düzeltme 1: Bulgu 1 yeniden üretimi) · düzeltme 1: kod, testler, belgeler, rapor (sonraki commit) · düzeltme 2 (ham SQL yerine `READ UNCOMMITTED` + ayrı bağlantı havuzu) · `539e461d` (düzeltme 3 yeniden üretimi) · `77030d14` (düzeltme 3: kod, testler, belgeler) · `4710c116` (tur 2 ekleri) · rapor (sonraki commit)
+- Commit: `8ab8ff45` (görev tanımı) · `524b2c08` (yeniden üretim) · `720c1bca` (kod + testler) · `e06f09b1` (ön yüz) · main birleştirmesi (#427, yalnız belge) · belgeler, ek testler ve rapor · `8fa6ee51` (düzeltme 1: Bulgu 1 yeniden üretimi) · düzeltme 1: kod, testler, belgeler, rapor (sonraki commit) · düzeltme 2 (ham SQL yerine `READ UNCOMMITTED` + ayrı bağlantı havuzu) · `539e461d` (düzeltme 3 yeniden üretimi) · `77030d14` (düzeltme 3: kod, testler, belgeler) · `4710c116` (tur 2 ekleri) · `170412f8` (rapor) · kapanış: tur 3 bulguları ve belgeler (sonraki commit)
 - PR: #429
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
-1. **"Gönderilmedi" diyebilen araç yok.** Cevabı belirsiz kalan ödeme zincirde bulunamazsa alıcı lehine karar yolu kapalı kalır. `FAILED` olmuş belirsiz ödeme zincirde bulunsa bile bağlanamaz, işlem kendiliğinden tamamlanmaz (backlog `PayoutNotSentAttestationTool`).
+1. **"Gönderilmedi" diyebilen araç yok.** Cevabı belirsiz kalan ödeme zincirde bulunamazsa alıcı lehine karar yolu kapalı kalır. `FAILED` olmuş belirsiz ödeme zincirde bulunsa bile bağlanamaz, işlem kendiliğinden tamamlanmaz (sahip kararı 2026-12-27: araç yapılmaz, elle çözülür; DEPLOY_RUNBOOK §M.5).
 2. **Dondurulmuşken zincirde onaylanan ödeme işlemi tamamlamıyor;** T172t'den önce de böyleydi (backlog `HeldPayoutConfirmationNeverCompletes`, koddan okundu).
 3. **Otomatik toplu dondurma eşzamanlı değişiklikte bütünüyle düşer;** önceden de böyleydi (backlog `CascadeHoldLosesRowVersionRace`, koddan okundu).
 4. **Geri yüklemeden sonra hiç bulunmayan ödeme satırı** (yedekten eski) görülemez; §N.8 mutabakatı geçerlidir.
 5. **Kurulum anında yarıda kesilmiş satıcı ödemesi** (ve Ethereum iadesi) migration'da ayırt edilemez; gönderim önce durdurulur ve DEPLOY_RUNBOOK §K.10'daki sorguyla bakılır.
 6. **Onayın itiraz denetimi kilit altında değildir;** kesin denetim gönderimden hemen önce kilit altında yapılır. Onaydan hemen sonra açılan itiraz ödemeyi yine durdurur.
-7. **Belirsiz TRON satırını sistemden çözen araç yok** (düzeltme 3): gitmediği görülse de yeniden gönderilemez, gittiği görülse de hash bağlanamaz (backlog `PayoutNotSentAttestationTool`). Kısa bir cevap kaybı bile elle inceleme ister; otomatik denemenin dönmesi servise gönderim günlüğü eklenmesine bağlı (backlog `TronTransientExhaustionMayDoublePay`).
-8. **Satıcının ödeme sorunu bildirimindeki metin** belirsiz ödemeyi "zincirde başarısız olmuş" diye anlatır (`BlockchainPayoutVerifier`; koddan okundu, önceden de böyleydi, değiştirilmedi).
+7. **Belirsiz TRON satırını sistemden çözen araç yok** (düzeltme 3): gitmediği görülse de yeniden gönderilemez, gittiği görülse de hash bağlanamaz (sahip kararı 2026-12-27: elle çözülür). Kısa bir cevap kaybı bile elle inceleme ister; otomatik denemenin dönmesi servise gönderim günlüğü eklenmesine bağlı (backlog `TronTransientExhaustionMayDoublePay`).
+8. **Satıcının ödeme sorunu metni kapandı** (kapanış). Bu uç yalnız `COMPLETED` işlemde çalışır; belirsiz ödemeli işlem olağan yolda tamamlanmadığı için metnin görülmesi seyrektir. Aynı uçtaki öteki metinler yalnız Türkçedir.
+9. **T172t'den önce birden çok denenmiş TRON satırı:** hash'li `FAILED` olsa da önceki denemesi gitmiş olabilir; sistem iadeyi durdurmaz, önce zincire bakılır (DEPLOY_RUNBOOK §M.5).
 
 ## Notlar
 - Working tree: temiz (yeni worktree `C:\projects\Escrow-T172t`, `origin/main` `ba7517f1`'den).

@@ -343,8 +343,10 @@ public class EnumTests
         // 30 with BUYER_TRADE_URL_INVALID (T172g): Steam rejected the buyer's
         // stored trade link and the buyer is asked to save a new one — no
         // existing type asks the buyer to act on their trade link.
+        // 31 with ADMIN_PAYMENT_OUTCOME_UNKNOWN (T172t): the money may have left,
+        // so the admin must not read "failed" and send it again.
         var values = Enum.GetValues<NotificationType>();
-        Assert.Equal(30, values.Length);
+        Assert.Equal(31, values.Length);
     }
 
     [Theory]
@@ -378,6 +380,7 @@ public class EnumTests
     [InlineData(nameof(NotificationType.ADMIN_RECONCILIATION_MISMATCH))]
     [InlineData(nameof(NotificationType.DELIVERY_DETECTED))]
     [InlineData(nameof(NotificationType.BUYER_TRADE_URL_INVALID))]
+    [InlineData(nameof(NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN))]
     public void NotificationType_ShouldContainExpectedValue(string valueName)
     {
         Assert.True(Enum.IsDefined(typeof(NotificationType), Enum.Parse<NotificationType>(valueName)));

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.40** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: §7.10 karara bağlanmış itiraz yeniden yükseltilemez (409 `DISPUTE_CLOSED`); ödeme-iade dışlaması hataları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t: §8.1 `ADMIN_PAYMENT_OUTCOME_UNKNOWN`; §7.11 sonucu belirsiz ödemenin satıcı metni; §7.10 karara bağlanmış itiraz yeniden yükseltilemez. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1798,7 +1798,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 
 **Otomatik akış:** Bildirim sonrası sistem payout tx hash'ini blockchain üzerinden doğrular. Blockchain'de onaylıysa satıcıya tx hash gösterilir. Sorun tespit edilirse admin'e eskale edilir (03 §2.4a Senaryo A).
 
-> **Doğrulama yalnız zincir onayıyla kapanır** (backlog `StubPayoutVerifier`, owner kararı 2026-08-25). Doğrulayıcı önce işlemin `SELLER_PAYOUT` kaydını okur, gerekiyorsa blockchain sidecar'ına sorar. **Yalnız onaylanmış bir transfer** `RESOLVED` üretir; zincirde başarısız transfer, hiç payout kaydı bulunmaması, kayıtla beklenen hash'in uyuşmaması ve sidecar'a ulaşılamaması hallerinde satır `ESCALATED` olur ve admin'e düşer. **Tamamlanmış bir işlemde payout kaydının hiç olmaması** özellikle admin'e taşınır: bu durumda satıcının şikâyeti doğrudur.
+> **Doğrulama yalnız zincir onayıyla kapanır** (backlog `StubPayoutVerifier`, owner kararı 2026-08-25). Doğrulayıcı önce işlemin `SELLER_PAYOUT` kaydını okur, gerekiyorsa blockchain sidecar'ına sorar. **Yalnız onaylanmış bir transfer** `RESOLVED` üretir; zincirde başarısız transfer, hiç payout kaydı bulunmaması, kayıtla beklenen hash'in uyuşmaması ve sidecar'a ulaşılamaması hallerinde satır `ESCALATED` olur ve admin'e düşer. **Sonucu belirsiz gönderim (T172t, ⚠ PARA;** `FAILED`, hash yok, `DispatchStartedAt` dolu**)** de `ESCALATED` olur, ama `message` "başarısız" demez: satıcının kayıtlı dilinde (4 dil) ödemesinin incelendiğini söyler. **Tamamlanmış bir işlemde payout kaydının hiç olmaması** özellikle admin'e taşınır: bu durumda satıcının şikâyeti doğrudur.
 >
 > **Çözüldüğünde satıcı haberdar edilir:** `RESOLVED` geçişi `PAYOUT_ISSUE_RESOLVED` bildirimi üretir (§8.1). Bu tip her iki çözüm yolunu da (zincir onayı ve admin kararı) aynı metinle anlatır; `SELLER_PAYMENT_SENT` kullanılamaz çünkü şablonu tutar ister ve admin yolunda gözlenmiş bir transfer yoktur.
 
@@ -1865,6 +1865,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `ACCOUNT_UNSUSPENDED` | İlgili kullanıcı | Hesap askısı kaldırıldı | null |
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (§7.11, 02 §10.3) | transaction |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) | null |
+| `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | Ödeme ya da iade gönderiminin sonucu belirsiz, para gitmiş olabilir; önce zincire bakılır (T172t, 05 §3.3) | transaction |
 
 `message` bildirimin başlığı (`Notification.Title`), `detail` gövdesi (`Notification.Body` — eşya adı, sebep; boşsa `null`; T172i, aynı tipteki satırlar ayırt edilsin diye). İkisi de kullanıcının kayıtlı dilinde üretilir (`User.PreferredLanguage`); ön yüz kayıtlı dili oturum açık kullanıcının arayüz diline eşitler (§5.10 U8).
 
