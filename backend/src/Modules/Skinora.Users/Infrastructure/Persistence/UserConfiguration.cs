@@ -91,6 +91,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsUnique()
             .HasDatabaseName("UQ_Users_SteamId");
 
+        // T172s — the monitoring screens read by time range (06 §5.2).
+        builder.HasIndex(u => u.CreatedAt)
+            .HasDatabaseName("IX_Users_CreatedAt");
+
         // --- Seed: SYSTEM service account (06 §8.9) ---
         // Referenced as the sentinel ActorId for AuditLog / TransactionHistory
         // rows produced by platform-automated actions. IsDeactivated = true

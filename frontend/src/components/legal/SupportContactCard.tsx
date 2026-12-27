@@ -36,7 +36,7 @@ export function SupportContactCard() {
           </li>
         </ul>
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href={SUPPORT_HREF} className={buttonClasses()}>
+          <a href={SUPPORT_HREF} data-track="SUPPORT_CONTACT" className={buttonClasses()}>
             <Mail className="h-4 w-4" aria-hidden="true" />
             {SUPPORT_EMAIL}
           </a>

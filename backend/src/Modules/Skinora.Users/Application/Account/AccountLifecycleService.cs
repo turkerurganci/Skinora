@@ -29,6 +29,7 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
     private readonly IUserActiveTransactionChecker _activeTransactions;
     private readonly INotificationAccountAnonymizer _notificationAnonymizer;
     private readonly IAuthAccountAnonymizer _authAnonymizer;
+    private readonly IVisitAccountAnonymizer _visitAnonymizer;
     private readonly TimeProvider _clock;
 
     public AccountLifecycleService(
@@ -36,12 +37,14 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         IUserActiveTransactionChecker activeTransactions,
         INotificationAccountAnonymizer notificationAnonymizer,
         IAuthAccountAnonymizer authAnonymizer,
+        IVisitAccountAnonymizer visitAnonymizer,
         TimeProvider clock)
     {
         _db = db;
         _activeTransactions = activeTransactions;
         _notificationAnonymizer = notificationAnonymizer;
         _authAnonymizer = authAnonymizer;
+        _visitAnonymizer = visitAnonymizer;
         _clock = clock;
     }
 
@@ -99,6 +102,7 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         // 06 §6.2 — anonymize User fields that carry PII. Transaction /
         // TransactionHistory / AuditLog / UserLoginLog rows are untouched
         // (kept as anonymous audit trail).
+        var steamId = user.SteamId;
         AnonymizeUserInPlace(user, now);
 
         // 06 §6.2 (T146) — the saved payout/refund addresses are personal data
@@ -114,6 +118,17 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         // below reads Channel + current TargetExternalId, so a single-round
         // SaveChanges is sufficient and keeps the operation simple.
         await _db.SaveChangesAsync(cancellationToken);
+
+        // T172s (06 §6.2) — refused sign-ins name the Steam id themselves, also
+        // on rows written before the account existed. The rows stay as security
+        // evidence; what ties them to the person goes.
+        await _db.Set<LoginRejection>()
+            .Where(r => r.UserId == userId || r.SteamId == steamId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.UserId, (Guid?)null)
+                .SetProperty(r => r.SteamId, (string?)null),
+                cancellationToken);
+        await _visitAnonymizer.AnonymizeAsync(userId, cancellationToken);
 
         await _notificationAnonymizer.AnonymizeAsync(userId, cancellationToken);
         await _authAnonymizer.AnonymizeSessionsAsync(userId, cancellationToken);

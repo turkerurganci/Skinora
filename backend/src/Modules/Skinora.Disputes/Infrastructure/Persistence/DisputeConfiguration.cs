@@ -76,6 +76,10 @@ public class DisputeConfiguration : IEntityTypeConfiguration<Dispute>
         builder.HasIndex(d => d.TransactionId)
             .HasDatabaseName("IX_Disputes_TransactionId");
 
+        // T172s — the monitoring screens read by time range (06 §5.2).
+        builder.HasIndex(d => d.CreatedAt)
+            .HasDatabaseName("IX_Disputes_CreatedAt");
+
         builder.HasIndex(d => d.Status)
             .HasFilter("[Status] IN ('OPEN', 'ESCALATED')")
             .HasDatabaseName("IX_Disputes_Status_Active");

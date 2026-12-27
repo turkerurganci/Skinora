@@ -147,6 +147,7 @@ export function SteamTradeUrlSection({ className }: { className?: string }) {
           type="submit"
           disabled={saving || !value.trim()}
           aria-busy={saving || undefined}
+          data-track="TRADE_URL_SAVE"
           data-testid="trade-url-save"
           className={cn(
             "inline-flex items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 py-2",

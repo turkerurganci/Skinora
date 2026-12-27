@@ -145,6 +145,7 @@ export function TosModal({
                 ? "bg-accent text-white hover:bg-accent-hover focus:ring-accent/25"
                 : "cursor-not-allowed bg-line-strong text-fg-muted",
             )}
+            data-track="TOS_ACCEPT"
             data-testid="tos-submit"
           >
             {submitting ? t("submitting") : t("continue")}
@@ -164,6 +165,7 @@ export function TosModal({
               onClick={() => setDeclineOpen((v) => !v)}
               aria-expanded={declineOpen}
               className="text-xs text-fg-subtle hover:text-fg hover:underline"
+              data-track="TOS_DECLINE_OPEN"
               data-testid="tos-decline-toggle"
             >
               {t("decline.toggle")}

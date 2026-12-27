@@ -272,6 +272,7 @@
     "openMenu": "Open admin menu",
     "closeMenu": "Close admin menu",
     "dashboard": "Dashboard",
+    "monitoring": "Monitoring",
     "flags": "Flags",
     "disputes": "Disputes",
     "transactions": "Transactions",
@@ -961,7 +962,8 @@
       "EMERGENCY_HOLD": "Apply/lift emergency hold on transactions",
       "VIEW_DISPUTES": "View disputes",
       "MANAGE_DISPUTES": "Resolve disputes",
-      "MANAGE_SANCTIONS": "Manage sanctions list"
+      "MANAGE_SANCTIONS": "Manage sanctions list",
+      "VIEW_MONITORING": "View monitoring screens"
     },
     "assignment": {
       "heading": "User-Role Assignment",
@@ -1008,7 +1010,7 @@
     },
     "privacy": {
       "title": "Privacy Policy and KVKK Information Notice",
-      "intro": "This text is the information notice under Article 10 of Turkish Law No. 6698 on the Protection of Personal Data (KVKK) and Skinora's privacy policy. It explains which personal data we process when you use Skinora, for what purpose and on what legal basis, to whom we transfer it, and what your rights are. We collect only what the service needs; we do not sell personal data and do not use it for advertising.",
+      "intro": "This text is the information notice under Article 10 of Turkish Law No. 6698 on the Protection of Personal Data (KVKK) and Skinora's privacy policy. It explains which personal data we process when you use Skinora, for what purpose and on what legal basis, to whom we transfer it, and what your rights are. We collect only what we need to provide the service, keep it secure and improve it; we do not sell personal data and do not use it for advertising.",
       "sections": {
         "controller": {
           "heading": "Data controller",
@@ -1016,15 +1018,15 @@
         },
         "dataWeCollect": {
           "heading": "Personal data we process",
-          "body": "- Steam account data: Steam ID, display name, profile picture, the Steam account's creation date and trade eligibility (Mobile Authenticator status, trade hold duration, trade restriction).\n- Steam inventory data: the traded item, and item records read from the seller's and the buyer's public inventories during the transaction to verify delivery; if you are the buyer, also the item records in your trade offer inventory (including items under trade protection).\n- Your Steam trade link (trade URL).\n- Wallet data: the payout and refund addresses you save for each network, your address change history, the address a payment came from, and transaction hashes.\n- Transaction data: listings, prices, payments, refunds, cancellations and their reasons, disputes and admin decisions, and the transaction outcomes that make up your reputation score.\n- Contact data (optional): your e-mail address, the IDs of the Telegram and Discord accounts you connect, your notification and language preferences.\n- Consent records: the date and version of your acceptance of the User Agreement, and the date of your 18+ declaration.\n- Technical and security data: your IP address and the country derived from it, the device and browser you sign in with, session records, fraud and security signals (for example the same wallet address being used by more than one account).\n- Support correspondence: the e-mails you send us.\n\nWe never receive your Steam password, Mobile Authenticator codes, or your wallet's private key or recovery phrase. We do not ask for identity documents; no identity verification (KYC) is performed."
+          "body": "- Steam account data: Steam ID, display name, profile picture, the Steam account's creation date and trade eligibility (Mobile Authenticator status, trade hold duration, trade restriction).\n- Steam inventory data: the traded item, and item records read from the seller's and the buyer's public inventories during the transaction to verify delivery; if you are the buyer, also the item records in your trade offer inventory (including items under trade protection).\n- Your Steam trade link (trade URL).\n- Wallet data: the payout and refund addresses you save for each network, your address change history, the address a payment came from, and transaction hashes.\n- Transaction data: listings, prices, payments, refunds, cancellations and their reasons, disputes and admin decisions, and the transaction outcomes that make up your reputation score.\n- Contact data (optional): your e-mail address, the IDs of the Telegram and Discord accounts you connect, your notification and language preferences.\n- Consent records: the date and version of your acceptance of the User Agreement, and the date of your 18+ declaration.\n- Technical and security data: your IP address and the country derived from it, the device and browser you sign in with, session records, fraud and security signals (for example the same wallet address being used by more than one account).\n- Rejected sign-in attempts: the time, IP address, browser information and country of a sign-in that was not completed, the reason it was rejected, and the Steam ID if Steam had confirmed it.\n- Site usage records: for each visit, which pages you opened, which buttons you pressed, the errors you saw and when; how long the visit lasted, your device type, your country, your language choice and the site you came from. If you are signed in, these records are linked to your account. Your IP address is not written to these records, and what you type (for example addresses, messages, e-mail) is not recorded.\n- Support correspondence: the e-mails you send us.\n\nWe never receive your Steam password, Mobile Authenticator codes, or your wallet's private key or recovery phrase. We do not ask for identity documents; no identity verification (KYC) is performed."
         },
         "collectionMethod": {
           "heading": "How we collect data",
-          "body": "- Data received from Steam (Steam OpenID and the Steam Web API) when you sign in with Steam.\n- Public inventory and trade eligibility data read through the Steam Web API.\n- To verify delivery, your Steam trade offer inventory (including items under trade protection), read with the trade link (trade URL) you gave as the buyer, through Skinora's own Steam account. This read is read-only: Skinora does not create or send trade offers.\n- Data you enter: wallet addresses, trade URL, e-mail, connected accounts, dispute and cancellation descriptions.\n- Transfers read from the public blockchains (TRON, Ethereum).\n- Records created automatically while you use the site: IP address, device data, session records.\n\nData is collected electronically, by automated or partly automated means."
+          "body": "- Data received from Steam (Steam OpenID and the Steam Web API) when you sign in with Steam.\n- Public inventory and trade eligibility data read through the Steam Web API.\n- To verify delivery, your Steam trade offer inventory (including items under trade protection), read with the trade link (trade URL) you gave as the buyer, through Skinora's own Steam account. This read is read-only: Skinora does not create or send trade offers.\n- Data you enter: wallet addresses, trade URL, e-mail, connected accounts, dispute and cancellation descriptions.\n- Transfers read from the public blockchains (TRON, Ethereum).\n- Records created automatically while you use the site: IP address, device data, session records, rejected sign-in attempts and site usage records. Only we record how the site is used; we do not use an external analytics service.\n\nData is collected electronically, by automated or partly automated means."
         },
         "purposes": {
           "heading": "Purposes and legal bases",
-          "body": "Purposes:\n- Signing in, managing your account, recording your 18+ declaration and your acceptance of the Agreement.\n- Setting up and running transactions: generating the payment address, verifying the payment, verifying delivery from inventories, seller payouts and refunds.\n- Handling disputes and support requests.\n- Preventing fraud, money laundering and abuse; sanctions screening, geo-blocking and transaction limits.\n- Sending notifications through the channels you turn on (in-app, e-mail, Telegram, Discord).\n- Keeping the service secure, tracking errors and keeping audit records.\n- Meeting legal obligations and answering requests from competent authorities.\n\nLegal bases (processing conditions listed in the KVKK):\n- Necessary to conclude and perform the contract: account, transactions, payment, delivery, refunds, disputes and notifications.\n- Necessary to fulfil our legal obligations: record keeping, requests from authorities.\n- Necessary to establish, exercise or defend a right: disputes, legal claims, audit records.\n- Necessary for our legitimate interests, provided your fundamental rights and freedoms are not harmed: fraud prevention, security.\n- Made public by you: your public Steam profile and inventory, transfers on the blockchain.\n\nWe do not carry out any processing based on explicit consent and we do not send marketing messages."
+          "body": "Purposes:\n- Signing in, managing your account, recording your 18+ declaration and your acceptance of the Agreement.\n- Setting up and running transactions: generating the payment address, verifying the payment, verifying delivery from inventories, seller payouts and refunds.\n- Handling disputes and support requests.\n- Preventing fraud, money laundering and abuse; sanctions screening, geo-blocking and transaction limits.\n- Sending notifications through the channels you turn on (in-app, e-mail, Telegram, Discord).\n- Keeping the service secure, tracking errors and keeping audit records.\n- Understanding how the site is used, finding where users get stuck, and fixing the errors they see.\n- Meeting legal obligations and answering requests from competent authorities.\n\nLegal bases (processing conditions listed in the KVKK):\n- Necessary to conclude and perform the contract: account, transactions, payment, delivery, refunds, disputes and notifications.\n- Necessary to fulfil our legal obligations: record keeping, requests from authorities.\n- Necessary to establish, exercise or defend a right: disputes, legal claims, audit records.\n- Necessary for our legitimate interests, provided your fundamental rights and freedoms are not harmed: fraud prevention, security, measuring and improving the use of the site.\n- Made public by you: your public Steam profile and inventory, transfers on the blockchain.\n\nWe do not carry out any processing based on explicit consent and we do not send marketing messages."
         },
         "dataSharing": {
           "heading": "To whom we transfer data and why",
@@ -1036,11 +1038,11 @@
         },
         "dataRetention": {
           "heading": "Retention and deletion",
-          "body": "- We keep your data for the service while your account is open. Closing (deactivating) the account does not delete data; the account reopens when you sign in again.\n- When you delete your account, your Steam ID is replaced with an anonymous identifier; your display name, profile picture, e-mail address, trade URL, saved wallet addresses, notification channels and the device and IP data in your session records are deleted or anonymized.\n- Sign-in records (the time, IP address and browser information of each sign-in, and a security signal derived from the IP address) are kept for 1 year from the date they are recorded, for account security and the detection of multiple accounts and fraud, and are then permanently deleted. Deleting your account does not delete them immediately; they remain, linked to the anonymized account, until that period ends.\n- Transaction history and audit records (money movements, address change history, admin decisions, security events) are kept indefinitely after deletion, linked to the anonymized account; they are needed for disputes, accounting, fraud prevention and legal obligations. The wallet addresses and transaction hashes in these records are not deleted, because they are already public on-chain.\n- Records subject to a legal retention obligation are kept for as long as that obligation requires."
+          "body": "- We keep your data for the service while your account is open. Closing (deactivating) the account does not delete data; the account reopens when you sign in again.\n- When you delete your account, your Steam ID is replaced with an anonymous identifier; your display name, profile picture, e-mail address, trade URL, saved wallet addresses, notification channels and the device and IP data in your session records are deleted or anonymized.\n- Sign-in records (the time, IP address and browser information of each sign-in, and a security signal derived from the IP address) are kept for 1 year from the date they are recorded, for account security and the detection of multiple accounts and fraud, and are then permanently deleted. Deleting your account does not delete them immediately; they remain, linked to the anonymized account, until that period ends.\n- Rejected sign-in attempts are also kept for 1 year from the date they are recorded and are then permanently deleted. When you delete your account, your Steam ID is removed from these records immediately; the rest of the record remains until its period ends.\n- Site usage records are kept for 180 days and are then permanently deleted. When you delete your account, the link between these records and your account is removed immediately.\n- Transaction history and audit records (money movements, address change history, admin decisions, security events) are kept indefinitely after deletion, linked to the anonymized account; they are needed for disputes, accounting, fraud prevention and legal obligations. The wallet addresses and transaction hashes in these records are not deleted, because they are already public on-chain.\n- Records subject to a legal retention obligation are kept for as long as that obligation requires."
         },
         "yourRights": {
           "heading": "Your rights",
-          "body": "Under Article 11 of the KVKK you have the right, by applying to the data controller, to:\n- learn whether your personal data is processed,\n- request information if it has been processed,\n- learn the purpose of the processing and whether the data is used in line with that purpose,\n- know the third parties in Türkiye or abroad to whom it has been transferred,\n- ask for it to be corrected if it is incomplete or inaccurate,\n- ask for it to be deleted or destroyed,\n- ask for corrections, deletions or destructions to be notified to the third parties it was transferred to,\n- object to a result against you that arises from analysis exclusively by automated systems,\n- claim compensation if you suffer damage because of unlawful processing.\n\nHow to exercise your rights:\n- To close or delete your account, use the \"Account Management\" section of your account settings. Even if you have not accepted the User Agreement, you can close or delete your account from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction.\n- For any other request, write to {supportEmail} and include your account's Steam ID. Before acting on a request we verify that the account is yours (for example by asking you to sign in with Steam).\n- We answer requests within 30 days at the latest, free of charge.\n- If you find our answer insufficient, you can lodge a complaint with the Turkish Personal Data Protection Board (Kişisel Verileri Koruma Kurulu).\n- Limit of the deletion right: transaction history and audit records are kept in anonymized form, and sign-in records remain until their 1-year period ends (\"Retention and deletion\")."
+          "body": "Under Article 11 of the KVKK you have the right, by applying to the data controller, to:\n- learn whether your personal data is processed,\n- request information if it has been processed,\n- learn the purpose of the processing and whether the data is used in line with that purpose,\n- know the third parties in Türkiye or abroad to whom it has been transferred,\n- ask for it to be corrected if it is incomplete or inaccurate,\n- ask for it to be deleted or destroyed,\n- ask for corrections, deletions or destructions to be notified to the third parties it was transferred to,\n- object to a result against you that arises from analysis exclusively by automated systems,\n- claim compensation if you suffer damage because of unlawful processing.\n\nHow to exercise your rights:\n- To close or delete your account, use the \"Account Management\" section of your account settings. Even if you have not accepted the User Agreement, you can close or delete your account from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction.\n- For any other request, write to {supportEmail} and include your account's Steam ID. Before acting on a request we verify that the account is yours (for example by asking you to sign in with Steam).\n- We answer requests within 30 days at the latest, free of charge.\n- If you find our answer insufficient, you can lodge a complaint with the Turkish Personal Data Protection Board (Kişisel Verileri Koruma Kurulu).\n- Limit of the deletion right: transaction history and audit records are kept in anonymized form, sign-in records and rejected sign-in attempts (with the Steam ID removed) remain until their 1-year period ends, and site usage records (no longer linked to your account) until their 180-day period ends (\"Retention and deletion\")."
         },
         "security": {
           "heading": "Security",
@@ -1048,7 +1050,7 @@
         },
         "cookies": {
           "heading": "Cookies and browser storage",
-          "body": "We only use what the service needs to work:\n- Session renewal cookie: keeps you signed in; browser scripts cannot read it.\n- Short-lived security cookies during sign-in: protect the return from Steam sign-in.\n- Language cookie: remembers the language you chose.\n- Browser storage: the session access token and the draft of an unfinished listing form are kept in your browser.\n\nWe do not use advertising, analytics or third-party tracking cookies."
+          "body": "We use cookies only to make the service work. Browser storage holds, besides what the service needs, a visit ID that lets us measure how the site is used:\n- Session renewal cookie: keeps you signed in; browser scripts cannot read it.\n- Short-lived security cookies during sign-in: protect the return from Steam sign-in.\n- Language cookie: remembers the language you chose.\n- Browser storage: the session access token and the draft of an unfinished listing form are kept in your browser.\n- Visit ID (browser storage): a randomly generated ID that is valid while you are using the site; it ties together the pages and steps of the same visit. When you leave the site, sign out or stay away for a long time, your next use gets a new ID.\n\nWe do not use advertising, analytics or third-party tracking cookies, or an external analytics service."
         },
         "minors": {
           "heading": "Under 18",
@@ -2938,5 +2940,1052 @@
     "disputeBody": "Disputes and cancellations on an open trade are done from the trade page, where the deadlines run.",
     "toDashboard": "Go to My Trades",
     "signIn": "Sign In"
+  },
+  "adminMonitoring": {
+    "title": "Monitoring",
+    "subtitle": "Is anything wrong right now, how is business going, and what exactly happened. This page only shows things; it changes nothing.",
+    "tabsLabel": "Monitoring sections",
+    "tabs": {
+      "overview": "Overview",
+      "activity": "Live feed",
+      "logins": "Sign-ins",
+      "visits": "Visits",
+      "system": "System"
+    },
+    "empty": "No data in this period.",
+    "noData": "no data",
+    "unknown": "unknown",
+    "unknownCountry": "country unknown",
+    "unknownDevice": "device unknown",
+    "torNetwork": "Tor network",
+    "justNow": "just now",
+    "loadError": "This section could not be loaded. Try again in a few seconds.",
+    "forbidden": "You do not have permission to see this section. An administrator can grant it on the Roles page.",
+    "units": {
+      "count": "count",
+      "usdt": "USDT"
+    },
+    "duration": {
+      "seconds": "{seconds} s",
+      "lessThanMinute": "under 1 minute",
+      "minutes": "{minutes} min",
+      "hours": "{hours} h",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "days": "{days} d",
+      "daysHours": "{days} d {hours} h"
+    },
+    "refresh": {
+      "auto": "Refresh automatically (30 s)",
+      "updated": "Last update: {time}",
+      "now": "Refresh now",
+      "failed": "Refresh failed. You are looking at the data from {time}; another attempt will follow."
+    },
+    "period": {
+      "label": "Period",
+      "presets": {
+        "24h": "Last 24 hours",
+        "7d": "7 days",
+        "30d": "30 days",
+        "90d": "90 days",
+        "custom": "Custom"
+      },
+      "from": "Start",
+      "to": "End",
+      "apply": "Apply",
+      "errors": {
+        "missing": "Choose a start and an end date.",
+        "order": "The end date cannot be before the start date.",
+        "tooLong": "A period can be at most 365 days long."
+      }
+    },
+    "export": {
+      "busy": "Preparing…",
+      "truncated": "The file was downloaded but is not complete: it holds the newest 10,000 rows. Choose a shorter period.",
+      "done": "The file was downloaded.",
+      "failed": "The file could not be prepared. Try again in a moment.",
+      "scope": "The file covers the whole selected period; the filters on the screen are not applied.",
+      "datasets": {
+        "ACTIVITY": "Download events (CSV)",
+        "LOGINS": "Download sign-ins (CSV)",
+        "TRANSACTIONS": "Download transactions (CSV)",
+        "VISITS": "Download visit steps (CSV)"
+      }
+    },
+    "chart": {
+      "time": "Time",
+      "asChart": "Show as chart",
+      "asTable": "Show as table",
+      "slider": "{title}: use the left and right arrow keys to read the values",
+      "hint": "Unit: {unit}. Point at or touch the chart to see a value."
+    },
+    "help": {
+      "button": "Explanation: {topic}",
+      "what": "What does it mean?",
+      "how": "How is it calculated?",
+      "action": "What should I do?"
+    },
+    "kpiGroups": {
+      "visits": "Visits and membership",
+      "transactions": "Transactions",
+      "money": "Money",
+      "problems": "Problems"
+    },
+    "kpis": {
+      "VISITS": "Visits",
+      "VISITORS": "Visitors",
+      "LOGINS": "Sign-ins",
+      "USERS_LOGGED_IN": "Users who signed in",
+      "REJECTED_LOGINS": "Refused sign-ins",
+      "NEW_USERS": "New members",
+      "TRANSACTIONS_CREATED": "Transactions opened",
+      "TRANSACTIONS_COMPLETED": "Transactions completed",
+      "TRANSACTIONS_CANCELLED": "Transactions not finished",
+      "COMPLETION_RATE": "Completion rate",
+      "COMPLETED_VOLUME": "Value of completed transactions",
+      "AVERAGE_TRANSACTION_VALUE": "Average transaction value",
+      "COMMISSION_REVENUE": "Commission income",
+      "NETWORK_COST": "Network fees paid",
+      "REFUNDED_AMOUNT": "Amount refunded",
+      "DISPUTES_OPENED": "Disputes opened",
+      "FLAGS_CREATED": "Sent to review",
+      "MEDIAN_COMPLETION_MINUTES": "Typical time to complete"
+    },
+    "change": {
+      "none": "none in the previous period",
+      "notRecorded": "no comparison: recording began on {date}",
+      "same": "same as the previous period",
+      "up": "up {amount}",
+      "down": "down {amount}",
+      "points": "{value} points",
+      "good": "good",
+      "bad": "not good"
+    },
+    "series": {
+      "visits": "Visits",
+      "visitors": "Visitors",
+      "logins": "Sign-ins",
+      "rejectedLogins": "Refused sign-ins",
+      "newUsers": "New members",
+      "transactionsCreated": "Opened",
+      "transactionsCompleted": "Completed",
+      "transactionsCancelled": "Not finished",
+      "completedVolume": "Completed value"
+    },
+    "panels": {
+      "visitsTrend": "Visits over time",
+      "loginsTrend": "Sign-ins over time",
+      "newUsersTrend": "New members over time",
+      "transactionsTrend": "Transactions over time",
+      "volumeTrend": "Completed value over time",
+      "acquisition": "From visit to transaction",
+      "funnel": "Where do transactions stop?",
+      "stageDurations": "How long does each step take?",
+      "statusDistribution": "Current state of all transactions",
+      "cancellations": "Why transactions were not finished",
+      "networks": "Payment networks",
+      "activity": "Events",
+      "loginReasons": "Reasons for refusal",
+      "loginCountries": "Countries of the sign-ins",
+      "loginTopIps": "Most refused addresses",
+      "loginTable": "Sign-in attempts",
+      "sessionList": "List of visits",
+      "timeline": "What happened in this visit?",
+      "viewsTrend": "Page views over time",
+      "topPages": "Most viewed pages",
+      "exitPages": "Pages where visits end",
+      "topActions": "Most used buttons",
+      "topErrors": "Most frequent errors",
+      "referrers": "Where do they come from?",
+      "devices": "Device types",
+      "countries": "Countries",
+      "locales": "Site language",
+      "components": "Services we depend on",
+      "outbound": "Payments to be sent",
+      "notifications": "Notifications (last 24 hours)",
+      "reconciliation": "Money check",
+      "database": "Database",
+      "heartbeat": "Background jobs"
+    },
+    "acquisition": {
+      "visitors": "Came to the site",
+      "logins": "Sign-ins made",
+      "usersLoggedIn": "Users who signed in",
+      "newUsers": "Became members",
+      "usersCreatedTransaction": "Users who opened a transaction"
+    },
+    "funnel": {
+      "description": "How far the transactions opened in this period got.",
+      "empty": "No transactions were opened in this period.",
+      "lost": "{count} stopped here",
+      "inProgress": "{count} waiting here",
+      "stages": {
+        "CREATED": "Transaction opened",
+        "ACCEPTED": "Buyer accepted",
+        "SELLER_CONFIRMED": "Seller said ready",
+        "PAYMENT_RECEIVED": "Payment arrived",
+        "ITEM_DELIVERED": "Item delivered",
+        "COMPLETED": "Completed"
+      }
+    },
+    "durations": {
+      "stage": "Step",
+      "median": "Typical time",
+      "p90": "9 out of 10 are faster than",
+      "sample": "Transactions measured",
+      "smallSample": "only {count} — not reliable"
+    },
+    "cancellations": {
+      "stage": "Stopped at: {stage}",
+      "unknownStage": "It is not known at which step it stopped"
+    },
+    "networks": {
+      "count": "Completed transactions: {count}"
+    },
+    "attention": {
+      "title": "What needs you right now",
+      "description": "Always the present state, whatever period is selected.",
+      "allGood": "All is well. Nothing is waiting for you and nothing is broken.",
+      "critical": "Urgent:",
+      "warning": "Attention:",
+      "other": "Records that need a look: {count}",
+      "otherAction": "See the Live feed tab for details.",
+      "oldest": "Oldest: {time}",
+      "open": "Open the related page",
+      "items": {
+        "COMPONENT_OUTAGE": {
+          "title": "Services not working: {count}",
+          "action": "See which one on the System tab. During a Steam or payment network outage the transaction clocks stop by themselves; if it lasts, tell the users."
+        },
+        "RECONCILIATION_MISMATCH": {
+          "title": "The money in the wallets does not match the records ({count})",
+          "action": "Find the reason on the Wallets page before you approve any payment."
+        },
+        "PAYOUT_AWAITING_APPROVAL": {
+          "title": "Payments waiting for your approval: {count}",
+          "action": "Check the address and the amount on the Wallets page and approve. The user does not get the money until you do."
+        },
+        "OUTBOUND_FAILED": {
+          "title": "Payments that could not be sent: {count}",
+          "action": "See the reason on the Wallets page; most often the balance or the network fee was too low."
+        },
+        "SETTLEMENT_AWAITING_ADMIN": {
+          "title": "Deliveries you have to confirm: {count}",
+          "action": "The system could not be sure by itself. Open the transaction and check that the buyer has the item."
+        },
+        "DISPUTE_ESCALATED": {
+          "title": "Disputes waiting for your decision: {count}",
+          "action": "Read what both sides say on the Disputes page and decide."
+        },
+        "FLAG_PENDING": {
+          "title": "Records waiting for review: {count}",
+          "action": "Look at the suspicious transactions or accounts and approve or reject them."
+        },
+        "TRANSACTION_OVERDUE": {
+          "title": "Transactions past their deadline but still open: {count}",
+          "action": "They should have closed by themselves. Check on the System tab that the background jobs are running."
+        },
+        "TRANSACTION_ON_HOLD": {
+          "title": "Frozen transactions: {count}",
+          "action": "If the reason for the freeze is gone, open the transaction and continue or cancel it."
+        },
+        "NOTIFICATION_FAILED": {
+          "title": "Notifications not delivered in the last 24 hours: {count}",
+          "action": "Many on one channel means its setup may be broken. A few usually means the user blocked the bot or gave a wrong address."
+        },
+        "LOGIN_REJECTION_SPIKE": {
+          "title": "Addresses with repeated refused sign-ins: {count}",
+          "action": "10 or more attempts came from the same address within an hour. See the reason on the Sign-ins tab."
+        }
+      }
+    },
+    "severity": {
+      "INFO": "Information",
+      "SUCCESS": "Success",
+      "WARNING": "Attention",
+      "CRITICAL": "Urgent"
+    },
+    "activityTypes": {
+      "VISIT_STARTED": "Visits",
+      "LOGIN": "Sign-ins",
+      "LOGIN_REJECTED": "Refused sign-ins",
+      "USER_REGISTERED": "New members",
+      "TRANSACTION_STATUS": "Transaction steps",
+      "PAYMENT_MOVEMENT": "Money movements",
+      "DISPUTE_OPENED": "Disputes opened",
+      "DISPUTE_RESOLVED": "Disputes settled",
+      "FLAG_CREATED": "Sent to review",
+      "FLAG_REVIEWED": "Reviews finished",
+      "ADMIN_ACTION": "Administrator actions",
+      "NOTIFICATION_FAILED": "Undelivered notifications"
+    },
+    "activity": {
+      "typeFilter": "Event type",
+      "allTypes": "All",
+      "empty": "No events in this period with these filters.",
+      "paused": "Automatic refresh is paused while you look at older events, so that the list does not move. Change a filter or the tab to start it again.",
+      "more": "Load more",
+      "loadingMore": "Loading…",
+      "moreFailed": "Older events could not be loaded. Try again.",
+      "otherAdminAction": "Administration action",
+      "aUser": "A user",
+      "anonymousVisitor": "Anonymous visitor",
+      "someone": "Someone",
+      "aTransaction": "a transaction",
+      "byAdmin": "done by an administrator",
+      "bySystem": "done by the system itself",
+      "vpn": "signs of a VPN or Tor",
+      "ip": "IP: {ip}",
+      "cameFrom": "came from {host}",
+      "cameDirectly": "came directly",
+      "firstPage": "first page: {page}",
+      "openVisit": "Open the visit",
+      "unknownPrice": "amount unknown",
+      "VISIT_STARTED": "<user></user> came to the site — {country}, {device}",
+      "LOGIN": "<user></user> signed in — {country}, {device}",
+      "LOGIN_REJECTED": "<user></user> could not sign in: {reason} — {country}",
+      "USER_REGISTERED": "<user></user> became a member",
+      "TRANSACTION_CREATED": "New transaction opened: <tx></tx>, {price}",
+      "TRANSACTION_STATUS": "<tx></tx> has a new state: {status}",
+      "TRANSACTION_UPDATED": "A detail of <tx></tx> was updated",
+      "PAYMENT_MOVEMENT": "{movement}: {amount} on {network} — {status}",
+      "DISPUTE_OPENED": "A dispute was opened on <tx></tx>: {kind}",
+      "DISPUTE_RESOLVED": "The dispute on <tx></tx> was settled: {result}",
+      "FLAG_CREATED": "Sent to review: {kind}",
+      "FLAG_REVIEWED": "Review finished: {kind} — {result}",
+      "ADMIN_ACTION": "Administrator action: {action}",
+      "NOTIFICATION_FAILED": "{channel} notification not delivered: {reason}",
+      "other": "An event was recorded",
+      "notificationErrors": {
+        "refused": "the recipient or the service refused it",
+        "notFound": "the address was not found",
+        "rateLimited": "too many were sent and the service held them back",
+        "timeout": "the service did not answer in time",
+        "unavailable": "the service could not be reached",
+        "other": "the service reported an error"
+      }
+    },
+    "filters": {
+      "steamId": "User (Steam ID)",
+      "steamIdPlaceholder": "17-digit Steam ID",
+      "transactionId": "Transaction number",
+      "transactionIdPlaceholder": "The long number on the transaction page",
+      "search": "Search",
+      "searchPlaceholder": "Steam ID, name or IP",
+      "outcome": "Result",
+      "reason": "Reason for refusal",
+      "countryCode": "Country code",
+      "countryCodePlaceholder": "TR, DE, US…",
+      "identity": "Visitor",
+      "hasErrors": "Errors",
+      "errors": {
+        "steamId": "A Steam ID has 17 digits.",
+        "transactionId": "Paste the whole transaction number (it is in the address of the transaction page)."
+      }
+    },
+    "reasons": {
+      "AUTH_FAILED": "Steam sign-in could not be verified",
+      "GEO_BLOCKED": "access from the country is closed",
+      "SANCTIONS_MATCH": "matched a sanctions list",
+      "AGE_BLOCKED": "the Steam account is too new",
+      "ACCOUNT_BANNED": "the account is banned",
+      "other": "another reason"
+    },
+    "logins": {
+      "empty": "No sign-in attempts in this period.",
+      "unknownPerson": "not known who",
+      "columns": {
+        "time": "Time",
+        "user": "User",
+        "outcome": "Result",
+        "place": "Country",
+        "device": "Device",
+        "ip": "IP address"
+      },
+      "outcome": {
+        "SUCCESS": "Signed in",
+        "REJECTED": "Refused"
+      },
+      "success": "Successful sign-ins",
+      "rejected": "Refused sign-ins",
+      "distinctUsers": "Different users",
+      "distinctIps": "Different IP addresses",
+      "vpn": "Sign-ins through a VPN or Tor",
+      "noRejectedIps": "No refused attempts.",
+      "attempts": "attempts: {count}",
+      "lastAttempt": "last attempt {time}",
+      "sanctionsList": "list: {list}",
+      "accountAge": "the account is {days} days old, {required} needed"
+    },
+    "visits": {
+      "empty": "No visits in this period with these filters.",
+      "anonymous": "Anonymous visitor",
+      "visitNumber": "visit no. {number}",
+      "duration": "{total} ({active} on screen)",
+      "pages": "pages: {count}",
+      "actions": "buttons: {count}",
+      "errors": "errors: {count}",
+      "from": "came from {host}",
+      "fromDirect": "came directly",
+      "path": "first page: {entry}, last page: {exit}",
+      "presence": {
+        "ACTIVE": "on the site now",
+        "BACKGROUND": "tab in the background"
+      },
+      "back": "Back to the list of visits",
+      "notFound": "This visit was not found",
+      "notFoundHint": "Visits are kept for 180 days; this record may have been deleted.",
+      "direct": "Direct or unknown",
+      "allOfUser": "All visits of this user",
+      "facts": {
+        "started": "Started",
+        "state": "State",
+        "duration": "Duration",
+        "counts": "How much they did",
+        "source": "Came from",
+        "country": "Country",
+        "device": "Device",
+        "language": "Site language"
+      },
+      "totalVisits": "Visits",
+      "visitors": "Visitors",
+      "knownVisits": "Visits by known users",
+      "averageDuration": "Average visit length",
+      "averageActive": "{time} on screen",
+      "totalViews": "Page views",
+      "authenticatedViews": "Page views by members",
+      "pageVisitors": "visitors: {count}",
+      "identity": {
+        "KNOWN": "Signed-in users",
+        "ANONYMOUS": "Anonymous visitors"
+      },
+      "withErrors": "Saw an error",
+      "count": "Visits: {count}",
+      "beforeRecording": "No data for this period: visits were not recorded yet."
+    },
+    "endReasons": {
+      "CLOSED": "closed the site",
+      "LOGGED_OUT": "signed out",
+      "IDLE": "left the tab open and went away",
+      "LOST": "lost the connection or the browser was closed",
+      "other": "the visit ended"
+    },
+    "timeline": {
+      "PAGE_VIEW": "Opened a page: {page}",
+      "arrivedFrom": "Came to the site from {host}, opening: {page}",
+      "arrived": "Came directly to the site, opening: {page}",
+      "actionWithDetail": "{action} ({detail})",
+      "ERROR": "Saw an error: {error}",
+      "leftAndCameBack": "reloaded the page, or closed it and came right back",
+      "leftToSteam": "went to Steam to sign in",
+      "HIDDEN": "switched to another tab or app",
+      "VISIBLE": "came back to the site",
+      "RETURNED": "came back to a tab that was left open",
+      "other": "a step was recorded",
+      "unknownTransaction": "transaction #{id} (not found)",
+      "onPage": "page: {page}",
+      "errorCode": "support code: {code}",
+      "stayed": "stayed {time} on this page"
+    },
+    "routes": {
+      "landing": "Home page",
+      "notFound": "Page not found",
+      "ageGate": "Account too new notice",
+      "authCallback": "Return from Steam",
+      "geoBlock": "Country closed notice",
+      "login": "Sign-in",
+      "mobileAuthenticator": "Mobile Authenticator notice",
+      "sanctions": "Sanctions notice",
+      "suspended": "Suspended account",
+      "dashboard": "Dashboard",
+      "invite": "Invitation",
+      "notifications": "Notifications",
+      "privacy": "Privacy policy",
+      "profile": "Profile",
+      "settings": "Settings",
+      "support": "Support",
+      "terms": "Terms of use",
+      "transactions": "My transactions",
+      "transactionDetail": "Transaction details",
+      "newTransaction": "New transaction",
+      "publicProfile": "Another user's profile",
+      "other": "Another page"
+    },
+    "actions": {
+      "SIGN_IN_STEAM": "pressed the Steam sign-in button",
+      "SIGN_OUT": "pressed sign out",
+      "TOS_ACCEPT": "accepted the terms of use",
+      "TOS_DECLINE_OPEN": "started to decline the terms of use",
+      "AUTHENTICATOR_RECHECK": "had the Mobile Authenticator checked again",
+      "TX_CREATE_ITEM_SELECT": "picked an item to sell",
+      "TX_CREATE_ITEM_NEXT": "new transaction: finished the item step",
+      "TX_CREATE_NETWORK_TOGGLE": "new transaction: changed a payment network",
+      "TX_CREATE_PRICE_NEXT": "new transaction: finished the price step",
+      "TX_CREATE_BUYER_NEXT": "new transaction: finished the buyer step",
+      "TX_CREATE_BACK": "new transaction: went back a step",
+      "TX_CREATE_SUBMIT": "pressed create transaction",
+      "INVITE_LINK_COPY": "copied the invitation link",
+      "TX_ACCEPT_NETWORK": "chose the payment network while accepting",
+      "TX_ACCEPT_SUBMIT": "pressed accept transaction",
+      "SELLER_READY_CONFIRM": "confirmed being ready as the seller",
+      "PAYMENT_ADDRESS_COPY": "copied the payment address",
+      "PAYMENT_AMOUNT_COPY": "copied the payment amount",
+      "TRADE_OFFER_OPEN": "opened the Steam trade page",
+      "RECEIPT_OPEN": "opened the item received window",
+      "RECEIPT_CONFIRM": "confirmed receiving the item",
+      "TX_CANCEL_OPEN": "opened the cancel window",
+      "TX_CANCEL_CONFIRM": "confirmed the cancellation",
+      "DISPUTE_OPEN": "opened the dispute form",
+      "DISPUTE_SUBMIT": "sent a dispute",
+      "DISPUTE_TX_HASH_SUBMIT": "sent the payment proof for a dispute",
+      "DISPUTE_ESCALATE": "took the dispute to an administrator",
+      "TRADE_URL_SAVE": "saved the trade link",
+      "WALLET_CHANGE_START": "started to change the wallet address",
+      "WALLET_ADDRESS_CONFIRM": "confirmed the wallet address",
+      "EMAIL_SAVE": "saved the e-mail address",
+      "EMAIL_VERIFY_SEND": "asked for an e-mail verification code",
+      "EMAIL_VERIFY_CONFIRM": "sent the e-mail verification code",
+      "NOTIFICATION_CHANNEL_TOGGLE": "switched a notification channel on or off",
+      "ACCOUNT_LINK": "linked a notification account",
+      "ACCOUNT_UNLINK": "removed a notification account",
+      "NOTIFICATIONS_READ_ALL": "marked all notifications as read",
+      "LANGUAGE_CHANGE": "changed the site language",
+      "THEME_CHANGE": "changed the theme",
+      "SUPPORT_CONTACT": "contacted support",
+      "ACCOUNT_DEACTIVATE": "started to deactivate the account",
+      "ACCOUNT_DELETE": "started to delete the account",
+      "other": "pressed a button"
+    },
+    "actionDetails": {
+      "TR": "Turkish",
+      "EN": "English",
+      "ES": "Spanish",
+      "ZH": "Chinese",
+      "DARK": "dark",
+      "LIGHT": "light",
+      "SYSTEM": "device setting"
+    },
+    "errors": {
+      "UI_CRASH": "the page crashed unexpectedly",
+      "NETWORK_ERROR": "the server could not be reached (possibly no internet)",
+      "UNKNOWN": "unknown error",
+      "INTERNAL_ERROR": "unexpected error on the server",
+      "UNAUTHORIZED": "the session is not valid",
+      "FORBIDDEN": "no permission for this",
+      "NOT_FOUND": "the record was not found",
+      "RATE_LIMIT_EXCEEDED": "tried too often and has to wait",
+      "VALIDATION_ERROR": "the information entered was not accepted",
+      "AUTH_FAILED": "Steam sign-in could not be verified",
+      "STEAM_UNAVAILABLE": "Steam did not answer",
+      "STEAM_API_UNAVAILABLE": "Steam did not answer",
+      "TEMPORARILY_LOCKED": "locked for a while",
+      "ACCOUNT_BANNED": "the account is banned",
+      "AGE_BLOCKED": "the Steam account is too new",
+      "GEO_BLOCKED": "access from the country is closed",
+      "SANCTIONS_MATCH": "matched a sanctions list",
+      "TOS_NOT_ACCEPTED": "the terms of use were not accepted",
+      "ACCOUNT_FLAGGED": "the account is under review",
+      "ACCOUNT_SUSPENDED": "the account is suspended",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Mobile Authenticator is not active",
+      "STEAM_ACCOUNT_LIMITED": "the Steam account is limited",
+      "STEAM_ACCOUNT_TOO_NEW": "the Steam account is too new to trade",
+      "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "the buyer's Mobile Authenticator is not active",
+      "BUYER_STEAM_ACCOUNT_LIMITED": "the buyer's Steam account is limited",
+      "BUYER_STEAM_ACCOUNT_TOO_NEW": "the buyer's Steam account is too new",
+      "BUYER_STEAM_ID_NOT_FOUND": "no buyer is registered with that Steam ID",
+      "STEAM_ID_MISMATCH": "the transaction is for another Steam account",
+      "SELF_TRADE_NOT_ALLOWED": "tried to trade with themselves",
+      "INVENTORY_PRIVATE": "the Steam inventory is private",
+      "INVENTORY_NOT_FOUND": "the Steam inventory was not found",
+      "ITEM_ALREADY_LISTED": "the item is already in another transaction",
+      "ITEM_NOT_IN_INVENTORY": "the item is not in the inventory",
+      "ITEM_NOT_TRACEABLE": "the item cannot be tracked",
+      "ITEM_NOT_TRADEABLE": "the item cannot be traded",
+      "ITEM_NO_LONGER_AVAILABLE": "the seller no longer has the item",
+      "PRICE_OUT_OF_RANGE": "the price is outside the allowed range",
+      "TIMEOUT_OUT_OF_RANGE": "the time limit is outside the allowed range",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "the amount is too small for this network",
+      "NETWORK_NOT_ACCEPTED": "the seller does not accept this network",
+      "NETWORK_UNAVAILABLE": "this payment network is closed right now",
+      "CONCURRENT_LIMIT_REACHED": "reached the limit of open transactions",
+      "NEW_ACCOUNT_LIMIT_REACHED": "reached the limit for new accounts",
+      "CANCEL_COOLDOWN_ACTIVE": "has to wait after too many cancellations",
+      "SELLER_WALLET_ADDRESS_MISSING": "the seller has no wallet address",
+      "REFUND_ADDRESS_REQUIRED": "no refund address was given",
+      "INVALID_WALLET_ADDRESS": "the wallet address is not valid",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "has to wait after changing the wallet",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "has to wait because the payout address is new",
+      "INVALID_TRADE_URL": "the trade link is not valid",
+      "BUYER_TRADE_URL_INVALID": "the buyer's trade link is not valid",
+      "TRANSACTION_NOT_FOUND": "the transaction was not found",
+      "TRANSACTION_ON_HOLD": "the transaction is frozen",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "the transaction changed at that moment",
+      "INVALID_STATE_TRANSITION": "the transaction is not at the right step for this",
+      "ALREADY_ACCEPTED": "the transaction was already accepted",
+      "NOT_A_PARTY": "not a party to this transaction",
+      "NOT_BUYER": "only the buyer can do this",
+      "NOT_SELLER": "only the seller can do this",
+      "PAYMENT_ALREADY_SENT": "the payment was already sent",
+      "DUPLICATE_DISPUTE": "the same dispute is already open",
+      "DISPUTE_CLOSED": "the dispute is closed",
+      "INVALID_VERIFICATION_CODE": "the verification code is wrong",
+      "VERIFICATION_CODE_EXPIRED": "the verification code has expired",
+      "VERIFICATION_COOLDOWN": "has to wait for a new code",
+      "CHANNEL_UNAVAILABLE": "this notification channel is closed",
+      "ALREADY_LINKED": "this account is already linked",
+      "HAS_ACTIVE_TRANSACTIONS": "not possible while a transaction is open",
+      "USER_NOT_FOUND": "the user was not found",
+      "other": "an error we have no description for"
+    },
+    "triggers": {
+      "Create": "the seller opened the transaction",
+      "BuyerAccept": "the buyer accepted",
+      "SellerConfirmReady": "the seller confirmed being ready to send",
+      "ConfirmPayment": "the payment was verified",
+      "DeliverItem": "the item was seen to be delivered",
+      "Complete": "the seller was paid",
+      "DeliveryReversed": "the trade was reversed",
+      "Timeout": "time ran out",
+      "SellerCancel": "the seller cancelled",
+      "BuyerCancel": "the buyer cancelled",
+      "AdminCancel": "an administrator cancelled",
+      "SellerDecline": "the seller declined",
+      "AdminApprove": "approved after review",
+      "AdminReject": "rejected after review",
+      "AdminResolveRefund": "an administrator decided on a refund",
+      "AdminClearSettlement": "an administrator confirmed the delivery",
+      "BuyerTradeUrlUpdate": "the buyer changed the trade link"
+    },
+    "movements": {
+      "BUYER_PAYMENT": "Payment from the buyer",
+      "SELLER_PAYOUT": "Payment to the seller",
+      "BUYER_REFUND": "Refund to the buyer",
+      "EXCESS_REFUND": "Refund of an overpayment",
+      "WRONG_TOKEN_INCOMING": "Payment received in the wrong currency",
+      "WRONG_TOKEN_REFUND": "Refund of the wrong currency",
+      "SPAM_TOKEN_INCOMING": "Worthless (spam) token received",
+      "LATE_PAYMENT_REFUND": "Refund of a late payment",
+      "INCORRECT_AMOUNT_REFUND": "Refund of an incomplete payment",
+      "SWEEP": "Payment moved to the main wallet",
+      "REFUND_FEE_SWEEP": "Refund fee moved to the main wallet"
+    },
+    "movementStatus": {
+      "DETECTED": "seen, waiting for confirmation",
+      "PENDING": "waiting to be sent",
+      "CONFIRMED": "done",
+      "FAILED": "failed"
+    },
+    "disputeTypes": {
+      "PAYMENT": "payment problem",
+      "DELIVERY": "delivery problem",
+      "WRONG_ITEM": "wrong item"
+    },
+    "disputeStatus": {
+      "OPEN": "open",
+      "ESCALATED": "waiting for an administrator",
+      "CLOSED": "closed",
+      "RESOLVED_FOR_SELLER": "decided for the seller",
+      "RESOLVED_FOR_BUYER": "decided for the buyer"
+    },
+    "flagTypes": {
+      "PRICE_DEVIATION": "price far from the market",
+      "HIGH_VOLUME": "very high amount in a short time",
+      "ABNORMAL_BEHAVIOR": "unusual behaviour",
+      "MULTI_ACCOUNT": "possibly several accounts of one person",
+      "SANCTIONS_MATCH": "match with a sanctions list",
+      "DELIVERY_REVERSED": "a delivered trade was reversed"
+    },
+    "flagStatus": {
+      "PENDING": "waiting",
+      "APPROVED": "approved",
+      "REJECTED": "rejected"
+    },
+    "channels": {
+      "PLATFORM": "On-site",
+      "EMAIL": "E-mail",
+      "TELEGRAM": "Telegram",
+      "DISCORD": "Discord"
+    },
+    "components": {
+      "DATABASE": "Database",
+      "REDIS": "Fast memory (Redis)",
+      "STEAM": "Steam connection",
+      "BLOCKCHAIN_TRON": "TRON payment network",
+      "BLOCKCHAIN_ETHEREUM": "Ethereum payment network"
+    },
+    "deviceTypes": {
+      "DESKTOP": "Computer",
+      "MOBILE": "Phone",
+      "TABLET": "Tablet"
+    },
+    "system": {
+      "description": "This tab always shows the present, not the selected period.",
+      "status": {
+        "UP": "Working",
+        "DOWN": "Not working",
+        "UNKNOWN": "Unknown"
+      },
+      "notes": {
+        "OUTAGE": "An outage was declared; the clocks of the affected transactions are stopped.",
+        "PROBE_FAILED": "The last check failed. If this goes on, an outage will be declared."
+      },
+      "lastChecked": "Last check:",
+      "neverChecked": "not checked yet",
+      "neverRun": "has not run yet",
+      "nothingWaiting": "nothing waiting",
+      "columns": {
+        "network": "Network",
+        "awaitingApproval": "Need approval",
+        "pending": "In queue",
+        "failed": "Failed",
+        "oldest": "Oldest",
+        "channel": "Channel",
+        "sent": "Delivered"
+      },
+      "reconciliation": {
+        "unknown": "Unknown",
+        "mismatch": "mismatches: {count}",
+        "failed": "The last check did not finish",
+        "ok": "The records match"
+      },
+      "heartbeat": {
+        "late": "May have stopped",
+        "ok": "Working",
+        "last": "Last sign:"
+      },
+      "database": {
+        "unknown": "The database has not been measured yet.",
+        "usage": "{used} of the {limit} limit is used ({share}).",
+        "usageNoLimit": "Size: {used}. This installation has no size limit.",
+        "nearlyFull": "Nearly full. At the limit the site can no longer save anything; get a larger hosting plan.",
+        "backup": "Last full backup:",
+        "noBackup": "no backup on record"
+      }
+    },
+    "userDetail": {
+      "logins": "Sign-in history",
+      "visits": "Visits",
+      "all": "See all",
+      "activity": "See everything this user did"
+    },
+    "transactionDetail": {
+      "visits": "Visits related to this transaction"
+    },
+    "helpTopics": {
+      "VISITS": {
+        "what": "How many times people came to the site. Someone who comes three times in a day counts as three visits.",
+        "how": "A visit starts when the site is opened and ends when it is closed. Reloading, a second tab or going to Steam and back does not start a new one. Robots and the administration pages are left out.",
+        "action": "If it drops, look at your announcements and advertising. If it grows but sign-ins do not, the home page may not be convincing."
+      },
+      "VISITORS": {
+        "what": "The closest measure of how many different people came.",
+        "how": "One browser counts once per day. Over several days the number is the sum of the daily numbers: someone who comes three days in a row counts three times.",
+        "action": "Do not read it as the number of different people over a long period; use it to compare days."
+      },
+      "LOGINS": {
+        "what": "Successful sign-ins through Steam.",
+        "how": "Every successful sign-in counts; one user can sign in several times.",
+        "action": "Visits but no sign-ins? Check for refusals on the Sign-ins tab and for Steam on the System tab."
+      },
+      "USERS_LOGGED_IN": {
+        "what": "Different users who signed in at least once in the period.",
+        "how": "A user counts once, however often they sign in.",
+        "action": "Compare it with new members: the difference is existing users coming back."
+      },
+      "REJECTED_LOGINS": {
+        "what": "Sign-in attempts that were turned away.",
+        "how": "Every attempt refused because Steam did not verify it, the country is closed, the person is on a sanctions list, or the account is too new or banned.",
+        "action": "If it grows, look at the reasons on the Sign-ins tab. Many attempts from one address can be an attack."
+      },
+      "NEW_USERS": {
+        "what": "People who signed in for the first time and became members.",
+        "how": "Accounts opened in the period, including ones deleted later.",
+        "action": "If visits grow but this does not, use the Visits tab to see who leaves at the sign-in page."
+      },
+      "TRANSACTIONS_CREATED": {
+        "what": "New transactions opened by sellers.",
+        "how": "All transactions created in the period, including ones cancelled later.",
+        "action": "If it drops, check on the Visits tab whether sellers see errors at the item or price step."
+      },
+      "TRANSACTIONS_COMPLETED": {
+        "what": "Transactions where the item was delivered and the seller was paid.",
+        "how": "Counted when completed; the transaction may have been opened earlier. Steam's trade protection makes completion take days.",
+        "action": "Many opened but few completed? See 'Where do transactions stop?' below."
+      },
+      "TRANSACTIONS_CANCELLED": {
+        "what": "Transactions closed without a result: timed out, cancelled or refunded.",
+        "how": "Counted when closed in the period.",
+        "action": "If it grows, see which reason stands out under 'Why transactions were not finished'."
+      },
+      "COMPLETION_RATE": {
+        "what": "How many out of 100 closed transactions ended well.",
+        "how": "Completed ÷ (completed + not finished). Transactions still running are not included.",
+        "action": "With few transactions the rate jumps around; do not draw quick conclusions from a handful."
+      },
+      "COMPLETED_VOLUME": {
+        "what": "Total price of the items in completed transactions.",
+        "how": "The prices of the transactions completed in the period are added up. This is not your income; your income is the commission.",
+        "action": "This is the main number for growth; read it together with the number of transactions."
+      },
+      "AVERAGE_TRANSACTION_VALUE": {
+        "what": "The average price of a completed transaction.",
+        "how": "Completed value ÷ number of completed transactions.",
+        "action": "If it shrinks, network fees eat more of the commission; compare with the network fees paid."
+      },
+      "COMMISSION_REVENUE": {
+        "what": "The commission Skinora earned on completed transactions.",
+        "how": "The commissions of the transactions completed in the period are added up. Network fees are not deducted.",
+        "action": "Subtract the network fees paid to see what is left."
+      },
+      "NETWORK_COST": {
+        "what": "What you paid the payment networks (TRON, Ethereum) to send money.",
+        "how": "The cost to the platform of every transfer confirmed in the period, in USDT.",
+        "action": "If it comes close to the commission income, consider a higher minimum amount or closing the expensive network."
+      },
+      "REFUNDED_AMOUNT": {
+        "what": "Money sent back to buyers.",
+        "how": "All refunds confirmed in the period: for cancellations and for incomplete, excess or late payments.",
+        "action": "If it grows, look at the cancellation reasons and the disputes."
+      },
+      "DISPUTES_OPENED": {
+        "what": "Disputes users opened to say that something is wrong.",
+        "how": "Disputes opened in the period are counted.",
+        "action": "Each one is a user waiting. Look at the Disputes page without delay."
+      },
+      "FLAGS_CREATED": {
+        "what": "Transactions and accounts the system found suspicious and set aside for review.",
+        "how": "Records caught by rules such as an unusual price, a high amount or several accounts.",
+        "action": "If most turn out to be right, the rules work well; if you approve most of them, the limits may be too strict."
+      },
+      "MEDIAN_COMPLETION_MINUTES": {
+        "what": "The typical time from opening a transaction to paying the seller.",
+        "how": "Completed transactions are sorted by time and the middle one is taken, so a few very long ones do not distort it. Steam's trade protection is part of this time.",
+        "action": "If it grows, see which step got slower under 'How long does each step take?'."
+      },
+      "attention": {
+        "what": "Things you need to do or know right now.",
+        "how": "Waiting approvals, open disputes, late transactions, outages and money differences are checked again at every refresh.",
+        "action": "Start with the ones marked 'Urgent'. If the list is empty there is nothing for you to do."
+      },
+      "visitsTrend": {
+        "what": "How visits and visitors change by hour or by day.",
+        "how": "Periods up to two days are shown by hour, longer ones by day. Time before the recording began is left empty.",
+        "action": "On a sudden drop check the System tab, on a sudden rise see 'Where do they come from?'."
+      },
+      "loginsTrend": {
+        "what": "Successful and refused sign-ins over time.",
+        "how": "Each attempt is counted in the hour or day it was made.",
+        "action": "If the refused ones rise above the successful ones, find the reason on the Sign-ins tab."
+      },
+      "newUsersTrend": {
+        "what": "How many people became members in each hour or day.",
+        "how": "The moment of the first sign-in counts.",
+        "action": "This shows whether an announcement or an advertisement worked."
+      },
+      "transactionsTrend": {
+        "what": "Transactions opened, completed and not finished over time.",
+        "how": "Each is counted on the day it was opened, completed or closed, so one transaction can appear on two days.",
+        "action": "If the unfinished ones exceed the completed ones, a step has a problem; see the section below."
+      },
+      "volumeTrend": {
+        "what": "The value of the transactions completed in each hour or day.",
+        "how": "The prices of the transactions completed in that time are added up.",
+        "action": "One large transaction can make a tall column; read it together with the number of transactions."
+      },
+      "acquisition": {
+        "what": "How many of those who come go on to sign in and open a transaction.",
+        "how": "Each number is worked out separately for the period; the same people are not followed. A lower line can therefore be larger than the one above it.",
+        "action": "Improve the place with the biggest drop first."
+      },
+      "funnel": {
+        "what": "How far the transactions OPENED in the selected period got, step by step.",
+        "how": "Only transactions opened in that period are followed; ones opened earlier and completed now are not here. That is why this can differ from 'Transactions completed' above.",
+        "action": "The step with the largest red 'stopped here' number is where the problem is. The ones 'waiting' are still running."
+      },
+      "stageDurations": {
+        "what": "How long it takes to get from one step to the next.",
+        "how": "Steps finished in the period are measured. 'Typical time' is the transaction in the middle. With fewer than 5 transactions the result may be chance; the number is then shown beside it.",
+        "action": "If payment takes long, look at the payment screen; if delivery does, check that sellers receive their notifications."
+      },
+      "statusDistribution": {
+        "what": "The present state of every transaction ever opened.",
+        "how": "Not affected by the period; all transactions that were not deleted are counted.",
+        "action": "If many pile up in a state such as waiting for delivery, open those transactions one by one."
+      },
+      "cancellations": {
+        "what": "Why and at which step transactions ended without a result.",
+        "how": "Transactions closed in the period are grouped by the reason and by the state just before closing.",
+        "action": "If timeouts lead, the time limits may be short or notifications may not arrive; if cancellations lead, ask the users why."
+      },
+      "networks": {
+        "what": "How the completed value is split between the payment networks.",
+        "how": "Transactions completed in the period are added up by the network the payment was made on.",
+        "action": "If the cheap network has a small share, guiding sellers to it lowers the network fees."
+      },
+      "activity": {
+        "what": "Everything that happens on the site, newest first, in sentences.",
+        "how": "Visits, sign-ins, transactions, money, disputes, administrator actions and notifications in one list.",
+        "action": "Enter a Steam ID to see what a user went through, or a transaction number to follow a transaction."
+      },
+      "loginSuccess": {
+        "what": "Attempts that got in.",
+        "how": "Follows the search and the country filter; the result and reason filters do not change it.",
+        "action": "If it is zero, check the Steam connection on the System tab."
+      },
+      "loginRejected": {
+        "what": "Attempts that were turned away.",
+        "how": "Follows the search and the country filter. Recording began on 27 December 2026; earlier periods say 'no data'.",
+        "action": "See the reasons right below."
+      },
+      "loginUsers": {
+        "what": "Different users who signed in.",
+        "how": "Each user counts once.",
+        "action": "If there are far more sign-ins than users, people may be losing their session."
+      },
+      "loginIps": {
+        "what": "Different internet addresses the attempts came from.",
+        "how": "The IP addresses of successful and refused attempts, each counted once.",
+        "action": "Far fewer than users means many accounts come from one place; possibly one person with several accounts."
+      },
+      "loginVpn": {
+        "what": "Sign-ins through a network that hides the location (VPN or Tor).",
+        "how": "The address is compared with known hiding networks; only successful sign-ins are checked.",
+        "action": "It is not an offence by itself. Look closer if the same user shows other suspicious signs."
+      },
+      "loginReasons": {
+        "what": "Why sign-ins were refused.",
+        "how": "Each refusal has exactly one reason.",
+        "action": "If 'account too new' leads, you may be losing real users; the limit is on the Settings page."
+      },
+      "loginCountries": {
+        "what": "The countries the sign-in attempts came from.",
+        "how": "The country is found from the internet address and can be wrong for VPN users.",
+        "action": "On a sudden rise from an unexpected country, look at the reasons for refusal."
+      },
+      "loginTopIps": {
+        "what": "The internet addresses refused most often.",
+        "how": "Refused attempts counted by address. Press an address to filter the list by it.",
+        "action": "Dozens of attempts in a short time are probably a program, not a person."
+      },
+      "loginTable": {
+        "what": "Every sign-in attempt: who, when, from where and on which device.",
+        "how": "Newest first. The records are kept for 1 year.",
+        "action": "When a user says they cannot sign in, search for their Steam ID; the row says why they were refused."
+      },
+      "visitTotal": {
+        "what": "The number of pages opened.",
+        "how": "Every opening counts, also when the same page is opened again.",
+        "action": "Divide it by the number of visits to see how many pages people view each time."
+      },
+      "visitVisitors": {
+        "what": "The closest measure of how many different people came.",
+        "how": "A browser counts once per day. Over several days this is the sum of the daily numbers.",
+        "action": "Use it to compare days; over a long period the number of different people is smaller."
+      },
+      "visitAuthenticated": {
+        "what": "Pages opened by signed-in users.",
+        "how": "When someone signs in during a visit, the pages opened before that are included.",
+        "action": "A small share of all page views means visitors leave without becoming members."
+      },
+      "visitSessions": {
+        "what": "How many times people came to the site.",
+        "how": "A visit starts when the site is opened and ends when the last tab is closed. Reloading, a second tab and going to Steam and back belong to the same visit.",
+        "action": "You can open every single visit in the list."
+      },
+      "visitKnown": {
+        "what": "Visits where we know who it was.",
+        "how": "If the user signs in at any moment of the visit, the whole visit is linked to them. The others stay anonymous.",
+        "action": "Far fewer than all visits means most people leave without signing in."
+      },
+      "visitDuration": {
+        "what": "The average length of a visit and how much of it the site was really on the screen.",
+        "how": "Measured from the first to the last movement. Time in another tab does not count as 'on screen'.",
+        "action": "If it is very short, people may not find what they want; see 'Pages where visits end'."
+      },
+      "sessionList": {
+        "what": "One line per visit: who, which visit of theirs, how long and how it ended.",
+        "how": "There are four endings: closed the site · signed out · left the tab open and went away (30 minutes without activity) · lost the connection. The last one is not certain: it is written when the browser has been silent for 2 minutes.",
+        "action": "Press a line to see step by step what was done in that visit."
+      },
+      "timeline": {
+        "what": "Everything done in this visit, with the time.",
+        "how": "Pages opened, buttons pressed and errors seen are listed, with sign-ins and transaction steps in between. Typed text, addresses and passwords are never recorded.",
+        "action": "Red lines are errors the user saw; the lines just before them show where they got stuck."
+      },
+      "viewsTrend": {
+        "what": "How page views and visitors change over time.",
+        "how": "By hour for up to two days, by day for longer periods.",
+        "action": "If page views grow and visitors do not, people look around more."
+      },
+      "topPages": {
+        "what": "The pages opened most.",
+        "how": "Every opening counts; the number of visitors is written below.",
+        "action": "If 'Page not found' is near the top, there is a broken link somewhere."
+      },
+      "exitPages": {
+        "what": "The page on which visits ended.",
+        "how": "The last page of every finished visit; visits still going on are not counted.",
+        "action": "Many exits at the sign-in or payment step mean something on that page is in the way."
+      },
+      "topActions": {
+        "what": "The buttons visitors press most.",
+        "how": "A fixed list of important buttons is counted; what was typed is not recorded.",
+        "action": "If a button is pressed a lot but transactions do not move on, an error may follow it."
+      },
+      "topErrors": {
+        "what": "The errors visitors run into most.",
+        "how": "Every error shown on the site and every page crash is counted.",
+        "action": "'Unexpected error on the server' and 'the page crashed' are our fault; tell the developer. The others are mostly missing information from the user."
+      },
+      "referrers": {
+        "what": "The sites visitors came from.",
+        "how": "Only the name of the site is recorded. People who typed the address or hide this information appear as 'direct'.",
+        "action": "See here which promotion works."
+      },
+      "devices": {
+        "what": "The share of computers, phones and tablets.",
+        "how": "Page views counted by type of device.",
+        "action": "If phones have a large share, try new things on a phone first."
+      },
+      "countries": {
+        "what": "The countries visitors come from.",
+        "how": "The country is found from the internet address, which is not stored. It can be wrong for VPN users.",
+        "action": "If one country stands out, consider an announcement in its language."
+      },
+      "locales": {
+        "what": "The languages the site is used in.",
+        "how": "Page views counted by the language of the page.",
+        "action": "Give priority to the translations of the most used language."
+      },
+      "components": {
+        "what": "The services the site needs in order to work.",
+        "how": "Shows the latest result of regular background checks; opening this page does not start a new check.",
+        "action": "If one stays 'Not working', look at the hosting or the provider. For a Steam outage it is enough to wait."
+      },
+      "outbound": {
+        "what": "Money to be sent: payments to sellers and refunds to buyers.",
+        "how": "'Need approval' waits for you, 'in queue' waits for the system to send it.",
+        "action": "Approve the waiting ones on the Wallets page; if some failed, check the wallet balance."
+      },
+      "notifications": {
+        "what": "Notifications sent by e-mail, Telegram and Discord in the last 24 hours.",
+        "how": "Every delivery is counted by channel. On-site notifications are not included.",
+        "action": "If more fail than arrive on a channel, its connection is broken."
+      },
+      "reconciliation": {
+        "what": "A comparison of the real money in the wallets with our records.",
+        "how": "The system regularly reads the balance from the network and compares it with the records.",
+        "action": "If there is a mismatch, do not approve payments until it is explained."
+      },
+      "database": {
+        "what": "How full the place is where all records are kept, and its last backup.",
+        "how": "The usage and the time of the last full backup are measured regularly.",
+        "action": "Tell the developer if the backup is older than a day or more than 80% is used."
+      },
+      "heartbeat": {
+        "what": "Whether background work such as deadlines and payments is running.",
+        "how": "The background worker leaves a sign every 30 seconds. After 5 minutes without one it is considered stopped.",
+        "action": "If it stopped, deadlines and payments do not move on; the server may have to be restarted."
+      }
+    }
   }
 }

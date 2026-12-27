@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import type { ActionKey } from "@/lib/telemetry/actionKeys";
 import { cn } from "@/lib/utils/cn";
 
 export interface CopyButtonProps {
   value: string;
   className?: string;
   label?: string;
+  /** T172s — visit-log action; the copied value itself is never recorded. */
+  track?: ActionKey;
 }
 
-export function CopyButton({ value, className, label }: CopyButtonProps) {
+export function CopyButton({ value, className, label, track }: CopyButtonProps) {
   const t = useTranslations("common");
   const [copied, setCopied] = useState(false);
 
@@ -28,6 +31,7 @@ export function CopyButton({ value, className, label }: CopyButtonProps) {
   return (
     <button
       type="button"
+      data-track={track}
       onClick={handleCopy}
       className={cn(
         "inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-xs text-fg hover:bg-surface-2",

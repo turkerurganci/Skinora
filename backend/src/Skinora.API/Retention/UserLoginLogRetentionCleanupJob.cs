@@ -24,6 +24,10 @@ namespace Skinora.API.Retention;
 /// UserLoginLog has no dependent rows, so the sweep is a single SELECT+DELETE
 /// per batch.
 /// </para>
+/// <para>
+/// T172s — refused sign-ins (<see cref="LoginRejection"/>, 06 §3.27) are the
+/// same kind of record and share the window and the batch size.
+/// </para>
 /// </remarks>
 public sealed class UserLoginLogRetentionCleanupJob
 {
@@ -80,10 +84,27 @@ public sealed class UserLoginLogRetentionCleanupJob
             if (deleted < batchSize) break;
         }
 
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var deleted = await _db.Set<LoginRejection>()
+                .Where(r => _db.Set<LoginRejection>()
+                    .Where(o => o.CreatedAt < threshold)
+                    .OrderBy(o => o.CreatedAt)
+                    .Take(batchSize)
+                    .Select(o => o.Id)
+                    .Contains(r.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+
+            total += deleted;
+            if (deleted < batchSize) break;
+        }
+
         if (total > 0)
         {
             _logger.LogInformation(
-                "UserLoginLogRetentionCleanupJob purged {Count} login log row(s) past the {RetentionDays}d window.",
+                "UserLoginLogRetentionCleanupJob purged {Count} login log / refused login row(s) past the {RetentionDays}d window.",
                 total, retentionDays);
         }
         else

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Domain.Entities;
+using Skinora.Shared.Enums;
 using Skinora.Shared.Sanctions;
 using Skinora.Users.Domain.Entities;
 
@@ -18,6 +19,7 @@ public class SteamAuthenticationPipelineTests
     private readonly Mock<IAccessTokenGenerator> _access = new();
     private readonly Mock<IRefreshTokenGenerator> _refresh = new();
     private readonly Mock<ILoginAuditService> _audit = new();
+    private readonly Mock<ILoginRejectionRecorder> _rejections = new();
     private readonly Mock<IGeoBlockCheck> _geo = new();
     private readonly Mock<ISanctionsCheck> _sanctions = new();
     private readonly Mock<ISanctionsViolationHandler> _sanctionsViolation = new();
@@ -32,7 +34,7 @@ public class SteamAuthenticationPipelineTests
         _ageGate.Setup(a => a.EvaluateAsync(It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(AgeGateDecision.Allowed());
         return new(_validator.Object, _profile.Object, _provisioning.Object,
-            _access.Object, _refresh.Object, _audit.Object,
+            _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
             _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
             _ageGate.Object, _vpnDetector.Object, _logger);
     }
@@ -108,7 +110,7 @@ public class SteamAuthenticationPipelineTests
 
         var result = await new SteamAuthenticationPipeline(
             _validator.Object, _profile.Object, _provisioning.Object,
-            _access.Object, _refresh.Object, _audit.Object,
+            _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
             _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
             _ageGate.Object, _vpnDetector.Object, _logger)
             .ExecuteAsync(ValidCallback(), null, null, null, default);
@@ -229,6 +231,97 @@ public class SteamAuthenticationPipelineTests
         Assert.Equal(isNewUser, success.IsNewUser);
         _audit.Verify(a => a.RecordLoginAsync(user.Id, "1.2.3.4", "agent", false, default), Times.Once);
     }
+
+    // ---------- T172s — refused logins are recorded ----------
+
+    [Theory]
+    [InlineData(LoginRejectionReason.AUTH_FAILED)]
+    [InlineData(LoginRejectionReason.GEO_BLOCKED)]
+    [InlineData(LoginRejectionReason.SANCTIONS_MATCH)]
+    [InlineData(LoginRejectionReason.AGE_BLOCKED)]
+    [InlineData(LoginRejectionReason.ACCOUNT_BANNED)]
+    public async Task ExecuteAsync_Refusal_RecordsReasonAndIdentity(LoginRejectionReason reason)
+    {
+        var bannedUser = StubRefusal(reason);
+
+        await BuildRefusingPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", "agent", null, default);
+
+        var entry = Assert.IsType<LoginRejectionEntry>(Assert.Single(_rejections.Invocations).Arguments[0]);
+        Assert.Equal(reason, entry.Reason);
+        Assert.Equal("1.2.3.4", entry.IpAddress);
+        Assert.Equal("agent", entry.UserAgent);
+        // An id Steam did not vouch for is only a claim and is not kept.
+        Assert.Equal(reason == LoginRejectionReason.AUTH_FAILED ? null : SteamId, entry.SteamId);
+        Assert.Equal(reason == LoginRejectionReason.ACCOUNT_BANNED ? bannedUser : null, entry.UserId);
+        Assert.Equal(reason switch
+        {
+            LoginRejectionReason.AUTH_FAILED => "is_valid:false",
+            LoginRejectionReason.GEO_BLOCKED => "XX",
+            LoginRejectionReason.SANCTIONS_MATCH => "OFAC",
+            LoginRejectionReason.AGE_BLOCKED => "accountAgeDays=5;requiredDays=30",
+            _ => null,
+        }, entry.Detail);
+    }
+
+    [Theory]
+    [InlineData(LoginRejectionReason.AUTH_FAILED)]
+    [InlineData(LoginRejectionReason.GEO_BLOCKED)]
+    [InlineData(LoginRejectionReason.SANCTIONS_MATCH)]
+    [InlineData(LoginRejectionReason.AGE_BLOCKED)]
+    [InlineData(LoginRejectionReason.ACCOUNT_BANNED)]
+    public async Task ExecuteAsync_RecorderThrows_AnswerIsTheSame(LoginRejectionReason reason)
+    {
+        StubRefusal(reason);
+        var expected = await BuildRefusingPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", "agent", null, default);
+
+        _rejections.Setup(r => r.RecordAsync(It.IsAny<LoginRejectionEntry>()))
+            .ThrowsAsync(new InvalidOperationException("database is down"));
+        var actual = await BuildRefusingPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", "agent", null, default);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Success_RecordsNoRejection()
+    {
+        await RunHappyPath(isNewUser: false);
+
+        _rejections.VerifyNoOtherCalls();
+    }
+
+    private Guid StubRefusal(LoginRejectionReason reason)
+    {
+        var bannedUserId = Guid.NewGuid();
+        if (reason == LoginRejectionReason.AUTH_FAILED)
+        {
+            _validator.Setup(v => v.ValidateAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), default))
+                .ReturnsAsync(SteamOpenIdValidationResult.Failure("is_valid:false"));
+        }
+        else
+        {
+            StubValidAssertion();
+        }
+        _geo.Setup(g => g.EvaluateAsync(It.IsAny<string?>(), default)).ReturnsAsync(
+            reason == LoginRejectionReason.GEO_BLOCKED ? GeoBlockDecision.Blocked("XX") : GeoBlockDecision.Allowed());
+        _sanctions.Setup(s => s.EvaluateAsync(SteamId, default)).ReturnsAsync(
+            reason == LoginRejectionReason.SANCTIONS_MATCH ? SanctionsDecision.Match("OFAC") : SanctionsDecision.NoMatch());
+        _ageGate.Setup(a => a.EvaluateAsync(It.IsAny<DateTime?>(), It.IsAny<CancellationToken>())).ReturnsAsync(
+            reason == LoginRejectionReason.AGE_BLOCKED
+                ? AgeGateDecision.Blocked(accountAgeDays: 5, requiredDays: 30)
+                : AgeGateDecision.Allowed());
+        _provisioning.Setup(p => p.UpsertFromSteamLoginAsync(
+                SteamId, It.IsAny<SteamPlayerSummary?>(), It.IsAny<string?>(), default))
+            .ReturnsAsync(new UserProvisioningResult(
+                new User { Id = bannedUserId, SteamId = SteamId, IsDeactivated = true }, IsNewUser: false));
+        return bannedUserId;
+    }
+
+    /// <summary><see cref="BuildPipeline"/> without its always-allowing age gate.</summary>
+    private SteamAuthenticationPipeline BuildRefusingPipeline() =>
+        new(_validator.Object, _profile.Object, _provisioning.Object,
+            _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
+            _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
+            _ageGate.Object, _vpnDetector.Object, _logger);
 
     private void StubValidAssertion()
     {

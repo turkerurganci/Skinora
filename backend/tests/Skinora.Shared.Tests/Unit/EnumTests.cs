@@ -33,6 +33,22 @@ public class EnumTests
         Assert.NotNull(typeof(DeliveryEvidence).GetCustomAttributes(typeof(FlagsAttribute), false).SingleOrDefault());
     }
 
+    // ── T172s — monitoring enums are stored by name ─────────────────
+
+    [Fact]
+    public void MonitoringEnums_ShouldPinNames()
+    {
+        // Persisted as strings (06 §2.28–§2.31): renaming one orphans its rows.
+        Assert.Equal(
+            ["AUTH_FAILED", "GEO_BLOCKED", "SANCTIONS_MATCH", "AGE_BLOCKED", "ACCOUNT_BANNED"],
+            Enum.GetNames<LoginRejectionReason>());
+        Assert.Equal(["DESKTOP", "MOBILE", "TABLET"], Enum.GetNames<VisitDeviceType>());
+        Assert.Equal(
+            ["PAGE_VIEW", "ACTION", "ERROR", "HIDDEN", "VISIBLE", "LEFT", "RETURNED"],
+            Enum.GetNames<VisitEventKind>());
+        Assert.Equal(["CLOSED", "LOGGED_OUT", "IDLE", "LOST"], Enum.GetNames<VisitEndReason>());
+    }
+
     // ── TransactionStatus (12) ──────────────────────────────────────
 
     [Fact]
@@ -669,7 +685,9 @@ public class EnumTests
         // TradeOfferStatus, PlatformSteamBotStatus, BotRecoveryStatus, ItemRefundTrigger)
         // and added DeliveryEvidence; 26 since T145 added BlockchainNetwork (06 §2.25);
         // 27 since T146 added WalletAddressType (06 §2.26);
-        // 28 since T157 added OutboundRowClosureStatus (06 §2.27).
-        Assert.Equal(28, enumTypes.Count);
+        // 28 since T157 added OutboundRowClosureStatus (06 §2.27);
+        // 32 since T172s added LoginRejectionReason, VisitDeviceType, VisitEventKind
+        // and VisitEndReason (06 §2.28–§2.31).
+        Assert.Equal(32, enumTypes.Count);
     }
 }

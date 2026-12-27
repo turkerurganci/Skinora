@@ -7,6 +7,7 @@ import tr from "@/i18n/messages/tr.json";
 import es from "@/i18n/messages/es.json";
 import zh from "@/i18n/messages/zh.json";
 import {
+  LEGAL_TEXT_DATE,
   OPERATOR_INFO,
   REQUIRED_OPERATOR_FIELDS,
   SUPPORT_EMAIL,
@@ -310,5 +311,91 @@ describe("privacy — retention matches AccountLifecycleService + the login-log 
     expect(p.dataRetention.body).toMatch(/hemen silinmez/);
     // DeviceFingerprint is never written by LoginAuditService — not promised.
     expect(p.dataRetention.body).not.toMatch(/parmak izi/);
+  });
+});
+
+describe("privacy — T172s: refused sign-ins and the visit log are stated plainly", () => {
+  /** [section, pattern per language]; the text must keep up with the code. */
+  const CLAIMS: [
+    string,
+    "dataWeCollect" | "dataRetention" | "cookies",
+    Record<keyof typeof LOCALES, RegExp>,
+  ][] = [
+    [
+      "a refused sign-in keeps time, IP, browser, country, reason and a confirmed Steam ID",
+      "dataWeCollect",
+      {
+        tr: /Reddedilen giriş denemeleri:[^\n]*IP adresi, tarayıcı bilgisi, ülkesi, reddedilme sebebi[^\n]*Steam ID/,
+        en: /Rejected sign-in attempts:[^\n]*IP address, browser information and country[^\n]*reason[^\n]*Steam ID/,
+        es: /Intentos de inicio de sesión rechazados:[^\n]*dirección IP[^\n]*navegador y el país[^\n]*motivo[^\n]*Steam ID/,
+        zh: /被拒绝的登录尝试：[^\n]*IP 地址、浏览器信息、国家[^\n]*原因[^\n]*Steam ID/,
+      },
+    ],
+    [
+      "visits: pages, buttons and errors, linked to the account; no IP, no typed content",
+      "dataWeCollect",
+      {
+        tr: /hangi sayfalara girdiğiniz, hangi düğmelere bastığınız, gördüğünüz hatalar[^\n]*hesabınıza bağlıdır[^\n]*IP adresiniz bu kayıtlara yazılmaz ve yazdığınız içerik[^\n]*kaydedilmez/,
+        en: /which pages you opened, which buttons you pressed, the errors you saw[^\n]*linked to your account[^\n]*IP address is not written[^\n]*what you type[^\n]*is not recorded/,
+        es: /qué páginas abriste, qué botones pulsaste, los errores que viste[^\n]*se vinculan a tu cuenta[^\n]*IP no se escribe[^\n]*lo que escribes[^\n]*no se registra/,
+        zh: /打开了哪些页面、点击了哪些按钮、看到了哪些错误[^\n]*与您的账户关联[^\n]*IP 地址不会写入[^\n]*输入的内容[^\n]*不会被记录/,
+      },
+    ],
+    [
+      "refused sign-ins 1 year, Steam ID removed with the account",
+      "dataRetention",
+      {
+        tr: /Reddedilen giriş denemeleri de[^\n]*1 yıl[^\n]*Steam ID'niz hemen silinir/,
+        en: /Rejected sign-in attempts are also kept for 1 year[^\n]*Steam ID is removed[^\n]*immediately/,
+        es: /intentos de inicio de sesión rechazados también se conservan durante 1 año[^\n]*Steam ID se borra[^\n]*de inmediato/,
+        zh: /被拒绝的登录尝试同样[^\n]*1 年[^\n]*Steam ID 会立即被清除/,
+      },
+    ],
+    [
+      "visits 180 days, link to the account removed with the account",
+      "dataRetention",
+      {
+        tr: /Site kullanım kayıtları 180 gün saklanır[^\n]*bağlantısı hemen kaldırılır/,
+        en: /Site usage records are kept for 180 days[^\n]*link between these records and your account is removed immediately/,
+        es: /registros de uso del sitio se conservan durante 180 días[^\n]*se elimina de inmediato/,
+        zh: /网站使用记录保存 180 天[^\n]*关联会立即解除/,
+      },
+    ],
+    [
+      "the visit id in browser storage lives while the site is used; no external analytics",
+      "cookies",
+      {
+        tr: /Ziyaret kimliği \(tarayıcı depolaması\): siteyi kullandığınız sürece geçerli[\s\S]*dış analitik hizmeti kullanmıyoruz/,
+        en: /Visit ID \(browser storage\):[^\n]*valid while you are using the site[\s\S]*external analytics service/,
+        es: /ID de visita \(almacenamiento del navegador\):[^\n]*válido mientras usas el sitio[\s\S]*análisis externo/,
+        zh: /访问 ID（浏览器存储）：[^\n]*使用网站期间有效[\s\S]*不使用外部分析服务/,
+      },
+    ],
+  ];
+
+  it.each(CLAIMS)("%s", (_claim, section, patterns) => {
+    for (const [loc, messages] of Object.entries(LOCALES)) {
+      expect(messages.legal.privacy.sections[section].body, loc).toMatch(
+        patterns[loc as keyof typeof LOCALES],
+      );
+    }
+  });
+
+  it("no longer claims that only strictly necessary storage is used", () => {
+    const old = [
+      /Yalnız hizmetin çalışması için zorunlu olanları kullanırız/,
+      /We only use what the service needs to work/,
+      /Solo usamos lo que el servicio necesita para funcionar/,
+      /我们只使用服务运行所需的内容/,
+    ];
+    for (const messages of Object.values(LOCALES)) {
+      for (const sentence of old) {
+        expect(messages.legal.privacy.sections.cookies.body).not.toMatch(sentence);
+      }
+    }
+  });
+
+  it("the date on the page moved with the text", () => {
+    expect(LEGAL_TEXT_DATE >= "2026-12-27").toBe(true);
   });
 });

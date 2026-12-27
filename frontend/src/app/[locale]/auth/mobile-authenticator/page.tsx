@@ -95,6 +95,7 @@ export default function MobileAuthenticatorPage() {
           onClick={() => void handleRecheck()}
           disabled={isFetching}
           aria-busy={isFetching || undefined}
+          data-track="AUTHENTICATOR_RECHECK"
           data-testid="ma-recheck"
           className="inline-flex flex-1 items-center justify-center rounded-[var(--radius-control)] bg-accent px-4 h-10 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >

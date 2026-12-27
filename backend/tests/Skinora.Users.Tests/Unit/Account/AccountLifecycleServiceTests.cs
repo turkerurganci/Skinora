@@ -28,6 +28,7 @@ public sealed class AccountLifecycleServiceTests : IDisposable
 
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _db;
+    private readonly RecordingVisitAnonymizer _visits = new();
 
     public AccountLifecycleServiceTests()
     {
@@ -65,6 +66,7 @@ public sealed class AccountLifecycleServiceTests : IDisposable
             new FalseActiveTransactionChecker(),
             new ThrowingNotificationAnonymizer(),
             new NoopAuthAnonymizer(),
+            _visits,
             TimeProvider.System);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -112,6 +114,7 @@ public sealed class AccountLifecycleServiceTests : IDisposable
             new FalseActiveTransactionChecker(),
             new NoopNotificationAnonymizer(),
             new NoopAuthAnonymizer(),
+            _visits,
             TimeProvider.System);
 
         var outcome = await sut.DeleteAsync(user.Id, DeleteConfirmation, CancellationToken.None);
@@ -130,6 +133,56 @@ public sealed class AccountLifecycleServiceTests : IDisposable
         Assert.Null(reloaded.Email);
         // T146 (06 §6.2) — saved addresses on every network are removed.
         Assert.False(await verifyCtx.Set<UserWalletAddress>().AnyAsync(w => w.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task Delete_Unlinks_Refused_Logins_And_Visits()
+    {
+        // T172s (06 §6.2) — a refusal can carry only the SteamId (it happened
+        // before the account was looked up), so both links are followed.
+        const string steamId = "76561198000000902";
+        var user = new User { Id = Guid.NewGuid(), SteamId = steamId, SteamDisplayName = "Leaver" };
+        _db.Set<User>().Add(user);
+        LoginRejection Rejection(string? id, Guid? userId) => new()
+        {
+            Reason = LoginRejectionReason.AGE_BLOCKED,
+            SteamId = id,
+            UserId = userId,
+            IpAddress = "1.2.3.4",
+            CreatedAt = DateTime.UtcNow,
+        };
+        _db.Set<LoginRejection>().AddRange(
+            Rejection(steamId, null), Rejection(steamId, user.Id), Rejection("76561198000000903", null));
+        await _db.SaveChangesAsync();
+
+        var sut = new AccountLifecycleService(
+            _db,
+            new FalseActiveTransactionChecker(),
+            new NoopNotificationAnonymizer(),
+            new NoopAuthAnonymizer(),
+            _visits,
+            TimeProvider.System);
+        Assert.IsType<AccountDeleteOutcome.Success>(
+            await sut.DeleteAsync(user.Id, DeleteConfirmation, CancellationToken.None));
+
+        await using var verifyCtx = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
+        var rows = await verifyCtx.Set<LoginRejection>().OrderBy(r => r.Id).ToListAsync();
+        // The rows stay: how often logins are refused is still true.
+        Assert.Equal(new string?[] { null, null, "76561198000000903" }, rows.Select(r => r.SteamId));
+        Assert.All(rows, r => Assert.Null(r.UserId));
+        Assert.Equal([user.Id], _visits.Users);
+    }
+
+    private sealed class RecordingVisitAnonymizer : IVisitAccountAnonymizer
+    {
+        public List<Guid> Users { get; } = [];
+
+        public Task<int> AnonymizeAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            Users.Add(userId);
+            return Task.FromResult(0);
+        }
     }
 
     private sealed class FalseActiveTransactionChecker : IUserActiveTransactionChecker

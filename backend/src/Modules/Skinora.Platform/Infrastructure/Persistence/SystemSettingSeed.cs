@@ -274,6 +274,11 @@ public static class SystemSettingSeed
         Default     (85, "settlement.trace_read_interval_minutes",        "int",     "Settlement",   "15",           "Mutabakat penceresindeki bir işlemin alıcının teklif listesinin kaç dakikada bir yeniden okunacağı (T172g). Yalnız sık okuma penceresi (PayoutEligibleAt − 10 dk ile + 2 sa arası, 20 sn'de bir; T172r) dışında geçerlidir. Her okuma platform hesabının hız sınırlı kuyruğundan (08 §2.6) iki istek harcar."),
         Default     (86, "settlement.protection_overdue_hours",           "int",     "Settlement",   "48",           "Mutabakat PayoutEligibleAt'ten bu kadar saat sonra hâlâ doğrulanmadıysa admin'e bir kez eskale edilir (SETTLEMENT_PROTECTION_OVERDUE, T172g) — nedeni ne olursa olsun: eşya hâlâ korumalı bağlamda (16), iki görüş tamamlanmadı ya da anormal ve temiz okumalar dönüşümlü. Ödeme parkta kalır; okunamama eşiği ayrıdır."),
 
+        // T172s — admin monitoring: how long site visits are kept and the most
+        // steps recorded per UTC day.
+        Default     (87, "retention.visit_days",                         "int",     "Retention",    "180",          "Site ziyaretlerinin (Visit ve adımları VisitEvent) saklama süresi (gün, 06 §3.28, §6.1). Başlangıcı bu süreden eski ziyaretler gece işiyle adımlarıyla birlikte kalıcı silinir (T172s)."),
+        Default     (88, "monitoring.visit_event_daily_cap",             "int",     "Monitoring",   "500000",       "Bir UTC gününde kaydedilecek en çok ziyaret adımı (06 §3.29). Aşılınca o gün yeni adım yazılmaz ve bir kez uyarı loglanır; site etkilenmez (T172s)."),
+
         Default     (83, "outbound.dispatch_paused",                     "bool",    "Settlement",   "false",        "Giden transfer gönderimi DURDURULSUN mu (T172a — DEPLOY_RUNBOOK §N.8). true iken gönderim işi HİÇBİR satırı göndermez (ödeme, iade, sweep, her ağ): satır PENDING kalır, deneme hakkı harcanmaz, FAILED olmaz; onay işi ve izleme sürer. Geri yüklemeden sonra imza servisleri kapatma aracının (AD33–AD37) zincir okuması için açıkken kullanılır. Normalde false."),
     ];
 

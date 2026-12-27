@@ -19,6 +19,8 @@ export type AdminRoutePermission = KnownPermissionKey | readonly KnownPermission
 export const ADMIN_ROUTE_PERMISSIONS: Readonly<Record<string, AdminRoutePermission>> = {
   // AdminController.Dashboard — AuthPolicies.AdminAccess, no permission key.
   "/admin/dashboard": null,
+  // T172s — AdminMonitoringController, every read-only monitoring endpoint.
+  "/admin/monitoring": "VIEW_MONITORING",
   // AdminFlagsController — PolicyViewFlags on the list + detail.
   "/admin/flags": "VIEW_FLAGS",
   // AdminDisputesController — PolicyViewDisputes on the list + detail.

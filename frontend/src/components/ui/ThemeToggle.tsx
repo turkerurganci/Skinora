@@ -13,6 +13,8 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <button
       type="button"
+      data-track="THEME_CHANGE"
+      data-track-detail={next}
       onClick={() => setTheme(next)}
       aria-label={next === "light" ? t("switchToLight") : t("switchToDark")}
       title={next === "light" ? t("switchToLight") : t("switchToDark")}

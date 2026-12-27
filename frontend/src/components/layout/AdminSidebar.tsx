@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils/cn";
 interface AdminMenuItem {
   key:
     | "dashboard"
+    | "monitoring"
     | "flags"
     | "disputes"
     | "transactions"
@@ -25,6 +26,7 @@ interface AdminMenuItem {
 
 const MENU: readonly AdminMenuItem[] = [
   { key: "dashboard", path: "/admin/dashboard" },
+  { key: "monitoring", path: "/admin/monitoring" },
   { key: "flags", path: "/admin/flags" },
   { key: "disputes", path: "/admin/disputes" },
   { key: "transactions", path: "/admin/transactions" },

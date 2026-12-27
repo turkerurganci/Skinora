@@ -55,6 +55,7 @@ export function SuspendedHeader({
 
         <button
           type="button"
+          data-track="SIGN_OUT"
           onClick={() => void signOut()}
           className="inline-flex items-center rounded-[var(--radius-control)] border border-line-strong bg-surface px-2 py-1 text-sm text-fg hover:bg-surface-2"
           aria-label={t("signOut")}

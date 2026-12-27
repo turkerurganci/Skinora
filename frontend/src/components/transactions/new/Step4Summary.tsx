@@ -169,6 +169,7 @@ export function Step4Summary({
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
         <button
           type="button"
+          data-track="TX_CREATE_BACK"
           onClick={onBack}
           disabled={isSubmitting}
           className={buttonClasses({ variant: "secondary" })}
@@ -177,6 +178,7 @@ export function Step4Summary({
         </button>
         <button
           type="button"
+          data-track="TX_CREATE_SUBMIT"
           onClick={handleSubmit}
           disabled={isSubmitting}
           aria-busy={isSubmitting || undefined}

@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.52** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: §4.4a mutabakat okuma sıklığı (20 sn, kuyruğun yarısı), erken okuma karar vermez, anomali teyidi ≥ 10 dk. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.53** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: §4.4a mutabakat okuma sıklığı (20 sn, kuyruğun yarısı), erken okuma karar vermez, anomali teyidi ≥ 10 dk. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -837,7 +837,7 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 | XSS | Next.js auto-escape + CSP header'ları |
 | HTTPS | Zorunlu, HTTP → HTTPS redirect |
 | Sensitive data | Private key'ler, API secret'lar → environment variable veya secret manager |
-| Audit logging | Login, işlem oluşturma, cüzdan değişikliği, admin aksiyonları loglanır — kritik olaylar Loki'ye ek olarak AuditLog tablosuna kalıcı yazılır (06 §3.20) |
+| Audit logging | Login, işlem oluşturma, cüzdan değişikliği, admin aksiyonları loglanır — kritik olaylar Loki'ye ek olarak AuditLog tablosuna kalıcı yazılır (06 §3.20). **T172s:** reddedilen giriş denemesi nedeniyle birlikte `LoginRejections`'a yazılır (06 §3.27); kayıt karardan sonra gelir, yazılamaması cevabı değiştirmez |
 | Abuse throttling | OpenID başlatma, callback ve token refresh endpoint'lerine progressive delay + geçici kilitleme (Steam OpenID kullanıldığı için klasik login brute-force geçerli değil) |
 
 ### 6.4 Cüzdan Adresi Güvenliği
@@ -856,6 +856,7 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 | Aktif işlem guard'ı | Aktif işlem varken hesap silinemez (02 bölüm 5.24 ile tutarlı) |
 | Anonimleştirme | Steam ID, cüzdan adresi, profil bilgileri temizlenir — işlem geçmişi anonim olarak saklanır (audit trail) |
 | Bildirim kanalı temizliği | UserNotificationPreference.ExternalId temizlenir + NotificationDelivery.TargetExternalId masked formata dönüştürülür (06 §6.2) — delivery kaydı korunur, kişisel hedef anonimleşir |
+| Reddedilen girişler ve ziyaretler (T172s) | Hesapla bağ koparılır: `LoginRejection.SteamId`/`UserId` ve `Visit.UserId` temizlenir (06 §6.2) |
 | KVKK/GDPR uyumu | Kullanıcı veri silme talebi → kişisel veriler anonimleştirilir, audit log korunur |
 | Audit kayıtları | TransactionHistory ve AuditLog kayıtları asla silinmez — immutable audit trail (06 §3.20) |
 
@@ -1083,6 +1084,18 @@ Tüm monitoring stack'i self-hosted ve ücretsizdir:
 - Uptime Kuma: Açık kaynak
 - Grafana Alerting: Grafana içinde dahili
 - Sentry/GlitchTip: Gerekirse ileride eklenir (açık kaynak)
+
+### 9.7 Uygulama İçi İzleme (T172s)
+
+Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin içindir: kim geldi, ne yaptı, işlemler nerede takılıyor, para sayıları, şu an neye bakmalı. Uçlar 07 §9.36, veri 06 §3.27–§3.29.
+
+| Konu | Karar |
+|---|---|
+| Okuma | Doğrudan işlem veritabanından, salt okur. Ayrı özet tablosu yok; toplamlar SQL'de hesaplanır, zaman aralığı en çok 366 gün |
+| Olay akışı | Ayrı olay tablosu yok: on iki tür var olan tablolardan okunur. Her kaynaktan yalnız bir sayfalık anahtar istenir, birleştirilir, yalnız görünen satırların tamamı okunur |
+| Sistem durumu | Sağlık yoklamasının (T157), mutabakatın ve veritabanı ölçümünün bellekte bıraktığı son sonuç. **Ekran hiçbir servise istek göndermez** — zorlanan bir bileşene yük bindirmez. Backend yeniden başlayınca ilk tura kadar "bilinmiyor" |
+| Ziyaret ölçümü | Kendi ucumuz (07 §10.4), dış analitik yok, çerez yok. IP ve tarayıcı metni yazılmaz; günlük değişen tuzla anahtar (06 §8.11). Redis yoksa, günlük tavan ya da bir adresin tavandaki payı (1/20) aşıldıysa ya da yazma hata verirse kayıt atlanır; site ve cevap değişmez |
+| Bitiş kuralı | Tek yerde (`VisitLifecycle`); okuma anında hesaplanır, `visit-retention-cleanup` işi (her gün 05:00 UTC) yazar ve süresi dolanı siler |
 
 ---
 

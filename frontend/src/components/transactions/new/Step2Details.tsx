@@ -121,6 +121,8 @@ export function Step2Details({
                     type="checkbox"
                     checked={checked}
                     disabled={!option.selectable}
+                    data-track="TX_CREATE_NETWORK_TOGGLE"
+                    data-track-detail={option.network}
                     onChange={() => onToggleNetwork(option.network)}
                     aria-describedby={`${id}-note`}
                     className="mt-1"

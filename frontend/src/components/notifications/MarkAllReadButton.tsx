@@ -22,6 +22,7 @@ export function MarkAllReadButton({ enabled }: MarkAllReadButtonProps) {
   return (
     <button
       type="button"
+      data-track="NOTIFICATIONS_READ_ALL"
       onClick={() => markAll.mutate()}
       disabled={disabled}
       className={buttonClasses({ variant: "secondary", size: "sm", className: "gap-1.5" })}

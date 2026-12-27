@@ -32,6 +32,9 @@ public sealed class RetentionJobsRegistrar : IHostedService
     /// <summary>Every 15 minutes — expired webhook nonces (T68, retention ≥ replay window).</summary>
     public const string ProcessedNonceCron = "*/15 * * * *";
 
+    /// <summary>05:00 UTC daily — site visits: end the silent ones, purge the old ones (T172s).</summary>
+    public const string VisitCron = "0 5 * * *";
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<RetentionJobsRegistrar> _logger;
 
@@ -64,6 +67,11 @@ public sealed class RetentionJobsRegistrar : IHostedService
                 UserLoginLogRetentionCleanupJob.RecurringJobId,
                 job => job.Execute(),
                 UserLoginLogCron);
+
+            scheduler.AddOrUpdateRecurring<VisitRetentionJob>(
+                VisitRetentionJob.RecurringJobId,
+                job => job.Execute(),
+                VisitCron);
 
             scheduler.AddOrUpdateRecurring<ProcessedNonceCleanupJob>(
                 ProcessedNonceCleanupJob.RecurringJobId,

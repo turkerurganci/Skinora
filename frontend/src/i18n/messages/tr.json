@@ -272,6 +272,7 @@
     "openMenu": "Admin menüyü aç",
     "closeMenu": "Admin menüyü kapat",
     "dashboard": "Kontrol Paneli",
+    "monitoring": "İzleme",
     "flags": "Flag'ler",
     "disputes": "İtirazlar",
     "transactions": "İşlemler",
@@ -961,7 +962,8 @@
       "EMERGENCY_HOLD": "İşlemleri acil dondurma/kaldırma",
       "VIEW_DISPUTES": "İtirazları görüntüle",
       "MANAGE_DISPUTES": "İtirazları çöz",
-      "MANAGE_SANCTIONS": "Sanctions listesi yönet"
+      "MANAGE_SANCTIONS": "Sanctions listesi yönet",
+      "VIEW_MONITORING": "İzleme ekranlarını görüntüle"
     },
     "assignment": {
       "heading": "Kullanıcı-Rol Atama",
@@ -1008,7 +1010,7 @@
     },
     "privacy": {
       "title": "Gizlilik Politikası ve KVKK Aydınlatma Metni",
-      "intro": "Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi kapsamındaki aydınlatma metni ve Skinora'nın gizlilik politikasıdır. Skinora'yı kullanırken hangi kişisel verilerinizi, hangi amaçla ve hangi hukuki sebeple işlediğimizi, kimlere aktardığımızı ve haklarınızı anlatır. Yalnız hizmet için gerekli olan veriyi toplarız; kişisel veri satmayız ve reklam için kullanmayız.",
+      "intro": "Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi kapsamındaki aydınlatma metni ve Skinora'nın gizlilik politikasıdır. Skinora'yı kullanırken hangi kişisel verilerinizi, hangi amaçla ve hangi hukuki sebeple işlediğimizi, kimlere aktardığımızı ve haklarınızı anlatır. Yalnız hizmeti sunmak, güvende tutmak ve iyileştirmek için gereken veriyi toplarız; kişisel veri satmayız ve reklam için kullanmayız.",
       "sections": {
         "controller": {
           "heading": "Veri sorumlusu",
@@ -1016,15 +1018,15 @@
         },
         "dataWeCollect": {
           "heading": "İşlediğimiz kişisel veriler",
-          "body": "- Steam hesap bilgileri: Steam ID, görünen ad, profil fotoğrafı, Steam hesabının oluşturulma tarihi ve takas uygunluğu (Mobile Authenticator durumu, takas bekleme süresi, takas kısıtı).\n- Steam envanter bilgileri: işleme konu eşya ve teslimatı doğrulamak için işlem süresince satıcının ve alıcının herkese açık envanterinden okunan eşya kayıtları; alıcıysanız ayrıca teklif listenizdeki (takas korumasındaki eşyalar dahil) eşya kayıtları.\n- Steam takas bağlantınız (trade URL).\n- Cüzdan bilgileri: her ağ için kaydettiğiniz ödeme ve iade adresleri, adres değişikliği geçmişi, ödemenin geldiği adres ve işlem hash'leri.\n- İşlem bilgileri: ilanlar, fiyatlar, ödemeler, iadeler, iptaller ve sebepleri, itirazlar ve yönetici kararları, itibar skorunuzu oluşturan işlem sonuçları.\n- İletişim bilgileri (isteğe bağlı): e-posta adresiniz, bağladığınız Telegram ve Discord hesaplarının kimlikleri, bildirim ve dil tercihleriniz.\n- Onay kayıtları: Kullanıcı Sözleşmesi'ni kabul ettiğiniz tarih ve sürüm, 18 yaş beyanınızın tarihi.\n- Teknik ve güvenlik bilgileri: IP adresiniz ve ondan belirlenen ülke, oturum açtığınız cihaz ve tarayıcı bilgisi, oturum kayıtları, dolandırıcılık ve güvenlik sinyalleri (ör. aynı cüzdan adresinin birden fazla hesapta kullanılması).\n- Destek yazışmaları: bize gönderdiğiniz e-postalar.\n\nSteam parolanızı, Mobile Authenticator kodlarınızı, cüzdanınızın özel anahtarını ya da kurtarma ifadesini almayız. Kimlik belgesi istemeyiz; kimlik doğrulama (KYC) yapılmaz."
+          "body": "- Steam hesap bilgileri: Steam ID, görünen ad, profil fotoğrafı, Steam hesabının oluşturulma tarihi ve takas uygunluğu (Mobile Authenticator durumu, takas bekleme süresi, takas kısıtı).\n- Steam envanter bilgileri: işleme konu eşya ve teslimatı doğrulamak için işlem süresince satıcının ve alıcının herkese açık envanterinden okunan eşya kayıtları; alıcıysanız ayrıca teklif listenizdeki (takas korumasındaki eşyalar dahil) eşya kayıtları.\n- Steam takas bağlantınız (trade URL).\n- Cüzdan bilgileri: her ağ için kaydettiğiniz ödeme ve iade adresleri, adres değişikliği geçmişi, ödemenin geldiği adres ve işlem hash'leri.\n- İşlem bilgileri: ilanlar, fiyatlar, ödemeler, iadeler, iptaller ve sebepleri, itirazlar ve yönetici kararları, itibar skorunuzu oluşturan işlem sonuçları.\n- İletişim bilgileri (isteğe bağlı): e-posta adresiniz, bağladığınız Telegram ve Discord hesaplarının kimlikleri, bildirim ve dil tercihleriniz.\n- Onay kayıtları: Kullanıcı Sözleşmesi'ni kabul ettiğiniz tarih ve sürüm, 18 yaş beyanınızın tarihi.\n- Teknik ve güvenlik bilgileri: IP adresiniz ve ondan belirlenen ülke, oturum açtığınız cihaz ve tarayıcı bilgisi, oturum kayıtları, dolandırıcılık ve güvenlik sinyalleri (ör. aynı cüzdan adresinin birden fazla hesapta kullanılması).\n- Reddedilen giriş denemeleri: tamamlanmayan bir girişin zamanı, IP adresi, tarayıcı bilgisi, ülkesi, reddedilme sebebi ve Steam kimliğinizi doğruladıysa Steam ID.\n- Site kullanım kayıtları: her ziyaretinizde hangi sayfalara girdiğiniz, hangi düğmelere bastığınız, gördüğünüz hatalar ve bunların zamanı; ziyaretin süresi, cihaz türünüz, ülkeniz, dil seçiminiz ve siteye hangi siteden geldiğiniz. Giriş yaptıysanız bu kayıtlar hesabınıza bağlıdır. IP adresiniz bu kayıtlara yazılmaz ve yazdığınız içerik (ör. adres, mesaj, e-posta) kaydedilmez.\n- Destek yazışmaları: bize gönderdiğiniz e-postalar.\n\nSteam parolanızı, Mobile Authenticator kodlarınızı, cüzdanınızın özel anahtarını ya da kurtarma ifadesini almayız. Kimlik belgesi istemeyiz; kimlik doğrulama (KYC) yapılmaz."
         },
         "collectionMethod": {
           "heading": "Verileri nasıl topluyoruz",
-          "body": "- Steam ile oturum açtığınızda Steam'den (Steam OpenID ve Steam Web API) alınan bilgiler.\n- Steam Web API üzerinden okunan herkese açık envanter ve takas uygunluğu bilgileri.\n- Teslimatı doğrulamak için, alıcı olarak verdiğiniz takas bağlantısı (trade URL) kullanılarak Skinora'nın kendi Steam hesabıyla okunan Steam teklif listeniz (takas korumasındaki eşyalar dahil). Bu okuma salt okurdur: Skinora takas teklifi oluşturmaz ve göndermez.\n- Sizin girdiğiniz bilgiler: cüzdan adresleri, trade URL, e-posta, bağlantılı hesaplar, itiraz ve iptal açıklamaları.\n- Herkese açık blok zincirlerinden (TRON, Ethereum) okunan transferler.\n- Siteyi kullanırken otomatik oluşan kayıtlar: IP adresi, cihaz bilgisi, oturum kayıtları.\n\nVeriler elektronik ortamda, otomatik ya da kısmen otomatik yollarla toplanır."
+          "body": "- Steam ile oturum açtığınızda Steam'den (Steam OpenID ve Steam Web API) alınan bilgiler.\n- Steam Web API üzerinden okunan herkese açık envanter ve takas uygunluğu bilgileri.\n- Teslimatı doğrulamak için, alıcı olarak verdiğiniz takas bağlantısı (trade URL) kullanılarak Skinora'nın kendi Steam hesabıyla okunan Steam teklif listeniz (takas korumasındaki eşyalar dahil). Bu okuma salt okurdur: Skinora takas teklifi oluşturmaz ve göndermez.\n- Sizin girdiğiniz bilgiler: cüzdan adresleri, trade URL, e-posta, bağlantılı hesaplar, itiraz ve iptal açıklamaları.\n- Herkese açık blok zincirlerinden (TRON, Ethereum) okunan transferler.\n- Siteyi kullanırken otomatik oluşan kayıtlar: IP adresi, cihaz bilgisi, oturum kayıtları, reddedilen giriş denemeleri ve site kullanım kayıtları. Site kullanımını yalnız kendimiz kaydederiz; dış analitik hizmeti kullanmayız.\n\nVeriler elektronik ortamda, otomatik ya da kısmen otomatik yollarla toplanır."
         },
         "purposes": {
           "heading": "Hangi amaçla ve hangi hukuki sebeple işliyoruz",
-          "body": "Amaçlar:\n- Oturum açma, hesabın yönetimi, 18 yaş beyanının ve Sözleşme kabulünün kaydı.\n- İşlemlerin kurulması ve yürütülmesi: ödeme adresinin üretilmesi, ödemenin doğrulanması, teslimatın envanterden doğrulanması, satıcıya ödeme ve iadeler.\n- İtirazların ve destek taleplerinin incelenmesi.\n- Dolandırıcılığın, kara para aklamanın ve kötüye kullanımın önlenmesi; yaptırım taraması, coğrafi engelleme ve işlem sınırları.\n- Açtığınız kanallardan (platform içi, e-posta, Telegram, Discord) bildirim gönderilmesi.\n- Hizmetin güvenliği, hataların izlenmesi ve denetim kayıtlarının tutulması.\n- Yasal yükümlülüklerin yerine getirilmesi ve yetkili makamların taleplerinin karşılanması.\n\nHukuki sebepler (KVKK'da sayılan işleme şartları):\n- Sözleşmenin kurulması ve ifası için gerekli olması: hesap, işlem, ödeme, teslimat, iade, itiraz ve bildirim.\n- Hukuki yükümlülüğümüzü yerine getirebilmemiz için zorunlu olması: kayıt saklama, yetkili makam talepleri.\n- Bir hakkın tesisi, kullanılması veya korunması için zorunlu olması: itirazlar, uyuşmazlıklar, denetim kayıtları.\n- Temel hak ve özgürlüklerinize zarar vermemek kaydıyla meşru menfaatimiz için zorunlu olması: dolandırıcılığın önlenmesi, güvenlik.\n- Sizin tarafınızdan alenileştirilmiş olması: herkese açık Steam profili ve envanteri, blok zincirindeki transferler.\n\nAçık rızaya dayanan bir işleme yapmıyoruz ve pazarlama iletisi göndermiyoruz."
+          "body": "Amaçlar:\n- Oturum açma, hesabın yönetimi, 18 yaş beyanının ve Sözleşme kabulünün kaydı.\n- İşlemlerin kurulması ve yürütülmesi: ödeme adresinin üretilmesi, ödemenin doğrulanması, teslimatın envanterden doğrulanması, satıcıya ödeme ve iadeler.\n- İtirazların ve destek taleplerinin incelenmesi.\n- Dolandırıcılığın, kara para aklamanın ve kötüye kullanımın önlenmesi; yaptırım taraması, coğrafi engelleme ve işlem sınırları.\n- Açtığınız kanallardan (platform içi, e-posta, Telegram, Discord) bildirim gönderilmesi.\n- Hizmetin güvenliği, hataların izlenmesi ve denetim kayıtlarının tutulması.\n- Sitenin nasıl kullanıldığının anlaşılması, kullanıcıların takıldığı yerlerin ve hataların bulunup düzeltilmesi.\n- Yasal yükümlülüklerin yerine getirilmesi ve yetkili makamların taleplerinin karşılanması.\n\nHukuki sebepler (KVKK'da sayılan işleme şartları):\n- Sözleşmenin kurulması ve ifası için gerekli olması: hesap, işlem, ödeme, teslimat, iade, itiraz ve bildirim.\n- Hukuki yükümlülüğümüzü yerine getirebilmemiz için zorunlu olması: kayıt saklama, yetkili makam talepleri.\n- Bir hakkın tesisi, kullanılması veya korunması için zorunlu olması: itirazlar, uyuşmazlıklar, denetim kayıtları.\n- Temel hak ve özgürlüklerinize zarar vermemek kaydıyla meşru menfaatimiz için zorunlu olması: dolandırıcılığın önlenmesi, güvenlik, sitenin kullanımının ölçülmesi ve iyileştirilmesi.\n- Sizin tarafınızdan alenileştirilmiş olması: herkese açık Steam profili ve envanteri, blok zincirindeki transferler.\n\nAçık rızaya dayanan bir işleme yapmıyoruz ve pazarlama iletisi göndermiyoruz."
         },
         "dataSharing": {
           "heading": "Verileri kimlere ve hangi amaçla aktarıyoruz",
@@ -1036,11 +1038,11 @@
         },
         "dataRetention": {
           "heading": "Saklama süresi ve silme",
-          "body": "- Hesabınız açık olduğu sürece verilerinizi hizmet için saklarız. Hesabı kapatmak (deaktif etmek) verileri silmez; yeniden giriş yaptığınızda hesap açılır.\n- Hesabınızı sildiğinizde Steam ID'niz anonim bir kimlikle değiştirilir; görünen adınız, profil fotoğrafınız, e-posta adresiniz, trade URL'iniz, kayıtlı cüzdan adresleriniz, bildirim kanallarınız ve oturum kayıtlarınızdaki cihaz ve IP bilgisi silinir ya da anonimleştirilir.\n- Giriş kayıtları (her girişin zamanı, IP adresi, tarayıcı bilgisi ve IP adresinden üretilen güvenlik sinyali) hesap güvenliği, çoklu hesap ve dolandırıcılık tespiti için kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlar hemen silinmez; anonim hesaba bağlı olarak bu süre dolana kadar kalır.\n- İşlem geçmişi ve denetim kayıtları (para hareketleri, adres değişikliği geçmişi, yönetici kararları, güvenlik olayları) hesap silindikten sonra da anonim hesaba bağlı olarak süresiz saklanır; bu kayıtlar uyuşmazlık, muhasebe, dolandırıcılığın önlenmesi ve yasal yükümlülükler için gereklidir. Bu kayıtlardaki cüzdan adresleri ve işlem hash'leri, zincirde zaten herkese açık oldukları için silinmez.\n- Yasal bir saklama yükümlülüğü bulunan kayıtlar, o yükümlülüğün gerektirdiği süre boyunca saklanır."
+          "body": "- Hesabınız açık olduğu sürece verilerinizi hizmet için saklarız. Hesabı kapatmak (deaktif etmek) verileri silmez; yeniden giriş yaptığınızda hesap açılır.\n- Hesabınızı sildiğinizde Steam ID'niz anonim bir kimlikle değiştirilir; görünen adınız, profil fotoğrafınız, e-posta adresiniz, trade URL'iniz, kayıtlı cüzdan adresleriniz, bildirim kanallarınız ve oturum kayıtlarınızdaki cihaz ve IP bilgisi silinir ya da anonimleştirilir.\n- Giriş kayıtları (her girişin zamanı, IP adresi, tarayıcı bilgisi ve IP adresinden üretilen güvenlik sinyali) hesap güvenliği, çoklu hesap ve dolandırıcılık tespiti için kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlar hemen silinmez; anonim hesaba bağlı olarak bu süre dolana kadar kalır.\n- Reddedilen giriş denemeleri de kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlardaki Steam ID'niz hemen silinir; kaydın geri kalanı süresi dolana kadar kalır.\n- Site kullanım kayıtları 180 gün saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtların hesabınızla bağlantısı hemen kaldırılır.\n- İşlem geçmişi ve denetim kayıtları (para hareketleri, adres değişikliği geçmişi, yönetici kararları, güvenlik olayları) hesap silindikten sonra da anonim hesaba bağlı olarak süresiz saklanır; bu kayıtlar uyuşmazlık, muhasebe, dolandırıcılığın önlenmesi ve yasal yükümlülükler için gereklidir. Bu kayıtlardaki cüzdan adresleri ve işlem hash'leri, zincirde zaten herkese açık oldukları için silinmez.\n- Yasal bir saklama yükümlülüğü bulunan kayıtlar, o yükümlülüğün gerektirdiği süre boyunca saklanır."
         },
         "yourRights": {
           "heading": "Haklarınız",
-          "body": "KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak şu haklara sahipsiniz:\n- Kişisel verilerinizin işlenip işlenmediğini öğrenme,\n- İşlenmişse buna ilişkin bilgi talep etme,\n- İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,\n- Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,\n- Eksik veya yanlış işlenmişse düzeltilmesini isteme,\n- Silinmesini veya yok edilmesini isteme,\n- Düzeltme, silme veya yok etme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,\n- Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme,\n- Kanuna aykırı işleme nedeniyle zarara uğradıysanız zararın giderilmesini talep etme.\n\nHaklarınızı nasıl kullanırsınız:\n- Hesabınızı kapatmak ya da silmek için hesap ayarlarındaki \"Hesap Yönetimi\" bölümünü kullanın. Kullanıcı Sözleşmesi'ni kabul etmemiş olsanız da kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden hesabınızı kapatabilir ya da silebilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez.\n- Diğer talepleriniz için {supportEmail} adresine, hesabınızın Steam ID'sini belirterek yazın. Talebi yerine getirmeden önce hesabın size ait olduğunu doğrularız (ör. Steam ile oturum açmanızı isteyerek).\n- Taleplerinizi en geç 30 gün içinde ve ücretsiz yanıtlarız.\n- Yanıtımızı yeterli bulmazsanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.\n- Silme hakkının sınırı: işlem geçmişi ve denetim kayıtları anonim olarak saklanır, giriş kayıtları 1 yıllık süreleri dolana kadar kalır (\"Saklama süresi ve silme\")."
+          "body": "KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak şu haklara sahipsiniz:\n- Kişisel verilerinizin işlenip işlenmediğini öğrenme,\n- İşlenmişse buna ilişkin bilgi talep etme,\n- İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,\n- Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,\n- Eksik veya yanlış işlenmişse düzeltilmesini isteme,\n- Silinmesini veya yok edilmesini isteme,\n- Düzeltme, silme veya yok etme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,\n- Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme,\n- Kanuna aykırı işleme nedeniyle zarara uğradıysanız zararın giderilmesini talep etme.\n\nHaklarınızı nasıl kullanırsınız:\n- Hesabınızı kapatmak ya da silmek için hesap ayarlarındaki \"Hesap Yönetimi\" bölümünü kullanın. Kullanıcı Sözleşmesi'ni kabul etmemiş olsanız da kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden hesabınızı kapatabilir ya da silebilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez.\n- Diğer talepleriniz için {supportEmail} adresine, hesabınızın Steam ID'sini belirterek yazın. Talebi yerine getirmeden önce hesabın size ait olduğunu doğrularız (ör. Steam ile oturum açmanızı isteyerek).\n- Taleplerinizi en geç 30 gün içinde ve ücretsiz yanıtlarız.\n- Yanıtımızı yeterli bulmazsanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.\n- Silme hakkının sınırı: işlem geçmişi ve denetim kayıtları anonim olarak saklanır, giriş kayıtları ile Steam ID'si silinmiş reddedilen giriş denemeleri 1 yıllık, hesabınızla bağlantısı kaldırılmış site kullanım kayıtları 180 günlük süreleri dolana kadar kalır (\"Saklama süresi ve silme\")."
         },
         "security": {
           "heading": "Güvenlik",
@@ -1048,7 +1050,7 @@
         },
         "cookies": {
           "heading": "Çerezler ve tarayıcı depolaması",
-          "body": "Yalnız hizmetin çalışması için zorunlu olanları kullanırız:\n- Oturum yenileme çerezi: oturumunuzu açık tutar; tarayıcı betikleri okuyamaz.\n- Giriş sırasında kullanılan kısa süreli güvenlik çerezleri: Steam girişinden dönüşü korur.\n- Dil çerezi: seçtiğiniz dili hatırlar.\n- Tarayıcı depolaması: oturum erişim anahtarı ve yarım kalan ilan formunun taslağı tarayıcınızda tutulur.\n\nReklam, analitik ya da üçüncü taraf izleme çerezi kullanmıyoruz."
+          "body": "Çerezleri yalnız hizmetin çalışması için kullanırız. Tarayıcı depolamasında, hizmet için gerekli bilgilerin yanında site kullanımını ölçmeye yarayan bir ziyaret kimliği de tutulur:\n- Oturum yenileme çerezi: oturumunuzu açık tutar; tarayıcı betikleri okuyamaz.\n- Giriş sırasında kullanılan kısa süreli güvenlik çerezleri: Steam girişinden dönüşü korur.\n- Dil çerezi: seçtiğiniz dili hatırlar.\n- Tarayıcı depolaması: oturum erişim anahtarı ve yarım kalan ilan formunun taslağı tarayıcınızda tutulur.\n- Ziyaret kimliği (tarayıcı depolaması): siteyi kullandığınız sürece geçerli, rastgele üretilen bir kimliktir; aynı ziyaretteki sayfaları ve adımları bir araya getirir. Siteden ayrıldığınızda, çıkış yaptığınızda ya da uzun süre ara verdiğinizde sonraki kullanım yeni bir kimlik alır.\n\nReklam, analitik ya da üçüncü taraf izleme çerezi ve dış analitik hizmeti kullanmıyoruz."
         },
         "minors": {
           "heading": "18 yaş altı",
@@ -2938,5 +2940,1052 @@
     "disputeBody": "Açık bir işlemde itiraz ve iptal, işlem sayfasından yapılır; süreler orada işler.",
     "toDashboard": "İşlemlerime Git",
     "signIn": "Giriş Yap"
+  },
+  "adminMonitoring": {
+    "title": "İzleme",
+    "subtitle": "Şu an bir sorun var mı, işler nasıl gidiyor ve tam olarak ne oldu — hepsi burada. Bu sayfa yalnız gösterir, hiçbir şeyi değiştirmez.",
+    "tabsLabel": "İzleme bölümleri",
+    "tabs": {
+      "overview": "Genel bakış",
+      "activity": "Canlı akış",
+      "logins": "Girişler",
+      "visits": "Ziyaretler",
+      "system": "Sistem"
+    },
+    "empty": "Bu dönemde veri yok.",
+    "noData": "veri yok",
+    "unknown": "bilinmiyor",
+    "unknownCountry": "ülke bilinmiyor",
+    "unknownDevice": "cihaz bilinmiyor",
+    "torNetwork": "Tor ağı",
+    "justNow": "az önce",
+    "loadError": "Bu bölüm yüklenemedi. Birkaç saniye sonra yeniden deneyin.",
+    "forbidden": "Bu bölümü görme yetkiniz yok. Yetkiyi Roller sayfasından bir yönetici verebilir.",
+    "units": {
+      "count": "adet",
+      "usdt": "USDT"
+    },
+    "duration": {
+      "seconds": "{seconds} sn",
+      "lessThanMinute": "1 dakikadan az",
+      "minutes": "{minutes} dk",
+      "hours": "{hours} sa",
+      "hoursMinutes": "{hours} sa {minutes} dk",
+      "days": "{days} gün",
+      "daysHours": "{days} gün {hours} sa"
+    },
+    "refresh": {
+      "auto": "Otomatik yenile (30 sn)",
+      "updated": "Son güncelleme: {time}",
+      "now": "Şimdi yenile",
+      "failed": "Yenilenemedi. Ekranda {time} tarihli bilgi duruyor; yeniden denenecek."
+    },
+    "period": {
+      "label": "Dönem",
+      "presets": {
+        "24h": "Son 24 saat",
+        "7d": "7 gün",
+        "30d": "30 gün",
+        "90d": "90 gün",
+        "custom": "Özel"
+      },
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "apply": "Uygula",
+      "errors": {
+        "missing": "Başlangıç ve bitiş tarihini seçin.",
+        "order": "Bitiş tarihi başlangıçtan önce olamaz.",
+        "tooLong": "En çok 365 günlük dönem seçilebilir."
+      }
+    },
+    "export": {
+      "busy": "Hazırlanıyor…",
+      "truncated": "Dosya indirildi ama tamamı değil: en yeni 10.000 satır var. Daha kısa bir dönem seçin.",
+      "done": "Dosya indirildi.",
+      "failed": "Dosya hazırlanamadı. Biraz sonra yeniden deneyin.",
+      "scope": "Dosya, seçili dönemin tamamını içerir; ekrandaki süzgeçler uygulanmaz.",
+      "datasets": {
+        "ACTIVITY": "Olayları indir (CSV)",
+        "LOGINS": "Girişleri indir (CSV)",
+        "TRANSACTIONS": "İşlemleri indir (CSV)",
+        "VISITS": "Ziyaret adımlarını indir (CSV)"
+      }
+    },
+    "chart": {
+      "time": "Zaman",
+      "asChart": "Grafik olarak gör",
+      "asTable": "Tablo olarak gör",
+      "slider": "{title}: değerleri okumak için sağ ve sol ok tuşlarını kullanın",
+      "hint": "Birim: {unit}. Değeri görmek için grafiğin üzerine gelin ya da dokunun."
+    },
+    "help": {
+      "button": "Açıklama: {topic}",
+      "what": "Ne demek?",
+      "how": "Nasıl hesaplanır?",
+      "action": "Ne yapmalı?"
+    },
+    "kpiGroups": {
+      "visits": "Ziyaret ve üyelik",
+      "transactions": "İşlemler",
+      "money": "Para",
+      "problems": "Sorunlar"
+    },
+    "kpis": {
+      "VISITS": "Ziyaret",
+      "VISITORS": "Ziyaretçi",
+      "LOGINS": "Giriş",
+      "USERS_LOGGED_IN": "Giriş yapan kullanıcı",
+      "REJECTED_LOGINS": "Reddedilen giriş",
+      "NEW_USERS": "Yeni üye",
+      "TRANSACTIONS_CREATED": "Açılan işlem",
+      "TRANSACTIONS_COMPLETED": "Tamamlanan işlem",
+      "TRANSACTIONS_CANCELLED": "Yarıda kalan işlem",
+      "COMPLETION_RATE": "Tamamlanma oranı",
+      "COMPLETED_VOLUME": "Tamamlanan işlem tutarı",
+      "AVERAGE_TRANSACTION_VALUE": "Ortalama işlem tutarı",
+      "COMMISSION_REVENUE": "Komisyon geliri",
+      "NETWORK_COST": "Ağ ücreti gideri",
+      "REFUNDED_AMOUNT": "İade edilen tutar",
+      "DISPUTES_OPENED": "Açılan itiraz",
+      "FLAGS_CREATED": "İncelemeye düşen",
+      "MEDIAN_COMPLETION_MINUTES": "Tipik tamamlanma süresi"
+    },
+    "change": {
+      "none": "önceki dönemde yok",
+      "notRecorded": "karşılaştırma yok: kayıt {date} tarihinde başladı",
+      "same": "önceki dönemle aynı",
+      "up": "{amount} arttı",
+      "down": "{amount} azaldı",
+      "points": "{value} puan",
+      "good": "olumlu",
+      "bad": "olumsuz"
+    },
+    "series": {
+      "visits": "Ziyaret",
+      "visitors": "Ziyaretçi",
+      "logins": "Giriş",
+      "rejectedLogins": "Reddedilen giriş",
+      "newUsers": "Yeni üye",
+      "transactionsCreated": "Açılan",
+      "transactionsCompleted": "Tamamlanan",
+      "transactionsCancelled": "Yarıda kalan",
+      "completedVolume": "Tamamlanan tutar"
+    },
+    "panels": {
+      "visitsTrend": "Ziyaretler zaman içinde",
+      "loginsTrend": "Girişler zaman içinde",
+      "newUsersTrend": "Yeni üyeler zaman içinde",
+      "transactionsTrend": "İşlemler zaman içinde",
+      "volumeTrend": "Tamamlanan tutar zaman içinde",
+      "acquisition": "Ziyaretten işleme",
+      "funnel": "İşlemler nerede kalıyor?",
+      "stageDurations": "Her adım ne kadar sürüyor?",
+      "statusDistribution": "Bütün işlemlerin şu anki durumu",
+      "cancellations": "Yarıda kalma nedenleri",
+      "networks": "Ödeme ağları",
+      "activity": "Olaylar",
+      "loginReasons": "Ret nedenleri",
+      "loginCountries": "Girişlerin geldiği ülkeler",
+      "loginTopIps": "En çok reddedilen adresler",
+      "loginTable": "Giriş denemeleri",
+      "sessionList": "Ziyaret listesi",
+      "timeline": "Bu ziyarette ne yaptı?",
+      "viewsTrend": "Sayfa görüntülemeleri zaman içinde",
+      "topPages": "En çok bakılan sayfalar",
+      "exitPages": "Siteden ayrılınan sayfalar",
+      "topActions": "En çok basılan düğmeler",
+      "topErrors": "En çok görülen hatalar",
+      "referrers": "Nereden geliyorlar?",
+      "devices": "Cihaz türleri",
+      "countries": "Ülkeler",
+      "locales": "Site dili",
+      "components": "Bağlı olduğumuz servisler",
+      "outbound": "Gönderilecek ödemeler",
+      "notifications": "Bildirimler (son 24 saat)",
+      "reconciliation": "Para mutabakatı",
+      "database": "Veritabanı",
+      "heartbeat": "Arka plan işleri"
+    },
+    "acquisition": {
+      "visitors": "Siteye gelen",
+      "logins": "Yapılan giriş",
+      "usersLoggedIn": "Giriş yapan kullanıcı",
+      "newUsers": "Yeni üye olan",
+      "usersCreatedTransaction": "İşlem açan kullanıcı"
+    },
+    "funnel": {
+      "description": "Seçilen dönemde açılan işlemlerin kaçı hangi adıma ulaştı.",
+      "empty": "Bu dönemde açılan işlem yok.",
+      "lost": "{count} işlem burada yarıda kaldı",
+      "inProgress": "{count} işlem burada bekliyor",
+      "stages": {
+        "CREATED": "İşlem açıldı",
+        "ACCEPTED": "Alıcı kabul etti",
+        "SELLER_CONFIRMED": "Satıcı hazır dedi",
+        "PAYMENT_RECEIVED": "Ödeme geldi",
+        "ITEM_DELIVERED": "Eşya teslim edildi",
+        "COMPLETED": "Tamamlandı"
+      }
+    },
+    "durations": {
+      "stage": "Adım",
+      "median": "Tipik süre",
+      "p90": "10 işlemden 9'u bundan kısa",
+      "sample": "Ölçülen işlem",
+      "smallSample": "yalnız {count} işlem — kesin değil"
+    },
+    "cancellations": {
+      "stage": "Kaldığı yer: {stage}",
+      "unknownStage": "Hangi adımda kaldığı bilinmiyor"
+    },
+    "networks": {
+      "count": "{count} tamamlanan işlem"
+    },
+    "attention": {
+      "title": "Şu an bakmanız gerekenler",
+      "description": "Dönem seçiminden bağımsız, her zaman şu anki durum.",
+      "allGood": "Her şey yolunda. Şu an bekleyen bir iş ya da sorun yok.",
+      "critical": "Acil:",
+      "warning": "Dikkat:",
+      "other": "{count} kayıt ilgi bekliyor",
+      "otherAction": "Ayrıntı için Canlı akış sekmesine bakın.",
+      "oldest": "En eskisi: {time}",
+      "open": "İlgili sayfayı aç",
+      "items": {
+        "COMPONENT_OUTAGE": {
+          "title": "Bağlı olduğumuz {count} servis çalışmıyor",
+          "action": "Sistem sekmesinde hangisi olduğuna bakın. Steam ya da ödeme ağı kesintisinde işlem süreleri kendiliğinden durur; kesinti uzarsa kullanıcılara duyuru yapın."
+        },
+        "RECONCILIATION_MISMATCH": {
+          "title": "Cüzdandaki para ile kayıtlar tutmuyor ({count})",
+          "action": "Para göndermeyi onaylamadan önce Cüzdanlar sayfasında farkın nedenini bulun."
+        },
+        "PAYOUT_AWAITING_APPROVAL": {
+          "title": "{count} ödeme onayınızı bekliyor",
+          "action": "Cüzdanlar sayfasından adresi ve tutarı kontrol edip onaylayın. Onaylanana kadar kullanıcı parasını alamaz."
+        },
+        "OUTBOUND_FAILED": {
+          "title": "{count} ödeme gönderilemedi",
+          "action": "Cüzdanlar sayfasından nedenine bakın; çoğu zaman bakiye ya da ağ ücreti yetmemiştir."
+        },
+        "SETTLEMENT_AWAITING_ADMIN": {
+          "title": "{count} işlemde teslimatı sizin onaylamanız gerekiyor",
+          "action": "Sistem teslimattan kendisi emin olamadı. İşlemi açıp eşyanın alıcıda olduğunu kontrol edin."
+        },
+        "DISPUTE_ESCALATED": {
+          "title": "{count} itiraz kararınızı bekliyor",
+          "action": "İtirazlar sayfasından iki tarafın anlattıklarını okuyup karar verin."
+        },
+        "FLAG_PENDING": {
+          "title": "{count} kayıt inceleme bekliyor",
+          "action": "Şüpheli görünen işlem ya da hesapları inceleyip onaylayın ya da reddedin."
+        },
+        "TRANSACTION_OVERDUE": {
+          "title": "{count} işlemin süresi geçti ama hâlâ açık",
+          "action": "Süresi dolan işlem kendiliğinden kapanmalıydı. Sistem sekmesinde arka plan işlerinin çalıştığına bakın."
+        },
+        "TRANSACTION_ON_HOLD": {
+          "title": "{count} işlem dondurulmuş durumda",
+          "action": "Dondurma nedeni ortadan kalktıysa işlemi açıp devam ettirin ya da iptal edin."
+        },
+        "NOTIFICATION_FAILED": {
+          "title": "Son 24 saatte {count} bildirim ulaşmadı",
+          "action": "Aynı kanalda çoksa o kanalın ayarı bozulmuş olabilir. Tek tükse kullanıcı botu engellemiş ya da adresi yanlıştır."
+        },
+        "LOGIN_REJECTION_SPIKE": {
+          "title": "{count} adresten üst üste reddedilen giriş var",
+          "action": "Son bir saatte aynı adresten 10 ya da daha çok deneme geldi. Girişler sekmesinde nedenine bakın."
+        }
+      }
+    },
+    "severity": {
+      "INFO": "Bilgi",
+      "SUCCESS": "Başarılı",
+      "WARNING": "Dikkat",
+      "CRITICAL": "Acil"
+    },
+    "activityTypes": {
+      "VISIT_STARTED": "Ziyaretler",
+      "LOGIN": "Girişler",
+      "LOGIN_REJECTED": "Reddedilen girişler",
+      "USER_REGISTERED": "Yeni üyeler",
+      "TRANSACTION_STATUS": "İşlem adımları",
+      "PAYMENT_MOVEMENT": "Para hareketleri",
+      "DISPUTE_OPENED": "Açılan itirazlar",
+      "DISPUTE_RESOLVED": "Sonuçlanan itirazlar",
+      "FLAG_CREATED": "İncelemeye düşenler",
+      "FLAG_REVIEWED": "Sonuçlanan incelemeler",
+      "ADMIN_ACTION": "Yönetici işlemleri",
+      "NOTIFICATION_FAILED": "Ulaşmayan bildirimler"
+    },
+    "activity": {
+      "typeFilter": "Olay türü",
+      "allTypes": "Hepsi",
+      "empty": "Bu dönemde ve bu süzgeçlerle olay yok.",
+      "paused": "Eski olaylara baktığınız için otomatik yenileme durdu; liste yerinden oynamasın diye. Yeniden başlatmak için süzgeci ya da sekmeyi değiştirin.",
+      "more": "Daha fazla yükle",
+      "loadingMore": "Yükleniyor…",
+      "moreFailed": "Eski olaylar yüklenemedi. Yeniden deneyin.",
+      "otherAdminAction": "Yönetim işlemi",
+      "aUser": "Bir kullanıcı",
+      "anonymousVisitor": "Anonim ziyaretçi",
+      "someone": "Biri",
+      "aTransaction": "bir işlem",
+      "byAdmin": "yönetici yaptı",
+      "bySystem": "sistem kendisi yaptı",
+      "vpn": "VPN ya da Tor işareti var",
+      "ip": "IP: {ip}",
+      "cameFrom": "{host} üzerinden geldi",
+      "cameDirectly": "doğrudan geldi",
+      "firstPage": "ilk sayfa: {page}",
+      "openVisit": "Ziyareti aç",
+      "unknownPrice": "tutar bilinmiyor",
+      "VISIT_STARTED": "<user></user> siteye geldi — {country}, {device}",
+      "LOGIN": "<user></user> giriş yaptı — {country}, {device}",
+      "LOGIN_REJECTED": "<user></user> giriş yapamadı: {reason} — {country}",
+      "USER_REGISTERED": "<user></user> üye oldu",
+      "TRANSACTION_CREATED": "Yeni işlem açıldı: <tx></tx>, {price}",
+      "TRANSACTION_STATUS": "<tx></tx> işleminin yeni durumu: {status}",
+      "TRANSACTION_UPDATED": "<tx></tx> işleminde bir bilgi güncellendi",
+      "PAYMENT_MOVEMENT": "{movement}: {amount}, {network} ağı — {status}",
+      "DISPUTE_OPENED": "<tx></tx> işlemine itiraz edildi: {kind}",
+      "DISPUTE_RESOLVED": "<tx></tx> işleminin itirazı sonuçlandı: {result}",
+      "FLAG_CREATED": "İncelemeye düştü: {kind}",
+      "FLAG_REVIEWED": "İnceleme sonuçlandı: {kind} — {result}",
+      "ADMIN_ACTION": "Yönetici işlemi: {action}",
+      "NOTIFICATION_FAILED": "{channel} bildirimi ulaşmadı: {reason}",
+      "other": "Bir olay kaydedildi",
+      "notificationErrors": {
+        "refused": "alıcı ya da servis kabul etmedi",
+        "notFound": "adres bulunamadı",
+        "rateLimited": "çok fazla bildirim gönderildi, servis bekletti",
+        "timeout": "servis zamanında yanıt vermedi",
+        "unavailable": "servise ulaşılamadı",
+        "other": "servis hata bildirdi"
+      }
+    },
+    "filters": {
+      "steamId": "Kullanıcı (Steam ID)",
+      "steamIdPlaceholder": "17 haneli Steam ID",
+      "transactionId": "İşlem numarası",
+      "transactionIdPlaceholder": "İşlem sayfasındaki uzun numara",
+      "search": "Ara",
+      "searchPlaceholder": "Steam ID, ad ya da IP",
+      "outcome": "Sonuç",
+      "reason": "Ret nedeni",
+      "countryCode": "Ülke kodu",
+      "countryCodePlaceholder": "TR, DE, US…",
+      "identity": "Ziyaretçi",
+      "hasErrors": "Hata",
+      "errors": {
+        "steamId": "Steam ID 17 rakamdan oluşur.",
+        "transactionId": "İşlem numarasını tam yapıştırın (işlem sayfasının adresinde yazar)."
+      }
+    },
+    "reasons": {
+      "AUTH_FAILED": "Steam girişi doğrulanamadı",
+      "GEO_BLOCKED": "bulunduğu ülkeden erişim kapalı",
+      "SANCTIONS_MATCH": "yaptırım listesiyle eşleşti",
+      "AGE_BLOCKED": "Steam hesabı çok yeni",
+      "ACCOUNT_BANNED": "hesabı yasaklı",
+      "other": "başka bir neden"
+    },
+    "logins": {
+      "empty": "Bu dönemde giriş denemesi yok.",
+      "unknownPerson": "kim olduğu bilinmiyor",
+      "columns": {
+        "time": "Zaman",
+        "user": "Kullanıcı",
+        "outcome": "Sonuç",
+        "place": "Ülke",
+        "device": "Cihaz",
+        "ip": "IP adresi"
+      },
+      "outcome": {
+        "SUCCESS": "Girdi",
+        "REJECTED": "Reddedildi"
+      },
+      "success": "Başarılı giriş",
+      "rejected": "Reddedilen giriş",
+      "distinctUsers": "Farklı kullanıcı",
+      "distinctIps": "Farklı IP adresi",
+      "vpn": "VPN ya da Tor ile giriş",
+      "noRejectedIps": "Reddedilen deneme yok.",
+      "attempts": "{count} deneme",
+      "lastAttempt": "son deneme {time}",
+      "sanctionsList": "liste: {list}",
+      "accountAge": "hesap {days} günlük, en az {required} gün gerekiyor"
+    },
+    "visits": {
+      "empty": "Bu dönemde ve bu süzgeçlerle ziyaret yok.",
+      "anonymous": "Anonim ziyaretçi",
+      "visitNumber": "{number}. ziyareti",
+      "duration": "{total} ({active} ekranda)",
+      "pages": "{count} sayfa",
+      "actions": "{count} düğme",
+      "errors": "{count} hata",
+      "from": "{host} üzerinden geldi",
+      "fromDirect": "doğrudan geldi",
+      "path": "ilk sayfa: {entry}, son sayfa: {exit}",
+      "presence": {
+        "ACTIVE": "şu an sitede",
+        "BACKGROUND": "sekme arka planda"
+      },
+      "back": "Ziyaret listesine dön",
+      "notFound": "Bu ziyaret bulunamadı",
+      "notFoundHint": "Ziyaretler 180 gün saklanır; bu kayıt silinmiş olabilir.",
+      "direct": "Doğrudan ya da bilinmiyor",
+      "allOfUser": "Bu kullanıcının bütün ziyaretleri",
+      "facts": {
+        "started": "Başlangıç",
+        "state": "Durum",
+        "duration": "Süre",
+        "counts": "Ne kadar gezdi",
+        "source": "Nereden geldi",
+        "country": "Ülke",
+        "device": "Cihaz",
+        "language": "Site dili"
+      },
+      "totalVisits": "Ziyaret",
+      "visitors": "Ziyaretçi",
+      "knownVisits": "Kim olduğu bilinen ziyaret",
+      "averageDuration": "Ortalama ziyaret süresi",
+      "averageActive": "{time} ekranda",
+      "totalViews": "Sayfa görüntüleme",
+      "authenticatedViews": "Üyelerin görüntülemesi",
+      "pageVisitors": "{count} ziyaretçi",
+      "identity": {
+        "KNOWN": "Giriş yapanlar",
+        "ANONYMOUS": "Anonim olanlar"
+      },
+      "withErrors": "Hata görenler",
+      "count": "{count} ziyaret",
+      "beforeRecording": "Bu dönem için veri yok: ziyaret kaydı henüz başlamamıştı."
+    },
+    "endReasons": {
+      "CLOSED": "siteyi kapattı",
+      "LOGGED_OUT": "çıkış yaptı",
+      "IDLE": "sekmeyi açık bırakıp ayrıldı",
+      "LOST": "bağlantısı kesildi ya da tarayıcı kapandı",
+      "other": "ziyaret bitti"
+    },
+    "timeline": {
+      "PAGE_VIEW": "Sayfa açtı: {page}",
+      "arrivedFrom": "{host} üzerinden siteye geldi, açtığı sayfa: {page}",
+      "arrived": "Siteye doğrudan geldi, açtığı sayfa: {page}",
+      "actionWithDetail": "{action} ({detail})",
+      "ERROR": "Hata gördü: {error}",
+      "leftAndCameBack": "sayfayı yeniledi ya da kapatıp hemen geri döndü",
+      "leftToSteam": "Giriş yapmak için Steam'e gitti",
+      "HIDDEN": "başka sekmeye ya da uygulamaya geçti",
+      "VISIBLE": "siteye geri döndü",
+      "RETURNED": "açık kalan sekmeye geri döndü",
+      "other": "bir adım kaydedildi",
+      "unknownTransaction": "işlem #{id} (bulunamadı)",
+      "onPage": "sayfa: {page}",
+      "errorCode": "destek kodu: {code}",
+      "stayed": "bu sayfada {time} kaldı"
+    },
+    "routes": {
+      "landing": "Ana sayfa",
+      "notFound": "Bulunamayan sayfa",
+      "ageGate": "Hesap çok yeni uyarısı",
+      "authCallback": "Steam'den dönüş",
+      "geoBlock": "Ülke kapalı uyarısı",
+      "login": "Giriş",
+      "mobileAuthenticator": "Mobile Authenticator uyarısı",
+      "sanctions": "Yaptırım uyarısı",
+      "suspended": "Askıya alınmış hesap",
+      "dashboard": "Panel",
+      "invite": "Davet",
+      "notifications": "Bildirimler",
+      "privacy": "Gizlilik politikası",
+      "profile": "Profil",
+      "settings": "Ayarlar",
+      "support": "Destek",
+      "terms": "Kullanım koşulları",
+      "transactions": "İşlemlerim",
+      "transactionDetail": "İşlem ayrıntısı",
+      "newTransaction": "Yeni işlem",
+      "publicProfile": "Başka bir kullanıcının profili",
+      "other": "Başka bir sayfa"
+    },
+    "actions": {
+      "SIGN_IN_STEAM": "Steam ile giriş düğmesine bastı",
+      "SIGN_OUT": "çıkış düğmesine bastı",
+      "TOS_ACCEPT": "kullanım koşullarını kabul etti",
+      "TOS_DECLINE_OPEN": "kullanım koşullarını reddetmeye yöneldi",
+      "AUTHENTICATOR_RECHECK": "Mobile Authenticator'ı yeniden denetletti",
+      "TX_CREATE_ITEM_SELECT": "satmak için eşya seçti",
+      "TX_CREATE_ITEM_NEXT": "yeni işlemde eşya adımını geçti",
+      "TX_CREATE_NETWORK_TOGGLE": "yeni işlemde ödeme ağını değiştirdi",
+      "TX_CREATE_PRICE_NEXT": "yeni işlemde fiyat adımını geçti",
+      "TX_CREATE_BUYER_NEXT": "yeni işlemde alıcı adımını geçti",
+      "TX_CREATE_BACK": "yeni işlemde bir adım geri gitti",
+      "TX_CREATE_SUBMIT": "işlemi oluştur düğmesine bastı",
+      "INVITE_LINK_COPY": "davet bağlantısını kopyaladı",
+      "TX_ACCEPT_NETWORK": "kabul ederken ödeme ağını seçti",
+      "TX_ACCEPT_SUBMIT": "işlemi kabul et düğmesine bastı",
+      "SELLER_READY_CONFIRM": "satıcı olarak hazır olduğunu onayladı",
+      "PAYMENT_ADDRESS_COPY": "ödeme adresini kopyaladı",
+      "PAYMENT_AMOUNT_COPY": "ödeme tutarını kopyaladı",
+      "TRADE_OFFER_OPEN": "Steam takas sayfasını açtı",
+      "RECEIPT_OPEN": "teslim aldım penceresini açtı",
+      "RECEIPT_CONFIRM": "eşyayı teslim aldığını onayladı",
+      "TX_CANCEL_OPEN": "iptal penceresini açtı",
+      "TX_CANCEL_CONFIRM": "iptali onayladı",
+      "DISPUTE_OPEN": "itiraz formunu açtı",
+      "DISPUTE_SUBMIT": "itirazı gönderdi",
+      "DISPUTE_TX_HASH_SUBMIT": "itiraz için ödeme kanıtını gönderdi",
+      "DISPUTE_ESCALATE": "itirazı yöneticiye taşıdı",
+      "TRADE_URL_SAVE": "takas bağlantısını kaydetti",
+      "WALLET_CHANGE_START": "cüzdan adresini değiştirmeye başladı",
+      "WALLET_ADDRESS_CONFIRM": "cüzdan adresini onayladı",
+      "EMAIL_SAVE": "e-posta adresini kaydetti",
+      "EMAIL_VERIFY_SEND": "e-posta doğrulama kodu istedi",
+      "EMAIL_VERIFY_CONFIRM": "e-posta doğrulama kodunu gönderdi",
+      "NOTIFICATION_CHANNEL_TOGGLE": "bildirim kanalını açtı ya da kapattı",
+      "ACCOUNT_LINK": "bildirim hesabı bağladı",
+      "ACCOUNT_UNLINK": "bildirim hesabını kaldırdı",
+      "NOTIFICATIONS_READ_ALL": "bütün bildirimleri okundu yaptı",
+      "LANGUAGE_CHANGE": "site dilini değiştirdi",
+      "THEME_CHANGE": "temayı değiştirdi",
+      "SUPPORT_CONTACT": "destekle iletişime geçti",
+      "ACCOUNT_DEACTIVATE": "hesabını dondurmaya yöneldi",
+      "ACCOUNT_DELETE": "hesabını silmeye yöneldi",
+      "other": "bir düğmeye bastı"
+    },
+    "actionDetails": {
+      "TR": "Türkçe",
+      "EN": "İngilizce",
+      "ES": "İspanyolca",
+      "ZH": "Çince",
+      "DARK": "koyu",
+      "LIGHT": "açık",
+      "SYSTEM": "cihaz ayarı"
+    },
+    "errors": {
+      "UI_CRASH": "sayfa beklenmedik biçimde çöktü",
+      "NETWORK_ERROR": "sunucuya ulaşılamadı (internet kesik olabilir)",
+      "UNKNOWN": "bilinmeyen hata",
+      "INTERNAL_ERROR": "sunucuda beklenmeyen hata",
+      "UNAUTHORIZED": "oturumu geçerli değil",
+      "FORBIDDEN": "bu işlem için yetkisi yok",
+      "NOT_FOUND": "aradığı kayıt bulunamadı",
+      "RATE_LIMIT_EXCEEDED": "çok sık denediği için bekletildi",
+      "VALIDATION_ERROR": "girdiği bilgi kabul edilmedi",
+      "AUTH_FAILED": "Steam girişi doğrulanamadı",
+      "STEAM_UNAVAILABLE": "Steam yanıt vermedi",
+      "STEAM_API_UNAVAILABLE": "Steam yanıt vermedi",
+      "TEMPORARILY_LOCKED": "geçici olarak kilitlendi",
+      "ACCOUNT_BANNED": "hesabı yasaklı",
+      "AGE_BLOCKED": "Steam hesabı çok yeni",
+      "GEO_BLOCKED": "bulunduğu ülkeden erişim kapalı",
+      "SANCTIONS_MATCH": "yaptırım listesiyle eşleşti",
+      "TOS_NOT_ACCEPTED": "kullanım koşullarını kabul etmemiş",
+      "ACCOUNT_FLAGGED": "hesabı incelemede",
+      "ACCOUNT_SUSPENDED": "hesabı askıya alınmış",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Mobile Authenticator açık değil",
+      "STEAM_ACCOUNT_LIMITED": "Steam hesabı kısıtlı",
+      "STEAM_ACCOUNT_TOO_NEW": "Steam hesabı takas için çok yeni",
+      "BUYER_MOBILE_AUTHENTICATOR_INACTIVE": "alıcının Mobile Authenticator'ı açık değil",
+      "BUYER_STEAM_ACCOUNT_LIMITED": "alıcının Steam hesabı kısıtlı",
+      "BUYER_STEAM_ACCOUNT_TOO_NEW": "alıcının Steam hesabı çok yeni",
+      "BUYER_STEAM_ID_NOT_FOUND": "yazılan Steam ID ile kayıtlı alıcı yok",
+      "STEAM_ID_MISMATCH": "işlem başka bir Steam hesabı için",
+      "SELF_TRADE_NOT_ALLOWED": "kendisiyle işlem yapmaya çalıştı",
+      "INVENTORY_PRIVATE": "Steam envanteri gizli",
+      "INVENTORY_NOT_FOUND": "Steam envanteri bulunamadı",
+      "ITEM_ALREADY_LISTED": "eşya zaten başka bir işlemde",
+      "ITEM_NOT_IN_INVENTORY": "eşya envanterde yok",
+      "ITEM_NOT_TRACEABLE": "eşya takip edilemiyor",
+      "ITEM_NOT_TRADEABLE": "eşya takas edilemiyor",
+      "ITEM_NO_LONGER_AVAILABLE": "eşya artık satıcıda değil",
+      "PRICE_OUT_OF_RANGE": "fiyat izin verilen aralığın dışında",
+      "TIMEOUT_OUT_OF_RANGE": "süre izin verilen aralığın dışında",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "tutar bu ağ için çok küçük",
+      "NETWORK_NOT_ACCEPTED": "satıcı bu ağı kabul etmiyor",
+      "NETWORK_UNAVAILABLE": "bu ödeme ağı şu an kapalı",
+      "CONCURRENT_LIMIT_REACHED": "aynı anda açabileceği işlem sınırına ulaştı",
+      "NEW_ACCOUNT_LIMIT_REACHED": "yeni hesapların işlem sınırına ulaştı",
+      "CANCEL_COOLDOWN_ACTIVE": "çok iptal ettiği için bekletiliyor",
+      "SELLER_WALLET_ADDRESS_MISSING": "satıcının cüzdan adresi yok",
+      "REFUND_ADDRESS_REQUIRED": "iade adresi girmemiş",
+      "INVALID_WALLET_ADDRESS": "cüzdan adresi geçersiz",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "cüzdanını yeni değiştirdiği için bekliyor",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "ödeme adresi yeni olduğu için bekliyor",
+      "INVALID_TRADE_URL": "takas bağlantısı geçersiz",
+      "BUYER_TRADE_URL_INVALID": "alıcının takas bağlantısı geçersiz",
+      "TRANSACTION_NOT_FOUND": "işlem bulunamadı",
+      "TRANSACTION_ON_HOLD": "işlem dondurulmuş",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "işlem o sırada değişti",
+      "INVALID_STATE_TRANSITION": "işlem bu adım için uygun durumda değil",
+      "ALREADY_ACCEPTED": "işlem zaten kabul edilmiş",
+      "NOT_A_PARTY": "bu işlemin tarafı değil",
+      "NOT_BUYER": "bunu yalnız alıcı yapabilir",
+      "NOT_SELLER": "bunu yalnız satıcı yapabilir",
+      "PAYMENT_ALREADY_SENT": "ödeme zaten gönderilmiş",
+      "DUPLICATE_DISPUTE": "aynı itiraz zaten açık",
+      "DISPUTE_CLOSED": "itiraz kapanmış",
+      "INVALID_VERIFICATION_CODE": "doğrulama kodu yanlış",
+      "VERIFICATION_CODE_EXPIRED": "doğrulama kodunun süresi doldu",
+      "VERIFICATION_COOLDOWN": "yeni kod için beklemesi gerekiyor",
+      "CHANNEL_UNAVAILABLE": "bu bildirim kanalı kapalı",
+      "ALREADY_LINKED": "bu hesap zaten bağlı",
+      "HAS_ACTIVE_TRANSACTIONS": "açık işlemi olduğu için yapamadı",
+      "USER_NOT_FOUND": "kullanıcı bulunamadı",
+      "other": "tanımlanmamış bir hata"
+    },
+    "triggers": {
+      "Create": "satıcı işlemi açtı",
+      "BuyerAccept": "alıcı kabul etti",
+      "SellerConfirmReady": "satıcı göndermeye hazır olduğunu onayladı",
+      "ConfirmPayment": "ödeme doğrulandı",
+      "DeliverItem": "eşyanın teslim edildiği görüldü",
+      "Complete": "satıcıya ödeme yapıldı",
+      "DeliveryReversed": "takas geri alındı",
+      "Timeout": "süre doldu",
+      "SellerCancel": "satıcı iptal etti",
+      "BuyerCancel": "alıcı iptal etti",
+      "AdminCancel": "yönetici iptal etti",
+      "SellerDecline": "satıcı vazgeçti",
+      "AdminApprove": "inceleme sonunda onaylandı",
+      "AdminReject": "inceleme sonunda reddedildi",
+      "AdminResolveRefund": "yönetici iadeye karar verdi",
+      "AdminClearSettlement": "yönetici teslimatı onayladı",
+      "BuyerTradeUrlUpdate": "alıcı takas bağlantısını değiştirdi"
+    },
+    "movements": {
+      "BUYER_PAYMENT": "Alıcının ödemesi",
+      "SELLER_PAYOUT": "Satıcıya ödeme",
+      "BUYER_REFUND": "Alıcıya iade",
+      "EXCESS_REFUND": "Fazla ödemenin iadesi",
+      "WRONG_TOKEN_INCOMING": "Yanlış para birimiyle gelen ödeme",
+      "WRONG_TOKEN_REFUND": "Yanlış para biriminin iadesi",
+      "SPAM_TOKEN_INCOMING": "Değersiz (spam) para girişi",
+      "LATE_PAYMENT_REFUND": "Geç gelen ödemenin iadesi",
+      "INCORRECT_AMOUNT_REFUND": "Eksik ödemenin iadesi",
+      "SWEEP": "Ödemenin ana cüzdana taşınması",
+      "REFUND_FEE_SWEEP": "İade ücretinin ana cüzdana taşınması"
+    },
+    "movementStatus": {
+      "DETECTED": "görüldü, onay bekliyor",
+      "PENDING": "gönderilmeyi bekliyor",
+      "CONFIRMED": "tamamlandı",
+      "FAILED": "başarısız oldu"
+    },
+    "disputeTypes": {
+      "PAYMENT": "ödeme sorunu",
+      "DELIVERY": "teslimat sorunu",
+      "WRONG_ITEM": "yanlış eşya"
+    },
+    "disputeStatus": {
+      "OPEN": "açık",
+      "ESCALATED": "yönetici kararı bekliyor",
+      "CLOSED": "kapandı",
+      "RESOLVED_FOR_SELLER": "satıcı haklı bulundu",
+      "RESOLVED_FOR_BUYER": "alıcı haklı bulundu"
+    },
+    "flagTypes": {
+      "PRICE_DEVIATION": "fiyat piyasadan çok farklı",
+      "HIGH_VOLUME": "kısa sürede çok yüksek tutar",
+      "ABNORMAL_BEHAVIOR": "alışılmadık davranış",
+      "MULTI_ACCOUNT": "aynı kişinin birden çok hesabı olabilir",
+      "SANCTIONS_MATCH": "yaptırım listesiyle eşleşme",
+      "DELIVERY_REVERSED": "teslim edilen takas geri alındı"
+    },
+    "flagStatus": {
+      "PENDING": "bekliyor",
+      "APPROVED": "onaylandı",
+      "REJECTED": "reddedildi"
+    },
+    "channels": {
+      "PLATFORM": "Site içi",
+      "EMAIL": "E-posta",
+      "TELEGRAM": "Telegram",
+      "DISCORD": "Discord"
+    },
+    "components": {
+      "DATABASE": "Veritabanı",
+      "REDIS": "Hızlı bellek (Redis)",
+      "STEAM": "Steam bağlantısı",
+      "BLOCKCHAIN_TRON": "TRON ödeme ağı",
+      "BLOCKCHAIN_ETHEREUM": "Ethereum ödeme ağı"
+    },
+    "deviceTypes": {
+      "DESKTOP": "Bilgisayar",
+      "MOBILE": "Telefon",
+      "TABLET": "Tablet"
+    },
+    "system": {
+      "description": "Bu sekme seçilen döneme değil, her zaman şu ana bakar.",
+      "status": {
+        "UP": "Çalışıyor",
+        "DOWN": "Çalışmıyor",
+        "UNKNOWN": "Bilinmiyor"
+      },
+      "notes": {
+        "OUTAGE": "Kesinti ilan edildi; etkilenen işlemlerin süresi durduruldu.",
+        "PROBE_FAILED": "Son denetim başarısız oldu. Sürerse kesinti ilan edilecek."
+      },
+      "lastChecked": "Son denetim:",
+      "neverChecked": "henüz denetlenmedi",
+      "neverRun": "henüz çalışmadı",
+      "nothingWaiting": "bekleyen yok",
+      "columns": {
+        "network": "Ağ",
+        "awaitingApproval": "Onay bekleyen",
+        "pending": "Sırada",
+        "failed": "Başarısız",
+        "oldest": "En eskisi",
+        "channel": "Kanal",
+        "sent": "Ulaşan"
+      },
+      "reconciliation": {
+        "unknown": "Bilinmiyor",
+        "mismatch": "{count} uyuşmazlık",
+        "failed": "Son denetim tamamlanamadı",
+        "ok": "Kayıtlar tutuyor"
+      },
+      "heartbeat": {
+        "late": "Durmuş olabilir",
+        "ok": "Çalışıyor",
+        "last": "Son işaret:"
+      },
+      "database": {
+        "unknown": "Veritabanı ölçümü henüz yok.",
+        "usage": "{limit} sınırın {used} kadarı dolu ({share}).",
+        "usageNoLimit": "Boyut: {used}. Bu kurulumda boyut sınırı yok.",
+        "nearlyFull": "Dolmak üzere. Sınıra gelince site yeni kayıt yazamaz; barındırma planını büyütün.",
+        "backup": "Son tam yedek:",
+        "noBackup": "yedek kaydı yok"
+      }
+    },
+    "userDetail": {
+      "logins": "Giriş geçmişi",
+      "visits": "Ziyaretleri",
+      "all": "Hepsini gör",
+      "activity": "Bu kullanıcının bütün hareketlerini gör"
+    },
+    "transactionDetail": {
+      "visits": "Bu işlemi ilgilendiren ziyaretler"
+    },
+    "helpTopics": {
+      "VISITS": {
+        "what": "Siteye kaç kez gelindiği. Aynı kişi gün içinde üç kez gelirse üç ziyaret sayılır.",
+        "how": "Site açılınca başlar, kapatılınca biter. Sayfayı yenilemek, ikinci sekme açmak ya da Steam'e gidip dönmek yeni ziyaret sayılmaz. Botlar ve yönetim sayfaları sayılmaz.",
+        "action": "Düştüyse duyuru ya da reklam kaynaklarınıza bakın. Arttığı hâlde giriş artmıyorsa ana sayfa ilgi çekmiyor olabilir."
+      },
+      "VISITORS": {
+        "what": "Siteye gelen farklı kişi sayısına en yakın ölçü.",
+        "how": "Aynı tarayıcı bir gün içinde bir kez sayılır. Birden çok günlük dönemde sayı, günlük sayıların toplamıdır: üç gün üst üste gelen kişi üç kez sayılır.",
+        "action": "Uzun dönemlerde bunu 'şu kadar farklı insan' diye okumayın; günden güne karşılaştırmak için kullanın."
+      },
+      "LOGINS": {
+        "what": "Steam ile yapılan başarılı giriş sayısı.",
+        "how": "Her başarılı giriş bir kez sayılır; aynı kullanıcı birden çok kez girebilir.",
+        "action": "Ziyaret varken giriş yoksa Girişler sekmesinde ret olup olmadığına ve Sistem sekmesinde Steam'e bakın."
+      },
+      "USERS_LOGGED_IN": {
+        "what": "Dönemde en az bir kez giriş yapan farklı kullanıcı sayısı.",
+        "how": "Bir kullanıcı kaç kez girerse girsin bir kez sayılır.",
+        "action": "Yeni üye sayısıyla karşılaştırın: fark, geri dönen eski kullanıcılardır."
+      },
+      "REJECTED_LOGINS": {
+        "what": "Siteye alınmayan giriş denemeleri.",
+        "how": "Steam'in doğrulamadığı, ülkesi kapalı, yaptırım listesinde, hesabı çok yeni ya da yasaklı olduğu için geri çevrilen her deneme.",
+        "action": "Arttıysa Girişler sekmesinde nedenlere bakın. Tek adresten çok deneme, saldırı olabilir."
+      },
+      "NEW_USERS": {
+        "what": "İlk kez giriş yapıp üye olan kişiler.",
+        "how": "Dönemde açılan kullanıcı hesapları sayılır; sonradan silinenler de dahildir.",
+        "action": "Ziyaret artarken yeni üye artmıyorsa giriş sayfasında ayrılanlara Ziyaretler sekmesinden bakın."
+      },
+      "TRANSACTIONS_CREATED": {
+        "what": "Satıcıların açtığı yeni işlem sayısı.",
+        "how": "Dönemde oluşturulan bütün işlemler; sonradan iptal edilenler de sayılır.",
+        "action": "Düştüyse satıcıların eşya seçme ve fiyat adımlarında hata görüp görmediğine Ziyaretler sekmesinden bakın."
+      },
+      "TRANSACTIONS_COMPLETED": {
+        "what": "Eşyası teslim edilip satıcısına ödemesi yapılan işlemler.",
+        "how": "Dönemde tamamlananlar sayılır; işlem daha önce açılmış olabilir. Steam'in takas koruması nedeniyle tamamlanma günler sürer.",
+        "action": "Açılan işlem çok ama tamamlanan azsa aşağıdaki 'İşlemler nerede kalıyor?' bölümüne bakın."
+      },
+      "TRANSACTIONS_CANCELLED": {
+        "what": "Sonuca ulaşmadan kapanan işlemler: süresi dolan, iptal edilen ve iade edilenler.",
+        "how": "Dönemde kapananlar sayılır.",
+        "action": "Arttıysa 'Yarıda kalma nedenleri' bölümünde hangi nedenin öne çıktığına bakın."
+      },
+      "COMPLETION_RATE": {
+        "what": "Kapanan her 100 işlemden kaçının başarıyla bittiği.",
+        "how": "Tamamlananlar ÷ (tamamlananlar + yarıda kalanlar). Hâlâ süren işlemler hesaba girmez.",
+        "action": "İşlem sayısı azken oran çok oynar; birkaç işlemlik dönemlerde aceleyle yorumlamayın."
+      },
+      "COMPLETED_VOLUME": {
+        "what": "Tamamlanan işlemlerdeki eşyaların toplam fiyatı.",
+        "how": "Dönemde tamamlanan işlemlerin fiyatları toplanır. Bu sizin geliriniz değildir; geliriniz komisyondur.",
+        "action": "Büyüme için baktığınız ana sayı budur; işlem sayısıyla birlikte okuyun."
+      },
+      "AVERAGE_TRANSACTION_VALUE": {
+        "what": "Tamamlanan bir işlemin ortalama fiyatı.",
+        "how": "Tamamlanan tutar ÷ tamamlanan işlem sayısı.",
+        "action": "Küçülüyorsa ağ ücretinin komisyonu yeme payı artar; ağ ücreti gideriyle birlikte bakın."
+      },
+      "COMMISSION_REVENUE": {
+        "what": "Skinora'nın tamamlanan işlemlerden kazandığı komisyon.",
+        "how": "Dönemde tamamlanan işlemlerin komisyonları toplanır. Ağ ücretleri düşülmemiştir.",
+        "action": "Net kazancı görmek için ağ ücreti giderini bundan çıkarın."
+      },
+      "NETWORK_COST": {
+        "what": "Para göndermek için ödeme ağlarına (TRON, Ethereum) ödediğiniz ücret.",
+        "how": "Dönemde ağda onaylanan bütün gönderimlerin platforma maliyeti, USDT karşılığı olarak toplanır.",
+        "action": "Komisyon gelirine yaklaşıyorsa en düşük işlem tutarını yükseltmeyi ya da pahalı ağı kapatmayı düşünün."
+      },
+      "REFUNDED_AMOUNT": {
+        "what": "Alıcılara geri gönderilen para.",
+        "how": "Dönemde ağda onaylanan bütün iadeler: iptal, eksik, fazla ya da geç ödemeler.",
+        "action": "Arttıysa iptal nedenlerine ve itirazlara bakın."
+      },
+      "DISPUTES_OPENED": {
+        "what": "Kullanıcıların 'bir sorun var' diyerek açtığı itirazlar.",
+        "how": "Dönemde açılan itirazlar sayılır.",
+        "action": "Her itiraz bir kullanıcının beklediği anlamına gelir. İtirazlar sayfasından bekletmeden bakın."
+      },
+      "FLAGS_CREATED": {
+        "what": "Sistemin şüpheli bulup incelemeye ayırdığı işlem ve hesaplar.",
+        "how": "Olağan dışı fiyat, yüksek tutar ya da çoklu hesap gibi kurallara takılan kayıtlar sayılır.",
+        "action": "Çoğu haklı çıkıyorsa kurallar iyi çalışıyordur; çoğunu onaylıyorsanız sınırlar fazla sıkı olabilir."
+      },
+      "MEDIAN_COMPLETION_MINUTES": {
+        "what": "Bir işlemin açılıştan ödemeye kadar tipik süresi.",
+        "how": "Tamamlanan işlemler süreye göre dizilir, ortadaki alınır; birkaç çok uzun işlem sonucu bozmaz. Steam'in takas koruması bu sürenin içindedir.",
+        "action": "Uzadıysa 'Her adım ne kadar sürüyor?' bölümünde hangi adımın yavaşladığına bakın."
+      },
+      "attention": {
+        "what": "Şu an sizin yapmanız ya da bilmeniz gereken işler.",
+        "how": "Bekleyen onaylar, çözülmemiş itirazlar, geciken işlemler, servis kesintileri ve para farkları her yenilemede yeniden denetlenir.",
+        "action": "Önce 'Acil' olanlardan başlayın. Liste boşsa yapmanız gereken bir şey yoktur."
+      },
+      "visitsTrend": {
+        "what": "Ziyaret ve ziyaretçi sayısının saat saat ya da gün gün değişimi.",
+        "how": "İki güne kadar olan dönemler saatlik, uzunlar günlük gösterilir. Kayıt başlamadan önceki zaman boş bırakılır.",
+        "action": "Ani düşüşte Sistem sekmesine, ani artışta 'Nereden geliyorlar?' bölümüne bakın."
+      },
+      "loginsTrend": {
+        "what": "Başarılı ve reddedilen girişlerin zaman içindeki değişimi.",
+        "how": "Her giriş denemesi, yapıldığı saate ya da güne yazılır.",
+        "action": "Reddedilenler başarılıların üstüne çıkıyorsa Girişler sekmesinde nedenini bulun."
+      },
+      "newUsersTrend": {
+        "what": "Hangi saatte ya da günde kaç kişinin üye olduğu.",
+        "how": "İlk girişin yapıldığı an sayılır.",
+        "action": "Bir duyuru ya da reklamın işe yarayıp yaramadığını buradan görebilirsiniz."
+      },
+      "transactionsTrend": {
+        "what": "Açılan, tamamlanan ve yarıda kalan işlemlerin zaman içindeki değişimi.",
+        "how": "Her işlem, açıldığı, tamamlandığı ya da kapandığı güne yazılır; bu yüzden aynı işlem iki ayrı günde görünebilir.",
+        "action": "Yarıda kalanlar tamamlananları geçiyorsa bir adımda sorun vardır; aşağıdaki bölüme bakın."
+      },
+      "volumeTrend": {
+        "what": "Hangi gün ya da saatte ne kadarlık işlem tamamlandığı.",
+        "how": "O zaman diliminde tamamlanan işlemlerin fiyatları toplanır.",
+        "action": "Tek bir büyük işlem çubuğu uzatabilir; işlem sayısı grafiğiyle birlikte okuyun."
+      },
+      "acquisition": {
+        "what": "Siteye gelenlerin ne kadarının girişe ve işlem açmaya kadar ilerlediği.",
+        "how": "Sayılar dönem için ayrı ayrı hesaplanır; aynı kişiler izlenmez. Bu yüzden alttaki sayı üsttekinden büyük olabilir.",
+        "action": "En büyük düşüş neredeyse önce orayı iyileştirin."
+      },
+      "funnel": {
+        "what": "Seçilen dönemde AÇILAN işlemlerin adım adım kaçının ilerlediği.",
+        "how": "Yalnız o dönemde açılan işlemler izlenir; daha önce açılıp bu dönemde tamamlananlar burada yoktur. Bu yüzden üstteki 'tamamlanan işlem' sayısıyla aynı olmayabilir.",
+        "action": "Kırmızı 'yarıda kaldı' sayısı en çok hangi adımdaysa sorun oradadır. 'Bekliyor' olanlar hâlâ sürüyor."
+      },
+      "stageDurations": {
+        "what": "Bir adımdan sonrakine geçmenin ne kadar sürdüğü.",
+        "how": "Dönemde biten adımlar ölçülür. 'Tipik süre' ortadaki işlemin süresidir. Ölçülen işlem 5'ten azsa sonuç rastlantı olabilir; bu durumda sayı yanında yazar.",
+        "action": "Alıcının ödemesi uzuyorsa ödeme ekranına, teslimat uzuyorsa satıcıların bildirim alıp almadığına bakın."
+      },
+      "statusDistribution": {
+        "what": "Bugüne kadar açılmış bütün işlemlerin şu anki durumu.",
+        "how": "Dönem seçiminden etkilenmez; silinmemiş bütün işlemler sayılır.",
+        "action": "'Teslimat bekleniyor' gibi ara durumlarda birikme varsa o adımdaki işlemleri tek tek açın."
+      },
+      "cancellations": {
+        "what": "İşlemlerin neden ve hangi adımda sonuçsuz kaldığı.",
+        "how": "Dönemde kapanan işlemler, kapanma nedenine ve kapanmadan önceki durumuna göre gruplanır.",
+        "action": "Zaman aşımı öndeyse süreler kısa ya da bildirimler ulaşmıyor olabilir; iptaller öndeyse kullanıcılara nedenini sorun."
+      },
+      "networks": {
+        "what": "Tamamlanan tutarın ödeme ağlarına dağılımı.",
+        "how": "Dönemde tamamlanan işlemler, ödemenin yapıldığı ağa göre toplanır.",
+        "action": "Ucuz ağın payı düşükse satıcıları o ağa yönlendirmek ağ ücretini azaltır."
+      },
+      "activity": {
+        "what": "Sitede olan her şey, en yenisi üstte, cümle cümle.",
+        "how": "Ziyaret, giriş, işlem, para, itiraz, yönetici ve bildirim kayıtları tek listede birleştirilir.",
+        "action": "Bir kullanıcının ne yaşadığını görmek için Steam ID'sini, bir işlemi izlemek için işlem numarasını yazın."
+      },
+      "loginSuccess": {
+        "what": "Siteye başarıyla giren denemeler.",
+        "how": "Arama ve ülke süzgecine uyar; sonuç ve neden süzgecinden etkilenmez.",
+        "action": "Sıfırsa Steam bağlantısını Sistem sekmesinden denetleyin."
+      },
+      "loginRejected": {
+        "what": "Geri çevrilen denemeler.",
+        "how": "Arama ve ülke süzgecine uyar. Bu kayıt 27 Aralık 2026'da başladı; daha eski dönemlerde 'veri yok' yazar.",
+        "action": "Nedenlerin dağılımına hemen aşağıdan bakın."
+      },
+      "loginUsers": {
+        "what": "Başarıyla giren farklı kullanıcı sayısı.",
+        "how": "Aynı kullanıcı bir kez sayılır.",
+        "action": "Giriş sayısı bundan çok büyükse kullanıcılar oturumda kalamıyor olabilir."
+      },
+      "loginIps": {
+        "what": "Denemelerin geldiği farklı internet adresi sayısı.",
+        "how": "Başarılı ve reddedilen bütün denemelerin IP adresleri bir kez sayılır.",
+        "action": "Kullanıcı sayısından çok azsa birçok hesap aynı yerden giriyor demektir; çoklu hesap olabilir."
+      },
+      "loginVpn": {
+        "what": "Konumunu gizleyen bir ağ (VPN ya da Tor) üzerinden yapılan girişler.",
+        "how": "Giriş adresi bilinen gizleme ağlarıyla karşılaştırılır; yalnız başarılı girişlerde bakılır.",
+        "action": "Tek başına suç değildir. Aynı kullanıcıda başka şüpheli işaretler de varsa inceleyin."
+      },
+      "loginReasons": {
+        "what": "Girişlerin neden geri çevrildiği.",
+        "how": "Her ret tek bir nedene yazılır.",
+        "action": "'Hesap çok yeni' öndeyse gerçek kullanıcı kaybediyor olabilirsiniz; sınır Ayarlar sayfasındadır."
+      },
+      "loginCountries": {
+        "what": "Giriş denemelerinin hangi ülkelerden geldiği.",
+        "how": "Ülke, internet adresinden bulunur; VPN kullananlarda yanlış görünebilir.",
+        "action": "Beklemediğiniz bir ülkeden ani artış varsa ret nedenlerine bakın."
+      },
+      "loginTopIps": {
+        "what": "En çok geri çevrilen internet adresleri.",
+        "how": "Reddedilen denemeler adrese göre sayılır. Adrese basınca liste ona göre süzülür.",
+        "action": "Kısa sürede onlarca deneme varsa bu bir insan değil, otomatik deneme olabilir."
+      },
+      "loginTable": {
+        "what": "Tek tek bütün giriş denemeleri: kim, ne zaman, nereden, hangi cihazla.",
+        "how": "En yenisi üsttedir. Kayıtlar 1 yıl saklanır.",
+        "action": "'Giremiyorum' diyen kullanıcının Steam ID'sini arayın; neden geri çevrildiği satırda yazar."
+      },
+      "visitTotal": {
+        "what": "Açılan sayfa sayısı.",
+        "how": "Her sayfa açılışı bir kez sayılır; aynı sayfayı yeniden açmak yeniden sayılır.",
+        "action": "Ziyaret sayısına bölünce bir gelişte ortalama kaç sayfa gezildiğini görürsünüz."
+      },
+      "visitVisitors": {
+        "what": "Siteye gelen farklı kişi sayısına en yakın ölçü.",
+        "how": "Bir tarayıcı günde bir kez sayılır. Birden çok günde bu sayı günlük sayıların toplamıdır.",
+        "action": "Günden güne karşılaştırmak için kullanın; uzun dönemde farklı insan sayısı bundan azdır."
+      },
+      "visitAuthenticated": {
+        "what": "Giriş yapmış kullanıcıların açtığı sayfalar.",
+        "how": "Ziyaret sırasında giriş yapan kişinin girişten önce açtığı sayfalar da buna dahildir.",
+        "action": "Toplam görüntülemeye oranı düşükse ziyaretçiler üye olmadan ayrılıyor demektir."
+      },
+      "visitSessions": {
+        "what": "Siteye kaç kez gelindiği.",
+        "how": "Site açılınca başlar, son sekme kapanınca biter. Yenileme, ikinci sekme ve Steam'e gidip dönme aynı ziyarettir.",
+        "action": "Aşağıdaki listeden her ziyareti tek tek açabilirsiniz."
+      },
+      "visitKnown": {
+        "what": "Kimin yaptığı bilinen ziyaretler.",
+        "how": "Kullanıcı ziyaretin herhangi bir anında giriş yaptıysa bütün ziyaret ona bağlanır. Giriş yapmayanlar anonim kalır.",
+        "action": "Toplam ziyaretten çok azsa gelenlerin çoğu giriş yapmadan ayrılıyor demektir."
+      },
+      "visitDuration": {
+        "what": "Bir ziyaretin baştan sona ortalama süresi ve bunun ne kadarında sitenin gerçekten ekranda olduğu.",
+        "how": "İlk ve son hareket arası ölçülür. Başka sekmeye geçilen süre 'ekranda' sayılmaz.",
+        "action": "Çok kısaysa gelenler aradığını bulamıyor olabilir; 'Siteden ayrılınan sayfalar' bölümüne bakın."
+      },
+      "sessionList": {
+        "what": "Her satır bir ziyaret: kim, kaçıncı gelişi, ne kadar kaldı, nasıl ayrıldı.",
+        "how": "Dört bitiş vardır: siteyi kapattı · çıkış yaptı · sekmeyi açık bırakıp ayrıldı (30 dakika hareketsiz) · bağlantısı kesildi. Sonuncusu kesin değildir: tarayıcıdan 2 dakika haber alınamayınca böyle yazılır.",
+        "action": "Satıra basınca o ziyarette adım adım ne yapıldığını görürsünüz."
+      },
+      "timeline": {
+        "what": "Bu ziyarette yapılan her şey, saatiyle.",
+        "how": "Açılan sayfalar, basılan düğmeler ve görülen hatalar yazılır; giriş ve işlem adımları da araya eklenir. Yazılan metinler, adresler ve şifreler hiç kaydedilmez.",
+        "action": "Kırmızı satırlar kullanıcının gördüğü hatalardır; hemen öncesine bakınca nerede takıldığı anlaşılır."
+      },
+      "viewsTrend": {
+        "what": "Açılan sayfa ve ziyaretçi sayısının zaman içindeki değişimi.",
+        "how": "İki güne kadar saatlik, daha uzun dönemlerde günlük gösterilir.",
+        "action": "Sayfa sayısı artarken ziyaretçi artmıyorsa gelenler daha çok geziyor demektir."
+      },
+      "topPages": {
+        "what": "En çok açılan sayfalar.",
+        "how": "Her açılış sayılır; altında kaç ziyaretçinin açtığı yazar.",
+        "action": "'Bulunamayan sayfa' listede yukarıdaysa bir yerde kırık bağlantı vardır."
+      },
+      "exitPages": {
+        "what": "Ziyaretlerin hangi sayfada bittiği.",
+        "how": "Biten her ziyaretin son sayfası sayılır; hâlâ süren ziyaretler sayılmaz.",
+        "action": "Giriş ya da ödeme adımında çok ayrılma varsa o sayfada bir engel vardır."
+      },
+      "topActions": {
+        "what": "Ziyaretçilerin en çok bastığı düğmeler.",
+        "how": "Önceden belirlenmiş önemli düğmeler sayılır; ne yazıldığı kaydedilmez.",
+        "action": "Bir düğmeye çok basılıp işlem ilerlemiyorsa ardından hata çıkıyor olabilir."
+      },
+      "topErrors": {
+        "what": "Ziyaretçilerin karşısına en çok çıkan hatalar.",
+        "how": "Sitede gösterilen her hata ve sayfa çökmesi sayılır.",
+        "action": "'Sunucuda beklenmeyen hata' ve 'sayfa çöktü' bizim kusurumuzdur; geliştiriciye iletin. Ötekiler çoğunlukla kullanıcının eksik bilgisidir."
+      },
+      "referrers": {
+        "what": "Ziyaretçilerin hangi siteden geldiği.",
+        "how": "Yalnız sitenin adı kaydedilir. Adres çubuğuna yazanlar ve bilgisini gizleyenler 'doğrudan' görünür.",
+        "action": "Tanıtımın hangi kaynakta işe yaradığını buradan görün."
+      },
+      "devices": {
+        "what": "Bilgisayar, telefon ve tablet payı.",
+        "how": "Sayfa görüntülemeleri cihaz türüne göre sayılır.",
+        "action": "Telefon payı yüksekse yenilikleri önce telefonda deneyin."
+      },
+      "countries": {
+        "what": "Ziyaretçilerin hangi ülkelerden geldiği.",
+        "how": "Ülke, internet adresinden bulunur ve adres kaydedilmez. VPN kullananlarda yanlış olabilir.",
+        "action": "Bir ülke öne çıkıyorsa o dilde duyuru yapmayı düşünün."
+      },
+      "locales": {
+        "what": "Sitenin hangi dilde kullanıldığı.",
+        "how": "Sayfa görüntülemeleri, sayfanın açıldığı dile göre sayılır.",
+        "action": "Çok kullanılan dilin çevirilerine öncelik verin."
+      },
+      "components": {
+        "what": "Sitenin çalışmak için ihtiyaç duyduğu servisler.",
+        "how": "Arka planda düzenli denetlenen son sonuç gösterilir; bu sayfayı açmak yeni denetim başlatmaz.",
+        "action": "'Çalışmıyor' uzun sürerse barındırma ya da servis sağlayıcısına bakın. Steam kesintisinde beklemek yeterlidir."
+      },
+      "outbound": {
+        "what": "Satıcılara ödeme ve alıcılara iade olarak gönderilecek paralar.",
+        "how": "'Onay bekleyen' sizin onayınızı, 'sırada' olan sistemin göndermesini bekler.",
+        "action": "Onay bekleyenleri Cüzdanlar sayfasından onaylayın; başarısız varsa cüzdan bakiyesini denetleyin."
+      },
+      "notifications": {
+        "what": "Son 24 saatte e-posta, Telegram ve Discord ile gönderilen bildirimler.",
+        "how": "Her gönderim kanalına göre sayılır. Site içi bildirimler burada yoktur.",
+        "action": "Bir kanalda başarısızlar ulaşanlardan çoksa o kanalın bağlantısı bozulmuştur."
+      },
+      "reconciliation": {
+        "what": "Cüzdandaki gerçek para ile kayıtlarımızın karşılaştırması.",
+        "how": "Sistem ağdaki bakiyeyi düzenli olarak okuyup kayıtlarla karşılaştırır.",
+        "action": "Uyuşmazlık varsa fark açıklanana kadar para göndermeyi onaylamayın."
+      },
+      "database": {
+        "what": "Bütün kayıtların tutulduğu yerin doluluğu ve son yedeği.",
+        "how": "Doluluk ve son tam yedeğin zamanı düzenli olarak ölçülür.",
+        "action": "Yedek bir günden eskiyse ya da doluluk %80'i geçtiyse geliştiriciye haber verin."
+      },
+      "heartbeat": {
+        "what": "Süre takibi ve ödeme gibi arka plan işlerinin çalışıp çalışmadığı.",
+        "how": "Arka plan işçisi 30 saniyede bir işaret bırakır. 5 dakikadan uzun süre işaret yoksa durmuş sayılır.",
+        "action": "Durduysa işlem süreleri ve ödemeler ilerlemez; sunucuyu yeniden başlatmak gerekebilir."
+      }
+    }
   }
 }

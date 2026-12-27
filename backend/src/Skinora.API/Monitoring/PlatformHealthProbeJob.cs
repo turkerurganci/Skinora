@@ -95,7 +95,8 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
             var healthy = await _healthClient.IsHealthyAsync(component, CancellationToken.None);
             if (healthy is null) continue; // not configured → not monitored
 
-            var transition = _state.Record(component, healthy.Value, _options.FailureThreshold);
+            var transition = _state.Record(
+                component, healthy.Value, _options.FailureThreshold, _clock.GetUtcNow().UtcDateTime);
             probed.Add((component, healthy.Value));
             if (transition == HealthTransition.None) continue;
 

@@ -47,6 +47,9 @@
   --color-info: var(--sk-info);
   --color-info-soft: var(--sk-info-soft);
   --color-info-text: var(--sk-info-text);
+  --color-chart-1: var(--sk-chart-1);
+  --color-chart-2: var(--sk-chart-2);
+  --color-chart-3: var(--sk-chart-3);
 
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC",
@@ -122,6 +125,9 @@ html:not([data-theme="light"]) {
   --sk-shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4);
   --sk-shadow-raised: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -12px rgb(0 0 0 / 0.6);
   --sk-hero-glow: rgb(45 212 191 / 0.16);
+  --sk-chart-1: #14a899;
+  --sk-chart-2: #e8690f;
+  --sk-chart-3: #8b5cf6;
 
   /* Nötr ölçek ters: 50 en koyu zemin, 900 en açık metin. */
   --color-white: #121722;
@@ -273,6 +279,9 @@ html[data-theme="light"] {
   --sk-shadow-card: 0 1px 2px rgb(15 21 32 / 0.06), 0 1px 3px rgb(15 21 32 / 0.04);
   --sk-shadow-raised: 0 24px 48px -12px rgb(15 21 32 / 0.25);
   --sk-hero-glow: rgb(13 148 136 / 0.12);
+  --sk-chart-1: #0d9488;
+  --sk-chart-2: #d9560b;
+  --sk-chart-3: #7c3aed;
 
   --color-white: #ffffff;
   --color-blue-50: #f0fdfa;

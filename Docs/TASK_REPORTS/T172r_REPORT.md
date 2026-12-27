@@ -28,12 +28,12 @@ Takas koruması bitince alıcı eşyayı başka hesaba gönderebilir. Platform e
 
 - `backend/src/Modules/Skinora.Transactions/Application/Settlement/` — `SettlementReadSchedule.cs` (yeni), `SkipWhenRunningAttribute.cs` (yeni), `SettlementVerificationJob.cs`, `SettlementVerificationService.cs`, `SettlementTraceDecision.cs`, `SettlementSettingsProvider.cs`, `ISettlementSettingsProvider.cs`, `SettlementVerificationResult.cs`
 - `backend/src/Modules/Skinora.Transactions/Domain/Entities/Transaction.cs`; `backend/src/Modules/Skinora.Platform/.../SystemSettingSeed.cs`
-- `backend/src/Skinora.Shared/Persistence/Migrations/20261226224245_T172r_SettlementFastPoll.cs`
+- `backend/src/Skinora.Shared/Persistence/Migrations/20261227075907_T172r_SettlementFastPoll.cs` (T172s'in `20261227002838_T172s_AdminMonitoring`'inin üstünde; repodaki 70. migration)
 - `backend/src/Skinora.API/` — `BackgroundJobs/HangfireModule.cs`, `HangfireOptions.cs`, `Configuration/TransactionsModule.cs`, `appsettings.json`
 - `docker-compose.yml`, `.env.example`
 - `frontend/src/i18n/messages/{tr,en,es,zh}.json`, `frontend/src/lib/legal/operator.ts`, `legal.test.tsx`, `SettlementNotice.tsx` (yorum)
 - `e2e/` — yalnız yorumlar (davranış uyumlu; süre tavanları bırakıldı)
-- Belgeler: 02 v4.25, 03 v3.17, 05 v3.52, 06 v6.47, 08 v3.59, 09 v1.7, 10 v2.3, `plan/11_F9.md` v1.47, DEPLOY_RUNBOOK, DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
+- Belgeler: 02 v4.25, 03 v3.17, 05 v3.53, 06 v6.48, 08 v3.59, 09 v1.8, 10 v2.3, `plan/11_F9.md` v1.47, DEPLOY_RUNBOOK, DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
 
 ## Kabul Kriterleri Kontrolü
 
@@ -51,7 +51,7 @@ Takas koruması bitince alıcı eşyayı başka hesaba gönderebilir. Platform e
 
 ## Test Sonuçları
 
-**Tek seferde tamamen yeşil bir yerel tam koşu yok.** LocalDB yük altında `SqlClient` zaman aşımı veriyor; düşen testler her koşuda farklı ve tek başına geçiyor. Kesin sonucu CI verir.
+**İlk yapımda (T172s'ten önce) tek seferde tamamen yeşil bir yerel tam koşu yoktu.** LocalDB yük altında `SqlClient` zaman aşımı veriyor; düşen testler her koşuda farklı ve tek başına geçiyor. Kesin sonucu CI verir.
 
 | Tür | Sonuç | Detay |
 |---|---|---|
@@ -65,6 +65,21 @@ Takas koruması bitince alıcı eşyayı başka hesaba gönderebilir. Platform e
 | Betik testleri (compose, e2e-due) | ✓ 79/79 | |
 | Derleme / biçim | ✓ | Release 0 hata; `dotnet format --severity error` temiz |
 | E2E | Koşulmadı | `e2e/` değişikliği yalnız yorum; e2e lint/tsc de yerelde koşulmadı |
+
+### T172s dala alındıktan sonra (main `8361b6bf`, 2026-12-27)
+
+- Çakışma yalnız belgelerdeydi (8 dosya); iki tarafın kayıtları korundu. 05, 06 ve 09'da iki görev aynı sürüm numarasını almıştı; T172r'ninkiler bir artırıldı (v3.53, v6.48, v1.8).
+- Eski `20261226224245` migration'ı kaldırıldı, main'in snapshot'ından `dotnet ef` ile yeniden üretildi. Üretilen işlemler eskisiyle aynı; koşullu ayar adımı (yalnız hâlâ 60 olan ve yapılandırılmış satır) aynen taşındı. `has-pending-model-changes`: değişiklik yok.
+- T172s ile etkileşim: ayar satırları çakışmıyor (T172r 84–85'i günceller, T172s 87–88'i ekler; toplam 85). İzleme uçları mutabakatın sık yazılan damgalarını okumaz; "mutabakat kararı bekleyen" uyarısı yalnız `SettlementEscalatedAt`'e bakar. T172s'in yeni gece işi günde bir koşar; `SkipWhenRunning` yalnız mutabakat işindedir.
+
+| Tür | Sonuç |
+|---|---|
+| Backend (Release, LocalDB) | ✓ API 1705/1705 · Transactions 2230/2230 · Platform 255/255 · Shared 736/736 · Auth 148/148 · Users 62/62 — hepsi ilk koşuda; öteki modüller yeniden koşulmadı |
+| Frontend | ✓ 893/893 (tam vitest); tsc, prettier, `i18n:check` temiz |
+| Betik testleri (compose, e2e-due, Grafana) | ✓ 97/97 |
+| `dotnet format --severity error` | ✓ |
+
+Bozma tablosu birleştirmeden sonra yeniden koşulmadı (mutabakat kodu değişmedi).
 
 ## Bozma tablosu
 
@@ -132,14 +147,14 @@ M19: bellek içi Hangfire deposu bağlantı kapanınca kilidi kendisi düşürd�
 - Gerçek uç: yok — dış istek atan kod (istek biçimi) değişmedi; değişen yalnız okumanın sıklığı ve zamanı. 20 sn'lik hız gerçek Steam'e karşı bu görevde ölçülmedi: dayanak 08 §2.6'daki 2026-12-08 ölçümü (20 istek/dk temiz; ev IP'si, tek gün). Sunucu IP'sinde sürekli 6–8 istek/dk ölçülmedi.
 
 ## Altyapı Değişiklikleri
-- Migration: Var — `T172r_SettlementFastPoll` (nullable kolon + koşullu ayar güncellemesi). Down kolonu düşürür.
+- Migration: Var — `20261227075907_T172r_SettlementFastPoll` (T172s'inkinden sonra; nullable kolon + koşullu ayar güncellemesi). Down kolonu düşürür.
 - Config/env değişikliği: Var — `Hangfire:SchedulePollingIntervalSeconds` (5), `SettlementFastPoll:Enabled` (`SETTLEMENT_FAST_POLL_ENABLED`, boş = açık)
 - Docker değişikliği: Var — `docker-compose.yml` backend ortamına bir satır
 - Yeni dış bağımlılık: Yok
 
 ## Commit & PR
 - Branch: `task/T172r-settlement-fast-poll`
-- Commit: `6bced489` (görev tanımı) · `09e4ddf6` (kod + testler) · `05ffb5d3` (belgeler, rapor) · PR numarası commit'i
+- Commit: `6bced489` (görev tanımı) · `09e4ddf6` (kod + testler) · `05ffb5d3` (belgeler, rapor) · PR numarası commit'i · main birleştirmesi (T172s, migration yeniden üretildi)
 - PR: #420
 - CI: yöneticide (yönetici düzeni — yapım ajanı CI izlemez)
 
