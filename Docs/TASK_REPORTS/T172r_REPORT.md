@@ -1,6 +1,6 @@
 # T172r — Sık mutabakat okuması: takas koruması biterken 20 sn'de bir okuma, ikinci görüş 60 → 10 dk (⚠ PARA)
 
-**Faz:** F9 | **Durum:** ⏳ Yapım bitti — bağımsız doğrulama bekliyor | **Tarih:** 2026-12-27
+**Faz:** F9 | **Durum:** ✓ Tamamlandı (bağımsız doğrulama tur 1 PASS) | **Tarih:** 2026-12-27
 
 ---
 
@@ -31,23 +31,25 @@ Takas koruması bitince alıcı eşyayı başka hesaba gönderebilir. Platform e
 - `backend/src/Skinora.Shared/Persistence/Migrations/20261227075907_T172r_SettlementFastPoll.cs` (T172s'in `20261227002838_T172s_AdminMonitoring`'inin üstünde; repodaki 70. migration)
 - `backend/src/Skinora.API/` — `BackgroundJobs/HangfireModule.cs`, `HangfireOptions.cs`, `Configuration/TransactionsModule.cs`, `appsettings.json`
 - `docker-compose.yml`, `.env.example`
-- `frontend/src/i18n/messages/{tr,en,es,zh}.json`, `frontend/src/lib/legal/operator.ts`, `legal.test.tsx`, `SettlementNotice.tsx` (yorum)
+- `frontend/src/i18n/messages/{tr,en,es,zh}.json`, `legal.test.tsx` (`lib/legal/operator.ts` main birleştirmesinden sonra diff'te değil: tarih main'de zaten 2026-12-27), `SettlementNotice.tsx` (yorum)
 - `e2e/` — yalnız yorumlar (davranış uyumlu; süre tavanları bırakıldı)
 - Belgeler: 02 v4.25, 03 v3.17, 05 v3.53, 06 v6.48, 08 v3.59, 09 v1.8, 10 v2.3, `plan/11_F9.md` v1.47, DEPLOY_RUNBOOK, DEFERRED_BACKLOG, DOC_CHANGELOG, tracker
 
 ## Kabul Kriterleri Kontrolü
 
-| # | Kriter | Sonuç | Kanıt |
-|---|---|---|---|
-| 1 | Pencere −10 dk, 20 sn, iş 10 sn, Hangfire yoklaması uygun | ✓ | `SettlementVerificationJobTests.FastWindow_Edges` (−601 sn okunmaz, −600 okunur; sorgu ile `IsInFastWindow` her sınırda aynı); `ShortPeriodJobTests` (yoklama 5 sn, cron kabul edilir); LocalDB ölçümü aşağıda |
-| 2 | İkinci görüş 60 → 10 (kod, seed, migration, 02, metinler) | ✓ | `SettlementSettingsProviderTests`, `SeedDataTests`, `SettlementFastPollMigrationRehearsalTests` (60 → 10; 1/30/120 ve yapılandırılmamış 60 korunur; Down 10 → 60), `legal.test.tsx` |
-| 3 | Kuyruğun en çok yarısı; 20/40/60 sn | ✓ | `FastLane_SharesHalfOfThePlatformQueue` (1/2/3/6 işlem → 20/40/60/120 sn, 10 dk'da 30 okuma, 6 ardışık turda ≤ 3); `BothLanesFull_StayWithinEightRequestsAMinute…` |
-| 4 | +2 sa'te 15 dk'ya dönüş | ✓ | `StillProtected_TwoHoursAfterEligible_FallsBackToTheOrdinaryInterval` (390 sık okuma, sonra 15 dk'da bir) |
-| 5 | Erken ödeme / iade / eskalasyon yok; tamamlanan çift kaybolmaz | ✓ | `AVerdictBeforeEligible_IsNotActedOn` (6 hüküm, iade kapısı açık), `Hold_*`, `Exhaustive_*` (−75 dk'dan başlayan 78.125 dizi), `ThePairCompletedEarly_SurvivesTheBuyerMovingTheItem_PaidAtEligible`, `AnItemGoneBeforeEligible_ReachesTheAdmin_OnlyAtEligible` (gerçek iş + servis, SQL Server) |
-| 6 | Anomali ≥ 10 dk sürmeli | ✓ | `AnomalyReadEvery20Seconds_IsConfirmedAtTenMinutes_NotAtTheSecondRead`, `FirstAnomalousRead_…StillThereTenMinutesLater_IsTheVerdict` |
-| 7 | Çakışan tur worker tutmaz; 429 davranışı ve istek biçimi değişmez | ✓ | `ShortPeriodJobTests.ATickThatFindsARunInProgress_EndsAtOnce…` (gerçek Hangfire sunucusu); `sidecar-steam/` ve istek atan C# istemcisi diff'te yok |
-| 8 | Testler + bozma tablosu | ✓ | Aşağıda |
-| 9 | Belgeler | ✓ | Yukarıdaki liste |
+Sonuç sütunu bağımsız doğrulamanındır (tur 1, HEAD `890b9c83`).
+
+| # | Kriter | Sonuç | Kanıt (yapım) | Kanıt (doğrulama) |
+|---|---|---|---|---|
+| 1 | Pencere −10 dk, 20 sn, iş 10 sn, Hangfire yoklaması uygun | ✓ | `SettlementVerificationJobTests.FastWindow_Edges` (−601 sn okunmaz, −600 okunur; sorgu ile `IsInFastWindow` her sınırda aynı); `ShortPeriodJobTests` (yoklama 5 sn, cron kabul edilir); LocalDB ölçümü aşağıda | Kendi ölçümü (gerçek SQL deposu, aynı Hangfire seçenekleri): 120 sn'de 12 tur, 10 sn aralıkla |
+| 2 | İkinci görüş 60 → 10 (kod, seed, migration, 02, metinler) | ✓ | `SettlementSettingsProviderTests`, `SeedDataTests`, `SettlementFastPollMigrationRehearsalTests` (60 → 10; 1/30/120 ve yapılandırılmamış 60 korunur; Down 10 → 60), `legal.test.tsx` | Migration provası LocalDB'de yeşil; mesaj dosyalarında 60 dk kalmadı |
+| 3 | Kuyruğun en çok yarısı; 20/40/60 sn | ~ (kabul edilebilir) | `FastLane_SharesHalfOfThePlatformQueue` (1/2/3/6 işlem → 20/40/60/120 sn, 10 dk'da 30 okuma, 6 ardışık turda ≤ 3); `BothLanesFull_StayWithinEightRequestsAMinute…` | Okuma = 2 istek varsayımıyla tam; çok sayfalı envanterde aşılır (S4-1) |
+| 4 | +2 sa'te 15 dk'ya dönüş | ✓ | `StillProtected_TwoHoursAfterEligible_FallsBackToTheOrdinaryInterval` (390 sık okuma, sonra 15 dk'da bir) | İlk korumasız görüş kaydedildiyse son 10 dk uzar; kriterle uyumlu, belgeli |
+| 5 | Erken ödeme / iade / eskalasyon yok; tamamlanan çift kaybolmaz | ✓ | `AVerdictBeforeEligible_IsNotActedOn` (6 hüküm, iade kapısı açık), `Hold_*`, `Exhaustive_*` (−75 dk'dan başlayan 78.125 dizi), `ThePairCompletedEarly_SurvivesTheBuyerMovingTheItem_PaidAtEligible`, `AnItemGoneBeforeEligible_ReachesTheAdmin_OnlyAtEligible` (gerçek iş + servis, SQL Server) | İki bağımsız katman (`HoldUntilEligible` + `DecideAsync` reddi); `SellerPayoutQueueJob` da ayrıca denetliyor |
+| 6 | Anomali ≥ 10 dk sürmeli | ✓ | `AnomalyReadEvery20Seconds_IsConfirmedAtTenMinutes_NotAtTheSecondRead`, `FirstAnomalousRead_…StillThereTenMinutesLater_IsTheVerdict` | Temiz okuma damgayı siliyor, okunamayan tur dokunmuyor |
+| 7 | Çakışan tur worker tutmaz; 429 davranışı ve istek biçimi değişmez | ✓ | `ShortPeriodJobTests.ATickThatFindsARunInProgress_EndsAtOnce…` (gerçek Hangfire sunucusu); `sidecar-steam/` ve istek atan C# istemcisi diff'te yok | Kendi ölçümü (gerçek SQL deposu): iş sürerken gelen 2 tur `Deleted`, kilit sonra bırakıldı, başarısız 0 (kalıcı testi yok, S4-4) |
+| 8 | Testler + bozma tablosu | ✓ | Aşağıda | Koşulan testler aşağıda; bozma tablosu yeniden koşulmadı |
+| 9 | Belgeler | ✓ | Yukarıdaki liste | Belgeler kodla karşılaştırıldı |
 
 ## Test Sonuçları
 
@@ -139,9 +141,24 @@ M19: bellek içi Hangfire deposu bağlantı kapanınca kilidi kendisi düşürd�
 ## Doğrulama
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | Bekliyor (bağımsız doğrulama yöneticide) |
-| Bulgu sayısı | — |
-| Düzeltme gerekli mi | — |
+| Doğrulama durumu | ✓ PASS — bağımsız doğrulama tur 1 (2026-12-27 12:42–12:54 yerel), HEAD `890b9c83`, taban `origin/main` `8361b6bf` |
+| Bulgu sayısı | S1: 0 · S2: 0 · S3: 0 · S4: 5 |
+| Düzeltme gerekli mi | Hayır. Yanlış ya da erken ödeme/iade yolu bulunmadı; S4'ler `DEFERRED_BACKLOG` §13'te |
+
+**Yöntem sapması:** doğrulayıcı yapım raporunu kod, test, belge ve ölçüm incelemesi bittikten sonra, ama verdict dosyasını yazmadan önce açtı; talimat verdict yazılmadan okunmamasını istiyordu. Hüküm ile S4-1 ve S4-2 raporu okumadan önce oluşmuştu; yine de sıra harfiyen tutulmadı.
+
+**Doğrulamada koşulanlar:** Transactions `Category=Unit` 518/518 · Transactions Settlement + TradeProtection + TransactionReadiness (LocalDB) 258/258 · API ShortPeriodJob + migration provaları + Hangfire + Settlement (LocalDB) 77/77. Tam paket, frontend ve sidecar yerelde koşulmadı (dayanak: dal CI `52080202498`, HEAD `890b9c83`, CI Gate success); E2E koşulmadı. Gerçek uç kapısı uygulanmaz (istek biçimi değişmedi). Ön kapılar (çalışma ağacı, main CI son 3 koşu, repo hafızası) geçti; mini güvenlik kontrolü temiz.
+
+**Bulgular (S4):**
+- S4-1 — bütçe okuma sayısıyla tutuluyor; çok sayfalı envanterde sık okuma kuyruğun yarısını aşar (2 sayfa 9, 3 sayfa 12 istek/dk). Yapım raporunun sınırlılıklarında yoktu.
+- S4-2 — kaydı `DbUpdateConcurrencyException` dışında bir hatayla sürekli düşen satır sık okuma sırasını tıkar (koddan okundu, üretilmedi; ödeme açılmaz). Yapım raporunun sınırlılıklarında yoktu.
+- S4-3 — eşzamanlı yazma logu, çakışma `ApplyReversalAsync`'in ikinci kaydında olursa yanıltıcı.
+- S4-4 — kilit filtresinin gerçek SQL deposunda kalıcı testi yok.
+- S4-5 — `StateActionPanel.test.tsx:400` yorumunda eski 60 dk.
+
+**Ölçülmeyen (sahip bilmeli):** sunucu IP'sinden sürekli 6–8 istek/dk gerçek Steam'e karşı ölçülmedi (429 sürerse `SETTLEMENT_FAST_POLL_ENABLED=false`); geri almanın listeye yansıma süresi ölçülmedi, 10 dk'lık ikinci görüş 60 dk'dan zayıf bir paydır (sahip kararı).
+
+**Yapım raporuyla fark:** yalnız kriter 3 (yapım ✓, doğrulama ~) ve raporda olmayan S4-1, S4-2.
 
 ## Gerçek Uç
 - Gerçek uç: yok — dış istek atan kod (istek biçimi) değişmedi; değişen yalnız okumanın sıklığı ve zamanı. 20 sn'lik hız gerçek Steam'e karşı bu görevde ölçülmedi: dayanak 08 §2.6'daki 2026-12-08 ölçümü (20 istek/dk temiz; ev IP'si, tek gün). Sunucu IP'sinde sürekli 6–8 istek/dk ölçülmedi.
@@ -156,7 +173,7 @@ M19: bellek içi Hangfire deposu bağlantı kapanınca kilidi kendisi düşürd�
 - Branch: `task/T172r-settlement-fast-poll`
 - Commit: `6bced489` (görev tanımı) · `09e4ddf6` (kod + testler) · `05ffb5d3` (belgeler, rapor) · PR numarası commit'i · main birleştirmesi (T172s, migration yeniden üretildi)
 - PR: #420
-- CI: yöneticide (yönetici düzeni — yapım ajanı CI izlemez)
+- CI: dal CI `52080202498` (HEAD `890b9c83`) success; kapanış commit'inin CI'ı ve merge yöneticide
 
 ## Known Limitations / Follow-up
 - **Pencere daralır, kapanmaz.** Alıcı korumadan çıkan eşyayı iki görüş tamamlanmadan (10 dk + bir okuma) taşırsa işlem yine admin'e düşer.

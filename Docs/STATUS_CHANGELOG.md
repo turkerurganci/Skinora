@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-27 — T172r ⏳ yapım bitti (PR #420): takas koruması biterken mutabakat okuması 20 sn'de bir (platform kuyruğunun en çok yarısı), ikinci görüş 60 → 10 dk, erken okuma karar vermez; T172s (#421, #422) dala alındı, migration onun üstüne yeniden üretildi; doğrulama bekliyor (⚠ PARA).
+
 **Önceki güncelleme:** 2026-12-27 — T172s ✓ (#421 `ead9bc18`, doğrulama tur 2 PASS): admin izleme sistemi; 2026-12-27 04:25Z deneme yayınına kuruldu, gerçek tarayıcı ziyareti kaydedildi. Sıradaki: T172r (#420) — doğrulama yeniden başlatılacak, migration'ı T172s'nin üstüne yeniden üretilecek.
 
 **Önceki güncelleme:** 2026-12-27 — T172s ⏳ yapım bitti: admin izleme sistemi (girişler, ziyaret ziyaret kim ne yaptı, işlem hunisi, canlı akış); bağımsız doğrulama ve kurulum bekliyor.
