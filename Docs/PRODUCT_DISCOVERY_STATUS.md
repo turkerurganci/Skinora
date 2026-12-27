@@ -323,6 +323,9 @@ Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öne
 | Ağ kapasitesi (**özellikle gösterilecek**) | TRON, izleme kapasitesi büyütülene kadar pazar yerinde kapalı; o zamana kadar yalnız Ethereum. Sipariş tavanı yalnız TRON'da. Ethereum'da açılıştan önce bakiye mutabakatı seyrekleştirilir ya da ücretli plana geçilir | Öneri ⚠ |
 | Para çıkış sınırları (**özellikle gösterilecek**) | Satıcı ödemesi (ağ başına 24 saatte 9.000 $) ve iade (100 $) tavanları iki kanalda ortak kalır, yükseltilmez. Pazar yeri ödemede en çok üçte ikisini, kendiliğinden giden iadede yarısını kullanır; aşan **pazar yeri** ödemesi sırada bekler. Tavan dolarsa **P2P ödemesi beklemez, bugünkü gibi başarısız olur** ve yöneticiye düşer; pazar yeri bunu sıklaştırabilir. Ödenmiş ama satıcıya gitmemiş toplam 60.000 $'ı aşınca o ağda yeni sipariş durur. Başarısız P2P ödemesi bugün elle çözülür, yeniden gönderme aracı bulunamadı. Tavanın büyütülmesi ve P2P'nin de beklemesi açılıştan önce sahibe sorulur | Öneri ⚠ |
 | Bekleyen ödemenin güvenliği | Para, yer açılana kadar siparişin kendi adresinde kalır. Göndermeden hemen önce itiraz, dondurma ve iade yeniden bakılır; aynı işlem için hem ödeme hem iade gidemez | Öneri ⚠ |
+| Toplam değişirse | Alıcı onaylarken fiyat, komisyon ya da ağ ücreti değişirse yeni toplam için yeniden onay istenir | Öneri ⚠ |
+| Yöneticinin kaldırdığı ilan | Yeniden açılmaz; aynı eşyayla yeni ilan incelemeye düşer | Öneri ⚠ |
+| Varsayılan görünüm | Pazar yeri açılınca bütün site açık renkle başlar; kullanıcının seçtiği görünüm korunur | Öneri ⚠ |
 | Aynı ürün tanımı | Aynı Steam pazar adı; aşınma, desen, çıkartma teklif satırında | Öneri ⚠ |
 | Satıcı gizliliği | Sipariş onaylanmadan Steam profili gösterilmez | Öneri ⚠ |
 | İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma. Gizli envanter bütün ilanları gizler. Kendi koşulu yüzünden geçemeyen "Satın al" denemesi saatte 10 | Öneri ⚠ |

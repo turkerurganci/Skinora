@@ -1776,7 +1776,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Gönderiliyor | "Eşyanın satıcıda olduğuna bakılıyor…"; ikinci basış istek göndermez |
 | Başarılı | → S29 |
 | Fiyat değişti | "Satıcı fiyatı değiştirdi: 50.00 → 52.00 USDT. Yeni toplam 53.04 USDT." + "Yeni fiyatla sipariş ver" / "Vazgeç" |
-| Ağ ücreti ya da komisyon değişti | **Açık soru** (para): 02 §24.4 yalnız fiyat değişince yeniden onay ister; sayfa açıkken TRON ağ ücreti ya da komisyon oranı değişirse ne olacağı yazmaz. Karar gelmeden uygulanmaz |
+| Ağ ücreti ya da komisyon değişti | Sipariş oluşmaz; değişen satır ve yeni toplam gösterilir, yeniden onay istenir (02 §24.4) |
 | Başkası aldı | "Bu eşyayı az önce başkası aldı." + sıradaki teklif kartı |
 | Teklif satışta değil | "Bu teklif artık satışta değil." + sıradaki teklif kartı. Satıcı tarafındaki neden söylenmez |
 | Kendi ilanı | "Kendi ilanını satın alamazsın." |
@@ -1913,7 +1913,7 @@ Birden çok neden varsa hepsi alt alta yazar. Kendiliğinden biten nedende açma
 | Sitede en ucuz | Başka satıcıların en ucuz teklifi |
 | Fiyatın | — |
 | Kalan | Gün; 3 gün ve altında uyarı rengi |
-| Eylem | Düzenle, Kaldır; siparişte "Siparişe git"; kapananda "Yeniden aç" (reddedilende yok; ekibimizin kaldırdığında açık soru, 03 §13.4) |
+| Eylem | Düzenle, Kaldır; siparişte "Siparişe git"; kapananda "Yeniden aç" (reddedilende ve ekibimizin kaldırdığında yok, 03 §13.4) |
 
 Durum rozetleri: "En ucuz sensin" · "Listede" · "Sipariş var" · "İncelemede" · "Gizli" + neden (ilana özgü: "Satılabilir ağ yok", "Ödeme adresin bekleme süresinde") · "Süresi doldu" · "Reddedildi" + gerekçe · "Kaldırıldı" + neden (sen kaldırdın, ekibimiz kaldırdı + gerekçe, eşya envanterinde yok, siparişi reddettin, özel satışa kondu) · "Satıldı". Süzgeç: satışta, gizli, incelemede, kapananlar.
 
@@ -2827,7 +2827,7 @@ Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve 
 | Başlık | Tek satır, 64 px | İki satır: arama (72) + kategoriler (44) | Pazar yerine özgü başlık (§7.8) |
 | Birincil düğme | Sayfada tek | "Ara" + sayfanın eylemi | Arama alanına bitişik "Ara" sayılmaz. Teklif satırlarında "Satın al" `outline`, kutuda `primary` |
 | Eşya görseli | Nadirlik ışığı + alt şerit | Nötr zemin, adın yanında 8 px nadirlik karesi | Pazar yerinde nötr zemin: yan yana çok kartta ışık fiyatı bastırıyor. `ItemImage`'a seçenek olarak eklenir |
-| Varsayılan tema | Koyu | Açık | **Açık soru.** Karar gelene kadar kural aynı: kullanıcının `sk_theme` tercihi, yoksa koyu |
+| Varsayılan tema | Koyu | Açık | Pazar yeri açıldığında **bütün sitenin** varsayılanı açık olur; kullanıcının kayıtlı `sk_theme` tercihi korunur. Gerekçe: aynı sitede sayfadan sayfaya tema değişmesin. O zamana kadar bugünkü kural (koyu) sürer (öneriyle kaydedildi — ⚠) |
 | Tablo, dar ekran | Kart (§9.4) | Yatay kaydırma | Kart |
 
 **Yeni belirteçler:**

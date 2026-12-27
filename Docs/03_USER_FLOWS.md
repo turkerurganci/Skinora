@@ -946,7 +946,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 8. Satıcı özeti görür (eşya sayısı, ilan süresi, ağlar, ödeme adresleri) ve yayınlar
 9. **Sistem kontrolü (eşya başına):**
    - Uygun değilse → o eşya dışarıda kalır, nedeni yazılır; diğerleri yayınlanır
-   - Fiyat Steam fiyatının üst (%100) ya da alt (%60) eşiğini aşıyorsa ya da uyuyan hesap kuralına takılıyorsa (02 §14.4) → ilan yayınlanmaz, **incelemeye** düşer (§13.17)
+   - Fiyat Steam fiyatının üst (%100) ya da alt (%60) eşiğini aşıyorsa ya da uyuyan hesap kuralına takılıyorsa (02 §14.4) ya da eşyanın önceki ilanını yönetici kaldırdıysa (02 §24.8) → ilan yayınlanmaz, **incelemeye** düşer (§13.17)
    - Steam fiyatı alınamadıysa → yayınlanır; fiyat gelince denetlenir, gerekirse incelemeye çekilir. O an süren sipariş etkilenmez
    - Sorun yoksa → 30 gün için listeye girer. "Satıştayım" anahtarı kapalıysa ilan gizli başlar ve bu yazılır
 10. Sonuç eşya eşya gösterilir: yayınlandı / incelemede / yayınlanmadı + neden
@@ -983,7 +983,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 1. Satıcı ilanını kaldırır; sebep sorulmaz
 2. **Süren siparişi varsa →** kaldırılamaz; önce sipariş reddedilir ya da iptal edilir (§13.8, §13.13)
 
-**Yeniden açma:** satıcı, süresi dolan ya da listeden kalkan ilanı yeniden açabilir. Yeniden açma ilk yayınla aynı denetimlerden geçer (envanter taze okunur, 30 gün yeniden başlar). Reddedilen ilan yeniden açılmaz, satıcı farklı fiyatla yeni ilan açar. Yöneticinin kaldırdığı ilanın satıcı tarafından yeniden açılıp açılamayacağı **açık sorudur** (02 §24.8 yazmıyor).
+**Yeniden açma:** satıcı, süresi dolan ya da listeden kalkan ilanı yeniden açabilir. Yeniden açma ilk yayınla aynı denetimlerden geçer (envanter taze okunur, 30 gün yeniden başlar). Reddedilen ilan yeniden açılmaz, satıcı farklı fiyatla yeni ilan açar. Yöneticinin kaldırdığı ilan da yeniden açılmaz; aynı eşyayla konan yeni ilan incelemeye düşer (02 §24.8).
 
 **"Satıştayım" anahtarı:** satıcı kapatınca bütün ilanları gizlenir, açınca yayın koşulunu sağlayanlar döner. Anahtar kapalıyken önceden gelmiş siparişler sürer ve onay bekler.
 
@@ -999,7 +999,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    |---|---|
    | Pazar yeri açık, ilan yayın koşulunu sağlıyor | "Bu teklif artık satışta değil" + sıradaki teklif |
    | Alıcı ilanın sahibi değil | "Kendi ilanını satın alamazsın" |
-   | Fiyat alıcının gördüğü fiyat | Sipariş oluşmaz; yeni fiyat ve toplam gösterilir, yeniden onay istenir |
+   | Toplam alıcının gördüğü toplam (fiyat, komisyon oranı, ağ ücreti) | Sipariş oluşmaz; yeni fiyat ve toplam gösterilir, yeniden onay istenir |
    | Alıcının sipariş yasağı yok, açık sipariş sayısı 3'ün altında, bu satıcıda onay bekleyen siparişi yok | Neden ve kalan süre / ilgili siparişe bağlantı (§13.16) |
    | Alıcının hesap ve adres koşulları P2P kabulüyle aynı: Mobile Authenticator, takas uygunluğu, hesap işareti ve askı, iade adresi ve bekleme süresi, yaptırım taraması, ağın açık olması ve alt tutarı | P2P'deki neden metni (§3.2) + ne yapacağı. Saatte 10 denemeden sonra bir saat deneyemez |
    | Satıcının hesap ve adres koşulları, seçilen ağdaki ödeme adresinin bekleme süresi | "Bu teklif artık satışta değil" + sıradaki teklif; neden alıcıya söylenmez |
