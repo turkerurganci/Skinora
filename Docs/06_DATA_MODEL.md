@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.56** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9 (hedef): `OutflowHeldAt` (P2P ödemesi tavanda bekler, sahip kararı), `CompletedSaleCount`'un kaynağı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §9.4 `OutflowHeldAt`'in ne zaman boşaldığı, §9.10 tavanda bekleyen tanımı (hedef; ⚠ PARA). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2447,7 +2447,7 @@ Satış yasağı: `OccurredAt > max(şimdi − pencere, SalesFaultsCountedFrom)`
 | `BlockchainTransaction` | `RefundEvaluatedAt` | datetime | NULL | **⚠ PARA.** Eşik altı kalan (`REFUND_BLOCKED`) ödemenin son tartıldığı an. Sonuçla birlikte yazılır, 24 saatte bir yenilenir (05 §12.7). İade adresi bulunamadığı için `REFUND_BLOCKED` olan satırda NULL kalır; o satır tartılmaz |
 | `BlockchainTransaction` | `RefundSourcePaymentId` | guid | NULL, FK → BlockchainTransaction | **⚠ PARA.** Pazar yeri iade satırının hangi ödeme satırına ait olduğu. "Gelen ve iade edilmemiş tutar" bundan hesaplanır: ödeme − (iadelerin `Amount` + `GasFee` toplamı) |
 | `BlockchainTransaction` | `OutflowShareCountedAt` | datetime | NULL | **⚠ PARA.** Pazar yerinin `SELLER_PAYOUT` ve sıcak cüzdandan çıkan iade satırı ödeme payına bu anda sayıldı. `DispatchStartedAt` ile aynı veritabanı işleminde, imzadan **önce** yazılır: son denetim reddederse yazılmaz, kesin "imzalanmadı" cevabında ikisi birlikte boşalır. Yeniden denemede damga 24 saatten eskiyse yeniden tartılır |
-| `BlockchainTransaction` | `OutflowHeldAt` | datetime | NULL | **⚠ PARA (proje sahibi kararı, 2026-12-27; alan adı ve biçimi öneriyle kaydedildi — ⚠).** P2P satırı ortak günlük tavan yüzünden ilk kez bu anda bekletildi; doluyken satır `PENDING`'dir, deneme hakkı harcanmaz. Sonraki bir deneme tavana takılmazsa boşalır. Pazar yeri satırında her zaman NULL: onun beklemesi `MarketplaceOrder.PayoutQueuedAt`'tir (05 §12.10) |
+| `BlockchainTransaction` | `OutflowHeldAt` | datetime | NULL | **⚠ PARA (proje sahibi kararı, 2026-12-27; alan adı ve biçimi öneriyle kaydedildi — ⚠).** P2P satırı ortak günlük tavan yüzünden ilk kez bu anda bekletildi; doluyken satır `PENDING`'dir. İki hâlde boşalır: (1) servisin tavanı geçtiğini gösteren cevap (05 §12.10 "Satır"); (2) **satırı `PENDING`'den çıkaran her yazma, aynı güncellemede.** Boşaltmayan yazma §9.6 CHECK'ine takılır, alıcı lehine karar kaydedilemez ve gönderim turu durur. Bugünkü yollar (kodda tarandı, 2026-12-27): gönderimin başarısı ve başarısızlığı (`HandleSuccessAsync`, `HandleFailureAsync`); ödemenin gönderilmeden kapatılması (`CloseUnsentPayoutAsync`: alıcı lehine karar, `ClaimAsync`, gönderim işinin `SettleBlockedRowsAsync` adımı); kapatma aracı (`OutboundRowClosureService`); elle SQL (DEPLOY_RUNBOOK §N.8, §D ve T179'un yordamı). Pazar yeri satırında her zaman NULL: onun beklemesi `MarketplaceOrder.PayoutQueuedAt`'tir (05 §12.10) |
 | `User` | `P2PCompletedTransactionCount` | int | NOT NULL, DEFAULT 0 | P2P'nin uyuyan hesap kuralı buna bakar. `CompletedTransactionCount` iki kanalı saymaya devam eder (puan) |
 | `Notification` | `MarketplaceOrderId` | guid | NULL | Onay öncesi sipariş bildiriminin hedefi. FK değildir: `TransactionId` kullanılamaz (işlem henüz yok), `Skinora.Notifications` da pazar yeri modülüne başvurmaz |
 
@@ -2643,7 +2643,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | İade payı | `DepositRefundCountedAt` son 24 saatte olan, `DepositRefundLimitReleasedAt` boş pazar yeri satırları |
 | Ödenmiş ama gitmemiş toplam | `PAYMENT_RECEIVED` + `ITEM_DELIVERED` pazar yeri işlemlerinin satıcıya gidecek tutarı |
 | TRON sipariş tavanı | TRON pazar yeri işlemleri: `SELLER_CONFIRMED` + adresi `POST_CANCEL_24H` olan iptaller (05 §12.10) |
-| Tavanda bekleyen P2P ödemesi (S22, S32) | `OutflowHeldAt` dolu `PENDING` satırlar; ağ başına sayı, `Amount` toplamı, en eskisi |
+| Tavanda bekleyen P2P ödemesi (S22, S32) | 05 §12.10 "Tavanda bekleyen" tanımı: `OutflowHeldAt`'i dolu satırlar **ve** onların arkasında kalan gönderilebilir P2P satırları (sorguyla). Ağ başına sayı, `Amount` toplamı, en eskisinin bekleme yaşı |
 | Bekleyen P2P çıkışı | Gitmemiş P2P ödeme ve iade satırları; yönetici onayı bekleyen, ortak tavanda bekleyen ve belirsiz (gitmiş olabilecek) olan dahil. Dondurulmuş, itirazlı, hedefi yaptırımlı ve kesin gitmemiş hâlde `FAILED` olan hariç (05 §12.10) |
 
 ### 9.11 Saklama ve Anonimleştirme
