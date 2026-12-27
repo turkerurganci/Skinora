@@ -1,6 +1,6 @@
 # Skinora — MVP Scope
 
-**Versiyon: v2.2** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-10-17 — T141 — çok ağlı ödeme: §2.2 ve §4 yalnız USDT, TRON + Ethereum (11 §F8 K1–K3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#10_mvp_scopemd)
+**Versiyon: v2.3** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — T172r: mutabakatın iki görüşü arası 60 → 10 dk (§2, §4). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#10_mvp_scopemd)
 
 ---
 
@@ -27,7 +27,7 @@ MVP'nin hedefi:
 - Alıcı ödemeyi gönderir (blockchain), ödeme emanete alınır
 - **Satıcı item'ı doğrudan alıcıya gönderir** (platform trade'in tarafı değildir)
 - Platform teslimatı doğrular (alıcı onayı veya envanter kanıtı)
-- İşlem 7 günlük mutabakat süresine girer (T172g öncesi 8; Steam'in trade geri alma penceresi kapanana kadar para platformda tutulur). Ödeme, eşya alıcının takas korumasından çıkıp korumasız bağlamda iki ayrı okumada (≥ 60 dk arayla) görülünce yapılır (02 §4.5.1)
+- İşlem 7 günlük mutabakat süresine girer (T172g öncesi 8; Steam'in trade geri alma penceresi kapanana kadar para platformda tutulur). Ödeme, eşya alıcının takas korumasından çıkıp korumasız bağlamda iki ayrı okumada (≥ 10 dk arayla; T172r) görülünce yapılır (02 §4.5.1)
 - Süre sonunda item'ın hâlâ alıcıda olduğu doğrulanır → satıcıya ödeme gönderilir (komisyon düşülerek). Trade geri alınmışsa ödeme yapılmaz, para alıcıya iade edilir
 
 > **v3.0:** Item custody kaldırıldı — escrow edilen para, item değil (02 §2.1). Sıra tersine döndü: önce ödeme, sonra teslimat.
@@ -230,7 +230,7 @@ MVP'nin hedefi:
 
 | Risk | Neden kabul ediliyor |
 |---|---|
-| **Satıcı ödemesinin en az 7 gün gecikmesi** — satıcı item'ı gönderdikten sonra parasını en erken 7 gün + Steam'in gün sınırı payı + iki görüş (≥ 60 dk) sonra alır (T172g öncesi 8 gün) | Steam'in 7 günlük trade geri alma penceresi kapanmadan ödeme yapmak, satıcının item'ı gönderip parayı aldıktan sonra trade'i geri almasına açık kapı bırakır. Bekleme ve süre sonundaki iz kontrolü (eşya korumadan çıkıp alıcıda kaldı mı) bu dolandırıcılığa karşı korumadır (02 §4.5.1). Sektördeki diğer platformlar da benzer gecikme uygular. İtibarlı satıcılar için süreyi kısaltmak post-MVP'ye bırakıldı |
+| **Satıcı ödemesinin en az 7 gün gecikmesi** — satıcı item'ı gönderdikten sonra parasını en erken 7 gün + Steam'in gün sınırı payı + iki görüş (≥ 10 dk; T172r) sonra alır (T172g öncesi 8 gün) | Steam'in 7 günlük trade geri alma penceresi kapanmadan ödeme yapmak, satıcının item'ı gönderip parayı aldıktan sonra trade'i geri almasına açık kapı bırakır. Bekleme ve süre sonundaki iz kontrolü (eşya korumadan çıkıp alıcıda kaldı mı) bu dolandırıcılığa karşı korumadır (02 §4.5.1). Sektördeki diğer platformlar da benzer gecikme uygular. İtibarlı satıcılar için süreyi kısaltmak post-MVP'ye bırakıldı |
 | **Satıcı non-delivery** — ödeme emanete girdikten sonra satıcı item'ı göndermeyebilir | Para emanette güvendedir ve iade edilir; kayıp yalnız zamandır. Teslimat süresi kısa tutulur, gecikme satıcının itibarına yazılır, tekrarı yaptırıma tabidir (02 §14.2). Alternatifi (satıcının önce göndermesi) alıcı ödemediğinde item'ı tamamen kaybettirirdi |
 | **Alıcı envanteri gizliyse otomatik kanıt üretilemez** | Alıcı onayı yolu bağımsız çalışır ve tipik akışta zaten birincil yoldur; kullanıcı hazırlık onayı adımında uyarılır (02 §9.2) |
 
