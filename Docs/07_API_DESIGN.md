@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.38** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — Yeni §13: pazar yeri uçları, alan alan gizlilik, istek sınırları (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.39** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — §13 düzeltmesi: "yoğun" cevabı ve kişi başına okuma sınırı, sahiplik denetimleri, pazar yeri ödemesinin onayı (AD64), ödeme zamanı kararı (AD65) (hedef; kod yok). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -42,7 +42,7 @@ Bu doküman, Skinora platformunun frontend-backend API iletişimini tanımlar. T
 | SignalR Hub | 2 |
 | **Genel Toplam** | **91** |
 
-> Pazar yerinin hedef uçları (MK1–MK24, AD52–AD63; §13) kodda olmadığı için bu sayıya girmez.
+> Pazar yerinin hedef uçları (MK1–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
 
 ### 1.2 Base URL
 
@@ -3273,15 +3273,15 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 | MK3 | `GET /market/products/:itemSlug` | S25 | Gerekmez | `market-read` |
 | MK4 | `GET /market/sellers/:sellerId` | S26 | Gerekmez | `market-read` |
 | MK5 | `GET /market/listings/:listingId/checkout` | S28 | Gerekir | Kullanıcı okuma |
-| MK6 | `GET /market/sell/inventory` | S27 | Gerekir | Steam inventory |
-| MK7 | `POST /market/sell/price-hints` | S27, S30 | Gerekir | Kullanıcı okuma |
-| MK8 | `POST /market/listings` | S27 | Gerekir | `market-steam` |
+| MK6 | `GET /market/sell/inventory` | S27 | Gerekir (kendi) | `market-steam` |
+| MK7 | `POST /market/sell/price-hints` | S27, S30 | Gerekir (sahibi) | Kullanıcı okuma |
+| MK8 | `POST /market/listings` | S27 | Gerekir (kendi) | `market-steam` |
 | MK9 | `PUT /market/listings/prices` | S30 | Gerekir (sahibi) | Kullanıcı yazma |
 | MK10 | `POST /market/listings/extend` | S30 | Gerekir (sahibi) | Kullanıcı yazma |
 | MK11 | `DELETE /market/listings/:listingId` | S30 | Gerekir (sahibi) | Kullanıcı yazma |
 | MK12 | `POST /market/listings/:listingId/reopen` | S30 | Gerekir (sahibi) | `market-steam` |
 | MK13 | `GET /market/selling` | S30 genel bakış | Gerekir | Kullanıcı okuma |
-| MK14 | `GET /market/selling/listings` | S30 | Gerekir | Kullanıcı okuma |
+| MK14 | `GET /market/selling/listings` | S30 | Gerekir (sahibi) | Kullanıcı okuma |
 | MK15 | `GET /market/selling/orders` | S30 | Gerekir | Kullanıcı okuma |
 | MK16 | `GET /market/selling/payments` | S30 | Gerekir | Kullanıcı okuma |
 | MK17 | `PUT /market/selling/availability` | S30 | Gerekir | Kullanıcı yazma |
@@ -3292,7 +3292,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 | MK22 | `POST /market/orders/:orderId/approve` | S29 | Gerekir (satıcı) | `market-steam` |
 | MK23 | `POST /market/orders/:orderId/reject` | S29 | Gerekir (satıcı) | Kullanıcı yazma |
 | MK24 | `POST /market/orders/:orderId/withdraw` | S29 | Gerekir (alıcı) | Kullanıcı yazma |
-| AD52–AD63 | §13.8 | S32 | Yönetici | Admin okuma / yazma |
+| AD52–AD65 | §13.8 | S32; AD64 S22 | Yönetici | Admin okuma / yazma |
 
 Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim onayı, takas bağlantısı ve itiraz `:id = orderId` ile §7'deki T5, T6b, T6c, T7–T11 uçlarından yürür (§13.9).
 
@@ -3301,12 +3301,21 @@ Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim ona
 | Grup | Sınır | Neye göre sayılır | Gerekçe |
 |---|---|---|---|
 | `market-read` | 60 | Girişliyse kullanıcı, değilse IP | Liste gezmek bugünkü ortak "Public" kovasını (IP başına 30; P1–P3 ile paylaşılır) hemen doldururdu |
-| `market-steam` | 10 | Kullanıcı | Her istek Steam okuması başlatabilir; kuyruk sınırı ayrıca işler (08 §11.2) |
+| `market-steam` | 10 | Kullanıcı | Her istek Steam okuması başlatabilir; aşağıdaki iki sınır ayrıca işler |
 | `public-profile` (U5) | Girişsiz 10, girişli 30 | Girişsizde IP, girişlide kullanıcı | Aşağıda |
+
+**Steam okuyan uçlar** (MK6 yenileme, MK8, MK12, MK18, MK19, MK22) istek sınırından ayrı iki sınıra daha tabidir (05 §12.9, 08 §11.2):
+
+| Sınır | Kural | Cevap |
+|---|---|---|
+| Kişi başına okuma | Bir kullanıcı 10 dakikada en çok 6 Steam okuması başlatabilir; bunun en çok 3'ü MK6, MK8, MK12 ve MK18'e gider. Kendi satışını onaylaması (MK22) sayılmaz; aynı siparişte iki onay denemesi arasında en az 60 saniye olmalıdır (öneriyle kaydedildi — ⚠). Bütün pazar yerinin tavanı aynı sürede 40'tır; bir kişi onu tek başına dolduramaz | 429 `RATE_LIMIT_EXCEEDED` + `Retry-After` |
+| Ortak yer | İşlemin okumalarına o an yer yoksa istek kuyrukta beklemez, Steam'e hiç gidilmez | 503 `MARKET_BUSY` + `details.retryAfterSeconds`. Ekran: "Şu an yoğunluk var, az sonra yeniden dene" |
+
+`MARKET_BUSY` ile `MARKET_CONGESTED` ayrıdır: ilki saniyelik okuma yoğunluğudur, ikincisi ödeme kuyruğu ya da sipariş tavanı yüzünden yeni satışın kapalı olmasıdır. `MARKET_BUSY` alan istek hiçbir şey değiştirmemiştir, saatlik deneme sayacına (02 §24.6) yazılmaz ve onaydaki 60 saniyelik arayı başlatmaz. Yazan pazar yeri uçları, veritabanı kilitlenmesi yeniden denemelerle çözülmezse de bu kodu döner (05 §12.5).
 
 **`GET /users/:steamId` (U5) sınırı:** bugün "Public" grubundadır: IP başına dakikada 30, girişli kullanıcı dahil. Hedefte kendi kovasına alınır; girişsize 10'a iner, girişliye 30 kalır ve kişi başına sayılır. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
 
-Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz.
+Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx:** `nginx/nginx.conf` bugün kendi log biçimini tanımlamıyor; nginx'in varsayılan erişim logu adresi sorgusuyla birlikte yazar. Uygulayan görev, `/market` sayfaları ve `/api/v1/market` yolları için sorgusuz adres yazan bir log biçimi ekler.
 
 **Kapalı pazar yeri:** `marketplace.enabled = false` iken MK2–MK10, MK12 ve MK17–MK19 503 `MARKETPLACE_CLOSED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur. MK1, MK11, MK13–MK16 ve MK20–MK24 çalışır (MK14'te `cheapestOtherPrice` ve `isCheapest` `null` döner). MK22, kapatmadan geriye kalmış bir sipariş bulursa onu onaylamaz, `MARKETPLACE_CLOSED` ile kapatır ve sonucu §13.7'deki gibi 200 ile bildirir.
 
@@ -3357,7 +3366,9 @@ Steam görünen adı, taraflar birbirini görene kadar yalnız süzülmüş hâl
 
 **Ürün görseli** Steam'in eşya görseli adresidir, kişiye bağlı değildir.
 
-**Sınama:** sözleşme testi yukarıdaki "—" hücrelerini cevap metninde arar (05 §12.11). Kendi verisi istisnası yalnız adı yazılı dört uçtadır.
+**Sınama:** sözleşme testi yukarıdaki "—" hücrelerini cevap metninde arar (05 §12.11). Kendi verisi istisnası yalnız adı yazılı dört uçtadır; onlar için ayrı bir test vardır: MK6, MK7, MK8 ve MK14 **başka bir kullanıcının** eşya ya da ilan numarasıyla çağrılınca o kayda ait hiçbir alan (numara, fiyat, varlık bilgisi) dönmez.
+
+**Başkasının kaydı — bütün yeni uçlar için tek kural:** sahibi ya da tarafı olmayan kullanıcı, kayıt hiç yokmuş gibi cevap alır. Tek kayıtlı uçta 404, toplu uçta satır ya hiç dönmez (MK7, MK14) ya da `NOT_FOUND` / `ITEM_NOT_IN_INVENTORY` olur (MK8–MK10). 403 `NOT_ORDER_SELLER` ve `NOT_ORDER_BUYER` yalnız siparişin **öteki tarafına** döner.
 
 ### 13.4 Gezme (S24, S25, S26)
 
@@ -3404,8 +3415,9 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 | Parametre | Değer |
 |---|---|
 | `q` | Eşya adında arama; en az 2, en çok 100 karakter. Satıcı adında aranmaz |
-| `category`, `weapon` | 06 §9.3.2 değerleri |
-| `exterior` | Beş aşınma sınıfından biri ya da virgülle birkaçı |
+| `category` | 06 §9.3.2'deki kapalı listeden: `RIFLE`, `SNIPER_RIFLE`, `PISTOL`, `SMG`, `HEAVY`, `KNIFE`, `GLOVES` |
+| `weapon` | Silah adı (06 §9.3.2) |
+| `exterior` | 06 §9.3.2'deki kapalı listeden biri ya da virgülle birkaçı: `FACTORY_NEW`, `MINIMAL_WEAR`, `FIELD_TESTED`, `WELL_WORN`, `BATTLE_SCARRED` |
 | `wearMin`, `wearMax` | 0–1 |
 | `priceMin`, `priceMax` | Satıcının fiyatı; komisyon katılmaz |
 | `minReputation` | Ör. `4.5` |
@@ -3437,7 +3449,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 
 - Ürün, **bütün** süzgeçlere aynı anda uyan en az bir teklifi varsa gelir; `lowestPrice` ve `sellerCount` uyan tekliflerdendir. `exteriorCounts`, aşınma sınıfı dışındaki süzgeçlere göre sayılır.
 - `minReputation` ve `maxApprovalMinutes`, ölçüsü oluşmamış satıcının teklifini getirmez.
-- En az değer en çoktan büyükse 400 `VALIDATION_ERROR`. Tanınmayan süzgeç §2.7'deki gibi yok sayılır.
+- En az değer en çoktan büyükse 400 `VALIDATION_ERROR`. Kapalı listede olmayan `category` ya da `exterior` değeri de 400 alır; yok sayılsaydı yanlış yazılmış bir değer sessizce süzmeden geçerdi (öneriyle kaydedildi — ⚠). Adı tanınmayan parametre §2.7'deki gibi yok sayılır.
 - Sıfır sonuç 200 ve boş listedir. Yoğunluk hâli MK1'den okunur.
 
 #### MK3 — `GET /market/products/:itemSlug`
@@ -3494,7 +3506,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 - `memberSince` yalnız ay ve yıldır; tam tarih adayı doğrulamayı kolaylaştırırdı (öneriyle kaydedildi — ⚠).
 - Görünür ilan yoksa liste boş döner; neden **yazılmaz**.
 - Süreli olmayan her engelde (yasak, inceleme, kapalı anahtar) cevap aynıdır.
-- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş hesap, tanınmayan ya da hiç ilan açmamış kimlik için aynı cevap.
+- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş hesap, tanınmayan kimlik ve hiç ilan açmamış kullanıcı için aynı cevap. Pazar yeri hesabı satırı her kullanıcı için vardır (06 §9.3.1); cevap satırın varlığına değil, kullanıcının en az bir ilan açmış olmasına bakar.
 
 ### 13.5 Satışa Koyma (S27)
 
@@ -3531,7 +3543,8 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 - `unsellableReason`: `TRADE_LOCKED`, `NOT_TRACEABLE`, `IN_PRIVATE_SALE`, `ALREADY_LISTED` (o zaman `listingId` dolu) ya da `null`.
 - `newAddressCooldownHours`: bu ağda adresi yok ama başka ağda varsa doludur; ekran kayıttan önce uyarır.
 - Pazar yerinin sınıfıyla okunur (`MARKET_PUBLISH`, 08 §11.2). S1 ucu P2P'nindir ve değişmez.
-- **Hatalar:** 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`.
+- Yalnız isteği yapanın envanteri okunur; istek başka bir SteamID ya da kullanıcı kimliği almaz.
+- **Hatalar:** 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY`.
 
 #### MK7 — `POST /market/sell/price-hints`
 
@@ -3541,7 +3554,7 @@ Veri değiştirmez; uzun liste adrese sığmadığı için `POST`'tur. `{ "asset
 { "items": [ { "assetId": "27348562891", "listingId": null, "cheapestPrice": "50.00", "steamPrice": "61.20", "steamPriceStatus": "READY" } ] }
 ```
 
-`cheapestPrice`: **başka** satıcıların satın alınabilir en ucuz teklifi; yoksa `null`. `steamPriceStatus`: `READY`, `PENDING` (sıraya alındı; istemci 3 saniye sonra en çok 5 kez yeniden sorar), `UNAVAILABLE`. Eşya numarası istek sahibinin son okunan envanterinde yoksa satırı dönmez.
+`cheapestPrice`: **başka** satıcıların satın alınabilir en ucuz teklifi; yoksa `null`. `steamPriceStatus`: `READY`, `PENDING` (sıraya alındı; istemci 3 saniye sonra en çok 5 kez yeniden sorar), `UNAVAILABLE`. Eşya numarası istek sahibinin son okunan envanterinde yoksa satırı dönmez. İlan numarası **istek sahibinin ilanı değilse** ya da tanınmıyorsa satırı dönmez ve var olduğu söylenmez: ilan numaraları herkese açıktır, eşya numarası ve Steam fiyatı değildir.
 
 #### MK8 — `POST /market/listings`
 
@@ -3575,9 +3588,9 @@ En çok 100 eşya. Satıcının envanteri bir kez taze okunur. Engel ya da okuma
 - 201 değil 200 döner: tek istekte birden çok kayıt ve başarısız satır vardır, tek `Location` yazılamaz.
 - Fiyat biçimi: en çok iki ondalık; bozuksa bütün istek 400 `VALIDATION_ERROR`.
 - `networks`: pazar yerinde kapalı ağ 422 `NETWORK_NOT_SELLABLE` + `network`.
-- **Tekrar gelen istek:** satıştaki eşya `ITEM_ALREADY_LISTED` ve var olan `listingId` ile döner; ikinci ilan oluşmaz (06 §9.6 indeksi). Fiyatı da değişmez.
+- **Tekrar gelen istek:** satıştaki eşya `ITEM_ALREADY_LISTED` ve var olan `listingId` ile döner; ikinci ilan oluşmaz (06 §9.6 indeksi). Fiyatı da değişmez. `listingId` yalnız istek sahibinin kendi ilanıysa döner; envanter denetimi önce gelir, başkasının eşyası `ITEM_NOT_IN_INVENTORY` alır.
 - **Sonuç gelmezse:** istemci `GET /market/selling/listings?assetIds=…` ile hangilerinin yayınlandığına bakar, yalnız kalanları yeniden gönderir.
-- **Hatalar:** yukarıdaki engeller, 422 `INVENTORY_PRIVATE`, 503 `STEAM_UNAVAILABLE`, 503 `MARKETPLACE_CLOSED`.
+- **Hatalar:** yukarıdaki engeller, 422 `INVENTORY_PRIVATE`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY` (hiçbir ilan yayınlanmadı), 503 `MARKETPLACE_CLOSED`.
 
 ### 13.6 Satıcı Paneli (S30)
 
@@ -3623,11 +3636,11 @@ Tek ve toplu fiyat değişikliği aynı uçtur.
 
 | Uç | İstek | Sonuç | Tekrar gelirse | Hatalar |
 |---|---|---|---|---|
-| MK10 `POST /market/listings/extend` | `{ "all": true }` ya da `{ "listingIds": [] }` | `{ "extendedCount": 14, "expiresAt": "…", "skipped": [ { "listingId": "…", "reason": "HAS_ORDER" } ] }`. Gizli ilanın süresi de uzar, `hiddenReasons` MK14'te görünür | Bitiş yine şimdi + 30 gün olur; zararsız | — |
+| MK10 `POST /market/listings/extend` | `{ "all": true }` ya da `{ "listingIds": [] }` | `{ "extendedCount": 14, "expiresAt": "…", "skipped": [ { "listingId": "…", "reason": "HAS_ORDER" } ] }`. Gizli ilanın süresi de uzar, `hiddenReasons` MK14'te görünür. Başkasının ilanı `skipped` içinde `NOT_FOUND` alır | Bitiş yine şimdi + 30 gün olur; zararsız | — |
 | MK11 `DELETE /market/listings/:listingId` | — | 200 `{ "status": "CLOSED", "closeReason": "SELLER_REMOVED" }`. İncelemedeki ilan da kaldırılır | Kapalı ilanda 200 ve var olan `closeReason` | 409 `LISTING_HAS_ORDER` + `orderId`, 404 `LISTING_NOT_FOUND` |
 | MK12 `POST /market/listings/:listingId/reopen` | — | MK8'in tek satırlık sonucu. Eski fiyat ve ağlarla açılır, envanter taze okunur | Açık ilanda `ITEM_ALREADY_LISTED` | 409 `LISTING_NOT_REOPENABLE` (reddedilen, yöneticinin kaldırdığı, satılan), MK8 hataları |
 
-Başkasının ilanı her üçünde 404'tür; var olduğu söylenmez.
+Başkasının ilanı MK11 ve MK12'de 404'tür; var olduğu söylenmez.
 
 #### MK13 — `GET /market/selling`
 
@@ -3638,15 +3651,17 @@ Başkasının ilanı her üçünde 404'tür; var olduğu söylenmez.
   "pendingOrders": [ { "orderId": "…", "number": "SK-20418", "itemName": "AK-47 | Redline", "approvalRemainingSeconds": 1458 } ],
   "listedValue": "1240.00", "awaitingSettlementTotal": "310.00",
   "averageApprovalSeconds": 540, "reputationScore": 4.9,
-  "hasExternalNotificationChannel": false, "listingCount": 12
+  "hasExternalNotificationChannel": false, "listingCount": 12,
+  "listingCountByNetwork": [ { "network": "ETHEREUM", "count": 12 } ],
+  "openOrderCount": 2
 }
 ```
 
-`hiddenReasons[].until`: satış yasağının sonu; `count`: sipariş sınırındaki sayı. Birden çok neden varsa hepsi döner.
+`hiddenReasons[].until`: satış yasağının sonu; `count`: sipariş sınırındaki sayı. Birden çok neden varsa hepsi döner. `listingCount`: kapanmamış ilanlar. `openOrderCount`: kullanıcının alıcı ya da satıcı olduğu, onay bekleyen ve süren siparişler. İki sayı 04 §7.8'in "Pazar yeri kapalıyken menü" kuralının, `listingCountByNetwork` ise S08'in adres değiştirmeden **önceki** uyarısının kaynağıdır; MK13 kapalıyken de çalışır.
 
 #### MK14 — `GET /market/selling/listings`
 
-Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in sonuç denetimi için, en çok 100. Satır:
+Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in sonuç denetimi için, en çok 100. Yalnız istek sahibinin ilanları döner; başkasına ait eşya numarası sonuçsuz kalır. Satır:
 
 ```json
 {
@@ -3677,18 +3692,18 @@ Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in
 | `section` | Koşul |
 |---|---|
 | `AWAITING_SETTLEMENT` | Teslim edildi, mutabakat bitmedi. `earliestPayoutAt` dolu |
-| `QUEUED` | Mutabakat bitti, yer yok: `PayoutQueuedAt` dolu ve yer henüz açılmadı ya da yönetici onayından sonra yer kalmadı |
-| `PREPARING` | Mutabakat bitti, sırada değil, henüz gitmedi: yönetici onayı, yeniden deneme, ücret ertelemesi. Neden **yazılmaz** |
+| `QUEUED` | Mutabakat bitti, ödeme gönderilebilir ama pay ya da ortak tavanda yer yok: `PayoutQueuedAt` dolu ve ödeme henüz gitmedi. Yönetici onayı gerekiyorsa onaydan sonraki bekleme de buradadır |
+| `PREPARING` | Mutabakat bitti, sırada değil, henüz gitmedi: yönetici onayı bekleniyor, yeniden deneme, ücret ertelemesi, hedef adres engeli. Neden **yazılmaz** |
 | `SENT` | Gönderildi. `sentAt`, `amount` (net), `payoutAddress`, `txHash` dolu |
 
-Teslim edilmiş her sipariş, ödemesi gidene ya da iade edilene kadar tam bir bölümdedir. İtirazlı ya da dondurulmuş ödemede `isUnderReview: true` döner, bölümü değişmez. Süzgeç: `section`.
+Teslim edilmiş her sipariş, ödemesi gidene ya da iade edilene kadar tam bir bölümdedir. İtirazlı ya da dondurulmuş ödemede `isUnderReview: true` döner, bölümü değişmez. Süzgeç: `section`. `amount`: `SENT`'te gerçekten giden net tutar; ondan önce **beklenen net tutar**, yani satıcının fiyatından o an bilinen kesinti düşülmüş hâli. Ağ ücreti gönderim anında kesinleştiği için sonradan küçülebilir (02 §4.7).
 
 #### MK17 ve MK18
 
 | Uç | İstek | Sonuç | Tekrar gelirse | Hatalar |
 |---|---|---|---|---|
 | MK17 `PUT /market/selling/availability` | `{ "isSelling": false }` | `{ "isSelling": false, "hiddenReasons": [] }` | Aynı değer: etkisiz 200 | — |
-| MK18 `POST /market/selling/reopen` | — | `{ "visibleCount": 11, "hiddenReasons": [] }`. Cevapsızlık damgası silinir; gizli envanter nedeni varsa envanter önce taze okunur, eşyası olmayan ilan kapanır | Neden kalmadıysa etkisiz 200 | 422 `INVENTORY_PRIVATE` (hâlâ gizli), 503 `STEAM_UNAVAILABLE` (hiçbir neden silinmez) |
+| MK18 `POST /market/selling/reopen` | — | `{ "visibleCount": 11, "hiddenReasons": [] }`. Cevapsızlık damgası silinir; gizli envanter nedeni varsa envanter önce taze okunur, eşyası olmayan ilan kapanır | Neden kalmadıysa etkisiz 200 | 422 `INVENTORY_PRIVATE` (hâlâ gizli), 503 `STEAM_UNAVAILABLE` ya da `MARKET_BUSY` (hiçbir neden silinmez). Envanter okuması gerekmiyorsa ikisi de dönmez |
 
 ### 13.7 Sipariş (S28, S29, S31)
 
@@ -3717,9 +3732,9 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 
 `clientRequestId`: tarayıcının, alıcı "Siparişi ver"e bastığında ürettiği rastgele GUID. Aynı basışın yeniden denemesinde aynı değer, yeni fiyatı onaylayınca yeni değer gider.
 
-**Response (201):** MK21'in cevabı; `Location: /api/v1/market/orders/{orderId}`. Satıcının envanteri geçici olarak okunamadıysa sipariş yine açılır (02 §24.7); cevap bunu söylemez, çünkü alıcının yapacağı bir şey yoktur.
+**Response (201):** MK21'in cevabı; `Location: /api/v1/market/orders/{orderId}`. Satıcının envanteri geçici olarak okunamadıysa ya da yalnız ona yer kalmadıysa (08 §11.2) sipariş yine açılır (02 §24.7); cevap bunu söylemez, çünkü alıcının yapacağı bir şey yoktur.
 
-**Tekrar gelen istek:** aynı alıcı ve aynı `clientRequestId` için sipariş varsa yenisi açılmaz, **200** ile var olan döner; hiçbir denetim yeniden çalışmaz ve sayaç artmaz. Aynı kimlik farklı ilanla gelirse 409 `REQUEST_ID_REUSED`. İstemci cevabı alamazsa aynı isteği yineler; sipariş oluşmuşsa onu, oluşmamışsa yeni sonucu alır.
+**Tekrar gelen istek:** aynı alıcı ve aynı `clientRequestId` için sipariş varsa yenisi açılmaz, **200** ile var olan döner; hiçbir denetim yeniden çalışmaz ve sayaç artmaz. Aynı kimlik farklı ilanla gelirse 409 `REQUEST_ID_REUSED`. İstemci cevabı alamazsa aynı isteği yineler; sipariş oluşmuşsa onu, oluşmamışsa yeni sonucu alır. **İlk istek hâlâ sürüyorsa** ikinci Steam okuması başlamaz: 409 `ORDER_REQUEST_IN_PROGRESS` + `details.retryAfterSeconds` (2) döner, istemci aynı isteği o süre sonra yineler.
 
 **Hatalar — ilan ve toplam:**
 
@@ -3744,6 +3759,8 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 | `BUYER_TRADE_URL_MISSING`, `BUYER_REFUND_ADDRESS_MISSING` | 422 | `network` (yalnız ikincide) | Evet |
 | `MOBILE_AUTHENTICATOR_REQUIRED`, `ACCOUNT_FLAGGED`, `STEAM_ACCOUNT_LIMITED`, `STEAM_ACCOUNT_TOO_NEW`, `WALLET_CHANGE_COOLDOWN_ACTIVE`, `SANCTIONS_MATCH`, `INVALID_WALLET_ADDRESS`, `NETWORK_MIN_AMOUNT_NOT_MET` | T6'daki | T6'daki | Evet |
 | `STEAM_UNAVAILABLE` (alıcının hesabı doğrulanamadı) | 503 | — | Hayır |
+| `MARKET_BUSY` (alıcının takas denetimine yer yok) | 503 | `retryAfterSeconds`. Sipariş oluşmaz; okunan örnekler saklandığı için sonraki deneme kaldığı yerden sürer | Hayır |
+| `ORDER_REQUEST_IN_PROGRESS` | 409 | `retryAfterSeconds` | Hayır |
 
 **`nextOffer`:** `listingId`, `price`, `totalAmount`, `priceDifference`, `wear`, `seller` (`SellerSummary`) ya da `null`. MK21'de satıcı kaynaklı kapanışta, Steam cevap vermediğinde ve satıcının onaydan sonra, ödemeden önceki iptalinde de dolar. Aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Alıcı yasaklıysa ya da engel alıcıdansa dönmez.
 
@@ -3754,11 +3771,12 @@ Siparişin iki tarafı görür; başkasına 404 `ORDER_NOT_FOUND` döner (var ol
 ```json
 {
   "orderId": "…", "number": "SK-20418", "role": "BUYER",
-  "stage": "AWAITING_SELLER", "remainingSeconds": 1458, "isFrozen": false,
+  "stage": "AWAITING_SELLER", "remainingSeconds": 1458, "isFrozen": false, "isExtended": false,
+  "approvalTimeoutMinutes": 30, "paymentTimeoutMinutes": 60, "deliveryTimeoutMinutes": 720,
   "item": { "itemSlug": "…", "name": "AK-47 | Redline", "exterior": "FIELD_TESTED", "imageUrl": "…", "wear": 0.2214, "paintSeed": 412, "phase": null, "stickers": [] },
   "counterparty": { "sellerId": "…", "displayName": "Ali", "initial": "A", "reputationScore": 4.9 },
   "price": "50.00", "commissionAmount": "1.00", "networkFeeAmount": "0.00", "totalAmount": "51.00", "network": "ETHEREUM",
-  "sellerReceives": null,
+  "sellerReceives": null, "listing": null,
   "closing": null, "nextOffer": null,
   "payoutState": null, "refundState": null,
   "remainingWithdrawals": 5,
@@ -3772,6 +3790,9 @@ Siparişin iki tarafı görür; başkasına 404 `ORDER_NOT_FOUND` döner (var ol
 |---|---|
 | `counterparty` | Satıcıya onaydan önce yalnız `{ "reputationScore": 4.6 }` döner; ekran "Bir alıcı" yazar. Onaydan sonra iki tarafın kimliği T5'ten okunur |
 | `sellerReceives` | Yalnız satıcıya |
+| `isExtended` | Yalnız `AWAITING_FINALITY`'de `true` olabilir: kesinleşme payı doldu ama beklemeye devam ediliyor. Ekran "Ağ yavaş" yazar |
+| `approvalTimeoutMinutes`, `paymentTimeoutMinutes`, `deliveryTimeoutMinutes` | Siparişe **sabitlenen** süreler; adım çubuğu bunları yazar. MK1'deki süreler yalnız yeni siparişler içindir ve pazar yeri kapalıyken dönmez |
+| `listing` | Yalnız satıcıya ve yalnız biten siparişte: `{ "listingId": "…", "status": "ACTIVE", "hiddenReasons": [] }`. Ekran "İlanın listeye döndü" sözünü ancak `status` `ACTIVE` ve `hiddenReasons` boşsa yazar; değilse nedeni yazar (04 §7.14) |
 | `stage` | Aşağıdaki tablo |
 | `closing` | Yalnız `CLOSED`'da: `{ "code": "…", "detail": "…", "note": "…" }`. `code` role göredir. `detail` yalnız engelin **sahibine** döner; `note` yöneticinin yazdığı nottur |
 | `payoutState` | Yalnız satıcıya, teslimden sonra: MK16'nın `section` değeri |
@@ -3806,7 +3827,7 @@ Siparişin iki tarafı görür; başkasına 404 `ORDER_NOT_FOUND` döner (var ol
 | `MARKETPLACE_CLOSED` | `MARKETPLACE_CLOSED` | `MARKETPLACE_CLOSED` |
 | `ADMIN_CANCELLED` | `ADMIN_CANCELLED` + `note` | `ADMIN_CANCELLED` + `note` |
 
-Yaptırım ve hesap işareti, karşı tarafa olağan bir engelle **aynı kodu** verir; kod karşılaştırarak ayırt edilemez.
+Yaptırım ve hesap işareti, karşı tarafa olağan bir engelle **aynı kodu** verir; kod karşılaştırarak ayırt edilemez. **Kabul edilen sınır:** olağan alıcı engeli yalnız satıcı "Onayla"ya basınca bulunur. Hiç basmamış satıcı `BUYER_CANNOT_COMPLETE` görürse nedenin alıcının hesap durumu olduğunu çıkarabilir; hangi durum olduğunu göremez, alıcının kimliğini de bilmez. Ayrı bir kod ya da geciktirme eklenmedi (öneriyle kaydedildi — ⚠).
 
 #### MK20 — `GET /market/orders`
 
@@ -3814,17 +3835,18 @@ Yaptırım ve hesap işareti, karşı tarafa olağan bir engelle **aynı kodu** 
 
 #### MK22 — `POST /market/orders/:orderId/approve`
 
-İstek gövdesi yoktur. Steam okumaları sürerken istek açık kalır; en çok 60 saniye (öneriyle kaydedildi — ⚠).
+İstek gövdesi yoktur. Steam okumaları sürerken istek açık kalır: okumalar en çok 20 saniye (08 §11.2), isteğin tamamı en çok 60 saniye (öneriyle kaydedildi — ⚠).
 
 | Sonuç | Cevap |
 |---|---|
 | Onaylandı | 200 `{ "outcome": "APPROVED", "order": { … } }` |
 | Kalıcı engel bulundu | 200 `{ "outcome": "CLOSED", "order": { … } }`; `closing` satıcıya söylenecek nedeni taşır. İstek işlendi ve sipariş değişti, bu yüzden hata kodu değildir |
 | Steam cevap vermedi ya da bakım var | 503 `STEAM_UNAVAILABLE`. Sipariş açık kalır, satıcı yeniden dener |
+| Okumaya yer yok | 503 `MARKET_BUSY` + `retryAfterSeconds`. Sipariş açık kalır. Deneme sayılır: süre bu yüzden dolarsa sipariş `STEAM_UNAVAILABLE` ile kapanır, satıcıya kusur yazılmaz |
 | Önceki deneme sürüyor | 409 `APPROVAL_IN_PROGRESS`. İkinci okuma başlamaz |
 | Sipariş artık açık değil | 409 `ORDER_NOT_OPEN`; neden yazılmaz, sayfa MK21'i okur |
 
-**Tekrar gelen istek:** onaylanmış siparişte 200 `APPROVED` ve aynı sipariş; ikinci işlem oluşmaz (`Transaction.Id = orderId`). **Diğer hatalar:** 403 `NOT_ORDER_SELLER`, 404 `ORDER_NOT_FOUND`.
+**Tekrar gelen istek:** onaylanmış siparişte 200 `APPROVED` ve aynı sipariş; ikinci işlem oluşmaz (`Transaction.Id = orderId`). **Diğer hatalar:** 403 `NOT_ORDER_SELLER` (isteği yapan siparişin alıcısı), 404 `ORDER_NOT_FOUND` (tarafı değil ya da yok), 429 (son denemeden 60 saniye geçmedi; §13.1).
 
 #### MK23 ve MK24
 
@@ -3844,15 +3866,17 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 | AD52 | `GET /admin/market/summary` | `isOpen`, `pendingListingReviews`, `pendingSellerReviews`, `pendingOrders` (onay bekleyen), `approvedOrders` (süren), `openCapacityAlerts`. Kapatma penceresindeki {n} ve {m} buradandır |
 | AD53 | `GET /admin/market/listing-reviews` | `status` (`PENDING` varsayılan). Satır: `reviewId`, `listing`, `seller`, `price`, `steamPrice`, `deviationRatio`, `reasons[]` (`PRICE_ABOVE`, `PRICE_BELOW`, `DORMANT_ACCOUNT`, `PREVIOUSLY_REMOVED`), `previousRemovals[]` (gerekçe, tarih, yönetici), `waitingSeconds` |
 | AD54 | `GET /admin/market/seller-reviews` | `status` (`PENDING`, `REJECTED` = "Onaylanmayanlar"). Satır: `reviewId`, `seller`, `p2pOrderCount`, `p2pAmount`, `marketOrderCount`, `marketAmount`, `thresholdCount`, `thresholdAmount`, `hiddenListingCount`, `closedOrderCount` |
-| AD55 | `POST /admin/market/listing-reviews/:reviewId/approve` | `{ "expectedPrice": "50.00", "note": null }` |
-| AD56 | `POST /admin/market/listing-reviews/:reviewId/reject` | `{ "note": "…" }` — zorunlu, 10–500 karakter; satıcı görür |
+| AD55 | `POST /admin/market/listing-reviews/:reviewId/approve` | `{ "expectedPrice": "50.00", "note": null }`. İlanın süren siparişi varsa ilan `RESERVED` kalır, onaylanan fiyat kaydedilir; sipariş bitince ilan olağan kuralla döner (05 §12.3.1) |
+| AD56 | `POST /admin/market/listing-reviews/:reviewId/reject` | `{ "note": "…" }` — zorunlu, 10–500 karakter; satıcı görür. İlanın süren siparişi varsa sipariş sürer, ilan sipariş bitince listeye dönmez ve `REVIEW_REJECTED` ile kapanır. Cevapta `listingStatus` ve `activeOrderId` bulunur |
 | AD57 | `POST /admin/market/seller-reviews/:reviewId/decide` | `{ "decision": "APPROVE" \| "REJECT", "note": "…" }`; `REJECT`'te not zorunlu. `REJECTED` inceleme sonradan `APPROVE` edilebilir, tersi olmaz |
 | AD58 | `GET /admin/market/listings` | `q` (eşya, satıcı adı, SteamID, ilan no), `status`, `network`. Satırda `hiddenReasons`'ın tamamı, `expiresAt`, `activeOrderId` |
 | AD59 | `POST /admin/market/listings/:listingId/remove` | `{ "note": "…" }` zorunlu. 200 `{ "status": "CLOSED" \| "RESERVED", "activeOrderId": "…" }`; süren sipariş iptal **olmaz** |
 | AD60 | `GET /admin/market/orders` | `q` (sipariş no, taraf, eşya), `stage`, `network`, `dateFrom`, `dateTo` |
-| AD61 | `GET /admin/market/orders/:orderId` | Taraflar, sabitlenen değerler (adresler ve takas bağlantısı dahil), gerçek `closeReason`, `restrictedParty`, `approvalAttempts[]` (`at`, `result`; 06 §9.3.4), işlem kaydı |
+| AD61 | `GET /admin/market/orders/:orderId` | Taraflar, sabitlenen değerler (adresler ve takas bağlantısı dahil), gerçek `closeReason`, `restrictedParty`, `approvalAttempts[]` (`at`, `result`; 06 §9.3.4), işlem kaydı. `paymentsMissingBlockTime[]`: zaman kararı bekleyen ödemeler (`blockchainTransactionId`, `txHash`, `amount`, `paymentDeadline`; AD65) |
 | AD62 | `POST /admin/market/orders/:orderId/cancel` | Yetki `CANCEL_TRANSACTIONS`. `{ "reason": "…" }` zorunlu, en az 10 karakter. Yalnız onay bekleyen sipariş |
 | AD63 | `GET /admin/market/capacity` | Ağ başına: `queuedCount`, `queuedTotal`, `oldestQueuedAt`, `shareUsed`, `shareLimit`, `sharedCap`, `sharedRemaining`, `awaitingApprovalCount`, `awaitingApprovalTotal`, `unpaidOutTotal`, `queueCloseLimit`, `queueReopenLimit`, `isQueueClosed`, `refundShareUsed`, `refundShareLimit`, `providerQuotaRatio`, `tronOrderCap`, `tronOrderCount`. Okunamayan alan `null` döner; ekran "Okunamadı" yazar, 0 yazmaz |
+| AD64 | `POST /admin/market/orders/:orderId/approve-payout` | **⚠ PARA.** Satıcı ödemesini, para siparişin adresinden çıkmadan **önce** onaylar (05 §12.10). Yetki `MANAGE_SETTINGS` (AD41 ile aynı). `{ "expectedAmount": "49.00" }` — yöneticinin listede gördüğü tutar. `PayoutApprovedAt`, `PayoutApprovedByAdminId`, `PayoutApprovedAmount` ve `OUTBOUND_TRANSFER_APPROVED` denetim kaydı aynı kayıtta yazılır. **Hiçbir şey göndermez:** ödeme sıraya girer, yer açılınca toplama yapılır, ödeme kaydı onaylı doğar ve son denetim yine çalışır. Cevap `{ "orderId", "network", "amount", "toAddress", "approvedAt", "approvedByAdminId" }` |
+| AD65 | `POST /admin/market/orders/:orderId/payment-timing` | **⚠ PARA (öneriyle kaydedildi — ⚠).** Blok zamanı gelmemiş ödeme için yönetici kararı (05 §12.7). Yetki `CANCEL_TRANSACTIONS`. `{ "blockchainTransactionId": "…", "decision": "IN_TIME" \| "REFUND", "note": "…" }`; not zorunlu, en az 10 karakter (yöneticinin zincir gezgininde gördüğü zaman). `IN_TIME`: ödeme süresinde sayılır. `REFUND`: gecikmiş ödeme gibi iade edilir. Karar bir kez verilir; `MARKETPLACE_PAYMENT_TIMING_DECIDED` denetim kaydı düşer |
 
 | Uç | Tekrar gelen istek | Hatalar |
 |---|---|---|
@@ -3860,11 +3884,13 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 | AD57 | Aynı | 409 `REVIEW_NOT_PENDING`, 400, 404 |
 | AD59 | Kaldırılmış ilanda 200; ilk gerekçe korunur | 409 `LISTING_ALREADY_CLOSED` (başka nedenle), 400, 404 |
 | AD62 | İptal edilmişse 200 | 409 `ORDER_ALREADY_APPROVED` + `transactionId` (bundan sonra AD19), 409 `ORDER_NOT_OPEN`, 400, 404 |
+| AD64 | Onaylanmışsa 200 ve var olan onay; ikinci denetim kaydı yazılmaz | 409 `PAYOUT_NOT_AWAITING_APPROVAL` (mutabakat bitmedi, onay gerekmiyor ya da ödeme kaydı oluşmuş — o zaman AD41), 409 `PAYOUT_AMOUNT_CHANGED` + yeni tutar, 409 `TRANSACTION_ON_HOLD` / `ACTIVE_DISPUTE` / `REFUND_STARTED` (T172t'nin kodları), 409 `DESTINATION_SANCTIONED`, 404 `ORDER_NOT_FOUND` |
+| AD65 | Aynı karar 200; farklı karar 409 `PAYMENT_TIMING_ALREADY_DECIDED` | 409 `PAYMENT_TIMING_NOT_PENDING` (blok zamanı geldi ya da ödeme sonuçlandı), 400, 404 |
 
 **Ayarlar:** S17'nin "Pazar yeri" grubu bugünkü AD8 ve AD9'dur; kategori `marketplace`. AD9'a pazar yeri anahtarlarında eklenen davranış:
 
 - Ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET` + `details.missing` (`NO_OPEN_NETWORK`, `STEAM_PRICE_DISABLED`, `TRON_ORDER_CAP_ZERO`). 05 §12.13'teki elle doğrulanan ön koşullar burada denetlenmez; istemci onay penceresinde listeler.
-- `marketplace.enabled = false` onay bekleyen siparişleri aynı işlemde kapatır; cevap `closedOrderCount` taşır. Tekrarı etkisizdir.
+- `marketplace.enabled = false`: önce ayar kaydedilir, sonra onay bekleyen siparişler tek tek, her biri kendi veritabanı işleminde kapatılır (05 §12.13); cevap `closedOrderCount` taşır. Yarıda kalırsa geride kalan sipariş onaylanamaz ve 30 saniye içinde kendiliğinden kapanır. Tekrarı etkisizdir.
 
 **Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". Uygulayan görev §9, §9.11 ve 04 §8.8 tablolarına aynı commit'te ekler.
 
@@ -3880,7 +3906,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
-| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı |
+| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
 | **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır; U14'ün uyarı bilgisine açık ilan sayısı eklenir |
 | **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |
@@ -3888,7 +3914,10 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |
 | **AD23** | Yan etki: işlemlere sabitlenmiş adresler de taranır. Pazar yeri 05 §12.6; P2P backlog `SanctionsScanMissesPinnedAddresses` |
-| **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında); sırada bekleyenin ödeme kaydı oluşmadığı için AD40 listesinde görünmez |
+| **AD19** | Pazar yeri işleminde, kesinleşmiş ama işlenmemiş ödeme varsa (tutma sırasında gelen ya da blok zamanı bilinmeyen) iptal onu da iade eder (05 §12.7) |
+| **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir |
+| **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir). `blockReason`'a yeni değer `DESTINATION_SANCTIONED`: hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
+| **AD43–AD51** | "Bakılması gerekenler"deki `PAYOUT_AWAITING_APPROVAL`, `marketPayouts` dizisini de sayar; engelli satır sayılmaz |
 | **P4** | Pazar yeri sayfaları ve düğmeleri kataloğa eklenir; adres süzgeçsiz, arama metinsiz yazılır |
 
 **Tasarım notu:** 02 §24.2 "süren siparişi olan eşya için P2P işlemi reddedilir" der. Onay bekleyen siparişle onaylanmış siparişin iki ayrı kod alması yalnız teknik kaynağı gösterir (sipariş kaydı ya da açık işlem); kullanıcı ikisinde de 04 §7.17'nin metnini görür.
@@ -3904,7 +3933,7 @@ Bugünkü `/hubs/transactions` (RT1) üstünde; ayrı bağlantı açılmaz.
 
 | Sunucu → istemci | İçerik | Ne zaman |
 |---|---|---|
-| `MarketOrderChanged` | `{ "orderId", "stage", "remainingSeconds", "isFrozen", "closingCode" }` | Evre ya da dondurma değişince |
+| `MarketOrderChanged` | `{ "orderId", "stage", "remainingSeconds", "isFrozen", "isExtended", "closingCode" }` | Evre, dondurma ya da kesinleşme payının uzaması değişince |
 
 - `closingCode`, §13.7 tablosundaki **role göre** koddur. Bu yüzden oda rol başına ikiye ayrılır (`market-order:{id}:buyer`, `:seller`); bağlantı kendi rolününkine konur. Yönetici gerçek nedeni AD61'den okur.
 - Mesajda ad, adres, tutar, SteamID, `detail` ve `note` yoktur. İstemci mesajı alınca MK21'i okur.
@@ -3924,9 +3953,11 @@ Bugünkü `/hubs/transactions` (RT1) üstünde; ayrı bağlantı açılmaz.
 | S27 | MK1, MK6, MK7, MK14 (sonuç denetimi) | MK8 |
 | S28 | MK1, MK5, U1 | MK19, U4, U17 |
 | S29 | MK21, T5, RT1 | MK22, MK23, MK24, MK18, T6b, T6c, T7–T11 |
+| S08 (adres uyarısı), menüler (kapalıyken) | MK13 | — |
 | S30 | MK7, MK13–MK16 | MK9–MK12, MK17, MK18 |
 | S31 | MK20 | — |
-| S32 | AD52–AD54, AD58, AD60, AD61, AD63 | AD55–AD57, AD59, AD62, AD19 |
+| S32 | AD52–AD54, AD58, AD60, AD61, AD63 | AD55–AD57, AD59, AD62, AD65, AD19 |
+| S22 | AD38, AD40 (`marketPayouts`) | AD64 |
 | S17 "Pazar yeri" | AD8, AD52, AD63 (kuyruk sınırının yanındaki güncel pay hesabı) | AD9 |
 
 **Akış → uç:**
@@ -3941,13 +3972,13 @@ Bugünkü `/hubs/transactions` (RT1) üstünde; ayrı bağlantı açılmaz.
 | 03 §13.6, 03 §13.8–§13.11 Onay, ret, engeller | MK22, MK23, MK21 |
 | 03 §13.7 Cevapsızlık | MK18 |
 | 03 §13.12 Vazgeçme, ödememe | MK24, T7 |
-| 03 §13.13, 03 §13.14 İptal, kesinleşme payı | T5, T7 |
+| 03 §13.13, 03 §13.14 İptal, kesinleşme payı | T5, T7, AD65 |
 | 03 §13.15, 03 §13.16 Gizlenme, yasaklar | MK13, MK14, MK20 |
-| 03 §13.17 Yönetici | AD52–AD63, AD9 |
-| 03 §13.18 Ödeme sırası | MK16, MK21, AD63 |
+| 03 §13.17 Yönetici | AD52–AD65, AD9 |
+| 03 §13.18 Ödeme sırası | MK16, MK21, AD40, AD63, AD64 |
 | 03 §13.19 P2P ile kesişme | T2, U13, U14 |
 
-**02 §24 → bölüm:** 02 §24.1 → §13.9 · 02 §24.2 → §13.5, §13.6 · 02 §24.3 → §13.2–§13.4 · 02 §24.4 → §13.7 · 02 §24.6 → §13.5, §13.7 kodları · 02 §24.7 → §13.6 MK16, AD63 · 02 §24.8 → §13.8, N1.
+**02 §24 → bölüm:** 02 §24.1 → §13.9 · 02 §24.2 → §13.5, §13.6 · 02 §24.3 → §13.2–§13.4 · 02 §24.4 → §13.7 · 02 §24.6 → §13.5, §13.7 kodları · 02 §24.7 → §13.1 (okuma sınırları), §13.6 MK16, AD63, AD64 · 02 §24.8 → §13.8, N1.
 
 ---
 

@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.19** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri §13: ağ yoğunluğu hâli, yönetici iptali, ödeme beklemesi, gönderim anı denetimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.20** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri §13: Steam okuma yoğunluğu, ödeme onayının para çıkmadan önce alınması, zamanı belirsiz ödeme (hedef). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -940,7 +940,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    - Açık bütün ağlar yoğunluk yüzünden yeni siparişe kapalı (02 §24.7): "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak"
    - Satış yasağı sürüyor, satıcı incelemede ya da incelemesi onaylanmadı — bu hâllerde yeni ilan da açılmaz (öneriyle kaydedildi — ⚠; 02 yalnız ilanların gizleneceğini yazar)
    - İlan sınırı dolu (100; yeni hesapta 10). Satışta, gizli ve incelemedeki ilanlar sayılır; süresi dolan ve kapanan ilan sayılmaz (öneriyle kaydedildi — ⚠)
-3. Platform satıcının Steam envanterini taze okur. **Okunamazsa** ilan yayınlanmaz, "Steam şu an cevap vermiyor, biraz sonra yeniden dene" denir. **Envanter gizliyse** herkese açması istenir
+3. Platform satıcının Steam envanterini taze okur. **Okunamazsa** ilan yayınlanmaz, "Steam şu an cevap vermiyor, biraz sonra yeniden dene" denir. **Okumaya o an yer yoksa** (02 §24.7) Steam'e hiç sorulmaz, "Şu an yoğunluk var, az sonra yeniden dene" denir. **Envanter gizliyse** herkese açması istenir
 4. Satıcı bir ya da birden çok eşya seçer. Takas edilemeyen, izi kurulamayan (kasa, çıkartma, ajan), açık P2P işleminde olan ya da zaten satışta olan eşya seçilemez; nedeni yanında yazar
 5. Satıcı kabul ettiği ağları seçer. Yalnız pazar yerinde açık ve ödeme adresi olan ağlar seçilebilir; seçim bu yayındaki bütün eşyalara uygulanır (öneriyle kaydedildi — ⚠)
 6. Her eşyaya fiyat yazar. Yanında **fiyat rehberi** durur: sitedeki en ucuz teklif ve Steam fiyatı ("genelde daha yüksektir" notuyla). Fiyat arka planda gelir; gelmezse alan boş kalır, ilan engellenmez
@@ -1005,10 +1005,10 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
    | Alıcı ilanın sahibi değil | "Kendi ilanını satın alamazsın" |
    | Toplam alıcının gördüğü toplam (fiyat, komisyon oranı, ağ ücreti) | Sipariş oluşmaz; yeni fiyat ve toplam gösterilir, yeniden onay istenir |
    | Alıcının sipariş yasağı yok, açık sipariş sayısı 3'ün altında, bu satıcıda onay bekleyen siparişi yok | Neden ve kalan süre / ilgili siparişe bağlantı (§13.16) |
-   | Alıcının hesap ve adres koşulları P2P kabulüyle aynı: Mobile Authenticator, takas uygunluğu, hesap işareti ve askı, iade adresi ve bekleme süresi, yaptırım taraması, ağın açık olması ve alt tutarı | P2P'deki neden metni (§3.2) + ne yapacağı. Saatte 10 denemeden sonra bir saat deneyemez |
+   | Alıcının hesap ve adres koşulları P2P kabulüyle aynı: Mobile Authenticator, takas uygunluğu, hesap işareti ve askı, iade adresi ve bekleme süresi, yaptırım taraması, ağın açık olması ve alt tutarı | P2P'deki neden metni (§3.2) + ne yapacağı. Saatte 10 denemeden sonra bir saat deneyemez. **Takas uygunluğu Steam'den okunamazsa** sipariş açılmaz: Steam cevap vermiyorsa "Hesabın doğrulanamadı, biraz sonra yeniden dene", okumaya yer yoksa "Şu an yoğunluk var, az sonra yeniden dene"; ikisi de deneme sayılmaz |
    | Satıcının hesap ve adres koşulları, seçilen ağdaki ödeme adresinin bekleme süresi | "Bu teklif artık satışta değil" + sıradaki teklif; neden alıcıya söylenmez |
    | Satıcının yüksek hacim eşiği | Sipariş oluşmaz, satıcı incelemesi açılır (§13.17), sıradaki teklif önerilir |
-   | Satıcının envanteri taze okunur: eşya duruyor mu | Eşya yoksa ilan kalkar; envanter gizliyse satıcının **bütün** ilanları gizlenir. İkisinde de sipariş açılmaz, sıradaki teklif önerilir. **Steam geçici olarak cevap vermiyorsa sipariş yine açılır** — satıcı onayında yeniden bakılır, para henüz istenmemiştir |
+   | Satıcının envanteri taze okunur: eşya duruyor mu | Eşya yoksa ilan kalkar; envanter gizliyse satıcının **bütün** ilanları gizlenir. İkisinde de sipariş açılmaz, sıradaki teklif önerilir. **Steam geçici olarak cevap vermiyorsa ya da yalnız bu okumaya yer kalmadıysa sipariş yine açılır** — satıcı onayında yeniden bakılır, para henüz istenmemiştir |
 
 6. **Aynı anda iki alıcı:** eşya ilk siparişe ayrılır. İkinci alıcı "Bu eşyayı az önce başkası aldı" mesajını ve sıradaki teklifi görür
 7. Sipariş oluşur. İsteğin sonucu alıcıya ulaşmazsa (zaman aşımı) önce siparişin oluşup oluşmadığına bakılır; oluştuysa o sipariş açılır, ikinci sipariş oluşmaz. Fiyat, komisyon oranı, ağ, ağ ücreti satırı, satıcının o ağdaki ödeme adresi, alıcının iade adresi ve takas bağlantısı sabitlenir. İlan listeden çıkar
@@ -1069,8 +1069,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.11 Steam Cevap Vermedi
 
-1. Satıcı onaylamayı dener, Steam geçici hata verir ya da istekleri engeller
-2. Onay verilmez, ödeme adresi gösterilmez. Satıcıya "Steam şu an cevap vermiyor. Süren bitmeden yeniden dene; süre dolarsa sana kusur yazılmaz" denir
+1. Satıcı onaylamayı dener, Steam geçici hata verir ya da istekleri engeller; ya da okumaya o an yer yoktur (02 §24.7)
+2. Onay verilmez, ödeme adresi gösterilmez. Satıcıya "Steam şu an cevap vermiyor. Süren bitmeden yeniden dene; süre dolarsa sana kusur yazılmaz" denir. Yer yoksa ilk cümle "Şu an yoğunluk var." olur; gerisi aynıdır
 3. Satıcı süre içinde yeniden dener. **Geçerse →** §13.6 adım 4
 4. **Süre dolarsa →** sipariş kapanır, ilan listeye döner, kimseye kusur yazılmaz; alıcıya sıradaki teklif gösterilir
 5. Steam genel olarak çalışmıyorsa süre dondurulur (§11.2)
@@ -1110,6 +1110,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 5. **Süre dolmadan zincire girmiş, tutarı yeterli ödeme bu payda kesinleşirse →** sipariş sürer; fazlası varsa iade edilir (02 §4.4)
 6. **Ağ ya da platformun okuması gecikirse →** bekleme, platformun okuyup işlediği kesinleşmiş son blok ödeme süresinin bitişini geçene kadar uzar. Bu sırada başlayan dondurma (02 §3.3) yalnız beklemeyi uzatır, yeniden ödeme hakkı vermez. Alıcı "Ağ yavaş, beklemeye devam ediyoruz" görür
 7. **Uygun ödeme yoksa →** payın sonunda sipariş iptal olur (§13.12 ödememe). Eksik tutar ya da süreden sonra zincire girmiş ödeme siparişi yaşatmaz; 02 §4.4'e göre iade edilir
+8. **Ödeme kesinleşti ama zincire girdiği an okunamadıysa →** ne kabul ne iade edilir, sipariş bekler; kararı yönetici verir (§13.17)
+9. **Sipariş tutulmuşken ödeme kesinleşirse →** tutma kalkınca ödeme yeniden değerlendirilir ve süresinde sayılır; yönetici siparişi iptal ederse ödeme iade edilir (02 §24.4)
 
 **İptal sonrası gelen ödeme:** §5.4 işler, para alıcının iade adresine döner. İlan bu sırada yeniden satılabilir; her siparişin ödeme adresi ayrıdır, ödemeler karışmaz.
 
@@ -1184,17 +1186,21 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 3. Onaylanmış siparişler ve P2P sürer
 4. Yeniden açılınca yayın koşulunu sağlayan ilanlar kendiliğinden döner
 
-**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme 3 günden uzun bekleyince ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠).
+**Pazar yeri ödemesinin onayı (⚠ PARA; elle onay açıkken, 02 §4.5, §24.7):** mutabakat bitince ödeme yöneticinin listesine düşer; para siparişin adresindedir. Yönetici ağı, tutarı ve alıcı adresini görür, onaylar; ödeme sıraya girer (§13.18). İtirazlı, dondurulmuş, iade yolundaki ya da hedef adresi yaptırım listesinde olan ödeme onaylanamaz, nedeni satırda yazar.
+
+**Zamanı belirsiz ödeme (⚠ PARA; öneriyle kaydedildi — ⚠):** yöneticiye alarm gider. Yönetici sipariş ayrıntısında ödemeyi ve zincir kaydının bağlantısını görür, gerekçe yazarak "Süresinde say" ya da "İade et" der. Karar bir kez verilir ve denetim kaydına yazılır.
+
+**Kapasite:** sağlayıcı kotası yaklaşınca, bir ödeme 3 günden uzun bekleyince, onay bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aşınca (öneriyle kaydedildi — ⚠) ya da bir ağ kuyruk sınırı yüzünden kapanınca yöneticiye kapasite alarmı gider (kuyruk sınırı alarmı: öneriyle kaydedildi — ⚠).
 
 ### 13.18 Teslim, Mutabakat ve Ödemenin Sırada Beklemesi
 
 1. Ödeme kesinleşince satıcı eşyayı gönderir, teslim §3.5'teki gibi doğrulanır. Süre uyarısı §4.5, geçersiz takas bağlantısı §3.5a, itiraz §6, dondurma §8.8 aynen işler
 2. Mutabakat §2.4'teki gibi yapılır
-3. Mutabakat tamamlanınca **sistem kontrolü:** o ağda pazar yerinin günlük ödeme payında ve ortak tavanda yer var mı (02 §24.7)?
-   - **Evet →** ödeme §2.4 adım 3'ten devam eder. Gönderilene kadar (yönetici onayı, yeniden deneme, ağ ücreti yüzünden erteleme; 02 §4.5, §4.7) satıcı "Gönderim hazırlanıyor" görür
+3. Mutabakat tamamlanınca, elle onay açıksa ödeme önce **yönetici onayını** bekler (§13.17): para siparişin adresinde kalır, payda yer tutmaz, satıcı "Gönderim hazırlanıyor" görür. Onaydan sonra (elle onay kapalıysa hemen) **sistem kontrolü:** o ağda pazar yerinin günlük ödeme payında ve ortak tavanda yer var mı (02 §24.7)?
+   - **Evet →** ödeme §2.4 adım 3'ten devam eder. Gönderilene kadar (yeniden deneme, ağ ücreti yüzünden erteleme; 02 §4.7) satıcı "Gönderim hazırlanıyor" görür
    - **Hayır →** ödeme **sırada bekler**, başarısız sayılmaz. Para siparişin kendi ödeme adresinde kalır, ödeme kaydı oluşmaz. Satıcıya "Ödemen sırada bekliyor" bildirimi gider; yönetici bekleyen toplamı görür
 4. Sıra en eskiden başlar; küçük ödeme bekleyen büyüğün önüne geçmez. İtirazlı, dondurulmuş ya da yönetici onayı bekleyen ödeme arkasındakileri tutmaz
-5. **Göndermeden hemen önce (⚠ PARA)** itiraz, dondurma ve iade yeniden denetlenir. İtiraz ya da dondurma varsa gitmez; işlem iade edildiyse ödeme iptal olur. Aynı işlem için hem ödeme hem iade gönderilmez; yönetici onayı bu denetimi geçersiz kılmaz. Pay ve tavanda yer olup olmadığı gönderim anında yeniden denetlenir; yer yoksa ödeme bekler, başarısız olmaz. Onay bekleyen kaydın payı tutup tutmadığı 08'de belirlenir
+5. **Göndermeden hemen önce (⚠ PARA)** itiraz, dondurma ve iade yeniden denetlenir. İtiraz ya da dondurma varsa gitmez; işlem iade edildiyse ödeme iptal olur. Aynı işlem için hem ödeme hem iade gönderilmez; yönetici onayı bu denetimi geçersiz kılmaz. Pay ve tavanda yer olup olmadığı gönderim anında yeniden denetlenir; yer yoksa ödeme bekler, başarısız olmaz. Hedef adres yaptırım listesindeyse ödeme gitmez, adres listeden çıkana kadar bekler; satıcı "Gönderim hazırlanıyor" görür (02 §24.7)
 6. Yer açılınca ödeme gider, satıcıya "Ödemen gönderildi" bildirimi gelir, sipariş tamamlanır
 7. **Kuyruk büyürse:** bir ağda ödenmiş ama satıcıya gitmemiş toplam 60.000 USDT'yi aşarsa o ağ yeni siparişe kapanır. Verilmiş siparişler, onay bekleyenler dahil, sürer. Toplam 54.000 USDT'ye inince ağ yeniden açılır (⚠). Sınır çok hızlı dolarsa son satıcının ek beklemesi en kötü hâlde küçük tutarlarda yaklaşık 10 gün, 2.000 USDT'nin biraz üstündeki eşyalarda yaklaşık 15 gündür; P2P tavanın üçte birinden fazlasını kullanırsa daha uzundur (hesap, 02 §24.7). Daha yavaş gelişte küçük tutarlarda ek bekleme 3 günü geçmez
 8. **İade de bekleyebilir:** kendiliğinden giden pazar yeri iadesi günlük iade payını ya da ortak tavanı aşarsa bekler; son 24 saatlik pencerede yer açılınca ya da yönetici serbest bırakınca gider (02 §4.6, §24.7). Tek başına paydan büyük iade kendiliğinden gidemez, yönetici kararı ister. Sıcak cüzdandan çıkan pazar yeri iadesi bu paya değil **ödeme payına** girer; o pay doluysa yer açılana kadar bekler (02 §24.7). Alıcı iki hâlde de "İaden sırada bekliyor" görür, para kaybolmaz
@@ -1233,4 +1239,4 @@ Tam liste 02 §24.1'dedir; burada yalnız kullanıcının gördüğü iki hâl y
 
 ---
 
-*Skinora — User Flows v3.19*
+*Skinora — User Flows v3.20*
