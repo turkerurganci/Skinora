@@ -308,21 +308,21 @@ Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öne
 | İlan ömrü | 30 gün, tek işlemle uzatma | Sahip |
 | Limitler | İlan 100 / yeni hesap 10; onaylanmış ve teslim edilmemiş sipariş 5 / 3; onay bekleyen sipariş ve mutabakat bekleyen satış sayılmaz | Öneri ⚠ |
 | Ödemeyen alıcı | En çok 3 ödenmemiş sipariş; aynı satıcıda onay bekleyen 1. 24 saatte satıcı onayından önce kapanan 5 / yeni hesap 3, onaydan sonra ödenmeyen 3 / 2 sipariş → 24 saat sipariş yasağı. Onaydan sonra vazgeçme ya da ödememe puana da yazılır | Öneri ⚠ |
-| Göstermelik satıcı | 7 günde en az 3 farklı alıcıyla 3 olay (ret, satıcı kaynaklı engel, ödemeden önce iptal, cevapsızlık dönemi) → 24 saat satışa çıkamaz. Aynı yokluktaki bütün cevapsız siparişler tek olaydır; engel alıcıdan ya da Steam'den geldiyse sayılmaz | Öneri ⚠ |
+| Göstermelik satıcı | 7 günde en az 3 farklı alıcıyla 3 olay (ret, satıcı kaynaklı engel, ödemeden önce iptal, cevapsızlık dönemi) → 24 saat satışa çıkamaz. Aynı yokluktaki bütün cevapsız siparişler tek olaydır; engel alıcıdan ya da Steam'den geldiyse sayılmaz. Yasak başlayınca bekleyen siparişler kusursuz kapanır, bitince ilanlar döner | Öneri ⚠ |
 | Uyuyan satıcı (**özellikle gösterilecek**) | Satıcı uyurken verilen tek sipariş, bütün ilanlarını dönene kadar gizletebilir; tek işlemle açar | Öneri ⚠ |
 | Cevapsızlık ve ret | Puanı düşürmez, yalnız satış yasağı sayacına yazılır. Reddedilen ve onaydan sonra satıcının iptal ettiği ilan listeye dönmez | Öneri ⚠ |
 | Satıcı limiti dolunca | İlanları gizlenir, yer açılınca döner; onay bekleyen siparişleri kusursuz kapanır | Öneri ⚠ |
 | İlandaki eşyayla P2P | P2P işlemi açılınca ilan kalkar; eşyanın süren siparişi varsa P2P işlemi açılamaz | Öneri ⚠ |
-| Kara para kontrolleri | Uyuyan hesap ilanda, yüksek hacim siparişte bakılır; iki kanal birlikte, pazar yerinden yalnız ödenmiş siparişler. Yönetici onayının kapsamı 02 §24.2 ve §24.4'te | Öneri ⚠ |
+| Kara para kontrolleri | Uyuyan hesap ilanda, yüksek hacim siparişte bakılır; iki kanal birlikte, pazar yerinden yalnız ödenmiş siparişler. Yüksek hacim eşiği ayrı (24 saatte 20 sipariş ya da 10.000 USDT, varsayım); aşılınca satıcının bütün ilanları gizlenir, bekleyen siparişleri kusursuz kapanır, yönetici bakar | Öneri ⚠ |
 | Sayaçların kanalı | Eşzamanlı işlem, yeni hesap ve iptal limitleri iki kanalda ayrı. Puan, teslim etmeme yaptırımı ve aynı çift kuralı birlikte sayılır (P2P değişmez kuralının istisnası) | Öneri ⚠ |
 | Alıcı ve satıcı koşulları | P2P'nin bütün hesap ve adres kontrolleri eşya ayrılmadan önce yapılır; satıcı koşulları siparişte yeniden bakılır | Öneri ⚠ |
 | Sabitlenenler | Fiyat, komisyon, ağ, ağ ücreti ve adresler sipariş anında sabitlenir; adresini yeni değiştiren satıcının o ağdaki ilanı bekleme süresi dolana kadar satın alınamaz | Öneri ⚠ |
-| Geç kesinleşen ödeme | Ödeme süresi dolunca kesinleşme payı beklenir (Ethereum 25 dk, TRON 5 dk); süresinde gönderilen ödeme bu payda kesinleşirse sipariş sürer | Öneri ⚠ |
-| Ağ kapasitesi (**özellikle gösterilecek**) | TRON, izleme kapasitesi büyütülene kadar pazar yerinde kapalı; o zamana kadar yalnız Ethereum. Sipariş tavanı yalnız TRON'da | Öneri ⚠ |
-| İade tavanı | Ağ başına 24 saatte 100 $ tavanı ortak kalır; pazar yeri en çok yarısını kullanır, aşan iade yöneticiyi bekler | Öneri ⚠ |
+| Geç kesinleşen ödeme | Ödeme süresi dolunca kesinleşme payı beklenir (Ethereum 25 dk, TRON 5 dk); süresinde gönderilen yeterli ödeme bu payda kesinleşirse sipariş sürer. Bu sırada iki taraf da iptal edemez | Öneri ⚠ |
+| Ağ kapasitesi (**özellikle gösterilecek**) | TRON, izleme kapasitesi büyütülene kadar pazar yerinde kapalı; o zamana kadar yalnız Ethereum. Sipariş tavanı yalnız TRON'da. Ethereum'da açılıştan önce bakiye mutabakatı seyrekleştirilir ya da ücretli plana geçilir | Öneri ⚠ |
+| Para çıkış sınırları (**özellikle gösterilecek**) | Satıcı ödemesi (ağ başına 24 saatte 9.000 $) ve iade (100 $) tavanları iki kanalda ortak kalır, yükseltilmez. Pazar yeri ödemede en çok üçte ikisini, kendiliğinden giden iadede yarısını kullanır; aşan bekler. Tavanın büyütülmesi açılıştan önce sahibe sorulur | Öneri ⚠ |
 | Aynı ürün tanımı | Aynı Steam pazar adı; aşınma, desen, çıkartma teklif satırında | Öneri ⚠ |
 | Satıcı gizliliği | Sipariş onaylanmadan Steam profili gösterilmez | Öneri ⚠ |
-| İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma | Öneri ⚠ |
+| İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma. Gizli envanter bütün ilanları gizler. Kendi koşulu yüzünden geçemeyen "Satın al" denemesi saatte 10 | Öneri ⚠ |
 | Fiyat sapması | Üst (%100) ya da alt (%60) eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer (değerler varsayım). Fiyat kaynağı ve eşikler P2P'den ayrı; P2P'nin fiyat denetimi bugünkü hâlinde kalır | Öneri ⚠ |
 | Açma-kapama | Pazar yeri ayrı ayarla kapanır, kapalı başlar; onaylanmış siparişler ve P2P etkilenmez, onay bekleyenler kusursuz kapanır | Öneri ⚠ |
 
