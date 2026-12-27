@@ -8,7 +8,9 @@ using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
@@ -567,7 +569,10 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
         await DispatchAsync();
 
         var row = await ReloadRowAsync(payout.Id);
-        Assert.Equal(BlockchainTransactionStatus.PENDING, row.Status);
+        // Ethereum's service knows the id and is asked again; TRON's is not.
+        Assert.Equal(
+            network == BlockchainNetwork.TRON ? BlockchainTransactionStatus.FAILED : BlockchainTransactionStatus.PENDING,
+            row.Status);
         Assert.NotNull(row.DispatchStartedAt);
         var disputeId = await OpenDisputeAsync(tx);
         Assert.Equal(DisputeErrorCodes.PayoutMayHaveLeft,
@@ -598,7 +603,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
     // The Ethereum service says something IS signed under this id.
     [InlineData(BlockchainNetwork.ETHEREUM, TransferBroadcastStatus.InvalidRequest, "IDEMPOTENCY_CONFLICT", false, false)]
     [InlineData(BlockchainNetwork.ETHEREUM, TransferBroadcastStatus.InvalidRequest, "TRANSFER_NONCE_CONFLICT", false, false)]
-    // After an attempt with an unknown outcome: only the Ethereum journal can tell.
+    // After an attempt with an unknown outcome: only the Ethereum journal can
+    // tell. TRON is not even asked.
     [InlineData(BlockchainNetwork.ETHEREUM, TransferBroadcastStatus.Deferred, "FEE_ABOVE_CAP", true, true)]
     [InlineData(BlockchainNetwork.TRON, TransferBroadcastStatus.Deferred, "DEFERRED", true, false)]
     [InlineData(BlockchainNetwork.ETHEREUM, TransferBroadcastStatus.InvalidRequest, "TRANSFER_SIMULATION_REVERTED", true, false)]
@@ -616,7 +622,7 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
         await DispatchAsync();
 
-        Assert.Single(Chain.Sent);
+        Assert.Equal(network == BlockchainNetwork.TRON && earlierUnknownAttempt ? 0 : 1, Chain.Sent.Count);
         Assert.Equal(cleared, (await ReloadRowAsync(payout.Id)).DispatchStartedAt is null);
         var disputeId = await OpenDisputeAsync(tx);
         Assert.Equal(
@@ -632,7 +638,8 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
     /// <summary>
     /// The first attempt of <paramref name="row"/> ends without an answer (or
-    /// there is none), the last one gets a hash and is reverted on chain.
+    /// there is none); whatever is sent after that gets a hash and is reverted
+    /// on chain. On TRON nothing is sent after an unknown attempt.
     /// </summary>
     private async Task SendAndRevertAsync(BlockchainTransaction row, FirstAttempt first)
     {
@@ -654,17 +661,31 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
         var reverted = await ReloadRowAsync(row.Id);
         Assert.Equal(BlockchainTransactionStatus.FAILED, reverted.Status);
+        if (row.Network == BlockchainNetwork.TRON && first != FirstAttempt.None)
+        {
+            Assert.Null(reverted.TxHash);
+            Assert.NotNull(reverted.DispatchStartedAt);
+            Assert.Equal(row.Id, Assert.Single(Chain.Sent).BlockchainTransactionId);
+            await using var ctx = CreateContext();
+            Assert.Equal(1, await ctx.Set<OutboxMessage>().CountAsync(m =>
+                m.EventType.Contains(nameof(TransferDispatchFailedEvent)) && m.Payload.Contains(row.Id.ToString())));
+            return;
+        }
         Assert.NotNull(reverted.TxHash);
         // The retry counter cannot tell a crash from a single attempt.
         Assert.Equal(first == FirstAttempt.TimedOut ? 1 : 0, reverted.RetryCount);
         Assert.Equal(first == FirstAttempt.None ? 1 : 2, Chain.Sent.Count);
     }
 
-    /// <summary>TRON signs a new transfer on every attempt: the reverted one says nothing about the first.</summary>
+    /// <summary>
+    /// TRON signs a new transfer on every attempt, so there is no second one; the
+    /// first may be on chain. (With the retry the second one was reverted and the
+    /// refund left as well — the reproduction, commit 539e461d.)
+    /// </summary>
     [Theory]
     [InlineData(FirstAttempt.TimedOut)]
     [InlineData(FirstAttempt.Crashed)]
-    public async Task A_Reverted_Tron_Payout_With_An_Earlier_Unknown_Attempt_Still_Rules_Out_The_Refund(FirstAttempt first)
+    public async Task A_Tron_Payout_With_An_Unknown_Attempt_Is_Not_Sent_Again_And_Rules_Out_The_Refund(FirstAttempt first)
     {
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
         var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
@@ -726,7 +747,7 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
     [Theory]
     [InlineData(FirstAttempt.TimedOut)]
     [InlineData(FirstAttempt.Crashed)]
-    public async Task A_Reverted_Tron_Refund_With_An_Earlier_Unknown_Attempt_Keeps_The_Payout_From_Leaving(FirstAttempt first)
+    public async Task A_Tron_Refund_With_An_Unknown_Attempt_Is_Not_Sent_Again_And_Keeps_The_Payout_From_Leaving(FirstAttempt first)
     {
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
         var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
@@ -739,6 +760,35 @@ public sealed class PayoutRefundExclusivityTests(ITestOutputHelper output) : Pay
 
         Assert.Equal(sent, Chain.Sent.Count);
         Assert.StartsWith(Superseded, (await ReloadRowAsync(payout.Id)).ErrorMessage);
+    }
+
+    /// <summary>
+    /// The closure tool may find the transfer on chain while the answer is still
+    /// awaited; an unknown answer must not overwrite the hash it bound.
+    /// </summary>
+    [Fact]
+    public async Task An_Unknown_Answer_Does_Not_Overwrite_A_Hash_Bound_Meanwhile()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var payout = await SeedPayoutAsync(await SeedDeliveredAsync(BlockchainNetwork.TRON));
+        Chain.OnBroadcast = async _ =>
+        {
+            await using var tool = CreateContext();
+            await tool.Set<BlockchainTransaction>().Where(b => b.Id == payout.Id)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(b => b.TxHash, Hash(BlockchainNetwork.TRON))
+                    .SetProperty(b => b.Status, BlockchainTransactionStatus.DETECTED));
+        };
+        Chain.Answer = _ => new(TransferBroadcastStatus.TransientFailure, null, "TRANSPORT_FAILURE", "timeout");
+
+        await DispatchAsync();
+
+        var row = await ReloadRowAsync(payout.Id);
+        Assert.Equal(BlockchainTransactionStatus.DETECTED, row.Status);
+        Assert.NotNull(row.TxHash);
+        await using var ctx = CreateContext();
+        Assert.False(await ctx.Set<OutboxMessage>().AnyAsync(m =>
+            m.EventType.Contains(nameof(TransferDispatchFailedEvent))));
     }
 
     // =================================================================

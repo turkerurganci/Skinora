@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.38** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: AD29/AD40/AD41 ödeme-iade dışlaması hataları, `blockReason`; itiraz ve dondurmada 409 çakışma. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.39** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172t: AD29/AD40/AD41 ödeme-iade dışlaması hataları, `blockReason`; itiraz ve dondurmada 409 çakışma. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2871,7 +2871,7 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 | `TRANSACTION_ON_HOLD` | `SELLER_PAYOUT`, `BUYER_REFUND` | İşlem dondurulmuş; kalkınca satır yeniden onaylanabilir / gider |
 | `ACTIVE_DISPUTE` | `SELLER_PAYOUT` | Açık ya da eskale itiraz var |
 | `REFUND_STARTED` | `SELLER_PAYOUT` | İşlem iade yolunda; satır kalıcı olarak kapatılır |
-| `PAYOUT_MAY_HAVE_LEFT` | `BUYER_REFUND` | Satıcı ödemesi gitmiş ya da gitmiş olabilir; operatör ödemeyi zincirde arar (DEPLOY_RUNBOOK §M.5). AD33–AD37 yalnız `PENDING` ödeme satırını bağlayabilir; deneme hakkı bitip `FAILED` olmuş satırı bağlayamaz |
+| `PAYOUT_MAY_HAVE_LEFT` | `BUYER_REFUND` | Satıcı ödemesi gitmiş ya da gitmiş olabilir; operatör ödemeyi zincirde arar (DEPLOY_RUNBOOK §M.5). AD33–AD37 yalnız `PENDING` ödeme satırını bağlayabilir; `FAILED` olmuş satırı (TRON'da sonucu belirsiz her ödeme) bağlayamaz |
 
 **Gönderim işi (08 §3.3b):** kapı kapalıyken onaysız ödeme/iade satırı aday sayılmaz — gönderilmez, `RetryCount` artmaz, `FAILED` olmaz, parti yerini de almaz; işin ikinci katmanı satırı tek tek açarken ayarı veritabanından yeniden okuyarak aynı koşulu sınar, böylece tur ortasında kapatılan kapı turda kalan onaysız satırları da durdurur (kapalı → açık geçiş sonraki turda). Ayar okunamazsa (satır yok, yapılandırılmamış, bozuk) kapı **kapalı** sayılır. Ethereum ücret "bekle" alarmı (`FeeCapWaitAlarmMinutes`) onay bekleyen satırı saymaz; onaylanan satır onay anından itibaren sayılır. Kapıyı açmak/kapatmak AD9 (`PUT /admin/settings/outbound.auto_send_enabled`) ile olur ve her ayar değişikliği gibi audit'lenir; env'den doldurulamaz. Açılış prosedürü DEPLOY_RUNBOOK §M.
 

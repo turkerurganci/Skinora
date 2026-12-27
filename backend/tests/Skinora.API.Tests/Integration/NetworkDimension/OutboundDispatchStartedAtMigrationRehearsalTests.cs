@@ -10,7 +10,8 @@ namespace Skinora.API.Tests.Integration.NetworkDimension;
 /// <summary>
 /// T172t (⚠ PARA) — migration rehearsal for <c>T172t_OutboundDispatchStartedAt</c>
 /// on real SQL Server: a payout or refund that was tried and has no hash gets the
-/// stamp (its outcome is unknown), an untried or a known one does not.
+/// stamp (its outcome is unknown), an untried or a known one does not. Refunds
+/// other than the buyer refund get it on TRON only, sweeps never.
 /// </summary>
 public class OutboundDispatchStartedAtMigrationRehearsalTests : PayoutRefundScenario
 {
@@ -18,10 +19,18 @@ public class OutboundDispatchStartedAtMigrationRehearsalTests : PayoutRefundScen
     public async Task Up_Stamps_Only_Tried_Payouts_And_Refunds_Without_A_Hash()
     {
         var expected = new Dictionary<Guid, bool>();
-        async Task AddAsync(bool stamped, bool refund, Action<BlockchainTransaction> set)
+        async Task AddAsync(bool stamped, bool refund, Action<BlockchainTransaction> set,
+            BlockchainNetwork network = BlockchainNetwork.ETHEREUM)
         {
-            var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
-            var row = refund ? await SeedRefundAsync(tx, set) : await SeedPayoutAsync(tx, set);
+            var tx = await SeedDeliveredAsync(network);
+            var row = refund
+                ? await SeedRefundAsync(tx, r =>
+                {
+                    set(r);
+                    if (r.Type == BlockchainTransactionType.WRONG_TOKEN_REFUND)
+                        r.ActualTokenAddress = "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8";
+                })
+                : await SeedPayoutAsync(tx, set);
             expected[row.Id] = stamped;
         }
 
@@ -37,6 +46,54 @@ public class OutboundDispatchStartedAtMigrationRehearsalTests : PayoutRefundScen
             r.TxHash = Hash(BlockchainNetwork.ETHEREUM);
         });
         await AddAsync(false, true, r => { r.Type = BlockchainTransactionType.EXCESS_REFUND; r.RetryCount = 1; });
+        await AddAsync(false, true, r => r.DepositRefundCountedAt = Start.UtcDateTime);
+
+        // TRON: every refund type, tried (RetryCount) or cut off by a crash (counted just before the send).
+        foreach (var type in DepositRefundDailyLimit.RefundTypes)
+        {
+            await AddAsync(true, true, r => { r.Type = type; r.RetryCount = 1; }, BlockchainNetwork.TRON);
+            await AddAsync(true, true, r => { r.Type = type; r.DepositRefundCountedAt = Start.UtcDateTime; }, BlockchainNetwork.TRON);
+            await AddAsync(true, true, r =>
+            {
+                r.Type = type;
+                r.RetryCount = 4;
+                r.Status = BlockchainTransactionStatus.FAILED;
+            }, BlockchainNetwork.TRON);
+            // Never tried; held by the limit (not counted); refused outright; on chain.
+            await AddAsync(false, true, r => r.Type = type, BlockchainNetwork.TRON);
+            await AddAsync(false, true, r => { r.Type = type; r.DepositRefundLimitHeldAt = Start.UtcDateTime; }, BlockchainNetwork.TRON);
+            await AddAsync(false, true, r =>
+            {
+                r.Type = type;
+                r.DepositRefundCountedAt = Start.UtcDateTime;
+                r.Status = BlockchainTransactionStatus.FAILED;
+            }, BlockchainNetwork.TRON);
+            await AddAsync(false, true, r =>
+            {
+                r.Type = type;
+                r.RetryCount = 1;
+                r.Status = BlockchainTransactionStatus.DETECTED;
+                r.TxHash = Hash(BlockchainNetwork.TRON);
+            }, BlockchainNetwork.TRON);
+        }
+        await AddAsync(false, false, _ => { }, BlockchainNetwork.TRON);
+
+        // A tried sweep, hash-less like a refund.
+        await using (var seed = CreateContext())
+        {
+            var swept = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+            await seed.Set<BlockchainTransaction>()
+                .Where(b => b.TransactionId == swept.Id && b.Type == BlockchainTransactionType.SWEEP)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(b => b.Status, BlockchainTransactionStatus.PENDING)
+                    .SetProperty(b => b.TxHash, (string?)null)
+                    .SetProperty(b => b.ConfirmedAt, (DateTime?)null)
+                    .SetProperty(b => b.ConfirmationCount, 0)
+                    .SetProperty(b => b.RetryCount, 1));
+            expected[await seed.Set<BlockchainTransaction>()
+                .Where(b => b.TransactionId == swept.Id && b.Type == BlockchainTransactionType.SWEEP)
+                .Select(b => b.Id).SingleAsync()] = false;
+        }
 
         await using var ctx = CreateContext();
         var all = ctx.Database.GetMigrations().ToList();
@@ -50,8 +107,17 @@ public class OutboundDispatchStartedAtMigrationRehearsalTests : PayoutRefundScen
         Assert.Equal(expected.Count, rows.Count);
         Assert.All(rows, r => Assert.Equal(expected[r.Id] ? r.CreatedAt : null, r.DispatchStartedAt));
 
+        // Every stamped row and every DETECTED one, nothing else.
         var mayHaveLeft = await ctx.Set<BlockchainTransaction>().Where(PayoutRefundExclusivity.MayHaveLeft)
-            .Where(b => expected.Keys.Contains(b.Id)).CountAsync();
-        Assert.Equal(4, mayHaveLeft); // the three stamped ones and the DETECTED one
+            .Where(b => expected.Keys.Contains(b.Id)).Select(b => b.Id).ToListAsync();
+        Assert.Equal(
+            rows.Where(r => expected[r.Id] || r.Status == BlockchainTransactionStatus.DETECTED).Select(r => r.Id).Order(),
+            mayHaveLeft.Order());
+
+        // The stamped TRON rows are not sent again after the install.
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        await DispatchAsync();
+        Assert.DoesNotContain(Chain.Sent, s => expected[s.BlockchainTransactionId]
+            && rows.Single(r => r.Id == s.BlockchainTransactionId).Network == BlockchainNetwork.TRON);
     }
 }

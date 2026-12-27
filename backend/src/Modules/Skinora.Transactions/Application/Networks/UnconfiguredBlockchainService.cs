@@ -86,7 +86,8 @@ public sealed class UnconfiguredBlockchainService
             TransferBroadcastStatus.TransientFailure,
             null,
             ErrorCode,
-            $"No {_network} blockchain service is configured."));
+            $"No {_network} blockchain service is configured.",
+            ServiceNotReached: true));
     }
 
     public Task<TransferStatusResult> GetStatusAsync(

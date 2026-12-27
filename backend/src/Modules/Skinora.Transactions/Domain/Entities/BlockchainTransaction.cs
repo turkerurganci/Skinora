@@ -135,13 +135,14 @@ public class BlockchainTransaction
     public string? ErrorMessage { get; set; }
 
     /// <summary>
-    /// T172t (⚠ PARA) — SELLER_PAYOUT and BUYER_REFUND: when the dispatcher
-    /// first handed this row to the signing service. Committed BEFORE the
+    /// T172t (⚠ PARA) — SELLER_PAYOUT and BUYER_REFUND, and on TRON every other
+    /// refund type too: when the dispatcher handed this row to the signing service. Committed BEFORE the
     /// request is sent, so a crash or a lost answer leaves it behind: from then
     /// on the transfer may be on chain even while <see cref="TxHash"/> is NULL.
     /// Cleared only when the service states that nothing was signed. NULL =
     /// never handed over (or the type does not use it). Read by
-    /// <c>PayoutRefundExclusivity</c>: a payout with it set rules out a refund.
+    /// <c>PayoutRefundExclusivity</c> (a payout with it set rules out a refund)
+    /// and <c>SingleAttemptSends</c> (a TRON row with it set is not sent again).
     /// </summary>
     public DateTime? DispatchStartedAt { get; set; }
 

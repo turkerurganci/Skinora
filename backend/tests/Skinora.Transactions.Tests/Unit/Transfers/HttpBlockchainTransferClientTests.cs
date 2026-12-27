@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -286,6 +287,105 @@ public class HttpBlockchainTransferClientTests
 
         Assert.Equal(TransferBroadcastStatus.TransientFailure, result.Status);
         Assert.Equal("TRANSPORT_FAILURE", result.ErrorCode);
+    }
+
+    // ---- T172t (⚠ PARA) — only a connection that was never opened proves nothing was signed ----
+
+    private static readonly TransferBroadcastRequest AnyPayout = new(
+        Guid.NewGuid(), BlockchainTransactionType.SELLER_PAYOUT, StablecoinType.USDT, 10m, "TSeller", null, null);
+
+    /// <summary>The real .NET socket stack against a loopback port; <paramref name="answer"/> null = nobody listens.</summary>
+    private static async Task<TransferBroadcastResult> BroadcastOverRealSocketAsync(
+        Func<TcpClient, Task>? answer, int timeoutSeconds = 30)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var served = Task.CompletedTask;
+        if (answer is null)
+        {
+            listener.Stop();
+        }
+        else
+        {
+            served = Task.Run(async () =>
+            {
+                using var peer = await listener.AcceptTcpClientAsync();
+                // The whole request has arrived before the peer misbehaves.
+                var buffer = new byte[8192];
+                Assert.True(await peer.GetStream().ReadAsync(buffer) > 0);
+                await answer(peer);
+            });
+        }
+        using var http = new HttpClient(new SocketsHttpHandler())
+        {
+            BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
+            Timeout = TimeSpan.FromSeconds(timeoutSeconds),
+        };
+        var sut = new HttpBlockchainTransferClient(
+            BlockchainNetwork.TRON, http, new BlockchainSidecarOptions { BaseUrl = http.BaseAddress.ToString() },
+            NullLogger<HttpBlockchainTransferClient>.Instance);
+        var result = await sut.BroadcastAsync(AnyPayout, CancellationToken.None);
+        await served;
+        return result;
+    }
+
+    [Fact]
+    public async Task T172t_A_Refused_Connection_Proves_The_Service_Was_Not_Reached()
+    {
+        var result = await BroadcastOverRealSocketAsync(answer: null);
+
+        Assert.Equal(TransferBroadcastStatus.TransientFailure, result.Status);
+        Assert.Equal(HttpBlockchainTransferClient.TransportFailureCode, result.ErrorCode);
+        Assert.True(result.ServiceNotReached);
+        Assert.True(SingleAttemptSends.ProvesNothingWasSigned(result));
+    }
+
+    public enum LostAnswer { Closed, Reset, HalfAnHttpAnswer, TimedOut }
+
+    [Theory]
+    [InlineData(LostAnswer.Closed)]
+    [InlineData(LostAnswer.Reset)]
+    [InlineData(LostAnswer.HalfAnHttpAnswer)]
+    [InlineData(LostAnswer.TimedOut)]
+    public async Task T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(LostAnswer how)
+    {
+        var result = await BroadcastOverRealSocketAsync(
+            async peer =>
+            {
+                switch (how)
+                {
+                    case LostAnswer.Reset:
+                        peer.Client.LingerState = new LingerOption(true, 0);
+                        break;
+                    case LostAnswer.HalfAnHttpAnswer:
+                        await peer.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Len"u8.ToArray());
+                        break;
+                    case LostAnswer.TimedOut:
+                        await Task.Delay(TimeSpan.FromSeconds(3));
+                        break;
+                }
+            },
+            timeoutSeconds: how == LostAnswer.TimedOut ? 1 : 30);
+
+        Assert.Equal(TransferBroadcastStatus.TransientFailure, result.Status);
+        Assert.Equal(HttpBlockchainTransferClient.TransportFailureCode, result.ErrorCode);
+        Assert.False(result.ServiceNotReached);
+        Assert.False(SingleAttemptSends.ProvesNothingWasSigned(result));
+    }
+
+    [Fact]
+    public async Task T172t_Only_The_Two_Connect_Errors_Count_As_Not_Reached()
+    {
+        foreach (var error in Enum.GetValues<HttpRequestError>())
+        {
+            var result = await BuildClient(new RecordingHandler((_, _) =>
+                    throw new HttpRequestException(error, "lost")))
+                .BroadcastAsync(AnyPayout, CancellationToken.None);
+            Assert.Equal(
+                (error, error is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError),
+                (error, result.ServiceNotReached));
+        }
     }
 
     [Fact]

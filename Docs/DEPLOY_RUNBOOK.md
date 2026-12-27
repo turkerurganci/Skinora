@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172t: §M.5 engelli ödeme/iade satırı; §K.10 kurulum notu (gönderim durdurulmuşken migration). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-27 — T172t: §M.5 sonucu belirsiz TRON satırı (önce Tronscan); §K.10 kurulum öncesi bakılacak satırlar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1424,8 +1424,26 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Beklenen boşluk:** ziyaretler ve giriş retleri kurulumdan önceki tarihler için yoktur; geriye doldurulamaz.
 
 **T172t kurulumuna özel (⚠ PARA):**
-- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az 1 dk bekleyin (süren tur bitsin), kurulum bitince `false`. Neden: yeni `DispatchStartedAt` damgası eski sürümün yarıda kalmış bir gönderimini bilemez; migration yalnız en az bir kez denenmiş satırları işaretler.
-- **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması. §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
+- **Önce gönderimi durdurun:** Admin → Ayarlar → `outbound.dispatch_paused` = `true`, en az 1 dk bekleyin (süren tur bitsin), kurulum bitince `false`. Neden: migration damgayı yalnız denendiği görülen satırlara yazar; eski sürümün **yarıda kalmış ilk ödeme gönderimi** iz bırakmaz.
+- **Kurulumdan önce bakın** (gönderim durduktan sonra, migration'dan önce; ikisi de salt okur):
+  1. Migration'ın damgalayacağı satırlar. TRON'da `PENDING` olanlar kurulumdan sonraki ilk turda `FAILED` olur ve her biri için bir admin uyarısı gelir; §M.5'e göre bakılır. Sayı 0 ise yapılacak bir şey yok:
+     ```sql
+     SELECT Network, [Type], [Status], COUNT(*) AS RowCnt, SUM(Amount) AS Total
+     FROM Skinora.dbo.BlockchainTransactions
+     WHERE TxHash IS NULL AND [Status] IN ('PENDING', 'FAILED') AND (
+           ([Type] IN ('SELLER_PAYOUT', 'BUYER_REFUND') AND RetryCount > 0)
+        OR (Network = 'TRON' AND [Type] IN ('BUYER_REFUND', 'EXCESS_REFUND', 'WRONG_TOKEN_REFUND', 'INCORRECT_AMOUNT_REFUND', 'LATE_PAYMENT_REFUND')
+            AND (RetryCount > 0 OR ([Status] = 'PENDING' AND DepositRefundCountedAt IS NOT NULL))))
+     GROUP BY Network, [Type], [Status];
+     ```
+  2. Denenip denenmediği **bilinemeyen** satırlar (migration bunları damgalamaz, gönderim açılınca gider). Onaylı ya da kapı açıkken bekleyen her satırı gezginde alıcı adres ve tutarla arayın; zincirde varsa gönderimi açmadan önce hash'i kapatma aracıyla (AD33–AD37) bağlayın:
+     ```sql
+     SELECT Id, TransactionId, Network, [Type], ToAddress, Amount, CreatedAt, ApprovedAt
+     FROM Skinora.dbo.BlockchainTransactions
+     WHERE TxHash IS NULL AND [Status] = 'PENDING' AND RetryCount = 0
+       AND ([Type] = 'SELLER_PAYOUT' OR (Network = 'ETHEREUM' AND [Type] = 'BUYER_REFUND'));
+     ```
+- **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
@@ -1760,13 +1778,21 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 ---
 
 ### M.5 Engelli ödeme ve iade satırları (T172t, ⚠ PARA)
-Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
+**Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme başarısız" admin uyarısı; satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
+1. **Hiçbir şey göndermeden önce** Tronscan'de satırın alıcı adresini ve tutarını arayın: satıcı ödemesi sıcak cüzdandan, iadeler işlemin depozit adresinden çıkar. `DispatchStartedAt`'ten sonraki transferlere bakın; "yok" demek için `DispatchStartedAt`'ten en az 10 dk geçmiş olsun (servis, cevap kaybolduktan sonra da birkaç dakika yayınlayabilir).
+2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Kapatma aracı `FAILED` satırı kabul etmez; hash'i kayda geçirin (itiraz varsa yönetici notuna).
+3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama satırı yeniden gönderen bir araç yoktur (backlog `PayoutNotSentAttestationTool`). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
+4. **Satıra elle yalnız hash yazmayın.** `FAILED` + hash "zincirde geri döndü, para çıkmadı" demektir ve aynı işlemin iadesini açar.
+
+Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
+
+**Engelli satırlar.** Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
 - **Dondurma / açık itiraz:** yapılacak bir şey yok. Dondurma kalkınca ya da itiraz satıcı lehine kapanınca satır yeniden onaylanabilir; önceden onaylıysa kendiliğinden gider.
 - **İade yoluna girdi:** satır kendiliğinden kapanır (`FAILED`, `REFUND_SUPERSEDED_PAYOUT`; audit `SELLER_PAYOUT_CLOSED_FOR_REFUND`). Başarısız transfer değildir, elle işlem gerekmez.
 - **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödemeyi gezginde alıcı adres ve tutarla arayın, sonra ödeme satırının durumuna bakın:
   - **Zincirde var, satır `PENDING`:** hash'i kapatma aracıyla (AD33–AD37) satıra bağlayın. Satıcı ödenmiştir, iade yapılmaz.
-  - **Zincirde var, satır `FAILED`** (deneme hakkı bitmiş): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
-  - **Zincirde yok:** elle SQL yazmayın, satırı açan bir araç yoktur (backlog `PayoutNotSentAttestationTool`). İtiraz satıcı lehine kapanırsa `PENDING` satır yeniden denenir (gitmediğinden emin olmadan yapmayın); `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
+  - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
+  - **Zincirde yok:** elle SQL yazmayın, satırı açan bir araç yoktur (backlog `PayoutNotSentAttestationTool`). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
   - Böyle bir iade beklerken `outbound-awaiting-approval` alarmı çalar (onaylı olsa da, otomatik gönderim açık olsa da).
 - **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
 

@@ -9,7 +9,9 @@ namespace Skinora.Shared.Events;
 /// intervals (default 1m → 5m → 15m) and the sidecar still returns a
 /// transient failure. The row is flipped to <c>Status=FAILED</c>; this event
 /// pushes an admin alert through the notification pipeline (08 §3.3 "tüm
-/// denemeler başarısızsa admin'e critical alert").
+/// denemeler başarısızsa admin'e critical alert"). T172t: also emitted at once
+/// when a TRON payout or refund ends with an unknown outcome; the message then
+/// says to look at the chain first.
 /// </summary>
 /// <remarks>
 /// User-facing notifications (buyer/seller) are intentionally not emitted —

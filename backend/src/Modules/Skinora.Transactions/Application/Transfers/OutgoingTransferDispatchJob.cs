@@ -29,6 +29,14 @@ namespace Skinora.Transactions.Application.Transfers;
 /// </para>
 ///
 /// <para>
+/// T172t (⚠ PARA) — on a network whose service does not remember row ids
+/// (TRON) a payout or refund is retried only when the answer proves nothing was
+/// signed; after any other failure, or a crash during the send, the row is
+/// <c>FAILED</c> at once and a person looks at the chain
+/// (<see cref="SingleAttemptSends"/>).
+/// </para>
+///
+/// <para>
 /// State validation (09 §13.3 job-handler pattern): each row is re-read
 /// inside the loop so a concurrent admin action (force-cancel, manual
 /// retry) cannot be overwritten by a stale dispatcher tick.
@@ -185,6 +193,9 @@ public sealed class OutgoingTransferDispatchJob
             await ReportDepositRefundLimitAsync(_clock.GetUtcNow().UtcDateTime, cancellationToken);
             return;
         }
+
+        // T172t (⚠ PARA) — a send cut off by a crash is never asked again on TRON.
+        await SettleInterruptedSendsAsync(cancellationToken);
 
         // T172t — after the pause check on purpose: right after a restore an
         // unsent-looking payout may be on chain already, so nothing is closed.
@@ -546,6 +557,33 @@ public sealed class OutgoingTransferDispatchJob
         }
     }
 
+    /// <summary>
+    /// T172t (⚠ PARA) — rows whose send was cut off before an answer was recorded
+    /// (<see cref="SingleAttemptSends.IsInterrupted"/>). They are settled without
+    /// asking the service and whatever else holds the row (approval, a block, an
+    /// outage): the money may already be on chain. Only one run works at a time,
+    /// so no such row belongs to a send that is still going on.
+    /// </summary>
+    private async Task SettleInterruptedSendsAsync(CancellationToken cancellationToken)
+    {
+        var interrupted = await _db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .Where(SingleAttemptSends.IsInterrupted)
+            .OrderBy(b => b.CreatedAt)
+            .ToListAsync(cancellationToken);
+        foreach (var row in interrupted)
+        {
+            await HandleUnknownOutcomeAsync(
+                row,
+                new TransferBroadcastResult(
+                    TransferBroadcastStatus.TransientFailure, null, SingleAttemptSends.InterruptedCode,
+                    row.ErrorMessage is { } last
+                        ? $"The send was cut off before its answer was recorded. Last recorded error: {last}"
+                        : "The send was cut off before its answer was recorded."),
+                cancellationToken);
+        }
+    }
+
     private async Task<bool> DispatchOneAsync(Guid id, bool autoSend, CancellationToken cancellationToken)
     {
         var row = await _db.Set<BlockchainTransaction>()
@@ -775,10 +813,11 @@ public sealed class OutgoingTransferDispatchJob
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
         // the seller and to the buyer. An admin approval does not override it.
+        var singleAttempt = SingleAttemptSends.Applies(row.Network, row.Type);
+        var claimedAt = _clock.GetUtcNow().UtcDateTime;
         var firstAttempt = false;
         if (PayoutRefundExclusivity.Applies(row.Type))
         {
-            var claimedAt = _clock.GetUtcNow().UtcDateTime;
             var claim = await PayoutRefundExclusivity.ClaimAsync(
                 _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken);
             if (!claim.Granted)
@@ -793,21 +832,42 @@ public sealed class OutgoingTransferDispatchJob
                 return false;
             }
             firstAttempt = claim.FirstAttempt;
-            if (firstAttempt)
-            {
-                // Already committed by the claim: tracked as the stored value.
-                var startedAt = _db.Entry(row).Property(b => b.DispatchStartedAt);
-                startedAt.OriginalValue = claimedAt;
-                startedAt.CurrentValue = claimedAt;
-                startedAt.IsModified = false;
-            }
+        }
+        else if (singleAttempt)
+        {
+            firstAttempt = await SingleAttemptSends.TryStampAsync(_db, row.Id, claimedAt, cancellationToken);
+        }
+        if (singleAttempt && !firstAttempt)
+        {
+            // Handed over before without a recorded answer: SettleInterruptedSendsAsync's.
+            _db.Entry(row).State = EntityState.Detached;
+            _logger.LogError(
+                "Outbound row {Id} ({Type}) on {Network} not sent: it was handed to the service before and the outcome is unknown.",
+                row.Id, row.Type, row.Network);
+            return false;
+        }
+        if (firstAttempt)
+        {
+            // Already committed: tracked as the stored value.
+            var startedAt = _db.Entry(row).Property(b => b.DispatchStartedAt);
+            startedAt.OriginalValue = claimedAt;
+            startedAt.CurrentValue = claimedAt;
+            startedAt.IsModified = false;
         }
 
         // Same-network rule (11 §F8 K3): the row's own network's service.
         var result = await _services.Transfers(row.Network).BroadcastAsync(request, cancellationToken);
-        if (NothingWasSigned(result, row.Network, firstAttempt))
+        var nothingWasSigned = singleAttempt
+            ? SingleAttemptSends.ProvesNothingWasSigned(result)
+            : NothingWasSigned(result, row.Network, firstAttempt);
+        if (nothingWasSigned)
         {
             row.DispatchStartedAt = null;
+        }
+        else if (singleAttempt && result.Status != TransferBroadcastStatus.Success)
+        {
+            await HandleUnknownOutcomeAsync(row, result, cancellationToken);
+            return result.ErrorCode == HttpBlockchainTransferClient.TransportFailureCode;
         }
         switch (result.Status)
         {
@@ -838,6 +898,7 @@ public sealed class OutgoingTransferDispatchJob
     /// T172t — whether the answer proves that no transfer exists for this row,
     /// so <see cref="BlockchainTransaction.DispatchStartedAt"/> may be cleared.
     /// Everything else (timeout, 5xx, an empty body, a crash) leaves it set.
+    /// Payouts and refunds on TRON follow <see cref="SingleAttemptSends"/> instead.
     /// </summary>
     /// <remarks>
     /// A refusal speaks only for its own attempt, so it clears the stamp only
@@ -951,6 +1012,54 @@ public sealed class OutgoingTransferDispatchJob
         return last ?? TimeSpan.FromMinutes(15);
     }
 
+    /// <summary>
+    /// T172t (⚠ PARA) — the transfer may or may not be on chain and the service
+    /// cannot tell: the row ends <c>FAILED</c> without a hash, its stamp stays,
+    /// and the failed-send alarm asks a person to look at the chain. Conditional
+    /// on the row still being open: the closure tool may have bound a hash
+    /// meanwhile, and that must not be overwritten.
+    /// </summary>
+    private async Task HandleUnknownOutcomeAsync(
+        BlockchainTransaction row,
+        TransferBroadcastResult result,
+        CancellationToken cancellationToken)
+    {
+        var unknown = result with
+        {
+            ErrorMessage = "Outcome unknown, the transfer may be on chain; look there first (DEPLOY_RUNBOOK M.5). "
+                + result.ErrorMessage,
+        };
+        var note = TrimError(unknown.ErrorCode, unknown.ErrorMessage);
+        // The write below is the only one: nothing tracked may follow it.
+        _db.Entry(row).State = EntityState.Detached;
+
+        await using var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var updated = await _db.Set<BlockchainTransaction>()
+            .Where(b => b.Id == row.Id
+                && b.Status == BlockchainTransactionStatus.PENDING
+                && b.TxHash == null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(b => b.Status, BlockchainTransactionStatus.FAILED)
+                .SetProperty(b => b.NextAttemptAt, (DateTime?)null)
+                .SetProperty(b => b.ErrorMessage, note)
+                .SetProperty(b => b.FromAddress, row.FromAddress), cancellationToken);
+        if (updated != 1)
+        {
+            await dbTx.RollbackAsync(cancellationToken);
+            _logger.LogWarning(
+                "Outbound row {Id} ({Type}): the outcome of the send is unknown, but the row was settled meanwhile — left as it is.",
+                row.Id, row.Type);
+            return;
+        }
+        await _outbox.PublishAsync(FailedEvent(row, unknown), cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        await dbTx.CommitAsync(cancellationToken);
+
+        _logger.LogError(
+            "Outbound transfer outcome UNKNOWN — row {Id} ({Type}) on {Network} is not sent again; find it on chain by recipient and amount (DEPLOY_RUNBOOK M.5): {Code} — {Message}",
+            row.Id, row.Type, row.Network, result.ErrorCode, result.ErrorMessage);
+    }
+
     private async Task HandleFailureAsync(
         BlockchainTransaction row,
         TransferBroadcastResult result,
@@ -961,8 +1070,16 @@ public sealed class OutgoingTransferDispatchJob
         row.NextAttemptAt = null;
         row.ErrorMessage = TrimError(result.ErrorCode, result.ErrorMessage);
 
-        var now = _clock.GetUtcNow().UtcDateTime;
-        var failedEvent = new TransferDispatchFailedEvent(
+        await _outbox.PublishAsync(FailedEvent(row, result), cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogError(
+            "Outbound transfer FAILED (terminal={Terminal}) — row {Id} ({Type}) after {Retry} attempts: {Code} — {Message}",
+            terminal, row.Id, row.Type, row.RetryCount, result.ErrorCode, result.ErrorMessage);
+    }
+
+    private TransferDispatchFailedEvent FailedEvent(BlockchainTransaction row, TransferBroadcastResult result) =>
+        new(
             EventId: Guid.NewGuid(),
             BlockchainTransactionId: row.Id,
             TransactionId: row.TransactionId,
@@ -973,15 +1090,7 @@ public sealed class OutgoingTransferDispatchJob
             LastErrorCode: result.ErrorCode,
             LastErrorMessage: result.ErrorMessage,
             RetryCount: row.RetryCount,
-            OccurredAt: now);
-
-        await _outbox.PublishAsync(failedEvent, cancellationToken);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        _logger.LogError(
-            "Outbound transfer FAILED (terminal={Terminal}) — row {Id} ({Type}) after {Retry} attempts: {Code} — {Message}",
-            terminal, row.Id, row.Type, row.RetryCount, result.ErrorCode, result.ErrorMessage);
-    }
+            OccurredAt: _clock.GetUtcNow().UtcDateTime);
 
     private static string? TrimError(string? code, string? message)
     {
