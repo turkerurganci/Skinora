@@ -295,24 +295,29 @@ Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öne
 |---|---|---|
 | Özellik | Satıcı envanterinden satışa koyar; aynı ürünün satıcıları tek sayfada fiyatlarıyla listelenir, satın alınabilir en ucuz başta; teslim satıcıdan alıcıya P2P altyapısıyla | Sahip |
 | Zaman | Canlıya çıkıştan önce | Sahip |
-| Yöntem | Playbook aşamaları: keşif → belgeler → plan → yapım; ayrı faz | Sahip |
+| Yöntem | Playbook aşamaları: keşif → belgeler → plan → yapım; ayrı faz | Sahip sordu, öneri yazıldı, itiraz gelmedi |
 | P2P | Etkilenmez; pazar yeri kolaylık için kendi akışını kullanabilir | Sahip |
 | Sipariş sırası | Önce satıcı onayı, sonra ödeme | Sahip |
 | Cevap vermeyen satıcı | Süre dolunca ilanları gizlenir, sıradaki teklif başa geçer; dönünce tek işlemle açar | Sahip |
 | Satıcı seçimi | Alıcı baştaki teklife mecbur değil | Sahip |
-| İlk sürüm | Girer: arama, filtre, ürün sayfası, satın alma, toplu satışa koyma, fiyat değiştirme. Sonraya: pazarlık, alım emri, açık artırma, sepet | Sahip |
-| Komisyon gösterimi | Listede satıcının fiyatı; komisyon satın alırken ayrı satır, alıcı öder | Sahip |
+| İlk sürüm | Girer: arama, filtre, ürün sayfası, satıcı listesi, satın alma, toplu satışa koyma, fiyat değiştirme. Sonraya: pazarlık, alım emri, açık artırma, sepet | Sahip |
+| Komisyon gösterimi | Listede satıcının fiyatı; komisyon satın alırken ayrı satır, alıcı öder | Sahip ("komisyon ayrı"); "alıcı öder" bizim yorumumuz, sahibe yazıldı, itiraz gelmedi |
 | Süreler | Satıcı onayı 30 dk · ödeme 60 dk · gönderim 12 saat | Sahip |
 | Girişsiz gezme | Açık; giriş satın alırken ve satarken | Sahip |
 | Satıcıya fiyat rehberi | Sitedeki en ucuz + Steam fiyatı, yalnız satıcıya | Sahip |
 | İlan ömrü | 30 gün, tek işlemle uzatma | Sahip |
-| Limitler | İlan 100 / yeni hesap 10; teslim edilmemiş sipariş 5 / 3; mutabakat bekleyen satış sayılmaz | Öneri ⚠ |
-| Ödemeyen alıcı | En çok 3 ödenmemiş sipariş; onaydan sonra vazgeçme ya da ödememe alıcının puanına ve iptal limitine yazılır | Öneri ⚠ |
-| Göstermelik satıcı | 7 günde 3 ret ya da cevapsız sipariş → 24 saat satışa çıkamaz | Öneri ⚠ |
+| Limitler | İlan 100 / yeni hesap 10; onaylanmış ve teslim edilmemiş sipariş 5 / 3; onay bekleyen sipariş ve mutabakat bekleyen satış sayılmaz | Öneri ⚠ |
+| Ödemeyen alıcı | En çok 3 ödenmemiş sipariş; aynı satıcıda onay bekleyen 1; ödemeden kapanan sipariş günde 5 / yeni hesap 3; onaydan sonra vazgeçme ya da ödememe alıcının puanına ve pazar yeri iptal limitine yazılır | Öneri ⚠ |
+| Göstermelik satıcı | 7 günde 3 farklı alıcıyı reddeden ya da cevapsız bırakan → 24 saat satışa çıkamaz. Engel alıcıdan ya da Steam'den geldiyse sayılmaz | Öneri ⚠ |
+| Sayaçların kanalı | Eşzamanlı işlem, yeni hesap ve iptal limitleri iki kanalda ayrı. Puan, teslim etmeme yaptırımı ve aynı çift kuralı birlikte sayılır (P2P değişmez kuralının istisnası) | Öneri ⚠ |
+| Alıcı ve satıcı koşulları | P2P'nin bütün hesap ve adres kontrolleri eşya ayrılmadan önce yapılır; satıcı koşulları siparişte yeniden bakılır | Öneri ⚠ |
+| Ödeme adresi | Sipariş anında sabitlenir; adresini yeni değiştiren satıcının o ağdaki ilanı bekleme süresi dolana kadar satın alınamaz | Öneri ⚠ |
+| Geç kesinleşen ödeme | Süresinde gönderilmiş ama kesinleşmemiş ödeme görülürse sipariş iptal edilmez, beklenir | Öneri ⚠ |
+| Ağ kapasitesi | Ağ başına sipariş tavanı. TRON, izleme kapasitesi büyütülene kadar pazar yerinde kapalı; o zamana kadar yalnız Ethereum | Öneri ⚠ |
 | Aynı ürün tanımı | Aynı Steam pazar adı; aşınma, desen, çıkartma teklif satırında | Öneri ⚠ |
 | Satıcı gizliliği | Sipariş onaylanmadan Steam profili gösterilmez | Öneri ⚠ |
 | İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma | Öneri ⚠ |
-| Fiyat sapması | Eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer | Öneri ⚠ |
+| Fiyat sapması | Üst ya da alt eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer; alt eşik %60 (varsayım). Steam fiyat sağlayıcısı açılıştan önce açılır | Öneri ⚠ |
 | Açma-kapama | Pazar yeri ayrı ayarla kapanır, kapalı başlar; süren siparişler ve P2P etkilenmez | Öneri ⚠ |
 
 ---

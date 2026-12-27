@@ -57,6 +57,8 @@ Platformdaki her işlem aşağıdaki 8 adımdan oluşur:
 
 ### 3.1 Timeout Yapısı
 
+> **Pazar yeri istisnası (§24.5):** pazar yeri siparişinin süreleri ayrı ayarlardır ve satıcı ödeme süresi seçmez.
+
 Her işlem adımı için ayrı timeout süresi bulunur:
 
 | Adım | Sorumlu taraf | Timeout Kuralı |
@@ -268,6 +270,8 @@ Beklemek tek başına korumaz; korumayı sağlayan, sürenin **sonundaki kontrol
 
 ## 6. Alıcı Belirleme Gereksinimleri
 
+> **Pazar yeri istisnası (§24.4):** pazar yerinde alıcı, sipariş vererek kendisi belirlenir; aşağıdaki iki yöntem P2P içindir.
+
 ### 6.1 Yöntem 1 — Steam ID ile Belirleme (MVP'de aktif)
 
 - Satıcı işlem başlatırken alıcının Steam ID'sini girer
@@ -284,6 +288,8 @@ Beklemek tek başına korumaz; korumayı sağlayan, sürenin **sonundaki kontrol
 ---
 
 ## 7. İptal Gereksinimleri
+
+> **Pazar yeri istisnası (§24.4):** satıcı onayından önce kapanan sipariş iptal sayılmaz; sebep sorulmaz, puana yazılmaz.
 
 | Durum | Kural |
 |---|---|
@@ -472,6 +478,8 @@ Platform, taraf olmadığı bir Steam trade'ini doğrudan göremez (Steam API ya
 
 ### 12.3 Ortak Kurallar
 
+> **Pazar yeri (§24.4):** adresler ilanda değil sipariş anında sabitlenir. Bekleme süresindeki satıcının o ağdaki ilanı satın alınamaz.
+
 | Gereksinim | Detay |
 |---|---|
 | Adres formatı | Adresin ait olduğu ağın biçimi: **TRON** — base58check, `T` ile başlar, 34 karakter; sürüm baytı ve sağlama doğrulanır (T146 — öncesinde yalnız alfabe, uzunluk ve önek bakılıyordu). **Ethereum** (T146) — `0x` + 40 hex; karışık harfli girilirse EIP-55 sağlaması zorunlu, tümü küçük (ya da tümü büyük) harfli girilirse kullanıcıdan ikinci onay istenir — tek harfli girdide sağlama kanıtı yoktur (öneriyle kaydedildi — ⚠). EVM adresleri küçük harfle saklanır ve karşılaştırılır, kullanıcıya EIP-55 biçiminde gösterilir (06 §1.4) |
@@ -483,6 +491,8 @@ Platform, taraf olmadığı bir Steam trade'ini doğrudan göremez (Steam API ya
 ---
 
 ## 13. Kullanıcı İtibar Skoru Gereksinimleri
+
+> **Pazar yeri (§24.1, §24.4):** puan iki kanalı birlikte sayar. Satıcı onayından önce kapanan sipariş hiçbir tarafın paydasına girmez.
 
 | Gereksinim | Detay |
 |---|---|
@@ -517,6 +527,8 @@ Platform iki seviyede flag mekanizması kullanır:
 
 ### 14.2 Sahte İşlem Başlatma ve Teslim Etmeme
 
+> **Pazar yeri (§24.1, §24.6):** iptal limiti iki kanalda ayrı, teslim etmeme yaptırımı birlikte sayılır.
+
 - Belirli sürede belirli sayıda iptal yapan kullanıcıya geçici işlem başlatma yasağı
 - İptal limiti ve yasak süresi admin tarafından dinamik belirlenir
 - İptal oranı itibar skorunu etkiler
@@ -543,6 +555,8 @@ Platform iki seviyede flag mekanizması kullanır:
 - Çoklu hesap tespiti: Aynı IP/cihaz parmak izinden birden fazla hesapla işlem yapılıyorsa flag'lenir (destekleyici sinyal)
 
 ### 14.4 Kara Para Aklama Önlemi
+
+> **Pazar yeri (§24.2, §24.4):** fiyat sapmasına ilanda, yüksek hacim ve uyuyan hesaba sipariş anında bakılır. P2P kararı yalnız P2P işlemlerini sayar.
 
 - Platform arka planda item piyasa fiyatını çeker
 - Piyasa fiyatından sapma eşiği admin tarafından belirlenir
@@ -576,6 +590,8 @@ Bu bölümün kaldırılmasıyla ortadan kalkan gereksinimler: bot havuzu ve ris
 | Yetki yönetimi | Süper admin rol ve yetkileri belirler |
 
 ### 16.2 Admin Tarafından Yönetilen Parametreler
+
+> **Pazar yeri (§24):** açma-kapama, süreler, limitler, alt fiyat eşiği, arka plan tarama sınırı ve ağ başına sipariş tavanı ayrı yönetici ayarlarıdır.
 
 | Parametre | Detay |
 |---|---|
@@ -626,6 +642,8 @@ Bu bölümün kaldırılmasıyla ortadan kalkan gereksinimler: bot havuzu ve ris
 > **Veri modeli notu:** Dış kanal bildirimleri (email, Telegram, Discord) `NotificationDelivery` entity'sinde kalıcı olarak takip edilir — teslimat başarısı/başarısızlığı ve retry durumu kaydedilir (06 §3.13a).
 
 ### 18.2 Tetikleyiciler
+
+> **Pazar yeri:** ek bildirimler §24.8’dedir.
 
 | Hedef | Bildirimler |
 |---|---|
@@ -730,56 +748,81 @@ Platform kendi sürecini garanti eder, üçüncü taraflardan (Steam, blockchain
 
 Satıcı, Steam envanterindeki eşyayı fiyatıyla herkese açık listeye koyar. Alıcı aynı ürünü satanları karşılaştırır, istediği satıcıdan alır. Ödeme, teslim ve satıcıya ödeme emanet modeliyle yapılır (§2.1): eşya satıcıdan alıcıya doğrudan gider, platform yalnız parayı tutar.
 
-- **P2P davranışı değişmez.** Bugünkü akış (satıcının belirli bir alıcı için işlem açması) kuralları, süreleri, limitleri ve ekranlarıyla aynen kalır. Kabul ölçütü: P2P'nin mevcut testleri değiştirilmeden geçer.
-- **Ortak kalanlar:** ödeme doğrulama (§4), komisyon hesabı (§5), teslim doğrulama (§9.2), mutabakat ve satıcıya ödeme (§4.5), iade (§4.6), anlaşmazlık (§10). Pazar yeri için bu kuralların ikinci bir sürümü yazılmaz.
+- **P2P davranışı değişmez.** Bugünkü akış (satıcının belirli bir alıcı için işlem açması) kuralları, süreleri, limitleri ve ekranlarıyla aynen kalır.
+- **Ortak kalanlar:** ödeme doğrulama (§4), komisyon hesabı (§5), hesap ve adres koşulları (§9.1, §9.1a, §12, §14.0, §21.1), teslim doğrulama (§9.2), mutabakat ve satıcıya ödeme (§4.5), iade (§4.6), anlaşmazlık (§10). Pazar yeri için bu kuralların ikinci bir sürümü yazılmaz.
 - **Pazar yerine özgü olanlar:** ilan, ürün sayfası, sipariş, süreler (§24.5) ve limitler (§24.6).
-- Pazar yeri tek bir yönetici ayarıyla kapatılır. Kapanınca yeni ilan ve sipariş alınmaz; süren siparişler ve P2P etkilenmez. Ayar kapalı başlar.
+- Pazar yeri tek bir yönetici ayarıyla kapatılır. Kapanınca liste gizlenir, yeni ilan ve sipariş alınmaz; süren siparişler ve P2P etkilenmez. Ayar kapalı başlar.
+
+**Sayaçların kanalı:**
+
+| Sayaç | P2P kararında | Pazar yeri kararında |
+|---|---|---|
+| Eşzamanlı işlem ve yeni hesap limiti (§8, §14.3) | Yalnız P2P | Yalnız pazar yeri (§24.6) |
+| İptal limiti ve yasağı (§14.2) | Yalnız P2P | Yalnız pazar yeri |
+| Kısa sürede yüksek hacim, uyuyan hesap (§14.4) | Yalnız P2P | İki kanal birlikte |
+| İtibar puanı (§13) | İki kanal birlikte | İki kanal birlikte |
+| Teslim etmeme yaptırımı (§14.2) ve aynı çift kuralı (§14.1) | İki kanal birlikte | İki kanal birlikte |
+
+Son iki satır "P2P değişmez" kuralının bilinçli istisnasıdır: ikisi kanala değil **kişiye** aittir. Parayı alıp göndermeyen satıcı, kanal değiştirerek temiz görünemez.
+
+**Kabul ölçütü:** (a) P2P'nin mevcut testleri değiştirilmeden geçer; (b) pazar yerinde kaydı olan bir kullanıcıyla P2P akışı, kaydı olmayanla aynı sonucu verir (istisna satırları hariç).
 
 ### 24.2 İlan
 
 | Gereksinim | Detay |
 |---|---|
-| Kim açabilir | P2P'de işlem açabilen satıcı: Mobile Authenticator aktif, Steam hesabı takasa uygun (§9.1a), hesabı engelsiz, kabul ettiği her ağda kayıtlı ödeme adresi var |
-| Hangi eşya | Takas edilebilir ve izi kurulabilen eşya (§9.2). Kasa, çıkartma, ajan gibi izsiz eşya satışa konamaz |
+| Kim açabilir | P2P'de işlem açabilen satıcı: Mobile Authenticator aktif, Steam hesabı takasa uygun (§9.1a), hesabı işaretsiz ve askısız, kabul ettiği her ağda kayıtlı ve bekleme süresi dolmuş ödeme adresi var (§12.3) |
+| Hangi eşya | Takas edilebilir ve izi kurulabilen eşya (§9.2). Kasa, çıkartma, ajan gibi izsiz eşya satışa konamaz. Açık P2P işlemindeki eşya da konamaz |
 | Toplu satışa koyma | Satıcı birden çok eşya seçer, her birine fiyat yazar, tek seferde yayınlar. Uygun olmayan eşya nedeni yazılarak dışarıda kalır, diğerleri yayınlanır |
 | Fiyat sınırı | İşlem limitleri geçerlidir (§8). 50 USDT altında TRON kabul edilmez (§4.2) |
-| Fiyat rehberi | Satıcı fiyat girerken sitedeki en ucuz teklifi ve Steam pazar fiyatını görür. Steam fiyatının yanında "genelde daha yüksektir" notu durur; fiyat alınamazsa alan boş kalır, ilan engellenmez. Alıcı Steam fiyatını görmez |
-| Fiyat sapması | Steam fiyatından sapma eşiğini (§14.4) aşan ilan yayınlanmaz, yönetici incelemesine düşer. Fiyat değişikliğinde kontrol yinelenir |
-| Fiyat değiştirme | Sipariş yokken serbesttir. Alıcı "Satın al" dediği anda fiyat o siparişe sabitlenir. Fiyat, alıcı sayfayı açtıktan sonra değiştiyse sipariş oluşmaz, alıcıya yeni fiyat gösterilip yeniden onayı istenir |
+| Fiyat rehberi | Satıcı fiyat girerken sitedeki en ucuz teklifi ve Steam pazar fiyatını görür. Steam fiyatının yanında "genelde daha yüksektir" notu durur. Fiyatlar arka planda gelir; alınamazsa alan boş kalır, ilan engellenmez. Alıcı Steam fiyatını görmez |
+| Fiyat sapması | Steam fiyatının üst eşikten fazla üstündeki ya da alt eşikten fazla altındaki ilan yayınlanmaz, yönetici incelemesine düşer. Üst eşik §14.4'ün eşiğidir. Alt eşik pazar yerine özgü ayrı ayardır, çünkü §14.4'ün oranı ucuz fiyatı hiç yakalamaz; başlangıç değeri %60 (varsayım, ölçülmedi; pilotta gerçek ilanlarla ayarlanır). Fiyat değişikliğinde kontrol yinelenir |
+| Fiyat kaynağı | Steam fiyat sağlayıcısı pazar yeri açılmadan önce açılır (08 §7). Fiyat alınamazsa ilan yayınlanır, fiyat gelince kontrol edilir ve gerekirse incelemeye çekilir |
+| Fiyat değiştirme | Sipariş yokken serbesttir. Fiyat, alıcı sayfayı açtıktan sonra değiştiyse sipariş oluşmaz, alıcıya yeni fiyat gösterilip yeniden onayı istenir |
 | Ömür | 30 gün. 3 gün kala satıcıya bildirim gider; satıcı ilanlarını tek işlemle 30 gün uzatır. Uzatılmayan ilan listeden kalkar, silinmez, yeniden açılabilir |
 | Kaldırma | Satıcı istediği an kaldırır. Siparişi süren eşyada önce sipariş iptal edilir (§24.4) |
-| P2P ile çakışma | Aynı eşya aynı anda iki açık işlemde olamaz (§2.3). Satıcı ilandaki eşya için P2P işlemi açarsa ilan kendiliğinden kalkar; eşyanın süren siparişi varsa P2P işlemi mevcut §2.3 kuralıyla reddedilir |
+| P2P ile çakışma | Aynı eşya aynı anda iki açık işlemde olamaz (§2.3); kural iki kanal için tek yerde ve bölünemez biçimde uygulanır. Satıcı ilandaki eşya için P2P işlemi açarsa ilan kendiliğinden kalkar; eşyanın süren siparişi varsa P2P işlemi §2.3 kuralıyla reddedilir |
+
+**Yayın koşulu (tek kural):** Bir ilan ancak şu koşulların **hepsi** sağlanıyorsa listede görünür ve satın alınabilir: satıcı "satıştayım" durumunda; "Kim açabilir" koşullarını o an sağlıyor; açık sipariş limiti dolmamış; satış yasağı yok; ilanın süresi dolmamış; ilan incelemede ya da kaldırılmış değil; eşya başka siparişte ya da P2P işleminde değil; pazar yeri açık. Koşullardan biri düşünce ilan gizlenir. Limit, hesap koşulu ve açma-kapama kaynaklı gizlenme, neden ortadan kalkınca kendiliğinden biter; cevapsızlık kaynaklı gizlenmeyi satıcı kendisi kaldırır. Yeniden açma, uzatma ve sipariş sonrası listeye dönüş aynı koşullara bakar.
 
 ### 24.3 Liste ve Ürün Sayfası
 
 - **Girişsiz erişim:** ürünler, fiyatlar ve satıcılar Steam girişi olmadan görülür. Giriş satın alırken ve satışa koyarken istenir. Erişim engelleri (§21.1) herkese uygulanır.
 - **Aynı ürün** = aynı Steam pazar adı: eşya, desen ailesi, aşınma sınıfı, StatTrak / Souvenir ayrımı. Örnek: "AK-47 | Redline (Field-Tested)". Her birinin tek ürün sayfası vardır.
-- **Teklif satırı:** satıcının fiyatı, aşınma değeri, desen numarası, çıkartmalar, satıcının adı, puanı ve tamamlanan işlem sayısı, kabul ettiği ağlar.
-- **Sıralama:** satın alınabilir en ucuz teklif başta. Eşit fiyatta önce puanı yüksek olan, sonra ilanı eski olan gelir. Alıcı en ucuzu almak zorunda değildir, istediği satıcıyı seçer.
+- **Teklif satırı:** satıcının fiyatı, aşınma değeri, desen numarası, varsa desen fazı (ör. Doppler), çıkartmalar, satıcının adı, puanı ve tamamlanan işlem sayısı, kabul ettiği ağlar.
+- **Sıralama:** satın alınabilir (yayın koşulunu sağlayan, §24.2) en ucuz teklif başta. Eşit fiyatta puanı yüksek olan önce gelir, puanı henüz oluşmamış satıcı sonra; o da eşitse eski ilan öndedir. Alıcı en ucuzu almak zorunda değildir, istediği satıcıyı seçer.
 - **Fiyat gösterimi:** listede satıcının fiyatı görünür. Komisyon ve varsa ağ ücreti satın alma adımında ayrı satırlardır; toplam, onaydan önce gösterilir.
 - **Arama ve filtre:** ad, silah türü, aşınma sınıfı ve değer aralığı, fiyat aralığı, StatTrak / Souvenir, kabul edilen ağ.
-- **Satıcı gizliliği:** satıcının Steam profil bağlantısı ve SteamID'si liste ve ürün sayfasında gösterilmez, yanıtlarda da yer almaz. Gerekçe: tarafları site dışında anlaşmaya ve sahte hesap dolandırıcılığına açar. Taraflar birbirinin Steam profilini sipariş onaylandıktan sonra görür (§22).
+- **Satıcı gizliliği:** satıcının Steam profil bağlantısı, SteamID'si ve SteamID taşıyan başka bir bağlantı (inceleme bağlantısı dahil) sayfada gösterilmez ve sunucu yanıtında yer almaz. Gerekçe: tarafları site dışında anlaşmaya ve sahte hesap dolandırıcılığına açar. Taraflar birbirinin Steam profilini sipariş onaylandıktan sonra görür (§22). Sınır: görünen ad, aşınma ve desen bilgisiyle satıcının başka sitelerden bulunması engellenemez.
 
 ### 24.4 Sipariş Akışı
 
+**Kim sipariş verebilir:** P2P'de işlem kabul edebilen alıcı. P2P kabulünün bütün kontrolleri (Mobile Authenticator §9.1, takas uygunluğu §9.1a, hesap işareti ve askı §14.0, iade adresi ve bekleme süresi §12, yaptırım taraması §21.1, ağın açık olması ve alt tutarı §4.2) **eşya ayrılmadan önce** yapılır. Alıcı kendi ilanını satın alamaz; limiti dolmuş (§24.6) ya da sipariş yasağı olan alıcı sipariş veremez.
+
 | Adım | Ne olur | P2P karşılığı (§2.2) |
 |---|---|---|
-| 1. Satın al | Alıcı teklifi ve ağı seçer, toplamı görür, onaylar. Takas bağlantısı ve o ağın iade adresi profilinden gelir; yoksa bir kez istenir ve kaydedilir. Eşya alıcıya ayrılır, başkası alamaz | Alıcı kabulü (adım 2) |
+| 1. Satın al | Alıcı teklifi ve ağı seçer, toplamı görür, onaylar. Takas bağlantısı ve o ağın iade adresi profilinden gelir; yoksa bir kez istenir ve kaydedilir. Alıcı ve satıcı koşulları o an yeniden denetlenir. Eşya alıcıya ayrılır | İşlem oluşturma + alıcı kabulü (adım 1–2) |
 | 2. Satıcı onayı | Satıcı tek işlemle onaylar. Onay hazırlık onayıdır: eşyanın hâlâ satıcıda ve takas edilebilir olduğu, izi ve alıcının takas bağlantısı bu anda doğrulanır (§9.2). Doğrulama yapılamazsa onay verilmez | Hazırlık onayı (adım 3) |
 | 3–7. Ödeme → satıcıya ödeme | Değişmez | Adım 4–8 |
 
-**Para, satıcı onaylamadan istenmez.** Ödeme adresi alıcıya onaydan önce gösterilmez (§2.2 adım 3 ile aynı kural). Gerekçe: cevap vermeyen satıcı yüzünden zincir üzerinde iade ve ağ ücreti doğmaz.
+- **Para, satıcı onaylamadan istenmez.** Ödeme adresi alıcıya onaydan önce gösterilmez (§2.2 adım 3 ile aynı kural). Gerekçe: cevap vermeyen satıcı yüzünden zincir üzerinde iade ve ağ ücreti doğmaz.
+- **Sipariş anında sabitlenenler:** fiyat, komisyon oranı, ağ, ağ ücreti satırı, satıcının o ağdaki ödeme adresi, alıcının iade adresi ve takas bağlantısı. İlanda hiçbir ödeme adresi saklanmaz. **Ödeme adresini yeni değiştiren satıcının o ağdaki ilanı bekleme süresi (§12.3) dolana kadar satın alınamaz** — ele geçirilen hesapta satış parasının saldırganın adresine gitmesini önler.
+- **Kara para kontrolleri (§14.4):** fiyat sapmasına ilanda bakılır. Yüksek hacim ve uyuyan hesap kontrolü sipariş anında yapılır; takılırsa sipariş oluşmaz, ilan gizlenip yönetici incelemesine düşer, alıcıya sıradaki teklif önerilir.
+- **Aynı anda iki alıcı:** eşya ilk siparişe ayrılır. İkinci alıcı "başkası aldı" mesajını ve sıradaki teklifi görür.
 
 | Durum | Sonuç |
 |---|---|
-| Satıcı süresinde cevap vermez | Sipariş kapanır. Satıcının **bütün** ilanları listeden gizlenir; satıcı dönünce tek işlemle yeniden açar. Alıcıya aynı ürünün satın alınabilir en ucuz teklifi önerilir; yeni sipariş alıcının onayıyla açılır, kendiliğinden açılmaz. Satıcının puanı düşmez; yaptırım gizlemedir (§24.6) |
-| Satıcı reddeder | Sipariş kapanır, o ilan listeden kalkar, alıcıya sıradaki teklif önerilir. Satıcının puanı düşmez (§24.6) |
-| Alıcı, satıcı onayından önce vazgeçer | Sipariş kapanır, ilan listeye döner. Puana etkisi yoktur |
-| Alıcı, onaydan sonra ve ödemeden önce vazgeçer ya da ödeme süresi dolar | İptal edilir, ilan listeye döner. Alıcının puanına ve iptal limitine yazılır (§13, §14.2) |
-| Satıcı onayladıktan sonra iptal eder ya da göndermez | P2P kuralları (§7, §3.2, §14.2) |
+| Satıcı süresinde **hiç denemez** | Sipariş kapanır. Satıcının **bütün** ilanları listeden gizlenir; satıcı dönünce tek işlemle yeniden açar. Alıcıya aynı ürünün satın alınabilir en ucuz teklifi önerilir; yeni sipariş alıcının onayıyla açılır, kendiliğinden açılmaz. Puana yazılmaz, satış yasağı sayacına yazılır (§24.6) |
+| Satıcı onaylamayı denedi, engel alıcının hesabından ya da takas bağlantısından | Sipariş hemen kapanır, ilan listeye döner. Satıcıya kusur yazılmaz (§9.1a ile aynı ilke); alıcının ödemeden kapanan sipariş sayacına yazılır |
+| Satıcı onaylamayı denedi, Steam okunamadı | Satıcı süre içinde yeniden dener. Süre dolarsa sipariş kapanır, ilan listeye döner, kimseye kusur yazılmaz |
+| Satıcı reddeder | Sipariş kapanır, o ilan listeden kalkar, alıcıya sıradaki teklif önerilir. Puana yazılmaz, satış yasağı sayacına yazılır |
+| Alıcı, satıcı onayından önce vazgeçer | Sipariş kapanır, ilan listeye döner. Puana yazılmaz, günlük vazgeçme sınırına yazılır (§24.6) |
+| Alıcı, onaydan sonra ve ödemeden önce vazgeçer ya da ödeme süresi dolar | İptal edilir, ilan listeye döner. Alıcının puanına (§13) ve pazar yeri iptal limitine yazılır |
+| Ödeme süresi doldu ama zincirde süre içinde gönderilmiş, henüz kesinleşmemiş ödeme görüldü | Sipariş iptal edilmez, ödemenin kesinleşmesi beklenir. Kesinleşirse sipariş sürer; geçersiz çıkarsa ya da tutar yanlışsa §4.4 uygulanır |
+| Satıcı onayladıktan sonra iptal eder ya da göndermez | P2P kuralları (§7, §3.2, §14.2). İlan listeye **dönmez**; satıcı yeniden yayınlayabilir |
 | İptal sonrası gelen ödeme | §4.4 gecikmeli ödeme kuralı: iade adresine döner. İlan bu sırada yeniden satılabilir; her siparişin ödeme adresi ayrıdır |
 
-Alıcı kendi ilanını satın alamaz.
+"Listeye döner" her satırda yayın koşuluna (§24.2) bağlıdır. İptal sebebi zorunluluğu (§7) satıcı onayından sonra geçerlidir; öncesinde sebep sorulmaz. Sipariş, satıcı onayından önce §13'teki sorumluluk haritasına girmez.
 
 ### 24.5 Süreler
 
@@ -789,41 +832,49 @@ Alıcı kendi ilanını satın alamaz.
 | Alıcının ödemesi | 60 dakika |
 | Satıcının eşyayı göndermesi | 12 saat |
 
-Süreler P2P ayarlarından ayrı ayarlardır, yönetici değiştirir. Dondurma (§3.3) ve uyarı (§3.4) kuralları geçerlidir. Sipariş, satıcıya bütün açık bildirim kanallarından (§18.1) gider.
+Süreler P2P ayarlarından ayrı ayarlardır, yönetici değiştirir; satıcı ilanda süre seçmez (§3.1'in istisnası). Dondurma (§3.3) geçerlidir. "Süre doluyor" uyarısı ödeme ve gönderimde §3.4 gibidir; onay süresinde yarısı kaldığında satıcıya bir hatırlatma gider. Sipariş, satıcıya bütün açık bildirim kanallarından (§18.1) gider.
 
 ### 24.6 Limitler ve Kötüye Kullanım
 
 | Limit | Olağan hesap | Yeni hesap (§14.3 süresi içinde) |
 |---|---|---|
 | Listedeki ilan | 100 | 10 |
-| Satıcının teslim etmediği açık sipariş | 5 | 3 |
+| Satıcının **onayladığı** ve henüz teslim etmediği sipariş | 5 | 3 |
 | Alıcının ödemediği açık sipariş | 3 | 3 |
+| Aynı alıcının aynı satıcıda onay bekleyen siparişi | 1 | 1 |
+| Alıcının günde ödemeden kapanan siparişi (vazgeçme + alıcı kaynaklı engel) | 5 | 3 |
 
-- Teslim edilmiş ve mutabakat bekleyen satışlar satıcı limitine sayılmaz. **P2P limitinden farklıdır:** P2P'de mutabakat bekleyen işlem de sayılır; aynı kural pazar yerinde satıcıyı haftada 5 satışla sınırlardı.
-- Pazar yeri siparişleri P2P'nin eşzamanlı işlem ve yeni hesap limitlerine, P2P işlemleri de pazar yeri limitlerine sayılmaz.
-- Satıcı limite ulaşınca ilanları gizlenir, bir teslimat tamamlanınca kendiliğinden geri gelir.
-- 7 gün içinde 3 siparişi reddeden ya da cevapsız bırakan satıcı 24 saat satışa çıkamaz. Gerekçe: göstermelik düşük fiyatla başa geçmeyi önler.
-- Teslim etmeme yaptırımı (§14.2) ve aynı çift arasında işlem kuralı (§14.1) iki kanalı birlikte sayar.
+- Onay bekleyen sipariş satıcı limitini doldurmaz. Teslim edilmiş ve mutabakat bekleyen satışlar da sayılmaz. **P2P limitinden farklıdır:** P2P'de mutabakat bekleyen işlem de sayılır; aynı kural pazar yerinde satıcıyı haftada 5 satışla sınırlardı.
+- Satıcı limite ulaşınca ilanları gizlenir. Sayı limitin altına inince, neden ne olursa olsun (teslim, iptal, ödememe), kendiliğinden geri gelir.
+- **Satış yasağı:** 7 gün içinde **3 farklı alıcının** siparişini reddeden ya da hiç denemeyen satıcı 24 saat satışa çıkamaz; bu sürede bütün ilanları gizlidir. Yasak bitince sayaç sıfırlanır. Gerekçe: göstermelik düşük fiyatla başa geçmeyi önler; farklı alıcı şartı tek rakibin yasak doğurmasını engeller.
+- **Alıcı yasağı:** pazar yeri iptal limitini ya da günlük sınırı aşan alıcı, yasak süresince yeni sipariş veremez. P2P'de işlem kabul etmesi ve açması etkilenmez.
+- **Kabul edilen sonuç:** satıcı uyurken verilen tek sipariş ilanlarını dönene kadar gizletebilir. O sırada zaten kimse o satıcıdan alamayacağı için kayıp, satıcının döndüğünde tek işlemle açmasıdır; bildirimde bu bağlantı yer alır. Satıcı uyumadan önce "satıştayım" anahtarını kendisi de kapatabilir.
 - Değerlerin hepsi yönetici ayarıdır.
 
-### 24.7 İlanın Güncel Kalması
+### 24.7 İlanın Güncel Kalması ve Ortak Kapasite
 
-Steam envanter okuması dakikada yaklaşık 10 istekle sınırlıdır ve teslim doğrulamasıyla aynı kuyruğu paylaşır (08 §2.6). Bütün ilanlar sürekli taranmaz; doğruluk, paranın hareketinden önceki adımda sağlanır:
+Steam'in açık envanter okuması dakikada 10 istekle yapılandırılmıştır; ölçümde bu hız da sürdürülemedi, yaklaşık 15–18 istekten sonra engel geldi (08 §2.6). Satıcının envanterini okuyan P2P adımları aynı kuyruğu kullanır. Bu yüzden bütün ilanlar sürekli taranmaz; doğruluk, paranın hareketinden önceki adımda sağlanır:
 
 | An | Kontrol | Okunamazsa |
 |---|---|---|
 | Satışa koyma | Eşya satıcıda, takas edilebilir, izi kurulabilir | İlan yayınlanmaz |
 | Satın al | Satıcının envanteri taze okunur; eşya yoksa ilan kalkar, satıcı rahatsız edilmez | Sipariş açılır — sonraki satır korur, para henüz istenmemiştir |
 | Satıcı onayı | §24.4 adım 2 | Onay verilmez, ödeme adresi gösterilmez |
-| Arka plan | Kuyrukta boş yer varken, en uzun süredir bakılmamış satıcıdan başlanır | Atlanır, ilan kalır |
+| Arka plan | En uzun süredir bakılmamış satıcıdan başlanır; kendi düşük üst sınırı vardır (yönetici ayarı), engel (429) sonrası durur | Atlanır, ilan kalır |
 
-- **Öncelik:** teslim doğrulama ve satıcı onayı okumaları her zaman ilan okumalarından önce gelir.
+- **Öncelik:** P2P'nin bütün okumaları ve teslim doğrulama önce, satıcı onayı sonra, "Satın al" ve satışa koyma ondan sonra, arka plan en sonda gelir.
 - Okuma satıcı başınadır: tek okuma satıcının bütün ilanlarını yeniler.
 - Kabul edilen sonuç: site dışında satılmış eşya, biri satın almak isteyene ya da arka plan sırası gelene kadar listede görünür. Para kaybına yol açmaz.
 
-### 24.8 Yönetim
+**Ödeme izleme kapasitesi:** TRON ödeme adresleri ortak bir günlük istek kotasıyla izlenir (08 §3.4). Bugünkü sıklıkla ödenmeyen bir pazar yeri siparişi yaklaşık 8.160 istek harcar; ücretsiz plan (~100.000 istek/gün) günde yaklaşık 12 ödenmemiş siparişle dolar (hesap, ölçüm değil). Bu yüzden:
 
-- Yönetici ilanları ve siparişleri arar, bir ilanı gerekçe yazarak kaldırır, fiyat sapmasıyla bekleyen ilanı onaylar ya da reddeder. Her işlem denetim kaydına yazılır.
+- Pazar yerinin ağ başına **ödeme bekleyen ve yeni iptal edilmiş sipariş tavanı** vardır (yönetici ayarı). Tavan dolunca o ağ yeni pazar yeri siparişine kapanır, diğer ağ ve P2P çalışmaya devam eder.
+- TRON, pazar yerinde ancak izleme kapasitesi ücretli plan ya da kendi düğümle büyütüldükten sonra açılır. O zamana kadar pazar yeri yalnız Ethereum ile çalışır; Ethereum sağlayıcısının kotası da açılıştan önce aynı hesapla denetlenir.
+
+### 24.8 Yönetim ve Bildirimler
+
+- Yönetici ilanları ve siparişleri arar, bir ilanı gerekçe yazarak kaldırır, incelemedeki ilanı onaylar ya da reddeder. Her işlem denetim kaydına yazılır. İlanı kaldırmak süren siparişi iptal etmez; sipariş için §7'deki yönetici iptali kullanılır.
+- Yeni bildirimler — satıcıya: sipariş geldi, onay süresi doluyor, ilanların gizlendi, ilan süresi bitiyor, ilan incelemede / sonucu. Alıcıya: satıcı onayladı — ödeme yapabilirsin, sipariş kapandı — sıradaki teklif. Yöneticiye: incelemeye düşen ilan.
 - Pazar yeri ekranları ve eylemleri izleme sistemine eklenir (S23); arama metni kaydedilmez.
 
 ### 24.9 İlk Sürüm Dışı

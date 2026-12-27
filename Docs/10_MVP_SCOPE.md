@@ -164,7 +164,8 @@ MVP'nin hedefi:
 - Sipariş: alıcı seçer → satıcı 30 dakikada onaylar → alıcı öder → P2P teslim ve ödeme altyapısı
 - Satıcıya fiyat rehberi (sitedeki en ucuz teklif ve Steam fiyatı)
 - Pazar yerine ayrı süreler, limitler ve yönetici açma-kapama ayarı
-- P2P akışının davranışı değişmez
+- İlk açılışta yalnız Ethereum; TRON, izleme kapasitesi büyütülünce açılır (02 §24.7)
+- P2P akışının davranışı değişmez (02 §24.1'deki iki sayaç istisnası dışında)
 
 ---
 
@@ -236,8 +237,8 @@ MVP'nin hedefi:
 | Mobile Authenticator | **Her iki tarafta zorunlu** (v3.0). MA'sı olmayan kullanıcılar platformu kullanamaz — trade 15 gün Steam escrow'una düşeceği için. Kullanıcı tabanını daraltan bilinçli bir kısıttır (02 §9.1) |
 | Gizlilik | Taraflar birbirinin Steam profilini ve trade URL'ini görür — P2P modelinin kaçınılmaz sonucu (02 §21) |
 | Teslimat doğrulama hassasiyeti | Item sınıfı (`classid`/`instanceid`) düzeyinde. Aynı sınıftan iki item arasındaki aşınma/desen farkı otomatik tespit edilmez; `WRONG_ITEM` dispute'una tabidir (02 §9.2). Float doğrulaması post-MVP |
-| Eşzamanlı teslimat kapasitesi | Steam Community envanter ucunun rate limiti, aynı anda doğrulanabilen teslimat sayısına pratik bir tavan koyar (08 §2.6). Ölçek arttığında çoklu-IP/proxy havuzu gerekecektir — MVP kapsamı dışında |
-| Eşzamanlı ödeme izleme kapasitesi | Her depozit adresi ödeme beklenirken 3 sn, onaylandıktan sonra sweep'e kadar (~8 gün) 15 dk aralıkla TronGrid'e sorulur. TronGrid'in ücretsiz planı (~100.000 istek/gün) bu sıklıkla günde ~36 işlem taşır; iptal edilenlerin gecikmeli izleyicisi bunu düşürür (08 §3.4). Ölçek arttığında ücretli plan ya da kendi TRON düğümü gerekir; `tron-quota-projection` alarmı ölçülen istek hızı bütçenin %80'ine yaklaşınca uyarır |
+| Eşzamanlı teslimat kapasitesi | Steam Community envanter ucunun rate limiti, aynı anda doğrulanabilen teslimat sayısına pratik bir tavan koyar (08 §2.6). Ölçek arttığında çoklu-IP/proxy havuzu gerekecektir — MVP kapsamı dışında. Pazar yeri aynı kuyruğu P2P'den düşük öncelikle kullanır (02 §24.7) |
+| Eşzamanlı ödeme izleme kapasitesi | Her depozit adresi ödeme beklenirken 3 sn, onaylandıktan sonra sweep'e kadar (~8 gün) 15 dk aralıkla TronGrid'e sorulur. TronGrid'in ücretsiz planı (~100.000 istek/gün) bu sıklıkla günde ~36 işlem taşır; iptal edilenlerin gecikmeli izleyicisi bunu düşürür (08 §3.4). Ölçek arttığında ücretli plan ya da kendi TRON düğümü gerekir; `tron-quota-projection` alarmı ölçülen istek hızı bütçenin %80'ine yaklaşınca uyarır. Pazar yerinde TRON, bu kapasite büyütülene kadar kapalıdır (02 §24.7) |
 
 ### 4.1 Kabul Edilen Riskler
 

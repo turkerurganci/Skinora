@@ -14,7 +14,7 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
-2026-12-27 (**pazar yeri keşfi (v5.0; proje sahibi kararı, kararların kaynağı PRODUCT_DISCOVERY_STATUS §5.29):** yeni §24 — ilan, ürün sayfası, sipariş akışı, süreler, limitler, ilan güncelliği, yönetim, ilk sürüm dışı; §2.3 ve §4.3 istisna notları. Hedef kuraldır, kod yok.)
+2026-12-27 (**pazar yeri keşfi (v5.0; proje sahibi kararı, kararların kaynağı PRODUCT_DISCOVERY_STATUS §5.29):** yeni §24 — ilan, ürün sayfası, sipariş akışı, süreler, limitler, ilan güncelliği, yönetim, ilk sürüm dışı; §2.3 ve §4.3 istisna notları. Bağımsız doğrulama tur 1 sonrası: tek yayın koşulu, sipariş öncesi alıcı/satıcı kontrolleri, adresin sipariş anında sabitlenmesi, kusurun kime yazılacağı, sayaçların kanalı, alt fiyat eşiği, geç kesinleşen ödeme, ortak Steam ve TRON kapasitesi; §3.1, §6, §7, §12.3, §13, §14.2, §14.4, §16.2, §18.2 işaret notları. Hedef kuraldır, kod yok.)
 
 2026-12-27 (**T172r — sık mutabakat okuması (v4.25; ⚠ PARA; proje sahibi kararı 2026-12-27):** §4.5.1: okuma süre bitiminden 10 dk önce başlar, 20 sn'de bir (bütün işlemler birlikte platform kuyruğunun en çok yarısı; 1/2/3 işlem 20/40/60 sn), 2 saat sonra 15 dk'ya döner; ikinci korumasız görüş ≥ 60 → ≥ 10 dk; anormal sonuç art arda iki okuma yerine ≥ 10 dk sürerse admin'e; yeni satır "Süre bitmeden yapılan okuma" (karar vermez, tamamlanan çift saklanır); "Bilinen sonuçları" bekleme payı 1 sa → 10 dk.)
 
