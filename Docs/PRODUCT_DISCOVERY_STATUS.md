@@ -1,6 +1,6 @@
 # Skinora — Product Discovery Status
 
-**Versiyon: v1.5** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-04-05
+**Versiyon: v1.6** | **Bağımlılıklar:** Yok (ara kayıt dokümanı) | **Son güncelleme:** 2026-12-27
 
 > Bu doküman, ürün keşif (product discovery) sürecinde alınan tüm kararları kayıt altında tutan ara dokümandır.
 > Product discovery tamamlanmıştır. Final dokümanlar üretilmiştir.
@@ -287,9 +287,53 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 | Güven | Tekrar kullanım oranı |
 | Hedef rakamlar | Sonraya bırakıldı |
 
+### 5.29 Pazar Yeri (2026-12-27)
+
+Kuralların tamamı: 02 §24. **Sahip** = proje sahibinin açık kararı. **Öneri ⚠** = proje sahibi "çok kritik sorun varsa sor, diğerlerini kendin önerinle devam et" dedikten sonra öneriyle kaydedildi; faz kapısından önce tek listede gösterilir.
+
+| Başlık | Karar | Kaynak |
+|---|---|---|
+| Özellik | Satıcı envanterinden satışa koyar; aynı ürünün satıcıları tek sayfada fiyatlarıyla listelenir, satın alınabilir en ucuz başta; teslim satıcıdan alıcıya P2P altyapısıyla | Sahip |
+| Zaman | Canlıya çıkıştan önce | Sahip |
+| Yöntem | Playbook aşamaları: keşif → belgeler → plan → yapım; ayrı faz | Sahip sordu, öneri yazıldı, itiraz gelmedi |
+| P2P | Etkilenmez; pazar yeri kolaylık için kendi akışını kullanabilir | Sahip |
+| Sipariş sırası | Önce satıcı onayı, sonra ödeme | Sahip |
+| Cevap vermeyen satıcı | Süre dolunca ilanları gizlenir, sıradaki teklif başa geçer; dönünce tek işlemle açar | Sahip |
+| Satıcı seçimi | Alıcı baştaki teklife mecbur değil | Sahip |
+| Ekran görünümü ve ek özellikler | Kurumsal, açık renkli taslak onaylandı. İlk sürüme girer: satıcı profili, ortalama onay süresi ve teslim oranı, satıcı filtreleri, satır görünümü, toplu fiyat değiştirme, sipariş işlem kaydı, satıcının ödemeler sayfası. Sonraya: takip listesi ve fiyat alarmı, fiyat geçmişi ve son satışlar, satış raporları ve CSV, PDF özeti | Sahip |
+| Satıcı ölçülerinin tanımı | Son 90 gün, en az 3 sipariş; sıralamayı ve puanı etkilemez | Öneri ⚠ |
+| İlk sürüm | Girer: arama, filtre, ürün sayfası, satıcı listesi, satın alma, toplu satışa koyma, fiyat değiştirme. Sonraya: pazarlık, alım emri, açık artırma, sepet | Sahip |
+| Komisyon gösterimi | Listede satıcının fiyatı; komisyon satın alırken ayrı satır, alıcı öder | Sahip ("komisyon ayrı"); "alıcı öder" bizim yorumumuz, sahibe yazıldı, itiraz gelmedi |
+| Süreler | Satıcı onayı 30 dk · ödeme 60 dk · gönderim 12 saat | Sahip |
+| Girişsiz gezme | Açık; giriş satın alırken ve satarken | Sahip |
+| Satıcıya fiyat rehberi | Sitedeki en ucuz + Steam fiyatı, yalnız satıcıya | Sahip |
+| İlan ömrü | 30 gün, tek işlemle uzatma | Sahip |
+| Limitler | İlan 100 / yeni hesap 10; onaylanmış ve teslim edilmemiş sipariş 5 / 3; onay bekleyen sipariş ve mutabakat bekleyen satış sayılmaz | Öneri ⚠ |
+| Ödemeyen alıcı | En çok 3 ödenmemiş sipariş; aynı satıcıda onay bekleyen 1. 24 saatte satıcı onayından önce kapanan 5 / yeni hesap 3, onaydan sonra ödenmeyen 3 / 2 sipariş → 24 saat sipariş yasağı. Onaydan sonra vazgeçme ya da ödememe puana da yazılır | Öneri ⚠ |
+| Göstermelik satıcı | 7 günde en az 3 farklı alıcıyla 3 olay (ret, satıcı kaynaklı engel, ödemeden önce iptal, cevapsızlık dönemi) → 24 saat satışa çıkamaz. Aynı yokluktaki bütün cevapsız siparişler tek olaydır; engel alıcıdan ya da Steam'den geldiyse sayılmaz. Yasak başlayınca bekleyen siparişler kusursuz kapanır, bitince ilanlar döner | Öneri ⚠ |
+| Uyuyan satıcı (**özellikle gösterilecek**) | Satıcı uyurken verilen tek sipariş, bütün ilanlarını dönene kadar gizletebilir; tek işlemle açar | Öneri ⚠ |
+| Cevapsızlık ve ret | Puanı düşürmez, yalnız satış yasağı sayacına yazılır. Reddedilen ve onaydan sonra satıcının iptal ettiği ilan listeye dönmez | Öneri ⚠ |
+| Satıcı limiti dolunca | İlanları gizlenir, yer açılınca döner; onay bekleyen siparişleri kusursuz kapanır | Öneri ⚠ |
+| İlandaki eşyayla P2P | P2P işlemi açılınca ilan kalkar; eşyanın süren siparişi varsa P2P işlemi açılamaz | Öneri ⚠ |
+| Kara para kontrolleri | Uyuyan hesap ilanda, yüksek hacim siparişte bakılır; iki kanal birlikte, pazar yerinden yalnız ödenmiş siparişler. Yüksek hacim eşiği ayrı (24 saatte 20 sipariş ya da 10.000 USDT, varsayım); aşılınca satıcının bütün ilanları gizlenir, bekleyen siparişleri kusursuz kapanır, yönetici bakar | Öneri ⚠ |
+| Sayaçların kanalı | Eşzamanlı işlem, yeni hesap ve iptal limitleri iki kanalda ayrı. Puan, teslim etmeme yaptırımı ve aynı çift kuralı birlikte sayılır (P2P değişmez kuralının istisnası) | Öneri ⚠ |
+| Alıcı ve satıcı koşulları | P2P'nin bütün hesap ve adres kontrolleri eşya ayrılmadan önce yapılır; satıcı koşulları siparişte yeniden bakılır | Öneri ⚠ |
+| Sabitlenenler | Fiyat, komisyon, ağ, ağ ücreti ve adresler sipariş anında sabitlenir; adresini yeni değiştiren satıcının o ağdaki ilanı bekleme süresi dolana kadar satın alınamaz | Öneri ⚠ |
+| Geç kesinleşen ödeme | Ödeme süresi dolunca kesinleşme payı beklenir (Ethereum 25 dk, TRON 5 dk); süresinde gönderilen yeterli ödeme bu payda kesinleşirse sipariş sürer. Bu sırada iki taraf da iptal edemez | Öneri ⚠ |
+| Ağ kapasitesi (**özellikle gösterilecek**) | TRON, izleme kapasitesi büyütülene kadar pazar yerinde kapalı; o zamana kadar yalnız Ethereum. Sipariş tavanı yalnız TRON'da. Ethereum'da açılıştan önce bakiye mutabakatı seyrekleştirilir ya da ücretli plana geçilir | Öneri ⚠ |
+| Para çıkış sınırları (**özellikle gösterilecek**) | Satıcı ödemesi (ağ başına 24 saatte 9.000 $) ve iade (100 $) tavanları iki kanalda ortak kalır, yükseltilmez. Pazar yeri ödemede en çok üçte ikisini, kendiliğinden giden iadede yarısını kullanır; aşan **pazar yeri** ödemesi sırada bekler. Tavan dolarsa **P2P ödemesi beklemez, bugünkü gibi başarısız olur** ve yöneticiye düşer; pazar yeri bunu sıklaştırabilir. Ödenmiş ama satıcıya gitmemiş toplam 60.000 $'ı aşınca o ağda yeni sipariş durur. Başarısız P2P ödemesi bugün elle çözülür, yeniden gönderme aracı bulunamadı. Tavanın büyütülmesi ve P2P'nin de beklemesi açılıştan önce sahibe sorulur | Öneri ⚠ |
+| Bekleyen ödemenin güvenliği | Para, yer açılana kadar siparişin kendi adresinde kalır. Göndermeden hemen önce itiraz, dondurma ve iade yeniden bakılır; aynı işlem için hem ödeme hem iade gidemez | Öneri ⚠ |
+| Aynı ürün tanımı | Aynı Steam pazar adı; aşınma, desen, çıkartma teklif satırında | Öneri ⚠ |
+| Satıcı gizliliği | Sipariş onaylanmadan Steam profili gösterilmez | Öneri ⚠ |
+| İlan güncelliği | Sürekli tarama yok; satın alma ve onay anında taze okuma. Gizli envanter bütün ilanları gizler. Kendi koşulu yüzünden geçemeyen "Satın al" denemesi saatte 10 | Öneri ⚠ |
+| Fiyat sapması | Üst (%100) ya da alt (%60) eşiği aşan ilan yayınlanmadan yönetici incelemesine düşer (değerler varsayım). Fiyat kaynağı ve eşikler P2P'den ayrı; P2P'nin fiyat denetimi bugünkü hâlinde kalır | Öneri ⚠ |
+| Açma-kapama | Pazar yeri ayrı ayarla kapanır, kapalı başlar; onaylanmış siparişler ve P2P etkilenmez, onay bekleyenler kusursuz kapanır | Öneri ⚠ |
+
 ---
 
 ## 6. Rekabet ve Konumlandırma
+
+> **2026-12-27:** pazar yeri kararıyla (§5.29) ilk madde yalnız P2P akışı için geçerlidir.
 
 - Marketplace'lerden (CS.Money, Skinport, Buff163) farkı: eşleştirme yapmıyor, zaten anlaşmış taraflara güvenli teslim hizmeti sunuyor
 - Middleman hizmetlerinden farkı: süreç otomatik ve kişiye bağımlı değil
@@ -297,7 +341,7 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 ---
 
 ## 7. Kapsam Dışı (MVP'de Olmayacak)
-- Marketplace özellikleri (listeleme, arama, eşleştirme)
+- ~~Marketplace özellikleri (listeleme, arama, eşleştirme)~~ → kapsama alındı (2026-12-27, §5.29)
 - Barter (item-item takas)
 - Çoklu item işlemleri
 - Trade lock'lu item desteği
@@ -306,7 +350,7 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 - Admin eskalasyon sürecinin detayları
 - Mobil uygulama
 - Kullanıcı yorum/değerlendirme sistemi
-- Kullanıcıya fiyat referansı / piyasa fiyatı gösterimi
+- Kullanıcıya fiyat referansı / piyasa fiyatı gösterimi (istisna: pazar yerinde satıcıya fiyat rehberi, §5.29)
 - Ek gelir kanalları (premium üyelik vb.)
 - Diğer Steam oyunları desteği (Dota 2, TF2, Rust vb.)
 
@@ -370,4 +414,4 @@ Aşağıdaki başlıklar "olacağına karar verildi ama detayları ileriye bıra
 
 ---
 
-*Skinora — Product Discovery Status v1.5*
+*Skinora — Product Discovery Status v1.6*

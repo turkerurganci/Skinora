@@ -1,6 +1,6 @@
 # Skinora — Project Vision
 
-**Versiyon: v1.2** | **Bağımlılıklar:** `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-10-17 — T141 — §6.1 ödeme ağı ve token: yalnız USDT, TRON + Ethereum (11 §F8 K1–K3). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#01_project_visionmd)
+**Versiyon: v1.3** | **Bağımlılıklar:** `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-27 — §1 iki kullanım yolu: özel satış ve pazar yeri (02 §24). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#01_project_visionmd)
 
 ---
 
@@ -10,7 +10,12 @@
 
 **Tek cümlelik tanım:** Skinora, CS2 item ticaretinde alıcı ve satıcı arasında güvenilir, otomatik ve izlenebilir bir escrow aracısıdır.
 
-Skinora bir marketplace değildir. Fiyat belirleme, listeleme, arama veya eşleştirme yapmaz. Platformun tek odağı, zaten anlaşmış iki taraf arasındaki item satışını güvenli şekilde tamamlamaktır.
+Skinora iki yoldan kullanılır (proje sahibi kararı 2026-12-27; ilk vizyon "Skinora bir marketplace değildir" idi):
+
+- **Özel satış (P2P):** zaten anlaşmış iki taraf arasındaki item satışını güvenli şekilde tamamlar. Listeleme ve eşleştirme yapmaz.
+- **Pazar yeri (hedef, 02 §24):** satıcı item'ını fiyatıyla herkese açık listeye koyar, alıcı satıcıları karşılaştırıp satın alır. Fiyatı satıcı belirler, platform belirlemez.
+
+İki yolda da temel aynıdır: item doğrudan satıcıdan alıcıya geçer, para teslim kesinleşene kadar emanette durur.
 
 ---
 
@@ -87,7 +92,7 @@ CS2 item alışverişleri çoğunlukla Discord, Steam chat, sosyal medya ve topl
 
 ### 5.3 Rekabet Avantajı
 
-- Marketplace'lerden (CS.Money, Skinport, Buff163) farklı konumlanma — eşleştirme değil, güvenli teslim
+- Marketplace'lerden (CS.Money, Skinport, Buff163) farkı — pazar yerinin yanında, başka yerde anlaşmış taraflara da aynı emanet hizmeti; alıcı ödemeyi satıcı onayladıktan sonra yapar, platforma bakiye yüklemez
 - Middleman hizmetlerinden farkı — otomatik, kişiye bağımlı değil, 7/24 çalışır
 - Kripto ödeme ile global erişim, chargeback riski yok
 
@@ -139,4 +144,4 @@ Hedef rakamlar MVP lansmanı sonrası belirlenecektir.
 
 ---
 
-*Skinora — Project Vision v1.2*
+*Skinora — Project Vision v1.3*
