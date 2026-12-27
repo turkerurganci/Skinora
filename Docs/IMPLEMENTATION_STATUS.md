@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-27 — T172r ✓ (PR #420, doğrulama tur 1 PASS): koruma biterken 20 sn'de bir mutabakat okuması, ikinci görüş 10 dk (⚠ PARA).
+**Son güncelleme:** 2026-12-27 — F10 (Pazar Yeri) planı yazıldı: 57 görev, T176–T232; hepsi bekliyor. T173 ve T175 F10 kapısından (T228) sonra.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -397,9 +397,75 @@
 | T172q | Steam isteklerine dil başlığı — steam servisinin Steam'e giden her isteği açık `Accept-Language: en-US` taşır; sunucu IP'sinde 429 kalkar (⚠ PARA; yönetici açtı — ölçüm 2026-12-18, sahip "başlat" 2026-12-19) | ✓ Tamamlandı — #415 squash `6938065c`; doğrulama tur 1 PASS (3 × S4: kriter 3 satırı, Node 20 sırası konteynerde ölçüldü, curl ek ölçümü kanıta — aynı dalda `fb45df50`); 2026-12-18 23:28Z deneme yayınına kuruldu (sunucu kodu `c3eff00b` → `6938065c`, yalnız steam servisi yeniden derlendi), kurulum sonrası üç okuma 200 / `READ`, eski biçim 429; (1)–(5): tek kaynak `sidecar-steam/src/steamRequestHeaders.ts` (`fetch` yerleri `withSteamRequestHeaders`, `steam-session` `LoginSession`'ları başlığı ekleyen https agent'la), yedi istek yeri (envanter, profil XML'i, partnerinventory, trade-hold, `/health` probu, çerez yenilemesi, giriş aracı), kapsam dışı istek yok; 13 yeni test (427/427), 11 bozma hepsi kırmızı; 08 §2.5a, okuma davranışı §10, runbook §Q.6; (6) ✓ yönetici 2026-12-18: VPS'te dalın imajıyla 3 tur × üç gerçek okuma (envanter, profil, teklif listesi) 200 / `READ`, aynı dakikalarda eski biçim 429 (`evidence/T172q_live_reads_vps_2026-12-18.md`, okuma davranışı §10.1); rapor `TASK_REPORTS/T172q_REPORT.md` |
 | T172r | Sık mutabakat okuması — takas koruması biterken alıcının teklif listesi 20 sn'de bir okunur; ikinci görüş 60 → 10 dk (⚠ PARA; backlog `BuyerEarlyExitPollWindow`; sahip kararı 2026-12-27) | ✓ Tamamlandı — PR #420; doğrulama tur 1 PASS (S4: 5, backlog §13). Pencere `PayoutEligibleAt − 10 dk … + 2 sa`, bütün işlemler birlikte 20 sn'de bir okuma (6/12 istek), sonra 15 dk; iş 10 sn, `SkipWhenRunning`; `PayoutEligibleAt`'ten önce ödeme/iade/eskalasyon yok, erken tamamlanan çift `SettlementSightingsCompletedAt`'te; anomali ≥ 10 dk sürerse sayılır; migration `T172r_SettlementFastPoll`; kapatma `SETTLEMENT_FAST_POLL_ENABLED`; dış isteğin biçimi değişmedi; rapor `TASK_REPORTS/T172r_REPORT.md` |
 | T172s | Admin izleme sistemi — girişler, reddedilen girişler, ziyaretler, işlem hunisi ve canlı akış tek "İzleme" ekranında (S23; sahip isteği 2026-12-27) | ✓ Tamamlandı — #421 squash `ead9bc18`; doğrulama tur 1 FAIL (yalnız biçim yüzünden kırmızı CI), tur 2 PASS; küçük bulgular aynı dalda kapatıldı; CI + E2E 13/13 yeşil; 2026-12-27 04:25Z deneme yayınına kuruldu (migration sayısı 69). Yayın sonrası düzeltme #423 squash `7a927428` (tur 3 PASS): girişli ziyaretçi anonim görünmez, siteden panele geçiş ayrı bitiş nedeni; 2026-12-27 11:39Z kuruldu; rapor `TASK_REPORTS/T172s_REPORT.md` |
-| T173 | Mainnet pilotu | ⬚ Bekliyor |
+| T173 | Mainnet pilotu (F10 kapısından — T228 — sonra; sahip kararı 2026-12-27) | ⬚ Bekliyor |
 | T174 | DEFERRED_BACKLOG §4 triyajı | ✓ Tamamlandı — doğrulama PASS (HEAD `4289552e`, 3 × S4; bağımsız doğrulama Opus high; kapanışta S4-1 satır no, S4-2 biçim, S4-3 plana bağlama kapandı): 2026-10-17'de ⚪ sayılan 16 satır bugünkü kodla ölçüldü: 5 ✅ bayat (WP1/WP2/WP4b+T147/WP7/WP9), 10 ⚪ kalır (metin güncel), `sanctions-expansion` ⚪ → 🟡 → ⚪ (sahip kararı 2026-10-23: yaptırım listesi yönetici ekranı yapılmayacak, API ile girilir — DEPLOY_RUNBOOK §O.1 + madde 13 `curl` yordamı, T171 kabul kriteri); `vpn-fraud` sahip kararı 2026-10-23: canlıda kapalı başlar, pilotta karar (T175 kabul kriteri); backlog main 55/162 → 50/167 (main `d7aebce7` birleştirildi); rapor [`T174_REPORT.md`](TASK_REPORTS/T174_REPORT.md), PR [#374](https://github.com/turkerurganci/Skinora/pull/374) |
-| T175 | Çıkış kapısı (12 §6.3) + açılış | ⬚ Bekliyor |
+| T175 | Çıkış kapısı (12 §6.3) + açılış (F10 kapısından — T228 — sonra; sahip kararı 2026-12-27) | ⬚ Bekliyor |
+
+---
+
+## F10 — Pazar Yeri (T176–T232)
+
+> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevleri T172t (PR #429) birleşmeden başlamaz. T229–T232 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T191'i hiçbir görev beklemez.
+
+| # | Task | Durum |
+|---|---|---|
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⬚ Bekliyor |
+| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar (⚠ PARA) | ⬚ Bekliyor |
+| T179 | İptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
+| T180 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
+| T181 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı | ⬚ Bekliyor |
+| T182 | Günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |
+| T183 | Satış kanalı ve P2P sayaçlarının ayrılması (geçiş 1) | ⬚ Bekliyor |
+| T184 | Ödemenin blok zamanı saklanır (geçiş 2) (⚠ PARA) | ⬚ Bekliyor |
+| T185 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
+| T186 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
+| T187 | Aynı eşya iki kanalda satılamaz: ortak kilit, hesap kapatma ve silme | ⬚ Bekliyor |
+| T188 | Alıcı koşulları ve satıcı hazırlığı ortak sınıflara çıkarılır | ⬚ Bekliyor |
+| T189 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ⬚ Bekliyor |
+| T190 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
+| T191 | Pazar yeri için ikinci Steam okuma hesabı | ⬚ Bekliyor |
+| T192 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
+| T193 | Yayın koşulu, liste, ürün ve satıcı uçları | ⬚ Bekliyor |
+| T194 | İstek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ⬚ Bekliyor |
+| T195 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
+| T196 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
+| T197 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
+| T198 | Arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
+| T199 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
+| T200 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |
+| T201 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
+| T202 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
+| T203 | İşlem bitince ilan ve sayaçlar | ⬚ Bekliyor |
+| T204 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T205 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
+| T206 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
+| T207 | Ethereum imza servisi tavanı ve kalanı bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T208 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |
+| T209 | Pazar yeri ödemesinin yönetici onayı (⚠ PARA) | ⬚ Bekliyor |
+| T210 | Pazar yeri satırlarının gönderimi ve iade payı (⚠ PARA) | ⬚ Bekliyor |
+| T211 | Ağ kapasitesi, kuyruk sınırı ve para alarmları (⚠ PARA) | ⬚ Bekliyor |
+| T212 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
+| T213 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
+| T214 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
+| T215 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⬚ Bekliyor |
+| T216 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
+| T217 | Satışa koyma ekranı (S27) | ⬚ Bekliyor |
+| T218 | Satın alma onayı ekranı (S28) | ⬚ Bekliyor |
+| T219 | Sipariş ekranı (S29) | ⬚ Bekliyor |
+| T220 | Satıcı paneli ve alıcının siparişleri (S30, S31) | ⬚ Bekliyor |
+| T221 | Pazar yerinin var olan kullanıcı ekranlarına etkisi | ⬚ Bekliyor |
+| T222 | Yönetici: Pazar yeri yönetimi ekranı (S32) | ⬚ Bekliyor |
+| T223 | Yönetici: var olan ekranlara pazar yeri | ⬚ Bekliyor |
+| T224 | Yönetici cüzdan ekranı: pazar yeri ödeme onayı ve yeniden gönderme aracı (S22) (⚠ PARA) | ⬚ Bekliyor |
+| T225 | Pazar yerinin uçtan uca testleri | ⬚ Bekliyor |
+| T226 | Açılış ölçümleri (sunucuda; sahip onayıyla) | ⬚ Bekliyor |
+| T227 | Deneme yayınında gerçek alışveriş provası (⚠ PARA) | ⬚ Bekliyor |
+| T228 | F10 Gate Check | ⬚ Bekliyor |
+| T229 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider (⚠ PARA) | ⬚ Bekliyor |
+| T230 | TRON olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
+| T231 | TRON servisinin ilerleme ve tavan uçları (⚠ PARA) | ⬚ Bekliyor |
+| T232 | TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 
 ---
 
