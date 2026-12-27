@@ -353,6 +353,11 @@
       "overridePlaceholder": "Por qué se anula la prueba de entrega",
       "overrideRequired": "Se requiere una justificación de al menos {min} caracteres.",
       "error": "No se pudo resolver la disputa.",
+      "errors": {
+        "PAYOUT_MAY_HAVE_LEFT": "El pago al vendedor se envió o pudo haberse enviado, así que no se puede resolver a favor del comprador. Revisa la fila del pago en la pantalla de carteras.",
+        "OUTBOUND_DISPATCH_PAUSED": "Los pagos salientes están en pausa y esta transacción tiene un pago al vendedor sin enviar. No se puede resolver a favor del comprador hasta saber con certeza si ese pago salió.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "La transacción cambió mientras tanto y la decisión no se guardó. Actualiza la pantalla e inténtalo de nuevo."
+      },
       "cancel": "Cancelar",
       "confirm": "Resolver"
     }
@@ -583,7 +588,8 @@
       "OUTBOUND_ROW_CLOSURE_REJECTED": "Cierre de fila saliente rechazado",
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Cierre de fila saliente denegado",
       "OUTBOUND_TRANSFER_APPROVED": "Pago saliente aprobado",
-      "DEPOSIT_REFUND_LIMIT_RELEASED": "Límite de reembolsos desde depósitos liberado"
+      "DEPOSIT_REFUND_LIMIT_RELEASED": "Límite de reembolsos desde depósitos liberado",
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Pago al vendedor cerrado por un reembolso"
     }
   },
   "adminTransactions": {
@@ -1305,6 +1311,7 @@
       "NOT_BUYER": "Solo el comprador puede abrir o actualizar disputas para esta transacción.",
       "INVALID_STATE_TRANSITION": "No se pueden abrir disputas en el estado actual de la transacción.",
       "DUPLICATE_DISPUTE": "Ya existe una disputa de este tipo para esta transacción.",
+      "TRANSACTION_CHANGED_CONCURRENTLY": "La transacción cambió mientras tanto. Actualiza la página e inténtalo de nuevo.",
       "NOT_PAYMENT_DISPUTE": "El hash TX solo puede enviarse para disputas de pago.",
       "DISPUTE_CLOSED": "Esta disputa está cerrada y no puede actualizarse.",
       "ALREADY_ESCALATED": "Esta disputa ya ha sido escalada a un administrador.",
@@ -2724,6 +2731,13 @@
       },
       "gasFee": "Comisión de red: {amount}",
       "approve": "Aprobar",
+      "blocked": "No se puede aprobar: {reason}",
+      "blockReason": {
+        "TRANSACTION_ON_HOLD": "la transacción está retenida. Se podrá aprobar cuando se levante la retención.",
+        "ACTIVE_DISPUTE": "la transacción tiene una disputa abierta. Se podrá aprobar cuando se resuelva la disputa.",
+        "REFUND_STARTED": "la transacción se está reembolsando. Este pago no se enviará y se cierra solo.",
+        "PAYOUT_MAY_HAVE_LEFT": "el pago al vendedor se envió o pudo haberse enviado. Este reembolso no se puede enviar."
+      },
       "confirm": {
         "title": "Aprobar pago",
         "warning": "Tras la aprobación este importe se envía de verdad en la cadena y no se puede deshacer. Comprueba la red, el importe y el destinatario.",
@@ -2772,6 +2786,10 @@
       "ROW_NOT_FOUND": "No se encontró la fila saliente.",
       "ROW_NOT_APPROVABLE": "Esta fila no es un pago al vendedor ni un reembolso; nunca espera aprobación.",
       "ALREADY_APPROVED": "Esta fila ya está aprobada.",
+      "TRANSACTION_ON_HOLD": "La transacción está retenida. Esta fila no se puede aprobar hasta que se levante la retención.",
+      "ACTIVE_DISPUTE": "La transacción tiene una disputa abierta. Este pago no se puede aprobar hasta que se resuelva la disputa.",
+      "REFUND_STARTED": "La transacción se está reembolsando. Este pago al vendedor ya no se puede enviar.",
+      "PAYOUT_MAY_HAVE_LEFT": "El pago al vendedor se envió o pudo haberse enviado. No se puede reembolsar también la misma transacción.",
       "ROW_NOT_HELD": "Este reembolso no está retenido por el límite diario de reembolsos; no hay nada que liberar.",
       "ALREADY_RELEASED": "Este reembolso ya está liberado.",
       "CLOSURE_NOT_FOUND": "No se encontró el cierre.",

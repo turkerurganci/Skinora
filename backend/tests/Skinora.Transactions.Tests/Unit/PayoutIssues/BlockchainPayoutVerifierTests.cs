@@ -99,6 +99,52 @@ public sealed class BlockchainPayoutVerifierTests : IDisposable
         Assert.Equal(PayoutVerificationOutcome.AnomalyDetected, result.Outcome);
     }
 
+    /// <summary>
+    /// T172t — the money may have left: still an anomaly for a person, but the
+    /// seller is not told that it failed, and reads it in their own language.
+    /// </summary>
+    [Theory]
+    [InlineData("tr", "Ödemeniz inceleniyor")]
+    [InlineData("en", "under review")]
+    [InlineData("es", "en revisión")]
+    [InlineData("zh", "正在审核中")]
+    public async Task FailedRowWithAnUnknownOutcome_TellsTheSellerItIsUnderReview(string language, string expected)
+    {
+        await SeedTransactionAsync();
+        await SeedPayoutAsync(BlockchainTransactionStatus.FAILED, txHash: null);
+        await _db.Set<BlockchainTransaction>()
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, DateTime.UtcNow));
+        var sellerId = await _db.Set<Transaction>().Select(t => t.SellerId).SingleAsync();
+        await _db.Set<User>().Where(u => u.Id == sellerId)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.PreferredLanguage, language));
+
+        var result = await _sut.VerifyAsync(_transactionId, null, default);
+
+        Assert.Equal(PayoutVerificationOutcome.AnomalyDetected, result.Outcome);
+        Assert.Contains(expected, result.Message);
+        Assert.Empty(_client.Asked);
+    }
+
+    /// <summary>Reverted on chain (hash) or never signed (no stamp): the text is unchanged.</summary>
+    [Theory]
+    [InlineData(PayoutHash, true)]
+    [InlineData(null, false)]
+    public async Task FailedRowWithAKnownOutcome_KeepsTheFailedText(string? txHash, bool stamped)
+    {
+        await SeedTransactionAsync();
+        await SeedPayoutAsync(BlockchainTransactionStatus.FAILED, txHash);
+        if (stamped)
+        {
+            await _db.Set<BlockchainTransaction>()
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, DateTime.UtcNow));
+        }
+
+        var result = await _sut.VerifyAsync(_transactionId, txHash, default);
+
+        Assert.Equal(PayoutVerificationOutcome.AnomalyDetected, result.Outcome);
+        Assert.Equal("Ödeme transferi zincirde başarısız olmuş — admin incelemesi başlatıldı.", result.Message);
+    }
+
     [Fact]
     public async Task ConfirmedRowWithNullHash_IsAnAnomaly()
     {

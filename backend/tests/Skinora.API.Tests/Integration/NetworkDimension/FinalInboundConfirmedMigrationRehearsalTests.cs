@@ -46,7 +46,10 @@ public class FinalInboundConfirmedMigrationRehearsalTests : IntegrationTestBase
     private async Task<string> RowStateAsync(Guid id)
     {
         await using var ctx = CreateContext();
-        var row = await ctx.Set<BlockchainTransaction>().AsNoTracking().SingleAsync(b => b.Id == id);
+        // Only these columns: the row is also read below the level of later
+        // migrations that add a column (T172t DispatchStartedAt).
+        var row = await ctx.Set<BlockchainTransaction>().AsNoTracking().Where(b => b.Id == id)
+            .Select(b => new { b.Status, b.ConfirmationCount, b.ConfirmedAt }).SingleAsync();
         var confirmedAt = row.ConfirmedAt is { } at ? at.ToString("O") : "-";
         return $"{row.Status}|{row.ConfirmationCount}|{confirmedAt}";
     }

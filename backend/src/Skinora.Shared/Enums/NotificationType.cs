@@ -92,4 +92,11 @@ public enum NotificationType
     // link). The buyer is asked to save the new link on the transaction page.
     // Appended last (persisted as an int).
     BUYER_TRADE_URL_INVALID,
+
+    // --- T172t (⚠ PARA): a send whose outcome is unknown (05 §3.3) ---
+    // Admin-only. ADMIN_PAYMENT_FAILURE says "failed", which invites a manual
+    // re-send; here the money may already be on chain and a re-send would pay
+    // twice, so the text says to look there first.
+    // Appended last (persisted as an int).
+    ADMIN_PAYMENT_OUTCOME_UNKNOWN,
 }

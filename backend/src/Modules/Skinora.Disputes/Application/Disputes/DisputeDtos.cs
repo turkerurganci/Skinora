@@ -42,6 +42,7 @@ public enum OpenDisputeStatus
     InvalidStateTransition,
     DuplicateDispute,
     ValidationFailed,
+    ConcurrentModification,
 }
 
 // ---------- POST /transactions/:id/disputes/:disputeId/submit-txhash (07 §7.9) ----------
@@ -73,6 +74,7 @@ public enum SubmitTxHashStatus
     NotPaymentDispute,
     DisputeClosed,
     ValidationFailed,
+    ConcurrentModification,
 }
 
 // ---------- POST /transactions/:id/disputes/:disputeId/escalate (07 §7.10) ----------
@@ -103,4 +105,5 @@ public enum EscalateDisputeStatus
     AlreadyEscalated,
     DisputeClosed,
     ValidationFailed,
+    ConcurrentModification,
 }

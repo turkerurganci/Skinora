@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils/cn";
 import { DisputeResolutionOutcome } from "@/types/enums";
 import type { AdminDisputeListItem } from "@/lib/api/admin";
+import { ApiError } from "@/lib/api/client";
+import { tDynamic } from "@/lib/i18n/dynamicKey";
 import { useAdminDisputeDetail } from "@/lib/hooks/useAdminDisputeDetail";
 import { useAdminDisputeResolve } from "@/lib/hooks/useAdminDisputeResolve";
 
@@ -261,7 +263,14 @@ function DisputeResolveForm({
         </label>
       )}
 
-      {resolve.isError && <p className="text-sm text-red-600">{t("resolve.error")}</p>}
+      {/* T172t — a refusal that protects the money says why; anything else stays generic. */}
+      {resolve.isError && (
+        <p role="alert" className="text-sm text-red-600">
+          {resolve.error instanceof ApiError
+            ? tDynamic(t, `resolve.errors.${resolve.error.code}`, t("resolve.error"))
+            : t("resolve.error")}
+        </p>
+      )}
 
       <div className="flex justify-end gap-2">
         <button

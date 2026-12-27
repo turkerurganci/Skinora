@@ -411,6 +411,7 @@ public class TradeProtectionWaitTimeTests : IntegrationTestBase
 
     private OutgoingTransferDispatchJob BuildDispatch(AppDbContext ctx) => new(
         ctx,
+        new StubActiveDisputeReader(),
         new FakeBlockchainServiceRegistry().With(BlockchainNetwork.TRON, transfers: _transfers),
         AlwaysHealthyBlockchainNetworks.Instance,
         new OneMinuteRetryPolicy(),

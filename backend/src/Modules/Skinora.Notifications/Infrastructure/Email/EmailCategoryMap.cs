@@ -68,6 +68,7 @@ public static class EmailCategoryMap
             [NotificationType.ADMIN_FLAG_ALERT] = EmailCategory.Account,
             [NotificationType.ADMIN_ESCALATION] = EmailCategory.Account,
             [NotificationType.ADMIN_PAYMENT_FAILURE] = EmailCategory.Account,
+            [NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN] = EmailCategory.Account,
             // WP16 — platform health outage alert is an admin operational tool.
             [NotificationType.ADMIN_PLATFORM_OUTAGE] = EmailCategory.Account,
             // T165 — reconciliation mismatch, an admin operational alert.

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Skinora.Disputes.Application.Disputes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -246,7 +247,7 @@ public class NetworkQueueIsolationTests : IntegrationTestBase
         await using (var ctx = CreateContext())
         {
             var job = new OutgoingTransferDispatchJob(
-                ctx, registry, AlwaysHealthyBlockchainNetworks.Instance, new FixedRetryPolicy(),
+                ctx, new ActiveDisputeReader(ctx), registry, AlwaysHealthyBlockchainNetworks.Instance, new FixedRetryPolicy(),
                 new OutboxService(ctx), StablecoinContractRegistry.FromOptions(new StablecoinContractOptions()),
                 new BlockchainNetworkSettingsProvider(ctx), NullOutboundQueueObserver.Instance,
                 new StubPlatformWalletAddressProvider(),

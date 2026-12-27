@@ -197,6 +197,9 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
         builder.Property(b => b.ErrorMessage)
             .HasMaxLength(500);
 
+        // T172t — set before the row is handed to the signer (06 §3.8).
+        builder.Property(b => b.DispatchStartedAt);
+
         // T169 — admin approval of an outbound payout/refund (07 §9.35). Both
         // NULL until an admin approves; the dispatcher reads ApprovedAt while
         // outbound.auto_send_enabled is false. No FK: the approver is also on

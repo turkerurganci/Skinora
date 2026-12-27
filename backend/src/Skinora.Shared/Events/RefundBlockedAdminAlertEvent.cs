@@ -54,4 +54,9 @@ public enum RefundBlockedReason
     /// for a manual decision. <c>TotalPaid</c> carries the amount to refund;
     /// the fee and threshold fields are zero.</summary>
     RefundAddressMissing,
+
+    /// <summary>T172t — the seller's payout left, or it is unknown whether it
+    /// did, so the buyer refund was not queued: the escrowed money leaves once.
+    /// An operator settles the payout first. The threshold field is zero.</summary>
+    PayoutMayHaveLeft,
 }

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.36** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172s: §9.36 izleme uçları (AD43–AD51), §10.4 ziyaret ölçümü (P4), `VIEW_MONITORING` yetkisi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t: §8.1 `ADMIN_PAYMENT_OUTCOME_UNKNOWN`; §7.11 sonucu belirsiz ödemenin satıcı metni; §7.10 karara bağlanmış itiraz yeniden yükseltilemez. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1706,7 +1706,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 
 > **Lokalizasyon (WP17):** `autoCheckResult.message` (§7.8), `checkResult.message` (§7.9) ve escalate `message` (§7.10) örneklerde Türkçe gösterilir ama alanlar **itiraz açan alıcının `PreferredLanguage`'ine göre** lokalize edilir (en/tr/es/zh, EN fallback — `DisputeAutoCheckMessages`).
 
-**Hatalar:** 403 `NOT_BUYER`, 409 `INVALID_STATE_TRANSITION`, 409 `DUPLICATE_DISPUTE`
+**Hatalar:** 403 `NOT_BUYER`, 409 `INVALID_STATE_TRANSITION`, 409 `DUPLICATE_DISPUTE`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem okunduktan sonra değişti, ör. tam o anda ödeme gönderildi ya da başka bir itiraz karara bağlandı; itiraz yazılmaz, istemci yeniler ve yeniden dener)*
 
 > **Not (WP5):** `ACTIVE_DISPUTE_EXISTS` bu listeden kaldırıldı — 03 §6 farklı türde eşzamanlı aktif dispute'a bilinçli izin verir, dolayısıyla bu kod tasarım gereği erişilemezdir (yalnızca aynı türün tekrarı `DUPLICATE_DISPUTE` ile engellenir).
 
@@ -1733,7 +1733,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 }
 ```
 
-**Hatalar:** 422 `NOT_PAYMENT_DISPUTE`, 400 `VALIDATION_ERROR`, 409 `DISPUTE_CLOSED`
+**Hatalar:** 422 `NOT_PAYMENT_DISPUTE`, 400 `VALIDATION_ERROR`, 409 `DISPUTE_CLOSED`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem ya da itiraz o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
 
 ### 7.10 T10 — `POST /transactions/:id/disputes/:disputeId/escalate`
 
@@ -1759,7 +1759,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 }
 ```
 
-**Hatalar:** 409 `ALREADY_ESCALATED`, 409 `DISPUTE_CLOSED`, 400 `VALIDATION_ERROR`
+**Hatalar:** 409 `ALREADY_ESCALATED`, 409 `DISPUTE_CLOSED` *(kapanmış ya da karara bağlanmış itiraz: `CLOSED`, `RESOLVED_FOR_SELLER`, `RESOLVED_FOR_BUYER` — T172t)*, 400 `VALIDATION_ERROR`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem ya da itiraz o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
 
 ### 7.11 T11 — `POST /transactions/:id/report-payout-issue`
 
@@ -1798,7 +1798,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 
 **Otomatik akış:** Bildirim sonrası sistem payout tx hash'ini blockchain üzerinden doğrular. Blockchain'de onaylıysa satıcıya tx hash gösterilir. Sorun tespit edilirse admin'e eskale edilir (03 §2.4a Senaryo A).
 
-> **Doğrulama yalnız zincir onayıyla kapanır** (backlog `StubPayoutVerifier`, owner kararı 2026-08-25). Doğrulayıcı önce işlemin `SELLER_PAYOUT` kaydını okur, gerekiyorsa blockchain sidecar'ına sorar. **Yalnız onaylanmış bir transfer** `RESOLVED` üretir; zincirde başarısız transfer, hiç payout kaydı bulunmaması, kayıtla beklenen hash'in uyuşmaması ve sidecar'a ulaşılamaması hallerinde satır `ESCALATED` olur ve admin'e düşer. **Tamamlanmış bir işlemde payout kaydının hiç olmaması** özellikle admin'e taşınır: bu durumda satıcının şikâyeti doğrudur.
+> **Doğrulama yalnız zincir onayıyla kapanır** (backlog `StubPayoutVerifier`, owner kararı 2026-08-25). Doğrulayıcı önce işlemin `SELLER_PAYOUT` kaydını okur, gerekiyorsa blockchain sidecar'ına sorar. **Yalnız onaylanmış bir transfer** `RESOLVED` üretir; zincirde başarısız transfer, hiç payout kaydı bulunmaması, kayıtla beklenen hash'in uyuşmaması ve sidecar'a ulaşılamaması hallerinde satır `ESCALATED` olur ve admin'e düşer. **Sonucu belirsiz gönderim (T172t, ⚠ PARA;** `FAILED`, hash yok, `DispatchStartedAt` dolu**)** de `ESCALATED` olur, ama `message` "başarısız" demez: satıcının kayıtlı dilinde (4 dil) ödemesinin incelendiğini söyler. **Tamamlanmış bir işlemde payout kaydının hiç olmaması** özellikle admin'e taşınır: bu durumda satıcının şikâyeti doğrudur.
 >
 > **Çözüldüğünde satıcı haberdar edilir:** `RESOLVED` geçişi `PAYOUT_ISSUE_RESOLVED` bildirimi üretir (§8.1). Bu tip her iki çözüm yolunu da (zincir onayı ve admin kararı) aynı metinle anlatır; `SELLER_PAYMENT_SENT` kullanılamaz çünkü şablonu tutar ister ve admin yolunda gözlenmiş bir transfer yoktur.
 
@@ -1865,6 +1865,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `ACCOUNT_UNSUSPENDED` | İlgili kullanıcı | Hesap askısı kaldırıldı | null |
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (§7.11, 02 §10.3) | transaction |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) | null |
+| `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | Ödeme ya da iade gönderiminin sonucu belirsiz, para gitmiş olabilir; önce zincire bakılır (T172t, 05 §3.3) | transaction |
 
 `message` bildirimin başlığı (`Notification.Title`), `detail` gövdesi (`Notification.Body` — eşya adı, sebep; boşsa `null`; T172i, aynı tipteki satırlar ayırt edilsin diye). İkisi de kullanıcının kayıtlı dilinde üretilir (`User.PreferredLanguage`); ön yüz kayıtlı dili oturum açık kullanıcının arayüz diline eşitler (§5.10 U8).
 
@@ -2476,7 +2477,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **Hold uygulanabilir state'ler:** Tüm aktif state'ler (CREATED → ITEM_DELIVERED + FLAGGED).
 
-**Hatalar:** 409 `ALREADY_ON_HOLD`, 409 `INVALID_STATE_TRANSITION` (COMPLETED, CANCELLED_*), 404 `TRANSACTION_NOT_FOUND`, 403 `INSUFFICIENT_PERMISSION`
+**Hatalar:** 409 `ALREADY_ON_HOLD`, 409 `INVALID_STATE_TRANSITION` (COMPLETED, CANCELLED_*), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlem o sırada değişti; dondurma yazılmaz, yeniden denenir)*, 404 `TRANSACTION_NOT_FOUND`, 403 `INSUFFICIENT_PERMISSION`
 
 ### 9.22 AD19c — `POST /admin/transactions/:id/release-hold`
 
@@ -2545,7 +2546,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **Davranış:** Kullanıcının (satıcı **veya** alıcı olduğu) silinmemiş, hold'da olmayan, terminal olmayan işlemleri seçilir; her biri için AD19b ile birebir aynı sıra uygulanır (T50 freeze pre-pass → state machine `ApplyEmergencyHold` → `EmergencyHoldAppliedEvent` bildirim fan-out → `EMERGENCY_HOLD_APPLIED` audit), tek `SaveChanges` ile atomik commit. Zaten hold'da olan işlemler `!IsOnHold` filtresiyle atlanır → çağrı **idempotent**'tir (tekrar koşumu `heldCount: 0` döner). Aktif işlem yoksa 200 + `heldCount: 0` (no-op). Mevcut T54 `FraudFlagService` sanctions otomatik cascade'i ile aynı seçim mantığını paylaşır.
 
-**Hatalar:** 400 `VALIDATION_ERROR` (reason < 10 karakter)
+**Hatalar:** 400 `VALIDATION_ERROR` (reason < 10 karakter), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T172t — işlemlerden biri o sırada değişti; hiçbiri dondurulmaz, yeniden denenir)*
 
 > **Not:** Hesap-flag varyantının diğer iki aksiyonu — "Flag Kaldır" (AD4 approve) ve "Askıya Al" (hesap askıya alma) — bu endpoint kapsamı dışındadır. "Askıya Al" için kullanıcı durum modeli + auth pipeline enforcement gerektiğinden ayrı bir görevde (S20 / kullanıcı yönetimi, AD20) ele alınır.
 
@@ -2682,7 +2683,9 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 
 **Response (200) `data`:** `{ id, status, transactionStatus, resolvedAt, buyerRefunded }`.
 
-**Hatalar:** 400 `VALIDATION_ERROR` (adminNote eksik / > 2000 / geçersiz outcome / overrideReason > 2000), 400 `OVERRIDE_REASON_REQUIRED` (kanıtlanmış teslimatta BUYER_FAVOR, gerekçe yok veya <20 karakter — T131), 404 `DISPUTE_NOT_FOUND`, 409 `DISPUTE_NOT_ESCALATED` (yalnız ESCALATED çözülebilir), 409 `TRANSACTION_ON_HOLD` (önce AD19c ile hold release), 409 `INVALID_STATE_TRANSITION`.
+**Hatalar:** 400 `VALIDATION_ERROR` (adminNote eksik / > 2000 / geçersiz outcome / overrideReason > 2000), 400 `OVERRIDE_REASON_REQUIRED` (kanıtlanmış teslimatta BUYER_FAVOR, gerekçe yok veya <20 karakter — T131), 404 `DISPUTE_NOT_FOUND`, 409 `DISPUTE_NOT_ESCALATED` (yalnız ESCALATED çözülebilir), 409 `TRANSACTION_ON_HOLD` (önce AD19c ile hold release), 409 `INVALID_STATE_TRANSITION`. **T172t (⚠ PARA):** 409 `PAYOUT_MAY_HAVE_LEFT` (yalnız BUYER_FAVOR — satıcı ödemesi zincirde ya da gidip gitmediği belirsiz), 409 `OUTBOUND_DISPATCH_PAUSED` (yalnız BUYER_FAVOR — gönderim durdurulmuş ve gönderilmemiş ödeme satırı var; geri yüklemeden sonra satır ödemenin gittiğini bilmeyebilir, DEPLOY_RUNBOOK §N.8), 409 `TRANSACTION_CHANGED_CONCURRENTLY` (işlem o sırada değişti).
+
+> **Ödeme / iade dışlaması (T172t, ⚠ PARA):** BUYER_FAVOR, gönderilmemiş `SELLER_PAYOUT` satırını **aynı veritabanı işleminde** kapatır (`SELLER_PAYOUT_CLOSED_FOR_REFUND` audit). Kapatamadıysa karar hiç yazılmaz. Reddedilen kararda itiraz `ESCALATED` kalır; SELLER_FAVOR her zaman verilebilir.
 
 > **Kapı sırası (T131):** durum guard'ları (`ESCALATED`, hold) `overrideReason` kontrolünden **önce** çalışır — zaten reddedilecek bir karar için admin'den gerekçe istenmez.
 
@@ -2856,11 +2859,20 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 
 | Uç | Açıklama |
 |---|---|
-| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`. Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt` |
+| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`, `blockReason` (T172t; aşağıdaki tablo, engel yoksa `null`). Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt` |
 | AD41 `POST /admin/wallets/outbound-approvals/:id/approve` | Gövde yok. Satıra `ApprovedAt` + `ApprovedByAdminId` yazar ve aynı kayıtta `OUTBOUND_TRANSFER_APPROVED` audit satırı ekler (ağ, tür, token, tutar, ücret, alıcı, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda (dakikada bir) satırı **olduğu gibi** gönderir — aynı kimlik, aynı tutar, aynı alıcı, imzalayan servisin kendi tavanları. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, approvedAt, approvedByAdminId }` |
 | AD42 `POST /admin/wallets/outbound-approvals/:id/release-daily-limit` | **T169a ⚠ PARA.** Gövde yok. Ağın depozit iade günlük tavanının beklettiği iadeyi tavanın üstünde gönderime bırakır: satıra `DepositRefundLimitReleasedAt` + `DepositRefundLimitReleasedByAdminId` yazar, `NextAttemptAt`'i temizler ve aynı kayıtta `DEPOSIT_REFUND_LIMIT_RELEASED` audit satırı ekler (ağ, tür, token, tutar, alıcı, tavan, son 24 saatin toplamı, ilk bekleme, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda satırı gönderir (onay kapısı yine geçerlidir) ve tutarı toplama sayar. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, limitUsdt, usedLast24hUsdt, releasedAt, releasedByAdminId }`. Bilinmeyen kimlik 404 `ROW_NOT_FOUND`; tavanın şu an beklemediği satır 409 `ROW_NOT_HELD`; ikinci kez 409 `ALREADY_RELEASED` — reddedilen istek hiçbir şey yazmaz |
 
 **Kurallar:** yalnız ödeme/iade satırı (sweep → 422 `ROW_NOT_APPROVABLE`); yalnız `PENDING` ve hash'siz (değilse 409 `ROW_NOT_OPEN`); bir kez (409 `ALREADY_APPROVED`); bilinmeyen kimlik 404 `ROW_NOT_FOUND`. Reddedilen her istek hiçbir şey yazmaz. Kapı açıkken verilen onay da kaydedilir; kapı kapanana kadar etkisi yoktur.
+
+**Engel nedenleri (T172t, ⚠ PARA):** AD40 `blockReason`'un değeri, AD41'in 409 kodunun **aynısıdır**. Engelli satır onaylanamaz ve onaylı olsa da gönderilmez.
+
+| Kod | Hangi satır | Anlamı |
+|---|---|---|
+| `TRANSACTION_ON_HOLD` | `SELLER_PAYOUT`, `BUYER_REFUND` | İşlem dondurulmuş; kalkınca satır yeniden onaylanabilir / gider |
+| `ACTIVE_DISPUTE` | `SELLER_PAYOUT` | Açık ya da eskale itiraz var |
+| `REFUND_STARTED` | `SELLER_PAYOUT` | İşlem iade yolunda; satır kalıcı olarak kapatılır |
+| `PAYOUT_MAY_HAVE_LEFT` | `BUYER_REFUND` | Satıcı ödemesi gitmiş ya da gitmiş olabilir; operatör ödemeyi zincirde arar (DEPLOY_RUNBOOK §M.5). AD33–AD37 yalnız `PENDING` ödeme satırını bağlayabilir; `FAILED` olmuş satırı (TRON'da sonucu belirsiz her ödeme) bağlayamaz |
 
 **Gönderim işi (08 §3.3b):** kapı kapalıyken onaysız ödeme/iade satırı aday sayılmaz — gönderilmez, `RetryCount` artmaz, `FAILED` olmaz, parti yerini de almaz; işin ikinci katmanı satırı tek tek açarken ayarı veritabanından yeniden okuyarak aynı koşulu sınar, böylece tur ortasında kapatılan kapı turda kalan onaysız satırları da durdurur (kapalı → açık geçiş sonraki turda). Ayar okunamazsa (satır yok, yapılandırılmamış, bozuk) kapı **kapalı** sayılır. Ethereum ücret "bekle" alarmı (`FeeCapWaitAlarmMinutes`) onay bekleyen satırı saymaz; onaylanan satır onay anından itibaren sayılır. Kapıyı açmak/kapatmak AD9 (`PUT /admin/settings/outbound.auto_send_enabled`) ile olur ve her ayar değişikliği gibi audit'lenir; env'den doldurulamaz. Açılış prosedürü DEPLOY_RUNBOOK §M.
 
@@ -2996,8 +3008,8 @@ AD47 alanları + `timeline[]`: `occurredAt, source` (`SITE` / `SYSTEM`), `kind` 
 |---|---|---|
 | `COMPONENT_OUTAGE` | CRITICAL | Sağlık yoklamasının kesinti saydığı bileşenler; Redis bağlantısı koptuysa o da |
 | `RECONCILIATION_MISMATCH` | CRITICAL | Son mutabakatta uyuşmazlık bulunan ağlar. Backend yeniden başladıktan sonra henüz karşılaştırma yapılmadıysa son 25 saatin denetim kayıtları |
-| `PAYOUT_AWAITING_APPROVAL` | WARNING | AD40'ın satırları; otomatik gönderim açıkken yok |
-| `OUTBOUND_FAILED` | CRITICAL | `FAILED` giden satırlar. Aynı işlem, tür, alıcı ve tutarla **sonradan onaylanmış** bir satır varsa sayılmaz |
+| `PAYOUT_AWAITING_APPROVAL` | WARNING | AD40'ın satırları; otomatik gönderim açıkken yok. `blockReason`'u dolu satır sayılmaz (T172t) |
+| `OUTBOUND_FAILED` | CRITICAL | `FAILED` giden satırlar. Aynı işlem, tür, alıcı ve tutarla **sonradan onaylanmış** bir satır varsa sayılmaz. İade nedeniyle kapatılan ödeme (`REFUND_SUPERSEDED_PAYOUT`) da sayılmaz (T172t) |
 | `SETTLEMENT_AWAITING_ADMIN` | WARNING | Admin kararı bekleyen mutabakat (AD32'nin koşulu) |
 | `DISPUTE_ESCALATED` | WARNING | Eskale edilmiş itiraz |
 | `FLAG_PENDING` | WARNING | İncelenmemiş flag |

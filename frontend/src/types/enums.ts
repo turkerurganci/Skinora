@@ -177,6 +177,9 @@ export enum NotificationType {
   // it); the buyer is asked to save the new one on the transaction page
   // (07 §7.6c).
   BUYER_TRADE_URL_INVALID = "BUYER_TRADE_URL_INVALID",
+  // T172t — the outcome of a payout / refund send is unknown; the money may
+  // have left, so the admin looks at the chain first (admin-only).
+  ADMIN_PAYMENT_OUTCOME_UNKNOWN = "ADMIN_PAYMENT_OUTCOME_UNKNOWN",
 }
 
 // §2.14 — 3 values
@@ -267,6 +270,8 @@ export enum AuditAction {
   OUTBOUND_TRANSFER_APPROVED = "OUTBOUND_TRANSFER_APPROVED",
   // T169a — admin let a refund held by the deposit refund daily limit go (AD42)
   DEPOSIT_REFUND_LIMIT_RELEASED = "DEPOSIT_REFUND_LIMIT_RELEASED",
+  // T172t — an unsent seller payout closed because its transaction went the refund way
+  SELLER_PAYOUT_CLOSED_FOR_REFUND = "SELLER_PAYOUT_CLOSED_FOR_REFUND",
 }
 
 // §2.20 — 4 values

@@ -55,6 +55,7 @@ public sealed class DisputesController : ControllerBase
 
             OpenDisputeStatus.InvalidStateTransition
                 or OpenDisputeStatus.DuplicateDispute
+                or OpenDisputeStatus.ConcurrentModification
                 => Conflict(OpenErrorEnvelope(outcome)),
 
             OpenDisputeStatus.ValidationFailed => BadRequest(OpenErrorEnvelope(outcome)),
@@ -95,7 +96,9 @@ public sealed class DisputesController : ControllerBase
             SubmitTxHashStatus.NotPaymentDispute => UnprocessableEntity(
                 SubmitErrorEnvelope(outcome)),
 
-            SubmitTxHashStatus.DisputeClosed => Conflict(SubmitErrorEnvelope(outcome)),
+            SubmitTxHashStatus.DisputeClosed
+                or SubmitTxHashStatus.ConcurrentModification
+                => Conflict(SubmitErrorEnvelope(outcome)),
 
             SubmitTxHashStatus.ValidationFailed => BadRequest(
                 SubmitErrorEnvelope(outcome)),
@@ -135,6 +138,7 @@ public sealed class DisputesController : ControllerBase
 
             EscalateDisputeStatus.AlreadyEscalated
                 or EscalateDisputeStatus.DisputeClosed
+                or EscalateDisputeStatus.ConcurrentModification
                 => Conflict(EscalateErrorEnvelope(outcome)),
 
             EscalateDisputeStatus.ValidationFailed => BadRequest(

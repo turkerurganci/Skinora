@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Disputes.Application.Disputes;
 using Skinora.Transactions.Application.Delivery;
+using Skinora.Transactions.Application.Transfers;
 
 namespace Skinora.Disputes.Tests.Unit;
 
@@ -43,6 +44,19 @@ public class DisputesModuleRegistrationTests
         // Scoped, like every other service in this module: the adapter writes
         // into the caller's AppDbContext, so sharing the caller's scope is the
         // whole contract (a singleton would capture a disposed context).
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    /// <summary>T172t — the same trap: the dispatcher is a Hangfire job, resolved only when it runs.</summary>
+    [Fact]
+    public void AddDisputesModule_Registers_The_Active_Dispute_Reader()
+    {
+        var services = new ServiceCollection();
+
+        services.AddDisputesModule();
+
+        var descriptor = Assert.Single(services, d => d.ServiceType == typeof(IActiveDisputeReader));
+        Assert.Equal(typeof(ActiveDisputeReader), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 }

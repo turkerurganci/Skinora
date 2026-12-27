@@ -49,10 +49,10 @@ namespace Skinora.Disputes.Application.Disputes;
 /// <c>DUPLICATE_DISPUTE</c> instead of a generic conflict.
 /// </para>
 /// <para>
-/// <b>HasActiveDispute toggle:</b> set when an OPEN/ESCALATED dispute is
-/// persisted; cleared by submit-txhash auto-resolve when no other
-/// non-CLOSED dispute remains. Manual escalate keeps the flag set
-/// (ESCALATED is still active per 06 §3.11).
+/// <b>HasActiveDispute:</b> every path that changes a dispute's status
+/// recomputes it from the dispute rows and writes the transaction
+/// (<see cref="ActiveDisputeFlag"/>, T172t); a writer that lost the race gets
+/// 409 <c>TRANSACTION_CHANGED_CONCURRENTLY</c>.
 /// </para>
 /// <para>
 /// <b>Auto-escalation:</b> the WRONG_ITEM checker (03 §6.3 Sonuç B) and, since
@@ -112,7 +112,7 @@ public sealed class DisputeService : IDisputeService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Stage 1 — load transaction (tracked; we may flip HasActiveDispute).
+        // Stage 1 — load transaction (tracked; HasActiveDispute is written below).
         var transaction = await _db.Set<Transaction>()
             .FirstOrDefaultAsync(
                 t => t.Id == transactionId && !t.IsDeleted, cancellationToken);
@@ -187,11 +187,10 @@ public sealed class DisputeService : IDisputeService
         };
         _db.Set<Dispute>().Add(dispute);
 
-        // Stage 7 — Transaction.HasActiveDispute toggle.
-        // ESCALATED + OPEN both count as active; CLOSED does not.
-        var becomesActive = !autoCheck.Resolved;
-        if (becomesActive && !transaction.HasActiveDispute)
-            transaction.HasActiveDispute = true;
+        // Stage 7 — Transaction.HasActiveDispute. The row is written even when
+        // the flag is already on: a ruling on another dispute that committed
+        // during the auto-check must make this save fail (T172t).
+        await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
         // Stage 8 — outbox events.
         if (autoCheck.Resolved)
@@ -223,7 +222,20 @@ public sealed class DisputeService : IDisputeService
                 cancellationToken);
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172t — the transaction moved while the auto-check ran, e.g. its
+            // payout was being sent (PayoutRefundExclusivity). Nothing of the
+            // dispute was written; the buyer opens it again on the fresh row.
+            _db.ChangeTracker.Clear();
+            return OpenFailure(OpenDisputeStatus.ConcurrentModification,
+                DisputeErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the dispute was being opened; try again.");
+        }
 
         // Stage 9 — assemble response per 07 §7.8.
         var body = new OpenDisputeResponse(
@@ -313,9 +325,8 @@ public sealed class DisputeService : IDisputeService
             dispute.Status = DisputeStatus.CLOSED;
             dispute.ResolvedAt = now;
 
-            // Stage 7 — clear HasActiveDispute when no other non-CLOSED
-            // dispute remains for this transaction.
-            await UpdateActiveDisputeFlagAsync(transaction, dispute.Id, cancellationToken);
+            // Stage 7 — the flag clears when no other active dispute remains.
+            await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
             await _outbox.PublishAsync(
                 new DisputeAutoResolvedEvent(
@@ -329,7 +340,17 @@ public sealed class DisputeService : IDisputeService
                 cancellationToken);
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return SubmitTxHashFailure(SubmitTxHashStatus.ConcurrentModification,
+                DisputeErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the hash was being checked; try again.");
+        }
 
         var body = new SubmitTxHashResponse(
             CheckResult: new TxHashCheckResultDto(
@@ -366,7 +387,10 @@ public sealed class DisputeService : IDisputeService
             return EscalateFailure(EscalateDisputeStatus.AlreadyEscalated,
                 DisputeErrorCodes.AlreadyEscalated,
                 "Dispute is already escalated (07 §7.10).");
-        if (dispute.Status == DisputeStatus.CLOSED)
+        // T172t (⚠ PARA) — a ruled dispute is over too: re-opening it would hold
+        // the seller's payout back again after every ruling.
+        if (dispute.Status is DisputeStatus.CLOSED
+            or DisputeStatus.RESOLVED_FOR_SELLER or DisputeStatus.RESOLVED_FOR_BUYER)
             return EscalateFailure(EscalateDisputeStatus.DisputeClosed,
                 DisputeErrorCodes.DisputeClosed,
                 "Dispute is closed (07 §7.10).");
@@ -397,9 +421,8 @@ public sealed class DisputeService : IDisputeService
         dispute.UserDescription = trimmedDetail;
         dispute.UpdatedAt = now;
 
-        // HasActiveDispute remains true — ESCALATED is still active.
-        if (!transaction.HasActiveDispute)
-            transaction.HasActiveDispute = true;
+        // ESCALATED is still active.
+        await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
         // WP17 — localize the manual-escalate outcome in the buyer's locale once.
         // The buyer is the sole recipient of BOTH the notification and the API
@@ -425,7 +448,17 @@ public sealed class DisputeService : IDisputeService
                 OutcomeText: escalateMessage),
             cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return EscalateFailure(EscalateDisputeStatus.ConcurrentModification,
+                DisputeErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the dispute was being escalated; try again.");
+        }
 
         var body = new EscalateDisputeResponse(
             Status: dispute.Status,
@@ -467,27 +500,6 @@ public sealed class DisputeService : IDisputeService
             _ => throw new InvalidOperationException(
                 $"Unhandled dispute type {type} (T58 / 06 §2 DisputeType)."),
         };
-
-    private async Task UpdateActiveDisputeFlagAsync(
-        Transaction transaction,
-        Guid currentDisputeId,
-        CancellationToken cancellationToken)
-    {
-        // The current dispute is being mutated to a resolved terminal in-flight;
-        // the DB still sees its old status, so exclude it from the "any other
-        // active" probe to reflect the post-commit state. Local change tracker
-        // entries for sibling disputes are observed via EF. Active = OPEN or
-        // ESCALATED only — CLOSED (auto) and RESOLVED_FOR_* (admin, WP5) are
-        // resolved terminals.
-        var otherActiveExist = await _db.Set<Dispute>()
-            .AnyAsync(
-                d => d.TransactionId == transaction.Id
-                     && d.Id != currentDisputeId
-                     && (d.Status == DisputeStatus.OPEN || d.Status == DisputeStatus.ESCALATED),
-                cancellationToken);
-
-        transaction.HasActiveDispute = otherActiveExist;
-    }
 
     private static OpenDisputeOutcome OpenFailure(
         OpenDisputeStatus status, string errorCode, string message)

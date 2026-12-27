@@ -96,7 +96,7 @@ public sealed class MisdeliveryDisputeEscalator : IDeliveryMisdeliveryEscalator
                 UpdatedAt = occurredAtUtc,
             };
             _db.Set<Dispute>().Add(dispute);
-            transaction.HasActiveDispute = true;
+            await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
             await PublishAsync(transaction, dispute.Id, occurredAtUtc, cancellationToken);
             return MisdeliveryEscalationOutcome.Opened;
@@ -111,7 +111,7 @@ public sealed class MisdeliveryDisputeEscalator : IDeliveryMisdeliveryEscalator
                 existing.Status = DisputeStatus.ESCALATED;
                 existing.SystemCheckResult = message;
                 existing.UpdatedAt = occurredAtUtc;
-                transaction.HasActiveDispute = true;
+                await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
                 await PublishAsync(transaction, existing.Id, occurredAtUtc, cancellationToken);
                 return MisdeliveryEscalationOutcome.Promoted;
@@ -119,7 +119,7 @@ public sealed class MisdeliveryDisputeEscalator : IDeliveryMisdeliveryEscalator
             case DisputeStatus.ESCALATED:
                 // Already in the admin queue. Re-publishing would notify both
                 // parties again on every scanner pass.
-                transaction.HasActiveDispute = true;
+                await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
                 return MisdeliveryEscalationOutcome.AlreadyEscalated;
 
             case DisputeStatus.RESOLVED_FOR_SELLER:
@@ -229,7 +229,7 @@ public sealed class MisdeliveryDisputeEscalator : IDeliveryMisdeliveryEscalator
         dispute.SystemCheckResult = message;
         dispute.ResolvedAt = null;
         dispute.UpdatedAt = occurredAtUtc;
-        transaction.HasActiveDispute = true;
+        await ActiveDisputeFlag.RecomputeAsync(_db, transaction, cancellationToken);
 
         await PublishAsync(transaction, dispute.Id, occurredAtUtc, cancellationToken);
 

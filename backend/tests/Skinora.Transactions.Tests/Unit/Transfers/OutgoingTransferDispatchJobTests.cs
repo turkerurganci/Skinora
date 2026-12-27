@@ -75,6 +75,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         // which is what SeedRefundAsync's ActualTokenAddress fixture matches.
         _sut = new OutgoingTransferDispatchJob(
             _db,
+            _disputes,
             _registry,
             _health,
             _retryPolicy,
@@ -111,6 +112,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         other.SaveChanges();
     }
 
+    private readonly StubActiveDisputeReader _disputes = new();
     private readonly SeededNetworkSettings _settings = new();
     private readonly CapturingQueueObserver _observer = new();
     private readonly CapturingLimitObserver _limitObserver = new();
@@ -246,12 +248,12 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
     [Fact]
     public async Task T172c_A_Payout_Retried_After_A_Transient_Failure_Keeps_Its_Sender()
     {
-        // A transient answer may come after the service already broadcast; the
-        // retry reuses the row, so the sender must be on it from this attempt.
+        // The retry reuses the row, so the sender must be on it from this
+        // attempt. (T172t: on TRON only a "nothing was signed" answer is retried.)
         _walletAddresses.HotWalletAddress = TronHot;
         var fixture = await SeedPayoutAsync(amount: 100m);
         _client.NextResult = new TransferBroadcastResult(
-            TransferBroadcastStatus.TransientFailure, null, "SIDECAR_TIMEOUT", "timeout");
+            TransferBroadcastStatus.TransientFailure, null, "TRANSFER_BUILD_FAILED", "node unreachable");
         _retryPolicy.RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
 
         await _sut.ExecuteAsync();
@@ -571,7 +573,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         _client.NextResult = new TransferBroadcastResult(
             TransferBroadcastStatus.TransientFailure,
             null,
-            "TRANSFER_BROADCAST_REJECTED",
+            "TRANSFER_BUILD_FAILED",
             "Network timeout");
         _retryPolicy.RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
 
@@ -585,7 +587,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         Assert.Equal(
             _clock.GetUtcNow().UtcDateTime.AddMinutes(1),
             reloaded.NextAttemptAt!.Value);
-        Assert.Contains("TRANSFER_BROADCAST_REJECTED", reloaded.ErrorMessage);
+        Assert.Contains("TRANSFER_BUILD_FAILED", reloaded.ErrorMessage);
         Assert.Empty(_outbox.Events.OfType<TransferDispatchFailedEvent>());
     }
 
@@ -599,7 +601,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         _client.NextResult = new TransferBroadcastResult(
             TransferBroadcastStatus.TransientFailure,
             null,
-            "TRANSFER_BROADCAST_FAILED",
+            "TRANSFER_BUILD_FAILED",
             "Bandwidth exhausted");
         // Stub returns null delay when retryCount >= 3 — policy exhausted.
         _retryPolicy.RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
@@ -610,14 +612,16 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
             .FirstAsync(b => b.Id == fixture.RefundRow.Id);
         Assert.Equal(BlockchainTransactionStatus.FAILED, reloaded.Status);
         Assert.Null(reloaded.NextAttemptAt);
-        Assert.Contains("TRANSFER_BROADCAST_FAILED", reloaded.ErrorMessage);
+        Assert.Contains("TRANSFER_BUILD_FAILED", reloaded.ErrorMessage);
+        Assert.Null(reloaded.DispatchStartedAt);
 
         var failedEvent = Assert.Single(_outbox.Events.OfType<TransferDispatchFailedEvent>());
         Assert.Equal(reloaded.Id, failedEvent.BlockchainTransactionId);
         Assert.Equal(reloaded.TransactionId, failedEvent.TransactionId);
         Assert.Equal(BlockchainTransactionType.EXCESS_REFUND, failedEvent.Type);
-        Assert.Equal("TRANSFER_BROADCAST_FAILED", failedEvent.LastErrorCode);
+        Assert.Equal("TRANSFER_BUILD_FAILED", failedEvent.LastErrorCode);
         Assert.Equal(3, failedEvent.RetryCount);
+        Assert.False(failedEvent.OutcomeUnknown);
     }
 
     [Fact]
@@ -946,13 +950,205 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         fixture.PayoutRow.RetryCount = 3;
         await _db.SaveChangesAsync();
         _client.NextResult = new TransferBroadcastResult(
-            TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode, "timeout");
+            TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode,
+            "connection refused", ServiceNotReached: true);
 
         await _sut.ExecuteAsync();
 
         var reloaded = await _db.Set<BlockchainTransaction>().AsNoTracking()
             .FirstAsync(b => b.Id == fixture.PayoutRow.Id);
         Assert.Equal(BlockchainTransactionStatus.FAILED, reloaded.Status);
+        Assert.Null(reloaded.DispatchStartedAt);
+    }
+
+    // ---- T172t — TRON: an unknown outcome is never sent again (proje sahibi kararı 2026-12-27, ⚠ PARA) ----
+
+    private async Task<BlockchainTransaction> SeedOutboundAsync(BlockchainTransactionType type, decimal amount = 25m) =>
+        type == BlockchainTransactionType.SELLER_PAYOUT
+            ? (await SeedPayoutAsync(amount)).PayoutRow
+            : (await SeedRefundAsync(type, amount)).RefundRow;
+
+    private async Task AssertUnknownOutcomeAsync(Guid rowId, string? code)
+    {
+        var row = await ReloadAsync(rowId);
+        Assert.Equal((code, BlockchainTransactionStatus.FAILED), (code, row.Status));
+        Assert.Null(row.TxHash);
+        Assert.NotNull(row.DispatchStartedAt);
+        Assert.Null(row.NextAttemptAt);
+        Assert.Contains("Outcome unknown", row.ErrorMessage);
+        var alarm = Assert.Single(
+            _outbox.Events.OfType<TransferDispatchFailedEvent>(), e => e.BlockchainTransactionId == rowId);
+        Assert.Equal(code, alarm.LastErrorCode);
+        Assert.True(alarm.OutcomeUnknown);
+    }
+
+    public static TheoryData<BlockchainTransactionType> SingleAttemptTypes => new(OutboundApprovalGate.ApprovalTypes);
+
+    [Theory]
+    [MemberData(nameof(SingleAttemptTypes))]
+    public async Task T172t_Tron_An_Unknown_Outcome_Is_Never_Sent_Again(BlockchainTransactionType type)
+    {
+        TransferBroadcastResult[] unknown =
+        [
+            new(TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode, "timeout"),
+            new(TransferBroadcastStatus.TransientFailure, null, "TRANSFER_BROADCAST_REJECTED", "node said no"),
+            new(TransferBroadcastStatus.TransientFailure, null, "TRANSFER_BROADCAST_FAILED", "socket hang up"),
+            new(TransferBroadcastStatus.TransientFailure, null, "INTERNAL_ERROR", "500"),
+            new(TransferBroadcastStatus.TransientFailure, null, "EMPTY_BODY", null),
+            new(TransferBroadcastStatus.TransientFailure, null, "A_CODE_NOBODY_KNOWS", "new"),
+            new(TransferBroadcastStatus.TransientFailure, null, null, null),
+            new(TransferBroadcastStatus.InvalidRequest, null, "INVALID_REQUEST", "400 without a body"),
+        ];
+        for (var i = 0; i < unknown.Length; i++)
+        {
+            var row = await SeedOutboundAsync(type);
+            _client.NextResult = unknown[i];
+            await _sut.ExecuteAsync();
+
+            _client.NextResult = new(TransferBroadcastStatus.Success, "tx-stub", null, null);
+            _clock.Advance(TimeSpan.FromHours(1));
+            await _sut.ExecuteAsync();
+
+            Assert.Equal(i + 1, _client.Calls.Count);
+            await AssertUnknownOutcomeAsync(row.Id, unknown[i].ErrorCode);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(SingleAttemptTypes))]
+    public async Task T172t_Tron_A_Send_Cut_Off_By_A_Crash_Is_Settled_Without_Asking_The_Service(BlockchainTransactionType type)
+    {
+        var row = await SeedOutboundAsync(type);
+        _client.OnBroadcast = _ => throw new InvalidOperationException("process died");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.ExecuteAsync());
+        _client.OnBroadcast = null;
+        _db.ChangeTracker.Clear();
+        var cutOff = await ReloadAsync(row.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, cutOff.Status);
+        Assert.NotNull(cutOff.DispatchStartedAt);
+
+        // Neither the approval gate nor an outage keeps it from being reported.
+        SetAutoSend("false");
+        _health.Degraded.Add(BlockchainNetwork.TRON);
+        await _sut.ExecuteAsync();
+        await _sut.ExecuteAsync();
+
+        Assert.Single(_client.Calls);
+        await AssertUnknownOutcomeAsync(row.Id, SingleAttemptSends.InterruptedCode);
+    }
+
+    [Fact]
+    public async Task T172t_Tron_A_Paused_Queue_Settles_Nothing()
+    {
+        // After a restore the closure tool reads the chain first (DEPLOY_RUNBOOK §N.8).
+        var row = await SeedOutboundAsync(BlockchainTransactionType.SELLER_PAYOUT);
+        row.DispatchStartedAt = _clock.GetUtcNow().UtcDateTime;
+        await _db.SaveChangesAsync();
+        SetPaused("true");
+
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(BlockchainTransactionStatus.PENDING, (await ReloadAsync(row.Id)).Status);
+        Assert.Empty(_outbox.Events);
+    }
+
+    [Fact]
+    public async Task T172t_Tron_A_Send_That_Provably_Signed_Nothing_Is_Retried_And_The_Stamp_Cleared()
+    {
+        List<TransferBroadcastResult> definite =
+        [
+            new(TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode,
+                "connection refused", ServiceNotReached: true),
+            new(TransferBroadcastStatus.Deferred, null, "ANY_DEFERRAL", "nothing signed"),
+            .. SingleAttemptSends.NotSignedCodes.Select(code =>
+                new TransferBroadcastResult(TransferBroadcastStatus.TransientFailure, null, code, "nothing signed")),
+        ];
+        var types = OutboundApprovalGate.ApprovalTypes;
+        for (var i = 0; i < definite.Count; i++)
+        {
+            var row = await SeedOutboundAsync(types[i % types.Length], amount: 1m);
+            _client.NextResult = definite[i];
+            await _sut.ExecuteAsync();
+
+            var waiting = await ReloadAsync(row.Id);
+            Assert.Equal((definite[i].ErrorCode, BlockchainTransactionStatus.PENDING), (definite[i].ErrorCode, waiting.Status));
+            Assert.Null(waiting.DispatchStartedAt);
+
+            _client.NextResult = new(TransferBroadcastStatus.Success, "tx-stub", null, null);
+            _clock.Advance(TimeSpan.FromHours(1));
+            await _sut.ExecuteAsync();
+
+            Assert.Equal(2 * (i + 1), _client.Calls.Count);
+            Assert.Equal(BlockchainTransactionStatus.DETECTED, (await ReloadAsync(row.Id)).Status);
+        }
+        Assert.Empty(_outbox.Events);
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionType.SWEEP)]
+    [InlineData(BlockchainTransactionType.REFUND_FEE_SWEEP)]
+    public async Task T172t_Tron_A_Sweep_With_An_Unknown_Outcome_Is_Still_Retried(BlockchainTransactionType type)
+    {
+        var fixture = await SeedSweepAsync(100m, TronHot);
+        fixture.SweepRow.Type = type;
+        if (type == BlockchainTransactionType.REFUND_FEE_SWEEP) fixture.SweepRow.RefundFeeRecovered = 100m;
+        await _db.SaveChangesAsync();
+        _client.NextResult = new(
+            TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode, "timeout");
+        await _sut.ExecuteAsync();
+        var waiting = await ReloadAsync(fixture.SweepRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, waiting.Status);
+        Assert.Equal(1, waiting.RetryCount);
+        Assert.Null(waiting.DispatchStartedAt);
+
+        _client.NextResult = new(TransferBroadcastStatus.Success, "tx-stub", null, null);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(2, _client.Calls.Count);
+        Assert.Equal(BlockchainTransactionStatus.DETECTED, (await ReloadAsync(fixture.SweepRow.Id)).Status);
+    }
+
+    [Fact]
+    public async Task T172t_Ethereum_Refunds_With_An_Unknown_Outcome_Are_Retried_And_Not_Stamped()
+    {
+        var ethereum = new StubBlockchainTransferClient
+        {
+            NextResult = new(TransferBroadcastStatus.TransientFailure, null, "INTERNAL_ERROR", "500"),
+        };
+        _registry.With(BlockchainNetwork.ETHEREUM, transfers: ethereum);
+        var fixture = await SeedRefundAsync(BlockchainTransactionType.EXCESS_REFUND, 25m);
+        fixture.RefundRow.Network = BlockchainNetwork.ETHEREUM;
+        fixture.PaymentAddress.Network = BlockchainNetwork.ETHEREUM;
+        await _db.SaveChangesAsync();
+
+        await _sut.ExecuteAsync();
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        await _sut.ExecuteAsync();
+
+        Assert.Equal(2, ethereum.Calls.Count);
+        var row = await ReloadAsync(fixture.RefundRow.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, row.Status);
+        Assert.Null(row.DispatchStartedAt);
+        Assert.Empty(_outbox.Events);
+    }
+
+    [Fact]
+    public async Task T172t_A_Tron_Refund_With_An_Unknown_Outcome_Still_Counts_Toward_The_Daily_Limit()
+    {
+        _settings.DepositRefundDailyLimit = 50m;
+        await SeedLimitRefundAsync(40m);
+        _client.NextResult = new(
+            TransferBroadcastStatus.TransientFailure, null, HttpBlockchainTransferClient.TransportFailureCode, "timeout");
+        await _sut.ExecuteAsync();
+
+        _client.NextResult = new(TransferBroadcastStatus.Success, "tx-stub", null, null);
+        var next = await SeedLimitRefundAsync(45m);
+        await _sut.ExecuteAsync();
+
+        Assert.Single(_client.Calls);
+        Assert.NotNull((await ReloadAsync(next.RefundRow.Id)).DepositRefundLimitHeldAt);
+        Assert.Equal((1, 40m, 50m), _limitObserver.Last[BlockchainNetwork.TRON]);
     }
 
     [Fact]
@@ -1178,6 +1374,62 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
 
         Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.TRON]);
         Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.ETHEREUM]);
+    }
+
+    // T172t doğrulama Bulgu 3 — a refund held back because the seller's payout
+    // may have left moves only with a person. It alarms on both networks
+    // whatever the gate and the approval say; TRON has no queue-age alarm.
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, false, false)]
+    [InlineData(BlockchainNetwork.ETHEREUM, false, false)]
+    [InlineData(BlockchainNetwork.TRON, false, true)]
+    [InlineData(BlockchainNetwork.ETHEREUM, true, false)]
+    public async Task T172t_A_Refund_Blocked_By_A_Payout_That_May_Have_Left_Always_Alarms(
+        BlockchainNetwork network, bool gateOpen, bool approved)
+    {
+        SetAutoSend(gateOpen ? "true" : "false");
+        _registry.With(BlockchainNetwork.ETHEREUM, transfers: _client);
+        var payout = await SeedPayoutAsync(amount: 100m);
+        payout.PayoutRow.Network = network;
+        payout.PayoutRow.Status = BlockchainTransactionStatus.FAILED;
+        payout.PayoutRow.DispatchStartedAt = _clock.GetUtcNow().UtcDateTime;
+        _db.Set<BlockchainTransaction>().Add(new BlockchainTransaction
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = payout.Transaction.Id,
+            Network = network,
+            Type = BlockchainTransactionType.BUYER_REFUND,
+            FromAddress = string.Empty,
+            ToAddress = "TBuyerRefund",
+            Amount = 100m,
+            Token = StablecoinType.USDT,
+            Status = BlockchainTransactionStatus.PENDING,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime,
+            ApprovedAt = approved ? _clock.GetUtcNow().UtcDateTime : null,
+        });
+        await _db.SaveChangesAsync();
+        _clock.Advance(TimeSpan.FromMinutes(9));
+
+        await _sut.ExecuteAsync();
+
+        Assert.Empty(_client.Calls);
+        Assert.Equal((1, TimeSpan.FromMinutes(9).TotalSeconds), _observer.Awaiting[network]);
+        Assert.Equal(0, _observer.Last[network].Rows);      // one alarm, not two
+    }
+
+    // T172t — a payout held back by a dispute asks nothing of the approver, also
+    // when only the dispute row says so (the flag on the transaction is off).
+    [Fact]
+    public async Task T172t_A_Payout_With_An_Open_Dispute_Row_Is_Not_Sent_And_Does_Not_Alarm()
+    {
+        var disputed = await SeedPayoutAsync(amount: 100m);
+        _disputes.Disputed.Add(disputed.Transaction.Id);
+
+        await _sut.ExecuteAsync();
+
+        Assert.Empty(_client.Calls);
+        Assert.Equal((0, 0d), _observer.Awaiting[BlockchainNetwork.TRON]);
+        Assert.Equal(0, _observer.Last[BlockchainNetwork.TRON].Rows);
     }
 
     [Fact]
@@ -1464,7 +1716,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         _settings.DepositRefundDailyLimit = 50m;
         var refund = await SeedLimitRefundAsync(40m);
         _client.NextResult = new TransferBroadcastResult(
-            TransferBroadcastStatus.TransientFailure, null, "SIDECAR_TIMEOUT", "timeout");
+            TransferBroadcastStatus.TransientFailure, null, "TRANSFER_BUILD_FAILED", "node unreachable");
 
         await _sut.ExecuteAsync();
         var admitted = await ReloadAsync(refund.RefundRow.Id);
@@ -1486,7 +1738,7 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         _settings.DepositRefundDailyLimit = 50m;
         var failed = await SeedLimitRefundAsync(40m);
         _client.NextResult = new TransferBroadcastResult(
-            TransferBroadcastStatus.InvalidRequest, null, "TRANSFER_REJECTED", "rejected");
+            TransferBroadcastStatus.InvalidRequest, null, "INVALID_TRANSFER_REQUEST", "rejected");
         await _sut.ExecuteAsync();
         Assert.Equal(BlockchainTransactionStatus.FAILED, (await ReloadAsync(failed.RefundRow.Id)).Status);
 

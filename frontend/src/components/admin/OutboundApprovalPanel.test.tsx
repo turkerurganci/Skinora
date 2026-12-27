@@ -114,6 +114,44 @@ describe("OutboundApprovalPanel", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  // ---- T172t — a payout and a refund exclude each other (⚠ PARA) ----
+
+  it.each([
+    ["TRANSACTION_ON_HOLD", "the transaction is on hold"],
+    ["ACTIVE_DISPUTE", "the transaction has an open dispute"],
+    ["REFUND_STARTED", "the transaction is being refunded"],
+    ["PAYOUT_MAY_HAVE_LEFT", "the seller payout was sent or may have been sent"],
+  ] as const)("shows why a row is blocked (%s) and offers no approval", async (reason, text) => {
+    api.listOutboundApprovals.mockResolvedValue({
+      autoSendEnabled: false,
+      rows: [row({ blockReason: reason }), row({ blockchainTransactionId: "bt-2" })],
+    });
+    renderWithProviders(<OutboundApprovalPanel />);
+
+    expect(await screen.findByTestId("block-bt-1")).toHaveTextContent(
+      `Cannot be approved: ${text}`,
+    );
+    expect(screen.getByTestId("approve-bt-1")).toBeDisabled();
+    expect(screen.getByTestId("approve-bt-2")).toBeEnabled();
+    expect(screen.queryByTestId("block-bt-2")).not.toBeInTheDocument();
+  });
+
+  it("explains a dispute opened after the list was read", async () => {
+    api.listOutboundApprovals.mockResolvedValue({ autoSendEnabled: false, rows: [row()] });
+    api.approveOutboundTransfer.mockRejectedValue(
+      new ApiError({ code: "ACTIVE_DISPUTE", message: "raw", details: null }, "trace", 409),
+    );
+    renderWithProviders(<OutboundApprovalPanel />);
+
+    fireEvent.click(await screen.findByTestId("approve-bt-1"));
+    const dialog = await screen.findByRole("dialog", { name: "Approve payment" });
+    fireEvent.click(within(dialog).getByTestId("approval-confirm"));
+
+    expect(
+      await within(dialog).findByText(/cannot be approved until the dispute is resolved/),
+    ).toBeInTheDocument();
+  });
+
   // ---- T169a — deposit refund daily limit (⚠ PARA) ----
 
   function heldRow(overrides: Partial<DepositRefundHeldRow> = {}): DepositRefundHeldRow {

@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.19** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-27 — Pazar yeri §13: ağ yoğunluğu hâli, yönetici iptali, ödeme beklemesi, gönderim anı denetimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.21** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-28 — T172t: §12.3 sonucu belirsiz gönderimin ayrı yönetici bildirimi; §2.4 adım 5 son denetim. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -155,6 +155,8 @@ Bu adımın amacı, alıcı parasını göndermeden önce satışın hâlâ ger�
    - **Aşıyorsa →** Gas fee satıcının payından kesilir
    - **Ethereum'da** (F8 hedefi) gas fee'yi platform bir tavana kadar karşılar, satıcının payından kesilmez; tavanın üstünde payout bekler ve admin'e alarm gider (öneriyle kaydedildi — ⚠) (02 §4.7)
 5. Platform kalan tutarı, alıcının ödediği ağdan, satıcının **o ağdaki** cüzdan adresine gönderir (ağlar arası para taşıma yok — 02 §4.2)
+   - **Göndermeden hemen önce son denetim (T172t, ⚠ PARA):** işlem yeniden okunur. **Dondurulmuşsa ya da açık itirazı varsa** ödeme gitmez, sırada bekler (deneme hakkı harcanmaz, başarısız sayılmaz); engel kalkınca kendiliğinden gider. **İşlem iade yoluna girdiyse** (iptal, alıcı lehine karar, geri alınmış teslimat) gönderilmemiş ödeme kalıcı olarak kapatılır ve denetim kaydına yazılır. Yönetici onayı bu denetimi geçersiz kılmaz
+   - **Ters yön:** ödeme gönderildiyse ya da gönderilip gönderilmediği bilinmiyorsa alıcı lehine karar verilemez ve iade gönderilmez. Aynı işlem için hem ödeme hem iade gitmez; ikisi aynı anda denenirse yalnız önce davranan geçerli olur
    - **Ödeme gönderimi başarısız olursa →** Sistem otomatik yeniden dener. Tekrarlayan başarısızlıkta admin'e bildirim gider. İşlem COMPLETED'a geçmez, ödeme başarılı olana kadar bekler.
 6. Satıcıya "Ödemeniz gönderildi" bildirimi gider
 7. İşlem COMPLETED durumuna geçer
@@ -874,6 +876,7 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 | Çoklu hesap tespiti | "Flag: Çoklu hesap tespiti — aynı cüzdan adresi — Kullanıcı Y" |
 | Eskalasyon | "Yeni eskalasyon — İşlem #X" |
 | Satıcıya ödeme başarısız (tekrarlayan) | "Ödeme gönderim hatası — İşlem #X" |
+| Ödeme ya da iadenin sonucu belirsiz (T172t, ⚠ PARA) | "Sonuç belirsiz, para gitmiş olabilir. Elle göndermeden önce zincire bakın." — İşlem #X (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`) |
 | Platform kesintisi | "Platform kesintisi tespit edildi" (`ADMIN_PLATFORM_OUTAGE`) — ağ kesintisinde (TRON, Ethereum) yalnız panelde; Telegram/e-postaya aynı olayı Grafana para alarmı taşır. Steam kesintisi bütün kanallara gider (T172n) |
 
 ### 12.4 Pazar Yeri Bildirimleri (hedef — 02 §24.8)

@@ -100,6 +100,17 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
     /// <summary>The network whose service this client talks to.</summary>
     public BlockchainNetwork Network => _policy.Network;
 
+    /// <summary>
+    /// T172t (⚠ PARA) — the two errors .NET reports only while opening the
+    /// connection: the host name did not resolve, or no TCP connection was made.
+    /// The request was not written, so the service cannot have signed anything.
+    /// A timeout or a connection lost later proves nothing.
+    /// </summary>
+    private static bool ConnectionNeverOpened(Exception ex) => ex is HttpRequestException
+    {
+        HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError,
+    };
+
     public async Task<TransferBroadcastResult> BroadcastAsync(
         TransferBroadcastRequest request,
         CancellationToken cancellationToken)
@@ -122,7 +133,8 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                 "Blockchain sidecar broadcast transport failure for {BlockchainTransactionId} ({Type})",
                 request.BlockchainTransactionId, request.Type);
             return new TransferBroadcastResult(
-                TransferBroadcastStatus.TransientFailure, null, TransportFailureCode, ex.Message);
+                TransferBroadcastStatus.TransientFailure, null, TransportFailureCode, ex.Message,
+                ServiceNotReached: ConnectionNeverOpened(ex));
         }
 
         using (response)

@@ -192,4 +192,10 @@
   <data name="BUYER_TRADE_URL_INVALID_Body" xml:space="preserve">
     <value>Steam, {ItemName} işlemi için kayıtlı takas bağlantınızı reddetti; büyük olasılıkla bağlantınızı yenilediniz. Yeni takas bağlantınızı işlem sayfasına kaydedin; kaydedene dek teslim ve ödeme bekler.</value>
   </data>
+  <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Title" xml:space="preserve">
+    <value>Admin: ödeme sonucu belirsiz</value>
+  </data>
+  <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Body" xml:space="preserve">
+    <value>{TransactionId} numaralı işlem: Sonuç belirsiz, para gitmiş olabilir ({ErrorCode}). Elle göndermeden önce zincire bakın.</value>
+  </data>
 </root>

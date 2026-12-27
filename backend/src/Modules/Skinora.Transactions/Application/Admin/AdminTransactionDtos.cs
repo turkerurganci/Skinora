@@ -44,6 +44,7 @@ public enum ApplyEmergencyHoldStatus
     ValidationFailed,
     InvalidStateTransition,
     AlreadyOnHold,
+    ConcurrentModification,
 }
 
 public sealed record ApplyEmergencyHoldOutcome(
@@ -115,6 +116,7 @@ public enum HoldUserTransactionsStatus
 {
     Applied,
     ValidationFailed,
+    ConcurrentModification,
 }
 
 public sealed record HoldUserTransactionsOutcome(

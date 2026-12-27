@@ -321,7 +321,19 @@ public sealed class AdminTransactionService : IAdminTransactionService
             cancellationToken);
 
         // ---------- Stage 7: atomic commit ----------
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172t — another writer moved the row first (its payout being
+            // sent, a dispute). Nothing was written; 409 instead of a 500.
+            _db.ChangeTracker.Clear();
+            return HoldFailure(ApplyEmergencyHoldStatus.ConcurrentModification,
+                AdminTransactionErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while the hold was being applied; reload and try again.");
+        }
 
         // 07 §9.21 response surfaces the projected "EMERGENCY_HOLD" status
         // string (not a real TransactionStatus enum value — overlay only).
@@ -702,7 +714,20 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // ---------- Stage 4: atomic commit ----------
         // No active transactions → heldIds empty, SaveChanges flushes nothing:
         // a safe idempotent no-op (HeldCount = 0).
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T172t — one of the transactions moved first; none was held.
+            _db.ChangeTracker.Clear();
+            return new HoldUserTransactionsOutcome(
+                HoldUserTransactionsStatus.ConcurrentModification,
+                Body: null,
+                ErrorCode: AdminTransactionErrorCodes.TransactionChangedConcurrently,
+                ErrorMessage: "A transaction changed while the holds were being applied; none was held, try again.");
+        }
 
         return new HoldUserTransactionsOutcome(
             Status: HoldUserTransactionsStatus.Applied,

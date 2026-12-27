@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Domain.Entities;
@@ -27,7 +28,8 @@ namespace Skinora.Transactions.Application.Transfers;
 /// <c>DepositRefundCountedAt</c> just before the broadcast; the window's total is
 /// the <c>Amount</c> (what the buyer receives) of every non-FAILED row stamped in
 /// the last 24 hours, the row being decided excluded (a retry does not count
-/// itself twice). USDC (a wrong-token refund) counts 1:1.
+/// itself twice). A FAILED row whose outcome is unknown counts too (T172t —
+/// <see cref="SingleAttemptSends"/>): its money may have left. USDC (a wrong-token refund) counts 1:1.
 /// </para>
 /// <para>
 /// <b>Rolling 24 hours</b> (öneriyle kaydedildi — ⚠ PARA), as the services'
@@ -94,7 +96,7 @@ public static class DepositRefundDailyLimit
     /// <summary>
     /// What the deposit refunds of <paramref name="network"/> counted in the 24
     /// hours before <paramref name="now"/> sent (FAILED rows excluded — nothing
-    /// left), without <paramref name="excludingId"/>. Summed in memory: a day
+    /// left — unless the outcome is unknown), without <paramref name="excludingId"/>. Summed in memory: a day
     /// holds a handful of rows, and SQLite cannot sum decimals in SQL.
     /// </summary>
     public static async Task<decimal> UsedAsync(
@@ -105,6 +107,7 @@ public static class DepositRefundDailyLimit
         CancellationToken cancellationToken)
     {
         var since = now - Window;
+        var failedMayHaveLeft = !BlockchainNetworkPolicy.For(network).OutboundSendsAreIdempotent;
         var amounts = await db.Set<BlockchainTransaction>()
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -112,7 +115,8 @@ public static class DepositRefundDailyLimit
                 && RefundTypes.Contains(b.Type)
                 && b.DepositRefundCountedAt != null
                 && b.DepositRefundCountedAt > since
-                && b.Status != BlockchainTransactionStatus.FAILED
+                && (b.Status != BlockchainTransactionStatus.FAILED
+                    || (failedMayHaveLeft && b.TxHash == null && b.DispatchStartedAt != null))
                 && (excludingId == null || b.Id != excludingId))
             .Select(b => b.Amount)
             .ToListAsync(cancellationToken);

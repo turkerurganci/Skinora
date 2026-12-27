@@ -25,7 +25,8 @@ public interface IOutboundQueueObserver
     /// <summary>
     /// T165 — the T169 approval gate's queue, every run for every network: how
     /// many payout/refund rows wait for an admin approval and how long the oldest
-    /// has waited (0 / 0 when the gate is open or nothing waits). Published as
+    /// has waited (0 / 0 when nothing waits). T172t — a refund held back because
+    /// the payout may have left is counted here whatever the gate says. Published as
     /// <c>skinora_backend_outbound_awaiting_approval_*</c>; the
     /// <c>outbound-awaiting-approval</c> money alarm tells the operator outside
     /// the panel (one notification per episode, reminder every 4 h).

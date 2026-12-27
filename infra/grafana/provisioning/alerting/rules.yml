@@ -86,7 +86,9 @@ groups:
             her satıcı ödemesi ve alıcı iadesi, bir admin admin cüzdanları ekranında
             ("Onay bekleyen ödemeler", AD40/AD41) onaylayana kadar PENDING bekler.
             Hiçbir şey gönderilmez, satıcı ya da alıcı bekler. Paneli açın, satırı
-            (tutar, alıcı) kontrol edin ve onaylayın. En eski satırın ne kadar
+            (tutar, alıcı) kontrol edin ve onaylayın. Satırda "Onaylanamaz" ve satıcı
+            ödemesi gönderilmiş olabilir yazıyorsa iade onaylanamaz: önce ödemeyi
+            zincirde arayın (DEPLOY_RUNBOOK §M.5). En eski satırın ne kadar
             beklediği: skinora_backend_outbound_awaiting_approval_oldest_seconds
             (DEPLOY_RUNBOOK §M).
 
@@ -238,9 +240,11 @@ groups:
           summary: 'Backend para alarmı: {{ .Labels.kind }}'
           description: >-
             Backend son bir saatte bir para alarmı verdi; aynı olay işlem kimliğiyle her
-            admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE / ADMIN_ESCALATION).
+            admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE /
+            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION).
             kind = notifications.transfer-dispatch-failed-admin (bir ödeme / iade /
-            sweep denemelerini tüketti ve FAILED — admin panelinden yeniden deneyin),
+            sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
+            gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
             notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
             altında ya da ücretlerden sonra eksi — para depozitte kalır),
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç

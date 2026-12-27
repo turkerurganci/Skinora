@@ -294,6 +294,49 @@ public class AdminAlertNotificationConsumerTests
         });
     }
 
+    /// <summary>
+    /// T172t (⚠ PARA) — the event's own field decides, not the error code: the
+    /// same code reads "failed" when it is false and "look at the chain" when true.
+    /// </summary>
+    [Theory]
+    [InlineData(true, NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN)]
+    [InlineData(false, NotificationType.ADMIN_PAYMENT_FAILURE)]
+    [Trait("Category", "Unit")]
+    public async Task TransferDispatchFailed_OutcomeUnknown_HasItsOwnNotification(
+        bool outcomeUnknown, NotificationType expected)
+    {
+        var dispatcher = new RecordingDispatcher();
+        var alarms = new RecordingMoneyAlarms();
+        var sut = new TransferDispatchFailedAdminNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), TwoAdmins(), alarms,
+            NullLogger<TransferDispatchFailedAdminNotificationConsumer>.Instance);
+
+        var transactionId = Guid.NewGuid();
+        await sut.Handle(new TransferDispatchFailedEvent(
+            EventId: Guid.NewGuid(),
+            BlockchainTransactionId: Guid.NewGuid(),
+            TransactionId: transactionId,
+            Type: BlockchainTransactionType.SELLER_PAYOUT,
+            Token: StablecoinType.USDT,
+            Amount: 97.0m,
+            ToAddress: "TKnEzG4qX5n6ZRSeller7B9C2D3E4F5G6H7",
+            LastErrorCode: "TRANSPORT_FAILURE",
+            LastErrorMessage: "timeout",
+            RetryCount: 0,
+            OccurredAt: DateTime.UtcNow,
+            OutcomeUnknown: outcomeUnknown), CancellationToken.None);
+
+        Assert.Equal(2, dispatcher.Requests.Count);
+        Assert.All(dispatcher.Requests, r =>
+        {
+            Assert.Equal(expected, r.Type);
+            Assert.Equal(transactionId, r.TransactionId);
+            Assert.Equal(transactionId.ToString("D"), r.Parameters["TransactionId"]);
+            Assert.Equal("SELLER_PAYOUT:TRANSPORT_FAILURE", r.Parameters["ErrorCode"]);
+        });
+        Assert.Equal(["notifications.transfer-dispatch-failed-admin"], alarms.Kinds);
+    }
+
     // v3.0 — BotSessionFailed_FansOutSteamBotIssue_WithBotAndIssue removed with
     // the bot custody layer: the platform runs no Steam bots, so there is no
     // BotSessionFailedEvent and no ADMIN_STEAM_BOT_ISSUE notification (02 §15).

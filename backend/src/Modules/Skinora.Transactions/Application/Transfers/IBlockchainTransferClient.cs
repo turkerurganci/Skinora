@@ -145,12 +145,18 @@ public sealed record TransferBroadcastRequest(
 /// those sends burned (the service's <c>platformSpendSun</c>). Null for every
 /// other send and when the service did not report it.
 /// </param>
+/// <param name="ServiceNotReached">
+/// T172t (⚠ PARA) — the request provably never reached the service (no
+/// connection was opened), so nothing can have been signed. A timeout or a
+/// connection lost on the way is <b>not</b> this.
+/// </param>
 public sealed record TransferBroadcastResult(
     TransferBroadcastStatus Status,
     string? TxHash,
     string? ErrorCode,
     string? ErrorMessage,
-    long? PlatformSpendSun = null);
+    long? PlatformSpendSun = null,
+    bool ServiceNotReached = false);
 
 public enum TransferBroadcastStatus
 {
