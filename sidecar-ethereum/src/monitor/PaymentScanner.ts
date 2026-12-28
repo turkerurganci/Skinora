@@ -131,7 +131,7 @@ export const LIVE_TICK_SHARE = 0.9;
 /**
  * Share of the tick interval after which the history lane stops: whatever
  * the live lane leaves of the first half. The other half of the rate budget
- * stays free for the hourly reconciliation and the backend's balance requests.
+ * stays free for the balance reconciliation and the backend's balance requests.
  */
 export const HISTORY_TICK_SHARE = 0.5;
 
@@ -438,7 +438,7 @@ export class PaymentScanner {
    * The history lane: what lies between a deposit's start block and its live
    * lane, oldest first, with what is left of the tick's block budget and only
    * until <c>deadline</c> ({@link HISTORY_TICK_SHARE} of the tick) — the rest
-   * of the tick's rate budget stays free for the next head read, the hourly
+   * of the tick's rate budget stays free for the next head read, the balance
    * reconciliation and the backend's balance requests. When the live lane
    * has nothing to catch up one chunk always runs, so slow head reads cannot
    * stall the history for good.

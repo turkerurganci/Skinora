@@ -153,6 +153,8 @@ export interface EthereumServiceConfig {
   };
   /** T151 — how often USDT's fee / pause / deprecation switches are re-read (08 §3.7.1). */
   readonly usdtStatusIntervalMs: number;
+  /** T180 (08 §11.7) — the primary provider's monthly plan in compute units; the quota alarms compare with it. */
+  readonly rpcMonthlyCuBudget: number;
   readonly shutdownTimeoutMs: number;
 }
 
@@ -464,7 +466,9 @@ export function loadConfig(
       catchUpBlocksPerTick: positiveInt(env, 'ETHEREUM_MONITOR_CATCH_UP_BLOCKS_PER_TICK', 500),
     },
     reconciliation: {
-      intervalMs: positiveInt(env, 'ETHEREUM_RECONCILIATION_INTERVAL_MS', 3_600_000),
+      // T180 — every 6 h (proje sahibi kararı, 2026-12-27): the free plan's
+      // 30 M CU a month does not carry an hourly round (08 §11.6).
+      intervalMs: positiveInt(env, 'ETHEREUM_RECONCILIATION_INTERVAL_MS', 21_600_000),
       cuPerSecond: positiveInt(env, 'ETHEREUM_RECONCILIATION_CU_PER_SECOND', 200),
       maxFinalizedAgeSeconds: positiveInt(
         env,
@@ -473,6 +477,7 @@ export function loadConfig(
       ),
     },
     usdtStatusIntervalMs: positiveInt(env, 'ETHEREUM_USDT_STATUS_INTERVAL_MS', 600_000),
+    rpcMonthlyCuBudget: positiveInt(env, 'ETHEREUM_RPC_MONTHLY_CU_BUDGET', 30_000_000),
     shutdownTimeoutMs: 10_000,
   };
 }

@@ -1701,7 +1701,7 @@
     {
       "type": "timeseries",
       "title": "Mutabakat — son başarılı turdan beri (aralık oranı)",
-      "description": "ethereum-reconciliation-stale: oran 1'i (saatlik aralık) aşınca.",
+      "description": "ethereum-reconciliation-stale: son başarılı turun yaşı ÷ aralık 2,5'i aşınca (6 saatlik aralıkta 15 saat). Atlanan tur 1 saat sonra yeniden denenir (skinora_ethereum_reconciliation_skipped_total).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2032,6 +2032,134 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Ethereum RPC aylık kota projeksiyonu ve bütçe (CU)",
+      "description": "ethereum-quota-projection: son 24 saatin compute unit toplamı × 30, aylık bütçenin (ETHEREUM_RPC_MONTHLY_CU_BUDGET) %80'ini 1 saat aşınca. Servisin kendi sayımıdır, sağlayıcının faturasını okumaz (08 §11.7).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(sum by (provider) (increase(skinora_ethereum_rpc_compute_units_total[24h])) * 30 and on (provider) skinora_ethereum_rpc_monthly_compute_unit_budget)",
+          "refId": "A",
+          "legendFormat": "projeksiyon / ay"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(skinora_ethereum_rpc_monthly_compute_unit_budget)",
+          "refId": "B",
+          "legendFormat": "bütçe"
+        }
+      ],
+      "id": 38,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 107
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Ethereum RPC compute unit — yöntem başına (24 sa)",
+      "description": "Kotayı hangi çağrının harcadığı; ethereum-quota-projection gelince ilk bakılacak yer. Sağlayıcının kota reddi (429) de çizilir: birincilin ilk reddinde ethereum-quota-rejections çalar.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (provider, method) (increase(skinora_ethereum_rpc_compute_units_total[24h]))",
+          "refId": "A",
+          "legendFormat": "{{provider}} {{method}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (provider) (increase(skinora_ethereum_rpc_quota_rejections_total[24h]))",
+          "refId": "B",
+          "legendFormat": "{{provider}} kota reddi (429)"
+        }
+      ],
+      "id": 39,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 107
+      }
+    },
+    {
       "type": "row",
       "title": "Erişilebilirlik (ölçülen uptime)",
       "collapsed": false,
@@ -2040,7 +2168,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 107
+        "y": 115
       },
       "panels": []
     },
@@ -2110,7 +2238,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 108
+        "y": 116
       }
     },
     {
@@ -2179,7 +2307,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 108
+        "y": 116
       }
     }
   ],

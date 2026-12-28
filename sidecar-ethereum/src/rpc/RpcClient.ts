@@ -1,7 +1,13 @@
 import { SidecarError } from '../errors/SidecarError.js';
 import type { RpcProviderSettings } from '../config/index.js';
 import { logger } from '../logger.js';
-import { rpcFailoverTotal, rpcRequestDuration } from '../metrics.js';
+import {
+  rpcComputeUnitsTotal,
+  rpcFailoverTotal,
+  rpcQuotaRejectionsTotal,
+  rpcRequestDuration,
+} from '../metrics.js';
+import { CU_COST, RPC_METHODS, type RpcMethod } from './computeUnits.js';
 
 /**
  * Ethereum JSON-RPC client with a primary and a backup provider (T150 —
@@ -154,6 +160,23 @@ const LIMIT_PATTERNS = [
 ];
 const RATE_OR_ARCHIVE_PATTERNS = [/rate limit/i, /too many requests/i, /archive/i, /timeout/i];
 
+/**
+ * A provider's refusal because a quota or throughput limit is used up (T180 —
+ * 08 §11.7). It comes as HTTP 429, or as a JSON-RPC error inside a 200: code
+ * 429, `-32005`, or the wording. A query that is too large also uses `-32005`
+ * on some providers; it matches LIMIT_PATTERNS first and is not a quota refusal.
+ */
+const QUOTA_PATTERNS = [
+  /rate limit/i,
+  /too many requests/i,
+  /compute units/i,
+  /(monthly|daily) (capacity|request) limit/i,
+];
+
+function isQuotaRejection(code: number | undefined, message: string): boolean {
+  return code === 429 || code === -32005 || QUOTA_PATTERNS.some((p) => p.test(message));
+}
+
 function hexBlock(block: bigint): string {
   return '0x' + block.toString(16);
 }
@@ -181,7 +204,10 @@ class ProviderEndpoint {
     return this.settings.name;
   }
 
-  async request<T>(method: string, params: unknown[]): Promise<T> {
+  async request<T>(method: RpcMethod, params: unknown[]): Promise<T> {
+    // T180 (08 §11.7) — counted when the request leaves, not when it succeeds:
+    // a failed call and every retry of it use the quota too.
+    rpcComputeUnitsTotal.inc({ provider: this.name, method }, CU_COST[method]);
     const stop = rpcRequestDuration.startTimer({ provider: this.name, method });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -206,6 +232,7 @@ class ProviderEndpoint {
 
       const text = await response.text();
       if (!response.ok) {
+        if (response.status === 429) rpcQuotaRejectionsTotal.inc({ provider: this.name });
         throw new RpcError(
           `${method} HTTP ${response.status}: ${text.slice(0, 200)}`,
           'transport',
@@ -226,6 +253,9 @@ class ProviderEndpoint {
             ? 'transport'
             : 'rpc';
         outcome = kind;
+        if (kind !== 'limit' && isQuotaRejection(body.error.code, message)) {
+          rpcQuotaRejectionsTotal.inc({ provider: this.name });
+        }
         throw new RpcError(
           `${method}: ${message}`,
           kind,
@@ -264,6 +294,13 @@ export class EthereumRpcClient {
     }
     const fetchFn = deps.fetchFn ?? fetch;
     this.endpoints = deps.providers.map((p) => new ProviderEndpoint(p, fetchFn, deps.timeoutMs));
+    // The series exist at 0 before the first call: Prometheus' increase() does
+    // not see the step from "no series" to 1, so without this the very first
+    // quota refusal of a process would never reach its alarm (T180).
+    for (const { name } of deps.providers) {
+      rpcQuotaRejectionsTotal.inc({ provider: name }, 0);
+      for (const method of RPC_METHODS) rpcComputeUnitsTotal.inc({ provider: name, method }, 0);
+    }
     this.chainId = deps.chainId;
     this.failoverCooldownMs = deps.failoverCooldownMs;
     this.now = deps.now ?? (() => Date.now());
