@@ -89,7 +89,7 @@ Bakılan commit `d73894c9`. Düzeltme `18627ced`.
 | S4-2 Üç koruma testsiz | Üçüne de test (`marketReads.test.ts`): eksik liste, ilk çağıranın ayrılması, anahtarsız ayırma |
 | S4-3 Katılan okuma ilk ayırmanın süresine bağlı | 08 §11.2'ye yazıldı |
 | S4-4 Platform okuma sayacı sınıfsız | `skinora_steam_partner_inventory_reads_total{class,result}`; sınıf yalnız `P2P` ya da `MARKET_VERIFY` |
-| S4-5 Gerçek uç kanıtı dar | Açık, yöneticide ("Gerçek uç") |
+| S4-5 Gerçek uç kanıtı dar | Kapandı (yönetici denemesi 2, "Gerçek uç"); dolu envanterle deneme yapılmadı |
 | S4-6 "Birebir aynı" genel olarak doğru değil | Kriter 2'nin kanıtı ölçülen farkla yazıldı |
 
 **Sınıfsız (P2P) cevap değişmedi:** `joined` yalnız `reservationId`'li takas denetiminde ve yalnız katılan çağrıda bulunur.
@@ -186,9 +186,9 @@ Yeni uç `X-Internal-Key` arkasında. Girdi doğrulanıyor (SteamID, sınıf, sa
 
 **Yöneticide.** Dış isteği atan kod değişti; talimat gereği Steam'e istek atılmadı. P2P isteğinin adresi ve başlıkları aynı; pazar yeri isteği aynı adres ve başlıkları kullanır, ek olarak yalnız istek iptal sinyali taşır. Doğrulamadan önce bir P2P okuması ve bir ayırmalı okuma gerçek uca gitmeli. Ö1 ölçümü T217'dedir.
 
-Tur 1 bu kanıtı dar buldu (S4-5): denemenin çıktı dosyası yok, kuyruk ve ayırma yolundan geçmiyor, takas kısıtı okuması denenmemiş. Bu turda da Steam'e istek atılmadı; madde **açık**, yöneticidedir.
+Tur 1 bu kanıtı dar buldu (S4-5): denemenin çıktı dosyası yok, kuyruk ve ayırma yolundan geçmiyor, takas kısıtı okuması denenmemiş. Bu turda da Steam'e istek atılmadı; madde yönetici denemesi 2 ile kapandı (aşağıda).
 
-**Tur 2 not 8 (gerçek uç):** kanıtı yönetici merge öncesi yeniler.
+**Yönetici denemesi 2 (2026-12-28 12:56, `5fdcbb5c`; tur 2 not 8):** dalın kuyruğu, yer ayırması ve takas denetimi gerçek Steam'e karşı iki hesapla, hesap başına 3 salt okur istekle çalıştırıldı. Altı profil isteğinin altısı HTTP 200; istekler 3 saniye arayla gitti. İki hesapta da denetimi başlatan çağrı `limited: false, samples: 3`, ona katılan çağrı `samples: 0, joined: true` aldı. Ayırma üç örneği verdi, envanter yerini vermedi (`MARKET_BUY` onaya ayrılan yeri kullanamaz: beklenen kısmi ayırma). Çıktı yöneticinin devir klasöründe (`T185-live-read-2.out.txt`). Kapanış commit'i bu yolu değiştirmez. **Bakılmadı:** dolu envanter, Steam'in gerçek 429 cevabı.
 
 ## Notlar
 
