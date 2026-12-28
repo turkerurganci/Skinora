@@ -676,9 +676,12 @@ public sealed class AdminTransactionService : IAdminTransactionService
     }
 
     /// <summary>
-    /// T176 — whether the refund this cancel requests for the accepted payment
-    /// will be opened: it has a target, and no older refund of unknown source
-    /// stops <see cref="PaymentRefundToBuyerConsumer"/>.
+    /// T176 — whether this cancel requests the refund of the accepted payment:
+    /// it has a target, and no older refund of unknown source stops
+    /// <see cref="PaymentRefundToBuyerConsumer"/>. Requested, not opened: the
+    /// consumer weighs the amount later, and if what is left after the network
+    /// fee is below the refund minimum it opens none and alarms the admins
+    /// (05 §12.7 "İptal cevabı").
     /// </summary>
     private async Task<bool> CanRefundAcceptedPaymentAsync(
         Transaction transaction, CancellationToken cancellationToken) =>

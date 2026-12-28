@@ -177,6 +177,59 @@ public class PaymentOutcomeFinishedAndFailedTests : PaymentOutcomeScenario
     }
 
     [Fact]
+    public async Task A_Fee_Estimate_That_Times_Out_Counts_As_A_Failed_Run()
+    {
+        // HttpClient zaman aşımını TaskCanceledException olarak verir; çağıran iptal etmemiştir.
+        var deposit = await SeedAwaitingPaymentAsync();
+        var payment = await SeedUndecidedAsync(deposit, 20m);
+        Fees.OnEstimate = () => throw new TaskCanceledException("Zaman aşımı.", new TimeoutException());
+
+        for (var i = 1; i < RunsBeforeAlarm; i++) await ScanAsync();
+        Assert.Equal(0, await CountAuditAsync(AuditAction.REFUND_BLOCKED));
+        for (var i = 0; i < 3; i++) await ScanAsync();
+
+        await AssertOneAlarmAsync(deposit);
+        Assert.Equal(RunsBeforeAlarm, (await ReloadRowAsync(payment)).RetryCount);
+    }
+
+    [Fact]
+    public async Task A_Run_Cancelled_By_Its_Caller_Is_Not_Counted_As_Failed()
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var payment = await SeedUndecidedAsync(deposit, 20m);
+        using var caller = new CancellationTokenSource();
+        Fees.OnEstimate = () =>
+        {
+            caller.Cancel();
+            throw new OperationCanceledException(caller.Token);
+        };
+
+        await using var ctx = CreateContext();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Step(ctx).ProcessTransactionAsync(deposit.TransactionId, "t176", caller.Token));
+
+        Assert.Equal(0, (await ReloadRowAsync(payment)).RetryCount);
+        Assert.Null(await OutcomeAsync(payment));
+    }
+
+    [Fact]
+    public async Task An_Alarm_That_Cannot_Be_Written_Takes_Its_Count_Back()
+    {
+        var (deposit, payment) = await SeedUndecidableAsync(feeFails: false);
+        for (var i = 1; i < RunsBeforeAlarm; i++) await ScanAsync();
+
+        // Sayaç ile alarm tek veritabanı işlemidir: alarm yazılamazsa sayaç da ilerlemez, alarm kaybolmaz.
+        OnBlockedAlert = () => throw new InvalidOperationException("Alarm yazılamadı.");
+        await ScanAsync();
+        Assert.Equal(RunsBeforeAlarm - 1, (await ReloadRowAsync(payment)).RetryCount);
+        Assert.Equal(0, await CountAuditAsync(AuditAction.REFUND_BLOCKED));
+
+        OnBlockedAlert = null;
+        await ScanAsync();
+        await AssertOneAlarmAsync(deposit);
+    }
+
+    [Fact]
     public async Task A_Payment_Waiting_In_A_Hold_Is_Not_Counted_As_Failed()
     {
         var deposit = await SeedAwaitingPaymentAsync();
@@ -260,6 +313,32 @@ public class PaymentOutcomeFinishedAndFailedTests : PaymentOutcomeScenario
 
         await DeliverRefundRequestsAsync(deposit.TransactionId);
         Assert.Single(await RefundsAsync(deposit.TransactionId));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_Cancel_Does_Not_Report_A_Refund_Of_An_Accepted_Payment_Without_A_Target(
+        bool buyerMissing, bool fromHold)
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var payment = await PayAsync(deposit, Expected);
+        await using (var ctx = CreateContext())
+        {
+            var row = ctx.Set<Transaction>().Where(t => t.Id == deposit.TransactionId);
+            Assert.Equal(1, buyerMissing
+                ? await row.ExecuteUpdateAsync(u => u.SetProperty(t => t.BuyerId, (Guid?)null))
+                : await row.ExecuteUpdateAsync(u => u.SetProperty(t => t.BuyerRefundAddress, (string?)null)));
+        }
+
+        Assert.False(await CancelAndReadAnswerAsync(deposit, fromHold));
+
+        Assert.Equal(PaymentOutcome.ACCEPTED, await OutcomeAsync(payment));
+        Assert.Contains("\"PaymentRefunded\":false", await CancelAuditAsync(deposit));
+        Assert.Empty(await EventsAsync<PaymentRefundToBuyerRequestedEvent>(deposit.TransactionId));
+        Assert.Empty(await RefundsAsync(deposit.TransactionId));
     }
 
     // ---------------- yinelenen webhook ----------------

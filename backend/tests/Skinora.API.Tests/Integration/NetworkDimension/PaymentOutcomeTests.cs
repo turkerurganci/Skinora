@@ -491,6 +491,8 @@ public class PaymentOutcomeTests : PaymentOutcomeScenario
         Assert.Equal(new PaymentOutcomeRun(1, 0), run);
         Assert.Equal([AmountValidationOutcome.RefundFeeRequired, AmountValidationOutcome.LatePaymentRefundQueued],
             validation.Outcomes);
+        // İkinci tur ücreti koşulsuz sorar: iade gerektiği kilit altında görüldü.
+        Assert.Equal([true, false], validation.OnlyIfRefundExpected);
         Assert.Equal(1, Fees.Calls);
         Assert.Equal(PaymentOutcome.REFUND_QUEUED, await OutcomeAsync(payment));
         Assert.Equal(TransactionStatus.CANCELLED_ADMIN, (await TransactionAsync(deposit.TransactionId)).Status);
@@ -589,9 +591,12 @@ public class PaymentOutcomeTests : PaymentOutcomeScenario
 
         public List<AmountValidationOutcome> Outcomes { get; } = [];
 
+        public List<bool> OnlyIfRefundExpected { get; } = [];
+
         public async Task<decimal?> QuoteRefundFeeAsync(
             BlockchainTransaction payment, bool onlyIfRefundExpected, CancellationToken cancellationToken)
         {
+            OnlyIfRefundExpected.Add(onlyIfRefundExpected);
             var quote = await inner.QuoteRefundFeeAsync(payment, onlyIfRefundExpected, cancellationToken);
             if (Interlocked.Exchange(ref _afterFirstQuote, null) is { } interpose) await interpose();
             return quote;

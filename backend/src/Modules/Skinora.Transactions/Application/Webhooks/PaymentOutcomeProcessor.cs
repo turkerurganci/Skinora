@@ -161,8 +161,10 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
                     transactionId, correlationId);
                 continue;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
+                // Only the caller's own cancellation is left out: a timeout also
+                // arrives as an OperationCanceledException and is a failed run.
                 await CountFailedRunAsync(next, correlationId);
                 throw;
             }
