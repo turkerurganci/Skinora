@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T187 ✓ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
+**Son güncelleme:** 2026-12-29 — T176 ✓ (PR #433, doğrulama tur 1 ve dar tur 2 PASS; ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -410,7 +410,7 @@
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ Tamamlandı — PR #433, doğrulama tur 1 ve dar tur 2 PASS (2026-12-29) |
 | T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |

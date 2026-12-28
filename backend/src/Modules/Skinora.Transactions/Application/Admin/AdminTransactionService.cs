@@ -10,6 +10,8 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Application.Transfers;
+using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 
@@ -59,6 +61,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
     private readonly ITimeoutFreezeService _freeze;
     private readonly IPostCancelMonitorStarter _postCancelMonitor;
     private readonly TimeProvider _clock;
+    private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
 
     public AdminTransactionService(
         AppDbContext db,
@@ -67,8 +70,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         ITimeoutSchedulingService scheduling,
         ITimeoutFreezeService freeze,
         IPostCancelMonitorStarter postCancelMonitor,
-        TimeProvider clock)
+        TimeProvider clock,
+        IPaymentOutcomeProcessor? paymentOutcomes = null)
     {
+        _paymentOutcomes = paymentOutcomes;
         _db = db;
         _outbox = outbox;
         _audit = audit;
@@ -123,6 +128,12 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // ---------- Stage 4: state transition ----------
         var previousStatus = transaction.Status;
         var paymentWasReceived = PaymentWasReceived(previousStatus);
+        // T176 — confirmed payments without a result are refunded one by one
+        // after the cancel is committed.
+        var hasUndecidedPayment = await UndecidedPayments.AnyAsync(_db, transaction.Id, cancellationToken);
+        var refundsAcceptedPayment = paymentWasReceived
+            && await CanRefundAcceptedPaymentAsync(transaction, cancellationToken);
+        var refundedBefore = await RefundedPaymentIdsAsync(transaction.Id, cancellationToken);
 
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
         try
@@ -196,20 +207,37 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 {
                     Status = transaction.Status.ToString(),
                     Reason = trimmedReason,
-                    PaymentRefunded = paymentWasReceived,
+                    PaymentRefunded = refundsAcceptedPayment,
+                    // Decided after this commit; each refund is a row of its own.
+                    HadUndecidedPayment = hasUndecidedPayment,
                 }, JsonOptions),
                 IpAddress: ipAddress),
             cancellationToken);
 
         // ---------- Stage 6: atomic commit ----------
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T176 — a payment was decided meanwhile; nothing was written.
+            _db.ChangeTracker.Clear();
+            return CancelFailure(AdminCancelTransactionStatus.InvalidStateTransition,
+                AdminTransactionErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while it was being cancelled; reload and try again.");
+        }
+
+        await DecidePaymentsAsync(transaction.Id, "admin-cancel");
+        var paymentRefunded = refundsAcceptedPayment
+            || (await RefundedPaymentIdsAsync(transaction.Id, cancellationToken)).Except(refundedBefore).Any();
 
         return new AdminCancelTransactionOutcome(
             Status: AdminCancelTransactionStatus.Cancelled,
             Body: new AdminCancelTransactionResponse(
                 Status: transaction.Status,
                 CancelledAt: transaction.CancelledAt!.Value,
-                PaymentRefunded: paymentWasReceived),
+                PaymentRefunded: paymentRefunded),
             ErrorCode: null,
             ErrorMessage: null);
     }
@@ -473,12 +501,22 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 IpAddress: ipAddress),
             cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveReleaseAsync(cancellationToken)) return ReleaseConflict();
+
+        // T176 (⚠ PARA) — payments that became final during the hold are decided
+        // now, so the answer carries the status they lead to.
+        var run = await DecidePaymentsAsync(transaction.Id, "hold-release");
+        var currentStatus = run is { Decided: > 0 }
+            ? await _db.Set<Transaction>().AsNoTracking()
+                .Where(t => t.Id == transaction.Id)
+                .Select(t => t.Status)
+                .SingleAsync(cancellationToken)
+            : previousStatus;
 
         return new ReleaseEmergencyHoldOutcome(
             Status: ReleaseEmergencyHoldStatus.Released,
             Body: new ReleaseEmergencyHoldResponse(
-                Status: previousStatus,
+                Status: currentStatus,
                 ReleasedAt: occurredAt,
                 Action: EmergencyHoldReleaseAction.RESUME,
                 PaymentRefunded: null),
@@ -497,6 +535,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         CancellationToken cancellationToken)
     {
         var paymentWasReceived = PaymentWasReceived(previousStatus);
+        var hasUndecidedPayment = await UndecidedPayments.AnyAsync(_db, transaction.Id, cancellationToken);
+        var refundsAcceptedPayment = paymentWasReceived
+            && await CanRefundAcceptedPaymentAsync(transaction, cancellationToken);
+        var refundedBefore = await RefundedPaymentIdsAsync(transaction.Id, cancellationToken);
 
         // Step 1 — release the hold so the state machine permits AdminCancel
         // (Fire enforces NOT IsOnHold per 05 §4.5).
@@ -607,12 +649,20 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 {
                     Status = transaction.Status.ToString(),
                     Reason = cancelReason,
-                    PaymentRefunded = paymentWasReceived,
+                    PaymentRefunded = refundsAcceptedPayment,
+                    // Decided after this commit; each refund is a row of its own.
+                    HadUndecidedPayment = hasUndecidedPayment,
                 }, JsonOptions),
                 IpAddress: ipAddress),
             cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveReleaseAsync(cancellationToken)) return ReleaseConflict();
+
+        // T176 (⚠ PARA) — payments that became final during the hold go back one
+        // by one, like late payments; the accepted one goes through the event above.
+        await DecidePaymentsAsync(transaction.Id, "hold-release-cancel");
+        var paymentRefunded = refundsAcceptedPayment
+            || (await RefundedPaymentIdsAsync(transaction.Id, cancellationToken)).Except(refundedBefore).Any();
 
         return new ReleaseEmergencyHoldOutcome(
             Status: ReleaseEmergencyHoldStatus.Released,
@@ -620,10 +670,55 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 Status: transaction.Status,
                 ReleasedAt: transaction.CancelledAt!.Value,
                 Action: EmergencyHoldReleaseAction.CANCEL,
-                PaymentRefunded: paymentWasReceived),
+                PaymentRefunded: paymentRefunded),
             ErrorCode: null,
             ErrorMessage: null);
     }
+
+    /// <summary>
+    /// T176 — whether this cancel requests the refund of the accepted payment:
+    /// it has a target, and no older refund of unknown source stops
+    /// <see cref="PaymentRefundToBuyerConsumer"/>. Requested, not opened: the
+    /// consumer weighs the amount later, and if what is left after the network
+    /// fee is below the refund minimum it opens none and alarms the admins
+    /// (05 §12.7 "İptal cevabı").
+    /// </summary>
+    private async Task<bool> CanRefundAcceptedPaymentAsync(
+        Transaction transaction, CancellationToken cancellationToken) =>
+        transaction.BuyerId is not null
+        && !string.IsNullOrEmpty(transaction.BuyerRefundAddress)
+        && !await RefundSources.HasUnknownSourceAsync(_db, transaction.Id, cancellationToken);
+
+    /// <summary>T176 — the payments of the transaction that already have a refund for their whole amount.</summary>
+    private Task<List<Guid>> RefundedPaymentIdsAsync(Guid transactionId, CancellationToken cancellationToken) =>
+        _db.Set<BlockchainTransaction>().AsNoTracking()
+            .Where(b => b.TransactionId == transactionId && b.PaymentOutcome == PaymentOutcome.REFUND_QUEUED)
+            .Select(b => b.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>T176 — runs the payment step after this service's own commit; a failure waits for the periodic scan.</summary>
+    private async Task<PaymentOutcomeRun?> DecidePaymentsAsync(Guid transactionId, string source) =>
+        _paymentOutcomes is null ? null : await _paymentOutcomes.ProcessAfterCommitAsync(transactionId, source);
+
+    private async Task<bool> TrySaveReleaseAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // T176 — another writer moved the transaction first; the hold stands.
+            _db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    private static ReleaseEmergencyHoldOutcome ReleaseConflict() =>
+        ReleaseFailure(ReleaseEmergencyHoldStatus.NotOnHold,
+            AdminTransactionErrorCodes.TransactionChangedConcurrently,
+            "The transaction changed while the hold was being released; reload and try again.");
 
     // ---------- AD19d — POST /admin/transactions/hold-by-user/:userId ----------
 

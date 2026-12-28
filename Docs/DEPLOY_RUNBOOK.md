@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1447,6 +1447,45 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
 
+**T176 kurulumuna özel (⚠ PARA):**
+- **Sıra (hiçbir adım atlanmaz):**
+  1. `$TRIAL stop skinora-backend`.
+  2. Geçiş uygulanır.
+  3. **İnceleme listesi okunur (aşağıdaki iki sorgu), backend hâlâ kapalıyken.** Her `BUYER_PAYMENT` satırı için zincir gezgininde depozit adresinden **çıkan** transferlere bakılır: ödeme daha önce elle geri verilmiş mi?
+     - **Verilmemişse** 4. adıma geçilir.
+     - **Verilmişse ya da emin olunamıyorsa backend açılmaz.** Açılışta sistem bu ödemeyi hiç geri verilmemiş sayar: bitmiş işlemde bir kez daha iade eder, ödeme bekleyen işlemde kabul eder ve teslimi başlatır. Elle yapılan iadeyi sisteme bildiren bir **araç yok** (kapatma aracı AD33–AD37 yalnız giden satırı bağlar, gelen ödemeyi değil). İşlem kimliği, ödemenin ve elle yapılan iadenin zincir işlem numarasıyla **sahibe sorulur**, karar çıkana kadar backend kapalı kalır. Veri SQL ile elle değiştirilmez.
+  4. Elle geri verilmiş ödeme yoksa yeni imajla `$TRIAL up -d --wait`.
+  5. Açılıştan birkaç dakika sonra panelin "Gönderilecek ödemeler" listesine (AD40) bakılır; eski işlemlerden yalnız 3. adımın listesindekilere yeni iade açılmış olmalıdır.
+- **Geçiş yalnız eski backend DURDURULMUŞKEN uygulanır.** Eski sürüm geçişten sonra bir ödeme işlerse satırın sonucu boş kalır. Kod bu hâlde kabul edilmiş ödemeyi iade etmez, ama eski sürümün o arada açtığı iadenin kaynağı bilinmez ve o işlem elle inceleme ister. Webhook'lar kaybolmaz: servisler yeniden dener.
+- **Migration:** `20261228071024_T176_PaymentOutcome` — `BlockchainTransactions.PaymentOutcome` ve `RefundSourcePaymentId`; eski satırlar doldurulur, `Type` `nvarchar(40)` olur (yeni tekil indeksin parçası; onu okuyan CHECK ve indeksler düşürülüp aynen geri konur). §K.4 "Güncelleme" aralık betiğiyle. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
+- **Süre:** yerel ölçüm (LocalDB, 2026-12-28): 60.008 satırda (20.000 işlem) geçişin tamamı 2,7 sn, karışık geçmişli 79.829 satırda 5,2 sn. Backend bu sürece kapalıdır; sunucuda ölçülmedi
+- **İnceleme listesi, 3. adım** (salt okur). Boşsa yapılacak bir şey yok:
+  ```sql
+  SELECT EntityId AS TransactionId, NewValue, CreatedAt
+  FROM Skinora.dbo.AuditLogs
+  WHERE [Action] = 'REFUND_BLOCKED' AND NewValue LIKE '%T176_MIGRATION_REVIEW%'
+  ORDER BY CreatedAt;
+  ```
+  Aynı satırların ayrıntısı (salt okur; panel kapalıyken de çalışır, §K.4'teki `sa_sqlcmd`'ye `-W -s "|"` eklenirse okunur çıkar). Geçişten sonra, backend açılmadan önce koşulur; açıldıktan sonra işlenen satırlar listeden düşer:
+  ```sql
+  SELECT t.Id AS TransactionId, t.Status AS TransactionStatus, t.IsOnHold, b.Network,
+         p.Address AS DepositAddress, b.Type AS RowType, b.Amount, b.Token, b.TxHash,
+         b.Status AS RowStatus, b.ConfirmedAt, b.Id AS RowId
+  FROM Skinora.dbo.BlockchainTransactions b
+  INNER JOIN Skinora.dbo.Transactions t ON t.Id = b.TransactionId
+  LEFT JOIN Skinora.dbo.PaymentAddresses p ON p.TransactionId = b.TransactionId
+  WHERE (b.Type = 'BUYER_PAYMENT' AND b.Status = 'CONFIRMED' AND b.PaymentOutcome IS NULL)
+     OR (b.RefundSourcePaymentId IS NULL AND b.Type IN ('BUYER_REFUND', 'EXCESS_REFUND',
+         'INCORRECT_AMOUNT_REFUND', 'LATE_PAYMENT_REFUND', 'WRONG_TOKEN_REFUND'))
+  ORDER BY t.Id, b.CreatedAt;
+  ```
+  `BUYER_PAYMENT` satırları `unprocessedPayments`'tır, ötekiler `refundsWithoutKnownPayment`.
+  - `unprocessedPayments`: dondurma yüzünden hiç işlenmemiş ödemeler. **Backend açılınca kendiliğinden işlenir** (30 sn'de bir tarama; dondurulmuş işlemde dondurma kalkınca): işlem hâlâ ödeme bekliyorsa ödeme kabul edilir, bitmişse iade edilir. Daha önce elle geri verilmiş ödemeyi sistem bilmez; 3. adım bunun içindir.
+  - `refundsWithoutKnownPayment`: hangi ödemeye ait olduğu bilinemeyen iadeler. Bu işlemlerde sistem kendiliğinden yeni iade açmaz, istenirse yöneticiyi uyarır; ne kadarının geri verildiğine zincirden bakılır.
+- **Geri dönüş:** eski imaja dönülecekse önce `Down` uygulanır; yeniden yükseltmede geçiş satırları baştan değerlendirir, bağlayamadığı iadeyi yine boş bırakır (ikinci iade açılmaz).
+- **İmajlar:** `skinora-backend`. `rules.yml`'de yalnız para alarmının açıklaması değişti → adım 6'daki Grafana yenilemesi.
+- **Yönetici alarm kodları:** `REFUND_BLOCKED:RefundSourceUnknown` (işlemde kaynağı bilinmeyen eski iade var, yeni iade açılmadı), `REFUND_BLOCKED:PaymentUndecided` (kesinleşmiş ödemeye 10 turda karar verilemedi; para depozitte; §M.5 "Karar verilemeyen ödeme"), `REFUND_WITHOUT_ACCEPTED_PAYMENT` (iade istendi ama kabul edilmiş ödeme kaydı yok; göndermeden önce paranın geldiği zincirden doğrulanır).
+
 **T187 kurulumuna özel (pazar yerinin ikinci Steam hesabı):** compose yeni bir sır dosyası bağlar. **`up`'tan önce** boş dosyayı açın; olmazsa Docker yerine dizin açabilir ya da konteyneri başlatmaz. Hesap sonra eklenir (§Q.8). İmaj: yalnız `skinora-steam-sidecar`; migration yok.
 
 ```bash
@@ -1797,6 +1836,8 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan ya da elle göndermeden önce 1. adımdaki gibi zincire bakın.
 
 Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
+
+**Karar verilemeyen ödeme (T176, alarm `REFUND_BLOCKED:PaymentUndecided`).** Kesinleşmiş bir ödemeye 10 turda (yaklaşık 5 dk) karar verilemedi; para depozittedir, sistem her turda yeniden dener, engel kalkınca kendiliğinden işler. Nedeni backend günlüğündedir: "could not be decided" ya da "Payment step failed". **Alarm yalnız en eski ödemeyi söyler;** o ödeme hata verdikçe aynı işlemin sonraki ödemeleri de bekler ve kendi alarmlarını vermez, bu yüzden işlemin bütün ödemelerine bakın.
 
 **Engelli satırlar.** Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
 - **Dondurma / açık itiraz:** yapılacak bir şey yok. Dondurma kalkınca ya da itiraz satıcı lehine kapanınca satır yeniden onaylanabilir; önceden onaylıysa kendiliğinden gider.
