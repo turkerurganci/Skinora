@@ -677,6 +677,17 @@ public class EnumTests
         Assert.True(Enum.IsDefined(typeof(EmergencyHoldReleaseAction), Enum.Parse<EmergencyHoldReleaseAction>(valueName)));
     }
 
+    [Theory]
+    [InlineData(nameof(PaymentOutcome.ACCEPTED))]
+    [InlineData(nameof(PaymentOutcome.REFUND_QUEUED))]
+    [InlineData(nameof(PaymentOutcome.REFUND_BLOCKED))]
+    [InlineData(nameof(PaymentOutcome.AWAITING_DECISION))]
+    public void PaymentOutcome_ShouldContainExpectedValue(string valueName)
+    {
+        Assert.True(Enum.IsDefined(typeof(PaymentOutcome), Enum.Parse<PaymentOutcome>(valueName)));
+        Assert.Equal(4, Enum.GetValues<PaymentOutcome>().Length);
+    }
+
     // ── Cross-cutting ───────────────────────────────────────────────
 
     [Fact]
@@ -693,7 +704,8 @@ public class EnumTests
         // 27 since T146 added WalletAddressType (06 §2.26);
         // 28 since T157 added OutboundRowClosureStatus (06 §2.27);
         // 32 since T172s added LoginRejectionReason, VisitDeviceType, VisitEventKind
-        // and VisitEndReason (06 §2.28–§2.31).
-        Assert.Equal(32, enumTypes.Count);
+        // and VisitEndReason (06 §2.28–§2.31);
+        // 33 since T176 added PaymentOutcome (06 §2.32).
+        Assert.Equal(33, enumTypes.Count);
     }
 }

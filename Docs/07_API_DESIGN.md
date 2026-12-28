@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.48** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T177 (⚠ GÜVENLİK ⚠ PARA): AD23 sabitlenmiş adresleri de tarar; yarıda kalan tarama isteği yineleyerek tamamlanır; AD40/AD41/AD42 yeni engel nedeni `DESTINATION_SANCTIONED`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.51** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T176 dar tur 2 kapanışı (⚠ PARA): §9.20 ve §9.22'de `paymentRefunded: true`, kabul edilmiş ödemenin iadesinin istendiğini söyler. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2482,7 +2482,9 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **İptal edilemez:** ITEM_DELIVERED (item alıcıya teslim edilmiş ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz; alıcı lehine tek çıkış AD29 dispute çözümüdür, §9.30), COMPLETED, CANCELLED_*, REFUNDED. Hold'daki işlem de reddedilir: hold bir statü değil, statünün üzerine binen bir bayraktır (`isOnHold`) — önce AD19c ile kaldırılır (§9.22).
 
-**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
+**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **T176 (⚠ PARA):** depozite gelmiş ama henüz işlenmemiş ödeme varsa (05 §12.7) o da satır satır iade edilir; işlem durumu tek başına ölçü değildir. **`paymentRefunded`:** `true`, kabul edilmiş ödemenin iadesinin **istendiğini** ya da iptalle birlikte henüz işlenmemiş bir ödemenin iadesinin açıldığını söyler. İstenen iade birkaç saniye sonra açılır; ağ ücreti düşünce eşiğin altında kalırsa **açılmaz**, para depozittedir ve yönetici alarm alır (cevap yine `true`'dur). `false`: iade istenmedi ve açılmadı — ödeme yok, işlenmemiş ödeme iade eşiğinin altında, ödemeye karar verilemedi, alıcının iade adresi yok ya da işlemde kaynağı bilinmeyen eski bir iade var. Karar verilemeyen ödeme sonraki taramalarda yeniden denenir, iadesi sonradan açılabilir. Denetim kaydındaki `PaymentRefunded` yalnız kabul edilmiş ödemenin iadesinin istendiğini söyler (05 §12.7). **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
+
+**Hatalar (T176 eki):** 409 `TRANSACTION_CHANGED_CONCURRENTLY` — işlem okunduktan sonra değişti (ör. tam o anda ödemeye karar verildi); hiçbir şey yazılmaz, yeniden denenir.
 
 **Hatalar:** 409 `INVALID_STATE_TRANSITION`, 422 `CANNOT_CANCEL_AT_DELIVERY_STAGE` (ITEM_DELIVERED+), 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
 
@@ -2532,7 +2534,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 }
 ```
 
-İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır.
+İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`).
 
 **CANCEL response (200) `data`:**
 ```json
@@ -2548,14 +2550,14 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 | `previousStatus` | CANCEL izinli mi | İade kuralları |
 |-------------------|------------------|----------------|
-| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir |
-| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2) |
+| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir. İstisna (T176, ⚠ PARA): dondurma sırasında kesinleşmiş ödeme geç ödeme gibi iade edilir; `paymentRefunded` bu iade açıldıysa `true` döner (§9.20) |
+| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2). `paymentRefunded: true` iadenin istendiğini söyler; eşik altında kalırsa açılmaz, yönetici alarm alır (§9.20) |
 | FLAGGED | Evet | İade yok — FLAGGED yalnız işlem oluşturma anında set edilir, o noktada ödeme henüz alınmamıştır (05 §4.2) |
 | ITEM_DELIVERED | **Hayır** | Item zaten alıcıda ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz. CANCEL reddedilir (422 `CANNOT_CANCEL_AT_DELIVERY_STAGE`), yalnızca RESUME izinli; alıcı lehine çıkış yolu AD29 dispute çözümüdür (§9.30) |
 
 > **Tasarım kararı:** ITEM_DELIVERED → EMERGENCY_HOLD → CANCEL zinciri yasaktır. Bu, AD19'daki "ITEM_DELIVERED'da standart iptal uygulanamaz" kuralıyla tutarlıdır. Admin bu durumda yalnızca RESUME yapabilir; exceptional resolution (ör. yanlış item teslimi) ayrı bir süreçle ele alınır. **(WP5)** Bu yetkilendirilmiş "ayrı süreç" admin dispute çözümüdür (AD29 §9.30): ITEM_DELIVERED'da açılan WRONG_ITEM/DELIVERY dispute'u buyer-favor çözüldüğünde işlem `AdminResolveRefund` ile `REFUNDED`'a geçer (alıcıya iade). Fiziksel item geri-alma WP6/manuel kapsamındadır.
 
-**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi)
+**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T176 — işlem o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
 
 ### 9.22a AD19d — `POST /admin/transactions/hold-by-user/:userId`
 

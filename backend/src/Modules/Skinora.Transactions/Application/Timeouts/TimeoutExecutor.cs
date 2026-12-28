@@ -8,6 +8,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Reputation;
+using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 
@@ -27,6 +28,7 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
     private readonly IPostCancelMonitorStarter _postCancelMonitor;
     private readonly ITransactionReputationRefresher _reputation;
     private readonly ILogger<TimeoutExecutor> _logger;
+    private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
 
     public TimeoutExecutor(
         AppDbContext db,
@@ -34,8 +36,10 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
         ITimeoutSideEffectPublisher sideEffects,
         IPostCancelMonitorStarter postCancelMonitor,
         ITransactionReputationRefresher reputation,
-        ILogger<TimeoutExecutor> logger)
+        ILogger<TimeoutExecutor> logger,
+        IPaymentOutcomeProcessor? paymentOutcomes = null)
     {
+        _paymentOutcomes = paymentOutcomes;
         _db = db;
         _clock = clock;
         _sideEffects = sideEffects;
@@ -46,6 +50,14 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
 
     public async Task ExecutePaymentTimeoutAsync(Guid transactionId)
     {
+        // T176 (⚠ PARA) — a payment that is final on chain but undecided is
+        // decided first; it may be the transaction's payment.
+        if (_paymentOutcomes is not null
+            && await UndecidedPayments.AnyAsync(_db, transactionId, CancellationToken.None))
+        {
+            await _paymentOutcomes.ProcessTransactionAsync(transactionId, "payment-timeout", CancellationToken.None);
+        }
+
         var transaction = await _db.Set<Transaction>()
             .FirstOrDefaultAsync(t => t.Id == transactionId && !t.IsDeleted);
         if (transaction is null) return;
@@ -56,6 +68,16 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
         if (transaction.IsOnHold) return;
         if (transaction.TimeoutFrozenAt is not null) return;
         if (transaction.PaymentDeadline > _clock.GetUtcNow().UtcDateTime) return;
+
+        // T176 — never cancelled as unpaid while money on the deposit has no
+        // result. The scanner tries again; nothing is lost by waiting.
+        if (await UndecidedPayments.AnyAsync(_db, transactionId, CancellationToken.None))
+        {
+            _logger.LogError(
+                "Payment timeout of transaction {TransactionId} not applied — it has a confirmed payment without a result.",
+                transaction.Id);
+            return;
+        }
 
         var previousStatus = transaction.Status;
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);

@@ -75,7 +75,7 @@ O saate 10 baş ilerlemesi düştü (ortalama 9,4), bu yüzden aylık sayı 24 s
 | 9 | Ödeme başlatmaz, durdurmaz | ✓ | `The_Round_Changes_No_Transaction_Deposit_Or_Transfer…` |
 | 10 | Atlanan tur 1 saat sonra (öneri — ⚠) | ✓ | `Reconciler.schedule.test.ts` |
 | 11 | 7 saatlik pencere (öneri — ⚠), metinler | ✓ | `Reconciler.schedule.test.ts`; promtool: 6,5 saatte açık, 7 sa 20 dk'da kapalı |
-| 12 | O1, O3 | ✓ | Aşağıda; 02 v5.11, 05 v3.71, 08 v3.77, DEPLOY_RUNBOOK |
+| 12 | O1, O3 | ✓ | Aşağıda; 02 v5.11, 05 v3.74, 08 v3.77, DEPLOY_RUNBOOK |
 
 **İstenen özel hâller:** tur sırasında yeni adres (`A_Deposit_Created_During…`, SQL Server'da `Deposits_Created_During…`), izlemesi biten adres (`Deposits_Stopped_During…`), bir ağın düşmesi (`A_Network_That_Drops_Mid_Round…`), turun kesilmesi (`A_Round_Cancelled_Half_Way…`, `A_Round_That_Breaks_Half_Way…`). Hiçbirinde uyuşmazlık yazılmaz.
 
@@ -164,7 +164,7 @@ Bağımsız doğrulama 2026-12-29'da `f0eb0dc0` üzerinde: **PASS**, 12 kriterin
 
 **Kapanış bozmaları (17 / 17 kırmızı):** ara tur yok · ara tur bütün adresleri okur · ara tur tam turun zamanını kaydırır · ara tur başarı sayılır · bırakılan varken tam tur saatte bir koşar · izlenmeyen adres listede kalır · 1 saatlik aralıkta da ara tur · atlanan tam tur 6 saat bekler · bırakılan sayısı loglanmaz · `stop()` denetimi yok · beş sayacın her biri 0'dan başlamaz · servis sıfırları yayımlamaz · düşen ağ logu fark sayısını yazmaz.
 
-**Kapanış testleri:** Ethereum servisi 1.018 / 1.018, `tsc` / eslint / prettier temiz; bütün backend birim testleri (CI süzgeci) 3.537 / 3.537 (Notifications ilk koşuda LocalDB bağlantı hatasıyla 7 test düşürdü, tek başına 271 / 271); API projesinin mutabakat, izleme ve alarm entegrasyon sınıfları (LocalDB) 114 / 114 (ilk koşuda 3 test LocalDB bağlantı zaman aşımıyla düştü; bağlantı süresi 60 sn yapılınca hepsi geçti).
+**Kapanış testleri:** Ethereum servisi 1.018 / 1.018, `tsc` / eslint / prettier temiz; bütün backend birim testleri (CI süzgeci) 3.537 / 3.537 (Notifications ilk koşuda LocalDB bağlantı hatasıyla 7 test düşürdü, tek başına 271 / 271); API projesinin mutabakat, izleme ve alarm entegrasyon sınıfları (LocalDB) 114 / 114 (ilk koşuda 3 test LocalDB bağlantı zaman aşımıyla düştü; bağlantı süresi 60 sn yapılınca hepsi geçti). T176 birleştirildikten sonra yeniden: birim 3.541 / 3.541, aynı entegrasyon sınıfları 132 / 132, Ethereum servisi 1.009 / 1.009 (`walletBackupScript` hariç; o birleştirmeden önce geçti).
 
 **Kapanışta emin olunmayanlar:** (1) ara tur yalnız tam turun **gördüğü** adresleri izler; backend ilk turdan (2. dakika) sonra adres kaydederse o adres sonraki tam turu bekler. (2) Süreler taklitle ölçüldü; gerçek ağda geçmiş okuması daha uzun sürebilir, o zaman fark okumadan sonraki ara turda görülür. (3) Atlanan ara tur da `reconciliation_skipped_total`'a yazılır; bu sayaca bağlı alarm yok.
 
@@ -189,4 +189,4 @@ Yok. Sağlayıcıya giden isteklerin içeriği, adresi ve başlıkları değişm
 
 ## Commit'ler ve PR
 
-`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · `1277154f` belgeler · kapanış: kod ve belgeler sonraki iki commit'te · PR #435
+`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · `1277154f` belgeler · `223db229` kapanış kodu · `86973764` kapanış belgeleri · ardından `origin/main` (`bdeba19c`, T176) birleştirildi: kodda çakışma yok, belgelerde iki tarafın satırları kaldı, 05 v3.74 · PR #435

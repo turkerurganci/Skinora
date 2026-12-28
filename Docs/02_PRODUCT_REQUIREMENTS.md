@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.11** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-28 — T180: 6 saatlik bakiye mutabakatı, kota alarmı ve bütün adresleri okuyan defter mutabakatı kodda (§24.1 istisna 7, §24.7). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.11** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-29 — T180: 6 saatlik bakiye mutabakatı, kota alarmı ve bütün adresleri okuyan defter mutabakatı kodda (§24.1 istisna 7, §24.7). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
