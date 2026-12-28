@@ -25,6 +25,9 @@ const MARKET_TOKEN: RefreshTokenSpec = {
   label: 'marketplace refresh token',
   variable: 'STEAM_MARKET_REFRESH_TOKEN',
   defaultPath: DEFAULT_MARKET_REFRESH_TOKEN_PATH,
+  loginTool:
+    'the login tool as the marketplace account (platformLogin.ts --out …/steam_market_refresh_token.txt)',
+  runbook: 'DEPLOY_RUNBOOK §Q.8',
 };
 
 export interface ConfiguredMarketAccount {
@@ -51,6 +54,12 @@ export function loadMarketAccountCredential(
   let token: PlatformRefreshToken;
   try {
     token = loadSteamRefreshToken(MARKET_TOKEN, env, readFile, now);
+    // An `exp` beyond the range of a Date passes the expiry check there.
+    if (token.configured && Number.isNaN(token.expiresAt.getTime())) {
+      throw new PlatformCredentialInvalidError(
+        `The ${MARKET_TOKEN.label} carries an impossible expiry (exp) — log in again with ${MARKET_TOKEN.loginTool} (${MARKET_TOKEN.runbook}).`,
+      );
+    }
   } catch (err) {
     if (
       err instanceof PlatformCredentialInvalidError ||

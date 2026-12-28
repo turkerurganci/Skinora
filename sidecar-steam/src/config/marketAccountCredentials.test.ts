@@ -40,11 +40,25 @@ describe('loadMarketAccountCredential (T187)', () => {
     ['a directory at the mount', new Error('EISDIR'), 'CREDENTIAL_UNREADABLE'],
     ['not a JWT', 'garbage', 'CREDENTIAL_INVALID'],
     ['an expired token', token(1_700_000_000), 'CREDENTIAL_INVALID'],
+    ['an expiry that is no date', token(1e15), 'CREDENTIAL_INVALID'],
   ])('%s: unusable, never thrown; the reason names neither token nor account', (_l, file, code) => {
     const { result } = load(file);
     expect(result).toMatchObject({ status: 'unusable', reason: expect.stringContaining(code) });
     expect(JSON.stringify(result)).not.toContain(ACCOUNT);
     expect(JSON.stringify(result)).not.toContain(token(1_700_000_000));
+  });
+
+  it.each([
+    ['not a JWT', 'garbage'],
+    ['expired', token(1_700_000_000)],
+    ['an expiry that is no date', token(1e15)],
+  ])('%s: the reason names this account and its own login step', (_l, file) => {
+    const { result } = load(file);
+    const reason = result.status === 'unusable' ? result.reason : '';
+    expect(reason).toContain('The marketplace refresh token');
+    expect(reason).toContain('DEPLOY_RUNBOOK §Q.8');
+    expect(reason).not.toMatch(/platform (refresh token|login tool|account)|Platform Steam/);
+    if (file !== 'garbage') expect(reason).toContain('--out …/steam_market_refresh_token.txt');
   });
 
   it('refuses the platform account: marketplace reads must not use up its limit', () => {

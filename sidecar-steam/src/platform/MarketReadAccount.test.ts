@@ -11,9 +11,13 @@ import type { MarketQueueClass } from '../queue/SteamQueueClass.js';
 import { HttpInventoryFetcher } from '../trade/HttpInventoryFetcher.js';
 import type { InventoryReadResult } from '../trade/InventoryService.js';
 import { MarketInventoryService } from '../trade/MarketInventoryService.js';
-import { MARKET_ACCOUNT_GAP_MS, MarketReadAccount } from './MarketReadAccount.js';
+import {
+  createMarketSession,
+  MARKET_ACCOUNT_GAP_MS,
+  MARKET_LOGIN_TIMEOUT_MS,
+  MarketReadAccount,
+} from './MarketReadAccount.js';
 import { MARKET_ACCOUNT_REQUEST_ALLOWLIST, PlatformHttpClient } from './PlatformHttpClient.js';
-import { PlatformSession } from './PlatformSession.js';
 
 /**
  * T187 — reservation, account and anonymous fallback wired together on a fake
@@ -84,7 +88,7 @@ function setup(options: { account?: boolean; login?: () => Promise<string[]> } =
     options.login ??
       (async () => ['steamLoginSecure=secret; Domain=steamcommunity.com', 'sessionid=abc123']),
   );
-  const session = new PlatformSession({
+  const session = createMarketSession({
     refreshToken: 'token',
     refreshTokenExpiresAt: new Date(Date.now() + 86_400_000),
     cookieSource: login,
@@ -532,6 +536,180 @@ describe('lost session while Steam answers the new login late or never', () => {
     // The gauge shows it (index.ts: session_up = state 'up').
     expect(t.session.state).not.toBe('up');
   });
+});
+
+describe('the login itself', () => {
+  it('while one is under way no read is given to the account', async () => {
+    const t = setup({ login: slowRelogin(null) });
+    await settle();
+    t.steam.account = () => ({ status: 302 });
+    void t.readReserved(t.reserve(SELLER), SELLER);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.account.tryHold(SELLERS[1], 'MARKET_BUY', Date.now() + 20_000).status).toBe(
+      'UNAVAILABLE',
+    );
+    // The next purchase does not wait at all.
+    let second: InventoryReadResult | undefined;
+    void t.readReserved(t.reserve(SELLERS[1]), SELLERS[1]).then((r) => (second = r));
+    await settle();
+    expect(second?.visibility).toBe('PUBLIC');
+    expect(t.via()).toEqual(['account', 'anonymous']);
+  });
+
+  it('past its limit it has failed: session not up, retried a minute later, late cookies unused', async () => {
+    const answers: ((cookies: string[]) => void)[] = [];
+    const t = setup({ login: () => new Promise((resolve) => answers.push(resolve)) });
+    const cookies = (name: string) => [`steamLoginSecure=${name}; Domain=steamcommunity.com`];
+    answers[0](cookies('first'));
+    await settle();
+    void t.session.refreshAfterRejection();
+    await vi.advanceTimersByTimeAsync(MARKET_LOGIN_TIMEOUT_MS - 1);
+    expect(t.session.state).toBe('up');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.session.state).toBe('connecting');
+    expect(t.session.cookies()).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.login).toHaveBeenCalledTimes(3);
+    answers[1](cookies('late'));
+    await settle();
+    expect(t.session.state).toBe('connecting');
+    expect(t.session.refreshing).toBe(true);
+    answers[2](cookies('third'));
+    await settle();
+    expect(t.session.state).toBe('up');
+    expect(t.session.cookies()?.steamLoginSecure).toBe('third');
+  });
+
+  it('the caller hanging up during it ends the read at once', async () => {
+    const t = setup({ login: slowRelogin(null) });
+    await settle();
+    t.steam.account = () => ({ status: 302 });
+    const reservation = t.reserve(SELLER);
+    if (reservation.status !== 'GRANTED') throw new Error();
+    const caller = new AbortController();
+    const ended = t.account.read(SELLER, 'MARKET_BUY', Date.now() + 14_000, caller.signal);
+    await vi.advanceTimersByTimeAsync(1_000);
+    caller.abort();
+    await settle();
+    expect(await ended).toEqual({ ok: false, reason: 'abandoned' });
+  });
+});
+
+describe('an account answer without items is not trusted', () => {
+  const EMPTY: [string, Answer][] = [
+    ['0 items', { status: 200, body: { success: 1, total_inventory_count: 0 } }],
+    ['neither items nor a total', { status: 200, body: { success: 1 } }],
+    [
+      'items without a total',
+      {
+        status: 200,
+        body: {
+          success: 1,
+          assets: [{ assetid: 'A', classid: 'C1', instanceid: '0' }],
+          descriptions: [{ classid: 'C1', instanceid: '0' }],
+        },
+      },
+    ],
+  ];
+
+  it.each(EMPTY)('%s: the anonymous read decides', async (_label, answer) => {
+    const t = setup();
+    await settle();
+    t.steam.account = () => answer;
+    t.steam.anonymous = () => page(0, 1, 1);
+    const result = await t.read(SELLER);
+    expect(t.via()).toEqual(['account', 'anonymous']);
+    expect(result).toMatchObject({ visibility: 'PUBLIC', inventory: { totalCount: 1 } });
+    expect(t.outcomes).toEqual(['empty']);
+  });
+
+  it('three that the anonymous read contradicts pause the account; confirmed ones do not', async () => {
+    const t = setup();
+    await settle();
+    t.steam.account = () => EMPTY[0][1];
+    t.steam.anonymous = () => EMPTY[0][1];
+    for (let i = 0; i < 4; i++) {
+      expect(await t.read(SELLER)).toMatchObject({ inventory: { totalCount: 0 } });
+    }
+    expect(t.account.cooldownRemainingSeconds()).toBe(0);
+    t.steam.anonymous = () => page();
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (let i = 0; i < 3; i++) await t.read(SELLER);
+    expect(t.account.cooldownRemainingSeconds()).toBeGreaterThan(0);
+  });
+});
+
+describe('what counts against the hourly background limit', () => {
+  it('a reservation nobody uses gives its place back when it ends', async () => {
+    const t = setup();
+    await settle();
+    for (let i = 0; i < 20; i++) {
+      expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('GRANTED');
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+    }
+  });
+
+  it('it does count until then, and BUSY names that moment', async () => {
+    const t = setup();
+    await settle();
+    for (let i = 0; i < 11; i++) {
+      await t.read(SELLER, 'MARKET_BACKGROUND');
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('GRANTED');
+    expect(t.reserve(SELLER, 'MARKET_BACKGROUND')).toEqual({
+      status: 'BUSY',
+      retryAfterSeconds: 20,
+    });
+  });
+
+  it('a read repeated anonymously counts once: 12 an hour, not 6, and not more', async () => {
+    const t = setup();
+    await settle();
+    t.steam.account = () => ({ status: 403 });
+    t.steam.anonymous = () => ({ status: 403 });
+    for (let i = 0; i < 12; i++) {
+      expect((await t.read(SELLER, 'MARKET_BACKGROUND')).visibility).toBe('PRIVATE');
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    expect(t.via().filter((v) => v === 'anonymous')).toHaveLength(12);
+    expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('BUSY');
+  });
+
+  it('a read that joined another one gives its place back', async () => {
+    const t = setup();
+    await settle();
+    t.steam.latencyMs = 500;
+    for (let i = 0; i < 11; i++) {
+      const background = t.reserve(SELLER, 'MARKET_BACKGROUND');
+      const own = t.readReserved(t.reserve(SELLER), SELLER);
+      const joined = t.readReserved(background, SELLER);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await Promise.all([own, joined]);
+    }
+    for (let i = 0; i < 12; i++) {
+      await t.read(SELLER, 'MARKET_BACKGROUND');
+      await vi.advanceTimersByTimeAsync(20_000);
+    }
+    expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('BUSY');
+  });
+});
+
+it('the anonymous place taken on the way back is held while it waits for its slot', async () => {
+  const t = setup();
+  await settle();
+  t.steam.account = () => ({ status: 403 });
+  const reservation = t.reserve(SELLER);
+  // A running P2P read keeps the queue busy; none is waiting.
+  void t.queue.enqueue(() => new Promise((resolve) => setTimeout(resolve, 5_000)));
+  const pending = t.readReserved(reservation, SELLER);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(t.via()).toEqual(['account']);
+  // 4 a minute, one of them the approval's, one held by the read above.
+  expect(t.reserve(SELLERS[1], 'MARKET_BUY', 3)).toMatchObject({ granted: { tradeSamples: 2 } });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect((await pending).visibility).toBe('PUBLIC');
 });
 
 describe('secrecy and read-only', () => {

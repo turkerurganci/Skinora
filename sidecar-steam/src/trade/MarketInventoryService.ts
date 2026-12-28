@@ -35,8 +35,8 @@ export interface MarketInventoryServiceDeps {
  * marketplace's own last read.
  *
  * T187 — a reservation may send the read to the marketplace's own Steam
- * account. Its complete answer is used as it is; after anything else the
- * inventory is read anonymously, as without the account.
+ * account. Its complete list of items is used as it is; after anything else
+ * (0 items included) the inventory is read anonymously, as without the account.
  */
 export class MarketInventoryService {
   private readonly flights = new SingleFlight<InventoryReadResult>();
@@ -66,7 +66,7 @@ export class MarketInventoryService {
         (signal) => this.readLive(steamId, read, signal),
         callerGone,
       );
-      if (joined) read.account?.release();
+      if (joined) read.account?.giveBack();
       return value;
     } catch (err) {
       return classifyReadFailure(err, steamId);
@@ -94,8 +94,15 @@ export class MarketInventoryService {
       return classifyReadFailure(new MarketReadAbandonedError('client_closed'), steamId);
     }
     const result = await this.readAnonymously(steamId, read, signal);
-    const confirmed = result.visibility === 'PRIVATE' || result.visibility === 'NO_INVENTORY';
-    if (answer.reason === 'no_access' && !confirmed) this.account.recordUnconfirmedRefusal();
+    if (answer.reason === 'no_access' || answer.reason === 'empty') {
+      const confirmed =
+        result.visibility === 'PRIVATE' ||
+        result.visibility === 'NO_INVENTORY' ||
+        (answer.reason === 'empty' &&
+          result.visibility === 'PUBLIC' &&
+          result.inventory.totalCount === 0);
+      if (!confirmed) this.account.recordUnconfirmedAnswer();
+    }
     return result;
   }
 

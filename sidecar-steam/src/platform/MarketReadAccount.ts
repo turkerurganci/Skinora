@@ -14,6 +14,7 @@ import {
 import { PlatformAccountQueue, PlatformRateLimitedError } from './PlatformAccountQueue.js';
 import type { PartnerHttpClient, PartnerSession } from './PartnerInventoryFetcher.js';
 import type { PlatformHttpResponse } from './PlatformHttpClient.js';
+import { PlatformSession, type PlatformSessionOptions } from './PlatformSession.js';
 
 /**
  * T187 — the marketplace's own Steam account (08 §11.2 "ikinci okuma hesabı").
@@ -23,10 +24,10 @@ import type { PlatformHttpResponse } from './PlatformHttpClient.js';
  * and shares nothing with the platform account, which keeps delivery,
  * settlement and payment verification to itself.
  *
- * Only a complete inventory counts as an answer here. Everything else ends as
- * `ok: false` and the caller reads anonymously instead — also Steam's
- * "private" / "no inventory" shapes, whose meaning was measured only for
- * anonymous requests.
+ * Only a complete inventory with items in it counts as an answer here.
+ * Everything else ends as `ok: false` and the caller reads anonymously instead
+ * — also Steam's "private" / "no inventory" / "empty" shapes, whose meaning was
+ * measured only for anonymous requests.
  */
 
 /** Measured 2026-12-27: a request within 2 s of a successful read got a 500. */
@@ -36,6 +37,12 @@ export const MARKET_ACCOUNT_COOLDOWN_SECONDS = 60;
 export const MAX_ACCOUNT_PAGES = 3;
 /** Reads in a row that failed without a 429 before the account cools down. */
 export const FAILURES_UNTIL_COOLDOWN = 3;
+
+/**
+ * Longest one login of the account may take. No read waits for it: a read
+ * leaves at its own limit, and none is given to the account meanwhile.
+ */
+export const MARKET_LOGIN_TIMEOUT_MS = 30_000;
 
 /**
  * Reads that may be promised at the same time, so that each still fits into
@@ -55,6 +62,7 @@ export type AccountReadFailureReason =
   | 'session_down'
   | 'server_error'
   | 'no_access'
+  | 'empty'
   | 'too_large'
   | 'busy'
   | 'abandoned'
@@ -76,8 +84,21 @@ class AccountReadFailure extends Error {
   }
 }
 
+/** What the account needs from its session (PlatformSession). */
+export interface MarketSession extends PartnerSession {
+  /** True while a login is under way. */
+  readonly refreshing: boolean;
+}
+
+/** The account's session: PlatformSession with a limit on each login. */
+export function createMarketSession(
+  options: Omit<PlatformSessionOptions, 'loginTimeoutMs'>,
+): PlatformSession {
+  return new PlatformSession({ ...options, loginTimeoutMs: MARKET_LOGIN_TIMEOUT_MS });
+}
+
 export interface MarketReadAccountOptions {
-  session: PartnerSession;
+  session: MarketSession;
   http: PartnerHttpClient;
   /** The account's own SteamID64: its own inventory is read anonymously. Never logged. */
   ownSteamId: string;
@@ -87,7 +108,7 @@ export interface MarketReadAccountOptions {
 }
 
 export class MarketReadAccount {
-  private readonly session: PartnerSession;
+  private readonly session: MarketSession;
   private readonly http: PartnerHttpClient;
   private readonly ownSteamId: string;
   private readonly onOutcome?: MarketReadAccountOptions['onOutcome'];
@@ -129,6 +150,7 @@ export class MarketReadAccount {
       MAX_OUTSTANDING[queueClass] === 0 ||
       steamId === this.ownSteamId ||
       this.queue.cooldownRemainingSeconds() > 0 ||
+      this.session.refreshing ||
       // Also null while the session is down; not null for its one probe read.
       this.session.cookies() === null
     ) {
@@ -164,6 +186,10 @@ export class MarketReadAccount {
         },
       );
       if (detectShortRead(fetched)) throw new AccountReadFailure('error');
+      // "Empty" would close all of a seller's listings (05 §12.9).
+      if (fetched.items.length === 0 || fetched.totalInventoryCount == null) {
+        throw new AccountReadFailure('empty');
+      }
       this.failuresInARow = 0;
       this.queue.recordAccepted();
       result = { ok: true, fetched, pages };
@@ -184,10 +210,10 @@ export class MarketReadAccount {
   }
 
   /**
-   * The account was refused (`no_access`) and the anonymous read did not say
-   * the same: the account, not the inventory, is the likely cause.
+   * The account got no items (`no_access`, `empty`) and the anonymous read did
+   * not say the same: the account, not the inventory, is the likely cause.
    */
-  recordUnconfirmedRefusal(): void {
+  recordUnconfirmedAnswer(): void {
     this.recordFailure();
   }
 
@@ -225,7 +251,7 @@ export class MarketReadAccount {
           sent && err instanceof AccountReadFailure && err.reason === 'session_down';
         if (attempt === 1) {
           if (err instanceof AccountReadFailure && err.reason === 'server_error') continue;
-          if (sessionless && (await this.session.refreshAfterRejection())) {
+          if (sessionless && (await this.refreshSession(notAfter, callerSignal))) {
             refreshed = true;
             continue;
           }
@@ -235,6 +261,23 @@ export class MarketReadAccount {
         throw err;
       }
     }
+  }
+
+  /** False also when the read's time is up or its caller left; the login goes on without it. */
+  private refreshSession(notAfter: number, callerSignal: AbortSignal): Promise<boolean> {
+    const left = notAfter - Date.now();
+    if (left <= 0 || callerSignal.aborted) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const finish = (refreshed: boolean): void => {
+        clearTimeout(timer);
+        callerSignal.removeEventListener('abort', giveUp);
+        resolve(refreshed);
+      };
+      const giveUp = (): void => finish(false);
+      const timer = setTimeout(giveUp, left);
+      callerSignal.addEventListener('abort', giveUp);
+      this.session.refreshAfterRejection().then(finish, giveUp);
+    });
   }
 
   /** The `fetch` behind the page reader: hands on complete JSON pages, throws on the rest. */

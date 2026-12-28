@@ -2586,7 +2586,13 @@ Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu he
    ```
 
    Araç sonunda hesabın SteamID'sini ve belirtecin bitiş tarihini ekrana yazar: tarihi not edin, **ekran görüntüsünü paylaşmayın**.
-3. **Dosyayı sunucuya taşıyın** (deneme yayını; sunucuda aynı adlı boş dosyanın üstüne): `scp secrets\trial\steam_market_refresh_token.txt skinora-vps:/opt/skinora/secrets/trial/`. İçeriği sohbete ya da e-postaya yapıştırmayın. Taşıdıktan sonra PC'deki kopyayı silin.
+3. **Dosyayı sunucuya taşıyın** — aynı PowerShell penceresinde (deneme yayını; sunucuda aynı adlı boş dosyanın üstüne). 2. adım `sidecar-steam` klasöründe bitti, yol ona göredir:
+
+   ```powershell
+   scp ..\secrets\trial\steam_market_refresh_token.txt skinora-vps:/opt/skinora/secrets/trial/
+   ```
+
+   İçeriği sohbete ya da e-postaya yapıştırmayın. Taşıdıktan sonra PC'deki kopyayı silin.
 4. **Servisi yeniden oluşturun:** `$TRIAL up -d --force-recreate skinora-steam-sidecar` (üretimde `docker compose -f docker-compose.yml …`).
 5. **Bakın:**
 
@@ -2599,8 +2605,8 @@ Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu he
 | Görünen | Anlamı ve yapılacak |
 |---|---|
 | `MARKET_ACCOUNT_TOKEN_REFUSED` | Dosya okunamadı, bozuk, süresi geçmiş ya da platform hesabınınki. Satırdaki nedene göre 2. adım yinelenir |
-| `…_session_up 0` | Oturum kurulamadı. Log'da `"steamAccount":"market"` taşıyan `PLATFORM_SESSION_*` satırlarına bakın; o satırlar platform hesabını anlatmaz |
-| `…_reads_total` içinde `read` dışındaki sonuçlar | Okuma hesapla yapılamadı, girişsiz denendi. `rate_limited`: hesap 60 sn – 10 dk dinlenir |
+| `…_session_up 0` | Oturum kurulamadı ya da Steam girişe 30 sn içinde cevap vermedi (`did not answer the login`); servis kendisi yeniden dener. Log'da `"steamAccount":"market"` taşıyan `PLATFORM_SESSION_*` satırlarına bakın; o satırlar platform hesabını anlatmaz |
+| `…_reads_total` içinde `read` dışındaki sonuçlar | Okuma hesapla yapılamadı, girişsiz denendi. `rate_limited`: hesap 60 sn – 10 dk dinlenir. `empty`: hesaba 0 eşya döndü, girişsiz doğrulandı |
 | `…_token_expires_in_seconds` 30 günün (2.592.000) altında | 2–4. adımlar yinelenir. **Alarmı yoktur** (backlog `MarketAccountHasNoAlarm`); süre dolarsa pazar yeri girişsiz okumaya döner |
 
 **Hesabı bırakmak:** sır dosyasını boşaltın (silmeyin) ve 4. adımı yapın. **Sızıntı:** §Q.5'teki "Sızıntı" adımları bu hesap için de geçerlidir.

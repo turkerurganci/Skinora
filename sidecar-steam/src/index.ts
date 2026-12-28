@@ -13,7 +13,7 @@ import {
   loadMarketAccountCredential,
   type ConfiguredMarketAccount,
 } from './config/marketAccountCredentials.js';
-import { MarketReadAccount } from './platform/MarketReadAccount.js';
+import { createMarketSession, MarketReadAccount } from './platform/MarketReadAccount.js';
 import { PlatformSession } from './platform/PlatformSession.js';
 import { PlatformAccountQueue } from './platform/PlatformAccountQueue.js';
 import {
@@ -230,7 +230,7 @@ const marketAccount =
   marketCredential.status === 'configured' ? buildMarketAccount(marketCredential) : null;
 
 function buildMarketAccount(credential: ConfiguredMarketAccount) {
-  const session = new PlatformSession({
+  const session = createMarketSession({
     refreshToken: credential.refreshToken,
     refreshTokenExpiresAt: credential.expiresAt,
     log: logger.child({ steamAccount: 'market' }),

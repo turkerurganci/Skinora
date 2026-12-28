@@ -412,6 +412,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-28 (**T187 düzeltme (doğrulama tur 1) — v3.74:** §11.2: giriş süresi sınırı (30 sn, öneri — ⚠) ve giriş sürerken okuma verilmemesi; 0 eşya ve toplamsız cevap girişsiz doğrulanır; saatlik arka plan hakkı okuma başına bir kez sayılır. §11.10 Ö9'a gerçek okumada bakılacaklar.)
+
 2026-12-28 (**T187 — v3.73:** §11.2 ikinci okuma hesabı Steam servisinde kodda. "Kodda netleşenler (T187)" tablosu: hesabın ne zaman seçildiği, hangi okumaların verilmediği, aynı anda 3 okuma, cevap ile istek arası 3 sn, 401/403'ün girişsiz doğrulanması, dönüşe ayrılan 6 sn, 3.000 eşya sınırı (öneriler — ⚠).)
 
 2026-12-28 (**T185 düzeltme (doğrulama tur 1) — v3.72 (⚠ PARA):** §11.2: birleşen takas denetimi `samples: 0` + `joined: true` döner, örnek yalnız okumayı başlatan çağrıda sayılır; P2P'nin 10 saniyelik beklemesi istek başınadır, çok istekli işlemde birikir; katılan okuma ilk ayırmanın süresine bağlıdır; platform okuma sayacında `class`. §11.10 Ö1'in aracı.)
@@ -609,6 +611,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-28 (**T187 düzeltme:** §Q.8 3. adım aynı pencerede çalışır; tabloya giriş süresi sınırı ve `empty`.)
 
 2026-12-28 (**T187:** yeni §Q.8 pazar yerinin ikinci okuma hesabı (sahibin adımları); §K.10 kurulumdan önce boş sır dosyası; §L.9 sır satırı.)
 

@@ -91,7 +91,10 @@ export interface ReservedRead {
     readonly queueClass: MarketQueueClass;
     /** Epoch ms by which the account must have answered. */
     readonly notAfter: number;
+    /** The account has finished with this read. */
     release(): void;
+    /** The read was not needed: its place under the long limits returns as well. */
+    giveBack(): void;
   };
 }
 
@@ -137,6 +140,8 @@ interface Reservation {
   held: number;
   /** T187 — set when the inventory goes to the marketplace's account. */
   releaseAccount?: () => void;
+  /** T187 — the account read this anonymous place stands in for: one read, counted once. */
+  replaces?: MarketStart;
 }
 
 /** What the class limits count: dispatched requests and held places. */
@@ -147,7 +152,15 @@ interface Usage {
   /** Reads given to the marketplace's account; only the long limits count them. */
   accountStarts: MarketStart[];
   p2pQueueEmptyAt: number;
-  holds: { queueClass: MarketQueueClass; count: number; expiresAt: number }[];
+  holds: Hold[];
+  /** Reads promised to the account and not asked for yet; only the long limits count them. */
+  accountHolds: Hold[];
+}
+
+interface Hold {
+  queueClass: MarketQueueClass;
+  count: number;
+  expiresAt: number;
 }
 
 export class CommunityReadQueue implements TaskQueue {
@@ -272,36 +285,42 @@ export class CommunityReadQueue implements TaskQueue {
       return null;
     }
     if (this.longRoom(queueClass, usage, now) < 1) return null;
-    const hold = inventoryAccount.tryHold(inventory, queueClass, expiresAt);
-    if (hold.status === 'HELD') this.accountStarts.push({ at: now, queueClass });
-    return hold;
+    return inventoryAccount.tryHold(inventory, queueClass, expiresAt);
   }
 
   private accountRead(reservation: Reservation, release: () => void): ReservedRead {
     let place: Reservation | null = null;
+    const start: MarketStart = { at: Date.now(), queueClass: reservation.queueClass };
+    this.accountStarts.push(start);
     return {
       granted: 1,
       account: {
         queueClass: reservation.queueClass,
         notAfter: reservation.expiresAt - FALLBACK_RESERVE_MS,
         release,
+        giveBack: () => {
+          release();
+          this.dropAccountStart(start);
+        },
       },
       run: async (fn, options = {}) => {
-        place ??= this.takeAnonymousPlace(reservation);
+        place ??= this.takeAnonymousPlace(reservation, start);
         return this.runReserved(place, fn, options);
       },
     };
   }
 
   /** The account could not read: one anonymous place now, under the usual limits, or none. */
-  private takeAnonymousPlace(original: Reservation): Reservation {
+  private takeAnonymousPlace(original: Reservation, replaces: MarketStart): Reservation {
     const now = Date.now();
     const blocked = this.blockRemainingSeconds(now);
     if (blocked > 0) throw new SteamRateLimitedError('Steam block window is open', blocked);
     this.dropExpired(now);
     const { queueClass, marketLimit, inventory, expiresAt } = original;
     const request = { queueClass, inventory, tradeSamples: 0, marketLimitPerMinute: marketLimit };
-    if (this.room(request, this.usage(now), now) < 1) {
+    const usage = this.usage(now);
+    const accountStarts = usage.accountStarts.filter((s) => s !== replaces);
+    if (this.room(request, { ...usage, accountStarts }, now) < 1) {
       throw new Error('The marketplace account could not read and no anonymous place is free');
     }
     const place: Reservation = {
@@ -312,9 +331,14 @@ export class CommunityReadQueue implements TaskQueue {
       granted: { inventory: 1, tradeCheck: 0 },
       claimed: new Set<ReservationPart>(['inventory']),
       held: 1,
+      replaces,
     };
     this.reservations.set(randomUUID(), place);
     return place;
+  }
+
+  private dropAccountStart(start: MarketStart): void {
+    this.accountStarts = this.accountStarts.filter((s) => s !== start);
   }
 
   private async runReserved<T>(
@@ -356,6 +380,7 @@ export class CommunityReadQueue implements TaskQueue {
             this.waitingReads.delete(refuse);
             // A later page was never held: the reservation covers the first one.
             if (!options.continuation) reservation.held -= 1;
+            if (reservation.replaces) this.dropAccountStart(reservation.replaces);
           },
         }),
       ]);
@@ -430,6 +455,9 @@ export class CommunityReadQueue implements TaskQueue {
       holds: [...this.reservations.values()]
         .filter((r) => r.held > 0)
         .map((r) => ({ queueClass: r.queueClass, count: r.held, expiresAt: r.expiresAt })),
+      accountHolds: [...this.reservations.values()]
+        .filter((r) => r.releaseAccount && !r.claimed.has('inventory'))
+        .map((r) => ({ queueClass: r.queueClass, count: 1, expiresAt: r.expiresAt })),
     };
   }
 
@@ -459,7 +487,8 @@ export class CommunityReadQueue implements TaskQueue {
     const long = LONG_LIMITS[queueClass];
     if (!long) return Infinity;
     const starts = [...usage.marketStarts, ...usage.accountStarts];
-    return long.limit - countUsed(starts, usage.holds, at, long.periodMs, (c) => c === queueClass);
+    const holds = [...usage.holds, ...usage.accountHolds];
+    return long.limit - countUsed(starts, holds, at, long.periodMs, (c) => c === queueClass);
   }
 
   /** Seconds until one place frees up if nothing else arrives. */
@@ -467,7 +496,7 @@ export class CommunityReadQueue implements TaskQueue {
     const longPeriodMs = LONG_LIMITS[request.queueClass]?.periodMs ?? WINDOW_MS;
     const freeAt = [
       usage.p2pQueueEmptyAt,
-      ...usage.holds.map((h) => h.expiresAt),
+      ...[...usage.holds, ...usage.accountHolds].map((h) => h.expiresAt),
       ...usage.p2pStarts.map((t) => t + WINDOW_MS),
       ...[...usage.marketStarts, ...usage.accountStarts].flatMap((s) => [
         s.at + WINDOW_MS,

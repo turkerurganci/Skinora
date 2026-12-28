@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.73** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T187: §11.2 ikinci okuma hesabı Steam servisinde kodda; seçim, dönüş ve sınırları yazıldı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.74** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T187 düzeltme: §11.2 ikinci okuma hesabında giriş süresi sınırı, 0 eşya kuralı, arka plan hakkının sayımı; §11.10 Ö9. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -1949,12 +1949,13 @@ Yeni alıcı satırları siparişin 5 okumasıyla hesaplandı. Satıcı fiyatlar
 
 | Konu | Davranış |
 |---|---|
-| Ne zaman hesapla okunur | Hesap kurulu, oturumu açık, soğumada değil ve boş yeri varsa. Ayırma cevabının biçimi değişmez; çağıran hangi yolla okunduğunu bilmez. Envanter hesaba verilince anonim kuyrukta yer tutmaz, üç takas örneği ile envanter aynı işlemde sığabilir. Anonim yolun engel penceresi hesapla okumayı durdurmaz |
+| Ne zaman hesapla okunur | Hesap kurulu, oturumu açık, o sırada giriş yenilemiyor, soğumada değil ve boş yeri varsa. Ayırma cevabının biçimi değişmez; çağıran hangi yolla okunduğunu bilmez. Envanter hesaba verilince anonim kuyrukta yer tutmaz, üç takas örneği ile envanter aynı işlemde sığabilir. Anonim yolun engel penceresi hesapla okumayı durdurmaz |
 | Hesaba verilmeyen | `P2P`, `MARKET_VERIFY`, takas denetimi; örnekleri eksik kalan satın alma; hesabın **kendi** envanteri (ne cevap geldiği ölçülmedi) |
-| Aynı anda söz verilen okuma (öneri) | En çok 3; üçüncüsü yalnız satıcı onayınındır, arka plan yalnız hesap boşken. Dolu ise anonim yer aranır, o da yoksa "yoğun". Dakikalık bir kapasite sayısı değildir (Ö9). `marketLimitPerMinute` yalnız anonim yolu sınırlar; arka planın saatte 12 sınırı iki yolun toplamıdır |
+| Aynı anda söz verilen okuma (öneri) | En çok 3; üçüncüsü yalnız satıcı onayınındır, arka plan yalnız hesap boşken. Dolu ise anonim yer aranır, o da yoksa "yoğun". Dakikalık bir kapasite sayısı değildir (Ö9). `marketLimitPerMinute` yalnız anonim yolu sınırlar; arka planın saatte 12 sınırı iki yolun toplamıdır: girişsiz tekrarlanan okuma bir kez sayılır, kullanılmayan ya da süren okumaya katılan ayırma hak harcamaz |
 | Aralık | Bir cevabın bitişi ile sonraki isteğin başlangıcı arası en az 3 sn; sayfalar ve yinelemeler dahil |
-| Sonuç sayılan | Yalnız eksiksiz okunmuş envanter. 401 / 403 `null` ("yok" / "gizli") hesapla ölçülmediği için kesin sayılmaz, girişsiz sorulur (öneri) |
-| Yineleme | 5xx bir kez. Oturumsuz cevap (yönlendirme, HTML, gövdeli 401 / 403): oturum bir kez yenilenir, istek bir kez yinelenir. 429 yinelenmez, yalnız bu hesap 60 → 600 sn soğur; üst üste 3 başarısız okuma da aynı soğumayı başlatır (öneri) |
+| Sonuç sayılan | Yalnız eksiksiz okunmuş, içinde eşya olan envanter. 401 / 403 `null` ("yok" / "gizli"), **0 eşya** ve toplam sayısı olmayan cevap hesapla ölçülmediği için kesin sayılmaz, girişsiz sorulur (öneri). Girişsiz cevabın anlamı değişmez |
+| Yineleme | 5xx bir kez. Oturumsuz cevap (yönlendirme, HTML, gövdeli 401 / 403): oturum bir kez yenilenir, istek bir kez yinelenir. Okuma yenilemeyi en çok kendi 14. saniyesine kadar bekler, sonra girişsiz yola döner. 429 yinelenmez, yalnız bu hesap 60 → 600 sn soğur; üst üste 3 başarısız okuma da aynı soğumayı başlatır (öneri) |
+| Giriş süresi sınırı | Bu hesabın bir girişi en çok 30 sn sürer (öneri). Aşılırsa başarısız giriş sayılır: oturum göstergesi 0 olur, okumalar girişsiz yapılır, giriş 1 → 2 → 4 → … → 30 dk arayla yeniden denenir; geç gelen cevap kullanılmaz. Giriş sürerken yeni okuma hesaba verilmez. Platform hesabında sınır yoktur (P2P değişmez; backlog `PlatformLoginHasNoTimeout`) |
 | Girişsiz yola dönüş | Okuma o anda anonim kuyrukta olağan sınırlarla yer arar. Aynı 20 saniye içindedir; son 6 saniye buna ayrılır (öneri). Yer yoksa `STEAM_UNAVAILABLE`, engel penceresi açıksa `STEAM_RATE_LIMITED` |
 | Büyük envanter | 3.000 eşyadan büyük envanter ilk sayfadan sonra girişsiz okunur: 3 sn aralıkla 20 saniyeye sığmaz (öneri) |
 | İstek | `GET /inventory/{steamId}/730/2`; başka yol, yöntem ya da teklif ucu göndermeden reddedilir. `Referer` o profilin envanter sayfasıdır |
@@ -2244,7 +2245,7 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 | Ö6 | Defter mutabakatının süresi | Test ağında 200 ve 1.000 adresle tam tur | Mutabakatın bütün adresleri kapsaması | Tur süresi alarmı |
 | Ö7 | Fazla sayıda adreste ilerleme ucunun doğruluğu | Sahte zincir testi: geciken, bölünen ve reddedilen bildirim; ayrıca servis yeniden başlatılarak | İlerleme ucu; açılıştan önce | §11.4'teki söz |
 | Ö8 | TRON kesinleşme payı (5 dk) | Ana ağda 100 bloğun kesinleşme süresi | TRON açılmadan önce | `marketplace.tron.payment_grace_minutes` |
-| Ö9 | İkinci okuma hesabı: aynı IP'deki iki hesabın sınırı ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu; hesabın kendi envanteri, takas bağlantısı kayıtlı olmayan satıcı ve gizli envanter ne cevap veriyor | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve girişsiz yol hemen denenir; sonra üç özel hâl tek tek okunur | İkinci okuma hesabı; açılıştan önce | §11.2 kuyruk tablosu, hangi okumanın girişsiz yolda kalacağı |
+| Ö9 | İkinci okuma hesabı: aynı IP'deki iki hesabın sınırı ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu; hesabın kendi envanteri, takas bağlantısı kayıtlı olmayan satıcı ve gizli envanter ne cevap veriyor | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve girişsiz yol hemen denenir; sonra üç özel hâl tek tek okunur. **Gerçek okumada bakılacaklar:** gizli ve boş envanterde hesaba ne dönüyor (`null`, 0 eşya, gövdeli 401 / 403); gövdeli 401 / 403 gelirse servis bunu oturum düşmesi sayar ve tek satıcı hesabın oturumunu kapattırabilir (okuma yine girişsiz yapılır) | İkinci okuma hesabı; açılıştan önce | §11.2 kuyruk tablosu, hangi okumanın girişsiz yolda kalacağı |
 
 ### 11.11 İzlenebilirlik
 

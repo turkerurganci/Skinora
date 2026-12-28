@@ -86,26 +86,28 @@ interface TokenClaims {
 /**
  * The claims of a Steam refresh token, or a {@link PlatformCredentialInvalidError}.
  * Exported for the session (which re-checks `exp` while running) and tests.
+ * `spec` names the account and its login in the messages.
  */
-export function readRefreshTokenClaims(token: string, now: Date): TokenClaims {
+export function readRefreshTokenClaims(
+  token: string,
+  now: Date,
+  spec: RefreshTokenSpec = PLATFORM_TOKEN,
+): TokenClaims {
+  const { label, loginTool, runbook } = spec;
   const parts = token.split('.');
   if (parts.length !== 3 || parts.some((p) => p.length === 0)) {
     throw new PlatformCredentialInvalidError(
-      'The platform refresh token is not a JWT (three dot-separated parts) — run the login tool again (DEPLOY_RUNBOOK "Platform Steam hesabı").',
+      `The ${label} is not a JWT (three dot-separated parts) — run the login tool again (${runbook}).`,
     );
   }
   let payload: unknown;
   try {
     payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
   } catch {
-    throw new PlatformCredentialInvalidError(
-      'The platform refresh token payload is not JSON (not shown).',
-    );
+    throw new PlatformCredentialInvalidError(`The ${label} payload is not JSON (not shown).`);
   }
   if (payload === null || typeof payload !== 'object') {
-    throw new PlatformCredentialInvalidError(
-      'The platform refresh token payload is not an object.',
-    );
+    throw new PlatformCredentialInvalidError(`The ${label} payload is not an object.`);
   }
   const claims = payload as { aud?: unknown; exp?: unknown; sub?: unknown };
   const aud = Array.isArray(claims.aud)
@@ -115,26 +117,24 @@ export function readRefreshTokenClaims(token: string, now: Date): TokenClaims {
       : [];
   if (!aud.includes('web')) {
     throw new PlatformCredentialInvalidError(
-      'The platform refresh token is not a WebBrowser token (audience "web" missing) — log in with the platform login tool, which asks for a WebBrowser token.',
+      `The ${label} is not a WebBrowser token (audience "web" missing) — log in with ${loginTool}, which asks for a WebBrowser token.`,
     );
   }
   if (!aud.includes('derive')) {
     throw new PlatformCredentialInvalidError(
-      'The platform token is an access token, not a refresh token (audience "derive" missing).',
+      `The ${label.replace(' refresh', '')} is an access token, not a refresh token (audience "derive" missing).`,
     );
   }
   if (typeof claims.sub !== 'string' || !STEAM_ID64.test(claims.sub)) {
-    throw new PlatformCredentialInvalidError(
-      'The platform refresh token carries no SteamID64 subject.',
-    );
+    throw new PlatformCredentialInvalidError(`The ${label} carries no SteamID64 subject.`);
   }
   if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp)) {
-    throw new PlatformCredentialInvalidError('The platform refresh token carries no expiry (exp).');
+    throw new PlatformCredentialInvalidError(`The ${label} carries no expiry (exp).`);
   }
   const expiresAt = new Date(claims.exp * 1000);
   if (expiresAt.getTime() <= now.getTime()) {
     throw new PlatformCredentialInvalidError(
-      `The platform refresh token expired at ${expiresAt.toISOString()} — log in again with the platform login tool (DEPLOY_RUNBOOK "Platform Steam hesabı").`,
+      `The ${label} expired at ${expiresAt.toISOString()} — log in again with ${loginTool} (${runbook}).`,
     );
   }
   return { steamId: claims.sub, expiresAt };
@@ -146,12 +146,17 @@ export interface RefreshTokenSpec {
   /** The development-only variable; `<variable>_FILE` overrides the path. */
   readonly variable: string;
   readonly defaultPath: string;
+  /** How a message names the login tool, and the runbook section to follow. */
+  readonly loginTool: string;
+  readonly runbook: string;
 }
 
 const PLATFORM_TOKEN: RefreshTokenSpec = {
   label: 'platform refresh token',
   variable: 'STEAM_PLATFORM_REFRESH_TOKEN',
   defaultPath: DEFAULT_PLATFORM_REFRESH_TOKEN_PATH,
+  loginTool: 'the platform login tool',
+  runbook: 'DEPLOY_RUNBOOK "Platform Steam hesabı"',
 };
 
 /** Reads the platform refresh token. Throws a {@link CredentialError}. */
@@ -200,7 +205,7 @@ export function loadSteamRefreshToken(
   }
   const token = fromFile ?? fromEnv;
   if (token === '') return { configured: false, source: 'none', path };
-  const claims = readRefreshTokenClaims(token, now);
+  const claims = readRefreshTokenClaims(token, now, spec);
   return {
     configured: true,
     refreshToken: token,

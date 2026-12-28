@@ -187,7 +187,7 @@ export const platformRefreshTokenExpiresInSeconds = new client.Gauge({
  */
 export const marketAccountReadsTotal = new client.Counter({
   name: 'skinora_steam_market_account_reads_total',
-  help: 'Marketplace account inventory reads by class and result (read / rate_limited / session_down / server_error / no_access / too_large / busy / abandoned / error)',
+  help: 'Marketplace account inventory reads by class and result (read / rate_limited / session_down / server_error / no_access / empty / too_large / busy / abandoned / error)',
   labelNames: ['class', 'result'] as const,
 });
 

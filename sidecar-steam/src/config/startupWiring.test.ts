@@ -471,6 +471,7 @@ describe('sidecar startup — the marketplace reading account (T187)', () => {
   };
   const valid = tokenFile('market-valid', ACCOUNT, 4_000_000_000);
   const expired = tokenFile('market-expired', ACCOUNT, 1_700_000_000);
+  const impossibleExpiry = tokenFile('market-impossible-expiry', ACCOUNT, 1e15);
   const record = join(dir, 'market-requests');
   const preload = join(dir, 'fake-steam-market.mjs');
   writeFileSync(
@@ -491,7 +492,7 @@ describe('sidecar startup — the marketplace reading account (T187)', () => {
       "  if (url.includes('/profiles/')) {",
       "    return new Response('<profile><isLimitedAccount>0</isLimitedAccount></profile>');",
       '  }',
-      '  return new Response(\'{"success":1,"total_inventory_count":0}\');',
+      '  return new Response(\'{"success":1,"total_inventory_count":1,"assets":[{"assetid":"1","classid":"1","instanceid":"0"}],"descriptions":[{"classid":"1","instanceid":"0"}]}\');',
       '};',
       '',
     ].join('\n'),
@@ -564,6 +565,7 @@ describe('sidecar startup — the marketplace reading account (T187)', () => {
     ['an empty file', files.blank, false],
     ['a directory where the file should be', files.directory, true],
     ['an expired token', expired, true],
+    ['a token whose expiry is no date', impossibleExpiry, true],
   ])(
     '%s: listens and reads anonymously',
     async (_label, path, reported) => {
@@ -579,6 +581,37 @@ describe('sidecar startup — the marketplace reading account (T187)', () => {
     },
     30_000,
   );
+
+  // Both logins hang; the preload shortens a 30 s timer to 50 ms.
+  it('a login that never answers is cut off for this account only, not for the platform account', async () => {
+    const hanging = join(dir, 'hanging-login.mjs');
+    writeFileSync(
+      hanging,
+      [
+        "import { createRequire } from 'node:module';",
+        `const require = createRequire(${JSON.stringify(join(SIDECAR_ROOT, 'package.json'))});`,
+        "require('steam-session').LoginSession.prototype.getWebCookies = () => new Promise(() => {});",
+        'const real = globalThis.setTimeout;',
+        'globalThis.setTimeout = (fn, ms, ...args) => real(fn, ms === 30_000 ? 50 : ms, ...args);',
+        '',
+      ].join('\n'),
+    );
+    const startup = await start(
+      {
+        ...production,
+        STEAM_MARKET_REFRESH_TOKEN_FILE: valid,
+        STEAM_PLATFORM_REFRESH_TOKEN_FILE: tokenFile('platform-valid', BUYER, 4_000_000_000),
+        NODE_OPTIONS:
+          `${process.env.NODE_OPTIONS ?? ''} --import=${pathToFileURL(hanging).href}`.trim(),
+      },
+      () => new Promise((done) => setTimeout(done, 1_000)),
+    );
+    const failed = startup.output
+      .split('\n')
+      .filter((line) => line.includes('PLATFORM_SESSION_REFRESH_FAILED'));
+    expect(failed, startup.output).toHaveLength(1);
+    expect(failed[0]).toContain('"steamAccount":"market"');
+  }, 30_000);
 
   it('the token as a plain variable stops the service, like every other secret', async () => {
     const startup = await start({ ...production, STEAM_MARKET_REFRESH_TOKEN: 'plain-token' });

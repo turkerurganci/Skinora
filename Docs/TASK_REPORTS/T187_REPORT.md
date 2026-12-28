@@ -1,6 +1,6 @@
 # T187 — Pazar yeri için ikinci Steam okuma hesabı
 
-**Faz:** F10 (G2) | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-28
+**Faz:** F10 (G2) | **Durum:** ⏳ Devam ediyor — doğrulama tur 1 FAIL düzeltildi, tur 2 bekliyor | **Tarih:** 2026-12-28
 
 ---
 
@@ -19,7 +19,7 @@ Pazar yerinin satıcı envanteri okumaları (satın alma, onay, yayın, arka pla
 | `platform/PartnerInventoryFetcher.ts`, `trade/HttpInventoryFetcher.ts` | Yalnız tip ve dışa açılan sayfa boyu sabiti |
 | `metrics.ts`, `index.ts` | Üç gösterge, bir sayaç; bağlama, açılış ve kapanış |
 
-Compose: yeni sır `steam_market_refresh_token` yalnız Steam servisine bağlanır. Belgeler: 05 v3.68, 08 v3.73 (§2.5a, §2.6, §11.2), DEPLOY_RUNBOOK §Q.8 (sahibin adımları), §K.10 (kurulumdan önce boş dosya), §L.9; `secrets/README.md`, `.env.example`.
+Compose: yeni sır `steam_market_refresh_token` yalnız Steam servisine bağlanır. Belgeler: 05 v3.68, 08 v3.74 (§2.5a, §2.6, §11.2, §11.10), DEPLOY_RUNBOOK §Q.8 (sahibin adımları), §K.10 (kurulumdan önce boş dosya), §L.9; `secrets/README.md`, `.env.example`.
 
 ## Kabul kriterleri
 
@@ -28,7 +28,7 @@ Compose: yeni sır `steam_market_refresh_token` yalnız Steam servisine bağlan�
 | 1 | Dört pazar yeri sınıfı ikinci hesapta, platform hesabının kuyruğunda değil; teslim, mutabakat, ödeme doğrulaması yerinde | ✓ | `MarketReadAccount.test.ts` "which reads go…"; `MARKET_VERIFY` iki ayrı yerde kapalı. `startupWiring.test.ts` aynı yolu `index.ts` üzerinden dener |
 | 2 | En az 3 sn; 500 geçici, bir kez yinelenir | ✓ | "3 seconds between reads, and the 500" (sahte saat; cevabın bitişinden sayılır, sayfalar dahil) |
 | 3 | Yalnız `GET` izin listesi, teklif ucu yok | ✓ | "secrecy and read-only", `PlatformHttpClient` testleri |
-| 4 | Engel, kapalı hesap, düşen oturum → girişsiz yol | ✓ | "falling back to the anonymous read" (üç hâl ayrı test). Para ve sipariş kodu değişmedi |
+| 4 | Engel, kapalı hesap, düşen oturum → girişsiz yol | ✓ | "falling back to the anonymous read" (üç hâl ayrı test); yavaş ve asılı giriş: "lost session while Steam answers the new login late or never" (tur 1, B1). Para ve sipariş kodu değişmedi |
 | 5 | Hesap tanımlı değilse T185 | ✓ | Dosya yok / boş / dizin / süresi geçmiş: servis açılır, okuma girişsiz (`startupWiring.test.ts`); T185'in testleri değişmeden yeşil |
 | 6 | Kimlik yalnız sır | ✓ | Log ve ölçüm testleri; farkın taraması: yalnız uydurma SteamID'ler (`…001`, `…002`, `…099`), belirteç yok |
 | 7 | Takas kısıtı denetimi hesaba geçmez | ✓ | Aynı testler: takas isteği hep çerezsiz |
@@ -83,28 +83,52 @@ Her satır tek başına bozuldu, `src/platform`, `src/queue`, `src/config` ve `m
 
 | Ne | Sonuç |
 |---|---|
-| `sidecar-steam` vitest | 573/573 (T185'te 515) |
+| `sidecar-steam` vitest | 598/598 (tur 1'den önce 573, T185'te 515) |
 | Tip denetimi, eslint, prettier | temiz |
 | `scripts/compose-secrets` ve `compose-exposure` | 52/52 (yalnız `docker compose config`; konteyner açmaz) |
 | Backend testleri | Koşulmadı: backend değişmedi (görev talimatı); CI koşar |
 | `scripts/` altındaki öteki testler | Tamamlanmadı: bir kısmı Docker ister; CI koşar |
 
-Yeniden üretim testi yok: görev hata düzeltmesi değil.
+Yeniden üretim testi yalnız tur 1 düzeltmesinde var (aşağıda); görevin kendisi hata düzeltmesi değildir.
+
+## Doğrulama tur 1 (FAIL) ve düzeltmeler
+
+Bakılan commit `ef7d623f`. Verdict'i düşüren tek bulgu B1'dir; N1–N8 küçük notlardır.
+
+| Bulgu | Yapılan |
+|---|---|
+| **B1** Oturum yenilemesinin süre sınırı yok: okuma 20 sn'yi aşıyor, girişsiz yola dönmüyor | Önce kırmızı test (`43dcb43f`): 15 sn, 25 sn ve hiç bitmeyen girişte 3/3, bir saatte 20 onayda 0/20 okundu. Düzeltme: (1) okuma yenilemeyi en çok kendi son anına ya da istemci kopana kadar bekler, sonra girişsiz yola döner; (2) giriş sürerken yeni okuma hesaba verilmez; (3) bu hesabın girişi 30 sn'de kesilir: başarısız sayılır, gösterge 0 olur, 1 → 30 dk düzeni işler, geç cevap kullanılmaz. Sınır `PlatformSession`'da seçeneklidir, platform hesabında kapalıdır (test: birim ve `index.ts` üzerinden) |
+| **N1** Hesaptan 0 eşya kesin sayılıyor | 0 eşya ya da toplamsız cevap girişsiz sorulur (`empty`); girişsiz cevap doğrulamazsa hesabın hatası sayılır |
+| **N2** Kullanılmayan ayırma saatlik haktan düşüyor | Hak okuma başlarken yazılır; süresi dolan ya da süren okumaya katılan ayırma geri verir; girişsiz tekrarlanan okuma bir kez sayılır |
+| **N3** Geçersiz tarihli belirteç servisi durduruyor | İkinci hesapta "kullanılamaz" sayılır, servis açılır. Platform belirtecinde davranış aynı: backlog `PlatformTokenImpossibleExpiryStopsService` |
+| **N4** Hata metni platform hesabını gösteriyor | Metin hesabı, giriş aracını ve §Q.8'i söyler; platform hesabının metinleri aynı |
+| **N5** Runbook 3. adım aynı pencerede çalışmıyor | Yol `sidecar-steam` klasörüne göre yazıldı |
+| **N6**, **N8** | Bilinen sınır (aşağıda); N8 ayrıca 08 Ö9'da |
+| **N7** Dönüşte alınan yerin tutulduğunu sınayan test yok | Test eklendi; koruma kaldırılınca kırmızı |
+| Kapsam dışı: platform hesabında aynı sınırsız bekleme | Değiştirilmedi (O1): backlog `PlatformLoginHasNoTimeout` |
+
+Değişen kendi testi: `startupWiring.test.ts` taklidi artık 0 yerine 1 eşya döner; 0 eşya artık hesaptan kesin sayılmıyor.
+
+**Düzeltmenin bozmaları** (aynı yöntem, 20/20 kırmızı): okuma yenilemeyi sınırsız bekler · istemci kopması yenilemeyi kesmez · giriş sürerken hesap seçilir · girişe süre sınırı yok · süresi dolan girişte eski çerez kalır · platform hesabına da sınır gelir · `index.ts` sınırsız oturum kurar · 0 eşya kesin sayılır · toplamsız cevap kesin sayılır · doğrulanmayan boş cevap sayılmaz · doğrulanan boş cevap da sayılır · kullanılmayan ayırma hak harcar · bekleyen söz uzun sınırda sayılmaz · yeniden dene süresi sözü görmez · birleşen okuma hak harcar · girişsiz yineleme iki hak harcar · dönüş kendi hakkına takılır · dönüşte alınan yer tutulmaz · geçersiz tarih denetimi yok · hata metni platform hesabını söyler.
 
 ## Emin olmadıklarım (⚠ öneriler)
 
 1. **Aynı anda en çok 3 söz** (satın alma ve yayın 2, üçüncüsü onayın, arka plan yalnız boşken). Belgede sayı yoktu; Ö9 ölçülünce değişebilir.
-2. **401 / 403 `null` hesapla gelirse kesin sayılmaz**, girişsiz sorulur; bu cevabın girişli okumadaki anlamı ölçülmedi.
+2. **401 / 403 `null`, 0 eşya ya da toplamsız cevap hesapla gelirse kesin sayılmaz**, girişsiz sorulur; bu cevabın girişli okumadaki anlamı ölçülmedi.
 3. **Dönüş için son 6 saniye ayrılır.** Hesap 14 saniyede cevap veremezse vazgeçilir.
 4. **3.000 eşyadan büyük envanter** ilk sayfadan sonra girişsiz okunur. Bu satıcılar her okumada bir hesap isteği de harcar ve girişsiz yerleri garanti değildir.
 5. **Üst üste 3 başarısız okuma** 429 gibi soğutur.
 6. **Hesabın girişsiz sayılması:** Steam geçersiz çerezi yok sayıp 200 dönerse servis oturumu açık sanır; okuma yine doğrudur, ama hız girişsiz sınırdan yenir. Ölçülmedi.
-7. **Gizli envantere 200 ve 0 eşya** dönülürse boş sanılır; girişsiz yolda da böyledir. Ö9'da bakılmalı.
+7. **Giriş süresi sınırı 30 sn** seçildi; gerçek giriş süresi ölçülmedi. Sınır dolunca çalışan bir çerez de bırakılır: süresi gelen olağan yenileme asılırsa hesap en az bir dakika kullanılmaz, okuma girişsiz yapılır.
+8. **Giriş 14–30 sn sürüp başarılı olur ama Steam yeni çerezi yine reddederse** okuma girişsiz yola 14. saniyede döner; bu ret sayılmaz, çünkü yenilenen çerezle istek atılmamıştır. Hesap boştayken gelen her okuma aynı beklemeyi yaşayabilir.
+9. **Hep girişsiz sorulan boş envanter** her okumada bir hesap, bir girişsiz istek harcar.
 
 ## Bilinen sınırlar
 
 - Hesap düşerse ya da belirtecin süresi yaklaşırsa alarm yok, yalnız ölçüm: backlog `MarketAccountHasNoAlarm`.
-- "Platform hesabıyla aynı mı" denetimi platform belirteci geçersizse yapılamaz.
+- "Platform hesabıyla aynı mı" denetimi platform belirteci geçersizse yapılamaz (N6). O anda platform oturumu zaten kapalıdır; belirteç düzelip servis açılınca denetim çalışır.
+- Gizli envanter hesaba **gövdeli** 401 / 403 dönerse servis bunu oturum düşmesi sayar; tek satıcı hesabın oturumunu kapattırabilir (N8). Okuma yine girişsiz yapılır. Gerçek okumada bakılacak (08 §11.10, Ö9).
+- Süre sınırı dolan girişin isteği iptal edilemez (`steam-session` iptal sunmuyor); cevabı yok sayılır.
 - Giriş aracı ortaktır: ekranda "PLATFORM account" yazar ve SteamID'yi sahibin ekranına basar (§Q.8 uyarır).
 - İkinci hesabın oturum log satırları ortak metni taşır; `steamAccount: "market"` alanıyla ayrılır.
 - Pazar yerinin sunucu tarafı henüz yok (T186): birleşince hiçbir akış bu hesabı kullanmaz.
@@ -126,5 +150,5 @@ Belirteç yalnız dosyadan okunur; geliştirme dışında değişkenle verilirse
 
 ## Commit & PR
 
-- Dal: `task/T187-ikinci-okuma-hesabi` · kod `de009c7c`
+- Dal: `task/T187-ikinci-okuma-hesabi` · kod `de009c7c`, tur 1 yeniden üretim `43dcb43f`, düzeltme sonraki commit
 - PR: #434
