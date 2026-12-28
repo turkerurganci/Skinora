@@ -61,7 +61,10 @@ public abstract class HeldPayoutCompletionScenario : PaymentOutcomeScenario
         new(
             ctx, new OutboxService(ctx), new AuditLogger(ctx, Clock), Scheduling(ctx),
             new TimeoutFreezeService(ctx, Mock.Of<IBackgroundJobScheduler>(), Scheduling(ctx), Clock),
-            PostCancel(ctx), Clock, Step(ctx));
+            PostCancel(ctx), Clock, Step(ctx), Completer(ctx));
+
+    protected PaidTransactionCompleter Completer(AppDbContext ctx) =>
+        new(ctx, Reputation(ctx), Clock, NullLogger<PaidTransactionCompleter>.Instance);
 
     /// <summary>Zincir ödemeyi kesinleşmiş sayar; gerçek onay işi satırı kesinleştirip olayı yayınlar.</summary>
     protected async Task ConfirmPayoutOnChainAsync()
@@ -103,6 +106,66 @@ public abstract class HeldPayoutCompletionScenario : PaymentOutcomeScenario
             message.ProcessedAt = Clock.GetUtcNow().UtcDateTime;
             await ctx.SaveChangesAsync();
         }
+    }
+
+    /// <summary>Ödeme tutma sırasında kesinleşti, olayı da tutma sırasında dağıtıldı: takılan hâl.</summary>
+    protected async Task<Transaction> SeedPaidDuringHoldAsync(BlockchainNetwork network = BlockchainNetwork.TRON)
+    {
+        var tx = await SeedPayoutOnChainAsync(network);
+        await HoldAsync(tx.Id);
+        await ConfirmPayoutOnChainAsync();
+        await DeliverPayoutEventsAsync(tx.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await TransactionAsync(tx.Id)).Status);
+        return tx;
+    }
+
+    /// <summary>
+    /// Dondurma kalktı ama tamamlama adımı çalışmadan süreç öldü (ya da bu kod
+    /// yokken kaldırıldı): ödemesi onaylı, tutması yok, ITEM_DELIVERED.
+    /// </summary>
+    protected async Task<Transaction> SeedStuckAsync(BlockchainNetwork network = BlockchainNetwork.TRON)
+    {
+        var tx = await SeedPaidDuringHoldAsync(network);
+        await ReleaseAsync(tx.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await TransactionAsync(tx.Id)).Status);
+        return tx;
+    }
+
+    /// <summary>Dakikalık tarama.</summary>
+    protected async Task ScanPaidAsync()
+    {
+        await using var ctx = CreateContext();
+        await Completer(ctx).ExecuteAsync();
+    }
+
+    /// <summary>
+    /// İşlemin COMPLETED kaydından hemen önce, bir kez çalışır (yarış ve hata
+    /// testleri). Zincir EF olayı eşzamanlı olduğu için eşzamanlı beklenir.
+    /// </summary>
+    protected static void BeforeCompletionIsSaved(AppDbContext ctx, Func<Task> action)
+    {
+        Func<Task>? pending = action;
+        ctx.SavingChanges += (_, _) =>
+        {
+            var completes = ctx.ChangeTracker.Entries<Transaction>().Any(e =>
+                e.State == EntityState.Modified && e.Entity.Status == TransactionStatus.COMPLETED);
+            if (completes && Interlocked.Exchange(ref pending, null) is { } first)
+            {
+                Task.Run(first).GetAwaiter().GetResult();
+            }
+        };
+    }
+
+    /// <summary>Tamamlanma bir kez: durum, geçmiş satırı, iki tarafın sayacı ve bildirimler.</summary>
+    protected async Task AssertCompletedOnceAsync(Guid transactionId)
+    {
+        Assert.Equal(TransactionStatus.COMPLETED, (await TransactionAsync(transactionId)).Status);
+        Assert.Equal(1, await CompletionHistoryCountAsync(transactionId));
+        Assert.Equal(1, await CompletedCountAsync(Seller.Id));
+        Assert.Equal(1, await CompletedCountAsync(Buyer.Id));
+        Assert.Equal(1, Notifications.Count(n => n.Type == NotificationType.SELLER_PAYMENT_SENT));
+        Assert.Equal(2, Notifications.Count(n => n.Type == NotificationType.TRANSACTION_COMPLETED));
+        Assert.Single(await EventsAsync<PayoutCompletedEvent>(transactionId));
     }
 
     protected async Task<ReleaseEmergencyHoldOutcome> ResumeAsync(Guid transactionId)

@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.Shared.Enums;
@@ -7,6 +9,7 @@ using Skinora.Shared.Tests.Integration;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.PaymentMonitoring;
+using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Infrastructure.Persistence;
 using Skinora.Transactions.Tests.Helpers;
@@ -61,7 +64,187 @@ public class PostCancelRearmTests : IntegrationTestBase
         Assert.Contains(deposit.Address, service.PostCancel.Keys);
     }
 
+    [Fact]
+    public async Task An_Address_Is_Registered_With_Its_Original_Cancel_Moment_And_Start_Block()
+    {
+        var deposit = await SeedCancelledAsync(BlockchainNetwork.ETHEREUM, cancelledAgo: TimeSpan.FromDays(3));
+
+        await RunMinuteAsync();
+
+        var request = Assert.Single(_ethereum.PostCancel).Value;
+        Assert.Equal(Now.AddDays(-3), request.CancelledAt);
+        Assert.Equal("POST_CANCEL_7D", request.InitialState);
+        Assert.Equal(Now.AddDays(4), request.InitialStateExpiresAt);
+        Assert.Equal(deposit.MonitorFromBlock, request.WatchFromBlock);
+        Assert.Equal(deposit.Id, request.PaymentAddressId);
+        Assert.Equal(deposit.TransactionId, request.TransactionId);
+        Assert.Equal(
+            Contracts().ResolveContractAddress(BlockchainNetwork.ETHEREUM, StablecoinType.USDT),
+            request.ExpectedContract);
+        Assert.Empty(_tron.PostCancel);
+    }
+
+    [Fact]
+    public async Task An_Address_That_Is_Still_Watched_Costs_Two_Local_Calls_And_Changes_Nothing()
+    {
+        var deposit = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromHours(2));
+        await RunMinuteAsync();
+        var registered = _tron.PostCancel[deposit.Address];
+        _tron.Calls.Clear();
+
+        await RunMinuteAsync();
+
+        Assert.Equal(["stop", "post-cancel-start"], _tron.Calls);
+        Assert.Same(registered, _tron.PostCancel[deposit.Address]);
+        var row = await ReloadAsync(deposit);
+        Assert.Equal(MonitoringStatus.POST_CANCEL_24H, row.MonitoringStatus);
+        Assert.Equal(deposit.MonitoringExpiresAt, row.MonitoringExpiresAt);
+    }
+
+    [Fact]
+    public async Task An_Address_Whose_Active_Monitor_Is_Still_Running_Leaves_That_Registry()
+    {
+        var deposit = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromMinutes(1));
+        _tron.Active[deposit.Address] = null!;
+
+        await RunMinuteAsync();
+
+        Assert.Empty(_tron.Active);
+        Assert.Contains(deposit.Address, _tron.PostCancel.Keys);
+    }
+
+    [Fact]
+    public async Task A_Service_Down_Past_The_End_Of_A_State_Gets_The_Address_Back()
+    {
+        // Servis 24. saatte kapalıydı ve geçişi bildirmedi: satır üçüncü günde
+        // hâlâ 24 saatlik hâlin (geçmiş) bitişini taşıyor.
+        var deposit = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromHours(2));
+        _clock.Advance(TimeSpan.FromDays(2));
+
+        await RunMinuteAsync();
+
+        var request = _tron.PostCancel[deposit.Address];
+        Assert.Equal(Now.AddHours(-2), request.CancelledAt);
+        Assert.Equal("POST_CANCEL_24H", request.InitialState);
+    }
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task An_Address_Whose_Thirty_Days_Are_Over_Is_Not_Registered_Again_And_Is_Closed(
+        BlockchainNetwork network)
+    {
+        var deposit = await SeedCancelledAsync(network, cancelledAgo: TimeSpan.FromDays(30));
+        var service = Service(network);
+
+        await RunMinuteAsync();
+        // Servisin kendi STOPPED bildirimi önce beklenir.
+        Assert.Empty(service.Calls);
+        Assert.Equal(MonitoringStatus.POST_CANCEL_30D, (await ReloadAsync(deposit)).MonitoringStatus);
+
+        _clock.Advance(EnsurePostCancelMonitorJob.CloseGrace);
+        await RunMinuteAsync();
+
+        Assert.Empty(service.PostCancel);
+        Assert.Equal(["post-cancel-stop"], service.Calls);
+        var row = await ReloadAsync(deposit);
+        Assert.Equal(MonitoringStatus.STOPPED, row.MonitoringStatus);
+        Assert.Null(row.MonitoringExpiresAt);
+
+        service.Calls.Clear();
+        await RunMinuteAsync();
+        Assert.Empty(service.Calls);
+    }
+
+    [Fact]
+    public async Task A_Close_The_Service_Did_Not_Acknowledge_Is_Not_Stamped()
+    {
+        var deposit = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(31));
+        _tron.Answer = BlockchainSidecarStatus.Unavailable;
+
+        await RunMinuteAsync();
+        Assert.Equal(MonitoringStatus.POST_CANCEL_30D, (await ReloadAsync(deposit)).MonitoringStatus);
+
+        _tron.Answer = BlockchainSidecarStatus.Success;
+        await RunMinuteAsync();
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(deposit)).MonitoringStatus);
+    }
+
+    [Fact]
+    public async Task A_Network_That_Does_Not_Answer_Costs_One_Call_And_Does_Not_Hold_Back_The_Other()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromHours(3));
+        }
+        var ethereum = await SeedCancelledAsync(BlockchainNetwork.ETHEREUM, cancelledAgo: TimeSpan.FromDays(8));
+        _tron.Answer = BlockchainSidecarStatus.Unavailable;
+
+        await RunMinuteAsync();
+
+        Assert.Equal(["stop"], _tron.Calls);
+        Assert.Contains(ethereum.Address, _ethereum.PostCancel.Keys);
+    }
+
+    [Fact]
+    public async Task An_Address_The_Service_Refuses_Does_Not_Hold_Back_The_Others()
+    {
+        var older = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(3));
+        var refused = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromHours(3));
+        _tron.Refused = refused.Address;
+
+        await RunMinuteAsync();
+
+        Assert.Equal([older.Address], _tron.PostCancel.Keys);
+    }
+
+    [Fact]
+    public async Task Addresses_That_Are_Not_In_A_Post_Cancel_State_Are_Not_Touched()
+    {
+        var stopped = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(3));
+        var deleted = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(3));
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<PaymentAddress>().Where(p => p.Id == stopped.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.MonitoringStatus, MonitoringStatus.STOPPED));
+            await ctx.Set<PaymentAddress>().Where(p => p.Id == deleted.Id)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(p => p.IsDeleted, true)
+                    .SetProperty(p => p.DeletedAt, Now));
+        }
+
+        await RunMinuteAsync();
+
+        Assert.Empty(_tron.Calls);
+    }
+
+    [Fact]
+    public async Task The_Startup_Replay_Skips_A_Window_That_Is_Over()
+    {
+        await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(31));
+        var open = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(29));
+        await using var ctx = CreateContext();
+        await using var provider = new ServiceCollection()
+            .AddSingleton(ctx)
+            .AddSingleton<IBlockchainServiceRegistry>(Registry())
+            .AddSingleton<IStablecoinContractRegistry>(Contracts())
+            .BuildServiceProvider();
+
+        await new PostCancelMonitorRecoveryHook(
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<PostCancelMonitorRecoveryHook>.Instance, _clock)
+            .StartAsync(CancellationToken.None);
+
+        Assert.Equal([open.Address], _tron.PostCancel.Keys);
+    }
+
     // ─── Helpers ────────────────────────────────────────────────────────
+
+    private async Task<PaymentAddress> ReloadAsync(PaymentAddress address)
+    {
+        await using var ctx = CreateContext();
+        return await ctx.Set<PaymentAddress>().AsNoTracking().SingleAsync(p => p.Id == address.Id);
+    }
 
     private FakeMonitorService Service(BlockchainNetwork network) =>
         network == BlockchainNetwork.TRON ? _tron : _ethereum;
@@ -79,6 +262,9 @@ public class PostCancelRearmTests : IntegrationTestBase
     {
         await using var ctx = CreateContext();
         await new EnsurePaymentMonitorJob(ctx, Registry(), Contracts(), NullLogger<EnsurePaymentMonitorJob>.Instance)
+            .ExecuteAsync();
+        await new EnsurePostCancelMonitorJob(
+                ctx, Registry(), Contracts(), _clock, NullLogger<EnsurePostCancelMonitorJob>.Instance)
             .ExecuteAsync();
     }
 
@@ -143,6 +329,26 @@ public class PostCancelRearmTests : IntegrationTestBase
         public Dictionary<string, PaymentMonitorStartRequest> Active { get; } = [];
         public Dictionary<string, PostCancelMonitorStartRequest> PostCancel { get; } = [];
 
+        /// <summary>Gelen çağrılar, sırayla.</summary>
+        public List<string> Calls { get; } = [];
+
+        public BlockchainSidecarStatus Answer { get; set; } = BlockchainSidecarStatus.Success;
+
+        /// <summary>Kaydı <c>InvalidRequest</c> ile reddedilen adres.</summary>
+        public string? Refused { get; set; }
+
+        private Task<BlockchainSidecarStatus> Reply(string call, string address, Action apply)
+        {
+            Calls.Add(call);
+            if (Answer != BlockchainSidecarStatus.Success) return Task.FromResult(Answer);
+            if (call == "post-cancel-start" && address == Refused)
+            {
+                return Task.FromResult(BlockchainSidecarStatus.InvalidRequest);
+            }
+            apply();
+            return Task.FromResult(BlockchainSidecarStatus.Success);
+        }
+
         public void Restart()
         {
             Active.Clear();
@@ -150,31 +356,19 @@ public class PostCancelRearmTests : IntegrationTestBase
         }
 
         public Task<BlockchainSidecarStatus> StartMonitoringAsync(
-            PaymentMonitorStartRequest request, CancellationToken cancellationToken)
-        {
-            Active.TryAdd(request.Address, request);
-            return Task.FromResult(BlockchainSidecarStatus.Success);
-        }
+            PaymentMonitorStartRequest request, CancellationToken cancellationToken) =>
+            Reply("start", request.Address, () => Active.TryAdd(request.Address, request));
 
-        public Task<BlockchainSidecarStatus> StopMonitoringAsync(string address, CancellationToken cancellationToken)
-        {
-            Active.Remove(address);
-            return Task.FromResult(BlockchainSidecarStatus.Success);
-        }
+        public Task<BlockchainSidecarStatus> StopMonitoringAsync(string address, CancellationToken cancellationToken) =>
+            Reply("stop", address, () => Active.Remove(address));
 
         public Task<BlockchainSidecarStatus> StartPostCancelMonitoringAsync(
-            PostCancelMonitorStartRequest request, CancellationToken cancellationToken)
-        {
-            PostCancel.TryAdd(request.Address, request);
-            return Task.FromResult(BlockchainSidecarStatus.Success);
-        }
+            PostCancelMonitorStartRequest request, CancellationToken cancellationToken) =>
+            Reply("post-cancel-start", request.Address, () => PostCancel.TryAdd(request.Address, request));
 
         public Task<BlockchainSidecarStatus> StopPostCancelMonitoringAsync(
-            string address, CancellationToken cancellationToken)
-        {
-            PostCancel.Remove(address);
-            return Task.FromResult(BlockchainSidecarStatus.Success);
-        }
+            string address, CancellationToken cancellationToken) =>
+            Reply("post-cancel-stop", address, () => PostCancel.Remove(address));
 
         public Task<BlockchainSidecarDeriveResult> DeriveAddressAsync(
             int index, Guid transactionId, CancellationToken cancellationToken) => throw new NotSupportedException();
