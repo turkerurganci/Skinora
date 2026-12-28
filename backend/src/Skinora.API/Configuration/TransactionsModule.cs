@@ -354,6 +354,11 @@ public static class TransactionsModule
         // outbox events) into the handler's PaymentConfirmed and
         // WrongTokenIncoming paths.
         services.AddScoped<IAmountValidationService, AmountValidationService>();
+        // T176 (⚠ PARA) — the step that gives every confirmed payment its result.
+        // AdminTransactionService, TimeoutExecutor and DeadlineScannerJob take it
+        // as an optional last parameter; without this line they would run
+        // without it (PaymentOutcomeCompositionTests).
+        services.AddScoped<IPaymentOutcomeProcessor, PaymentOutcomeProcessor>();
         services.AddScoped<IBlockchainWebhookHandler, BlockchainWebhookHandler>();
 
         // T73 — outbound transfer dispatcher (08 §3.1, §3.3, 05 §3.3). Two

@@ -612,6 +612,7 @@ public class AdminAlertNotificationConsumerTests
             typeof(RefundBlockedAdminNotificationConsumer),
             typeof(SellerPayoutDeferredAdminNotificationConsumer),
             typeof(SettlementReviewAdminNotificationConsumer),
+            typeof(RefundWithoutAcceptedPaymentAdminNotificationConsumer),
         };
         var notMoney = new[]
         {

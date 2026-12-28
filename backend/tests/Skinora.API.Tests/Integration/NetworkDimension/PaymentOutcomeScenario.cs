@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.Outbox;
 using Skinora.Platform.Application.Audit;
@@ -11,7 +12,9 @@ using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.Admin;
+using Skinora.Transactions.Application.Delivery;
 using Skinora.Transactions.Application.GasFee;
+using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Reputation;
@@ -72,30 +75,50 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
 
     // ---------------- the real services ----------------
 
+    /// <summary>Eşik altı alarmı verilirken, kaydedilmeden önce çalışır (yarış testleri).</summary>
+    protected Func<Task>? OnBlockedAlert { get; set; }
+
     protected AmountValidationService Validation(AppDbContext ctx) =>
         new(
             ctx, Fees,
             new RefundDecisionService(new GasFeeSettingsProvider(ctx), new BlockchainNetworkSettingsProvider(ctx)),
-            new RefundBlockedAlertService(new AuditLogger(ctx, Clock), new OutboxService(ctx), Clock),
+            new HookedAlerts(
+                new RefundBlockedAlertService(new AuditLogger(ctx, Clock), new OutboxService(ctx), Clock),
+                () => OnBlockedAlert),
             new OutboxService(ctx), Scheduling(ctx), Clock, Contracts,
             NullLogger<AmountValidationService>.Instance);
 
     protected BlockchainWebhookHandler Webhooks(AppDbContext ctx) =>
         new(ctx, Validation(ctx), Clock, NullLogger<BlockchainWebhookHandler>.Instance);
 
-    protected AdminTransactionService Admins(AppDbContext ctx) =>
+    protected PaymentOutcomeProcessor Step(AppDbContext ctx) =>
+        new(ctx, Validation(ctx), NullLogger<PaymentOutcomeProcessor>.Instance);
+
+    /// <param name="ctx">Context.</param>
+    /// <param name="withStep">false: iptal commit edildi, ödeme adımı çalışmadan süreç öldü.</param>
+    protected AdminTransactionService Admins(AppDbContext ctx, bool withStep = true) =>
         new(
             ctx, new OutboxService(ctx), new AuditLogger(ctx, Clock), Scheduling(ctx),
             new TimeoutFreezeService(ctx, Mock.Of<IBackgroundJobScheduler>(), Scheduling(ctx), Clock),
-            PostCancel(ctx), Clock);
+            PostCancel(ctx), Clock, withStep ? Step(ctx) : null);
 
-    protected TimeoutExecutor Timeouts(AppDbContext ctx) =>
+    protected TimeoutExecutor Timeouts(
+        AppDbContext ctx, ITimeoutSideEffectPublisher? sideEffects = null, bool withStep = true) =>
         new(
-            ctx, Clock,
-            new TimeoutSideEffectPublisher(
-                new OutboxService(ctx), Clock, NullLogger<TimeoutSideEffectPublisher>.Instance),
+            ctx, Clock, sideEffects ?? SideEffects(ctx),
             PostCancel(ctx), Mock.Of<ITransactionReputationRefresher>(),
-            NullLogger<TimeoutExecutor>.Instance);
+            NullLogger<TimeoutExecutor>.Instance, withStep ? Step(ctx) : null);
+
+    protected TimeoutSideEffectPublisher SideEffects(AppDbContext ctx) =>
+        new(new OutboxService(ctx), Clock, NullLogger<TimeoutSideEffectPublisher>.Instance);
+
+    protected DeadlineScannerJob Scanner(AppDbContext ctx, bool withStep = true) =>
+        new(
+            ctx, Mock.Of<IBackgroundJobScheduler>(), Clock, SideEffects(ctx), PostCancel(ctx),
+            Mock.Of<ITransactionReputationRefresher>(), Mock.Of<IDeliveryTimeoutRound>(),
+            Mock.Of<IWarningDispatcher>(), Mock.Of<ISteamTradeEligibilityChecker>(),
+            Options.Create(new TimeoutSchedulingOptions()),
+            NullLogger<DeadlineScannerJob>.Instance, withStep ? Step(ctx) : null);
 
     protected TimeoutSchedulingService Scheduling(AppDbContext ctx) =>
         new(ctx, Mock.Of<IBackgroundJobScheduler>(), Clock);
@@ -201,6 +224,40 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
         return outcome;
     }
 
+    protected async Task<PaymentOutcomeRun> RunStepAsync(Guid transactionId)
+    {
+        await using var ctx = CreateContext();
+        return await Step(ctx).ProcessTransactionAsync(transactionId, "t176", CancellationToken.None);
+    }
+
+    protected async Task ScanAsync(bool withStep = true)
+    {
+        await using var ctx = CreateContext();
+        await Scanner(ctx, withStep).ScanAndRescheduleAsync();
+    }
+
+    /// <summary>Kesinleşti ama sonuç yazılmadan süreç öldü: <c>CONFIRMED</c>, sonucu boş satır.</summary>
+    protected async Task<Guid> SeedUndecidedAsync(PaymentAddress deposit, decimal amount)
+    {
+        await using var ctx = CreateContext();
+        var now = Clock.GetUtcNow().UtcDateTime;
+        var row = NewInbound(deposit.TransactionId, deposit.Id, deposit.Network, Hash(deposit.Network));
+        row.ToAddress = deposit.Address;
+        row.Amount = amount;
+        row.Status = BlockchainTransactionStatus.CONFIRMED;
+        row.ConfirmationCount = 20;
+        row.BlockNumber = 100;
+        row.ConfirmedAt = now;
+        row.CreatedAt = now;
+        ctx.Set<BlockchainTransaction>().Add(row);
+        await ctx.SaveChangesAsync();
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        return row.Id;
+    }
+
+    protected async Task<PaymentOutcome?> OutcomeAsync(Guid paymentId) =>
+        (await ReloadRowAsync(paymentId)).PaymentOutcome;
+
     protected async Task RunPaymentTimeoutAsync(Guid transactionId)
     {
         await using var ctx = CreateContext();
@@ -272,6 +329,16 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
 
     protected static string Wire(decimal amount) =>
         amount.ToString("0.000000", CultureInfo.InvariantCulture);
+
+    private sealed class HookedAlerts(IRefundBlockedAlertService inner, Func<Func<Task>?> hook)
+        : IRefundBlockedAlertService
+    {
+        public async Task RaiseAsync(Guid transactionId, RefundDecision decision, CancellationToken cancellationToken)
+        {
+            if (hook() is { } before) await before();
+            await inner.RaiseAsync(transactionId, decision, cancellationToken);
+        }
+    }
 
     /// <summary>0,5 USDT sabit ücret; çağrıları sayar, istenirse tahmin sırasında araya girer.</summary>
     protected sealed class CountingGasFee : IChargedGasFeeResolver

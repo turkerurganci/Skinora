@@ -59,4 +59,10 @@ public enum RefundBlockedReason
     /// did, so the buyer refund was not queued: the escrowed money leaves once.
     /// An operator settles the payout first. The threshold field is zero.</summary>
     PayoutMayHaveLeft,
+
+    /// <summary>T176 — the transaction has a refund from before T176 that could
+    /// not be tied to one payment, so it is not known what was already returned.
+    /// No refund is opened on its own; an operator compares the deposit with the
+    /// refunds. The fee and threshold fields are zero.</summary>
+    RefundSourceUnknown,
 }

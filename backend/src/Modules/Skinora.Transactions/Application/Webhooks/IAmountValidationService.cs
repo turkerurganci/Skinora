@@ -29,6 +29,29 @@ namespace Skinora.Transactions.Application.Webhooks;
 public interface IAmountValidationService
 {
     /// <summary>
+    /// T176 (⚠ PARA) — decides one confirmed, undecided buyer payment: sets its
+    /// <c>PaymentOutcome</c> and, in the same change tracker, the refund row or
+    /// the transition. Never asks the network for a fee: when a refund is needed
+    /// and <paramref name="preparedRefundFee"/> is null it changes nothing and
+    /// returns <see cref="AmountValidationOutcome.RefundFeeRequired"/>. The
+    /// result stays null while the transaction is on hold.
+    /// </summary>
+    Task<AmountValidationOutcome> DecidePaymentAsync(
+        BlockchainTransaction payment,
+        decimal? preparedRefundFee,
+        string correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The network fee of refunding <paramref name="payment"/>, asked before the
+    /// transaction row is locked. Null when there is no refund address, or when
+    /// <paramref name="onlyIfRefundExpected"/> is set and the payment looks like
+    /// an exact one of a transaction waiting for it.
+    /// </summary>
+    Task<decimal?> QuoteRefundFeeAsync(
+        BlockchainTransaction payment, bool onlyIfRefundExpected, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Classify a freshly-confirmed buyer payment (expected token) against
     /// the <see cref="PaymentAddress.ExpectedAmount"/> snapshot and apply the
     /// resulting side effects in the current EF Core change tracker.
@@ -137,4 +160,8 @@ public enum AmountValidationOutcome
     /// (<c>RefundBlockedReason.RefundAddressMissing</c>). Unreachable in the
     /// normal flow — the deposit is only shown after acceptance.</summary>
     RefundAddressMissing,
+
+    /// <summary>T176 — the payment needs a refund but no fee estimate was
+    /// prepared. Nothing may be saved: take the estimate, then decide again.</summary>
+    RefundFeeRequired,
 }
