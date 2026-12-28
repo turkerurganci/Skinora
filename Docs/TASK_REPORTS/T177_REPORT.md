@@ -1,6 +1,6 @@
 # T177 — Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor) | **Tarih:** 2026-12-28
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 ve dar tur 2 PASS) | **Tarih:** 2026-12-28
 
 ---
 
@@ -127,7 +127,7 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 12. **Backend yeniden başlayınca** alarm göstergesi ilk gönderim turuna kadar yok olur; Grafana aynı satır için "çözüldü" ve yeni alarm gönderebilir (S4-7; tahmin, ölçülmedi).
 13. **`WalletAddressService`'teki `ChangeTracker.Clear()` testle korunmuyor** (S4-9): kaldırılınca test kırılmaz; savunma amaçlı bırakıldı.
 14. **Yinelenen AD23 isteği**, incelemesi kapanmış ya da dondurması elle kaldırılmış ama adresi hâlâ taşıyan kullanıcıyı yeniden işaretler / dondurur. Girişteki kuralla aynıdır.
-15. **Aynı adres için iki AD23 taraması aynı anda çalışırsa** aktif işlemi olmayan kullanıcıda iki işaret doğabilir (koddan okundu, ölçülmedi). Para ve dondurma etkilenmez.
+15. **Aynı adres için iki AD23 taraması aynı anda çalışırsa** bir kullanıcıda iki işaret doğabilir, aktif işlemi olsun olmasın (doğrulama tur 2'de ölçüldü; backlog ⚪ `ConcurrentListingDuplicatesFlag`). Para ve dondurma etkilenmez.
 
 ## Doğrulama tur 1 ve kapanış
 
@@ -165,6 +165,21 @@ Yol üstünde düzeltilen belge hatası: §M.5 olmayan bir "Yaptırım listesi" 
 | S22'de düğme açık kalır | 1 / 16 (vitest) |
 
 **Kapanış koşuları:** birim 3.497 / 3.497 (Release, CI süzgeci); entegrasyon (LocalDB) Fraud 82 / 82, Transactions 869 / 869, API 1.202 / 1.203; tek kırmızı, yeni AD42 hatasının eşleme tablosunda satırı olmamasıydı. İki satır eklendi (yalnız test dosyası değişti), o sınıf ve ilgili testler yeniden koşuldu: 309 / 309. Tam küme bu eklemeden sonra bir daha koşulmadı; vitest 944 geçti, 1 atlandı; eslint, `tsc`, `i18n:check` temiz.
+
+## Doğrulama tur 2 (dar)
+
+**Sonuç: PASS** (`5920c9e3`; 6 × S4). Tur 1'in bulguları kapandı; para kuralı dosyalarında yorum dışında fark yok. Sunucuda 14 bozmanın 12'si, ön yüzde 2'nin 2'si kırmızı.
+
+| Not | Ne yapıldı |
+|---|---|
+| S4-1 aynı anda iki ekleme çift işaret açabiliyor | Bilinen sınır 15 düzeltildi; backlog ⚪ `ConcurrentListingDuplicatesFlag` |
+| S4-2 yinelenen ekleme elle kaldırılmış dondurmayı geri getiriyor | Runbook §O.1'e yazıldı |
+| S4-3 500 cevabı ne yapılacağını söylemiyor | Backlog ⚪ `SanctionsScanErrorNotExplained`; yol §O.1'de yazılı |
+| S4-4 iki davranışın testi yok (AD42 ret sırası, profil adresinde harf duyarlılığı) | Backlog ⚪ `SanctionsOrderAndCaseUntested`; kod doğru |
+| S4-5 04 S22'de eksik virgül | Düzeltildi |
+| S4-6 `SettlementClearance` ön yüz testi yük altında bir kez kırıldı | Görevle ilgisiz; tek başına ve CI'da yeşil |
+
+Bu kapanışta yalnız belgeler değişti.
 
 ## Dış uçlar ve başlangıç durumu
 
