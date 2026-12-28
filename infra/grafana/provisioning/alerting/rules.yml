@@ -247,7 +247,8 @@ groups:
             gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
             notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
             altında ya da ücretlerden sonra eksi, ya da işlemde kaynağı bilinmeyen eski
-            bir iade var — para depozitte kalır),
+            bir iade var, ya da gelen ödemeye 10 denemede karar verilemedi — para
+            depozitte kalır),
             notifications.refund-without-accepted-payment-admin (iade istendi ama işlemde
             kabul edilmiş ödeme kaydı yok: iade eskisi gibi açıldı — göndermeden önce
             paranın depozite geldiğini zincirde doğrulayın),

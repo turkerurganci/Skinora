@@ -10,6 +10,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
@@ -130,6 +131,9 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // T176 — confirmed payments without a result are refunded one by one
         // after the cancel is committed.
         var hasUndecidedPayment = await UndecidedPayments.AnyAsync(_db, transaction.Id, cancellationToken);
+        var refundsAcceptedPayment = paymentWasReceived
+            && await CanRefundAcceptedPaymentAsync(transaction, cancellationToken);
+        var refundedBefore = await RefundedPaymentIdsAsync(transaction.Id, cancellationToken);
 
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
         try
@@ -203,7 +207,9 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 {
                     Status = transaction.Status.ToString(),
                     Reason = trimmedReason,
-                    PaymentRefunded = paymentWasReceived || hasUndecidedPayment,
+                    PaymentRefunded = refundsAcceptedPayment,
+                    // Decided after this commit; each refund is a row of its own.
+                    HadUndecidedPayment = hasUndecidedPayment,
                 }, JsonOptions),
                 IpAddress: ipAddress),
             cancellationToken);
@@ -223,13 +229,15 @@ public sealed class AdminTransactionService : IAdminTransactionService
         }
 
         await DecidePaymentsAsync(transaction.Id, "admin-cancel");
+        var paymentRefunded = refundsAcceptedPayment
+            || (await RefundedPaymentIdsAsync(transaction.Id, cancellationToken)).Except(refundedBefore).Any();
 
         return new AdminCancelTransactionOutcome(
             Status: AdminCancelTransactionStatus.Cancelled,
             Body: new AdminCancelTransactionResponse(
                 Status: transaction.Status,
                 CancelledAt: transaction.CancelledAt!.Value,
-                PaymentRefunded: paymentWasReceived || hasUndecidedPayment),
+                PaymentRefunded: paymentRefunded),
             ErrorCode: null,
             ErrorMessage: null);
     }
@@ -528,6 +536,9 @@ public sealed class AdminTransactionService : IAdminTransactionService
     {
         var paymentWasReceived = PaymentWasReceived(previousStatus);
         var hasUndecidedPayment = await UndecidedPayments.AnyAsync(_db, transaction.Id, cancellationToken);
+        var refundsAcceptedPayment = paymentWasReceived
+            && await CanRefundAcceptedPaymentAsync(transaction, cancellationToken);
+        var refundedBefore = await RefundedPaymentIdsAsync(transaction.Id, cancellationToken);
 
         // Step 1 — release the hold so the state machine permits AdminCancel
         // (Fire enforces NOT IsOnHold per 05 §4.5).
@@ -638,7 +649,9 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 {
                     Status = transaction.Status.ToString(),
                     Reason = cancelReason,
-                    PaymentRefunded = paymentWasReceived || hasUndecidedPayment,
+                    PaymentRefunded = refundsAcceptedPayment,
+                    // Decided after this commit; each refund is a row of its own.
+                    HadUndecidedPayment = hasUndecidedPayment,
                 }, JsonOptions),
                 IpAddress: ipAddress),
             cancellationToken);
@@ -648,6 +661,8 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // T176 (⚠ PARA) — payments that became final during the hold go back one
         // by one, like late payments; the accepted one goes through the event above.
         await DecidePaymentsAsync(transaction.Id, "hold-release-cancel");
+        var paymentRefunded = refundsAcceptedPayment
+            || (await RefundedPaymentIdsAsync(transaction.Id, cancellationToken)).Except(refundedBefore).Any();
 
         return new ReleaseEmergencyHoldOutcome(
             Status: ReleaseEmergencyHoldStatus.Released,
@@ -655,10 +670,28 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 Status: transaction.Status,
                 ReleasedAt: transaction.CancelledAt!.Value,
                 Action: EmergencyHoldReleaseAction.CANCEL,
-                PaymentRefunded: paymentWasReceived || hasUndecidedPayment),
+                PaymentRefunded: paymentRefunded),
             ErrorCode: null,
             ErrorMessage: null);
     }
+
+    /// <summary>
+    /// T176 — whether the refund this cancel requests for the accepted payment
+    /// will be opened: it has a target, and no older refund of unknown source
+    /// stops <see cref="PaymentRefundToBuyerConsumer"/>.
+    /// </summary>
+    private async Task<bool> CanRefundAcceptedPaymentAsync(
+        Transaction transaction, CancellationToken cancellationToken) =>
+        transaction.BuyerId is not null
+        && !string.IsNullOrEmpty(transaction.BuyerRefundAddress)
+        && !await RefundSources.HasUnknownSourceAsync(_db, transaction.Id, cancellationToken);
+
+    /// <summary>T176 — the payments of the transaction that already have a refund for their whole amount.</summary>
+    private Task<List<Guid>> RefundedPaymentIdsAsync(Guid transactionId, CancellationToken cancellationToken) =>
+        _db.Set<BlockchainTransaction>().AsNoTracking()
+            .Where(b => b.TransactionId == transactionId && b.PaymentOutcome == PaymentOutcome.REFUND_QUEUED)
+            .Select(b => b.Id)
+            .ToListAsync(cancellationToken);
 
     /// <summary>T176 — runs the payment step after this service's own commit; a failure waits for the periodic scan.</summary>
     private async Task<PaymentOutcomeRun?> DecidePaymentsAsync(Guid transactionId, string source) =>

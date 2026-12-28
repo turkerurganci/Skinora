@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.68** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 (⚠ PARA): §12.7'nin ödeme satırı adımı P2P'de uygulandı; §12.2, §12.12 ve §12.13 buna göre. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.69** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 kapanışı (⚠ PARA): §12.7'ye bitmiş işlem, karar verilemeyen ödemenin alarmı ve iptal cevabı; §12.2 test listesine bir dosya. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1223,6 +1223,7 @@ Yeni modül: `Skinora.Marketplace`. Ayrı modül seçildi, çünkü ilan ve onay
 | `Skinora.Platform.Tests/Unit/Audit/AuditLogCategoryMapTests.cs` | Denetim eylemlerinin gruplara dağılımı |
 | `Skinora.API.Tests/Unit/Monitoring/NotificationAlertingProvisioningTests.cs` | Para alarmı kuralı sayısı |
 | `frontend/src/i18n/catalog-parity.test.ts` | Denetim eylemi sayısı |
+| `Skinora.Notifications.Tests/Unit/AdminAlertNotificationConsumerTests.cs` | Yönetici bildirimi tüketicilerinin para alarmı / öteki diye sınıflandırılması; yeni tüketici bir satır ekler (T176) |
 
 P2P ödemesinin ortak tavanda beklemesi (satır 20, 02 §24.1 istisna 14) bu listeye ek **gerektirmez**: bugün hiçbir backend testi `DAILY_OUTFLOW_LIMIT_EXCEEDED` cevabını kullanmıyor (kodda arandı, 2026-12-27). İki zincir servisinin testleri servisin reddini sınar; servis değişmediği için onlar da değişmez.
 
@@ -1466,9 +1467,12 @@ Bugün P2P'de ödeme süresi dolunca `TimeoutExecutor` işlemi iptal eder. Pazar
 | Kesinleşme ve karar | İki ayrı commit'tir: önce satır `CONFIRMED` yazılır, sonra adım çalışır; böylece ücret tahmini hiçbir kilit altında alınmaz. Arada süreç ölürse satır sonuçsuz kalır; webhook'un yinelenmesi ya da taramanın sonraki turu tamamlar |
 | Sıra | `CreatedAt`, eşitlikte `Id` (`BlockTime` henüz yok) |
 | Ödeme süresi dolunca | Önce sonuçsuz satırlara karar verilir. Karar verilemeyen satır varken işlem "ödenmedi" diye iptal edilmez, sonraki turda yeniden denenir |
+| Bitmiş işleme gelen ödeme | Bitmiş bütün durumlarda (`COMPLETED`, `CANCELLED_*`, `REFUNDED`) `LATE_PAYMENT_REFUND` açılır; yalnız yeni gelen para döner. T172t'nin "ödeme ve iade birlikte gidemez" kuralı bu türe bakmaz: satıcıya giden ödeme bu iadeyi durdurmaz |
+| Karar verilemeyen ödeme | Depozit adresi kaydı yoksa ya da ücret çözücü hata verirse satır sonuçsuz kalır ve her turda yeniden denenir. Başarısız her tur satırın `RetryCount`'unu artırır; 10. başarısız tur (30 sn'lik taramayla yaklaşık 5 dk) yöneticiye **bir kez** para alarmı verir (`PaymentUndecided`, `IRefundBlockedAlertService` yoluyla) ve sayaç orada durur. Geçici hata (ör. kilitlenme) alarm doğurmaz, tutma sırasında sayılmaz |
+| İptal cevabı | `paymentRefunded`, iptalle birlikte en az bir iade açıldıysa ya da kabul edilmiş ödemenin iadesi istendiyse `true`; sonuçsuz kalan, eşik altı kalan ya da kaynağı bilinmeyen eski iade yüzünden durdurulan ödemede `false` (07 §9.20) |
 | Kilit sırası | `Transactions`, sonra `BlockchainTransactions`. Depozit adresi kilitten **önce** okunur: süre dolması ve iptal önce adresi, sonra işlemi yazar. Adım yine de kilitlenmede (1205) kurban seçilirse hiçbir şey yazılmamıştır, en çok 3 kez yeniden dener |
 | Eşzamanlı yönetici işlemi | Tutmayı kaldıran ya da iptal eden yönetici işlemi, o sırada ödemeye karar verildiyse 409 `TRANSACTION_CHANGED_CONCURRENTLY` alır; hiçbir şey yazılmaz |
-| Kaynağı bilinmeyen eski iade | Geçişin tek ödemeye bağlayamadığı iade (06 §3.8) olan işlemde ne bu adım ne iptal iadesi yeni iade açar; satır `REFUND_BLOCKED` olur, yönetici uyarılır |
+| Kaynağı bilinmeyen eski iade | Geçişin tek ödemeye bağlayamadığı iade (06 §3.8) olan işlemde ne bu adım ne iptal iadesi yeni iade açar; satır `REFUND_BLOCKED` olur, yönetici `RefundSourceUnknown` nedeniyle uyarılır |
 | Sonucu yazılmamış kabul | İşlem ödemesini almış, `ACCEPTED` satırı yok ve satır `PaymentReceivedAt`'ten önce kesinleşmiş son tam ödemeyse `ACCEPTED` yazılır, para hareket etmez. Geçişten sonra eski sürüm bir ödeme kabul ettiyse oluşur; ikinci ödeme sanılıp iade edilmez |
 
 **`BlockTime`'ı olmayan ödeme (⚠ PARA; öneriyle kaydedildi — ⚠):** yönetici zincir gezgininden bloğun zamanına bakar ve karar verir (07 §13.8 AD65). Karar `BlockchainTransaction.PaymentTimingDecision`'a (06 §9.4) ve gerekçesiyle denetim kaydına (`MARKETPLACE_PAYMENT_TIMING_DECIDED`) yazılır; parayı yukarıdaki tek adım hareket ettirir.
@@ -1705,7 +1709,8 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Alarm | Koşul | Seviye |
 |---|---|---|
 | Ödeme uzun bekledi | Bir ödeme ya da yer bekleyen pazar yeri iadesi (§12.10'daki tanım; öneriyle kaydedildi — ⚠) `marketplace.payout_wait_alarm_hours` (72) saattir sırada; bekleme nedeniyle birlikte, iade olduğu yazılır. Ortak tavanda bekleyen P2P satırları da sayılır (§12.10 "Tavanda bekleyen"; öneriyle kaydedildi — ⚠). T204 gelene kadar P2P bekleyişini T203'ün basit alarmı gösterir: ağ başına tavanda en uzun bekleme ölçümü 72 saati aşarsa çalar; T204'te bu satırla birleşir | Para |
-| Ödeme kaydı olmayan iade | İade istenen `PAYMENT_RECEIVED` işlemde kabul edilmiş ödeme satırı yok (§12.7); iki kanalda (öneriyle kaydedildi — ⚠). P2P'de T176 ile çalışıyor: yönetici gelen kutusu + `admin-money-alarm-raised` | Para |
+| Ödeme kaydı olmayan iade | İade istenen `PAYMENT_RECEIVED` işlemde kabul edilmiş ödeme satırı yok (§12.7); iki kanalda (öneriyle kaydedildi — ⚠). P2P'de T176 ile çalışıyor: yönetici gelen kutusu (`REFUND_WITHOUT_ACCEPTED_PAYMENT` koduyla) + `admin-money-alarm-raised` | Para |
+| Karar verilemeyen ödeme | Kesinleşmiş ödemeye 10 turda karar verilemedi (§12.7); satır başına bir kez. T176 ile çalışıyor: yönetici gelen kutusu (`REFUND_BLOCKED:PaymentUndecided`) + `admin-money-alarm-raised` | Para |
 | Takılan ödeme | Toplama ya da ödeme kaydı kesin gitmemiş hâlde `FAILED`; yeri geri alındı (§12.10) | Para |
 | Sonucu belirsiz gönderim | Pazar yerinin damga almış, hash'i olmayan ve gitmiş olabilecek satırı 30 dakikadır çözülmedi; `PENDING` ya da `FAILED`, iki ağda da (öneriyle kaydedildi — ⚠). TRON'da satır `FAILED` olduğu anda T172t'nin alarmı ayrıca çıkar. Satır elle çözülene kadar yeri tutar (§12.10 "Yolda", "Belirsiz gönderimin çözümü") | Para |
 | Ağ kuyrukla kapandı | `QueueClosedAt` yazıldı | Para |

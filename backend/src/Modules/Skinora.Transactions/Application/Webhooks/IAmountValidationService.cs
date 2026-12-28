@@ -52,6 +52,13 @@ public interface IAmountValidationService
         BlockchainTransaction payment, bool onlyIfRefundExpected, CancellationToken cancellationToken);
 
     /// <summary>
+    /// T176 (⚠ PARA) — raises the money alarm for a confirmed payment that the
+    /// step keeps failing to decide. Not saved here; the caller makes sure it is
+    /// raised once per payment.
+    /// </summary>
+    Task RaiseUndecidedPaymentAlertAsync(BlockchainTransaction payment, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Classify a freshly-confirmed buyer payment (expected token) against
     /// the <see cref="PaymentAddress.ExpectedAmount"/> snapshot and apply the
     /// resulting side effects in the current EF Core change tracker.

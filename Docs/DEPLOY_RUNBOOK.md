@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §K.10'a T176 kurulumu eklendi (⚠ PARA): geçiş backend durdurulmuşken, sonra inceleme listesine bakılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §K.10 T176 kurulumu adım adım (⚠ PARA): inceleme listesine backend açılmadan ÖNCE bakılır; geçiş süresinin ölçüsü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1447,19 +1447,27 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
 
 **T176 kurulumuna özel (⚠ PARA):**
-- **Geçiş yalnız eski backend DURDURULMUŞKEN uygulanır.** Sıra: `$TRIAL stop skinora-backend` → geçiş → yeni imajla `$TRIAL up -d --wait`. Eski sürüm geçişten sonra bir ödeme işlerse satırın sonucu boş kalır. Kod bu hâlde kabul edilmiş ödemeyi iade etmez, ama eski sürümün o arada açtığı iadenin kaynağı bilinmez ve o işlem elle inceleme ister. Webhook'lar kaybolmaz: servisler yeniden dener.
+- **Sıra (hiçbir adım atlanmaz):**
+  1. `$TRIAL stop skinora-backend`.
+  2. Geçiş uygulanır.
+  3. **İnceleme listesi okunur (aşağıdaki sorgu), backend hâlâ kapalıyken.** `unprocessedPayments`'taki her satır için işlemin durumuna ve depozit adresinden çıkan transferlere zincirden bakılır. Bitmiş bir işlemin ödemesi daha önce **elle geri verildiyse** backend açılmaz, sahibe sorulur: açılışta sistem o ödemeyi kendiliğinden bir kez daha iade eder.
+  4. Liste temizse yeni imajla `$TRIAL up -d --wait`.
+  5. Açılıştan birkaç dakika sonra panelin "Gönderilecek ödemeler" listesine (AD40) bakılır; eski işlemlerden yalnız 3. adımın listesindekilere yeni iade açılmış olmalıdır.
+- **Geçiş yalnız eski backend DURDURULMUŞKEN uygulanır.** Eski sürüm geçişten sonra bir ödeme işlerse satırın sonucu boş kalır. Kod bu hâlde kabul edilmiş ödemeyi iade etmez, ama eski sürümün o arada açtığı iadenin kaynağı bilinmez ve o işlem elle inceleme ister. Webhook'lar kaybolmaz: servisler yeniden dener.
 - **Migration:** `20261228071024_T176_PaymentOutcome` — `BlockchainTransactions.PaymentOutcome` ve `RefundSourcePaymentId`; eski satırlar doldurulur, `Type` `nvarchar(40)` olur (yeni tekil indeksin parçası; onu okuyan CHECK ve indeksler düşürülüp aynen geri konur). §K.4 "Güncelleme" aralık betiğiyle. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
-- **Geçişten sonra inceleme listesi** (salt okur). Boşsa yapılacak bir şey yok:
+- **Süre:** yerel ölçüm (LocalDB, 2026-12-28): 60.008 satırda (20.000 işlem) geçişin tamamı 2,7 sn, karışık geçmişli 79.829 satırda 5,2 sn. Backend bu sürece kapalıdır; sunucuda ölçülmedi
+- **İnceleme listesi, 3. adım** (salt okur). Boşsa yapılacak bir şey yok:
   ```sql
   SELECT EntityId AS TransactionId, NewValue, CreatedAt
   FROM Skinora.dbo.AuditLogs
   WHERE [Action] = 'REFUND_BLOCKED' AND NewValue LIKE '%T176_MIGRATION_REVIEW%'
   ORDER BY CreatedAt;
   ```
-  - `unprocessedPayments`: dondurma yüzünden hiç işlenmemiş ödemeler. **Backend açılınca kendiliğinden işlenir** (30 sn'de bir tarama; dondurulmuş işlemde dondurma kalkınca): işlem hâlâ ödeme bekliyorsa ödeme kabul edilir, bitmişse iade edilir. Bitmiş bir işlemin ödemesi daha önce elle geri verildiyse backend'i açmadan önce durun: sistem bunu bilmez.
+  - `unprocessedPayments`: dondurma yüzünden hiç işlenmemiş ödemeler. **Backend açılınca kendiliğinden işlenir** (30 sn'de bir tarama; dondurulmuş işlemde dondurma kalkınca): işlem hâlâ ödeme bekliyorsa ödeme kabul edilir, bitmişse iade edilir. Daha önce elle geri verilmiş ödemeyi sistem bilmez; 3. adım bunun içindir.
   - `refundsWithoutKnownPayment`: hangi ödemeye ait olduğu bilinemeyen iadeler. Bu işlemlerde sistem kendiliğinden yeni iade açmaz, istenirse yöneticiyi uyarır; ne kadarının geri verildiğine zincirden bakılır.
 - **Geri dönüş:** eski imaja dönülecekse önce `Down` uygulanır; yeniden yükseltmede geçiş satırları baştan değerlendirir, bağlayamadığı iadeyi yine boş bırakır (ikinci iade açılmaz).
 - **İmajlar:** `skinora-backend`. `rules.yml`'de yalnız para alarmının açıklaması değişti → adım 6'daki Grafana yenilemesi.
+- **Yönetici alarm kodları:** `REFUND_BLOCKED:RefundSourceUnknown` (işlemde kaynağı bilinmeyen eski iade var, yeni iade açılmadı), `REFUND_BLOCKED:PaymentUndecided` (kesinleşmiş ödemeye 10 turda karar verilemedi; para depozitte, backend günlüğünde "could not be decided" aranır), `REFUND_WITHOUT_ACCEPTED_PAYMENT` (iade istendi ama kabul edilmiş ödeme kaydı yok; göndermeden önce paranın geldiği zincirden doğrulanır).
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.

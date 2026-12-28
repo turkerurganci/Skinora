@@ -64,6 +64,13 @@ public interface IPaymentOutcomeProcessor
 /// estimate was taken, the row is left as it was, the estimate is fetched and
 /// the row is tried again.
 /// </para>
+/// <para>
+/// <b>A payment that cannot be decided</b> stays without a result and is tried
+/// again in every run. Each failed run is counted on the row
+/// (<c>RetryCount</c>, otherwise unused on an incoming row); the
+/// <see cref="FailedRunsBeforeAlarm"/>th raises one money alarm and the count
+/// stops there, so a passing failure raises none and a lasting one exactly one.
+/// </para>
 /// </remarks>
 public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
 {
@@ -74,6 +81,12 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
     private const int DeadlockVictim = 1205;
 
     private const int MaxDeadlockRetries = 3;
+
+    /// <summary>
+    /// Failed runs of one payment before the admins are alarmed: about five
+    /// minutes of periodic scans (30 s apart).
+    /// </summary>
+    public const int FailedRunsBeforeAlarm = 10;
 
     private readonly AppDbContext _db;
     private readonly IAmountValidationService _amountValidation;
@@ -115,6 +128,7 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
         var decided = 0;
         var deadlocks = 0;
         var fees = new Dictionary<Guid, decimal?>();
+        var feeRequired = new HashSet<Guid>();
         var unresolved = new HashSet<Guid>();
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
@@ -124,18 +138,19 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
             var next = await OldestAsync(transactionId, unresolved, tracked: false, cancellationToken);
             if (next is null) break;
 
-            // Tracked, so that the decision finds it without a query.
-            await _db.Set<PaymentAddress>().FirstOrDefaultAsync(p => p.Id == next.PaymentAddressId, cancellationToken);
-
-            if (!fees.ContainsKey(next.Id))
-            {
-                fees[next.Id] = await _amountValidation.QuoteRefundFeeAsync(
-                    next, onlyIfRefundExpected: true, cancellationToken);
-            }
-
             StepResult result;
             try
             {
+                // Tracked, so that the decision finds it without a query.
+                await _db.Set<PaymentAddress>()
+                    .FirstOrDefaultAsync(p => p.Id == next.PaymentAddressId, cancellationToken);
+
+                if (!fees.ContainsKey(next.Id))
+                {
+                    fees[next.Id] = await _amountValidation.QuoteRefundFeeAsync(
+                        next, onlyIfRefundExpected: !feeRequired.Contains(next.Id), cancellationToken);
+                }
+
                 result = await DecideUnderLockAsync(
                     next.Id, transactionId, fees[next.Id], unresolved, correlationId, cancellationToken);
             }
@@ -146,6 +161,11 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
                     transactionId, correlationId);
                 continue;
             }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await CountFailedRunAsync(next, correlationId);
+                throw;
+            }
 
             if (result == StepResult.NothingToDo) break;
             switch (result)
@@ -154,15 +174,16 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
                     decided++;
                     break;
                 case StepResult.FeeRequired:
-                    _db.ChangeTracker.Clear();
-                    fees[next.Id] = await _amountValidation.QuoteRefundFeeAsync(
-                        next, onlyIfRefundExpected: false, cancellationToken);
+                    // The next turn asks for the estimate, outside the lock.
+                    fees.Remove(next.Id);
+                    feeRequired.Add(next.Id);
                     break;
                 case StepResult.Unresolved:
                     unresolved.Add(next.Id);
                     _logger.LogError(
                         "Confirmed payment {PaymentId} of transaction {TransactionId} could not be decided; it stays without a result. correlationId={CorrelationId}",
                         next.Id, transactionId, correlationId);
+                    await CountFailedRunAsync(next, correlationId);
                     break;
             }
         }
@@ -232,6 +253,52 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
             "Payment {PaymentId} of transaction {TransactionId} decided: {PaymentOutcome} ({Outcome}). correlationId={CorrelationId}",
             payment.Id, transactionId, payment.PaymentOutcome, outcome, correlationId);
         return StepResult.Decided;
+    }
+
+    /// <summary>
+    /// Counts one failed run of <paramref name="payment"/>; the run that reaches
+    /// <see cref="FailedRunsBeforeAlarm"/> writes the alarm in the same commit.
+    /// The UPDATE locks the row, so two runs at once cannot both reach it. Never
+    /// throws: the failure that brought us here is the one to report.
+    /// </summary>
+    private async Task CountFailedRunAsync(BlockchainTransaction payment, string correlationId)
+    {
+        try
+        {
+            _db.ChangeTracker.Clear();
+            await using var dbTx = await _db.Database.BeginTransactionAsync(CancellationToken.None);
+            var row = _db.Set<BlockchainTransaction>().Where(b => b.Id == payment.Id);
+            var counted = await row
+                .Where(UndecidedPayments.IsUndecided)
+                .Where(b => b.RetryCount < FailedRunsBeforeAlarm)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.RetryCount, b => b.RetryCount + 1), CancellationToken.None);
+            if (counted == 0) return;
+
+            var failedRuns = await row.Select(b => b.RetryCount).SingleAsync(CancellationToken.None);
+            if (failedRuns == FailedRunsBeforeAlarm)
+            {
+                await _amountValidation.RaiseUndecidedPaymentAlertAsync(payment, CancellationToken.None);
+                await _db.SaveChangesAsync(CancellationToken.None);
+            }
+            await dbTx.CommitAsync(CancellationToken.None);
+
+            if (failedRuns == FailedRunsBeforeAlarm)
+            {
+                _logger.LogError(
+                    "Payment {PaymentId} of transaction {TransactionId} could not be decided in {FailedRuns} runs; admins alerted once. correlationId={CorrelationId}",
+                    payment.Id, payment.TransactionId, failedRuns, correlationId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex, "Failed run of payment {PaymentId} could not be counted. correlationId={CorrelationId}",
+                payment.Id, correlationId);
+        }
+        finally
+        {
+            _db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>EF wraps the driver's exception once or twice, depending on where it came from.</summary>

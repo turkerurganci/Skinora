@@ -99,14 +99,14 @@ public sealed class AmountValidationService : IAmountValidationService
             return AmountValidationOutcome.AcceptedExact;
         }
 
-        // 05 §12.7 "Karar sırası" — a transaction that already ended returns the
-        // payment as late, whatever event reported it.
+        // 05 §12.7 "Karar sırası", 02 §4.4 — a transaction that already ended,
+        // COMPLETED included, returns the payment as late, whatever event reported it.
         var status = await _db.Set<Transaction>()
             .Where(t => t.Id == payment.TransactionId)
             .Select(t => (TransactionStatus?)t.Status)
             .FirstOrDefaultAsync(cancellationToken);
         var fee = new RefundFeeSource(EstimateNow: false, preparedRefundFee);
-        return status is { } known && TransactionStatusSets.Cancelled.Contains(known)
+        return status is { } known && TransactionStatusSets.Terminal.Contains(known)
             ? await ValidateLatePaymentAsync(payment, fee, correlationId, cancellationToken)
             : await ValidateConfirmedPaymentAsync(payment, fee, correlationId, cancellationToken);
     }
@@ -144,6 +144,14 @@ public sealed class AmountValidationService : IAmountValidationService
             .FirstOrDefaultAsync(cancellationToken);
         return paidWith == payment.Id;
     }
+
+    public Task RaiseUndecidedPaymentAlertAsync(BlockchainTransaction payment, CancellationToken cancellationToken) =>
+        _refundBlockedAlert.RaiseAsync(
+            payment.TransactionId,
+            new RefundDecision(
+                RefundOutcome.Block, NetRefund: 0m, Threshold: 0m, GasFee: 0m,
+                TotalPaid: payment.Amount, RefundBlockedReason.PaymentUndecided),
+            cancellationToken);
 
     public Task<AmountValidationOutcome> ValidateConfirmedBuyerPaymentAsync(
         BlockchainTransaction confirmedPayment,

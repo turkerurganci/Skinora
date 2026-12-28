@@ -42,6 +42,11 @@ namespace Skinora.Shared.Persistence.Migrations
     /// leaves them and a second Up does not repeat them.
     /// </para>
     /// <para>
+    /// The working tables are indexed temp tables, not table variables: with the
+    /// latter the matching grew with the square of the row count. Their text
+    /// columns take the database's collation, as table variables do.
+    /// </para>
+    /// <para>
     /// <c>Type</c> becomes <c>nvarchar(40)</c> because it is part of the new
     /// unique index. SQL Server refuses to alter a column that a CHECK or a
     /// filtered index reads, so those are dropped and put back unchanged. EXEC
@@ -92,13 +97,14 @@ namespace Skinora.Shared.Persistence.Migrations
         internal const string BackfillSql = @"
 SET NOCOUNT ON;
 
-DECLARE @pay TABLE (
-    Id uniqueidentifier PRIMARY KEY, TransactionId uniqueidentifier NOT NULL, IsWrongToken bit NOT NULL,
-    TokenAddress nvarchar(50) NULL, Amount decimal(18, 6) NOT NULL, Expected decimal(18, 6) NOT NULL,
+CREATE TABLE #pay (
+    Id uniqueidentifier NOT NULL, TransactionId uniqueidentifier NOT NULL, IsWrongToken bit NOT NULL,
+    TokenAddress nvarchar(50) COLLATE DATABASE_DEFAULT NULL, Amount decimal(18, 6) NOT NULL, Expected decimal(18, 6) NOT NULL,
     ConfirmedAt datetime2 NOT NULL, PaymentReceivedAt datetime2 NULL,
-    Closed bit NOT NULL, Late bit NOT NULL, Accepted bit NOT NULL, FullyRefunded bit NOT NULL);
+    Closed bit NOT NULL, Late bit NOT NULL, Accepted bit NOT NULL, FullyRefunded bit NOT NULL,
+    PRIMARY KEY CLUSTERED (TransactionId, Id), UNIQUE (Id));
 
-INSERT INTO @pay
+INSERT INTO #pay
 SELECT b.Id, b.TransactionId, CASE WHEN b.Type = 'BUYER_PAYMENT' THEN 0 ELSE 1 END,
     b.ActualTokenAddress, b.Amount, p.ExpectedAmount, b.ConfirmedAt, t.PaymentReceivedAt,
     CASE WHEN b.ConfirmedAt > t.PaymentReceivedAt OR b.ConfirmedAt >= t.CancelledAt THEN 1 ELSE 0 END,
@@ -111,16 +117,19 @@ WHERE b.Type IN ('BUYER_PAYMENT', 'WRONG_TOKEN_INCOMING') AND b.Status = 'CONFIR
 
 WITH ranked AS (
     SELECT Accepted, ROW_NUMBER() OVER (PARTITION BY TransactionId ORDER BY ConfirmedAt DESC, Id) AS rn
-    FROM @pay
+    FROM #pay
     WHERE IsWrongToken = 0 AND Amount >= Expected AND ConfirmedAt <= PaymentReceivedAt)
 UPDATE ranked SET Accepted = 1 WHERE rn = 1;
 
-DECLARE @refund TABLE (
-    Id uniqueidentifier PRIMARY KEY, TransactionId uniqueidentifier NOT NULL, Type nvarchar(40) NOT NULL,
-    TokenAddress nvarchar(50) NULL, Base decimal(19, 6) NOT NULL, CreatedAt datetime2 NOT NULL,
-    PaymentId uniqueidentifier NULL);
+CREATE TABLE #refund (
+    Id uniqueidentifier NOT NULL, TransactionId uniqueidentifier NOT NULL,
+    Type nvarchar(40) COLLATE DATABASE_DEFAULT NOT NULL,
+    TokenAddress nvarchar(50) COLLATE DATABASE_DEFAULT NULL, Base decimal(19, 6) NOT NULL, CreatedAt datetime2 NOT NULL,
+    PaymentId uniqueidentifier NULL,
+    PRIMARY KEY CLUSTERED (TransactionId, Id), UNIQUE (Id));
+CREATE INDEX IX_refund_PaymentId ON #refund (PaymentId);
 
-INSERT INTO @refund
+INSERT INTO #refund
 SELECT b.Id, b.TransactionId, b.Type, b.ActualTokenAddress, b.Amount + ISNULL(b.GasFee, 0), b.CreatedAt, NULL
 FROM BlockchainTransactions b
 WHERE b.Type IN ('EXCESS_REFUND', 'INCORRECT_AMOUNT_REFUND', 'LATE_PAYMENT_REFUND', 'WRONG_TOKEN_REFUND');
@@ -131,10 +140,10 @@ BEGIN
     WITH candidate AS (
         SELECT r.Id AS RefundId, p.Id AS PaymentId,
             COUNT(*) OVER (PARTITION BY r.Id) AS PaymentsOfRefund
-        FROM @refund r
-        INNER JOIN @pay p ON p.TransactionId = r.TransactionId AND p.ConfirmedAt <= r.CreatedAt
+        FROM #refund r
+        INNER JOIN #pay p ON p.TransactionId = r.TransactionId AND p.ConfirmedAt <= r.CreatedAt
         WHERE r.PaymentId IS NULL
-          AND NOT EXISTS (SELECT 1 FROM @refund taken WHERE taken.PaymentId = p.Id)
+          AND NOT EXISTS (SELECT 1 FROM #refund taken WHERE taken.PaymentId = p.Id)
           AND (
             (r.Type = 'WRONG_TOKEN_REFUND' AND p.IsWrongToken = 1
                 AND p.TokenAddress = r.TokenAddress AND ABS(p.Amount - r.Base) <= 0.000001)
@@ -151,24 +160,24 @@ BEGIN
         FROM candidate
         WHERE PaymentsOfRefund = 1)
     UPDATE r SET PaymentId = f.PaymentId
-    FROM @refund r
+    FROM #refund r
     INNER JOIN forced f ON f.RefundId = r.Id
     WHERE f.RefundsOfPayment = 1;
     SET @linked = @@ROWCOUNT;
 END;
 
 UPDATE p SET FullyRefunded = 1
-FROM @pay p
-INNER JOIN @refund r ON r.PaymentId = p.Id AND ABS(p.Amount - r.Base) <= 0.000001;
+FROM #pay p
+INNER JOIN #refund r ON r.PaymentId = p.Id AND ABS(p.Amount - r.Base) <= 0.000001;
 
 UPDATE b SET RefundSourcePaymentId = r.PaymentId
 FROM BlockchainTransactions b
-INNER JOIN @refund r ON r.Id = b.Id
+INNER JOIN #refund r ON r.Id = b.Id
 WHERE r.PaymentId IS NOT NULL;
 
 UPDATE b SET RefundSourcePaymentId = p.Id
 FROM BlockchainTransactions b
-INNER JOIN @pay p ON p.TransactionId = b.TransactionId AND p.Accepted = 1
+INNER JOIN #pay p ON p.TransactionId = b.TransactionId AND p.Accepted = 1
 WHERE b.Type = 'BUYER_REFUND';
 
 UPDATE b SET PaymentOutcome = CASE
@@ -176,7 +185,7 @@ UPDATE b SET PaymentOutcome = CASE
         WHEN p.FullyRefunded = 1 THEN 'REFUND_QUEUED'
         ELSE 'REFUND_BLOCKED' END
 FROM BlockchainTransactions b
-INNER JOIN @pay p ON p.Id = b.Id
+INNER JOIN #pay p ON p.Id = b.Id
 WHERE p.IsWrongToken = 0
   AND (p.Accepted = 1 OR p.FullyRefunded = 1 OR p.Closed = 1 OR p.Amount < p.Expected);
 
@@ -202,6 +211,9 @@ WHERE NOT EXISTS (
       AND a.EntityId = LOWER(CONVERT(nvarchar(36), v.TransactionId))
       AND a.NewValue LIKE N'%T176_MIGRATION_REVIEW%')
 GROUP BY v.TransactionId;
+
+DROP TABLE #refund;
+DROP TABLE #pay;
 ";
 
         /// <inheritdoc />

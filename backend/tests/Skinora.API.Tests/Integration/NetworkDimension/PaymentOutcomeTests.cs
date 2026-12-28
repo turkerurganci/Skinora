@@ -606,6 +606,9 @@ public class PaymentOutcomeTests : PaymentOutcomeScenario
             return outcome;
         }
 
+        public Task RaiseUndecidedPaymentAlertAsync(BlockchainTransaction payment, CancellationToken cancellationToken) =>
+            inner.RaiseUndecidedPaymentAlertAsync(payment, cancellationToken);
+
         public Task<AmountValidationOutcome> ValidateConfirmedBuyerPaymentAsync(
             BlockchainTransaction confirmedPayment, string correlationId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

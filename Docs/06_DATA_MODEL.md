@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.62** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 (⚠ PARA): `PaymentOutcome` (§2.32) ve `RefundSourcePaymentId` geldi (§3.8, §5); §9'da yapıldı işareti. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.63** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 kapanışı (⚠ PARA): §3.8 `RetryCount` karar verilemeyen gelen ödemede başarısız turu sayar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -1046,7 +1046,7 @@ Tüm blockchain transferlerinin kaydı — gelen ödemeler, iadeler ve satıcı 
 | `Status` | int | NOT NULL | Enum: BlockchainTransactionStatus |
 | `BlockNumber` | long | NULL | Blockchain blok numarası |
 | `ConfirmationCount` | int | NOT NULL, DEFAULT 0 | Onay sayısı |
-| `RetryCount` | int | NOT NULL, DEFAULT 0 | Giden transfer yeniden deneme sayısı (SELLER_PAYOUT, BUYER_REFUND, SWEEP vb.) — 05 §3.3 retry stratejisi ile tutarlı |
+| `RetryCount` | int | NOT NULL, DEFAULT 0 | Giden transfer yeniden deneme sayısı (SELLER_PAYOUT, BUYER_REFUND, SWEEP vb.) — 05 §3.3 retry stratejisi ile tutarlı. **T176:** sonucu boş `BUYER_PAYMENT` satırında karar adımının başarısız turu; 10'da para alarmı verilir ve artmaz (05 §12.7) |
 | `NextAttemptAt` | datetime | NULL | Giden transferde zamanlama damgası (UTC). **PENDING:** en erken yeniden gönderim zamanı — geçici hatada retry aralığı (T73), servis "bekle" dediğinde (Ethereum ücret tavanı / ETH kuru yok / gas yok) `şimdi + 1 dk` ve `RetryCount` artmaz (T152). **DETECTED:** son durum sorgusunun zamanı — onay işi her ağın partisini en uzun süredir sorulmamış satırdan başlayarak alır (hiç sorulmamış, NULL, önce); kesinleşmeyi bekleyen satırlar sırayla döner (T152). Diğer statülerde anlamı yoktur |
 | `ErrorMessage` | string(500) | NULL | Giden transfer hata durumunda mesaj (bekleyen gönderimde bekleme sebebi, ör. `FEE_ABOVE_CAP: …`) |
 | `ApprovedAt` | datetime | NULL | **T169 ⚠ PARA.** Admin'in bu giden satırı gönderime bıraktığı an (07 §9.35 AD41). `outbound.auto_send_enabled` `false` iken gönderim işi `SELLER_PAYOUT` ve `*_REFUND` satırını yalnız bu doluysa gönderir; `SWEEP` ve `REFUND_FEE_SWEEP` (T160c) beklemez. Onaysız satır `PENDING` kalır, `RetryCount` artmaz, `FAILED` olmaz. Bir kez yazılır, silinmez |
