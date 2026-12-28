@@ -143,9 +143,44 @@ async function serve(answer: Steam = healthy) {
     });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
+  /** Every call's `Incoming request` line is out, so all of them reached the service. */
+  const arrived = (path: string, count: number) =>
+    vi.waitFor(() =>
+      expect(
+        spyLog.lines.filter((l) => l.includes('Incoming request') && l.includes(path)),
+      ).toHaveLength(count),
+    );
+  /** Requests whose caller closed the connection before the answer. */
+  const hungUp: string[] = [];
+  server.on('request', (req, res) => {
+    res.on('close', () => {
+      if (!res.writableFinished) hungUp.push(String(req.url));
+    });
+  });
+  /** Keeps the queue busy with one P2P job until the returned function is called. */
+  const holdQueue = () => {
+    let release!: () => void;
+    const job = queue.enqueue(() => new Promise<void>((resolve) => (release = resolve)));
+    return () => {
+      release();
+      return job;
+    };
+  };
   const reserveId = async (body: Record<string, unknown>) =>
     String((await reserve({ marketLimitPerMinute: 4, ...body })).body.reservationId);
-  return { ...wired, steam, queue, base, get, reserve, reserveId, partnerRead };
+  return {
+    ...wired,
+    steam,
+    queue,
+    base,
+    get,
+    reserve,
+    reserveId,
+    partnerRead,
+    arrived,
+    holdQueue,
+    hungUp,
+  };
 }
 
 beforeEach(() => {
@@ -196,6 +231,22 @@ describe('POST /api/inventory-queue/reservations', () => {
     [{ queueClass: 'MARKET_BUY', tradeCheck: BUYER, tradeSamples: 4, marketLimitPerMinute: 4 }],
   ])('400 for %j', async (body) => {
     expect((await (await serve()).reserve(body)).status).toBe(400);
+  });
+
+  it('401 without the internal key or with a wrong one, and no place is taken', async () => {
+    const s = await serve();
+    const body = { queueClass: 'MARKET_APPROVE', inventory: SELLER, marketLimitPerMinute: 1 };
+    const keys: Record<string, string>[] = [{}, { 'X-Internal-Key': 'x'.repeat(KEY.length) }];
+    for (const key of keys) {
+      const res = await fetch(`${s.base}/api/inventory-queue/reservations`, {
+        method: 'POST',
+        headers: { ...key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(res.status).toBe(401);
+    }
+    // The only place of a limit of 1 is still free.
+    expect((await s.reserve(body)).status).toBe(200);
   });
 });
 
@@ -285,6 +336,37 @@ describe('GET /api/inventory/:steamId with a reservation', () => {
     expect(s.calls).toHaveLength(1);
   });
 
+  it('the first caller hanging up does not stop the read the second one joined', async () => {
+    const s = await serve();
+    const first = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const second = await s.reserveId({ queueClass: 'MARKET_BUY', inventory: SELLER });
+    const release = s.holdQueue();
+    const caller = new AbortController();
+    const gone = s.get(`/api/inventory/${SELLER}?reservationId=${first}`, caller.signal);
+    gone.catch(() => {});
+    await s.arrived('/api/inventory/', 1);
+    const stays = s.get(`/api/inventory/${SELLER}?reservationId=${second}`);
+    await s.arrived('/api/inventory/', 2);
+    caller.abort();
+    await expect(gone).rejects.toThrow();
+    await vi.waitFor(() => expect(s.hungUp).toHaveLength(1));
+    await release();
+    expect(await stays).toMatchObject({ status: 200, body: { visibility: 'PUBLIC' } });
+    expect(s.calls).toHaveLength(1);
+  });
+
+  it('a list shorter than the count Steam gives is unreadable, not "item gone"', async () => {
+    const s = await serve(() => {
+      const partial = page(0, 1) as { status: number; body: Record<string, unknown> };
+      return { status: 200, body: { ...partial.body, total_inventory_count: 5 } };
+    });
+    const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const res = await s.get(`/api/inventory/${SELLER}?reservationId=${id}`);
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ visibility: 'UNAVAILABLE', code: 'STEAM_UNAVAILABLE' });
+    expect(res.body).not.toHaveProperty('items');
+  });
+
   it('the caller hanging up stops the request and frees the queue for P2P', async () => {
     const s = await serve(() => 'hang');
     const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
@@ -343,6 +425,68 @@ describe('GET /api/account-limited/:steamId with a reservation', () => {
     expect(cached.body).toEqual({ limited: false, samples: 0, source: 'cache' });
     expect(s.calls).toHaveLength(3);
   }, 15_000);
+
+  /** ⚠ PARA — the backend adds up `samples`; one read must not count twice. */
+  describe('two checks of one buyer at the same time', () => {
+    const checkBoth = async (
+      s: Awaited<ReturnType<typeof serve>>,
+      firstSamples: number,
+      secondSamples: number,
+    ) => {
+      const first = await s.reserveId({ ...buy, tradeSamples: firstSamples });
+      const second = await s.reserveId({ ...buy, tradeSamples: secondSamples });
+      const release = s.holdQueue();
+      const path = `/api/account-limited/${BUYER}`;
+      const a = s.get(`${path}?reservationId=${first}`);
+      await s.arrived(path, 1);
+      const b = s.get(`${path}?reservationId=${second}`);
+      await s.arrived(path, 2);
+      await release();
+      return Promise.all([a, b]);
+    };
+
+    it('the samples reported add up to the requests Steam got (1 + 1)', async () => {
+      const s = await serve();
+      const [a, b] = await checkBoth(s, 1, 1);
+      expect(a).toEqual({ status: 200, body: { limited: false, samples: 1, source: 'live' } });
+      expect(b).toEqual({
+        status: 200,
+        body: { limited: false, samples: 0, source: 'live', joined: true },
+      });
+      expect(s.calls).toHaveLength(1);
+    });
+
+    it('2 + 1 reserved: two requests, two samples, the account is not marked clean', async () => {
+      const s = await serve();
+      const [a, b] = await checkBoth(s, 2, 1);
+      expect(s.calls).toHaveLength(2);
+      expect(Number(a.body.samples) + Number(b.body.samples)).toBe(2);
+      expect([a.body.joined, b.body.joined]).toEqual([undefined, true]);
+      expect(await s.limitedCache.isKnownClean(BUYER)).toBe(false);
+    }, 15_000);
+
+    it('"restricted" reaches the joined call as it is, with 0 samples', async () => {
+      const s = await serve(() => profile(1));
+      const [, b] = await checkBoth(s, 1, 1);
+      expect(b.body).toEqual({ limited: true, samples: 0, source: 'live', joined: true });
+    });
+
+    it('"unreadable" too: only the call that read reports the sample before the failure', async () => {
+      let n = 0;
+      const s = await serve(() =>
+        n++ === 0 ? profile(0) : { status: 200, body: '<html></html>' },
+      );
+      const [a, b] = await checkBoth(s, 2, 1);
+      expect(a.body).toMatchObject({ code: 'STEAM_PROFILE_UNREADABLE', samples: 1 });
+      expect(a.body).not.toHaveProperty('joined');
+      expect(b.status).toBe(503);
+      expect(b.body).toMatchObject({
+        code: 'STEAM_PROFILE_UNREADABLE',
+        samples: 0,
+        joined: true,
+      });
+    }, 15_000);
+  });
 
   it('a restricted account ends the check at once and is not stored', async () => {
     const s = await serve(() => profile(1));
@@ -460,8 +604,10 @@ describe('platform account queue (08 §11.2, criterion 7)', () => {
   it('the class reaches the queue: a marketplace read waits for the P2P one', async () => {
     const queue = new PlatformAccountQueue({ requestsPerMinute: 12, cooldownSeconds: 60 });
     const partners: string[] = [];
+    const outcomes: unknown[] = [];
     const fetcher = new PartnerInventoryFetcher({
       queue,
+      onOutcome: (...outcome) => outcomes.push(outcome),
       session: {
         state: 'up',
         cookies: () => ({ sessionId: 's' }) as never,
@@ -489,6 +635,11 @@ describe('platform account queue (08 §11.2, criterion 7)', () => {
     await Promise.all([running, market, p2p]);
     expect(partners[0]).toBe(BUYER);
     expect(partners).toHaveLength(4);
+    // 05 §12.12 — the outcome is counted per class.
+    expect(outcomes).toEqual([
+      ['read', 'P2P'],
+      ['read', 'MARKET_VERIFY'],
+    ]);
     expect(spyLog.lines.filter((l) => l.includes(SELLER))).toEqual([]);
   });
 });

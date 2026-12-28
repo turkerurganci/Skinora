@@ -60,14 +60,20 @@ export interface LimitedAccountResult {
  * okunan örnek sayısıdır; okuma yarıda kalsa da verilir, çünkü okunan örnekler
  * çağıran tarafta saklanır. `limited: false` tek başına "takas edebilir"
  * DEMEK DEĞİLDİR: çağıran, sakladıklarıyla birlikte üç örneği tamamlamalıdır.
+ *
+ * ⚠ PARA — `joined`: sonuç, aynı hesap için başka bir çağrının başlattığı
+ * okumadan geldi. Örnekleri okumayı başlatan çağrı bildirir, burada `samples`
+ * 0'dır; yoksa cevapları toplayan sunucu aynı örneği iki kez sayar ve üç örnek
+ * şartı eksik okumayla dolar.
  */
-export type TradeSampleResult =
+export type TradeSampleResult = (
   | ({ status: 'READ' } & LimitedAccountResult)
   | {
       status: 'UNREADABLE';
       samples: number;
       error: SteamProfileUnreadableError | SteamRateLimitedError;
-    };
+    }
+) & { joined?: true };
 
 /**
  * Enjekte edilebilir fetch yüzeyi. `TradeHoldService`'inkinden tek farkı
@@ -233,11 +239,12 @@ export class LimitedAccountService {
       return { status: 'READ', limited: false, samples: 0, source: 'cache' };
     }
     try {
-      return await this.sampleFlights.run(
+      const { value, joined } = await this.sampleFlights.run(
         steamId,
         (signal) => this.readReservedSamples(steamId, read, signal),
         callerGone,
       );
+      return joined ? { ...value, samples: 0, joined: true } : value;
     } catch (err) {
       return { status: 'UNREADABLE', samples: 0, error: toSampleError(err) };
     }

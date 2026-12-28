@@ -6,6 +6,12 @@ interface Flight<T> {
   stop: AbortController;
 }
 
+/** `joined` — the read was started by another caller; this one only got its result. */
+export interface FlightOutcome<T> {
+  value: T;
+  joined: boolean;
+}
+
 /**
  * T185 — at most one running read per key; later callers get its result
  * (08 §11.2 "Tek okuma"). The read is stopped only when every caller has gone.
@@ -17,10 +23,11 @@ export class SingleFlight<T> {
     key: string,
     start: (signal: AbortSignal) => Promise<T>,
     callerGone?: AbortSignal,
-  ): Promise<T> {
+  ): Promise<FlightOutcome<T>> {
     if (callerGone?.aborted) throw new MarketReadAbandonedError('client_closed');
 
-    const flight = this.flights.get(key) ?? this.launch(key, start);
+    const running = this.flights.get(key);
+    const flight = running ?? this.launch(key, start);
     flight.callers += 1;
 
     let onGone!: () => void;
@@ -37,7 +44,8 @@ export class SingleFlight<T> {
     });
     callerGone?.addEventListener('abort', onGone);
     try {
-      return await Promise.race([flight.result, gone]);
+      const value = await Promise.race([flight.result, gone]);
+      return { value, joined: running !== undefined };
     } finally {
       callerGone?.removeEventListener('abort', onGone);
     }

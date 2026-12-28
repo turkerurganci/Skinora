@@ -545,15 +545,18 @@ function accountLimitedGetHandler(service?: LimitedAccountService, queue?: Commu
         return;
       }
       const result = await service.readSamples(steamId, read, callerGoneSignal(res));
+      // Only on a joined read: its samples are reported by the call that made them.
+      const joined = result.joined ? { joined: true } : {};
       if (result.status === 'READ') {
         const { limited, samples, source } = result;
-        res.status(200).json({ limited, samples, source });
+        res.status(200).json({ limited, samples, source, ...joined });
         return;
       }
       res.status(503).json({
         code: result.error.code,
         error: result.error.message,
         samples: result.samples,
+        ...joined,
         ...retryAfterField(result.error),
       });
       return;

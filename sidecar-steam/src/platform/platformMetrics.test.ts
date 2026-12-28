@@ -54,6 +54,15 @@ describe('platform metrics (T172g)', () => {
     );
   });
 
+  it('reads_total keeps the marketplace apart from P2P (T185, 05 §12.12)', async () => {
+    metrics.partnerInventoryReadsTotal.inc({ class: 'P2P', result: 'read' });
+    metrics.partnerInventoryReadsTotal.inc({ class: 'MARKET_VERIFY', result: 'read' }, 2);
+    const text = await scrape();
+    const name = 'skinora_steam_partner_inventory_reads_total';
+    expect(text).toContain(`${name}{class="P2P",result="read"} 1`);
+    expect(text).toContain(`${name}{class="MARKET_VERIFY",result="read"} 2`);
+  });
+
   it('session_up and reads_total{result} carry the contract names and only the result label', async () => {
     metrics.platformSessionUp.set(0);
     metrics.partnerInventoryReadsTotal.inc({ result: 'rate_limited' });

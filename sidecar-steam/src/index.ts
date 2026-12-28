@@ -269,7 +269,7 @@ const partnerInventoryFetcher = new PartnerInventoryFetcher({
   session: platformSession,
   queue: platformQueue,
   http: new PlatformHttpClient(),
-  onOutcome: (result) => partnerInventoryReadsTotal.inc({ result }),
+  onOutcome: (result, queueClass) => partnerInventoryReadsTotal.inc({ class: queueClass, result }),
 });
 platformSession.start();
 

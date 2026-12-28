@@ -124,7 +124,7 @@ export interface PartnerInventoryFetcherOptions {
   http: PartnerHttpClient;
   now?: () => number;
   maxQueueWaitMs?: number;
-  onOutcome?: (result: PartnerReadMetric) => void;
+  onOutcome?: (result: PartnerReadMetric, queueClass: SteamQueueClass) => void;
   log?: Logger;
 }
 
@@ -145,7 +145,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
   private readonly http: PartnerHttpClient;
   private readonly now: () => number;
   private readonly maxQueueWaitMs: number;
-  private readonly onOutcome?: (result: PartnerReadMetric) => void;
+  private readonly onOutcome?: PartnerInventoryFetcherOptions['onOutcome'];
   private readonly log: Logger;
 
   constructor(options: PartnerInventoryFetcherOptions) {
@@ -196,7 +196,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
           : outcome.code === 'RATE_LIMITED'
             ? 'rate_limited'
             : 'unreadable';
-    this.onOutcome?.(metric);
+    this.onOutcome?.(metric, queueClass);
     this.log.info(
       {
         event: 'PARTNER_INVENTORY_READ',

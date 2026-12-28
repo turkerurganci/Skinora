@@ -51,11 +51,12 @@ export class MarketInventoryService {
     callerGone?: AbortSignal,
   ): Promise<InventoryReadResult> {
     try {
-      return await this.flights.run(
+      const { value } = await this.flights.run(
         steamId,
         (signal) => this.readLive(steamId, read, signal),
         callerGone,
       );
+      return value;
     } catch (err) {
       return classifyReadFailure(err, steamId);
     }

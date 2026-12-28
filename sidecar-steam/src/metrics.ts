@@ -128,12 +128,13 @@ export const steamCommunityRequestsLastMinute = new client.Gauge({
 /**
  * T172g — partner-inventory reads by outcome (08 §2.4 / §2.7). `rate_limited`
  * is split from `unreadable` so a 429 storm (the platform queue's budget) is
- * not mistaken for a Steam outage or a lost session.
+ * not mistaken for a Steam outage or a lost session. `class` (T185, 05 §12.12)
+ * is `P2P` or `MARKET_VERIFY`: the route takes no other class.
  */
 export const partnerInventoryReadsTotal = new client.Counter({
   name: 'skinora_steam_partner_inventory_reads_total',
-  help: 'Partner inventory reads by outcome (read / invalid_link / unreadable / rate_limited)',
-  labelNames: ['result'] as const,
+  help: 'Partner inventory reads by class and outcome (read / invalid_link / unreadable / rate_limited)',
+  labelNames: ['class', 'result'] as const,
 });
 
 /** T172g — 1 while the platform account has a live web session, else 0 (also when not configured). */
