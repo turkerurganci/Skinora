@@ -280,8 +280,8 @@ public sealed class ReconciliationService : IReconciliationService
                 // T158 (i) — not a mismatch, but the network's books went unchecked
                 // this round: the admin alarm (reconciliation-network-failed) sees it.
                 _logger.LogError(
-                    "Reconciliation of {Network} aborted: its service returned {Status} after {Deposits} deposit address(es) — this round did not check the network's balances (admin alarm).",
-                    network, snapshot.Status, depositsRead);
+                    "Reconciliation of {Network} aborted: its service returned {Status} after {Deposits} deposit address(es) — this round did not check the network's balances (admin alarm). {UnrecordedMismatches} mismatch(es) found before that were not recorded.",
+                    network, snapshot.Status, depositsRead, mismatches.Count);
                 _runObserver.Report(network, succeeded: false);
                 return new ReconciliationOutcome(0, false, false, 0, null);
             }

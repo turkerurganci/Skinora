@@ -45,7 +45,15 @@ import type { FuelLedger } from './FuelLedger.js';
  * <b>Where it reads.</b> At one block for the whole round: the finalized head,
  * or the monitor's cursor if that is behind (the flows must be complete up to
  * the block). Deposits still being read back — including a deposit whose
- * history lane has not reached its live lane yet — are left for a later round.
+ * history lane has not reached its live lane yet — are left out of it.
+ * </para>
+ *
+ * <para>
+ * <b>Deposits a round left out</b> (T180 doğrulaması, B-1). After a restart the
+ * first round comes before the older deposits' history is read. They do not
+ * wait a whole interval: an interim round reads only them one hour later, and
+ * again every hour while some are still not ready. It never moves the next
+ * full round, and only a full round counts as a success for the stale alarm.
  * </para>
  *
  * <para>
@@ -70,8 +78,15 @@ import type { FuelLedger } from './FuelLedger.js';
  * </para>
  */
 
-/** T180 (08 §11.6, öneriyle kaydedildi — ⚠) — wait after a round that was skipped or broke off. */
+/**
+ * T180 (08 §11.6, öneriyle kaydedildi — ⚠) — wait after a round that was
+ * skipped or broke off, and before an interim round over the deposits a full
+ * round left out.
+ */
 export const SKIPPED_ROUND_RETRY_MS = 3_600_000;
+
+/** `full`: every watched deposit; `left_out`: only those the last round could not compare. */
+export type RoundScope = 'full' | 'left_out';
 
 export interface ReconcilerDeps {
   registry: DepositRegistry;
@@ -87,13 +102,24 @@ export interface ReconcilerDeps {
 }
 
 export type ReconcileOutcome =
-  | { kind: 'completed'; block: bigint; deposits: number; mismatches: number; nativeEth: number }
+  | {
+      kind: 'completed';
+      block: bigint;
+      deposits: number;
+      /** Deposits not compared because their past blocks are still being read. */
+      leftOut: number;
+      mismatches: number;
+      nativeEth: number;
+    }
   | { kind: 'skipped'; reason: 'no_finalized' | 'finalized_stale' | 'read_failed' };
 
 export class Reconciler {
   private timer?: NodeJS.Timeout;
   private running = false;
   private stopped = false;
+  /** Registry keys the last completed round left out. */
+  private leftOut: ReadonlySet<string> = new Set();
+  private nextFullAt = 0;
   private readonly now: () => number;
 
   constructor(private readonly deps: ReconcilerDeps) {
@@ -105,22 +131,25 @@ export class Reconciler {
 
   start(): void {
     this.stopped = false;
-    const schedule = (delay: number) => {
+    const schedule = (delay: number, scope: RoundScope) => {
       if (this.stopped) return;
       this.timer = setTimeout(() => {
-        void this.runOnce()
+        void this.runOnce(scope)
           .catch((err: unknown): ReconcileOutcome => {
             logger.error(
-              { reason: (err as Error).message },
+              { scope, reason: (err as Error).message },
               'Ethereum reconciliation round broke off unexpectedly',
             );
             return this.skip('read_failed');
           })
-          .then((outcome) => schedule(this.delayAfter(outcome)));
+          .then((outcome) => {
+            const next = this.nextRound(scope, outcome);
+            schedule(next.delay, next.scope);
+          });
       }, delay);
       this.timer.unref();
     };
-    schedule(this.deps.firstRunDelayMs ?? 120_000);
+    schedule(this.deps.firstRunDelayMs ?? 120_000, 'full');
   }
 
   stop(): void {
@@ -129,18 +158,33 @@ export class Reconciler {
     this.timer = undefined;
   }
 
-  /** An interval shorter than the retry (a test environment) stays the interval. */
-  private delayAfter(outcome: ReconcileOutcome): number {
-    return outcome.kind === 'completed'
-      ? this.deps.intervalMs
-      : Math.min(SKIPPED_ROUND_RETRY_MS, this.deps.intervalMs);
+  /**
+   * What runs next, and when. Only a full round sets the time of the next full
+   * one; interim rounds fit in between and give way to it. An interval no
+   * longer than the retry (a test environment) stays the interval, without
+   * interim rounds.
+   */
+  private nextRound(
+    scope: RoundScope,
+    outcome: ReconcileOutcome,
+  ): { delay: number; scope: RoundScope } {
+    const { intervalMs } = this.deps;
+    const retry = Math.min(SKIPPED_ROUND_RETRY_MS, intervalMs);
+    if (scope === 'full') {
+      this.nextFullAt = this.now() + (outcome.kind === 'completed' ? intervalMs : retry);
+    }
+    // Clamped: a wall clock set back must not push the full round away.
+    const untilFull = Math.min(Math.max(this.nextFullAt - this.now(), 0), intervalMs);
+    return this.leftOut.size > 0 && retry < untilFull
+      ? { delay: retry, scope: 'left_out' }
+      : { delay: untilFull, scope: 'full' };
   }
 
-  async runOnce(): Promise<ReconcileOutcome> {
+  async runOnce(scope: RoundScope = 'full'): Promise<ReconcileOutcome> {
     if (this.running) return { kind: 'skipped', reason: 'read_failed' };
     this.running = true;
     try {
-      return await this.round();
+      return await this.round(scope);
     } finally {
       this.running = false;
     }
@@ -151,7 +195,7 @@ export class Reconciler {
     return { kind: 'skipped', reason };
   }
 
-  private async round(): Promise<ReconcileOutcome> {
+  private async round(scope: RoundScope): Promise<ReconcileOutcome> {
     const status = this.deps.finality();
     const cursor = this.deps.scannedBlock();
     if (!status.snapshot || cursor === null) return this.skip('no_finalized');
@@ -169,10 +213,16 @@ export class Reconciler {
     // Only deposits read without a gap up to the block: one whose history
     // lane (T158 düzeltme turu) is still running has flows missing between
     // its start block and the live lane — comparing it would be a false alarm.
-    const entries = this.deps.registry.entries().filter((e) => {
-      const through = contiguousThrough(e.scan);
-      return through !== null && through >= block;
-    });
+    // Taken from the registry each time: a deposit no longer watched drops
+    // out of the left-out list by itself.
+    const entries: WatchEntry[] = [];
+    const notReady = new Set<string>();
+    for (const entry of this.deps.registry.entries()) {
+      if (scope === 'left_out' && !this.leftOut.has(entry.key)) continue;
+      const through = contiguousThrough(entry.scan);
+      if (through !== null && through >= block) entries.push(entry);
+      else notReady.add(entry.key);
+    }
 
     const started = this.now();
     const readings: Array<[WatchEntry, AddressBalances]> = [];
@@ -182,7 +232,7 @@ export class Reconciler {
       }
     } catch (err) {
       logger.error(
-        { block: String(block), reason: (err as Error).message },
+        { scope, block: String(block), reason: (err as Error).message },
         'Ethereum reconciliation skipped — a balance read failed (an archive refusal looks like this)',
       );
       return this.skip('read_failed');
@@ -195,14 +245,19 @@ export class Reconciler {
       mismatches += result.mismatches;
       nativeEth += result.nativeEth;
     }
+    this.leftOut = notReady;
     const seconds = (this.now() - started) / 1000;
-    reconciliationDurationSeconds.set(seconds);
-    reconciliationLastSuccess.set(Math.floor(this.now() / 1000));
+    if (scope === 'full') {
+      reconciliationDurationSeconds.set(seconds);
+      reconciliationLastSuccess.set(Math.floor(this.now() / 1000));
+    }
+    const deposits = entries.length;
+    const leftOut = notReady.size;
     logger.info(
-      { block: String(block), deposits: entries.length, mismatches, nativeEth, seconds },
+      { scope, block: String(block), deposits, leftOut, mismatches, nativeEth, seconds },
       'Ethereum reconciliation round completed',
     );
-    return { kind: 'completed', block, deposits: entries.length, mismatches, nativeEth };
+    return { kind: 'completed', block, deposits, leftOut, mismatches, nativeEth };
   }
 
   /** Compares one reading with the previous one and the transfers seen in between. */

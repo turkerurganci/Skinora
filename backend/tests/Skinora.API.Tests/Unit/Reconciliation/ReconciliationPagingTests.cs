@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.API.Services.Reconciliation;
 using Skinora.API.Tests.Common;
@@ -42,6 +42,7 @@ public sealed class ReconciliationPagingTests : IDisposable
     private readonly RecordingObserver _runs = new();
     private readonly RecordingOutbox _outbox = new();
     private readonly RecordingRealtime _realtime = new();
+    private readonly RecordingLogger _log = new();
 
     public ReconciliationPagingTests()
     {
@@ -349,6 +350,10 @@ public sealed class ReconciliationPagingTests : IDisposable
         Assert.Equal(0, outcome.MismatchCount);
         Assert.Equal((network, false), Assert.Single(_runs.Reports));
         await AssertNothingRecordedAsync();
+        // …but the mismatch it had found leaves a trace in the log.
+        var line = Assert.Single(_log.Errors);
+        Assert.Contains("after 10 deposit address(es)", line);
+        Assert.Contains("1 mismatch(es) found before that were not recorded", line);
     }
 
     [Fact]
@@ -463,7 +468,7 @@ public sealed class ReconciliationPagingTests : IDisposable
             _outbox,
             Contracts,
             _clock,
-            NullLogger<ReconciliationService>.Instance,
+            _log,
             retry);
 
     private Task<List<AuditLog>> AuditsAsync() =>
@@ -526,6 +531,22 @@ public sealed class ReconciliationPagingTests : IDisposable
             UpdatedAt = createdAt,
             RowVersion = new byte[8],
         });
+    }
+
+    private sealed class RecordingLogger : ILogger<ReconciliationService>
+    {
+        public List<string> Errors { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error) Errors.Add(formatter(state, exception));
+        }
     }
 
     private sealed class RecordingObserver : IReconciliationRunObserver
