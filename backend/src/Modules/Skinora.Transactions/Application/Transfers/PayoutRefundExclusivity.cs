@@ -289,7 +289,11 @@ public static class PayoutRefundExclusivity
     /// <summary>
     /// T177 — the last check before a refund other than <c>BUYER_REFUND</c> is
     /// handed to the signer: the recipient against the sanctions list, under the
-    /// same lock as <see cref="ClaimAsync"/>. Refused: the row is untouched.
+    /// same lock as <see cref="ClaimAsync"/>. Refused: nothing is written here.
+    /// The daily limit weighed the refund before this call, so its stamp
+    /// (<see cref="BlockchainTransaction.DepositRefundCountedAt"/>) stays: a
+    /// refund refused here takes room in the network's limit for up to 24 hours,
+    /// although nothing was sent.
     /// </summary>
     /// <param name="singleAttempt">
     /// The network sends the row at most once without a definite answer

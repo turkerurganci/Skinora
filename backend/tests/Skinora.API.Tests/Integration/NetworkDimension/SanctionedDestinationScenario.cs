@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Skinora.API.Outbox;
@@ -75,8 +76,11 @@ public abstract class SanctionedDestinationScenario : PayoutRefundScenario
 
     protected SanctionsViolationHandler Violations(AppDbContext ctx) => new(Flags(ctx), ctx);
 
-    protected AdminSanctionsService Sanctions(AppDbContext ctx, ISanctionsViolationHandler? violations = null) =>
-        new(ctx, new AuditLogger(ctx, Clock), new WalletAddressValidator(), violations ?? Violations(ctx), Clock);
+    protected AdminSanctionsService Sanctions(
+        AppDbContext ctx, ISanctionsViolationHandler? violations = null,
+        ILogger<AdminSanctionsService>? logger = null) =>
+        new(ctx, new AuditLogger(ctx, Clock), new WalletAddressValidator(), violations ?? Violations(ctx), Clock,
+            logger ?? NullLogger<AdminSanctionsService>.Instance);
 
     /// <summary>AD23.</summary>
     protected async Task<Guid> ListAddressAsync(BlockchainNetwork network, string address)

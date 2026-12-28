@@ -240,6 +240,26 @@ describe("OutboundApprovalPanel", () => {
     expect(api.releaseDepositRefundLimit.mock.calls[0][0]).toBe("bt-held");
   });
 
+  it("offers no release for a held refund whose recipient is on the sanctions list (T177)", async () => {
+    api.listOutboundApprovals.mockResolvedValue({
+      autoSendEnabled: true,
+      rows: [],
+      depositRefundLimits: [],
+      limitHeldRows: [
+        heldRow({ blockReason: "DESTINATION_SANCTIONED" }),
+        heldRow({ blockchainTransactionId: "bt-free" }),
+      ],
+    });
+    renderWithProviders(<OutboundApprovalPanel />);
+
+    expect(await screen.findByTestId("limit-block-bt-held")).toHaveTextContent(
+      "The recipient address is on the sanctions list.",
+    );
+    expect(screen.getByTestId("limit-release-bt-held")).toBeDisabled();
+    expect(screen.getByTestId("limit-release-bt-free")).toBeEnabled();
+    expect(screen.queryByTestId("limit-block-bt-free")).not.toBeInTheDocument();
+  });
+
   it("maps a release refusal to its message", async () => {
     api.listOutboundApprovals.mockResolvedValue({
       autoSendEnabled: true,

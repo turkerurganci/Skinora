@@ -1391,7 +1391,7 @@ export interface OutboundApprovalRow {
   blockReason?: OutboundBlockReason | null;
 }
 
-/** T172t, T177 — also the 409 code AD41 answers with (07 §9.35). */
+/** T172t, T177 — also the 409 code AD41 (and AD42 for a listed recipient) answers with (07 §9.35). */
 export type OutboundBlockReason =
   | "TRANSACTION_ON_HOLD"
   | "ACTIVE_DISPUTE"
@@ -1429,6 +1429,8 @@ export interface DepositRefundHeldRow {
   heldAt: string;
   approvedAt: string | null;
   createdAt: string;
+  /** T177 — set when the recipient is on the sanctions list: AD42 refuses the row. */
+  blockReason?: "DESTINATION_SANCTIONED" | null;
 }
 
 export interface DepositRefundLimitRelease {

@@ -58,6 +58,10 @@ public sealed record DepositRefundLimitDto(
 /// <summary>T169a — a refund the deposit refund daily limit holds.</summary>
 /// <param name="HeldAt">The first time the limit held it.</param>
 /// <param name="ApprovedAt">The T169 approval, when it was given (the limit is weighed only after it).</param>
+/// <param name="BlockReason">
+/// T177 — <c>DESTINATION_SANCTIONED</c> when the recipient is on the sanctions
+/// list: AD42 refuses the row. Null otherwise.
+/// </param>
 public sealed record DepositRefundHeldRowDto(
     Guid BlockchainTransactionId,
     Guid TransactionId,
@@ -69,7 +73,8 @@ public sealed record DepositRefundHeldRowDto(
     string ToAddress,
     DateTime HeldAt,
     DateTime? ApprovedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    OutboundBlockReason? BlockReason = null);
 
 /// <summary>T169a AD42 response.</summary>
 public sealed record DepositRefundLimitReleaseDto(
@@ -88,6 +93,9 @@ public enum LimitReleaseError
     RowNotFound,
     RowNotHeld,
     AlreadyReleased,
+
+    /// <summary>T177 — the recipient is on the sanctions list; a release would send nothing.</summary>
+    DestinationSanctioned,
 }
 
 public sealed record LimitReleaseResult(DepositRefundLimitReleaseDto? Value, LimitReleaseError? Error, string? Message)
@@ -291,6 +299,8 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
                 b.CreatedAt,
             })
             .ToListAsync(cancellationToken);
+        var heldListed = await SanctionedDestinations.FindListedAsync(
+            _db, held.Select(r => r.ToAddress), cancellationToken);
 
         return new OutboundApprovalQueueDto(
             autoSend,
@@ -304,7 +314,8 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
             held.Select(r => new DepositRefundHeldRowDto(
                     r.Id, r.TransactionId, r.Network, r.Type,
                     OutboundTransferExpectation.ChainToken(r.Network, r.Type, r.Token, r.ActualTokenAddress, _contracts),
-                    r.Amount, r.GasFee, r.ToAddress, r.HeldAt, r.ApprovedAt, r.CreatedAt))
+                    r.Amount, r.GasFee, r.ToAddress, r.HeldAt, r.ApprovedAt, r.CreatedAt,
+                    heldListed.Contains(r.Network, r.ToAddress) ? OutboundBlockReason.DESTINATION_SANCTIONED : null))
                 .ToList());
     }
 
@@ -333,6 +344,13 @@ public sealed class OutboundApprovalService : IOutboundApprovalService
         if (!heldNow)
             return LimitReleaseResult.Fail(LimitReleaseError.RowNotHeld,
                 $"The row is {row.Status} and not held by the deposit refund daily limit — only a held PENDING refund can be released.");
+
+        // T177 — says it now instead of recording a release that sends nothing
+        // (AD41 does the same). The dispatcher looks again before the send.
+        var listed = await SanctionedDestinations.FindListedAsync(_db, [row.ToAddress], cancellationToken);
+        if (listed.Contains(row.Network, row.ToAddress))
+            return LimitReleaseResult.Fail(LimitReleaseError.DestinationSanctioned,
+                "The recipient address is on the sanctions list; nothing is sent to it while it is listed.");
 
         var now = _clock.GetUtcNow().UtcDateTime;
         var limit = (await _networkSettings.GetAsync(row.Network, cancellationToken)).DepositRefundDailyLimitUsdt;

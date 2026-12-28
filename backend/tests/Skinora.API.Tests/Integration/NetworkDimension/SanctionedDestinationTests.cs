@@ -178,8 +178,40 @@ public sealed class SanctionedDestinationTests : SanctionedDestinationScenario
     }
 
     /// <summary>
-    /// The list row is saved first and a second AD23 call answers "already
-    /// listed", so an admin closing the page must not leave the scan undone.
+    /// The three places a pinned address is read from. SQL Server's collation
+    /// calls the two spellings equal; base58 does not.
+    /// </summary>
+    [Fact]
+    public async Task A_Pinned_Tron_Address_That_Differs_Only_In_Letter_Case_Flags_Nobody()
+    {
+        var other = TronAddress.ToLowerInvariant();
+        var tx = await SeedPinnedAsync(BlockchainNetwork.TRON);
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<Transaction>().Where(t => t.Id == tx.Id).ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.SellerPayoutAddress, other)
+                .SetProperty(t => t.BuyerRefundAddress, other));
+            ctx.Set<TransactionNetworkOption>().Add(new TransactionNetworkOption
+            {
+                Id = Guid.NewGuid(),
+                TransactionId = tx.Id,
+                Network = BlockchainNetwork.TRON,
+                SellerPayoutAddress = other,
+                CreatedAt = Start.UtcDateTime,
+            });
+            await ctx.SaveChangesAsync();
+        }
+
+        await ListAddressAsync(BlockchainNetwork.TRON, TronAddress);
+
+        Assert.Empty(await SanctionsFlagsAsync(Seller));
+        Assert.Empty(await SanctionsFlagsAsync(Buyer));
+        Assert.False((await ReloadAsync(tx)).IsOnHold);
+    }
+
+    /// <summary>
+    /// The list row is saved first, so an admin closing the page must not leave
+    /// the scan undone.
     /// </summary>
     [Fact]
     public async Task The_Scan_Finishes_Even_If_The_Request_Is_Cancelled_After_The_Save()
@@ -354,6 +386,61 @@ public sealed class SanctionedDestinationTests : SanctionedDestinationScenario
             Assert.Single(rows, r => r.BlockchainTransactionId == held.Id).BlockReason);
     }
 
+    /// <summary>
+    /// "The payout may have left" sends a person to the chain and has its own
+    /// alarm; the list must not hide it.
+    /// </summary>
+    [Fact]
+    public async Task A_Refund_Whose_Payout_May_Have_Left_Names_That_Before_The_List()
+    {
+        var tx = await SeedPinnedAsync(BlockchainNetwork.ETHEREUM, TransactionStatus.CANCELLED_ADMIN);
+        await SeedRowAsync(tx, BlockchainTransactionType.SELLER_PAYOUT, r => r.DispatchStartedAt = Start.UtcDateTime);
+        var refund = await SeedRowAsync(tx, BlockchainTransactionType.BUYER_REFUND);
+        await InsertListingAsync(BlockchainNetwork.ETHEREUM, refund.ToAddress);
+
+        Assert.Equal(OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT,
+            Assert.Single(await ApprovalRowsAsync(), r => r.BlockchainTransactionId == refund.Id).BlockReason);
+        Assert.Equal(OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT, (await ApproveAsync(refund.Id)).BlockReason);
+    }
+
+    /// <summary>AD42 says it at once, like AD41: a release would send nothing.</summary>
+    [Fact]
+    public async Task A_Limit_Held_Refund_To_A_Listed_Address_Is_Marked_And_Its_Release_Refused()
+    {
+        var refund = await SeedRowAsync(
+            await SeedPinnedAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN),
+            BlockchainTransactionType.LATE_PAYMENT_REFUND,
+            r => r.DepositRefundLimitHeldAt = Start.UtcDateTime);
+        var free = await SeedRowAsync(
+            await SeedPinnedAsync(BlockchainNetwork.ETHEREUM, TransactionStatus.CANCELLED_ADMIN),
+            BlockchainTransactionType.LATE_PAYMENT_REFUND,
+            r => r.DepositRefundLimitHeldAt = Start.UtcDateTime);
+        async Task<Dictionary<Guid, OutboundBlockReason?>> HeldAsync()
+        {
+            await using var ctx = CreateContext();
+            return (await Approvals(ctx).ListPendingAsync(CancellationToken.None))
+                .LimitHeldRows.ToDictionary(r => r.BlockchainTransactionId, r => r.BlockReason);
+        }
+        async Task<LimitReleaseResult> ReleaseAsync()
+        {
+            await using var ctx = CreateContext();
+            return await Approvals(ctx).ReleaseDailyLimitAsync(Admin.Id, refund.Id, null, CancellationToken.None);
+        }
+        var listing = await ListAddressAsync(BlockchainNetwork.TRON, refund.ToAddress);
+
+        var held = await HeldAsync();
+        Assert.Equal(OutboundBlockReason.DESTINATION_SANCTIONED, held[refund.Id]);
+        Assert.Null(held[free.Id]);
+        Assert.Equal(LimitReleaseError.DestinationSanctioned, (await ReleaseAsync()).Error);
+        Assert.Null((await ReloadRowAsync(refund.Id)).DepositRefundLimitReleasedAt);
+        Assert.Equal(0, await CountAuditAsync(AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED));
+
+        await UnlistAddressAsync(listing);
+        Assert.Null((await HeldAsync())[refund.Id]);
+        Assert.Null((await ReleaseAsync()).Error);
+    }
+
+    /// <summary>Released first, listed afterwards: the dispatcher's own check is what is left.</summary>
     [Fact]
     public async Task A_Limit_Release_Does_Not_Get_A_Refund_Past_The_List()
     {
@@ -362,12 +449,12 @@ public sealed class SanctionedDestinationTests : SanctionedDestinationScenario
             await SeedPinnedAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN),
             BlockchainTransactionType.LATE_PAYMENT_REFUND,
             r => r.DepositRefundLimitHeldAt = Start.UtcDateTime);
-        await InsertListingAsync(BlockchainNetwork.TRON, refund.ToAddress);
         await using (var ctx = CreateContext())
         {
             Assert.Null((await Approvals(ctx).ReleaseDailyLimitAsync(
                 Admin.Id, refund.Id, null, CancellationToken.None)).Error);
         }
+        await InsertListingAsync(BlockchainNetwork.TRON, refund.ToAddress);
 
         await DispatchAsync();
 
