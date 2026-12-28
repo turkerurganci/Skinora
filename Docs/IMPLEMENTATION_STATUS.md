@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T176 ⏳ yapım bitti (PR #PRNO, ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-28 — T176 ⏳ yapım bitti (PR #433, ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -410,7 +410,7 @@
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor (PR #PRNO) |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor (PR #433) |
 | T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⬚ Bekliyor |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
