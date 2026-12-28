@@ -1,5 +1,7 @@
 import { logger as defaultLogger, type Logger } from '../logger.js';
+import type { MarketReadAccount } from '../platform/MarketReadAccount.js';
 import type { ReservedRead } from '../queue/CommunityReadQueue.js';
+import { MarketReadAbandonedError } from '../queue/PriorityRateLimitedQueue.js';
 import { SingleFlight } from '../queue/SingleFlight.js';
 import { InventoryPageLimitError, type PagedInventoryFetcher } from './HttpInventoryFetcher.js';
 import {
@@ -15,6 +17,8 @@ export const MAX_MARKET_INVENTORY_PAGES = 10;
 
 export interface MarketInventoryServiceDeps {
   fetcher: PagedInventoryFetcher;
+  /** T187 — the marketplace's own reading account, when there is one. */
+  account?: MarketReadAccount;
   /** Pages requested by one read. */
   onPages?: (pages: number) => void;
   onTooLarge?: () => void;
@@ -29,16 +33,22 @@ export interface MarketInventoryServiceDeps {
  * The P2P cache is neither read nor written: P2P must give the same answer
  * whether the marketplace is on or off (02 §24.1). The backend keeps the
  * marketplace's own last read.
+ *
+ * T187 — a reservation may send the read to the marketplace's own Steam
+ * account. Its complete answer is used as it is; after anything else the
+ * inventory is read anonymously, as without the account.
  */
 export class MarketInventoryService {
   private readonly flights = new SingleFlight<InventoryReadResult>();
   private readonly fetcher: PagedInventoryFetcher;
+  private readonly account?: MarketReadAccount;
   private readonly onPages?: (pages: number) => void;
   private readonly onTooLarge?: () => void;
   private readonly log: Logger;
 
   constructor(deps: MarketInventoryServiceDeps) {
     this.fetcher = deps.fetcher;
+    this.account = deps.account;
     this.onPages = deps.onPages;
     this.onTooLarge = deps.onTooLarge;
     this.log = deps.log ?? defaultLogger;
@@ -51,11 +61,12 @@ export class MarketInventoryService {
     callerGone?: AbortSignal,
   ): Promise<InventoryReadResult> {
     try {
-      const { value } = await this.flights.run(
+      const { value, joined } = await this.flights.run(
         steamId,
         (signal) => this.readLive(steamId, read, signal),
         callerGone,
       );
+      if (joined) read.account?.release();
       return value;
     } catch (err) {
       return classifyReadFailure(err, steamId);
@@ -63,6 +74,32 @@ export class MarketInventoryService {
   }
 
   private async readLive(
+    steamId: string,
+    read: ReservedRead,
+    signal: AbortSignal,
+  ): Promise<InventoryReadResult> {
+    if (!read.account || !this.account) return this.readAnonymously(steamId, read, signal);
+    const { queueClass, notAfter, release } = read.account;
+    const answer = await this.account.read(steamId, queueClass, notAfter, signal);
+    release();
+    if (answer.ok) {
+      this.onPages?.(answer.pages);
+      this.log.info(
+        { visibility: 'PUBLIC', pages: answer.pages, via: 'account' },
+        'Marketplace inventory read',
+      );
+      return { visibility: 'PUBLIC', inventory: buildInventoryResponse(answer.fetched.items) };
+    }
+    if (answer.reason === 'abandoned') {
+      return classifyReadFailure(new MarketReadAbandonedError('client_closed'), steamId);
+    }
+    const result = await this.readAnonymously(steamId, read, signal);
+    const confirmed = result.visibility === 'PRIVATE' || result.visibility === 'NO_INVENTORY';
+    if (answer.reason === 'no_access' && !confirmed) this.account.recordUnconfirmedRefusal();
+    return result;
+  }
+
+  private async readAnonymously(
     steamId: string,
     read: ReservedRead,
     signal: AbortSignal,

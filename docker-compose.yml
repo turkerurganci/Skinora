@@ -321,6 +321,8 @@ services:
       - steam_api_key
       - redis_password
       - steam_platform_refresh_token
+      # T187 — the marketplace's own reading account (config/marketAccountCredentials.ts).
+      - steam_market_refresh_token
     depends_on:
       skinora-backend:
         condition: service_healthy
@@ -949,6 +951,11 @@ secrets:
   # service runs, partner-inventory reads answer 503 and /health says degraded.
   steam_platform_refresh_token:
     file: ./secrets/steam_platform_refresh_token.txt
+  # T187 — refresh token of the marketplace's own reading account (DEPLOY_RUNBOOK
+  # §Q.8). ONLY the Steam service. The file must EXIST; EMPTY = no second
+  # account: marketplace inventories are read anonymously.
+  steam_market_refresh_token:
+    file: ./secrets/steam_market_refresh_token.txt
 
 networks:
   skinora-network:

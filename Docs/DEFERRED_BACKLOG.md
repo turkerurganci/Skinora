@@ -871,6 +871,7 @@ P2P pivotu sırasında bilinçli olarak kapsam dışında bırakılan kalemler (
 |---|---|---|---|---|
 | ⚪ | BackgroundReadLimitNotInContract 🆕 | **Arka plan taramasının saatlik ayarı 12'nin üstüne çıkarılırsa etkisi olmaz (T185).** `marketplace.background_inventory_reads_per_hour` 0–120 kabul ediyor (06 §9.7), 08 §11.2 ise Steam servisine "saatte en çok 12" diyor ve ayırma isteğinde bu sayı için alan yok; serviste sabittir. Servis ayrıca satıcı değil istek sayar: çok sayfalı envanter payı daha hızlı tüketir. **Yapılacak (T186 ya da T197):** ya ayarın üst sınırı 12 olur ya da değer ayırma isteğiyle gönderilir | doc-drift | T185 |
 | ⚪ | SteamFakeHasNoReservations 🆕 | **Sahte Steam servisinde (`sidecar-fake`, deneme taklidi dahil) yer ayırma ucu yok (T185).** `POST /api/inventory-queue/reservations` 404 döner; pazar yeri okumaları E2E'de ve taklit açıkken çalışmaz. P2P etkilenmez. **Yapılacak:** ucu çağıran ilk görevde (T186) eklenir | test-gap | T185 |
+| ⚪ | MarketAccountHasNoAlarm 🆕 | **Pazar yerinin ikinci Steam hesabı düşerse ya da belirteci bitmeye yaklaşırsa alarm gelmez (T187).** Ölçümler var (`skinora_steam_market_account_session_up`, `…_token_expires_in_seconds`), Grafana kuralı yok. Para ve siparişler etkilenmez: okuma girişsiz yola döner, yalnız kapasite düşer. **Yapılacak:** pazar yeri açılmadan önce iki uyarı kuralı (platform hesabınınkiler örnek) | observability | T187 |
 
 ## Ek — Zaten çözülmüş / non-actionable (yalnız izlenebilirlik)
 

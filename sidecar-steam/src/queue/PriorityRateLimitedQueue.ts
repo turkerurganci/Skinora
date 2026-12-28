@@ -53,6 +53,8 @@ export interface PriorityRateLimitedQueueOptions {
   windowMs: number;
   /** How long marketplace starts are remembered (class limits longer than the window). */
   marketHistoryMs?: number;
+  /** Least time between the end of one task and the start of the next (T187; default none). */
+  minGapMs?: number;
   onDepthChange?: (depth: number, queueClass: SteamQueueClass) => void;
 }
 
@@ -77,12 +79,15 @@ export class PriorityRateLimitedQueue implements TaskQueue {
   private readonly maxRequests: number;
   private readonly windowMs: number;
   private readonly marketHistoryMs: number;
+  private readonly minGapMs: number;
+  private lastFinishedAt = -Infinity;
   private readonly onDepthChange?: (depth: number, queueClass: SteamQueueClass) => void;
 
   constructor(options: PriorityRateLimitedQueueOptions) {
     this.maxRequests = options.maxRequests;
     this.windowMs = options.windowMs;
     this.marketHistoryMs = Math.max(options.marketHistoryMs ?? 0, options.windowMs);
+    this.minGapMs = options.minGapMs ?? 0;
     this.onDepthChange = options.onDepthChange;
   }
 
@@ -212,6 +217,11 @@ export class PriorityRateLimitedQueue implements TaskQueue {
     this.processing = true;
     while (this.p2p.length > 0 || this.market.length > 0) {
       const now = Date.now();
+      const gapLeft = this.lastFinishedAt + this.minGapMs - now;
+      if (this.minGapMs > 0 && gapLeft > 0) {
+        await this.waitFor(gapLeft);
+        continue;
+      }
       this.p2pStarts = this.p2pStartTimes(now);
       this.marketStarts = this.marketStartsSince(now - this.marketHistoryMs);
 
@@ -225,6 +235,7 @@ export class PriorityRateLimitedQueue implements TaskQueue {
         this.onDepthChange?.(this.p2p.length, 'P2P');
         this.p2pStarts.push(now);
         await task.run();
+        this.lastFinishedAt = Date.now();
         continue;
       }
 
@@ -238,6 +249,7 @@ export class PriorityRateLimitedQueue implements TaskQueue {
       this.marketStarts.push({ at: now, queueClass: next.options.queueClass });
       next.options.onStart?.();
       await next.run();
+      this.lastFinishedAt = Date.now();
     }
     this.processing = false;
   }

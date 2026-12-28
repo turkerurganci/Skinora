@@ -140,20 +140,44 @@ export function readRefreshTokenClaims(token: string, now: Date): TokenClaims {
   return { steamId: claims.sub, expiresAt };
 }
 
+/** Where one account's refresh token comes from, and what messages call it. */
+export interface RefreshTokenSpec {
+  readonly label: string;
+  /** The development-only variable; `<variable>_FILE` overrides the path. */
+  readonly variable: string;
+  readonly defaultPath: string;
+}
+
+const PLATFORM_TOKEN: RefreshTokenSpec = {
+  label: 'platform refresh token',
+  variable: 'STEAM_PLATFORM_REFRESH_TOKEN',
+  defaultPath: DEFAULT_PLATFORM_REFRESH_TOKEN_PATH,
+};
+
 /** Reads the platform refresh token. Throws a {@link CredentialError}. */
 export function loadPlatformRefreshToken(
   env: Env,
   readFile: MountedFileReader = readSecretFile,
   now: Date = new Date(),
 ): PlatformRefreshToken {
-  const path =
-    (env.STEAM_PLATFORM_REFRESH_TOKEN_FILE ?? '').trim() || DEFAULT_PLATFORM_REFRESH_TOKEN_PATH;
-  const fromEnv = (env.STEAM_PLATFORM_REFRESH_TOKEN ?? '').trim();
+  return loadSteamRefreshToken(PLATFORM_TOKEN, env, readFile, now);
+}
+
+/** The same rules for any reading account (T187: marketAccountCredentials.ts). */
+export function loadSteamRefreshToken(
+  spec: RefreshTokenSpec,
+  env: Env,
+  readFile: MountedFileReader,
+  now: Date,
+): PlatformRefreshToken {
+  const { label, variable } = spec;
+  const path = (env[`${variable}_FILE`] ?? '').trim() || spec.defaultPath;
+  const fromEnv = (env[variable] ?? '').trim();
   if (fromEnv !== '' && !envSecretsAllowed(env.NODE_ENV)) {
     throw new CredentialError(
       'CREDENTIAL_IN_ENV',
-      `STEAM_PLATFORM_REFRESH_TOKEN is set as an environment variable. Outside development ` +
-        `(NODE_ENV=development|test) the platform refresh token is read only from its Docker ` +
+      `${variable} is set as an environment variable. Outside development ` +
+        `(NODE_ENV=development|test) the ${label} is read only from its Docker ` +
         `secret file (${path}) — remove the variable (DEPLOY_RUNBOOK §L.9).`,
     );
   }
@@ -163,7 +187,7 @@ export function loadPlatformRefreshToken(
   } catch {
     throw new CredentialError(
       'CREDENTIAL_UNREADABLE',
-      `The platform refresh token secret ${path} exists but cannot be read as a file. A missing ` +
+      `The ${label} secret ${path} exists but cannot be read as a file. A missing ` +
         `source file makes Docker create a DIRECTORY at the mount point — create the file ` +
         `(secrets/README.md) and remove the directory.`,
     );
@@ -171,7 +195,7 @@ export function loadPlatformRefreshToken(
   if (fromFile !== null && fromEnv !== '') {
     throw new CredentialError(
       'CREDENTIAL_AMBIGUOUS',
-      `The platform refresh token is provided twice (${path} and STEAM_PLATFORM_REFRESH_TOKEN) — keep one.`,
+      `The ${label} is provided twice (${path} and ${variable}) — keep one.`,
     );
   }
   const token = fromFile ?? fromEnv;
