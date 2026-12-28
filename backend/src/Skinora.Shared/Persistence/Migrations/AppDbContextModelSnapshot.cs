@@ -2401,6 +2401,10 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<Guid?>("PaymentAddressId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("PaymentOutcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<decimal?>("PlatformNetworkCost")
                         .HasPrecision(38)
                         .HasColumnType("decimal(38,0)");
@@ -2419,6 +2423,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<decimal?>("RefundFeeRecovered")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
+
+                    b.Property<Guid?>("RefundSourcePaymentId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("RetryCount")
                         .ValueGeneratedOnAdd()
@@ -2447,7 +2454,8 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.HasKey("Id");
 
@@ -2466,6 +2474,11 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("IX_BlockchainTransactions_TransactionId");
 
+                    b.HasIndex("RefundSourcePaymentId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_BlockchainTransactions_RefundSourcePaymentId_Type")
+                        .HasFilter("[RefundSourcePaymentId] IS NOT NULL");
+
                     b.HasIndex("Network", "TxHash", "EventIndex")
                         .IsUnique()
                         .HasDatabaseName("UQ_BlockchainTransactions_Network_TxHash_EventIndex")
@@ -2474,6 +2487,11 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.HasIndex("Status", "NextAttemptAt", "CreatedAt")
                         .HasDatabaseName("IX_BlockchainTransactions_DispatchScan")
                         .HasFilter("[Status] = 'PENDING'");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_BlockchainTransactions_UndecidedPayment")
+                        .HasFilter("[Type] = 'BUYER_PAYMENT' AND [Status] = 'CONFIRMED' AND [PaymentOutcome] IS NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CreatedAt" }, "IX_BlockchainTransactions_UndecidedPayment"), new[] { "TransactionId" });
 
                     b.HasIndex(new[] { "TransactionId" }, "UQ_BlockchainTransactions_BuyerRefund_TransactionId")
                         .IsUnique()
@@ -2495,7 +2513,11 @@ namespace Skinora.Shared.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_BlockchainTransactions_EventIndex", "([EventIndex] IS NULL) OR ([EventIndex] >= 0)");
 
+                            t.HasCheckConstraint("CK_BlockchainTransactions_PaymentOutcome", "(PaymentOutcome IS NULL) OR (Type = 'BUYER_PAYMENT' AND Status = 'CONFIRMED')");
+
                             t.HasCheckConstraint("CK_BlockchainTransactions_RefundFeeRecovered", "(RefundFeeRecovered IS NULL) OR (Type IN ('SWEEP', 'REFUND_FEE_SWEEP') AND RefundFeeRecovered > 0)");
+
+                            t.HasCheckConstraint("CK_BlockchainTransactions_RefundSourcePaymentId", "(RefundSourcePaymentId IS NULL) OR (Type IN ('BUYER_REFUND', 'EXCESS_REFUND', 'WRONG_TOKEN_REFUND', 'LATE_PAYMENT_REFUND', 'INCORRECT_AMOUNT_REFUND'))");
 
                             t.HasCheckConstraint("CK_BlockchainTransactions_Status_Confirmed", "(Status <> 'CONFIRMED') OR (ConfirmedAt IS NOT NULL AND (Network <> 'TRON' OR ConfirmationCount >= 20))");
 
@@ -3889,6 +3911,11 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.HasOne("Skinora.Transactions.Domain.Entities.PaymentAddress", "PaymentAddress")
                         .WithMany("BlockchainTransactions")
                         .HasForeignKey("PaymentAddressId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Transactions.Domain.Entities.BlockchainTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("RefundSourcePaymentId")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Skinora.Transactions.Domain.Entities.Transaction", "Transaction")

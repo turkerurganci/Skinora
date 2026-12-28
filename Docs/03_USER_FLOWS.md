@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.25** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi: §2.4 son denetim, §12.3 belirsiz gönderim bildirimi; §13 hedef. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.26** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-28 — T176 (⚠ PARA): §8.8'e dondurma sırasında gelen ödemenin ne olacağı eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -681,11 +681,14 @@ Platform Steam hesabı işletmez (02 §15); izlenecek bot durumu, emanet item sa
 6. **Hold etkileri:**
    - İşlemin timeout süreleri durur
    - İşlem akışı bekler — hiçbir otomatik adım ilerlemez
+   - Bu sırada kesinleşen alıcı ödemesi kaydedilir ama kabul da iade de edilmez; dondurma kalkınca işlenir (T176, ⚠ PARA). Yanlış token iadesi beklemez
    - Taraflara "İşleminiz inceleme nedeniyle geçici olarak donduruldu" bildirimi gider
 7. İşlem mevcut state'inde kalır, `IsOnHold` flag'i aktif edilir, `TimeoutFreezeReason = EMERGENCY_HOLD` kaydedilir (05 §4.5)
 8. Admin incelemesini tamamlar:
    - **Devam ettir →** Hold kaldırılır (`IsOnHold = false`), timeout kaldığı yerden devam eder
+     - Dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir: tutar yeterliyse işlem `PAYMENT_RECEIVED`'a geçer, değilse 02 §4.4'e göre iade edilir
    - **İptal et (CREATED → PAYMENT_RECEIVED arası) →** Standart admin iptal kuralları uygulanır (§8.7)
+     - Dondurma sırasında kesinleşmiş ödemeler alıcıya geç ödeme gibi iade edilir
    - **İptal et (ITEM_DELIVERED) →** Standart iptal uygulanamaz (item alıcıda). Admin exceptional resolution başlatır — manuel inceleme ve müdahale (§8.7 notu)
 9. Tüm hold aksiyonları AuditLog'a yazılır
 

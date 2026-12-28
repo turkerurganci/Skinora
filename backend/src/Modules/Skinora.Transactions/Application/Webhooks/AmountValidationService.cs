@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Skinora.Shared.Domain;
 using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
@@ -12,6 +13,7 @@ using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 
@@ -52,8 +54,114 @@ public sealed class AmountValidationService : IAmountValidationService
         _logger = logger;
     }
 
-    public async Task<AmountValidationOutcome> ValidateConfirmedBuyerPaymentAsync(
+    /// <summary>
+    /// How a branch gets the refund's network fee (T176): estimated on the spot,
+    /// or taken before the transaction row was locked and only used here.
+    /// </summary>
+    private readonly record struct RefundFeeSource(bool EstimateNow, decimal? Prepared)
+    {
+        public static readonly RefundFeeSource Live = new(true, null);
+    }
+
+    public async Task<decimal?> QuoteRefundFeeAsync(
+        BlockchainTransaction payment, bool onlyIfRefundExpected, CancellationToken cancellationToken)
+    {
+        var paymentAddress = await _db.Set<PaymentAddress>().AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == payment.PaymentAddressId, cancellationToken);
+        var transaction = await _db.Set<Transaction>().AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == payment.TransactionId, cancellationToken);
+        if (paymentAddress is null || string.IsNullOrWhiteSpace(transaction?.BuyerRefundAddress)) return null;
+
+        // The happy path queues no refund and must not pay for an estimate.
+        if (onlyIfRefundExpected
+            && transaction.Status == TransactionStatus.SELLER_CONFIRMED
+            && payment.Amount == paymentAddress.ExpectedAmount)
+        {
+            return null;
+        }
+
+        return await ResolveRefundGasFeeAsync(
+            paymentAddress, transaction.BuyerRefundAddress, payment, paymentAddress.ExpectedToken, cancellationToken);
+    }
+
+    public async Task<AmountValidationOutcome> DecidePaymentAsync(
+        BlockchainTransaction payment,
+        decimal? preparedRefundFee,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (await IsUnrecordedAcceptedPaymentAsync(payment, cancellationToken))
+        {
+            payment.PaymentOutcome = PaymentOutcome.ACCEPTED;
+            _logger.LogWarning(
+                "Payment {PaymentId} txHash={TxHash} is the one transaction {TransactionId} was paid with; its missing result is written, no money moves. correlationId={CorrelationId}",
+                payment.Id, payment.TxHash, payment.TransactionId, correlationId);
+            return AmountValidationOutcome.AcceptedExact;
+        }
+
+        // 05 §12.7 "Karar sırası", 02 §4.4 — a transaction that already ended,
+        // COMPLETED included, returns the payment as late, whatever event reported it.
+        var status = await _db.Set<Transaction>()
+            .Where(t => t.Id == payment.TransactionId)
+            .Select(t => (TransactionStatus?)t.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+        var fee = new RefundFeeSource(EstimateNow: false, preparedRefundFee);
+        return status is { } known && TransactionStatusSets.Terminal.Contains(known)
+            ? await ValidateLatePaymentAsync(payment, fee, correlationId, cancellationToken)
+            : await ValidateConfirmedPaymentAsync(payment, fee, correlationId, cancellationToken);
+    }
+
+    /// <summary>
+    /// T176 — true when the transaction was paid with this very row but nothing
+    /// says so: it has its payment, no <c>ACCEPTED</c> row, and this is the last
+    /// full payment that was final by then (the rule the migration uses). The
+    /// step writes both together, so only a backend from before T176 that ran
+    /// after the migration leaves this. Without the check the payment would look
+    /// like a second one and be refunded while the trade goes on.
+    /// </summary>
+    private async Task<bool> IsUnrecordedAcceptedPaymentAsync(
+        BlockchainTransaction payment, CancellationToken cancellationToken)
+    {
+        var paidAt = await _db.Set<Transaction>()
+            .Where(t => t.Id == payment.TransactionId)
+            .Select(t => t.PaymentReceivedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (paidAt is null) return false;
+        var address = await LoadPaymentAddressAsync(payment.PaymentAddressId, cancellationToken);
+        if (address is null) return false;
+
+        var payments = _db.Set<BlockchainTransaction>().AsNoTracking()
+            .Where(b => b.TransactionId == payment.TransactionId
+                && b.Type == BlockchainTransactionType.BUYER_PAYMENT
+                && b.Status == BlockchainTransactionStatus.CONFIRMED);
+        if (await payments.AnyAsync(b => b.PaymentOutcome == PaymentOutcome.ACCEPTED, cancellationToken))
+            return false;
+
+        var paidWith = await payments
+            .Where(b => b.ConfirmedAt <= paidAt && b.Amount >= address.ExpectedAmount)
+            .OrderByDescending(b => b.ConfirmedAt).ThenBy(b => b.Id)
+            .Select(b => (Guid?)b.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return paidWith == payment.Id;
+    }
+
+    public Task RaiseUndecidedPaymentAlertAsync(BlockchainTransaction payment, CancellationToken cancellationToken) =>
+        _refundBlockedAlert.RaiseAsync(
+            payment.TransactionId,
+            new RefundDecision(
+                RefundOutcome.Block, NetRefund: 0m, Threshold: 0m, GasFee: 0m,
+                TotalPaid: payment.Amount, RefundBlockedReason.PaymentUndecided),
+            cancellationToken);
+
+    public Task<AmountValidationOutcome> ValidateConfirmedBuyerPaymentAsync(
         BlockchainTransaction confirmedPayment,
+        string correlationId,
+        CancellationToken cancellationToken) =>
+        ValidateConfirmedPaymentAsync(confirmedPayment, RefundFeeSource.Live, correlationId, cancellationToken);
+
+    private async Task<AmountValidationOutcome> ValidateConfirmedPaymentAsync(
+        BlockchainTransaction confirmedPayment,
+        RefundFeeSource fee,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -82,6 +190,9 @@ public sealed class AmountValidationService : IAmountValidationService
             return AmountValidationOutcome.MissingNavigation;
         }
 
+        if (IsHeld(transaction, confirmedPayment, correlationId))
+            return AmountValidationOutcome.StateMachineRejected;
+
         var expected = paymentAddress.ExpectedAmount;
         var received = confirmedPayment.Amount;
 
@@ -98,17 +209,19 @@ public sealed class AmountValidationService : IAmountValidationService
                 confirmedPayment,
                 paymentAddress,
                 transaction,
+                fee,
                 correlationId,
                 cancellationToken);
         }
 
-        // SELLER_CONFIRMED — the standard payment window. Even here the state machine can
-        // reject ConfirmPayment if the transaction is on emergency hold; that fan-out
-        // is handled by the AdvanceStateMachine helper.
+        // SELLER_CONFIRMED — the standard payment window. A refused transition
+        // leaves the row without a result, so it is tried again (T176).
         if (received == expected)
         {
-            var advanced = await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken);
-            return advanced ? AmountValidationOutcome.AcceptedExact : AmountValidationOutcome.StateMachineRejected;
+            if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken))
+                return AmountValidationOutcome.StateMachineRejected;
+            confirmedPayment.PaymentOutcome = PaymentOutcome.ACCEPTED;
+            return AmountValidationOutcome.AcceptedExact;
         }
 
         if (received > expected)
@@ -117,6 +230,7 @@ public sealed class AmountValidationService : IAmountValidationService
                 confirmedPayment,
                 paymentAddress,
                 transaction,
+                fee,
                 correlationId,
                 cancellationToken);
         }
@@ -125,6 +239,7 @@ public sealed class AmountValidationService : IAmountValidationService
             confirmedPayment,
             paymentAddress,
             transaction,
+            fee,
             correlationId,
             cancellationToken);
     }
@@ -202,6 +317,7 @@ public sealed class AmountValidationService : IAmountValidationService
             // 06 §3.8 token semantiği — Token = expected for wrong-token rows;
             // ActualTokenAddress carries the wrong contract.
             paymentAddress.ExpectedToken,
+            wrongTokenIncoming.Id,
             actualTokenAddress: wrongTokenIncoming.ActualTokenAddress);
 
         await _outbox.PublishAsync(
@@ -228,8 +344,15 @@ public sealed class AmountValidationService : IAmountValidationService
         return AmountValidationOutcome.WrongTokenRefundQueued;
     }
 
-    public async Task<AmountValidationOutcome> ValidateLatePaymentDetectedAsync(
+    public Task<AmountValidationOutcome> ValidateLatePaymentDetectedAsync(
         BlockchainTransaction latePayment,
+        string correlationId,
+        CancellationToken cancellationToken) =>
+        ValidateLatePaymentAsync(latePayment, RefundFeeSource.Live, correlationId, cancellationToken);
+
+    private async Task<AmountValidationOutcome> ValidateLatePaymentAsync(
+        BlockchainTransaction latePayment,
+        RefundFeeSource fee,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -258,12 +381,24 @@ public sealed class AmountValidationService : IAmountValidationService
             return AmountValidationOutcome.MissingNavigation;
         }
 
-        var received = latePayment.Amount;
+        if (IsHeld(transaction, latePayment, correlationId))
+            return AmountValidationOutcome.StateMachineRejected;
+
+        var earlier = await ReadEarlierRefundsAsync(latePayment, cancellationToken);
+        if (await SettleFromEarlierRefundsAsync(latePayment, earlier, correlationId, cancellationToken))
+        {
+            return latePayment.PaymentOutcome == PaymentOutcome.REFUND_BLOCKED
+                ? AmountValidationOutcome.LatePaymentAdminAlert
+                : AmountValidationOutcome.LatePaymentRefundQueued;
+        }
+
+        var received = earlier.Unrefunded;
 
         var refundTo = await RequireRefundTargetAsync(transaction, latePayment, received, correlationId, cancellationToken);
         if (refundTo is null) return AmountValidationOutcome.RefundAddressMissing;
 
-        var gasFee = await ResolveRefundGasFeeAsync(paymentAddress, refundTo, latePayment, paymentAddress.ExpectedToken, cancellationToken);
+        if (await ResolveFeeAsync(fee, paymentAddress, refundTo, latePayment, cancellationToken) is not { } gasFee)
+            return AmountValidationOutcome.RefundFeeRequired;
 
         // 02 §4.4 / 08 §3.4 — refund decision is the same minimum-threshold
         // rule used for underpayment / wrong-token: net < 2× gas blocks the
@@ -273,6 +408,7 @@ public sealed class AmountValidationService : IAmountValidationService
         if (decision.Outcome == RefundOutcome.Block)
         {
             await _refundBlockedAlert.RaiseAsync(transaction.Id, decision, cancellationToken);
+            latePayment.PaymentOutcome = PaymentOutcome.REFUND_BLOCKED;
             _logger.LogWarning(
                 "Late-payment refund blocked — txHash={TxHash} received={Received} reason={Reason} correlationId={CorrelationId}",
                 latePayment.TxHash, received, decision.Reason, correlationId);
@@ -285,7 +421,9 @@ public sealed class AmountValidationService : IAmountValidationService
             BlockchainTransactionType.LATE_PAYMENT_REFUND,
             refundTo,
             decision,
-            paymentAddress.ExpectedToken);
+            paymentAddress.ExpectedToken,
+            latePayment.Id);
+        latePayment.PaymentOutcome = PaymentOutcome.REFUND_QUEUED;
 
         await _outbox.PublishAsync(
             new LatePaymentRefundRequestedEvent(
@@ -314,21 +452,28 @@ public sealed class AmountValidationService : IAmountValidationService
         BlockchainTransaction confirmedPayment,
         PaymentAddress paymentAddress,
         Transaction transaction,
+        RefundFeeSource fee,
         string correlationId,
         CancellationToken cancellationToken)
     {
+        var earlier = await ReadEarlierRefundsAsync(confirmedPayment, cancellationToken);
+        if (await SettleFromEarlierRefundsAsync(confirmedPayment, earlier, correlationId, cancellationToken))
+            return AmountValidationOutcome.Underpaid;
+
         var received = confirmedPayment.Amount;
         var expected = paymentAddress.ExpectedAmount;
 
         var refundTo = await RequireRefundTargetAsync(transaction, confirmedPayment, received, correlationId, cancellationToken);
         if (refundTo is null) return AmountValidationOutcome.RefundAddressMissing;
 
-        var gasFee = await ResolveRefundGasFeeAsync(paymentAddress, refundTo, confirmedPayment, paymentAddress.ExpectedToken, cancellationToken);
+        if (await ResolveFeeAsync(fee, paymentAddress, refundTo, confirmedPayment, cancellationToken) is not { } gasFee)
+            return AmountValidationOutcome.RefundFeeRequired;
 
         var decision = await _refundDecision.ResolveBuyerRefundAsync(paymentAddress.Network, received, gasFee, cancellationToken);
         if (decision.Outcome == RefundOutcome.Block)
         {
             await _refundBlockedAlert.RaiseAsync(transaction.Id, decision, cancellationToken);
+            confirmedPayment.PaymentOutcome = PaymentOutcome.REFUND_BLOCKED;
             _logger.LogWarning(
                 "Underpayment refund blocked — txHash={TxHash} expected={Expected} received={Received} reason={Reason} correlationId={CorrelationId}",
                 confirmedPayment.TxHash, expected, received, decision.Reason, correlationId);
@@ -349,7 +494,9 @@ public sealed class AmountValidationService : IAmountValidationService
             BlockchainTransactionType.INCORRECT_AMOUNT_REFUND,
             refundTo,
             decision,
-            paymentAddress.ExpectedToken);
+            paymentAddress.ExpectedToken,
+            confirmedPayment.Id);
+        confirmedPayment.PaymentOutcome = PaymentOutcome.REFUND_QUEUED;
 
         await _outbox.PublishAsync(
             new BuyerPaymentInsufficientEvent(
@@ -378,6 +525,7 @@ public sealed class AmountValidationService : IAmountValidationService
         BlockchainTransaction confirmedPayment,
         PaymentAddress paymentAddress,
         Transaction transaction,
+        RefundFeeSource fee,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -385,14 +533,39 @@ public sealed class AmountValidationService : IAmountValidationService
         var expected = paymentAddress.ExpectedAmount;
         var excess = received - expected;
 
+        // T176 — the excess of a payment that arrived during a hold was refunded
+        // on the spot before this task; it is not refunded again.
+        var earlier = await ReadEarlierRefundsAsync(confirmedPayment, cancellationToken);
+        var excessAlreadyRefunded = earlier.Types.Contains(BlockchainTransactionType.EXCESS_REFUND);
+        var refundsExcess = !excessAlreadyRefunded && !earlier.HasUnlinked;
+
+        // Asked before the transition: a missing estimate must leave nothing behind.
+        decimal? excessFee = null;
+        if (refundsExcess && !string.IsNullOrWhiteSpace(transaction.BuyerRefundAddress))
+        {
+            excessFee = await ResolveFeeAsync(
+                fee, paymentAddress, transaction.BuyerRefundAddress, confirmedPayment, cancellationToken);
+            if (excessFee is null) return AmountValidationOutcome.RefundFeeRequired;
+        }
+
         // Advance the state machine BEFORE deciding refund — the platform has the
         // expected amount so the buyer has paid in full from the contract's view.
-        await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken);
+        // Refused: nothing is refunded either and the row stays undecided (T176).
+        if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken))
+            return AmountValidationOutcome.StateMachineRejected;
+        confirmedPayment.PaymentOutcome = PaymentOutcome.ACCEPTED;
+
+        if (excessAlreadyRefunded) return AmountValidationOutcome.AcceptedWithExcessRefund;
+        if (!refundsExcess)
+        {
+            await RaiseRefundSourceUnknownAsync(confirmedPayment, excess, correlationId, cancellationToken);
+            return AmountValidationOutcome.AcceptedWithExcessRefund;
+        }
 
         var refundTo = await RequireRefundTargetAsync(transaction, confirmedPayment, excess, correlationId, cancellationToken);
         if (refundTo is null) return AmountValidationOutcome.AcceptedWithExcessRefund;
-
-        var gasFee = await ResolveRefundGasFeeAsync(paymentAddress, refundTo, confirmedPayment, paymentAddress.ExpectedToken, cancellationToken);
+        // RequireRefundTargetAsync just established the address the fee was asked for.
+        var gasFee = excessFee!.Value;
 
         var decision = await _refundDecision.ResolveOverpaymentRefundAsync(paymentAddress.Network, expected, received, gasFee, cancellationToken);
         if (decision.Outcome == RefundOutcome.Block)
@@ -418,7 +591,8 @@ public sealed class AmountValidationService : IAmountValidationService
             BlockchainTransactionType.EXCESS_REFUND,
             refundTo,
             decision,
-            paymentAddress.ExpectedToken);
+            paymentAddress.ExpectedToken,
+            confirmedPayment.Id);
 
         await _outbox.PublishAsync(
             new BuyerPaymentExcessRefundedEvent(
@@ -449,15 +623,25 @@ public sealed class AmountValidationService : IAmountValidationService
         BlockchainTransaction confirmedPayment,
         PaymentAddress paymentAddress,
         Transaction transaction,
+        RefundFeeSource fee,
         string correlationId,
         CancellationToken cancellationToken)
     {
+        var earlier = await ReadEarlierRefundsAsync(confirmedPayment, cancellationToken);
+        if (await SettleFromEarlierRefundsAsync(confirmedPayment, earlier, correlationId, cancellationToken))
+            return AmountValidationOutcome.MultiPaymentRefunded;
+        // Its excess already went back as an EXCESS_REFUND and one payment has at
+        // most one refund of a type; the rest goes back as a late payment.
+        if (earlier.Types.Contains(BlockchainTransactionType.EXCESS_REFUND))
+            return await ValidateLatePaymentAsync(confirmedPayment, fee, correlationId, cancellationToken);
+
         var received = confirmedPayment.Amount;
 
         var refundTo = await RequireRefundTargetAsync(transaction, confirmedPayment, received, correlationId, cancellationToken);
         if (refundTo is null) return AmountValidationOutcome.RefundAddressMissing;
 
-        var gasFee = await ResolveRefundGasFeeAsync(paymentAddress, refundTo, confirmedPayment, paymentAddress.ExpectedToken, cancellationToken);
+        if (await ResolveFeeAsync(fee, paymentAddress, refundTo, confirmedPayment, cancellationToken) is not { } gasFee)
+            return AmountValidationOutcome.RefundFeeRequired;
 
         // 02 §4.4 — payments arriving after the transaction left SELLER_CONFIRMED
         // are refunded whole minus the refund's own network fee (T159a, owner
@@ -467,6 +651,7 @@ public sealed class AmountValidationService : IAmountValidationService
         if (decision.Outcome == RefundOutcome.Block)
         {
             await _refundBlockedAlert.RaiseAsync(transaction.Id, decision, cancellationToken);
+            confirmedPayment.PaymentOutcome = PaymentOutcome.REFUND_BLOCKED;
             _logger.LogWarning(
                 "Multi-payment refund blocked — txHash={TxHash} received={Received} state={State} reason={Reason} correlationId={CorrelationId}",
                 confirmedPayment.TxHash, received, transaction.Status, decision.Reason, correlationId);
@@ -487,7 +672,10 @@ public sealed class AmountValidationService : IAmountValidationService
             BlockchainTransactionType.EXCESS_REFUND,
             refundTo,
             decision,
-            paymentAddress.ExpectedToken);
+            paymentAddress.ExpectedToken,
+            confirmedPayment.Id);
+
+        confirmedPayment.PaymentOutcome = PaymentOutcome.REFUND_QUEUED;
 
         await _outbox.PublishAsync(
             new BuyerPaymentExcessRefundedEvent(
@@ -513,6 +701,88 @@ public sealed class AmountValidationService : IAmountValidationService
             confirmedPayment.TxHash, received, decision.NetRefund, decision.GasFee, transaction.Status, refundRow.Id, correlationId);
         return AmountValidationOutcome.MultiPaymentRefunded;
     }
+
+    /// <summary>
+    /// T176 — no buyer payment is accepted or refunded while an admin holds the
+    /// transaction (05 §12.7); the row keeps no result and is decided when the
+    /// hold ends. A wrong token is not the transaction's payment and does not
+    /// come through here.
+    /// </summary>
+    private bool IsHeld(Transaction transaction, BlockchainTransaction payment, string correlationId)
+    {
+        if (!transaction.IsOnHold) return false;
+        _logger.LogWarning(
+            "Payment {PaymentId} txHash={TxHash} not decided — transaction {TransactionId} ({Status}) is on hold. correlationId={CorrelationId}",
+            payment.Id, payment.TxHash, transaction.Id, transaction.Status, correlationId);
+        return true;
+    }
+
+    /// <summary>The buyer-payment refunds this transaction already has, seen from one payment.</summary>
+    /// <param name="Types">Refund types already opened for this payment.</param>
+    /// <param name="Unrefunded">What of this payment was not refunded yet (refund base = <c>Amount</c> + <c>GasFee</c>).</param>
+    /// <param name="HasUnlinked">
+    /// The transaction has a refund whose payment is not known (a row from
+    /// before T176 the migration could not tie to one payment).
+    /// </param>
+    private sealed record EarlierRefunds(
+        IReadOnlySet<BlockchainTransactionType> Types, decimal Unrefunded, bool HasUnlinked);
+
+    private async Task<EarlierRefunds> ReadEarlierRefundsAsync(
+        BlockchainTransaction payment, CancellationToken cancellationToken)
+    {
+        var refunds = await _db.Set<BlockchainTransaction>().AsNoTracking()
+            .Where(b => b.TransactionId == payment.TransactionId)
+            .Where(RefundSources.IsBuyerPaymentRefund)
+            .Select(b => new { b.Type, b.Amount, b.GasFee, b.RefundSourcePaymentId })
+            .ToListAsync(cancellationToken);
+        var own = refunds.Where(r => r.RefundSourcePaymentId == payment.Id).ToList();
+        return new EarlierRefunds(
+            own.Select(r => r.Type).ToHashSet(),
+            payment.Amount - own.Sum(r => r.Amount + (r.GasFee ?? 0m)),
+            refunds.Any(r => r.RefundSourcePaymentId is null));
+    }
+
+    /// <summary>
+    /// Closes the payment without opening a refund when it is already refunded,
+    /// or when an older refund of the transaction may be its refund. True: decided.
+    /// </summary>
+    private async Task<bool> SettleFromEarlierRefundsAsync(
+        BlockchainTransaction payment, EarlierRefunds earlier, string correlationId, CancellationToken cancellationToken)
+    {
+        if (earlier.Types.Count > 0 && earlier.Unrefunded <= 0m)
+        {
+            payment.PaymentOutcome = PaymentOutcome.REFUND_QUEUED;
+            return true;
+        }
+
+        if (!earlier.HasUnlinked) return false;
+
+        await RaiseRefundSourceUnknownAsync(payment, earlier.Unrefunded, correlationId, cancellationToken);
+        payment.PaymentOutcome = PaymentOutcome.REFUND_BLOCKED;
+        return true;
+    }
+
+    private async Task RaiseRefundSourceUnknownAsync(
+        BlockchainTransaction payment, decimal amount, string correlationId, CancellationToken cancellationToken)
+    {
+        _logger.LogError(
+            "Refund of payment {PaymentId} amount={Amount} not queued — transaction {TransactionId} has an older refund whose payment is not known; admin alerted. correlationId={CorrelationId}",
+            payment.Id, amount, payment.TransactionId, correlationId);
+        await _refundBlockedAlert.RaiseAsync(
+            payment.TransactionId, RefundSources.UnknownSource(amount), cancellationToken);
+    }
+
+    /// <summary>The refund's network fee, or null when it had to be prepared before the lock and was not.</summary>
+    private async Task<decimal?> ResolveFeeAsync(
+        RefundFeeSource fee,
+        PaymentAddress paymentAddress,
+        string refundAddress,
+        BlockchainTransaction incoming,
+        CancellationToken cancellationToken) =>
+        fee.EstimateNow
+            ? await ResolveRefundGasFeeAsync(
+                paymentAddress, refundAddress, incoming, paymentAddress.ExpectedToken, cancellationToken)
+            : fee.Prepared;
 
     private async Task<bool> AdvanceStateMachineAsync(
         Transaction transaction,
@@ -640,6 +910,7 @@ public sealed class AmountValidationService : IAmountValidationService
         string refundAddress,
         RefundDecision decision,
         StablecoinType token,
+        Guid sourcePaymentId,
         string? actualTokenAddress = null)
     {
         // T159a — owner decision 2026-10-20 (⚠ PARA; 02 §4.7, 05 §3.3, 08 §3.4):
@@ -695,6 +966,9 @@ public sealed class AmountValidationService : IAmountValidationService
             Amount = decision.NetRefund,       // Net: refunded base − gas (T159a).
             Token = token,
             ActualTokenAddress = actualTokenAddress,
+            // T176 — the incoming row this refund returns; one refund of a type
+            // per incoming row (unique index).
+            RefundSourcePaymentId = sourcePaymentId,
             GasFee = decision.GasFee,          // Snapshot of the deducted estimate (07 §7.5 reconstruction).
             Status = BlockchainTransactionStatus.PENDING,
             BlockNumber = null,
@@ -759,6 +1033,10 @@ public sealed class AmountValidationService : IAmountValidationService
             "Refund of {Type} txHash={TxHash} amount={Amount} not queued — transaction {TransactionId} ({Status}) has no buyer refund address; admin alerted (K9). correlationId={CorrelationId}",
             incoming.Type, incoming.TxHash, amount, transaction.Id, transaction.Status, correlationId);
 
+        // An accepted payment stays accepted; only its excess cannot go back.
+        if (incoming.Type == BlockchainTransactionType.BUYER_PAYMENT)
+            incoming.PaymentOutcome ??= PaymentOutcome.REFUND_BLOCKED;
+
         await _refundBlockedAlert.RaiseAsync(
             transaction.Id,
             new RefundDecision(
@@ -775,7 +1053,9 @@ public sealed class AmountValidationService : IAmountValidationService
     private Task<PaymentAddress?> LoadPaymentAddressAsync(Guid? id, CancellationToken cancellationToken) =>
         id is null
             ? Task.FromResult<PaymentAddress?>(null)
-            : _db.Set<PaymentAddress>().FirstOrDefaultAsync(p => p.Id == id.Value, cancellationToken);
+            // Find: the row the payment step already loaded is used as is, so nothing
+            // is read from PaymentAddresses under the transaction row's lock.
+            : _db.Set<PaymentAddress>().FindAsync([id.Value], cancellationToken).AsTask();
 
     // Allowlist resolution mirrors the sidecar's classifyToken (T71 — 08 §3.4),
     // including the network the deployment actually watches: resolving against
