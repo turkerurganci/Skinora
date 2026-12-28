@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS; F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Ö1 ölçümü T217'de.
+**Son güncelleme:** 2026-12-28 — T177 ✓ (PR #432, doğrulama tur 2 PASS; ⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -411,7 +411,7 @@
 | # | Task | Durum |
 |---|---|---|
 | T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
-| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⬚ Bekliyor |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
 | T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |

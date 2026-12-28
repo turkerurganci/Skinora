@@ -2736,7 +2736,8 @@
         "TRANSACTION_ON_HOLD": "işlem dondurulmuş. Dondurma kalkınca onaylanabilir.",
         "ACTIVE_DISPUTE": "işlemde açık itiraz var. İtiraz karara bağlanınca onaylanabilir.",
         "REFUND_STARTED": "işlem iade yoluna girdi. Bu ödeme gönderilmeyecek, kendiliğinden kapanır.",
-        "PAYOUT_MAY_HAVE_LEFT": "satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Bu iade gönderilemez."
+        "PAYOUT_MAY_HAVE_LEFT": "satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Bu iade gönderilemez.",
+        "DESTINATION_SANCTIONED": "alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez; onay bunu değiştirmez."
       },
       "confirm": {
         "title": "Ödemeyi onayla",
@@ -2790,6 +2791,7 @@
       "ACTIVE_DISPUTE": "İşlemde açık itiraz var. Bu ödeme, itiraz karara bağlanmadan onaylanamaz.",
       "REFUND_STARTED": "İşlem iade yoluna girdi. Bu satıcı ödemesi artık gönderilemez.",
       "PAYOUT_MAY_HAVE_LEFT": "Satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Aynı işlem için iade gönderilemez.",
+      "DESTINATION_SANCTIONED": "Alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez.",
       "ROW_NOT_HELD": "Bu iade günlük iade tavanına takılı değil; serbest bırakılacak bir şey yok.",
       "ALREADY_RELEASED": "Bu iade zaten serbest bırakılmış.",
       "CLOSURE_NOT_FOUND": "Kapatma bulunamadı.",

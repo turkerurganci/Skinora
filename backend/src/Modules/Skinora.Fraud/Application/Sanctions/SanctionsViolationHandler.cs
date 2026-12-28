@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Skinora.Fraud.Application.Flags;
 using Skinora.Fraud.Domain.Entities;
@@ -13,6 +14,12 @@ namespace Skinora.Fraud.Application.Sanctions;
 /// <inheritdoc cref="ISanctionsViolationHandler"/>
 public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
 {
+    /// <summary>How often a save that lost a race on a transaction row is done over.</summary>
+    private const int MaxAttempts = 5;
+
+    /// <summary>SQL Server's error number for the victim of a deadlock.</summary>
+    private const int DeadlockVictim = 1205;
+
     private readonly IFraudFlagService _flags;
     private readonly AppDbContext _db;
 
@@ -35,7 +42,7 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
             matchedList,
         });
         var reason = $"Sanctions match on wallet attempt ({matchedList})";
-        return StageIfMissingAsync(userId, details, reason, cancellationToken);
+        return FlagAndFreezeAsync(userId, details, reason, cancellationToken);
     }
 
     public async Task RecordLoginAttemptAsync(
@@ -62,7 +69,7 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
             matchedList,
         });
         var reason = $"Sanctions match on login ({matchedList})";
-        await StageIfMissingAsync(userId, details, reason, cancellationToken);
+        await FlagAndFreezeAsync(userId, details, reason, cancellationToken);
     }
 
     public Task RecordRetroactiveMatchAsync(
@@ -78,32 +85,74 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
             matchedList,
         });
         var reason = $"Sanctions match on admin retroactive scan ({matchedList})";
-        return StageIfMissingAsync(userId, details, reason, cancellationToken);
+        return FlagAndFreezeAsync(userId, details, reason, cancellationToken);
     }
 
-    private async Task StageIfMissingAsync(
+    /// <summary>
+    /// The flag and the holds are one save. It fails as a whole when one of the
+    /// transactions changed since it was read (every send moves its
+    /// <c>RowVersion</c>, T172t), or when the send and the holds of several
+    /// transactions deadlock. It is done over from fresh data: the user must not
+    /// stay unflagged because one of their payouts left in that moment.
+    /// </summary>
+    private async Task FlagAndFreezeAsync(
         Guid userId,
         string details,
         string emergencyHoldReason,
         CancellationToken cancellationToken)
     {
-        // Idempotency: if the user already has a PENDING account-level
-        // SANCTIONS_MATCH flag, skip — admin still has the original open
-        // for review. The emergency-hold cascade in FraudFlagService is
-        // itself idempotent (skips transactions already on hold), but
-        // we avoid creating duplicate FraudFlag rows.
-        var hasOpenFlag = await _db.Set<FraudFlag>()
-            .AsNoTracking()
-            .AnyAsync(
-                f => f.UserId == userId
-                     && f.Type == FraudFlagType.SANCTIONS_MATCH
-                     && f.Scope == FraudFlagScope.ACCOUNT_LEVEL
-                     && f.Status == ReviewStatus.PENDING
-                     && !f.IsDeleted,
-                cancellationToken);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await StageAsync(userId, details, emergencyHoldReason, cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (Exception ex) when (attempt < MaxAttempts && LostARace(ex))
+            {
+                _db.ChangeTracker.Clear();
+            }
+        }
+    }
 
-        if (hasOpenFlag)
+    /// <summary>EF wraps a deadlock more than once (save, then execution strategy), so the whole chain is read.</summary>
+    private static bool LostARace(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is DbUpdateConcurrencyException or SqlException { Number: DeadlockVictim }) return true;
+        }
+        return false;
+    }
+
+    private async Task StageAsync(
+        Guid userId,
+        string details,
+        string emergencyHoldReason,
+        CancellationToken cancellationToken)
+    {
+        // Idempotency: a user with a PENDING account-level SANCTIONS_MATCH flag
+        // gets no second flag — admin still has the original open for review.
+        var openFlagId = await _db.Set<FraudFlag>()
+            .AsNoTracking()
+            .Where(f => f.UserId == userId
+                && f.Type == FraudFlagType.SANCTIONS_MATCH
+                && f.Scope == FraudFlagScope.ACCOUNT_LEVEL
+                && f.Status == ReviewStatus.PENDING
+                && !f.IsDeleted)
+            .Select(f => (Guid?)f.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (openFlagId is { } flagId)
+        {
+            // T177 (05 §12.6) — the flag says nothing about transactions that
+            // appeared after it: whatever is active and not on hold is frozen now.
+            await _flags.StageActiveTransactionHoldsAsync(
+                userId, flagId, SeedConstants.SystemUserId, ActorType.SYSTEM,
+                emergencyHoldReason, cancellationToken);
             return;
+        }
 
         await _flags.StageAccountFlagAsync(
             userId: userId,
@@ -114,7 +163,5 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
             cascadeEmergencyHold: true,
             emergencyHoldReason: emergencyHoldReason,
             cancellationToken: cancellationToken);
-
-        await _db.SaveChangesAsync(cancellationToken);
     }
 }

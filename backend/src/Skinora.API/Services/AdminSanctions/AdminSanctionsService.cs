@@ -1,12 +1,15 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Blockchain;
+using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Models;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Sanctions;
+using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Application.Wallet;
 using Skinora.Users.Domain.Entities;
 
@@ -23,19 +26,22 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
     private readonly IWalletAddressValidator _addressValidator;
     private readonly ISanctionsViolationHandler _violations;
     private readonly TimeProvider _clock;
+    private readonly ILogger<AdminSanctionsService> _logger;
 
     public AdminSanctionsService(
         AppDbContext db,
         IAuditLogger audit,
         IWalletAddressValidator addressValidator,
         ISanctionsViolationHandler violations,
-        TimeProvider clock)
+        TimeProvider clock,
+        ILogger<AdminSanctionsService> logger)
     {
         _db = db;
         _audit = audit;
         _addressValidator = addressValidator;
         _violations = violations;
         _clock = clock;
+        _logger = logger;
     }
 
     public async Task<PagedResult<SanctionedAddressDto>> ListAsync(
@@ -182,11 +188,8 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         // 06 §3.25 filtered UQ — ağ başına aktif satır başına benzersiz adres.
         // Defansif pre-insert kontrolü: race ihtimaline karşı DB constraint
         // son hat olarak kalır; concurrent insert UQ ihlali ile düşer (catch).
-        var exists = await IsAddressNowActiveAsync(network, address, cancellationToken);
-
-        if (exists)
-            return Fail(AddSanctionedAddressStatus.AlreadyListed,
-                "Address is already on the active sanctions list.");
+        if (await FindActiveListingAsync(network, address, cancellationToken) is { } listed)
+            return await RescanListedAsync(network, listed);
 
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var entity = new SanctionedAddress
@@ -234,10 +237,11 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             // tetiklendi. Diğer admin'in girdiği satır aktifse 409 döndür;
             // değilse rethrow (await catch filter'ında yasak, bu yüzden
             // body içinde check yapılır).
-            if (await IsAddressNowActiveAsync(network, address, cancellationToken))
+            if (await FindActiveListingAsync(network, address, cancellationToken) is { } winner)
             {
-                return Fail(AddSanctionedAddressStatus.AlreadyListed,
-                    "Address is already on the active sanctions list.");
+                // The refused insert is still tracked; the scan's saves must not repeat it.
+                _db.ChangeTracker.Clear();
+                return await RescanListedAsync(network, winner);
             }
 
             throw;
@@ -246,25 +250,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         // 06 §3.25 retroaktif eşleşme: yeni adres mevcut kullanıcıların aynı
         // ağdaki ödeme ya da iade adresiyle (UserWalletAddress, T146) eşleşirse
         // fraud flag + emergency hold cascade tetikle (07 §9.24 "Yan etkiler").
-        // Son karar kanonik biçimin birebir karşılaştırmasıdır — DB collation'ı
-        // büyük/küçük harfe duyarsız olsa da TRON base58 duyarlı kalır.
-        var candidates = await _db.Set<UserWalletAddress>()
-            .AsNoTracking()
-            .Where(w => w.Network == network && w.Address == address)
-            .Select(w => new { w.UserId, w.Address })
-            .ToListAsync(cancellationToken);
-
-        var affectedUserIds = candidates
-            .Where(w => string.Equals(w.Address, address, StringComparison.Ordinal))
-            .Select(w => w.UserId)
-            .Distinct()
-            .ToList();
-
-        foreach (var userId in affectedUserIds)
-        {
-            await _violations.RecordRetroactiveMatchAsync(
-                userId, address, source, cancellationToken);
-        }
+        await ScanOwnersAsync(network, address, source);
 
         var dto = MapDto(entity, new Dictionary<Guid, string>());
         if (entity.AddedByAdminId.HasValue)
@@ -335,13 +321,128 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             null);
     }
 
+    /// <summary>
+    /// T177 — AD23 for an address that is already listed answers 409, but runs the
+    /// scan again first: that is how an admin finishes a scan that failed for some
+    /// owners. The stored row is scanned, not the typed address: the index ignores
+    /// letter case, a TRON address does not.
+    /// </summary>
+    private async Task<AddSanctionedAddressOutcome> RescanListedAsync(
+        BlockchainNetwork network, ActiveListing listed)
+    {
+        await ScanOwnersAsync(network, listed.Address, listed.Source);
+        return Fail(AddSanctionedAddressStatus.AlreadyListed,
+            "Address is already on the active sanctions list.");
+    }
+
+    /// <summary>
+    /// Flags every owner of a listed address and freezes their active
+    /// transactions (06 §3.25, 05 §12.6). Repeatable: an owner who is already
+    /// flagged and frozen gets no new record.
+    /// </summary>
+    /// <remarks>
+    /// The address is on the list by now, so the scan does not stop halfway: not
+    /// when the request is cancelled, and not when one owner fails. The others
+    /// are still done, then the request fails so that the admin repeats it.
+    /// </remarks>
+    private async Task ScanOwnersAsync(BlockchainNetwork network, string address, string source)
+    {
+        var scanToken = CancellationToken.None;
+        var candidates = await _db.Set<UserWalletAddress>()
+            .AsNoTracking()
+            .Where(w => w.Network == network && w.Address == address)
+            .Select(w => new { w.UserId, w.Address })
+            .ToListAsync(scanToken);
+
+        // A transaction keeps the address it was given even after the user
+        // changes their profile, so the pinned ones are read too.
+        var pinnedOwnerIds = await FindPinnedOwnersAsync(network, address, scanToken);
+
+        // Son karar kanonik biçimin birebir karşılaştırmasıdır — DB collation'ı
+        // büyük/küçük harfe duyarsız olsa da TRON base58 duyarlı kalır.
+        var affectedUserIds = candidates
+            .Where(w => string.Equals(w.Address, address, StringComparison.Ordinal))
+            .Select(w => w.UserId)
+            .Union(pinnedOwnerIds)
+            .ToList();
+
+        var failed = 0;
+        foreach (var userId in affectedUserIds)
+        {
+            try
+            {
+                await _violations.RecordRetroactiveMatchAsync(userId, address, source, scanToken);
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                // What this owner left unsaved must not go out with the next one's save.
+                _db.ChangeTracker.Clear();
+                _logger.LogError(ex,
+                    "SANCTIONS SCAN — user {UserId} could not be flagged and frozen ({Network}); the scan goes on.",
+                    userId, network);
+            }
+        }
+
+        if (failed == 0) return;
+
+        _logger.LogError(
+            "SANCTIONS SCAN INCOMPLETE — {Failed} of {Total} owners of a listed {Network} address could not be processed; repeat the AD23 request to finish the scan.",
+            failed, affectedUserIds.Count, network);
+        throw new InvalidOperationException(
+            $"The address is listed, but {failed} of {affectedUserIds.Count} owners could not be processed. Repeat the request to finish the scan.");
+    }
+
+    /// <summary>
+    /// Whose address <paramref name="address"/> is in an unfinished transaction:
+    /// the seller for the payout address, the buyer for the refund address. Until
+    /// the buyer accepts, the seller's addresses are on the network options
+    /// (06 §3.5b). Compared letter for letter, like the profile addresses.
+    /// </summary>
+    private async Task<IReadOnlyCollection<Guid>> FindPinnedOwnersAsync(
+        BlockchainNetwork network, string address, CancellationToken cancellationToken)
+    {
+        var pinned = await _db.Set<Transaction>()
+            .AsNoTracking()
+            .Where(t => t.Network == network
+                && !TransactionStatusSets.Terminal.Contains(t.Status)
+                && (t.SellerPayoutAddress == address || t.BuyerRefundAddress == address))
+            .Select(t => new { t.SellerId, t.SellerPayoutAddress, t.BuyerId, t.BuyerRefundAddress })
+            .ToListAsync(cancellationToken);
+        var offered = await _db.Set<TransactionNetworkOption>()
+            .AsNoTracking()
+            .Where(o => o.Network == network
+                && o.SellerPayoutAddress == address
+                && !TransactionStatusSets.Terminal.Contains(o.Transaction.Status))
+            .Select(o => new { o.Transaction.SellerId, o.SellerPayoutAddress })
+            .ToListAsync(cancellationToken);
+
+        bool Same(string? candidate) => string.Equals(candidate, address, StringComparison.Ordinal);
+
+        var owners = new HashSet<Guid>();
+        foreach (var t in pinned)
+        {
+            if (Same(t.SellerPayoutAddress)) owners.Add(t.SellerId);
+            if (Same(t.BuyerRefundAddress) && t.BuyerId is { } buyerId) owners.Add(buyerId);
+        }
+        foreach (var o in offered)
+        {
+            if (Same(o.SellerPayoutAddress)) owners.Add(o.SellerId);
+        }
+        return owners;
+    }
+
     // `address` is canonical. The UQ is evaluated by the database collation,
     // so the pre-check asks the same question the index does.
-    private async Task<bool> IsAddressNowActiveAsync(
+    private async Task<ActiveListing?> FindActiveListingAsync(
         BlockchainNetwork network, string address, CancellationToken cancellationToken)
         => await _db.Set<SanctionedAddress>()
             .AsNoTracking()
-            .AnyAsync(s => s.IsActive && s.Network == network && s.Address == address, cancellationToken);
+            .Where(s => s.IsActive && s.Network == network && s.Address == address)
+            .Select(s => new ActiveListing(s.Address, s.Source))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private sealed record ActiveListing(string Address, string Source);
 
     private static AddSanctionedAddressOutcome Fail(
         AddSanctionedAddressStatus status, string message)

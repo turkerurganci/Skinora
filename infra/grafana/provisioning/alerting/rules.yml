@@ -92,6 +92,57 @@ groups:
             beklediği: skinora_backend_outbound_awaiting_approval_oldest_seconds
             (DEPLOY_RUNBOOK §M).
 
+      # T177 (05 §12.6, §12.12) — a payout or refund whose recipient is on the
+      # sanctions list. One alert instance per row (label row): a second row is
+      # announced on its own, the same row is not announced again as a new alarm
+      # (only the money route's standing 4 h reminder). No address in the text:
+      # it leaves the platform.
+      - uid: outbound-destination-sanctioned
+        title: Yaptırımlı Hedef Adres
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (network, type, row) (skinora_backend_outbound_sanctioned_destination) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 1m
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          category: money
+        annotations:
+          summary: '{{ .Labels.network }} ağında bir ödeme ya da iade bekletiliyor: hedef adres yaptırım listesinde'
+          description: >-
+            Çıkmayı bekleyen satırın ({{ .Labels.type }}, kayıt no {{ .Labels.row }})
+            hedef adresi yaptırım listesinde. Satır gönderilmez, deneme hakkı
+            harcanmaz; admin onayı bunu geçersiz kılmaz ve para başka adrese
+            yönlendirilemez. Adres listede yanlışlıkla duruyorsa yaptırım
+            listesinden çıkarın: satır bir sonraki turda kendiliğinden gider
+            (işlem dondurulduysa dondurmayı da kaldırın). Doğruysa bekler
+            (DEPLOY_RUNBOOK §M.5).
+
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner
       # for whoever had the panel open.
