@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-28 — T180 ⏳ (PR #435; ⚠ PARA): Ethereum kota sayacı ve alarmları, 6 saatlik bakiye mutabakatı, bütün adresleri okuyan günlük defter mutabakatı. Doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-28 — T187 ✓ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
 
 **Önceki güncelleme:** 2026-12-28 — T177 ✓ (PR #432, doğrulama tur 2 PASS; ⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar.

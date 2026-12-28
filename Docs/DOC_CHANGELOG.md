@@ -14,7 +14,7 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
-2026-12-28 (**T180 — kota ve mutabakat (⚠ PARA) — v5.11:** §24.1 istisna 7 ve §24.7: 6 saatlik bakiye mutabakatı, kota alarmı ve bütün adresleri okuyan defter mutabakatı "hedef"ten "yapıldı"ya geçti. Kural değişmedi.)
+2026-12-29 (**T180 — kota ve mutabakat (⚠ PARA) — v5.11:** §24.1 istisna 7 ve §24.7: 6 saatlik bakiye mutabakatı, kota alarmı ve bütün adresleri okuyan defter mutabakatı "hedef"ten "yapıldı"ya geçti. Doğrulama tur 1 sonrası: servis yeniden başlayınca gecikmenin en çok ~7 saat olduğu yazıldı.)
 
 2026-12-28 (**T177 — yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) — v5.10:** §24.1 istisna 13'ün P2P tarafı yapıldı: listedeki adrese P2P ödemesi ve iadesi gitmez, bekler. Kural değişmedi.)
 
@@ -428,7 +428,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-28 (**T180 — v3.77 (⚠ PARA):** §3.7.4 mutabakat 6 saatte bir, atlanan tur 1 saat sonra, düşen parça yeniden okunur; §11.1 üç satır "yapıldı"; §11.6 sabit yük düzeltildi (~6,4 → ~6,1 M CU / ay: zamanlayıcısı olmayan "ağ ücreti okumaları" çıktı, sıcak cüzdan izleyicisi girdi; sahte sağlayıcıyla sayıldı, sağlayıcı faturası ölçülmedi); §11.7 kota reddinin tanımı ve bütçe serisi; §11.8 sınır kalktı.)
+2026-12-29 (**T180 — v3.77 (⚠ PARA):** doğrulama tur 1 sonrası §3.7.4 ve §11.6: turun bıraktığı adresler için 1 saatlik ara tur ve yükü, "Servis yeniden başlarsa" düzeltildi (başlangıç bloğu verilen adreste taban sıfırdır, fark görülür), `read_failed` yükü. Yapımda: §3.7.4 mutabakat 6 saatte bir, atlanan tur 1 saat sonra, düşen parça yeniden okunur; §11.1 üç satır "yapıldı"; §11.6 sabit yük düzeltildi (~6,4 → ~6,1 M CU / ay: zamanlayıcısı olmayan "ağ ücreti okumaları" çıktı, sıcak cüzdan izleyicisi girdi; sahte sağlayıcıyla sayıldı, sağlayıcı faturası ölçülmedi); §11.7 kota reddinin tanımı ve bütçe serisi; §11.8 sınır kalktı.)
 
 2026-12-28 (**T187 gerçek okuma denemesi — v3.76:** §11.10 Ö9: girişli ve girişsiz liste aynı; bir envanterde Steam gönderdiğinden çok eşya bildirdi, backlog `InventoryTotalAboveItems`.)
 
@@ -634,7 +634,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2026-12-28 (**T180 (⚠ PARA):** §B mutabakat aralığı 21.600.000 ve yeni `ETHEREUM_RPC_MONTHLY_CU_BUDGET`; §J.2 üç yeni alarm, 6 saate göre metinler; §K.10 kurulum notu (sunucu `.env`'indeki eski aralık değiştirilir); §P.4 / §P.5 40 para alarmı; §P.7 Ethereum kotası ve pano.)
+2026-12-29 (**T180 (⚠ PARA):** doğrulama tur 1 sonrası §K.10 madde 4 (ilk tur, bırakılan adresler ve ara tur) ve §J.2 bayatlama satırı. Yapımda: §B mutabakat aralığı 21.600.000 ve yeni `ETHEREUM_RPC_MONTHLY_CU_BUDGET`; §J.2 üç yeni alarm, 6 saate göre metinler; §K.10 kurulum notu (sunucu `.env`'indeki eski aralık değiştirilir); §P.4 / §P.5 40 para alarmı; §P.7 Ethereum kotası ve pano.)
 
 2026-12-28 (**T187 kapanışı (doğrulama tur 2 notları):** §Q.4 `steamAccount` taşıyan satırlar ikinci hesabındır; §Q.8 4. ve 5. adımın nerede koştuğu, giriş süresinin logdan okunması, `PLATFORM_REFRESH_TOKEN_EXPIRED` satırı.)
 

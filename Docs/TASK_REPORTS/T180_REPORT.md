@@ -1,6 +1,6 @@
 # T180 — Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) | **Tarih:** 2026-12-28
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
 
 ---
 
@@ -129,13 +129,15 @@ Transactions ve Shared modüllerinde yalnız yorum değişti; onların entegrasy
 | Dosya | Ne | Gerekçe |
 |---|---|---|
 | `NotificationAlertingProvisioningTests.cs` | Para kuralı 37 → 40, üç kural adı | 05 §12.2'nin izin verdiği dosya |
-| `sidecar-ethereum/src/config/composeWiring.test.ts` | Yeni ayar için bir satır | Var olan koruma testi her yeni ayarı listede ister; eski satırlar aynı |
+| `sidecar-ethereum/src/config/composeWiring.test.ts` | Yeni ayar için bir satır | Zorunlu değildi: dosyanın eski hâli yeni kodla da geçer (doğrulama B-5). Yeni ayarı da compose denetimine katar; 05 §12.2 listesinde yok, eski satırlar aynı, hiçbir beklenti gevşemedi |
+| `EthereumBalanceSnapshotBudgetTests.cs` (kapanış) | Üç yorumda "hourly" → "balance" | Yalnız yorum, beklentiler aynı (B-7) |
+| `sidecar-ethereum/src/alertRuleWiring.test.ts` (kapanış) | Yeni testler eklendi | Eski testler aynı (B-2) |
 
 P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 
 ## Emin olmadıklarım ve bilinen sınırlar
 
-1. **Kapsam dışı kusur, düzeltilmedi (backlog 🟡 `LabelledCounterMissesFirstEvent`, ⚠ PARA görünürlüğü):** Ethereum servisi yeniden başladıktan sonraki **ilk** bakiye uyuşmazlığı `ethereum-deposit-balance-mismatch` alarmını çaldırmaz; sayaç 0'dan başlatılmıyor. T151'den beri böyle; promtool ile gösterildi. Mutabakat seyrekleştiği için önemi arttı. Bu görevin kendi sayaçları 0'dan başlar.
+1. **Etiketli sayaçların ilk olayı (backlog 🟡 `LabelledCounterMissesFirstEvent`, ⚠ PARA görünürlüğü):** Ethereum servisinde kapanışta düzeltildi (B-2). TRON servisi ve backend taranmadı, satır onlar için açık.
 2. **Süre iki ağın toplamıdır.** Kriter "tur bir saati geçerse" diyor; ağ başına değil bütün tur ölçüldü (daha erken uyarır).
 3. **İmlecin gerisine düşen yeni adres** o tur okunmaz, ertesi gün okunur. Kimlikler rastgele olduğu için kaçınılmaz.
 4. **İki tur üst üste binebilir** (backlog ⚪ `LedgerReconciliationRunsMayOverlap`): eşzamanlılık kilidi yok, eskiden de yoktu; tur uzadığı için olasılığı arttı. Para etkilenmez.
@@ -144,6 +146,27 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 7. **Atlanan turdan sonra iki tur arası 7 saati aşabilir;** o durumda uyuşmazlık alarmı kısa süre kapanıp yeniden açılabilir.
 8. **6 saat içinde izlemesi biten adres** son kez bakiye mutabakatına girmeyebilir (eskiden 1 saatlik pencereydi). Günlük defter mutabakatı yalnız izlenen adresleri okuduğu için onu da görmez. Sahibin 6 saat kararının sonucudur.
 9. **Bakiye mutabakatı turunda beklenmedik hata** artık yakalanır, sayılır ve 1 saat sonra yeniden denenir; önceden yakalanmıyordu.
+
+## Doğrulama tur 1 (PASS) ve kapanış
+
+Bağımsız doğrulama 2026-12-29'da `f0eb0dc0` üzerinde: **PASS**, 12 kriterin 11'i ✓, 1'i ~ (belge). 1 × S1 (engellemez), 7 × S4. Kapanışta ödeme yoluna, tarayıcıya ve gönderime dokunulmadı.
+
+| Bulgu | Ne yapıldı |
+|---|---|
+| **B-1** (S1) Yeniden başlatınca eski adresin farkı ~362 dakikada görülüyordu | Tam turun geçmişi okunmadığı için bıraktığı adresleri 1 saat sonra bir ara tur okur; hâlâ bırakılan varsa saatte bir yinelenir. Tam turun zamanı kaymaz, bayatlama ölçüsünü yalnız tam tur yazar. Gerçek servis bağlantıları ve sahte zincirle: 1 saatlik adres 2. dakikada, 5 / 10 / 23 saatlik adres 62. dakikada, hem token hem yerel ETH. 02, 08 ve runbook düzeltildi |
+| **B-2** İlk bakiye uyuşmazlığı alarm çaldırmıyordu | Sayaç yapılandırılmış varlıklarla 0'dan başlar. Servisin alarma bağlı öteki dört etiketli sayacının değerleri de sabit, onlar da 0'dan başlar. TRON ve backend backlog'da açık |
+| **B-3** Düşen ağda bulunan fark iz bırakmıyordu | Hata logu o ana kadar bulunan, kaydedilmeyen fark sayısını yazar. Davranış aynı |
+| **B-4** Turun sonunda düşen okumanın yükü yazılı değildi | 08 §11.6'ya eklendi |
+| **B-5** `composeWiring.test.ts` gerekçesi yanlıştı | "Değişen mevcut testler" tablosunda düzeltildi |
+| **B-6** `stop()` tur sürerken denenmiyordu | Test eklendi |
+| **B-7** Yorumlarda "hourly" kalmıştı | Düzeltildi, beklenti aynı |
+| **B-8** İki defter turu üst üste binebilir | Backlog'da (`LedgerReconciliationRunsMayOverlap`) |
+
+**Kapanış bozmaları (17 / 17 kırmızı):** ara tur yok · ara tur bütün adresleri okur · ara tur tam turun zamanını kaydırır · ara tur başarı sayılır · bırakılan varken tam tur saatte bir koşar · izlenmeyen adres listede kalır · 1 saatlik aralıkta da ara tur · atlanan tam tur 6 saat bekler · bırakılan sayısı loglanmaz · `stop()` denetimi yok · beş sayacın her biri 0'dan başlamaz · servis sıfırları yayımlamaz · düşen ağ logu fark sayısını yazmaz.
+
+**Kapanış testleri:** Ethereum servisi 1.018 / 1.018, `tsc` / eslint / prettier temiz; bütün backend birim testleri (CI süzgeci) 3.537 / 3.537 (Notifications ilk koşuda LocalDB bağlantı hatasıyla 7 test düşürdü, tek başına 271 / 271); API projesinin mutabakat, izleme ve alarm entegrasyon sınıfları (LocalDB) 114 / 114 (ilk koşuda 3 test LocalDB bağlantı zaman aşımıyla düştü; bağlantı süresi 60 sn yapılınca hepsi geçti).
+
+**Kapanışta emin olunmayanlar:** (1) ara tur yalnız tam turun **gördüğü** adresleri izler; backend ilk turdan (2. dakika) sonra adres kaydederse o adres sonraki tam turu bekler. (2) Süreler taklitle ölçüldü; gerçek ağda geçmiş okuması daha uzun sürebilir, o zaman fark okumadan sonraki ara turda görülür. (3) Atlanan ara tur da `reconciliation_skipped_total`'a yazılır; bu sayaca bağlı alarm yok.
 
 ## Gerçek uç
 
@@ -166,4 +189,4 @@ Yok. Sağlayıcıya giden isteklerin içeriği, adresi ve başlıkları değişm
 
 ## Commit'ler ve PR
 
-`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · belgeler sonraki commit'te · PR #435
+`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · `1277154f` belgeler · kapanış: kod ve belgeler sonraki iki commit'te · PR #435
