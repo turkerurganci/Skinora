@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T176 ⏳ doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor (PR #433, ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz.
+**Son güncelleme:** 2026-12-29 — T176 ✓ (PR #433, doğrulama tur 1 ve dar tur 2 PASS; ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -410,7 +410,7 @@
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⏳ Devam ediyor — doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor (PR #433) |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ Tamamlandı — PR #433, doğrulama tur 1 ve dar tur 2 PASS (2026-12-29) |
 | T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |

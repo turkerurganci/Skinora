@@ -1,6 +1,6 @@
 # T176 — Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 PASS, bulgular kapatıldı; dar yeniden bakış bekliyor) | **Tarih:** 2026-12-28
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 ve dar tur 2 PASS) | **Tarih:** 2026-12-29
 
 ---
 
@@ -77,7 +77,7 @@ Kilit sırası: `Transactions`, sonra `BlockchainTransactions`.
 
 ## Doğrulama tur 1 (PASS) ve kapanış
 
-Tur 1 (2026-12-28, `f5136dc6`): **PASS**, 11/11 kriter; S1 × 1, S4 × 4. Çift iade, kaybolan ödeme ya da çift alarm bulunmadı. Beş bulgu da birleştirmeden önce kapatıldı; dar yeniden bakış bekliyor.
+Tur 1 (2026-12-28, `f5136dc6`): **PASS**, 11/11 kriter; S1 × 1, S4 × 4. Çift iade, kaybolan ödeme ya da çift alarm bulunmadı. Beş bulgu da birleştirmeden önce kapatıldı; dar tur 2 hepsini kapalı buldu.
 
 | Bulgu | Yapılan |
 |---|---|
@@ -91,7 +91,7 @@ Tur 1 (2026-12-28, `f5136dc6`): **PASS**, 11/11 kriter; S1 × 1, S4 × 4. Çift 
 
 **Alarm.** Ölçüt: aynı satırda **10 başarısız tur** (30 sn'lik taramayla yaklaşık 5 dk). Tur, satır karar verilemeden bırakıldığında ya da adım hata verdiğinde sayılır; dondurma ve iptal edilen istek sayılmaz, adımın kendi içindeki kilitlenme denemeleri tek turdur. Sayaç satırın `RetryCount`'udur (gelen satırda kullanılmıyordu, yeni kolon yok). 10'a ulaşan tur alarmı aynı commit'te yazar ve sayaç orada durur: yeniden başlatma ya da aynı anda iki tur ikinci alarm üretmez. Yol: `IRefundBlockedAlertService`, neden `PaymentUndecided` → yönetici gelen kutusu ve para alarmı. Satır yine her turda denenir.
 
-**İptal cevabı.** `paymentRefunded` (iptal ve dondurmadan iptal), adım çalıştıktan sonra okunur: kabul edilmiş ödemenin iadesi istendiyse ya da bu iptalle bir ödemenin iadesi açıldıysa `true`. Karar verilemeyen, eşik altı kalan ya da kaynağı bilinmeyen eski iade yüzünden durdurulan ödemede `false`. Yeni alan yok; ön yüz bu alanı kullanmıyor (kodda arandı). İptalin denetim kaydı adımdan önce yazıldığı için orada `PaymentRefunded` yalnız kabul edilmiş ödemeyi anlatır, `HadUndecidedPayment` sonuçsuz ödeme olduğunu söyler.
+**İptal cevabı.** `paymentRefunded` (iptal ve dondurmadan iptal), adım çalıştıktan sonra okunur: kabul edilmiş ödemenin iadesi istendiyse ya da bu iptalle bir ödemenin iadesi açıldıysa `true`. Karar verilemeyen, sonuçsuzken eşik altı kalan ya da kaynağı bilinmeyen eski iade yüzünden durdurulan ödemede `false`. (Kabul edilmiş ödemenin iadesi eşik altında kalırsa cevap `true`'dur: aşağıda bulgu A.) Yeni alan yok; ön yüz bu alanı kullanmıyor (kodda arandı). İptalin denetim kaydı adımdan önce yazıldığı için orada `PaymentRefunded` yalnız kabul edilmiş ödemeyi anlatır, `HadUndecidedPayment` sonuçsuz ödeme olduğunu söyler.
 
 **Geçiş: eski ve yeni ifade aynı veride.** Gerçek şemada (LocalDB) rastgele geçmiş üretildi: yeni geçiş uygulandı, sonuçlar okundu, silindi, eski ifade aynı satırlarda koşuldu, satırlar ve inceleme kayıtları karşılaştırıldı. Karşılaştırma testi geçiciydi, repoda değil.
 
@@ -121,6 +121,33 @@ Doğrulayıcının 60.000 satırda ölçtüğü 547 sn burada yinelenmedi (eski 
 | K8 | önceki iade yeni sayılıyor | KIRMIZI (4) | `A_Cancel_Does_Not_Report_A_Refund_Stopped_By_An_Older_One_Of_Unknown_Source`, `A_Cancel_Does_Not_Report_The_Refund_Of_An_Earlier_Rejected_Payment` |
 
 **Testler (kapanış, `origin/main` birleştirmesinden sonra):** `origin/main` `642f0dfc` (T177 dahil) üstünde. Bütün birim testleri 3.501/3.501. Entegrasyon ve sözleşme (LocalDB) 2.639/2.639: Transactions 951, API 1.318, Notifications 100, Fraud 82, Platform 77, Disputes 62, Admin 22, Shared 21, Payments 6. `dotnet format --verify-no-changes --severity error` temiz, derleme 0 hata. Ön yüz değişmedi. Bozmalar ve geçiş ölçümü birleştirmeden önce yapıldı, sonra yinelenmedi.
+
+## Doğrulama tur 2 (dar, PASS) ve kapanış
+
+Dar tur 2 (2026-12-28/29, `9cebdcb4`): **PASS**. Tur 1'in beş bulgusu kapalı; çift iade, kayıp ödeme ya da çift alarm üretilemedi. Beş yeni bulgu (S1 × 1 düşük etkili, S4 × 4) birleştirmeden önce ele alındı; para hareketi değişmedi.
+
+| Bulgu | Yapılan |
+|---|---|
+| A (S1) Kabul edilmiş ödemenin iadesi eşik altında kalınca cevap ve denetim kaydı `true` diyor | Kod aynı, anlam netleşti: `true` iadenin **istendiğini** söyler; ağ ücreti düşünce eşik altında kalırsa iade açılmaz, yönetici alarm alır. 05 §12.7, 07 §9.20 ve §9.22, koddaki açıklama |
+| B (S4) Hata veren ödeme aynı işlemin sonraki ödemelerini bekletiyor, alarm yalnız eskisini söylüyor | Davranış aynı; 05 §12.7 ve DEPLOY_RUNBOOK §M.5: yönetici işlemin bütün ödemelerine bakar |
+| C (S4) Zaman aşımı (`TaskCanceledException`) başarısız tur sayılmıyordu | Yalnız çağıranın kendi iptali dışarıda kalır (`cancellationToken.IsCancellationRequested`). İki test |
+| D (S4) Üç bozma yakalanmıyordu (m05, m14, m19) | İki yeni test ve genişletilen bir test; tablo aşağıda |
+| E (S4) İnceleme listesi, panel kapalıyken yetersiz | DEPLOY_RUNBOOK §K.10: işlemin durumunu, ağını, depozit adresini, tutarı ve zincir işlem numarasını veren salt okur sorgu. Elle geri verilmiş ödeme için araç yok; backend açılmadan sahibe sorulur |
+
+**Sorgunun denenmesi (E).** Runbook'taki metin dosyadan okunup, geçişi uygulanmış prova veritabanında (LocalDB, `PaymentOutcomeMigrationRehearsalTests` verisi) koşuldu: 5 satır döndü ve geçişin inceleme kaydına yazdığı satırlarla birebir aynıydı (üç işlenmemiş ödeme, kaynağı bilinmeyen iki iade). Tek uyarlama `Skinora.` veritabanı ön ekiydi. Deneme kodu geçiciydi, repoda değil.
+
+**Bozmalar.** Kırmızıların hepsi beklenen karşılaştırmadan geldi, zaman aşımından değil; her biri geri alındı.
+
+| # | Bozma | Sonuç | Kırmızı olan test |
+|---|---|---|---|
+| C1 | zaman aşımı sayılmıyor (eski süzgeç) | KIRMIZI (1) | `A_Fee_Estimate_That_Times_Out_Counts_As_A_Failed_Run` |
+| C2 | çağıranın iptali de sayılıyor | KIRMIZI (1) | `A_Run_Cancelled_By_Its_Caller_Is_Not_Counted_As_Failed` |
+| m05 | sayaç alarmdan ayrı commit ediliyor | KIRMIZI (1) | `An_Alarm_That_Cannot_Be_Written_Takes_Its_Count_Back` |
+| m14 | hedef denetimi yok (alıcı ve adres) | KIRMIZI (4) | `A_Cancel_Does_Not_Report_A_Refund_Of_An_Accepted_Payment_Without_A_Target` |
+| m14a / m14b | yalnız alıcı / yalnız adres denetimi yok | KIRMIZI (2 / 2) | aynı test |
+| m19 | ücret gereği işaretlenmiyor | KIRMIZI (1) | `A_Refund_That_Turns_Out_Necessary_Under_The_Lock_Goes_Back_For_The_Fee` |
+
+**Testler (`origin/main` `15a6946d`, T187 dahil, birleştirildikten sonra; LocalDB).** Birim (CI süzgeci, bütün çözüm) 3.501/3.501. T176, ödeme / iade dışlaması, yaptırım ve para alarmı sınıfları 269/269; `Skinora.Transactions.Tests` 2.265/2.265 (birim 1.314, entegrasyon 951; dondurma testleri içinde). `dotnet format --verify-no-changes --severity error` temiz, derleme 0 hata. İlk koşuda dört test düştü ve yeniden koşuda geçti: üç entegrasyon testi LocalDB bağlantı / komut zaman aşımıyla kurulumda (LocalDB'yi aynı anda başka koşular da kullanıyordu; sınıfları ayrıca koşuldu, 65/65 ve 72/72), biri yük altında 75 sn süren `T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(TimedOut)` birim testi (dosyası `origin/main` ile aynı; ilk koşudaki hata metni kaydedilmedi, birim takımı iki kez daha koşuldu, ikisi de 1.314/1.314). API entegrasyonunun tamamı yerelde koşulmadı, CI'dadır.
 
 ## Test Sonuçları (yapım, tur 1 öncesi)
 
@@ -213,6 +240,7 @@ T177 ve T185'in dosyalarına dokunulmadı.
 ## Commit & PR
 - Dal: `task/T176-odeme-satiri-sonucu`
 - Commit: `58171bdb` (yeniden üretim) · `a6c6c6bc` (kod + testler) · `e9b97817` (geçiş provası) · `5d53c54c` (kilitlenme ve eski sürüm koruması) · `06c67c97` (belgeler ve rapor) · `origin/main` birleştirmesi (#431; yalnız belge çakışması)
+- Dar tur 2 kapanışı: `d5496179` (`origin/main` birleştirmesi, #434) · `daa8e756` (bulgu C ve D) · belgeler ve bu rapor
 - PR: #433
 - CI: yönetici izler
 
