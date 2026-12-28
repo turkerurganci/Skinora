@@ -145,7 +145,7 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 
 Yol üstünde düzeltilen belge hatası: §M.5 olmayan bir "Yaptırım listesi" ekranına gönderiyordu; artık §O.1'deki API yordamına gönderir.
 
-**Yeni testler:** `SanctionsScanRepeatTests` (4), `SanctionedDestinationTests`'e 3, ön yüzde 1. Bu görevin kendi testi `A_Limit_Release_Does_Not_Get_A_Refund_Past_The_List`'te sıra değişti (önce serbest bırakma, sonra listeleme), çünkü AD42 artık listedeki alıcıyı reddediyor; beklenti aynı.
+**Yeni testler:** `SanctionsScanRepeatTests` (4), `SanctionedDestinationTests`'e 3, ön yüzde 1. `AdminOutboundApprovalsEndpointTests` eşleme tablolarına iki satır eklendi (var olan koruma testi yeni AD42 hatasını istiyor; eski satırlar aynı). Bu görevin kendi testi `A_Limit_Release_Does_Not_Get_A_Refund_Past_The_List`'te sıra değişti (önce serbest bırakma, sonra listeleme), çünkü AD42 artık listedeki alıcıyı reddediyor; beklenti aynı.
 
 **Kapanış bozmaları: 12 / 12 kırmızı** (her biri ayrı derlemede; sonunda dosyaların geri alındığı diff ile denetlendi):
 
