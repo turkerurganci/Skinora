@@ -56,6 +56,12 @@ public class User : BaseEntity, ISoftDeletable, IAuditableEntity
 
     // --- Reputation (denormalized) ---
     public int CompletedTransactionCount { get; set; }
+
+    /// <summary>
+    /// T181 — the P2P part of <see cref="CompletedTransactionCount"/>, which
+    /// counts both channels (06 §3.1). P2P's dormant account rule reads this one.
+    /// </summary>
+    public int P2PCompletedTransactionCount { get; set; }
     public decimal? SuccessfulTransactionRate { get; set; }
 
     // --- Cooldown ---
