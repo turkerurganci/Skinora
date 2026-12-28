@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-28, T180 kota ve mutabakat; dal `task/T180-kota-mutabakat`; doğrulama bekliyor; PR #@@PR@@):** **90 aktif / 188 çözülmüş** (dosyanın kendi `awk`'iyle). Kapanan satır yok; iki yeni satır §16'da: `LabelledCounterMissesFirstEvent` 🟡 (⚠ PARA görünürlüğü), `LedgerReconciliationRunsMayOverlap` ⚪. **Açık 🔴: 1** (`HeldPaymentNeverReprocessed`).
+> **Durum (2026-12-28, T180 kota ve mutabakat; dal `task/T180-kota-mutabakat`; doğrulama bekliyor; PR #435):** **90 aktif / 188 çözülmüş** (dosyanın kendi `awk`'iyle). Kapanan satır yok; iki yeni satır §16'da: `LabelledCounterMissesFirstEvent` 🟡 (⚠ PARA görünürlüğü), `LedgerReconciliationRunsMayOverlap` ⚪. **Açık 🔴: 1** (`HeldPaymentNeverReprocessed`).
 >
 > **Durum (2026-12-28, T187 ikinci Steam okuma hesabı; dal `task/T187-ikinci-okuma-hesabi`; doğrulama tur 2 PASS; PR #434):** **88 aktif / 188 çözülmüş** (dosyanın kendi `awk`'iyle; T177 birleştirildikten sonra). Kapanan satır yok; beş yeni satır §13'te: `PlatformLoginHasNoTimeout` 🟡, `InventoryTotalAboveItems` 🟡, `MarketAccountHasNoAlarm`, `PlatformTokenImpossibleExpiryStopsService`, `SlowLoginHidesRejectedCookie` ⚪. **Açık 🔴: 1** (`HeldPaymentNeverReprocessed`).
 >

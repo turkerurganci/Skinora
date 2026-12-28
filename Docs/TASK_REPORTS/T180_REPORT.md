@@ -166,4 +166,4 @@ Yok. Sağlayıcıya giden isteklerin içeriği, adresi ve başlıkları değişm
 
 ## Commit'ler ve PR
 
-`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · belgeler sonraki commit'te · PR #@@PR@@
+`38c23db1` yeniden üretim · `c7f8b874` kod ve testler · belgeler sonraki commit'te · PR #435
