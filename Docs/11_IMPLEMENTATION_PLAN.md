@@ -1,6 +1,6 @@
 # Skinora — Implementation Plan
 
-**Versiyon: v1.18** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-10-20 — plan faz başına bölündü (Docs/plan/), atıf haritası eklendi; içerik değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
+**Versiyon: v1.21** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — F10'un T172t koşulu karşılandı (#429); T222'ye imza öncesi TRON hataları eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#11_implementation_planmd)
 
 **Atıf haritası (v1.18):** Plan faz başına bölündü; bir görevin kabul kriteri için tüm bu dosyayı değil yalnız ilgili faz dosyasını oku. Bölüm numaraları ve başlık metinleri taşındığı dosyada aynen korunur ("11 §F8", "11 §7.6", "11 T150" atıfları anlamını korur).
 
@@ -9,6 +9,7 @@
 | §F0–F7 (T01–T140), §7.1–§7.5, §6.2 F7 gate notu | [`plan/11_F0-F7_ARCHIVE.md`](plan/11_F0-F7_ARCHIVE.md) |
 | §F8 (T141–T160, K1–K9, "Txxx kararları", T159a, T159b), §7.6, FK8 (§6.2 F8 satırı) | [`plan/11_F8.md`](plan/11_F8.md) |
 | §F9 (T161–T175) | [`plan/11_F9.md`](plan/11_F9.md) |
+| §F10 (T176–T222, ortak kriterler O1–O7, bağımlılık çizelgesi, paralel gruplar), §7.7, FK10 (§6.2 F10 satırı) | [`plan/11_F10.md`](plan/11_F10.md) |
 | §1–§4, §5 girişi, §6 (faz kapıları özeti), §7 girişi, §8, §9 | bu dosya |
 
 ---
@@ -48,7 +49,7 @@ Aşağıdaki dokümanlardan implementasyon öğeleri çıkarılmıştır:
 
 ## 3. Faz Tanımları
 
-Tüm task'lar 10 faza ayrılmıştır (F0–F9). Her faz bir önceki faz tamamlanmadan başlamaz (§3.1'de belirtilen kontrollü paralellik istisnaları hariç).
+Tüm task'lar 11 faza ayrılmıştır (F0–F10). Her faz bir önceki faz tamamlanmadan başlamaz (§3.1'de belirtilen kontrollü paralellik istisnaları hariç).
 
 | Faz | Ad | Kapsam | Task Aralığı |
 |---|---|---|---|
@@ -62,8 +63,11 @@ Tüm task'lar 10 faza ayrılmıştır (F0–F9). Her faz bir önceki faz tamamla
 | F7 | P2P Geçişi | Item custody'nin kaldırılması, teslimat doğrulama, bot katmanının emekliye ayrılması | T115–T140 |
 | F8 | Çok Ağlı Ödeme | TRON'un yanına Ethereum (USDT ERC-20): ağ boyutu, Ethereum servisi, ağ seçimi, ağ ücreti politikası; ağdan bağımsız iki açılış hatası (HD yolu, tutar) | T141–T160 |
 | F9 | Canlıya Çıkış | Sunucu, HTTPS, sır ve veritabanı yedeği, bildirimler, MASAK akışı, hukuk metni, kurulum, prova, mainnet pilotu, çıkış kapısı | T161–T175 |
+| F10 | Pazar Yeri | Herkese açık ilan listesi, sipariş, kesinleşme payı, ödeme sırası, yönetim ve ekranlar; önce P2P'de bugün var olan para ve yaptırım açıkları. İlk açılış yalnız Ethereum | T176–T222 |
 
 > **F8 neden var (2026-10-17):** TRON'da bir satışın ağ ücreti platforma 5–7 $ (kilitle ~0,67 $ ama ~35 bin $ TRX bağlanıyor); %2 komisyonla küçük satışlar zarar ediyor. Ucuz ağ araştırması: Türkiye'deki 9 borsanın hepsinde bulunan yalnız TRON ve Ethereum var; Ethereum'da satış başı ağ ücreti ~0,05 $. TRON kalır, Ethereum eklenir, açılış ikisi hazır olunca (ayrıntı §F8). **F9** canlıya çıkış listesidir ve iki ağı birlikte kurar.
+
+> **F10 neden var ve neden araya giriyor (2026-12-27):** proje sahibi herkese açık pazar yerini istedi ve gerçek para pilotundan (T173) ile açılıştan (T175) önce yapılmasına karar verdi. F10, F9'dan sonra numaralandı ama F9'un bu iki işinden önce biter; F9'un öteki açık işleri F10'u beklemez. Ayrıntı §F10.
 
 > **F7 neden var:** MVP (F0–F6) custodial bot escrow modeliyle tamamlandı. Steam Trade Protection (16.07.2025) ve trade cooldown reworku (02.2026) sonrası item bir envantere trade ile girdiğinde 7 gün transfer edilemiyor; bot item'ı emanete aldığı anda alıcıya gönderemez. Çift-trade modeli bu kural altında çalışamadığı için item custody kaldırılıp P2P modeline geçilmektedir (02 §2.1). Para escrow'u değişmemektedir.
 
@@ -75,7 +79,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6
                   F4 (kısmen F2 ile paralel başlayabilir — sidecar iskeletleri F0'da kurulur)
 ```
 
-> **Sonraki fazlar:** F6 → F7 → F8 → F9 sıralıdır (F8 içindeki paralellik §F8 "Sıra" notunda).
+> **Sonraki fazlar:** F6 → F7 → F8 → F9 sıralıdır (F8 içindeki paralellik §F8 "Sıra" notunda). **F10 bu sıranın istisnasıdır:** T172t'den sonra başlar (birleşti, PR #429: koşul karşılandı), F10 kapısı (T219) T173 ve T175'ten önce geçer (F10 içindeki paralellik §F10 "Paralel gruplar"da).
 
 > **Not:** F4'ün sidecar iskeletleri F0'da kurulur (T14, T15). F4'ün iş mantığı task'ları F3'e bağımlıdır. F5 frontend task'ları F2+F3+F4 API'lerine bağımlıdır.
 
@@ -149,6 +153,8 @@ Task TXX: [Task adı]
 
 > **§F9 — Canlıya Çıkış (T161–T175)** taşındı → [`plan/11_F9.md`](plan/11_F9.md)
 
+> **§F10 — Pazar Yeri (T176–T222)** → [`plan/11_F10.md`](plan/11_F10.md)
+
 ---
 
 ## 6. Faz Geçiş Kapıları (Gate Check)
@@ -181,6 +187,7 @@ Her faz tamamlandığında aşağıdaki kontroller yapılır. Tümü geçmedikç
 | F7 | **FK1** — P2P ileri yolun her geçişinin bir üretim üreticisi var mı? (`BuyerAccept` · `SellerConfirmReady` · `ConfirmPayment` · `DeliverItem` · `Complete` · `DeliveryReversed` · `AdminResolveRefund`) · **FK2** — custody yüzeyi gerçekten kalktı mı? (prod kaynakta `PlatformSteamBot`/`BotRecoveryItem`/`TradeOffer` ve emekli enum değerleri sıfır; `Webhook.SteamSharedSecret` prod konfigde yok; `PermissionCatalog` 12; FE'de `/admin/steam` rotası yok; migration provasında emekli tablolar oluşmuyor) · **FK3** — 06 §2.13 bildirim kataloğundaki her tipin bir üretim üreticisi var mı? · **FK4** — her domain event'in ≥1 yayıncısı **ve** ≥1 tüketicisi var mı? |
 | F8 | **FK8-1 … FK8-6** — ayrıntı → [`plan/11_F8.md`](plan/11_F8.md) (§6.2 F8 satırı) |
 | F9 | 12 §6.3 çıkış kapısı + mainnet pilotu (iki ağ, soğuk aktarım dahil) + yedek geri yükleme provası (veritabanı ve anahtarlar) |
+| F10 | **FK10-1 … FK10-8** — P2P değişmezliği, açılış ön koşulları, para yarışları, satıcı gizliliği, sahibe sorulacaklar, ⚠ önerilerinin tek listesi, ölçümler, deneme yayınında gerçek alışveriş → [`plan/11_F10.md`](plan/11_F10.md) (§6.2 F10 satırı). T173 ve T175 bu kapıdan sonra başlar |
 
 > **F7 satırı neden bu içerikle yazıldı** (F7 Gate Check, bulgu F7-N3) notu taşındı → [`plan/11_F0-F7_ARCHIVE.md`](plan/11_F0-F7_ARCHIVE.md)
 
@@ -195,6 +202,8 @@ Bu bölüm her task'ın hangi kaynak doküman öğelerini kapsadığını göste
 > **§7.1–§7.5** (Veri Modeli / API / Entegrasyon / UI eşlemeleri + F7 kaynak öğeleri) taşındı → [`plan/11_F0-F7_ARCHIVE.md`](plan/11_F0-F7_ARCHIVE.md)
 
 > **§7.6 F8 — Çok ağlı ödeme kaynak öğeleri** taşındı → [`plan/11_F8.md`](plan/11_F8.md)
+
+> **§7.7 F10 — Pazar yeri kaynak öğeleri** → [`plan/11_F10.md`](plan/11_F10.md)
 
 ---
 
@@ -238,4 +247,4 @@ Aşağıdaki özellikler MVP kapsamı dışıdır (10_MVP_SCOPE §3). Task liste
 
 ---
 
-*Skinora — Implementation Plan v1.7*
+*Skinora — Implementation Plan v1.21*

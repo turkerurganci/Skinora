@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — T172t: §K.10 durdurmadan sonra en az 300 sn beklenir; §N.8 damgalı TRON satırı yeniden gönderilmez; §M.5 sonucu belirsiz TRON satırı ve T172t öncesi istisna. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §M.5: "gönderilmedi" beyanı yapılmaz; kesin gitmemiş satırın aracı ve yordamı F10 T179 ile gelir (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1781,7 +1781,7 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 **Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme sonucu belirsiz" admin bildirimi (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`); satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
 1. **Hiçbir şey göndermeden önce** Tronscan'de satırın alıcı adresini ve tutarını arayın: satıcı ödemesi sıcak cüzdandan, iadeler işlemin depozit adresinden çıkar. `DispatchStartedAt`'ten sonraki transferlere bakın; "yok" demek için `DispatchStartedAt`'ten en az 10 dk geçmiş olsun (servis, cevap kaybolduktan sonra da birkaç dakika yayınlayabilir).
 2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Kapatma aracı `FAILED` satırı kabul etmez; hash'i kayda geçirin (itiraz varsa yönetici notuna).
-3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama satırı yeniden gönderen bir araç yoktur ve yapılmayacaktır (sahip kararı 2026-12-27: elle çözülür). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
+3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama bugün satırı yeniden gönderen bir araç yoktur; "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
 4. **Satıra elle yalnız hash yazmayın.** `FAILED` + hash "zincirde geri döndü, para çıkmadı" demektir ve aynı işlemin iadesini açar.
 5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan ya da elle göndermeden önce 1. adımdaki gibi zincire bakın.
 
@@ -1793,7 +1793,7 @@ Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
 - **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödemeyi gezginde alıcı adres ve tutarla arayın, sonra ödeme satırının durumuna bakın:
   - **Zincirde var, satır `PENDING`:** hash'i kapatma aracıyla (AD33–AD37) satıra bağlayın. Satıcı ödenmiştir, iade yapılmaz.
   - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
-  - **Zincirde yok:** elle SQL yazmayın, satırı açan bir araç yoktur ve yapılmayacaktır (sahip kararı 2026-12-27). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
+  - **Zincirde yok:** elle SQL yazmayın; bugün satırı açan bir araç yoktur, "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
   - Böyle bir iade beklerken `outbound-awaiting-approval` alarmı çalar (onaylı olsa da, otomatik gönderim açık olsa da).
 - **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
 

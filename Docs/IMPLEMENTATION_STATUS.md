@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T172t ✓ (PR #429, doğrulama tur 3 PASS, ⚠ PARA): aynı işlem için hem ödeme hem iade gidemez; sonucu belirsiz TRON gönderimi yinelenmez, yönetici "önce zincire bakın" bildirimi alır.
+**Son güncelleme:** 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -398,9 +398,65 @@
 | T172r | Sık mutabakat okuması — takas koruması biterken alıcının teklif listesi 20 sn'de bir okunur; ikinci görüş 60 → 10 dk (⚠ PARA; backlog `BuyerEarlyExitPollWindow`; sahip kararı 2026-12-27) | ✓ Tamamlandı — PR #420; doğrulama tur 1 PASS (S4: 5, backlog §13). Pencere `PayoutEligibleAt − 10 dk … + 2 sa`, bütün işlemler birlikte 20 sn'de bir okuma (6/12 istek), sonra 15 dk; iş 10 sn, `SkipWhenRunning`; `PayoutEligibleAt`'ten önce ödeme/iade/eskalasyon yok, erken tamamlanan çift `SettlementSightingsCompletedAt`'te; anomali ≥ 10 dk sürerse sayılır; migration `T172r_SettlementFastPoll`; kapatma `SETTLEMENT_FAST_POLL_ENABLED`; dış isteğin biçimi değişmedi; rapor `TASK_REPORTS/T172r_REPORT.md` |
 | T172s | Admin izleme sistemi — girişler, reddedilen girişler, ziyaretler, işlem hunisi ve canlı akış tek "İzleme" ekranında (S23; sahip isteği 2026-12-27) | ✓ Tamamlandı — #421 squash `ead9bc18`; doğrulama tur 1 FAIL (yalnız biçim yüzünden kırmızı CI), tur 2 PASS; küçük bulgular aynı dalda kapatıldı; CI + E2E 13/13 yeşil; 2026-12-27 04:25Z deneme yayınına kuruldu (migration sayısı 69). Yayın sonrası düzeltme #423 squash `7a927428` (tur 3 PASS): girişli ziyaretçi anonim görünmez, siteden panele geçiş ayrı bitiş nedeni; 2026-12-27 11:39Z kuruldu; rapor `TASK_REPORTS/T172s_REPORT.md` |
 | T172t | Satıcı ödemesi gönderilmeden önce son denetim — aynı işlem için hem ödeme hem iade gidemez (⚠ PARA; backlog `QueuedPayoutSkipsHoldCheck`; 02 §4.5) | ✓ Tamamlandı — PR #429; doğrulama tur 1 FAIL (itiraz bayrağı yarışta yanlış kalıyordu), tur 2 FAIL (üretim kodunda ham SQL), tur 3 PASS (1 × S3, 3 × S4; kapanışta üçü kapandı, biri backlog `TronPreSignErrorsLookUnknown`). Gönderim işi ödeme/iadeden hemen önce işlemi kilit altında yeniden okur (`PayoutRefundExclusivity`), damga `DispatchStartedAt`; sonucu belirsiz TRON gönderimi yinelenmez (`SingleAttemptSends`), bildirim `ADMIN_PAYMENT_OUTCOME_UNKNOWN`; migration `T172t_OutboundDispatchStartedAt` (kurulum DEPLOY_RUNBOOK §K.10); rapor `TASK_REPORTS/T172t_REPORT.md` |
-| T173 | Mainnet pilotu | ⬚ Bekliyor |
+| T173 | Mainnet pilotu (F10 kapısından — T219 — sonra; sahip kararı 2026-12-27) | ⬚ Bekliyor |
 | T174 | DEFERRED_BACKLOG §4 triyajı | ✓ Tamamlandı — doğrulama PASS (HEAD `4289552e`, 3 × S4; bağımsız doğrulama Opus high; kapanışta S4-1 satır no, S4-2 biçim, S4-3 plana bağlama kapandı): 2026-10-17'de ⚪ sayılan 16 satır bugünkü kodla ölçüldü: 5 ✅ bayat (WP1/WP2/WP4b+T147/WP7/WP9), 10 ⚪ kalır (metin güncel), `sanctions-expansion` ⚪ → 🟡 → ⚪ (sahip kararı 2026-10-23: yaptırım listesi yönetici ekranı yapılmayacak, API ile girilir — DEPLOY_RUNBOOK §O.1 + madde 13 `curl` yordamı, T171 kabul kriteri); `vpn-fraud` sahip kararı 2026-10-23: canlıda kapalı başlar, pilotta karar (T175 kabul kriteri); backlog main 55/162 → 50/167 (main `d7aebce7` birleştirildi); rapor [`T174_REPORT.md`](TASK_REPORTS/T174_REPORT.md), PR [#374](https://github.com/turkerurganci/Skinora/pull/374) |
-| T175 | Çıkış kapısı (12 §6.3) + açılış | ⬚ Bekliyor |
+| T175 | Çıkış kapısı (12 §6.3) + açılış (F10 kapısından — T219 — sonra; sahip kararı 2026-12-27) | ⬚ Bekliyor |
+
+---
+
+## F10 — Pazar Yeri (T176–T222)
+
+> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez.
+
+| # | Task | Durum |
+|---|---|---|
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⬚ Bekliyor |
+| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
+| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
+| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |
+| T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
+| T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
+| T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
+| T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⬚ Bekliyor |
+| T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ⬚ Bekliyor |
+| T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
+| T187 | Pazar yeri için ikinci Steam okuma hesabı | ⬚ Bekliyor |
+| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
+| T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ⬚ Bekliyor |
+| T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
+| T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
+| T192 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
+| T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
+| T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |
+| T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
+| T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
+| T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
+| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T199 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
+| T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
+| T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |
+| T202 | Pazar yeri ödemesinin yönetici onayı (⚠ PARA) | ⬚ Bekliyor |
+| T203 | Pazar yeri satırlarının gönderimi, P2P ödemesinin tavanda beklemesi ve iade payı (⚠ PARA) | ⬚ Bekliyor |
+| T204 | Ağ kapasitesi, kuyruk sınırı ve para alarmları (⚠ PARA) | ⬚ Bekliyor |
+| T205 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
+| T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
+| T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
+| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⬚ Bekliyor |
+| T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
+| T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
+| T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |
+| T212 | Satıcı paneli, alıcının siparişleri (S30, S31) ve pazar yerinin var olan kullanıcı ekranlarına etkisi | ⬚ Bekliyor |
+| T213 | Yönetici: Pazar yeri yönetimi ekranı (S32) | ⬚ Bekliyor |
+| T214 | Yönetici: var olan ekranlara pazar yeri | ⬚ Bekliyor |
+| T215 | Yönetici: cüzdan ekranında ödeme onayı ve yeniden gönderme aracı (S22) (⚠ PARA) | ⬚ Bekliyor |
+| T216 | Pazar yerinin uçtan uca testleri | ⬚ Bekliyor |
+| T217 | Açılış ölçümleri (sunucuda; sahip onayıyla) | ⬚ Bekliyor |
+| T218 | Deneme yayınında gerçek alışveriş provası (⚠ PARA) | ⬚ Bekliyor |
+| T219 | F10 Gate Check | ⬚ Bekliyor |
+| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
+| T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
+| T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
 
 ---
 

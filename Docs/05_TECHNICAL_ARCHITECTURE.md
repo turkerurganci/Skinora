@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.58** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t: §3.3 — TRON'da sonucu belirsiz ödeme/iade yeniden gönderilmez, yönetici ayrı metin görür; ödeme / iade dışlaması ve T172t öncesi satır istisnası. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.65** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi (⚠ PARA): §3.3 bugünü, §12.10 hedefi anlatır; §12.13 ön koşulu karşılandı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -207,6 +207,7 @@ Tüm iş mantığının merkezi. API katmanı, state machine, yetkilendirme, job
 | Admin | Admin paneli API, rol/yetki yönetimi, flag yönetimi |
 | Dispute | İtiraz yönetimi, otomatik doğrulama, admin eskalasyonu |
 | Fraud | Piyasa fiyat kontrolü, anomali tespiti, flag'leme |
+| Marketplace *(hedef — §12, kodda yok)* | İlan, ürün listesi, satıcı onayına kadar sipariş, pazar yeri limitleri, ödeme sırası |
 
 ### 3.2 Node.js Steam Sidecar
 
@@ -310,7 +311,7 @@ Bugünkü servis Tron blockchain (TRC-20) ile tüm etkileşimi yönetir. **F8 he
 | Master key saklama | **Bugün (T163): Docker secret dosyası** — tohum ve sıcak/yakıt anahtarları host'ta `secrets/*.txt`, compose `secrets:` ile yalnız kendi ağının servisine `/run/secrets/` altına bağlanır; düz ortam değişkeni değildir (`docker inspect` göstermez). TRON servisi `NODE_ENV` `development`/`test` dışındayken imza sırrını env'de bulursa **açılmaz**; Ethereum servisi yalnız dosyadan okur. **İki ayrı tohum** (TRON, Ethereum — K7); her biri yalnız kendi servisinin konteynerine girer. **Çevrimdışı yedek:** GnuPG AES-256 şifreli arşiv (iki USB) + tohumların kağıt kopyası, adres türetmeyle doğrulanan geri yükleme provası (DEPLOY_RUNBOOK §L, öneriyle kaydedildi — ⚠). Host'taki dosyanın koruması host erişimi ve disk şifrelemesidir. **Yükseltme tetiği (proje sahibi kararı 2026-09-17):** depozitlerde bekleyen para sahibin belirleyeceği eşiği geçince (T169 "KMS/HSM eşiği") imza KMS/HSM'e taşınır — bulut KMS'leri HD türetme yapmadığı için bu, depozit başına ayrı anahtar ve imza yolunun yeniden yazımıdır |
 | Signing izolasyonu | İmza yalnız ağın kendi servisinde yapılır; backend ve diğer konteynerler imza materyalini görmez. **Bugünkü gerçek (T163):** tohum ve sıcak/yakıt anahtarı servis açılışında secret dosyasından **bir kez** okunur ve süreç boyunca bellekte kalır; tohumun BIP-32 kök düğümü de önbellekte tutulur. Depozit anahtarı her imzada kökten yeniden türetilir ve saklanmaz; log, hata mesajı, `/health` ve API cevapları sır taşımaz (testle). "Yalnız imza anında okunur, sonra bellekten temizlenir" hedefi KMS/HSM tetiğine bağlıdır (yukarıda) |
 | Hot wallet limiti | Operasyonel miktarda fon tutulur, fazlası cold wallet'a. Limit (`hot_wallet_limit`) admin tarafından belirlenir; ödeme sweep'ini beklediği için sıcak cüzdanda biriken şey **komisyondur**, limit ona göre küçük tutulur (owner kararı 2026-09-17: limit aşılınca admin elle aktarır, otomasyon yok). Hedef adres sabittir (yukarıdaki "Platform adresleri"), yani aktarım düğmesi parayı ancak soğuk cüzdana gönderebilir |
-| Transfer limitleri | **İmzalayan serviste, ortam değişkeninde, fail-closed** (owner kararı 2026-09-17; F8'de her ağın servisi kendi tavanlarını taşır — 08 §3.7.6). (1) Tek gönderim tavanı `MAX_SINGLE_TRANSFER_USDT` — payout ve iadeye uygulanır, basamak kayması gibi hesap hatalarını geçirmez. (2) Sıcak cüzdanın son 24 saatlik çıkış toplamı için tavan `MAX_DAILY_OUTFLOW_USDT` — toplam zincirden okunur (TronGrid trc20 geçmişi, `only_from`), yani sidecar yeniden başlayınca sayaç sıfırlanmaz; ele geçirilmiş bir backend cüzdanı küçük adımlarla boşaltamaz. Soğuk cüzdana konsolidasyon **iki tavanın da dışındadır** — hedefi sabitlenmiştir, para platformdan çıkmaz. Tavan aşılırsa gönderim kalıcı reddedilir (400 → FAILED + alert); geçmiş okunamazsa geçici hata (502 → retry). Ayar yoksa **transfer yapılmaz** (08 §3.3). (3) **T172b — depozitten iade 24 saatlik tavanı** `DEPOSIT_REFUND_DAILY_LIMIT_USDT` / `ETHEREUM_DEPOSIT_REFUND_DAILY_LIMIT_USDT` (proje sahibi kararı 2026-10-23; varsayılan değer 100): iade parayı sıcak cüzdandan değil depozitten çıkardığı için (2) onu görmüyordu. Servis, depozit anahtarıyla imzaladığı ve hedefi sabit olmayan gönderimlerin (TRON'da bütün iadeler, Ethereum'da sweep öncesi iadeler) son 24 saatlik toplamını kendisi tutar — TRON'da kendi volume'ündeki defter dosyasında, Ethereum'da işlem günlüğünde; ikisi de yayından önce diske yazılır, yeniden başlatma sıfırlamaz; eşzamanlı iki iade tavanı birlikte aşamaz. Aşan, ayarı boş/bozuk ya da defteri okunamayan iade **reddedilmez, bekler** (503 `deferred` → backend satırı `PENDING` tutar, deneme hakkı harcanmaz, `FAILED` olmaz; alarm `*-deposit-refund-limit-refused`). Backend'deki eşi T169a'dır; bu katman ele geçirilmiş ya da hatalı backend'e karşıdır (08 §3.3a). Tavanın üstü yalnız operatörün sunucuda komutla yazdığı tek seferlik izinle (iade kimliği + alıcı + tam tutar + ≤ 24 sa, tek kullanım; HTTP ucu yok — proje sahibi kararı 2026-10-23, modal) |
+| Transfer limitleri | **İmzalayan serviste, ortam değişkeninde, fail-closed** (owner kararı 2026-09-17; F8'de her ağın servisi kendi tavanlarını taşır — 08 §3.7.6). (1) Tek gönderim tavanı `MAX_SINGLE_TRANSFER_USDT` — payout ve iadeye uygulanır, basamak kayması gibi hesap hatalarını geçirmez. (2) Sıcak cüzdanın son 24 saatlik çıkış toplamı için tavan `MAX_DAILY_OUTFLOW_USDT` — toplam zincirden okunur (TronGrid trc20 geçmişi, `only_from`), yani sidecar yeniden başlayınca sayaç sıfırlanmaz; ele geçirilmiş bir backend cüzdanı küçük adımlarla boşaltamaz. Soğuk cüzdana konsolidasyon **iki tavanın da dışındadır** — hedefi sabitlenmiştir, para platformdan çıkmaz. Tavan aşılırsa gönderim kalıcı reddedilir (400 → FAILED + alert); geçmiş okunamazsa geçici hata (502 → retry). **Hedef (kodda yok; proje sahibi kararı, 2026-12-27; görev T203):** (2)'yi aşan satıcı ödemesi iki kanalda da `FAILED` olmaz, `PENDING` bekler (§12.10); servisin reddi ve tavanın değeri değişmez. Ayar yoksa **transfer yapılmaz** (08 §3.3). (3) **T172b — depozitten iade 24 saatlik tavanı** `DEPOSIT_REFUND_DAILY_LIMIT_USDT` / `ETHEREUM_DEPOSIT_REFUND_DAILY_LIMIT_USDT` (proje sahibi kararı 2026-10-23; varsayılan değer 100): iade parayı sıcak cüzdandan değil depozitten çıkardığı için (2) onu görmüyordu. Servis, depozit anahtarıyla imzaladığı ve hedefi sabit olmayan gönderimlerin (TRON'da bütün iadeler, Ethereum'da sweep öncesi iadeler) son 24 saatlik toplamını kendisi tutar — TRON'da kendi volume'ündeki defter dosyasında, Ethereum'da işlem günlüğünde; ikisi de yayından önce diske yazılır, yeniden başlatma sıfırlamaz; eşzamanlı iki iade tavanı birlikte aşamaz. Aşan, ayarı boş/bozuk ya da defteri okunamayan iade **reddedilmez, bekler** (503 `deferred` → backend satırı `PENDING` tutar, deneme hakkı harcanmaz, `FAILED` olmaz; alarm `*-deposit-refund-limit-refused`). Backend'deki eşi T169a'dır; bu katman ele geçirilmiş ya da hatalı backend'e karşıdır (08 §3.3a). Tavanın üstü yalnız operatörün sunucuda komutla yazdığı tek seferlik izinle (iade kimliği + alıcı + tam tutar + ≤ 24 sa, tek kullanım; HTTP ucu yok — proje sahibi kararı 2026-10-23, modal) |
 | Depozitten iade günlük tavanı | **Backend gönderim işinde** (T169a — proje sahibi kararı 2026-10-21, ⚠ PARA). Servislerin günlük tavanı yalnız sıcak cüzdanı ölçer; depozitten çıkan iadeler `OutgoingTransferDispatchJob`'da ağ başına kayan 24 saatlik tavanla (`blockchain.*.deposit_refund_daily_limit_usdt`, 100) tartılır: aşan iade `PENDING` bekler (deneme hakkı harcanmaz), alarm verir, pencere açılınca ya da admin AD42 ile gider. Admin'in ödeme onayı (T169 kapısı) tavanı aşma izni **sayılmaz**; ayrı serbest bırakma AD42 kalır (proje sahibi kararı 2026-10-23, modal). Tartı ve damga ağın `DepositRefundLimitLocks` satır kilidi altında, yayından önce commit edilir (08 §3.3c). Ele geçirilmiş ya da hatalı backend'e karşı ikinci katman imza servislerindedir (T172b — "Transfer limitleri" (3)); AD42 serbest bırakması imza servisinin tavanını kaldırmaz, onun için sunucuda tek seferlik izin gerekir |
 | Ödeme / iade dışlaması | **Backend gönderim işinde, yayından hemen önce** (T172t, ⚠ PARA; kural tek yerde: `PayoutRefundExclusivity`). `SELLER_PAYOUT` ve `BUYER_REFUND` için iş, işlemin (`Transactions`) satır kilidini alır, durumu kilit altında yeniden okur, `BlockchainTransaction.DispatchStartedAt` damgasını yazıp **commit eder**, imza servisine ancak sonra gider. Dondurma ya da açık itiraz → ödeme `PENDING` bekler; işlem iade yolunda → gönderilmemiş ödeme kapatılır (`SELLER_PAYOUT_CLOSED_FOR_REFUND`); ödeme çıkmış ya da çıkmış olabilir → iade gönderilmez. **Yarış:** kilit satırı yazarak alındığı için `RowVersion` ilerler; işlemi daha önce okumuş bir itiraz, dondurma ya da karar kaydı çakışır (409 `TRANSACTION_CHANGED_CONCURRENTLY`), sonra başlayan damgayı görür. **Açık itiraz iki yerden okunur:** `Transaction.HasActiveDispute` ve itiraz satırlarının kendisi (`IActiveDisputeReader`); biri yeter. Bayrağı yalnız `ActiveDisputeFlag` yazar: değer itiraz satırlarından hesaplanır ve işlem satırı değer değişmese de yazılır, bu yüzden aynı işlemde eşzamanlı iki itiraz yazımından ikincisi 409 alır. İtiraz satırları kilit beklemeden (`READ UNCOMMITTED`) okunur: itiraz yazan önce kendi satırını, sonra işlem satırını kilitler, beklemek karşılıklı kilitlenme olurdu; henüz commit edilmemiş açık itiraz da ödemeyi bekletir. Bu okuma kendi bağlantı havuzunu kullanır (`Skinora.ActiveDisputeReader`): SQL Server yalıtım düzeyini havuza dönen bağlantıda bırakır, ortak havuzda başka sorgular da commit edilmemiş veri okurdu. Alıcı lehine karar aynı veritabanı işleminde ödemeyi kapatır ve damgayı yeniden okur. Kilit sırası her yerde önce `Transactions`, sonra `BlockchainTransactions`. Damga, servis kesin "imzalanmadı" derse geri alınır; cevap belirsizse kalır (fail-closed: iade bekler ve operatöre alarm gider; yapılacaklar DEPLOY_RUNBOOK §M.5). TRON'da belirsiz satır ayrıca bir daha gönderilmez (yukarıda "Retry stratejisi"); böylece sonraki bir denemenin zincirde geri dönmesi ilk denemeyi gizleyemez. Bu yüzden hash'li `FAILED` satır "para çıkmadı" sayılır. **İstisna:** T172t'den önce birden çok denenmiş TRON satırı — önceki bir denemesi gitmiş, sonraki geri dönmüş olabilir; sistem bunu göremez ve iadeyi durdurmaz, alıcı lehine karardan önce zincire bakılır (DEPLOY_RUNBOOK §M.5). TRON'da damga öteki iade türlerine de yazılır, ama dışlama kuralı onlara uygulanmaz. Kapsam dışı: `BUYER_REFUND` dışındaki iadeler (emanet tutarı değildir) ve sweep |
 
@@ -1139,6 +1140,628 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 | 10 | Bildirimler | Tek consumer + kanal dispatching, SignalR | Merkezi tercih yönetimi, real-time push |
 | 11 | Deployment | Docker Compose, VPS, GitHub Actions CI/CD, Nginx | Düşük maliyet, tekrarlanabilir, taşınabilir |
 | 12 | Monitoring | Loki + Prometheus + Grafana, Uptime Kuma | Tamamen self-hosted, ücretsiz, merkezi dashboard |
+| 13 | Pazar yeri *(hedef, §12)* | Ayrı modül; satıcı onayında aynı kimlikle `Transaction`a dönüşen sipariş | P2P kuralları tek yerde kalır, P2P davranışı değişmez |
+
+---
+
+## 12. Pazar Yeri (hedef tasarım)
+
+> **Durum: hedef — kodda henüz yok** (2026-12-27). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+
+### 12.1 Modülün Yeri ve Sınırı
+
+Yeni modül: `Skinora.Marketplace`. Ayrı modül seçildi, çünkü ilan ve onay bekleyen sipariş P2P'de olmayan kavramlardır; `Skinora.Transactions` içine yazılsaydı P2P kodunun her değişikliği ikisini birlikte etkilerdi.
+
+| Konu | Karar |
+|---|---|
+| Bağımlılık yönü | `Skinora.Marketplace` → `Skinora.Shared`, `Skinora.Users`, `Skinora.Platform`, `Skinora.Transactions`. **Hiçbir modül pazar yerine başvurmaz.** P2P'nin pazar yerine haber vermesi gereken yerler, P2P tarafında tanımlı küçük arayüzlerdir (port); pazar yeri onları uygular |
+| Portun varsayılanı | Her portun hiçbir şey yapmayan bir varsayılanı vardır ve P2P sınıflarına **isteğe bağlı kurucu parametresi** olarak eklenir. Gerekçe: mevcut testler bu sınıfları doğrudan kuruyor (ör. `new SweepQueueJob(…)`, `new TransactionCreationService(…)`); testler değişmeden derlenmeli ve geçmelidir (02 §24.1 kabul ölçütü a; adıyla sayılmış istisnalar §12.2 sonunda) |
+| Pazar yerinin sahip olduğu | İlan, ürün, sipariş (satıcı onayına kadar), satıcı durumu, incelemeler, limitler ve yasaklar, liste sorgusu, ödeme sırası ve ağ kapıları |
+| Ortak kalan | Satıcı onayından sonraki her şey `Transaction`'dır: ödeme, teslim, mutabakat, iade, itiraz, dondurma. Pazar yeri bunların ikinci sürümünü yazmaz |
+| Kanal | `Transaction.Channel` (`P2P` / `MARKETPLACE`, 06 §9.4). Ortak kodda kanala göre ayrılan her davranış §12.2'deki listededir; liste dışında `Channel`'a bakan kod yazılmaz |
+
+### 12.2 P2P Koduna Dokunulan Yerler
+
+"Davranış neden değişmez" sütunu, 02 §24.1'deki istisna yoksa P2P'nin aynı sonucu verdiğini söyler.
+
+| # | Yer (bugünkü sınıf) | Değişiklik | Neden | P2P davranışı neden değişmez |
+|---|---|---|---|---|
+| 1 | `Transaction` | Yeni kolonlar (06 §9.4) | Kanal, pazar yerine özgü süreler ve ödeme onayı | P2P satırında `Channel = P2P`, ötekiler NULL (CHECK) |
+| 2 | `TransactionCreationService` | Son kayıt açık bir veritabanı işlemine alınır; ondan önce `IItemReservationGuard` çağrılır | Aynı eşya iki kanalda satılamaz (§12.5) | Yalnız satıcının o eşya için ilanı ya da süren siparişi varsa etkisi vardır (istisna 2) |
+| 3 | `TransactionAcceptanceService`, `TransactionReadinessService` | Alıcı koşulları ve hazırlık kontrolleri iki ortak sınıfa çıkarılır; pazar yeri aynı sınıfları çağırır | Kuralın ikinci sürümü yazılmasın | Kod taşınır, sıra ve sonuç aynıdır; mevcut testler bunu sınar |
+| 4 | `TransactionEligibilityService` | Eşzamanlı işlem ve yeni hesap sayıları yalnız `Channel = P2P` satırlarını sayar | Sayaç kanala aittir (02 §24.1 tablosu) | Bugün bütün satırlar P2P'dir; sayı aynı kalır |
+| 5 | `CancelCooldownEvaluator`, `TransactionReputationRefresher`, `TransactionCancellationService` | Yalnız P2P satırları sayılır. `TransactionCancellationService` bu hesabı bugün doğrudan çağırıyor; çağrı yalnız `Channel = P2P` işlemde yapılır. Yalnız sayımı süzmek yetmez: sınırı P2P iptalleriyle zaten aşmış kişinin pazar yeri iptali `User.CooldownExpiresAt`'i "şimdi + süre" yapıp P2P yasağını uzatırdı | Aynı | Aynı |
+| 6 | `FraudPreCheckService` | Yüksek hacim yalnız P2P satırlarına, uyuyan hesap `User.P2PCompletedTransactionCount`'a bakar | Aynı | Yeni sayaç, geçişte eski sayaçla doldurulur (06 §9.12) |
+| 7 | `ReputationAggregator` | Var olan toplamın yanına P2P sayısını da yazar | 6. satır | Puanın hesabı değişmez; iki kanalı zaten birlikte sayar (istisna 1) |
+| 8 | `TransactionListService` (S05) | Yalnız P2P satırlarını döndürür | 04 §7.17 | Bugün başka satır yok |
+| 9 | `UserActiveTransactionChecker`, `ActiveTransactionCounter` | Onay bekleyen sipariş de "aktif" sayılır; ikincisi adres değiştirme uyarısındaki "eski adres şu kadar işlemde kullanılıyor" sayısıdır ve siparişe sabitlenmiş adresi de sayar (öneriyle kaydedildi — ⚠) | Hesap kapatma ve silme (istisna 6); sabitlenen adres siparişte de eskisi kalır | Siparişi olmayan kullanıcıda sonuç aynı |
+| 10 | `AccountLifecycleService` | Silmenin veritabanı işlemi içinde **ilk iş** olarak kullanıcının `MarketplaceAccount` satırı kilitlenir (§12.5 sırası), sonra bugünkü adımlar, en sonda pazar yeri temizliği (06 §9.11) çalışır | İlanlar hesapla kalkar | Yeni adımlar yalnız pazar yeri tablolarına yazar |
+| 11 | `SanctionsViolationHandler`, `AdminSanctionsService.AddAsync` | İşleyicinin kaydı açık bir veritabanı işlemine alınır ve önce o kullanıcının pazar yeri satırı kilitlenir (§12.6). Listeye adres eklenince, sabitlenmiş adresi eşleşen onay bekleyen siparişler port üzerinden kapatılır; aynı port, sabitlenmiş adresi eşleşen **onaylanmış** pazar yeri işlemlerini de bulur (§12.6). İşleyici kendi veritabanı işlemini açar, bu yüzden **açık bir veritabanı işleminin içinden çağrılmaz** (EF iç içe `BeginTransaction`'da hata verir) | Dönüşüm ile yaptırım dondurması yarışmasın; işleme sabitlenen adres taramadan kaçmasın (02 §21.1) | Kilitlenen satır P2P kararında kullanılmaz; işaret ve dondurma aynı. P2P işlemlerindeki aynı açık ayrı iştir: backlog `SanctionsScanMissesPinnedAddresses` |
+| 12 | `TimeoutFreezeService`, `RestartRecoveryService` | Toplu dondurma, çözme ve kesinti uzatması onay bekleyen siparişlere de uygulanır (port). Pazar yeri işleminde ödeme süresi dolmuşsa süre yerine yalnız bekleme uzar (§12.7). "Dolmuş mu" sorusu **kesintinin başına** (`SystemHeartbeat.LastHeartbeat`) göre sorulur, yeniden başlama anına göre değil: süre kesinti sırasında dolduysa alıcının ödeme hakkı bitmemiştir, ödeme süresi P2P'deki gibi kesinti kadar uzar | 02 §24.4, §24.5 | Ayrım `Channel = MARKETPLACE` koşulundadır |
+| 13 | `TimeoutExecutor`, `DeadlineScannerJob` | Pazar yeri işleminde ödeme süresi dolunca iptal etmez; kararı kesinleşme payı işi verir. Tarayıcının iki sorgusu da pazar yeri satırını **sorguda** süzer: ana aday sorgusu (200 satır) ödeme süresi dolmuş pazar yeri satırını, teslim süresi turu (`RunDeliveryTimeoutRoundsAsync`, 20 satır, Steam okur) bütün pazar yeri satırlarını almaz. Döngüde atlamak yetmez, atlanan satır partide yer tutardı. Pazar yerinin teslim süresi dolan siparişini `MarketplaceDeliveryPollingJob` ele alır (§12.9) | Kesinleşme payı; P2P'nin partisi ve okuma sınıfı dolmasın | P2P'de süre dolunca bugünkü gibi iptal; partisi aynı |
+| 14 | `TransactionCancellationService` | Pazar yeri işleminde ödeme süresi dolduktan sonra taraf iptali reddedilir | 02 §24.4 "iki taraf da iptal edemez" | Yalnız `MARKETPLACE` |
+| 15 | `BlockchainWebhookHandler` | Webhook'ta zaten gelen `blockTimestampMs`, `BlockchainTransaction.BlockTime`'a yazılır (bugün okunup atılıyor). Değer 0 ya da negatifse zaman gelmemiş sayılır ve NULL yazılır: alan webhook'ta hiç yoksa `long` olduğu için 0 okunur, 0 yazılsaydı 1970 tarihli ödeme süresinde sayılırdı. Pazar yeri işleminde kesinleşen her ödeme §12.7'nin tek adımına verilir. Geç ödeme bildirimi satırı `DETECTED` hâlde bulursa onu kesinleştirip işler; bugün "zaten var" deyip boş döner ve ödeme hiç işlenmez | Ödemenin zincire girdiği an; iptalden sonra kesinleşen ödeme adreste kalmasın | P2P satırında `BlockTime` yalnız bilgidir. Geç bildirimin P2P karşılığı backlog `HeldPaymentNeverReprocessed` |
+| 16 | `AmountValidationService` | Pazar yeri işleminde ödeme satırı başına çalışan tek adım (§12.7): tutar, sonra zaman; `BlockTime > PaymentDeadline` olan ödeme gecikmiş sayılır. Kalıcı sonuç (`PaymentOutcome`), iade kaydı ve durum geçişi birlikte yazılır | 02 §24.4 | Yalnız `MARKETPLACE`. P2P'deki aynı boşluk ayrı iştir: backlog `HeldPaymentNeverReprocessed` |
+| 17 | `TimeoutSchedulingService.ArmDeliveryDeadlineAsync` | `Transaction.DeliveryTimeoutMinutes` doluysa onu, boşsa bugünkü ayarı kullanır | Pazar yerinin gönderim süresi ayrı (02 §24.5) | P2P'de kolon boş |
+| 18 | `DeliveryPollingJob`, `SettlementVerificationJob` | Var olan işler yalnız P2P satırlarını seçer; pazar yeri aynı kontrol sınıflarını ayrı sırada çalıştırır (§12.9) | P2P sıklığı düşmesin | P2P'nin sırası ve hızı aynı |
+| 19 | `SweepQueueJob`, `SellerPayoutQueueJob`, `RefundFeeSweepQueueJob`, `OutgoingTransferConfirmationJob` | Dördü de P2P ve pazar yeri satırlarını **iki ayrı sorguyla**, her biri kendi partisiyle gezer. Pazar yeri satırı ancak `PayoutReleasedAt` doluysa sweep'e seçilir; sweep kaydı işlem satırı kilitliyken yazılır (§12.10). `SellerPayoutQueueJob` yönetici onayını işlemden ödeme satırına taşır | Bekleyen para sipariş adresinde kalır; çok sayıda pazar yeri satırı P2P'nin partisini doldurmasın | P2P sorgusu bugünkü sorgudur; önüne pazar yeri satırı giremez |
+| 20 | `OutgoingTransferDispatchJob` | Pazar yeri satırları **ayrı seçimle**, kendi sırasıyla ve kendi partisiyle gezilir; P2P'nin ağ başına 20'lik partisinden yer almaz. Yer bekleyen ya da hedefi yaptırımlı satır aday sorgusuna hiç girmez (§12.10). Pay gönderimden önce tartılır; imza servisinin `DAILY_OUTFLOW_LIMIT_EXCEEDED` cevabı **iki kanalda da** `FAILED` değil bekleme olur (§12.10 "P2P ödemesi de ortak tavanda bekler"). İade tavanında pazar yerinin yarı payı da tartılır. Bilerek bekletilen satırlar (pazar yerinde yer, pay, onay, yaptırım; P2P'de §12.10 "Tavanda bekleyen" tanımına giren her satır) "kuyruk takıldı" sayımına (`ReportQueueAsync`) girmez; onların alarmları §12.12'dedir | 02 §24.7 | P2P sorgusu ve partisi bugünküdür. İki bilinçli ek vardır: hedef adresin yaptırım denetimi (§12.6, istisna 13) ve tavan dolunca başarısız olmak yerine beklemek (istisna 14; proje sahibi kararı, 2026-12-27) |
+| 21 | `ReconciliationService` | Bütün adresler parça parça okunur, 98 sınırı kalkar | 02 §24.7 | Okur, karar vermez (istisna 7) |
+| 22 | `TransactionsHub`, `NotificationsHub`, `SystemSettingsService`, `PermissionCatalog` | Yeni oda, yeni bildirim türleri, yeni ayarlar ve iki yetki | §12.12, 06 §9 | Var olan değerler değişmez |
+| 23 | `TransactionDetailService` | Pazar yeri işlemini yalnız taraflara gösterir: kısa herkese açık görünümü yoktur, başkasına 404 döner. Ödeme süresi dolduktan sonra ödeme adresi, tutar ve QR dönmez (07 §13.9). P2P'de satıcıya, ödemesinin ortak tavanda beklediğini (§12.10 "Tavanda bekleyen") söyleyen `sellerPayoutQueued` alanı eklenir | Bugün işlem kimliğini bilen girişsiz ziyaretçi kısa görünümü ve satıcının ham adını alır; 02 §24.4 kesinleşme beklenirken yeni ödeme istemez | Görünürlük kuralı yalnız `MARKETPLACE`; yeni alan yalnız ödemesi tavanda bekleyen P2P satıcısında `true`'dur (istisna 14) |
+| 24 | `AdminTransactionQueryService`, `NotificationTargetMapper` | Kanal alanı ve süzgeci; yeni bildirimlerin hedefi | 04 §7.17, §8.13 | Var olan alanlar ve hedefler değişmez |
+| 25 | `HappyPathMilestoneNotificationConsumer` | Pazar yeri işleminde `→ SELLER_CONFIRMED` olayına `PAYMENT_WINDOW_OPEN` bildirimi üretmez | Aynı haberi `MARKET_ORDER_APPROVED` verir (§12.12). Üstelik ödeme adresi commit'ten sonra ayrıldığı için bildirim boş adresle gidebilirdi | Yalnız `MARKETPLACE` |
+| 26 | `AdminTransactionService` (`ResumeAsync` ve iki iptal yolu) | Pazar yeri işleminde tutma kalkınca ve yönetici iptalinde bütün kesinleşmiş ödeme satırları §12.7'nin adımından geçer; önceki durumun `SELLER_CONFIRMED` olması iadeyi engellemez | Para sipariş adresinde çıkışsız kalmasın | Yalnız `MARKETPLACE`; P2P'nin düzeltmesi backlog `HeldPaymentNeverReprocessed` ile gelir, o zaman kanal koşulu kalkar |
+| 27 | `OutboundApprovalService` | Onay listesine pazar yerinin onay bekleyen ödemeleri ayrı bir dizi olarak eklenir; onayı ayrı uçtur (§12.10; 07 §13.8 AD64) | Onay, para sipariş adresinden çıkmadan önce alınır | Bugünkü dizi, uç ve onay kaydı aynı |
+| 28 | `UserProvisioningService` | Yeni kullanıcı kaydıyla aynı veritabanı işleminde `MarketplaceAccount` satırını açar (port) | Kilit satırı ilk P2P işlemi sırasında yarışlı oluşmasın (§12.5) | Yalnız yeni bir tabloya yazar |
+| 29 | `PaymentRefundToBuyerConsumer` | Yalnız **yönetici iptal ettiği** pazar yeri işleminde iade tutarı işlemin toplamından değil, kabul edilmiş ödeme satırından hesaplanır: gelen tutar − o satır için açılmış iadeler (§12.7) | Gelmemiş ya da zaten iade edilmiş para iade edilmesin | P2P'nin iptal iadesi ve pazar yerinin öteki iadeleri bugünkü gibi `TotalAmount`'tan |
+| 30 | `PayoutRefundExclusivity` | (a) `ClaimAsync`'in, çağıranın açtığı veritabanı işlemi içinde çalışan ve commit'i çağırana bırakan bir sürümü eklenir; iade yoluna girmiş işlemin ödemesini kapatma adımı da aynı işlemdedir. (b) `OutboundBlockReason`'a `DESTINATION_SANCTIONED` eklenir (§12.6) | Pay damgası ile `DispatchStartedAt` tek veritabanı işleminde yazılır (§12.10). Bugünkü `ClaimAsync` kendi işlemini açar, EF iç içe işlemi reddeder | P2P bugünkü `ClaimAsync`'i çağırmayı sürdürür. Ödeme / iade dışlaması kuralı aynıdır, ikinci sürümü yazılmaz |
+
+**Bilerek değişmeyenler.** Aşağıdakiler `Transaction` okur ama kanala bakmaz; iki kanalda aynı davranmaları istenir. Listede olmayan yeni bir okuyucu bulunursa iki tablodan birine yazılır.
+
+| Yer | Neden kanala bakmaz |
+|---|---|
+| `PlatformPublicService` | Herkese açık "tamamlanan işlem" sayısı platformun toplamıdır; pazar yeri satışları da sayılır |
+| `CountdownSyncBroadcaster` | Ödeme süresi geçmiş pazar yeri siparişine 0 yayınlar. Zararsızdır: S29 evreyi sayaçtan değil `stage` alanından okur |
+| `AdminDashboardService`, izleme (`Monitoring*`) servisleri, `AdminUserActivityProvider` | Yönetici toplamları iki kanalı kapsar; ayrıntı S32'dedir |
+| `WarningDispatcher` | Ödeme ve gönderim uyarısının metni, kanalı ve damgası iki kanalda aynıdır; pazar yerinde ödeme uyarısını başlatan iş farklıdır (§12.8) |
+| `FraudFlagAdminQueryService`, `FraudFlagService` | Kişinin işlemlerini kanaldan bağımsız gösterir ve dondurur (02 §14.0) |
+| `TransactionFlaggedNotificationConsumer`, `PaymentReceivedNotificationConsumer`, `PayoutCompletedNotificationConsumer`, `TransactionItemNameLookup` | Onaydan sonraki bildirimler ortaktır; yalnız taraf ve eşya adını okurlar |
+| `EnsurePaymentMonitorJob`, `OutboundRowClosureService`, `HotWalletMonitorJob` | Adres izleme, takılan satırı elle kapatma ve cüzdan bakiyesi ağa aittir, kanala değil |
+| `MultiAccountDetector`, `NonDeliveryAbuseEvaluator` | Kişiye aittir (02 §24.1 istisna 1) |
+| `DeliveryConfirmationService`, `BuyerTradeUrlUpdateService`, `DisputeService`, `AdminDisputeService`, `PayoutIssueService` | Onaydan sonraki adımlar ortaktır (§12.1) |
+| `PayoutCompletedConsumer` | Ödemenin tamamlanması iki kanalda aynıdır |
+| `PaymentAddressAllocator`, `EnsurePaymentAddressJob` | Her işlemin adresi aynı yolla ayrılır |
+
+**Değişmesine izin verilen testler** (02 §24.1 kabul ölçütü a). Bunlar yalnız kataloglardaki satır sayısını sabitler ve yeni değer eklenince değişir; başka hiçbir testin beklentisi değiştirilmez:
+
+| Dosya | Sabitlediği sayı |
+|---|---|
+| `Skinora.Shared.Tests/Unit/EnumTests.cs` | Bildirim türü, denetim eylemi ve enum sayısı |
+| `Skinora.Platform.Tests/Integration/SeedDataTests.cs` | Sistem ayarı sayısı |
+| `Skinora.Platform.Tests/Unit/Audit/AuditLogCategoryMapTests.cs` | Denetim eylemlerinin gruplara dağılımı |
+| `Skinora.API.Tests/Unit/Monitoring/NotificationAlertingProvisioningTests.cs` | Para alarmı kuralı sayısı |
+| `frontend/src/i18n/catalog-parity.test.ts` | Denetim eylemi sayısı |
+
+P2P ödemesinin ortak tavanda beklemesi (satır 20, 02 §24.1 istisna 14) bu listeye ek **gerektirmez**: bugün hiçbir backend testi `DAILY_OUTFLOW_LIMIT_EXCEEDED` cevabını kullanmıyor (kodda arandı, 2026-12-27). İki zincir servisinin testleri servisin reddini sınar; servis değişmediği için onlar da değişmez.
+
+**Değişmeyen ama bilinmesi gereken:** `ItemPriceCache` tablosu pazar yeri için **kullanılmaz**. P2P'nin fiyat denetimi (`PriceService`) önce bu tabloya, sonra kapalı duran fiyat istemcisine bakıyor; pazar yeri tabloyu doldursaydı P2P'nin denetimi kendiliğinden çalışmaya başlardı (02 §24.2 "P2P'nin fiyat denetimi bugünkü hâlinde kalır"). Pazar yerinin fiyatı ürün satırında durur (06 §9.3) ve kendi istemci kaydını kullanır.
+
+### 12.3 Durum Makineleri
+
+#### 12.3.1 İlan
+
+Dört durum vardır. **"Gizli" bir durum değildir:** gizlenme nedenleri birden çok olabilir ve çoğu kendiliğinden biter; tek bir sorgu koşulu olarak hesaplanır (§12.11). Böylece "geri açmayı unutan iş" diye bir hata oluşamaz.
+
+| Durum | Anlamı |
+|---|---|
+| `IN_REVIEW` | Yönetici kararı bekliyor; listede yok, fiyatı değişmez |
+| `ACTIVE` | Satışa açık; yayın koşulunu (02 §24.2) sağlıyorsa görünür |
+| `RESERVED` | Süren siparişi var |
+| `CLOSED` | Kapandı; nedeni `CloseReason`'da (06 §9.2) |
+
+| Geçiş | Tetikleyen | Koruma koşulu | Yan etki |
+|---|---|---|---|
+| → `ACTIVE` | Satıcı yayınlar ya da kapanmış ilanı yeniden açar | Satıcı koşulları, ilan sınırı, fiyat sınırı, eşya en çok 5 dakika önceki okumada satıcıda / takas edilebilir / izi var (§12.9), eşyanın açık işlemi ve başka açık ilanı yok, inceleme nedeni yok | `ExpiresAt` = şimdi + ömür |
+| → `IN_REVIEW` | Aynı | Aynı, ama en az bir inceleme nedeni var | İnceleme kaydı, satıcıya ve yöneticiye bildirim. `ExpiresAt` boş; ömür onayda başlar (öneriyle kaydedildi — ⚠) |
+| `ACTIVE` → `ACTIVE` | Fiyat değişikliği, uzatma | Siparişi yok; yeni fiyat denetimden geçti | Fiyat hemen geçerli; bitiş değişmez. Uzatmada `ExpiresAt` = şimdi + ömür |
+| `ACTIVE` → `IN_REVIEW` | Satıcı incelemeye gönderir; ya da geç gelen Steam fiyatı eşiği aşar | Siparişi yok | İnceleme kaydı |
+| `RESERVED` (değişmez) | Geç gelen Steam fiyatı eşiği aşar | Siparişi var | İnceleme kaydı açılır; ilan ancak sipariş bitince `IN_REVIEW` olur |
+| `RESERVED` (değişmez) | Yönetici o incelemeyi **onaylar** | İnceleme hâlâ bekliyor | İnceleme kapanır; onaylanan fiyat ve nedenler ilana yazılır. Sipariş bitince ilan olağan kuralla döner |
+| `RESERVED` (değişmez) | Yönetici o incelemeyi **reddeder** | Gerekçe yazıldı | İnceleme kapanır; `PendingCloseReason = REVIEW_REJECTED`, gerekçe ve yönetici ilana yazılır. Süren sipariş etkilenmez; bitince ilan dönmez, `CLOSED / REVIEW_REJECTED` olur |
+| `IN_REVIEW` → `ACTIVE` | Yönetici onaylar | İnceleme hâlâ bekliyor | Onaylanan fiyat ve nedenler ilana yazılır; aynı nedenle o fiyat ve altı yeniden incelemeye düşmez (fiyat alt eşiği hariç) |
+| `IN_REVIEW` → `CLOSED` | Yönetici reddeder | Gerekçe yazıldı | `REVIEW_REJECTED`; yeniden açılamaz |
+| `ACTIVE` → `RESERVED` | Sipariş oluşur | Satır hâlâ `ACTIVE` ve fiyatı alıcının gördüğü fiyat | `ActiveOrderId` yazılır |
+| `RESERVED` → `ACTIVE` | Sipariş, ilanı geri döndüren bir nedenle biter (02 §24.4) | `ActiveOrderId` o sipariş; satıcının `MarketplaceAccount` satırı kilitli (§12.5) | Saklanan kapanış nedeni (`PendingCloseReason`) varsa ilan onunla kapanır. Eşya o arada açılmış bir P2P işlemindeyse `CLOSED / MOVED_TO_PRIVATE_SALE`. Süresi dolmuşsa `CLOSED / EXPIRED`; bekleyen inceleme varsa `IN_REVIEW` |
+| `RESERVED` → `CLOSED` | Sipariş, ilanı döndürmeyen bir nedenle biter ya da eşya teslim edilir | Aynı | Neden yazılır; teslimde `SOLD`. Saklanan kapanış nedeni varsa teslim dışındaki hâllerde o yazılır. Teslim sonradan geri alınırsa neden `SELLER_DID_NOT_DELIVER` olur (öneriyle kaydedildi — ⚠) |
+| `ACTIVE` / `IN_REVIEW` → `CLOSED` | Satıcı kaldırır, yönetici kaldırır, süre dolar, eşya gitmiş ya da uygun değil, P2P işlemi açılır, hesap silinir | Satıcı kaldırmasında siparişi yok | Neden yazılır. `RESERVED` ilanı yönetici kaldırırsa neden saklanır, sipariş sürer, sipariş bitince ilan dönmez |
+
+#### 12.3.2 Sipariş
+
+Sipariş iki parçadır: satıcı onayına kadar `MarketplaceOrder`, sonrasında `Transaction`. İkisi **aynı kimliği** taşır (`Transaction.Id = MarketplaceOrder.Id`). Gerekçe: adres ve bağlantı baştan sona aynı kalır ve bir sipariş iki kez işleme dönüşemez, çünkü ikinci kayıt birincil anahtara takılır.
+
+| Durum | Anlamı |
+|---|---|
+| `AWAITING_SELLER` | Satıcının onayı bekleniyor; işlem kaydı yok, para istenmedi |
+| `CONVERTED` | Satıcı onayladı, `Transaction` oluştu. Bundan sonraki evre yalnız `Transaction.Status`'tan okunur |
+| `CLOSED` | Onaydan önce kapandı; nedeni `CloseReason`'da |
+
+| Geçiş | Tetikleyen | Koruma koşulu | Yan etki |
+|---|---|---|---|
+| → `AWAITING_SELLER` | Alıcı "Siparişi ver" | 03 §13.5 adım 5'in tamamı; ilan `ACTIVE` ve görünür; alıcının gördüğü toplam aynı; aynı istek daha önce sipariş açmamış | İlan `RESERVED`; fiyat, oran, ağ, ücret, iki adres, takas bağlantısı ve süreler sabitlenir; satıcıya bildirim |
+| → `CONVERTED` | Satıcı "Onayla" | §12.4 | `Transaction` `SELLER_CONFIRMED` olarak doğar |
+| → `CLOSED` | Aşağıdaki nedenler | Satır hâlâ `AWAITING_SELLER` | Nedene göre ilan, sayaç ve bildirim |
+
+Kapanış nedenlerinin sonucu 02 §24.4 tablosudur; kayıttaki karşılıkları:
+
+| `CloseReason` | İlan | Sayaç |
+|---|---|---|
+| `SELLER_NO_RESPONSE` | Döner, ama satıcının bütün ilanları gizlidir | Satış yasağı olayı (dönem başına bir) |
+| `SELLER_REJECTED` | Kapanır | Satış yasağı olayı |
+| `SELLER_SIDE_BLOCK` | Kapanır | Satış yasağı olayı |
+| `SELLER_INVENTORY_PRIVATE` | Kapanır; öteki ilanlar gizlenir | Satış yasağı olayı (art arda olanlar bir) |
+| `BUYER_SIDE_BLOCK` | Döner | Alıcının günlük sınırı |
+| `BUYER_WITHDREW` | Döner | Alıcının günlük sınırı |
+| `ACCOUNT_RESTRICTED` | Döner; kısıtlı satıcıysa zaten gizlidir | Yok. Hangi taraf olduğu yalnız yöneticiye görünen kolonda durur |
+| `STEAM_UNAVAILABLE` | Döner | Yok |
+| `SELLER_LIMIT_REACHED`, `SELLER_SALES_BAN`, `SELLER_UNDER_REVIEW`, `MARKETPLACE_CLOSED`, `ADMIN_CANCELLED` | Döner (koşul sağlanmıyorsa gizli) | Yok |
+
+**Yarışlar:** her geçiş `WHERE Status = <beklenen>` koşullu tek `UPDATE` ile yapılır. Satıcı onayı, süre dolması ve alıcının vazgeçmesi aynı anda gelirse yalnız biri satırı değiştirir; diğerleri 0 satır görür ve güncel durumu döner.
+
+**Süre dolarken süren onay:** onay Steam okumaları yüzünden saniyeler sürer. Deneme başlarken `ApprovalStartedAt` yazılır; süre dolmadan başlamış deneme sonuçlanana kadar (en çok 2 dakika) sipariş kapatılmaz (öneriyle kaydedildi — ⚠). Deneme bu sınırı aşamaz: onay isteği en çok 45 saniye sürer (07 MK22) ve dönüşümün veritabanı işlemi, `ApprovalStartedAt`'in üstünden 2 dakika geçmişse başlamaz. Satıcı hiç denemediyse neden `SELLER_NO_RESPONSE`, denediyse ve Steam cevap vermediyse ya da okuma payı doluysa ("yoğun", §12.9) `STEAM_UNAVAILABLE` olur; "yoğun" cevabı da deneme sayılır.
+
+### 12.4 Siparişin İşleme Dönüşmesi
+
+Dönüşüm, satıcının onayının geçtiği andır ve tek veritabanı işlemidir.
+
+1. **Önce, veritabanı işlemi dışında:** P2P hazırlık kontrolleri (eşya, iz, alıcının takas bağlantısı ve uygunluğu, alıcının teklif listesi tabanı). Steam okumaları kilit tutmaz.
+2. **Veritabanı işlemi açılır.** İki tarafın `MarketplaceAccount` satırı `UserId` sırasıyla kilitlenir (§12.5).
+3. **Kilit altında yeniden okunur:** §12.6'daki denetimler ve satıcının açık sipariş sınırı.
+4. Sipariş koşullu olarak `CONVERTED` yapılır (0 satır → geri al).
+5. Satıcı bu siparişle sınıra ulaşıyorsa onay bekleyen **diğer** siparişleri aynı veritabanı işleminde, `Id` sırasıyla `SELLER_LIMIT_REACHED` ile kapanır ve ilanları döner. Bu adım `Transaction` yazılmadan önce yapılır, çünkü kilit sırası böyledir (§12.5).
+6. `Transaction` bellekte kurulur ve **var olan durum makinesinden** geçirilir: `CREATED → ACCEPTED → SELLER_CONFIRMED`; üç `TransactionHistory` satırı yazılır. Durum elle atanmaz, çünkü makinenin koruma koşulları (alıcı, iade adresi, takas bağlantısı, hazırlık onayı) burada da geçerlidir. Makine `ACCEPTED`'e girerken `AcceptedAt`'e o anı yazar; dönüşüm, geçişlerden **sonra** ve kayıttan önce bu alana siparişin `CreatedAt`'ini yazar (06 §9.4).
+7. Yan kayıtlar: seçilen ağ için `TransactionNetworkOption`, ödeme süresi, kesinleşme payının sonu, gönderim süresi, `MarketplaceOrderConvertedEvent`, `PaymentMonitorStartRequestedEvent` ve `TransactionStatusChangedEvent (→ SELLER_CONFIRMED)`.
+8. **Commit.** Ödeme adresi bugünkü gibi commit'ten sonra ayrılır (`IPaymentAddressAllocator`; olmazsa `EnsurePaymentAddressJob` yeniden dener).
+
+`TransactionCreatedEvent` ve `BuyerAcceptedEvent` **yayınlanmaz**: ilki alıcıya davet, ikincisi satıcıya "hazır mısın" bildirimi üretir, ikisi de pazar yerinde yanlıştır. P2P'nin kimlik alanı `BuyerIdentificationMethod = STEAM_ID` olarak doldurulur; davet bağlantısı oluşmaz.
+
+### 12.5 Eşya Ayırma
+
+**Kural:** bir satıcının bir eşyası aynı anda en çok bir açık işlemde ya da siparişte olabilir. İki kat korunur.
+
+**1. Tek kilit.** Satıcının `MarketplaceAccount` satırı kilit noktasıdır. Satışa koyma, yeniden açma, "Satın al", satıcı onayı ve P2P işlemi açma, son kayıttan hemen önce bu satırı `ExecuteUpdate` ile kilitler ve eşyanın durumunu kilit altında yeniden okur. Kalıp bugün `DepositRefundLimitLock`'ta kullanılıyor; ham SQL yoktur.
+
+| İşlem | Kilit altında bakılan | Çakışma varsa |
+|---|---|---|
+| Satışa koyma / yeniden açma | Açık `Transaction`, kapanmamış ilan | O eşya dışarıda kalır, nedeni yazılır |
+| "Satın al" | İlan `ACTIVE`, açık `Transaction` yok | "Başkası aldı" / "artık satışta değil" |
+| Satıcı onayı | Açık `Transaction` yok | Sipariş `SELLER_SIDE_BLOCK` |
+| P2P işlemi açma | `AWAITING_SELLER` sipariş | P2P isteği 422 `ITEM_HAS_MARKET_ORDER` ile reddedilir (07 §13.9) |
+| P2P işlemi açma | `ACTIVE` ya da `IN_REVIEW` ilan | İlan `MOVED_TO_PRIVATE_SALE` ile kapanır, P2P işlemi açılır; ikisi aynı veritabanı işlemindedir |
+| P2P işlemi açma | Siparişi az önce bitmiş, henüz `RESERVED` duran ilan | P2P işlemi açılır; ilanı geri döndüren adım aşağıdaki satıra takılır |
+| İlanın geri dönmesi (olay tüketicisi, `MarketplaceOutcomeReconcileJob`) | Eşyanın açık P2P işlemi | İlan `ACTIVE` olmaz, `MOVED_TO_PRIVATE_SALE` ile kapanır |
+
+**2. Benzersizlik indeksleri.** Kilit atlanırsa kayıt veritabanında durur: açık ilanda `(SellerId, ItemAssetId)`, onay bekleyen siparişte `(ListingId)`, açık işlemde bugün var olan `UQ_Transactions_SellerId_ItemAssetId_Active`. Sonuncusu iki kanalı kendiliğinden kapsar, çünkü onaylanmış sipariş de bir `Transaction`'dır.
+
+- **P2P'de kilit pazar yeri kapalıyken de alınır.** Açma ve kapama anında iki farklı yol çalışmasın diye; bu, "açıkken ve kapalıyken aynı sonuç" ölçütünü de basitleştirir. Kilit satırı kullanıcı kaydıyla birlikte açılır (§12.2 satır 28), var olan kullanıcılara geçiş yazar (06 §9.12); böylece P2P isteği satır oluşturmaz ve iki eşzamanlı istek birincil anahtarda çarpışmaz. Satır yine de bulunamazsa oluşturulur; birincil anahtar ihlali yakalanıp satır yeniden okunur, istek 500 dönmez.
+- **Kilit sırası (her yerde):** `MarketplaceAccount` (küçük `UserId` önce) → `Users` → `SystemSettings` → `MarketplaceNetworkState` → `DepositRefundLimitLocks` → `MarketplaceProduct` → `MarketplaceOrder` → `MarketplaceListing` (son ikisi `Id` sırasıyla) → `MarketplaceReview` → `MarketplaceSellerFault` → `FraudFlags` → `Transactions` → `BlockchainTransactions`. Son ikisinin sırası bugünkü ödeme / iade dışlamasıyla aynıdır (§3.3). Bir adımı gerekmeyen işlem o tabloyu atlar, geri dönmez.
+- **Sıranın getirdiği kurallar:** hesap silme önce `MarketplaceAccount`'u kilitler, sonra `Users`'a yazar; aktif işlem ve açık sipariş denetimi (bugün veritabanı işleminden **önce** yapılıyor) kilit altında yinelenir, yoksa arada açılan sipariş silinmiş hesapta kalırdı. Pazar yerini kapatma siparişleri `Id` sırasıyla ve **her birini kendi veritabanı işleminde** kapatır (§12.13). Dönüşüm öteki siparişleri `Transaction`'dan önce kapatır (§12.4 adım 5). İade gönderimi ağ kilidini depozit iade kilidinden önce alır. `MarketplaceOrder.PayoutQueuedAt`, `Transactions` satırını kilitleyen veritabanı işleminde yazılmaz; o işlem bittikten sonra ayrı bir işlemde yazılır (§12.10).
+- **Kilitlenme (SQL Server 1205):** kodda `READ_COMMITTED_SNAPSHOT` ve EF yeniden deneme ayarı bulunamadı; düz okuma da kilit bekler. Kurban seçilen veritabanı işlemi baştan, en çok 2 kez, 50–250 ms rastgele arayla yeniden çalışır (öneriyle kaydedildi — ⚠); Steam okumaları yinelenmez. Üçüncüde pazar yeri isteği 503 `MARKET_BUSY` alır, iş ise sonraki turda dener. P2P isteğinde yeniden deneme yalnız yeni kilidin alındığı veritabanı işlemini kapsar; tükenirse bugünkü hata döner.
+- **Aynı isteğin tekrarı:** "Satın al" isteği alıcının ürettiği `ClientRequestId`'yi taşır. `(BuyerId, ClientRequestId)` benzersizdir; tekrar gelen istek yeni sipariş açmaz, var olanı döner. Satışa koymada aynı görevi açık ilan indeksi görür.
+
+### 12.6 Dönüşüm Anındaki Denetimler
+
+02 §24.4 "denetim ile dönüşme bölünemez" der. §12.4 adım 3'te, kilit altında veritabanından yeniden okunur (önbellek yok):
+
+| Denetim | Geçmezse |
+|---|---|
+| İki tarafın hesap işareti, askısı, kapalı / silinmiş hesap | Sipariş `ACCOUNT_RESTRICTED` |
+| Sabitlenen iki adres güncel yaptırım listesinde mi | Sipariş `ACCOUNT_RESTRICTED`; eşleşen tarafa bugünkü `ISanctionsViolationHandler` ayrıca işler. İşleyici, sipariş kapanışı commit edildikten **sonra**, ayrı veritabanı işleminde çağrılır; süreç o arada ölürse kapanış olayının tüketicisi aynı çağrıyı yapar |
+| Pazar yeri açık mı | Sipariş `MARKETPLACE_CLOSED` |
+| Bakım ya da Steam kesintisi var mı | Onay verilmez, sipariş durur (süresi zaten donmuştur); satıcı sonra yeniden dener |
+| Seçilen ağ kesintide mi | Onay verilir, işlem **donmuş doğar** (`BLOCKCHAIN_DEGRADATION`), ödeme süresi ağ dönünce işler |
+
+**Yaptırım dondurması yarışı nasıl kapanıyor:** bugün `SanctionsViolationHandler` önce kullanıcının aktif işlemlerini bulup dondurur, sonra kaydeder. Arada bir sipariş dönüşseydi o işlem listede olmaz ve dondurulmadan kalırdı. Bu yüzden işleyici aynı `MarketplaceAccount` satırını **işlemleri aramadan önce** kilitler. İki sıra kalır, ikisi de doğrudur:
+
+- Önce dönüşüm biterse işleyici yeni işlemi görür ve dondurur.
+- Önce yaptırım kaydı biterse dönüşüm işareti görür ve sipariş kapanır.
+
+Dondurma getirmeyen işaretler ve askı (çoklu hesap, teslim etmeme) kilit almaz: 02 §14.0'a göre onaylanmış işlem zaten sürer, dolayısıyla dönüşümün işaretten bir an önce bitmesi hata değildir.
+
+**Kesinti yarışı:** toplu dondurma, commit edilmemiş işlemi göremez. Bu yüzden dönüşüm commit'ten **sonra** bakım, ağ kesintisi ve yaptırım listesine bir kez daha bakar; gerekiyorsa dondurur ya da yaptırım işleyicisini çağırır. İkinci bakış, süreç o anda ölse de yapılsın diye `MarketplaceOrderConvertedEvent` tüketicisinde çalışır ve tekrarı zararsızdır.
+
+**Olay anında kapatma:** `FraudFlagCreatedEvent` ve `AccountSuspendedEvent` tüketicisi, kişinin onay bekleyen siparişlerini kapatır. Yaptırım listesine yeni adres eklenince sabitlenmiş adresi eşleşen onay bekleyen siparişler de kapanır. Tüketicinin birkaç saniye gecikmesi güvenliği etkilemez: o arada gelen onay yukarıdaki denetime takılır.
+
+**Listeye yeni adres eklenince işlemlere sabitlenmiş adresler (⚠ GÜVENLİK):** 02 §21.1, eşleşen adresin sahibinin bütün aktif işlemlerinin dondurulmasını ister. Bugün `AdminSanctionsService.AddAsync` yalnız profildeki adreslere (`UserWalletAddress`) bakar. Kullanıcı adresini sonradan değiştirdiyse eski adres süren işlemde sabit kalır ve tarama onu görmez. Pazar yerinde tarama şöyledir:
+
+| Adım | Kural |
+|---|---|
+| Nereye bakılır | Yeni adresin ağındaki, bitmemiş pazar yeri işlemlerinin `SellerPayoutAddress` ve `BuyerRefundAddress` alanlarına ve onay bekleyen siparişlerin aynı iki alanına |
+| Karşılaştırma | Ağ + adresin saklanan biçimi, harfi harfine; profil taramasıyla aynı |
+| Eşleşen işlem | Adresin sahibi (ödeme adresinde satıcı, iade adresinde alıcı) `ISanctionsViolationHandler`'a verilir: hesabı işaretlenir, iki kanaldaki bütün aktif işlemleri dondurulur |
+| Eşleşen sipariş | `ACCOUNT_RESTRICTED` ile kapanır; sahibi aynı işleyiciye verilir |
+| İşaret zaten varsa | İşleyici bugün, bekleyen yaptırım işareti olan kullanıcıda hiçbir şey yapmadan döner. Pazar yeri taraması bu hâlde de eşleşen işlemin donmuş olduğunu denetler, değilse dondurur |
+| Yarış | Tarama, adres listeye yazıldıktan sonra çalışır. O sırada dönüşen sipariş §12.6'nın ikinci bakışına takılır |
+
+**Gönderim anında hedef adres denetimi (⚠ GÜVENLİK):** iptal edilmiş işlem aktif sayılmaz ve dondurulmaz, ama iadesi henüz gönderilmemiş olabilir. Bu yüzden imzaya gitmeden hemen önce satırın **hedef adresi** güncel yaptırım listesinde aranır.
+
+| Konu | Kural |
+|---|---|
+| Hangi satırlar | `SELLER_PAYOUT` ve alıcının adresine giden **bütün** iade türleri (`DepositRefundDailyLimit.RefundTypes`: `BUYER_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `INCORRECT_AMOUNT_REFUND`, `LATE_PAYMENT_REFUND`). Pazar yerinde en olağan iade geç ödemenin iadesidir; yalnız `BUYER_REFUND`'a bakmak onu kaçırırdı. İki kanalda da çalışır; P2P tarafı aşağıdaki backlog satırıyla gelir |
+| Nerede | Aday sorgusunda (hedefi listede olan satır seçilmez, partide yer tutmaz) ve satır kilitliyken, damgadan hemen önce bir kez daha |
+| Eşleşirse | Satır gönderilmez, `PENDING` kalır, deneme hakkı harcanmaz. Yöneticiye para alarmı gider |
+| Yönetici listesi | Satır, onaylı olsa da AD40'ta `DESTINATION_SANCTIONED` nedeniyle görünür (07 §13.9). Yönetici onayı bu denetimi geçersiz kılmaz |
+| Nasıl biter | Adres listeden çıkarılınca (AD24) satır sonraki turda kendiliğinden aday olur ve gider. Çıkarılmazsa bekler. **Başka adrese yönlendirme yolu yoktur ve açılmaz** |
+| Uzun bekleyen para | Ne kadar bekletileceği ve sonunda ne olacağı hukuk sorusudur; açılıştan önce sahibe sorulur (§12.13) |
+
+Hiç oluşmamış ödeme kaydı için de aynıdır: satıcının sabitlenmiş ödeme adresi listedeyse o siparişe yer açılmaz (§12.10), para siparişin adresinde kalır.
+
+P2P işlemlerindeki aynı açık pazar yerinden bağımsızdır ve canlıya çıkıştan önce kapatılır (backlog `SanctionsScanMissesPinnedAddresses`). O iş bitince tek tarama iki kanala birden bakar, buradaki port kalkar.
+
+### 12.7 Kesinleşme Payı
+
+Bugün P2P'de ödeme süresi dolunca `TimeoutExecutor` işlemi iptal eder. Pazar yeri işleminde iptal kararını yalnız `MarketplacePaymentGraceJob` verir.
+
+**Tutulan iki an:** `PaymentDeadline` (ödeme hakkının sonu) ve `PaymentGraceEndsAt` (beklemenin sonu; dönüşümde `PaymentDeadline` + ağın payı).
+
+**İptal için dördü birden gerekir:**
+
+1. `PaymentGraceEndsAt` geçti; işlem dondurulmuş ya da tutulmuş değil.
+2. Ağın servisi, bu adres için **okuyup backend'e teslim ettiği** son kesinleşmiş bloğun zamanını bildirdi ve bu zaman `PaymentDeadline`'dan sonra (sözleşme 08 §11.4).
+3. Bu işlemde **bekleten ödeme satırı** yok (aşağıda).
+4. `PaymentReceivedAt` boş (durum makinesinin koruma koşulu; aynı anda kesinleşen ödeme `RowVersion` ile yarışı kazanır).
+
+| Durum | Sonuç |
+|---|---|
+| Servis cevap vermiyor ya da zaman geride | Bekler. Ek bekleme 60 dakikayı aşarsa yöneticiye kapasite alarmı (öneriyle kaydedildi — ⚠). Yöneticinin yapabilecekleri: servisi düzeltmek (iptal ya da kabul sonraki turda kendiliğinden olur) ya da siparişi bugünkü yönetici iptaliyle (AD19) kapatmak; o anda kesinleşmiş ya da sonradan gelen ödeme iade edilir |
+| `BlockTime ≤ PaymentDeadline`, tutar yeterli | Sipariş sürer; fazlası 02 §4.4'e göre iade edilir |
+| `BlockTime > PaymentDeadline` | Sipariş yaşamaz; ödeme gecikmiş ödeme olarak iade edilir. İşlem hâlâ `SELLER_CONFIRMED` olsa da böyledir |
+| `BlockTime` gelmedi, tutar yeterli, ama satır `PaymentDeadline`'dan önce kaydedildi (`CreatedAt ≤ PaymentDeadline`) | Süresinde sayılır: platformun süre dolmadan gördüğü ödeme zincire de süre dolmadan girmiştir. Yönetici kararı gerekmez |
+| `BlockTime` gelmedi, tutar yeterli, satır `PaymentDeadline`'dan sonra kaydedildi | Ödeme kendiliğinden kabul edilmez, iptal de edilmez; yöneticiye alarm. İki yönde de tahminle para kararı verilmez; kararı yönetici verir (aşağıda). Tutar yetersizse zamana bakılmaz, ödeme iade edilir |
+| İşlem, ödeme süresi dolmadan donmuşken ödeme zincire girdi | Süresinde sayılır: saat duruyordu. `PaymentDeadline` dondurma çözülünce ileri taşındığı için, donmuşken bu alanla karşılaştırma yapılmaz; `TimeoutRemainingSeconds > 0` olmasına bakılır |
+| Ödeme süresi dolmadan başlayan dondurma | Bugünkü kural: kalan süre çözülünce işler; `PaymentGraceEndsAt` aynı kadar kayar |
+| Ödeme süresi dolduktan sonra başlayan dondurma ya da platform kesintisi | `PaymentDeadline` **değişmez**; yalnız `PaymentGraceEndsAt` dondurulan süre kadar ileri gider |
+| Platform kesintisi sırasında süre doldu | Kesinti başladığında süre dolmamıştı: ödeme süresi kesinti kadar uzar (§12.2 satır 12) |
+
+**Ödeme satırının sonucu (⚠ PARA).** İşlenen birim işlem değil, **ödeme satırıdır** (`BUYER_PAYMENT`). Kesinleşmiş her satır kalıcı bir sonuç alır (`PaymentOutcome`, 06 §9.4). Gerekçe: bugün sonuç, iade kaydının varlığından ve işlemin durumundan anlaşılıyor; eşik altı ödemede iade kaydı hiç açılmaz, ikinci ödeme ise işlem ilerleyince unutulurdu.
+
+| Sonuç | Ne zaman | Para |
+|---|---|---|
+| `ACCEPTED` | Süresinde, tutarı yeterli, işlem ödeme bekliyor | Siparişin ödemesidir; fazlası `EXCESS_REFUND` ile iade edilir |
+| `REFUND_QUEUED` | Tutar yetersiz, ödeme geç, sipariş zaten ödenmiş ya da bitmiş, ya da yönetici "iade et" dedi | O satırın iade kaydı açıldı |
+| `REFUND_BLOCKED` | Aynı hâller, ama net iade **o anki ağ ücretiyle** en düşük eşiğin altında (02 §4.6) | Şimdilik iade edilmez, adreste kalır; yöneticiye **bir** alarm. Günde bir yeniden tartılır (aşağıda). Alıcı sipariş ekranında bunu görür (öneriyle kaydedildi — ⚠) |
+| `AWAITING_DECISION` | Tutarı yeterli, zamanı bilinmiyor (`BlockTime` yok ve satır ödeme süresinden sonra kaydedildi), işlem ödeme bekliyor | Yönetici karar verene kadar adreste; bir alarm |
+
+**Tek adım.** Webhook, tutmanın kalkması, yönetici kararı, iptal ve her `MarketplacePaymentGraceJob` turu aynı metodu çağırır:
+
+| Konu | Kural |
+|---|---|
+| Hangi satır | `CONFIRMED` ve sonucu boş; ya da `AWAITING_DECISION` olup kararı verilmiş veya işlemi artık ödeme beklemeyen. İşlemin durumu ne olursa olsun seçilir; yalnız yönetici tutması (`IsOnHold`) sürerken seçilmez |
+| Nasıl | İşlem satırı kilitliyken, her satır kendi veritabanı işleminde. Sonuç, iade kaydı ve durum geçişi birlikte commit edilir |
+| Sıra | Eskiden yeniye: `COALESCE(BlockTime, CreatedAt)`, eşitlikte `Id`. İki tam ödemede hangisinin `ACCEPTED` olduğu yalnız buna bağlıdır |
+| İade ücreti | Ağ ücreti tahmini (`ResolveRefundFeeAsync`, dış servise gider) işlem satırı kilitlenmeden **önce** alınır, kilit altında yalnız kullanılır. Kilit altında iade gerektiği görülür ama tahmin alınmamışsa satır sonuçsuz bırakılır, tahmin alınıp adım yeniden çalışır |
+| Karar sırası | Önce tutar, sonra zaman (yukarıdaki tablo). İşlem ödemesini almışsa çoklu ödeme, bitmişse geç ödeme kuralı (02 §4.4) |
+| Tutma sırasında | Hiçbir `BUYER_PAYMENT` satırına karar verilmez, fazlanın iadesi dahil bu satırlardan hiçbir iade açılmaz. **Yanlış token iadesi bugünkü gibi sürer:** `ValidateWrongTokenIncomingAsync` tutmaya bakmaz, gelen token siparişin ödemesi değildir. Tutma kalkınca `PaymentDeadline` ileri taşınmış olduğu için o sırada zincire giren ödeme süresinde sayılır |
+| Tekrar | Sonucu olan satır bu adımda bir daha seçilmez, ikinci alarm doğurmaz; tek istisna `REFUND_BLOCKED`'ın günlük tartmasıdır (aşağıda). İade kaydı kaynak ödemesini taşır (`RefundSourcePaymentId`); aynı ödemeye aynı türde ikinci iade veritabanında durur |
+| Yönetici iptali | Sonucu boş ya da karar bekleyen satırlar bu adımla geç ödeme gibi iade edilir. `ACCEPTED` satır `BUYER_REFUND` ile, gelen tutardan o satır için açılmış iadeler düşülerek iade edilir. Sonucu `REFUND_QUEUED` ya da `REFUND_BLOCKED` olan satırlara dokunulmaz; ikincisi günlük tartmada kalır |
+| Kabul edilmiş ödeme satırı yoksa | İşlem `PAYMENT_RECEIVED` ama `ACCEPTED` satırı bulunmuyorsa paranın geldiğini gösteren kayıt yoktur. İade istenince: P2P'de bugünkü hesap (`TotalAmount` − ağ ücreti) sürer ve para alarmı verilir; pazar yerinde iade **açılmaz**, yöneticiye para alarmı gider (⚠ PARA; öneriyle kaydedildi — ⚠). P2P'de alarm `PaymentRefundToBuyerConsumer`'ın `IRefundBlockedAlertService`'iyle verilmez, tüketicinin kurucusu da değişmez: mevcut testler ödeme satırı kurmadan bu alarm listesinin boş kalmasını bekler (`PaymentRefundToBuyerConsumerTests`). Alarm iadeyi isteyen adımda ya da ayrı ölçümle verilir |
+
+**Eşik altı ödemenin yeniden tartılması (⚠ PARA; yönetici kararı, öneriyle kaydedildi — ⚠).** Eşik sabit değildir, o anki ağ ücretine bağlıdır (`RefundDecisionService`): ücret düşünce aynı ödeme iade edilebilir hâle gelir. Bu yüzden `REFUND_BLOCKED` son söz değildir.
+
+| Konu | Kural |
+|---|---|
+| Ne zaman | `MarketplacePaymentGraceJob`, son tartması (`RefundEvaluatedAt`, 06 §9.4) 24 saatten eski `REFUND_BLOCKED` satırları güncel ücretle yeniden tartar. İşlemin durumuna bakmaz, bitmiş işlemde de sürer; yalnız yönetici tutması sürerken seçmez |
+| Nasıl | Ücret tahmini kilitten önce alınır. İşlem satırı kilitlenir, satırın hâlâ `REFUND_BLOCKED` olduğu yeniden okunur; iade artık mümkünse sonuç `REFUND_QUEUED` olur ve iade kaydı **aynı** veritabanı işleminde açılır. `RefundSourcePaymentId` tekilliği ikinci iadeyi durdurur |
+| Mümkün değilse | Yalnız `RefundEvaluatedAt` yenilenir; alarm tekrarlanmaz |
+| Değişmeyen | Tartma yalnız "iade gidebilir mi" sorusunu sorar: ödemeyi hiçbir zaman `ACCEPTED` yapmaz, siparişi canlandırmaz. Başka hiçbir sonuç değişmez. Açılan iade olağan iade yolundan geçer (günlük tavan, pay, hedef adres denetimi) |
+| Kapsam dışı | İade adresi bulunamadığı için `REFUND_BLOCKED` olan satır (`RefundEvaluatedAt` boş) ve kabul edilmiş ödemenin eşik altında kalan fazlası. P2P: orada da `REFUND_BLOCKED` yazılır ama bugünkü davranış sürer (iade engellenir, alarm verilir); günlük tartma yalnız pazar yeri kanalını seçer ve `RefundEvaluatedAt` P2P'de boş kalır (öneriyle kaydedildi — ⚠) |
+| Açık soru | Ücret hiç düşmezse para adreste kalır. Ne kadar süre kalacağı ve sonu sahibin kararıdır (§12.13) |
+
+**Bekleten satır:** sonucu boş kesinleşmiş satır; `AWAITING_DECISION`; ya da tutarı yeterli, zamanı süresinde veya bilinmeyen, henüz kesinleşmemiş (`DETECTED`) satır. Sonucu iade olan satır iptali **durdurmaz**. `DETECTED` satır en çok `PaymentGraceEndsAt` + 60 dakika bekletir (öneriyle kaydedildi — ⚠): sonra yöneticiye para alarmı gider, öteki üç koşul sağlanınca sipariş ödenmemiş sayılıp `CANCELLED_TIMEOUT` olur. Ödeme sonradan kesinleşirse geç ödeme gibi iade edilir.
+
+**Hâller (masa başı denemesi; test listesi buradan çıkar):**
+
+| Hâl | Satırın sonucu ve para | Sipariş ve ilan |
+|---|---|---|
+| Tek tam ödeme, süresinde | `ACCEPTED`; teslim ve mutabakattan sonra satıcıya | Sürer; ilan ayrılmış kalır |
+| İki tam ödeme | İlki `ACCEPTED`; ikincisi `REFUND_QUEUED`, tamamı iade | Sürer |
+| Eksik, sonra tam | Eksik `REFUND_QUEUED` (küçükse `REFUND_BLOCKED`, günlük tartmada kalır); tam `ACCEPTED` | Sürer |
+| Tam + fazla (tek transfer) | `ACCEPTED`; fazlası iade. Fazla eşik altındaysa adreste kalır, bir alarm | Sürer |
+| Yalnız eksik ya da geç | `REFUND_QUEUED`, iade | Payın sonunda `CANCELLED_TIMEOUT`; ilan listeye döner |
+| Yalnız eşik altı | `REFUND_BLOCKED`; adreste kalır, bir alarm. Ücret düşerse günlük tartmada `REFUND_QUEUED`, iade | Aynı: payın sonunda iptal, ilan döner. Sonradan açılan iade siparişi ve ilanı değiştirmez |
+| Yalnız zamanı bilinmeyen tam | Süre dolmadan kaydedildiyse `ACCEPTED`. Sonra kaydedildiyse `AWAITING_DECISION`; "süresinde say" → `ACCEPTED`, "iade et" → `REFUND_QUEUED` | Karara kadar bekler; sonra sürer ya da iptal olur ve ilan döner |
+| `BlockTimestampMs` 0 ya da negatif geldi | `BlockTime` NULL yazılır; bir üst satır gibi. 1970 tarihiyle kabul edilmez | Bir üst satır gibi |
+| Zamanı bilinmeyen + ikinci tam | İkincisi `ACCEPTED`; ilki karar beklemeden çoklu ödeme gibi iade edilir. Karar önce "süresinde say" ise ilki `ACCEPTED`, ikincisi iade | Sürer |
+| Bunlardan biri tutma sırasında | Tutma boyunca sonuç yok, para adreste. Tutma kalkınca satırlar sırayla yukarıdaki gibi. Yanlış token iadesi tutmayı beklemez | Tutma kalkana kadar bekler |
+| Yönetici iptali | Sonuçsuz ve karar bekleyen satırlar tek tek, `ACCEPTED` satır kalan tutarıyla iade; iade edilmiş satır ikinci kez iade edilmez | `CANCELLED_ADMIN`; ilan dönmez (02 §24.4) |
+| Hiç kesinleşmeyen (`DETECTED`) | Sonuç yok; üst sürede alarm. Sonradan kesinleşirse iade | İptal, ilan döner |
+| İşin iki kez çalışması | Sonuç dolu: seçilmez. Aynı anda çalışan ikinci tur işlem kilidini bekler ve sonucu dolu görür. Günlük tartmada da öyle: ikinci tur `REFUND_QUEUED` görür ve bırakır | Değişmez |
+
+P2P'de aynı boşluklar bugün vardır ve sonucu daha ağırdır: tutma sırasında gelen ödemede süre dolunca işlem iadesiz iptal olur. Ayrı iştir (backlog `HeldPaymentNeverReprocessed`, ⚠ PARA), canlıya çıkıştan önce kapanır.
+
+**`BlockTime`'ı olmayan ödeme (⚠ PARA; öneriyle kaydedildi — ⚠):** yönetici zincir gezgininden bloğun zamanına bakar ve karar verir (07 §13.8 AD65). Karar `BlockchainTransaction.PaymentTimingDecision`'a (06 §9.4) ve gerekçesiyle denetim kaydına (`MARKETPLACE_PAYMENT_TIMING_DECIDED`) yazılır; parayı yukarıdaki tek adım hareket ettirir.
+
+| Karar | Sonuç |
+|---|---|
+| "Süresinde say" | Ödeme `BlockTime ≤ PaymentDeadline` gibi işlenir; tutar yeterliyse sipariş sürer |
+| "İade et" | Ödeme gecikmiş ödeme gibi iade edilir; sipariş kesinleşme payının kuralıyla iptal olur |
+
+### 12.8 İşler ve Zamanlayıcılar
+
+Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 30 saniyelik olanlar bugünkü `DeadlineScannerJob` gibi kendini yeniden planlar, diğerleri yinelenen iştir. Sipariş başına ayrı zamanlanmış iş açılmaz; böylece yeniden başlatma, dondurma ve süre kayması ayrıca ele alınmaz.
+
+**"Süre doluyor" uyarıları (02 §24.5):** P2P'de ödeme uyarısını işlem başına kurulan zamanlanmış iş atar (§4.4); onu kuran `TransactionReadinessService`'ten pazar yeri siparişi geçmez. Pazar yerinde bu uyarıyı `MarketplacePaymentGraceJob` atar: kalan süre `PaymentTimeoutMinutes` × (1 − `timeout_warning_ratio`) altına inmiş, dondurulmamış ve `TimeoutWarningSentAt`'i boş işlem için aynı `WarningDispatcher`'ı çağırır; damga ikinci uyarıyı önler. Gönderim uyarısı bugün de veritabanından okuyarak çalışır (`DeadlineScannerJob`) ve iki kanala bakar.
+
+| İş | Sıklık | Ne yapar | Tekrar çalışınca |
+|---|---|---|---|
+| `MarketplaceOrderDeadlineJob` | 30 sn | Onay süresinin yarısında hatırlatır; süresi dolanı kapatır | Hatırlatma damgası ve koşullu güncelleme: ikinci kez etkisi yok |
+| `MarketplacePaymentGraceJob` | 30 sn | §12.7: önce sonucu olmayan ödeme satırlarını işler, sonra ödeme uyarısını atar, sonra iptal koşullarına bakar. Eşik altı kaldığı için iade edilmemiş satırları günde bir yeniden tartar | Sonuç, uyarı damgası, tartma zamanı ve durum koşulludur; işlenmiş satırı, uyarılmış ya da iptal olmuş işlemi seçmez |
+| `MarketplaceListingLifetimeJob` | 1 saat | 3 gün kalanlara satıcı başına **tek** bildirim; süresi dolanı `CLOSED / EXPIRED` yapar | Bildirim damgası; süresi dolan ilan iş çalışmadan da görünmez, çünkü sorgu `ExpiresAt`'e bakar |
+| `MarketplaceCapacityJob` | 1 dk | Ağ başına ödenmemiş toplamı ve TRON tavanını hesaplar, ağı kapatır ya da açar, alarm üretir (§12.10) | Her turda baştan hesaplanır; durum değişmediyse yazmaz |
+| `MarketplacePayoutReleaseJob` | 1 dk | Sırası gelen, yönetici onayı gerekmeyen ya da onaylanmış ödemeye yer açar; gönderilemez hâle gelenin yerini geri alır (§12.10) | `PayoutReleasedAt` bir kez yazılır; ağ kilidi iki turun aynı yeri vermesini önler |
+| `MarketplacePriceCheckJob` | 1 dk | Fiyatı eski ya da eksik ürünün Steam fiyatını alır; denetlenmemiş ilanları denetler | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
+| `MarketplaceInventoryScanJob` | 5 dk | En uzun süredir okunmamış satıcının envanterini okur (§12.9) | Sıra `InventoryReadAt`'ten gelir; kaçan tur kaybolmaz |
+| `MarketplaceDeliveryPollingJob`, `MarketplaceSettlementJob` | 1 dk | Pazar yeri siparişlerinin teslim taraması (süresi dolanın son kontrolü dahil) ve mutabakatı; dakikalık okuma bütçesi §12.9 | P2P işlerinin aynı sınıfları; aynı damgalar |
+| `MarketplaceOutcomeReconcileJob` | 5 dk | Sonuçlanmış işlemi olup ilanı hâlâ `RESERVED` duranları tamamlar | Olay kaybolduysa düzeltir; işlem yoksa boş döner |
+| `MarketplaceSellerMetricsJob` | Her gece | Son 90 günün iki ölçüsünü ve satıcının tamamlanan satış sayısını (`CompletedSaleCount`, iki kanal, bütün geçmiş) yeniden hesaplar | Baştan hesaplar, eklemez |
+| `MarketplaceRetentionJob` | Her gece | 06 §9.11 | Silinecek satır yoksa boş döner |
+
+**İşlem bitince ilan ne olur:** `TransactionCancelledEvent`, `TransactionTimedOutEvent`, `TransactionStatusChangedEvent` ve `PayoutCompletedEvent` tüketicisi, pazar yeri işlemiyse ilanı ve sayaçları günceller. Satıcının tamamlanan satış sayısı iki kanalı sayar: P2P işlemi tamamlanınca da bir kez artar (06 §9.3.1). P2P koduna çağrı eklenmez; olaylar zaten yayınlanıyor. İşleyici ile `MarketplaceOutcomeReconcileJob` aynı metodu çağırır.
+
+**Kendiliğinden biten gizlenme** (satış yasağı, sipariş sınırı, ağ, adres bekleme süresi, hesap koşulu, açma-kapama) bir iş gerektirmez: sorgu o anki değere bakar. Yalnız cevapsızlık ve gizli envanter, satıcı açana kadar duran damgalardır.
+
+### 12.9 Steam Okumaları
+
+Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). İkisinde de bugün öncelik yoktur; gelen istek sıraya girer.
+
+| Konu | Karar |
+|---|---|
+| Öncelik | Her istek bir sınıf taşır. Sıra: `P2P` → `MARKET_VERIFY` (teslim, mutabakat) → `MARKET_APPROVE` → `MARKET_BUY` → `MARKET_PUBLISH` → `MARKET_BACKGROUND`. Sınıf verilmeyen istek `P2P` sayılır; var olan çağrılar değişmeden en üstte kalır |
+| Pazar yeri üst sınırı | Pazar yeri sınıflarının **toplamı** 60 saniyede `marketplace.steam_inventory_reads_per_minute` (4) okumadır. Bir pazar yeri okuması ayrıca ancak son 60 saniyedeki **bütün** okumalar 10'un altındaysa ve P2P kuyruğu boşsa başlar. Sınır kuyruğun içindedir, çünkü bütün istekleri gören tek yer orasıdır. Değerin ölçümü 08 §11.2 |
+| Yer işleme ayrılır | Okumalar başlamadan yerleri ayrılır; yer yoksa kullanıcı hemen "yoğun, az sonra dene" alır (`MARKET_BUSY`), kuyrukta bekletilmez. Alıcının takas denetimi **kısmen** ayrılabilir: kaç örneğe yer varsa o kadarı okunur ve saklanır, eksik kaldıysa cevap yine "yoğun"dur, sonraki deneme kaldığı yerden sürer. Örnekler tam, yalnız satıcının envanterine yer yoksa envanter "geçici olarak okunamadı" sayılır ve sipariş açılır (08 §11.2). 4 yerin 1'i yalnız satıcı onayınındır; yayın, envanter yenileme, teslim taraması ve arka plan birlikte en çok 1 yer kullanır; satın almaya en az 2 yer kalır (öneriyle kaydedildi — ⚠) |
+| Kişi başına | Bir kullanıcı 10 dakikada en çok 6 pazar yeri okuması başlatabilir, bunun en çok 3'ü yayın ve envanter yenilemeye gider (ortak tavan aynı sürede 40, yayının payı 3–10'dur; yayında art arda işlem yapan tek satıcı payın alt ucunu doldurabilir); satıcının kendi siparişini onaylaması sayılmaz, aynı siparişte denemeler arası en az 60 saniyedir (öneriyle kaydedildi — ⚠) |
+| P2P gelince | P2P'nin dakikada 10 okuma hakkı yalnız P2P okumalarını sayar; pazar yeri yüzünden **beklemez**. Bedeli: P2P, pazar yerinin okumalarından hemen sonra yoğunlaşırsa iki kanalın toplamı 60 saniyede kısa süre 10'u aşabilir (en çok 14; çok sayfalı envanter okunduysa 20; P2P tarafı istek değil iş sayar, 08 §11.2) ve Steam'in engel koyma riski biraz artar (02 §24.1 istisna 12) |
+| Süre sınırı | Yeri ayrılmış işlemin Steam okumaları toplam 20 saniyede biter; aşan okuma "Steam geçici olarak cevap vermiyor" sayılır (öneriyle kaydedildi — ⚠; bütün süreler 08 §11.2). 02 §24.7 tablosu işler: satın almada satıcının envanteri okunamazsa sipariş açılır, alıcının takas denetimi okunamazsa **açılmaz**; onayda onay verilmez, yayında ilan yayınlanmaz |
+| Önbellek | "Satın al" ve onay önbelleği atlar. Satışa koyma ve yeniden açma, satıcının en çok 5 dakikalık son pazar yeri okumasını kullanır; yoksa bir kez okur. Gerekçe: satın alma ve onay zaten taze okur; aynı envanteri S27'de ve yayında iki kez okumak yayın payını yarıya indirirdi. Her sonuç önbelleğe yazılır |
+| Engel (429) | Arka plan taraması o an durur ve kuyruğun engel penceresi + 10 dakika boyunca başlamaz (öneriyle kaydedildi — ⚠). Etkileşimli okuma hemen "cevap vermiyor" döner. Engel hem envanter hem takas kısıtı ucunda ayrıca bildirilir (08 §11.3). P2P'nin bugünkü davranışı aynı kalır |
+| Tek okuma | Bir okuma satıcının bütün ilanlarını yeniler: olmayan eşyanın ilanı `ITEM_NOT_FOUND` ile kapanır, envanter gizliyse satıcının ilanları gizlenir |
+| Arka plan hızı | Saatte en çok 12 satıcı (`marketplace.background_inventory_reads_per_hour`; öneriyle kaydedildi — ⚠, değer 08 §11.2'deki ölçümle kesinleşir). 100 satıcıda bir tur yaklaşık 8 saat sürer (hesap) |
+| Alıcının takas denetimi | Üç ayrı Steam örneği ister. Okunan her örnek 10 dakika saklanır (öneriyle kaydedildi — ⚠): yarıda kalan denetim yeniden denemede kaldığı yerden sürer. Temiz sonuç bugünkü gibi 24 saat, "takas edemez" sonucu 10 dakika saklanır (öneriyle kaydedildi — ⚠); "okunamadı" sonucu saklanmaz. Örnekler ve "takas edemez" sonucu yalnız pazar yerinindir: P2P onları okumaz, bugünkü gibi yeniden sorar |
+| Aynı istek iki kez | Aynı istek kimliğiyle süren "Satın al" varken ikinci okuma başlamaz (07 MK19). Aynı hesabın süren pazar yeri okuması varsa ikinci istek onun sonucunu alır |
+
+**Teslim ve mutabakat:** var olan iki iş yalnız P2P satırlarını seçer. Pazar yeri işi aynı doğrulama sınıflarını kendi sırasıyla çağırır ve platform kuyruğunda bekleyen P2P isteği varken yeni okuma başlatmaz. Böylece karar kuralı tek yerde kalır, P2P'nin sıklığı düşmez.
+
+**Teslim taramasının bütçesi** (anonim kuyruk; öneriyle kaydedildi — ⚠): dakikada en çok 1, 10 dakikada en çok 5 okuma. Kalan yer yayına bırakılır; yoksa çok sayıda bekleyen teslim, satışa koymayı tümüyle durdururdu. Aynı siparişe en az 10 dakika arayla dönülür (P2P'deki süre). Sıra: önce gönderim süresi dolmuş siparişin son kontrolü, sonra en uzun süredir okunmayan. Bekleyen N sipariş varsa her biri yaklaşık 2 × N dakikada bir okunur (hesap): 5 siparişte 10, 40 siparişte 80 dakika. Son kontrol yer bulamazsa sipariş iptal edilmez, sıradaki yeri bekler.
+
+**Taşınabilen yük (hesap; Steam engel koymazsa ve P2P kuyruğu boşsa):** ortak yer doluyken saatte yaklaşık 30 sipariş (her alıcı yeniyse) ile 90 sipariş (alıcı son 24 saatte denetlenmişse), ortak yer boşken 45 ile 120 arası. Yeni alıcıda dakikada en çok bir satın alma, ortak yer doluyken iki dakikada bir. Satışa koyma ve yeniden açma birlikte saatte yaklaşık 18–60 işlemdir; işlem başına 100 eşyaya kadar. Bunlar bugünkü oturumsuz yolun sayılarıdır; hesap ve ikinci okuma hesabı kararı 08 §11.2.
+
+### 12.10 Para
+
+Pazar yeri yeni bir ödeme yolu açmaz; var olan zincirin (sweep → ödeme kaydı → gönderim) önüne bir **yer açma** adımı ekler.
+
+**İki tanım (bu bölümün her yerinde, iki kanalda):**
+
+- **İtirazsız:** `Transaction.HasActiveDispute` kapalı **ve** açık ya da yükseltilmiş itiraz kaydı yok (`IActiveDisputeReader`, T172t, PR #429). Biri bile itiraz gösteriyorsa ödeme itirazlıdır. Son denetim de aynı tanımı kullanır; yalnız bayrağa bakılsaydı son denetimin durduracağı ödemeye yer ayrılabilirdi. P2P'nin sweep ve ödeme kaydı işleri bugünkü sorgularını korur.
+- **Kesin gitmemiş / belirsiz `FAILED` satır:** ayrım `PayoutRefundExclusivity.MayHaveLeft`'tir. Kesin gitmemiş = imzaya hiç verilmemiş, imza servisi kesin "imzalanmadı" demiş ya da zincirde geri dönmüş. Belirsiz = **imza servisinin imzalamış olabileceği** bir deneme var, hash yok; para gitmiş olabilir. Hangi cevabın "imzalanmadı" demek olduğu tek yerde, 08 §11.5 "Kesin 'imzalanmadı' cevapları" tablosundadır; tabloda olmayan her cevap belirsizdir. Kod durumu ve hash'i **birlikte** okur: `FAILED` satırda hash varsa "zincirde geri döndü, para çıkmadı" demektir. Bu okuma, belirsiz kalmış önceki denemesi olmayan satırda doğrudur: Ethereum'da her satır (aynı kimlik aynı işlemdir), TRON'da T172t'den beri oluşan ödeme ve iade satırları. İstisnaları aşağıda "TRON'da belirsiz gönderim"dedir. Belirsiz `FAILED` satıra durumu değiştirmeden hash yazılmaz; koruma kalkar. Kesin gitmemiş satır yer tutmaz, belirsiz satır **tutmaya devam eder**.
+
+**Sayılan kayıtlar (ağ başına):**
+
+| Büyüklük | Nereden okunur |
+|---|---|
+| Kullanılan pay | Son 24 saatte `BlockchainTransaction.OutflowShareCountedAt` damgası almış ve **gitmiş olabilecek** satırların `Amount` toplamı: pazar yerinin satıcı ödemeleri ve sıcak cüzdandan çıkan iadeleri. "Gitmiş olabilir" T172t'nin tanımıdır (`PayoutRefundExclusivity.MayHaveLeft`); kesin gitmemiş ve kapatılmış (`REFUND_SUPERSEDED_PAYOUT`) satır sayılmaz |
+| Ayrılan yer | `PayoutReleasedAt` dolu, henüz damga almamış ve **şu an gönderilebilir** pazar yeri ödemeleri + aynı cüzdandan çıkmayı bekleyen, **hedefi yaptırımsız ve takılmamış** pazar yeri iadeleri. Ödemede "gönderilebilir" = `Status = ITEM_DELIVERED`, mutabakatı doğrulanmış (`SettlementVerifiedAt` dolu), itirazsız, dondurulmamış, hedef adresi yaptırımsız, yönetici onayı beklemiyor ve takılmamış (toplama ya da ödeme kaydı `FAILED` değil). İadede "takılmamış" = kaydı `FAILED` değil. Durum koşulu şarttır: alıcı lehine kapanan itirazda işlem öteki koşullara yine uyardı ve hiç gitmeyecek ödemeye yer ayrılırdı |
+| Yolda | Damga almış ama zincir kimliği (hash) henüz yazılmamış ve gitmiş olabilecek pazar yeri satırları; belirsiz gönderimle `FAILED` olanlar dahil. İmza servisi onları henüz bildirmeyebilir; ortak tavandan ayrıca düşülür. Kısa süre iki kez düşülebilir, bu yalnız bekletir. Hash hiç yazılmazsa satır gitmiş olabileceği için düşüm sürer. Bugünkü `outbound-transfer-stuck` alarmı bu hâli yakalamaya yetmez: yalnız `PENDING` satıra bakar, TRON'da ise belirsiz satır hemen `FAILED` olur (T172t). Bu yüzden ayrı alarm vardır: "Sonucu belirsiz gönderim" (§12.12). Hash bulunursa ve satır hâlâ `PENDING` ise satır bugünkü kapatma aracıyla bağlanır, düşüm biter. Araç `FAILED` satırı kabul etmez (`OutboundRowClosureService`; tek istisna geri yükleme kopyası), o satır elle çözülür. "Gönderilmedi" beyanı aracı yapılmaz (proje sahibi kararı, 2026-12-27); satır elle çözülene kadar düşüm sürer (aşağıda "Belirsiz gönderimin çözümü") |
+| Ortak tavan ve kalanı | İmza servisinin bildirdiği değer (08 §11.5). Backend tavanı ikinci bir ayarda tutmaz; iki kopya ayrışırsa yanlış yer açılırdı |
+| Bekleyen P2P çıkışı | Sıcak cüzdandan çıkacak ve henüz gitmemiş her P2P parası: gönderilmemiş `SELLER_PAYOUT` satırları, mutabakatı bitmiş ama sweep'i süren ya da ödeme kaydı henüz oluşmamış işlemlerin satıcı tutarı, sıcak cüzdandan çıkacak P2P iadeleri. Ortak tavandan düşülür, çünkü öncelik P2P'nindir: düşülmeseydi pazar yeri, tavanda bekleyen P2P ödemesinin yerini alır ve onu sürekli bekletirdi. Tavanda bekleyen P2P satırları da sayılır. **Hedefi yaptırımsız ve takılmamış** olma koşulu ödemeye ve iadeye birlikte uygulanır: dondurulmuş, itirazlı (yalnız ödemede; itiraz iadeyi durdurmaz), satıcı ödemesi gitmiş olabileceği için duran iade, hedefi yaptırımlı ve toplama, ödeme ya da iade kaydı **kesin gitmemiş** hâlde `FAILED` olan P2P satırı **sayılmaz**. Belirsiz satır (`FAILED` olsa da) **sayılır**: para gitmiş olabilir. Yönetici onayı bekleyen **sayılır**: sayılmasaydı yönetici onayları topluca verince tavan dolar ve P2P ödemesi pazar yeri yüzünden beklerdi; öncelik P2P'nindir. Pazar yeri bu yüzden bekliyorsa neden S32 Kapasite'de ve alarmda yazar (07 AD63 `waitReason`) |
+| Ödenmiş ama gitmemiş toplam | `PAYMENT_RECEIVED` ve `ITEM_DELIVERED` durumundaki pazar yeri işlemlerinin satıcıya gidecek tutarı |
+
+Damga için T172t'nin `DispatchStartedAt` kolonu kullanılmadı: onun anlamı "gitmiş olabilir"dir ve yeniden denemede yenilenmez; pay penceresi ise son denemenin anını ister. Aynı ayrım bugün `DepositRefundCountedAt`'te var.
+
+**Yönetici onayı sweep'ten önce alınır (⚠ PARA).** Bugün ödeme kaydı sweep bittikten sonra oluşur ve onay o kayda verilir; P2P'de böyle kalır. Pazar yerinde aynı sıra kullanılsaydı onay bekleyen ödemelerin parası sıcak cüzdanda birikirdi (`outbound.auto_send_enabled` kapalı başlar, yani istisna değil açılış hâlidir). Bu yüzden:
+
+| An | Kural |
+|---|---|
+| Mutabakat bitti, elle onay açık | İşlem onay bekler: `PayoutEligibleAt` geçmiş, `PayoutApprovedAt` boş. Para siparişin adresindedir; ne sweep ne ödeme kaydı vardır. Payda ve ortak tavanda yer **tutmaz**, arkasındakileri durdurmaz |
+| Yönetici onaylar (S22, 07 §13.8 AD64) | `Transaction.PayoutApprovedAt`, `PayoutApprovedByAdminId` ve onaylanan tutar yazılır; bugünkü `OUTBOUND_TRANSFER_APPROVED` denetim kaydı düşer. Tutulmuş, itirazlı, iade yolunda ya da hedefi yaptırımlı işlem onaylanamaz |
+| Onaylandı | Olağan sıraya girer: yer varsa açılır, yoksa sırada bekler. Para yine siparişin adresindedir |
+| Yer açıldı | Sweep olur; ödeme kaydı **onaylı doğar** (`ApprovedAt` ve yönetici işlemden kopyalanır). Ağ ücreti yüzünden tutar onaylanandan **büyük** çıkarsa kayıt onaysız doğar ve bugünkü AD41 onayını bekler |
+| Göndermeden hemen önce | Son denetim yine çalışır; onay onu geçersiz kılmaz |
+| Elle onay kapalıyken | Onay aranmaz. Yer açıldıktan sonra elle onay açılırsa ödeme kaydı onaysız doğar ve AD41'i bekler; parası o hâlde sıcak cüzdandadır (öneriyle kaydedildi — ⚠) |
+
+Pazar yerinin iadelerinde onay değişmez: depozitten çıkan iadenin parası onay beklerken zaten siparişin adresindedir.
+
+**Yer açma (`MarketplacePayoutReleaseJob`):** ağın kilit satırı (`MarketplaceNetworkState`) alınır. Mutabakatı bitmiş, gönderilebilir (yukarıdaki tanım) ve ödeme günü gelmiş işlemler `PayoutEligibleAt`, sonra `Id` sırasıyla gezilir.
+
+- Ödeme hem paya hem ortak tavanda kalan yere sığıyorsa `PayoutReleasedAt` yazılır. `SweepQueueJob` onu ancak bundan sonra görür.
+- Sığmıyorsa **durulur**: arkasındaki küçük ödeme öne geçmez. İlk kez bekleyen siparişe `PayoutQueuedAt` yazılır ve satıcıya "Ödemen sırada bekliyor" gider; ikisi, yer açma işlemi commit edildikten sonra **ayrı** bir veritabanı işlemindedir (kilit sırası, §12.5). Arada kesinti olursa sonraki tur yazar; alan yalnız boşken yazıldığı için bildirim bir kez gider.
+- Para bu sürede siparişin kendi adresindedir; ne sweep ne ödeme kaydı vardır. İtiraz ve dondurma olağan etkisini gösterir.
+- İmza servisi cevap vermezse yer açılmaz (bekler).
+- Her turda ağın bekleme nedeni yazılır: pay dolu, ortak tavan dolu, P2P çıkışları bekliyor, P2P yönetici onayı bekliyor, yeri gidemeyen satırlar tutuyor, imza servisi cevap vermiyor. "Yeri gidemeyen satırlar tutuyor" = baştaki ödeme, yalnız sonucu belirsiz satırlar (iki kanal) ve ilerleyemeyen iadeler yer tuttuğu için sığmıyor. Birden çok neden varsa yöneticinin çözebileceği yazılır: önce bu neden, sonra P2P yönetici onayı (öneriyle kaydedildi — ⚠).
+
+**Açılan yerin geri alınması:** `PayoutReleasedAt`'i yalnız bu iş boşaltır; itiraz ve dondurma koduna çağrı eklenmez. Her turda, ağ kilidi altında, sweep kaydı olmayan ve artık gönderilebilir olmayan işlemlerin alanı koşullu güncellemeyle boşalır. Arada geçen sürede yanlış sweep oluşmaz: `SweepQueueJob` pazar yeri satırında önce `Transactions` satırını kilitler, `PayoutReleasedAt`, durum, itiraz ve dondurmayı kilit altında yeniden okur ve sweep kaydını aynı veritabanı işleminde yazar. Sweep kaydı oluştuktan sonra gelen itirazda para sıcak cüzdana geçer, ödemeyi gönderim anındaki son denetim durdurur.
+
+**Takılan ödeme (⚠ PARA):** toplama ya da ödeme kaydı kesin gitmemiş hâlde `FAILED` olan işlem ayrılan yerden çıkar: aynı iş `PayoutReleasedAt`'i boşaltır, ayrı para alarmı verir (§12.12) ve arkadaki ödemeler ilerler. Gönderim işi pazar yerinin toplama ve ödeme satırını yalnız `PayoutReleasedAt` doluyken aday yapar.
+
+- **`FAILED` satırı yeniden gönderen araç bugün yoktur**, iki kanalda da. Satırı `PENDING`'e döndüren otomatik ya da yönetici yolu yok (DEPLOY_RUNBOOK §N.8), `SweepQueueJob` ve `SellerPayoutQueueJob` da aynı türde satır varken yenisini açmaz. Araç gelmeden takılan işlem `ITEM_DELIVERED`'da, ilanı `RESERVED`'de, parası platformda kalır; kaybolmaz, ama çıkışı yoktur.
+- **Yapılacak araç** (backlog `FailedOutboundRowRetryTool`; pazar yerinin açılış ön koşulu, §12.13; yönetici önerisi — ⚠): iki kişilik onayla, **yalnız gitmediği kanıtlanan** satırı yeniden gönderime açar. `MayHaveLeft`'in yanlış olması tek başına yetmez: hash'i olan `FAILED` satırda araç işlemin kesinleşmiş ve geri dönmüş olduğunu zincirden okur; işlem başarılıysa, kesinleşmediyse ya da okunamıyorsa reddeder. TRON'da **her satır türünde** (ödeme, bütün iadeler, toplama) ayrıca zincirde arar: satırın gerçek göndereninden (sıcak cüzdan ya da depozit) aynı alıcıya, satırın zincirde taşıdığı token'la (`OutboundTransferExpectation.ChainToken`; yanlış token iadesinde `Token` alanı değil, gelen token) ve aynı tutarda, başka satıra ait olmayan başarılı bir gönderim varsa reddeder, çünkü önceki bir deneme gitmiş olabilir. Arama damganın anından, damga yoksa (toplama, T172t'den önce oluşmuş satır, yedekten dönmüş kayıt) kaydın oluşma anından (`CreatedAt`) başlar; arama yapılamıyorsa da reddeder. Yeniden açarken satır `PENDING` olur; eski hash istek ve denetim kaydına yazılır, satırın hash'i ve damgaları aynı güncellemede boşalır, `RetryCount` ve `ConfirmationCount` 0 olur (`RetryCount` kalsaydı deneme hakkı bitmiş satır ilk geçici hatada yine `FAILED` olurdu; `ConfirmationCount` geri dönmüş TRON satırında 20'den büyüktür, `PENDING` CHECK'ine takılırdı). Belirsiz satırda çalışmaz; onun yolu aşağıdadır. Pazar yeri satırında yer baştan istenir, son denetim yine çalışır.
+
+**Belirsiz gönderimin çözümü (⚠ PARA; proje sahibi kararı, 2026-12-27):** yöneticiye "gönderilmedi" beyanı aracı (backlog `PayoutNotSentAttestationTool`, kapandı) **yapılmaz**. Belirsiz ödeme alarm verir (§12.12), yer tutmaya devam eder ve elle, veritabanı işiyle çözülür. Yordamı DEPLOY_RUNBOOK'a görev T179 yazar; o zamana kadar DEPLOY_RUNBOOK §M.5 geçerlidir (hash yalnız nota yazılır, satır `FAILED` kalır). Yordam en az şunları içerir (öneriyle kaydedildi — ⚠):
+
+- **Önce gönderim durdurulur:** `outbound.dispatch_paused` açılır ve en az 300 saniye beklenir (backend'in gönderim isteği zaman aşımı; ayar büyütülmüşse o kadar). İş anahtarı her satırdan önce yeniden okur, yani beklenen yalnız o an süren istektir; anahtar onu kesmez. Durdurulmazsa iş, `PENDING` belirsiz satıra dokunur (Ethereum'da yeniden sorar, TRON'da `FAILED` yapar) ve elle yazılan SQL ile yarışır. Anahtar satır yazılıp denetlendikten sonra kapatılır.
+- **Kanıt:** TRON'da satırın göndereninin (ödemede sıcak cüzdan, depozitten iadede ve toplamada depozit) kesinleşmiş gönderimlerinde alıcı, token, tutar ve zaman aranır (TRON servisinin imza günlüğü yoktur); aralık satırın `DispatchStartedAt`'inden, o boşsa `CreatedAt`'inden başlar. Başka satıra ait hash sayılmaz. Ethereum'da önce servisin imza günlüğü, sonra zincir okunur. Kanıt iki yönde de kesin değilse satıra dokunulmaz.
+- **TRON'da ne zaman "gitmedi" denir:** imzalı işlem yaklaşık 60 saniye geçerlidir (düğümün koyduğu süre), kesinleşmiş blok da zincirin yaklaşık 60 saniye gerisindedir. Gönderim durdurulduktan sonra TRON servisi yeniden başlatılır: backend beklemeyi bıraksa da servis eski isteği sürdürüyor olabilir. Kesinleşmiş bloğun zamanı bu yeniden başlatmadan en az 60 saniye **sonraya** geçmeden "gitmedi" denmez. Bu yaklaşık 2 dakikadır (hesap); yordam en az 10 dakika bekletir ve bloğun zamanını ayrıca denetler.
+- **Ethereum'da ne zaman "gitmedi" denir:** imzalı işlemin süresi dolmaz ve servis onu yeniden yayınlar; süre geçmesi kanıt değildir. Yalnız iki hâlde denir: (1) günlük sağlam ve kimliğin kaydı yok (hiç imzalanmamış); (2) kaydın nonce'u `finalized` blokta **başka** bir işlemle tüketilmiş ve kaydın hiçbir deneme hash'inin makbuzu yok. İşlem `finalized` blokta ve geri dönmüşse sonuç "gitti ama zincirde geri döndü"dür. İşlem hâlâ bekliyorsa beklenir. Günlük kaybolmuşsa satıra dokunulmaz, önce günlük yordamı (DEPLOY_RUNBOOK §D) bitirilir. Günlükte kaydı olan kimliği servis yeniden imzalamaz; o satırın yeniden gönderiminin nasıl yapılacağını T179 yazar.
+- **Ethereum'da günlüğe ne zaman bakılır:** gönderim durdurulduktan sonra Ethereum servisi de yeniden başlatılır, günlüğe **ondan sonra** bakılır. Backend 300 saniyede beklemeyi bırakır, servis isteği kesmez; işlem günlüğe ancak imzada girer. Yeniden başlatılmazsa "kayıt yok" denen istek sonradan imzalanabilir ve ödeme + iade birlikte gider. **"Günlük sağlam"** şöyle ölçülür: satırı gönderen hesabın (ödemede sıcak cüzdan) zincirdeki nonce'u, `latest` ve `pending` ikisi de, günlüğün bildiği sıradaki nonce'tan büyük değildir (operatörün §D eşlemesini bitirip onayladığı nonce bilinen sayılır). Damganın anından sonra günlük geri yüklenmiş ya da volume değişmişse bu ölçüm yetmez, önce §D bitirilir. Servisin kendi alarmına güvenilmez: `JOURNAL_BEHIND_CHAIN` denetimi tavandan sonra çalışır, tavan doluyken susar.
+- **Satır:** üç sonuçtan biri yazılır (aşağıdaki tablo). Hash tek başına yazılmaz; durum, hash ve damgalar **tek güncellemede** değişir. Güncelleme satırın okunan hâlini koşul alır (durum, okunan hash ya da boşluğu, aynı damga) ve tam bir satır değiştirmezse geri alınır. Satırı `PENDING`'den çıkaran SQL `OutflowHeldAt`'i de boşaltır (06 §9.4).
+- **İki kişi:** biri kanıtı toplar ve işi hazırlar, başka biri aynı kanıta bakıp onaylar.
+- **Kayıt:** kim, ne zaman, hangi kanıt, satırın önceki ve sonraki hâli denetim kaydına yazılır.
+
+| Sonuç | Kanıt | Satırın son hâli | Nasıl yazılır | Yeniden gönderme aracı kabul eder mi | Alıcı iadesi açılabilir mi |
+|---|---|---|---|---|---|
+| **Gitti** | İşlem kesinleşmiş ve başarılı; gönderen, alıcı, token ve tutar satırla aynı; hash başka satıra ya da kapatma kaydına bağlı değil | `DETECTED` + hash; gönderim damgası kalır. Onay işi oradan `CONFIRMED` yapar | `PENDING` satırda (ve geri yükleme notlu `FAILED` satırda) elle SQL değil **kapatma aracı** (AD33–AD37). Öteki `FAILED` satırda SQL, aracın yazdığı alanları aynı biçimde yazar: hash küçük harfle, `Status = DETECTED`, `ConfirmationCount = 0`, `NextAttemptAt` boş, gönderen boşsa doldurulur. **Benzer açık satır:** aynı ağda aynı alıcı, token ve tutarda başka açık ya da belirsiz satır varsa araç reddeder (`AMBIGUOUS_ROW_MATCH`), SQL yolu da aynı denetimi yapar; o hâlde DEPLOY_RUNBOOK §D adım 7.4'teki "Benzer açık satır" elle yolu izlenir. TRON'da imza günlüğü olmadığı için onun yalnız "N özdeş satır, N işlem" kolu kullanılabilir; sayı tutmazsa hiçbir satıra dokunulmaz. **Satırda geri dönmüş bir hash zaten varsa** (aşağıda "TRON'da belirsiz gönderim", istisnalar) giden işlemin hash'i onun yerine yazılır, geri dönen hash denetim kaydına geçer. **Aynı satır için iki başarılı gönderim bulunursa** (yalnız T172t'den önce oluşmuş satırda, toplamada ya da elle hatada) ilki bağlanır, öteki fazla gönderim olarak denetim kaydına ve proje sahibine yazılır | Hayır: satır `FAILED` değil | Hayır: ödeme gitmiş sayılır (`PAYOUT_MAY_HAVE_LEFT`) |
+| **Gitti ama zincirde geri döndü** | İşlem kesinleşmiş ve başarısız; **ayrıca** damganın anından beri başarılı bir gönderim yok. TRON'da yukarıdaki bekleme ölçütü de dolmuş olmalı; geri dönen işlem token transferi listesinde görünmez, cüzdanın işlem listesine bakılır | `FAILED` + hash; `NextAttemptAt` boş. Aynı hâli onay işi de kendiliğinden yazar; T172t'den beri oluşan ödeme ve iade satırında o da bu sonuçtur, çünkü belirsiz denemenin ardından ikinci deneme yapılmaz. TRON'da T172t'den önce oluşmuş satırda bu hâl tek başına kanıt değildir | SQL; kapatma aracı başarısız işlemi reddeder | Evet; aynı kanıtı zincirden kendisi de okur | Evet |
+| **Kesin gitmedi** | Yukarıdaki "gitmedi" ölçütü (TRON ya da Ethereum) | `FAILED`, hash boş, gönderim damgası boş (pazar yeri satırında pay damgası da), `NextAttemptAt` boş. `ErrorMessage` yordamın kendi notudur: `POST_RESTORE_DUPLICATE` ile başlayan not kalırsa satır belirsiz sayılmaya devam eder, `REFUND_SUPERSEDED_PAYOUT` ile başlarsa araç reddeder | SQL. `PENDING` satır da `FAILED` olur; kendiliğinden değil, iki kişilik araçla gider | Evet; TRON'da aynı aramayı kendisi de yapar | Evet |
+
+Son sütun satıcı ödemesinin satırı içindir. Belirsiz satır alıcı iadesiyse: iade satırı var olduğu sürece, hangi hâlde olursa olsun, satıcı ödemesi gitmez (`OnRefundPath`); üç sonuç aynen yazılır. Son iki sonuçta hem yeniden gönderme hem iade açılsa da ikisi birlikte gitmez: gönderimden önceki son denetim, işlemin kilidi altında yalnız birine izin verir.
+
+**P2P ödemesi de ortak tavanda bekler (⚠ PARA; proje sahibi kararı, 2026-12-27; hedef, görev T203).** Bugün servisin `DAILY_OUTFLOW_LIMIT_EXCEEDED` cevabı kalıcı ret sayılır ve satır `FAILED` olur. Hedefte bekler; pazar yeri ayarına bağlı değildir, tavanın değeri değişmez.
+
+| Konu | Kural |
+|---|---|
+| Ne başlatır | İmza servisinin reddi. Backend P2P ödemesi için tavanı önceden hesaplamaz: tavan ucu (08 §11.5) TRON'da ancak T221 ile gelir, P2P ise TRON'da da çalışır. Servisin tavanı böylece son sınır olarak kalır |
+| Satır | `PENDING` kalır, `RetryCount` artmaz. Bu denemenin `DispatchStartedAt` damgası boşalır: iki servis de tavanı imzadan önce denetler, ret "imzalanmadı" demektir. İlk beklemede `OutflowHeldAt` yazılır. Alan ancak servisin tavanı **geçtiği** belli olunca (gönderim ya da 08 §11.5 tablosunda "tavandan sonra" yazan cevap) ve satır `PENDING`'den çıkınca boşalır (06 §9.4); tavanı okuyamayan ya da servise ulaşamayan deneme onu boşaltmaz, sırayı ve bekleme süresini bozmaz |
+| **Tavanda bekleyen** (tek tanım) | Sıcak cüzdandan çıkacak, **şu an gönderilebilir** ve gönderim damgası **boş** P2P satırı olup (a) `OutflowHeldAt`'i dolu, ya da (b) aynı ağda (a)'daki bir satırdan sonra oluşmuş (`CreatedAt`, `Id`). "Şu an gönderilebilir": `PENDING`, hash'siz, dondurulmamış, onayı tamam ya da onay aranmıyor, hedefi yaptırımsız; **satıcı ödemesinde ayrıca** itirazsız ve iade yolunda değil; **alıcı iadesinde ayrıca** satıcı ödemesi gitmiş olamaz (`PAYOUT_MAY_HAVE_LEFT` engeli yok). İade satırına "iade yolunda değil" ve "itirazsız" koşulları uygulanmaz: iade satırı olan her işlem zaten iade yolundadır, koşul uygulansa hiçbir iade bekleyen sayılmazdı. Damgası dolu satır tavanda bekleyen değil, sonucu belirsiz gönderimdir. Arkadaki satıra alan yazılmaz, sorguyla bulunur. Engelli satır engeli sürdükçe sayılmaz. Bekleme yaşı onay anından, onay yoksa kaydın oluşmasından (`ApprovedAt`, yoksa `CreatedAt`) ölçülür; itirazda geçen süreyi de sayar, yani alarm erken çalabilir, geç çalmaz. Sayı, toplam, en eski, `sellerPayoutQueued`, 72 saat alarmı ve "kuyruk takıldı" dışlaması **yalnız bu tanımı** kullanır; `sellerPayoutQueued` yalnız ödeme satırına bakar, ötekiler iadeyi de sayar (öneriyle kaydedildi — ⚠) |
+| Beklerken hata | `OutflowHeldAt`'i dolu satırda 08 §11.5 tablosundaki **geçici** cevap (tavan geçmişi okunamadı, servise bağlanılamadı, 401 gibi) damgayı boşaltır, deneme hakkı harcamaz; satır 15 dakika sonra yeniden denenir. "Tavandan sonra" kümesindeki cevap ise alanı boşaltır ve bugünkü gibi sayılır: satır artık tavanda beklemiyordur. Kalıcı ret bugünkü gibi işler. Belirsiz cevapta Ethereum satırı bugünkü aralıklarla yeniden sorulur, TRON satırı yeniden denenmez: hemen `FAILED` olur, damgası kalır, `OutflowHeldAt`'i boşalır (T172t; öneriyle kaydedildi — ⚠) |
+| Yeniden deneme | 15 dakikada bir (`NextAttemptAt`; emsal depozit iade tavanı). Yer açılınca kendiliğinden gider (öneriyle kaydedildi — ⚠) |
+| Sıra | En eski önce: bir ağda tavanda bekleyen P2P satırı varken ondan sonra oluşmuş P2P sıcak cüzdan çıkışı gönderilmez, küçük ödeme öne geçmez. Bekleyenler ve onların arkasındakiler, **süresi gelmiş (`NextAttemptAt`) baştaki satır hariç**, aday sorgusuna girmez; toplama ve depozitten iade satırlarının parti yerini almaz. Baştaki satır = ağda (a)'ya giren en eski satır; 15 dakikada bir yeniden denenen odur. Tanımdaki engellerden birini taşıyan satır (itirazlı ödeme, dondurulmuş, onay bekleyen, hedefi yaptırımlı gibi) arkasındakileri tutmaz. Gönderim damgası dolu (belirsiz) satır arkada tutulmaz: parası gitmiş olabilir, sonucu sıra beklememelidir. Ethereum'da bugünkü aralıklarla yeniden sorulur; TRON'da (yalnız süreç çökmesinden kalır) servise sorulmaz, ilk turda `FAILED` olur (öneriyle kaydedildi — ⚠) |
+| Son denetim | Her denemede itiraz, dondurma, iade ve hedef adres yeniden denetlenir. Para sıcak cüzdandadır: P2P'de ödeme kaydı toplamadan sonra açılır |
+| Önceki deneme belirsizse | Damga (`DispatchStartedAt`) bu denemeden önce de doluysa önceki deneme imzalanmış olabilir; imzadan önce kesin dönen cevap kendi damgasını zaten sildiği için bu hâl zaman aşımında, kopan bağlantıda, süreç çökmesinde ve tabloda kesin sayılmayan cevapta doğar. **TRON:** ikinci deneme yapılmaz (aşağıda "TRON'da belirsiz gönderim"); bu yüzden belirsiz denemenin ardından tavan reddi ya da başka bir cevap hiç gelmez. **Ethereum:** satır aynı kimlikle yeniden sorulur; tavan reddi gelirse eski damga da silinir, satır bekler. Neden silinebildiği ve sınırı 08 §11.5 "Eski damga"dadır. Aynı kural pazar yeri satırında da geçerlidir: damgası dolu satır, yer hesabı beklenmeden işlenir (Ethereum'da yeniden sorulur, TRON'da `FAILED` olur) (öneriyle kaydedildi — ⚠) |
+| Sıcak cüzdandan çıkan P2P iadesi | Aynı tavana takılır ve aynı biçimde bekler (öneriyle kaydedildi — ⚠; sahibin kararı yalnız satıcı ödemesini anar) |
+| Değişmeyen | Tek gönderim tavanının aşılması ve tavan ayarının eksikliği bugünkü gibi `FAILED`'dır. Depozitten iade tavanı (08 §3.3c) ayrıdır |
+| Görünürlük | Satıcı S07'de (07 T5 `sellerPayoutQueued`), yönetici S22 ve S32'de bekleyen sayı ve toplamı görür (07 AD38, AD63); hepsi "Tavanda bekleyen" tanımını okur. Yeni bildirim türü yoktur; 72 saati aşan bekleme alarm verir (§12.12) |
+
+**Gönderim (`OutgoingTransferDispatchJob`), pazar yeri satırları:**
+
+- **Ayrı seçim.** Pazar yeri satırları P2P'den ayrı sorguyla ve ayrı partiyle (ağ başına 20) gezilir. Sıra: ödemede `PayoutEligibleAt`, sıcak cüzdandan çıkan iadede kaydın oluşma anı; eşitlikte `Id`. Sığmayan satırda durulur. `Transactions` ile `BlockchainTransactions` tek sorguda **birleştirilmez**, ayrı ayrı okunur: birleşik sorgu paylaşımlı kilitleri karar yolunun tersine alıp onunla kilitlenir (T172t `ReadBlockedRowsAsync`'teki kısıt).
+- **Bekleyen satır aday olmaz.** İş önce ağ kilidi altında kalan yeri hesaplar ve yalnız sıradaki sığan satırları seçer. Yer bekleyen, hedefi yaptırımlı, onay bekleyen ya da engelli satır sorguya girmez; bu yüzden ne kadar satır birikirse biriksin sıradakileri ve P2P'yi durdurmaz. Depozitten çıkan iadede payı aşan satır bugünkü bekleme alanını (`NextAttemptAt`, 15 dakika) kullanır.
+- **Tek veritabanı işlemi.** Satır için ağ kilidi, sonra `Transactions` satırı alınır; T172t'nin son denetimi (§3.3 "Ödeme / iade dışlaması"), hedef adres denetimi ve pay tartısı kilit altında yapılır; pay damgası (`OutflowShareCountedAt`) ile `DispatchStartedAt` **birlikte** commit edilir. Denetimlerden biri reddederse ikisi de yazılmaz; gitmeyen ödeme payı yemez.
+- **Damga geri alma.** İmza servisi kesin "imzalanmadı" derse (08 §11.5 tablosu) bu denemenin yazdığı iki damga birlikte boşalır; önceki denemenin damgası için yukarıdaki "Önceki deneme belirsizse" kuralı geçerlidir.
+- Yer yoksa ya da imza servisi tavan yüzünden reddederse satır `PENDING` kalır, deneme hakkı harcanmaz; ilk beklemede `PayoutQueuedAt` yazılır, satıcıya "Ödemen sırada bekliyor" gider. Bu yazma, satırın kilitlendiği veritabanı işlemi bittikten sonra ayrı bir işlemdedir (§12.5).
+
+**Yer bekleyen pazar yeri iadesi** (tek tanım; öneriyle kaydedildi — ⚠): sıcak cüzdandan çıkacak, `PENDING`, hash'siz, gönderim damgası boş, dondurulmamış, onayı tamam ya da onay aranmayan, hedefi yaptırımsız, satıcı ödemesi gitmiş olamayacak **ve yeri açılmamış** pazar yeri iadesi. "Yeri açılmamış": kendisi ya da sırada önündeki satır paya veya ortak tavana sığmadığı için gönderilmiyor, ya da son cevabı `DAILY_OUTFLOW_LIMIT_EXCEEDED`. Başka nedenle bekleyen iade (Ethereum'da ücret tavanı ya da gaz yokluğu, servise ulaşılamaması) bu tanıma girmez, "kuyruk takıldı" sayımında kalır. Bekleme yaşı onay anından, onay yoksa kaydın oluşmasından ölçülür. Tanıma giren iade "kuyruk takıldı" sayımına girmez; bu yüzden sayısı ve toplamı S32'de görünür (07 AD63), 72 saati aşan "Ödeme uzun bekledi" alarmını çaldırır (§12.12). Depozitten çıkan iade bu tanıma girmez, onun beklemesi 08 §3.3c'dedir.
+
+**Kabul ölçütü (⚠ PARA):** bir ağda 20'den çok bekleyen pazar yeri satırı (yer bekleyen, onay bekleyen ve yaptırımlı hedefli karışık) varken aynı ağdaki daha yeni P2P ödemesi, iadesi ve sweep'i **aynı turda** işlenir.
+
+**Birikmenin sınırı:** onay bekleyen ödeme "ödenmiş ama gitmemiş" toplama girer; toplam kuyruk sınırını (60.000 USDT) aşınca ağ yeni siparişe kapanır. Onay bekleyen pazar yeri toplamı bir günlük payı aşınca yöneticiye alarm gider: satıcılar yönetici yüzünden bekliyordur ve onaylar bir günde taşınamaz.
+
+**Ödeme imzalandıktan sonra gelen alıcı lehine karar:** T172t'nin kuralı aynen geçerlidir; pazar yeri ikinci bir kural yazmaz. Damga yazılmışsa ödeme gitmiş olabilir: karar 409 alır, iade gönderilmez. Damga yoksa karar ödemeyi aynı veritabanı işleminde kapatır ve iade yürür. Pazar yerinde bu pencere daha dardır, çünkü sırada bekleyen paranın ödeme kaydı yoktur. Pazar yerinin ön koşulu olan T172t birleşti (PR #429, 2026-12-28).
+
+**TRON'un ön koşulu (⚠ PARA):** sweep bittikten sonra, ödeme gönderilmeden alıcı lehine karar çıkarsa TRON iadesi bugün hâlâ boşalmış depozitten denenir ve başarısız olur (`RefundSourceResolver`; backlog `TronRefundAfterSweepFromDeposit`). P2P hatasıdır, pazar yeri doğurmaz. **Pazar yerinde TRON bu satır kapanmadan açılmaz** (§12.13). P2P ödemesinin tavanda beklemesi toplama ile gönderim arasındaki süreyi uzattığı için bu hatanın P2P'de görülme olasılığını artırır (T203'ten sonra); iade gidemez, para sıcak cüzdanda kalır, kaybolmaz.
+
+**TRON'da belirsiz gönderim (⚠ PARA; proje sahibi kararı, 2026-12-27; T172t'den beri, #429):** TRON'da sonucu belirsiz kalan gönderim kendiliğinden yeniden gönderilmez; durur, alarm verir, elle çözülür. Neden: TRON servisi satır kimliğini hatırlamaz, her deneme yeni bir işlem imzalar; ikinci deneme ödeme + ödeme ya da ödeme + iade doğurabilirdi.
+
+| Konu | Kural |
+|---|---|
+| Sonuç "imzadan önce kesin döndü" değilse | Satır hemen `FAILED` olur; hash boş, gönderim damgası dolu kalır, alarm çıkar. Alıcı iadesi engelli kalır (`PAYOUT_MAY_HAVE_LEFT`) |
+| Süreç çökmesi | Damgası dolu, hash'siz `PENDING` satır servise sorulmaz, aynı hâle geçer |
+| İmzadan önce kesin dönen | Servise bağlantı hiç kurulamadı ya da 08 §11.5 tablosundaki kodlardan biri geldi: damga boşalır; geçici olan bugünkü aralıklarla yeniden denenir, kalıcı ret `FAILED` olur |
+| Kapsam | Dışarıya para gönderen bütün TRON satırları: satıcı ödemesi ve bütün iade türleri; damga hepsinde yazılır. Toplama kendi cüzdanımıza gittiği için yeniden denenmeye devam eder. Ethereum değişmez |
+| Sonucu | Belirsiz denemenin ardından ikinci deneme olmadığı için hash'li `FAILED` ödeme ve iade satırı yalnız o denemenin geri dönmesidir; para çıkmamıştır |
+| İstisnalar | (1) T172t'den önce oluşmuş satır: önceki denemesi gitmiş, sonraki geri dönmüş olabilir ve sistem bunu göremez, iadeyi durdurmaz. Bu yüzden elle yordam o satırları listeler ve alıcı lehine karardan ya da yeniden göndermeden önce zincire bakılır. (2) Toplama: aynı hâl doğabilir; ikinci gönderim de kendi cüzdanımıza gider, para platformdan çıkmaz. İkisinde de gitmiş gönderim bulunursa "Gitti" sonucu yazılır |
+
+TRON'da yeniden denemeyi anlatan eski satırları #429 güncelledi: §3.3 ve §3.3a, 06 §3.8, 08 §3.3b, §3.7.6 ve 08'in hata tablosu. Backlog `TronTransientExhaustionMayDoublePay`'in para riski bu kuralla kapanır. Kalan iş görev T222'dir: TRON servisine gönderim günlüğü (satır kimliği → imzalı işlem; aynı kimliğe aynı işlem) eklenir, ardından otomatik deneme geri gelir (öneri — ⚠; sahibin kararı yalnız durma ve elle çözümdür). T222, pazar yerinde TRON açılmadan önce biter (§12.13); F10 kapısını, T173'ü ve T175'i bekletmez.
+
+**Kuyruk sınırı:** `MarketplaceCapacityJob` "ödenmiş ama gitmemiş" toplamı kapanma sınırını aşınca `QueueClosedAt` yazar, yeniden açılma eşiğine inince siler. İki ayrı eşik olduğu için durum saklanır; tek eşik olsaydı ağ sınırda sürekli açılıp kapanırdı. Sipariş oluşturulurken toplam bir kez daha hesaplanır. Aynı anda gelen birkaç sipariş sınırı biraz aşabilir; sınır para güvenliği değil bekleme süresi içindir, bu yüzden kilit alınmaz.
+
+**TRON sipariş tavanı:** "ödeme bekleyen ve yeni iptal edilmiş" sipariş sayılır: işlemi `SELLER_CONFIRMED` olan ya da adresi iptal sonrası ilk 24 saatte (`POST_CANCEL_24H`) olan pazar yeri siparişleri (öneriyle kaydedildi — ⚠). Ödenmiş siparişin adresi toplama kesinleşene kadar izlenir ama seyrek okunur; tavanda yer tutmaz, tavanın hesabına ayrı terimle girer (08 §11.7).
+
+**İade payı:** depozitten çıkan pazar yeri iadesi bugünkü günlük tavana (08 §3.3c) ek olarak pazar yerinin yarı payına da tartılır; aynı ağ kilidi altında. Yarı paya yalnız **kendiliğinden** giden pazar yeri iadeleri yazılır; yöneticinin serbest bıraktığı iade ortak toplama yazılır, yarı paya yazılmaz. Takılan iade bugünkü bekleme ve AD42 yolunu kullanır.
+
+**Hiç geçemeyecek ödeme:** tek satışın ödemesi paydan büyükse sıranın başında sonsuza kadar bekler ve arkasını tutar. Bugünkü değerlerle olamaz (pay 6.000, en yüksek satış 2.900 USDT). Ayar değişirse `MarketplaceCapacityJob` "en yüksek işlem tutarı > pay" hâlini alarm yapar. P2P'de aynı şey **ortak tavandan** büyük tek ödemede olur: bugün hemen `FAILED` olup alarm verir, hedefte sıranın başında kalıp o ağın bütün P2P çıkışını tutardı. Bugünkü değerlerle olamaz (tavan 9.000). "En yüksek işlem tutarı > ortak tavan" da alarmdır ve pazar yeri kapalıyken de çalışır (öneriyle kaydedildi — ⚠).
+
+**Günlük defter mutabakatı:** bugün `ReconciliationService` ağ başına en eski 98 adrese bakıyor (`MaxDepositAddressesPerRun`), fazlasını yalnız loga yazıyor. Sınır kalkar: adresler `Id` sırasıyla 98'lik sayfalarda sonuna kadar okunur, sonuç bütün sayfalar bitince değerlendirilir. Bir sayfa okunamazsa bugünkü "eksik okuma" kuralı işler: o kapsam için sonuç bildirilmez, uyuşmazlık da uydurulmaz. Sağlayıcı kotasına yükü 08 §11.8'dedir.
+
+### 12.11 Liste, Arama ve Gizlilik
+
+**Tek yayın koşulu:** 02 §24.2'deki kural `PublishedListings(...)` adlı tek bir EF sorgu ifadesidir. Liste, ürün sayfası, satıcı profili, sıradaki teklif, "en ucuza eşitle" ve "Satın al" aynı ifadeyi kullanır; ikinci bir kopya yazılmaz. Açık ağlar, alt tutarlar, süreler ve sınırlar sorguya parametre olarak girer. Satıcının sipariş sınırı, adresinin bekleme süresi ve hesap koşulu alt sorguyla o an okunur.
+
+| Konu | Karar |
+|---|---|
+| Ürün | `MarketplaceProduct`: Steam pazar adı başına bir satır; adres parçası (`itemSlug`), silah türü, aşınma sınıfı, StatTrak / Souvenir, nadirlik önceden ayrılmıştır. Ad araması bu tabloda yapılır, ilan tablosu taranmaz |
+| Kartlar | Süzgeci sağlayan ilanlar ürüne göre gruplanır; en düşük fiyat ve satıcı sayısı aynı sorgudan çıkar |
+| Teklif sırası | Fiyat ↑ → puan ↓ → puansızlar sonra → eski ilan. Puan, ekranda görünen yuvarlanmış değerdir (`SuccessfulTransactionRate × 5`); ekranda eşit görünen iki satıcı sıralamada da eşittir |
+| Önbellek | Girişsiz isteklerin cevabı Redis'te 15 saniye tutulur (öneriyle kaydedildi — ⚠); anahtar süzgecin düzenlenmiş hâlinin özetidir. Redis yoksa doğrudan veritabanına gidilir. "Satın al" önbelleğe hiç bakmaz; bayat liste en çok "artık satışta değil" mesajı üretir |
+| Kötüye kullanım | Girişsiz liste uçlarına istek sınırı (07 §13.1) |
+
+**Satıcı kimliği onaydan önce sızmaz.** Kimlik taşıyan alanlar pazar yerinin cevap sınıflarında **hiç tanımlı değildir**; sonradan silinmez, baştan yoktur.
+
+| Yol | Kural |
+|---|---|
+| Kimlik | Dışarıya `MarketplaceAccount.PublicId` çıkar: rastgele GUID, `UserId`'den ya da SteamID'den türetilmez, sıralı üretilmez |
+| Cevap ve hata | SteamID, `UserId`, eşya numarası (`assetId`), takas ve inceleme bağlantısı, eşya sertifikası, avatar adresi yoktur. Sertifika ve inceleme bağlantısı eşya numarasını içerdiği için satıcıya çıkar. **Tek istisna:** satıcı kendi envanterini ve kendi ilanlarını okurken kendi eşya numarasını alır, çünkü yayın isteği eşyayı onunla gösterir (07 §13.3) |
+| Görünen ad | Sunucuda süzülür; ham ad cevaba konmaz |
+| Resim | Yalnız ürünün Steam görseli (kişiye bağlı değildir). Satıcının avatarı yerine baş harfi. Avatar dosyası SteamID'yi bulmaya yaradığı için adresi de verilmez |
+| Adres çubuğu | `listingId`, `PublicId`, `itemSlug`, `orderId`; hepsi rastgele ya da ürüne ait. Sipariş numarası (`SK-…`) rastgeledir, sıralı değildir: sıra, sipariş sayısını ele verirdi |
+| Canlı güncelleme ve bildirim | Onaydan önce karşı tarafa ait hiçbir ad ya da kimlik taşımaz |
+| Log | Pazar yeri istek loglarında sorgu metni (arama) yazılmaz. Steam sidecar bugün okuma hatalarını SteamID ile loglar; bu satırlara ilan, sipariş ya da `PublicId` eklenmez, pazar yeri loglarına da SteamID yazılmaz. Böylece tek bir log satırı ikisini birleştirmez |
+| Alıcı | Aynı kural satıcıya giden cevapta alıcı için geçerlidir |
+| Onaydan sonra | Taraflar birbirinin Steam profilini `Transaction` üzerinden, bugünkü kuralla görür |
+
+**Sınama:** sözleşme testi, girişsiz ve onay öncesi her pazar yeri cevabında 17 haneli SteamID kalıbı, `steamcommunity.com`, `assetId` ve avatar adresi arar; bulursa kalır.
+
+### 12.12 Olaylar, Bildirim, Canlı Güncelleme, Ölçüm ve Alarm
+
+Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı işlemindedir.
+
+| Event | Yayınlayan | Sonuç |
+|---|---|---|
+| `MarketplaceOrderCreatedEvent` | Sipariş oluşturma | Satıcıya `MARKET_ORDER_RECEIVED` |
+| `MarketplaceOrderApprovalReminderEvent` | `MarketplaceOrderDeadlineJob` | Satıcıya `MARKET_ORDER_APPROVAL_REMINDER` |
+| `MarketplaceOrderConvertedEvent` | Satıcı onayı | Alıcıya `MARKET_ORDER_APPROVED`; ikinci bakış (§12.6). Bu işlemde P2P'nin `PAYMENT_WINDOW_OPEN` bildirimi gitmez, aynı haberi iki kez verirdi |
+| `MarketplaceOrderClosedEvent` | Her kapanış | Alıcıya `MARKET_ORDER_CLOSED` (kendisi vazgeçtiyse gitmez); sayaçlar |
+| `MarketplaceListingsHiddenEvent` | Cevapsızlık, gizli envanter, satış yasağı, satıcı incelemesi, hesap koşulu | Satıcıya `MARKET_LISTINGS_HIDDEN`. Ağ kaynaklı ve satıcının kendi yaptığı gizlenmede yayınlanmaz |
+| `MarketplaceListingExpiringEvent` | `MarketplaceListingLifetimeJob` | Satıcıya `MARKET_LISTING_EXPIRING` |
+| `MarketplaceReviewOpenedEvent` | Yayın, fiyat denetimi, sipariş anındaki yüksek hacim | Yöneticilere `ADMIN_MARKET_REVIEW_PENDING`; ilan incelemesinde satıcıya `MARKET_LISTING_IN_REVIEW` |
+| `MarketplaceReviewResolvedEvent` | Yönetici kararı, ilan kaldırma | Satıcıya sonuç bildirimi (06 §9.8) |
+| `MarketplacePayoutQueuedEvent` | `MarketplacePayoutReleaseJob` | Satıcıya `MARKET_PAYOUT_QUEUED` (sipariş başına bir kez) |
+| `MarketplaceCapacityAlertEvent` | `MarketplaceCapacityJob`, kesinleşme payı işi | Yöneticilere `ADMIN_MARKET_CAPACITY_ALERT` |
+
+**Canlı güncelleme:** onaydan önce oda `market-order:{orderId}`; yalnız siparişin iki tarafı ve yetkili yönetici katılır. Yük yalnız evre, kalan süre ve kapanış metninin kodudur; `ACCOUNT_RESTRICTED` karşı tarafa genel kodla gider. Dönüşümden sonra aynı kimlikle bugünkü `tx:{id}` odası kullanılır. Liste sayfalarına canlı güncelleme yoktur (15 saniyelik önbellek yeter).
+
+**Ölçümler (Prometheus, ağ etiketiyle):** ödenmemiş toplam ve sınırı, kullanılan pay ve payı, en eski bekleyen ödemenin yaşı, iade payı, TRON sipariş tavanı doluluğu, onay bekleyen sipariş sayısı, kapanış nedeni sayacı, onay süresi, Steam okumaları (sınıf ve sonuç), "yoğun" cevabı (işlem türüne göre), teslim taramasının en eski okuması, arka plan taramasının en eski satıcı yaşı, liste sorgusunun süresi.
+
+| Alarm | Koşul | Seviye |
+|---|---|---|
+| Ödeme uzun bekledi | Bir ödeme ya da yer bekleyen pazar yeri iadesi (§12.10'daki tanım; öneriyle kaydedildi — ⚠) `marketplace.payout_wait_alarm_hours` (72) saattir sırada; bekleme nedeniyle birlikte, iade olduğu yazılır. Ortak tavanda bekleyen P2P satırları da sayılır (§12.10 "Tavanda bekleyen"; öneriyle kaydedildi — ⚠). T204 gelene kadar P2P bekleyişini T203'ün basit alarmı gösterir: ağ başına tavanda en uzun bekleme ölçümü 72 saati aşarsa çalar; T204'te bu satırla birleşir | Para |
+| Ödeme kaydı olmayan iade | İade istenen `PAYMENT_RECEIVED` işlemde kabul edilmiş ödeme satırı yok (§12.7); iki kanalda (öneriyle kaydedildi — ⚠) | Para |
+| Takılan ödeme | Toplama ya da ödeme kaydı kesin gitmemiş hâlde `FAILED`; yeri geri alındı (§12.10) | Para |
+| Sonucu belirsiz gönderim | Pazar yerinin damga almış, hash'i olmayan ve gitmiş olabilecek satırı 30 dakikadır çözülmedi; `PENDING` ya da `FAILED`, iki ağda da (öneriyle kaydedildi — ⚠). TRON'da satır `FAILED` olduğu anda T172t'nin alarmı ayrıca çıkar. Satır elle çözülene kadar yeri tutar (§12.10 "Yolda", "Belirsiz gönderimin çözümü") | Para |
+| Ağ kuyrukla kapandı | `QueueClosedAt` yazıldı | Para |
+| Sıra ilerlemiyor | 30 dakikadır hiçbir ödemeye yer açılmadı; oysa yer var, ya da yeri yalnız yönetici onayı bekleyen P2P ödemeleri veya gidemeyen satırlar tutuyor (§12.10). Alarm nedeni yazar | Para |
+| Kesinleşme beklemesi uzadı | §12.7 | Para |
+| Paydan büyük satış mümkün | En yüksek işlem tutarı > pay, ya da en yüksek işlem tutarı > ortak tavan (P2P için de; §12.10) | Para |
+| Onay bekleyen birikti | Yönetici onayı bekleyen pazar yeri ödemelerinin toplamı bir günlük payı aştı; satıcılar onay yüzünden bekliyor (§12.10) | Para |
+| Yaptırımlı hedef adres | Çıkmayı bekleyen ödeme ya da iadenin hedefi yaptırım listesinde; satır bekletiliyor (§12.6) | Para |
+| Ödeme zamanı bilinmiyor | Tutarı yeterli kesinleşmiş ödemenin `BlockTime`'ı yok ve satır ödeme süresinden sonra kaydedildi, yönetici kararı bekliyor (§12.7) | Para |
+| Ödeme kesinleşmedi | Görülen ödeme (`DETECTED`) payın bitişinden 60 dakika sonra hâlâ kesinleşmedi (§12.7) | Para |
+| Sağlayıcı kotası | Eşik ve kaynak 08 §11.7 | Para |
+| İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
+
+**İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8).
+
+### 12.13 Açma ve Kapatma
+
+Tek ayar: `marketplace.enabled` (06 §9.7), kapalı başlar. Sunucuda her pazar yeri isteği ayarı veritabanından okur.
+
+| Kapalıyken | Davranış |
+|---|---|
+| Liste, ürün, satıcı profili, yeni ilan, fiyat değişikliği, yeni sipariş | "Pazar yeri şu an kapalı" |
+| İlan kaldırma | Açık (04 §7.8) |
+| Onay bekleyen siparişler | Kapatma isteği önce ayarı commit eder, sonra siparişleri `Id` sırasıyla, her birini kendi veritabanı işleminde kapatır (`MARKETPLACE_CLOSED`). Yarıda kalırsa ya da o anda yeni bir sipariş oluşuyorsa geride kalan sipariş onaylanamaz (§12.6) ve `MarketplaceOrderDeadlineJob` onu 30 saniye içinde kapatır |
+| Onaylanmış siparişler | Ödeme, teslim, mutabakat, ödeme sırası, kesinleşme payı işleri **çalışmaya devam eder** |
+| Arka plan taraması ve fiyat işi | Durur |
+| P2P | Aynı. §12.2'deki değişiklikler ayara bakmaz; açıkken ve kapalıyken aynı kod çalışır |
+
+**Açmanın ön koşulları** (ayar kaydedilirken denetlenir; eksikse reddedilir): en az bir ağ açık; pazar yerinin Steam fiyat kaynağı açık (02 §24.2); TRON açıksa sipariş tavanı 0'dan büyük. **Elle doğrulanan ön koşullar:** T172t birleşti (karşılandı: PR #429, 2026-12-28); backlog `HeldPaymentNeverReprocessed` ve `SanctionsScanMissesPinnedAddresses` kapandı; backlog `FailedOutboundRowRetryTool` kapandı (⚠ PARA; yoksa takılan ödemenin çıkışı yoktur, §12.10; yönetici önerisi — ⚠); backlog `HeldPayoutConfirmationNeverCompletes` kapandı (dondurulmuşken zincirde onaylanan ödeme işlemi tamamlamıyor: ilan `RESERVED`'de, tutar "ödenmiş ama gitmemiş" toplamda kalırdı; yönetici önerisi — ⚠); backlog `PostCancelRearmOnlyOnBackendStart` kapandı (iptal sonrası izleme servis yeniden başlayınca durabiliyor; pazar yerinde iptal sayısı artacağı için ön koşuldur; öneriyle kaydedildi — ⚠); mutabakat bütün adresleri kapsıyor; Ethereum bakiye mutabakatı 6 saatte bire çekildi ve kota alarmı kuruldu (proje sahibi kararı, 2026-12-27; görev T180; 02 §24.7, 08 §11.6). **TRON'u açmadan önce ayrıca:** backlog `TronRefundAfterSweepFromDeposit` kapandı; backlog `EventIndexGuessNotPersisted` kapandı (⚠ PARA: aynı transfer iki satır olursa ikincisi "ikinci tam ödeme" gibi iade edilirdi; `RefundSourcePaymentId` tekilliği bunu durdurmaz, çünkü kaynak satır farklıdır; yönetici önerisi — ⚠); TRON servisinin gönderim günlüğü çalışıyor (görev T222; backlog `TronTransientExhaustionMayDoublePay`); TRON izleme kapasitesi büyütüldü.
+
+**Açılıştan önce proje sahibine sorulacaklar:**
+
+| Soru | Neden sahibindir |
+|---|---|
+| Yaptırımlı adrese gidecek para ne kadar bekletilir, sonunda ne olur? | Hukuki yönü var; sistem yalnız bekletir, başka adrese göndermez (§12.6) |
+| Alıcının SteamID'sinin işlemde kaldığını yazan `/privacy` ve pazar yerini kapsayan `/terms` metni ne zaman yürürlüğe girer? | Hukuki metindir; taslağı T208 yazar, yürürlüğe koyma sahibin kararıdır. Deneme yayınında pazar yeri açılmadan önce alınır (görev T218) |
+| Teslimi sonradan geri alınan satışın "eşyayı göndermedin" sayılması | Satıcının ölçüsünü etkiler (§12.3.1) |
+| İade eşiğinin altında kalan para platformda kalır mı, ne kadar süre? | Alıcının parasıdır. Sistem günde bir yeniden tartar, ama ücret hiç düşmezse para sipariş adresinde süresiz kalır (§12.7) |
+| Steam okuma kapasitesi açılış için yeterli mi? | Bugünkü oturumsuz yolla dakikada en çok bir yeni alıcı taşınır (hesap; 02 §24.7). İkinci okuma hesabı satıcı envanterinin yükünü alır, alıcının takas denetimini almaz; kazancı ölçülmeden bilinmez (08 §11.2, Ö9) |
+
+**Cevaplanan sorular (2026-12-27):**
+
+| Soru | Cevap | Uygulayan |
+|---|---|---|
+| Ethereum kotası: ücretli plan mı, 6 saatlik mutabakat mı, ayrı sağlayıcı hesabı mı? | **Sahip kararı:** ücretsiz planda kalınır, bakiye mutabakatı 6 saatte bir çalışır (iki kanal birlikte). Kota %80 alarmı gelince ücretli plan yeniden sorulur. T180 kurulana kadar saatlik sıklık sürer | T180 |
+| P2P ödemesi de ortak tavanda beklesin mi, tavan büyütülsün mü? | **Sahip kararı:** P2P satıcı ödemesi de sırada bekler, tavan (ağ başına 24 saatte 9.000 USDT) büyütülmez (§12.10) | T201, T203, T204; ekranlar T212, T213, T215 |
+| Belirsiz gönderim için "gönderilmedi" beyanı aracı yapılsın mı? | **Sahip kararı:** yapılmaz; alarm, yer tutma ve elle çözüm (§12.10) | T179 (yordam) |
+| Zamanı belirsiz ödemede tek yöneticinin kararı yeterli mi? | Tek yönetici, zorunlu not ve denetim kaydı yeter (öneriyle kaydedildi — ⚠; §12.7, 07 AD65) | T200, T213 |
+
+**Sahibin kararı (2026-12-27) — ikinci Steam okuma hesabı:** pazar yerinin envanter okumaları için sahibin sağladığı ikinci bir Steam hesabı kullanılır. Bugünkü okuma hesabı teslim, mutabakat ve ödeme doğrulamasında kalır; pazar yerinin envanter yükü ona binmez. İkinci hesap engellenir, kapanır ya da oturumu düşerse girişsiz okumaya dönülür, para tarafı etkilenmez. Ayrı çıkış adresi yalnız yedek seçenektir. Kurallar ve ölçülmemiş noktalar 08 §11.2; açılıştan önceki ölçüm 08 §11.10, Ö9.
+
+### 12.14 07 ve 08'deki Karşılıkları
+
+| Konu | Yer |
+|---|---|
+| Pazar yeri uçları, hata kodları, tekrar gelen istek | 07 §13.4–§13.8 |
+| P2P işlem açmanın yeni ret kodu, var olan uçlara etkisi | 07 §13.9 |
+| Satıcı adını süzme, kimlik alanlarının alan alan dökümü | 07 §13.2, §13.3 |
+| İstek sınırları (`GET /users/:steamId` dahil) | 07 §13.1 |
+| `market-order` odasının mesajları | 07 §13.10 |
+| S32 uçları, `VIEW_MARKET` / `MANAGE_MARKET`; ödeme onayı ve ödeme zamanı kararı | 07 §13.8 |
+| "Yoğun" cevabı ve kişi başına okuma sınırı | 07 §13.1, §13.7 |
+| Envanter kuyruğunun sınıfları ve sınırı, engelin ayırt edilmesi | 08 §11.2, §11.3 |
+| "Okunup teslim edilmiş son kesinleşmiş blok zamanı" | 08 §11.4 |
+| İmza servisinin tavan ve kalanı bildirmesi, onay bekleyen kayıt | 08 §11.5 |
+| Ethereum mutabakat sıklığı, kota hesabı ve alarmı | 08 §11.6, §11.7 |
+| Günlük defter mutabakatının yükü | 08 §11.8 |
+| Pazar yerinin Steam fiyat istemcisi | 08 §11.9 |
 
 ---
 
