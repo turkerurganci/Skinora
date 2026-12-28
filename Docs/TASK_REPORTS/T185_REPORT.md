@@ -119,4 +119,4 @@ Yeni uç `X-Internal-Key` arkasında. Girdi doğrulanıyor (SteamID, sınıf, sa
 ## Commit & PR
 
 - Dal: `task/T185-steam-kuyruk-siniflari` · kod `db386354`
-- PR: #@@PR@@
+- PR: #431
