@@ -68,6 +68,16 @@ public sealed class PrometheusOutboundQueueObserver : IOutboundQueueObserver
         "Age of the oldest payout/refund row waiting for an admin approval, per network, seconds",
         new GaugeConfiguration { LabelNames = ["network"] });
 
+    /// <summary>
+    /// T177 — 1 while the row waits because its recipient is on the sanctions
+    /// list, 0 once it no longer does. One series per row: a second row is a new
+    /// alarm, the same row never raises one twice.
+    /// </summary>
+    public static readonly Gauge SanctionedDestination = Metrics.CreateGauge(
+        "skinora_backend_outbound_sanctioned_destination",
+        "1 while a PENDING payout/refund row waits because its recipient is on the sanctions list, per row",
+        new GaugeConfiguration { LabelNames = ["network", "type", "row"] });
+
     private readonly int _rowsThreshold;
 
     public PrometheusOutboundQueueObserver()
@@ -100,5 +110,21 @@ public sealed class PrometheusOutboundQueueObserver : IOutboundQueueObserver
         var label = network.ToString();
         AwaitingApprovalRows.WithLabels(label).Set(awaitingRows);
         AwaitingApprovalOldestSeconds.WithLabels(label).Set(oldestAwaitingSeconds);
+    }
+
+    public void ReportSanctionedDestinations(IReadOnlyCollection<SanctionedDestinationRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            SanctionedDestination.WithLabels(row.Network.ToString(), row.Type.ToString(), row.Id.ToString("D")).Set(1);
+        }
+
+        // A settled row keeps a 0 instead of disappearing, so its alarm is
+        // resolved by a value, not by a missing series.
+        var waiting = rows.Select(r => r.Id.ToString("D")).ToHashSet(StringComparer.Ordinal);
+        foreach (var labels in SanctionedDestination.GetAllLabelValues())
+        {
+            if (!waiting.Contains(labels[2])) SanctionedDestination.WithLabels(labels).Set(0);
+        }
     }
 }

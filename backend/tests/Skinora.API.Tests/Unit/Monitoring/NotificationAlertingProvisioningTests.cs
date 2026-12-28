@@ -5,6 +5,7 @@ using Skinora.API.Monitoring;
 using Skinora.API.Services.HotWallet;
 using Skinora.Notifications.Application.EventHandlers;
 using Skinora.Transactions.Application.Reconciliation;
+using Skinora.Transactions.Application.Transfers;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Notifications;
 
@@ -75,6 +76,8 @@ public sealed class NotificationAlertingProvisioningTests
         // (⚠ PARA; classified when main T165 was merged into T172b)
         "tron-deposit-refund-limit-refused",
         "ethereum-deposit-refund-limit-refused",
+        // T177 — a payout/refund held because its recipient is on the sanctions list (⚠ PARA)
+        "outbound-destination-sanctioned",
     ];
 
     /// <summary>
@@ -124,7 +127,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(36, MoneyRules.Length);
+        Assert.Equal(37, MoneyRules.Length);
     }
 
     [Theory]
@@ -729,6 +732,28 @@ public sealed class NotificationAlertingProvisioningTests
 
         var block = RuleBlock("outbound-awaiting-approval");
         Assert.Contains($"max by (network) ({PrometheusOutboundQueueObserver.AwaitingApprovalRows.Name}) or vector(0)", block);
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+    }
+
+    /// <summary>T177 — one alert instance per held row, so the same row is never a new alarm.</summary>
+    [Fact]
+    public void SanctionedDestinationRule_ReadsThePublishedGauge_PerRow()
+    {
+        var row = new SanctionedDestinationRow(
+            Guid.NewGuid(), BlockchainNetwork.ETHEREUM, BlockchainTransactionType.LATE_PAYMENT_REFUND);
+        var observer = new PrometheusOutboundQueueObserver();
+        var series = PrometheusOutboundQueueObserver.SanctionedDestination
+            .WithLabels("ETHEREUM", "LATE_PAYMENT_REFUND", row.Id.ToString("D"));
+
+        observer.ReportSanctionedDestinations([row]);
+        Assert.Equal(1, series.Value);
+        observer.ReportSanctionedDestinations([]);
+        Assert.Equal(0, series.Value);
+
+        var block = RuleBlock("outbound-destination-sanctioned");
+        Assert.Contains(
+            $"max by (network, type, row) ({PrometheusOutboundQueueObserver.SanctionedDestination.Name}) or vector(0)",
+            block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
     }
 
