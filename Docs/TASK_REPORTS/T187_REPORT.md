@@ -1,6 +1,6 @@
 # T187 — Pazar yeri için ikinci Steam okuma hesabı
 
-**Faz:** F10 (G2) | **Durum:** ⏳ — doğrulama tur 2 PASS, gerçek hesapla okuma denemesi bekliyor | **Tarih:** 2026-12-28
+**Faz:** F10 (G2) | **Durum:** ✓ Tamamlandı (doğrulama tur 2 PASS, gerçek hesapla okuma denendi) | **Tarih:** 2026-12-28
 
 ---
 
@@ -155,13 +155,25 @@ Belirteç yalnız dosyadan okunur; geliştirme dışında değişkenle verilirse
 
 ## Gerçek uç denemesi
 
-**bekliyor** (sonucu yönetici yazar)
+**Yapıldı** (2026-12-28 22:31; doğrulanan kod `87ba8c51`; ev IP'si; proje sahibinin tarayıcı girişi). Dalın gerçek sınıfları (`MarketReadAccount`, izin listesi, kuyruk) Steam'e 6 `GET` gönderdi, hepsi HTTP 200. Çerez, hesap adı ve SteamID yazılmadı, geçici profil silindi.
+
+| Envanter | Hesapla | Girişsiz | Sonuç |
+|---|---|---|---|
+| 23 eşya | okundu, 23 / 23 | 23 / 23 | eşya kimlikleri aynı |
+| 269 bildirilen, 267 gelen | eksik liste, girişsiz yola döndü | 267 / 269 (gövde boyu da aynı) | iki yol aynı eksik listeyi veriyor |
+| Hesabın kendi envanteri (boş) | 0 eşya → `empty`, girişsiz soruldu | 0 | aynı |
+
+**Bulgu:** Steam bazı envanterlerde gönderdiğinden çok eşya bildiriyor. Aynı envanter iki dakika sonra yine 267 / 269 verdi, geçici değil. Eksik liste kesin sayılmadığı için bu satıcı **hesaplı ve girişsiz yolda okunamaz**; kural P2P'de de aynıdır (T125). Backlog 🟡 `InventoryTotalAboveItems`.
+
+**Bu görevde düzeltilen:** böyle üç satıcı arka arkaya gelince hesap boş yere durduruluyordu. Artık eksik listeyi girişsiz okuma da doğrularsa hata sayılmaz (`incomplete`; test var, koruma kaldırılınca kırmızı).
+
+**Denenmedi:** gizli envanter, birden çok sayfalı envanter, belirteçle giriş ve süresi, sunucu IP'si (Ö9, runbook §Q.8).
 
 ## Notlar
 
 - Working tree: temiz (ayrı çalışma ağacı).
 - Main CI: 52277440092 (CI), 52277440091 (Docker Publish), 52256020945 (E2E) — üçü de success.
-- Dış varsayım: envanter ucunun girişli okumada da aynı JSON biçimini verdiği; ölçülmedi, biçim bozuksa okuma girişsiz yola döner.
+- Dış varsayım: envanter ucunun girişli okumada da aynı JSON biçimini verdiği; gerçek denemede doğrulandı (tek sayfalı envanter); biçim bozuksa okuma girişsiz yola döner.
 - Testlerin tamamını birden koşan komut Docker isteyen testleri de başlattı; Docker kapalıydı, konteyner açılmadı, koşu durduruldu.
 
 ## Commit & PR

@@ -9,6 +9,7 @@ import {
   classifyReadFailure,
   detectShortRead,
   INVENTORY_LANGUAGE,
+  InventoryShortReadError,
   type InventoryReadResult,
 } from './InventoryService.js';
 
@@ -100,7 +101,13 @@ export class MarketInventoryService {
       return classifyReadFailure(new MarketReadAbandonedError('client_closed'), steamId);
     }
     const result = await this.readAnonymously(steamId, read, signal);
-    if (answer.reason === 'no_access' || answer.reason === 'empty') {
+    if (answer.reason === 'incomplete') {
+      // Steam states more items than it sends for some inventories, to anyone
+      // who asks (measured 2026-12-28: 267 of 269).
+      const confirmed =
+        result.visibility === 'UNAVAILABLE' && result.error instanceof InventoryShortReadError;
+      if (!confirmed) this.account.recordUnconfirmedAnswer();
+    } else if (answer.reason === 'no_access' || answer.reason === 'empty') {
       const confirmed =
         result.visibility === 'PRIVATE' ||
         result.visibility === 'NO_INVENTORY' ||

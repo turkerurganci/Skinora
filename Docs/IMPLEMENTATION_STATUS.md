@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T187 ⏳ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denemesi bekliyor; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
+**Son güncelleme:** 2026-12-28 — T187 ✓ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -421,7 +421,7 @@
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⬚ Bekliyor |
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
-| T187 | Pazar yeri için ikinci Steam okuma hesabı | ⏳ — doğrulama tur 2 PASS, gerçek hesapla okuma denemesi bekliyor (PR #434) |
+| T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ⬚ Bekliyor |
 | T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |

@@ -396,6 +396,19 @@ describe('falling back to the anonymous read', () => {
     expect(t.account.cooldownRemainingSeconds()).toBeGreaterThan(0);
   });
 
+  it('lists shorter than their total pause the account only when the anonymous one is whole', async () => {
+    const t = setup();
+    await settle();
+    t.steam.account = () => page(0, 1, 5);
+    t.steam.anonymous = () => page(0, 1, 5);
+    for (let i = 0; i < 4; i++) expect((await t.read(SELLER)).visibility).toBe('UNAVAILABLE');
+    expect(t.account.cooldownRemainingSeconds()).toBe(0);
+    t.steam.anonymous = () => page();
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (let i = 0; i < 3; i++) expect((await t.read(SELLER)).visibility).toBe('PUBLIC');
+    expect(t.account.cooldownRemainingSeconds()).toBeGreaterThan(0);
+  });
+
   it.each([
     ['network error', 'network'],
     ['a short list', page(0, 1, 5)],

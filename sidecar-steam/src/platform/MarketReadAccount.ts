@@ -63,6 +63,7 @@ export type AccountReadFailureReason =
   | 'server_error'
   | 'no_access'
   | 'empty'
+  | 'incomplete'
   | 'too_large'
   | 'busy'
   | 'abandoned'
@@ -185,7 +186,7 @@ export class MarketReadAccount {
           return this.runPage(request, queueClass, notAfter, signal);
         },
       );
-      if (detectShortRead(fetched)) throw new AccountReadFailure('error');
+      if (detectShortRead(fetched)) throw new AccountReadFailure('incomplete');
       // "Empty" would close all of a seller's listings (05 §12.9).
       if (fetched.items.length === 0 || fetched.totalInventoryCount == null) {
         throw new AccountReadFailure('empty');
@@ -210,8 +211,9 @@ export class MarketReadAccount {
   }
 
   /**
-   * The account got no items (`no_access`, `empty`) and the anonymous read did
-   * not say the same: the account, not the inventory, is the likely cause.
+   * The account got no items or too few (`no_access`, `empty`, `incomplete`)
+   * and the anonymous read did not say the same: the account, not the
+   * inventory, is the likely cause.
    */
   recordUnconfirmedAnswer(): void {
     this.recordFailure();

@@ -424,6 +424,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-28 (**T187 gerçek okuma denemesi — v3.76:** §11.10 Ö9: girişli ve girişsiz liste aynı; bir envanterde Steam gönderdiğinden çok eşya bildirdi, backlog `InventoryTotalAboveItems`.)
+
 2026-12-28 (**T187 kapanışı (doğrulama tur 2 notları) — v3.75:** §11.10 Ö9'a gerçek giriş süresi; §11.2 süren okumaya katılıp kopan ayırma da saatlik hak harcamaz.)
 
 2026-12-28 (**T187 düzeltme (doğrulama tur 1) — v3.74:** §11.2: giriş süresi sınırı (30 sn, öneri — ⚠) ve giriş sürerken okuma verilmemesi; 0 eşya ve toplamsız cevap girişsiz doğrulanır; saatlik arka plan hakkı okuma başına bir kez sayılır. §11.10 Ö9'a gerçek okumada bakılacaklar.)
