@@ -582,6 +582,21 @@ describe('sidecar startup — the marketplace reading account (T187)', () => {
     30_000,
   );
 
+  it('the platform account installed in both files: refused as the second one, the service listens', async () => {
+    const run = await reserveAndRead({
+      STEAM_PLATFORM_REFRESH_TOKEN_FILE: valid,
+      STEAM_MARKET_REFRESH_TOKEN_FILE: valid,
+    });
+    expect(run.status).toBe(200);
+    expect(run.requests).toEqual([
+      `anonymous /inventory/${SELLER}/730/2`,
+      `anonymous /profiles/${BUYER}`,
+    ]);
+    expect(run.startup.output).toContain('MARKET_ACCOUNT_TOKEN_REFUSED');
+    expect(run.metrics).toContain('skinora_steam_platform_session_up 1');
+    expect(run.metrics).not.toContain('skinora_steam_market_account_session_up');
+  }, 30_000);
+
   // Both logins hang; the preload shortens a 30 s timer to 50 ms.
   it('a login that never answers is cut off for this account only, not for the platform account', async () => {
     const hanging = join(dir, 'hanging-login.mjs');

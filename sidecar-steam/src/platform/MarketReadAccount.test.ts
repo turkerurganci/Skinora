@@ -694,6 +694,31 @@ describe('what counts against the hourly background limit', () => {
     }
     expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('BUSY');
   });
+
+  it('a read that joined another one and hung up gives its place back at once', async () => {
+    const t = setup();
+    await settle();
+    t.steam.latencyMs = 5_000;
+    for (let i = 0; i < 12; i++) {
+      const background = t.reserve(SELLER, 'MARKET_BACKGROUND');
+      const own = t.readReserved(t.reserve(SELLER), SELLER);
+      const caller = new AbortController();
+      const joined = t.readReserved(background, SELLER, caller.signal);
+      await vi.advanceTimersByTimeAsync(1_000);
+      const probe = () => t.account.tryHold(SELLERS[1], 'MARKET_BUY', Date.now() + 1).status;
+      expect(probe()).toBe('FULL');
+      caller.abort();
+      expect((await joined).visibility).toBe('UNAVAILABLE');
+      expect(probe()).toBe('HELD');
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect((await own).visibility).toBe('PUBLIC');
+    }
+    expect(t.calls).toHaveLength(12);
+    for (let i = 0; i < 12; i++) {
+      expect((await t.read(SELLER, 'MARKET_BACKGROUND')).visibility).toBe('PUBLIC');
+    }
+    expect(t.reserve(SELLER, 'MARKET_BACKGROUND').status).toBe('BUSY');
+  });
 });
 
 it('the anonymous place taken on the way back is held while it waits for its slot', async () => {

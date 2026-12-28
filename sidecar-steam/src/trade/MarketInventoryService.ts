@@ -60,16 +60,22 @@ export class MarketInventoryService {
     read: ReservedRead,
     callerGone?: AbortSignal,
   ): Promise<InventoryReadResult> {
+    let used = false;
     try {
-      const { value, joined } = await this.flights.run(
+      const { value } = await this.flights.run(
         steamId,
-        (signal) => this.readLive(steamId, read, signal),
+        (signal) => {
+          used = true;
+          return this.readLive(steamId, read, signal);
+        },
         callerGone,
       );
-      if (joined) read.account?.giveBack();
       return value;
     } catch (err) {
       return classifyReadFailure(err, steamId);
+    } finally {
+      // Also when the caller hung up before the joined read ended.
+      if (!used) read.account?.giveBack();
     }
   }
 
