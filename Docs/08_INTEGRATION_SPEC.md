@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.72** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T185 düzeltme: §11.2 birleşen takas denetimi (`joined`), bekleme istek başına; §11.10 Ö1 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.76** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T187 gerçek okuma denemesi: §11.10 Ö9 sonucu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -423,6 +423,7 @@ Steam servisinin Steam'e giden **her** isteği açık `Accept-Language: en-US` t
 | `HttpInventoryFetcher` (§2.3) | `GET steamcommunity.com/inventory/{id}/730/2` | `Referer` (profil envanter sayfası), `Accept`, `Accept-Language` — her sayfa ve her yeniden denemede |
 | `LimitedAccountService` (§2.2a) | `GET steamcommunity.com/profiles/{id}?xml=1` | yalnız `Accept-Language` (anahtar, çerez yok) — her örnekte |
 | `PlatformHttpClient` ← `PartnerInventoryFetcher` (§2.4.1) | `GET steamcommunity.com/tradeoffer/new/partnerinventory/` | `Accept`, `Cookie`, `Referer` (teklif sayfası, T172h), `Accept-Language` — her bağlam, sayfa ve tekrarda |
+| `PlatformHttpClient` ← `MarketReadAccount` (§11.2, T187; yalnız ikinci hesap kuruluysa) | `GET steamcommunity.com/inventory/{id}/730/2` | `Accept`, `Cookie`, `Referer` (profil envanter sayfası), `Accept-Language` — her sayfa ve yinelemede |
 | `TradeHoldService` (§2.2) | `GET api.steampowered.com/IEconService/GetTradeHoldDurations/v1/` | `x-webapi-key`, `Accept-Language` |
 | `/health` probu (`HealthController`) | `GET api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/` | `Accept-Language` |
 | `steam-session` — platform oturumunun çerez yenilemesi (`PlatformSession`) ve sahibin giriş aracı (`tools/platformLogin.ts`) | `login.steampowered.com/jwt/finalizelogin`, çerez aktarımları, `api.steampowered.com/IAuthenticationService/*` | kütüphanenin kendi başlıkları + `Accept-Language` (kütüphanenin başlık seçeneği yok; `LoginSession`'ın `agent` seçeneğine başlığı ekleyen agent verilir) |
@@ -456,7 +457,7 @@ Steam resmi rate limit belgeleri yayınlamaz. Aşağıdaki değerler topluluk de
 | Koruma | Uygulama |
 |--------|----------|
 | Request queue | Sidecar'da tüm Steam istekleri kuyruğa alınır. **Web API, anonim Community ve platform hesabı uçları ayrı kuyruklarda** — limitleri farklıdır |
-| Platform hesabı kuyruğu (`PlatformAccountQueue`, T172g) | Hesap başına bir kuyruk (bugün tek hesap). `STEAM_PLATFORM_REQUESTS_PER_MINUTE` varsayılan **12** (ölçülen temiz 20/dk'nın %60'ı; `.env` `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE`). 429'da istek **tekrarlanmaz**, hesap soğumaya girer: `STEAM_PLATFORM_COOLDOWN_SECONDS` (varsayılan 60, ölçülen engel 30–60 sn), üst üste 429'da 120 → 240 → 480 → en çok 600 sn; kabul edilen bir cevap sıfırlar. Soğumadaki ya da kuyrukta 20 sn'den uzun bekleyecek istek kuyruğa girmeden `RATE_LIMITED` döner (backend zaman aşımı 30 sn). Bir okuma 2 istektir (bağlam 16 + 2; sayfalıysa fazlası), yani varsayılanla dakikada ~6 okuma. Metrikler `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` |
+| Platform hesabı kuyruğu (`PlatformAccountQueue`, T172g) | Hesap başına bir kuyruk (platform hesabı; pazar yerinin ikinci okuma hesabı T187 ile kendi kuyruğundadır, sınırları §11.2). `STEAM_PLATFORM_REQUESTS_PER_MINUTE` varsayılan **12** (ölçülen temiz 20/dk'nın %60'ı; `.env` `STEAM_SIDECAR_PLATFORM_REQUESTS_PER_MINUTE`). 429'da istek **tekrarlanmaz**, hesap soğumaya girer: `STEAM_PLATFORM_COOLDOWN_SECONDS` (varsayılan 60, ölçülen engel 30–60 sn), üst üste 429'da 120 → 240 → 480 → en çok 600 sn; kabul edilen bir cevap sıfırlar. Soğumadaki ya da kuyrukta 20 sn'den uzun bekleyecek istek kuyruğa girmeden `RATE_LIMITED` döner (backend zaman aşımı 30 sn). Bir okuma 2 istektir (bağlam 16 + 2; sayfalıysa fazlası), yani varsayılanla dakikada ~6 okuma. Metrikler `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` |
 | Envanter cache | 2 dakikalık cache ile listeleme çağrıları azaltılır. **Teslimat doğrulaması cache'i atlar** — bayat veri haksız iadeye yol açar (02 §9.2) |
 | Doğrulama okuma bütçesi | Teslimat doğrulaması istek başına iki okuma gerektirir (satıcı + alıcı). Bu, **eşzamanlı aktif teslimat sayısına pratik bir tavan koyar**; sınır 10 §4'te kayıt altındadır |
 | Teslimat taraması bütçesi (`P2P-DeliveryPollingJob`, 2026-10-02) | Tarama dakikada en çok **1** işleme, işlem başına en çok **10 dk**'da bir bakar (`DeliveryPolling:BatchSize` / `RecheckSeconds`). Önce yalnız satıcının envanterini okur; item hâlâ oradaysa tur tek okumadır. Item satıcıdan çıktığında tam doğrulama koşar (satıcı + alıcı, toplam 3 okuma). Satıcı envanteri okunamazsa o dakikanın kalan işlemleri okunmaz. 60 dk'lık bir teslimat penceresi işlem başına çoğunlukla 6 okumayı geçmez. `DeliveryPolling:Enabled=false` taramayı deploy'suz kapatır |
@@ -1809,7 +1810,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (ikinci okuma hesabı hariç) ve §11.3 Steam servisinde kodda (T185, 2026-12-28)**, sunucu tarafı T186'da. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
 
@@ -1828,7 +1829,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ### 11.2 Envanter Kuyruğunun Sınıfları
 
-Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited account) denetimi aynı anonim Community kuyruğunu kullanır (§2.2a, §2.6). Sınıflar ve ayırma T185 ile kodda (`CommunityReadQueue`, `PriorityRateLimitedQueue`; ikinci okuma hesabı T187). Aşağıda P2P için "bugünkü" denen davranış T185'te de aynıdır. Kuyruk bugün dakikada 10 istekle yapılandırılmıştır.
+Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited account) denetimi aynı anonim Community kuyruğunu kullanır (§2.2a, §2.6). Sınıflar ve ayırma T185 ile kodda (`CommunityReadQueue`, `PriorityRateLimitedQueue`; ikinci okuma hesabı T187, `MarketReadAccount`). Aşağıda P2P için "bugünkü" denen davranış T185'te de aynıdır. Kuyruk bugün dakikada 10 istekle yapılandırılmıştır.
 
 **P2P çağrıları değişmez.** Sınıf taşımayan istek `P2P` sayılır; yolu, denemeleri ve önbelleği bugünkü gibidir (02 §24.1).
 
@@ -1943,6 +1944,21 @@ Yeni alıcı satırları siparişin 5 okumasıyla hesaplandı. Satıcı fiyatlar
 | Ölçüm (2026-12-27, ev IP'si, ikinci hesap tarayıcıda oturumlu, `GET /inventory/{steamId}/730/2`, hedef hesabın kendi envanteri) | Üç turda 240 hızlı istek, tur başına ~2,4 dakika, turlar arasında 1 dakika ara: **429 hiç gelmedi**. Ama başarılı okumadan sonraki 2 saniye içinde gelen her istek (119 istek) **500** aldı; 2 saniyeden uzun beklenince 200 döndü. 2026-12-08'de `partnerinventory` ucu benzer sıklıkta ~29 istekte 429 vermişti (§2.6); iki uç farklı davranıyor. Nedeni bilinmiyor |
 | Ölçümden çıkan kural | Bu hesapta iki okumanın arası en az 3 saniyedir. 500 geçici sayılır: envanter gizli ya da eşya yok anlamına **gelmez**, okuma bir kez, en az 3 saniye sonra yinelenir (öneriyle kaydedildi — ⚠) |
 | Ölçülmedi | (1) Aynı IP'deki iki hesabın sınırının ayrı sayılıp sayılmadığı (2026-12-27 denemesinde sınıra ulaşılmadığı için cevap çıkmadı; sahip kararıyla sonraya bırakıldı, yapımı bekletmez) ve sunucu IP'sindeki durum. (2) Hesabın `partnerinventory` yoluyla kendi envanterini, takas bağlantısı platformda kayıtlı olmayan satıcıyı ve gizli envanteri okuyup okuyamadığı (§11.10, Ö9) |
+
+**Kodda netleşenler (T187, `MarketReadAccount`; "öneri" yazanlar öneriyle kaydedildi — ⚠):**
+
+| Konu | Davranış |
+|---|---|
+| Ne zaman hesapla okunur | Hesap kurulu, oturumu açık, o sırada giriş yenilemiyor, soğumada değil ve boş yeri varsa. Ayırma cevabının biçimi değişmez; çağıran hangi yolla okunduğunu bilmez. Envanter hesaba verilince anonim kuyrukta yer tutmaz, üç takas örneği ile envanter aynı işlemde sığabilir. Anonim yolun engel penceresi hesapla okumayı durdurmaz |
+| Hesaba verilmeyen | `P2P`, `MARKET_VERIFY`, takas denetimi; örnekleri eksik kalan satın alma; hesabın **kendi** envanteri (ne cevap geldiği ölçülmedi) |
+| Aynı anda söz verilen okuma (öneri) | En çok 3; üçüncüsü yalnız satıcı onayınındır, arka plan yalnız hesap boşken. Dolu ise anonim yer aranır, o da yoksa "yoğun". Dakikalık bir kapasite sayısı değildir (Ö9). `marketLimitPerMinute` yalnız anonim yolu sınırlar; arka planın saatte 12 sınırı iki yolun toplamıdır: girişsiz tekrarlanan okuma bir kez sayılır, kullanılmayan ya da süren okumaya katılan (sonucu beklemeden kopan dahil) ayırma hak harcamaz |
+| Aralık | Bir cevabın bitişi ile sonraki isteğin başlangıcı arası en az 3 sn; sayfalar ve yinelemeler dahil |
+| Sonuç sayılan | Yalnız eksiksiz okunmuş, içinde eşya olan envanter. 401 / 403 `null` ("yok" / "gizli"), **0 eşya** ve toplam sayısı olmayan cevap hesapla ölçülmediği için kesin sayılmaz, girişsiz sorulur (öneri). Girişsiz cevabın anlamı değişmez |
+| Yineleme | 5xx bir kez. Oturumsuz cevap (yönlendirme, HTML, gövdeli 401 / 403): oturum bir kez yenilenir, istek bir kez yinelenir. Okuma yenilemeyi en çok kendi 14. saniyesine kadar bekler, sonra girişsiz yola döner. 429 yinelenmez, yalnız bu hesap 60 → 600 sn soğur; üst üste 3 başarısız okuma da aynı soğumayı başlatır (öneri) |
+| Giriş süresi sınırı | Bu hesabın bir girişi en çok 30 sn sürer (öneri). Aşılırsa başarısız giriş sayılır: oturum göstergesi 0 olur, okumalar girişsiz yapılır, giriş 1 → 2 → 4 → … → 30 dk arayla yeniden denenir; geç gelen cevap kullanılmaz. Giriş sürerken yeni okuma hesaba verilmez. Platform hesabında sınır yoktur (P2P değişmez; backlog `PlatformLoginHasNoTimeout`) |
+| Girişsiz yola dönüş | Okuma o anda anonim kuyrukta olağan sınırlarla yer arar. Aynı 20 saniye içindedir; son 6 saniye buna ayrılır (öneri). Yer yoksa `STEAM_UNAVAILABLE`, engel penceresi açıksa `STEAM_RATE_LIMITED` |
+| Büyük envanter | 3.000 eşyadan büyük envanter ilk sayfadan sonra girişsiz okunur: 3 sn aralıkla 20 saniyeye sığmaz (öneri) |
+| İstek | `GET /inventory/{steamId}/730/2`; başka yol, yöntem ya da teklif ucu göndermeden reddedilir. `Referer` o profilin envanter sayfasıdır |
 
 Yukarıdaki sayılar girişsiz yolun hesabıdır ve alt sınır olarak kalır: ikinci hesap düşerse bu yola dönülür. Steam girişsiz yola da engel koyarsa onlar da tutmaz (aşağıdaki uyarı). İkinci hesap için ölçümden önce kapasite sayısı yazılmaz. Ölçümden sonra bu bölümün kuyruk tablosu güncellenir.
 
@@ -2229,7 +2245,7 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 | Ö6 | Defter mutabakatının süresi | Test ağında 200 ve 1.000 adresle tam tur | Mutabakatın bütün adresleri kapsaması | Tur süresi alarmı |
 | Ö7 | Fazla sayıda adreste ilerleme ucunun doğruluğu | Sahte zincir testi: geciken, bölünen ve reddedilen bildirim; ayrıca servis yeniden başlatılarak | İlerleme ucu; açılıştan önce | §11.4'teki söz |
 | Ö8 | TRON kesinleşme payı (5 dk) | Ana ağda 100 bloğun kesinleşme süresi | TRON açılmadan önce | `marketplace.tron.payment_grace_minutes` |
-| Ö9 | İkinci okuma hesabı: aynı IP'deki iki hesabın sınırı ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu; hesabın kendi envanteri, takas bağlantısı kayıtlı olmayan satıcı ve gizli envanter ne cevap veriyor | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve girişsiz yol hemen denenir; sonra üç özel hâl tek tek okunur | İkinci okuma hesabı; açılıştan önce | §11.2 kuyruk tablosu, hangi okumanın girişsiz yolda kalacağı |
+| Ö9 | İkinci okuma hesabı: aynı IP'deki iki hesabın sınırı ayrı mı sayılıyor, sunucu IP'sinde durum ne; satıcının envanteri bu yolla eksiksiz okunuyor mu; hesabın kendi envanteri, takas bağlantısı kayıtlı olmayan satıcı ve gizli envanter ne cevap veriyor | Sunucudan, kendi hesaplarımızla: iki hesap aynı anda okur, biri 429 alınca öteki ve girişsiz yol hemen denenir; sonra üç özel hâl tek tek okunur. **Gerçek okumada bakılacaklar:** gizli ve boş envanterde hesaba ne dönüyor (`null`, 0 eşya, gövdeli 401 / 403); gövdeli 401 / 403 gelirse servis bunu oturum düşmesi sayar ve tek satıcı hesabın oturumunu kapattırabilir (okuma yine girişsiz yapılır). **Ölçüldü (2026-12-28, ev IP'si, tarayıcı girişi):** 23 eşyalı envanterde girişli ve girişsiz liste aynı; hesabın kendi boş envanteri 200 ve 0 eşya; bir envanterde Steam iki yolda da 269 bildirip 267 gönderdi (backlog `InventoryTotalAboveItems`). **Gerçek giriş süresi ölçülecek** (DEPLOY_RUNBOOK §Q.8): 30 sn'yi aşarsa hesap hiç açılmaz; 14–30 sn sürerse okuma yenilemeyi bekleyemez (backlog `SlowLoginHidesRejectedCookie`) | İkinci okuma hesabı; açılıştan önce | §11.2 kuyruk tablosu, hangi okumanın girişsiz yolda kalacağı |
 
 ### 11.11 İzlenebilirlik
 

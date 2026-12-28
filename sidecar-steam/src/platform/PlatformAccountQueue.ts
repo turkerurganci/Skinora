@@ -55,6 +55,10 @@ export const PLATFORM_MAX_COOLDOWN_SECONDS = 600;
 export interface PlatformAccountQueueOptions {
   requestsPerMinute: number;
   cooldownSeconds: number;
+  /** Marketplace share of the pace; default half (T185). */
+  marketRequestsPerMinute?: number;
+  /** Least time between two requests of the account (T187). */
+  minGapMs?: number;
   now?: () => number;
   /** `queueClass` is given for the marketplace lane only (T185). */
   onDepthChange?: (depth: number, queueClass?: MarketQueueClass) => void;
@@ -72,12 +76,14 @@ export class PlatformAccountQueue {
     this.queue = new PriorityRateLimitedQueue({
       maxRequests: options.requestsPerMinute,
       windowMs: 60_000,
+      minGapMs: options.minGapMs,
       onDepthChange: (depth, queueClass) => {
         if (queueClass === 'P2P') options.onDepthChange?.(depth);
         else options.onDepthChange?.(depth, queueClass);
       },
     });
-    this.marketLimit = Math.max(1, Math.floor(options.requestsPerMinute / 2));
+    this.marketLimit =
+      options.marketRequestsPerMinute ?? Math.max(1, Math.floor(options.requestsPerMinute / 2));
     this.baseCooldownMs = options.cooldownSeconds * 1000;
     this.now = options.now ?? Date.now;
   }
@@ -89,12 +95,14 @@ export class PlatformAccountQueue {
 
   /**
    * Runs `fn` in its slot. Refuses at once (no wait) during a cool-down or when
-   * the slot would come after `notAfter` (epoch ms).
+   * the slot would come after `notAfter` (epoch ms). `callerSignal` and the
+   * signal `fn` gets are for the marketplace lane only.
    */
   async run<T>(
-    fn: () => Promise<T>,
+    fn: (signal?: AbortSignal) => Promise<T>,
     notAfter: number,
     queueClass: SteamQueueClass = 'P2P',
+    callerSignal?: AbortSignal,
   ): Promise<T> {
     const now = this.now();
     if (now < this.cooldownUntil) {
@@ -102,7 +110,7 @@ export class PlatformAccountQueue {
         `platform account cooling down after a Steam 429 (${Math.ceil((this.cooldownUntil - now) / 1000)} s left)`,
       );
     }
-    if (queueClass !== 'P2P') return this.runMarket(fn, notAfter, queueClass);
+    if (queueClass !== 'P2P') return this.runMarket(fn, notAfter, queueClass, callerSignal);
     const waitMs = this.queue.estimatedP2pDispatchTimes(now).at(-1)! - now;
     if (now + waitMs > notAfter) {
       throw new PlatformRateLimitedError(
@@ -122,24 +130,26 @@ export class PlatformAccountQueue {
   }
 
   private async runMarket<T>(
-    fn: () => Promise<T>,
+    fn: (signal?: AbortSignal) => Promise<T>,
     notAfter: number,
     queueClass: MarketQueueClass,
+    callerSignal?: AbortSignal,
   ): Promise<T> {
     let started = false;
     try {
       return await this.queue.enqueueMarket(
-        async () => {
+        async (signal) => {
           if (this.now() < this.cooldownUntil) {
             throw new PlatformRateLimitedError('platform account entered a cool-down while queued');
           }
-          return fn();
+          return fn(signal);
         },
         {
           queueClass,
           marketLimit: this.marketLimit,
           notAfter,
           timeoutMs: MARKET_REQUEST_TIMEOUT_MS,
+          signal: callerSignal,
           onStart: () => {
             started = true;
           },

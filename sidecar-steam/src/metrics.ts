@@ -181,6 +181,47 @@ export const platformRefreshTokenExpiresInSeconds = new client.Gauge({
   },
 });
 
+/**
+ * T187 — reads given to the marketplace's own Steam account. Everything but
+ * `read` was then tried anonymously. The labels never name the account.
+ */
+export const marketAccountReadsTotal = new client.Counter({
+  name: 'skinora_steam_market_account_reads_total',
+  help: 'Marketplace account inventory reads by class and result (read / rate_limited / session_down / server_error / no_access / empty / incomplete / too_large / busy / abandoned / error)',
+  labelNames: ['class', 'result'] as const,
+});
+
+/** T187 — these three gauges exist only while a marketplace account is installed. */
+export interface MarketAccountGaugeSources {
+  sessionUp: () => boolean;
+  cooldownSeconds: () => number;
+  tokenExpiresInSeconds: () => number | null;
+}
+
+export function observeMarketAccount(sources: MarketAccountGaugeSources): void {
+  new client.Gauge({
+    name: 'skinora_steam_market_account_session_up',
+    help: 'Marketplace Steam account web session up (1) or not (0)',
+    collect() {
+      this.set(sources.sessionUp() ? 1 : 0);
+    },
+  });
+  new client.Gauge({
+    name: 'skinora_steam_market_account_cooldown_seconds',
+    help: "Seconds left in the marketplace account's cool-down",
+    collect() {
+      this.set(sources.cooldownSeconds());
+    },
+  });
+  new client.Gauge({
+    name: 'skinora_steam_market_account_token_expires_in_seconds',
+    help: 'Seconds until the marketplace Steam refresh token expires',
+    collect() {
+      this.set(sources.tokenExpiresInSeconds() ?? 0);
+    },
+  });
+}
+
 export function metricsHandler(_req: Request, res: Response): void {
   client.register
     .metrics()

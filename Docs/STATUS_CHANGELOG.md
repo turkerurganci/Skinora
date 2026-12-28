@@ -4,7 +4,13 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-28 — T187 ✓ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
+
 **Önceki güncelleme:** 2026-12-28 — T177 ✓ (PR #432, doğrulama tur 2 PASS; ⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar.
+
+**Önceki güncelleme:** 2026-12-28 — T187 ⏳ (PR #434): doğrulama tur 1 FAIL (oturum yenilemesinin süre sınırı yoktu, okuma girişsiz yola dönmüyordu). Düzeltildi; tur 2 bekliyor.
+
+**Önceki güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS; F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Ö1 ölçümü T217'de.
 
 **Önceki güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS): anonim Steam kuyruğunda altı sınıf, yer ayırma, 429 için ayrı kod; birleşen takas denetimi örneği iki kez saydırmaz (⚠ PARA); Ö1 ölçüm aracı yazıldı, çalıştırma T217.
 

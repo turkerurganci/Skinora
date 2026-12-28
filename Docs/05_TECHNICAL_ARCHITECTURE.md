@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.71** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 kapanışı (⚠ PARA): §12.7'ye bitmiş işlem, karar verilemeyen ödemenin alarmı ve iptal cevabı; §12.2 test listesine bir dosya. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.72** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 kapanışı (⚠ PARA): §12.7'ye bitmiş işlem, karar verilemeyen ödemenin alarmı ve iptal cevabı; §12.2 test listesine bir dosya. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -464,6 +464,7 @@ Tüm hassas bilgiler (credentials, key'ler, connection string'ler) ortam bazınd
 | Grafana yönetici parolası | Grafana `admin` kullanıcısı | Docker secret `grafana_admin_password` (T171b), yalnız Grafana'ya; boş volume'ün ilk açılışında uygulanır, sonra `grafana cli admin reset-admin-password` |
 | Sağlayıcı API anahtarları | Steam Web API, TronGrid (birincil + yedek), Ethereum RPC URL'leri (anahtar URL'de) | Docker secret `steam_api_key` (backend + Steam servisi), `tron_api_key(_secondary)` (TRON servisi), `ethereum_rpc_primary_url` / `_backup_url` (Ethereum servisi), T171b. Döndürme: sağlayıcıda yenile, dosyayı yaz, servisi yeniden oluştur |
 | Platform Steam hesabı yenileme belirteci (T172g) | Alıcının teklif listesini okuyan tek oturum (§3.2) | Docker secret `steam_platform_refresh_token`, **yalnız Steam servisine** (taklit servisine verilmez); değişken yolu (`STEAM_PLATFORM_REFRESH_TOKEN`) yalnız `NODE_ENV=development\|test`. Boş = oturum kurulmamış, servis açılır (uç 503 `PLATFORM_SESSION_NOT_CONFIGURED`); değişken, dosya+değişken ya da okunamayan bağlama servisi durdurur; süresi geçmiş / biçimi bozuk belirteç oturumu `down` yapar. Parola ve mobil doğrulayıcı sırrı saklanmaz. `WebBrowser` belirteci kendini yenileyemez: bitişten önce (alarm < 30 gün) giriş aracıyla yeniden alınır; sızıntıda Steam'de cihaz yetkileri kaldırılır + parola değişir (geçersiz kılıp kılmadığı **doğrulanmadı**) — DEPLOY_RUNBOOK §Q |
+| Pazar yeri okuma hesabı yenileme belirteci (T187) | Pazar yerinin satıcı envanteri okumaları (§12.9) | Docker secret `steam_market_refresh_token`, **yalnız Steam servisine**; değişken yolu yalnız `NODE_ENV=development\|test`. Boş ya da geçersiz = girişsiz okuma, servis açılır (DEPLOY_RUNBOOK §Q.8) |
 | JWT signing key | Access/Refresh token imzalama | Docker secret `jwt_secret` (T171a), yalnız backend'e, ≥ 32 karakter; rotation sırasında eski key `jwt_previous_secret` dosyasından geçici olarak valid kalır (grace period, DEPLOY_RUNBOOK §L.9) |
 
 **Güvenlik kuralları:**
@@ -1036,6 +1037,7 @@ Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationD
 | Entegrasyon | Steam API yanıt süresi/hata oranı, Tron node yanıt süresi, email delivery oranı |
 | Güvenlik | OpenID/callback/refresh başarısızlıkları, abuse throttling tetik sayısı, rate limit hit sayısı, flag'lenen işlem sayısı |
 | Platform Steam hesabı (T172g) | `skinora_steam_platform_session_up` (0/1), `skinora_steam_platform_refresh_token_expires_in_seconds` (belirteç yoksa yayımlanmaz), `skinora_steam_partner_inventory_reads_total{class=P2P\|MARKET_VERIFY,result=read\|invalid_link\|unreadable\|rate_limited}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 sonrası kalan soğuma). Belirteç, çerez ve takas belirteci hiçbir etikete girmez |
+| Pazar yeri okuma hesabı (T187) | `skinora_steam_market_account_session_up`, `…_cooldown_seconds`, `…_token_expires_in_seconds` (üçü de hesap kuruluysa yayımlanır), `skinora_steam_market_account_reads_total{class,result}` (`read` dışındaki her sonuçta okuma girişsiz denenir), `skinora_steam_queue_depth{queue="market_account"}`. Hesabı tanıtan etiket yoktur |
 | Steam envanter kuyruğu (T185) | `skinora_steam_queue_depth{queue="community"\|"platform",class}`, `skinora_steam_queue_requests_total{class,result=ok\|no_access\|rate_limited\|timeout\|dropped\|error}`, `skinora_steam_market_queue_busy_total{class}`, `skinora_steam_community_requests_last_minute`, `skinora_steam_market_inventory_pages`, `skinora_steam_market_inventory_too_large_total`. SteamID ve ayırma kimliği etikete girmez |
 | Ağ başına (T170) | Zincir ilerlemesi (TRON solid blok yaşı, Ethereum finalized yaşı), sağlayıcı hataları (TronGrid hata türleri, Ethereum RPC sağlayıcı başına hata oranı), sıcak cüzdan bakiyesi + limiti (her ağ), yakıt (TRX / ETH) + tabanı, giden kuyruk, mutabakat, servis sağlığı (backend probu) |
 
@@ -1509,7 +1511,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 
 ### 12.9 Steam Okumaları
 
-Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). T185'ten beri ikisinde de öncelik sınıfları vardır (yalnız Steam servisi; 08 §11.2, §11.3); sınıf taşıyan çağrı henüz yoktur, sunucu tarafı T186 ve T205 ile gelir.
+Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). T185'ten beri ikisinde de öncelik sınıfları vardır (yalnız Steam servisi; 08 §11.2, §11.3); sınıf taşıyan çağrı henüz yoktur, sunucu tarafı T186 ve T205 ile gelir. **İkinci okuma hesabı kuruluysa** (T187, yalnız Steam servisi) üçüncü bir kuyruk vardır: satın alma, onay, yayın ve arka planın envanter okumaları oradan gider ve anonim kuyrukta yer tutmaz; hesap okuyamazsa girişsiz yola dönülür (08 §11.2). Aşağıdaki sınırlar anonim kuyruğundur.
 
 | Konu | Karar |
 |---|---|
@@ -1761,7 +1763,7 @@ Tek ayar: `marketplace.enabled` (06 §9.7), kapalı başlar. Sunucuda her pazar 
 | Belirsiz gönderim için "gönderilmedi" beyanı aracı yapılsın mı? | **Sahip kararı:** yapılmaz; alarm, yer tutma ve elle çözüm (§12.10) | T179 (yordam) |
 | Zamanı belirsiz ödemede tek yöneticinin kararı yeterli mi? | Tek yönetici, zorunlu not ve denetim kaydı yeter (öneriyle kaydedildi — ⚠; §12.7, 07 AD65) | T200, T213 |
 
-**Sahibin kararı (2026-12-27) — ikinci Steam okuma hesabı:** pazar yerinin envanter okumaları için sahibin sağladığı ikinci bir Steam hesabı kullanılır. Bugünkü okuma hesabı teslim, mutabakat ve ödeme doğrulamasında kalır; pazar yerinin envanter yükü ona binmez. İkinci hesap engellenir, kapanır ya da oturumu düşerse girişsiz okumaya dönülür, para tarafı etkilenmez. Ayrı çıkış adresi yalnız yedek seçenektir. Kurallar ve ölçülmemiş noktalar 08 §11.2; açılıştan önceki ölçüm 08 §11.10, Ö9.
+**Sahibin kararı (2026-12-27) — ikinci Steam okuma hesabı:** pazar yerinin envanter okumaları için sahibin sağladığı ikinci bir Steam hesabı kullanılır. Bugünkü okuma hesabı teslim, mutabakat ve ödeme doğrulamasında kalır; pazar yerinin envanter yükü ona binmez. İkinci hesap engellenir, kapanır ya da oturumu düşerse girişsiz okumaya dönülür, para tarafı etkilenmez. Ayrı çıkış adresi yalnız yedek seçenektir. Kurallar ve ölçülmemiş noktalar 08 §11.2; açılıştan önceki ölçüm 08 §11.10, Ö9. Steam servisinde kodda (T187); hesabın kurulumu DEPLOY_RUNBOOK §Q.8.
 
 ### 12.14 07 ve 08'deki Karşılıkları
 

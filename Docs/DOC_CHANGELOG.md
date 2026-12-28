@@ -163,9 +163,11 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-28 (**T176 kapanışı — v3.71 (⚠ PARA):** §12.7 P2P tablosuna üç satır: bitmiş işleme gelen ödeme (`COMPLETED` dahil geç ödeme), karar verilemeyen ödemenin tek alarmı, iptal cevabı. §12.12'ye alarm satırı ve kodları. §12.2'de değişmesine izin verilen testlere `AdminAlertNotificationConsumerTests.cs`.)
+2026-12-28 (**T176 kapanışı — v3.72 (⚠ PARA):** §12.7 P2P tablosuna üç satır: bitmiş işleme gelen ödeme (`COMPLETED` dahil geç ödeme), karar verilemeyen ödemenin tek alarmı, iptal cevabı. §12.12'ye alarm satırı ve kodları. §12.2'de değişmesine izin verilen testlere `AdminAlertNotificationConsumerTests.cs`.)
 
-2026-12-28 (**T176 — v3.70 (⚠ PARA):** §12.7: ödeme satırı adımının P2P'deki hâli tabloyla (çağıranlar, iki commit, süre dolması, 409, kaynağı bilinmeyen eski iade, sonucu yazılmamış kabul); kabul edilmiş satırı olmayan iadenin alarmını olayın ikinci tüketicisi verir. §12.2 satır 15, 16, 26, 29, §12.12 alarm satırı ve §12.13 ön koşulu yapıldı.)
+2026-12-28 (**T176 — v3.71 (⚠ PARA):** §12.7: ödeme satırı adımının P2P'deki hâli tabloyla (çağıranlar, iki commit, süre dolması, 409, kaynağı bilinmeyen eski iade, sonucu yazılmamış kabul); kabul edilmiş satırı olmayan iadenin alarmını olayın ikinci tüketicisi verir. §12.2 satır 15, 16, 26, 29, §12.12 alarm satırı ve §12.13 ön koşulu yapıldı.)
+
+2026-12-28 (**T187 — v3.70:** §3.5 yeni sır `steam_market_refresh_token`; §9.2 hesabın ölçümleri; §12.9 üçüncü kuyruk ve girişsiz yola dönüş; §12.13 ikinci okuma hesabı Steam servisinde kodda.)
 
 2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları) — v3.69:** §12.6 tarama bir kullanıcıda hata verince ötekileri işler, istek yinelenince tamamlanır.)
 
@@ -436,6 +438,14 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-28 (**T187 gerçek okuma denemesi — v3.76:** §11.10 Ö9: girişli ve girişsiz liste aynı; bir envanterde Steam gönderdiğinden çok eşya bildirdi, backlog `InventoryTotalAboveItems`.)
+
+2026-12-28 (**T187 kapanışı (doğrulama tur 2 notları) — v3.75:** §11.10 Ö9'a gerçek giriş süresi; §11.2 süren okumaya katılıp kopan ayırma da saatlik hak harcamaz.)
+
+2026-12-28 (**T187 düzeltme (doğrulama tur 1) — v3.74:** §11.2: giriş süresi sınırı (30 sn, öneri — ⚠) ve giriş sürerken okuma verilmemesi; 0 eşya ve toplamsız cevap girişsiz doğrulanır; saatlik arka plan hakkı okuma başına bir kez sayılır. §11.10 Ö9'a gerçek okumada bakılacaklar.)
+
+2026-12-28 (**T187 — v3.73:** §11.2 ikinci okuma hesabı Steam servisinde kodda. "Kodda netleşenler (T187)" tablosu: hesabın ne zaman seçildiği, hangi okumaların verilmediği, aynı anda 3 okuma, cevap ile istek arası 3 sn, 401/403'ün girişsiz doğrulanması, dönüşe ayrılan 6 sn, 3.000 eşya sınırı (öneriler — ⚠).)
+
 2026-12-28 (**T185 düzeltme (doğrulama tur 1) — v3.72 (⚠ PARA):** §11.2: birleşen takas denetimi `samples: 0` + `joined: true` döner, örnek yalnız okumayı başlatan çağrıda sayılır; P2P'nin 10 saniyelik beklemesi istek başınadır, çok istekli işlemde birikir; katılan okuma ilk ayırmanın süresine bağlıdır; platform okuma sayacında `class`. §11.10 Ö1'in aracı.)
 
 2026-12-28 (**T185 — v3.71:** §11.2 (ikinci okuma hesabı hariç) ve §11.3 Steam servisinde kodda. §11.2'ye "Kodda netleşenler": 400/409 hâlleri, süresi geçmiş ayırma, takas kısıtı cevabındaki `samples`, 24 saatlik temiz kaydın koşulu, P2P önbelleğine dokunulmaması, platform kuyruğunda pazar yerine 6 istek/dk (öneri — ⚠), metrik adları. §11.3'e engel sayımının ayrıntısı. §2.2a'ya `STEAM_RATE_LIMITED`.)
@@ -635,6 +645,12 @@
 2026-12-28 (**T176 kapanışı (⚠ PARA):** §K.10: beş adımlı sıra (inceleme listesi backend açılmadan önce), geçiş süresinin ölçüsü, yönetici alarm kodları.)
 
 2026-12-28 (**T176 (⚠ PARA):** §K.10'a kurulum notu: geçiş backend durdurulmuşken uygulanır, sonra `T176_MIGRATION_REVIEW` listesine bakılır; geri dönüş sırası.)
+
+2026-12-28 (**T187 kapanışı (doğrulama tur 2 notları):** §Q.4 `steamAccount` taşıyan satırlar ikinci hesabındır; §Q.8 4. ve 5. adımın nerede koştuğu, giriş süresinin logdan okunması, `PLATFORM_REFRESH_TOKEN_EXPIRED` satırı.)
+
+2026-12-28 (**T187 düzeltme:** §Q.8 3. adım aynı pencerede çalışır; tabloya giriş süresi sınırı ve `empty`.)
+
+2026-12-28 (**T187:** yeni §Q.8 pazar yerinin ikinci okuma hesabı (sahibin adımları); §K.10 kurulumdan önce boş sır dosyası; §L.9 sır satırı.)
 
 2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları):** §O.1 AD23 `500` alınınca istek yinelenir; §M.4 yaptırımlı alıcıda serbest bırakma yok; §P.5 para alarmı sayısı 36 → 37; alarm metni §M.5'e gönderir.)
 

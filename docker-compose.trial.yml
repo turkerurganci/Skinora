@@ -339,3 +339,6 @@ secrets:
   # T172g — the trial's platform Steam account (its own login, its own token).
   steam_platform_refresh_token:
     file: ./secrets/trial/steam_platform_refresh_token.txt
+  # T187 — the trial's marketplace reading account; the file may be empty.
+  steam_market_refresh_token:
+    file: ./secrets/trial/steam_market_refresh_token.txt
