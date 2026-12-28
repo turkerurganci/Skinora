@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §Q.7: anonim envanter okumasının hız ölçümü (Ö1 aracı, T185; çalıştırma T217). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §Q.7: Ö1 ölçümünde sunucu klasörü, durdurma yolu ve servis sayacının kaydı (T185). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -2519,13 +2519,35 @@ Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 
 
 > **⚠ Yalnız sahibin açık onayıyla ve T217'nin yazılı planıyla.** Engel bütün IP'yi kapsar: aynı sunucudaki P2P okumaları da 429 alır, teslim doğrulaması bekler. Süren P2P işlemi varken başlatılmaz. Yalnız **kendi hesabımızın** envanteri okunur; SteamID repoya yazılmaz.
 
+Komutlar sunucuda, §K.10'daki `$AS_SKINORA` ve `$TRIAL` tanımlarıyla, `/opt/skinora` içinde koşar. Çıktı klasörü `skinora` kullanıcısınındır: komut root kabuğundan verildiği için `$HOME` `/root` olur ve rootless Docker orayı okuyamaz.
+
 ```bash
+install -d -o skinora -g skinora -m 700 /home/skinora/measurements
 # 1) Plan — --confirm-live olmadan hiçbir istek gitmez, dosya oluşmaz:
-mkdir -p "$HOME/measurements"
-$TRIAL run --rm --no-deps -v "$HOME/measurements:/out" \
+$TRIAL run --rm --no-deps --name skinora-o1 -v /home/skinora/measurements:/out \
   skinora-steam-sidecar node dist/tools/measureInventoryRate.js --steam-id <SteamID64> --out /out/o1.jsonl
 # 2) Ölçüm — aynı komut + --confirm-live. En çok 9 saat sürer: SSH kopunca durmaması için tmux içinde.
+
+# 3) Ölçüm boyunca, ikinci bir tmux bölmesinde: servisin kendi okumaları (5 dakikada bir).
+while true; do
+  date -u +%FT%TZ
+  $TRIAL exec -T skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics \
+    | grep '^skinora_steam_queue_requests_total'
+  sleep 300
+done >> /home/skinora/measurements/o1-service.txt
 ```
+
+**Servisin okumaları da aynı IP'den gider.** Araç yalnız kendi isteklerini sayar; o sırada servis de okuduysa gerçek hız yazılandan yüksektir. 3. adımdaki `skinora_steam_queue_requests_total` kaydı sonuçla birlikte değerlendirilir (sayaç servis yeniden başlayınca sıfırlanır; hiç okuma yoksa satır çıkmaz).
+
+**Durdurma** (ör. ilk 429'da süren P2P okuması varsa): tmux bölmesinde Ctrl+C, ya da başka bir kabuktan:
+
+```bash
+$AS_SKINORA docker stop skinora-o1                  # SIGTERM; araç özeti yazıp çıkar
+$AS_SKINORA docker kill --signal=TERM skinora-o1    # aynı sinyal, docker kill ile
+$AS_SKINORA docker kill skinora-o1                  # son çare (SIGKILL): özet yazılmaz, satırlar dosyada kalır
+```
+
+İlk iki yolda (ve Ctrl+C'de) araç yeni istek atmaz, süren isteği keser ve o ana kadarki `summary` satırını (`stopped`) yazar. 3. adımın döngüsü ayrıca Ctrl+C ile durdurulur.
 
 | Seçenek | Varsayılan (aynı zamanda üst sınır) | Ne |
 |---|---|---|
@@ -2536,6 +2558,6 @@ $TRIAL run --rm --no-deps -v "$HOME/measurements:/out" \
 
 - **İlk 429'da** o hız da üsttekiler de biter; sonra Steam envanteri yeniden verene kadar 2 dakikada bir yoklanır. Kalkma süresi bu yüzden aralık olarak yazılır (±2 dk). Yalnız envanterin kendisi "engel kalktı" sayılır, hata sayılmaz.
 - Üst üste 10 okuma 429 dışında bir nedenle başarısız olursa (gizli envanter, Steam arızası) durur.
-- **Çıktı:** her istek için bir JSON satırı (zaman, süre, HTTP durumu, eşya sayısı, hata), en sonda `summary` satırı; aynı özet ekrana da yazılır. Dosya zaten varsa araç başlamaz. Ctrl+C ile durdurulursa o ana kadarki satırlar dosyadadır, özet yoktur.
+- **Çıktı:** her istek için bir JSON satırı (zaman, süre, HTTP durumu, eşya sayısı, hata), en sonda `summary` satırı; aynı özet ekrana da yazılır. Dosya zaten varsa araç başlamaz. Yönlendirme izlenmez; 3xx cevap başarısız okuma sayılır.
 
-**Doğrulanmadı:** konteyner komutu ve Steam'e karşı çalışma (yalnız taklit sunucuyla sınandı).
+**Doğrulanmadı:** yukarıdaki sunucu komutları, konteynerde sinyalle durma ve Steam'e karşı çalışma (araç yalnız taklit sunucu ve testlerle sınandı).

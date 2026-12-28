@@ -1,6 +1,6 @@
 # T185 — Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi
 
-**Faz:** F10 (G1) | **Durum:** ⏳ Doğrulama tur 1 FAIL, düzeltmeler yapıldı; tur 2 bekliyor | **Tarih:** 2026-12-28
+**Faz:** F10 (G1) | **Durum:** ✓ Tamamlandı — doğrulama tur 2 PASS | **Tarih:** 2026-12-28
 
 ---
 
@@ -31,10 +31,10 @@ Yalnız Steam servisi (`sidecar-steam`) değişti; backend, veritabanı ve aray�
 | 5 | Çok sayfa, tek okuma, 20 / 10 sn | ✓ | 10 sayfa okunur, 11 sayfa okunamadı; iki okuma tek istek; süre testleri. Birleşen takas denetiminde örnek bir kez sayılır (tur 1, S1-1) |
 | 6 | 429 iki uçta ayrı kod, pencere büyür ve sıfırlanır | ✓ | 240 → 480 → 960 → 1.800 → 1.800; başarı sıfırlar; P2P uçlarında da kod + `retryAfterSeconds` |
 | 7 | Platform kuyruğu `queueClass` alır | ✓ | `PlatformAccountQueueClasses.test.ts`, `marketReads.test.ts` |
-| 8 | Ölçümler sınıf ve sonuca göre; Ö1'in ölçüm betiği | ✓ | Anonim kuyruk: `CommunityReadQueue.test.ts`. Platform okuma sayacı: `platformMetrics.test.ts`, `marketReads.test.ts`. Betik: `measureInventoryRate.ts` + 20 test (tur 1'de yoktu, S3-1) |
+| 8 | Ölçümler sınıf ve sonuca göre; Ö1'in ölçüm betiği | ✓ | Anonim kuyruk: `CommunityReadQueue.test.ts`. Platform okuma sayacı: `platformMetrics.test.ts`, `marketReads.test.ts`. Betik: `measureInventoryRate.ts` + 25 test (tur 1'de yoktu, S3-1) |
 | 9 | O1 (istisna 12), O3, O7 | ✓ | Aşağıdaki iki bölüm |
 
-O kuralları (O3 belge, O7 log): 05 v3.67, 08 v3.72, DEPLOY_RUNBOOK §Q.7 ve plan F10 v1.7 güncellendi. Log testi: ayırma kimliği hiçbir satırda yok; pazar yeri okumasının kendi satırlarında SteamID yok, yalnız gelen isteğin adres satırında var (bugünkü davranış).
+O kuralları (O3 belge, O7 log): 05 v3.67, 08 v3.72, DEPLOY_RUNBOOK §Q.7 ve plan F10 v1.8 güncellendi. Log testi: ayırma kimliği hiçbir satırda yok; pazar yeri okumasının kendi satırlarında SteamID yok, yalnız gelen isteğin adres satırında var (bugünkü davranış).
 
 ## P2P'de değişen (02 §24.1)
 
@@ -120,11 +120,39 @@ Bozmalar (her biri tek başına, sonra geri alındı):
 
 19 bozmanın 19'u kırmızı.
 
+## Doğrulama
+
+| Tur | Commit | Sonuç | Neden |
+|---|---|---|---|
+| 1 (2026-12-28) | `d73894c9` | ✗ FAIL | Ö1'in ölçüm betiği yoktu; birleşen takas denetimi aynı örneği iki kez bildiriyordu (⚠ PARA) |
+| 2 (2026-12-28) | `5fdcbb5c` | ✓ PASS | S1–S3 yok, 8 × S4; dokuz kriter karşılanıyor |
+
+**Tur 2 notlarının kapanışı** (aynı dalda; bu kapanış commit'i ayrıca doğrulanmadı; servis davranışı değişmedi, yalnız ölçüm aracı, testler ve belgeler):
+
+| Not | Ne | Yapılan |
+|---|---|---|
+| 1 (S4) | Ctrl+C konteynerde aracı durdurmayabilirdi (PID 1) | Araç `SIGINT` ve `SIGTERM`'i yakalar: yeni istek atmaz, süren isteği keser, özeti (`stopped`) yazıp çıkar. §Q.7'ye `docker stop` / `docker kill` yolları |
+| 2 (S4) | Runbook komutu rootless sunucuda `/root`'a bağlanırdı | §Q.7: `/home/skinora/measurements`, §K.10 kullanıcı düzeni. Sunucuda denenmedi |
+| 3 (S4) | "Okuma başına tek istek" testi istek sayısına bakmıyordu | Sunucuya giden istek sayısı da denetleniyor |
+| 4 (S4) | `index.ts` sınıf bağlantısı testsiz; eski test adı yanlış | Test adı düzeltildi; bağlantının sınanması plan T205 (3)'e yazıldı (burada test eklenmedi) |
+| 5 (S4) | Yönlendirmeler sayılmıyordu | Araç yönlendirme izlemez; 3xx başarısız okumadır (`redirect`) |
+| 6 (S4) | 240 sn yalnız kabaca ölçülür; 10 hata ölçümü bitirir | Plan T217 (1) |
+| 7 (S4) | Servisin kendi okumaları ölçüme karışır | §Q.7: ölçüm boyunca `skinora_steam_queue_requests_total` kaydı |
+| 8 (S4) | Gerçek uç kanıtı dar | Yönetici merge öncesi yeniler |
+
+Kapanış bozmaları (her biri tek başına, sonra geri alındı):
+
+| Bozma | Sonuç (düşen test) |
+|---|---|
+| araç: ikinci sayfa da okunur | kırmızı (1) |
+| araç: yönlendirme izlenir | kırmızı (1) |
+| araç: sinyaller yakalanmaz | kırmızı (2) |
+
 ## Testler
 
 | Ne | Sonuç |
 |---|---|
-| `sidecar-steam` vitest | 510/510 (83 yeni; 28'i tur 1 düzeltmesinde) |
+| `sidecar-steam` vitest | 515/515 (88 yeni; 28'i tur 1 düzeltmesinde, 5'i kapanışta) |
 | Tip denetimi, eslint, prettier | temiz |
 | Backend, CI birim süzgeci | 3.491/3.491 (`Skinora.Notifications.Tests` içindeki 16 test SQL Server istiyor; LocalDB ile koşuldu). Backend kodu değişmedi |
 | `scripts/grafana/*.test.mjs` | 18/18 ve 21/21 |
@@ -160,14 +188,16 @@ Yeni uç `X-Internal-Key` arkasında. Girdi doğrulanıyor (SteamID, sınıf, sa
 
 Tur 1 bu kanıtı dar buldu (S4-5): denemenin çıktı dosyası yok, kuyruk ve ayırma yolundan geçmiyor, takas kısıtı okuması denenmemiş. Bu turda da Steam'e istek atılmadı; madde **açık**, yöneticidedir.
 
+**Tur 2 not 8 (gerçek uç):** kanıtı yönetici merge öncesi yeniler.
+
 ## Notlar
 
 - Working tree: temiz (ayrı çalışma ağacı).
 - Main CI: 52193015584, 52193015538, 52189704447 — üçü de success.
-- Dış varsayım: Node 20'de `AbortSignal.any` (20.3+) — Dockerfile `node:20-alpine`. Yerel testler ve CI Node 24 kullanıyor. Doğrulama tur 1 kuyruk, okuma ve uç testlerini Node 20.20.2'de koştu (157/157); ölçüm aracı Node 20'de sınanmadı.
+- Dış varsayım: Node 20'de `AbortSignal.any` (20.3+) — Dockerfile `node:20-alpine`. Yerel testler ve CI Node 24 kullanıyor. Doğrulama tur 1 kuyruk, okuma ve uç testlerini Node 20.20.2'de koştu (157/157); doğrulama tur 2 ölçüm aracını da Node 20.20.2'de koştu. Kapanışta eklenen durdurma ve yönlendirme testleri yalnız Node 24'te koştu.
 - Yapım iki kez kesildi. İkinci kesintide `PlatformAccountQueue.ts`'te yarım kalmış bir bozma vardı; geri alındı ve bozmalar baştan koşuldu.
 
 ## Commit & PR
 
-- Dal: `task/T185-steam-kuyruk-siniflari` · kod `db386354`, tur 1 düzeltmesi `18627ced`
+- Dal: `task/T185-steam-kuyruk-siniflari` · kod `db386354`, tur 1 düzeltmesi `18627ced` · kapanış: tur 2 notları ve belgeler (sonraki commit)
 - PR: #431

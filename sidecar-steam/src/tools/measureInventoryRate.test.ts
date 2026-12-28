@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -148,7 +149,7 @@ describe('measureInventoryRate against a scripted Steam', () => {
   });
 
   it('one request per read, also when the inventory has more pages', async () => {
-    const { records } = await play(
+    const { records, sentAt } = await play(
       () => inventory(2, 2_500),
       '--rates',
       '4',
@@ -156,6 +157,7 @@ describe('measureInventoryRate against a scripted Steam', () => {
       '1',
     );
     expect(records).toHaveLength(4);
+    expect(sentAt).toHaveLength(4);
     expect(records[0]).toMatchObject({ status: 200, items: 2, totalItems: 2_500, error: null });
   });
 
@@ -256,6 +258,27 @@ describe('measureInventoryRate against a scripted Steam', () => {
       firstBlock: null,
     });
   });
+
+  it.each([
+    ['between two reads', () => inventory(1), 1],
+    ['between two probes', () => blocked, 1],
+  ])('stopped %s: no new request, and a summary', async (_when, answer, sent) => {
+    const steam = scripted(answer);
+    const stop = new AbortController();
+    let summary: MeasureSummary | undefined;
+    void measure(args(), {
+      fetchImpl: steam.fetchImpl,
+      record: () => {},
+      stop: stop.signal,
+    }).then((result) => (summary = result));
+    await vi.advanceTimersByTimeAsync(1_000);
+    stop.abort();
+    // No time passes: the wait itself is cut short.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(summary).toMatchObject({ endReason: 'stopped', requests: sent });
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(steam.sentAt).toHaveLength(sent);
+  });
 });
 
 describe('measureInventoryRate run', () => {
@@ -271,7 +294,11 @@ describe('measureInventoryRate run', () => {
     const steam = scripted(() => inventory(1));
     const out = join(dir, 'dry.jsonl');
     let text = '';
-    await run(runArgs(out), { fetchImpl: steam.fetchImpl, write: (t) => (text += t) });
+    await run(runArgs(out), {
+      fetchImpl: steam.fetchImpl,
+      write: (t) => (text += t),
+      signals: new EventEmitter(),
+    });
     expect(steam.sentAt).toEqual([]);
     expect(existsSync(out)).toBe(false);
     expect(text).toContain('4080 reads, 480 min');
@@ -297,9 +324,10 @@ describe('measureInventoryRate run', () => {
     let text = '';
     const live = runArgs(out, '--confirm-live', '--max-requests', '1');
     try {
-      await run(live, { fetchImpl, write: (t) => (text += t) });
+      const signals = new EventEmitter();
+      await run(live, { fetchImpl, write: (t) => (text += t), signals });
       // A second run does not write into the first one's file, nor send anything.
-      await expect(run(live, { fetchImpl, write: () => {} })).rejects.toThrow(/EEXIST/);
+      await expect(run(live, { fetchImpl, write: () => {}, signals })).rejects.toThrow(/EEXIST/);
     } finally {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
@@ -319,5 +347,63 @@ describe('measureInventoryRate run', () => {
     expect(lines[1]).toMatchObject({ type: 'summary', endReason: 'request_limit', requests: 1 });
     expect(written + text).not.toContain(STEAM_ID);
     expect(text).toContain('Ended: request_limit, 1 requests.');
+  });
+
+  it.each(['SIGINT', 'SIGTERM'])(
+    '%s cuts the request under way, sends no other and writes the summary',
+    async (name) => {
+      const signals = new EventEmitter();
+      const steam = scripted(() => {
+        setImmediate(() => signals.emit(name));
+        return 'hang';
+      });
+      const out = join(dir, `${name}.jsonl`);
+      let text = '';
+      const startedAt = Date.now();
+      await run(runArgs(out, '--confirm-live'), {
+        fetchImpl: steam.fetchImpl,
+        write: (t) => (text += t),
+        signals,
+      });
+      // Cut by the signal, not by the request's own time limit.
+      expect(Date.now() - startedAt).toBeLessThan(REQUEST_TIMEOUT_MS / 2);
+      expect(steam.sentAt).toHaveLength(1);
+      const lines = readFileSync(out, 'utf8')
+        .trimEnd()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toMatchObject({ type: 'request', status: null, error: 'stopped' });
+      expect(lines[1]).toMatchObject({ type: 'summary', endReason: 'stopped', requests: 1 });
+      expect(lines[1].rates[0]).toMatchObject({ result: 'cut_short', requests: 1 });
+      expect(text).toContain('Ended: stopped, 1 requests.');
+      expect(signals.listenerCount(name)).toBe(0);
+    },
+  );
+
+  it('does not follow a redirect: one request, a failed read', async () => {
+    let asked = 0;
+    const server = createServer((req, res) => {
+      asked += 1;
+      res.writeHead(302, { Location: String(req.url) }).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    const fetchImpl = ((input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, init);
+    }) as unknown as typeof fetch;
+    const records: RequestRecord[] = [];
+    try {
+      await measure(args('--max-requests', '1'), {
+        fetchImpl,
+        record: (line) => records.push(line),
+      });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(asked).toBe(1);
+    expect(records[0]).toMatchObject({ status: 302, items: null, error: 'redirect' });
   });
 });

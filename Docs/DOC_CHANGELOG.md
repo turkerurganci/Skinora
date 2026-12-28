@@ -507,6 +507,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-28 (**T185 kapanışı (`plan/11_F10.md` v1.8):** T205 (3) platform okuma sayacının sınıf bağlantısı da sınanır; T217 (1) Ö1 planı yoklama aralığını ve 10 başarısız okuma sınırını hesaba katar. Ana dosya değişmedi.)
+
 2026-12-28 (**T185 düzeltme (`plan/11_F10.md` v1.7; ⚠ PARA):** T186 (3) `joined: true` cevabı örnek katmaz; T205 (3) pazar yeri isteğinin bekletmesi istek başınadır ve birikir, bütçe buna göre kurulur. Ana dosya değişmedi.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v1.21; `plan/11_F10.md` v1.6, `plan/11_F9.md` v1.49 (⚠ PARA):** F10'un T172t koşulu karşılandı; T222'ye (14) imza öncesi TRON hataları (backlog `TronPreSignErrorsLookUnknown`), 15 kriter; T179 (11)'den gereksiz kalan backlog kapatma ibaresi çıktı; T178, T179, FK10-2 atıfları. İki dal `plan/11_F9.md` v1.48 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
@@ -603,6 +605,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-28 (**T185 kapanışı:** §Q.7: çıktı klasörü `/home/skinora/measurements`; durdurma yolu (Ctrl+C, `docker stop`, `docker kill`); ölçüm boyunca `skinora_steam_queue_requests_total` kaydı; yönlendirme izlenmez.)
 
 2026-12-28 (**T185 düzeltme:** yeni §Q.7 anonim envanter okumasının hız ölçümü (Ö1 aracı; çalıştırma T217); §Q.4 okuma sayacında `class` etiketi.)
 

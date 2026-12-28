@@ -63,7 +63,7 @@ describe('platform metrics (T172g)', () => {
     expect(text).toContain(`${name}{class="MARKET_VERIFY",result="read"} 2`);
   });
 
-  it('session_up and reads_total{result} carry the contract names and only the result label', async () => {
+  it('session_up and reads_total carry the contract names and refuse an unknown label', async () => {
     metrics.platformSessionUp.set(0);
     metrics.partnerInventoryReadsTotal.inc({ result: 'rate_limited' });
     const text = await scrape();

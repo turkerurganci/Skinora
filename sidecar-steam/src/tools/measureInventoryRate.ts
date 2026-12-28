@@ -21,6 +21,10 @@ import { INVENTORY_LANGUAGE } from '../trade/InventoryService.js';
  *   Steam answers with the inventory; the lift time is known to within one
  *   probe interval.</item>
  *   <item>The defaults of the two `--max-…` options are also their ceilings.</item>
+ *   <item>`SIGINT` / `SIGTERM` stop it: no new request, the one under way is cut
+ *   off, and the summary of what was measured is written.</item>
+ *   <item>Redirects are not followed, so one read never becomes several requests;
+ *   a 3xx answer is a failed read.</item>
  * </list>
  *
  * <para>
@@ -130,7 +134,9 @@ export type EndReason =
   | 'block_lifted'
   | 'request_limit'
   | 'time_limit'
-  | 'too_many_failures';
+  | 'too_many_failures'
+  /** A person or the system asked the tool to stop. */
+  | 'stopped';
 
 export interface MeasureSummary {
   type: 'summary';
@@ -153,6 +159,8 @@ export interface MeasureSummary {
 export interface MeasureDeps {
   fetchImpl: typeof fetch;
   record: (line: RequestRecord) => void;
+  /** Aborted: end now and return the summary so far. */
+  stop?: AbortSignal;
 }
 
 /** Time and waiting go through `Date.now` / `setTimeout`, which the tests fake. */
@@ -172,6 +180,7 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
   let liftedAt: number | null = null;
 
   const limitReached = (nextAt: number): EndReason | null => {
+    if (deps.stop?.aborted) return 'stopped';
     if (requests >= args.maxRequests) return 'request_limit';
     return nextAt >= deadline ? 'time_limit' : null;
   };
@@ -184,7 +193,7 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
       type: 'request',
       phase,
       ratePerMinute,
-      ...(await readInventoryPage(args.steamId, deps.fetchImpl)),
+      ...(await readInventoryPage(args.steamId, deps.fetchImpl, deps.stop)),
     };
     deps.record(line);
     return line;
@@ -201,7 +210,8 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
       while (nextAt < rateEnd) {
         const limit = limitReached(nextAt);
         if (limit) return limit;
-        await sleepUntil(nextAt);
+        await sleepUntil(nextAt, deps.stop);
+        if (deps.stop?.aborted) return 'stopped';
         rate.result = 'cut_short';
         const sentAt = Date.now();
         const line = await readOnce('rate', ratePerMinute);
@@ -212,8 +222,10 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
           firstBlock = { at: Date.now(), ratePerMinute, requestsBefore: requests - 1 };
           return null;
         }
-        failures = line.items === null ? failures + 1 : 0;
         if (line.items !== null) rate.inventories += 1;
+        // Before the failure count: a read cut off by the stop is not Steam's failure.
+        if (deps.stop?.aborted) return 'stopped';
+        failures = line.items === null ? failures + 1 : 0;
         if (failures >= MAX_CONSECUTIVE_FAILURES) return 'too_many_failures';
         // Start to start; a slow answer delays the next read, never bunches them.
         nextAt = Math.max(sentAt + intervalMs, Date.now());
@@ -230,7 +242,8 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
       const nextAt = Date.now() + PROBE_INTERVAL_MS;
       const limit = limitReached(nextAt);
       if (limit) return limit;
-      await sleepUntil(nextAt);
+      await sleepUntil(nextAt, deps.stop);
+      if (deps.stop?.aborted) return 'stopped';
       const line = await readOnce('recovery', ratePerMinute);
       if (line.status === 429) lastBlockedAt = Date.now();
       // Only the inventory itself proves the block is over; an error does not.
@@ -266,13 +279,14 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
 async function readInventoryPage(
   steamId: string,
   fetchImpl: typeof fetch,
+  stop?: AbortSignal,
 ): Promise<Omit<RequestRecord, 'type' | 'phase' | 'ratePerMinute'>> {
   const startedAt = Date.now();
   let status: number | null = null;
   let body: string | null = null;
   // The fetcher reports a failure as a message only; the status is taken here.
   const capture = (async (input: string, init?: RequestInit) => {
-    const response = await fetchImpl(input, init);
+    const response = await fetchImpl(input, { ...init, redirect: 'manual' });
     status = response.status;
     body = await response.text();
     return { ok: response.ok, status, text: async () => body, json: async () => JSON.parse(body!) };
@@ -280,6 +294,8 @@ async function readInventoryPage(
 
   const cutOff = new AbortController();
   const timer = setTimeout(() => cutOff.abort(), REQUEST_TIMEOUT_MS);
+  const cutOnStop = (): void => cutOff.abort();
+  stop?.addEventListener('abort', cutOnStop);
   let failure: unknown = null;
   try {
     await new HttpInventoryFetcher({ fetchImpl: capture }).fetchPaged(
@@ -293,12 +309,14 @@ async function readInventoryPage(
     failure = err;
   } finally {
     clearTimeout(timer);
+    stop?.removeEventListener('abort', cutOnStop);
   }
 
   const page = status === 200 ? parseInventoryPage(body) : null;
   let error: string | null = null;
-  if (cutOff.signal.aborted) error = 'timeout';
+  if (body === null && cutOff.signal.aborted) error = stop?.aborted ? 'stopped' : 'timeout';
   else if (body === null) error = `network: ${networkErrorCode(failure)}`;
+  else if (status !== null && status >= 300 && status < 400) error = 'redirect';
   else if (status === 200 && page === null) error = 'not an inventory';
   return {
     at: new Date(startedAt).toISOString(),
@@ -333,9 +351,19 @@ function networkErrorCode(err: unknown): string {
   return err instanceof Error ? err.name : 'unknown';
 }
 
-function sleepUntil(at: number): Promise<void> {
+/** Returns early when `stop` is aborted. */
+function sleepUntil(at: number, stop?: AbortSignal): Promise<void> {
   const waitMs = at - Date.now();
-  return waitMs <= 0 ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, waitMs));
+  if (waitMs <= 0 || stop?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      stop?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, waitMs);
+    stop?.addEventListener('abort', done);
+  });
 }
 
 function toMinutes(ms: number): number {
@@ -375,7 +403,15 @@ export function describeSummary(summary: MeasureSummary): string {
 export interface RunDeps {
   fetchImpl: typeof fetch;
   write: (text: string) => void;
+  /** Where `SIGINT` and `SIGTERM` arrive. */
+  signals: Pick<NodeJS.EventEmitter, 'on' | 'off'>;
 }
+
+/**
+ * Both must be caught: in a container the tool is PID 1, where a signal without
+ * a handler does nothing.
+ */
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
 /** The whole tool, after `main` picks the real network and terminal. */
 export async function run(argv: readonly string[], deps: RunDeps): Promise<void> {
@@ -389,15 +425,27 @@ export async function run(argv: readonly string[], deps: RunDeps): Promise<void>
   // and an unwritable path costs no request.
   writeFileSync(args.out, '', { flag: 'wx' });
   const append = (line: object): void => appendFileSync(args.out, `${JSON.stringify(line)}\n`);
-  const summary = await measure(args, { fetchImpl: deps.fetchImpl, record: append });
-  append(summary);
-  deps.write(describeSummary(summary));
+  const stop = new AbortController();
+  const onSignal = (): void => stop.abort();
+  for (const name of STOP_SIGNALS) deps.signals.on(name, onSignal);
+  try {
+    const summary = await measure(args, {
+      fetchImpl: deps.fetchImpl,
+      record: append,
+      stop: stop.signal,
+    });
+    append(summary);
+    deps.write(describeSummary(summary));
+  } finally {
+    for (const name of STOP_SIGNALS) deps.signals.off(name, onSignal);
+  }
 }
 
 if (require.main === module) {
   run(process.argv.slice(2), {
     fetchImpl: fetch,
     write: (text) => process.stdout.write(text),
+    signals: process,
   }).then(
     () => process.exit(0),
     (err: unknown) => {
