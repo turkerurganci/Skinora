@@ -1,6 +1,6 @@
 # T177 — Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) | **Tarih:** 2026-12-28
+**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor) | **Tarih:** 2026-12-28
 
 ---
 
@@ -61,7 +61,7 @@ Düzeltmeden sonra beklentileri ters çevrildi (`SanctionedDestinationTests`).
 | 6 | AD40 nedeni, AD41 geçersiz kılmaz, yönlendirme yok, ön yüz + 4 dil | ✓ | `The_Approval_List…`, `An_Approved_Held_Row…`, `A_Limit_Release…`, `OutboundApprovalPanel.test.tsx` |
 | 7 | Para alarmı, aynı satır için yinelenmez | ✓ | `The_Alarm_Gauge_Follows_Each_Held_Row`, `NotificationAlertingProvisioningTests` (4 saatlik hatırlatma için bkz. "Emin olmadıklarım" 1) |
 | 8 | O2: listeleme ile gönderim; listeleme ile adres değiştirme | ✓ | `SanctionedDestinationRaceTests` (15) |
-| 9 | O1, O3, O4; backlog satırı | ✓ | Aşağıda; 02 v5.10, 05 v3.66, 07 v4.47, DEPLOY_RUNBOOK |
+| 9 | O1, O3, O4; backlog satırı | ✓ | Aşağıda; 02 v5.10, 04 v4.35, 05 v3.69, 07 v4.48, DEPLOY_RUNBOOK |
 
 ## Bozmalar
 
@@ -118,11 +118,53 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 3. **Açık ilanın kullanılmayan ağ seçeneği de satıcıyı işaretletir.** 02 §21.1 "sahibin adresi" dediği için güvenli yön seçildi.
 4. **Listeden çıkarmak dondurmayı kaldırmaz** (07 §9.25, eski kural). Aktif işlemin ödemesi, dondurma da kalkınca gider.
 5. **Yönetici dondurmayı kaldırıp işareti açık bırakırsa**, kullanıcının listedeki adresle sonraki girişi ya da adres kaydı işlemi yeniden dondurur. Kriter 2'nin sonucudur.
-6. **Aynı anda oluşturulan / kabul edilen işlem** taramadan kaçabilir; para yine gitmez (backlog ⚪ `SanctionsListingRacesNewTransaction`). Liste kaydı ile tarama arasında süreç çökerse de aynıdır.
+6. **Aynı anda oluşturulan / kabul edilen işlem** taramadan kaçabilir; para yine gitmez (backlog ⚪ `SanctionsListingRacesNewTransaction`). Liste kaydı ile tarama arasında süreç çökerse de aynıdır; ikisinde de aynı AD23 isteği yinelenince tarama tamamlanır.
 7. **Gönderim kilitlenmeye kurban giderse** o tur hatayla biter, satır bir dakika sonra gider; T172t'den beri böyle (backlog ⚪ `ClaimDeadlockEndsDispatchRun`).
 8. **İade günlük tavanı:** adres tam gönderim turu sırasında listeye girerse, gitmeyen iade o günün tavanından yer tutabilir. Yön güvenlidir (daha az para çıkar).
 9. **Ethereum'da önceden denenmiş satır** listeye giriş anından önce zincire gitmiş olabilir; satır `PENDING` bekler ve damgası doludur. Runbook §M.5 "önce gezgine bakın" der.
-10. **Öteki dört iade türü artık işlem satırını kilitler** ve `RowVersion`'ı ilerletir; o anda işlemi değiştiren istek var olan 409'u alabilir.
+10. **Öteki dört iade türü artık işlem satırını kilitler** ve `RowVersion`'ı ilerletir; o anda işlemi değiştiren istek var olan 409'u alabilir (doğrulama S4-4; kilidin bilinçli sonucu, pencere milisaniyelik).
+11. **İşaret açıkken yapılan yeni dondurma yöneticiye bildirilmez**, yalnız denetim kaydı yazılır (S4-6; backlog ⚪ `HoldUnderOpenFlagNotNotified`).
+12. **Backend yeniden başlayınca** alarm göstergesi ilk gönderim turuna kadar yok olur; Grafana aynı satır için "çözüldü" ve yeni alarm gönderebilir (S4-7; tahmin, ölçülmedi).
+13. **`WalletAddressService`'teki `ChangeTracker.Clear()` testle korunmuyor** (S4-9): kaldırılınca test kırılmaz; savunma amaçlı bırakıldı.
+14. **Yinelenen AD23 isteği**, incelemesi kapanmış ya da dondurması elle kaldırılmış ama adresi hâlâ taşıyan kullanıcıyı yeniden işaretler / dondurur. Girişteki kuralla aynıdır.
+15. **Aynı adres için iki AD23 taraması aynı anda çalışırsa** aktif işlemi olmayan kullanıcıda iki işaret doğabilir (koddan okundu, ölçülmedi). Para ve dondurma etkilenmez.
+
+## Doğrulama tur 1 ve kapanış
+
+**Sonuç: PASS** (`30777639`; 1 × S3 ⚠ GÜVENLİK, 1 × S1, 9 × S4). Yaptırımlı adrese imza isteği gidebilen bir yol bulunmadı. Bulgular birleştirmeden önce kapatıldı; önce `origin/main` (T185) birleştirildi, çakışmalar yalnız belgelerdeydi.
+
+| Bulgu | Ne yapıldı |
+|---|---|
+| S3-1 tarama bir kullanıcının hatasında kesiliyor, yeniden çalışmıyor | Her kullanıcı ayrı işlenir; hata loglanır, yarım kalan kayıtlar temizlenir, ötekiler sürer. Sonunda istek 500 döner, log kaç kullanıcının işlenemediğini yazar (adres yazılmaz). Adres zaten listedeyken (iki dönüş yerinde de) tarama yeniden çalışır; tamamlanırsa 409, tamamlanmazsa 500 |
+| S1-1 04 S22 eski | Yaptırımlı alıcı nedeni, onaylı satırın listede kalması ve tavan tablosundaki kapalı düğme yazıldı |
+| S4-1, S4-2 eksik testler | İki test eklendi; M07 ve M21 artık kırmızı |
+| S4-3 yanıltıcı yorum | `ClaimOtherRefundAsync` yorumu düzeltildi: günlük tavan damgası kalır. Davranış aynı |
+| S4-5 tavana takılı ve yaptırımlı iade | AD42 409 `DESTINATION_SANCTIONED` döner ve hiçbir şey yazmaz; AD40 `limitHeldRows[].blockReason`; S22'de düğme kapalı, nedeni var olan metinle görünür. `deposit-refund-daily-limit-held` alarmı satır beklediği sürece yine çalar |
+| S4-8 runbook | 37 para alarmı; alarm metni §M.5'e gönderir |
+| S4-4, S4-6, S4-7, S4-9 | Yukarıda bilinen sınırlar 10–13; S4-6 backlog'da |
+
+Yol üstünde düzeltilen belge hatası: §M.5 olmayan bir "Yaptırım listesi" ekranına gönderiyordu; artık §O.1'deki API yordamına gönderir.
+
+**Yeni testler:** `SanctionsScanRepeatTests` (4), `SanctionedDestinationTests`'e 3, ön yüzde 1. Bu görevin kendi testi `A_Limit_Release_Does_Not_Get_A_Refund_Past_The_List`'te sıra değişti (önce serbest bırakma, sonra listeleme), çünkü AD42 artık listedeki alıcıyı reddediyor; beklenti aynı.
+
+**Kapanış bozmaları: 12 / 12 kırmızı** (her biri ayrı derlemede; sonunda dosyaların geri alındığı diff ile denetlendi):
+
+| Bozma | Kırmızı / koşulan |
+|---|---|
+| Tarama ilk hatada durur | 2 / 4 |
+| Hatadan sonra `ChangeTracker` temizlenmez | 1 / 4 |
+| Tamamlanmayan tarama başarı döner | 2 / 4 |
+| Adres listedeyken tarama çalışmaz | 3 / 4 |
+| Eklemeyi kaybeden istek taramaz | 1 / 4 |
+| Eklemeyi kaybeden istek temizlemeden tarar | 1 / 4 |
+| Listedeki yazım yerine girilen yazım taranır | 1 / 4 |
+| AD42 listeye bakmaz | 1 / 58 |
+| AD40 tavan satırında neden yok | 1 / 58 |
+| M07 alıcı iadesinde neden sırası ters | 1 / 58 |
+| M21 sabitlenmiş adres harf duyarsız | 1 / 58 |
+| S22'de düğme açık kalır | 1 / 16 (vitest) |
+
+**Kapanış koşuları:** birim 3.497 / 3.497 (Release, CI süzgeci); entegrasyon (LocalDB) Fraud 82 / 82, Transactions 869 / 869, API 1.202 / 1.203; tek kırmızı, yeni AD42 hatasının eşleme tablosunda satırı olmamasıydı. İki satır eklendi (yalnız test dosyası değişti), o sınıf ve ilgili testler yeniden koşuldu: 309 / 309. Tam küme bu eklemeden sonra bir daha koşulmadı; vitest 944 geçti, 1 atlandı; eslint, `tsc`, `i18n:check` temiz.
 
 ## Dış uçlar ve başlangıç durumu
 
@@ -133,4 +175,4 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 
 ## Commit'ler ve PR
 
-`dfbed62a` yeniden üretim · `5bcc8357` kod ve testler · `f16dd047` alarm ve ön yüz · `11ca70f0` belgeler · PR #432
+`dfbed62a` yeniden üretim · `5bcc8357` kod ve testler · `f16dd047` alarm ve ön yüz · `11ca70f0` belgeler · `e6878adf` main (T185) birleştirmesi · `f02375cf` kapanış kodu ve testleri · `7a32af5c` kapanış belgeleri · PR #432
