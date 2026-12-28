@@ -1,6 +1,6 @@
 # T176 — Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, doğrulama bekliyor) | **Tarih:** 2026-12-28
+**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama tur 1 PASS, bulgular kapatıldı; dar yeniden bakış bekliyor) | **Tarih:** 2026-12-28
 
 ---
 
@@ -75,7 +75,54 @@ Kilit sırası: `Transactions`, sonra `BlockchainTransactions`.
 | 10 | Kabul edilmiş satır yoksa: P2P bugünkü hesap + alarm; pazar yeri iade yok + alarm | ✓ | `P2P_Refund_Without_…`, `Marketplace_Refund_Without_…`. Kanal T181'de geldiği için pazar yeri kuralı parametreyle sınandı |
 | 11 | O1, O3, backlog | ✓ | Aşağıda; 03, 05, 06, 07, DEPLOY_RUNBOOK, `rules.yml`, backlog |
 
-## Test Sonuçları
+## Doğrulama tur 1 (PASS) ve kapanış
+
+Tur 1 (2026-12-28, `f5136dc6`): **PASS**, 11/11 kriter; S1 × 1, S4 × 4. Çift iade, kaybolan ödeme ya da çift alarm bulunmadı. Beş bulgu da birleştirmeden önce kapatıldı; dar yeniden bakış bekliyor.
+
+| Bulgu | Yapılan |
+|---|---|
+| 1 (S1) Tamamlanmış işleme gelen ödeme `EXCESS_REFUND` açıyordu | Koşul bitmiş işlem kümesinin tamamına bakar (`TransactionStatusSets.Terminal`): `LATE_PAYMENT_REFUND`. Tutar (50,5) ve hedef aynı. Altı bitmiş durum × iki ağ sınandı (`REFUNDED` dahil) |
+| 2 (S4) Karar verilemeyen ödemeyi kimse görmüyordu, iptal "iade edildi" diyordu | Aşağıda "Alarm" ve "İptal cevabı" |
+| 3 (S4) Geçiş büyük tabloda yavaştı | Tablo değişkenleri yerine indeksli geçici tablolar; ölçüm aşağıda |
+| 4 (S4) Üç korumanın belirli testi yoktu | Yinelenen webhook (iki uç), yönetici iptalinin ve dondurma kaldırmanın (iki dal) 409'u için testler |
+| 5 (S4) Belge eksikleri | 05 §12.2 test listesi; `RefundSourceUnknown` ve `REFUND_WITHOUT_ACCEPTED_PAYMENT` 05 §12.7/§12.12 ve DEPLOY_RUNBOOK §K.10'da |
+
+**T172t dışlama kuralı.** Beklenen sonuç değişmedi: `PayoutRefundExclusivity` yalnız `SELLER_PAYOUT` ve `BUYER_REFUND`'a bakar, `EXCESS_REFUND` de `LATE_PAYMENT_REFUND` de kapsam dışıdır. Testte satıcı ödemesi onaylanmış tamamlanmış işlemde yalnız yeni gelen para gönderildi, satıcı ödemesi satırı değişmedi. T177 birleştirildikten sonra yaptırımlı hedef denetimi bütün iade türlerine, dolayısıyla iki türe de aynı uygulanır.
+
+**Alarm.** Ölçüt: aynı satırda **10 başarısız tur** (30 sn'lik taramayla yaklaşık 5 dk). Tur, satır karar verilemeden bırakıldığında ya da adım hata verdiğinde sayılır; dondurma ve iptal edilen istek sayılmaz, adımın kendi içindeki kilitlenme denemeleri tek turdur. Sayaç satırın `RetryCount`'udur (gelen satırda kullanılmıyordu, yeni kolon yok). 10'a ulaşan tur alarmı aynı commit'te yazar ve sayaç orada durur: yeniden başlatma ya da aynı anda iki tur ikinci alarm üretmez. Yol: `IRefundBlockedAlertService`, neden `PaymentUndecided` → yönetici gelen kutusu ve para alarmı. Satır yine her turda denenir.
+
+**İptal cevabı.** `paymentRefunded` (iptal ve dondurmadan iptal), adım çalıştıktan sonra okunur: kabul edilmiş ödemenin iadesi istendiyse ya da bu iptalle bir ödemenin iadesi açıldıysa `true`. Karar verilemeyen, eşik altı kalan ya da kaynağı bilinmeyen eski iade yüzünden durdurulan ödemede `false`. Yeni alan yok; ön yüz bu alanı kullanmıyor (kodda arandı). İptalin denetim kaydı adımdan önce yazıldığı için orada `PaymentRefunded` yalnız kabul edilmiş ödemeyi anlatır, `HadUndecidedPayment` sonuçsuz ödeme olduğunu söyler.
+
+**Geçiş: eski ve yeni ifade aynı veride.** Gerçek şemada (LocalDB) rastgele geçmiş üretildi: yeni geçiş uygulandı, sonuçlar okundu, silindi, eski ifade aynı satırlarda koşuldu, satırlar ve inceleme kayıtları karşılaştırıldı. Karşılaştırma testi geçiciydi, repoda değil.
+
+| Veri | Satır | Geçişin tamamı (yeni) | Yalnız doldurma (eski) | Farklı satır | İnceleme kaydı |
+|---|---|---|---|---|---|
+| Rastgele, tohum 1 / 2 / 3 (1.500 işlem) | 5.996 / 6.048 / 5.881 | 2,7 / 0,9 / 0,6 sn | 4,5 / 4,6 / 5,0 sn | 0 / 0 / 0 | aynı |
+| Rastgele, tohum 4 (20.000 işlem) | 79.829 | 5,2 sn | 39,7 sn | 0 | aynı (14.235) |
+| Düzgün: iki tam ödeme + bir iade (20.000 işlem) | **60.008** | **2,7 sn** | 20,6 sn | 0 | aynı |
+
+Doğrulayıcının 60.000 satırda ölçtüğü 547 sn burada yinelenmedi (eski ifade 20,6 sn); veri biçimi ve makinenin yükü farklı olabilir. Yeni ifade iki veri biçiminde de saniyeler sürüyor. Geçici tabloların metin kolonları `COLLATE DATABASE_DEFAULT` taşır: tempdb'nin harf kuralı veritabanınınkinden farklıysa sonuç değişmesin.
+
+**Bozmalar (kapanış).** Her biri `PaymentOutcomeFinishedAndFailedTests` (33 test) ile koşuldu, sonra geri alındı.
+
+| # | Bozma | Sonuç | Kırmızı olan test |
+|---|---|---|---|
+| 20a | yinelenen kesinleşme karar vermiyor | KIRMIZI (1) | `A_Replayed_Confirmation_Decides_A_Payment_Left_Without_A_Result` |
+| 20b | yinelenen geç bildirim karar vermiyor | KIRMIZI (1) | `A_Replayed_Late_Report_Decides_A_Payment_Left_Without_A_Result` |
+| 21 | yönetici iptalinde 409 yakalanmıyor | KIRMIZI (1) | `A_Cancel_That_Loses_To_A_Payment_Answers_Conflict_And_Writes_Nothing` |
+| 22 | dondurma kaldırmada 409 yakalanmıyor | KIRMIZI (2) | `A_Release_That_Loses_To_Another_One_Answers_Conflict_And_Writes_Nothing` |
+| K1 | tamamlanmış işlem geç ödeme sayılmıyor | KIRMIZI (2) | `A_Payment_For_A_Finished_Transaction_Goes_Back_As_A_Late_Payment` |
+| K2 | karar verilemeyen satır sayılmıyor | KIRMIZI (2) | `A_Payment_That_Stays_Undecidable_Raises_One_Alarm_And_Is_Still_Tried`, `Two_Runs_At_Once_On_The_Last_Try_Raise_One_Alarm` |
+| K3 | hata veren tur sayılmıyor | KIRMIZI (1) | `A_Payment_That_Stays_Undecidable_Raises_One_Alarm_And_Is_Still_Tried` |
+| K4 | alarm her turda yineleniyor | KIRMIZI (3) | `A_Payment_That_Stays_Undecidable_Raises_One_Alarm_And_Is_Still_Tried`, `Two_Runs_At_Once_On_The_Last_Try_Raise_One_Alarm` |
+| K5 | ilk hatada alarm | KIRMIZI (2) | `A_Passing_Failure_Raises_No_Alarm` |
+| K6 | cevap açılmamış iadeyi söylüyor | KIRMIZI (8) | `A_Cancel_Does_Not_Report_A_Refund_Stopped_By_An_Older_One_Of_Unknown_Source`, `A_Cancel_Does_Not_Report_A_Refund_That_Was_Not_Opened`, `A_Cancel_Does_Not_Report_A_Refund_When_The_Payment_Is_Below_The_Minimum` |
+| K7 | kaynağı bilinmeyen iade cevapta yok sayılıyor | KIRMIZI (2) | `A_Cancel_Does_Not_Report_A_Refund_Stopped_By_An_Older_One_Of_Unknown_Source` |
+| K8 | önceki iade yeni sayılıyor | KIRMIZI (4) | `A_Cancel_Does_Not_Report_A_Refund_Stopped_By_An_Older_One_Of_Unknown_Source`, `A_Cancel_Does_Not_Report_The_Refund_Of_An_Earlier_Rejected_Payment` |
+
+**Testler (kapanış, `origin/main` birleştirmesinden sonra):** `origin/main` `642f0dfc` (T177 dahil) üstünde. Bütün birim testleri 3.501/3.501. Entegrasyon ve sözleşme (LocalDB) 2.639/2.639: Transactions 951, API 1.318, Notifications 100, Fraud 82, Platform 77, Disputes 62, Admin 22, Shared 21, Payments 6. `dotnet format --verify-no-changes --severity error` temiz, derleme 0 hata. Ön yüz değişmedi. Bozmalar ve geçiş ölçümü birleştirmeden önce yapıldı, sonra yinelenmedi.
+
+## Test Sonuçları (yapım, tur 1 öncesi)
 
 | Tür | Sonuç |
 |---|---|
@@ -151,7 +198,9 @@ T177 ve T185'in dosyalarına dokunulmadı.
 5. **`RefundSourcePaymentId` yanlış token iadesinde de yazılır** (gelen token satırına). Plan yalnız ödemeyi anıyordu; aynı tekillik orada da korur.
 6. **Pazar yeri iade kuralı** `HandleAsync(…, requiresAcceptedPayment: true)` ile hazır ve sınanmış, ama kanalı T181 bağlar.
 7. **Dondurma kaldırma yanıtındaki `status`** artık ödeme işlendikten sonraki durumdur (07 §9.22). Panel ekranı yanıttan sonra işlemi yeniden okur; ön yüz değişmedi.
-8. **`Type` kolonu `nvarchar(40)` oldu** (yeni indeksin parçası). Onu okuyan 8 CHECK ve 4 indeks düşürülüp aynen geri konur; tablo büyükse geçiş uzar.
+8. **Eski `COMPLETED` işlemdeki `LATE_PAYMENT_REFUND` satırı geçişte ödemeye bağlanmaz**, inceleme listesine düşer: geçiş "geç"i `CancelledAt`'tan anlar, tamamlanmış işlemde o boştur. Güvenli yöndür (kendiliğinden iade açılmaz) ve kapanışta sonuçlar aynı kalsın diye değiştirilmedi. Böyle satır beklenmez: tamamlanan işlemin adresi izlenmiyor.
+9. **`paymentRefunded: true`, kabul edilmiş ödemede iadenin istendiğini söyler;** iade satırını birkaç saniye sonra olay tüketicisi açar. Tüketici eşik altı bulursa (en küçük işlem tutarında beklenmez) iade açılmaz ve yönetici uyarılır.
+10. **`Type` kolonu `nvarchar(40)` oldu** (yeni indeksin parçası). Onu okuyan 8 CHECK ve 4 indeks düşürülüp aynen geri konur; 60.008 satırda geçişin tamamı 2,7 sn (LocalDB).
 
 ## Gerçek Uç
 - Gerçek uç: yok. Dış servise giden isteğin biçimi değişmedi; ücret tahmini aynı uçtan, yalnız daha erken sorulur.
@@ -170,7 +219,7 @@ T177 ve T185'in dosyalarına dokunulmadı.
 ## Known Limitations / Follow-up
 1. Zamana bakan hâller (`BlockTime`, `AWAITING_DECISION`, günlük tartma) T181 ve T199'dadır.
 2. Eşik altı ödeme P2P'de depozitte kalır, yeniden tartılmaz (05 §12.7).
-3. Karar verilemeyen satır (ör. depozit adresi kaydı eksik) hata günlüğüne yazılır ve her turda yeniden denenir; ayrı alarmı yok.
+3. Karar verilemeyen satır (ör. depozit adresi kaydı eksik) her turda yeniden denenir; 10 başarısız turda bir kez para alarmı verilir (kapanış).
 
 ## Notlar
 - Working tree: temiz (`C:\projects\Escrow-T176`, `origin/main` `3c71cc79`'dan).

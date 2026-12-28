@@ -180,6 +180,7 @@ function DepositRefundLimitSection({
   held: DepositRefundHeldRow[];
 }) {
   const t = useTranslations("adminWallets.approvals.limit");
+  const tAll = useTranslations("adminWallets");
   const tType = useTranslations("adminWallets.outboundType");
   const locale = useLocale();
   const [releasing, setReleasing] = useState<DepositRefundHeldRow | null>(null);
@@ -248,11 +249,24 @@ function DepositRefundLimitSection({
                     <button
                       type="button"
                       onClick={() => setReleasing(row)}
-                      className="rounded-md border border-red-300 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                      disabled={Boolean(row.blockReason)}
+                      aria-describedby={
+                        row.blockReason ? `limit-block-${row.blockchainTransactionId}` : undefined
+                      }
+                      className="rounded-md border border-red-300 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                       data-testid={`limit-release-${row.blockchainTransactionId}`}
                     >
                       {t("release")}
                     </button>
+                    {row.blockReason && (
+                      <p
+                        id={`limit-block-${row.blockchainTransactionId}`}
+                        className="mt-1 max-w-xs text-xs text-amber-800"
+                        data-testid={`limit-block-${row.blockchainTransactionId}`}
+                      >
+                        {tDynamic(tAll, `errors.${row.blockReason}`, row.blockReason)}
+                      </p>
+                    )}
                   </td>
                 </tr>
               ))}

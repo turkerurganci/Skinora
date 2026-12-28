@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-28 — T177 ✓ (PR #432, doğrulama tur 2 PASS; ⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar.
+
 **Önceki güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS): anonim Steam kuyruğunda altı sınıf, yer ayırma, 429 için ayrı kod; birleşen takas denetimi örneği iki kez saydırmaz (⚠ PARA); Ö1 ölçüm aracı yazıldı, çalıştırma T217.
 
 **Önceki güncelleme:** 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.

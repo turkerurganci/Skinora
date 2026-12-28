@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2026-12-28 (**T177 — yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) — v5.10:** §24.1 istisna 13'ün P2P tarafı yapıldı: listedeki adrese P2P ödemesi ve iadesi gitmez, bekler. Kural değişmedi.)
+
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v5.9 (⚠ PARA):** §4.5 ve §24.1: göndermeden önceki son denetim yapıldı.)
 
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı (v5.8; ⚠ PARA), hedef; kod yok:** §24.1 "İstisna sayılmayan ayrı iş"e T222: TRON'da belirsiz gönderimin yeniden kendiliğinden denenmesi P2P'yi de kapsar; öneri — ⚠.)
@@ -105,6 +107,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları) — v4.35:** §8.11 S22: alıcısı yaptırım listesinde olan satır onaylanamaz, onaylı olsa da listede kalır; tavana takılı iadede "Tavanı aşarak gönder" kapalı ve nedeni yazılı.)
+
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v4.34:** kural değişmedi. İki dal v4.27 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
 
 2026-12-27 (**pazar yeri plan doğrulaması tur 5 düzeltmeleri (v4.33), hedef; kod yok:** S32'ye yer bekleyen pazar yeri iadelerinin sayısı ve toplamı; bekleyen P2P satırına iadeler dahil; S22 metni "{n} gönderim sırada".)
@@ -159,9 +163,13 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-28 (**T176 kapanışı — v3.69 (⚠ PARA):** §12.7 P2P tablosuna üç satır: bitmiş işleme gelen ödeme (`COMPLETED` dahil geç ödeme), karar verilemeyen ödemenin tek alarmı, iptal cevabı. §12.12'ye alarm satırı ve kodları. §12.2'de değişmesine izin verilen testlere `AdminAlertNotificationConsumerTests.cs`.)
+2026-12-28 (**T176 kapanışı — v3.71 (⚠ PARA):** §12.7 P2P tablosuna üç satır: bitmiş işleme gelen ödeme (`COMPLETED` dahil geç ödeme), karar verilemeyen ödemenin tek alarmı, iptal cevabı. §12.12'ye alarm satırı ve kodları. §12.2'de değişmesine izin verilen testlere `AdminAlertNotificationConsumerTests.cs`.)
 
-2026-12-28 (**T176 — v3.68 (⚠ PARA):** §12.7: ödeme satırı adımının P2P'deki hâli tabloyla (çağıranlar, iki commit, süre dolması, 409, kaynağı bilinmeyen eski iade, sonucu yazılmamış kabul); kabul edilmiş satırı olmayan iadenin alarmını olayın ikinci tüketicisi verir. §12.2 satır 15, 16, 26, 29, §12.12 alarm satırı ve §12.13 ön koşulu yapıldı.)
+2026-12-28 (**T176 — v3.70 (⚠ PARA):** §12.7: ödeme satırı adımının P2P'deki hâli tabloyla (çağıranlar, iki commit, süre dolması, 409, kaynağı bilinmeyen eski iade, sonucu yazılmamış kabul); kabul edilmiş satırı olmayan iadenin alarmını olayın ikinci tüketicisi verir. §12.2 satır 15, 16, 26, 29, §12.12 alarm satırı ve §12.13 ön koşulu yapıldı.)
+
+2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları) — v3.69:** §12.6 tarama bir kullanıcıda hata verince ötekileri işler, istek yinelenince tamamlanır.)
+
+2026-12-28 (**T177 — yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) — v3.68:** §3.3'e "Yaptırımlı hedef adres" satırı (aday sorgusu + kilit altında ikinci bakış, bütün iade türleri, alarm); §12.6 taramanın ve işleyicinin bugünü, adres değiştirme yarışı, yeniden deneme; §12.2 satır 11, 20, 30 (b), §12.12 alarm satırı ve §12.13 ön koşulu güncellendi. Pazar yeri siparişlerinin tarafı hedef olarak kalır (T194).)
 
 2026-12-28 (**T185 düzeltme (doğrulama tur 1) — v3.67:** §9.2 `skinora_steam_partner_inventory_reads_total` `class` etiketi aldı (§12.12 "sınıf ve sonuç"); §12.9 alıcının takas denetiminde katılan cevabın (`joined`) örneği sayılmaz.)
 
@@ -334,9 +342,13 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-28 (**T176 kapanışı — v4.48 (⚠ PARA):** §9.20 ve §9.22: `paymentRefunded` yalnız iade açıldıysa `true`; `false` hâlleri yazıldı. Yeni alan yok.)
+2026-12-28 (**T176 kapanışı — v4.50 (⚠ PARA):** §9.20 ve §9.22: `paymentRefunded` yalnız iade açıldıysa `true`; `false` hâlleri yazıldı. Yeni alan yok.)
 
-2026-12-28 (**T176 — v4.47 (⚠ PARA):** §9.20 ve §9.22: işlenmemiş ödeme varken iptal onu da iade eder (`paymentRefunded: true`); dondurma kalkınca `status` ödeme işlendikten sonraki durumdur; iki uca da 409 `TRANSACTION_CHANGED_CONCURRENTLY`.)
+2026-12-28 (**T176 — v4.49 (⚠ PARA):** §9.20 ve §9.22: işlenmemiş ödeme varken iptal onu da iade eder (`paymentRefunded: true`); dondurma kalkınca `status` ödeme işlendikten sonraki durumdur; iki uca da 409 `TRANSACTION_CHANGED_CONCURRENTLY`.)
+
+2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları) — v4.48:** §9.24 AD23: yarıda kalan tarama 500 döner ve aynı istekle tamamlanır, 409'da tarama yeniden çalışır; §9.35 `limitHeldRows[].blockReason` ve AD42 409 `DESTINATION_SANCTIONED`.)
+
+2026-12-28 (**T177 — yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) — v4.47:** §9.24 AD23 bitmemiş işlemlere sabitlenmiş adresleri de tarar, bekleyen işaret varken de dondurur; §9.25 AD24 sonrası bekleyen satır kendiliğinden gider; §9.35 yeni `blockReason` / 409 kodu `DESTINATION_SANCTIONED`, onaylı satır da listelenir; §13.9 AD23 ve AD40'ta P2P tarafı yapıldı olarak işaretlendi.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v4.46:** kural değişmedi. İki dal v4.37–v4.41 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
 
@@ -623,6 +635,10 @@
 2026-12-28 (**T176 kapanışı (⚠ PARA):** §K.10: beş adımlı sıra (inceleme listesi backend açılmadan önce), geçiş süresinin ölçüsü, yönetici alarm kodları.)
 
 2026-12-28 (**T176 (⚠ PARA):** §K.10'a kurulum notu: geçiş backend durdurulmuşken uygulanır, sonra `T176_MIGRATION_REVIEW` listesine bakılır; geri dönüş sırası.)
+
+2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları):** §O.1 AD23 `500` alınınca istek yinelenir; §M.4 yaptırımlı alıcıda serbest bırakma yok; §P.5 para alarmı sayısı 36 → 37; alarm metni §M.5'e gönderir.)
+
+2026-12-28 (**T177 — yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA):** §J.2 ve §P.4'e `outbound-destination-sanctioned`; §M.5 "Engelli satırlar"a yaptırımlı alıcı adres (ne yapılır, ne yapılmaz); para kuralı sayısı 36 → 37.)
 
 2026-12-28 (**T185 kapanışı:** §Q.7: çıktı klasörü `/home/skinora/measurements`; durdurma yolu (Ctrl+C, `docker stop`, `docker kill`); ölçüm boyunca `skinora_steam_queue_requests_total` kaydı; yönlendirme izlenmez.)
 

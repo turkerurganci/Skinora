@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.9** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-28 — §4.5 ve §24.1: göndermeden önceki son denetim T172t ile yapıldı (#429). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.10** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-28 — §24.1 istisna 13: yaptırımlı hedef adres denetimi P2P'de T177 ile yapıldı (⚠ GÜVENLİK). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -781,7 +781,7 @@ Uyuyan hesap kuralı tamamlanan işlem sayısına bakar; puan iki kanalı saydı
 10. Var olan ekranlara bağlantı, uyarı ve süzgeç eklenir (04 §7.17, §8.13); ör. başlıkta "Pazar yeri", hesap silme uyarısında ilanlar, yönetici listesinde kanal.
 11. Herkese açık profil ucunun istek sınırı sıkılaştırılırsa P2P'de profil görüntüleme de aynı sınıra girer (§24.3; karar 07'de).
 12. Steam envanter okuma sınırı ortaktır; Steam engel koyarsa P2P adımları da gecikebilir. Pazar yeri okumalarına üst sınır konur (08; §24.7). P2P'nin dakikada 10 okuma hakkı yalnız kendi okumalarını sayar, pazar yeri yüzünden beklemez. Bunun bedeli: iki kanalın toplamı kısa süre dakikada 10'u aşabilir ve Steam'in engel koyma riski biraz artar.
-13. Göndermeden hemen önce hedef adresin yaptırım listesinde aranması (§24.7) iki kanala birden gelir: listedeki adrese P2P ödemesi ve iadesi de gitmez, bekler. Güvenlik gereğidir; backlog `SanctionsScanMissesPinnedAddresses` ile gelir.
+13. Göndermeden hemen önce hedef adresin yaptırım listesinde aranması (§24.7) iki kanala birden gelir: listedeki adrese P2P ödemesi ve iadesi de gitmez, bekler. Güvenlik gereğidir; P2P tarafı T177 ile yapıldı (backlog `SanctionsScanMissesPinnedAddresses`).
 14. Ağın günlük ödeme tavanı dolunca P2P satıcı ödemesi başarısız olmaz, sırada bekler ve yer açılınca kendiliğinden gider (§24.7; **proje sahibi kararı, 2026-12-27**; ⚠ PARA). Pazar yeri ayarına bağlı değildir: görev T203 kurulunca başlar, pazar yeri kapalıyken de geçerlidir. Tavanın değeri ve P2P'nin önceliği değişmez.
 
 **İstisna sayılmayan ayrı iş:** ödeme göndermeden hemen önceki son denetim (§4.5) P2P'de var olan bir hatanın düzeltmesidir (backlog `QueuedPayoutSkipsHoldCheck`). Pazar yerinden bağımsız yapıldı (T172t, PR #429, 2026-12-28). Görev T222 de istisna sayılmayan ayrı bir iştir (⚠ PARA; öneri — ⚠): TRON servisine gönderim günlüğü eklenir ve TRON'da sonucu belirsiz kalan gönderim, P2P'de de, elle çözüm yerine yeniden kendiliğinden denenir. Pazar yeri ayarına bağlı değildir; ilk açılışı bekletmez, TRON pazar yerinde açılmadan önce biter.
