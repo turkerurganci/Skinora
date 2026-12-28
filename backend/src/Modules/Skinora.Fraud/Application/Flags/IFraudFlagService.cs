@@ -56,6 +56,21 @@ public interface IFraudFlagService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// T177 — the hold cascade of <see cref="StageAccountFlagAsync"/> on its own,
+    /// for a user whose flag is already open: every active transaction that is
+    /// not on hold yet is put on hold, with an audit row naming
+    /// <paramref name="flagId"/>. Caller must call <c>SaveChangesAsync</c>.
+    /// </summary>
+    /// <returns><c>true</c> when at least one transaction was put on hold.</returns>
+    Task<bool> StageActiveTransactionHoldsAsync(
+        Guid userId,
+        Guid flagId,
+        Guid actorId,
+        ActorType actorType,
+        string emergencyHoldReason,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Stage a <see cref="FraudFlagScope.TRANSACTION_PRE_CREATE"/> flag on the
     /// change tracker. Caller (<c>TransactionCreationService</c>) must already
     /// have set <c>Transaction.Status = FLAGGED</c> and added the entity; this

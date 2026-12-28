@@ -2736,7 +2736,8 @@
         "TRANSACTION_ON_HOLD": "la transacción está retenida. Se podrá aprobar cuando se levante la retención.",
         "ACTIVE_DISPUTE": "la transacción tiene una disputa abierta. Se podrá aprobar cuando se resuelva la disputa.",
         "REFUND_STARTED": "la transacción se está reembolsando. Este pago no se enviará y se cierra solo.",
-        "PAYOUT_MAY_HAVE_LEFT": "el pago al vendedor se envió o pudo haberse enviado. Este reembolso no se puede enviar."
+        "PAYOUT_MAY_HAVE_LEFT": "el pago al vendedor se envió o pudo haberse enviado. Este reembolso no se puede enviar.",
+        "DESTINATION_SANCTIONED": "la dirección de destino está en la lista de sanciones. No se le envía nada mientras siga en la lista, con o sin aprobación."
       },
       "confirm": {
         "title": "Aprobar pago",
@@ -2790,6 +2791,7 @@
       "ACTIVE_DISPUTE": "La transacción tiene una disputa abierta. Este pago no se puede aprobar hasta que se resuelva la disputa.",
       "REFUND_STARTED": "La transacción se está reembolsando. Este pago al vendedor ya no se puede enviar.",
       "PAYOUT_MAY_HAVE_LEFT": "El pago al vendedor se envió o pudo haberse enviado. No se puede reembolsar también la misma transacción.",
+      "DESTINATION_SANCTIONED": "La dirección de destino está en la lista de sanciones. No se le envía nada mientras siga en la lista.",
       "ROW_NOT_HELD": "Este reembolso no está retenido por el límite diario de reembolsos; no hay nada que liberar.",
       "ALREADY_RELEASED": "Este reembolso ya está liberado.",
       "CLOSURE_NOT_FOUND": "No se encontró el cierre.",
