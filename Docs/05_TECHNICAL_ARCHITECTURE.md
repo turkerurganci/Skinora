@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.65** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi (⚠ PARA): §3.3 bugünü, §12.10 hedefi anlatır; §12.13 ön koşulu karşılandı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.66** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T185: §12.9 kuyruk sınıfları Steam servisinde kodda; §9.2 ölçümleri. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1035,6 +1035,7 @@ Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationD
 | Entegrasyon | Steam API yanıt süresi/hata oranı, Tron node yanıt süresi, email delivery oranı |
 | Güvenlik | OpenID/callback/refresh başarısızlıkları, abuse throttling tetik sayısı, rate limit hit sayısı, flag'lenen işlem sayısı |
 | Platform Steam hesabı (T172g) | `skinora_steam_platform_session_up` (0/1), `skinora_steam_platform_refresh_token_expires_in_seconds` (belirteç yoksa yayımlanmaz), `skinora_steam_partner_inventory_reads_total{result=read\|invalid_link\|unreadable\|rate_limited}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 sonrası kalan soğuma). Belirteç, çerez ve takas belirteci hiçbir etikete girmez |
+| Steam envanter kuyruğu (T185) | `skinora_steam_queue_depth{queue="community"\|"platform",class}`, `skinora_steam_queue_requests_total{class,result=ok\|no_access\|rate_limited\|timeout\|dropped\|error}`, `skinora_steam_market_queue_busy_total{class}`, `skinora_steam_community_requests_last_minute`, `skinora_steam_market_inventory_pages`, `skinora_steam_market_inventory_too_large_total`. SteamID ve ayırma kimliği etikete girmez |
 | Ağ başına (T170) | Zincir ilerlemesi (TRON solid blok yaşı, Ethereum finalized yaşı), sağlayıcı hataları (TronGrid hata türleri, Ethereum RPC sağlayıcı başına hata oranı), sıcak cüzdan bakiyesi + limiti (her ağ), yakıt (TRX / ETH) + tabanı, giden kuyruk, mutabakat, servis sağlığı (backend probu) |
 
 **Panolar (T170):** Grafana provisioning'deki altı pano (`infra/grafana/provisioning/dashboards/json/`). Ağ başına izleme **Skinora — Networks (TRON + Ethereum)** panosundadır: ağ seçimi, her ağ için ayrı satır, her alarm değeri servisin yayımladığı eşikle yan yana. Pano ve alarm sorgularının gerçek metrik adlarına bağlı olduğunu `scripts/grafana/dashboard-metrics.test.mjs` sınar (yanlış ad = boş panel). İş metrikleri (aktif işlem, tamamlanma oranı, günlük hacim) backend'de yayımlanmıyor — DEFERRED_BACKLOG `BusinessMetricsNotPublished`.
@@ -1492,7 +1493,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 
 ### 12.9 Steam Okumaları
 
-Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). İkisinde de bugün öncelik yoktur; gelen istek sıraya girer.
+Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). T185'ten beri ikisinde de öncelik sınıfları vardır (yalnız Steam servisi; 08 §11.2, §11.3); sınıf taşıyan çağrı henüz yoktur, sunucu tarafı T186 ve T205 ile gelir.
 
 | Konu | Karar |
 |---|---|
@@ -1502,7 +1503,7 @@ Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıc
 | Kişi başına | Bir kullanıcı 10 dakikada en çok 6 pazar yeri okuması başlatabilir, bunun en çok 3'ü yayın ve envanter yenilemeye gider (ortak tavan aynı sürede 40, yayının payı 3–10'dur; yayında art arda işlem yapan tek satıcı payın alt ucunu doldurabilir); satıcının kendi siparişini onaylaması sayılmaz, aynı siparişte denemeler arası en az 60 saniyedir (öneriyle kaydedildi — ⚠) |
 | P2P gelince | P2P'nin dakikada 10 okuma hakkı yalnız P2P okumalarını sayar; pazar yeri yüzünden **beklemez**. Bedeli: P2P, pazar yerinin okumalarından hemen sonra yoğunlaşırsa iki kanalın toplamı 60 saniyede kısa süre 10'u aşabilir (en çok 14; çok sayfalı envanter okunduysa 20; P2P tarafı istek değil iş sayar, 08 §11.2) ve Steam'in engel koyma riski biraz artar (02 §24.1 istisna 12) |
 | Süre sınırı | Yeri ayrılmış işlemin Steam okumaları toplam 20 saniyede biter; aşan okuma "Steam geçici olarak cevap vermiyor" sayılır (öneriyle kaydedildi — ⚠; bütün süreler 08 §11.2). 02 §24.7 tablosu işler: satın almada satıcının envanteri okunamazsa sipariş açılır, alıcının takas denetimi okunamazsa **açılmaz**; onayda onay verilmez, yayında ilan yayınlanmaz |
-| Önbellek | "Satın al" ve onay önbelleği atlar. Satışa koyma ve yeniden açma, satıcının en çok 5 dakikalık son pazar yeri okumasını kullanır; yoksa bir kez okur. Gerekçe: satın alma ve onay zaten taze okur; aynı envanteri S27'de ve yayında iki kez okumak yayın payını yarıya indirirdi. Her sonuç önbelleğe yazılır |
+| Önbellek | "Satın al" ve onay önbelleği atlar. Satışa koyma ve yeniden açma, satıcının en çok 5 dakikalık son pazar yeri okumasını kullanır; yoksa bir kez okur. Gerekçe: satın alma ve onay zaten taze okur; aynı envanteri S27'de ve yayında iki kez okumak yayın payını yarıya indirirdi. Her sonuç pazar yerinin kendi kaydına yazılır (backend, T186); Steam servisinin P2P önbelleğine yazılmaz (T185) |
 | Engel (429) | Arka plan taraması o an durur ve kuyruğun engel penceresi + 10 dakika boyunca başlamaz (öneriyle kaydedildi — ⚠). Etkileşimli okuma hemen "cevap vermiyor" döner. Engel hem envanter hem takas kısıtı ucunda ayrıca bildirilir (08 §11.3). P2P'nin bugünkü davranışı aynı kalır |
 | Tek okuma | Bir okuma satıcının bütün ilanlarını yeniler: olmayan eşyanın ilanı `ITEM_NOT_FOUND` ile kapanır, envanter gizliyse satıcının ilanları gizlenir |
 | Arka plan hızı | Saatte en çok 12 satıcı (`marketplace.background_inventory_reads_per_hour`; öneriyle kaydedildi — ⚠, değer 08 §11.2'deki ölçümle kesinleşir). 100 satıcıda bir tur yaklaşık 8 saat sürer (hesap) |
