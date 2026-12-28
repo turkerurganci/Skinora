@@ -133,4 +133,4 @@ P2P'nin geri kalan testleri değiştirilmeden geçiyor (O1).
 
 ## Commit'ler ve PR
 
-`dfbed62a` yeniden üretim · `5bcc8357` kod ve testler · `f16dd047` alarm ve ön yüz · `11ca70f0` belgeler · PR #PRNO
+`dfbed62a` yeniden üretim · `5bcc8357` kod ve testler · `f16dd047` alarm ve ön yüz · `11ca70f0` belgeler · PR #432
