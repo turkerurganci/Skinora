@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
+**Son güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS; F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Ö1 ölçümü T217'de.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -419,7 +419,7 @@
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⬚ Bekliyor |
-| T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ⬚ Bekliyor |
+| T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ⬚ Bekliyor |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |

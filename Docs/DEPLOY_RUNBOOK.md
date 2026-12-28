@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §M.5: "gönderilmedi" beyanı yapılmaz; kesin gitmemiş satırın aracı ve yordamı F10 T179 ile gelir (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §Q.7: Ö1 ölçümünde sunucu klasörü, durdurma yolu ve servis sayacının kaydı (T185). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -2492,7 +2492,7 @@ docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http:/
 | `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5); `PLATFORM_SESSION_COOKIES_REJECTED` (Steam çerez veriyor ama okumada kabul etmiyor — hesap kısıtı ya da Steam tarafı değişiklik olabilir) → yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
 | `steam-platform-token-expiring` (warning) | `skinora_steam_platform_refresh_token_expires_in_seconds` < 30 gün | §Q.5 "Yenileme" |
 
-Diğer metrikler: `skinora_steam_partner_inventory_reads_total{result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
+Diğer metrikler: `skinora_steam_partner_inventory_reads_total{class="P2P|MARKET_VERIFY",result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
 
 ### Q.5 Yenileme, sızıntı, yedek hesaba geçiş
 
@@ -2512,3 +2512,52 @@ Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 
 429'da istek **tekrarlanmaz** (okuma `RATE_LIMITED` döner); hesap soğumaya girer, üst üste 429'da 60 → 120 → 240 → … en çok 600 sn. Soğumadaki ya da kuyrukta okumanın başından itibaren 20 sn'yi aşacak istek hemen `RATE_LIMITED` döner (backend istemcisi 30 sn'de keser). Üretim IP'si (veri merkezi) ev IP'sinden sıkı olabilir — ilk haftada `rate_limited` sayacı izlenir, gerekirse değer düşürülüp servis yeniden oluşturulur.
 
 **Dil başlığı (T172q, ⚠ PARA).** Steam servisinin Steam'e giden **her** isteği `Accept-Language: en-US` taşır (tek kaynak `sidecar-steam/src/steamRequestHeaders.ts`, 08 §2.5a). Başlık verilmezse Node `fetch` `accept-language: *` gönderir; sunucu IP'sinde (2026-12-18, yönetici ölçümü) bu başlıkla envanter 9/9 ve profil XML'i 5/5 **429** aldı, teklif listesi `RATE_LIMITED` döndü; yalnız `Accept-Language: en-US` eklenince envanter 2/2 200 (`INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §10). Yani sunucuda süreklileşen 429'u **hız ayarı sanıp değeri düşürmeden önce** isteklerin başlığı taşıdığına bakılır: çalışan imaj T172q'yu içeriyor mu (`$TRIAL images` / imajın commit'i), ve aynı URL'ye konteynerden `wget` 200 alıyor mu. T172q kurulumu yalnız `skinora-steam-sidecar` imajını değiştirir (§K.10 "Kod güncelleme" adım 4'te `$TRIAL build skinora-steam-sidecar`, adım 5); kurulumdan sonra üç gerçek okuma — açık envanter (`/api/inventory/<id>`), profil (`/api/account-limited/<id>`), teklif listesi (`/api/partner-inventory/<id>`) — 200 / `READ` vermelidir. Değer ölçülmüş değerdir; sunucu IP'sinden yeni ölçüm olmadan değiştirilmez.
+
+### Q.7 Anonim envanter okumasının hız ölçümü — Ö1 (T185; çalıştırma T217)
+
+08 §11.10 Ö1: sunucunun IP'si, girişsiz envanter okumasında hangi hıza dayanıyor ve engel ne kadar sürüyor. Platform hesabını kullanmaz. Araç `sidecar-steam/src/tools/measureInventoryRate.ts` (imajda `dist/tools/measureInventoryRate.js`); isteği servisin kendi okuyucusuyla atar (aynı adres ve başlıklar, okuma başına tek istek, yeniden deneme yok).
+
+> **⚠ Yalnız sahibin açık onayıyla ve T217'nin yazılı planıyla.** Engel bütün IP'yi kapsar: aynı sunucudaki P2P okumaları da 429 alır, teslim doğrulaması bekler. Süren P2P işlemi varken başlatılmaz. Yalnız **kendi hesabımızın** envanteri okunur; SteamID repoya yazılmaz.
+
+Komutlar sunucuda, §K.10'daki `$AS_SKINORA` ve `$TRIAL` tanımlarıyla, `/opt/skinora` içinde koşar. Çıktı klasörü `skinora` kullanıcısınındır: komut root kabuğundan verildiği için `$HOME` `/root` olur ve rootless Docker orayı okuyamaz.
+
+```bash
+install -d -o skinora -g skinora -m 700 /home/skinora/measurements
+# 1) Plan — --confirm-live olmadan hiçbir istek gitmez, dosya oluşmaz:
+$TRIAL run --rm --no-deps --name skinora-o1 -v /home/skinora/measurements:/out \
+  skinora-steam-sidecar node dist/tools/measureInventoryRate.js --steam-id <SteamID64> --out /out/o1.jsonl
+# 2) Ölçüm — aynı komut + --confirm-live. En çok 9 saat sürer: SSH kopunca durmaması için tmux içinde.
+
+# 3) Ölçüm boyunca, ikinci bir tmux bölmesinde: servisin kendi okumaları (5 dakikada bir).
+while true; do
+  date -u +%FT%TZ
+  $TRIAL exec -T skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics \
+    | grep '^skinora_steam_queue_requests_total'
+  sleep 300
+done >> /home/skinora/measurements/o1-service.txt
+```
+
+**Servisin okumaları da aynı IP'den gider.** Araç yalnız kendi isteklerini sayar; o sırada servis de okuduysa gerçek hız yazılandan yüksektir. 3. adımdaki `skinora_steam_queue_requests_total` kaydı sonuçla birlikte değerlendirilir (sayaç servis yeniden başlayınca sıfırlanır; hiç okuma yoksa satır çıkmaz).
+
+**Durdurma** (ör. ilk 429'da süren P2P okuması varsa): tmux bölmesinde Ctrl+C, ya da başka bir kabuktan:
+
+```bash
+$AS_SKINORA docker stop skinora-o1                  # SIGTERM; araç özeti yazıp çıkar
+$AS_SKINORA docker kill --signal=TERM skinora-o1    # aynı sinyal, docker kill ile
+$AS_SKINORA docker kill skinora-o1                  # son çare (SIGKILL): özet yazılmaz, satırlar dosyada kalır
+```
+
+İlk iki yolda (ve Ctrl+C'de) araç yeni istek atmaz, süren isteği keser ve o ana kadarki `summary` satırını (`stopped`) yazar. 3. adımın döngüsü ayrıca Ctrl+C ile durdurulur.
+
+| Seçenek | Varsayılan (aynı zamanda üst sınır) | Ne |
+|---|---|---|
+| `--rates` | 4,6,10,14 (en çok 14) | Dakikadaki istek; küçükten büyüğe |
+| `--minutes-per-rate` | 120 | Her hızın süresi |
+| `--max-requests` | 4200 | Yoklamalar dahil toplam istek (tam plan 4.080) |
+| `--max-minutes` | 540 | Yoklamalar dahil toplam süre |
+
+- **İlk 429'da** o hız da üsttekiler de biter; sonra Steam envanteri yeniden verene kadar 2 dakikada bir yoklanır. Kalkma süresi bu yüzden aralık olarak yazılır (±2 dk). Yalnız envanterin kendisi "engel kalktı" sayılır, hata sayılmaz.
+- Üst üste 10 okuma 429 dışında bir nedenle başarısız olursa (gizli envanter, Steam arızası) durur.
+- **Çıktı:** her istek için bir JSON satırı (zaman, süre, HTTP durumu, eşya sayısı, hata), en sonda `summary` satırı; aynı özet ekrana da yazılır. Dosya zaten varsa araç başlamaz. Yönlendirme izlenmez; 3xx cevap başarısız okuma sayılır.
+
+**Doğrulanmadı:** yukarıdaki sunucu komutları, konteynerde sinyalle durma ve Steam'e karşı çalışma (araç yalnız taklit sunucu ve testlerle sınandı).
