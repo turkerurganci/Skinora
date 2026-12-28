@@ -486,6 +486,54 @@ describe('falling back to the anonymous read', () => {
   });
 });
 
+/** The first login answers at once, every later one after `ms` (null: never). */
+const slowRelogin = (ms: number | null) => {
+  let logins = 0;
+  return (): Promise<string[]> => {
+    const cookies = [`steamLoginSecure=login${++logins}; Domain=steamcommunity.com`];
+    if (logins === 1) return Promise.resolve(cookies);
+    return new Promise((resolve) => {
+      if (ms !== null) setTimeout(() => resolve(cookies), ms);
+    });
+  };
+};
+
+describe('lost session while Steam answers the new login late or never', () => {
+  it.each([[15_000], [25_000], [null]])(
+    'login takes %s ms: the anonymous read still answers within the 20 seconds',
+    async (loginMs) => {
+      const t = setup({ login: slowRelogin(loginMs) });
+      await settle();
+      t.steam.account = () => ({ status: 302 });
+      const started = Date.now();
+      let result: InventoryReadResult | undefined;
+      void t.readReserved(t.reserve(SELLER), SELLER).then((r) => (result = r));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(result?.visibility).toBe('PUBLIC');
+      expect(t.via()).toEqual(['account', 'anonymous']);
+      expect(t.calls[1].at - started).toBeLessThanOrEqual(14_000);
+      expect(t.outcomes).toEqual(['session_down']);
+    },
+  );
+
+  it('a login that never answers: 20 approvals in an hour are all read', async () => {
+    const t = setup({ login: slowRelogin(null) });
+    await settle();
+    t.steam.account = () => ({ status: 302 });
+    let read = 0;
+    for (let i = 0; i < 20; i++) {
+      const reservation = t.reserve(SELLER, 'MARKET_APPROVE');
+      void t.readReserved(reservation, SELLER).then((r) => {
+        if (r.visibility === 'PUBLIC') read += 1;
+      });
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+    }
+    expect(read).toBe(20);
+    // The gauge shows it (index.ts: session_up = state 'up').
+    expect(t.session.state).not.toBe('up');
+  });
+});
+
 describe('secrecy and read-only', () => {
   it('no log line names the account, the seller or the cookies', async () => {
     const t = setup();
