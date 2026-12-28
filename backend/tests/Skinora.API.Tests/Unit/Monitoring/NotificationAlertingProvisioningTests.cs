@@ -78,6 +78,10 @@ public sealed class NotificationAlertingProvisioningTests
         "ethereum-deposit-refund-limit-refused",
         // T177 — a payout/refund held because its recipient is on the sanctions list (⚠ PARA)
         "outbound-destination-sanctioned",
+        // T180 — Ethereum provider quota and the length of the ledger round (⚠ PARA)
+        "ethereum-quota-projection",
+        "ethereum-quota-rejections",
+        "reconciliation-run-too-long",
     ];
 
     /// <summary>
@@ -127,7 +131,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(37, MoneyRules.Length);
+        Assert.Equal(40, MoneyRules.Length);
     }
 
     [Theory]

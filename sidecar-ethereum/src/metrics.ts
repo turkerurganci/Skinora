@@ -45,6 +45,36 @@ export const rpcRequestDuration = getOrCreateHistogram({
   buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10],
 });
 
+/**
+ * T180 (08 §11.7) — compute units of every JSON-RPC request sent, per provider
+ * and method, at the provider's published price (`rpc/computeUnits.ts`).
+ * Failed requests and retries are included. It is this service's own count: it
+ * does not read the provider's bill. The ethereum-quota-projection alert sums it.
+ */
+export const rpcComputeUnitsTotal = getOrCreateCounter({
+  name: 'skinora_ethereum_rpc_compute_units_total',
+  help: 'Compute units of the Ethereum JSON-RPC requests sent, at the published price per method (failed and retried requests included)',
+  labelNames: ['provider', 'method'] as const,
+});
+
+/** T180 — requests a provider refused because a quota or throughput limit was used up (HTTP / JSON-RPC 429, -32005). */
+export const rpcQuotaRejectionsTotal = getOrCreateCounter({
+  name: 'skinora_ethereum_rpc_quota_rejections_total',
+  help: 'Ethereum JSON-RPC requests refused by the provider for its quota or rate limit (429)',
+  labelNames: ['provider'] as const,
+});
+
+/**
+ * T180 — the monthly compute-unit budget (`ETHEREUM_RPC_MONTHLY_CU_BUDGET`),
+ * published for the primary provider only: the budget is that plan's, and both
+ * quota alerts read only the provider this series names.
+ */
+export const rpcMonthlyComputeUnitBudget = getOrCreateGauge({
+  name: 'skinora_ethereum_rpc_monthly_compute_unit_budget',
+  help: 'Configured monthly compute-unit budget of the primary Ethereum RPC provider',
+  labelNames: ['provider'] as const,
+});
+
 /** A call that failed on one provider and went on to the next (08 §3.7.8). */
 export const rpcFailoverTotal = getOrCreateCounter({
   name: 'skinora_ethereum_rpc_failover_total',

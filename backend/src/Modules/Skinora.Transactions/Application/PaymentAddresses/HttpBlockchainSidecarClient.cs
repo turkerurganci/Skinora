@@ -279,7 +279,7 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
     /// not on the 10-s wallet/monitor client. On Ethereum one address is 3
     /// calls, 72 CU (<c>eth_getBalance</c> 20 + <c>eth_call</c> 26 × 2 tokens),
     /// on a 200 CU/s pacer the service shares, per call, with the payment
-    /// scanner and its hourly reconciliation: each call waits at most one
+    /// scanner and its 6-hourly reconciliation: each call waits at most one
     /// scanner <c>eth_getLogs</c> (60 CU) and one reconciliation call
     /// (≤ 26 CU), so 3 × (60 + 26) + 72 = 330 CU = 1.65 s per address and a
     /// 10-address chunk (<see cref="BlockchainNetworkPolicy.BalanceSnapshotChunkSize"/>)

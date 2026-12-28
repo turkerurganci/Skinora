@@ -9,7 +9,11 @@ import { createApp } from './api/routes.js';
 import { TxJournal } from './transfer/TxJournal.js';
 import { TransferVerifier } from './transfer/TransferVerifier.js';
 import { FEE_CAP_WAIT_REASONS, GAS_WAIT_REASONS } from './transfer/FeeWaitTracker.js';
-import { setTransferWaitSource, transferWaitAlarmSeconds } from './metrics.js';
+import {
+  rpcMonthlyComputeUnitBudget,
+  setTransferWaitSource,
+  transferWaitAlarmSeconds,
+} from './metrics.js';
 import { buildOutbound, buildServices } from './wiring.js';
 
 /**
@@ -58,6 +62,12 @@ function main(): void {
   const services = buildServices(config, rpc);
   const { finality, registry, reader, readiness } = services;
 
+  // T180 (08 §11.7) — the primary provider's plan; both quota alarms read it.
+  rpcMonthlyComputeUnitBudget.set(
+    { provider: config.rpc.providers[0].name },
+    config.rpcMonthlyCuBudget,
+  );
+
   if (config.rpc.providers.length < 2) {
     logger.warn(
       'Only one RPC provider is configured (ETHEREUM_RPC_BACKUP_URL unset) — no failover (08 §3.7.1 asks for a backup).',
@@ -84,6 +94,7 @@ function main(): void {
         maxBlockRange: p.maxBlockRange,
         maxAddressesPerQuery: p.maxAddressesPerQuery,
       })),
+      rpcMonthlyCuBudget: config.rpcMonthlyCuBudget,
       finalizedPollIntervalMs: config.finality.pollIntervalMs,
       finalizedStallSeconds: config.finality.stallThresholdSeconds,
       hotWalletAddress: keys.hotWalletAddress,

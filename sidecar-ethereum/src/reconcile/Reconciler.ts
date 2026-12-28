@@ -17,7 +17,8 @@ import type { AddressBalances, BalanceReader } from './BalanceReader.js';
 import type { FuelLedger } from './FuelLedger.js';
 
 /**
- * Hourly balance reconciliation of the watched deposits (T151 — 08 §3.7.4
+ * Balance reconciliation of the watched deposits, every 6 hours since T180
+ * (hourly before; `ETHEREUM_RECONCILIATION_INTERVAL_MS`) (T151 — 08 §3.7.4
  * "Bakiye mutabakatı", "Yerel ETH", §3.7.8; 05 §3.3 "Reconciliation" rule's
  * Ethereum counterpart).
  *
@@ -56,9 +57,21 @@ import type { FuelLedger } from './FuelLedger.js';
  * access — 2 RU on Chainstack, impossible on PublicNode) the round is skipped
  * with a warning and a counter; a read that fails (an archive refusal fails
  * over and then fails) skips it the same way. The `ethereum-reconciliation-
- * stale` alarm fires when no round has completed for 2.5 intervals.
+ * stale` alarm fires when no round has completed for 2.5 intervals (15 h). A
+ * skipped round does not wait for the next interval: it is tried again after
+ * an hour (T180 — {@link SKIPPED_ROUND_RETRY_MS}).
+ * </para>
+ *
+ * <para>
+ * This is the second look at the deposits, not the first: a payment is found
+ * by the PaymentScanner on every finalized block, at the same speed whatever
+ * this interval is. What the interval decides is how long a transfer the logs
+ * missed, or native ETH, stays unnoticed.
  * </para>
  */
+
+/** T180 (08 §11.6, öneriyle kaydedildi — ⚠) — wait after a round that was skipped or broke off. */
+export const SKIPPED_ROUND_RETRY_MS = 3_600_000;
 
 export interface ReconcilerDeps {
   registry: DepositRegistry;
@@ -80,6 +93,7 @@ export type ReconcileOutcome =
 export class Reconciler {
   private timer?: NodeJS.Timeout;
   private running = false;
+  private stopped = false;
   private readonly now: () => number;
 
   constructor(private readonly deps: ReconcilerDeps) {
@@ -90,9 +104,19 @@ export class Reconciler {
   }
 
   start(): void {
+    this.stopped = false;
     const schedule = (delay: number) => {
+      if (this.stopped) return;
       this.timer = setTimeout(() => {
-        void this.runOnce().finally(() => schedule(this.deps.intervalMs));
+        void this.runOnce()
+          .catch((err: unknown): ReconcileOutcome => {
+            logger.error(
+              { reason: (err as Error).message },
+              'Ethereum reconciliation round broke off unexpectedly',
+            );
+            return this.skip('read_failed');
+          })
+          .then((outcome) => schedule(this.delayAfter(outcome)));
       }, delay);
       this.timer.unref();
     };
@@ -100,8 +124,16 @@ export class Reconciler {
   }
 
   stop(): void {
+    this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
+  }
+
+  /** An interval shorter than the retry (a test environment) stays the interval. */
+  private delayAfter(outcome: ReconcileOutcome): number {
+    return outcome.kind === 'completed'
+      ? this.deps.intervalMs
+      : Math.min(SKIPPED_ROUND_RETRY_MS, this.deps.intervalMs);
   }
 
   async runOnce(): Promise<ReconcileOutcome> {
