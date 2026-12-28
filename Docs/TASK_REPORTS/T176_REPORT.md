@@ -1,0 +1,180 @@
+# T176 — Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA)
+
+**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, doğrulama bekliyor) | **Tarih:** 2026-12-28
+
+---
+
+## Sorun
+
+Yönetici bir işlemi dondurmuşken kesinleşen ödeme hiç işlenmiyordu: satır `CONFIRMED` oluyor, karar reddediliyor ve bir daha kimse bakmıyordu. Dondurma kalksa da işlem ilerlemiyor, süre dolunca ya da yönetici iptal edince **iadesiz** kapanıyordu. "Görüldü" (`DETECTED`) satırı varken gelen geç ödeme bildirimi de boşa düşüyordu (backlog 🔴 `HeldPaymentNeverReprocessed`).
+
+## Yeniden üretim
+
+Commit `58171bdb`: yalnız test, üretim kodu `origin/main` `3c71cc79` ile aynı. Gerçek webhook, dondurma, iptal ve süre dolması servisleri; migration uygulanmış SQL Server (LocalDB). `HeldPaymentReprocessingTests` 4/4 **kırmızı**:
+
+| Test | Değiştirilmemiş kodda görülen |
+|---|---|
+| Dondurma kalkınca işlem ilerler | `PAYMENT_RECEIVED` beklenirken `SELLER_CONFIRMED` |
+| Süre dolunca iadesiz iptal olmaz | `CANCELLED_TIMEOUT` |
+| Yönetici iptalinde iade edilir | İade satırı yok |
+| `DETECTED` satır varken geç bildirim işlenir | Satır `DETECTED` kaldı |
+
+Düzeltmeden sonra aynı testler değişmeden 4/4 yeşil.
+
+## Yapılan İşler
+
+- **Tek adım** (`PaymentOutcomeProcessor`): sonucu boş kesinleşmiş ödemelere eskiden yeniye, her biri kendi veritabanı işleminde ve işlem satırı kilitliyken karar verir. Altı çağıran: ödeme webhook'u, geç ödeme webhook'u, dondurmanın kalkması (devam ve iptal), yönetici iptali, ödeme süresinin dolması, `DeadlineScannerJob`'un her turu.
+- **Kalıcı sonuç:** `PaymentOutcome` ve `RefundSourcePaymentId`; iki CHECK, `(RefundSourcePaymentId, Type)` tekilliği, sonuçsuz ödeme indeksi.
+- **Ağ ücreti kilitten önce.** Kilit altında iade gerektiği anlaşılır ama tahmin yoksa satır bırakılır, tahmin alınır, adım yeniden çalışır.
+- **Süre dolması** sonuçsuz ödeme varken işlemi "ödenmedi" diye iptal etmez.
+- **Geç ödeme bildirimi** `DETECTED` satırı kesinleştirip işler.
+- **Kabul edilmiş ödeme kaydı olmayan iade:** iade isteği olayının yeni, ikinci tüketicisi para alarmı verir; iadeyi isteyen bütün yolları kapsar. İade tüketicisinin kurucusu değişmedi.
+- **Geçiş** (`20261228071024_T176_PaymentOutcome`): eski satırlara sonuç ve kaynak yazar; bilemediğini boş bırakır ve raporlar.
+
+## Yapım sırasında bulunan iki risk
+
+1. **Kilitlenme (SQL Server 1205).** Yarış testi arada bir düştü. Süre dolması ve iptal önce depozit adresini, sonra işlemi yazıyor; adım ise işlemi kilitleyip sonra adresi okuyordu. Para zararı yoktu (kurban yeniden denenir), ama yönetici iptali 500 alabilirdi. Adres artık kilitten önce okunuyor; başka bir kilitlenmede adım en çok 3 kez kendisi yeniden deniyor. İkisinin de belirli (rastlantısız) testi var.
+2. **Geçişten sonra eski sürümün çalışması.** Eski sürüm bu arada bir ödeme kabul ederse sonucu boş kalır; yeni sürüm onu "ikinci ödeme" sanıp iade ederdi (işlem sürerken). Kod artık bunu tanır: işlem ödemesini almış ama kabul edilmiş satırı yoksa, o ana kadar kesinleşmiş son tam ödemeye `ACCEPTED` yazar, para hareket etmez. Ayrıca geçiş backend durdurulmuşken uygulanır (DEPLOY_RUNBOOK §K.10).
+
+## Yarışlar (O2)
+
+| Yarış | Koruma | Test |
+|---|---|---|
+| Adım iki kez aynı anda | İşlem satırı kilidi, sonra sonuç yeniden okunur | `Two_Steps_At_Once_Raise_One_Alarm`, `…_Open_One_Refund_Per_Payment` |
+| Webhook ile dondurma / kaldırma | Dondurma kilit altında yeniden okunur; kaldıran `RowVersion` ile 409 alır | `A_Hold_Committed_Between_…`, `A_Webhook_And_A_Hold_Release_At_Once_…` |
+| Webhook ile süre dolması | Aynı kilit ve `RowVersion`; önce karar, sonra iptal | `A_Timeout_Between_…`, `A_Payment_Accepted_While_The_Timeout_Is_Being_Written_Wins`, `A_Webhook_And_A_Timeout_At_Once_…` (20 tur) |
+| Son dayanak | Veritabanı aynı ödemeye aynı türde ikinci iadeyi reddeder | `The_Database_Refuses_A_Second_Refund_…` |
+
+Kilit sırası: `Transactions`, sonra `BlockchainTransactions`.
+
+## Geçiş kuralları
+
+| Eski satır | Yazılan |
+|---|---|
+| `PaymentReceivedAt`'e kadar kesinleşmiş son tam ödeme | `ACCEPTED` |
+| Tamamı iade edilmiş ödeme | `REFUND_QUEUED`, iade ödemeye bağlanır |
+| Eski kodun tartıp alarm verdiği ödeme | `REFUND_BLOCKED` |
+| Dondurma yüzünden hiç işlenmemiş tam ödeme | **Boş**, raporlanır; açılıştan sonra adım işler |
+| Tek ödemeye bağlanamayan iade | Kaynağı **boş**, raporlanır; o işlemde kendiliğinden iade açılmaz, istenirse yönetici uyarılır |
+
+İade ödemeye yalnız tek seçenek kaldığında bağlanır (tür, tutar ve zaman uyar). Rapor: işlem başına bir denetim kaydı (`REFUND_BLOCKED`, `T176_MIGRATION_REVIEW`); sorgusu DEPLOY_RUNBOOK §K.10'da. Prova: `PaymentOutcomeMigrationRehearsalTests`, dolu veritabanında 12 farklı geçmiş, aşağı ve yukarı ikişer kez, ardından tarama, dondurma kaldırma ve yönetici iptalleri.
+
+## Kabul Kriterleri Kontrolü (yapım)
+
+| # | Kriter | Sonuç | Kanıt |
+|---|---|---|---|
+| 1 | Kolonlar, CHECK'ler, tekillik | ✓ | `BlockchainTransactionConfiguration`, geçiş; `The_Database_Refuses_…` |
+| 2 | Eski satırlara sonuç; belirsiz iade tahmin edilmez; ikinci iade yok, ödeme kaybolmaz | ✓ | `PaymentOutcomeMigrationRehearsalTests` (2) |
+| 3 | Dondurmada kesinleşen ödeme, kaldırılınca işlenir | ✓ | `HeldPaymentReprocessingTests`, `During_A_Hold_…` |
+| 4 | Süre dolması ve yönetici iptali aynı adımdan geçer | ✓ | `An_Undecided_Payment_Is_Decided_Before_…`, `An_Undecided_Payment_Is_Refunded_When_…`, `A_Transaction_Whose_Payment_Cannot_Be_Decided_…` |
+| 5 | Hâl tablosu; eşik altında P2P davranışı sürer | ✓ | `The_Second_Of_Two_…`, `A_Partial_Payment_…`, `A_Payment_Below_…`, `A_Blocked_Payment_Is_Never_Weighed_Again_…`, `The_Excess_Of_One_Transfer_…` |
+| 6 | `DETECTED` satır varken geç bildirim | ✓ | `HeldPaymentReprocessingTests`, `A_Late_Report_Is_Decided_Once_…` |
+| 7 | İptalde satır satır iade; olağan P2P tutarı aynı | ✓ | `An_Ordinary_Cancel_…`, `A_Cancel_After_A_Hold_…`; eski iade testleri değişmeden geçer |
+| 8 | Yarışlarda iki iade ya da iki alarm yok | ✓ | `PaymentOutcomeRaceTests` (13), M01–M03 |
+| 9 | Ücret kilitten önce | ✓ | `The_Refund_Fee_Is_Asked_While_…`, `A_Refund_That_Turns_Out_Necessary_…`, M13 |
+| 10 | Kabul edilmiş satır yoksa: P2P bugünkü hesap + alarm; pazar yeri iade yok + alarm | ✓ | `P2P_Refund_Without_…`, `Marketplace_Refund_Without_…`. Kanal T181'de geldiği için pazar yeri kuralı parametreyle sınandı |
+| 11 | O1, O3, backlog | ✓ | Aşağıda; 03, 05, 06, 07, DEPLOY_RUNBOOK, `rules.yml`, backlog |
+
+## Test Sonuçları
+
+| Tür | Sonuç |
+|---|---|
+| Birim (CI "3. Unit test" süzgeci + sözleşme testleri, bütün çözüm) | ✓ 3606/3606 |
+| Entegrasyon, LocalDB: Transactions 869, Disputes 62, Fraud 82, Notifications 100, Admin 22, Payments 6, Shared 16, API 1182 | ✓ 2339/2339 |
+| `dotnet format --verify-no-changes --severity error` | ✓ |
+| Yeni testler (`HeldPaymentReprocessing`, `PaymentOutcome*`) | ✓ 56; yukarıdaki API sayısının içinde |
+
+Koşulmayan: Auth, Platform, Steam, Realtime ve Users'ın entegrasyon testleri (dokunulmadı) ve Docker isteyenler; CI'da koşar. Ön yüz ve servisler değişmedi.
+
+## Bozma tablosu
+
+Her bozma tek tek uygulandı, ilgili testler LocalDB'de koşuldu, dosya geri alındı ve her seferinde `git status` ile ağacın temiz olduğu denetlendi.
+
+| # | Bozma | Sonuç | Kırmızı olan test |
+|---|---|---|---|
+| M01 | Adımda işlem satırı kilidi yok | KIRMIZI (3) | `A_Webhook_And_A_Timeout_At_Once_Never_Lose_The_Payment`, `Two_Steps_At_Once_Open_One_Refund_Per_Payment`, `Two_Steps_At_Once_Raise_One_Alarm` |
+| M02 | Kilit altında dondurma yeniden okunmuyor (iki denetim birden) | KIRMIZI (1) | `A_Hold_Committed_Between_The_Webhooks_Read_And_Its_Lock_Stop…` |
+| M03 | Kilit altında sonucun boş olduğu yeniden okunmuyor | KIRMIZI (4) | `A_Timeout_Between_The_Webhooks_Read_And_Its_Lock_Leaves_One…`, `A_Webhook_And_A_Hold_Release_At_Once_Decide_The_Payment_Once`, `Two_Steps_At_Once_Open_One_Refund_Per_Payment`, `Two_Steps_At_Once_Raise_One_Alarm` |
+| M04 | İade tekilliği indeksi tekil değil | KIRMIZI (1) | `The_Database_Refuses_A_Second_Refund_Of_The_Same_Payment` |
+| M05 | Dondurma kalkınca adım çağrılmıyor | KIRMIZI (3) | `A_Second_Payment_During_A_Hold_Of_A_Paid_Transaction_Waits_F…`, `During_A_Hold_No_Payment_Is_Decided_And_The_Release_Decides…`, `Payment_Confirmed_During_A_Hold_Advances_The_Transaction_Whe…` |
+| M06 | Dondurmadan iptalde adım çağrılmıyor | KIRMIZI (2) | `A_Cancel_After_A_Hold_Refunds_Accepted_And_Undecided_Payment…`, `Payment_Confirmed_During_A_Hold_Is_Refunded_When_The_Admin_C…` |
+| M07 | Yönetici iptalinde adım çağrılmıyor | KIRMIZI (1) | `An_Undecided_Payment_Is_Refunded_When_A_Transaction_Waiting…` |
+| M08 | Süre dolunca önce karar verilmiyor | KIRMIZI (1) | `An_Undecided_Payment_Is_Decided_Before_The_Payment_Window_Cl…` |
+| M09 | Süre dolması sonuçsuz ödemeye rağmen iptal ediyor | KIRMIZI (1) | `A_Transaction_Whose_Payment_Cannot_Be_Decided_Is_Not_Cancell…` |
+| M10 | Tarama sorgusu sonuçsuz ödemeli işlemi ayırmıyor | KIRMIZI (1) | `A_Transaction_Whose_Payment_Cannot_Be_Decided_Is_Not_Cancell…` |
+| M11 | Periyodik taramada adım yok | KIRMIZI (2) | `An_Undecided_Payment_Is_Decided_Before_The_Payment_Window_Cl…`, `The_Scan_Finishes_What_A_Crash_After_The_Cancel_Left_Behind` |
+| M12 | Geç bildirim `DETECTED` satırı kesinleştirmiyor | KIRMIZI (3) | `A_Late_Report_Is_Decided_Once_Whether_Or_Not_The_Row_Was_See…`, `Late_Payment_Report_For_A_Detected_Row_Confirms_And_Refunds…` |
+| M13 | Ağ ücreti kilit altında soruluyor | KIRMIZI (2) | `A_Refund_That_Turns_Out_Necessary_Under_The_Lock_Goes_Back_F…`, `The_Refund_Fee_Is_Asked_While_The_Transaction_Row_Is_Not_Loc…` |
+| M14 | Kaynağı bilinmeyen iade adımı durdurmuyor | KIRMIZI (1) | `A_Transaction_With_A_Refund_Of_Unknown_Source_Opens_No_Refun…` |
+| M15 | Kaynağı bilinmeyen iade iptal iadesini durdurmuyor | KIRMIZI (1) | `A_Transaction_With_A_Refund_Of_Unknown_Source_Opens_No_Refun…` |
+| M16 | Pazar yerinde kabul edilmiş satır olmadan iade açılıyor | KIRMIZI (1) | `Marketplace_Refund_Without_An_Accepted_Payment_Is_Not_Opened…` |
+| M17 | Kabul edilmiş satırı olmayan iadede alarm yok | KIRMIZI (2) | `Marketplace_Refund_Without_An_Accepted_Payment_Is_Not_Opened…`, `P2P_Refund_Without_An_Accepted_Payment_Keeps_Todays_Amount_A…` |
+| M18 | Alarm her iadede veriliyor | KIRMIZI (2) | `A_Refund_With_An_Accepted_Payment_Raises_No_Alarm_In_Either…` |
+| M19 | Geçiş belirsiz iadeyi bir ödemeye bağlıyor | KIRMIZI (1) | `Up_Settles_Old_Payments_Reports_What_It_Cannot_Know_And_Noth…` |
+| M20 | Geçiş hiç işlenmemiş ödemeyi kapatıyor | KIRMIZI (2) | `A_Payment_Lost_In_A_Hold_Is_Refunded_When_The_Transaction_Is…`, `Up_Settles_Old_Payments_Reports_What_It_Cannot_Know_And_Noth…` |
+| M21 | Geçiş eski ödemelere sonuç yazmıyor | KIRMIZI (1) | `Up_Settles_Old_Payments_Reports_What_It_Cannot_Know_And_Noth…` |
+| M22 | Önceden iade edilmiş fazlalık yeniden iade ediliyor | KIRMIZI (1) | `Up_Settles_Old_Payments_Reports_What_It_Cannot_Know_And_Noth…` |
+| M23 | Eşik altı satıra sonuç yazılmıyor | KIRMIZI (1) | `A_Payment_Below_The_Refund_Minimum_Is_Blocked_Once_And_Does…` |
+| M24 | Satırlar yeniden eskiye işleniyor | KIRMIZI (1) | `During_A_Hold_No_Payment_Is_Decided_And_The_Release_Decides…` |
+| M25 | Adım konakta kayıtlı değil | KIRMIZI (3) | `Host_Gives_The_Payment_Step_To_Every_Caller` |
+| M26 | Eski sürümün kabul ettiği ödeme tanınmıyor | KIRMIZI (2) | `A_Payment_The_Old_Version_Accepted_After_The_Migration_Is_No…` |
+| M27 | Depozit adresi kilit altında okunuyor | KIRMIZI (2) | `The_Step_Reads_The_Deposit_Address_Only_Before_The_Lock` |
+| M28 | Kilitlenmede yeniden denenmiyor | KIRMIZI (1) | `A_Step_That_Loses_A_Deadlock_Tries_Again_And_Raises_One_Alarm` |
+
+M02 ilk koşuda beklenen testten kırmızı olmamıştı: durum makinesi tam ödemeyi dondurmada zaten reddediyor. Teste eksik ödeme hâli eklendi. Aynı koşu yukarıdaki kilitlenmeyi ortaya çıkardı.
+
+## Değişen mevcut testler (O1)
+
+P2P'nin mevcut davranış testlerinden hiçbiri değişmedi; 02 §24.1 istisnası kullanılmadı. Dokunulan iki dosya listedir:
+
+| Dosya | Değişiklik | Neden |
+|---|---|---|
+| `Skinora.Shared.Tests/Unit/EnumTests.cs` | Enum sayısı 32 → 33, `PaymentOutcome` değerleri | Yeni enum; test her yeni enumda bunu ister (05 §12.2'nin izin verdiği liste) |
+| `Skinora.Notifications.Tests/Unit/AdminAlertNotificationConsumerTests.cs` | "Para alarmı" listesine yeni tüketici (1 satır) | Test her yeni yönetici tüketicisinin sınıflandırılmasını ister |
+
+## Etkilenen Modüller / Dosyalar
+
+- **Transactions:** `Webhooks/PaymentOutcomeProcessor.cs` (yeni), `UndecidedPayments.cs` (yeni), `AmountValidationService.cs`, `BlockchainWebhookHandler.cs`; `Transfers/RefundSources.cs` (yeni), `PaymentRefundToBuyerConsumer.cs`; `Admin/AdminTransactionService.cs`; `Timeouts/TimeoutExecutor.cs`, `DeadlineScannerJob.cs`; varlık ve yapılandırma
+- **Notifications:** `RefundWithoutAcceptedPaymentAdminNotificationConsumer.cs` (yeni)
+- **Shared:** `PaymentOutcome` (yeni), `RefundBlockedReason.RefundSourceUnknown`, geçiş
+- **API:** `TransactionsModule.cs` (kayıt)
+- **Altyapı:** `rules.yml` (yalnız alarm açıklaması)
+
+T177 ve T185'in dosyalarına dokunulmadı.
+
+## Kararlar ve emin olunmayanlar (⚠ PARA, yönetici/sahip görmeli)
+
+1. **Bitmiş işlemlerdeki işlenmemiş eski ödemeler açılıştan sonra kendiliğinden iade edilir** (kriter 4'ün doğal sonucu). Biri daha önce elle geri verildiyse sistem bunu bilmez; bu yüzden açılmadan önce inceleme listesine bakılır (§K.10).
+2. **Kaynağı bilinmeyen eski iade, iptalin olağan iadesini de durdurur** (kriter 2'nin düz okunuşu). Bedeli: alıcı yöneticiyi bekler. Ters seçim iki kez iade riski taşır.
+3. **Kesinleşme ve karar iki ayrı commit.** Ücret tahmini hiçbir kilit altında alınmasın diye. Arada süreç ölürse tarama (30 sn) tamamlar.
+4. **Rapor için yeni denetim türü açılmadı;** `REFUND_BLOCKED` ve ayırt edici neden kullanıldı.
+5. **`RefundSourcePaymentId` yanlış token iadesinde de yazılır** (gelen token satırına). Plan yalnız ödemeyi anıyordu; aynı tekillik orada da korur.
+6. **Pazar yeri iade kuralı** `HandleAsync(…, requiresAcceptedPayment: true)` ile hazır ve sınanmış, ama kanalı T181 bağlar.
+7. **Dondurma kaldırma yanıtındaki `status`** artık ödeme işlendikten sonraki durumdur (07 §9.22). Panel ekranı yanıttan sonra işlemi yeniden okur; ön yüz değişmedi.
+8. **`Type` kolonu `nvarchar(40)` oldu** (yeni indeksin parçası). Onu okuyan 8 CHECK ve 4 indeks düşürülüp aynen geri konur; tablo büyükse geçiş uzar.
+
+## Gerçek Uç
+- Gerçek uç: yok. Dış servise giden isteğin biçimi değişmedi; ücret tahmini aynı uçtan, yalnız daha erken sorulur.
+
+## Altyapı Değişiklikleri
+- Geçiş: var — `20261228071024_T176_PaymentOutcome`; grubun tek geçişi. `Down` ikisini de kaldırır, denetim kayıtları kalır.
+- Kurulum: eski backend durdurulmuşken (DEPLOY_RUNBOOK §K.10).
+- Ortam değişkeni, Docker, yeni bağımlılık: yok.
+
+## Commit & PR
+- Dal: `task/T176-odeme-satiri-sonucu`
+- Commit: `58171bdb` (yeniden üretim) · `a6c6c6bc` (kod + testler) · `e9b97817` (geçiş provası) · `5d53c54c` (kilitlenme ve eski sürüm koruması) · belgeler ve rapor
+- PR: #PRNO
+- CI: yönetici izler
+
+## Known Limitations / Follow-up
+1. Zamana bakan hâller (`BlockTime`, `AWAITING_DECISION`, günlük tartma) T181 ve T199'dadır.
+2. Eşik altı ödeme P2P'de depozitte kalır, yeniden tartılmaz (05 §12.7).
+3. Karar verilemeyen satır (ör. depozit adresi kaydı eksik) hata günlüğüne yazılır ve her turda yeniden denenir; ayrı alarmı yok.
+
+## Notlar
+- Working tree: temiz (`C:\projects\Escrow-T176`, `origin/main` `3c71cc79`'dan).
+- Main CI (Adım 0): `52193015538` (#430 CI) success, `52193015584` (#430 Docker) success, `52189704447` (#429 Docker) success.
+- Dış varsayım: yok (ücretli plan, kota ya da yeni uç gerekmiyor).
+- Commit kancası bir yorum cümlesini 12 kelimelik cüzdan anahtarı sandı (yanlış alarm); kanca atlanmadı, yorum yeniden yazıldı.
+- Bozma koşusu iki kez dışarıdan ya da elle durduruldu; yarım kalan bozma geri alındı ve tablo son kodla baştan koşuldu.

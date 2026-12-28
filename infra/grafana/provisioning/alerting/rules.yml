@@ -246,7 +246,11 @@ groups:
             sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
             gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
             notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
-            altında ya da ücretlerden sonra eksi — para depozitte kalır),
+            altında ya da ücretlerden sonra eksi, ya da işlemde kaynağı bilinmeyen eski
+            bir iade var — para depozitte kalır),
+            notifications.refund-without-accepted-payment-admin (iade istendi ama işlemde
+            kabul edilmiş ödeme kaydı yok: iade eskisi gibi açıldı — göndermeden önce
+            paranın depozite geldiğini zincirde doğrulayın),
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin

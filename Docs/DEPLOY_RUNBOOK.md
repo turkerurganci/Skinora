@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §M.5: "gönderilmedi" beyanı yapılmaz; kesin gitmemiş satırın aracı ve yordamı F10 T179 ile gelir (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §K.10'a T176 kurulumu eklendi (⚠ PARA): geçiş backend durdurulmuşken, sonra inceleme listesine bakılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1445,6 +1445,21 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
      ```
 - **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
+
+**T176 kurulumuna özel (⚠ PARA):**
+- **Geçiş yalnız eski backend DURDURULMUŞKEN uygulanır.** Sıra: `$TRIAL stop skinora-backend` → geçiş → yeni imajla `$TRIAL up -d --wait`. Eski sürüm geçişten sonra bir ödeme işlerse satırın sonucu boş kalır. Kod bu hâlde kabul edilmiş ödemeyi iade etmez, ama eski sürümün o arada açtığı iadenin kaynağı bilinmez ve o işlem elle inceleme ister. Webhook'lar kaybolmaz: servisler yeniden dener.
+- **Migration:** `20261228071024_T176_PaymentOutcome` — `BlockchainTransactions.PaymentOutcome` ve `RefundSourcePaymentId`; eski satırlar doldurulur, `Type` `nvarchar(40)` olur (yeni tekil indeksin parçası; onu okuyan CHECK ve indeksler düşürülüp aynen geri konur). §K.4 "Güncelleme" aralık betiğiyle. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
+- **Geçişten sonra inceleme listesi** (salt okur). Boşsa yapılacak bir şey yok:
+  ```sql
+  SELECT EntityId AS TransactionId, NewValue, CreatedAt
+  FROM Skinora.dbo.AuditLogs
+  WHERE [Action] = 'REFUND_BLOCKED' AND NewValue LIKE '%T176_MIGRATION_REVIEW%'
+  ORDER BY CreatedAt;
+  ```
+  - `unprocessedPayments`: dondurma yüzünden hiç işlenmemiş ödemeler. **Backend açılınca kendiliğinden işlenir** (30 sn'de bir tarama; dondurulmuş işlemde dondurma kalkınca): işlem hâlâ ödeme bekliyorsa ödeme kabul edilir, bitmişse iade edilir. Bitmiş bir işlemin ödemesi daha önce elle geri verildiyse backend'i açmadan önce durun: sistem bunu bilmez.
+  - `refundsWithoutKnownPayment`: hangi ödemeye ait olduğu bilinemeyen iadeler. Bu işlemlerde sistem kendiliğinden yeni iade açmaz, istenirse yöneticiyi uyarır; ne kadarının geri verildiğine zincirden bakılır.
+- **Geri dönüş:** eski imaja dönülecekse önce `Down` uygulanır; yeniden yükseltmede geçiş aynı sonuçları yeniden yazar, inceleme satırlarını yinelemez.
+- **İmajlar:** `skinora-backend`. `rules.yml`'de yalnız para alarmının açıklaması değişti → adım 6'daki Grafana yenilemesi.
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
