@@ -1391,12 +1391,13 @@ export interface OutboundApprovalRow {
   blockReason?: OutboundBlockReason | null;
 }
 
-/** T172t — also the 409 code AD41 answers with (07 §9.35). */
+/** T172t, T177 — also the 409 code AD41 answers with (07 §9.35). */
 export type OutboundBlockReason =
   | "TRANSACTION_ON_HOLD"
   | "ACTIVE_DISPUTE"
   | "REFUND_STARTED"
-  | "PAYOUT_MAY_HAVE_LEFT";
+  | "PAYOUT_MAY_HAVE_LEFT"
+  | "DESTINATION_SANCTIONED";
 
 export interface OutboundApprovalQueue {
   /** The gate's state: true = rows leave without approval. */

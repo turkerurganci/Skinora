@@ -121,6 +121,7 @@ describe("OutboundApprovalPanel", () => {
     ["ACTIVE_DISPUTE", "the transaction has an open dispute"],
     ["REFUND_STARTED", "the transaction is being refunded"],
     ["PAYOUT_MAY_HAVE_LEFT", "the seller payout was sent or may have been sent"],
+    ["DESTINATION_SANCTIONED", "the recipient address is on the sanctions list"],
   ] as const)("shows why a row is blocked (%s) and offers no approval", async (reason, text) => {
     api.listOutboundApprovals.mockResolvedValue({
       autoSendEnabled: false,
@@ -134,6 +135,22 @@ describe("OutboundApprovalPanel", () => {
     expect(screen.getByTestId("approve-bt-1")).toBeDisabled();
     expect(screen.getByTestId("approve-bt-2")).toBeEnabled();
     expect(screen.queryByTestId("block-bt-2")).not.toBeInTheDocument();
+  });
+
+  it("explains an address listed after the list was read (T177)", async () => {
+    api.listOutboundApprovals.mockResolvedValue({ autoSendEnabled: false, rows: [row()] });
+    api.approveOutboundTransfer.mockRejectedValue(
+      new ApiError({ code: "DESTINATION_SANCTIONED", message: "raw", details: null }, "trace", 409),
+    );
+    renderWithProviders(<OutboundApprovalPanel />);
+
+    fireEvent.click(await screen.findByTestId("approve-bt-1"));
+    const dialog = await screen.findByRole("dialog", { name: "Approve payment" });
+    fireEvent.click(within(dialog).getByTestId("approval-confirm"));
+
+    expect(
+      await within(dialog).findByText(/recipient address is on the sanctions list/),
+    ).toBeInTheDocument();
   });
 
   it("explains a dispute opened after the list was read", async () => {
