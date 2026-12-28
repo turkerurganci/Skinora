@@ -71,21 +71,80 @@ public class PaymentOutcomeRaceTests : PaymentOutcomeScenario
         Assert.Contains("UQ_BlockchainTransactions_RefundSourcePaymentId_Type", ex.InnerException!.Message);
     }
 
-    [Fact]
-    public async Task A_Hold_Committed_Between_The_Webhooks_Read_And_Its_Lock_Stops_The_Decision()
+    [Theory]
+    [InlineData(60, PaymentOutcome.ACCEPTED, 8.5, TransactionStatus.PAYMENT_RECEIVED)]
+    [InlineData(20, PaymentOutcome.REFUND_QUEUED, 19.5, TransactionStatus.SELLER_CONFIRMED)]
+    public async Task A_Hold_Committed_Between_The_Webhooks_Read_And_Its_Lock_Stops_The_Decision(
+        double paid, PaymentOutcome afterRelease, double refunded, TransactionStatus status)
     {
         var deposit = await SeedAwaitingPaymentAsync();
         Fees.OnEstimate = Once(() => HoldAsync(deposit.TransactionId));
 
-        var payment = await PayAsync(deposit, 60m);
+        var payment = await PayAsync(deposit, (decimal)paid);
 
         Assert.Null(await OutcomeAsync(payment));
         Assert.Equal(TransactionStatus.SELLER_CONFIRMED, (await TransactionAsync(deposit.TransactionId)).Status);
         Assert.Empty(await RefundsAsync(deposit.TransactionId));
 
         await ReleaseAsync(deposit.TransactionId);
-        Assert.Equal(PaymentOutcome.ACCEPTED, await OutcomeAsync(payment));
-        Assert.Equal(8.5m, Assert.Single(await RefundsAsync(deposit.TransactionId)).Amount);
+        Assert.Equal(afterRelease, await OutcomeAsync(payment));
+        Assert.Equal((decimal)refunded, Assert.Single(await RefundsAsync(deposit.TransactionId)).Amount);
+        Assert.Equal(status, (await TransactionAsync(deposit.TransactionId)).Status);
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(60)]
+    public async Task The_Step_Reads_The_Deposit_Address_Only_Before_The_Lock(double paid)
+    {
+        // Süre dolması ve iptal önce depozit adresini, sonra işlemi yazar. Adım kilit
+        // altında adresi okursa ikisi birbirini bekler; burada okuma zaman aşımına düşer.
+        var deposit = await SeedAwaitingPaymentAsync();
+        var payment = await SeedUndecidedAsync(deposit, (decimal)paid);
+        await using var writer = CreateContext();
+        await using var writing = await writer.Database.BeginTransactionAsync();
+        Fees.OnEstimate = Once(() => writer.Set<PaymentAddress>().Where(p => p.Id == deposit.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.MonitoringStatus, p => p.MonitoringStatus)));
+
+        await using var ctx = CreateContext();
+        ctx.Database.SetCommandTimeout(5);
+        var run = await Step(ctx).ProcessTransactionAsync(deposit.TransactionId, "t176", CancellationToken.None);
+
+        Assert.Equal(new PaymentOutcomeRun(1, 0), run);
+        await writing.RollbackAsync();
+        Assert.NotNull(await OutcomeAsync(payment));
+    }
+
+    [Fact]
+    public async Task A_Step_That_Loses_A_Deadlock_Tries_Again_And_Raises_One_Alarm()
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var payment = await SeedUndecidedAsync(deposit, BelowThreshold);
+        await using var other = CreateContext();
+        await using var otherTx = await other.Database.BeginTransactionAsync();
+        // SQL Server kurban olarak adımı seçsin.
+        await other.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY HIGH");
+        var blocked = Task.CompletedTask;
+        OnBlockedAlert = Once(async () =>
+        {
+            // Adım işlemi kilitledi. Öteki: önce ödeme satırı, sonra işlem (ters sıra).
+            await other.Set<BlockchainTransaction>().Where(b => b.Id == payment)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.RetryCount, b => b.RetryCount));
+            blocked = Task.Run(async () =>
+            {
+                await other.Set<Transaction>().Where(t => t.Id == deposit.TransactionId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(t => t.UpdatedAt, t => t.UpdatedAt));
+                await otherTx.CommitAsync();
+            });
+            await Task.Delay(500);
+        });
+
+        var run = await RunStepAsync(deposit.TransactionId);
+        await blocked;
+
+        Assert.Equal(new PaymentOutcomeRun(1, 0), run);
+        Assert.Equal(PaymentOutcome.REFUND_BLOCKED, await OutcomeAsync(payment));
+        Assert.Equal(1, await CountAuditAsync(AuditAction.REFUND_BLOCKED));
     }
 
     [Fact]
@@ -159,7 +218,7 @@ public class PaymentOutcomeRaceTests : PaymentOutcomeScenario
     [Fact]
     public async Task A_Webhook_And_A_Timeout_At_Once_Never_Lose_The_Payment()
     {
-        for (var round = 0; round < 8; round++)
+        for (var round = 0; round < 20; round++)
         {
             var deposit = await SeedAwaitingPaymentAsync(
                 customise: t => t.PaymentDeadline = Clock.GetUtcNow().UtcDateTime.AddMinutes(-1));

@@ -90,6 +90,15 @@ public sealed class AmountValidationService : IAmountValidationService
         string correlationId,
         CancellationToken cancellationToken)
     {
+        if (await IsUnrecordedAcceptedPaymentAsync(payment, cancellationToken))
+        {
+            payment.PaymentOutcome = PaymentOutcome.ACCEPTED;
+            _logger.LogWarning(
+                "Payment {PaymentId} txHash={TxHash} is the one transaction {TransactionId} was paid with; its missing result is written, no money moves. correlationId={CorrelationId}",
+                payment.Id, payment.TxHash, payment.TransactionId, correlationId);
+            return AmountValidationOutcome.AcceptedExact;
+        }
+
         // 05 §12.7 "Karar sırası" — a transaction that already ended returns the
         // payment as late, whatever event reported it.
         var status = await _db.Set<Transaction>()
@@ -100,6 +109,40 @@ public sealed class AmountValidationService : IAmountValidationService
         return status is { } known && TransactionStatusSets.Cancelled.Contains(known)
             ? await ValidateLatePaymentAsync(payment, fee, correlationId, cancellationToken)
             : await ValidateConfirmedPaymentAsync(payment, fee, correlationId, cancellationToken);
+    }
+
+    /// <summary>
+    /// T176 — true when the transaction was paid with this very row but nothing
+    /// says so: it has its payment, no <c>ACCEPTED</c> row, and this is the last
+    /// full payment that was final by then (the rule the migration uses). The
+    /// step writes both together, so only a backend from before T176 that ran
+    /// after the migration leaves this. Without the check the payment would look
+    /// like a second one and be refunded while the trade goes on.
+    /// </summary>
+    private async Task<bool> IsUnrecordedAcceptedPaymentAsync(
+        BlockchainTransaction payment, CancellationToken cancellationToken)
+    {
+        var paidAt = await _db.Set<Transaction>()
+            .Where(t => t.Id == payment.TransactionId)
+            .Select(t => t.PaymentReceivedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (paidAt is null) return false;
+        var address = await LoadPaymentAddressAsync(payment.PaymentAddressId, cancellationToken);
+        if (address is null) return false;
+
+        var payments = _db.Set<BlockchainTransaction>().AsNoTracking()
+            .Where(b => b.TransactionId == payment.TransactionId
+                && b.Type == BlockchainTransactionType.BUYER_PAYMENT
+                && b.Status == BlockchainTransactionStatus.CONFIRMED);
+        if (await payments.AnyAsync(b => b.PaymentOutcome == PaymentOutcome.ACCEPTED, cancellationToken))
+            return false;
+
+        var paidWith = await payments
+            .Where(b => b.ConfirmedAt <= paidAt && b.Amount >= address.ExpectedAmount)
+            .OrderByDescending(b => b.ConfirmedAt).ThenBy(b => b.Id)
+            .Select(b => (Guid?)b.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return paidWith == payment.Id;
     }
 
     public Task<AmountValidationOutcome> ValidateConfirmedBuyerPaymentAsync(
@@ -1002,7 +1045,9 @@ public sealed class AmountValidationService : IAmountValidationService
     private Task<PaymentAddress?> LoadPaymentAddressAsync(Guid? id, CancellationToken cancellationToken) =>
         id is null
             ? Task.FromResult<PaymentAddress?>(null)
-            : _db.Set<PaymentAddress>().FirstOrDefaultAsync(p => p.Id == id.Value, cancellationToken);
+            // Find: the row the payment step already loaded is used as is, so nothing
+            // is read from PaymentAddresses under the transaction row's lock.
+            : _db.Set<PaymentAddress>().FindAsync([id.Value], cancellationToken).AsTask();
 
     // Allowlist resolution mirrors the sidecar's classifyToken (T71 — 08 §3.4),
     // including the network the deployment actually watches: resolving against

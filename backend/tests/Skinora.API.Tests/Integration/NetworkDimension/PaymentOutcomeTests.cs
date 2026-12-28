@@ -414,6 +414,39 @@ public class PaymentOutcomeTests : PaymentOutcomeScenario
             (await EventsAsync<RefundBlockedAdminAlertEvent>(deposit.TransactionId)).Select(e => e.Reason));
     }
 
+    // ---------------- geçişten sonra eski sürüm çalıştıysa ----------------
+
+    [Theory]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED)]
+    [InlineData(TransactionStatus.CANCELLED_ADMIN)]
+    public async Task A_Payment_The_Old_Version_Accepted_After_The_Migration_Is_Not_Refunded_As_A_Second_One(
+        TransactionStatus status)
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        // Tutma yüzünden işlenmemiş ilk ödeme, sonra eski sürümün kabul ettiği ikincisi: ikisinin de sonucu boş.
+        var lost = await SeedUndecidedAsync(deposit, Expected);
+        var accepted = await SeedUndecidedAsync(deposit, 60m);
+        var paidAt = Clock.GetUtcNow().UtcDateTime;
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<Transaction>().Where(t => t.Id == deposit.TransactionId).ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.Status, status)
+                .SetProperty(t => t.PaymentReceivedAt, paidAt)
+                .SetProperty(t => t.CancelledAt, status == TransactionStatus.CANCELLED_ADMIN ? paidAt : null)
+                .SetProperty(t => t.CancelledBy, status == TransactionStatus.CANCELLED_ADMIN ? CancelledByType.ADMIN : null)
+                .SetProperty(t => t.CancelReason, status == TransactionStatus.CANCELLED_ADMIN ? "Eski sürümün iptali." : null));
+        }
+        Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await ScanAsync();
+        await ScanAsync();
+
+        Assert.Equal(PaymentOutcome.ACCEPTED, await OutcomeAsync(accepted));
+        Assert.Equal(PaymentOutcome.REFUND_QUEUED, await OutcomeAsync(lost));
+        Assert.Equal(lost, Assert.Single(await RefundsAsync(deposit.TransactionId)).RefundSourcePaymentId);
+        Assert.Equal(status, (await TransactionAsync(deposit.TransactionId)).Status);
+    }
+
     // ---------------- ağ ücreti kilitten önce ----------------
 
     [Fact]

@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Shared.Persistence;
@@ -51,7 +52,11 @@ public interface IPaymentOutcomeProcessor
 /// <c>RowVersion</c>, the way <c>PayoutRefundExclusivity</c> takes it). A second
 /// run waits for the lock and then finds the result filled in. A hold release,
 /// timeout or cancel that loaded the transaction before fails its own save.
-/// Lock order: Transactions, then BlockchainTransactions.
+/// Lock order: Transactions, then BlockchainTransactions. The deposit address is
+/// read before the lock: a timeout and a cancel write it first and the
+/// transaction second, so reading it under the lock would deadlock with them.
+/// Should the step still be a deadlock's victim, nothing was written and it
+/// tries again.
 /// </para>
 /// <para>
 /// <b>No network call under the lock.</b> The refund fee estimate is asked
@@ -64,6 +69,11 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
 {
     /// <summary>Upper bound of attempts per run; only a row that keeps changing under us reaches it.</summary>
     private const int MaxAttempts = 100;
+
+    /// <summary>SQL Server error 1205.</summary>
+    private const int DeadlockVictim = 1205;
+
+    private const int MaxDeadlockRetries = 3;
 
     private readonly AppDbContext _db;
     private readonly IAmountValidationService _amountValidation;
@@ -103,6 +113,7 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
         }
 
         var decided = 0;
+        var deadlocks = 0;
         var fees = new Dictionary<Guid, decimal?>();
         var unresolved = new HashSet<Guid>();
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
@@ -113,13 +124,29 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
             var next = await OldestAsync(transactionId, unresolved, tracked: false, cancellationToken);
             if (next is null) break;
 
+            // Tracked, so that the decision finds it without a query.
+            await _db.Set<PaymentAddress>().FirstOrDefaultAsync(p => p.Id == next.PaymentAddressId, cancellationToken);
+
             if (!fees.ContainsKey(next.Id))
             {
                 fees[next.Id] = await _amountValidation.QuoteRefundFeeAsync(
                     next, onlyIfRefundExpected: true, cancellationToken);
             }
 
-            var result = await DecideUnderLockAsync(next.Id, transactionId, fees[next.Id], unresolved, correlationId, cancellationToken);
+            StepResult result;
+            try
+            {
+                result = await DecideUnderLockAsync(
+                    next.Id, transactionId, fees[next.Id], unresolved, correlationId, cancellationToken);
+            }
+            catch (Exception ex) when (IsDeadlockVictim(ex) && deadlocks++ < MaxDeadlockRetries)
+            {
+                _logger.LogWarning(
+                    ex, "Payment step of transaction {TransactionId} lost a deadlock; trying again. correlationId={CorrelationId}",
+                    transactionId, correlationId);
+                continue;
+            }
+
             if (result == StepResult.NothingToDo) break;
             switch (result)
             {
@@ -205,6 +232,14 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
             "Payment {PaymentId} of transaction {TransactionId} decided: {PaymentOutcome} ({Outcome}). correlationId={CorrelationId}",
             payment.Id, transactionId, payment.PaymentOutcome, outcome, correlationId);
         return StepResult.Decided;
+    }
+
+    /// <summary>EF wraps the driver's exception once or twice, depending on where it came from.</summary>
+    private static bool IsDeadlockVictim(Exception? ex)
+    {
+        for (; ex is not null; ex = ex.InnerException)
+            if (ex is SqlException { Number: DeadlockVictim }) return true;
+        return false;
     }
 
     /// <summary>During an admin hold no buyer payment is decided and none is refunded (05 §12.7).</summary>
