@@ -11,9 +11,9 @@ namespace Skinora.Shared.Persistence.Migrations
     /// time was never stored and is not guessed.
     /// </summary>
     /// <remarks>
-    /// Down refuses for the same reason as <see cref="T181_MarketplaceChannel"/>,
-    /// here already: it runs first, and would drop the block times and the admin
-    /// decisions of marketplace payments before the other one stops.
+    /// Down refuses under the same condition as <see cref="T181_MarketplaceChannel"/>:
+    /// rolling back this step alone never reaches the check of that one, and would
+    /// drop the block times and the admin decisions of marketplace payments.
     /// </remarks>
     public partial class T181_PaymentBlockTime : Migration
     {

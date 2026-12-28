@@ -290,12 +290,17 @@ public class MarketplaceChannelIsolationTests : IntegrationTestBase
         Assert.Equal((2, 0.4m), (seller.CompletedTransactionCount, seller.SuccessfulTransactionRate));
     }
 
-    [Fact]
-    public async Task Both_Channels_Same_Pair_Rule()
+    /// <summary>
+    /// Aynı çift, 30 gün içinde, iki ayrı kanal: ikincisi orana girmez. İki sıra
+    /// da denenir; tek sırada yalnız bir kanalı sayan kod da 1,0 verirdi.
+    /// </summary>
+    [Theory]
+    [InlineData(TransactionChannel.P2P, TransactionChannel.MARKETPLACE)]
+    [InlineData(TransactionChannel.MARKETPLACE, TransactionChannel.P2P)]
+    public async Task Both_Channels_Same_Pair_Rule(TransactionChannel first, TransactionChannel second)
     {
-        // Aynı çift, 30 gün içinde, iki ayrı kanal: ikincisi orana girmez.
-        await InsertAsync(TransactionChannel.P2P, TransactionStatus.COMPLETED, createdDaysAgo: 20);
-        await InsertAsync(TransactionChannel.MARKETPLACE, TransactionStatus.CANCELLED_SELLER, createdDaysAgo: 10);
+        await InsertAsync(first, TransactionStatus.COMPLETED, createdDaysAgo: 20);
+        await InsertAsync(second, TransactionStatus.CANCELLED_SELLER, createdDaysAgo: 10);
 
         var snapshot = await new ReputationAggregator(Context).RecomputeAsync(_seller.Id, CancellationToken.None);
 
@@ -415,13 +420,15 @@ public class MarketplaceChannelIsolationTests : IntegrationTestBase
             tx.PaymentGraceEndsAt = Now.AddHours(1);
             tx.DeliveryTimeoutMinutes = 720;
         }
+        // Aynı çift kuralı satırları bitiş zamanına göre sıralar; o da geriye alınır.
+        var finishedAt = Now.AddDays(-createdDaysAgo);
         if (status == TransactionStatus.COMPLETED)
         {
-            tx.CompletedAt = Now;
+            tx.CompletedAt = finishedAt;
         }
         if (status is TransactionStatus.CANCELLED_SELLER or TransactionStatus.CANCELLED_BUYER)
         {
-            tx.CancelledAt = Now;
+            tx.CancelledAt = finishedAt;
             tx.CancelReason = "test iptali";
             tx.CancelledBy = status == TransactionStatus.CANCELLED_SELLER ? CancelledByType.SELLER : CancelledByType.BUYER;
         }
