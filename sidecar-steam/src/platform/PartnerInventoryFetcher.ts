@@ -106,7 +106,12 @@ export interface PartnerQueue {
 
 /** What the fetcher needs from the HTTP client (PlatformHttpClient). */
 export interface PartnerHttpClient {
-  request(method: string, url: string, cookies: PlatformCookies): Promise<PlatformHttpResponse>;
+  request(
+    method: string,
+    url: string,
+    cookies: PlatformCookies,
+    signal?: AbortSignal,
+  ): Promise<PlatformHttpResponse>;
 }
 
 export interface PartnerInventoryReader {

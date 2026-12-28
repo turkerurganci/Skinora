@@ -41,7 +41,8 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 export interface AllowedPlatformRequest {
   readonly method: 'GET';
   readonly origin: string;
-  readonly path: string;
+  /** The exact path, or a pattern that matches the whole path (T187). */
+  readonly path: string | RegExp;
 }
 
 export const PLATFORM_REQUEST_ALLOWLIST: readonly AllowedPlatformRequest[] = Object.freeze([
@@ -49,6 +50,22 @@ export const PLATFORM_REQUEST_ALLOWLIST: readonly AllowedPlatformRequest[] = Obj
     method: 'GET',
     origin: 'https://steamcommunity.com',
     path: '/tradeoffer/new/partnerinventory/',
+  } as const),
+]);
+
+/** `/inventory/<SteamID64>/730/2` — a CS2 inventory; group 1 is its owner. */
+const INVENTORY_PATH = /^\/inventory\/(7656119[0-9]{10})\/730\/2$/;
+
+/**
+ * T187 — the marketplace's reading account: public CS2 inventories and nothing
+ * else. Not the partner inventory either: that read stays with the platform
+ * account (08 §11.2). Neither list contains an offer endpoint.
+ */
+export const MARKET_ACCOUNT_REQUEST_ALLOWLIST: readonly AllowedPlatformRequest[] = Object.freeze([
+  Object.freeze({
+    method: 'GET',
+    origin: 'https://steamcommunity.com',
+    path: INVENTORY_PATH,
   } as const),
 ]);
 
@@ -94,6 +111,10 @@ function requestHeaders(
     }
     headers.Referer = referer;
   }
+  const inventoryOwner = INVENTORY_PATH.exec(url.pathname)?.[1];
+  if (inventoryOwner !== undefined) {
+    headers.Referer = `${url.origin}/profiles/${inventoryOwner}/inventory`;
+  }
   // T172q — Accept-Language: en-US (steamRequestHeaders.ts; 2026-12-18 the
   // server IP got RATE_LIMITED here while it sent undici's `*`).
   return withSteamRequestHeaders(headers);
@@ -113,7 +134,11 @@ export function assertPlatformRequestAllowed(
   }
   const allowed = allowlist.some(
     (entry) =>
-      entry.method === method && entry.origin === parsed.origin && entry.path === parsed.pathname,
+      entry.method === method &&
+      entry.origin === parsed.origin &&
+      (typeof entry.path === 'string'
+        ? entry.path === parsed.pathname
+        : entry.path.test(parsed.pathname)),
   );
   if (!allowed || parsed.username !== '' || parsed.password !== '') {
     // The query is not echoed: it carries the trade token.
@@ -154,6 +179,7 @@ export class PlatformHttpClient {
     method: string,
     url: string,
     cookies: PlatformCookies,
+    signal?: AbortSignal,
   ): Promise<PlatformHttpResponse> {
     const parsed = assertPlatformRequestAllowed(method, url, this.allowlist);
     const headers = requestHeaders(method, parsed, cookies);
@@ -164,7 +190,7 @@ export class PlatformHttpClient {
         method,
         // A login redirect is a session-less answer, not something to follow.
         redirect: 'manual',
-        signal: controller.signal,
+        signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
         headers,
       });
       return {

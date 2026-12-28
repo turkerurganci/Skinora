@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1447,6 +1447,15 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
 
+**T187 kurulumuna özel (pazar yerinin ikinci Steam hesabı):** compose yeni bir sır dosyası bağlar. **`up`'tan önce** boş dosyayı açın; olmazsa Docker yerine dizin açabilir ya da konteyneri başlatmaz. Hesap sonra eklenir (§Q.8). İmaj: yalnız `skinora-steam-sidecar`; migration yok.
+
+```bash
+cd /opt/skinora
+[ -e secrets/trial/steam_market_refresh_token.txt ] || install -m 444 /dev/null secrets/trial/steam_market_refresh_token.txt
+# sahibi, yanındaki steam_platform_refresh_token.txt ile aynı olmalı:
+chown --reference=secrets/trial/steam_platform_refresh_token.txt secrets/trial/steam_market_refresh_token.txt
+```
+
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.
 - **SSH anahtarı yönetici PC'sinde parolasız.** Gerçek ağdan önce parolalı yeni bir anahtarla değiştirilir.
@@ -1693,6 +1702,7 @@ DEFERRED_BACKLOG `ThirdPartyCredentialsInPlainEnv` (proje sahibi kararı 2026-10
 | `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt` | Ethereum servisi (`ethereum` profili) | profil açıkken birincil zorunlu (`RPC_NOT_CONFIGURED`); yedek boş = geçiş yok |
 | `discord_client_secret.txt`, `discord_bot_token.txt` | backend (yalnız Discord açılırsa) | compose **bağlamaz** — kanal üretimde kapalı (`Discord__Provider=disabled`); açılırsa backend'in `secrets:` listesine eklenir |
 | `steam_platform_refresh_token.txt` (T172g) | **yalnız** Steam servisi (backend ve deneme yayınının Steam taklidi bağlamaz) | dosya evet; boş = platform hesabı yok: teklif listesi okuması 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `degraded`, `steam-platform-session-down` alarmı. İçerik giriş aracının yazdığı WebBrowser yenileme belirteci; değişken (`STEAM_PLATFORM_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum, yenileme, iptal: §Q |
+| `steam_market_refresh_token.txt` (T187) | **yalnız** Steam servisi | dosya evet; boş, bozuk ya da süresi geçmiş = pazar yeri envanterleri girişsiz okunur, servis açılır. Değişken (`STEAM_MARKET_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum: §Q.8 |
 
 **Üçüncü taraf imajlarda yöntem — neden bu seçim:**
 
@@ -2488,6 +2498,8 @@ docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http:/
 docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_platform\|partner_inventory'
 ```
 
+**`"steamAccount":"market"` taşıyan satırlar ikinci hesabındır (§Q.8), platform hesabını anlatmaz.** İlk komut iki hesabın olaylarını birlikte sayar; yalnız platform hesabı için `grep -o`'dan önce `grep -v '"steamAccount":"market"'` ekleyin.
+
 **Sağlık asla `unhealthy` olmaz** (yalnız `healthy`/`degraded`, HTTP 200): `unhealthy` 503 döner, backend bunu Steam kesintisi sayar ve **bütün** işlem sürelerini `STEAM_OUTAGE` ile dondurur; oysa platform oturumunun kaybı yalnız alıcı tarafını körleştirir ve o durumda para zaten park kalır (hazır-onayı reddeder, teslim/mutabakat bekler). Uyarıyı bu yüzden sağlık değil, alarm verir:
 
 | Alarm (`infra/grafana/provisioning/alerting/rules.yml`) | Koşul | Ne yapılır |
@@ -2564,3 +2576,49 @@ $AS_SKINORA docker kill skinora-o1                  # son çare (SIGKILL): özet
 - **Çıktı:** her istek için bir JSON satırı (zaman, süre, HTTP durumu, eşya sayısı, hata), en sonda `summary` satırı; aynı özet ekrana da yazılır. Dosya zaten varsa araç başlamaz. Yönlendirme izlenmez; 3xx cevap başarısız okuma sayılır.
 
 **Doğrulanmadı:** yukarıdaki sunucu komutları, konteynerde sinyalle durma ve Steam'e karşı çalışma (araç yalnız taklit sunucu ve testlerle sınandı).
+
+### Q.8 Pazar yerinin ikinci okuma hesabı (T187) — sahibin adımları
+
+Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu hesapla okur. Teslim, mutabakat, ödeme doğrulaması ve P2P bu hesabı kullanmaz. Hesap isteğe bağlıdır: yoksa ya da çalışmazsa okuma girişsiz yapılır, siparişler ve para etkilenmez (08 §11.2).
+
+1. **Hesabı seçin.** §Q'daki platform hesabından **farklı** bir hesap (aynıysa servis onu kullanmaz). Bu hesapla platformda takas yapılmaz. Hesabın adını ve SteamID'sini hiçbir belgeye, sohbete ya da repoya yazmayın.
+2. **Giriş yapın** — kendi PC'nizde, repo kökünden, PowerShell. Araç §Q.2'dekiyle aynıdır; ekranda "PLATFORM account" yazar, siz ikinci hesabın adını ve parolasını girin. Parola saklanmaz.
+
+   ```powershell
+   cd sidecar-steam; npm ci
+   npx tsx src/tools/platformLogin.ts --out ..\secrets\trial\steam_market_refresh_token.txt   # deneme yayını
+   #                                    --out ..\secrets\steam_market_refresh_token.txt          # üretim
+   ```
+
+   Araç sonunda hesabın SteamID'sini ve belirtecin bitiş tarihini ekrana yazar: tarihi not edin, **ekran görüntüsünü paylaşmayın**.
+3. **Dosyayı sunucuya taşıyın** — aynı PowerShell penceresinde (deneme yayını; sunucuda aynı adlı boş dosyanın üstüne). 2. adım `sidecar-steam` klasöründe bitti, yol ona göredir:
+
+   ```powershell
+   scp ..\secrets\trial\steam_market_refresh_token.txt skinora-vps:/opt/skinora/secrets/trial/
+   ```
+
+   İçeriği sohbete ya da e-postaya yapıştırmayın. Taşıdıktan sonra PC'deki kopyayı silin.
+4. **Servisi yeniden oluşturun.** Bu ve 5. adımın komutları PC'de değil sunucuda, §K.10'daki `$TRIAL` tanımıyla, `/opt/skinora` içinde koşar: `$TRIAL up -d --force-recreate skinora-steam-sidecar` (üretimde `docker compose -f docker-compose.yml …`).
+5. **Bakın:**
+
+   ```bash
+   $TRIAL logs skinora-steam-sidecar | grep -c '"marketAccountTokenSource":"file"'      # en az 1
+   $TRIAL exec -T skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_market_account'
+   # beklenen: skinora_steam_market_account_session_up 1
+   $TRIAL logs skinora-steam-sidecar | grep '"steamAccount":"market"' | grep PLATFORM_SESSION_REFRESHED | grep -o '"durationMs":[0-9]*' | head -1
+   # ilk girişin süresi, milisaniye
+   ```
+
+   **Giriş süresini not edin** (08 §11.10, Ö9). 14.000'in altı sorunsuzdur. 14.000–30.000 arasındaysa yöneticiye bildirin (backlog `SlowLoginHidesRejectedCookie`). Satır hiç yoksa giriş başarısızdır: aşağıdaki tablo, `…_session_up 0`.
+
+| Görünen | Anlamı ve yapılacak |
+|---|---|
+| `MARKET_ACCOUNT_TOKEN_REFUSED` | Dosya okunamadı, bozuk, süresi geçmiş ya da platform hesabınınki. Satırdaki nedene göre 2. adım yinelenir |
+| `…_session_up 0` | Oturum kurulamadı ya da Steam girişe 30 sn içinde cevap vermedi (`did not answer the login`); servis kendisi yeniden dener. Log'da `"steamAccount":"market"` taşıyan `PLATFORM_SESSION_*` satırlarına bakın; o satırlar platform hesabını anlatmaz |
+| `PLATFORM_REFRESH_TOKEN_EXPIRED`, satırda `"steamAccount":"market"` | İkinci hesabın belirteci servis çalışırken doldu; satırın metni platform hesabını söylese de o hesap etkilenmez. Pazar yeri girişsiz okur. 2–4. adımlar **ikinci hesapla** yinelenir. Satırda `steamAccount` yoksa platform hesabınındır: §Q.4 |
+| `…_reads_total` içinde `read` dışındaki sonuçlar | Okuma hesapla yapılamadı, girişsiz denendi. `rate_limited`: hesap 60 sn – 10 dk dinlenir. `empty`: hesaba 0 eşya döndü, girişsiz doğrulandı |
+| `…_token_expires_in_seconds` 30 günün (2.592.000) altında | 2–4. adımlar yinelenir. **Alarmı yoktur** (backlog `MarketAccountHasNoAlarm`); süre dolarsa pazar yeri girişsiz okumaya döner |
+
+**Hesabı bırakmak:** sır dosyasını boşaltın (silmeyin) ve 4. adımı yapın. **Sızıntı:** §Q.5'teki "Sızıntı" adımları bu hesap için de geçerlidir.
+
+**Doğrulanmadı:** yukarıdaki sunucu komutları ve bu hesapla gerçek okuma (yöneticide). Kapasite ölçümü Ö9'dur (08 §11.10).

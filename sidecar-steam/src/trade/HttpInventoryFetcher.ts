@@ -42,7 +42,7 @@ const CS2_APP_ID = 730;
 const CS2_CONTEXT_ID = 2;
 
 /** Steam'in sayfa başına üst sınırı 5000; kütüphanenin kullandığı değer 1000. */
-const PAGE_SIZE = 1000;
+export const INVENTORY_PAGE_SIZE = 1000;
 
 /**
  * Sonsuz döngü emniyeti. 1000'lik sayfalarla 50 sayfa = 50.000 item; bilinen en
@@ -229,7 +229,7 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
       `https://steamcommunity.com/inventory/${steamId}/${CS2_APP_ID}/${CS2_CONTEXT_ID}`,
     );
     url.searchParams.set('l', language);
-    url.searchParams.set('count', String(PAGE_SIZE));
+    url.searchParams.set('count', String(INVENTORY_PAGE_SIZE));
     if (startAssetId) url.searchParams.set('start_assetid', startAssetId);
 
     let lastStatus = 0;

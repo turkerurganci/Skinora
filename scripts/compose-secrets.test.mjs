@@ -60,6 +60,7 @@ const EXPECTED = {
   "skinora-steam-sidecar": [
     "redis_password",
     "steam_api_key",
+    "steam_market_refresh_token",
     "steam_platform_refresh_token",
     "steam_sidecar_internal_key",
   ],
@@ -101,6 +102,8 @@ const CREDENTIAL_READERS = {
   // T172g — the platform Steam account's refresh token: the Steam service ONLY
   // (not the backend, not the trial Steam simulation).
   steam_platform_refresh_token: ["skinora-steam-sidecar"],
+  // T187 — the marketplace's own reading account: the Steam service ONLY.
+  steam_market_refresh_token: ["skinora-steam-sidecar"],
 };
 
 /** Trial-only services on top of the base map. */
@@ -135,7 +138,7 @@ const SIDECAR_SECRET_KEY = /^(INTERNAL_KEY|WEBHOOK_SECRET|TELEGRAM_BOT_TOKEN|GF_
 const DOTNET_CREDENTIAL_KEY =
   /^(?:(?:ASPNETCORE|DOTNET)_)?(?:SteamOpenId(?:__|:)WebApiKey|Discord(?:__|:)(?:ClientSecret|BotToken))$/i;
 const CREDENTIAL_VARIABLE =
-  /^(MSSQL_SA_PASSWORD|SA_PASSWORD|REDIS_PASSWORD|GF_SECURITY_ADMIN_PASSWORD|STEAM_API_KEY|TRON_API_KEY|TRON_API_KEY_SECONDARY|ETHEREUM_RPC_PRIMARY_URL|ETHEREUM_RPC_BACKUP_URL|DB_PASSWORD|STEAM_PLATFORM_REFRESH_TOKEN)$/;
+  /^(MSSQL_SA_PASSWORD|SA_PASSWORD|REDIS_PASSWORD|GF_SECURITY_ADMIN_PASSWORD|STEAM_API_KEY|TRON_API_KEY|TRON_API_KEY_SECONDARY|ETHEREUM_RPC_PRIMARY_URL|ETHEREUM_RPC_BACKUP_URL|DB_PASSWORD|STEAM_PLATFORM_REFRESH_TOKEN|STEAM_MARKET_REFRESH_TOKEN)$/;
 const FORBIDDEN_ENV = {
   test: (key) =>
     DOTNET_SECRET_KEY.test(key) || SIDECAR_SECRET_KEY.test(key) || DOTNET_CREDENTIAL_KEY.test(key) || CREDENTIAL_VARIABLE.test(key),
@@ -234,7 +237,7 @@ test("the forbidden-variable pattern also sees the third-party credential variab
     "MSSQL_SA_PASSWORD", "SA_PASSWORD", "REDIS_PASSWORD", "GF_SECURITY_ADMIN_PASSWORD", "STEAM_API_KEY",
     "TRON_API_KEY", "TRON_API_KEY_SECONDARY", "ETHEREUM_RPC_PRIMARY_URL", "ETHEREUM_RPC_BACKUP_URL",
     "SteamOpenId__WebApiKey", "ASPNETCORE_SteamOpenId__WebApiKey", "Discord__ClientSecret", "discord:bottoken",
-    "STEAM_PLATFORM_REFRESH_TOKEN",
+    "STEAM_PLATFORM_REFRESH_TOKEN", "STEAM_MARKET_REFRESH_TOKEN",
   ]) {
     assert.ok(FORBIDDEN_ENV.test(key), `${key} must count as a credential variable`);
   }
@@ -415,6 +418,14 @@ describe("compose secret map (T171a)", { skip: !HAS_DOCKER && "docker compose no
       assert.ok("STEAM_PLATFORM_REQUESTS_PER_MINUTE" in env, "STEAM_PLATFORM_REQUESTS_PER_MINUTE is not passed");
       assert.ok("STEAM_PLATFORM_COOLDOWN_SECONDS" in env, "STEAM_PLATFORM_COOLDOWN_SECONDS is not passed");
       assert.equal(env.STEAM_PLATFORM_REFRESH_TOKEN, undefined);
+    });
+
+    test("the Steam service reads the marketplace account's token at the path it is mounted at (T187)", () => {
+      const ts = readFileSync(join(ROOT, "sidecar-steam/src/config/marketAccountCredentials.ts"), "utf8");
+      const paths = [...ts.matchAll(/'(\/run\/secrets\/[a-z_]+)'/g)].map((m) => m[1]);
+      assert.deepEqual(paths, ["/run/secrets/steam_market_refresh_token"]);
+      assert.equal(resolve(model.secrets.steam_market_refresh_token.file), join(ROOT, "secrets", "steam_market_refresh_token.txt"));
+      assert.equal(model.services["skinora-steam-sidecar"].environment.STEAM_MARKET_REFRESH_TOKEN, undefined);
     });
 
     test("each sidecar reads the paths its secrets are mounted at", () => {

@@ -9,9 +9,17 @@ import {
   loadPlatformRefreshToken,
   type PlatformRefreshToken,
 } from './config/platformCredentials.js';
+import {
+  loadMarketAccountCredential,
+  type ConfiguredMarketAccount,
+} from './config/marketAccountCredentials.js';
+import { createMarketSession, MarketReadAccount } from './platform/MarketReadAccount.js';
 import { PlatformSession } from './platform/PlatformSession.js';
 import { PlatformAccountQueue } from './platform/PlatformAccountQueue.js';
-import { PlatformHttpClient } from './platform/PlatformHttpClient.js';
+import {
+  MARKET_ACCOUNT_REQUEST_ALLOWLIST,
+  PlatformHttpClient,
+} from './platform/PlatformHttpClient.js';
 import { PartnerInventoryFetcher } from './platform/PartnerInventoryFetcher.js';
 import { logger } from './logger.js';
 import { correlationMiddleware } from './api/middleware.js';
@@ -28,7 +36,9 @@ import { CommunityHealthTracker } from './health/CommunityHealth.js';
 import {
   inventoryCacheTotal,
   limitedAccountChecksTotal,
+  marketAccountReadsTotal,
   observeCommunityRequestsInLastMinute,
+  observeMarketAccount,
   observePlatformCooldown,
   observePlatformTokenExpiry,
   partnerInventoryReadsTotal,
@@ -147,6 +157,39 @@ function startupPlatformRefreshToken(): {
   }
 }
 
+// T187 — the marketplace's own reading account (config/marketAccountCredentials.ts).
+// Optional: without a usable token the marketplace reads anonymously and
+// nothing else changes. The account's SteamID is never logged.
+const marketCredential = startupMarketAccount();
+
+function startupMarketAccount() {
+  const platformSteamId = platformCredential.token?.configured
+    ? platformCredential.token.steamId
+    : null;
+  try {
+    const loaded = loadMarketAccountCredential(process.env, platformSteamId);
+    if (loaded.status === 'configured') {
+      logger.info(
+        {
+          marketAccountTokenSource: loaded.source,
+          marketAccountTokenExpiresAt: loaded.expiresAt.toISOString(),
+        },
+        'Marketplace Steam account: loaded (neither the token nor the account is logged)',
+      );
+    } else if (loaded.status === 'unusable') {
+      logger.error(
+        { event: 'MARKET_ACCOUNT_TOKEN_REFUSED', reason: loaded.reason },
+        'Marketplace Steam account not used — marketplace inventories are read anonymously',
+      );
+    }
+    return loaded;
+  } catch (err) {
+    const code = err instanceof CredentialError ? err.code : 'STARTUP_FAILED';
+    logger.fatal({ code }, `Steam sidecar refused to start: ${code}`);
+    throw err;
+  }
+}
+
 // T133 — the sidecar is a READ-ONLY Steam proxy. The bot pool, its
 // credentials and the trade offer send/monitor stack went with the custody
 // layer (05 §3.2). Everything wired below is keyed on the platform's Steam Web
@@ -181,6 +224,32 @@ const steamWebApiQueue = new RateLimitedQueue(
 );
 const tradeHoldService = new TradeHoldService(providerCredentials.steamApiKey, steamWebApiQueue);
 
+// T187 — session, queue and HTTP client of the marketplace's account; none of
+// them is shared with the platform account below.
+const marketAccount =
+  marketCredential.status === 'configured' ? buildMarketAccount(marketCredential) : null;
+
+function buildMarketAccount(credential: ConfiguredMarketAccount) {
+  const session = createMarketSession({
+    refreshToken: credential.refreshToken,
+    refreshTokenExpiresAt: credential.expiresAt,
+    log: logger.child({ steamAccount: 'market' }),
+  });
+  const reader = new MarketReadAccount({
+    session,
+    http: new PlatformHttpClient({ allowlist: MARKET_ACCOUNT_REQUEST_ALLOWLIST }),
+    ownSteamId: credential.steamId,
+    onOutcome: (queueClass, result) => marketAccountReadsTotal.inc({ class: queueClass, result }),
+    onDepthChange: observeClassedQueueDepth('market_account'),
+  });
+  observeMarketAccount({
+    sessionUp: () => session.state === 'up',
+    cooldownSeconds: () => reader.cooldownRemainingSeconds(),
+    tokenExpiresInSeconds: () => session.refreshTokenExpiresInSeconds(),
+  });
+  return { session, reader };
+}
+
 // T120 — the Steam Community inventory endpoint gets its OWN queue (08 §2.6).
 // Its limit is far tighter than the Web API's and it is now on the critical
 // path: inventory reads are the only means of verifying delivery (02 §9.2), so
@@ -193,6 +262,7 @@ const steamCommunityQueue = new CommunityReadQueue({
   onRequest: (queueClass, result) => steamQueueRequestsTotal.inc({ class: queueClass, result }),
   onBusy: (queueClass) => steamMarketQueueBusyTotal.inc({ class: queueClass }),
   isNoAccess: isNoAccessAnswer,
+  inventoryAccount: marketAccount?.reader,
 });
 observeCommunityRequestsInLastMinute(() => steamCommunityQueue.requestsInLastMinute());
 
@@ -220,6 +290,7 @@ const inventoryService = new InventoryService(
 // T185 — marketplace inventory reads (08 §11.2); the P2P cache is not touched.
 const marketInventoryService = new MarketInventoryService({
   fetcher: inventoryFetcher,
+  account: marketAccount?.reader,
   onPages: (pages) => steamMarketInventoryPages.observe(pages),
   onTooLarge: () => steamMarketInventoryTooLargeTotal.inc(),
 });
@@ -272,6 +343,7 @@ const partnerInventoryFetcher = new PartnerInventoryFetcher({
   onOutcome: (result, queueClass) => partnerInventoryReadsTotal.inc({ class: queueClass, result }),
 });
 platformSession.start();
+marketAccount?.session.start();
 
 // Middleware
 app.use(express.json());
@@ -304,6 +376,7 @@ function shutdown(signal: string): void {
   // stopped (T172g; nothing is written anywhere — the cookies live only in
   // memory); the rate-limited queues are in-process timers that die with it.
   platformSession.stop();
+  marketAccount?.session.stop();
   server.close(() => {
     logger.info('HTTP server closed');
   });
