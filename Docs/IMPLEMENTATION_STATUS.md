@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T185 ⏳ yapım bitti (F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-28 — T185 ⏳ yapım bitti (F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Doğrulama tur 1 FAIL; düzeltmeler yapıldı (birleşen takas denetimi ⚠ PARA, Ö1 ölçüm aracı), tur 2 bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

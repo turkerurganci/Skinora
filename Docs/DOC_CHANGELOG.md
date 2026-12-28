@@ -157,6 +157,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-28 (**T185 düzeltme (doğrulama tur 1) — v3.67:** §9.2 `skinora_steam_partner_inventory_reads_total` `class` etiketi aldı (§12.12 "sınıf ve sonuç"); §12.9 alıcının takas denetiminde katılan cevabın (`joined`) örneği sayılmaz.)
+
 2026-12-28 (**T185 — v3.66:** §12.9 "bugün öncelik yok" düzeltildi, sınıflar Steam servisinde kodda; "her sonuç önbelleğe yazılır" pazar yerinin kendi kaydı olarak netleşti (P2P önbelleğine yazılmaz); §9.2'ye kuyruk ölçümleri satırı.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.65 (⚠ PARA):** §12.10 ve §12.13'te T172t "yapıldı"; T179'a kadar DEPLOY_RUNBOOK §M.5'in geçerli olduğu yazıldı. İki dal v3.54–v3.58 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
@@ -408,6 +410,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-28 (**T185 düzeltme (doğrulama tur 1) — v3.72 (⚠ PARA):** §11.2: birleşen takas denetimi `samples: 0` + `joined: true` döner, örnek yalnız okumayı başlatan çağrıda sayılır; P2P'nin 10 saniyelik beklemesi istek başınadır, çok istekli işlemde birikir; katılan okuma ilk ayırmanın süresine bağlıdır; platform okuma sayacında `class`. §11.10 Ö1'in aracı.)
+
 2026-12-28 (**T185 — v3.71:** §11.2 (ikinci okuma hesabı hariç) ve §11.3 Steam servisinde kodda. §11.2'ye "Kodda netleşenler": 400/409 hâlleri, süresi geçmiş ayırma, takas kısıtı cevabındaki `samples`, 24 saatlik temiz kaydın koşulu, P2P önbelleğine dokunulmaması, platform kuyruğunda pazar yerine 6 istek/dk (öneri — ⚠), metrik adları. §11.3'e engel sayımının ayrıntısı. §2.2a'ya `STEAM_RATE_LIMITED`.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.70 (⚠ PARA):** kod listesinin aslı §3.3b'dedir, §11.5 ona işaret eder; belirsiz satırına imzadan önceki iki hâl ve T222 (14). İki dal v3.60–v3.61 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
@@ -503,6 +507,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-28 (**T185 düzeltme (`plan/11_F10.md` v1.7; ⚠ PARA):** T186 (3) `joined: true` cevabı örnek katmaz; T205 (3) pazar yeri isteğinin bekletmesi istek başınadır ve birikir, bütçe buna göre kurulur. Ana dosya değişmedi.)
+
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v1.21; `plan/11_F10.md` v1.6, `plan/11_F9.md` v1.49 (⚠ PARA):** F10'un T172t koşulu karşılandı; T222'ye (14) imza öncesi TRON hataları (backlog `TronPreSignErrorsLookUnknown`), 15 kriter; T179 (11)'den gereksiz kalan backlog kapatma ibaresi çıktı; T178, T179, FK10-2 atıfları. İki dal `plan/11_F9.md` v1.48 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
 
 2026-12-28 (**pazar yeri plan doğrulaması tur 6 kapanışı (`plan/11_F10.md` v1.5; ⚠ PARA):** T222 yeniden yazıldı (14 kriter): günlüğün başlangıç anı geri yüklemeyi de sayar ve damgası ondan eski satır yeniden imzalanmaz; süresi dolmuş ama ölümü kanıtlanmamış kayıtta "bekle"; bloğa hiç girmeyen işlemin çıkışı; "zaten var" cevabı başarıdır; TRON'da kuyruk yaşı alarmı; otomatik denemenin geri gelmesi öneri — ⚠. T179'da zincirdeki token, arama yapılamazsa ret, sidecar testi ve T180 / T198 ile çakışma; T204 (12); T219 (3) ve FK10-6. Ana dosya değişmedi.)
@@ -597,6 +603,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-28 (**T185 düzeltme:** yeni §Q.7 anonim envanter okumasının hız ölçümü (Ö1 aracı; çalıştırma T217); §Q.4 okuma sayacında `class` etiketi.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — §M.5 (⚠ PARA):** "araç yapılmayacaktır" cümlesi daraltıldı: yapılmayacak olan "gönderilmedi" beyanıdır (sahip kararı); kesin gitmemiş satırın iki kişilik aracı ve elle çözüm yordamı F10 T179'dadır (öneri — ⚠).)
 

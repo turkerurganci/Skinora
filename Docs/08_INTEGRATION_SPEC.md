@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.71** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T185: §11.2 kuyruk sınıfları ve §11.3 engel ayrımı kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.72** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T185 düzeltme: §11.2 birleşen takas denetimi (`joined`), bekleme istek başına; §11.10 Ö1 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -1864,6 +1864,7 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 | `reservationId` ile okuma | Ayırmanın her parçası bir kez ve yalnız ayrılan hesap için kullanılır; aksi 409 `RESERVATION_MISMATCH`. Süresi geçmiş ya da servisin tanımadığı (ör. servis yeniden başladı) ayırma okunamadı sayılır: envanterde `STEAM_UNAVAILABLE`, takas kısıtında `STEAM_PROFILE_UNREADABLE`. Pazar yeri sınıfı `reservationId`'siz gelirse 400 |
 | Envanter | Her zaman canlı okunur. P2P'nin 2 dakikalık önbelleği **okunmaz ve yazılmaz**; pazar yerinin son okumasını backend saklar (T186) |
 | Takas kısıtı | Bir çağrı ayrılan örneklerin hepsini 3 sn arayla okur; `samples` o çağrıda okunan sayıdır, hata cevabında da bulunur (yarıda kalan denetim için). `limited: false` tek başına "takas edebilir" demek değildir, üç örneği tamamlamak çağıranın işidir. P2P'nin de güvendiği 24 saatlik temiz kaydı yalnız bütün örnekler **tek çağrıda** okunduysa yazılır; kayıt varsa Steam'e gidilmez (`samples: 0`, `source: "cache"`) |
+| Birleşen takas denetimi (⚠ PARA) | Aynı hesabın süren denetimine katılan çağrı `samples: 0` ve `joined: true` alır; `limited` ya da hata kodu okumanın sonucudur. Okunan örnekleri yalnız okumayı **başlatan** çağrı bildirir (onun cevabında `joined` alanı yoktur). Kural: çağıran yalnız `samples` kadar örnek ekler; `joined: true` cevabı üç örnek şartına hiçbir şey katmaz, eksik örnek yeni bir ayırmayla okunur. Böylece bildirilen örneklerin toplamı Steam'e giden isteği aşamaz. Başlatan çağıran cevabı almadan koparsa okuduğu örnek kimseye bildirilmez, yeniden okunur (güvenli yön) |
 | Uzun süreli sınırlar | 10 dakikada 5 (teslim) ve saatte 12 (arka plan) serviste sabittir ve **istek** sayar: çok sayfalı envanterin her sayfası düşer |
 
 | Sıra | `queueClass` | Kim kullanır | Kullanabildiği yer (dakikada) | Yer yoksa |
@@ -1884,12 +1885,12 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 | Kuyrukta bekleme | Sınırsız (bugünkü) | Yok; yer baştan ayrılır | Yeri ayrılmış okuma, o arada gelen P2P isteklerini bekler |
 | İşlemin bütün okumaları | Takas denetimi 20 sn (bugünkü) | 20 sn (öneriyle kaydedildi — ⚠) | Aşan okuma "Steam geçici olarak cevap vermiyor" sayılır |
 | Backend'in bağlantıyı kesmesi | 30 sn (bugünkü) | 30 sn | 20 saniyeden uzundur; servis her zaman önce cevap verir |
-| Steam'e giden tek isteğin kesilmesi | Yok (bugünkü) | 10 sn (öneriyle kaydedildi — ⚠) | Kuyruk tek sıradır; takılan bir pazar yeri isteği P2P'yi bundan uzun bekletemez |
+| Steam'e giden tek isteğin kesilmesi | Yok (bugünkü) | 10 sn (öneriyle kaydedildi — ⚠) | Kuyruk tek sıradır; takılan bir pazar yeri isteği bir P2P isteğini bundan uzun bekletemez |
 | 429'da yeniden deneme | En çok 3 (bugünkü) | Yok | |
 
 **Kurallar:**
 
-- **P2P pazar yerini beklemez.** P2P'nin 60 saniyede 10 okuma hakkı yalnız P2P okumalarını sayar. Kuyruk her boşaldığında önce P2P isteği gider; P2P'nin pazar yeri yüzünden beklemesi en çok o an Steam'e gitmiş bir isteğin süresi kadardır, yani en çok 10 saniye.
+- **P2P pazar yerini beklemez.** P2P'nin 60 saniyede 10 okuma hakkı yalnız P2P okumalarını sayar. Kuyruk her boşaldığında önce P2P isteği gider; P2P'nin pazar yeri yüzünden beklemesi en çok o an Steam'e gitmiş bir isteğin süresi kadardır, yani **istek başına** en çok 10 saniye. Çok istekli bir P2P işleminde (üç örnekli takas denetimi, platform hesabında çok istekli okuma) her isteğin önüne bir pazar yeri isteği girebilir ve bekleme **birikir**: pazar yeri istekleri asılı kalırsa işlem kendi 20 saniyelik sınırını aşıp "okunamadı" olabilir (sahte saatle ölçüldü, T185 doğrulaması: takas denetimi 2 örnekte 23 sn; platform hesabında 8 sn'lik pazar yeri istekleri arasında 4 istekli okuma 20,2 sn). Sonuç güvenli yöndedir; T205 bunu hesaba katar.
 - **Pazar yeri okuması ne zaman başlar:** son 60 saniyedeki **bütün** okumalar 10'un altındaysa, P2P kuyruğu boşsa ve pazar yeri kendi sınırının (`marketplace.steam_inventory_reads_per_minute` = 4) altındaysa.
 - **Bedeli:** pazar yeri okuduktan hemen sonra P2P yoğunlaşırsa iki kanalın toplamı 60 saniyede kısa süre 10'u aşar, en çok 14 olur; az önce çok sayfalı bir envanter okunduysa en çok 20 (hesap). Bu sayılar P2P tarafında **iş** sayar: P2P'nin bir envanter okuması bütün sayfalarını ve en çok 3 denemesini tek kuyruk işinde yapar, gerçek istek sayısı daha yüksek olabilir (bugünkü kod). Steam'in engel koyma riski biraz artar (02 §24.1 istisna 12).
 - **İstek sayılır, okuma değil.** Yeniden denemeler ve envanterin her sayfası pazar yeri sınıflarında sınıra ayrı yazılır.
@@ -1898,9 +1899,9 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 - **Onayın yeri:** 1 okuma. Alıcının denetimi satın almada saklanmıştır. Saklanan sonuç kaybolmuşsa 4 okuma gerekir ve "Satın al"daki kısmi ayırma işler; ama onayda envanter okunmadan geçilmez.
 - **Saklanan örnekler:** takas denetiminin okunan her örneği 10 dakika saklanır (öneriyle kaydedildi — ⚠). Yarıda kalan denetim kaldığı yerden sürer. Üç örnek tamamlanınca sonuç bugünkü gibi 24 saat saklanır. Örnekler ve "takas edemez" sonucu yalnız pazar yerinin kaydındadır, **P2P bu kayıtları okumaz**: P2P bugün olumsuz sonucu bilerek saklamaz (`LimitedAccountService`).
 - **Yayın ve yeniden açma:** satıcının en çok 5 dakikalık son pazar yeri okuması kullanılır; yoksa 1 okuma. Okuma satıcının bütün eşyasını kapsadığı için bir işlemde 100 eşyaya kadar yayınlanır ya da yeniden açılır.
-- **Tek okuma:** aynı hesabın süren pazar yeri okuması varsa ikinci istek yeni okuma başlatmaz, onun sonucunu alır.
+- **Tek okuma:** aynı hesabın süren pazar yeri okuması varsa ikinci istek yeni okuma başlatmaz, onun sonucunu alır. Katılan okuma **ilk ayırmanın** 20 saniyesine bağlıdır: kendi ayırması taze olsa da ilkinin süresi dolunca "okunamadı" alır, yeni ayırmayla yeniden dener. İlk çağıran bağlantıyı kapatırsa okuma sürer, ancak bütün çağıranlar kapatınca bırakılır.
 - Yeri ayrılmış okuma P2P kuyruğu dolduğu için 20 saniyede bitmezse Steam'e gitmeden bırakılır. İstemci bağlantıyı kapatırsa da bırakılır.
-- Ölçüm: `skinora_steam_queue_depth` metriğine `class` etiketi, sınıf ve sonuç başına istek sayacı (`skinora_steam_queue_requests_total`), "yoğun" cevabı sayacı (`skinora_steam_market_queue_busy_total`), 60 saniyedeki toplam okuma (`skinora_steam_community_requests_last_minute`), okuma başına sayfa (`skinora_steam_market_inventory_pages`) ve 10 sayfayı aşan envanter (`skinora_steam_market_inventory_too_large_total`).
+- Ölçüm: `skinora_steam_queue_depth` metriğine `class` etiketi, sınıf ve sonuç başına istek sayacı (`skinora_steam_queue_requests_total`), "yoğun" cevabı sayacı (`skinora_steam_market_queue_busy_total`), 60 saniyedeki toplam okuma (`skinora_steam_community_requests_last_minute`), okuma başına sayfa (`skinora_steam_market_inventory_pages`) ve 10 sayfayı aşan envanter (`skinora_steam_market_inventory_too_large_total`). Platform hesabında okuma sonucu sayacı (`skinora_steam_partner_inventory_reads_total`) da `class` taşır (`P2P` ya da `MARKET_VERIFY`).
 
 **Platform hesabı kuyruğu** (alıcının envanteri ve iz; §2.6) yalnız `queueClass` alır, ayırma kullanmaz. Pazar yerinden yalnız teslim ve mutabakat okumaları girer; satın alma, onay, yayın ve arka planın envanter okumaları girmez. Pazar yerinin mutabakatı P2P'nin sık okuma bütçesine (6 istek/dk) girmez; kuyrukta P2P isteği varken yeni okuma başlatmaz. T185: `GET /api/partner-inventory` yalnız `P2P` ve `MARKET_VERIFY` alır, ötekiler 400. P2P'nin dakikada 12 hakkı yalnız P2P isteklerini sayar; pazar yeri kuyruk hızının en çok yarısını (6 istek/dk) kullanır ve toplam 12'nin altındayken başlar. Böylece iki kanal birlikte en çok 18 olur, ölçülmüş temiz 20'nin altında (öneriyle kaydedildi — ⚠).
 
@@ -2220,7 +2221,7 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 
 | # | Ne ölçülecek | Nasıl | Hangi iş | Neyi belirler |
 |---|---|---|---|---|
-| Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6, 10 ve 14 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır. Ayrıca 1.000 eşyadan büyük envanterin sıklığı pazar yeri okumalarından sayılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, onaya ayrılan yer, teslim taramasının bütçesi, `background_inventory_reads_per_hour`, 240 sn, 10 sayfa |
+| Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6, 10 ve 14 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır. Araç T185'te yazıldı (`sidecar-steam/src/tools/measureInventoryRate.ts`, kullanımı DEPLOY_RUNBOOK §Q.7); ilk 429'da durur, daha yüksek hızlara geçmez. Çalıştırma T217'dedir. Ayrıca 1.000 eşyadan büyük envanterin sıklığı pazar yeri okumalarından sayılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, onaya ayrılan yer, teslim taramasının bütçesi, `background_inventory_reads_per_hour`, 240 sn, 10 sayfa |
 | Ö2 | Fiyat ucu ile envanter ucunun sınırı ortak mı | Biri engellenince öteki hemen denenir | Fiyat istemcisi; açılıştan önce | Fiyat hızı (10 / dk) |
 | Ö3 | Fiyat ucunun kendi sınırı | 5, 10 ve 20 istek / dk'da birer saat | Fiyat istemcisi | Aynı |
 | Ö4 | TronGrid listesinin kesinleşmiş bloğun gerisinde kalma süresi | Nile'da 50 transfer: kesinleşme anı ile listede görünme anı | İlerleme ucu; TRON açılmadan önce | TRON'un 60 sn payı |
