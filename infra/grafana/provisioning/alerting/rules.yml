@@ -141,7 +141,7 @@ groups:
             yönlendirilemez. Adres listede yanlışlıkla duruyorsa yaptırım
             listesinden çıkarın: satır bir sonraki turda kendiliğinden gider
             (işlem dondurulduysa dondurmayı da kaldırın). Doğruysa bekler
-            (DEPLOY_RUNBOOK §P.4).
+            (DEPLOY_RUNBOOK §M.5).
 
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner

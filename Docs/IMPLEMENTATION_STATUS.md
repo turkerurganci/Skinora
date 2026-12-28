@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-28 — T177 ⏳ (⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar. Bağımsız doğrulama bekliyor.
+**Son güncelleme:** 2026-12-28 — T177 ⏳ (⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar. Doğrulama tur 1 PASS; bulgular kapatıldı, dar yeniden bakış bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -411,7 +411,7 @@
 | # | Task | Durum |
 |---|---|---|
 | T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
-| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⏳ Devam ediyor — yapım bitti, bağımsız doğrulama bekliyor (PR #432; geçiş yok; rapor `TASK_REPORTS/T177_REPORT.md`) |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⏳ Devam ediyor — doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor (PR #432; geçiş yok; rapor `TASK_REPORTS/T177_REPORT.md`) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
 | T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |
