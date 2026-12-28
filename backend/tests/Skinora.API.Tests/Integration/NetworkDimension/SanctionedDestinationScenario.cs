@@ -128,6 +128,18 @@ public abstract class SanctionedDestinationScenario : PayoutRefundScenario
         await ctx.SaveChangesAsync();
     }
 
+    /// <summary>PENDING, no retry spent, no hash, never handed to the signer, due at once.</summary>
+    protected async Task AssertUntouchedAsync(BlockchainTransaction row)
+    {
+        var now = await ReloadRowAsync(row.Id);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, now.Status);
+        Assert.Equal(0, now.RetryCount);
+        Assert.Null(now.TxHash);
+        Assert.Null(now.NextAttemptAt);
+        Assert.Null(now.ErrorMessage);
+        Assert.Null(now.DispatchStartedAt);
+    }
+
     protected async Task<List<FraudFlag>> SanctionsFlagsAsync(User user)
     {
         await using var ctx = CreateContext();

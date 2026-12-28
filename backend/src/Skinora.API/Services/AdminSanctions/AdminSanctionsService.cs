@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Blockchain;
+using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Models;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Sanctions;
+using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Application.Wallet;
 using Skinora.Users.Domain.Entities;
 
@@ -248,22 +250,29 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         // fraud flag + emergency hold cascade tetikle (07 §9.24 "Yan etkiler").
         // Son karar kanonik biçimin birebir karşılaştırmasıdır — DB collation'ı
         // büyük/küçük harfe duyarsız olsa da TRON base58 duyarlı kalır.
+        // T177 — kayıt artık listede: istek yarıda kesilse de tarama sürer. İkinci
+        // deneme ALREADY_LISTED ile döner ve taramayı bir daha çalıştırmaz.
+        var scanToken = CancellationToken.None;
         var candidates = await _db.Set<UserWalletAddress>()
             .AsNoTracking()
             .Where(w => w.Network == network && w.Address == address)
             .Select(w => new { w.UserId, w.Address })
-            .ToListAsync(cancellationToken);
+            .ToListAsync(scanToken);
+
+        // T177 (05 §12.6) — a transaction keeps the address it was given even
+        // after the user changes their profile, so the pinned ones are read too.
+        var pinnedOwnerIds = await FindPinnedOwnersAsync(network, address, scanToken);
 
         var affectedUserIds = candidates
             .Where(w => string.Equals(w.Address, address, StringComparison.Ordinal))
             .Select(w => w.UserId)
-            .Distinct()
+            .Union(pinnedOwnerIds)
             .ToList();
 
         foreach (var userId in affectedUserIds)
         {
             await _violations.RecordRetroactiveMatchAsync(
-                userId, address, source, cancellationToken);
+                userId, address, source, scanToken);
         }
 
         var dto = MapDto(entity, new Dictionary<Guid, string>());
@@ -333,6 +342,45 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             new DeactivateSanctionedAddressResponse(
                 row.Id, row.Address, false, nowUtc),
             null);
+    }
+
+    /// <summary>
+    /// Whose address <paramref name="address"/> is in an unfinished transaction:
+    /// the seller for the payout address, the buyer for the refund address. Until
+    /// the buyer accepts, the seller's addresses are on the network options
+    /// (06 §3.5b). Compared letter for letter, like the profile addresses.
+    /// </summary>
+    private async Task<IReadOnlyCollection<Guid>> FindPinnedOwnersAsync(
+        BlockchainNetwork network, string address, CancellationToken cancellationToken)
+    {
+        var pinned = await _db.Set<Transaction>()
+            .AsNoTracking()
+            .Where(t => t.Network == network
+                && !TransactionStatusSets.Terminal.Contains(t.Status)
+                && (t.SellerPayoutAddress == address || t.BuyerRefundAddress == address))
+            .Select(t => new { t.SellerId, t.SellerPayoutAddress, t.BuyerId, t.BuyerRefundAddress })
+            .ToListAsync(cancellationToken);
+        var offered = await _db.Set<TransactionNetworkOption>()
+            .AsNoTracking()
+            .Where(o => o.Network == network
+                && o.SellerPayoutAddress == address
+                && !TransactionStatusSets.Terminal.Contains(o.Transaction.Status))
+            .Select(o => new { o.Transaction.SellerId, o.SellerPayoutAddress })
+            .ToListAsync(cancellationToken);
+
+        bool Same(string? candidate) => string.Equals(candidate, address, StringComparison.Ordinal);
+
+        var owners = new HashSet<Guid>();
+        foreach (var t in pinned)
+        {
+            if (Same(t.SellerPayoutAddress)) owners.Add(t.SellerId);
+            if (Same(t.BuyerRefundAddress) && t.BuyerId is { } buyerId) owners.Add(buyerId);
+        }
+        foreach (var o in offered)
+        {
+            if (Same(o.SellerPayoutAddress)) owners.Add(o.SellerId);
+        }
+        return owners;
     }
 
     // `address` is canonical. The UQ is evaluated by the database collation,

@@ -32,7 +32,20 @@ public interface IOutboundQueueObserver
     /// the panel (one notification per episode, reminder every 4 h).
     /// </summary>
     void ReportAwaitingApproval(BlockchainNetwork network, int awaitingRows, double oldestAwaitingSeconds);
+
+    /// <summary>
+    /// T177 — every queued payout/refund whose recipient is on the sanctions
+    /// list, once per run (empty when none). Published per row, so that each row
+    /// is one alarm of its own (<c>outbound-destination-sanctioned</c>) and stays
+    /// that same alarm until it may leave.
+    /// </summary>
+    void ReportSanctionedDestinations(IReadOnlyCollection<SanctionedDestinationRow> rows)
+    {
+    }
 }
+
+/// <summary>A queued row that waits because its recipient is on the sanctions list. No address on purpose: alarm text leaves the platform.</summary>
+public sealed record SanctionedDestinationRow(Guid Id, BlockchainNetwork Network, BlockchainTransactionType Type);
 
 /// <summary>Observer that records nothing (tests, hosts without metrics).</summary>
 public sealed class NullOutboundQueueObserver : IOutboundQueueObserver
