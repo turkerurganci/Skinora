@@ -126,5 +126,5 @@ Belirteç yalnız dosyadan okunur; geliştirme dışında değişkenle verilirse
 
 ## Commit & PR
 
-- Dal: `task/T187-ikinci-okuma-hesabi`
-- PR: #PRNO
+- Dal: `task/T187-ikinci-okuma-hesabi` · kod `de009c7c`
+- PR: #434
