@@ -1,0 +1,101 @@
+import { logger as defaultLogger, type Logger } from '../logger.js';
+import type { ReservedRead } from '../queue/CommunityReadQueue.js';
+import { SingleFlight } from '../queue/SingleFlight.js';
+import { InventoryPageLimitError, type PagedInventoryFetcher } from './HttpInventoryFetcher.js';
+import {
+  buildInventoryResponse,
+  classifyReadFailure,
+  detectShortRead,
+  INVENTORY_LANGUAGE,
+  type InventoryReadResult,
+} from './InventoryService.js';
+
+/** Largest inventory a marketplace read follows; a longer one is unreadable (08 §11.2). */
+export const MAX_MARKET_INVENTORY_PAGES = 10;
+
+export interface MarketInventoryServiceDeps {
+  fetcher: PagedInventoryFetcher;
+  /** Pages requested by one read. */
+  onPages?: (pages: number) => void;
+  onTooLarge?: () => void;
+  log?: Logger;
+}
+
+/**
+ * T185 — a seller's public inventory for the marketplace (08 §11.2): one
+ * request per page, each in its own queue slot, no retries, always live. The
+ * result has the same shape as {@link InventoryService}'s.
+ *
+ * The P2P cache is neither read nor written: P2P must give the same answer
+ * whether the marketplace is on or off (02 §24.1). The backend keeps the
+ * marketplace's own last read.
+ */
+export class MarketInventoryService {
+  private readonly flights = new SingleFlight<InventoryReadResult>();
+  private readonly fetcher: PagedInventoryFetcher;
+  private readonly onPages?: (pages: number) => void;
+  private readonly onTooLarge?: () => void;
+  private readonly log: Logger;
+
+  constructor(deps: MarketInventoryServiceDeps) {
+    this.fetcher = deps.fetcher;
+    this.onPages = deps.onPages;
+    this.onTooLarge = deps.onTooLarge;
+    this.log = deps.log ?? defaultLogger;
+  }
+
+  /** A read of the same account already running is joined; `read` then stays unused. */
+  async read(
+    steamId: string,
+    read: ReservedRead,
+    callerGone?: AbortSignal,
+  ): Promise<InventoryReadResult> {
+    try {
+      return await this.flights.run(
+        steamId,
+        (signal) => this.readLive(steamId, read, signal),
+        callerGone,
+      );
+    } catch (err) {
+      return classifyReadFailure(err, steamId);
+    }
+  }
+
+  private async readLive(
+    steamId: string,
+    read: ReservedRead,
+    signal: AbortSignal,
+  ): Promise<InventoryReadResult> {
+    let pages = 0;
+    let result: InventoryReadResult;
+    try {
+      const fetched = await this.fetcher.fetchPaged(
+        steamId,
+        INVENTORY_LANGUAGE,
+        MAX_MARKET_INVENTORY_PAGES,
+        (request, pageIndex) => {
+          pages = pageIndex + 1;
+          return read.run(request, { continuation: pageIndex > 0, signal });
+        },
+      );
+      const shortRead = detectShortRead(fetched);
+      result = shortRead
+        ? { visibility: 'UNAVAILABLE', error: shortRead }
+        : { visibility: 'PUBLIC', inventory: buildInventoryResponse(fetched.items) };
+    } catch (err) {
+      if (err instanceof InventoryPageLimitError) this.onTooLarge?.();
+      result = classifyReadFailure(err, steamId);
+    }
+    this.onPages?.(pages);
+    // No SteamID in marketplace log lines (05 §12.11).
+    this.log.info(
+      {
+        visibility: result.visibility,
+        pages,
+        ...(result.visibility === 'PUBLIC' ? {} : { code: result.error.code }),
+      },
+      'Marketplace inventory read',
+    );
+    return result;
+  }
+}

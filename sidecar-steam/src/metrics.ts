@@ -72,8 +72,57 @@ export const limitedAccountChecksTotal = new client.Counter({
  */
 export const rateLimitedQueueDepth = new client.Gauge({
   name: 'skinora_steam_queue_depth',
-  help: 'Pending tasks in each rate-limited Steam request queue',
-  labelNames: ['queue'] as const,
+  help: 'Pending tasks in each rate-limited Steam request queue (class: T185, not on webapi)',
+  labelNames: ['queue', 'class'] as const,
+});
+
+/**
+ * T185 — finished anonymous Community requests (08 §11.2). P2P is counted per
+ * queued job (a read with its pages and retries), marketplace classes per
+ * request; `dropped` never reached Steam.
+ */
+export const steamQueueRequestsTotal = new client.Counter({
+  name: 'skinora_steam_queue_requests_total',
+  help: 'Community queue requests by class and result (ok / no_access / rate_limited / timeout / dropped / error)',
+  labelNames: ['class', 'result'] as const,
+});
+
+/** T185 — reservations refused because the marketplace had no place left. */
+export const steamMarketQueueBusyTotal = new client.Counter({
+  name: 'skinora_steam_market_queue_busy_total',
+  help: 'Reservations answered MARKET_QUEUE_BUSY by class',
+  labelNames: ['class'] as const,
+});
+
+/**
+ * T185 — pages per marketplace inventory read (1,000 items each). Answers how
+ * often an inventory is larger than one page (08 §11.10 Ö1).
+ */
+export const steamMarketInventoryPages = new client.Histogram({
+  name: 'skinora_steam_market_inventory_pages',
+  help: 'Pages requested per marketplace inventory read',
+  buckets: [1, 2, 3, 5, 10],
+});
+
+/** T185 — marketplace reads given up because the inventory has more than 10 pages. */
+export const steamMarketInventoryTooLargeTotal = new client.Counter({
+  name: 'skinora_steam_market_inventory_too_large_total',
+  help: 'Marketplace inventory reads given up at the page limit',
+});
+
+let communityRequestsSource: () => number = () => 0;
+
+export function observeCommunityRequestsInLastMinute(source: () => number): void {
+  communityRequestsSource = source;
+}
+
+/** T185 — requests of all classes started in the last 60 seconds. */
+export const steamCommunityRequestsLastMinute = new client.Gauge({
+  name: 'skinora_steam_community_requests_last_minute',
+  help: 'Community queue requests started in the last 60 seconds, all classes',
+  collect() {
+    this.set(communityRequestsSource());
+  },
 });
 
 /**
