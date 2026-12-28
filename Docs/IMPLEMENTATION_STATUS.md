@@ -414,7 +414,7 @@
 | T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⏳ Devam ediyor — PR #PRNO, doğrulama bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
-| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |
+| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ Tamamlandı — PR #435, doğrulama tur 1 PASS (2026-12-29) |
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |

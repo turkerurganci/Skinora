@@ -444,6 +444,8 @@ public static class TransactionsModule
         // sidecar batch-snapshot endpoint, the Hangfire recurring job, and
         // the registrar that reads the cron from SystemSettings at startup.
         services.AddScoped<IReconciliationService, ReconciliationService>();
+        // T180 (08 §11.8) — a failed balance chunk is read again before the round gives up.
+        services.AddSingleton(ReconciliationChunkRetryPolicy.Production);
         // T158 (i) — per-network round outcome for the reconciliation-network-failed alarm.
         services.AddSingleton<IReconciliationRunObserver, Skinora.API.Monitoring.PrometheusReconciliationRunObserver>();
         services.AddScoped<ReconciliationJob>();
