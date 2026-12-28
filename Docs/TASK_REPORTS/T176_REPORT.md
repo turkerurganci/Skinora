@@ -163,7 +163,7 @@ T177 ve T185'in dosyalarına dokunulmadı.
 
 ## Commit & PR
 - Dal: `task/T176-odeme-satiri-sonucu`
-- Commit: `58171bdb` (yeniden üretim) · `a6c6c6bc` (kod + testler) · `e9b97817` (geçiş provası) · `5d53c54c` (kilitlenme ve eski sürüm koruması) · belgeler ve rapor
+- Commit: `58171bdb` (yeniden üretim) · `a6c6c6bc` (kod + testler) · `e9b97817` (geçiş provası) · `5d53c54c` (kilitlenme ve eski sürüm koruması) · `06c67c97` (belgeler ve rapor) · `origin/main` birleştirmesi (#431; yalnız belge çakışması)
 - PR: #PRNO
 - CI: yönetici izler
 

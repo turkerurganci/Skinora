@@ -1,6 +1,6 @@
 import SteamCommunity from 'steamcommunity';
 import type CEconItem from 'steamcommunity/classes/CEconItem.js';
-import { SidecarError } from '../errors/SidecarError.js';
+import { SidecarError, SteamRateLimitedError } from '../errors/SidecarError.js';
 import type { InventoryCache } from '../cache/InventoryCache.js';
 import type { TaskQueue } from '../queue/RateLimitedQueue.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
@@ -81,8 +81,10 @@ export type InventoryVisibility = 'PUBLIC' | 'PRIVATE' | 'UNAVAILABLE' | 'NO_INV
 export type InventoryReadResult =
   | { visibility: 'PUBLIC'; inventory: InventoryResponse }
   | { visibility: 'PRIVATE'; error: InventoryPrivateError }
-  | { visibility: 'UNAVAILABLE'; error: SteamUnavailableError }
+  | { visibility: 'UNAVAILABLE'; error: SteamUnavailableError | SteamRateLimitedError }
   | { visibility: 'NO_INVENTORY'; error: InventoryNotFoundError };
+
+export type InventoryReadFailure = Exclude<InventoryReadResult, { visibility: 'PUBLIC' }>;
 
 /** Per-read options (08 §2.3 cache bypass). */
 export interface InventoryReadOptions {
@@ -187,6 +189,41 @@ export class SteamCommunityInventoryFetcher implements InventoryFetcher {
   }
 }
 
+/** Language of the item texts; one value for every read of this service. */
+export const INVENTORY_LANGUAGE = 'english';
+
+/**
+ * Error message emitted by steamcommunity when the profile/inventory is
+ * private. The library offers no error code for this case — `users.js`
+ * translates "HTTP 403 + null body" into exactly this string
+ * (steamcommunity@3.50.0), so string matching is the only available signal.
+ * Anything else is treated as Unavailable, which fails safe: an unrecognized
+ * error never becomes evidence of absence.
+ */
+const PRIVATE_INVENTORY_MARKER = 'This profile is private.';
+
+/**
+ * The fetcher's message for Steam's 401 + `null`: the account has no CS2
+ * inventory at all (`HttpInventoryFetcher.NO_INVENTORY_MESSAGE`). Matched
+ * by equality like the private marker; anything else stays Unavailable.
+ */
+const NO_INVENTORY_MARKER = 'This account has no inventory for this app.';
+
+/** What a fetch that threw says about the inventory (08 §2.3; 429 → T185, 08 §11.3). */
+export function classifyReadFailure(err: unknown, steamId: string): InventoryReadFailure {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message === PRIVATE_INVENTORY_MARKER) {
+    return { visibility: 'PRIVATE', error: new InventoryPrivateError(steamId) };
+  }
+  if (message === NO_INVENTORY_MARKER) {
+    return { visibility: 'NO_INVENTORY', error: new InventoryNotFoundError(steamId) };
+  }
+  return {
+    visibility: 'UNAVAILABLE',
+    error: err instanceof SteamRateLimitedError ? err : new SteamUnavailableError(message),
+  };
+}
+
 /**
  * 08 §2.3 — Steam Community envanter okuma.
  *
@@ -209,23 +246,7 @@ export class SteamCommunityInventoryFetcher implements InventoryFetcher {
  * event-driven invalidation here.
  */
 export class InventoryService {
-  private static readonly DEFAULT_LANGUAGE = 'english';
-  /**
-   * Error message emitted by steamcommunity when the profile/inventory is
-   * private. The library offers no error code for this case — `users.js`
-   * translates "HTTP 403 + null body" into exactly this string
-   * (steamcommunity@3.50.0), so string matching is the only available signal.
-   * Anything else is treated as Unavailable, which fails safe: an unrecognized
-   * error never becomes evidence of absence.
-   */
-  private static readonly PRIVATE_INVENTORY_MARKER = 'This profile is private.';
-
-  /**
-   * The fetcher's message for Steam's 401 + `null`: the account has no CS2
-   * inventory at all (`HttpInventoryFetcher.NO_INVENTORY_MESSAGE`). Matched
-   * by equality like the private marker; anything else stays Unavailable.
-   */
-  private static readonly NO_INVENTORY_MARKER = 'This account has no inventory for this app.';
+  private static readonly DEFAULT_LANGUAGE = INVENTORY_LANGUAGE;
 
   constructor(
     private readonly fetcher: InventoryFetcher,
@@ -266,17 +287,19 @@ export class InventoryService {
     try {
       fetched = await this.fetch(steamId);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (message === InventoryService.PRIVATE_INVENTORY_MARKER) {
-        this.log.info({ steamId }, 'Steam inventory is private');
-        return { visibility: 'PRIVATE', error: new InventoryPrivateError(steamId) };
+      const failure = classifyReadFailure(err, steamId);
+      switch (failure.visibility) {
+        case 'PRIVATE':
+          this.log.info({ steamId }, 'Steam inventory is private');
+          break;
+        case 'NO_INVENTORY':
+          this.log.info({ steamId }, 'Steam account has no CS2 inventory (401)');
+          break;
+        case 'UNAVAILABLE':
+          this.log.warn({ steamId, err: failure.error.message }, 'Steam inventory fetch failed');
+          break;
       }
-      if (message === InventoryService.NO_INVENTORY_MARKER) {
-        this.log.info({ steamId }, 'Steam account has no CS2 inventory (401)');
-        return { visibility: 'NO_INVENTORY', error: new InventoryNotFoundError(steamId) };
-      }
-      this.log.warn({ steamId, err: message }, 'Steam inventory fetch failed');
-      return { visibility: 'UNAVAILABLE', error: new SteamUnavailableError(message) };
+      return failure;
     }
 
     // T125 — completeness gate, BEFORE the result is cached or returned. A
@@ -470,7 +493,7 @@ function mapAssetProperties(raw: CEconItem): AssetProperty[] {
  * Returns an error when the list falls short, `null` when the read looks
  * complete or when no total was reported.
  */
-function detectShortRead(fetched: InventoryFetchResult): InventoryShortReadError | null {
+export function detectShortRead(fetched: InventoryFetchResult): InventoryShortReadError | null {
   const { items, totalInventoryCount } = fetched;
   if (totalInventoryCount == null) return null;
   if (items.length >= totalInventoryCount) return null;

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.70** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi (⚠ PARA): kod listesinin aslı §3.3b, §11.5 ona işaret eder. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.72** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-28 — T185 düzeltme: §11.2 birleşen takas denetimi (`joined`), bekleme istek başına; §11.10 Ö1 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -217,7 +217,7 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 | **Bozuk id** | **HTTP 200 + `<error>` XML'i** | Fail-closed |
 | Bayat cevap | HTTP 200 + alan, ama değer eski | Aşağıdaki teyit kuralı |
 
-`response.ok` bu uçta geçerlilik testi **değildir**. Tek geçerlilik testi `<isLimitedAccount>` alanının kendisidir; alan yoksa sonuç okunamamış sayılır ve kapı **kapanır** (503 `STEAM_PROFILE_UNREADABLE` → backend `STEAM_UNAVAILABLE`). Alanın yokluğunu "limited değil" saymak kapıyı doğduğu gün fail-open yapardı.
+`response.ok` bu uçta geçerlilik testi **değildir**. Tek geçerlilik testi `<isLimitedAccount>` alanının kendisidir; alan yoksa sonuç okunamamış sayılır ve kapı **kapanır** (503 `STEAM_PROFILE_UNREADABLE`, Steam 429 verdiyse `STEAM_RATE_LIMITED` (T185, §11.3) → ikisi de backend'de `STEAM_UNAVAILABLE`). Alanın yokluğunu "limited değil" saymak kapıyı doğduğu gün fail-open yapardı.
 
 **Asimetrik teyit.** Profil XML'i arada bayat cevap döndürüyor ve ölçülmüş yalan yönü **tek taraflı**: 2026-09-02'de iki kez "limit kalktı" (`0`) dedi, ardışık örnekleme ikisini de yalanladı; ters yönde hiç gözlenmedi. Bu yüzden:
 
@@ -1809,7 +1809,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27). Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (ikinci okuma hesabı hariç) ve §11.3 Steam servisinde kodda (T185, 2026-12-28)**, sunucu tarafı T186'da. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
 
@@ -1817,8 +1817,8 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 | # | Sözleşme | Bugün | Hedef |
 |---|---|---|---|
-| 1 | Envanter kuyruğu | İlk gelen ilk işlenir; öncelik ve iptal yok | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
-| 2 | Steam engeli (429) | Backend'e "Steam cevap vermiyor" diye gelir, ayırt edilemez | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
+| 1 | Envanter kuyruğu | **Steam servisinde yapıldı (T185);** çağıran henüz yok (T186) | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
+| 2 | Steam engeli (429) | **Steam servisinde yapıldı (T185);** backend koda henüz bakmaz (T186) | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
 | 3 | Okuma ilerlemesi | Zincir servislerinin hiçbir ucu bildirmez | `POST /api/monitor/progress` (§11.4) |
 | 4 | Çıkış tavanı ve kalanı | Yalnız imza sırasında ret olarak görülür | `GET /api/transfer/outflow-capacity` (§11.5) |
 | 5 | Ethereum bakiye mutabakatı | Saatte bir, bütün adresler | 6 saatte bir, bütün adresler (proje sahibi kararı; görev T180, §11.6) |
@@ -1828,7 +1828,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ### 11.2 Envanter Kuyruğunun Sınıfları
 
-Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited account) denetimi aynı anonim Community kuyruğunu kullanır (§2.2a, §2.6). Kuyruk bugün dakikada 10 istekle yapılandırılmıştır.
+Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited account) denetimi aynı anonim Community kuyruğunu kullanır (§2.2a, §2.6). Sınıflar ve ayırma T185 ile kodda (`CommunityReadQueue`, `PriorityRateLimitedQueue`; ikinci okuma hesabı T187). Aşağıda P2P için "bugünkü" denen davranış T185'te de aynıdır. Kuyruk bugün dakikada 10 istekle yapılandırılmıştır.
 
 **P2P çağrıları değişmez.** Sınıf taşımayan istek `P2P` sayılır; yolu, denemeleri ve önbelleği bugünkü gibidir (02 §24.1).
 
@@ -1856,6 +1856,17 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 
 (İki SteamID örnektir.) Yer önce örneklere, kalırsa envantere verilir. Hiç yer yoksa cevap 503 `MARKET_QUEUE_BUSY` + `retryAfterSeconds`'tır ve Steam'e istek gitmez; backend kullanıcıya `MARKET_BUSY` döner (07 §13.1). Yer varsa backend, `GET /api/inventory/:steamId` ve takas kısıtı uçlarını `reservationId` parametresiyle çağırır. Kullanılmayan yer süre dolunca geri döner. `marketLimitPerMinute` backend'den gelir; servis ikinci bir ayar tutmaz.
 
+**Kodda netleşenler (T185):**
+
+| Konu | Davranış |
+|---|---|
+| Ayırma isteği | `P2P` sınıfı, 1–10 dışındaki `marketLimitPerMinute`, 0–3 dışındaki `tradeSamples`, hesapsız `tradeSamples` ve boş istek 400 alır. Engel penceresi açıksa 503 `STEAM_RATE_LIMITED` |
+| `reservationId` ile okuma | Ayırmanın her parçası bir kez ve yalnız ayrılan hesap için kullanılır; aksi 409 `RESERVATION_MISMATCH`. Süresi geçmiş ya da servisin tanımadığı (ör. servis yeniden başladı) ayırma okunamadı sayılır: envanterde `STEAM_UNAVAILABLE`, takas kısıtında `STEAM_PROFILE_UNREADABLE`. Pazar yeri sınıfı `reservationId`'siz gelirse 400 |
+| Envanter | Her zaman canlı okunur. P2P'nin 2 dakikalık önbelleği **okunmaz ve yazılmaz**; pazar yerinin son okumasını backend saklar (T186) |
+| Takas kısıtı | Bir çağrı ayrılan örneklerin hepsini 3 sn arayla okur; `samples` o çağrıda okunan sayıdır, hata cevabında da bulunur (yarıda kalan denetim için). `limited: false` tek başına "takas edebilir" demek değildir, üç örneği tamamlamak çağıranın işidir. P2P'nin de güvendiği 24 saatlik temiz kaydı yalnız bütün örnekler **tek çağrıda** okunduysa yazılır; kayıt varsa Steam'e gidilmez (`samples: 0`, `source: "cache"`) |
+| Birleşen takas denetimi (⚠ PARA) | Aynı hesabın süren denetimine katılan çağrı `samples: 0` ve `joined: true` alır; `limited` ya da hata kodu okumanın sonucudur. Okunan örnekleri yalnız okumayı **başlatan** çağrı bildirir (onun cevabında `joined` alanı yoktur). Kural: çağıran yalnız `samples` kadar örnek ekler; `joined: true` cevabı üç örnek şartına hiçbir şey katmaz, eksik örnek yeni bir ayırmayla okunur. Böylece bildirilen örneklerin toplamı Steam'e giden isteği aşamaz. Başlatan çağıran cevabı almadan koparsa okuduğu örnek kimseye bildirilmez, yeniden okunur (güvenli yön) |
+| Uzun süreli sınırlar | 10 dakikada 5 (teslim) ve saatte 12 (arka plan) serviste sabittir ve **istek** sayar: çok sayfalı envanterin her sayfası düşer |
+
 | Sıra | `queueClass` | Kim kullanır | Kullanabildiği yer (dakikada) | Yer yoksa |
 |---|---|---|---|---|
 | 1 | `P2P` | P2P'nin bütün okumaları | 10, yalnız P2P okumaları sayılarak | Kuyrukta bekler (bugünkü) |
@@ -1874,12 +1885,12 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 | Kuyrukta bekleme | Sınırsız (bugünkü) | Yok; yer baştan ayrılır | Yeri ayrılmış okuma, o arada gelen P2P isteklerini bekler |
 | İşlemin bütün okumaları | Takas denetimi 20 sn (bugünkü) | 20 sn (öneriyle kaydedildi — ⚠) | Aşan okuma "Steam geçici olarak cevap vermiyor" sayılır |
 | Backend'in bağlantıyı kesmesi | 30 sn (bugünkü) | 30 sn | 20 saniyeden uzundur; servis her zaman önce cevap verir |
-| Steam'e giden tek isteğin kesilmesi | Yok (bugünkü) | 10 sn (öneriyle kaydedildi — ⚠) | Kuyruk tek sıradır; takılan bir pazar yeri isteği P2P'yi bundan uzun bekletemez |
+| Steam'e giden tek isteğin kesilmesi | Yok (bugünkü) | 10 sn (öneriyle kaydedildi — ⚠) | Kuyruk tek sıradır; takılan bir pazar yeri isteği bir P2P isteğini bundan uzun bekletemez |
 | 429'da yeniden deneme | En çok 3 (bugünkü) | Yok | |
 
 **Kurallar:**
 
-- **P2P pazar yerini beklemez.** P2P'nin 60 saniyede 10 okuma hakkı yalnız P2P okumalarını sayar. Kuyruk her boşaldığında önce P2P isteği gider; P2P'nin pazar yeri yüzünden beklemesi en çok o an Steam'e gitmiş bir isteğin süresi kadardır, yani en çok 10 saniye.
+- **P2P pazar yerini beklemez.** P2P'nin 60 saniyede 10 okuma hakkı yalnız P2P okumalarını sayar. Kuyruk her boşaldığında önce P2P isteği gider; P2P'nin pazar yeri yüzünden beklemesi en çok o an Steam'e gitmiş bir isteğin süresi kadardır, yani **istek başına** en çok 10 saniye. Çok istekli bir P2P işleminde (üç örnekli takas denetimi, platform hesabında çok istekli okuma) her isteğin önüne bir pazar yeri isteği girebilir ve bekleme **birikir**: pazar yeri istekleri asılı kalırsa işlem kendi 20 saniyelik sınırını aşıp "okunamadı" olabilir (sahte saatle ölçüldü, T185 doğrulaması: takas denetimi 2 örnekte 23 sn; platform hesabında 8 sn'lik pazar yeri istekleri arasında 4 istekli okuma 20,2 sn). Sonuç güvenli yöndedir; T205 bunu hesaba katar.
 - **Pazar yeri okuması ne zaman başlar:** son 60 saniyedeki **bütün** okumalar 10'un altındaysa, P2P kuyruğu boşsa ve pazar yeri kendi sınırının (`marketplace.steam_inventory_reads_per_minute` = 4) altındaysa.
 - **Bedeli:** pazar yeri okuduktan hemen sonra P2P yoğunlaşırsa iki kanalın toplamı 60 saniyede kısa süre 10'u aşar, en çok 14 olur; az önce çok sayfalı bir envanter okunduysa en çok 20 (hesap). Bu sayılar P2P tarafında **iş** sayar: P2P'nin bir envanter okuması bütün sayfalarını ve en çok 3 denemesini tek kuyruk işinde yapar, gerçek istek sayısı daha yüksek olabilir (bugünkü kod). Steam'in engel koyma riski biraz artar (02 §24.1 istisna 12).
 - **İstek sayılır, okuma değil.** Yeniden denemeler ve envanterin her sayfası pazar yeri sınıflarında sınıra ayrı yazılır.
@@ -1888,11 +1899,11 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 - **Onayın yeri:** 1 okuma. Alıcının denetimi satın almada saklanmıştır. Saklanan sonuç kaybolmuşsa 4 okuma gerekir ve "Satın al"daki kısmi ayırma işler; ama onayda envanter okunmadan geçilmez.
 - **Saklanan örnekler:** takas denetiminin okunan her örneği 10 dakika saklanır (öneriyle kaydedildi — ⚠). Yarıda kalan denetim kaldığı yerden sürer. Üç örnek tamamlanınca sonuç bugünkü gibi 24 saat saklanır. Örnekler ve "takas edemez" sonucu yalnız pazar yerinin kaydındadır, **P2P bu kayıtları okumaz**: P2P bugün olumsuz sonucu bilerek saklamaz (`LimitedAccountService`).
 - **Yayın ve yeniden açma:** satıcının en çok 5 dakikalık son pazar yeri okuması kullanılır; yoksa 1 okuma. Okuma satıcının bütün eşyasını kapsadığı için bir işlemde 100 eşyaya kadar yayınlanır ya da yeniden açılır.
-- **Tek okuma:** aynı hesabın süren pazar yeri okuması varsa ikinci istek yeni okuma başlatmaz, onun sonucunu alır.
+- **Tek okuma:** aynı hesabın süren pazar yeri okuması varsa ikinci istek yeni okuma başlatmaz, onun sonucunu alır. Katılan okuma **ilk ayırmanın** 20 saniyesine bağlıdır: kendi ayırması taze olsa da ilkinin süresi dolunca "okunamadı" alır, yeni ayırmayla yeniden dener. İlk çağıran bağlantıyı kapatırsa okuma sürer, ancak bütün çağıranlar kapatınca bırakılır.
 - Yeri ayrılmış okuma P2P kuyruğu dolduğu için 20 saniyede bitmezse Steam'e gitmeden bırakılır. İstemci bağlantıyı kapatırsa da bırakılır.
-- Ölçüm: `skinora_steam_queue_depth` metriğine `class` etiketi, sınıf ve sonuç başına istek sayacı, "yoğun" cevabı sayacı, 60 saniyedeki toplam okuma.
+- Ölçüm: `skinora_steam_queue_depth` metriğine `class` etiketi, sınıf ve sonuç başına istek sayacı (`skinora_steam_queue_requests_total`), "yoğun" cevabı sayacı (`skinora_steam_market_queue_busy_total`), 60 saniyedeki toplam okuma (`skinora_steam_community_requests_last_minute`), okuma başına sayfa (`skinora_steam_market_inventory_pages`) ve 10 sayfayı aşan envanter (`skinora_steam_market_inventory_too_large_total`). Platform hesabında okuma sonucu sayacı (`skinora_steam_partner_inventory_reads_total`) da `class` taşır (`P2P` ya da `MARKET_VERIFY`).
 
-**Platform hesabı kuyruğu** (alıcının envanteri ve iz; §2.6) yalnız `queueClass` alır, ayırma kullanmaz. Pazar yerinden yalnız teslim ve mutabakat okumaları girer; satın alma, onay, yayın ve arka planın envanter okumaları girmez. Pazar yerinin mutabakatı P2P'nin sık okuma bütçesine (6 istek/dk) girmez; kuyrukta P2P isteği varken yeni okuma başlatmaz.
+**Platform hesabı kuyruğu** (alıcının envanteri ve iz; §2.6) yalnız `queueClass` alır, ayırma kullanmaz. Pazar yerinden yalnız teslim ve mutabakat okumaları girer; satın alma, onay, yayın ve arka planın envanter okumaları girmez. Pazar yerinin mutabakatı P2P'nin sık okuma bütçesine (6 istek/dk) girmez; kuyrukta P2P isteği varken yeni okuma başlatmaz. T185: `GET /api/partner-inventory` yalnız `P2P` ve `MARKET_VERIFY` alır, ötekiler 400. P2P'nin dakikada 12 hakkı yalnız P2P isteklerini sayar; pazar yeri kuyruk hızının en çok yarısını (6 istek/dk) kullanır ve toplam 12'nin altındayken başlar. Böylece iki kanal birlikte en çok 18 olur, ölçülmüş temiz 20'nin altında (öneriyle kaydedildi — ⚠).
 
 **Değerler:**
 
@@ -1939,7 +1950,7 @@ Yukarıdaki sayılar girişsiz yolun hesabıdır ve alt sınır olarak kalır: i
 
 ### 11.3 Steam Engelinin Ayırt Edilmesi
 
-Bugün sidecar 429'u içeride 3 kez dener, sonra 503 `STEAM_UNAVAILABLE` döner. Backend, kota engelini gerçek kesintiden ayıramaz. Hedefte cevabın kendisi değişmez, yalnız kod ayrılır. Tablo envanter ucu içindir; takas kısıtı ucu altındadır:
+T185 ile Steam servisinde kodda. Öncesinde sidecar 429'u içeride 3 kez dener, sonra 503 `STEAM_UNAVAILABLE` dönerdi; backend kota engelini gerçek kesintiden ayıramazdı. P2P'de 3 deneme ve cevabın kendisi değişmedi, yalnız kod ayrıldı ve `retryAfterSeconds` eklendi. Tablo envanter ucu içindir; takas kısıtı ucu altındadır:
 
 | Hâl | HTTP | `code` | Ek alan | Kim nasıl davranır |
 |---|---|---|---|---|
@@ -1950,8 +1961,8 @@ Bugün sidecar 429'u içeride 3 kez dener, sonra 503 `STEAM_UNAVAILABLE` döner.
 | Steam hatası, ağ hatası, 20 saniye doldu | 503 | `STEAM_UNAVAILABLE` | — | Bugünkü |
 
 - **P2P değişmez:** P2P çağrıları 503'ü bugünkü gibi "okunamadı" sayar; yeni kodlara bakmaz.
-- **Takas kısıtı ucu** (`/api/account-limited/:steamId`, §2.2a) aynı kuyruğu kullanır ve engeli ilk gören o olabilir. Bugün 429 ile bozuk sayfayı ayırmaz, ikisine de `STEAM_PROFILE_UNREADABLE` döner. Hedefte 429 burada da 503 `STEAM_RATE_LIMITED` + `retryAfterSeconds` olur ve aşağıdaki engel penceresini açar; öteki bütün okunamama hâlleri `STEAM_PROFILE_UNREADABLE` kalır. P2P yeni koda da "okunamadı" der (yalnız HTTP durumuna bakar).
-- **Engel penceresi:** Steam `Retry-After` göndermiyor (ölçüm, 2026-08-13). Kuyruk 429 görünce pazar yeri sınıflarına 240 saniye kapanır; üst üste engelde süre ikiye katlanır, en çok 1.800 saniye olur; ilk başarılı okuma sıfırlar (öneriyle kaydedildi — ⚠). 240 saniye, ölçümde engelin 4 dakika sonra kalkmış olmasından gelir.
+- **Takas kısıtı ucu** (`/api/account-limited/:steamId`, §2.2a) aynı kuyruğu kullanır ve engeli ilk gören o olabilir. T185'ten önce 429 ile bozuk sayfayı ayırmaz, ikisine de `STEAM_PROFILE_UNREADABLE` dönerdi. Artık 429 burada da 503 `STEAM_RATE_LIMITED` + `retryAfterSeconds` olur ve aşağıdaki engel penceresini açar; öteki bütün okunamama hâlleri `STEAM_PROFILE_UNREADABLE` kalır. P2P yeni koda da "okunamadı" der (yalnız HTTP durumuna bakar).
+- **Engel penceresi:** Steam `Retry-After` göndermiyor (ölçüm, 2026-08-13). Kuyruk 429 görünce pazar yeri sınıflarına 240 saniye kapanır; üst üste engelde süre ikiye katlanır, en çok 1.800 saniye olur; ilk başarılı okuma sıfırlar (öneriyle kaydedildi — ⚠). 240 saniye, ölçümde engelin 4 dakika sonra kalkmış olmasından gelir. T185: bir P2P işi denemeleriyle birlikte tek engel sayılır; pencere açıkken gelen P2P 429'u da süreyi katlar; gizli envanter ve öteki hatalar pencereyi kapatmaz.
 - Pencere açıkken gelen pazar yeri isteği Steam'e gitmeden `STEAM_RATE_LIMITED` alır. P2P isteği bugünkü gibi gider; başarılı olursa pencere kapanır.
 - `STEAM_RATE_LIMITED` platform hesabının bugünkü `RATE_LIMITED` kodundan ayrıdır: iki kuyruğun sınırı ayrıdır (§2.6).
 - **Kesinti sayılmaz:** engel tek başına `STEAM_OUTAGE` dondurması başlatmaz; dondurmayı bugünkü sağlık yoklaması başlatır.
@@ -2210,7 +2221,7 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 
 | # | Ne ölçülecek | Nasıl | Hangi iş | Neyi belirler |
 |---|---|---|---|---|
-| Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6, 10 ve 14 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır. Ayrıca 1.000 eşyadan büyük envanterin sıklığı pazar yeri okumalarından sayılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, onaya ayrılan yer, teslim taramasının bütçesi, `background_inventory_reads_per_hour`, 240 sn, 10 sayfa |
+| Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6, 10 ve 14 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır. Araç T185'te yazıldı (`sidecar-steam/src/tools/measureInventoryRate.ts`, kullanımı DEPLOY_RUNBOOK §Q.7); ilk 429'da durur, daha yüksek hızlara geçmez. Çalıştırma T217'dedir. Ayrıca 1.000 eşyadan büyük envanterin sıklığı pazar yeri okumalarından sayılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, onaya ayrılan yer, teslim taramasının bütçesi, `background_inventory_reads_per_hour`, 240 sn, 10 sayfa |
 | Ö2 | Fiyat ucu ile envanter ucunun sınırı ortak mı | Biri engellenince öteki hemen denenir | Fiyat istemcisi; açılıştan önce | Fiyat hızı (10 / dk) |
 | Ö3 | Fiyat ucunun kendi sınırı | 5, 10 ve 20 istek / dk'da birer saat | Fiyat istemcisi | Aynı |
 | Ö4 | TronGrid listesinin kesinleşmiş bloğun gerisinde kalma süresi | Nile'da 50 transfer: kesinleşme anı ile listede görünme anı | İlerleme ucu; TRON açılmadan önce | TRON'un 60 sn payı |
