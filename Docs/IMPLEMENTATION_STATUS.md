@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T180 ✓ (PR #435, doğrulama tur 1 PASS; F10 G3; ⚠ PARA): Ethereum kota sayacı ve alarmları, 6 saatlik bakiye mutabakatı, bütün adresleri okuyan günlük defter mutabakatı. Kapanışta: servis yeniden başlayınca bırakılan adresler 1 saat sonra ara turla okunur; Ethereum servisinin alarm sayaçları 0'dan başlar.
+**Son güncelleme:** 2026-12-29 — T179 ⏳ (PR #PRNO; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -413,7 +413,7 @@
 | T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ Tamamlandı — PR #433, doğrulama tur 1 ve dar tur 2 PASS (2026-12-29) |
 | T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
-| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
+| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⏳ Devam ediyor |
 | T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ Tamamlandı — PR #435, doğrulama tur 1 PASS (2026-12-29) |
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |

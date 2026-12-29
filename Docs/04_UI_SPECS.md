@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.35** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T177 (⚠ GÜVENLİK ⚠ PARA): S22'de yaptırım listesindeki alıcı adres; onaylı satır da listede kalır, tavana takılı iade serbest bırakılamaz. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.36** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §8.11 S22'ye "Yeniden gönderme" bölümü; ekranın kendisi T215'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2522,7 +2522,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 ### 8.11 S22 — Cüzdanlar *(T157)*
 
-**Amaç:** Test boyunca satıcı ödemelerini ve alıcı iadelerini göndermeden önce onaylamak (T169); platformun cüzdanlarını, bakiyelerini ve giden transferlerini **ağ başına** görmek (TRON ve Ethereum ayrı bölümlerde — bir ağın bakiyesi ötekinin yerine geçmez); sıcak→soğuk aktarım başlatmak; Ethereum servisi günlüğünü kaybettiğinde takılı kalan giden satırları zincirdeki hash'le kapatmak (07 §9.32–§9.34).
+**Amaç:** Test boyunca satıcı ödemelerini ve alıcı iadelerini göndermeden önce onaylamak (T169); platformun cüzdanlarını, bakiyelerini ve giden transferlerini **ağ başına** görmek (TRON ve Ethereum ayrı bölümlerde — bir ağın bakiyesi ötekinin yerine geçmez); sıcak→soğuk aktarım başlatmak; Ethereum servisi günlüğünü kaybettiğinde takılı kalan giden satırları zincirdeki hash'le kapatmak; gitmediği kanıtlanan başarısız gönderimi yeniden kuyruğa almak (T179/T215) (07 §9.32–§9.34, §9.37).
 
 **Erişim:** Admin (`MANAGE_SETTINGS` — ayarlar ekranındaki salt okunur cüzdan adresleriyle aynı izin; ayrı bir cüzdan izni katalog değişikliği olur, öneriyle kaydedildi — ⚠).
 
@@ -2542,6 +2542,11 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 3. **Giden satırlar:** bekleyen sayısı ve en eskinin yaşı, kesinleşmeyi bekleyen sayısı, son 20 satır (tür, durum, tutar, alıcı, tx hash — ağın gezgini), son 10 soğuk aktarım.
 4. **Sıcak→soğuk aktarım formu:** tutar, token (Ethereum'da yalnız USDT); gönderen ve hedef adres salt okunur (hedef dağıtım ayarıdır); **onay penceresi** ağı, token'ı, tutarı ve hedef adresi açıkça yazar. "Servis şimdilik imzalamadı" (503 `TRANSFER_DEFERRED`) hata değil bekleme olarak anlatılır.
 5. **Giden satırı kapatma aracı (yalnız Ethereum, ⚠ PARA):** (a) aday satırlar (PENDING, hash'siz) ve "Kapatma öner" eylemi — hash (`0x` + 64 hane) ve gerekçe (en az 20 karakter) ister; pencere açıkça "bu araç para göndermez; satır zincirde zaten gitmiş sayılır" der; (b) öneriler listesi (varsayılan: bekleyenler) — satırın alıcısı ve tutarı, önerilen hash'in gezgin bağlantısı, öneren ve gerekçeyle birlikte; **Onayla** yalnız öneren olmayan admin'e sunulur ve **hash'in yeniden yazılmasını** ister (öneriden doldurulmaz); **Reddet / Geri çek** not ister; karar verilmiş kayıtlar salt okunurdur.
+6. **Yeniden gönderme (iki ağ, ⚠ PARA)** *(hedef: sunucu T179'da var, ekran T215'te; metinler öneriyle kaydedildi — ⚠)* — başarısız giden satırı yeniden gönderime açar (07 §9.37 AD66–AD70):
+   - **Açıklama:** "Zincirde gitmediği kanıtlanan başarısız gönderimi yeniden kuyruğa alır. Gidip gitmediği belli olmayan gönderim burada açılmaz; onun için işletme kılavuzundaki yordam izlenir."
+   - **Başarısız satırlar:** tür, tutar, alıcı, eski hash (gezgin bağlantısı), hata, oluşma zamanı ve **Yeniden göndermeyi iste**. Engelli satırda düğme kapalıdır ve nedeni yazar (`blockedBy`). Pencere gerekçe ister (en az 20 karakter) ve "Zincir şimdi ve onay anında yeniden kontrol edilir. Para gitmiş görünüyorsa istek reddedilir." der.
+   - **İstekler:** satır, isteyen, gerekçe ve okunan kanıt. **Onayla** yalnız isteyen olmayan admin'e sunulur; pencere ağı, tutarı ve alıcıyı gösterir, uyarı "Onaydan sonra bu tutar yeniden gönderim kuyruğuna girer ve zincirde gerçekten gönderilebilir." TRON'da istekten sonraki ilk ~11 dakikada onay kapalıdır ("Zincir kontrolü için bekleniyor"). **Reddet / Geri çek** not ister.
+   - **Ret metinleri:** `UNMATCHED_TRANSFER_FOUND` "Bu tutar zincirde zaten gönderilmiş görünüyor" ve bulunan hash'in bağlantısı; `ROW_MAY_HAVE_LEFT` "Bu gönderimin sonucu belli değil"; `CHAIN_SERVICE_UNAVAILABLE` "Zincir okunamadı, hiçbir şey değişmedi". Öteki kodlar 07 §9.37'dedir.
 
 **Responsive:** tablolar kart görünümüne geçer (§9.4); form ve pencereler tek kolon.
 

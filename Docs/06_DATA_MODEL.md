@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.63** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T176 kapanışı (⚠ PARA): §3.8 `RetryCount` karar verilemeyen gelen ödemede başarısız turu sayar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.64** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni `OutboundRowRetry` (§3.8c), §2.33 durumları ve beş denetim eylemi (§2.19). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -44,6 +44,7 @@ Bu doküman, Skinora platformundaki tüm veri yapılarını tanımlar. Entity'le
 | 27 | Kullanıcı & Kimlik | **UserWalletAddress** *(T146 — §1.4, §3.1a)* | Kullanıcının ağ başına ödeme ve iade adresi |
 | 28 | İşlem | **TransactionNetworkOption** *(T147 — §1.4, §3.5b)* | İlanın kabul ettiği ağlar ve her ağ için satıcı ödeme adresi snapshot'ı |
 | 29 | Finans | **OutboundRowClosure** *(T157 — §3.8b; T172a TRON)* | Giden satırı zincirdeki hash'le kapatma önerisi ve iki aşamalı onayı (⚠ PARA — para göndermez, satırı bağlar) |
+| 29a | Finans | **OutboundRowRetry** *(T179 — §3.8c)* | Başarısız giden satırı yeniden gönderime açma önerisi, kanıtı ve iki aşamalı onayı (⚠ PARA — satırı yeniden kuyruğa alır) |
 | 30 | Kullanıcı & Kimlik | **LoginRejection** *(T172s — §3.27)* | Reddedilen giriş denemesi ve nedeni |
 | 31 | İzleme | **Visit** *(T172s — §3.28)* | Bir tarayıcının siteye bir ziyareti: başı, sonu, süresi |
 | 32 | İzleme | **VisitEvent** *(T172s — §3.29)* | Ziyaretin adımı: sayfa, kullanılan düğme, görülen hata |
@@ -391,11 +392,16 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `OUTBOUND_ROW_CLOSURE_APPROVED` | Fon | Farklı bir admin öneriyi onayladı ve satır hash'le `PENDING → DETECTED` oldu (07 §9.32 AD36, T157) — aktör onaylayan; NewValue öneren, zincirdeki sonuç ve blok dahil. Para gönderilmez |
 | `OUTBOUND_ROW_CLOSURE_REJECTED` | Fon | Öneri reddedildi ya da geri çekildi (07 §9.32 AD37, T157); satıra dokunulmaz |
 | `OUTBOUND_ROW_CLOSURE_REFUSED` | Güvenlik | Onay, gözden geçirenin görmesi gereken bir sebeple reddedildi: aynı admin, hash uyuşmazlığı, zincirde başarısız ya da bilinmeyen hash (07 §9.32, T157) |
+| `OUTBOUND_ROW_RETRY_PROPOSED` | Fon | **T179 ⚠ PARA.** Admin, gitmediği kanıtlanan `FAILED` bir giden satırın yeniden gönderilmesini istedi (07 §9.37 AD68) — EntityType = `OutboundRowRetry`; `NewValue` satır, alıcı, tutar, eski hash, gerekçe ve okunan kanıt |
+| `OUTBOUND_ROW_RETRY_APPROVED` | Fon | **T179 ⚠ PARA.** Farklı bir admin onayladı; satır `FAILED → PENDING` oldu, eski hash ve damgalar satırdan kalktı (07 §9.37 AD69). `NewValue` isteyen admin, satırın önceki hâli (hash, damgalar, deneme ve onay sayısı, ödeme onayı, ölçülmüş maliyet) ve onay anında okunan kanıt |
+| `OUTBOUND_ROW_RETRY_REJECTED` | Fon | **T179.** İstek reddedildi ya da geri çekildi (07 §9.37 AD70); satıra dokunulmaz |
+| `OUTBOUND_ROW_RETRY_REFUSED` | Güvenlik | **T179 ⚠ PARA.** Araç bir isteği ya da onayı reddetti: aynı admin, satır değişmiş, para gitmiş ya da gitmiş olabilir, sahipsiz gönderim bulundu, kanıt çelişkili (07 §9.37). `NewValue` ret kodu ve bulunan hash'ler |
+| `OUTBOUND_ROW_SETTLED` | Fon | **T179 ⚠ PARA** (öneriyle kaydedildi — ⚠). Sonucu belirsiz bir giden satır, zincir kanıtına bakılarak iki kişiyle kesin sonuca bağlandı (DEPLOY_RUNBOOK §R; uygulama değil, yalnız `scripts/db/settle-outbound-row.sql` yazar) — EntityType = `BlockchainTransaction`; aktör onaylayan. `OldValue` satırın önceki hâli, `NewValue` sonuç (`SENT` / `REVERTED` / `NOT_SENT`), hash, iki kişi, kanıt metni ve okuma saatleri |
 | `OUTBOUND_TRANSFER_APPROVED` | Fon | **T169 ⚠ PARA.** Admin, `outbound.auto_send_enabled` kapalıyken bir satıcı ödemesini ya da alıcı iadesini gönderime bıraktı (07 §9.35 AD41). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, ücreti, alıcı adresi; satırın tutarı ve alıcısı değişmez |
 | `DEPOSIT_REFUND_LIMIT_RELEASED` | Fon | **T169a ⚠ PARA.** Admin, ağın depozit iade günlük tavanına takılan bir iadeyi tavanın üstünde gönderime bıraktı (07 §9.35 AD42, 08 §3.3c). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, tavan, son 24 saatin toplamı, ilk bekleme anı; tutar ve alıcı değişmez, satır toplama sayılır |
 | `SELLER_PAYOUT_CLOSED_FOR_REFUND` | Fon | **T172t ⚠ PARA.** Gönderilmemiş satıcı ödemesi, işlem iade yoluna girdiği için kalıcı olarak kapatıldı (05 §3.3 "Ödeme / iade dışlaması"). `EntityType=BlockchainTransaction`; aktör kararı veren admin ya da `SYSTEM` (gönderim işi). `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, varsa onay anı |
 
-> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **36 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
+> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **41 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
 
 ### 2.20 TimeoutFreezeReason
 
@@ -544,6 +550,16 @@ Kesinleşmiş bir alıcı ödemesinin (`BUYER_PAYMENT`) kalıcı sonucu (05 §12
 | `REFUND_QUEUED` | Bu ödemenin tamamı için iade kaydı açıldı |
 | `REFUND_BLOCKED` | İade açılamadı: net tutar eşiğin altında, iade adresi yok ya da işlemde kaynağı bilinmeyen eski bir iade var. Yöneticiye bir alarm verildi |
 | `AWAITING_DECISION` | Zamanı bilinmeyen ödeme yönetici kararı bekliyor. Yalnız pazar yeri yazar; P2P'de kullanılmaz |
+
+### 2.33 OutboundRowRetryStatus *(T179)*
+
+| Değer | Açıklama |
+|-------|----------|
+| `PROPOSED` | İstek ikinci bir admin'i bekliyor; satır değişmedi |
+| `APPROVED` | Farklı bir admin onayladı; satır yeniden `PENDING` oldu |
+| `REJECTED` | Reddedildi ya da geri çekildi; satır değişmedi |
+
+> **Kaynak:** §3.8c. `OutboundRowRetry.Status` kolonu bu adı saklar (`nvarchar(20)`).
 
 ---
 
@@ -1144,6 +1160,35 @@ Zincirde olduğu hâlde backend'de `PENDING` kalan **giden satırı** zincirdeki
 > **Kurallar (veritabanında da tekrarlanır):** `APPROVED` ⇒ `DecidedByAdminId` dolu ve **≠ `ProposedByAdminId`** (`CK_OutboundRowClosures_Approved_DifferentAdmin`); `PROPOSED` ⇔ karar alanları NULL (`CK_OutboundRowClosures_Decision_Fields`); `Network IN ('TRON', 'ETHEREUM')` (`CK_OutboundRowClosures_Network_Known`; T172a — eskisi `CK_OutboundRowClosures_Network_Ethereum`). Tekillik: bir satırın tek canlı (`REJECTED` olmayan) kaydı (`UQ_OutboundRowClosures_Row_Live`) ve bir hash'in tek canlı kaydı (`UQ_OutboundRowClosures_Network_TxHash_Live`) — ayrıca `BlockchainTransaction (Network, TxHash, EventIndex)` tekilliği hash'in iki satıra bağlanmasını engeller.
 >
 > **Silme politikası:** Workflow Record — DELETE tanımlı değil; `Status` ve karar alanları güncellenir, karar sonrası frozen. Her adım `AuditLog`'a yazılır (§2.19 `OUTBOUND_ROW_CLOSURE_*`).
+
+---
+
+### 3.8c OutboundRowRetry *(T179)*
+
+**Gitmediği kanıtlanan** `FAILED` giden satırı yeniden gönderime açma isteği (07 §9.37). ⚠ PARA — onay satırı `PENDING` yapar; bundan sonra gönderim işi satırı olağan denetimleriyle gönderir. Belirsiz satır için kullanılmaz: "gönderilmedi" beyanı yoktur (sahip kararı; 05 §12.10, DEPLOY_RUNBOOK §R). Tablo ve alan adları öneriyle kaydedildi — ⚠.
+
+| Field | Tip | Kısıt | Açıklama |
+|-------|-----|-------|----------|
+| `Id` | guid | PK | |
+| `BlockchainTransactionId` | guid | FK → BlockchainTransaction, NOT NULL | Yeniden gönderilecek satır |
+| `Network` | int | NOT NULL, CHECK ∈ (`TRON`, `ETHEREUM`) | Satırın ağı |
+| `PreviousTxHash` | string(100) | NULL | İstek anında satırdaki hash (zincirde geri dönmüş işlem). Onayda satırdan silinir, yalnız burada ve `AuditLog`'da kalır; Ethereum'da gönderim işi yeni imzayı bu hash'e dayandırır (08 §3.7.6). Satırda hash yoksa NULL |
+| `RowFingerprint` | string(64) | NOT NULL | İstek anındaki satırın özeti (SHA-256). Onayda satırın özeti farklıysa onay reddedilir |
+| `Reason` | string(2000) | NOT NULL | İsteyen admin'in gerekçesi |
+| `ProposalEvidence` | string(4000) | NOT NULL | İstekte zincirden ve imza günlüğünden okunan kanıt (JSON) |
+| `DecisionEvidence` | string(4000) | NULL | Onayda yeniden okunan kanıt (JSON); `APPROVED`'da dolu |
+| `Status` | int | NOT NULL | Enum: OutboundRowRetryStatus (§2.33) |
+| `ProposedByAdminId` | guid | FK → User, NOT NULL | İsteyen admin |
+| `DecidedByAdminId` | guid | FK → User, NULL | Onaylayan ya da reddeden/geri çeken admin; `PROPOSED`'da NULL |
+| `DecidedAt` | datetime | NULL | Karar zamanı; `PROPOSED`'da NULL |
+| `DecisionNote` | string(2000) | NULL | Ret/geri çekme notu |
+| `CreatedAt`, `UpdatedAt`, `RowVersion` | | | `BaseEntity` |
+
+> **Onayın satırda yaptığı (tek güncelleme):** `Status = PENDING`; `TxHash`, `BlockNumber`, `ConfirmedAt`, `DispatchStartedAt`, `NextAttemptAt` boş; `RetryCount` ve `ConfirmationCount` 0; ödeme onayı (`ApprovedAt`, `ApprovedByAdminId`) boş, yani otomatik gönderim kapalıyken satır AD41'de yeniden onaylanır; depozit iade tavanı alanları (`DepositRefund*`) boş, yani iade tavanda yeniden tartılır. Tutar, token, gönderen ve alıcı değişmez.
+>
+> **Kurallar (veritabanında da tekrarlanır):** `APPROVED` ⇒ `DecidedByAdminId` dolu ve **≠ `ProposedByAdminId`** (`CK_OutboundRowRetries_Approved_DifferentAdmin`); `APPROVED` ⇒ `DecisionEvidence` dolu (`CK_OutboundRowRetries_Approved_Evidence`); `PROPOSED` ⇔ karar alanları NULL (`CK_OutboundRowRetries_Decision_Fields`); `Network IN ('TRON', 'ETHEREUM')` (`CK_OutboundRowRetries_Network_Known`). Tekillik: bir satırın tek açık (`PROPOSED`) isteği (`UQ_OutboundRowRetries_Row_Open`). Karar verilmiş kayıt birden çok olabilir: yeniden gönderilen satır yine geri dönebilir.
+>
+> **Silme politikası:** Workflow Record — DELETE tanımlı değil; karar sonrası frozen. Her adım `AuditLog`'a yazılır (§2.19 `OUTBOUND_ROW_RETRY_*`).
 
 ---
 
@@ -1803,6 +1848,9 @@ Ziyaretin bir adımı. Append-only; ziyaret başına en çok 1000 satır (fazlas
 | OutboundRowClosure | BlockchainTransactionId | BlockchainTransaction | N:1 |
 | OutboundRowClosure | ProposedByAdminId | User | N:1 |
 | OutboundRowClosure | DecidedByAdminId | User | N:1 (opsiyonel) |
+| OutboundRowRetry | BlockchainTransactionId | BlockchainTransaction | N:1 |
+| OutboundRowRetry | ProposedByAdminId | User | N:1 |
+| OutboundRowRetry | DecidedByAdminId | User | N:1 (opsiyonel) |
 | SanctionedAddress | AddedByAdminId | User | N:1 (opsiyonel — MANUAL kaynak için admin; auto-sync için NULL/SYSTEM) |
 | AuditLog | ActorId | User | N:1 |
 | AuditLog | UserId | User | N:1 (opsiyonel) |
@@ -1849,6 +1897,7 @@ Ziyaretin bir adımı. Append-only; ziyaret başına en çok 1000 satır (fazlas
 | ColdWalletTransfer | Network + TxHash | Hot→cold ledger kaydı tekilliği (§3.22; T145) |
 | OutboundRowClosure *(T157)* | BlockchainTransactionId (WHERE Status <> REJECTED) | Satır başına tek canlı kapatma kaydı (§3.8b) |
 | OutboundRowClosure *(T157)* | Network + TxHash (WHERE Status <> REJECTED) | Bir hash tek canlı kayda bağlanır (§3.8b) |
+| OutboundRowRetry *(T179)* | BlockchainTransactionId (WHERE Status = PROPOSED) | Satır başına tek açık yeniden gönderme isteği (§3.8c) |
 | SanctionedAddress | Network + Address (WHERE IsActive = 1) | Ağ başına aktif yaptırım satırı tekilliği (§3.25; T145) |
 | UserWalletAddress | UserId + Network + Type | Kullanıcı başına ağ başına tek ödeme ve tek iade adresi (§1.4, §3.1a; T146 — `UQ_UserWalletAddresses_UserId_Network_Type`) |
 | TransactionNetworkOption *(T147)* | TransactionId + Network | İlanda ağ başına tek satır (§1.4, §3.5b) — `UQ_TransactionNetworkOptions_TransactionId_Network` |

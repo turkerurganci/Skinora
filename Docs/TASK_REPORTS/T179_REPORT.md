@@ -1,0 +1,138 @@
+# T179 — Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA)
+
+**Faz:** F10 | **Durum:** ⏳ Doğrulama bekliyor | **Tarih:** 2026-12-29
+
+---
+
+## Sorun
+
+1. `FAILED` olan giden satır (ödeme, iade, toplama) bir daha gönderilemiyordu; elle SQL yazmaktan başka yol yoktu.
+2. Yanlış satırı yeniden açmak parayı iki kez gönderir. TRON servisi imza günlüğü tutmaz, bu yüzden satırın hatırlamadığı bir ilk deneme yalnız zincirden bulunabilir.
+3. Ethereum servisi aynı kimliği yeniden imzalamaz: geri dönen satır kuyruğa alınsa bile eski hash'i geri verir ve para gitmez.
+4. Sonucu belirsiz kalan gönderim için yazılı ve denenmiş bir yordam yoktu.
+
+## Yeniden üretim
+
+Hata düzeltmesi değil, yeni araç; ayrı bir "önce kırmızı" commit'i yok. Sorun 3 testle gösteriliyor: `Replacement.test.ts` "without the reverted hash: the journal answers with the old one" (eski istek biçimi, yeni imza yok).
+
+## Yapılanlar
+
+**Araç (backend, 07 §9.37, AD66–AD70):**
+- Bir yönetici ister, başka bir yönetici onaylar ya da reddeder. Tablo `OutboundRowRetries` (06 §3.8c); satır başına tek açık istek.
+- Kanıt istekte ve onayda ayrı ayrı okunur:
+  - Hash varsa: işlem kesinleşmiş **ve** geri dönmüş olmalı; iki ayrı okuma aynı şeyi söylemeli.
+  - TRON, her satır türü: aynı göndericiden aynı alıcıya, zincirdeki token'la, aynı tutarda sahipsiz başarılı gönderim olmamalı. Arama satırın damgası ve oluşma anının eskisinden 1 saat önce başlar; kesin blok, satırın son gönderilebileceği andan 10 dakika sonrasını geçmiş olmalı.
+  - Ethereum: imza günlüğü satırla çelişmemeli; hash yoksa günlük hesabın bütün nonce'larını açıklamalı.
+- Okunamayan, eksik ya da çelişen cevap rettir. Belirsiz satır, iade için kapatılmış ödeme, yaşayan kapatma kaydı, iade yoluna girmiş işlem de rettir.
+- Onay, işlemin kilidi altında kayıtları yeniden okur; satır istekten beri değiştiyse reddeder. Satır tek güncellemede `PENDING` olur; hash, damgalar, sayaçlar, gönderim onayı ve günlük iade sayacı boşalır. Eski hâli denetim kaydındadır.
+- Açılan satır sıradan satırdır: gönderim onayı (AD41), T172t son denetimi, T177 yaptırım denetimi ve günlük iade sınırı yeniden uygulanır.
+
+**TRON servisi:** `POST /api/transfer/search` (yalnız okur; bütün sayfalar okunmadan cevap vermez).
+
+**Ethereum servisi:** `POST /api/transfer/signing-record` (yalnız okur). Gönderim isteğine `replacesRevertedTxHash`: kimlik, ancak servisin kendisi o hash'i kesin ve geri dönmüş okursa, hash başına bir kez, yeni nonce ile yeniden imzalanır (günlük kaydı `…:r1`).
+
+**Yordam:** DEPLOY_RUNBOOK §R; `scripts/db/list-unsettled-outbound-rows.sql` (okur), `scripts/db/settle-outbound-row.sql` (koşulları kendi denetler, önizlemesi vardır, denetim kaydını yazar).
+
+## Kabul kriterleri
+
+| # | Kriter | Sonuç | Kanıt |
+|---|---|---|---|
+| 1 | İki kişi | ✓ | `The_Admin_Who_Asked_Cannot_Approve`; ayrıca veritabanı kısıtı |
+| 2 | Yalnız gitmediği kanıtlanan satır; TRON araması; eski hash kayda, alanlar boş | ✓ | `Anything_But_A_Final_Revert…`, `A_Tron_Row_Whose_Earlier_Attempt_Left…` (8 tür/hâl), `The_Ethereum_Journal_Must_Agree` (12), `A_Reverted_Payout_Is_Opened…` |
+| 3 | Belirsiz ve `REFUND_SUPERSEDED_PAYOUT` ret | ✓ | `A_Row_Whose_Outcome_Is_Unknown…`, `A_Payout_Closed_For_A_Refund…` |
+| 4 | Kanıt iki kez; değişen satır ret | ✓ | `A_Transfer_That_Turns_Up_Between…`, `A_Row_That_Changed…` (7 alan) |
+| 5 | T172t ve T177 yeniden | ✓ | `A_Reopened_Payout_Waits_For_A_Hold_A_Dispute_And_The_Sanctions_List`, `A_Reopened_Payout_Of_A_Transaction_That_Turns_To_Refund…` |
+| 6 | O2 yarışları | ✓ | `OutboundRowRetryRaceTests` (9) |
+| 7 | Denetim kaydı, dört dil, §N.8 | ✓ | `catalog-parity.test.ts` (41); DEPLOY_RUNBOOK §N.8 |
+| 8 | Önce 06, 07, 04 | ✓ | 06 v6.64, 07 v4.52, 04 v4.36 (öneriler ⚠ ile) |
+| 9 | Beyan yok; yordam; üç sonuç; §D adımı | ✓ | DEPLOY_RUNBOOK §R, §D; `UnknownOutcomeProcedureTests` |
+| 10 | Ağ başına ölçüt; Ethereum'da gerçekten yeniden gönderim | ✓ (taklit zincir) | `Not_Paid_The_Tool_Accepts…`, `Nothing_Is_Written_Before…`, `Replacement.test.ts` |
+| 11 | Eski metin kalmadı | ✓ | §M.5, §N.8; "T179 ile gelir" taraması temiz |
+| 12 | T172t'den önceki TRON satırları | ✓ | `An_Old_Tron_Payout_Whose_First_Attempt_Left…`, `The_List_Shows_Every_Row…`; §R.7 |
+| 13 | O1, O3, O4 | ✓ | Aşağıda |
+
+## Bozmalar
+
+Her satırda tek denetim çıkarıldı, ilgili testler koşuldu, dosya birebir geri alındı (SHA-256 ile denetlendi). **94 bozmanın 93'ü kırmızı.**
+
+| Grup | Sayı | Çıkarılan denetimler |
+|---|---|---|
+| Kayıt retleri | 12 | aynı yönetici · yalnız `FAILED` · yalnız giden · belirsiz · iade için kapatılmış · yaşayan kapatma · iade başladı · ödeme çıkmış olabilir · iade yolunda toplama · kesinti iki kez · gönderen çözülemiyor · istek bir kez |
+| Onay ve kilit | 5 | kanıtın yeniden okunması · parmak izi · işlem kilidi · kilit altında yeniden okuma · koşullu güncellemeyle birlikte |
+| Hash kanıtı | 4 | geri dönmüş · kesinleşmiş · başka hash için cevap · ikinci okuma |
+| TRON araması | 7 | sahipsiz gönderim · gerçek token · başlangıç anı · `FAILED` satır sahip değil · soğuk cüzdan · kesin blok · 10 dakika |
+| Ethereum günlüğü | 4 | bilinmeyen imza · nonce çatışması · geri dönmemiş · eksik nonce |
+| Açılan satır | 9 | hash · damga · `RetryCount` · `ConfirmationCount` · gönderim onayı · iade sayacı · ret kaydı · eski hash'in gönderime yazılması · `REVERTED_HASH_MISMATCH` damgayı silmez |
+| Backend'in servis cevabını okuması | 7 | eksik alan, boş hash, başka hesap, kesin değil, eksik ve bekleyen nonce |
+| Ethereum servisi | 12 | durum, kesinlik, çatışma, bilinmeyen hash, bir kez, kayıp günlük (3), başka parametre, nonce sayımı (3) |
+| TRON servisi | 10 | sayfalar, sayfa sınırı, kesinleşmiş, okunamayan kayıt, tutar, alıcı, sözleşme, başarısız cevap, HTTP hatası, blok zamanı |
+| SQL betiği | 24 | 23 ret koşulu ve önizleme |
+
+- **İlk koşuda yeşil kalan 8 bozma** için test eklendi ya da sıkılaştırıldı, hepsi kırmızıya döndü. En önemlisi **işlem kilidiydi**: eski yarış testleri kilit olmadan da geçiyordu. Yeni test (`No_Ruling_Can_Be_Saved_Between_The_Approvals_Last_Reading_And_Its_Write`) alıcı lehine kararı onayın son okuması ile yazması arasına sokuyor.
+- **Yeşil kalan 1 bozma:** SQL betiğinde `51050` (güncelleme anında satır değişmiş). Satır o ana kadar kilitli olduğu için bu hâl oluşamaz; ikinci emniyet olarak duruyor.
+- Onaydaki koşullu güncelleme de tek başına denenemez: satırın değiştiğini önce kilit altındaki parmak izi yakalar.
+
+## Test sonuçları
+
+| Küme | Sonuç |
+|---|---|
+| Bütün birim testleri (CI süzgeci, Release) | 3.547 / 3.547 |
+| Entegrasyon ve sözleşme: Transactions, Shared, Platform, Disputes | 1.000 · 21 · 77 · 62, hepsi yeşil |
+| Entegrasyon: API projesinin tamamı (LocalDB) | 1.432 / 1.432 |
+| Ethereum servisi: vitest, eslint, prettier, `tsc` | 1.052 / 1.052, temiz |
+| TRON servisi: vitest, eslint, prettier, `tsc` | 911 / 911, temiz |
+| Ön yüz: vitest (`src/i18n`, `src/types`), eslint, prettier, `tsc`, `i18n:check` | 163 / 163, temiz |
+
+**SQL gerçek `sqlcmd` ile de denendi** (LocalDB, bütün geçişlerle kurulmuş ayrı veritabanı): liste ve önceki/sonraki satırlar kesilmeden çıkıyor; boş dosya `Msg 51001`; önizleme `PREVIEW ONLY`; uygulama `WRITTEN` ve denetim kaydı; ikinci uygulama `Msg 51010`.
+
+**LocalDB zaman aşımı:** ara koşuda (392 test) dört test `Connection Timeout Expired` / `Execution Timeout Expired` ile düştü (`OutboundRowClosureTests` 2, `PayoutRefundExclusivityTests` 1, `SanctionedDestinationTests` 1); yeniden koşuda dördü de yeşil.
+
+## Değişen mevcut testler
+
+| Dosya | Ne | Gerekçe |
+|---|---|---|
+| `EnumTests.cs`, `AuditLogCategoryMapTests.cs`, `catalog-parity.test.ts` | Yeni denetim eylemleri (41 değer) | Eylem listesi eşitliği; 05 §12.2 |
+| `AdminWalletsEndpointTests.cs` | Yeni servisin taklidi kaydedildi | Beklenti değişmedi |
+
+P2P'nin öteki testleri değiştirilmeden geçiyor (O1).
+
+## Emin olmadıklarım ve bilinen sınırlar
+
+1. **`NONCE_TAKEN` satırı araçla açılamaz.** Servis aynı kimliği çatışma varken yeniden imzalamaz; satıcı ödenmemiş kalır, sahibe sorulur (§R.5).
+2. **Günlüğü eksik Ethereum hesabında** (`missingNonces` > 0) hash'siz satır hiç açılamaz ve "gitmedi" yazılamaz. Güvenli yön, ama günlük bir kez kaybolduysa o hesap için kalıcıdır.
+3. **Gönderim onayı (AD41) ve günlük iade sınırı yeniden istenir** (öneri ⚠): ilk onay eski denemeye aitti.
+4. **TRON'da onay, istekten en az ~11 dakika sonra verilebilir.** Kesin blok istekten sonraki 10 dakikayı geçmelidir.
+5. **Günlüğü olmayan Ethereum hash'inde** alıcı ve tutar makbuzdan denetlenmez (geri dönen işlem transfer kaydı bırakmaz); gönderen, sözleşme, durum ve kesinlik denetlenir.
+6. **Göndereni boş eski ödemede bugünkü sıcak cüzdan varsayılır.** Cüzdan değiştiyse arama eski hesaba bakmaz; §R.3 gönderenin gezginde doğrulanmasını ister.
+7. **Geri dönen denemenin ağ ücreti** (`PlatformNetworkCost`) satırda yeni denemeninkiyle değişir; eskisi yalnız denetim kaydında kalır.
+8. **Yeni imzadan sonra Ethereum servisinin eski sürümüne dönülemez:** eski sürüm `:r1` kaydını tanımaz ve açılmaz (§R.6 "Sürüm geri alma uyarısı").
+9. **`OUTBOUND_ROW_SETTLED`** denetim eylemi kriterde yoktu, yordamın kaydı için eklendi (öneri ⚠).
+10. **Ekran T215'te.** O güne kadar araç API çağrısıyla kullanılır (§R.6).
+11. **Çalışma ortamı kopyalama listesi** (`scripts/rootless/lib.sh`, `MONEY_TABLES`) yeni tabloyu saymıyor: geçiş kurulmadan koşulursa betik bozulurdu.
+12. `OutflowHeldAt` gelince (T201/T203) araç ve SQL betiği onu da boşaltmalıdır (06 §9.4'te yazılı).
+
+## Gerçek uç (yöneticide)
+
+Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez gerçek uçta denenecekler:
+- TRON araması: `/v1/accounts/{adres}/transactions/trc20` (`only_from`, `only_confirmed`, `min_timestamp`, `fingerprint`).
+- §R.3'teki iki `wget` komutu, çalışan konteynerlerde.
+
+## Dış varsayımlar
+
+- TronGrid listesi `meta.fingerprint` bitene kadar tamdır ve geri dönen işlemi göstermez (TronGrid belgesi). Alan okunamazsa arama hata verir.
+- Kesinleşmiş ve geri dönmüş Ethereum işlemi bir daha başarılı olamaz (nonce tüketilmiştir).
+
+## Altyapı
+
+- **Geçiş:** bir tane, `20261228235617_T179_OutboundRowRetries`; yalnız kendi tablosu, kısıtları ve dizinleri. Geri alma, kayıt varsa `50179` ile durur. T181 (#436) main'e bu sırada girdi: dal taşınırken geçiş adı ve model görüntüsü yeniden üretilmelidir.
+- **Ayar:** yok.
+- **Kurulum sırası:** iki zincir servisi ve backend birlikte. Eski servisle backend açılırsa araç "zincir servisi cevap vermedi" der ve reddeder.
+- **Paralel işler:** T178 ve T181'in dosyalarına dokunulmadı.
+
+## Başlangıç durumu
+
+Çalışma ağacı temizdi. Main'in son bitmiş üç CI koşusu yeşildi: 52407827439, 52402233944, 52402164894. Bağımlılık T177 ✓ (PR #432).
+
+## Commit'ler ve PR
+
+`bd091932` kod, testler, betikler · ardından belgeler ve rapor · PR #PRNO
