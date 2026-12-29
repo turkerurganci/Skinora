@@ -1,7 +1,7 @@
 namespace Skinora.Shared.Enums;
 
 /// <summary>
-/// State of a request to send a failed outbound row again (T179 — 06 §2.33,
+/// State of a request to send a failed outbound row again (T179 — 06 §2.35,
 /// §3.8c). Two-step: one admin asks, a different admin approves.
 /// </summary>
 public enum OutboundRowRetryStatus

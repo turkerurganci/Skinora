@@ -564,7 +564,7 @@ public class EnumTests
         Assert.True(Enum.IsDefined(typeof(OutboundRowClosureStatus), Enum.Parse<OutboundRowClosureStatus>(valueName)));
     }
 
-    // ── OutboundRowRetryStatus (3) — 06 §2.33, T179 ─────────────────
+    // ── OutboundRowRetryStatus (3) — 06 §2.35, T179 ─────────────────
 
     [Fact]
     public void OutboundRowRetryStatus_ShouldHave3Values()
@@ -706,6 +706,28 @@ public class EnumTests
         Assert.Equal(4, Enum.GetValues<PaymentOutcome>().Length);
     }
 
+    // ── TransactionChannel (2) · PaymentTimingDecision (2) — T181 ───
+
+    [Theory]
+    [InlineData(nameof(TransactionChannel.P2P))]
+    [InlineData(nameof(TransactionChannel.MARKETPLACE))]
+    public void TransactionChannel_ShouldContainExpectedValue(string valueName)
+    {
+        Assert.True(Enum.IsDefined(typeof(TransactionChannel), Enum.Parse<TransactionChannel>(valueName)));
+        Assert.Equal(2, Enum.GetValues<TransactionChannel>().Length);
+        // A transaction whose creator sets no channel is P2P.
+        Assert.Equal(TransactionChannel.P2P, default);
+    }
+
+    [Theory]
+    [InlineData(nameof(PaymentTimingDecision.IN_TIME))]
+    [InlineData(nameof(PaymentTimingDecision.REFUND))]
+    public void PaymentTimingDecision_ShouldContainExpectedValue(string valueName)
+    {
+        Assert.True(Enum.IsDefined(typeof(PaymentTimingDecision), Enum.Parse<PaymentTimingDecision>(valueName)));
+        Assert.Equal(2, Enum.GetValues<PaymentTimingDecision>().Length);
+    }
+
     // ── Cross-cutting ───────────────────────────────────────────────
 
     [Fact]
@@ -724,7 +746,8 @@ public class EnumTests
         // 32 since T172s added LoginRejectionReason, VisitDeviceType, VisitEventKind
         // and VisitEndReason (06 §2.28–§2.31);
         // 33 since T176 added PaymentOutcome (06 §2.32);
-        // 34 since T179 added OutboundRowRetryStatus (06 §2.33).
-        Assert.Equal(34, enumTypes.Count);
+        // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34).
+        // 36 since T179 added OutboundRowRetryStatus (06 §2.35).
+        Assert.Equal(36, enumTypes.Count);
     }
 }

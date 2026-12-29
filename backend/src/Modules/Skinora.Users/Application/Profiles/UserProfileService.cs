@@ -20,15 +20,18 @@ public sealed class UserProfileService : IUserProfileService
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
     private readonly IReputationScoreCalculator _reputation;
+    private readonly IMarketplaceCompletedTransactionCounter _marketplaceCompleted;
 
     public UserProfileService(
         AppDbContext db,
         TimeProvider clock,
-        IReputationScoreCalculator reputation)
+        IReputationScoreCalculator reputation,
+        IMarketplaceCompletedTransactionCounter marketplaceCompleted)
     {
         _db = db;
         _clock = clock;
         _reputation = reputation;
+        _marketplaceCompleted = marketplaceCompleted;
     }
 
     public async Task<UserProfileDto?> GetOwnProfileAsync(
@@ -112,8 +115,12 @@ public sealed class UserProfileService : IUserProfileService
             _clock.GetUtcNow().UtcDateTime,
             cancellationToken);
 
+        // 07 §13.9 (T181) — S05 is P2P's panel: its count is the total less the
+        // marketplace orders. The score and the rate count both channels.
+        var marketplaceCompleted = await _marketplaceCompleted.CountAsync(userId, cancellationToken);
+
         return new UserStatsDto(
-            user.CompletedTransactionCount,
+            Math.Max(0, user.CompletedTransactionCount - marketplaceCompleted),
             user.SuccessfulTransactionRate,
             reputationScore);
     }

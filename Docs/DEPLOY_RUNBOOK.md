@@ -2015,6 +2015,8 @@ $BK swap Skinora_restored
 
 **Karar kuralı (⚠ PARA, öneri):** yedek anından sonra zincirde para hareket ettiyse (§N.8 sorgularında satır varsa) ve eski veritabanı hâlâ okunabiliyorsa, **eski veritabanını ileri düzeltmek** geri yüklemekten güvenlidir. Geri yükleme, eski veritabanı kullanılamaz olduğunda ya da yedek anından sonra hiçbir para hareketi olmadığında seçilir.
 
+**Eski sürümden sonra yeniden kurulum (T181):** eski sürüm çalıştıysa, yeniden kurulumda kullanıcıların P2P tamamlanan işlem sayacı (`Users.P2PCompletedTransactionCount`) geri kalmış olabilir; eski sürüm yalnız toplam sayacı yazar. Sayaç kullanıcının sonraki işleminde kendiliğinden düzelir. O zamana kadarki tek etkisi uyuyan hesap kuralının fazladan inceleme işareti koyabilmesidir.
+
 ### N.8 Geri yüklemeden sonra para mutabakatı (⚠ PARA)
 
 Geri yüklenen veritabanı `T_yedek` anındadır (§N.6 adım 3'ün yazdığı an). `T_yedek` ile şimdi arasında zincirde olan her şey ya veritabanında **yoktur** ya da **eski durumdadır**. `OLD` = `swap`'ın sakladığı `Skinora_before_restore_<zaman>` (disk/volume kaybında yoktur).

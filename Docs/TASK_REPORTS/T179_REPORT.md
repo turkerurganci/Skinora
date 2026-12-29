@@ -44,7 +44,7 @@ Hata düzeltmesi değil, yeni araç; ayrı bir "önce kırmızı" commit'i yok. 
 | 5 | T172t ve T177 yeniden | ✓ | `A_Reopened_Payout_Waits_For_A_Hold_A_Dispute_And_The_Sanctions_List`, `A_Reopened_Payout_Of_A_Transaction_That_Turns_To_Refund…` |
 | 6 | O2 yarışları | ✓ | `OutboundRowRetryRaceTests` (9) |
 | 7 | Denetim kaydı, dört dil, §N.8 | ✓ | `catalog-parity.test.ts` (41); DEPLOY_RUNBOOK §N.8 |
-| 8 | Önce 06, 07, 04 | ✓ | 06 v6.64, 07 v4.52, 04 v4.36 (öneriler ⚠ ile) |
+| 8 | Önce 06, 07, 04 | ✓ | 06 v6.65, 07 v4.53, 04 v4.36 (öneriler ⚠ ile) |
 | 9 | Beyan yok; yordam; üç sonuç; §D adımı | ✓ | DEPLOY_RUNBOOK §R, §D; `UnknownOutcomeProcedureTests` |
 | 10 | Ağ başına ölçüt; Ethereum'da gerçekten yeniden gönderim | ✓ (taklit zincir) | `Not_Paid_The_Tool_Accepts…`, `Nothing_Is_Written_Before…`, `Replacement.test.ts` |
 | 11 | Eski metin kalmadı | ✓ | §M.5, §N.8; "T179 ile gelir" taraması temiz |

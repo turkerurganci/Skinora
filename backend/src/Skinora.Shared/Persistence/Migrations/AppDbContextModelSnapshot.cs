@@ -2342,6 +2342,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<long?>("BlockNumber")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("BlockTime")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("ConfirmationCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -2405,6 +2408,10 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("PaymentTimingDecision")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<decimal?>("PlatformNetworkCost")
                         .HasPrecision(38)
                         .HasColumnType("decimal(38,0)");
@@ -2419,6 +2426,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<decimal?>("RealizedFeeWei")
                         .HasPrecision(38)
                         .HasColumnType("decimal(38,0)");
+
+                    b.Property<DateTime?>("RefundEvaluatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal?>("RefundFeeRecovered")
                         .HasPrecision(18, 6)
@@ -2467,6 +2477,10 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.HasIndex("PaymentAddressId");
 
+                    b.HasIndex("RefundEvaluatedAt")
+                        .HasDatabaseName("IX_BlockchainTransactions_RefundEvaluatedAt_Blocked")
+                        .HasFilter("[PaymentOutcome] = 'REFUND_BLOCKED'");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_BlockchainTransactions_Status_Pending")
                         .HasFilter("[Status] = 'PENDING'");
@@ -2514,6 +2528,10 @@ namespace Skinora.Shared.Persistence.Migrations
                             t.HasCheckConstraint("CK_BlockchainTransactions_EventIndex", "([EventIndex] IS NULL) OR ([EventIndex] >= 0)");
 
                             t.HasCheckConstraint("CK_BlockchainTransactions_PaymentOutcome", "(PaymentOutcome IS NULL) OR (Type = 'BUYER_PAYMENT' AND Status = 'CONFIRMED')");
+
+                            t.HasCheckConstraint("CK_BlockchainTransactions_PaymentTimingDecision", "(PaymentTimingDecision IS NULL) OR (Type = 'BUYER_PAYMENT' AND BlockTime IS NULL)");
+
+                            t.HasCheckConstraint("CK_BlockchainTransactions_RefundEvaluatedAt", "(RefundEvaluatedAt IS NULL) OR (PaymentOutcome IS NOT NULL AND PaymentOutcome IN ('REFUND_BLOCKED', 'REFUND_QUEUED'))");
 
                             t.HasCheckConstraint("CK_BlockchainTransactions_RefundFeeRecovered", "(RefundFeeRecovered IS NULL) OR (Type IN ('SWEEP', 'REFUND_FEE_SWEEP') AND RefundFeeRecovered > 0)");
 
@@ -3084,6 +3102,13 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<string>("CancelledBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("P2P");
+
                     b.Property<decimal>("CommissionAmount")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
@@ -3121,6 +3146,9 @@ namespace Skinora.Shared.Persistence.Migrations
 
                     b.Property<DateTime?>("DeliveryRoundAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeliveryTimeoutMinutes")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("DeliveryUnreadableAlertedAt")
                         .HasColumnType("datetime2");
@@ -3221,6 +3249,9 @@ namespace Skinora.Shared.Persistence.Migrations
                     b.Property<DateTime?>("PaymentDeadline")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("PaymentGraceEndsAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("PaymentReceivedAt")
                         .HasColumnType("datetime2");
 
@@ -3240,6 +3271,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("PayoutEligibleAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PayoutReleasedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("PreviousStatusBeforeHold")
@@ -3361,6 +3395,10 @@ namespace Skinora.Shared.Persistence.Migrations
                         .HasDatabaseName("UQ_Transactions_SellerId_ItemAssetId_Active")
                         .HasFilter("[Status] <> 'COMPLETED' AND [Status] <> 'CANCELLED_TIMEOUT' AND [Status] <> 'CANCELLED_SELLER' AND [Status] <> 'CANCELLED_BUYER' AND [Status] <> 'CANCELLED_ADMIN' AND [Status] <> 'REFUNDED' AND [IsDeleted] = 0");
 
+                    b.HasIndex("SellerId", "Status")
+                        .HasDatabaseName("IX_Transactions_SellerId_Status_Marketplace")
+                        .HasFilter("[Channel] = 'MARKETPLACE'");
+
                     b.HasIndex("Status", "DeliveryDeadline")
                         .HasDatabaseName("IX_Transactions_Delivery_Pending")
                         .HasFilter("[Status] = 'PAYMENT_RECEIVED'");
@@ -3376,6 +3414,8 @@ namespace Skinora.Shared.Persistence.Migrations
                             t.HasCheckConstraint("CK_Transactions_BuyerMethod_SteamId", "(BuyerIdentificationMethod != 'STEAM_ID') OR (TargetBuyerSteamId IS NOT NULL AND InviteToken IS NULL)");
 
                             t.HasCheckConstraint("CK_Transactions_Cancel", "(Status <> 'CANCELLED_TIMEOUT' AND Status <> 'CANCELLED_SELLER' AND Status <> 'CANCELLED_BUYER' AND Status <> 'CANCELLED_ADMIN' AND Status <> 'REFUNDED') OR (CancelledBy IS NOT NULL AND CancelReason IS NOT NULL AND CancelledAt IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Transactions_Channel", "(Channel = 'P2P' AND PaymentGraceEndsAt IS NULL AND DeliveryTimeoutMinutes IS NULL AND PayoutReleasedAt IS NULL) OR (Channel = 'MARKETPLACE' AND PaymentGraceEndsAt IS NOT NULL AND DeliveryTimeoutMinutes IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Transactions_FreezeActive", "(TimeoutFrozenAt IS NULL) OR (TimeoutFreezeReason IS NOT NULL AND TimeoutRemainingSeconds IS NOT NULL)");
 
@@ -3583,6 +3623,11 @@ namespace Skinora.Shared.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<int>("P2PCompletedTransactionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("PreferredLanguage")
                         .IsRequired()

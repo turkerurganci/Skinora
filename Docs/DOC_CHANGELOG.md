@@ -169,7 +169,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T179 — v3.75 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+2026-12-29 (**T179 — v3.76 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+
+2026-12-29 (**T181 — v3.75 (⚠ PARA):** §12.2 satır 1, 4–8 ve 15 yapıldı, satır 29'un kanalı bağlandı. Satır 5: yasağı yalnız saymak değil, pazar yeri işleminde hiç hesaplamamak gerekir; çağıranlar `TransactionCancellationService`, `TimeoutExecutor` ve `DeadlineScannerJob`. Satır 15: zaman sayılmayan değerler genişledi (eksik, 0, negatif, 2020'den eski, taşan). Tabloda olmayan iki okuyucu yazıldı: satır 31 `UserProfileService` (U2) ve "değişmeyenler"e `BlockchainPayoutVerifier`. §12.7: `BlockTime` P2P'de yazılır, P2P kararı bakmaz.)
 
 2026-12-29 (**T180 — v3.74 (⚠ PARA):** §3.3 defter mutabakatı bütün adresler, düşen parçanın yeniden okunması, üç yeni alarm; §12.2 satır 21, §12.10 "Günlük defter mutabakatı" (sayfa imleci, sonucun ne zaman yazıldığı, eksik okuma), §12.12, §12.13 ve karar tablosu "yapıldı".)
 
@@ -289,7 +291,9 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-29 (**T179 — v6.64 (⚠ PARA):** yeni varlık 29a `OutboundRowRetry` (§3.8c; CHECK'ler, satır başına tek açık istek), §2.33 `OutboundRowRetryStatus`, §2.19 beş yeni eylem (41 değer), §4.1, §5.1. Geçiş yalnız kendi tablosunu ekler.)
+2026-12-29 (**T179 — v6.65 (⚠ PARA):** yeni varlık 29a `OutboundRowRetry` (§3.8c; CHECK'ler, satır başına tek açık istek), §2.35 `OutboundRowRetryStatus`, §2.19 beş yeni eylem (41 değer), §4.1, §5.1. Geçiş yalnız kendi tablosunu ekler.)
+
+2026-12-28 (**T181 — v6.64 (⚠ PARA):** §9.12'nin 1. ve 2. geçişi uygulandı. Yeni §2.33 `TransactionChannel`, §2.34 `PaymentTimingDecision`; §3.1 `P2PCompletedTransactionCount`; §3.5 dört kolon ve `CK_Transactions_Channel`; §3.8 üç kolon ve iki CHECK; §5.2 iki filtreli indeks. §9'un ilgili satırları "geldi". §9.12 geri alma: 2. geçişin `Down`'ı da pazar yeri satırı varken durur.)
 
 2026-12-28 (**T176 kapanışı — v6.63 (⚠ PARA):** §3.8 `RetryCount`: sonucu boş gelen ödemede başarısız turu sayar. Yeni kolon yok.)
 
@@ -358,7 +362,9 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T179 — v4.52 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+2026-12-29 (**T179 — v4.53 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+
+2026-12-29 (**T181 — v4.52:** §5.2 U2'nin `completedTransactionCount`'u ve §7.1 T1 yalnız P2P işlemleridir; §13.9'un T1, U2 satırı yapıldı. Pazar yeri işlemi henüz olmadığı için cevaplar bugün aynıdır.)
 
 2026-12-29 (**T176 dar tur 2 kapanışı — v4.51 (⚠ PARA):** §9.20 ve §9.22: `paymentRefunded: true` kabul edilmiş ödemenin iadesinin istendiğini söyler; eşik altında kalırsa iade açılmaz ve yönetici alarm alır. Davranış değişmedi.)
 
@@ -665,6 +671,8 @@
 ## DEPLOY_RUNBOOK.md
 
 2026-12-29 (**T179 (⚠ PARA):** yeni §R: belirsiz satırın listelenmesi, gönderimi durdurma ve bekleme, ağ başına kanıt, sonucun hazır SQL dosyasıyla iki kişiyle yazılması, yeniden gönderme aracı, T172t'den önceki TRON satırları. §D adım 7: yordam bitene kadar `outbound.dispatch_paused` açık; adım 3–4, §J.5, §M.5 ve §N.8'in "araç yoktur" cümleleri §R'ye bağlandı.)
+
+2026-12-29 (**T181 kapanışı:** §N.7: eski sürümden sonra yeniden kurulumda P2P sayacı geri kalabilir, sonraki işlemde düzelir.)
 
 2026-12-29 (**T180 (⚠ PARA):** doğrulama tur 1 sonrası §K.10 madde 4 (ilk tur, bırakılan adresler ve ara tur) ve §J.2 bayatlama satırı. Yapımda: §B mutabakat aralığı 21.600.000 ve yeni `ETHEREUM_RPC_MONTHLY_CU_BUDGET`; §J.2 üç yeni alarm, 6 saate göre metinler; §K.10 kurulum notu (sunucu `.env`'indeki eski aralık değiştirilir); §P.4 / §P.5 40 para alarmı; §P.7 Ethereum kotası ve pano.)
 

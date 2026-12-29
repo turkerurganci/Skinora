@@ -118,6 +118,73 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         Assert.Equal(tx.BuyerRefundAddress, Assert.Single(Chain.Succeeded).To, ignoreCase: true);
     }
 
+    // =================================================================
+    // The same on a marketplace order (T181 columns)
+    // =================================================================
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, "REVERTED")]
+    [InlineData(BlockchainNetwork.TRON, "NOT_SENT")]
+    [InlineData(BlockchainNetwork.ETHEREUM, "REVERTED")]
+    [InlineData(BlockchainNetwork.ETHEREUM, "NOT_SENT")]
+    public async Task A_Marketplace_Payout_Is_Settled_Opened_And_Leaves_Exactly_Once(
+        BlockchainNetwork network, string result)
+    {
+        var (tx, payout) = await SeedUnknownAsync(network, BlockchainTransactionStatus.FAILED);
+        await MakeMarketplaceAsync(tx);
+        var before = await ChannelStateAsync(tx);
+        await AssertRefusedAsync(RetryError.RowMayHaveLeft, payout, () => ProposeAsync(payout.Id));
+
+        var old = await SettleUnpaidAsync(network, payout, result);
+        await ResumeAsync();
+        var proposed = await ProposeAsync(payout.Id);
+        Assert.Null(proposed.Error);
+        Clock.Advance(TimeSpan.FromMinutes(12));
+        await AssertRefusedAsync(
+            RetryError.SelfApproval, payout, () => ApproveRetryAsync(proposed.Value!.Id, Admin.Id));
+        Assert.Null((await ApproveRetryAsync(proposed.Value!.Id)).Error);
+        await DispatchAsync();
+        await DispatchAsync();
+        await ConfirmAsync();
+        await DispatchAsync();
+
+        var sent = Assert.Single(Chain.Succeeded);
+        Assert.NotEqual(old, sent.Hash);
+        var paid = await ReloadRowAsync(payout.Id);
+        Assert.Equal((BlockchainTransactionStatus.CONFIRMED, sent.Hash), (paid.Status, paid.TxHash));
+        // The columns of an incoming payment stay empty on an outgoing row.
+        Assert.Equal(
+            ((DateTime?)null, (PaymentTimingDecision?)null, (DateTime?)null),
+            (paid.BlockTime, paid.PaymentTimingDecision, paid.RefundEvaluatedAt));
+        // Neither the SQL nor the tool touches the order's place in the payout
+        // share (05 §12.10: only the release job does) or the buyer's payment.
+        Assert.Equal(before, await ChannelStateAsync(tx));
+    }
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task A_Marketplace_Payout_Of_An_Order_That_Went_The_Refund_Way_Is_Refused(BlockchainNetwork network)
+    {
+        var (tx, payout) = await SeedUnknownAsync(network, BlockchainTransactionStatus.FAILED);
+        await MakeMarketplaceAsync(tx);
+        await SettleUnpaidAsync(network, payout, "REVERTED");
+        await ResumeAsync();
+        var retry = await ProposeAsync(payout.Id);
+        Assert.Null(retry.Error);
+        Clock.Advance(TimeSpan.FromMinutes(12));
+
+        var dispute = await OpenDisputeAsync(tx);
+        Assert.Equal(AdminResolveDisputeStatus.Resolved,
+            (await RuleAsync(dispute, DisputeResolutionOutcome.BUYER_FAVOR)).Status);
+        await AssertRefusedAsync(RetryError.RefundStarted, payout, () => ApproveRetryAsync(retry.Value!.Id));
+        await RunRefundConsumerAsync(tx);
+        await DispatchAsync();
+        await DispatchAsync();
+
+        Assert.Equal(tx.BuyerRefundAddress, Assert.Single(Chain.Succeeded).To, ignoreCase: true);
+    }
+
     [Fact]
     public async Task Before_The_Row_Is_Settled_Neither_The_Tool_Nor_The_Refund_Moves()
     {
@@ -346,6 +413,12 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         BlockchainNetwork network, BlockchainTransactionStatus status, string result)
     {
         var (tx, payout) = await SeedUnknownAsync(network, status);
+        return (tx, payout, await SettleUnpaidAsync(network, payout, result));
+    }
+
+    private async Task<string?> SettleUnpaidAsync(
+        BlockchainNetwork network, BlockchainTransaction payout, string result)
+    {
         string? hash = null;
         var fill = NotSent(await DescribeAsync(payout));
         if (result == "REVERTED")
@@ -364,8 +437,32 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         var settled = await ReloadRowAsync(payout.Id);
         Assert.Equal((BlockchainTransactionStatus.FAILED, hash), (settled.Status, settled.TxHash));
         Assert.Equal(result == "REVERTED", settled.DispatchStartedAt is not null);
-        return (tx, payout, hash);
+        return hash;
     }
+
+    /// <summary>The order as the marketplace will leave it: released for payout, its payment accepted in time.</summary>
+    private Task MakeMarketplaceAsync(Transaction tx) => ReadAsync(async ctx =>
+    {
+        var order = await ctx.Set<Transaction>().SingleAsync(t => t.Id == tx.Id);
+        order.Channel = TransactionChannel.MARKETPLACE;
+        order.PaymentGraceEndsAt = Now.AddDays(-9);
+        order.DeliveryTimeoutMinutes = 720;
+        order.PayoutReleasedAt = Now.AddHours(-3);
+        var payment = await ctx.Set<BlockchainTransaction>().SingleAsync(
+            b => b.TransactionId == tx.Id && b.Type == BlockchainTransactionType.BUYER_PAYMENT);
+        payment.BlockTime = Now.AddDays(-9);
+        payment.PaymentOutcome = PaymentOutcome.ACCEPTED;
+        return await ctx.SaveChangesAsync();
+    });
+
+    private Task<string> ChannelStateAsync(Transaction tx) => ReadAsync(async ctx =>
+    {
+        var t = await ctx.Set<Transaction>().AsNoTracking().SingleAsync(x => x.Id == tx.Id);
+        var p = await ctx.Set<BlockchainTransaction>().AsNoTracking().SingleAsync(
+            b => b.TransactionId == tx.Id && b.Type == BlockchainTransactionType.BUYER_PAYMENT);
+        return string.Join('|', t.Channel, t.PaymentGraceEndsAt?.Ticks, t.DeliveryTimeoutMinutes, t.PayoutReleasedAt?.Ticks,
+            p.BlockTime?.Ticks, p.PaymentTimingDecision, p.PaymentOutcome, p.RefundEvaluatedAt?.Ticks);
+    });
 
     private async Task AssertPaidAsync(Transaction tx, BlockchainTransaction payout, ChainTransfer left)
     {

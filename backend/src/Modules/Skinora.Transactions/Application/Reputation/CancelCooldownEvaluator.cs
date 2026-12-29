@@ -21,6 +21,11 @@ namespace Skinora.Transactions.Application.Reputation;
 /// <see cref="ReputationAggregator"/>. Both consumers must agree: this one
 /// stamps <c>User.CooldownExpiresAt</c>, which blocks the seller from trading
 /// at all, so a divergence here would be the heavier half of the same mistake.
+/// <para>
+/// T181 (05 §12.2 row 5) — this is P2P's limit and ban: only P2P transactions
+/// count. Callers also skip it when a marketplace transaction ends, because a
+/// user already over the limit gets a new expiry from every call.
+/// </para>
 /// </remarks>
 public sealed class CancelCooldownEvaluator : IUserCancelCooldownEvaluator
 {
@@ -53,6 +58,7 @@ public sealed class CancelCooldownEvaluator : IUserCancelCooldownEvaluator
         var cancellations = await _db.Set<Transaction>()
             .AsNoTracking()
             .Where(t => (t.SellerId == userId || t.BuyerId == userId)
+                        && t.Channel == TransactionChannel.P2P
                         && t.CancelledAt != null
                         && t.CancelledAt >= windowStart
                         && (t.Status == TransactionStatus.CANCELLED_SELLER

@@ -111,6 +111,16 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
             t.HasCheckConstraint("CK_BlockchainTransactions_RefundSourcePaymentId",
                 "(RefundSourcePaymentId IS NULL) " +
                 "OR (Type IN ('BUYER_REFUND', 'EXCESS_REFUND', 'WRONG_TOKEN_REFUND', 'LATE_PAYMENT_REFUND', 'INCORRECT_AMOUNT_REFUND'))");
+
+            // T181 (06 §3.8) — an admin decides only on a payment without a
+            // block time; only a payment below the refund minimum is weighed
+            // again. The IS NOT NULL is needed: a CHECK passes on UNKNOWN.
+            t.HasCheckConstraint("CK_BlockchainTransactions_PaymentTimingDecision",
+                "(PaymentTimingDecision IS NULL) " +
+                "OR (Type = 'BUYER_PAYMENT' AND BlockTime IS NULL)");
+            t.HasCheckConstraint("CK_BlockchainTransactions_RefundEvaluatedAt",
+                "(RefundEvaluatedAt IS NULL) " +
+                "OR (PaymentOutcome IS NOT NULL AND PaymentOutcome IN ('REFUND_BLOCKED', 'REFUND_QUEUED'))");
         });
 
         // --- Primary key ---
@@ -230,6 +240,12 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
         builder.Property(b => b.PaymentOutcome)
             .HasMaxLength(20);
 
+        // T181 — the payment's block time and what depends on it (06 §3.8).
+        builder.Property(b => b.BlockTime);
+        builder.Property(b => b.PaymentTimingDecision)
+            .HasMaxLength(10);
+        builder.Property(b => b.RefundEvaluatedAt);
+
         builder.Property(b => b.CreatedAt)
             .IsRequired();
 
@@ -323,6 +339,11 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
         builder.HasIndex(b => b.CreatedAt, "IX_BlockchainTransactions_UndecidedPayment")
             .IncludeProperties(b => b.TransactionId)
             .HasFilter("[Type] = 'BUYER_PAYMENT' AND [Status] = 'CONFIRMED' AND [PaymentOutcome] IS NULL");
+
+        // T181 — the daily weighing of payments below the refund minimum (05 §12.7).
+        builder.HasIndex(b => b.RefundEvaluatedAt)
+            .HasFilter("[PaymentOutcome] = 'REFUND_BLOCKED'")
+            .HasDatabaseName("IX_BlockchainTransactions_RefundEvaluatedAt_Blocked");
 
         builder.HasIndex(b => b.TransactionId)
             .HasDatabaseName("IX_BlockchainTransactions_TransactionId");
