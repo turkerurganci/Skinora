@@ -145,7 +145,7 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 
 - Dal: `task/T223-is-zinciri` (taban main `a100ad10`)
 - Commit'ler: `4f52a8f6` (kırmızı test), `3c38c914` (düzeltme), `38127b43` (alarmlar), `5745982a` (belgeler), `7e2246c0` (sınır testi), `4d1e0429` (bekçi ilk turunda kurulur: Hangfire deposu olmayan uç testleri konağı açamıyordu; bütün entegrasyon koşusu buldu)
-- PR: #PRNO
+- PR: #442
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up

@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T223 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #PRNO; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
+**Son güncelleme:** 2026-12-29 — T223 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #442; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -457,7 +457,7 @@
 | T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
-| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, bağımsız doğrulama bekliyor (PR #PRNO) |
+| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, bağımsız doğrulama bekliyor (PR #442) |
 
 ---
 
