@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transaction } from 'ethers';
@@ -10,8 +10,13 @@ import { RpcError } from '../rpc/RpcClient.js';
 import { FakeSendChain } from '../testing/FakeEthereumChain.js';
 import { EthereumHdWallet } from '../wallet/HdWalletService.js';
 import { FeeWaitTracker } from './FeeWaitTracker.js';
-import { TransferGuard } from './TransferGuard.js';
-import { TransferService, type PayoutRequest, type SweepRequest } from './TransferService.js';
+import { TransferGuard, type TransferGuardDeps } from './TransferGuard.js';
+import {
+  TransferService,
+  type PayoutRequest,
+  type RefundRequest,
+  type SweepRequest,
+} from './TransferService.js';
 import { TxJournal } from './TxJournal.js';
 
 /**
@@ -48,7 +53,10 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** A service over the journal on disk; calling it again is a restart. */
-function build(acknowledged?: ReadonlyMap<string, number>) {
+function build(
+  acknowledged?: ReadonlyMap<string, number>,
+  limits: Partial<TransferGuardDeps> = {},
+) {
   const now = () => clock;
   const journal = new TxJournal(dir);
   const service = new TransferService({
@@ -64,6 +72,7 @@ function build(acknowledged?: ReadonlyMap<string, number>) {
       maxDailyOutflowUnits: 20_000_000_000n,
       maxDailyDepositRefundUnits: 1_000_000_000_000n,
       now,
+      ...limits,
     }),
     wallet,
     policy: {
@@ -359,6 +368,83 @@ describe('the journal was lost — the chain alone decides', () => {
       code: 'REVERTED_HASH_MISMATCH',
     });
     expect(signatures().size).toBe(1);
+  });
+});
+
+/**
+ * Doğrulama tur 1, bulgu 1, 4. adım (⚠ PARA): "bekle" cevabı backend'e
+ * "imzalanmadı" der ve gönderim damgasını siler; damgasız satırın işleminde
+ * iade açılabilir. Kaybolan imza zincirdeyken bu cevap verilemez.
+ */
+describe('a wait never hides a signature the journal lost', () => {
+  const OTHER = '00000000-0000-0000-0000-000000000002';
+  const lose = () => {
+    for (const name of readdirSync(dir)) rmSync(join(dir, name));
+  };
+  const behind = { code: 'JOURNAL_BEHIND_CHAIN' };
+
+  it('a payout opened again, paid by the lost signature: above the fee cap it still stops', async () => {
+    const first = await revertedPayout();
+    const backup = new Map(
+      readdirSync(dir).map((name) => [name, readFileSync(join(dir, name), 'utf8')]),
+    );
+    await build().service.payout(payout(first)); // the answer is lost
+    chain.mine();
+    lose();
+    for (const [name, content] of backup) writeFileSync(join(dir, name), content);
+    expect(chain.token(USDT, SELLER)).toBe(12_500_000n);
+
+    const { service } = build();
+    await expect(service.payout(payout(first, { feeCapUsd: '0.000001' }))).rejects.toMatchObject(
+      behind,
+    );
+    expect(service.journalBehindChain()).toHaveLength(1); // and the alarm rings
+  });
+
+  it.each([
+    ['fee cap', { feeCapUsd: '0.000001' }, {}],
+    ['daily outflow cap', {}, { maxDailyOutflowUnits: 1n }],
+  ])(
+    'a first payout with a lost journal: the %s does not answer first',
+    async (_n, change, limits) => {
+      await build().service.payout(payout());
+      chain.mine();
+      lose();
+      await expect(
+        build(undefined, limits).service.payout(payout(undefined, change)),
+      ).rejects.toMatchObject(behind);
+    },
+  );
+
+  it('a deposit refund with a lost journal: the deposit refund cap does not answer first', async () => {
+    const refund = (id: string): RefundRequest => ({
+      blockchainTransactionId: id,
+      depositIndex: 5,
+      depositAddress: DEPOSIT.address,
+      toBuyerAddress: SELLER,
+      amount: '10',
+      token: 'USDT',
+      refundType: 'EXCESS_REFUND',
+      feeCapUsd: '0.50',
+    });
+    chain.setEth(DEPOSIT.address, ONE_ETH);
+    await build().service.refund(refund(GUID));
+    chain.mine();
+    lose();
+    const { service } = build(undefined, { maxDailyDepositRefundUnits: 1n });
+    await expect(service.refund(refund(GUID))).rejects.toMatchObject(behind);
+  });
+
+  it('with a sound journal the wait is the answer, as before', async () => {
+    await build().service.payout(payout());
+    chain.mine();
+    const other = { blockchainTransactionId: OTHER };
+    await expect(
+      build().service.payout(payout(undefined, { ...other, feeCapUsd: '0.000001' })),
+    ).rejects.toMatchObject({ code: 'FEE_ABOVE_CAP' });
+    await expect(
+      build(undefined, { maxDailyOutflowUnits: 1n }).service.payout(payout(undefined, other)),
+    ).rejects.toMatchObject({ code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED' });
   });
 });
 

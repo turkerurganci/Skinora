@@ -211,6 +211,30 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
             (await RuleAsync(dispute, DisputeResolutionOutcome.BUYER_FAVOR)).Status);
     }
 
+    /// <summary>
+    /// Doğrulama tur 1, bulgu 1 (⚠ PARA): günlük eski yedekten döndüyse satırın son
+    /// imzasını değil öncekini gösterir; geri dönmüş eski hash "para gitmedi" demek değildir.
+    /// </summary>
+    [Theory]
+    [InlineData("latestNonce", 8)]
+    [InlineData("pendingNonce", 8)]
+    [InlineData("missingNonces", 1)]
+    [InlineData("missingNonces", null)]
+    [InlineData("journalNextNonce", null)]
+    public async Task A_Reopened_Ethereum_Row_Is_Reverted_Only_When_The_Journal_Knows_Every_Nonce(
+        string field, int? value)
+    {
+        var (_, payout) = await SeedUnknownAsync(BlockchainNetwork.ETHEREUM, BlockchainTransactionStatus.PENDING);
+        var first = Chain.Put(BlockchainNetwork.ETHEREUM, HotWallet(BlockchainNetwork.ETHEREUM), payout.ToAddress,
+            payout.Amount, result: "REVERT", at: Now.AddHours(-2));
+        await SeedApprovedRetryAsync(payout, first.Hash);
+        await PauseAsync();
+        var fill = Reverted(await DescribeAsync(payout), first);
+
+        await RefusedAsync(51035, payout, new(fill) { [field] = value });
+        await SettleAsync(payout, fill);
+    }
+
     [Fact]
     public async Task A_Restored_Row_With_A_Note_Can_Be_Settled_As_Not_Sent()
     {
@@ -535,6 +559,36 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         ["pendingNonce"] = 7,
         ["missingNonces"] = 0,
     };
+
+    /// <summary>The same reading as <see cref="NotSent"/>, with the transaction the chain undid.</summary>
+    private Dictionary<string, object?> Reverted(Dictionary<string, object?> row, ChainTransfer undone) => new(NotSent(row))
+    {
+        ["result"] = "REVERTED",
+        ["txHash"] = undone.Hash,
+        ["sender"] = undone.From,
+        ["ethereumRecord"] = null,
+    };
+
+    /// <summary>The row was opened once before: the approved request keeps the hash it had.</summary>
+    private Task SeedApprovedRetryAsync(BlockchainTransaction row, string previousHash) => ReadAsync(async ctx =>
+    {
+        ctx.Set<OutboundRowRetry>().Add(new OutboundRowRetry
+        {
+            Id = Guid.NewGuid(),
+            BlockchainTransactionId = row.Id,
+            Network = row.Network,
+            PreviousTxHash = previousHash,
+            RowFingerprint = new string('0', 64),
+            Reason = Reason,
+            ProposalEvidence = "{}",
+            DecisionEvidence = "{}",
+            Status = OutboundRowRetryStatus.APPROVED,
+            ProposedByAdminId = Admin.Id,
+            DecidedByAdminId = SecondAdmin.Id,
+            DecidedAt = Now.AddMinutes(-90),
+        });
+        return await ctx.SaveChangesAsync();
+    });
 
     /// <summary>Preview first (it must leave no trace), then for real.</summary>
     private async Task SettleAsync(BlockchainTransaction row, Dictionary<string, object?> fill)

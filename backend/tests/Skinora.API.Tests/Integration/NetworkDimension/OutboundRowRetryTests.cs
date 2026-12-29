@@ -142,6 +142,52 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
         Assert.Single(Chain.Succeeded);
     }
 
+    public static TheoryData<string, int, int, int> IncompleteJournals() => new()
+    {
+        // what is off | latest | pending | missing (the journal's next nonce is 5)
+        { "latest", 6, 5, 0 },
+        { "pending", 5, 6, 0 },
+        { "missing", 5, 5, 1 },
+        { "an old backup", 9, 9, 4 },
+    };
+
+    /// <summary>
+    /// Doğrulama tur 1, bulgu 1 (⚠ PARA): satır bir kez açıldı, servis yeni işlemi
+    /// (H1) imzaladı ve cevabı kayboldu; günlük eski yedekten döndü ve yalnız geri
+    /// dönmüş H0'ı gösteriyor. H1 ödemiş olabilir, eksik nonce bunu söyler.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(IncompleteJournals))]
+    public async Task A_Reopened_Row_Without_A_Hash_Needs_A_Journal_That_Knows_Every_Nonce(
+        string what, int latest, int pending, int missing)
+    {
+        var (_, payout) = await SeedRevertedPayoutAsync(BlockchainNetwork.ETHEREUM);
+        await ReopenAsync(payout.Id);
+        await PatchAsync(payout, b =>
+        {
+            b.Status = BlockchainTransactionStatus.FAILED;
+            b.ErrorMessage = "TOKEN_CONTRACT_UNSAFE: refused before signing";
+        });
+        payout = await ReloadRowAsync(payout.Id);
+        var known = new SigningRecord([Chain.Transfers.Single().Hash], false, true);
+        var incomplete = new SigningRecordResult(known, 5, latest, pending, missing);
+
+        Chain.JournalOverride = incomplete;
+        await AssertRefusedAsync(
+            RetryError.SignerRecordConflict, payout, () => ProposeAsync(payout.Id), label: "request, " + what);
+
+        // The same row and record with every nonce accounted for is accepted.
+        Chain.JournalOverride = new SigningRecordResult(known, 5, 5, 5, 0);
+        var retry = await ProposeAsync(payout.Id);
+        Assert.Null(retry.Error);
+
+        Chain.JournalOverride = incomplete;
+        await AssertRefusedAsync(
+            RetryError.SignerRecordConflict, payout, () => ApproveRetryAsync(retry.Value!.Id), label: "approval, " + what);
+        Chain.JournalOverride = new SigningRecordResult(known, 5, 5, 5, 0);
+        Assert.Null((await ApproveRetryAsync(retry.Value!.Id)).Error);
+    }
+
     [Theory]
     [InlineData(BlockchainNetwork.ETHEREUM)]
     [InlineData(BlockchainNetwork.TRON)]
