@@ -55,11 +55,13 @@ public sealed class MarketplaceAccountLifecycle : IMarketplaceAccountLifecycle
 
         await _listings.CloseForDeletedAccountAsync(userId, nowUtc, cancellationToken);
 
-        // Links to the seller's page stop working; bans and fault rows stay.
+        // Links to the seller's page stop working; bans and fault rows stay. Made
+        // here, not inside the query: only SQL Server can translate NewGuid.
+        var newPublicId = Guid.NewGuid();
         await _db.Set<MarketplaceAccount>()
             .Where(a => a.UserId == userId)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.PublicId, Guid.NewGuid())
+                .SetProperty(a => a.PublicId, newPublicId)
                 .SetProperty(a => a.ApprovalSampleCount, 0)
                 .SetProperty(a => a.AverageApprovalSeconds, (int?)null)
                 .SetProperty(a => a.DeliverySampleCount, 0)
