@@ -1,13 +1,13 @@
--- T179 - DEPLOY_RUNBOOK R.1. Read-only: outbound rows somebody has to look at on
+-- T179 - DEPLOY_RUNBOOK S.1. Read-only: outbound rows somebody has to look at on
 -- the chain before anything is sent again or refunded. One JSON line per row.
 --
 --   UNKNOWN_OUTCOME     the money may have left; settle it with
---                       settle-outbound-row.sql (or the closure tool, R.4)
+--                       settle-outbound-row.sql (or the closure tool, S.4)
 --   TRON_FAILED_HASH    the row's own hash reverted. A row from before T172t, and
 --                       every sweep, may have been sent by an earlier attempt:
---                       search the chain before a buyer-favour ruling (R.7)
+--                       search the chain before a buyer-favour ruling (S.7)
 --
--- SearchSinceMs is where the TRON search of R.3 starts: one hour before the row,
+-- SearchSinceMs is where the TRON search of S.3 starts: one hour before the row,
 -- as the retry tool does, for clocks that disagree. A row a restore wrote anew
 -- may repeat an older payment, so there it is an hour before the transaction.
 --

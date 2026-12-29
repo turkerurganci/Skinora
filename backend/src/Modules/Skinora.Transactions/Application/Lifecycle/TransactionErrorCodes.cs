@@ -28,6 +28,12 @@ public static class TransactionErrorCodes
     /// </summary>
     public const string ItemAlreadyListed = "ITEM_ALREADY_LISTED";
 
+    /// <summary>
+    /// 422 on create (07 §13.9, T184): a marketplace order for the item is waiting
+    /// for this seller's answer. <c>details.orderId</c> names it.
+    /// </summary>
+    public const string ItemHasMarketOrder = "ITEM_HAS_MARKET_ORDER";
+
     // T121 — the create path re-reads the seller's inventory, so it can hit the
     // same two non-readable outcomes the listing endpoint already reports
     // (07 §6.1). Same strings, same meaning; declared here as literals because

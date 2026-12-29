@@ -209,7 +209,7 @@ public enum AuditAction
     OUTBOUND_ROW_RETRY_REFUSED,
 
     // T179 — two people settled an outbound row whose outcome was unknown, with
-    // scripts/db/settle-outbound-row.sql (DEPLOY_RUNBOOK §R). Only that script
+    // scripts/db/settle-outbound-row.sql (DEPLOY_RUNBOOK §S). Only that script
     // writes it. EntityType = "BlockchainTransaction"; OldValue = the row
     // before; NewValue = the result, the hash, both admins and the evidence.
     OUTBOUND_ROW_SETTLED

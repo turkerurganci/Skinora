@@ -14,7 +14,7 @@ using Skinora.Transactions.Domain.Entities;
 namespace Skinora.API.Tests.Integration.NetworkDimension;
 
 /// <summary>
-/// T179 (⚠ PARA) — DEPLOY_RUNBOOK §R yordamı: sahibin çalıştıracağı iki SQL
+/// T179 (⚠ PARA) — DEPLOY_RUNBOOK §S yordamı: sahibin çalıştıracağı iki SQL
 /// dosyası olduğu gibi, gerçek SQL Server'da ve migration uygulanmış şemada
 /// koşulur; ardından yeniden gönderme aracı, iade kararı ve gönderim işi aynı
 /// satırla denenir. Betikler sunucu saatini okuduğu için sahne gerçek saattedir.
@@ -493,7 +493,7 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
                 (tronHash.Id, "TRON_FAILED_HASH") }.OrderBy(x => x.Item1),
             rows.Select(r => ((Guid)r["Id"]!, (string)r["Kind"]!)).OrderBy(x => x.Item1));
         Assert.Equal("TRON_FAILED_HASH", rows[^1]["Kind"]);
-        // What the chain search of R.3 needs: the deposit and the moment to search from.
+        // What the chain search of S.3 needs: the deposit and the moment to search from.
         var described = rows.Single(r => (Guid)r["Id"]! == failed.Id);
         var deposit = await ReadAsync(c => c.Set<PaymentAddress>().SingleAsync(p => p.TransactionId == failed.TransactionId));
         Assert.Equal(deposit.Address, described["DepositAddress"]);

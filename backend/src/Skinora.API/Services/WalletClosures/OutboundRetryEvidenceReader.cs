@@ -42,7 +42,7 @@ internal sealed class OutboundRetryEvidenceReader
     /// <summary>
     /// Time the chain must be final past the row's last possible attempt.
     /// A TRON transaction expires 60 s after signing; the rest is margin for the
-    /// clocks and a lagging node (DEPLOY_RUNBOOK §R uses the same 10 minutes).
+    /// clocks and a lagging node (DEPLOY_RUNBOOK §S uses the same 10 minutes).
     /// </summary>
     public static readonly TimeSpan SettleMargin = TimeSpan.FromMinutes(10);
 
@@ -226,7 +226,7 @@ internal sealed class OutboundRetryEvidenceReader
         {
             var list = string.Join(", ", unmatched.Take(MaxListedHashes));
             return (null, new RetryRefusal(RetryError.UnmatchedTransferFound,
-                $"The chain has {unmatched.Count} successful transfer(s) of this amount from the row's sender (or another hot wallet of the network) to its recipient that no record owns: {list}. The row may already be paid (DEPLOY_RUNBOOK §R).",
+                $"The chain has {unmatched.Count} successful transfer(s) of this amount from the row's sender (or another hot wallet of the network) to its recipient that no record owns: {list}. The row may already be paid (DEPLOY_RUNBOOK §S).",
                 list));
         }
 
@@ -297,13 +297,13 @@ internal sealed class OutboundRetryEvidenceReader
             if (known is null || !record.Hashes.Contains(known, StringComparer.OrdinalIgnoreCase))
             {
                 return (null, Conflict(
-                    $"The Ethereum service has signed a transaction for this row that the row does not know ({record.Hashes[^1]}). The row may already be paid (DEPLOY_RUNBOOK §R).",
+                    $"The Ethereum service has signed a transaction for this row that the row does not know ({record.Hashes[^1]}). The row may already be paid (DEPLOY_RUNBOOK §S).",
                     record.Hashes[^1]));
             }
             if (record.NonceConflict)
             {
                 return (null, Conflict(
-                    "Another transaction took the nonce the service signed for this row; what happened to the row is not settled (DEPLOY_RUNBOOK §R).",
+                    "Another transaction took the nonce the service signed for this row; what happened to the row is not settled (DEPLOY_RUNBOOK §S).",
                     known));
             }
             if (!record.FinalAndReverted)
@@ -326,7 +326,7 @@ internal sealed class OutboundRetryEvidenceReader
             // With or without a record: a nonce nobody can explain may be this
             // row's own signature, lost with the journal that held it.
             return (null, Conflict(
-                $"The signing journal does not account for everything the sending account did (journal next {journal.JournalNextNonce}, chain {journal.LatestNonce}/{journal.PendingNonce}, missing {journal.MissingNonces}); it cannot prove that no other transaction paid the row (DEPLOY_RUNBOOK §R).",
+                $"The signing journal does not account for everything the sending account did (journal next {journal.JournalNextNonce}, chain {journal.LatestNonce}/{journal.PendingNonce}, missing {journal.MissingNonces}); it cannot prove that no other transaction paid the row (DEPLOY_RUNBOOK §S).",
                 $"journalNext={journal.JournalNextNonce} latest={journal.LatestNonce} pending={journal.PendingNonce} missing={journal.MissingNonces}"));
         }
 
@@ -347,13 +347,13 @@ internal sealed class OutboundRetryEvidenceReader
     private static string Utc(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
 
     private static RetryRefusal Succeeded(string txHash) => new(RetryError.HashSucceeded,
-        "The row's transaction succeeded on chain: the money left. The row must not be sent again (DEPLOY_RUNBOOK §R).", txHash);
+        "The row's transaction succeeded on chain: the money left. The row must not be sent again (DEPLOY_RUNBOOK §S).", txHash);
 
     private static RetryRefusal NotReverted(string txHash, string why) => new(RetryError.HashNotReverted,
         $"The chain does not clearly show the row's transaction as reverted ({why}).", txHash);
 
     private static RetryRefusal NotFound(BlockchainNetwork network, string txHash) => new(RetryError.HashNotFound,
-        $"The {network} service does not know the row's hash; whether it left is not settled (DEPLOY_RUNBOOK §R).", txHash);
+        $"The {network} service does not know the row's hash; whether it left is not settled (DEPLOY_RUNBOOK §S).", txHash);
 
     private static RetryRefusal Conflict(string message, string detail) =>
         new(RetryError.SignerRecordConflict, message, detail);

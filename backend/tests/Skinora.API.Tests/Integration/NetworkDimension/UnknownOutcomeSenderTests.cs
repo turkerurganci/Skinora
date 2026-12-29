@@ -436,7 +436,7 @@ public sealed partial class UnknownOutcomeProcedureTests
         else Assert.Null(died);
     }
 
-    /// <summary>DEPLOY_RUNBOOK §R to the end: settle, then whatever the settled row allows.</summary>
+    /// <summary>DEPLOY_RUNBOOK §S to the end: settle, then whatever the settled row allows.</summary>
     private async Task FollowTheProcedureAsync(BlockchainTransaction row)
     {
         await SettleAsTheChainSaysAsync(row);

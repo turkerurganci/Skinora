@@ -469,7 +469,7 @@ public class EnumTests
         // 43 after T182 added the seven MARKETPLACE_* actions (06 §2.19, §9.9).
         // 48 after T179 added OUTBOUND_ROW_RETRY_PROPOSED / _APPROVED /
         // _REJECTED / _REFUSED (a failed outbound row sent again, 07 §9.37) and
-        // OUTBOUND_ROW_SETTLED (an unknown outcome settled, DEPLOY_RUNBOOK §R).
+        // OUTBOUND_ROW_SETTLED (an unknown outcome settled, DEPLOY_RUNBOOK §S).
         // 36 after T172t added SELLER_PAYOUT_CLOSED_FOR_REFUND (an unsent payout
         // closed because its transaction went the refund way, 06 §2.19).
         // 35 after T169a added DEPOSIT_REFUND_LIMIT_RELEASED (an admin lets a

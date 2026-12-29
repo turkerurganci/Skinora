@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.55** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §9.37 yeniden gönderme aracı, AD66–AD70. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §9.37 yeniden gönderme aracı, AD66–AD70. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -41,8 +41,12 @@ Bu doküman, Skinora platformunun frontend-backend API iletişimini tanımlar. T
 | **Toplam REST** | **94** |
 | SignalR Hub | 2 |
 | **Genel Toplam** | **96** |
+| Pazar yeri (MK1–MK4, T189) | 4 |
+| **Toplam REST** | **93** |
+| SignalR Hub | 2 |
+| **Genel Toplam** | **95** |
 
-> Pazar yerinin hedef uçları (MK1–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
+> Pazar yerinin öteki uçları (MK5–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
 
 ### 1.2 Base URL
 
@@ -103,9 +107,7 @@ PATCH kullanılmaz — MVP için PUT yeterli.
 | Token yenileme | `POST /api/v1/auth/refresh` — cookie'den refresh token okunur |
 | Access token storage | JavaScript belleğinde (memory), cookie'ye yazılmaz |
 
-**Public endpoint'ler (auth gerektirmeyen):** P1, P2, P3, A1, A2, T5 (public varyant), U5.
-
-> **Hedef (pazar yeri):** MK1–MK4 de girişsizdir (§13.1).
+**Public endpoint'ler (auth gerektirmeyen):** P1, P2, P3, A1, A2, T5 (public varyant), U5, MK1–MK4 (§13.1).
 
 ### 2.4 Response Envelope (K4)
 
@@ -232,8 +234,11 @@ X-RateLimit-Reset: 1710600000
 | Admin yazma | 1 dk | 30 |
 | Public | 1 dk | 30 |
 | Ziyaret ölçümü (P4, T172s) — IP başına | 1 dk | 120 |
+| Pazar yeri okuma (`market-read`, T189) — girişliyse kullanıcı, değilse IP | 1 dk | 60 |
+| Pazar yeri Steam (`market-steam`, T189; kullanan uç henüz yok) — kullanıcı | 1 dk | 10 |
+| Herkese açık profil (U5, `public-profile`, T189) | 1 dk | Girişsiz IP başına 10, girişli kişi başına 30 |
 
-> **Hedef (pazar yeri):** `market-read`, `market-steam` ve U5 için ayrı grup — §13.1.
+Son üç grupta IPv6 ziyaretçi tek adresiyle değil /64 ağıyla sayılır: bir ev bağlantısının o kadar adresi vardır (öneriyle kaydedildi — ⚠).
 
 > **P4 istisnası:** limit aşıldığında ve sayaç deposu erişilemezken cevap yine 204'tür ve yukarıdaki header'lar yazılmaz (§10.4).
 
@@ -675,7 +680,7 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 
 ### 5.5 U5 — `GET /users/:steamId`
 
-> **Hedef (pazar yeri, §13.1; kodda yok):** uç kendi istek sınırına alınır; cevabı değişmez.
+> **İstek sınırı (T189, §13.1):** girişsizde IP başına dakikada 10, girişlide kişi başına 30. Cevap değişmedi.
 
 **Amaç:** Public profil (S09, S07 C04 user card).
 
@@ -1081,7 +1086,7 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 ### 7.2 T2 — `POST /transactions`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** yeni ret 422 `ITEM_HAS_MARKET_ORDER`; satıştaki eşyanın ilanı kendiliğinden kapanır.
+> **Pazar yeri (§13.9; T184):** eşyanın satıcı onayı bekleyen siparişi varsa 422 `ITEM_HAS_MARKET_ORDER` + `details.orderId`; satıştaki eşyanın ilanı aynı işlemde kapanır ve cevap `closedListingId` taşır. İlan yoksa bu alan hiç dönmez.
 
 **Amaç:** Yeni işlem oluşturma (S06, 03 §2.2).
 
@@ -3087,7 +3092,7 @@ AD47 alanları + `timeline[]`: `occurredAt, source` (`SITE` / `SYSTEM`), `kind` 
 
 **Amaç:** Gitmediği **kanıtlanan** `FAILED` bir giden satırı (ödeme, iade, toplama) yeniden gönderime açmak. Araç kendisi para göndermez: onay satırı `PENDING` yapar, gönderim işi (05 §3.3) satırı olağan denetimleriyle gönderir — ödeme/iade dışlaması (T172t), yaptırım denetimi (T177), ödeme onayı (AD41), günlük iade tavanı, imzalayan servisin tavanları. Numaralar pazar yerinin ayırdığı AD52–AD65'ten sonra başlar (öneriyle kaydedildi — ⚠).
 
-**Yapmadığı:** sonucu belirsiz satır için "gönderilmedi" beyanı (sahip kararı). Belirsiz satırı operatör DEPLOY_RUNBOOK §R'deki yordamla kesin sonuca bağlar; satır ancak ondan sonra bu araca girebilir.
+**Yapmadığı:** sonucu belirsiz satır için "gönderilmedi" beyanı (sahip kararı). Belirsiz satırı operatör DEPLOY_RUNBOOK §S'deki yordamla kesin sonuca bağlar; satır ancak ondan sonra bu araca girebilir.
 
 **Yetki:** hepsi `MANAGE_SETTINGS`. **İki aşamalı:** isteyen ile onaylayan farklı admin olmalıdır; kimlik oturumdan okunur.
 
@@ -3322,7 +3327,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**. Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3356,7 +3361,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim onayı, takas bağlantısı ve itiraz `:id = orderId` ile §7'deki T5, T6b, T6c, T7–T11 uçlarından yürür (§13.9).
 
-**Yeni sınır grupları** (pencere 1 dakika; değerler öneriyle kaydedildi — ⚠):
+**Yeni sınır grupları** (T189; pencere 1 dakika; değerler öneriyle kaydedildi — ⚠):
 
 | Grup | Sınır | Neye göre sayılır | Gerekçe |
 |---|---|---|---|
@@ -3373,9 +3378,13 @@ Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim ona
 
 `MARKET_BUSY` ile `MARKET_CONGESTED` ayrıdır: ilki saniyelik okuma yoğunluğudur, ikincisi ödeme kuyruğu ya da sipariş tavanı yüzünden yeni satışın kapalı olmasıdır. `MARKET_BUSY` alan istek hiçbir şey değiştirmemiştir, saatlik deneme sayacına (02 §24.6) yazılmaz ve onaydaki 60 saniyelik arayı başlatmaz. Yazan pazar yeri uçları, veritabanı kilitlenmesi yeniden denemelerle çözülmezse de bu kodu döner (05 §12.5).
 
-**`GET /users/:steamId` (U5) sınırı:** bugün "Public" grubundadır: IP başına dakikada 30, girişli kullanıcı dahil. Hedefte kendi kovasına alınır; girişsize 10'a iner, girişliye 30 kalır ve kişi başına sayılır. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
+**`GET /users/:steamId` (U5) sınırı:** T189'a kadar "Public" grubundaydı: IP başına dakikada 30, girişli kullanıcı dahil. Artık kendi kovası var; girişsizde IP başına 10, girişlide kişi başına 30. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
 
-Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx:** `nginx/nginx.conf` bugün kendi log biçimini tanımlamıyor; nginx'in varsayılan erişim logu adresi sorgusuyla birlikte yazar. `Referer`'ı da yazar: `/market?q=…` sayfasından giden her istek, pazar yeri dışındaki uçlar dahil, arama metnini oradan taşır. Uygulayan görev, **bütün yollarda** hem adresi hem `Referer`'ı sorgusuz yazan bir log biçimi ekler.
+Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx (T189):** erişim logu **bütün yollarda** hem adresi hem `Referer`'ı ilk `?` ya da `#` işaretinden kesip yazar. `Referer` de kesilir, çünkü `/market?q=…` sayfasından giden her istek, pazar yeri dışındaki uçlar dahil, arama metnini oradan taşır. Hata logunun biçimi değiştirilemediği için istek hataları oraya yazılmaz (`alert` ve üstü kalır); aynı olaylar erişim logunda durum kodu ve arka uç adresiyle görünür. Sınama: `scripts/nginx/edge-log.test.mjs`.
+
+**Ülke engeli (T189; cevap kodu öneriyle kaydedildi — ⚠):** girişsiz istek yasaklı ülkeden gelirse MK1–MK4 403 `GEO_BLOCKED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur (03 §13.1 adım 1, §11a.1). Ülke ve liste Steam girişindekiyle aynıdır (`auth.banned_countries`); ülkesi bulunamayan istek girişte olduğu gibi geçer. Girişli istekte ülkeye yeniden bakılmaz: kişi denetimden girişte geçmiştir (öneriyle kaydedildi — ⚠). Sıra sabittir: istek sınırı → pazar yeri açık mı (değilse aşağıdaki cevap) → ülke → önbellek. Bu yüzden önbellekteki cevap yasaklı ülkeye çıkmaz, oradan gelen istek de önbelleği doldurmaz. Dört uç da `Cache-Control: no-store` döner; tarayıcı ya da Cloudflare cevabı saklayıp engeli atlatamaz.
+
+**Redis yokken (T189):** MK1–MK4 çalışır; cevap veritabanından gelir, istek sınırı o süreçte bellekte sayılır. Öteki uçların davranışı değişmedi.
 
 **Kapalı pazar yeri:** `marketplace.enabled = false` iken MK2–MK10, MK12 ve MK17–MK19 503 `MARKETPLACE_CLOSED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur. MK1, MK11, MK13–MK16 ve MK20–MK24 çalışır (MK14'te `cheapestOtherPrice` ve `isCheapest` `null` döner). MK22, kapatmadan geriye kalmış bir sipariş bulursa onu onaylamaz, `MARKETPLACE_CLOSED` ile kapatır ve sonucu §13.7'deki gibi 200 ile bildirir.
 
@@ -3389,16 +3398,19 @@ Steam görünen adı, taraflar birbirini görene kadar yalnız süzülmüş hâl
 |---|---|---|
 | 1 | Unicode NFKC biçimine çevrilir; görünmez, denetim ve yön karakterleri atılır | `ste\u200Bam` → `steam` |
 | 2 | Şemalı ya da `www.` ile başlayan bağlantı atılır | `https://x.y/z` → boş |
-| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Nokta yerine yazılan `(dot)`, `[dot]`, `(nokta)` ve noktanın iki yanındaki boşluk da sayılır | `Ali skinsite.com` → `Ali` |
-| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakam arasındaki boşluk, nokta ve tire yok sayılarak aranır | `7656 1198 0123 45678` → boş |
+| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Art arda noktalar tek nokta sayılır; noktanın iki yanındaki boşluk aranmayı engellemez. Nokta yerine geçenler de sayılır: `(.)`; iki yanı harf ya da rakam olmayan `dot` ve `nokta` sözcüğü (` dot `, `(dot)`, `-dot-`); araya boşluk konmadan yazılmış virgül ve orta nokta benzeri işaretler (`·`, `•`, `●`, `‧`, `・`) | `Ali skinsite.com` → `Ali` |
+| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakamlar arasındaki harf ve rakam olmayan **her** karakter yok sayılarak aranır. 17 haneli biçimde ve `STEAM_` biçiminin ilk iki hanesinde 0 yerine yazılmış `o`, 1 yerine yazılmış `i` ve `l` de rakam sayılır | `7656★1198:0123 45678` → boş |
 | 5 | 8 ve daha uzun rakam dizisi ile `ABCDE-1234` biçimindeki CS2 arkadaş kodu atılır | `Ali 123456789` → `Ali` |
 | 6 | Boşluklar teke iner, baştaki ve sondaki noktalama atılır; en çok 32 karakter | — |
 | 7 | Geriye 2'den az harf ya da rakam kaldıysa `displayName` `null` döner; istemci "Satıcı" yazar | `null` |
 
+- Adım 2–5, adın yalnız aramada kullanılan bir kopyasında arar: Latin harfe benzeyen harfler (Kiril, Yunan, Ermeni, küçük büyük harf biçimleri, aksanlılar), iki nokta ve eğik çizgi benzerleri orada asıl karaktere çevrilir. Bulunan parça adın kendisinden çıkarılır; kalan harfler değişmez (`Дмитрий` olduğu gibi kalır).
 - Adım 2–5, sonuç değişmeyene kadar yinelenir; iç içe yazılmış bağlantı (`sksite.comite.com`) geçmez.
-- Yanlış pozitif kabul edilir: `Mr.Bean` gibi bir ad da kısalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
+- Yanlış pozitif kabul edilir: `Mr.Bean`, `Ali,Veli`, `Ali... Veli`, `Red Dot Sight` ve `Ромка-Вова` (arkadaş kodu biçimi) gibi adlar da kısalır ya da boşalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
 - Süzme S09'u, P2P ekranlarını ve onaydan sonraki sayfaları **etkilemez**.
 - `initial`, süzülmüş adın ilk harfidir; ad `null` ise `null`.
+- Rakam içeren olağan adlar kalır: `Ali 1998`, `xX_2024_Xx`, `3.5 kg`.
+- Sınır: işaretsiz bitişik yazım (`skinsitedotcom`) ve rakamı sözcükle yazmak yakalanmaz.
 - Sosyal medya takma adı (`@ali`) süzülmez: 02 §24.3 yalnız bağlantı ve SteamID benzeri metni sayar.
 
 ### 13.3 Hangi Alan Kime Döner
@@ -3509,6 +3521,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 
 - Ürün, **bütün** süzgeçlere aynı anda uyan en az bir teklifi varsa gelir; `lowestPrice` ve `sellerCount` uyan tekliflerdendir. `exteriorCounts`, aşınma sınıfı dışındaki süzgeçlere göre sayılır.
 - `minReputation` ve `maxApprovalMinutes`, ölçüsü oluşmamış satıcının teklifini getirmez.
+- `q` boşluktan bölünür; her parça adın içinde aranır, sıra önemsizdir, en çok 10 parça. `%`, `_` ve `[` düz karakterdir. Uzunluğu sınırın dışındaki `q`, sayı olmayan ya da aralık dışı sayı süzgeci ve tanınmayan `network` 400 alır; tanınmayan sıralama ve sayfa değeri varsayılana döner (§2.7). Hata metni parametrenin adını yazar, değerini yazmaz (T189; öneriyle kaydedildi — ⚠).
 - En az değer en çoktan büyükse 400 `VALIDATION_ERROR`. Kapalı listede olmayan `category` ya da `exterior` değeri de 400 alır; yok sayılsaydı yanlış yazılmış bir değer sessizce süzmeden geçerdi (öneriyle kaydedildi — ⚠). Adı tanınmayan parametre §2.7'deki gibi yok sayılır.
 - Sıfır sonuç 200 ve boş listedir. Yoğunluk hâli MK1'den okunur.
 
@@ -3548,7 +3561,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 
 - Varsayılan sıra: fiyat ↑, puan ↓, puansızlar sonra, eski ilan önce. `approvalTime` sırasında ölçüsü olmayan satıcı sona gelir. `isCheapest`, seçilen sıradan bağımsız olarak varsayılan sıranın ilk teklifindedir.
 - `cheapestOffer`: en düşük toplamı veren ağla hesaplanır. Teklif yoksa `null`; ürün bilgisi yine döner.
-- `isOwn`: girişli satıcının kendi ilanı. Girişsizde her zaman `false`. Girişsiz cevap 15 saniye önbellektedir; girişli isteğin `isOwn` alanı önbellekten sonra hesaplanır.
+- `isOwn`: girişli satıcının kendi ilanı. Girişsizde her zaman `false`. Girişsiz cevap 15 saniye önbellektedir. Girişli istek önbelleği ne okur ne doldurur (T189).
 - **Hata:** 404 `PRODUCT_NOT_FOUND`.
 
 #### MK4 — `GET /market/sellers/:sellerId`
@@ -3566,7 +3579,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 - `memberSince` yalnız ay ve yıldır; tam tarih adayı doğrulamayı kolaylaştırırdı (öneriyle kaydedildi — ⚠).
 - Görünür ilan yoksa liste boş döner; neden **yazılmaz**.
 - Süreli olmayan her engelde (yasak, inceleme, kapalı anahtar) cevap aynıdır.
-- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş hesap, tanınmayan kimlik ve hiç ilan açmamış kullanıcı için aynı cevap. Pazar yeri hesabı satırı her kullanıcı için vardır (06 §9.3.1); cevap satırın varlığına değil, kullanıcının en az bir ilan açmış olmasına bakar.
+- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş ya da sahibinin kapattığı hesap (kapalı hesap U5'te de 404 alır; öneriyle kaydedildi — ⚠), tanınmayan ya da kimlik biçiminde olmayan değer ve hiç ilan açmamış kullanıcı için aynı cevap. Pazar yeri hesabı satırı her kullanıcı için vardır (06 §9.3.1); cevap satırın varlığına değil, kullanıcının en az bir ilan açmış olmasına bakar.
 
 ### 13.5 Satışa Koyma (S27)
 
@@ -3969,7 +3982,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 
 | Uç | Değişiklik |
 |---|---|
-| **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır |
+| **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır. Sunucu tarafı T184 ile yapıldı; ekran metni T212 |
 | **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar. **Yapıldı (T181)** |
 | **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` ve yalnız satıcıya `sellerPayoutQueued`: ödemesi 05 §12.10 "Tavanda bekleyen" tanımına giriyorsa `true`; tavanda bekleyenin arkasında kalan ödemede de `true`'dur, itiraz ya da dondurma sürerken `false` (02 §24.1 istisna 14; alan öneriyle kaydedildi — ⚠). Alıcıya ve taraf olmayana dönmez. Pazar yeri siparişinde bu bilgi MK21 `payoutState`'tir |
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
@@ -3977,7 +3990,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
 | **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
-| **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır; U14'ün uyarı bilgisine açık ilan sayısı eklenir |
+| **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır: `HAS_ACTIVE_TRANSACTIONS` (T184 ile yapıldı). U14'ün uyarı bilgisine açık ilan sayısı eklenir (T212: uyarı bugün yalnız ekrandadır, uçta alanı yoktur) |
 | **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |
 | **AD1** | `summaryCards.pendingMarketReviews` |
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |

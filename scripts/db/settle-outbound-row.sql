@@ -1,4 +1,4 @@
--- T179 - DEPLOY_RUNBOOK R.5 (05 12.10 "Belirsiz gonderimin cozumu"). MONEY.
+-- T179 - DEPLOY_RUNBOOK S.5 (05 12.10 "Belirsiz gonderimin cozumu"). MONEY.
 -- Writes what the chain proved about ONE outbound row whose outcome was unknown.
 -- It decides nothing: two people read the evidence first, this records it.
 --
@@ -27,12 +27,12 @@ DECLARE @panelHotWallet nvarchar(100) = NULL;          -- only if FromAddress is
 -- SENT, REVERTED: the transaction found on the chain
 DECLARE @txHash nvarchar(100) = NULL;
 DECLARE @identicalRowsCounted bit = 0;                 -- 1 only after D 7.4 "N ozdes satir"
--- REVERTED, NOT_SENT: the waiting that makes "it did not leave" true (R.3)
+-- REVERTED, NOT_SENT: the waiting that makes "it did not leave" true (S.3)
 DECLARE @serviceRestartedAt datetime2 = NULL;          -- after the pause, before the reading
 DECLARE @evidenceReadAt datetime2 = NULL;
 DECLARE @tronSolidBlockAt datetime2 = NULL;            -- TRON: solidBlockTimestampMs of the search
 DECLARE @ethereumRecord varchar(20) = NULL;            -- Ethereum NOT_SENT: 'NONE' | 'NONCE_TAKEN'
-DECLARE @journalNextNonce int = NULL;                  -- Ethereum REVERTED and NOT_SENT: the four numbers of R.3
+DECLARE @journalNextNonce int = NULL;                  -- Ethereum REVERTED and NOT_SENT: the four numbers of S.3
 DECLARE @latestNonce int = NULL;
 DECLARE @pendingNonce int = NULL;
 DECLARE @missingNonces int = NULL;
@@ -49,9 +49,9 @@ DECLARE @pausedAt datetime2 =
 IF @result IS NULL OR @result NOT IN ('SENT', 'REVERTED', 'NOT_SENT')
     THROW 51001, 'Refused: @result must be SENT, REVERTED or NOT_SENT.', 1;
 IF @pausedAt IS NULL
-    THROW 51002, 'Refused: outbound.dispatch_paused is not true. Pause sending first (R.2).', 1;
+    THROW 51002, 'Refused: outbound.dispatch_paused is not true. Pause sending first (S.2).', 1;
 IF @now < DATEADD(SECOND, 300, @pausedAt)
-    THROW 51003, 'Refused: sending was paused less than 300 seconds ago; a request may still be running (R.2).', 1;
+    THROW 51003, 'Refused: sending was paused less than 300 seconds ago; a request may still be running (S.2).', 1;
 IF @preparedBy IS NULL OR @approvedBy IS NULL OR @preparedBy = @approvedBy
    OR (SELECT COUNT(*) FROM dbo.Users WHERE Id IN (@preparedBy, @approvedBy)) <> 2
     THROW 51004, 'Refused: two different people are needed; both ids must exist in Users.', 1;
@@ -81,7 +81,7 @@ WHERE b.Id = @rowId
   AND ((b.DispatchStartedAt IS NULL AND @seenDispatchStartedAt IS NULL) OR b.DispatchStartedAt = @seenDispatchStartedAt);
 
 IF @network IS NULL
-    THROW 51010, 'Refused: the row is not (or no longer) as described. List it again (R.1).', 1;
+    THROW 51010, 'Refused: the row is not (or no longer) as described. List it again (S.1).', 1;
 IF @type NOT IN (N'SELLER_PAYOUT', N'BUYER_REFUND', N'EXCESS_REFUND', N'WRONG_TOKEN_REFUND',
                  N'INCORRECT_AMOUNT_REFUND', N'LATE_PAYMENT_REFUND', N'SWEEP', N'REFUND_FEE_SWEEP')
     THROW 51011, 'Refused: not an outbound row.', 1;
@@ -96,7 +96,7 @@ DECLARE @uncertain bit = CASE WHEN @seenTxHash IS NULL AND (@seenDispatchStarted
 IF @result = 'SENT'
 BEGIN
     IF @seenStatus = N'PENDING' OR @error LIKE N'POST[_]RESTORE[_]DUPLICATE%'
-        THROW 51020, 'Refused: bind this row with the closure tool in the admin panel (AD33-AD37), not with SQL (R.4).', 1;
+        THROW 51020, 'Refused: bind this row with the closure tool in the admin panel (AD33-AD37), not with SQL (S.4).', 1;
 END
 ELSE
 BEGIN
@@ -105,21 +105,21 @@ BEGIN
 
     -- "It did not leave" is only true after every attempt has had its time.
     IF @serviceRestartedAt IS NULL OR @serviceRestartedAt < DATEADD(SECOND, 300, @pausedAt)
-        THROW 51030, 'Refused: restart the network service after the 300-second wait and give the time (R.3).', 1;
+        THROW 51030, 'Refused: restart the network service after the 300-second wait and give the time (S.3).', 1;
     IF @evidenceReadAt IS NULL OR @evidenceReadAt <= @serviceRestartedAt OR @evidenceReadAt > @now
-        THROW 51031, 'Refused: the evidence must be read after the service was restarted (R.3).', 1;
+        THROW 51031, 'Refused: the evidence must be read after the service was restarted (S.3).', 1;
     IF @network = N'TRON'
     BEGIN
         IF @evidenceReadAt < DATEADD(MINUTE, 10, @serviceRestartedAt)
-            THROW 51032, 'Refused: read the chain at least 10 minutes after the restart (R.3).', 1;
+            THROW 51032, 'Refused: read the chain at least 10 minutes after the restart (S.3).', 1;
         IF @tronSolidBlockAt IS NULL OR @tronSolidBlockAt <= DATEADD(SECOND, 60, @serviceRestartedAt)
            OR @tronSolidBlockAt > @evidenceReadAt
-            THROW 51033, 'Refused: the last final block must be more than 60 seconds after the restart (R.3).', 1;
+            THROW 51033, 'Refused: the last final block must be more than 60 seconds after the restart (S.3).', 1;
     END
     ELSE
     BEGIN
         IF @result = 'NOT_SENT' AND (@ethereumRecord IS NULL OR @ethereumRecord NOT IN ('NONE', 'NONCE_TAKEN'))
-            THROW 51034, 'Refused: time proves nothing on Ethereum; say what the signing journal holds (R.3).', 1;
+            THROW 51034, 'Refused: time proves nothing on Ethereum; say what the signing journal holds (S.3).', 1;
         -- A nonce the journal cannot explain may be this row's own signature. A
         -- journal from an old backup shows the row's earlier, reverted one, so
         -- REVERTED needs the same proof as "never signed". Only the nonce another
@@ -159,10 +159,10 @@ BEGIN
     ELSE IF NOT (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND ISNULL(@sweep, N'') IN (N'PENDING', N'DETECTED'))
         SELECT @from = Address FROM dbo.PaymentAddresses WHERE TransactionId = @transactionId AND Network = @network;
     IF @from IS NULL
-        THROW 51045, 'Refused: the records do not say which account this row leaves from; ask the project owner (R.1).', 1;
+        THROW 51045, 'Refused: the records do not say which account this row leaves from; ask the project owner (S.1).', 1;
 END
 IF @sender IS NULL OR LOWER(LTRIM(RTRIM(@sender))) <> LOWER(@from)
-    THROW 51043, 'Refused: @sender must be the row''s own sender: the account the evidence was read for (R.1).', 1;
+    THROW 51043, 'Refused: @sender must be the row''s own sender: the account the evidence was read for (S.1).', 1;
 
 IF @result = 'NOT_SENT'
 BEGIN

@@ -10,7 +10,7 @@ namespace Skinora.Transactions.Domain.Entities;
 /// </summary>
 /// <remarks>
 /// It does not declare anything: a row whose outcome is unknown cannot enter
-/// here (owner decision). Such a row is settled first with DEPLOY_RUNBOOK §R.
+/// here (owner decision). Such a row is settled first with DEPLOY_RUNBOOK §S.
 /// </remarks>
 public class OutboundRowRetry : BaseEntity, IAuditableEntity
 {

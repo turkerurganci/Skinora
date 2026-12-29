@@ -19,7 +19,7 @@ namespace Skinora.API.Services.WalletClosures;
 /// <summary>
 /// The two-person tool that opens a <c>FAILED</c> outbound row again, once the
 /// chain has shown that it never moved money (T179 — 07 §9.37, 06 §3.8c;
-/// DEPLOY_RUNBOOK §R). ⚠ PARA.
+/// DEPLOY_RUNBOOK §S). ⚠ PARA.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -449,7 +449,7 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
         if (await self.Where(PayoutRefundExclusivity.MayHaveLeft).AnyAsync(cancellationToken))
         {
             return new RetryRefusal(RetryError.RowMayHaveLeft,
-                "It is not known whether this row left. Settle it with the chain first (DEPLOY_RUNBOOK §R).");
+                "It is not known whether this row left. Settle it with the chain first (DEPLOY_RUNBOOK §S).");
         }
         if (await _db.Set<OutboundRowClosure>().AsNoTracking().AnyAsync(
                 c => c.BlockchainTransactionId == row.Id && c.Status != OutboundRowClosureStatus.REJECTED,

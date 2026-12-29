@@ -66,6 +66,11 @@ public static class TransactionsModule
         // T46 — detail + accept (07 §7.5–§7.6).
         services.AddScoped<ITransactionDetailService, TransactionDetailService>();
         services.AddScoped<ITransactionAcceptanceService, TransactionAcceptanceService>();
+        // T184 — the conditions both channels share; the P2P services build
+        // their own instance, the marketplace takes these.
+        services.AddScoped<BuyerConditions>();
+        services.AddScoped(sp => ActivatorUtilities.CreateInstance<HandoverConditions>(
+            sp, sp.GetRequiredService<ILogger<HandoverConditions>>()));
 
         // T123 — seller readiness confirmation (07 §7.6a, 03 §2.3). The gate
         // that opens the payment window and takes the 02 §9.2 delivery baseline.

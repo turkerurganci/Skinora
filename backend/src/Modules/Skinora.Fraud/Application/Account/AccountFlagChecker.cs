@@ -23,12 +23,8 @@ public sealed class AccountFlagChecker : IAccountFlagChecker
     public Task<bool> HasActiveAccountFlagAsync(Guid userId, CancellationToken cancellationToken)
         => _db.Set<FraudFlag>()
             .AsNoTracking()
-            .AnyAsync(
-                f => f.UserId == userId
-                     && f.Scope == FraudFlagScope.ACCOUNT_LEVEL
-                     && f.Status != ReviewStatus.REJECTED
-                     && !f.IsDeleted,
-                cancellationToken);
+            .Where(FlaggedAccountsQuery.IsActiveAccountFlag)
+            .AnyAsync(f => f.UserId == userId, cancellationToken);
 
     public async Task<bool> HasPendingAccountFlagAsync(
         Guid userId,
