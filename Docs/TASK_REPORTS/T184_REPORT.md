@@ -1,8 +1,21 @@
 # T184 — Aynı eşya iki kanalda satılamaz; alıcı ve satıcı koşulları ortak sınıflarda
 
-**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor (PR #441) | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS (PR #441) | **Tarih:** 2026-12-29
 
 ---
+
+## Doğrulama — tur 1: PASS (2026-12-29)
+
+Bakılan commit `149bbbea`. S1: 0, S2: 0, S3: 0, S4: 6. 12 kriterin 12'si karşılandı. Kapanışta üretim kodu değişmedi.
+
+| Not | Bulgu | Yapılan |
+|---|---|---|
+| S4-1 | Backlog `AccountClosingRacesWithPrivateSale` "denenmedi" diyordu | Ölçüm sonucu yazıldı: P2P açma ile silme yarışı yeniden üretildi, görevden önceki kodda da aynı; kabul tarafı yalnız okundu |
+| S4-2 | FK10-1 temizlik istisnasını saymıyordu | `plan/11_F10.md` FK10-1'e 05 §12.2'nin son paragrafına atıf |
+| S4-3 | 05 §12.5'te silme denetimi için eski ifade | Denetimin işlemden önce yapıldığı ve kilit altında yinelendiği yazıldı |
+| S4-4 | İlan kapatmadaki ikinci durum denetimi test edilmiyordu | `A_Listing_Closed_By_Someone_Else_In_Between_Keeps_Its_Reason`; denetim kaldırılınca kırmızı |
+| S4-5 | Retten sonraki `ChangeTracker.Clear` test edilmiyordu | `A_Later_Save_Does_Not_Write_The_Refused_Transaction`; satır kaldırılınca kırmızı |
+| S4-6 | Arama testinde üç tabloda satır yoktu | İnceleme, satıcı kusuru ve ilan ağı satırları eklendi; test artık boş pazar yeri tablosunda düşer |
 
 ## P2P işlem açma süresine etkisi
 

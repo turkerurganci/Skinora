@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T184 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #441; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
+
 **Önceki güncelleme:** 2026-12-29 — T182 ✓ (PR #438, doğrulama tur 1 PASS; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
 
 **Önceki güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.

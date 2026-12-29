@@ -143,16 +143,7 @@ public class AccountClosingTests : TwoChannelTestBase
                 .SetProperty(a => a.BuyerBannedUntil, Now.AddDays(1)));
         }
         var (_, order) = await SaveReservedAsync(MarketplaceOrderStatus.CLOSED);
-        var fault = await SaveAsync(new MarketplaceSellerFault
-        {
-            Id = Guid.NewGuid(),
-            SellerId = Seller.Id,
-            BuyerId = Buyer.Id,
-            OrderId = order.Id,
-            Kind = MarketplaceSellerFaultKind.NO_RESPONSE,
-            PeriodId = Guid.NewGuid(),
-            OccurredAt = Now,
-        });
+        var fault = await SaveAsync(Fault(order.Id));
         var before = await ReadAsync<MarketplaceAccount>(a => a.UserId == Seller.Id);
         var other = await ReadAsync<MarketplaceAccount>(a => a.UserId == Buyer.Id);
         await using var services = Services();
@@ -201,7 +192,10 @@ public class AccountClosingTests : TwoChannelTestBase
     public async Task Nothing_That_Identifies_The_Person_Is_Left_In_Any_Marketplace_Table(bool deleteSeller)
     {
         var person = deleteSeller ? Seller : Buyer;
-        await SaveReservedAsync(MarketplaceOrderStatus.CLOSED);
+        var (listing, order) = await SaveReservedAsync(MarketplaceOrderStatus.CLOSED);
+        await SaveAsync(new MarketplaceListingNetwork { ListingId = listing.Id, Network = BlockchainNetwork.ETHEREUM });
+        await SaveAsync(Review(listing.Id));
+        await SaveAsync(Fault(order.Id));
         var publicId = (await ReadAsync<MarketplaceAccount>(a => a.UserId == person.Id)).PublicId;
         string[] identifying =
         [
@@ -217,6 +211,18 @@ public class AccountClosingTests : TwoChannelTestBase
         Assert.All(identifying, value => Assert.DoesNotContain(value, left, StringComparison.Ordinal));
     }
 
+    private MarketplaceSellerFault Fault(Guid orderId) => new()
+    {
+        Id = Guid.NewGuid(),
+        SellerId = Seller.Id,
+        BuyerId = Buyer.Id,
+        OrderId = orderId,
+        Kind = MarketplaceSellerFaultKind.NO_RESPONSE,
+        PeriodId = Guid.NewGuid(),
+        OccurredAt = Now,
+    };
+
+    /// <summary>Every marketplace table, all columns; a table without a row would prove nothing.</summary>
     private async Task<string> DumpAsync()
     {
         await using var ctx = CreateContext();
@@ -230,7 +236,9 @@ public class AccountClosingTests : TwoChannelTestBase
         {
             var set = (IQueryable<object>)typeof(DbContext).GetMethod(nameof(DbContext.Set), Type.EmptyTypes)!
                 .MakeGenericMethod(type).Invoke(ctx, null)!;
-            rows.AddRange(await set.AsNoTracking().ToListAsync());
+            var found = await set.AsNoTracking().ToListAsync();
+            Assert.True(found.Count > 0, $"no row to search in {type.Name}");
+            rows.AddRange(found);
         }
         return string.Join("\n", rows.Select(r => JsonSerializer.Serialize(r, r.GetType(), Unescaped)));
     }

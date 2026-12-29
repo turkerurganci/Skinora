@@ -171,7 +171,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T184 — v3.78:** §12.2 satır 2, 3, 9, 10 yapıldı. §12.5: `MarketplaceAccount` satırı açılamazsa P2P isteği durur; kilidin bugünkü çağıranları; "Satın al" iki tarafın satırını da kilitler; 1205 yeniden denemesi `DeadlockRetry`'de.)
+2026-12-29 (**T184 — v3.78:** §12.2 satır 2, 3, 9, 10 yapıldı. §12.5: `MarketplaceAccount` satırı açılamazsa P2P isteği durur; kilidin bugünkü çağıranları; "Satın al" iki tarafın satırını da kilitler; 1205 yeniden denemesi `DeadlockRetry`'de. Kapanış: §12.5'te hesap silme denetiminin yeri düzeltildi.)
 
 2026-12-29 (**T182 — v3.77:** §12.1 modül geldi (`Skinora.Marketplace`), bağımlılık yönünü mimari test denetler. §12.2 satır 28 yapıldı, satır 22'nin ayar ve yetkileri yapıldı; değişmesine izin verilen testlere iki dosya eklendi. §12.5: eksik `MarketplaceAccount` satırını açan adım ve ne zaman çağrılacağı.)
 
@@ -585,7 +585,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-29 (**T184 (`plan/11_F10.md` v1.10):** T190, T193, T195, T197'ye not: kilit nasıl alınır, deneme yazıcılarının yerine gerçek kod bağlanır, ortak koşul sınıfları, silmede kapanan `RESERVED` ilan. Ana dosya değişmedi.)
+2026-12-29 (**T184 (`plan/11_F10.md` v1.10):** T190, T193, T195, T197'ye not: kilit nasıl alınır, deneme yazıcılarının yerine gerçek kod bağlanır, ortak koşul sınıfları, silmede kapanan `RESERVED` ilan. Kapanış: FK10-1'e 05 §12.2'nin temizlik istisnasına atıf. Ana dosya değişmedi.)
 
 2026-12-29 (**T182 kapanışı (`plan/11_F10.md` v1.9; ⚠ PARA):** T190, T192, T193, T194, T201'e veritabanının tutmadığı kuralların işareti (06 §9.6); T201 ve T207'ye "açılış bunu engelliyor varsayılmaz" notu; O1 ve FK10-1'de değişmesine izin verilen test dosyası beş değil sekiz (05 §12.2). Ana dosya değişmedi.)
 

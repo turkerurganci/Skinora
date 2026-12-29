@@ -128,6 +128,53 @@ public partial class PrivateSaleReservationTests : TwoChannelTestBase
         Assert.Equal((MarketplaceListingStatus.RESERVED, (Guid?)order.Id), (untouched.Status, untouched.ActiveOrderId));
     }
 
+    /// <summary>
+    /// A writer that holds no account lock closes the listing between the look-up
+    /// and the closing: its reason stays, and the answer names no listing.
+    /// </summary>
+    [Fact]
+    public async Task A_Listing_Closed_By_Someone_Else_In_Between_Keeps_Its_Reason()
+    {
+        var listing = await SaveAsync(Listing());
+        var review = await SaveAsync(Review(listing.Id));
+        await using var services = Services(null, new BeforeCommand("[CloseReason]", async () =>
+        {
+            await using var ctx = CreateContext();
+            await ctx.Set<MarketplaceListing>().Where(l => l.Id == listing.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Status, MarketplaceListingStatus.CLOSED)
+                .SetProperty(l => l.CloseReason, MarketplaceListingCloseReason.EXPIRED)
+                .SetProperty(l => l.ClosedAt, Now.AddMinutes(-1)));
+        }));
+
+        var outcome = await OpenP2PAsync(services);
+
+        Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
+        Assert.Null(outcome.Body!.ClosedListingId);
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal(
+            (MarketplaceListingCloseReason.EXPIRED, Now.AddMinutes(-1)),
+            (after.CloseReason!.Value, after.ClosedAt!.Value));
+        Assert.Equal(MarketplaceReviewStatus.PENDING,
+            (await ReadAsync<MarketplaceReview>(r => r.Id == review.Id)).Status);
+    }
+
+    /// <summary>The refused transaction is dropped: a later save in the same request does not write it.</summary>
+    [Fact]
+    public async Task A_Later_Save_Does_Not_Write_The_Refused_Transaction()
+    {
+        await SaveReservedAsync();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var creation = scope.ServiceProvider.GetRequiredService<ITransactionCreationService>();
+
+        var outcome = await creation.CreateAsync(Seller.Id, P2PRequest(Asset), CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().SaveChangesAsync();
+
+        Assert.Equal(CreateTransactionStatus.ItemHasMarketOrder, outcome.Status);
+        Assert.Equal(0, await CountAsync<Transaction>());
+        Assert.Equal(0, await CountAsync<TransactionHistory>());
+    }
+
     // ---------------- nobody else's rows ----------------
 
     [Fact]
