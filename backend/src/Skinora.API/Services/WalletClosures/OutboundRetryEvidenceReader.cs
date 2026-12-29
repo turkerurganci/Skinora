@@ -102,19 +102,19 @@ internal sealed class OutboundRetryEvidenceReader
         switch (row.Network)
         {
             case BlockchainNetwork.TRON:
-            {
-                var (evidence, refusal) = await SearchAsync(row, expected, chainToken, settledSince, cancellationToken);
-                if (refusal is not null) return (null, refusal);
-                search = evidence;
-                break;
-            }
+                {
+                    var (evidence, refusal) = await SearchAsync(row, expected, chainToken, settledSince, cancellationToken);
+                    if (refusal is not null) return (null, refusal);
+                    search = evidence;
+                    break;
+                }
             case BlockchainNetwork.ETHEREUM:
-            {
-                var (evidence, refusal) = await ReadJournalAsync(row, expected, cancellationToken);
-                if (refusal is not null) return (null, refusal);
-                journal = evidence;
-                break;
-            }
+                {
+                    var (evidence, refusal) = await ReadJournalAsync(row, expected, cancellationToken);
+                    if (refusal is not null) return (null, refusal);
+                    journal = evidence;
+                    break;
+                }
             default:
                 return (null, Unavailable(row.Network));
         }

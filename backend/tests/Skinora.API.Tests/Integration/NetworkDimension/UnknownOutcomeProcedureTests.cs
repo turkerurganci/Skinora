@@ -570,8 +570,14 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         var row = await ReloadRowAsync(rowId);
         return JsonSerializer.Serialize(new
         {
-            row.Status, row.TxHash, row.DispatchStartedAt, row.FromAddress, row.ErrorMessage, row.NextAttemptAt,
-            row.ConfirmationCount, Audits = await CountAuditAsync(AuditAction.OUTBOUND_ROW_SETTLED),
+            row.Status,
+            row.TxHash,
+            row.DispatchStartedAt,
+            row.FromAddress,
+            row.ErrorMessage,
+            row.NextAttemptAt,
+            row.ConfirmationCount,
+            Audits = await CountAuditAsync(AuditAction.OUTBOUND_ROW_SETTLED),
         });
     }
 

@@ -62,7 +62,10 @@ public class AdminOutboundRetriesEndpointTests : IClassFixture<AdminWalletsEndpo
 
         await client.PostAsJsonAsync(Base, new
         {
-            blockchainTransactionId = rowId, reason = "because", proposedByAdminId = other.Id, adminId = other.Id,
+            blockchainTransactionId = rowId,
+            reason = "because",
+            proposedByAdminId = other.Id,
+            adminId = other.Id,
         });
         await client.PostAsJsonAsync($"{Base}/{retryId}/approve", new { adminId = other.Id });
         await client.PostAsJsonAsync($"{Base}/{retryId}/reject", new { note = "no", adminId = other.Id });
