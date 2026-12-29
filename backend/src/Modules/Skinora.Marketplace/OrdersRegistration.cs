@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Skinora.Marketplace.Application.Orders;
+using Skinora.Transactions.Application.Account;
 
 namespace Skinora.Marketplace;
 
@@ -8,5 +10,9 @@ namespace Skinora.Marketplace;
 /// </summary>
 internal static class OrdersRegistration
 {
-    public static IServiceCollection AddMarketplaceOrders(this IServiceCollection services) => services;
+    public static IServiceCollection AddMarketplaceOrders(this IServiceCollection services)
+    {
+        services.AddScoped<IAwaitingMarketplaceOrders, AwaitingOrders>();
+        return services;
+    }
 }

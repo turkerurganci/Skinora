@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Skinora.Marketplace;
 
@@ -8,10 +9,14 @@ namespace Skinora.Marketplace;
 /// </summary>
 public static class MarketplaceModule
 {
-    public static IServiceCollection AddMarketplaceModule(this IServiceCollection services) => services
-        .AddMarketplaceAccounts()
-        .AddMarketplaceListings()
-        .AddMarketplaceOrders()
-        .AddMarketplacePayments()
-        .AddMarketplaceAdministration();
+    public static IServiceCollection AddMarketplaceModule(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        return services
+            .AddMarketplaceAccounts()
+            .AddMarketplaceListings()
+            .AddMarketplaceOrders()
+            .AddMarketplacePayments()
+            .AddMarketplaceAdministration();
+    }
 }
