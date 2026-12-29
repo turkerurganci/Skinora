@@ -118,7 +118,7 @@ public sealed class BuyerTradeUrlUpdateService : IBuyerTradeUrlUpdateService
             .Select(u => u.SteamId)
             .FirstOrDefaultAsync(cancellationToken);
         if (buyerSteamId is null
-            || !BuyerConditions.IsOwnedBy(parsed.Partner, buyerSteamId))
+            || !TransactionAcceptanceService.IsOwnedByBuyer(parsed.Partner, buyerSteamId))
             return Failure(UpdateBuyerTradeUrlStatus.TradeUrlNotOwned,
                 TransactionErrorCodes.InvalidTradeUrl,
                 "tradeUrl does not belong to the buyer's Steam account.");

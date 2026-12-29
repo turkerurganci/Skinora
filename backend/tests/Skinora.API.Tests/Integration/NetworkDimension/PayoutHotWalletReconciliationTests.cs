@@ -124,28 +124,6 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
         Assert.Equal(0, outcome.MismatchCount);
     }
 
-    /// <summary>T179: the sender is written before the answer; until the row is confirmed it is no outflow.</summary>
-    [Fact]
-    public async Task A_Payout_Whose_Outcome_Is_Unknown_Is_No_Outflow_Although_It_Names_Its_Sender()
-    {
-        await SeedConfirmedSweepAsync(BlockchainNetwork.TRON, TronHot, 200m);
-        await SeedConfirmedSweepAsync(BlockchainNetwork.ETHEREUM, EvmLower, 300m);
-        foreach (var (network, sender) in new[] { (BlockchainNetwork.TRON, TronHot), (BlockchainNetwork.ETHEREUM, EvmLower) })
-        {
-            var cut = await SeedPayoutAsync(network, 50m, confirmed: false);
-            await using var ctx = CreateContext();
-            await ctx.Set<BlockchainTransaction>().Where(b => b.Id == cut).ExecuteUpdateAsync(u => u
-                .SetProperty(b => b.DispatchStartedAt, Start.UtcDateTime).SetProperty(b => b.FromAddress, sender));
-        }
-
-        await using var read = CreateContext();
-        var outcome = await Reconciler(read, new BalancesSidecar(TronHot, 200m), new BalancesSidecar(EvmChecksummed, 300m))
-            .RunAsync(CancellationToken.None);
-
-        Assert.True(outcome.HotWalletChecked);
-        Assert.Equal(0, outcome.MismatchCount);
-    }
-
     private OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx) =>
         new(
             ctx,

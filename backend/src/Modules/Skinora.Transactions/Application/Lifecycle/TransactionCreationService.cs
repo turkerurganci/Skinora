@@ -55,7 +55,6 @@ public sealed class TransactionCreationService : ITransactionCreationService
     private readonly IBlockchainNetworkAvailability _networks;
     private readonly ILogger<TransactionCreationService> _logger;
     private readonly TimeProvider _clock;
-    private readonly IItemReservationGuard _reservations;
 
     public TransactionCreationService(
         AppDbContext db,
@@ -71,11 +70,9 @@ public sealed class TransactionCreationService : ITransactionCreationService
         ISteamInventoryCacheInvalidator inventoryCacheInvalidator,
         IBlockchainNetworkAvailability networks,
         ILogger<TransactionCreationService> logger,
-        TimeProvider clock,
-        IItemReservationGuard? reservations = null)
+        TimeProvider clock)
     {
         _db = db;
-        _reservations = reservations ?? NoItemReservationGuard.Instance;
         _eligibility = eligibility;
         _limits = limits;
         _inventory = inventory;
@@ -501,30 +498,9 @@ public sealed class TransactionCreationService : ITransactionCreationService
                 OccurredAt: nowUtc),
             cancellationToken);
 
-        // ---------- Stage 10a: one item, one channel (T184, 05 §12.5) ----------
-        // The seller's marketplace row is locked first, the item is looked up
-        // under that lock, and only then is anything written: the listing that
-        // closes and the transaction that replaces it commit together or not at
-        // all. Prepared outside the transaction (see the port). A row that cannot
-        // be opened stops the request with today's database error: only a failing
-        // database gets there, this save would fail with it, and going on without
-        // the lock would let the item be sold twice.
-        await _reservations.PrepareAsync(sellerId, cancellationToken);
-        ItemReservation reservation;
         try
         {
-            // A deadlock victim repeats this database transaction only; Steam is
-            // not asked again.
-            reservation = await DeadlockRetry.RunAsync(async ct =>
-            {
-                await using var dbTx = await _db.Database.BeginTransactionAsync(ct);
-                var claim = await _reservations.ReserveForPrivateSaleAsync(
-                    sellerId, transaction.ItemAssetId, ct);
-                if (claim.BlockingOrderId is not null) return claim;
-                await _db.SaveChangesAsync(ct);
-                await dbTx.CommitAsync(ct);
-                return claim;
-            }, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException ex) when (DbConstraintViolations.IsUnique(ex))
         {
@@ -556,18 +532,6 @@ public sealed class TransactionCreationService : ITransactionCreationService
                 "The seller already has an open transaction for this item (02 §2.3).");
         }
 
-        if (reservation.BlockingOrderId is { } orderId)
-        {
-            // Nothing was saved; see the clearing above.
-            _db.ChangeTracker.Clear();
-
-            _logger.LogInformation(
-                "Create rejected for seller {SellerId}: asset {ItemAssetId} has marketplace order {OrderId} waiting for the seller (05 §12.5).",
-                sellerId, transaction.ItemAssetId, orderId);
-            return Failure(CreateTransactionStatus.ItemHasMarketOrder, TransactionErrorCodes.ItemHasMarketOrder,
-                "The item has a marketplace order waiting for the seller (02 §24.1).", new { orderId });
-        }
-
         // ---------- Stage 10b: best-effort inventory cache invalidation ----------
         // 08 §2.3 — the seller's inventory snapshot is now stale (the listed
         // item is committed to this transaction and will leave their inventory
@@ -591,8 +555,7 @@ public sealed class TransactionCreationService : ITransactionCreationService
             Status: transaction.Status,
             InviteUrl: BuildInviteUrl(transaction),
             CreatedAt: transaction.CreatedAt,
-            FlagReason: fraud.FlagType?.ToString(),
-            ClosedListingId: reservation.ClosedListingId);
+            FlagReason: fraud.FlagType?.ToString());
 
         return new CreateTransactionOutcome(
             CreateTransactionStatus.Created,

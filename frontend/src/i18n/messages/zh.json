@@ -589,19 +589,7 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "已驳回关闭出款记录",
       "OUTBOUND_TRANSFER_APPROVED": "出账付款已批准",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "已解除押金退款限额",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款",
-      "MARKETPLACE_LISTING_APPROVED": "商品审核已通过",
-      "MARKETPLACE_LISTING_REJECTED": "商品审核未通过",
-      "MARKETPLACE_LISTING_REMOVED": "管理员已下架商品",
-      "MARKETPLACE_SELLER_REVIEW_DECIDED": "卖家审核已有结果",
-      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "管理员已取消市场订单",
-      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "已判定市场付款是否按时",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "网络已对新市场订单关闭或重新开放",
-      "OUTBOUND_ROW_RETRY_PROPOSED": "已请求重新发送",
-      "OUTBOUND_ROW_RETRY_APPROVED": "已批准重新发送",
-      "OUTBOUND_ROW_RETRY_REJECTED": "已拒绝重新发送请求",
-      "OUTBOUND_ROW_RETRY_REFUSED": "已驳回重新发送",
-      "OUTBOUND_ROW_SETTLED": "已记录不明转账的结果"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款"
     }
   },
   "adminTransactions": {
@@ -981,9 +969,7 @@
       "VIEW_DISPUTES": "查看争议",
       "MANAGE_DISPUTES": "处理争议",
       "MANAGE_SANCTIONS": "管理制裁名单",
-      "VIEW_MONITORING": "查看监控页面",
-      "VIEW_MARKET": "查看市场",
-      "MANAGE_MARKET": "管理市场"
+      "VIEW_MONITORING": "查看监控页面"
     },
     "assignment": {
       "heading": "用户角色分配",
@@ -2750,8 +2736,7 @@
         "TRANSACTION_ON_HOLD": "交易已被冻结。解除冻结后才能批准。",
         "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决后才能批准。",
         "REFUND_STARTED": "交易已进入退款流程。此付款不会发送，并会自动关闭。",
-        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。此退款无法发送。",
-        "DESTINATION_SANCTIONED": "收款地址在制裁名单上。只要仍在名单上，无论是否批准，都不会向其发送任何款项。"
+        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。此退款无法发送。"
       },
       "confirm": {
         "title": "批准付款",
@@ -2805,7 +2790,6 @@
       "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决之前无法批准此付款。",
       "REFUND_STARTED": "交易已进入退款流程。此卖家付款无法再发送。",
       "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。同一交易不能再退款。",
-      "DESTINATION_SANCTIONED": "收款地址在制裁名单上。只要仍在名单上，就不会向其发送任何款项。",
       "ROW_NOT_HELD": "此退款未被每日退款限额挂起，无需解除。",
       "ALREADY_RELEASED": "此退款已解除。",
       "CLOSURE_NOT_FOUND": "未找到该关闭申请。",

@@ -1,6 +1,6 @@
 import { logger } from '../logger.js';
 import { sameAddress } from '../address/canonicalAddress.js';
-import { SidecarError, TransferDeferredError } from '../errors/SidecarError.js';
+import { SidecarError } from '../errors/SidecarError.js';
 import { WalletManager } from '../wallet/WalletManager.js';
 import {
   TronTransferClient,
@@ -25,8 +25,6 @@ export interface PayoutRequest {
   amount: string;
   token: TokenSymbol;
   correlationId: string;
-  /** T179 — the hot wallet the backend recorded as the row's sender; absent = not checked. */
-  expectedFromAddress?: string;
 }
 
 export interface ColdWalletTransferRequest {
@@ -174,17 +172,6 @@ export class TransferService {
         'Hot wallet credentials are not configured (HOT_WALLET_ADDRESS + the tron_hot_wallet_private_key secret file).',
         'HOT_WALLET_NOT_CONFIGURED',
         false,
-      );
-    }
-    // T179 (⚠ PARA) — the backend committed this sender with the row. Signed by
-    // another account, the transfer would later be looked for where it is not.
-    if (
-      request.expectedFromAddress !== undefined &&
-      request.expectedFromAddress !== this.hotWalletAddress
-    ) {
-      throw new TransferDeferredError(
-        `The backend expects hot wallet ${request.expectedFromAddress}, this service signs with ${this.hotWalletAddress} — nothing signed; restart both with the same address (DEPLOY_RUNBOOK "Adres değiştirme yordamı").`,
-        'HOT_WALLET_MISMATCH',
       );
     }
     const contract = this.resolveContract(request.token);

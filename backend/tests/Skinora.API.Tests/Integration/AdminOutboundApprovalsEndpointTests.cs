@@ -114,7 +114,6 @@ public class AdminOutboundApprovalsEndpointTests : IClassFixture<AdminWalletsEnd
     [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "ACTIVE_DISPUTE")]
     [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "REFUND_STARTED")]
     [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "PAYOUT_MAY_HAVE_LEFT")]
-    [InlineData(ApprovalError.TransactionBlocked, HttpStatusCode.Conflict, "DESTINATION_SANCTIONED")]
     public async Task EveryRefusal_MapsToItsStatusAndCode(
         ApprovalError error, HttpStatusCode status, string code)
     {
@@ -176,7 +175,6 @@ public class AdminOutboundApprovalsEndpointTests : IClassFixture<AdminWalletsEnd
     [InlineData(LimitReleaseError.RowNotFound, HttpStatusCode.NotFound, "ROW_NOT_FOUND")]
     [InlineData(LimitReleaseError.RowNotHeld, HttpStatusCode.Conflict, "ROW_NOT_HELD")]
     [InlineData(LimitReleaseError.AlreadyReleased, HttpStatusCode.Conflict, "ALREADY_RELEASED")]
-    [InlineData(LimitReleaseError.DestinationSanctioned, HttpStatusCode.Conflict, "DESTINATION_SANCTIONED")]
     public async Task EveryReleaseRefusal_MapsToItsStatusAndCode(
         LimitReleaseError error, HttpStatusCode status, string code)
     {

@@ -414,104 +414,6 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         }
     }
 
-    public async Task<TransferSearchResult?> SearchTransfersAsync(
-        TransferSearchRequest request, CancellationToken cancellationToken)
-    {
-        if (_policy.Network != BlockchainNetwork.TRON) return null;
-
-        var payload = await ReadAsync<SearchResponse>(
-            "api/transfer/search",
-            new SearchBody(
-                _networkWire,
-                request.Token.ToString(),
-                request.From,
-                request.To,
-                request.Amount.ToString("0.######", CultureInfo.InvariantCulture),
-                new DateTimeOffset(DateTime.SpecifyKind(request.Since, DateTimeKind.Utc)).ToUnixTimeMilliseconds()),
-            cancellationToken);
-        if (payload?.Matches is null || payload.SolidBlockTimestampMs is not > 0) return null;
-        if (payload.Matches.Any(m => string.IsNullOrWhiteSpace(m?.TxHash))) return null;
-        return new TransferSearchResult(
-            payload.Matches.Select(m => m!.TxHash!.ToLowerInvariant()).Distinct().ToList(),
-            DateTimeOffset.FromUnixTimeMilliseconds(payload.SolidBlockTimestampMs.Value).UtcDateTime);
-    }
-
-    public async Task<SigningRecordResult?> ReadSigningRecordAsync(
-        Guid blockchainTransactionId, string fromAddress, CancellationToken cancellationToken)
-    {
-        if (_policy.Network != BlockchainNetwork.ETHEREUM) return null;
-
-        var payload = await ReadAsync<SigningRecordResponse>(
-            "api/transfer/signing-record",
-            new SigningRecordBody(_networkWire, blockchainTransactionId.ToString("D"), fromAddress),
-            cancellationToken);
-        // `record: null` means "never signed"; a missing field means nothing.
-        if (payload is null
-            || payload.Record.ValueKind == JsonValueKind.Undefined
-            || payload.Sender is not
-            {
-                JournalNext: { } journalNext, LatestNonce: { } latest,
-                PendingNonce: { } pending, MissingNonces: { } missing,
-            } sender
-            || !BlockchainAddress.AreEqual(sender.Address, fromAddress))
-        {
-            return null;
-        }
-
-        SigningRecord? record = null;
-        if (payload.Record.ValueKind != JsonValueKind.Null)
-        {
-            SignedRecordBody? signed;
-            try
-            {
-                signed = payload.Record.Deserialize<SignedRecordBody>(JsonOptions);
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-            if (signed?.Hashes is not { Count: > 0 } hashes
-                || hashes.Any(string.IsNullOrWhiteSpace)
-                || signed.NonceConflict is not { } conflict)
-            {
-                return null;
-            }
-            record = new SigningRecord(
-                hashes.Select(h => h!.ToLowerInvariant()).ToList(),
-                conflict,
-                signed.Mined is { Final: true, Status: 0 });
-        }
-        return new SigningRecordResult(record, journalNext, latest, pending, missing);
-    }
-
-    /// <summary>One read of the service with the chain-read budget; null = no usable answer.</summary>
-    private async Task<T?> ReadAsync<T>(string path, object body, CancellationToken cancellationToken)
-        where T : class
-    {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, path)
-        {
-            Content = JsonContent.Create(body, options: JsonOptions),
-        };
-        ApplyAuth(httpRequest);
-        using var readBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        readBudget.CancelAfter(_options.ResolveChainReadTimeout());
-        try
-        {
-            using var response = await _http.SendAsync(httpRequest, readBudget.Token);
-            if (response.StatusCode == HttpStatusCode.OK)
-            {
-                return await response.Content.ReadFromJsonAsync<T>(JsonOptions, readBudget.Token);
-            }
-            _logger.LogWarning(
-                "Blockchain sidecar {Path} returned {StatusCode}", path, (int)response.StatusCode);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
-        {
-            _logger.LogWarning(ex, "Blockchain sidecar {Path} failed", path);
-        }
-        return null;
-    }
-
     /// <summary>A 4xx about the asked transaction, not about the service (T152).</summary>
     private static bool IsRowSpecific(HttpStatusCode code)
     {
@@ -598,9 +500,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         {
             BlockchainTransactionType.SELLER_PAYOUT => (
                 "api/transfer/payout",
-                new PayoutBody(
-                    network, idStr, request.ToAddress, amountStr, tokenStr, feeCapStr,
-                    request.ReplacesRevertedTxHash, request.ExpectedFromAddress)),
+                new PayoutBody(network, idStr, request.ToAddress, amountStr, tokenStr, feeCapStr)),
             BlockchainTransactionType.BUYER_PAYMENT or BlockchainTransactionType.WRONG_TOKEN_INCOMING
                 or BlockchainTransactionType.SPAM_TOKEN_INCOMING =>
                 throw new InvalidOperationException(
@@ -623,8 +523,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                     request.ToAddress,
                     amountStr,
                     tokenStr,
-                    feeCapStr,
-                    request.ReplacesRevertedTxHash)),
+                    feeCapStr)),
             // T158 (f) — a refund after the sweep: the hot wallet signs, no deposit.
             _ when request.FromHotWallet => (
                 "api/transfer/refund",
@@ -636,9 +535,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                     amountStr,
                     tokenStr,
                     request.Type.ToString(),
-                    feeCapStr,
-                    request.ReplacesRevertedTxHash,
-                    request.ExpectedFromAddress)),
+                    feeCapStr)),
             _ => (
                 "api/transfer/refund",
                 new RefundBody(
@@ -654,8 +551,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                     // T152 — the Ethereum signer moves USDC only for a
                     // WRONG_TOKEN_REFUND (08 §3.7.6); TRON's service ignores it.
                     request.Type.ToString(),
-                    feeCapStr,
-                    request.ReplacesRevertedTxHash)),
+                    feeCapStr)),
         };
     }
 
@@ -665,9 +561,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("toAddress")] string ToAddress,
         [property: JsonPropertyName("amount")] string Amount,
         [property: JsonPropertyName("token")] string Token,
-        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash,
-        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress);
+        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd);
 
     private sealed record RefundBody(
         [property: JsonPropertyName("network")] string Network,
@@ -678,8 +572,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("amount")] string Amount,
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("refundType")] string RefundType,
-        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash);
+        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd);
 
     /// <summary>T158 (f) — <c>sidecar-ethereum/contracts/transfer-refund/hot-wallet.request.json</c>.</summary>
     private sealed record HotWalletRefundBody(
@@ -690,9 +583,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("amount")] string Amount,
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("refundType")] string RefundType,
-        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash,
-        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress);
+        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd);
 
     private sealed record SweepBody(
         [property: JsonPropertyName("network")] string Network,
@@ -702,50 +593,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("toHotWalletAddress")] string ToHotWalletAddress,
         [property: JsonPropertyName("amount")] string Amount,
         [property: JsonPropertyName("token")] string Token,
-        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash);
-
-    /// <summary>T179 — <c>sidecar-blockchain/contracts/transfer-search/</c>.</summary>
-    private sealed record SearchBody(
-        [property: JsonPropertyName("network")] string Network,
-        [property: JsonPropertyName("token")] string Token,
-        [property: JsonPropertyName("from")] string From,
-        [property: JsonPropertyName("to")] string To,
-        [property: JsonPropertyName("amount")] string Amount,
-        [property: JsonPropertyName("sinceMs")] long SinceMs);
-
-    private sealed record SearchResponse(
-        [property: JsonPropertyName("matches")] List<SearchMatchBody?>? Matches,
-        [property: JsonPropertyName("solidBlockTimestampMs")] long? SolidBlockTimestampMs);
-
-    private sealed record SearchMatchBody(
-        [property: JsonPropertyName("txHash")] string? TxHash);
-
-    /// <summary>T179 — <c>sidecar-ethereum/contracts/signing-record/</c>.</summary>
-    private sealed record SigningRecordBody(
-        [property: JsonPropertyName("network")] string Network,
-        [property: JsonPropertyName("blockchainTransactionId")] string BlockchainTransactionId,
-        [property: JsonPropertyName("from")] string From);
-
-    private sealed record SigningRecordResponse(
-        [property: JsonPropertyName("record")] JsonElement Record,
-        [property: JsonPropertyName("sender")] SigningSenderBody? Sender);
-
-    private sealed record SignedRecordBody(
-        [property: JsonPropertyName("hashes")] List<string?>? Hashes,
-        [property: JsonPropertyName("nonceConflict")] bool? NonceConflict,
-        [property: JsonPropertyName("mined")] SignedMinedBody? Mined);
-
-    private sealed record SignedMinedBody(
-        [property: JsonPropertyName("status")] int? Status,
-        [property: JsonPropertyName("final")] bool? Final);
-
-    private sealed record SigningSenderBody(
-        [property: JsonPropertyName("address")] string? Address,
-        [property: JsonPropertyName("journalNext")] int? JournalNext,
-        [property: JsonPropertyName("latestNonce")] int? LatestNonce,
-        [property: JsonPropertyName("pendingNonce")] int? PendingNonce,
-        [property: JsonPropertyName("missingNonces")] int? MissingNonces);
+        [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd);
 
     private sealed record VerifyBody(
         [property: JsonPropertyName("network")] string Network,

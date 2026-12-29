@@ -11,7 +11,7 @@ using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.Transactions.Application.Transfers;
 
-/// <summary>Why a payout or refund row may not leave right now (07 §9.35 <c>blockReason</c>).</summary>
+/// <summary>Why a payout or buyer refund row may not leave right now (07 §9.35 <c>blockReason</c>).</summary>
 public enum OutboundBlockReason
 {
     /// <summary>The transaction is under emergency hold. Temporary.</summary>
@@ -25,13 +25,6 @@ public enum OutboundBlockReason
 
     /// <summary>Buyer refund only: the seller's payout left, or it is unknown whether it did.</summary>
     PAYOUT_MAY_HAVE_LEFT,
-
-    /// <summary>
-    /// Payout and every refund: the recipient is on the active sanctions list
-    /// (<see cref="SanctionedDestinations"/>). Lasts until the address is taken
-    /// off the list.
-    /// </summary>
-    DESTINATION_SANCTIONED,
 }
 
 /// <summary>
@@ -71,12 +64,6 @@ public enum OutboundBlockReason
 /// money that is not the escrowed total, and sweeps stay inside the platform. A
 /// dispute does not stop a buyer refund: the transaction is already terminal
 /// and the refund is what the buyer asks for.
-/// </para>
-/// <para>
-/// <b>Sanctioned recipient (T177).</b> Checked for every one of those types,
-/// under the same lock and just before the stamp: <see cref="ClaimAsync"/> for
-/// the payout and the buyer refund, <see cref="ClaimOtherRefundAsync"/> for the
-/// other refunds.
 /// </para>
 /// </remarks>
 public static class PayoutRefundExclusivity
@@ -138,28 +125,18 @@ public static class PayoutRefundExclusivity
         bool HasUnsentPayout)
     {
         /// <summary>Why a row of <paramref name="type"/> may not leave; null = it may.</summary>
-        /// <param name="type">The row's type.</param>
-        /// <param name="destinationSanctioned">
-        /// The row's recipient is on the list. Named before a hold or dispute,
-        /// because it outlasts them; after the two reasons that settle the row
-        /// itself (it is closed, or a person has to look at the chain first).
-        /// </param>
-        public OutboundBlockReason? BlockFor(BlockchainTransactionType type, bool destinationSanctioned) => type switch
+        public OutboundBlockReason? BlockFor(BlockchainTransactionType type) => type switch
         {
             BlockchainTransactionType.SELLER_PAYOUT =>
                 OnRefundPath ? OutboundBlockReason.REFUND_STARTED
-                : destinationSanctioned ? OutboundBlockReason.DESTINATION_SANCTIONED
                 : IsOnHold ? OutboundBlockReason.TRANSACTION_ON_HOLD
                 : HasActiveDispute ? OutboundBlockReason.ACTIVE_DISPUTE
                 : null,
             BlockchainTransactionType.BUYER_REFUND =>
                 PayoutMayHaveLeft ? OutboundBlockReason.PAYOUT_MAY_HAVE_LEFT
-                : destinationSanctioned ? OutboundBlockReason.DESTINATION_SANCTIONED
                 : IsOnHold ? OutboundBlockReason.TRANSACTION_ON_HOLD
                 : null,
-            _ => destinationSanctioned && SanctionedDestinations.Types.Contains(type)
-                ? OutboundBlockReason.DESTINATION_SANCTIONED
-                : null,
+            _ => null,
         };
     }
 
@@ -225,31 +202,23 @@ public static class PayoutRefundExclusivity
     /// <param name="FirstAttempt">This claim set the stamp, so a definite "not signed" answer may clear it.</param>
     /// <param name="Block">Why not, when it is the rule that refused; null when the row itself was no longer open.</param>
     /// <param name="PayoutClosed">An unsent payout was closed for good by this claim.</param>
-    /// <param name="Sender">
-    /// Granted: the account stored with the stamp. On a later attempt it is the
-    /// first one's, whatever is configured today; empty = none was recorded.
-    /// </param>
-    public sealed record Claim(
-        bool Granted, bool FirstAttempt, OutboundBlockReason? Block, bool PayoutClosed, string? Sender = null);
+    public sealed record Claim(bool Granted, bool FirstAttempt, OutboundBlockReason? Block, bool PayoutClosed);
 
     /// <summary>
     /// The last check before a payout or buyer refund is handed to the signer.
     /// Granted: <see cref="BlockchainTransaction.DispatchStartedAt"/> is
-    /// committed, together with the sender (<see cref="DispatchStamp"/>).
-    /// Refused: the row is as it was (PENDING, no retry spent), except
+    /// committed. Refused: the row is as it was (PENDING, no retry spent), except
     /// that an unsent payout of a refunded transaction is closed.
     /// </summary>
-    /// <param name="sender">The account the service is about to send from; whoever sends must name it.</param>
     public static async Task<Claim> ClaimAsync(
         AppDbContext db, IActiveDisputeReader disputes, Guid rowId, Guid transactionId,
-        BlockchainTransactionType type, DateTime now, CancellationToken cancellationToken, string? sender = null)
+        BlockchainTransactionType type, DateTime now, CancellationToken cancellationToken)
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockTransactionAsync(db, transactionId, cancellationToken);
 
         var state = await ReadAsync(db, disputes, transactionId, cancellationToken);
-        var sanctioned = await SanctionedDestinations.IsRowListedAsync(db, rowId, cancellationToken);
-        var block = state.BlockFor(type, sanctioned);
+        var block = state.BlockFor(type);
         if (block == OutboundBlockReason.REFUND_STARTED)
         {
             var closed = await CloseUnsentPayoutAsync(db, transactionId, null, now, cancellationToken);
@@ -280,52 +249,17 @@ public static class PayoutRefundExclusivity
             .Where(b => b.Id == rowId
                 && b.Status == BlockchainTransactionStatus.PENDING
                 && b.TxHash == null);
-        var first = await DispatchStamp.TrySetAsync(row, now, sender, cancellationToken);
-        var stored = first
-            ? sender
-            : await row.Select(b => b.FromAddress).SingleOrDefaultAsync(cancellationToken);
-        if (!first && stored is null)
+        var first = await row
+            .Where(b => b.DispatchStartedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, now), cancellationToken) == 1;
+        if (!first && !await row.AnyAsync(cancellationToken))
         {
             await dbTx.RollbackAsync(cancellationToken);
             return new Claim(false, false, null, false);
         }
 
         await dbTx.CommitAsync(cancellationToken);
-        return new Claim(true, first, null, payoutClosed, stored);
-    }
-
-    /// <summary>
-    /// T177 — the last check before a refund other than <c>BUYER_REFUND</c> is
-    /// handed to the signer: the recipient against the sanctions list, under the
-    /// same lock as <see cref="ClaimAsync"/>. Refused: nothing is written here.
-    /// The daily limit weighed the refund before this call, so its stamp
-    /// (<see cref="BlockchainTransaction.DepositRefundCountedAt"/>) stays: a
-    /// refund refused here takes room in the network's limit for up to 24 hours,
-    /// although nothing was sent.
-    /// </summary>
-    /// <param name="singleAttempt">
-    /// The network sends the row at most once without a definite answer
-    /// (<see cref="SingleAttemptSends"/>): the row is stamped here. Granted
-    /// without <see cref="Claim.FirstAttempt"/> then means it was handed over
-    /// before and must not be sent again. Other networks leave the row unstamped.
-    /// </param>
-    public static async Task<Claim> ClaimOtherRefundAsync(
-        AppDbContext db, Guid rowId, Guid transactionId, bool singleAttempt, DateTime now,
-        CancellationToken cancellationToken, string? sender = null)
-    {
-        await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockTransactionAsync(db, transactionId, cancellationToken);
-
-        if (await SanctionedDestinations.IsRowListedAsync(db, rowId, cancellationToken))
-        {
-            await dbTx.RollbackAsync(cancellationToken);
-            return new Claim(false, false, OutboundBlockReason.DESTINATION_SANCTIONED, false);
-        }
-
-        var first = singleAttempt
-            && await SingleAttemptSends.TryStampAsync(db, rowId, now, cancellationToken, sender);
-        await dbTx.CommitAsync(cancellationToken);
-        return new Claim(true, first, null, false, sender);
+        return new Claim(true, first, null, payoutClosed);
     }
 
     /// <summary>
@@ -382,19 +316,16 @@ public static class PayoutRefundExclusivity
         return true;
     }
 
-    /// <summary>A PENDING payout or refund that may not leave right now.</summary>
-    /// <param name="DestinationSanctioned">
-    /// The recipient is on the sanctions list, whichever <paramref name="Reason"/> is named.
-    /// </param>
+    /// <summary>A PENDING payout or buyer refund that may not leave right now.</summary>
     public sealed record BlockedRow(
         Guid Id, Guid TransactionId, BlockchainTransactionType Type, OutboundBlockReason Reason,
-        BlockchainNetwork Network, DateTime CreatedAt, bool DestinationSanctioned);
+        BlockchainNetwork Network, DateTime CreatedAt);
 
     /// <summary>
-    /// Every queued payout and refund that is blocked, for lists and
+    /// Every queued payout and buyer refund that is blocked, for lists and
     /// batches: a blocked row takes no batch slot, raises no "waiting for
     /// approval" and no stalled-queue alarm. The decision before a send is
-    /// <see cref="ClaimAsync"/> / <see cref="ClaimOtherRefundAsync"/>, under the lock.
+    /// <see cref="ClaimAsync"/>, under the lock.
     /// </summary>
     /// <remarks>
     /// Read one table at a time on purpose: a query joining the two tables takes
@@ -407,21 +338,19 @@ public static class PayoutRefundExclusivity
             .AsNoTracking()
             .IgnoreQueryFilters()
             .Where(b => b.Status == BlockchainTransactionStatus.PENDING
-                && SanctionedDestinations.Types.Contains(b.Type))
-            .Select(b => new { b.Id, b.TransactionId, b.Type, b.Network, b.ToAddress, b.CreatedAt })
+                && (b.Type == BlockchainTransactionType.SELLER_PAYOUT
+                    || b.Type == BlockchainTransactionType.BUYER_REFUND))
+            .Select(b => new { b.Id, b.TransactionId, b.Type, b.Network, b.CreatedAt })
             .ToListAsync(cancellationToken);
-        var listed = await SanctionedDestinations.FindListedAsync(
-            db, queued.Select(b => b.ToAddress), cancellationToken);
         var states = await ReadManyAsync(
             db, disputes, queued.Select(b => b.TransactionId).Distinct().ToList(), cancellationToken);
 
         var blocked = new List<BlockedRow>();
         foreach (var row in queued)
         {
-            var sanctioned = listed.Contains(row.Network, row.ToAddress);
-            if (states[row.TransactionId].BlockFor(row.Type, sanctioned) is { } reason)
+            if (states[row.TransactionId].BlockFor(row.Type) is { } reason)
                 blocked.Add(new BlockedRow(
-                    row.Id, row.TransactionId, row.Type, reason, row.Network, row.CreatedAt, sanctioned));
+                    row.Id, row.TransactionId, row.Type, reason, row.Network, row.CreatedAt));
         }
         return blocked;
     }
@@ -449,9 +378,8 @@ public static class PayoutRefundExclusivity
     /// Exclusive lock on the transaction's row until the caller's database
     /// transaction ends. Writing the row (unchanged) also moves its
     /// <c>RowVersion</c>: a writer that read it earlier cannot save over the claim.
-    /// The retry tool (T179) takes the same lock before it opens a failed row.
     /// </summary>
-    public static async Task LockTransactionAsync(
+    private static async Task LockTransactionAsync(
         AppDbContext db, Guid transactionId, CancellationToken cancellationToken)
     {
         var updated = await db.Set<Transaction>()

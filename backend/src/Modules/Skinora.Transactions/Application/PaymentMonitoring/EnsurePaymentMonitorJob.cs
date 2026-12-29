@@ -34,13 +34,14 @@ public enum PaymentMonitorAction
 /// </summary>
 /// <remarks>
 /// <para>
-/// This job is the reason T139 does not need a startup-only recovery hook.
-/// A monitor lost to a <em>sidecar</em> restart (which no backend hook
+/// This job is the reason T139 does not need a startup-only recovery hook
+/// like <c>PostCancelMonitorRecoveryHook</c>. Post-cancel windows are replayed
+/// once per backend start, which is enough because nothing time-critical
+/// depends on them resuming within the minute. The active window is different:
+/// a monitor lost to a <em>sidecar</em> restart (which no backend hook
 /// observes) would let the buyer's transfer land unseen and the transaction
 /// time out with the money already on-chain. A per-minute sweep closes backend
 /// restart, sidecar restart and a dropped outbox delivery with one mechanism.
-/// Post-cancel windows have the same sweep since T178
-/// (<c>EnsurePostCancelMonitorJob</c>).
 /// </para>
 /// <para>
 /// <b>How long a window stays armed (T139 decision D3, cost measured in the

@@ -36,7 +36,6 @@ public class PostCancelMonitorStarterTests : IntegrationTestBase
     private User _seller = null!;
     private User _buyer = null!;
     private RecordingOutboxService _outbox = null!;
-    private int _depositSeq;
 
     protected override async Task SeedAsync(AppDbContext context)
     {
@@ -211,7 +210,7 @@ public class PostCancelMonitorStarterTests : IntegrationTestBase
             Id = Guid.NewGuid(),
             TransactionId = transaction.Id,
             Address = DepositAddress,
-            HdWalletIndex = ++_depositSeq,
+            HdWalletIndex = (int)(DateTime.UtcNow.Ticks % int.MaxValue),
             ExpectedAmount = transaction.TotalAmount,
             ExpectedToken = token,
             MonitoringStatus = monitoringStatus,

@@ -37,12 +37,4 @@ public sealed class RateLimitAttribute : Attribute
     /// what was dropped nor see an error when Redis is down.
     /// </summary>
     public bool SilentOnReject { get; init; }
-
-    /// <summary>
-    /// T189 — when true, an unreachable limiter store does not fail the request:
-    /// this process counts by itself until the store is back. For the public
-    /// marketplace reads, which must work without Redis (05 §12.11) and must not
-    /// become unlimited because of it.
-    /// </summary>
-    public bool LocalFallback { get; init; }
 }

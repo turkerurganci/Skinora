@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Persistence;
-using Skinora.Transactions.Application.Account;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Application.Wallet;
 
@@ -16,12 +15,10 @@ namespace Skinora.Transactions.Application.Wallet;
 public sealed class ActiveTransactionCounter : IActiveTransactionCounter
 {
     private readonly AppDbContext _db;
-    private readonly IAwaitingMarketplaceOrders _orders;
 
-    public ActiveTransactionCounter(AppDbContext db, IAwaitingMarketplaceOrders? orders = null)
+    public ActiveTransactionCounter(AppDbContext db)
     {
         _db = db;
-        _orders = orders ?? NoAwaitingMarketplaceOrders.Instance;
     }
 
     public async Task<int> CountActiveUsingAddressAsync(
@@ -57,11 +54,8 @@ public sealed class ActiveTransactionCounter : IActiveTransactionCounter
         // here as of the T133a-ActiveCounterRefunded fix: before it, a user
         // whose only open row was a buyer-favour refund could not change their
         // wallet address at all (02 §12.3).
-        var transactions = await query
+        return await query
             .Where(t => !TransactionStatusSets.Terminal.Contains(t.Status))
             .CountAsync(cancellationToken);
-        // T184 — an order waiting for the seller already carries the old address.
-        return transactions + await _orders.CountUsingAddressAsync(
-            userId, role, previousAddress, cancellationToken);
     }
 }

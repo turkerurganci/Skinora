@@ -242,11 +242,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         // cooldown rule applies to the user who initiated the cancel
         // (CANCELLED_SELLER → seller; CANCELLED_BUYER → buyer; non-responsible
         // counter-parties are filtered out inside the evaluator).
-        // 05 §12.2 row 5 (T181) — P2P transactions only. Filtering the count is
-        // not enough: a user already over the P2P limit would get a new expiry
-        // from a marketplace cancel.
-        if (transaction.Channel == TransactionChannel.P2P)
-            await _cooldown.EvaluateAsync(callerUserId, cancellationToken);
+        await _cooldown.EvaluateAsync(callerUserId, cancellationToken);
 
         // 7c. 02 §14.2 — non-delivery sanction. Only a SELLER cancel from
         // PAYMENT_RECEIVED qualifies (03 §2.5 step 8: the seller gives up on

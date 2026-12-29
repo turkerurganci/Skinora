@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T179 ✓ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 3'ün tek engeli (TRON aramasının yeni isteği gerçek uçta denenmemişti) ölçümle kapandı.
+**Son güncelleme:** 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -404,26 +404,28 @@
 
 ---
 
-## F10 — Pazar Yeri (T176–T223)
+## F10 — Pazar Yeri (T176–T222)
 
-> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez. T223 sonradan eklendi (2026-12-29, E2E koşusunda bulundu); kapı (T219) onu da bekler.
+> **Bu fazın kodu ve güncel görev durumu ana dalda DEĞİL, `feature/pazar-yeri` kolundadır** (sahip kararı 2026-12-29). F10 görevi o koldan açılır, PR'ı o kola gider; ana dala yalnız faz bitince topluca birleşir. Orada biten 12 görev: T176, T177, T178, T179, T180, T181, T182, T184, T185, T187, T189 ve T223. Aşağıdaki tablo ana daldaki hâli gösterir.
+>
+> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez.
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ Tamamlandı — PR #433, doğrulama tur 1 ve dar tur 2 PASS (2026-12-29) |
-| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ Tamamlandı — PR #432, doğrulama tur 1 ve dar tur 2 PASS (2026-12-28) |
-| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ✓ Tamamlandı — PR #437, doğrulama tur 1 PASS (2026-12-29) |
-| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ✓ Tamamlandı — PR #439, doğrulama tur 3'ün tek engeli ölçümle kapandı (2026-12-30) |
-| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ Tamamlandı — PR #435, doğrulama tur 1 PASS (2026-12-29) |
-| T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ✓ Tamamlandı — PR #436, doğrulama tur 1 PASS (2026-12-29) |
-| T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ✓ Tamamlandı — PR #438, doğrulama tur 1 PASS (2026-12-29) |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ⬚ Bekliyor |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ⬚ Bekliyor |
+| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
+| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
+| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ⬚ Bekliyor |
+| T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
+| T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
-| T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ✓ Tamamlandı — PR #441, doğrulama tur 1 PASS (2026-12-29) |
-| T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
+| T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⬚ Bekliyor |
+| T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ⬚ Bekliyor |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
-| T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
+| T187 | Pazar yeri için ikinci Steam okuma hesabı | ⬚ Bekliyor |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
-| T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
+| T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ⬚ Bekliyor |
 | T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
 | T192 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
@@ -457,7 +459,6 @@
 | T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
-| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ Tamamlandı — PR #442, doğrulama tur 1 PASS (2026-12-29) |
 
 ---
 

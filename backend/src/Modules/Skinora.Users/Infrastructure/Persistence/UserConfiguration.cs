@@ -65,10 +65,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasDefaultValue(0);
 
-        builder.Property(u => u.P2PCompletedTransactionCount)
-            .IsRequired()
-            .HasDefaultValue(0);
-
         builder.Property(u => u.SuccessfulTransactionRate)
             .HasPrecision(5, 4);
 

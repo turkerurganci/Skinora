@@ -92,57 +92,6 @@ groups:
             beklediği: skinora_backend_outbound_awaiting_approval_oldest_seconds
             (DEPLOY_RUNBOOK §M).
 
-      # T177 (05 §12.6, §12.12) — a payout or refund whose recipient is on the
-      # sanctions list. One alert instance per row (label row): a second row is
-      # announced on its own, the same row is not announced again as a new alarm
-      # (only the money route's standing 4 h reminder). No address in the text:
-      # it leaves the platform.
-      - uid: outbound-destination-sanctioned
-        title: Yaptırımlı Hedef Adres
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max by (network, type, row) (skinora_backend_outbound_sanctioned_destination) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [0]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 1m
-        execErrState: KeepLast
-        labels:
-          severity: warning
-          category: money
-        annotations:
-          summary: '{{ .Labels.network }} ağında bir ödeme ya da iade bekletiliyor: hedef adres yaptırım listesinde'
-          description: >-
-            Çıkmayı bekleyen satırın ({{ .Labels.type }}, kayıt no {{ .Labels.row }})
-            hedef adresi yaptırım listesinde. Satır gönderilmez, deneme hakkı
-            harcanmaz; admin onayı bunu geçersiz kılmaz ve para başka adrese
-            yönlendirilemez. Adres listede yanlışlıkla duruyorsa yaptırım
-            listesinden çıkarın: satır bir sonraki turda kendiliğinden gider
-            (işlem dondurulduysa dondurmayı da kaldırın). Doğruysa bekler
-            (DEPLOY_RUNBOOK §M.5).
-
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner
       # for whoever had the panel open.
@@ -297,12 +246,7 @@ groups:
             sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
             gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
             notifications.refund-blocked-admin (iade yapılamadı: tutar alt sınırın
-            altında ya da ücretlerden sonra eksi, ya da işlemde kaynağı bilinmeyen eski
-            bir iade var, ya da gelen ödemeye 10 denemede karar verilemedi — para
-            depozitte kalır),
-            notifications.refund-without-accepted-payment-admin (iade istendi ama işlemde
-            kabul edilmiş ödeme kaydı yok: iade eskisi gibi açıldı — göndermeden önce
-            paranın depozite geldiğini zincirde doğrulayın),
+            altında ya da ücretlerden sonra eksi — para depozitte kalır),
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin
@@ -634,25 +578,23 @@ groups:
       # T151 (08 §3.7.4, §3.7.8) — bir depozitin token bakiyesi, izleyicinin
       # gördüğü transferlerle uyuşmuyor: sağlayıcı bir log'u hata vermeden
       # atlamış olabilir (T142'de Tenderly'de ölçüldü). Ödeme görülmemiş
-      # olabilir. Sayaç artışı 7 saat görünür kalır: mutabakat 6 saatte bir çalışır
-      # (T180) ve pencere aralıktan kısa olsaydı alarm, sapma sürerken sonraki
-      # turdan önce kendiliğinden kapanırdı (öneriyle kaydedildi — ⚠).
+      # olabilir. Sayaç artışı 2 saat görünür kalır (saatlik mutabakat).
       - uid: ethereum-deposit-balance-mismatch
         title: Ethereum Depozit Bakiyesi Uyuşmuyor
         condition: C
         data:
           - refId: A
             relativeTimeRange:
-              from: 25200
+              from: 7200
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_reconciliation_mismatch_total[7h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_reconciliation_mismatch_total[2h])) or vector(0)
               instant: true
               refId: A
           - refId: C
             relativeTimeRange:
-              from: 25200
+              from: 7200
               to: 0
             datasourceUid: __expr__
             model:
@@ -675,7 +617,7 @@ groups:
         annotations:
           summary: 'Bir Ethereum depozitinin bakiyesi izleyicinin gördüğü transferlerle uyuşmuyor'
           description: >-
-            6 saatlik mutabakat, kesinleşmiş bloktaki USDT/USDC bakiyesi ödeme
+            Saatlik mutabakat, kesinleşmiş bloktaki USDT/USDC bakiyesi ödeme
             izleyicisinin aldığı Transfer günlüklerinden farklı değişmiş bir depozit
             buldu — bir transfer kaçırıldı (eth_getLogs'a hata vermeden eksik cevap
             veren bir sağlayıcı). Bir alıcının ödemesi depozitte görülmeden duruyor
@@ -1685,129 +1627,25 @@ groups:
             (ve TRONGRID_DAILY_REQUEST_BUDGET'ı) yükseltin ya da
             PAYMENT_HOLDING_POLLING_INTERVAL_MS'yi uzatın (DEPLOY_RUNBOOK §B, §D).
 
-      # T180 (08 §11.7) — Ethereum sağlayıcı kotası, ÖNLEYİCİ yarı: son 24 saatin
-      # compute unit (CU) toplamı × 30, aylık bütçenin %80'ini 1 saat aşarsa.
-      # Pencere 24 saattir: bakiye mutabakatı 6 saatte bir çalışır, 1 saatlik
-      # pencere turun toplandığı saatte yanlış çalardı. Sayaç servisin kendi
-      # sayımıdır (yöntem başına yayımlanan CU fiyatı; başarısız ve yinelenen
-      # istekler dahil), sağlayıcının faturasını okumaz. Bütçe serisi yalnız
-      # birincil sağlayıcı için yayımlanır; bölme yalnız onu eşler.
-      - uid: ethereum-quota-projection
-        title: Ethereum RPC Aylık Kota Tahmini
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 86400
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_compute_units_total[24h])) * 30 / max by (provider) (skinora_ethereum_rpc_monthly_compute_unit_budget)) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 86400
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [0.8]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 1h
-        execErrState: KeepLast
-        labels:
-          severity: warning
-          category: money
-        annotations:
-          summary: 'Ethereum RPC kullanımı aylık kotanın yüzde 80''ini aşma yolunda'
-          description: >-
-            Son 24 saatte Ethereum servisinin harcadığı compute unit, 30 güne yayıldığında
-            birincil sağlayıcının aylık bütçesinin (ETHEREUM_RPC_MONTHLY_CU_BUDGET) yüzde
-            80'ini aşıyor. Kota bitince servis yedek sağlayıcıya geçer; o da dolarsa
-            Ethereum donar. Ücretli plana geçmek proje sahibinin kararıdır ve bu alarm
-            gelince sahibe yeniden sorulur (karar 2026-12-27; seçenekler 08 §11.6). Hangi
-            çağrının harcadığını "Skinora — Networks" panosundaki yöntem grafiği gösterir;
-            sayım servisin kendisinindir, sağlayıcı panelindeki sayıyla karşılaştırın
-            (DEPLOY_RUNBOOK §J).
-
-      # T180 (08 §11.7) — kotanın İKİNCİ yarısı: birincil sağlayıcı bir isteği
-      # kota / hız sınırı yüzünden reddetti (HTTP 429, JSON-RPC 429 ya da
-      # -32005). İlk ret çalar. Sayaç süreç başında 0 olarak yayımlanır; öyle
-      # olmasa increase() ilk reddi göremezdi. Yedeğin retleri panodadır.
-      - uid: ethereum-quota-rejections
-        title: Ethereum RPC Kota Retleri
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 3600
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_quota_rejections_total[1h])) and on (provider) skinora_ethereum_rpc_monthly_compute_unit_budget) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 3600
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [0]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 0m
-        execErrState: KeepLast
-        labels:
-          severity: critical
-          category: money
-        annotations:
-          summary: 'Birincil Ethereum RPC sağlayıcısı istekleri kota yüzünden reddediyor (429)'
-          description: >-
-            Son bir saatte birincil Ethereum sağlayıcısı en az bir isteği 429 ile reddetti:
-            ya aylık kota bitti ya da saniyelik hız sınırı aşıldı. Servis yedek sağlayıcıya
-            geçer; yedek de reddederse ödemeler görülmez ve Ethereum donar.
-            ethereum-quota-projection da çalıyorsa aylık kota bitiyordur: ücretli plan proje
-            sahibine sorulur (08 §11.6). Çalmıyorsa hız sınırıdır:
-            ETHEREUM_RECONCILIATION_CU_PER_SECOND'a ve sağlayıcı paneline bakın
-            (DEPLOY_RUNBOOK §J).
-
       # T151 (08 §3.7.4 "Yerel ETH") — bir depozite yakıt olmayan ETH geldi.
       # Transfer log'u olmadığı için yalnız bakiye mutabakatı görür; otomatik
-      # iade yok, karar admin'in. Pencere 7 saat: mutabakat 6 saatte bir (T180).
+      # iade yok, karar admin'in.
       - uid: ethereum-deposit-native-eth
         title: Ethereum Depozitine Yerel ETH Geldi
         condition: C
         data:
           - refId: A
             relativeTimeRange:
-              from: 25200
+              from: 7200
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_native_eth_received_total[7h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_native_eth_received_total[2h])) or vector(0)
               instant: true
               refId: A
           - refId: C
             relativeTimeRange:
-              from: 25200
+              from: 7200
               to: 0
             datasourceUid: __expr__
             model:
@@ -1830,16 +1668,15 @@ groups:
         annotations:
           summary: 'Bir Ethereum depozitine yakıt olmayan yerel ETH geldi'
           description: >-
-            6 saatlik mutabakat, bir depozitin ETH bakiyesinin o bloklarda yakıt
+            Saatlik mutabakat, bir depozitin ETH bakiyesinin o bloklarda yakıt
             cüzdanının kaydettiği yakıttan fazla arttığını gördü. ETH ödemesi Transfer
             günlüğü bırakmaz; bu yüzden backend'e hiçbir şey ulaşmadı ve hiçbir şey
             kendiliğinden iade edilmez (08 §3.7.4). Depoziti, işlemi ve wei cinsinden
             tutarı Ethereum servisinin hata günlüğü yazar.
 
       # T151 (08 §3.7.4) — mutabakat sessiz kalmaz: `finalized` 25 dakikadan
-      # eskiyse (arşiv derinliği) ya da okuma düşerse tur atlanır, sayılır ve 1
-      # saat sonra yeniden denenir (T180); 2,5 aralık boyunca hiç tur
-      # tamamlanmazsa bu kural çalar (6 saatlik aralıkta 15 saat).
+      # eskiyse (arşiv derinliği) ya da okuma düşerse tur atlanır ve sayılır;
+      # 2,5 aralık boyunca hiç tur tamamlanmazsa bu kural çalar.
       - uid: ethereum-reconciliation-stale
         title: Ethereum Mutabakatı Çalışmıyor
         condition: C
@@ -1878,9 +1715,8 @@ groups:
         annotations:
           summary: 'Ethereum bakiye mutabakatı 2,5 aralıktır tamamlanmadı'
           description: >-
-            ETHEREUM_RECONCILIATION_INTERVAL_MS'nin 2,5 katından (6 saatlik varsayılanda
-            15 saat) uzun süredir hiçbir mutabakat turu bitmedi; atlanan tur saat başı
-            yeniden denenir. Kesinleşmiş blok 25 dk'dan eskiyse (o derinlikte
+            ETHEREUM_RECONCILIATION_INTERVAL_MS'nin 2,5 katından uzun süredir hiçbir
+            mutabakat turu bitmedi. Kesinleşmiş blok 25 dk'dan eskiyse (o derinlikte
             durum okumak arşiv erişimi isteyebilir: Chainstack'te istek başına 2 RU,
             PublicNode'da imkânsız) ya da bir bakiye okuması başarısız olursa turlar
             atlanır ve skinora_ethereum_reconciliation_skipped_total{reason}'da sayılır.
@@ -2089,7 +1925,7 @@ groups:
           description: >-
             Ethereum servisinin JSON-RPC isteklerinin (bütün sağlayıcılar, yöntemler ve
             sonuçlar) yüzde 95'lik dilimi 15 dakikadır 3 saniyenin üstünde. Yavaş
-            okumalar izleyicinin yetişmesini, 6 saatlik mutabakatı ve backend'in 10
+            okumalar izleyicinin yetişmesini, saatlik mutabakatı ve backend'in 10
             saniyelik bakiye parçalarını (reconciliation-network-failed) uzatır,
             gönderimler daha uzun bekler. Sağlayıcıların durum sayfalarına ve
             skinora_ethereum_rpc_failover_total'a bakın; bir sağlayıcı yavaş kalırsa
@@ -2187,59 +2023,10 @@ groups:
             Backend'in bir ağdaki (etiket network) son mutabakat turu, ağın servisi
             bakiye anlık görüntüsüne cevap veremediği için yarıda kaldı — defteri bu
             turda kontrol edilmedi. Alarm, o ağın sonraki bir turu tamamlanınca kalkar
-            (tur reconciliation.schedule_cron ile çalışır). Bakiyeler 30 saniyelik zaman
-            aşımı altında 10'ar adreslik parçalarla okunur ve düşen parça 30 saniye arayla
-            iki kez daha denenir; bu alarm üçü de düştü demektir. Yavaş bir sağlayıcı
-            (ethereum-rpc-latency-high) ya da çökmüş servis burada görünür
-            (DEPLOY_RUNBOOK §J).
-
-      # T180 (08 §11.8, öneriyle kaydedildi — ⚠) — defter mutabakatı artık bütün
-      # izlenen adresleri okur ve adres sayısıyla uzar. İlk ölçü süren turu, ikincisi
-      # bitmiş son turu verir (tur iki değerlendirme arasında bitse de görülür);
-      # sonraki tur bir saatten kısa sürünce kalkar.
-      - uid: reconciliation-run-too-long
-        title: Defter Mutabakatı Turu Bir Saati Geçti
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: (max(time() - (skinora_backend_reconciliation_run_started_timestamp_seconds > 0)) > max(skinora_backend_reconciliation_last_run_duration_seconds)) or max(skinora_backend_reconciliation_last_run_duration_seconds) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [3600]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 0m
-        execErrState: KeepLast
-        labels:
-          severity: warning
-          category: money
-        annotations:
-          summary: 'Günlük defter mutabakatı bir saatten uzun sürüyor'
-          description: >-
-            Backend'in defter mutabakatı turu (bütün ağlar, art arda) bir saati geçti. Tur
-            yalnız okur; hiçbir ödemeyi durdurmaz ya da başlatmaz ve her adresi okunduğu
-            anın defteriyle karşılaştırır, sonucu geçersiz değildir. Uzamanın nedeni izlenen
-            adres sayısı, yavaş bir sağlayıcı ya da yinelenen parçalardır: backend
-            günlüğünde "Reconciliation of" satırlarına bakın (DEPLOY_RUNBOOK §J).
+            (tur reconciliation.schedule_cron ile çalışır). Ethereum'da anlık görüntü 10
+            saniyelik istemci zaman aşımı altında 20'şer adreslik parçalarla okunur;
+            yavaş bir sağlayıcı (ethereum-rpc-latency-high) ya da çökmüş servis burada
+            görünür (DEPLOY_RUNBOOK §J).
 
       - uid: gas-fee-fallback-charged
         title: Canlı Tahmin Olmadan Gas Ücreti Kesildi
@@ -2489,168 +2276,6 @@ groups:
             gönderir; başka her değer ya da satırın olmaması (migration'ları uygulayın)
             durdurur. Sürdükçe backend her dakika "Outgoing transfers are paused" günlük
             satırı yazar.
-
-  # ===========================================================================
-  # T223 — the background jobs that keep themselves alive (outbox dispatcher,
-  # payment deadline scanner, heartbeat) and Hangfire's own schedulers. Every
-  # rule is a money alarm: without the outbox a confirmed payment moves no
-  # transaction, without the scanner no deadline ends. None of the path to the
-  # operator goes through the outbox or a Hangfire job: the backend's keeper
-  # loop publishes the series, Grafana sends the message. DEPLOY_RUNBOOK §R.
-  # ===========================================================================
-  - orgId: 1
-    name: Skinora Job Chain Alerts
-    folder: Skinora Alarmları
-    interval: 1m
-    rules:
-      # The keeper restarts a chain after 120 s of silence, so 5 min means the
-      # restart did not work (or the keeper itself is not running: the series
-      # is a time, it ages when nobody writes it). A stopped backend has no
-      # series at all: this rule then reads vector(0) and backend-down fires.
-      - uid: job-chain-stopped
-        title: Kendini Yenileyen Arka Plan İşi Durdu
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [300]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 1m
-        execErrState: KeepLast
-        labels:
-          severity: critical
-          category: money
-        annotations:
-          summary: '{{ .Labels.chain }} işi 5 dakikadan uzun süredir çalışmıyor'
-          description: >-
-            Bu iş kendini her turda yeniden kurar; durursa backend'in bekçisi onu 2 dakika
-            içinde yeniden başlatır. Alarm, bekçinin de başaramadığını gösterir. İşe göre
-            sonuç: outbox-dispatcher durduysa kesinleşen ödeme işlemi ilerletmez, bildirim
-            çıkmaz; deadline-scanner durduysa süresi dolan işlem kapanmaz; heartbeat
-            durduysa yeniden başlatma sonrası süre telafisi yanlış hesaplanır. Üçü birden
-            geldiyse veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o
-            yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
-            DEPLOY_RUNBOOK §R.
-
-      # A row is PENDING only until the dispatcher first reads it (a failed one
-      # turns FAILED with its own retry time), so an old PENDING row means the
-      # dispatcher is not working even when its chain runs.
-      - uid: outbox-not-draining
-        title: Olay Kuyruğu İlerlemiyor
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [300]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 1m
-        execErrState: KeepLast
-        labels:
-          severity: critical
-          category: money
-        annotations:
-          summary: 'Olay kuyruğunda 5 dakikadan uzun süredir işlenmemiş kayıt var'
-          description: >-
-            Olay kuyruğu (outbox) para olaylarını taşır: ödeme kesinleşti, satıcı ödemesi
-            gitti, iade gitti. En eski işlenmemiş kaydın yaşı 5 dakikayı geçti; işlemler
-            ilerlemiyor, bildirimler çıkmıyor. Kayıtlar kaybolmaz: kuyruk yeniden
-            çalışınca yazılış sırasıyla işlenir. job-chain-stopped alarmı da varsa kök
-            neden odur; yoksa iş çalışıyor ama kuyruğun kilidi başka bir veritabanı
-            oturumunda kalmış olabilir (DEPLOY_RUNBOOK §R).
-
-      # Hangfire's poll for delayed (or recurring) jobs is not doing its work.
-      # For the delayed ones the keeper queues them itself, late by 20-30 s; for
-      # the recurring ones nothing does. max_over_time: a pass that found
-      # nothing late between two that did must not restart the 5 minutes.
-      - uid: job-scheduler-stalled
-        title: Arka Plan İşlerinin Zamanlayıcısı Takıldı
-        condition: C
-        data:
-          - refId: A
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: prometheus
-            model:
-              expr: max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)
-              instant: true
-              refId: A
-          - refId: C
-            relativeTimeRange:
-              from: 300
-              to: 0
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator:
-                    type: gt
-                    params: [0]
-                  operator:
-                    type: and
-                  reducer:
-                    type: last
-              refId: C
-        for: 5m
-        execErrState: KeepLast
-        labels:
-          severity: critical
-          category: money
-        annotations:
-          summary: 'Hangfire zamanlayıcısı ({{ .Labels.scheduler }}) vakti gelen işleri 5 dakikadır kuyruğa koymuyor'
-          description: >-
-            Olası neden: kopan bir bağlantının veritabanı oturumu hâlâ açık ve
-            zamanlayıcının kilidini tutuyor. scheduler=delayed ise gecikmeli işleri
-            backend'in bekçisi 20-30 saniye geç de olsa kuyruğa koyar: sistem çalışır ama
-            yedeksizdir. scheduler=recurring ise düzenli işler (ödeme gönderimi, teslim
-            doğrulaması, mutabakat) hiç çalışmıyor, para beklemede. Kilidi tutan oturumu
-            bulup kapatma adımları DEPLOY_RUNBOOK §R içindedir.
-
 
   # ===========================================================================
   # T170 — per-network monitoring ("ağ başına alarmlar": the chain is not

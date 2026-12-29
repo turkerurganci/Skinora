@@ -46,12 +46,12 @@ public sealed class PostCancelMonitorStartDispatcher
         // here would leave the outbox row FAILED and re-read at the head of the
         // oldest-first outbox batch on every poll, for good — enough of them
         // would stall every other event. Log and stop instead: the address is
-        // already in a POST_CANCEL_* status, so EnsurePostCancelMonitorJob
-        // registers it once the service is configured.
+        // already in a POST_CANCEL_* status, so PostCancelMonitorRecoveryHook
+        // registers it on the restart that configures the service.
         if (!_services.IsConfigured(notification.Network))
         {
             _logger.LogError(
-                "Post-cancel monitor start not sent: {Network} has no blockchain service configured — address={Address} transactionId={TransactionId}; EnsurePostCancelMonitorJob registers it once the service is configured.",
+                "Post-cancel monitor start not sent: {Network} has no blockchain service configured — address={Address} transactionId={TransactionId}; the startup recovery hook registers it once the service is configured.",
                 notification.Network, notification.Address, notification.TransactionId);
             return;
         }

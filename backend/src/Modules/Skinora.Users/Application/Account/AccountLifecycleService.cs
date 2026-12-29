@@ -31,7 +31,6 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
     private readonly IAuthAccountAnonymizer _authAnonymizer;
     private readonly IVisitAccountAnonymizer _visitAnonymizer;
     private readonly TimeProvider _clock;
-    private readonly IMarketplaceAccountLifecycle _marketplace;
 
     public AccountLifecycleService(
         AppDbContext db,
@@ -39,8 +38,7 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         INotificationAccountAnonymizer notificationAnonymizer,
         IAuthAccountAnonymizer authAnonymizer,
         IVisitAccountAnonymizer visitAnonymizer,
-        TimeProvider clock,
-        IMarketplaceAccountLifecycle? marketplace = null)
+        TimeProvider clock)
     {
         _db = db;
         _activeTransactions = activeTransactions;
@@ -48,40 +46,29 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         _authAnonymizer = authAnonymizer;
         _visitAnonymizer = visitAnonymizer;
         _clock = clock;
-        _marketplace = marketplace ?? NoMarketplaceAccountLifecycle.Instance;
     }
 
     public async Task<AccountDeactivateOutcome> DeactivateAsync(
         Guid userId, CancellationToken cancellationToken)
     {
-        if (!await LiveUser(userId).AnyAsync(cancellationToken))
-            return new AccountDeactivateOutcome.UserNotFound();
+        var user = await LoadLiveUserAsync(userId, cancellationToken);
+        if (user is null) return new AccountDeactivateOutcome.UserNotFound();
 
         if (await _activeTransactions.HasActiveTransactionsAsync(userId, cancellationToken))
             return new AccountDeactivateOutcome.HasActiveTransactions();
 
-        await _marketplace.EnsureAsync(userId, cancellationToken);
-        // T184 — listings are not touched: a deactivated seller's are hidden by
-        // the publish condition and come back with the account (06 §9.11).
-        var outcome = await RunLockedAsync<AccountDeactivateOutcome>(userId, async (locked, now, ct) =>
-        {
-            if (locked is null) return new AccountDeactivateOutcome.UserNotFound();
-            if (await _activeTransactions.HasActiveTransactionsAsync(userId, ct))
-                return new AccountDeactivateOutcome.HasActiveTransactions();
+        var now = _clock.GetUtcNow().UtcDateTime;
+        user.IsDeactivated = true;
+        user.DeactivatedAt = now;
 
-            locked.IsDeactivated = true;
-            locked.DeactivatedAt = now;
-            await _db.SaveChangesAsync(ct);
-            return new AccountDeactivateOutcome.Success(now);
-        }, cancellationToken);
-        if (outcome is not AccountDeactivateOutcome.Success) return outcome;
+        await _db.SaveChangesAsync(cancellationToken);
 
         // Session termination (02 §19, 07 §5.17 U13). Refresh token rows are
         // revoked but not soft-deleted — the user can log back in and the row
         // history remains observable for audit.
         await _authAnonymizer.RevokeAllSessionsAsync(userId, cancellationToken);
 
-        return outcome;
+        return new AccountDeactivateOutcome.Success(now);
     }
 
     public async Task<AccountDeleteOutcome> DeleteAsync(
@@ -90,60 +77,27 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         if (!string.Equals(confirmation, DeleteConfirmationPhrase, StringComparison.Ordinal))
             return new AccountDeleteOutcome.ConfirmationInvalid();
 
-        if (!await LiveUser(userId).AnyAsync(cancellationToken))
-            return new AccountDeleteOutcome.UserNotFound();
+        var user = await LoadLiveUserAsync(userId, cancellationToken);
+        if (user is null) return new AccountDeleteOutcome.UserNotFound();
 
         if (await _activeTransactions.HasActiveTransactionsAsync(userId, cancellationToken))
             return new AccountDeleteOutcome.HasActiveTransactions();
 
-        await _marketplace.EnsureAsync(userId, cancellationToken);
-        return await RunLockedAsync<AccountDeleteOutcome>(userId, async (locked, now, ct) =>
-        {
-            if (locked is null) return new AccountDeleteOutcome.UserNotFound();
-            if (await _activeTransactions.HasActiveTransactionsAsync(userId, ct))
-                return new AccountDeleteOutcome.HasActiveTransactions();
-            return await AnonymizeAsync(locked, now, ct);
-        }, cancellationToken);
-    }
-
-    /// <summary>
-    /// T184 (05 §12.5) — runs <paramref name="step"/> in a transaction that first
-    /// locks the user's marketplace row, then reads the account again: the checks
-    /// made before the lock only answer a hopeless request early, the ones that
-    /// count are made under it. Otherwise an order placed in between would be left
-    /// with a closed account. Repeated from the start when it is a deadlock victim.
-    /// </summary>
-    private Task<TOutcome> RunLockedAsync<TOutcome>(
-        Guid userId,
-        Func<User?, DateTime, CancellationToken, Task<TOutcome>> step,
-        CancellationToken cancellationToken)
-        => DeadlockRetry.RunAsync(async ct =>
-        {
-            await using var dbTx = await _db.Database.BeginTransactionAsync(ct);
-            await _marketplace.LockAsync(userId, ct);
-            var outcome = await step(
-                await LiveUser(userId).FirstOrDefaultAsync(ct), _clock.GetUtcNow().UtcDateTime, ct);
-            await dbTx.CommitAsync(ct);
-            return outcome;
-        }, cancellationToken, beforeRetry: _db.ChangeTracker.Clear);
-
-    private async Task<AccountDeleteOutcome> AnonymizeAsync(
-        User user, DateTime now, CancellationToken cancellationToken)
-    {
-        var userId = user.Id;
+        var now = _clock.GetUtcNow().UtcDateTime;
 
         // WP12 (T36) — account deletion fans PII anonymization across three
         // SaveChanges round-trips (User, then notification preferences/
         // deliveries, then auth refresh tokens). All three services share the
-        // same scoped AppDbContext, so the one explicit DB transaction around
-        // them (RunLockedAsync) makes the whole 06 §6.2 anonymization atomic: a
-        // failure between steps can no longer leave the User anonymized while
+        // same scoped AppDbContext, so wrapping them in one explicit DB
+        // transaction makes the whole 06 §6.2 anonymization atomic: a failure
+        // between steps can no longer leave the User anonymized while
         // notification ExternalIds or refresh-token DeviceInfo/IpAddress still
         // carry PII. No retry execution strategy is configured on AppDbContext,
         // so BeginTransactionAsync is used directly (same pattern as
         // TransactionCancellationService). Cache eviction inside the auth
         // anonymizer is not transactional, but a rolled-back delete only forces
         // a benign DB re-read of a token that is, in fact, still valid.
+        await using var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken);
 
         // 06 §6.2 — anonymize User fields that carry PII. Transaction /
         // TransactionHistory / AuditLog / UserLoginLog rows are untouched
@@ -179,15 +133,15 @@ public sealed class AccountLifecycleService : IAccountLifecycleService
         await _notificationAnonymizer.AnonymizeAsync(userId, cancellationToken);
         await _authAnonymizer.AnonymizeSessionsAsync(userId, cancellationToken);
 
-        // T184 — last: open listings close and the marketplace's personal fields
-        // are emptied (06 §9.11).
-        await _marketplace.EraseAsync(userId, now, cancellationToken);
+        await dbTx.CommitAsync(cancellationToken);
 
         return new AccountDeleteOutcome.Success(now);
     }
 
-    private IQueryable<User> LiveUser(Guid userId)
-        => _db.Set<User>().Where(u => u.Id == userId && !u.IsDeactivated);
+    private async Task<User?> LoadLiveUserAsync(Guid userId, CancellationToken cancellationToken)
+        => await _db.Set<User>()
+            .FirstOrDefaultAsync(
+                u => u.Id == userId && !u.IsDeactivated, cancellationToken);
 
     private static void AnonymizeUserInPlace(User user, DateTime now)
     {

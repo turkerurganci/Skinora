@@ -15,13 +15,8 @@ namespace Skinora.Shared.Sanctions;
 /// <para>
 /// Idempotency: if the user already has a PENDING account-level
 /// <c>SANCTIONS_MATCH</c> flag, the handler skips re-creating the flag.
-/// The emergency-hold cascade still runs (T177): an active transaction that is
-/// not on hold is frozen. It skips transactions already on hold, so repeated
-/// invocations are safe.
-/// </para>
-/// <para>
-/// The implementation may clear the <c>DbContext</c> change tracker (retry
-/// after a concurrent change); callers keep no unsaved work across the call.
+/// The underlying emergency-hold cascade is also idempotent (skips
+/// transactions already on hold), so repeated invocations are safe.
 /// </para>
 /// </remarks>
 public interface ISanctionsViolationHandler
@@ -52,8 +47,7 @@ public interface ISanctionsViolationHandler
     /// <summary>
     /// Admin retroaktif scan (AD23 POST /admin/sanctions/addresses sonrası).
     /// Belirli bir adresi aynı ağda ödeme ya da iade adresi olarak
-    /// (UserWalletAddress, T146) tutan ya da bitmemiş bir işleme sabitlemiş
-    /// (T177) kullanıcılar için sanctions
+    /// (UserWalletAddress, T146) tutan kullanıcılar için sanctions
     /// match'i kaydeder. Caller (admin service) eşleşen kullanıcıları zaten
     /// listeler ve her biri için bu metodu çağırır.
     /// </summary>

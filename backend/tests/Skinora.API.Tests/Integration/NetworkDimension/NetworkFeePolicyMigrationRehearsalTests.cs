@@ -106,9 +106,8 @@ public class NetworkFeePolicyMigrationRehearsalTests : IntegrationTestBase
         // + 2 T169a rows (deposit refund daily limit per network)
         // + 1 T172a row (outbound.dispatch_paused)
         // + 3 T172g rows (settlement trace: second sighting, read interval, protection overdue)
-        // + 2 T172s rows (visit retention, daily cap of visit steps)
-        // + 44 T182 rows (marketplace, 06 §9.7).
-        Assert.Equal("129", Assert.Single(await QueryAsync(
+        // + 2 T172s rows (visit retention, daily cap of visit steps).
+        Assert.Equal("85", Assert.Single(await QueryAsync(
             "SELECT CAST(COUNT(*) AS nvarchar(10)) AS Value FROM SystemSettings")));
     }
 

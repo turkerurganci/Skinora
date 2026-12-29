@@ -13,12 +13,6 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     // --- Status ---
     public TransactionStatus Status { get; set; }
 
-    /// <summary>
-    /// T181 (05 §12.2 row 1) — P2P or marketplace; set when the row is created
-    /// and never changed. P2P's limits, ban and list count P2P rows only.
-    /// </summary>
-    public TransactionChannel Channel { get; set; } = TransactionChannel.P2P;
-
     // --- Parties ---
     public Guid SellerId { get; set; }
     public Guid? BuyerId { get; set; }
@@ -100,18 +94,6 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     public DateTime? AcceptDeadline { get; set; }
     public DateTime? SellerConfirmDeadline { get; set; }
     public DateTime? PaymentDeadline { get; set; }
-
-    /// <summary>
-    /// T181 — marketplace only: end of the wait for payments sent before
-    /// <see cref="PaymentDeadline"/> to become final (05 §12.7). NULL on P2P.
-    /// </summary>
-    public DateTime? PaymentGraceEndsAt { get; set; }
-
-    /// <summary>
-    /// T181 — marketplace only: the delivery window fixed with the order (02
-    /// §24.5). NULL on P2P, which uses the <c>delivery_timeout_minutes</c> setting.
-    /// </summary>
-    public int? DeliveryTimeoutMinutes { get; set; }
 
     // The seller's window to send the item directly to the buyer. This is the
     // only time bound on seller non-delivery, so unlike the old trade-offer
@@ -342,13 +324,6 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
     // exists — no gate after the payout job reads them.
     public DateTime? PayoutDeferredUntil { get; set; }
     public int PayoutDeferralCount { get; set; }
-
-    /// <summary>
-    /// T181 (⚠ PARA) — marketplace only: the order got its place in the payout
-    /// share, its money may leave the deposit (05 §12.10). NULL on P2P. Nothing
-    /// writes it yet (T201).
-    /// </summary>
-    public DateTime? PayoutReleasedAt { get; set; }
 
     // --- ISoftDeletable ---
     public bool IsDeleted { get; set; }

@@ -170,8 +170,7 @@ async function insertUser(
     .input('tos', sql.Bit, opts.tos ? 1 : 0)
     .input('ma', sql.Bit, opts.ma ? 1 : 0)
     .query(
-      `DELETE FROM Notifications WHERE UserId=@id; DELETE FROM UserWalletAddresses WHERE UserId=@id;
-       DELETE FROM MarketplaceAccounts WHERE UserId=@id; DELETE FROM Users WHERE Id=@id;
+      `DELETE FROM Notifications WHERE UserId=@id; DELETE FROM UserWalletAddresses WHERE UserId=@id; DELETE FROM Users WHERE Id=@id;
        INSERT INTO Users (Id, SteamId, SteamDisplayName, PreferredLanguage, MobileAuthenticatorVerified, SteamAccountCreatedAt,
          CompletedTransactionCount, IsDeactivated, IsSuspended, IsDeleted, TosAcceptedVersion, TosAcceptedAt, AgeConfirmedAt, CreatedAt, UpdatedAt)
        VALUES (@id, @steamId, @name, 'tr', @ma, DATEADD(DAY,-400,SYSUTCDATETIME()), 0, 0, 0, 0,

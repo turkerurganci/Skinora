@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §K.10 T189 kurulumu ve sorgusuz nginx logu (§G.5). 2026-12-29 — SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. 2026-12-29 — §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. 2026-12-28 — §M.5: "gönderilmedi" beyanı yapılmaz; kesin gitmemiş satırın aracı ve yordamı F10 T179 ile gelir (öneri — ⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -109,8 +109,7 @@ SystemSetting değil; servisin açılması ve dış entegrasyonlar için zorunlu
 | `ETHEREUM_FEE_CAP_WAIT_ALARM_SECONDS` (+ `ETHEREUM_FEE_BUMP_AFTER_SECONDS`) | Ethereum servisi | **T152.** Tavan ya da ETH kuru yüzünden imzalanmamış ya da imzalanıp bloğa girmemiş bir gönderim bu kadar beklerse `ethereum-transfer-wait` alarmı (varsayılan 10.800 sn = 3 sa; 08 §3.7.7). Backend'deki `blockchain.ethereum.fee_cap_wait_alarm_minutes` ile parite §D. Sıradaki gönderim 300 sn içinde bloğa girmezse aynı nonce ile ücret artırılır |
 | `ETHEREUM_FUEL_WALLET_MIN_ETH` / `ETHEREUM_HOT_WALLET_MIN_ETH` (+ `ETHEREUM_WALLET_BALANCE_INTERVAL_MS`) | Ethereum servisi | **T153 — yakıt ve sıcak cüzdanın ETH tabanı** (varsayılan **0,06** ETH, T142; 08 §3.7.5). Servis iki cüzdanın ETH bakiyesini 5 dk'da bir (300.000 ms) okur ve `skinora_ethereum_wallet_eth_balance{wallet}` ile tabanı `skinora_ethereum_wallet_eth_floor{wallet}` yan yana yayımlar; bakiye tabanın altına inince `ethereum-wallet-eth-low` alarmı (§D adım 8). Anahtarı bağlanmamış cüzdan okunmaz. Backend'deki `blockchain.ethereum.fuel_wallet_eth_balance_minimum` / `hot_wallet_eth_balance_minimum` ile parite §D. Bozuk değer (sıfır, eksi, 18'den fazla ondalık) servisi **açmaz** (`INVALID_CONFIG`) |
 | `ETHEREUM_MONITOR_RESTART_LOOKBACK_BLOCKS` | Ethereum servisi | **T151.** Varsayılan **7.200** blok (≈ 24 sa). **T158'den beri yalnız başlangıç bloğu bilinmeyen (T158 öncesi ayrılmış) depozitler için geçerlidir:** backend her yeni Ethereum depozitinin türetildiği andaki `finalized` bloğu (`PaymentAddresses.MonitorFromBlock`) saklar ve her izleme başlatmasında gönderir; servis o depoziti o bloktan itibaren okur, kesinti ne kadar uzun olursa olsun (§J.3). Başlangıç bloğu olmayan depozit eski kurala bağlıdır: servis yeniden başladıktan sonraki 5 dakikada backend'in yeniden kurduğu (ya da HOLDING / post-cancel) depozit bu kadar geri okunur; taze PAYMENT depoziti bakiyesi sıfırsa geri okunmaz. Böyle depozitler varken servis bundan uzun kapalı kaldıysa değeri kesinti süresini kapsayacak kadar büyütüp servisi yeniden başlatın (08 §3.7.4 "İmleç") |
-| `ETHEREUM_RECONCILIATION_INTERVAL_MS` / `ETHEREUM_RECONCILIATION_CU_PER_SECOND` / `ETHEREUM_RECONCILIATION_MAX_FINALIZED_AGE_SECONDS` | Ethereum servisi | **T151.** Bakiye mutabakatı **6 saatte bir** (21.600.000 ms; T180, proje sahibi kararı — önceden 3.600.000). **Sunucu `.env`'inde eski değer yazılıysa yeni varsayılanı ezer: orada da değiştirin (§K.10).** Atlanan tur 1 saat sonra yeniden denenir. Okumalar **200** CU/s ile tempolu (Alchemy Free sınırı 300 CU/s — bunu aşmayın, tarayıcıya pay kalsın); `finalized` **1.500 sn**'den (25 dk) eskiyse tur atlanır (arşiv derinliği). Alarmlar: `ethereum-deposit-balance-mismatch` (critical — bir transfer kaçmış olabilir), `ethereum-deposit-native-eth` (warning — depozite yakıt olmayan ETH geldi, otomatik iade yok), `ethereum-reconciliation-stale` (warning — 2,5 aralık, yani 15 saat tur yok), `ethereum-usdt-status` (critical — USDT ücret/durdurma/kullanımdan kaldırma anahtarı açık; servis `acceptsPayments=false` yayınlar, backend Ethereum'u yeni işlemlere kapatır) |
-| `ETHEREUM_RPC_MONTHLY_CU_BUDGET` | Ethereum servisi | **T180.** Birincil RPC sağlayıcısının aylık planı, compute unit (CU) olarak. Varsayılan **30.000.000** = Alchemy ücretsiz planı (proje sahibi kararı, 2026-12-27). `ethereum-quota-projection` alarmı servisin kendi saydığı kullanımı buna böler (%80 → uyarı). **Deneme yayını ile canlı aynı sağlayıcı hesabını kullanıyorsa her birine kendi payını yazın** (toplamları 30 M): sayaç yalnız kendi ortamını görür. Pozitif tam sayı değilse servis açılmaz. Hesap 08 §11.6 |
+| `ETHEREUM_RECONCILIATION_INTERVAL_MS` / `ETHEREUM_RECONCILIATION_CU_PER_SECOND` / `ETHEREUM_RECONCILIATION_MAX_FINALIZED_AGE_SECONDS` | Ethereum servisi | **T151.** Saatlik (3.600.000 ms) bakiye mutabakatı; okumalar **200** CU/s ile tempolu (Alchemy Free sınırı 300 CU/s — bunu aşmayın, tarayıcıya pay kalsın); `finalized` **1.500 sn**'den (25 dk) eskiyse tur atlanır (arşiv derinliği). Alarmlar: `ethereum-deposit-balance-mismatch` (critical — bir transfer kaçmış olabilir), `ethereum-deposit-native-eth` (warning — depozite yakıt olmayan ETH geldi, otomatik iade yok), `ethereum-reconciliation-stale` (warning — 2,5 aralık tur yok), `ethereum-usdt-status` (critical — USDT ücret/durdurma/kullanımdan kaldırma anahtarı açık; servis `acceptsPayments=false` yayınlar, backend Ethereum'u yeni işlemlere kapatır) |
 | `secrets/ethereum_webhook_secret.txt` (T171a — eskiden `WEBHOOK_SECRET` (Ethereum servisi) / `Webhook__EthereumSharedSecret` (backend)) | ikisi, aynı dosya | **T151'den itibaren zorunlu.** Boşsa servis açılır ama ödemeyi bildiremez: `/health` `acceptsPayments: false` (`WEBHOOK_SECRET_MISSING`) ve backend Ethereum'u `supportedNetworks`'e almaz. İki taraf aynı değeri taşır, TRON'un sırrından farklı olmalı (T148) |
 | ~~`ETHEREUM_WEBHOOK_SECRET`~~ → `secrets/ethereum_webhook_secret.txt` | backend + Ethereum servisi (servis T151'den itibaren imzalar) | **T148 — Ethereum servisinin kendi webhook HMAC sırrı (`Webhook__EthereumSharedSecret`).** T171a'dan beri Docker secret (§L.9); doluysa ≥ 32 karakter. Boş = hiçbir webhook Ethereum adına doğrulanamaz. **TRON'un `BLOCKCHAIN_WEBHOOK_SECRET`'ından farklı olmak zorunda** — aynı verilirse backend **açılmaz** (`OptionsValidationException`, mesaj iki ayarı adlandırır; T148 düzeltme turu 1). Backend, gövdedeki `network`'ü imzalayan sırrın ağıyla karşılaştırır: bir servisin sırrı başka ağın adına webhook üretemez |
 | `ETHEREUM_USDT_CONTRACT` / `ETHEREUM_USDC_CONTRACT` | backend + Ethereum servisi | **T148 — Ethereum'un token kontratları (`EthereumStablecoinContracts__*`).** Boş = Ethereum mainnet USDT `0xdac17f…1ec7` / USDC `0xa0b869…eb48`. Sepolia'da T159'un kurduğu USDT kopyası yazılır; Ethereum servisinin izlediği adresle aynı olmalı (TRON'daki `TRON_*_CONTRACT` kuralının eşi) |
@@ -182,17 +181,8 @@ ETHEREUM_FUEL_MAX_SINGLE_ETH=0.001
 ETHEREUM_FUEL_MAX_DAILY_ETH=0.02
 ```
 
-**Adres değiştirme yordamı** (sıcak ya da soğuk cüzdan taşınıyorsa; **token kontratı değişiyorsa** da 0. adım uygulanır):
+**Adres değiştirme yordamı** (sıcak ya da soğuk cüzdan taşınıyorsa):
 
-0. **Önce açık giden satırlar (T179, ⚠ PARA).** Sonucu belirsiz bir satır eski cüzdandan çıkmış olabilir. Cüzdan değişince "gitmedi" kanıtı yanlış hesapta aranırsa aynı satır ikinci kez ödenir. Bu yüzden değişiklikten **önce**:
-   1. Ağın yoldaki toplamalarının (`SWEEP`, `REFUND_FEE_SWEEP`; `PENDING` ya da `DETECTED`) bitmesini bekleyin. Satır eski sıcak cüzdana yazılmıştır; servis yeni adresle onu `DESTINATION_NOT_ALLOWED` ile reddeder.
-   2. Ayarlar → `outbound.dispatch_paused` = `true`; **en az 300 saniye** bekleyin (süren istek kesilmez).
-   3. §S.1'i koşun. O ağda `UNKNOWN_OUTCOME` satırı varsa **eski** adres hâlâ ayardayken §S.3–S.5 ile sonuca bağlayın. Liste o ağ için boşalmadan adres değişmez. Bağlanamayan satır varsa proje sahibine sorulur.
-   4. Eski adresi saklayın: §S.3'te daha sonra da aranır.
-   5. Damgasız `PENDING` satırlara dokunulmaz; yeni cüzdandan gider. `FAILED` ödeme ve iadeler sonra da açılabilir: araç ağın bilinen bütün sıcak cüzdanlarında arar. **`FAILED` toplama (`SWEEP`, `REFUND_FEE_SWEEP`) sonra açılamaz:** eski sıcak cüzdana yazılıdır, servis `DESTINATION_NOT_ALLOWED` der ve para depozitte kalır. Bunları eski adres ayardayken §S.6 ile çözün.
-   6. Aşağıdaki 3. adım doğrulanınca `outbound.dispatch_paused` = `false`.
-
-   **`HOT_WALLET_MISMATCH`** (servis cevabı; satır `PENDING` bekler, imza yok): backend ile imza servisi farklı sıcak cüzdan tanıyor — 2. adımı birlikte yapın. İkisi aynıysa satırın ilk denemesi **eski** cüzdandan yapılmıştır. TRON'da sonucu belirsizdir: §S. Ethereum'da servis önce eski hesabın nonce'larını denetler: temizse satır sonraki turda yeni cüzdandan kendiliğinden gider; birkaç tur sonra hâlâ bekliyorsa §S. **TRON'da bu bekleyişin kendi alarmı yoktur** (backlog `TronWalletMismatchHasNoAlarm`): adres değişikliğinden sonra bekleyen satırlara elle bakın.
 1. `.env`'de `HOT_WALLET_ADDRESS` / `COLD_WALLET_ADDRESS` değerini değiştir.
 2. **Backend ve blockchain sidecar'ı birlikte** yeniden başlat. Yalnız birini başlatmak sweep'i `DESTINATION_NOT_ALLOWED` ile durdurur — para yanlış adrese gitmez ama kuyruk birikir.
 3. `GET /api/v1/admin/settings` çıktısında iki satırın yeni değeri gösterdiğini doğrula (`isEditable: false`).
@@ -358,12 +348,11 @@ Aşağıdaki ayarlar **hem** backend SystemSetting **hem** sidecar env olarak ya
 
 1. **Volume'ü silmeyin, `docker compose down -v` kullanmayın.** Günlük kaybolursa (ya da eski bir yedekten geri yüklenirse) servis kayıtlı işlemleri unutur: bekleyen (henüz bloğa girmemiş) bir gönderimin baytları kaybolur ve backend satırı `DETECTED`'da kalır — durum ucu 404 `TRANSFER_NOT_FOUND` döner. Zincirde nonce'u kullanılmış ama günlükte olmayan işlem varsa servis o hesaptan **yeni imza atmaz** (adım 7) — kaybolan bir kimliğin yeni nonce'la ikinci kez imzalanmasını (çift ödeme) bu durdurma önler.
 2. **Yedek:** veritabanı yedeğiyle aynı anda alın (`docker run --rm -v skinora-ethereum-tx-journal:/j -v "$PWD":/b alpine tar czf /b/eth-journal.tgz -C /j .`). Geri yüklerken önce servisi durdurun.
-3. **`ethereum-nonce-conflict` alarmı (kritik):** bir hesabın nonce'unu servisin imzalamadığı bir işlem kullandı. Servisi durdurun, hesabın işlemlerini Etherscan'de inceleyin (anahtar ele geçmiş olabilir ya da biri elle gönderim yaptı). Servis bu kaydı **otomatik yeniden imzalamaz**; satır `DETECTED`'da kalır. Para gerçekten gönderilmediyse satırın sonucu §S ile yazılır (§S.3 "nonce'u başka bir işlem kullanmış"). Yeniden gönderme aracı bu satırı kabul etmez; satıcı ödenmemişse karar proje sahibinindir.
-4. **`FAILED` bir Ethereum gönderim satırını elle yeniden göndermeden önce** günlükte o satırın kaydına bakın: `docker run --rm -v skinora-ethereum-tx-journal:/j alpine ls /j | grep <BlockchainTransaction.Id>`. T152 düzeltme turundan beri (proje sahibi kararı 2026-10-18) Ethereum satırı **yalnız servisin kalıcı reddiyle** `FAILED` olur (USDT durdurulmuş/kaldırılmış, imzacı reddi, kara liste, simülasyon geri dönüşü, aynı kimlik farklı parametre — satırın `ErrorMessage`'ındaki kod); geçici hatada satır `PENDING` kalır ve aynı kimlikle denemeye devam eder, elle hiçbir şey yapılmaz. Kalıcı retten sonra kayıt **yoksa** hiçbir şey imzalanmamıştır — sebebi giderip (ör. USDT yeniden çalışınca) satır iki kişilik araçla yeniden gönderilir (§S.6). Kayıt **varsa ve zincirde geri dönmüşse** yol yine §S.6'dır. Kayıt **varsa** ve işlem geri dönmemişse (beklenmez: ret imzadan önce verilir) servis o işlemi imzalamış ve teslim ediyor demektir — **yeniden göndermeyin**, kayıttaki hash'i Etherscan'de izleyin.
+3. **`ethereum-nonce-conflict` alarmı (kritik):** bir hesabın nonce'unu servisin imzalamadığı bir işlem kullandı. Servisi durdurun, hesabın işlemlerini Etherscan'de inceleyin (anahtar ele geçmiş olabilir ya da biri elle gönderim yaptı). Servis bu kaydı **otomatik yeniden imzalamaz**; satır `DETECTED`'da kalır. Para gerçekten gönderilmediyse yeniden gönderim kararı admin'indir — aynı satırı yeniden kuyruğa almak yeni bir kimlik ister.
+4. **`FAILED` bir Ethereum gönderim satırını elle yeniden göndermeden önce** günlükte o satırın kaydına bakın: `docker run --rm -v skinora-ethereum-tx-journal:/j alpine ls /j | grep <BlockchainTransaction.Id>`. T152 düzeltme turundan beri (proje sahibi kararı 2026-10-18) Ethereum satırı **yalnız servisin kalıcı reddiyle** `FAILED` olur (USDT durdurulmuş/kaldırılmış, imzacı reddi, kara liste, simülasyon geri dönüşü, aynı kimlik farklı parametre — satırın `ErrorMessage`'ındaki kod); geçici hatada satır `PENDING` kalır ve aynı kimlikle denemeye devam eder, elle hiçbir şey yapılmaz. Kalıcı retten sonra kayıt **yoksa** hiçbir şey imzalanmamıştır — sebebi giderip (ör. USDT yeniden çalışınca) yeni gönderim kararı admin'indir. Kayıt **varsa** (beklenmez: ret imzadan önce verilir) servis o işlemi imzalamış ve teslim ediyor demektir — **yeniden göndermeyin**, kayıttaki hash'i Etherscan'de izleyin.
 5. **`ethereum-transfer-wait` alarmı:** `skinora_ethereum_transfer_wait_seconds`'ın `kind` etiketine bakın — `fee_cap`: ağ ücreti tavanın üstünde ya da ETH fiyatı yok (tavanı panelden geçici yükseltmek bir sonraki turda etkili olur); `unmined`: imzalanmış gönderim bloğa girmiyor (göndericinin ETH'si, sağlayıcı yayını, tavanda takılan ücret). Gas eksikliği (`kind="gas"`: yakıt bekleyen ya da yakıtlanamayan depozit, ETH'si bitmiş sıcak cüzdan) bu alarma girmez — `ethereum-wallet-eth-low` (adım 8) ve backend'in `outbound-transfer-stuck`'ı (adım 6) görür.
 6. **`outbound-transfer-stuck` alarmı (backend, ağ başına):** bir ağın en eski `PENDING` giden satırı eşiği aştı (Ethereum: `blockchain.ethereum.fee_cap_wait_alarm_minutes` × 60 = 3 sa). Ethereum satırları geçici hatada `FAILED` olmadığı için servise ulaşılamaması, ücretin tavan üstünde kalması ya da ETH fiyatının olmaması burada görünür. `skinora_backend_outbound_pending_rows{network}` kaç satırın beklediğini söyler; Ethereum servisinin `/health`'ine, `skinora_ethereum_transfer_wait_seconds`'a ve backend log'undaki "still failing transiently after the retry budget" satırlarına bakın. Satırları elle `FAILED` yapmayın ve yeniden göndermeyin — servis dönünce aynı kimliklerle kendiliğinden gider.
 7. **`ethereum-journal-behind-chain` alarmı (kritik; yönetici kararı, T152 doğrulaması 2026-10-18):** yeni bir imzadan önce servis bir hesabın zincirdeki nonce'unu (`pending` dahil) günlüğün bildiğinin ilerisinde buldu; o hesaptan **hiçbir yeni işlem imzalanmıyor** (gönderim ucu 503 `JOURNAL_BEHIND_CHAIN`, backend satırları `PENDING` kalır, kendiliğinden yeniden dener). Servis log'undaki `JOURNAL BEHIND CHAIN` satırı hesabı, zincirin nonce'unu (`chainNonce`) ve günlüğün bildiğini (`journalNext`) yazar. Sırayla:
-   0. **Önce gönderimi durdurun (T179, ⚠ PARA):** Ayarlar → `outbound.dispatch_paused` = `true`. Günlük kaybolduysa ya da yedekten geri yüklendiyse, alarm çalmasa da, bu yordam **bitene kadar açık kalır**. Neden: birden çok işlem uçuştaysa kaybolan kayıt nonce denetiminde görünmeyebilir ve aynı ödeme ikinci kez imzalanır. Kapatma aracı durdurma açıkken de çalışır. 5. alt adım bitip bütün satırlar eşlenince `false` yapın.
    1. **Servisi durdurun** (`docker compose --profile ethereum stop skinora-ethereum-sidecar`) — sebep belli olana kadar başka bir şey imzalanmasın.
    2. **Sebebi bulun.** Volume değişti mi / geri yükleme yapıldı mı (adım 2), biri anahtarla elle gönderim yaptı mı, anahtar sızmış olabilir mi (sızma şüphesinde dur, adım 3'teki gibi anahtarı döndürme kararı yöneticinin).
    3. **Daha yeni bir günlük yedeği varsa onu geri yükleyin** (servis durmuşken; adım 2'deki `tar` komutunun tersi). Genelde bu yeter: günlük aradaki nonce'ları yeniden tanır, durma kendiliğinden kalkar — 4. ve 5. adıma gerek kalmaz.
@@ -371,10 +360,9 @@ Aşağıdaki ayarlar **hem** backend SystemSetting **hem** sidecar env olarak ya
 
       **Benzer açık satır — araç reddeder (yönetici kararı, ⚠ PARA):** aynı ağda aynı alıcıya, aynı token'la ve aynı tutarda başka bir açık (`PENDING` ya da `DETECTED`) giden satır varsa araç öneriyi de onayı da reddeder (`AMBIGUOUS_ROW_MATCH`): zincirdeki hash hangisini ödediğini söyleyemez. Hash imzalanmamış satıra bağlansaydı öbür satır kendi gönderiminde tekil hash indeksine takılabilir, satıcı bir ödeme eksik alabilirdi. **Elle yol:** (i) aradaki nonce'larda o alıcıya o tutarda **kaç** işlem gittiğini sayın; (ii) hangi satırın imzalandığını kanıtlayın — eski günlük yedeği (satır kimliği günlükte kayıtlıdır) ya da servis log'unda o hash'in imza satırı. **N özdeş satır/işlem (yönetici kararı, T157 kapanışı):** aynı alıcıya, aynı token'la ve aynı tutarda N açık satır ve aradaki nonce'larda o alıcıya o tutarda N işlem varsa satır başı kanıt aranmaz — işlem sayısı satır sayısına, işlemlerin toplam tutarı satırların toplam tutarına eşitse (ör. 3 satır × 75 USDT ↔ 3 işlem, toplam 225 USDT) N hash N satıra herhangi bir eşlemeyle bağlanabilir; sayı ya da toplam tutmazsa (iv) uygulanır; (iii) **bağlamadan önce, her hash için iki şart:** (1) Ethereum servisinin `POST /api/transfer/verify` ucu (08 §3.7.6) hash'i o satırın zincirdeki token'ı, göndereni, alıcısı ve tutarıyla sorduğunda **`MATCH`** dönmeli — başka her cevap (`NO_MATCHING_TRANSFER`, `REVERTED`, `NOT_FOUND`, hata) bağlamayı durdurur; (2) bağlama bir **AuditLog satırıyla** yazılmalı (hangi satır, hangi hash, hangi kanıt, verify cevabı, iki adminin kimliği; veritabanında yapılıyorsa satır güncellemesiyle aynı veritabanı işleminde `AuditLogs`'a eklenir) — serbest metin not yetmez. İki şart sağlanınca yöneticinin kararıyla, iki kişiyle hash o satıra veritabanında bağlanır (`TxHash` + `DETECTED`, olağan onay işi bitirir); (iv) kanıt yoksa satırların hiçbirine hash bağlanmaz, hepsi `PENDING` kalır ve yönetici karar verene kadar o hesabın günlük onayı (alt adım 5) **verilmez**. Aynı yol `ROW_TRANSFER_UNRESOLVED` satırları için de geçerlidir. Bu adım bitmeden 5. adıma geçmeyin; alt adım 4'te bulunan nonce'ların **hepsi** ya bir satıra bağlanmış (onaylı kayıt) ya da hiçbir Skinora satırına ait olmadığı yazıyla not edilmiş olmalıdır.
    5. `.env`'e `ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES=<hesap>:<chainNonce>` yazın (birden çok hesap virgülle) ve servisi yeniden oluşturun (`docker compose --profile ethereum up -d skinora-ethereum-sidecar`). Açılışta değer okunur; bozuksa servis açılmaz. Yeniden başlatma göstergeyi sıfırlar (`skinora_ethereum_journal_behind_chain` 0); onay yetmiyorsa o hesabın bir sonraki gönderim denemesinde alarm yeniden çalar.
-      **Bu onayın bedeli (T179):** onay göndermeyi açar ama eksik kaydı geri getirmez. O hesapta yeniden gönderme aracı (§S.6) **kalıcı olarak kapanır** (`SIGNER_RECORD_CONFLICT`), "kesin gitmedi" ve "geri döndü" de yazılamaz (`Msg 51035`). Sonradan `FAILED` olan satır kapalı kalır, proje sahibine sorulur. Bu yüzden önce alt adım 3 (günlük yedeği) denenir. Çıkış yeni, hiç kullanılmamış bir sıcak cüzdandır ("Adres değiştirme yordamı"); eski cüzdanda kapanan satırlar yine sahibe kalır.
    6. **`ethereum-journal-ack-ahead-of-chain` alarmı (kritik):** yazılan onay hesabın zincirdeki nonce'undan (`pending` dahil) büyük — yazım hatası ya da eski bir değer. Servis bu onayı **yok sayar** (zincirde olmamış nonce'ları "hesaplandı" saymak, günlük kaybında aynı kimliğin yeniden imzalanmasına yol açardı); günlük gerideyse durma sürer ve iki alarm birlikte görünür. Servis log'undaki `JOURNAL ACKNOWLEDGEMENT AHEAD OF CHAIN` satırı yazılan değeri (`acknowledged`) ve zincirin nonce'unu (`chainNonce`) verir. Değeri alt adım 5'teki gibi `chainNonce`'a düzeltip servisi yeniden oluşturun.
 
-   **İlk kurulum notu:** daha önce (Skinora dışında, ya da başka bir kurulumda) kullanılmış bir sıcak cüzdanla servis ilk kez açıldığında günlük boştur ama hesabın zincirde nonce'u vardır — ilk gönderim denemesi hemen `JOURNAL_BEHIND_CHAIN` verir ve bu alarm çalar. Bu bir arıza değildir; onay adımıdır: alt adım 2 ve 4'ü (o nonce'ların hiçbiri bir Skinora satırına ait olmamalı) yapıp alt adım 5 ile onaylayın. **Önerilen (T179):** ilk kurulumda **hiç kullanılmamış** bir sıcak cüzdan seçin. Kullanılmış cüzdanda alt adım 5'in bedeli baştan ödenir: yeniden gönderme aracı o hesapta hiç çalışmaz ve kapalı kalan her satır proje sahibine sorulur.
+   **İlk kurulum notu:** daha önce (Skinora dışında, ya da başka bir kurulumda) kullanılmış bir sıcak cüzdanla servis ilk kez açıldığında günlük boştur ama hesabın zincirde nonce'u vardır — ilk gönderim denemesi hemen `JOURNAL_BEHIND_CHAIN` verir ve bu alarm çalar. Bu bir arıza değildir; onay adımıdır: alt adım 2 ve 4'ü (o nonce'ların hiçbiri bir Skinora satırına ait olmamalı) yapıp alt adım 5 ile onaylayın.
 
 8. **Yakıt ve sıcak cüzdan ETH'si (T153; `ethereum-wallet-eth-low` alarmı, warning).** Depozitler kendi gas'ını tutmaz: her Ethereum sweep'i ve sweep öncesi iadesi önce **yakıt cüzdanından** depozite tam gerektiği kadar ETH alır (08 §3.7.5); payout ve soğuk aktarımın gas'ını **sıcak cüzdan** kendi ETH'siyle öder. İkisi de **elle** doldurulur.
    1. **Adresler:** yakıt cüzdanının adresi admin panelinde **Cüzdanlar → Ethereum → Yakıt** satırında görünür (T157; adres servisten gelir, anahtardan türetilir — yapılandırmada ayrıca yazılmaz; servisin açılış log'undaki `Ethereum service configured` satırında `fuelWalletAddress` aynı değerdir). Aynı ekran sıcak ve yakıt cüzdanının ETH bakiyesini ve 0,06 ETH tabanının altındaysa uyarıyı gösterir; bakiye "Okunamadı" ise sayı 0 değildir, servis cevap vermiyordur. Sıcak cüzdan `ETHEREUM_HOT_WALLET_ADDRESS`; panel bu adresin imzalayan anahtarın adresiyle aynı olduğunu da denetler, farklıysa kırmızı uyarı verir — **o uyarı varken oradan ETH göndermeyin**, `.env`'i düzeltin.
@@ -672,7 +660,7 @@ Aynı sebeple `NEXT_PUBLIC_API_URL`'in compose'daki runtime değeri **etkisizdir
 
   **Tuzağı tehlikeli yapan şey belirtisi:** `docker compose ps` **11/11 `healthy`** der, `--wait` başarıyla döner, backend ve frontend kendi portlarında (`:5000`, `:3000`) doğru cevap verir — ama tek giriş kapısı olan `:8080` **502** döndürür. nginx'in kendi healthcheck'i bunu göremez, çünkü `docker-compose.yml`'de `wget http://127.0.0.1:80/nginx-health` olarak tanımlıdır: **kendi kendine** bakan, upstream'e hiç dokunmayan bir kontrol. Yani container "sağlıklı"lığını yapısal olarak upstream'den bağımsız ilan eder.
 
-  **Çözüm:** `docker compose -f docker-compose.yml restart skinora-reverse-proxy`. **Teşhis:** `docker logs skinora-reverse-proxy` içinde 502 dönen satırların sonundaki `up=172.20.0.X:5000 ust=502` IP'si (T189'dan beri istek hataları nginx'in hata loguna yazılmaz; satır sorguyu taşıyordu) ile `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' skinora-backend` çıktısını karşılaştırın; tutmuyorsa tuzak budur.
+  **Çözüm:** `docker compose -f docker-compose.yml restart skinora-reverse-proxy`. **Teşhis:** `docker logs skinora-reverse-proxy` içinde `connect() failed (111: Connection refused) while connecting to upstream, upstream: "http://172.20.0.X:5000/..."` satırındaki IP ile `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' skinora-backend` çıktısını karşılaştırın; tutmuyorsa tuzak budur.
 - **Nile kontratları.** Testnet USDT/USDC adresleri sabit değildir; faucet'in verdiğini kullanın ve sidecar'ın bakiye çağrısıyla teyit edin. Boş bırakılırsa allowlist boş kalır.
 - **Energy (2026-09-17 ölçüldü).** Nile test USDT'sinde enerjiyi kontrat sahibi öder, ama akış yine **transferin tamamı** için plan yapar (08 §3.3). Bir transfer 14.584 enerji ister → 14.584 ÷ 73,7 × 1,1 ≈ **218 TRX** devretme gerekir; hot cüzdandaki 100 TRX'lik kilit buna yetmediği için Nile'da her sweep/iade **yakma yoluna** düşer: hiç TRX almamış depozit için hesap açma 1,1 TRX (sweeper öder) + depozite 1.604.239 SUN (~1,6 TRX). Sahip ödediği için bu TRX yakılmaz, depozitte kalır. Hot cüzdanda işlem başına ~3 TRX bulunsun; sabit 15 TRX yedeği yalnız zincir probları okunamazsa gider.
 - **`SteamMarket__Provider`.** Provada `logging` (default) bırakmak önerilir — PRICE_DEVIATION sessiz kalır ve `steamcommunity.com`'a çıkılmaz (§C.1).
@@ -956,23 +944,19 @@ ORDER  BY SettlementEscalationReason, SettlementEscalatedAt;
 | `ethereum-webhook-signature-refused` | critical | Backend Ethereum webhook imzasını reddediyor (401): iki taraf farklı sır taşıyor | İki taraf T171a'dan beri aynı dosyayı okur (`secrets/ethereum_webhook_secret.txt`, §L.9): dosya değiştiyse ikisini de yeniden oluşturun; biri eski değerle çalışıyorsa bu alarm gelir. Olaylar kaybolmaz: servis aralığı sırlar uyuşana kadar yeniden okur ve gönderir (T158 (j); önceden 401 kalıcı sayılıp olay düşürülüyordu) |
 | `ethereum-gas-estimate-abnormal` | critical | Bir gönderimin (`leg="token"`) ya da yakıtının (`leg="fuel"`) `eth_estimateGas` cevabı 21.000–1.000.000 dışında — servis inanmadı, imza yok, satır `PENDING` (`GAS_ESTIMATE_ABNORMAL`, T159a) | §J.7 "Gas tahmini" |
 | `ethereum-transfer-status-unverified` | critical | Günlüğün tanımadığı bir hash'in (günlük kaybı / eski yedek) makbuzu, backend satırının beklediği transferi (kontrat, gönderici, alıcı, tutar) taşımıyor ya da backend beklenti göndermedi; servis `UNKNOWN` dedi | §J.5 "Doğrulanamayan gönderim" |
-| `ethereum-deposit-balance-mismatch` | critical | Bir depozitin bakiyesi izleyicinin gördüğü transferlerle uyuşmuyor — bir log kaçmış olabilir. Mutabakat 6 saatte bir çalışır (T180): fark en çok ~6 saat önce doğmuştur. Yeni fark çıkmazsa alarm 7 saatte kapanır; **kapanması farkın düzeldiği anlamına gelmez** | Servis log'undaki adres/varlık/blok aralığı; Etherscan'de o aralıktaki transferler; kaçan ödeme varsa backend kaydı yok demektir — admin incelemesi (otomatik düzeltme yok) |
+| `ethereum-deposit-balance-mismatch` | critical | Bir depozitin bakiyesi izleyicinin gördüğü transferlerle uyuşmuyor — bir log kaçmış olabilir | Servis log'undaki adres/varlık/blok aralığı; Etherscan'de o aralıktaki transferler; kaçan ödeme varsa backend kaydı yok demektir — admin incelemesi (otomatik düzeltme yok) |
 | `ethereum-usdt-status` | critical | USDT ücret / durdurma / kullanımdan kaldırma anahtarı açık ya da okunamıyor; servis ödemeleri kabul etmiyor | Etherscan'de USDT kontratı; Tether duyurusu. Kendiliğinden düzelince alarm kapanır |
 | `ethereum-nonce-conflict` / `ethereum-journal-behind-chain` / `ethereum-journal-ack-ahead-of-chain` | critical | Gönderim günlüğü ile zincir uyuşmuyor | §D "Ethereum gönderim günlüğü" adım 3 ve 7 |
 | `ethereum-transfer-wait` | warning | Tavan / kur / gas tahmini (`GAS_ESTIMATE_UNAVAILABLE`, `GAS_ESTIMATE_ABNORMAL` — T159a) yüzünden ya da bloğa girmeden 3 sa bekleyen gönderim | §D adım 5; tahmin sebebi ise §J.7 |
 | `ethereum-wallet-eth-low` | warning | Yakıt ya da sıcak cüzdanın ETH'si tabanın altında | §D adım 8 |
-| `ethereum-deposit-native-eth` | warning | Depozite yakıt olmayan ETH geldi (otomatik iade yok); 6 saatlik mutabakat bulur, alarm 7 saat açık kalır | Gönderen ve tutar log'da; iade kararı admin'in (§J.4'teki elle gönderim yolu, Ethereum mainnet üzerinde) |
-| `ethereum-reconciliation-stale` | warning | Servis içi 6 saatlik mutabakat 2,5 aralıktır (15 saat) tamamlanmadı; atlanan tur saatte bir yeniden denenir. Yalnız tam tur sayılır, bırakılan adresleri okuyan ara tur sayılmaz | `skinora_ethereum_reconciliation_skipped_total{reason}`: `finalized_stale` (finality), `read_failed` (sağlayıcı / arşiv reddi) |
-| `ethereum-quota-projection` | warning, para (§P.4) | T180: son 24 saatin CU toplamı × 30, `ETHEREUM_RPC_MONTHLY_CU_BUDGET`'ın %80'ini 1 saattir aşıyor — bu gidişle aylık kota bitecek | **Ücretli plan sahibe yeniden sorulur** (proje sahibi kararı, 2026-12-27). Önce sağlayıcı panelindeki gerçek sayıya bakın (servis belgedeki değerlerle sayar). Hangi çağrının harcadığı: "Skinora — Networks" panosu, yönteme göre CU grafiği. Çok `eth_getLogs` = tarama; çok `eth_getBalance` / `eth_call` = mutabakat ya da adres sayısı; `.env`'de eski 3.600.000 kalmış olabilir (§B). Seçenekler 08 §11.6 |
-| `ethereum-quota-rejections` | critical, para (§P.4) | T180: birincil sağlayıcı son 1 saatte en az bir isteği 429 / kota hatasıyla reddetti | Panelde aylık kota mı bitti, saniyelik sınır mı (300 CU/s) bakın. Aylık kotaysa plan yükseltilir ya da birincil değişir; yedek o arada devrededir (`ethereum-rpc-provider-failing`), o da dolarsa ağ donar. Saniyelik sınırsa `ETHEREUM_RECONCILIATION_CU_PER_SECOND` düşürülür. Para hareketi kaybolmaz: okunamayan blok aralığı yeniden okunur |
+| `ethereum-deposit-native-eth` | warning | Depozite yakıt olmayan ETH geldi (otomatik iade yok) | Gönderen ve tutar log'da; iade kararı admin'in (§J.4'teki elle gönderim yolu, Ethereum mainnet üzerinde) |
+| `ethereum-reconciliation-stale` | warning | Servis içi saatlik mutabakat 2,5 aralıktır tamamlanmadı | `skinora_ethereum_reconciliation_skipped_total{reason}`: `finalized_stale` (finality), `read_failed` (sağlayıcı / arşiv reddi) |
 | `ethereum-rpc-latency-high` | warning | RPC çağrılarının p95'i 15 dk boyunca 3 sn'nin üstünde | Sağlayıcının durum sayfası; sürüyorsa birincili değiştirin. Yavaş okuma izlemeyi, mutabakatı ve backend'in bakiye parçalarını (`reconciliation-network-failed`) etkiler |
 | `outbound-transfer-stuck` | warning | Bir ağın en eski `PENDING` giden satırı eşiği aştı (Ethereum 3 sa) | §D adım 6 |
 | `outbound-transfer-backlog` | warning | Bir ağda 15 dk boyunca eşikten fazla `PENDING` giden satır (varsayılan 25, `OUTBOUND_PENDING_ROWS_ALARM_THRESHOLD`) — kesintide satırlar birikiyor; TRON'da yaş eşiği olmadığı için oradaki tek birikme alarmı budur | O ağın servisinin `/health`'i, gönderim işinin log'u ("waits", "transient failure"). Satırları elle `FAILED` yapmayın |
-| `reconciliation-network-failed` | warning | Backend'in günlük defter mutabakatı bir ağın bakiyelerini okuyamadı — o turda defter kontrol edilmedi (uyuşmazlık değildir) | Ethereum'da bakiyeler 10'luk parçalarla, her parça 30 sn zincir okuma bütçesi altında okunur (T158 (i), düzeltme turu); bir parça düşerse 30 sn arayla iki kez daha okunur (T180), yine düşerse o ağın turu düşer ve **hiçbir uyuşmazlık yazılmaz**. Servis `/health`'i, `ethereum-rpc-latency-high`. Sonraki başarılı tur alarmı kapatır; backend yeniden başlarsa gösterge sıfırlanır. **TRON (T172k):** yanlış ya da erişilemez token kontratı (`TRON_USDC_CONTRACT` dahil) bütün bakiye okumasını düşürür — mutabakat turu ve sıcak cüzdan izleyicisinin turu iptal olur, USDT eşik alarmı da o sürede değerlendirilmez; izleyicinin susması `hot-wallet-monitor-stale` ile 2 saatte çalar. Kontrol: servis log'unda `unexpected response`, `skinora_blockchain_tron_api_errors_total{error_type="unexpected_response"}` |
-| `reconciliation-run-too-long` | warning, para (§P.4) | T180: backend'in günlük defter mutabakatı turu (iki ağ birlikte) bir saati geçti ya da bir saattir sürüyor. Bütün adresler okunduğu için süre adres sayısıyla uzar | Uyuşmazlık değildir, ödemeler etkilenmez. Beklenen: Ethereum'da 1.000 adres ~6 dk (hesap). `ethereum-rpc-latency-high`, `tron-api-errors-high` ve backend log'unda yeniden okunan parçalar. Bir sonraki kısa tur kapatır |
+| `reconciliation-network-failed` | warning | Backend'in günlük defter mutabakatı bir ağın bakiyelerini okuyamadı — o turda defter kontrol edilmedi (uyuşmazlık değildir) | Ethereum'da bakiyeler 10'luk parçalarla, her parça 30 sn zincir okuma bütçesi altında okunur (T158 (i), düzeltme turu); bir parça düşerse tur düşer. Servis `/health`'i, `ethereum-rpc-latency-high`. Sonraki başarılı tur alarmı kapatır; backend yeniden başlarsa gösterge sıfırlanır. **TRON (T172k):** yanlış ya da erişilemez token kontratı (`TRON_USDC_CONTRACT` dahil) bütün bakiye okumasını düşürür — mutabakat turu ve sıcak cüzdan izleyicisinin turu iptal olur, USDT eşik alarmı da o sürede değerlendirilmez; izleyicinin susması `hot-wallet-monitor-stale` ile 2 saatte çalar. Kontrol: servis log'unda `unexpected response`, `skinora_blockchain_tron_api_errors_total{error_type="unexpected_response"}` |
 | `gas-fee-fallback-charged` | warning | Backend, son 1 saatte bir iade kesintisini ya da payout split'ini canlı gas tahmini olmadan yazdı (iki ağ; iadede 12 sn içinde 3 deneme sonrası — T160b). `basis="measured"`: aynı türden son ölçülen tahmin (≤ 6 sa) ayardan düşüktü ve o kesildi, `basis="static"`: ayar (taze ölçüm yok ya da ölçüm ayara eşit/üstünde — yedek min(ölçülen, ayar)) | §J.7 madde 5 |
 | `deposit-refund-daily-limit-held` | warning | Backend, iki ağ (T169a): bir ağın depozit adreslerinden son 24 saatte yapılan iadeler `blockchain.*.deposit_refund_daily_limit_usdt` (100) tavanına geldi ve sıradaki iade bekliyor (`skinora_backend_deposit_refund_limit_held_rows` > 0). Para hareket etmedi; iade `PENDING`, deneme hakkı harcanmadı | §M.4 |
-| `outbound-destination-sanctioned` | warning, para (§P.4) | Backend, iki ağ (T177, ⚠ GÜVENLİK ⚠ PARA): çıkmayı bekleyen bir ödeme ya da iadenin alıcı adresi yaptırım listesinde; satır bekletiliyor (`row` = satır kimliği). Para hareket etmedi, deneme hakkı harcanmadı | §M.5 "Engelli satırlar" |
 | `outbound-dispatch-paused` | warning, para (§P.4) | Backend (T172a doğrulama S4-4, ⚠ PARA): `outbound.dispatch_paused` 30 dk'dır durdurulmuş okunuyor (değer `false` değil ya da satır yok) — hiçbir ödeme, iade, sweep gitmiyor, iki ağ | Geri yükleme sürüyorsa beklenir (§N.8 adım 2–7). Sürmüyorsa: `SELECT [Key], Value FROM SystemSettings WHERE [Key] = 'outbound.dispatch_paused'` — `false` değilse Admin → Ayarlar'dan `false` (audit'lenir); satır yoksa migration'ları uygulayın |
 
 ### J.3 Uzun kesinti (servis 24 saatten uzun kapalı)
@@ -980,8 +964,7 @@ ORDER  BY SettlementEscalationReason, SettlementEscalatedAt;
 - **T158'den sonra ayrılan depozitler** kesintiden etkilenmez: backend her depozitin türetildiği andaki `finalized` bloğu (`PaymentAddresses.MonitorFromBlock`) saklar ve her izleme başlatmasında (dakikada bir yeniden kurma, iptal sonrası devir, açılış kurtarması) servise gönderir; servis depoziti o bloktan itibaren, sıfır bakiye tabanıyla okur.
 - **İki şerit (T158 düzeltme turu, yönetici kararı — ⚠ PARA):** yeniden başlatmadan sonra her depozitin son ~24 saati (7.200 blok; taze depozitte yalnız kendi başlangıç bloğundan sonrası) **canlı şeritte** her tikte okunur — taze ödeme T158 öncesi kadar hızlı bildirilir (ölçüm: 15 sn), geçmiş ne kadar uzun olursa olsun. Başlangıç bloğundan oraya kadar olan geçmiş **tarih şeridinde**, arka planda, tikin yalnız ilk yarısında okunur. **Bedel artık her yeniden başlatmada taze ödemeye değil, yalnız bu arka plan okumasına düşer:** 30 günlük bir iptal sonrası depozitin geçmişi tempolu (200 CU/s, 10 blokluk aralık) ~7,4 sa, 8 günlük bir depozitinki ~1,9 sa sürer; maliyet aynıdır (30 günde ≈ 216.000 blok ≈ 43.200 `eth_getLogs` ≈ 2,6 M CU — Alchemy Free aylık 30 M CU; kota planlamasında sayın). Bu sürede o depozitin eski geçmişindeki bir geç ödeme geç bildirilir (kaybolmaz) ve depozit saatlik mutabakata girmez. İzleyin: `skinora_ethereum_monitor_history_deposits` (geçmişi okunan depozit sayısı) sıfıra inince arka plan okuması bitmiştir; `skinora_ethereum_monitor_catch_up_deposits` canlı şeridin geri okumasıdır (dakikalar).
 - **T158'den önce ayrılmış depozitler** (`MonitorFromBlock` NULL) eski kurala bağlıdır: yeniden başlatmadan sonra yalnız `ETHEREUM_MONITOR_RESTART_LOOKBACK_BLOCKS` (7.200 ≈ 24 sa) geri okunur. Kesinti daha uzunsa değeri kesinti süresini kapsayacak kadar büyütüp servisi yeniden başlatın (§B), iş bitince eski değere döndürün.
-- **İptal sonrası izleme (T178):** backend, 30 günlük pencerede olan iptal sonrası adresleri dakikada bir servise yeniden kaydeder (`EnsurePostCancelMonitorJob`). Servis tek başına yeniden başlarsa izleme en geç bir dakikada döner; **backend'i yeniden başlatmak gerekmez.** Pencerenin sonu servis kapalıyken geçtiyse adres yeniden kurulmaz, satır `STOPPED` olur.
-- **Yeniden başlatmanın bedeli (T178'de sahte zincirle sayıldı):** Ethereum'da 10 blok başına 2 `eth_getLogs`; bedeli en eski depozit belirler, adres sayısı değil (sorgu başına 1.000 adrese kadar). En eski iptal 30 günlükse yukarıdaki ≈ 43.200 istek ≈ 2,6 M CU, **her Ethereum servisi yeniden başlatmasında** (hesap; aylık 30 M CU kotanın ~%9'u). Servis çalışırken ek istek yoktur. **`ethereum-quota-projection` yeniden başlatmadan sonra bir güne kadar çalabilir:** alarm son 24 saati 30'la çarpar, bu ise bir kerelik okumadır; aylık toplama sağlayıcı panelinden bakın. Servis art arda çöküp kalkıyorsa önce durdurun, sonra nedenini arayın. TRON'da yeniden başlatma, adres başına 2 liste isteği ve eski transfer başına 1 olay sorgusudur; sonrası olağan sıklıktır.
+- **İptal sonrası izleme yeniden kurulumu:** backend iptal sonrası (30 günlük) adresleri **yalnız kendi açılışında** servise yeniden kaydeder (dakikalık yeniden kurma yalnız aktif pencereyi kapsar). Ethereum servisi tek başına yeniden başlarsa iptal sonrası adresler backend yeniden başlayana kadar izlenmez — **Ethereum servisini yeniden başlattıktan sonra backend'i de yeniden başlatın.** (TRON'da da aynıdır; para kaybı yok, geç tespit — günlük mutabakat ~24 sa ya da sonraki backend açılışı. Kalıcı çözüm `DEFERRED_BACKLOG` §4 `PostCancelRearmOnlyOnBackendStart` — F9 öncesi kapanmalı.)
 
 ### J.4 Yanlış EVM ağına gelen para — elle kurtarma (08 §3.0 "Yanlış ağ", K6/K7)
 
@@ -1004,9 +987,8 @@ Ne zaman olur: servisin gönderim günlüğü bir satırın hash'ini tanımıyor
 1. Satırı bulun: `SELECT Id, TransactionId, Type, Network, TxHash, FromAddress, ToAddress, Amount, Token FROM BlockchainTransactions WHERE Status = 'DETECTED' AND ErrorMessage LIKE 'TRANSFER_UNVERIFIED%';`
 2. Hash'i Etherscan'de açın; makbuzun `Transfer` olaylarını satırla karşılaştırın.
 3. **Para satırın alıcısına gitmişse** (ör. sıcak cüzdandan, doğru tutar — günlük kaybolduğu için servis bilemedi; ya da satırın `FromAddress`'i boş bir payout ve backend'de `ETHEREUM_HOT_WALLET_ADDRESS` tanımlı değildi): satır elle onaylanır (iki kişi, audit notu — §D adım 7.4'teki elle yolun kuralı). T157'nin admin aracı burada kullanılmaz: araç yalnız `PENDING` ve hash'siz satırı kapatır, bu satır zaten hash taşıyor. **Yeniden göndermeyin.**
-4. **Para gitmemişse** (başka bir transfer, başka alıcı/tutar): o hash bu satırın gönderimi değildir. Satırın gerçek durumunu günlük yedeğinden ve zincirden (gönderen hesabın o nonce'taki işlemi) çıkarın; yeniden gönderim kararı yöneticinindir (madde 6).
+4. **Para gitmemişse** (başka bir transfer, başka alıcı/tutar): o hash bu satırın gönderimi değildir. Satırın gerçek durumunu günlük yedeğinden ve zincirden (gönderen hesabın o nonce'taki işlemi) çıkarın; yeniden gönderim kararı yöneticinindir ve yeni kimlik ister (§D adım 3).
 5. Günlüğü kurtardıysanız (yedekten geri yükleme) servis hash'i yeniden tanır ve satır kendiliğinden ilerler.
-6. Bu satır `DETECTED` olduğu için §S'nin SQL'i ve yeniden gönderme aracı onu kabul etmez; yeniden gönderilmesi gerekiyorsa önce proje sahibine sorulur.
 
 ### J.6 Sweep sonrası iade (bilgi)
 
@@ -1464,86 +1446,6 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 - **Migration:** `20261227161046_T172t_OutboundDispatchStartedAt` — `BlockchainTransactions.DispatchStartedAt` (NULL) ve denenmiş, hash'siz ödeme/iade satırlarının doldurulması (yukarıdaki 1. sorgunun satırları; TRON'da bütün iade türleri, toplama hariç). §K.4 "Güncelleme" aralık betiğiyle, **yeni backend imajı açılmadan önce**; uygulanmadan açılırsa giden satır sorguları hata verir ve hiçbir şey gönderilmez. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
 - **İmajlar:** `skinora-backend` ve `skinora-frontend` birlikte. İmza servisleri değişmez.
 
-**T176 kurulumuna özel (⚠ PARA):**
-- **Sıra (hiçbir adım atlanmaz):**
-  1. `$TRIAL stop skinora-backend`.
-  2. Geçiş uygulanır.
-  3. **İnceleme listesi okunur (aşağıdaki iki sorgu), backend hâlâ kapalıyken.** Her `BUYER_PAYMENT` satırı için zincir gezgininde depozit adresinden **çıkan** transferlere bakılır: ödeme daha önce elle geri verilmiş mi?
-     - **Verilmemişse** 4. adıma geçilir.
-     - **Verilmişse ya da emin olunamıyorsa backend açılmaz.** Açılışta sistem bu ödemeyi hiç geri verilmemiş sayar: bitmiş işlemde bir kez daha iade eder, ödeme bekleyen işlemde kabul eder ve teslimi başlatır. Elle yapılan iadeyi sisteme bildiren bir **araç yok** (kapatma aracı AD33–AD37 yalnız giden satırı bağlar, gelen ödemeyi değil). İşlem kimliği, ödemenin ve elle yapılan iadenin zincir işlem numarasıyla **sahibe sorulur**, karar çıkana kadar backend kapalı kalır. Veri SQL ile elle değiştirilmez.
-  4. Elle geri verilmiş ödeme yoksa yeni imajla `$TRIAL up -d --wait`.
-  5. Açılıştan birkaç dakika sonra panelin "Gönderilecek ödemeler" listesine (AD40) bakılır; eski işlemlerden yalnız 3. adımın listesindekilere yeni iade açılmış olmalıdır.
-- **Geçiş yalnız eski backend DURDURULMUŞKEN uygulanır.** Eski sürüm geçişten sonra bir ödeme işlerse satırın sonucu boş kalır. Kod bu hâlde kabul edilmiş ödemeyi iade etmez, ama eski sürümün o arada açtığı iadenin kaynağı bilinmez ve o işlem elle inceleme ister. Webhook'lar kaybolmaz: servisler yeniden dener.
-- **Migration:** `20261228071024_T176_PaymentOutcome` — `BlockchainTransactions.PaymentOutcome` ve `RefundSourcePaymentId`; eski satırlar doldurulur, `Type` `nvarchar(40)` olur (yeni tekil indeksin parçası; onu okuyan CHECK ve indeksler düşürülüp aynen geri konur). §K.4 "Güncelleme" aralık betiğiyle. Dolduran ifade `EXEC` içindedir (Msg 207 tuzağı yok).
-- **Süre:** yerel ölçüm (LocalDB, 2026-12-28): 60.008 satırda (20.000 işlem) geçişin tamamı 2,7 sn, karışık geçmişli 79.829 satırda 5,2 sn. Backend bu sürece kapalıdır; sunucuda ölçülmedi
-- **İnceleme listesi, 3. adım** (salt okur). Boşsa yapılacak bir şey yok:
-  ```sql
-  SELECT EntityId AS TransactionId, NewValue, CreatedAt
-  FROM Skinora.dbo.AuditLogs
-  WHERE [Action] = 'REFUND_BLOCKED' AND NewValue LIKE '%T176_MIGRATION_REVIEW%'
-  ORDER BY CreatedAt;
-  ```
-  Aynı satırların ayrıntısı (salt okur; panel kapalıyken de çalışır, §K.4'teki `sa_sqlcmd`'ye `-W -s "|"` eklenirse okunur çıkar). Geçişten sonra, backend açılmadan önce koşulur; açıldıktan sonra işlenen satırlar listeden düşer:
-  ```sql
-  SELECT t.Id AS TransactionId, t.Status AS TransactionStatus, t.IsOnHold, b.Network,
-         p.Address AS DepositAddress, b.Type AS RowType, b.Amount, b.Token, b.TxHash,
-         b.Status AS RowStatus, b.ConfirmedAt, b.Id AS RowId
-  FROM Skinora.dbo.BlockchainTransactions b
-  INNER JOIN Skinora.dbo.Transactions t ON t.Id = b.TransactionId
-  LEFT JOIN Skinora.dbo.PaymentAddresses p ON p.TransactionId = b.TransactionId
-  WHERE (b.Type = 'BUYER_PAYMENT' AND b.Status = 'CONFIRMED' AND b.PaymentOutcome IS NULL)
-     OR (b.RefundSourcePaymentId IS NULL AND b.Type IN ('BUYER_REFUND', 'EXCESS_REFUND',
-         'INCORRECT_AMOUNT_REFUND', 'LATE_PAYMENT_REFUND', 'WRONG_TOKEN_REFUND'))
-  ORDER BY t.Id, b.CreatedAt;
-  ```
-  `BUYER_PAYMENT` satırları `unprocessedPayments`'tır, ötekiler `refundsWithoutKnownPayment`.
-  - `unprocessedPayments`: dondurma yüzünden hiç işlenmemiş ödemeler. **Backend açılınca kendiliğinden işlenir** (30 sn'de bir tarama; dondurulmuş işlemde dondurma kalkınca): işlem hâlâ ödeme bekliyorsa ödeme kabul edilir, bitmişse iade edilir. Daha önce elle geri verilmiş ödemeyi sistem bilmez; 3. adım bunun içindir.
-  - `refundsWithoutKnownPayment`: hangi ödemeye ait olduğu bilinemeyen iadeler. Bu işlemlerde sistem kendiliğinden yeni iade açmaz, istenirse yöneticiyi uyarır; ne kadarının geri verildiğine zincirden bakılır.
-- **Geri dönüş:** eski imaja dönülecekse önce `Down` uygulanır; yeniden yükseltmede geçiş satırları baştan değerlendirir, bağlayamadığı iadeyi yine boş bırakır (ikinci iade açılmaz).
-- **İmajlar:** `skinora-backend`. `rules.yml`'de yalnız para alarmının açıklaması değişti → adım 6'daki Grafana yenilemesi.
-- **Yönetici alarm kodları:** `REFUND_BLOCKED:RefundSourceUnknown` (işlemde kaynağı bilinmeyen eski iade var, yeni iade açılmadı), `REFUND_BLOCKED:PaymentUndecided` (kesinleşmiş ödemeye 10 turda karar verilemedi; para depozitte; §M.5 "Karar verilemeyen ödeme"), `REFUND_WITHOUT_ACCEPTED_PAYMENT` (iade istendi ama kabul edilmiş ödeme kaydı yok; göndermeden önce paranın geldiği zincirden doğrulanır).
-
-**T178 kurulumuna özel (⚠ PARA):** migration yok, yeni ayar yok. İmajlar: backend ve TRON servisi (yalnız log seviyesi; sırası önemsiz). Ödemesi onaylanmış ama dondurma yüzünden `ITEM_DELIVERED`'da kalmış işlemleri backend açıldıktan sonraki ilk dakikada `paid-transaction-completion` işi tamamlar; elle SQL yazılmaz. Dondurması süren işlem dondurma kalkınca tamamlanır.
-
-**T187 kurulumuna özel (pazar yerinin ikinci Steam hesabı):** compose yeni bir sır dosyası bağlar. **`up`'tan önce** boş dosyayı açın; olmazsa Docker yerine dizin açabilir ya da konteyneri başlatmaz. Hesap sonra eklenir (§Q.8). İmaj: yalnız `skinora-steam-sidecar`; migration yok.
-
-```bash
-cd /opt/skinora
-[ -e secrets/trial/steam_market_refresh_token.txt ] || install -m 444 /dev/null secrets/trial/steam_market_refresh_token.txt
-# sahibi, yanındaki steam_platform_refresh_token.txt ile aynı olmalı:
-chown --reference=secrets/trial/steam_platform_refresh_token.txt secrets/trial/steam_market_refresh_token.txt
-```
-
-**T180 kurulumuna özel (6 saatlik Ethereum mutabakatı, kota alarmı; ⚠ PARA):**
-1. **`up`'tan önce `.env.trial`'a bakın** (canlıda sunucunun `.env`'i): `ETHEREUM_RECONCILIATION_INTERVAL_MS=3600000` yazıyorsa `21600000` yapın ya da satırı silin. Kalırsa mutabakat saatlik sürer, kota tahmini ona göre çıkar ve hiçbir şey hata vermez.
-2. İki ortam aynı sağlayıcı hesabını kullanıyorsa `ETHEREUM_RPC_MONTHLY_CU_BUDGET`'a her ortamın payını yazın; tek ortamsa varsayılan (30.000.000) yeterlidir.
-3. İmajlar: `skinora-backend` ve `skinora-ethereum-sidecar`; migration yok. Üç yeni Grafana kuralı var: Grafana yeniden başlatılır.
-4. **Doğrulama:** Ethereum servisinin açılış logunda aralık ve bütçe görünür; `skinora_ethereum_reconciliation_interval_seconds` = 21600, `skinora_ethereum_rpc_monthly_compute_unit_budget` = yazdığınız pay. İlk mutabakat turu açılıştan 2 dakika sonradır; logundaki `leftOut`, geçmişi henüz okunmadığı için bırakılan adres sayısıdır. Bırakılan varsa 1 saat sonra `scope: left_out` turu yalnız onları okur ve `leftOut` 0'a iner; saatlerce inmiyorsa adresin geçmişi okunamıyordur (`skinora_ethereum_monitor_history_deposits`, `ethereum-monitor-scan-failing`). Backend'in başlangıç bloğunu verdiği adreslerde taban sıfırdır: yeniden başlatmadan önce doğan fark da görülür, eski adreste yaklaşık 1 saat gecikmeyle (08 §11.6).
-5. Yayından 7 gün sonra servisin CU toplamı sağlayıcı panelindeki sayıyla karşılaştırılır (08 §11.10, Ö5).
-
-**T223 kurulumuna özel (kendini yenileyen işler; ⚠ PARA):** migration yok; ayarlar `appsettings.json`'da (`JobChainKeeper`), `.env` satırı gerekmez. İmaj: backend. Grafana kuralları değişti: adım 6'daki `--force-recreate skinora-grafana-provisioning skinora-grafana` gerekir.
-1. Backend açılınca, eski sürümün her yeniden başlatmada bıraktığı fazla zincirler ilk dakikada kendiliğinden biter: log'da `belongs to a replaced chain and ends here` satırları, sayıları eski yeniden başlatma sayısı kadar olabilir, sonra kesilir.
-2. İki dakika sonra Prometheus'ta `time() - skinora_backend_job_chain_last_run_timestamp_seconds` üç zincirde de 60'ın altındadır; `skinora_backend_job_scheduler_stalled` 0'dır.
-3. Kurulumdan önceki sürümde zincir ölmüş mü bilmek istenirse §R.2'nin sorguları **eski sürüm çalışırken** koşulur; yeniden başlatma izi siler.
-
-**T182 kurulumuna özel (pazar yerinin tabloları ve ayarları):**
-1. Bir migration (`T182_MarketplaceCore`): sekiz yeni tablo, bildirimde bir kolon, 44 ayar. Var olan her kullanıcıya bir `MarketplaceAccounts` satırı yazar; işlem ve bildirim satırlarının içeriğine dokunmaz.
-2. İmajlar: `skinora-backend` ve `skinora-frontend`. Yeni ortam değişkeni yok.
-3. **Doğrulama** — ikisi de 0 dönmeli, aksi hâlde kurulum eksik:
-   ```sql
-   SELECT COUNT(*) FROM Users u WHERE NOT EXISTS (SELECT 1 FROM MarketplaceAccounts a WHERE a.UserId = u.Id);
-   SELECT COUNT(*) FROM SystemSettings WHERE [Key] = 'marketplace.enabled' AND [Value] <> 'false';
-   ```
-   İlk sayı 0 değilse eski sürüm geçişten sonra çalışırken kullanıcı kaydolmuştur; zararsızdır, kod satırı ilk ihtiyaçta açar.
-4. Pazar yeri kapalı gelir ve panelden açılamaz (400). **Elle SQL ile açmayın:** açılış bunu her zaman yakalamaz. Fiyat kaynağı (`marketplace.steam_price_enabled`) kapalıysa backend bir sonraki açılışta başlamaz, P2P de durur; açıksa başlar ve hazır olmayan pazar yeri açık görünür. Öteki pazar yeri ayarlarını da SQL ile değiştirmeyin: tek ayarın sınırına yalnız panelde bakılır.
-5. **Geri dönüş:** `Down`, ilan, sipariş, inceleme, satıcı olayı ya da pazar yeri bildirimi varsa hiçbir şey silmeden durur (`THROW 50182`).
-
-**T189 kurulumuna özel (gezme uçları, sorgusuz nginx logu):**
-1. İmaj: yalnız `skinora-backend`; migration ve yeni ortam değişkeni yok.
-2. `nginx/nginx.conf` değişti; dosya bağlı olduğu için konteyner kendiliğinden yenilenmez: `docker compose … up -d --force-recreate skinora-reverse-proxy`. Eski konteynerin logu (adresler sorgusuyla) da böylece silinir.
-3. **Doğrulama:** `/market?q=deneme` adresini açın; `docker logs skinora-reverse-proxy` satırında adres `/market` diye biter, "deneme" hiçbir satırda yoktur. `GET /api/v1/market/status` `{"isOpen":false}` döner; `GET /api/v1/market/products` 503 `MARKETPLACE_CLOSED` döner.
-4. nginx'in istek hataları artık hata logunda yoktur: 502/504 ve sınır aşımı (503) erişim logundan okunur (`up=` arka uç adresi, `ust=` onun cevabı; sınır aşımında ikisi de `-`).
-
 **SQL Server'ın temiz kapanışı — bu sürümün kurulumuna özel (2026-12-29, bir kez):** migration ve imaj yok. Veritabanı bir kez yeniden başlar: ~1 dk kesinti (sunucuda 2026-12-29'da yeniden oluşturmada ölçüldü).
 1. **Kod getirmeden önce:** sunucudaki `docker-compose.yml`'e `stop_grace_period: 60s` elle eklenmişti; bu yerel fark `git checkout`'u durdurur. `$AS_SKINORA git -C /opt/skinora diff -- docker-compose.yml` yalnız o satırı gösteriyorsa `$AS_SKINORA git -C /opt/skinora checkout -- docker-compose.yml` (çalışan konteynerlere etkisi yok). Başka fark varsa durun. `docker-compose.yml.bak-20261229` sonra silinir.
 2. **Kod geldikten sonra, `up`'tan önce** SQL Server'ın kendisine kapanma sinyali verilir; konteyner temiz çıkar, `restart: unless-stopped` onu yeni girişle hemen geri açar:
@@ -1805,7 +1707,6 @@ DEFERRED_BACKLOG `ThirdPartyCredentialsInPlainEnv` (proje sahibi kararı 2026-10
 | `ethereum_rpc_primary_url.txt`, `ethereum_rpc_backup_url.txt` | Ethereum servisi (`ethereum` profili) | profil açıkken birincil zorunlu (`RPC_NOT_CONFIGURED`); yedek boş = geçiş yok |
 | `discord_client_secret.txt`, `discord_bot_token.txt` | backend (yalnız Discord açılırsa) | compose **bağlamaz** — kanal üretimde kapalı (`Discord__Provider=disabled`); açılırsa backend'in `secrets:` listesine eklenir |
 | `steam_platform_refresh_token.txt` (T172g) | **yalnız** Steam servisi (backend ve deneme yayınının Steam taklidi bağlamaz) | dosya evet; boş = platform hesabı yok: teklif listesi okuması 503 `PLATFORM_SESSION_NOT_CONFIGURED`, `/health` `degraded`, `steam-platform-session-down` alarmı. İçerik giriş aracının yazdığı WebBrowser yenileme belirteci; değişken (`STEAM_PLATFORM_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum, yenileme, iptal: §Q |
-| `steam_market_refresh_token.txt` (T187) | **yalnız** Steam servisi | dosya evet; boş, bozuk ya da süresi geçmiş = pazar yeri envanterleri girişsiz okunur, servis açılır. Değişken (`STEAM_MARKET_REFRESH_TOKEN`) Production'da `CREDENTIAL_IN_ENV`. Kurulum: §Q.8 |
 
 **Üçüncü taraf imajlarda yöntem — neden bu seçim:**
 
@@ -1883,7 +1784,7 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 - **Ne yapılır:**
   1. Admin → **Cüzdanlar** (S22) → "Onay bekleyen ödemeler" panelinin altındaki **"Günlük iade tavanı (depozitten)"**: ağ başına "son 24 saatte X / 100 USDT" ve bekleyen iadeler.
   2. **Beklenmeyen bir iade dalgası mı?** Son 24 saatin iadelerini (cüzdan ekranı "son giden satırlar", işlemler) gözden geçir. Sebebini bilmediğin bir dalga bu tavanın var olma sebebidir — serbest bırakma, önce incele (gerekirse `outbound.auto_send_enabled` = `false` ile bütün ödemeleri durdur, §M.3 madde 5).
-  3. İade gerçekse iki yol: **bekle** — 24 saat önceki iadeler pencereden çıkınca kendiliğinden gider (her 15 dk yeniden tartılır); **serbest bırak** — satırda "Tavanı aşarak gönder" → uyarılı pencere → onay (AD42). Satır sonraki dakikada gider ve toplama yine sayılır (sonraki iadeler bu yüzden bekleyebilir). Düğme kapalıysa alıcı adres yaptırım listesindedir (T177): serbest bırakılamaz, §M.5 "Engelli satırlar".
+  3. İade gerçekse iki yol: **bekle** — 24 saat önceki iadeler pencereden çıkınca kendiliğinden gider (her 15 dk yeniden tartılır); **serbest bırak** — satırda "Tavanı aşarak gönder" → uyarılı pencere → onay (AD42). Satır sonraki dakikada gider ve toplama yine sayılır (sonraki iadeler bu yüzden bekleyebilir).
   4. Tavandan büyük tek bir iade (ör. 100 $ üstü bir satışın iptali) hiçbir zaman kendiliğinden gitmez; her zaman 3. adımın serbest bırakması gerekir. **T172b:** imza servisi de aynı tavanı sayar ve AD42 onu kaldırmaz — serbest bıraktığın iade tavanı aşıyorsa servis için ayrıca **sunucuda tek seferlik izin** yaz (§D "Depozitten iade tavanı — imza servisi" adım 2); yoksa satır bekler ve `*-deposit-refund-limit-refused` alarmı çalar.
   5. Her serbest bırakma AuditLog'da `DEPOSIT_REFUND_LIMIT_RELEASED` (Fon) — kim, ne zaman, hangi satır, o anki toplam ve tavan, IP.
 - **Tavanı değiştirmek** (ör. hacim artınca) AD9 ile `blockchain.*.deposit_refund_daily_limit_usdt`; değer sonraki turda geçerli. Geçici bir dalga için tavanı yükseltmek yerine satır satır serbest bırakmak tercih edilir (yükseltilen tavan unutulursa koruma kalkar).
@@ -1893,24 +1794,21 @@ for c in $(docker compose -f docker-compose.yml ps -q); do docker inspect "$c"; 
 
 ### M.5 Engelli ödeme ve iade satırları (T172t, ⚠ PARA)
 **Sonucu belirsiz TRON satırı — önce Tronscan.** TRON servisi satır kimliğini hatırlamaz; cevabı alınamayan bir ödeme ya da iade bu yüzden **kendiliğinden yeniden gönderilmez**. Belirtisi: "ödeme sonucu belirsiz" admin bildirimi (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`); satır `FAILED`, `TxHash` boş, `DispatchStartedAt` dolu, `ErrorMessage` içinde `Outcome unknown`. Para gitmiş olabilir:
-1. **Hiçbir şey göndermeden önce §S yordamını uygulayın:** gönderimi durdurma, bekleme, zincirde arama ve sonucun yazılması oradadır. "Zincirde yok" demek, §S.3'teki bekleme ölçütü dolmadan geçerli değildir.
-2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Hash satıra §S.4 / §S.5 ile bağlanır; satır `CONFIRMED` olur, işlem kendiliğinden tamamlanır.
-3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir. Sonuç §S.5 ile yazılır; satır sonra iki kişilik araçla yeniden gönderilir (§S.6) ya da alıcı iadesi açılır. Kanıtsız "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
+1. **Hiçbir şey göndermeden önce** Tronscan'de satırın alıcı adresini ve tutarını arayın: satıcı ödemesi sıcak cüzdandan, iadeler işlemin depozit adresinden çıkar. `DispatchStartedAt`'ten sonraki transferlere bakın; "yok" demek için `DispatchStartedAt`'ten en az 10 dk geçmiş olsun (servis, cevap kaybolduktan sonra da birkaç dakika yayınlayabilir).
+2. **Zincirde var ve başarılı:** para gitmiştir, yeniden göndermeyin. Kapatma aracı `FAILED` satırı kabul etmez; hash'i kayda geçirin (itiraz varsa yönetici notuna).
+3. **Zincirde yok ya da geri dönmüş:** para gitmemiştir, ama bugün satırı yeniden gönderen bir araç yoktur; "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). `Status`'u elle `PENDING` yapmak işe yaramaz: damga durduğu için satır ilk turda yine `FAILED` olur.
 4. **Satıra elle yalnız hash yazmayın.** `FAILED` + hash "zincirde geri döndü, para çıkmadı" demektir ve aynı işlemin iadesini açar.
-5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan önce §S.7'yi uygulayın. Yeniden gönderme aracı bu aramayı kendisi yapar.
+5. **İstisna — T172t'den önce birden çok denenmiş TRON satırı:** sistemin kendi yazdığı `FAILED` + hash bile "para çıkmadı" kanıtı değildir. Hash son denemenindir; önceki bir deneme gitmiş olabilir ve sistem iadeyi durdurmaz. Böyle bir satırda (`RetryCount > 0`; çökmeyle kesilen deneme sayaca yazılmadığı için kuşkuda 0 olan da) alıcı lehine karardan ya da elle göndermeden önce 1. adımdaki gibi zincire bakın.
 
 Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
 
-**Karar verilemeyen ödeme (T176, alarm `REFUND_BLOCKED:PaymentUndecided`).** Kesinleşmiş bir ödemeye 10 turda (yaklaşık 5 dk) karar verilemedi; para depozittedir, sistem her turda yeniden dener, engel kalkınca kendiliğinden işler. Nedeni backend günlüğündedir: "could not be decided" ya da "Payment step failed". **Alarm yalnız en eski ödemeyi söyler;** o ödeme hata verdikçe aynı işlemin sonraki ödemeleri de bekler ve kendi alarmlarını vermez, bu yüzden işlemin bütün ödemelerine bakın.
-
 **Engelli satırlar.** Bir işlemin parası bir kez çıkar: ya satıcıya ya alıcıya. Gönderim işi bunu her gönderimden hemen önce denetler; onay bunu geçersiz kılmaz. S22 listesinde engelin nedeni yazar:
 - **Dondurma / açık itiraz:** yapılacak bir şey yok. Dondurma kalkınca ya da itiraz satıcı lehine kapanınca satır yeniden onaylanabilir; önceden onaylıysa kendiliğinden gider.
-- **Alıcı adres yaptırım listesinde (T177, ⚠ GÜVENLİK ⚠ PARA; alarm `outbound-destination-sanctioned`):** satır listede kalır ve onaylı olsa da gitmez; para platformda durur. Önce liste kaydının doğru olduğuna bakın (yönetici ekranı yoktur; API ile, §O.1 "Kontrol"). **Kayıt yanlışsa** adresi listeden çıkarın (§O.1, `DELETE`): satır bir dakika içinde kendiliğinden yeniden aday olur; işlem ayrıca donmuşsa dondurmayı ayrıca kaldırın. **Kayıt doğruysa** satır bekler. Parayı başka adrese yönlendirmeyin, elle göndermeyin, SQL ile adres değiştirmeyin; uzun bekleyen paranın sonu proje sahibinin kararıdır. Ethereum satırı listeye giriş anından önce bir kez denendiyse para gitmiş olabilir: karar vermeden önce alıcı adresi gezginde arayın.
 - **İade yoluna girdi:** satır kendiliğinden kapanır (`FAILED`, `REFUND_SUPERSEDED_PAYOUT`; audit `SELLER_PAYOUT_CLOSED_FOR_REFUND`). Başarısız transfer değildir, elle işlem gerekmez.
 - **Satıcı ödemesi gitmiş olabilir** (AD29 / AD41 409 `PAYOUT_MAY_HAVE_LEFT`, log `Buyer refund row … is NOT sent`): ödemeyi gezginde alıcı adres ve tutarla arayın, sonra ödeme satırının durumuna bakın:
   - **Zincirde var, satır `PENDING`:** hash'i kapatma aracıyla (AD33–AD37) satıra bağlayın. Satıcı ödenmiştir, iade yapılmaz.
-  - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**; hash §S.5 ile (`SENT`) bağlanır. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır ve işlem tamamlanır.
-  - **Zincirde yok:** kendi SQL'inizi yazmayın. Kesin gitmediği §S.3'teki ölçütle kanıtlanırsa sonuç §S.5'teki hazır dosyayla, iki kişiyle yazılır; ondan sonra iade açılabilir ya da ödeme yeniden gönderilir (§S.6). Ölçüt dolmuyorsa satıra dokunulmaz. İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle kendiliğinden yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yalnız §S.6 ile gider.
+  - **Zincirde var, satır `FAILED`** (TRON'da sonucu belirsiz): kapatma aracı bu satırı kabul **etmez**, hash bağlanamaz. Satıcı ödenmiştir, iade yapılmaz; açık itiraz satıcı lehine kapatılır. Satır `FAILED` kalır ve işlem kendiliğinden tamamlanmaz; hash'i itirazın yönetici notuna yazın.
+  - **Zincirde yok:** elle SQL yazmayın; bugün satırı açan bir araç yoktur, "gönderilmedi" beyanı aracı yapılmaz (sahip kararı 2026-12-27: elle çözülür). Kesin gitmediği kanıtlanan satır için iki kişilik araç ve elle çözüm yordamı F10 T179 ile gelir (öneri — ⚠). İtiraz satıcı lehine kapanırsa `PENDING` satır (Ethereum) aynı kimlikle yeniden denenir, ikinci ödeme olmaz; `FAILED` satır yeniden **denenmez**, satıcı ödenmemiş kalır.
   - Böyle bir iade beklerken `outbound-awaiting-approval` alarmı çalar (onaylı olsa da, otomatik gönderim açık olsa da).
 - **`OUTBOUND_DISPATCH_PAUSED`:** gönderim durdurulmuşken gönderilmemiş ödemesi olan işlemde alıcı lehine karar verilmez. Önce §N.8 mutabakatı bitirilir, sonra durdurma kaldırılır.
 
@@ -2066,8 +1964,6 @@ $BK swap Skinora_restored
 
 **Karar kuralı (⚠ PARA, öneri):** yedek anından sonra zincirde para hareket ettiyse (§N.8 sorgularında satır varsa) ve eski veritabanı hâlâ okunabiliyorsa, **eski veritabanını ileri düzeltmek** geri yüklemekten güvenlidir. Geri yükleme, eski veritabanı kullanılamaz olduğunda ya da yedek anından sonra hiçbir para hareketi olmadığında seçilir.
 
-**Eski sürümden sonra yeniden kurulum (T181):** eski sürüm çalıştıysa, yeniden kurulumda kullanıcıların P2P tamamlanan işlem sayacı (`Users.P2PCompletedTransactionCount`) geri kalmış olabilir; eski sürüm yalnız toplam sayacı yazar. Sayaç kullanıcının sonraki işleminde kendiliğinden düzelir. O zamana kadarki tek etkisi uyuyan hesap kuralının fazladan inceleme işareti koyabilmesidir.
-
 ### N.8 Geri yüklemeden sonra para mutabakatı (⚠ PARA)
 
 Geri yüklenen veritabanı `T_yedek` anındadır (§N.6 adım 3'ün yazdığı an). `T_yedek` ile şimdi arasında zincirde olan her şey ya veritabanında **yoktur** ya da **eski durumdadır**. `OLD` = `swap`'ın sakladığı `Skinora_before_restore_<zaman>` (disk/volume kaybında yoktur).
@@ -2173,7 +2069,7 @@ Servisler şimdi backend adına yalnız zincir okur (gönderim işi durdurulmuş
      WHERE Id = '<Id>' AND Status = 'PENDING';      -- (1 row affected) olmalı
     COMMIT;
     ```
-    `FAILED` satır kendiliğinden `PENDING`'e dönmez, elle de döndürülmez; tek yol iki kişilik yeniden gönderme aracıdır (§S.6) ve o araç `POST_RESTORE_DUPLICATE` notlu satırı belirsiz sayıp reddeder. **Kapatma defterde bir açık bırakır:** mutabakat (`ReconciliationService`) yalnız `CONFIRMED` satırları saydığı için ilgili depozit/sıcak cüzdan **eksik** fark gösterir (bkz. (c)); iade kesinti defteri `FAILED` iadeyi "hiçbir şey taşımadı" sayar (tutulan kesinti toplanmaz); ödeme şikâyeti doğrulayıcısı satırı anomali olarak admin'e gönderir. Açık, satır gerçek ödemenin değerlerine getirilince kapanır — **aynı satır üzerinde güncellenir**, yanına eski satır eklenmez (filtreli tekil indeksler `UQ_BlockchainTransactions_SellerPayout_TransactionId`, `…_BuyerRefund_TransactionId`, `…_Sweep_TransactionId` ikinci satırı reddeder; silip eklemek arada `SellerPayoutQueueJob`'a yeni satır açtırabilir):
+    `FAILED` satırı `PENDING`'e döndüren otomatik ya da admin yolu yoktur; elle de döndürülmez. **Kapatma defterde bir açık bırakır:** mutabakat (`ReconciliationService`) yalnız `CONFIRMED` satırları saydığı için ilgili depozit/sıcak cüzdan **eksik** fark gösterir (bkz. (c)); iade kesinti defteri `FAILED` iadeyi "hiçbir şey taşımadı" sayar (tutulan kesinti toplanmaz); ödeme şikâyeti doğrulayıcısı satırı anomali olarak admin'e gönderir. Açık, satır gerçek ödemenin değerlerine getirilince kapanır — **aynı satır üzerinde güncellenir**, yanına eski satır eklenmez (filtreli tekil indeksler `UQ_BlockchainTransactions_SellerPayout_TransactionId`, `…_BuyerRefund_TransactionId`, `…_Sweep_TransactionId` ikinci satırı reddeder; silip eklemek arada `SellerPayoutQueueJob`'a yeni satır açtırabilir):
     ```sql
     BEGIN TRAN;
     UPDATE r SET r.Status = o.Status, r.TxHash = o.TxHash, r.BlockNumber = o.BlockNumber,
@@ -2187,7 +2083,7 @@ Servisler şimdi backend adına yalnız zincir okur (gönderim işi durdurulmuş
     COMMIT;
     ```
     İşlemin kendi durumu (`Transactions`) da eski kopyadakine elle getirilir. Bu yapılana kadar mutabakatta o adres için eksik fark **beklenir**.
-    **Araçla geri getirme (T172a — tercih edilen yol, ⚠ PARA):** yukarıdaki SQL yerine aynı iki kişilik araç. `FAILED` + `POST_RESTORE_DUPLICATE` notlu, hash'siz satır ağın aday listesinde "geri yüklemeden sonra elle kapatıldı" işaretiyle görünür; öneri + farklı admin onayı satırı **aynı satır üzerinde** zincirdeki ödemeye getirir (`FAILED → DETECTED → CONFIRMED`; blok, onay sayısı ve gerçek ücret zincirden, gönderen yazılır, ödeme satırında işlem tamamlanır). Eski kopya gerekmez. Not ile başlamayan `FAILED` satırı bu araç kabul etmez: gittiyse §S.5, gitmediyse §S.6. Notlu satırın aslında gitmediği anlaşılırsa sonuç §S.5 ile (`NOT_SENT`) yazılır, sonra §S.6. Sınırlar: `ConfirmedAt` onay anıdır (özgün an değil); TRON depozit gönderiminin platform harcaması (`PlatformNetworkCost`) ölçülmemiş kalır (AD38 `costUnmeasured`).
+    **Araçla geri getirme (T172a — tercih edilen yol, ⚠ PARA):** yukarıdaki SQL yerine aynı iki kişilik araç. `FAILED` + `POST_RESTORE_DUPLICATE` notlu, hash'siz satır ağın aday listesinde "geri yüklemeden sonra elle kapatıldı" işaretiyle görünür; öneri + farklı admin onayı satırı **aynı satır üzerinde** zincirdeki ödemeye getirir (`FAILED → DETECTED → CONFIRMED`; blok, onay sayısı ve gerçek ücret zincirden, gönderen yazılır, ödeme satırında işlem tamamlanır). Eski kopya gerekmez. Not ile başlamayan `FAILED` satır (gerçekten gönderilmemiş) araçla açılamaz. Sınırlar: `ConfirmedAt` onay anıdır (özgün an değil); TRON depozit gönderiminin platform harcaması (`PlatformNetworkCost`) ölçülmemiş kalır (AD38 `costUnmeasured`).
   - **`SWEEP` / `REFUND_FEE_SWEEP`:** satır eski kopyadaki değerlere getirilir (`Status`, `TxHash`, `ConfirmedAt`, `ConfirmationCount`) — sweep'in `CONFIRMED` olması satıcı ödemesinin ön koşuludur.
 - **Zincirde yok** (gönderilmemiş): satır kalır. Onaylıysa (`ApprovedAt` dolu) imza servisi açılınca gider — doğrudur, ödeme hiç yapılmamıştır. Onaysızsa onay kapısının panelinde bekler (adım 8).
 - **Karar verilemiyor** (gezgin cevap vermiyor, tutar/adres eşleşmiyor): onaylıysa onay geri alınır — satır kapının arkasında bekler:
@@ -2290,7 +2186,7 @@ Gerçek ağ kurulumunda (T171) ve deneme yayınında (§K) bu liste satır satı
   ```
   - `network`: `TRON` ya da `ETHEREUM` (boşsa `TRON` sayılır — Ethereum adresinde **mutlaka** `ETHEREUM` yazın; yanlış ağ `INVALID_WALLET_ADDRESS` verir). Ethereum'da karışık harfli adres EIP-55 sağlama toplamına uymalıdır; tamamı küçük harfli adres kabul edilir.
   - `source`: `OFAC` (açılışta hep bu; `EU`, `UN`, `MANUAL` de geçerli). `reason`: en çok 500 karakter — hangi liste/tarih ve listedeki kayıt; denetimde "neden bu adres" sorusunun cevabı budur.
-  - Cevap: `201` ve eklenen satır. `409` (`SANCTIONS_ADDRESS_ALREADY_LISTED`) aynı ağda aynı aktif adres zaten var demektir, sorun değil: tarama yeniden çalışmış ve tamamlanmıştır (T177). **`500` alırsanız aynı isteği yineleyin:** adres listeye girmiş ama bazı sahiplerinin işaretlenmesi yarıda kalmış olabilir (log `SANCTIONS SCAN INCOMPLETE`, kullanıcı kimlikleri `SANCTIONS SCAN` satırlarında); `409` gelince tarama bitmiştir. **Listedeki bir adresi gereksiz yere yeniden göndermeyin:** tarama, adresi hâlâ taşıyan kullanıcıyı yeniden işaretler ve elle kaldırılmış dondurmayı geri getirir; aylık gözden geçirmede yalnız listede olmayan adresleri gönderin ("Kontrol" ile karşılaştırın). `400` doğrulama ya da adres hatası; `401`/`403` token süresi dolmuş ya da `MANAGE_SANCTIONS` yok.
+  - Cevap: `201` ve eklenen satır. `409` (`SANCTIONS_ADDRESS_ALREADY_LISTED`) aynı ağda aynı aktif adres zaten var demektir, sorun değil. `400` doğrulama ya da adres hatası; `401`/`403` token süresi dolmuş ya da `MANAGE_SANCTIONS` yok.
   - Yazma uçlarında hız sınırı vardır (`admin-write`); çok adres varsa betikle ve aralıklı gönderin. Her ekleme audit log'a yazılır.
 - **Kontrol:** `curl -sS -H "Authorization: Bearer $TOKEN" "https://<ALAN_ADI>/api/v1/admin/sanctions/addresses?source=OFAC&network=TRON&pageSize=100"` (sonra `ETHEREUM`; sayfa en çok 100 satır, fazlası için `&page=2`…) — sayılar kaynak listedeki adet ile aynı olmalı. Yanlış girileni kaldırmak: `DELETE /api/v1/admin/sanctions/addresses/<id>` (pasife alır, satır silinmez).
 - **Takvim:** ayda bir ve OFAC her güncelleme duyurduğunda gözden geçirilir; sorumlu kişi admin (bugün proje sahibi). Otomatik besleme açılıştan sonra ayrı görev (`sanctions-expansion`, DEFERRED_BACKLOG ⚪). Ethereum'da USDT kontratının kendi kara liste kontrolü (`isBlackListed`, T152) ek katmandır.
@@ -2376,14 +2272,12 @@ Ayrıntı: [TELEGRAM_SETUP.md](INTEGRATION_RUNBOOKS/TELEGRAM_SETUP.md). **Tek bo
 | `admin-money-alarm-raised` — payout/iade/sweep denemeleri tükendi (FAILED), iade yapılamadı, satıcı ödemesi ertelendi, park edilmiş settlement | backend admin olayları | Grafana (kritik, para) + panel + admin kanalları |
 | `reconciliation-mismatch` — günlük mutabakat defter ile zincir arasında uyuşmazlık buldu (ağ + kapsam: deposit / sıcak / soğuk; tolerans sıfır, 05 §3.3) | mutabakat turu, `skinora_backend_reconciliation_mismatches{network,scope}` | Grafana (kritik, para): ilk tur bir kez, 4 sa'te bir hatırlatma, aynı kapsamın sonraki dengeli turunda "çözüldü" + her admin'e `ADMIN_RECONCILIATION_MISMATCH` (gelen kutusu + kanalları, her uyuşmazlıklı turda). Ayrıntı (beklenen, gerçek, fark, blok) paneldeki `RECONCILIATION_MISMATCH` denetim kayıtlarında; açıklanana kadar o ağda ödeme onaylanmaz. Önceden yalnız AuditLog + açık paneldeki SignalR bandıydı (T165 düzeltme turu). **T172c (⚠ PARA):** T172c'den önceki sürüm onaylı satıcı ödemelerini sıcak cüzdan çıkışı saymıyordu — ilk ödemeden sonra sıcak cüzdan kapsamında, gerçek bakiye beklenenden ödeme toplamı kadar **az** görünen yanlış uyuşmazlık. T172c'li sürümle göndereni boş eski ödemeler de kendi ağında sayılır; o fark sürümden sonraki ilk turda kendiliğinden kapanır (veri düzeltmesi yok). Fark ödeme toplamına eşit değilse gerçek uyuşmazlıktır. **T172f (⚠ PARA):** T172f'den önceki sürüm depozitten çıkan iadeleri (`BUYER_REFUND`, `EXCESS_REFUND`, `WRONG_TOKEN_REFUND`, `LATE_PAYMENT_REFUND`, `INCORRECT_AMOUNT_REFUND`) depozit çıkışı saymıyor (iade satırında `PaymentAddressId` NULL), geç ödeme ile yanlış token satırını `DETECTED`'da bırakıp hiç saymıyor, spam satırlarını (Ethereum'da yerel ETH'nin `0xff…fe` günlüğü dahil) USDT beklentisine katıyordu — iade görmüş her depozit her gece deposit kapsamında yanlış uyuşmazlık verirdi (beklenen > 0 iken zincir 0; geç ödemede beklenen negatif). T172f'li sürüm çıkışı göndereniyle (aynı ağda `FromAddress` = depozit) bağlar, satırı zincirdeki token'ına sayar; eski `DETECTED` geç ödeme / yanlış token satırlarını migration `T172f_FinalInboundConfirmed` (yalnız veri, şema yok) `CONFIRMED` yapar. **Migration'dan önce** dokunacağı satırları say (salt okur; sorgunun `FROM … WHERE` kısmı migration'daki `SelectionSql` sabitinin elle kopyasıdır — ikisini bağlayan test yok, migration değişirse bu satır da aynı tutulmalı): `SELECT bt.Id, bt.Network, bt.Type, bt.Amount, bt.CreatedAt, t.CancelledAt FROM BlockchainTransactions bt INNER JOIN Transactions t ON t.Id = bt.TransactionId WHERE bt.Status = 'DETECTED' AND bt.TxHash IS NOT NULL AND bt.PaymentAddressId IS NOT NULL AND (bt.Type = 'WRONG_TOKEN_INCOMING' OR (bt.Type = 'BUYER_PAYMENT' AND t.CancelledAt IS NOT NULL AND bt.CreatedAt >= t.CancelledAt));` — deneme yayını DB'sinde beklenen: iki geç ödeme (`TASUAP…` 62,05 TRON, `0x525b…` 10,20 Ethereum) + varsa yanlış token satırları; başka satır çıkarsa durup incele. Sürümden sonraki ilk tur o depozitlerde dengeli olmalı; kalan fark gerçek uyuşmazlıktır. İptalden **önce** kaydedilip onayı hiç gelmemiş `DETECTED` ödemeye dokunulmaz (zincirde olup olmadığı bilinmez — mutabakat onu gösterirse doğru sinyaldir). **T172k (⚠ PARA):** T172k'den önceki sürüm hiç TRX almamış (TRON'da aktive olmamış) adresin token bakiyesini **0** okuyordu — TronGrid `GET /v1/accounts/{adres}` böyle bir adres için `data: []` döner ve servis bunu "her token 0" sayıyordu. Süpürülmeyi bekleyen her TRON depoziti deposit kapsamında yanlış uyuşmazlık verirdi (gerçek 0, fark = −beklenen; deneme yayınında S18 depoziti 2026-12-07'den beri). T172k'li sürüm listede olmayan izinli token'ı kontratın `balanceOf`'u ile okur (05 §3.3); TronGrid hata ya da 429 verirse, cevap beklenmedik biçimdeyse sıfır yazılmaz, tur düşer (`reconciliation-network-failed`). Kurulumdan sonraki ilk tur bu depozitlerde dengeli olmalı; fark sürerse gerçek uyuşmazlıktır. TRON bakiye isteği artık 10 adreslik parçalarla gider (aktive olmamış adres iki TronGrid gidiş-dönüşü) |
 | `deposit-refund-daily-limit-held` — depozitten iade ağın 24 saatlik tavanına takıldı, bekliyor (T169a, §M.4) | gönderim işi, `skinora_backend_deposit_refund_limit_held_rows{network}` | Grafana (uyarı, **para** — T165 kapanışında main birleştirilirken etiketlendi): bekleme başlayınca bir kez, 4 sa'te bir hatırlatma, iade çıkınca "resolved" + her admin'e `ADMIN_PAYMENT_FAILURE` (`DEPOSIT_REFUND_DAILY_LIMIT`; panel + admin kanalları). Admin tüketicisi bilinçli olarak **para alarmı gözlemcisiz**: operatöre giden yol bu kural, gözlemci aynı beklemeyi `admin-money-alarm-raised` olarak ikinci kez duyururdu |
-| `outbound-destination-sanctioned` — çıkmayı bekleyen ödeme/iadenin alıcı adresi yaptırım listesinde (T177, §M.5) | gönderim işi, `skinora_backend_outbound_sanctioned_destination{network,type,row}` | Grafana (uyarı, para): satır başına bir alarm (aynı satır yeni alarm açmaz), 4 sa'te bir hatırlatma, satır gidince ya da adres listeden çıkınca "resolved" |
 | `outbound-dispatch-paused` — gönderim durdurma anahtarı 30 dk'dır açık ya da satırı yok; hiçbir ödeme/iade/sweep gitmiyor (T172a, §N.8) | gönderim işi, `skinora_backend_outbound_dispatch_paused` | Grafana (uyarı, **para** — T172a düzeltme turunda main birleştirilirken etiketlendi): 30 dk sonra bir kez, 4 sa'te bir hatırlatma, anahtar `false` olunca "resolved" |
-| `job-chain-stopped`, `outbox-not-draining`, `job-scheduler-stalled` — outbox dağıtıcısı, süre tarayıcısı ya da heartbeat durdu; olay kuyruğu ilerlemiyor; Hangfire vakti gelen işi kuyruğa koymuyor (T223, §R) | backend'in bekçi döngüsü, `skinora_backend_job_chain_last_run_timestamp_seconds{chain}`, `skinora_backend_outbox_oldest_pending_timestamp_seconds`, `skinora_backend_job_scheduler_stalled{scheduler}` | Grafana (kritik, **para**): 5 dk eşik + bekleme, 4 sa'te bir hatırlatma, düzelince "resolved". Backend'in admin bildirimi yoktur: o yol outbox'tan geçer, outbox ölüyken ulaşmaz |
 | `tron-deposit-refund-limit-refused`, `ethereum-deposit-refund-limit-refused` — imza servisi depozitten iadeyi kendi 24 saatlik tavanında reddetti, satır bekliyor (T172b, §D "Depozitten iade tavanı — imza servisi") | TRON / Ethereum servisi, `…_deposit_refund_limit_refusals_total{reason}` | Grafana (kritik, **para** — T172b'de main T165 birleştirilirken etiketlendi). Backend tavanı önce tuttuğu için olağan durumda çalmaz; çalarsa AD42 ile serbest bırakılmış/tavandan büyük iade (tek seferlik izin gerekir) ya da backend ile servisin ayrışması |
 | Zincir / sağlayıcı / Ethereum günlüğü / mutabakat / yakıt / ücret kuralları (T151–T160b; 23 kural) | servis + backend metrikleri | Grafana (para) |
 | `notification-channel-misconfigured`, `notification-delivery-exhausted` | backend | Grafana (uyarı, para değil) — kanalın kendisi bozuksa |
 
-**Yeni bir para alarmı eklemek** (T169a günlük iade tavanı eklendi; T172b imza servisi iade tavanı iki kural; T170 ağ başına beş kural; T172a gönderim durdurma; T177 yaptırımlı hedef adres; T180 Ethereum kotası iki kural ve uzun süren defter turu; T223 duran arka plan işleri üç kural — 43 para kuralı; T170 kuralları §P.7): Grafana kuralına `severity`'nin yanına `category: money` yazmak yeter; backend olayından geliyorsa admin tüketicisi `IAdminMoneyAlarmObserver`'lı kurucuyu kullanır (kendi metrik + kuralı olan olay hariç: o zaman gözlemcisiz, yukarıdaki iki örnek gibi). Testler listeyi sabitler: `NotificationAlertingProvisioningTests` her kuralı **para** (`MoneyRules`) ya da **para dışı** (`NonMoneyRules`) listesinde ister — başka daldan etiketsiz gelen bir kural da (T169a'da olduğu gibi) bilinçli sınıflandırılmadan yeşil olmaz; `AdminAlertNotificationConsumerTests.MoneyAlarmCategory_IsExactlyTheMoneyConsumers` tüketiciler için aynısını yapar.
+**Yeni bir para alarmı eklemek** (T169a günlük iade tavanı eklendi; T172b imza servisi iade tavanı iki kural; T170 ağ başına beş kural; T172a gönderim durdurma — 36 para kuralı; T170 kuralları §P.7): Grafana kuralına `severity`'nin yanına `category: money` yazmak yeter; backend olayından geliyorsa admin tüketicisi `IAdminMoneyAlarmObserver`'lı kurucuyu kullanır (kendi metrik + kuralı olan olay hariç: o zaman gözlemcisiz, yukarıdaki iki örnek gibi). Testler listeyi sabitler: `NotificationAlertingProvisioningTests` her kuralı **para** (`MoneyRules`) ya da **para dışı** (`NonMoneyRules`) listesinde ister — başka daldan etiketsiz gelen bir kural da (T169a'da olduğu gibi) bilinçli sınıflandırılmadan yeşil olmaz; `AdminAlertNotificationConsumerTests.MoneyAlarmCategory_IsExactlyTheMoneyConsumers` tüketiciler için aynısını yapar.
 
 **Türkçe metinler (T172j, sahip isteği 2026-12-12):** Telegram mesajları ve e-postalar Türkçedir. Başlıklar: `🔴 KRİTİK ALARM (n)`, `⚠️ UYARI (n)`, `💰 PARA ALARMI (n)`, bitince `✅ ÇÖZÜLDÜ (n)`; her satır `• [KRİTİK|UYARI] <kural başlığı> — <özet>`. E-posta konusu `[Skinora] KRİTİK ALARM (n)` / `[Skinora] PARA ALARMI (n)` (bitince "… çözüldü"), gövdesi her alarm için özet, açıklama, süren alarmda "Başladı", çözülende yalnız "Çözüldü" (UTC; Grafana çözülen alarmın başlangıç saatini çözülme anına çeker — doğrulama tur 2'de "Başladı" çözülme dakikasını gösteriyordu) ve Grafana bağlantısı (`templates.yml` → `skinora.email.body`); gönderen adı "Skinora Alarmları". Kural başlıkları, özetleri ve açıklamaları Türkçe (kural kimlikleri — `uid` — ve etiketler değişmedi; bu runbook kuralları kimlikleriyle anar). **E-postada iki satır İngilizce kalır:** en üstteki sayı satırı ("1 firing alert instance" / "1 resolved alert instance") ve alt bilgi ("© Grafana Labs. Sent by Grafana v11.3.0"). İkisi de Grafana'nın e-posta çerçevesinden gelir (imajın `public/emails/ng_alert_notification.html` dosyası, 94 KB, 248 şablon eylemi); `message` yalnız alarm listesini değiştirir. Çerçeveyi değiştirmek bu dosyanın bir kopyasını imajın üstüne bağlamak demek: her imaj yükseltmesinde Grafana'nın dosyasıyla yeniden eşitlenmeli, eşitlenmezse e-posta bozulabilir — küçük ve güvenli değil, yapılmadı (T172j doğrulama tur 2 bulgu 3). **Kurulumdan sonra bir kez:** başlık (alarm adı) değiştiği için süren alarmlar (ör. `ethereum-wallet-eth-low`) yeni adlarıyla bir kez yeniden bildirilir; eski adlı grup için "çözüldü" mesajı gelebilir. **Kurulumdan sonraki ilk ~1 dakika içinde bir bildirim eski İngilizce biçimde ve iki kez gelebilir** (doğrulama tur 2 bulgu 4, ölçüldü): Grafana açılışta önce veritabanındaki eski bildirim yapılandırmasını uygular, provisioning'den gelen yenisini yaklaşık 1 dakika sonra; arada giden bildirim eski şablonla ("⚠️ WARNING: 1 alert(s) …") gider ve aynı alarm yeni biçimle bir kez daha gelir. Hatada kalan bir kuralın eski etiketli örneği (İngilizce ad, "Skinora Alerts" klasörü) KeepLast yüzünden bir süre listede kalabilir. Grafana'da eski "Skinora Alerts" klasörü boş kalır (kurallar "Skinora Alarmları"na taşınır — yerelde ölçüldü), silinebilir.
 
@@ -2425,7 +2319,7 @@ Elenenler: **Cloudflare Health Checks** ücretsiz planda yok (yalnız Pro ve üs
 
 `skinora-heartbeat` (deneme yayını overlay'i, `curlimages/curl:8.21.0`, `scripts/heartbeat/heartbeat.sh`): her turda `http://skinora-reverse-proxy/api/health`, ön sayfayı (`/`, yönlendirmeler izlenir) ve **Grafana'nın sağlık ucunu** (`http://skinora-grafana:3000/api/health`, konteyner ağı adresi — Grafana dışarıya yalnız 127.0.0.1:3001'de açık) dener; üçü de 2xx ise ping atar; **3 tur üst üste** başarısızsa **bir kez** `…/fail` gönderir (anında alarm), düzelince yeniden ping (Healthchecks "up" bildirir). `restart: unless-stopped`: Docker Desktop açılınca kendiliğinden devam eder. **PC yeniden başlayınca otomatik devam için** Windows oturumu açılmalı ve Docker Desktop "Start Docker Desktop when you sign in" açık olmalı (§K.3); oturum açılmazsa yığın da heartbeat de başlamaz ve Healthchecks alarm verir — istenen davranış. `HEARTBEAT_URL` boşsa container bekler ve bunu bir kez loglar. Port yayımlamaz.
 
-**Neden Grafana da (T165 kapanış, yeniden doğrulama Y1, ⚠ PARA):** 43 para alarmının hepsi Grafana'dan çıkar (P.4; T172b ile 28 → 30, T172a ile 31, T170 ile 36, T177 ile 37, T180 ile 40, T223 ile 43). Grafana çöker ya da ilk açılış koruması onu açmazsa bu alarmlar **sessizce** kaybolur; backend admin yolu (panel + admin kanalları) sürer ama Grafana kurallarının çoğu backend olayı değil, metriktir. Heartbeat'in Grafana'yı da yoklaması, Grafana düşünce ping'i durdurur; Healthchecks sahibe haber verir. Hangi kontrolün düştüğü `$TRIAL logs skinora-heartbeat` içinde: `CHECK_FAILED - http://skinora-grafana:3000/api/health …`. Kontrol listesi `docker-compose.trial.yml` içinde sabittir (`HEARTBEAT_CHECK_URLS`), `.env.trial` ile değişmez.
+**Neden Grafana da (T165 kapanış, yeniden doğrulama Y1, ⚠ PARA):** 36 para alarmının hepsi Grafana'dan çıkar (P.4; T172b ile 28 → 30, T172a ile 31, T170 ile 36). Grafana çöker ya da ilk açılış koruması onu açmazsa bu alarmlar **sessizce** kaybolur; backend admin yolu (panel + admin kanalları) sürer ama Grafana kurallarının çoğu backend olayı değil, metriktir. Heartbeat'in Grafana'yı da yoklaması, Grafana düşünce ping'i durdurur; Healthchecks sahibe haber verir. Hangi kontrolün düştüğü `$TRIAL logs skinora-heartbeat` içinde: `CHECK_FAILED - http://skinora-grafana:3000/api/health …`. Kontrol listesi `docker-compose.trial.yml` içinde sabittir (`HEARTBEAT_CHECK_URLS`), `.env.trial` ile değişmez.
 
 **UptimeRobot kurulumu (alan adı + tünel bağlandıktan sonra):**
 1. uptimerobot.com'da hesap → **New monitor** → tür **HTTP(s)**, URL `https://<alan-adı>/api/health`, aralık 5 dk.
@@ -2458,7 +2352,7 @@ Elenenler: **Cloudflare Health Checks** ücretsiz planda yok (yalnız Pro ve üs
 | Ağın servisi sağlıksız (backend probu 3 kez üst üste; ağ yeni işleme kapalı, ödeme süreleri donuk) | 🆕 `blockchain-service-degraded` (kritik) — T172n'den beri Telegram/e-postaya bu olay için yalnız bu kural gider; backend'in `ADMIN_PLATFORM_OUTAGE`'i panelde kalır (§P.4 madde 3) | 🆕 `blockchain-service-degraded` (kritik) — aynı (§P.4 madde 3) |
 | Servis süreci kazınamıyor | `blockchain-sidecar-down` (kritik, 2 dk) | ayrı `up` kuralı yok — servis kurulu olmayabilir; backend'de yapılandırılmışsa `blockchain-service-degraded` yakalar |
 | **Zincir ilerlemiyor** | 🆕 `tron-solid-block-stalled` (kritik): solid blok yaşı > 300 sn, 2 dk | `ethereum-finalized-stalled` (kritik): finalized yaşı > 1800 sn, 2 dk |
-| **Sağlayıcı hatası** | `tron-api-errors-high` (uyarı, > 0,1/sn, 5 dk — 🆕 cevapsız istek artık `error_type="network"` olarak sayılıyor; T172k: HTTP 200 ama kullanılamaz cevap — reddedilen `balanceOf`, beklenmedik gövde — `error_type="unexpected_response"`), `tron-quota-rejections` (kritik, 429), `tron-quota-projection` (uyarı, bütçenin %80'i) | 🆕 `ethereum-rpc-provider-failing` (uyarı: sağlayıcı başına taşıma hatası ya da yanlış zincir oranı > 0,5, 10 dk — yanlış zincirdeki sağlayıcı her reddedilen denemede `outcome="chain_mismatch"` olarak sayılır; birincil sağlıklıyken hiç denenmeyen yanlış zincirdeki **yedek** ancak ilk kullanıldığında görünür), `ethereum-rpc-latency-high`, `ethereum-monitor-scan-failing` (kritik), `ethereum-quota-rejections` (kritik, 429; T180), `ethereum-quota-projection` (uyarı, bütçenin %80'i; T180) |
+| **Sağlayıcı hatası** | `tron-api-errors-high` (uyarı, > 0,1/sn, 5 dk — 🆕 cevapsız istek artık `error_type="network"` olarak sayılıyor; T172k: HTTP 200 ama kullanılamaz cevap — reddedilen `balanceOf`, beklenmedik gövde — `error_type="unexpected_response"`), `tron-quota-rejections` (kritik, 429), `tron-quota-projection` (uyarı, bütçenin %80'i) | 🆕 `ethereum-rpc-provider-failing` (uyarı: sağlayıcı başına taşıma hatası ya da yanlış zincir oranı > 0,5, 10 dk — yanlış zincirdeki sağlayıcı her reddedilen denemede `outcome="chain_mismatch"` olarak sayılır; birincil sağlıklıyken hiç denenmeyen yanlış zincirdeki **yedek** ancak ilk kullanıldığında görünür), `ethereum-rpc-latency-high`, `ethereum-monitor-scan-failing` (kritik) |
 | **Sıcak cüzdan üst limiti** (USDT/USDC > `hot_wallet_limit`) | `hot-wallet-threshold-breached` (`direction=upper`) | 🆕 aynı kural, `network="ETHEREUM"` (izleyici artık her ağın sıcak cüzdanını okuyor) |
 | **Yakıt / gaz alt eşiği** | `hot-wallet-threshold-breached` (`asset="TRX"`, `direction=lower`) | `ethereum-wallet-eth-low` (yakıt + sıcak cüzdan ETH) |
 | Bakiye izleyicisi kör (2 saattir okuyamadı) | 🆕 `hot-wallet-monitor-stale` | 🆕 `hot-wallet-monitor-stale` |
@@ -2483,7 +2377,7 @@ Elenenler: **Cloudflare Health Checks** ücretsiz planda yok (yalnız Pro ve üs
 
 **Panolar** (Grafana → Dashboards → Skinora):
 
-- **Skinora — Networks (TRON + Ethereum)** (`skinora-networks`, 🆕): üstte `network` seçimi. Satırlar: *Her iki ağ* (servis durumu, onay bekleyen ödemeler, sıcak cüzdan son kontrol, mutabakat uyuşmazlığı, sıcak cüzdan USDT bakiye + limit, giden kuyruk + eşik, en eski bekleyen + eşik, depozitten iade + tavan, yedek ücret), *TRON* (solid blok yaşı + eşik, TronGrid hata türleri, günlük istek projeksiyonu + bütçe, TRX bakiye + taban, p95, gelen olaylar — spam token dahil, servis up, izlenen adres, takılı kilit), *Ethereum* (finalized yaşı + eşik, sağlayıcı hata oranı, ETH bakiye + taban, gönderim beklemesi + eşik, RPC p95, izleyicinin finalized'a uzaklığı, gelen olaylar, mutabakat yaşı, servis up, USDT kontratı, izlenen depozit, aylık kota tahmini ve yönteme göre CU — T180), *Erişilebilirlik* (aşağıda). Eşik çizgileri yayımlanan ayarlardan çizilir; ayar değişirse çizgi de değişir.
+- **Skinora — Networks (TRON + Ethereum)** (`skinora-networks`, 🆕): üstte `network` seçimi. Satırlar: *Her iki ağ* (servis durumu, onay bekleyen ödemeler, sıcak cüzdan son kontrol, mutabakat uyuşmazlığı, sıcak cüzdan USDT bakiye + limit, giden kuyruk + eşik, en eski bekleyen + eşik, depozitten iade + tavan, yedek ücret), *TRON* (solid blok yaşı + eşik, TronGrid hata türleri, günlük istek projeksiyonu + bütçe, TRX bakiye + taban, p95, gelen olaylar — spam token dahil, servis up, izlenen adres, takılı kilit), *Ethereum* (finalized yaşı + eşik, sağlayıcı hata oranı, ETH bakiye + taban, gönderim beklemesi + eşik, RPC p95, izleyicinin finalized'a uzaklığı, gelen olaylar, mutabakat yaşı, servis up, USDT kontratı, izlenen depozit), *Erişilebilirlik* (aşağıda). Eşik çizgileri yayımlanan ayarlardan çizilir; ayar değişirse çizgi de değişir.
 - **Application / Business / Integration / Security / System** panoları gerçek metrik adlarına ve iş adlarına (`skinora-blockchain-sidecar` …) bağlandı. Var olmayan iş metrikleri (aktif işlem, tamamlanma oranı, günlük hacim) ve cAdvisor'a bağlı konteyner ağ paneli kaldırıldı — backend bunları yayımlamıyor (DEFERRED_BACKLOG `BusinessMetricsNotPublished`).
 - Bekçi: `scripts/grafana/dashboard-metrics.test.mjs` (CI "Script test") her pano sorgusunun ve her alarm ifadesinin, servislerin kaynakta tanımladığı bir metriği okuduğunu, iş adlarının Prometheus'ta olduğunu ve Networks panosunun her alarm değerini eşiğiyle yan yana çizdiğini sınar. Yanlış ad = boş panel; test kırmızı.
 
@@ -2606,8 +2500,6 @@ docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http:/
 docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_platform\|partner_inventory'
 ```
 
-**`"steamAccount":"market"` taşıyan satırlar ikinci hesabındır (§Q.8), platform hesabını anlatmaz.** İlk komut iki hesabın olaylarını birlikte sayar; yalnız platform hesabı için `grep -o`'dan önce `grep -v '"steamAccount":"market"'` ekleyin.
-
 **Sağlık asla `unhealthy` olmaz** (yalnız `healthy`/`degraded`, HTTP 200): `unhealthy` 503 döner, backend bunu Steam kesintisi sayar ve **bütün** işlem sürelerini `STEAM_OUTAGE` ile dondurur; oysa platform oturumunun kaybı yalnız alıcı tarafını körleştirir ve o durumda para zaten park kalır (hazır-onayı reddeder, teslim/mutabakat bekler). Uyarıyı bu yüzden sağlık değil, alarm verir:
 
 | Alarm (`infra/grafana/provisioning/alerting/rules.yml`) | Koşul | Ne yapılır |
@@ -2615,7 +2507,7 @@ docker compose -f docker-compose.yml exec skinora-steam-sidecar wget -qO- http:/
 | `steam-platform-session-down` (critical) | `skinora_steam_platform_session_up` 10 dk 0 | Log'daki nedene bak: `PLATFORM_SESSION_NOT_CONFIGURED` → §Q.2; `PLATFORM_REFRESH_TOKEN_INVALID` / `_EXPIRED` → §Q.2 (yeniden giriş); `PLATFORM_SESSION_REFRESH_FAILED` (Steam'e erişim / Steam reddi) → Steam durumu, ağ; sürerse yeniden giriş, o da olmazsa yedek hesap (§Q.5); `PLATFORM_SESSION_COOKIES_REJECTED` (Steam çerez veriyor ama okumada kabul etmiyor — hesap kısıtı ya da Steam tarafı değişiklik olabilir) → yeniden giriş, o da olmazsa yedek hesap (§Q.5) |
 | `steam-platform-token-expiring` (warning) | `skinora_steam_platform_refresh_token_expires_in_seconds` < 30 gün | §Q.5 "Yenileme" |
 
-Diğer metrikler: `skinora_steam_partner_inventory_reads_total{class="P2P|MARKET_VERIFY",result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
+Diğer metrikler: `skinora_steam_partner_inventory_reads_total{result="read|invalid_link|unreadable|rate_limited"}`, `skinora_steam_queue_depth{queue="platform"}`, `skinora_steam_platform_cooldown_seconds` (429 soğumasında kalan saniye).
 
 ### Q.5 Yenileme, sızıntı, yedek hesaba geçiş
 
@@ -2635,370 +2527,3 @@ Okumalar anonim Community kuyruğundan **ayrı** bir kuyruktan geçer (ölçüm 
 429'da istek **tekrarlanmaz** (okuma `RATE_LIMITED` döner); hesap soğumaya girer, üst üste 429'da 60 → 120 → 240 → … en çok 600 sn. Soğumadaki ya da kuyrukta okumanın başından itibaren 20 sn'yi aşacak istek hemen `RATE_LIMITED` döner (backend istemcisi 30 sn'de keser). Üretim IP'si (veri merkezi) ev IP'sinden sıkı olabilir — ilk haftada `rate_limited` sayacı izlenir, gerekirse değer düşürülüp servis yeniden oluşturulur.
 
 **Dil başlığı (T172q, ⚠ PARA).** Steam servisinin Steam'e giden **her** isteği `Accept-Language: en-US` taşır (tek kaynak `sidecar-steam/src/steamRequestHeaders.ts`, 08 §2.5a). Başlık verilmezse Node `fetch` `accept-language: *` gönderir; sunucu IP'sinde (2026-12-18, yönetici ölçümü) bu başlıkla envanter 9/9 ve profil XML'i 5/5 **429** aldı, teklif listesi `RATE_LIMITED` döndü; yalnız `Accept-Language: en-US` eklenince envanter 2/2 200 (`INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md` §10). Yani sunucuda süreklileşen 429'u **hız ayarı sanıp değeri düşürmeden önce** isteklerin başlığı taşıdığına bakılır: çalışan imaj T172q'yu içeriyor mu (`$TRIAL images` / imajın commit'i), ve aynı URL'ye konteynerden `wget` 200 alıyor mu. T172q kurulumu yalnız `skinora-steam-sidecar` imajını değiştirir (§K.10 "Kod güncelleme" adım 4'te `$TRIAL build skinora-steam-sidecar`, adım 5); kurulumdan sonra üç gerçek okuma — açık envanter (`/api/inventory/<id>`), profil (`/api/account-limited/<id>`), teklif listesi (`/api/partner-inventory/<id>`) — 200 / `READ` vermelidir. Değer ölçülmüş değerdir; sunucu IP'sinden yeni ölçüm olmadan değiştirilmez.
-
-### Q.7 Anonim envanter okumasının hız ölçümü — Ö1 (T185; çalıştırma T217)
-
-08 §11.10 Ö1: sunucunun IP'si, girişsiz envanter okumasında hangi hıza dayanıyor ve engel ne kadar sürüyor. Platform hesabını kullanmaz. Araç `sidecar-steam/src/tools/measureInventoryRate.ts` (imajda `dist/tools/measureInventoryRate.js`); isteği servisin kendi okuyucusuyla atar (aynı adres ve başlıklar, okuma başına tek istek, yeniden deneme yok).
-
-> **⚠ Yalnız sahibin açık onayıyla ve T217'nin yazılı planıyla.** Engel bütün IP'yi kapsar: aynı sunucudaki P2P okumaları da 429 alır, teslim doğrulaması bekler. Süren P2P işlemi varken başlatılmaz. Yalnız **kendi hesabımızın** envanteri okunur; SteamID repoya yazılmaz.
-
-Komutlar sunucuda, §K.10'daki `$AS_SKINORA` ve `$TRIAL` tanımlarıyla, `/opt/skinora` içinde koşar. Çıktı klasörü `skinora` kullanıcısınındır: komut root kabuğundan verildiği için `$HOME` `/root` olur ve rootless Docker orayı okuyamaz.
-
-```bash
-install -d -o skinora -g skinora -m 700 /home/skinora/measurements
-# 1) Plan — --confirm-live olmadan hiçbir istek gitmez, dosya oluşmaz:
-$TRIAL run --rm --no-deps --name skinora-o1 -v /home/skinora/measurements:/out \
-  skinora-steam-sidecar node dist/tools/measureInventoryRate.js --steam-id <SteamID64> --out /out/o1.jsonl
-# 2) Ölçüm — aynı komut + --confirm-live. En çok 9 saat sürer: SSH kopunca durmaması için tmux içinde.
-
-# 3) Ölçüm boyunca, ikinci bir tmux bölmesinde: servisin kendi okumaları (5 dakikada bir).
-while true; do
-  date -u +%FT%TZ
-  $TRIAL exec -T skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics \
-    | grep '^skinora_steam_queue_requests_total'
-  sleep 300
-done >> /home/skinora/measurements/o1-service.txt
-```
-
-**Servisin okumaları da aynı IP'den gider.** Araç yalnız kendi isteklerini sayar; o sırada servis de okuduysa gerçek hız yazılandan yüksektir. 3. adımdaki `skinora_steam_queue_requests_total` kaydı sonuçla birlikte değerlendirilir (sayaç servis yeniden başlayınca sıfırlanır; hiç okuma yoksa satır çıkmaz).
-
-**Durdurma** (ör. ilk 429'da süren P2P okuması varsa): tmux bölmesinde Ctrl+C, ya da başka bir kabuktan:
-
-```bash
-$AS_SKINORA docker stop skinora-o1                  # SIGTERM; araç özeti yazıp çıkar
-$AS_SKINORA docker kill --signal=TERM skinora-o1    # aynı sinyal, docker kill ile
-$AS_SKINORA docker kill skinora-o1                  # son çare (SIGKILL): özet yazılmaz, satırlar dosyada kalır
-```
-
-İlk iki yolda (ve Ctrl+C'de) araç yeni istek atmaz, süren isteği keser ve o ana kadarki `summary` satırını (`stopped`) yazar. 3. adımın döngüsü ayrıca Ctrl+C ile durdurulur.
-
-| Seçenek | Varsayılan (aynı zamanda üst sınır) | Ne |
-|---|---|---|
-| `--rates` | 4,6,10,14 (en çok 14) | Dakikadaki istek; küçükten büyüğe |
-| `--minutes-per-rate` | 120 | Her hızın süresi |
-| `--max-requests` | 4200 | Yoklamalar dahil toplam istek (tam plan 4.080) |
-| `--max-minutes` | 540 | Yoklamalar dahil toplam süre |
-
-- **İlk 429'da** o hız da üsttekiler de biter; sonra Steam envanteri yeniden verene kadar 2 dakikada bir yoklanır. Kalkma süresi bu yüzden aralık olarak yazılır (±2 dk). Yalnız envanterin kendisi "engel kalktı" sayılır, hata sayılmaz.
-- Üst üste 10 okuma 429 dışında bir nedenle başarısız olursa (gizli envanter, Steam arızası) durur.
-- **Çıktı:** her istek için bir JSON satırı (zaman, süre, HTTP durumu, eşya sayısı, hata), en sonda `summary` satırı; aynı özet ekrana da yazılır. Dosya zaten varsa araç başlamaz. Yönlendirme izlenmez; 3xx cevap başarısız okuma sayılır.
-
-**Doğrulanmadı:** yukarıdaki sunucu komutları, konteynerde sinyalle durma ve Steam'e karşı çalışma (araç yalnız taklit sunucu ve testlerle sınandı).
-
-### Q.8 Pazar yerinin ikinci okuma hesabı (T187) — sahibin adımları
-
-Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu hesapla okur. Teslim, mutabakat, ödeme doğrulaması ve P2P bu hesabı kullanmaz. Hesap isteğe bağlıdır: yoksa ya da çalışmazsa okuma girişsiz yapılır, siparişler ve para etkilenmez (08 §11.2).
-
-1. **Hesabı seçin.** §Q'daki platform hesabından **farklı** bir hesap (aynıysa servis onu kullanmaz). Bu hesapla platformda takas yapılmaz. Hesabın adını ve SteamID'sini hiçbir belgeye, sohbete ya da repoya yazmayın.
-2. **Giriş yapın** — kendi PC'nizde, repo kökünden, PowerShell. Araç §Q.2'dekiyle aynıdır; ekranda "PLATFORM account" yazar, siz ikinci hesabın adını ve parolasını girin. Parola saklanmaz.
-
-   ```powershell
-   cd sidecar-steam; npm ci
-   npx tsx src/tools/platformLogin.ts --out ..\secrets\trial\steam_market_refresh_token.txt   # deneme yayını
-   #                                    --out ..\secrets\steam_market_refresh_token.txt          # üretim
-   ```
-
-   Araç sonunda hesabın SteamID'sini ve belirtecin bitiş tarihini ekrana yazar: tarihi not edin, **ekran görüntüsünü paylaşmayın**.
-3. **Dosyayı sunucuya taşıyın** — aynı PowerShell penceresinde (deneme yayını; sunucuda aynı adlı boş dosyanın üstüne). 2. adım `sidecar-steam` klasöründe bitti, yol ona göredir:
-
-   ```powershell
-   scp ..\secrets\trial\steam_market_refresh_token.txt skinora-vps:/opt/skinora/secrets/trial/
-   ```
-
-   İçeriği sohbete ya da e-postaya yapıştırmayın. Taşıdıktan sonra PC'deki kopyayı silin.
-4. **Servisi yeniden oluşturun.** Bu ve 5. adımın komutları PC'de değil sunucuda, §K.10'daki `$TRIAL` tanımıyla, `/opt/skinora` içinde koşar: `$TRIAL up -d --force-recreate skinora-steam-sidecar` (üretimde `docker compose -f docker-compose.yml …`).
-5. **Bakın:**
-
-   ```bash
-   $TRIAL logs skinora-steam-sidecar | grep -c '"marketAccountTokenSource":"file"'      # en az 1
-   $TRIAL exec -T skinora-steam-sidecar wget -qO- http://127.0.0.1:5100/metrics | grep '^skinora_steam_market_account'
-   # beklenen: skinora_steam_market_account_session_up 1
-   $TRIAL logs skinora-steam-sidecar | grep '"steamAccount":"market"' | grep PLATFORM_SESSION_REFRESHED | grep -o '"durationMs":[0-9]*' | head -1
-   # ilk girişin süresi, milisaniye
-   ```
-
-   **Giriş süresini not edin** (08 §11.10, Ö9). 14.000'in altı sorunsuzdur. 14.000–30.000 arasındaysa yöneticiye bildirin (backlog `SlowLoginHidesRejectedCookie`). Satır hiç yoksa giriş başarısızdır: aşağıdaki tablo, `…_session_up 0`.
-
-| Görünen | Anlamı ve yapılacak |
-|---|---|
-| `MARKET_ACCOUNT_TOKEN_REFUSED` | Dosya okunamadı, bozuk, süresi geçmiş ya da platform hesabınınki. Satırdaki nedene göre 2. adım yinelenir |
-| `…_session_up 0` | Oturum kurulamadı ya da Steam girişe 30 sn içinde cevap vermedi (`did not answer the login`); servis kendisi yeniden dener. Log'da `"steamAccount":"market"` taşıyan `PLATFORM_SESSION_*` satırlarına bakın; o satırlar platform hesabını anlatmaz |
-| `PLATFORM_REFRESH_TOKEN_EXPIRED`, satırda `"steamAccount":"market"` | İkinci hesabın belirteci servis çalışırken doldu; satırın metni platform hesabını söylese de o hesap etkilenmez. Pazar yeri girişsiz okur. 2–4. adımlar **ikinci hesapla** yinelenir. Satırda `steamAccount` yoksa platform hesabınındır: §Q.4 |
-| `…_reads_total` içinde `read` dışındaki sonuçlar | Okuma hesapla yapılamadı, girişsiz denendi. `rate_limited`: hesap 60 sn – 10 dk dinlenir. `empty`: hesaba 0 eşya döndü, girişsiz doğrulandı |
-| `…_token_expires_in_seconds` 30 günün (2.592.000) altında | 2–4. adımlar yinelenir. **Alarmı yoktur** (backlog `MarketAccountHasNoAlarm`); süre dolarsa pazar yeri girişsiz okumaya döner |
-
-**Hesabı bırakmak:** sır dosyasını boşaltın (silmeyin) ve 4. adımı yapın. **Sızıntı:** §Q.5'teki "Sızıntı" adımları bu hesap için de geçerlidir.
-
-**Doğrulanmadı:** yukarıdaki sunucu komutları ve bu hesapla gerçek okuma (yöneticide). Kapasite ölçümü Ö9'dur (08 §11.10).
-
-## R. Duran arka plan işi — iş zinciri (T223, ⚠ PARA)
-
-Üç iş kendini her turda yeniden kurar: `outbox-dispatcher` (5 sn; ödeme olayları ve bildirimler), `deadline-scanner` (30 sn; süresi dolan işlemler), `heartbeat` (30 sn; yeniden başlatmada süre telafisi). Hangfire'ın zamanlayıcısı bir veritabanı kopmasında bu işleri kuyruğa koyamayabilir (09 §13.4). Backend'in bekçisi onları kendiliğinden geri getirir; bu bölüm, bekçi de yetmediğinde ya da **T223 kurulmamış bir sürüm** çalışırken içindir.
-
-### R.1 Alarm geldiyse
-
-| Alarm | Ne demek | Ne yapılır |
-|---|---|---|
-| `job-chain-stopped` (`chain`) | Zincir 5 dakikadır çalışmadı; bekçi 2. dakikada yeniden başlatmayı denedi | R.2 sorguları. Üç zincir birden: veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o yazar); önce veritabanına bakın. Backend durduysa bu alarm değil `backend-down` çalar: ölçümler kaybolur. Tek zincir: Hangfire panosunda o iş `Processing`'de mi takılı; değilse backend'i yeniden başlatın. Süre tarayıcısının tek turu 5 dakikayı aşarsa da çalar, tur bitince kapanır |
-| `outbox-not-draining` | İşlenmemiş en eski olay 5 dakikadan eski | `job-chain-stopped` da varsa kök neden odur. Yoksa dağıtıcı çalışıyor ama kendi kilidini alamıyor: R.3, kilit adı `outbox-dispatcher` (bu kilit için bekleme süresi farklıdır). Uzun bir kesintiden sonra birikmiş kuyruk erirken de bir kez çalabilir |
-| `job-scheduler-stalled` (`scheduler`) | Hangfire vakti gelen işleri kuyruğa koymuyor | `delayed`: bekçi işleri 20–30 sn geç koyar, sistem çalışır; R.3 ile kilidi açın. **`recurring`: ödeme gönderimi, teslim doğrulaması ve mutabakat duruyor, bekçi bunları kurtarmaz**; R.3 hemen |
-
-Bekçinin yaptıkları log'da: `Job chain … had not run since` (zincir yeniden başlatıldı) ve `delayed-job scheduler left … due job(s) unqueued` (gecikmeli işler kuyruğa kondu). Sayıları "Skinora — Application Metrics" panosunda. Arada bir görülmesi zararsızdır; sürekliyse veritabanı bağlantısı kopuyor demektir.
-
-### R.2 Zincir ölmüş mü (salt okur; T223'süz sürümde de çalışır)
-
-```sql
--- 1) Heartbeat: birkaç dakikadan eskiyse zincir ölü.
-SELECT DATEDIFF(SECOND, LastHeartbeat, GETUTCDATE()) AS HeartbeatAgeSeconds FROM SystemHeartbeats;
--- 2) Outbox: en eski bekleyen; sağlıklı sistemde birkaç saniye, bekleyen yoksa NULL.
-SELECT COUNT(*) AS Pending, DATEDIFF(SECOND, MIN(CreatedAt), GETUTCDATE()) AS OldestSeconds
-FROM OutboxMessages WHERE Status = 'PENDING';
--- 3) Vakti geçtiği hâlde kuyruğa girmemiş gecikmeli işler; sağlıklı sistemde 0.
-SELECT COUNT(*) AS Overdue FROM HangFire.[Set]
-WHERE [Key] = 'schedule' AND Score < DATEDIFF(SECOND, '1970-01-01', GETUTCDATE()) - 30;
--- 4) Üç zincirin canlı halkası; bir iş hiç görünmüyorsa zinciri ölü. T223'süz sürümde
---    yeniden başlatma sayısı kadar fazlası olabilir.
-SELECT COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')) AS Job, StateName, COUNT(*) AS Links
-FROM HangFire.Job
-WHERE StateName IN ('Scheduled', 'Enqueued', 'Processing')
-  AND (InvocationData LIKE '%IOutboxDispatcher%' OR InvocationData LIKE '%IDeadlineScannerJob%' OR InvocationData LIKE '%IHeartbeatJob%')
-GROUP BY COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')), StateName;
-```
-
-Backend log'unda izi: `5 state change attempt(s) failed due to an exception, moving job to the FailedState` ve ardından `DelayedJobScheduler recovered from the Faulted state`. **İkinci satır düzeldi demek değildir:** zamanlayıcının kilidi ölü oturumda kaldıysa sonraki zaman aşımları yalnız Debug düzeyinde yazılır.
-
-**T223'süz sürümde çözüm:** R.3, sonra backend'i yeniden başlatın (açılış üç zinciri de yeniden kurar). Kuyruktaki kayıtlar kaybolmaz. **Dikkat:** heartbeat uzun süre ölü kaldıysa açılış o süreyi kesinti sayar ve açık işlemlerin sürelerini o kadar uzatır; önce 1. sorgunun sonucunu not edin.
-
-### R.3 Kilidi tutan oturum
-
-```sql
-SELECT l.request_session_id AS session_id, l.resource_description, s.status, s.last_request_end_time, s.host_name, s.program_name
-FROM sys.dm_tran_locks l
-JOIN sys.dm_exec_sessions s ON s.session_id = l.request_session_id
-WHERE l.resource_type = 'APPLICATION' AND l.request_status = 'GRANT';
-```
-
-- `HangFire:locks:schedulepoller` gecikmeli, `HangFire:recurring-jobs:lock` düzenli işlerin kilididir (ikincisinde `locks:` yoktur); `outbox-dispatcher` dağıtıcının kendisidir.
-- Sorgu adı `0:[ad]:(özet)` biçiminde ve adın yalnız ilk 32 harfiyle gösterir. Yukarıdaki üç ad sığar, köşeli parantezin içiyle birebir eşleşir; kesilmiş görünenler (`HangFire:skinora:job-chain-claim`, `HangFire:lock:recurring-job:…`) ve `HangFire:job:<no>:state-lock` başka kilitlerdir, bu adımda aranmaz.
-- **İki zamanlayıcı kilidi:** sağlıklı sistemde bir an görünür ve gider. **Aynı `session_id` bir dakika arayla iki sorguda da duruyor ve `last_request_end_time` ilerlemiyorsa** oturum ölüdür.
-- **`outbox-dispatcher`:** dağıtıcı kilidi tur boyunca tutar ve o oturumda başka sorgu çalıştırmaz; bir dakikayı aşan **canlı** tur da ölü görünür. Önce Hangfire panosunda (§G.5'teki adres) `Processing` listesine bakın: aynı `IOutboxDispatcher` işi orada duruyorsa tur sürüyordur, kapatmayın. Orada değilse (ya da yalnız bir an görünüp gidiyorsa) ve aynı `session_id` **15 dakika** arayla iki sorguda da duruyorsa oturum ölüdür. Canlı turun oturumu yanlışlıkla kapatılırsa para kaybolmaz (aynı olay iki kez etki etmez), ama iki tur üst üste binebilir.
-- Oturum ölüyse kapatın: `KILL <session_id>`. Kilit düşer, zamanlayıcı en geç bir dakikada döner. Kilit bilgisini tutmaz, yarım iş bırakmaz; o oturumun açık bir işlemi varsa geri alınır.
-- Oturum bulunamıyor ama iş yine çalışmıyorsa backend'i yeniden başlatın.
-
-**Doğrulanmadı:** R.2 ve R.3 sorguları yerel SQL Server'da (LocalDB) denendi, sunucuda denenmedi.
-
----
-
-## S. Sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme (T179, ⚠ PARA)
-
-Bu bölüm iki iş içindir: (1) paranın gidip gitmediği **bilinmeyen** satırın sonucunu bulup kayda geçirmek (S.1–S.5), (2) **gitmediği kanıtlanmış** satırı yeniden göndermek (S.6). Yanlış karar parayı iki kez gönderir. **Kanıt eksik, okunamıyor ya da çelişkiliyse satıra dokunulmaz**; para platformda durur, kaybolmaz.
-
-**Hangi satırda ne yapılır:**
-
-| Satır | Anlamı | Yol |
-|---|---|---|
-| `PENDING` ya da `FAILED`, hash boş, `DispatchStartedAt` dolu | Belirsiz: istek imza servisine gitti, cevap gelmedi | S.2 → S.3 → S.4 ya da S.5 |
-| `FAILED`, hash boş, not `POST_RESTORE_DUPLICATE` | Belirsiz: geri yüklemede elle kapatılmış (§N.8) | aynı |
-| `FAILED`, hash dolu, **Ethereum** | Zincirde geri döndü | S.6 |
-| `FAILED`, hash dolu, **TRON** | Son deneme geri döndü; **önceki bir deneme gitmiş olabilir** | S.7, sonra S.6 |
-| `FAILED`, hash ve damga boş | İmzalanmadan reddedildi (TRON'da eski satırda yine arama gerekir) | S.6; araç kendisi arar |
-| `FAILED`, not `REFUND_SUPERSEDED_PAYOUT` | Ödeme gönderilmeden iade için kapatıldı | Yapılacak iş yok |
-
-**İki kişi gerekir.** Biri (hazırlayan) kanıtı toplar ve dosyayı doldurur; **başka** biri (onaylayan) aynı kanıta kendisi bakar, sonra çalıştırılır. İkisinin de sitede hesabı olmalıdır (`Users.Id` kayda yazılır).
-
-Komutlar sunucuda, repo kökünde, §K.10'daki `$TRIAL` ve §N.6 adım 4'teki `sqlq` tanımıyla koşar. Bütün saatler **UTC**'dir: `date -u +%Y-%m-%dT%H:%M:%S`.
-
-### S.1 Satırları listeleyin (yalnız okur)
-
-```bash
-sqlq -d Skinora -i /dev/stdin < scripts/db/list-unsettled-outbound-rows.sql
-```
-
-Satır başına bir JSON satırı gelir. `Kind`: `UNKNOWN_OUTCOME` (belirsiz) ya da `TRON_FAILED_HASH` (S.7). Çıktıyı saklayın; sonraki adımlarda satırın değerleri **buradan kopyalanır**. Liste boşsa yapılacak iş yoktur.
-
-`SearchSinceMs`, TRON aramasının başlangıcıdır: `DispatchStartedAt` ile `CreatedAt`'in erken olanından **bir saat öncesi** (araç da oradan başlar; sunucu saati zincirden ileri olabilir). `POST_RESTORE_DUPLICATE` satırında işlemin oluşma anından bir saat öncesi: o satır geri yüklemeden sonra yazılmıştır, ödeme ondan eski olabilir.
-
-**Gönderen hesap** = `FromAddress`. Gönderim işi onu damgayla (`DispatchStartedAt`) **aynı anda** kaydeder, yani damgalı satırda son denemenin gerçek hesabıdır (T179'dan sonra damgalanan satırlarda). **T179 kurulmadan önce damgalanmış satır** ve T172t'den önceki TRON satırı (S.7) için, ağın sıcak cüzdanı bir kez bile değiştiyse, satıcı ödemesinin kanıtı eski ve yeni **bütün** sıcak cüzdanlarda okunur; biri bile doluysa ya da okunamıyorsa "gitmedi" yazılmaz. Boşsa: satıcı ödemesinde ağın sıcak cüzdanı (yönetici paneli, Cüzdanlar); iadede ve toplamada `DepositAddress`; toplamadan sonra yapılan Ethereum iadesinde sıcak cüzdan. S.3 **bu** hesap için okunur ve üç sonuçta da `@sender`'a yazılır: yanlış hesap için okunan kanıt hep temiz görünür. Göndereni boş, sıcak cüzdandan çıkan satırda panelin **bugünkü** adresi `@panelHotWallet`'a da yazılır. Ağın sıcak cüzdanı bir kez değiştiyse göndereni boş satırın hangisinden çıktığı kayıttan bilinemez; SQL de araç da reddeder (`Msg 51045`, `ROW_TRANSFER_UNRESOLVED`), proje sahibine sorulur.
-
-**Token:** `WRONG_TOKEN_REFUND` satırında zincirde giden token `ActualTokenAddress`'tekidir, `Token` alanı değil.
-
-### S.2 Gönderimi durdurun, bekleyin, servisi yeniden başlatın
-
-1. Yönetici paneli → Ayarlar → `outbound.dispatch_paused` = `true`. Bütün ağların gönderimi durur, satırlar bekler. Saati not edin.
-2. **En az 300 saniye bekleyin** (backend'in tek gönderim isteği bu kadar sürebilir; `TransferTimeoutSeconds` büyütülmüşse o kadar). Anahtar süren isteği kesmez.
-3. Satırın ağının imza servisini yeniden başlatın ve saati not edin — `serviceRestartedAt` budur:
-
-   ```bash
-   $TRIAL restart skinora-blockchain-sidecar                       # TRON
-   $TRIAL --profile ethereum restart skinora-ethereum-sidecar      # Ethereum
-   date -u +%Y-%m-%dT%H:%M:%S
-   ```
-
-   Neden: backend beklemeyi bıraksa da servis eski isteği sürdürüyor ve sonradan imzalıyor olabilir. Kanıt **yeniden başlatmadan sonra** okunur.
-
-`outbound.dispatch_paused`, S.4 / S.5 bitip denetlenene kadar **açık kalır**. Yordam 30 dakikayı geçerse `outbound-dispatch-paused` alarmı çalar; beklenir.
-
-### S.3 Kanıt: para gitti mi?
-
-Aşağıdaki sorgular yalnız okur, imzalamaz. `wget` hata verirse (`server returned error`) **cevap yok** demektir, "bulunamadı" değil: bekleyip yeniden sorun, gelmezse satıra dokunmayın.
-
-**TRON**
-
-1. Yeniden başlatmadan sonra **en az 10 dakika** bekleyin.
-2. Aynı gönderimi zincirde arayın. `<...>` alanlarını S.1 çıktısından doldurun; `sinceMs` = `SearchSinceMs`:
-
-   ```bash
-   $TRIAL exec -T skinora-blockchain-sidecar sh -c 'wget -qO- \
-     --header "Content-Type: application/json" \
-     --header "X-Internal-Key: $(cat /run/secrets/blockchain_sidecar_internal_key)" \
-     --post-data "$1" http://127.0.0.1:5200/api/transfer/search' sh \
-     '{"network":"TRON","token":"<USDT|USDC>","from":"<gönderen>","to":"<ToAddress>","amount":"<Amount>","sinceMs":<SearchSinceMs>}'
-   date -u +%Y-%m-%dT%H:%M:%S        # evidenceReadAt
-   date -u -d @$(( <solidBlockTimestampMs> / 1000 )) +%Y-%m-%dT%H:%M:%S   # tronSolidBlockAt
-   ```
-
-   Token kontratı ayarı sonradan değişmişse de arama geçerlidir: liste kontrata göre süzülmez, yalnız ayardaki **öteki** token'ın gönderimleri atlanır. Tanınmayan bir kontratın kaydı `matches`'e girer; gezginde bakın.
-
-   `matches`: bu göndericiden bu alıcıya, tam bu tutarda başarılı gönderimler. `solidBlockTimestampMs`: cevabın zincirin hangi anına kadar tam olduğu; **yeniden başlatmadan 60 saniyeden fazla sonra** olmalıdır, değilse bekleyip yeniden sorun.
-3. `matches` doluysa her hash'in **başka bir satıra ait olup olmadığına** bakın (aynı satıcıya aynı tutarda iki satış olabilir):
-
-   ```bash
-   sqlq -d Skinora -Q "SELECT Id, Type, Status, TxHash FROM BlockchainTransactions WHERE TxHash = '<hash>'; SELECT Id, Status, TxHash FROM ColdWalletTransfers WHERE TxHash = '<hash>'"
-   ```
-
-   Sahibi olan hash sayılmaz.
-4. Sahipsiz hash yoksa Tronscan'de gönderen hesabın **işlem listesine** bakın (token transferi listesine değil; geri dönen işlem orada görünmez): aynı aralıkta başarısız (`REVERT`, `OUT_OF_ENERGY`…) gönderim var mı?
-
-| Bulunan | Sonuç |
-|---|---|
-| Sahipsiz, başarılı bir gönderim | **Gitti** (`SENT`) |
-| Sahipsiz iki başarılı gönderim | **Gitti**: ilki bağlanır; öteki **fazla gönderimdir**, hash'i `@evidence` metnine yazılır ve proje sahibine bildirilir |
-| Başarılı gönderim yok, bu satırın başarısız işlemi var | **Geri döndü** (`REVERTED`) |
-| Hiçbiri yok | **Kesin gitmedi** (`NOT_SENT`) |
-
-**Ethereum**
-
-Süre kanıt değildir: imzalı işlem haftalar sonra da bloğa girebilir. Servisin imza günlüğüne sorulur:
-
-```bash
-$TRIAL --profile ethereum exec -T skinora-ethereum-sidecar sh -c 'wget -qO- \
-  --header "Content-Type: application/json" \
-  --header "X-Internal-Key: $(cat /run/secrets/ethereum_sidecar_internal_key)" \
-  --post-data "$1" http://127.0.0.1:5300/api/transfer/signing-record' sh \
-  '{"network":"ETHEREUM","blockchainTransactionId":"<Id>","from":"<gönderen>"}'
-date -u +%Y-%m-%dT%H:%M:%S        # evidenceReadAt
-```
-
-| Cevap | Sonuç |
-|---|---|
-| `mined.status` = 1, `mined.final` = `true` | **Gitti** (`SENT`), hash = `mined.txHash` |
-| `mined.status` = 0, `mined.final` = `true` **ve günlük sağlam** (aşağıda) | **Geri döndü** (`REVERTED`), hash = `mined.txHash` |
-| `mined.status` = 0, `mined.final` = `true` ama günlük sağlam değil | **Karar yok.** Günlük eski bir yedekten dönmüş olabilir: satırın geri dönen **eski** işlemini gösterir, sonradan giden yenisini göstermez. §D adım 7 |
-| `record` = `null` **ve günlük sağlam** | **Kesin gitmedi** (`NOT_SENT`), `ethereumRecord` = `NONE` |
-| `record` = `null` ama günlük sağlam değil | **Karar yok.** Günlük eksiktir: §D adım 7 |
-| `mined` = `null`, `nonceConflict` = `true`, `missingNonces` = 1 | Nonce'u başka bir işlem kullanmış. Etherscan'de gönderen hesabın **o nonce'taki işlemini açın**. Satırın alıcısına satırın tutarını gönderiyorsa para gitmiştir: **Gitti** (`SENT`), hash = o işlem. Göndermiyorsa, `Finalized` ise ve `hashes`'in hiçbiri görünmüyorsa **kesin gitmedi**, `ethereumRecord` = `NONCE_TAKEN`; değilse karar yok |
-| `nonceConflict` = `true`, `missingNonces` > 1 | **Karar yok.** Satırın nonce'undan başka açıklanamayan nonce da var: §D adım 7 |
-| Başka her şey (`mined` = `null`, `final` = `false`) | **Karar yok.** İşlem hâlâ bekliyor; servis onu yayınlamayı sürdürür. Bekleyin |
-
-**"Günlük sağlam"** = `latestNonce` ve `pendingNonce` `journalNext`'ten büyük değil **ve** `missingNonces` = 0. Satır daha önce hiç yeniden açılmamış olsa da aranır: açıklanamayan bir nonce bu satırın kendi ödemesi olabilir. Koşulu SQL dosyası da denetler (`Msg 51035`).
-
-Damganın anından (`DispatchStartedAt`) sonra günlük geri yüklenmişse ya da volume'ü değişmişse yukarıdaki "kayıt yok" yetmez: önce §D adım 7 bitirilir.
-
-**İki ağda da son kontrol (gitti / geri döndü):** hash'i gezginde açın. Gönderen, alıcı, token ve tutar satırla aynı olmalı; durum `Success` ya da `Failed` yazmalı; işlem kesinleşmiş olmalı. Biri tutmuyorsa satıra dokunmayın.
-
-### S.4 "Gitti": önce kapatma aracı
-
-- **Satır `PENDING`, ya da `FAILED` + `POST_RESTORE_DUPLICATE`:** hash yönetici panelinden bağlanır (Cüzdanlar → ağ → "Giden satır kapatma", AD33–AD37, iki yönetici). SQL bu satırları reddeder (`Msg 51020`).
-- **Öteki `FAILED` satır:** araç kabul etmez, S.5 `SENT` ile yazılır.
-- **Benzer açık satır** (araçta `AMBIGUOUS_ROW_MATCH`, SQL'de `Msg 51044`): aynı alıcıya aynı tutarda başka açık ya da belirsiz satır vardır; hash hangisinin bilinmez. §D adım 7.4 "Benzer açık satır" yolu izlenir. TRON'da imza günlüğü olmadığı için yalnız "N özdeş satır, N işlem" kolu kullanılabilir: sayı ve toplam tutuyorsa S.5'te `@identicalRowsCounted = 1`; tutmuyorsa hiçbir satıra dokunulmaz.
-
-Bağlandıktan sonra satır `DETECTED`, bir–iki dakika içinde `CONFIRMED` olur ve satıcı ödemesinde işlem kendiliğinden tamamlanır. Alıcı lehine karar artık verilemez (`PAYOUT_MAY_HAVE_LEFT`); açık itiraz satıcı lehine kapatılır.
-
-### S.5 Sonucu SQL ile yazın
-
-Elle `UPDATE` yazılmaz; hazır dosya doldurulur. Dosya koşulları kendisi denetler, tutmazsa **hiçbir şey yazmadan** durur.
-
-1. Kopyalayın: `cp scripts/db/settle-outbound-row.sql /tmp/settle-<Id>.sql`
-2. Yalnız `FILL IN` bölümünü doldurun. Metinler tek tırnak içinde ve Türkçe harfsiz; boş değer `NULL`:
-
-   | Alan | Değer |
-   |---|---|
-   | `@result` | `'SENT'`, `'REVERTED'` ya da `'NOT_SENT'` |
-   | `@rowId`, `@seenStatus`, `@seenTxHash`, `@seenDispatchStartedAt` | S.1 çıktısından **aynen** (boşsa `NULL`) |
-   | `@sender` | **Her sonuçta:** kanıtın okunduğu gönderen hesap (S.1). Dosya satırın gerçek göndereniyle karşılaştırır |
-   | `@panelHotWallet` | Yalnız S.1'de `FromAddress` boş **ve** `@sender` bir sıcak cüzdansa: panelin (Cüzdanlar) o ağ için bugün gösterdiği sıcak cüzdan. Kayıtlardaki tek cüzdanla aynı değilse dosya reddeder |
-   | `@txHash` | Gitti / geri döndü: bulunan hash. Kesin gitmedi: `NULL` |
-   | `@serviceRestartedAt`, `@evidenceReadAt` | S.2 adım 3 ve S.3'ün saatleri (`SENT`'te gerekmez) |
-   | `@tronSolidBlockAt` | TRON, `REVERTED` ve `NOT_SENT` |
-   | `@ethereumRecord` | Ethereum `NOT_SENT`: `'NONE'` ya da `'NONCE_TAKEN'` |
-   | `@journalNextNonce`, `@latestNonce`, `@pendingNonce`, `@missingNonces` | Ethereum, `REVERTED` ve `NOT_SENT`: S.3 cevabındaki `journalNext`, `latestNonce`, `pendingNonce`, `missingNonces` |
-   | `@preparedBy`, `@approvedBy` | İki kişinin kullanıcı kimliği (aşağıdaki sorgu) |
-   | `@evidence` | Nereye bakıldı, ne bulundu (en az 20 karakter; varsa fazla gönderimin hash'i) |
-
-   ```bash
-   sqlq -d Skinora -Q "SELECT Id, SteamDisplayName FROM Users WHERE SteamId IN ('<SteamID 1>', '<SteamID 2>')"
-   ```
-3. **Önizleme** (`@apply = 0`): `sqlq -d Skinora -i /dev/stdin < /tmp/settle-<Id>.sql`. Son satır `PREVIEW ONLY - nothing was written` olmalı; üstünde satırın önceki ve sonraki hâli yazar.
-4. **Onaylayan** çıktıyı kanıtla karşılaştırır. Sonra `@apply = 1` yapılır ve aynı komut yeniden koşulur; son satır `WRITTEN` olmalı.
-5. S.1'i yeniden koşun: satır listeden çıkmış olmalı. (TRON'da "geri döndü" yazılan satır `TRON_FAILED_HASH` olarak **kalır**; beklenir.)
-
-`Msg 51…` = reddedildi, yazılmadı; metin nedenini ve adımı söyler. Koşulu dosyadan silmeyin. En sık görülenler: `51002` / `51003` gönderim durdurulmamış ya da 300 saniye dolmamış; `51010` satır arada değişmiş, S.1'den başlayın; `51032` / `51033` TRON'da bekleme dolmamış; `51034` / `51035` Ethereum'da günlük kanıtı yok ya da eksik ("geri döndü" sonucunda da); `51042` hash başka kayda ait; `51043` `@sender` boş ya da satırın göndereni değil; `51045` satırın göndereni kayıttan bilinemiyor, ya da `@panelHotWallet` boş / kayıtlardaki cüzdandan farklı.
-
-**Sonuç neye yol açar:**
-
-| Yazılan | Satır | Yeniden gönderme (S.6) | Alıcı iadesi (satır satıcı ödemesiyse) |
-|---|---|---|---|
-| `SENT` | `DETECTED` + hash → `CONFIRMED` | Reddedilir | Açılamaz |
-| `REVERTED` | `FAILED` + hash | Kabul edilir | Açılabilir |
-| `NOT_SENT` | `FAILED`, hash ve damga boş | Kabul edilir. İstisna: `NONCE_TAKEN` satırında araç reddeder (`SIGNER_RECORD_CONFLICT`), servis aynı kimliği yeniden imzalamaz; satıcı ödenmemiş kalır, proje sahibine sorulur | Açılabilir |
-
-Son iki sonuçta ikisi birden açılsa da para bir kez çıkar: son denetim gönderimden hemen önce yalnız birine izin verir.
-
-Denetim kaydı kendiliğinden yazılır (`OUTBOUND_ROW_SETTLED`): iki kişi, saatler, kanıt metni, satırın önceki ve sonraki hâli.
-
-**6. Bitirin:** bütün satırlar bitince Ayarlar → `outbound.dispatch_paused` = `false`.
-
-### S.6 Gitmediği kanıtlanan satırı yeniden gönderme
-
-İki kişilik araç: yönetici paneli S22, API 07 §9.37 (AD66–AD70). İzin `MANAGE_SETTINGS`. Ekranı T215'te gelir; o güne kadar API çağrısıyla kullanılır (`$TOKEN`: §O.1 "Admin JWT'si nasıl alınır"; iki yönetici kendi token'ıyla):
-
-```bash
-API="https://<ALAN_ADI>/api/v1/admin/wallets/outbound-retries"
-curl -sS -H "Authorization: Bearer $TOKEN" "$API/candidates"                                   # adaylar; blockedBy boş olan istenebilir
-curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"blockchainTransactionId":"<Id>","reason":"<neden başarısız oldu, bugün neden gidecek>"}' "$API"      # 1. yönetici
-curl -sS -X POST -H "Authorization: Bearer $TOKEN" "$API/<istek kimliği>/approve"              # 2. yönetici
-curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"note":"<neden>"}' "$API/<istek kimliği>/reject"                                        # vazgeçmek
-```
-
-- Araç kanıtı istekte ve onayda **kendisi** zincirden okur; okuyamazsa reddeder. TRON'da onay, istekten **en az 10 dakika sonra** verilebilir (`EVIDENCE_TOO_EARLY`: bekleyin).
-- Onay para göndermez, satırı kuyruğa döndürür. Satır olağan yoldan gider: ödeme ve iadede gönderim onayı (§M) ve iade günlük tavanı (§M.4) **yeniden** aranır, dondurma, itiraz ve yaptırım denetimi yeniden çalışır.
-- Satıcı ödemesi ve iade satırı açılırken `FromAddress` **boşalır**; yeni deneme çıktığı hesabı kendisi yazar. Eski değer denetim kaydındadır. Toplama satırında depozit sabittir, kalır.
-- TRON'da satıcı ödemesi için araç yalnız satırdaki hesabı değil, ağın **bilinen bütün** sıcak cüzdanlarını (kayıtlı ödeme ve toplamalar, bugünkü ayar) arar; biri okunamazsa reddeder.
-- **Önce nedeni giderin** (sıcak cüzdanda bakiye, enerji, durdurulmuş kontrat). Giderilmeden açılan satır yeniden `FAILED` olur; Ethereum'da her deneme gas harcar.
-- **Ethereum'da eski işlem ne olur:** servis satır kimliğini hatırlar ve normalde eski işlemle cevap verir. Yeniden açılan satırda backend geri dönen hash'i de söyler (`replacesRevertedTxHash`); servis, o hash kendi günlüğündeki son işlemse ve zincirde kesinleşmiş ve geri dönmüşse **yeni nonce'la bir kez** yeni işlem imzalar. Günlükte satırın **hiç** kaydı yoksa servis yalnız zincire bakar: hash kesinleşmiş, geri dönmüş, aynı hesaptan ve aynı kontrata olmalıdır. Hash henüz kesin değilse `REVERTED_HASH_NOT_FINAL` döner, hiçbir şey imzalanmaz, satır `PENDING` bekler ve kendiliğinden yeniden sorulur.
-- **Sürüm geri alma uyarısı:** bir Ethereum satırı bu yolla yeniden gönderildikten sonra Ethereum servisi T179 öncesi bir imaja döndürülmez: eski servis yeni günlük kaydını tanımaz ve açılmaz. Günlüğü silerek açmayın (§D adım 7).
-
-| Ret kodu | Yapılacak |
-|---|---|
-| `ROW_MAY_HAVE_LEFT` | Satır belirsiz: S.2'den başlayın |
-| `UNMATCHED_TRANSFER_FOUND` | TRON'da bu satıra uyan, sahibi olmayan bir gönderim var; para gitmiş olabilir: S.7 |
-| `HASH_SUCCEEDED` | Satırın hash'i zincirde **başarılı**: para gitmiştir. Yeniden göndermeyin; yöneticiye ve proje sahibine bildirin |
-| `HASH_NOT_FINAL`, `EVIDENCE_TOO_EARLY`, `CHAIN_SERVICE_UNAVAILABLE` | Bekleyip yeniden deneyin |
-| `HASH_NOT_FOUND`, `HASH_NOT_REVERTED`, `SIGNER_RECORD_CONFLICT` | Kanıt yok ya da çelişkili. `SIGNER_RECORD_CONFLICT` günlük hesabın bütün nonce'larını açıklamıyorsa **her** Ethereum satırında gelir: §D adım 7. En yeni günlük yedeği geri yüklenemiyorsa satır kapalı kalır, proje sahibine sorulur |
-| `ROW_TRANSFER_UNRESOLVED` | Satırın hangi hesaptan ya da hangi token'la gittiği kayıttan bilinemiyor (S.1 "Gönderen hesap"); proje sahibine sorulur |
-| `REFUND_STARTED`, `PAYOUT_SUPERSEDED_BY_REFUND` | İşlem iade yolunda; ödeme gitmez |
-| `PAYOUT_MAY_HAVE_LEFT` | İade isteniyor ama satıcı ödemesi gitmiş olabilir: önce ödeme satırını çözün |
-| `ROW_CHANGED`, `RETRY_CONFLICT` | Satır arada değişti; yeni istek açın |
-
-### S.7 T172t'den önceki TRON satırları: hash yanıltabilir
-
-T172t'den önce bir TRON satırı birden çok kez denenebiliyordu; toplama (`SWEEP`, `REFUND_FEE_SWEEP`) bugün de denenir. Satırdaki hash **son** denemenindir: ilk deneme gitmiş, ikincisi geri dönmüş olabilir ve satır yine `FAILED` + hash görünür. Sistem böyle bir satırda iadeyi **durdurmaz**.
-
-- **Alıcı lehine karar vermeden önce** S.1'i koşun. İşlemin satıcı ödemesi `TRON_FAILED_HASH` olarak listedeyse S.3'teki TRON aramasını yapın (`sinceMs` = `SearchSinceMs`: damga ile oluşma anının erken olanından **bir saat öncesi**, damgasız satırda da). Ağın sıcak cüzdanı bir kez değiştiyse aramayı eski ve yeni **her** sıcak cüzdan için ayrı yapın: ilk deneme o günkü cüzdandan çıkmıştır, satırda yalnız son denemeninki yazar.
-- **Sahipsiz başarılı gönderim yoksa** hash doğrudur; karar verilebilir ya da satır S.6 ile yeniden gönderilir.
-- **Varsa** para gitmiştir: S.2'yi uygulayın, S.5 ile `@result = 'SENT'`, `@seenTxHash` = satırdaki (geri dönen) hash, `@txHash` = giden hash. Geri dönen hash denetim kaydına geçer; satır `CONFIRMED` olur ve iade engellenir.
-- Aynı arama öteki türlerde de geçerlidir (`EXCESS_REFUND`; `WRONG_TOKEN_REFUND`'da giden token `ActualTokenAddress`'tekidir; toplama satırında alıcı sıcak cüzdandır). S.6'daki araç bu aramayı her TRON satırında kendisi yapar ve gönderim bulursa reddeder.
-
-**Doğrulanmadı:** sunucu komutları ve zincirde gerçekten geri dönmüş bir satır. TRON araması gerçek uçta bugünkü istek biçimiyle denendi (2026-12-29 ve 2026-12-30, yalnız okur; 08 §3.3b). İki SQL dosyası gerçek SQL Server'da örnek veriyle denendi (`UnknownOutcomeProcedureTests`).

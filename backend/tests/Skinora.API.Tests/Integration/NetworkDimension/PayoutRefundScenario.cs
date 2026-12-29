@@ -56,7 +56,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     protected User Seller = null!;
     protected User Buyer = null!;
     protected User Admin = null!;
-    protected readonly StubPlatformWalletAddressProvider Wallets = new();
+    private readonly StubPlatformWalletAddressProvider _wallets = new();
     private int _seq;
 
     protected static readonly IStablecoinContractRegistry Contracts =
@@ -70,8 +70,8 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         context.Set<User>().AddRange(Seller, Buyer, Admin);
         await context.SaveChangesAsync();
 
-        Wallets.HotWalletAddress = TronHot;
-        Wallets.Pairs[BlockchainNetwork.ETHEREUM] =
+        _wallets.HotWalletAddress = TronHot;
+        _wallets.Pairs[BlockchainNetwork.ETHEREUM] =
             new PlatformWalletAddresses(BlockchainNetwork.ETHEREUM, EvmChecksummed, null);
     }
 
@@ -192,8 +192,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     protected OutboundApprovalService Approvals(AppDbContext ctx) =>
         new(ctx, new ActiveDisputeReader(ctx), Contracts, new BlockchainNetworkSettingsProvider(ctx), Clock, NullLogger<OutboundApprovalService>.Instance);
 
-    protected OutgoingTransferDispatchJob Dispatcher(
-        AppDbContext ctx, IBlockchainTransferClient? chain = null, IOutboundQueueObserver? queue = null) =>
+    protected OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx, IBlockchainTransferClient? chain = null) =>
         new(
             ctx,
             new ActiveDisputeReader(ctx),
@@ -205,8 +204,8 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             new OutboxService(ctx),
             Contracts,
             new BlockchainNetworkSettingsProvider(ctx),
-            queue ?? NullOutboundQueueObserver.Instance,
-            Wallets,
+            NullOutboundQueueObserver.Instance,
+            _wallets,
             NullDepositRefundLimitObserver.Instance,
             NullOutboundDispatchPauseObserver.Instance,
             Clock,
@@ -239,7 +238,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
                 new FakeBlockchainServiceRegistry()
                     .With(BlockchainNetwork.TRON, transfers: Chain)
                     .With(BlockchainNetwork.ETHEREUM, transfers: Chain),
-                AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts, Wallets,
+                AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts, _wallets,
                 Clock, NullLogger<OutgoingTransferConfirmationJob>.Instance)
             .ExecuteAsync();
     }

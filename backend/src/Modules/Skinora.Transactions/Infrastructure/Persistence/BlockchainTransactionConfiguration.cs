@@ -102,25 +102,6 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
             // non-negative on-chain log index for inbound monitored transfers.
             t.HasCheckConstraint("CK_BlockchainTransactions_EventIndex",
                 "([EventIndex] IS NULL) OR ([EventIndex] >= 0)");
-
-            // T176 (06 §3.8) — a result belongs to a confirmed buyer payment, a
-            // source payment to a refund.
-            t.HasCheckConstraint("CK_BlockchainTransactions_PaymentOutcome",
-                "(PaymentOutcome IS NULL) " +
-                "OR (Type = 'BUYER_PAYMENT' AND Status = 'CONFIRMED')");
-            t.HasCheckConstraint("CK_BlockchainTransactions_RefundSourcePaymentId",
-                "(RefundSourcePaymentId IS NULL) " +
-                "OR (Type IN ('BUYER_REFUND', 'EXCESS_REFUND', 'WRONG_TOKEN_REFUND', 'LATE_PAYMENT_REFUND', 'INCORRECT_AMOUNT_REFUND'))");
-
-            // T181 (06 §3.8) — an admin decides only on a payment without a
-            // block time; only a payment below the refund minimum is weighed
-            // again. The IS NOT NULL is needed: a CHECK passes on UNKNOWN.
-            t.HasCheckConstraint("CK_BlockchainTransactions_PaymentTimingDecision",
-                "(PaymentTimingDecision IS NULL) " +
-                "OR (Type = 'BUYER_PAYMENT' AND BlockTime IS NULL)");
-            t.HasCheckConstraint("CK_BlockchainTransactions_RefundEvaluatedAt",
-                "(RefundEvaluatedAt IS NULL) " +
-                "OR (PaymentOutcome IS NOT NULL AND PaymentOutcome IN ('REFUND_BLOCKED', 'REFUND_QUEUED'))");
         });
 
         // --- Primary key ---
@@ -131,10 +112,8 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
         builder.Property(b => b.TransactionId)
             .IsRequired();
 
-        // T176 — bounded: part of the refund source index (06 §5.1).
         builder.Property(b => b.Type)
-            .IsRequired()
-            .HasMaxLength(40);
+            .IsRequired();
 
         // 06 §1.4 (T145) — network of the transfer; NOT NULL, existing rows
         // were backfilled to TRON by the migration.
@@ -236,26 +215,10 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
         builder.Property(b => b.DepositRefundLimitReleasedAt);
         builder.Property(b => b.DepositRefundLimitReleasedByAdminId);
 
-        // T176 — the payment's lasting result (06 §2.32).
-        builder.Property(b => b.PaymentOutcome)
-            .HasMaxLength(20);
-
-        // T181 — the payment's block time and what depends on it (06 §3.8).
-        builder.Property(b => b.BlockTime);
-        builder.Property(b => b.PaymentTimingDecision)
-            .HasMaxLength(10);
-        builder.Property(b => b.RefundEvaluatedAt);
-
         builder.Property(b => b.CreatedAt)
             .IsRequired();
 
         // --- Relationships (06 §4.1) ---
-        // T176 — refund → the incoming row it returns (self reference).
-        builder.HasOne<BlockchainTransaction>()
-            .WithMany()
-            .HasForeignKey(b => b.RefundSourcePaymentId)
-            .OnDelete(DeleteBehavior.NoAction);
-
         // BlockchainTransaction → Transaction (N:1)
         builder.HasOne(b => b.Transaction)
             .WithMany(t => t.BlockchainTransactions)
@@ -327,24 +290,7 @@ public class BlockchainTransactionConfiguration : IEntityTypeConfiguration<Block
             .IsUnique()
             .HasFilter("[Type] = 'REFUND_FEE_SWEEP' AND [Status] IN ('PENDING', 'DETECTED')");
 
-        // T176 (S2 money-safety) — one refund of a type per incoming row: the
-        // database stops a second refund of the same payment.
-        builder.HasIndex(b => new { b.RefundSourcePaymentId, b.Type })
-            .IsUnique()
-            .HasFilter("[RefundSourcePaymentId] IS NOT NULL")
-            .HasDatabaseName("UQ_BlockchainTransactions_RefundSourcePaymentId_Type");
-
         // --- Performance indexes (06 §5.2) ---
-        // T176 — the periodic scan for confirmed payments without a result.
-        builder.HasIndex(b => b.CreatedAt, "IX_BlockchainTransactions_UndecidedPayment")
-            .IncludeProperties(b => b.TransactionId)
-            .HasFilter("[Type] = 'BUYER_PAYMENT' AND [Status] = 'CONFIRMED' AND [PaymentOutcome] IS NULL");
-
-        // T181 — the daily weighing of payments below the refund minimum (05 §12.7).
-        builder.HasIndex(b => b.RefundEvaluatedAt)
-            .HasFilter("[PaymentOutcome] = 'REFUND_BLOCKED'")
-            .HasDatabaseName("IX_BlockchainTransactions_RefundEvaluatedAt_Blocked");
-
         builder.HasIndex(b => b.TransactionId)
             .HasDatabaseName("IX_BlockchainTransactions_TransactionId");
 

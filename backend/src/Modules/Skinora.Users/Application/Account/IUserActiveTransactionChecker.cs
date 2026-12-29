@@ -11,8 +11,7 @@ namespace Skinora.Users.Application.Account;
 /// <c>ACCEPTED</c>, <c>SELLER_CONFIRMED</c>, <c>PAYMENT_RECEIVED</c>,
 /// <c>ITEM_DELIVERED</c> and <c>FLAGGED</c> — and, as the exclusion list stands
 /// today, also the terminal <c>REFUNDED</c>, which is not named there.
-/// Excluded: <c>COMPLETED</c> and all <c>CANCELLED_*</c> variants. A marketplace
-/// order waiting for the seller also counts (T184, 02 §24.8).
+/// Excluded: <c>COMPLETED</c> and all <c>CANCELLED_*</c> variants.
 /// <para>
 /// The abstraction lives here (and the implementation in
 /// <c>Skinora.Transactions</c>) so <c>Skinora.Users</c> does not depend on

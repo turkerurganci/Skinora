@@ -2,25 +2,13 @@ import { Router, type Request, type Response } from 'express';
 import { healthCheckFactory, type HealthDeps } from '../health/HealthController.js';
 import { metricsHandler } from '../metrics.js';
 import { internalKeyAuth } from './middleware.js';
-import type { InventoryReadResult, InventoryService } from '../trade/InventoryService.js';
-import { SteamUnavailableError } from '../trade/InventoryService.js';
-import type { MarketInventoryService } from '../trade/MarketInventoryService.js';
-import type {
-  CommunityReadQueue,
-  ReservationPart,
-  ReservedRead,
-} from '../queue/CommunityReadQueue.js';
-import {
-  isMarketQueueClass,
-  isSteamQueueClass,
-  type SteamQueueClass,
-} from '../queue/SteamQueueClass.js';
+import type { InventoryService } from '../trade/InventoryService.js';
 import { SteamApiKeyMissingError, type TradeHoldService } from '../trade/TradeHoldService.js';
 import {
   SteamProfileUnreadableError,
   type LimitedAccountService,
 } from '../trade/LimitedAccountService.js';
-import { SteamApiError, SteamRateLimitedError } from '../errors/SidecarError.js';
+import { SteamApiError } from '../errors/SidecarError.js';
 import type {
   PartnerInventoryReader,
   PartnerInventoryResult,
@@ -35,13 +23,6 @@ const STEAM_ID64_REGEX = /^7656119[0-9]{10}$/;
  * (`ITradeUrlParser.cs`: letters, digits, `-`, `_`, at most 20).
  */
 const TRADE_TOKEN_REGEX = /^[A-Za-z0-9_-]{1,20}$/;
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** T185 — trade check samples one reservation may ask for (08 §11.2). */
-const MAX_TRADE_SAMPLES = 3;
-/** T185 — upper bound of `marketplace.steam_inventory_reads_per_minute` (06 §9.7). */
-const MAX_MARKET_LIMIT_PER_MINUTE = 10;
 
 /**
  * Everything this sidecar serves (T133). The surface is deliberately
@@ -60,9 +41,6 @@ export interface RouterDeps {
   inventoryService?: InventoryService;
   tradeHoldService?: TradeHoldService;
   limitedAccountService?: LimitedAccountService;
-  /** T185 — reservations for marketplace reads (08 §11.2). */
-  communityQueue?: CommunityReadQueue;
-  marketInventoryService?: MarketInventoryService;
   /**
    * T172g — the buyer-side partner-inventory read with the platform account
    * (08 §2.4). Absent → the route answers 503 PLATFORM_SESSION_NOT_CONFIGURED.
@@ -82,8 +60,6 @@ export function buildRouter(deps: RouterDeps): Router {
     inventoryService,
     tradeHoldService,
     limitedAccountService,
-    communityQueue,
-    marketInventoryService,
     partnerInventoryReader,
     health,
   } = deps;
@@ -99,14 +75,7 @@ export function buildRouter(deps: RouterDeps): Router {
   const apiRouter = Router();
   apiRouter.use(internalKeyAuth(internalKey));
 
-  // T185 — a marketplace operation reserves its reads first, then makes them
-  // with the `reservationId` (08 §11.2). Without one the read is P2P.
-  apiRouter.post('/inventory-queue/reservations', reservationPostHandler(communityQueue));
-
-  apiRouter.get(
-    '/inventory/:steamId',
-    inventoryGetHandler(inventoryService, communityQueue, marketInventoryService),
-  );
+  apiRouter.get('/inventory/:steamId', inventoryGetHandler(inventoryService));
   apiRouter.delete('/inventory/:steamId/cache', inventoryInvalidateHandler(inventoryService));
 
   // Trade-hold / Mobile Authenticator check (08 §2.2, 07 §5.16a + §4.8).
@@ -117,10 +86,7 @@ export function buildRouter(deps: RouterDeps): Router {
   // NOT a Web API call and NOT the same question as trade-hold: a limited
   // account also reports a 0-second hold, which is exactly how the 2026-09-02
   // rehearsal reached escrowed payment on an account that could never trade.
-  apiRouter.get(
-    '/account-limited/:steamId',
-    accountLimitedGetHandler(limitedAccountService, communityQueue),
-  );
+  apiRouter.get('/account-limited/:steamId', accountLimitedGetHandler(limitedAccountService));
   apiRouter.delete(
     '/account-limited/:steamId/cache',
     accountLimitedInvalidateHandler(limitedAccountService),
@@ -133,142 +99,6 @@ export function buildRouter(deps: RouterDeps): Router {
 
   router.use('/api', apiRouter);
   return router;
-}
-
-/**
- * T185 — `POST /api/inventory-queue/reservations` (08 §11.2). 200 with what was
- * granted (possibly less than asked), 503 `MARKET_QUEUE_BUSY` when nothing
- * could be, 503 `STEAM_RATE_LIMITED` inside a block window. Never calls Steam.
- */
-function reservationPostHandler(queue?: CommunityReadQueue) {
-  return (req: Request, res: Response): void => {
-    if (!queue) {
-      res.status(503).json({ error: 'Community queue not initialized' });
-      return;
-    }
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const { queueClass, marketLimitPerMinute, tradeSamples = 0 } = body;
-    const inventory = body.inventory ?? undefined;
-    const tradeCheck = body.tradeCheck ?? undefined;
-    const reject = (error: string): void => {
-      res.status(400).json({ error });
-    };
-    if (!isMarketQueueClass(queueClass)) {
-      return reject('queueClass must be a marketplace class (P2P reads are not reserved)');
-    }
-    if (!isOptionalSteamId(inventory) || !isOptionalSteamId(tradeCheck)) {
-      return reject('inventory and tradeCheck must be valid SteamID64 strings when given');
-    }
-    if (!isIntegerBetween(tradeSamples, 0, MAX_TRADE_SAMPLES)) {
-      return reject(`tradeSamples must be an integer from 0 to ${MAX_TRADE_SAMPLES}`);
-    }
-    if (!isIntegerBetween(marketLimitPerMinute, 1, MAX_MARKET_LIMIT_PER_MINUTE)) {
-      return reject(
-        `marketLimitPerMinute must be an integer from 1 to ${MAX_MARKET_LIMIT_PER_MINUTE}`,
-      );
-    }
-    if (tradeSamples > 0 && tradeCheck === undefined) {
-      return reject('tradeSamples needs a tradeCheck account');
-    }
-    if (tradeSamples === 0 && inventory === undefined) {
-      return reject('nothing to reserve: give inventory or tradeCheck with tradeSamples');
-    }
-
-    const result = queue.reserve({
-      queueClass,
-      inventory,
-      tradeCheck,
-      tradeSamples,
-      marketLimitPerMinute,
-    });
-    switch (result.status) {
-      case 'GRANTED':
-        res.status(200).json({
-          reservationId: result.reservationId,
-          granted: result.granted,
-          expiresInSeconds: result.expiresInSeconds,
-        });
-        return;
-      case 'BUSY':
-        res.status(503).json({
-          code: 'MARKET_QUEUE_BUSY',
-          error: 'No marketplace read can be reserved right now',
-          retryAfterSeconds: result.retryAfterSeconds,
-        });
-        return;
-      case 'RATE_LIMITED':
-        res.status(503).json({
-          code: 'STEAM_RATE_LIMITED',
-          error: 'Steam block window is open',
-          retryAfterSeconds: result.retryAfterSeconds,
-        });
-        return;
-    }
-  };
-}
-
-function isIntegerBetween(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
-}
-
-function isOptionalSteamId(value: unknown): value is string | undefined {
-  return value === undefined || (typeof value === 'string' && STEAM_ID64_REGEX.test(value));
-}
-
-/**
- * T185 — which lane a read belongs to. No parameter → P2P, exactly the old
- * route. A marketplace class without a reservation is refused rather than
- * served as P2P: it would jump the queue it is meant to stand behind.
- */
-function parseReservationParam(
-  req: Request,
-): { ok: true; reservationId: string | null } | { ok: false; error: string } {
-  const { reservationId, queueClass } = req.query;
-  if (reservationId !== undefined) {
-    return typeof reservationId === 'string' && UUID_REGEX.test(reservationId)
-      ? { ok: true, reservationId }
-      : { ok: false, error: 'reservationId must be the id a reservation returned' };
-  }
-  if (queueClass !== undefined && queueClass !== 'P2P') {
-    return { ok: false, error: 'a marketplace read needs a reservationId' };
-  }
-  return { ok: true, reservationId: null };
-}
-
-/**
- * Claims one part of a reservation. On a mismatch the 409 is already sent and
- * `undefined` returned; `null` means the reservation's 20 seconds are over (or
- * this process never issued it) — the read counts as unreadable (08 §11.2).
- */
-function claimReservedRead(
-  res: Response,
-  queue: CommunityReadQueue,
-  reservationId: string,
-  part: ReservationPart,
-  steamId: string,
-): ReservedRead | null | undefined {
-  const claim = queue.claim(reservationId, part, steamId);
-  if (claim.status === 'OK') return claim.read;
-  if (claim.status === 'EXPIRED') return null;
-  res.status(409).json({
-    code: 'RESERVATION_MISMATCH',
-    error: 'The reservation does not cover this read or was already used for it',
-  });
-  return undefined;
-}
-
-/** Aborts when the caller closes the connection before the answer is sent. */
-function callerGoneSignal(res: Response): AbortSignal {
-  const controller = new AbortController();
-  res.on('close', () => {
-    if (!res.writableFinished) controller.abort();
-  });
-  return controller.signal;
-}
-
-/** T185 — `retryAfterSeconds`, only next to `STEAM_RATE_LIMITED` (08 §11.3). */
-function retryAfterField(err: unknown): { retryAfterSeconds?: number } {
-  return err instanceof SteamRateLimitedError ? { retryAfterSeconds: err.retryAfterSeconds } : {};
 }
 
 /**
@@ -294,11 +124,6 @@ function partnerInventoryGetHandler(reader?: PartnerInventoryReader) {
       });
       return;
     }
-    const queueClass = parsePlatformQueueClass(req.query.queueClass);
-    if (queueClass === null) {
-      res.status(400).json({ error: 'queueClass must be P2P or MARKET_VERIFY' });
-      return;
-    }
     if (!reader) {
       res.status(503).json({
         result: 'UNREADABLE',
@@ -309,18 +134,12 @@ function partnerInventoryGetHandler(reader?: PartnerInventoryReader) {
     }
     let outcome: PartnerInventoryResult;
     try {
-      outcome =
-        queueClass === 'P2P'
-          ? await reader.read(steamId, token)
-          : await reader.read(steamId, token, queueClass);
+      outcome = await reader.read(steamId, token);
     } catch (err) {
       // A programming error (e.g. the allowlist refused a request). The
       // backend reads anything but 200/422 as unreadable.
       req.log.error(
-        {
-          ...(queueClass === 'P2P' ? { partnerSteamId: steamId } : { queueClass }),
-          errName: (err as Error).name,
-        },
+        { partnerSteamId: steamId, errName: (err as Error).name },
         'Partner inventory read threw',
       );
       res
@@ -342,20 +161,7 @@ function partnerInventoryGetHandler(reader?: PartnerInventoryReader) {
   };
 }
 
-/**
- * T185 — the platform account's queue takes a class but no reservation, and
- * from the marketplace only delivery and settlement reads (08 §11.2).
- */
-function parsePlatformQueueClass(raw: unknown): SteamQueueClass | null {
-  if (raw === undefined) return 'P2P';
-  return isSteamQueueClass(raw) && (raw === 'P2P' || raw === 'MARKET_VERIFY') ? raw : null;
-}
-
-function inventoryGetHandler(
-  service?: InventoryService,
-  queue?: CommunityReadQueue,
-  marketService?: MarketInventoryService,
-) {
+function inventoryGetHandler(service?: InventoryService) {
   return async (req: Request, res: Response): Promise<void> => {
     if (!service) {
       res.status(503).json({ error: 'InventoryService not initialized' });
@@ -371,29 +177,6 @@ function inventoryGetHandler(
       res.status(400).json({ error: refresh.error });
       return;
     }
-    const reservation = parseReservationParam(req);
-    if (!reservation.ok) {
-      res.status(400).json({ error: reservation.error });
-      return;
-    }
-    if (reservation.reservationId !== null) {
-      // T185 — marketplace read: always live, whatever `refresh` says.
-      if (!queue || !marketService) {
-        res.status(503).json({ error: 'Marketplace reads not initialized' });
-        return;
-      }
-      const read = claimReservedRead(res, queue, reservation.reservationId, 'inventory', steamId);
-      if (read === undefined) return;
-      const result: InventoryReadResult =
-        read === null
-          ? {
-              visibility: 'UNAVAILABLE',
-              error: new SteamUnavailableError('The reservation has expired'),
-            }
-          : await marketService.read(steamId, read, callerGoneSignal(res));
-      sendInventoryResult(res, result);
-      return;
-    }
     try {
       // 08 §2.3 — status codes are the contract the backend consumes today
       // (07 §6.1 maps them to 200 / 422 INVENTORY_PRIVATE / 503
@@ -403,34 +186,43 @@ function inventoryGetHandler(
       // make a private profile look like an empty inventory to any consumer
       // that has not yet been taught to read the new field.
       const result = await service.getInventory(steamId, { refresh: refresh.value });
-      if (result.visibility === 'UNAVAILABLE') {
-        req.log.warn({ steamId, err: result.error.message }, 'Steam inventory upstream failure');
+      switch (result.visibility) {
+        case 'PUBLIC':
+          res.status(200).json({ visibility: result.visibility, ...result.inventory });
+          return;
+        case 'PRIVATE':
+          res.status(422).json({
+            visibility: result.visibility,
+            code: result.error.code,
+            error: result.error.message,
+          });
+          return;
+        case 'UNAVAILABLE':
+          req.log.warn({ steamId, err: result.error.message }, 'Steam inventory upstream failure');
+          res.status(503).json({
+            visibility: result.visibility,
+            code: result.error.code,
+            error: result.error.message,
+          });
+          return;
+        case 'NO_INVENTORY':
+          // Steam 401 — the account has no CS2 inventory (P2P-InventoryUnauthorizedMapping).
+          // 404, not 422: 422 already means PRIVATE to the backend, and a
+          // backend that predates this branch reads 404 as Unavailable — the
+          // behaviour it had before. The backend honours a 404 only when the
+          // body says NO_INVENTORY, so a missing route can never pass for it.
+          res.status(404).json({
+            visibility: result.visibility,
+            code: result.error.code,
+            error: result.error.message,
+          });
+          return;
       }
-      sendInventoryResult(res, result);
     } catch (err) {
       req.log.error({ err, steamId }, 'InventoryService.getInventory threw');
       res.status(500).json({ error: (err as Error).message });
     }
   };
-}
-
-function sendInventoryResult(res: Response, result: InventoryReadResult): void {
-  if (result.visibility === 'PUBLIC') {
-    res.status(200).json({ visibility: result.visibility, ...result.inventory });
-    return;
-  }
-  // NO_INVENTORY: Steam 401 — the account has no CS2 inventory (P2P-InventoryUnauthorizedMapping).
-  // 404, not 422: 422 already means PRIVATE to the backend, and a
-  // backend that predates this branch reads 404 as Unavailable — the
-  // behaviour it had before. The backend honours a 404 only when the
-  // body says NO_INVENTORY, so a missing route can never pass for it.
-  const status = { PRIVATE: 422, NO_INVENTORY: 404, UNAVAILABLE: 503 }[result.visibility];
-  res.status(status).json({
-    visibility: result.visibility,
-    code: result.error.code,
-    error: result.error.message,
-    ...retryAfterField(result.error),
-  });
 }
 
 /** Accepted spellings of the 08 §2.3 `refresh` cache-bypass flag. */
@@ -512,7 +304,7 @@ function tradeHoldGetHandler(service?: TradeHoldService) {
   };
 }
 
-function accountLimitedGetHandler(service?: LimitedAccountService, queue?: CommunityReadQueue) {
+function accountLimitedGetHandler(service?: LimitedAccountService) {
   return async (req: Request, res: Response): Promise<void> => {
     if (!service) {
       res.status(503).json({ error: 'LimitedAccountService not initialized' });
@@ -521,44 +313,6 @@ function accountLimitedGetHandler(service?: LimitedAccountService, queue?: Commu
     const steamId = resolveSteamIdParam(req.params.steamId);
     if (!steamId) {
       res.status(400).json({ error: 'steamId must be a valid SteamID64' });
-      return;
-    }
-    const reservation = parseReservationParam(req);
-    if (!reservation.ok) {
-      res.status(400).json({ error: reservation.error });
-      return;
-    }
-    if (reservation.reservationId !== null) {
-      // T185 — `samples` is sent on failure too: the caller keeps what was read.
-      if (!queue) {
-        res.status(503).json({ error: 'Marketplace reads not initialized' });
-        return;
-      }
-      const read = claimReservedRead(res, queue, reservation.reservationId, 'tradeCheck', steamId);
-      if (read === undefined) return;
-      if (read === null) {
-        res.status(503).json({
-          code: 'STEAM_PROFILE_UNREADABLE',
-          error: 'The reservation has expired',
-          samples: 0,
-        });
-        return;
-      }
-      const result = await service.readSamples(steamId, read, callerGoneSignal(res));
-      // Only on a joined read: its samples are reported by the call that made them.
-      const joined = result.joined ? { joined: true } : {};
-      if (result.status === 'READ') {
-        const { limited, samples, source } = result;
-        res.status(200).json({ limited, samples, source, ...joined });
-        return;
-      }
-      res.status(503).json({
-        code: result.error.code,
-        error: result.error.message,
-        samples: result.samples,
-        ...joined,
-        ...retryAfterField(result.error),
-      });
       return;
     }
     // 08 §2.2a — no accessToken here on purpose: the profile XML is anonymous.
@@ -574,11 +328,6 @@ function accountLimitedGetHandler(service?: LimitedAccountService, queue?: Commu
           'Limited-account probe failed — gate closes',
         );
         res.status(503).json({ code: err.code, error: err.message });
-        return;
-      }
-      if (err instanceof SteamRateLimitedError) {
-        req.log.warn({ steamId, err: err.message }, 'Limited-account probe hit a Steam 429');
-        res.status(503).json({ code: err.code, error: err.message, ...retryAfterField(err) });
         return;
       }
       req.log.error({ err, steamId }, 'LimitedAccountService.isLimited threw');

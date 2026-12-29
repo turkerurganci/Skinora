@@ -12,7 +12,6 @@ using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Application.Lifecycle;
-using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 using Skinora.Users.Domain.Entities;
@@ -41,8 +40,7 @@ namespace Skinora.Transactions.Application.Timeouts;
 /// </para>
 /// <para>
 /// The reschedule is wrapped in a <c>try/finally</c> so a batch error never
-/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4). A next run lost
-/// inside Hangfire is made up for by the API host's <c>JobChainKeeper</c> (T223).
+/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4).
 /// </para>
 /// </remarks>
 public sealed class DeadlineScannerJob : IDeadlineScannerJob
@@ -58,7 +56,6 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
     private readonly ISteamTradeEligibilityChecker _steamTradeEligibility;
     private readonly TimeoutSchedulingOptions _options;
     private readonly ILogger<DeadlineScannerJob> _logger;
-    private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
 
     public DeadlineScannerJob(
         AppDbContext db,
@@ -71,10 +68,8 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         IWarningDispatcher warnings,
         ISteamTradeEligibilityChecker steamTradeEligibility,
         IOptions<TimeoutSchedulingOptions> options,
-        ILogger<DeadlineScannerJob> logger,
-        IPaymentOutcomeProcessor? paymentOutcomes = null)
+        ILogger<DeadlineScannerJob> logger)
     {
-        _paymentOutcomes = paymentOutcomes;
         _db = db;
         _scheduler = scheduler;
         _clock = clock;
@@ -110,7 +105,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
             {
                 _logger.LogCritical(
                     scheduleEx,
-                    "Deadline scanner could not reschedule itself — the job chain keeper restarts the chain.");
+                    "Deadline scanner could not reschedule itself — chain broken until restart.");
             }
         }
     }
@@ -254,28 +249,8 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         }
     }
 
-    /// <summary>
-    /// T176 (⚠ PARA) — the periodic turn of the payment step: whatever a crash or
-    /// a failed step left undecided gets its result here, whether or not a
-    /// deadline is involved. A failure must not stop the timeouts of the others.
-    /// </summary>
-    private async Task DecideWaitingPaymentsAsync()
-    {
-        if (_paymentOutcomes is null) return;
-        try
-        {
-            await _paymentOutcomes.ProcessAllAsync(_options.DeadlineScannerBatchSize, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Periodic payment step failed; the timeout scan continues.");
-        }
-    }
-
     private async Task ScanBatchAsync()
     {
-        await DecideWaitingPaymentsAsync();
-
         var now = _clock.GetUtcNow().UtcDateTime;
 
         // Single query covers the three phases whose deadline decides on its
@@ -290,11 +265,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
                         && (
                             (t.Status == TransactionStatus.CREATED && t.AcceptDeadline != null && t.AcceptDeadline < now)
                             || (t.Status == TransactionStatus.ACCEPTED && t.SellerConfirmDeadline != null && t.SellerConfirmDeadline < now)
-                            || (t.Status == TransactionStatus.SELLER_CONFIRMED && t.PaymentDeadline != null && t.PaymentDeadline < now
-                                // T176 — not "unpaid" while a confirmed payment has no result.
-                                && !_db.Set<BlockchainTransaction>()
-                                    .Where(UndecidedPayments.IsUndecided)
-                                    .Any(b => b.TransactionId == t.Id))
+                            || (t.Status == TransactionStatus.SELLER_CONFIRMED && t.PaymentDeadline != null && t.PaymentDeadline < now)
                         ))
             .Take(_options.DeadlineScannerBatchSize)
             .ToListAsync();
@@ -311,7 +282,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
 
         // WP15 — collect the parties of every transaction that actually timed
         // out so reputation/cooldown can be recomputed after the batch flush.
-        var affected = new List<(Guid TransactionId, Guid SellerId, Guid? BuyerId, TransactionChannel Channel)>();
+        var affected = new List<(Guid TransactionId, Guid SellerId, Guid? BuyerId)>();
 
         // 08 §2.2a — before any of these are charged to a party, ask whether the
         // COUNTERPARTY's Steam account made the action impossible. This is the
@@ -355,7 +326,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
             TransactionHistoryRecorder.Record(
                 _db, transaction, previousStatus, TransactionTrigger.Timeout,
                 ActorType.SYSTEM, SeedConstants.SystemUserId, cancelledAt);
-            affected.Add((transaction.Id, transaction.SellerId, transaction.BuyerId, transaction.Channel));
+            affected.Add((transaction.Id, transaction.SellerId, transaction.BuyerId));
         }
 
         // Not `affected.Count == 0`: a delivery round can leave real work
@@ -372,19 +343,15 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         // first. One DB transaction wraps the whole batch (09 §13.3).
         await using var dbTx = await _db.Database.BeginTransactionAsync();
         await _db.SaveChangesAsync();
-        // 05 §12.2 row 5 (T181) — a marketplace transaction never touches P2P's ban.
-        foreach (var (_, sellerId, buyerId, channel) in affected)
-        {
-            await _reputation.RefreshAsync(
-                sellerId, buyerId, evaluateCooldown: channel == TransactionChannel.P2P, CancellationToken.None);
-        }
+        foreach (var (_, sellerId, buyerId) in affected)
+            await _reputation.RefreshAsync(sellerId, buyerId, evaluateCooldown: true, CancellationToken.None);
 
         // 02 §14.2 — the non-delivery sanction, per transaction. Only delivery
         // timeouts qualify (the evaluator checks), and the delivery round has
         // already stamped TimeoutBlockedByCounterpartyAt on the ones the buyer's
         // Steam account made impossible, so those are excluded before they are
         // counted. Same transaction and same flush precondition as the refresh.
-        foreach (var (transactionId, _, _, _) in affected)
+        foreach (var (transactionId, _, _) in affected)
             await _reputation.EvaluateNonDeliveryAsync(transactionId, CancellationToken.None);
 
         await _db.SaveChangesAsync();
