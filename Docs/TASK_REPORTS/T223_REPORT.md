@@ -79,7 +79,9 @@ Kurtarılan ödeme süresi işi geç çalışır; iş durumu ve süreyi çalış
 |---|---|---|
 | Unit | ✓ 3.669/3.669 | CI "3. Unit test" süzgeci, bütün çözüm |
 | Zincir testleri | ✓ 23/23 | Gerçek SQL Server (LocalDB), `SelfReschedulingChainTests` |
-| Integration | @@INT@@ | LocalDB |
+| Integration — API | ✓ 1.397/1.397 | LocalDB. İlk koşuda 11'i LocalDB bağlantı zaman aşımıyla düştü (üç görev aynı sunucuyu kullanırken, 20 sn'lik tek pencerede); yeniden koşuda hepsi yeşil |
+| Integration — Platform | ✓ 77/77 | Heartbeat dahil |
+| Integration — Transactions, süre işleri | ✓ 147/147 | 2'si aynı nedenle düştü, sınıfları yeniden koşuldu: 40/40 |
 | Grafana | ✓ 39/39 | `scripts/grafana/*.test.mjs` |
 | `dotnet format --verify-no-changes --severity error` | ✓ temiz | İlk push'tan önce |
 
@@ -108,7 +110,7 @@ Her koruma tek tek bozuldu, testler koşuldu, dosya geri alındı. **22/22 kırm
 
 ¹ Üç zincirin testleri M3 ve M4'te yeşil kalır: ikinci yol (2 dakika susan zincire yeni halka) onları yine geri getirir. İki yol birbirinin yedeğidir.
 
-Bozma koşularından ikisi, makine doluyken (üç görev birlikte) ek kırmızı verdi; hepsi veritabanı kurulumu ya da 30 saniyelik bekleme sınırıydı. Tabloda yüksüz koşunun sonucu var; testlerin bekleme sınırı 90 saniyeye çıkarıldı.
+Bozma koşularından ikisi, makine doluyken (üç görev birlikte) ek kırmızı verdi; hepsi veritabanı kurulumu ya da 30 saniyelik bekleme sınırıydı. Tabloda yüksüz koşunun sonucu var; testlerin bekleme sınırı 90 saniyeye çıkarıldı. M9–M12, sonradan değişen kod ve testle yeniden koşuldu.
 
 ## Değişen mevcut testler (O1)
 
@@ -142,7 +144,7 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 ## Commit & PR
 
 - Dal: `task/T223-is-zinciri` (taban main `a100ad10`)
-- Commit'ler: `4f52a8f6` (kırmızı test), `3c38c914` (düzeltme), `38127b43` (alarmlar), `5745982a` (belgeler), `7e2246c0` (sınır testi)
+- Commit'ler: `4f52a8f6` (kırmızı test), `3c38c914` (düzeltme), `38127b43` (alarmlar), `5745982a` (belgeler), `7e2246c0` (sınır testi), `4d1e0429` (bekçi ilk turunda kurulur: Hangfire deposu olmayan uç testleri konağı açamıyordu; bütün entegrasyon koşusu buldu)
 - PR: #PRNO
 - CI: yönetici izler
 
@@ -154,4 +156,5 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 ## Notlar
 
 - Başlangıç denetimi: çalışma ağacı temiz; main CI'ın son üç tamamlanan koşusu yeşil (`52446246988`, `52446246932`, `52437566005`).
+- LocalDB'de yalnız `T_SelfReschedulingChainTests_*` artıkları silindi; öteki `T_*` veritabanları paralel görevlerin olabilir, dokunulmadı.
 - E2E yerelde koşulmadı (Docker kapalı). Düşen E2E işi ikinci denemede yeşil geçti; anlık bağlantı kopması açıklamasıyla uyumlu.
