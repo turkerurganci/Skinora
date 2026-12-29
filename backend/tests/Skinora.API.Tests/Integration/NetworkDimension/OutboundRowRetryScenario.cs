@@ -30,7 +30,6 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
 
     protected new readonly FakeChain Chain;
     protected User SecondAdmin = null!;
-    private readonly StubPlatformWalletAddressProvider _wallets = new();
 
     protected OutboundRowRetryScenario() => Chain = new FakeChain(Clock);
 
@@ -40,9 +39,6 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
         SecondAdmin = new User { Id = Guid.NewGuid(), SteamId = "76561198000001791", SteamDisplayName = "T179 Admin 2" };
         context.Set<User>().Add(SecondAdmin);
         await context.SaveChangesAsync();
-        _wallets.HotWalletAddress = TronHot;
-        _wallets.Pairs[BlockchainNetwork.ETHEREUM] =
-            new PlatformWalletAddresses(BlockchainNetwork.ETHEREUM, EvmChecksummed, null);
     }
 
     protected static string HotWallet(BlockchainNetwork network) =>
@@ -54,11 +50,11 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
             .With(BlockchainNetwork.ETHEREUM, transfers: chain ?? Chain);
 
     protected OutboundRowRetryService Tool(AppDbContext ctx, IBlockchainTransferClient? chain = null) =>
-        new(ctx, Registry(chain), _wallets, Contracts, new ActiveDisputeReader(ctx), Clock,
+        new(ctx, Registry(chain), Wallets, Contracts, new ActiveDisputeReader(ctx), Clock,
             NullLogger<OutboundRowRetryService>.Instance);
 
     protected OutboundRowClosureService ClosureTool(AppDbContext ctx) =>
-        new(ctx, Registry(), _wallets, Contracts, Clock, NullLogger<OutboundRowClosureService>.Instance);
+        new(ctx, Registry(), Wallets, Contracts, Clock, NullLogger<OutboundRowClosureService>.Instance);
 
     protected async Task<RetryResult> ProposeAsync(Guid rowId, Guid? adminId = null)
     {
@@ -100,7 +96,7 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
         await using var ctx = CreateContext();
         await new OutgoingTransferConfirmationJob(
                 ctx, Registry(), AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts,
-                _wallets, Clock, NullLogger<OutgoingTransferConfirmationJob>.Instance)
+                Wallets, Clock, NullLogger<OutgoingTransferConfirmationJob>.Instance)
             .ExecuteAsync();
     }
 
@@ -162,6 +158,22 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
         b.Status, b.TxHash, b.DispatchStartedAt?.Ticks, b.RetryCount, b.ConfirmationCount, b.BlockNumber, b.ErrorMessage,
         b.NextAttemptAt?.Ticks, b.ApprovedAt?.Ticks);
 
+    /// <summary>The process ended while the service was sending.</summary>
+    protected sealed class BackendDiedException() : Exception("the backend died");
+
+    /// <summary>The documented change of a hot wallet: the backend and the service both use the new one.</summary>
+    protected void ChangeHotWallet(BlockchainNetwork network, string address)
+    {
+        Chain.ServiceWallets[network] = address;
+        ChangeBackendWallet(network, address);
+    }
+
+    protected void ChangeBackendWallet(BlockchainNetwork network, string? address)
+    {
+        if (network == BlockchainNetwork.TRON) Wallets.HotWalletAddress = address;
+        else Wallets.Pairs[network] = new PlatformWalletAddresses(network, address, null);
+    }
+
     /// <summary>One transfer on the fake chain.</summary>
     protected sealed record ChainTransfer(
         string Hash, BlockchainNetwork Network, string From, string To, decimal Amount, StablecoinType Token,
@@ -180,6 +192,12 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
 
         /// <summary>What a newly signed transaction ends as.</summary>
         public string NextResult { get; set; } = "SUCCESS";
+
+        /// <summary>The hot wallet the service signs with, once it is no longer the first one.</summary>
+        public Dictionary<BlockchainNetwork, string> ServiceWallets { get; } = [];
+
+        /// <summary>What happens to the answer of a send that reached the chain: nothing, "died" or "lost".</summary>
+        public string? Cut { get; set; }
 
         /// <summary>Every request the dispatcher made.</summary>
         public IReadOnlyList<TransferBroadcastRequest> Requests
@@ -241,13 +259,17 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
                 }
                 var hash = Hash(network);
                 _transfers.Add(new ChainTransfer(
-                    hash, network, request.DepositAddress ?? HotWallet(network), request.ToAddress, request.Amount,
+                    hash, network, request.DepositAddress ?? ServiceWallets.GetValueOrDefault(network, HotWallet(network)),
+                    request.ToAddress, request.Amount,
                     request.Token, NextResult, clock.GetUtcNow().UtcDateTime));
                 if (network == BlockchainNetwork.ETHEREUM)
                 {
                     if (!_journal.ContainsKey(request.BlockchainTransactionId)) _journal[request.BlockchainTransactionId] = [];
                     _journal[request.BlockchainTransactionId].Add(hash);
                 }
+                if (Cut == "died") throw new BackendDiedException();
+                if (Cut == "lost")
+                    return new TransferBroadcastResult(TransferBroadcastStatus.TransientFailure, null, "TRANSPORT_FAILURE", "no answer");
                 return new TransferBroadcastResult(TransferBroadcastStatus.Success, hash, null, null);
             }
         }

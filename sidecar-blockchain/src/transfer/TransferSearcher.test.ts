@@ -129,6 +129,15 @@ describe('TransferSearcher', () => {
     expect(new URL(calls[1]).searchParams.get('contract_address')).toBe(USDC);
   });
 
+  /** Doğrulama tur 2, bulgu 1: the contract setting changed after the send. */
+  it('finds a transfer of a contract the settings no longer name', async () => {
+    const formerContract = OTHER;
+    const result = await searcher([
+      { body: page([transfer(1, { token_info: { address: formerContract } })]) },
+    ]).search(request);
+    expect(result.matches.map((m) => m.txHash)).toEqual([hash(1)]);
+  });
+
   it.each([
     ['an HTTP error, even around a list', { body: page([]), status: 500 }],
     ['a 200 answer that is not a success', { body: { success: false, data: [] } }],

@@ -19,7 +19,7 @@ namespace Skinora.API.Tests.Integration.NetworkDimension;
 /// koşulur; ardından yeniden gönderme aracı, iade kararı ve gönderim işi aynı
 /// satırla denenir. Betikler sunucu saatini okuduğu için sahne gerçek saattedir.
 /// </summary>
-public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
+public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
 {
     private const string Evidence = "Tronscan ve Etherscan: adresten cikan butun gonderimler okundu, sonuc yazildi.";
     private const string PauseKey = "outbound.dispatch_paused";
@@ -27,6 +27,9 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
     public UnknownOutcomeProcedureTests() => Clock.SetUtcNow(DateTimeOffset.UtcNow);
 
     private DateTime Now => Clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>When the operator reads: the scripts compare with the server clock, which the scene may be ahead of.</summary>
+    private DateTime ReadingTime => Now < DateTime.UtcNow ? Now : DateTime.UtcNow;
 
     // =================================================================
     // The three outcomes, on a row whose outcome is unknown
@@ -699,9 +702,9 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
     private Dictionary<string, object?> NotSent(Dictionary<string, object?> row) => new(row)
     {
         ["result"] = "NOT_SENT",
-        ["serviceRestartedAt"] = Now.AddMinutes(-20),
-        ["evidenceReadAt"] = Now.AddMinutes(-5),
-        ["tronSolidBlockAt"] = Now.AddMinutes(-6),
+        ["serviceRestartedAt"] = ReadingTime.AddMinutes(-20),
+        ["evidenceReadAt"] = ReadingTime.AddMinutes(-5),
+        ["tronSolidBlockAt"] = ReadingTime.AddMinutes(-6),
         ["ethereumRecord"] = "NONE",
         ["journalNextNonce"] = 7,
         ["latestNonce"] = 7,
