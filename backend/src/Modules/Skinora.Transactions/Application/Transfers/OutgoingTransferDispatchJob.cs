@@ -721,15 +721,18 @@ public sealed class OutgoingTransferDispatchJob
             // confirmed payout out of the expected balance (a false mismatch
             // after the first payout, on both networks). Nothing else about
             // the send changes: an unconfigured hot wallet address never held
-            // a payout back and does not now — the row then keeps an empty
-            // FromAddress, which the reconciliation still counts as this
-            // network's hot-wallet outflow (ReconciliationService, T172c).
+            // a payout back and does not now — the row then carries an empty
+            // FromAddress (T179: also when an earlier attempt named one, this
+            // attempt's sender is not known), which the reconciliation still
+            // counts as this network's hot-wallet outflow
+            // (ReconciliationService, T172c).
             var hotWallet = _walletAddresses.For(row.Network).HotWalletAddress;
             if (string.IsNullOrWhiteSpace(hotWallet))
             {
                 _logger.LogWarning(
                     "Payout row {Id} on {Network}: the {Network} hot wallet address is unconfigured — the payout is sent without recording its sender.",
                     row.Id, row.Network, row.Network);
+                row.FromAddress = string.Empty;
             }
             else
             {
@@ -827,6 +830,11 @@ public sealed class OutgoingTransferDispatchJob
             feeCapUsd = Math.Min(cap, row.Amount);
         }
 
+        // T179 (⚠ PARA) — committed with the stamp below, before the send. The
+        // service is told which hot wallet that was and signs with no other one.
+        var sender = row.FromAddress;
+        var leavesHotWallet = refundSource == RefundSource.HotWallet
+            || row.Type == BlockchainTransactionType.SELLER_PAYOUT;
         var request = new TransferBroadcastRequest(
             BlockchainTransactionId: row.Id,
             Type: row.Type,
@@ -837,7 +845,8 @@ public sealed class OutgoingTransferDispatchJob
             DepositAddress: depositAddress,
             FeeCapUsd: feeCapUsd,
             FromHotWallet: refundSource == RefundSource.HotWallet,
-            ReplacesRevertedTxHash: await RetriedRows.ReplacedHashAsync(_db, row, cancellationToken));
+            ReplacesRevertedTxHash: await RetriedRows.ReplacedHashAsync(_db, row, cancellationToken),
+            ExpectedFromAddress: leavesHotWallet && sender.Length > 0 ? sender : null);
 
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
@@ -851,9 +860,9 @@ public sealed class OutgoingTransferDispatchJob
         {
             var claim = PayoutRefundExclusivity.Applies(row.Type)
                 ? await PayoutRefundExclusivity.ClaimAsync(
-                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken)
+                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken, sender)
                 : await PayoutRefundExclusivity.ClaimOtherRefundAsync(
-                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken);
+                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken, sender);
             if (!claim.Granted)
             {
                 // Drop the unsaved sender so no later save writes it.
@@ -866,6 +875,14 @@ public sealed class OutgoingTransferDispatchJob
                 return false;
             }
             firstAttempt = claim.FirstAttempt;
+            if (!firstAttempt && claim.Sender is { } first && first != sender)
+            {
+                // Handed over before, and the hot wallet is another one now. What
+                // may have been signed left the first one: the row keeps it, and
+                // the service signs nothing new for this row until that is ruled out.
+                row.FromAddress = first;
+                if (leavesHotWallet && first.Length > 0) request = request with { ExpectedFromAddress = first };
+            }
         }
         if (singleAttempt && !firstAttempt)
         {
@@ -883,6 +900,9 @@ public sealed class OutgoingTransferDispatchJob
             startedAt.OriginalValue = claimedAt;
             startedAt.CurrentValue = claimedAt;
             startedAt.IsModified = false;
+            var from = _db.Entry(row).Property(b => b.FromAddress);
+            from.OriginalValue = sender;
+            from.IsModified = false;
         }
 
         // Same-network rule (11 §F8 K3): the row's own network's service.
@@ -902,6 +922,9 @@ public sealed class OutgoingTransferDispatchJob
         switch (result.Status)
         {
             case TransferBroadcastStatus.Success:
+                // An earlier attempt left no sender (stamped before T179): now
+                // that it is sent, the books name the wallet of today.
+                if (row.FromAddress.Length == 0) row.FromAddress = sender;
                 await HandleSuccessAsync(row, result, cancellationToken);
                 return false;
 

@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T179 ⏳ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor.
+**Son güncelleme:** 2026-12-29 — T179 ⏳ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 2 FAIL (yeniden açılan satır eski göndereni taşıyordu), düzeltildi; yeniden doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

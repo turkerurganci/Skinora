@@ -86,7 +86,6 @@ describe('TransferSearcher', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       only_confirmed: 'true',
       only_from: 'true',
-      contract_address: USDT,
       min_timestamp: String(SINCE),
       limit: '200',
     });
@@ -120,13 +119,29 @@ describe('TransferSearcher', () => {
 
   it('looks for the asked token: USDC moves on its own contract', async () => {
     const usdc = transfer(1, { token_info: { address: USDC } });
-    const calls: string[] = [];
-    const result = await searcher([{ body: page([usdc]) }], { calls }).search({
+    const result = await searcher([{ body: page([usdc, transfer(2)]) }]).search({
       ...request,
       token: 'USDC',
     });
-    expect(result.matches).toHaveLength(1);
-    expect(new URL(calls[1]).searchParams.get('contract_address')).toBe(USDC);
+    expect(result.matches.map((m) => m.txHash)).toEqual([hash(1)]);
+  });
+
+  it('one contract set for both tokens hides nothing', async () => {
+    const both = new TransferSearcher({
+      fullNodeUrl: 'https://node.test',
+      apiKey: '',
+      tokenContracts: { USDT, USDC: USDT },
+      client: { getNowSolidBlockHeader: async () => ({ number: 1, timestampMs: SOLID }) },
+      fetchFn: (async () =>
+        new Response(JSON.stringify(page([transfer(1)])))) as unknown as typeof fetch,
+    });
+    expect((await both.search(request)).matches).toHaveLength(1);
+  });
+
+  it("does not stumble over a foreign token's record of another transfer", async () => {
+    const odd = { from: HOT, to: OTHER, type: 'Transfer', token_info: {}, value: null };
+    const result = await searcher([{ body: page([odd, transfer(2)]) }]).search(request);
+    expect(result.matches.map((m) => m.txHash)).toEqual([hash(2)]);
   });
 
   /** Doğrulama tur 2, bulgu 1: the contract setting changed after the send. */

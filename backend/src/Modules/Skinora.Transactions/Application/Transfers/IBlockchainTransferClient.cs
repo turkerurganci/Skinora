@@ -195,6 +195,12 @@ public sealed record TransferStatusExpectation(
 /// service remembers row ids (Ethereum): without it the service answers the
 /// same id with the old hash.
 /// </param>
+/// <param name="ExpectedFromAddress">
+/// T179 (⚠ PARA, doğrulama tur 2) — a send from the hot wallet: the account the
+/// row records as its sender. A service whose hot wallet is another one (the
+/// two were not restarted together) signs nothing and answers "wait"
+/// (<c>HOT_WALLET_MISMATCH</c>). Null = the backend does not know it; not checked.
+/// </param>
 public sealed record TransferBroadcastRequest(
     Guid BlockchainTransactionId,
     BlockchainTransactionType Type,
@@ -205,7 +211,8 @@ public sealed record TransferBroadcastRequest(
     string? DepositAddress,
     decimal? FeeCapUsd = null,
     bool FromHotWallet = false,
-    string? ReplacesRevertedTxHash = null);
+    string? ReplacesRevertedTxHash = null,
+    string? ExpectedFromAddress = null);
 
 /// <param name="PlatformSpendSun">
 /// T160c düzeltme turu (F1) — TRON deposit sends (sweep, refunds, refund-fee

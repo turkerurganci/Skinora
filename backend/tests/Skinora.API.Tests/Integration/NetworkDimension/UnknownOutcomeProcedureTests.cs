@@ -305,6 +305,7 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
         await PauseAsync();
         var fill = NotSent(await DescribeAsync(payout));
         await RefusedAsync(51045, payout, fill);
+        await RefusedAsync(51045, payout, new(fill) { ["panelHotWallet"] = null });
         await PatchAsync(payout, b => b.FromAddress = HotWallet(network));
         await SettleAsync(payout, fill);
     }
@@ -688,6 +689,7 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
             ["approvedBy"] = SecondAdmin.Id,
             ["evidence"] = Evidence,
             ["sender"] = HotWallet(row.Network),
+            ["panelHotWallet"] = Wallets.For(row.Network).HotWalletAddress,
         };
     }
 

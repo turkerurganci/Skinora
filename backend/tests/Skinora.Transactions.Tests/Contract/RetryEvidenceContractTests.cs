@@ -193,10 +193,49 @@ public sealed class RetryEvidenceContractTests
         await client.BroadcastAsync(
             new TransferBroadcastRequest(
                 RowId, BlockchainTransactionType.SELLER_PAYOUT, StablecoinType.USDT, 98.2m, EvmTo, null, null, 0.5m,
-                ReplacesRevertedTxHash: EvmHash),
+                ReplacesRevertedTxHash: EvmHash, ExpectedFromAddress: EvmFrom),
             CancellationToken.None);
 
         AssertSent(sent, "/api/transfer/payout", expected);
+    }
+
+    // ---- expectedFromAddress on the sends of a hot wallet ----
+
+    [Fact]
+    public async Task ATronPayout_NamesItsSender()
+    {
+        var expected = Load("sidecar-blockchain", "transfer-payout", "request.json");
+        var (client, sent) = Client(BlockchainNetwork.TRON, HttpStatusCode.OK, "{\"txHash\":\"a\"}");
+
+        await client.BroadcastAsync(
+            new TransferBroadcastRequest(
+                RowId, BlockchainTransactionType.SELLER_PAYOUT, StablecoinType.USDT, 98.2m,
+                "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL", null, null,
+                ExpectedFromAddress: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7"),
+            CancellationToken.None);
+
+        AssertSent(sent, "/api/transfer/payout", expected);
+    }
+
+    [Theory]
+    [InlineData(BlockchainTransactionType.SELLER_PAYOUT, false)]
+    [InlineData(BlockchainTransactionType.BUYER_REFUND, true)]
+    public async Task AHotWalletSend_NamesItsSender_AndOmitsItWhenUnknown(BlockchainTransactionType type, bool fromHotWallet)
+    {
+        foreach (var from in new[] { EvmFrom, null })
+        {
+            var (client, sent) = Client(BlockchainNetwork.ETHEREUM, HttpStatusCode.OK, "{\"txHash\":\"0xa\"}");
+
+            await client.BroadcastAsync(
+                new TransferBroadcastRequest(
+                    RowId, type, StablecoinType.USDT, 10m, EvmTo, null, null,
+                    FromHotWallet: fromHotWallet, ExpectedFromAddress: from),
+                CancellationToken.None);
+
+            var body = JsonNode.Parse(Assert.Single(sent).Body)!.AsObject();
+            Assert.Equal(from is not null, body.ContainsKey("expectedFromAddress"));
+            Assert.Equal(from, body["expectedFromAddress"]?.GetValue<string>());
+        }
     }
 
     [Theory]

@@ -13,6 +13,11 @@ import { tronHex20 } from './TransferVerifier.js';
  * history longer than the page budget are errors, never "nothing found". The
  * solid head is read BEFORE the list, so the list covers at least everything
  * up to {@link SearchResult.solidBlockTimestampMs}. Read-only.
+ *
+ * The list is asked for without a contract (doğrulama tur 2, bulgu 1): the row
+ * does not record which contract its token was at the time, and the setting may
+ * have changed since. A transfer of any contract the service does not know as
+ * its OTHER token counts as a match.
  */
 
 export interface SearchRequest {
@@ -73,8 +78,10 @@ export class TransferSearcher {
   }
 
   async search(request: SearchRequest): Promise<SearchResult> {
-    const contract = this.deps.tokenContracts[request.token];
-    const contract20 = tronHex20(contract);
+    const contract20 = tronHex20(this.deps.tokenContracts[request.token]);
+    const otherToken20 = tronHex20(
+      this.deps.tokenContracts[request.token === 'USDT' ? 'USDC' : 'USDT'],
+    );
     const from20 = tronHex20(request.from);
     const to20 = tronHex20(request.to);
     if (contract20 === null || from20 === null || to20 === null) {
@@ -91,9 +98,15 @@ export class TransferSearcher {
     const matches = new Map<string, SearchMatch>();
     let fingerprint: string | null = null;
     for (let pages = 1; ; pages++) {
-      const page: Page = await this.readPage(request, contract, fingerprint);
+      const page: Page = await this.readPage(request, fingerprint);
       for (const raw of page.data) {
-        const match = this.matchOf(raw, contract20, from20, to20, request.amountUnits);
+        const match = this.matchOf(
+          raw,
+          contract20 === otherToken20 ? null : otherToken20,
+          from20,
+          to20,
+          request.amountUnits,
+        );
         if (match) matches.set(match.txHash, match);
       }
       fingerprint = page.fingerprint;
@@ -105,15 +118,10 @@ export class TransferSearcher {
     return { matches: [...matches.values()], solidBlockTimestampMs: head.timestampMs };
   }
 
-  private async readPage(
-    request: SearchRequest,
-    contract: string,
-    fingerprint: string | null,
-  ): Promise<Page> {
+  private async readPage(request: SearchRequest, fingerprint: string | null): Promise<Page> {
     const params = new URLSearchParams({
       only_confirmed: 'true',
       only_from: 'true',
-      contract_address: contract,
       min_timestamp: String(request.sinceMs),
       limit: String(PAGE_LIMIT),
     });
@@ -121,7 +129,7 @@ export class TransferSearcher {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (this.deps.apiKey) headers['TRON-PRO-API-KEY'] = this.deps.apiKey;
 
-    const response = await timedTronFetch(this.fetchFn, 'trc20.filtered')(
+    const response = await timedTronFetch(this.fetchFn, 'trc20.unfiltered')(
       `${this.deps.fullNodeUrl}/v1/accounts/${encodeURIComponent(request.from)}/transactions/trc20?${params.toString()}`,
       { headers },
     );
@@ -144,7 +152,7 @@ export class TransferSearcher {
   /** The record as a match; null when it is another transfer; an error when it cannot be read. */
   private matchOf(
     raw: unknown,
-    contract20: string,
+    otherToken20: string | null,
     from20: string,
     to20: string,
     amountUnits: bigint,
@@ -157,6 +165,9 @@ export class TransferSearcher {
     const from = address(r.from);
     const to = address(r.to);
     const contract = address(token.address);
+    // Someone else's transfer is not ours to read further: a foreign token may
+    // describe itself in any way.
+    if (from !== null && to !== null && (from !== from20 || to !== to20)) return null;
     if (
       typeof r.transaction_id !== 'string' ||
       !TX_ID.test(r.transaction_id) ||
@@ -169,7 +180,7 @@ export class TransferSearcher {
     ) {
       throw unreadable('A record of the transfer list cannot be read.');
     }
-    if (contract !== contract20 || from !== from20 || to !== to20) return null;
+    if (contract === otherToken20) return null;
     if (BigInt(r.value) !== amountUnits) return null;
     return { txHash: r.transaction_id.toLowerCase(), blockTimestampMs: r.block_timestamp };
   }

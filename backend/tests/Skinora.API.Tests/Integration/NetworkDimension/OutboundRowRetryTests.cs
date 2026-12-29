@@ -56,7 +56,8 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
         Assert.Null(open.ApprovedByAdminId);
         Assert.Equal(0, open.RetryCount);
         Assert.Equal(0, open.ConfirmationCount);
-        Assert.Equal((payout.Amount, payout.ToAddress, payout.FromAddress, payout.Token),
+        // Gönderen boşalır: yeni deneme hangi hesaptan çıkarsa onu yazar (T179 tur 2).
+        Assert.Equal((payout.Amount, payout.ToAddress, string.Empty, payout.Token),
             (open.Amount, open.ToAddress, open.FromAddress, open.Token));
 
         await DispatchAsync();

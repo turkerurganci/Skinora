@@ -219,6 +219,8 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
         public TransferVerifyOutcome? VerifyOverride { get; set; }
         public bool SearchUnavailable { get; set; }
         public DateTime? CompleteUntil { get; set; }
+        /// <summary>Accounts whose list ends earlier than the others'.</summary>
+        public Dictionary<string, DateTime> CompleteUntilOf { get; } = [];
         public SigningRecordResult? JournalOverride { get; set; }
         public bool JournalUnavailable { get; set; }
         public Func<Task>? DuringRead { get; set; }
@@ -257,10 +259,16 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
                 {
                     return new TransferBroadcastResult(TransferBroadcastStatus.Success, signed[^1], null, null);
                 }
+                var signer = request.DepositAddress ?? ServiceWallets.GetValueOrDefault(network, HotWallet(network));
+                if (request.ExpectedFromAddress is { } expected
+                    && !string.Equals(expected, signer, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new TransferBroadcastResult(
+                        TransferBroadcastStatus.Deferred, null, "HOT_WALLET_MISMATCH", "nothing signed");
+                }
                 var hash = Hash(network);
                 _transfers.Add(new ChainTransfer(
-                    hash, network, request.DepositAddress ?? ServiceWallets.GetValueOrDefault(network, HotWallet(network)),
-                    request.ToAddress, request.Amount,
+                    hash, network, signer, request.ToAddress, request.Amount,
                     request.Token, NextResult, clock.GetUtcNow().UtcDateTime));
                 if (network == BlockchainNetwork.ETHEREUM)
                 {
@@ -313,7 +321,9 @@ public abstract class OutboundRowRetryScenario : SanctionedDestinationScenario
                 .Select(t => t.Hash)
                 .ToList();
             return Task.FromResult<TransferSearchResult?>(new TransferSearchResult(
-                hashes, CompleteUntil ?? clock.GetUtcNow().UtcDateTime.AddMinutes(-1)));
+                hashes, CompleteUntilOf.TryGetValue(request.From, out var ends)
+                    ? ends
+                    : CompleteUntil ?? clock.GetUtcNow().UtcDateTime.AddMinutes(-1)));
         }
 
         public Task<SigningRecordResult?> ReadSigningRecordAsync(

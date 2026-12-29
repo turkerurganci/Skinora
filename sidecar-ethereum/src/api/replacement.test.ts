@@ -102,6 +102,27 @@ describe('replacesRevertedTxHash', () => {
   });
 });
 
+describe('expectedFromAddress', () => {
+  const HOT_FLOWS = [FLOWS[0], FLOWS[2]];
+
+  it.each(HOT_FLOWS)('reaches the service for %s', async (_name, path, body) => {
+    const expectedFromAddress = payout.expectedFromAddress;
+    expect((await post(path, { ...body, expectedFromAddress })).status).toBe(200);
+    expect(calls[0]).toMatchObject({ expectedFromAddress });
+    const older = { ...body };
+    delete older.expectedFromAddress;
+    expect((await post(path, older)).status).toBe(200);
+    expect(calls[1]).not.toHaveProperty('expectedFromAddress');
+  });
+
+  it.each(HOT_FLOWS)('is a refusal when malformed, for %s', async (_name, path, body) => {
+    for (const bad of ['TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7', '', 7]) {
+      expect((await post(path, { ...body, expectedFromAddress: bad })).status).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe('POST /api/transfer/signing-record', () => {
   const request = example('signing-record/request.json');
 

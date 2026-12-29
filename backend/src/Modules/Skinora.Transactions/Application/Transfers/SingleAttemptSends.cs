@@ -121,15 +121,16 @@ public static class SingleAttemptSends
     /// <summary>
     /// Stamps a row that <see cref="PayoutRefundExclusivity.ClaimAsync"/> does
     /// not (a refund other than <c>BUYER_REFUND</c>) before it is handed to the
-    /// service, inside <see cref="PayoutRefundExclusivity.ClaimOtherRefundAsync"/>. False: the row is no longer open or already carries a stamp.
+    /// service, inside <see cref="PayoutRefundExclusivity.ClaimOtherRefundAsync"/>, together with the
+    /// sender (<see cref="DispatchStamp"/>). False: the row is no longer open or already carries a stamp.
     /// </summary>
-    public static async Task<bool> TryStampAsync(
-        AppDbContext db, Guid rowId, DateTime now, CancellationToken cancellationToken) =>
-        await db.Set<BlockchainTransaction>()
-            .IgnoreQueryFilters()
-            .Where(b => b.Id == rowId
-                && b.Status == BlockchainTransactionStatus.PENDING
-                && b.TxHash == null
-                && b.DispatchStartedAt == null)
-            .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, now), cancellationToken) == 1;
+    public static Task<bool> TryStampAsync(
+        AppDbContext db, Guid rowId, DateTime now, CancellationToken cancellationToken, string? sender = null) =>
+        DispatchStamp.TrySetAsync(
+            db.Set<BlockchainTransaction>()
+                .IgnoreQueryFilters()
+                .Where(b => b.Id == rowId
+                    && b.Status == BlockchainTransactionStatus.PENDING
+                    && b.TxHash == null),
+            now, sender, cancellationToken);
 }

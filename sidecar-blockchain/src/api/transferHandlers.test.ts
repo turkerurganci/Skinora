@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import { refundHandler, sweepHandler } from './transferHandlers.js';
+import { payoutHandler, refundHandler, sweepHandler } from './transferHandlers.js';
 import type { TransferService } from '../transfer/TransferService.js';
 import type { RefundService } from '../transfer/RefundService.js';
 import { SidecarError, TransferDeferredError } from '../errors/SidecarError.js';
@@ -97,6 +97,55 @@ describe('TRON deposit-send answers — the backend response contract', () => {
     expect(captured.statusCode).toBe(200);
     expect(captured.body).toEqual(example);
     expect(refund).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * T179 (⚠ PARA) — the payout body names the hot wallet the backend recorded as
+ * the row's sender. `RetryEvidenceContractTests` asserts the backend sends
+ * exactly contracts/transfer-payout/request.json.
+ */
+describe('T179 — the payout request names its sender', () => {
+  const example = JSON.parse(
+    readFileSync(resolve(CONTRACT_DIR, 'transfer-payout/request.json'), 'utf8'),
+  ) as Record<string, unknown>;
+
+  async function post(
+    body: unknown,
+    payout: () => Promise<unknown> = async () => ({ txHash: 'a' }),
+  ) {
+    const service = vi.fn(payout);
+    const { res, captured } = buildResponse();
+    await payoutHandler({ payout: service } as unknown as TransferService)(buildRequest(body), res);
+    return { service, captured };
+  }
+
+  it('passes it to the service, and nothing when the backend sends none', async () => {
+    const { service } = await post(example);
+    expect(service).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedFromAddress: example.expectedFromAddress }),
+    );
+    const older = { ...example };
+    delete older.expectedFromAddress;
+    const without = await post(older);
+    expect(without.captured.statusCode).toBe(200);
+    expect(without.service).toHaveBeenCalledWith(
+      expect.not.objectContaining({ expectedFromAddress: expect.anything() }),
+    );
+  });
+
+  it.each(['', null, 7])('refuses %j as a sender', async (bad) => {
+    const { service, captured } = await post({ ...example, expectedFromAddress: bad });
+    expect(captured.statusCode).toBe(400);
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it('answers another hot wallet with "wait": nothing was signed', async () => {
+    const { captured } = await post(example, async () => {
+      throw new TransferDeferredError('another wallet', 'HOT_WALLET_MISMATCH');
+    });
+    expect(captured.statusCode).toBe(503);
+    expect(captured.body).toMatchObject({ error: 'HOT_WALLET_MISMATCH', deferred: true });
   });
 });
 

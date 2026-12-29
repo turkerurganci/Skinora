@@ -56,6 +56,31 @@ internal static class OutboundRowTransferResolver
             : new TransferStatusExpectation(contract, sender, row.ToAddress, row.Amount);
     }
 
+    /// <summary>
+    /// T179 — every hot wallet the network is known to have had: today's, the
+    /// ones payouts left and the ones sweeps went to.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> KnownHotWalletsAsync(
+        AppDbContext db,
+        IPlatformWalletAddressProvider walletAddresses,
+        BlockchainNetwork network,
+        CancellationToken cancellationToken)
+    {
+        var known = await db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(b => b.Network == network
+                && ((b.Type == BlockchainTransactionType.SELLER_PAYOUT && b.FromAddress != "")
+                    || b.Type == BlockchainTransactionType.SWEEP
+                    || b.Type == BlockchainTransactionType.REFUND_FEE_SWEEP))
+            .Select(b => b.Type == BlockchainTransactionType.SELLER_PAYOUT ? b.FromAddress : b.ToAddress)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var today = walletAddresses.For(network).HotWalletAddress;
+        if (!string.IsNullOrWhiteSpace(today)) known.Add(today);
+        return known.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     private static async Task<string?> ResolveSenderAsync(
         AppDbContext db,
         IPlatformWalletAddressProvider walletAddresses,

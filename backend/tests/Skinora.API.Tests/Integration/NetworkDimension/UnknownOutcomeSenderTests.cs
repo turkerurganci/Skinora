@@ -124,6 +124,8 @@ public sealed partial class UnknownOutcomeProcedureTests
         var row = await ReloadRowAsync(payout.Id);
         var left = Assert.Single(Chain.Succeeded);
         Assert.Equal((left.Hash, EvmLower), (row.TxHash, row.FromAddress));
+        // Nor does the service sign the row anew from another wallet.
+        Assert.All(Chain.Requests, r => Assert.Equal(EvmLower, r.ExpectedFromAddress, ignoreCase: true));
     }
 
     [Theory]
@@ -142,6 +144,26 @@ public sealed partial class UnknownOutcomeProcedureTests
         Assert.Equal(await DepositAsync(tx), stored.FromAddress);
         await FollowTheProcedureAsync(refund);
         Assert.Single(Chain.Succeeded);
+    }
+
+    /// <summary>
+    /// A deposit refund's sender is also saved when the daily limit counts it.
+    /// The stamp must not lean on that: whoever stamps, writes it.
+    /// </summary>
+    [Fact]
+    public async Task The_Stamp_Itself_Writes_The_Sender_Of_Every_Refund()
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
+        var refund = await SeedRowAsync(tx, BlockchainTransactionType.EXCESS_REFUND);
+        await PatchAsync(refund, b => b.FromAddress = TronHot);
+
+        var claim = await ReadAsync(c => PayoutRefundExclusivity.ClaimOtherRefundAsync(
+            c, refund.Id, tx.Id, singleAttempt: true, Now, CancellationToken.None, NewTronHot));
+
+        Assert.True(claim is { Granted: true, FirstAttempt: true });
+        var stored = await ReloadRowAsync(refund.Id);
+        Assert.NotNull(stored.DispatchStartedAt);
+        Assert.Equal(NewTronHot, stored.FromAddress);
     }
 
     /// <summary>Opening a row again drops the old sender; the audit row keeps it. A sweep's sender never changes.</summary>
@@ -202,6 +224,172 @@ public sealed partial class UnknownOutcomeProcedureTests
         await AssertRefusedAsync(RetryError.UnmatchedTransferFound, payout, () => ProposeAsync(payout.Id));
 
         Assert.Contains(left.Hash, (await AuditValuesAsync(AuditAction.OUTBOUND_ROW_RETRY_REFUSED))[^1].GetRawText());
+    }
+
+    /// <summary>"Nothing found" counts up to where the shortest of the searches ends.</summary>
+    [Fact]
+    public async Task Every_Wallet_Must_Be_Read_Late_Enough()
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        ChangeHotWallet(BlockchainNetwork.TRON, NewTronHot);
+        var payout = await SeedPayoutAsync(tx, r =>
+        {
+            r.Status = BlockchainTransactionStatus.FAILED;
+            r.CreatedAt = Now.AddHours(-2);
+            r.FromAddress = TronHot;
+            r.ErrorMessage = "INVALID_REQUEST: refused";
+        });
+        payout = await ReloadRowAsync(payout.Id);
+        foreach (var wallet in new[] { TronHot, NewTronHot })
+        {
+            Chain.CompleteUntilOf[wallet] = payout.CreatedAt.AddMinutes(9);
+            await AssertRefusedAsync(RetryError.EvidenceTooEarly, payout, () => ProposeAsync(payout.Id));
+            Chain.CompleteUntilOf.Clear();
+        }
+
+        Assert.Null((await ProposeAsync(payout.Id)).Error);
+    }
+
+    /// <summary>
+    /// Stamped by a backend older than T179: no sender was committed. Once the
+    /// money leaves, the books name the wallet it left.
+    /// </summary>
+    [Fact]
+    public async Task A_Row_Stamped_Before_Gets_Its_Sender_When_It_Is_Sent()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.ETHEREUM);
+        var payout = await SeedPayoutAsync(tx, r => r.DispatchStartedAt = Now.AddMinutes(-5));
+        Assert.Equal("", (await ReloadRowAsync(payout.Id)).FromAddress);
+
+        await DispatchAsync();
+
+        Assert.Equal(
+            Assert.Single(Chain.Succeeded).From, (await ReloadRowAsync(payout.Id)).FromAddress, ignoreCase: true);
+    }
+
+    /// <summary>
+    /// The records name one hot wallet, but the row left before the newer one
+    /// left any trace: the address the panel shows today tells the two apart.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task A_Row_Without_A_Sender_Is_Refused_When_Only_The_Setting_Knows_The_New_Wallet(BlockchainNetwork network)
+    {
+        var (_, payout) = await SeedUnknownAsync(network, BlockchainTransactionStatus.FAILED);
+        ChangeHotWallet(network, NewHotWallet(network));
+        await PauseAsync();
+        var fill = NotSent(await DescribeAsync(payout)); // @sender: the only wallet in the records
+        await RefusedAsync(51045, payout, fill);
+        await RefusedAsync(51045, payout, new(fill) { ["sender"] = NewHotWallet(network) });
+        ChangeHotWallet(network, HotWallet(network));
+        await SettleAsync(payout, NotSent(await DescribeAsync(payout)));
+    }
+
+    /// <summary>
+    /// The backend was restarted with the new address, the service was not: it
+    /// signs nothing, and the row leaves once both use the same wallet.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task A_Service_With_Another_Hot_Wallet_Signs_Nothing(BlockchainNetwork network)
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(network);
+        var payout = await SeedPayoutAsync(tx);
+        ChangeBackendWallet(network, NewHotWallet(network));
+        await DispatchAsync();
+
+        var waiting = await ReloadRowAsync(payout.Id);
+        Assert.Empty(Chain.Transfers);
+        Assert.StartsWith("HOT_WALLET_MISMATCH", waiting.ErrorMessage);
+        Assert.Equal((BlockchainTransactionStatus.PENDING, 0), (waiting.Status, waiting.RetryCount));
+        Assert.Null(waiting.DispatchStartedAt);
+
+        ChangeHotWallet(network, NewHotWallet(network));
+        Clock.Advance(TimeSpan.FromMinutes(30));
+        await DispatchAsync();
+        var sent = await ReloadRowAsync(payout.Id);
+        Assert.Equal(sent.FromAddress, Assert.Single(Chain.Succeeded).From, ignoreCase: true);
+    }
+
+    /// <summary>
+    /// The backend has no hot wallet address (a payout was never held back for
+    /// that): the row says "unknown", not the wallet of its previous attempt.
+    /// </summary>
+    [Fact]
+    public async Task Without_A_Configured_Wallet_The_Old_Sender_Does_Not_Stay_On_The_Row()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        var payout = await SeedPayoutAsync(tx, r => r.FromAddress = TronHot); // refused for certain before
+        ChangeHotWallet(BlockchainNetwork.TRON, NewTronHot);
+        ChangeBackendWallet(BlockchainNetwork.TRON, null);
+        await SendAndCutAsync("died");
+        await DispatchAsync();
+
+        Assert.Equal("", (await ReloadRowAsync(payout.Id)).FromAddress);
+        ChangeBackendWallet(BlockchainNetwork.TRON, NewTronHot);
+        await PauseAsync();
+        payout = await ReloadRowAsync(payout.Id);
+        await RefusedAsync(51045, payout, NotSent(await DescribeAsync(payout)));
+    }
+
+    /// <summary>The seller's new address is for new sales; this row was, and stays, pinned to the old one.</summary>
+    [Fact]
+    public async Task A_Changed_Profile_Address_Does_Not_Move_The_Row_Or_The_Search()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        var payout = await SeedPayoutAsync(tx);
+        await SendAndRevertAsync();
+        payout = await ReloadRowAsync(payout.Id);
+        await SetProfileAddressAsync(Seller, WalletAddressType.PAYOUT, BlockchainNetwork.TRON, TronAddress);
+        Clock.Advance(TimeSpan.FromMinutes(20));
+
+        await ReopenAsync(payout.Id);
+        await DispatchAsync();
+
+        Assert.All(Chain.Searches, s => Assert.Equal(payout.ToAddress, s.To));
+        Assert.Equal(payout.ToAddress, Assert.Single(Chain.Succeeded).To);
+    }
+
+    /// <summary>A fee collection opened after the wallet changed still knows its deposit.</summary>
+    [Fact]
+    public async Task A_Reopened_Fee_Collection_Can_Be_Opened_Again()
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON);
+        var deposit = await ReadAsync(c => c.Set<PaymentAddress>().SingleAsync(p => p.TransactionId == tx.Id));
+        await SeedRefundAsync(tx, r =>
+        {
+            r.Type = BlockchainTransactionType.EXCESS_REFUND;
+            r.FromAddress = deposit.Address;
+            r.TxHash = Hash(BlockchainNetwork.TRON);
+            r.Status = BlockchainTransactionStatus.CONFIRMED;
+            r.ConfirmedAt = Now;
+            r.ConfirmationCount = 20;
+        });
+        var fees = await SeedRefundAsync(tx, r =>
+        {
+            r.Type = BlockchainTransactionType.REFUND_FEE_SWEEP;
+            r.PaymentAddressId = deposit.Id;
+            r.FromAddress = deposit.Address;
+            r.ToAddress = TronHot;
+            r.Amount = 0.5m;
+            r.RefundFeeRecovered = 0.5m;
+            r.GasFee = null;
+            r.Status = BlockchainTransactionStatus.FAILED;
+        });
+        ChangeHotWallet(BlockchainNetwork.TRON, NewTronHot);
+        for (var round = 0; round < 2; round++)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(20));
+            await ReopenAsync(fees.Id);
+            Assert.Equal(deposit.Address, (await ReloadRowAsync(fees.Id)).FromAddress);
+            await PatchAsync(fees, b => b.Status = BlockchainTransactionStatus.FAILED); // DESTINATION_NOT_ALLOWED
+        }
     }
 
     // =================================================================

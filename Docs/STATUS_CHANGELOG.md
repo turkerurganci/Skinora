@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T179 ⏳ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-29 — T182 ✓ (PR #438, doğrulama tur 1 PASS; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
 
 **Önceki güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.

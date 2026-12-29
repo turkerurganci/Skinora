@@ -23,6 +23,7 @@ DECLARE @seenStatus nvarchar(20) = NULL;               -- 'PENDING' | 'FAILED'
 DECLARE @seenTxHash nvarchar(100) = NULL;
 DECLARE @seenDispatchStartedAt datetime2 = NULL;
 DECLARE @sender nvarchar(100) = NULL;                  -- always: the account whose transfers / journal were read
+DECLARE @panelHotWallet nvarchar(100) = NULL;          -- only if FromAddress is empty and @sender is a hot wallet: the network's address in the admin panel now
 -- SENT, REVERTED: the transaction found on the chain
 DECLARE @txHash nvarchar(100) = NULL;
 DECLARE @identicalRowsCounted bit = 0;                 -- 1 only after D 7.4 "N ozdes satir"
@@ -132,8 +133,10 @@ BEGIN
 END
 
 -- The account the row really leaves from. Evidence read for another account
--- always looks clean, so it is compared for every result. A row cut off by a
--- crash records none: then the rule the dispatcher uses (deposit or hot wallet).
+-- always looks clean, so it is compared for every result. The dispatcher commits
+-- it together with DispatchStartedAt. Empty: stamped before T179, or sent while
+-- the backend had no hot wallet address; then the rule the dispatcher uses
+-- (deposit or hot wallet).
 IF @from IS NULL
 BEGIN
     DECLARE @sweep nvarchar(20) =
@@ -141,13 +144,18 @@ BEGIN
     DECLARE @fromHot bit = CASE WHEN @type = N'SELLER_PAYOUT'
         OR (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND @sweep = N'CONFIRMED') THEN 1 ELSE 0 END;
     IF @fromHot = 1
+    BEGIN
         -- The hot wallet is configuration, not a table: known only while every
-        -- payout and sweep of the network names the same one.
+        -- payout and sweep of the network names the same one, and today's
+        -- setting does too (a wallet just changed may have no record yet).
         SELECT @from = CASE WHEN COUNT(DISTINCT LOWER(h.Address)) = 1 THEN MIN(h.Address) END
         FROM (SELECT CASE WHEN Type = N'SELLER_PAYOUT' THEN FromAddress ELSE ToAddress END AS Address
               FROM dbo.BlockchainTransactions
               WHERE Network = @network AND Type IN (N'SELLER_PAYOUT', N'SWEEP', N'REFUND_FEE_SWEEP')) h
         WHERE h.Address <> N'';
+        IF @panelHotWallet IS NULL OR LOWER(LTRIM(RTRIM(@panelHotWallet))) <> LOWER(@from)
+            SET @from = NULL;
+    END
     ELSE IF NOT (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND ISNULL(@sweep, N'') IN (N'PENDING', N'DETECTED'))
         SELECT @from = Address FROM dbo.PaymentAddresses WHERE TransactionId = @transactionId AND Network = @network;
     IF @from IS NULL

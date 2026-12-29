@@ -158,6 +158,8 @@ export interface PayoutRequest extends ReplacingRequest {
   amount: string;
   token: TokenSymbol;
   feeCapUsd: string;
+  /** T179 — the hot wallet the backend recorded as the row's sender; absent = not checked. */
+  expectedFromAddress?: string;
 }
 
 /**
@@ -180,6 +182,8 @@ export interface RefundRequest extends ReplacingRequest {
   refundType: RefundType;
   /** T152 düzeltme turu — refunds are capped too (yönetici kararı 2026-10-18). */
   feeCapUsd: string;
+  /** T179 — like a payout's; only a `HOT_WALLET` refund carries it. */
+  expectedFromAddress?: string;
 }
 
 export interface SweepRequest extends ReplacingRequest {
@@ -391,6 +395,8 @@ interface SendPlan {
   readonly capUsdMicros: bigint | null;
   /** T179 — the reverted hash this signature replaces. */
   readonly replaces?: string | null;
+  /** T179 — a hot-wallet send: the sender the backend committed with the row. */
+  readonly expectedFrom?: string | null;
 }
 
 /** What a request IS — compared with a journalled record; nothing here reads configuration. */
@@ -539,6 +545,7 @@ export class TransferService {
         amountUnits: units,
         capFlow: 'PAYOUT',
         capUsdMicros: this.capOf(request.feeCapUsd),
+        expectedFrom: request.expectedFromAddress ?? null,
       };
     });
   }
@@ -647,6 +654,7 @@ export class TransferService {
         amountUnits: units,
         capFlow: 'HOT_REFUND',
         capUsdMicros: this.capOf(request.feeCapUsd),
+        expectedFrom: request.expectedFromAddress ?? null,
       };
     });
   }
@@ -1255,6 +1263,21 @@ export class TransferService {
     }
     const rpc = this.deps.rpc;
     const head = await rpc.getBlockHeader('latest');
+
+    // T179 (⚠ PARA) — the backend committed this sender with the row; signed by
+    // another account, the send would later be looked for where it is not. The
+    // expected account may have signed the row before the wallet changed, in a
+    // journal that was lost: its nonces speak before "wait" does.
+    if (plan.expectedFrom && !sameAddress(plan.expectedFrom, plan.from)) {
+      await this.nextNonce(canonicalAddress(plan.expectedFrom), head.number);
+      throw this.deferral(
+        plan,
+        new TransferDeferredError(
+          `The backend expects hot wallet ${plan.expectedFrom}, this service signs with ${plan.from} — nothing signed; restart both with the same address (DEPLOY_RUNBOOK "Adres değiştirme yordamı").`,
+          'HOT_WALLET_MISMATCH',
+        ),
+      );
+    }
 
     if (sameAddress(plan.contract, this.deps.tokenContracts.USDT)) {
       await assertUsdtSendable(rpc, plan.contract, plan.recipient, head.number);

@@ -81,6 +81,14 @@ function replaced(body: Body): { replacesRevertedTxHash?: string } | 'invalid' {
     : 'invalid';
 }
 
+/** T179 — the hot wallet the backend recorded as the row's sender; empty when absent. */
+function expectedFrom(body: Body): { expectedFromAddress?: string } | 'invalid' {
+  if (body.expectedFromAddress === undefined || body.expectedFromAddress === null) return {};
+  const v = address(body, 'expectedFromAddress');
+  return v === null ? 'invalid' : { expectedFromAddress: v };
+}
+
+const EXPECTED_FROM_SHAPE = 'expectedFromAddress, when sent, must be a 0x… address.';
 const REPLACED_SHAPE = 'replacesRevertedTxHash, when sent, must be 0x + 64 hex.';
 
 function invalid(res: Response, message: string): void {
@@ -131,8 +139,8 @@ async function respond(
 }
 
 /**
- * POST /api/transfer/payout { network, blockchainTransactionId, toAddress, amount, token, feeCapUsd, replacesRevertedTxHash? }
- * — the last field also on refund and sweep (T179).
+ * POST /api/transfer/payout { network, blockchainTransactionId, toAddress, amount, token, feeCapUsd, replacesRevertedTxHash?, expectedFromAddress? }
+ * — replacesRevertedTxHash also on refund and sweep, expectedFromAddress also on a HOT_WALLET refund (T179).
  */
 export function payoutHandler(service: TransferService) {
   return async (req: Request, res: Response): Promise<void> => {
@@ -154,6 +162,11 @@ export function payoutHandler(service: TransferService) {
       invalid(res, REPLACED_SHAPE);
       return;
     }
+    const sender = expectedFrom(b);
+    if (sender === 'invalid') {
+      invalid(res, EXPECTED_FROM_SHAPE);
+      return;
+    }
     await respond(req, res, 'payout', () =>
       service.payout({
         blockchainTransactionId: id,
@@ -162,6 +175,7 @@ export function payoutHandler(service: TransferService) {
         token: tok,
         feeCapUsd: cap,
         ...replaces,
+        ...sender,
       }),
     );
   };
@@ -208,6 +222,11 @@ export function refundHandler(service: TransferService) {
         );
         return;
       }
+      const sender = expectedFrom(b);
+      if (sender === 'invalid') {
+        invalid(res, EXPECTED_FROM_SHAPE);
+        return;
+      }
       await respond(req, res, 'refund', () =>
         service.refund({
           blockchainTransactionId: hid,
@@ -220,6 +239,7 @@ export function refundHandler(service: TransferService) {
           refundType: hrefundType as RefundType,
           feeCapUsd: hcap,
           ...replaces,
+          ...sender,
         }),
       );
       return;

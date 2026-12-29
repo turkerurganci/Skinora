@@ -74,6 +74,7 @@ public sealed class OutboundRowRetryRaceTests(ITestOutputHelper output) : Outbou
             await ctx.Set<BlockchainTransaction>().Where(b => b.Id == payout.Id).ExecuteUpdateAsync(u => u
                 .SetProperty(b => b.Status, BlockchainTransactionStatus.FAILED)
                 .SetProperty(b => b.TxHash, payout.TxHash)
+                .SetProperty(b => b.FromAddress, payout.FromAddress)
                 .SetProperty(b => b.DispatchStartedAt, payout.DispatchStartedAt)
                 .SetProperty(b => b.BlockNumber, payout.BlockNumber)
                 .SetProperty(b => b.ConfirmationCount, payout.ConfirmationCount)

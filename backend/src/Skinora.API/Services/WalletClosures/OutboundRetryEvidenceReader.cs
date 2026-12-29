@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Skinora.Payments.Domain.Entities;
+using Skinora.Platform.Application.Wallets;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Networks;
@@ -68,11 +69,14 @@ internal sealed class OutboundRetryEvidenceReader
 
     private readonly AppDbContext _db;
     private readonly IBlockchainServiceRegistry _services;
+    private readonly IPlatformWalletAddressProvider _walletAddresses;
 
-    public OutboundRetryEvidenceReader(AppDbContext db, IBlockchainServiceRegistry services)
+    public OutboundRetryEvidenceReader(
+        AppDbContext db, IBlockchainServiceRegistry services, IPlatformWalletAddressProvider walletAddresses)
     {
         _db = db;
         _services = services;
+        _walletAddresses = walletAddresses;
     }
 
     /// <param name="row">The row, as just read.</param>
@@ -196,39 +200,55 @@ internal sealed class OutboundRetryEvidenceReader
             if (opened < firstAttempt) firstAttempt = opened;
         }
         var since = firstAttempt - SearchMargin;
-        var found = await _services.Transfers(row.Network).SearchTransfersAsync(
-            new TransferSearchRequest(chainToken, expected.FromAddress, row.ToAddress, row.Amount, since),
-            cancellationToken);
-        if (found is null) return (null, Unavailable(row.Network));
+        // The row names the account of its last attempt. Before T172t it may have
+        // been signed earlier, from the hot wallet the network had then.
+        var senders = new List<string> { expected.FromAddress };
+        if (row.Type == BlockchainTransactionType.SELLER_PAYOUT)
+        {
+            senders.AddRange((await OutboundRowTransferResolver.KnownHotWalletsAsync(
+                    _db, _walletAddresses, row.Network, cancellationToken))
+                .Where(a => a != expected.FromAddress));
+        }
+        var hashes = new List<string>();
+        var completeUntil = DateTime.MaxValue;
+        foreach (var sender in senders)
+        {
+            var found = await _services.Transfers(row.Network).SearchTransfersAsync(
+                new TransferSearchRequest(chainToken, sender, row.ToAddress, row.Amount, since), cancellationToken);
+            if (found is null) return (null, Unavailable(row.Network));
+            hashes.AddRange(found.TxHashes);
+            if (found.CompleteUntil < completeUntil) completeUntil = found.CompleteUntil;
+        }
 
-        var owned = await OwnedHashesAsync(row, found.TxHashes, cancellationToken);
-        var unmatched = found.TxHashes.Where(h => !owned.Contains(h)).ToList();
+        var owned = await OwnedHashesAsync(row, hashes, cancellationToken);
+        var unmatched = hashes.Where(h => !owned.Contains(h)).ToList();
         if (unmatched.Count > 0)
         {
             var list = string.Join(", ", unmatched.Take(MaxListedHashes));
             return (null, new RetryRefusal(RetryError.UnmatchedTransferFound,
-                $"The chain has {unmatched.Count} successful transfer(s) of this amount from the row's sender to its recipient that no record owns: {list}. The row may already be paid (DEPLOY_RUNBOOK §R).",
+                $"The chain has {unmatched.Count} successful transfer(s) of this amount from the row's sender (or another hot wallet of the network) to its recipient that no record owns: {list}. The row may already be paid (DEPLOY_RUNBOOK §R).",
                 list));
         }
 
         // Said last: a transfer that was found is the more important answer.
-        if (found.CompleteUntil < settledSince + SettleMargin)
+        if (completeUntil < settledSince + SettleMargin)
         {
             return (null, new RetryRefusal(RetryError.EvidenceTooEarly,
-                $"The chain is final up to {Utc(found.CompleteUntil)}; a send could still land. Try again after {Utc(settledSince + SettleMargin)} (plus a minute for the chain).",
-                Utc(found.CompleteUntil)));
+                $"The chain is final up to {Utc(completeUntil)}; a send could still land. Try again after {Utc(settledSince + SettleMargin)} (plus a minute for the chain).",
+                Utc(completeUntil)));
         }
 
         return (new
         {
             token = chainToken.ToString(),
             from = expected.FromAddress,
+            alsoFrom = senders.Skip(1),
             to = row.ToAddress,
             amount = row.Amount.ToString("0.######", CultureInfo.InvariantCulture),
             since,
-            completeUntil = found.CompleteUntil,
-            ownedTransfers = found.TxHashes.Count,
-            ownedHashes = found.TxHashes.Take(MaxListedHashes),
+            completeUntil,
+            ownedTransfers = hashes.Count,
+            ownedHashes = hashes.Take(MaxListedHashes),
         }, null);
     }
 

@@ -600,7 +600,7 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                 "api/transfer/payout",
                 new PayoutBody(
                     network, idStr, request.ToAddress, amountStr, tokenStr, feeCapStr,
-                    request.ReplacesRevertedTxHash)),
+                    request.ReplacesRevertedTxHash, request.ExpectedFromAddress)),
             BlockchainTransactionType.BUYER_PAYMENT or BlockchainTransactionType.WRONG_TOKEN_INCOMING
                 or BlockchainTransactionType.SPAM_TOKEN_INCOMING =>
                 throw new InvalidOperationException(
@@ -637,7 +637,8 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                     tokenStr,
                     request.Type.ToString(),
                     feeCapStr,
-                    request.ReplacesRevertedTxHash)),
+                    request.ReplacesRevertedTxHash,
+                    request.ExpectedFromAddress)),
             _ => (
                 "api/transfer/refund",
                 new RefundBody(
@@ -665,7 +666,8 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("amount")] string Amount,
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash);
+        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash,
+        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress);
 
     private sealed record RefundBody(
         [property: JsonPropertyName("network")] string Network,
@@ -689,7 +691,8 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("refundType")] string RefundType,
         [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
-        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash);
+        [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash,
+        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress);
 
     private sealed record SweepBody(
         [property: JsonPropertyName("network")] string Network,

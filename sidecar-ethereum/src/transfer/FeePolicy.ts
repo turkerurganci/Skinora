@@ -107,6 +107,8 @@ export type DeferralReason =
   | 'FUEL_LIMIT_REACHED'
   | 'FUEL_WALLET_LOW'
   | 'HOT_WALLET_GAS_LOW'
+  // T179 — the backend records another hot wallet as the sender than this service signs with.
+  | 'HOT_WALLET_MISMATCH'
   // T172b — the signer's 24-hour deposit refund cap (TransferGuard).
   | 'DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED'
   | 'DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED';

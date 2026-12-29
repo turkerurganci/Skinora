@@ -74,7 +74,7 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
         _walletAddresses = walletAddresses;
         _contracts = contracts;
         _disputes = disputes;
-        _evidence = new OutboundRetryEvidenceReader(db, services);
+        _evidence = new OutboundRetryEvidenceReader(db, services, walletAddresses);
         _clock = clock;
         _logger = logger;
     }
@@ -300,7 +300,13 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
 
         // Everything the last attempt left on the row goes, so the dispatcher
         // starts over: the payout is approved again and the refund weighed
-        // again. What was there is in the audit row.
+        // again. What was there is in the audit row. The sender goes too: the
+        // next attempt leaves the hot wallet of its own day, and writes it with
+        // its stamp (DispatchStamp). A sweep keeps it, as its queue job wrote
+        // it: it is the deposit whose fees the row collects and never changes.
+        var sender = row.Type is BlockchainTransactionType.SWEEP or BlockchainTransactionType.REFUND_FEE_SWEEP
+            ? row.FromAddress
+            : string.Empty;
         var note = $"Opened again by retry {retry.Id} (T179).";
         var opened = await _db.Set<BlockchainTransaction>()
             .IgnoreQueryFilters()
@@ -312,6 +318,7 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
             .ExecuteUpdateAsync(s => s
                 .SetProperty(b => b.Status, BlockchainTransactionStatus.PENDING)
                 .SetProperty(b => b.TxHash, (string?)null)
+                .SetProperty(b => b.FromAddress, sender)
                 .SetProperty(b => b.BlockNumber, (long?)null)
                 .SetProperty(b => b.ConfirmedAt, (DateTime?)null)
                 .SetProperty(b => b.DispatchStartedAt, (DateTime?)null)
@@ -413,17 +420,9 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
         var hot = _walletAddresses.For(row.Network).HotWalletAddress;
         if (!string.Equals(sender, hot, StringComparison.OrdinalIgnoreCase)) return false;
 
-        var used = await _db.Set<BlockchainTransaction>()
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(b => b.Network == row.Network
-                && ((b.Type == BlockchainTransactionType.SELLER_PAYOUT && b.FromAddress != "")
-                    || b.Type == BlockchainTransactionType.SWEEP
-                    || b.Type == BlockchainTransactionType.REFUND_FEE_SWEEP))
-            .Select(b => b.Type == BlockchainTransactionType.SELLER_PAYOUT ? b.FromAddress : b.ToAddress)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        return used.Any(address => !string.Equals(address, hot, StringComparison.OrdinalIgnoreCase));
+        var known = await OutboundRowTransferResolver.KnownHotWalletsAsync(
+            _db, _walletAddresses, row.Network, cancellationToken);
+        return known.Any(address => !string.Equals(address, hot, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

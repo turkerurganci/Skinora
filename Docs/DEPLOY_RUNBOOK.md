@@ -182,8 +182,17 @@ ETHEREUM_FUEL_MAX_SINGLE_ETH=0.001
 ETHEREUM_FUEL_MAX_DAILY_ETH=0.02
 ```
 
-**Adres değiştirme yordamı** (sıcak ya da soğuk cüzdan taşınıyorsa):
+**Adres değiştirme yordamı** (sıcak ya da soğuk cüzdan taşınıyorsa; **token kontratı değişiyorsa** da 0. adım uygulanır):
 
+0. **Önce açık giden satırlar (T179, ⚠ PARA).** Sonucu belirsiz bir satır eski cüzdandan çıkmış olabilir. Cüzdan değişince "gitmedi" kanıtı yanlış hesapta aranırsa aynı satır ikinci kez ödenir. Bu yüzden değişiklikten **önce**:
+   1. Ağın yoldaki toplamalarının (`SWEEP`, `REFUND_FEE_SWEEP`; `PENDING` ya da `DETECTED`) bitmesini bekleyin. Satır eski sıcak cüzdana yazılmıştır; servis yeni adresle onu `DESTINATION_NOT_ALLOWED` ile reddeder.
+   2. Ayarlar → `outbound.dispatch_paused` = `true`; **en az 300 saniye** bekleyin (süren istek kesilmez).
+   3. §R.1'i koşun. O ağda `UNKNOWN_OUTCOME` satırı varsa **eski** adres hâlâ ayardayken §R.3–R.5 ile sonuca bağlayın. Liste o ağ için boşalmadan adres değişmez. Bağlanamayan satır varsa proje sahibine sorulur.
+   4. Eski adresi saklayın: §R.3'te daha sonra da aranır.
+   5. Damgasız `PENDING` satırlara dokunulmaz; yeni cüzdandan gider. `FAILED` satırlar sonra da açılabilir: araç ağın bilinen bütün sıcak cüzdanlarında arar.
+   6. Aşağıdaki 3. adım doğrulanınca `outbound.dispatch_paused` = `false`.
+
+   **`HOT_WALLET_MISMATCH`** (servis cevabı; satır `PENDING` bekler, imza yok): backend ile imza servisi farklı sıcak cüzdan tanıyor — 2. adımı birlikte yapın. İkisi aynıysa satırın ilk denemesi **eski** cüzdandan yapılmıştır ve sonucu belirsizdir: §R.
 1. `.env`'de `HOT_WALLET_ADDRESS` / `COLD_WALLET_ADDRESS` değerini değiştir.
 2. **Backend ve blockchain sidecar'ı birlikte** yeniden başlat. Yalnız birini başlatmak sweep'i `DESTINATION_NOT_ALLOWED` ile durdurur — para yanlış adrese gitmez ama kuyruk birikir.
 3. `GET /api/v1/admin/settings` çıktısında iki satırın yeni değeri gösterdiğini doğrula (`isEditable: false`).
@@ -362,9 +371,10 @@ Aşağıdaki ayarlar **hem** backend SystemSetting **hem** sidecar env olarak ya
 
       **Benzer açık satır — araç reddeder (yönetici kararı, ⚠ PARA):** aynı ağda aynı alıcıya, aynı token'la ve aynı tutarda başka bir açık (`PENDING` ya da `DETECTED`) giden satır varsa araç öneriyi de onayı da reddeder (`AMBIGUOUS_ROW_MATCH`): zincirdeki hash hangisini ödediğini söyleyemez. Hash imzalanmamış satıra bağlansaydı öbür satır kendi gönderiminde tekil hash indeksine takılabilir, satıcı bir ödeme eksik alabilirdi. **Elle yol:** (i) aradaki nonce'larda o alıcıya o tutarda **kaç** işlem gittiğini sayın; (ii) hangi satırın imzalandığını kanıtlayın — eski günlük yedeği (satır kimliği günlükte kayıtlıdır) ya da servis log'unda o hash'in imza satırı. **N özdeş satır/işlem (yönetici kararı, T157 kapanışı):** aynı alıcıya, aynı token'la ve aynı tutarda N açık satır ve aradaki nonce'larda o alıcıya o tutarda N işlem varsa satır başı kanıt aranmaz — işlem sayısı satır sayısına, işlemlerin toplam tutarı satırların toplam tutarına eşitse (ör. 3 satır × 75 USDT ↔ 3 işlem, toplam 225 USDT) N hash N satıra herhangi bir eşlemeyle bağlanabilir; sayı ya da toplam tutmazsa (iv) uygulanır; (iii) **bağlamadan önce, her hash için iki şart:** (1) Ethereum servisinin `POST /api/transfer/verify` ucu (08 §3.7.6) hash'i o satırın zincirdeki token'ı, göndereni, alıcısı ve tutarıyla sorduğunda **`MATCH`** dönmeli — başka her cevap (`NO_MATCHING_TRANSFER`, `REVERTED`, `NOT_FOUND`, hata) bağlamayı durdurur; (2) bağlama bir **AuditLog satırıyla** yazılmalı (hangi satır, hangi hash, hangi kanıt, verify cevabı, iki adminin kimliği; veritabanında yapılıyorsa satır güncellemesiyle aynı veritabanı işleminde `AuditLogs`'a eklenir) — serbest metin not yetmez. İki şart sağlanınca yöneticinin kararıyla, iki kişiyle hash o satıra veritabanında bağlanır (`TxHash` + `DETECTED`, olağan onay işi bitirir); (iv) kanıt yoksa satırların hiçbirine hash bağlanmaz, hepsi `PENDING` kalır ve yönetici karar verene kadar o hesabın günlük onayı (alt adım 5) **verilmez**. Aynı yol `ROW_TRANSFER_UNRESOLVED` satırları için de geçerlidir. Bu adım bitmeden 5. adıma geçmeyin; alt adım 4'te bulunan nonce'ların **hepsi** ya bir satıra bağlanmış (onaylı kayıt) ya da hiçbir Skinora satırına ait olmadığı yazıyla not edilmiş olmalıdır.
    5. `.env`'e `ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES=<hesap>:<chainNonce>` yazın (birden çok hesap virgülle) ve servisi yeniden oluşturun (`docker compose --profile ethereum up -d skinora-ethereum-sidecar`). Açılışta değer okunur; bozuksa servis açılmaz. Yeniden başlatma göstergeyi sıfırlar (`skinora_ethereum_journal_behind_chain` 0); onay yetmiyorsa o hesabın bir sonraki gönderim denemesinde alarm yeniden çalar.
+      **Bu onayın bedeli (T179):** onay göndermeyi açar ama eksik kaydı geri getirmez. O hesapta yeniden gönderme aracı (§R.6) **kalıcı olarak kapanır** (`SIGNER_RECORD_CONFLICT`), "kesin gitmedi" ve "geri döndü" de yazılamaz (`Msg 51035`). Sonradan `FAILED` olan satır kapalı kalır, proje sahibine sorulur. Bu yüzden önce alt adım 3 (günlük yedeği) denenir. Çıkış yeni, hiç kullanılmamış bir sıcak cüzdandır ("Adres değiştirme yordamı"); eski cüzdanda kapanan satırlar yine sahibe kalır.
    6. **`ethereum-journal-ack-ahead-of-chain` alarmı (kritik):** yazılan onay hesabın zincirdeki nonce'undan (`pending` dahil) büyük — yazım hatası ya da eski bir değer. Servis bu onayı **yok sayar** (zincirde olmamış nonce'ları "hesaplandı" saymak, günlük kaybında aynı kimliğin yeniden imzalanmasına yol açardı); günlük gerideyse durma sürer ve iki alarm birlikte görünür. Servis log'undaki `JOURNAL ACKNOWLEDGEMENT AHEAD OF CHAIN` satırı yazılan değeri (`acknowledged`) ve zincirin nonce'unu (`chainNonce`) verir. Değeri alt adım 5'teki gibi `chainNonce`'a düzeltip servisi yeniden oluşturun.
 
-   **İlk kurulum notu:** daha önce (Skinora dışında, ya da başka bir kurulumda) kullanılmış bir sıcak cüzdanla servis ilk kez açıldığında günlük boştur ama hesabın zincirde nonce'u vardır — ilk gönderim denemesi hemen `JOURNAL_BEHIND_CHAIN` verir ve bu alarm çalar. Bu bir arıza değildir; onay adımıdır: alt adım 2 ve 4'ü (o nonce'ların hiçbiri bir Skinora satırına ait olmamalı) yapıp alt adım 5 ile onaylayın.
+   **İlk kurulum notu:** daha önce (Skinora dışında, ya da başka bir kurulumda) kullanılmış bir sıcak cüzdanla servis ilk kez açıldığında günlük boştur ama hesabın zincirde nonce'u vardır — ilk gönderim denemesi hemen `JOURNAL_BEHIND_CHAIN` verir ve bu alarm çalar. Bu bir arıza değildir; onay adımıdır: alt adım 2 ve 4'ü (o nonce'ların hiçbiri bir Skinora satırına ait olmamalı) yapıp alt adım 5 ile onaylayın. **Önerilen (T179):** ilk kurulumda **hiç kullanılmamış** bir sıcak cüzdan seçin. Kullanılmış cüzdanda alt adım 5'in bedeli baştan ödenir: yeniden gönderme aracı o hesapta hiç çalışmaz ve kapalı kalan her satır proje sahibine sorulur.
 
 8. **Yakıt ve sıcak cüzdan ETH'si (T153; `ethereum-wallet-eth-low` alarmı, warning).** Depozitler kendi gas'ını tutmaz: her Ethereum sweep'i ve sweep öncesi iadesi önce **yakıt cüzdanından** depozite tam gerektiği kadar ETH alır (08 §3.7.5); payout ve soğuk aktarımın gas'ını **sıcak cüzdan** kendi ETH'siyle öder. İkisi de **elle** doldurulur.
    1. **Adresler:** yakıt cüzdanının adresi admin panelinde **Cüzdanlar → Ethereum → Yakıt** satırında görünür (T157; adres servisten gelir, anahtardan türetilir — yapılandırmada ayrıca yazılmaz; servisin açılış log'undaki `Ethereum service configured` satırında `fuelWalletAddress` aynı değerdir). Aynı ekran sıcak ve yakıt cüzdanının ETH bakiyesini ve 0,06 ETH tabanının altındaysa uyarıyı gösterir; bakiye "Okunamadı" ise sayı 0 değildir, servis cevap vermiyordur. Sıcak cüzdan `ETHEREUM_HOT_WALLET_ADDRESS`; panel bu adresin imzalayan anahtarın adresiyle aynı olduğunu da denetler, farklıysa kırmızı uyarı verir — **o uyarı varken oradan ETH göndermeyin**, `.env`'i düzeltin.
@@ -2725,7 +2735,7 @@ Satır başına bir JSON satırı gelir. `Kind`: `UNKNOWN_OUTCOME` (belirsiz) ya
 
 `SearchSinceMs`, TRON aramasının başlangıcıdır: `DispatchStartedAt` ile `CreatedAt`'in erken olanından **bir saat öncesi** (araç da oradan başlar; sunucu saati zincirden ileri olabilir). `POST_RESTORE_DUPLICATE` satırında işlemin oluşma anından bir saat öncesi: o satır geri yüklemeden sonra yazılmıştır, ödeme ondan eski olabilir.
 
-**Gönderen hesap** = `FromAddress`. Boşsa: satıcı ödemesinde ağın sıcak cüzdanı (yönetici paneli, Cüzdanlar); iadede ve toplamada `DepositAddress`; toplamadan sonra yapılan Ethereum iadesinde sıcak cüzdan. R.3 **bu** hesap için okunur ve üç sonuçta da `@sender`'a yazılır: yanlış hesap için okunan kanıt hep temiz görünür. Ağın sıcak cüzdanı bir kez değiştiyse göndereni boş satırın hangisinden çıktığı kayıttan bilinemez; SQL de araç da reddeder (`Msg 51045`, `ROW_TRANSFER_UNRESOLVED`), proje sahibine sorulur.
+**Gönderen hesap** = `FromAddress`. Gönderim işi onu damgayla (`DispatchStartedAt`) **aynı anda** kaydeder, yani damgalı satırda son denemenin gerçek hesabıdır (T179'dan sonra damgalanan satırlarda). **T179 kurulmadan önce damgalanmış satır** ve T172t'den önceki TRON satırı (R.7) için, ağın sıcak cüzdanı bir kez bile değiştiyse, satıcı ödemesinin kanıtı eski ve yeni **bütün** sıcak cüzdanlarda okunur; biri bile doluysa ya da okunamıyorsa "gitmedi" yazılmaz. Boşsa: satıcı ödemesinde ağın sıcak cüzdanı (yönetici paneli, Cüzdanlar); iadede ve toplamada `DepositAddress`; toplamadan sonra yapılan Ethereum iadesinde sıcak cüzdan. R.3 **bu** hesap için okunur ve üç sonuçta da `@sender`'a yazılır: yanlış hesap için okunan kanıt hep temiz görünür. Göndereni boş, sıcak cüzdandan çıkan satırda panelin **bugünkü** adresi `@panelHotWallet`'a da yazılır. Ağın sıcak cüzdanı bir kez değiştiyse göndereni boş satırın hangisinden çıktığı kayıttan bilinemez; SQL de araç da reddeder (`Msg 51045`, `ROW_TRANSFER_UNRESOLVED`), proje sahibine sorulur.
 
 **Token:** `WRONG_TOKEN_REFUND` satırında zincirde giden token `ActualTokenAddress`'tekidir, `Token` alanı değil.
 
@@ -2764,7 +2774,9 @@ Aşağıdaki sorgular yalnız okur, imzalamaz. `wget` hata verirse (`server retu
    date -u -d @$(( <solidBlockTimestampMs> / 1000 )) +%Y-%m-%dT%H:%M:%S   # tronSolidBlockAt
    ```
 
-   `matches`: bu göndericiden bu alıcıya, bu token'la, tam bu tutarda başarılı gönderimler. `solidBlockTimestampMs`: cevabın zincirin hangi anına kadar tam olduğu; **yeniden başlatmadan 60 saniyeden fazla sonra** olmalıdır, değilse bekleyip yeniden sorun.
+   Token kontratı ayarı sonradan değişmişse de arama geçerlidir: liste kontrata göre süzülmez, yalnız ayardaki **öteki** token'ın gönderimleri atlanır. Tanınmayan bir kontratın kaydı `matches`'e girer; gezginde bakın.
+
+   `matches`: bu göndericiden bu alıcıya, tam bu tutarda başarılı gönderimler. `solidBlockTimestampMs`: cevabın zincirin hangi anına kadar tam olduğu; **yeniden başlatmadan 60 saniyeden fazla sonra** olmalıdır, değilse bekleyip yeniden sorun.
 3. `matches` doluysa her hash'in **başka bir satıra ait olup olmadığına** bakın (aynı satıcıya aynı tutarda iki satış olabilir):
 
    ```bash
@@ -2831,7 +2843,8 @@ Elle `UPDATE` yazılmaz; hazır dosya doldurulur. Dosya koşulları kendisi dene
    | `@result` | `'SENT'`, `'REVERTED'` ya da `'NOT_SENT'` |
    | `@rowId`, `@seenStatus`, `@seenTxHash`, `@seenDispatchStartedAt` | R.1 çıktısından **aynen** (boşsa `NULL`) |
    | `@sender` | **Her sonuçta:** kanıtın okunduğu gönderen hesap (R.1). Dosya satırın gerçek göndereniyle karşılaştırır |
-   | `@txHash` | Gitti / geri döndü: bulunan hash. Kesin gitmedi: `NULL` |
+   | `@panelHotWallet` | Yalnız R.1'de `FromAddress` boş **ve** `@sender` bir sıcak cüzdansa: panelin (Cüzdanlar) o ağ için bugün gösterdiği sıcak cüzdan. Kayıtlardaki tek cüzdanla aynı değilse dosya reddeder |
+| `@txHash` | Gitti / geri döndü: bulunan hash. Kesin gitmedi: `NULL` |
    | `@serviceRestartedAt`, `@evidenceReadAt` | R.2 adım 3 ve R.3'ün saatleri (`SENT`'te gerekmez) |
    | `@tronSolidBlockAt` | TRON, `REVERTED` ve `NOT_SENT` |
    | `@ethereumRecord` | Ethereum `NOT_SENT`: `'NONE'` ya da `'NONCE_TAKEN'` |
@@ -2846,7 +2859,7 @@ Elle `UPDATE` yazılmaz; hazır dosya doldurulur. Dosya koşulları kendisi dene
 4. **Onaylayan** çıktıyı kanıtla karşılaştırır. Sonra `@apply = 1` yapılır ve aynı komut yeniden koşulur; son satır `WRITTEN` olmalı.
 5. R.1'i yeniden koşun: satır listeden çıkmış olmalı. (TRON'da "geri döndü" yazılan satır `TRON_FAILED_HASH` olarak **kalır**; beklenir.)
 
-`Msg 51…` = reddedildi, yazılmadı; metin nedenini ve adımı söyler. Koşulu dosyadan silmeyin. En sık görülenler: `51002` / `51003` gönderim durdurulmamış ya da 300 saniye dolmamış; `51010` satır arada değişmiş, R.1'den başlayın; `51032` / `51033` TRON'da bekleme dolmamış; `51034` / `51035` Ethereum'da günlük kanıtı yok ya da eksik ("geri döndü" sonucunda da); `51042` hash başka kayda ait; `51043` `@sender` boş ya da satırın göndereni değil; `51045` satırın göndereni kayıttan bilinemiyor.
+`Msg 51…` = reddedildi, yazılmadı; metin nedenini ve adımı söyler. Koşulu dosyadan silmeyin. En sık görülenler: `51002` / `51003` gönderim durdurulmamış ya da 300 saniye dolmamış; `51010` satır arada değişmiş, R.1'den başlayın; `51032` / `51033` TRON'da bekleme dolmamış; `51034` / `51035` Ethereum'da günlük kanıtı yok ya da eksik ("geri döndü" sonucunda da); `51042` hash başka kayda ait; `51043` `@sender` boş ya da satırın göndereni değil; `51045` satırın göndereni kayıttan bilinemiyor, ya da `@panelHotWallet` boş / kayıtlardaki cüzdandan farklı.
 
 **Sonuç neye yol açar:**
 
@@ -2878,8 +2891,10 @@ curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application
 
 - Araç kanıtı istekte ve onayda **kendisi** zincirden okur; okuyamazsa reddeder. TRON'da onay, istekten **en az 10 dakika sonra** verilebilir (`EVIDENCE_TOO_EARLY`: bekleyin).
 - Onay para göndermez, satırı kuyruğa döndürür. Satır olağan yoldan gider: ödeme ve iadede gönderim onayı (§M) ve iade günlük tavanı (§M.4) **yeniden** aranır, dondurma, itiraz ve yaptırım denetimi yeniden çalışır.
+- Satıcı ödemesi ve iade satırı açılırken `FromAddress` **boşalır**; yeni deneme çıktığı hesabı kendisi yazar. Eski değer denetim kaydındadır. Toplama satırında depozit sabittir, kalır.
+- TRON'da satıcı ödemesi için araç yalnız satırdaki hesabı değil, ağın **bilinen bütün** sıcak cüzdanlarını (kayıtlı ödeme ve toplamalar, bugünkü ayar) arar; biri okunamazsa reddeder.
 - **Önce nedeni giderin** (sıcak cüzdanda bakiye, enerji, durdurulmuş kontrat). Giderilmeden açılan satır yeniden `FAILED` olur; Ethereum'da her deneme gas harcar.
-- **Ethereum'da eski işlem ne olur:** servis satır kimliğini hatırlar ve normalde eski işlemle cevap verir. Yeniden açılan satırda backend geri dönen hash'i de söyler (`replacesRevertedTxHash`); servis, o hash kendi günlüğündeki son işlemse ve zincirde kesinleşmiş ve geri dönmüşse **yeni nonce'la bir kez** yeni işlem imzalar.
+- **Ethereum'da eski işlem ne olur:** servis satır kimliğini hatırlar ve normalde eski işlemle cevap verir. Yeniden açılan satırda backend geri dönen hash'i de söyler (`replacesRevertedTxHash`); servis, o hash kendi günlüğündeki son işlemse ve zincirde kesinleşmiş ve geri dönmüşse **yeni nonce'la bir kez** yeni işlem imzalar. Günlükte satırın **hiç** kaydı yoksa servis yalnız zincire bakar: hash kesinleşmiş, geri dönmüş, aynı hesaptan ve aynı kontrata olmalıdır. Hash henüz kesin değilse `REVERTED_HASH_NOT_FINAL` döner, hiçbir şey imzalanmaz, satır `PENDING` bekler ve kendiliğinden yeniden sorulur.
 - **Sürüm geri alma uyarısı:** bir Ethereum satırı bu yolla yeniden gönderildikten sonra Ethereum servisi T179 öncesi bir imaja döndürülmez: eski servis yeni günlük kaydını tanımaz ve açılmaz. Günlüğü silerek açmayın (§D adım 7).
 
 | Ret kodu | Yapılacak |
@@ -2898,7 +2913,7 @@ curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application
 
 T172t'den önce bir TRON satırı birden çok kez denenebiliyordu; toplama (`SWEEP`, `REFUND_FEE_SWEEP`) bugün de denenir. Satırdaki hash **son** denemenindir: ilk deneme gitmiş, ikincisi geri dönmüş olabilir ve satır yine `FAILED` + hash görünür. Sistem böyle bir satırda iadeyi **durdurmaz**.
 
-- **Alıcı lehine karar vermeden önce** R.1'i koşun. İşlemin satıcı ödemesi `TRON_FAILED_HASH` olarak listedeyse R.3'teki TRON aramasını yapın (`sinceMs` = `SearchSinceMs`; damgasız satırda satırın oluşma anıdır).
+- **Alıcı lehine karar vermeden önce** R.1'i koşun. İşlemin satıcı ödemesi `TRON_FAILED_HASH` olarak listedeyse R.3'teki TRON aramasını yapın (`sinceMs` = `SearchSinceMs`: damga ile oluşma anının erken olanından **bir saat öncesi**, damgasız satırda da). Ağın sıcak cüzdanı bir kez değiştiyse aramayı eski ve yeni **her** sıcak cüzdan için ayrı yapın: ilk deneme o günkü cüzdandan çıkmıştır, satırda yalnız son denemeninki yazar.
 - **Sahipsiz başarılı gönderim yoksa** hash doğrudur; karar verilebilir ya da satır R.6 ile yeniden gönderilir.
 - **Varsa** para gitmiştir: R.2'yi uygulayın, R.5 ile `@result = 'SENT'`, `@seenTxHash` = satırdaki (geri dönen) hash, `@txHash` = giden hash. Geri dönen hash denetim kaydına geçer; satır `CONFIRMED` olur ve iade engellenir.
 - Aynı arama öteki türlerde de geçerlidir (`EXCESS_REFUND`; `WRONG_TOKEN_REFUND`'da giden token `ActualTokenAddress`'tekidir; toplama satırında alıcı sıcak cüzdandır). R.6'daki araç bu aramayı her TRON satırında kendisi yapar ve gönderim bulursa reddeder.

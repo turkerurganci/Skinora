@@ -375,6 +375,58 @@ describe('nothing is signed again', () => {
   });
 });
 
+describe('the backend records another hot wallet as the sender (doğrulama tur 2, bulgu 1)', () => {
+  const FORMER = wallet.deriveSigner(32);
+  const hotRefund = (change: Partial<RefundRequest> = {}): RefundRequest => ({
+    blockchainTransactionId: GUID,
+    source: 'HOT_WALLET',
+    depositIndex: null,
+    depositAddress: null,
+    toBuyerAddress: SELLER,
+    amount: '10',
+    token: 'USDT',
+    refundType: 'BUYER_REFUND',
+    feeCapUsd: '0.50',
+    ...change,
+  });
+
+  it('a payout and a hot-wallet refund wait, nothing is signed', async () => {
+    const { service, journal } = build();
+    const expectedFromAddress = FORMER.address;
+    for (const send of [
+      () => service.payout(payout(undefined, { expectedFromAddress })),
+      () => service.refund(hotRefund({ expectedFromAddress })),
+    ]) {
+      await expect(send()).rejects.toMatchObject({ reason: 'HOT_WALLET_MISMATCH' });
+    }
+    expect(journal.all()).toHaveLength(0);
+    expect(signatures().size).toBe(0);
+  });
+
+  it('the same wallet in any spelling is signed', async () => {
+    const { service } = build();
+    const lower = HOT.address.toLowerCase();
+    expect(await service.payout(payout(undefined, { expectedFromAddress: lower }))).toMatchObject({
+      replayed: false,
+    });
+  });
+
+  it('what is already signed under the id is still answered from the journal', async () => {
+    const { service } = build();
+    const { txHash } = await service.payout(payout());
+    expect(
+      await service.payout(payout(undefined, { expectedFromAddress: FORMER.address })),
+    ).toMatchObject({ txHash, replayed: true });
+  });
+
+  it('"wait" is not said while the former wallet has a nonce the journal cannot explain', async () => {
+    chain.nonces.set(canonicalAddress(FORMER.address), 1);
+    await expect(
+      build().service.payout(payout(undefined, { expectedFromAddress: FORMER.address })),
+    ).rejects.toMatchObject({ code: 'JOURNAL_BEHIND_CHAIN' });
+  });
+});
+
 describe('the journal was lost — the chain alone decides', () => {
   const lose = () => {
     for (const name of readdirSync(dir)) rmSync(join(dir, name));
