@@ -4,6 +4,10 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T223 ✓ (PR #442, doğrulama tur 1 PASS; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
+
+**Önceki güncelleme:** 2026-12-29 — T179 ⏳ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-29 — T184 ✓ (PR #441, doğrulama tur 1 PASS; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
 
 **Önceki güncelleme:** 2026-12-29 — T223 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #442; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.

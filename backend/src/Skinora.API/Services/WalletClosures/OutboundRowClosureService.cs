@@ -110,17 +110,7 @@ public sealed partial class OutboundRowClosureService : IOutboundRowClosureServi
 
     private const int ErrorMessageMaxLength = 500;
 
-    private static readonly BlockchainTransactionType[] OutboundTypes =
-    [
-        BlockchainTransactionType.SELLER_PAYOUT,
-        BlockchainTransactionType.BUYER_REFUND,
-        BlockchainTransactionType.EXCESS_REFUND,
-        BlockchainTransactionType.WRONG_TOKEN_REFUND,
-        BlockchainTransactionType.INCORRECT_AMOUNT_REFUND,
-        BlockchainTransactionType.LATE_PAYMENT_REFUND,
-        BlockchainTransactionType.SWEEP,
-        BlockchainTransactionType.REFUND_FEE_SWEEP,
-    ];
+    private static readonly BlockchainTransactionType[] OutboundTypes = OutboundRowTransferResolver.OutboundTypes;
 
     private readonly AppDbContext _db;
     private readonly IBlockchainServiceRegistry _services;
@@ -618,71 +608,9 @@ public sealed partial class OutboundRowClosureService : IOutboundRowClosureServi
                 && row.ErrorMessage is not null
                 && row.ErrorMessage.StartsWith(PostRestoreDuplicateMarker, StringComparison.Ordinal)));
 
-    /// <summary>
-    /// What the row moves on chain, with the sender resolved the way the
-    /// dispatcher would resolve it when the row does not record one (T172a — a
-    /// row restored or re-created before it was ever sent): the payout's hot
-    /// wallet; a refund's deposit (the transaction's payment address), or the
-    /// hot wallet for an Ethereum buyer refund after a confirmed sweep; a
-    /// refund whose sweep is still in flight is unresolved (fail closed).
-    /// </summary>
-    private async Task<TransferStatusExpectation?> ExpectationAsync(
-        BlockchainTransaction row, CancellationToken cancellationToken)
-    {
-        var direct = OutboundTransferExpectation.For(row, _contracts, _walletAddresses);
-        if (direct is not null || !string.IsNullOrWhiteSpace(row.FromAddress)) return direct;
-
-        var token = OutboundTransferExpectation.ChainToken(row, _contracts);
-        if (token is null || string.IsNullOrWhiteSpace(row.ToAddress)) return null;
-        var contract = _contracts.ResolveContractAddress(row.Network, token.Value);
-        if (string.IsNullOrWhiteSpace(contract)) return null;
-
-        var sender = await ResolveSenderAsync(row, cancellationToken);
-        return sender is null
-            ? null
-            : new TransferStatusExpectation(contract, sender, row.ToAddress, row.Amount);
-    }
-
-    private async Task<string?> ResolveSenderAsync(BlockchainTransaction row, CancellationToken cancellationToken)
-    {
-        if (row.Type == BlockchainTransactionType.SELLER_PAYOUT)
-        {
-            var hot = _walletAddresses.For(row.Network).HotWalletAddress;
-            return string.IsNullOrWhiteSpace(hot) ? null : hot;
-        }
-
-        var source = RefundSource.Deposit;
-        if (row.Type is not (BlockchainTransactionType.SWEEP or BlockchainTransactionType.REFUND_FEE_SWEEP))
-        {
-            source = await RefundSourceResolver.ResolveAsync(
-                _db, row.Network, row.Type, row.TransactionId, cancellationToken);
-        }
-        if (source == RefundSource.WaitForSweep) return null;
-        if (source == RefundSource.HotWallet)
-        {
-            var hot = _walletAddresses.For(row.Network).HotWalletAddress;
-            return string.IsNullOrWhiteSpace(hot) ? null : hot;
-        }
-
-        // The deposit the transaction's payment arrived on — the dispatcher's rule.
-        var paymentAddressId = await _db.Set<BlockchainTransaction>()
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(b => b.TransactionId == row.TransactionId
-                && (b.Type == BlockchainTransactionType.BUYER_PAYMENT
-                    || b.Type == BlockchainTransactionType.WRONG_TOKEN_INCOMING)
-                && b.PaymentAddressId != null)
-            .OrderBy(b => b.CreatedAt)
-            .Select(b => b.PaymentAddressId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (paymentAddressId is null) return null;
-        return await _db.Set<PaymentAddress>()
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(p => p.Id == paymentAddressId.Value && p.Network == row.Network)
-            .Select(p => p.Address)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
+    private Task<TransferStatusExpectation?> ExpectationAsync(
+        BlockchainTransaction row, CancellationToken cancellationToken) =>
+        OutboundRowTransferResolver.ExpectationAsync(_db, _contracts, _walletAddresses, row, cancellationToken);
 
     private static string UnresolvedMessage(BlockchainTransaction row) =>
         row.Type == BlockchainTransactionType.WRONG_TOKEN_REFUND

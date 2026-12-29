@@ -126,6 +126,12 @@ public static class AuditLogCategoryMap
             [AuditAction.MARKETPLACE_ORDER_CANCELLED_ADMIN] = Categories.AdminAction,
             [AuditAction.MARKETPLACE_PAYMENT_TIMING_DECIDED] = Categories.AdminAction,
             [AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED] = Categories.SecurityEvent,
+            // T179 — sending a failed row again (07 §9.37); same split as the closure.
+            [AuditAction.OUTBOUND_ROW_RETRY_PROPOSED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_APPROVED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_REJECTED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_REFUSED] = Categories.SecurityEvent,
+            [AuditAction.OUTBOUND_ROW_SETTLED] = Categories.FundMovement,
         };
 
     /// <summary>Returns the API category for the supplied <paramref name="action"/>.</summary>

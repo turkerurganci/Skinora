@@ -225,17 +225,24 @@ public static class PayoutRefundExclusivity
     /// <param name="FirstAttempt">This claim set the stamp, so a definite "not signed" answer may clear it.</param>
     /// <param name="Block">Why not, when it is the rule that refused; null when the row itself was no longer open.</param>
     /// <param name="PayoutClosed">An unsent payout was closed for good by this claim.</param>
-    public sealed record Claim(bool Granted, bool FirstAttempt, OutboundBlockReason? Block, bool PayoutClosed);
+    /// <param name="Sender">
+    /// Granted: the account stored with the stamp. On a later attempt it is the
+    /// first one's, whatever is configured today; empty = none was recorded.
+    /// </param>
+    public sealed record Claim(
+        bool Granted, bool FirstAttempt, OutboundBlockReason? Block, bool PayoutClosed, string? Sender = null);
 
     /// <summary>
     /// The last check before a payout or buyer refund is handed to the signer.
     /// Granted: <see cref="BlockchainTransaction.DispatchStartedAt"/> is
-    /// committed. Refused: the row is as it was (PENDING, no retry spent), except
+    /// committed, together with the sender (<see cref="DispatchStamp"/>).
+    /// Refused: the row is as it was (PENDING, no retry spent), except
     /// that an unsent payout of a refunded transaction is closed.
     /// </summary>
+    /// <param name="sender">The account the service is about to send from; whoever sends must name it.</param>
     public static async Task<Claim> ClaimAsync(
         AppDbContext db, IActiveDisputeReader disputes, Guid rowId, Guid transactionId,
-        BlockchainTransactionType type, DateTime now, CancellationToken cancellationToken)
+        BlockchainTransactionType type, DateTime now, CancellationToken cancellationToken, string? sender = null)
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockTransactionAsync(db, transactionId, cancellationToken);
@@ -273,17 +280,18 @@ public static class PayoutRefundExclusivity
             .Where(b => b.Id == rowId
                 && b.Status == BlockchainTransactionStatus.PENDING
                 && b.TxHash == null);
-        var first = await row
-            .Where(b => b.DispatchStartedAt == null)
-            .ExecuteUpdateAsync(u => u.SetProperty(b => b.DispatchStartedAt, now), cancellationToken) == 1;
-        if (!first && !await row.AnyAsync(cancellationToken))
+        var first = await DispatchStamp.TrySetAsync(row, now, sender, cancellationToken);
+        var stored = first
+            ? sender
+            : await row.Select(b => b.FromAddress).SingleOrDefaultAsync(cancellationToken);
+        if (!first && stored is null)
         {
             await dbTx.RollbackAsync(cancellationToken);
             return new Claim(false, false, null, false);
         }
 
         await dbTx.CommitAsync(cancellationToken);
-        return new Claim(true, first, null, payoutClosed);
+        return new Claim(true, first, null, payoutClosed, stored);
     }
 
     /// <summary>
@@ -303,7 +311,7 @@ public static class PayoutRefundExclusivity
     /// </param>
     public static async Task<Claim> ClaimOtherRefundAsync(
         AppDbContext db, Guid rowId, Guid transactionId, bool singleAttempt, DateTime now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? sender = null)
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockTransactionAsync(db, transactionId, cancellationToken);
@@ -315,9 +323,9 @@ public static class PayoutRefundExclusivity
         }
 
         var first = singleAttempt
-            && await SingleAttemptSends.TryStampAsync(db, rowId, now, cancellationToken);
+            && await SingleAttemptSends.TryStampAsync(db, rowId, now, cancellationToken, sender);
         await dbTx.CommitAsync(cancellationToken);
-        return new Claim(true, first, null, false);
+        return new Claim(true, first, null, false, sender);
     }
 
     /// <summary>
@@ -441,8 +449,9 @@ public static class PayoutRefundExclusivity
     /// Exclusive lock on the transaction's row until the caller's database
     /// transaction ends. Writing the row (unchanged) also moves its
     /// <c>RowVersion</c>: a writer that read it earlier cannot save over the claim.
+    /// The retry tool (T179) takes the same lock before it opens a failed row.
     /// </summary>
-    private static async Task LockTransactionAsync(
+    public static async Task LockTransactionAsync(
         AppDbContext db, Guid transactionId, CancellationToken cancellationToken)
     {
         var updated = await db.Set<Transaction>()

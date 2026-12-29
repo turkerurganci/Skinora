@@ -17,6 +17,7 @@ import {
   coldWalletTransferHandler,
   payoutHandler,
   refundHandler,
+  signingRecordHandler,
   sweepHandler,
   transferStatusHandler,
 } from './transferHandlers.js';
@@ -104,6 +105,8 @@ export function createApp(deps: AppDeps): Express {
   api.post('/transfer/sweep', sweepHandler(deps.transfers));
   api.post('/transfer/cold-wallet', coldWalletTransferHandler(deps.transfers));
   api.get('/transfer/status/:txHash', transferStatusHandler(deps.transfers));
+  // T179 — read-only: the journal's answer for the backend's retry tool.
+  api.post('/transfer/signing-record', signingRecordHandler(deps.transfers));
   // T157 — read-only check that a chain hash carries a given token transfer.
   api.post(
     '/transfer/verify',

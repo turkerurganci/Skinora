@@ -596,7 +596,12 @@
       "MARKETPLACE_SELLER_REVIEW_DECIDED": "Revisión del vendedor resuelta",
       "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Pedido del mercado cancelado por un administrador",
       "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Se decidió si el pago del mercado llegó a tiempo",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "Red cerrada o reabierta para nuevos pedidos del mercado"
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "Red cerrada o reabierta para nuevos pedidos del mercado",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "Reenvío solicitado",
+      "OUTBOUND_ROW_RETRY_APPROVED": "Reenvío aprobado",
+      "OUTBOUND_ROW_RETRY_REJECTED": "Solicitud de reenvío rechazada",
+      "OUTBOUND_ROW_RETRY_REFUSED": "Reenvío denegado",
+      "OUTBOUND_ROW_SETTLED": "Resultado de un envío incierto registrado"
     }
   },
   "adminTransactions": {

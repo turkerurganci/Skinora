@@ -596,7 +596,12 @@
       "MARKETPLACE_SELLER_REVIEW_DECIDED": "卖家审核已有结果",
       "MARKETPLACE_ORDER_CANCELLED_ADMIN": "管理员已取消市场订单",
       "MARKETPLACE_PAYMENT_TIMING_DECIDED": "已判定市场付款是否按时",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "网络已对新市场订单关闭或重新开放"
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "网络已对新市场订单关闭或重新开放",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "已请求重新发送",
+      "OUTBOUND_ROW_RETRY_APPROVED": "已批准重新发送",
+      "OUTBOUND_ROW_RETRY_REJECTED": "已拒绝重新发送请求",
+      "OUTBOUND_ROW_RETRY_REFUSED": "已驳回重新发送",
+      "OUTBOUND_ROW_SETTLED": "已记录不明转账的结果"
     }
   },
   "adminTransactions": {

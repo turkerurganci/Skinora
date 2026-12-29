@@ -74,8 +74,13 @@ public class AuditLogCategoryMapTests
         // 5 wallet base + 1 T77 hot→cold consolidation + 3 T157 outbound-row
         // closure steps (proposed / approved / rejected) + 1 T169 outbound
         // transfer approval + 1 T169a deposit refund limit release
-        // + 1 T172t payout closed for a refund = 12.
-        Assert.Equal(12, actions.Count);
+        // + 1 T172t payout closed for a refund + 3 T179 retry steps
+        // (proposed / approved / rejected) + 1 T179 settled row = 16.
+        Assert.Equal(16, actions.Count);
+        Assert.Contains(AuditAction.OUTBOUND_ROW_SETTLED, actions);
+        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_PROPOSED, actions);
+        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_APPROVED, actions);
+        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_REJECTED, actions);
         Assert.Contains(AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND, actions);
         Assert.Contains(AuditAction.OUTBOUND_TRANSFER_APPROVED, actions);
         Assert.Contains(AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED, actions);
@@ -139,7 +144,8 @@ public class AuditLogCategoryMapTests
                 AuditAction.SANCTIONS_LIST_ADDRESS_REMOVED,
                 AuditAction.PLATFORM_OUTAGE_DETECTED,
                 AuditAction.OUTBOUND_ROW_CLOSURE_REFUSED, // T157
-                AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED, // T182, inserted last
+                AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED, // T182
+                AuditAction.OUTBOUND_ROW_RETRY_REFUSED, // T179, inserted last
             },
             actions);
     }

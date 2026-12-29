@@ -18,6 +18,7 @@ import {
 } from './transferHandlers.js';
 import { estimateFeeHandler, estimateSweepFeeHandler } from './feeHandlers.js';
 import { verifyHandler } from './verifyHandler.js';
+import { searchHandler } from './searchHandler.js';
 import { WalletManager } from '../wallet/WalletManager.js';
 import type { MonitorRegistry } from '../monitor/MonitorRegistry.js';
 import type { PostCancelMonitorRegistry } from '../monitor/PostCancelMonitor.js';
@@ -25,6 +26,7 @@ import type { TransferService } from '../transfer/TransferService.js';
 import type { RefundService } from '../transfer/RefundService.js';
 import type { FeeEstimationService } from '../fee/FeeEstimationService.js';
 import type { TransferVerifier } from '../transfer/TransferVerifier.js';
+import type { TransferSearcher } from '../transfer/TransferSearcher.js';
 
 export interface RouterDeps {
   /**
@@ -40,6 +42,8 @@ export interface RouterDeps {
   feeEstimationService: FeeEstimationService;
   /** T172a — `POST /api/transfer/verify`; absent = the endpoint answers 501. */
   transferVerifier?: TransferVerifier;
+  /** T179 — `POST /api/transfer/search`; absent = the endpoint answers 501. */
+  transferSearcher?: TransferSearcher;
 }
 
 export function createRouter(deps: RouterDeps): Router {
@@ -162,6 +166,23 @@ export function createRouter(deps: RouterDeps): Router {
           res
             .status(501)
             .json({ error: 'NOT_IMPLEMENTED', message: 'Transfer verification is not wired.' });
+        },
+  );
+
+  // T179 — the retry tool's chain search (read-only, signs nothing)
+  // POST /api/transfer/search { network, token, from, to, amount, sinceMs }
+  //   → 200 { matches: [{ txHash, blockTimestampMs }], solidBlockTimestampMs }
+  //   → 400 { error: 'INVALID_SEARCH_REQUEST' }
+  //   → 502 { error: 'TRANSFER_SEARCH_*' }  (the backend refuses the retry)
+  const searcher = deps.transferSearcher;
+  apiRouter.post(
+    '/transfer/search',
+    searcher
+      ? searchHandler(searcher)
+      : (_req, res) => {
+          res
+            .status(501)
+            .json({ error: 'NOT_IMPLEMENTED', message: 'Transfer search is not wired.' });
         },
   );
 

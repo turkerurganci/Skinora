@@ -596,7 +596,12 @@
       "MARKETPLACE_SELLER_REVIEW_DECIDED": "Seller review decided",
       "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Marketplace order cancelled by an admin",
       "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Marketplace payment ruled on time or late",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "Network closed or reopened for new marketplace orders"
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "Network closed or reopened for new marketplace orders",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "Resend requested",
+      "OUTBOUND_ROW_RETRY_APPROVED": "Resend approved",
+      "OUTBOUND_ROW_RETRY_REJECTED": "Resend request rejected",
+      "OUTBOUND_ROW_RETRY_REFUSED": "Resend refused",
+      "OUTBOUND_ROW_SETTLED": "Outcome of an unclear transfer recorded"
     }
   },
   "adminTransactions": {

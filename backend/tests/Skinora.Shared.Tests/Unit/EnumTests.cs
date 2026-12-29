@@ -464,9 +464,12 @@ public class EnumTests
     // ── AuditAction (43) ────────────────────────────────────────────
 
     [Fact]
-    public void AuditAction_ShouldHave43Values()
+    public void AuditAction_ShouldHave48Values()
     {
         // 43 after T182 added the seven MARKETPLACE_* actions (06 §2.19, §9.9).
+        // 48 after T179 added OUTBOUND_ROW_RETRY_PROPOSED / _APPROVED /
+        // _REJECTED / _REFUSED (a failed outbound row sent again, 07 §9.37) and
+        // OUTBOUND_ROW_SETTLED (an unknown outcome settled, DEPLOY_RUNBOOK §S).
         // 36 after T172t added SELLER_PAYOUT_CLOSED_FOR_REFUND (an unsent payout
         // closed because its transaction went the refund way, 06 §2.19).
         // 35 after T169a added DEPOSIT_REFUND_LIMIT_RELEASED (an admin lets a
@@ -497,7 +500,7 @@ public class EnumTests
         // row there — and never the reverse: do NOT delete enum values to
         // "align", every one of them has a writer.
         var values = Enum.GetValues<AuditAction>();
-        Assert.Equal(43, values.Length);
+        Assert.Equal(48, values.Length);
     }
 
     [Theory]
@@ -509,6 +512,11 @@ public class EnumTests
     [InlineData(nameof(AuditAction.MARKETPLACE_ORDER_CANCELLED_ADMIN))]
     [InlineData(nameof(AuditAction.MARKETPLACE_PAYMENT_TIMING_DECIDED))]
     [InlineData(nameof(AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED))]
+    [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_PROPOSED))]
+    [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_APPROVED))]
+    [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_REJECTED))]
+    [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_REFUSED))]
+    [InlineData(nameof(AuditAction.OUTBOUND_ROW_SETTLED))]
     [InlineData(nameof(AuditAction.WALLET_DEPOSIT))]
     [InlineData(nameof(AuditAction.WALLET_WITHDRAW))]
     [InlineData(nameof(AuditAction.WALLET_ESCROW_LOCK))]
@@ -562,6 +570,16 @@ public class EnumTests
     public void OutboundRowClosureStatus_ShouldContainExpectedValue(string valueName)
     {
         Assert.True(Enum.IsDefined(typeof(OutboundRowClosureStatus), Enum.Parse<OutboundRowClosureStatus>(valueName)));
+    }
+
+    // ── OutboundRowRetryStatus (3) — 06 §2.46, T179 ─────────────────
+
+    [Fact]
+    public void OutboundRowRetryStatus_ShouldHave3Values()
+    {
+        Assert.Equal(
+            ["PROPOSED", "APPROVED", "REJECTED"],
+            Enum.GetNames<OutboundRowRetryStatus>());
     }
 
     // ── TimeoutFreezeReason (4) ─────────────────────────────────────
@@ -769,7 +787,8 @@ public class EnumTests
         // and VisitEndReason (06 §2.28–§2.31);
         // 33 since T176 added PaymentOutcome (06 §2.32);
         // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34);
-        // 46 since T182 added the marketplace's eleven (06 §2.35–§2.45).
-        Assert.Equal(46, enumTypes.Count);
+        // 46 since T182 added the marketplace's eleven (06 §2.35–§2.45);
+        // 47 since T179 added OutboundRowRetryStatus (06 §2.46).
+        Assert.Equal(47, enumTypes.Count);
     }
 }
