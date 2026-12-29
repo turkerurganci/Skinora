@@ -150,7 +150,7 @@ public sealed class JobChainKeeper
 
     /// <summary>
     /// Recurring jobs are handed out by a poll with a database-wide lock of its
-    /// own, which can be lost the same way. Only reported: see DEPLOY_RUNBOOK §R.
+    /// own, which can be lost the same way. Only reported (DEPLOY_RUNBOOK §R).
     /// </summary>
     private bool RecurringSchedulerIsStalled()
     {
