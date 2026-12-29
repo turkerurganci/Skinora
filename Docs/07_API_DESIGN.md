@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.53** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T178 (⚠ PARA): §9.22 RESUME cevabında `status` `COMPLETED` olabilir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: iki yeni yetki (§9, §9.11), ayar kategorisi `marketplace` (§9.8) ve `marketplace.enabled` kilidi (§9.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1955,8 +1955,10 @@ Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint 
 | `MANAGE_DISPUTES` | İtirazları çöz (AD29) + eskale edilmiş mutabakatı satıcı lehine kapatma (AD32) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet (AD22, AD23, AD24) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle (AD43–AD51, T172s) |
+| `VIEW_MARKET` | Pazar yeri ekranını görüntüle (§13.8; uçlar henüz yok, T182) |
+| `MANAGE_MARKET` | Pazar yeri incelemesini sonuçlandır, ilan kaldır (§13.8; uçlar henüz yok, T182) |
 
-> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **13 giriş**).
+> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **15 giriş**).
 
 ### 9.1 AD1 — `GET /admin/dashboard`
 
@@ -2201,8 +2203,6 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.8 AD8 — `GET /admin/settings`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** yeni kategori `marketplace` (06 §9.7).
-
 **Amaç:** Platform parametreleri (S17). Permission: `MANAGE_SETTINGS`.
 
 **Response (200) `data`:**
@@ -2223,10 +2223,10 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 }
 ```
 
-**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`
+**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`, `marketplace` (T182; 06 §9.7'nin 44 ayarı)
 
 > **Notlar:**
-> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**79 giriş**: 75 `SystemSetting` satırı + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; T149 sayımı, satır önceki turlarda 66'da kalmıştı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
+> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**133 giriş**: 129 `SystemSetting` satırı, 44'ü pazar yerinin (T182), + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; 2026-12-29 sayımı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
 > - `valueType` ∈ `number` (int/decimal) | `boolean` | `string`. `value`, henüz yapılandırılmamış anahtarlarda `null` döner (06 §3.17 `IsConfigured = false`).
 > - `isEditable` (bool, varsayılan `true`): `false` olan girişler **deployment yapılandırmasıdır**, `SystemSetting` satırları yoktur ve değerleri ortam değişkeninden okunur — bugün yalnız `reconciliation.hot_wallet_address` ve `reconciliation.cold_wallet_address` (05 §3.3, owner kararı 2026-09-16). S17 bu satırları düzenleme düğmesi olmadan gösterir; yine de denenirse AD9 422 `SETTING_READ_ONLY` döner.
 > - DTO **etki-kapsamı** alanı taşımaz; S17 UI etkiyi (yeni işlem / runtime) kategoriden türetir (04 §8.6).
@@ -2234,7 +2234,9 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.9 AD9 — `PUT /admin/settings/:key`
 
-> **Hedef (pazar yeri, §13.8; kodda yok):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
+> **Pazar yeri (T182):** `marketplace.enabled` T207'ye kadar `true` yapılamaz; 400 `VALIDATION_ERROR` döner. Bir ayarı bağlı olduğu ayarla çelişen değere getirmek de 400'dür (06 §9.7 "Sınır"; ör. yeni hesap sınırı olağan sınırı aşamaz, `marketplace.tron.order_cap` 0 iken TRON açılamaz).
+>
+> **Hedef (pazar yeri, §13.8; kodda yok, T207):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
 
 **Amaç:** Tek parametre güncelleme (S17). Permission: `MANAGE_SETTINGS`.
 
@@ -2261,8 +2263,6 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
 > Alt bölüm numarası bilinçli korundu — §9.11 ve sonrası referanslarının kayması engellendi.
 
 ### 9.11 AD11 — `GET /admin/roles`
-
-> **Hedef (pazar yeri, §13.8; kodda yok):** iki yeni yetki, `VIEW_MARKET` ve `MANAGE_MARKET`.
 
 **Amaç:** Rol listesi (S19). Permission: `MANAGE_ROLES`.
 
@@ -2292,7 +2292,9 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
     { "key": "VIEW_DISPUTES", "label": "İtirazları görüntüle" },
     { "key": "MANAGE_DISPUTES", "label": "İtirazları çöz" },
     { "key": "MANAGE_SANCTIONS", "label": "Sanctions listesi yönet" },
-    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" }
+    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" },
+    { "key": "VIEW_MARKET", "label": "Pazar yerini görüntüle" },
+    { "key": "MANAGE_MARKET", "label": "Pazar yerini yönet" }
   ]
 }
 ```
@@ -3923,7 +3925,7 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 - Ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET` + `details.missing` (`NO_OPEN_NETWORK`, `STEAM_PRICE_DISABLED`, `TRON_ORDER_CAP_ZERO`). 05 §12.13'teki elle doğrulanan ön koşullar burada denetlenmez; istemci onay penceresinde listeler.
 - `marketplace.enabled = false`: önce ayar kaydedilir, sonra onay bekleyen siparişler tek tek, her biri kendi veritabanı işleminde kapatılır (05 §12.13); cevap `closedOrderCount` taşır. Yarıda kalırsa geride kalan sipariş onaylanamaz ve 30 saniye içinde kendiliğinden kapanır. Tekrarı etkisizdir.
 
-**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". Uygulayan görev §9, §9.11 ve 04 §8.8 tablolarına aynı commit'te ekler.
+**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". **Geldi (T182)** — §9, §9.11, 04 §8.8.
 
 ### 13.9 Var Olan Uçlara Etkisi
 

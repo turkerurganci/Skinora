@@ -458,6 +458,732 @@ namespace Skinora.Shared.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActiveSellerReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ApprovalSampleCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int?>("AverageApprovalSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("BuyerBannedUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CompletedSaleCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("DeliveryRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<int>("DeliverySampleCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid?>("InventoryPrivatePeriodId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("InventoryPrivateSince")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("InventoryReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsSelling")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("NoResponsePeriodId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("NoResponseSince")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("SalesBannedUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SalesFaultsCountedFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TradeEligibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("UNKNOWN");
+
+                    b.Property<DateTime?>("TradeEligibilityCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("VolumeRuleExemptUntil")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("ActiveSellerReviewId");
+
+                    b.HasIndex("InventoryReadAt")
+                        .HasDatabaseName("IX_MarketplaceAccounts_InventoryReadAt");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceAccounts_PublicId");
+
+                    b.ToTable("MarketplaceAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceListing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActiveOrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ApprovedPriceCeiling")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("ApprovedReasons")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("CloseNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ClosedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiryNoticeSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ItemAssetId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ItemCertificate")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("ItemClassId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ItemInstanceId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ItemTraceKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<int>("PaintSeed")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PendingCloseReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("PhaseName")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal?>("PriceCheckedPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Stickers")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("WearValue")
+                        .HasPrecision(10, 9)
+                        .HasColumnType("decimal(10,9)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByAdminId");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_MarketplaceListings_ExpiresAt_Active")
+                        .HasFilter("[Status] = 'ACTIVE'");
+
+                    b.HasIndex("ProductId", "Price")
+                        .HasDatabaseName("IX_MarketplaceListings_ProductId_Price_Active")
+                        .HasFilter("[Status] = 'ACTIVE'");
+
+                    b.HasIndex("SellerId", "CloseReason")
+                        .HasDatabaseName("IX_MarketplaceListings_SellerId_CloseReason_AdminRemoved")
+                        .HasFilter("[CloseReason] = 'ADMIN_REMOVED'");
+
+                    b.HasIndex("SellerId", "ItemAssetId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceListings_SellerId_ItemAssetId_Open")
+                        .HasFilter("[Status] <> 'CLOSED'");
+
+                    b.HasIndex("SellerId", "Status")
+                        .HasDatabaseName("IX_MarketplaceListings_SellerId_Status");
+
+                    b.ToTable("MarketplaceListings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MarketplaceListings_AdminClose", "[CloseReason] IS NULL OR [CloseReason] NOT IN ('ADMIN_REMOVED', 'REVIEW_REJECTED') OR ([ClosedByAdminId] IS NOT NULL AND [CloseNote] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceListings_Closed", "([Status] = 'CLOSED' AND [CloseReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] <> 'CLOSED' AND [CloseReason] IS NULL AND [ClosedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceListings_ExpiresAt", "[Status] NOT IN ('ACTIVE', 'RESERVED') OR [ExpiresAt] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_MarketplaceListings_Price", "[Price] > 0");
+
+                            t.HasCheckConstraint("CK_MarketplaceListings_Reserved", "([Status] = 'RESERVED' AND [ActiveOrderId] IS NOT NULL) OR ([Status] <> 'RESERVED' AND [ActiveOrderId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceListings_WearValue", "[WearValue] >= 0 AND [WearValue] <= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceListingNetwork", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Network")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("ListingId", "Network");
+
+                    b.ToTable("MarketplaceListingNetworks", (string)null);
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceNetworkState", b =>
+                {
+                    b.Property<string>("Network")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("EvaluatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OrderCapClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PayoutWaitReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("QueueClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Network");
+
+                    b.ToTable("MarketplaceNetworkStates", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Network = "TRON"
+                        },
+                        new
+                        {
+                            Network = "ETHEREUM"
+                        });
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ApprovalAttempts")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("ApprovalDeadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ApprovalFirstAttemptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ApprovalReminderSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ApprovalStartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BuyerRefundAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("BuyerTradeUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CloseDetail")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("CloseNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ClosedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<DateTime?>("ConvertedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DeliveryTimeoutMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemAssetId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("NetworkFeeAmount")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentGraceMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentTimeoutMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PayoutQueuedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("RestrictedParty")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SellerPayoutAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TimeoutFreezeReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("TimeoutFrozenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("TimeoutRemainingSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalDeadline")
+                        .HasDatabaseName("IX_MarketplaceOrders_ApprovalDeadline_Awaiting")
+                        .HasFilter("[Status] = 'AWAITING_SELLER'");
+
+                    b.HasIndex("ClosedByAdminId");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceOrders_ListingId_Awaiting")
+                        .HasFilter("[Status] = 'AWAITING_SELLER'");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceOrders_Number");
+
+                    b.HasIndex("PayoutQueuedAt")
+                        .HasDatabaseName("IX_MarketplaceOrders_PayoutQueuedAt")
+                        .HasFilter("[PayoutQueuedAt] IS NOT NULL");
+
+                    b.HasIndex("BuyerId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceOrders_BuyerId_ClientRequestId");
+
+                    b.HasIndex("BuyerId", "ClosedAt")
+                        .HasDatabaseName("IX_MarketplaceOrders_BuyerId_ClosedAt");
+
+                    b.HasIndex("SellerId", "CreatedAt")
+                        .HasDatabaseName("IX_MarketplaceOrders_SellerId_CreatedAt");
+
+                    b.HasIndex("SellerId", "ItemAssetId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceOrders_SellerId_ItemAssetId_Awaiting")
+                        .HasFilter("[Status] = 'AWAITING_SELLER'");
+
+                    b.ToTable("MarketplaceOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MarketplaceOrders_AwaitingSeller", "[Status] <> 'AWAITING_SELLER' OR ([SellerPayoutAddress] IS NOT NULL AND [BuyerRefundAddress] IS NOT NULL AND [BuyerTradeUrl] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_CloseDetail", "([CloseDetail] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] IN ('SELLER_SIDE_BLOCK', 'SELLER_INVENTORY_PRIVATE', 'BUYER_SIDE_BLOCK')) OR ([CloseDetail] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] NOT IN ('SELLER_SIDE_BLOCK', 'SELLER_INVENTORY_PRIVATE', 'BUYER_SIDE_BLOCK')))");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_CloseNote", "([CloseNote] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] = 'ADMIN_CANCELLED') OR ([CloseNote] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ADMIN_CANCELLED'))");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Closed", "([Status] = 'CLOSED' AND [CloseReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] <> 'CLOSED' AND [CloseReason] IS NULL AND [ClosedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_CommissionAmount", "[CommissionAmount] >= 0");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Converted", "([Status] = 'CONVERTED' AND [ConvertedAt] IS NOT NULL) OR ([Status] <> 'CONVERTED' AND [ConvertedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Freeze", "([TimeoutFrozenAt] IS NULL AND [TimeoutFreezeReason] IS NULL AND [TimeoutRemainingSeconds] IS NULL) OR ([TimeoutFrozenAt] IS NOT NULL AND [TimeoutFreezeReason] IS NOT NULL AND [TimeoutRemainingSeconds] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Parties", "[SellerId] <> [BuyerId]");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Price", "[Price] > 0");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_RestrictedParty", "([RestrictedParty] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] = 'ACCOUNT_RESTRICTED') OR ([RestrictedParty] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ACCOUNT_RESTRICTED'))");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_TotalAmount", "[TotalAmount] = [Price] + [CommissionAmount] + [NetworkFeeAmount]");
+                        });
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Exterior")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsSouvenir")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStatTrak")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MarketHashName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Rarity")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(220)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<decimal?>("SteamPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime?>("SteamPriceAttemptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SteamPriceFetchedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Weapon")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarketHashName")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceProducts_MarketHashName");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceProducts_Slug");
+
+                    b.HasIndex("Category", "Weapon")
+                        .HasDatabaseName("IX_MarketplaceProducts_Category_Weapon");
+
+                    b.ToTable("MarketplaceProducts", (string)null);
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PriceAtOpen")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("Reasons")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("SteamPriceAtOpen")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("VolumeAmountAtOpen")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int?>("VolumeCountAtOpen")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByAdminId");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceReviews_ListingId_Pending")
+                        .HasFilter("[Status] = 'PENDING' AND [ListingId] IS NOT NULL");
+
+                    b.HasIndex("SellerId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceReviews_SellerId_Pending")
+                        .HasFilter("[Status] = 'PENDING' AND [ListingId] IS NULL");
+
+                    b.ToTable("MarketplaceReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MarketplaceReviews_Decided", "[Status] NOT IN ('APPROVED', 'REJECTED') OR ([DecidedAt] IS NOT NULL AND [DecidedByAdminId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MarketplaceReviews_DecisionNote", "[Status] <> 'REJECTED' OR [DecisionNote] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_MarketplaceReviews_Reasons", "[Reasons] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceSellerFault", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PeriodId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuyerId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceSellerFaults_OrderId");
+
+                    b.HasIndex("SellerId", "OccurredAt")
+                        .HasDatabaseName("IX_MarketplaceSellerFaults_SellerId_OccurredAt");
+
+                    b.HasIndex("SellerId", "PeriodId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_MarketplaceSellerFaults_SellerId_PeriodId")
+                        .HasFilter("[PeriodId] IS NOT NULL");
+
+                    b.ToTable("MarketplaceSellerFaults", (string)null);
+                });
+
             modelBuilder.Entity("Skinora.Notifications.Domain.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -485,6 +1211,9 @@ namespace Skinora.Shared.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<Guid?>("MarketplaceOrderId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("datetime2");
@@ -2016,6 +2745,578 @@ namespace Skinora.Shared.Persistence.Migrations
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "false"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000059"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "bool",
+                            Description = "Pazar yerinin tek açma/kapama ayarı (05 §12.13). Kapalıyken liste, yeni ilan ve yeni sipariş yoktur; onaylanmış siparişler ve özel satış sürer. T207'ye kadar açılamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.enabled",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "false"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005a"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "bool",
+                            Description = "Pazar yerinde Ethereum ile ilan ve sipariş kabul edilsin mi.",
+                            IsConfigured = true,
+                            Key = "marketplace.ethereum.enabled",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "true"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005b"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "bool",
+                            Description = "Pazar yerinde TRON ile ilan ve sipariş kabul edilsin mi. Açmak için marketplace.tron.order_cap 0'dan büyük olmalı; elle doğrulanan ön koşullar 05 §12.13'tedir.",
+                            IsConfigured = true,
+                            Key = "marketplace.tron.enabled",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "false"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005c"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satıcının gelen siparişi onaylaması için tanınan süre.",
+                            IsConfigured = true,
+                            Key = "marketplace.approval_timeout_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "30"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005d"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satıcı onayından sonra alıcının ödeme süresi. Siparişte sabitlenir.",
+                            IsConfigured = true,
+                            Key = "marketplace.payment_timeout_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "60"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005e"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Ödemeden sonra satıcının eşyayı gönderme süresi. Siparişte sabitlenir.",
+                            IsConfigured = true,
+                            Key = "marketplace.delivery_timeout_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "720"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000005f"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Ödeme süresi dolduktan sonra, süresinde yapılmış bir Ethereum ödemesinin kesinleşmesinin beklendiği süre (05 §12.7).",
+                            IsConfigured = true,
+                            Key = "marketplace.ethereum.payment_grace_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "25"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000060"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Ödeme süresi dolduktan sonra, süresinde yapılmış bir TRON ödemesinin kesinleşmesinin beklendiği süre (05 §12.7).",
+                            IsConfigured = true,
+                            Key = "marketplace.tron.payment_grace_minutes",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "5"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000061"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "İlanın yayında kaldığı süre.",
+                            IsConfigured = true,
+                            Key = "marketplace.listing_lifetime_days",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "30"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000062"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "İlanın bitişinden kaç gün önce satıcıya haber verileceği. İlan ömründen kısa olmalı.",
+                            IsConfigured = true,
+                            Key = "marketplace.listing_expiry_notice_days",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000063"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Bir satıcının aynı anda açık tutabileceği ilan sayısı.",
+                            IsConfigured = true,
+                            Key = "marketplace.listing_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "100"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000064"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesabın aynı anda açık tutabileceği ilan sayısı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.listing_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000065"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satıcının onaylayıp henüz teslim etmediği sipariş sayısının sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_undelivered_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "5"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000066"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta satıcının açık sipariş sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_undelivered_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000067"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Alıcının onay ya da ödeme bekleyen sipariş sayısının sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_open_order_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000068"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta alıcının açık sipariş sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_open_order_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000069"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Bir alıcının aynı satıcıda onay bekleyen sipariş sayısının sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_pending_per_seller_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "1"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006a"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta aynı satıcıda bekleyen sipariş sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_pending_per_seller_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "1"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006b"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Alıcının vazgeçmesiyle ya da alıcı kaynaklı engelle onaydan önce kapanan siparişlerin 24 saatlik sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_preapproval_close_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "5"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006c"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta onaydan önce kapanan siparişlerin 24 saatlik sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_preapproval_close_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006d"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Onaylandığı hâlde ödenmeden biten siparişlerin 24 saatlik sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_unpaid_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006e"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta ödenmeden biten siparişlerin 24 saatlik sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_unpaid_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "2"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000006f"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Denetimden geçemeyen \"Satın al\" denemelerinin saatlik sınırı.",
+                            IsConfigured = true,
+                            Key = "marketplace.failed_buy_attempt_limit",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000070"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yeni hesapta geçemeyen \"Satın al\" denemelerinin saatlik sınırı. Olağan sınırı aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.failed_buy_attempt_limit_new_account",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000071"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satış yasağı için olayların sayıldığı süre.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_ban_window_days",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "7"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000072"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Pencere içinde kaç olayda satış yasağı verileceği.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_ban_event_count",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000073"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satış yasağı için olayların en az kaç farklı alıcıdan gelmesi gerektiği. Olay sayısını aşamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_ban_distinct_buyers",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000074"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Satış yasağının süresi.",
+                            IsConfigured = true,
+                            Key = "marketplace.seller_ban_hours",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "24"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000075"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Pazar yerinde satın alma yasağının süresi. Özel satışı etkilemez.",
+                            IsConfigured = true,
+                            Key = "marketplace.buyer_ban_hours",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "24"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000076"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "bool",
+                            Description = "Pazar yerinin Steam fiyat istemcisi çalışsın mı. Pazar yeri açıkken kapatılamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.steam_price_enabled",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "false"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000077"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "İlan fiyatı Steam fiyatını bu orandan fazla aşarsa ilan incelemeye düşer (1.00 = %100 üstü).",
+                            IsConfigured = true,
+                            Key = "marketplace.price_above_ratio",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "1.00"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000078"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "İlan fiyatı Steam fiyatının bu orandan fazla altındaysa ilan incelemeye düşer.",
+                            IsConfigured = true,
+                            Key = "marketplace.price_below_ratio",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "0.60"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000079"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Dönem içinde satıcıyı incelemeye düşüren sipariş sayısı.",
+                            IsConfigured = true,
+                            Key = "marketplace.high_volume_order_count",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "20"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007a"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "Dönem içinde satıcıyı incelemeye düşüren toplam tutar.",
+                            IsConfigured = true,
+                            Key = "marketplace.high_volume_amount_usdt",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10000"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007b"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Yüksek hacmin sayıldığı dönem; onaydan sonraki muafiyet de bu kadardır.",
+                            IsConfigured = true,
+                            Key = "marketplace.high_volume_period_hours",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "24"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007c"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "Ağın ortak günlük tavanından pazar yeri ödemelerine ayrılan oran. Sonuç kuruşa aşağı yuvarlanır.",
+                            IsConfigured = true,
+                            Key = "marketplace.payout_share_ratio",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "0.666667"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007d"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "Günlük iade tavanından pazar yeri iadelerine ayrılan oran.",
+                            IsConfigured = true,
+                            Key = "marketplace.refund_share_ratio",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "0.50"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007e"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "Bir ağda ödenmiş ama gitmemiş toplamın o ağı yeni siparişe kapatan sınırı. Elle girilen sabittir.",
+                            IsConfigured = true,
+                            Key = "marketplace.payout_queue_close_usdt",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "60000"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-00000000007f"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "decimal",
+                            Description = "Kapanan ağın yeniden açılacağı toplam: kapanma sınırının bu oranı.",
+                            IsConfigured = true,
+                            Key = "marketplace.payout_queue_reopen_ratio",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "0.90"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000080"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Sırada bu süreden uzun bekleyen ödeme için yöneticiye alarm gider.",
+                            IsConfigured = true,
+                            Key = "marketplace.payout_wait_alarm_hours",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "72"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000081"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "TRON'da aynı anda sürebilecek pazar yeri siparişi. 0 = TRON'da sipariş yok; TRON açıkken 0 yapılamaz.",
+                            IsConfigured = true,
+                            Key = "marketplace.tron.order_cap",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "0"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000082"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Pazar yerinin dakikadaki Steam envanter okuması. Biri satıcı onayına ayrılır; 4'ün altında yeni alıcının takas denetimi bir dakikaya sığmaz (08 §11.2).",
+                            IsConfigured = true,
+                            Key = "marketplace.steam_inventory_reads_per_minute",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "4"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000083"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "Saatte arka planda envanteri okunan satıcı sayısı. 0 = kapalı (08 §11.2).",
+                            IsConfigured = true,
+                            Key = "marketplace.background_inventory_reads_per_hour",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "12"
+                        },
+                        new
+                        {
+                            Id = new Guid("0aa51010-0000-0000-0000-000000000084"),
+                            Category = "Marketplace",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DataType = "int",
+                            Description = "İşleme dönüşmeyen siparişlerin, kapanmış ilanların ve satıcı olaylarının saklama süresi (06 §9.11).",
+                            IsConfigured = true,
+                            Key = "retention.marketplace_days",
+                            RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "365"
                         });
                 });
 
@@ -3869,6 +5170,115 @@ namespace Skinora.Shared.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceAccount", b =>
+                {
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceReview", null)
+                        .WithMany()
+                        .HasForeignKey("ActiveSellerReviewId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithOne()
+                        .HasForeignKey("Skinora.Marketplace.Domain.Entities.MarketplaceAccount", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceListing", b =>
+                {
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceListingNetwork", b =>
+                {
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceListing", null)
+                        .WithMany("Networks")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceOrder", b =>
+                {
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceListing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceReview", b =>
+                {
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceListing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceSellerFault", b =>
+                {
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Marketplace.Domain.Entities.MarketplaceOrder", null)
+                        .WithOne()
+                        .HasForeignKey("Skinora.Marketplace.Domain.Entities.MarketplaceSellerFault", "OrderId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Skinora.Notifications.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("Skinora.Transactions.Domain.Entities.Transaction", null)
@@ -4123,6 +5533,11 @@ namespace Skinora.Shared.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Skinora.Marketplace.Domain.Entities.MarketplaceListing", b =>
+                {
+                    b.Navigation("Networks");
                 });
 
             modelBuilder.Entity("Skinora.Platform.Domain.Entities.Visit", b =>

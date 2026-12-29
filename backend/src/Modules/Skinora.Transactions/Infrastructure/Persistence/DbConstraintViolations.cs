@@ -14,7 +14,7 @@ namespace Skinora.Transactions.Infrastructure.Persistence;
 /// told about the rule by SQL Server — not by its own, by-then-stale, read.
 /// Behaviour is unchanged from the T70 original.
 /// </remarks>
-internal static class DbConstraintViolations
+public static class DbConstraintViolations
 {
     /// <summary>
     /// Whether the failed save collided with a unique index or primary key.

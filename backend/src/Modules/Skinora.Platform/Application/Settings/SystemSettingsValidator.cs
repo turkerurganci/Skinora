@@ -148,6 +148,9 @@ public sealed class SystemSettingsValidator
                 "platform.maintenance.type must be set (not 'NONE') when platform.maintenance.active is true.");
         }
 
+        if (MarketplaceSettings.ValidateCrossKey(snapshot) is { } marketplaceReason)
+            return ValidationResult.Fail(marketplaceReason);
+
         return ValidationResult.Ok();
     }
 
@@ -217,6 +220,10 @@ public sealed class SystemSettingsValidator
 
     private static string? ValidateRange(string key, string value, string dataType)
     {
+        // T182 — the marketplace's limits live beside their defaults (06 §9.7).
+        if (MarketplaceSettings.Contains(key))
+            return MarketplaceSettings.ValidateRange(key, value);
+
         // Ratio keys — strictly between 0 and 1 (open interval, 06 §3.17).
         if (IsRatioKey(key))
         {

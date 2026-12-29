@@ -461,11 +461,12 @@ public class EnumTests
         Assert.True(Enum.IsDefined(typeof(ActorType), Enum.Parse<ActorType>(valueName)));
     }
 
-    // ── AuditAction (33) ────────────────────────────────────────────
+    // ── AuditAction (43) ────────────────────────────────────────────
 
     [Fact]
-    public void AuditAction_ShouldHave36Values()
+    public void AuditAction_ShouldHave43Values()
     {
+        // 43 after T182 added the seven MARKETPLACE_* actions (06 §2.19, §9.9).
         // 36 after T172t added SELLER_PAYOUT_CLOSED_FOR_REFUND (an unsent payout
         // closed because its transaction went the refund way, 06 §2.19).
         // 35 after T169a added DEPOSIT_REFUND_LIMIT_RELEASED (an admin lets a
@@ -496,11 +497,18 @@ public class EnumTests
         // row there — and never the reverse: do NOT delete enum values to
         // "align", every one of them has a writer.
         var values = Enum.GetValues<AuditAction>();
-        Assert.Equal(36, values.Length);
+        Assert.Equal(43, values.Length);
     }
 
     [Theory]
     [InlineData(nameof(AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_LISTING_APPROVED))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_LISTING_REJECTED))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_LISTING_REMOVED))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_SELLER_REVIEW_DECIDED))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_ORDER_CANCELLED_ADMIN))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_PAYMENT_TIMING_DECIDED))]
+    [InlineData(nameof(AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED))]
     [InlineData(nameof(AuditAction.WALLET_DEPOSIT))]
     [InlineData(nameof(AuditAction.WALLET_WITHDRAW))]
     [InlineData(nameof(AuditAction.WALLET_ESCROW_LOCK))]
@@ -710,6 +718,38 @@ public class EnumTests
         Assert.Equal(2, Enum.GetValues<PaymentTimingDecision>().Length);
     }
 
+    // ── The marketplace's enums (11) — T182, 06 §2.35–§2.45 ─────────
+
+    [Theory]
+    [InlineData(typeof(MarketplaceListingStatus), "IN_REVIEW,ACTIVE,RESERVED,CLOSED")]
+    [InlineData(typeof(MarketplaceListingCloseReason),
+        "SOLD,EXPIRED,REVIEW_REJECTED,ADMIN_REMOVED,SELLER_REMOVED,ITEM_NOT_FOUND,ITEM_NOT_ELIGIBLE," +
+        "ACCOUNT_CONDITION,SELLER_REJECTED_ORDER,SELLER_CANCELLED_ORDER,SELLER_DID_NOT_DELIVER," +
+        "ORDER_CANCELLED_BY_ADMIN,MOVED_TO_PRIVATE_SALE,ACCOUNT_DELETED")]
+    [InlineData(typeof(MarketplaceOrderStatus), "AWAITING_SELLER,CONVERTED,CLOSED")]
+    [InlineData(typeof(MarketplaceOrderCloseReason),
+        "SELLER_NO_RESPONSE,SELLER_REJECTED,SELLER_SIDE_BLOCK,SELLER_INVENTORY_PRIVATE,BUYER_SIDE_BLOCK," +
+        "BUYER_WITHDREW,ACCOUNT_RESTRICTED,STEAM_UNAVAILABLE,SELLER_LIMIT_REACHED,SELLER_SALES_BAN," +
+        "SELLER_UNDER_REVIEW,MARKETPLACE_CLOSED,ADMIN_CANCELLED")]
+    [InlineData(typeof(MarketplaceReviewReason), "PRICE_ABOVE,PRICE_BELOW,DORMANT_ACCOUNT,PREVIOUSLY_REMOVED,HIGH_VOLUME")]
+    [InlineData(typeof(MarketplaceReviewStatus), "PENDING,APPROVED,REJECTED,WITHDRAWN")]
+    [InlineData(typeof(MarketplaceSellerFaultKind),
+        "ORDER_REJECTED,SELLER_SIDE_BLOCK,INVENTORY_PRIVATE,CANCELLED_BEFORE_PAYMENT,NO_RESPONSE")]
+    [InlineData(typeof(TradeEligibilitySnapshot), "UNKNOWN,ELIGIBLE,NOT_ELIGIBLE")]
+    [InlineData(typeof(MarketplaceProductCategory), "RIFLE,SNIPER_RIFLE,PISTOL,SMG,HEAVY,KNIFE,GLOVES,OTHER")]
+    [InlineData(typeof(MarketplaceItemExterior), "FACTORY_NEW,MINIMAL_WEAR,FIELD_TESTED,WELL_WORN,BATTLE_SCARRED")]
+    [InlineData(typeof(MarketplaceRestrictedParty), "SELLER,BUYER,BOTH")]
+    public void Marketplace_Enum_Has_Exactly_The_Documented_Values(Type type, string values)
+    {
+        Assert.Equal(values.Split(','), Enum.GetNames(type));
+    }
+
+    [Fact]
+    public void MarketplaceReviewReason_Values_Are_The_Documented_Bits()
+    {
+        Assert.Equal([1, 2, 4, 8, 16], Enum.GetValues<MarketplaceReviewReason>().Select(r => (int)r));
+    }
+
     // ── Cross-cutting ───────────────────────────────────────────────
 
     [Fact]
@@ -728,7 +768,8 @@ public class EnumTests
         // 32 since T172s added LoginRejectionReason, VisitDeviceType, VisitEventKind
         // and VisitEndReason (06 §2.28–§2.31);
         // 33 since T176 added PaymentOutcome (06 §2.32);
-        // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34).
-        Assert.Equal(35, enumTypes.Count);
+        // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34);
+        // 46 since T182 added the marketplace's eleven (06 §2.35–§2.45).
+        Assert.Equal(46, enumTypes.Count);
     }
 }

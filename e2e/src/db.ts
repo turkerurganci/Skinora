@@ -161,6 +161,7 @@ export async function seedHappyPath(): Promise<typeof seed> {
        DELETE FROM Transactions WHERE SellerId=@s;
        DELETE FROM AdminUserRoles WHERE UserId IN (@s,@b);
        DELETE FROM UserWalletAddresses WHERE UserId IN (@s,@b);
+       DELETE FROM MarketplaceAccounts WHERE UserId IN (@s,@b);
        DELETE FROM Users WHERE Id IN (@s,@b);
        DELETE FROM ItemPriceCaches WHERE MarketHashName IN (@item,@item2);`,
     )

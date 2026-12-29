@@ -202,6 +202,10 @@ public static class SystemSettingsCatalog
         new("outbound.auto_send_enabled",                 "settlement",           "Satıcı ödemesi ve iadeleri otomatik gönder (kapalı = admin onayı)", null),
         // T172a — dispatcher stop switch (DEPLOY_RUNBOOK §N.8).
         new("outbound.dispatch_paused",                   "settlement",           "Giden transfer gönderimini durdur (geri yükleme sonrası)",   null),
+
+        // --- T182: marketplace (06 §9.7) ---
+        .. MarketplaceSettings.All.Select(d =>
+            new SystemSettingMetadata(d.Key, MarketplaceSettings.ApiCategory, d.Label, d.Unit)),
     ];
 }
 
