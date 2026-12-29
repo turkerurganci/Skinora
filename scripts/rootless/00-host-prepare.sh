@@ -14,14 +14,17 @@
 #      with an EXPLICIT uid/gid (T172p — below; never useradd's next free uid)
 #   3. one subordinate uid/gid range of 65536 ids that overlaps no other range
 #   4. (rehearsal user only) systemd MemoryMax on user-<uid>.slice — protects the live stack
-#   5. loginctl enable-linger (the user's systemd starts at boot without a login)
-#   6. AppArmor: kernel.apparmor_restrict_unprivileged_userns stays 1; the
+#   5. the stop time of user@<uid>.service: 90 s (Ubuntu ships 5 s — at a host
+#      shutdown SQL Server was killed after 5 s, measured 2026-12-16). Must stay
+#      above skinora-db's stop_grace_period (60 s, docker-compose.yml)
+#   6. loginctl enable-linger (the user's systemd starts at boot without a login)
+#   7. AppArmor: kernel.apparmor_restrict_unprivileged_userns stays 1; the
 #      rootlesskit profile must attach to the rootlesskit binary that is
 #      installed (measured, never assumed)
-#   7. the user's daemon.json (log limits like /etc/docker/daemon.json) and a
+#   8. the user's daemon.json (log limits like /etc/docker/daemon.json) and a
 #      docker.service drop-in pinning the network: slirp4netns, builtin port
 #      driver, host loopback disabled
-#   8. dockerd-rootless-setuptool.sh install → the user's docker.service
+#   9. dockerd-rootless-setuptool.sh install → the user's docker.service
 #   Criterion: `docker info` security options contain name=rootless.
 #
 # uid/gid of the user (T172p). A root Docker container's process runs with its
@@ -275,6 +278,28 @@ step_memory_max() {
 if [ -n "$MEMORY_MAX" ]; then
   act "MemoryMax=$MEMORY_MAX on user-<uid>.slice (runtime only; dockerd and every container of $USER_NAME live in it)" \
       "rm -r /run/systemd/system.control/user-<uid>.slice.d && systemctl daemon-reload" step_memory_max
+fi
+
+# Named zz-…: Ubuntu's own user@.service.d/timeout.conf (TimeoutStopSec=5) is read
+# before it, the last file wins.
+STOP_DROPIN='[Service]
+TimeoutStopSec=90'
+step_stop_time() {
+  local d="$ROOTLESS_SYSTEMD_DIR/user@$U_UID.service.d" t
+  install -d -m 755 "$d"
+  printf '%s\n' "$STOP_DROPIN" > "$d/zz-skinora-stop.conf"
+  chmod 644 "$d/zz-skinora-stop.conf"
+  record "stop-time $d/zz-skinora-stop.conf"
+  systemctl daemon-reload
+  t="$(systemctl show -p TimeoutStopUSec --value "user@$U_UID.service")"
+  [ "$t" = "1min 30s" ] || die "user@$U_UID.service has TimeoutStopUSec '$t', not '1min 30s' — another drop-in wins (systemctl cat user@$U_UID.service)"
+  log "OK user@$U_UID.service TimeoutStopUSec=$t"
+}
+if [ "$USER_EXISTS" = 1 ] && [ "$(cat "$ROOTLESS_SYSTEMD_DIR/user@$U_UID.service.d/zz-skinora-stop.conf" 2>/dev/null)" = "$STOP_DROPIN" ]; then
+  log "stop time of user@$U_UID.service already set (zz-skinora-stop.conf)"
+else
+  act "TimeoutStopSec=90 on user@<uid>.service (zz-skinora-stop.conf; restarts nothing)" \
+      "rm $ROOTLESS_SYSTEMD_DIR/user@<uid>.service.d/zz-skinora-stop.conf && systemctl daemon-reload" step_stop_time
 fi
 
 step_linger() {

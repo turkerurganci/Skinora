@@ -14,7 +14,11 @@ namespace Skinora.API.RateLimiting;
 /// </summary>
 public sealed class InMemoryRateLimiterStore : IRateLimiterStore
 {
+    /// <summary>T189 — above this many keys the finished windows are dropped, at most once a second.</summary>
+    public const int PruneAbove = 10_000;
+
     private readonly ConcurrentDictionary<string, Counter> _counters = new();
+    private long _nextPruneTicks;
     private readonly Func<DateTimeOffset> _now;
 
     public InMemoryRateLimiterStore() : this(() => DateTimeOffset.UtcNow) { }
@@ -34,6 +38,7 @@ public sealed class InMemoryRateLimiterStore : IRateLimiterStore
         var key = $"{policyName}:{partitionKey}";
         var now = _now();
 
+        Prune(now);
         var counter = _counters.GetOrAdd(key, _ => new Counter());
 
         long count;
@@ -64,6 +69,27 @@ public sealed class InMemoryRateLimiterStore : IRateLimiterStore
             ResetAtUnixSeconds: windowEnd.ToUnixTimeSeconds(),
             RetryAfterSeconds: allowed ? 0 : ttlSeconds));
     }
+
+    /// <summary>
+    /// Since T189 this store also stands in for an unreachable Redis; without this
+    /// every address seen meanwhile would stay in memory. A counter dropped while
+    /// another request starts its next window costs that request's count, no more.
+    /// </summary>
+    private void Prune(DateTimeOffset now)
+    {
+        var due = Interlocked.Read(ref _nextPruneTicks);
+        if (now.UtcTicks < due || _counters.Count <= PruneAbove ||
+            Interlocked.CompareExchange(ref _nextPruneTicks, now.AddSeconds(1).UtcTicks, due) != due)
+            return;
+        foreach (var (key, counter) in _counters)
+        {
+            if (counter.WindowEndUtc <= now)
+                _counters.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>Test helper: how many counters are held.</summary>
+    public int KeyCount => _counters.Count;
 
     /// <summary>Test helper: clear all counters between specs.</summary>
     public void Reset() => _counters.Clear();

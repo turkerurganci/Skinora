@@ -14,7 +14,9 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
-2026-12-29 (**T184 — v5.12:** §24.1 istisna 2 ve 6 kodda. Kural değişmedi.)
+2026-12-29 (**T184 — v5.13:** §24.1 istisna 2 ve 6 kodda. Kural değişmedi.)
+
+2026-12-29 (**T189 — v5.12:** §24.1 istisna 11 uygulandı: herkese açık profil ucunda girişsize IP başına dakikada 10, girişliye kişi başına 30. Kural değişmedi.)
 
 2026-12-29 (**T180 — kota ve mutabakat (⚠ PARA) — v5.11:** §24.1 istisna 7 ve §24.7: 6 saatlik bakiye mutabakatı, kota alarmı ve bütün adresleri okuyan defter mutabakatı "hedef"ten "yapıldı"ya geçti. Doğrulama tur 1 sonrası: servis yeniden başlayınca gecikmenin en çok ~7 saat olduğu yazıldı.)
 
@@ -171,7 +173,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T184 — v3.78:** §12.2 satır 2, 3, 9, 10 yapıldı. §12.5: `MarketplaceAccount` satırı açılamazsa P2P isteği durur; kilidin bugünkü çağıranları; "Satın al" iki tarafın satırını da kilitler; 1205 yeniden denemesi `DeadlockRetry`'de. Kapanış: §12.5'te hesap silme denetiminin yeri düzeltildi.)
+2026-12-29 (**T184 — v3.79:** §12.2 satır 2, 3, 9, 10 yapıldı. §12.5: `MarketplaceAccount` satırı açılamazsa P2P isteği durur; kilidin bugünkü çağıranları; "Satın al" iki tarafın satırını da kilitler; 1205 yeniden denemesi `DeadlockRetry`'de. Kapanış: §12.5'te hesap silme denetiminin yeri düzeltildi.)
+
+2026-12-29 (**T189 — liste, arama ve gizlilik (⚠ GÜVENLİK) — v3.78:** §12.11 "yapıldı"; önbellekten önce açık mı ve ülke denetimi. §12.12: `skinora_backend_market_list_query_seconds`. Tasarım değişmedi.)
 
 2026-12-29 (**T182 — v3.77:** §12.1 modül geldi (`Skinora.Marketplace`), bağımlılık yönünü mimari test denetler. §12.2 satır 28 yapıldı, satır 22'nin ayar ve yetkileri yapıldı; değişmesine izin verilen testlere iki dosya eklendi. §12.5: eksik `MarketplaceAccount` satırını açan adım ve ne zaman çağrılacağı.)
 
@@ -370,7 +374,9 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T184 — v4.55:** §7.2 ve §13.9 T2: 422 `ITEM_HAS_MARKET_ORDER` + `details.orderId` ve isteğe bağlı `closedListingId` geldi. §13.9 U13 ve U14: bekleyen sipariş `HAS_ACTIVE_TRANSACTIONS` verir; ilan sayısı uyarısı T212'de.)
+2026-12-29 (**T184 — v4.56:** §7.2 ve §13.9 T2: 422 `ITEM_HAS_MARKET_ORDER` + `details.orderId` ve isteğe bağlı `closedListingId` geldi. §13.9 U13 ve U14: bekleyen sipariş `HAS_ACTIVE_TRANSACTIONS` verir; ilan sayısı uyarısı T212'de.)
+
+2026-12-29 (**T189 — liste, ürün ve satıcı uçları (⚠ GÜVENLİK) — v4.55:** MK1–MK4 kodda, §1.1 toplamı 93 REST / 95. §13.1: yasaklı ülkeden gelen girişsiz isteğe 403 `GEO_BLOCKED` (öneri — ⚠), denetim sırası, `no-store`, Redis yokken davranış; nginx'in sorgusuz logu ve hata logunun kısılması. §2.9: `market-read`, `market-steam`, `public-profile`; bu üç grupta IPv6 /64 ile sayılır. §5.5: U5'in yeni sınırı, cevabı aynı. §13.4: `q`'nun bölünmesi ve 400 kuralları; girişli istek önbelleğe hiç dokunmaz (eski metin "`isOwn` sonradan hesaplanır" diyordu); kapalı hesap 404 (öneri — ⚠). Doğrulama tur 1 sonrası: §13.2 ad süzgeci benzer harfleri, rakam arasındaki her işareti ve nokta yerine geçen yazımları da kapsar; girişlide ülkeye yeniden bakılmaması ve IPv6 /64 sayımı ⚠ ile işaretlendi.)
 
 2026-12-29 (**T182 — v4.54:** §9 ve §9.11'e `VIEW_MARKET`, `MANAGE_MARKET` (15 yetki). §9.8 kategori `marketplace`. §9.9: `marketplace.enabled` T207'ye kadar açılamaz; birbirine bağlı ayarlar çelişemez. §9.8'in giriş sayısı 133.)
 
@@ -585,7 +591,9 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-29 (**T184 (`plan/11_F10.md` v1.10):** T190, T193, T195, T197'ye not: kilit nasıl alınır, deneme yazıcılarının yerine gerçek kod bağlanır, ortak koşul sınıfları, silmede kapanan `RESERVED` ilan. Kapanış: FK10-1'e 05 §12.2'nin temizlik istisnasına atıf. Ana dosya değişmedi.)
+2026-12-29 (**T184 (`plan/11_F10.md` v1.11):** T190, T193, T195, T197'ye not: kilit nasıl alınır, deneme yazıcılarının yerine gerçek kod bağlanır, ortak koşul sınıfları, silmede kapanan `RESERVED` ilan. Kapanış: FK10-1'e 05 §12.2'nin temizlik istisnasına atıf. Ana dosya değişmedi.)
+
+2026-12-29 (**T189 (`plan/11_F10.md` v1.10):** T208'e (2a): sunucuda çizilen pazar yeri sayfası ziyaretçinin IP'sini ve ülkesini arka uca taşır; yoksa istek sınırı ve ülke engeli işlemez. Doğrulama tur 1 sonrası: T190'a (4a) ikiden çok ondalıklı fiyat 400; T207'ye (1a) açılmadan önce aynı istek için tek sorgu. Ana dosya değişmedi.)
 
 2026-12-29 (**T182 kapanışı (`plan/11_F10.md` v1.9; ⚠ PARA):** T190, T192, T193, T194, T201'e veritabanının tutmadığı kuralların işareti (06 §9.6); T201 ve T207'ye "açılış bunu engelliyor varsayılmaz" notu; O1 ve FK10-1'de değişmesine izin verilen test dosyası beş değil sekiz (05 §12.2). Ana dosya değişmedi.)
 
@@ -687,6 +695,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-29 (**T189:** §G.5'teki bayat upstream IP teşhisi artık nginx'in erişim logundan yapılır; istek hataları sorguyu taşıdığı için hata loguna yazılmıyor. §K.10 kurulum notu.)
 
 2026-12-29 (**T182:** §K.10'a T182 kurulumu: doğrulama sorguları, `Down` kuralı, elle açmanın sonucu.)
 
