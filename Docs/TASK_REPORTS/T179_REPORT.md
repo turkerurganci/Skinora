@@ -133,7 +133,7 @@ TRON araması ana ağdaki gerçek uçta, bu dalın koduyla denendi (iki koşu, i
 
 ## Altyapı
 
-- **Geçiş:** bir tane, `20261228235617_T179_OutboundRowRetries`; yalnız kendi tablosu, kısıtları ve dizinleri. Geri alma, kayıt varsa `50179` ile durur. T181'in iki geçişinden sonra gelir (aşağıda "Main ile birleştirme").
+- **Geçiş:** bir tane, `20261229060256_T179_OutboundRowRetries`; yalnız kendi tablosu, kısıtları ve dizinleri. Geri alma, kayıt varsa `50179` ile durur. T182'nin geçişinden sonra gelir (aşağıda "Main ile üçüncü birleştirme").
 - **Ayar:** yok.
 - **Kurulum sırası:** iki zincir servisi ve backend birlikte. Eski servisle backend açılırsa araç "zincir servisi cevap vermedi" der ve reddeder.
 - **Paralel işler:** T178 ve T181'in dosyalarına dokunulmadı.
@@ -213,12 +213,54 @@ Başlangıç: ödeme imzalandı ve zincire girdi, cevap kayboldu (damga dolu), g
 
 ### Düzeltmenin bozmaları
 
-MUTATION_TABLE
+20 bozmanın 20'si kırmızı; her birinden sonra dosya SHA-256 ile birebir geri alındı.
+
+| Yer | Çıkarılan | Kıran test |
+|---|---|---|
+| Ethereum servisi | "Bekle"den önce nonce okuması: ücret, kur ve iade tavanı | `Replacement.test.ts` (3) |
+| Ethereum servisi | Aynı okuma: günlük tavan | `Replacement.test.ts` (1) |
+| Ethereum servisi | On ve üstü yeniden imzanın sırası | `Replacement.test.ts` (3) |
+| Ethereum servisi | `:r1` kaydında izin satır kimliğiyle | `Replacement.test.ts` (1) |
+| Araç | Günlük her satırda sağlam olmalı | `A_Reopened_Row_Without_A_Hash…` (4), `The_Ethereum_Journal_Must_Agree` |
+| Araç | Hash biliniyor, kayıt yok | `The_Ethereum_Journal_Must_Agree(none)` |
+| Araç | Yedekten dönmüş satırın arama başlangıcı | `A_Row_Written_Again_By_A_Restore…` |
+| Araç | Başka sıcak cüzdan | `A_Payout_Without_A_Sender…` (2) |
+| Araç | Tavan muafiyetinin silinmesi | `A_Reopened_Deposit_Refund_Needs_A_New_Release…` |
+| SQL | `REVERTED`'da nonce'lar | `A_Reopened_Ethereum_Row…`, `A_Row_That_Was_Never_Reopened…` (4) |
+| SQL | Boş sayı | 4 test |
+| SQL | `NONCE_TAKEN`'da tek eksik nonce | `An_Ethereum_Nonce_Used_By_Another…` |
+| SQL | Gönderen karşılaştırması; gönderen zorunlu | `Every_Result_Names_The_Rows_Own_Sender` ve öteki (7; 6) |
+| SQL | Tek sıcak cüzdan | `A_Sender_The_Records_Cannot_Tell…` (2) |
+| SQL | Toplamadan sonraki iadenin göndereni | `Every_Result_Names…(ETHEREUM, BUYER_REFUND)` |
+| SQL | Toplaması yoldaki iade | `An_Ethereum_Refund_Whose_Sweep…` |
+| Liste (3 bozma) | Bir saat; yedekten dönmüş satır; iki andan erkeni | `The_Search_Starts_Where_The_Tool_Starts_It` (ilk ikisi), `The_List_Shows_Every_Row…` (üçüncüsü) |
+
+Araçtaki beş bozma tek koşuda birlikte denendi; her biri ayrı testi kırdı.
 
 ### Main ile üçüncü birleştirme (T182, `a100ad10`)
 
-MERGE_SECTION
+- **Kod:** çakışma yalnız iki görevin aynı listeye eklediği satırlardaydı; ikisi de duruyor (main'inkiler önce). Denetim eylemi 48, enum 47.
+- **Belgeler:** 04 v4.37, 05 v3.78, 06 v6.66, 07 v4.55, 08 v3.80, plan v1.10. 06 §2.35–§2.45'i T182 aldı; `OutboundRowRetryStatus` §2.46 oldu. Backlog 96 aktif / 192 çözülmüş (`awk`).
+- **Geçiş:** eskisi silindi, model görüntüsü main'den alınıp EF'e yeniden ürettirildi: `20261229060256_T179_OutboundRowRetries`, T182'den sonra. `Up` eskisiyle aynı, `Down`'ın kayıt varken duran koşulu geri kondu. `has-pending-model-changes` temiz.
+
+| Küme (birleşik ağaç) | Sonuç |
+|---|---|
+| Birim testler (CI süzgeci, Release) | 3.639 / 3.639 |
+| API: geçiş provaları (T176 → T181 → T182 → T179), `Down`, SQL yordamı | 136 / 136 |
+| API: yeniden gönderme ve kapatma aracı, yarışlar, ayar ve yetki uçları | 217 / 217 (3'ü ikinci koşuda) |
+| Pazar yeri modülü (şema, hesaplar) · ayar tohumu | 99 / 99 · 7 / 7 |
+| Sözleşme testleri (API, Shared, Transactions) | 24 · 5 · 131, hepsi yeşil |
+| Ethereum servisi (vitest, `tsc`, eslint) | 1.065 / 1.065, temiz |
+| Ön yüz: `src/i18n`, `src/types`, `tsc`, `i18n:check` | 163 / 163, temiz |
+| `dotnet format` | temiz |
+
+LocalDB'yi dört çalışma ağacı aynı anda kullanıyordu: ilk koşuda geçiş provalarının 35'i, araç kümesinin 3'ü bağlantı ya da sorgu zaman aşımıyla düştü (doğrulama hatası yok). İki iş parçacığıyla yeniden koşuda hepsi yeşil. API entegrasyonunun tamamı birleşik ağaçta yerelde koşulmadı, CI'a kaldı.
+
+### Emin olmadıklarım (bu tur)
+
+- **Kural istenenden geniş:** günlük yalnız hash'siz satırda değil, her Ethereum satırında ve her "geri döndü" sonucunda sağlam olmalı. Bedeli: günlüğü bir kez kaybolmuş ya da Skinora'dan önce kullanılmış hesapta araç hiç satır açmaz.
+- **Zincirde görünmeyen kayıp işlem:** düğüm onu görmüyorsa hiçbir nonce denetimi yakalamaz; §D'nin gönderimi kapalı tutma adımı tek emniyettir.
 
 ## Commit'ler ve PR
 
-`bd091932` kod, testler, betikler · ardından belgeler ve rapor · PR #439
+`bd091932` kod, testler, betikler · ardından belgeler ve rapor · tur 1 düzeltmesi: `ec8f4c97` kırmızı testler, `455545ef` düzeltme, `8ddebe1e` main · PR #439
