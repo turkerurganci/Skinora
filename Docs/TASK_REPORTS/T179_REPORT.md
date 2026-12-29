@@ -1,6 +1,6 @@
 # T179 — Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Doğrulama bekliyor | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ⏳ Doğrulama bekliyor (tur 1 FAIL, düzeltildi) | **Tarih:** 2026-12-29
 
 ---
 
@@ -22,7 +22,7 @@ Hata düzeltmesi değil, yeni araç; ayrı bir "önce kırmızı" commit'i yok. 
 - Kanıt istekte ve onayda ayrı ayrı okunur:
   - Hash varsa: işlem kesinleşmiş **ve** geri dönmüş olmalı; iki ayrı okuma aynı şeyi söylemeli.
   - TRON, her satır türü: aynı göndericiden aynı alıcıya, zincirdeki token'la, aynı tutarda sahipsiz başarılı gönderim olmamalı. Arama satırın damgası ve oluşma anının eskisinden 1 saat önce başlar; kesin blok, satırın son gönderilebileceği andan 10 dakika sonrasını geçmiş olmalı.
-  - Ethereum: imza günlüğü satırla çelişmemeli; hash yoksa günlük hesabın bütün nonce'larını açıklamalı.
+  - Ethereum: imza günlüğü satırla çelişmemeli ve **her satırda** hesabın bütün nonce'larını açıklamalı (tur 1 düzeltmesi).
 - Okunamayan, eksik ya da çelişen cevap rettir. Belirsiz satır, iade için kapatılmış ödeme, yaşayan kapatma kaydı, iade yoluna girmiş işlem de rettir.
 - Onay, işlemin kilidi altında kayıtları yeniden okur; satır istekten beri değiştiyse reddeder. Satır tek güncellemede `PENDING` olur; hash, damgalar, sayaçlar, gönderim onayı ve günlük iade sayacı boşalır. Eski hâli denetim kaydındadır.
 - Açılan satır sıradan satırdır: gönderim onayı (AD41), T172t son denetimi, T177 yaptırım denetimi ve günlük iade sınırı yeniden uygulanır.
@@ -99,11 +99,11 @@ P2P'nin öteki testleri değiştirilmeden geçiyor (O1).
 ## Emin olmadıklarım ve bilinen sınırlar
 
 1. **`NONCE_TAKEN` satırı araçla açılamaz.** Servis aynı kimliği çatışma varken yeniden imzalamaz; satıcı ödenmemiş kalır, sahibe sorulur (§R.5).
-2. **Günlüğü eksik Ethereum hesabında** (`missingNonces` > 0) hash'siz satır hiç açılamaz ve "gitmedi" yazılamaz. Güvenli yön, ama günlük bir kez kaybolduysa o hesap için kalıcıdır.
+2. **Günlüğü eksik Ethereum hesabında** (`missingNonces` > 0) araç **hiçbir** satırı açmaz; "gitmedi" ve "geri döndü" de yazılamaz. (Tur 1'e kadar burada "hash'siz satır hiç açılamaz" yazıyordu; yanlıştı: günlükte eski kaydı olan, yeniden açılmış hash'siz satır kabul ediliyordu.) Güvenli yön, ama günlük bir kez kaybolduysa ya da sıcak cüzdan Skinora'dan önce kullanıldıysa o hesap için kalıcıdır; operatörün §D onayı eksiği kapatmaz. Hash'i geri dönmüş ödemede alıcı iadesi yine açılabilir.
 3. **Gönderim onayı (AD41) ve günlük iade sınırı yeniden istenir** (öneri ⚠): ilk onay eski denemeye aitti.
 4. **TRON'da onay, istekten en az ~11 dakika sonra verilebilir.** Kesin blok istekten sonraki 10 dakikayı geçmelidir.
 5. **Günlüğü olmayan Ethereum hash'inde** alıcı ve tutar makbuzdan denetlenmez (geri dönen işlem transfer kaydı bırakmaz); gönderen, sözleşme, durum ve kesinlik denetlenir.
-6. **Göndereni boş eski ödemede bugünkü sıcak cüzdan varsayılır.** Cüzdan değiştiyse arama eski hesaba bakmaz; §R.3 gönderenin gezginde doğrulanmasını ister.
+6. **Göndereni boş satırda** ağın kayıtları birden çok sıcak cüzdan gösteriyorsa araç ve SQL reddeder; satır proje sahibine kalır (tur 1 düzeltmesi; eskiden bugünkü cüzdan varsayılıyordu).
 7. **Geri dönen denemenin ağ ücreti** (`PlatformNetworkCost`) satırda yeni denemeninkiyle değişir; eskisi yalnız denetim kaydında kalır.
 8. **Yeni imzadan sonra Ethereum servisinin eski sürümüne dönülemez:** eski sürüm `:r1` kaydını tanımaz ve açılmaz (§R.6 "Sürüm geri alma uyarısı").
 9. **`OUTBOUND_ROW_SETTLED`** denetim eylemi kriterde yoktu, yordamın kaydı için eklendi (öneri ⚠).
@@ -111,11 +111,20 @@ P2P'nin öteki testleri değiştirilmeden geçiyor (O1).
 11. **Çalışma ortamı kopyalama listesi** (`scripts/rootless/lib.sh`, `MONEY_TABLES`) yeni tabloyu saymıyor: geçiş kurulmadan koşulursa betik bozulurdu.
 12. `OutflowHeldAt` gelince (T201/T203) araç ve SQL betiği onu da boşaltmalıdır (06 §9.4'te yazılı).
 
-## Gerçek uç (yöneticide)
+## Gerçek uç denemesi (2026-12-29, yönetici; yalnız okur)
 
-Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez gerçek uçta denenecekler:
-- TRON araması: `/v1/accounts/{adres}/transactions/trc20` (`only_from`, `only_confirmed`, `min_timestamp`, `fingerprint`).
-- §R.3'teki iki `wget` komutu, çalışan konteynerlerde.
+TRON araması ana ağdaki gerçek uçta, bu dalın koduyla denendi (iki koşu, ilkinde 35 istek).
+
+| Soru | Cevap |
+|---|---|
+| Üç gerçek gönderim, kendi tutarı ve token'ıyla | Üçü de bulundu, doğru hash |
+| Tutar bir birim fazla; öteki token | Eşleşme yok |
+| Geçmişi izin verilen sayfa sayısından uzun hesap | `TRANSFER_SEARCH_UNREADABLE`; "bulunamadı" demiyor |
+| Başlangıç anı | `min_timestamp` saniyeye **aşağı** yuvarlanıyor: en çok bir saniye fazla okunur, gönderim atlanmaz |
+| Kesinleşmiş blok ne kadar geride | ~61 sn |
+| Aynı aralık tek parça ve dört parça | 151 ve 151 kayıt, eksik yok |
+
+**Ölçülmedi:** zincirde gerçekten geri dönmüş bir satır; §R.3'teki `wget` komutları çalışan konteynerlerde; Ethereum günlük okuması gerçek uçta.
 
 ## Dış varsayımlar
 
@@ -152,6 +161,63 @@ Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez ge
 | TRON servisi · Ethereum servisi (vitest, `tsc`) | 914 · 1.058, temiz |
 
 Birim koşusunda 16 bildirim testi önce kırmızıydı: komutta LocalDB değişkeni yoktu, testler Docker aradı. Değişkenle yeniden koşuda 271 / 271. İlk birleştirmenin yüklü koşusunda `T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(TimedOut)` bir kez düştü (gerçek sokette zaman aşımı); son koşuda yeşil. API entegrasyonunun tamamı yeniden koşulmadı, CI'a kaldı.
+
+## Doğrulama tur 1: FAIL (2026-12-29) ve düzeltme
+
+### Bulgular
+
+| # | Bulgu | Yapılan |
+|---|---|---|
+| 1 | ⚠ PARA: hash'i boş ama günlükte eski kaydı olan (yeniden açılmış) satırda araç eksik nonce'u kanıta yazıp **kabul ediyordu**; yordamın "geri döndü" kolu da bakmıyordu | Günlük artık **her** Ethereum satırında sağlam olmalı (araç: istekte ve onayda; SQL: `REVERTED` ve `NOT_SENT`). 05 §12.10, 07 §9.37, §R.3 aynı kuralı söyler. Aynı sınıfın geri kalanı aşağıda |
+| 2 | Lint kırmızıydı | Tur sırasında kapanmıştı |
+| 3 | Main ile çakışma | Aşağıda "Main ile üçüncü birleştirme" |
+| 4 | Listede arama başlangıcının payı yok | Araçtaki gibi bir saat erken; yedekten dönmüş satırda işlemin oluşma anından |
+| 5 | "Gitmedi"de gönderen sorulmuyor | `@sender` üç sonuçta da zorunlu ve satırın gerçek göndereniyle (depozit ya da sıcak cüzdan) karşılaştırılır; bilinemiyorsa ret (`51043`, `51045`) |
+| 6 | Testsiz üç davranış | Üç test: tavan muafiyetinin silinmesi, `:r1` kaydında izin, on ve üstü yeniden imzanın sırası |
+| 7 | Yetkisi alınan yönetici belirteç süresince işlem yapabilir | Backlog `RevokedAdminActsUntilTokenExpires` ⚪ (T179'dan önce de vardı) |
+
+**Önce kırmızı:** `ec8f4c97`; değişmemiş kodda 9 backend ve 4 servis testi düştü.
+
+### 4. adım: günlük tavan cevabı damgayı silince ne oluyordu
+
+Başlangıç: ödeme imzalandı ve zincire girdi, cevap kayboldu (damga dolu), günlük imzadan önceki yedekten döndü. Servis tavan, ücret ya da kur yüzünden nonce'a bakmadan "bekle" diyordu; backend "bekle"yi "imzalanmadı" sayıp damgayı siliyordu.
+
+| Damga silindikten sonraki yol | Düzeltmeden önce | Yalnız araç düzeltilseydi | Şimdi |
+|---|---|---|---|
+| Aynı satırın yeniden gönderimi | Nonce kuralı durdurur; operatör §D'de satırı eşlemeden onaylarsa **çift ödeme** | aynı | Damga silinmez; satır belirsiz kalır |
+| **Alıcı lehine karar, toplanmamış depozitten iade** | **Ödeme + iade.** Depozit ayrı hesaptır, sıcak cüzdanın nonce kuralı onu durdurmaz | **açık kalırdı** | Kapalı: `JOURNAL_BEHIND_CHAIN` döner, damga kalır, `PAYOUT_MAY_HAVE_LEFT` |
+| Alıcı lehine karar, sıcak cüzdandan iade | Nonce kuralı durdurur | aynı | Kapalı |
+| Elle "gitmedi" (SQL) | Satır artık belirsiz görünmediği için reddeder ve listelemez | aynı | Satır belirsizdir; günlük sağlam olmadan yazılamaz |
+| Yeniden gönderme aracı | **Kabul** | Ret | Ret |
+| Kapatma aracı | Yalnız doğrulanmış hash bağlar, para göndermez | aynı | aynı |
+
+**Düzeltme servistedir:** `TransferService.signNew` "bekle" demeden önce hesabın nonce'unu okur; günlük gerideyse cevap `JOURNAL_BEHIND_CHAIN`'dir. Sağlam günlükte cevap değişmez, bekleyen gönderim başına birkaç okuma eklenir. **Kalan sınır** (08 §11.5): düğüm kayıp işlemi görmüyorsa ya da operatör satırı eşlemeden nonce'u onaylarsa bu denetim yetmez; §D gönderimi o yüzden kapalı tutar.
+
+### Aynı sınıf: kanıt eksikken kabul eden dallar
+
+| Yer | Eksik olabilen kanıt | Önce | Şimdi |
+|---|---|---|---|
+| Araç, Ethereum: hash'siz, günlükte eski kayıt | Sonraki imzanın kaydı | **Kabul** | `SIGNER_RECORD_CONFLICT` |
+| Araç, Ethereum: hash'li, geri dönmüş | Aynı kimliğin başka imzası | **Kabul** | Aynı ret |
+| Araç, Ethereum: hash biliniyor, günlükte kayıt yok | Kaydın kendisi | **Kabul** | Aynı ret |
+| Araç, Ethereum: kayıt yok, hash yok | Nonce'lar | Ret | Ret |
+| Araç, TRON: göndereni boş satır | Gerçek gönderen (cüzdan değişmişse) | **Kabul**, bugünkü cüzdan aranıyordu | `ROW_TRANSFER_UNRESOLVED` |
+| Araç, TRON: yedekten dönmüş satır | Satırdan eski gönderim | **Kabul**, arama satırdan başlıyordu | Arama işlemin oluşma anından |
+| Araç, TRON: sayfa, blok zamanı, hash okuması | Cevabın bir kısmı | Ret | Ret |
+| SQL `REVERTED`, Ethereum | Nonce'lar | **Kabul** | `51035` |
+| SQL `NOT_SENT` + `NONCE_TAKEN` | Başka açıklanamayan nonce | **Kabul** | `51035` (tam bir eksik nonce olmalı) |
+| SQL `NOT_SENT` ve `REVERTED` | Kanıtın hangi hesap için okunduğu | **Kabul** | `51043` / `51045` |
+| SQL `SENT` | Başarı | Kabul: ikinci ödeme doğurmaz, onay işi zincirden okur | Aynı; gönderen de karşılaştırılır |
+| Yordam §R.3 "nonce'u başkası kullanmış" | O işlemin ne olduğu | Bakılması istenmiyordu | İşlem açılır; satırı ödüyorsa sonuç "gitti" |
+| Yordam §R.7 (eski TRON satırı, iade) | İlk denemenin hash'i | Sistem durdurmaz, operatör adımı | Değişmedi |
+
+### Düzeltmenin bozmaları
+
+MUTATION_TABLE
+
+### Main ile üçüncü birleştirme (T182, `a100ad10`)
+
+MERGE_SECTION
 
 ## Commit'ler ve PR
 
