@@ -167,7 +167,7 @@ grep -E "T${HEDEF_NO}\b|T${HEDEF_NO}\s" .claude/memory/MEMORY.md
       - Hepsi `success` → "T29 main CI ✓ + Docker Publish ✓".
       - Biri `failure`/`cancelled`/`timed_out` → root cause (`gh run view <ID> --log-failed`) + düzeltme önerisi sun.
     - **Atlanması yasak.** task PR / chore PR / docs PR / squash sonrası ayrımı yok — INSTRUCTIONS.md §3.2 evrensel kural. Adım 18 yapılmadan validate skill'i tamamlanmış sayılmaz.
-    - Mekanik destek: `.claude/hooks/post-merge-ci-reminder.sh` PostToolUse hook'u `gh pr merge` algılayınca in_progress run ID'lerini context'e inject eder — model unutma riskine karşı yapısal engel.
+    - Mekanik destek: `.claude/hooks/post-merge-ci-reminder.js` PostToolUse hook'u `gh pr merge` algılayınca in_progress run ID'lerini context'e inject eder — model unutma riskine karşı yapısal engel.
 
 ## Çıktı Formatı
 
