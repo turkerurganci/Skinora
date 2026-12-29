@@ -63,13 +63,103 @@ LocalDB, bu bilgisayar; 500 satıcı, 1.500 ürün, 10.000 ilan, 10.000 işlem. 
 
 ## Test Sonuçları
 
-@@TESTS@@
+| Koşu | Sonuç |
+|---|---|
+| Birim, bütün çözüm (CI "3. Unit test" süzgeci, Release) | 3762/3764; düşen iki test Notifications'ta, aşağıda |
+| `Skinora.Marketplace.Tests` tamamı (LocalDB) | ✓ 250/250 |
+| `Skinora.API.Tests`: pazar yeri hariç tamamı (LocalDB) | ✓ 2129/2129 (son kod değişikliğinden sonra yalnız test ve satır sonu değişti) |
+| `Skinora.API.Tests`: pazar yeri uçları ve istek sınırı testleri | ✓ 55/55 |
+| Entegrasyon: Fraud 82, Platform 77, Auth 41 | ✓ 200/200 |
+| `dotnet format --verify-no-changes --severity error` | temiz |
+| `scripts/nginx/edge-log.test.mjs` | ✓ 2/2 ayar testi; **gerçek nginx bölümü yerelde koşmadı** (Docker kapalı), CI'da koşar |
+
+**Bir kez düşenler, hepsi yük altındaki LocalDB zaman aşımı** (aynı anda başka görevlerin testleri de koşuyordu; hata "Execution Timeout Expired"):
+
+- Notifications'ta iki birim testi (`SendAsync_Transient429_...`, `SendAsync_NoCacheEntry_...`): proje tek başına yeniden koşuldu, 271/271.
+- Pazar yerinde dokuz test, veritabanı kurulurken: yeniden koşularda yeşil.
+
+Yerelde koşulmayan: `Skinora.Transactions.Tests` entegrasyonu (orada yalnız yeni bir arayüz dosyası var) ve Docker isteyenler; CI'da koşar.
 
 ## Bozma tablosu
 
-Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. İlk koşuda dört bozma yakalanmadı (P23, S3, S4, N2): testlerde boşluk vardı, kod doğruydu. Testlere örnek eklendi, dördü yeniden koşuldu; aşağıda son sonuç var.
+Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. **74 bozmanın 74'ü kırmızı.** İlk koşuda beşi yakalanmamıştı (P23, S3, S4, N2, R7): testlerde boşluk vardı, kod doğruydu. Testler tamamlandı, beşi yeniden koşuldu; tabloda son sonuç var. X1–X4 yalnız ayar dosyasını okuyan testle ölçüldü, gerçek nginx'le değil.
 
-@@MUT@@
+| # | Bozma | Kırmızı / koşulan |
+|---|---|---|
+| P1 | pazar yeri açık mı | 1 / 11 |
+| P2 | durum ACTIVE | 1 / 11 |
+| P3 | bitiş zamanı | 1 / 11 |
+| P4 | satışta anahtarı | 1 / 11 |
+| P5 | cevapsızlık | 1 / 11 |
+| P6 | gizli envanter | 1 / 11 |
+| P7 | satış yasağı | 1 / 11 |
+| P8 | satıcı incelemesi | 1 / 11 |
+| P9 | takas uygunluğu | 1 / 11 |
+| P10 | mobil doğrulayıcı | 1 / 11 |
+| P11 | askı | 1 / 11 |
+| P12 | kapalı hesap | 1 / 11 |
+| P13 | hesap işareti | 1 / 11 |
+| P14 | sipariş sınırı bir fazla | 8 / 11 |
+| P15 | sınır P2P işlemlerini de sayıyor | 1 / 11 |
+| P16 | yeni hesap sınırı | 1 / 11 |
+| P17 | eşya başka satışta | 1 / 11 |
+| P18 | eşya onay bekleyen siparişte | 1 / 11 |
+| P19 | satılabilir ağ | 2 / 11 |
+| P20 | adresin bekleme süresi | 1 / 11 |
+| P21 | adres türü | 1 / 11 |
+| P22 | adresin ağı | 1 / 11 |
+| P23 | Ethereum alt tutarı | 1 / 13 |
+| P24 | TRON alt tutarı | 1 / 11 |
+| P25 | ağ kapıları | 2 / 13 |
+| P26 | işaret denetiminde reddedilmiş de sayılıyor | 2 / 13 |
+| S1 | arama metninde joker kaçışı yok | 1 / 20 |
+| S2 | aramada yalnız ilk sözcük | 1 / 20 |
+| S3 | puan süzgecinde puansız da geliyor | 1 / 20 |
+| S4 | onay süresinde örnek sayısı bakılmıyor | 1 / 20 |
+| S5 | ağ süzgeci | 1 / 20 |
+| S6 | puansızlar önde | 1 / 20 |
+| S7 | puan sırası ters | 1 / 20 |
+| S8 | eski ilan önce değil | 1 / 20 |
+| S9 | kapalı hesap profil sayfasında | 1 / 20 |
+| S10 | hiç ilan açmamış satıcı bulunuyor | 1 / 20 |
+| S11 | aşınma sayıları süzgeci de uyguluyor | 1 / 20 |
+| S12 | en pahalı ağ seçiliyor | 1 / 20 |
+| S13 | üyelik günü de veriliyor | 1 / 20 |
+| N1 | ad: Unicode düzeltmesi yok | 1 / 67 |
+| N2 | ad: tek tur süzme | 2 / 69 |
+| N3 | ad: görünmez karakter kalıyor | 3 / 67 |
+| N4 | ad: SteamID kalıbı yok | 4 / 67 |
+| N5 | ad: alan adı kalıbı yok | 16 / 67 |
+| N6 | ad: arkadaş kodu yok | 3 / 67 |
+| Q1 | sayfa üst sınırı yok | 2 / 46 |
+| Q2 | arama uzunluğu sınırsız | 1 / 46 |
+| Q3 | OTHER kabul ediliyor | 1 / 46 |
+| A1 | açık mı denetimi yok | 1 / 14 |
+| A2 | ülke denetimi yok | 1 / 14 |
+| A3 | girişli istek de önbelleği kullanıyor | 1 / 14 |
+| A4 | no-store yok | 1 / 14 |
+| A5 | önbellek anahtarında sorgu yok | 1 / 14 |
+| A6 | önbellek süresi 60 saniye | 1 / 14 |
+| A7 | Redis okuma hatası yakalanmıyor | 1 / 14 |
+| A8 | Redis yazma hatası yakalanmıyor | 1 / 14 |
+| A9 | U5 eski grupta | 1 / 14 |
+| A10 | yedek sayaç yok | 5 / 30 |
+| G1 | ham ad dönüyor | 1 / 4 |
+| G2 | satıcı kimliği UserId | 1 / 4 |
+| G3 | hata parametrenin değerini yazıyor | 1 / 4 |
+| G4 | sınır aşımı logu sorguyu da yazıyor | 1 / 4 |
+| R1 | girişli sınırı yok | 2 / 16 |
+| R2 | IPv6 tek adresle sayılıyor | 2 / 16 |
+| R3 | IPv4 eşlemesi çözülmüyor | 1 / 16 |
+| R4 | market-read IP ile sayılıyor | 1 / 16 |
+| R5 | market-steam sınırı 100 | 2 / 16 |
+| R6 | depo her istekte yeniden deneniyor | 2 / 16 |
+| R7 | cevap vermeyen depo bekleniyor | 1 / 16 |
+| R8 | biten sayaçlar atılmıyor | 1 / 16 |
+| X1 | nginx: adres sorgusuyla yazılıyor | 1 / 2 |
+| X2 | nginx: `Referer` sorgusuyla yazılıyor | 1 / 2 |
+| X3 | nginx: istek hataları hata loguna yazılıyor | 1 / 2 |
+| X4 | nginx: erişim logu yerleşik biçimle | 1 / 2 |
 
 ## Değişen mevcut testler (O1)
 
