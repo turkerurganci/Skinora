@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
+**Son güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

@@ -112,7 +112,7 @@ P2P davranışının beklentisi değişmedi, 02 §24.1 istisnası kullanılmadı
 
 ## Commit & PR
 - Dal: `task/T182-pazar-yeri-modulu`; taban `origin/main` `7da8ae1b` (T181 birleştikten sonra `de775768`'den taşındı, çakışma yok)
-- PR: PR_NO
+- PR: #438
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
