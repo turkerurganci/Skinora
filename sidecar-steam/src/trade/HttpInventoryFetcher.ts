@@ -1,7 +1,6 @@
 import type CEconItem from 'steamcommunity/classes/CEconItem.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
 import type { InventoryFetcher, InventoryFetchResult } from './InventoryService.js';
-import { SteamRateLimitedError } from '../errors/SidecarError.js';
 import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
@@ -42,7 +41,7 @@ const CS2_APP_ID = 730;
 const CS2_CONTEXT_ID = 2;
 
 /** Steam'in sayfa başına üst sınırı 5000; kütüphanenin kullandığı değer 1000. */
-export const INVENTORY_PAGE_SIZE = 1000;
+const PAGE_SIZE = 1000;
 
 /**
  * Sonsuz döngü emniyeti. 1000'lik sayfalarla 50 sayfa = 50.000 item; bilinen en
@@ -70,38 +69,6 @@ export const PRIVATE_INVENTORY_MESSAGE = 'This profile is private.';
  * INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md §2.
  */
 export const NO_INVENTORY_MESSAGE = 'This account has no inventory for this app.';
-
-/** T185 — envanter, okumanın izin verdiği sayfa sayısından uzun. */
-export class InventoryPageLimitError extends Error {
-  constructor(maxPages: number) {
-    super(`Inventory pagination exceeded ${maxPages} pages`);
-    this.name = 'InventoryPageLimitError';
-  }
-}
-
-/** T185 — Steam'in "gizli" ya da "envanter yok" cevabı mı (okunamadı DEĞİL)? */
-export function isNoAccessAnswer(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    (err.message === PRIVATE_INVENTORY_MESSAGE || err.message === NO_INVENTORY_MESSAGE)
-  );
-}
-
-/** T185 — tek bir sayfa isteğini, kuyrukta sırası gelince çalıştıran taraf. */
-export type PageRunner = <T>(
-  request: (signal: AbortSignal) => Promise<T>,
-  pageIndex: number,
-) => Promise<T>;
-
-/** T185 — her sayfası ayrı bir istek olarak sıraya giren okuma (08 §11.2). */
-export interface PagedInventoryFetcher {
-  fetchPaged(
-    steamId: string,
-    language: string,
-    maxPages: number,
-    runPage: PageRunner,
-  ): Promise<InventoryFetchResult>;
-}
 
 interface SteamAsset {
   assetid?: string;
@@ -135,7 +102,7 @@ export interface HttpInventoryFetcherOptions {
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFetcher {
+export class HttpInventoryFetcher implements InventoryFetcher {
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly log: Logger;
@@ -146,37 +113,13 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
     this.log = options.log ?? defaultLogger;
   }
 
-  fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
-    return this.readPages(MAX_PAGES, (startAssetId) =>
-      this.fetchPage(steamId, language, startAssetId),
-    );
-  }
-
-  /** Pazar yeri okuması: sayfa başına tek istek, yeniden deneme yok (08 §11.2). */
-  fetchPaged(
-    steamId: string,
-    language: string,
-    maxPages: number,
-    runPage: PageRunner,
-  ): Promise<InventoryFetchResult> {
-    return this.readPages(maxPages, (startAssetId, pageIndex) =>
-      runPage((signal) => this.fetchPage(steamId, language, startAssetId, 1, signal), pageIndex),
-    );
-  }
-
-  private async readPages(
-    maxPages: number,
-    readPage: (
-      startAssetId: string | undefined,
-      pageIndex: number,
-    ) => Promise<SteamInventoryResponse>,
-  ): Promise<InventoryFetchResult> {
+  async fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
     const items: CEconItem[] = [];
     let totalInventoryCount: number | null = null;
     let startAssetId: string | undefined;
 
-    for (let page = 0; page < maxPages; page++) {
-      const body = await readPage(startAssetId, page);
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const body = await this.fetchPage(steamId, language, startAssetId);
 
       // Boş envanter — kütüphanenin ilk özel durumu.
       if (body.success && body.total_inventory_count === 0) {
@@ -215,25 +158,23 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
       if (!startAssetId) return { items, totalInventoryCount };
     }
 
-    throw new InventoryPageLimitError(maxPages);
+    throw new Error(`Inventory pagination exceeded ${MAX_PAGES} pages`);
   }
 
   private async fetchPage(
     steamId: string,
     language: string,
     startAssetId: string | undefined,
-    maxAttempts: number = MAX_ATTEMPTS,
-    signal?: AbortSignal,
   ): Promise<SteamInventoryResponse> {
     const url = new URL(
       `https://steamcommunity.com/inventory/${steamId}/${CS2_APP_ID}/${CS2_CONTEXT_ID}`,
     );
     url.searchParams.set('l', language);
-    url.searchParams.set('count', String(INVENTORY_PAGE_SIZE));
+    url.searchParams.set('count', String(PAGE_SIZE));
     if (startAssetId) url.searchParams.set('start_assetid', startAssetId);
 
     let lastStatus = 0;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const response = await this.fetchImpl(url.toString(), {
         // T172q — Accept-Language: en-US (steamRequestHeaders.ts): without it
         // undici sends `*` and Steam answered 429 from the server IP.
@@ -241,7 +182,6 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
           Referer: `https://steamcommunity.com/profiles/${steamId}/inventory`,
           Accept: 'application/json, text/plain, */*',
         }),
-        ...(signal ? { signal } : {}),
       });
 
       if (response.ok) return (await response.json()) as SteamInventoryResponse;
@@ -267,7 +207,7 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
         throw new Error(`HTTP error ${response.status}`);
       }
 
-      if (!RETRY_STATUSES.has(response.status) || attempt === maxAttempts) break;
+      if (!RETRY_STATUSES.has(response.status) || attempt === MAX_ATTEMPTS) break;
 
       const waitMs = BASE_BACKOFF_MS * 2 ** (attempt - 1);
       this.log.warn(
@@ -277,9 +217,7 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
       await this.sleep(waitMs);
     }
 
-    const message = `HTTP error ${lastStatus}`;
-    // T185 — engel, öteki hatalardan ayırt edilir (08 §11.3).
-    throw lastStatus === 429 ? new SteamRateLimitedError(message) : new Error(message);
+    throw new Error(`HTTP error ${lastStatus}`);
   }
 }
 

@@ -40,13 +40,6 @@ public class AuditLogCategoryMapTests
     [InlineData(AuditAction.OUTBOUND_ROW_CLOSURE_APPROVED, AuditLogCategoryMap.Categories.FundMovement)]
     [InlineData(AuditAction.OUTBOUND_ROW_CLOSURE_REJECTED, AuditLogCategoryMap.Categories.FundMovement)]
     [InlineData(AuditAction.OUTBOUND_ROW_CLOSURE_REFUSED, AuditLogCategoryMap.Categories.SecurityEvent)]
-    [InlineData(AuditAction.MARKETPLACE_LISTING_APPROVED, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_LISTING_REJECTED, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_LISTING_REMOVED, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_SELLER_REVIEW_DECIDED, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_ORDER_CANCELLED_ADMIN, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_PAYMENT_TIMING_DECIDED, AuditLogCategoryMap.Categories.AdminAction)]
-    [InlineData(AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED, AuditLogCategoryMap.Categories.SecurityEvent)]
     public void CategoryFor_Maps_06_2_19_Groups_To_API_Categories(
         AuditAction action, string expectedCategory)
     {
@@ -74,13 +67,8 @@ public class AuditLogCategoryMapTests
         // 5 wallet base + 1 T77 hot→cold consolidation + 3 T157 outbound-row
         // closure steps (proposed / approved / rejected) + 1 T169 outbound
         // transfer approval + 1 T169a deposit refund limit release
-        // + 1 T172t payout closed for a refund + 3 T179 retry steps
-        // (proposed / approved / rejected) + 1 T179 settled row = 16.
-        Assert.Equal(16, actions.Count);
-        Assert.Contains(AuditAction.OUTBOUND_ROW_SETTLED, actions);
-        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_PROPOSED, actions);
-        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_APPROVED, actions);
-        Assert.Contains(AuditAction.OUTBOUND_ROW_RETRY_REJECTED, actions);
+        // + 1 T172t payout closed for a refund = 12.
+        Assert.Equal(12, actions.Count);
         Assert.Contains(AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND, actions);
         Assert.Contains(AuditAction.OUTBOUND_TRANSFER_APPROVED, actions);
         Assert.Contains(AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED, actions);
@@ -96,18 +84,17 @@ public class AuditLogCategoryMapTests
     }
 
     [Fact]
-    public void ActionsInCategory_ADMIN_ACTION_Returns_TwentyThree_Admin_Actions()
+    public void ActionsInCategory_ADMIN_ACTION_Returns_Seventeen_Admin_Actions()
     {
         var actions = AuditLogCategoryMap.ActionsInCategory(
             AuditLogCategoryMap.Categories.AdminAction);
 
         // 7 pre-T54 + 4 fraud-flag (T54) + 3 admin tx lifecycle (T59)
         // + 1 maintenance toggle (WP7) + 1 restart-recovery auto-extension (WP16)
-        // + 1 settlement clearance (T129 fix round, AD32)
-        // + 6 marketplace decisions (T182) = 23.
+        // + 1 settlement clearance (T129 fix round, AD32) = 17.
         // The bot recovery triage action (T103b-2) left with T132 — the
         // platform runs no Steam bots, so no admin triages a recovery item.
-        Assert.Equal(23, actions.Count);
+        Assert.Equal(17, actions.Count);
         Assert.Contains(AuditAction.SYSTEM_SETTING_CHANGED, actions);
         Assert.Contains(AuditAction.REFUND_BLOCKED, actions);
         Assert.Contains(AuditAction.FRAUD_FLAG_CREATED, actions);
@@ -143,9 +130,7 @@ public class AuditLogCategoryMapTests
                 AuditAction.SANCTIONS_LIST_ADDRESS_ADDED,
                 AuditAction.SANCTIONS_LIST_ADDRESS_REMOVED,
                 AuditAction.PLATFORM_OUTAGE_DETECTED,
-                AuditAction.OUTBOUND_ROW_CLOSURE_REFUSED, // T157
-                AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED, // T182
-                AuditAction.OUTBOUND_ROW_RETRY_REFUSED, // T179, inserted last
+                AuditAction.OUTBOUND_ROW_CLOSURE_REFUSED, // T157, inserted last
             },
             actions);
     }

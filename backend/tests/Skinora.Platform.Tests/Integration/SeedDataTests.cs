@@ -106,8 +106,8 @@ public class SeedDataTests : IntegrationTestBase
         // + 2 T172s site-visit rows (seed indices 87–88: retention.visit_days,
         //   monitoring.visit_event_daily_cap).
         var rows = await Context.Set<SystemSetting>().ToListAsync();
-        Assert.Equal(129, rows.Count);
-        Assert.Equal(129, rows.Select(r => r.Key).Distinct().Count());
+        Assert.Equal(85, rows.Count);
+        Assert.Equal(85, rows.Select(r => r.Key).Distinct().Count());
     }
 
     [Fact]
@@ -201,50 +201,6 @@ public class SeedDataTests : IntegrationTestBase
             "gas_fee_protection_ratio",
             "hot_wallet.monitor_cron",
             "hot_wallet.trx_balance_minimum",
-            // T182 — the marketplace (06 §9.7), all shipped with a default.
-            "marketplace.approval_timeout_minutes",
-            "marketplace.background_inventory_reads_per_hour",
-            "marketplace.buyer_ban_hours",
-            "marketplace.buyer_open_order_limit",
-            "marketplace.buyer_open_order_limit_new_account",
-            "marketplace.buyer_pending_per_seller_limit",
-            "marketplace.buyer_pending_per_seller_limit_new_account",
-            "marketplace.buyer_preapproval_close_limit",
-            "marketplace.buyer_preapproval_close_limit_new_account",
-            "marketplace.buyer_unpaid_limit",
-            "marketplace.buyer_unpaid_limit_new_account",
-            "marketplace.delivery_timeout_minutes",
-            "marketplace.enabled",
-            "marketplace.ethereum.enabled",
-            "marketplace.ethereum.payment_grace_minutes",
-            "marketplace.failed_buy_attempt_limit",
-            "marketplace.failed_buy_attempt_limit_new_account",
-            "marketplace.high_volume_amount_usdt",
-            "marketplace.high_volume_order_count",
-            "marketplace.high_volume_period_hours",
-            "marketplace.listing_expiry_notice_days",
-            "marketplace.listing_lifetime_days",
-            "marketplace.listing_limit",
-            "marketplace.listing_limit_new_account",
-            "marketplace.payment_timeout_minutes",
-            "marketplace.payout_queue_close_usdt",
-            "marketplace.payout_queue_reopen_ratio",
-            "marketplace.payout_share_ratio",
-            "marketplace.payout_wait_alarm_hours",
-            "marketplace.price_above_ratio",
-            "marketplace.price_below_ratio",
-            "marketplace.refund_share_ratio",
-            "marketplace.seller_ban_distinct_buyers",
-            "marketplace.seller_ban_event_count",
-            "marketplace.seller_ban_hours",
-            "marketplace.seller_ban_window_days",
-            "marketplace.seller_undelivered_limit",
-            "marketplace.seller_undelivered_limit_new_account",
-            "marketplace.steam_inventory_reads_per_minute",
-            "marketplace.steam_price_enabled",
-            "marketplace.tron.enabled",
-            "marketplace.tron.order_cap",
-            "marketplace.tron.payment_grace_minutes",
             "min_refund_threshold_ratio",
             // T172s — most visit steps written per UTC day (500 000).
             "monitoring.visit_event_daily_cap",
@@ -282,8 +238,6 @@ public class SeedDataTests : IntegrationTestBase
             "retention.batch_size_outbox",
             "retention.batch_size_user_login_log",
             "retention.external_idempotency_days",
-            // T182 — unconverted orders and closed listings (365 days).
-            "retention.marketplace_days",
             "retention.orphan_notification_days",
             "retention.outbox_message_days",
             "retention.processed_event_days",

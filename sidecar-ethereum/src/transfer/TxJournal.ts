@@ -58,11 +58,7 @@ export interface MinedState {
 }
 
 export interface JournalRecord {
-  /**
-   * `transfer:<BlockchainTransaction.Id>` / `cold:<ColdWalletTransfer.Id>` /
-   * `fuel:<id>`; T179 — `…:r<n>` for the n-th signature that replaced a
-   * transaction the chain reverted ({@link replaces}).
-   */
+  /** `transfer:<BlockchainTransaction.Id>` / `cold:<ColdWalletTransfer.Id>` / `fuel:<id>`. */
   readonly id: string;
   readonly purpose: TransferPurpose;
   readonly refundType: string | null;
@@ -105,11 +101,6 @@ export interface JournalRecord {
   readonly fuelFor?: FuelRequestIdentity | null;
   /** T172b — the operator permit that let this deposit refund past the 24-hour cap. */
   readonly depositRefundPermitId?: string | null;
-  /**
-   * T179 — the hash this signature replaces: the same request's earlier
-   * transaction, read final and reverted on chain before this one was signed.
-   */
-  readonly replaces?: string | null;
 }
 
 /** What a fuel record remembers of the request it was sent for (T153). */
@@ -132,23 +123,7 @@ export function recordFeeCapWei(record: JournalRecord): bigint | null {
 }
 
 const ID_PATTERN =
-  /^(transfer|cold|fuel):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(:r[1-9][0-9]{0,3})?$/;
-
-/** T179 — the id of a request's n-th replacement signature; 0 is the request's own id. */
-export function generationId(baseId: string, generation: number): string {
-  return generation === 0 ? baseId.toLowerCase() : `${baseId.toLowerCase()}:r${generation}`;
-}
-
-/** T179 — which signature of its request a record is (0 = the first). */
-export function generationOf(id: string): number {
-  const match = /:r([0-9]+)$/.exec(id);
-  return match ? Number(match[1]) : 0;
-}
-
-/** The request's GUID: no prefix, no generation. */
-export function requestGuidOf(id: string): string {
-  return id.slice(id.indexOf(':') + 1).replace(/:r[0-9]+$/, '');
-}
+  /^(transfer|cold|fuel):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** Whether an id is one this journal can store (prefix + GUID — safe as a file name). */
 export function isJournalId(id: string): boolean {
@@ -156,7 +131,7 @@ export function isJournalId(id: string): boolean {
 }
 
 function fileName(id: string): string {
-  return id.toLowerCase().replaceAll(':', '-') + '.json';
+  return id.toLowerCase().replace(':', '-') + '.json';
 }
 
 /** Writes a file so that a crash leaves either the previous or the new content. */
@@ -224,14 +199,6 @@ export class TxJournal {
 
   get(id: string): JournalRecord | undefined {
     return this.records.get(id.toLowerCase());
-  }
-
-  /** T179 — every signature of one request, oldest first. */
-  generations(baseId: string): JournalRecord[] {
-    const base = baseId.toLowerCase();
-    return this.all()
-      .filter((r) => r.id === base || r.id.startsWith(`${base}:r`))
-      .sort((a, b) => generationOf(a.id) - generationOf(b.id));
   }
 
   findByHash(hash: string): JournalRecord | undefined {

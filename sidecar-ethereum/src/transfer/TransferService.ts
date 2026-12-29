@@ -37,7 +37,7 @@ import {
 } from './SignerPolicy.js';
 import { assertUsdtSendable } from './TokenSafety.js';
 import type { TransferGuard } from './TransferGuard.js';
-import { generationId, generationOf, recordFeeCapWei, requestGuidOf } from './TxJournal.js';
+import { recordFeeCapWei } from './TxJournal.js';
 import type {
   JournalAttempt,
   JournalRecord,
@@ -142,24 +142,12 @@ export const REFUND_TYPES = [
 ] as const;
 export type RefundType = (typeof REFUND_TYPES)[number];
 
-/**
- * T179 (⚠ PARA) — the row was opened again after its transaction reverted:
- * the hash the backend proved reverted. Absent for every other send. Only this
- * lets a request the journal knows be signed again, and only after this
- * service has itself read that hash final and reverted (08 §3.7.6).
- */
-interface ReplacingRequest {
-  replacesRevertedTxHash?: string | null;
-}
-
-export interface PayoutRequest extends ReplacingRequest {
+export interface PayoutRequest {
   blockchainTransactionId: string;
   toAddress: string;
   amount: string;
   token: TokenSymbol;
   feeCapUsd: string;
-  /** T179 — the hot wallet the backend recorded as the row's sender; absent = not checked. */
-  expectedFromAddress?: string;
 }
 
 /**
@@ -169,7 +157,7 @@ export interface PayoutRequest extends ReplacingRequest {
  */
 export type RefundSource = 'DEPOSIT' | 'HOT_WALLET';
 
-export interface RefundRequest extends ReplacingRequest {
+export interface RefundRequest {
   blockchainTransactionId: string;
   /** T158 (f) — default `DEPOSIT`. */
   source?: RefundSource;
@@ -182,11 +170,9 @@ export interface RefundRequest extends ReplacingRequest {
   refundType: RefundType;
   /** T152 düzeltme turu — refunds are capped too (yönetici kararı 2026-10-18). */
   feeCapUsd: string;
-  /** T179 — like a payout's; only a `HOT_WALLET` refund carries it. */
-  expectedFromAddress?: string;
 }
 
-export interface SweepRequest extends ReplacingRequest {
+export interface SweepRequest {
   blockchainTransactionId: string;
   depositIndex: number;
   depositAddress: string;
@@ -350,36 +336,6 @@ interface FuelContext {
   readonly ethUsdMicros: bigint | null;
 }
 
-/**
- * T179 — what the journal and the chain say about one request, for the
- * backend's retry tool. Read-only.
- */
-export interface SigningRecord {
-  /** The request's latest signature, or null when the journal holds none. */
-  readonly record: {
-    readonly generation: number;
-    /** Every hash signed for it (fee bumps included), oldest first. */
-    readonly hashes: readonly string[];
-    readonly replaces: string | null;
-    readonly nonceConflict: boolean;
-    /** Read from the chain now; null = none of the hashes is in a block. */
-    readonly mined: {
-      readonly txHash: string;
-      readonly status: number | null;
-      readonly final: boolean;
-    } | null;
-  } | null;
-  /** The sending account: is the journal's memory of it complete? */
-  readonly sender: {
-    readonly address: string;
-    readonly journalNext: number;
-    readonly latestNonce: number;
-    readonly pendingNonce: number;
-    /** Nonces used on chain that no journal record holds. */
-    readonly missingNonces: number;
-  };
-}
-
 interface SendPlan {
   readonly id: string;
   readonly purpose: TransferPurpose;
@@ -393,10 +349,6 @@ interface SendPlan {
   readonly amountUnits: bigint;
   readonly capFlow: CappedFlow | null;
   readonly capUsdMicros: bigint | null;
-  /** T179 — the reverted hash this signature replaces. */
-  readonly replaces?: string | null;
-  /** T179 — a hot-wallet send: the sender the backend committed with the row. */
-  readonly expectedFrom?: string | null;
 }
 
 /** What a request IS — compared with a journalled record; nothing here reads configuration. */
@@ -478,14 +430,6 @@ function transientUnlessRevert(err: unknown): unknown {
   return err;
 }
 
-/** T179 — the answers that make the backend forget it handed the row over (08 §11.5). */
-function saysNothingWasSigned(err: unknown): boolean {
-  return (
-    err instanceof TransferDeferredError ||
-    (err instanceof SidecarError && err.code === 'DAILY_OUTFLOW_LIMIT_EXCEEDED')
-  );
-}
-
 export class TransferService {
   /** Per sender: nonce reads and journal writes of one account never interleave. */
   private readonly locks = new KeyedMutex();
@@ -527,8 +471,7 @@ export class TransferService {
       refundType: null,
       signer: 'HOT',
     };
-    const replaces = request.replacesRevertedTxHash ?? null;
-    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, replaces, (id) => {
+    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, (id) => {
       const hot = this.requireHotWallet();
       this.requireToken(request.token, 'USDT', 'payout');
       this.deps.guard.assertSingleTransferLimit(units);
@@ -545,7 +488,6 @@ export class TransferService {
         amountUnits: units,
         capFlow: 'PAYOUT',
         capUsdMicros: this.capOf(request.feeCapUsd),
-        expectedFrom: request.expectedFromAddress ?? null,
       };
     });
   }
@@ -572,8 +514,7 @@ export class TransferService {
       refundType: request.refundType,
       signer: 'DEPOSIT',
     };
-    const replaces = request.replacesRevertedTxHash ?? null;
-    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, replaces, (id) => {
+    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, (id) => {
       const wrongToken = request.refundType === 'WRONG_TOKEN_REFUND';
       if (request.token === 'USDC' && !wrongToken) {
         throw new SidecarError(
@@ -629,8 +570,7 @@ export class TransferService {
       refundType: request.refundType,
       signer: 'HOT',
     };
-    const replaces = request.replacesRevertedTxHash ?? null;
-    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, replaces, (id) => {
+    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, (id) => {
       const hot = this.requireHotWallet();
       if (request.refundType === 'WRONG_TOKEN_REFUND') {
         throw new SidecarError(
@@ -654,7 +594,6 @@ export class TransferService {
         amountUnits: units,
         capFlow: 'HOT_REFUND',
         capUsdMicros: this.capOf(request.feeCapUsd),
-        expectedFrom: request.expectedFromAddress ?? null,
       };
     });
   }
@@ -671,8 +610,7 @@ export class TransferService {
       refundType: null,
       signer: 'DEPOSIT',
     };
-    const replaces = request.replacesRevertedTxHash ?? null;
-    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, replaces, (id) => {
+    return this.submit(`transfer:${request.blockchainTransactionId}`, identity, (id) => {
       // T160c — USDT (the sale's sweep and the refund fees it withheld) or
       // USDC (the refund fee a wrong-token refund withheld in the token it
       // returned). Either way the destination is the pinned hot wallet, and
@@ -709,7 +647,7 @@ export class TransferService {
       refundType: null,
       signer: 'HOT',
     };
-    return this.submit(`cold:${request.coldTransferId}`, identity, null, (id) => {
+    return this.submit(`cold:${request.coldTransferId}`, identity, (id) => {
       const hot = this.requireHotWallet();
       this.requireToken(request.token, 'USDT', 'cold transfer');
       this.deps.guard.assertColdDestination(request.toColdAddress);
@@ -728,54 +666,6 @@ export class TransferService {
         capUsdMicros: this.capOf(request.feeCapUsd),
       };
     });
-  }
-
-  // ---- The retry tool's read (POST /api/transfer/signing-record, T179) --------
-
-  /** What this service remembers of one request and of the account that sends it. */
-  async signingRecord(blockchainTransactionId: string, from: string): Promise<SigningRecord> {
-    const sender = canonicalAddress(from);
-    const last = this.deps.journal.generations(`transfer:${blockchainTransactionId}`).at(-1);
-    let record: SigningRecord['record'] = null;
-    if (last) {
-      const receipt = await this.findMined(last);
-      record = {
-        generation: generationOf(last.id),
-        hashes: last.attempts.map((a) => a.hash),
-        replaces: last.replaces ?? null,
-        nonceConflict: last.conflict !== null,
-        mined: receipt
-          ? {
-              txHash: receipt.transactionHash.toLowerCase(),
-              status: receipt.status,
-              final: await this.isFinal(receipt),
-            }
-          : null,
-      };
-    }
-
-    const head = await this.deps.rpc.getBlockHeader('latest');
-    const latestNonce = await this.deps.rpc.getTransactionCount(sender, head.number);
-    const pendingNonce = await this.deps.rpc.getPendingTransactionCount(sender);
-    // A nonce a foreign transaction took is not accounted for by the record it displaced.
-    const nonces = new Set(
-      this.deps.journal
-        .bySender(sender)
-        .filter((r) => r.conflict === null)
-        .map((r) => r.nonce),
-    );
-    const used = Math.max(latestNonce, pendingNonce);
-    const held = [...nonces].filter((n) => n < used).length;
-    return {
-      record,
-      sender: {
-        address: sender,
-        journalNext: [...nonces].reduce((next, n) => Math.max(next, n + 1), 0),
-        latestNonce,
-        pendingNonce,
-        missingNonces: used - held,
-      },
-    };
   }
 
   // ---- Status (GET /api/transfer/status/:txHash) -----------------------------
@@ -1077,34 +967,16 @@ export class TransferService {
    * One request: under the id's lock, the journal answers first (replay, no
    * configuration read); only an id the journal does not hold is planned —
    * every configuration check runs there — and signed under the sender's lock.
-   *
-   * T179 (⚠ PARA) — `replaces` names a transaction of this request the chain
-   * reverted. It is signed again at most once per reverted hash: a repeat of
-   * the same question finds the record that already replaced it.
    */
   private submit(
     rawId: string,
     identity: RequestIdentity,
-    replaces: string | null,
-    planOf: (id: string) => SendPlan,
+    plan: (id: string) => SendPlan,
   ): Promise<SendResult> {
-    const baseId = rawId.toLowerCase();
-    const reverted = replaces?.toLowerCase() ?? null;
-    const plan = (id: string): SendPlan => ({ ...planOf(id), replaces: reverted });
-    return this.idLocks.run(baseId, async () => {
-      const generations = this.deps.journal.generations(baseId);
-      const existing = generations.at(-1);
-      let id = baseId;
-      if (existing) {
-        if (reverted === null) return this.replay(existing, existing.id, identity);
-        const next = await this.replacementOf(generations, existing, reverted, identity);
-        if (next === null) return this.replay(existing, existing.id, identity);
-        id = next;
-      } else if (reverted !== null) {
-        // The journal was lost: the chain alone says the earlier one reverted.
-        const planned = plan(baseId);
-        await this.requireRevertedOnChain(reverted, planned.from, planned.contract);
-      }
+    const id = rawId.toLowerCase();
+    return this.idLocks.run(id, async () => {
+      const existing = this.deps.journal.get(id);
+      if (existing) return this.replay(existing, id, identity);
       // Only a fuel so far (bulgu e): the id is taken by the request it fuels.
       const fuel = id.startsWith('transfer:')
         ? this.deps.journal.get(TransferService.fuelIdOf(id))
@@ -1133,116 +1005,12 @@ export class TransferService {
     });
   }
 
-  /**
-   * T179 (⚠ PARA) — the id under which `reverted` is signed again, or null:
-   * the request's latest signature is still the answer (it already replaced
-   * that hash, or it is not final and reverted). Another request's parameters
-   * and a hash this request never had are refused.
-   */
-  private async replacementOf(
-    generations: readonly JournalRecord[],
-    latest: JournalRecord,
-    reverted: string,
-    identity: RequestIdentity,
-  ): Promise<string | null> {
-    this.assertSameRequest(latest, latest.id, identity);
-    const carries = (r: JournalRecord): boolean => r.attempts.some((a) => a.hash === reverted);
-    if (!carries(latest)) {
-      if (generations.some((r) => carries(r) || r.replaces === reverted)) return null;
-      logger.error(
-        { id: latest.id, reverted },
-        'REVERTED HASH MISMATCH — asked to replace a hash this request never had; refused (T179)',
-      );
-      throw new SidecarError(
-        `Request ${latest.id} never carried ${reverted} — nothing signed (08 §3.7.6).`,
-        'REVERTED_HASH_MISMATCH',
-        false,
-      );
-    }
-    if (latest.conflict) return null;
-    try {
-      const receipt = await this.findMined(latest);
-      if (!receipt || receipt.status !== 0 || !(await this.isFinal(receipt))) return null;
-      logger.warn(
-        { id: latest.id, reverted: receipt.transactionHash },
-        'The earlier transaction is final and reverted — the request is signed again (T179)',
-      );
-    } catch (err) {
-      throw transientUnlessRevert(err);
-    }
-    return generationId(`transfer:${requestGuidOf(latest.id)}`, generationOf(latest.id) + 1);
-  }
-
-  /**
-   * T179 (⚠ PARA) — no journal record of the request (a lost journal): the
-   * hash must be on chain, final, reverted, sent by this account to this token
-   * contract. Not there or not final yet is asked again; anything else is
-   * refused for good.
-   */
-  private async requireRevertedOnChain(
-    reverted: string,
-    from: string,
-    contract: string,
-  ): Promise<void> {
-    let receipt: TransactionReceipt | null;
-    let final: boolean;
-    try {
-      receipt = await this.deps.rpc.getTransactionReceipt(reverted);
-      final = receipt !== null && (await this.isFinal(receipt));
-    } catch (err) {
-      throw transientUnlessRevert(err);
-    }
-    if (!receipt || !final) {
-      throw new SidecarError(
-        `${reverted} is not final on chain — nothing signed; asked again later (08 §3.7.6).`,
-        'REVERTED_HASH_NOT_FINAL',
-        true,
-      );
-    }
-    if (
-      receipt.status !== 0 ||
-      !sameAddress(receipt.from, from) ||
-      receipt.to === null ||
-      !sameAddress(receipt.to, contract)
-    ) {
-      throw new SidecarError(
-        `${reverted} is not a reverted transfer of this request's account and token — nothing signed (08 §3.7.6).`,
-        'REVERTED_HASH_MISMATCH',
-        false,
-      );
-    }
-  }
-
   /** T172b — a refund the DEPOSIT key signs: the transfers the deposit refund cap weighs. */
   private static isDepositRefund(plan: SendPlan): boolean {
     return plan.purpose === 'REFUND' && plan.signer === 'DEPOSIT';
   }
 
-  /**
-   * T179 (doğrulama tur 1, bulgu 1, 4. adım — ⚠ PARA) — "wait" tells the
-   * backend that nothing is signed under this id, and it forgets that it ever
-   * handed the row over; a refund can then open next to it. The caps and the
-   * fee are weighed before the nonce is read, so with a lost journal that
-   * answer would hide the very transaction the journal lost. Before such an
-   * answer leaves, the nonce rule speaks: JOURNAL_BEHIND_CHAIN wins.
-   */
   private async signNew(plan: SendPlan): Promise<SendResult> {
-    const progress = { nonceRead: false };
-    try {
-      return await this.checkAndSign(plan, progress);
-    } catch (err) {
-      if (!progress.nonceRead && saysNothingWasSigned(err)) {
-        const head = await this.deps.rpc.getBlockHeader('latest');
-        await this.nextNonce(plan.from, head.number);
-      }
-      throw err;
-    }
-  }
-
-  private async checkAndSign(
-    plan: SendPlan,
-    progress: { nonceRead: boolean },
-  ): Promise<SendResult> {
     // T172b — the deposit refund cap, before any RPC read, fee or fuel: over
     // it the refund waits and nothing (no fuel either) is sent. Which key
     // signs is the service's own decision (the request's source picks the
@@ -1255,7 +1023,7 @@ export class TransferService {
         depositRefundPermitId = this.deps.guard.assertDepositRefundDailyLimit(
           plan.amountUnits,
           this.deps.journal.all(),
-          { blockchainTransactionId: requestGuidOf(plan.id), recipient: plan.recipient },
+          { blockchainTransactionId: plan.id.slice('transfer:'.length), recipient: plan.recipient },
         );
       } catch (err) {
         throw this.deferral(plan, err);
@@ -1263,21 +1031,6 @@ export class TransferService {
     }
     const rpc = this.deps.rpc;
     const head = await rpc.getBlockHeader('latest');
-
-    // T179 (⚠ PARA) — the backend committed this sender with the row; signed by
-    // another account, the send would later be looked for where it is not. The
-    // expected account may have signed the row before the wallet changed, in a
-    // journal that was lost: its nonces speak before "wait" does.
-    if (plan.expectedFrom && !sameAddress(plan.expectedFrom, plan.from)) {
-      await this.nextNonce(canonicalAddress(plan.expectedFrom), head.number);
-      throw this.deferral(
-        plan,
-        new TransferDeferredError(
-          `The backend expects hot wallet ${plan.expectedFrom}, this service signs with ${plan.from} — nothing signed; restart both with the same address (DEPLOY_RUNBOOK "Adres değiştirme yordamı").`,
-          'HOT_WALLET_MISMATCH',
-        ),
-      );
-    }
 
     if (sameAddress(plan.contract, this.deps.tokenContracts.USDT)) {
       await assertUsdtSendable(rpc, plan.contract, plan.recipient, head.number);
@@ -1321,7 +1074,6 @@ export class TransferService {
     // The sender's nonce first: a deposit whose journal is behind the chain
     // is never fuelled (the fuel would only wait there).
     const nonce = await this.nextNonce(plan.from, head.number);
-    progress.nonceRead = true;
 
     const balance = await rpc.getBalance(plan.from, head.number);
     if (plan.signer === 'DEPOSIT') {
@@ -1388,7 +1140,6 @@ export class TransferService {
       conflictSuspectedAt: null,
       conflict: null,
       ...(depositRefundPermitId !== null ? { depositRefundPermitId } : {}),
-      ...(plan.replaces ? { replaces: plan.replaces } : {}),
     };
     // T172b — the operator permit is spent by this signature (sahip kararı
     // 2026-10-23): durably used before the record that makes it count.
@@ -1531,8 +1282,11 @@ export class TransferService {
     );
   }
 
-  /** The same id asked with other parameters than the ones it was signed with is refused. */
-  private assertSameRequest(existing: JournalRecord, id: string, identity: RequestIdentity): void {
+  private async replay(
+    existing: JournalRecord,
+    id: string,
+    identity: RequestIdentity,
+  ): Promise<SendResult> {
     const same =
       existing.purpose === identity.purpose &&
       existing.token === identity.token &&
@@ -1549,14 +1303,6 @@ export class TransferService {
         identity,
       );
     }
-  }
-
-  private async replay(
-    existing: JournalRecord,
-    id: string,
-    identity: RequestIdentity,
-  ): Promise<SendResult> {
-    this.assertSameRequest(existing, id, identity);
     if (existing.conflict) {
       throw new SidecarError(
         `Request ${id}: its nonce was used by a transaction this service did not sign — not delivered; investigate.`,
@@ -1893,10 +1639,7 @@ export class TransferService {
 
   // ---- Fuel (T153 — 08 §3.7.5) -----------------------------------------------
 
-  /**
-   * `transfer:<guid>` → `fuel:<guid>` — the one fuel record a signature may
-   * ever have (T179: a replacement signature `…:r<n>` has its own).
-   */
+  /** `transfer:<guid>` → `fuel:<guid>` — the one fuel record a request may ever have. */
   private static fuelIdOf(requestId: string): string {
     return `fuel:${requestId.slice(requestId.indexOf(':') + 1)}`;
   }

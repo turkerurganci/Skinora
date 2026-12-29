@@ -68,7 +68,7 @@ public sealed class HeartbeatJob : IHeartbeatJob
             {
                 _logger.LogCritical(
                     scheduleEx,
-                    "Heartbeat could not reschedule itself — the job chain keeper restarts the chain.");
+                    "Heartbeat could not reschedule itself — chain broken until restart.");
             }
         }
     }

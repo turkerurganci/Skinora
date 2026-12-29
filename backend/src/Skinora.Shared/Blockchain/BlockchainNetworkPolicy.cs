@@ -142,7 +142,7 @@ public sealed record BlockchainNetworkPolicy(
     /// through ONE rate pacer (200 CU/s — 08 §3.7.4): one address costs 72 CU
     /// (<c>eth_getBalance</c> 20 + <c>eth_call</c> 26 × 2 tokens), 0.36 s with
     /// the pacer to itself. The pacer is shared with the payment scanner and
-    /// the service's 6-hourly reconciliation and interleaves per CALL: each of
+    /// the service's hourly reconciliation and interleaves per CALL: each of
     /// an address's 3 calls waits at most one scanner <c>eth_getLogs</c>
     /// (60 CU) and one reconciliation call (≤ 26 CU) ahead of it, so the worst
     /// case per address is 3 × (60 + 26) + 72 = 330 CU = 1.65 s, and a chunk

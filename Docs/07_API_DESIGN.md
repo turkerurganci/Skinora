@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §9.37 yeniden gönderme aracı, AD66–AD70. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.46** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi: §7–§9 bugünü, §13 hedefi anlatır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -36,17 +36,13 @@ Bu doküman, Skinora platformunun frontend-backend API iletişimini tanımlar. T
 | Steam | 1 |
 | Transactions | 14 |
 | Notifications | 4 |
-| Admin | 45 |
+| Admin | 40 |
 | Platform | 2 |
-| **Toplam REST** | **94** |
+| **Toplam REST** | **89** |
 | SignalR Hub | 2 |
-| **Genel Toplam** | **96** |
-| Pazar yeri (MK1–MK4, T189) | 4 |
-| **Toplam REST** | **93** |
-| SignalR Hub | 2 |
-| **Genel Toplam** | **95** |
+| **Genel Toplam** | **91** |
 
-> Pazar yerinin öteki uçları (MK5–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
+> Pazar yerinin hedef uçları (MK1–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
 
 ### 1.2 Base URL
 
@@ -107,7 +103,9 @@ PATCH kullanılmaz — MVP için PUT yeterli.
 | Token yenileme | `POST /api/v1/auth/refresh` — cookie'den refresh token okunur |
 | Access token storage | JavaScript belleğinde (memory), cookie'ye yazılmaz |
 
-**Public endpoint'ler (auth gerektirmeyen):** P1, P2, P3, A1, A2, T5 (public varyant), U5, MK1–MK4 (§13.1).
+**Public endpoint'ler (auth gerektirmeyen):** P1, P2, P3, A1, A2, T5 (public varyant), U5.
+
+> **Hedef (pazar yeri):** MK1–MK4 de girişsizdir (§13.1).
 
 ### 2.4 Response Envelope (K4)
 
@@ -234,11 +232,8 @@ X-RateLimit-Reset: 1710600000
 | Admin yazma | 1 dk | 30 |
 | Public | 1 dk | 30 |
 | Ziyaret ölçümü (P4, T172s) — IP başına | 1 dk | 120 |
-| Pazar yeri okuma (`market-read`, T189) — girişliyse kullanıcı, değilse IP | 1 dk | 60 |
-| Pazar yeri Steam (`market-steam`, T189; kullanan uç henüz yok) — kullanıcı | 1 dk | 10 |
-| Herkese açık profil (U5, `public-profile`, T189) | 1 dk | Girişsiz IP başına 10, girişli kişi başına 30 |
 
-Son üç grupta IPv6 ziyaretçi tek adresiyle değil /64 ağıyla sayılır: bir ev bağlantısının o kadar adresi vardır (öneriyle kaydedildi — ⚠).
+> **Hedef (pazar yeri):** `market-read`, `market-steam` ve U5 için ayrı grup — §13.1.
 
 > **P4 istisnası:** limit aşıldığında ve sayaç deposu erişilemezken cevap yine 204'tür ve yukarıdaki header'lar yazılmaz (§10.4).
 
@@ -631,8 +626,6 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 }
 ```
 
-> **Kanal (T181, §13.9):** `completedTransactionCount` yalnız P2P işlemleridir. `successfulTransactionRate` ve `reputationScore` iki kanalı birlikte sayar (02 §24.1).
-
 ### 5.3 U3 — `PUT /users/me/wallet/seller`
 
 **Amaç:** Satıcı ödeme adresi kaydet/güncelle (S08).
@@ -680,7 +673,7 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 
 ### 5.5 U5 — `GET /users/:steamId`
 
-> **İstek sınırı (T189, §13.1):** girişsizde IP başına dakikada 10, girişlide kişi başına 30. Cevap değişmedi.
+> **Hedef (pazar yeri, §13.1; kodda yok):** uç kendi istek sınırına alınır; cevabı değişmez.
 
 **Amaç:** Public profil (S09, S07 C04 user card).
 
@@ -1028,7 +1021,7 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 ### 7.1 T1 — `GET /transactions`
 
-**Amaç:** Kullanıcının işlem listesi (S05). Yalnız P2P işlemleri (T181, §13.9).
+**Amaç:** Kullanıcının işlem listesi (S05).
 
 | Konu | Değer |
 |------|-------|
@@ -1086,7 +1079,7 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 ### 7.2 T2 — `POST /transactions`
 
-> **Pazar yeri (§13.9; T184):** eşyanın satıcı onayı bekleyen siparişi varsa 422 `ITEM_HAS_MARKET_ORDER` + `details.orderId`; satıştaki eşyanın ilanı aynı işlemde kapanır ve cevap `closedListingId` taşır. İlan yoksa bu alan hiç dönmez.
+> **Hedef (pazar yeri, §13.9; kodda yok):** yeni ret 422 `ITEM_HAS_MARKET_ORDER`; satıştaki eşyanın ilanı kendiliğinden kapanır.
 
 **Amaç:** Yeni işlem oluşturma (S06, 03 §2.2).
 
@@ -1960,10 +1953,8 @@ Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint 
 | `MANAGE_DISPUTES` | İtirazları çöz (AD29) + eskale edilmiş mutabakatı satıcı lehine kapatma (AD32) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet (AD22, AD23, AD24) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle (AD43–AD51, T172s) |
-| `VIEW_MARKET` | Pazar yeri ekranını görüntüle (§13.8; uçlar henüz yok, T182) |
-| `MANAGE_MARKET` | Pazar yeri incelemesini sonuçlandır, ilan kaldır (§13.8; uçlar henüz yok, T182) |
 
-> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **15 giriş**).
+> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **13 giriş**).
 
 ### 9.1 AD1 — `GET /admin/dashboard`
 
@@ -2208,6 +2199,8 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.8 AD8 — `GET /admin/settings`
 
+> **Hedef (pazar yeri, §13.9; kodda yok):** yeni kategori `marketplace` (06 §9.7).
+
 **Amaç:** Platform parametreleri (S17). Permission: `MANAGE_SETTINGS`.
 
 **Response (200) `data`:**
@@ -2228,10 +2221,10 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 }
 ```
 
-**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`, `marketplace` (T182; 06 §9.7'nin 44 ayarı)
+**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`
 
 > **Notlar:**
-> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**133 giriş**: 129 `SystemSetting` satırı, 44'ü pazar yerinin (T182), + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; 2026-12-29 sayımı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
+> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**79 giriş**: 75 `SystemSetting` satırı + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; T149 sayımı, satır önceki turlarda 66'da kalmıştı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
 > - `valueType` ∈ `number` (int/decimal) | `boolean` | `string`. `value`, henüz yapılandırılmamış anahtarlarda `null` döner (06 §3.17 `IsConfigured = false`).
 > - `isEditable` (bool, varsayılan `true`): `false` olan girişler **deployment yapılandırmasıdır**, `SystemSetting` satırları yoktur ve değerleri ortam değişkeninden okunur — bugün yalnız `reconciliation.hot_wallet_address` ve `reconciliation.cold_wallet_address` (05 §3.3, owner kararı 2026-09-16). S17 bu satırları düzenleme düğmesi olmadan gösterir; yine de denenirse AD9 422 `SETTING_READ_ONLY` döner.
 > - DTO **etki-kapsamı** alanı taşımaz; S17 UI etkiyi (yeni işlem / runtime) kategoriden türetir (04 §8.6).
@@ -2239,9 +2232,7 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.9 AD9 — `PUT /admin/settings/:key`
 
-> **Pazar yeri (T182):** `marketplace.enabled` T207'ye kadar `true` yapılamaz; 400 `VALIDATION_ERROR` döner. Bir ayarı bağlı olduğu ayarla çelişen değere getirmek de 400'dür (06 §9.7 "Sınır"; ör. yeni hesap sınırı olağan sınırı aşamaz, `marketplace.tron.order_cap` 0 iken TRON açılamaz).
->
-> **Hedef (pazar yeri, §13.8; kodda yok, T207):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
+> **Hedef (pazar yeri, §13.8; kodda yok):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
 
 **Amaç:** Tek parametre güncelleme (S17). Permission: `MANAGE_SETTINGS`.
 
@@ -2268,6 +2259,8 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
 > Alt bölüm numarası bilinçli korundu — §9.11 ve sonrası referanslarının kayması engellendi.
 
 ### 9.11 AD11 — `GET /admin/roles`
+
+> **Hedef (pazar yeri, §13.8; kodda yok):** iki yeni yetki, `VIEW_MARKET` ve `MANAGE_MARKET`.
 
 **Amaç:** Rol listesi (S19). Permission: `MANAGE_ROLES`.
 
@@ -2297,9 +2290,7 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
     { "key": "VIEW_DISPUTES", "label": "İtirazları görüntüle" },
     { "key": "MANAGE_DISPUTES", "label": "İtirazları çöz" },
     { "key": "MANAGE_SANCTIONS", "label": "Sanctions listesi yönet" },
-    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" },
-    { "key": "VIEW_MARKET", "label": "Pazar yerini görüntüle" },
-    { "key": "MANAGE_MARKET", "label": "Pazar yerini yönet" }
+    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" }
   ]
 }
 ```
@@ -2491,9 +2482,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **İptal edilemez:** ITEM_DELIVERED (item alıcıya teslim edilmiş ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz; alıcı lehine tek çıkış AD29 dispute çözümüdür, §9.30), COMPLETED, CANCELLED_*, REFUNDED. Hold'daki işlem de reddedilir: hold bir statü değil, statünün üzerine binen bir bayraktır (`isOnHold`) — önce AD19c ile kaldırılır (§9.22).
 
-**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **T176 (⚠ PARA):** depozite gelmiş ama henüz işlenmemiş ödeme varsa (05 §12.7) o da satır satır iade edilir; işlem durumu tek başına ölçü değildir. **`paymentRefunded`:** `true`, kabul edilmiş ödemenin iadesinin **istendiğini** ya da iptalle birlikte henüz işlenmemiş bir ödemenin iadesinin açıldığını söyler. İstenen iade birkaç saniye sonra açılır; ağ ücreti düşünce eşiğin altında kalırsa **açılmaz**, para depozittedir ve yönetici alarm alır (cevap yine `true`'dur). `false`: iade istenmedi ve açılmadı — ödeme yok, işlenmemiş ödeme iade eşiğinin altında, ödemeye karar verilemedi, alıcının iade adresi yok ya da işlemde kaynağı bilinmeyen eski bir iade var. Karar verilemeyen ödeme sonraki taramalarda yeniden denenir, iadesi sonradan açılabilir. Denetim kaydındaki `PaymentRefunded` yalnız kabul edilmiş ödemenin iadesinin istendiğini söyler (05 §12.7). **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
-
-**Hatalar (T176 eki):** 409 `TRANSACTION_CHANGED_CONCURRENTLY` — işlem okunduktan sonra değişti (ör. tam o anda ödemeye karar verildi); hiçbir şey yazılmaz, yeniden denenir.
+**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
 
 **Hatalar:** 409 `INVALID_STATE_TRANSITION`, 422 `CANNOT_CANCEL_AT_DELIVERY_STAGE` (ITEM_DELIVERED+), 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
 
@@ -2543,7 +2532,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 }
 ```
 
-İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`). **T178 (⚠ PARA):** satıcı ödemesi dondurma sırasında zincirde onaylandıysa işlem hemen tamamlanır ve `status` `COMPLETED` döner. Tamamlanma o anda yazılamazsa cevap yine 200'dür (`ITEM_DELIVERED`); dakikalık tarama tamamlar.
+İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır.
 
 **CANCEL response (200) `data`:**
 ```json
@@ -2559,14 +2548,14 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 | `previousStatus` | CANCEL izinli mi | İade kuralları |
 |-------------------|------------------|----------------|
-| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir. İstisna (T176, ⚠ PARA): dondurma sırasında kesinleşmiş ödeme geç ödeme gibi iade edilir; `paymentRefunded` bu iade açıldıysa `true` döner (§9.20) |
-| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2). `paymentRefunded: true` iadenin istendiğini söyler; eşik altında kalırsa açılmaz, yönetici alarm alır (§9.20) |
+| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir |
+| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2) |
 | FLAGGED | Evet | İade yok — FLAGGED yalnız işlem oluşturma anında set edilir, o noktada ödeme henüz alınmamıştır (05 §4.2) |
 | ITEM_DELIVERED | **Hayır** | Item zaten alıcıda ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz. CANCEL reddedilir (422 `CANNOT_CANCEL_AT_DELIVERY_STAGE`), yalnızca RESUME izinli; alıcı lehine çıkış yolu AD29 dispute çözümüdür (§9.30) |
 
 > **Tasarım kararı:** ITEM_DELIVERED → EMERGENCY_HOLD → CANCEL zinciri yasaktır. Bu, AD19'daki "ITEM_DELIVERED'da standart iptal uygulanamaz" kuralıyla tutarlıdır. Admin bu durumda yalnızca RESUME yapabilir; exceptional resolution (ör. yanlış item teslimi) ayrı bir süreçle ele alınır. **(WP5)** Bu yetkilendirilmiş "ayrı süreç" admin dispute çözümüdür (AD29 §9.30): ITEM_DELIVERED'da açılan WRONG_ITEM/DELIVERY dispute'u buyer-favor çözüldüğünde işlem `AdminResolveRefund` ile `REFUNDED`'a geçer (alıcıya iade). Fiziksel item geri-alma WP6/manuel kapsamındadır.
 
-**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T176 — işlem o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
+**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi)
 
 ### 9.22a AD19d — `POST /admin/transactions/hold-by-user/:userId`
 
@@ -2656,7 +2645,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 ### 9.24 AD23 — `POST /admin/sanctions/addresses`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** onay bekleyen siparişlere sabitlenmiş adresler de taranır (T194). P2P işlemleri T177'den beri taranır (aşağıda).
+> **Hedef (pazar yeri, §13.9; kodda yok):** işlemlere sabitlenmiş adresler de taranır. P2P tarafı: backlog `SanctionsScanMissesPinnedAddresses`.
 
 **Amaç:** Listeye yeni yaptırımlı adres ekleme. Permission: `MANAGE_SANCTIONS`.
 
@@ -2677,11 +2666,9 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 **Yan etkiler:**
 - 06 §3.25 `SanctionedAddress` satırı yazılır (`ListedAt = CreatedAt`, `AddedByAdminId = caller`).
 - `AuditLog` SECURITY_EVENT kategorisinde yeni `SANCTIONS_LIST_ADDRESS_ADDED` aksiyon yazılır (06 §3.20).
-- **Retroaktif eşleşme kontrolü:** Yeni adres, **aynı ağda** mevcut bir kullanıcının ödeme ya da iade adresiyle (`UserWalletAddress`, T146 — Ethereum listesi de artık profil adresleriyle eşleşir) kanonik biçimde birebir eşleşirse → o kullanıcı için `FraudFlagType.SANCTIONS_MATCH` (`cascadeEmergencyHold = true`) tetiklenir; tüm aktif işlemleri EMERGENCY_HOLD'a alınır (03 §11a.3 ile aynı kural — admin tarafından adres eklemek de retro pipeline'ı tetikler). **T177 (⚠ GÜVENLİK):** aynı kural bitmemiş işlemlere **sabitlenmiş** adreslere de uygulanır: ödeme adresinde (satıcının ağ seçenekleri dahil) satıcı, iade adresinde alıcı. Kullanıcının bekleyen `SANCTIONS_MATCH` işareti varsa ikinci işaret açılmaz ama donmamış aktif işlemleri yine dondurulur. Adres kaydedildikten sonra istek iptal edilse de tarama tamamlanır.
-- **Tarama bir kullanıcıda hata verirse (T177, ⚠ GÜVENLİK):** öteki kullanıcılar yine işlenir, sonra istek 500 `INTERNAL_ERROR` ile döner; adres listeye **girmiştir**. Kaç kullanıcının işlenemediği loga yazılır (adres yazılmaz). Yönetici aynı isteği yineler: adres zaten listedeyken tarama yeniden çalışır, tamamlanırsa cevap her zamanki 409 `SANCTIONS_ADDRESS_ALREADY_LISTED`'dir, tamamlanmazsa yine 500. İşareti bekleyen ve işlemleri donmuş kullanıcıda yeni kayıt doğmaz. İnceleme bitip işaret kapatılmış ya da dondurma elle kaldırılmışsa ve adres hâlâ listedeyse, yinelenen istek kullanıcıyı yeniden işaretler / işlemini yeniden dondurur (girişteki kuralla aynı).
-- **Çıkmayı bekleyen para (T177, ⚠ PARA):** hedefi bu adres olan ödeme ve iadeler gönderilmez, bekler (AD40 `DESTINATION_SANCTIONED`; 05 §3.3). Bitmiş ya da iptal edilmiş işlemin iadesi de buna dahildir.
+- **Retroaktif eşleşme kontrolü:** Yeni adres, **aynı ağda** mevcut bir kullanıcının ödeme ya da iade adresiyle (`UserWalletAddress`, T146 — Ethereum listesi de artık profil adresleriyle eşleşir) kanonik biçimde birebir eşleşirse → o kullanıcı için `FraudFlagType.SANCTIONS_MATCH` (`cascadeEmergencyHold = true`) tetiklenir; tüm aktif işlemleri EMERGENCY_HOLD'a alınır (03 §11a.3 ile aynı kural — admin tarafından adres eklemek de retro pipeline'ı tetikler).
 
-**Hatalar:** 400 `VALIDATION_ERROR` (format / network / source / reason uzunluğu), 400 `INVALID_WALLET_ADDRESS` (seçilen ağın adres doğrulaması başarısız), 409 `SANCTIONS_ADDRESS_ALREADY_LISTED` (aktif olarak listede; geriye dönük tarama yeniden çalıştı ve tamamlandı), 500 `INTERNAL_ERROR` (adres listede, tarama tamamlanmadı; isteği yineleyin), 403 `INSUFFICIENT_PERMISSION`
+**Hatalar:** 400 `VALIDATION_ERROR` (format / network / source / reason uzunluğu), 400 `INVALID_WALLET_ADDRESS` (seçilen ağın adres doğrulaması başarısız), 409 `SANCTIONS_ADDRESS_ALREADY_LISTED` (aktif olarak listede), 403 `INSUFFICIENT_PERMISSION`
 
 ### 9.25 AD24 — `DELETE /admin/sanctions/addresses/:id`
 
@@ -2703,7 +2690,6 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 - 06 §3.25 satırı `IsActive = false`, `UpdatedAt` set edilir.
 - `AuditLog` SECURITY_EVENT kategorisinde yeni `SANCTIONS_LIST_ADDRESS_REMOVED` aksiyon yazılır.
 - **Mevcut hold'lar kalkmaz:** Deactivation, daha önce sanctions match nedeniyle uygulanmış EMERGENCY_HOLD'ları otomatik kaldırmaz. Admin AD19c (`/release-hold`) ile hold'u manuel kaldırır (incelemeyi tamamladıktan sonra).
-- **Bekleyen para kendiliğinden gider (T177, ⚠ PARA):** yalnız bu adres yüzünden bekleyen ödeme ya da iade gönderim işinin sonraki turunda gönderilir; onaylıysa yeniden onay istenmez. İşlem ayrıca donmuşsa satır önce hold'un kalkmasını bekler.
 
 **Hatalar:** 404 `SANCTIONS_ADDRESS_NOT_FOUND` (kayıt yok), 409 `SANCTIONS_ADDRESS_ALREADY_INACTIVE` (zaten deaktif), 403 `INSUFFICIENT_PERMISSION`
 
@@ -2910,13 +2896,13 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 
 | Uç | Açıklama |
 |---|---|
-| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`, `blockReason` (T172t; aşağıdaki tablo, engel yoksa `null`). Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları; **T177:** hedefi yaptırım listesinde olan satır onaylı olsa da listelenir ve 200 sınırına sayılmaz. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt`, `blockReason` (T177: alıcı yaptırım listesindeyse `DESTINATION_SANCTIONED`, değilse `null`) |
+| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`, `blockReason` (T172t; aşağıdaki tablo, engel yoksa `null`). Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt` |
 | AD41 `POST /admin/wallets/outbound-approvals/:id/approve` | Gövde yok. Satıra `ApprovedAt` + `ApprovedByAdminId` yazar ve aynı kayıtta `OUTBOUND_TRANSFER_APPROVED` audit satırı ekler (ağ, tür, token, tutar, ücret, alıcı, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda (dakikada bir) satırı **olduğu gibi** gönderir — aynı kimlik, aynı tutar, aynı alıcı, imzalayan servisin kendi tavanları. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, approvedAt, approvedByAdminId }` |
-| AD42 `POST /admin/wallets/outbound-approvals/:id/release-daily-limit` | **T169a ⚠ PARA.** Gövde yok. Ağın depozit iade günlük tavanının beklettiği iadeyi tavanın üstünde gönderime bırakır: satıra `DepositRefundLimitReleasedAt` + `DepositRefundLimitReleasedByAdminId` yazar, `NextAttemptAt`'i temizler ve aynı kayıtta `DEPOSIT_REFUND_LIMIT_RELEASED` audit satırı ekler (ağ, tür, token, tutar, alıcı, tavan, son 24 saatin toplamı, ilk bekleme, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda satırı gönderir (onay kapısı yine geçerlidir) ve tutarı toplama sayar. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, limitUsdt, usedLast24hUsdt, releasedAt, releasedByAdminId }`. Bilinmeyen kimlik 404 `ROW_NOT_FOUND`; tavanın şu an beklemediği satır 409 `ROW_NOT_HELD`; ikinci kez 409 `ALREADY_RELEASED`; alıcı adres yaptırım listesindeyse 409 `DESTINATION_SANCTIONED` (T177) — reddedilen istek hiçbir şey yazmaz |
+| AD42 `POST /admin/wallets/outbound-approvals/:id/release-daily-limit` | **T169a ⚠ PARA.** Gövde yok. Ağın depozit iade günlük tavanının beklettiği iadeyi tavanın üstünde gönderime bırakır: satıra `DepositRefundLimitReleasedAt` + `DepositRefundLimitReleasedByAdminId` yazar, `NextAttemptAt`'i temizler ve aynı kayıtta `DEPOSIT_REFUND_LIMIT_RELEASED` audit satırı ekler (ağ, tür, token, tutar, alıcı, tavan, son 24 saatin toplamı, ilk bekleme, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda satırı gönderir (onay kapısı yine geçerlidir) ve tutarı toplama sayar. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, limitUsdt, usedLast24hUsdt, releasedAt, releasedByAdminId }`. Bilinmeyen kimlik 404 `ROW_NOT_FOUND`; tavanın şu an beklemediği satır 409 `ROW_NOT_HELD`; ikinci kez 409 `ALREADY_RELEASED` — reddedilen istek hiçbir şey yazmaz |
 
 **Kurallar:** yalnız ödeme/iade satırı (sweep → 422 `ROW_NOT_APPROVABLE`); yalnız `PENDING` ve hash'siz (değilse 409 `ROW_NOT_OPEN`); bir kez (409 `ALREADY_APPROVED`); bilinmeyen kimlik 404 `ROW_NOT_FOUND`. Reddedilen her istek hiçbir şey yazmaz. Kapı açıkken verilen onay da kaydedilir; kapı kapanana kadar etkisi yoktur.
 
-**Engel nedenleri (T172t, T177; ⚠ PARA):** AD40 `blockReason`'un değeri, AD41'in 409 kodunun **aynısıdır**. Engelli satır onaylanamaz ve onaylı olsa da gönderilmez.
+**Engel nedenleri (T172t, ⚠ PARA):** AD40 `blockReason`'un değeri, AD41'in 409 kodunun **aynısıdır**. Engelli satır onaylanamaz ve onaylı olsa da gönderilmez.
 
 | Kod | Hangi satır | Anlamı |
 |---|---|---|
@@ -2924,9 +2910,6 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 | `ACTIVE_DISPUTE` | `SELLER_PAYOUT` | Açık ya da eskale itiraz var |
 | `REFUND_STARTED` | `SELLER_PAYOUT` | İşlem iade yolunda; satır kalıcı olarak kapatılır |
 | `PAYOUT_MAY_HAVE_LEFT` | `BUYER_REFUND` | Satıcı ödemesi gitmiş ya da gitmiş olabilir; operatör ödemeyi zincirde arar (DEPLOY_RUNBOOK §M.5). AD33–AD37 yalnız `PENDING` ödeme satırını bağlayabilir; `FAILED` olmuş satırı (TRON'da sonucu belirsiz her ödeme) bağlayamaz |
-| `DESTINATION_SANCTIONED` | `SELLER_PAYOUT` ve bütün iade türleri | T177: alıcı adres, satırın ağında yaptırım listesinde. AD41 ve AD42 bu satırı reddeder, daha önce verilmiş onay ya da serbest bırakma da bunu geçersiz kılmaz; adres listeden çıkınca (AD24) satır kendiliğinden gider. Başka adrese yönlendirme yolu yoktur |
-
-Birden çok neden varsa sıra: iade yolu / ödeme gitmiş olabilir, yaptırım, dondurma, itiraz.
 
 **Gönderim işi (08 §3.3b):** kapı kapalıyken onaysız ödeme/iade satırı aday sayılmaz — gönderilmez, `RetryCount` artmaz, `FAILED` olmaz, parti yerini de almaz; işin ikinci katmanı satırı tek tek açarken ayarı veritabanından yeniden okuyarak aynı koşulu sınar, böylece tur ortasında kapatılan kapı turda kalan onaysız satırları da durdurur (kapalı → açık geçiş sonraki turda). Ayar okunamazsa (satır yok, yapılandırılmamış, bozuk) kapı **kapalı** sayılır. Ethereum ücret "bekle" alarmı (`FeeCapWaitAlarmMinutes`) onay bekleyen satırı saymaz; onaylanan satır onay anından itibaren sayılır. Kapıyı açmak/kapatmak AD9 (`PUT /admin/settings/outbound.auto_send_enabled`) ile olur ve her ayar değişikliği gibi audit'lenir; env'den doldurulamaz. Açılış prosedürü DEPLOY_RUNBOOK §M.
 
@@ -3085,42 +3068,6 @@ AD47 alanları + `timeline[]`: `occurredAt, source` (`SITE` / `SYSTEM`), `kind` 
 #### AD51 — `GET /admin/monitoring/export?dataset&from&to`
 
 `dataset`: `ACTIVITY`, `LOGINS`, `TRANSACTIONS` ya da `VISITS` (ziyaret adımı başına satır). Yanıt `text/csv; charset=utf-8` (BOM'lu), dosya adı `skinora-<dataset>-<from>-<to>.csv`; zarf yoktur. En yeni 10.000 satır; fazlası varsa `X-Export-Truncated: true`. `=`, `+`, `-`, `@`, TAB ya da CR ile başlayan hücrenin başına `'` konur: ad ve tarayıcı metni dışarıdan gelir, elektronik tabloda formül olarak çalışmamalıdır. İndiren admin, veri kümesi, aralık ve satır sayısı yapılandırılmış loga yazılır.
-
----
-
-### 9.37 AD66–AD70 — Yeniden gönderme aracı (`/admin/wallets/outbound-retries`, T179) ⚠ PARA
-
-**Amaç:** Gitmediği **kanıtlanan** `FAILED` bir giden satırı (ödeme, iade, toplama) yeniden gönderime açmak. Araç kendisi para göndermez: onay satırı `PENDING` yapar, gönderim işi (05 §3.3) satırı olağan denetimleriyle gönderir — ödeme/iade dışlaması (T172t), yaptırım denetimi (T177), ödeme onayı (AD41), günlük iade tavanı, imzalayan servisin tavanları. Numaralar pazar yerinin ayırdığı AD52–AD65'ten sonra başlar (öneriyle kaydedildi — ⚠).
-
-**Yapmadığı:** sonucu belirsiz satır için "gönderilmedi" beyanı (sahip kararı). Belirsiz satırı operatör DEPLOY_RUNBOOK §S'deki yordamla kesin sonuca bağlar; satır ancak ondan sonra bu araca girebilir.
-
-**Yetki:** hepsi `MANAGE_SETTINGS`. **İki aşamalı:** isteyen ile onaylayan farklı admin olmalıdır; kimlik oturumdan okunur.
-
-| Uç | Amaç |
-|----|------|
-| AD66 `GET /admin/wallets/outbound-retries/candidates?network=` | `FAILED` giden satırlar (en yeni üstte, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token`, `chainToken`, `amount`, `fromAddress`, `toAddress`, `txHash`, `errorMessage`, `createdAt`, `blockedBy` (kayıtlardan görünen engelin kodu; engel yoksa `null`), `hasOpenRetry`. Bu liste zincire sormaz; kanıt istekte okunur. İade yüzünden kapatılmış ödeme (`REFUND_SUPERSEDED_PAYOUT`) listelenmez |
-| AD67 `GET /admin/wallets/outbound-retries?status=&network=` | İstek kayıtları, satır ayrıntısıyla; en yeni üstte, en çok 200. `previousTxHash`, `reason`, `proposalEvidence`, `decisionEvidence` dahil (son ikisi JSON nesnesi; karar verilmemişse `decisionEvidence` = `null`) |
-| AD68 `POST /admin/wallets/outbound-retries` | İstek: `{ blockchainTransactionId, reason }` — `reason` 20–2.000 karakter |
-| AD69 `POST /admin/wallets/outbound-retries/:id/approve` | Onay; gövde yok. Kanıt yeniden okunur |
-| AD70 `POST /admin/wallets/outbound-retries/:id/reject` | Ret ya da geri çekme: `{ note }` (isteyen de kendi isteğini geri çekebilir) |
-
-**Hangi satır:** giden tür, `Status = FAILED`, ve para gitmiş olamaz. Hash'siz ama `DispatchStartedAt` damgalı ya da `POST_RESTORE_DUPLICATE` notlu satır belirsizdir → `ROW_MAY_HAVE_LEFT`. Yalnız kayda bakmak yetmez; aşağıdaki kanıt istekte **ve** onayda ayrı ayrı okunur. Okunamayan, eksik ya da çelişkili kanıt her hâlde rettir.
-
-| Kanıt | Ne zaman | Kabul koşulu |
-|---|---|---|
-| Eski hash zincirde | Satırda hash varsa | Ağın servisi hash'i **kesinleşmiş ve geri dönmüş** gösterir; iki ayrı okuma (durum ve doğrulama) aynı şeyi söyler. Başarılı → `HASH_SUCCEEDED`; kesinleşmemiş → `HASH_NOT_FINAL`; bilinmiyor → `HASH_NOT_FOUND`; başka her sonuç (kontrat `false` döndü, `Transfer` kaydı yok, okumalar çelişiyor) → `HASH_NOT_REVERTED` |
-| TRON'da sahipsiz gönderim araması | TRON'da **her** satırda | Satırın gerçek göndereninden aynı alıcıya, zincirde taşınan token'la (`chainToken`; kontrat ayarı değişmiş olsa da), aynı tutarda, hiçbir kayda bağlı olmayan başarılı bir gönderim **yoktur** (08 §3.3b). Satıcı ödemesinde ağın bilinen bütün sıcak cüzdanları aranır (kanıtta `alsoFrom`); kesin blok hepsinin en eskisidir. Arama `DispatchStartedAt` ile `CreatedAt`'in erken olanından bir saat öncesinden başlar; notunda `POST_RESTORE_DUPLICATE` geçen satırda işlemin oluşma anından bir saat öncesinden. Bulunursa `UNMATCHED_TRANSFER_FOUND`. Aramanın gördüğü son kesinleşmiş blok istekte satırın bu iki anından, onayda **isteğin yazıldığı andan** en az 10 dk sonra olmalıdır; değilse `EVIDENCE_TOO_EARLY`. Yani TRON'da onay istekten en erken ~11 dk sonra verilebilir |
-| Ethereum'da imza günlüğü | Ethereum'da **her** satırda | Günlük, kaydı ya da hash'i olsun olmasın **her** satırda **sağlam** olmalıdır: gönderen hesabın `latest` ve `pending` nonce'u günlüğün sıradaki nonce'unu aşmaz ve kullanılmış her nonce'un kaydı vardır. Bu satır için kayıt varsa son kayıt satırın bilinen son hash'ini taşır (yeniden açılmış satırda önceki geri dönen hash) ve kesinleşmiş olarak geri dönmüştür; bilinen hash varken kayıt yoksa günlük eksiktir. Uymayan → `SIGNER_RECORD_CONFLICT` |
-
-**Kayıttan okunan retler:** iade yüzünden kapatılmış ödeme → `PAYOUT_SUPERSEDED_BY_REFUND`; işlem iade yolundaysa ödeme → `REFUND_STARTED`; satıcı ödemesi gitmiş ya da gitmiş olabilirse alıcı iadesi → `PAYOUT_MAY_HAVE_LEFT` (kodlar §9.35 `blockReason` ile aynı); iade yoluna girmiş işlemin toplaması ve artık toplanacak kesinti kalmamış iade kesintisi toplaması → `ROW_NO_LONGER_DUE`; satırın canlı kapatma kaydı varsa (§9.32) → `CLOSURE_ALREADY_PROPOSED`. Token ya da gönderen çözülemiyorsa `ROW_TRANSFER_UNRESOLVED`; göndereni boş satırda ağın ödeme ve toplama kayıtları bugünkünden başka bir sıcak cüzdan gösteriyorsa da. Dondurma, itiraz ve yaptırım araçta ret sebebi değildir: satır `PENDING` olur ama gönderim işi onu §9.35'teki nedenle bekletir.
-
-**Onay:** isteyen ≠ onaylayan (`SELF_APPROVAL_FORBIDDEN`); satır istekten beri değişmişse `ROW_CHANGED`; kanıt yeniden okunur; sonra işlemin satır kilidi alınır, kayıttan okunan retler kilit altında yinelenir ve satır **koşullu** güncellemeyle açılır (06 §3.8c); ödeme ve iadede `FromAddress` de boşalır, yeni deneme kendi hesabını yazar. İki onay aynı anda gelirse yalnız biri geçer; alıcı lehine karar aynı anda gelirse önce kaydedilen kazanır, iki yol birlikte açılmaz.
-
-**Hatalar:** 400 `VALIDATION_ERROR`; 403 `INSUFFICIENT_PERMISSION`, `SELF_APPROVAL_FORBIDDEN`; 404 `ROW_NOT_FOUND`, `RETRY_NOT_FOUND`; 422 `ROW_NOT_OUTBOUND`, `ROW_TRANSFER_UNRESOLVED`, `HASH_SUCCEEDED`, `HASH_NOT_FOUND`, `HASH_NOT_REVERTED`; 409 `ROW_NOT_FAILED`, `ROW_MAY_HAVE_LEFT`, `ROW_CHANGED`, `ROW_NO_LONGER_DUE`, `PAYOUT_SUPERSEDED_BY_REFUND`, `REFUND_STARTED`, `PAYOUT_MAY_HAVE_LEFT`, `HASH_NOT_FINAL`, `UNMATCHED_TRANSFER_FOUND`, `EVIDENCE_TOO_EARLY`, `SIGNER_RECORD_CONFLICT`, `RETRY_ALREADY_PROPOSED`, `CLOSURE_ALREADY_PROPOSED`, `RETRY_NOT_OPEN`, `RETRY_CONFLICT`; 502 `CHAIN_SERVICE_UNAVAILABLE`; 401.
-
-**Denetim kaydı:** `OUTBOUND_ROW_RETRY_PROPOSED` / `_APPROVED` / `_REJECTED`; aracın kanıta ya da kurala dayanarak verdiği ret `_REFUSED` (istekteki rette EntityType `BlockchainTransaction`, onaydaki rette `OutboundRowRetry`). Kaydedilmeyenler: biçim hatası, bulunamayan kayıt, zaten açık istek (`RETRY_ALREADY_PROPOSED`), karara bağlanmış istek (`RETRY_NOT_OPEN`) ve cevap vermeyen servis.
-
-**Ekran:** S22 "Yeniden gönderme" bölümü (04 §8.11) — T215.
 
 ---
 
@@ -3327,7 +3274,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**. Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3361,7 +3308,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim onayı, takas bağlantısı ve itiraz `:id = orderId` ile §7'deki T5, T6b, T6c, T7–T11 uçlarından yürür (§13.9).
 
-**Yeni sınır grupları** (T189; pencere 1 dakika; değerler öneriyle kaydedildi — ⚠):
+**Yeni sınır grupları** (pencere 1 dakika; değerler öneriyle kaydedildi — ⚠):
 
 | Grup | Sınır | Neye göre sayılır | Gerekçe |
 |---|---|---|---|
@@ -3378,13 +3325,9 @@ Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim ona
 
 `MARKET_BUSY` ile `MARKET_CONGESTED` ayrıdır: ilki saniyelik okuma yoğunluğudur, ikincisi ödeme kuyruğu ya da sipariş tavanı yüzünden yeni satışın kapalı olmasıdır. `MARKET_BUSY` alan istek hiçbir şey değiştirmemiştir, saatlik deneme sayacına (02 §24.6) yazılmaz ve onaydaki 60 saniyelik arayı başlatmaz. Yazan pazar yeri uçları, veritabanı kilitlenmesi yeniden denemelerle çözülmezse de bu kodu döner (05 §12.5).
 
-**`GET /users/:steamId` (U5) sınırı:** T189'a kadar "Public" grubundaydı: IP başına dakikada 30, girişli kullanıcı dahil. Artık kendi kovası var; girişsizde IP başına 10, girişlide kişi başına 30. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
+**`GET /users/:steamId` (U5) sınırı:** bugün "Public" grubundadır: IP başına dakikada 30, girişli kullanıcı dahil. Hedefte kendi kovasına alınır; girişsize 10'a iner, girişliye 30 kalır ve kişi başına sayılır. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
 
-Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx (T189):** erişim logu **bütün yollarda** hem adresi hem `Referer`'ı ilk `?` ya da `#` işaretinden kesip yazar. `Referer` de kesilir, çünkü `/market?q=…` sayfasından giden her istek, pazar yeri dışındaki uçlar dahil, arama metnini oradan taşır. Hata logunun biçimi değiştirilemediği için istek hataları oraya yazılmaz (`alert` ve üstü kalır); aynı olaylar erişim logunda durum kodu ve arka uç adresiyle görünür. Sınama: `scripts/nginx/edge-log.test.mjs`.
-
-**Ülke engeli (T189; cevap kodu öneriyle kaydedildi — ⚠):** girişsiz istek yasaklı ülkeden gelirse MK1–MK4 403 `GEO_BLOCKED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur (03 §13.1 adım 1, §11a.1). Ülke ve liste Steam girişindekiyle aynıdır (`auth.banned_countries`); ülkesi bulunamayan istek girişte olduğu gibi geçer. Girişli istekte ülkeye yeniden bakılmaz: kişi denetimden girişte geçmiştir (öneriyle kaydedildi — ⚠). Sıra sabittir: istek sınırı → pazar yeri açık mı (değilse aşağıdaki cevap) → ülke → önbellek. Bu yüzden önbellekteki cevap yasaklı ülkeye çıkmaz, oradan gelen istek de önbelleği doldurmaz. Dört uç da `Cache-Control: no-store` döner; tarayıcı ya da Cloudflare cevabı saklayıp engeli atlatamaz.
-
-**Redis yokken (T189):** MK1–MK4 çalışır; cevap veritabanından gelir, istek sınırı o süreçte bellekte sayılır. Öteki uçların davranışı değişmedi.
+Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx:** `nginx/nginx.conf` bugün kendi log biçimini tanımlamıyor; nginx'in varsayılan erişim logu adresi sorgusuyla birlikte yazar. `Referer`'ı da yazar: `/market?q=…` sayfasından giden her istek, pazar yeri dışındaki uçlar dahil, arama metnini oradan taşır. Uygulayan görev, **bütün yollarda** hem adresi hem `Referer`'ı sorgusuz yazan bir log biçimi ekler.
 
 **Kapalı pazar yeri:** `marketplace.enabled = false` iken MK2–MK10, MK12 ve MK17–MK19 503 `MARKETPLACE_CLOSED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur. MK1, MK11, MK13–MK16 ve MK20–MK24 çalışır (MK14'te `cheapestOtherPrice` ve `isCheapest` `null` döner). MK22, kapatmadan geriye kalmış bir sipariş bulursa onu onaylamaz, `MARKETPLACE_CLOSED` ile kapatır ve sonucu §13.7'deki gibi 200 ile bildirir.
 
@@ -3398,19 +3341,16 @@ Steam görünen adı, taraflar birbirini görene kadar yalnız süzülmüş hâl
 |---|---|---|
 | 1 | Unicode NFKC biçimine çevrilir; görünmez, denetim ve yön karakterleri atılır | `ste\u200Bam` → `steam` |
 | 2 | Şemalı ya da `www.` ile başlayan bağlantı atılır | `https://x.y/z` → boş |
-| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Art arda noktalar tek nokta sayılır; noktanın iki yanındaki boşluk aranmayı engellemez. Nokta yerine geçenler de sayılır: `(.)`; iki yanı harf ya da rakam olmayan `dot` ve `nokta` sözcüğü (` dot `, `(dot)`, `-dot-`); araya boşluk konmadan yazılmış virgül ve orta nokta benzeri işaretler (`·`, `•`, `●`, `‧`, `・`) | `Ali skinsite.com` → `Ali` |
-| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakamlar arasındaki harf ve rakam olmayan **her** karakter yok sayılarak aranır. 17 haneli biçimde ve `STEAM_` biçiminin ilk iki hanesinde 0 yerine yazılmış `o`, 1 yerine yazılmış `i` ve `l` de rakam sayılır | `7656★1198:0123 45678` → boş |
+| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Nokta yerine yazılan `(dot)`, `[dot]`, `(nokta)` ve noktanın iki yanındaki boşluk da sayılır | `Ali skinsite.com` → `Ali` |
+| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakam arasındaki boşluk, nokta ve tire yok sayılarak aranır | `7656 1198 0123 45678` → boş |
 | 5 | 8 ve daha uzun rakam dizisi ile `ABCDE-1234` biçimindeki CS2 arkadaş kodu atılır | `Ali 123456789` → `Ali` |
 | 6 | Boşluklar teke iner, baştaki ve sondaki noktalama atılır; en çok 32 karakter | — |
 | 7 | Geriye 2'den az harf ya da rakam kaldıysa `displayName` `null` döner; istemci "Satıcı" yazar | `null` |
 
-- Adım 2–5, adın yalnız aramada kullanılan bir kopyasında arar: Latin harfe benzeyen harfler (Kiril, Yunan, Ermeni, küçük büyük harf biçimleri, aksanlılar), iki nokta ve eğik çizgi benzerleri orada asıl karaktere çevrilir. Bulunan parça adın kendisinden çıkarılır; kalan harfler değişmez (`Дмитрий` olduğu gibi kalır).
 - Adım 2–5, sonuç değişmeyene kadar yinelenir; iç içe yazılmış bağlantı (`sksite.comite.com`) geçmez.
-- Yanlış pozitif kabul edilir: `Mr.Bean`, `Ali,Veli`, `Ali... Veli`, `Red Dot Sight` ve `Ромка-Вова` (arkadaş kodu biçimi) gibi adlar da kısalır ya da boşalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
+- Yanlış pozitif kabul edilir: `Mr.Bean` gibi bir ad da kısalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
 - Süzme S09'u, P2P ekranlarını ve onaydan sonraki sayfaları **etkilemez**.
 - `initial`, süzülmüş adın ilk harfidir; ad `null` ise `null`.
-- Rakam içeren olağan adlar kalır: `Ali 1998`, `xX_2024_Xx`, `3.5 kg`.
-- Sınır: işaretsiz bitişik yazım (`skinsitedotcom`) ve rakamı sözcükle yazmak yakalanmaz.
 - Sosyal medya takma adı (`@ali`) süzülmez: 02 §24.3 yalnız bağlantı ve SteamID benzeri metni sayar.
 
 ### 13.3 Hangi Alan Kime Döner
@@ -3521,7 +3461,6 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 
 - Ürün, **bütün** süzgeçlere aynı anda uyan en az bir teklifi varsa gelir; `lowestPrice` ve `sellerCount` uyan tekliflerdendir. `exteriorCounts`, aşınma sınıfı dışındaki süzgeçlere göre sayılır.
 - `minReputation` ve `maxApprovalMinutes`, ölçüsü oluşmamış satıcının teklifini getirmez.
-- `q` boşluktan bölünür; her parça adın içinde aranır, sıra önemsizdir, en çok 10 parça. `%`, `_` ve `[` düz karakterdir. Uzunluğu sınırın dışındaki `q`, sayı olmayan ya da aralık dışı sayı süzgeci ve tanınmayan `network` 400 alır; tanınmayan sıralama ve sayfa değeri varsayılana döner (§2.7). Hata metni parametrenin adını yazar, değerini yazmaz (T189; öneriyle kaydedildi — ⚠).
 - En az değer en çoktan büyükse 400 `VALIDATION_ERROR`. Kapalı listede olmayan `category` ya da `exterior` değeri de 400 alır; yok sayılsaydı yanlış yazılmış bir değer sessizce süzmeden geçerdi (öneriyle kaydedildi — ⚠). Adı tanınmayan parametre §2.7'deki gibi yok sayılır.
 - Sıfır sonuç 200 ve boş listedir. Yoğunluk hâli MK1'den okunur.
 
@@ -3561,7 +3500,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 
 - Varsayılan sıra: fiyat ↑, puan ↓, puansızlar sonra, eski ilan önce. `approvalTime` sırasında ölçüsü olmayan satıcı sona gelir. `isCheapest`, seçilen sıradan bağımsız olarak varsayılan sıranın ilk teklifindedir.
 - `cheapestOffer`: en düşük toplamı veren ağla hesaplanır. Teklif yoksa `null`; ürün bilgisi yine döner.
-- `isOwn`: girişli satıcının kendi ilanı. Girişsizde her zaman `false`. Girişsiz cevap 15 saniye önbellektedir. Girişli istek önbelleği ne okur ne doldurur (T189).
+- `isOwn`: girişli satıcının kendi ilanı. Girişsizde her zaman `false`. Girişsiz cevap 15 saniye önbellektedir; girişli isteğin `isOwn` alanı önbellekten sonra hesaplanır.
 - **Hata:** 404 `PRODUCT_NOT_FOUND`.
 
 #### MK4 — `GET /market/sellers/:sellerId`
@@ -3579,7 +3518,7 @@ Kapalıyken yalnız `{ "isOpen": false }` döner. `networks`: pazar yerinde aç�
 - `memberSince` yalnız ay ve yıldır; tam tarih adayı doğrulamayı kolaylaştırırdı (öneriyle kaydedildi — ⚠).
 - Görünür ilan yoksa liste boş döner; neden **yazılmaz**.
 - Süreli olmayan her engelde (yasak, inceleme, kapalı anahtar) cevap aynıdır.
-- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş ya da sahibinin kapattığı hesap (kapalı hesap U5'te de 404 alır; öneriyle kaydedildi — ⚠), tanınmayan ya da kimlik biçiminde olmayan değer ve hiç ilan açmamış kullanıcı için aynı cevap. Pazar yeri hesabı satırı her kullanıcı için vardır (06 §9.3.1); cevap satırın varlığına değil, kullanıcının en az bir ilan açmış olmasına bakar.
+- **Hata:** 404 `SELLER_NOT_FOUND` — silinmiş hesap, tanınmayan kimlik ve hiç ilan açmamış kullanıcı için aynı cevap. Pazar yeri hesabı satırı her kullanıcı için vardır (06 §9.3.1); cevap satırın varlığına değil, kullanıcının en az bir ilan açmış olmasına bakar.
 
 ### 13.5 Satışa Koyma (S27)
 
@@ -3974,7 +3913,7 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 - Ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET` + `details.missing` (`NO_OPEN_NETWORK`, `STEAM_PRICE_DISABLED`, `TRON_ORDER_CAP_ZERO`). 05 §12.13'teki elle doğrulanan ön koşullar burada denetlenmez; istemci onay penceresinde listeler.
 - `marketplace.enabled = false`: önce ayar kaydedilir, sonra onay bekleyen siparişler tek tek, her biri kendi veritabanı işleminde kapatılır (05 §12.13); cevap `closedOrderCount` taşır. Yarıda kalırsa geride kalan sipariş onaylanamaz ve 30 saniye içinde kendiliğinden kapanır. Tekrarı etkisizdir.
 
-**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". **Geldi (T182)** — §9, §9.11, 04 §8.8.
+**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". Uygulayan görev §9, §9.11 ve 04 §8.8 tablolarına aynı commit'te ekler.
 
 ### 13.9 Var Olan Uçlara Etkisi
 
@@ -3982,23 +3921,23 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 
 | Uç | Değişiklik |
 |---|---|
-| **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır. Sunucu tarafı T184 ile yapıldı; ekran metni T212 |
-| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar. **Yapıldı (T181)** |
+| **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır |
+| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar |
 | **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` ve yalnız satıcıya `sellerPayoutQueued`: ödemesi 05 §12.10 "Tavanda bekleyen" tanımına giriyorsa `true`; tavanda bekleyenin arkasında kalan ödemede de `true`'dur, itiraz ya da dondurma sürerken `false` (02 §24.1 istisna 14; alan öneriyle kaydedildi — ⚠). Alıcıya ve taraf olmayana dönmez. Pazar yeri siparişinde bu bilgi MK21 `payoutState`'tir |
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
 | **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
-| **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır: `HAS_ACTIVE_TRANSACTIONS` (T184 ile yapıldı). U14'ün uyarı bilgisine açık ilan sayısı eklenir (T212: uyarı bugün yalnız ekrandadır, uçta alanı yoktur) |
+| **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır; U14'ün uyarı bilgisine açık ilan sayısı eklenir |
 | **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |
 | **AD1** | `summaryCards.pendingMarketReviews` |
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |
-| **AD23** | Yan etki: onay bekleyen siparişlere ve pazar yeri işlemlerine sabitlenmiş adresler de taranır (05 §12.6). P2P tarafı yapıldı (T177, §9.24) |
+| **AD23** | Yan etki: işlemlere sabitlenmiş adresler de taranır. Pazar yeri 05 §12.6; P2P backlog `SanctionsScanMissesPinnedAddresses` |
 | **AD19** | Pazar yeri işleminde iade, işlemin toplamından değil gelen ve iade edilmemiş paradan hesaplanır; her ödeme satırı ayrı iade edilir, tutma sırasında gelen ve zamanı bilinmeyen ödeme dahil (05 §12.7). P2P işleminde bugünkü gibi |
 | **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir. Ayrıca ortak tavanda bekleyen P2P ödemeleri: `p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt` (AD63 ile aynı kaynak: 05 §12.10 "Tavanda bekleyen", sıcak cüzdandan çıkan P2P iadeleri dahil; pazar yeri kapalıyken de döner) |
-| **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED` (`rows[]` için yapıldı: T177, §9.35): hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
+| **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED`: hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
 | **AD43–AD51** | "Bakılması gerekenler"deki `PAYOUT_AWAITING_APPROVAL`, `marketPayouts` dizisini de sayar; engelli satır sayılmaz |
 | **P4** | Pazar yeri sayfaları ve düğmeleri kataloğa eklenir; adres süzgeçsiz, arama metinsiz yazılır |
 

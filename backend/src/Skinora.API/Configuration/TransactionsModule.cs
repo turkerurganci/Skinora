@@ -66,11 +66,6 @@ public static class TransactionsModule
         // T46 — detail + accept (07 §7.5–§7.6).
         services.AddScoped<ITransactionDetailService, TransactionDetailService>();
         services.AddScoped<ITransactionAcceptanceService, TransactionAcceptanceService>();
-        // T184 — the conditions both channels share; the P2P services build
-        // their own instance, the marketplace takes these.
-        services.AddScoped<BuyerConditions>();
-        services.AddScoped(sp => ActivatorUtilities.CreateInstance<HandoverConditions>(
-            sp, sp.GetRequiredService<ILogger<HandoverConditions>>()));
 
         // T123 — seller readiness confirmation (07 §7.6a, 03 §2.3). The gate
         // that opens the payment window and takes the 02 §9.2 delivery baseline.
@@ -335,10 +330,7 @@ public static class TransactionsModule
         // reconciler arms every open payment window, re-arms after a backend or
         // sidecar restart, and disarms (stamping MonitoringStatus = STOPPED)
         // once the deposit has been swept or the transaction went terminal.
-        // T178 — the cancelled addresses inside their 30-day window get the same
-        // per-minute re-arm; the registrar schedules both jobs.
         services.AddScoped<EnsurePaymentMonitorJob>();
-        services.AddScoped<EnsurePostCancelMonitorJob>();
         services.AddHostedService<EnsurePaymentMonitorJobRegistrar>();
 
         // The inline fast path, wired through the outbox by the
@@ -362,11 +354,6 @@ public static class TransactionsModule
         // outbox events) into the handler's PaymentConfirmed and
         // WrongTokenIncoming paths.
         services.AddScoped<IAmountValidationService, AmountValidationService>();
-        // T176 (⚠ PARA) — the step that gives every confirmed payment its result.
-        // AdminTransactionService, TimeoutExecutor and DeadlineScannerJob take it
-        // as an optional last parameter; without this line they would run
-        // without it (PaymentOutcomeCompositionTests).
-        services.AddScoped<IPaymentOutcomeProcessor, PaymentOutcomeProcessor>();
         services.AddScoped<IBlockchainWebhookHandler, BlockchainWebhookHandler>();
 
         // T73 — outbound transfer dispatcher (08 §3.1, §3.3, 05 §3.3). Two
@@ -410,14 +397,6 @@ public static class TransactionsModule
         services.AddScoped<MediatR.INotificationHandler<
             Skinora.Shared.Events.PayoutCompletedEvent>>(sp =>
             sp.GetRequiredService<PayoutCompletedConsumer>());
-        // T178 (⚠ PARA) — the consumer above skips a held transaction and its
-        // event does not come again; the hold release and a per-minute scan
-        // (OutgoingTransferJobsRegistrar) complete it. AdminTransactionService
-        // takes it as an optional last parameter; without this line the release
-        // would run without it (HeldPayoutCompositionTests).
-        services.AddScoped<PaidTransactionCompleter>();
-        services.AddScoped<IPaidTransactionCompleter>(sp =>
-            sp.GetRequiredService<PaidTransactionCompleter>());
 
         // WP2 — buyer payment refund. The three terminal-cancel paths
         // (delivery timeout, admin-cancel AD19, emergency-hold-release-cancel
@@ -436,8 +415,7 @@ public static class TransactionsModule
         // T51 user-cancel, T59 admin-cancel + emergency-hold release CANCEL,
         // T47 DeadlineScannerJob). The MediatR notification handler picks
         // up the outbox event and calls the sidecar; the recovery hook
-        // replays persisted POST_CANCEL_* state on host start, and
-        // EnsurePostCancelMonitorJob (T178) every minute after that.
+        // replays persisted POST_CANCEL_* state on host start.
         services.AddScoped<IPostCancelMonitorStarter, PostCancelMonitorStarter>();
         services.AddScoped<PostCancelMonitorStartDispatcher>();
         services.AddScoped<MediatR.INotificationHandler<
@@ -449,8 +427,6 @@ public static class TransactionsModule
         // sidecar batch-snapshot endpoint, the Hangfire recurring job, and
         // the registrar that reads the cron from SystemSettings at startup.
         services.AddScoped<IReconciliationService, ReconciliationService>();
-        // T180 (08 §11.8) — a failed balance chunk is read again before the round gives up.
-        services.AddSingleton(ReconciliationChunkRetryPolicy.Production);
         // T158 (i) — per-network round outcome for the reconciliation-network-failed alarm.
         services.AddSingleton<IReconciliationRunObserver, Skinora.API.Monitoring.PrometheusReconciliationRunObserver>();
         services.AddScoped<ReconciliationJob>();
@@ -473,8 +449,6 @@ public static class TransactionsModule
         services.AddScoped<IHotWalletMonitorService, HotWalletMonitorService>();
         // T157 — two-person closure of an Ethereum outbound row after journal loss (07 §9.32).
         services.AddScoped<IOutboundRowClosureService, OutboundRowClosureService>();
-        // T179 (⚠ PARA) — the two-person tool that opens a failed row again (07 §9.37).
-        services.AddScoped<IOutboundRowRetryService, OutboundRowRetryService>();
         // T169 — admin approval of payouts/refunds while outbound.auto_send_enabled is false (07 §9.35).
         services.AddScoped<Skinora.API.Services.OutboundApprovals.IOutboundApprovalService,
             Skinora.API.Services.OutboundApprovals.OutboundApprovalService>();

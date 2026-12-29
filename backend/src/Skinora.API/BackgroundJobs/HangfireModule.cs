@@ -7,8 +7,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Skinora.API.BackgroundJobs.Chains;
-using Skinora.API.Monitoring;
 using Skinora.Shared.BackgroundJobs;
 
 namespace Skinora.API.BackgroundJobs;
@@ -77,9 +75,6 @@ public static class HangfireModule
             attr.Attempts = hangfireOptions.DefaultRetryAttempts;
         }
 
-        // T223 — a self-rescheduling job stays one chain across restarts.
-        JobChainFilter.Register();
-
         // 09 §13.5 "UTC" — Hangfire schedules and timestamps run in UTC.
         // BackgroundJob.Schedule(TimeSpan) and Cron expressions are interpreted
         // in UTC by default; explicit DateTime overloads are restricted via
@@ -124,26 +119,6 @@ public static class HangfireModule
         // application code.
         services.AddHangfireServer(serverOptions => ConfigureServer(serverOptions, hangfireOptions));
 
-        return services;
-    }
-
-    /// <summary>
-    /// T223 (⚠ PARA) — the keeper of the self-rescheduling jobs and of every
-    /// delayed job (<see cref="JobChainKeeper"/>). Registered after the processing
-    /// server, hence after restart recovery: it queues overdue jobs, and those must
-    /// not run against deadlines the recovery has not extended yet.
-    /// </summary>
-    public static IServiceCollection AddJobChainKeeper(
-        this IServiceCollection services,
-        IConfiguration configuration)
-    {
-        services.Configure<JobChainKeeperOptions>(configuration.GetSection(JobChainKeeperOptions.SectionName));
-        services.AddSingleton<IJobChainObserver, PrometheusJobChainObserver>();
-        // Factories: the endpoint tests build this host without Hangfire's storage,
-        // and a type registration would fail the container's validation there.
-        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<DelayedJobRescuer>(sp));
-        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<JobChainKeeper>(sp));
-        services.AddHostedService<JobChainKeeperService>();
         return services;
     }
 

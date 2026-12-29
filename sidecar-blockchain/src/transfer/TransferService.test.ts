@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { TransferService } from './TransferService.js';
 import { RefundService } from './RefundService.js';
 import { TransferGuard, OutflowHistoryPage, OutflowHistoryRecord } from './TransferGuard.js';
-import { SidecarError, TransferDeferredError } from '../errors/SidecarError.js';
+import { SidecarError } from '../errors/SidecarError.js';
 import { DepositRefundLedger, DepositRefundLimit } from './DepositRefundLimit.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -214,37 +214,6 @@ describe('TransferService.payout()', () => {
       }),
     ).rejects.toMatchObject({ code: 'HOT_WALLET_NOT_CONFIGURED', retryable: false });
     expect(client.sendTransfer).not.toHaveBeenCalled();
-  });
-
-  it('T179 (⚠ PARA): signs only as the hot wallet the backend recorded for the row', async () => {
-    const client = buildStubClient();
-    const service = new TransferService({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      walletManager: buildStubWallet({}) as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      client: client as any,
-      tokenContracts: { USDT: TOKEN_USDT, USDC: TOKEN_USDC },
-      guard: buildGuard(),
-      hotWalletAddress: HOT_WALLET,
-      hotWalletPrivateKey: DUMMY_SIGNER,
-    });
-    const send = (expectedFromAddress: string) =>
-      service.payout({
-        blockchainTransactionId: 'bx-1',
-        toAddress: 'TSellerAddress',
-        amount: '50.25',
-        token: 'USDT',
-        correlationId: 'corr-1',
-        expectedFromAddress,
-      });
-
-    const refused = send('TAnotherHotWallet');
-    await expect(refused).rejects.toBeInstanceOf(TransferDeferredError);
-    await expect(refused).rejects.toMatchObject({ code: 'HOT_WALLET_MISMATCH' });
-    expect(client.sendTransfer).not.toHaveBeenCalled();
-
-    expect((await send(HOT_WALLET)).txHash).toBe('tx-fake');
-    expect(client.sendTransfer).toHaveBeenCalledOnce();
   });
 });
 

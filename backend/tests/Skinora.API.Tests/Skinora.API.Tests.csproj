@@ -26,11 +26,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- T189 - the marketplace rows are seeded the same way in both projects. -->
-    <Compile Include="..\Skinora.Marketplace.Tests\Common\MarketplaceSeed.cs" Link="Common\MarketplaceSeed.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\src\Skinora.API\Skinora.API.csproj" />
     <ProjectReference Include="..\Skinora.Shared.Tests\Skinora.Shared.Tests.csproj" />
   </ItemGroup>

@@ -12,7 +12,7 @@ import type { BalanceReader } from '../reconcile/BalanceReader.js';
  *
  * <para>
  * Read at the `finalized` block, never `latest`, through the same rate pacer
- * as the 6-hourly reconciliation (08 §3.7.4). Each address costs one
+ * as the hourly reconciliation (08 §3.7.4). Each address costs one
  * `eth_getBalance` and one `eth_call` per token, so a full 100-address request
  * is spread over tens of seconds at the default budget. When the finalized
  * head is older than the archive-safe age the request is refused with 502

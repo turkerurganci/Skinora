@@ -186,7 +186,6 @@ public sealed class TransactionsController : ControllerBase
                 // ITEM_NOT_IN_INVENTORY) — pick another item, or cancel the
                 // open transaction.
                 or CreateTransactionStatus.ItemAlreadyListed
-                or CreateTransactionStatus.ItemHasMarketOrder
                 => UnprocessableEntity(CreateErrorEnvelope(outcome)),
 
             // 08 §2.2a — 403: Steam forbids this seller from trading, so the

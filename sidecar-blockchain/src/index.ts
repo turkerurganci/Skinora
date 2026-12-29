@@ -29,7 +29,6 @@ import { EnergyDelegationService } from './wallet/EnergyDelegationService.js';
 import { TransferService } from './transfer/TransferService.js';
 import { RefundService } from './transfer/RefundService.js';
 import { TransferVerifier } from './transfer/TransferVerifier.js';
-import { TransferSearcher } from './transfer/TransferSearcher.js';
 import { TransferGuard, parseLimitUnits } from './transfer/TransferGuard.js';
 import { DepositRefundLimit, openDepositRefundLedger } from './transfer/DepositRefundLimit.js';
 import { DepositRefundPermitStore } from './transfer/DepositRefundPermits.js';
@@ -247,13 +246,6 @@ const transferVerifier = new TransferVerifier({
   apiKey: providerCredentials.tronApiKey,
   tokenContracts,
 });
-// T179 — the retry tool's chain search (read-only; confirmed transfers only).
-const transferSearcher = new TransferSearcher({
-  fullNodeUrl: config.tronFullNodeUrl,
-  apiKey: providerCredentials.tronApiKey,
-  tokenContracts,
-  client: tronGridClient,
-});
 const feeEstimationService = new FeeEstimationService({
   resourceClient: tronResourceClient,
   priceService: trxPriceService,
@@ -346,7 +338,6 @@ app.use(
     refundService,
     feeEstimationService,
     transferVerifier,
-    transferSearcher,
   }),
 );
 

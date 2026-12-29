@@ -28,10 +28,7 @@ public interface ITransactionReputationRefresher
     /// </summary>
     /// <param name="sellerId">Always present.</param>
     /// <param name="buyerId">May be null (pre-accept seller cancel) — skipped when null.</param>
-    /// <param name="evaluateCooldown">
-    /// <c>true</c> for CANCELLED_*; <c>false</c> for COMPLETED and for every
-    /// marketplace transaction (T181, 05 §12.2 row 5): the cooldown is P2P's ban.
-    /// </param>
+    /// <param name="evaluateCooldown"><c>true</c> for CANCELLED_*; <c>false</c> for COMPLETED.</param>
     Task RefreshAsync(
         Guid sellerId,
         Guid? buyerId,

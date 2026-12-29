@@ -22,8 +22,13 @@
  * </para>
  */
 
-/** Alchemy compute units per method — the shared table (T180). */
-export { CU_COST } from '../rpc/computeUnits.js';
+/** Alchemy compute units per method (T142_REPORT §1.4). */
+export const CU_COST = {
+  eth_getLogs: 60,
+  eth_call: 26,
+  eth_getBalance: 20,
+  eth_getBlockByNumber: 20,
+} as const;
 
 export interface RatePacerDeps {
   /** Compute units per second this pacer may spend. */

@@ -97,7 +97,7 @@ public sealed class PaymentDetectedData
     public string Amount { get; set; } = string.Empty;
 
     [JsonPropertyName("blockTimestampMs")]
-    public long? BlockTimestampMs { get; set; }
+    public long BlockTimestampMs { get; set; }
 
     [JsonPropertyName("detectedAt")]
     public string DetectedAt { get; set; } = string.Empty;
@@ -172,7 +172,7 @@ public sealed class WrongTokenIncomingData
     public string Amount { get; set; } = string.Empty;
 
     [JsonPropertyName("blockTimestampMs")]
-    public long? BlockTimestampMs { get; set; }
+    public long BlockTimestampMs { get; set; }
 
     [JsonPropertyName("detectedAt")]
     public string DetectedAt { get; set; } = string.Empty;
@@ -217,7 +217,7 @@ public sealed class LatePaymentDetectedData
     public string Amount { get; set; } = string.Empty;
 
     [JsonPropertyName("blockTimestampMs")]
-    public long? BlockTimestampMs { get; set; }
+    public long BlockTimestampMs { get; set; }
 
     [JsonPropertyName("detectedAt")]
     public string DetectedAt { get; set; } = string.Empty;
@@ -297,7 +297,7 @@ public sealed class SpamTokenIncomingData
     public string Amount { get; set; } = string.Empty;
 
     [JsonPropertyName("blockTimestampMs")]
-    public long? BlockTimestampMs { get; set; }
+    public long BlockTimestampMs { get; set; }
 
     [JsonPropertyName("detectedAt")]
     public string DetectedAt { get; set; } = string.Empty;

@@ -39,16 +39,6 @@ public interface IReconciliationRunObserver
     /// <param name="scope">Deposit addresses, hot wallet or cold wallet.</param>
     /// <param name="mismatches">Token mismatches found (0 = balanced).</param>
     void ReportMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches);
-
-    /// <summary>
-    /// T180 (08 §11.8) — a round started; disposing the result ends it, however
-    /// it ended. The round reads every watched deposit, so it grows with their
-    /// number; the Prometheus implementation publishes how long it has been
-    /// running (and how long the last one took) for the
-    /// <c>reconciliation-run-too-long</c> warning (over one hour). Does nothing
-    /// by default.
-    /// </summary>
-    IDisposable BeginRun() => NullReconciliationRunObserver.NoRun;
 }
 
 /// <summary>Observer that records nothing (tests, hosts without metrics).</summary>
@@ -56,20 +46,11 @@ public sealed class NullReconciliationRunObserver : IReconciliationRunObserver
 {
     public static readonly NullReconciliationRunObserver Instance = new();
 
-    internal static readonly IDisposable NoRun = new EmptyRun();
-
     public void Report(BlockchainNetwork network, bool succeeded)
     {
     }
 
     public void ReportMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches)
     {
-    }
-
-    private sealed class EmptyRun : IDisposable
-    {
-        public void Dispose()
-        {
-        }
     }
 }

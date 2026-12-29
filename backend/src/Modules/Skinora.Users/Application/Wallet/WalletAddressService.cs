@@ -174,31 +174,7 @@ public sealed class WalletAddressService : IWalletAddressService
         row.Address = candidate;
         row.ChangedAt = isFirstEverOfType ? null : now;
 
-        // T177 — the address may be listed between the check above and this
-        // save. AD23 writes the list first and scans the profiles after; here
-        // the address is written first and the list is read again before the
-        // commit. Whichever comes first, one of the two sees the other.
-        WalletSanctionsDecision listedMeanwhile;
-        await using (var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken))
-        {
-            await _db.SaveChangesAsync(cancellationToken);
-            listedMeanwhile = await _sanctions.EvaluateAsync(network, candidate, cancellationToken);
-            if (listedMeanwhile.IsMatch)
-                await dbTx.RollbackAsync(cancellationToken);
-            else
-                await dbTx.CommitAsync(cancellationToken);
-        }
-        if (listedMeanwhile.IsMatch)
-        {
-            // Same outcome as a match in step (2): nothing stored, the account
-            // flagged, active transactions frozen.
-            _db.ChangeTracker.Clear();
-            await _sanctionsViolation.RecordWalletAttemptAsync(
-                userId, candidate, listedMeanwhile.MatchedList ?? "UNKNOWN", cancellationToken);
-
-            return WalletUpdateResult.Failure(
-                WalletUpdateStatus.SanctionsMatch, network, listedMeanwhile.MatchedList);
-        }
+        await _db.SaveChangesAsync(cancellationToken);
 
         // T56 — multi-account detection. Runs after the wallet update commits
         // so the cross-account query sees the new address. Failures are logged

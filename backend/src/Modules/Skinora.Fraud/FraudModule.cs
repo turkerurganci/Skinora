@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Skinora.Fraud.Application.Account;
 using Skinora.Fraud.Application.Flags;
 using Skinora.Fraud.Application.MultiAccount;
 using Skinora.Fraud.Application.Pricing;
@@ -31,9 +30,6 @@ public static class FraudModule
         // pre-create writer port through the Fraud-owned audit / outbox
         // pipeline (mirrors the IAccountFlagChecker pattern).
         services.AddScoped<ITransactionFraudFlagWriter, TransactionFraudFlagWriter>();
-
-        // T189 — the flagged accounts as a query, for the marketplace list.
-        services.AddScoped<IFlaggedAccountsQuery, FlaggedAccountsQuery>();
 
         // T56 — multi-account detector. Port lives in Skinora.Users so the
         // wallet update path can call it without referencing Fraud.

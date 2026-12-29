@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import client from 'prom-client';
 import { EthereumRpcClient } from './rpc/RpcClient.js';
 import {
   depositRefundLimitRefusalsTotal,
@@ -16,7 +15,6 @@ import {
   journalBehindChain,
   nativeEthReceivedTotal,
   nonceConflicts,
-  publishAlarmCountersAtZero,
   reconciliationIntervalSeconds,
   reconciliationLastSuccess,
   reconciliationMismatchTotal,
@@ -309,70 +307,6 @@ describe('T158 — the new Ethereum alarms read the series the service exports',
     expect(block).toContain(`histogram_quantile(0.95, sum by (le) (rate(${name}_bucket[10m])))`);
     expect(block).toMatch(/type: gt\s+params: \[3\]/);
     expect(block).toMatch(/for: 15m/);
-  });
-});
-
-/**
- * T180 doğrulaması, B-2 — `increase()` needs a sample from before the event:
- * a labelled series born at 1 never raises its alarm for the first one.
- */
-describe('T180 B-2 — the first event after a start raises the alarm', () => {
-  const labelled = [
-    ['ethereum-deposit-balance-mismatch', reconciliationMismatchTotal, 2],
-    ['ethereum-webhook-signature-refused', webhookRejectedTotal, 1],
-    ['ethereum-transfer-status-unverified', transferStatusUnverifiedTotal, 3],
-    ['ethereum-gas-estimate-abnormal', gasEstimateAbnormalTotal, 10],
-    ['ethereum-deposit-refund-limit-refused', depositRefundLimitRefusalsTotal, 2],
-  ] as const;
-
-  it.each(labelled)(
-    '%s: every series it reads exists at 0 from the start',
-    async (uid, metric, n) => {
-      metric.reset();
-      expect((await metric.get()).values).toEqual([]);
-      publishAlarmCountersAtZero(['USDT', 'USDC']);
-      const { name, values } = await metric.get();
-      expect(values).toHaveLength(n);
-      expect(values.every((v) => v.value === 0)).toBe(true);
-      const block = ruleBlock(uid);
-      expect(block).toContain(`increase(${name}`);
-
-      // One event of each kind, as the rule sees it: the change since the first sample.
-      const threshold = Number(/type: gt\s+params: \[([0-9.]+)\]/.exec(block)![1]);
-      for (const { labels } of values) {
-        metric.inc(labels as Record<string, string>);
-        const after = (await metric.get()).values.find(
-          (v) => JSON.stringify(v.labels) === JSON.stringify(labels),
-        )!;
-        expect(after.value - 0).toBeGreaterThan(threshold);
-      }
-      expect((await metric.get()).values).toHaveLength(n);
-    },
-  );
-
-  it('only the configured assets get a series', async () => {
-    reconciliationMismatchTotal.reset();
-    publishAlarmCountersAtZero(['USDC']);
-    const { values } = await reconciliationMismatchTotal.get();
-    expect(values.map((v) => v.labels)).toEqual([{ asset: 'USDC' }]);
-  });
-
-  it('no other increase() rule reads a labelled counter that is not listed here', () => {
-    const rules = readFileSync(RULES_FILE, 'utf8');
-    const read = new Set(
-      [...rules.matchAll(/increase\((skinora_ethereum_[a-z0-9_]+)/g)].map((m) => m[1]),
-    );
-    const known = new Set([
-      ...labelled.map(([, metric]) => (metric as unknown as { name: string }).name),
-      // The RPC client publishes these two at 0 per provider (RpcClient.quota.test.ts).
-      'skinora_ethereum_rpc_compute_units_total',
-      'skinora_ethereum_rpc_quota_rejections_total',
-    ]);
-    for (const name of read) {
-      const metric = client.register.getSingleMetric(name) as unknown as { labelNames: string[] };
-      if (metric.labelNames.length > 0) expect(known).toContain(name);
-    }
-    expect(read.size).toBeGreaterThan(known.size);
   });
 });
 

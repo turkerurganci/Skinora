@@ -30,12 +30,6 @@ public sealed class RateLimitPolicy
     /// <summary>Maximum number of requests permitted within the window.</summary>
     public int Limit { get; set; }
 
-    /// <summary>
-    /// T189 — the limit for a signed-in user, when it differs from the visitor's
-    /// (<c>public-profile</c>, 07 §13.1). Unset = <see cref="Limit"/> for both.
-    /// </summary>
-    public int? UserLimit { get; set; }
-
     /// <summary>Window length in seconds (fixed window algorithm).</summary>
     public int WindowSeconds { get; set; }
 }

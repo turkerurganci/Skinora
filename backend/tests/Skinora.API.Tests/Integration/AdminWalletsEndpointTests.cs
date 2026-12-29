@@ -287,46 +287,6 @@ public class AdminWalletsEndpointTests : IClassFixture<AdminWalletsEndpointTests
         }
     }
 
-    /// <summary>T179 — AD66–AD70 stubbed at the HTTP boundary.</summary>
-    public sealed class FakeRetryService : IOutboundRowRetryService
-    {
-        public RetryResult Result { get; set; } = RetryResult.Fail(RetryError.Validation, "unset");
-        public List<(string Call, Guid Admin, object?[] Args)> Calls { get; } = [];
-
-        public Task<IReadOnlyList<RetryCandidateDto>> ListCandidatesAsync(
-            BlockchainNetwork? network, CancellationToken cancellationToken)
-        {
-            Calls.Add(("candidates", Guid.Empty, [network]));
-            return Task.FromResult<IReadOnlyList<RetryCandidateDto>>([]);
-        }
-
-        public Task<IReadOnlyList<RetryDto>> ListAsync(
-            OutboundRowRetryStatus? status, BlockchainNetwork? network, CancellationToken cancellationToken)
-        {
-            Calls.Add(("list", Guid.Empty, [status, network]));
-            return Task.FromResult<IReadOnlyList<RetryDto>>([]);
-        }
-
-        public Task<RetryResult> ProposeAsync(
-            Guid adminId, Guid blockchainTransactionId, string? reason,
-            string? ipAddress, CancellationToken cancellationToken) =>
-            Answer("propose", adminId, blockchainTransactionId, reason);
-
-        public Task<RetryResult> ApproveAsync(
-            Guid adminId, Guid retryId, string? ipAddress, CancellationToken cancellationToken) =>
-            Answer("approve", adminId, retryId);
-
-        public Task<RetryResult> RejectAsync(
-            Guid adminId, Guid retryId, string? note, string? ipAddress, CancellationToken cancellationToken) =>
-            Answer("reject", adminId, retryId, note);
-
-        private Task<RetryResult> Answer(string call, Guid adminId, params object?[] args)
-        {
-            Calls.Add((call, adminId, args));
-            return Task.FromResult(Result);
-        }
-    }
-
     /// <summary>T169 doğrulama S4-4 — AD40 / AD41 stubbed at the HTTP boundary.</summary>
     public sealed class FakeApprovalService : IOutboundApprovalService
     {
@@ -369,7 +329,6 @@ public class AdminWalletsEndpointTests : IClassFixture<AdminWalletsEndpointTests
         /// <summary>T157 — the closure tool and the overview are stubbed at the HTTP boundary too.</summary>
         public FakeClosureService ClosureFake { get; } = new();
         public FakeOverviewService OverviewFake { get; } = new();
-        public FakeRetryService RetryFake { get; } = new();
         public FakeApprovalService ApprovalFake { get; } = new();
 
         public Factory()
@@ -404,7 +363,6 @@ public class AdminWalletsEndpointTests : IClassFixture<AdminWalletsEndpointTests
         public void Reset()
         {
             ClosureFake.Calls.Clear();
-            RetryFake.Calls.Clear();
             ApprovalFake.Calls.Clear();
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -499,8 +457,6 @@ public class AdminWalletsEndpointTests : IClassFixture<AdminWalletsEndpointTests
                 services.AddSingleton<IHotWalletService>(_ => HotWalletFake);
                 services.RemoveAll<IOutboundRowClosureService>();
                 services.AddSingleton<IOutboundRowClosureService>(_ => ClosureFake);
-                services.RemoveAll<IOutboundRowRetryService>();
-                services.AddSingleton<IOutboundRowRetryService>(_ => RetryFake);
                 services.RemoveAll<IAdminWalletOverviewService>();
                 services.AddSingleton<IAdminWalletOverviewService>(_ => OverviewFake);
                 services.RemoveAll<IOutboundApprovalService>();

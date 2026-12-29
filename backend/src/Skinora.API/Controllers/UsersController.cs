@@ -113,7 +113,7 @@ public sealed class UsersController : ControllerBase
     /// <summary>U5 — <c>GET /users/{steamId}</c>. Public profile (07 §5.5).</summary>
     [HttpGet("{steamId}")]
     [AllowAnonymous]
-    [RateLimit("public-profile")]
+    [RateLimit("public")]
     public async Task<ActionResult<PublicUserProfileDto>> GetPublic(
         string steamId, CancellationToken cancellationToken)
     {

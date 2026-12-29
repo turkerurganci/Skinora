@@ -96,7 +96,7 @@ export interface Erc20Transfer {
  * {@link NATIVE_TRANSFER_LOG_EMITTER}, shaped exactly like an ERC-20 one.
  * It is not a token transfer (no contract can live at that address) — on
  * Sepolia each fuel top-up to a deposit was recorded as a spam token
- * (T172 rehearsal, five rows). Native ETH on a deposit is the 6-hourly native
+ * (T172 rehearsal, five rows). Native ETH on a deposit is the hourly native
  * balance check's business (FuelLedger, 08 §3.7.4 "Yerel ETH").
  */
 export function decodeTransferLog(log: RpcLog): Erc20Transfer | null {

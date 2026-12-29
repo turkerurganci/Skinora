@@ -63,69 +63,7 @@ public interface IBlockchainTransferClient
         TransferVerifyRequest request,
         CancellationToken cancellationToken) =>
         Task.FromResult(new TransferVerifyResult(TransferVerifyOutcome.NotSupported, null, "Not supported by this network's service."));
-
-    /// <summary>
-    /// T179 (⚠ PARA) — every successful transfer on chain with the request's
-    /// token, sender, recipient and amount since a moment. TRON only: its
-    /// service keeps no signing journal, so an earlier attempt can only be found
-    /// here. Read-only. <c>null</c> = the chain could not be read completely, or
-    /// the network's service has no such search; the caller must refuse.
-    /// </summary>
-    Task<TransferSearchResult?> SearchTransfersAsync(
-        TransferSearchRequest request,
-        CancellationToken cancellationToken) =>
-        Task.FromResult<TransferSearchResult?>(null);
-
-    /// <summary>
-    /// T179 (⚠ PARA) — what the signing service remembers of one row, and
-    /// whether its journal accounts for everything the sending account did.
-    /// Ethereum only. Read-only. <c>null</c> = not answered; the caller must refuse.
-    /// </summary>
-    Task<SigningRecordResult?> ReadSigningRecordAsync(
-        Guid blockchainTransactionId,
-        string fromAddress,
-        CancellationToken cancellationToken) =>
-        Task.FromResult<SigningRecordResult?>(null);
 }
-
-/// <param name="Since">Transfers in older blocks are not looked at.</param>
-public sealed record TransferSearchRequest(
-    StablecoinType Token,
-    string From,
-    string To,
-    decimal Amount,
-    DateTime Since);
-
-/// <param name="TxHashes">The matching transactions, lowercase.</param>
-/// <param name="CompleteUntil">Time of the last irreversible block the search covers.</param>
-public sealed record TransferSearchResult(
-    IReadOnlyList<string> TxHashes,
-    DateTime CompleteUntil);
-
-/// <param name="Record">The row's latest signature; null = the journal holds none.</param>
-/// <param name="JournalNextNonce">The nonce the journal would sign next.</param>
-/// <param name="LatestNonce">The account's mined transaction count.</param>
-/// <param name="PendingNonce">The same including the node's mempool.</param>
-/// <param name="MissingNonces">Nonces used on chain that no journal record holds.</param>
-public sealed record SigningRecordResult(
-    SigningRecord? Record,
-    int JournalNextNonce,
-    int LatestNonce,
-    int PendingNonce,
-    int MissingNonces)
-{
-    /// <summary>The journal accounts for everything the account sent.</summary>
-    public bool JournalIsComplete =>
-        LatestNonce <= JournalNextNonce && PendingNonce <= JournalNextNonce && MissingNonces == 0;
-}
-
-/// <param name="Hashes">Every hash signed for it, lowercase (fee bumps included).</param>
-/// <param name="NonceConflict">A transaction the service did not sign took its nonce.</param>
-/// <param name="FinalAndReverted">One of the hashes is final on chain and reverted.</param>
-public sealed record SigningRecord(
-    IReadOnlyList<string> Hashes,
-    bool NonceConflict,
-    bool FinalAndReverted);
 
 /// <param name="From">The account the tokens must leave; null = not checked.</param>
 /// <param name="Amount">Exact amount (at most six decimals, never rounded).</param>
@@ -189,18 +127,6 @@ public sealed record TransferStatusExpectation(
 /// 08 §3.7.6 "Kaynaklar"): the body says <c>source: "HOT_WALLET"</c> and names
 /// no deposit. Only on a network whose policy allows it (Ethereum).
 /// </param>
-/// <param name="ReplacesRevertedTxHash">
-/// T179 (⚠ PARA) — the row was opened again after this hash reverted on chain
-/// (<c>OutboundRowRetry.PreviousTxHash</c>). Sent only to a network whose
-/// service remembers row ids (Ethereum): without it the service answers the
-/// same id with the old hash.
-/// </param>
-/// <param name="ExpectedFromAddress">
-/// T179 (⚠ PARA, doğrulama tur 2) — a send from the hot wallet: the account the
-/// row records as its sender. A service whose hot wallet is another one (the
-/// two were not restarted together) signs nothing and answers "wait"
-/// (<c>HOT_WALLET_MISMATCH</c>). Null = the backend does not know it; not checked.
-/// </param>
 public sealed record TransferBroadcastRequest(
     Guid BlockchainTransactionId,
     BlockchainTransactionType Type,
@@ -210,9 +136,7 @@ public sealed record TransferBroadcastRequest(
     int? DepositIndex,
     string? DepositAddress,
     decimal? FeeCapUsd = null,
-    bool FromHotWallet = false,
-    string? ReplacesRevertedTxHash = null,
-    string? ExpectedFromAddress = null);
+    bool FromHotWallet = false);
 
 /// <param name="PlatformSpendSun">
 /// T160c düzeltme turu (F1) — TRON deposit sends (sweep, refunds, refund-fee

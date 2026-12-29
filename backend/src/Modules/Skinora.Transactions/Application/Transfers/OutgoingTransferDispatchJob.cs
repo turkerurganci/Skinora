@@ -164,9 +164,7 @@ public sealed class OutgoingTransferDispatchJob
         // simply is not picked, so it never takes a batch slot either.
         var autoSend = await OutboundApprovalGate.IsAutoSendEnabledAsync(_db, cancellationToken);
         // T172t — payouts and refunds their transaction's state holds back.
-        // T177 — and every payout or refund whose recipient is on the sanctions list.
         var blocked = await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, _disputes, cancellationToken);
-        ReportSanctionedDestinations(blocked);
         await ReportAwaitingApprovalAsync(now, autoSend, blocked, cancellationToken);
         await ReportQueueAsync(now, autoSend, blocked, cancellationToken);
 
@@ -364,26 +362,6 @@ public sealed class OutgoingTransferDispatchJob
             }
             _queueObserver.ReportAwaitingApproval(
                 network, rows, since.Count == 0 ? 0d : Math.Max(0d, (now - since.Min()).TotalSeconds));
-        }
-    }
-
-    /// <summary>
-    /// T177 (⚠ PARA) — the rows that wait because their recipient is on the
-    /// sanctions list, every run and before the pause check: the alarm must not
-    /// go quiet because sending is switched off.
-    /// </summary>
-    private void ReportSanctionedDestinations(IReadOnlyList<PayoutRefundExclusivity.BlockedRow> blocked)
-    {
-        var rows = blocked
-            .Where(b => b.DestinationSanctioned)
-            .Select(b => new SanctionedDestinationRow(b.Id, b.Network, b.Type))
-            .ToList();
-        _queueObserver.ReportSanctionedDestinations(rows);
-        if (rows.Count > 0)
-        {
-            _logger.LogWarning(
-                "{Count} outbound payout/refund row(s) are held: their recipient is on the sanctions list — nothing sent, no retry spent; they leave by themselves once the address is taken off the list (AD24).",
-                rows.Count);
         }
     }
 
@@ -721,18 +699,15 @@ public sealed class OutgoingTransferDispatchJob
             // confirmed payout out of the expected balance (a false mismatch
             // after the first payout, on both networks). Nothing else about
             // the send changes: an unconfigured hot wallet address never held
-            // a payout back and does not now — the row then carries an empty
-            // FromAddress (T179: also when an earlier attempt named one, this
-            // attempt's sender is not known), which the reconciliation still
-            // counts as this network's hot-wallet outflow
-            // (ReconciliationService, T172c).
+            // a payout back and does not now — the row then keeps an empty
+            // FromAddress, which the reconciliation still counts as this
+            // network's hot-wallet outflow (ReconciliationService, T172c).
             var hotWallet = _walletAddresses.For(row.Network).HotWalletAddress;
             if (string.IsNullOrWhiteSpace(hotWallet))
             {
                 _logger.LogWarning(
                     "Payout row {Id} on {Network}: the {Network} hot wallet address is unconfigured — the payout is sent without recording its sender.",
                     row.Id, row.Network, row.Network);
-                row.FromAddress = string.Empty;
             }
             else
             {
@@ -830,11 +805,6 @@ public sealed class OutgoingTransferDispatchJob
             feeCapUsd = Math.Min(cap, row.Amount);
         }
 
-        // T179 (⚠ PARA) — committed with the stamp below, before the send. The
-        // service is told which hot wallet that was and signs with no other one.
-        var sender = row.FromAddress;
-        var leavesHotWallet = refundSource == RefundSource.HotWallet
-            || row.Type == BlockchainTransactionType.SELLER_PAYOUT;
         var request = new TransferBroadcastRequest(
             BlockchainTransactionId: row.Id,
             Type: row.Type,
@@ -844,25 +814,18 @@ public sealed class OutgoingTransferDispatchJob
             DepositIndex: depositIndex,
             DepositAddress: depositAddress,
             FeeCapUsd: feeCapUsd,
-            FromHotWallet: refundSource == RefundSource.HotWallet,
-            ReplacesRevertedTxHash: await RetriedRows.ReplacedHashAsync(_db, row, cancellationToken),
-            ExpectedFromAddress: leavesHotWallet && sender.Length > 0 ? sender : null);
+            FromHotWallet: refundSource == RefundSource.HotWallet);
 
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
-        // the seller and to the buyer. T177 — and never to an address on the
-        // sanctions list, whatever the payout or refund type. An admin approval
-        // does not override it.
+        // the seller and to the buyer. An admin approval does not override it.
         var singleAttempt = SingleAttemptSends.Applies(row.Network, row.Type);
         var claimedAt = _clock.GetUtcNow().UtcDateTime;
         var firstAttempt = false;
-        if (SanctionedDestinations.Types.Contains(row.Type))
+        if (PayoutRefundExclusivity.Applies(row.Type))
         {
-            var claim = PayoutRefundExclusivity.Applies(row.Type)
-                ? await PayoutRefundExclusivity.ClaimAsync(
-                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken, sender)
-                : await PayoutRefundExclusivity.ClaimOtherRefundAsync(
-                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken, sender);
+            var claim = await PayoutRefundExclusivity.ClaimAsync(
+                _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken);
             if (!claim.Granted)
             {
                 // Drop the unsaved sender so no later save writes it.
@@ -875,14 +838,10 @@ public sealed class OutgoingTransferDispatchJob
                 return false;
             }
             firstAttempt = claim.FirstAttempt;
-            if (!firstAttempt && claim.Sender is { } first && first != sender)
-            {
-                // Handed over before, and the hot wallet is another one now. What
-                // may have been signed left the first one: the row keeps it, and
-                // the service signs nothing new for this row until that is ruled out.
-                row.FromAddress = first;
-                if (leavesHotWallet && first.Length > 0) request = request with { ExpectedFromAddress = first };
-            }
+        }
+        else if (singleAttempt)
+        {
+            firstAttempt = await SingleAttemptSends.TryStampAsync(_db, row.Id, claimedAt, cancellationToken);
         }
         if (singleAttempt && !firstAttempt)
         {
@@ -900,9 +859,6 @@ public sealed class OutgoingTransferDispatchJob
             startedAt.OriginalValue = claimedAt;
             startedAt.CurrentValue = claimedAt;
             startedAt.IsModified = false;
-            var from = _db.Entry(row).Property(b => b.FromAddress);
-            from.OriginalValue = sender;
-            from.IsModified = false;
         }
 
         // Same-network rule (11 §F8 K3): the row's own network's service.
@@ -922,9 +878,6 @@ public sealed class OutgoingTransferDispatchJob
         switch (result.Status)
         {
             case TransferBroadcastStatus.Success:
-                // An earlier attempt left no sender (stamped before T179): now
-                // that it is sent, the books name the wallet of today.
-                if (row.FromAddress.Length == 0) row.FromAddress = sender;
                 await HandleSuccessAsync(row, result, cancellationToken);
                 return false;
 
@@ -957,7 +910,7 @@ public sealed class OutgoingTransferDispatchJob
     /// A refusal speaks only for its own attempt, so it clears the stamp only
     /// when this attempt set it — except on a network whose service answers from
     /// its journal by row id (Ethereum): there "deferred" means the id was never
-    /// signed at all. Some Ethereum refusals say the opposite, that something WAS
+    /// signed at all. Two Ethereum refusals say the opposite, that something WAS
     /// signed under the id (<see cref="SignedUnderThisIdCodes"/>).
     /// </remarks>
     private static bool NothingWasSigned(
@@ -972,10 +925,7 @@ public sealed class OutgoingTransferDispatchJob
 
     /// <summary>Refusals of the Ethereum service that mean the row id already has a signed transaction.</summary>
     private static readonly IReadOnlySet<string> SignedUnderThisIdCodes =
-        new HashSet<string>(StringComparer.Ordinal)
-        {
-            "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT", "REVERTED_HASH_MISMATCH",
-        };
+        new HashSet<string>(StringComparer.Ordinal) { "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT" };
 
     private async Task HandleSuccessAsync(
         BlockchainTransaction row,

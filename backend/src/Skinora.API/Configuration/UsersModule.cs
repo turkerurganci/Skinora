@@ -54,7 +54,6 @@ public static class UsersModule
         services.AddScoped<IReputationAggregator, ReputationAggregator>();
         services.AddScoped<IUserCancelCooldownEvaluator, CancelCooldownEvaluator>();
 
-        services.AddScoped<IMarketplaceCompletedTransactionCounter, MarketplaceCompletedTransactionCounter>();
         services.AddScoped<IUserProfileService, UserProfileService>();
 
         // T34 — wallet address management (07 §5.3, §5.4). T82 swaps the

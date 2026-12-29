@@ -21,9 +21,9 @@ namespace Skinora.API.Outbox;
 /// <para>
 /// Each invocation acquires a Medallion distributed lock named
 /// <c>outbox-dispatcher</c> with a non-blocking timeout. If another instance
-/// holds the lock the iteration sits out and the rescheduled chain continues.
-/// The lock keeps two batches apart; it does not keep the chain single. That is
-/// <c>JobChainFilter</c> (T223, 09 §13.4 tekillik garantisi).
+/// holds the lock the iteration sits out and the rescheduled chain continues
+/// — duplicate dispatcher chains caused by restarts or multi-instance
+/// deployments collapse to one (09 §13.4 tekillik garantisi).
 /// </para>
 /// <para>
 /// Each iteration reads the oldest <c>PENDING</c> rows first and then the
@@ -42,9 +42,7 @@ namespace Skinora.API.Outbox;
 /// </para>
 /// <para>
 /// Rescheduling is wrapped in a <c>try/finally</c> so an exception in the
-/// batch never breaks the chain. A next run that is lost afterwards, inside
-/// Hangfire, is made up for by <c>JobChainKeeper</c> (T223, 09 §13.4 hata
-/// dayanıklılığı).
+/// batch never breaks the chain (09 §13.4 hata dayanıklılığı).
 /// </para>
 /// </remarks>
 public class OutboxDispatcher : IOutboxDispatcher
@@ -119,11 +117,11 @@ public class OutboxDispatcher : IOutboxDispatcher
             }
             catch (Exception scheduleEx)
             {
-                // T223 — the job chain keeper notices the silence and queues a
-                // new link.
+                // Last-resort: log and stop. The OutboxStartupHook will
+                // re-prime the chain on the next process start.
                 _logger.LogCritical(
                     scheduleEx,
-                    "Outbox dispatcher could not reschedule itself — the job chain keeper restarts the chain.");
+                    "Outbox dispatcher could not reschedule itself — chain broken until restart.");
             }
         }
     }

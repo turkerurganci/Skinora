@@ -58,10 +58,7 @@ public sealed class TimeoutSchedulerStartupHook : IHostedService
         }
         catch (Exception ex)
         {
-            // Do not block startup — the job chain keeper primes the two chains
-            // later (T223). The recovery pass is not repeated: the revived heartbeat
-            // renews LastHeartbeat, so the next start no longer sees this outage and
-            // its deadlines stay unextended (backlog FailedRecoveryPassIsForgotten).
+            // Do not block startup — the next process restart re-runs StartAsync.
             _logger.LogError(ex, "Timeout scheduler startup priming failed.");
         }
     }
