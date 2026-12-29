@@ -4,6 +4,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
+using Skinora.Users.Domain.Entities;
 
 namespace Skinora.API.Tests.Integration.NetworkDimension;
 
@@ -175,6 +176,69 @@ public class HeldPayoutCompletionTests : HeldPayoutCompletionScenario
         Assert.Equal(TransactionStatus.COMPLETED, (await TransactionAsync(second.Id)).Status);
     }
 
+    // ─── yalnız kendi ödemesi ──────────────────────────────────────────
+
+    [Fact]
+    public async Task Lifting_The_Holds_Completes_Only_The_Transaction_Whose_Own_Payout_Is_Confirmed()
+    {
+        var (paid, unpaid) = await SeedPaidAndUnpaidUnderHoldAsync();
+
+        var unpaidOutcome = await ResumeAsync(unpaid.Id);
+        var paidOutcome = await ResumeAsync(paid.Id);
+
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, unpaidOutcome.Body!.Status);
+        Assert.Equal(TransactionStatus.COMPLETED, paidOutcome.Body!.Status);
+        await AssertOnlyFirstCompletedAsync(paid, unpaid);
+    }
+
+    [Fact]
+    public async Task The_Scan_Completes_Only_The_Transaction_Whose_Own_Payout_Is_Confirmed()
+    {
+        var (paid, unpaid) = await SeedPaidAndUnpaidUnderHoldAsync();
+        // Kaldırma adımı çalışmadan süreç öldü: iş taramaya kalır.
+        await ReleaseAsync(unpaid.Id);
+        await ReleaseAsync(paid.Id);
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await TransactionAsync(paid.Id)).Status);
+        Clock.Advance(TimeSpan.FromMinutes(5));
+
+        await ScanPaidAsync();
+
+        await AssertOnlyFirstCompletedAsync(paid, unpaid);
+    }
+
+    // ─── satış kanalı (05 §12.2: tamamlanma iki kanalda aynıdır) ───────
+
+    [Theory]
+    [InlineData(TransactionChannel.P2P, 1)]
+    [InlineData(TransactionChannel.MARKETPLACE, 0)]
+    public async Task The_Release_Completes_Both_Channels_And_Counts_P2P_Only(
+        TransactionChannel channel, int expectedP2PCount)
+    {
+        var tx = await SeedPaidDuringHoldAsync();
+        await PutInChannelAsync(tx.Id, channel);
+
+        await ResumeAsync(tx.Id);
+
+        await AssertCompletedOnceAsync(tx.Id);
+        await AssertP2PCountsAsync(expectedP2PCount);
+    }
+
+    [Theory]
+    [InlineData(TransactionChannel.P2P, 1)]
+    [InlineData(TransactionChannel.MARKETPLACE, 0)]
+    public async Task The_Scan_Completes_Both_Channels_And_Counts_P2P_Only(
+        TransactionChannel channel, int expectedP2PCount)
+    {
+        var tx = await SeedStuckAsync();
+        await PutInChannelAsync(tx.Id, channel);
+        Clock.Advance(TimeSpan.FromMinutes(5));
+
+        await ScanPaidAsync();
+
+        await AssertCompletedOnceAsync(tx.Id);
+        await AssertP2PCountsAsync(expectedP2PCount);
+    }
+
     // ─── T176 ödeme adımıyla birlikte ───────────────────────────────────
 
     [Fact]
@@ -247,6 +311,43 @@ public class HeldPayoutCompletionTests : HeldPayoutCompletionScenario
         Assert.Equal(before, await RowsAsync(tx.Id));
         Assert.Empty(Chain.Sent);
         Assert.Equal(TransactionStatus.COMPLETED, (await TransactionAsync(tx.Id)).Status);
+    }
+
+    /// <summary>İkisi de dondurulmuş; yalnız ilkinin satıcı ödemesi kesinleşti, ötekininki zincirde bekliyor.</summary>
+    private async Task<(Transaction Paid, Transaction Unpaid)> SeedPaidAndUnpaidUnderHoldAsync()
+    {
+        var paid = await SeedPaidDuringHoldAsync();
+        var unpaid = await SeedPayoutOnChainAsync();
+        await HoldAsync(unpaid.Id);
+        return (paid, unpaid);
+    }
+
+    private async Task AssertOnlyFirstCompletedAsync(Transaction paid, Transaction unpaid)
+    {
+        Assert.Equal(TransactionStatus.ITEM_DELIVERED, (await TransactionAsync(unpaid.Id)).Status);
+        Assert.Equal(0, await CompletionHistoryCountAsync(unpaid.Id));
+        await AssertCompletedOnceAsync(paid.Id);
+    }
+
+    private async Task PutInChannelAsync(Guid transactionId, TransactionChannel channel)
+    {
+        if (channel == TransactionChannel.P2P) return;
+        await using var ctx = CreateContext();
+        Assert.Equal(1, await ctx.Set<Transaction>().Where(t => t.Id == transactionId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.Channel, channel)
+                .SetProperty(t => t.PaymentGraceEndsAt, Start.UtcDateTime.AddDays(-9))
+                .SetProperty(t => t.DeliveryTimeoutMinutes, 1440)));
+    }
+
+    private async Task AssertP2PCountsAsync(int expected)
+    {
+        await using var ctx = CreateContext();
+        var counts = await ctx.Set<User>()
+            .Where(u => u.Id == Seller.Id || u.Id == Buyer.Id)
+            .Select(u => u.P2PCompletedTransactionCount)
+            .ToListAsync();
+        Assert.Equal([expected, expected], counts);
     }
 
     private async Task<PaymentAddress> DepositAsync(Guid transactionId)

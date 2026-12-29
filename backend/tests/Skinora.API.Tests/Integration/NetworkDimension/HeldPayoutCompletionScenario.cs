@@ -39,6 +39,13 @@ public abstract class HeldPayoutCompletionScenario : PaymentOutcomeScenario
     protected async Task<Transaction> SeedPayoutOnChainAsync(BlockchainNetwork network = BlockchainNetwork.TRON)
     {
         var tx = await SeedDeliveredAsync(network);
+        // Alıcının ödemesi teslimden çok önce karara bağlanmıştır; T176 adımına iş kalmaz.
+        await using (var ctx = CreateContext())
+        {
+            Assert.Equal(1, await ctx.Set<BlockchainTransaction>()
+                .Where(b => b.TransactionId == tx.Id && b.Type == BlockchainTransactionType.BUYER_PAYMENT)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.PaymentOutcome, PaymentOutcome.ACCEPTED)));
+        }
         await SeedPayoutAsync(tx, row =>
         {
             row.Status = BlockchainTransactionStatus.DETECTED;
