@@ -22,16 +22,16 @@ DECLARE @rowId uniqueidentifier = NULL;
 DECLARE @seenStatus nvarchar(20) = NULL;               -- 'PENDING' | 'FAILED'
 DECLARE @seenTxHash nvarchar(100) = NULL;
 DECLARE @seenDispatchStartedAt datetime2 = NULL;
+DECLARE @sender nvarchar(100) = NULL;                  -- always: the account whose transfers / journal were read
 -- SENT, REVERTED: the transaction found on the chain
 DECLARE @txHash nvarchar(100) = NULL;
-DECLARE @sender nvarchar(100) = NULL;                  -- the account it left from
 DECLARE @identicalRowsCounted bit = 0;                 -- 1 only after D 7.4 "N ozdes satir"
 -- REVERTED, NOT_SENT: the waiting that makes "it did not leave" true (R.3)
 DECLARE @serviceRestartedAt datetime2 = NULL;          -- after the pause, before the reading
 DECLARE @evidenceReadAt datetime2 = NULL;
 DECLARE @tronSolidBlockAt datetime2 = NULL;            -- TRON: solidBlockTimestampMs of the search
 DECLARE @ethereumRecord varchar(20) = NULL;            -- Ethereum NOT_SENT: 'NONE' | 'NONCE_TAKEN'
-DECLARE @journalNextNonce int = NULL;                  -- Ethereum NOT_SENT with 'NONE'
+DECLARE @journalNextNonce int = NULL;                  -- Ethereum REVERTED and NOT_SENT: the four numbers of R.3
 DECLARE @latestNonce int = NULL;
 DECLARE @pendingNonce int = NULL;
 DECLARE @missingNonces int = NULL;
@@ -115,16 +115,46 @@ BEGIN
            OR @tronSolidBlockAt > @evidenceReadAt
             THROW 51033, 'Refused: the last final block must be more than 60 seconds after the restart (R.3).', 1;
     END
-    ELSE IF @result = 'NOT_SENT'
+    ELSE
     BEGIN
-        IF @ethereumRecord IS NULL OR @ethereumRecord NOT IN ('NONE', 'NONCE_TAKEN')
+        IF @result = 'NOT_SENT' AND (@ethereumRecord IS NULL OR @ethereumRecord NOT IN ('NONE', 'NONCE_TAKEN'))
             THROW 51034, 'Refused: time proves nothing on Ethereum; say what the signing journal holds (R.3).', 1;
-        IF @ethereumRecord = 'NONE' AND (@journalNextNonce IS NULL OR @latestNonce IS NULL OR @pendingNonce IS NULL
-             OR @missingNonces IS NULL OR @latestNonce > @journalNextNonce OR @pendingNonce > @journalNextNonce
-             OR @missingNonces <> 0)
+        -- A nonce the journal cannot explain may be this row's own signature. A
+        -- journal from an old backup shows the row's earlier, reverted one, so
+        -- REVERTED needs the same proof as "never signed". Only the nonce another
+        -- transaction took from the row is unexplained by nature: that one, no more.
+        IF @journalNextNonce IS NULL OR @latestNonce IS NULL OR @pendingNonce IS NULL OR @missingNonces IS NULL
+           OR (@result = 'NOT_SENT' AND @ethereumRecord = 'NONCE_TAKEN' AND @missingNonces <> 1)
+           OR ((@result = 'REVERTED' OR @ethereumRecord = 'NONE')
+               AND (@latestNonce > @journalNextNonce OR @pendingNonce > @journalNextNonce OR @missingNonces <> 0))
             THROW 51035, 'Refused: the journal does not account for every nonce of the account; finish D step 7 first.', 1;
     END
 END
+
+-- The account the row really leaves from. Evidence read for another account
+-- always looks clean, so it is compared for every result. A row cut off by a
+-- crash records none: then the rule the dispatcher uses (deposit or hot wallet).
+IF @from IS NULL
+BEGIN
+    DECLARE @sweep nvarchar(20) =
+        (SELECT Status FROM dbo.BlockchainTransactions WHERE TransactionId = @transactionId AND Type = N'SWEEP');
+    DECLARE @fromHot bit = CASE WHEN @type = N'SELLER_PAYOUT'
+        OR (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND @sweep = N'CONFIRMED') THEN 1 ELSE 0 END;
+    IF @fromHot = 1
+        -- The hot wallet is configuration, not a table: known only while every
+        -- payout and sweep of the network names the same one.
+        SELECT @from = CASE WHEN COUNT(DISTINCT LOWER(h.Address)) = 1 THEN MIN(h.Address) END
+        FROM (SELECT CASE WHEN Type = N'SELLER_PAYOUT' THEN FromAddress ELSE ToAddress END AS Address
+              FROM dbo.BlockchainTransactions
+              WHERE Network = @network AND Type IN (N'SELLER_PAYOUT', N'SWEEP', N'REFUND_FEE_SWEEP')) h
+        WHERE h.Address <> N'';
+    ELSE IF NOT (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND ISNULL(@sweep, N'') IN (N'PENDING', N'DETECTED'))
+        SELECT @from = Address FROM dbo.PaymentAddresses WHERE TransactionId = @transactionId AND Network = @network;
+    IF @from IS NULL
+        THROW 51045, 'Refused: the records do not say which account this row leaves from; ask the project owner (R.1).', 1;
+END
+IF @sender IS NULL OR LOWER(LTRIM(RTRIM(@sender))) <> LOWER(@from)
+    THROW 51043, 'Refused: @sender must be the row''s own sender: the account the evidence was read for (R.1).', 1;
 
 IF @result = 'NOT_SENT'
 BEGIN
@@ -144,8 +174,6 @@ BEGIN
                   WHERE Network = @network AND TxHash = @txHash AND Status <> 'REJECTED')
        OR EXISTS (SELECT 1 FROM dbo.ColdWalletTransfers WHERE Network = @network AND TxHash = @txHash)
         THROW 51042, 'Refused: this hash already belongs to a record.', 1;
-    IF @sender IS NULL OR (@from IS NOT NULL AND LOWER(@from) <> LOWER(@sender))
-        THROW 51043, 'Refused: @sender must be the account the transaction left from, and the row''s own sender.', 1;
 END
 
 -- Another open or unsettled row it could equally have paid (D 7.4 "Benzer acik satir").
@@ -168,7 +196,7 @@ SET Status            = CASE WHEN @result = 'SENT' THEN N'DETECTED' ELSE N'FAILE
     DispatchStartedAt = CASE WHEN @result = 'NOT_SENT' THEN NULL ELSE DispatchStartedAt END,
     ConfirmationCount = CASE WHEN @result = 'SENT' THEN 0 ELSE ConfirmationCount END,
     BlockNumber       = CASE WHEN @result = 'SENT' THEN NULL ELSE BlockNumber END,
-    FromAddress       = CASE WHEN @result = 'SENT' AND @from IS NULL THEN @sender ELSE FromAddress END,
+    FromAddress       = CASE WHEN @result = 'SENT' AND FromAddress = N'' THEN @from ELSE FromAddress END,
     NextAttemptAt     = NULL,
     ErrorMessage      = @note
 WHERE Id = @rowId

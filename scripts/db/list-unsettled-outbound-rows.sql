@@ -7,6 +7,10 @@
 --                       every sweep, may have been sent by an earlier attempt:
 --                       search the chain before a buyer-favour ruling (R.7)
 --
+-- SearchSinceMs is where the TRON search of R.3 starts: one hour before the row,
+-- as the retry tool does, for clocks that disagree. A row a restore wrote anew
+-- may repeat an older payment, so there it is an hour before the transaction.
+--
 -- sqlq -d Skinora -i /dev/stdin < scripts/db/list-unsettled-outbound-rows.sql
 SET NOCOUNT ON;
 
@@ -15,10 +19,13 @@ SELECT CAST((
            b.FromAddress, p.Address AS DepositAddress, b.ToAddress, b.TxHash, b.RetryCount,
            CONVERT(varchar(33), b.CreatedAt, 126) AS CreatedAt,
            CONVERT(varchar(33), b.DispatchStartedAt, 126) AS DispatchStartedAt,
-           DATEDIFF_BIG(MILLISECOND, '1970-01-01', ISNULL(b.DispatchStartedAt, b.CreatedAt)) AS SearchSinceMs,
+           DATEDIFF_BIG(MILLISECOND, '1970-01-01', DATEADD(HOUR, -1, s.FirstPossible)) AS SearchSinceMs,
            b.ErrorMessage
     FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES) AS nvarchar(4000)) AS UnsettledRow
 FROM dbo.BlockchainTransactions b
+JOIN dbo.Transactions t ON t.Id = b.TransactionId
+CROSS APPLY (SELECT MIN(v.At) AS FirstPossible FROM (VALUES (b.DispatchStartedAt), (b.CreatedAt),
+    (CASE WHEN b.ErrorMessage LIKE '%POST[_]RESTORE[_]DUPLICATE%' THEN t.CreatedAt END)) v(At)) s
 LEFT JOIN dbo.PaymentAddresses p ON p.TransactionId = b.TransactionId
 CROSS APPLY (SELECT CASE
     WHEN b.TxHash IS NULL AND b.DispatchStartedAt IS NOT NULL

@@ -202,6 +202,12 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         await PauseAsync();
         var fill = NotSent(await DescribeAsync(payout));
         fill["ethereumRecord"] = "NONCE_TAKEN";
+        fill["latestNonce"] = 8;                 // the taken nonce: used on chain,
+        fill["pendingNonce"] = 8;                // unknown to the journal
+        // Only that one may be unexplained: a second could be the row's own earlier signature.
+        foreach (var missing in new int?[] { null, 0, 2 })
+            await RefusedAsync(51035, payout, new(fill) { ["missingNonces"] = missing });
+        fill["missingNonces"] = 1;
         await SettleAsync(payout, fill);
         await ResumeAsync();
 
@@ -233,6 +239,86 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
 
         await RefusedAsync(51035, payout, new(fill) { [field] = value });
         await SettleAsync(payout, fill);
+    }
+
+    [Fact]
+    public async Task A_Row_That_Was_Never_Reopened_Needs_The_Same_Proof_To_Be_Reverted()
+    {
+        var (_, payout) = await SeedUnknownAsync(BlockchainNetwork.ETHEREUM, BlockchainTransactionStatus.FAILED);
+        var undone = Chain.Put(BlockchainNetwork.ETHEREUM, HotWallet(BlockchainNetwork.ETHEREUM), payout.ToAddress,
+            payout.Amount, result: "REVERT");
+        await PauseAsync();
+        var fill = Reverted(await DescribeAsync(payout), undone);
+        await RefusedAsync(51035, payout, new(fill) { ["missingNonces"] = 1 });
+        await SettleAsync(payout, fill);
+    }
+
+    // =================================================================
+    // Whose transfers were read (bulgu 5)
+    // =================================================================
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.SELLER_PAYOUT)]
+    [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.SELLER_PAYOUT)]
+    [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.BUYER_REFUND)]
+    [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.BUYER_REFUND)]   // the sweep is confirmed: hot wallet
+    [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.EXCESS_REFUND)]
+    public async Task Every_Result_Names_The_Rows_Own_Sender(BlockchainNetwork network, BlockchainTransactionType type)
+    {
+        foreach (var recorded in new[] { true, false })
+        {
+            var (tx, row) = await SeedUnknownRowAsync(network, type);
+            var deposit = await DepositAsync(tx);
+            var hot = HotWallet(network);
+            var fromHot = type == BlockchainTransactionType.SELLER_PAYOUT
+                || (network == BlockchainNetwork.ETHEREUM && type == BlockchainTransactionType.BUYER_REFUND);
+            var (own, other) = fromHot ? (hot, deposit) : (deposit, hot);
+            if (recorded) await PatchAsync(row, b => b.FromAddress = own);
+            await PauseAsync();
+            var described = await DescribeAsync(row);
+            var hash = new ChainTransfer(Hash(network), network, own, row.ToAddress, row.Amount, row.Token, "REVERT", Now);
+
+            foreach (var fill in new[] { Sent(described, hash), Reverted(described, hash), NotSent(described) })
+            {
+                foreach (var wrong in new object?[] { null, "", other })
+                    await RefusedAsync(51043, row, new(fill) { ["sender"] = wrong });
+            }
+            await SettleAsync(row, new(NotSent(described)) { ["sender"] = own });
+        }
+    }
+
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task A_Sender_The_Records_Cannot_Tell_Is_Refused(BlockchainNetwork network)
+    {
+        // The row records none and the network has had two hot wallets.
+        var (_, payout) = await SeedUnknownAsync(network, BlockchainTransactionStatus.FAILED);
+        var older = await SeedDeliveredAsync(network);
+        await ReadAsync(c => c.Set<BlockchainTransaction>()
+            .Where(b => b.TransactionId == older.Id && b.Type == BlockchainTransactionType.SWEEP)
+            .ExecuteUpdateAsync(u => u.SetProperty(
+                b => b.ToAddress, network == BlockchainNetwork.TRON ? TronBuyer : EvmBuyer)));
+        await PauseAsync();
+        var fill = NotSent(await DescribeAsync(payout));
+        await RefusedAsync(51045, payout, fill);
+        await PatchAsync(payout, b => b.FromAddress = HotWallet(network));
+        await SettleAsync(payout, fill);
+    }
+
+    [Fact]
+    public async Task An_Ethereum_Refund_Whose_Sweep_Is_On_Its_Way_Has_No_Known_Sender()
+    {
+        var (tx, refund) = await SeedUnknownRowAsync(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.BUYER_REFUND);
+        await SetSweepAsync(tx, BlockchainTransactionStatus.DETECTED);
+        await PauseAsync();
+        var fill = NotSent(await DescribeAsync(refund));
+        await RefusedAsync(51045, refund, fill);
+
+        // A sweep that failed left the money on the deposit.
+        await SetSweepAsync(tx, BlockchainTransactionStatus.FAILED);
+        await RefusedAsync(51043, refund, fill);
+        await SettleAsync(refund, new(fill) { ["sender"] = await DepositAsync(tx) });
     }
 
     [Fact]
@@ -407,14 +493,76 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
         var described = rows.Single(r => (Guid)r["Id"]! == failed.Id);
         var deposit = await ReadAsync(c => c.Set<PaymentAddress>().SingleAsync(p => p.TransactionId == failed.TransactionId));
         Assert.Equal(deposit.Address, described["DepositAddress"]);
-        Assert.Equal(
-            new DateTimeOffset(DateTime.SpecifyKind(failed.DispatchStartedAt!.Value, DateTimeKind.Utc)).ToUnixTimeMilliseconds(),
-            long.Parse((string)described["SearchSinceMs"]!, CultureInfo.InvariantCulture), 1.0);
+        // One hour before the earlier of the two moments, like the tool (bulgu 4).
+        Assert.True(failed.CreatedAt < failed.DispatchStartedAt);
+        AssertSearchedFrom(failed.CreatedAt.AddHours(-1), described);
+        // A row the restore wrote anew may repeat a payment as old as its transaction.
+        var restoredTx = await ReadAsync(c => c.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == restored.TransactionId));
+        Assert.NotEqual(restoredTx.CreatedAt, restored.CreatedAt);
+        AssertSearchedFrom(
+            (restoredTx.CreatedAt < restored.CreatedAt ? restoredTx.CreatedAt : restored.CreatedAt).AddHours(-1),
+            rows.Single(r => (Guid)r["Id"]! == restored.Id));
+
+        static void AssertSearchedFrom(DateTime expected, Dictionary<string, object?> row) => Assert.Equal(
+            new DateTimeOffset(DateTime.SpecifyKind(expected, DateTimeKind.Utc)).ToUnixTimeMilliseconds(),
+            long.Parse((string)row["SearchSinceMs"]!, CultureInfo.InvariantCulture), 1.0);
+    }
+
+    [Fact]
+    public async Task The_Search_Starts_Where_The_Tool_Starts_It()
+    {
+        var (_, stamped) = await SeedUnknownAsync(BlockchainNetwork.TRON, BlockchainTransactionStatus.FAILED,
+            r => r.DispatchStartedAt = Now.AddHours(-3)); // before the row: a clock that went back
+        var (_, restored) = await SeedUnknownAsync(BlockchainNetwork.TRON, BlockchainTransactionStatus.FAILED, r =>
+        {
+            r.DispatchStartedAt = null;
+            r.ErrorMessage = "POST_RESTORE_DUPLICATE: inceleniyor";
+        });
+        await ReadAsync(c => c.Set<Transaction>().Where(t => t.Id == restored.TransactionId)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.CreatedAt, Now.AddDays(-4))));
+
+        foreach (var row in await ListAsync())
+        {
+            var since = DateTimeOffset.FromUnixTimeMilliseconds(
+                long.Parse((string)row["SearchSinceMs"]!, CultureInfo.InvariantCulture)).UtcDateTime;
+            var expected = (Guid)row["Id"]! == stamped.Id ? Now.AddHours(-4) : Now.AddDays(-4).AddHours(-1);
+            Assert.True((since - expected).Duration() < TimeSpan.FromSeconds(1), $"{since:O} / {expected:O}");
+        }
     }
 
     // =================================================================
     // Steps
     // =================================================================
+
+    /// <summary>Any outbound row handed to the signer and never answered.</summary>
+    private async Task<(Transaction Tx, BlockchainTransaction Row)> SeedUnknownRowAsync(
+        BlockchainNetwork network, BlockchainTransactionType type)
+    {
+        if (type == BlockchainTransactionType.SELLER_PAYOUT)
+            return await SeedUnknownAsync(network, BlockchainTransactionStatus.FAILED);
+        var tx = await SeedDeliveredAsync(network, TransactionStatus.CANCELLED_ADMIN);
+        var row = await SeedRowAsync(tx, type, r =>
+        {
+            r.Status = BlockchainTransactionStatus.FAILED;
+            r.CreatedAt = Now.AddHours(-2);
+            r.DispatchStartedAt = Now.AddHours(-1);
+            r.ErrorMessage = "TRANSPORT_FAILURE: no answer";
+        });
+        return (tx, await ReloadRowAsync(row.Id));
+    }
+
+    private Task<string> DepositAsync(Transaction tx) => ReadAsync(c => c.Set<PaymentAddress>()
+        .Where(p => p.TransactionId == tx.Id).Select(p => p.Address).SingleAsync());
+
+    private Task SetSweepAsync(Transaction tx, BlockchainTransactionStatus status) => ReadAsync(async ctx =>
+    {
+        var sweep = await ctx.Set<BlockchainTransaction>()
+            .SingleAsync(b => b.TransactionId == tx.Id && b.Type == BlockchainTransactionType.SWEEP);
+        sweep.Status = status;
+        sweep.ConfirmedAt = null;
+        sweep.ConfirmationCount = 0;
+        return await ctx.SaveChangesAsync();
+    });
 
     /// <summary>A payout handed to the signer an hour ago and never answered.</summary>
     private async Task<(Transaction Tx, BlockchainTransaction Payout)> SeedUnknownAsync(
@@ -536,6 +684,7 @@ public sealed class UnknownOutcomeProcedureTests : OutboundRowRetryScenario
             ["preparedBy"] = Admin.Id,
             ["approvedBy"] = SecondAdmin.Id,
             ["evidence"] = Evidence,
+            ["sender"] = HotWallet(row.Network),
         };
     }
 

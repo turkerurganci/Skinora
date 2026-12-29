@@ -472,6 +472,14 @@ function transientUnlessRevert(err: unknown): unknown {
   return err;
 }
 
+/** T179 — the answers that make the backend forget it handed the row over (08 §11.5). */
+function saysNothingWasSigned(err: unknown): boolean {
+  return (
+    err instanceof TransferDeferredError ||
+    (err instanceof SidecarError && err.code === 'DAILY_OUTFLOW_LIMIT_EXCEEDED')
+  );
+}
+
 export class TransferService {
   /** Per sender: nonce reads and journal writes of one account never interleave. */
   private readonly locks = new KeyedMutex();
@@ -1202,7 +1210,31 @@ export class TransferService {
     return plan.purpose === 'REFUND' && plan.signer === 'DEPOSIT';
   }
 
+  /**
+   * T179 (doğrulama tur 1, bulgu 1, 4. adım — ⚠ PARA) — "wait" tells the
+   * backend that nothing is signed under this id, and it forgets that it ever
+   * handed the row over; a refund can then open next to it. The caps and the
+   * fee are weighed before the nonce is read, so with a lost journal that
+   * answer would hide the very transaction the journal lost. Before such an
+   * answer leaves, the nonce rule speaks: JOURNAL_BEHIND_CHAIN wins.
+   */
   private async signNew(plan: SendPlan): Promise<SendResult> {
+    const progress = { nonceRead: false };
+    try {
+      return await this.checkAndSign(plan, progress);
+    } catch (err) {
+      if (!progress.nonceRead && saysNothingWasSigned(err)) {
+        const head = await this.deps.rpc.getBlockHeader('latest');
+        await this.nextNonce(plan.from, head.number);
+      }
+      throw err;
+    }
+  }
+
+  private async checkAndSign(
+    plan: SendPlan,
+    progress: { nonceRead: boolean },
+  ): Promise<SendResult> {
     // T172b — the deposit refund cap, before any RPC read, fee or fuel: over
     // it the refund waits and nothing (no fuel either) is sent. Which key
     // signs is the service's own decision (the request's source picks the
@@ -1266,6 +1298,7 @@ export class TransferService {
     // The sender's nonce first: a deposit whose journal is behind the chain
     // is never fuelled (the fuel would only wait there).
     const nonce = await this.nextNonce(plan.from, head.number);
+    progress.nonceRead = true;
 
     const balance = await rpc.getBalance(plan.from, head.number);
     if (plan.signer === 'DEPOSIT') {

@@ -142,6 +142,34 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
         Assert.Single(Chain.Succeeded);
     }
 
+    /// <summary>
+    /// Bulgu 1'in uçtan uca yolu (⚠ PARA): cevap kayboldu, günlük eski yedekten döndü.
+    /// Servis artık "bekle" yerine JOURNAL_BEHIND_CHAIN der (Replacement.test.ts); damga
+    /// kalır, bu yüzden ne iade açılır ne araç satırı yeniden açar.
+    /// </summary>
+    [Fact]
+    public async Task A_Lost_Answer_And_A_Lost_Journal_Open_Neither_The_Refund_Nor_The_Row()
+    {
+        var (tx, payout) = await SeedRevertedPayoutAsync(BlockchainNetwork.ETHEREUM);
+        await ReopenAsync(payout.Id);
+        Chain.BroadcastRefusal = new(TransferBroadcastStatus.TransientFailure, null, "TRANSPORT_FAILURE", "no answer");
+        await DispatchAsync();
+        Chain.BroadcastRefusal = new(
+            TransferBroadcastStatus.TransientFailure, null, "JOURNAL_BEHIND_CHAIN", "nothing signed until an operator acknowledges");
+        Clock.Advance(TimeSpan.FromHours(1));
+        await DispatchAsync();
+
+        var row = await ReloadRowAsync(payout.Id);
+        Assert.StartsWith("JOURNAL_BEHIND_CHAIN", row.ErrorMessage);
+        Assert.Equal(BlockchainTransactionStatus.PENDING, row.Status);
+        Assert.NotNull(row.DispatchStartedAt);
+        await AssertRefusedAsync(RetryError.RowNotFailed, row, () => ProposeAsync(row.Id));
+        var dispute = await SeedEscalatedDisputeAsync(tx);
+        Assert.Equal(AdminResolveDisputeStatus.PayoutBlocksRefund,
+            (await RuleAsync(dispute, DisputeResolutionOutcome.BUYER_FAVOR)).Status);
+        Assert.Empty(Chain.Succeeded);
+    }
+
     public static TheoryData<string, int, int, int> IncompleteJournals() => new()
     {
         // what is off | latest | pending | missing (the journal's next nonce is 5)
@@ -378,6 +406,45 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
                 .ExecuteDeleteAsync();
         }
         await AssertRefusedAsync(RetryError.RowTransferUnresolved, orphan, () => ProposeAsync(orphan.Id));
+    }
+
+    /// <summary>The evidence for an assumed sender is always clean: the other wallet may have paid.</summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task A_Payout_Without_A_Sender_Is_Refused_Once_The_Network_Had_Another_Hot_Wallet(
+        BlockchainNetwork network)
+    {
+        var row = await SeedFailedAsync(network, BlockchainTransactionType.SELLER_PAYOUT);
+        Clock.Advance(TimeSpan.FromMinutes(20));
+        var older = await SeedDeliveredAsync(network);
+        var sweep = (await FindRowAsync(older, BlockchainTransactionType.SWEEP))!;
+        await PatchAsync(sweep, b => b.ToAddress = network == BlockchainNetwork.TRON ? TronBuyer : EvmBuyer);
+        await AssertRefusedAsync(RetryError.RowTransferUnresolved, row, () => ProposeAsync(row.Id));
+
+        // Recorded on the row, it is no longer a guess.
+        await PatchAsync(row, b => b.FromAddress = HotWallet(network));
+        Assert.Null((await ProposeAsync(row.Id)).Error);
+    }
+
+    /// <summary>A restored row repeats an older payment, so the search begins with the transaction (05 §12.10).</summary>
+    [Theory]
+    [InlineData("SETTLED_NOT_SENT: DEPLOY_RUNBOOK R. Was: POST_RESTORE_DUPLICATE: inceleniyor", true)]
+    [InlineData("INVALID_REQUEST: refused", false)]
+    public async Task A_Row_Written_Again_By_A_Restore_Is_Searched_From_The_Start_Of_Its_Transaction(
+        string note, bool restored)
+    {
+        var row = await SeedFailedAsync(
+            BlockchainNetwork.TRON, BlockchainTransactionType.SELLER_PAYOUT, r => r.ErrorMessage = note);
+        var opened = row.CreatedAt.AddDays(-3);
+        await ReadAsync(c => c.Set<Transaction>().Where(t => t.Id == row.TransactionId)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.CreatedAt, opened)));
+        Chain.Put(BlockchainNetwork.TRON, TronHot, row.ToAddress, row.Amount, at: row.CreatedAt.AddHours(-5));
+        Clock.Advance(TimeSpan.FromMinutes(20));
+
+        if (restored) await AssertRefusedAsync(RetryError.UnmatchedTransferFound, row, () => ProposeAsync(row.Id));
+        else Assert.Null((await ProposeAsync(row.Id)).Error);
+        Assert.Equal((restored ? opened : row.CreatedAt).AddHours(-1), Assert.Single(Chain.Searches).Since);
     }
 
     [Fact]
@@ -627,8 +694,14 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
     public static TheoryData<string, bool, RetryError?> Journals() => new()
     {
         // record | row has a hash | expected
-        { "none", true, null },
-        { "none-incomplete", true, null },            // the hash itself is final and reverted
+        { "own", true, null },
+        // The hash itself is final and reverted, but an earlier or later
+        // signature of the same row may be what the journal lost.
+        { "own-incomplete:latest", true, RetryError.SignerRecordConflict },
+        { "own-incomplete:pending", true, RetryError.SignerRecordConflict },
+        { "own-incomplete:missing", true, RetryError.SignerRecordConflict },
+        { "none", true, RetryError.SignerRecordConflict },
+        { "none-incomplete:missing", true, RetryError.SignerRecordConflict },
         { "none", false, null },
         { "none-incomplete:latest", false, RetryError.SignerRecordConflict },
         { "none-incomplete:pending", false, RetryError.SignerRecordConflict },
@@ -653,7 +726,10 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
         Chain.JournalOverride = journal switch
         {
             "none" => new SigningRecordResult(null, 5, 5, 5, 0),
-            "none-incomplete" => new SigningRecordResult(null, 5, 9, 9, 4),
+            "own" => new SigningRecordResult(new SigningRecord([own], false, true), 5, 5, 5, 0),
+            "own-incomplete:latest" => new SigningRecordResult(new SigningRecord([own], false, true), 5, 6, 5, 0),
+            "own-incomplete:pending" => new SigningRecordResult(new SigningRecord([own], false, true), 5, 5, 6, 0),
+            "own-incomplete:missing" => new SigningRecordResult(new SigningRecord([own], false, true), 5, 5, 5, 1),
             "none-incomplete:latest" => new SigningRecordResult(null, 5, 6, 5, 0),
             "none-incomplete:pending" => new SigningRecordResult(null, 5, 5, 6, 0),
             "none-incomplete:missing" => new SigningRecordResult(null, 5, 5, 5, 1),
@@ -812,6 +888,33 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
 
         await ReopenAsync(refund.Id);
         Assert.Null((await ReloadRowAsync(refund.Id)).DepositRefundCountedAt);
+        await DispatchAsync();
+
+        Assert.Empty(Chain.Succeeded);
+        Assert.NotNull((await ReloadRowAsync(refund.Id)).DepositRefundLimitHeldAt);
+    }
+
+    /// <summary>Bulgu 6: the release (AD42) was for the attempt that reverted; it does not carry the next one past the limit.</summary>
+    [Fact]
+    public async Task A_Reopened_Deposit_Refund_Needs_A_New_Release_Past_The_Daily_Limit()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
+        var refund = await SeedRefundAsync(tx, r =>
+        {
+            r.Amount = 120m; // above the limit (100) by itself
+            r.DepositRefundLimitHeldAt = Start.UtcDateTime;
+            r.DepositRefundLimitReleasedAt = Start.UtcDateTime;
+            r.DepositRefundLimitReleasedByAdminId = Admin.Id;
+        });
+        await SendAndRevertAsync();
+        Assert.NotNull((await ReloadRowAsync(refund.Id)).TxHash); // the release did let the first attempt out
+        Clock.Advance(TimeSpan.FromMinutes(20));
+
+        await ReopenAsync(refund.Id);
+        var open = await ReloadRowAsync(refund.Id);
+        Assert.Null(open.DepositRefundLimitReleasedAt);
+        Assert.Null(open.DepositRefundLimitReleasedByAdminId);
         await DispatchAsync();
 
         Assert.Empty(Chain.Succeeded);

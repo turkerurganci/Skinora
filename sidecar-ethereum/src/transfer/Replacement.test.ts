@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { Transaction } from 'ethers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { canonicalAddress } from '../address/canonicalAddress.js';
+import { checksummedEvmAddress } from '../address/evmAddress.js';
 import { MAX_SIGNABLE_GAS_LIMIT } from '../fee/feeMath.js';
 import { MAINNET_TOKEN_CONTRACTS } from '../network.js';
 import { RpcError } from '../rpc/RpcClient.js';
 import { FakeSendChain } from '../testing/FakeEthereumChain.js';
 import { EthereumHdWallet } from '../wallet/HdWalletService.js';
+import { DepositRefundPermitStore } from './DepositRefundPermits.js';
 import { FeeWaitTracker } from './FeeWaitTracker.js';
 import { TransferGuard, type TransferGuardDeps } from './TransferGuard.js';
 import {
@@ -208,6 +210,62 @@ describe('a reverted transaction is signed again — once', () => {
     chain.mine();
     expect(signatures().size).toBe(3);
     expect(chain.token(USDT, SELLER)).toBe(12_500_000n);
+  });
+
+  it('the eleventh signature is found after the tenth, also when the files are read back', async () => {
+    let last = await revertedPayout();
+    for (let i = 1; i <= 11; i++) {
+      // A restart reads the files by name: r1, r10, r11, r2 …
+      const next = await build().service.payout(payout(last));
+      expect(next).toMatchObject({ replayed: false, nonce: i });
+      last = next.txHash;
+      mineReverted();
+      finalize();
+    }
+    const { service, journal } = build();
+    expect(journal.generations(`transfer:${GUID}`).map((r) => r.nonce)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ]);
+    expect((await service.signingRecord(GUID, HOT.address)).record?.hashes).toEqual([last]);
+  });
+
+  it('an operator permit written for the refund also lets its second signature past the cap', async () => {
+    const refund = (replaces?: string): RefundRequest => ({
+      blockchainTransactionId: GUID,
+      depositIndex: 5,
+      depositAddress: DEPOSIT.address,
+      toBuyerAddress: SELLER,
+      amount: '10',
+      token: 'USDT',
+      refundType: 'EXCESS_REFUND',
+      feeCapUsd: '0.50',
+      ...(replaces ? { replacesRevertedTxHash: replaces } : {}),
+    });
+    chain.setEth(DEPOSIT.address, ONE_ETH);
+    const { txHash } = await build().service.refund(refund());
+    mineReverted();
+    finalize();
+
+    const permits = new DepositRefundPermitStore({
+      baseDir: dir,
+      network: 'ETHEREUM',
+      isValidAddress: (a) => checksummedEvmAddress(a) !== null,
+      now: () => clock,
+    });
+    const limits = { maxDailyDepositRefundUnits: 1n, depositRefundPermits: permits };
+    await expect(build(undefined, limits).service.refund(refund(txHash))).rejects.toMatchObject({
+      code: 'DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED',
+    });
+    permits.create({
+      blockchainTransactionId: GUID,
+      recipient: SELLER,
+      amount: '10',
+      createdBy: 'operator',
+      reason: 'second signature of the same refund',
+    });
+    const second = await build(undefined, limits).service.refund(refund(txHash));
+    expect(second.replayed).toBe(false);
+    expect(permits.list()[0].consumedBy).toBe(`transfer:${GUID}:r1`);
   });
 
   it('a replacement survives a restart: its file is read back and still answers', async () => {

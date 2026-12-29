@@ -392,10 +392,38 @@ public sealed class OutboundRowRetryService : IOutboundRowRetryService
         var expected = await OutboundRowTransferResolver.ExpectationAsync(
             _db, _contracts, _walletAddresses, row, cancellationToken);
         var chainToken = OutboundTransferExpectation.ChainToken(row, _contracts);
-        return expected is null || chainToken is null
-            ? (null, null, new RetryRefusal(RetryError.RowTransferUnresolved,
-                "The token or the sending account of this row cannot be resolved, so the chain cannot be searched for it."))
-            : (expected, chainToken, null);
+        if (expected is null || chainToken is null
+            || await SenderIsAGuessAsync(row, expected.FromAddress, cancellationToken))
+        {
+            return (null, null, new RetryRefusal(RetryError.RowTransferUnresolved,
+                "The token or the sending account of this row cannot be resolved, so the chain cannot be searched for it."));
+        }
+        return (expected, chainToken, null);
+    }
+
+    /// <summary>
+    /// The row does not record its sender, today's hot wallet was assumed, and
+    /// the network has used another one: the evidence would be read for an
+    /// account the row may never have left from, and would always look clean.
+    /// </summary>
+    private async Task<bool> SenderIsAGuessAsync(
+        BlockchainTransaction row, string sender, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(row.FromAddress)) return false;
+        var hot = _walletAddresses.For(row.Network).HotWalletAddress;
+        if (!string.Equals(sender, hot, StringComparison.OrdinalIgnoreCase)) return false;
+
+        var used = await _db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(b => b.Network == row.Network
+                && ((b.Type == BlockchainTransactionType.SELLER_PAYOUT && b.FromAddress != "")
+                    || b.Type == BlockchainTransactionType.SWEEP
+                    || b.Type == BlockchainTransactionType.REFUND_FEE_SWEEP))
+            .Select(b => b.Type == BlockchainTransactionType.SELLER_PAYOUT ? b.FromAddress : b.ToAddress)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return used.Any(address => !string.Equals(address, hot, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

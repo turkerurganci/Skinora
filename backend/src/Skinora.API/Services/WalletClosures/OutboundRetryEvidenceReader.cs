@@ -31,6 +31,9 @@ internal sealed record RetryRefusal(RetryError Error, string Message, string? De
 /// <b>Ethereum needs no search.</b> Its service signs one nonce per row id and
 /// keeps the signature; what the journal holds for the row, and whether the
 /// journal accounts for every nonce the account used, answers the same question.
+/// Both are asked of every row: a journal that came back from an old backup
+/// shows the signature before the last one, and that it reverted says nothing
+/// about the one that is missing (doğrulama tur 1, bulgu 1).
 /// </para>
 /// </remarks>
 internal sealed class OutboundRetryEvidenceReader
@@ -180,6 +183,18 @@ internal sealed class OutboundRetryEvidenceReader
         DateTime settledSince, CancellationToken cancellationToken)
     {
         var firstAttempt = row.DispatchStartedAt is { } stamp && stamp < row.CreatedAt ? stamp : row.CreatedAt;
+        if (row.ErrorMessage?.Contains(OutboundRowClosureService.PostRestoreDuplicateMarker, StringComparison.Ordinal) == true)
+        {
+            // A restore wrote this row anew, after the payment it repeats: that
+            // one can be as old as the transaction itself.
+            var opened = await _db.Set<Transaction>()
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(t => t.Id == row.TransactionId)
+                .Select(t => t.CreatedAt)
+                .SingleAsync(cancellationToken);
+            if (opened < firstAttempt) firstAttempt = opened;
+        }
         var since = firstAttempt - SearchMargin;
         var found = await _services.Transfers(row.Network).SearchTransfersAsync(
             new TransferSearchRequest(chainToken, expected.FromAddress, row.ToAddress, row.Amount, since),
@@ -278,12 +293,20 @@ internal sealed class OutboundRetryEvidenceReader
                     known));
             }
         }
-        else if (row.TxHash is null && !journal.JournalIsComplete)
+        else if (known is not null)
         {
-            // No hash on the row and none in the journal: only a journal that
-            // accounts for every nonce of the account proves "never signed".
+            // The service signed it once; a journal without it was lost.
             return (null, Conflict(
-                $"The signing journal does not account for everything the sending account did (journal next {journal.JournalNextNonce}, chain {journal.LatestNonce}/{journal.PendingNonce}, missing {journal.MissingNonces}); it cannot prove that the row was never sent (DEPLOY_RUNBOOK §R).",
+                "The Ethereum service's journal does not hold the row's own transaction, so it may lack a later one too (DEPLOY_RUNBOOK §D step 7).",
+                known));
+        }
+
+        if (!journal.JournalIsComplete)
+        {
+            // With or without a record: a nonce nobody can explain may be this
+            // row's own signature, lost with the journal that held it.
+            return (null, Conflict(
+                $"The signing journal does not account for everything the sending account did (journal next {journal.JournalNextNonce}, chain {journal.LatestNonce}/{journal.PendingNonce}, missing {journal.MissingNonces}); it cannot prove that no other transaction paid the row (DEPLOY_RUNBOOK §R).",
                 $"journalNext={journal.JournalNextNonce} latest={journal.LatestNonce} pending={journal.PendingNonce} missing={journal.MissingNonces}"));
         }
 
