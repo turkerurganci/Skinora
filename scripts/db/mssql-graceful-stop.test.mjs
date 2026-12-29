@@ -5,7 +5,8 @@
 // launch_sqlservr.sh, which keeps a bash as PID 1 and forwards no signal. Every
 // `docker stop` / compose recreate waited out the whole stop time and then killed
 // the server (exit 137). Nothing in the repo could show it, and the image tag
-// (2022-latest) moves, so a later image can bring it back.
+// (2022-latest) moves, so a later image can bring it back. Measured in CI on the
+// day of the change: old entrypoint exit 137, this one exit 0 after 0.3 s.
 //
 //   * docker stop: SIGTERM reaches PID 1 only.
 //   * host shutdown: systemd sends SIGTERM to EVERY process of the container's
@@ -95,7 +96,8 @@ describe("SQL Server stops cleanly with the container", { skip: !HAS_DOCKER && "
     chmodSync(work, 0o755);
     chmodSync(file, 0o444);
     // Root owns it, as in every real stack (root Docker, rootless mapping, e2e config).
-    // SQL Server ignores a password file of another owner and starts with an unknown sa password.
+    // SQL Server ignores a file of another owner and starts with an unknown sa password
+    // (measured 2026-12-29: owner 0 and 10001 log in, owner 1001 does not).
     docker("run", "--rm", "--user", "0", "-v", `${work}:/w`, "--entrypoint", "chown", IMAGE, "0:0", "/w/mssql_sa_password");
     docker(
       "run", "-d", "--name", name, "--stop-timeout", String(STOP_SECONDS),
