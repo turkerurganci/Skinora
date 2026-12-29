@@ -82,6 +82,49 @@ public static class MarketplaceSettings
 
     public static bool Contains(string key) => _byKey.ContainsKey(key);
 
+    // --- Reading (T189, 06 §9.7) ---
+    // The limits above are checked when a value is saved. A value that got into
+    // the table another way must not widen a limit, so readers use these.
+
+    /// <summary>
+    /// The number to use for <paramref name="key"/>: a missing, unreadable or
+    /// out-of-limit value reads as the default, and a value above the setting
+    /// that bounds it is lowered to that bound.
+    /// </summary>
+    /// <param name="stored">Raw values by key, as they are in the table.</param>
+    public static decimal ReadNumber(IReadOnlyDictionary<string, string?> stored, string key)
+    {
+        var definition = _byKey[key];
+        if (Number(stored, key) is not { } value || !IsWhole(definition, value) ||
+            ValidateRange(key, value.ToString(CultureInfo.InvariantCulture)) is not null)
+        {
+            value = decimal.Parse(definition.DefaultValue, NumberStyles.Number, CultureInfo.InvariantCulture);
+        }
+
+        if (definition.UpperBoundKey is not { } boundKey)
+            return value;
+        var bound = ReadNumber(stored, boundKey) - (definition.UpperBoundExclusive ? 1 : 0);
+        return Math.Min(value, bound);
+    }
+
+    /// <inheritdoc cref="ReadNumber"/>
+    public static int ReadInt(IReadOnlyDictionary<string, string?> stored, string key) =>
+        (int)Math.Min(ReadNumber(stored, key), int.MaxValue);
+
+    /// <summary>
+    /// The switch as stored; a missing or unreadable one reads as off. Every
+    /// marketplace switch opens something, so off is the safe side.
+    /// </summary>
+    public static bool ReadFlag(IReadOnlyDictionary<string, string?> stored, string key) =>
+        Flag(stored, key) == true;
+
+    /// <summary>TRON is open only with an order cap above 0 (02 §24.7).</summary>
+    public static bool ReadTronOpen(IReadOnlyDictionary<string, string?> stored) =>
+        ReadFlag(stored, TronEnabledKey) && ReadNumber(stored, TronOrderCapKey) > 0;
+
+    private static bool IsWhole(MarketplaceSettingDefinition definition, decimal value) =>
+        definition.DataType != "int" || decimal.Truncate(value) == value;
+
     /// <summary>
     /// Checks one value against its own limits. <paramref name="value"/> has
     /// already passed the type check. Returns the reason, or null when valid.

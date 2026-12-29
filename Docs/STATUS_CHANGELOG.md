@@ -4,7 +4,15 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T184 ✓ (PR #441, doğrulama tur 1 PASS; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
+
 **Önceki güncelleme:** 2026-12-29 — T223 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #442; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
+
+**Önceki güncelleme:** 2026-12-29 — T189 ✓ (PR #440, doğrulama tur 1 PASS; F10 G4; ⚠ GÜVENLİK): pazar yerinin yayın koşulu, gezme uçları (MK1–MK4), üç istek sınırı grubu, sorgusuz nginx logu; geçiş yok.
+
+**Önceki güncelleme:** 2026-12-29 — T184 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #441; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
+
+**Önceki güncelleme:** 2026-12-29 — T189 ⏳ yapım bitti (PR #440), bağımsız doğrulama bekliyor (F10 G4; ⚠ GÜVENLİK): pazar yerinin yayın koşulu, gezme uçları (MK1–MK4), üç istek sınırı grubu, sorgusuz nginx logu; geçiş yok.
 
 **Önceki güncelleme:** 2026-12-29 — T182 ✓ (PR #438, doğrulama tur 1 PASS; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
 

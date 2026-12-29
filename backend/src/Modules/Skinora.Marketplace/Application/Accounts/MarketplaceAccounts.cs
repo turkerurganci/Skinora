@@ -14,15 +14,35 @@ public sealed class MarketplaceAccounts : IMarketplaceAccounts, IMarketplaceAcco
 {
     private readonly AppDbContext _db;
     private readonly IServiceScopeFactory _scopes;
+    private readonly TimeProvider _clock;
 
-    public MarketplaceAccounts(AppDbContext db, IServiceScopeFactory scopes)
+    public MarketplaceAccounts(AppDbContext db, IServiceScopeFactory scopes, TimeProvider? clock = null)
     {
         _db = db;
         _scopes = scopes;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public void StageForNewUser(Guid userId) =>
         _db.Set<MarketplaceAccount>().Add(new MarketplaceAccount { UserId = userId });
+
+    public async Task LockAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (_db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("The marketplace account lock needs an open transaction to live in.");
+
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        foreach (var userId in userIds.Distinct().Order())
+        {
+            var updated = await _db.Set<MarketplaceAccount>()
+                .Where(a => a.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedAt, nowUtc), cancellationToken);
+            if (updated != 1)
+                throw new InvalidOperationException(
+                    $"MarketplaceAccounts has no row for user {userId}; the item cannot be reserved safely.");
+        }
+    }
 
     public async Task EnsureAsync(Guid userId, CancellationToken cancellationToken)
     {

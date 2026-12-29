@@ -57,6 +57,22 @@ async function waitReady() {
   throw new Error(`SQL Server did not come up:\n${logsSince("1h").slice(-3000)}`);
 }
 
+/**
+ * First query against a user database after a start. The health check is `SELECT 1`: it
+ * passes while user databases are still being opened, and SQL Server then answers
+ * "Msg 904 … cannot be autostarted during server shutdown or startup" (measured in CI,
+ * 2026-12-29, run 52597975239). Only that answer is waited out; any other error fails.
+ */
+async function sqlOnceDatabaseIsOpen(query) {
+  for (let i = 0; ; i++) {
+    const r = spawnSync("docker", SQL(query), { encoding: "utf8" });
+    if (r.status === 0) return r.stdout.trim();
+    const answer = `${r.stdout}${r.stderr}`;
+    if (i >= 60 || !/\bMsg 904\b/.test(answer)) throw new Error(`query failed after ${i} retries: ${answer}`);
+    await sleep(1000);
+  }
+}
+
 /** Committed rows, then a session that keeps writing while the server is told to stop. */
 function load() {
   sql(`IF DB_ID('Graceful') IS NULL CREATE DATABASE Graceful;`);
@@ -127,7 +143,8 @@ describe("SQL Server stops cleanly with the container", { skip: !HAS_DOCKER && "
     const since = new Date().toISOString();
     docker("start", name);
     await waitReady();
-    assert.ok(Number(sql("SET NOCOUNT ON; SELECT COUNT(*) FROM Graceful.dbo.T")) >= 5000, "the committed rows are there after the stop");
+    const rows = Number(await sqlOnceDatabaseIsOpen("SET NOCOUNT ON; SELECT COUNT(*) FROM Graceful.dbo.T"));
+    assert.ok(rows >= 5000, `the committed rows are there after the stop: ${rows}`);
     for (const line of logsSince(since).split("\n").filter((l) => /'Graceful'.*(rolled|Recovery)|(rolled|Recovery).*Graceful/i.test(l))) {
       t.diagnostic(`start after the clean stop: ${line.trim()}`);
     }

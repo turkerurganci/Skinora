@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.26** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-28 — T176 (⚠ PARA): §8.8'e dondurma sırasında gelen ödemenin ne olacağı eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.27** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-29 — T184: §13.19 sunucu tarafında çalışır (§2.2, §10 notları). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -107,7 +107,7 @@ Bu doküman, Skinora platformundaki tüm kullanıcı akışlarını adım adım 
 
 > **Not:** İşlem oluşturulduktan sonra detaylar (item, fiyat, kabul edilen ağlar, timeout süresi) değiştirilemez. Satıcı değişiklik yapmak isterse işlemi iptal edip yeniden başlatmalıdır.
 
-> **Pazar yeri (hedef, 02 §24.1 istisna 2):** pazar yerinde süren siparişi olan eşya için işlem açılamaz; yalnız satışta olan eşya için açılırsa ilan kendiliğinden kalkar (§13.19).
+> **Pazar yeri (02 §24.1 istisna 2; sunucu tarafı T184, ekran metni T212):** pazar yerinde süren siparişi olan eşya için işlem açılamaz; yalnız satışta olan eşya için açılırsa ilan kendiliğinden kalkar (§13.19).
 
 ### 2.3 Satıcı Hazırlık Onayı (Adım 3)
 
@@ -765,7 +765,7 @@ Platform Steam hesabı işletmez (02 §15); izlenecek bot durumu, emanet item sa
 6. İşlem geçmişi ve audit logları anonim olarak saklanır (audit trail — TransactionHistory + AuditLog korunur)
 7. Hesap silinir
 
-> **Pazar yeri (hedef):** onay bekleyen sipariş §10.1 ve §10.2'de aktif işlem sayılır; ilanlar hesapla birlikte kalkar (§13.19).
+> **Pazar yeri (T184):** onay bekleyen sipariş §10.1 ve §10.2'de aktif işlem sayılır; ilanlar hesapla birlikte kalkar (§13.19).
 
 ---
 

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Skinora.Auth.Configuration;
@@ -24,6 +26,8 @@ public sealed class RateLimitMiddleware
     private readonly RateLimitOptions _options;
     private readonly SteamOpenIdSettings _steamOpenId;
     private readonly ILogger<RateLimitMiddleware> _logger;
+    private readonly InMemoryRateLimiterStore _localStore = new();
+    private long _storeRetryAtMs;
 
     /// <summary>Error code returned in the envelope when the limit is hit.</summary>
     public const string RateLimitErrorCode = "RATE_LIMIT_EXCEEDED";
@@ -36,7 +40,25 @@ public sealed class RateLimitMiddleware
         "steam-inventory",
         "admin-read",
         "admin-write",
+        "market-read",
+        "market-steam",
+        "public-profile",
     };
+
+    /// <summary>
+    /// T189 — policies that count an IPv6 visitor by /64. One connection owns at
+    /// least that many addresses, so counting single ones would be no limit.
+    /// </summary>
+    private static readonly HashSet<string> NetworkScopedPolicies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "market-read",
+        "market-steam",
+        "public-profile",
+    };
+
+    /// <summary>How long a store that failed is left alone, and how long it is waited for (<see cref="RateLimitAttribute.LocalFallback"/>).</summary>
+    private static readonly TimeSpan StoreRetryDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan StorePatience = TimeSpan.FromMilliseconds(500);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -81,17 +103,21 @@ public sealed class RateLimitMiddleware
         }
 
         var partitionKey = ResolvePartitionKey(context, attribute.PolicyName);
+        if (policy.UserLimit is { } userLimit && partitionKey.StartsWith(UserKeyPrefix, StringComparison.Ordinal))
+            policy = new RateLimitPolicy { Limit = userLimit, WindowSeconds = policy.WindowSeconds };
         if (attribute.SilentOnReject)
         {
             await InvokeSilentlyAsync(context, attribute.PolicyName, policy, partitionKey);
             return;
         }
 
-        var result = await _store.CheckAndIncrementAsync(
-            attribute.PolicyName,
-            policy,
-            partitionKey,
-            context.RequestAborted);
+        var result = attribute.LocalFallback
+            ? await CheckWithLocalFallbackAsync(attribute.PolicyName, policy, partitionKey, context.RequestAborted)
+            : await _store.CheckAndIncrementAsync(
+                attribute.PolicyName,
+                policy,
+                partitionKey,
+                context.RequestAborted);
 
         WriteRateLimitHeaders(context, result);
 
@@ -102,6 +128,27 @@ public sealed class RateLimitMiddleware
         }
 
         await WriteRateLimitedResponseAsync(context, result, attribute);
+    }
+
+    /// <summary><see cref="RateLimitAttribute.LocalFallback"/> endpoints.</summary>
+    private async Task<RateLimitResult> CheckWithLocalFallbackAsync(
+        string policyName, RateLimitPolicy policy, string partitionKey, CancellationToken cancellationToken)
+    {
+        if (Environment.TickCount64 >= Interlocked.Read(ref _storeRetryAtMs))
+        {
+            try
+            {
+                return await _store.CheckAndIncrementAsync(policyName, policy, partitionKey, cancellationToken)
+                    .WaitAsync(StorePatience, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Interlocked.Exchange(
+                    ref _storeRetryAtMs, Environment.TickCount64 + (long)StoreRetryDelay.TotalMilliseconds);
+                _logger.LogWarning(ex, "Rate-limit store unavailable; policy {Policy} is counted locally.", policyName);
+            }
+        }
+        return await _localStore.CheckAndIncrementAsync(policyName, policy, partitionKey, cancellationToken);
     }
 
     /// <summary><see cref="RateLimitAttribute.SilentOnReject"/> endpoints.</summary>
@@ -134,7 +181,9 @@ public sealed class RateLimitMiddleware
     /// User-scoped policies key on the JWT 'sub' claim — falls back to the
     /// client IP if the request is anonymous (defensive: lets the limiter still
     /// work if a user-scoped policy is misapplied to an anonymous endpoint).
-    /// IP-scoped policies (auth, public) always key on the client IP.
+    /// IP-scoped policies (auth, public) always key on the client IP. For
+    /// <c>market-read</c> and <c>public-profile</c> the fallback is the normal case
+    /// of a visitor who has not signed in (07 §13.1).
     /// </summary>
     private static string ResolvePartitionKey(HttpContext context, string policyName)
     {
@@ -143,11 +192,25 @@ public sealed class RateLimitMiddleware
             var userId = context.User.FindFirst(AuthClaimTypes.UserId)?.Value;
             if (!string.IsNullOrEmpty(userId))
             {
-                return $"user:{userId}";
+                return UserKeyPrefix + userId;
             }
         }
 
-        return $"ip:{GetClientIp(context)}";
+        return NetworkScopedPolicies.Contains(policyName)
+            ? $"ip:{GetClientNetwork(context)}"
+            : $"ip:{GetClientIp(context)}";
+    }
+
+    private const string UserKeyPrefix = "user:";
+
+    private static string GetClientNetwork(HttpContext context)
+    {
+        var ip = context.Connection.RemoteIpAddress;
+        if (ip is { IsIPv4MappedToIPv6: true })
+            ip = ip.MapToIPv4();
+        return ip is { AddressFamily: AddressFamily.InterNetworkV6 }
+            ? $"{new IPAddress([.. ip.GetAddressBytes()[..8], .. new byte[8]])}/64"
+            : ip?.ToString() ?? "unknown";
     }
 
     private static string GetClientIp(HttpContext context)

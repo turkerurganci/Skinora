@@ -15,7 +15,6 @@ using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 using Skinora.Users.Application.Settings;
-using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Transactions.Application.Lifecycle;
 
@@ -36,10 +35,7 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
     private const int BaselineAssetIdsMaxLength = 400;
 
     private readonly AppDbContext _db;
-    private readonly ISteamInventoryReader _inventory;
-    private readonly ITradeUrlParser _tradeUrlParser;
-    private readonly ITradeHoldChecker _tradeHoldChecker;
-    private readonly ISteamTradeEligibilityChecker _steamTradeEligibility;
+    private readonly HandoverConditions _handoverConditions;
     private readonly ITimeoutSchedulingService _timeouts;
     private readonly IOutboxService _outbox;
     private readonly IStablecoinContractRegistry _contracts;
@@ -59,10 +55,8 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
         TimeProvider clock)
     {
         _db = db;
-        _inventory = inventory;
-        _tradeUrlParser = tradeUrlParser;
-        _tradeHoldChecker = tradeHoldChecker;
-        _steamTradeEligibility = steamTradeEligibility;
+        _handoverConditions = new HandoverConditions(
+            db, inventory, tradeUrlParser, tradeHoldChecker, steamTradeEligibility, logger, clock);
         _timeouts = timeouts;
         _outbox = outbox;
         _contracts = contracts;
@@ -106,190 +100,37 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 TransactionStateMachine.OnHoldErrorCode,
                 "Transaction is under emergency hold (05 §4.5).");
 
-        var seller = await _db.Set<User>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == transaction.SellerId, cancellationToken);
-        if (seller is null || string.IsNullOrWhiteSpace(seller.SteamId))
-            return Failure(ConfirmReadyStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "The seller's Steam account could not be resolved.");
-
-        // ---------- Stage 4: item still sendable (03 §2.3 step 3 md.1) -------
-        // Read FRESH: the sidecar's 120-second cache entry may well be the one
-        // this very seller warmed while browsing, and it would happily report
-        // an item they traded away ninety seconds ago. This read is the gate
-        // that decides whether the buyer is told to send money, so it must ask
-        // Steam (08 §2.3 refresh).
-        var lookup = await _inventory.GetItemAsync(
-            seller.SteamId, transaction.ItemAssetId,
-            InventoryReadFreshness.Fresh, cancellationToken);
-
-        // P2P-InventoryUnauthorizedMapping — the account has no CS2 inventory
-        // (Steam 401): absence of information like Unavailable, but permanent,
-        // so the seller is told the reason instead of being sent to retry.
-        if (lookup.InventoryMissing)
-            return Failure(ConfirmReadyStatus.InventoryNotFound,
-                TransactionErrorCodes.InventoryNotFound,
-                "The seller's Steam account has no CS2 inventory, so the item could not be verified (Steam 401).");
-
-        switch (lookup.Visibility)
+        // ---------- Stages 4–6: the handover conditions (T184) ---------------
+        // The item, the buyer's Steam account and the two baselines, in that
+        // order — HandoverConditions owns the rules and the marketplace calls
+        // the same class. It writes nothing; what it read is recorded here.
+        var conditions = await _handoverConditions.CheckAsync(
+            new HandoverConditionsRequest(
+                transaction.Id, transaction.SellerId, transaction.BuyerId,
+                transaction.ItemAssetId, transaction.ItemClassId, transaction.ItemInstanceId,
+                transaction.ItemTraceKey, transaction.BuyerTradeUrl),
+            cancellationToken);
+        var traceNow = conditions.TraceReadAtUtc;
+        if (conditions.Failure is { } failure)
         {
-            // T121 — the three read outcomes are not interchangeable. Only a
-            // Public read licenses "the item is gone"; the other two are
-            // absence of information and get their own codes, so a seller whose
-            // item is sitting untouched is never sent to look for it.
-            case InventoryVisibility.Private:
-                return Failure(ConfirmReadyStatus.InventoryPrivate,
-                    TransactionErrorCodes.InventoryPrivate,
-                    "The seller's Steam inventory is private, so the item could not be verified (08 §2.3).");
-            case InventoryVisibility.Unavailable:
-                return Failure(ConfirmReadyStatus.SteamUnavailable,
-                    TransactionErrorCodes.SteamUnavailable,
-                    "The seller's Steam inventory could not be read (08 §2.3).");
-        }
-
-        if (lookup.Item is null)
-            return Failure(ConfirmReadyStatus.ItemNoLongerAvailable,
-                TransactionErrorCodes.ItemNoLongerAvailable,
-                "The item is no longer in the seller's Steam inventory (07 §7.6a).");
-        if (!lookup.Item.IsTradeable)
-            // Same code as "gone" by 07 §7.6a's own definition — from the
-            // buyer's side an untradeable item is exactly as undeliverable as a
-            // missing one, and 02 §9 rules out trade-locked items entirely.
-            return Failure(ConfirmReadyStatus.ItemNoLongerAvailable,
-                TransactionErrorCodes.ItemNoLongerAvailable,
-                "The item is no longer tradeable (07 §7.6a).");
-
-        // ---------- Stage 4b: the item's trace (T172g, 02 §9.2) ----------
-        // Owner decision S2 (2026-12-08): an untraceable listing — one created
-        // before T172g, or an item type without a certificate — does not reach
-        // payment. Delivery under Steam's Trade Protection could only be
-        // settled by an admin with no better evidence than the platform.
-        if (transaction.ItemTraceKey is null)
-            return Failure(ConfirmReadyStatus.ItemNotTraceable,
-                TransactionErrorCodes.ItemNotTraceable,
-                "This item cannot be tracked through Steam's trade protection (02 §9.2).");
-
-        // The fresh read must show the SAME trace. A different one means the
-        // item itself changed since listing (a sticker scraped or applied) and
-        // the buyer accepted something else (plan K7: refuse). A certificate
-        // that is missing or untrustworthy on this read proves nothing either
-        // way — retryable, like any other unreadable answer.
-        var readyTrace = InventoryItemTrace.Of(lookup.Item);
-        if (readyTrace.Status != Skinora.Shared.Steam.ItemTraceStatus.Traced)
-        {
-            _logger.LogWarning(
-                "Transaction {TransactionId}: confirm-ready read of asset {AssetId} carried no usable "
-                + "certificate ({Status}, {Failure}) — treated as unreadable",
-                transaction.Id, lookup.Item.AssetId, readyTrace.Status, readyTrace.Failure);
-            return Failure(ConfirmReadyStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "The item's certificate could not be read from Steam; try again shortly (08 §2.3).");
-        }
-        if (!string.Equals(readyTrace.Key, transaction.ItemTraceKey, StringComparison.Ordinal))
-            return Failure(ConfirmReadyStatus.ItemNoLongerAvailable,
-                TransactionErrorCodes.ItemNoLongerAvailable,
-                "The item has changed since it was listed (07 §7.6a).");
-
-        // ---------- Stage 5: buyer's Mobile Authenticator (md.2) ----------
-        var buyer = await _db.Set<User>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == transaction.BuyerId, cancellationToken);
-        if (buyer is null || string.IsNullOrWhiteSpace(buyer.SteamId))
-            return Failure(ConfirmReadyStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "The buyer's Steam account could not be resolved.");
-
-        // The access token comes from the trade URL fixed at accept time
-        // (07 §7.6 wrote the normalized form), which is also the address the
-        // seller will actually send to — so the probe answers for the same pair
-        // the delivery will use. A URL that no longer parses is treated as an
-        // unavailable probe, never as "MA is off": the buyer would be blamed
-        // for a stored-value defect they cannot see or fix.
-        var parsedTradeUrl = _tradeUrlParser.Parse(transaction.BuyerTradeUrl);
-        if (parsedTradeUrl is null)
-        {
-            _logger.LogError(
-                "Transaction {TransactionId} carries an unparsable BuyerTradeUrl — "
-                + "the trade-hold probe cannot run (06 §3.5)", transaction.Id);
-            return Failure(ConfirmReadyStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "The buyer's stored trade URL could not be read (08 §2.2).");
-        }
-
-        var hold = await _tradeHoldChecker.CheckAsync(
-            buyer.SteamId, parsedTradeUrl.Token, cancellationToken);
-        if (!hold.Available)
-            // Fail-closed (08 §2.2). Same reasoning as the accept endpoint:
-            // an unknown MA state could still drop the trade into Steam's
-            // 15-day escrow, and reporting it as BUYER_MOBILE_AUTHENTICATOR_
-            // INACTIVE would send the seller to chase a buyer whose
-            // authenticator may be perfectly fine.
-            return Failure(ConfirmReadyStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "Steam could not be queried to verify the buyer's Mobile Authenticator (08 §2.2).");
-        if (!hold.Active)
-            return Failure(ConfirmReadyStatus.BuyerMobileAuthenticatorInactive,
-                TransactionErrorCodes.BuyerMobileAuthenticatorInactive,
-                "The buyer's Steam Mobile Authenticator is not active (02 §9.1).");
-
-        // ---------- Stage 5b: buyer's Steam trade eligibility (08 §2.2a) ------
-        // This is the gate the 2026-09-02 rehearsal needed and did not have.
-        // The probe above cannot see it: a limited buyer, and a buyer inside
-        // Steam's 15-day wait, both report a 0-second hold. Without this check
-        // the seller is told to go ahead, the buyer pays, and the item turns
-        // out to be undeliverable AFTER the money is escrowed on-chain.
-        var eligibility = await _steamTradeEligibility.EvaluateAsync(buyer, cancellationToken);
-        switch (eligibility.Status)
-        {
-            case SteamTradeEligibilityStatus.Limited:
-                return Failure(ConfirmReadyStatus.BuyerSteamAccountLimited,
-                    TransactionErrorCodes.BuyerSteamAccountLimited,
-                    "The buyer's Steam account is limited and cannot trade (08 §2.2a).");
-            case SteamTradeEligibilityStatus.TooNew:
-                return Failure(ConfirmReadyStatus.BuyerSteamAccountTooNew,
-                    TransactionErrorCodes.BuyerSteamAccountTooNew,
-                    $"The buyer's Steam account is inside Steam's {SteamTradeEligibilityChecker.SteamTradeEligibilityWaitDays}-day trade wait ({eligibility.RemainingDays} day(s) left).");
-            case SteamTradeEligibilityStatus.Unknown:
-                return Failure(ConfirmReadyStatus.SteamUnavailable,
-                    TransactionErrorCodes.SteamUnavailable,
-                    "Steam could not be queried to verify the buyer's trade eligibility (08 §2.2a).");
-        }
-
-        // ---------- Stage 5c: trace baseline (T172g — BLOCKING) ----------
-        // The buyer's trade-offer partner inventory, both contexts, read
-        // through the platform's own Steam session. Unlike the class baseline
-        // below this one blocks: under Trade Protection it is the only
-        // delivery evidence the platform can read, and nobody's money is bound
-        // yet (plan K4). If the trace is ALREADY with the buyer, automatic
-        // delivery and settlement are closed for this transaction (kabul
-        // kriteri 4) — it proceeds, and an admin decides at the end.
-        var traceNow = _clock.GetUtcNow().UtcDateTime;
-        var traceBaseline = await _inventory.ReadPartnerTraceAsync(
-            buyer.SteamId, parsedTradeUrl.Token, transaction.ItemTraceKey, cancellationToken);
-        switch (traceBaseline.Outcome)
-        {
-            case PartnerTraceReadOutcome.InvalidLink:
+            if (failure.Status == ConfirmReadyStatus.BuyerTradeUrlInvalid)
+            {
                 // Persisted despite the refusal: the buyer has to be told, and
                 // the stamp is what throttles the reminder.
                 PartnerTraceRecording.RecordObservation(
                     _db, transaction, PartnerInventoryObservationPhase.Baseline,
-                    traceBaseline, transaction.ItemTraceKey, traceNow);
+                    conditions.PartnerTrace!, transaction.ItemTraceKey!, traceNow);
                 await PartnerTraceRecording.MarkBuyerTradeUrlInvalidAsync(
                     _outbox, transaction, traceNow, cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
-                return Failure(ConfirmReadyStatus.BuyerTradeUrlInvalid,
-                    TransactionErrorCodes.BuyerTradeUrlInvalid,
-                    "Steam rejected the buyer's trade link; the buyer has been asked for the new one (07 §7.6c).");
-            case PartnerTraceReadOutcome.Unreadable:
-                return Failure(ConfirmReadyStatus.SteamUnavailable,
-                    TransactionErrorCodes.SteamUnavailable,
-                    "The buyer's trade offer inventory could not be read (08 §2.4.1).");
+            }
+            return Failure(failure.Status, failure.ErrorCode, failure.Message);
         }
 
+        var traceBaseline = conditions.PartnerTrace!;
         PartnerTraceRecording.RecordObservation(
             _db, transaction, PartnerInventoryObservationPhase.Baseline,
-            traceBaseline, transaction.ItemTraceKey, traceNow);
+            traceBaseline, transaction.ItemTraceKey!, traceNow);
         transaction.ItemTraceConfirmedAt = traceNow;
         transaction.BuyerTraceBaselineAt = traceNow;
         transaction.BuyerTradeUrlInvalidSince = null;
@@ -302,20 +143,8 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 transaction.Id, traceBaseline.Context16Matches.Count, traceBaseline.Context2Matches.Count);
         }
 
-        // ---------- Stage 6: delivery baseline (md.3 — NON-blocking) --------
-        // 03 §2.3 step 3 is explicit that an unreadable buyer inventory does not
-        // stop the transaction: it closes the inventory-evidence path and leaves
-        // buyer confirmation as the only route (02 §9.2). Blocking here would
-        // punish both parties for the buyer's privacy setting.
-        //
-        // Fresh for a different reason than Stage 4: a cached snapshot is OLDER
-        // than now, so any item the buyer acquired in that window is missing
-        // from the baseline — and would later surface as a count delta, i.e. as
-        // evidence of a delivery that never happened.
-        var baseline = await _inventory.CaptureClassBaselineAsync(
-            buyer.SteamId, transaction.ItemClassId, transaction.ItemInstanceId,
-            InventoryReadFreshness.Fresh, cancellationToken);
-
+        // ---------- Stage 6: record the delivery baseline ----------
+        var baseline = conditions.ClassBaseline!;
         var buyerInventoryVisible = baseline.Visibility == InventoryVisibility.Public;
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
 
