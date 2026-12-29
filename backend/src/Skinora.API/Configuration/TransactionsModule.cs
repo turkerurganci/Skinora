@@ -468,6 +468,8 @@ public static class TransactionsModule
         services.AddScoped<IHotWalletMonitorService, HotWalletMonitorService>();
         // T157 — two-person closure of an Ethereum outbound row after journal loss (07 §9.32).
         services.AddScoped<IOutboundRowClosureService, OutboundRowClosureService>();
+        // T179 (⚠ PARA) — the two-person tool that opens a failed row again (07 §9.37).
+        services.AddScoped<IOutboundRowRetryService, OutboundRowRetryService>();
         // T169 — admin approval of payouts/refunds while outbound.auto_send_enabled is false (07 §9.35).
         services.AddScoped<Skinora.API.Services.OutboundApprovals.IOutboundApprovalService,
             Skinora.API.Services.OutboundApprovals.OutboundApprovalService>();

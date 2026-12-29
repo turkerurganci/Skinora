@@ -1,0 +1,10 @@
+{
+  "network": "ETHEREUM",
+  "blockchainTransactionId": "11111111-2222-3333-4444-555555555555",
+  "toAddress": "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed",
+  "amount": "98.2",
+  "token": "USDT",
+  "feeCapUsd": "0.5",
+  "replacesRevertedTxHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  "expectedFromAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7"
+}

@@ -589,7 +589,12 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Outbound row closure refused",
       "OUTBOUND_TRANSFER_APPROVED": "Outbound payment approved",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Deposit refund limit released",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "Resend requested",
+      "OUTBOUND_ROW_RETRY_APPROVED": "Resend approved",
+      "OUTBOUND_ROW_RETRY_REJECTED": "Resend request rejected",
+      "OUTBOUND_ROW_RETRY_REFUSED": "Resend refused",
+      "OUTBOUND_ROW_SETTLED": "Outcome of an unclear transfer recorded"
     }
   },
   "adminTransactions": {

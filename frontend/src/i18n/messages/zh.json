@@ -589,7 +589,12 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "已驳回关闭出款记录",
       "OUTBOUND_TRANSFER_APPROVED": "出账付款已批准",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "已解除押金退款限额",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "已请求重新发送",
+      "OUTBOUND_ROW_RETRY_APPROVED": "已批准重新发送",
+      "OUTBOUND_ROW_RETRY_REJECTED": "已拒绝重新发送请求",
+      "OUTBOUND_ROW_RETRY_REFUSED": "已驳回重新发送",
+      "OUTBOUND_ROW_SETTLED": "已记录不明转账的结果"
     }
   },
   "adminTransactions": {

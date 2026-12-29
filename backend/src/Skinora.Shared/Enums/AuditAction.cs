@@ -159,5 +159,32 @@ public enum AuditAction
     // Id; NewValue = {blockchainTransactionId, transactionId, network, type,
     // token, amount, toAddress, approvedAt}. ActorType = ADMIN (the ruling) or
     // SYSTEM (the dispatcher). FUND_MOVEMENT category: the seller is not paid.
-    SELLER_PAYOUT_CLOSED_FOR_REFUND
+    SELLER_PAYOUT_CLOSED_FOR_REFUND,
+
+    // T179 — an admin asked to send a FAILED outbound row again; the chain and
+    // the signing journal were read and show it never moved money (07 §9.37
+    // AD68). ⚠ PARA. EntityType = "OutboundRowRetry"; EntityId = its Id;
+    // NewValue = the row, the reason and the evidence. ActorType = ADMIN.
+    OUTBOUND_ROW_RETRY_PROPOSED,
+
+    // T179 — a DIFFERENT admin approved; the row is PENDING again without its
+    // old hash and stamps (07 §9.37 AD69). NewValue also carries what the row
+    // held before and the evidence read at the approval. ActorId = the approver.
+    OUTBOUND_ROW_RETRY_APPROVED,
+
+    // T179 — a request was rejected or withdrawn; the row is untouched.
+    OUTBOUND_ROW_RETRY_REJECTED,
+
+    // T179 — the tool refused a request or an approval on its rules or its
+    // evidence (same admin, row changed, money left or may have left, unmatched
+    // transfer on chain, contradicting evidence). NewValue = {code, …}. When no
+    // request exists yet, EntityType = "BlockchainTransaction".
+    // SECURITY_EVENT category.
+    OUTBOUND_ROW_RETRY_REFUSED,
+
+    // T179 — two people settled an outbound row whose outcome was unknown, with
+    // scripts/db/settle-outbound-row.sql (DEPLOY_RUNBOOK §S). Only that script
+    // writes it. EntityType = "BlockchainTransaction"; OldValue = the row
+    // before; NewValue = the result, the hash, both admins and the evidence.
+    OUTBOUND_ROW_SETTLED
 }

@@ -589,7 +589,12 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Cierre de fila saliente denegado",
       "OUTBOUND_TRANSFER_APPROVED": "Pago saliente aprobado",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Límite de reembolsos desde depósitos liberado",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Pago al vendedor cerrado por un reembolso"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Pago al vendedor cerrado por un reembolso",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "Reenvío solicitado",
+      "OUTBOUND_ROW_RETRY_APPROVED": "Reenvío aprobado",
+      "OUTBOUND_ROW_RETRY_REJECTED": "Solicitud de reenvío rechazada",
+      "OUTBOUND_ROW_RETRY_REFUSED": "Reenvío denegado",
+      "OUTBOUND_ROW_SETTLED": "Resultado de un envío incierto registrado"
     }
   },
   "adminTransactions": {

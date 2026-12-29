@@ -69,6 +69,28 @@ function token(body: Body): TokenSymbol | null {
   return v === 'USDT' || v === 'USDC' ? v : null;
 }
 
+/**
+ * T179 — `replacesRevertedTxHash` of a row opened again after its transaction
+ * reverted; empty when absent, `'invalid'` when present but not a hash.
+ */
+function replaced(body: Body): { replacesRevertedTxHash?: string } | 'invalid' {
+  const v = body.replacesRevertedTxHash;
+  if (v === undefined || v === null) return {};
+  return typeof v === 'string' && TX_HASH.test(v)
+    ? { replacesRevertedTxHash: v.toLowerCase() }
+    : 'invalid';
+}
+
+/** T179 — the hot wallet the backend recorded as the row's sender; empty when absent. */
+function expectedFrom(body: Body): { expectedFromAddress?: string } | 'invalid' {
+  if (body.expectedFromAddress === undefined || body.expectedFromAddress === null) return {};
+  const v = address(body, 'expectedFromAddress');
+  return v === null ? 'invalid' : { expectedFromAddress: v };
+}
+
+const EXPECTED_FROM_SHAPE = 'expectedFromAddress, when sent, must be a 0x… address.';
+const REPLACED_SHAPE = 'replacesRevertedTxHash, when sent, must be 0x + 64 hex.';
+
 function invalid(res: Response, message: string): void {
   res.status(400).json({ error: 'INVALID_TRANSFER_REQUEST', message, retryable: false });
 }
@@ -116,7 +138,10 @@ async function respond(
   }
 }
 
-/** POST /api/transfer/payout { network, blockchainTransactionId, toAddress, amount, token, feeCapUsd } */
+/**
+ * POST /api/transfer/payout { network, blockchainTransactionId, toAddress, amount, token, feeCapUsd, replacesRevertedTxHash?, expectedFromAddress? }
+ * — replacesRevertedTxHash also on refund and sweep, expectedFromAddress also on a HOT_WALLET refund (T179).
+ */
 export function payoutHandler(service: TransferService) {
   return async (req: Request, res: Response): Promise<void> => {
     const b = (req.body ?? {}) as Body;
@@ -132,6 +157,16 @@ export function payoutHandler(service: TransferService) {
       );
       return;
     }
+    const replaces = replaced(b);
+    if (replaces === 'invalid') {
+      invalid(res, REPLACED_SHAPE);
+      return;
+    }
+    const sender = expectedFrom(b);
+    if (sender === 'invalid') {
+      invalid(res, EXPECTED_FROM_SHAPE);
+      return;
+    }
     await respond(req, res, 'payout', () =>
       service.payout({
         blockchainTransactionId: id,
@@ -139,6 +174,8 @@ export function payoutHandler(service: TransferService) {
         amount,
         token: tok,
         feeCapUsd: cap,
+        ...replaces,
+        ...sender,
       }),
     );
   };
@@ -154,6 +191,11 @@ export function refundHandler(service: TransferService) {
     const b = (req.body ?? {}) as Body;
     if (b.source !== undefined && b.source !== 'DEPOSIT' && b.source !== 'HOT_WALLET') {
       invalid(res, 'source, when sent, must be DEPOSIT or HOT_WALLET.');
+      return;
+    }
+    const replaces = replaced(b);
+    if (replaces === 'invalid') {
+      invalid(res, REPLACED_SHAPE);
       return;
     }
     if (b.source === 'HOT_WALLET') {
@@ -180,6 +222,11 @@ export function refundHandler(service: TransferService) {
         );
         return;
       }
+      const sender = expectedFrom(b);
+      if (sender === 'invalid') {
+        invalid(res, EXPECTED_FROM_SHAPE);
+        return;
+      }
       await respond(req, res, 'refund', () =>
         service.refund({
           blockchainTransactionId: hid,
@@ -191,6 +238,8 @@ export function refundHandler(service: TransferService) {
           token: htok,
           refundType: hrefundType as RefundType,
           feeCapUsd: hcap,
+          ...replaces,
+          ...sender,
         }),
       );
       return;
@@ -230,6 +279,7 @@ export function refundHandler(service: TransferService) {
         token: tok,
         refundType: refundType as RefundType,
         feeCapUsd: cap,
+        ...replaces,
       }),
     );
   };
@@ -253,6 +303,11 @@ export function sweepHandler(service: TransferService) {
       );
       return;
     }
+    const replaces = replaced(b);
+    if (replaces === 'invalid') {
+      invalid(res, REPLACED_SHAPE);
+      return;
+    }
     await respond(req, res, 'sweep', () =>
       service.sweep({
         blockchainTransactionId: id,
@@ -262,6 +317,7 @@ export function sweepHandler(service: TransferService) {
         amount,
         token: tok,
         feeCapUsd: cap,
+        ...replaces,
       }),
     );
   };
@@ -292,6 +348,34 @@ export function coldWalletTransferHandler(service: TransferService) {
         feeCapUsd: cap,
       }),
     );
+  };
+}
+
+/**
+ * POST /api/transfer/signing-record { network, blockchainTransactionId, from } →
+ *   200 `{ record, sender }` (`SigningRecord`) — what the journal holds for the
+ *   request and whether it accounts for every nonce the account used. T179: the
+ *   backend's retry tool reads it before it opens a failed row again. Read-only;
+ *   502 when the node cannot answer (the tool then refuses).
+ */
+export function signingRecordHandler(service: TransferService) {
+  return async (req: Request, res: Response): Promise<void> => {
+    const b = (req.body ?? {}) as Body;
+    const id = guid(b, 'blockchainTransactionId');
+    const from = address(b, 'from');
+    if (!id || !from) {
+      res.status(400).json({
+        error: 'INVALID_SIGNING_RECORD_REQUEST',
+        message: 'Fields {blockchainTransactionId (GUID), from (0x…)} are required.',
+      });
+      return;
+    }
+    try {
+      res.status(200).json(await service.signingRecord(id, from));
+    } catch (err) {
+      req.log.error({ reason: (err as Error).message, id }, 'Signing record could not be read');
+      res.status(502).json({ error: 'RPC_UNAVAILABLE', message: 'The node could not answer.' });
+    }
   };
 }
 

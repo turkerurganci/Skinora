@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.53** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T178 (⚠ PARA): §9.22 RESUME cevabında `status` `COMPLETED` olabilir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §9.37 yeniden gönderme aracı, AD66–AD70. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -36,11 +36,11 @@ Bu doküman, Skinora platformunun frontend-backend API iletişimini tanımlar. T
 | Steam | 1 |
 | Transactions | 14 |
 | Notifications | 4 |
-| Admin | 40 |
+| Admin | 45 |
 | Platform | 2 |
-| **Toplam REST** | **89** |
+| **Toplam REST** | **94** |
 | SignalR Hub | 2 |
-| **Genel Toplam** | **91** |
+| **Genel Toplam** | **96** |
 
 > Pazar yerinin hedef uçları (MK1–MK24, AD52–AD65; §13) kodda olmadığı için bu sayıya girmez.
 
@@ -3076,6 +3076,42 @@ AD47 alanları + `timeline[]`: `occurredAt, source` (`SITE` / `SYSTEM`), `kind` 
 #### AD51 — `GET /admin/monitoring/export?dataset&from&to`
 
 `dataset`: `ACTIVITY`, `LOGINS`, `TRANSACTIONS` ya da `VISITS` (ziyaret adımı başına satır). Yanıt `text/csv; charset=utf-8` (BOM'lu), dosya adı `skinora-<dataset>-<from>-<to>.csv`; zarf yoktur. En yeni 10.000 satır; fazlası varsa `X-Export-Truncated: true`. `=`, `+`, `-`, `@`, TAB ya da CR ile başlayan hücrenin başına `'` konur: ad ve tarayıcı metni dışarıdan gelir, elektronik tabloda formül olarak çalışmamalıdır. İndiren admin, veri kümesi, aralık ve satır sayısı yapılandırılmış loga yazılır.
+
+---
+
+### 9.37 AD66–AD70 — Yeniden gönderme aracı (`/admin/wallets/outbound-retries`, T179) ⚠ PARA
+
+**Amaç:** Gitmediği **kanıtlanan** `FAILED` bir giden satırı (ödeme, iade, toplama) yeniden gönderime açmak. Araç kendisi para göndermez: onay satırı `PENDING` yapar, gönderim işi (05 §3.3) satırı olağan denetimleriyle gönderir — ödeme/iade dışlaması (T172t), yaptırım denetimi (T177), ödeme onayı (AD41), günlük iade tavanı, imzalayan servisin tavanları. Numaralar pazar yerinin ayırdığı AD52–AD65'ten sonra başlar (öneriyle kaydedildi — ⚠).
+
+**Yapmadığı:** sonucu belirsiz satır için "gönderilmedi" beyanı (sahip kararı). Belirsiz satırı operatör DEPLOY_RUNBOOK §S'deki yordamla kesin sonuca bağlar; satır ancak ondan sonra bu araca girebilir.
+
+**Yetki:** hepsi `MANAGE_SETTINGS`. **İki aşamalı:** isteyen ile onaylayan farklı admin olmalıdır; kimlik oturumdan okunur.
+
+| Uç | Amaç |
+|----|------|
+| AD66 `GET /admin/wallets/outbound-retries/candidates?network=` | `FAILED` giden satırlar (en yeni üstte, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token`, `chainToken`, `amount`, `fromAddress`, `toAddress`, `txHash`, `errorMessage`, `createdAt`, `blockedBy` (kayıtlardan görünen engelin kodu; engel yoksa `null`), `hasOpenRetry`. Bu liste zincire sormaz; kanıt istekte okunur. İade yüzünden kapatılmış ödeme (`REFUND_SUPERSEDED_PAYOUT`) listelenmez |
+| AD67 `GET /admin/wallets/outbound-retries?status=&network=` | İstek kayıtları, satır ayrıntısıyla; en yeni üstte, en çok 200. `previousTxHash`, `reason`, `proposalEvidence`, `decisionEvidence` dahil (son ikisi JSON nesnesi; karar verilmemişse `decisionEvidence` = `null`) |
+| AD68 `POST /admin/wallets/outbound-retries` | İstek: `{ blockchainTransactionId, reason }` — `reason` 20–2.000 karakter |
+| AD69 `POST /admin/wallets/outbound-retries/:id/approve` | Onay; gövde yok. Kanıt yeniden okunur |
+| AD70 `POST /admin/wallets/outbound-retries/:id/reject` | Ret ya da geri çekme: `{ note }` (isteyen de kendi isteğini geri çekebilir) |
+
+**Hangi satır:** giden tür, `Status = FAILED`, ve para gitmiş olamaz. Hash'siz ama `DispatchStartedAt` damgalı ya da `POST_RESTORE_DUPLICATE` notlu satır belirsizdir → `ROW_MAY_HAVE_LEFT`. Yalnız kayda bakmak yetmez; aşağıdaki kanıt istekte **ve** onayda ayrı ayrı okunur. Okunamayan, eksik ya da çelişkili kanıt her hâlde rettir.
+
+| Kanıt | Ne zaman | Kabul koşulu |
+|---|---|---|
+| Eski hash zincirde | Satırda hash varsa | Ağın servisi hash'i **kesinleşmiş ve geri dönmüş** gösterir; iki ayrı okuma (durum ve doğrulama) aynı şeyi söyler. Başarılı → `HASH_SUCCEEDED`; kesinleşmemiş → `HASH_NOT_FINAL`; bilinmiyor → `HASH_NOT_FOUND`; başka her sonuç (kontrat `false` döndü, `Transfer` kaydı yok, okumalar çelişiyor) → `HASH_NOT_REVERTED` |
+| TRON'da sahipsiz gönderim araması | TRON'da **her** satırda | Satırın gerçek göndereninden aynı alıcıya, zincirde taşınan token'la (`chainToken`; kontrat ayarı değişmiş olsa da), aynı tutarda, hiçbir kayda bağlı olmayan başarılı bir gönderim **yoktur** (08 §3.3b). Satıcı ödemesinde ağın bilinen bütün sıcak cüzdanları aranır (kanıtta `alsoFrom`); kesin blok hepsinin en eskisidir. Arama `DispatchStartedAt` ile `CreatedAt`'in erken olanından bir saat öncesinden başlar; notunda `POST_RESTORE_DUPLICATE` geçen satırda işlemin oluşma anından bir saat öncesinden. Bulunursa `UNMATCHED_TRANSFER_FOUND`. Aramanın gördüğü son kesinleşmiş blok istekte satırın bu iki anından, onayda **isteğin yazıldığı andan** en az 10 dk sonra olmalıdır; değilse `EVIDENCE_TOO_EARLY`. Yani TRON'da onay istekten en erken ~11 dk sonra verilebilir |
+| Ethereum'da imza günlüğü | Ethereum'da **her** satırda | Günlük, kaydı ya da hash'i olsun olmasın **her** satırda **sağlam** olmalıdır: gönderen hesabın `latest` ve `pending` nonce'u günlüğün sıradaki nonce'unu aşmaz ve kullanılmış her nonce'un kaydı vardır. Bu satır için kayıt varsa son kayıt satırın bilinen son hash'ini taşır (yeniden açılmış satırda önceki geri dönen hash) ve kesinleşmiş olarak geri dönmüştür; bilinen hash varken kayıt yoksa günlük eksiktir. Uymayan → `SIGNER_RECORD_CONFLICT` |
+
+**Kayıttan okunan retler:** iade yüzünden kapatılmış ödeme → `PAYOUT_SUPERSEDED_BY_REFUND`; işlem iade yolundaysa ödeme → `REFUND_STARTED`; satıcı ödemesi gitmiş ya da gitmiş olabilirse alıcı iadesi → `PAYOUT_MAY_HAVE_LEFT` (kodlar §9.35 `blockReason` ile aynı); iade yoluna girmiş işlemin toplaması ve artık toplanacak kesinti kalmamış iade kesintisi toplaması → `ROW_NO_LONGER_DUE`; satırın canlı kapatma kaydı varsa (§9.32) → `CLOSURE_ALREADY_PROPOSED`. Token ya da gönderen çözülemiyorsa `ROW_TRANSFER_UNRESOLVED`; göndereni boş satırda ağın ödeme ve toplama kayıtları bugünkünden başka bir sıcak cüzdan gösteriyorsa da. Dondurma, itiraz ve yaptırım araçta ret sebebi değildir: satır `PENDING` olur ama gönderim işi onu §9.35'teki nedenle bekletir.
+
+**Onay:** isteyen ≠ onaylayan (`SELF_APPROVAL_FORBIDDEN`); satır istekten beri değişmişse `ROW_CHANGED`; kanıt yeniden okunur; sonra işlemin satır kilidi alınır, kayıttan okunan retler kilit altında yinelenir ve satır **koşullu** güncellemeyle açılır (06 §3.8c); ödeme ve iadede `FromAddress` de boşalır, yeni deneme kendi hesabını yazar. İki onay aynı anda gelirse yalnız biri geçer; alıcı lehine karar aynı anda gelirse önce kaydedilen kazanır, iki yol birlikte açılmaz.
+
+**Hatalar:** 400 `VALIDATION_ERROR`; 403 `INSUFFICIENT_PERMISSION`, `SELF_APPROVAL_FORBIDDEN`; 404 `ROW_NOT_FOUND`, `RETRY_NOT_FOUND`; 422 `ROW_NOT_OUTBOUND`, `ROW_TRANSFER_UNRESOLVED`, `HASH_SUCCEEDED`, `HASH_NOT_FOUND`, `HASH_NOT_REVERTED`; 409 `ROW_NOT_FAILED`, `ROW_MAY_HAVE_LEFT`, `ROW_CHANGED`, `ROW_NO_LONGER_DUE`, `PAYOUT_SUPERSEDED_BY_REFUND`, `REFUND_STARTED`, `PAYOUT_MAY_HAVE_LEFT`, `HASH_NOT_FINAL`, `UNMATCHED_TRANSFER_FOUND`, `EVIDENCE_TOO_EARLY`, `SIGNER_RECORD_CONFLICT`, `RETRY_ALREADY_PROPOSED`, `CLOSURE_ALREADY_PROPOSED`, `RETRY_NOT_OPEN`, `RETRY_CONFLICT`; 502 `CHAIN_SERVICE_UNAVAILABLE`; 401.
+
+**Denetim kaydı:** `OUTBOUND_ROW_RETRY_PROPOSED` / `_APPROVED` / `_REJECTED`; aracın kanıta ya da kurala dayanarak verdiği ret `_REFUSED` (istekteki rette EntityType `BlockchainTransaction`, onaydaki rette `OutboundRowRetry`). Kaydedilmeyenler: biçim hatası, bulunamayan kayıt, zaten açık istek (`RETRY_ALREADY_PROPOSED`), karara bağlanmış istek (`RETRY_NOT_OPEN`) ve cevap vermeyen servis.
+
+**Ekran:** S22 "Yeniden gönderme" bölümü (04 §8.11) — T215.
 
 ---
 
