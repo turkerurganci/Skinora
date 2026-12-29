@@ -41,7 +41,8 @@ namespace Skinora.Transactions.Application.Timeouts;
 /// </para>
 /// <para>
 /// The reschedule is wrapped in a <c>try/finally</c> so a batch error never
-/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4).
+/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4). A next run lost
+/// inside Hangfire is made up for by the API host's <c>JobChainKeeper</c> (T223).
 /// </para>
 /// </remarks>
 public sealed class DeadlineScannerJob : IDeadlineScannerJob
@@ -109,7 +110,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
             {
                 _logger.LogCritical(
                     scheduleEx,
-                    "Deadline scanner could not reschedule itself — chain broken until restart.");
+                    "Deadline scanner could not reschedule itself — the job chain keeper restarts the chain.");
             }
         }
     }

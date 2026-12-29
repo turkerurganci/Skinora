@@ -82,6 +82,10 @@ public sealed class NotificationAlertingProvisioningTests
         "ethereum-quota-projection",
         "ethereum-quota-rejections",
         "reconciliation-run-too-long",
+        // T223 — the self-rescheduling jobs, the outbox and Hangfire's schedulers (⚠ PARA)
+        "job-chain-stopped",
+        "outbox-not-draining",
+        "job-scheduler-stalled",
     ];
 
     /// <summary>
@@ -131,7 +135,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(40, MoneyRules.Length);
+        Assert.Equal(43, MoneyRules.Length);
     }
 
     [Theory]
