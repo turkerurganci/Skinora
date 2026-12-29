@@ -324,7 +324,10 @@ public class MarketplaceSchemaTests : IntegrationTestBase
 
     private static MarketplaceProduct Product(string name, string slug) => new()
     {
-        Id = Guid.NewGuid(), MarketHashName = name, Slug = slug, Category = MarketplaceProductCategory.RIFLE,
+        Id = Guid.NewGuid(),
+        MarketHashName = name,
+        Slug = slug,
+        Category = MarketplaceProductCategory.RIFLE,
     };
 
     private MarketplaceListing Listing(string asset = "1") => new()

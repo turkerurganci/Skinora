@@ -51,7 +51,11 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
         });
         var deleted = new User
         {
-            Id = Guid.NewGuid(), SteamId = "ANON_182", SteamDisplayName = "Deleted User", IsDeleted = true, DeletedAt = Start.UtcDateTime,
+            Id = Guid.NewGuid(),
+            SteamId = "ANON_182",
+            SteamDisplayName = "Deleted User",
+            IsDeleted = true,
+            DeletedAt = Start.UtcDateTime,
         };
         await SaveAsync(deleted);
         await SaveAsync(NewNotification(null));
@@ -139,8 +143,12 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
 
     private Notification NewNotification(Guid? orderId) => new()
     {
-        Id = Guid.NewGuid(), UserId = Seller.Id, Type = NotificationType.TRANSACTION_COMPLETED,
-        Title = "t", Body = "b", MarketplaceOrderId = orderId,
+        Id = Guid.NewGuid(),
+        UserId = Seller.Id,
+        Type = NotificationType.TRANSACTION_COMPLETED,
+        Title = "t",
+        Body = "b",
+        MarketplaceOrderId = orderId,
     };
 
     /// <summary>İstenen türden bir satır ve onun zorunlu kıldıkları; başka türden satır bırakmaz.</summary>
@@ -155,7 +163,9 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
         {
             await SaveAsync(new MarketplaceReview
             {
-                Id = Guid.NewGuid(), SellerId = Seller.Id, Reasons = MarketplaceReviewReason.HIGH_VOLUME,
+                Id = Guid.NewGuid(),
+                SellerId = Seller.Id,
+                Reasons = MarketplaceReviewReason.HIGH_VOLUME,
                 Status = MarketplaceReviewStatus.PENDING,
             });
             return;
@@ -165,26 +175,44 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
         await SaveAsync(product);
         var listing = new MarketplaceListing
         {
-            SellerId = Seller.Id, ProductId = product.Id, Status = MarketplaceListingStatus.IN_REVIEW, Price = 1m,
-            ItemAssetId = "1", ItemClassId = "2", ItemCertificate = "00", ItemTraceKey = "t",
+            SellerId = Seller.Id,
+            ProductId = product.Id,
+            Status = MarketplaceListingStatus.IN_REVIEW,
+            Price = 1m,
+            ItemAssetId = "1",
+            ItemClassId = "2",
+            ItemCertificate = "00",
+            ItemTraceKey = "t",
         };
         await SaveAsync(listing);
         if (kind == "listing") return;
 
         var order = new MarketplaceOrder
         {
-            Number = 1, ListingId = listing.Id, SellerId = Seller.Id, BuyerId = Buyer.Id, ItemAssetId = "1",
-            ClientRequestId = Guid.NewGuid(), Status = MarketplaceOrderStatus.CLOSED,
-            CloseReason = MarketplaceOrderCloseReason.SELLER_REJECTED, ClosedAt = Start.UtcDateTime,
-            Price = 1m, TotalAmount = 1m, ApprovalDeadline = Start.UtcDateTime,
+            Number = 1,
+            ListingId = listing.Id,
+            SellerId = Seller.Id,
+            BuyerId = Buyer.Id,
+            ItemAssetId = "1",
+            ClientRequestId = Guid.NewGuid(),
+            Status = MarketplaceOrderStatus.CLOSED,
+            CloseReason = MarketplaceOrderCloseReason.SELLER_REJECTED,
+            ClosedAt = Start.UtcDateTime,
+            Price = 1m,
+            TotalAmount = 1m,
+            ApprovalDeadline = Start.UtcDateTime,
         };
         await SaveAsync(order);
         if (kind == "fault")
         {
             await SaveAsync(new MarketplaceSellerFault
             {
-                Id = Guid.NewGuid(), SellerId = Seller.Id, BuyerId = Buyer.Id, OrderId = order.Id,
-                Kind = MarketplaceSellerFaultKind.ORDER_REJECTED, OccurredAt = Start.UtcDateTime,
+                Id = Guid.NewGuid(),
+                SellerId = Seller.Id,
+                BuyerId = Buyer.Id,
+                OrderId = order.Id,
+                Kind = MarketplaceSellerFaultKind.ORDER_REJECTED,
+                OccurredAt = Start.UtcDateTime,
             });
         }
         // Yalnız aranan tür kalsın: denetimin her dalı ayrı sınansın.

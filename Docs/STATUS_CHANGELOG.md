@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T181 ✓ (PR #436, doğrulama tur 1 PASS; F10; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
+
 **Önceki güncelleme:** 2026-12-29 — T180 ✓ (PR #435, doğrulama tur 1 PASS; F10 G3; ⚠ PARA): Ethereum kota sayacı ve alarmları, 6 saatlik bakiye mutabakatı, bütün adresleri okuyan günlük defter mutabakatı. Kapanışta: servis yeniden başlayınca bırakılan adresler 1 saat sonra ara turla okunur; Ethereum servisinin alarm sayaçları 0'dan başlar.
 
 **Önceki güncelleme:** 2026-12-29 — T181 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #436, T176 birleşmeden birleştirilmez; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
