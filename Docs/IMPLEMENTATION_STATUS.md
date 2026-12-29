@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T189 ⏳ yapım bitti, bağımsız doğrulama bekliyor (F10 G4; ⚠ GÜVENLİK): pazar yerinin yayın koşulu, gezme uçları (MK1–MK4), üç istek sınırı grubu, sorgusuz nginx logu; geçiş yok.
+**Son güncelleme:** 2026-12-29 — T189 ⏳ yapım bitti (PR #440), bağımsız doğrulama bekliyor (F10 G4; ⚠ GÜVENLİK): pazar yerinin yayın koşulu, gezme uçları (MK1–MK4), üç istek sınırı grubu, sorgusuz nginx logu; geçiş yok.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

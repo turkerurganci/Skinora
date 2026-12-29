@@ -192,7 +192,7 @@ Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. **74 bo
 
 ## Commit & PR
 - Dal: `task/T189-liste-uclari`; taban `origin/main` `a100ad10`
-- PR: @@PR@@
+- PR: #440
 - CI: yönetici izler
 
 ## Notlar
