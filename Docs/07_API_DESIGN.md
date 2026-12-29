@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.53** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: iki yeni yetki (§9, §9.11), ayar kategorisi `marketplace` (§9.8) ve `marketplace.enabled` kilidi (§9.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: iki yeni yetki (§9, §9.11), ayar kategorisi `marketplace` (§9.8) ve `marketplace.enabled` kilidi (§9.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2538,7 +2538,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 }
 ```
 
-İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`).
+İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`). **T178 (⚠ PARA):** satıcı ödemesi dondurma sırasında zincirde onaylandıysa işlem hemen tamamlanır ve `status` `COMPLETED` döner. Tamamlanma o anda yazılamazsa cevap yine 200'dür (`ITEM_DELIVERED`); dakikalık tarama tamamlar.
 
 **CANCEL response (200) `data`:**
 ```json
