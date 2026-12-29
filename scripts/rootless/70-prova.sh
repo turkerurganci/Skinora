@@ -227,12 +227,12 @@ $(sed -n '1,10p' <<<"$clash" | sed 's/^/    /')
       done
       log "units stopped: user@$U_UID.service, $SLICE"
       userdel -r "$U_NAME" 2>&1 | grep -v 'mail spool' || true
-      rm -rf "$ROOTLESS_SYSTEMD_CONTROL_DIR/$SLICE.d"
+      rm -rf "$ROOTLESS_SYSTEMD_CONTROL_DIR/$SLICE.d" "$ROOTLESS_SYSTEMD_DIR/user@$U_UID.service.d"
       systemctl daemon-reload
       rm -rf "$RUN_DIR/export-root" "$RUN_DIR/verify-user"
     }
     U_DOCKER_HOST_PATH="$U_RUNTIME/docker.sock"
-    act "remove the rehearsal: stack + volumes, daemon, linger, its units (user@$U_UID.service, $SLICE), user and home, MemoryMax drop-in, this run's archives" \
+    act "remove the rehearsal: stack + volumes, daemon, linger, its units (user@$U_UID.service, $SLICE), user and home, MemoryMax and stop-time drop-ins, this run's archives" \
         "none (the rehearsal holds nothing that is not on the live stack)" step_teardown
     if [ "$APPLY" = 1 ]; then
       getent passwd "$PROVA_USER" >/dev/null && die "$PROVA_USER still exists"

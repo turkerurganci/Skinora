@@ -572,6 +572,11 @@ services:
       retries: 5
       start_period: 30s
     restart: unless-stopped
+    # SQL Server checkpoints every database before it exits; Docker's default 10 s
+    # is not enough. Works only because the entrypoint execs sqlservr as PID 1
+    # (scripts/db/mssql-graceful-stop.test.mjs). On the rootless host the user
+    # manager must allow more than this: DEPLOY_RUNBOOK §K.11.
+    stop_grace_period: 60s
     networks:
       - skinora-network
 
