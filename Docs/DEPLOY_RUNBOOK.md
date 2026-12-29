@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1509,6 +1509,11 @@ chown --reference=secrets/trial/steam_platform_refresh_token.txt secrets/trial/s
 4. **Doğrulama:** Ethereum servisinin açılış logunda aralık ve bütçe görünür; `skinora_ethereum_reconciliation_interval_seconds` = 21600, `skinora_ethereum_rpc_monthly_compute_unit_budget` = yazdığınız pay. İlk mutabakat turu açılıştan 2 dakika sonradır; logundaki `leftOut`, geçmişi henüz okunmadığı için bırakılan adres sayısıdır. Bırakılan varsa 1 saat sonra `scope: left_out` turu yalnız onları okur ve `leftOut` 0'a iner; saatlerce inmiyorsa adresin geçmişi okunamıyordur (`skinora_ethereum_monitor_history_deposits`, `ethereum-monitor-scan-failing`). Backend'in başlangıç bloğunu verdiği adreslerde taban sıfırdır: yeniden başlatmadan önce doğan fark da görülür, eski adreste yaklaşık 1 saat gecikmeyle (08 §11.6).
 5. Yayından 7 gün sonra servisin CU toplamı sağlayıcı panelindeki sayıyla karşılaştırılır (08 §11.10, Ö5).
 
+**T223 kurulumuna özel (kendini yenileyen işler; ⚠ PARA):** migration yok; ayarlar `appsettings.json`'da (`JobChainKeeper`), `.env` satırı gerekmez. İmaj: backend. Grafana kuralları değişti: adım 6'daki `--force-recreate skinora-grafana-provisioning skinora-grafana` gerekir.
+1. Backend açılınca, eski sürümün her yeniden başlatmada bıraktığı fazla zincirler ilk dakikada kendiliğinden biter: log'da `belongs to a replaced chain and ends here` satırları, sayıları eski yeniden başlatma sayısı kadar olabilir, sonra kesilir.
+2. İki dakika sonra Prometheus'ta `time() - skinora_backend_job_chain_last_run_timestamp_seconds` üç zincirde de 60'ın altındadır; `skinora_backend_job_scheduler_stalled` 0'dır.
+3. Kurulumdan önceki sürümde zincir ölmüş mü bilmek istenirse §R.2'nin sorguları **eski sürüm çalışırken** koşulur; yeniden başlatma izi siler.
+
 **T182 kurulumuna özel (pazar yerinin tabloları ve ayarları):**
 1. Bir migration (`T182_MarketplaceCore`): sekiz yeni tablo, bildirimde bir kolon, 44 ayar. Var olan her kullanıcıya bir `MarketplaceAccounts` satırı yazar; işlem ve bildirim satırlarının içeriğine dokunmaz.
 2. İmajlar: `skinora-backend` ve `skinora-frontend`. Yeni ortam değişkeni yok.
@@ -2340,11 +2345,12 @@ Ayrıntı: [TELEGRAM_SETUP.md](INTEGRATION_RUNBOOKS/TELEGRAM_SETUP.md). **Tek bo
 | `deposit-refund-daily-limit-held` — depozitten iade ağın 24 saatlik tavanına takıldı, bekliyor (T169a, §M.4) | gönderim işi, `skinora_backend_deposit_refund_limit_held_rows{network}` | Grafana (uyarı, **para** — T165 kapanışında main birleştirilirken etiketlendi): bekleme başlayınca bir kez, 4 sa'te bir hatırlatma, iade çıkınca "resolved" + her admin'e `ADMIN_PAYMENT_FAILURE` (`DEPOSIT_REFUND_DAILY_LIMIT`; panel + admin kanalları). Admin tüketicisi bilinçli olarak **para alarmı gözlemcisiz**: operatöre giden yol bu kural, gözlemci aynı beklemeyi `admin-money-alarm-raised` olarak ikinci kez duyururdu |
 | `outbound-destination-sanctioned` — çıkmayı bekleyen ödeme/iadenin alıcı adresi yaptırım listesinde (T177, §M.5) | gönderim işi, `skinora_backend_outbound_sanctioned_destination{network,type,row}` | Grafana (uyarı, para): satır başına bir alarm (aynı satır yeni alarm açmaz), 4 sa'te bir hatırlatma, satır gidince ya da adres listeden çıkınca "resolved" |
 | `outbound-dispatch-paused` — gönderim durdurma anahtarı 30 dk'dır açık ya da satırı yok; hiçbir ödeme/iade/sweep gitmiyor (T172a, §N.8) | gönderim işi, `skinora_backend_outbound_dispatch_paused` | Grafana (uyarı, **para** — T172a düzeltme turunda main birleştirilirken etiketlendi): 30 dk sonra bir kez, 4 sa'te bir hatırlatma, anahtar `false` olunca "resolved" |
+| `job-chain-stopped`, `outbox-not-draining`, `job-scheduler-stalled` — outbox dağıtıcısı, süre tarayıcısı ya da heartbeat durdu; olay kuyruğu ilerlemiyor; Hangfire vakti gelen işi kuyruğa koymuyor (T223, §R) | backend'in bekçi döngüsü, `skinora_backend_job_chain_last_run_timestamp_seconds{chain}`, `skinora_backend_outbox_oldest_pending_timestamp_seconds`, `skinora_backend_job_scheduler_stalled{scheduler}` | Grafana (kritik, **para**): 5 dk eşik + bekleme, 4 sa'te bir hatırlatma, düzelince "resolved". Backend'in admin bildirimi yoktur: o yol outbox'tan geçer, outbox ölüyken ulaşmaz |
 | `tron-deposit-refund-limit-refused`, `ethereum-deposit-refund-limit-refused` — imza servisi depozitten iadeyi kendi 24 saatlik tavanında reddetti, satır bekliyor (T172b, §D "Depozitten iade tavanı — imza servisi") | TRON / Ethereum servisi, `…_deposit_refund_limit_refusals_total{reason}` | Grafana (kritik, **para** — T172b'de main T165 birleştirilirken etiketlendi). Backend tavanı önce tuttuğu için olağan durumda çalmaz; çalarsa AD42 ile serbest bırakılmış/tavandan büyük iade (tek seferlik izin gerekir) ya da backend ile servisin ayrışması |
 | Zincir / sağlayıcı / Ethereum günlüğü / mutabakat / yakıt / ücret kuralları (T151–T160b; 23 kural) | servis + backend metrikleri | Grafana (para) |
 | `notification-channel-misconfigured`, `notification-delivery-exhausted` | backend | Grafana (uyarı, para değil) — kanalın kendisi bozuksa |
 
-**Yeni bir para alarmı eklemek** (T169a günlük iade tavanı eklendi; T172b imza servisi iade tavanı iki kural; T170 ağ başına beş kural; T172a gönderim durdurma; T177 yaptırımlı hedef adres; T180 Ethereum kotası iki kural ve uzun süren defter turu — 40 para kuralı; T170 kuralları §P.7): Grafana kuralına `severity`'nin yanına `category: money` yazmak yeter; backend olayından geliyorsa admin tüketicisi `IAdminMoneyAlarmObserver`'lı kurucuyu kullanır (kendi metrik + kuralı olan olay hariç: o zaman gözlemcisiz, yukarıdaki iki örnek gibi). Testler listeyi sabitler: `NotificationAlertingProvisioningTests` her kuralı **para** (`MoneyRules`) ya da **para dışı** (`NonMoneyRules`) listesinde ister — başka daldan etiketsiz gelen bir kural da (T169a'da olduğu gibi) bilinçli sınıflandırılmadan yeşil olmaz; `AdminAlertNotificationConsumerTests.MoneyAlarmCategory_IsExactlyTheMoneyConsumers` tüketiciler için aynısını yapar.
+**Yeni bir para alarmı eklemek** (T169a günlük iade tavanı eklendi; T172b imza servisi iade tavanı iki kural; T170 ağ başına beş kural; T172a gönderim durdurma; T177 yaptırımlı hedef adres; T180 Ethereum kotası iki kural ve uzun süren defter turu; T223 duran arka plan işleri üç kural — 43 para kuralı; T170 kuralları §P.7): Grafana kuralına `severity`'nin yanına `category: money` yazmak yeter; backend olayından geliyorsa admin tüketicisi `IAdminMoneyAlarmObserver`'lı kurucuyu kullanır (kendi metrik + kuralı olan olay hariç: o zaman gözlemcisiz, yukarıdaki iki örnek gibi). Testler listeyi sabitler: `NotificationAlertingProvisioningTests` her kuralı **para** (`MoneyRules`) ya da **para dışı** (`NonMoneyRules`) listesinde ister — başka daldan etiketsiz gelen bir kural da (T169a'da olduğu gibi) bilinçli sınıflandırılmadan yeşil olmaz; `AdminAlertNotificationConsumerTests.MoneyAlarmCategory_IsExactlyTheMoneyConsumers` tüketiciler için aynısını yapar.
 
 **Türkçe metinler (T172j, sahip isteği 2026-12-12):** Telegram mesajları ve e-postalar Türkçedir. Başlıklar: `🔴 KRİTİK ALARM (n)`, `⚠️ UYARI (n)`, `💰 PARA ALARMI (n)`, bitince `✅ ÇÖZÜLDÜ (n)`; her satır `• [KRİTİK|UYARI] <kural başlığı> — <özet>`. E-posta konusu `[Skinora] KRİTİK ALARM (n)` / `[Skinora] PARA ALARMI (n)` (bitince "… çözüldü"), gövdesi her alarm için özet, açıklama, süren alarmda "Başladı", çözülende yalnız "Çözüldü" (UTC; Grafana çözülen alarmın başlangıç saatini çözülme anına çeker — doğrulama tur 2'de "Başladı" çözülme dakikasını gösteriyordu) ve Grafana bağlantısı (`templates.yml` → `skinora.email.body`); gönderen adı "Skinora Alarmları". Kural başlıkları, özetleri ve açıklamaları Türkçe (kural kimlikleri — `uid` — ve etiketler değişmedi; bu runbook kuralları kimlikleriyle anar). **E-postada iki satır İngilizce kalır:** en üstteki sayı satırı ("1 firing alert instance" / "1 resolved alert instance") ve alt bilgi ("© Grafana Labs. Sent by Grafana v11.3.0"). İkisi de Grafana'nın e-posta çerçevesinden gelir (imajın `public/emails/ng_alert_notification.html` dosyası, 94 KB, 248 şablon eylemi); `message` yalnız alarm listesini değiştirir. Çerçeveyi değiştirmek bu dosyanın bir kopyasını imajın üstüne bağlamak demek: her imaj yükseltmesinde Grafana'nın dosyasıyla yeniden eşitlenmeli, eşitlenmezse e-posta bozulabilir — küçük ve güvenli değil, yapılmadı (T172j doğrulama tur 2 bulgu 3). **Kurulumdan sonra bir kez:** başlık (alarm adı) değiştiği için süren alarmlar (ör. `ethereum-wallet-eth-low`) yeni adlarıyla bir kez yeniden bildirilir; eski adlı grup için "çözüldü" mesajı gelebilir. **Kurulumdan sonraki ilk ~1 dakika içinde bir bildirim eski İngilizce biçimde ve iki kez gelebilir** (doğrulama tur 2 bulgu 4, ölçüldü): Grafana açılışta önce veritabanındaki eski bildirim yapılandırmasını uygular, provisioning'den gelen yenisini yaklaşık 1 dakika sonra; arada giden bildirim eski şablonla ("⚠️ WARNING: 1 alert(s) …") gider ve aynı alarm yeni biçimle bir kez daha gelir. Hatada kalan bir kuralın eski etiketli örneği (İngilizce ad, "Skinora Alerts" klasörü) KeepLast yüzünden bir süre listede kalabilir. Grafana'da eski "Skinora Alerts" klasörü boş kalır (kurallar "Skinora Alarmları"na taşınır — yerelde ölçüldü), silinebilir.
 
@@ -2386,7 +2392,7 @@ Elenenler: **Cloudflare Health Checks** ücretsiz planda yok (yalnız Pro ve üs
 
 `skinora-heartbeat` (deneme yayını overlay'i, `curlimages/curl:8.21.0`, `scripts/heartbeat/heartbeat.sh`): her turda `http://skinora-reverse-proxy/api/health`, ön sayfayı (`/`, yönlendirmeler izlenir) ve **Grafana'nın sağlık ucunu** (`http://skinora-grafana:3000/api/health`, konteyner ağı adresi — Grafana dışarıya yalnız 127.0.0.1:3001'de açık) dener; üçü de 2xx ise ping atar; **3 tur üst üste** başarısızsa **bir kez** `…/fail` gönderir (anında alarm), düzelince yeniden ping (Healthchecks "up" bildirir). `restart: unless-stopped`: Docker Desktop açılınca kendiliğinden devam eder. **PC yeniden başlayınca otomatik devam için** Windows oturumu açılmalı ve Docker Desktop "Start Docker Desktop when you sign in" açık olmalı (§K.3); oturum açılmazsa yığın da heartbeat de başlamaz ve Healthchecks alarm verir — istenen davranış. `HEARTBEAT_URL` boşsa container bekler ve bunu bir kez loglar. Port yayımlamaz.
 
-**Neden Grafana da (T165 kapanış, yeniden doğrulama Y1, ⚠ PARA):** 40 para alarmının hepsi Grafana'dan çıkar (P.4; T172b ile 28 → 30, T172a ile 31, T170 ile 36, T177 ile 37, T180 ile 40). Grafana çöker ya da ilk açılış koruması onu açmazsa bu alarmlar **sessizce** kaybolur; backend admin yolu (panel + admin kanalları) sürer ama Grafana kurallarının çoğu backend olayı değil, metriktir. Heartbeat'in Grafana'yı da yoklaması, Grafana düşünce ping'i durdurur; Healthchecks sahibe haber verir. Hangi kontrolün düştüğü `$TRIAL logs skinora-heartbeat` içinde: `CHECK_FAILED - http://skinora-grafana:3000/api/health …`. Kontrol listesi `docker-compose.trial.yml` içinde sabittir (`HEARTBEAT_CHECK_URLS`), `.env.trial` ile değişmez.
+**Neden Grafana da (T165 kapanış, yeniden doğrulama Y1, ⚠ PARA):** 43 para alarmının hepsi Grafana'dan çıkar (P.4; T172b ile 28 → 30, T172a ile 31, T170 ile 36, T177 ile 37, T180 ile 40, T223 ile 43). Grafana çöker ya da ilk açılış koruması onu açmazsa bu alarmlar **sessizce** kaybolur; backend admin yolu (panel + admin kanalları) sürer ama Grafana kurallarının çoğu backend olayı değil, metriktir. Heartbeat'in Grafana'yı da yoklaması, Grafana düşünce ping'i durdurur; Healthchecks sahibe haber verir. Hangi kontrolün düştüğü `$TRIAL logs skinora-heartbeat` içinde: `CHECK_FAILED - http://skinora-grafana:3000/api/health …`. Kontrol listesi `docker-compose.trial.yml` içinde sabittir (`HEARTBEAT_CHECK_URLS`), `.env.trial` ile değişmez.
 
 **UptimeRobot kurulumu (alan adı + tünel bağlandıktan sonra):**
 1. uptimerobot.com'da hesap → **New monitor** → tür **HTTP(s)**, URL `https://<alan-adı>/api/health`, aralık 5 dk.
@@ -2691,3 +2697,56 @@ Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu he
 **Hesabı bırakmak:** sır dosyasını boşaltın (silmeyin) ve 4. adımı yapın. **Sızıntı:** §Q.5'teki "Sızıntı" adımları bu hesap için de geçerlidir.
 
 **Doğrulanmadı:** yukarıdaki sunucu komutları ve bu hesapla gerçek okuma (yöneticide). Kapasite ölçümü Ö9'dur (08 §11.10).
+
+## R. Duran arka plan işi — iş zinciri (T223, ⚠ PARA)
+
+Üç iş kendini her turda yeniden kurar: `outbox-dispatcher` (5 sn; ödeme olayları ve bildirimler), `deadline-scanner` (30 sn; süresi dolan işlemler), `heartbeat` (30 sn; yeniden başlatmada süre telafisi). Hangfire'ın zamanlayıcısı bir veritabanı kopmasında bu işleri kuyruğa koyamayabilir (09 §13.4). Backend'in bekçisi onları kendiliğinden geri getirir; bu bölüm, bekçi de yetmediğinde ya da **T223 kurulmamış bir sürüm** çalışırken içindir.
+
+### R.1 Alarm geldiyse
+
+| Alarm | Ne demek | Ne yapılır |
+|---|---|---|
+| `job-chain-stopped` (`chain`) | Zincir 5 dakikadır çalışmadı; bekçi 2. dakikada yeniden başlatmayı denedi | R.2 sorguları. Üç zincir birden: backend ya da veritabanı düşmüş olabilir, önce ona bakın. Tek zincir: Hangfire panosunda o iş `Processing`'de mi takılı; değilse backend'i yeniden başlatın. Süre tarayıcısının tek turu 5 dakikayı aşarsa da çalar, tur bitince kapanır |
+| `outbox-not-draining` | İşlenmemiş en eski olay 5 dakikadan eski | `job-chain-stopped` da varsa kök neden odur. Yoksa dağıtıcı çalışıyor ama kendi kilidini alamıyor: R.3, kilit adı `outbox-dispatcher`. Uzun bir kesintiden sonra birikmiş kuyruk erirken de bir kez çalabilir |
+| `job-scheduler-stalled` (`scheduler`) | Hangfire vakti gelen işleri kuyruğa koymuyor | `delayed`: bekçi işleri 20–30 sn geç koyar, sistem çalışır; R.3 ile kilidi açın. **`recurring`: ödeme gönderimi, teslim doğrulaması ve mutabakat duruyor, bekçi bunları kurtarmaz**; R.3 hemen |
+
+Bekçinin yaptıkları log'da: `Job chain … had not run since` (zincir yeniden başlatıldı) ve `delayed-job scheduler left … due job(s) unqueued` (gecikmeli işler kuyruğa kondu). Sayıları "Skinora — Application Metrics" panosunda. Arada bir görülmesi zararsızdır; sürekliyse veritabanı bağlantısı kopuyor demektir.
+
+### R.2 Zincir ölmüş mü (salt okur; T223'süz sürümde de çalışır)
+
+```sql
+-- 1) Heartbeat: birkaç dakikadan eskiyse zincir ölü.
+SELECT DATEDIFF(SECOND, LastHeartbeat, GETUTCDATE()) AS HeartbeatAgeSeconds FROM SystemHeartbeats;
+-- 2) Outbox: en eski bekleyen; sağlıklı sistemde birkaç saniye, bekleyen yoksa NULL.
+SELECT COUNT(*) AS Pending, DATEDIFF(SECOND, MIN(CreatedAt), GETUTCDATE()) AS OldestSeconds
+FROM OutboxMessages WHERE Status = 'PENDING';
+-- 3) Vakti geçtiği hâlde kuyruğa girmemiş gecikmeli işler; sağlıklı sistemde 0.
+SELECT COUNT(*) AS Overdue FROM HangFire.[Set]
+WHERE [Key] = 'schedule' AND Score < DATEDIFF(SECOND, '1970-01-01', GETUTCDATE()) - 30;
+-- 4) Üç zincirin canlı halkası; bir iş hiç görünmüyorsa zinciri ölü. T223'süz sürümde
+--    yeniden başlatma sayısı kadar fazlası olabilir.
+SELECT COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')) AS Job, StateName, COUNT(*) AS Links
+FROM HangFire.Job
+WHERE StateName IN ('Scheduled', 'Enqueued', 'Processing')
+  AND (InvocationData LIKE '%IOutboxDispatcher%' OR InvocationData LIKE '%IDeadlineScannerJob%' OR InvocationData LIKE '%IHeartbeatJob%')
+GROUP BY COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')), StateName;
+```
+
+Backend log'unda izi: `5 state change attempt(s) failed due to an exception, moving job to the FailedState` ve ardından `DelayedJobScheduler recovered from the Faulted state`. **İkinci satır düzeldi demek değildir:** zamanlayıcının kilidi ölü oturumda kaldıysa sonraki zaman aşımları yalnız Debug düzeyinde yazılır.
+
+**T223'süz sürümde çözüm:** R.3, sonra backend'i yeniden başlatın (açılış üç zinciri de yeniden kurar). Kuyruktaki kayıtlar kaybolmaz. **Dikkat:** heartbeat uzun süre ölü kaldıysa açılış o süreyi kesinti sayar ve açık işlemlerin sürelerini o kadar uzatır; önce 1. sorgunun sonucunu not edin.
+
+### R.3 Kilidi tutan oturum
+
+```sql
+SELECT l.request_session_id AS session_id, l.resource_description, s.status, s.last_request_end_time, s.host_name, s.program_name
+FROM sys.dm_tran_locks l
+JOIN sys.dm_exec_sessions s ON s.session_id = l.request_session_id
+WHERE l.resource_type = 'APPLICATION' AND l.request_status = 'GRANT';
+```
+
+- `HangFire:locks:schedulepoller` gecikmeli, `HangFire:locks:recurring-jobs:lock` düzenli işlerin kilididir; `outbox-dispatcher` dağıtıcının kendisidir. Sağlıklı sistemde kilit bir an görünür ve gider. **Aynı `session_id` bir dakika arayla iki sorguda da duruyor ve `last_request_end_time` ilerlemiyorsa** oturum ölüdür.
+- Kapatın: `KILL <session_id>`. Kilit düşer, zamanlayıcı en geç bir dakikada döner. Kilit bilgisini tutmaz, yarım iş bırakmaz; o oturumun açık bir işlemi varsa geri alınır.
+- Oturum bulunamıyor ama iş yine çalışmıyorsa backend'i yeniden başlatın.
+
+**Doğrulanmadı:** R.2 ve R.3 sorguları yerel SQL Server'da (LocalDB) denendi, sunucuda denenmedi.
