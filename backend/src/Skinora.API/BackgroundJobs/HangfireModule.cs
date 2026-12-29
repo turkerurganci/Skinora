@@ -139,8 +139,10 @@ public static class HangfireModule
     {
         services.Configure<JobChainKeeperOptions>(configuration.GetSection(JobChainKeeperOptions.SectionName));
         services.AddSingleton<IJobChainObserver, PrometheusJobChainObserver>();
-        services.AddSingleton<DelayedJobRescuer>();
-        services.AddSingleton<JobChainKeeper>();
+        // Factories: the endpoint tests build this host without Hangfire's storage,
+        // and a type registration would fail the container's validation there.
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<DelayedJobRescuer>(sp));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<JobChainKeeper>(sp));
         services.AddHostedService<JobChainKeeperService>();
         return services;
     }

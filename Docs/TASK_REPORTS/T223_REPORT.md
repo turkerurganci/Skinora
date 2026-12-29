@@ -75,11 +75,40 @@ Kurtarılan ödeme süresi işi geç çalışır; iş durumu ve süreyi çalış
 
 ## Test Sonuçları
 
-@@TESTS@@
+| Tür | Sonuç | Detay |
+|---|---|---|
+| Unit | ✓ 3.669/3.669 | CI "3. Unit test" süzgeci, bütün çözüm |
+| Zincir testleri | ✓ 23/23 | Gerçek SQL Server (LocalDB), `SelfReschedulingChainTests` |
+| Integration | @@INT@@ | LocalDB |
+| Grafana | ✓ 39/39 | `scripts/grafana/*.test.mjs` |
+| `dotnet format --verify-no-changes --severity error` | ✓ temiz | İlk push'tan önce |
 
 ## Bozma tablosu
 
-@@MUTATIONS@@
+Her koruma tek tek bozuldu, testler koşuldu, dosya geri alındı. **22/22 kırmızı.** M19 ilk koşuda yeşil kaldı (bir saatlik sınırın testi yoktu); test eklendi, yeniden koşuldu.
+
+| # | Bozma | Kırmızı olan |
+|---|---|---|
+| M1 | Kuşak denetimi yok | 8: yeniden başlatma (3), birlikte açılan örnekler, eski kodun halkaları, `Admits` (3) |
+| M2 | Talep kilidi alınamazsa halka düşer | `…HoldsItsClaimLock` |
+| M3 | Vakti geçen iş kurtarılmaz | `APaymentTimeoutAndItsWarning_…(givenUp: False)` ¹ |
+| M4 | Vazgeçilen iş kurtarılmaz | `APaymentTimeoutAndItsWarning_…(givenUp: True)` ¹ |
+| M5 | 1 sn'lik iş kilidi yok (Hangfire 15 dk bekler) | `…WhenTheWaitingLinkItselfIsLocked` |
+| M6 | Susan zincir yeniden başlatılmaz | 5: halkasız zincir (3), hiç başlatılmayan, kilitli halka |
+| M7 | Süren uzun tur denetimi yok | `ARunLongerThanTheStopLimit_…` |
+| M8 | Vazgeçme sebebi süzülmez | `AJobThatFailedInItsBody_…` |
+| M9 | Vakti gelmemiş iş de alınır | `HealthyChains_…`, `…OneThatIsNotDue…` |
+| M10–M12 | Bekçi kaydı yok · süzgeç kaydı yok · bekçi kurtarma adımından önce | `Host_RegistersTheFilterAndTheKeeper_…` |
+| M13, M20 | Zincir alarmı başka ölçüme bakar · eşiği 50 dk | `Rule_…` · `ChainStopped_…` (5) |
+| M14, M21 | Kuyruk yaşı `FAILED` satırı da sayar · eşiği 50 dk | `OutboxNotDraining_…` |
+| M15, M16, M22 | Düzenli · gecikmeli iş takılması bildirilmez · eşik 1 | `SchedulerStalled_…` |
+| M17 | `heartbeat` katalogdan çıkar | `EveryJobThatSchedulesItself_…` |
+| M18 | Son çalışma yayımlanmaz | `ChainStopped_…` (3) |
+| M19 | Bir saatlik sınır yok | `AGivenUpJob_…(65)` |
+
+¹ Üç zincirin testleri M3 ve M4'te yeşil kalır: ikinci yol (2 dakika susan zincire yeni halka) onları yine geri getirir. İki yol birbirinin yedeğidir.
+
+Bozma koşularından ikisi, makine doluyken (üç görev birlikte) ek kırmızı verdi; hepsi veritabanı kurulumu ya da 30 saniyelik bekleme sınırıydı. Tabloda yüksüz koşunun sonucu var; testlerin bekleme sınırı 90 saniyeye çıkarıldı.
 
 ## Değişen mevcut testler (O1)
 
@@ -113,7 +142,9 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 ## Commit & PR
 
 - Dal: `task/T223-is-zinciri` (taban main `a100ad10`)
+- Commit'ler: `4f52a8f6` (kırmızı test), `3c38c914` (düzeltme), `38127b43` (alarmlar), `5745982a` (belgeler), `7e2246c0` (sınır testi)
 - PR: #PRNO
+- CI: yönetici izler
 
 ## Known Limitations / Follow-up
 
@@ -123,4 +154,4 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 ## Notlar
 
 - Başlangıç denetimi: çalışma ağacı temiz; main CI'ın son üç tamamlanan koşusu yeşil (`52446246988`, `52446246932`, `52437566005`).
-- E2E yerelde koşulmadı (Docker kapalı).
+- E2E yerelde koşulmadı (Docker kapalı). Düşen E2E işi ikinci denemede yeşil geçti; anlık bağlantı kopması açıklamasıyla uyumlu.

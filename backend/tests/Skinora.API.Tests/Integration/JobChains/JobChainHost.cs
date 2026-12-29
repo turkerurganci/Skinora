@@ -48,7 +48,8 @@ public sealed class JobChainHost : IAsyncDisposable
     public JobChainHost(
         string database,
         IJobFilterProvider? extraFilters = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null,
+        JobChainKeeperOptions? keeperOptions = null)
     {
         JobChainFilter.Register(); // AddHangfireModule does this in the real host
         _database = database;
@@ -98,7 +99,7 @@ public sealed class JobChainHost : IAsyncDisposable
         services.AddSingleton(recovery.Object);
         services.AddSingleton<OutboxStartupHook>();
         services.AddSingleton<TimeoutSchedulerStartupHook>();
-        services.AddSingleton(Options.Create(new JobChainKeeperOptions
+        services.AddSingleton(Options.Create(keeperOptions ?? new JobChainKeeperOptions
         {
             IntervalSeconds = 0.5,
             DelayedJobGraceSeconds = 2,

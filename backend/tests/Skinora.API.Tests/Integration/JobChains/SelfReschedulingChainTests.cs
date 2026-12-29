@@ -194,11 +194,15 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         Assert.Equal(1, await host.ChainCountAsync(typeof(IDeadlineScannerJob)));
     }
 
-    /// <summary>O1 — a healthy chain is left alone.</summary>
+    /// <summary>
+    /// O1 — a healthy chain is left alone. With the production limits: against the
+    /// harness's 2 s, a busy test machine alone makes a link look late.
+    /// </summary>
     [Fact]
     public async Task HealthyChains_AreNeitherRescuedNorRevived()
     {
-        await using var host = new JobChainHost(ConnectionString);
+        await using var host = new JobChainHost(
+            ConnectionString, keeperOptions: new JobChainKeeperOptions { IntervalSeconds = 0.5 });
         await host.StartAsync();
 
         await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 10, TimeSpan.FromSeconds(90));

@@ -182,14 +182,14 @@ public sealed class JobChainKeeper
 /// </remarks>
 public sealed class JobChainKeeperService : BackgroundService
 {
-    private readonly JobChainKeeper _keeper;
+    private readonly IServiceProvider _services;
     private readonly TimeSpan _interval;
     private readonly ILogger<JobChainKeeperService> _logger;
 
     public JobChainKeeperService(
-        JobChainKeeper keeper, IOptions<JobChainKeeperOptions> options, ILogger<JobChainKeeperService> logger)
+        IServiceProvider services, IOptions<JobChainKeeperOptions> options, ILogger<JobChainKeeperService> logger)
     {
-        _keeper = keeper;
+        _services = services;
         // PeriodicTimer refuses zero, and that exception would stop the host.
         _interval = TimeSpan.FromSeconds(Math.Max(options.Value.IntervalSeconds, 0.1));
         _logger = logger;
@@ -202,7 +202,8 @@ public sealed class JobChainKeeperService : BackgroundService
         {
             try
             {
-                await _keeper.RunOnceAsync(stoppingToken);
+                // Resolved here: a storage that cannot be opened yet costs a pass, not the start.
+                await _services.GetRequiredService<JobChainKeeper>().RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
