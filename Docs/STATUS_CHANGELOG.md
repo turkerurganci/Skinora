@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T189 ⏳ yapım bitti (PR #440), bağımsız doğrulama bekliyor (F10 G4; ⚠ GÜVENLİK): pazar yerinin yayın koşulu, gezme uçları (MK1–MK4), üç istek sınırı grubu, sorgusuz nginx logu; geçiş yok.
+
 **Önceki güncelleme:** 2026-12-29 — T182 ✓ (PR #438, doğrulama tur 1 PASS; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
 
 **Önceki güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.

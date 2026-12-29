@@ -28,6 +28,19 @@ public sealed class RedisMarketResponseCache : IMarketResponseCache
     /// <summary>A slow Redis must not cost more than the query it saves.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>
+    /// Raise when a field of an MK1–MK4 answer is added, removed or changes its
+    /// meaning: an answer stored by the previous build is then not looked at.
+    /// </summary>
+    private const int AnswerVersion = 1;
+
+    /// <summary>A stored answer that lacks a field, or has null where none may be, is refused.</summary>
+    private static readonly JsonSerializerOptions ReadOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+    };
+
     private readonly IConnectionMultiplexer _redis;
     private readonly ILogger<RedisMarketResponseCache> _logger;
 
@@ -55,7 +68,7 @@ public sealed class RedisMarketResponseCache : IMarketResponseCache
 
     /// <summary>A hash: the search text goes into no key, and no key can be made to look like another.</summary>
     private static string Key(string endpoint, object query) =>
-        $"skinora:market:{endpoint}:" +
+        $"skinora:market:v{AnswerVersion}:{endpoint}:" +
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(query, query.GetType())));
 
     private void Write<T>(string key, T answer)
@@ -78,7 +91,7 @@ public sealed class RedisMarketResponseCache : IMarketResponseCache
         try
         {
             var value = await _redis.GetDatabase().StringGetAsync(key).WaitAsync(Patience);
-            return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>((byte[])value!, JsonSerializerOptions.Web);
+            return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>((byte[])value!, ReadOptions);
         }
         catch (Exception ex) when (ex is RedisException or TimeoutException or JsonException)
         {

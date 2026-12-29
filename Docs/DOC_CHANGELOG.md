@@ -366,7 +366,7 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T189 — liste, ürün ve satıcı uçları (⚠ GÜVENLİK) — v4.55:** MK1–MK4 kodda, §1.1 toplamı 93 REST / 95. §13.1: yasaklı ülkeden gelen girişsiz isteğe 403 `GEO_BLOCKED` (öneri — ⚠), denetim sırası, `no-store`, Redis yokken davranış; nginx'in sorgusuz logu ve hata logunun kısılması. §2.9: `market-read`, `market-steam`, `public-profile`; bu üç grupta IPv6 /64 ile sayılır. §5.5: U5'in yeni sınırı, cevabı aynı. §13.4: `q`'nun bölünmesi ve 400 kuralları; girişli istek önbelleğe hiç dokunmaz (eski metin "`isOwn` sonradan hesaplanır" diyordu); kapalı hesap 404 (öneri — ⚠).)
+2026-12-29 (**T189 — liste, ürün ve satıcı uçları (⚠ GÜVENLİK) — v4.55:** MK1–MK4 kodda, §1.1 toplamı 93 REST / 95. §13.1: yasaklı ülkeden gelen girişsiz isteğe 403 `GEO_BLOCKED` (öneri — ⚠), denetim sırası, `no-store`, Redis yokken davranış; nginx'in sorgusuz logu ve hata logunun kısılması. §2.9: `market-read`, `market-steam`, `public-profile`; bu üç grupta IPv6 /64 ile sayılır. §5.5: U5'in yeni sınırı, cevabı aynı. §13.4: `q`'nun bölünmesi ve 400 kuralları; girişli istek önbelleğe hiç dokunmaz (eski metin "`isOwn` sonradan hesaplanır" diyordu); kapalı hesap 404 (öneri — ⚠). Doğrulama tur 1 sonrası: §13.2 ad süzgeci benzer harfleri, rakam arasındaki her işareti ve nokta yerine geçen yazımları da kapsar; girişlide ülkeye yeniden bakılmaması ve IPv6 /64 sayımı ⚠ ile işaretlendi.)
 
 2026-12-29 (**T182 — v4.54:** §9 ve §9.11'e `VIEW_MARKET`, `MANAGE_MARKET` (15 yetki). §9.8 kategori `marketplace`. §9.9: `marketplace.enabled` T207'ye kadar açılamaz; birbirine bağlı ayarlar çelişemez. §9.8'in giriş sayısı 133.)
 
@@ -581,7 +581,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-29 (**T189 (`plan/11_F10.md` v1.10):** T208'e (2a): sunucuda çizilen pazar yeri sayfası ziyaretçinin IP'sini ve ülkesini arka uca taşır; yoksa istek sınırı ve ülke engeli işlemez. Ana dosya değişmedi.)
+2026-12-29 (**T189 (`plan/11_F10.md` v1.10):** T208'e (2a): sunucuda çizilen pazar yeri sayfası ziyaretçinin IP'sini ve ülkesini arka uca taşır; yoksa istek sınırı ve ülke engeli işlemez. Doğrulama tur 1 sonrası: T190'a (4a) ikiden çok ondalıklı fiyat 400; T207'ye (1a) açılmadan önce aynı istek için tek sorgu. Ana dosya değişmedi.)
 
 2026-12-29 (**T182 kapanışı (`plan/11_F10.md` v1.9; ⚠ PARA):** T190, T192, T193, T194, T201'e veritabanının tutmadığı kuralların işareti (06 §9.6); T201 ve T207'ye "açılış bunu engelliyor varsayılmaz" notu; O1 ve FK10-1'de değişmesine izin verilen test dosyası beş değil sekiz (05 §12.2). Ana dosya değişmedi.)
 

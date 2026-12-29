@@ -65,6 +65,55 @@ public class SellerDisplayNameTests
     // A new number or link made by taking a code out of the middle.
     [InlineData("Ali 76561ABCDE-1234567", "Ali")]
     [InlineData("Ali skin.12345-6789com", "Ali")]
+    // Any mark between the digits of a SteamID (validation B1).
+    [InlineData("7656:1198:0123:45678", null)]
+    [InlineData("7656~1198~0123~45678", null)]
+    [InlineData("7656+1198+0123+45678", null)]
+    [InlineData("7656★1198★0123★45678", null)]
+    [InlineData(@"7656\1198\0123\45678", null)]
+    [InlineData("Ali 7656 😀 1198 = 0123 ʼ 45678", "Ali")]
+    [InlineData("Ali 7656\u200B1198\u20600123\u316445678", "Ali")]
+    [InlineData("Ali 7656ll98O12о45678", "Ali")]
+    // Look-alike letters, colons and slashes.
+    [InlineData("STE\u0410M_0:1:1234567", null)]
+    [InlineData("Ali ЅТЕАМ_0:1:1234567", "Ali")]
+    [InlineData("Ali sᴛᴇᴀᴍ_0:1:1234567", "Ali")]
+    [InlineData("Ali STÉAM_O:l:1234567", "Ali")]
+    [InlineData("Ali STEAM_0꞉1ː1234567", "Ali")]
+    [InlineData("Ali STEAM_0★1★1234567", "Ali")]
+    [InlineData("U\u22361\u22361234567", null)]
+    [InlineData("Ali [U::1::1234567]", "Ali")]
+    [InlineData("Ali рrоfilеs/x", "Ali")]
+    [InlineData("Ali іd∕ali", "Ali")]
+    [InlineData("Ali ıd/ali", "Ali")]
+    [InlineData("Ali httрs:∕∕x", "Ali")]
+    [InlineData("Ali ԝwԝ.site", "Ali")]
+    [InlineData("Ali skinsite.сом", "Ali")]
+    // Dots: repeated, replaced, spelled out.
+    [InlineData("skinsite..com", null)]
+    [InlineData("skinsite,com", null)]
+    [InlineData("skinsite dot com", null)]
+    [InlineData("skinsite‧com", null)]
+    [InlineData("skinsite・com", null)]
+    [InlineData("skinsite●com", null)]
+    [InlineData("Ali skinsite . . com", "Ali")]
+    [InlineData("Ali skinsite…com", "Ali")]
+    [InlineData("Ali skinsite●.com", "Ali")]
+    [InlineData("Ali.skinsite(●)com", null)]
+    [InlineData("skinsite-dot-com", null)]
+    [InlineData("skinsite dоt com", null)]
+    [InlineData("skinsite nokta com", null)]
+    // Free names stay: a handle, and digits that identify nobody.
+    [InlineData("@ali_veli", "ali_veli")]
+    [InlineData("Ali 1998", "Ali 1998")]
+    [InlineData("xX_2024_Xx", "xX_2024_Xx")]
+    [InlineData("3.5 kg", "3.5 kg")]
+    [InlineData("Ali 12:30", "Ali 12:30")]
+    [InlineData("1+1=2", "1+1=2")]
+    [InlineData("Ali, Veli", "Ali, Veli")]
+    [InlineData("Steam 2024", "Steam 2024")]
+    [InlineData("Dotty Noktali", "Dotty Noktali")]
+    [InlineData("Ελένη Ñandú", "Ελένη Ñandú")]
     // Nothing left.
     [InlineData("a", null)]
     [InlineData("!!!", null)]
@@ -96,9 +145,14 @@ public class SellerDisplayNameTests
         Assert.Equal(new string('a', 31), SellerDisplayName.Filter(new string('a', 31) + "😀"));
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var part in new[] { "a.", "a ", ". ", "1-", "\uFDFA", "id/", "a:", "((dot", "\uD800" })
+        foreach (var part in new[] { "a.", "a ", ". ", "1-", "\uFDFA", "id/", "a:", "((dot", "\uD800",
+            "7:", "7★", "steam_0:", "u::", ",", "..", "a dot ", "h:/", "765611", "www.", "12345-", "\u0410●" })
             SellerDisplayName.Filter(string.Concat(Enumerable.Repeat(part, 5000)));
         Assert.InRange(watch.ElapsedMilliseconds, 0, 2000);
+
+        // "-dot-" can be read as a dot or as part of a word; a backtracking engine
+        // tries every combination, times out and loses the name.
+        Assert.Equal("1-dot-1-dot-1-dot-1-dot-1-dot-1", SellerDisplayName.Filter(string.Concat(Enumerable.Repeat("1-dot-", 40))));
     }
 
     [Theory]

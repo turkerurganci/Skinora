@@ -44,7 +44,7 @@ public static class SellerDisplayName
         {
             before = name;
             foreach (var pattern in Patterns)
-                name = pattern.Replace(name, string.Empty);
+                name = Remove(name, pattern);
             name = Cut(Trim(Whitespace.Replace(name, " ")), MaxLength);
         }
         while (name != before);
@@ -117,18 +117,47 @@ public static class SellerDisplayName
         static bool IsEdge(char c) => char.IsWhiteSpace(c) || char.IsPunctuation(c);
     }
 
-    // --- Patterns ---
+    /// <summary>Searches the look-alike copy and cuts what is found from the name itself.</summary>
+    private static string Remove(string name, Regex pattern)
+    {
+        var matches = pattern.Matches(LookalikeText.Fold(name));
+        if (matches.Count == 0)
+            return name;
+        var rest = new StringBuilder(name.Length);
+        var from = 0;
+        foreach (Match match in matches)
+        {
+            rest.Append(name, from, match.Index - from);
+            from = match.Index + match.Length;
+        }
+        return rest.Append(name, from, name.Length - from).ToString();
+    }
 
-    /// <summary>A dot, also as written to get past a filter. NFKC has already made the full-width ones ".".</summary>
+    // --- Patterns ---
+    // They run on LookalikeText.Fold: every slash is "/", every colon ":", and a
+    // letter that only looks like a Latin one is that Latin letter.
+
+    /// <summary>Neither a letter nor a digit. Modifier letters (Lm) are drawn as marks, so they count as marks.</summary>
+    private const string Separator = @"[^\p{Lu}\p{Ll}\p{Lt}\p{Lo}\p{Nd}]";
+
+    /// <summary>
+    /// A dot, also as written to get past a filter; several in a row are one. A
+    /// comma or a raised dot counts only without spaces around it, or "Ali • Veli"
+    /// would be a link.
+    /// </summary>
     private const string Dot =
-        @"(?:\s*(?:[.\u3002]|[(\[{<]\s*(?:dot|nokta|\.)\s*[)\]}>])\s*|[\u00B7\u2022\u2219\u22C5])";
+        @"(?:[\s\u00B7]*\.[\s.\u00B7]*|\u00B7+|\s*[(\[{<]\s*[.\u00B7][\s.\u00B7]*[)\]}>]\s*|"
+        + Separator + "+(?:dot|nokta)" + Separator + "+)";
 
     private const string Dash = @"[\-\u2010-\u2015\u2212]";
 
     /// <summary>What may stand between the digits of one number.</summary>
-    private const string Gap = @"[\s.,_'/|*\-\u2010-\u2015\u2212\u00B7\u2022]*";
+    private const string Gap = Separator + "*";
 
     private const string Digits = @"\d(?:" + Gap + @"\d)*";
+
+    /// <summary>A digit, or a letter read as 0 or 1. Only where the rest of the form leaves no doubt.</summary>
+    private const string DigitLike = @"[\doil]";
 
     private static readonly Regex[] Patterns =
     [
@@ -140,23 +169,27 @@ public static class SellerDisplayName
             + @"(?:xn--[a-z0-9\-]+|\p{L}{2,})(?:\s*[/:?#]\S*)?"),
 
         // Step 4: SteamID forms and profile paths.
-        Pattern(@"(?:profiles|id)\s*[/\\]\s*\S*"),
-        Pattern("steam" + Gap + @"\d" + Gap + ":" + Gap + @"\d" + Gap + ":" + Gap + Digits),
-        Pattern(@"[\[(]?\s*[a-z]\s*:\s*\d\s*:\s*" + Digits + @"\s*[\])]?"),
-        Pattern(string.Join(Gap, "7656119".ToCharArray()) + "(?:" + Gap + @"\d){10}"),
+        Pattern(@"(?:profiles|id)\s*/\s*\S*"),
+        Pattern("steam" + Gap + DigitLike + Separator + "+" + DigitLike + Separator + "+" + Digits),
+        Pattern(@"[\[(]?\s*[a-z]\s*:[\s:]*[\dil]\s*:[\s:]*" + Digits + @"\s*[\])]?"),
+        Pattern(string.Join(Gap, "7", "6", "5", "6", "[1il]", "[1il]", "9") + "(?:" + Gap + DigitLike + "){10}"),
 
         // Step 5: a long number, and a CS2 friend code. Glued to other text the
         // code counts only when its second half has a digit ("Super-Mario" stays).
         Pattern(@"\d{8,}"),
-        Pattern("[a-z0-9]{5}" + Dash + @"(?=[a-z0-9]{0,3}\d)[a-z0-9]{4}"),
-        Pattern(@"(?<![\p{L}\p{Nd}])[a-z0-9]{5}" + Dash + @"[a-z0-9]{4}(?![\p{L}\p{Nd}])"),
+        Pattern("[a-z0-9]{5}" + Dash
+            + @"(?:\d[a-z0-9]{3}|[a-z0-9]\d[a-z0-9]{2}|[a-z0-9]{2}\d[a-z0-9]|[a-z0-9]{3}\d)"),
+        // Looks around itself, which the linear engine cannot do; its length is
+        // fixed, so there is nothing to backtrack over.
+        Pattern(@"(?<![\p{L}\p{Nd}])[a-z0-9]{5}" + Dash + @"[a-z0-9]{4}(?![\p{L}\p{Nd}])", RegexOptions.None),
     ];
 
     private static readonly Regex Whitespace = Pattern(@"\s+");
 
-    // The timeout is a backstop; the input is at most MaxNormalizedLength characters.
-    private static Regex Pattern(string pattern) => new(
+    // NonBacktracking: the time grows with the length of the name, whatever is in
+    // it. The timeout is a backstop.
+    private static Regex Pattern(string pattern, RegexOptions engine = RegexOptions.NonBacktracking) => new(
         pattern,
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | engine,
         TimeSpan.FromSeconds(1));
 }

@@ -165,6 +165,7 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
                 {
                     Reads++;
                     if (Broken) throw new RedisConnectionException(ConnectionFailureType.SocketFailure, "gone");
+                    if (Silent) return new TaskCompletionSource<RedisValue>().Task;
                     return Task.FromResult(
                         _stored.TryGetValue(key.ToString(), out var found) ? (RedisValue)found.Value : RedisValue.Null);
                 });
@@ -189,9 +190,19 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
 
         /// <summary>Says it is connected, then fails.</summary>
         public bool Broken { get; set; }
+
+        /// <summary>Says it is connected, then never answers a read.</summary>
+        public bool Silent { get; set; }
         public int Reads { get; private set; }
         public IReadOnlyDictionary<string, (byte[] Value, TimeSpan? Lifetime)> Stored => _stored;
 
         public void Expire() => _stored.Clear();
+
+        /// <summary>Puts something else in the place of every stored answer.</summary>
+        public void Overwrite(Func<string, string> change)
+        {
+            foreach (var (key, (value, lifetime)) in _stored)
+                _stored[key] = (Encoding.UTF8.GetBytes(change(Encoding.UTF8.GetString(value))), lifetime);
+        }
     }
 }

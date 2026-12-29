@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Skinora.API.Monitoring;
 using Skinora.API.RateLimiting;
@@ -144,6 +145,47 @@ public class MarketReadAccessTests : MarketReadTestBase
         for (var i = 0; i < 58; i++)
             Assert.Equal(HttpStatusCode.OK, (await GetAsync("market/status")).Status);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await GetAsync("market/status")).Status);
+    }
+
+    [Fact]
+    public async Task A_Redis_That_Never_Answers_Does_Not_Hold_The_Request()
+    {
+        Redis.Silent = true;
+        foreach (var path in All)
+            Assert.Equal(HttpStatusCode.OK, (await GetAsync(path).WaitAsync(TimeSpan.FromSeconds(20))).Status);
+        Assert.Equal(4, Redis.Reads);
+    }
+
+    /// <summary>An answer left by a build whose answers had other fields.</summary>
+    [Fact]
+    public async Task A_Stored_Answer_With_Missing_Fields_Is_Not_Used()
+    {
+        var fresh = new Dictionary<string, string>();
+        foreach (var path in All)
+            fresh[path] = (await GetAsync(path)).Data.GetRawText();
+        Assert.Equal(4, Redis.Stored.Count);
+        Assert.All(Redis.Stored.Keys, key => Assert.StartsWith("skinora:market:v1:", key));
+
+        Func<string, string>[] changes =
+        [
+            _ => "{}",
+            // The last field only: missing, then null.
+            json => Change(json, (answer, last) => answer.Remove(last)),
+            json => Change(json, (answer, last) => answer[last] = null),
+        ];
+        foreach (var change in changes)
+        {
+            Redis.Overwrite(change);
+            foreach (var path in All)
+                Assert.Equal(fresh[path], (await GetAsync(path)).Data.GetRawText());
+        }
+
+        static string Change(string json, Action<JsonObject, string> change)
+        {
+            var answer = JsonNode.Parse(json)!.AsObject();
+            change(answer, answer.Last().Key);
+            return answer.ToJsonString();
+        }
     }
 
     [Fact]

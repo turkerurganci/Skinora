@@ -1,8 +1,54 @@
 # T189 — Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama bekliyor) | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
 
 ---
+
+## Doğrulama — tur 1: ✓ PASS (2026-12-29)
+
+Bağımsız doğrulama `2b354aa9` üstünde yapıldı. 14 kriterin 14'ü ✓; S1–S3 yok, yedi S4. 43 bozmanın 42'si kırmızı, biri yeşil (B4). CI `52568033142` yeşil.
+
+| # | Bulgu | Yapılan |
+|---|---|---|
+| B1 (⚠ GÜVENLİK) | Ad süzgeci başka işaretlerle atlatılıyordu | Arama, benzer karakterleri asıllarına çevrilmiş kopyada yapılır (`LookalikeText`); rakam arasındaki harf ve rakam olmayan her karakter yok sayılır; art arda nokta, nokta yerine geçen işaretler ve ` dot ` kapsandı. Rapordaki 13 örneğin hepsi testte. Kalıplar geri izlemeyen motorda koşar. Kural 07 §13.2'de |
+| B2 | Aynı anda gelen aynı istek tek sorguya inmiyor | Backlog `MarketReadStampede` 🟡; plan T207 (1a) |
+| B3 | Eksik alanlı önbellek değeri olduğu gibi dönüyordu | Anahtarda sürüm (`v1`); eksik ya da `null` alanlı değer kullanılmaz, veritabanından okunur |
+| B4 | Önbelleğin 250 ms sınırı testsizdi | `A_Redis_That_Never_Answers_Does_Not_Hold_The_Request` |
+| B5 | 07'de iki seçimin ⚠ işareti yoktu | Girişlide ülkeye yeniden bakılmaması (§13.1) ve IPv6 /64 (§2.9) işaretlendi |
+| B6 | U5'in eski sınırı "60" yazılmıştı | 30 olarak düzeltildi |
+| B7 | İkiden çok ondalıklı fiyat ürün sayfasını düşürür | Plan T190 (4a) |
+
+**Kapanış bozmaları** (ad süzgeci 114, uçlar 16 test):
+
+| # | Bozma | Kırmızı |
+|---|---|---|
+| K1 | Rakam arasında yalnız eski işaret listesi | 5 |
+| K2 | Harf sayılan işaretler (`ʼ`) aramayı kesiyor | 1 |
+| K3 | 0 ve 1 yerine yazılan harfler rakam sayılmıyor | 2 |
+| K4 | Benzer karakterler hiç çevrilmiyor | 19 |
+| K5 | Aksan kalıyor | 1 |
+| K6 | İki nokta benzerleri | 1 |
+| K7 | Eğik çizgi benzerleri | 2 |
+| K8 | Art arda nokta | 4 |
+| K9 | Virgül | 1 |
+| K10 | `‧` | 1 |
+| K11 | `dot` / `nokta` sözcüğü | 7 |
+| K12 | Orta noktada boşluğa izin ("Ali • Veli" siliniyor) | 2 |
+| K13 | `STEAM_` biçiminde ayraç aranmıyor ("Steam 2024" siliniyor) | 1 |
+| K14 | Yinelenen iki nokta | 1 |
+| K15 | Geri izleyen motor | 1 |
+| K16 | Önbellek okumasında bekleme sınırı yok | 1 |
+| K17 | Anahtarda sürüm yok | 1 |
+| K18 | Eksik alan kabul ediliyor | 1 |
+| K19 | `null` alan kabul ediliyor | 1 |
+
+K15 ilk koşuda yeşildi; testte yavaşlatan ad yoktu. `1-dot-1-dot-…` eklendi, yeniden koşuldu.
+
+**Süre.** Rastgele 60.000 ad (140 parçaya kadar) süzüldü: çağrı başına ortalama 0,1 ms, en uzun 24 ms; süzgeç kendi sonucunu hiç değiştirmedi. Geçici ölçüm testi silindi.
+
+**Kapanış testleri:** birim (CI süzgeci, Release) 3809/3809; `Skinora.Marketplace.Tests` 295/295; API pazar yeri ve istek sınırı grupları 36/36; `dotnet format` temiz. API koşusunun ilkinde iki test (`No_Answer_May_Be_Kept_On_The_Way`, `No_Answer_Leads_To_The_Sellers_Steam_Account`) düştü; hata metni kaydedilmedi, nedeni kesin değil. Aynı anda başka görevlerin testleri ve biçim denetimi koşuyordu; sonraki iki koşu değişiklik olmadan yeşil.
+
+**Bilinen sınırlar.** Araya boşluk konmadan yazılan virgül nokta sayıldığı için `Ali,Veli`; ayrıca `Ali... Veli` ve `Red Dot Sight` gibi adlar boşalır (07 §13.2'de yazılı ⚠). `skinsitedotcom`, sözcükle yazılmış rakam ve listede olmayan alfabelerin benzer harfleri yakalanmaz.
 
 ## Süre ve sorgu planı (kriter 7)
 
@@ -51,7 +97,7 @@ LocalDB, bu bilgisayar; 500 satıcı, 1.500 ürün, 10.000 ilan, 10.000 işlem. 
 | 7 | Süre, plan, ölçüm | ✓ | Yukarıda; `The_Time_Of_Each_Query_Is_Published` |
 | 8 | Üç sınır grubu | ✓ | `MarketRateLimitPolicyTests` (16). `market-steam`'i kullanan uç henüz yok |
 | 9 | U5: 10/IP, 30/kişi; cevap aynı | ✓ | `Profile_Page_Allows_10_Reads_To_A_Visitor_And_30_To_A_Person`; mevcut U5 testleri değişmeden yeşil |
-| 10 | nginx logları | ~ | `scripts/nginx/edge-log.test.mjs`. **Yerelde yalnız ayar dosyasını okuyan 2 testi koştu.** Gerçek nginx bölümü Docker ister, yerelde koşmadı; CI'da "scripts-test" işinde koşar, Docker yoksa kırmızı olur. Uygulama logu: `Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID` |
+| 10 | nginx logları | ✓ | `scripts/nginx/edge-log.test.mjs`. Yerelde yalnız ayar dosyasını okuyan 2 testi koştu (Docker kapalı); gerçek nginx bölümü CI koşusu `52568033142`'de yeşil (9 test, atlanan yok). Uygulama logu: `Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID` |
 | 11 | 429 ve `Retry-After` | ✓ | `Visitors_Get_60_Reads_A_Minute_Per_Address_Whatever_They_Send` |
 | 12 | Yasaklı ülke | ✓ ⚠ | `A_Visitor_From_A_Banned_Country_Gets_Nothing_Stored_Or_Fresh`; cevap `403 GEO_BLOCKED` (öneri) |
 | 13 | Askıdaki oturum | ✓ | `A_Suspended_Or_Not_Yet_Accepted_Account_Can_Browse` |
@@ -163,7 +209,7 @@ Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. **74 bo
 
 ## Değişen mevcut testler (O1)
 
-- **Mevcut hiçbir P2P testi değişmedi.** 02 §24.1 istisna 11 kullanıldı: yalnız U5'in sınırı (60/dk/IP yerine 10/dk/IP, girişlide 30/dk/kişi).
+- **Mevcut hiçbir P2P testi değişmedi.** 02 §24.1 istisna 11 kullanıldı: yalnız U5'in sınırı (30/dk/IP yerine 10/dk/IP, girişlide 30/dk/kişi).
 - Yalnız hazırlık: `Skinora.Marketplace.Tests`'in `TestAssemblyModuleInitializer`'ına ve proje dosyasına Fraud modülü, `Skinora.API.Tests.csproj`'a ortak veri hazırlama dosyası eklendi.
 
 ## Yapım sırasında bulunup düzeltilenler
@@ -181,7 +227,7 @@ Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. **74 bo
 6. **IPv6** yeni gruplarda /64 ağıyla sayılır. Eski gruplar tek adresle sayar, adres değiştiren ziyaretçi sınırı aşabilir: kapsam dışı, backlog `Ipv6VisitorsCountedByAddress` 🟡.
 7. **Ad süzgeci bazı masum adları da siler** ("Mr.Bean" → adsız); 07 §13.2 tablosu böyle istiyor.
 8. **Yorumla doldurulanlar:** ağ kesintisi yalnız MK1'in `acceptsNewOrders` alanını etkiler; bilinmeyen sıralama varsayılana döner; `category=OTHER` `400`; `statTrak=false` süzgeç uygulamaz; `new_account_period_days` boşsa kimse yeni hesap sayılmaz (P2P ile aynı).
-9. **İlan fiyatı ikiden fazla ondalık taşırsa** toplam hesabı hata verir. Tablo buna izin verir; T190 ilan açarken reddetmeli.
+9. **İlan fiyatı ikiden fazla ondalık taşırsa** toplam hesabı hata verir. Tablo buna izin verir; T190 ilan açarken reddetmeli (plan T190 kriter 4a).
 10. **`completedSaleCount`** `MarketplaceAccount` kolonundan okunur; kolonu güncellemek T197'nindir, o zamana kadar geçişteki değerde kalır.
 
 ## Gerçek Uç
@@ -193,7 +239,7 @@ Her bozma tek tek uygulandı, ilgili test koşuldu, dosya geri alındı. **74 bo
 ## Commit & PR
 - Dal: `task/T189-liste-uclari`; taban `origin/main` `a100ad10`
 - PR: #440
-- CI: yönetici izler
+- CI: `2b354aa9` için `52568033142` success; kapanış commit'ini yönetici izler
 
 ## Notlar
 - Working tree: başlangıçta temiz (`C:\projects\Escrow-T189`, `a100ad10`).

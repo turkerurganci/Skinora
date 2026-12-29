@@ -235,7 +235,7 @@ X-RateLimit-Reset: 1710600000
 | Pazar yeri Steam (`market-steam`, T189; kullanan uç henüz yok) — kullanıcı | 1 dk | 10 |
 | Herkese açık profil (U5, `public-profile`, T189) | 1 dk | Girişsiz IP başına 10, girişli kişi başına 30 |
 
-Son üç grupta IPv6 ziyaretçi tek adresiyle değil /64 ağıyla sayılır: bir ev bağlantısının o kadar adresi vardır.
+Son üç grupta IPv6 ziyaretçi tek adresiyle değil /64 ağıyla sayılır: bir ev bağlantısının o kadar adresi vardır (öneriyle kaydedildi — ⚠).
 
 > **P4 istisnası:** limit aşıldığında ve sayaç deposu erişilemezken cevap yine 204'tür ve yukarıdaki header'lar yazılmaz (§10.4).
 
@@ -3343,7 +3343,7 @@ Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim ona
 
 Sınır aşılınca §2.9'daki 429 `RATE_LIMIT_EXCEEDED` ve `Retry-After` döner. Pazar yeri uçlarının adresinde SteamID olmadığı için sınır aşımı logu da SteamID içermez; arama metni (`q`) hiçbir loga yazılmaz. **nginx (T189):** erişim logu **bütün yollarda** hem adresi hem `Referer`'ı ilk `?` ya da `#` işaretinden kesip yazar. `Referer` de kesilir, çünkü `/market?q=…` sayfasından giden her istek, pazar yeri dışındaki uçlar dahil, arama metnini oradan taşır. Hata logunun biçimi değiştirilemediği için istek hataları oraya yazılmaz (`alert` ve üstü kalır); aynı olaylar erişim logunda durum kodu ve arka uç adresiyle görünür. Sınama: `scripts/nginx/edge-log.test.mjs`.
 
-**Ülke engeli (T189; cevap kodu öneriyle kaydedildi — ⚠):** girişsiz istek yasaklı ülkeden gelirse MK1–MK4 403 `GEO_BLOCKED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur (03 §13.1 adım 1, §11a.1). Ülke ve liste Steam girişindekiyle aynıdır (`auth.banned_countries`); ülkesi bulunamayan istek girişte olduğu gibi geçer. Girişli istekte yeniden bakılmaz: kişi denetimden girişte geçmiştir. Sıra sabittir: istek sınırı → pazar yeri açık mı (değilse aşağıdaki cevap) → ülke → önbellek. Bu yüzden önbellekteki cevap yasaklı ülkeye çıkmaz, oradan gelen istek de önbelleği doldurmaz. Dört uç da `Cache-Control: no-store` döner; tarayıcı ya da Cloudflare cevabı saklayıp engeli atlatamaz.
+**Ülke engeli (T189; cevap kodu öneriyle kaydedildi — ⚠):** girişsiz istek yasaklı ülkeden gelirse MK1–MK4 403 `GEO_BLOCKED` döner; hata gövdesinde ürün, fiyat ya da satıcı bilgisi yoktur (03 §13.1 adım 1, §11a.1). Ülke ve liste Steam girişindekiyle aynıdır (`auth.banned_countries`); ülkesi bulunamayan istek girişte olduğu gibi geçer. Girişli istekte ülkeye yeniden bakılmaz: kişi denetimden girişte geçmiştir (öneriyle kaydedildi — ⚠). Sıra sabittir: istek sınırı → pazar yeri açık mı (değilse aşağıdaki cevap) → ülke → önbellek. Bu yüzden önbellekteki cevap yasaklı ülkeye çıkmaz, oradan gelen istek de önbelleği doldurmaz. Dört uç da `Cache-Control: no-store` döner; tarayıcı ya da Cloudflare cevabı saklayıp engeli atlatamaz.
 
 **Redis yokken (T189):** MK1–MK4 çalışır; cevap veritabanından gelir, istek sınırı o süreçte bellekte sayılır. Öteki uçların davranışı değişmedi.
 
@@ -3359,16 +3359,19 @@ Steam görünen adı, taraflar birbirini görene kadar yalnız süzülmüş hâl
 |---|---|---|
 | 1 | Unicode NFKC biçimine çevrilir; görünmez, denetim ve yön karakterleri atılır | `ste\u200Bam` → `steam` |
 | 2 | Şemalı ya da `www.` ile başlayan bağlantı atılır | `https://x.y/z` → boş |
-| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Nokta yerine yazılan `(dot)`, `[dot]`, `(nokta)` ve noktanın iki yanındaki boşluk da sayılır | `Ali skinsite.com` → `Ali` |
-| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakam arasındaki boşluk, nokta ve tire yok sayılarak aranır | `7656 1198 0123 45678` → boş |
+| 3 | Alan adı biçimi atılır: harf ya da rakam + nokta + en az 2 harfli uzantı, varsa ardındaki yol. Art arda noktalar tek nokta sayılır; noktanın iki yanındaki boşluk aranmayı engellemez. Nokta yerine geçenler de sayılır: `(.)`; iki yanı harf ya da rakam olmayan `dot` ve `nokta` sözcüğü (` dot `, `(dot)`, `-dot-`); araya boşluk konmadan yazılmış virgül ve orta nokta benzeri işaretler (`·`, `•`, `●`, `‧`, `・`) | `Ali skinsite.com` → `Ali` |
+| 4 | SteamID biçimleri atılır: 17 haneli `7656119…`, `STEAM_0:1:123`, `[U:1:123]`, `profiles/…`, `id/…`. Rakamlar arasındaki harf ve rakam olmayan **her** karakter yok sayılarak aranır. 17 haneli biçimde ve `STEAM_` biçiminin ilk iki hanesinde 0 yerine yazılmış `o`, 1 yerine yazılmış `i` ve `l` de rakam sayılır | `7656★1198:0123 45678` → boş |
 | 5 | 8 ve daha uzun rakam dizisi ile `ABCDE-1234` biçimindeki CS2 arkadaş kodu atılır | `Ali 123456789` → `Ali` |
 | 6 | Boşluklar teke iner, baştaki ve sondaki noktalama atılır; en çok 32 karakter | — |
 | 7 | Geriye 2'den az harf ya da rakam kaldıysa `displayName` `null` döner; istemci "Satıcı" yazar | `null` |
 
+- Adım 2–5, adın yalnız aramada kullanılan bir kopyasında arar: Latin harfe benzeyen harfler (Kiril, Yunan, Ermeni, küçük büyük harf biçimleri, aksanlılar), iki nokta ve eğik çizgi benzerleri orada asıl karaktere çevrilir. Bulunan parça adın kendisinden çıkarılır; kalan harfler değişmez (`Дмитрий` olduğu gibi kalır).
 - Adım 2–5, sonuç değişmeyene kadar yinelenir; iç içe yazılmış bağlantı (`sksite.comite.com`) geçmez.
-- Yanlış pozitif kabul edilir: `Mr.Bean` gibi bir ad da kısalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
+- Yanlış pozitif kabul edilir: `Mr.Bean`, `Ali,Veli`, `Ali... Veli`, `Red Dot Sight` ve `Ромка-Вова` (arkadaş kodu biçimi) gibi adlar da kısalır ya da boşalır (öneriyle kaydedildi — ⚠). Sızıntı, eksik addan kötüdür.
 - Süzme S09'u, P2P ekranlarını ve onaydan sonraki sayfaları **etkilemez**.
 - `initial`, süzülmüş adın ilk harfidir; ad `null` ise `null`.
+- Rakam içeren olağan adlar kalır: `Ali 1998`, `xX_2024_Xx`, `3.5 kg`.
+- Sınır: işaretsiz bitişik yazım (`skinsitedotcom`) ve rakamı sözcükle yazmak yakalanmaz.
 - Sosyal medya takma adı (`@ali`) süzülmez: 02 §24.3 yalnız bağlantı ve SteamID benzeri metni sayar.
 
 ### 13.3 Hangi Alan Kime Döner
