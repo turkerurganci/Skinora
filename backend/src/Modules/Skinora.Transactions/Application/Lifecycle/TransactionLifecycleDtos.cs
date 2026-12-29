@@ -98,7 +98,10 @@ public sealed record CreateTransactionResponse(
     TransactionStatus Status,
     string InviteUrl,
     DateTime CreatedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FlagReason);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FlagReason,
+    // T184 — the marketplace listing this transaction replaced; absent when the
+    // item was not for sale there.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ClosedListingId = null);
 
 // ---------- Outcome record (controller maps to ActionResult) ----------
 
@@ -156,6 +159,10 @@ public enum CreateTransactionStatus
     /// by the pre-insert gate and by the unique-index collision two concurrent
     /// creates can still reach; the seller sees one answer either way.</summary>
     ItemAlreadyListed,
+
+    /// <summary>422 <c>ITEM_HAS_MARKET_ORDER</c> — the item's marketplace order
+    /// is waiting for the seller (T184, 05 §12.5).</summary>
+    ItemHasMarketOrder,
 
     SellerNotFound,
     PriceOutOfRange,

@@ -12,6 +12,7 @@ internal static class AccountsRegistration
         services.AddScoped<MarketplaceAccounts>();
         services.AddScoped<IMarketplaceAccounts>(sp => sp.GetRequiredService<MarketplaceAccounts>());
         services.AddScoped<IMarketplaceAccountProvisioner>(sp => sp.GetRequiredService<MarketplaceAccounts>());
+        services.AddScoped<IMarketplaceAccountLifecycle, MarketplaceAccountLifecycle>();
         return services;
     }
 }

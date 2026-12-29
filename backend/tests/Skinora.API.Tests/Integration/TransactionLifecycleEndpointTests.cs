@@ -2418,6 +2418,9 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
             var seedIds = new[] { Skinora.Shared.Domain.Seed.SeedConstants.SystemUserId };
             // T146 — saved addresses reference Users (FK); remove them first.
             db.Set<UserWalletAddress>().RemoveRange(db.Set<UserWalletAddress>());
+            // T184 — opening a transaction also opens the seller's marketplace row, which holds the user (NO ACTION).
+            db.Set<Skinora.Marketplace.Domain.Entities.MarketplaceAccount>().RemoveRange(
+                db.Set<Skinora.Marketplace.Domain.Entities.MarketplaceAccount>());
             db.Set<User>().RemoveRange(db.Set<User>().Where(u => !seedIds.Contains(u.Id)));
             db.Set<Skinora.Platform.Domain.Entities.SystemSetting>()
                 .RemoveRange(db.Set<Skinora.Platform.Domain.Entities.SystemSetting>());

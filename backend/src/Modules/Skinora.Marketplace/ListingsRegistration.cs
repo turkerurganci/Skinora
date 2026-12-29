@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Skinora.Marketplace.Application.Listings;
+using Skinora.Transactions.Application.Lifecycle;
 
 namespace Skinora.Marketplace;
 
@@ -17,6 +18,8 @@ internal static class ListingsRegistration
         services.AddScoped<IMarketplaceTermsProvider, MarketplaceTermsProvider>();
         services.AddScoped<IListingPublication, ListingPublication>();
         services.AddScoped<IMarketplaceBrowseService, MarketplaceBrowseService>();
+        services.AddScoped<ListingTransitions>();
+        services.AddScoped<IItemReservationGuard, ItemReservationGuard>();
         return services;
     }
 }

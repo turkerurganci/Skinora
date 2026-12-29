@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.65** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: pazar yerinin tabloları, enum'ları, ayarları ve denetim eylemleri geldi (§2.19, §2.35–§2.45, §3.13, §3.17, §3.30–§3.36, §4.1, §5, §9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.66** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T184: hesap silmede pazar yeri kayıtlarının anonimleşmesi kodda (§1.3, §6.2, §9.11). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -105,7 +105,7 @@ Tüm entity'ler silme davranışına göre üç kategoriye ayrılır:
 | **Retention-Based** | İşlendikten sonra belirli süre saklanır, sonra toplu temizlenir. Infrastructure verileri. | OutboxMessage, ProcessedEvent, ExternalIdempotencyRecord |
 | **Singleton** | Tek satır, güncellenir, silinmez. | SystemHeartbeat |
 | **Kullanıcı verisi (değiştirilebilir, hesapla silinir)** *(T146)* | Satır yerinde güncellenir; soft delete yok. Hesap silindiğinde (§6.2) kişisel veri olarak **silinir** — işlem snapshot'ları ve append-only `WalletAddressHistory` audit izini taşır (öneriyle kaydedildi — ⚠) | UserWalletAddress |
-| **Pazar yeri — kalıcı** *(T182)* | Güncellenir, soft delete yok, silinmez. Hesap silinince `MarketplaceAccount` anonimleşir (§9.11; kodu T184) | MarketplaceAccount, MarketplaceProduct, MarketplaceReview, MarketplaceNetworkState (ağ başına tek satır, seed) |
+| **Pazar yeri — kalıcı** *(T182)* | Güncellenir, soft delete yok, silinmez. Hesap silinince `MarketplaceAccount` anonimleşir (§9.11; T184) | MarketplaceAccount, MarketplaceProduct, MarketplaceReview, MarketplaceNetworkState (ağ başına tek satır, seed) |
 | **Pazar yeri — saklama süreli** *(T182)* | Soft delete yok; süresi dolan satır toplu silinir (§9.11; silen iş henüz yok). `ADMIN_REMOVED` ilan ve dönüşen sipariş ile ilanı kalıcıdır | MarketplaceListing + MarketplaceListingNetwork, MarketplaceOrder, MarketplaceSellerFault |
 
 > **EF Core Global Query Filter:** Soft delete entity'leri için `HasQueryFilter(e => !e.IsDeleted)` kullanılır. Tüm sorgulara otomatik uygulanır, gerektiğinde `IgnoreQueryFilters()` ile bypass edilir.
@@ -2289,6 +2289,7 @@ Kullanıcı hesabını sildiğinde (02 §19, 05 §6.5):
 | UserLoginLog | Korunur (fraud audit) — ancak KVKK talebiyle temizlenebilir |
 | LoginRejection | Satır güvenlik kaydı olarak kalır; `SteamId` ve `UserId` temizlenir — hesap açılmadan önce aynı Steam kimliğiyle yazılmış satırlar dahil (T172s) |
 | Visit | `UserId` temizlenir ve `ClientVisitId` satırın kendi kimliğine çevrilir: ziyaret kimliksiz kalır, aynı tarayıcının sonraki işaretleri ona eklenemez (T172s) |
+| Pazar yeri kayıtları (`Marketplace*`) | §9.11'deki tablo, aynı veritabanı işleminde (T184) |
 | **Bağlı Entity Cleanup** | |
 | UserNotificationPreference | Tüm kayıtlar soft delete edilir + `ExternalId` temizlenir (email, Telegram chat ID, Discord user ID kişisel veridir) |
 | RefreshToken | Tüm aktif token'lar revoke edilir (`IsRevoked = true`, `RevokedAt = NOW`) + soft delete. `DeviceInfo` ve `IpAddress` temizlenir |
@@ -2826,16 +2827,18 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | `ADMIN_REMOVED` ilan, `MarketplaceReview` | Süresiz: "daha önce kaldırıldı" kuralı bunlara bakar |
 | Kapanan siparişin takas bağlantısı | Kapanışta boşaltılır. Yalnız teslim için gerekliydi; dönüşende `Transaction` kendi kopyasını taşır |
 
-**Hesap silme (§6.2'ye eklenir; aynı veritabanı işlemi):**
+**Hesap silme (§6.2'ye eklenir; aynı veritabanı işlemi; T184 ile yapıldı):**
 
 | Kayıt | İşlem |
 |---|---|
-| Açık ilanlar | `CLOSED / ACCOUNT_DELETED` |
+| Açık ilanlar | `CLOSED / ACCOUNT_DELETED`; siparişi az önce bitmiş `RESERVED` ilan da (`ActiveOrderId` ve `PendingCloseReason` boşalır). İlana ait `PENDING` inceleme `WITHDRAWN` olur |
 | Bütün ilanlar | `ItemCertificate` ve `ItemAssetId` saklanır: eşyanın kaydıdır, anonimleşen `User` satırına bağlı kalır |
-| `MarketplaceAccount` | `PublicId` yeni rastgele değerle değişir (eski bağlantılar 404 olur), ölçüler sıfırlanır; yasak ve olay kayıtları kalır |
+| `MarketplaceAccount` | `PublicId` yeni rastgele değerle değişir (eski bağlantılar 404 olur), ölçüler sıfırlanır (iki örnek sayısı, ortalama onay süresi, teslim oranı, tamamlanan satış); yasak ve olay kayıtları kalır |
 | Dönüşmeyen siparişler | `SellerPayoutAddress` / `BuyerRefundAddress` içinden silinen kişiye ait olan ve `BuyerTradeUrl` boşaltılır |
 | Dönüşen siparişler | `BuyerTradeUrl` boşaltılır; adresler `Transaction` kuralına uyar (korunur) |
 | `Transaction.TargetBuyerSteamId` | **Silinmez**; alıcının SteamID'si işlemde kalır. Bugün P2P'de de böyledir, ama orada yalnız SteamID ile davet edilen işlemde doludur; pazar yerinde her işlemde doludur. Kolonu boşaltmak var olan CHECK'i (`STEAM_ID` → dolu) bozar. Bu saklama hukuk metnine (02 §19) yazılır; değiştirilmek istenirse iki kanalda birlikte değiştirilir (öneriyle kaydedildi — ⚠) |
+
+Tabloda olmayan kişisel alan yoktur: T184, sekiz tablonun bütün kolonlarında kişinin Steam kimliğini, adını, adreslerini, takas bağlantısını ve eski `PublicId`'sini arayarak sınar.
 
 Hesap **kapatma** (deaktif) ilanı silmez: yayın koşulu `IsDeactivated`'a baktığı için ilanlar gizlenir (03 §13.19).
 

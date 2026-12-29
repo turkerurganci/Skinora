@@ -17,7 +17,6 @@ using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 using Skinora.Users.Application.Settings;
 using Skinora.Users.Application.Wallet;
-using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Transactions.Application.Lifecycle;
 
@@ -38,7 +37,7 @@ namespace Skinora.Transactions.Application.Lifecycle;
 public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
 {
     /// <summary>SystemSetting key for the buyer refund-address cooldown (02 §12.3).</summary>
-    public const string RefundCooldownKey = "wallet.refund_address_cooldown_hours";
+    public const string RefundCooldownKey = BuyerConditions.RefundCooldownKey;
 
     /// <summary>
     /// T123 — SystemSetting key for the seller's readiness-confirmation window
@@ -58,27 +57,12 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
     /// </summary>
     public const int DefaultSellerConfirmTimeoutMinutes = 60;
 
-    /// <summary>
-    /// SteamID64 &#8594; SteamID32 offset. A trade URL's <c>partner</c> query
-    /// value is the account's SteamID32, i.e. <c>SteamID64 - 76561197960265728</c>
-    /// (the "individual" universe/type base). Used by the T119a ownership
-    /// cross-check.
-    /// </summary>
-    private const ulong SteamId64ToId32Offset = 76561197960265728UL;
-
     private readonly AppDbContext _db;
-    private readonly IWalletAddressValidator _addressValidator;
-    private readonly IWalletSanctionsCheck _sanctions;
-    private readonly IAccountFlagChecker _flagChecker;
-    private readonly ITradeUrlParser _tradeUrlParser;
-    private readonly ITradeHoldChecker _tradeHoldChecker;
-    private readonly ISteamTradeEligibilityChecker _steamTradeEligibility;
+    private readonly BuyerConditions _buyerConditions;
     private readonly IOutboxService _outbox;
-    private readonly IBlockchainNetworkAvailability _networks;
     private readonly IPaymentAddressAllocator _paymentAddressAllocator;
     private readonly INetworkFeeQuoteService _networkFees;
     private readonly ILogger<TransactionAcceptanceService> _logger;
-    private readonly TimeProvider _clock;
 
     public TransactionAcceptanceService(
         AppDbContext db,
@@ -96,17 +80,12 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
         ILogger<TransactionAcceptanceService>? logger = null)
     {
         _db = db;
-        _addressValidator = addressValidator;
-        _sanctions = sanctions;
-        _flagChecker = flagChecker;
-        _tradeUrlParser = tradeUrlParser;
-        _tradeHoldChecker = tradeHoldChecker;
-        _steamTradeEligibility = steamTradeEligibility;
+        _buyerConditions = new BuyerConditions(
+            db, addressValidator, sanctions, flagChecker, tradeUrlParser,
+            tradeHoldChecker, steamTradeEligibility, networks, clock);
         _outbox = outbox;
-        _networks = networks;
         _paymentAddressAllocator = paymentAddressAllocator;
         _networkFees = networkFees;
-        _clock = clock;
         _logger = logger ?? NullLogger<TransactionAcceptanceService>.Instance;
     }
 
@@ -139,32 +118,13 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                 TransactionErrorCodes.TransactionNotFound,
                 "Transaction not found.");
 
-        // T105a: a suspended buyer cannot accept a transaction (incl. via open
-        // link) — 02 §14.0 fund-flow restriction; treated as not-eligible at the guard.
-        var buyer = await _db.Set<User>()
-            .FirstOrDefaultAsync(
-                u => u.Id == buyerId && !u.IsDeleted && !u.IsDeactivated && !u.IsSuspended,
-                cancellationToken);
-        if (buyer is null)
-            return Failure(AcceptTransactionStatus.BuyerNotFound,
-                TransactionErrorCodes.AccountFlagged,
-                "Buyer not found.");
-
-        // WP4a — account-flag accept gate. 02 §14.0 (line 320): an account
-        // flag blocks the flagged user's own fund-flow actions, explicitly
-        // including "işlem kabul etme". This promotes the create-path seller
-        // gate (TransactionEligibilityService.cs:56 → TransactionCreationService)
-        // to the buyer/accept side, where the flag was previously never
-        // consulted. Buyer-only by design (owner decision): a flagged account's
-        // *own* accept is blocked; an existing active tx whose counterparty was
-        // later flagged still continues (02 §14.0). Fail-fast here — after the
-        // buyer is resolved but before the wallet/sanctions/cooldown work and
-        // before the BuyerId/BuyerRefundAddress mutations (Stage 6) — so a
-        // flagged accept makes no DB write (Failure() emits nothing).
-        if (await _flagChecker.HasActiveAccountFlagAsync(buyerId, cancellationToken))
-            return Failure(AcceptTransactionStatus.AccountFlagged,
-                TransactionErrorCodes.AccountFlagged,
-                "Account is flagged and cannot accept transactions (02 §14.0).");
+        // The buyer's own account (T184 — BuyerConditions, shared with the
+        // marketplace): not deleted, deactivated, suspended or flagged.
+        // Fail-fast here, before any mutation, so a refused accept makes no
+        // DB write.
+        var account = await _buyerConditions.CheckAccountAsync(buyerId, cancellationToken);
+        if (account.Failure is { } accountFailure) return Failure(accountFailure);
+        var buyer = account.Buyer!;
 
         // ---------- Stage 2: state guard (CREATED only) ----------
         if (transaction.Status == TransactionStatus.ACCEPTED)
@@ -218,159 +178,21 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
             return Failure(AcceptTransactionStatus.NetworkNotAccepted,
                 TransactionErrorCodes.NetworkNotAccepted,
                 $"The listing does not accept the {network} network.",
-                NetworkDetails(network));
+                BuyerConditions.NetworkDetails(network));
 
-        // Fail closed: a network with no configured service (Ethereum until
-        // T150) or in a health freeze takes no new transaction. Checked before
-        // any write, so a refused acceptance leaves the listing open.
-        if (!_networks.IsOpenForNewTransactions(network))
-            return Failure(AcceptTransactionStatus.NetworkUnavailable,
-                TransactionErrorCodes.NetworkUnavailable,
-                $"The {network} network is not open for new transactions.",
-                NetworkDetails(network));
-
-        // T169 — the network's own minimum price (no TRON below 50 USDT). The
-        // listing may predate the rule or a raised minimum, so creation's check
-        // alone does not cover it; refused before any write.
-        var networkMinimums = await NetworkMinimumPrice.ReadAsync(_db, cancellationToken);
-        if (NetworkMinimumPrice.IsBelow(transaction.Price, network, networkMinimums, out var networkMinimum))
-            return Failure(AcceptTransactionStatus.NetworkMinAmountNotMet,
-                TransactionErrorCodes.NetworkMinAmountNotMet,
-                $"Price {transaction.Price} is below the {network} minimum {networkMinimum}.",
-                NetworkMinimumPrice.Details(network, networkMinimum));
-
-        // ---------- Stage 4: refund wallet pipeline (02 §12.3) ----------
-        // The refund address is validated and screened on the chosen network
-        // with the per-network validator the profile write path uses (T146 —
-        // TRON base58check with the real checksum, Ethereum EIP-55). It is the
-        // single target of every refund on this transaction, rejected payments
-        // included (11 §F8 K9), so an address of another network is refused
-        // here rather than discovered at refund time.
-        var refundValidation = _addressValidator.Validate(network, request.RefundWalletAddress);
-        if (!refundValidation.IsUsable)
-            return Failure(AcceptTransactionStatus.InvalidWallet,
-                TransactionErrorCodes.InvalidWalletAddress,
-                $"refundWalletAddress fails {network} address validation (02 §12.3).",
-                InvalidWalletDetails(network, refundValidation.Reason));
-
-        // T156 verification (owner decision, SECURITY): an all-lowercase or
-        // all-uppercase Ethereum address carries no EIP-55 checksum, so a typo
-        // would send every refund to a stranger. The server asks for the same
-        // explicit confirmation the profile write path asks for (T146) and does
-        // not trust the client UI to have shown it. TRON never reaches this
-        // branch (its validator is always Valid or unusable), so the field is
-        // ignored there. Still before any write — a refused acceptance leaves
-        // the listing open and allocates no deposit.
-        if (refundValidation.Status == WalletAddressValidationStatus.ValidWithoutChecksum
-            && request.ConfirmLowercase != true)
-            return Failure(AcceptTransactionStatus.InvalidWallet,
-                TransactionErrorCodes.InvalidWalletAddress,
-                "The Ethereum refund address has no EIP-55 checksum (all lowercase or all uppercase); confirm it with confirmLowercase: true.",
-                InvalidWalletDetails(network, refundValidation.Reason));
-
-        var sanctions = await _sanctions.EvaluateAsync(
-            network, refundValidation.CanonicalAddress!, cancellationToken);
-        if (sanctions.IsMatch)
-            return Failure(AcceptTransactionStatus.SanctionsMatch,
-                TransactionErrorCodes.SanctionsMatch,
-                $"refundWalletAddress matched sanctions list '{sanctions.MatchedList}'.");
-
-        // ---------- Stage 4b: trade URL (T119a — 07 §7.6 md.2) ----------
-        // Reuses the U17 parser (Skinora.Users) rather than a second
-        // implementation: one host/path/partner/token contract for the whole
-        // platform. A null result covers missing, empty and malformed input —
-        // 07 §7.6 defines a single code for all of them.
-        var parsedTradeUrl = _tradeUrlParser.Parse(request.SteamTradeUrl);
-        if (parsedTradeUrl is null)
-            return Failure(AcceptTransactionStatus.InvalidTradeUrl,
-                TransactionErrorCodes.InvalidTradeUrl,
-                "steamTradeUrl is missing or not a valid Steam trade URL (07 §7.6).");
-
-        // T119a ownership cross-check (owner decision 2026-08-10 — not in
-        // 07 §7.6). In P2P this field is the ONLY thing that decides where the
-        // item goes: the seller's delivery CTA is built straight from it
-        // (08 §2.2). A buyer submitting a third party's trade URL would send
-        // the seller's item to a stranger while the escrowed money still flows
-        // to the seller, and the Stage 5b hold probe — keyed on the buyer's own
-        // SteamID — would silently answer for the wrong pair. So the URL must
-        // resolve to the caller's own account.
-        if (!IsOwnedByBuyer(parsedTradeUrl.Partner, buyer.SteamId))
-            return Failure(AcceptTransactionStatus.InvalidTradeUrl,
-                TransactionErrorCodes.InvalidTradeUrl,
-                "steamTradeUrl does not belong to the accepting buyer's Steam account.");
-
-        // ---------- Stage 5: refund-address cooldown (02 §12.3) ----------
-        var nowUtc = _clock.GetUtcNow().UtcDateTime;
-        var cooldownHours = await ReadRefundCooldownHoursAsync(cancellationToken);
-        // T146 — the cooldown is per network (02 §12.3, 06 §1.4): only a
-        // recent change of the buyer's refund address ON THIS NETWORK blocks
-        // acceptance.
-        var refundAddressChangedAt = await _db.Set<UserWalletAddress>()
-            .AsNoTracking()
-            .Where(w => w.UserId == buyerId
-                        && w.Network == network
-                        && w.Type == WalletAddressType.REFUND)
-            .Select(w => w.ChangedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (IsRefundCooldownActive(refundAddressChangedAt, cooldownHours, nowUtc))
-            return Failure(AcceptTransactionStatus.WalletCooldownActive,
-                TransactionErrorCodes.WalletChangeCooldownActive,
-                "Refund-address cooldown is active (02 §12.3).");
-
-        // ---------- Stage 5b: Mobile Authenticator (T119a — 07 §7.6 md.3) ----
-        // Live probe, not the persisted User.MobileAuthenticatorVerified flag:
-        // 07 §7.6 prescribes GetTradeHoldDurations at accept time, the flag is
-        // only refreshed on the U17/A7 paths (which this buyer may never have
-        // run), and a buyer who switched the authenticator off after their last
-        // refresh would pass a flag check. Deliberately the LAST gate: it is the
-        // only network call in the pipeline and the sidecar queues Steam at
-        // 1 req/s, so a request already doomed by a cheaper rule never spends a
-        // Steam round-trip. The token comes from the body's URL (validated just
-        // above), not the profile — the buyer may have no saved trade URL.
-        var hold = await _tradeHoldChecker.CheckAsync(
-            buyer.SteamId, parsedTradeUrl.Token, cancellationToken);
-        if (!hold.Available)
-            // Fail-closed (08 §2.2): MA state unknown means the trade could
-            // still land in Steam's 15-day escrow, which is exactly what the
-            // P2P pivot removes. Surfaced as its own retryable code instead of
-            // MOBILE_AUTHENTICATOR_REQUIRED — the buyer's authenticator may be
-            // perfectly fine and telling them to "enable MA" would send them
-            // after a problem they cannot fix. Mirrors 07 §7.6a confirm-ready.
-            return Failure(AcceptTransactionStatus.SteamUnavailable,
-                TransactionErrorCodes.SteamUnavailable,
-                "Steam could not be queried to verify the Mobile Authenticator (08 §2.2).");
-        if (!hold.Active)
-            return Failure(AcceptTransactionStatus.MobileAuthenticatorRequired,
-                TransactionErrorCodes.MobileAuthenticatorRequired,
-                "Buyer's Steam Mobile Authenticator is not active (02 §9.1).");
-
-        // ---------- Stage 5c: Steam trade eligibility (08 §2.2a) -------------
-        // The probe above answers "how long would a trade be held", NOT "may
-        // this account trade". A limited account and an account inside Steam's
-        // 15-day wait both report a 0-second hold, which is exactly how the
-        // 2026-09-02 rehearsal reached escrowed payment on a buyer who could
-        // never receive the item. Runs AFTER the hold check on purpose: this
-        // one spends the Steam Community budget (10/min, shared with delivery
-        // verification), the hold check spends the Web API budget (60/min).
-        var eligibility = await _steamTradeEligibility.EvaluateAsync(buyer, cancellationToken);
-        switch (eligibility.Status)
-        {
-            case SteamTradeEligibilityStatus.Limited:
-                return Failure(AcceptTransactionStatus.SteamAccountLimited,
-                    TransactionErrorCodes.SteamAccountLimited,
-                    "Buyer's Steam account is limited and cannot trade (08 §2.2a).");
-            case SteamTradeEligibilityStatus.TooNew:
-                return Failure(AcceptTransactionStatus.SteamAccountTooNew,
-                    TransactionErrorCodes.SteamAccountTooNew,
-                    $"Buyer's Steam account is inside Steam's {SteamTradeEligibilityChecker.SteamTradeEligibilityWaitDays}-day trade wait ({eligibility.RemainingDays} day(s) left).");
-            case SteamTradeEligibilityStatus.Unknown:
-                // Same transient treatment as an unavailable hold probe: the
-                // buyer's account may be perfectly fine and a permanent-looking
-                // rejection would send them after a problem they do not have.
-                return Failure(AcceptTransactionStatus.SteamUnavailable,
-                    TransactionErrorCodes.SteamUnavailable,
-                    "Steam could not be queried to verify trade eligibility (08 §2.2a).");
-        }
+        // ---------- Stages 4–5c: the buyer's conditions (T184) ---------------
+        // The network, the refund address, the trade link, the cooldown and the
+        // two Steam checks, in that order — BuyerConditions owns the rules and
+        // the marketplace calls the same class. It reads; it writes nothing, so
+        // a refused acceptance leaves the listing open.
+        var conditions = await _buyerConditions.CheckAsync(
+            buyer,
+            new BuyerConditionsRequest(
+                network, transaction.Price, request.RefundWalletAddress,
+                request.ConfirmLowercase, request.SteamTradeUrl),
+            cancellationToken);
+        if (conditions.Failure is { } failure) return Failure(failure);
+        var nowUtc = conditions.CheckedAtUtc;
 
         // ---------- Stage 5d: network fee line (T149 — 11 §F8 K8) -----------
         // TRON: the buyer pays the deposit → hot wallet sweep as a separate
@@ -396,12 +218,12 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
         // K9 (11 §F8): this snapshot is the target of every refund on the
         // transaction's network, rejected payments included
         // (AmountValidationService). Stored in canonical form.
-        transaction.BuyerRefundAddress = refundValidation.CanonicalAddress!;
+        transaction.BuyerRefundAddress = conditions.RefundAddress!;
         // Store the normalized form, never the raw input: the seller's delivery
         // link is generated from this column (08 §2.2), so it must be a single
         // canonical https/lowercase-host shape with the tracking parameters a
         // pasted Steam URL often carries stripped off.
-        transaction.BuyerTradeUrl = parsedTradeUrl.Normalized;
+        transaction.BuyerTradeUrl = conditions.TradeUrl!.Normalized;
 
         // T149 — the line is fixed here, once, and never corrected afterwards
         // (08 §3.1a): no extra charge if the sweep costs more, no refund of
@@ -566,22 +388,6 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
         }
     }
 
-    private async Task<int?> ReadRefundCooldownHoursAsync(CancellationToken cancellationToken)
-    {
-        var raw = await _db.Set<SystemSetting>()
-            .AsNoTracking()
-            .Where(s => s.Key == RefundCooldownKey && s.IsConfigured)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        if (int.TryParse(raw, System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture, out var parsed)
-            && parsed > 0)
-            return parsed;
-        return null;
-    }
-
     /// <summary>
     /// T123 — read <see cref="SellerConfirmTimeoutKey"/>. Returns <c>null</c>
     /// for an unconfigured, blank, unparsable or non-positive value so the
@@ -605,48 +411,10 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
             : null;
     }
 
-    /// <summary>
-    /// T119a — does <paramref name="partner"/> (SteamID32, already digit-only
-    /// per <see cref="ITradeUrlParser"/>) resolve to
-    /// <paramref name="buyerSteamId64"/>? The subtraction runs on the SteamID64
-    /// side (guarded against underflow) rather than adding the offset to the
-    /// attacker-supplied partner — the parser allows up to 20 digits there, and
-    /// an addition could wrap around <see cref="ulong"/> into a false match.
-    /// </summary>
-    internal static bool IsOwnedByBuyer(string partner, string buyerSteamId64)
-    {
-        if (!ulong.TryParse(partner, System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out var partnerId32))
-            return false;
-        if (!ulong.TryParse(buyerSteamId64, System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out var buyerId64))
-            return false;
-        if (buyerId64 < SteamId64ToId32Offset) return false;
-        return buyerId64 - SteamId64ToId32Offset == partnerId32;
-    }
-
-    private static bool IsRefundCooldownActive(DateTime? refundAddressChangedAt, int? cooldownHours, DateTime nowUtc)
-    {
-        if (!cooldownHours.HasValue || !refundAddressChangedAt.HasValue) return false;
-        return nowUtc - refundAddressChangedAt.Value < TimeSpan.FromHours(cooldownHours.Value);
-    }
-
     private static AcceptTransactionOutcome Failure(
         AcceptTransactionStatus status, string errorCode, string message, object? details = null)
         => new(status, Body: null, ErrorCode: errorCode, ErrorMessage: message, ErrorDetails: details);
 
-    /// <summary>07 §1.3 — network failures carry <c>details.network</c>.</summary>
-    private static object NetworkDetails(BlockchainNetwork network) => new { network = network.ToString() };
-
-    /// <summary>
-    /// 400 <c>INVALID_WALLET_ADDRESS</c> details, the same shape as the profile
-    /// wallet endpoints (07 §5.3): <c>requiresConfirmation</c> is set only for
-    /// <c>CHECKSUM_CONFIRMATION_REQUIRED</c>.
-    /// </summary>
-    private static object InvalidWalletDetails(BlockchainNetwork network, string? reason) => new
-    {
-        network = network.ToString(),
-        reason = reason ?? WalletAddressRejectionReasons.InvalidFormat,
-        requiresConfirmation = reason == WalletAddressRejectionReasons.ChecksumConfirmationRequired,
-    };
+    private static AcceptTransactionOutcome Failure(BuyerConditionFailure failure)
+        => Failure(failure.Status, failure.ErrorCode, failure.Message, failure.Details);
 }
