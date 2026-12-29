@@ -34,8 +34,17 @@
 #                          `openssl rand -hex` value (lower case + digits only)
 #                          never passes. Refused here first, with a code word.
 #
-# The value is never printed. Then the image's own entrypoint runs unchanged
-# (launch_sqlservr.sh "$@", compose passes /opt/mssql/bin/sqlservr).
+# The value is never printed. Then sqlservr replaces this shell (exec) and is
+# PID 1 of the container, so it gets the stop signal itself. The image's own
+# launch_sqlservr.sh is NOT used: it runs sqlservr as a child of a bash that is
+# PID 1 and forwards no signal, so `docker stop` / a compose recreate always
+# ended in SIGKILL (measured 2026-12-29, image digest sha256:aa8b3d8c…: exit 137
+# after the full 60 s, then a crash recovery). `init: true` would not help: tini
+# signals that same bash. What the skipped script does besides: it prints which
+# user it runs as (permissions_check.sh) and creates a database / runs setup
+# scripts on an empty volume when MSSQL_DB or /mssql-server-setup-scripts.d is
+# there — this stack uses neither (the backend migrates its own database).
+# Test on the real image: mssql-graceful-stop.test.mjs.
 #
 #   mssql-entrypoint.sh /opt/mssql/bin/sqlservr   the container's start
 #   mssql-entrypoint.sh --healthcheck             compose healthcheck: SELECT 1
@@ -46,7 +55,6 @@
 # =============================================================================
 set -euo pipefail
 
-LAUNCH="${MSSQL_LAUNCH:-/opt/mssql/bin/launch_sqlservr.sh}"
 SQLCMD="${SQLCMD:-/opt/mssql-tools18/bin/sqlcmd}"
 # The one-shot read probe below (a seam for the test, which needs a file that
 # passes -f / -r and still cannot be read).
@@ -114,6 +122,6 @@ case "${1:-}" in
     ;;
   *)
     read_password >/dev/null
-    exec "$LAUNCH" "$@"
+    exec "$@"
     ;;
 esac

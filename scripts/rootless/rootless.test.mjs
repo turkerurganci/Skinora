@@ -141,7 +141,7 @@ exit 0
 `,
   // one line per unit like the real one; $FAKE_DIR/systemctl_silent = answers nothing.
   // stop of user-<uid>.slice ends exactly the processes in it (ps_ids.txt lines of that cgroup);
-  // show -p ActiveState: $FAKE_DIR/unit_state (default inactive)
+  // show -p ActiveState: $FAKE_DIR/unit_state (default inactive); -p TimeoutStopUSec: $FAKE_DIR/stop_time (default 1min 30s)
   systemctl: `#!/usr/bin/env bash
 printf 'systemctl %s\\n' "$*" >> "$FAKE_DIR/calls.log"
 cmd="$1"; shift
@@ -153,7 +153,8 @@ case "$cmd" in
     done
     # $FAKE_DIR/ps_after_stop: processes that appear meanwhile (after the pre-check)
     [ -f "$FAKE_DIR/ps_after_stop" ] && cat "$FAKE_DIR/ps_after_stop" >> "$FAKE_DIR/ps_ids.txt" ;;
-  show) cat "$FAKE_DIR/unit_state" 2>/dev/null || echo inactive ;;
+  show) case " $* " in *" TimeoutStopUSec "*) cat "$FAKE_DIR/stop_time" 2>/dev/null || echo "1min 30s"; exit 0 ;; esac
+    cat "$FAKE_DIR/unit_state" 2>/dev/null || echo inactive ;;
   is-active)
     [ -f "$FAKE_DIR/systemctl_silent" ] && exit 4
     if [ -f "$FAKE_DIR/root_active" ]; then for u in "\${units[@]}"; do echo active; done; exit 0; fi
@@ -210,6 +211,7 @@ function env(extra = {}) {
     ROOTLESS_STATE_DIR: posix(state),
     ROOTLESS_SUBUID_FILE: posix(join(fake, "subuid")),
     ROOTLESS_SUBGID_FILE: posix(join(fake, "subgid")),
+    ROOTLESS_SYSTEMD_DIR: posix(join(work, "systemd")),
     ROOTLESS_TEST_EUID: "1000",
     MSYS_NO_PATHCONV: "1",
     ...extra,
@@ -1141,7 +1143,7 @@ describe("00-host-prepare.sh — preview and AppArmor", () => {
       assert.equal(r.code, 0, r.out);
       assert.match(r.out, form === "named" ? /profile 'rootlesskit'/ : /profile '[^']*rootlesskit'/);
       assert.match(r.out, /AppArmor: profile '[^']*rootlesskit' loaded: \S*rootlesskit \(unconfined\)/);
-      for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /enable-linger skinora/,
+      for (const step of [/install uidmap slirp4netns/, /create user skinora/, /otherwise 165536-231071/, /TimeoutStopSec=90 on user@<uid>\.service/, /enable-linger skinora/,
         /docker.service drop-in \(slirp4netns, builtin ports, host loopback off\)/, /dockerd-rootless-setuptool.sh install/]) {
         assert.match(r.out, step);
       }
@@ -1392,6 +1394,45 @@ describe("00-host-prepare.sh — uid/gid of the user (T172p)", () => {
     assert.doesNotMatch(c, /^useradd (?!.*--uid 42001 --gid 42001)/m);
   });
 
+  test("stop time: --apply writes the drop-in of the user's own unit before linger, a second run finds it, a value that does not take effect stops", () => {
+    writeFileSync(join(fake, "users", "skinora"), `skinora:x:1001:1001::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
+    // cut the run at the next step (no user manager in a test)
+    writeFileSync(join(bin, "loginctl"), '#!/usr/bin/env bash\nprintf \'loginctl %s\\n\' "$*" >> "$FAKE_DIR/calls.log"\nexit 1\n');
+    chmodSync(join(bin, "loginctl"), 0o755);
+    const file = join(work, "systemd", "user@1001.service.d", "zz-skinora-stop.conf");
+    let r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /PREVIEW \(not run\): TimeoutStopSec=90 on user@<uid>\.service/);
+    assert.ok(!existsSync(file));
+    r = apply();
+    assert.match(r.out, /OK user@1001\.service TimeoutStopUSec=1min 30s/, r.out);
+    assert.equal(readFileSync(file, "utf8"), "[Service]\nTimeoutStopSec=90\n");
+    const c = calls();
+    assert.ok(c.indexOf("systemctl daemon-reload") >= 0 && c.indexOf("systemctl daemon-reload") < c.indexOf("loginctl enable-linger"), c);
+    assert.doesNotMatch(c, /^systemctl (restart|stop)/m);
+    r = prepare();
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /stop time of user@1001\.service already set/);
+    // bozma: another drop-in wins
+    rmSync(file);
+    writeFileSync(join(fake, "stop_time"), "5s\n");
+    r = apply();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /STOP: user@1001\.service has TimeoutStopUSec '5s', not '1min 30s'/);
+  });
+
+  test("the user manager's stop time stays above every stop_grace_period in docker-compose.yml", () => {
+    const script00 = readFileSync(new URL("./00-host-prepare.sh", import.meta.url), "utf8");
+    const manager = Number(script00.match(/^TimeoutStopSec=(\d+)'$/m)[1]);
+    const compose = readFileSync(new URL("../../docker-compose.yml", import.meta.url), "utf8");
+    const graces = [...compose.matchAll(/^\s+stop_grace_period: (\S+)/gm)].map((m) => m[1]);
+    assert.ok(graces.length > 0);
+    for (const g of graces) {
+      assert.match(g, /^\d+s$/, "write it in seconds");
+      assert.ok(Number.parseInt(g, 10) + 20 <= manager, `${g} against ${manager} s`);
+    }
+  });
+
   // validation round 1, S4-1 (a): the choice skips every subordinate range, of both files
   test("bozma: a subordinate uid range and a subordinate gid range cover the candidates → the first id after both", () => {
     appendFileSync(join(fake, "subuid"), "other:42000:10\n");
@@ -1429,6 +1470,7 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
     control = join(work, "system.control");
     mkdirSync(residue);
     mkdirSync(join(control, "user-1002.slice.d"), { recursive: true });
+    mkdirSync(join(work, "systemd", "user@1002.service.d"), { recursive: true });
   });
   afterEach(() => rmSync(work, { recursive: true, force: true }));
   const teardown = (args = []) => run("70-prova.sh", ["teardown", "--run-id", "r1", ...args], {
@@ -1471,6 +1513,7 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
     assert.doesNotMatch(c, /^(pkill|killall)/m);
     assert.equal(readFileSync(join(fake, "ps_ids.txt"), "utf8"), proc(3675709, 1001, 1001, LIVE_FRONTEND), "only the rehearsal's slice ended");
     assert.ok(!existsSync(join(control, "user-1002.slice.d")));
+    assert.ok(!existsSync(join(work, "systemd", "user@1002.service.d")), "the stop-time drop-in goes too");
   });
 
   test("bozma: the slice still active after systemctl stop → stops, userdel not run", () => {

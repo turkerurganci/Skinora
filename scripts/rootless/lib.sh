@@ -28,6 +28,8 @@ ROOTLESS_STATE_DIR="${ROOTLESS_STATE_DIR:-/root/skinora-rootless}"
 ROOTLESS_SUBUID_FILE="${ROOTLESS_SUBUID_FILE:-/etc/subuid}"
 ROOTLESS_SUBGID_FILE="${ROOTLESS_SUBGID_FILE:-/etc/subgid}"
 ROOTLESS_ROOT_DOCKER_HOST="${ROOTLESS_ROOT_DOCKER_HOST:-unix:///var/run/docker.sock}"
+# where the stop-time drop-in of user@<uid>.service goes (00-host-prepare.sh, removed by 70-prova.sh teardown)
+ROOTLESS_SYSTEMD_DIR="${ROOTLESS_SYSTEMD_DIR:-/etc/systemd/system}"
 # 70-prova.sh teardown: where the MemoryMax drop-in lives, where leftover files are searched
 ROOTLESS_SYSTEMD_CONTROL_DIR="${ROOTLESS_SYSTEMD_CONTROL_DIR:-/run/systemd/system.control}"
 ROOTLESS_RESIDUE_DIRS="${ROOTLESS_RESIDUE_DIRS:-/home /tmp /var/tmp}"
