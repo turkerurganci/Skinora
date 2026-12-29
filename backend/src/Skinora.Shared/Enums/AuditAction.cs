@@ -161,6 +161,32 @@ public enum AuditAction
     // SYSTEM (the dispatcher). FUND_MOVEMENT category: the seller is not paid.
     SELLER_PAYOUT_CLOSED_FOR_REFUND,
 
+    // T182 — marketplace (06 §9.9). The values exist from T182 on; the tasks
+    // that make the decisions write them. ADMIN_ACTION category unless noted.
+    // A listing review was approved (T192).
+    MARKETPLACE_LISTING_APPROVED,
+
+    // A listing review was rejected (T192).
+    MARKETPLACE_LISTING_REJECTED,
+
+    // An admin removed a listing (T192).
+    MARKETPLACE_LISTING_REMOVED,
+
+    // A seller review was decided, or a rejection was turned into an approval (T192).
+    MARKETPLACE_SELLER_REVIEW_DECIDED,
+
+    // An order still waiting for the seller was cancelled (T206); after the
+    // approval it is TRANSACTION_CANCELLED_ADMIN.
+    MARKETPLACE_ORDER_CANCELLED_ADMIN,
+
+    // ⚠ PARA — "in time" or "refund" for a payment whose block time is unknown
+    // (T200); carries the amount, the transaction hash and the reason.
+    MARKETPLACE_PAYMENT_TIMING_DECIDED,
+
+    // The payout queue limit or the order cap closed or reopened a network
+    // (T204). ActorType = SYSTEM. SECURITY_EVENT category.
+    MARKETPLACE_NETWORK_GATE_CHANGED,
+
     // T179 — an admin asked to send a FAILED outbound row again; the chain and
     // the signing journal were read and show it never moved money (07 §9.37
     // AD68). ⚠ PARA. EntityType = "OutboundRowRetry"; EntityId = its Id;

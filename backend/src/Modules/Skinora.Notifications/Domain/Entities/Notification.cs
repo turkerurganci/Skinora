@@ -23,6 +23,13 @@ public class Notification : BaseEntity, ISoftDeletable, IAuditableEntity
     /// </summary>
     public Guid? FlagId { get; set; }
 
+    /// <summary>
+    /// T182 — the marketplace order a pre-approval notification is about; there is
+    /// no transaction yet, so <see cref="TransactionId"/> cannot be used. No FK:
+    /// this module does not reference the marketplace (06 §3.13).
+    /// </summary>
+    public Guid? MarketplaceOrderId { get; set; }
+
     // --- Notification ---
     public NotificationType Type { get; set; }
     public string Title { get; set; } = string.Empty;

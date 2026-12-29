@@ -590,6 +590,13 @@
       "OUTBOUND_TRANSFER_APPROVED": "出账付款已批准",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "已解除押金退款限额",
       "SELLER_PAYOUT_CLOSED_FOR_REFUND": "因退款关闭卖家付款",
+      "MARKETPLACE_LISTING_APPROVED": "商品审核已通过",
+      "MARKETPLACE_LISTING_REJECTED": "商品审核未通过",
+      "MARKETPLACE_LISTING_REMOVED": "管理员已下架商品",
+      "MARKETPLACE_SELLER_REVIEW_DECIDED": "卖家审核已有结果",
+      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "管理员已取消市场订单",
+      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "已判定市场付款是否按时",
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "网络已对新市场订单关闭或重新开放",
       "OUTBOUND_ROW_RETRY_PROPOSED": "已请求重新发送",
       "OUTBOUND_ROW_RETRY_APPROVED": "已批准重新发送",
       "OUTBOUND_ROW_RETRY_REJECTED": "已拒绝重新发送请求",
@@ -974,7 +981,9 @@
       "VIEW_DISPUTES": "查看争议",
       "MANAGE_DISPUTES": "处理争议",
       "MANAGE_SANCTIONS": "管理制裁名单",
-      "VIEW_MONITORING": "查看监控页面"
+      "VIEW_MONITORING": "查看监控页面",
+      "VIEW_MARKET": "查看市场",
+      "MANAGE_MARKET": "管理市场"
     },
     "assignment": {
       "heading": "用户角色分配",

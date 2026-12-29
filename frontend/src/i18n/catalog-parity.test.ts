@@ -58,7 +58,7 @@ describe("i18n ↔ catalogue parity", () => {
   it("expects a non-trivial key set (guard checks itself)", () => {
     expect(EXPECTED_STATUS_KEYS).toHaveLength(13);
     expect(EXPECTED_STEP_KEYS).toHaveLength(6);
-    expect(EXPECTED_ACTION_KEYS).toHaveLength(41); // T179: + OUTBOUND_ROW_RETRY_* (4), OUTBOUND_ROW_SETTLED
+    expect(EXPECTED_ACTION_KEYS).toHaveLength(48); // T182: + 7 marketplace actions; T179: + OUTBOUND_ROW_RETRY_* (4), OUTBOUND_ROW_SETTLED
   });
 
   it.each(LOCALES)("%s status labels cover exactly ExtendedStatus (04 §C01)", (locale) => {

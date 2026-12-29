@@ -111,7 +111,9 @@
 
 ## 04_UI_SPECS.md
 
-2026-12-29 (**T179 — v4.36 (⚠ PARA):** §8.11 S22 madde 6 "Yeniden gönderme": aday listesi, istek ve onay, kanıtın gösterimi, ret metinleri. Yalnız belge; ekran T215'te yapılır.)
+2026-12-29 (**T179 — v4.37 (⚠ PARA):** §8.11 S22 madde 6 "Yeniden gönderme": aday listesi, istek ve onay, kanıtın gösterimi, ret metinleri. Yalnız belge; ekran T215'te yapılır.)
+
+2026-12-29 (**T182 — v4.36:** §8.8 yetki tablosuna iki satır (15 giriş); §8.13'ün yetki cümlesi güncellendi.)
 
 2026-12-28 (**T177 kapanışı (doğrulama tur 1 bulguları) — v4.35:** §8.11 S22: alıcısı yaptırım listesinde olan satır onaylanamaz, onaylı olsa da listede kalır; tavana takılı iadede "Tavanı aşarak gönder" kapalı ve nedeni yazılı.)
 
@@ -169,7 +171,11 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T179 — v3.77 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v3.78 (⚠ PARA):** §12.10: Ethereum'da imza günlüğü her satırda sağlam olmalı ("geri döndü" sonucunda da); arama iki andan erken olanından bir saat önce, yedekten dönmüş satırda işlemin oluşma anından başlar; gönderen her sonuçta yazılır ve karşılaştırılır; "bekle" cevabı günlük kaybını örtmez.)
+
+2026-12-29 (**T179 — v3.78 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+
+2026-12-29 (**T182 — v3.77:** §12.1 modül geldi (`Skinora.Marketplace`), bağımlılık yönünü mimari test denetler. §12.2 satır 28 yapıldı, satır 22'nin ayar ve yetkileri yapıldı; değişmesine izin verilen testlere iki dosya eklendi. §12.5: eksik `MarketplaceAccount` satırını açan adım ve ne zaman çağrılacağı.)
 
 2026-12-29 (**T178 — v3.76 (⚠ PARA):** §3.3 iptal sonrası izlemenin dakikalık yeniden kurulması; §5.3 `PayoutCompletedEvent` satırı: dondurulmuş işlemi dondurmanın kaldırılması ya da dakikalık tarama tamamlar, olay yeniden yayınlanmaz; §12.2 kanala bakmayan işler listesine iki iş; §12.13'ün iki ön koşulu karşılandı.)
 
@@ -293,7 +299,9 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-29 (**T179 — v6.65 (⚠ PARA):** yeni varlık 29a `OutboundRowRetry` (§3.8c; CHECK'ler, satır başına tek açık istek), §2.35 `OutboundRowRetryStatus`, §2.19 beş yeni eylem (41 değer), §4.1, §5.1. Geçiş yalnız kendi tablosunu ekler.)
+2026-12-29 (**T179 — v6.66 (⚠ PARA):** yeni varlık 29a `OutboundRowRetry` (§3.8c; CHECK'ler, satır başına tek açık istek), §2.46 `OutboundRowRetryStatus`, §2.19 beş yeni eylem (48 değer), §4.1, §5.1. Geçiş yalnız kendi tablosunu ekler.)
+
+2026-12-29 (**T182 — v6.65:** §9.12'nin 3. geçişi uygulandı. §9.2'nin enum'ları §2.35–§2.45'e, §9.3'ün alan tabloları §3.30–§3.36'ya taşındı. §2.19'a yedi denetim eylemi (43), §3.13'e `MarketplaceOrderId`, §3.17'ye 44 ayarın satırı, §4.1 ve §5'e ilişki ve indeksler. §9.7: geçici kilit ve açılışta neye bakıldığı. §9.12: 3. adımın `Down` kuralı. Kapanış: §3.33 ve §9.6'ya siparişte `Price > 0` ve `CommissionAmount >= 0` (⚠ PARA), veritabanının tutmadığı kuralların listesi; §3.17'nin toplamı 129.)
 
 2026-12-28 (**T181 — v6.64 (⚠ PARA):** §9.12'nin 1. ve 2. geçişi uygulandı. Yeni §2.33 `TransactionChannel`, §2.34 `PaymentTimingDecision`; §3.1 `P2PCompletedTransactionCount`; §3.5 dört kolon ve `CK_Transactions_Channel`; §3.8 üç kolon ve iki CHECK; §5.2 iki filtreli indeks. §9'un ilgili satırları "geldi". §9.12 geri alma: 2. geçişin `Down`'ı da pazar yeri satırı varken durur.)
 
@@ -364,7 +372,11 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T179 — v4.54 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v4.55 (⚠ PARA):** §9.37 kanıt tablosu: günlük, kayıt ya da hash olsa da sağlam olmalı; arama başlangıcı; başka sıcak cüzdan gösteren ağda göndereni boş satır `ROW_TRANSFER_UNRESOLVED`.)
+
+2026-12-29 (**T179 — v4.55 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+
+2026-12-29 (**T182 — v4.54:** §9 ve §9.11'e `VIEW_MARKET`, `MANAGE_MARKET` (15 yetki). §9.8 kategori `marketplace`. §9.9: `marketplace.enabled` T207'ye kadar açılamaz; birbirine bağlı ayarlar çelişemez. §9.8'in giriş sayısı 133.)
 
 2026-12-29 (**T178 — v4.53 (⚠ PARA):** §9.22 RESUME: satıcı ödemesi dondurma sırasında onaylandıysa `status` `COMPLETED` döner. Alan eklenmedi.)
 
@@ -466,6 +478,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v3.80 (⚠ PARA):** §11.5: "bekle" cevabından önce nonce okunur, günlük gerideyse `JOURNAL_BEHIND_CHAIN` döner. §3.3b: zincir araması gerçek uçta ölçüldü.)
+
 2026-12-29 (**T179 — v3.79 (⚠ PARA):** §3.3b `POST /api/transfer/search` (TRON); §3.7.6 `replacesRevertedTxHash` ve `POST /api/transfer/signing-record` (Ethereum); §11.5 günlük kaybında `outbound.dispatch_paused` adımı DEPLOY_RUNBOOK §D'de.)
 
 2026-12-29 (**T178 — v3.78:** §3.4 "İptal sonrası izlemenin yeniden kurulması" tablosu; index tahmini boşluğunun (1). yolu artık iptal sonrası adresleri de kapsar; §11.6 servis yeniden başlayınca geçmiş okumasının CU bedeli. Kapanışta: aylık bütçeye kaç yeniden başlatmanın sığdığı tablosu; "ayda ~5 yeniden başlatmayı karşılar" cümlesi yanlıştı, yalnız ara turu sayıyordu.)
@@ -555,6 +569,8 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2026-12-29 (**T182 (v1.9):** §4 klasör ağacına `Skinora.Marketplace` ve test projesi.)
+
 2026-12-27 (**T172r (v1.8):** §13.5'e "Kısa aralıklı iş" satırı: dakikadan sık koşan iş `[DisableConcurrentExecution]` yerine `[SkipWhenRunning]` + yeniden denemesiz.)
 
 2026-12-27 (**T172s:** §13.7 saklama tablosuna giriş kayıtları (`UserLoginLog` + `LoginRejection`, 365 gün) ve ziyaretler (`Visit` + `VisitEvent`, 180 gün) eklendi.)
@@ -576,6 +592,10 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-29 (**T179 doğrulama tur 1 düzeltmesi (`plan/11_F10.md` v1.10; ⚠ PARA):** T201 (9): yeniden gönderme aracının açtığı satırda `PayoutReleasedAt` boşalır. Ana dosya değişmedi.)
+
+2026-12-29 (**T182 kapanışı (`plan/11_F10.md` v1.9; ⚠ PARA):** T190, T192, T193, T194, T201'e veritabanının tutmadığı kuralların işareti (06 §9.6); T201 ve T207'ye "açılış bunu engelliyor varsayılmaz" notu; O1 ve FK10-1'de değişmesine izin verilen test dosyası beş değil sekiz (05 §12.2). Ana dosya değişmedi.)
 
 2026-12-28 (**T185 kapanışı (`plan/11_F10.md` v1.8):** T205 (3) platform okuma sayacının sınıf bağlantısı da sınanır; T217 (1) Ö1 planı yoklama aralığını ve 10 başarısız okuma sınırını hesaba katar. Ana dosya değişmedi.)
 
@@ -676,7 +696,11 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2026-12-29 (**T179 doğrulama tur 1 düzeltmesi (⚠ PARA):** §R.1 arama başlangıcı ve gönderen hesap; §R.3 "günlük sağlam" koşulu "geri döndü" sonucunda da, nonce'u başkasının kullandığı satırda o işlem açılır; §R.5 `@sender` her sonuçta, yeni ret kodları.)
+
 2026-12-29 (**T179 (⚠ PARA):** yeni §R: belirsiz satırın listelenmesi, gönderimi durdurma ve bekleme, ağ başına kanıt, sonucun hazır SQL dosyasıyla iki kişiyle yazılması, yeniden gönderme aracı, T172t'den önceki TRON satırları. §D adım 7: yordam bitene kadar `outbound.dispatch_paused` açık; adım 3–4, §J.5, §M.5 ve §N.8'in "araç yoktur" cümleleri §R'ye bağlandı.)
+
+2026-12-29 (**T182:** §K.10'a T182 kurulumu: doğrulama sorguları, `Down` kuralı, elle açmanın sonucu.)
 
 2026-12-29 (**T178:** §J.3 "servisten sonra backend'i de yeniden başlatın" yordamı kaldırıldı, yerine yeni davranış ve yeniden başlatma bedeli; §K.10 kurulum notu.)
 

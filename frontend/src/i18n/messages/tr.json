@@ -590,6 +590,13 @@
       "OUTBOUND_TRANSFER_APPROVED": "Giden ödeme onaylandı",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Depozit iade tavanı serbest bırakıldı",
       "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı",
+      "MARKETPLACE_LISTING_APPROVED": "İlan incelemesi onaylandı",
+      "MARKETPLACE_LISTING_REJECTED": "İlan incelemesi reddedildi",
+      "MARKETPLACE_LISTING_REMOVED": "İlan yönetici tarafından kaldırıldı",
+      "MARKETPLACE_SELLER_REVIEW_DECIDED": "Satıcı incelemesi sonuçlandı",
+      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Pazar yeri siparişi yönetici tarafından iptal edildi",
+      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Pazar yeri ödemesinin zamanı karara bağlandı",
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "Ağ, yeni pazar yeri siparişlerine kapandı ya da açıldı",
       "OUTBOUND_ROW_RETRY_PROPOSED": "Yeniden gönderme istendi",
       "OUTBOUND_ROW_RETRY_APPROVED": "Yeniden gönderme onaylandı",
       "OUTBOUND_ROW_RETRY_REJECTED": "Yeniden gönderme isteği reddedildi",
@@ -974,7 +981,9 @@
       "VIEW_DISPUTES": "İtirazları görüntüle",
       "MANAGE_DISPUTES": "İtirazları çöz",
       "MANAGE_SANCTIONS": "Sanctions listesi yönet",
-      "VIEW_MONITORING": "İzleme ekranlarını görüntüle"
+      "VIEW_MONITORING": "İzleme ekranlarını görüntüle",
+      "VIEW_MARKET": "Pazar yerini görüntüle",
+      "MANAGE_MARKET": "Pazar yerini yönet"
     },
     "assignment": {
       "heading": "Kullanıcı-Rol Atama",

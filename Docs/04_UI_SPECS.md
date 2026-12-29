@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.36** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §8.11 S22'ye "Yeniden gönderme" bölümü; ekranın kendisi T215'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.37** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §8.11 S22'ye "Yeniden gönderme" bölümü; ekranın kendisi T215'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2408,7 +2408,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 #### Yetki Matrisi
 
-> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 13 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
+> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 15 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
 
 | Anahtar | Yetki | Açıklama |
 |---------|-------|----------|
@@ -2425,6 +2425,8 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | `MANAGE_DISPUTES` | İtirazları çöz | Eskale edilmiş itirazı satıcı veya alıcı lehine karara bağlama ve eskale edilmiş mutabakat kontrolünü satıcı lehine kapatma (07 §9.30 AD29, §9.22b AD32). `VIEW_DISPUTES`'ten ayrıdır: kuyruğu okuyan admin karar veremez (least-privilege) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet | Yaptırımlı cüzdan adresleri listesinin yönetimi — ekleme/listeleme/deaktive (02 §21.1, 03 §11a.3, 07 §9.23–§9.25 AD22/AD23/AD24). `MANAGE_SETTINGS`'ten ayrıdır: sanctions admin'i sistem ayarlarına dokunmaz (least-privilege) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle | S23'e, S20'deki giriş geçmişi ve ziyaretler bölümlerine, S16'daki ziyaret bağlantısına erişim — ziyaretler, girişler, işlem ve para sayıları, sistem durumu (07 §9.36 AD43–AD51). Salt okur; IP adresi ve kişilerin site hareketleri göründüğü için öteki görüntüleme yetkilerinden ayrıdır (T172s) |
+| `VIEW_MARKET` | Pazar yerini görüntüle | S32'ye erişim (§8.13). Ekran henüz yok; yetki T182 ile geldi |
+| `MANAGE_MARKET` | Pazar yerini yönet | İlan ve satıcı incelemesini sonuçlandırma, ilan kaldırma (§8.13). Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister |
 
 > **Not (v3.0, P2P geçişi):** "Steam hesaplarını görüntüle" (`VIEW_STEAM_ACCOUNTS`) ve "Steam recovery yönet" (`MANAGE_STEAM_RECOVERY`) satırları kaldırılmıştır (T132) — koruyacakları S18 ekranı ve recovery kuyruğu yoktur (02 §15, §8.7).
 
@@ -2595,7 +2597,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 **Amaç:** ilanları ve siparişleri aramak, incelemeleri sonuçlandırmak, ilan kaldırmak, ödeme ve ağ kapasitesini izlemek.
 
-**Erişim:** Admin (`/admin/market?tab=…`). İki yeni yetki önerilir: `VIEW_MARKET` (ekranı görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma) (öneriyle kaydedildi — ⚠). §8.8'deki yetki tablosu kod kataloğunun aynası olduğu için bu iki satır oraya uygulayan görevde eklenir. Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister.
+**Erişim:** Admin (`/admin/market?tab=…`). İki yetki: `VIEW_MARKET` (ekranı görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma) (öneriyle kaydedildi — ⚠). İki yetki T182 ile geldi (§8.8). Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister.
 
 **Üst şerit:** pazar yeri açık / kapalı, inceleme bekleyen ilan ve satıcı sayısı, onay bekleyen sipariş, ödeme zamanı kararı bekleyen sipariş (⚠ PARA; basınca Siparişler sekmesi o süzgeçle açılır), açık kapasite alarmı.
 
