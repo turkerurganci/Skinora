@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1505,6 +1505,18 @@ chown --reference=secrets/trial/steam_platform_refresh_token.txt secrets/trial/s
 3. İmajlar: `skinora-backend` ve `skinora-ethereum-sidecar`; migration yok. Üç yeni Grafana kuralı var: Grafana yeniden başlatılır.
 4. **Doğrulama:** Ethereum servisinin açılış logunda aralık ve bütçe görünür; `skinora_ethereum_reconciliation_interval_seconds` = 21600, `skinora_ethereum_rpc_monthly_compute_unit_budget` = yazdığınız pay. İlk mutabakat turu açılıştan 2 dakika sonradır; logundaki `leftOut`, geçmişi henüz okunmadığı için bırakılan adres sayısıdır. Bırakılan varsa 1 saat sonra `scope: left_out` turu yalnız onları okur ve `leftOut` 0'a iner; saatlerce inmiyorsa adresin geçmişi okunamıyordur (`skinora_ethereum_monitor_history_deposits`, `ethereum-monitor-scan-failing`). Backend'in başlangıç bloğunu verdiği adreslerde taban sıfırdır: yeniden başlatmadan önce doğan fark da görülür, eski adreste yaklaşık 1 saat gecikmeyle (08 §11.6).
 5. Yayından 7 gün sonra servisin CU toplamı sağlayıcı panelindeki sayıyla karşılaştırılır (08 §11.10, Ö5).
+
+**T182 kurulumuna özel (pazar yerinin tabloları ve ayarları):**
+1. Bir migration (`T182_MarketplaceCore`): sekiz yeni tablo, bildirimde bir kolon, 44 ayar. Var olan her kullanıcıya bir `MarketplaceAccounts` satırı yazar; işlem ve bildirim satırlarının içeriğine dokunmaz.
+2. İmajlar: `skinora-backend` ve `skinora-frontend`. Yeni ortam değişkeni yok.
+3. **Doğrulama** — ikisi de 0 dönmeli, aksi hâlde kurulum eksik:
+   ```sql
+   SELECT COUNT(*) FROM Users u WHERE NOT EXISTS (SELECT 1 FROM MarketplaceAccounts a WHERE a.UserId = u.Id);
+   SELECT COUNT(*) FROM SystemSettings WHERE [Key] = 'marketplace.enabled' AND [Value] <> 'false';
+   ```
+   İlk sayı 0 değilse eski sürüm geçişten sonra çalışırken kullanıcı kaydolmuştur; zararsızdır, kod satırı ilk ihtiyaçta açar.
+4. Pazar yeri kapalı gelir ve panelden açılamaz (400). **Elle SQL ile açmayın:** backend bir sonraki açılışta başlamaz.
+5. **Geri dönüş:** `Down`, ilan, sipariş, inceleme, satıcı olayı ya da pazar yeri bildirimi varsa hiçbir şey silmeden durur (`THROW 50182`).
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**
 - **Disk şifreli değil.** Sağlayıcı sözleşmesine göre sağlayıcı şifresiz veriye teknik olarak erişebilir. 2026-10-22 kararındaki BitLocker'ın sunucuda karşılığı yok; §O.2 (KMS/HSM) ile birlikte karar verilir. Şifreli diskin bedeli: her yeniden başlatmada kilidin elle açılması.

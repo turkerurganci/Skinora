@@ -589,7 +589,14 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Outbound row closure refused",
       "OUTBOUND_TRANSFER_APPROVED": "Outbound payment approved",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Deposit refund limit released",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund",
+      "MARKETPLACE_LISTING_APPROVED": "Listing review approved",
+      "MARKETPLACE_LISTING_REJECTED": "Listing review rejected",
+      "MARKETPLACE_LISTING_REMOVED": "Listing removed by an admin",
+      "MARKETPLACE_SELLER_REVIEW_DECIDED": "Seller review decided",
+      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Marketplace order cancelled by an admin",
+      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Marketplace payment ruled on time or late",
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "Network closed or reopened for new marketplace orders"
     }
   },
   "adminTransactions": {
@@ -969,7 +976,9 @@
       "VIEW_DISPUTES": "View disputes",
       "MANAGE_DISPUTES": "Resolve disputes",
       "MANAGE_SANCTIONS": "Manage sanctions list",
-      "VIEW_MONITORING": "View monitoring screens"
+      "VIEW_MONITORING": "View monitoring screens",
+      "VIEW_MARKET": "View marketplace",
+      "MANAGE_MARKET": "Manage marketplace"
     },
     "assignment": {
       "heading": "User-Role Assignment",

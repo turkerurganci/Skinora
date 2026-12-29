@@ -20,6 +20,8 @@ using Skinora.Disputes;
 using Skinora.Disputes.Infrastructure.Persistence;
 using Skinora.Fraud;
 using Skinora.Fraud.Infrastructure.Persistence;
+using Skinora.Marketplace;
+using Skinora.Marketplace.Infrastructure.Persistence;
 using Skinora.Notifications;
 using Skinora.Notifications.Infrastructure.Persistence;
 using Skinora.Payments.Infrastructure.Persistence;
@@ -223,6 +225,10 @@ builder.Services.AddAdminModule();
 // pre-create flag writer registered here is consumed by
 // TransactionCreationService (FLAGGED → matching FraudFlag row).
 builder.Services.AddFraudModule();
+
+// T182 — marketplace (05 §12). No other module references it; it plugs into
+// ports the other modules declare.
+builder.Services.AddMarketplaceModule();
 
 // T82 — Admin sanctions list management (07 §9.23–§9.25 AD22/AD23/AD24,
 // 02 §21.1, 03 §11a.3). Cross-module orchestrator (Skinora.API/Services/
@@ -495,6 +501,7 @@ TransactionsModuleDbRegistration.RegisterTransactionsModule();
 SteamModuleDbRegistration.RegisterSteamModule();
 DisputesModuleDbRegistration.RegisterDisputesModule();
 FraudModuleDbRegistration.RegisterFraudModule();
+MarketplaceModuleDbRegistration.RegisterMarketplaceModule();
 NotificationsModuleDbRegistration.RegisterNotificationsModule();
 AdminModuleDbRegistration.RegisterAdminModule();
 PaymentsModuleDbRegistration.RegisterPaymentsModule();

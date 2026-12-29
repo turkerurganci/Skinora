@@ -88,7 +88,8 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
         // 12 after T132 removed VIEW_STEAM_ACCOUNTS / MANAGE_STEAM_RECOVERY —
         // the platform runs no Steam bots, so there is no S18 surface for them
         // to guard (02 §15, 07 §9.11, 04 §8.8). 13 with T172s: VIEW_MONITORING.
-        Assert.Equal(13, available.GetArrayLength());
+        // 15 with T182: VIEW_MARKET / MANAGE_MARKET.
+        Assert.Equal(15, available.GetArrayLength());
         var keys = new List<string>();
         foreach (var entry in available.EnumerateArray())
             keys.Add(entry.GetProperty("key").GetString()!);

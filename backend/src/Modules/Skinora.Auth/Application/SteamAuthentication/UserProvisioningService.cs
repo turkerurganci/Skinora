@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Domain;
+using Skinora.Users.Application.Account;
 using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Auth.Application.SteamAuthentication;
@@ -8,10 +9,14 @@ namespace Skinora.Auth.Application.SteamAuthentication;
 public sealed class UserProvisioningService : IUserProvisioningService
 {
     private readonly AppDbContext _db;
+    private readonly IMarketplaceAccountProvisioner _marketplaceAccounts;
 
-    public UserProvisioningService(AppDbContext db)
+    public UserProvisioningService(
+        AppDbContext db,
+        IMarketplaceAccountProvisioner? marketplaceAccounts = null)
     {
         _db = db;
+        _marketplaceAccounts = marketplaceAccounts ?? NoMarketplaceAccountProvisioner.Instance;
     }
 
     public async Task<UserProvisioningResult> UpsertFromSteamLoginAsync(
@@ -49,6 +54,8 @@ public sealed class UserProvisioningService : IUserProvisioningService
             };
 
             _db.Set<User>().Add(created);
+            // T182 — the marketplace row lands in the same save (05 §12.2 row 28).
+            _marketplaceAccounts.StageForNewUser(created.Id);
             await _db.SaveChangesAsync(cancellationToken);
             return new UserProvisioningResult(created, IsNewUser: true);
         }

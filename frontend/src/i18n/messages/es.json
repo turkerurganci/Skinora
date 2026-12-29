@@ -589,7 +589,14 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Cierre de fila saliente denegado",
       "OUTBOUND_TRANSFER_APPROVED": "Pago saliente aprobado",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Límite de reembolsos desde depósitos liberado",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Pago al vendedor cerrado por un reembolso"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Pago al vendedor cerrado por un reembolso",
+      "MARKETPLACE_LISTING_APPROVED": "Revisión del anuncio aprobada",
+      "MARKETPLACE_LISTING_REJECTED": "Revisión del anuncio rechazada",
+      "MARKETPLACE_LISTING_REMOVED": "Anuncio retirado por un administrador",
+      "MARKETPLACE_SELLER_REVIEW_DECIDED": "Revisión del vendedor resuelta",
+      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Pedido del mercado cancelado por un administrador",
+      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Se decidió si el pago del mercado llegó a tiempo",
+      "MARKETPLACE_NETWORK_GATE_CHANGED": "Red cerrada o reabierta para nuevos pedidos del mercado"
     }
   },
   "adminTransactions": {
@@ -969,7 +976,9 @@
       "VIEW_DISPUTES": "Ver disputas",
       "MANAGE_DISPUTES": "Resolver disputas",
       "MANAGE_SANCTIONS": "Gestionar lista de sanciones",
-      "VIEW_MONITORING": "Ver las pantallas de seguimiento"
+      "VIEW_MONITORING": "Ver las pantallas de seguimiento",
+      "VIEW_MARKET": "Ver el mercado",
+      "MANAGE_MARKET": "Gestionar el mercado"
     },
     "assignment": {
       "heading": "Asignación de Usuario-Rol",
