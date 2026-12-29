@@ -93,7 +93,10 @@ describe("SQL Server stops cleanly with the container", { skip: !HAS_DOCKER && "
     const file = join(work, "mssql_sa_password");
     writeFileSync(file, PASSWORD + "\n");
     chmodSync(work, 0o755);
-    chmodSync(file, 0o644); // the image's user (10001) reads it
+    chmodSync(file, 0o444);
+    // Root owns it, as in every real stack (root Docker, rootless mapping, e2e config).
+    // SQL Server ignores a password file of another owner and starts with an unknown sa password.
+    docker("run", "--rm", "--user", "0", "-v", `${work}:/w`, "--entrypoint", "chown", IMAGE, "0:0", "/w/mssql_sa_password");
     docker(
       "run", "-d", "--name", name, "--stop-timeout", String(STOP_SECONDS),
       "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_PID=Developer", "-e", `MSSQL_SA_PASSWORD_FILE=${MOUNT_TARGET}`,

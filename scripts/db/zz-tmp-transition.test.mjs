@@ -25,6 +25,7 @@ test("old entrypoint: docker stop kills; change-over is clean", { skip: spawnSyn
   const work = mkdtempSync(join(tmpdir(), "tmp-transition-"));
   chmodSync(work, 0o755);
   writeFileSync(join(work, "pw"), "Fake-Graceful-Sa!Pass0123\n", { mode: 0o644 });
+  docker("run", "--rm", "--user", "0", "-v", `${work}:/w`, "--entrypoint", "chown", IMAGE, "0:0", "/w/pw");
   const script = join(work, "entry.sh");
   writeFileSync(script, OLD, { mode: 0o644 });
   docker("run", "-d", "--name", name, "--restart", "unless-stopped", "--stop-timeout", "20",

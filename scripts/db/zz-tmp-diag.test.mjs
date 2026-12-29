@@ -18,12 +18,9 @@ chmodSync(work, 0o755);
 
 const FILE_VAR = "MSSQL_SA_" + "PASSWORD_FILE";
 const cases = {
-  "bind 644, dash": { value: DASH, mode: 0o644, how: "bind" },
-  "bind 644, no dash": { value: NODASH, mode: 0o644, how: "bind" },
-  "bind 444, dash": { value: DASH, mode: 0o444, how: "bind" },
-  "bind 444, no dash": { value: NODASH, mode: 0o444, how: "bind" },
-  "copied, dash": { value: DASH, mode: 0o444, how: "cp" },
-  "copied, no dash": { value: NODASH, mode: 0o444, how: "cp" },
+  "owner 0": { value: DASH, mode: 0o444, how: "bind", owner: "0:0" },
+  "owner 10001 (mssql)": { value: DASH, mode: 0o444, how: "bind", owner: "10001:10001" },
+  "owner 1001": { value: DASH, mode: 0o444, how: "bind", owner: "1001:1001" },
 };
 
 test("diag", { skip }, async (t) => {
@@ -33,6 +30,7 @@ test("diag", { skip }, async (t) => {
     const file = join(work, `pw${i}`);
     writeFileSync(file, c.value + "\n");
     chmodSync(file, c.mode);
+    d("run", "--rm", "--user", "0", "-v", `${work}:/w`, "--entrypoint", "chown", IMAGE, c.owner, `/w/pw${i}`);
     const r = d("create", "--name", name, "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_PID=Developer", "-e", `${FILE_VAR}=${MOUNT}`,
       ...(c.how === "bind" ? ["-v", `${file}:${MOUNT}:ro`] : []), IMAGE);
     if (r.status !== 0) t.diagnostic(r.stderr);
