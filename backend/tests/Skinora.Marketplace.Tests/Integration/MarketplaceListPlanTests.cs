@@ -105,8 +105,13 @@ public class MarketplaceListPlanTests(ITestOutputHelper output) : MarketplaceBro
         await MeasureAsync("no filter, page 50", b => ListAsync(b, new() { Page = "50" }));
         await MeasureAsync("all filters", b => ListAsync(b, new()
         {
-            Category = "RIFLE", Exterior = "FIELD_TESTED,MINIMAL_WEAR", PriceMax = "2000", WearMax = "0.9",
-            MinReputation = "4.5", MaxApprovalMinutes = "30", Network = "ETHEREUM",
+            Category = "RIFLE",
+            Exterior = "FIELD_TESTED,MINIMAL_WEAR",
+            PriceMax = "2000",
+            WearMax = "0.9",
+            MinReputation = "4.5",
+            MaxApprovalMinutes = "30",
+            Network = "ETHEREUM",
         }));
         await MeasureAsync("search, no match", b => ListAsync(b, new() { Q = "nothing" }));
         await MeasureAsync("search, weapon (300 products)", b => ListAsync(b, new() { Q = "AK-47" }));

@@ -141,10 +141,12 @@ public class MarketRateLimitPolicyTests
     {
         var store = new UnusableStore(silent);
         var sut = CreateSut(store);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
 
         Assert.Equal(60, await AllowedAsync(_ => SendAsync(sut, "market-read", localFallback: true)));
         // Asked once, then left alone for a while: a visitor does not wait for it on every page.
         Assert.Equal(1, store.Calls);
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
     }
 
     [Fact]

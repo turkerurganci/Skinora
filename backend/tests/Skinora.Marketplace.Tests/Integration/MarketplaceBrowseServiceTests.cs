@@ -116,7 +116,10 @@ public class MarketplaceBrowseServiceTests : MarketplaceBrowseTestBase
         // More digits than the columns have, and the ends of the allowed ranges.
         await Check("awp ex karambit redline-ft redline-mw", new()
         {
-            PriceMin = "0.12345678901234", PriceMax = "1000000000", WearMin = "0.00000000000001", WearMax = "1",
+            PriceMin = "0.12345678901234",
+            PriceMax = "1000000000",
+            WearMin = "0.00000000000001",
+            WearMax = "1",
         });
         await Check("karambit", new() { MaxApprovalMinutes = "9" });
         await Check("", new() { MaxApprovalMinutes = "8" });
