@@ -361,6 +361,10 @@ describe("compose secret map (T171a)", { skip: !HAS_DOCKER && "docker compose no
       assert.equal(model.services["skinora-steam-sidecar"].environment.REDIS_URL, "redis://skinora-redis:6379");
     });
 
+    test("SQL Server gets 60 s to stop, not Docker's default 10 s (db/mssql-graceful-stop.test.mjs)", () => {
+      assert.equal(model.services["skinora-db"].stop_grace_period, "1m0s");
+    });
+
     test("SQL Server, its backup container, Redis and Grafana read their passwords from the files (T171b)", () => {
       const db = model.services["skinora-db"];
       assert.deepEqual(db.entrypoint, ["/bin/bash", "/opt/skinora/mssql-entrypoint.sh"]);

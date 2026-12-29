@@ -1,4 +1,4 @@
-// T171b — scripts/db/mssql-entrypoint.sh against a fake launch script and a
+// T171b — scripts/db/mssql-entrypoint.sh against a fake server and a
 // fake sqlcmd (DEFERRED_BACKLOG ThirdPartyCredentialsInPlainEnv). The real
 // image run — SQL Server reading MSSQL_SA_PASSWORD_FILE itself, and starting
 // WITHOUT a usable password when the guard is not there — is measured in
@@ -29,7 +29,7 @@ if (!HAS_BASH && process.env.CI) throw new Error("mssql-entrypoint test: bash is
 let work;
 
 // Records its argv and the environment it was started with (only the
-// password variables), then exits 0 — stands in for launch_sqlservr.sh / sqlcmd.
+// password variables), then exits 0 — stands in for sqlservr / sqlcmd.
 function fake(name) {
   const path = join(work, name);
   writeFileSync(
@@ -53,7 +53,6 @@ function run(args, env = {}) {
     encoding: "utf8",
     env: {
       PATH: process.env.PATH,
-      MSSQL_LAUNCH: slash(fake("launch")),
       SQLCMD: slash(fake("sqlcmd")),
       MSSQL_SA_PASSWORD_FILE: slash(join(work, "mssql_sa_password")),
       ...env,
@@ -69,12 +68,12 @@ describe("mssql-entrypoint.sh (T171b)", { skip: !HAS_BASH && "bash not available
   });
   afterEach(() => rmSync(work, { recursive: true, force: true }));
 
-  test("a good file: starts the image's launch script with the given command, the password in no argv and no variable", () => {
-    const r = run(["/opt/mssql/bin/sqlservr"]);
+  test("a good file: replaces itself with the given server command, the password in no argv and no variable", () => {
+    const r = run([slash(fake("sqlservr")), "--arg"]);
 
     assert.equal(r.code, 0, r.out);
-    const log = logOf("launch");
-    assert.match(log, /^ARGS \/opt\/mssql\/bin\/sqlservr$/m);
+    const log = logOf("sqlservr");
+    assert.match(log, /^ARGS --arg$/m);
     assert.match(log, /ENV MSSQL_SA_PASSWORD= SQLCMDPASSWORD= FILE=/, "SQL Server reads the FILE itself");
     assert.ok(!log.includes(PASSWORD), "the password reaches no argv / environment of the server");
     assert.ok(!r.out.includes(PASSWORD));
@@ -222,11 +221,11 @@ describe("mssql-entrypoint.sh (T171b)", { skip: !HAS_BASH && "bash not available
     for (const mode of ["start", "--healthcheck"]) {
       test(`${label} (${mode}): exits 1, nothing started, the value is not printed`, () => {
         const env = envOf();
-        const r = run(mode === "start" ? ["/opt/mssql/bin/sqlservr"] : [mode], env);
+        const r = run(mode === "start" ? [slash(fake("sqlservr"))] : [mode], env);
 
         assert.equal(r.code, 1, r.out);
         assert.match(r.out, code);
-        assert.equal(logOf("launch"), "", "SQL Server must not be started");
+        assert.equal(logOf("sqlservr"), "", "SQL Server must not be started");
         assert.equal(logOf("sqlcmd"), "", "sqlcmd must not run");
         assert.ok(!r.out.includes(PASSWORD), "the password is never printed");
       });

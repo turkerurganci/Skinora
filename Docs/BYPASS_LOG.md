@@ -136,3 +136,5 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-28 22:28 UTC | Türker urgancı | task/T181-satis-kanali | (commit-msg) | **[bundled-pr]** T181 dalı birleşmek üzere olan T176 ucu 418c2040 üstüne taşındı (geçiş sırası); T176 birleşince origin/main'e taşınacak — yabanci TXX: T176 |
 | 2026-12-28 22:28 UTC | Türker urgancı | task/T181-satis-kanali | `640aa559` | [bundled-pr] T181 dalı birleşmek üzere olan T176 ucu 418c2040 üstüne taşındı (geçiş sırası); T176 birleşince origin/main'e taşınacak |
 | 2026-12-29 03:41 UTC | Türker urgancı | task/T179-yeniden-gonderme | `f5389d26` | [ci-failure] ci-failure fix-forward: T179 CI Lint kirmizisinin (dotnet format, yalniz bosluk, run 52442090566) duzeltmesi bu push'ta |
+| 2026-12-29 18:40 UTC | Türker urgancı | fix/mssql-graceful-stop | `2362fb8e` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun teshisi |
+| 2026-12-29 18:44 UTC | Türker urgancı | fix/mssql-graceful-stop | `2dcb25ef` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun duzeltmesi |
