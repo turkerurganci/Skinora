@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
@@ -41,6 +42,50 @@ public partial class PrivateSaleReservationTests : TwoChannelTestBase
         Assert.Equal(0, await CountAsync<TransactionHistory>());
         var untouched = await ReadListingAsync(listing.Id);
         Assert.Equal((MarketplaceListingStatus.RESERVED, (Guid?)order.Id), (untouched.Status, untouched.ActiveOrderId));
+    }
+
+    /// <summary>O7 — the refusal, a private sale that closes a listing, and both account closings.</summary>
+    [Fact]
+    public async Task Nothing_Personal_Reaches_The_Log()
+    {
+        var log = new CapturingLog();
+        var (_, order) = await SaveReservedAsync();
+        await SaveAsync(Listing(OtherAsset));
+        await using var services = Services(s => s.AddLogging(b => b.AddProvider(log)));
+
+        Assert.Equal(CreateTransactionStatus.ItemHasMarketOrder, (await OpenP2PAsync(services)).Status);
+        Assert.Equal(CreateTransactionStatus.Created, (await OpenP2PAsync(services, OtherAsset)).Status);
+        await DeactivateAccountAsync(services, Seller.Id);
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<MarketplaceOrder>().ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.Status, MarketplaceOrderStatus.CLOSED)
+                .SetProperty(o => o.CloseReason, MarketplaceOrderCloseReason.BUYER_WITHDREW)
+                .SetProperty(o => o.ClosedAt, Now));
+        }
+        await DeleteAccountAsync(services, Buyer.Id);
+
+        // The refusal was written, so an empty log cannot pass for a clean one.
+        Assert.Contains(log.Lines, line => line.Contains(order.Id.ToString(), StringComparison.Ordinal));
+        foreach (var personal in new[]
+                 { Seller.SteamId, Buyer.SteamId, Seller.SteamDisplayName, Buyer.SteamDisplayName,
+                   SellerPayout, BuyerRefund, TradeUrl })
+            Assert.DoesNotContain(log.Lines, line => line.Contains(personal, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class CapturingLog : ILoggerProvider, ILogger
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _lines = new();
+
+        public IReadOnlyCollection<string> Lines => _lines;
+
+        public ILogger CreateLogger(string categoryName) => this;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public void Dispose() { }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => _lines.Enqueue(formatter(state, exception) + exception);
     }
 
     [Theory]

@@ -32,15 +32,13 @@ public class TwoChannelRaceTests : TwoChannelTestBase
     [Fact]
     public async Task Private_Sale_Against_Publish_The_Listing_First()
     {
-        await using var services = Services();
-        Task<CreateTransactionOutcome>? sale = null;
+        await using var plain = Services();
+        var rival = new OtherChannel();
+        await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
-        var listingId = await PublishAsync(services, beforeWrite: () =>
-        {
-            sale = OpenP2PAsync(services);
-            return GiveWayToAsync(sale);
-        });
-        var outcome = await sale!;
+        var sale = OpenP2PAsync(services);
+        var listingId = await rival.RunAsync(beforeWrite => PublishAsync(plain, beforeWrite: beforeWrite), sale);
+        var outcome = await sale;
 
         Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
         Assert.Equal(listingId, outcome.Body!.ClosedListingId);
@@ -72,17 +70,15 @@ public class TwoChannelRaceTests : TwoChannelTestBase
     public async Task Private_Sale_Against_Buy_The_Order_First()
     {
         var listing = await SaveAsync(Listing());
-        await using var services = Services();
-        Task<CreateTransactionOutcome>? sale = null;
+        await using var plain = Services();
+        var rival = new OtherChannel();
+        await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
-        var orderId = await BuyAsync(services, listing.Id, beforeWrite: () =>
-        {
-            sale = OpenP2PAsync(services);
-            return GiveWayToAsync(sale);
-        });
+        var sale = OpenP2PAsync(services);
+        var orderId = await rival.RunAsync(beforeWrite => BuyAsync(plain, listing.Id, beforeWrite), sale);
 
         Assert.NotNull(orderId);
-        Assert.Equal(CreateTransactionStatus.ItemHasMarketOrder, (await sale!).Status);
+        Assert.Equal(CreateTransactionStatus.ItemHasMarketOrder, (await sale).Status);
         await AssertOnOneChannelAsync();
     }
 
@@ -135,17 +131,15 @@ public class TwoChannelRaceTests : TwoChannelTestBase
     {
         var listing = await SaveAsync(Listing());
         var userId = closeSeller ? Seller.Id : Buyer.Id;
-        await using var services = Services();
-        Task<bool>? closed = null;
+        await using var plain = Services();
+        var rival = new OtherChannel();
+        await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
-        var orderId = await BuyAsync(services, listing.Id, beforeWrite: () =>
-        {
-            closed = CloseAccountAsync(services, userId, delete);
-            return GiveWayToAsync(closed);
-        });
+        var closed = CloseAccountAsync(services, userId, delete);
+        var orderId = await rival.RunAsync(beforeWrite => BuyAsync(plain, listing.Id, beforeWrite), closed);
 
         Assert.NotNull(orderId);
-        Assert.False(await closed!);
+        Assert.False(await closed);
         var user = await ReadAsync<User>(u => u.Id == userId);
         Assert.False(user.IsDeleted || user.IsDeactivated);
     }
@@ -245,18 +239,26 @@ public class TwoChannelRaceTests : TwoChannelTestBase
 
     // ---------------- deadlock victim ----------------
 
+    // The numbers of 05 §12.5, written out: a test that reads the constant would
+    // agree with whatever it is changed to.
+    private const int Retries = 2;
+
+    [Fact]
+    public void The_Retry_Numbers_Are_The_Documented_Ones() => Assert.Equal(
+        (Retries, 50, 250), (DeadlockRetry.MaxRetries, DeadlockRetry.MinDelayMs, DeadlockRetry.MaxDelayMs));
+
     [Fact]
     public async Task A_Deadlock_Victim_Is_Run_Again_Without_Asking_Steam_Again()
     {
         var listing = await SaveAsync(Listing());
-        var rival = new Rival(ConnectionString, listing.Id, Seller.Id, deadlocks: DeadlockRetry.MaxRetries);
+        var rival = new Rival(ConnectionString, listing.Id, Seller.Id, deadlocks: Retries);
         await using var services = Services(null, rival);
 
         var outcome = await OpenP2PAsync(services);
 
         Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
         Assert.Equal(listing.Id, outcome.Body!.ClosedListingId);
-        Assert.Equal(DeadlockRetry.MaxRetries + 1, rival.LocksTaken);
+        Assert.Equal(Retries + 1, rival.LocksTaken);
         Assert.Equal(1, Inventory.Reads);
         Assert.Equal(1, await CountAsync<Transaction>());
         Assert.Equal(1, await CountAsync<TransactionHistory>());
@@ -272,7 +274,7 @@ public class TwoChannelRaceTests : TwoChannelTestBase
         var error = await Assert.ThrowsAnyAsync<Exception>(() => OpenP2PAsync(services));
 
         Assert.True(DeadlockRetry.IsDeadlockVictim(error), error.ToString());
-        Assert.Equal(DeadlockRetry.MaxRetries + 1, rival.LocksTaken);
+        Assert.Equal(Retries + 1, rival.LocksTaken);
         Assert.Equal(1, Inventory.Reads);
         Assert.Equal(0, await CountAsync<Transaction>());
         Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
@@ -360,26 +362,87 @@ public class TwoChannelRaceTests : TwoChannelTestBase
 
     // ---------------- helpers ----------------
 
+    /// <summary>
+    /// The other channel, having locked and checked but not yet written while the
+    /// request under test arrives at the lock. Reading the account row waits for
+    /// that lock too, so the request is first let past its "is there a row" step:
+    /// only the lock itself is left to stop it.
+    /// </summary>
+    private sealed class OtherChannel
+    {
+        private readonly TaskCompletionSource _atTheLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _locked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task HoldsTheLock()
+        {
+            _atTheLock.TrySetResult();
+            return _locked.Task.WaitAsync(TimeSpan.FromMinutes(1));
+        }
+
+        public async Task<T> RunAsync<T>(Func<Func<Task>, Task<T>> write, Task request)
+        {
+            // A request that ends without getting there fails the test, not hangs it.
+            await Task.WhenAny(_atTheLock.Task, request);
+            return await write(() =>
+            {
+                _locked.TrySetResult();
+                return GiveWayToAsync(request);
+            });
+        }
+    }
+
+    private static Action<IServiceCollection> BeforeLock(Func<Task> action) => services =>
+    {
+        services.AddScoped<ItemReservationGuard>();
+        services.Replace(ServiceDescriptor.Scoped<IItemReservationGuard>(
+            sp => new PausingGuard(sp.GetRequiredService<ItemReservationGuard>(), afterPrepare: action)));
+        services.AddScoped<MarketplaceAccountLifecycle>();
+        services.Replace(ServiceDescriptor.Scoped<IMarketplaceAccountLifecycle>(
+            sp => new PausingLifecycle(sp.GetRequiredService<MarketplaceAccountLifecycle>(), action)));
+    };
+
     private static Action<IServiceCollection> AfterReserve(Func<Task> action) => services =>
     {
         services.AddScoped<ItemReservationGuard>();
         services.Replace(ServiceDescriptor.Scoped<IItemReservationGuard>(
-            sp => new PausingGuard(sp.GetRequiredService<ItemReservationGuard>(), action)));
+            sp => new PausingGuard(sp.GetRequiredService<ItemReservationGuard>(), afterReserve: action)));
     };
 
-    /// <summary>The real guard, stopped between its answer and the caller's save.</summary>
-    private sealed class PausingGuard(ItemReservationGuard real, Func<Task> pause) : IItemReservationGuard
+    /// <summary>The real guard, stopped before the lock or between its answer and the caller's save.</summary>
+    private sealed class PausingGuard(
+        ItemReservationGuard real, Func<Task>? afterPrepare = null, Func<Task>? afterReserve = null)
+        : IItemReservationGuard
     {
-        public Task PrepareAsync(Guid sellerId, CancellationToken cancellationToken) =>
-            real.PrepareAsync(sellerId, cancellationToken);
+        public async Task PrepareAsync(Guid sellerId, CancellationToken cancellationToken)
+        {
+            await real.PrepareAsync(sellerId, cancellationToken);
+            if (afterPrepare is not null) await afterPrepare();
+        }
 
         public async Task<ItemReservation> ReserveForPrivateSaleAsync(
             Guid sellerId, string itemAssetId, CancellationToken cancellationToken)
         {
             var reservation = await real.ReserveForPrivateSaleAsync(sellerId, itemAssetId, cancellationToken);
-            await pause();
+            if (afterReserve is not null) await afterReserve();
             return reservation;
         }
+    }
+
+    /// <summary>The real account closing, stopped before the lock.</summary>
+    private sealed class PausingLifecycle(MarketplaceAccountLifecycle real, Func<Task> afterEnsure)
+        : IMarketplaceAccountLifecycle
+    {
+        public async Task EnsureAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            await real.EnsureAsync(userId, cancellationToken);
+            await afterEnsure();
+        }
+
+        public Task LockAsync(Guid userId, CancellationToken cancellationToken) =>
+            real.LockAsync(userId, cancellationToken);
+
+        public Task EraseAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken) =>
+            real.EraseAsync(userId, nowUtc, cancellationToken);
     }
 
     /// <summary>02 §24.1: an open transaction, an open listing and a waiting order never stand side by side.</summary>
