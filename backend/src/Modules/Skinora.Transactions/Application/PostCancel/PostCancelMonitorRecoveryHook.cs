@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
@@ -18,34 +17,37 @@ namespace Skinora.Transactions.Application.PostCancel;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Runs once on host start. The hook tolerates sidecar unavailability —
-/// each address failure logs at Warning and continues; the catch-up sweep
-/// runs again on the next backend restart. Periodic reconciliation
-/// (T96 K-future) sits on top of this hook for steady-state drift cases.
+/// Runs once on host start, before the first tick of the recurring jobs. The hook
+/// tolerates sidecar unavailability — each address failure logs at Warning and
+/// continues; <see cref="EnsurePostCancelMonitorJob"/> repeats the registration
+/// every minute (T178) and also closes the windows that ended while nobody was
+/// watching, which this hook leaves alone.
 /// </para>
 /// <para>
-/// <c>cancelledAt</c> is reconstructed from
-/// <c>MonitoringExpiresAt - StateWindowDuration</c> so the sidecar's
-/// window math matches the original cancel anchor even when the recovery
-/// runs days after the cancel. <c>initialState</c> is the persisted
-/// status — the sidecar honours it verbatim instead of recomputing.
+/// <c>cancelledAt</c> is reconstructed from the row
+/// (<see cref="PostCancelWindow"/>) so the sidecar's window math matches the
+/// original anchor (<c>CancelledAt</c>), even when this runs days later.
+/// <c>initialState</c> is the persisted status — the sidecar honours it verbatim
+/// instead of recomputing.
 /// </para>
 /// </remarks>
 public sealed class PostCancelMonitorRecoveryHook : IHostedService
 {
-    private static readonly TimeSpan Window24h = TimeSpan.FromHours(24);
-    private static readonly TimeSpan Window7d = TimeSpan.FromDays(7);
-    private static readonly TimeSpan Window30d = TimeSpan.FromDays(30);
-
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<PostCancelMonitorRecoveryHook> _logger;
+    private readonly TimeProvider? _clock;
 
+    /// <param name="scopeFactory">Scope factory.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="clock">Given by the host; without it no window is taken as ended.</param>
     public PostCancelMonitorRecoveryHook(
         IServiceScopeFactory scopeFactory,
-        ILogger<PostCancelMonitorRecoveryHook> logger)
+        ILogger<PostCancelMonitorRecoveryHook> logger,
+        TimeProvider? clock = null)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _clock = clock;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -57,8 +59,7 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
         catch (Exception ex)
         {
             // Same posture as RefreshTokenCleanupJobRegistrar: never block
-            // host start. A failure here means late-payment monitoring is
-            // dormant until the next restart or a periodic reconciler.
+            // host start. The per-minute job registers the addresses instead.
             _logger.LogError(ex,
                 "PostCancelMonitorRecoveryHook failed to replay sidecar registrations.");
         }
@@ -75,10 +76,7 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
 
         var addresses = await db.Set<PaymentAddress>()
             .AsNoTracking()
-            .Where(p => !p.IsDeleted
-                && (p.MonitoringStatus == MonitoringStatus.POST_CANCEL_24H
-                    || p.MonitoringStatus == MonitoringStatus.POST_CANCEL_7D
-                    || p.MonitoringStatus == MonitoringStatus.POST_CANCEL_30D))
+            .Where(p => !p.IsDeleted && PostCancelWindow.States.Contains(p.MonitoringStatus))
             .ToListAsync(cancellationToken);
 
         if (addresses.Count == 0)
@@ -88,10 +86,11 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
             return;
         }
 
+        var now = _clock?.GetUtcNow().UtcDateTime;
         int recovered = 0, skipped = 0, failed = 0;
         foreach (var address in addresses)
         {
-            if (address.MonitoringExpiresAt is null)
+            if (PostCancelWindow.CancelledAt(address) is not { } cancelledAt)
             {
                 _logger.LogWarning(
                     "PostCancelMonitorRecoveryHook: PaymentAddress {Id} has POST_CANCEL_* state without MonitoringExpiresAt — skipping.",
@@ -100,23 +99,17 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
                 continue;
             }
 
-            var cancelledAt = address.MonitoringExpiresAt.Value - WindowFor(address.MonitoringStatus);
+            if (now >= PostCancelWindow.EndsAt(address))
+            {
+                skipped++;
+                continue;
+            }
+
             // T148 — replay on the address's own network's service, with that
             // network's token contract (05 §3.3a).
             var contract = contracts.ResolveContractAddress(address.Network, address.ExpectedToken);
             var status = await services.Sidecar(address.Network).StartPostCancelMonitoringAsync(
-                new PostCancelMonitorStartRequest(
-                    Address: address.Address,
-                    PaymentAddressId: address.Id,
-                    TransactionId: address.TransactionId,
-                    ExpectedContract: contract,
-                    ExpectedSymbol: address.ExpectedToken.ToString(),
-                    CancelledAt: cancelledAt,
-                    InitialState: address.MonitoringStatus.ToString(),
-                    InitialStateExpiresAt: address.MonitoringExpiresAt,
-                    // T158 (h) — the persisted start block (Ethereum).
-                    WatchFromBlock: address.MonitorFromBlock),
-                cancellationToken);
+                PostCancelWindow.StartRequest(address, cancelledAt, contract), cancellationToken);
 
             switch (status)
             {
@@ -131,7 +124,7 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
                     break;
                 default:
                     _logger.LogWarning(
-                        "PostCancelMonitorRecoveryHook: sidecar unavailable for PaymentAddress {Id} (status={Status}) — will retry on next restart.",
+                        "PostCancelMonitorRecoveryHook: sidecar unavailable for PaymentAddress {Id} (status={Status}) — EnsurePostCancelMonitorJob retries within a minute.",
                         address.Id, status);
                     failed++;
                     break;
@@ -142,12 +135,4 @@ public sealed class PostCancelMonitorRecoveryHook : IHostedService
             "PostCancelMonitorRecoveryHook complete: total={Total} recovered={Recovered} skipped={Skipped} failed={Failed}",
             addresses.Count, recovered, skipped, failed);
     }
-
-    private static TimeSpan WindowFor(MonitoringStatus status) => status switch
-    {
-        MonitoringStatus.POST_CANCEL_24H => Window24h,
-        MonitoringStatus.POST_CANCEL_7D => Window7d,
-        MonitoringStatus.POST_CANCEL_30D => Window30d,
-        _ => Window24h,
-    };
 }
