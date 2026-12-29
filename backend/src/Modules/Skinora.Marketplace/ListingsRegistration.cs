@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Skinora.Marketplace.Application.Listings;
 
 namespace Skinora.Marketplace;
 
@@ -8,5 +10,13 @@ namespace Skinora.Marketplace;
 /// </summary>
 internal static class ListingsRegistration
 {
-    public static IServiceCollection AddMarketplaceListings(this IServiceCollection services) => services;
+    public static IServiceCollection AddMarketplaceListings(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IMarketplaceListQueryObserver, NoMarketplaceListQueryObserver>();
+        services.AddScoped<IMarketplaceTermsProvider, MarketplaceTermsProvider>();
+        services.AddScoped<IListingPublication, ListingPublication>();
+        services.AddScoped<IMarketplaceBrowseService, MarketplaceBrowseService>();
+        return services;
+    }
 }

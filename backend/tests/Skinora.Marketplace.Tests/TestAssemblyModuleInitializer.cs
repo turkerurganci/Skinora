@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Skinora.Fraud.Infrastructure.Persistence;
 using Skinora.Marketplace.Infrastructure.Persistence;
 using Skinora.Platform.Infrastructure.Persistence;
 using Skinora.Transactions.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ internal static class TestAssemblyModuleInitializer
         UsersModuleDbRegistration.RegisterUsersModule();
         TransactionsModuleDbRegistration.RegisterTransactionsModule();
         PlatformModuleDbRegistration.RegisterPlatformModule();
+        FraudModuleDbRegistration.RegisterFraudModule();
         MarketplaceModuleDbRegistration.RegisterMarketplaceModule();
     }
 }
