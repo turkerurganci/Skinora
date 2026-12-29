@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.52** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T178 (⚠ PARA): §9.22 RESUME cevabında `status` `COMPLETED` olabilir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.53** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T178 (⚠ PARA): §9.22 RESUME cevabında `status` `COMPLETED` olabilir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -626,6 +626,8 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 }
 ```
 
+> **Kanal (T181, §13.9):** `completedTransactionCount` yalnız P2P işlemleridir. `successfulTransactionRate` ve `reputationScore` iki kanalı birlikte sayar (02 §24.1).
+
 ### 5.3 U3 — `PUT /users/me/wallet/seller`
 
 **Amaç:** Satıcı ödeme adresi kaydet/güncelle (S08).
@@ -1021,7 +1023,7 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 ### 7.1 T1 — `GET /transactions`
 
-**Amaç:** Kullanıcının işlem listesi (S05).
+**Amaç:** Kullanıcının işlem listesi (S05). Yalnız P2P işlemleri (T181, §13.9).
 
 | Konu | Değer |
 |------|-------|
@@ -3930,7 +3932,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | Uç | Değişiklik |
 |---|---|
 | **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır |
-| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar |
+| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar. **Yapıldı (T181)** |
 | **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` ve yalnız satıcıya `sellerPayoutQueued`: ödemesi 05 §12.10 "Tavanda bekleyen" tanımına giriyorsa `true`; tavanda bekleyenin arkasında kalan ödemede de `true`'dur, itiraz ya da dondurma sürerken `false` (02 §24.1 istisna 14; alan öneriyle kaydedildi — ⚠). Alıcıya ve taraf olmayana dönmez. Pazar yeri siparişinde bu bilgi MK21 `payoutState`'tir |
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |

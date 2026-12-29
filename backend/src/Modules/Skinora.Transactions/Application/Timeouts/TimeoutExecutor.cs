@@ -118,8 +118,10 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
         // Both writes share one DB transaction (09 §13.3).
         await using var dbTx = await _db.Database.BeginTransactionAsync();
         await _db.SaveChangesAsync();
+        // 05 §12.2 row 5 (T181) — a marketplace transaction never touches P2P's ban.
         await _reputation.RefreshAsync(
-            transaction.SellerId, transaction.BuyerId, evaluateCooldown: true, CancellationToken.None);
+            transaction.SellerId, transaction.BuyerId,
+            evaluateCooldown: transaction.Channel == TransactionChannel.P2P, CancellationToken.None);
         await _db.SaveChangesAsync();
         await dbTx.CommitAsync();
     }

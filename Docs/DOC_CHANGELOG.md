@@ -165,7 +165,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T178 — v3.75 (⚠ PARA):** §3.3 iptal sonrası izlemenin dakikalık yeniden kurulması; §5.3 `PayoutCompletedEvent` satırı: dondurulmuş işlemi dondurmanın kaldırılması ya da dakikalık tarama tamamlar, olay yeniden yayınlanmaz; §12.2 kanala bakmayan işler listesine iki iş; §12.13'ün iki ön koşulu karşılandı.)
+2026-12-29 (**T178 — v3.76 (⚠ PARA):** §3.3 iptal sonrası izlemenin dakikalık yeniden kurulması; §5.3 `PayoutCompletedEvent` satırı: dondurulmuş işlemi dondurmanın kaldırılması ya da dakikalık tarama tamamlar, olay yeniden yayınlanmaz; §12.2 kanala bakmayan işler listesine iki iş; §12.13'ün iki ön koşulu karşılandı.)
+
+2026-12-29 (**T181 — v3.75 (⚠ PARA):** §12.2 satır 1, 4–8 ve 15 yapıldı, satır 29'un kanalı bağlandı. Satır 5: yasağı yalnız saymak değil, pazar yeri işleminde hiç hesaplamamak gerekir; çağıranlar `TransactionCancellationService`, `TimeoutExecutor` ve `DeadlineScannerJob`. Satır 15: zaman sayılmayan değerler genişledi (eksik, 0, negatif, 2020'den eski, taşan). Tabloda olmayan iki okuyucu yazıldı: satır 31 `UserProfileService` (U2) ve "değişmeyenler"e `BlockchainPayoutVerifier`. §12.7: `BlockTime` P2P'de yazılır, P2P kararı bakmaz.)
 
 2026-12-29 (**T180 — v3.74 (⚠ PARA):** §3.3 defter mutabakatı bütün adresler, düşen parçanın yeniden okunması, üç yeni alarm; §12.2 satır 21, §12.10 "Günlük defter mutabakatı" (sayfa imleci, sonucun ne zaman yazıldığı, eksik okuma), §12.12, §12.13 ve karar tablosu "yapıldı".)
 
@@ -285,6 +287,8 @@
 
 ## 06_DATA_MODEL.md
 
+2026-12-28 (**T181 — v6.64 (⚠ PARA):** §9.12'nin 1. ve 2. geçişi uygulandı. Yeni §2.33 `TransactionChannel`, §2.34 `PaymentTimingDecision`; §3.1 `P2PCompletedTransactionCount`; §3.5 dört kolon ve `CK_Transactions_Channel`; §3.8 üç kolon ve iki CHECK; §5.2 iki filtreli indeks. §9'un ilgili satırları "geldi". §9.12 geri alma: 2. geçişin `Down`'ı da pazar yeri satırı varken durur.)
+
 2026-12-28 (**T176 kapanışı — v6.63 (⚠ PARA):** §3.8 `RetryCount`: sonucu boş gelen ödemede başarısız turu sayar. Yeni kolon yok.)
 
 2026-12-28 (**T176 — v6.62 (⚠ PARA):** yeni §2.32 `PaymentOutcome`; §3.8'e iki kolon ve iki CHECK, §5.1'e iade tekilliği, §5.2'ye sonuçsuz ödeme indeksi. §9.4, §9.6 ve §9.12'nin ilgili satırları "geldi". `RefundSourcePaymentId` yanlış token iadesinde de dolar. `Type` kolonu indekse girdiği için `nvarchar(40)`.)
@@ -352,7 +356,9 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T178 — v4.52 (⚠ PARA):** §9.22 RESUME: satıcı ödemesi dondurma sırasında onaylandıysa `status` `COMPLETED` döner. Alan eklenmedi.)
+2026-12-29 (**T178 — v4.53 (⚠ PARA):** §9.22 RESUME: satıcı ödemesi dondurma sırasında onaylandıysa `status` `COMPLETED` döner. Alan eklenmedi.)
+
+2026-12-29 (**T181 — v4.52:** §5.2 U2'nin `completedTransactionCount`'u ve §7.1 T1 yalnız P2P işlemleridir; §13.9'un T1, U2 satırı yapıldı. Pazar yeri işlemi henüz olmadığı için cevaplar bugün aynıdır.)
 
 2026-12-29 (**T176 dar tur 2 kapanışı — v4.51 (⚠ PARA):** §9.20 ve §9.22: `paymentRefunded: true` kabul edilmiş ödemenin iadesinin istendiğini söyler; eşik altında kalırsa iade açılmaz ve yönetici alarm alır. Davranış değişmedi.)
 
@@ -659,6 +665,8 @@
 ## DEPLOY_RUNBOOK.md
 
 2026-12-29 (**T178:** §J.3 "servisten sonra backend'i de yeniden başlatın" yordamı kaldırıldı, yerine yeni davranış ve yeniden başlatma bedeli; §K.10 kurulum notu.)
+
+2026-12-29 (**T181 kapanışı:** §N.7: eski sürümden sonra yeniden kurulumda P2P sayacı geri kalabilir, sonraki işlemde düzelir.)
 
 2026-12-29 (**T180 (⚠ PARA):** doğrulama tur 1 sonrası §K.10 madde 4 (ilk tur, bırakılan adresler ve ara tur) ve §J.2 bayatlama satırı. Yapımda: §B mutabakat aralığı 21.600.000 ve yeni `ETHEREUM_RPC_MONTHLY_CU_BUDGET`; §J.2 üç yeni alarm, 6 saate göre metinler; §K.10 kurulum notu (sunucu `.env`'indeki eski aralık değiştirilir); §P.4 / §P.5 40 para alarmı; §P.7 Ethereum kotası ve pano.)
 

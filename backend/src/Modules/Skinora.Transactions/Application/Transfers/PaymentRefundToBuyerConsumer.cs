@@ -79,11 +79,18 @@ public sealed class PaymentRefundToBuyerConsumer
         _logger = logger;
     }
 
-    public Task Handle(
-        PaymentRefundToBuyerRequestedEvent notification, CancellationToken cancellationToken) =>
-        // P2P refunds the transaction's total with or without an accepted payment
-        // row (05 §12.7). T181 adds the channel; a marketplace order passes true.
-        HandleAsync(notification, requiresAcceptedPayment: false, cancellationToken);
+    public async Task Handle(
+        PaymentRefundToBuyerRequestedEvent notification, CancellationToken cancellationToken)
+    {
+        // 05 §12.2 row 29 (T181) — P2P refunds the transaction's total with or
+        // without an accepted payment row, a marketplace order only with one (05 §12.7).
+        var isMarketplace = await _db.Set<Transaction>()
+            .AsNoTracking()
+            .AnyAsync(
+                t => t.Id == notification.TransactionId && t.Channel == TransactionChannel.MARKETPLACE,
+                cancellationToken);
+        await HandleAsync(notification, requiresAcceptedPayment: isMarketplace, cancellationToken);
+    }
 
     /// <summary>
     /// T176 (⚠ PARA) — <paramref name="requiresAcceptedPayment"/>: the channel's
