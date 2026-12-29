@@ -323,6 +323,134 @@
         "x": 12,
         "y": 8
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Kendini yenileyen işler ve olay kuyruğu — son hareketten beri",
+      "description": "job-chain-stopped ve outbox-not-draining 5 dakikada çalar (DEPLOY_RUNBOOK §R).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds)",
+          "refId": "A",
+          "legendFormat": "{{chain}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0))",
+          "refId": "B",
+          "legendFormat": "bekleyen en eski olay"
+        }
+      ],
+      "id": 5,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Bekçinin müdahaleleri (saatte)",
+      "description": "Yeniden başlatılan zincirler ve kuyruğa konan gecikmeli işler; sağlıklı sistemde 0 (DEPLOY_RUNBOOK §R).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (chain) (increase(skinora_backend_job_chain_revived_total[1h]))",
+          "refId": "A",
+          "legendFormat": "yeniden başlatılan: {{chain}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (reason) (increase(skinora_backend_delayed_job_rescued_total[1h]))",
+          "refId": "B",
+          "legendFormat": "kuyruğa konan: {{reason}}"
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      }
     }
   ],
   "refresh": "1m",

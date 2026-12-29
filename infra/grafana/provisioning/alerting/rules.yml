@@ -2491,6 +2491,168 @@ groups:
             satırı yazar.
 
   # ===========================================================================
+  # T223 — the background jobs that keep themselves alive (outbox dispatcher,
+  # payment deadline scanner, heartbeat) and Hangfire's own schedulers. Every
+  # rule is a money alarm: without the outbox a confirmed payment moves no
+  # transaction, without the scanner no deadline ends. None of the path to the
+  # operator goes through the outbox or a Hangfire job: the backend's keeper
+  # loop publishes the series, Grafana sends the message. DEPLOY_RUNBOOK §R.
+  # ===========================================================================
+  - orgId: 1
+    name: Skinora Job Chain Alerts
+    folder: Skinora Alarmları
+    interval: 1m
+    rules:
+      # The keeper restarts a chain after 120 s of silence, so 5 min means the
+      # restart did not work (or the keeper itself is not running: the series
+      # is a time, it ages when nobody writes it). A stopped backend has no
+      # series at all: this rule then reads vector(0) and backend-down fires.
+      - uid: job-chain-stopped
+        title: Kendini Yenileyen Arka Plan İşi Durdu
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [300]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 1m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: '{{ .Labels.chain }} işi 5 dakikadan uzun süredir çalışmıyor'
+          description: >-
+            Bu iş kendini her turda yeniden kurar; durursa backend'in bekçisi onu 2 dakika
+            içinde yeniden başlatır. Alarm, bekçinin de başaramadığını gösterir. İşe göre
+            sonuç: outbox-dispatcher durduysa kesinleşen ödeme işlemi ilerletmez, bildirim
+            çıkmaz; deadline-scanner durduysa süresi dolan işlem kapanmaz; heartbeat
+            durduysa yeniden başlatma sonrası süre telafisi yanlış hesaplanır. Üçü birden
+            geldiyse veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o
+            yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
+            DEPLOY_RUNBOOK §R.
+
+      # A row is PENDING only until the dispatcher first reads it (a failed one
+      # turns FAILED with its own retry time), so an old PENDING row means the
+      # dispatcher is not working even when its chain runs.
+      - uid: outbox-not-draining
+        title: Olay Kuyruğu İlerlemiyor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [300]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 1m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Olay kuyruğunda 5 dakikadan uzun süredir işlenmemiş kayıt var'
+          description: >-
+            Olay kuyruğu (outbox) para olaylarını taşır: ödeme kesinleşti, satıcı ödemesi
+            gitti, iade gitti. En eski işlenmemiş kaydın yaşı 5 dakikayı geçti; işlemler
+            ilerlemiyor, bildirimler çıkmıyor. Kayıtlar kaybolmaz: kuyruk yeniden
+            çalışınca yazılış sırasıyla işlenir. job-chain-stopped alarmı da varsa kök
+            neden odur; yoksa iş çalışıyor ama kuyruğun kilidi başka bir veritabanı
+            oturumunda kalmış olabilir (DEPLOY_RUNBOOK §R).
+
+      # Hangfire's poll for delayed (or recurring) jobs is not doing its work.
+      # For the delayed ones the keeper queues them itself, late by 20-30 s; for
+      # the recurring ones nothing does. max_over_time: a pass that found
+      # nothing late between two that did must not restart the 5 minutes.
+      - uid: job-scheduler-stalled
+        title: Arka Plan İşlerinin Zamanlayıcısı Takıldı
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 5m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Hangfire zamanlayıcısı ({{ .Labels.scheduler }}) vakti gelen işleri 5 dakikadır kuyruğa koymuyor'
+          description: >-
+            Olası neden: kopan bir bağlantının veritabanı oturumu hâlâ açık ve
+            zamanlayıcının kilidini tutuyor. scheduler=delayed ise gecikmeli işleri
+            backend'in bekçisi 20-30 saniye geç de olsa kuyruğa koyar: sistem çalışır ama
+            yedeksizdir. scheduler=recurring ise düzenli işler (ödeme gönderimi, teslim
+            doğrulaması, mutabakat) hiç çalışmıyor, para beklemede. Kilidi tutan oturumu
+            bulup kapatma adımları DEPLOY_RUNBOOK §R içindedir.
+
+
+  # ===========================================================================
   # T170 — per-network monitoring ("ağ başına alarmlar": the chain is not
   # progressing, the provider fails, the hot wallet / fuel is off its limits).
   # Its own group at the end so it does not touch the lines other branches

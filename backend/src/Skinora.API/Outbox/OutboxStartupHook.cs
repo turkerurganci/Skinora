@@ -15,8 +15,10 @@ namespace Skinora.API.Outbox;
 /// The first invocation enqueues a one-shot Hangfire job that calls
 /// <see cref="IOutboxDispatcher.ProcessAndRescheduleAsync"/>; from then on
 /// the dispatcher's <c>try/finally</c> reschedules itself with the
-/// configured polling interval. Distributed lock guarantees that several
-/// instances starting up simultaneously do not multiply the chain.
+/// configured polling interval. A link is queued at every start, also while the
+/// previous chain's next link still waits in the storage; <c>JobChainFilter</c>
+/// (T223) lets only one of them run, so restarts and instances starting
+/// together do not multiply the chain.
 /// </para>
 /// <para>
 /// Implemented as <see cref="IHostedService"/> rather than inline in
@@ -54,7 +56,7 @@ public class OutboxStartupHook : IHostedService
         catch (Exception ex)
         {
             // Do not block application startup if the scheduler is
-            // unreachable — the next process restart re-runs StartAsync.
+            // unreachable — the job chain keeper primes the chain later (T223).
             _logger.LogError(ex, "Outbox dispatcher startup priming failed.");
         }
 

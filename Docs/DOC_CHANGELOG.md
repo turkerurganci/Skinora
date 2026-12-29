@@ -173,6 +173,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-29 (**T223 — v3.80 (⚠ PARA):** §5.1: dağıtıcı yinelenen iş değil, kendini yenileyen iştir; ölürse bekçi geri getirir. §4.4: heartbeat durursa süre telafisi. §9.2, §9.3: beş ölçüm, üç para alarmı.)
+
 2026-12-29 (**T184 — v3.79:** §12.2 satır 2, 3, 9, 10 yapıldı. §12.5: `MarketplaceAccount` satırı açılamazsa P2P isteği durur; kilidin bugünkü çağıranları; "Satın al" iki tarafın satırını da kilitler; 1205 yeniden denemesi `DeadlockRetry`'de. Kapanış: §12.5'te hesap silme denetiminin yeri düzeltildi.)
 
 2026-12-29 (**T189 — liste, arama ve gizlilik (⚠ GÜVENLİK) — v3.78:** §12.11 "yapıldı"; önbellekten önce açık mı ve ülke denetimi. §12.12: `skinora_backend_market_list_query_seconds`. Tasarım değişmedi.)
@@ -567,6 +569,8 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2026-12-29 (**T223 (v1.10; ⚠ PARA):** §13.4 yeniden yazıldı: "zincir kırılmaz" ve "kilit tekilliği sağlar" yanlıştı; zincirin koptuğu iki yol, bekçi, kuşak numarası, katalog. Örnek kod gerçeğe uyduruldu. §13.5'e "Gecikmeli iş kaybolabilir" satırı.)
+
 2026-12-29 (**T182 (v1.9):** §4 klasör ağacına `Skinora.Marketplace` ve test projesi.)
 
 2026-12-27 (**T172r (v1.8):** §13.5'e "Kısa aralıklı iş" satırı: dakikadan sık koşan iş `[DisableConcurrentExecution]` yerine `[SkipWhenRunning]` + yeniden denemesiz.)
@@ -590,6 +594,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-29 (**T223 (v1.22, `plan/11_F10.md` v1.12; ⚠ PARA):** yeni görev T223; faz kapısı (T219) onu da bekler.)
 
 2026-12-29 (**T184 (`plan/11_F10.md` v1.11):** T190, T193, T195, T197'ye not: kilit nasıl alınır, deneme yazıcılarının yerine gerçek kod bağlanır, ortak koşul sınıfları, silmede kapanan `RESERVED` ilan. Kapanış: FK10-1'e 05 §12.2'nin temizlik istisnasına atıf. Ana dosya değişmedi.)
 
@@ -695,6 +701,10 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-29 (**T223 kapanışı (⚠ PARA):** §R.3'te düzenli işlerin kilit adı düzeltildi (`HangFire:recurring-jobs:lock`), adın sorguda nasıl göründüğü, `outbox-dispatcher` kilidinde önce `Processing` denetimi ve 15 dakika; §R.1 üç zincir birden: veritabanı ya da bekçi.)
+
+2026-12-29 (**T223 (⚠ PARA):** yeni §R (duran iş zinciri: alarm, salt okur sorgular, kilidi tutan oturum); §P.4'e üç alarm (43 para kuralı); §K.10'a T223 kurulumu.)
 
 2026-12-29 (**T189:** §G.5'teki bayat upstream IP teşhisi artık nginx'in erişim logundan yapılır; istek hataları sorguyu taşıdığı için hata loguna yazılmıyor. §K.10 kurulum notu.)
 

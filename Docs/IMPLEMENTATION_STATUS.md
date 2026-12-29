@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T184 ✓ (PR #441, doğrulama tur 1 PASS; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
+**Son güncelleme:** 2026-12-29 — T223 ✓ (PR #442, doğrulama tur 1 PASS; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -404,9 +404,9 @@
 
 ---
 
-## F10 — Pazar Yeri (T176–T222)
+## F10 — Pazar Yeri (T176–T223)
 
-> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez.
+> **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez. T223 sonradan eklendi (2026-12-29, E2E koşusunda bulundu); kapı (T219) onu da bekler.
 
 | # | Task | Durum |
 |---|---|---|
@@ -457,6 +457,7 @@
 | T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
+| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ Tamamlandı — PR #442, doğrulama tur 1 PASS (2026-12-29) |
 
 ---
 
