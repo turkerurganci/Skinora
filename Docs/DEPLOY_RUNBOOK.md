@@ -2711,7 +2711,9 @@ sqlq -d Skinora -i /dev/stdin < scripts/db/list-unsettled-outbound-rows.sql
 
 Satır başına bir JSON satırı gelir. `Kind`: `UNKNOWN_OUTCOME` (belirsiz) ya da `TRON_FAILED_HASH` (R.7). Çıktıyı saklayın; sonraki adımlarda satırın değerleri **buradan kopyalanır**. Liste boşsa yapılacak iş yoktur.
 
-**Gönderen hesap** (listede `FromAddress` boşsa): satıcı ödemesinde ağın sıcak cüzdanı (yönetici paneli, Cüzdanlar); iadede ve toplamada `DepositAddress`; toplamadan sonra yapılan Ethereum iadesinde sıcak cüzdan.
+`SearchSinceMs`, TRON aramasının başlangıcıdır: `DispatchStartedAt` ile `CreatedAt`'in erken olanından **bir saat öncesi** (araç da oradan başlar; sunucu saati zincirden ileri olabilir). `POST_RESTORE_DUPLICATE` satırında işlemin oluşma anından bir saat öncesi: o satır geri yüklemeden sonra yazılmıştır, ödeme ondan eski olabilir.
+
+**Gönderen hesap** = `FromAddress`. Boşsa: satıcı ödemesinde ağın sıcak cüzdanı (yönetici paneli, Cüzdanlar); iadede ve toplamada `DepositAddress`; toplamadan sonra yapılan Ethereum iadesinde sıcak cüzdan. R.3 **bu** hesap için okunur ve üç sonuçta da `@sender`'a yazılır: yanlış hesap için okunan kanıt hep temiz görünür. Ağın sıcak cüzdanı bir kez değiştiyse göndereni boş satırın hangisinden çıktığı kayıttan bilinemez; SQL de araç da reddeder (`Msg 51045`, `ROW_TRANSFER_UNRESOLVED`), proje sahibine sorulur.
 
 **Token:** `WRONG_TOKEN_REFUND` satırında zincirde giden token `ActualTokenAddress`'tekidir, `Token` alanı değil.
 
@@ -2783,11 +2785,15 @@ date -u +%Y-%m-%dT%H:%M:%S        # evidenceReadAt
 | Cevap | Sonuç |
 |---|---|
 | `mined.status` = 1, `mined.final` = `true` | **Gitti** (`SENT`), hash = `mined.txHash` |
-| `mined.status` = 0, `mined.final` = `true` | **Geri döndü** (`REVERTED`), hash = `mined.txHash` |
-| `record` = `null`, `latestNonce` ve `pendingNonce` `journalNext`'ten büyük değil, `missingNonces` = 0 | **Kesin gitmedi** (`NOT_SENT`), `ethereumRecord` = `NONE` |
-| `record` = `null` ama nonce'lar tutmuyor ya da `missingNonces` > 0 | **Karar yok.** Günlük eksiktir: §D adım 7 |
-| `mined` = `null`, `nonceConflict` = `true` | Nonce'u başka bir işlem kullanmış. Etherscan'de o nonce'un işlemi `Finalized` ve `hashes`'in hiçbiri görünmüyorsa **kesin gitmedi**, `ethereumRecord` = `NONCE_TAKEN`; değilse karar yok |
+| `mined.status` = 0, `mined.final` = `true` **ve günlük sağlam** (aşağıda) | **Geri döndü** (`REVERTED`), hash = `mined.txHash` |
+| `mined.status` = 0, `mined.final` = `true` ama günlük sağlam değil | **Karar yok.** Günlük eski bir yedekten dönmüş olabilir: satırın geri dönen **eski** işlemini gösterir, sonradan giden yenisini göstermez. §D adım 7 |
+| `record` = `null` **ve günlük sağlam** | **Kesin gitmedi** (`NOT_SENT`), `ethereumRecord` = `NONE` |
+| `record` = `null` ama günlük sağlam değil | **Karar yok.** Günlük eksiktir: §D adım 7 |
+| `mined` = `null`, `nonceConflict` = `true`, `missingNonces` = 1 | Nonce'u başka bir işlem kullanmış. Etherscan'de gönderen hesabın **o nonce'taki işlemini açın**. Satırın alıcısına satırın tutarını gönderiyorsa para gitmiştir: **Gitti** (`SENT`), hash = o işlem. Göndermiyorsa, `Finalized` ise ve `hashes`'in hiçbiri görünmüyorsa **kesin gitmedi**, `ethereumRecord` = `NONCE_TAKEN`; değilse karar yok |
+| `nonceConflict` = `true`, `missingNonces` > 1 | **Karar yok.** Satırın nonce'undan başka açıklanamayan nonce da var: §D adım 7 |
 | Başka her şey (`mined` = `null`, `final` = `false`) | **Karar yok.** İşlem hâlâ bekliyor; servis onu yayınlamayı sürdürür. Bekleyin |
+
+**"Günlük sağlam"** = `latestNonce` ve `pendingNonce` `journalNext`'ten büyük değil **ve** `missingNonces` = 0. Satır daha önce hiç yeniden açılmamış olsa da aranır: açıklanamayan bir nonce bu satırın kendi ödemesi olabilir. Koşulu SQL dosyası da denetler (`Msg 51035`).
 
 Damganın anından (`DispatchStartedAt`) sonra günlük geri yüklenmişse ya da volume'ü değişmişse yukarıdaki "kayıt yok" yetmez: önce §D adım 7 bitirilir.
 
@@ -2812,11 +2818,12 @@ Elle `UPDATE` yazılmaz; hazır dosya doldurulur. Dosya koşulları kendisi dene
    |---|---|
    | `@result` | `'SENT'`, `'REVERTED'` ya da `'NOT_SENT'` |
    | `@rowId`, `@seenStatus`, `@seenTxHash`, `@seenDispatchStartedAt` | R.1 çıktısından **aynen** (boşsa `NULL`) |
-   | `@txHash`, `@sender` | Gitti / geri döndü: bulunan hash ve gönderen. Kesin gitmedi: `@txHash = NULL` |
+   | `@sender` | **Her sonuçta:** kanıtın okunduğu gönderen hesap (R.1). Dosya satırın gerçek göndereniyle karşılaştırır |
+   | `@txHash` | Gitti / geri döndü: bulunan hash. Kesin gitmedi: `NULL` |
    | `@serviceRestartedAt`, `@evidenceReadAt` | R.2 adım 3 ve R.3'ün saatleri (`SENT`'te gerekmez) |
    | `@tronSolidBlockAt` | TRON, `REVERTED` ve `NOT_SENT` |
    | `@ethereumRecord` | Ethereum `NOT_SENT`: `'NONE'` ya da `'NONCE_TAKEN'` |
-   | `@journalNextNonce`, `@latestNonce`, `@pendingNonce`, `@missingNonces` | Ethereum `NONE`: R.3 cevabındaki `journalNext`, `latestNonce`, `pendingNonce`, `missingNonces` |
+   | `@journalNextNonce`, `@latestNonce`, `@pendingNonce`, `@missingNonces` | Ethereum, `REVERTED` ve `NOT_SENT`: R.3 cevabındaki `journalNext`, `latestNonce`, `pendingNonce`, `missingNonces` |
    | `@preparedBy`, `@approvedBy` | İki kişinin kullanıcı kimliği (aşağıdaki sorgu) |
    | `@evidence` | Nereye bakıldı, ne bulundu (en az 20 karakter; varsa fazla gönderimin hash'i) |
 
@@ -2827,7 +2834,7 @@ Elle `UPDATE` yazılmaz; hazır dosya doldurulur. Dosya koşulları kendisi dene
 4. **Onaylayan** çıktıyı kanıtla karşılaştırır. Sonra `@apply = 1` yapılır ve aynı komut yeniden koşulur; son satır `WRITTEN` olmalı.
 5. R.1'i yeniden koşun: satır listeden çıkmış olmalı. (TRON'da "geri döndü" yazılan satır `TRON_FAILED_HASH` olarak **kalır**; beklenir.)
 
-`Msg 51…` = reddedildi, yazılmadı; metin nedenini ve adımı söyler. Koşulu dosyadan silmeyin. En sık görülenler: `51002` / `51003` gönderim durdurulmamış ya da 300 saniye dolmamış; `51010` satır arada değişmiş, R.1'den başlayın; `51032` / `51033` TRON'da bekleme dolmamış; `51034` / `51035` Ethereum'da günlük kanıtı yok ya da eksik; `51042` hash başka kayda ait.
+`Msg 51…` = reddedildi, yazılmadı; metin nedenini ve adımı söyler. Koşulu dosyadan silmeyin. En sık görülenler: `51002` / `51003` gönderim durdurulmamış ya da 300 saniye dolmamış; `51010` satır arada değişmiş, R.1'den başlayın; `51032` / `51033` TRON'da bekleme dolmamış; `51034` / `51035` Ethereum'da günlük kanıtı yok ya da eksik ("geri döndü" sonucunda da); `51042` hash başka kayda ait; `51043` `@sender` boş ya da satırın göndereni değil; `51045` satırın göndereni kayıttan bilinemiyor.
 
 **Sonuç neye yol açar:**
 
@@ -2869,7 +2876,8 @@ curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application
 | `UNMATCHED_TRANSFER_FOUND` | TRON'da bu satıra uyan, sahibi olmayan bir gönderim var; para gitmiş olabilir: R.7 |
 | `HASH_SUCCEEDED` | Satırın hash'i zincirde **başarılı**: para gitmiştir. Yeniden göndermeyin; yöneticiye ve proje sahibine bildirin |
 | `HASH_NOT_FINAL`, `EVIDENCE_TOO_EARLY`, `CHAIN_SERVICE_UNAVAILABLE` | Bekleyip yeniden deneyin |
-| `HASH_NOT_FOUND`, `HASH_NOT_REVERTED`, `SIGNER_RECORD_CONFLICT` | Kanıt yok ya da çelişkili. Ethereum'da §D adım 7'ye bakın; satır kapalı kalır |
+| `HASH_NOT_FOUND`, `HASH_NOT_REVERTED`, `SIGNER_RECORD_CONFLICT` | Kanıt yok ya da çelişkili. `SIGNER_RECORD_CONFLICT` günlük hesabın bütün nonce'larını açıklamıyorsa **her** Ethereum satırında gelir: §D adım 7. En yeni günlük yedeği geri yüklenemiyorsa satır kapalı kalır, proje sahibine sorulur |
+| `ROW_TRANSFER_UNRESOLVED` | Satırın hangi hesaptan ya da hangi token'la gittiği kayıttan bilinemiyor (R.1 "Gönderen hesap"); proje sahibine sorulur |
 | `REFUND_STARTED`, `PAYOUT_SUPERSEDED_BY_REFUND` | İşlem iade yolunda; ödeme gitmez |
 | `PAYOUT_MAY_HAVE_LEFT` | İade isteniyor ama satıcı ödemesi gitmiş olabilir: önce ödeme satırını çözün |
 | `ROW_CHANGED`, `RETRY_CONFLICT` | Satır arada değişti; yeni istek açın |
@@ -2883,4 +2891,4 @@ T172t'den önce bir TRON satırı birden çok kez denenebiliyordu; toplama (`SWE
 - **Varsa** para gitmiştir: R.2'yi uygulayın, R.5 ile `@result = 'SENT'`, `@seenTxHash` = satırdaki (geri dönen) hash, `@txHash` = giden hash. Geri dönen hash denetim kaydına geçer; satır `CONFIRMED` olur ve iade engellenir.
 - Aynı arama öteki türlerde de geçerlidir (`EXCESS_REFUND`; `WRONG_TOKEN_REFUND`'da giden token `ActualTokenAddress`'tekidir; toplama satırında alıcı sıcak cüzdandır). R.6'daki araç bu aramayı her TRON satırında kendisi yapar ve gönderim bulursa reddeder.
 
-**Doğrulanmadı:** sunucu komutları ve TRON aramasının gerçek uçta cevabı (yöneticide). İki SQL dosyası gerçek SQL Server'da örnek veriyle denendi (`UnknownOutcomeProcedureTests`).
+**Doğrulanmadı:** sunucu komutları ve zincirde gerçekten geri dönmüş bir satır. TRON araması gerçek uçta bir kez denendi (2026-12-29, yalnız okur; 08 §3.3b). İki SQL dosyası gerçek SQL Server'da örnek veriyle denendi (`UnknownOutcomeProcedureTests`).
