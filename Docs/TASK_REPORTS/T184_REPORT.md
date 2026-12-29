@@ -1,6 +1,6 @@
 # T184 — Aynı eşya iki kanalda satılamaz; alıcı ve satıcı koşulları ortak sınıflarda
 
-**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor (PR #000) | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor (PR #441) | **Tarih:** 2026-12-29
 
 ---
 
@@ -149,7 +149,7 @@ Geçiş, ayar, ortam değişkeni ve paket değişikliği yok.
 ## Commit & PR
 
 - `f94dde95` karşılaştırma testi (taşımadan önce), `ffb2ff2c` ortak sınıflar, `3aa3713f` kilit ve hesap kapatma; `196276c2` yarış ve log testleri, `50a54b79` belgeler; ardından `PublicId` düzeltmesi, iki test temizliği ve raporun son hâli.
-- PR: #000
+- PR: #441
 
 ## Notlar
 

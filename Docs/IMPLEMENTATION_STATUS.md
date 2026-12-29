@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T184 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #000; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
+**Son güncelleme:** 2026-12-29 — T184 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #441; F10 G5): aynı eşya iki kanalda satılamaz, hesap kapatma ve silme bekleyen siparişi sayar, alıcı ve satıcı koşulları ortak sınıflarda.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -418,7 +418,7 @@
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ✓ Tamamlandı — PR #436, doğrulama tur 1 PASS (2026-12-29) |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ✓ Tamamlandı — PR #438, doğrulama tur 1 PASS (2026-12-29) |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
-| T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor (PR #000) |
+| T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor (PR #441) |
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |

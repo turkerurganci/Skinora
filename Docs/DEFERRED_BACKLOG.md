@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-29, T184; dal `task/T184-iki-kanal-kilidi`; doğrulama bekliyor; PR #000):** **97 aktif / 192 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `AccountClosingRacesWithPrivateSale` 🟡, `TransactionTradeUrlKeptAfterDeletion` ⚪. **Açık 🔴 YOK**.
+> **Durum (2026-12-29, T184; dal `task/T184-iki-kanal-kilidi`; doğrulama bekliyor; PR #441):** **97 aktif / 192 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `AccountClosingRacesWithPrivateSale` 🟡, `TransactionTradeUrlKeptAfterDeletion` ⚪. **Açık 🔴 YOK**.
 >
 > **Durum (2026-12-29, T182; dal `task/T182-pazar-yeri-modulu`; doğrulama tur 1 PASS; PR #438):** **95 aktif / 192 çözülmüş** (dosyanın kendi `awk`'iyle; T178 birleştirildikten sonra). `LostAnswerTestTimingUnderLoad` bu görevde açıldı ve kapandı; yeni satır §16'da: `LinkedSettingsSavedAtOnce` ⚪. **Açık 🔴 YOK**.
 >
