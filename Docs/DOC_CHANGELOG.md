@@ -456,7 +456,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-29 (**T178 — v3.78:** §3.4 "İptal sonrası izlemenin yeniden kurulması" tablosu; index tahmini boşluğunun (1). yolu artık iptal sonrası adresleri de kapsar; §11.6 servis yeniden başlayınca geçmiş okumasının CU bedeli.)
+2026-12-29 (**T178 — v3.78:** §3.4 "İptal sonrası izlemenin yeniden kurulması" tablosu; index tahmini boşluğunun (1). yolu artık iptal sonrası adresleri de kapsar; §11.6 servis yeniden başlayınca geçmiş okumasının CU bedeli. Kapanışta: aylık bütçeye kaç yeniden başlatmanın sığdığı tablosu; "ayda ~5 yeniden başlatmayı karşılar" cümlesi yanlıştı, yalnız ara turu sayıyordu.)
 
 2026-12-29 (**T180 — v3.77 (⚠ PARA):** doğrulama tur 1 sonrası §3.7.4 ve §11.6: turun bıraktığı adresler için 1 saatlik ara tur ve yükü, "Servis yeniden başlarsa" düzeltildi (başlangıç bloğu verilen adreste taban sıfırdır, fark görülür), `read_failed` yükü. Yapımda: §3.7.4 mutabakat 6 saatte bir, atlanan tur 1 saat sonra, düşen parça yeniden okunur; §11.1 üç satır "yapıldı"; §11.6 sabit yük düzeltildi (~6,4 → ~6,1 M CU / ay: zamanlayıcısı olmayan "ağ ücreti okumaları" çıktı, sıcak cüzdan izleyicisi girdi; sahte sağlayıcıyla sayıldı, sağlayıcı faturası ölçülmedi); §11.7 kota reddinin tanımı ve bütçe serisi; §11.8 sınır kalktı.)
 

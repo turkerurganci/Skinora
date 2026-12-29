@@ -1,8 +1,38 @@
 # T178 — Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, doğrulama bekliyor) | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
 
 ---
+
+## Doğrulama — tur 1: ✓ PASS (2026-12-29)
+
+Bağımsız doğrulama `21fe98f2` üstünde yapıldı. 10 kabul kriteri ✓; S1, S2, S3 bulgu yok; 32 bozmanın 22'si doğrudan, 2'si üçüncü koruma da kaldırılınca kırmızı, 8'i yeşil; CI `52414606913` yeşil. Dokuz küçük not (S4):
+
+| # | Not | Yapılan |
+|---|---|---|
+| S4-1 | ⚠ PARA, test boşluğu: "ödeme bu işleme ait mi" koşulu silinince testler yeşil kalıyordu | İki işlemli iki test: `Lifting_The_Holds_Completes_Only_…`, `The_Scan_Completes_Only_…` (K1, K2) |
+| S4-2 | Cevaptaki yeni durumu koruyan `completed \|\|` silinince testler yeşil kalıyordu | Sahnedeki ilk alıcı ödemesi artık karara bağlanmış (`ACCEPTED`); K3 kırmızı |
+| S4-3 | 30 günün sonu kesintiye denk gelirse o arada gelen ödeme görülmez, satır mutabakattan da çıkar | Backlog `PostCancelWindowEndsDuringOutage` 🟡; aşağıdaki madde 5 düzeltildi |
+| S4-4 | Gerçek tamamlanmada canlı mesaj gitmez | Backlog `HeldPayoutNoticeSaysCompleted` satırına eklendi |
+| S4-5 | Tamamlanmadan hemen sonra süreç ölürse sayaçlar geri kalır | Bilinen sınır (Known Limitations) |
+| S4-6 | 08 §11.6'da "ayda ~5 yeniden başlatmayı karşılar" cümlesi yeni maliyetle çelişiyordu | Düzeltildi; kaç yeniden başlatmanın sığdığı tablosu yazıldı (alarm sınırında ayda 2, kota doluyken 0; hesap) |
+| S4-7 | Ethereum yeniden başlatmasında aktif adreslerin geçmişi de ~1,9 yerine ~7,2 saat sürer | Backlog `EthereumRestartRereadsHistory` satırına eklendi |
+| S4-8 | `EventIndexGuessNotPersisted` artık iptal adreslerini de her TRON yeniden başlatmasında kapsar | Satıra yazıldı; öncelik yeniden bakıldı, 🟡 kaldı (gerekçe satırda) |
+| S4-9 | Zararsız altı bozma yakalanmıyor (M06, M07, M27–M30) | Değişmedi: sonucu bozmuyorlar |
+
+**Kapanış (üretim kodu değişmedi).** `origin/main` `7da8ae1b` (T181) birleştirildi; çakışma yalnız yedi belgede. 05 v3.76, 07 v4.53 oldu.
+
+- **Satış kanalı:** 05 §12.2'ye göre ödemenin tamamlanması iki kanalda aynıdır, bu yüzden adım kanala bakmaz. `The_Release_Completes_Both_Channels_And_Counts_P2P_Only` ve `The_Scan_Completes_Both_Channels_And_Counts_P2P_Only`: `MARKETPLACE` işlem de tamamlanır, P2P sayacı artmaz.
+- **İlgisiz test kusuru:** `ReconciliationServiceTests` adres numarasını saatten türetiyordu, iki satır aynı numarayı alabiliyordu (#436'nın CI'ı bir kez bu yüzden düştü). Sabit taban + sayaç oldu. Aynı kalıp öteki testlerde arandı: bir yer daha vardı (`PostCancelMonitorStarterTests`), o da sayaca döndü. Beklentiler değişmedi.
+
+| # | Kapanış bozması | Sonuç |
+|---|---|---|
+| K1 | "Bu işleme ait" koşulu yok | KIRMIZI (1): `Lifting_The_Holds_Completes_Only_…`. Tarama testi yeşil: tarama adayını zaten kendi ödemesine göre seçiyor |
+| K2 | K1 + tarama adayı ödemeye göre seçmiyor | KIRMIZI (1): `The_Scan_Completes_Only_…` |
+| K3 | `completed \|\|` yok | KIRMIZI (2): `The_Release_Answers_…`, `Lifting_The_Holds_…` |
+| K4 | Yalnız P2P işlem tamamlanıyor | KIRMIZI (2): iki kanal testinin `MARKETPLACE` satırları |
+
+**Testler (birleştirme sonrası, yerel):** birim (CI süzgeci) 3.547/3.547; entegrasyon, LocalDB: API 62/62 (`HeldPayout*`, `PostCancel*`, kanal, mutabakat), Transactions 44/44 (`PostCancel*`, kanal). Derleme 0 hata, `dotnet format` temiz. Gerisi CI'da koşar.
 
 ## Sorun
 
@@ -122,7 +152,7 @@ Her bozma tek tek uygulandı, ilgili testler koşuldu, dosya geri alındı ve a�
 
 ## Değişen mevcut testler (O1)
 
-Yok. 02 §24.1 istisnası kullanılmadı.
+Beklentisi değişen test yok; 02 §24.1 istisnası kullanılmadı. Kapanışta iki eski test dosyasının yalnız veri kurulumu değişti (adres numarası saatten değil sayaçtan): `ReconciliationServiceTests`, `PostCancelMonitorStarterTests`.
 
 ## Etkilenen Modüller / Dosyalar
 
@@ -139,7 +169,7 @@ T181'in dosyalarına (`TransactionCancellationService`, `TimeoutExecutor`, `Dead
 2. **Kota:** Ethereum servisinin her yeniden başlatılması artık iptal geçmişini de okur (yukarıda). Kapasite tablosundaki pay yaklaşık 0,5 M birimdir; yeniden başlatma onun içinde değildir. İmleci kalıcı yapmak bunu düşürür; bu görevin dışında bırakıldı.
 3. **Dondurma sürerken "tamamlandı" bildirimi gidiyor.** Önceden de öyleydi; değiştirilmedi (`HeldPayoutNoticeSaysCompleted`). Dondurma kalkınca ayrıca canlı güncelleme gönderilmez.
 4. **Dondurma kaldırma cevabındaki `status`** artık `COMPLETED` olabilir (07 §9.22). Tamamlanma o an yazılamazsa cevap yine 200 ve `ITEM_DELIVERED`'dır; tarama en geç birkaç dakikada tamamlar.
-5. **Servis tam pencere biterken kapalıysa** o kesintide gelen ödemeyi günlük okuma yolu görmeyebilir. Önceden de öyleydi.
+5. **Servis tam pencere biterken kapalıysa** o kesintide gelen ödeme bildirilmez. Bu kısım önceden de öyleydi; yeni olan, satırın 10 dakika sonra `STOPPED` olup günlük mutabakattan da çıkmasıdır. Eskiden satır `POST_CANCEL_30D`'de kaldığı için mutabakat farkı gösterebiliyordu (`PostCancelWindowEndsDuringOutage`).
 6. **TRON servisinin evre bildirimi** gönderilemezse yinelenmez (`TronMonitorStateReportNotResent`). TRON'da yeniden okuma, bilinen `EventIndexGuessNotPersisted` açığından iptal adreslerinde de geçer (08 §3.4).
 
 ## Gerçek Uç
@@ -152,12 +182,13 @@ T181'in dosyalarına (`TransactionCancellationService`, `TimeoutExecutor`, `Dead
 
 ## Commit & PR
 - Dal: `task/T178-dondurma-tamamlama`
-- Commit: `a50feeec` (yeniden üretim, kırmızı) · `f8639298` (kod ve testler) · `f145d5dd` (belgeler) · `c83f7e9e` (`origin/main` birleştirmesi, #435; yalnız belge çakışması) · bu rapor
+- Commit: `a50feeec` (yeniden üretim, kırmızı) · `f8639298` (kod ve testler) · `f145d5dd` (belgeler) · `c83f7e9e` (`origin/main` birleştirmesi, #435; yalnız belge çakışması) · `84f397ec` (`origin/main` birleştirmesi, #436; yalnız belge çakışması) · kapanış
 - PR: #437
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
-Backlog'a yazılan üç satır: `EthereumRestartRereadsHistory`, `HeldPayoutNoticeSaysCompleted`, `TronMonitorStateReportNotResent`.
+- Backlog'a yazılan dört satır: `EthereumRestartRereadsHistory`, `PostCancelWindowEndsDuringOutage`, `HeldPayoutNoticeSaysCompleted`, `TronMonitorStateReportNotResent`.
+- **Bilinen sınır (S4-5):** tamamlanma yazıldıktan hemen sonra süreç ölürse satıcı ve alıcının sayaçları ve puanı, o kişinin sonraki hesabına kadar eski kalır. Olay tüketicisinde de böyleydi; para ve işlem durumu etkilenmez.
 
 ## Notlar
 - Working tree: temiz (`C:\projects\Escrow-T178`, `origin/main` `bdeba19c`'den).
