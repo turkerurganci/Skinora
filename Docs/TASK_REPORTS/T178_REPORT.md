@@ -153,7 +153,7 @@ T181'in dosyalarına (`TransactionCancellationService`, `TimeoutExecutor`, `Dead
 ## Commit & PR
 - Dal: `task/T178-dondurma-tamamlama`
 - Commit: `a50feeec` (yeniden üretim, kırmızı) · `f8639298` (kod ve testler) · `f145d5dd` (belgeler) · `c83f7e9e` (`origin/main` birleştirmesi, #435; yalnız belge çakışması) · bu rapor
-- PR: #PRNO
+- PR: #437
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
