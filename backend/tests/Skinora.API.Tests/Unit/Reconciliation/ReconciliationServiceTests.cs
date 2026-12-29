@@ -51,6 +51,10 @@ public sealed class ReconciliationServiceTests : IDisposable
     private readonly ReconciliationService _sut;
     private int _syntheticSweepSeq;
 
+    // (Network, HdWalletIndex) is unique: a counter, never the clock.
+    private const int FirstDepositHdIndex = 1_000;
+    private int _depositSeq;
+
     public ReconciliationServiceTests()
     {
         _connection = new SqliteConnection("DataSource=:memory:");
@@ -947,7 +951,7 @@ public sealed class ReconciliationServiceTests : IDisposable
             Id = Guid.NewGuid(),
             TransactionId = txId,
             Address = address,
-            HdWalletIndex = (int)(DateTime.UtcNow.Ticks & 0x7fffffff),
+            HdWalletIndex = FirstDepositHdIndex + _depositSeq++,
             ExpectedAmount = 0m,
             ExpectedToken = StablecoinType.USDT,
             MonitoringStatus = MonitoringStatus.ACTIVE,
@@ -1461,11 +1465,8 @@ public sealed class ReconciliationServiceTests : IDisposable
     {
         var pa = await SeedDepositAddressAsync(address);
         pa.Network = BlockchainNetwork.ETHEREUM;
-        pa.HdWalletIndex = (int)(pa.HdWalletIndex % 1_000_000) + _ethIndex++;
         await _db.SaveChangesAsync();
     }
-
-    private int _ethIndex;
 
     private sealed class RecordingRunObserver : IReconciliationRunObserver
     {

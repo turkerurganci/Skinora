@@ -2,12 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Skinora.Shared.BackgroundJobs;
+using Skinora.Transactions.Application.PostCancel;
 
 namespace Skinora.Transactions.Application.PaymentMonitoring;
 
 /// <summary>
-/// Registers <see cref="EnsurePaymentMonitorJob"/> as a per-minute recurring
-/// Hangfire job at startup (T139). Mirrors
+/// Registers <see cref="EnsurePaymentMonitorJob"/> (T139) and its post-cancel
+/// twin <see cref="EnsurePostCancelMonitorJob"/> (T178) as per-minute recurring
+/// Hangfire jobs at startup. Mirrors
 /// <c>EnsurePaymentAddressJobRegistrar</c> — scoped scheduler resolved via
 /// <see cref="IServiceScopeFactory"/> so the singleton hosted service does not
 /// trip ASP.NET Core's DI validator.
@@ -36,11 +38,16 @@ public sealed class EnsurePaymentMonitorJobRegistrar : IHostedService
                 EnsurePaymentMonitorJob.RecurringJobId,
                 job => job.Execute(),
                 EnsurePaymentMonitorJob.Cron);
+
+            scheduler.AddOrUpdateRecurring<EnsurePostCancelMonitorJob>(
+                EnsurePostCancelMonitorJob.RecurringJobId,
+                job => job.Execute(),
+                EnsurePostCancelMonitorJob.Cron);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex,
-                "EnsurePaymentMonitorJobRegistrar failed to register the recurring job.");
+                "EnsurePaymentMonitorJobRegistrar failed to register the recurring jobs.");
         }
 
         return Task.CompletedTask;

@@ -62,6 +62,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
     private readonly IPostCancelMonitorStarter _postCancelMonitor;
     private readonly TimeProvider _clock;
     private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
+    private readonly IPaidTransactionCompleter? _paidTransactions;
 
     public AdminTransactionService(
         AppDbContext db,
@@ -71,9 +72,11 @@ public sealed class AdminTransactionService : IAdminTransactionService
         ITimeoutFreezeService freeze,
         IPostCancelMonitorStarter postCancelMonitor,
         TimeProvider clock,
-        IPaymentOutcomeProcessor? paymentOutcomes = null)
+        IPaymentOutcomeProcessor? paymentOutcomes = null,
+        IPaidTransactionCompleter? paidTransactions = null)
     {
         _paymentOutcomes = paymentOutcomes;
+        _paidTransactions = paidTransactions;
         _db = db;
         _outbox = outbox;
         _audit = audit;
@@ -506,7 +509,13 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // T176 (⚠ PARA) — payments that became final during the hold are decided
         // now, so the answer carries the status they lead to.
         var run = await DecidePaymentsAsync(transaction.Id, "hold-release");
-        var currentStatus = run is { Decided: > 0 }
+        // T178 (⚠ PARA) — a payout confirmed during the hold completes the
+        // transaction now. After the payments, so that their decision still sees
+        // ITEM_DELIVERED. Two steps, two commits: neither undoes the release or
+        // the other, and each has its own periodic scan.
+        var completed = _paidTransactions is not null
+            && await _paidTransactions.CompleteAfterCommitAsync(transaction.Id);
+        var currentStatus = completed || run is { Decided: > 0 }
             ? await _db.Set<Transaction>().AsNoTracking()
                 .Where(t => t.Id == transaction.Id)
                 .Select(t => t.Status)

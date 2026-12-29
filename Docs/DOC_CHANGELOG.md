@@ -169,7 +169,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-29 (**T179 — v3.76 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+2026-12-29 (**T179 — v3.77 (⚠ PARA):** §12.10 "Takılan ödeme": araç yapıldı, uygulama ayrıntıları; "Belirsiz gönderimin çözümü": yordam DEPLOY_RUNBOOK §R, onaylanmış ama kaydı olmayan nonce eksik sayılır, nonce'u başka işlemin kullandığı satırı araç açmaz, denetim kaydı `OUTBOUND_ROW_SETTLED`. §12.13 T179 satırı.)
+
+2026-12-29 (**T178 — v3.76 (⚠ PARA):** §3.3 iptal sonrası izlemenin dakikalık yeniden kurulması; §5.3 `PayoutCompletedEvent` satırı: dondurulmuş işlemi dondurmanın kaldırılması ya da dakikalık tarama tamamlar, olay yeniden yayınlanmaz; §12.2 kanala bakmayan işler listesine iki iş; §12.13'ün iki ön koşulu karşılandı.)
 
 2026-12-29 (**T181 — v3.75 (⚠ PARA):** §12.2 satır 1, 4–8 ve 15 yapıldı, satır 29'un kanalı bağlandı. Satır 5: yasağı yalnız saymak değil, pazar yeri işleminde hiç hesaplamamak gerekir; çağıranlar `TransactionCancellationService`, `TimeoutExecutor` ve `DeadlineScannerJob`. Satır 15: zaman sayılmayan değerler genişledi (eksik, 0, negatif, 2020'den eski, taşan). Tabloda olmayan iki okuyucu yazıldı: satır 31 `UserProfileService` (U2) ve "değişmeyenler"e `BlockchainPayoutVerifier`. §12.7: `BlockTime` P2P'de yazılır, P2P kararı bakmaz.)
 
@@ -362,7 +364,9 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T179 — v4.53 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+2026-12-29 (**T179 — v4.54 (⚠ PARA):** yeni §9.37: AD66–AD70, kanıt tablosu, hata kodları, denetim kaydı. Uç sayımı: Admin 45, REST 94, genel 96. AD52–AD65 pazar yerine ayrılmıştır.)
+
+2026-12-29 (**T178 — v4.53 (⚠ PARA):** §9.22 RESUME: satıcı ödemesi dondurma sırasında onaylandıysa `status` `COMPLETED` döner. Alan eklenmedi.)
 
 2026-12-29 (**T181 — v4.52:** §5.2 U2'nin `completedTransactionCount`'u ve §7.1 T1 yalnız P2P işlemleridir; §13.9'un T1, U2 satırı yapıldı. Pazar yeri işlemi henüz olmadığı için cevaplar bugün aynıdır.)
 
@@ -462,7 +466,9 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-29 (**T179 — v3.78 (⚠ PARA):** §3.3b `POST /api/transfer/search` (TRON); §3.7.6 `replacesRevertedTxHash` ve `POST /api/transfer/signing-record` (Ethereum); §11.5 günlük kaybında `outbound.dispatch_paused` adımı DEPLOY_RUNBOOK §D'de.)
+2026-12-29 (**T179 — v3.79 (⚠ PARA):** §3.3b `POST /api/transfer/search` (TRON); §3.7.6 `replacesRevertedTxHash` ve `POST /api/transfer/signing-record` (Ethereum); §11.5 günlük kaybında `outbound.dispatch_paused` adımı DEPLOY_RUNBOOK §D'de.)
+
+2026-12-29 (**T178 — v3.78:** §3.4 "İptal sonrası izlemenin yeniden kurulması" tablosu; index tahmini boşluğunun (1). yolu artık iptal sonrası adresleri de kapsar; §11.6 servis yeniden başlayınca geçmiş okumasının CU bedeli. Kapanışta: aylık bütçeye kaç yeniden başlatmanın sığdığı tablosu; "ayda ~5 yeniden başlatmayı karşılar" cümlesi yanlıştı, yalnız ara turu sayıyordu.)
 
 2026-12-29 (**T180 — v3.77 (⚠ PARA):** doğrulama tur 1 sonrası §3.7.4 ve §11.6: turun bıraktığı adresler için 1 saatlik ara tur ve yükü, "Servis yeniden başlarsa" düzeltildi (başlangıç bloğu verilen adreste taban sıfırdır, fark görülür), `read_failed` yükü. Yapımda: §3.7.4 mutabakat 6 saatte bir, atlanan tur 1 saat sonra, düşen parça yeniden okunur; §11.1 üç satır "yapıldı"; §11.6 sabit yük düzeltildi (~6,4 → ~6,1 M CU / ay: zamanlayıcısı olmayan "ağ ücreti okumaları" çıktı, sıcak cüzdan izleyicisi girdi; sahte sağlayıcıyla sayıldı, sağlayıcı faturası ölçülmedi); §11.7 kota reddinin tanımı ve bütçe serisi; §11.8 sınır kalktı.)
 
@@ -671,6 +677,8 @@
 ## DEPLOY_RUNBOOK.md
 
 2026-12-29 (**T179 (⚠ PARA):** yeni §R: belirsiz satırın listelenmesi, gönderimi durdurma ve bekleme, ağ başına kanıt, sonucun hazır SQL dosyasıyla iki kişiyle yazılması, yeniden gönderme aracı, T172t'den önceki TRON satırları. §D adım 7: yordam bitene kadar `outbound.dispatch_paused` açık; adım 3–4, §J.5, §M.5 ve §N.8'in "araç yoktur" cümleleri §R'ye bağlandı.)
+
+2026-12-29 (**T178:** §J.3 "servisten sonra backend'i de yeniden başlatın" yordamı kaldırıldı, yerine yeni davranış ve yeniden başlatma bedeli; §K.10 kurulum notu.)
 
 2026-12-29 (**T181 kapanışı:** §N.7: eski sürümden sonra yeniden kurulumda P2P sayacı geri kalabilir, sonraki işlemde düzelir.)
 

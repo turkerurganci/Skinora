@@ -44,7 +44,7 @@ Hata düzeltmesi değil, yeni araç; ayrı bir "önce kırmızı" commit'i yok. 
 | 5 | T172t ve T177 yeniden | ✓ | `A_Reopened_Payout_Waits_For_A_Hold_A_Dispute_And_The_Sanctions_List`, `A_Reopened_Payout_Of_A_Transaction_That_Turns_To_Refund…` |
 | 6 | O2 yarışları | ✓ | `OutboundRowRetryRaceTests` (9) |
 | 7 | Denetim kaydı, dört dil, §N.8 | ✓ | `catalog-parity.test.ts` (41); DEPLOY_RUNBOOK §N.8 |
-| 8 | Önce 06, 07, 04 | ✓ | 06 v6.65, 07 v4.53, 04 v4.36 (öneriler ⚠ ile) |
+| 8 | Önce 06, 07, 04 | ✓ | 06 v6.65, 07 v4.54, 04 v4.36 (öneriler ⚠ ile) |
 | 9 | Beyan yok; yordam; üç sonuç; §D adımı | ✓ | DEPLOY_RUNBOOK §R, §D; `UnknownOutcomeProcedureTests` |
 | 10 | Ağ başına ölçüt; Ethereum'da gerçekten yeniden gönderim | ✓ (taklit zincir) | `Not_Paid_The_Tool_Accepts…`, `Nothing_Is_Written_Before…`, `Replacement.test.ts` |
 | 11 | Eski metin kalmadı | ✓ | §M.5, §N.8; "T179 ile gelir" taraması temiz |
@@ -124,7 +124,7 @@ Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez ge
 
 ## Altyapı
 
-- **Geçiş:** bir tane, `20261228235617_T179_OutboundRowRetries`; yalnız kendi tablosu, kısıtları ve dizinleri. Geri alma, kayıt varsa `50179` ile durur. T181 (#436) main'e bu sırada girdi: dal taşınırken geçiş adı ve model görüntüsü yeniden üretilmelidir.
+- **Geçiş:** bir tane, `20261228235617_T179_OutboundRowRetries`; yalnız kendi tablosu, kısıtları ve dizinleri. Geri alma, kayıt varsa `50179` ile durur. T181'in iki geçişinden sonra gelir (aşağıda "Main ile birleştirme").
 - **Ayar:** yok.
 - **Kurulum sırası:** iki zincir servisi ve backend birlikte. Eski servisle backend açılırsa araç "zincir servisi cevap vermedi" der ve reddeder.
 - **Paralel işler:** T178 ve T181'in dosyalarına dokunulmadı.
@@ -132,6 +132,26 @@ Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez ge
 ## Başlangıç durumu
 
 Çalışma ağacı temizdi. Main'in son bitmiş üç CI koşusu yeşildi: 52407827439, 52402233944, 52402164894. Bağımlılık T177 ✓ (PR #432).
+
+## Main ile birleştirme (2026-12-29)
+
+`origin/main` iki adımda alındı: `7da8ae1b` (T181, #436) ve iş sürerken giren `7019a4aa` (T178, #437). Çakışma yalnız belgelerde ve `EnumTests.cs`'teydi; üretim kodunda yalnız bir yorumdaki bölüm numarası değişti.
+
+- **Belgeler:** 05 v3.77, 06 v6.65, 07 v4.54, 08 v3.79. 06 §2.33'ü T181 aldı; `OutboundRowRetryStatus` §2.35 oldu. Backlog yeniden sayıldı: 94 aktif / 191 çözülmüş, main ile aynı. Enum sayısı 36.
+- **Geçiş:** sıra T181, T181, T179. Model görüntüsü EF'e yeniden ürettirildi (deneme geçişi boş çıktı, silindi), T179'un `Designer`'ı birleşik modelden; `Up` / `Down` değişmedi. `has-pending-model-changes` temiz; prova testleri (boş ve dolu veritabanı) yeşil.
+- **T181 kolonları:** `BlockTime`, `PaymentTimingDecision` ve `RefundEvaluatedAt` yalnız gelen ödemeye aittir; açılan giden satırda boştur, araca ekleme gerekmedi. Araç ve SQL kanala bakmaz: `MARKETPLACE` işleminde aynı retler ve tek gönderim (`A_Marketplace_Payout_…`, 6 durum).
+- **`PayoutReleasedAt`:** araç dokunmaz, 05 §12.10'a göre yalnız `MarketplacePayoutReleaseJob` (T201) boşaltır. O iş çalışmadan satır araçla açılırsa eski yer dolu kalır; "yer baştan istenir" kuralını T201 sağlamalıdır. Bugün alanı okuyan ve yazan kod yok.
+- **T178:** araçla açılan ödeme dondurma sırasında onaylanınca kaldırma ya da dakikalık tarama işlemi bir kez tamamlar; dondurmada gelen ikinci ödeme önce karara bağlanır (`ReopenedPayoutCompletionTests`, iki ağ, 4 durum).
+
+| Küme (birleşik ağaç) | Sonuç |
+|---|---|
+| Birim testler (CI süzgeci) | 3.553 / 3.553 |
+| API: `OutboundRow*`, yordam, araç uçları, T178 etkileşimi | 242 / 242 |
+| API: T176 ve T181 geçiş provaları, blok zamanı, T178, T172t, T177 | 207 / 207 |
+| Transactions: kanal ve sözleşme | 154 / 154 |
+| TRON servisi · Ethereum servisi (vitest, `tsc`) | 914 · 1.058, temiz |
+
+Birim koşusunda 16 bildirim testi önce kırmızıydı: komutta LocalDB değişkeni yoktu, testler Docker aradı. Değişkenle yeniden koşuda 271 / 271. İlk birleştirmenin yüklü koşusunda `T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(TimedOut)` bir kez düştü (gerçek sokette zaman aşımı); son koşuda yeşil. API entegrasyonunun tamamı yeniden koşulmadı, CI'a kaldı.
 
 ## Commit'ler ve PR
 

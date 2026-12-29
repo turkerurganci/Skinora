@@ -330,7 +330,10 @@ public static class TransactionsModule
         // reconciler arms every open payment window, re-arms after a backend or
         // sidecar restart, and disarms (stamping MonitoringStatus = STOPPED)
         // once the deposit has been swept or the transaction went terminal.
+        // T178 — the cancelled addresses inside their 30-day window get the same
+        // per-minute re-arm; the registrar schedules both jobs.
         services.AddScoped<EnsurePaymentMonitorJob>();
+        services.AddScoped<EnsurePostCancelMonitorJob>();
         services.AddHostedService<EnsurePaymentMonitorJobRegistrar>();
 
         // The inline fast path, wired through the outbox by the
@@ -402,6 +405,14 @@ public static class TransactionsModule
         services.AddScoped<MediatR.INotificationHandler<
             Skinora.Shared.Events.PayoutCompletedEvent>>(sp =>
             sp.GetRequiredService<PayoutCompletedConsumer>());
+        // T178 (⚠ PARA) — the consumer above skips a held transaction and its
+        // event does not come again; the hold release and a per-minute scan
+        // (OutgoingTransferJobsRegistrar) complete it. AdminTransactionService
+        // takes it as an optional last parameter; without this line the release
+        // would run without it (HeldPayoutCompositionTests).
+        services.AddScoped<PaidTransactionCompleter>();
+        services.AddScoped<IPaidTransactionCompleter>(sp =>
+            sp.GetRequiredService<PaidTransactionCompleter>());
 
         // WP2 — buyer payment refund. The three terminal-cancel paths
         // (delivery timeout, admin-cancel AD19, emergency-hold-release-cancel
@@ -420,7 +431,8 @@ public static class TransactionsModule
         // T51 user-cancel, T59 admin-cancel + emergency-hold release CANCEL,
         // T47 DeadlineScannerJob). The MediatR notification handler picks
         // up the outbox event and calls the sidecar; the recovery hook
-        // replays persisted POST_CANCEL_* state on host start.
+        // replays persisted POST_CANCEL_* state on host start, and
+        // EnsurePostCancelMonitorJob (T178) every minute after that.
         services.AddScoped<IPostCancelMonitorStarter, PostCancelMonitorStarter>();
         services.AddScoped<PostCancelMonitorStartDispatcher>();
         services.AddScoped<MediatR.INotificationHandler<
