@@ -2693,6 +2693,102 @@ namespace Skinora.Shared.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Skinora.Transactions.Domain.Entities.OutboundRowRetry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlockchainTransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DecisionEvidence")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PreviousTxHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ProposalEvidence")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("ProposedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RowFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockchainTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_OutboundRowRetries_Row_Open")
+                        .HasFilter("[Status] = 'PROPOSED'");
+
+                    b.HasIndex("DecidedByAdminId");
+
+                    b.HasIndex("ProposedByAdminId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_OutboundRowRetries_Status");
+
+                    b.HasIndex("BlockchainTransactionId", "DecidedAt")
+                        .HasDatabaseName("IX_OutboundRowRetries_BlockchainTransactionId_DecidedAt");
+
+                    b.ToTable("OutboundRowRetries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OutboundRowRetries_Approved_DifferentAdmin", "([Status] <> 'APPROVED') OR ([DecidedByAdminId] IS NOT NULL AND [DecidedByAdminId] <> [ProposedByAdminId])");
+
+                            t.HasCheckConstraint("CK_OutboundRowRetries_Approved_Evidence", "([Status] <> 'APPROVED') OR ([DecisionEvidence] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_OutboundRowRetries_Decision_Fields", "([Status] = 'PROPOSED' AND [DecidedByAdminId] IS NULL AND [DecidedAt] IS NULL) OR ([Status] <> 'PROPOSED' AND [DecidedByAdminId] IS NOT NULL AND [DecidedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_OutboundRowRetries_Network_Known", "[Network] IN ('TRON', 'ETHEREUM')");
+                        });
+                });
+
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.PartnerInventoryObservation", b =>
                 {
                     b.Property<long>("Id")
@@ -3939,6 +4035,28 @@ namespace Skinora.Shared.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Skinora.Transactions.Domain.Entities.OutboundRowClosure", b =>
+                {
+                    b.HasOne("Skinora.Transactions.Domain.Entities.BlockchainTransaction", "BlockchainTransaction")
+                        .WithMany()
+                        .HasForeignKey("BlockchainTransactionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Skinora.Users.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("BlockchainTransaction");
+                });
+
+            modelBuilder.Entity("Skinora.Transactions.Domain.Entities.OutboundRowRetry", b =>
                 {
                     b.HasOne("Skinora.Transactions.Domain.Entities.BlockchainTransaction", "BlockchainTransaction")
                         .WithMany()

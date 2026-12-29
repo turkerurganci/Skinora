@@ -1,0 +1,20 @@
+{
+  "record": {
+    "generation": 0,
+    "hashes": ["0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"],
+    "replaces": null,
+    "nonceConflict": false,
+    "mined": {
+      "txHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "status": 0,
+      "final": true
+    }
+  },
+  "sender": {
+    "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+    "journalNext": 7,
+    "latestNonce": 7,
+    "pendingNonce": 7,
+    "missingNonces": 0
+  }
+}

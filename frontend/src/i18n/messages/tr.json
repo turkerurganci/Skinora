@@ -589,7 +589,12 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Giden satır kapatma geri çevrildi",
       "OUTBOUND_TRANSFER_APPROVED": "Giden ödeme onaylandı",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Depozit iade tavanı serbest bırakıldı",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı",
+      "OUTBOUND_ROW_RETRY_PROPOSED": "Yeniden gönderme istendi",
+      "OUTBOUND_ROW_RETRY_APPROVED": "Yeniden gönderme onaylandı",
+      "OUTBOUND_ROW_RETRY_REJECTED": "Yeniden gönderme isteği reddedildi",
+      "OUTBOUND_ROW_RETRY_REFUSED": "Yeniden gönderme geri çevrildi",
+      "OUTBOUND_ROW_SETTLED": "Belirsiz gönderimin sonucu yazıldı"
     }
   },
   "adminTransactions": {

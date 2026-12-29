@@ -441,8 +441,9 @@ public static class PayoutRefundExclusivity
     /// Exclusive lock on the transaction's row until the caller's database
     /// transaction ends. Writing the row (unchanged) also moves its
     /// <c>RowVersion</c>: a writer that read it earlier cannot save over the claim.
+    /// The retry tool (T179) takes the same lock before it opens a failed row.
     /// </summary>
-    private static async Task LockTransactionAsync(
+    public static async Task LockTransactionAsync(
         AppDbContext db, Guid transactionId, CancellationToken cancellationToken)
     {
         var updated = await db.Set<Transaction>()

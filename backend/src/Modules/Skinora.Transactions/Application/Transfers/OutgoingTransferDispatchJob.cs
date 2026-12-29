@@ -836,7 +836,8 @@ public sealed class OutgoingTransferDispatchJob
             DepositIndex: depositIndex,
             DepositAddress: depositAddress,
             FeeCapUsd: feeCapUsd,
-            FromHotWallet: refundSource == RefundSource.HotWallet);
+            FromHotWallet: refundSource == RefundSource.HotWallet,
+            ReplacesRevertedTxHash: await RetriedRows.ReplacedHashAsync(_db, row, cancellationToken));
 
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
@@ -933,7 +934,7 @@ public sealed class OutgoingTransferDispatchJob
     /// A refusal speaks only for its own attempt, so it clears the stamp only
     /// when this attempt set it — except on a network whose service answers from
     /// its journal by row id (Ethereum): there "deferred" means the id was never
-    /// signed at all. Two Ethereum refusals say the opposite, that something WAS
+    /// signed at all. Some Ethereum refusals say the opposite, that something WAS
     /// signed under the id (<see cref="SignedUnderThisIdCodes"/>).
     /// </remarks>
     private static bool NothingWasSigned(
@@ -948,7 +949,10 @@ public sealed class OutgoingTransferDispatchJob
 
     /// <summary>Refusals of the Ethereum service that mean the row id already has a signed transaction.</summary>
     private static readonly IReadOnlySet<string> SignedUnderThisIdCodes =
-        new HashSet<string>(StringComparer.Ordinal) { "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT" };
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT", "REVERTED_HASH_MISMATCH",
+        };
 
     private async Task HandleSuccessAsync(
         BlockchainTransaction row,
