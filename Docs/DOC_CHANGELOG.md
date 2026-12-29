@@ -658,6 +658,8 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2026-12-29 (**T181 kapanışı:** §N.7: eski sürümden sonra yeniden kurulumda P2P sayacı geri kalabilir, sonraki işlemde düzelir.)
+
 2026-12-29 (**T180 (⚠ PARA):** doğrulama tur 1 sonrası §K.10 madde 4 (ilk tur, bırakılan adresler ve ara tur) ve §J.2 bayatlama satırı. Yapımda: §B mutabakat aralığı 21.600.000 ve yeni `ETHEREUM_RPC_MONTHLY_CU_BUDGET`; §J.2 üç yeni alarm, 6 saate göre metinler; §K.10 kurulum notu (sunucu `.env`'indeki eski aralık değiştirilir); §P.4 / §P.5 40 para alarmı; §P.7 Ethereum kotası ve pano.)
 
 2026-12-29 (**T176 dar tur 2 kapanışı (⚠ PARA):** §K.10 inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede yapılacak; §M.5 karar verilemeyen ödeme.)

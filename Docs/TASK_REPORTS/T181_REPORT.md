@@ -1,8 +1,24 @@
 # T181 — Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
 
 ---
+
+## Doğrulama — tur 1: ✓ PASS (2026-12-29)
+
+Bağımsız doğrulama `640aa559` üstünde yapıldı. 11 kabul kriteri ✓; S1, S2, S3 bulgu yok; 32 bozmanın 32'si kırmızı; CI `52399307215` yeşil. Yedi küçük not (S4):
+
+| # | Not | Yapılan |
+|---|---|---|
+| N1 | `PaymentTimingDecision`'ı yazan görev T199 diye geçiyordu; doğrusu T200 | 06'nın iki yeri ve bu raporun "Known Limitations" maddesi düzeltildi |
+| N2 | S05 özeti yeni sayaçtan değil farktan hesaplanıyor; yarıda kesilen tamamlamada P2P sayısı sonraki hesaba kadar bir eksik görünebilir (yalnız gösterim) | Değişmedi, burada kayıtlı |
+| N3 | İade açılmasa da alıcıya "iade edildi" bildirimi gider | Backlog `RefundNoticeSentWhenRefundNotOpened` 🟡 |
+| N4 | Eski sürüm çalışırsa P2P sayacı geri kalır | DEPLOY_RUNBOOK §N.7 |
+| N5 | Gelecekteki blok zamanı kabul ediliyor | Backlog `FutureBlockTimeAccepted` ⚪ |
+| N6 | İtibar yenileyicisindeki "yalnız sorumlu tarafı damgalar" yorumu yanlış | `CounterpartyTimeoutExtendsCancelBan` satırına eklendi |
+| N7 | Bütün geçmişi içeren düz betik dolu veritabanında 207 verir | Değişmedi: DEPLOY_RUNBOOK §K.4 "Güncelleme" zaten yalnız aralık betiğini istiyor |
+
+**Taşıma.** `git rebase --onto origin/main 418c2040` (`origin/main` = `6280bdda`; T176 ve T180 birleşmiş). Çakışma yalnız belgelerdeydi; 05'in sürümü T180 ile çakıştığı için v3.75 oldu. Kod farkı taşımadan önceki T181 farkıyla aynı (33 dosya); derleme 0 hata, `has-pending-model-changes` temiz. Testler taşıma sonrası yerelde yeniden koşulmadı; CI'da koşar.
 
 ## Yapılan İşler
 
@@ -138,14 +154,14 @@ Alıcı ödemeyip süre dolduğunda, iptal sınırını daha önce aşmış **sa
 - Geçiş: iki (yukarıda), T176'nınkinden sonra. Ortam değişkeni, Docker, yeni bağımlılık: yok.
 
 ## Commit & PR
-- Dal: `task/T181-satis-kanali`; taban `9cebdcb4` (T176, #433, birleşmedi)
-- Commit: `5e6339ae` (kod ve geçişler) · `6fa0c6e6` (testler) · `a1cfa99a` (test sırası düzeltmesi) · belgeler ve rapor (bu commit)
-- PR: #436 (taslak). **T176 (#433) birleşmeden birleştirilmez.**
+- Dal: `task/T181-satis-kanali`; taban `origin/main` `6280bdda` (yapım sırasında `9cebdcb4`, doğrulamada `418c2040`)
+- Commit (taşıma sonrası): `7b87cb9d` (kod ve geçişler) · `80abb60f` (testler) · `aa3bafb1` (test sırası düzeltmesi) · belgeler, rapor ve kapanış
+- PR: #436
 - CI: yönetici izler
 
 ## Known Limitations / Follow-up
-1. `RefundEvaluatedAt`'i T200, `PayoutReleasedAt`'i T201, zaman kararlarını T199 yazar.
-2. Dal T176 birleşince `git rebase --onto origin/main 9cebdcb4` ile taşınacak.
+1. `RefundEvaluatedAt`'i ve zaman kararlarını T200, `PayoutReleasedAt`'i T201 yazar.
+2. Dal `git rebase --onto origin/main 418c2040` ile taşındı (yukarıda).
 
 ## Notlar
 - Working tree: başlangıçta temiz (`C:\projects\Escrow-T181`, `9cebdcb4`'ten); sonda yalnız kancanın yazdığı `BYPASS_LOG` satırları.

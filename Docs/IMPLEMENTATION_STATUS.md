@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-29 — T181 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #436, T176 birleşmeden birleştirilmez; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
+**Son güncelleme:** 2026-12-29 — T181 ✓ (PR #436, doğrulama tur 1 PASS; F10; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -415,7 +415,7 @@
 | T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ⬚ Bekliyor |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
 | T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ Tamamlandı — PR #435, doğrulama tur 1 PASS (2026-12-29) |
-| T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, bağımsız doğrulama bekliyor (PR #436; T176 birleşmeden birleştirilmez) |
+| T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ✓ Tamamlandı — PR #436, doğrulama tur 1 PASS (2026-12-29) |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ⬚ Bekliyor |

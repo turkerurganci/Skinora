@@ -556,7 +556,7 @@ Kesinleşmiş bir alıcı ödemesinin (`BUYER_PAYMENT`) kalıcı sonucu (05 §12
 
 ### 2.34 PaymentTimingDecision *(T181)*
 
-Blok zamanı bilinmeyen pazar yeri ödemesinde yöneticinin kararı (05 §12.7). P2P'de kullanılmaz; bugün hiçbir kod yazmaz (T199).
+Blok zamanı bilinmeyen pazar yeri ödemesinde yöneticinin kararı (05 §12.7). P2P'de kullanılmaz; bugün hiçbir kod yazmaz (T200).
 
 | Değer | Açıklama |
 |-------|----------|
@@ -2495,7 +2495,7 @@ Satış yasağı: `OccurredAt > max(şimdi − pencere, SalesFaultsCountedFrom)`
 | `Transaction` | `PayoutApprovedByAdminId` | guid | NULL, FK → User | Onaylayan. Ödeme kaydı doğarken ikisi `BlockchainTransaction.ApprovedAt` ve `ApprovedByAdminId`'ye kopyalanır |
 | `Transaction` | `PayoutApprovedAmount` | decimal(18,6) | NULL | Yöneticinin gördüğü tutar. Ödeme kaydı bundan büyük doğarsa onay kopyalanmaz |
 | `BlockchainTransaction` | `BlockTime` | datetime | NULL | **Geldi (T181, §3.8).** Gelen ödemenin girdiği bloğun zamanı (webhook `blockTimestampMs`). Webhook değeri 0, negatif, eksik ya da zaman olamayacak kadar eski veya büyükse gelmemiş sayılır, NULL yazılır. İki kanalda da yazılır; karar yalnız pazar yerinde. Geçişten önceki satırlarda NULL kalır |
-| `BlockchainTransaction` | `PaymentTimingDecision` | string(10) | NULL | **⚠ PARA. Kolon geldi (T181, §3.8); yazan kod T199.** `BlockTime`'ı olmayan pazar yeri ödemesinde yöneticinin kararı: `IN_TIME` (süresinde say) ya da `REFUND` (iade et). Kim, ne zaman ve neden: denetim kaydı (§9.9). Bir kez yazılır |
+| `BlockchainTransaction` | `PaymentTimingDecision` | string(10) | NULL | **⚠ PARA. Kolon geldi (T181, §3.8); yazan kod T200.** `BlockTime`'ı olmayan pazar yeri ödemesinde yöneticinin kararı: `IN_TIME` (süresinde say) ya da `REFUND` (iade et). Kim, ne zaman ve neden: denetim kaydı (§9.9). Bir kez yazılır |
 | `BlockchainTransaction` | `PaymentOutcome` | string(20) | NULL | **⚠ PARA. Geldi (T176, §3.8); iki kanalda da yazılır.** Kesinleşmiş ödemenin kalıcı sonucu: `ACCEPTED`, `REFUND_QUEUED`, `REFUND_BLOCKED`, `AWAITING_DECISION` (05 §12.7). Boş = henüz işlenmedi, sonraki turda işlenir. İki sonuç sonradan değişebilir: `AWAITING_DECISION` (karar ya da işlemin sonucuyla) ve `REFUND_BLOCKED` → `REFUND_QUEUED` (günlük tartma). İade adresi bulunamayan satır da `REFUND_BLOCKED` olur (olağan akışta olamaz, 02 §4.4). Eski satırlara sonuçları T176'nın geçişi yazdı, yoksa sonuçlanmış ödemeler yeniden iade edilirdi. P2P'de eşik altı satır da `REFUND_BLOCKED` olur, ama günlük tartma yalnız pazar yeri kanalını seçer ve `RefundEvaluatedAt` P2P'de boş kalır (öneriyle kaydedildi — ⚠) |
 | `BlockchainTransaction` | `RefundEvaluatedAt` | datetime | NULL | **⚠ PARA. Kolon geldi (T181, §3.8); yazan kod T200.** Eşik altı kalan (`REFUND_BLOCKED`) ödemenin son tartıldığı an. Sonuçla birlikte yazılır, 24 saatte bir yenilenir (05 §12.7). İade adresi bulunamadığı için `REFUND_BLOCKED` olan satırda NULL kalır; o satır tartılmaz |
 | `BlockchainTransaction` | `RefundSourcePaymentId` | guid | NULL, FK → BlockchainTransaction | **⚠ PARA. Geldi (T176, §3.8); iki kanalda da yazılır.** İade satırının hangi ödeme satırına ait olduğu. "Gelen ve iade edilmemiş tutar" bundan hesaplanır: ödeme − (iadelerin `Amount` + `GasFee` toplamı) |
