@@ -1,6 +1,39 @@
 # T223 — Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
+
+---
+
+## Doğrulama — tur 1: ✓ PASS (2026-12-29)
+
+Bağımsız doğrulama `976a3081` üstünde yapıldı. Dokuz kriterin yedisi ✓, ikisi (8 belgeler, 9 bozmalar) kabul edilebilir ~; 11 bulgu: S1 1, S3 1, S4 9. 29 tek bozmanın 24'ü kırmızı, 5'i yeşildi. CI `52582426428` yeşil. Yarış denemesinde 400 işin hiçbiri iki kez çalışmadı. Kapanışta üretim kodunun davranışı değişmedi (yalnız yorum).
+
+| # | Bulgu | Yapılan |
+|---|---|---|
+| S1-1 (⚠ PARA) | Runbook ve backlog düzenli işlerin kilidini yanlış adla veriyordu | `HangFire:recurring-jobs:lock`. Belge, yorum ve alarm metinlerindeki bütün kilit adları Hangfire 1.8.18 koduyla karşılaştırıldı; başka yanlış yok |
+| S3-1 (⚠ PARA) | Kurtarıcının beklenen durum denetimi sınanmıyordu; kalkınca 400 işin 385'i yinelendi | `AJobTakenAfterItWasListed_IsNotQueuedAgain` (4); iş, listeleme ile taşıma arasında başka duruma geçirilir, zamanlamaya bağlı değil |
+| S4-1 | Bekçinin adım yalıtımı ve döngü yakalaması sınanmıyordu | `AStepThatThrows_…` (6), `APassThatFailsOutright_IsFollowedByTheNextOne` |
+| S4-2 | Yeni halka kaydı ve tur bitişi sınanmıyordu | `ASilentChain_IsGivenOneLink_PerStopLimit`, `TheEndOfARun_IsRecorded` |
+| S4-3, S4-5, S4-6 | Saat geri alınması; taşınamayan gecikmiş iş; işi olmayan kayıtlar | Backlog `JobChainKeeperEdgeCases` ⚪ |
+| S4-4 | Outbox kilidinde canlı uzun tur ölü görünebilir | Runbook §R.3: önce panoda `Processing`, bekleme 15 dakika |
+| S4-7 | "Üçü birden: backend durmuş olabilir" yanlıştı | `rules.yml` ve §R.1: veritabanı ya da bekçi; backend durursa `backend-down` |
+| S4-8 | Açılış telafisi hata verirse kesinti unutulur | Yorum düzeltildi; uyan backlog satırı yoktu, `FailedRecoveryPassIsForgotten` ⚪ açıldı |
+| S4-9 | Kilit adları sorguda 32 harfte kesilir | §R.3'e yazıldı (LocalDB'de altı adla ölçüldü) |
+
+**Main ile birleştirme.** `origin/main` `6d875770` (#443) dala birleştirildi; çakışma yalnız runbook'un "Son güncelleme" satırındaydı, iki tarafın cümlesi de kaldı.
+
+**Kapanış bozmaları (hepsi kırmızı, geri alındı):**
+
+| # | Bozma | Kırmızı olan |
+|---|---|---|
+| M23 | Beklenen durum verilmez | `AJobTakenAfterItWasListed_…` 4/4 |
+| M24 | Adım yalıtımı yok | `AStepThatThrows_…` 5/6 (altıncısı M25) |
+| M25 | Outbox adımının yakalaması yok | `AStepThatThrows_…(outbox)` |
+| M26 | Döngü yakalaması yok | `APassThatFailsOutright_…` |
+| M27 | Yeni halka kaydı yok | `ASilentChain_…` |
+| M28 | Tur bitişi yazılmaz | `TheEndOfARun_IsRecorded` |
+
+**Kapanış testleri:** T223, alarm ve alarm kuralı testleri 398/398 (LocalDB, main birleştikten sonra; 13'ü yeni); `scripts/grafana/*.test.mjs` 39/39; `dotnet format` temiz. Bütün paket CI'da koşar.
 
 ---
 
@@ -15,7 +48,7 @@ Talimattaki çıkarım ("iş `FailedState`'e taşındı, zincir öyle öldü") g
 | Saat | Günlük | Ne gösterir |
 |---|---|---|
 | 04:52:26 | `5 state change attempt(s) failed… moving job to the FailedState` (yalnız bir kez) | Ölçüldü. Ama Hangfire bu geçişi de aynı kopuk bağlantıyla yazar (1.8.18 kodu), o da düşer: iş büyük olasılıkla `Failed` değil **`Scheduled` kaldı** |
-| 04:53:32 | `DelayedJobScheduler recovered from the Faulted state after 00:01:06` | Sonraki yoklama bir dakika bekleyip vazgeçti: süre, zamanlayıcı kilidinin zaman aşımıyla aynı |
+| 04:53:32 | `DelayedJobScheduler recovered from the Faulted state after 00:01:06` | Sonraki yoklama kilidi alamadı: 66 sn = 60 sn kilit zaman aşımı + 5 sn yoklama arası + ~1 sn. Kilit boş olsaydı ~6 sn olurdu |
 | 04:54:01 → 04:56:02 | Ödeme `CONFIRMED`; işlemi dakikalık tarama tamamladı, `PayoutCompletedConsumer` hiç çalışmadı | Outbox 2 dakikadan uzun süre ölüydü; düzenli işler çalışıyordu |
 
 **Çıkarılan neden:** kopan bağlantının sunucudaki oturumu açık kaldı ve `HangFire:locks:schedulepoller` kilidini tuttu. O sürede yalnız üç zincir değil, **hiçbir gecikmeli iş** çalışmaz; Hangfire bunu yalnız Debug düzeyinde yazar. LocalDB'de denendi: oturum yalnız kapatılınca zincir ~11 sn'de döndü; kilit başka oturumda tutulunca aynı iki günlük satırı çıktı ve outbox, kilit bırakılana kadar (~143 sn) ölü kaldı. E2E'de kilidi kimin tuttuğu doğrudan **görülmedi**, 66 saniyelik süreden çıkarıldı.
@@ -70,8 +103,8 @@ Kurtarılan ödeme süresi işi geç çalışır; iş durumu ve süreyi çalış
 | 5 | Tek seferlik işler | ✓ | Yukarıdaki tablo; `APaymentTimeoutAndItsWarning_RunOnce_…` |
 | 6 | Görünürlük ve alarm | ✓ | `JobChainAlarmTests`: gerçek bekçi, gerçek ölçümler, `rules.yml`'deki eşik; üç alarm da çalıp susuyor, bekçi durunca da çalıyor. Grafana'nın kendisinde koşulmadı |
 | 7 | O1 | ✓ | Üç işin kodu değişmedi (yalnız yorum ve günlük metni); aralıklar aynı. Tek fark: fazla zincirler biter |
-| 8 | Belgeler | ✓ | 09 §13.4, §13.5; 05 §4.4, §5.1, §9.2, §9.3; DEPLOY_RUNBOOK §R, §P.4, §K.10 |
-| 9 | Bozma | ✓ | Aşağıda |
+| 8 | Belgeler | ✓ (doğrulamada ~; S1-1 kapanışta düzeltildi) | 09 §13.4, §13.5; 05 §4.4, §5.1, §9.2, §9.3; DEPLOY_RUNBOOK §R, §P.4, §K.10 |
+| 9 | Bozma | ✓ (doğrulamada ~; eksik beş koruma kapanışta sınandı) | Aşağıda ve "Kapanış bozmaları" |
 
 ## Test Sonuçları
 
@@ -87,7 +120,7 @@ Kurtarılan ödeme süresi işi geç çalışır; iş durumu ve süreyi çalış
 
 ## Bozma tablosu
 
-Her koruma tek tek bozuldu, testler koşuldu, dosya geri alındı. **22/22 kırmızı.** M19 ilk koşuda yeşil kaldı (bir saatlik sınırın testi yoktu); test eklendi, yeniden koşuldu.
+Aşağıdaki 22 bozma tek tek yapıldı, testler koşuldu, dosya geri alındı: **22/22 kırmızı.** Tablo yapımda eksikti: doğrulama, bozulunca testleri yeşil kalan beş koruma daha buldu; onlar kapanışta sınandı (M23–M28, yukarıda). M19 ilk koşuda yeşil kaldı (bir saatlik sınırın testi yoktu); test eklendi, yeniden koşuldu.
 
 | # | Bozma | Kırmızı olan |
 |---|---|---|
@@ -122,7 +155,7 @@ Bozma koşularından ikisi, makine doluyken (üç görev birlikte) ek kırmızı
 
 1. **Eşikler (öneri — ⚠):** kurtarma 20 sn, yeniden başlatma 2 dk, alarm 5 dk. Tarayıcının tek turu 5 dakikayı aşarsa `job-chain-stopped` çalar; tur bitince susar.
 2. **Süren tur 15 dakika korunur.** Turun ortasında donan (ölmeyen) bir iş 15 dakikadan önce değiştirilmez; alarm 6. dakikada çalar.
-3. **Düzenli işler kurtarılmıyor, yalnız alarm.** Aynı hata ödeme gönderimini durdurabilir; elle çözüm §R.3, backlog `RecurringJobsHaveNoRescuer` 🟡. Kapsam dışı bırakıldı; para gecikir, kaybolmaz.
+3. **Düzenli işler kurtarılmıyor, yalnız alarm.** Aynı hata ödeme gönderimini durdurabilir; elle çözüm §R.3, backlog `RecurringJobsHaveNoRescuer` 🟡 (gerçek parayla açılıştan önce karara bağlanır). Kapsam dışı bırakıldı; para gecikir, kaybolmaz.
 4. **Dağıtıcının kendi kilidi** ölü oturumda kalırsa zincir çalışır ama kuyruk ilerlemez; `outbox-not-draining` yakalar (backlog `DispatcherLockHeldByDeadSession` ⚪).
 5. **Failed iş kurtarması Hangfire'ın sebep metnine bakar** (1.8.18). Hangfire yükseltilip metin değişirse bu yol susar; zincirleri 2 dakikalık yol yine kurtarır, tek seferlik işler kurtarılmaz.
 6. E2E'de kilidi kimin tuttuğu çıkarımdır (yukarıda).
@@ -150,7 +183,7 @@ Gerçek uç: yok — dış istek atan kod değişmedi.
 
 ## Known Limitations / Follow-up
 
-- Backlog: `SelfReschedulingChainDies` 🔴 (doğrulama geçince kapanır), `RecurringJobsHaveNoRescuer` 🟡, `DispatcherLockHeldByDeadSession` ⚪.
+- Backlog: `SelfReschedulingChainDies` kapandı; açık: `RecurringJobsHaveNoRescuer` 🟡, `DispatcherLockHeldByDeadSession` ⚪, `JobChainKeeperEdgeCases` ⚪, `FailedRecoveryPassIsForgotten` ⚪.
 - §R sorguları sunucuda denenmedi (bağlanma yasağı).
 
 ## Notlar

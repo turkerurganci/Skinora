@@ -682,6 +682,8 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2026-12-29 (**T223 kapanışı (⚠ PARA):** §R.3'te düzenli işlerin kilit adı düzeltildi (`HangFire:recurring-jobs:lock`), adın sorguda nasıl göründüğü, `outbox-dispatcher` kilidinde önce `Processing` denetimi ve 15 dakika; §R.1 üç zincir birden: veritabanı ya da bekçi.)
+
 2026-12-29 (**T223 (⚠ PARA):** yeni §R (duran iş zinciri: alarm, salt okur sorgular, kilidi tutan oturum); §P.4'e üç alarm (43 para kuralı); §K.10'a T223 kurulumu.)
 
 2026-12-29 (**T182:** §K.10'a T182 kurulumu: doğrulama sorguları, `Down` kuralı, elle açmanın sonucu.)

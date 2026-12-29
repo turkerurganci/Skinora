@@ -2505,7 +2505,8 @@ groups:
     rules:
       # The keeper restarts a chain after 120 s of silence, so 5 min means the
       # restart did not work (or the keeper itself is not running: the series
-      # is a time, it ages when nobody writes it).
+      # is a time, it ages when nobody writes it). A stopped backend has no
+      # series at all: this rule then reads vector(0) and backend-down fires.
       - uid: job-chain-stopped
         title: Kendini Yenileyen Arka Plan İşi Durdu
         condition: C
@@ -2549,7 +2550,8 @@ groups:
             sonuç: outbox-dispatcher durduysa kesinleşen ödeme işlemi ilerletmez, bildirim
             çıkmaz; deadline-scanner durduysa süresi dolan işlem kapanmaz; heartbeat
             durduysa yeniden başlatma sonrası süre telafisi yanlış hesaplanır. Üçü birden
-            geldiyse backend'in kendisi ya da veritabanı durmuş olabilir. Adımlar:
+            geldiyse veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o
+            yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
             DEPLOY_RUNBOOK §R.
 
       # A row is PENDING only until the dispatcher first reads it (a failed one

@@ -10,7 +10,8 @@ namespace Skinora.API.Monitoring;
 /// or a Hangfire job, the two things they report on.
 /// <para>
 /// Times are published, not ages: if the keeper that writes them stops, the last
-/// value keeps ageing and the alarm still fires.
+/// value keeps ageing and the alarm still fires. A backend that stops takes the
+/// series with it; <c>backend-down</c> reports that.
 /// </para>
 /// </summary>
 public sealed class PrometheusJobChainObserver : IJobChainObserver
