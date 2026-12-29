@@ -65,9 +65,11 @@ public sealed class TransactionEligibilityService : ITransactionEligibilityServi
         var limits = await _limitsProvider.GetAsync(cancellationToken);
         var flagged = await _flagChecker.HasActiveAccountFlagAsync(userId, cancellationToken);
 
+        // 05 §12.2 row 4 (T181) — P2P's limits count P2P transactions only.
         var activeCount = await _db.Set<Transaction>()
             .AsNoTracking()
-            .Where(t => t.SellerId == userId && _activeStatuses.Contains(t.Status))
+            .Where(t => t.SellerId == userId && _activeStatuses.Contains(t.Status)
+                        && t.Channel == TransactionChannel.P2P)
             .CountAsync(cancellationToken);
 
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
@@ -188,9 +190,10 @@ public sealed class TransactionEligibilityService : ITransactionEligibilityServi
         // Per 02 §14.3 the new-account limit caps the *seller's* lifetime
         // transactions until the period elapses — completed + cancelled count
         // because the user has used their starter quota in either case.
+        // 05 §12.2 row 4 (T181) — P2P transactions only.
         var startedCount = await _db.Set<Transaction>()
             .AsNoTracking()
-            .Where(t => t.SellerId == userId)
+            .Where(t => t.SellerId == userId && t.Channel == TransactionChannel.P2P)
             .CountAsync(cancellationToken);
 
         return (true, startedCount, limits.NewAccountTransactionLimit);

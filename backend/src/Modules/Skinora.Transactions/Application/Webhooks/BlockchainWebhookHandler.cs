@@ -39,6 +39,11 @@ namespace Skinora.Transactions.Application.Webhooks;
 /// row without a result; the service's retry of the webhook, the periodic scan,
 /// a hold release, a timeout or a cancel decides it.
 /// </para>
+///
+/// <para>
+/// T181 (05 §12.2 row 15) — the block time the service reports is stored on
+/// every incoming row (<c>BlockTime</c>). No P2P decision reads it.
+/// </para>
 /// </summary>
 public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
 {
@@ -122,6 +127,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             ActualTokenAddress = null,
             Status = BlockchainTransactionStatus.DETECTED,
             BlockNumber = null,
+            BlockTime = ReadBlockTime(data.BlockTimestampMs, data.TxHash, correlationId),
             ConfirmationCount = 0,
             CreatedAt = _clock.GetUtcNow().UtcDateTime,
         };
@@ -287,6 +293,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             Token = paymentAddress.ExpectedToken,
             ActualTokenAddress = data.ActualContractAddress,
             BlockNumber = null,
+            BlockTime = ReadBlockTime(data.BlockTimestampMs, data.TxHash, correlationId),
             CreatedAt = nowUtc,
         };
         // T172f (⚠ PARA) — recorded final, see MarkReportedFinal.
@@ -377,6 +384,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             // CHECK accepts — 20 on TRON, nothing reported on Ethereum (T148).
             Status = BlockchainTransactionStatus.CONFIRMED,
             BlockNumber = null,
+            BlockTime = ReadBlockTime(data.BlockTimestampMs, data.TxHash, correlationId),
             ConfirmationCount = BlockchainNetworkPolicy.For(paymentAddress.Network)
                 .RecordedConfirmationCount(null),
             ConfirmedAt = nowUtc,
@@ -427,6 +435,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             // active monitor is gone, so no payment-confirmed will follow: this
             // report is the row's confirmation.
             MarkReportedFinal(recorded, _clock.GetUtcNow().UtcDateTime);
+            recorded.BlockTime ??= ReadBlockTime(data.BlockTimestampMs, data.TxHash, correlationId);
             await _db.SaveChangesAsync(cancellationToken);
             await _paymentOutcomes.ProcessTransactionAsync(recorded.TransactionId, correlationId, cancellationToken);
             _logger.LogInformation(
@@ -478,6 +487,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             Token = token,
             ActualTokenAddress = null,
             BlockNumber = null,
+            BlockTime = ReadBlockTime(data.BlockTimestampMs, data.TxHash, correlationId),
             CreatedAt = nowUtc,
         };
         // T172f (⚠ PARA) — a late payment is never followed by a
@@ -660,6 +670,33 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// No payment of the platform is older. A value below it is not a block
+    /// time: a missing field, 0, or seconds sent as milliseconds (January 1970).
+    /// </summary>
+    private static readonly DateTimeOffset EarliestBlockTime = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// T181 (⚠ PARA) — the reported block time, or NULL when it cannot be one.
+    /// NULL means "not known": the marketplace then asks an admin, whereas a
+    /// wrong old date would count a late payment as in time (05 §12.7). A bad
+    /// value never rejects the webhook, the payment itself is still recorded.
+    /// </summary>
+    private DateTime? ReadBlockTime(long? blockTimestampMs, string txHash, string correlationId)
+    {
+        if (blockTimestampMs is { } ms
+            && ms >= EarliestBlockTime.ToUnixTimeMilliseconds()
+            && ms <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+        {
+            return DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime;
+        }
+
+        _logger.LogWarning(
+            "Webhook for {TxHash} carries no usable block time ({BlockTimestampMs}); recorded without one. correlationId={CorrelationId}",
+            txHash, blockTimestampMs, correlationId);
+        return null;
     }
 
     private static bool TryParseMonitoringStatus(string value, out MonitoringStatus status)

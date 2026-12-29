@@ -203,6 +203,27 @@ public class BlockchainTransaction
     /// </summary>
     public Guid? RefundSourcePaymentId { get; set; }
 
+    /// <summary>
+    /// T181 — incoming rows: the time of the block the transfer is in, as the
+    /// chain service reported it (<c>blockTimestampMs</c>). NULL = not reported,
+    /// or a row from before T181. P2P records it and decides nothing by it; the
+    /// marketplace decides whether a payment was in time (05 §12.7, T199).
+    /// </summary>
+    public DateTime? BlockTime { get; set; }
+
+    /// <summary>
+    /// T181 (⚠ PARA) — an admin's decision on a payment without a
+    /// <see cref="BlockTime"/> (05 §12.7). Marketplace only; nothing writes it yet (T200).
+    /// </summary>
+    public PaymentTimingDecision? PaymentTimingDecision { get; set; }
+
+    /// <summary>
+    /// T181 (⚠ PARA) — when a payment below the refund minimum was last weighed
+    /// (05 §12.7). Marketplace only: a P2P row stays NULL and is not weighed
+    /// again. Nothing writes it yet (T200).
+    /// </summary>
+    public DateTime? RefundEvaluatedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime? ConfirmedAt { get; set; }
 

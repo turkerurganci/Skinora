@@ -85,6 +85,12 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
                 "ItemTraceConfirmedAt IS NULL OR ItemTraceKey IS NOT NULL");
             t.HasCheckConstraint("CK_Transactions_TraceFirstSeenContext",
                 "BuyerTraceFirstSeenContext IS NULL OR BuyerTraceFirstSeenContext IN (2, 16)");
+
+            // --- CHECK: the marketplace's fields follow the channel (T181, 06 §3.5) ---
+            // Also the list of legal channels: a row that is neither fails.
+            t.HasCheckConstraint("CK_Transactions_Channel",
+                "(Channel = 'P2P' AND PaymentGraceEndsAt IS NULL AND DeliveryTimeoutMinutes IS NULL AND PayoutReleasedAt IS NULL) " +
+                "OR (Channel = 'MARKETPLACE' AND PaymentGraceEndsAt IS NOT NULL AND DeliveryTimeoutMinutes IS NOT NULL)");
         });
 
         // --- Primary key ---
@@ -94,6 +100,12 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         // --- Status ---
         builder.Property(t => t.Status)
             .IsRequired();
+
+        // T181 — existing rows, and rows written without naming it, are P2P.
+        builder.Property(t => t.Channel)
+            .IsRequired()
+            .HasMaxLength(20)
+            .HasDefaultValue(TransactionChannel.P2P);
 
         // --- Parties ---
         builder.Property(t => t.SellerId)
@@ -337,5 +349,10 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.HasIndex(t => new { t.Status, t.PayoutEligibleAt })
             .HasFilter("[Status] = 'ITEM_DELIVERED'")
             .HasDatabaseName("IX_Transactions_Settlement_Pending");
+
+        // T181 — a seller's open marketplace orders (06 §9.10).
+        builder.HasIndex(t => new { t.SellerId, t.Status })
+            .HasFilter("[Channel] = 'MARKETPLACE'")
+            .HasDatabaseName("IX_Transactions_SellerId_Status_Marketplace");
     }
 }

@@ -115,9 +115,11 @@ public sealed class FraudPreCheckService : IFraudPreCheckService
         // flag that still counts towards the rolling window) but excludes
         // soft-deleted rows. CANCELLED_* rows are kept as well — a sudden
         // burst of cancellations is itself a signal worth surfacing.
+        // 05 §12.2 row 6 (T181) — P2P transactions only.
         var aggregate = await _db.Set<Transaction>()
             .AsNoTracking()
             .Where(t => t.SellerId == sellerId
+                        && t.Channel == TransactionChannel.P2P
                         && !t.IsDeleted
                         && t.CreatedAt >= cutoff)
             .GroupBy(_ => 1)
@@ -151,10 +153,12 @@ public sealed class FraudPreCheckService : IFraudPreCheckService
         var minAgeDays = await ReadIntSettingAsync(DormantMinAgeDaysKey, cancellationToken);
         if (minAgeDays is null or < 0) return null;
 
+        // 05 §12.2 row 6 (T181) — completed P2P transactions; marketplace sales
+        // do not wake a dormant account in P2P.
         var seller = await _db.Set<User>()
             .AsNoTracking()
             .Where(u => u.Id == sellerId)
-            .Select(u => new { u.CreatedAt, u.CompletedTransactionCount })
+            .Select(u => new { u.CreatedAt, u.P2PCompletedTransactionCount })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (seller is null) return null;
@@ -162,7 +166,7 @@ public sealed class FraudPreCheckService : IFraudPreCheckService
         var accountAgeDays = Math.Max(0, (int)(nowUtc - seller.CreatedAt).TotalDays);
 
         if (!FraudDetectionCalculator.IsDormantAnomaly(
-                seller.CompletedTransactionCount,
+                seller.P2PCompletedTransactionCount,
                 accountAgeDays,
                 quotedPrice,
                 minAgeDays.Value,

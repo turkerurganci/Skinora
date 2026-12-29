@@ -688,6 +688,28 @@ public class EnumTests
         Assert.Equal(4, Enum.GetValues<PaymentOutcome>().Length);
     }
 
+    // ── TransactionChannel (2) · PaymentTimingDecision (2) — T181 ───
+
+    [Theory]
+    [InlineData(nameof(TransactionChannel.P2P))]
+    [InlineData(nameof(TransactionChannel.MARKETPLACE))]
+    public void TransactionChannel_ShouldContainExpectedValue(string valueName)
+    {
+        Assert.True(Enum.IsDefined(typeof(TransactionChannel), Enum.Parse<TransactionChannel>(valueName)));
+        Assert.Equal(2, Enum.GetValues<TransactionChannel>().Length);
+        // A transaction whose creator sets no channel is P2P.
+        Assert.Equal(TransactionChannel.P2P, default);
+    }
+
+    [Theory]
+    [InlineData(nameof(PaymentTimingDecision.IN_TIME))]
+    [InlineData(nameof(PaymentTimingDecision.REFUND))]
+    public void PaymentTimingDecision_ShouldContainExpectedValue(string valueName)
+    {
+        Assert.True(Enum.IsDefined(typeof(PaymentTimingDecision), Enum.Parse<PaymentTimingDecision>(valueName)));
+        Assert.Equal(2, Enum.GetValues<PaymentTimingDecision>().Length);
+    }
+
     // ── Cross-cutting ───────────────────────────────────────────────
 
     [Fact]
@@ -705,7 +727,8 @@ public class EnumTests
         // 28 since T157 added OutboundRowClosureStatus (06 §2.27);
         // 32 since T172s added LoginRejectionReason, VisitDeviceType, VisitEventKind
         // and VisitEndReason (06 §2.28–§2.31);
-        // 33 since T176 added PaymentOutcome (06 §2.32).
-        Assert.Equal(33, enumTypes.Count);
+        // 33 since T176 added PaymentOutcome (06 §2.32);
+        // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34).
+        Assert.Equal(35, enumTypes.Count);
     }
 }
