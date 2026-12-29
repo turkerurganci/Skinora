@@ -135,4 +135,4 @@ Zincire, sağlayıcıya, sunucuya bağlanılmadı. Birleşmeden önce bir kez ge
 
 ## Commit'ler ve PR
 
-`bd091932` kod, testler, betikler · ardından belgeler ve rapor · PR #PRNO
+`bd091932` kod, testler, betikler · ardından belgeler ve rapor · PR #439
