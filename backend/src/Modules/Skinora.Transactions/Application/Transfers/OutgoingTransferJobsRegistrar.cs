@@ -6,7 +6,7 @@ using Skinora.Shared.BackgroundJobs;
 namespace Skinora.Transactions.Application.Transfers;
 
 /// <summary>
-/// Registers the two outbound-transfer Hangfire recurring jobs at startup
+/// Registers the outbound-transfer Hangfire recurring jobs at startup
 /// (T73). Mirrors <c>EnsurePaymentAddressJobRegistrar</c>'s
 /// <see cref="IServiceScopeFactory"/> pattern so the singleton hosted service
 /// does not capture scoped dependencies.
@@ -75,6 +75,13 @@ public sealed class OutgoingTransferJobsRegistrar : IHostedService
                 Settlement.SettlementVerificationJob.RecurringJobId,
                 job => job.Execute(),
                 Settlement.SettlementVerificationJob.Cron);
+
+            // T178 — completes what the confirmation could not: a transaction
+            // whose payout confirmed while it was frozen.
+            scheduler.AddOrUpdateRecurring<PaidTransactionCompleter>(
+                PaidTransactionCompleter.RecurringJobId,
+                job => job.Execute(),
+                PaidTransactionCompleter.Cron);
         }
         catch (Exception ex)
         {
