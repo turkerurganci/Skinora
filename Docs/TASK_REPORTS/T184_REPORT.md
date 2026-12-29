@@ -68,7 +68,7 @@ Yeni kilit (`MarketplaceAccounts`) sıranın **ilk** kilididir. Ters sıra için
 | 9 | İki ortak sınıf, P2P çağırır | ✓ | `BuyerConditions`, `HandoverConditions` |
 | 10 | Sıra, kod, Steam okuma sayısı aynı | ✓ | `LifecycleConditionOrderTests` (3): `f94dde95`'te değiştirilmemiş kodda yeşil, taşımadan sonra (`ffb2ff2c`) aynı dosyayla yeşil |
 | 11 | İkinci kopya yok | ✓ | `SharedConditionsTests`: iki serviste koşul portu kalmadığını denetler |
-| 12 | O1, O3, O7 | ✓ | İstisna 2 ve 6; ortak sınıflarda istisna yok. Belgeler güncel. Yeni kod SteamID yazmaz: ret logunda satıcının iç kimliği, asset kimliği ve sipariş kimliği var |
+| 12 | O1, O3, O7 | ✓ | İstisna 2 ve 6; ortak sınıflarda istisna yok. Belgeler güncel. O7: `Nothing_Personal_Reaches_The_Log` ret, ilan kapanması, hesap kapatma ve silme koşusunun bütün loglarında SteamID, ad, adres ve takas bağlantısı arar. "P2P testleri değişmeden geçer" için aşağıdaki "Değişen mevcut testler"e bakın |
 
 ## Doğrulama Kontrol Listesi
 
@@ -77,17 +77,70 @@ Yeni kilit (`MarketplaceAccounts`) sıranın **ilk** kilididir. Ters sıra için
 
 ## Bozma denemeleri
 
-@@MUT@@
+Her bozma ayrı uygulandı, test koşuldu, geri alındı. "Kırmızı" sütunu düşen test sayısıdır.
+
+| # | Bozma | Kırmızı | Yakalayan (örnek) |
+|---|---|---|---|
+| M01 | P2P işlem açma satırı kilitlemez | 7 | `Private_Sale_Against_Buy_The_Order_First`, `Private_Sale_Against_Publish_*` (2) |
+| M02 | Kilitte kullanıcı sırası yok | 1 | `Two_People_Locked_In_Opposite_Order_Do_Not_Deadlock` |
+| M03 | Satır yokken kilit sessiz geçer | 1 | `The_Lock_Refuses_To_Run_Without_A_Transaction_Or_Without_A_Row` |
+| M04 | Satırı açan çağrı kilitten sonra | 10 / 14 | `PrivateSaleReservationTests` (yalnız bu sınıfla koşuldu: istekler zaman aşımına kadar bekliyor) |
+| M05 | Bekleyen sipariş denetimi yok | 3 | `An_Order_Waiting_For_The_Seller_Refuses_The_Private_Sale` |
+| M06 | İlan ayrı veritabanı işleminde kapanır | 3 | `When_The_Transaction_Is_Not_Saved_The_Listing_Stays_Open` |
+| M07 | İlan kapanmaz | 5 | `An_Open_Listing_Closes_And_The_Answer_Names_It` |
+| M08 | `RESERVED` ilan da kapanır | 1 | `A_Listing_Whose_Order_Has_Just_Ended_Is_Left_To_Its_Own_Step` |
+| M09 | Bekleyen inceleme geri çekilmez | 2 | `An_Open_Listing_Closes_And_The_Answer_Names_It` |
+| M10 | Kapatma, kilit altında yeniden denetlemez | 2 | `Closing_An_Account_Against_Buy_The_Order_First` |
+| M11 | Silme, kilit altında yeniden denetlemez | 4 | Aynı test ve `Deleting_An_Account_Against_Buy_The_Deletion_First` |
+| M12 | Hesap kapatma ve silme kilitlemez | 6 | Aynı iki test |
+| M13 | Yeniden denemede EF izleyicisi temizlenmez | 1 | `A_Deletion_That_Was_The_Victim_Starts_Over_Cleanly` |
+| M14 | Yeniden deneme yok | 4 | `A_Deadlock_Victim_Is_Run_Again_Without_Asking_Steam_Again` |
+| M15 | Yeniden deneme sınırı 3 | 2 | `After_Two_Retries_The_Request_Fails_The_Way_It_Does_Today` |
+| M16 | Silmede takas bağlantısı boşalmaz | 6 | `Deletion_Empties_The_Persons_Own_Fields_On_Orders` |
+| M17 | Silmede satıcı adresi boşalmaz | 2 | Aynı test ve `Nothing_That_Identifies_The_Person_…` |
+| M18 | Silmede alıcı adresi boşalmaz | 2 | Aynı |
+| M19 | İşleme dönüşen siparişte adres de boşalır | 2 | `Deletion_Empties_The_Persons_Own_Fields_On_Orders` |
+| M20 | Silmede ilanlar kapanmaz | 2 | `Deletion_Closes_Every_Open_Listing_And_Keeps_The_Item` |
+| M21 | `PublicId` değişmez | 3 | `Deletion_Renames_The_Marketplace_Account_…` |
+| M22 | Tamamlanan satış sayısı sıfırlanmaz | 1 | Aynı |
+| M23 | Bekleyen sipariş kapatmayı ve silmeyi engellemez | 6 | `An_Order_Waiting_For_The_Seller_Blocks_Closing_For_Both_Sides` |
+| M24 | Adres sayımı siparişi saymaz | 1 | `A_Waiting_Order_Counts_Among_The_Transactions_Using_An_Address` |
+| M25 | Alıcı: takas bağlantısı, iade adresinden önce denetlenir | 2 / 3 | `LifecycleConditionOrderTests` |
+| M26 | Satıcı: eşya izi, alıcının kimlik doğrulayıcısından sonra denetlenir | 1 / 3 | Aynı |
+| M27 | Bekçi servis kaydında yok | 2 / 3 | `TwoChannelEndpointTests` |
+| M28 | Ret logu SteamID yazar | 1 / 1 | `Nothing_Personal_Reaches_The_Log` |
+
+28 bozmanın 28'i son testlerle kırmızı. İkisi ilk turda testlerin zayıf olduğunu gösterdi, testler düzeltildi:
+
+- **M01:** ilk hâlde "sipariş önce" ve "ilan önce" yarışları kilit silinince de yeşil kalıyordu. Satırı açan ön okuma da aynı kilidi beklediği için yarış hiç oluşmuyordu. Rakip artık istek bu okumayı geçtikten sonra kilitliyor.
+- **M15:** test sınırı üretim sabitinden okuduğu için değişikliği görmedi. Sayılar artık testte açık yazıyor.
 
 ## Test Sonuçları
 
-@@TEST@@
+| Koşu (LocalDB) | Sonuç |
+|---|---|
+| Birim, bütün çözüm (CI süzgeci) | 3635/3635 |
+| `Skinora.Marketplace.Tests` (hepsi) | 148/148 |
+| `Skinora.Transactions.Tests` entegrasyon | 908/908 (`PublicId` düzeltmesinden önce; o düzeltme yalnız `Skinora.Marketplace`'te) |
+| `Skinora.API.Tests` entegrasyon | 1394/1399; kalan 5 test tek başına koşulunca yeşil |
+| `Skinora.Users.Tests` | Entegrasyon testi yok; birim testleri yukarıda |
+| `dotnet format --verify-no-changes --severity error` | temiz |
 
-**Değişen mevcut testler:** yok. Yeni dosyalar: `LifecycleConditionOrderTests`, `SharedConditionsTests`, `PrivateSaleReservationTests`, `TwoChannelRaceTests`, `AccountClosingTests`, `TwoChannelTestBase`, `TwoChannelEndpointTests`.
+**API koşusundaki 5 test.** Beşi de SQL Server zaman aşımıyla düştü (bağlantı ya da komut). Makinede aynı LocalDB'yi kullanan üç görev daha vardı; işlemci %76–96 doluydu. Aynı beş test ayrı koşulunca bütün çeşitleriyle 23/23 yeşil. Kesin sonuç CI'dadır.
+
+**İlk API koşusu 90 testte kırmızıydı ve gerçekti:** 89'u test temizliği, biri aşağıdaki hata.
+
+**Değişen mevcut testler (O1 için karar doğrulayıcının):** iki dosya, yalnız temizlik. `TransactionLifecycleEndpointTests.Reset` ve `AccountLifecycleEndpointTests.Reset`, kullanıcıları silmeden önce `MarketplaceAccounts` satırlarını siler (T182'nin `AuthSteamEndpointTests`'te yaptığının aynısı). Testler kullanıcıyı doğrudan yazdığı için satır ilk istekte açılıyor ve kullanıcıyı tutuyor. Hiçbir beklenti değişmedi. Bu iki dosya 05 §12.2'nin sekiz dosyalık listesinde değildir; aynı bölümün son paragrafına yazıldı.
+
+**Yeni dosyalar:** `LifecycleConditionOrderTests`, `SharedConditionsTests`, `PrivateSaleReservationTests`, `TwoChannelRaceTests`, `AccountClosingTests`, `TwoChannelTestBase`, `TwoChannelEndpointTests`.
 
 ## Gerçek uç
 
 Yok: görev dış uca istek eklemez.
+
+## Testin yakaladığı hata
+
+`Delete_TosNotAccepted_Succeeds_AndAnonymizes` hesap silmede 500 aldı: yeni `PublicId` sorgunun içinde üretiliyordu ve EF bunu yalnız SQL Server'da çevirebiliyor (`NEWID()`), bu testler SQLite kullanıyor. Üretim etkilenmezdi (gerçek SQL Server testleri yeşildi). Değer artık C# tarafında üretilir. Hata ilk API koşusunda, temizlik hatalarının arasında duruyordu.
 
 ## Altyapı Değişiklikleri
 
@@ -95,7 +148,7 @@ Geçiş, ayar, ortam değişkeni ve paket değişikliği yok.
 
 ## Commit & PR
 
-- `f94dde95` karşılaştırma testi (taşımadan önce), `ffb2ff2c` ortak sınıflar, `3aa3713f` kilit ve hesap kapatma; ardından yarış testleri, belgeler ve rapor.
+- `f94dde95` karşılaştırma testi (taşımadan önce), `ffb2ff2c` ortak sınıflar, `3aa3713f` kilit ve hesap kapatma; `196276c2` yarış ve log testleri, `50a54b79` belgeler; ardından `PublicId` düzeltmesi, iki test temizliği ve raporun son hâli.
 - PR: #000
 
 ## Notlar

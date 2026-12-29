@@ -1236,7 +1236,7 @@ Modül: `Skinora.Marketplace` (**T182 ile geldi**: tablolar, ayarlar, kayıt dos
 
 P2P ödemesinin ortak tavanda beklemesi (satır 20, 02 §24.1 istisna 14) bu listeye ek **gerektirmez**: bugün hiçbir backend testi `DAILY_OUTFLOW_LIMIT_EXCEEDED` cevabını kullanmıyor (kodda arandı, 2026-12-27). İki zincir servisinin testleri servisin reddini sınar; servis değişmediği için onlar da değişmez.
 
-Kullanıcı satırlarını silen test hazırlığı (`AuthSteamEndpointTests.ResetFakes`) T182'den beri önce `MarketplaceAccounts` satırlarını siler; beklentiler aynıdır. Gerçek kayıt yolundan kullanıcı açan her yeni test aynısını yapar.
+Kullanıcı satırlarını silen test hazırlığı (`AuthSteamEndpointTests.ResetFakes`) T182'den beri önce `MarketplaceAccounts` satırlarını siler; beklentiler aynıdır. T184'ten beri P2P işlem açma, hesap kapatma ve silme de eksik satırı açar; `TransactionLifecycleEndpointTests` ve `AccountLifecycleEndpointTests` temizliği aynısını yapar. Kullanıcı silen her test önce bu satırları siler.
 
 **Değişmeyen ama bilinmesi gereken:** `ItemPriceCache` tablosu pazar yeri için **kullanılmaz**. P2P'nin fiyat denetimi (`PriceService`) önce bu tabloya, sonra kapalı duran fiyat istemcisine bakıyor; pazar yeri tabloyu doldursaydı P2P'nin denetimi kendiliğinden çalışmaya başlardı (02 §24.2 "P2P'nin fiyat denetimi bugünkü hâlinde kalır"). Pazar yerinin fiyatı ürün satırında durur (06 §9.3) ve kendi istemci kaydını kullanır.
 
