@@ -217,9 +217,11 @@ namespace Skinora.Shared.Persistence.Migrations
                     table.CheckConstraint("CK_MarketplaceOrders_Closed", "([Status] = 'CLOSED' AND [CloseReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] <> 'CLOSED' AND [CloseReason] IS NULL AND [ClosedAt] IS NULL)");
                     table.CheckConstraint("CK_MarketplaceOrders_CloseDetail", "([CloseDetail] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] IN ('SELLER_SIDE_BLOCK', 'SELLER_INVENTORY_PRIVATE', 'BUYER_SIDE_BLOCK')) OR ([CloseDetail] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] NOT IN ('SELLER_SIDE_BLOCK', 'SELLER_INVENTORY_PRIVATE', 'BUYER_SIDE_BLOCK')))");
                     table.CheckConstraint("CK_MarketplaceOrders_CloseNote", "([CloseNote] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] = 'ADMIN_CANCELLED') OR ([CloseNote] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ADMIN_CANCELLED'))");
+                    table.CheckConstraint("CK_MarketplaceOrders_CommissionAmount", "[CommissionAmount] >= 0");
                     table.CheckConstraint("CK_MarketplaceOrders_Converted", "([Status] = 'CONVERTED' AND [ConvertedAt] IS NOT NULL) OR ([Status] <> 'CONVERTED' AND [ConvertedAt] IS NULL)");
                     table.CheckConstraint("CK_MarketplaceOrders_Freeze", "([TimeoutFrozenAt] IS NULL AND [TimeoutFreezeReason] IS NULL AND [TimeoutRemainingSeconds] IS NULL) OR ([TimeoutFrozenAt] IS NOT NULL AND [TimeoutFreezeReason] IS NOT NULL AND [TimeoutRemainingSeconds] IS NOT NULL)");
                     table.CheckConstraint("CK_MarketplaceOrders_Parties", "[SellerId] <> [BuyerId]");
+                    table.CheckConstraint("CK_MarketplaceOrders_Price", "[Price] > 0");
                     table.CheckConstraint("CK_MarketplaceOrders_RestrictedParty", "([RestrictedParty] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] = 'ACCOUNT_RESTRICTED') OR ([RestrictedParty] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ACCOUNT_RESTRICTED'))");
                     table.CheckConstraint("CK_MarketplaceOrders_TotalAmount", "[TotalAmount] = [Price] + [CommissionAmount] + [NetworkFeeAmount]");
                     table.ForeignKey(

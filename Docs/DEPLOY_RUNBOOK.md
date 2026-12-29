@@ -1518,7 +1518,7 @@ chown --reference=secrets/trial/steam_platform_refresh_token.txt secrets/trial/s
    SELECT COUNT(*) FROM SystemSettings WHERE [Key] = 'marketplace.enabled' AND [Value] <> 'false';
    ```
    İlk sayı 0 değilse eski sürüm geçişten sonra çalışırken kullanıcı kaydolmuştur; zararsızdır, kod satırı ilk ihtiyaçta açar.
-4. Pazar yeri kapalı gelir ve panelden açılamaz (400). **Elle SQL ile açmayın:** backend bir sonraki açılışta başlamaz.
+4. Pazar yeri kapalı gelir ve panelden açılamaz (400). **Elle SQL ile açmayın:** açılış bunu her zaman yakalamaz. Fiyat kaynağı (`marketplace.steam_price_enabled`) kapalıysa backend bir sonraki açılışta başlamaz, P2P de durur; açıksa başlar ve hazır olmayan pazar yeri açık görünür. Öteki pazar yeri ayarlarını da SQL ile değiştirmeyin: tek ayarın sınırına yalnız panelde bakılır.
 5. **Geri dönüş:** `Down`, ilan, sipariş, inceleme, satıcı olayı ya da pazar yeri bildirimi varsa hiçbir şey silmeden durur (`THROW 50182`).
 
 **Açık kalanlar (⚠ — gerçek ağdan önce karar):**

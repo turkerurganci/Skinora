@@ -1497,7 +1497,7 @@ Admin tarafından yönetilen platform parametreleri.
 
 **Başlangıç parametreleri (02 §16.2):** Varsayılan sütununda "—" olan parametreler seed'de `Value = NULL, IsConfigured = false` olarak oluşturulur; lansman öncesi admin tarafından yapılandırılması zorunludur.
 
-Tablo seed sırasıyla (`SystemSettingSeed`) listelenir; toplam **79 anahtar** (T172g seed 84–86'yı ekledi — mutabakat iz ayarları; Id 83 `outbound.dispatch_paused` T172a'dır; T148 Ethereum'un sekiz satırını, T149 ağ ücreti politikasının üç satırını, T169 TRON'un en düşük satış tutarını ve ödeme açılış kapısını — seed 79–80, T169a ağ başına depozit iade günlük tavanını ekledi — seed 81–82). **T169 (2026-10-22):** env'den dolan `min_transaction_amount` / `max_transaction_amount` / `hot_wallet_limit` / `delivery_timeout_minutes` için kararlaştırılan değerler 10 / 2900 / 4000 / 720'dir (`.env.example`, DEPLOY_RUNBOOK §A); migration `T169_OwnerDecisions` bir satırı **yalnız hâlâ eski varsayılanı taşıyorsa** yeni değere çeker — admin'in değiştirdiği değer korunur. Platformun kendi cüzdan adresleri (`reconciliation.{hot,cold}_wallet_address`) 2026-09-16 custody turunda bu tablodan **çıkarıldı** (migration `RemovePlatformWalletAddressSettings`; seed index 55/56 boş, yeniden kullanılmamalı) — artık `HOT_WALLET_ADDRESS` / `COLD_WALLET_ADDRESS` ortam değişkenleridir (05 §3.3). Admin panelinde salt okunur görünürler ama `SystemSetting` satırları yoktur (07 §9.8 `isEditable: false`). Ethereum'un çifti de aynı biçimdedir (T148): `ETHEREUM_HOT_WALLET_ADDRESS` / `ETHEREUM_COLD_WALLET_ADDRESS`, panelde `blockchain.ethereum.{hot,cold}_wallet_address` olarak salt okunur. `Category`, DB kolonudur (07 §9.8'in API lehçesinden daha kaba — eşleme `SystemSettingsCatalog` kodundadır).
+Tablo seed sırasıyla (`SystemSettingSeed`) listelenir; toplam **129 anahtar** (veritabanından sayıldı, 2026-12-29; 44'ü §9.7'nin pazar yeri ayarıdır, T182. T172g seed 84–86'yı ekledi — mutabakat iz ayarları; Id 83 `outbound.dispatch_paused` T172a'dır; T148 Ethereum'un sekiz satırını, T149 ağ ücreti politikasının üç satırını, T169 TRON'un en düşük satış tutarını ve ödeme açılış kapısını — seed 79–80, T169a ağ başına depozit iade günlük tavanını ekledi — seed 81–82). **T169 (2026-10-22):** env'den dolan `min_transaction_amount` / `max_transaction_amount` / `hot_wallet_limit` / `delivery_timeout_minutes` için kararlaştırılan değerler 10 / 2900 / 4000 / 720'dir (`.env.example`, DEPLOY_RUNBOOK §A); migration `T169_OwnerDecisions` bir satırı **yalnız hâlâ eski varsayılanı taşıyorsa** yeni değere çeker — admin'in değiştirdiği değer korunur. Platformun kendi cüzdan adresleri (`reconciliation.{hot,cold}_wallet_address`) 2026-09-16 custody turunda bu tablodan **çıkarıldı** (migration `RemovePlatformWalletAddressSettings`; seed index 55/56 boş, yeniden kullanılmamalı) — artık `HOT_WALLET_ADDRESS` / `COLD_WALLET_ADDRESS` ortam değişkenleridir (05 §3.3). Admin panelinde salt okunur görünürler ama `SystemSetting` satırları yoktur (07 §9.8 `isEditable: false`). Ethereum'un çifti de aynı biçimdedir (T148): `ETHEREUM_HOT_WALLET_ADDRESS` / `ETHEREUM_COLD_WALLET_ADDRESS`, panelde `blockchain.ethereum.{hot,cold}_wallet_address` olarak salt okunur. `Category`, DB kolonudur (07 §9.8'in API lehçesinden daha kaba — eşleme `SystemSettingsCatalog` kodundadır).
 
 | Key | Category | DataType | Varsayılan | Açıklama |
 |-----|----------|----------|------------|----------|
@@ -1990,7 +1990,7 @@ Mobile Authenticator, hesap işareti, askı ve kapalı hesap burada saklanmaz; `
 | `CloseDetail` | string(40) | NULL | Engelin ne olduğu; kapalı liste ve her değerin sahibi 07 §13.7'de. Yalnız `SELLER_SIDE_BLOCK`, `SELLER_INVENTORY_PRIVATE` ve `BUYER_SIDE_BLOCK`'ta dolu. Karşı tarafa verilmez |
 | `CloseNote` | string(500) | NULL | Yöneticinin iptal gerekçesi (yalnız `ADMIN_CANCELLED`); iki taraf da görür |
 | `RestrictedParty` | string(10) | NULL | §2.45; yalnız `ACCOUNT_RESTRICTED`'da. Yalnız yönetici görür |
-| `Price`, `CommissionAmount`, `NetworkFeeAmount`, `TotalAmount` | decimal(18,6) | NOT NULL | Sipariş anında sabit; hesap §8.3 |
+| `Price`, `CommissionAmount`, `NetworkFeeAmount`, `TotalAmount` | decimal(18,6) | NOT NULL; `Price` > 0, `CommissionAmount` ≥ 0 | Sipariş anında sabit; hesap §8.3 |
 | `CommissionRate` | decimal(5,4) | NOT NULL | |
 | `Network` | string(20) | NOT NULL | |
 | `SellerPayoutAddress`, `BuyerRefundAddress` | string(50) | NULL | Sipariş anında dolu; yalnız §9.11 temizliğinde boşalır |
@@ -2671,9 +2671,23 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 | MarketplaceListing | `ADMIN_REMOVED` / `REVIEW_REJECTED` → `ClosedByAdminId` ve `CloseNote` dolu |
 | MarketplaceOrder | `CLOSED` ⇔ `CloseReason` ve `ClosedAt` dolu; `CONVERTED` ⇔ `ConvertedAt` dolu; `AWAITING_SELLER` → iki adres ve `BuyerTradeUrl` dolu |
 | MarketplaceOrder | `RestrictedParty` dolu ⇔ `CloseReason = 'ACCOUNT_RESTRICTED'`; `SellerId <> BuyerId`; `TotalAmount = Price + CommissionAmount + NetworkFeeAmount` |
+| MarketplaceOrder | ⚠ PARA: `Price > 0`; `CommissionAmount >= 0`. Toplam eşitliği tek başına eksi fiyatı yakalamaz |
 | MarketplaceOrder | Dondurma üçlüsü birlikte dolu ya da birlikte boş |
 | MarketplaceOrder | `CloseReason` `SELLER_SIDE_BLOCK` / `SELLER_INVENTORY_PRIVATE` / `BUYER_SIDE_BLOCK` ⇔ `CloseDetail` dolu; `ADMIN_CANCELLED` ⇔ `CloseNote` dolu |
 | MarketplaceReview | `Status` `APPROVED` / `REJECTED` → karar anı ve yöneticisi dolu; `REJECTED` → `DecisionNote` dolu |
+
+**Veritabanının tutmadığı kurallar (T182).** Aşağıdakiler yalnız belgede yazar; veritabanı aykırı satırı kabul eder. Kuralı, satırı yazan görevin kodu ve testi tutar:
+
+| Varlık | Kural | Görev |
+|---|---|---|
+| Hepsi | Durum, neden, ağ ve tür metinleri §2.35–§2.45'teki listelerdendir (elle yazılan `Status = 'FOO'` kabul edilir). Zorunlu metin boş olmaz | Yazan her görev |
+| MarketplaceListing | `IN_REVIEW` ilanda `ExpiresAt` boştur | T190 |
+| MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 |
+| MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 |
+| MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 |
+| MarketplaceOrder | `TimeoutFreezeReason` yalnız `MAINTENANCE` ya da `STEAM_OUTAGE`'dır | T194 |
+| MarketplaceSellerFault | `PeriodId` `NO_RESPONSE` ve `INVENTORY_PRIVATE`'ta doludur, öteki türlerde boştur. Boş bırakılırsa aynı dönem birden çok olay sayılır | T194 |
+| MarketplaceOrder | ⚠ PARA: `PayoutQueuedAt` yalnız `CONVERTED` siparişte dolar | T201 |
 
 **Performans:**
 
@@ -2697,7 +2711,7 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 
 ### 9.7 Sistem Ayarları
 
-Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T182; seed 89–132; 55 ve 56 yeniden kullanılmaz). Hiçbiri ortam değişkeninden doldurulmaz. Sınırı aşan ya da bağlı olduğu ayarla çelişen değer AD9'da reddedilir; aynı denetim açılışta da çalışır, elle yazılmış çelişkili değerle backend açılmaz. **Geçici kilit:** `marketplace.enabled` T207'ye kadar `true` yapılamaz.
+Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T182; seed 89–132; 55 ve 56 yeniden kullanılmaz). Hiçbiri ortam değişkeninden doldurulmaz. Sınırı aşan ya da bağlı olduğu ayarla çelişen değer AD9'da reddedilir; açılışta yalnız ayarlar arası denetim çalışır, elle yazılmış çelişkili değerle backend açılmaz. Tek ayarın sınırına ve geçici kilide **açılışta bakılmaz**: elle SQL ile yazılan sınır dışı değer yakalanmayabilir, bu yüzden değeri okuyan kod sınırı kendisi uygular. **Geçici kilit:** `marketplace.enabled` T207'ye kadar AD9'dan `true` yapılamaz.
 
 | Key | Tip | Varsayılan | Birim | Sınır |
 |---|---|---|---|---|

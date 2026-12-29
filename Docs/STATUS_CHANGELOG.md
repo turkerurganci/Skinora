@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
+
 **Önceki güncelleme:** 2026-12-29 — T178 ✓ (PR #437, doğrulama tur 1 PASS; F10; ⚠ PARA): dondurulmuşken onaylanan satıcı ödemesi işlemi tamamlar; iptal sonrası izleme dakikada bir yeniden kurulur.
 
 **Önceki güncelleme:** 2026-12-29 — T178 ⏳ (⚠ PARA, doğrulama bekliyor): dondurulmuşken onaylanan satıcı ödemesi işlemi tamamlar; iptal sonrası izleme dakikada bir yeniden kurulur.

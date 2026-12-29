@@ -92,6 +92,11 @@ public class MarketplaceSchemaTests : IntegrationTestBase
     [InlineData(Close + "'BUYER_WITHDREW', RestrictedParty = 'BUYER'", "CK_MarketplaceOrders_RestrictedParty")]
     [InlineData("RestrictedParty = 'BUYER'", "CK_MarketplaceOrders_RestrictedParty")]
     [InlineData("BuyerId = SellerId", "CK_MarketplaceOrders_Parties")]
+    [InlineData("Price = 0.000001, TotalAmount = 0.000001 + CommissionAmount + NetworkFeeAmount", null)]
+    [InlineData("Price = 0, TotalAmount = CommissionAmount + NetworkFeeAmount", "CK_MarketplaceOrders_Price")]
+    [InlineData("Price = -1, TotalAmount = -1 + CommissionAmount + NetworkFeeAmount", "CK_MarketplaceOrders_Price")]
+    [InlineData("CommissionAmount = 0, TotalAmount = Price + NetworkFeeAmount", null)]
+    [InlineData("CommissionAmount = -0.000001, TotalAmount = Price - 0.000001 + NetworkFeeAmount", "CK_MarketplaceOrders_CommissionAmount")]
     [InlineData("TotalAmount = TotalAmount + 0.000001", "CK_MarketplaceOrders_TotalAmount")]
     [InlineData("TotalAmount = TotalAmount - 0.000001", "CK_MarketplaceOrders_TotalAmount")]
     [InlineData("TimeoutFrozenAt = " + Now + ", TimeoutFreezeReason = 'MAINTENANCE', TimeoutRemainingSeconds = 60", null)]
@@ -150,7 +155,7 @@ public class MarketplaceSchemaTests : IntegrationTestBase
         var existing = await Context.Database.SqlQueryRaw<string>(
             "SELECT [name] AS [Value] FROM sys.check_constraints WHERE [name] LIKE 'CK[_]Marketplace%'").ToListAsync();
 
-        Assert.Equal(18, existing.Count);
+        Assert.Equal(20, existing.Count);
         Assert.Equal(existing.Order(StringComparer.Ordinal), tested);
     }
 

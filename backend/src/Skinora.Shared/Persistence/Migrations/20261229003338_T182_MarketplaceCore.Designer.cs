@@ -952,11 +952,15 @@ namespace Skinora.Shared.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_MarketplaceOrders_Closed", "([Status] = 'CLOSED' AND [CloseReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] <> 'CLOSED' AND [CloseReason] IS NULL AND [ClosedAt] IS NULL)");
 
+                            t.HasCheckConstraint("CK_MarketplaceOrders_CommissionAmount", "[CommissionAmount] >= 0");
+
                             t.HasCheckConstraint("CK_MarketplaceOrders_Converted", "([Status] = 'CONVERTED' AND [ConvertedAt] IS NOT NULL) OR ([Status] <> 'CONVERTED' AND [ConvertedAt] IS NULL)");
 
                             t.HasCheckConstraint("CK_MarketplaceOrders_Freeze", "([TimeoutFrozenAt] IS NULL AND [TimeoutFreezeReason] IS NULL AND [TimeoutRemainingSeconds] IS NULL) OR ([TimeoutFrozenAt] IS NOT NULL AND [TimeoutFreezeReason] IS NOT NULL AND [TimeoutRemainingSeconds] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_MarketplaceOrders_Parties", "[SellerId] <> [BuyerId]");
+
+                            t.HasCheckConstraint("CK_MarketplaceOrders_Price", "[Price] > 0");
 
                             t.HasCheckConstraint("CK_MarketplaceOrders_RestrictedParty", "([RestrictedParty] IS NOT NULL AND [CloseReason] IS NOT NULL AND [CloseReason] = 'ACCOUNT_RESTRICTED') OR ([RestrictedParty] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ACCOUNT_RESTRICTED'))");
 

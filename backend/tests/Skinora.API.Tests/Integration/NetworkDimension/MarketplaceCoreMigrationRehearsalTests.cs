@@ -82,6 +82,35 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
         await AssertAccountsAsync(deleted.Id);
     }
 
+    /// <summary>
+    /// Öteki şema testleri tabloları EF modelinden kurar. Bu test geçişin kurduğu
+    /// veritabanını modelin kurduğuyla karşılaştırır: geçiş dosyasında eksik kalan
+    /// ya da değişen CHECK ve indeks burada görünür.
+    /// </summary>
+    [Fact]
+    public async Task The_Migration_Builds_The_Same_Checks_And_Indexes_As_The_Model()
+    {
+        var migrated = await RulesAsync(ConnectionString);
+
+        var modelDatabase = new SqlConnectionStringBuilder(ConnectionString);
+        modelDatabase.InitialCatalog += "_M";
+        await using var model = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(modelDatabase.ConnectionString).Options);
+        try
+        {
+            await model.Database.EnsureCreatedAsync();
+            var expected = await RulesAsync(modelDatabase.ConnectionString);
+
+            Assert.Equal(20, expected.Count(r => r.StartsWith("CHECK ", StringComparison.Ordinal)));
+            Assert.Equal(12, expected.Count(r => r.StartsWith("UNIQUE ", StringComparison.Ordinal)));
+            Assert.Equal(expected, migrated);
+        }
+        finally
+        {
+            await model.Database.EnsureDeletedAsync();
+        }
+    }
+
     /// <summary>Yeniden kurulamayan her kayıt türü tek başına geri almayı durdurur.</summary>
     [Theory]
     [InlineData("listing")]
@@ -245,6 +274,35 @@ public class MarketplaceCoreMigrationRehearsalTests : PaymentOutcomeScenario
             Assert.Equal(TradeEligibilitySnapshot.UNKNOWN, a.TradeEligibility);
         });
         Assert.Equal(2, await ctx.Set<MarketplaceNetworkState>().CountAsync());
+    }
+
+    /// <summary>
+    /// Pazar yeri tablolarının CHECK metinleri ve birincil anahtar dışındaki indeksleri
+    /// (kolon sırası, tekillik, süzgeç), SQL Server'ın sakladığı biçimde.
+    /// </summary>
+    private static async Task<List<string>> RulesAsync(string connectionString)
+    {
+        await using var ctx = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connectionString).Options);
+        var rules = await ctx.Database.SqlQueryRaw<string>(
+            """
+            SELECT CONCAT('CHECK ', OBJECT_NAME(c.parent_object_id), '.', c.[name], ': ', c.[definition],
+                CASE WHEN c.is_disabled = 1 OR c.is_not_trusted = 1 THEN ' (not enforced)' END) AS [Value]
+            FROM sys.check_constraints c
+            WHERE OBJECT_NAME(c.parent_object_id) LIKE 'Marketplace%'
+            UNION ALL
+            SELECT CONCAT(CASE WHEN i.is_unique = 1 THEN 'UNIQUE ' ELSE 'INDEX ' END,
+                OBJECT_NAME(i.object_id), '.', i.[name], ': (',
+                (SELECT STRING_AGG(CONCAT(COL_NAME(k.object_id, k.column_id),
+                        CASE WHEN k.is_descending_key = 1 THEN ' DESC' END,
+                        CASE WHEN k.is_included_column = 1 THEN ' INCLUDED' END), ', ')
+                    WITHIN GROUP (ORDER BY k.index_column_id)
+                 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id),
+                ') ', i.filter_definition, CASE WHEN i.is_disabled = 1 THEN ' (disabled)' END) AS [Value]
+            FROM sys.indexes i
+            WHERE i.is_primary_key = 0 AND i.[type] > 0 AND OBJECT_NAME(i.object_id) LIKE 'Marketplace%'
+            """).ToListAsync();
+        return [.. rules.Order(StringComparer.Ordinal)];
     }
 
     private Task<List<string>> MarketplaceTablesAsync() =>

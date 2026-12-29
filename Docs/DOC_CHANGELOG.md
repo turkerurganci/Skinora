@@ -291,7 +291,7 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-29 (**T182 — v6.65:** §9.12'nin 3. geçişi uygulandı. §9.2'nin enum'ları §2.35–§2.45'e, §9.3'ün alan tabloları §3.30–§3.36'ya taşındı. §2.19'a yedi denetim eylemi (43), §3.13'e `MarketplaceOrderId`, §3.17'ye 44 ayarın satırı, §4.1 ve §5'e ilişki ve indeksler. §9.7: geçici kilit ve açılış denetimi. §9.12: 3. adımın `Down` kuralı.)
+2026-12-29 (**T182 — v6.65:** §9.12'nin 3. geçişi uygulandı. §9.2'nin enum'ları §2.35–§2.45'e, §9.3'ün alan tabloları §3.30–§3.36'ya taşındı. §2.19'a yedi denetim eylemi (43), §3.13'e `MarketplaceOrderId`, §3.17'ye 44 ayarın satırı, §4.1 ve §5'e ilişki ve indeksler. §9.7: geçici kilit ve açılışta neye bakıldığı. §9.12: 3. adımın `Down` kuralı. Kapanış: §3.33 ve §9.6'ya siparişte `Price > 0` ve `CommissionAmount >= 0` (⚠ PARA), veritabanının tutmadığı kuralların listesi; §3.17'nin toplamı 129.)
 
 2026-12-28 (**T181 — v6.64 (⚠ PARA):** §9.12'nin 1. ve 2. geçişi uygulandı. Yeni §2.33 `TransactionChannel`, §2.34 `PaymentTimingDecision`; §3.1 `P2PCompletedTransactionCount`; §3.5 dört kolon ve `CK_Transactions_Channel`; §3.8 üç kolon ve iki CHECK; §5.2 iki filtreli indeks. §9'un ilgili satırları "geldi". §9.12 geri alma: 2. geçişin `Down`'ı da pazar yeri satırı varken durur.)
 
@@ -362,7 +362,7 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-29 (**T182 — v4.54:** §9 ve §9.11'e `VIEW_MARKET`, `MANAGE_MARKET` (15 yetki). §9.8 kategori `marketplace`. §9.9: `marketplace.enabled` T207'ye kadar açılamaz; birbirine bağlı ayarlar çelişemez.)
+2026-12-29 (**T182 — v4.54:** §9 ve §9.11'e `VIEW_MARKET`, `MANAGE_MARKET` (15 yetki). §9.8 kategori `marketplace`. §9.9: `marketplace.enabled` T207'ye kadar açılamaz; birbirine bağlı ayarlar çelişemez. §9.8'in giriş sayısı 133.)
 
 2026-12-29 (**T178 — v4.53 (⚠ PARA):** §9.22 RESUME: satıcı ödemesi dondurma sırasında onaylandıysa `status` `COMPLETED` döner. Alan eklenmedi.)
 
@@ -574,6 +574,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-29 (**T182 kapanışı (`plan/11_F10.md` v1.9; ⚠ PARA):** T190, T192, T193, T194, T201'e veritabanının tutmadığı kuralların işareti (06 §9.6); T201 ve T207'ye "açılış bunu engelliyor varsayılmaz" notu; O1 ve FK10-1'de değişmesine izin verilen test dosyası beş değil sekiz (05 §12.2). Ana dosya değişmedi.)
 
 2026-12-28 (**T185 kapanışı (`plan/11_F10.md` v1.8):** T205 (3) platform okuma sayacının sınıf bağlantısı da sınanır; T217 (1) Ö1 planı yoklama aralığını ve 10 başarısız okuma sınırını hesaba katar. Ana dosya değişmedi.)
 

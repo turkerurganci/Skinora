@@ -35,7 +35,11 @@ public class MarketplaceOrderConfiguration : IEntityTypeConfiguration<Marketplac
                 "OR ([RestrictedParty] IS NULL AND ([CloseReason] IS NULL OR [CloseReason] <> 'ACCOUNT_RESTRICTED'))");
             t.HasCheckConstraint("CK_MarketplaceOrders_Parties",
                 "[SellerId] <> [BuyerId]");
-            // ⚠ PARA.
+            // ⚠ PARA — the total alone would accept a negative price balanced by another part.
+            t.HasCheckConstraint("CK_MarketplaceOrders_Price",
+                "[Price] > 0");
+            t.HasCheckConstraint("CK_MarketplaceOrders_CommissionAmount",
+                "[CommissionAmount] >= 0");
             t.HasCheckConstraint("CK_MarketplaceOrders_TotalAmount",
                 "[TotalAmount] = [Price] + [CommissionAmount] + [NetworkFeeAmount]");
             // The freeze fields go together.

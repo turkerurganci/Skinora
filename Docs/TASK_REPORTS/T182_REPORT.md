@@ -1,8 +1,45 @@
 # T182 — Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3)
 
-**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor | **Tarih:** 2026-12-29
+**Faz:** F10 | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-29
 
 ---
+
+## Doğrulama — tur 1: ✓ PASS (2026-12-29)
+
+Bağımsız doğrulama `eabcb079` üstünde yapıldı. 10 kriterin dokuzu ✓, biri (belge kısmı) kabul edilebilir ~; S2 ve S3 yok, bir düşük S1; 31 bozmanın 28'i kırmızı, 2'si yakalanmadı, 1'i eşdeğer; CI `52432179208` yeşil. 200.001 kullanıcıda geçiş 1,7 saniye.
+
+| # | Bulgu | Yapılan |
+|---|---|---|
+| B1 (S1) | "Aynı denetim açılışta da çalışır" cümlesi koddan fazlasını söylüyordu | 06 §9.7, DEPLOY_RUNBOOK §K.10 ve aşağıdaki Karar 5 düzeltildi; plan T201 ve T207'ye not |
+| B2 | Ayar toplamları bayat | 06 §3.17: 129 (veritabanından sayıldı); 07 §9.8: 133 giriş (129 + 4 ortam değişkeni) |
+| B3 | Geçiş dosyasının CHECK ve indeksleri sınanmıyordu | `The_Migration_Builds_The_Same_Checks_And_Indexes_As_The_Model`; iki bozma da kırmızı (K1, K2) |
+| B4 (⚠ PARA) | Siparişte eksi fiyat kabul ediliyordu; tutulmayan kuralların listesi eksikti | Aynı geçişe `Price > 0` ve `CommissionAmount >= 0` eklendi (ilanda `Price > 0` zaten vardı). Tam liste Karar 2'de ve 06 §9.6'da; plan T190, T192, T193, T194, T201'e işaret |
+| B5 | E2E ve tur hazırlığı kullanıcı silerken takılabilirdi | `e2e/src/db.ts` ve `e2e/tour/setup.tour.ts` önce `MarketplaceAccounts` satırını siler. Tür denetimi ve lint yeşil; E2E koşulmadı |
+| B6 | Küçük notlar | Planda "beş dosya" → sekiz; bağlı iki ayarın aynı anda değişmesi backlog `LinkedSettingsSavedAtOnce` ⚪. Ayar etiketleri T214'te |
+| — | T172t zaman aşımı testinin nedeni | Test düzeltildi, backlog `LostAnswerTestTimingUnderLoad` kapandı |
+
+**Main ile birleştirme.** `origin/main` `7019a4aa` (T178) dala birleştirildi. Çakışma yalnız sekiz belge ve hafıza dosyasındaydı; 05 v3.77, 07 v4.54 oldu. `has-pending-model-changes` birleşmeden ve yeni CHECK'lerden sonra temiz.
+
+**Kapanış bozmaları:**
+
+| # | Bozma | Sonuç |
+|---|---|---|
+| K1 | Geçişte toplam CHECK'i yok | kırmızı |
+| K2 | Geçişte onay bekleyen sipariş indeksi tekil değil | kırmızı |
+| K3 | Geçişte sipariş fiyatı CHECK'i yok | kırmızı |
+| K4 | Modelde sipariş fiyatı CHECK'i yok | 2 / 44 kırmızı |
+| K5 | Modelde komisyon CHECK'i yok | 1 / 44 kırmızı |
+| K6 | Bağlantıya 1,5 saniye gecikme: eski T172t testi / yeni test | kırmızı / yeşil |
+
+**Kapanış testleri:**
+
+| Koşu (LocalDB, main birleştikten sonra) | Sonuç |
+|---|---|
+| Birim, bütün çözüm (CI süzgeci) | 3633/3633 |
+| `Skinora.Marketplace.Tests` | 101/101 |
+| `Skinora.Platform.Tests` (ayarlar) | 322/322 |
+| `Skinora.API.Tests`: geçiş, ayar ve Steam girişi testleri | 121/121 |
+| E2E klasörü: `tsc`, `prettier`, `eslint` | temiz |
 
 ## Yapılan İşler
 
@@ -19,7 +56,7 @@
 
 `Down`: ilan, sipariş, inceleme, satıcı olayı ya da `MarketplaceOrderId`'si dolu bildirim varsa hiçbir şey silmeden durur (`THROW 50182`).
 
-**Prova.** Dolu veritabanında Up, Down, Up: `MarketplaceCoreMigrationRehearsalTests`. Yinelenebilir betik `sqlcmd` ile boş veritabanında yukarı 2, aşağı 2, yeniden yukarı: hatasız. `has-pending-model-changes` temiz. Büyük tabloda süre ölçülmedi.
+**Prova.** Dolu veritabanında Up, Down, Up: `MarketplaceCoreMigrationRehearsalTests`. Yinelenebilir betik `sqlcmd` ile boş veritabanında yukarı 2, aşağı 2, yeniden yukarı: hatasız. `has-pending-model-changes` temiz. Büyük tabloda süre doğrulamada ölçüldü: 200.001 kullanıcıda 1,7 saniye.
 
 ## Kabul Kriterleri Kontrolü
 
@@ -50,7 +87,7 @@
 
 - `AuthSteamEndpointTests` (17): **gerçek etki.** Testin temizliği kullanıcıları siliyor, yeni satır kullanıcıyı tutuyordu. Temizliğe bir satır eklendi.
 - API'de altı test (`AdminDisputeServiceTests`, `OrphanNotificationRetentionCleanupJobTests`, `ProcessedNonceCleanupJobTests`, `MultiAccountRetroScanJobTests`, `NetworkQueueIsolationTests`, `OutboundApprovalTests`): LocalDB zaman aşımı ("Execution Timeout Expired" / "Connection Timeout Expired ... post-login phase"). O koşu bitmeden kapatıldı; tam yeniden koşuda yeşil.
-- `T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(TimedOut)`: bütün çözüm birlikte koşunca iki kez düştü, tek başına 4/4 ve kendi projesinde 1314/1314. 1 saniyelik istemci süresine bağlı; hata metni alınamadı. Bu görev o koda dokunmadı. Backlog: `LostAnswerTestTimingUnderLoad`.
+- `T172t_An_Answer_Lost_After_The_Request_Arrived_Proves_Nothing(TimedOut)`: bütün çözüm birlikte koşunca iki kez düştü, tek başına 4/4 ve kendi projesinde 1314/1314. 1 saniyelik istemci süresine bağlı; hata metni alınamadı. Bu görev o koda dokunmadı. Nedeni doğrulamada ölçüldü, kapanışta düzeltildi (backlog `LostAnswerTestTimingUnderLoad`).
 - Ön yüzde `SettlementClearance.test.tsx`'in bir testi: tek başına 57/57.
 
 Yerelde koşulmayan: `Skinora.Transactions.Tests` entegrasyonu (kodunda yalnız bir yardımcının görünürlüğü değişti) ve Docker isteyenler; CI'da koşar.
@@ -93,14 +130,20 @@ P2P davranışının beklentisi değişmedi, 02 §24.1 istisnası kullanılmadı
 - **Sayı sabitleyenler:** `EnumTests` (denetim eylemi 43, enum 46), `SeedDataTests` (129), `AuditLogCategoryMapTests`, `AdminRolesEndpointTests` (15 yetki), `NetworkFeePolicyMigrationRehearsalTests` (129 ayar), `catalog-parity.test.ts` (43). Dördüncü ve beşinci 05 §12.2'nin izin listesinde yoktu; listeye eklendi.
 - **Yalnız hazırlık:** `AuthSteamEndpointTests.ResetFakes` (yeni satırı da siler); modül kaydı için `TestAssemblyModuleInitializer`, `InitialMigrationTests`, `NetworkDimensionTestSupport`.
 - **Yeni test eklenen:** `AdminSettingsEndpointTests` (2).
+- **Yalnız zamanlama (kapanış):** `HttpBlockchainTransferClientTests`'in soket yardımcısı; istek ulaşmadan biten denemeyi yineler, beklentiler aynı.
 
 ## Kararlar ve emin olunmayanlar
 
 1. **`Down` kuralı.** 06 §9.12 3. adım için kural yazmıyordu; durmak seçildi ve belgeye yazıldı.
-2. **CHECK'ler §9.6'daki kadardır.** Yalnız alan açıklamasında yazan üç kural veritabanında tutulmuyor: dönem kimliğinin iki türde dolu olması, dondurma nedeninin iki değerden biri olması, incelemedeki ilanın bitişinin boş olması. Yazan kod (T190, T193, T194) denetlemeli.
+2. **CHECK'ler §9.6'daki kadardır.** Veritabanının tutmadığı kurallar (tam liste; 06 §9.6'da görevleriyle):
+   - Her tabloda: durum, neden, ağ ve tür metninin listeden olması; zorunlu metnin boş olmaması.
+   - İlan: incelemedeyken bitişin boş olması (T190); `PendingCloseReason`'ın yalnız `RESERVED`'da ve iki değerden biri olması (T192).
+   - İnceleme: `HIGH_VOLUME`'un yalnız satıcı incelemesinde olması, tanımsız bayrak olmaması (T192).
+   - Sipariş: komisyon oranı ve ağ ücretinin eksi olmaması, komisyonun orandan hesaplanması, satıcı ve eşyanın ilanınkiyle aynı olması (⚠ PARA, T193); dondurma nedeninin iki değerden biri olması (T194); `PayoutQueuedAt`'in yalnız dönüşmüş siparişte dolması (⚠ PARA, T201).
+   - Satıcı olayı: dönem kimliğinin yalnız iki dönemli türde ve orada mutlaka dolu olması (T194).
 3. **"Dolu" = NOT NULL.** Boş metin kabul edilir (ör. boş gerekçe).
 4. **Eksik satır ayrı bağlantıda açılır.** Çağıran `Users`'a yazmadan önce çağırmalı, yoksa iki bağlantı birbirini bekler. T184 bunu kilitten önce çağırmalı.
-5. **Çelişkili ayar açılışı durdurur.** Biri veritabanında elle `marketplace.enabled = true` yaparsa backend başlamaz. Güvenli yön; runbook §K.10'da yazılı.
+5. **Açılış yalnız çelişkili ayarı yakalar.** Biri veritabanında elle `marketplace.enabled = true` yaparsa backend, fiyat kaynağı kapalıysa başlamaz, açıksa **başlar**. Tek ayarın sınırına ve kilide yalnız yönetici ucunda bakılır. Runbook §K.10 ve 06 §9.7'de yazılı; değeri okuyan görevler sınırı kendisi uygular.
 6. **Ödeme yönetimi uçları** (`AdminMarketPaymentsController`) sınıf düzeyinde yalnız yönetici ister; her uç kendi yetkisini ayrıca yazmalı (07 §13.8). T201 ve T204'te bakılmalı.
 7. **Satış sayısı** silinmiş (soft delete) işlemi saymaz; belge bunu söylemiyor.
 
