@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Skinora.Fraud\Skinora.Fraud.csproj" />
     <ProjectReference Include="..\..\src\Modules\Skinora.Marketplace\Skinora.Marketplace.csproj" />
     <ProjectReference Include="..\..\src\Modules\Skinora.Platform\Skinora.Platform.csproj" />
     <ProjectReference Include="..\..\src\Modules\Skinora.Transactions\Skinora.Transactions.csproj" />

@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.77** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: `Skinora.Marketplace` modülü, tabloları, ayarları ve yetkileri geldi (§12.1, §12.2 satır 28 ve 22'nin ayar ve yetkileri, §12.5). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.78** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T189: yayın koşulu, liste sorguları, önbellek ve gizlilik kodda (§12.11); liste sorgusu ölçümü (§12.12). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1152,11 +1152,11 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182, T189). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 
-Modül: `Skinora.Marketplace` (**T182 ile geldi**: tablolar, ayarlar, kayıt dosyaları ve boş uç sınıfları; ilan, sipariş ve ödeme akışı henüz yok). Servis kayıtları ve uçlar alan başına ayrı dosyadadır (hesap, ilan, sipariş, ödeme, yönetim), sonraki görevler aynı dosyada çakışmasın. Bağımlılık yönünü `ModuleBoundaryTests` denetler; tek istisna, modülleri birleştiren `Skinora.API`'dir. Ayrı modül seçildi, çünkü ilan ve onay bekleyen sipariş P2P'de olmayan kavramlardır; `Skinora.Transactions` içine yazılsaydı P2P kodunun her değişikliği ikisini birlikte etkilerdi.
+Modül: `Skinora.Marketplace` (**T182 ile geldi**: tablolar, ayarlar, kayıt dosyaları ve boş uç sınıfları; T189 ile gezme uçları; satışa koyma, sipariş ve ödeme akışı henüz yok). Servis kayıtları ve uçlar alan başına ayrı dosyadadır (hesap, ilan, sipariş, ödeme, yönetim), sonraki görevler aynı dosyada çakışmasın. Bağımlılık yönünü `ModuleBoundaryTests` denetler; tek istisna, modülleri birleştiren `Skinora.API`'dir. Ayrı modül seçildi, çünkü ilan ve onay bekleyen sipariş P2P'de olmayan kavramlardır; `Skinora.Transactions` içine yazılsaydı P2P kodunun her değişikliği ikisini birlikte etkilerdi.
 
 | Konu | Karar |
 |---|---|
@@ -1670,6 +1670,8 @@ TRON'da yeniden denemeyi anlatan eski satırları #429 güncelledi: §3.3 ve §3
 
 ### 12.11 Liste, Arama ve Gizlilik
 
+> **Yapıldı (T189):** yayın koşulu, liste, ürün ve satıcı sorguları, önbellek, ad süzme ve gizlilik sınaması. Sıradaki teklif, "en ucuza eşitle", "Satın al", bildirim ve canlı mesaj sonraki görevlerdedir.
+
 **Tek yayın koşulu:** 02 §24.2'deki kural `PublishedListings(...)` adlı tek bir EF sorgu ifadesidir. Liste, ürün sayfası, satıcı profili, sıradaki teklif, "en ucuza eşitle" ve "Satın al" aynı ifadeyi kullanır; ikinci bir kopya yazılmaz. Açık ağlar, alt tutarlar, süreler ve sınırlar sorguya parametre olarak girer. Satıcının sipariş sınırı, adresinin bekleme süresi ve hesap koşulu alt sorguyla o an okunur.
 
 | Konu | Karar |
@@ -1677,7 +1679,7 @@ TRON'da yeniden denemeyi anlatan eski satırları #429 güncelledi: §3.3 ve §3
 | Ürün | `MarketplaceProduct`: Steam pazar adı başına bir satır; adres parçası (`itemSlug`), silah türü, aşınma sınıfı, StatTrak / Souvenir, nadirlik önceden ayrılmıştır. Ad araması bu tabloda yapılır, ilan tablosu taranmaz |
 | Kartlar | Süzgeci sağlayan ilanlar ürüne göre gruplanır; en düşük fiyat ve satıcı sayısı aynı sorgudan çıkar |
 | Teklif sırası | Fiyat ↑ → puan ↓ → puansızlar sonra → eski ilan. Puan, ekranda görünen yuvarlanmış değerdir (`SuccessfulTransactionRate × 5`); ekranda eşit görünen iki satıcı sıralamada da eşittir |
-| Önbellek | Girişsiz isteklerin cevabı Redis'te 15 saniye tutulur (öneriyle kaydedildi — ⚠); anahtar süzgecin düzenlenmiş hâlinin özetidir. Redis yoksa doğrudan veritabanına gidilir. "Satın al" önbelleğe hiç bakmaz; bayat liste en çok "artık satışta değil" mesajı üretir |
+| Önbellek | Girişsiz isteklerin cevabı Redis'te 15 saniye tutulur (öneriyle kaydedildi — ⚠); anahtar süzgecin düzenlenmiş hâlinin özetidir. Önbelleğe bakmadan önce pazar yerinin açık olduğu ve ziyaretçinin ülkesi denetlenir (07 §13.1). Redis yoksa doğrudan veritabanına gidilir. "Satın al" önbelleğe hiç bakmaz; bayat liste en çok "artık satışta değil" mesajı üretir |
 | Kötüye kullanım | Girişsiz liste uçlarına istek sınırı (07 §13.1) |
 
 **Satıcı kimliği onaydan önce sızmaz.** Kimlik taşıyan alanlar pazar yerinin cevap sınıflarında **hiç tanımlı değildir**; sonradan silinmez, baştan yoktur.
@@ -1715,7 +1717,7 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 
 **Canlı güncelleme:** onaydan önce oda `market-order:{orderId}`; yalnız siparişin iki tarafı ve yetkili yönetici katılır. Yük yalnız evre, kalan süre ve kapanış metninin kodudur; `ACCOUNT_RESTRICTED` karşı tarafa genel kodla gider. Dönüşümden sonra aynı kimlikle bugünkü `tx:{id}` odası kullanılır. Liste sayfalarına canlı güncelleme yoktur (15 saniyelik önbellek yeter).
 
-**Ölçümler (Prometheus, ağ etiketiyle):** ödenmemiş toplam ve sınırı, kullanılan pay ve payı, en eski bekleyen ödemenin yaşı, iade payı, TRON sipariş tavanı doluluğu, onay bekleyen sipariş sayısı, kapanış nedeni sayacı, onay süresi, Steam okumaları (sınıf ve sonuç), "yoğun" cevabı (işlem türüne göre), teslim taramasının en eski okuması, arka plan taramasının en eski satıcı yaşı, liste sorgusunun süresi.
+**Ölçümler (Prometheus, ağ etiketiyle):** ödenmemiş toplam ve sınırı, kullanılan pay ve payı, en eski bekleyen ödemenin yaşı, iade payı, TRON sipariş tavanı doluluğu, onay bekleyen sipariş sayısı, kapanış nedeni sayacı, onay süresi, Steam okumaları (sınıf ve sonuç), "yoğun" cevabı (işlem türüne göre), teslim taramasının en eski okuması, arka plan taramasının en eski satıcı yaşı, liste sorgusunun süresi (T189: `skinora_backend_market_list_query_seconds`, uç etiketiyle; önbellekten dönen cevap sayılmaz).
 
 | Alarm | Koşul | Seviye |
 |---|---|---|
