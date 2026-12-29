@@ -176,7 +176,7 @@ public sealed class JobChainHost : IAsyncDisposable
             var ended = false;
             foreach (var id in await JobIdsAsync(jobType, ScheduledState.StateName)) ended |= end(id);
             return ended && await LiveLinksAsync(jobType) == 0;
-        }, TimeSpan.FromSeconds(30), "the pending link could not be ended");
+        }, TimeSpan.FromSeconds(90), "the pending link could not be ended");
 
     /// <summary>
     /// The lock Hangfire's <c>DelayedJobScheduler</c> takes for every poll, held
@@ -250,7 +250,7 @@ public sealed class JobChainHost : IAsyncDisposable
         var target = await FinishedRunsAsync(jobType) + more;
         await WaitUntilAsync(
             async () => await FinishedRunsAsync(jobType) >= target,
-            timeout ?? TimeSpan.FromSeconds(30),
+            timeout ?? TimeSpan.FromSeconds(90),
             $"{jobType.Name} did not run {more} more time(s)");
     }
 

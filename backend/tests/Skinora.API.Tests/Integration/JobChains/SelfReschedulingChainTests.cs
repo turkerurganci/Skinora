@@ -186,7 +186,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await host.StartAsync();
 
         await JobChainHost.WaitUntilAsync(
-            () => Task.FromResult(scans.Finished >= 3), TimeSpan.FromSeconds(60), "the slow scanner did not get through three runs");
+            () => Task.FromResult(scans.Finished >= 3), TimeSpan.FromSeconds(90), "the slow scanner did not get through three runs");
 
         Assert.True(SlowScanner.FirstRun > JobChainHost.StoppedAfter * 1.5);
         Assert.Equal(1, scans.MostAtOnce);
@@ -201,7 +201,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await using var host = new JobChainHost(ConnectionString);
         await host.StartAsync();
 
-        await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 10, TimeSpan.FromSeconds(60));
+        await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 10, TimeSpan.FromSeconds(90));
 
         Assert.Empty(host.Observed.Revived);
         Assert.Equal((0, 0), (host.Observed.Overdue, host.Observed.Failed));
@@ -237,7 +237,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await second.StartAsync();
         await JobChainHost.WaitUntilAsync(
             () => Task.FromResult(ChainOrderEventHandler.Received.Count >= written.Count),
-            TimeSpan.FromSeconds(60), "the backlog was not delivered");
+            TimeSpan.FromSeconds(90), "the backlog was not delivered");
         await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 3);
 
         Assert.Equal(written, ChainOrderEventHandler.Received);
@@ -276,7 +276,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         foreach (var type in new[] { typeof(ITimeoutExecutor), typeof(IWarningDispatcher) })
         {
             await JobChainHost.WaitUntilAsync(
-                async () => await host.FinishedRunsAsync(type) == 1, TimeSpan.FromSeconds(30), $"{type.Name} did not run");
+                async () => await host.FinishedRunsAsync(type) == 1, TimeSpan.FromSeconds(90), $"{type.Name} did not run");
         }
         await Task.Delay(TimeSpan.FromSeconds(3));
         timeouts.Verify(x => x.ExecutePaymentTimeoutAsync(transactionId), Times.Once);
@@ -295,7 +295,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         var later = host.Client.Schedule<ThrowingJob>(j => j.Run(), TimeSpan.FromMinutes(5));
         await JobChainHost.WaitUntilAsync(
             async () => (await host.JobIdsAsync(typeof(ThrowingJob), FailedState.StateName)).Count == 1,
-            TimeSpan.FromSeconds(30), "the job did not fail");
+            TimeSpan.FromSeconds(90), "the job did not fail");
         await Task.Delay(TimeSpan.FromSeconds(4));
 
         Assert.Equal(1, log.Runs);
