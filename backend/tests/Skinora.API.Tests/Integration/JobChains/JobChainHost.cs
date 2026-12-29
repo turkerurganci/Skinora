@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.BackgroundJobs;
+using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.BackgroundJobs.Timeouts;
 using Skinora.API.Outbox;
 using Skinora.Platform.Application.Heartbeat;
@@ -49,6 +50,7 @@ public sealed class JobChainHost : IAsyncDisposable
         IJobFilterProvider? extraFilters = null,
         Action<IServiceCollection>? configure = null)
     {
+        JobChainFilter.Register(); // AddHangfireModule does this in the real host
         _database = database;
         _storage = new SqlServerStorage(database, new SqlServerStorageOptions
         {
@@ -96,9 +98,24 @@ public sealed class JobChainHost : IAsyncDisposable
         services.AddSingleton(recovery.Object);
         services.AddSingleton<OutboxStartupHook>();
         services.AddSingleton<TimeoutSchedulerStartupHook>();
+        services.AddSingleton(Options.Create(new JobChainKeeperOptions
+        {
+            IntervalSeconds = 0.5,
+            DelayedJobGraceSeconds = 2,
+            ChainStoppedAfterSeconds = StoppedAfter.TotalSeconds,
+        }));
+        services.AddSingleton<IJobChainObserver>(Observed);
+        services.AddSingleton<DelayedJobRescuer>();
+        services.AddSingleton<JobChainKeeper>();
+        services.AddSingleton<JobChainKeeperService>();
         configure?.Invoke(services);
         _services = services.BuildServiceProvider();
     }
+
+    /// <summary>The real default is 2 minutes, for chains that run every 5–30 s instead of every second.</summary>
+    public static readonly TimeSpan StoppedAfter = TimeSpan.FromSeconds(6);
+
+    public RecordingJobChainObserver Observed { get; } = new();
 
     public BackgroundJobClient Client { get; }
 
@@ -106,11 +123,14 @@ public sealed class JobChainHost : IAsyncDisposable
 
     public JobStorage Storage => _storage;
 
-    /// <summary>What a backend start does, in Program.cs order: hooks first, then the server.</summary>
-    public async Task StartAsync(bool withServer = true)
+    /// <summary>What a backend start does, in Program.cs order: hooks, server, keeper.</summary>
+    public async Task StartAsync(bool withServer = true, bool withKeeper = true, bool withHooks = true)
     {
-        _hooks.Add(_services.GetRequiredService<OutboxStartupHook>());
-        _hooks.Add(_services.GetRequiredService<TimeoutSchedulerStartupHook>());
+        if (withHooks)
+        {
+            _hooks.Add(_services.GetRequiredService<OutboxStartupHook>());
+            _hooks.Add(_services.GetRequiredService<TimeoutSchedulerStartupHook>());
+        }
         foreach (var hook in _hooks) await hook.StartAsync(CancellationToken.None);
         if (!withServer) return;
         _server = new BackgroundJobServer(
@@ -122,6 +142,10 @@ public sealed class JobChainHost : IAsyncDisposable
                 FilterProvider = _filters,
             },
             _storage);
+        if (!withKeeper) return;
+        var keeper = _services.GetRequiredService<JobChainKeeperService>();
+        _hooks.Add(keeper);
+        await keeper.StartAsync(CancellationToken.None);
     }
 
     /// <summary>
@@ -129,21 +153,30 @@ public sealed class JobChainHost : IAsyncDisposable
     /// failed attempts (1.8.18, <c>EnqueueBackgroundJob</c>): Scheduled → Failed,
     /// past the retry filter. Returns when no link of the chain is left.
     /// </summary>
-    public async Task FailPendingLinksAsync(Type jobType)
+    public Task FailPendingLinksAsync(Type jobType) => EndPendingLinksAsync(jobType, GiveUpOn);
+
+    public Task DeletePendingLinksAsync(Type jobType) => EndPendingLinksAsync(jobType, id => Client.Delete(id));
+
+    public bool GiveUpOn(string jobId)
     {
-        var error = new InvalidOperationException("Connection must be open before acquiring a distributed lock.");
-        await WaitUntilAsync(async () =>
+        using var connection = _storage.GetConnection();
+        var failed = new FailedState(
+            new InvalidOperationException("Connection must be open before acquiring a distributed lock."))
         {
-            foreach (var id in await JobIdsAsync(jobType, ScheduledState.StateName))
-            {
-                using var connection = _storage.GetConnection();
-                // No filters, as in Hangfire: the retry filter would schedule the job again.
-                new BackgroundJobStateChanger(new JobFilterCollection()).ChangeState(
-                    new StateChangeContext(_storage, connection, id, new FailedState(error), ScheduledState.StateName));
-            }
-            return await LiveLinksAsync(jobType) == 0;
-        }, TimeSpan.FromSeconds(30), "the pending link could not be failed");
+            Reason = "Failed to change state to the 'Enqueued' one due to an exception after 5 retry attempts",
+        };
+        // No filters, as in Hangfire: the retry filter would schedule the job again.
+        return new BackgroundJobStateChanger(new JobFilterCollection()).ChangeState(
+            new StateChangeContext(_storage, connection, jobId, failed, ScheduledState.StateName)) is FailedState;
     }
+
+    private Task EndPendingLinksAsync(Type jobType, Func<string, bool> end) =>
+        WaitUntilAsync(async () =>
+        {
+            var ended = false;
+            foreach (var id in await JobIdsAsync(jobType, ScheduledState.StateName)) ended |= end(id);
+            return ended && await LiveLinksAsync(jobType) == 0;
+        }, TimeSpan.FromSeconds(30), "the pending link could not be ended");
 
     /// <summary>
     /// The lock Hangfire's <c>DelayedJobScheduler</c> takes for every poll, held
@@ -175,6 +208,22 @@ public sealed class JobChainHost : IAsyncDisposable
     /// <summary>Links that will still run: waiting, queued or running.</summary>
     public async Task<int> LiveLinksAsync(Type jobType) =>
         (await JobIdsAsync(jobType, ScheduledState.StateName, EnqueuedState.StateName, ProcessingState.StateName)).Count;
+
+    /// <summary>
+    /// Number of chains: the fewest live links seen over two seconds. A chain
+    /// shows two links while a run has scheduled its successor but not ended, and
+    /// never shows none.
+    /// </summary>
+    public async Task<int> ChainCountAsync(Type jobType)
+    {
+        var fewest = int.MaxValue;
+        for (var i = 0; i < 20; i++)
+        {
+            fewest = Math.Min(fewest, await LiveLinksAsync(jobType));
+            await Task.Delay(100);
+        }
+        return fewest;
+    }
 
     /// <summary>Links whose body ran to the end.</summary>
     public async Task<int> FinishedRunsAsync(Type jobType) =>
@@ -217,6 +266,7 @@ public sealed class JobChainHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // The tests stop hosts mid-run, as a deployment does.
         foreach (var hook in Enumerable.Reverse(_hooks)) await hook.StopAsync(CancellationToken.None);
         _server?.Dispose();
         await _services.DisposeAsync();

@@ -393,6 +393,12 @@ builder.Services.AddHostedService<TimeoutSchedulerStartupHook>();
 // priming hooks above could enqueue while the worker is held back.
 builder.Services.AddHangfireProcessingServer(builder.Configuration);
 
+// T223 (⚠ PARA) — keeps the self-rescheduling jobs (outbox dispatcher, deadline
+// scanner, heartbeat) and every delayed job going when Hangfire's own scheduler
+// does not, and publishes what the job-chain / outbox alarms read. A hosted loop,
+// not a Hangfire job; after the recovery hook for the reason above.
+builder.Services.AddJobChainKeeper(builder.Configuration);
+
 // T63b — retention recurring jobs (06 §1, §3.18, §3.19, §3.21, §6.1):
 // outbox tables (daily 03:30 UTC), orphan notifications + user login logs
 // (weekly Sunday 04:00/04:30 UTC). Each job reads its retention window and
