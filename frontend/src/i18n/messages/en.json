@@ -265,7 +265,10 @@
     "security": "Security",
     "newTransaction": "New Trade",
     "accountMenu": "Account menu",
-    "adminPanel": "Admin panel"
+    "adminPanel": "Admin panel",
+    "market": "Marketplace",
+    "marketOrders": "My orders",
+    "marketSelling": "Seller panel"
   },
   "adminNav": {
     "ariaLabel": "Admin menu",
@@ -1058,11 +1061,11 @@
         },
         "dataRetention": {
           "heading": "Retention and deletion",
-          "body": "- We keep your data for the service while your account is open. Closing (deactivating) the account does not delete data; the account reopens when you sign in again.\n- When you delete your account, your Steam ID is replaced with an anonymous identifier; your display name, profile picture, e-mail address, trade URL, saved wallet addresses, notification channels and the device and IP data in your session records are deleted or anonymized.\n- Sign-in records (the time, IP address and browser information of each sign-in, and a security signal derived from the IP address) are kept for 1 year from the date they are recorded, for account security and the detection of multiple accounts and fraud, and are then permanently deleted. Deleting your account does not delete them immediately; they remain, linked to the anonymized account, until that period ends.\n- Rejected sign-in attempts are also kept for 1 year from the date they are recorded and are then permanently deleted. When you delete your account, your Steam ID is removed from these records immediately; the rest of the record remains until its period ends.\n- Site usage records are kept for 180 days and are then permanently deleted. When you delete your account, the link between these records and your account is removed immediately.\n- Transaction history and audit records (money movements, address change history, admin decisions, security events) are kept indefinitely after deletion, linked to the anonymized account; they are needed for disputes, accounting, fraud prevention and legal obligations. The wallet addresses and transaction hashes in these records are not deleted, because they are already public on-chain.\n- Records subject to a legal retention obligation are kept for as long as that obligation requires."
+          "body": "- We keep your data for the service while your account is open. Closing (deactivating) the account does not delete data; the account reopens when you sign in again.\n- When you delete your account, the Steam ID in your account record is replaced with an anonymous identifier; your display name, profile picture, e-mail address, trade URL, saved wallet addresses, notification channels and the device and IP data in your session records are deleted or anonymized.\n- Exception: in transactions where you are the buyer, your Steam ID is not removed from the transaction record and remains there after you delete your account. This applies to transactions where the seller named you by Steam ID and to every marketplace order.\n- Sign-in records (the time, IP address and browser information of each sign-in, and a security signal derived from the IP address) are kept for 1 year from the date they are recorded, for account security and the detection of multiple accounts and fraud, and are then permanently deleted. Deleting your account does not delete them immediately; they remain, linked to the anonymized account, until that period ends.\n- Rejected sign-in attempts are also kept for 1 year from the date they are recorded and are then permanently deleted. When you delete your account, your Steam ID is removed from these records immediately; the rest of the record remains until its period ends.\n- Site usage records are kept for 180 days and are then permanently deleted. When you delete your account, the link between these records and your account is removed immediately.\n- Transaction history and audit records (money movements, address change history, admin decisions, security events) are kept indefinitely after deletion, linked to the anonymized account; they are needed for disputes, accounting, fraud prevention and legal obligations. The wallet addresses and transaction hashes in these records are not deleted, because they are already public on-chain.\n- Records subject to a legal retention obligation are kept for as long as that obligation requires."
         },
         "yourRights": {
           "heading": "Your rights",
-          "body": "Under Article 11 of the KVKK you have the right, by applying to the data controller, to:\n- learn whether your personal data is processed,\n- request information if it has been processed,\n- learn the purpose of the processing and whether the data is used in line with that purpose,\n- know the third parties in Türkiye or abroad to whom it has been transferred,\n- ask for it to be corrected if it is incomplete or inaccurate,\n- ask for it to be deleted or destroyed,\n- ask for corrections, deletions or destructions to be notified to the third parties it was transferred to,\n- object to a result against you that arises from analysis exclusively by automated systems,\n- claim compensation if you suffer damage because of unlawful processing.\n\nHow to exercise your rights:\n- To close or delete your account, use the \"Account Management\" section of your account settings. Even if you have not accepted the User Agreement, you can close or delete your account from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction.\n- For any other request, write to {supportEmail} and include your account's Steam ID. Before acting on a request we verify that the account is yours (for example by asking you to sign in with Steam).\n- We answer requests within 30 days at the latest, free of charge.\n- If you find our answer insufficient, you can lodge a complaint with the Turkish Personal Data Protection Board (Kişisel Verileri Koruma Kurulu).\n- Limit of the deletion right: transaction history and audit records are kept in anonymized form, sign-in records and rejected sign-in attempts (with the Steam ID removed) remain until their 1-year period ends, and site usage records (no longer linked to your account) until their 180-day period ends (\"Retention and deletion\")."
+          "body": "Under Article 11 of the KVKK you have the right, by applying to the data controller, to:\n- learn whether your personal data is processed,\n- request information if it has been processed,\n- learn the purpose of the processing and whether the data is used in line with that purpose,\n- know the third parties in Türkiye or abroad to whom it has been transferred,\n- ask for it to be corrected if it is incomplete or inaccurate,\n- ask for it to be deleted or destroyed,\n- ask for corrections, deletions or destructions to be notified to the third parties it was transferred to,\n- object to a result against you that arises from analysis exclusively by automated systems,\n- claim compensation if you suffer damage because of unlawful processing.\n\nHow to exercise your rights:\n- To close or delete your account, use the \"Account Management\" section of your account settings. Even if you have not accepted the User Agreement, you can close or delete your account from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction.\n- For any other request, write to {supportEmail} and include your account's Steam ID. Before acting on a request we verify that the account is yours (for example by asking you to sign in with Steam).\n- We answer requests within 30 days at the latest, free of charge.\n- If you find our answer insufficient, you can lodge a complaint with the Turkish Personal Data Protection Board (Kişisel Verileri Koruma Kurulu).\n- Limit of the deletion right: transaction history and audit records are kept, linked to the anonymized account (in the record of transactions where you are the buyer your Steam ID remains), sign-in records and rejected sign-in attempts (with the Steam ID removed) remain until their 1-year period ends, and site usage records (no longer linked to your account) until their 180-day period ends (\"Retention and deletion\")."
         },
         "security": {
           "heading": "Security",
@@ -1083,6 +1086,10 @@
         "contact": {
           "heading": "Contact",
           "body": "For any question or request about your personal data: {supportEmail}. The data controller's details are at the bottom of this page."
+        },
+        "marketplace": {
+          "heading": "Marketplace",
+          "body": "- When you put an item on sale, everyone can see: your Steam display name (links and text resembling a Steam ID are filtered out), the month you joined Skinora, your reputation score, your number of completed sales, your average approval time, your delivery rate and your items on sale. Your Steam ID, Steam profile link and profile picture are not shown.\n- After the seller approves the order, the two parties see each other's Steam profile.\n- In a marketplace order the buyer's Steam ID is written to the transaction record and remains there even if the account is deleted.\n- Orders that did not become a transaction and closed listings are kept for 365 days and then deleted. Listings removed by an admin and review records are kept indefinitely.\n- The search text you type and the filters you choose on the marketplace are not recorded."
         }
       }
     },
@@ -1160,7 +1167,7 @@
         },
         "suspension": {
           "heading": "Suspension, account closure and deletion",
-          "body": "- We may flag, suspend or close accounts that breach this Agreement or applicable law, or that trip the fraud or sanctions rules. A suspended account can sign in but cannot take actions that move money; the automatic steps of open transactions continue, and steps that need the user's action are cancelled when their time runs out.\n- You can close (deactivate) or delete your account from settings at any time. Even without accepting the terms or an updated version of them, you can do the same from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction; the transaction must first complete or be cancelled.\n- A closed account reopens when you sign in again. On deletion your personal data is deleted or anonymized; transaction history and audit records are kept in anonymized form (Privacy Policy).\n- Money in escrow is handled under this Agreement even if the account is suspended or closed."
+          "body": "- We may flag, suspend or close accounts that breach this Agreement or applicable law, or that trip the fraud or sanctions rules. A suspended account can sign in but cannot take actions that move money; the automatic steps of open transactions continue, and steps that need the user's action are cancelled when their time runs out.\n- You can close (deactivate) or delete your account from settings at any time. Even without accepting the terms or an updated version of them, you can do the same from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be closed or deleted while it has an active transaction; the transaction must first complete or be cancelled.\n- A closed account reopens when you sign in again. On deletion your personal data is deleted or anonymized; transaction history and audit records are kept, linked to the anonymized account; in the record of transactions where you are the buyer your Steam ID remains (Privacy Policy).\n- Money in escrow is handled under this Agreement even if the account is suspended or closed."
         },
         "changes": {
           "heading": "Changes",
@@ -1173,6 +1180,10 @@
         "contact": {
           "heading": "Contact",
           "body": "Send questions about this Agreement to {supportEmail}. The operator's details are at the bottom of this page."
+        },
+        "marketplace": {
+          "heading": "Marketplace",
+          "body": "On the marketplace a seller puts an item on a public list with its price, and a buyer compares the offers and places an order with the seller of their choice. The rules below apply to marketplace orders only. On everything not written here (payment, delivery, settlement, refunds, disputes, liability) the other sections of this Agreement apply unchanged.\n\n- Listing: a seller lists only tradable items from their own inventory and sets the price. A listing has a limited lifetime; Skinora may review it, hide it, or remove it and state the reason.\n- Order: the buyer sees and confirms the price, the commission, the network fee if any, and the total. If the total changes, no order is created and you are asked to confirm the new total.\n- Seller approval: if the seller does not approve the order in time (currently 30 minutes) or rejects it, the order closes. Until the seller approves, no payment address is shown and the buyer is not asked for money.\n- Payment: after the approval the buyer pays in time (currently 60 minutes). Do not send a new payment once the time is up; a payment sent in time is given a short additional period to become final. A payment that is late or too small is refunded under the \"Refunds\" section.\n- Delivery: after the payment the seller sends the item directly to the buyer in time (currently 12 hours). The time limits are fixed for the order when it is placed.\n- Payout to the seller: made after the settlement period. If the network's daily sending limit is full, the payout waits in line and is sent when there is room; waiting does not change the amount.\n- Limits: the numbers of listings, open orders and cancellations are limited. A seller who repeatedly leaves orders unanswered, rejects or cancels them, and a buyer who leaves orders unpaid, cannot use the marketplace for a while.\n- Privacy: until the seller approves, the parties do not see each other's Steam profile; after the approval the \"What the other party sees\" section applies.\n- Skinora may close the marketplace. Approved orders are completed; orders awaiting approval close without anyone being asked for money."
         }
       }
     },
@@ -1201,7 +1212,8 @@
           "body": "- Which payment method do you accept? Only USDT: on TRON (TRC-20) or on Ethereum (ERC-20). The seller chooses the networks they accept and the buyer picks one of them.\n- I sent the payment from the wrong network. A payment sent from an EVM network other than Ethereum (for example BNB Smart Chain, Polygon) does not count for the transaction and is not refunded automatically; write to us with the transaction ID and the transaction hash.\n- I sent too little or too much. A short amount is not accepted and is refunded; the excess of an overpayment is refunded and the transaction continues. Refunds go to your refund address minus the refund's network fee.\n- How much do I pay? The buyer pays price + commission; on TRON the TRON network fee is added. The total due is shown separately for each network on the acceptance screen.\n- When must the seller send the item? Within 12 hours after the payment is verified. If they do not, the transaction is cancelled and your money is refunded.\n- I received the item — what now? Usually nothing: Skinora verifies delivery on its own. If the item shows in your Steam inventory but the transaction page is still waiting for delivery, confirm \"I received it\"; the confirmation records the delivery and cannot be undone. Do not confirm before you see the item.\n- As a seller, when do I get paid? At the earliest 7 days after delivery is verified: once Steam's 7-day trade protection has ended and the item is seen in the buyer's inventory in two separate reads at least 10 minutes apart. This wait protects the buyer while the trade can still be reversed. In some periods (for example the trial launch) the payout waits for admin approval before it is sent, which can delay it a little.\n- Why is Steam Mobile Authenticator required? If either party has it turned off, Steam holds the trade for 15 days, so it must be on for both. Steam accounts that have not spent at least 5 USD or are in their first 15 days cannot trade.\n- I will pay from an exchange in Türkiye. Exchanges send newly bought USDT to an external wallet no earlier than 48 hours later (72 hours on the first withdrawal) and apply a daily limit; buy the USDT before accepting the transaction. Details are in the MASAK section above.\n- How do I delete my account? From Settings > Account Management. If you have not accepted the User Agreement, from the \"I do not accept the terms\" option on the acceptance screen. An account cannot be deleted while it has an active transaction.\n- I got a message asking for my Steam password or wallet keys. Skinora never asks for them; do not reply and let us know."
         }
       }
-    }
+    },
+    "marketplaceDraft": "This section is a draft and is not in force yet."
   },
   "status": {
     "CREATED": "Created",
@@ -2877,7 +2889,9 @@
       "login": "Sign in",
       "terms": "Terms of Service",
       "privacy": "Privacy Policy",
-      "support": "Support"
+      "support": "Support",
+      "market": "Marketplace",
+      "privateSale": "Private sale"
     }
   },
   "theme": {
@@ -3444,7 +3458,9 @@
       "transactionDetail": "Transaction details",
       "newTransaction": "New transaction",
       "publicProfile": "Another user's profile",
-      "other": "Another page"
+      "other": "Another page",
+      "market": "Marketplace",
+      "privateSale": "Private sale introduction"
     },
     "actions": {
       "SIGN_IN_STEAM": "pressed the Steam sign-in button",
@@ -3489,7 +3505,16 @@
       "SUPPORT_CONTACT": "contacted support",
       "ACCOUNT_DEACTIVATE": "started to deactivate the account",
       "ACCOUNT_DELETE": "started to delete the account",
-      "other": "pressed a button"
+      "other": "pressed a button",
+      "MARKET_OPEN": "Opened the marketplace",
+      "MARKET_SEARCH": "Searched the marketplace",
+      "MARKET_CATEGORY_OPEN": "Chose a marketplace category",
+      "MARKET_SELL_OPEN": "Pressed Sell an item",
+      "MARKET_PRIVATE_SALE_OPEN": "Went to private sale",
+      "MARKET_ORDERS_OPEN": "Opened My orders",
+      "MARKET_SELLING_OPEN": "Opened the seller panel",
+      "MARKET_OFFERS_BROWSE": "Pressed Browse offers",
+      "MARKET_PRODUCT_OPEN": "Opened a marketplace product"
     },
     "actionDetails": {
       "TR": "Turkish",
@@ -4023,5 +4048,160 @@
         "action": "If it stopped, deadlines and payments do not move on; the server may have to be restarted."
       }
     }
+  },
+  "marketCommon": {
+    "nav": {
+      "categories": "Categories",
+      "all": "All items",
+      "RIFLE": "Rifle",
+      "SNIPER_RIFLE": "Sniper rifle",
+      "PISTOL": "Pistol",
+      "SMG": "SMG",
+      "HEAVY": "Heavy",
+      "KNIFE": "Knife",
+      "GLOVES": "Gloves",
+      "privateSale": "Private sale",
+      "help": "Help",
+      "sell": "Sell an item",
+      "orders": "My orders",
+      "selling": "Seller panel",
+      "privateSalePanel": "Private sale panel"
+    },
+    "search": {
+      "label": "Search the marketplace",
+      "placeholder": "Search item, weapon or pattern",
+      "submit": "Search"
+    },
+    "footer": {
+      "ariaLabel": "Marketplace footer",
+      "tagline": "Your payment stays in escrow until the trade is final.",
+      "market": "Marketplace",
+      "help": "Help",
+      "legal": "Legal",
+      "support": "Support",
+      "faq": "Frequently asked questions",
+      "terms": "User Agreement",
+      "privacy": "Privacy Policy",
+      "disclaimer": "Not affiliated with Valve or Steam."
+    },
+    "closed": {
+      "title": "The marketplace is closed right now",
+      "description": "Orders already placed and approved continue."
+    },
+    "failed": {
+      "title": "The marketplace could not be loaded",
+      "message": "The problem is on our side. Try again shortly.",
+      "rateLimited": "Too many requests in a short time. Try again in a minute."
+    },
+    "exterior": {
+      "FACTORY_NEW": "Factory New",
+      "MINIMAL_WEAR": "Minimal Wear",
+      "FIELD_TESTED": "Field-Tested",
+      "WELL_WORN": "Well-Worn",
+      "BATTLE_SCARRED": "Battle-Scarred"
+    },
+    "item": {
+      "rarity": "Rarity: {rarity}",
+      "sellerCount": "{count, plural, one {# seller} other {# sellers}}",
+      "lowestPrice": "Lowest price",
+      "wearValue": "Wear {wear}"
+    },
+    "tag": {
+      "cheapest": "Cheapest",
+      "hasOrder": "Has an order",
+      "ownCheapest": "You are the cheapest",
+      "published": "Published",
+      "inReview": "In review",
+      "hidden": "Hidden",
+      "rejected": "Rejected",
+      "removed": "Removed"
+    },
+    "seller": {
+      "fallbackName": "Seller",
+      "newSeller": "New seller",
+      "noScore": "No score yet",
+      "score": "Score {score}",
+      "sales": "{count, plural, one {# sale} other {# sales}}",
+      "approval": "Approves in {minutes} min on average",
+      "delivery": "Delivery rate {rate}"
+    },
+    "network": {
+      "label": "Network",
+      "paused": "Closed to new orders right now",
+      "none": "No network is open right now"
+    },
+    "progress": {
+      "label": "Order progress",
+      "placed": "Order placed",
+      "approval": "Seller approval",
+      "payment": "Payment",
+      "delivery": "Delivery",
+      "completed": "Completed",
+      "state": {
+        "done": "done",
+        "current": "in progress",
+        "pending": "upcoming",
+        "stopped": "stopped here"
+      }
+    },
+    "availability": {
+      "label": "I am selling",
+      "on": "On",
+      "off": "Off"
+    }
+  },
+  "marketHome": {
+    "title": "Marketplace",
+    "banner": {
+      "title": "The safe marketplace for CS2 items",
+      "subtitle": "Compare sellers and buy from the one you choose.",
+      "cta": "Browse offers"
+    },
+    "promises": {
+      "label": "How you are protected",
+      "escrowTitle": "Escrow payment",
+      "escrowText": "The money does not reach the seller before the trade is final.",
+      "approvalTitle": "Approval within {minutes} minutes",
+      "approvalText": "If the seller does not approve, you are not asked for money.",
+      "costTitle": "Clear cost",
+      "costText": "You see the {rate} commission and the total beforehand."
+    },
+    "list": {
+      "results": "Search results",
+      "count": "{count, plural, one {# product} other {# products}}"
+    },
+    "empty": {
+      "title": "Nothing is on sale right now",
+      "description": "You can post the first listing."
+    },
+    "noResults": {
+      "title": "No item matches your search",
+      "action": "Clear filters"
+    },
+    "congested": "New orders are temporarily closed because of high demand; they reopen on their own."
+  },
+  "marketProduct": {
+    "title": "Product"
+  },
+  "marketSeller": {
+    "title": "Seller profile"
+  },
+  "marketSell": {
+    "title": "Sell an item"
+  },
+  "marketCheckout": {
+    "title": "Purchase confirmation"
+  },
+  "marketOrder": {
+    "title": "Order"
+  },
+  "marketSelling": {
+    "title": "Seller panel"
+  },
+  "marketOrders": {
+    "title": "My orders"
+  },
+  "adminMarket": {
+    "title": "Marketplace management"
   }
 }

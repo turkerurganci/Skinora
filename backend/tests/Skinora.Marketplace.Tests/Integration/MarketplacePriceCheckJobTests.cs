@@ -286,6 +286,21 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Equal(["P0", "viewed", "P1", "P2", "P3"], _steam.Asked);
     }
 
+    [Fact]
+    public async Task The_Product_Not_Tried_For_Longest_Comes_First_Not_The_One_With_The_Oldest_Price()
+    {
+        // Fiyatı en eski olan ürünün okuması 7 saat önce başarısız oldu.
+        var failed = await ProductAsync("failed lately", 1m, fetchedHoursAgo: 90);
+        await ProductAsync("not tried for longer", 1m, fetchedHoursAgo: 40);
+        await ChangeAsync(db => db.Set<MarketplaceProduct>()
+            .Where(p => p.Id == failed.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SteamPriceAttemptedAt, Start.AddHours(-7))));
+
+        await RunAsync();
+
+        Assert.Equal(["not tried for longer", "failed lately"], _steam.Asked);
+    }
+
     // ---------------- rate ----------------
 
     [Fact]

@@ -2,12 +2,13 @@ import { logger } from '../logger.js';
 import {
   monitorCatchUpDeposits,
   monitorHistoryDeposits,
+  monitorRefusedEvents,
   monitorScanFailuresTotal,
   monitorScannedBlock,
   paymentEventsTotal,
   spamScanUnavailableTotal,
 } from '../metrics.js';
-import type { FinalityStatus } from '../finality/FinalityTracker.js';
+import type { FinalitySnapshot, FinalityStatus } from '../finality/FinalityTracker.js';
 import { RpcError, type EthereumRpcClient, type RpcLog } from '../rpc/RpcClient.js';
 import type { BalanceReader } from '../reconcile/BalanceReader.js';
 import { CU_COST, type RatePacer } from '../reconcile/RatePacer.js';
@@ -19,8 +20,13 @@ import {
   type SpamTokenIncomingData,
   type WrongTokenIncomingData,
 } from '../webhook/WebhookPayloads.js';
-import { WebhookDeliveryError, type SendWebhook } from '../webhook/WebhookClient.js';
+import {
+  WebhookDeliveryError,
+  acceptedByBackend,
+  type SendWebhook,
+} from '../webhook/WebhookClient.js';
 import type { DepositRegistry, ScanState, WatchEntry } from './DepositRegistry.js';
+import { progressOf, sameChain, type MonitorProgress, type PassedHead } from './MonitorProgress.js';
 import {
   TRANSFER_TOPIC,
   addressWord,
@@ -34,6 +40,7 @@ import {
   classifyToken,
   type StablecoinAllowlist,
   type StablecoinSymbol,
+  type TokenClassification,
 } from './tokenRules.js';
 
 /**
@@ -160,6 +167,10 @@ export const SPAM_TOKEN_DECIMALS = 18;
 export class PaymentScanner {
   private cursor: bigint | null = null;
   private bootBlock: bigint | null = null;
+  /** T198 — the last head the cursor reached; its time is what `/monitor/progress` reports. */
+  private passedHead: PassedHead | null = null;
+  /** T198 — the provider contradicted a finalized block: no progress is reported until a restart reads again. */
+  private chainInDoubt = false;
   /** When this process began watching — the re-arm window counts from here (not from the first head read). */
   private readonly bootAt: number;
   private scanning = false;
@@ -175,6 +186,15 @@ export class PaymentScanner {
   /** Last finalized block processed for every caught-up deposit; null before the first head. */
   scannedBlock(): bigint | null {
     return this.cursor;
+  }
+
+  /** T198 (08 §11.4, ⚠ PARA) — how far a deposit is read and accepted by the backend. From memory only. */
+  progress(address: string): MonitorProgress {
+    return progressOf(
+      this.deps.registry.find(address),
+      this.chainInDoubt ? null : this.passedHead,
+      this.cursor,
+    );
   }
 
   /** True once {@link start} ran — part of `acceptsPayments` (/health). */
@@ -203,6 +223,9 @@ export class PaymentScanner {
       const head = this.deps.finality().snapshot;
       if (!head) return;
       const finalized = head.number;
+      if (this.passedHead !== null && !sameChain(this.passedHead, head)) {
+        this.doubtChain('a finalized head contradicts an earlier one', { head: String(finalized) });
+      }
       if (this.cursor === null) {
         this.cursor = finalized;
         this.bootBlock = finalized;
@@ -215,6 +238,7 @@ export class PaymentScanner {
       await this.pickUpNewEntries(finalized);
       this.extendToEarlierStarts(finalized);
       if (finalized > this.cursor) await this.scanHead(finalized);
+      if (this.cursor === finalized) this.passHead(head);
       const used = await this.catchUp(
         finalized,
         startedAt + this.deps.tickIntervalMs * LIVE_TICK_SHARE,
@@ -225,7 +249,11 @@ export class PaymentScanner {
         startedAt + this.deps.tickIntervalMs * HISTORY_TICK_SHARE,
       );
       await this.deps.registry.advancePostCancelStates((data, correlationId) =>
-        this.deliver(BlockchainWebhookEvents.PostCancelMonitorStateChanged, data, correlationId),
+        this.deliver(
+          BlockchainWebhookEvents.PostCancelMonitorStateChanged,
+          data,
+          correlationId,
+        ).then(() => undefined),
       );
     } catch (err) {
       monitorScanFailuresTotal.inc();
@@ -241,6 +269,28 @@ export class PaymentScanner {
       monitorCatchUpDeposits.set(this.behind().length);
       monitorHistoryDeposits.set(this.withHistory().length);
     }
+  }
+
+  private passHead(head: FinalitySnapshot): void {
+    // A finalized block is minutes old; a time ahead of the clock is a wrong
+    // answer, and as a progress time it would cancel an order too early.
+    if (!(head.timestamp > 0) || head.timestamp * 1000 > this.now()) {
+      logger.error(
+        { finalized: String(head.number), timestamp: head.timestamp },
+        'Finalized head carries an impossible time — not used as monitor progress',
+      );
+      return;
+    }
+    this.passedHead = { number: head.number, timestamp: head.timestamp, hash: head.hash };
+  }
+
+  private doubtChain(reason: string, details: Record<string, unknown>): void {
+    if (this.chainInDoubt) return;
+    this.chainInDoubt = true;
+    logger.error(
+      { reason, ...details },
+      'Finalized chain data contradicts itself — /api/monitor/progress reports no progress until the service is restarted and reads the deposits again (08 §11.4)',
+    );
   }
 
   private behind(): WatchEntry[] {
@@ -574,6 +624,7 @@ export class PaymentScanner {
           { txHash: log.transactionHash, block: String(log.blockNumber) },
           'Removed log inside a finalized range — ignored',
         );
+        this.doubtChain('a log of a finalized range was removed', { txHash: log.transactionHash });
         continue;
       }
       if (log.blockNumber < from || log.blockNumber > to) {
@@ -581,10 +632,19 @@ export class PaymentScanner {
           { txHash: log.transactionHash, block: String(log.blockNumber) },
           'Log outside the requested range — ignored',
         );
+        this.doubtChain('a log outside the asked range', { txHash: log.transactionHash });
         continue;
       }
       const t = decodeTransferLog(log);
-      if (!t) continue; // ERC-721 or a non-standard event sharing the topic
+      if (!t) {
+        // ERC-721 or a non-standard event sharing the topic — never one of our tokens.
+        if (allowlistedSymbol(log.address, this.deps.allowlist) !== null) {
+          this.doubtChain('an unreadable transfer of an allowlisted token', {
+            txHash: log.transactionHash,
+          });
+        }
+        continue;
+      }
       out.push(t);
     }
     return out.sort((a, b) =>
@@ -611,8 +671,14 @@ export class PaymentScanner {
         blockTimestampMs = (await this.deps.rpc.getBlockHeader(t.blockNumber)).timestamp * 1000;
         timestamps.set(t.blockNumber, blockTimestampMs);
       }
+      const token = classifyToken({
+        contract: t.contract,
+        expectedContract: entry.expectedContract,
+        allowlist: this.deps.allowlist,
+      });
+      let accepted = false;
       try {
-        await this.report(entry, t, finalized, blockTimestampMs);
+        accepted = await this.report(entry, t, token, finalized, blockTimestampMs);
       } catch (err) {
         if (!(err instanceof WebhookDeliveryError) || err.retryable) throw err;
         logger.error(
@@ -626,17 +692,34 @@ export class PaymentScanner {
           'Backend refused the event for good (4xx) — not sent again',
         );
       }
+      if (!accepted) this.noteRefused(entry, t, token);
       entry.scan.reported.add(key);
     }
     if (symbol) recordFlow(entry, `in:${key}`, t.blockNumber, symbol, t.value);
   }
 
+  /**
+   * T198 (08 §11.4, ⚠ PARA) — the backend did not record the transfer. Only the
+   * expected token locks the deposit's progress: locking on any token would
+   * let anyone hold an order open by sending it junk.
+   */
+  private noteRefused(entry: WatchEntry, t: Erc20Transfer, token: TokenClassification): void {
+    monitorRefusedEvents.inc({ token_class: token.kind });
+    if (token.kind === 'expected') entry.scan.refusedPayment = true;
+    logger.error(
+      { address: entry.address, txHash: t.txHash, logIndex: t.logIndex, tokenClass: token.kind },
+      'Backend did not accept the report of an incoming transfer — restart this service once the cause is fixed, the deposit is then read again (08 §11.4)',
+    );
+  }
+
+  /** Whether the backend accepted every event of the transfer. */
   private async report(
     entry: WatchEntry,
     t: Erc20Transfer,
+    kind: TokenClassification,
     finalized: bigint,
     blockTimestampMs: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const detectedAt = new Date(this.now()).toISOString();
     const common = {
       paymentAddressId: entry.paymentAddressId,
@@ -648,11 +731,6 @@ export class PaymentScanner {
       blockTimestampMs,
       detectedAt,
     };
-    const kind = classifyToken({
-      contract: t.contract,
-      expectedContract: entry.expectedContract,
-      allowlist: this.deps.allowlist,
-    });
 
     if (kind.kind === 'expected') {
       const amount = formatTokenAmount(t.value, STABLECOIN_DECIMALS);
@@ -664,8 +742,7 @@ export class PaymentScanner {
           amount,
           monitorState: entry.postCancel?.state ?? 'POST_CANCEL_24H',
         };
-        await this.deliver(BlockchainWebhookEvents.LatePaymentDetected, late, entry.correlationId);
-        return;
+        return this.deliver(BlockchainWebhookEvents.LatePaymentDetected, late, entry.correlationId);
       }
       const detected: PaymentDetectedData = {
         ...common,
@@ -673,7 +750,11 @@ export class PaymentScanner {
         tokenSymbol: entry.expectedSymbol,
         amount,
       };
-      await this.deliver(BlockchainWebhookEvents.PaymentDetected, detected, entry.correlationId);
+      const recorded = await this.deliver(
+        BlockchainWebhookEvents.PaymentDetected,
+        detected,
+        entry.correlationId,
+      );
       // Finalized when first seen (K5): the confirmation follows at once.
       const confirmed: PaymentConfirmedData = {
         paymentAddressId: entry.paymentAddressId,
@@ -684,8 +765,12 @@ export class PaymentScanner {
         confirmationCount: Number(finalized - t.blockNumber),
         confirmedAt: new Date(this.now()).toISOString(),
       };
-      await this.deliver(BlockchainWebhookEvents.PaymentConfirmed, confirmed, entry.correlationId);
-      return;
+      const final = await this.deliver(
+        BlockchainWebhookEvents.PaymentConfirmed,
+        confirmed,
+        entry.correlationId,
+      );
+      return recorded && final;
     }
 
     if (kind.kind === 'wrong_token') {
@@ -696,8 +781,7 @@ export class PaymentScanner {
         actualTokenSymbol: kind.symbol,
         amount: formatTokenAmount(t.value, STABLECOIN_DECIMALS),
       };
-      await this.deliver(BlockchainWebhookEvents.WrongTokenIncoming, wrong, entry.correlationId);
-      return;
+      return this.deliver(BlockchainWebhookEvents.WrongTokenIncoming, wrong, entry.correlationId);
     }
 
     const spam: SpamTokenIncomingData = {
@@ -706,16 +790,17 @@ export class PaymentScanner {
       actualContractAddress: t.contract,
       amount: formatTokenAmount(t.value, SPAM_TOKEN_DECIMALS),
     };
-    await this.deliver(BlockchainWebhookEvents.SpamTokenIncoming, spam, entry.correlationId);
+    return this.deliver(BlockchainWebhookEvents.SpamTokenIncoming, spam, entry.correlationId);
   }
 
   private async deliver<TData>(
     event: (typeof BlockchainWebhookEvents)[keyof typeof BlockchainWebhookEvents],
     data: TData,
     correlationId: string,
-  ): Promise<void> {
-    await this.deps.send(event, data, correlationId);
+  ): Promise<boolean> {
+    const result = await this.deps.send(event, data, correlationId);
     paymentEventsTotal.inc({ event });
+    return acceptedByBackend(result);
   }
 
   /**

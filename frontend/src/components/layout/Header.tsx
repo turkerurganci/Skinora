@@ -1,27 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Bell,
-  ChevronDown,
-  LayoutDashboard,
-  LifeBuoy,
-  LogOut,
-  Plus,
-  Settings,
-  ShieldCheck,
-  UserRound,
-} from "lucide-react";
+import { Bell, LayoutDashboard, Plus, ShieldCheck, Store } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { LanguageSelector } from "@/components/common/LanguageSelector";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
 import { buttonClasses } from "@/components/ui/Button";
-import { signOut } from "@/lib/auth/signOut";
+import { MARKET_PATHS } from "@/lib/market/catalog";
+import { useSiteState } from "@/lib/site/SiteState";
 import { cn } from "@/lib/utils/cn";
+import { navBreakpoint } from "./navBreakpoint";
+import { UserMenu } from "./UserMenu";
 
 export interface HeaderProps {
   className?: string;
@@ -95,10 +87,13 @@ export function Header({ className, unreadNotifications = 0 }: HeaderProps) {
 function PublicNav() {
   const t = useTranslations("nav");
   const locale = useLocale();
+  // T208 — pazar yeri açıkken tanıtım sayfası `/` değil `/private-sale`'dir.
+  const { marketplaceOpen } = useSiteState();
+  const landing = `/${locale}${marketplaceOpen ? MARKET_PATHS.privateSale : ""}`;
   const links = [
-    { href: `/${locale}#how-it-works`, label: t("howItWorks") },
-    { href: `/${locale}#fees`, label: t("fees") },
-    { href: `/${locale}#security`, label: t("security") },
+    { href: `${landing}#how-it-works`, label: t("howItWorks") },
+    { href: `${landing}#fees`, label: t("fees") },
+    { href: `${landing}#security`, label: t("security") },
     { href: `/${locale}/support`, label: t("support") },
   ];
   return (
@@ -121,9 +116,24 @@ function AuthedNav() {
   const locale = useLocale();
   const pathname = usePathname();
   const isAdmin = useAuthStore((s) => s.isAdmin);
-  const links: { href: string; label: string; icon: typeof LayoutDashboard; testId?: string }[] = [
-    { href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard },
-  ];
+  const { marketplaceOpen } = useSiteState();
+  const links: {
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    testId?: string;
+    track?: string;
+  }[] = [{ href: `/${locale}/dashboard`, label: t("dashboard"), icon: LayoutDashboard }];
+  // T208 (04 §7.17, 02 §24.1 istisna 10) — kapalıyken bağlantı yoktur.
+  if (marketplaceOpen) {
+    links.unshift({
+      href: `/${locale}${MARKET_PATHS.home}`,
+      label: t("market"),
+      icon: Store,
+      testId: "nav-market",
+      track: "MARKET_OPEN",
+    });
+  }
   // T172m (backlog FE-AdminPanelLinkInMainHeader) — the super admin could not
   // find the panel after signing in and typed the address by hand. Same rule
   // as AdminGuard: `isAdmin` is `isAdminRole(me.role)` (AuthInitializer); a
@@ -137,7 +147,11 @@ function AuthedNav() {
     });
   }
   return (
-    <nav className="hidden items-center gap-1 md:flex" aria-label={t("primary")}>
+    <nav
+      className={cn("hidden items-center gap-1", navBreakpoint(marketplaceOpen).row)}
+      aria-label={t("primary")}
+      data-testid="nav-row"
+    >
       {links.map((l) => {
         const active = pathname === l.href;
         return (
@@ -145,6 +159,7 @@ function AuthedNav() {
             key={l.href}
             href={l.href}
             data-testid={l.testId}
+            data-track={l.track}
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm transition-colors",
@@ -196,153 +211,5 @@ function AuthedActions({ unread }: { unread: number }) {
       </span>
       <UserMenu />
     </>
-  );
-}
-
-function UserMenu() {
-  const t = useTranslations("nav");
-  const locale = useLocale();
-  const router = useRouter();
-  const displayName = useAuthStore((s) => s.displayName);
-  const avatarUrl = useAuthStore((s) => s.avatarUrl);
-  const isAdmin = useAuthStore((s) => s.isAdmin);
-  const ref = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
-  // Menü hangi yolda açıldıysa yalnız orada açık sayılır: gezinince kendiliğinden kapanır.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const open = openOn === pathname;
-  const setOpen = (next: boolean | ((o: boolean) => boolean)) => {
-    const value = typeof next === "function" ? next(open) : next;
-    setOpenOn(value ? pathname : null);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpenOn(null);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenOn(null);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  // F7a — `Session-NoSignOutInMainHeader`: sıradan kullanıcı oturumunu
-  // başlıktan kapatabilmeli (ortak bilgisayar). Düğme menüde kalır.
-  async function handleSignOut() {
-    await signOut();
-    router.replace(`/${locale}`);
-  }
-
-  const item =
-    "flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg";
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("accountMenu")}
-        data-testid="user-menu"
-        className="inline-flex h-11 items-center gap-1.5 rounded-[var(--radius-control)] pl-1.5 pr-2 transition-colors hover:bg-surface-2"
-      >
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatarUrl}
-            alt=""
-            className="h-8 w-8 rounded-full object-cover ring-1 ring-line"
-          />
-        ) : (
-          <span
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-text"
-            aria-hidden="true"
-          >
-            {displayName ? displayName.charAt(0).toUpperCase() : "?"}
-          </span>
-        )}
-        <ChevronDown className="hidden h-4 w-4 text-fg-subtle sm:block" aria-hidden="true" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="animate-rise absolute right-0 z-50 mt-2 w-64 rounded-xl border border-line bg-raised p-1.5 shadow-raised"
-        >
-          {displayName && (
-            <div className="truncate border-b border-line px-3 pb-2 pt-1.5 text-sm font-medium text-fg">
-              {displayName}
-            </div>
-          )}
-          <div className="py-1 md:hidden">
-            <Link role="menuitem" href={`/${locale}/dashboard`} className={item}>
-              <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-              {t("dashboard")}
-            </Link>
-            <Link role="menuitem" href={`/${locale}/transactions/new`} className={item}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t("newTransaction")}
-            </Link>
-            {/* T172m — the phone menu carries the same admin link as the desktop nav. */}
-            {isAdmin && (
-              <Link
-                role="menuitem"
-                href={`/${locale}/admin/dashboard`}
-                className={item}
-                data-testid="nav-admin-panel-mobile"
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                {t("adminPanel")}
-              </Link>
-            )}
-          </div>
-          <div className="py-1">
-            <Link
-              role="menuitem"
-              href={`/${locale}/profile`}
-              className={item}
-              data-testid="nav-profile"
-            >
-              <UserRound className="h-4 w-4" aria-hidden="true" />
-              {t("profile")}
-            </Link>
-            <Link
-              role="menuitem"
-              href={`/${locale}/settings`}
-              className={item}
-              data-testid="nav-settings"
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-              {t("settings")}
-            </Link>
-            <Link role="menuitem" href={`/${locale}/support`} className={item}>
-              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
-              {t("support")}
-            </Link>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-line px-1.5 pt-1.5 sm:hidden">
-            <LanguageSelector />
-            <ThemeToggle />
-          </div>
-          <div className="border-t border-line pt-1">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void handleSignOut()}
-              data-track="SIGN_OUT"
-              data-testid="sign-out"
-              className={cn(item, "hover:text-danger-text")}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              {t("signOut")}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }

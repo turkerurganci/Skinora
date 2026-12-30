@@ -4,9 +4,21 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T188 ⏳ doğrulama tur 1 FAIL, düzeltildi (gerçek Steam'de 8/8 okundu); yeniden doğrulama bekliyor (PR #453; F10 G4): pazar yerinin fiyat isteği dil başlığı olmadan gerçek Steam'de 429 alıyordu; başlık yalnız pazar yerinin kaydına eklendi, P2P değişmedi.
+
+**Önceki güncelleme:** 2026-12-30 — T208 ✓ (PR #459, doğrulama tur 1 PASS; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Kapanışta: açıkken P2P başlığında tablet örtüşmesi giderildi, arka uç donunca sayfalar beklemez, bozuk cevap hata ekranıdır.
+
 **Önceki güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
 
 **Önceki güncelleme:** 2026-12-30 — T188 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #453; F10 G4): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır.
+
+**Önceki güncelleme:** 2026-12-30 — T198 ✓ (PR #458, doğrulama tur 1 PASS; F10; ⚠ PARA): Ethereum servisi iki yeni soruya cevap verir: adres hangi ana kadar okunup backend'e kabul ettirildi ve 24 saatlik gönderim tavanından ne kaldı. Emin olunamayan her hâl "bekle" ya da "yer yok"tur. Kabul edilmeyen bildirim ve yanlış ağ para alarmı verir. Geçiş yok. T199, `fix/spam-token-amount` birleşmeden başlamaz.
+
+**Önceki güncelleme:** 2026-12-30 — T208 ⏳ (PR #459; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Doğrulama bekliyor.
+
+**Önceki güncelleme:** 2026-12-30 — T198 ⏳ (PR #458; F10; ⚠ PARA): Ethereum servisi iki yeni soruya cevap verir: adres hangi ana kadar okunup backend'e kabul ettirildi ve 24 saatlik gönderim tavanından ne kaldı. Emin olunamayan her hâl "bekle" ya da "yer yok"tur. Kabul edilmeyen bildirim ve yanlış ağ para alarmı verir. Geçiş yok. Doğrulama bekliyor.
+
+**Önceki güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
 
 **Önceki güncelleme:** 2026-12-30 — T183 ⏳ (PR #454; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Doğrulama bekliyor.
 

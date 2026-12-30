@@ -1,6 +1,6 @@
 # T188 — Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi
 
-**Faz:** F10 | **Durum:** ⏳ Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) | **Tarih:** 2026-12-30
 
 ---
 
@@ -30,6 +30,17 @@ Tur 1'in tek engeli: istemcinin isteği gerçek Steam'de 429 alıyordu, yani iş
 | 2, 3 (kod değişmedi) | Backlog `SteamPriceRateBelowLimit`, planda T190 notu; "üst sınır 10, ortalama ~6" ve "~165 dakika" düzeltildi | — |
 | 5 (kod değişmedi) | Backlog `SteamPriceReadsNotMonitored`, planda T207 notu | — |
 | P2P istemcisi de başlıksız (kod değişmedi) | Backlog `P2PPriceClientSendsNoLanguageHeader` | — |
+
+## Doğrulama tur 2 (PASS) ve kapanış
+
+Altı kriter karşılandı; dört yeni bulgu, hepsi S4. Üretim C# ve sidecar kodu kapanışta değişmedi.
+
+| Bulgu | Yapılan |
+|---|---|
+| 1: "en uzun süredir denenmemiş ürün önce" kuralının testi yok | `The_Product_Not_Tried_For_Longest_Comes_First_Not_The_One_With_The_Oldest_Price`. Bozma: sıra `SteamPriceFetchedAt`'e çevrildi, test kırmızı (47 testte yalnız o); geri alındı. Sınıf bozmasız 47 / 47 ✓ |
+| 2: ilk istekte 429, hız sınırı diye raporlanır | DEPLOY_RUNBOOK §Q.9'a not |
+| 3: 200'lük liste ortak, T190'da yazmıyor | Planda T190 notu |
+| 4: plan başlığı uzun | 150 karakter kuralına indirildi (05 ve 06 başlıkları da) |
 
 ## Kabul Kriterleri Kontrolü
 
