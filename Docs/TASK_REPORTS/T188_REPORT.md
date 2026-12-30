@@ -47,7 +47,16 @@ Hepsi `An_Answer_That_Is_Not_A_Price_Changes_Neither_The_Price_Nor_Its_Date` tes
 
 ## Test Sonuçları
 
-@@TESTS@@
+| Koşu | Sonuç |
+|---|---|
+| Bütün birim testleri (CI süzgeci, Release, 12 proje) | 3913 / 3913 ✓ |
+| `Skinora.Marketplace.Tests` tamamı (SQL Server) | 400 / 400 ✓ |
+| `Skinora.Fraud.Tests` tamamı (SQL Server) | 101 / 101 ✓ |
+| `Skinora.API.Tests`: pazar yeri, Hangfire, zincir bekçisi, ödeme ve iki kanal sınıfları | 98 / 98 ✓ |
+| `sidecar-steam` vitest | 620 / 620 ✓ |
+| Release derlemesi, `dotnet format`, `tsc`, lint | temiz |
+
+Diğer modüllerin SQL Server testleri yerelde koşulmadı; onlar CI'dadır. Mevcut hiçbir test değişmedi.
 
 ## Bozma tablosu
 
@@ -75,8 +84,8 @@ Her bozma tek tek uygulandı, ilgili sınıf koşuldu, dosya geri alındı. **22
 | B18 | 24 saat yerine 23 | 1 / 45 |
 | B19 | Fiyatsız ürün beklemeden yeniden deneniyor | 1 / 45 |
 | B20 | Pazar yerinin isteği ortak sınırda sayılmıyor | 1 / 45 |
-| B21 | Ürün, istek çıkamazken de damgalanıyor | @@B21@@ / 45 |
-| B22 | `success` şart değil | @@B22@@ / 36 |
+| B21 | Ürün, istek çıkamazken de damgalanıyor | 2 / 45 |
+| B22 | `success` şart değil | 2 / 36 |
 
 B1 ve B3'te bir kırmızı, log testinin kendi kusuruydu (üç ürünün sırası rastgeleydi); test düzeltildi. İki bozma onsuz da kırmızıdır.
 
@@ -116,7 +125,7 @@ B1 ve B3'te bir kırmızı, log testinin kendi kusuruydu (üç ürünün sıras�
 ## Commit & PR
 
 - Dal: `task/T188-steam-fiyat`; taban `feature/pazar-yeri` `ef681378`
-- PR: @@PR@@
+- PR: #453 (`feature/pazar-yeri` tabanlı)
 - CI: yönetici izler
 
 ## Notlar
