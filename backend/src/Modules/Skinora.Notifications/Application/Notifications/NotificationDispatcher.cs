@@ -59,25 +59,28 @@ public sealed class NotificationDispatcher : INotificationDispatcher
     private readonly INotificationRealtimePublisher _realtimePublisher;
     private readonly INotificationChannelAvailability _channels;
     private readonly ILogger<NotificationDispatcher> _logger;
+    private readonly INotificationPhraseResolver? _phraseResolver;
 
     public NotificationDispatcher(
         AppDbContext dbContext,
         INotificationTemplateResolver templateResolver,
         INotificationRealtimePublisher realtimePublisher,
         INotificationChannelAvailability channels,
-        ILogger<NotificationDispatcher> logger)
+        ILogger<NotificationDispatcher> logger,
+        INotificationPhraseResolver? phraseResolver = null)
     {
         _dbContext = dbContext;
         _templateResolver = templateResolver;
         _realtimePublisher = realtimePublisher;
         _channels = channels;
         _logger = logger;
+        _phraseResolver = phraseResolver;
     }
 
     public async Task DispatchAsync(NotificationRequest request, CancellationToken cancellationToken)
     {
         var locale = await ResolveLocaleAsync(request.UserId, cancellationToken);
-        var rendered = _templateResolver.Resolve(request.Type, locale, request.Parameters);
+        var rendered = _templateResolver.Resolve(request.Type, locale, ResolveParameters(request, locale));
 
         var notification = new Notification
         {
@@ -85,6 +88,7 @@ public sealed class NotificationDispatcher : INotificationDispatcher
             UserId = request.UserId,
             TransactionId = request.TransactionId,
             FlagId = request.FlagId,
+            MarketplaceOrderId = request.MarketplaceOrderId,
             Type = request.Type,
             Title = rendered.Title,
             Body = rendered.Body,
@@ -105,7 +109,7 @@ public sealed class NotificationDispatcher : INotificationDispatcher
             .CountAsync(n => n.UserId == request.UserId && !n.IsRead, cancellationToken);
 
         var (targetType, targetId) = NotificationTargetMapper.Resolve(
-            request.Type, request.TransactionId, request.FlagId);
+            request.Type, request.TransactionId, request.FlagId, request.MarketplaceOrderId);
 
         await _realtimePublisher.PublishNewNotificationAsync(
             request.UserId,
@@ -185,6 +189,27 @@ public sealed class NotificationDispatcher : INotificationDispatcher
             request.Type,
             locale,
             enabledPreferences.Count);
+    }
+
+    // T183 — sentences in the recipient's language become ordinary parameters.
+    private IReadOnlyDictionary<string, string> ResolveParameters(NotificationRequest request, string locale)
+    {
+        if (request.Phrases.Count == 0)
+            return request.Parameters;
+
+        if (_phraseResolver is null)
+        {
+            throw new InvalidOperationException(
+                $"Notification {request.Type} carries phrases but no {nameof(INotificationPhraseResolver)} is registered.");
+        }
+
+        var merged = new Dictionary<string, string>(request.Parameters, StringComparer.Ordinal);
+        foreach (var (placeholder, phrases) in request.Phrases)
+        {
+            merged[placeholder] = _phraseResolver.Resolve(phrases, locale);
+        }
+
+        return merged;
     }
 
     private async Task<string> ResolveLocaleAsync(Guid userId, CancellationToken cancellationToken)

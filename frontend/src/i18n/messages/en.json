@@ -2362,7 +2362,8 @@
       "warning": "Warning",
       "completion": "Completed",
       "cancellation": "Cancelled",
-      "flag": "Review"
+      "flag": "Review",
+      "marketplace": "Marketplace"
     }
   },
   "adminUserDetail": {

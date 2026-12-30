@@ -3,8 +3,20 @@ import type { PagedResult } from "@/types/api";
 import { NotificationType } from "@/types/enums";
 
 /**
- * Single bildirim row returned by N1 — GET /notifications (07 §8.1).
- * `targetType` is `"transaction"` | `"flag"` | `null` per the spec; the
+ * Where a notification leads (07 §8.1, §13.9 N1). `transaction`, `flag` and
+ * `market-order` come with a `targetId`; the other marketplace targets are pages,
+ * so their `targetId` is `null` and the type alone is the address.
+ */
+export type NotificationTargetType =
+  | "transaction"
+  | "flag"
+  | "market-order"
+  | "market-listing"
+  | "market-selling"
+  | "market-admin";
+
+/**
+ * Single bildirim row returned by N1 — GET /notifications (07 §8.1). The
  * frontend route mapping happens in the row component, not the API layer.
  */
 export interface NotificationListItem {
@@ -13,7 +25,7 @@ export interface NotificationListItem {
   message: string;
   /** T172i — bildirim gövdesi (eşya adı, sebep); boşsa null. Eski sunucuda yok. */
   detail?: string | null;
-  targetType: "transaction" | "flag" | null;
+  targetType: NotificationTargetType | null;
   targetId: string | null;
   isRead: boolean;
   createdAt: string;

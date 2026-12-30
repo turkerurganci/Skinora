@@ -64,7 +64,7 @@ Hepsi `An_Answer_That_Is_Not_A_Price_Changes_Neither_The_Price_Nor_Its_Date` tes
 
 | Koşu | Sonuç |
 |---|---|
-| Bütün birim testleri (CI süzgeci, Release, 12 proje) | 3917 / 3917 ✓ (düzeltmeden sonra) |
+| Bütün birim testleri (CI süzgeci, Release, 12 proje) | 4025 / 4025 ✓ (düzeltme ve T183 birleştirildikten sonra) |
 | `Skinora.Marketplace.Tests` tamamı (SQL Server) | 402 / 402 ✓ (düzeltmeden sonra) |
 | `Skinora.Fraud.Tests` tamamı (SQL Server) | 101 / 101 ✓ (düzeltmeden sonra) |
 | `Skinora.API.Tests`: fiyat istemcisi, iki örnek | 5 / 5 ✓ (düzeltmeden sonra) |

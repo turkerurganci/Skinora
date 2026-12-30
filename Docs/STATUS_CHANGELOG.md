@@ -4,7 +4,11 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
+
 **Önceki güncelleme:** 2026-12-30 — T188 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #453; F10 G4): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır.
+
+**Önceki güncelleme:** 2026-12-30 — T183 ⏳ (PR #454; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncelleme:** 2026-12-30 — T179 ✓ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 3'ün tek engeli (TRON aramasının yeni isteği gerçek uçta denenmemişti) ölçümle kapandı.
 

@@ -2362,7 +2362,8 @@
       "warning": "提醒",
       "completion": "已完成",
       "cancellation": "已取消",
-      "flag": "审核"
+      "flag": "审核",
+      "marketplace": "市场"
     }
   },
   "adminUserDetail": {

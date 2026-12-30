@@ -46,31 +46,14 @@ public sealed class ResxNotificationTemplateResolver : INotificationTemplateReso
         string locale,
         IReadOnlyDictionary<string, string> parameters)
     {
-        var culture = ResolveCulture(locale);
+        var culture = NotificationTemplateText.ResolveCulture(locale);
 
         var titleTemplate = LookupOrFallback(type, "Title", culture);
         var bodyTemplate = LookupOrFallback(type, "Body", culture);
 
         return new RenderedNotificationTemplate(
-            Title: ApplyParameters(titleTemplate, parameters),
-            Body: ApplyParameters(bodyTemplate, parameters));
-    }
-
-    private static CultureInfo ResolveCulture(string locale)
-    {
-        if (string.IsNullOrWhiteSpace(locale))
-            return CultureInfo.InvariantCulture;
-
-        try
-        {
-            return CultureInfo.GetCultureInfo(locale);
-        }
-        catch (CultureNotFoundException)
-        {
-            // Unknown culture string — fall back to invariant which makes the
-            // localizer return the neutral NotificationTemplates.resx entries.
-            return CultureInfo.InvariantCulture;
-        }
+            Title: NotificationTemplateText.ApplyParameters(titleTemplate, parameters),
+            Body: NotificationTemplateText.ApplyParameters(bodyTemplate, parameters));
     }
 
     private string LookupOrFallback(NotificationType type, string suffix, CultureInfo culture)
@@ -96,19 +79,5 @@ public sealed class ResxNotificationTemplateResolver : INotificationTemplateReso
             culture.Name);
 
         return key;
-    }
-
-    private static string ApplyParameters(string template, IReadOnlyDictionary<string, string> parameters)
-    {
-        if (parameters.Count == 0)
-            return template;
-
-        var rendered = template;
-        foreach (var pair in parameters)
-        {
-            rendered = rendered.Replace("{" + pair.Key + "}", pair.Value, StringComparison.Ordinal);
-        }
-
-        return rendered;
     }
 }

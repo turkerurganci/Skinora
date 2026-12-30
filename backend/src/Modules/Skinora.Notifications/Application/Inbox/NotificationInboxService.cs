@@ -61,6 +61,7 @@ public sealed class NotificationInboxService : INotificationInboxService
                 n.Body,
                 n.TransactionId,
                 n.FlagId,
+                n.MarketplaceOrderId,
                 n.IsRead,
                 n.CreatedAt,
             })
@@ -70,7 +71,7 @@ public sealed class NotificationInboxService : INotificationInboxService
             .Select(r =>
             {
                 var (targetType, targetId) = NotificationTargetMapper.Resolve(
-                    r.Type, r.TransactionId, r.FlagId);
+                    r.Type, r.TransactionId, r.FlagId, r.MarketplaceOrderId);
                 return new NotificationListItemDto(
                     Id: r.Id,
                     Type: r.Type.ToString(),
