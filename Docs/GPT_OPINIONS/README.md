@@ -91,11 +91,12 @@ Kapı **glob** kullanır (`scripts/**/*.test.mjs`), dosya adı değil. Ölçüld
 - Çalışan çağrı biçimi:
   ```bash
   printf '<soru>' | codex exec - -s read-only --skip-git-repo-check --ephemeral \
-    -C <boş dizin> -m gpt-5.6-sol -c model_reasoning_effort='"high"' -o <çıktı.md>
+    -C <boş dizin> -m gpt-6.3-astra -c model_reasoning_effort='"high"' -o <çıktı.md>
   ```
 - **Planlanan `-a/--ask-for-approval` bayrağı bu sürümde YOK** — dokümandan varsayılmıştı, prob düzeltti. Onay/sandbox davranışı `-s read-only` ile kurulur.
 - Ajan **boş bir geçici dizinde** çalıştırılır (`-C` + `--skip-git-repo-check`): sahibinin onayladığı metin dışında hiçbir şey modele gitmez ve dosyaya dokunma yüzeyi kalmaz.
-- `~/.codex/config.toml` bayat bir `model = "gpt-5.1"` taşıyor; script **her çağrıda `-m` gönderir** (varsayılan `gpt-5.6-sol`, `--model` ile değiştirilir). Bayrak koşullu olsaydı model verilmeyen her soruya bayat model cevap verirdi.
+- `~/.codex/config.toml` bayat bir `model = "gpt-5.1"` taşıyor; script **her çağrıda `-m` gönderir** (varsayılan `gpt-6.3-astra`, `--model` ile değiştirilir). Bayrak koşullu olsaydı model verilmeyen her soruya bayat model cevap verirdi.
+- **2026-12-30 (codex-cli 0.180.0, Linux):** eski varsayılan `gpt-5.6-sol` artık reddediliyor (`model is not supported when using Codex with a ChatGPT account`); gerçek çağrıyla denenip varsayılan `gpt-6.3-astra` yapıldı, hızlı seçenek `gpt-6.2-sol`. Hesabın gördüğü modeller: `~/.codex/models_cache.json`.
 
 ### İkinci ölçüm tuzağı — `codex exec` soruyu ve cevabı stderr'e basıyor
 
@@ -116,5 +117,6 @@ Script bu yüzden `login status`'u yalnız **ucuz ön eleme** olarak kullanır; 
 | Tarih | Konu | Kaynak | Karar |
 |---|---|---|---|
 <!-- INDEX -->
+| 2026-12-30 | [model-denemesi](2026-12-30_model-denemesi.md) | codex | ⏳ |
 | 2026-09-04 | [gas-fee-rezervasyon-itiraz](2026-09-04_gas-fee-rezervasyon-itiraz.md) | codex | ⏳ |
 | 2026-09-03 | [canli-prova](2026-09-03_canli-prova.md) | codex | ⏳ |

@@ -41,7 +41,7 @@ export const AUTH_FAILURE =
   /^\s*(?:Error|ERROR|error)\b[^\n]*(?:refresh token|Please log out and sign in again|401 Unauthorized|Not logged in|Unauthorized)/m;
 
 /** Default model. Always sent explicitly — ~/.codex/config.toml may pin a stale one. */
-export const DEFAULT_CODEX_MODEL = "gpt-5.6-sol";
+export const DEFAULT_CODEX_MODEL = "gpt-6.3-astra";
 
 /**
  * Resolve an executable this process can actually spawn.

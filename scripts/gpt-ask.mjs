@@ -7,7 +7,7 @@
  *   node scripts/gpt-ask.mjs --resume Docs/GPT_OPINIONS/2026-09-03_foo.md
  *
  * Options:
- *   --model <name>        Model override (codex: gpt-5.6-sol|terra|luna; api: REVIEW_MODEL)
+ *   --model <name>        Model override (codex: gpt-6.3-astra|gpt-6.2-sol; api: REVIEW_MODEL)
  *   --transport <t>       Force one of: codex | api | manual  (default: try in that order)
  *   --effort <e>          Codex reasoning effort (default: high)
  *   --timeout <seconds>   Per-transport timeout (default: 300)
