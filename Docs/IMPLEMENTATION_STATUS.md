@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T179 ✓ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 3'ün tek engeli (TRON aramasının yeni isteği gerçek uçta denenmemişti) ölçümle kapandı.
+**Son güncelleme:** 2026-12-30 — T183 ⏳ (F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -419,7 +419,7 @@
 | T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ Tamamlandı — PR #435, doğrulama tur 1 PASS (2026-12-29) |
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ✓ Tamamlandı — PR #436, doğrulama tur 1 PASS (2026-12-29) |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ✓ Tamamlandı — PR #438, doğrulama tur 1 PASS (2026-12-29) |
-| T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
+| T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⏳ Devam ediyor |
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ✓ Tamamlandı — PR #441, doğrulama tur 1 PASS (2026-12-29) |
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |

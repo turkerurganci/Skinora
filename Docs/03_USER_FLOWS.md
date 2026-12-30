@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.27** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-29 — T184: §13.19 sunucu tarafında çalışır (§2.2, §10 notları). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.28** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-30 — T183: §12.4 pazar yeri bildirimlerinin türleri, metinleri ve tüketicileri kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -883,9 +883,11 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 | Ödeme ya da iadenin sonucu belirsiz (T172t, ⚠ PARA) | "Sonuç belirsiz, para gitmiş olabilir. Elle göndermeden önce zincire bakın." — İşlem #X (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`) |
 | Platform kesintisi | "Platform kesintisi tespit edildi" (`ADMIN_PLATFORM_OUTAGE`) — ağ kesintisinde (TRON, Ethereum) yalnız panelde; Telegram/e-postaya aynı olayı Grafana para alarmı taşır. Steam kesintisi bütün kanallara gider (T172n) |
 
-### 12.4 Pazar Yeri Bildirimleri (hedef — 02 §24.8)
+### 12.4 Pazar Yeri Bildirimleri (02 §24.8)
 
-Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır ve sipariş sayfasına götürür. Aşağıdakiler yenidir; tip adları 06 §2.13'te belirlenir.
+> **Durum (T183):** türler, dört dilde metinler ve olay tüketicileri kodda. Bildirimi başlatan adımlar (sipariş, onay, inceleme, ödeme sırası) kendi görevleriyle gelir; o zamana kadar hiçbiri gitmez.
+
+Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır ve sipariş sayfasına götürür. Aşağıdakiler yenidir; tip adları 06 §2.13'tedir.
 
 | Hedef | Tetikleyici | Bildirim | Akış |
 |---|---|---|---|
@@ -899,7 +901,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 | Alıcı | Satıcı onayladı | "Satıcı onayladı. 60 dakika içinde öde" | §13.6 |
 | Alıcı | Sipariş kapandı | "Siparişin kapandı" + neden + varsa sıradaki teklif. Satıcının hesap durumundan kapandıysa neden yerine "Satıcı şu an satış yapamıyor" yazar. Alıcının kendisi vazgeçtiyse gitmez (öneriyle kaydedildi — ⚠) | §13.7–§13.11, §13.13, §13.15 |
 | Yönetici | İlan ya da satıcı incelemeye düştü | "İnceleme bekleyen ilan" · "İnceleme bekleyen satıcı" | §13.17 |
-| Yönetici | Kota yaklaştı, ödeme ya da iade 3 günden uzun bekledi, ağ kuyruk sınırıyla kapandı | "Kapasite alarmı: {ağ}, {neden}" | §13.17, §13.18 |
+| Yönetici | Ödeme ya da iade 3 günden uzun bekledi, ağ kuyruk sınırıyla kapandı, 05 §12.12'deki öteki kapasite ve kesinleşme alarmları. Sağlayıcı kotası bu bildirimi kullanmaz, para alarmı yolundan gelir (08 §11.7) | "Kapasite alarmı: {ağ}, {neden}" | §13.17, §13.18 |
 
 > Bildirim metinlerinde onaydan önce karşı tarafın Steam adı, profili ya da SteamID'si yer almaz (§13.1 adım 7).
 
