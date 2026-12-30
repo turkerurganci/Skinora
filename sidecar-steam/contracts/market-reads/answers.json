@@ -21,6 +21,18 @@
       "expiresInSeconds": 20
     }
   },
+  "reservationKnownClean": {
+    "status": 200,
+    "body": {
+      "reservationId": "6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11",
+      "granted": {
+        "inventory": true,
+        "tradeSamples": 0
+      },
+      "expiresInSeconds": 20,
+      "tradeCheckCleanForSeconds": 86399
+    }
+  },
   "reservationBusy": {
     "status": 503,
     "body": {
@@ -29,12 +41,30 @@
       "retryAfterSeconds": 20
     }
   },
+  "reservationKnownCleanBusy": {
+    "status": 503,
+    "body": {
+      "code": "MARKET_QUEUE_BUSY",
+      "error": "No marketplace read can be reserved right now",
+      "retryAfterSeconds": 20,
+      "tradeCheckCleanForSeconds": 86399
+    }
+  },
   "reservationBlocked": {
     "status": 503,
     "body": {
       "code": "STEAM_RATE_LIMITED",
       "error": "Steam block window is open",
       "retryAfterSeconds": 240
+    }
+  },
+  "reservationKnownCleanBlocked": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_RATE_LIMITED",
+      "error": "Steam block window is open",
+      "retryAfterSeconds": 240,
+      "tradeCheckCleanForSeconds": 86399
     }
   },
   "reservationInvalid": {
@@ -101,6 +131,14 @@
       "items": [],
       "totalCount": 0,
       "tradeableCount": 0
+    }
+  },
+  "inventoryWithoutTotal": {
+    "status": 503,
+    "body": {
+      "visibility": "UNAVAILABLE",
+      "code": "STEAM_UNAVAILABLE",
+      "error": "Steam gave no total_inventory_count, so the list may not be whole"
     }
   },
   "inventoryPrivate": {

@@ -369,6 +369,18 @@ describe('GET /api/inventory/:steamId with a reservation', () => {
     expect(res.body).not.toHaveProperty('items');
   });
 
+  it.each([
+    [{ success: 1 }],
+    [{ success: 1, rwgrsn: -2 }],
+    [{ ...(page(0, 1) as { body: object }).body, total_inventory_count: undefined }],
+  ])('200 without a total is unreadable, not "all items gone": %j', async (body) => {
+    const s = await serve(() => ({ status: 200, body }));
+    const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const res = await s.get(`/api/inventory/${SELLER}?reservationId=${id}`);
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ visibility: 'UNAVAILABLE', code: 'STEAM_UNAVAILABLE' });
+  });
+
   it('the caller hanging up stops the request and frees the queue for P2P', async () => {
     const s = await serve(() => 'hang');
     const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
@@ -517,7 +529,140 @@ describe('GET /api/account-limited/:steamId with a reservation', () => {
   }, 15_000);
 });
 
+/**
+ * T186 — the bodies the backend sends (contracts/market-reads/requests.json;
+ * MarketReadsContractTests holds the backend to the same file), against the real
+ * queue. ⚠ PARA — the seller's approval must not be lost because the buyer is
+ * already known.
+ */
+describe('a buyer the 24-hour record knows', () => {
+  const requests = JSON.parse(
+    readFileSync(resolve(__dirname, '../../contracts/market-reads/requests.json'), 'utf8'),
+  ) as Record<
+    'purchase' | 'purchaseWithOneReadLeft' | 'purchaseOfStoredBuyer' | 'approval' | 'publish',
+    Record<string, unknown>
+  >;
+  type Served = Awaited<ReturnType<typeof serve>>;
+
+  /** Reserves and reads the inventory; both must work and cost Steam one request. */
+  const readsInventory = async (s: Served, body: unknown) => {
+    const before = s.calls.length;
+    const place = await s.reserve(body);
+    expect(place).toMatchObject({ status: 200, body: { granted: { inventory: true } } });
+    const read = await s.get(
+      `/api/inventory/${SELLER}?reservationId=${String(place.body.reservationId)}`,
+    );
+    expect(read).toMatchObject({ status: 200, body: { visibility: 'PUBLIC' } });
+    expect(s.calls.length - before).toBe(1);
+    return place.body;
+  };
+
+  it('checked by P2P: the purchase reads the inventory, and the approval right after it too', async () => {
+    const s = await serve();
+    expect((await s.get(`/api/account-limited/${BUYER}`)).body).toMatchObject({ samples: 3 });
+
+    const place = await readsInventory(s, requests.purchase);
+    expect(place.granted).toEqual({ inventory: true, tradeSamples: 0 });
+    expect(place.tradeCheckCleanForSeconds).toBeGreaterThan(86_300);
+    expect(place.tradeCheckCleanForSeconds).toBeLessThanOrEqual(86_400);
+
+    await readsInventory(s, requests.approval);
+  }, 15_000);
+
+  it('one other read in the window does not make the approval busy, try after try', async () => {
+    const s = await serve();
+    await s.limitedCache.markClean(BUYER);
+    await readsInventory(s, requests.publish);
+    await readsInventory(s, requests.approval);
+    await readsInventory(s, requests.approval);
+  });
+
+  it('costs the same places as a buyer the backend itself knows', async () => {
+    for (const purchase of [requests.purchaseOfStoredBuyer, requests.purchase]) {
+      const s = await serve();
+      await s.limitedCache.markClean(BUYER);
+      await readsInventory(s, requests.publish);
+      await readsInventory(s, purchase);
+      await readsInventory(s, purchase);
+      expect((await s.reserve(purchase)).status).toBe(503); // the approval's own place
+      await readsInventory(s, requests.approval);
+    }
+  });
+
+  it('is reported when there is no place or Steam blocks: the purchase can go on without the inventory', async () => {
+    const s = await serve();
+    await s.limitedCache.markClean(BUYER);
+    for (let i = 0; i < 3; i++) await readsInventory(s, requests.purchase);
+    const busy = await s.reserve(requests.purchase);
+    expect(busy).toMatchObject({
+      status: 503,
+      body: { code: 'MARKET_QUEUE_BUSY', tradeCheckCleanForSeconds: expect.any(Number) },
+    });
+
+    s.steam.answer = () => ({ status: 429, body: 'x' });
+    const place = await s.reserve(requests.approval);
+    await s.get(`/api/inventory/${SELLER}?reservationId=${String(place.body.reservationId)}`);
+    expect(await s.reserve(requests.purchase)).toMatchObject({
+      status: 503,
+      body: { code: 'STEAM_RATE_LIMITED', tradeCheckCleanForSeconds: expect.any(Number) },
+    });
+  });
+
+  it('a record in its last second, or over, is not used: samples are reserved', async () => {
+    const s = await serve();
+    await s.limitedCache.markClean(BUYER);
+    const left = vi.spyOn(s.limitedCache, 'cleanForSeconds').mockResolvedValue(0);
+    const place = await s.reserve(requests.purchase);
+    expect(left).toHaveBeenCalledWith(BUYER);
+    expect(place.body.granted).toEqual({ inventory: false, tradeSamples: 3 });
+    expect(place.body).not.toHaveProperty('tradeCheckCleanForSeconds');
+  });
+
+  it('a caller that does not ask for the record gets the samples it asked for', async () => {
+    const s = await serve();
+    await s.limitedCache.markClean(BUYER);
+    const before = { ...requests.purchase };
+    delete before.acceptKnownClean;
+    delete before.maxReads;
+    const place = await s.reserve(before);
+    expect(place.body).toEqual({
+      reservationId: expect.any(String),
+      granted: { inventory: false, tradeSamples: 3 },
+      expiresInSeconds: 20,
+    });
+  });
+
+  it('maxReads caps samples and inventory together, samples first', async () => {
+    const granted = async (body: Record<string, unknown>, clean = false) => {
+      const s = await serve();
+      if (clean) await s.limitedCache.markClean(BUYER);
+      return (await s.reserve({ marketLimitPerMinute: 10, ...body })).body.granted;
+    };
+    const wide = { ...requests.purchase, marketLimitPerMinute: 10 };
+    expect(await granted(wide)).toEqual({ inventory: true, tradeSamples: 3 });
+    expect(await granted({ ...wide, maxReads: 3 })).toEqual({ inventory: false, tradeSamples: 3 });
+    expect(await granted({ ...wide, maxReads: 1 })).toEqual({ inventory: false, tradeSamples: 1 });
+    expect(await granted({ ...wide, maxReads: 1 }, true)).toEqual({
+      inventory: true,
+      tradeSamples: 0,
+    });
+  });
+
+  it.each([[{ maxReads: 0 }], [{ maxReads: 5 }], [{ maxReads: '1' }], [{ acceptKnownClean: 'x' }]])(
+    '400 for %j',
+    async (field) => {
+      expect((await (await serve()).reserve({ ...requests.purchase, ...field })).status).toBe(400);
+    },
+  );
+});
+
 describe('reads without a class (P2P)', () => {
+  it('200 without a total: an empty list, as before (only the marketplace refuses it)', async () => {
+    const s = await serve(() => ({ status: 200, body: { success: 1 } }));
+    const res = await s.get(`/api/inventory/${SELLER}`);
+    expect(res).toMatchObject({ status: 200, body: { visibility: 'PUBLIC', totalCount: 0 } });
+  });
+
   it('a 429 on the inventory: three tries as before, then STEAM_RATE_LIMITED', async () => {
     const s = await serve(() => ({ status: 429, body: 'x' }));
     const res = await s.get(`/api/inventory/${SELLER}`);
@@ -666,7 +811,7 @@ describe('log lines (05 §12.11)', () => {
 
 /**
  * T186 — the answers the backend's marketplace client is tested against
- * (ReservedSteamReadsContractTests). Every one is produced here by the real
+ * (MarketReadsContractTests). Every one is produced here by the real
  * routes, services and queue; a changed answer breaks this test first.
  */
 describe('contracts/market-reads/answers.json', () => {
@@ -696,6 +841,10 @@ describe('contracts/market-reads/answers.json', () => {
       expect(answer.body.reservationId).toMatch(/^[0-9a-f-]{36}$/);
       answer.body.reservationId = RESERVATION;
     }
+    if (answer.body.tradeCheckCleanForSeconds !== undefined) {
+      expect(answer.body.tradeCheckCleanForSeconds).toBeGreaterThan(86_300);
+      answer.body.tradeCheckCleanForSeconds = 86_399;
+    }
     return answer;
   };
   const inventory = async (s: Served) =>
@@ -712,6 +861,23 @@ describe('contracts/market-reads/answers.json', () => {
       const s = await serve();
       await s.reserve(buy);
       return reserved(s, buy);
+    },
+    reservationKnownClean: async () => {
+      const s = await serve();
+      await s.limitedCache.markClean(BUYER);
+      return reserved(s, { ...buy, acceptKnownClean: true });
+    },
+    reservationKnownCleanBusy: async () => {
+      const s = await serve();
+      await s.reserve(buy);
+      await s.limitedCache.markClean(BUYER);
+      return reserved(s, { ...buy, acceptKnownClean: true });
+    },
+    reservationKnownCleanBlocked: async () => {
+      const s = await steamSays(429, 'x');
+      await inventory(s);
+      await s.limitedCache.markClean(BUYER);
+      return reserved(s, { ...buy, acceptKnownClean: true });
     },
     reservationBlocked: async () => {
       const s = await steamSays(429, 'x');
@@ -767,6 +933,7 @@ describe('contracts/market-reads/answers.json', () => {
       ),
     inventoryEmpty: async () =>
       inventory(await steamSays(200, { success: 1, total_inventory_count: 0 })),
+    inventoryWithoutTotal: async () => inventory(await steamSays(200, { success: 1 })),
     inventoryPrivate: async () => inventory(await steamSays(403, 'null')),
     inventoryNone: async () => inventory(await steamSays(401, 'null')),
     inventoryBlocked: async () => inventory(await steamSays(429, 'x')),

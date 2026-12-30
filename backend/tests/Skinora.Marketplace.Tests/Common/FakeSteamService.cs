@@ -35,6 +35,15 @@ public sealed class FakeSteamService : HttpMessageHandler
     /// <summary>Answers a reservation instead of granting it.</summary>
     public Answer? Refusal { get; set; }
 
+    /// <summary>
+    /// The 24-hour record of the buyer's trade check: how long it still holds. Used
+    /// only for a caller that accepts it, as in the service.
+    /// </summary>
+    public int? CleanForSeconds { get; set; }
+
+    /// <summary>Runs while a reservation is being made.</summary>
+    public Func<Task>? Reserving { get; set; }
+
     public Func<Task<HttpResponseMessage>> Inventory { get; set; } = () => Task.FromResult(Items());
 
     /// <summary>The check's answer for the granted number of samples.</summary>
@@ -122,6 +131,7 @@ public sealed class FakeSteamService : HttpMessageHandler
         if (request.Method == HttpMethod.Post)
         {
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+            if (Reserving is not null) await Reserving().WaitAsync(cancellationToken);
             return Response(Reserve(body));
         }
 
@@ -147,22 +157,34 @@ public sealed class FakeSteamService : HttpMessageHandler
         lock (_gate)
         {
             Reservations.Add(body);
-            if (Refusal is not null) return Refusal;
+            var asked = body["tradeSamples"]!.GetValue<int>();
+            var known = asked > 0 && body["acceptKnownClean"]?.GetValue<bool>() == true ? CleanForSeconds : null;
+            if (Refusal is not null) return WithRecord(Refusal, known);
 
-            var (inventory, samples) = Grant(body["inventory"] is not null, body["tradeSamples"]!.GetValue<int>());
+            var atMost = body["maxReads"]?.GetValue<int>() ?? 4;
+            asked = known is null ? Math.Min(asked, atMost) : 0;
+            var (inventory, samples) = Grant(body["inventory"] is not null && asked < atMost, asked);
             var id = Guid.NewGuid().ToString();
             _reservations[id] = new JsonObject
             {
                 ["inventory"] = inventory ? body["inventory"]!.GetValue<string>() : null,
                 ["samples"] = samples,
             };
-            return new Answer(200, new JsonObject
+            return WithRecord(new Answer(200, new JsonObject
             {
                 ["reservationId"] = id,
                 ["granted"] = new JsonObject { ["inventory"] = inventory, ["tradeSamples"] = samples },
                 ["expiresInSeconds"] = 20,
-            });
+            }), known);
         }
+    }
+
+    private static Answer WithRecord(Answer answer, int? cleanForSeconds)
+    {
+        if (cleanForSeconds is null) return answer;
+        var body = answer.Body.DeepClone().AsObject();
+        body["tradeCheckCleanForSeconds"] = cleanForSeconds;
+        return answer with { Body = body };
     }
 
     private async Task<Answer> CheckAsync(string steamId, string reservation)

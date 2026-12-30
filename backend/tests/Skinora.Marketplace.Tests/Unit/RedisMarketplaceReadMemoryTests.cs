@@ -111,6 +111,28 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         Assert.Equal(BuyerTradeMemory.Nothing, await memory.GetBuyerTradeAsync(_user));
     }
 
+    /// <summary>⚠ PARA — nobody looked in between: adding itself must not count a sample that is too old.</summary>
+    [Fact]
+    public async Task A_Sample_That_Ages_While_The_Next_Ones_Are_Read_Is_Not_Added_Up()
+    {
+        var memory = Memory();
+        await memory.AddCleanSamplesAsync(_user, 1);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        Assert.Equal(2, await memory.AddCleanSamplesAsync(_user, 2));
+    }
+
+    /// <summary>Both are written over and over; without a lifetime a key would stay for ever.</summary>
+    [Fact]
+    public async Task Counted_Reads_And_Samples_Leave_Redis_After_Ten_Minutes()
+    {
+        await Memory().TryStartReadsAsync(_user, 1, selling: false);
+        await Memory().AddCleanSamplesAsync(_user, 1);
+
+        await AssertLifetimeAsync("steam-reads", TimeSpan.FromMinutes(10));
+        await AssertLifetimeAsync("trade-samples", TimeSpan.FromMinutes(10));
+    }
+
     [Fact]
     public async Task Samples_Added_At_The_Same_Moment_Are_All_Kept()
     {
@@ -180,6 +202,18 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, []));
         await Memory().ForgetInventoryAsync(_user);
         Assert.Null(await Memory().GetInventoryAsync(_user));
+    }
+
+    [Fact]
+    public async Task An_Older_Read_Stored_Later_Does_Not_Replace_The_Newer_One()
+    {
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), []));
+        Assert.Equal(Now, (await Memory().GetInventoryAsync(_user))!.ReadAt);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(1), []));
+        Assert.Equal(Now.AddMilliseconds(1), (await Memory().GetInventoryAsync(_user))!.ReadAt);
     }
 
     // ---------------- Redis off, slow, corrupted ----------------

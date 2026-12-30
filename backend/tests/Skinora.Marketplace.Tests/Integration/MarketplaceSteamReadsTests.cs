@@ -203,6 +203,131 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal((3, 3), (_steam.SamplesRead, _steam.InventoryReads));
     }
 
+    /// <summary>07 §13.1: six reads, whichever they are; the seventh is refused.</summary>
+    [Fact]
+    public async Task A_Buyer_The_Steam_Service_Knows_Makes_Six_Purchase_Reads()
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+
+        for (var i = 0; i < 6; i++)
+        {
+            var read = await BuyReadAsync(services);
+            Assert.Null(read.Refusal);
+            Assert.Equal(SellerInventoryStatus.Read, read.Value.Inventory.Status);
+        }
+
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.LimitReached, 600), (await BuyReadAsync(services)).Refusal);
+        Assert.Equal((6, 0), (_steam.InventoryReads, _steam.SamplesRead));
+    }
+
+    [Fact]
+    public async Task After_Three_Refreshes_A_New_Buyer_Still_Has_Three_Reads()
+    {
+        await using var services = Wire();
+        for (var i = 0; i < 3; i++) Assert.Null((await SellAsync(services, fresh: true, Buyer.Id)).Refusal);
+
+        // The fourth to sixth read are the samples; none is left for the inventory.
+        var first = await BuyReadAsync(services);
+
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, first.Value.BuyerTrade);
+        Assert.Equal(SellerInventoryStatus.Unavailable, first.Value.Inventory.Status);
+        Assert.Equal((3, 3), (_steam.InventoryReads, _steam.SamplesRead));
+        Assert.Equal(MarketReadRefusalReason.LimitReached, (await BuyReadAsync(services)).Refusal!.Reason);
+        Assert.Equal((3, 3), (_steam.InventoryReads, _steam.SamplesRead));
+    }
+
+    [Fact]
+    public async Task Fewer_Reads_Left_Than_Samples_Missing_Uses_Them_And_Names_The_Personal_Limit()
+    {
+        await using var services = Wire();
+        for (var i = 0; i < 3; i++) await SellAsync(services, fresh: true, Buyer.Id);
+        _steam.Grant = (_, samples) => (false, Math.Min(samples, 1));
+        await BuyReadAsync(services); // the fourth read: one sample
+        await BuyReadAsync(services); // the fifth
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        _steam.CleanForSeconds = 50_000;
+        _steam.Grant = (inventory, samples) => (inventory, samples);
+        Assert.Null((await BuyReadAsync(services)).Refusal); // the sixth: the inventory
+        _steam.CleanForSeconds = null;
+
+        // Nine minutes until the first five are ten minutes old.
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.LimitReached, 540), (await BuyReadAsync(services)).Refusal);
+        Assert.Equal((4, 2), (_steam.InventoryReads, _steam.SamplesRead));
+    }
+
+    [Fact]
+    public async Task When_The_Personal_Limit_Cuts_A_Check_Short_The_Answer_Says_So()
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+        for (var i = 0; i < 5; i++) await BuyReadAsync(services);
+        _steam.CleanForSeconds = null;
+
+        // One read is left: one sample, which is kept.
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.LimitReached, 600), (await BuyReadAsync(services)).Refusal);
+        Assert.Equal((5, 1), (_steam.InventoryReads, _steam.SamplesRead));
+        Assert.Null((await RunAsync(services, Use.Approval)).Refusal);
+        Assert.Equal(2, SamplesAsked()[^1]);
+    }
+
+    // ---------------- a request that is cancelled ----------------
+
+    [Theory]
+    [InlineData(Use.Purchase, 6)]
+    [InlineData(Use.Selling, 3)]
+    public async Task Cancelled_Before_A_Read_Starts_Nothing_Is_Counted(Use use, int allowed)
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+        for (var i = 0; i < 4; i++)
+        {
+            using var gone = new CancellationTokenSource();
+            _steam.Reserving = () =>
+            {
+                gone.Cancel();
+                return Task.Delay(Timeout.Infinite);
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadAsync(services, use, gone.Token));
+        }
+        _steam.Reserving = null;
+
+        for (var i = 0; i < allowed; i++) Assert.Null(await ReadAsync(services, use, default));
+        Assert.Equal(MarketReadRefusalReason.LimitReached, (await ReadAsync(services, use, default))!.Reason);
+    }
+
+    /// <summary>The read has gone out: Steam may have been asked, so it stays counted.</summary>
+    [Theory]
+    [InlineData(Use.Purchase, 6)]
+    [InlineData(Use.Selling, 3)]
+    public async Task Cancelled_After_A_Read_Has_Started_It_Stays_Counted(Use use, int allowed)
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+        for (var i = 0; i < allowed; i++)
+        {
+            using var gone = new CancellationTokenSource();
+            _steam.Inventory = () =>
+            {
+                gone.Cancel();
+                return new TaskCompletionSource<HttpResponseMessage>().Task;
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadAsync(services, use, gone.Token));
+        }
+
+        Assert.Equal(MarketReadRefusalReason.LimitReached, (await ReadAsync(services, use, default))!.Reason);
+        Assert.Equal(allowed, _steam.InventoryReads);
+    }
+
+    private async Task<MarketReadRefusal?> ReadAsync(ServiceProvider services, Use use, CancellationToken token)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var reads = scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>();
+        return use == Use.Purchase
+            ? (await reads.ReadForPurchaseAsync(Buyer.Id, Seller.Id, token)).Refusal
+            : (await reads.ReadForSellingAsync(Seller.Id, fresh: true, token)).Refusal;
+    }
+
     // ---------------- trade samples (criterion 3) ----------------
 
     [Fact]
@@ -333,19 +458,115 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Single(_steam.Reservations);
     }
 
+    /// <summary>The record was written after the places were taken: the samples come back unread.</summary>
     [Fact]
-    public async Task What_The_Steam_Service_Already_Knows_Is_Enough_But_Not_Stored_Again()
+    public async Task What_The_Steam_Service_Learns_Meanwhile_Is_Enough_But_Not_Stored_Again()
     {
         await using var services = Wire();
         _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.KnownClean());
 
-        // Each asks for room for three samples and the inventory, and gives the
-        // samples back: had they counted, the second would be over the limit.
-        for (var i = 0; i < 3; i++)
+        // Had the samples counted, the second purchase would be over the limit.
+        for (var i = 0; i < 6; i++)
             Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await BuyReadAsync(services)).Value.BuyerTrade);
 
         // Storing it would start its 24 hours again; so it is asked each time.
-        Assert.Equal([3, 3, 3], SamplesAsked());
+        Assert.Equal([3, 3, 3, 3, 3, 3], SamplesAsked());
+    }
+
+    // ---------------- a buyer the Steam service knows (its 24-hour record) ----------------
+
+    /// <summary>⚠ PARA — an approval that is always "busy" loses the order.</summary>
+    [Theory]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    public async Task A_Buyer_The_Steam_Service_Knows_Needs_One_Place_And_The_Inventory_Is_Read(Use use)
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+        _steam.Grant = (inventory, samples) => (inventory && samples == 0, samples); // one place is free
+
+        var read = await OrderReadAsync(services, use);
+
+        Assert.Null(read.Refusal);
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, read.Value.BuyerTrade);
+        Assert.Equal(Asset, read.Value.Inventory.Find(Asset).Item?.AssetId);
+        Assert.Equal((1, 0), (_steam.InventoryReads, _steam.SamplesRead));
+
+        // Not stored here: that would start its 24 hours again.
+        _steam.CleanForSeconds = null;
+        _steam.Reservations.Clear();
+        await OrderReadAsync(services, use);
+        Assert.Equal([3], SamplesAsked());
+    }
+
+    [Fact]
+    public async Task Known_To_The_Steam_Service_Without_A_Place_A_Purchase_Goes_On_And_An_Approval_Does_Not()
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 50_000;
+        _steam.Refusal = FakeSteamService.Busy(9);
+
+        var purchase = await BuyReadAsync(services);
+
+        Assert.Null(purchase.Refusal);
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, purchase.Value.BuyerTrade);
+        Assert.Equal(SellerInventoryStatus.Unavailable, purchase.Value.Inventory.Status);
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 9),
+            (await OrderReadAsync(services, Use.Approval)).Refusal);
+
+        _steam.Refusal = FakeSteamService.Blocked(180);
+        Assert.Equal((SteamAccountLimitedProbeResult.Clear, 180),
+            ((await BuyReadAsync(services)).Value.BuyerTrade, (await BuyReadAsync(services)).Value.Inventory.BlockedForSeconds));
+    }
+
+    /// <summary>⚠ PARA — "clean" holds only as long as the record does.</summary>
+    [Theory]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    public async Task A_Record_That_Ends_Before_It_Is_Used_Does_Not_Count(Use use)
+    {
+        await using var services = Wire();
+        _steam.CleanForSeconds = 3;
+        _steam.Inventory = () =>
+        {
+            Clock.Advance(TimeSpan.FromSeconds(3));
+            return Task.FromResult(FakeSteamService.Items(Asset));
+        };
+
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 5), (await OrderReadAsync(services, use)).Refusal);
+
+        // The next try reads the samples.
+        _steam.CleanForSeconds = null;
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await OrderReadAsync(services, use)).Value.BuyerTrade);
+        Assert.Equal(3, _steam.SamplesRead);
+    }
+
+    /// <summary>⚠ PARA — places without samples and without a record prove nothing.</summary>
+    [Theory]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    public async Task An_Inventory_Place_Alone_Does_Not_Make_The_Buyer_Clear(Use use)
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, _) => (true, 0);
+
+        Assert.Equal(MarketReadRefusalReason.Busy, (await OrderReadAsync(services, use)).Refusal?.Reason);
+    }
+
+    [Fact]
+    public async Task Places_Held_For_Samples_Nobody_Reads_Are_Back_In_Twenty_Seconds()
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, samples) => (false, samples);
+        _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.KnownClean());
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 20),
+            (await OrderReadAsync(services, Use.Approval)).Refusal);
+
+        // Samples that were read stay in the queue's window for a minute.
+        _steam.TradeCheck = samples => Task.FromResult(FakeSteamService.Clean(samples));
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 60),
+            (await OrderReadAsync(services, Use.Approval)).Refusal);
     }
 
     // ---------------- a part of the places ----------------
@@ -681,11 +902,12 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         return new ReadResult(read.Refusal, read.Refusal is null ? read.Value : null, null);
     }
 
-    private async Task<MarketRead<SellerInventory>> SellAsync(ServiceProvider services, bool fresh = false)
+    private async Task<MarketRead<SellerInventory>> SellAsync(
+        ServiceProvider services, bool fresh = false, Guid? sellerId = null)
     {
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>()
-            .ReadForSellingAsync(Seller.Id, fresh, default);
+            .ReadForSellingAsync(sellerId ?? Seller.Id, fresh, default);
     }
 
     private Task<MarketRead<OrderReads>> BuyReadAsync(ServiceProvider services) =>

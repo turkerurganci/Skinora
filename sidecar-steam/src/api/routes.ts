@@ -40,6 +40,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 /** T185 — trade check samples one reservation may ask for (08 §11.2). */
 const MAX_TRADE_SAMPLES = 3;
+/** T186 — reads one purchase can need: the samples and the inventory. */
+const MAX_READS = MAX_TRADE_SAMPLES + 1;
 /** T185 — upper bound of `marketplace.steam_inventory_reads_per_minute` (06 §9.7). */
 const MAX_MARKET_LIMIT_PER_MINUTE = 10;
 
@@ -101,7 +103,10 @@ export function buildRouter(deps: RouterDeps): Router {
 
   // T185 — a marketplace operation reserves its reads first, then makes them
   // with the `reservationId` (08 §11.2). Without one the read is P2P.
-  apiRouter.post('/inventory-queue/reservations', reservationPostHandler(communityQueue));
+  apiRouter.post(
+    '/inventory-queue/reservations',
+    reservationPostHandler(communityQueue, limitedAccountService),
+  );
 
   apiRouter.get(
     '/inventory/:steamId',
@@ -139,15 +144,26 @@ export function buildRouter(deps: RouterDeps): Router {
  * T185 — `POST /api/inventory-queue/reservations` (08 §11.2). 200 with what was
  * granted (possibly less than asked), 503 `MARKET_QUEUE_BUSY` when nothing
  * could be, 503 `STEAM_RATE_LIMITED` inside a block window. Never calls Steam.
+ *
+ * T186 — two optional fields. `acceptKnownClean`: when the 24-hour record
+ * already says the trade-check account is clean, no sample is reserved for it
+ * and every answer carries `tradeCheckCleanForSeconds`, how long the record still
+ * holds. `maxReads`: the most the caller may read, samples and inventory
+ * together; samples come first.
  */
-function reservationPostHandler(queue?: CommunityReadQueue) {
-  return (req: Request, res: Response): void => {
+function reservationPostHandler(
+  queue?: CommunityReadQueue,
+  limitedAccounts?: LimitedAccountService,
+) {
+  return async (req: Request, res: Response): Promise<void> => {
     if (!queue) {
       res.status(503).json({ error: 'Community queue not initialized' });
       return;
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
     const { queueClass, marketLimitPerMinute, tradeSamples = 0 } = body;
+    const acceptKnownClean = body.acceptKnownClean ?? false;
+    const maxReads = body.maxReads ?? MAX_READS;
     const inventory = body.inventory ?? undefined;
     const tradeCheck = body.tradeCheck ?? undefined;
     const reject = (error: string): void => {
@@ -167,6 +183,12 @@ function reservationPostHandler(queue?: CommunityReadQueue) {
         `marketLimitPerMinute must be an integer from 1 to ${MAX_MARKET_LIMIT_PER_MINUTE}`,
       );
     }
+    if (typeof acceptKnownClean !== 'boolean') {
+      return reject('acceptKnownClean must be a boolean when given');
+    }
+    if (!isIntegerBetween(maxReads, 1, MAX_READS)) {
+      return reject(`maxReads must be an integer from 1 to ${MAX_READS} when given`);
+    }
     if (tradeSamples > 0 && tradeCheck === undefined) {
       return reject('tradeSamples needs a tradeCheck account');
     }
@@ -174,11 +196,18 @@ function reservationPostHandler(queue?: CommunityReadQueue) {
       return reject('nothing to reserve: give inventory or tradeCheck with tradeSamples');
     }
 
+    // Without an inventory there would be nothing left to reserve.
+    const cleanForSeconds =
+      acceptKnownClean && tradeSamples > 0 && tradeCheck !== undefined && inventory !== undefined
+        ? ((await limitedAccounts?.cleanForSeconds(tradeCheck)) ?? 0)
+        : 0;
+    const samples = cleanForSeconds > 0 ? 0 : Math.min(tradeSamples, maxReads);
+    const known = cleanForSeconds > 0 ? { tradeCheckCleanForSeconds: cleanForSeconds } : {};
     const result = queue.reserve({
       queueClass,
-      inventory,
+      inventory: samples < maxReads ? inventory : undefined,
       tradeCheck,
-      tradeSamples,
+      tradeSamples: samples,
       marketLimitPerMinute,
     });
     switch (result.status) {
@@ -187,6 +216,7 @@ function reservationPostHandler(queue?: CommunityReadQueue) {
           reservationId: result.reservationId,
           granted: result.granted,
           expiresInSeconds: result.expiresInSeconds,
+          ...known,
         });
         return;
       case 'BUSY':
@@ -194,6 +224,7 @@ function reservationPostHandler(queue?: CommunityReadQueue) {
           code: 'MARKET_QUEUE_BUSY',
           error: 'No marketplace read can be reserved right now',
           retryAfterSeconds: result.retryAfterSeconds,
+          ...known,
         });
         return;
       case 'RATE_LIMITED':
@@ -201,6 +232,7 @@ function reservationPostHandler(queue?: CommunityReadQueue) {
           code: 'STEAM_RATE_LIMITED',
           error: 'Steam block window is open',
           retryAfterSeconds: result.retryAfterSeconds,
+          ...known,
         });
         return;
     }
