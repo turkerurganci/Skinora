@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §K.10 T189 kurulumu ve sorgusuz nginx logu (§G.5). 2026-12-29 — SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. 2026-12-29 — §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-30 — yeni §Q.9: Steam fiyat ucunun hız ölçümü (T188). 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §K.10 T189 kurulumu ve sorgusuz nginx logu (§G.5). 2026-12-29 — SQL Server temiz kapanır: §K.10 bir kerelik kurulum adımı, §K.11 "Durma süreleri", §L.9. 2026-12-29 — §K.10 T182 kurulumu: üçüncü pazar yeri geçişi, `Down` kuralı, `marketplace.enabled` kilidi. 2026-12-29 — §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — §Q.8: pazar yerinin ikinci Steam okuma hesabı; §Q.4 notu; §K.10 kurulum notu (T187). T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -2730,6 +2730,39 @@ Pazar yeri, satıcı envanterlerini (satın alma, onay, yayın, arka plan) bu he
 **Hesabı bırakmak:** sır dosyasını boşaltın (silmeyin) ve 4. adımı yapın. **Sızıntı:** §Q.5'teki "Sızıntı" adımları bu hesap için de geçerlidir.
 
 **Doğrulanmadı:** yukarıdaki sunucu komutları ve bu hesapla gerçek okuma (yöneticide). Kapasite ölçümü Ö9'dur (08 §11.10).
+
+### Q.9 Steam fiyat ucunun hız ölçümü — Ö2 ve Ö3 (T188; çalıştırma T217)
+
+08 §11.10 Ö3: sunucunun IP'si fiyat ucunda hangi hıza dayanıyor. Ö2: fiyat ucu engellenince girişsiz envanter okuması da engelleniyor mu (ve tersi). Hesap kullanılmaz. Araç `sidecar-steam/src/tools/measurePriceRate.ts` (imajda `dist/tools/measurePriceRate.js`).
+
+> **⚠ Yalnız sahibin açık onayıyla ve T217'nin yazılı planıyla.** Engel bütün IP'yi kapsayabilir: aynı sunucudaki P2P okumaları da 429 alır. Süren P2P işlemi varken başlatılmaz. Ö1 (§Q.7) ile aynı anda koşulmaz. Envanter için yalnız **kendi hesabımız** okunur; SteamID repoya yazılmaz.
+
+§Q.7'deki klasör, `$TRIAL` tanımı, tmux ve servis okumalarını yazan döngü burada da geçerlidir.
+
+```bash
+# 1) Plan — --confirm-live olmadan hiçbir istek gitmez, dosya oluşmaz:
+$TRIAL run --rm --no-deps --name skinora-o3 -v /home/skinora/measurements:/out \
+  skinora-steam-sidecar node dist/tools/measurePriceRate.js --steam-id <SteamID64> --out /out/o3.jsonl
+# 2) Ö3 ve Ö2'nin ilk yönü (fiyat zorlanır) — aynı komut + --confirm-live. En çok 5 saat.
+# 3) Ö2'nin öteki yönü (envanter zorlanır) — 2. adımın engeli kalktıktan sonra, yeni dosyaya:
+#    … --push inventory --out /out/o2-inventory.jsonl --confirm-live
+```
+
+| Seçenek | Varsayılan (`--push` ve `--rates` dışında aynı zamanda üst sınır) | Ne |
+|---|---|---|
+| `--push` | price | Hangi uç zorlanır: `price` ya da `inventory` |
+| `--rates` | price: 5,10,20 · inventory: 14 (en çok 20) | Dakikadaki istek; küçükten büyüğe |
+| `--minutes-per-rate` | 60 | Her hızın süresi |
+| `--max-requests` | 2300 | Yoklamalar dahil toplam istek (tam Ö3 planı 2.101) |
+| `--max-minutes` | 300 | Yoklamalar dahil toplam süre |
+
+- **Önce öteki uç bir kez okunur.** Okunamazsa ölçüm başlamaz (`other_endpoint_unreadable`): sonradan gelen cevabı bir şey kanıtlamazdı.
+- **İlk 429'da** hızlar biter ve öteki uç hemen bir kez denenir. Özette `otherEndpoint`: `also_blocked` (o da 429 aldı), `still_open` (okundu) ya da `unclear` (başka hata; sonuç sayılmaz). Sonra engel kalkana kadar 2 dakikada bir yoklanır.
+- `also_blocked` tek başına "ortak sınır" demek değildir: servisin kendi okumaları da envanteri engelletmiş olabilir. Servis okumalarının kaydıyla birlikte değerlendirilir.
+- Durdurma ve çıktı dosyası §Q.7'deki gibidir (`skinora-o3` adıyla).
+- Araç Node ile, `Accept-Language: en-US` başlığıyla sorar; backend istemcisi bu başlığı göndermez. Adres aynıdır.
+
+**Doğrulanmadı:** sunucu komutları ve Steam'e karşı çalışma (araç yalnız taklit cevaplarla sınandı).
 
 ## R. Duran arka plan işi — iş zinciri (T223, ⚠ PARA)
 
