@@ -19,17 +19,25 @@ public sealed class SteamMarketPriceClient : ISteamMarketPriceClient
     private readonly ISteamMarketRateLimiter _rateLimiter;
     private readonly SteamMarketSettings _settings;
     private readonly ILogger<SteamMarketPriceClient> _logger;
+    private readonly bool _strictUsd;
 
+    /// <param name="strictUsd">
+    /// T188 — the marketplace's client: an answer that is not plainly a USD price is a
+    /// failure (<see cref="SteamMarketPriceParser.ParseUsdResponse"/>). P2P keeps the
+    /// permissive reading.
+    /// </param>
     public SteamMarketPriceClient(
         HttpClient http,
         ISteamMarketRateLimiter rateLimiter,
         IOptions<SteamMarketSettings> settings,
-        ILogger<SteamMarketPriceClient> logger)
+        ILogger<SteamMarketPriceClient> logger,
+        bool strictUsd = false)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _rateLimiter = rateLimiter ?? throw new ArgumentNullException(nameof(rateLimiter));
         _settings = settings.Value ?? throw new ArgumentNullException(nameof(settings));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _strictUsd = strictUsd;
 
         if (string.IsNullOrWhiteSpace(_settings.BaseUrl))
         {
@@ -115,7 +123,9 @@ public sealed class SteamMarketPriceClient : ISteamMarketPriceClient
         {
             try
             {
-                var quote = SteamMarketPriceParser.ParseResponse(document.RootElement);
+                var quote = _strictUsd
+                    ? SteamMarketPriceParser.ParseUsdResponse(document.RootElement)
+                    : SteamMarketPriceParser.ParseResponse(document.RootElement);
                 if (quote.IsNoPrice)
                 {
                     _logger.LogInformation(

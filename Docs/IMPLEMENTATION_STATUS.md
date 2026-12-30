@@ -424,7 +424,7 @@
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
-| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
+| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |

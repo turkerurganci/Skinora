@@ -33,7 +33,7 @@ import { INVENTORY_LANGUAGE } from '../trade/InventoryService.js';
  * </para>
  */
 
-const MINUTE_MS = 60_000;
+export const MINUTE_MS = 60_000;
 export const DEFAULT_RATES = [4, 6, 10, 14] as const;
 const MAX_RATE = 14;
 const MAX_MINUTES_PER_RATE = 120;
@@ -47,7 +47,7 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 /** Reads that fail without a 429 (private inventory, Steam down) measure nothing. */
 export const MAX_CONSECUTIVE_FAILURES = 10;
 
-const STEAM_ID64_REGEX = /^7656119[0-9]{10}$/;
+export const STEAM_ID64_REGEX = /^7656119[0-9]{10}$/;
 const USAGE =
   'Usage: measureInventoryRate --steam-id <SteamID64> --out <new .jsonl file> ' +
   '[--rates 4,6,10,14] [--minutes-per-rate 120] [--max-requests 4200] [--max-minutes 540] ' +
@@ -102,7 +102,7 @@ export function parseArgs(argv: readonly string[]): MeasureArgs {
   return args;
 }
 
-function wholeNumber(name: string, raw: string, max: number): number {
+export function wholeNumber(name: string, raw: string, max: number): number {
   const value = /^[0-9]+$/.test(raw) ? Number(raw) : 0;
   if (value < 1 || value > max) {
     throw new Error(`${name} takes whole numbers from 1 to ${max}, got "${raw}"`);
@@ -276,7 +276,7 @@ export async function measure(args: MeasureArgs, deps: MeasureDeps): Promise<Mea
 }
 
 /** One request through the service's own fetcher: same address, same headers, no retry. */
-async function readInventoryPage(
+export async function readInventoryPage(
   steamId: string,
   fetchImpl: typeof fetch,
   stop?: AbortSignal,
@@ -345,14 +345,14 @@ function parseInventoryPage(body: string | null): { items: number; totalItems: n
 }
 
 /** The system's code only: a message could carry the address, and so the SteamID. */
-function networkErrorCode(err: unknown): string {
+export function networkErrorCode(err: unknown): string {
   const cause = (err as { cause?: { code?: unknown } } | null)?.cause;
   if (typeof cause?.code === 'string') return cause.code;
   return err instanceof Error ? err.name : 'unknown';
 }
 
 /** Returns early when `stop` is aborted. */
-function sleepUntil(at: number, stop?: AbortSignal): Promise<void> {
+export function sleepUntil(at: number, stop?: AbortSignal): Promise<void> {
   const waitMs = at - Date.now();
   if (waitMs <= 0 || stop?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
@@ -366,7 +366,7 @@ function sleepUntil(at: number, stop?: AbortSignal): Promise<void> {
   });
 }
 
-function toMinutes(ms: number): number {
+export function toMinutes(ms: number): number {
   return Math.round(ms / 6_000) / 10;
 }
 
@@ -421,23 +421,31 @@ export async function run(argv: readonly string[], deps: RunDeps): Promise<void>
     deps.write('Nothing was sent. Add --confirm-live to send these requests to Steam.\n');
     return;
   }
+  const summary = await recordToFile(args.out, deps.signals, (record, stop) =>
+    measure(args, { fetchImpl: deps.fetchImpl, record, stop }),
+  );
+  deps.write(describeSummary(summary));
+}
+
+/** Runs a measurement with its lines and summary in a new file, stoppable by a signal. */
+export async function recordToFile<Summary extends object>(
+  out: string,
+  signals: RunDeps['signals'],
+  measurement: (record: (line: object) => void, stop: AbortSignal) => Promise<Summary>,
+): Promise<Summary> {
   // A new file, made before the first request: results of two runs never mix,
   // and an unwritable path costs no request.
-  writeFileSync(args.out, '', { flag: 'wx' });
-  const append = (line: object): void => appendFileSync(args.out, `${JSON.stringify(line)}\n`);
+  writeFileSync(out, '', { flag: 'wx' });
+  const append = (line: object): void => appendFileSync(out, `${JSON.stringify(line)}\n`);
   const stop = new AbortController();
   const onSignal = (): void => stop.abort();
-  for (const name of STOP_SIGNALS) deps.signals.on(name, onSignal);
+  for (const name of STOP_SIGNALS) signals.on(name, onSignal);
   try {
-    const summary = await measure(args, {
-      fetchImpl: deps.fetchImpl,
-      record: append,
-      stop: stop.signal,
-    });
+    const summary = await measurement(append, stop.signal);
     append(summary);
-    deps.write(describeSummary(summary));
+    return summary;
   } finally {
-    for (const name of STOP_SIGNALS) deps.signals.off(name, onSignal);
+    for (const name of STOP_SIGNALS) signals.off(name, onSignal);
   }
 }
 
