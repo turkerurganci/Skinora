@@ -1,5 +1,5 @@
-using System.Net;
-using Microsoft.EntityFrameworkCore;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
@@ -36,12 +36,13 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         await MarketplaceSeed.OpenAsync(context);
     }
 
-    private ServiceProvider Wire(IConnectionMultiplexer? connection = null) => Services(s =>
+    private ServiceProvider Wire(
+        IConnectionMultiplexer? connection = null, params IInterceptor[] interceptors) => Services(s =>
     {
         s.AddSingleton<IConnectionMultiplexer>(connection ?? redis.Connection);
         s.AddScoped<IReservedSteamReads>(_ => _steam.Client());
         s.AddSingleton<IMarketplaceSteamReadObserver>(_observer);
-    });
+    }, interceptors);
 
     // ---------------- no place, no request (criterion 1) ----------------
 
@@ -564,9 +565,32 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
     }
 
-    /// <summary>The refresh takes the seller's lock, so it sees the listing reserved and leaves it alone.</summary>
+    /// <summary>
+    /// The refresh holds the seller's lock: a purchase that starts just before it
+    /// closes the listing waits, and then finds the listing closed.
+    /// </summary>
     [Fact]
-    public async Task A_Refresh_Waits_For_A_Running_Purchase()
+    public async Task A_Purchase_Waits_For_A_Running_Refresh()
+    {
+        var listing = await SaveAsync(Listing());
+        Task<Guid?>? purchase = null;
+        ServiceProvider? services = null;
+        var beforeClosing = new BeforeFirstListingUpdate(() =>
+        {
+            purchase = Task.Run(() => BuyAsync(services!, listing.Id));
+            return GiveWayToAsync(purchase);
+        });
+        await using var wired = services = Wire(interceptors: beforeClosing);
+
+        await RunAsync(services, Use.Scan); // the item is not in it
+
+        Assert.Null(await purchase!);
+        Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
+        Assert.Equal(0, await CountAsync<MarketplaceOrder>());
+    }
+
+    [Fact]
+    public async Task A_Refresh_That_Meets_A_Running_Purchase_Leaves_The_Listing_Reserved()
     {
         await using var services = Wire();
         var listing = await SaveAsync(Listing());
@@ -692,6 +716,21 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
     {
         for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
         Assert.True(condition());
+    }
+
+    private sealed class BeforeFirstListingUpdate(Func<Task> act) : DbCommandInterceptor
+    {
+        private int _seen;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("[MarketplaceListings]", StringComparison.Ordinal)
+                && Interlocked.Increment(ref _seen) == 1)
+                await act();
+            return result;
+        }
     }
 
     private sealed class RecordingObserver : IMarketplaceSteamReadObserver
