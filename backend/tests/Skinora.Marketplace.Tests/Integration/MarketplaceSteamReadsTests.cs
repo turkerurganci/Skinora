@@ -1,0 +1,708 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Skinora.Marketplace.Application.SteamReads;
+using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Tests.Common;
+using Skinora.Shared.Enums;
+using Skinora.Shared.Persistence;
+using Skinora.Shared.Steam;
+using Skinora.Transactions.Application.Lifecycle;
+using Skinora.Transactions.Application.Steam;
+using StackExchange.Redis;
+
+namespace Skinora.Marketplace.Tests.Integration;
+
+/// <summary>
+/// T186 — the marketplace's Steam reads (05 §12.9), with the real client, Redis
+/// protocol and SQL Server; only the Steam service is a stand-in.
+/// </summary>
+public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase, IClassFixture<RedisServer>
+{
+    public enum Use
+    {
+        Selling,
+        Purchase,
+        Approval,
+        Scan,
+    }
+
+    private readonly FakeSteamService _steam = new();
+    private readonly RecordingObserver _observer = new();
+
+    protected override async Task SeedAsync(AppDbContext context)
+    {
+        await base.SeedAsync(context);
+        await MarketplaceSeed.OpenAsync(context);
+    }
+
+    private ServiceProvider Wire(IConnectionMultiplexer? connection = null) => Services(s =>
+    {
+        s.AddSingleton<IConnectionMultiplexer>(connection ?? redis.Connection);
+        s.AddScoped<IReservedSteamReads>(_ => _steam.Client());
+        s.AddSingleton<IMarketplaceSteamReadObserver>(_observer);
+    });
+
+    // ---------------- no place, no request (criterion 1) ----------------
+
+    [Theory]
+    [InlineData(Use.Selling, "publish")]
+    [InlineData(Use.Purchase, "buy")]
+    [InlineData(Use.Approval, "approve")]
+    [InlineData(Use.Scan, "scan")]
+    public async Task Without_A_Place_The_Answer_Is_Busy_And_Steam_Is_Not_Asked(Use use, string operation)
+    {
+        await using var services = Wire();
+        _steam.Refusal = FakeSteamService.Busy(17);
+
+        // More tries than one person may read: a refused one does not count.
+        for (var i = 0; i < 8; i++)
+            Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 17), (await RunAsync(services, use)).Refusal);
+
+        Assert.Equal((8, 0, 0), (_steam.Reservations.Count, _steam.InventoryReads, _steam.SamplesRead));
+        Assert.Equal(Enumerable.Repeat((operation, "busy"), 8), _observer.Seen);
+
+        _steam.Refusal = null;
+        Assert.Null((await RunAsync(services, use)).Refusal);
+    }
+
+    [Theory]
+    [InlineData(Use.Selling, "MARKET_PUBLISH", 0)]
+    [InlineData(Use.Purchase, "MARKET_BUY", 3)]
+    [InlineData(Use.Approval, "MARKET_APPROVE", 3)]
+    [InlineData(Use.Scan, "MARKET_BACKGROUND", 0)]
+    public async Task The_Reservation_Names_Its_Class_And_The_Admin_Limit(Use use, string queueClass, int samples)
+    {
+        await using (var db = CreateContext())
+            await MarketplaceSeed.SetAsync(db, "marketplace.steam_inventory_reads_per_minute", "6");
+        await using var services = Wire();
+
+        await RunAsync(services, use);
+
+        var asked = Assert.Single(_steam.Reservations);
+        Assert.Equal(queueClass, asked["queueClass"]!.GetValue<string>());
+        Assert.Equal(Seller.SteamId, asked["inventory"]!.GetValue<string>());
+        Assert.Equal(samples > 0 ? Buyer.SteamId : null, asked["tradeCheck"]?.GetValue<string>());
+        Assert.Equal((samples, 6),
+            (asked["tradeSamples"]!.GetValue<int>(), asked["marketLimitPerMinute"]!.GetValue<int>()));
+    }
+
+    // ---------------- closed marketplace (O5), no lock while reading ----------------
+
+    [Theory]
+    [InlineData(Use.Selling)]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    [InlineData(Use.Scan)]
+    public async Task A_Closed_Marketplace_Reads_Nothing(Use use)
+    {
+        await using var services = Wire();
+        await RunAsync(services, Use.Selling); // leaves a stored read
+        await using (var db = CreateContext()) await MarketplaceSeed.OpenAsync(db, open: false);
+        _steam.Reservations.Clear();
+
+        var read = await RunAsync(services, use);
+
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Closed, 0), read.Refusal);
+        Assert.Empty(_steam.Reservations);
+    }
+
+    [Fact]
+    public async Task Reading_Inside_A_Database_Transaction_Is_Refused()
+    {
+        await using var services = Wire();
+        await using var scope = services.CreateAsyncScope();
+        await using var transaction = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Database.BeginTransactionAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>()
+                .ReadForPurchaseAsync(Buyer.Id, Seller.Id, default));
+        Assert.Empty(_steam.Reservations);
+    }
+
+    // ---------------- the stored read (criterion 4) ----------------
+
+    [Fact]
+    public async Task Publishing_Uses_The_Last_Read_For_Five_Minutes_Every_Other_Use_Asks_Steam()
+    {
+        await using var services = Wire();
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+
+        var first = await SellAsync(services);
+        Clock.Advance(TimeSpan.FromMinutes(5));
+        var second = await SellAsync(services);
+
+        Assert.Equal(1, _steam.InventoryReads);
+        Assert.Equal(first.Value.ReadAt, second.Value.ReadAt);
+        Assert.Equal(Asset, second.Value.Find(Asset).Item?.AssetId);
+
+        await RunAsync(services, Use.Purchase);
+        Assert.Equal(2, _steam.InventoryReads);
+        await RunAsync(services, Use.Approval);
+        Assert.Equal(3, _steam.InventoryReads);
+        await RunAsync(services, Use.Scan);
+        Assert.Equal(4, _steam.InventoryReads);
+        await SellAsync(services, fresh: true);
+        Assert.Equal(5, _steam.InventoryReads);
+
+        Clock.Advance(TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(1));
+        await SellAsync(services);
+        Assert.Equal(6, _steam.InventoryReads);
+    }
+
+    // ---------------- the personal limit (criterion 2) ----------------
+
+    [Fact]
+    public async Task A_Seller_Starts_Three_Reads_In_Ten_Minutes_And_Approvals_Do_Not_Count()
+    {
+        await using var services = Wire();
+        for (var i = 0; i < 8; i++) Assert.Null((await RunAsync(services, Use.Approval)).Refusal);
+        for (var i = 0; i < 3; i++) Assert.Null((await SellAsync(services, fresh: true)).Refusal);
+        var reads = _steam.InventoryReads;
+
+        var fourth = await SellAsync(services, fresh: true);
+
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.LimitReached, 600), fourth.Refusal);
+        Assert.Equal(reads, _steam.InventoryReads);
+        // The stored read costs nothing, and approval stays open.
+        Assert.Null((await SellAsync(services)).Refusal);
+        Assert.Null((await RunAsync(services, Use.Approval)).Refusal);
+        Clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Null((await SellAsync(services, fresh: true)).Refusal);
+    }
+
+    [Fact]
+    public async Task Purchases_At_The_Same_Moment_Cannot_Pass_The_Personal_Limit()
+    {
+        await using var services = Wire();
+        await RunAsync(services, Use.Approval); // the buyer is known to be clear
+        var before = _steam.InventoryReads;
+
+        var tries = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => BuyReadAsync(services)));
+
+        Assert.Equal(6, tries.Count(t => t.Refusal is null));
+        Assert.All(tries.Where(t => t.Refusal is not null),
+            t => Assert.Equal(MarketReadRefusalReason.LimitReached, t.Refusal!.Reason));
+        Assert.Equal(6, _steam.InventoryReads - before);
+    }
+
+    [Fact]
+    public async Task A_Purchase_Counts_Each_Sample_And_Only_What_Was_Granted()
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, _) => (false, 2);
+        await BuyReadAsync(services); // 2 samples: 2 of 6
+        _steam.Grant = (inventory, samples) => (inventory, samples);
+        await BuyReadAsync(services); // 1 sample and the inventory: 4 of 6
+        await BuyReadAsync(services); // the inventory: 5
+        await BuyReadAsync(services); // 6
+
+        Assert.Equal(MarketReadRefusalReason.LimitReached, (await BuyReadAsync(services)).Refusal!.Reason);
+        Assert.Equal((3, 3), (_steam.SamplesRead, _steam.InventoryReads));
+    }
+
+    // ---------------- trade samples (criterion 3) ----------------
+
+    [Fact]
+    public async Task A_Half_Finished_Check_Asks_Only_For_The_Missing_Samples()
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, _) => (false, 2);
+
+        var first = await BuyReadAsync(services);
+        Assert.Equal(MarketReadRefusalReason.Busy, first.Refusal!.Reason);
+        Assert.InRange(first.Refusal.RetryAfterSeconds, 1, 60);
+
+        _steam.Grant = (inventory, samples) => (inventory, samples);
+        var second = await BuyReadAsync(services);
+
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, second.Value.BuyerTrade);
+        Assert.Equal([3, 1], SamplesAsked());
+        // Known for a day now: neither purchase nor approval samples again.
+        await BuyReadAsync(services);
+        await RunAsync(services, Use.Approval);
+        Assert.Equal([3, 1, 0, 0], SamplesAsked());
+        Assert.Equal(3, _steam.SamplesRead);
+    }
+
+    [Fact]
+    public async Task Samples_Older_Than_Ten_Minutes_Are_Asked_Again()
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, _) => (false, 2);
+        await BuyReadAsync(services);
+
+        Clock.Advance(TimeSpan.FromMinutes(10));
+        await BuyReadAsync(services);
+
+        Assert.Equal([3, 3], SamplesAsked());
+    }
+
+    [Fact]
+    public async Task Two_Checks_Of_One_Buyer_At_The_Same_Moment_Count_Each_Sample_Once()
+    {
+        await using var services = Wire();
+        var arrived = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        _steam.Grant = (_, _) => (false, 2);
+        _steam.TradeCheck = async samples =>
+        {
+            arrived.TrySetResult();
+            await release.Task;
+            return FakeSteamService.Clean(samples);
+        };
+
+        var first = BuyReadAsync(services);
+        await arrived.Task;
+        var second = BuyReadAsync(services);
+        await WaitForAsync(() => _steam.Reservations.Count == 2);
+        await Task.Delay(200); // the second is waiting for the first's answer
+        release.SetResult();
+        var both = await Task.WhenAll(first, second);
+
+        // Two samples were read. Counted twice they would be four, and "clear".
+        Assert.All(both, r => Assert.Equal(MarketReadRefusalReason.Busy, r.Refusal!.Reason));
+        Assert.Equal(2, _steam.SamplesRead);
+        _steam.Grant = (inventory, samples) => (inventory, samples);
+        _steam.TradeCheck = samples => Task.FromResult(FakeSteamService.Clean(samples));
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await BuyReadAsync(services)).Value.BuyerTrade);
+        Assert.Equal([3, 3, 1], SamplesAsked());
+    }
+
+    [Fact]
+    public async Task A_Joined_Check_Of_Three_Samples_Is_Settled_By_The_Request_That_Read_Them()
+    {
+        await using var services = Wire();
+        var arrived = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        _steam.TradeCheck = async samples =>
+        {
+            arrived.TrySetResult();
+            await release.Task;
+            return FakeSteamService.Clean(samples);
+        };
+
+        var first = BuyReadAsync(services);
+        await arrived.Task;
+        var second = RunAsync(services, Use.Approval);
+        await WaitForAsync(() => _steam.Reservations.Count == 2);
+        await Task.Delay(200);
+        release.SetResult();
+
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await first).Value.BuyerTrade);
+        // The joined one may see the stored samples already or be told to come back at once.
+        if ((await second).Refusal is { } refusal)
+            Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 5), refusal);
+        Assert.Equal(3, _steam.SamplesRead);
+        Assert.Null((await RunAsync(services, Use.Approval)).Refusal);
+        Assert.Equal(3, _steam.SamplesRead);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Samples_Read_Before_A_Failure_Are_Kept_And_The_Buyer_Is_Not_Clear(bool blocked)
+    {
+        await using var services = Wire();
+        _steam.TradeCheck = _ =>
+        {
+            var answer = blocked ? FakeSteamService.Blocked(240) : FakeSteamService.Unreadable(0);
+            answer.Body["samples"] = 2;
+            return Task.FromResult(answer);
+        };
+
+        Assert.Equal(SteamAccountLimitedProbeResult.Unavailable, (await BuyReadAsync(services)).Value.BuyerTrade);
+
+        _steam.TradeCheck = samples => Task.FromResult(FakeSteamService.Clean(samples));
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await BuyReadAsync(services)).Value.BuyerTrade);
+        Assert.Equal([3, 1], SamplesAsked());
+    }
+
+    [Fact]
+    public async Task A_Restricted_Buyer_Is_Remembered_For_Ten_Minutes()
+    {
+        await using var services = Wire();
+        _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.Restricted());
+        Assert.Equal(SteamAccountLimitedProbeResult.Limited, (await BuyReadAsync(services)).Value.BuyerTrade);
+
+        Assert.Equal(SteamAccountLimitedProbeResult.Limited, (await BuyReadAsync(services)).Value.BuyerTrade);
+        Assert.Equal(SteamAccountLimitedProbeResult.Limited,
+            (await OrderReadAsync(services, Use.Approval)).Value.BuyerTrade);
+        Assert.Single(_steam.Reservations);
+    }
+
+    [Fact]
+    public async Task What_The_Steam_Service_Already_Knows_Is_Enough_But_Not_Stored_Again()
+    {
+        await using var services = Wire();
+        _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.KnownClean());
+
+        // Each asks for room for three samples and the inventory, and gives the
+        // samples back: had they counted, the second would be over the limit.
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(SteamAccountLimitedProbeResult.Clear, (await BuyReadAsync(services)).Value.BuyerTrade);
+
+        // Storing it would start its 24 hours again; so it is asked each time.
+        Assert.Equal([3, 3, 3], SamplesAsked());
+    }
+
+    // ---------------- a part of the places ----------------
+
+    [Fact]
+    public async Task Without_A_Place_For_The_Inventory_A_Purchase_Goes_On_And_An_Approval_Does_Not()
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, samples) => (false, samples);
+
+        var approval = await OrderReadAsync(services, Use.Approval);
+        Assert.Equal(MarketReadRefusalReason.Busy, approval.Refusal!.Reason);
+
+        // The approval's samples are kept, so now only the inventory is missing.
+        _steam.Refusal = FakeSteamService.Busy(9);
+        var purchase = await BuyReadAsync(services);
+        Assert.Equal(SteamAccountLimitedProbeResult.Clear, purchase.Value.BuyerTrade);
+        Assert.Equal(SellerInventoryStatus.Unavailable, purchase.Value.Inventory.Status);
+        Assert.Equal(InventoryLookupResult.Unavailable, purchase.Value.Inventory.Find(Asset));
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.Busy, 9),
+            (await OrderReadAsync(services, Use.Approval)).Refusal);
+        Assert.Equal(0, _steam.InventoryReads);
+    }
+
+    [Theory]
+    [InlineData(Use.Selling)]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    [InlineData(Use.Scan)]
+    public async Task While_Steam_Blocks_Nothing_Is_Known_And_The_Wait_Is_Reported(Use use)
+    {
+        await using var services = Wire();
+        _steam.Refusal = FakeSteamService.Blocked(180);
+
+        var read = await RunAsync(services, use);
+
+        Assert.Null(read.Refusal);
+        Assert.Equal((SellerInventoryStatus.Unavailable, 180), (read.Inventory!.Status, read.Inventory.BlockedForSeconds));
+        if (read.BuyerTrade is not null) Assert.Equal(SteamAccountLimitedProbeResult.Unavailable, read.BuyerTrade);
+    }
+
+    // ---------------- one read refreshes all listings (criterion 5) ----------------
+
+    [Theory]
+    [InlineData(Use.Selling)]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    [InlineData(Use.Scan)]
+    public async Task A_Missing_Item_Closes_Its_Listing_Whoever_Reads(Use use)
+    {
+        await using var services = Wire();
+        var present = await SaveAsync(Listing("100"));
+        var sold = await SaveAsync(Listing("200"));
+        var inReview = await SaveAsync(Listing("300", MarketplaceListingStatus.IN_REVIEW));
+        var review = await SaveAsync(Review(inReview.Id));
+        var presentInReview = await SaveAsync(Listing("400", MarketplaceListingStatus.IN_REVIEW));
+        var presentReview = await SaveAsync(Review(presentInReview.Id));
+        var (reserved, _) = await SaveReservedAsync(asset: "500");
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items("100", "400"));
+
+        await RunAsync(services, use);
+
+        foreach (var id in new[] { sold.Id, inReview.Id })
+        {
+            var closed = await ReadListingAsync(id);
+            Assert.Equal((MarketplaceListingStatus.CLOSED, MarketplaceListingCloseReason.ITEM_NOT_FOUND),
+                (closed.Status, closed.CloseReason));
+        }
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(present.Id)).Status);
+        Assert.Equal(MarketplaceListingStatus.IN_REVIEW, (await ReadListingAsync(presentInReview.Id)).Status);
+        // Its item may already be with the buyer.
+        Assert.Equal(MarketplaceListingStatus.RESERVED, (await ReadListingAsync(reserved.Id)).Status);
+        Assert.NotEqual(MarketplaceReviewStatus.PENDING,
+            (await ReadAsync<MarketplaceReview>(r => r.Id == review.Id)).Status);
+        Assert.Equal(MarketplaceReviewStatus.PENDING,
+            (await ReadAsync<MarketplaceReview>(r => r.Id == presentReview.Id)).Status);
+        var account = await AccountAsync();
+        Assert.Equal(Now, account.InventoryReadAt);
+        Assert.Null(account.InventoryPrivateSince);
+    }
+
+    [Fact]
+    public async Task A_Private_Inventory_Hides_The_Listings_Closes_None_And_Starts_One_Period()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+        await SellAsync(services); // leaves a stored read
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Private());
+
+        var read = await RunAsync(services, Use.Purchase);
+        var first = await AccountAsync();
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(services, Use.Scan);
+        var second = await AccountAsync();
+
+        Assert.Equal(InventoryLookupResult.Private, read.Inventory!.Find(Asset));
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+        Assert.Equal(Now, first.InventoryPrivateSince);
+        Assert.NotNull(first.InventoryPrivatePeriodId);
+        Assert.Equal((first.InventoryPrivateSince, first.InventoryPrivatePeriodId),
+            (second.InventoryPrivateSince, second.InventoryPrivatePeriodId));
+
+        // The earlier stored read no longer holds, and a good read does not lift the stamp.
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+        var reads = _steam.InventoryReads;
+        Assert.Equal(SellerInventoryStatus.Read, (await SellAsync(services)).Value.Status);
+        Assert.Equal(reads + 1, _steam.InventoryReads);
+        Assert.Equal(first.InventoryPrivatePeriodId, (await AccountAsync()).InventoryPrivatePeriodId);
+    }
+
+    [Fact]
+    public async Task A_Private_Inventory_Without_Listings_Leaves_No_Stamp()
+    {
+        await using var services = Wire();
+        await SaveAsync(Closed());
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Private());
+
+        await RunAsync(services, Use.Selling);
+
+        Assert.Null((await AccountAsync()).InventoryPrivateSince);
+    }
+
+    [Fact]
+    public async Task An_Account_Without_An_Inventory_Closes_And_Hides_Nothing()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.NoInventory());
+
+        var read = await RunAsync(services, Use.Purchase);
+
+        Assert.Equal(InventoryLookupResult.NoInventory, read.Inventory!.Find(Asset));
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+        Assert.Null((await AccountAsync()).InventoryPrivateSince);
+    }
+
+    public static TheoryData<string> PassingFaults =>
+        ["429", "500", "502 html", "empty 200", "broken 200", "short list", "bare 404", "timeout", "no connection"];
+
+    /// <summary>⚠ PARA — a passing fault says nothing: no listing closes or hides, whoever reads.</summary>
+    [Theory]
+    [MemberData(nameof(PassingFaults))]
+    public async Task A_Passing_Fault_Changes_Nothing(string fault)
+    {
+        _steam.Inventory = fault switch
+        {
+            "429" => () => Task.FromResult(FakeSteamService.Response(503, FakeSteamService.Blocked(240).Body.ToJsonString())),
+            "500" => () => Task.FromResult(FakeSteamService.Response(503,
+                "{\"visibility\":\"UNAVAILABLE\",\"code\":\"STEAM_UNAVAILABLE\",\"error\":\"HTTP error 500\"}")),
+            "502 html" => () => Task.FromResult(FakeSteamService.Response(502, "<html></html>")),
+            "empty 200" => () => Task.FromResult(FakeSteamService.Response(200, "")),
+            "broken 200" => () => Task.FromResult(FakeSteamService.Response(200, "{\"visibility\":\"PUBLIC\",\"items\":[")),
+            "short list" => () => Task.FromResult(FakeSteamService.Response(200,
+                "{\"visibility\":\"PUBLIC\",\"items\":[],\"totalCount\":3}")),
+            "bare 404" => () => Task.FromResult(FakeSteamService.Response(404, "{\"error\":\"Not Found\"}")),
+            "timeout" => () => Task.FromException<HttpResponseMessage>(new TaskCanceledException()),
+            _ => () => Task.FromException<HttpResponseMessage>(new HttpRequestException("refused")),
+        };
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+
+        foreach (var use in Enum.GetValues<Use>())
+        {
+            var read = await RunAsync(services, use);
+            Assert.Null(read.Refusal);
+            Assert.Equal(SellerInventoryStatus.Unavailable, read.Inventory!.Status);
+            Assert.Equal(InventoryLookupResult.Unavailable, read.Inventory.Find(Asset));
+            Assert.Equal(InventoryLookupResult.Unavailable, read.Inventory.Find("gone"));
+        }
+
+        Assert.Equal(4, _steam.InventoryReads);
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+        var account = await AccountAsync();
+        Assert.Equal((null, null), (account.InventoryReadAt, account.InventoryPrivateSince));
+        // Nor is it remembered: the next publish asks Steam.
+        await SellAsync(services);
+        Assert.Equal(5, _steam.InventoryReads);
+    }
+
+    [Fact]
+    public async Task An_Older_Read_That_Arrives_Later_Changes_Nothing()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+        var arrived = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        _steam.Inventory = async () =>
+        {
+            arrived.TrySetResult();
+            await release.Task;
+            return FakeSteamService.Items(); // from before the item came back
+        };
+        var older = SellAsync(services, fresh: true);
+        await arrived.Task;
+
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+        await RunAsync(services, Use.Scan);
+        release.SetResult();
+        await older;
+
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+        Assert.Equal(Now.AddSeconds(1), (await AccountAsync()).InventoryReadAt);
+        Assert.Equal(Asset, (await SellAsync(services)).Value.Find(Asset).Item?.AssetId);
+    }
+
+    [Fact]
+    public async Task Reads_Of_One_Seller_At_The_Same_Moment_All_Succeed()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+
+        var reads = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => RunAsync(services, Use.Scan))));
+
+        Assert.All(reads, r => Assert.Equal(SellerInventoryStatus.Read, r.Inventory!.Status));
+        Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
+    }
+
+    /// <summary>The refresh takes the seller's lock, so it sees the listing reserved and leaves it alone.</summary>
+    [Fact]
+    public async Task A_Refresh_Waits_For_A_Running_Purchase()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing());
+        Task<ReadResult>? refresh = null;
+
+        var order = await BuyAsync(services, listing.Id, () =>
+        {
+            refresh = Task.Run(() => RunAsync(services, Use.Scan)); // the item is not in it
+            return GiveWayToAsync(refresh);
+        });
+        await refresh!;
+
+        Assert.NotNull(order);
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal((MarketplaceListingStatus.RESERVED, order), (after.Status, after.ActiveOrderId));
+    }
+
+    // ---------------- without Redis (criterion 6) ----------------
+
+    [Fact]
+    public async Task Without_Redis_Every_Use_Works_Live_And_The_Order_Rules_Hold()
+    {
+        await using var nothing = RedisServer.ConnectToNothing();
+        await using var services = Wire(nothing);
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items(Asset));
+        var sold = await SaveAsync(Listing("999"));
+
+        foreach (var use in Enum.GetValues<Use>())
+        {
+            var read = await RunAsync(services, use);
+            Assert.Equal(Asset, read.Inventory!.Find(Asset).Item?.AssetId);
+            if (read.BuyerTrade is not null) Assert.Equal(SteamAccountLimitedProbeResult.Clear, read.BuyerTrade);
+        }
+        Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(sold.Id)).CloseReason);
+
+        // Two samples are still not three, however often.
+        _steam.Grant = (inventory, _) => (inventory, 2);
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(MarketReadRefusalReason.Busy, (await BuyReadAsync(services)).Refusal!.Reason);
+        _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.Restricted());
+        Assert.Equal(SteamAccountLimitedProbeResult.Limited, (await BuyReadAsync(services)).Value.BuyerTrade);
+        // And no place is still no request.
+        var reads = _steam.InventoryReads;
+        _steam.Refusal = FakeSteamService.Busy(5);
+        Assert.Equal(MarketReadRefusalReason.Busy, (await SellAsync(services)).Refusal!.Reason);
+        Assert.Equal(reads, _steam.InventoryReads);
+    }
+
+    // ---------------- P2P (O1) ----------------
+
+    /// <summary>The marketplace has just read this seller and this item; P2P asks Steam as if it had not.</summary>
+    [Fact]
+    public async Task P2P_Reads_Steam_Itself_Whatever_The_Marketplace_Remembers()
+    {
+        await using var services = Wire();
+        // The marketplace's records say "not there" and "restricted".
+        await SellAsync(services);
+        _steam.TradeCheck = _ => Task.FromResult(FakeSteamService.Restricted());
+        await BuyReadAsync(services);
+        var asked = _steam.Reservations.Count;
+
+        var outcome = await OpenP2PAsync(services);
+
+        Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
+        Assert.Equal(1, Inventory.Reads);
+        Assert.Equal(asked, _steam.Reservations.Count);
+    }
+
+    // ---------------- helpers ----------------
+
+    private sealed record ReadResult(
+        MarketReadRefusal? Refusal, SellerInventory? Inventory, SteamAccountLimitedProbeResult? BuyerTrade);
+
+    private async Task<ReadResult> RunAsync(ServiceProvider services, Use use)
+    {
+        if (use is Use.Purchase or Use.Approval)
+        {
+            var order = await OrderReadAsync(services, use);
+            return order.Refusal is null
+                ? new ReadResult(null, order.Value.Inventory, order.Value.BuyerTrade)
+                : new ReadResult(order.Refusal, null, null);
+        }
+        await using var scope = services.CreateAsyncScope();
+        var reads = scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>();
+        var read = use == Use.Selling
+            ? await reads.ReadForSellingAsync(Seller.Id, fresh: false, default)
+            : await reads.ReadForScanAsync(Seller.Id, default);
+        return new ReadResult(read.Refusal, read.Refusal is null ? read.Value : null, null);
+    }
+
+    private async Task<MarketRead<SellerInventory>> SellAsync(ServiceProvider services, bool fresh = false)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>()
+            .ReadForSellingAsync(Seller.Id, fresh, default);
+    }
+
+    private Task<MarketRead<OrderReads>> BuyReadAsync(ServiceProvider services) =>
+        OrderReadAsync(services, Use.Purchase);
+
+    private async Task<MarketRead<OrderReads>> OrderReadAsync(ServiceProvider services, Use use)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var reads = scope.ServiceProvider.GetRequiredService<IMarketplaceSteamReads>();
+        return use == Use.Approval
+            ? await reads.ReadForApprovalAsync(Seller.Id, Buyer.Id, default)
+            : await reads.ReadForPurchaseAsync(Buyer.Id, Seller.Id, default);
+    }
+
+    private int[] SamplesAsked() => [.. _steam.Reservations.Select(r => r["tradeSamples"]!.GetValue<int>())];
+
+    private Task<MarketplaceAccount> AccountAsync() => ReadAsync<MarketplaceAccount>(a => a.UserId == Seller.Id);
+
+    private MarketplaceListing Closed()
+    {
+        var listing = Listing(status: MarketplaceListingStatus.CLOSED);
+        listing.CloseReason = MarketplaceListingCloseReason.ITEM_NOT_FOUND;
+        listing.ClosedAt = Now;
+        return listing;
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
+        Assert.True(condition());
+    }
+
+    private sealed class RecordingObserver : IMarketplaceSteamReadObserver
+    {
+        private readonly Lock _gate = new();
+
+        public List<(string Operation, string Result)> Seen { get; } = [];
+
+        public void Observed(string operation, string result)
+        {
+            lock (_gate) Seen.Add((operation, result));
+        }
+    }
+}

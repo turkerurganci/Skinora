@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.80** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §3.3b TRON zincir araması; §3.7.6 geri dönenin yerine yeni imza ve imza günlüğü okuması. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.81** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T186: §11.2 ve §11.3'ü backend kullanıyor; sözleşme örnekleri ortak dosyada. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -1827,7 +1827,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da kodda (2026-12-30; çağıran uçlar T190'dan başlar). Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
 
@@ -1835,8 +1835,8 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 | # | Sözleşme | Bugün | Hedef |
 |---|---|---|---|
-| 1 | Envanter kuyruğu | **Steam servisinde yapıldı (T185);** çağıran henüz yok (T186) | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
-| 2 | Steam engeli (429) | **Steam servisinde yapıldı (T185);** backend koda henüz bakmaz (T186) | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
+| 1 | Envanter kuyruğu | **Yapıldı** (Steam servisi T185, backend T186) | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
+| 2 | Steam engeli (429) | **Yapıldı** (Steam servisi T185; pazar yeri okumalarında backend T186). P2P'nin iki istemcisi koda bakmaz | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
 | 3 | Okuma ilerlemesi | Zincir servislerinin hiçbir ucu bildirmez | `POST /api/monitor/progress` (§11.4) |
 | 4 | Çıkış tavanı ve kalanı | Yalnız imza sırasında ret olarak görülür | `GET /api/transfer/outflow-capacity` (§11.5) |
 | 5 | Ethereum bakiye mutabakatı | **Yapıldı (T180)** | 6 saatte bir, bütün adresler (proje sahibi kararı; §11.6) |
@@ -1881,6 +1881,8 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 | Ayırma isteği | `P2P` sınıfı, 1–10 dışındaki `marketLimitPerMinute`, 0–3 dışındaki `tradeSamples`, hesapsız `tradeSamples` ve boş istek 400 alır. Engel penceresi açıksa 503 `STEAM_RATE_LIMITED` |
 | `reservationId` ile okuma | Ayırmanın her parçası bir kez ve yalnız ayrılan hesap için kullanılır; aksi 409 `RESERVATION_MISMATCH`. Süresi geçmiş ya da servisin tanımadığı (ör. servis yeniden başladı) ayırma okunamadı sayılır: envanterde `STEAM_UNAVAILABLE`, takas kısıtında `STEAM_PROFILE_UNREADABLE`. Pazar yeri sınıfı `reservationId`'siz gelirse 400 |
 | Envanter | Her zaman canlı okunur. P2P'nin 2 dakikalık önbelleği **okunmaz ve yazılmaz**; pazar yerinin son okumasını backend saklar (T186) |
+| Sözleşme örnekleri (T186) | `sidecar-steam/contracts/market-reads/answers.json`: ayırma, envanter ve takas kısıtının 20 cevabı, başarısızlar dahil. Dosyayı servisin gerçek uçları üretir (`marketReads.test.ts`), backend'in istemcisi okur (`MarketReadsContractTests`); biri değişirse öteki kırmızı olur. Sahte servis de aynı biçimi verir |
+| Backend'in okuması (T186) | HTTP durumu ve gövde birlikte tutmalıdır; tutmayan, eksik ya da tanınmayan her cevap "okunamadı"dır. `totalCount` listedeki eşya sayısından farklıysa liste eksik sayılır. Ayrılandan çok `samples` kabul edilmez |
 | Takas kısıtı | Bir çağrı ayrılan örneklerin hepsini 3 sn arayla okur; `samples` o çağrıda okunan sayıdır, hata cevabında da bulunur (yarıda kalan denetim için). `limited: false` tek başına "takas edebilir" demek değildir, üç örneği tamamlamak çağıranın işidir. P2P'nin de güvendiği 24 saatlik temiz kaydı yalnız bütün örnekler **tek çağrıda** okunduysa yazılır; kayıt varsa Steam'e gidilmez (`samples: 0`, `source: "cache"`) |
 | Birleşen takas denetimi (⚠ PARA) | Aynı hesabın süren denetimine katılan çağrı `samples: 0` ve `joined: true` alır; `limited` ya da hata kodu okumanın sonucudur. Okunan örnekleri yalnız okumayı **başlatan** çağrı bildirir (onun cevabında `joined` alanı yoktur). Kural: çağıran yalnız `samples` kadar örnek ekler; `joined: true` cevabı üç örnek şartına hiçbir şey katmaz, eksik örnek yeni bir ayırmayla okunur. Böylece bildirilen örneklerin toplamı Steam'e giden isteği aşamaz. Başlatan çağıran cevabı almadan koparsa okuduğu örnek kimseye bildirilmez, yeniden okunur (güvenli yön) |
 | Uzun süreli sınırlar | 10 dakikada 5 (teslim) ve saatte 12 (arka plan) serviste sabittir ve **istek** sayar: çok sayfalı envanterin her sayfası düşer |

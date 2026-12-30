@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { AddressInfo } from 'net';
 
 const spyLog = vi.hoisted(() => {
@@ -660,4 +662,163 @@ describe('log lines (05 §12.11)', () => {
     const withSteamId = spyLog.lines.filter((l) => l.includes(SELLER) || l.includes(BUYER));
     expect(withSteamId.every((l) => l.includes('Incoming request'))).toBe(true);
   });
+});
+
+/**
+ * T186 — the answers the backend's marketplace client is tested against
+ * (ReservedSteamReadsContractTests). Every one is produced here by the real
+ * routes, services and queue; a changed answer breaks this test first.
+ */
+describe('contracts/market-reads/answers.json', () => {
+  const contract = JSON.parse(
+    readFileSync(resolve(__dirname, '../../contracts/market-reads/answers.json'), 'utf8'),
+  ) as Record<string, unknown>;
+  const RESERVATION = '6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11';
+  const buy = {
+    queueClass: 'MARKET_BUY',
+    inventory: SELLER,
+    tradeCheck: BUYER,
+    tradeSamples: 3,
+    marketLimitPerMinute: 4,
+  };
+  const inventoryOnly = { queueClass: 'MARKET_BUY', inventory: SELLER };
+  const samples = (tradeSamples: number) => ({
+    queueClass: 'MARKET_BUY',
+    tradeCheck: BUYER,
+    tradeSamples,
+  });
+  type Served = Awaited<ReturnType<typeof serve>>;
+  type Answer = { status: number; body: Record<string, unknown> };
+
+  const reserved = async (s: Served, body: unknown): Promise<Answer> => {
+    const answer = await s.reserve(body);
+    if (answer.body.reservationId !== undefined) {
+      expect(answer.body.reservationId).toMatch(/^[0-9a-f-]{36}$/);
+      answer.body.reservationId = RESERVATION;
+    }
+    return answer;
+  };
+  const inventory = async (s: Served) =>
+    s.get(`/api/inventory/${SELLER}?reservationId=${await s.reserveId(inventoryOnly)}`);
+  const trade = async (s: Served, count: number) =>
+    s.get(`/api/account-limited/${BUYER}?reservationId=${await s.reserveId(samples(count))}`);
+  const steamSays = (status: number, body: unknown) => serve(() => ({ status, body }));
+
+  const produce: Record<string, () => Promise<Answer>> = {
+    reservationPartial: async () => reserved(await serve(), buy),
+    reservationInventoryOnly: async () =>
+      reserved(await serve(), { ...inventoryOnly, marketLimitPerMinute: 4 }),
+    reservationBusy: async () => {
+      const s = await serve();
+      await s.reserve(buy);
+      return reserved(s, buy);
+    },
+    reservationBlocked: async () => {
+      const s = await steamSays(429, 'x');
+      await inventory(s);
+      return reserved(s, buy);
+    },
+    reservationInvalid: async () => reserved(await serve(), { ...buy, marketLimitPerMinute: 0 }),
+    inventoryPublic: async () =>
+      inventory(
+        await steamSays(200, {
+          success: 1,
+          total_inventory_count: 2,
+          assets: [
+            { assetid: '27348562891', classid: '310776557', instanceid: '302028390' },
+            { assetid: '27348562999', classid: '310776999', instanceid: '0' },
+          ],
+          descriptions: [
+            {
+              classid: '310776557',
+              instanceid: '302028390',
+              name: 'AK-47 | Redline',
+              market_hash_name: 'AK-47 | Redline (Field-Tested)',
+              icon_url: 'abc',
+              tradable: 1,
+              marketable: 1,
+              tags: [
+                { category: 'Type', localized_tag_name: 'Rifle' },
+                { category: 'Exterior', localized_tag_name: 'Field-Tested' },
+              ],
+            },
+            {
+              classid: '310776999',
+              instanceid: '0',
+              name: 'Operation Case',
+              market_hash_name: 'Operation Case',
+              icon_url: 'def',
+              tradable: 0,
+              marketable: 0,
+              type: 'Base Grade Container',
+            },
+          ],
+          asset_properties: [
+            {
+              assetid: '27348562891',
+              asset_properties: [
+                { propertyid: 1, name: 'Pattern Template', int_value: '412' },
+                { propertyid: 2, name: 'Wear Rating', float_value: '0.2214000076055526733' },
+                { propertyid: 6, name: 'Item Certificate', string_value: '00180720' },
+              ],
+            },
+          ],
+        }),
+      ),
+    inventoryEmpty: async () =>
+      inventory(await steamSays(200, { success: 1, total_inventory_count: 0 })),
+    inventoryPrivate: async () => inventory(await steamSays(403, 'null')),
+    inventoryNone: async () => inventory(await steamSays(401, 'null')),
+    inventoryBlocked: async () => inventory(await steamSays(429, 'x')),
+    inventorySteamError: async () => inventory(await steamSays(500, 'x')),
+    reservationExpired: async () =>
+      (await serve()).get(`/api/inventory/${SELLER}?reservationId=${RESERVATION}`),
+    reservationMismatch: async () => {
+      const s = await serve();
+      return s.get(`/api/inventory/${BUYER}?reservationId=${await s.reserveId(inventoryOnly)}`);
+    },
+    tradeClean: async () => trade(await serve(), 2),
+    tradeKnownClean: async () => {
+      const s = await serve();
+      await s.limitedCache.markClean(BUYER);
+      return trade(s, 3);
+    },
+    tradeRestricted: async () => trade(await serve(() => profile(1)), 3),
+    tradeJoined: async () => {
+      const s = await serve();
+      const first = await s.reserveId(samples(1));
+      const second = await s.reserveId(samples(1));
+      const release = s.holdQueue();
+      const path = `/api/account-limited/${BUYER}`;
+      const reading = s.get(`${path}?reservationId=${first}`);
+      await s.arrived(path, 1);
+      const joined = s.get(`${path}?reservationId=${second}`);
+      await s.arrived(path, 2);
+      await release();
+      await reading;
+      return joined;
+    },
+    tradeBlocked: async () => trade(await steamSays(429, 'x'), 3),
+    tradeUnreadableAfterOne: async () => {
+      let n = 0;
+      return trade(
+        await serve(() => (n++ === 0 ? profile(0) : { status: 200, body: '<html></html>' })),
+        2,
+      );
+    },
+    tradeReservationExpired: async () =>
+      (await serve()).get(`/api/account-limited/${BUYER}?reservationId=${RESERVATION}`),
+  };
+
+  it('has an example for every case, and no other', () => {
+    expect(Object.keys(contract).sort()).toEqual(Object.keys(produce).sort());
+  });
+
+  it.each(Object.keys(produce))(
+    '%s',
+    async (name) => {
+      expect(await produce[name]()).toEqual(contract[name]);
+    },
+    15_000,
+  );
 });

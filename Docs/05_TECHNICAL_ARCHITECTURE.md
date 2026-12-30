@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.81** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §12.10 yeniden gönderme aracı ve belirsiz gönderim yordamı yapıldı; §12.13. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.82** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T186: §12.9 pazar yerinin Steam okuma katmanı sunucuda yapıldı; §12.12 sonuç sayacı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1526,7 +1526,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 
 ### 12.9 Steam Okumaları
 
-Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). T185'ten beri ikisinde de öncelik sınıfları vardır (yalnız Steam servisi; 08 §11.2, §11.3); sınıf taşıyan çağrı henüz yoktur, sunucu tarafı T186 ve T205 ile gelir. **İkinci okuma hesabı kuruluysa** (T187, yalnız Steam servisi) üçüncü bir kuyruk vardır: satın alma, onay, yayın ve arka planın envanter okumaları oradan gider ve anonim kuyrukta yer tutmaz; hesap okuyamazsa girişsiz yola dönülür (08 §11.2). Aşağıdaki sınırlar anonim kuyruğundur.
+Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıcının envanteri) ve **platform hesabı** (alıcının envanteri ve iz). T185'ten beri ikisinde de öncelik sınıfları vardır (yalnız Steam servisi; 08 §11.2, §11.3); sınıf taşıyan ilk çağrı T186'nın okuma katmanıdır, teslim ve mutabakat okumaları T205 ile gelir. **İkinci okuma hesabı kuruluysa** (T187, yalnız Steam servisi) üçüncü bir kuyruk vardır: satın alma, onay, yayın ve arka planın envanter okumaları oradan gider ve anonim kuyrukta yer tutmaz; hesap okuyamazsa girişsiz yola dönülür (08 §11.2). Aşağıdaki sınırlar anonim kuyruğundur.
 
 | Konu | Karar |
 |---|---|
@@ -1542,6 +1542,19 @@ Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıc
 | Arka plan hızı | Saatte en çok 12 satıcı (`marketplace.background_inventory_reads_per_hour`; öneriyle kaydedildi — ⚠, değer 08 §11.2'deki ölçümle kesinleşir). 100 satıcıda bir tur yaklaşık 8 saat sürer (hesap) |
 | Alıcının takas denetimi | Üç ayrı Steam örneği ister. Okunan her örnek 10 dakika saklanır (öneriyle kaydedildi — ⚠): yarıda kalan denetim yeniden denemede kaldığı yerden sürer. Başka bir çağrının okumasına katılan cevap (`joined: true`) örnek sayılmaz (08 §11.2). Temiz sonuç bugünkü gibi 24 saat, "takas edemez" sonucu 10 dakika saklanır (öneriyle kaydedildi — ⚠); "okunamadı" sonucu saklanmaz. Örnekler ve "takas edemez" sonucu yalnız pazar yerinindir: P2P onları okumaz, bugünkü gibi yeniden sorar |
 | Aynı istek iki kez | Aynı istek kimliğiyle süren "Satın al" varken ikinci okuma başlamaz (07 MK19). Aynı hesabın süren pazar yeri okuması varsa ikinci istek onun sonucunu alır |
+
+**Kodda netleşenler (T186; `Skinora.Marketplace`, `IMarketplaceSteamReads`; çağıran uçlar T190–T197'de gelir):**
+
+| Konu | Davranış |
+|---|---|
+| Dört kullanım | Satışa koyma (`MARKET_PUBLISH`), satın alma (`MARKET_BUY`), onay (`MARKET_APPROVE`), arka plan (`MARKET_BACKGROUND`). Cevap ya bir **ret** (kapalı, yoğun, kişisel sınır) ya da sonuçtur |
+| Kilit yok | Katman açık bir veritabanı işlemi içinde çağrılırsa hata verir: okuma saniyeler sürer, kilit tutmaz. Pazar yeri kapalıysa Steam servisine istek çıkmaz |
+| Kişisel sınır | Yer ayrılmadan önce eksik örnek sayısı + 1 okuma birlikte yazılır, sığmıyorsa hiçbiri yazılmaz. Yer verilmeyen ve hiç başlamayan okumalar geri verilir. "Takas edemez" kaydı olan alıcıda Steam'e de sınıra da dokunulmaz |
+| Alıcının 24 saatlik temiz sonucu | Yalnız pazar yerinin kendi üç örneğinden sonra yazılır. Steam servisinin kendi temiz kaydından gelen cevap o istek için yeter ama yeniden yazılmaz; yazılsaydı 24 saat baştan başlardı |
+| Kesin sonuç | Yalnız eksiksiz liste, gizli ve "envanteri yok" cevabı kesindir. 429, 5xx, zaman aşımı, bozuk ya da eksik gövde "okunamadı"dır: hiçbir ilan kapanmaz, gizlenmez, sonuç saklanmaz |
+| Tek okumanın ilanlara etkisi | Satıcının kilidi (§12.5) altında, kendi kısa işleminde. Satışta ve incelemede olup listede bulunmayan ilan kapanır, incelemesi geri çekilir; `RESERVED` ilana dokunulmaz, eşyası alıcıya geçmiş olabilir. Gizli envanter ilk görüldüğünde dönem açılır (`InventoryPrivateSince`, `InventoryPrivatePeriodId`; kapanmamış ilanı olan satıcıda); sonraki başarılı okuma damgayı **silmez**, satıcı yeniden açar (02 §24.2). "Envanteri yok" (Steam 401) P2P'deki gibi eşya hakkında bir şey kanıtlamaz: ilan kapanmaz (öneriyle kaydedildi — ⚠) |
+| Geç gelen eski okuma | `InventoryReadAt` okumanın **başladığı** andır ve yalnız ileri gider; daha eski başlamış okuma ilanlara uygulanmaz, saklanmaz |
+| Redis | Kapalı, yavaş (çağrı başına en çok 250 ms) ya da bozuk değerde "bilinmiyor" sayılır: okumalar canlı sürer, kişisel sınır işlemez. Üç örnek şartı ve yer ayırma aynen kalır |
 
 **Teslim ve mutabakat:** var olan iki iş yalnız P2P satırlarını seçer. Pazar yeri işi aynı doğrulama sınıflarını kendi sırasıyla çağırır ve platform kuyruğunda bekleyen P2P isteği varken yeni okuma başlatmaz. Böylece karar kuralı tek yerde kalır, P2P'nin sıklığı düşmez.
 
@@ -1726,7 +1739,7 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 
 **Canlı güncelleme:** onaydan önce oda `market-order:{orderId}`; yalnız siparişin iki tarafı ve yetkili yönetici katılır. Yük yalnız evre, kalan süre ve kapanış metninin kodudur; `ACCOUNT_RESTRICTED` karşı tarafa genel kodla gider. Dönüşümden sonra aynı kimlikle bugünkü `tx:{id}` odası kullanılır. Liste sayfalarına canlı güncelleme yoktur (15 saniyelik önbellek yeter).
 
-**Ölçümler (Prometheus, ağ etiketiyle):** ödenmemiş toplam ve sınırı, kullanılan pay ve payı, en eski bekleyen ödemenin yaşı, iade payı, TRON sipariş tavanı doluluğu, onay bekleyen sipariş sayısı, kapanış nedeni sayacı, onay süresi, Steam okumaları (sınıf ve sonuç), "yoğun" cevabı (işlem türüne göre), teslim taramasının en eski okuması, arka plan taramasının en eski satıcı yaşı, liste sorgusunun süresi (T189: `skinora_backend_market_list_query_seconds`, uç etiketiyle; önbellekten dönen cevap sayılmaz).
+**Ölçümler (Prometheus, ağ etiketiyle):** ödenmemiş toplam ve sınırı, kullanılan pay ve payı, en eski bekleyen ödemenin yaşı, iade payı, TRON sipariş tavanı doluluğu, onay bekleyen sipariş sayısı, kapanış nedeni sayacı, onay süresi, Steam okumaları (sınıf ve sonuç; Steam servisinde), "yoğun" cevabı (işlem türüne göre; T186: `skinora_backend_market_steam_read_results_total`, `operation` = `publish` / `buy` / `approve` / `scan`, `result` = `busy` ve öteki sonuçlar), teslim taramasının en eski okuması, arka plan taramasının en eski satıcı yaşı, liste sorgusunun süresi (T189: `skinora_backend_market_list_query_seconds`, uç etiketiyle; önbellekten dönen cevap sayılmaz).
 
 | Alarm | Koşul | Seviye |
 |---|---|---|

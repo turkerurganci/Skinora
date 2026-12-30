@@ -83,6 +83,7 @@ jobs:
               # a change there must re-run the backend half too).
               - 'sidecar-blockchain/contracts/**'
               - 'sidecar-ethereum/contracts/**'
+              - 'sidecar-steam/contracts/**'
               # T165 — the backend's alerting tests read the Grafana
               # provisioning (rules / policies / contact points: every rule
               # reads a series the backend publishes, money rules carry
@@ -118,6 +119,7 @@ jobs:
               # example bodies; a changed example must re-run it.
               - 'sidecar-blockchain/contracts/**'
               - 'sidecar-ethereum/contracts/**'
+              - 'sidecar-steam/contracts/**'
               - '.github/workflows/**'
             # T150 — the Ethereum service. Its suite also reads files outside
             # its directory: docker-compose.yml + infra/ (wiring and alert-rule
