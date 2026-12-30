@@ -70,11 +70,47 @@ var item = read.Value.Inventory.Find(order.ItemAssetId);        // HandoverCondi
 
 Her satır tek başına bozuldu, ilgili testler koşuldu, geri alındı.
 
-SABOTAGE
+| Bozma | Sonuç (düşen test) |
+|---|---|
+| birleşen (`joined`) denetimin örneği sayılır | kırmızı (1) |
+| iki örnek "temiz" sayılır (⚠) | kırmızı (3) |
+| kişisel toplam sınır yok | kırmızı (3) |
+| satış payı sınırı yok | kırmızı (2) |
+| yer verilmeyen okuma geri verilmez | kırmızı (2) |
+| hiç okunmayan örnek geri verilmez | kırmızı (1) |
+| satıcı onayı sınıra sayılır | kırmızı (1) |
+| onay envantersiz geçer | kırmızı (1) |
+| okunamayan envanter boş liste sayılır | kırmızı (8) |
+| eksik liste kabul edilir | kırmızı (1) |
+| eski okuma sonradan uygulanır | kırmızı (1) |
+| gizlilik dönemi her okumada yeniden başlar | kırmızı (1) |
+| kapanan ilanın incelemesi açık kalır | kırmızı (4) |
+| pazar yeri kapalıyken okur | kırmızı (4) |
+| veritabanı işlemi içinde okumaya izin | kırmızı (1) |
+| saklanan okumanın yaşı denetlenmez | kırmızı (2) |
+| yavaş Redis beklenir | kırmızı (1) |
+| servisin temiz kaydı 24 saat yeniden saklanır | kırmızı (1) |
+| "temiz" sonucu "takas edemez"i ezer | kırmızı (1) |
+| `HttpClient` kendi logunu yazar (SteamID sızar) | kırmızı (1) |
+| takas cevabında HTTP durumu yok sayılır | kırmızı (2) |
+| yenileme hiç kilit almaz | kırmızı (1) |
+| yalnız `LockAsync` satırı yok | **yeşil** — aşağıda |
+
+23 bozmanın 22'si kırmızı. Yeşil kalan: `LockAsync` silinince hemen ardından gelen `InventoryReadAt` güncellemesi aynı satırı kilitler, yani davranış değişmez. Satır, 05 §12.5'teki ortak kilit sırası açıkça görünsün diye duruyor. İlk kilit testim (satın alma sürerken gelen yenileme) iki kilit de silinince yeşil kaldı, kilidi kanıtlamıyordu; ters yönü sınayan `A_Purchase_Waits_For_A_Running_Refresh` eklendi ve o kırmızı oldu.
 
 ## Testler
 
-TESTS
+| Koşu | Sonuç |
+|---|---|
+| Backend birim, CI süzgeciyle, Release (12 proje) | 3.938 / 3.938 |
+| `Skinora.Marketplace.Tests` entegrasyon (gerçek SQL Server) | 234 / 234 (52'si yeni) |
+| `Skinora.API.Tests` pazar yeri entegrasyonu | 21 / 21 (1'i yeni) |
+| `Skinora.Steam.Tests` sözleşme | 23 / 23 (hepsi yeni) |
+| `sidecar-steam` bütün testler | 622 / 622; lint ve tip denetimi temiz |
+| `sidecar-fake` bütün testler | 210 / 210; tip denetimi temiz |
+| `dotnet format --severity error` | temiz |
+
+Öteki modüllerin entegrasyon testleri yerelde koşulmadı (CI'da); o modüllerde yalnız yeni bir arayüz dosyası var.
 
 Değişen mevcut test: `sidecar-steam/src/api/marketReads.test.ts` ve `sidecar-fake/src/contracts.test.ts`'e yeni bölüm eklendi; var olan beklentiler aynı.
 
