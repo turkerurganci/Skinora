@@ -6,6 +6,10 @@
 
 **Önceki güncelleme:** 2026-12-31 — T209 ⏳ yapım bitti, doğrulama bekliyor (PR #461; F10): pazar yerinin liste, ürün ve satıcı profili ekranları; süzgeç, sıralama ve sayfa adreste, satıcının Steam kimliği hiçbir yanıtta yok.
 
+**Önceki güncelleme:** 2026-12-31 — Çöp token düzeltmesi ✓ (PR #460, doğrulama tur 1 PASS; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı ve metin olmayan tutarı da durdurmaz. Değersiz token'ın reddi para alarmı çalmaz. Geçiş yok. T199'un bu düzeltmeyi beklemesi bitti; ana dala alınması sahibin kararındadır.
+
+**Önceki güncelleme:** 2026-12-30 — Çöp token düzeltmesi (PR #460; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı da durdurmaz. Geçiş yok. Doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-30 — T188 ✓ (PR #453, doğrulama tur 2 PASS; F10): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır. Kapanışta sıra kuralının testi ve üç belge notu eklendi.
 
 **Önceki güncelleme:** 2026-12-30 — T188 ⏳ doğrulama tur 1 FAIL, düzeltildi (gerçek Steam'de 8/8 okundu); yeniden doğrulama bekliyor (PR #453; F10 G4): pazar yerinin fiyat isteği dil başlığı olmadan gerçek Steam'de 429 alıyordu; başlık yalnız pazar yerinin kaydına eklendi, P2P değişmedi.

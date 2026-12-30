@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   classifyToken,
   confirmationCount,
+  formatSpamTokenAmount,
   formatTokenAmount,
   isFinalized,
   isIncomingFor,
@@ -133,6 +134,39 @@ describe('formatTokenAmount()', () => {
 
   it('throws on negative decimals', () => {
     expect(() => formatTokenAmount('1', -1)).toThrow();
+  });
+});
+
+describe('formatSpamTokenAmount()', () => {
+  it.each([
+    ['1000000000000', 6, '1000000.000000'],
+    ['7', 0, '7'],
+    ['1', 19, `0.${'0'.repeat(18)}1`],
+    ['1', 255, `0.${'0'.repeat(254)}1`],
+  ])('raw=%s decimals=%d => %s', (raw, decimals, expected) => {
+    expect(formatSpamTokenAmount(raw, decimals)).toBe(expected);
+  });
+
+  it.each([
+    ['abc', 6],
+    ['', 6],
+    ['-1', 6],
+    ['1', 256],
+    ['1', -1],
+    ['1', 1.5],
+  ])('raw=%s decimals=%d gives no amount', (raw, decimals) => {
+    expect(formatSpamTokenAmount(raw, decimals)).toBeNull();
+  });
+
+  it.each([5, 0, null, undefined, {}])('raw=%s, not a text, gives no amount', (raw) => {
+    expect(formatSpamTokenAmount(raw as string, 6)).toBeNull();
+    expect(formatSpamTokenAmount(raw as string, 0)).toBeNull();
+  });
+});
+
+describe('formatTokenAmount() keeps its limit for the platform tokens', () => {
+  it('throws above 18 decimals', () => {
+    expect(() => formatTokenAmount('1', 19)).toThrow();
   });
 });
 

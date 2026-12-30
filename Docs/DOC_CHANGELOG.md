@@ -193,7 +193,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**T209 — v3.86 (⚠ GÜVENLİK):** §12.12: ön yüz sunucusu MK3 ve MK4'ü de ziyaretçi adına sorar; yanıtlar sayfaya alan alan kopyalanır; izleme kataloğuna iki sayfa ve on bir düğme.)
+2026-12-31 (**T209 — v3.87 (⚠ GÜVENLİK):** §12.12: ön yüz sunucusu MK3 ve MK4'ü de ziyaretçi adına sorar; yanıtlar sayfaya alan alan kopyalanır; izleme kataloğuna iki sayfa ve on bir düğme.)
+
+2026-12-31 (**Çöp token düzeltmesi — v3.86 (⚠ PARA):** §12.12 "Kabul edilmeyen bildirim": değersiz token'ın reddi sayılır, alarm çalmaz (⚠ öneri).)
 
 2026-12-30 (**T188 — v3.85:** §12.8 `MarketplacePriceCheckJob` satırı: fiyat okuma yapıldı, ilan denetimi T192; satıcı yeni bir ürüne bakınca iş hemen başlar. §12 durum notu ve §12.1.)
 
@@ -540,6 +542,10 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-31 (**Çöp token düzeltmesi, kapanış — v3.84 (⚠ PARA):** §3.4: TRON'da ham tutarı metin olmayan sahte token bildirilmez, tarama sürer. Doğrulama tur 1 PASS, PR #460.)
+
+2026-12-30 (**Çöp token düzeltmesi — v3.84 (⚠ PARA):** §3.4'e "Deftere sığmayan bildirim": satırın alamayacağı tutar, olay sırası ya da metin kaydedilmez, cevap 200 `Invalid`, uyarı log'unda ham tutar + token + hash; dört gelen yolda aynı kural. TRON'da sahte token'ın basamak sayısı 0–255 aynen yazılır, okunamayanı bildirilmez. §11.4: böyle bir transferin ilerleme değerine etkisi. Rapor: `TASK_REPORTS/FIX_SPAM_TOKEN_AMOUNT_REPORT.md`.)
+
 2026-12-30 (**T188 doğrulama tur 1 düzeltmesi — v3.83:** §2.5a ve §11.9: pazar yerinin fiyat isteği `Accept-Language: en-US` taşır, ölçüm tablosu; başlıksız istek 429 alıyordu. §11.9: hız üst sınır 10, ortalama ~6; bakılan ürün listesi 200; bozuk metin başarısız okuma; katı biçim ve "yalnız pazar yeri durur" kararları ⚠ işaretlendi. §7: P2P istemcisi başlıksız.)
 
 2026-12-30 (**T188 — v3.83:** §11.9 kodda: katı USD biçimi, iki açma ayarı, hızın veritabanından sayılması, 429 süresi, fiyat gelmeyen ürünün bekleme süresi, satıcının baktığı ürün. §11.10 Ö2 ve Ö3'ün aracı. §7, §11 ve §11.1 durum notları (T180'in §11.6–§11.8'i dahil).)
@@ -787,6 +793,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-31 (**Çöp token düzeltmesi:** §J.2 `ethereum-monitor-refused-events`: değersiz token'ın reddi alarm çalmaz, log'da ayrı bir uyarı satırıdır.)
 
 2026-12-30 (**T188 kapanışı:** §Q.9: ilk fiyat isteği 429 alırsa önce isteğin biçimine bakılır.)
 
