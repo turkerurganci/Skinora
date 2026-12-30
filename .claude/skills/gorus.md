@@ -14,7 +14,7 @@
 |---|---|---|---|
 | `konu` | Evet | Görüş istenen konu | `gas fee tahmin yöntemi doğru mu` |
 | `--transport manual` | Hayır | Otomatik yolu atla, doğrudan yapıştırma yoluna git | |
-| `--model` | Hayır | Codex modeli (`gpt-5.6-sol` varsayılan, `gpt-5.6-terra` hızlı) | |
+| `--model` | Hayır | Codex modeli (`gpt-6.3-astra` varsayılan, `gpt-6.2-sol` hızlı) | |
 | `--allow-hex` | Hayır | Soru bilerek tam bir Tron tx hash'i içeriyorsa | |
 | `--dry-run` | Hayır | Metni göster, hiçbir şey gönderme | |
 
