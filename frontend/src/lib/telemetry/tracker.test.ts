@@ -423,6 +423,17 @@ describe("clicks and choices", () => {
     ]);
   });
 
+  it("a list with an empty data-track-detail is counted without what was chosen (T209)", () => {
+    openPage();
+    document.body.innerHTML = `
+      <select data-track="MARKET_FILTER_CHANGE" data-track-detail=""><option value="Negev">Negev</option></select>`;
+    document.querySelector("select")!.dispatchEvent(new Event("change", { bubbles: true }));
+    pass(6 * SECOND);
+    expect(kinds("ACTION").map((e) => [e.actionKey, e.detail])).toEqual([
+      ["MARKET_FILTER_CHANGE", null],
+    ]);
+  });
+
   it("listening does not stop or change the click itself", () => {
     openPage();
     document.body.innerHTML = '<button data-track="TX_CANCEL_OPEN">x</button>';

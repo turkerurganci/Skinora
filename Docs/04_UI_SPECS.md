@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.39** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: pazar yeri başlığı, giriş sayfası, kapalı ekranı ve §11.9 bileşenleri kodda; §7.17 S01 ve alt bilgi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.40** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T209: S24'ün süzgeçleri, S25 ve S26 kodda; geçersiz adres ve telefonda başlık kuralı yazıldı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -76,9 +76,9 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S21 | Audit Log | Admin | `/admin/audit-logs` |
 | S22 | Cüzdanlar | Admin | `/admin/wallets` |
 | S23 | İzleme | Admin | `/admin/monitoring` |
-| S24 | Pazar Yeri *(T208: giriş; süzgeç ve sıralama hedef, T209)* | Pazar yeri | `/market` |
-| S25 | Ürün *(hedef)* | Pazar yeri | `/market/items/:itemSlug` |
-| S26 | Satıcı Profili — Pazar Yeri *(hedef)* | Pazar yeri | `/market/sellers/:sellerId` (SteamID değildir) |
+| S24 | Pazar Yeri | Pazar yeri | `/market` |
+| S25 | Ürün | Pazar yeri | `/market/items/:itemSlug` |
+| S26 | Satıcı Profili — Pazar Yeri | Pazar yeri | `/market/sellers/:sellerId` (SteamID değildir) |
 | S27 | Satışa Koy *(hedef)* | Pazar yeri | `/market/sell` |
 | S28 | Satın Alma Onayı *(hedef)* | Pazar yeri | `/market/checkout/:listingId` |
 | S29 | Sipariş *(hedef)* | Pazar yeri | `/market/orders/:orderId` |
@@ -335,7 +335,7 @@ S11 Bildirimler
 
 ### 4.2a Pazar Yeri Navigasyonu (hedef)
 
-> **Durum (T208):** `/`, S24, başlık ve menü bağlantıları kodda. S25–S31 bağlantıları çizilir ama sayfaları T209–T212'de gelir; o zamana kadar 404 verirler.
+> **Durum (T208, T209):** `/`, S24, S25, S26, başlık ve menü bağlantıları kodda. S27–S31 bağlantıları çizilir ama sayfaları T210–T212'de gelir; o zamana kadar 404 verirler.
 
 ```
 [Pazar yeri açıkken `/`] ── girişsiz ──→ S24 Pazar Yeri
@@ -1501,7 +1501,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 ### 7.8 Pazar Yeri Ekranları — Ortak Kurallar
 
-> **Durum:** bu bölümün başlığı, kapalı ekranı, ağ ve ölçü gösterimi ile S24'ün girişi **kodda (T208)**; kalanı hedef (02 §24, 03 §13; S24'ün süzgeçleri, S25–S32). Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
+> **Durum:** bu bölümün başlığı, kapalı ekranı, ağ ve ölçü gösterimi **kodda (T208)**, S24, S25 ve S26 **kodda (T209)**; kalanı hedef (02 §24, 03 §13; S27–S32). Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
 
 **Pazar yeri başlığı (S24–S31):**
 
@@ -1520,6 +1520,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 - Hesap menüsü: Siparişlerim (S31), Satıcı paneli (S30), Özel satış paneli (S05), Profil (S08), Ayarlar (S10), Destek, Çıkış; yönetici rolünde "Yönetici paneli" (§4.2 kuralı)
 - Taslakta olmayan "Hafif makineli" ve "Ağır silah" eklendi: yoksa bu silahlar yalnız aramayla bulunurdu (öneriyle kaydedildi — ⚠). Kasa, çıkartma ve ajan kategorisi yoktur; satışa konamazlar
 - Suspended oturumda başlık §7.3 "Suspended Header" kuralına uyar
+- 1024 px'in altında sayfa kaydırılınca başlığın logo ve arama satırları yukarı kayar, yalnız kategori satırı sabit kalır; içlerinden biri klavyeyle odak alınca geri gelir (T209, öneriyle kaydedildi — ⚠)
 
 **Satıcı gizliliği (bütün ekranlar ve arkalarındaki sunucu yanıtları):**
 
@@ -1615,6 +1616,8 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 | Sonuç yok | "Aramana uyan eşya bulunamadı." + "Süzgeçleri temizle" |
 | Hata | C15 + "Tekrar dene"; süzgeç ve arama korunur |
 | Geçersiz aralık | Alan altında "En az, en çoktan büyük olamaz"; istek gitmez |
+| Adresteki değer anlaşılmıyor (bozuk aralık, bilinmeyen seçenek, 2–100 karakter ve 10 kelime sınırı dışındaki arama) | Nedeni liste yerinde yazar + "Süzgeçleri temizle"; ürün istenmez. Bilinmeyen sıralama ve sayfa varsayılana döner (07 §2.7) (öneriyle kaydedildi — ⚠) |
+| Sayfa sondan sonra (S25 ve S26'da da) | "Bu sayfada ürün yok" + "İlk sayfaya dön" (öneriyle kaydedildi — ⚠) |
 | Kapalı | §7.8 |
 
 **Yasaklı ya da limiti dolu kullanıcı:** gezme etkilenmez; engel S28'de gösterilir.
@@ -1668,7 +1671,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 |---|---|
 | Yükleniyor | Görsel, kutu ve tablo iskeleti |
 | Teklif yok | Ürün bilgisi durur; kutuda "Şu an satan yok." + "Benzer eşyalara bak" (aynı silahın listesi) |
-| Yoğunluk yüzünden kapalı | Ürün bilgisi durur; kutuda "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak." |
+| Yoğunluk yüzünden kapalı | Ürün bilgisi durur; kutuda "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak." Teklif satırları durur, "Satın al" çizilmez (öneriyle kaydedildi — ⚠) |
 | Tek teklif | Tablo tek satırla gösterilir |
 | Teklif sayfa açıkken gitti | "Satın al"a basınca S28'de "Bu teklif artık satışta değil" + sıradaki teklif; tablo yenilenir |
 | Ürün tanınmıyor | 404 + "Tüm eşyalar" |
@@ -2704,8 +2707,8 @@ Her eylem denetim kaydına (S21) yazılır.
 | S07 İşlem Detay | Item sol, bilgiler sağ | Tek kolon | Tek kolon, kompakt |
 | S12-S23 Admin | Sol menü + içerik | Hamburger menü + içerik | Hamburger menü + tam genişlik |
 | Tablolar (S13, S15) | Tam tablo | Yatay scroll | Kart görünümüne geçiş |
-| S24 Pazar Yeri *(hedef)* | Süzgeç solda + 4 sütun kart | Süzgeç panelde + 3 sütun | Süzgeç panelde + 2 sütun |
-| S25 Ürün *(hedef)* | Görsel, bilgi, kutu yan yana | Görsel üstte, bilgi ve kutu yan yana | Tek sütun, teklifler kart |
+| S24 Pazar Yeri | Süzgeç solda + 4 sütun kart | Süzgeç panelde + 3 sütun | Süzgeç panelde + 2 sütun |
+| S25 Ürün | Görsel, bilgi, kutu yan yana | Görsel üstte, bilgi ve kutu yan yana | Tek sütun, teklifler kart |
 | S27–S29 *(hedef)* | İçerik + sağ özet | Tek sütun | Tek sütun, ana eylem altta sabit |
 | S30 Satıcı Paneli *(hedef)* | Sol menü + içerik | Yatay sekme + içerik | Yatay sekme + kart |
 
@@ -2859,7 +2862,7 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 
 ### 11.9 Pazar yeri görünüşü
 
-> **Durum: kodda (T208).** Bileşenler `frontend/src/components/market`, örnekleri geliştirme ortamında `/dev/components#market`. Teklif kutusu, aşınma çubuğu, sipariş ilerlemesi, anahtar, etiket ve ağ seçimi henüz hiçbir ekranda kullanılmaz (T209–T212 kullanacak).
+> **Durum: kodda (T208).** Bileşenler `frontend/src/components/market`, örnekleri geliştirme ortamında `/dev/components#market`. Sipariş ilerlemesi, anahtar ve ağ seçimi henüz hiçbir ekranda kullanılmaz (T210–T212 kullanacak).
 
 Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve anlam renkleri §11.1–§11.3'tür; taslak bugünkü temadan türetildi. **Aşağıdakiler yalnız S24–S31'de geçerlidir; P2P ekranlarının yerleşimi ve ortak bileşenlerin kuralları değişmez. Tek istisna "Varsayılan tema" satırıdır: o bütün siteyi etkiler.**
 

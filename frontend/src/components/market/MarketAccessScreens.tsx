@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Store } from "lucide-react";
+import { PackageSearch, Store } from "lucide-react";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { GeoBlockScreen } from "@/components/auth/GeoBlockScreen";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -12,6 +12,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { MARKET_PATHS } from "@/lib/market/catalog";
 import type { MarketFailure } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { MarketShell } from "./MarketShell";
 
 /** "Pazar yeri şu an kapalı" (04 §7.8): S24–S28. Ürün, fiyat, satıcı taşımaz. */
 export function MarketClosed() {
@@ -55,6 +56,31 @@ export function MarketBlocked() {
     <AuthFrame>
       <GeoBlockScreen />
     </AuthFrame>
+  );
+}
+
+/** S25 ve S26: böyle bir ürün ya da satıcı yok (04 §7.10, §7.11). Nedeni yazılmaz. */
+export function MarketNotFound({ kind }: { kind: "product" | "seller" }) {
+  const tProduct = useTranslations("marketProduct.notFound");
+  const tSeller = useTranslations("marketSeller.notFound");
+  const tNav = useTranslations("marketCommon.nav");
+  const locale = useLocale();
+  const t = kind === "product" ? tProduct : tSeller;
+  return (
+    <MarketShell>
+      <div data-testid="market-not-found">
+        <EmptyState
+          icon={<PackageSearch className="h-6 w-6" />}
+          title={t("title")}
+          description={t("description")}
+          action={
+            <Link href={`/${locale}${MARKET_PATHS.home}`} className={buttonClasses()}>
+              {tNav("all")}
+            </Link>
+          }
+        />
+      </div>
+    </MarketShell>
   );
 }
 

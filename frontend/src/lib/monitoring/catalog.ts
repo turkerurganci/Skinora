@@ -348,6 +348,8 @@ export const ROUTE_LABEL_IDS: Readonly<Record<PageViewRouteKey, string>> = {
   "/dashboard": "dashboard",
   "/invite/[token]": "invite",
   "/market": "market",
+  "/market/items/[itemSlug]": "marketProduct",
+  "/market/sellers/[sellerId]": "marketSeller",
   "/notifications": "notifications",
   "/privacy": "privacy",
   "/private-sale": "privateSale",

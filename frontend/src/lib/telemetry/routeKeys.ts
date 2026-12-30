@@ -23,6 +23,8 @@ export const PAGE_VIEW_ROUTE_KEYS = [
   "/dashboard",
   "/invite/[token]",
   "/market",
+  "/market/items/[itemSlug]",
+  "/market/sellers/[sellerId]",
   "/notifications",
   "/privacy",
   "/private-sale",
