@@ -138,3 +138,4 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-29 03:41 UTC | Türker urgancı | task/T179-yeniden-gonderme | `f5389d26` | [ci-failure] ci-failure fix-forward: T179 CI Lint kirmizisinin (dotnet format, yalniz bosluk, run 52442090566) duzeltmesi bu push'ta |
 | 2026-12-29 18:40 UTC | Türker urgancı | fix/mssql-graceful-stop | `2362fb8e` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun teshisi |
 | 2026-12-29 18:44 UTC | Türker urgancı | fix/mssql-graceful-stop | `2dcb25ef` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun duzeltmesi |
+| 2026-12-30 22:30 UTC | turkerurganci | task/T186-steam-okuma | `94f00ab6` | [ci-failure] ci-failure fix-forward: RateLimitTests 11 test, Redis kaydi fabrikaya alindi (T186) |
