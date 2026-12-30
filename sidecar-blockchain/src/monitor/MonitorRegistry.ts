@@ -31,6 +31,7 @@ import { BlockchainWebhookEvents, buildWebhookEnvelope } from '../webhook/Webhoo
 import {
   classifyToken,
   confirmationCount,
+  formatSpamTokenAmount,
   formatTokenAmount,
   isFinalized,
   isIncomingFor,
@@ -615,6 +616,22 @@ export class MonitorRegistry {
     eventIndex: number,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatSpamTokenAmount(record.value, decimals);
+    if (amount === null) {
+      // The caller marks it seen: one line, and the scan goes on (08 §3.4).
+      logger.warn(
+        {
+          correlationId: state.correlationId,
+          address: state.options.address,
+          txHash: record.transaction_id,
+          contract: record.token_info.address,
+          rawValue: record.value,
+          decimals,
+        },
+        'Junk transfer NOT REPORTED: its token gives no readable amount',
+      );
+      return;
+    }
     const data: SpamTokenIncomingData = {
       paymentAddressId: state.options.paymentAddressId,
       transactionId: state.options.transactionId,
@@ -624,7 +641,7 @@ export class MonitorRegistry {
       toAddress: record.to,
       expectedContractAddress: state.options.expectedContract,
       actualContractAddress: record.token_info.address,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };

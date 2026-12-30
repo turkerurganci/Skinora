@@ -395,7 +395,8 @@ export const spamScanUnavailableTotal = getOrCreateCounter({
  * T198 (08 §11.4, ⚠ PARA) — incoming transfers this process reported and the
  * backend did not accept: a final 4xx, or a 200 whose `result` is not `Applied`
  * / `Idempotent`. They are not sent again, so the gauge only falls with a
- * restart, which reads the deposits again (alarm `ethereum-monitor-refused-events`).
+ * restart, which reads the deposits again (alarm `ethereum-monitor-refused-events`;
+ * junk tokens are counted here but do not raise it).
  */
 export const monitorRefusedEvents = getOrCreateGauge({
   name: 'skinora_ethereum_monitor_refused_events',

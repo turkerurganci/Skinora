@@ -791,7 +791,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (token_class) (skinora_ethereum_monitor_refused_events) or vector(0)
+              expr: max by (token_class) (skinora_ethereum_monitor_refused_events{token_class!="spam_token"}) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -822,9 +822,11 @@ groups:
             Backend, depozit adresine gelen bir transferin bildirimini kalıcı olarak
             reddetti (4xx) ya da 200 ile düşürdü (sonuç Applied / Idempotent değil).
             Bildirim yeniden gönderilmez. token_class=expected ise müşterinin parası
-            backend'de kayıtlı değildir; adres REFUSED_EVENT durumundadır ve siparişi
-            süre dolunca iptal edilmez, bekler (08 §11.4). wrong_token / spam_token
-            siparişi bekletmez. Nedeni giderip Ethereum servisini yeniden başlatın:
+            backend'de kayıtlı değildir; adres REFUSED_EVENT durumundadır. P2P işlemi
+            süre dolunca yine de iptal edilir; neden giderilip servis yeniden
+            başlayınca geç ödeme olarak görülür ve iade edilir. wrong_token beklenen
+            ödeme değildir. Değersiz token'ın (spam_token) reddi sayılır ama bu alarmı
+            çalmaz: para değildir ve giderilecek bir nedeni yoktur. Nedeni giderip Ethereum servisini yeniden başlatın:
             adresler baştan okunur ve bildirim yeniden gönderilir. Alarm da ancak
             yeniden başlatınca söner. Adımlar: DEPLOY_RUNBOOK §J.
 
