@@ -1,6 +1,6 @@
 # T183 — Pazar yeri olayları, bildirim türleri ve şablonları
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS | **Tarih:** 2026-12-30
 
 ---
 
@@ -60,7 +60,7 @@ Her olayda `EventId` (tekrarı eleyen kimlik) ve `OccurredAt` vardır.
 | 2 | 15 tür, dört dil, ön yüz | ✓ | `NotificationTemplateParityTests`, `NotificationType_Marketplace_Values_Follow_In_The_Documented_Order`, `EveryPhraseKey_ExistsInFourLanguages_WithNoOrphans`; ön yüzde `enums.parity`, `catalog-parity` (yeni: kategori etiketleri) |
 | 3 | Dört `targetType` | ✓ | `Target_FollowsTheType` (15 tür); `OrderTarget_IsStored_AndTheInboxReturnsIt` (kayıt, gelen kutusu ve canlı mesaj aynı hedefi verir) |
 | 4 | Karşı tarafın kimliği yok; genel metin | ✓ | `BeforeApproval_NoSurfaceCarriesTheOtherParty` (şablon parametresi, kaydın bütün kolonları, e-posta, Telegram, canlı mesaj ayrı ayrı); `AccountRestrictedSeller_IsIndistinguishable_OnEverySurface` (beş yüzeyde sıradan nedenle harfi harfine aynı); `EventsBeforeApproval_CannotCarryTheCounterparty` |
-| 5 | Aynı olay iki kez | ✓ | `SameEvent_DeliveredAgain_CreatesNothingNew` (art arda) ve `SameEvent_ConsumedByTwoWorkersAtOnce_CreatesOneNotification` (iki işçi de "işlenmedi" görür, biri tekil indekse takılır); ikisi de on olayın hepsiyle |
+| 5 | Aynı olay iki kez | ✓ (tamamlanan tüketimin tekrarı; yarıda hata: aşağıda B2) | `SameEvent_DeliveredAgain_CreatesNothingNew` (art arda) ve `SameEvent_ConsumedByTwoWorkersAtOnce_CreatesOneNotification` (iki işçi de "işlenmedi" görür, biri tekil indekse takılır); ikisi de on olayın hepsiyle |
 | 6 | Ağ kaynaklı gizlenme | ✓ | `ListingsHiddenReason_HasNoNetworkOrOwnActionValue`; liste dışı değerde bildirim gitmez (`EachEvent_…(hidden-unknown-reason)`) |
 | 7 | O1, O3, O4, O7 | ✓ | P2P şablonları, hedefleri ve tüketicileri aynı; belgeler güncel; adlar İngilizce, dört dil; `Logs_CarryNoSteamIdNameOrMessageText` bütün koşunun loglarını tarar |
 
@@ -90,6 +90,13 @@ Her bozma ayrı uygulandı, test koşuldu, geri alındı.
 | M18 | Tür sırası değişir | 1 | `NotificationType_Marketplace_Values_Follow_In_The_Documented_Order` |
 
 18 bozmanın 18'i kırmızı ("Kırmızı" sütunu düşen test sayısıdır, çeşitler tek sayılır).
+
+Kapanışta iki bozma daha (burada her dil ayrı test sayılır):
+
+| # | Bozma | Kırmızı | Yakalayan |
+|---|---|---|---|
+| M19 | Eksik cümlenin yerine anahtar adı yazılır | 4 | `MissingPhrase_IsLeftOut_AndItsKeyNeverReachesTheText` (dört dil) |
+| M20 | Çince cümleler arasına boşluk girer | 1 | `Sentences_AreJoined_WithoutASpaceOnlyInChinese` (zh) |
 
 İlk turda betik bütün bozmaları "yeşil" yazdı: xUnit'in `[FAIL]` satırları hata çıktısına gidiyordu, betik yalnız normal çıktıyı okuyordu. Betik düzeltildi, tablo ikinci turdandır.
 
@@ -129,5 +136,21 @@ Yok: görev dış servise dayanmaz. **Gerçek uç: yok** — e-posta ve Telegram
 - İki işçi aynı olayı aynı anda işlerse kayıt, e-posta ve Telegram bir kez oluşur, ama anlık canlı mesaj iki kez gidebilir: canlı mesaj bugün de kayıttan önce gönderiliyor. Üretimde outbox kilidi iki işçiyi engeller.
 - Yöneticinin yazdığı iptal notu alıcıya olduğu gibi gider (07 §13.7). Not karşı tarafın adını içerirse kod bunu durduramaz; yönetici ekranı (T213) uyarmalı.
 - İspanyolca ve Çince metinler ana dili konuşan birince okunmadı.
+- Discord uçtan uca testte yok (B8): aynı işlenmiş metni gönderir, yalnız koddan okundu.
+- Üslup farkı (B9): pazar yeri metinleri "sen", P2P metinleri "siz" diyor; 03 §12.4'e uygun, aynı listede yan yana görünür.
+
+## Doğrulama (tur 1, 2026-12-30): PASS
+
+S1–S3 yok, dokuz S4. Kapanışta yapılanlar:
+
+- **B1** (CI: T223'ün testleri sıraya bağlı; bu görevin kodu değil): kod değişmedi, düzeltmesi PR #455'tedir.
+- **B2** (yarıda kesilen tüketimde çift bildirim; ortak kod, P2P'de de var): backlog `NotificationRetryDuplicatesRow` 🟡, T193'e not. Ortak kod değişmedi.
+- **B3, B4:** planda T213 ve T204'e not.
+- **B5:** alarm açıklamasına `ADMIN_MARKET_CAPACITY_ALERT` eklendi.
+- **B6:** `MARKET_LISTING_REJECTED` metni dört dilde süren siparişi söylüyor (05 §12.3.1). Kaldırma metninin cümlesine "sipariş bitince kapanır" eklendi; "kapandı" ifadesi kayıtsız şartsız yazılmıyor. 03 §12.4 yalnız başlığı tutuyor, değişmedi.
+- **B7:** iki test eklendi (M19, M20).
+- **B8, B9:** "Emin olmadıklarım"a yazıldı.
+
+Kapanış testleri: `Skinora.Notifications.Tests` birim 294/294; uyarı kurallarını okuyan `Skinora.API.Tests` sınıfları 355/355; `dotnet format` temiz. Ön yüz değişmedi.
 
 **Başlangıç.** Çalışma ağacı temizdi (`ef681378`). Bağımlılık T182 birleşmişti (#438). main'in son üç koşusu yeşil: `52738787601`, `52738787678`, `52735665917`.

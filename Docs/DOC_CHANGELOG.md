@@ -631,6 +631,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-30 (**T183 kapanışı (`plan/11_F10.md` v1.15):** doğrulama tur 1'in notları: T193'e yarıda kesilen tüketimde çift bildirim, T204'e tek alarm etiketi, T213'e `market-admin` hedefi. Kriter değişmedi. Ana dosya değişmedi.)
+
 2026-12-30 (**T183 (`plan/11_F10.md` v1.14):** T194, T195, T199, T204, T212'ye not: kapanış olayının alanları, MediatR taraması, kapasite olayının para alarmını da çaldırması, S11'de sayfa hedefleri. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-29 (**T179 doğrulama tur 1 düzeltmesi (`plan/11_F10.md` v1.13; ⚠ PARA):** T201 (9): yeniden gönderme aracının açtığı satırda `PayoutReleasedAt` boşalır. Ana dosya değişmedi.)
