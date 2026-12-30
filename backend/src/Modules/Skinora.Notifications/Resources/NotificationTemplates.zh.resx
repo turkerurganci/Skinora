@@ -238,7 +238,7 @@
     <value>你的商品未通过审核</value>
   </data>
   <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
-    <value>{ItemName} 未通过审核，已关闭。{Reason}你可以用不同的价格重新上架。</value>
+    <value>{ItemName} 未通过审核。{Reason}进行中的订单不受影响；该订单结束后商品关闭，没有订单则立即关闭。关闭后你可以用不同的价格重新上架。</value>
   </data>
   <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
     <value>你的商品已被移除</value>

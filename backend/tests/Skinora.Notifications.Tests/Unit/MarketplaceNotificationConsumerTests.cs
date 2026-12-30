@@ -90,6 +90,41 @@ public class MarketplaceNotificationConsumerTests
             Assert.Equal(used.Order(StringComparer.Ordinal), PhraseKeys(locale).Order(StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("tr")]
+    [InlineData("es")]
+    [InlineData("zh")]
+    [Trait("Category", "Unit")]
+    public void MissingPhrase_IsLeftOut_AndItsKeyNeverReachesTheText(string locale)
+    {
+        const string missingKey = "OrderClosed_InternalReasonWithoutText";
+        var known = new NotificationPhrase("OrderClosed_SellerRejected");
+
+        var alone = ResolvePhrases(locale, known);
+        var withMissing = ResolvePhrases(locale, new NotificationPhrase(missingKey), known);
+
+        Assert.NotEmpty(alone);
+        Assert.Equal(alone, withMissing);
+        Assert.Empty(ResolvePhrases(locale, new NotificationPhrase(missingKey)));
+    }
+
+    [Theory]
+    [InlineData("en", " ")]
+    [InlineData("tr", " ")]
+    [InlineData("es", " ")]
+    [InlineData("zh", "")]
+    [Trait("Category", "Unit")]
+    public void Sentences_AreJoined_WithoutASpaceOnlyInChinese(string locale, string separator)
+    {
+        var first = new NotificationPhrase("OrderClosed_SellerRejected");
+        var second = new NotificationPhrase("OrderClosed_SellerNoResponse");
+
+        var joined = ResolvePhrases(locale, first, second);
+
+        Assert.Equal(ResolvePhrases(locale, first) + separator + ResolvePhrases(locale, second), joined);
+    }
+
     [Fact]
     [Trait("Category", "Unit")]
     public async Task RenderedText_HasNoOpenPlaceholder_AndFitsTheColumns_InFourLanguages()
@@ -290,6 +325,14 @@ public class MarketplaceNotificationConsumerTests
         foreach (var (placeholder, list) in request.Phrases)
             parameters[placeholder] = phrases.Resolve(list, locale);
         return templates.Resolve(request.Type, locale, parameters);
+    }
+
+    private static string ResolvePhrases(string locale, params NotificationPhrase[] phrases)
+    {
+        using var provider = Localization();
+        return new ResxNotificationPhraseResolver(
+            provider.GetRequiredService<IStringLocalizer<MarketplaceNotificationPhrases>>(),
+            NullLogger<ResxNotificationPhraseResolver>.Instance).Resolve(phrases, locale);
     }
 
     private static IEnumerable<string> PhraseKeys(string locale)

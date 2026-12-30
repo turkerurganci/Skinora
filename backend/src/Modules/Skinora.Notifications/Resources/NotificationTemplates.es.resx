@@ -238,7 +238,7 @@
     <value>Tu anuncio fue rechazado</value>
   </data>
   <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
-    <value>El anuncio de {ItemName} fue rechazado y cerrado. {Reason} Puedes volver a publicar el artículo a otro precio.</value>
+    <value>El anuncio de {ItemName} fue rechazado. {Reason} Un pedido en curso no se ve afectado; el anuncio se cierra cuando termine ese pedido, o de inmediato si no hay ninguno. Una vez cerrado, puedes volver a publicar el artículo a otro precio.</value>
   </data>
   <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
     <value>Tu anuncio fue retirado</value>

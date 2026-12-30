@@ -292,7 +292,8 @@ groups:
           description: >-
             Backend son bir saatte bir para alarmı verdi; aynı olay işlem kimliğiyle her
             admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE /
-            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION).
+            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION /
+            ADMIN_MARKET_CAPACITY_ALERT).
             kind = notifications.transfer-dispatch-failed-admin (bir ödeme / iade /
             sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
             gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),

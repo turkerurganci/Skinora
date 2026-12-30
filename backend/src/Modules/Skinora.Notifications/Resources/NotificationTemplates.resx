@@ -238,7 +238,7 @@
     <value>Your listing was rejected</value>
   </data>
   <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
-    <value>The {ItemName} listing was rejected and closed. {Reason} You can list the item again at a different price.</value>
+    <value>The {ItemName} listing was rejected. {Reason} An order already in progress is not affected; the listing closes when that order ends, or right away if there is none. After it closes you can list the item again at a different price.</value>
   </data>
   <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
     <value>Your listing was removed</value>
