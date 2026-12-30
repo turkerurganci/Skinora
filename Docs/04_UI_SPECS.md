@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.40** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T209: S24'ün süzgeçleri, S25 ve S26 kodda; geçersiz adres ve telefonda başlık kuralı yazıldı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T209: S24'ün süzgeçleri, S25 ve S26 kodda; geçersiz adres, telefonda başlık ve yoğunlukta S26 kuralı yazıldı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1703,6 +1703,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 | Yükleniyor | Başlık ve kart iskeleti |
 | Görünür ilan yok | "Şu an satışta ilanı yok." Nedeni (yasak, inceleme, limit, kapalı anahtar) **yazılmaz** |
 | Kendi profili | "Alıcılar seni böyle görüyor" + "Satıcı paneli" bağlantısı |
+| Yoğunluk yüzünden kapalı (02 §24.7) | §7.9'daki yoğunluk cümlesi sayfanın başında yazar. Kart ve fiyat durur, "Hemen al" yazmaz ve kart S28 yerine ürün sayfasına (S25) gider; kendi ilanında "Düzenle" kalır (öneri — ⚠) |
 | Bulunamadı / silinmiş hesap | 404 |
 | Hata / kapalı | C15 / §7.8 |
 

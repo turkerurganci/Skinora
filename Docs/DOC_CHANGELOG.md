@@ -125,6 +125,8 @@
 
 ## 04_UI_SPECS.md
 
+2026-12-31 (**T209, doğrulama tur 1 sonrası — v4.41:** §7.11'e yoğunluk hâli (⚠): S26 kartı satın almaya çağırmaz, ürün sayfasına gider.)
+
 2026-12-31 (**T209 — v4.40:** S24, S25 ve S26'nın "hedef" işaretleri kalktı (§2, §6.1, §7.8, §9.2, §11.9). Yazılan ayrıntılar (⚠): §7.8 telefonda başlığın üst satırları kaydırınca çekilir; §7.9 anlaşılmayan adreste ürün istenmez ve nedeni yazar, sondan sonraki sayfa; §7.10 yoğunlukta teklif satırları durur, "Satın al" çizilmez.)
 
 2026-12-30 (**T208 — v4.39:** §4.2a, §6.1, §7.8, §7.17, §11.2 ve §11.9 durum notları. §7.8'e yasaklı ülkede pazar yeri sayfasının davranışı (S03a, adres değişmez; girişli kullanıcıda ikinci sorgu) yazıldı. Kapanışta: §7.17 Başlık, açıkken bağlantı satırı 1024 px'ten itibaren; §11.9 açık mı bilgisi en çok 60 saniye eskiyebilir (⚠). Başka yerleşim ve kural değişmedi.)

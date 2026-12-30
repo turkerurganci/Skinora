@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — T209 ⏳ yapım bitti, doğrulama bekliyor (PR #461; F10): pazar yerinin liste, ürün ve satıcı profili ekranları; süzgeç, sıralama ve sayfa adreste, satıcının Steam kimliği hiçbir yanıtta yok.
+
 **Önceki güncelleme:** 2026-12-30 — T188 ✓ (PR #453, doğrulama tur 2 PASS; F10): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır. Kapanışta sıra kuralının testi ve üç belge notu eklendi.
 
 **Önceki güncelleme:** 2026-12-30 — T188 ⏳ doğrulama tur 1 FAIL, düzeltildi (gerçek Steam'de 8/8 okundu); yeniden doğrulama bekliyor (PR #453; F10 G4): pazar yerinin fiyat isteği dil başlığı olmadan gerçek Steam'de 429 alıyordu; başlık yalnız pazar yerinin kaydına eklendi, P2P değişmedi.
