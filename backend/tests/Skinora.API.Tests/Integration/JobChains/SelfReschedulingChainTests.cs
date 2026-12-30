@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
 using Hangfire;
+using Hangfire.AspNetCore;
 using Hangfire.Common;
+using Hangfire.Logging;
 using Hangfire.States;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.Tests.Integration.NetworkDimension;
@@ -30,6 +33,24 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
 
     public static TheoryData<Type> Chains() =>
         [typeof(IOutboxDispatcher), typeof(IDeadlineScannerJob), typeof(IHeartbeatJob)];
+
+    /// <summary>
+    /// Hangfire keeps its log provider in a static. Another test's host leaves its own
+    /// there, already disposed: this class then failed or passed by the order it ran in
+    /// (CI run 52755700775).
+    /// </summary>
+    [Fact]
+    public async Task AHost_Starts_AfterAnotherHostLeftItsDisposedLoggers()
+    {
+        var loggers = new LoggerFactory();
+        LogProvider.SetCurrentLogProvider(new AspNetCoreLogProvider(loggers));
+        loggers.Dispose();
+
+        await using var host = new JobChainHost(ConnectionString);
+        await host.StartAsync();
+
+        await host.WaitForRunsAsync(typeof(IHeartbeatJob), more: 1);
+    }
 
     // ---------------- a lost link ----------------
 
