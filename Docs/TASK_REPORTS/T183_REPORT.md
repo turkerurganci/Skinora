@@ -119,7 +119,7 @@ Yok: görev dış servise dayanmaz. **Gerçek uç: yok** — e-posta ve Telegram
 
 ## Commit & PR
 
-- PR: @@PR@@ (taban `feature/pazar-yeri`)
+- PR: #454 (taban `feature/pazar-yeri`)
 
 ## Notlar
 
