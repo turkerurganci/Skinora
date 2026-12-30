@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.81** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T188: §11.9 pazar yerinin Steam fiyat istemcisi kodda; §11.10 Ö2 ve Ö3 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.82** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T188: §11.9 pazar yerinin Steam fiyat istemcisi kodda, isteği `Accept-Language: en-US` taşır (§2.5a); §11.10 Ö2 ve Ö3 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -427,6 +427,8 @@ Steam servisinin Steam'e giden **her** isteği açık `Accept-Language: en-US` t
 | `TradeHoldService` (§2.2) | `GET api.steampowered.com/IEconService/GetTradeHoldDurations/v1/` | `x-webapi-key`, `Accept-Language` |
 | `/health` probu (`HealthController`) | `GET api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/` | `Accept-Language` |
 | `steam-session` — platform oturumunun çerez yenilemesi (`PlatformSession`) ve sahibin giriş aracı (`tools/platformLogin.ts`) | `login.steampowered.com/jwt/finalizelogin`, çerez aktarımları, `api.steampowered.com/IAuthenticationService/*` | kütüphanenin kendi başlıkları + `Accept-Language` (kütüphanenin başlık seçeneği yok; `LoginSession`'ın `agent` seçeneğine başlığı ekleyen agent verilir) |
+| **Backend**, pazar yerinin fiyat istemcisi (§11.9, T188; `PricingRegistration`) | `GET steamcommunity.com/market/priceoverview/` | yalnız `Accept-Language` (gerçek konaktan giden istekle sınanır) |
+| **Backend**, P2P'nin fiyat istemcisi (§7.2; bugün kapalı) | `GET steamcommunity.com/market/priceoverview/` | **başlık yok**; açılırsa 429 alması beklenir (backlog `P2PPriceClientSendsNoLanguageHeader`) |
 
 `steamcommunity` paketi üretimde istek atmaz: envanter F2'den beri `HttpInventoryFetcher` ile okunur, `SteamCommunityInventoryFetcher` yalnız sözleşme testinde kurulur. `CommunityHealth` istek atmaz (var olan çağrıların sonucunu sayar). Başka davranış değişmedi: `Referer`, `Cookie`, yeniden deneme, sayfalama, hata eşlemesi ve `l=` parametresi T172q'dan önceki gibidir.
 
@@ -1521,7 +1523,7 @@ DM channel ID cache'lenir (Redis). Mesaj gönderimi sıralı kuyrukta, header-dr
 
 ## 7. Piyasa Fiyat Verisi
 
-> **Pazar yeri (T188):** aynı uca ayrı bir istemci kaydıyla gider; P2P kaydı değişmez (§11.9).
+> **Pazar yeri (T188):** aynı uca ayrı bir istemci kaydıyla gider; P2P kaydı ve isteği değişmez (§11.9). P2P'nin isteği dil başlığı taşımaz; açılmadan önce eklenir ve ölçülür (§2.5a).
 
 ### 7.1 Veri Kaynağı
 
@@ -2255,14 +2257,28 @@ S32 "Kapasite" sekmesi iki ağın yüzdesini bu sayaçlardan gösterir; okunamay
 | Kayıt | Aynı sınıfın ikinci, **adlı** kaydı: `marketplace`. P2P'nin kaydı ve ayarı değişmez. Gerekçe: istek ve ayrıştırma kodu tek kalır, açma-kapama ayrılır |
 | Açma | `marketplace.steam_price_enabled` (06 §9.7). Kapalıyken istek çıkmaz; pazar yeri kapalıyken de çıkmaz (05 §12.13). Her istekten önce yeniden okunur |
 | Nereye yazılır | `MarketplaceProduct.SteamPrice…`; `ItemPriceCache`'e **yazılmaz ve ondan okunmaz** (05 §12.2) |
-| Uç, ayrıştırma | Uç ve öncelik (ortanca, yoksa en düşük) §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır. **Biçim daha katıdır:** `success: true` şarttır ve fiyat `$1,234.56` biçiminde, 0'dan büyük olmalıdır. P2P'nin ayrıştırıcısı `12,50€` metnini 1250 okur; pazar yerinde bu, başarısız okumadır |
+| Başlık | İstek `Accept-Language: en-US` taşır; tarayıcı adı eklenmez. Yalnız pazar yerinin kaydındadır, P2P'nin isteği değişmez. Başlıksız istek bu istemcide 429 alır (ölçüm aşağıda) |
+| Uç, ayrıştırma | Uç ve öncelik (ortanca, yoksa en düşük) §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır. **Biçim daha katıdır** (öneriyle kaydedildi — ⚠)**:** `success: true` şarttır ve fiyat `$1,234.56` biçiminde, 0'dan büyük olmalıdır. P2P'nin ayrıştırıcısı `12,50€` metnini 1250 okur; pazar yerinde bu, başarısız okumadır. Bozuk metin (yarım karakter) de başarısız okumadır |
 | Tazelik | 24 saatten eski fiyat yenilenir. 48 saatten eski fiyat denetimde kullanılmaz ve satıcıya "Alınamadı" gösterilir (§7.3'teki süreler) |
-| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat (en uzun süredir denenmemiş ürün). "O an" = son 5 dakika; `ISteamPriceRequests.Request` ile bildirilir (T190'ın fiyat rehberi çağırır) ve yeni ürün işi hemen başlatır (öneriyle kaydedildi — ⚠) |
-| Hız | Dakikada en çok 10 istek (öneriyle kaydedildi — ⚠). Veritabanından sayılır: yeniden başlatma ve ikinci örnek sınırı aşmaz. İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider: pazar yeri yalnız boş yeri alır, beklemez |
-| Engel (429) | Yalnız pazar yerinin fiyat okuması durur: 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠). Steam daha uzun süre söylerse o geçerlidir, yine en çok 60 dakika. Engel bellekte durur; yeniden başlayan servis tek istekle yeniden öğrenir |
+| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat (en uzun süredir denenmemiş ürün). "O an" = son 5 dakika; `ISteamPriceRequests.Request` ile bildirilir (T190'ın fiyat rehberi çağırır) ve yeni ürün işi hemen başlatır. Bakılan ürün listesi en çok 200'dür; doluyken yeni ürün olağan sırasını bekler (öneriyle kaydedildi — ⚠) |
+| Hız | Üst sınır dakikada 10 istek (öneriyle kaydedildi — ⚠). **Ortalama yaklaşık 6'dır** (sahte saatle ölçüldü): istekler turun başında art arda gider, sonraki tur birkaç saniye erken başlarsa boş geçer (backlog `SteamPriceRateBelowLimit`). Veritabanından sayılır: yeniden başlatma ve ikinci örnek sınırı aşmaz. İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider: pazar yeri yalnız boş yeri alır, beklemez |
+| Engel (429) | Yalnız **pazar yerinin** fiyat okuması durur, P2P'ninki durmaz (öneriyle kaydedildi — ⚠): 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠). Steam daha uzun süre söylerse o geçerlidir, yine en çok 60 dakika. Engel bellekte durur; yeniden başlayan servis tek istekle yeniden öğrenir |
 | Fiyat gelmeyen ürün | Eski fiyat ve tarihi değişmez. Ürün 6 saat, satıcı bakıyorsa 1 saat sonra yeniden denenir; bir turda üç başarısız okuma turu bitirir (öneriyle kaydedildi — ⚠) |
 | Alınamazsa | İlan yayınlanır, fiyat gelince denetlenir (02 §24.2) |
-| Yük | 1.000 ürün günde 1.000 istek ≈ dakikada 0,7 (hesap) |
+| Yük | 1.000 ürün günde 1.000 istek ≈ dakikada 0,7 (hesap). Fiyatsız 1.000 ürünün ilk dolması yaklaşık 165 dakika (hesap, dakikada 6 ile) |
+
+**Başlık ölçümü (2026-12-30, yönetici; geliştirme sunucusunun IP'si, istekler arası 3 saniye; deneme sunucusunda ölçülmedi):**
+
+| İstek | Sonuç |
+|---|---|
+| .NET, başlıksız (o günkü istemci ve aynı ham istek) | 4/4 **429** |
+| .NET, yalnız `Accept-Language: en-US` | 3/3 200 |
+| .NET, yalnız `Accept-Encoding: gzip` | 3/3 200 |
+| .NET, ikisi birlikte | 3/3 200 |
+| curl: başlıksız · yalnız dil · yalnız tarayıcı adı | her biri 2/2 200 |
+| curl: dil + tarayıcı adı | 2/2 **429** |
+
+Başlıksız ve başlıklı istekler aynı ölçümde, sırası değiştirilerek gitti: neden hız değil, isteğin biçimidir. Değer ölçüm olmadan değiştirilmez, başka başlık eklenmez. Kabul edilen cevaplar katı biçime uyuyordu (`$143.01`); fiyatı olmayan üründe `{"success":true}` geldi.
 
 | Sayı | Tür |
 |---|---|

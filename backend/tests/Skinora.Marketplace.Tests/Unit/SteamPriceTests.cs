@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -102,6 +103,33 @@ public class SteamPriceTests
         requests.Request([late]);
         VerifyRuns(2);
         Assert.Equal(new[] { first[0], late }.Order(), viewed.Current().Order());
+    }
+
+    /// <summary>
+    /// 08 §11.10 — a clean measurement says nothing about the backend if the tool names
+    /// another language. Here, not in the tool's own suite: that one does not run for a
+    /// change in the backend alone. What each side really sends is pinned by
+    /// <c>measurePriceRate.test.ts</c> and by the marketplace client's wire test.
+    /// </summary>
+    [Fact]
+    public void The_Measuring_Tool_Sends_The_Same_Language_Header()
+    {
+        var steamService = Path.Combine(RepositoryRoot(), "sidecar-steam", "src");
+
+        Assert.Contains(
+            $"export const STEAM_ACCEPT_LANGUAGE = '{PricingRegistration.AcceptLanguage}';",
+            File.ReadAllText(Path.Combine(steamService, "steamRequestHeaders.ts")));
+        Assert.Contains(
+            "{ headers: withSteamRequestHeaders(), redirect: 'manual'",
+            File.ReadAllText(Path.Combine(steamService, "tools", "measurePriceRate.ts")));
+    }
+
+    private static string RepositoryRoot([CallerFilePath] string thisFile = "")
+    {
+        var directory = new DirectoryInfo(Path.GetDirectoryName(thisFile)!);
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "sidecar-steam")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 
     [Fact]

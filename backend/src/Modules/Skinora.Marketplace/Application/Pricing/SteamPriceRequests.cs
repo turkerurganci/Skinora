@@ -23,8 +23,11 @@ public sealed class ViewedProducts
     /// <summary>How long one look counts.</summary>
     public static readonly TimeSpan ViewLasts = TimeSpan.FromMinutes(5);
 
-    /// <summary>A bound for the query that reads the list; the rest keep their normal turn.</summary>
-    public const int Capacity = 1000;
+    /// <summary>
+    /// A bound for the query that reads the list: 1,000 made it take a second. At most
+    /// 50 can be read while a look counts anyway; the rest keep their normal turn.
+    /// </summary>
+    public const int Capacity = 200;
 
     private readonly TimeProvider _clock;
     private readonly Dictionary<Guid, DateTimeOffset> _seenAt = [];

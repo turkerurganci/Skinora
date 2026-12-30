@@ -2760,7 +2760,7 @@ $TRIAL run --rm --no-deps --name skinora-o3 -v /home/skinora/measurements:/out \
 - **İlk 429'da** hızlar biter ve öteki uç hemen bir kez denenir. Özette `otherEndpoint`: `also_blocked` (o da 429 aldı), `still_open` (okundu) ya da `unclear` (başka hata; sonuç sayılmaz). Sonra engel kalkana kadar 2 dakikada bir yoklanır.
 - `also_blocked` tek başına "ortak sınır" demek değildir: servisin kendi okumaları da envanteri engelletmiş olabilir. Servis okumalarının kaydıyla birlikte değerlendirilir.
 - Durdurma ve çıktı dosyası §Q.7'deki gibidir (`skinora-o3` adıyla).
-- Araç Node ile, `Accept-Language: en-US` başlığıyla sorar; backend istemcisi bu başlığı göndermez. Adres aynıdır.
+- **Araç ile backend aynı adresi ve aynı `Accept-Language: en-US` başlığını gönderir** (başlık ayrılırsa backend'in birim testi düşer). Başlıksız istek backend'in istemcisinde ilk istekte 429 aldı (08 §11.9). Kalan fark: Node kendi başlıklarını da ekler (`User-Agent: node`, `Accept`, `Accept-Encoding`, `Sec-Fetch-Mode`), .NET eklemez; ölçümde `Accept-Encoding` tek başına da 200 getirmişti. Bu yüzden aracın temiz sonucu backend'in de okuyabildiğini tek başına kanıtlamaz; T217'de backend'in kendi okuması da görülür (`MarketplaceProducts.SteamPriceFetchedAt` ilerliyor mu).
 
 **Doğrulanmadı:** sunucu komutları ve Steam'e karşı çalışma (araç yalnız taklit cevaplarla sınandı).
 

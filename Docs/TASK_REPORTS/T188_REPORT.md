@@ -1,6 +1,6 @@
 # T188 — Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi
 
-**Faz:** F10 | **Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ⏳ Doğrulama tur 1 FAIL, düzeltildi; yönetici ölçümü ve yeniden doğrulama bekliyor | **Tarih:** 2026-12-30
 
 ---
 
@@ -15,6 +15,21 @@
 - **Ölçüm aracı.** `sidecar-steam/src/tools/measurePriceRate.ts` (Ö2 ve Ö3). `--confirm-live` olmadan istek göndermez. Gerçek Steam'e karşı çalıştırılmadı.
 
 Veritabanı geçişi, yeni paket ve ortam değişkeni yok.
+
+## Doğrulama tur 1 düzeltmeleri
+
+Tur 1'in tek engeli: istemcinin isteği gerçek Steam'de 429 alıyordu, yani iş hiç fiyat okuyamazdı. Önce testler düzeltilmemiş kodla koşuldu ve kırmızı görüldü (ayrı commit `f527eee9`), sonra kod düzeltildi.
+
+| Bulgu | Yapılan | Test |
+|---|---|---|
+| 1 (engel): başlıksız istek 429 alıyor | `Accept-Language: en-US`, yalnız `PricingRegistration` kaydında; tarayıcı adı yok. 08 §2.5a ve §11.9'a ölçüm, runbook §Q.9 | `On_The_Wire_Only_The_Marketplaces_Request_Names_A_Language`: gerçek konağın iki istemcisi yerel sunucuya istek atar, giden satırların **tamamı** karşılaştırılır. P2P'ninki yalnız istek satırı ve `Host`'tur, öncekiyle aynı |
+| 1: ölçüm aracı ayrılmasın | Araç ve backend aynı değeri gönderir | `The_Measuring_Tool_Sends_The_Same_Language_Header` (backend'de: aracın kendi testleri yalnız backend değişen PR'da koşmaz) |
+| 4: bakılan ürün listesi | 1.000 → 200. Doluyken yeni ürün olağan sırasını bekler, iş başlatmaz, kimseyi çıkarmaz; listedekine yeniden bakılabilir | `A_Full_List_Takes_No_New_Product_Until_A_Look_Ends` |
+| 6: bozuk metin | Başarısız okuma sayılır, iş düşmez. Bozuk alan **adı** da aynı hatayı veriyordu, o da kapsandı | `Broken_Text_Is_A_Failure` (3 biçim), işin başarısız cevap testinde "half a character" |
+| 7 | 08 §11.9'daki iki değişiklik ⚠ işaretlendi | — |
+| 2, 3 (kod değişmedi) | Backlog `SteamPriceRateBelowLimit`, planda T190 notu; "üst sınır 10, ortalama ~6" ve "~165 dakika" düzeltildi | — |
+| 5 (kod değişmedi) | Backlog `SteamPriceReadsNotMonitored`, planda T207 notu | — |
+| P2P istemcisi de başlıksız (kod değişmedi) | Backlog `P2PPriceClientSendsNoLanguageHeader` | — |
 
 ## Kabul Kriterleri Kontrolü
 
@@ -36,7 +51,7 @@ Hepsi `An_Answer_That_Is_Not_A_Price_Changes_Neither_The_Price_Nor_Its_Date` tes
 | 429 | Okuma durur (5 → 60 dk) |
 | 500; gövdesinde fiyat olan 500; 403; zaman aşımı; bağlantı yok | Başarısız okuma; turda üçüncüsü turu bitirir |
 | `success:false` (fiyat olsa da); fiyat alanı yok ya da boş | "Fiyatı yok" cevabı; yazılmaz |
-| `success` alanı yok; sıfır; euro, sterlin, lira; ondalık virgül; binlik nokta; metin yerine sayı | Başarısız okuma |
+| `success` alanı yok; sıfır; euro, sterlin, lira; ondalık virgül; binlik nokta; metin yerine sayı; bozuk metin (yarım karakter) | Başarısız okuma |
 | 200 ile HTML, yarım JSON, `null`, liste, boş gövde | Başarısız okuma |
 
 ## İki örnek, yarıda kesilme, 429'dan sonra devam
@@ -49,11 +64,12 @@ Hepsi `An_Answer_That_Is_Not_A_Price_Changes_Neither_The_Price_Nor_Its_Date` tes
 
 | Koşu | Sonuç |
 |---|---|
-| Bütün birim testleri (CI süzgeci, Release, 12 proje) | 3913 / 3913 ✓ |
-| `Skinora.Marketplace.Tests` tamamı (SQL Server) | 400 / 400 ✓ |
-| `Skinora.Fraud.Tests` tamamı (SQL Server) | 101 / 101 ✓ |
-| `Skinora.API.Tests`: pazar yeri, Hangfire, zincir bekçisi, ödeme ve iki kanal sınıfları | 98 / 98 ✓ |
-| `sidecar-steam` vitest | 620 / 620 ✓ |
+| Bütün birim testleri (CI süzgeci, Release, 12 proje) | 3917 / 3917 ✓ (düzeltmeden sonra) |
+| `Skinora.Marketplace.Tests` tamamı (SQL Server) | 402 / 402 ✓ (düzeltmeden sonra) |
+| `Skinora.Fraud.Tests` tamamı (SQL Server) | 101 / 101 ✓ (düzeltmeden sonra) |
+| `Skinora.API.Tests`: fiyat istemcisi, iki örnek | 5 / 5 ✓ (düzeltmeden sonra) |
+| `Skinora.API.Tests`: pazar yeri, Hangfire, zincir bekçisi, ödeme ve iki kanal sınıfları | 98 / 98 ✓ (yapımda; düzeltmede yinelenmedi) |
+| `sidecar-steam` vitest | 620 / 620 ✓ (düzeltmeden sonra) |
 | Release derlemesi, `dotnet format`, `tsc`, lint | temiz |
 
 Diğer modüllerin SQL Server testleri yerelde koşulmadı; onlar CI'dadır. Mevcut hiçbir test değişmedi.
@@ -89,6 +105,22 @@ Her bozma tek tek uygulandı, ilgili sınıf koşuldu, dosya geri alındı. **22
 
 B1 ve B3'te bir kırmızı, log testinin kendi kusuruydu (üç ürünün sırası rastgeleydi); test düzeltildi. İki bozma onsuz da kırmızıdır.
 
+### Düzeltmenin bozmaları
+
+Aynı yöntem: tek tek uygulandı, ilgili sınıf koşuldu, dosya geri alındı. **9 bozmanın 9'u kırmızı.**
+
+| # | Bozma | Kırmızı / koşulan |
+|---|---|---|
+| D1 | Pazar yerinin isteği başlıksız | 1 / 4 (giden istek) |
+| D2 | Başlık P2P istemcisine de ekleniyor | 1 / 4 (giden istek) |
+| D3 | Pazar yerine tarayıcı adı ekleniyor | 1 / 4 (giden istek) |
+| D4 | Backend başka dil gönderiyor | 1 / 4 (giden istek), 1 / 12 (araçla eşitlik) |
+| D5 | Aracın dili değişti | 1 / 12 |
+| D6 | Araç başlıksız soruyor | 1 / 12 |
+| D7 | Liste yine 1.000 | 1 / 12 |
+| D8 | Dolu liste, giremeyen ürün için iş başlatıyor | 1 / 12 |
+| D9 | Bozuk metin yakalanmıyor | 3 / 81 (ayrıştırıcı), 1 / 24 (iş) |
+
 ## Değişen mevcut kod ve testler (O1)
 
 - **Mevcut hiçbir test değişmedi.** `Skinora.API.Tests.csproj`'a ortak bir test dosyası eklendi.
@@ -101,18 +133,21 @@ B1 ve B3'te bir kırmızı, log testinin kendi kusuruydu (üç ürünün sıras�
 ## Kararlar ve emin olunmayanlar
 
 1. **⚠ Fiyat gelmeyen ürün 6 saat, satıcı bakıyorsa 1 saat bekler; üç başarısız okuma turu bitirir.** Belgede sayı yoktu. Beklemezse fiyatı hiç olmayan eşyalar (1.800 $ üstü) bütün hızı tüketir.
-2. **⚠ İş, pazar yeri kapalıyken de durur** (05 §12.13). 08 yalnız fiyat ayarını yazıyordu. Sonucu: açılışta fiyatlar boştur, 1.000 ürün yaklaşık 100 dakikada dolar (hesap); bu sürede ilanlar denetimsiz yayınlanır, fiyat gelince denetlenir.
+2. **⚠ İş, pazar yeri kapalıyken de durur** (05 §12.13). 08 yalnız fiyat ayarını yazıyordu. Sonucu: açılışta fiyatlar boştur, 1.000 ürün yaklaşık 165 dakikada dolar (hesap; üst sınır dakikada 10, sahte saatle ölçülen ortalama yaklaşık 6); bu sürede ilanlar denetimsiz yayınlanır, fiyat gelince denetlenir.
 3. **⚠ Pazar yerinin 429'u P2P'nin fiyat okumasını durdurmaz**, P2P'ninki ortak sınırı durdurduğu için pazar yerini de durdurur. P2P'nin istemcisi bugün kapalı.
 4. **Engel süresi bellektedir.** Yeniden başlayan ya da ikinci örnek tek istekle yeniden öğrenir. Kalıcı olması geçiş isterdi.
 5. **"En eski fiyat", en uzun süredir denenmemiş ürün demektir** (06 §3.31'in "başarısız ürün sıranın başını tutmasın" kuralı).
 6. **10 istek art arda gider**, dakikaya yayılmaz. Steam'in ani isteklere davranışı ölçülmedi. Ö3 aracı istekleri eşit aralıkla gönderir, yani bu ani çıkışı sınamaz; T217 planında dikkate alınmalı.
-7. Ölçüm aracı `Accept-Language: en-US` gönderir, backend istemcisi göndermez.
+7. **Ölçüm aracı ile backend aynı dil başlığını gönderir, isteğin geri kalanı aynı değildir.** Node kendi başlıklarını da ekler (yerel sunucuda ölçüldü: `Accept`, `Accept-Encoding`, `User-Agent: node`, `Sec-Fetch-Mode`). `Accept-Encoding` ölçümde tek başına da 200 getirdiği için aracın temiz sonucu backend'in okuyabildiğini kanıtlamaz; T217 backend'in kendi okumasına da bakmalı (runbook §Q.9).
+8. **Başlık yalnız geliştirme sunucusunun IP'sinden ölçüldü**, deneme sunucusundan ölçülmedi. Steam'in neden 429 verdiği bilinmiyor; bilinen, hangi isteğin geçtiğidir.
+9. **200 ürünlük liste bütün satıcılar için ortaktır.** İki büyük envanter listeyi 5 dakika doldurabilir; T190 hangi ürünleri bildireceğini seçerken dikkate almalı.
 
 **Sonraki görevlere:** T190 `ISteamPriceRequests.Request`'i çağırır ve `steamPriceStatus`'u kurar; T192 ilan denetimini `MarketplacePriceCheckJob`'a ekler.
 
 ## Gerçek Uç
 
-- **Yöneticide.** İstek atan kod yeni bir kayıtla Steam'e gidecek; görev talimatı Steam'e istek atmayı yasakladığı için yapımda denenmedi. İstek: `GET https://steamcommunity.com/market/priceoverview/?appid=730&currency=1&market_hash_name=…`, ek başlık yok.
+- **İlk ölçüm (yönetici, 2026-12-30, geliştirme sunucusu):** başlıksız istemci 429 aldı (tur 1 bulgu 1; tablo 08 §11.9'da).
+- **Düzeltilen istemci: yönetici ölçümü bekliyor.** İstek: `GET https://steamcommunity.com/market/priceoverview/?appid=730&currency=1&market_hash_name=…`, `Accept-Language: en-US`. Sonuç: _(yönetici yazacak: commit, zaman, HTTP kodu, okunan fiyat)_
 
 ## Altyapı Değişiklikleri
 

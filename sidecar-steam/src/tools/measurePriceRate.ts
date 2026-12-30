@@ -313,7 +313,10 @@ async function readInventory(
   return { at, durationMs, status, answered: items !== null, error };
 }
 
-/** One request with the address the backend's price client uses (08 §7.2); no retry. */
+/**
+ * One request with the address and the language header the backend's price client
+ * uses (08 §11.9); no retry.
+ */
 async function readPrice(
   name: string,
   fetchImpl: typeof fetch,

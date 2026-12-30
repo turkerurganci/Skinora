@@ -107,6 +107,20 @@ public static partial class SteamMarketPriceParser
     /// </summary>
     public static SteamMarketPriceQuote ParseUsdResponse(JsonElement root)
     {
+        try
+        {
+            return ReadUsdResponse(root);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Valid JSON can still hold text that is not text (half a surrogate pair);
+            // the reader only finds out when a value or a field name is read.
+            throw new SteamMarketPermanentException("priceoverview payload held broken text", ex);
+        }
+    }
+
+    private static SteamMarketPriceQuote ReadUsdResponse(JsonElement root)
+    {
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("success", out var success)
             || success.ValueKind is not (JsonValueKind.True or JsonValueKind.False))

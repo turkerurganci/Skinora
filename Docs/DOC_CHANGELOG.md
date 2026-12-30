@@ -506,6 +506,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-30 (**T188 doğrulama tur 1 düzeltmesi — v3.82:** §2.5a ve §11.9: pazar yerinin fiyat isteği `Accept-Language: en-US` taşır, ölçüm tablosu; başlıksız istek 429 alıyordu. §11.9: hız üst sınır 10, ortalama ~6; bakılan ürün listesi 200; bozuk metin başarısız okuma; katı biçim ve "yalnız pazar yeri durur" kararları ⚠ işaretlendi. §7: P2P istemcisi başlıksız.)
+
 2026-12-30 (**T188 — v3.81:** §11.9 kodda: katı USD biçimi, iki açma ayarı, hızın veritabanından sayılması, 429 süresi, fiyat gelmeyen ürünün bekleme süresi, satıcının baktığı ürün. §11.10 Ö2 ve Ö3'ün aracı. §7, §11 ve §11.1 durum notları (T180'in §11.6–§11.8'i dahil).)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
@@ -627,6 +629,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-30 (**T188 doğrulama tur 1 düzeltmesi (`plan/11_F10.md` v1.14):** T190'a not: istekler dakikaya yayılır mı, bakılan ürüne hak ayrılır mı, 429 yiyen ürünün 1 saat beklemesi. T207'ye not: fiyat okumasının yaşı ölçümü ve alarmı. Ana dosya değişmedi.)
+
 2026-12-29 (**T179 doğrulama tur 1 düzeltmesi (`plan/11_F10.md` v1.13; ⚠ PARA):** T201 (9): yeniden gönderme aracının açtığı satırda `PayoutReleasedAt` boşalır. Ana dosya değişmedi.)
 
 2026-12-29 (**T223 (v1.22, `plan/11_F10.md` v1.12; ⚠ PARA):** yeni görev T223; faz kapısı (T219) onu da bekler.)
@@ -735,6 +739,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-30 (**T188 doğrulama tur 1 düzeltmesi:** §Q.9: araç ile backend aynı dil başlığını gönderir; kalan fark ve T217'de neye bakılacağı.)
 
 2026-12-30 (**T188:** yeni §Q.9 Steam fiyat ucunun hız ölçümü, Ö2 ve Ö3 (çalıştırma T217).)
 

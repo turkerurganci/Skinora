@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T188 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #453; F10 G4): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır.
+
 **Önceki güncelleme:** 2026-12-30 — T179 ✓ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 3'ün tek engeli (TRON aramasının yeni isteği gerçek uçta denenmemişti) ölçümle kapandı.
 
 **Önceki güncelleme:** 2026-12-29 — T223 ✓ (PR #442, doğrulama tur 1 PASS; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
