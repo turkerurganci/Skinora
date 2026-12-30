@@ -181,6 +181,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-30 (**T198 — v3.83 (⚠ PARA):** §3.3a uç satırına Ethereum servisinin ilerleme ve tavan uçları; §12.12 alarm tablosuna "kabul edilmeyen bildirim" ve "yanlış ağın servisi".)
+
 2026-12-30 (**T183 — v3.82:** §12.12'ye olayları yayınlayan görevlerin kuralları (karşı tarafın kimliği olayda yok, `ItemName` pazar adı, süzme tüketicide, kapasite olayı para alarmını da çaldırır; öneriyle kaydedildi — ⚠); §12.2 satır 22 ve 24 "yapıldı".)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.81 (⚠ PARA):** §12.10: gönderen hesap damgayla aynı güncellemede kaydedilir, satır yeniden açılınca boşalır; satıcı ödemesinde arama ağın bütün sıcak cüzdanlarında ve kontratsız; cüzdan ya da kontrat değişmeden önce belirsiz satırlar sonuca bağlanır.)
@@ -512,6 +514,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-30 (**T198 — v3.81 (⚠ PARA):** §11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda; "hedef" notları güncellendi. Eklenen kurallar (öneriyle kaydedildi — ⚠): `OK` için dört ek koşul, bölünen bildirim, `INVALID_PROGRESS_REQUEST`, istemcinin yaş ve saat kuralı, tavan ucunda imzadan sıkı sayılanlar, günlüğe güvenilemeyen hâller. Kota: tavan ucu ~1,6 M değil ~3,4 M CU; §11.6 kapasite notları buna göre. §11.10 Ö7 Ethereum'da yapıldı.)
+
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
 
 2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v3.80 (⚠ PARA):** §11.5: "bekle" cevabından önce nonce okunur, günlük gerideyse `JOURNAL_BEHIND_CHAIN` döner. §3.3b: zincir araması gerçek uçta ölçüldü.)
@@ -743,6 +747,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-30 (**T198 (⚠ PARA):** §J.2 ve §P.4'e `ethereum-monitor-refused-events` ve `blockchain.service-wrong-network`; para kuralı sayısı 43 → 44.)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi (⚠ PARA):** "Adres değiştirme yordamı"na 0. adım (önce gönderim durur, belirsiz satırlar eski ayarla sonuca bağlanır); §D 7.5 ve ilk kurulum notunda nonce onayının bedeli; §S.1 gönderen kuralı, §S.3 kontratsız arama, §S.5 `@panelHotWallet`, §S.6 ve §S.7 bütün sıcak cüzdanlar ve `SearchSinceMs`.)
 

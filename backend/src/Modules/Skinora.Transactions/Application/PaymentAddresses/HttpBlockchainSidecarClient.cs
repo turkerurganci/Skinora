@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Notifications;
 
 namespace Skinora.Transactions.Application.PaymentAddresses;
 
@@ -33,6 +34,12 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
     /// </summary>
     public const string ChainReadHttpClientName = "BlockchainSidecar.ChainRead";
 
+    /// <summary>
+    /// T198 — money alarm kind (<see cref="IAdminMoneyAlarmObserver"/>): the
+    /// service at this network's address answered for another network.
+    /// </summary>
+    public const string WrongNetworkAlarmKind = "blockchain.service-wrong-network";
+
     private const string InternalKeyHeader = "X-Internal-Key";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -43,6 +50,8 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
     private readonly HttpClient _chainReadHttp;
     private readonly BlockchainSidecarOptions _options;
     private readonly ILogger<HttpBlockchainSidecarClient> _logger;
+    private readonly IAdminMoneyAlarmObserver _moneyAlarms;
+    private readonly TimeProvider _clock;
 
     /// <param name="network">The network whose service this client talks to.</param>
     /// <param name="http">
@@ -61,12 +70,16 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
     /// </param>
     /// <param name="options">That network's service options (address, key, budgets).</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="moneyAlarms">T198 — told when an answer names another network; null = nobody.</param>
+    /// <param name="clock">T198 — the clock the age of an answer is measured with; null = the system's.</param>
     public HttpBlockchainSidecarClient(
         BlockchainNetwork network,
         HttpClient http,
         HttpClient chainReadHttp,
         BlockchainSidecarOptions options,
-        ILogger<HttpBlockchainSidecarClient> logger)
+        ILogger<HttpBlockchainSidecarClient> logger,
+        IAdminMoneyAlarmObserver? moneyAlarms = null,
+        TimeProvider? clock = null)
     {
         _network = network;
         _networkWire = network.ToString();
@@ -74,6 +87,8 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
         _chainReadHttp = chainReadHttp;
         _options = options;
         _logger = logger;
+        _moneyAlarms = moneyAlarms ?? NullAdminMoneyAlarmObserver.Instance;
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>The network whose service this client talks to.</summary>
@@ -421,6 +436,111 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
         {
             _logger.LogWarning(ex, "Blockchain sidecar platform wallets request failed");
             return BlockchainSidecarPlatformWalletsResult.Unavailable;
+        }
+    }
+
+    public async Task<MonitorProgressResult> ReadMonitorProgressAsync(
+        IReadOnlyCollection<string> addresses,
+        CancellationToken cancellationToken)
+    {
+        if (_network != BlockchainNetwork.ETHEREUM) return MonitorProgressResult.Unreadable;
+
+        var states = new Dictionary<string, DepositMonitorProgress>();
+        foreach (var chunk in addresses.Distinct(BlockchainAddress.Comparer).Chunk(MonitorProgressReader.MaxAddresses))
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/monitor/progress")
+            {
+                Content = JsonContent.Create(
+                    new MonitorProgressRequestBody(_networkWire, chunk), options: JsonOptions),
+            };
+            var answer = await ReadAnswerAsync<MonitorProgressResponse>(_http, request, a => a.Network, cancellationToken);
+            if (answer is null) continue; // left out = "wait"
+
+            foreach (var (address, progress) in MonitorProgressReader.Read(answer, UtcNow))
+                states[address] = progress;
+        }
+
+        return new MonitorProgressResult(states);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// On the chain-read client: the service reads the blocks since its last
+    /// read behind the rate pacer it shares with the payment scanner.
+    /// </remarks>
+    public async Task<OutflowCapacity?> ReadOutflowCapacityAsync(CancellationToken cancellationToken)
+    {
+        if (_network != BlockchainNetwork.ETHEREUM) return null;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/transfer/outflow-capacity");
+        var answer = await ReadAnswerAsync<OutflowCapacityResponse>(
+            _chainReadHttp, request, a => a.Network, cancellationToken);
+        if (answer is null) return null;
+
+        var capacity = OutflowCapacityReader.Read(answer, UtcNow);
+        if (capacity is null)
+        {
+            _logger.LogWarning(
+                "Blockchain sidecar outflow capacity answer is stale or faulty — no room is opened (readAt={ReadAt})",
+                answer.ReadAt);
+        }
+
+        return capacity;
+    }
+
+    private DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>
+    /// T198 — a 200 body that names this network, or null for every other
+    /// outcome (no answer, timeout, 4xx, 5xx, unreadable or cut body). A body
+    /// that names another network is a service reached at the wrong address:
+    /// money alarm (08 §11.5).
+    /// </summary>
+    private async Task<T?> ReadAnswerAsync<T>(
+        HttpClient http,
+        HttpRequestMessage request,
+        Func<T, string?> networkOf,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        if (!string.IsNullOrEmpty(_options.InternalKey))
+        {
+            request.Headers.TryAddWithoutValidation(InternalKeyHeader, _options.InternalKey);
+        }
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _logger.LogWarning(
+                    "Blockchain sidecar {Path} returned {StatusCode}",
+                    request.RequestUri, (int)response.StatusCode);
+                return null;
+            }
+
+            var answer = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+            var network = answer is null ? null : networkOf(answer);
+            if (network == _networkWire) return answer;
+
+            if (string.IsNullOrEmpty(network))
+            {
+                _logger.LogWarning("Blockchain sidecar {Path} answer names no network", request.RequestUri);
+                return null;
+            }
+
+            _logger.LogError(
+                "Blockchain sidecar {Path} answered for another network than {Network} — answer not used; check {Section}:BaseUrl",
+                request.RequestUri, _network, BlockchainSidecarOptions.SectionNameFor(_network));
+            _moneyAlarms.Raised(WrongNetworkAlarmKind);
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException
+            or IOException or NotSupportedException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Blockchain sidecar {Path} could not be read", request.RequestUri);
+            return null;
         }
     }
 

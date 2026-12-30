@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
+**Son güncelleme:** 2026-12-30 — T198 ⏳ (PR #@@; F10; ⚠ PARA): Ethereum servisi iki yeni soruya cevap verir: adres hangi ana kadar okunup backend'e kabul ettirildi ve 24 saatlik gönderim tavanından ne kaldı. Emin olunamayan her hâl "bekle" ya da "yer yok"tur. Kabul edilmeyen bildirim ve yanlış ağ para alarmı verir. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -434,7 +434,7 @@
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
 | T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
-| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⏳ Devam ediyor — PR #@@ |
 | T199 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
 | T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
 | T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |

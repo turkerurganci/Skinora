@@ -204,6 +204,7 @@ function main(): void {
     transfers,
     payments: {
       registry,
+      progress: (address) => services.scanner.progress(address),
       allowlist,
       reader,
       maxFinalizedAgeSeconds: config.reconciliation.maxFinalizedAgeSeconds,
