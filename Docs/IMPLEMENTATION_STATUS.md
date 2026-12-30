@@ -406,7 +406,7 @@
 
 ## F10 — Pazar Yeri (T176–T223)
 
-> **Bu faz `feature/pazar-yeri` kolunda yürür** (sahip kararı 2026-12-29): görev dalı bu koldan açılır, PR'ı bu kola gider (CI bu kolda da koşar). Kurallarda ve skill'lerde geçen `main` / `origin/main`, F10 görevi için bu koldur. Ana dal yalnız faz bitince topluca birleşir; ana daldaki değişiklikler bu kola `git merge origin/main` ile alınır.
+> **Bu faz `feature/pazar-yeri` kolunda yürür** (sahip kararı 2026-12-29): görev dalı bu koldan açılır, PR'ı bu kola gider (CI bu kolda da koşar). Kola doğrudan push yapılmaz; ana daldan alınan birleştirme de PR ile gelir, yoksa CI'ın doğrudan push denetimi düşer (2026-12-30, `767a30c2`: testler yeşil, yalnız bu denetim kırmızı). Kurallarda ve skill'lerde geçen `main` / `origin/main`, F10 görevi için bu koldur. Ana dal yalnız faz bitince topluca birleşir; ana daldaki değişiklikler bu kola `git merge origin/main` ile alınır.
 >
 > **Fazın var oluş sebebi:** proje sahibi herkese açık pazar yerini istedi ve T173 ile T175'ten önce yapılmasına karar verdi (2026-12-27; `PRODUCT_DISCOVERY_STATUS.md` §5.29). Görev tanımları, bağımlılıklar ve paralel gruplar: [`plan/11_F10.md`](plan/11_F10.md). ⚠ PARA görevlerinin ön koşulu T172t birleşti (PR #429, 2026-12-28). T220, T221 ve T222 TRON'a özgüdür; kapıyı ve ilk açılışı bekletmez. T187'yi hiçbir görev beklemez. T223 sonradan eklendi (2026-12-29, E2E koşusunda bulundu); kapı (T219) onu da bekler.
 
