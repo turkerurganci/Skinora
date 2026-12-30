@@ -306,7 +306,9 @@ groups:
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin
-            karar verene kadar alıcının parasını tutuyor). Her olaydan sonra bir saat
+            karar verene kadar alıcının parasını tutuyor),
+            notifications.market-capacity-alert-admin (pazar yerinin kapasite ya da
+            kesinleşme alarmı; nedeni bildirimin metninde). Her olaydan sonra bir saat
             ateşte kalır; backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a

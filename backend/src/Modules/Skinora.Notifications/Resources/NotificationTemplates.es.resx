@@ -198,4 +198,94 @@
   <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Body" xml:space="preserve">
     <value>Transacción {TransactionId}: el resultado es desconocido, el dinero puede haber salido ({ErrorCode}). Revisa la blockchain antes de enviar nada manualmente.</value>
   </data>
+  <data name="MARKET_ORDER_RECEIVED_Title" xml:space="preserve">
+    <value>Tienes un pedido nuevo</value>
+  </data>
+  <data name="MARKET_ORDER_RECEIVED_Body" xml:space="preserve">
+    <value>Ha llegado un pedido de {ItemName}. Apruébalo en {ApprovalMinutes} minutos o se cerrará.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Title" xml:space="preserve">
+    <value>Un pedido espera tu aprobación</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Body" xml:space="preserve">
+    <value>Tiempo restante para aprobar el pedido de {ItemName}: {RemainingMinutes} min.</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Title" xml:space="preserve">
+    <value>Tus anuncios están ocultos</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Title" xml:space="preserve">
+    <value>Tus anuncios están por caducar</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Body" xml:space="preserve">
+    <value>Anuncios que terminan en los próximos {NoticeDays} días: {ListingCount}. Puedes prorrogarlos todos a la vez.</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Title" xml:space="preserve">
+    <value>Tu anuncio está en revisión</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Title" xml:space="preserve">
+    <value>Tu anuncio fue aprobado</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Body" xml:space="preserve">
+    <value>La revisión de {ItemName} ha terminado. Aparece en el mercado mientras cumpla las condiciones de publicación.</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Title" xml:space="preserve">
+    <value>Tu anuncio fue rechazado</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
+    <value>El anuncio de {ItemName} fue rechazado y cerrado. {Reason} Puedes volver a publicar el artículo a otro precio.</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
+    <value>Tu anuncio fue retirado</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Body" xml:space="preserve">
+    <value>Nuestro equipo retiró el anuncio de {ItemName}. {Reason} Un pedido en curso no se ve afectado.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Title" xml:space="preserve">
+    <value>Tu revisión de ventas ha terminado</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Body" xml:space="preserve">
+    <value>Tus ventas fueron aprobadas. Los anuncios que cumplen las condiciones vuelven a estar a la venta.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Title" xml:space="preserve">
+    <value>Tu revisión de ventas ha terminado: no aprobada</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Body" xml:space="preserve">
+    <value>Tus ventas no fueron aprobadas y tus anuncios siguen ocultos. Puedes contactar con soporte.</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Title" xml:space="preserve">
+    <value>Tu pago está en cola</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Body" xml:space="preserve">
+    <value>El límite diario de envíos está completo, por eso el pago de {ItemName} espera su turno. Se enviará solo cuando haya espacio.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Title" xml:space="preserve">
+    <value>El vendedor aprobó, ya puedes pagar</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Body" xml:space="preserve">
+    <value>Paga {ItemName} en {PaymentMinutes} minutos. La dirección de pago está en la página del pedido.</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Title" xml:space="preserve">
+    <value>Tu pedido se cerró</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Title" xml:space="preserve">
+    <value>Revisión del mercado pendiente</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Body" xml:space="preserve">
+    <value>{Summary}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Title" xml:space="preserve">
+    <value>Alarma de capacidad: {Network}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
 </root>

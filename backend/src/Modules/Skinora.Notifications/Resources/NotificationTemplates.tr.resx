@@ -198,4 +198,94 @@
   <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Body" xml:space="preserve">
     <value>{TransactionId} numaralı işlem: Sonuç belirsiz, para gitmiş olabilir ({ErrorCode}). Elle göndermeden önce zincire bakın.</value>
   </data>
+  <data name="MARKET_ORDER_RECEIVED_Title" xml:space="preserve">
+    <value>Yeni siparişin var</value>
+  </data>
+  <data name="MARKET_ORDER_RECEIVED_Body" xml:space="preserve">
+    <value>{ItemName} için sipariş geldi. {ApprovalMinutes} dakika içinde onayla, yoksa sipariş kapanır.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Title" xml:space="preserve">
+    <value>Sipariş onayını bekliyor</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Body" xml:space="preserve">
+    <value>{ItemName} siparişini onaylaman için {RemainingMinutes} dakika kaldı.</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Title" xml:space="preserve">
+    <value>İlanların gizlendi</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Title" xml:space="preserve">
+    <value>İlanlarının süresi doluyor</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Body" xml:space="preserve">
+    <value>{NoticeDays} gün içinde süresi dolacak ilan sayısı: {ListingCount}. Hepsini tek işlemle uzatabilirsin.</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Title" xml:space="preserve">
+    <value>İlanın incelemede</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Title" xml:space="preserve">
+    <value>İlanın onaylandı</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Body" xml:space="preserve">
+    <value>{ItemName} incelemesi tamamlandı. İlanın, yayın koşullarını sağladığı sürece listede görünür.</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Title" xml:space="preserve">
+    <value>İlanın reddedildi</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
+    <value>{ItemName} ilanı reddedildi ve kapandı. {Reason} Eşyayı farklı fiyatla yeniden satışa koyabilirsin.</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
+    <value>İlanın kaldırıldı</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Body" xml:space="preserve">
+    <value>{ItemName} ilanını ekibimiz kaldırdı. {Reason} Süren siparişin varsa etkilenmez.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Title" xml:space="preserve">
+    <value>Satış incelemen tamamlandı</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Body" xml:space="preserve">
+    <value>Satışların onaylandı. Yayın koşullarını sağlayan ilanların yeniden satışta.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Title" xml:space="preserve">
+    <value>Satış incelemen tamamlandı: onaylanmadı</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Body" xml:space="preserve">
+    <value>Satışların onaylanmadı, ilanların gizli kalıyor. Destek ekibine başvurabilirsin.</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Title" xml:space="preserve">
+    <value>Ödemen sırada bekliyor</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Body" xml:space="preserve">
+    <value>Günlük gönderim sınırı dolduğu için {ItemName} ödemen sırada bekliyor. Yer açılınca kendiliğinden gönderilir.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Title" xml:space="preserve">
+    <value>Satıcı onayladı, ödeme yapabilirsin</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Body" xml:space="preserve">
+    <value>{ItemName} için {PaymentMinutes} dakika içinde öde. Ödeme adresi sipariş sayfasında.</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Title" xml:space="preserve">
+    <value>Siparişin kapandı</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Title" xml:space="preserve">
+    <value>Pazar yerinde inceleme bekliyor</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Body" xml:space="preserve">
+    <value>{Summary}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Title" xml:space="preserve">
+    <value>Kapasite alarmı: {Network}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
 </root>
