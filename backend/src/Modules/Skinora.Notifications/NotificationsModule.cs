@@ -56,6 +56,7 @@ public static class NotificationsModule
         services.AddLocalization();
 
         services.AddScoped<INotificationTemplateResolver, ResxNotificationTemplateResolver>();
+        services.AddScoped<INotificationPhraseResolver, ResxNotificationPhraseResolver>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
 
         // T172i (doğrulama tur 3 S4-1) — item name for bodies whose event lacks it.

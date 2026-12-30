@@ -345,8 +345,9 @@ public class EnumTests
         // existing type asks the buyer to act on their trade link.
         // 31 with ADMIN_PAYMENT_OUTCOME_UNKNOWN (T172t): the money may have left,
         // so the admin must not read "failed" and send it again.
+        // 46 with the marketplace's fifteen (T183, 06 §9.8).
         var values = Enum.GetValues<NotificationType>();
-        Assert.Equal(31, values.Length);
+        Assert.Equal(46, values.Length);
     }
 
     [Theory]
@@ -384,6 +385,22 @@ public class EnumTests
     public void NotificationType_ShouldContainExpectedValue(string valueName)
     {
         Assert.True(Enum.IsDefined(typeof(NotificationType), Enum.Parse<NotificationType>(valueName)));
+    }
+
+    [Fact]
+    public void NotificationType_Marketplace_Values_Follow_In_The_Documented_Order()
+    {
+        // T183 — stored as an int, so the position is part of the contract (06 §9.8).
+        Assert.Equal(30, (int)NotificationType.ADMIN_PAYMENT_OUTCOME_UNKNOWN);
+        Assert.Equal(
+            [
+                "MARKET_ORDER_RECEIVED", "MARKET_ORDER_APPROVAL_REMINDER", "MARKET_LISTINGS_HIDDEN",
+                "MARKET_LISTING_EXPIRING", "MARKET_LISTING_IN_REVIEW", "MARKET_LISTING_APPROVED",
+                "MARKET_LISTING_REJECTED", "MARKET_LISTING_REMOVED", "MARKET_SELLER_REVIEW_APPROVED",
+                "MARKET_SELLER_REVIEW_REJECTED", "MARKET_PAYOUT_QUEUED", "MARKET_ORDER_APPROVED",
+                "MARKET_ORDER_CLOSED", "ADMIN_MARKET_REVIEW_PENDING", "ADMIN_MARKET_CAPACITY_ALERT",
+            ],
+            Enum.GetNames<NotificationType>().Skip(31));
     }
 
     // ── NotificationChannel (3) ─────────────────────────────────────
@@ -757,6 +774,14 @@ public class EnumTests
     [InlineData(typeof(MarketplaceProductCategory), "RIFLE,SNIPER_RIFLE,PISTOL,SMG,HEAVY,KNIFE,GLOVES,OTHER")]
     [InlineData(typeof(MarketplaceItemExterior), "FACTORY_NEW,MINIMAL_WEAR,FIELD_TESTED,WELL_WORN,BATTLE_SCARRED")]
     [InlineData(typeof(MarketplaceRestrictedParty), "SELLER,BUYER,BOTH")]
+    // T183 — travel as ints in outbox payloads, so the order is fixed too.
+    [InlineData(typeof(MarketplaceListingsHiddenReason), "NO_RESPONSE,INVENTORY_PRIVATE,SALES_BAN,SELLER_REVIEW,ACCOUNT_CONDITION")]
+    [InlineData(typeof(MarketplaceReviewOutcome), "LISTING_APPROVED,LISTING_REJECTED,LISTING_REMOVED,SELLER_APPROVED,SELLER_REJECTED")]
+    [InlineData(typeof(MarketplaceCapacityAlertReason),
+        "PAYOUT_WAITING_TOO_LONG,REFUND_WAITING_TOO_LONG,NETWORK_CLOSED_BY_QUEUE,QUEUE_NOT_ADVANCING," +
+        "SALE_ABOVE_DAILY_LIMIT_POSSIBLE,APPROVAL_BACKLOG,FINALITY_WAIT_EXTENDED,PAYMENT_TIME_UNKNOWN,PAYMENT_NOT_CONFIRMED")]
+    [InlineData(typeof(MarketplacePayoutWaitReason),
+        "SHARE_FULL,SHARED_CAP_FULL,P2P_PENDING,P2P_AWAITING_APPROVAL,HELD_BY_STUCK_ROWS,SIGNER_UNAVAILABLE")]
     public void Marketplace_Enum_Has_Exactly_The_Documented_Values(Type type, string values)
     {
         Assert.Equal(values.Split(','), Enum.GetNames(type));
@@ -788,7 +813,8 @@ public class EnumTests
         // 33 since T176 added PaymentOutcome (06 §2.32);
         // 35 since T181 added TransactionChannel and PaymentTimingDecision (06 §2.33–§2.34);
         // 46 since T182 added the marketplace's eleven (06 §2.35–§2.45);
-        // 47 since T179 added OutboundRowRetryStatus (06 §2.46).
-        Assert.Equal(47, enumTypes.Count);
+        // 47 since T179 added OutboundRowRetryStatus (06 §2.46);
+        // 51 since T183 added the marketplace events' four (06 §2.47–§2.50).
+        Assert.Equal(51, enumTypes.Count);
     }
 }

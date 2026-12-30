@@ -99,4 +99,36 @@ public enum NotificationType
     // twice, so the text says to look there first.
     // Appended last (persisted as an int).
     ADMIN_PAYMENT_OUTCOME_UNKNOWN,
+
+    // T183 — marketplace (06 §9.8). The order is part of the contract: stored as int.
+    /// <summary>Seller — a marketplace order waits for their approval.</summary>
+    MARKET_ORDER_RECEIVED,
+    /// <summary>Seller — half of the approval time is gone.</summary>
+    MARKET_ORDER_APPROVAL_REMINDER,
+    /// <summary>Seller — their listings left the public list, with the reason (never a network reason, 02 §24.7).</summary>
+    MARKET_LISTINGS_HIDDEN,
+    /// <summary>Seller — some listings end in a few days.</summary>
+    MARKET_LISTING_EXPIRING,
+    /// <summary>Seller — a listing waits for a staff review.</summary>
+    MARKET_LISTING_IN_REVIEW,
+    /// <summary>Seller — the listing review ended in approval.</summary>
+    MARKET_LISTING_APPROVED,
+    /// <summary>Seller — the listing review ended in rejection, with the note.</summary>
+    MARKET_LISTING_REJECTED,
+    /// <summary>Seller — staff removed a listing, with the note.</summary>
+    MARKET_LISTING_REMOVED,
+    /// <summary>Seller — the high-volume review ended in approval.</summary>
+    MARKET_SELLER_REVIEW_APPROVED,
+    /// <summary>Seller — the high-volume review ended in rejection.</summary>
+    MARKET_SELLER_REVIEW_REJECTED,
+    /// <summary>Seller — the payout waits for room in the daily limit.</summary>
+    MARKET_PAYOUT_QUEUED,
+    /// <summary>Buyer — the seller approved, the payment window is open.</summary>
+    MARKET_ORDER_APPROVED,
+    /// <summary>Buyer — the order closed before approval; ACCOUNT_RESTRICTED never reaches the other party.</summary>
+    MARKET_ORDER_CLOSED,
+    /// <summary>Admin — a listing or a seller waits for review.</summary>
+    ADMIN_MARKET_REVIEW_PENDING,
+    /// <summary>Admin — marketplace capacity / payment-finality money alarm.</summary>
+    ADMIN_MARKET_CAPACITY_ALERT,
 }

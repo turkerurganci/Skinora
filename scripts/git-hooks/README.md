@@ -43,6 +43,7 @@ git config core.hooksPath
 | `SKINORA_ALLOW_BUNDLED=1 git push origin task/T21-*` (yabancı TXX var) | ⚠ WARN + PASS (bypass, BYPASS_LOG'a kayıt) |
 | `git commit -m "T17: fix"` on `task/T21-*` | ✗ BLOCKED, exit 1 (commit-msg: bundled-PR) |
 | `git commit -m "T21: add entity"` on `task/T21-*` | ✓ PASS |
+| `task/T198-*`, pazar yeri kolundan kesilmiş; kolda birleşmiş `T183:` commit'i var | ✓ PASS (`origin/feature/pazar-yeri` de taban sayılır; `task-isolation.test.mjs`) |
 | `git commit -m "chore: typo fix"` on `task/T21-*` | ✓ PASS (TXX prefix yok, sayılmaz) |
 | `SKINORA_ALLOW_BUNDLED=1 git commit -m "T17: fix"` on `task/T21-*` | ⚠ WARN + PASS (bypass, BYPASS_LOG'a kayıt) |
 | `gh` yok veya auth yok | ⚠ WARN + PASS (Layer 2 skip, Layer 1 + Layer 3 hâlâ aktif) |

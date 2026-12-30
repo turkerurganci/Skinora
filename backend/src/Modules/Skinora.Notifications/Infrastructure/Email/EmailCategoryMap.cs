@@ -44,8 +44,21 @@ public static class EmailCategoryMap
             // payout of their own trade wait for the new link.
             [NotificationType.BUYER_TRADE_URL_INVALID] = EmailCategory.Transaction,
 
+            // T183 — marketplace order, listing and payout news.
+            [NotificationType.MARKET_ORDER_RECEIVED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_LISTING_IN_REVIEW] = EmailCategory.Transaction,
+            [NotificationType.MARKET_LISTING_APPROVED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_LISTING_REJECTED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_LISTING_REMOVED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_PAYOUT_QUEUED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_ORDER_APPROVED] = EmailCategory.Transaction,
+            [NotificationType.MARKET_ORDER_CLOSED] = EmailCategory.Transaction,
+
             // --- Timeout warnings (08 §4.2 — "Timeout uyarıları") ---
             [NotificationType.TIMEOUT_WARNING] = EmailCategory.Timeout,
+            // T183 — a deadline the seller can still act on.
+            [NotificationType.MARKET_ORDER_APPROVAL_REMINDER] = EmailCategory.Timeout,
+            [NotificationType.MARKET_LISTING_EXPIRING] = EmailCategory.Timeout,
 
             // --- Security (08 §4.2 — "Güvenlik") ---
             // Fraud-flag and emergency-hold notifications materially change
@@ -61,6 +74,11 @@ public static class EmailCategoryMap
             [NotificationType.ACCOUNT_SUSPENDED] = EmailCategory.Security,
             [NotificationType.ACCOUNT_UNSUSPENDED] = EmailCategory.Security,
 
+            // T183 — the seller's ability to sell changed.
+            [NotificationType.MARKET_LISTINGS_HIDDEN] = EmailCategory.Security,
+            [NotificationType.MARKET_SELLER_REVIEW_APPROVED] = EmailCategory.Security,
+            [NotificationType.MARKET_SELLER_REVIEW_REJECTED] = EmailCategory.Security,
+
             // --- Admin operational alerts (08 §4.2 — "Hesap", admin tools) ---
             // Admin-targeted notifications use the account wrapper since
             // they're routed to staff mailboxes, not customer-facing trade
@@ -73,6 +91,9 @@ public static class EmailCategoryMap
             [NotificationType.ADMIN_PLATFORM_OUTAGE] = EmailCategory.Account,
             // T165 — reconciliation mismatch, an admin operational alert.
             [NotificationType.ADMIN_RECONCILIATION_MISMATCH] = EmailCategory.Account,
+            // T183 — marketplace review queue and capacity alarm.
+            [NotificationType.ADMIN_MARKET_REVIEW_PENDING] = EmailCategory.Account,
+            [NotificationType.ADMIN_MARKET_CAPACITY_ALERT] = EmailCategory.Account,
         };
 
     public static EmailCategory Resolve(NotificationType type)

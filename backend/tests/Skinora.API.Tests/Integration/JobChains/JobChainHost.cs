@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.AspNetCore;
 using Hangfire.Common;
+using Hangfire.Logging;
 using Hangfire.Server;
 using Hangfire.SqlServer;
 using Hangfire.States;
@@ -11,6 +12,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.BackgroundJobs;
@@ -51,6 +53,8 @@ public sealed class JobChainHost : IAsyncDisposable
         Action<IServiceCollection>? configure = null,
         JobChainKeeperOptions? keeperOptions = null)
     {
+        // Hangfire's log provider is a static; whatever an earlier test's host left there may be disposed.
+        LogProvider.SetCurrentLogProvider(new AspNetCoreLogProvider(NullLoggerFactory.Instance));
         JobChainFilter.Register(); // AddHangfireModule does this in the real host
         _database = database;
         _storage = new SqlServerStorage(database, new SqlServerStorageOptions

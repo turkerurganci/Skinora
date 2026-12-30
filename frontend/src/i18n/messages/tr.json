@@ -2362,7 +2362,8 @@
       "warning": "Uyarı",
       "completion": "Tamamlandı",
       "cancellation": "İptal",
-      "flag": "İnceleme"
+      "flag": "İnceleme",
+      "marketplace": "Pazar yeri"
     }
   },
   "adminUserDetail": {

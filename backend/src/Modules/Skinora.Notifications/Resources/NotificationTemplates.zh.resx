@@ -198,4 +198,94 @@
   <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Body" xml:space="preserve">
     <value>交易 {TransactionId}：结果不明，资金可能已转出（{ErrorCode}）。手动发送前请先查看链上记录。</value>
   </data>
+  <data name="MARKET_ORDER_RECEIVED_Title" xml:space="preserve">
+    <value>你有新订单</value>
+  </data>
+  <data name="MARKET_ORDER_RECEIVED_Body" xml:space="preserve">
+    <value>{ItemName} 有新订单。请在 {ApprovalMinutes} 分钟内批准，否则订单将关闭。</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Title" xml:space="preserve">
+    <value>有订单等待你批准</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Body" xml:space="preserve">
+    <value>批准 {ItemName} 订单的剩余时间：{RemainingMinutes} 分钟。</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Title" xml:space="preserve">
+    <value>你的商品已被隐藏</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Title" xml:space="preserve">
+    <value>你的商品即将到期</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Body" xml:space="preserve">
+    <value>未来 {NoticeDays} 天内到期的商品数：{ListingCount}。你可以一次性全部延期。</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Title" xml:space="preserve">
+    <value>你的商品正在审核</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Body" xml:space="preserve">
+    <value>{ItemName}：{Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Title" xml:space="preserve">
+    <value>你的商品已通过审核</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Body" xml:space="preserve">
+    <value>{ItemName} 的审核已完成。只要满足上架条件，它就会显示在市场中。</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Title" xml:space="preserve">
+    <value>你的商品未通过审核</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
+    <value>{ItemName} 未通过审核。{Reason}进行中的订单不受影响；该订单结束后商品关闭，没有订单则立即关闭。关闭后你可以用不同的价格重新上架。</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
+    <value>你的商品已被移除</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Body" xml:space="preserve">
+    <value>我们的工作人员移除了 {ItemName}。{Reason}进行中的订单不受影响。</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Title" xml:space="preserve">
+    <value>你的销售审核已完成</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Body" xml:space="preserve">
+    <value>你的销售已获批准。满足上架条件的商品已重新上架。</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Title" xml:space="preserve">
+    <value>你的销售审核已完成：未通过</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Body" xml:space="preserve">
+    <value>你的销售未获批准，商品将继续隐藏。你可以联系客服。</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Title" xml:space="preserve">
+    <value>你的付款正在排队</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Body" xml:space="preserve">
+    <value>每日付款额度已满，{ItemName} 的付款正在排队。有额度后会自动发出。</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Title" xml:space="preserve">
+    <value>卖家已批准，现在可以付款</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Body" xml:space="preserve">
+    <value>请在 {PaymentMinutes} 分钟内为 {ItemName} 付款。付款地址在订单页面上。</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Title" xml:space="preserve">
+    <value>你的订单已关闭</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Body" xml:space="preserve">
+    <value>{ItemName}：{Reason}</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Title" xml:space="preserve">
+    <value>市场审核待处理</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Body" xml:space="preserve">
+    <value>{Summary}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Title" xml:space="preserve">
+    <value>容量警报：{Network}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
 </root>

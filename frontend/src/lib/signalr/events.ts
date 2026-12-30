@@ -18,6 +18,7 @@ import type {
   TimeoutFreezeReason,
   TransactionStatus,
 } from "@/types/enums";
+import type { NotificationTargetType } from "@/lib/api/notifications";
 
 // ---------- RT1 — /hubs/transactions (07 §11.1) ----------
 
@@ -93,13 +94,13 @@ export interface EmergencyHoldReleasedPayload {
 // ---------- RT2 — /hubs/notifications (07 §11.2) ----------
 
 /**
- * Spec field `targetType` is `"transaction" | "flag" | null` (07 §8.1 GAP-8).
+ * `targetType` and `targetId` follow N1 (07 §8.1, §13.9).
  */
 export interface NewNotificationPayload {
   id: string;
   type: string;
   message: string;
-  targetType: "transaction" | "flag" | null;
+  targetType: NotificationTargetType | null;
   targetId: string | null;
   createdAt: string;
 }

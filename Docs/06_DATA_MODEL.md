@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.68** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T186: §9.7 pazar yerinin Steam kayıtlarının Redis anahtarları. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.69** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T186: §9.7 pazar yerinin Steam kayıtlarının Redis anahtarları. Şema değişmedi. 2026-12-30 — T183: §2.13'e 15 bildirim türü, §2.47–§2.50 olay enum'ları; geçiş yok. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -317,9 +317,24 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `DELIVERY_DETECTED` | Alıcı | Teslimat taraması item'ın satıcıdan çıkıp alıcıya geldiğini aynı turda gördü, envanter kanıtı kapısı kapalı; alıcıdan kontrol edip onaylaması istenir (`P2P-DeliveryPollingJob`, 02 §9.2) |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) |
 | `BUYER_TRADE_URL_INVALID` | Alıcı | **(T172g)** Steam alıcının işleme kayıtlı takas bağlantısını reddetti (alıcı yeniden üretmiş); alıcı işlem sayfasından yenisini kaydetmeli (03 §3.5a, 07 §7.6c). İşlem başına en çok 24 saatte bir |
-| `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | **(T172t, ⚠ PARA)** Bir ödeme ya da iade gönderiminin sonucu belirsiz: para gitmiş olabilir, elle göndermeden önce zincire bakılır (05 §3.3, DEPLOY_RUNBOOK §M.5). Kesin başarısızlık `ADMIN_PAYMENT_FAILURE` olarak kalır. Enum'un son değeri (int olarak saklanır) |
+| `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | **(T172t, ⚠ PARA)** Bir ödeme ya da iade gönderiminin sonucu belirsiz: para gitmiş olabilir, elle göndermeden önce zincire bakılır (05 §3.3, DEPLOY_RUNBOOK §M.5). Kesin başarısızlık `ADMIN_PAYMENT_FAILURE` olarak kalır |
+| `MARKET_ORDER_RECEIVED` | Satıcı | **(T183)** Sipariş geldi, süresinde onayla |
+| `MARKET_ORDER_APPROVAL_REMINDER` | Satıcı | **(T183)** Onay süresinin yarısı kaldı |
+| `MARKET_LISTINGS_HIDDEN` | Satıcı | **(T183)** İlanların gizlendi + neden (ağ nedeninde gitmez) |
+| `MARKET_LISTING_EXPIRING` | Satıcı | **(T183)** İlanlarının süresi doluyor |
+| `MARKET_LISTING_IN_REVIEW` | Satıcı | **(T183)** İlanın incelemede |
+| `MARKET_LISTING_APPROVED` | Satıcı | **(T183)** İlanın onaylandı |
+| `MARKET_LISTING_REJECTED` | Satıcı | **(T183)** İlanın reddedildi + gerekçe |
+| `MARKET_LISTING_REMOVED` | Satıcı | **(T183)** İlanın kaldırıldı + gerekçe |
+| `MARKET_SELLER_REVIEW_APPROVED` | Satıcı | **(T183)** Satış incelemen tamamlandı, onaylandı |
+| `MARKET_SELLER_REVIEW_REJECTED` | Satıcı | **(T183)** Satış incelemen tamamlandı, onaylanmadı |
+| `MARKET_PAYOUT_QUEUED` | Satıcı | **(T183)** Ödemen sırada bekliyor |
+| `MARKET_ORDER_APPROVED` | Alıcı | **(T183)** Satıcı onayladı, öde |
+| `MARKET_ORDER_CLOSED` | Alıcı | **(T183)** Siparişin kapandı + neden + sıradaki teklifin fiyatı |
+| `ADMIN_MARKET_REVIEW_PENDING` | Admin | **(T183)** İnceleme bekleyen ilan ya da satıcı |
+| `ADMIN_MARKET_CAPACITY_ALERT` | Admin | **(T183)** Pazar yerinin kapasite ve kesinleşme alarmı (⚠ PARA, 05 §12.12) |
 
-> **v3.0 (P2P) değişikliği:** `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti). `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). **Toplam 31 değer** (son ikisi T172g ve T172t) — `DELIVERY_DETECTED` (2026-10-02, `P2P-DeliveryPollingJob`) ve ardından `ADMIN_RECONCILIATION_MISMATCH` (2026-10-23, T165: günlük mutabakatın defter ↔ zincir uyuşmazlığı adminlerin gelen kutusuna ve kanallarına; ağ başına olduğu için işleme bağlı `ADMIN_PAYMENT_FAILURE` kullanılamadı) en sona eklendi; `Notification.Type` int olarak saklandığı için mevcut değerlerin sırası değişmedi. `PAYOUT_ISSUE_RESOLVED` backlog `F7Gate-EventsWithoutConsumer` ile eklendi: `SellerPayoutIssueResolvedEvent` yayınlanıyor ama tüketicisi yoktu, dolayısıyla sorununu bildiren satıcı çözüldüğünde hiçbir şey duymuyordu. En yakın tip (`SELLER_PAYMENT_SENT`) yeniden kullanılamadı çünkü şablonu `{Amount}` istiyor ve bu olay tutar taşımıyor; admin yolunda ise gözlenmiş bir transfer değil bir karar vardır. `ADMIN_PLATFORM_OUTAGE` (T63a) bu tabloda eksikti, eklendi. Katalog ile `NotificationTemplates.*.resx` arasındaki eşleşme `NotificationTemplateParityTests` ile 4 dilde zorlanır (T118).
+> **v3.0 (P2P) değişikliği:** `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti). `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). **Toplam 46 değer** (son on beşi pazar yerinindir, T183, §9.8; int olarak saklandığı için sıra sözleşmedir) — `DELIVERY_DETECTED` (2026-10-02, `P2P-DeliveryPollingJob`) ve ardından `ADMIN_RECONCILIATION_MISMATCH` (2026-10-23, T165: günlük mutabakatın defter ↔ zincir uyuşmazlığı adminlerin gelen kutusuna ve kanallarına; ağ başına olduğu için işleme bağlı `ADMIN_PAYMENT_FAILURE` kullanılamadı) en sona eklendi; `Notification.Type` int olarak saklandığı için mevcut değerlerin sırası değişmedi. `PAYOUT_ISSUE_RESOLVED` backlog `F7Gate-EventsWithoutConsumer` ile eklendi: `SellerPayoutIssueResolvedEvent` yayınlanıyor ama tüketicisi yoktu, dolayısıyla sorununu bildiren satıcı çözüldüğünde hiçbir şey duymuyordu. En yakın tip (`SELLER_PAYMENT_SENT`) yeniden kullanılamadı çünkü şablonu `{Amount}` istiyor ve bu olay tutar taşımıyor; admin yolunda ise gözlenmiş bir transfer değil bir karar vardır. `ADMIN_PLATFORM_OUTAGE` (T63a) bu tabloda eksikti, eklendi. Katalog ile `NotificationTemplates.*.resx` arasındaki eşleşme `NotificationTemplateParityTests` ile 4 dilde zorlanır (T118).
 
 ### 2.14 NotificationChannel
 
@@ -678,6 +693,44 @@ Bit bayrağı, sayı saklanır; bir incelemenin birden çok nedeni olabilir. `PR
 | `REJECTED` | Reddedildi ya da geri çekildi; satır değişmedi |
 
 > **Kaynak:** §3.8c. `OutboundRowRetry.Status` kolonu bu adı saklar (`nvarchar(20)`).
+
+> §2.47–§2.50 hiçbir kolonda durmaz: pazar yeri olaylarının (05 §12.12) alanlarıdır. Outbox yükü enum'u tam sayı yazar, yeni değer yalnız **sona** eklenir.
+
+### 2.47 MarketplaceListingsHiddenReason *(T183)*
+
+`MarketplaceListingsHiddenEvent.Reason`. Ağ nedeni ve satıcının kendi yaptığı gizlenme bilerek yoktur (02 §24.7).
+
+| Değer | Açıklama |
+|-------|----------|
+| `NO_RESPONSE` | Siparişe süresinde cevap verilmedi |
+| `INVENTORY_PRIVATE` | Steam envanteri gizli |
+| `SALES_BAN` | Satış yasağı; bitişi olayda (`HiddenUntil`) |
+| `SELLER_REVIEW` | Satıcı incelemesi |
+| `ACCOUNT_CONDITION` | Hesap koşulu düştü; işaret, askı ve yaptırım da bu değerdir, metin hangisi olduğunu söylemez |
+
+### 2.48 MarketplaceReviewOutcome *(T183)*
+
+`MarketplaceReviewResolvedEvent.Outcome`; her değer bir bildirim türü seçer: `LISTING_APPROVED` · `LISTING_REJECTED` · `LISTING_REMOVED` · `SELLER_APPROVED` · `SELLER_REJECTED`.
+
+### 2.49 MarketplaceCapacityAlertReason *(T183)*
+
+`MarketplaceCapacityAlertEvent.Reason` (05 §12.12 alarm tablosu).
+
+| Değer | Alarm |
+|-------|-------|
+| `PAYOUT_WAITING_TOO_LONG` | Ödeme uzun bekledi |
+| `REFUND_WAITING_TOO_LONG` | Aynı alarm, iade |
+| `NETWORK_CLOSED_BY_QUEUE` | Ağ kuyrukla kapandı |
+| `QUEUE_NOT_ADVANCING` | Sıra ilerlemiyor |
+| `SALE_ABOVE_DAILY_LIMIT_POSSIBLE` | Paydan (ya da ortak tavandan) büyük satış mümkün |
+| `APPROVAL_BACKLOG` | Onay bekleyen birikti |
+| `FINALITY_WAIT_EXTENDED` | Kesinleşme beklemesi uzadı |
+| `PAYMENT_TIME_UNKNOWN` | Ödeme zamanı bilinmiyor |
+| `PAYMENT_NOT_CONFIRMED` | Ödeme kesinleşmedi |
+
+### 2.50 MarketplacePayoutWaitReason *(T183)*
+
+`MarketplaceCapacityAlertEvent.WaitReason`; 07 AD63 `waitReason` ile aynı değerler: `SHARE_FULL` · `SHARED_CAP_FULL` · `P2P_PENDING` · `P2P_AWAITING_APPROVAL` · `HELD_BY_STUCK_ROWS` · `SIGNER_UNAVAILABLE`.
 
 ---
 
@@ -1425,7 +1478,7 @@ Platform içi bildirimler — kullanıcı dashboard'unda gösterilir.
 | `UserId` | guid | FK → User, NOT NULL | Bildirimi alan kullanıcı |
 | `TransactionId` | guid | FK → Transaction, NULL | İlgili işlem (varsa) |
 | `FlagId` | guid | NULL | İlgili fraud flag — yalnız `ADMIN_FLAG_ALERT` admin bildiriminde dolu (07 §8.1 `flag` hedefi). Filtreli index (`WHERE FlagId IS NOT NULL`); FK kısıtı **yok** — FraudFlag, Fraud modülünde ve soft-delete olduğundan mantıksal link (id ile). WP8. |
-| `MarketplaceOrderId` | guid | NULL | *(T182)* Onay öncesi sipariş bildiriminin hedefi. FK değildir: `TransactionId` kullanılamaz (işlem henüz yok), `Skinora.Notifications` da pazar yeri modülüne başvurmaz. Bugün hiçbir kod yazmaz (T183) |
+| `MarketplaceOrderId` | guid | NULL | *(T182)* Onay öncesi sipariş bildiriminin hedefi. FK değildir: `TransactionId` kullanılamaz (işlem henüz yok), `Skinora.Notifications` da pazar yeri modülüne başvurmaz. T183: sipariş türleri (§9.8 `market-order`) yazar, ötekilerde NULL. `TransactionId` bu satırlarda NULL kaldığı için saklama süresi bağımsız bildiriminkidir (`retention.orphan_notification_days`, §6.1) |
 | `Type` | int | NOT NULL | Enum: NotificationType |
 | `Title` | string(256) | NOT NULL | Lokalize edilmiş başlık |
 | `Body` | string(2000) | NOT NULL | Lokalize edilmiş içerik |
@@ -2818,7 +2871,7 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T18
 
 ### 9.8 Bildirim Tipleri
 
-`NotificationType` tam sayı saklandığı için değerler **sona**, bugünkü son değer `ADMIN_PAYMENT_OUTCOME_UNKNOWN`'dan (T172t) sonra bu sırayla eklenir. Dört dilde şablon aynı görevde gelir (`NotificationTemplateParityTests`).
+`NotificationType` tam sayı saklandığı için değerler **sona**, bugünkü son değer `ADMIN_PAYMENT_OUTCOME_UNKNOWN`'dan (T172t) sonra bu sırayla eklenir. Dört dilde şablon aynı görevde gelir (`NotificationTemplateParityTests`). **Geldi (T183).**
 
 | Değer | Hedef | 03 §12.4 karşılığı |
 |---|---|---|
