@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.82** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T198 (⚠ PARA): §11.4 ilerleme ve §11.5 tavan uçları Ethereum servisinde kodda; ek kurallar ve kota payı; yanlış ağ alarmının sınırı, yeniden başlatma sonrası ilk tavan okumasının yükü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.83** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T188: §11.9 pazar yerinin Steam fiyat istemcisi kodda, isteği `Accept-Language: en-US` taşır (§2.5a); §11.10 Ö2 ve Ö3 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -427,6 +427,8 @@ Steam servisinin Steam'e giden **her** isteği açık `Accept-Language: en-US` t
 | `TradeHoldService` (§2.2) | `GET api.steampowered.com/IEconService/GetTradeHoldDurations/v1/` | `x-webapi-key`, `Accept-Language` |
 | `/health` probu (`HealthController`) | `GET api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/` | `Accept-Language` |
 | `steam-session` — platform oturumunun çerez yenilemesi (`PlatformSession`) ve sahibin giriş aracı (`tools/platformLogin.ts`) | `login.steampowered.com/jwt/finalizelogin`, çerez aktarımları, `api.steampowered.com/IAuthenticationService/*` | kütüphanenin kendi başlıkları + `Accept-Language` (kütüphanenin başlık seçeneği yok; `LoginSession`'ın `agent` seçeneğine başlığı ekleyen agent verilir) |
+| **Backend**, pazar yerinin fiyat istemcisi (§11.9, T188; `PricingRegistration`) | `GET steamcommunity.com/market/priceoverview/` | yalnız `Accept-Language` (gerçek konaktan giden istekle sınanır) |
+| **Backend**, P2P'nin fiyat istemcisi (§7.2; bugün kapalı) | `GET steamcommunity.com/market/priceoverview/` | **başlık yok**; açılırsa 429 alması beklenir (backlog `P2PPriceClientSendsNoLanguageHeader`) |
 
 `steamcommunity` paketi üretimde istek atmaz: envanter F2'den beri `HttpInventoryFetcher` ile okunur, `SteamCommunityInventoryFetcher` yalnız sözleşme testinde kurulur. `CommunityHealth` istek atmaz (var olan çağrıların sonucunu sayar). Başka davranış değişmedi: `Referer`, `Cookie`, yeniden deneme, sayfalama, hata eşlemesi ve `l=` parametresi T172q'dan önceki gibidir.
 
@@ -1521,7 +1523,7 @@ DM channel ID cache'lenir (Redis). Mesaj gönderimi sıralı kuyrukta, header-dr
 
 ## 7. Piyasa Fiyat Verisi
 
-> **Hedef (pazar yeri; kodda yok):** pazar yeri aynı uca ayrı bir istemci kaydıyla gider; P2P kaydı değişmez (§11.9).
+> **Pazar yeri (T188):** aynı uca ayrı bir istemci kaydıyla gider; P2P kaydı ve isteği değişmez (§11.9). P2P'nin isteği dil başlığı taşımaz; açılmadan önce eklenir ve ölçülür (§2.5a).
 
 ### 7.1 Veri Kaynağı
 
@@ -1827,6 +1829,8 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da; **§11.6–§11.8 (T180) ve §11.9 (T188) kodda**. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+>
 > **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da; **§11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda (T198, 2026-12-30)**, TRON tarafı T221'de, cevabı kullanan kararlar T199 ve T201'de. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
@@ -1842,7 +1846,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 | 5 | Ethereum bakiye mutabakatı | **Yapıldı (T180)** | 6 saatte bir, bütün adresler (proje sahibi kararı; §11.6) |
 | 6 | Ethereum kota alarmı | **Yapıldı (T180)** | Sayaç + aylık gidiş alarmı (§11.7) |
 | 7 | Günlük defter mutabakatı | **Yapıldı (T180)** | Bütün adresler (§11.8) |
-| 8 | Pazar yerinin Steam fiyatı | Tek istemci, P2P'ye bağlı ve kapalı | Ayrı istemci kaydı (§11.9) |
+| 8 | Pazar yerinin Steam fiyatı | **Yapıldı (T188);** ayarı kapalı | Ayrı istemci kaydı (§11.9) |
 
 ### 11.2 Envanter Kuyruğunun Sınıfları
 
@@ -2265,20 +2269,35 @@ S32 "Kapasite" sekmesi iki ağın yüzdesini bu sayaçlardan gösterir; okunamay
 
 ### 11.9 Pazar Yerinin Steam Fiyat İstemcisi
 
-Bugün tek bir fiyat istemcisi vardır (`ISteamMarketPriceClient`); `STEAM_MARKET_PROVIDER` varsayılanı `logging`'dir, yani kapalıdır ve P2P'nin fiyat denetimi çalışmaz. Aynı kaydı pazar yeri için açmak P2P'yi de açardı (02 §24.2 buna izin vermez).
+**Kodda (T188; ayarı kapalı).** P2P'nin fiyat istemcisi (`ISteamMarketPriceClient`) `STEAM_MARKET_PROVIDER` ile açılır; varsayılanı `logging`'dir, yani kapalıdır ve P2P'nin fiyat denetimi çalışmaz. Aynı kaydı pazar yeri için açmak P2P'yi de açardı (02 §24.2 buna izin vermez).
 
 | Konu | Karar |
 |---|---|
 | Kayıt | Aynı sınıfın ikinci, **adlı** kaydı: `marketplace`. P2P'nin kaydı ve ayarı değişmez. Gerekçe: istek ve ayrıştırma kodu tek kalır, açma-kapama ayrılır |
-| Açma | `marketplace.steam_price_enabled` (06 §9.7). Kapalıyken istek çıkmaz |
+| Açma | `marketplace.steam_price_enabled` (06 §9.7). Kapalıyken istek çıkmaz; pazar yeri kapalıyken de çıkmaz (05 §12.13). Her istekten önce yeniden okunur |
 | Nereye yazılır | `MarketplaceProduct.SteamPrice…`; `ItemPriceCache`'e **yazılmaz ve ondan okunmaz** (05 §12.2) |
-| Uç, ayrıştırma | §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır |
+| Başlık | İstek `Accept-Language: en-US` taşır; tarayıcı adı eklenmez. Yalnız pazar yerinin kaydındadır, P2P'nin isteği değişmez. Başlıksız istek bu istemcide 429 alır (ölçüm aşağıda) |
+| Uç, ayrıştırma | Uç ve öncelik (ortanca, yoksa en düşük) §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır. **Biçim daha katıdır** (öneriyle kaydedildi — ⚠)**:** `success: true` şarttır ve fiyat `$1,234.56` biçiminde, 0'dan büyük olmalıdır. P2P'nin ayrıştırıcısı `12,50€` metnini 1250 okur; pazar yerinde bu, başarısız okumadır. Bozuk metin (yarım karakter) de başarısız okumadır |
 | Tazelik | 24 saatten eski fiyat yenilenir. 48 saatten eski fiyat denetimde kullanılmaz ve satıcıya "Alınamadı" gösterilir (§7.3'teki süreler) |
-| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat |
-| Hız | Dakikada en çok 10 istek (öneriyle kaydedildi — ⚠). İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider |
-| Engel (429) | Yalnız fiyat okuması durur: 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠) |
+| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat (en uzun süredir denenmemiş ürün). "O an" = son 5 dakika; `ISteamPriceRequests.Request` ile bildirilir (T190'ın fiyat rehberi çağırır) ve yeni ürün işi hemen başlatır. Bakılan ürün listesi en çok 200'dür; doluyken yeni ürün olağan sırasını bekler (öneriyle kaydedildi — ⚠) |
+| Hız | Üst sınır dakikada 10 istek (öneriyle kaydedildi — ⚠). **Ortalama yaklaşık 6'dır** (sahte saatle ölçüldü): istekler turun başında art arda gider, sonraki tur birkaç saniye erken başlarsa boş geçer (backlog `SteamPriceRateBelowLimit`). Veritabanından sayılır: yeniden başlatma ve ikinci örnek sınırı aşmaz. İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider: pazar yeri yalnız boş yeri alır, beklemez |
+| Engel (429) | Yalnız **pazar yerinin** fiyat okuması durur, P2P'ninki durmaz (öneriyle kaydedildi — ⚠): 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠). Steam daha uzun süre söylerse o geçerlidir, yine en çok 60 dakika. Engel bellekte durur; yeniden başlayan servis tek istekle yeniden öğrenir |
+| Fiyat gelmeyen ürün | Eski fiyat ve tarihi değişmez. Ürün 6 saat, satıcı bakıyorsa 1 saat sonra yeniden denenir; bir turda üç başarısız okuma turu bitirir (öneriyle kaydedildi — ⚠) |
 | Alınamazsa | İlan yayınlanır, fiyat gelince denetlenir (02 §24.2) |
-| Yük | 1.000 ürün günde 1.000 istek ≈ dakikada 0,7 (hesap) |
+| Yük | 1.000 ürün günde 1.000 istek ≈ dakikada 0,7 (hesap). Fiyatsız 1.000 ürünün ilk dolması yaklaşık 165 dakika (hesap, dakikada 6 ile) |
+
+**Başlık ölçümü (2026-12-30, yönetici; geliştirme sunucusunun IP'si, istekler arası 3 saniye; deneme sunucusunda ölçülmedi):**
+
+| İstek | Sonuç |
+|---|---|
+| .NET, başlıksız (o günkü istemci ve aynı ham istek) | 4/4 **429** |
+| .NET, yalnız `Accept-Language: en-US` | 3/3 200 |
+| .NET, yalnız `Accept-Encoding: gzip` | 3/3 200 |
+| .NET, ikisi birlikte | 3/3 200 |
+| curl: başlıksız · yalnız dil · yalnız tarayıcı adı | her biri 2/2 200 |
+| curl: dil + tarayıcı adı | 2/2 **429** |
+
+Başlıksız ve başlıklı istekler aynı ölçümde, sırası değiştirilerek gitti: neden hız değil, isteğin biçimidir. Değer ölçüm olmadan değiştirilmez, başka başlık eklenmez. Kabul edilen cevaplar katı biçime uyuyordu (`$143.01`); fiyatı olmayan üründe `{"success":true}` geldi.
 
 | Sayı | Tür |
 |---|---|
@@ -2293,8 +2312,8 @@ Görev numaraları 11'e pazar yeri fazı yazılınca verilir; "Hangi iş" sütun
 | # | Ne ölçülecek | Nasıl | Hangi iş | Neyi belirler |
 |---|---|---|---|---|
 | Ö1 | Sunucu IP'sinden anonim envanter okumasının dayandığı hız | Sunucuda, kendi hesabımızın envanteriyle 4, 6, 10 ve 14 istek / dk'da ikişer saat; ilk 429'un anı ve kalkma süresi yazılır. Araç T185'te yazıldı (`sidecar-steam/src/tools/measureInventoryRate.ts`, kullanımı DEPLOY_RUNBOOK §Q.7); ilk 429'da durur, daha yüksek hızlara geçmez. Çalıştırma T217'dedir. Ayrıca 1.000 eşyadan büyük envanterin sıklığı pazar yeri okumalarından sayılır | Kuyruk sınıfları; açılıştan önce | `steam_inventory_reads_per_minute`, onaya ayrılan yer, teslim taramasının bütçesi, `background_inventory_reads_per_hour`, 240 sn, 10 sayfa |
-| Ö2 | Fiyat ucu ile envanter ucunun sınırı ortak mı | Biri engellenince öteki hemen denenir | Fiyat istemcisi; açılıştan önce | Fiyat hızı (10 / dk) |
-| Ö3 | Fiyat ucunun kendi sınırı | 5, 10 ve 20 istek / dk'da birer saat | Fiyat istemcisi | Aynı |
+| Ö2 | Fiyat ucu ile envanter ucunun sınırı ortak mı | Biri engellenince öteki hemen denenir; iki yön ayrı koşulur. Araç T188'de yazıldı (`sidecar-steam/src/tools/measurePriceRate.ts`, DEPLOY_RUNBOOK §Q.9); çalıştırma T217'dedir | Fiyat istemcisi; açılıştan önce | Fiyat hızı (10 / dk) |
+| Ö3 | Fiyat ucunun kendi sınırı | 5, 10 ve 20 istek / dk'da birer saat; ilk 429'da durur. Aynı araç | Fiyat istemcisi | Aynı |
 | Ö4 | TronGrid listesinin kesinleşmiş bloğun gerisinde kalma süresi | Nile'da 50 transfer: kesinleşme anı ile listede görünme anı | İlerleme ucu; TRON açılmadan önce | TRON'un 60 sn payı |
 | Ö5 | Alchemy'nin gerçek CU sayısı ve ödenmiş sipariş başına gönderim yükü (~3.600 CU koddan sayıldı) | 7 günlük sayaç, sağlayıcı paneliyle karşılaştırılır; sipariş başına yük aynı sayaçtan ayrılır | Ethereum kota sayacı | §11.6 tablosu |
 | Ö6 | Defter mutabakatının süresi | Test ağında 200 ve 1.000 adresle tam tur | Mutabakatın bütün adresleri kapsaması | Tur süresi alarmı |

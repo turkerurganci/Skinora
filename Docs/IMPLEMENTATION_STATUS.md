@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T208 ✓ (PR #459, doğrulama tur 1 PASS; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Kapanışta: açıkken P2P başlığında tablet örtüşmesi giderildi, arka uç donunca sayfalar beklemez, bozuk cevap hata ekranıdır.
+**Son güncelleme:** 2026-12-30 — T188 ✓ (PR #453, doğrulama tur 2 PASS; F10): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır. Kapanışta sıra kuralının testi ve üç belge notu eklendi.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -424,7 +424,7 @@
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
-| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
+| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |

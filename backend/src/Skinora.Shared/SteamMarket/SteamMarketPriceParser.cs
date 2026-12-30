@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Skinora.Shared.SteamMarket;
 
@@ -18,7 +19,7 @@ namespace Skinora.Shared.SteamMarket;
 /// currency switch (06 §3.24 "Sabitler" tablo, 08 §7.5 büyüme yolu) is
 /// a one-config-line change rather than a parser rewrite.
 /// </remarks>
-public static class SteamMarketPriceParser
+public static partial class SteamMarketPriceParser
 {
     /// <summary>
     /// Parse a raw Steam Market price token (e.g. <c>"$12.50"</c>) into
@@ -96,4 +97,81 @@ public static class SteamMarketPriceParser
 
         return SteamMarketPriceQuote.NoPrice();
     }
+
+    /// <summary>
+    /// T188 — the same fallback chain for a caller that must not take a wrong number:
+    /// <see cref="TryParsePrice"/> reads <c>"12,50€"</c> as 1250 and <c>"$0.00"</c> as a
+    /// price. Here a price is <c>$1,234.56</c> above zero or it is not one. Throws when
+    /// Steam does not say <c>success: true</c>, and when it sent a price field but none
+    /// can be read; both fields absent or empty is an answer (no price).
+    /// </summary>
+    public static SteamMarketPriceQuote ParseUsdResponse(JsonElement root)
+    {
+        try
+        {
+            return ReadUsdResponse(root);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Valid JSON can still hold text that is not text (half a surrogate pair);
+            // the reader only finds out when a value or a field name is read.
+            throw new SteamMarketPermanentException("priceoverview payload held broken text", ex);
+        }
+    }
+
+    private static SteamMarketPriceQuote ReadUsdResponse(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("success", out var success)
+            || success.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            throw new SteamMarketPermanentException("priceoverview payload did not say whether it succeeded");
+        }
+
+        if (success.ValueKind == JsonValueKind.False)
+        {
+            throw new SteamMarketPermanentException("priceoverview returned success=false");
+        }
+
+        var (median, medianSent) = ReadUsd(root, "median_price");
+        var (lowest, lowestSent) = ReadUsd(root, "lowest_price");
+        if (median is { } medianPrice)
+        {
+            return SteamMarketPriceQuote.Median(medianPrice, lowest);
+        }
+
+        if (lowest is { } lowestPrice)
+        {
+            return SteamMarketPriceQuote.Lowest(lowestPrice);
+        }
+
+        return medianSent || lowestSent
+            ? throw new SteamMarketPermanentException("priceoverview sent a price that is not a USD amount")
+            : SteamMarketPriceQuote.NoPrice();
+    }
+
+    private static (decimal? Price, bool Sent) ReadUsd(JsonElement root, string field)
+    {
+        if (!root.TryGetProperty(field, out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return (null, false);
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return (null, true);
+        }
+
+        var raw = element.GetString()!.Trim();
+        if (!UsdPrice().IsMatch(raw))
+        {
+            return (null, raw.Length > 0);
+        }
+
+        var price = decimal.Parse(raw.AsSpan(1), NumberStyles.Number, CultureInfo.InvariantCulture);
+        return (price > 0 ? price : null, true);
+    }
+
+    [GeneratedRegex(@"^\$([0-9]{1,3}(,[0-9]{3}){1,2}|[0-9]{1,9})(\.[0-9]{1,2})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex UsdPrice();
 }

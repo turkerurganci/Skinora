@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.84** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §12.12 izleme kataloğuna pazar yeri girişi; ön yüz sunucusunun ziyaretçi adına yaptığı istekler. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.85** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T188: §12.8 `MarketplacePriceCheckJob` fiyatı okur; ilan denetimi T192. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1157,11 +1157,11 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182, T184, T189, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182, T184, T188, T189, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 
-Modül: `Skinora.Marketplace` (**T182 ile geldi**: tablolar, ayarlar, kayıt dosyaları ve boş uç sınıfları; T189 ile gezme uçları; satışa koyma, sipariş ve ödeme akışı henüz yok). Servis kayıtları ve uçlar alan başına ayrı dosyadadır (hesap, ilan, sipariş, ödeme, yönetim), sonraki görevler aynı dosyada çakışmasın. Bağımlılık yönünü `ModuleBoundaryTests` denetler; tek istisna, modülleri birleştiren `Skinora.API`'dir. Ayrı modül seçildi, çünkü ilan ve onay bekleyen sipariş P2P'de olmayan kavramlardır; `Skinora.Transactions` içine yazılsaydı P2P kodunun her değişikliği ikisini birlikte etkilerdi.
+Modül: `Skinora.Marketplace` (**T182 ile geldi**: tablolar, ayarlar, kayıt dosyaları ve boş uç sınıfları; T189 ile gezme uçları, T188 ile Steam fiyatının okunması; satışa koyma, sipariş ve ödeme akışı henüz yok). Servis kayıtları ve uçlar alan başına ayrı dosyadadır (hesap, ilan, sipariş, ödeme, yönetim), sonraki görevler aynı dosyada çakışmasın. Bağımlılık yönünü `ModuleBoundaryTests` denetler; tek istisna, modülleri birleştiren `Skinora.API`'dir. Ayrı modül seçildi, çünkü ilan ve onay bekleyen sipariş P2P'de olmayan kavramlardır; `Skinora.Transactions` içine yazılsaydı P2P kodunun her değişikliği ikisini birlikte etkilerdi.
 
 | Konu | Karar |
 |---|---|
@@ -1513,7 +1513,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 | `MarketplaceListingLifetimeJob` | 1 saat | 3 gün kalanlara satıcı başına **tek** bildirim; süresi dolanı `CLOSED / EXPIRED` yapar | Bildirim damgası; süresi dolan ilan iş çalışmadan da görünmez, çünkü sorgu `ExpiresAt`'e bakar |
 | `MarketplaceCapacityJob` | 1 dk | Ağ başına ödenmemiş toplamı ve TRON tavanını hesaplar, ağı kapatır ya da açar, alarm üretir (§12.10) | Her turda baştan hesaplanır; durum değişmediyse yazmaz |
 | `MarketplacePayoutReleaseJob` | 1 dk | Sırası gelen, yönetici onayı gerekmeyen ya da onaylanmış ödemeye yer açar; gönderilemez hâle gelenin yerini geri alır (§12.10) | `PayoutReleasedAt` bir kez yazılır; ağ kilidi iki turun aynı yeri vermesini önler |
-| `MarketplacePriceCheckJob` | 1 dk | Fiyatı eski ya da eksik ürünün Steam fiyatını alır; denetlenmemiş ilanları denetler | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
+| `MarketplacePriceCheckJob` | 1 dk; satıcı yeni bir ürüne bakınca hemen | Fiyatı eski ya da eksik ürünün Steam fiyatını alır (**yapıldı, T188**; 08 §11.9); denetlenmemiş ilanları denetler (T192) | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
 | `MarketplaceInventoryScanJob` | 5 dk | En uzun süredir okunmamış satıcının envanterini okur (§12.9) | Sıra `InventoryReadAt`'ten gelir; kaçan tur kaybolmaz |
 | `MarketplaceDeliveryPollingJob`, `MarketplaceSettlementJob` | 1 dk | Pazar yeri siparişlerinin teslim taraması (süresi dolanın son kontrolü dahil) ve mutabakatı; dakikalık okuma bütçesi §12.9 | P2P işlerinin aynı sınıfları; aynı damgalar |
 | `MarketplaceOutcomeReconcileJob` | 5 dk | Sonuçlanmış işlemi olup ilanı hâlâ `RESERVED` duranları tamamlar | Olay kaybolduysa düzeltir; işlem yoksa boş döner |

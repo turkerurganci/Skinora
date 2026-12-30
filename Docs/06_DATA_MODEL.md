@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.69** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §9.11 alıcının SteamID'sinin saklandığı hukuk metnine yazıldı; tablo değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.70** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T188: §3.31 Steam fiyatı sütunlarının yazılma kuralı. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2034,9 +2034,9 @@ Mobile Authenticator, hesap işareti, askı ve kapalı hesap burada saklanmaz; `
 | `IsStatTrak`, `IsSouvenir` | bool | NOT NULL | |
 | `Rarity` | string(40) | NULL | |
 | `IconUrl` | string(500) | NULL | Ürünün Steam görseli; kişiye bağlı değildir |
-| `SteamPrice` | decimal(18,6) | NULL | Yalnız pazar yerinin fiyatı. `ItemPriceCache` kullanılmaz (05 §12.2) |
-| `SteamPriceFetchedAt` | datetime | NULL | Son başarılı okuma |
-| `SteamPriceAttemptedAt` | datetime | NULL | Son deneme; başarısız ürün sıranın başını tutmasın |
+| `SteamPrice` | decimal(18,6) | NULL | Yalnız pazar yerinin fiyatı; 0 yazılmaz. `ItemPriceCache` kullanılmaz (05 §12.2). Okuyan kod yaşına bakan `SteamPriceRules.UsablePrice`'ı kullanır (48 saat; 08 §11.9) |
+| `SteamPriceFetchedAt` | datetime | NULL | Son başarılı okuma. Başarısız okuma fiyatı ve bu tarihi değiştirmez |
+| `SteamPriceAttemptedAt` | datetime | NULL | Son deneme; istekten **önce** yazılır. Başarısız ürün sıranın başını tutmasın; son bir dakikanın damgaları istek hızını da sayar (T188) |
 
 ### 3.32 MarketplaceListing *(T182)*
 
