@@ -1,6 +1,6 @@
 # T188 — Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi
 
-**Faz:** F10 | **Durum:** ⏳ Doğrulama tur 1 FAIL, düzeltildi; yönetici ölçümü ve yeniden doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ⏳ Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor | **Tarih:** 2026-12-30
 
 ---
 
@@ -147,7 +147,7 @@ Aynı yöntem: tek tek uygulandı, ilgili sınıf koşuldu, dosya geri alındı.
 ## Gerçek Uç
 
 - **İlk ölçüm (yönetici, 2026-12-30, geliştirme sunucusu):** başlıksız istemci 429 aldı (tur 1 bulgu 1; tablo 08 §11.9'da).
-- **Düzeltilen istemci: yönetici ölçümü bekliyor.** İstek: `GET https://steamcommunity.com/market/priceoverview/?appid=730&currency=1&market_hash_name=…`, `Accept-Language: en-US`. Sonuç: _(yönetici yazacak: commit, zaman, HTTP kodu, okunan fiyat)_
+- **Düzeltilen istemci (yönetici, `2efa9899`, 2026-12-30 20:10, geliştirme sunucusu): 8 istekte 8 cevap, 429 yok.** İstemci `AddMarketplacePricing` kaydından çözüldü, 4 saniye arayla. İstek: `GET https://steamcommunity.com/market/priceoverview/?appid=730&currency=1&market_hash_name=…`, `Accept-Language: en-US`. Okunan (medyan / en düşük, USD): AK-47 Redline FT 29,69 / 32,00; ★ Karambit Doppler FN 1.523,90 / 1.609,94; StatTrak™ M4A1-S Hyper Beast MW 194,40 / 191,59; Sticker Crown (Foil) — / 442,70; Fracture Case 0,50 / 0,50; MP9 Hot Rod FN — / 334,90. AWP Dragon Lore FN ve var olmayan bir ad: "fiyat yok" (hata değil). Dakikalık sınır ve ani 10 istek ölçülmedi (Ö2, Ö3; T217)
 
 ## Altyapı Değişiklikleri
 
