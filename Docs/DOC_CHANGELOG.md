@@ -321,7 +321,7 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-30 (**T186 — v6.69:** §9.7 Redis: takas örnekleri, takas sonucu ve satıcının son envanteri için anahtar adları ve süreleri. Şema değişmedi.)
+2026-12-30 (**T186 — v6.69:** §9.7 Redis: takas örnekleri, takas sonucu ve satıcının son envanteri için anahtar adları ve süreleri. Doğrulama tur 1 düzeltmesi: son envanter okuma zamanıyla saklanır, eski okuma yenisini ezmez. Şema değişmedi.)
 
 2026-12-30 (**T183 — v6.68:** §2.13'e pazar yerinin 15 türü (toplam 46), yalnız olaylarda taşınan dört enum (§2.47–§2.50), `Notification.MarketplaceOrderId`'yi yazan kod ve saklaması. Geçiş yok.)
 

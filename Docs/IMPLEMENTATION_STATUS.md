@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T186 ⏳ (PR #456; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-30 — T186 ⏳ (PR #456; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Doğrulama tur 1 FAIL; bulgular düzeltildi, yeniden doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
