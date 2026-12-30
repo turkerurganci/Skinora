@@ -281,6 +281,65 @@ describe.skipIf(!existsSync(ethStatusDir))(
   },
 );
 
+// T198 — how far a deposit is read, and what is left of the signer's cap.
+describe('ETHEREUM — sidecar-ethereum/contracts/monitor-progress and outflow-capacity', () => {
+  it('progress: the example request is accepted; a watched deposit is OK, another NOT_WATCHED, in the example shape', async () => {
+    const dir = path.join(ETH_CONTRACTS, 'monitor-progress');
+    const request = readJson(path.join(dir, 'request.json'));
+    const example = readJson(path.join(dir, 'response.json'));
+    const rows = example.addresses as Array<Record<string, unknown>>;
+    const [watched, , , unwatched] = request.addresses as string[];
+    const start = await post('ETHEREUM', '/api/monitor/start', {
+      ...readJson(path.join(ETH_CONTRACTS, 'monitor', 'start.request.json')),
+      address: watched.toLowerCase(),
+    });
+    expect(start.status).toBe(200);
+
+    const before = Date.now();
+    const r = await post('ETHEREUM', '/api/monitor/progress', request);
+    expect(r.status).toBe(200);
+    const answered = r.body.addresses as Array<Record<string, unknown>>;
+    expect(answered.map((a) => a.address)).toEqual(request.addresses);
+    expect(shapeOf({ ...r.body, addresses: [answered[0], answered[3]] })).toEqual(
+      shapeOf({ ...example, addresses: [rows[0], rows[3]] }),
+    );
+    expect(answered[0]).toMatchObject({ address: watched, state: 'OK' });
+    expect(answered[3]).toMatchObject({ address: unwatched, state: 'NOT_WATCHED' });
+    // The same precision as the real service, and never a time near now.
+    expect(answered[0].deliveredThroughTime).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    expect(Date.parse(String(answered[0].deliveredThroughTime))).toBeLessThan(before - 10 * 60_000);
+
+    const none = await post('ETHEREUM', '/api/monitor/progress', {
+      network: 'ETHEREUM',
+      addresses: [],
+    });
+    expect(none.status).toBe(400);
+  });
+
+  it('capacity: the example shape, and the parts give the remainder', async () => {
+    const example = readJson(path.join(ETH_CONTRACTS, 'outflow-capacity', 'response.json'));
+    const res = await fetch(`${base.ETHEREUM}/api/transfer/outflow-capacity`);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(res.status).toBe(200);
+    expect(shapeOf(body)).toEqual(shapeOf(example));
+    for (const b of [body, example]) {
+      expect(Number(b.remaining)).toBe(
+        Number(b.dailyCap) - Number(b.usedOnChain) - Number(b.inFlight),
+      );
+    }
+  });
+
+  it('the TRON service has neither (T221)', async () => {
+    const progress = await fetch(`${base.TRON}/api/monitor/progress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ network: 'TRON', addresses: [TRON.depositAddress(1)] }),
+    });
+    const capacity = await fetch(`${base.TRON}/api/transfer/outflow-capacity`);
+    expect([progress.status, capacity.status]).toEqual([404, 404]);
+  });
+});
+
 // T172d — the Steam surface's NO_INVENTORY 404, held against the real service's
 // example (the backend's HttpSteamSidecarInventoryClient tests replay the same
 // file). The trial simulation serves it through the same inventoryResponse().

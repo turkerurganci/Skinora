@@ -279,6 +279,7 @@ export class Reconciler {
         const actual = balances.tokens[symbol] ?? 0n;
         if (actual !== expected) {
           mismatches++;
+          if (symbol === entry.expectedSymbol) scan.balanceUnexplained = true;
           reconciliationMismatchTotal.inc({ asset: symbol });
           logger.error(
             {

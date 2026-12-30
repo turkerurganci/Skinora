@@ -85,6 +85,8 @@ real service refuses it (below).
 | `POST /api/wallet/balances` | empty token map | empty token map |
 | `POST /api/monitor/start` · `/stop` | registry, readable via `/__e2e/blockchain/monitors` | same |
 | `POST /api/monitor/post-cancel-start` · `/post-cancel-stop` | acknowledged | acknowledged |
+| `POST /api/monitor/progress` (T198) | 404 (T221) | a watched deposit is `OK` up to 15 min ago, any other `NOT_WATCHED` |
+| `GET /api/transfer/outflow-capacity` (T198) | 404 (T221) | 9,000.00 USDT cap, nothing used |
 | `POST /api/transfer/{payout,refund,sweep,cold-wallet}` | 64-hex `txHash` | `0x` + 64-hex `txHash` |
 | `GET /api/transfer/status/:txHash` | `confirmations: 25`, `SUCCESS` | `finalized: true`, `confirmations: 13` (bilgi amaçlı — gerçek servis T152 gibi; kesinlik yalnız `finalized`), `realizedFeeWei` (K5, T154) |
 | `POST /api/transfer/estimate-fee` | `feeUsdt` 2.00 + Energy breakdown | T154 shape: `feeWei` / `ethPriceUsdt` as strings, `feeUsdt` = their rounded-up product (0.05) |

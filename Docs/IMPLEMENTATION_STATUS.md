@@ -434,7 +434,7 @@
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
 | T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
-| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ✓ Tamamlandı — PR #458, doğrulama tur 1 PASS (2026-12-30) |
 | T199 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
 | T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
 | T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |

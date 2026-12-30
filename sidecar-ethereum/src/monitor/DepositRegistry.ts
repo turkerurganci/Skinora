@@ -72,6 +72,10 @@ export interface ScanState {
   readonly flowKeys: Set<string>;
   flows: Flow[];
   baseline: Baseline | null;
+  /** T198 — the backend did not accept a report of the expected token: that payment is not recorded there. */
+  refusedPayment: boolean;
+  /** T198 — the expected token's balance moved differently from the transfers seen: one was missed. */
+  balanceUnexplained: boolean;
 }
 
 /**
@@ -162,6 +166,8 @@ function newScanState(): ScanState {
     flowKeys: new Set(),
     flows: [],
     baseline: null,
+    refusedPayment: false,
+    balanceUnexplained: false,
   };
 }
 
@@ -265,6 +271,12 @@ export class DepositRegistry {
 
   size(): number {
     return this.entries().length;
+  }
+
+  /** The entry {@link entries} lists for an address. */
+  find(address: string): WatchEntry | undefined {
+    const key = canonicalAddress(address);
+    return this.postCancel.get(key) ?? this.active.get(key);
   }
 
   /**

@@ -71,10 +71,23 @@ export interface TransferGuardDeps {
 /** USDT and USDC both carry 6 decimals (08 §3.7.3). */
 const TOKEN_UNIT = 1_000_000;
 
+/** The hot wallet's 24-hour cap and what counts against it, raw token units (T198). */
+export interface HotWalletOutflow {
+  readonly cap: bigint;
+  /** Outflow the chain shows. */
+  readonly onChain: bigint;
+  /** Signed, not on chain yet. */
+  readonly inFlight: bigint;
+}
+
 interface OutflowEntry {
   readonly block: bigint;
   readonly txHash: string;
   readonly units: bigint;
+}
+
+function windowStartOf(head: bigint): bigint {
+  return head >= OUTFLOW_WINDOW_BLOCKS ? head - OUTFLOW_WINDOW_BLOCKS + 1n : 0n;
 }
 
 export class TransferGuard {
@@ -255,16 +268,11 @@ export class TransferGuard {
     headNumber: bigint,
     journal: readonly JournalRecord[],
   ): Promise<void> {
-    const max = this.deps.maxDailyOutflowUnits;
-    if (max === null) {
-      throw new SidecarError(
-        'Daily outflow limit is not configured (ETHEREUM_MAX_DAILY_OUTFLOW_USDT) — refusing to sign.',
-        'TRANSFER_LIMIT_NOT_CONFIGURED',
-        false,
-      );
-    }
-    const { total, seen } = await this.chainOutflow(headNumber);
-    const inFlight = this.journalOutflow(journal, seen);
+    const {
+      cap: max,
+      onChain: total,
+      inFlight,
+    } = await this.hotWalletOutflow(headNumber, () => journal);
     const projected = total + inFlight + units;
     if (projected > max) {
       throw new SidecarError(
@@ -275,7 +283,49 @@ export class TransferGuard {
     }
   }
 
-  private journalOutflow(journal: readonly JournalRecord[], seen: Set<string>): bigint {
+  /**
+   * The one computation of the 24-hour cap: the signing check above reads it at
+   * the latest block, `GET /api/transfer/outflow-capacity` (T198, 08 §11.5) at
+   * the last finalized one.
+   *
+   * @param journal Read after the chain, so a transfer signed during the read counts.
+   * @param reportOnly The capacity answer, which must never promise more than
+   *   the signer will allow: at a finalized block a transfer signed over 24
+   *   hours ago may already be mined and not visible, and a revert that is not
+   *   final may still be undone. The signing check does not count either.
+   */
+  async hotWalletOutflow(
+    headNumber: bigint,
+    journal: () => readonly JournalRecord[],
+    reportOnly = false,
+  ): Promise<HotWalletOutflow> {
+    const max = this.deps.maxDailyOutflowUnits;
+    if (max === null) {
+      throw new SidecarError(
+        'Daily outflow limit is not configured (ETHEREUM_MAX_DAILY_OUTFLOW_USDT) — refusing to sign.',
+        'TRANSFER_LIMIT_NOT_CONFIGURED',
+        false,
+      );
+    }
+    const { total, seen } = await this.chainOutflow(headNumber);
+    const inFlight = this.journalOutflow(
+      journal(),
+      seen,
+      reportOnly ? windowStartOf(headNumber) : null,
+    );
+    return { cap: max, onChain: total, inFlight };
+  }
+
+  /** The single-transfer cap, or null when it is not configured. */
+  get maxSingleTransferUnits(): bigint | null {
+    return this.deps.maxSingleTransferUnits;
+  }
+
+  private journalOutflow(
+    journal: readonly JournalRecord[],
+    seen: Set<string>,
+    reportWindowStart: bigint | null,
+  ): bigint {
     const since = this.now() - OUTFLOW_WINDOW_MS;
     let sum = 0n;
     for (const record of journal) {
@@ -283,9 +333,17 @@ export class TransferGuard {
       // (T158 (f)) refunds the hot key signed after a sweep.
       const hotOutflow =
         record.purpose === 'PAYOUT' || (record.purpose === 'REFUND' && record.signer === 'HOT');
-      if (!hotOutflow || record.createdAt < since) continue;
+      if (!hotOutflow) continue;
       if (record.conflict !== null) continue;
-      if (record.mined?.status === 0) continue;
+      if (reportWindowStart === null) {
+        if (record.createdAt < since) continue;
+        if (record.mined?.status === 0) continue;
+      } else {
+        if (record.mined?.status === 0 && record.mined.final) continue;
+        const leftTheWindow =
+          record.mined !== null && BigInt(record.mined.blockNumber) < reportWindowStart;
+        if (record.createdAt < since && leftTheWindow) continue;
+      }
       if (record.attempts.some((a) => seen.has(a.hash.toLowerCase()))) continue;
       sum += BigInt(record.amountUnits);
     }
@@ -301,7 +359,7 @@ export class TransferGuard {
         false,
       );
     }
-    const windowStart = head >= OUTFLOW_WINDOW_BLOCKS ? head - OUTFLOW_WINDOW_BLOCKS + 1n : 0n;
+    const windowStart = windowStartOf(head);
     const from =
       this.scannedTo === null || this.scannedTo < windowStart - 1n
         ? windowStart
@@ -334,7 +392,8 @@ export class TransferGuard {
           units: BigInt(log.data === '0x' ? 0 : log.data),
         });
       }
-      this.scannedTo = head;
+      // The capacity answer reads at an older block than the signer and may end after it.
+      if (this.scannedTo === null || head > this.scannedTo) this.scannedTo = head;
       logger.debug(
         { from: String(from), to: String(head), entries: this.entries.size },
         'Hot wallet outflow scanned',
