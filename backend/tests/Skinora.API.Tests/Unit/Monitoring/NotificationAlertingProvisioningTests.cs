@@ -44,6 +44,8 @@ public sealed class NotificationAlertingProvisioningTests
         "ethereum-nonce-conflict",
         "ethereum-journal-behind-chain",
         "ethereum-journal-ack-ahead-of-chain",
+        // T198 — the backend did not accept the report of an incoming transfer
+        "ethereum-monitor-refused-events",
         "ethereum-monitor-scan-failing",
         "ethereum-webhook-signature-refused",
         "ethereum-transfer-status-unverified",
@@ -135,7 +137,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(43, MoneyRules.Length);
+        Assert.Equal(44, MoneyRules.Length);
     }
 
     [Theory]
@@ -922,6 +924,16 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Matches(@"type: lt\s+params: \[3600\]", block);
         Assert.Contains("severity: critical", block);
     }
+
+    /// <summary>
+    /// T198 — a kind raised outside the notification consumers has no admin
+    /// notification: the rule's text is the only place that says what it is.
+    /// </summary>
+    [Fact]
+    public void AdminMoneyAlarmRule_ExplainsTheWrongNetworkKind() =>
+        Assert.Contains(
+            Skinora.Transactions.Application.PaymentAddresses.HttpBlockchainSidecarClient.WrongNetworkAlarmKind,
+            RuleBlock("admin-money-alarm-raised"));
 
     [Fact]
     public void ChannelMisconfiguredRule_ReadsTheStateTheReporterPublishes()
