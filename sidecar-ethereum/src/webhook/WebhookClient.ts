@@ -54,11 +54,37 @@ export interface WebhookSenderDeps {
   clock?: () => Date;
 }
 
+/**
+ * Resolves on any 2xx with the backend's `data.result`, or null when the body
+ * does not carry one. Only `/api/monitor/progress` looks at it (T198): delivery
+ * and retry follow the HTTP status alone.
+ */
 export type SendWebhook = <TData>(
   event: BlockchainWebhookEvent,
   data: TData,
   correlationId: string,
-) => Promise<void>;
+) => Promise<string | null | void>;
+
+/** Longest a 2xx answer's body is waited for: a stalled body must not hold the scan. */
+export const RESULT_BODY_TIMEOUT_MS = 5_000;
+
+/** T198 (08 §11.4) — HTTP 200 alone is not acceptance: `Unknown` and `Invalid` are 200 too. */
+export function acceptedByBackend(result: string | null | void): boolean {
+  return result === 'Applied' || result === 'Idempotent';
+}
+
+async function readResult(response: Response, abort: AbortController): Promise<string | null> {
+  const timer = setTimeout(() => abort.abort(), RESULT_BODY_TIMEOUT_MS);
+  try {
+    const body = (await response.json()) as { data?: { result?: unknown } | null } | null;
+    const result = body?.data?.result;
+    return typeof result === 'string' ? result : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function createWebhookSender(deps: WebhookSenderDeps): SendWebhook {
   const fetchFn = deps.fetchFn ?? fetch;
@@ -77,6 +103,7 @@ export function createWebhookSender(deps: WebhookSenderDeps): SendWebhook {
       .update(`${timestamp}${nonce}${body}`)
       .digest('hex');
 
+    const abort = new AbortController();
     let response: Response;
     try {
       response = await fetchFn(`${deps.baseUrl}${WEBHOOK_ENDPOINTS[event]}`, {
@@ -89,6 +116,7 @@ export function createWebhookSender(deps: WebhookSenderDeps): SendWebhook {
           'X-Correlation-Id': correlationId,
         },
         body,
+        signal: abort.signal,
       });
     } catch (err) {
       logger.warn(
@@ -109,6 +137,8 @@ export function createWebhookSender(deps: WebhookSenderDeps): SendWebhook {
       }
       throw new WebhookDeliveryError(response.status, event);
     }
-    logger.info({ event, correlationId }, 'Webhook callback sent');
+    const result = await readResult(response, abort);
+    logger.info({ event, correlationId, result }, 'Webhook callback sent');
+    return result;
   };
 }

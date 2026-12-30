@@ -187,7 +187,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-30 (**T208 — v3.83 (⚠ GÜVENLİK):** §12.12'ye izleme kataloğunun pazar yeri girişleri ve ön yüz sunucusunun ziyaretçi adına yaptığı isteklerin güven zinciri. Kapanışta: açık mı bilgisinin belleği (tek soru, beklemeden çizim, 60 saniye üst sınır — ⚠) ve bozuk gövdenin "okunamadı" sayılması.)
+2026-12-30 (**T208 — v3.84 (⚠ GÜVENLİK):** §12.12'ye izleme kataloğunun pazar yeri girişleri ve ön yüz sunucusunun ziyaretçi adına yaptığı isteklerin güven zinciri. Kapanışta: açık mı bilgisinin belleği (tek soru, beklemeden çizim, 60 saniye üst sınır — ⚠) ve bozuk gövdenin "okunamadı" sayılması.)
+
+2026-12-30 (**T198 — v3.83 (⚠ PARA):** §3.3a uç satırına Ethereum servisinin ilerleme ve tavan uçları; §12.12 alarm tablosuna "kabul edilmeyen bildirim" ve "yanlış ağın servisi".)
 
 2026-12-30 (**T183 — v3.82:** §12.12'ye olayları yayınlayan görevlerin kuralları (karşı tarafın kimliği olayda yok, `ItemName` pazar adı, süzme tüketicide, kapasite olayı para alarmını da çaldırır; öneriyle kaydedildi — ⚠); §12.2 satır 22 ve 24 "yapıldı".)
 
@@ -524,6 +526,10 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-30 (**T198 kapanışı — v3.82 (⚠ PARA):** §11.5: yanlış ağ alarmı 400 ve 404'te çalmaz; yeniden başlatma sonrası ilk tavan okumasının yükü (~720 istek, ~43 bin CU; hesap).)
+
+2026-12-30 (**T198 — v3.81 (⚠ PARA):** §11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda; "hedef" notları güncellendi. Eklenen kurallar (öneriyle kaydedildi — ⚠): `OK` için dört ek koşul, bölünen bildirim, `INVALID_PROGRESS_REQUEST`, istemcinin yaş ve saat kuralı, tavan ucunda imzadan sıkı sayılanlar, günlüğe güvenilemeyen hâller. Kota: tavan ucu ~1,6 M değil ~3,4 M CU; §11.6 kapasite notları buna göre. §11.10 Ö7 Ethereum'da yapıldı.)
+
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
 
 2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v3.80 (⚠ PARA):** §11.5: "bekle" cevabından önce nonce okunur, günlük gerideyse `JOURNAL_BEHIND_CHAIN` döner. §3.3b: zincir araması gerçek uçta ölçüldü.)
@@ -643,7 +649,9 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-30 (**T208 (`plan/11_F10.md`):** T208'e yapım notu: bileşenlerin ve metin ad alanlarının yeri. Kapanışta doğrulama tur 1'in notları: T209'a uzun arama ve telefonda başlık yüksekliği, T212'ye kapalı pazar yerinin başlığı, T218'e kapalıyken görünen hukuk cümleleri. Kriter değişmedi.)
+2026-12-30 (**T208 (`plan/11_F10.md` v1.17):** T208'e yapım notu: bileşenlerin ve metin ad alanlarının yeri. Kapanışta doğrulama tur 1'in notları: T209'a uzun arama ve telefonda başlık yüksekliği, T212'ye kapalı pazar yerinin başlığı, T218'e kapalıyken görünen hukuk cümleleri. Kriter değişmedi.)
+
+2026-12-30 (**T198 kapanışı (`plan/11_F10.md` v1.16; ⚠ PARA):** doğrulama tur 1'in notları: T199'a `fix/spam-token-amount` ön koşulu ve sessiz sağlayıcı çelişkisi, T201'e kalanın büyük çıkabildiği iki hâl ve yanlış ağ alarmının sınırı. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-30 (**T183 kapanışı (`plan/11_F10.md` v1.15):** doğrulama tur 1'in notları: T193'e yarıda kesilen tüketimde çift bildirim, T204'e tek alarm etiketi, T213'e `market-admin` hedefi. Kriter değişmedi. Ana dosya değişmedi.)
 
@@ -759,6 +767,8 @@
 ## DEPLOY_RUNBOOK.md
 
 2026-12-30 (**T208 (⚠ GÜVENLİK):** §B'ye `INTERNAL_API_URL` ve `TRUST_PROXY_HEADERS`; ön yüz, compose ve `nginx.conf` birlikte kurulur. Kapanışta: §K.10 T208 kurulumu, nginx önce yenilenir.)
+
+2026-12-30 (**T198 (⚠ PARA):** §J.2 ve §P.4'e `ethereum-monitor-refused-events` ve `blockchain.service-wrong-network`; para kuralı sayısı 43 → 44.)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi (⚠ PARA):** "Adres değiştirme yordamı"na 0. adım (önce gönderim durur, belirsiz satırlar eski ayarla sonuca bağlanır); §D 7.5 ve ilk kurulum notunda nonce onayının bedeli; §S.1 gönderen kuralı, §S.3 kontratsız arama, §S.5 `@panelHotWallet`, §S.6 ve §S.7 bütün sıcak cüzdanlar ve `SearchSinceMs`.)
 

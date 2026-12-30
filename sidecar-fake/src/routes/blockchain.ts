@@ -1,8 +1,17 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { getFees, recordCall, startMonitor, stopMonitor } from '../blockchainState.js';
+import {
+  getFees,
+  listMonitors,
+  recordCall,
+  startMonitor,
+  stopMonitor,
+} from '../blockchainState.js';
 import { weiToUsdtCentsCeil } from '../feeMath.js';
 import { type NetworkProfile, type StablecoinSymbol, symbolForContract } from '../networks.js';
+
+/** Ethereum's finality as the real service sees it: 12.8–18.8 min measured (08 §11.4). */
+const FINALITY_LAG_MS = 15 * 60_000;
 
 /**
  * The backend → blockchain-service surface for ONE network (T155). The TRON
@@ -134,6 +143,53 @@ export function createBlockchainRouter(profile: NetworkProfile): Router {
     const stopped = stopMonitor(profile.network, address);
     res.json({ acknowledged: true, stopped, address });
   });
+
+  // T198 (08 §11.4, §11.5) — the Ethereum service only; TRON gets both with T221.
+  if (profile.network === 'ETHEREUM') {
+    router.post('/api/monitor/progress', (req, res) => {
+      const addresses = (req.body as { addresses?: unknown })?.addresses;
+      const list = Array.isArray(addresses) ? addresses.map(String) : [];
+      if (list.length === 0 || list.length > 100 || !list.every((a) => profile.isAddress(a))) {
+        res.status(400).json({
+          error: 'INVALID_PROGRESS_REQUEST',
+          message: 'Field "addresses" must hold 1 to 100 Ethereum addresses.',
+        });
+        return;
+      }
+      const now = new Date();
+      const watched = new Set(listMonitors('ETHEREUM').map((m) => m.address.toLowerCase()));
+      res.json({
+        network: 'ETHEREUM',
+        readAt: now.toISOString(),
+        addresses: list.map((address) => {
+          const ok = watched.has(address.toLowerCase());
+          return {
+            address,
+            state: ok ? 'OK' : 'NOT_WATCHED',
+            deliveredThroughBlock: ok ? String(profile.blockNumber) : null,
+            deliveredThroughTime: ok
+              ? new Date(now.getTime() - FINALITY_LAG_MS).toISOString().replace(/\.\d+Z$/, 'Z')
+              : null,
+          };
+        }),
+      });
+    });
+
+    router.get('/api/transfer/outflow-capacity', (_req, res) => {
+      // The fake signs nothing, so nothing is ever used up.
+      res.json({
+        network: 'ETHEREUM',
+        token: 'USDT',
+        windowHours: 24,
+        dailyCap: '9000.00',
+        usedOnChain: '0.00',
+        inFlight: '0.00',
+        remaining: '9000.00',
+        maxSingleTransfer: '3000.00',
+        readAt: new Date().toISOString(),
+      });
+    });
+  }
 
   // Post-cancel watching (03 §5.4) is driven by the late-payment lever, not by
   // a scan, so the fake only checks the address and acknowledges.

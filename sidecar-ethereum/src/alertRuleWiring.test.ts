@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import client from 'prom-client';
 import { EthereumRpcClient } from './rpc/RpcClient.js';
+import { BUYER, SPAM, USDC, USDT, deposit, monitorHarness } from './testing/monitorHarness.js';
 import {
   depositRefundLimitRefusalsTotal,
   monitorScanFailuresTotal,
@@ -14,6 +15,7 @@ import {
   gasEstimateAbnormalTotal,
   journalAckAheadOfChain,
   journalBehindChain,
+  monitorRefusedEvents,
   nativeEthReceivedTotal,
   nonceConflicts,
   publishAlarmCountersAtZero,
@@ -221,6 +223,55 @@ describe('T152 send alerts — wired to the series the service exports', () => {
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical/);
+  });
+});
+
+/**
+ * T198 (08 §11.4, ⚠ PARA) — an incoming transfer the backend did not accept.
+ * The first refusal must raise it: the report is not sent again.
+ */
+describe('ethereum-monitor-refused-events — wired to the gauge the scanner sets', () => {
+  const block = ruleBlock('ethereum-monitor-refused-events');
+
+  it('reads the gauge per token class, above 0, at once, as a critical money alarm', async () => {
+    const { name } = await monitorRefusedEvents.get();
+    expect(block).toContain(`expr: max by (token_class) (${name}) or vector(0)`);
+    expect(block).toMatch(/type: gt\s+params: \[0\]/);
+    expect(block).toMatch(/for: 0m/);
+    expect(block).toMatch(/severity: critical\s+category: money/);
+  });
+
+  it('every class the scanner can report exists at 0 from the start and the first refusal passes the threshold', async () => {
+    const classes = ['expected', 'spam_token', 'wrong_token'];
+    const at = async () =>
+      Object.fromEntries(
+        (await monitorRefusedEvents.get()).values.map((v) => [v.labels.token_class, v.value]),
+      );
+    expect(await at()).toEqual(Object.fromEntries(classes.map((c) => [c, 0])));
+    const threshold = Number(/type: gt\s+params: \[([0-9.]+)\]/.exec(block)![1]);
+
+    // A real refusal through the real scanner — nothing here writes the gauge itself.
+    const h = monitorHarness();
+    h.chain.mineTo(100n);
+    h.chain.finalize(100n);
+    await h.scanner.tick();
+    h.arm(deposit(1), { watchFromBlock: 90n });
+    await h.scanner.tick();
+    h.chain.mine(
+      [USDT, SPAM, USDC].map((contract) => ({
+        contract,
+        from: BUYER,
+        to: deposit(1),
+        value: 5n,
+      })),
+    );
+    h.answers.result = () => 'Unknown';
+    h.chain.mineTo(120n);
+    h.chain.finalize(120n);
+    await h.scanner.tick();
+    const after = await at();
+    for (const c of classes) expect(after[c]).toBeGreaterThan(threshold);
+    monitorRefusedEvents.reset();
   });
 });
 

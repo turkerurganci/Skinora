@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Notifications;
 using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Transfers;
@@ -19,6 +20,8 @@ public sealed class BlockchainServiceRegistry : IBlockchainServiceRegistry
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptionsMonitor<BlockchainSidecarOptions> _options;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly IAdminMoneyAlarmObserver? _moneyAlarms;
+    private readonly TimeProvider? _clock;
 
     private readonly Dictionary<BlockchainNetwork, IBlockchainSidecarClient> _sidecars = new();
     private readonly Dictionary<BlockchainNetwork, IBlockchainTransferClient> _transfers = new();
@@ -27,11 +30,15 @@ public sealed class BlockchainServiceRegistry : IBlockchainServiceRegistry
     public BlockchainServiceRegistry(
         IHttpClientFactory httpClientFactory,
         IOptionsMonitor<BlockchainSidecarOptions> options,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IAdminMoneyAlarmObserver? moneyAlarms = null,
+        TimeProvider? clock = null)
     {
         _httpClientFactory = httpClientFactory;
         _options = options;
         _loggerFactory = loggerFactory;
+        _moneyAlarms = moneyAlarms;
+        _clock = clock;
     }
 
     public IReadOnlyList<BlockchainNetwork> ConfiguredNetworks =>
@@ -45,7 +52,9 @@ public sealed class BlockchainServiceRegistry : IBlockchainServiceRegistry
             _httpClientFactory.CreateClient(BlockchainHttpClientNames.Sidecar(network)),
             _httpClientFactory.CreateClient(BlockchainHttpClientNames.SidecarChainRead(network)),
             options,
-            _loggerFactory.CreateLogger<HttpBlockchainSidecarClient>()));
+            _loggerFactory.CreateLogger<HttpBlockchainSidecarClient>(),
+            _moneyAlarms,
+            _clock));
 
     public IBlockchainTransferClient Transfers(BlockchainNetwork network) =>
         GetOrCreate(_transfers, network, options => new HttpBlockchainTransferClient(

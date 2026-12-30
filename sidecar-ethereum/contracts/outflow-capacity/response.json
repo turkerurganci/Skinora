@@ -1,0 +1,11 @@
+{
+  "network": "ETHEREUM",
+  "token": "USDT",
+  "windowHours": 24,
+  "dailyCap": "9000.00",
+  "usedOnChain": "2450.00",
+  "inFlight": "120.00",
+  "remaining": "6430.00",
+  "maxSingleTransfer": "3000.00",
+  "readAt": "2026-12-27T18:20:05.000Z"
+}

@@ -109,6 +109,27 @@ public interface IBlockchainSidecarClient
     Task<BlockchainSidecarPlatformWalletsResult> GetPlatformWalletsAsync(
         CancellationToken cancellationToken) =>
         Task.FromResult(BlockchainSidecarPlatformWalletsResult.NotAsked);
+
+    /// <summary>
+    /// T198 (08 §11.4, ⚠ PARA) — up to when each deposit's transfers were read
+    /// and accepted by the backend. Never throws for a failed call: an address
+    /// without a usable answer is <see cref="DepositMonitorState.Unreadable"/>,
+    /// and everything but <see cref="DepositMonitorState.Ok"/> means "wait".
+    /// Only the Ethereum service answers; TRON (T221) and every other
+    /// implementation of this port keep the default, which waits.
+    /// </summary>
+    Task<MonitorProgressResult> ReadMonitorProgressAsync(
+        IReadOnlyCollection<string> addresses,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(MonitorProgressResult.Unreadable);
+
+    /// <summary>
+    /// T198 (08 §11.5, ⚠ PARA) — what is left of the signer's 24-hour cap, or
+    /// <c>null</c> for "no room": no answer, not a 200, another network, stale
+    /// or contradicting itself. Only the Ethereum service answers.
+    /// </summary>
+    Task<OutflowCapacity?> ReadOutflowCapacityAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutflowCapacity?>(null);
 }
 
 /// <summary>
