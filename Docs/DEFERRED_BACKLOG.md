@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-30, T186; dal `task/T186-steam-okuma`):** **106 aktif / 195 çözülmüş** (bir satır kapandı: `SteamFakeHasNoReservations`; yeni satır yok). **Açık 🔴 YOK**.
+> **Durum (2026-12-30, T186; dal `task/T186-steam-okuma`; PR #456):** **106 aktif / 195 çözülmüş** (bir satır kapandı: `SteamFakeHasNoReservations`; yeni satır yok). **Açık 🔴 YOK**.
 >
 > **Durum (2026-12-30, ana dalın kola alınması; #447, #450, #451):** **107 aktif / 194 çözülmüş** (dosyanın kendi `awk`'iyle). `SelfReschedulingJobChainsPileUp` ana dalda açık, bu kolda kapalı: T223 fazla zincirleri de bitiriyor. **Açık 🔴 YOK**.
 >

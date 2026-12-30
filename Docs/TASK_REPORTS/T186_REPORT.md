@@ -1,6 +1,6 @@
 # T186 — Pazar yerinin Steam okuma katmanı (sunucu tarafı)
 
-**Faz:** F10 (G4) | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-30 | **PR:** #PRNO (taban `feature/pazar-yeri`)
+**Faz:** F10 (G4) | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-30 | **PR:** #456 (taban `feature/pazar-yeri`)
 
 ---
 
