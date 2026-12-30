@@ -1753,7 +1753,7 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Ödeme zamanı bilinmiyor | Tutarı yeterli kesinleşmiş ödemenin `BlockTime`'ı yok ve satır ödeme süresinden sonra kaydedildi, yönetici kararı bekliyor (§12.7) | Para |
 | Ödeme kesinleşmedi | Görülen ödeme (`DETECTED`) payın bitişinden 60 dakika sonra hâlâ kesinleşmedi (§12.7) | Para |
 | Sağlayıcı kotası | Eşik ve kaynak 08 §11.7. İki ağda da var (Ethereum T180 ile: `ethereum-quota-projection`, `ethereum-quota-rejections`) | Para |
-| Kabul edilmeyen bildirim | Ethereum servisinin gelen transfer bildirimini backend kalıcı reddetti ya da düşürdü (08 §11.4). Yapıldı (T198): kural `ethereum-monitor-refused-events`; iki kanalda, servis yeniden başlayana kadar sürer. TRON'unki T221'de | Para |
+| Kabul edilmeyen bildirim | Ethereum servisinin gelen transfer bildirimini backend kalıcı reddetti ya da düşürdü (08 §11.4). Yapıldı (T198): kural `ethereum-monitor-refused-events`; iki kanalda, servis yeniden başlayana kadar sürer. Değersiz token'ın reddi sayılır, alarm çalmaz (⚠ öneri, 2026-12-30). TRON'unki T221'de | Para |
 | Yanlış ağın servisi | İlerleme ya da tavan sorusuna başka ağın servisi cevap verdi (08 §11.5). Yapıldı (T198): `admin-money-alarm-raised`, `kind = blockchain.service-wrong-network` | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 

@@ -141,7 +141,7 @@ Her satırda koruma tek tek kaldırıldı, ilgili test koşuldu, kaynak geri al�
 
 ## Known Limitations / Follow-up
 
-- **`RefusedJunkAlarmCannotBeCleared` 🟡 (yeni):** sığmayan çöp token artık okumayı durdurmaz, ama Ethereum'da T198'in para alarmını açar. Alarm servis yeniden başlayınca söner, adres baştan okununca geri gelir. Para ve sipariş etkilenmez, gürültüdür. 08 §11.4'ün kararı olduğu için değiştirilmedi; runbook satırı yazıldı.
+- **`RefusedJunkAlarmCannotBeCleared` ✅ (bu PR'da açıldı ve kapandı):** sığmayan çöp token Ethereum'da T198'in para alarmını açıyordu ve yeniden başlatınca alarm geri geliyordu. Yönetici kararı: `spam_token` alarm sorgusundan çıkarıldı; sayaç ve log duruyor, beklenen ve yanlış token'ın alarmı aynı (⚠ öneri; 08 §11.4, 05 §12.12, runbook §J.2).
 - **`UndeliverableReportStopsScan` 🟡 (yeni):** bilinmeyen bir nedenle hep 5xx alan bildirim yine okumayı durdurur. T199'dan önce konuşulmalı.
 
 ## Notlar
