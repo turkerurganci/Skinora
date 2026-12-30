@@ -1,6 +1,6 @@
 # Çöp token düzeltmesi — Deftere sığmayan gelen transfer ödemelerin okunmasını durdurmaz (⚠ PARA)
 
-**Faz:** F10 sırasında, görev dışı düzeltme | **Durum:** ⏳ Doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 sırasında, görev dışı düzeltme | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS (2026-12-31) | **Tarih:** 2026-12-30
 
 ---
 
@@ -21,8 +21,9 @@ Para kaybolmaz; ödemeler geç görülür, süre dolarsa sipariş ya da işlem y
 - **Backend, tek kural (`IncomingTransferLimits`):** satırın alamayacağı bildirim hiçbir şey okunmadan ve yazılmadan geri çevrilir: 200 ve `Invalid`. Dört gelen yol (ödeme, yanlış token, sahte token, geç ödeme) aynı metottan geçer. Sınırlar EF modelinden okunur; sütun değişirse kural da değişir. Tutar kırpılmaz, yerine sayı yazılmaz.
 - **Log:** satır yazılmadığı için tek iz log'dur. Uyarı satırı ham tutarı, token adresini, hash'i, olay sırasını, iki adresi ve nedeni taşır.
 - **TRON servisi:** sahte token'ın tutarı ayrı bir işlevle yazılır (`formatSpamTokenAmount`). 0–255 basamak (kontratın döndürebileceği bütün değerler) aynen yazılır. Doğru tutar yazılamıyorsa transfer bildirilmez, bir uyarı yazılır, tarama sürer. Beklenen ve izin listesindeki token'ların yolu (`formatTokenAmount`) değişmedi.
-- **Ethereum servisi:** üretim kodu değişmedi. `PaymentScanner.ts`'te yalnız yorum düzeltildi: "çöp token siparişi açık tutamaz" sözü reddedilen bildirim içindir, hep 5xx alan bildirim için değildir. İlerleme ucunun testleri eklendi.
-- **Belge:** 08 §3.4 (yeni bölüm) ve §11.4, DEPLOY_RUNBOOK §J.2, backlog.
+- **Ethereum servisi:** okuma, bildirme ve kilitleme yolu değişmedi. Üretim kodunda tek değişiklik `PaymentScanner.ts`'te çöp token reddinin log satırıdır (kapanış: uyarı düzeyi, ayrı metin); `metrics.ts`'te yalnız sayacın yorumu değişti. `PaymentScanner.ts`'teki yorum da düzeltildi: "çöp token siparişi açık tutamaz" sözü reddedilen bildirim içindir, hep 5xx alan bildirim için değildir. İlerleme ucunun testleri eklendi.
+- **Alarm (`rules.yml`):** `ethereum-monitor-refused-events` sorgusu `spam_token` sınıfını saymaz; `expected` ve `wrong_token` aynen çalar (⚠ öneri).
+- **Belge:** 08 §3.4 (yeni bölüm) ve §11.4, 05 §12.12, DEPLOY_RUNBOOK §J.2, backlog.
 
 ## Beklenen token'ın sığmayan tutarı sessiz geçer mi (talimat madde 3)
 
@@ -56,9 +57,12 @@ Gerçek USDT'de 10¹² ve üstü bir transfer beklenmez (tahmin: dolaşımdaki t
 
 - `backend/src/Modules/Skinora.Transactions/Application/Webhooks/IncomingTransferLimits.cs` (yeni), `BlockchainWebhookHandler.cs`
 - `backend/tests/Skinora.API.Tests/Integration/NetworkDimension/UnrecordableTransferTests.cs` (yeni)
+- `backend/tests/Skinora.Transactions.Tests/Unit/Webhooks/IncomingTransferColumnsTests.cs` (yeni, kapanış)
 - `sidecar-blockchain/src/monitor/`: `PaymentMonitorRules.ts`, `MonitorRegistry.ts`, `PostCancelMonitor.ts`, `SpamTokenDecimals.test.ts` (yeni), `PaymentMonitorRules.test.ts` (yalnız ekleme)
-- `sidecar-ethereum/src/monitor/`: `PaymentScanner.unrecordable.test.ts` (yeni), `PaymentScanner.ts` (yalnız yorum)
-- `Docs/`: 08, DEPLOY_RUNBOOK, DEFERRED_BACKLOG, DOC_CHANGELOG, IMPLEMENTATION_STATUS, STATUS_CHANGELOG
+- `sidecar-ethereum/src/monitor/`: `PaymentScanner.unrecordable.test.ts` (yeni), `PaymentScanner.ts` (yorum ve çöp reddinin log satırı)
+- `sidecar-ethereum/src/metrics.ts` (yalnız yorum), `sidecar-ethereum/src/alertRuleWiring.test.ts` (**değişen var olan test**)
+- `infra/grafana/provisioning/alerting/rules.yml` (alarm sorgusu)
+- `Docs/`: 05, 08, DEPLOY_RUNBOOK, DEFERRED_BACKLOG, DOC_CHANGELOG, IMPLEMENTATION_STATUS, STATUS_CHANGELOG
 
 ## Kabul Kriterleri Kontrolü
 
@@ -72,7 +76,7 @@ Gerçek USDT'de 10¹² ve üstü bir transfer beklenmez (tahmin: dolaşımdaki t
 | 6 | Kalıcı çare kodlanmadı, backlog'a önerisiyle yazıldı | ✓ | `UndeliverableReportStopsScan` |
 | 7 | 08 §3.4 ve §11.4, backlog'da kapalı satır | ✓ | v3.83; `UnrecordableJunkStopsPayments` |
 | 8 | İlerleme ucunda sığmayan tutar: çöp → `OK` sürer, beklenen → `REFUSED_EVENT` (yönetici eki) | ✓ | `PaymentScanner.unrecordable.test.ts` |
-| 9 | Var olan testler değişmedi, geçiş yok | ✓ | `git diff` |
+| 9 | Var olan testler değişmedi, geçiş yok | ✓ (bir istisna) | Geçiş yok. Değişen tek sav `alertRuleWiring.test.ts`'tedir: alarm sorgusunun bilinçli değişikliğini yazar, yanına `spam_token` dışındaki sınıfların kapsamda kaldığını sınayan bir test eklendi |
 
 ## Test Sonuçları
 
@@ -81,11 +85,11 @@ Gerçek USDT'de 10¹² ve üstü bir transfer beklenmez (tahmin: dolaşımdaki t
 | Birim (backend, tümü) | ✓ 3981/3981 | CI "3. Unit test" süzgeci, Debug derleme |
 | Entegrasyon (API) | ✓ 280/280 | Yeni sınıf (12) + var olan webhook, ödeme sonucu, blok zamanı, ağ şeması ve mutabakat testleri; gerçek SQL Server |
 | Entegrasyon + sözleşme (Transactions) | ✓ 1143/1143 | `Skinora.Transactions.Tests` |
-| TRON servisi | ✓ 964/964 | vitest; lint, biçim, tip denetimi temiz |
-| Ethereum servisi | ✓ 1199/1199 | vitest; lint, biçim, tip denetimi temiz |
+| TRON servisi | ✓ 971/971 | vitest, kapanıştaki kod; lint, biçim, tip denetimi temiz |
+| Ethereum servisi | ✓ 1203/1203 | vitest, kapanıştaki kod; lint, biçim, tip denetimi temiz |
 | Biçim (backend) | ✓ | `dotnet format Skinora.sln --verify-no-changes --severity error` |
 
-Sayılar T198 birleştirildikten sonraki koddandır. T208 (#459) alındıktan sonra yalnız API projesi derlendi ve birim testleri koşuldu (765/765); o birleştirme bu düzeltmenin koduna dokunmaz. Öteki modüllerin entegrasyon testleri ve Docker isteyen testler CI'a kaldı.
+Backend sayıları T198 birleştirildikten sonraki koddandır; kapanışta koşulanlar "Kapanış" bölümündedir. T208 (#459) alındıktan sonra yalnız API projesi derlendi ve birim testleri koşuldu (765/765); o birleştirme bu düzeltmenin koduna dokunmaz. Öteki modüllerin entegrasyon testleri ve Docker isteyen testler CI'a kaldı.
 
 **Yeniden üretim (düzeltmeden önceki kod):** backend 2/2 kırmızı (`InternalServerError`, TRON ve Ethereum); TRON servisi 2/2 kırmızı; Ethereum tarayıcısının iki testi bugünkü davranışı yazar (500 → her şey bekler, 200 → geçer) ve yeşildir.
 
@@ -119,7 +123,25 @@ Her satırda koruma tek tek kaldırıldı, ilgili test koşuldu, kaynak geri al�
 
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | Bekliyor (bağımsız doğrulama) |
+| Doğrulama durumu | ✓ PASS (tur 1, bağımsız; bakılan commit `6dae0af5`) |
+| Bulgular | Engelleyen yok; 7 küçük not (S4) |
+| Bozma | 35 denendi, 33 kırmızı; yeşil kalan ikisi (eksi tutar, çöp reddinin log satırı) kapanışta sınandı |
+| Eski/yeni karşılaştırması | 50 tutar × 4 yol: kaydedilen değer aynı; yaklaşık 1.900 alan denemesinde 0 adet 5xx (eski kodda 152) |
+| CI | Bakılan commit'te yeşil (52829941026) |
+
+## Kapanış (2026-12-31)
+
+| Not | Yapılan |
+|---|---|
+| N-1 ana dal | Ana dala alınması sahibin kararındadır |
+| N-2 TRON'da metin olmayan ham değer | Düzeltildi: `formatSpamTokenAmount` metin olmayan değerde `null` döner, transfer bildirilmez, tarama sürer. `token_info: null` olan kayıt düzeltilmedi: token adresi olmadan kaydın çöp mü, izinli token mı olduğu bilinemez; atlamak gerçek bir yanlış token'ın iadesini sessizce düşürebilirdi. Backlog `MissingTokenInfoStopsDeposit` |
+| N-3 çöp reddinin log satırı | Düzeltildi: uyarı düzeyi ve "giderilecek bir şey yok" metni. Beklenen ve yanlış token'ın hata satırı aynı. Kalıcı 4xx'in ayrı hata satırı her sınıfta duruyor |
+| N-4 eksi tutar | Dört yol, iki ağda sınandı |
+| N-5 modeldeki sınırlar | `IncomingTransferColumnsTests`: tutarın hassasiyeti ve dört metnin en büyük uzunluğu modelde tanımlı |
+| N-6 olası kararsız test | `UnrecordableTransferTests`'in test sunucusu zamanlayıcıyı sahteler; sınıf üç kez üst üste koşuldu: 13/13, 13/13, 13/13 |
+| N-7 bu rapor | Alarm değişikliğine göre güncellendi |
+
+Backend üretim kodu değişmedi. Kapanışın bozmaları (10 bozma, 10 kırmızı): TRON'da metin denetimi yok; Ethereum'da çöp reddi hata düzeyinde, yanlış token çöp gibi, beklenen token çöp gibi loglanır; modelde tutarın hassasiyeti yok; hash, gönderen, alıcı, token adresinin uzunluğu yok (4 ayrı); eksi tutar kabul edilir.
 
 ## Gerçek Uç
 
@@ -135,7 +157,7 @@ Her satırda koruma tek tek kaldırıldı, ilgili test koşuldu, kaynak geri al�
 ## Commit & PR
 
 - Branch: `fix/spam-token-amount` (taban `feature/pazar-yeri`)
-- Commit: `a07e47e9` yeniden üretim, `0b006c15` düzeltme, `f5e90ac2` ilerleme ucu testleri
+- Commit: `a07e47e9` yeniden üretim, `0b006c15` düzeltme, `f5e90ac2` ilerleme ucu testleri, `6dae0af5` alarm kararı, sonrası kapanış
 - PR: #460
 - CI: yönetici izler
 
@@ -143,6 +165,8 @@ Her satırda koruma tek tek kaldırıldı, ilgili test koşuldu, kaynak geri al�
 
 - **`RefusedJunkAlarmCannotBeCleared` ✅ (bu PR'da açıldı ve kapandı):** sığmayan çöp token Ethereum'da T198'in para alarmını açıyordu ve yeniden başlatınca alarm geri geliyordu. Yönetici kararı: `spam_token` alarm sorgusundan çıkarıldı; sayaç ve log duruyor, beklenen ve yanlış token'ın alarmı aynı (⚠ öneri; 08 §11.4, 05 §12.12, runbook §J.2).
 - **`UndeliverableReportStopsScan` 🟡 (yeni):** bilinmeyen bir nedenle hep 5xx alan bildirim yine okumayı durdurur. T199'dan önce konuşulmalı.
+- **`MissingTokenInfoStopsDeposit` ⚪ (kapanışta açıldı):** TRON'da `token_info`'su boş gelen kayıt o adresin taramasını durdurur.
+- **Ana dal:** hata ana dalda da vardır; ana dala alınması sahibin kararındadır.
 
 ## Notlar
 
