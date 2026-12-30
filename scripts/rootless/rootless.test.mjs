@@ -183,7 +183,8 @@ function setup() {
   writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:231072:65536\n");
   mkdirSync(join(work, "home", "skinora"), { recursive: true });
   writeFileSync(join(fake, "users", "skinora"), `skinora:x:1001:1001::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
-  writeFileSync(join(fake, "users", "skinora-prova"), `skinora-prova:x:1002:1002::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
+  // 59002: testi çalıştıran kullanıcının numarası olmamalı; kalıntı denetimi testin kendi dosyalarını provanın sanır
+  writeFileSync(join(fake, "users", "skinora-prova"), `skinora-prova:x:59002:59002::${posix(join(work, "home", "skinora"))}:/usr/sbin/nologin\n`);
   // Root daemon: every volume present, with a little content.
   writeFileSync(join(fake, "root", "volumes.txt"), VOLUMES.map(vol).join("\n") + "\n");
   writeFileSync(join(fake, "root", "all.txt"), "c1\nc2\n");
@@ -1462,15 +1463,15 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
   let home, residue, control;
   beforeEach(() => {
     setup();
-    // a rehearsal run (setup ran in this run-id); skinora-prova = uid/gid 1002, ranges 231072+65536
+    // a rehearsal run (setup ran in this run-id); skinora-prova = uid/gid 59002, ranges 231072+65536
     mkdirSync(join(state, "r1"), { recursive: true });
     writeFileSync(join(state, "r1", "prova-setup.txt"), "commit=x\n");
     home = join(work, "prova-home-gone");
     residue = join(work, "residue");
     control = join(work, "system.control");
     mkdirSync(residue);
-    mkdirSync(join(control, "user-1002.slice.d"), { recursive: true });
-    mkdirSync(join(work, "systemd", "user@1002.service.d"), { recursive: true });
+    mkdirSync(join(control, "user-59002.slice.d"), { recursive: true });
+    mkdirSync(join(work, "systemd", "user@59002.service.d"), { recursive: true });
   });
   afterEach(() => rmSync(work, { recursive: true, force: true }));
   const teardown = (args = []) => run("70-prova.sh", ["teardown", "--run-id", "r1", ...args], {
@@ -1480,11 +1481,11 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
   const nothingStopped = () => assert.doesNotMatch(calls(), /^(userdel|loginctl|systemctl (stop|daemon-reload)|pkill|killall|setuptool|docker compose)/m);
 
   test("bozma: a process with the rehearsal's uid outside its slice → stops before anything (preview and --apply)", () => {
-    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)) + proc(3675709, 1002, 1002, LIVE_FRONTEND));
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 59002, 59002, inSlice(59002)) + proc(3675709, 59002, 59002, LIVE_FRONTEND));
     for (const r of [teardown(), teardown(["--apply"])]) {
       assert.notEqual(r.code, 0);
-      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 1002 \/ gid 1002 or its subordinate ranges \(231072\+65536, 231072\+65536\) but are NOT in user-1002\.slice/);
-      assert.match(r.out, /pid 3675709 uids 1002\/1002\/1002\/1002 gids 1002\/1002\/1002\/1002 cgroup 0::\/system\.slice\/docker-f1e2\.scope/);
+      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 59002 \/ gid 59002 or its subordinate ranges \(231072\+65536, 231072\+65536\) but are NOT in user-59002\.slice/);
+      assert.match(r.out, /pid 3675709 uids 59002\/59002\/59002\/59002 gids 59002\/59002\/59002\/59002 cgroup 0::\/system\.slice\/docker-f1e2\.scope/);
       assert.match(r.out, /Nothing was changed/);
       assert.doesNotMatch(r.out, /DO: |PREVIEW \(not run\): remove the rehearsal/);
     }
@@ -1500,33 +1501,33 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
 
   test("teardown stops the rehearsal by user@<uid>.service and user-<uid>.slice; a live process of another uid stays; the residue check passes", () => {
     writeFileSync(join(fake, "ps_ids.txt"),
-      proc(100, 1002, 1002, inSlice(1002)) + proc(101, 231073, 231073, inSlice(1002)) + proc(3675709, 1001, 1001, LIVE_FRONTEND));
+      proc(100, 59002, 59002, inSlice(59002)) + proc(101, 231073, 231073, inSlice(59002)) + proc(3675709, 1001, 1001, LIVE_FRONTEND));
     const r = teardown(["--apply"]);
     assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /OK pre-check: no process with uid 1002 \/ gid 1002 or an id of 231072\+65536 \/ 231072\+65536 outside user-1002\.slice/);
-    assert.match(r.out, /units stopped: user@1002\.service, user-1002\.slice/);
+    assert.match(r.out, /OK pre-check: no process with uid 59002 \/ gid 59002 or an id of 231072\+65536 \/ 231072\+65536 outside user-59002\.slice/);
+    assert.match(r.out, /units stopped: user@59002\.service, user-59002\.slice/);
     assert.match(r.out, /OK rehearsal removed: user, ids, home, processes, archives/);
     const c = calls();
-    assert.match(c, /^systemctl stop user@1002\.service user-1002\.slice$/m);
+    assert.match(c, /^systemctl stop user@59002\.service user-59002\.slice$/m);
     assert.match(c, /^userdel -r skinora-prova$/m);
-    assert.ok(c.indexOf("systemctl stop user@1002") < c.indexOf("userdel -r"), "units stopped before userdel");
+    assert.ok(c.indexOf("systemctl stop user@59002") < c.indexOf("userdel -r"), "units stopped before userdel");
     assert.doesNotMatch(c, /^(pkill|killall)/m);
     assert.equal(readFileSync(join(fake, "ps_ids.txt"), "utf8"), proc(3675709, 1001, 1001, LIVE_FRONTEND), "only the rehearsal's slice ended");
-    assert.ok(!existsSync(join(control, "user-1002.slice.d")));
-    assert.ok(!existsSync(join(work, "systemd", "user@1002.service.d")), "the stop-time drop-in goes too");
+    assert.ok(!existsSync(join(control, "user-59002.slice.d")));
+    assert.ok(!existsSync(join(work, "systemd", "user@59002.service.d")), "the stop-time drop-in goes too");
   });
 
   test("bozma: the slice still active after systemctl stop → stops, userdel not run", () => {
     writeFileSync(join(fake, "unit_state"), "deactivating\n");
     const r = teardown(["--apply"]);
     assert.notEqual(r.code, 0);
-    assert.match(r.out, /STOP: user@1002\.service is 'deactivating' after systemctl stop — userdel not run/);
+    assert.match(r.out, /STOP: user@59002\.service is 'deactivating' after systemctl stop — userdel not run/);
     assert.doesNotMatch(calls(), /^userdel/m);
   });
 
   test("bozma: a process of the rehearsal's ids appears after the pre-check → the residue check stops (kept from T172o)", () => {
-    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)));
-    writeFileSync(join(fake, "ps_after_stop"), proc(4711, 1002, 1002, "0::/system.slice/docker-late.scope"));
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 59002, 59002, inSlice(59002)));
+    writeFileSync(join(fake, "ps_after_stop"), proc(4711, 59002, 59002, "0::/system.slice/docker-late.scope"));
     const r = teardown(["--apply"]);
     assert.notEqual(r.code, 0);
     assert.match(r.out, /STOP: 1 process\(es\) still run under the rehearsal's ids \(first 5\):\n\s+pid 4711 /);
@@ -1537,10 +1538,10 @@ describe("70-prova.sh teardown — by the rehearsal's units, after a uid pre-che
   // subgid range was never checked on its own
   test("bozma: a process with a gid of the rehearsal's subgid range (not its subuid range) outside its slice → stops before anything", () => {
     writeFileSync(join(fake, "subgid"), "ubuntu:100000:65536\nskinora:165536:65536\nskinora-prova:300000:65536\n");
-    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 1002, 1002, inSlice(1002)) + proc(9, 0, 300005, "0::/system.slice/other.service"));
+    writeFileSync(join(fake, "ps_ids.txt"), proc(100, 59002, 59002, inSlice(59002)) + proc(9, 0, 300005, "0::/system.slice/other.service"));
     for (const r of [teardown(), teardown(["--apply"])]) {
       assert.notEqual(r.code, 0, r.out);
-      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 1002 \/ gid 1002 or its subordinate ranges \(231072\+65536, 300000\+65536\)/);
+      assert.match(r.out, /STOP: uid collision: 1 process\(es\) run with the rehearsal's uid 59002 \/ gid 59002 or its subordinate ranges \(231072\+65536, 300000\+65536\)/);
       assert.match(r.out, /pid 9 uids 0\/0\/0\/0 gids 300005\/300005\/300005\/300005 cgroup 0::\/system\.slice\/other\.service/);
       assert.doesNotMatch(r.out, /DO: |PREVIEW \(not run\): remove the rehearsal/);
     }

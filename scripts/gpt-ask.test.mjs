@@ -226,7 +226,7 @@ describe("buildRecord", () => {
     question: "## Soru\nBu yontem dogru mu?",
     answer: "Kismen. Su varsayim sorunlu...",
     source: "codex",
-    model: "gpt-5.6-sol",
+    model: "gpt-6.3-astra",
     durationMs: 42000,
     usage: "total: 1234",
   });
@@ -238,7 +238,7 @@ describe("buildRecord", () => {
 
   test("kaynagi ve sureyi kaydeder", () => {
     assert.match(record, /\*\*Kaynak:\*\* codex/);
-    assert.match(record, /\*\*Model:\*\* gpt-5\.6-sol/);
+    assert.match(record, /\*\*Model:\*\* gpt-6\.3-astra/);
     assert.match(record, /42\.0 sn/);
   });
 
