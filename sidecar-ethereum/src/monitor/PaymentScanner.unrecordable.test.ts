@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import client from 'prom-client';
 import { WebhookDeliveryError, type SendWebhook } from '../webhook/WebhookClient.js';
 import {
   BUYER,
@@ -16,8 +17,9 @@ import { PaymentScanner } from './PaymentScanner.js';
  * 5xx is read again and holds it, a 200 — `Invalid` included — lets it pass.
  */
 
-/** One more than `decimal(18,6)` holds, in an 18-decimal token. */
+/** One more than `decimal(18,6)` holds: in an 18-decimal token, and in the 6-decimal USDT. */
 const TOO_LARGE = 10n ** 12n * 10n ** 18n;
+const TOO_LARGE_USDT = 10n ** 12n * 10n ** 6n;
 
 /** A junk transfer to one deposit, then a real payment to another; the backend answers junk with `junkStatus`. */
 async function junkThenPayment(junkStatus: 500 | 200) {
@@ -80,5 +82,99 @@ describe('a junk transfer the backend cannot record', () => {
     ]);
     expect(run.sent[0].data.amount).toBe('1000000000000.000000000000000000');
     expect(run.scanner.scannedBlock()).toBe(run.paid.block);
+  });
+});
+
+/**
+ * The same transfers seen from `progress()`, with a backend that answers as the
+ * real one does (measured over HTTP: `UnrecordableTransferTests.cs`): a transfer
+ * its row cannot hold is `Invalid`, and the confirmation of a payment it did
+ * not record is `Unknown`.
+ */
+async function watchedWithRealAnswers() {
+  const h = monitorHarness();
+  const recorded = new Set<unknown>();
+  h.answers.result = ({ event, data }) => {
+    if (event === 'payment.confirmed') return recorded.has(data.txHash) ? 'Applied' : 'Unknown';
+    if (Number(data.amount) >= 1e12) return 'Invalid';
+    recorded.add(data.txHash);
+    return 'Applied';
+  };
+  h.chain.mineTo(100n);
+  h.chain.finalize(100n);
+  await h.scanner.tick();
+  for (const i of [1, 2]) h.arm(deposit(i), { watchFromBlock: 90n });
+  await h.scanner.tick();
+  const finalizeAndTick = async (block: bigint) => {
+    h.chain.mineTo(block);
+    h.chain.finalize(block);
+    await h.scanner.tick();
+  };
+  const okAt = (block: bigint) => ({
+    state: 'OK',
+    deliveredThroughBlock: block,
+    deliveredThroughTime: h.chain.timestampOf(block),
+  });
+  expect(h.scanner.progress(deposit(1))).toEqual(okAt(100n));
+  return { ...h, finalizeAndTick, okAt };
+}
+
+async function refused(tokenClass: string): Promise<number> {
+  const metric = await client.register
+    .getSingleMetric('skinora_ethereum_monitor_refused_events')!
+    .get();
+  return metric.values.find((v) => v.labels.token_class === tokenClass)!.value;
+}
+
+describe('the progress value after a transfer the backend cannot record', () => {
+  it('junk: refused and counted, the deposit stays OK and its time goes on; a later payment is accepted', async () => {
+    const h = await watchedWithRealAnswers();
+    const before = await refused('spam_token');
+    h.chain.mine([{ contract: SPAM, from: BUYER, to: deposit(1), value: TOO_LARGE }]);
+    await h.finalizeAndTick(130n);
+    expect(h.scanner.progress(deposit(1))).toEqual(h.okAt(130n));
+    expect(h.scanner.progress(deposit(2))).toEqual(h.okAt(130n));
+    expect(await refused('spam_token')).toBe(before + 1);
+
+    h.chain.mine([{ contract: USDT, from: BUYER, to: deposit(1), value: 20_400_000n }]);
+    await h.finalizeAndTick(160n);
+    expect(h.sent.map((s) => s.event)).toEqual([
+      'payment.spam_token',
+      'payment.detected',
+      'payment.confirmed',
+    ]);
+    expect(h.scanner.progress(deposit(1))).toEqual(h.okAt(160n));
+  });
+
+  it('the expected token: that deposit is REFUSED_EVENT for good, the other one goes on', async () => {
+    const h = await watchedWithRealAnswers();
+    const before = await refused('expected');
+    h.chain.mine([{ contract: USDT, from: BUYER, to: deposit(1), value: TOO_LARGE_USDT }]);
+    await h.finalizeAndTick(130n);
+    const locked = {
+      state: 'REFUSED_EVENT',
+      deliveredThroughBlock: null,
+      deliveredThroughTime: null,
+    };
+    expect(h.scanner.progress(deposit(1))).toEqual(locked);
+    expect(h.scanner.progress(deposit(2))).toEqual(h.okAt(130n));
+    expect(await refused('expected')).toBeGreaterThan(before);
+
+    await h.finalizeAndTick(160n);
+    expect(h.scanner.progress(deposit(1))).toEqual(locked);
+    expect(h.scanner.progress(deposit(2))).toEqual(h.okAt(160n));
+  });
+
+  it('junk that keeps getting a 5xx is not a refusal: no deposit’s time passes it', async () => {
+    const h = await watchedWithRealAnswers();
+    const junk = h.chain.mine([{ contract: SPAM, from: BUYER, to: deposit(1), value: TOO_LARGE }]);
+    for (let attempt = 1; attempt <= 10; attempt++) h.failAt.set(attempt, 500);
+    for (let i = 0; i < 10; i++) await h.finalizeAndTick(130n);
+    expect(h.sent).toEqual([]);
+    for (const i of [1, 2]) {
+      expect(h.scanner.progress(deposit(i)).deliveredThroughTime ?? 0).toBeLessThan(
+        h.chain.timestampOf(junk.block),
+      );
+    }
   });
 });
