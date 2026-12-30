@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.58** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T183: §8.1 pazar yerinin 15 bildirim türü ve dört hedefi; sayfa hedeflerinde `targetId` null. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.59** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §13 MK1 ve MK2'yi ön yüz sunucusu da ziyaretçi adına çağırır; uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -3344,7 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**. Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; MK1 ve MK2'yi sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 

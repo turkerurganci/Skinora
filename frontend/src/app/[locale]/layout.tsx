@@ -6,7 +6,9 @@ import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { Providers } from "@/lib/providers";
 import { VisitTracker } from "@/components/telemetry/VisitTracker";
-import { THEME_COOKIE, parseTheme } from "@/lib/theme/theme";
+import { THEME_COOKIE, defaultTheme, parseTheme, type Theme } from "@/lib/theme/theme";
+import { SiteStateProvider } from "@/lib/site/SiteState";
+import { isMarketplaceOpen } from "@/lib/market/server/marketServer";
 import "../globals.css";
 
 export async function generateMetadata({
@@ -26,9 +28,17 @@ export async function generateMetadata({
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: [{ color: "#0b0e14" }],
-};
+/** T172i — tema ilk HTML'de: satır içi betik yok, yanıp sönme yok. */
+async function readTheme(): Promise<Theme> {
+  const saved = (await cookies()).get(THEME_COOKIE)?.value;
+  return parseTheme(saved, defaultTheme(await isMarketplaceOpen()));
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  // Pazar yeri kapalıyken bugünkü gibi hep koyu.
+  const light = (await isMarketplaceOpen()) && (await readTheme()) === "light";
+  return { themeColor: [{ color: light ? "#f4f6f9" : "#0b0e14" }] };
+}
 
 export default async function RootLayout({
   children,
@@ -43,8 +53,8 @@ export default async function RootLayout({
     notFound();
   }
 
-  // T172i — tema ilk HTML'de: çerez yoksa koyu. Satır içi betik yok, yanıp sönme yok.
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const theme = await readTheme();
+  const marketplaceOpen = await isMarketplaceOpen();
   const messages = (await import(`@/i18n/messages/${locale}.json`)).default;
 
   return (
@@ -52,7 +62,9 @@ export default async function RootLayout({
       <body className="min-h-screen bg-bg text-fg">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <VisitTracker />
-          <Providers>{children}</Providers>
+          <SiteStateProvider marketplaceOpen={marketplaceOpen} initialTheme={theme}>
+            <Providers>{children}</Providers>
+          </SiteStateProvider>
         </NextIntlClientProvider>
       </body>
     </html>

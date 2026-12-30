@@ -19,6 +19,7 @@ export const TERMS_SECTIONS = [
   "userObligations",
   "visibility",
   "restrictions",
+  "marketplace",
   "masak",
   "liability",
   "indemnity",
@@ -36,6 +37,7 @@ export const PRIVACY_SECTIONS = [
   "dataSharing",
   "blockchainPublic",
   "dataRetention",
+  "marketplace",
   "yourRights",
   "security",
   "cookies",
@@ -43,6 +45,14 @@ export const PRIVACY_SECTIONS = [
   "changes",
   "contact",
 ] as const;
+
+/**
+ * T208 — the marketplace text is part of the page only while the marketplace is
+ * open; until then the pages describe the site as it is.
+ */
+export function visibleSections(keys: readonly string[], marketplaceOpen: boolean): string[] {
+  return keys.filter((key) => marketplaceOpen || key !== "marketplace");
+}
 
 // T167 — "masak" (anchor `#masak`): what Turkish exchanges do to payments and
 // payouts under MASAK Tebliğ 29 / Tedbirler Yönetmeliği m. 24/A; the payment

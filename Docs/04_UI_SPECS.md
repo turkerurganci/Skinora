@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.38** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T183: §7.7 S11'e "Pazar yeri" ikonu ve pazar yeri türlerinin ikon eşlemesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.39** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: pazar yeri başlığı, giriş sayfası, kapalı ekranı ve §11.9 bileşenleri kodda; §7.17 S01 ve alt bilgi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -50,7 +50,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 
 | # | Ekran | Kategori | URL Pattern |
 |---|-------|----------|-------------|
-| S01 | Landing Page | Genel | `/` (pazar yeri açıkken `/private-sale` — hedef, §7.17) |
+| S01 | Landing Page | Genel | `/` (pazar yeri açıkken `/private-sale`, §7.17) |
 | S02 | Steam Login (+ ToS modal) | Genel | `/auth/steam`, `/auth/callback` |
 | S03 | Mobile Authenticator Uyarısı | Genel | `/auth/authenticator-required` |
 | S03a | Erişim Engeli (Geo-Block) | Genel | `/access-denied/geo` |
@@ -76,7 +76,7 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S21 | Audit Log | Admin | `/admin/audit-logs` |
 | S22 | Cüzdanlar | Admin | `/admin/wallets` |
 | S23 | İzleme | Admin | `/admin/monitoring` |
-| S24 | Pazar Yeri *(hedef)* | Pazar yeri | `/market` |
+| S24 | Pazar Yeri *(T208: giriş; süzgeç ve sıralama hedef, T209)* | Pazar yeri | `/market` |
 | S25 | Ürün *(hedef)* | Pazar yeri | `/market/items/:itemSlug` |
 | S26 | Satıcı Profili — Pazar Yeri *(hedef)* | Pazar yeri | `/market/sellers/:sellerId` (SteamID değildir) |
 | S27 | Satışa Koy *(hedef)* | Pazar yeri | `/market/sell` |
@@ -334,6 +334,8 @@ S11 Bildirimler
 > **Yönetici paneli bağlantısı (T172m, backlog `FE-AdminPanelLinkInMainHeader`):** Kullanıcı arayüzünün üst çubuğunda (masaüstü gezinme satırı ve mobil kullanıcı menüsü) "Yönetici paneli" bağlantısı `/{locale}/admin/dashboard`'a gider. Kural AdminGuard'ınkiyle aynıdır: `isAdminRole(me.role)`. Admin olmayan ve giriş yapmamış kullanıcıda bağlantı DOM'da hiç yoktur (gizlenmiş değil, çizilmemiş). Bağlantı erişim vermez; panel sayfaları ve API yetkileri değişmedi.
 
 ### 4.2a Pazar Yeri Navigasyonu (hedef)
+
+> **Durum (T208):** `/`, S24, başlık ve menü bağlantıları kodda. S25–S31 bağlantıları çizilir ama sayfaları T209–T212'de gelir; o zamana kadar 404 verirler.
 
 ```
 [Pazar yeri açıkken `/`] ── girişsiz ──→ S24 Pazar Yeri
@@ -643,7 +645,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 
 **Amaç:** Ziyaretçiyi platforma tanıtmak ve kayıt/giriş yaptırmak.
 
-**Erişim:** Herkese açık (auth gerekmez). Giriş yapmış kullanıcı `/` adresine gelirse S05'e yönlendirilir. *(Hedef: pazar yeri açılınca girişsiz ziyaretçi `/` adresinde S24'ü görür, bu sayfa `/private-sale` adresine taşınır; `/` için girişli kullanıcı kuralı değişmez. `/private-sale` girişli kullanıcıya da açılır, pazar yeri kapalıyken `/`'a yönlendirilir — §7.17.)*
+**Erişim:** Herkese açık (auth gerekmez). Giriş yapmış kullanıcı `/` adresine gelirse S05'e yönlendirilir. *(T208: pazar yeri açıkken girişsiz ziyaretçi `/` adresinde S24'ü görür, bu sayfa `/private-sale` adresindedir; `/` için girişli kullanıcı kuralı değişmez. `/private-sale` girişli kullanıcıya da açılır, pazar yeri kapalıyken `/`'a yönlendirilir — §7.17.)*
 
 **Bilgi Hiyerarşisi:**
 
@@ -1499,7 +1501,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 ### 7.8 Pazar Yeri Ekranları — Ortak Kurallar
 
-> **Durum: hedef — henüz uygulanmadı** (02 §24, 03 §13). S24–S32 bu durumdadır. Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
+> **Durum:** bu bölümün başlığı, kapalı ekranı, ağ ve ölçü gösterimi ile S24'ün girişi **kodda (T208)**; kalanı hedef (02 §24, 03 §13; S24'ün süzgeçleri, S25–S32). Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
 
 **Pazar yeri başlığı (S24–S31):**
 
@@ -1536,6 +1538,8 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 **Ölçü gösterimi:** tanımlar 02 §24.3'tedir. 3 sipariş eşiği her ölçünün kendi paydasına uygulanır; eşiğin altındaki ölçünün yerine "Yeni satıcı" yazar, öteki ölçü yine gösterilir. İkisi de eşiğin altındaysa "Yeni satıcı" bir kez yazar. Puanı oluşmamış satıcıda puan yerine "Puanı henüz yok" yazar; 0 gösterilmez.
 
+**Yasaklı ülke (T208):** pazar yeri sayfaları S03a'yı çizer, adres değişmez; ilk HTML'de pazar yeri başlığı, ürün, fiyat ve satıcı yoktur. Ülke kuralı girişli kullanıcıya uygulanmadığı (07 §13.3) ve oturum yalnız tarayıcıda bilindiği için girişli kullanıcıda sayfa, S03a yerine yükleniyor göstergesini çizip bir kez daha sorar.
+
 **Hitap:** pazar yeri metinleri "sen" dilindedir ve "eşya" der (onaylanan taslak). P2P ekranlarının "siz" dili ve "item" sözcüğü değişmez.
 
 **Pazar yeri kapalıyken:**
@@ -1545,7 +1549,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 | S24, S25, S26, S28 | "Pazar yeri şu an kapalı. Verilmiş ve onaylanmış siparişler sürüyor." + girişliyse "Siparişlerim" ve "Özel satış" bağlantıları. Ürün, fiyat ve satıcı verisi dönmez |
 | S27 | Aynı metin, form gösterilmez |
 | S29, S30, S31 | Çalışır. S30'da ilanlar "Pazar yeri kapalı" nedeniyle gizli görünür; yalnız kaldırma açıktır (öneriyle kaydedildi — ⚠) |
-| Menüler | Süren siparişi ya da ilanı olmayan kullanıcıda pazar yeri bağlantıları çizilmez (kaynak: 07 MK13 `openOrderCount`, `listingCount`) |
+| Menüler | Süren siparişi ya da ilanı olmayan kullanıcıda pazar yeri bağlantıları çizilmez (kaynak: 07 MK13 `openOrderCount`, `listingCount`). **T208:** kapalıyken P2P başlığında ve menüsünde hiç çizilmez; siparişi ya da ilanı olanda kalması T212'dedir |
 
 **Askıdaki hesap (kısıtlı oturum):** S24–S26 herkese açık hâliyle gezilir. S29, S30 ve S31 salt okunur açılır, bütün eylemler gizlenir. S27 ve S28 → S03d (öneriyle kaydedildi — ⚠). Onay bekleyen siparişleri askı anında kapanmıştır (03 §13.15).
 
@@ -1984,9 +1988,11 @@ Toplu eylemler: **Seçilenlerin fiyatını değiştir** (en ucuza eşitle / yüz
 
 P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dışında değişmez (02 §24.1 istisna 8–10 ve 14). Bütün siteyi etkileyen tek görünüş değişikliği varsayılan temanın açık olmasıdır (§11.9).
 
+> **Durum (T208):** Başlık (S05–S11), S01, S02'nin pazar yerinden dönüşü ve Alt bilgi satırları kodda. Kalan satırlar hedef (T212, T214).
+
 | Ekran | Etki |
 |---|---|
-| Başlık (S05–S11) | Başa "Pazar yeri" bağlantısı eklenir; Panel, "Yeni işlem" ve diğerleri yerinde kalır. Hesap menüsüne "Siparişlerim" ve "Satıcı paneli" eklenir. Pazar yeri kapalıysa §7.8 kuralı |
+| Başlık (S05–S11) | Başa "Pazar yeri" bağlantısı eklenir; Panel, "Yeni işlem" ve diğerleri yerinde kalır. Hesap menüsüne "Siparişlerim" ve "Satıcı paneli" eklenir. Pazar yeri kapalıysa §7.8 kuralı. **Açıkken** bağlantı satırı 1024 px'ten itibaren görünür, altında hesap menüsündedir: satır 768 px'te "Yeni işlem" düğmesinin altına giriyordu. **Kapalıyken** eşik bugünkü gibi 768 px'tir (T208) |
 | S01 Açılış | Pazar yeri **açıkken** girişsiz ziyaretçi `/` adresinde S24'ü görür; **giriş yapmış kullanıcı bugünkü gibi S05'e gider.** S01 `/private-sale` adresinde özel satış tanıtımı olarak kalır, içeriği değişmez (02 §24.1 istisna 8); giriş yapmış kullanıcı da bu adreste sayfayı görür. **Kapalıyken** `/` bugünkü gibidir (girişsize S01, girişliye S05), `/private-sale` ise `/`'a yönlendirilir (öneriyle kaydedildi — ⚠) |
 | S02 Giriş | Dönüş adresi varsa oraya (S27, S28, S29); S24, S25 ya da S26'dan girişte bulunulan sayfaya; yoksa bugünkü gibi S05 |
 | S05 Panel | Yalnız P2P işlemlerini listeler. Puan ve başarı oranı iki kanalı birlikte sayar (02 §24.1 istisna 1) |
@@ -2792,7 +2798,7 @@ Bu bölüm görsel dili tanımlar; sonraki her ön yüz işi buna uyar. Kaynak k
 
 ### 11.2 Kontrast (ölçülen)
 
-`node frontend/scripts/contrast-check.mjs` belirteçleri `globals.css`'ten okur; iki temada bütün metin/zemin çiftlerini ve yumuşak zeminleri (`*-soft`: rozet, uyarı ve bildirim kutusu; her opak zeminin üstüne saydamlığıyla bindirilerek, kendi `*-text` rengi ve `fg` / `fg-muted` ile) hesaplar, AA altında hata verir. 2026-12-12 sonucu (188 çift): opak zeminde en düşük 4,83:1 (koyu: `fg-subtle` üstü `raised`; açık: tehlike düğmesi), yumuşak zeminde en düşük 4,53:1 (açık: `accent-text` üstü `accent-soft` / `surface-2`; bunun için açık temada `accent-soft` saydamlığı 0,10 → 0,08), koyuda en düşük 5,27:1; hepsi ≥ 4,5:1.
+`node frontend/scripts/contrast-check.mjs` belirteçleri `globals.css`'ten okur; iki temada bütün metin/zemin çiftlerini ve yumuşak zeminleri (`*-soft`: rozet, uyarı ve bildirim kutusu; her opak zeminin üstüne saydamlığıyla bindirilerek, kendi `*-text` rengi ve `fg` / `fg-muted` ile) hesaplar, AA altında hata verir. T208 pazar yerinin bant ve görsel zemini çiftlerini ekledi (204 çift, AA altı yok). 2026-12-12 sonucu (188 çift): opak zeminde en düşük 4,83:1 (koyu: `fg-subtle` üstü `raised`; açık: tehlike düğmesi), yumuşak zeminde en düşük 4,53:1 (açık: `accent-text` üstü `accent-soft` / `surface-2`; bunun için açık temada `accent-soft` saydamlığı 0,10 → 0,08), koyuda en düşük 5,27:1; hepsi ≥ 4,5:1.
 
 ### 11.3 Yazı ve sayılar
 
@@ -2851,7 +2857,9 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 - Alıcı ödeme sonrası: önce teklifi tanıma rehberi (gönderen, içerik, karşılığında bir şey istenmez), "Teslim Aldım" ikincil düğme.
 - Basılamayan ve sebebi gösterilmeyen düğme (İptal, İtiraz) gizlenir; geri sayım kimin süresi olduğunu söyler.
 
-### 11.9 Pazar yeri görünüşü (hedef)
+### 11.9 Pazar yeri görünüşü
+
+> **Durum: kodda (T208).** Bileşenler `frontend/src/components/market`, örnekleri geliştirme ortamında `/dev/components#market`. Teklif kutusu, aşınma çubuğu, sipariş ilerlemesi, anahtar, etiket ve ağ seçimi henüz hiçbir ekranda kullanılmaz (T209–T212 kullanacak).
 
 Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve anlam renkleri §11.1–§11.3'tür; taslak bugünkü temadan türetildi. **Aşağıdakiler yalnız S24–S31'de geçerlidir; P2P ekranlarının yerleşimi ve ortak bileşenlerin kuralları değişmez. Tek istisna "Varsayılan tema" satırıdır: o bütün siteyi etkiler.**
 
@@ -2866,7 +2874,7 @@ Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve 
 | Başlık | Tek satır, 64 px | İki satır: arama (72) + kategoriler (44) | Pazar yerine özgü başlık (§7.8) |
 | Birincil düğme | Sayfada tek | "Ara" + sayfanın eylemi | Arama alanına bitişik "Ara" sayılmaz. Teklif satırlarında "Satın al" `outline`, kutuda `primary` |
 | Eşya görseli | Nadirlik ışığı + alt şerit | Nötr zemin, adın yanında 8 px nadirlik karesi | Pazar yerinde nötr zemin: yan yana çok kartta ışık fiyatı bastırıyor. `ItemImage`'a seçenek olarak eklenir |
-| Varsayılan tema | Koyu | Açık | Pazar yeri açıldığında **bütün sitenin** varsayılanı açık olur; kullanıcının kayıtlı `sk_theme` tercihi korunur. Gerekçe: aynı sitede sayfadan sayfaya tema değişmesin. O zamana kadar bugünkü kural (koyu) sürer (öneriyle kaydedildi — ⚠) |
+| Varsayılan tema | Koyu | Açık | Pazar yeri açıldığında **bütün sitenin** varsayılanı açık olur; kullanıcının kayıtlı `sk_theme` tercihi korunur. Gerekçe: aynı sitede sayfadan sayfaya tema değişmesin. Kapalıyken bugünkü kural (koyu) sürer (öneriyle kaydedildi — ⚠). Tema ilk HTML'e yazılır; açık mı bilgisi ön yüz sunucusunda 15 saniye tutulur, en çok 60 saniye eskiyebilir (⚠, 05 §12.12; T208) |
 | Tablo, dar ekran | Kart (§9.4) | Yatay kaydırma | Kart |
 
 **Yeni belirteçler:**

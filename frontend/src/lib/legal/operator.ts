@@ -79,7 +79,14 @@ export const SUPPORT_EMAIL = "support@getskinora.com";
 export const SUPPORT_HREF = process.env.NEXT_PUBLIC_SUPPORT_URL ?? `mailto:${SUPPORT_EMAIL}`;
 
 /** Date shown as "last updated" on the legal pages (ISO, yyyy-mm-dd). */
-export const LEGAL_TEXT_DATE = "2026-12-27";
+export const LEGAL_TEXT_DATE = "2026-12-30";
+
+/**
+ * T208 — the marketplace sections of the terms and the privacy page are a draft
+ * until the owner puts them in force (Docs/plan/11_F10.md, owner question 9).
+ * Then: set this to `true`, bump the date above and `NEXT_PUBLIC_TOS_VERSION`.
+ */
+export const MARKETPLACE_TEXT_IN_FORCE = false;
 
 export function isOperatorInfoComplete(info: OperatorInfo = OPERATOR_INFO): boolean {
   return REQUIRED_OPERATOR_FIELDS.every((field) => info[field].trim() !== "");

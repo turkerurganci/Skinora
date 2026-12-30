@@ -4,6 +4,10 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T208 ✓ (PR #459, doğrulama tur 1 PASS; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Kapanışta: açıkken P2P başlığında tablet örtüşmesi giderildi, arka uç donunca sayfalar beklemez, bozuk cevap hata ekranıdır.
+
+**Önceki güncelleme:** 2026-12-30 — T208 ⏳ (PR #459; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-30 — T198 ✓ (PR #458, doğrulama tur 1 PASS; F10; ⚠ PARA): Ethereum servisi iki yeni soruya cevap verir: adres hangi ana kadar okunup backend'e kabul ettirildi ve 24 saatlik gönderim tavanından ne kaldı. Emin olunamayan her hâl "bekle" ya da "yer yok"tur. Kabul edilmeyen bildirim ve yanlış ağ para alarmı verir. Geçiş yok. T199, `fix/spam-token-amount` birleşmeden başlamaz.
 
 **Önceki güncelleme:** 2026-12-30 — T198 ⏳ (PR #458; F10; ⚠ PARA): Ethereum servisi iki yeni soruya cevap verir: adres hangi ana kadar okunup backend'e kabul ettirildi ve 24 saatlik gönderim tavanından ne kaldı. Emin olunamayan her hâl "bekle" ya da "yer yok"tur. Kabul edilmeyen bildirim ve yanlış ağ para alarmı verir. Geçiş yok. Doğrulama bekliyor.

@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — Çöp token düzeltmesi (PR #PRNO; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı da durdurmaz. Geçiş yok. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-30 — Çöp token düzeltmesi (PR #460; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı da durdurmaz. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -444,7 +444,7 @@
 | T205 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
-| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⬚ Bekliyor |
+| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ✓ Tamamlandı — PR #459, doğrulama tur 1 PASS (2026-12-30) |
 | T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
 | T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |

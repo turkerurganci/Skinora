@@ -54,6 +54,17 @@ describe("nginx.conf trusts exactly one tunnel connector address (T162)", () => 
     assert.match(CONF_TEXT, /^\s*real_ip_header\s+CF-Connecting-IP\s*;/m);
     assert.doesNotMatch(CONF_TEXT, /X-Forwarded-Proto\s+\$scheme/, "the backend's scheme comes from $skinora_forwarded_proto");
   });
+
+  // T208 — the frontend passes X-Real-IP and X-Country-Code on to the backend
+  // (visitorHeaders.ts), so `location /` must overwrite both. A header nginx
+  // does not name would reach the frontend as the browser wrote it.
+  test("location / overwrites the address and the country the frontend passes on", () => {
+    const block = CONF_TEXT.match(/^ {8}location \/ \{\n([\s\S]*?)^ {8}\}/m)?.[1];
+    assert.ok(block, "location / not found");
+    assert.match(block, /^\s*proxy_set_header X-Real-IP \$remote_addr;/m);
+    assert.match(block, /^\s*proxy_set_header X-Country-Code \$skinora_edge_country;/m);
+    assert.match(block, /^\s*proxy_set_header CF-IPCountry "";/m);
+  });
 });
 
 const HAS_DOCKER = spawnSync("docker", ["info"], { encoding: "utf8" }).status === 0;
@@ -94,6 +105,9 @@ const CF_HEADERS = (proto) => [
   "-H", `X-Forwarded-For: ${VISITOR}`,
   "-H", `X-Forwarded-Proto: ${proto}`,
   "-H", "CF-IPCountry: TR",
+  // T208 — the names nginx itself writes; a client's own values must never survive.
+  "-H", "X-Real-IP: 198.51.100.66",
+  "-H", "X-Country-Code: ZZ",
   "-H", "Host: getskinora.com",
 ];
 
@@ -184,6 +198,7 @@ describe("nginx edge behind the Cloudflare tunnel (T162)", { skip: !HAS_DOCKER &
     const h = parse(curlFrom(CONNECTOR, "/", "https").body);
     assert.equal(h.rip, VISITOR);
     assert.equal(h.proto, "https");
+    assert.equal(h.cc, "TR", "the country block on marketplace pages reads this");
   });
 
   test("connector: plain http through Cloudflare is redirected to https on the same host and path", () => {
