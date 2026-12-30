@@ -15,6 +15,7 @@ public static class MarketplaceModule
         return services
             .AddMarketplaceAccounts()
             .AddMarketplaceListings()
+            .AddMarketplacePricing()
             .AddMarketplaceOrders()
             .AddMarketplacePayments()
             .AddMarketplaceAdministration();

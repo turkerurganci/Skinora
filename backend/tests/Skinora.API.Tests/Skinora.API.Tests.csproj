@@ -28,6 +28,7 @@
   <ItemGroup>
     <!-- T189 - the marketplace rows are seeded the same way in both projects. -->
     <Compile Include="..\Skinora.Marketplace.Tests\Common\MarketplaceSeed.cs" Link="Common\MarketplaceSeed.cs" />
+    <Compile Include="..\Skinora.Marketplace.Tests\Common\ScriptedSteam.cs" Link="Common\ScriptedSteam.cs" />
   </ItemGroup>
 
   <ItemGroup>
