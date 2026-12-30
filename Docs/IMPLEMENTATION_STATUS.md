@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T209 ⏳ yapım bitti, doğrulama bekliyor (PR #PRNO; F10): pazar yerinin liste, ürün ve satıcı profili ekranları; süzgeç, sıralama ve sayfa adreste, satıcının Steam kimliği hiçbir yanıtta yok.
+**Son güncelleme:** 2026-12-31 — T209 ⏳ yapım bitti, doğrulama bekliyor (PR #461; F10): pazar yerinin liste, ürün ve satıcı profili ekranları; süzgeç, sıralama ve sayfa adreste, satıcının Steam kimliği hiçbir yanıtta yok.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -445,7 +445,7 @@
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
 | T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ✓ Tamamlandı — PR #459, doğrulama tur 1 PASS (2026-12-30) |
-| T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⏳ Devam ediyor — PR #PRNO, doğrulama bekliyor |
+| T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⏳ Devam ediyor — PR #461, doğrulama bekliyor |
 | T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |
 | T212 | Satıcı paneli, alıcının siparişleri (S30, S31) ve pazar yerinin var olan kullanıcı ekranlarına etkisi | ⬚ Bekliyor |
