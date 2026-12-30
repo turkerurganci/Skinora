@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -50,9 +53,69 @@ public class MarketplacePriceClientCompositionTests : IClassFixture<HangfireBypa
         Assert.Contains(scope.ServiceProvider.GetServices<IHostedService>(), s => s is MarketplacePriceCheckJobRegistrar);
     }
 
-    private IServiceProvider Host(string provider) => _factory.WithWebHostBuilder(builder =>
+    /// <summary>
+    /// 08 §11.9 — Steam answers 429 to this request without a language header
+    /// (measured 2026-12-30). P2P's request stays as it was before T188 (O1).
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task On_The_Wire_Only_The_Marketplaces_Request_Names_A_Language()
+    {
+        using var steam = new RecordingServer();
+        using var scope = Host("steam-market", steam.Address).CreateScope();
+        const string requestLine =
+            "GET /market/priceoverview/?appid=730&currency=1&market_hash_name=AK-47%20%7C%20Redline HTTP/1.1";
+
+        async Task<string[]> SentByAsync(ISteamMarketPriceClient client)
+        {
+            var received = steam.ReceiveAsync("""{"success":true,"median_price":"$13.10"}""");
+            Assert.Equal(13.10m, (await client.GetPriceAsync("AK-47 | Redline")).EffectivePrice);
+            return await received;
+        }
+
+        Assert.Equal(
+            [requestLine, "Accept-Language: en-US", $"Host: {steam.Host}"],
+            Sorted(await SentByAsync(scope.ServiceProvider
+                .GetRequiredKeyedService<ISteamMarketPriceClient>(PricingRegistration.SteamClientName))));
+        Assert.Equal(
+            [requestLine, $"Host: {steam.Host}"],
+            Sorted(await SentByAsync(scope.ServiceProvider.GetRequiredService<ISteamMarketPriceClient>())));
+
+        static string[] Sorted(string[] lines) =>
+            [lines[0], .. lines.Skip(1).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>A local server that keeps the exact lines of the request it is sent.</summary>
+    private sealed class RecordingServer : IDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+
+        public RecordingServer() => _listener.Start();
+
+        public string Host => _listener.LocalEndpoint.ToString()!;
+
+        public string Address => $"http://{Host}";
+
+        public async Task<string[]> ReceiveAsync(string body)
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var connection = await _listener.AcceptTcpClientAsync(limit.Token);
+            await using var stream = connection.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII);
+            var lines = new List<string>();
+            while (await reader.ReadLineAsync(limit.Token) is { Length: > 0 } line) lines.Add(line);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"), limit.Token);
+            return [.. lines];
+        }
+
+        public void Dispose() => _listener.Dispose();
+    }
+
+    private IServiceProvider Host(string provider, string? steamAddress = null) => _factory.WithWebHostBuilder(builder =>
     {
         builder.UseSetting("SteamMarket:Provider", provider);
+        if (steamAddress is not null) builder.UseSetting("SteamMarket:BaseUrl", steamAddress);
         builder.ConfigureServices(services =>
         {
             services.Remove(services.Single(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>)));

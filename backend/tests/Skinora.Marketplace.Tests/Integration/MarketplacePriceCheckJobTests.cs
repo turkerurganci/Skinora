@@ -138,6 +138,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         { "decimal comma", () => ScriptedSteam.Body(Json("$12,50")) },
         { "point as thousands", () => ScriptedSteam.Body(Json("$1.234,56")) },
         { "a number, not text", () => ScriptedSteam.Body("""{"success":true,"median_price":1310}""") },
+        { "half a character", () => ScriptedSteam.Body("""{"success":true,"median_price":"\ud800"}""") },
         { "html", () => ScriptedSteam.Body("<html>Sorry!</html>") },
         { "cut off", () => ScriptedSteam.Body("""{"success":true,"median_pri""") },
         { "null", () => ScriptedSteam.Body("null") },

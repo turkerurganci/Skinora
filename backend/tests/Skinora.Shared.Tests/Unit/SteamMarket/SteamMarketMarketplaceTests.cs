@@ -76,6 +76,14 @@ public class SteamMarketMarketplaceTests
     public void Without_Success_True_There_Is_No_Price(string json) =>
         Assert.Throws<SteamMarketPermanentException>(() => Parse(json));
 
+    /// <summary>Half a surrogate pair is valid JSON, but not text: reading it throws.</summary>
+    [Theory]
+    [InlineData("""{"success":true,"median_price":"\ud800"}""")]
+    [InlineData("""{"success":true,"median_price":"$13.10","lowest_price":"$\udc00"}""")]
+    [InlineData("""{"success":true,"median_price":"$13.10","\ud800 a long field name":1}""")]
+    public void Broken_Text_Is_A_Failure(string json) =>
+        Assert.Throws<SteamMarketPermanentException>(() => Parse(json));
+
     // ---------------- the shared limit ----------------
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));

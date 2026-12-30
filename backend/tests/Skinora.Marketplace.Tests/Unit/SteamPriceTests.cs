@@ -75,14 +75,33 @@ public class SteamPriceTests
         VerifyRuns(3);
     }
 
+    /// <summary>
+    /// A product that finds the list full keeps its normal turn: no run starts for it and
+    /// nobody is pushed out. The ones on the list can still be looked at again.
+    /// </summary>
     [Fact]
-    public void The_Viewed_List_Is_Bounded()
+    public void A_Full_List_Takes_No_New_Product_Until_A_Look_Ends()
     {
+        var scheduler = new Mock<IBackgroundJobScheduler>();
         var viewed = new ViewedProducts(_clock);
-        Assert.True(viewed.Add([.. Enumerable.Range(0, ViewedProducts.Capacity).Select(_ => Guid.NewGuid())]));
+        var requests = new SteamPriceRequests(viewed, scheduler.Object, NullLogger<SteamPriceRequests>.Instance);
+        void VerifyRuns(int count) => scheduler.Verify(
+            s => s.Enqueue(It.IsAny<Expression<Action<MarketplacePriceCheckJob>>>()), Times.Exactly(count));
+        Guid[] first = [.. Enumerable.Range(0, 200).Select(_ => Guid.NewGuid())];
+        var late = Guid.NewGuid();
+        requests.Request(first);
+        VerifyRuns(1);
 
-        Assert.False(viewed.Add([Guid.NewGuid()]));
-        Assert.Equal(ViewedProducts.Capacity, viewed.Current().Count);
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        requests.Request([first[0], late]);
+        VerifyRuns(1);
+        Assert.Equal(first.Order(), viewed.Current().Order());
+
+        // Only the product looked at again is left, and there is room.
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        requests.Request([late]);
+        VerifyRuns(2);
+        Assert.Equal(new[] { first[0], late }.Order(), viewed.Current().Order());
     }
 
     [Fact]
