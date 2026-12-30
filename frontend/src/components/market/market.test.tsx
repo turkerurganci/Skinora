@@ -138,6 +138,17 @@ describe("MarketHeader (04 §7.8)", () => {
     );
   });
 
+  // 04 §7.8: 1024 px'in altında üst iki satır sayfayla kayar, kategori satırı kalır.
+  it("below 1024 px the rows above the categories scroll away and come back for the keyboard", () => {
+    show(<MarketHeader />);
+    const header = screen.getByTestId("market-header");
+    const above = screen.getByTestId("market-categories").previousElementSibling!;
+    expect(header).toHaveClass("sticky", "top-0", "max-lg:has-[:focus-visible]:top-0");
+    // As far up as the rows are high.
+    const height = [...above.classList].find((name) => /^h-\d+$/.test(name))!;
+    expect(header).toHaveClass(`max-lg:-top-${height.slice(2)}`);
+  });
+
   it("gives a signed-in user selling, notifications and the whole menu", () => {
     Object.assign(auth, { isAuthenticated: true, isAdmin: true });
     show(<MarketHeader unreadNotifications={2} />);

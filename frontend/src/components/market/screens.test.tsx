@@ -220,6 +220,102 @@ describe("S24 list", () => {
     expect(lastAddress()).toBe("/tr/market?q=red&category=RIFLE");
   });
 
+  it("the panel's 'Temizle' also empties a range that was typed wrong", () => {
+    const price = () => panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
+    const typeWrong = () => {
+      fireEvent.change(price(), { target: { value: "abc" } });
+      fireEvent.submit(price().closest("form")!);
+      expect(screen.getByRole("alert")).toHaveTextContent("Yalnız sayı yaz");
+    };
+    const expectEmpty = () => {
+      expect(price()).toHaveValue("");
+      expect(price()).toHaveAttribute("aria-invalid", "false");
+      expect(screen.queryByRole("alert")).toBeNull();
+    };
+    draw(home());
+    fireEvent.click(screen.getByTestId("open-filters"));
+    typeWrong();
+    fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
+    expectEmpty();
+    expect(nav.push).not.toHaveBeenCalled(); // the address had nothing to clear
+    fireEvent.click(screen.getByTestId("show-products"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    draw(home(), { statTrak: "true" });
+    fireEvent.click(screen.getByTestId("open-filters"));
+    typeWrong();
+    fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
+    expectEmpty();
+    expect(lastAddress()).toBe("/tr/market");
+    cleanup();
+
+    // The same for the way out of an empty list.
+    draw(home({ items: 0 }), { statTrak: "true" });
+    typeWrong();
+    fireEvent.click(screen.getByRole("link", { name: "Süzgeçleri temizle" }));
+    expectEmpty();
+  });
+
+  it("the panel's 'Temizle' takes a wrong range out of the address", () => {
+    draw(
+      { kind: "open", status: STATUS, products: null, reason: "invalidQuery" },
+      { priceMin: "x" },
+    );
+    fireEvent.click(screen.getByTestId("open-filters"));
+    fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
+    expect(lastAddress()).toBe("/tr/market");
+  });
+
+  it("the place of a range's message is there before the message", () => {
+    draw(home());
+    const form = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" }).closest("form")!;
+    const place = within(form).getByTestId("range-message");
+    // Every message it can carry is laid out in it, unseen and unread.
+    for (const text of ["En az, en çoktan büyük olamaz", "Yalnız sayı yaz"]) {
+      const room = within(place).getByText(text);
+      expect(room).toHaveClass("invisible");
+      expect(room).toHaveAttribute("aria-hidden", "true");
+    }
+    fireEvent.change(within(form).getAllByRole("textbox")[0], { target: { value: "abc" } });
+    fireEvent.submit(form);
+    expect(within(place).getByRole("alert")).toHaveTextContent("Yalnız sayı yaz");
+  });
+
+  it("leaving a range with the mouse applies it with the click, not under it", () => {
+    vi.useFakeTimers();
+    try {
+      draw(home());
+      const price = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
+      const other = panel().getByRole("checkbox", { name: "Souvenir" });
+      const press = (value: string) => {
+        fireEvent.change(price, { target: { value } });
+        fireEvent.pointerDown(other);
+        fireEvent.blur(price, { relatedTarget: other });
+      };
+      press("5");
+      expect(nav.push).not.toHaveBeenCalled();
+      fireEvent.pointerUp(other);
+      fireEvent.click(other);
+      expect(nav.push.mock.calls[0][0]).toBe("/tr/market?priceMin=5");
+      vi.runAllTimers();
+      expect(nav.push).toHaveBeenCalledTimes(2);
+      // Let go without a click: applied all the same.
+      nav.push.mockClear();
+      press("7");
+      fireEvent.pointerUp(document.body);
+      vi.runAllTimers();
+      expect(lastAddress()).toContain("priceMin=7");
+      // Without the mouse there is nothing to wait for.
+      nav.push.mockClear();
+      fireEvent.change(price, { target: { value: "8" } });
+      fireEvent.blur(price, { relatedTarget: other });
+      expect(lastAddress()).toContain("priceMin=8");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("grid or rows is remembered for the next page", () => {
     draw(home());
     expect(screen.getAllByTestId("product-card")).toHaveLength(1);
@@ -315,6 +411,7 @@ describe("S25", () => {
             totalAmount: "34.43",
             seller: seller(),
             isOwn: offers.some((o) => o.isOwn && o.listingId === "l1"),
+            severalNetworks: offers.some((o) => o.sellableNetworks.length > 1),
           }
         : null,
       offers: { items: offers, totalCount: offers.length, page: 1, pageSize: 20 },
@@ -334,6 +431,44 @@ describe("S25", () => {
     expect(box().getByText("Ağ ücreti").nextSibling).toHaveTextContent("Yok");
     expect(box().getByText(messages.marketProduct.box.networkNote)).toBeInTheDocument();
     expectNoPrivateLink();
+  });
+
+  it("the note on several networks stays on a page without the cheapest row", async () => {
+    const NOTE = messages.marketProduct.box.networkNote;
+    const both = offer({ sellableNetworks: ["TRON", "ETHEREUM"] });
+    const second = product([offer()]);
+    if (second.kind !== "open") throw new Error();
+    second.data.offers.items = [offer({ listingId: "l2", isCheapest: false })];
+    second.data.cheapestOffer!.severalNetworks = null;
+    const site = (access: MarketPageAccess<MarketProductPage>, page: number) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="tr" messages={messages}>
+          <MarketProduct itemSlug={ITEM.itemSlug} access={access} query={{ sort: "price", page }} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    // Seen on the first page, remembered on the second.
+    const { rerender } = render(site(product([both]), 1));
+    expect(box().getByText(NOTE)).toBeInTheDocument();
+    rerender(site(second, 2));
+    expect(box().getByText(NOTE)).toBeInTheDocument();
+    // Another offer is the cheapest now: nothing is known about it.
+    const other = structuredClone(second);
+    other.data.cheapestOffer!.listingId = "l9";
+    rerender(site(other, 2));
+    expect(box().queryByText(NOTE)).toBeNull();
+    cleanup();
+    // Opened at the second page: not known, not written.
+    draw(second);
+    expect(box().queryByText(NOTE)).toBeNull();
+    cleanup();
+    // The browser's own answer knows it.
+    auth.isAuthenticated = true;
+    const own = structuredClone(second);
+    own.data.cheapestOffer!.severalNetworks = true;
+    api.fetchMarketProduct.mockResolvedValue(own);
+    draw(second);
+    await waitFor(() => expect(box().getByText(NOTE)).toBeInTheDocument());
   });
 
   it("signed out, 'Satın al' comes back to the same offer after sign-in", () => {
@@ -502,6 +637,26 @@ describe("S26", () => {
     draw(page({ labels: ["STEAM_SIGN_IN"] }, 0));
     const listings = screen.getByRole("region", { name: "İlanları" });
     expect(listings.textContent).toBe("İlanlarıŞu an satışta ilanı yok.");
+  });
+
+  it("no new orders: the cards stay and lead to the product, nothing calls to buy", async () => {
+    const congested = { ...page(), status: { ...STATUS, acceptsNewOrders: false } };
+    draw(congested);
+    const card = () => screen.getByTestId("listing-card");
+    expect(card()).toHaveAttribute("href", "/tr/market/items/ak-47-redline");
+    expect(card()).toHaveAttribute("data-track", "MARKET_PRODUCT_OPEN");
+    expect(card()).toHaveTextContent("33.75 USDT");
+    expect(screen.queryByText("Hemen al")).toBeNull();
+    expect(screen.getByText(messages.marketHome.congested)).toBeInTheDocument();
+    cleanup();
+    auth.isAuthenticated = true;
+    api.fetchMarketSeller.mockResolvedValue({
+      ...congested,
+      data: { ...congested.data, isOwn: true },
+    });
+    draw(congested);
+    await waitFor(() => expect(card()).toHaveTextContent("Düzenle"));
+    expect(card()).toHaveAttribute("href", "/tr/market/selling");
   });
 
   it("one's own profile says how buyers see it and leads to the selling page", async () => {

@@ -120,6 +120,26 @@ describe("fetchMarketProduct and fetchMarketSeller", () => {
     ]);
   });
 
+  it("whether the cheapest takes several networks: from its row, else from that same answer", async () => {
+    const several = { sellableNetworks: ["TRON", "ETHEREUM"] };
+    const ask = async (...answers: object[]) => {
+      apiClient.mockReset();
+      for (const one of answers) apiClient.mockResolvedValueOnce(one);
+      const page = await fetchMarketProduct("ak", { sort: "price", page: 2 }, known);
+      return page.kind === "open" && page.data.cheapestOffer?.severalNetworks;
+    };
+    await expect(ask(answer([offer("cheap", several)]))).resolves.toBe(true);
+    await expect(ask(answer([offer("cheap")]))).resolves.toBe(false);
+    const elsewhere = answer([offer("other", several)]);
+    await expect(ask(elsewhere, answer([offer("cheap", several)]))).resolves.toBe(true);
+    await expect(ask(elsewhere, answer([offer("cheap")]))).resolves.toBe(false);
+    // The second question was not answered, or another offer is the cheapest by now.
+    await expect(ask(elsewhere, {})).resolves.toBeNull();
+    const moved = answer([offer("new", several)]);
+    moved.cheapestOffer.listingId = "new";
+    await expect(ask(elsewhere, moved)).resolves.toBeNull();
+  });
+
   it("a missing seller and an address nothing can have are both 'not found'", async () => {
     apiClient.mockRejectedValueOnce(
       new ApiError({ code: "SELLER_NOT_FOUND", message: "x", details: null }, "t", 404),
