@@ -23,8 +23,8 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     public static readonly TimeSpan ClearLifetime = TimeSpan.FromHours(24);
     public static readonly TimeSpan InventoryLifetime = TimeSpan.FromMinutes(5);
 
-    /// <summary>A slow Redis must not cost more than the read it saves.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(250);
+    /// <summary>A slow Redis must not cost more than the read it saves. Changed only by tests.</summary>
+    public TimeSpan Patience { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Raise when <see cref="StoredInventory"/> or an item in it changes.</summary>
     private const int InventoryVersion = 1;
@@ -41,7 +41,8 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
 
     // KEYS[1] entries by start time. ARGV: type, now, window, count, limit,
     // selling limit, 's' or 'b' (selling or not), unique part of the names.
-    // Returns 0 when counted, otherwise the milliseconds until there is room.
+    // Counts as many as there is room for. Returns that number and, when it is
+    // less than asked, the milliseconds until there is room for one more.
     private const string StartReadsScript = DropOtherTypes + @"
         local now, window, count = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
         redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
@@ -52,19 +53,21 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
             all[#all + 1] = at
             if string.sub(entries[i], 1, 1) == 's' then selling[#selling + 1] = at end
         end
-        local wait = 0
-        local function check(times, limit)
-            local over = #times + count - limit
-            if over > 0 then wait = math.max(wait, (times[over] or now) + window - now) end
+        local limits = { { all, tonumber(ARGV[5]) } }
+        if ARGV[7] == 's' then limits[2] = { selling, tonumber(ARGV[6]) } end
+        local room, wait = count, 0
+        for _, l in ipairs(limits) do room = math.max(0, math.min(room, l[2] - #l[1])) end
+        if room < count then
+            for _, l in ipairs(limits) do
+                local over = #l[1] + room + 1 - l[2]
+                if over > 0 then wait = math.max(wait, (l[1][over] or now) + window - now) end
+            end
         end
-        check(all, tonumber(ARGV[5]))
-        if ARGV[7] == 's' then check(selling, tonumber(ARGV[6])) end
-        if wait > 0 then return math.ceil(wait) end
-        for i = 1, count do
+        for i = 1, room do
             redis.call('ZADD', KEYS[1], now, ARGV[7] .. ':' .. ARGV[8] .. ':' .. i)
         end
-        redis.call('PEXPIRE', KEYS[1], window)
-        return 0
+        if room > 0 then redis.call('PEXPIRE', KEYS[1], window) end
+        return { room, math.ceil(wait) }
     ";
 
     // KEYS[1] samples by time, KEYS[2] result. ARGV: types, now, lifetime.
@@ -89,6 +92,18 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
         redis.call('DEL', KEYS[1])
         if ARGV[3] == '" + Clear + @"' and redis.call('GET', KEYS[2]) == '" + Restricted + @"' then return 0 end
         redis.call('SET', KEYS[2], ARGV[3], 'PX', ARGV[4])
+        return 1
+    ";
+
+    // KEYS[1] the last read and when it was made. ARGV: type, that time, its
+    // lifetime, the read ('' when there was no list to keep).
+    // Reads are applied to the listings in order but stored after that, so an
+    // older one may come here last.
+    private const string StoreInventoryScript = DropOtherTypes + @"
+        local stored = tonumber(redis.call('HGET', KEYS[1], 'at') or '') or 0
+        if stored > tonumber(ARGV[2]) then return 0 end
+        redis.call('HSET', KEYS[1], 'at', ARGV[2], 'read', ARGV[4])
+        redis.call('PEXPIRE', KEYS[1], ARGV[3])
         return 1
     ";
 
@@ -118,15 +133,14 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
 
         var kind = selling ? "s" : "b";
         var name = Guid.NewGuid().ToString("N");
-        var wait = await RunAsync(StartReadsScript, [ReadsKey(userId)],
+        var answer = await RunAsync(StartReadsScript, [ReadsKey(userId)],
             ["zset", Now, Milliseconds(LimitWindow), reads, ReadLimit, SellingLimit, kind, name]);
-        if (wait is null) return ReadAllowance.Uncounted;
+        if (answer is null) return ReadAllowance.Uncounted;
 
-        var milliseconds = (long)wait;
-        return milliseconds > 0
-            ? new ReadAllowance(false, (int)Math.Ceiling(milliseconds / 1000d), userId, [])
-            : new ReadAllowance(true, 0, userId,
-                [.. Enumerable.Range(1, reads).Select(i => $"{kind}:{name}:{i}")]);
+        var counted = (int)answer[0];
+        return new ReadAllowance(
+            counted > 0, (int)Math.Ceiling((long)answer[1] / 1000d), userId,
+            [.. Enumerable.Range(1, counted).Select(i => $"{kind}:{name}:{i}")]);
     }
 
     public async Task ReturnReadsAsync(ReadAllowance allowance, Range entries)
@@ -161,7 +175,7 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
 
     public async Task<StoredInventory?> GetInventoryAsync(Guid sellerId)
     {
-        var value = await TryAsync(db => db.StringGetAsync(InventoryKey(sellerId)));
+        var value = await TryAsync(db => db.HashGetAsync(InventoryKey(sellerId), "read"));
         if (value.IsNullOrEmpty) return null;
         try
         {
@@ -184,14 +198,22 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     public Task StoreInventoryAsync(Guid sellerId, StoredInventory inventory)
     {
         ArgumentNullException.ThrowIfNull(inventory);
-        var left = InventoryLifetime - (_clock.GetUtcNow().UtcDateTime - inventory.ReadAt);
-        return left <= TimeSpan.Zero
-            ? Task.CompletedTask
-            : TryAsync(db => db.StringSetAsync(
-                InventoryKey(sellerId), JsonSerializer.SerializeToUtf8Bytes(inventory, Json), left));
+        return KeepInventoryAsync(
+            sellerId, inventory.ReadAt, JsonSerializer.SerializeToUtf8Bytes(inventory, Json));
     }
 
-    public Task ForgetInventoryAsync(Guid sellerId) => TryAsync(db => db.KeyDeleteAsync(InventoryKey(sellerId)));
+    public Task ForgetInventoryAsync(Guid sellerId, DateTime readAt) =>
+        KeepInventoryAsync(sellerId, readAt, RedisValue.EmptyString);
+
+    private Task KeepInventoryAsync(Guid sellerId, DateTime readAt, RedisValue read)
+    {
+        var left = InventoryLifetime - (_clock.GetUtcNow().UtcDateTime - readAt);
+        // Microseconds: the scripts' numbers hold no finer time exactly.
+        var at = (readAt - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond;
+        return left <= TimeSpan.Zero
+            ? Task.CompletedTask
+            : RunAsync(StoreInventoryScript, [InventoryKey(sellerId)], ["hash", at, Milliseconds(left), read]);
+    }
 
     private static RedisKey ReadsKey(Guid userId) => $"skinora:market:steam-reads:{userId}";
     private static RedisKey SamplesKey(Guid userId) => $"skinora:market:trade-samples:{userId}";

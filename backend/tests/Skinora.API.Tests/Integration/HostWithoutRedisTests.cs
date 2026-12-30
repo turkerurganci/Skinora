@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Skinora.API.RateLimiting;
 using Skinora.API.Tests.Common;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Shared.Persistence;
@@ -50,6 +51,10 @@ public class HostWithoutRedisTests
             {
                 services.Remove(services.Single(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>)));
                 services.AddDbContext<AppDbContext>(o => o.UseSqlite("DataSource=:memory:"));
+                // The rate limiter is built with the pipeline, so it alone needs a
+                // stand-in (as in RateLimitTests).
+                services.Remove(services.Single(d => d.ServiceType == typeof(IRateLimiterStore)));
+                services.AddSingleton<IRateLimiterStore, InMemoryRateLimiterStore>();
                 services.Remove(services.Single(d => d.ServiceType == typeof(IConnectionMultiplexer)));
                 add?.Invoke(services);
             });

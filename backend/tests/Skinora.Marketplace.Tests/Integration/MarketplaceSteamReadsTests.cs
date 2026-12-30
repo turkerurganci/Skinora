@@ -1,8 +1,11 @@
 using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Infrastructure.SteamReads;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
@@ -40,6 +43,11 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         IConnectionMultiplexer? connection = null, params IInterceptor[] interceptors) => Services(s =>
     {
         s.AddSingleton<IConnectionMultiplexer>(connection ?? redis.Connection);
+        s.AddSingleton<IMarketplaceReadMemory>(sp => new RedisMarketplaceReadMemory(
+            sp.GetRequiredService<IConnectionMultiplexer>(), Clock, NullLogger<RedisMarketplaceReadMemory>.Instance)
+        {
+            Patience = RedisServer.Patience,
+        });
         s.AddScoped<IReservedSteamReads>(_ => _steam.Client());
         s.AddSingleton<IMarketplaceSteamReadObserver>(_observer);
     }, interceptors);
@@ -68,11 +76,12 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
     }
 
     [Theory]
-    [InlineData(Use.Selling, "MARKET_PUBLISH", 0)]
-    [InlineData(Use.Purchase, "MARKET_BUY", 3)]
-    [InlineData(Use.Approval, "MARKET_APPROVE", 3)]
-    [InlineData(Use.Scan, "MARKET_BACKGROUND", 0)]
-    public async Task The_Reservation_Names_Its_Class_And_The_Admin_Limit(Use use, string queueClass, int samples)
+    [InlineData(Use.Selling, "MARKET_PUBLISH", 0, null)]
+    [InlineData(Use.Purchase, "MARKET_BUY", 3, 4)]
+    [InlineData(Use.Approval, "MARKET_APPROVE", 3, null)]
+    [InlineData(Use.Scan, "MARKET_BACKGROUND", 0, null)]
+    public async Task The_Reservation_Names_Its_Class_And_The_Limits(
+        Use use, string queueClass, int samples, int? maxReads)
     {
         await using (var db = CreateContext())
             await MarketplaceSeed.SetAsync(db, "marketplace.steam_inventory_reads_per_minute", "6");
@@ -86,6 +95,8 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal(samples > 0 ? Buyer.SteamId : null, asked["tradeCheck"]?.GetValue<string>());
         Assert.Equal((samples, 6),
             (asked["tradeSamples"]!.GetValue<int>(), asked["marketLimitPerMinute"]!.GetValue<int>()));
+        Assert.Equal((samples > 0, maxReads),
+            (asked["acceptKnownClean"]!.GetValue<bool>(), asked["maxReads"]?.GetValue<int>()));
     }
 
     // ---------------- closed marketplace (O5), no lock while reading ----------------
@@ -808,6 +819,28 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Null(await purchase!);
         Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
         Assert.Equal(0, await CountAsync<MarketplaceOrder>());
+    }
+
+    /// <summary>A job that closes listings by time takes no account lock; its reason must stay.</summary>
+    [Fact]
+    public async Task A_Listing_That_Expires_During_The_Refresh_Keeps_Its_Reason()
+    {
+        var listing = await SaveAsync(Listing());
+        var expiredAt = Now.AddMinutes(-1);
+        var beforeClosing = new BeforeFirstListingUpdate(async () =>
+        {
+            await using var db = CreateContext();
+            await db.Set<MarketplaceListing>().Where(l => l.Id == listing.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Status, MarketplaceListingStatus.CLOSED)
+                .SetProperty(l => l.CloseReason, MarketplaceListingCloseReason.EXPIRED)
+                .SetProperty(l => l.ClosedAt, expiredAt));
+        });
+        await using var services = Wire(interceptors: beforeClosing);
+
+        await RunAsync(services, Use.Scan); // the item is not in it
+
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal((MarketplaceListingCloseReason.EXPIRED, expiredAt), (after.CloseReason, after.ClosedAt));
     }
 
     [Fact]

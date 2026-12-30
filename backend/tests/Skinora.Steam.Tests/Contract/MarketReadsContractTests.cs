@@ -21,13 +21,16 @@ public class MarketReadsContractTests
     private static readonly JsonObject Answers = Load();
 
     [Theory]
-    [InlineData("reservationPartial", SteamReadReservationStatus.Granted, false, 3, 0)]
-    [InlineData("reservationInventoryOnly", SteamReadReservationStatus.Granted, true, 0, 0)]
-    [InlineData("reservationBusy", SteamReadReservationStatus.Busy, false, 0, 20)]
-    [InlineData("reservationBlocked", SteamReadReservationStatus.Blocked, false, 0, 240)]
-    [InlineData("reservationInvalid", SteamReadReservationStatus.Unavailable, false, 0, 0)]
+    [InlineData("reservationPartial", SteamReadReservationStatus.Granted, false, 3, 0, 0)]
+    [InlineData("reservationInventoryOnly", SteamReadReservationStatus.Granted, true, 0, 0, 0)]
+    [InlineData("reservationKnownClean", SteamReadReservationStatus.Granted, true, 0, 0, 86_399)]
+    [InlineData("reservationBusy", SteamReadReservationStatus.Busy, false, 0, 20, 0)]
+    [InlineData("reservationKnownCleanBusy", SteamReadReservationStatus.Busy, false, 0, 20, 86_399)]
+    [InlineData("reservationBlocked", SteamReadReservationStatus.Blocked, false, 0, 240, 0)]
+    [InlineData("reservationKnownCleanBlocked", SteamReadReservationStatus.Blocked, false, 0, 240, 86_399)]
+    [InlineData("reservationInvalid", SteamReadReservationStatus.Unavailable, false, 0, 0, 0)]
     public async Task Reservation(
-        string answer, SteamReadReservationStatus status, bool inventory, int samples, int retryAfter)
+        string answer, SteamReadReservationStatus status, bool inventory, int samples, int retryAfter, int cleanFor)
     {
         var place = await Client(answer).ReserveAsync(
             new SteamReadReservationRequest(SteamReadClass.MARKET_BUY, SteamId, SteamId, 3, 10), default);
@@ -35,13 +38,34 @@ public class MarketReadsContractTests
         Assert.Equal(
             new SteamReadReservation(
                 status, status == SteamReadReservationStatus.Granted ? ReservationId : Guid.Empty,
-                inventory, samples, retryAfter),
+                inventory, samples, retryAfter, cleanFor),
             place);
+    }
+
+    /// <summary>The bodies <c>marketReads.test.ts</c> puts to the real queue are the ones sent from here.</summary>
+    [Theory]
+    [InlineData("purchase", SteamReadClass.MARKET_BUY, 3, 4)]
+    [InlineData("purchaseWithOneReadLeft", SteamReadClass.MARKET_BUY, 3, 1)]
+    [InlineData("purchaseOfStoredBuyer", SteamReadClass.MARKET_BUY, 0, 1)]
+    [InlineData("approval", SteamReadClass.MARKET_APPROVE, 3, null)]
+    [InlineData("publish", SteamReadClass.MARKET_PUBLISH, 0, null)]
+    public async Task Request(string name, SteamReadClass readClass, int samples, int? maxReads)
+    {
+        var requests = Load("requests.json");
+        var service = new OneAnswer(Answers["reservationInvalid"]!);
+
+        await Client(service).ReserveAsync(
+            new SteamReadReservationRequest(
+                readClass, SteamId, samples > 0 ? "76561198000000002" : null, samples, 4, maxReads), default);
+
+        Assert.True(JsonNode.DeepEquals(requests[name], JsonNode.Parse(service.Asked!)), service.Asked);
+        Assert.Equal(5, requests.Count);
     }
 
     [Theory]
     [InlineData("inventoryPublic", ReservedInventoryStatus.Read, 0)]
     [InlineData("inventoryEmpty", ReservedInventoryStatus.Read, 0)]
+    [InlineData("inventoryWithoutTotal", ReservedInventoryStatus.Unavailable, 0)]
     [InlineData("inventoryPrivate", ReservedInventoryStatus.Private, 0)]
     [InlineData("inventoryNone", ReservedInventoryStatus.NoInventory, 0)]
     [InlineData("inventoryBlocked", ReservedInventoryStatus.Blocked, 240)]
@@ -96,6 +120,7 @@ public class MarketReadsContractTests
     public void Every_Example_Is_Covered()
     {
         var covered = GetType().GetMethods()
+            .Where(m => m.Name != nameof(Request))
             .SelectMany(m => m.GetCustomAttributes(typeof(InlineDataAttribute), false).Cast<InlineDataAttribute>()
                 .SelectMany(a => a.GetData(m)))
             .Select(row => (string)row[0])
@@ -104,25 +129,33 @@ public class MarketReadsContractTests
         Assert.Equal(Answers.Select(a => a.Key).Order(), covered.Order());
     }
 
-    private static HttpReservedSteamReads Client(string answer) => new(
-        new HttpClient(new OneAnswer(Answers[answer]!)) { BaseAddress = new Uri("http://steam.test/") },
+    private static HttpReservedSteamReads Client(string answer) => Client(new OneAnswer(Answers[answer]!));
+
+    private static HttpReservedSteamReads Client(OneAnswer service) => new(
+        new HttpClient(service) { BaseAddress = new Uri("http://steam.test/") },
         Options.Create(new SteamSidecarOptions()), NullLogger<HttpReservedSteamReads>.Instance);
 
     private sealed class OneAnswer(JsonNode answer) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage((HttpStatusCode)answer["status"]!.GetValue<int>())
+        /// <summary>The body of the last request.</summary>
+        public string? Asked { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Asked = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage((HttpStatusCode)answer["status"]!.GetValue<int>())
             {
                 Content = new StringContent(answer["body"]!.ToJsonString(), Encoding.UTF8, "application/json"),
-            });
+            };
+        }
     }
 
-    private static JsonObject Load()
+    private static JsonObject Load(string name = "answers.json")
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var file = Path.Combine(dir.FullName, "sidecar-steam", "contracts", "market-reads", "answers.json");
+            var file = Path.Combine(dir.FullName, "sidecar-steam", "contracts", "market-reads", name);
             if (File.Exists(file)) return JsonNode.Parse(File.ReadAllText(file))!.AsObject();
         }
         throw new InvalidOperationException("The Steam service's contract files were not found above the test output.");

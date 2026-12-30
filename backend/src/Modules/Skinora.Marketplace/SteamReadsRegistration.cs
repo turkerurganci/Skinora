@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Infrastructure.SteamReads;
+using StackExchange.Redis;
 
 namespace Skinora.Marketplace;
 
@@ -14,7 +16,12 @@ internal static class SteamReadsRegistration
     public static IServiceCollection AddMarketplaceSteamReads(this IServiceCollection services)
     {
         services.TryAddSingleton<IMarketplaceSteamReadObserver, NoMarketplaceSteamReadObserver>();
-        services.AddSingleton<IMarketplaceReadMemory, RedisMarketplaceReadMemory>();
+        // By factory: the connection is resolved on first use, so a host without
+        // one still opens (the host checks constructor registrations when it does).
+        services.AddSingleton<IMarketplaceReadMemory>(sp => new RedisMarketplaceReadMemory(
+            sp.GetRequiredService<IConnectionMultiplexer>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<RedisMarketplaceReadMemory>>()));
         services.AddScoped<SellerInventoryRefresh>();
         services.AddScoped<IMarketplaceSteamReads, MarketplaceSteamReads>();
         return services;

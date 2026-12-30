@@ -28,6 +28,9 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
     private const int DefaultBusySeconds = 60;
     private const int DefaultBlockSeconds = 240;
 
+    /// <summary>The longest the service keeps "clean" (08 §2.2a).</summary>
+    private const int MaxCleanSeconds = 86_400;
+
     private readonly HttpClient _http;
     private readonly SteamSidecarOptions _options;
     private readonly ILogger<HttpReservedSteamReads> _logger;
@@ -52,22 +55,28 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
                 inventory = request.InventorySteamId,
                 tradeCheck = request.TradeCheckSteamId,
                 tradeSamples = request.TradeSamples,
+                acceptKnownClean = request.TradeSamples > 0,
+                maxReads = request.MaxReads,
                 marketLimitPerMinute = request.MarketLimitPerMinute,
             }),
         };
         if (await SendAsync(message, "reservation", cancellationToken) is not { } answer)
             return SteamReadReservation.Unavailable;
 
+        // Left out when the account is not known; anything unusual counts as that.
+        var cleanFor = request.TradeSamples > 0
+            ? Count(answer.Body, "tradeCheckCleanForSeconds", MaxCleanSeconds) ?? 0
+            : 0;
         if (answer.Status == HttpStatusCode.ServiceUnavailable)
         {
             switch (answer.Code)
             {
                 case "MARKET_QUEUE_BUSY":
                     return SteamReadReservation.Refused(
-                        SteamReadReservationStatus.Busy, answer.RetryAfter(DefaultBusySeconds));
+                        SteamReadReservationStatus.Busy, answer.RetryAfter(DefaultBusySeconds), cleanFor);
                 case "STEAM_RATE_LIMITED":
                     return SteamReadReservation.Refused(
-                        SteamReadReservationStatus.Blocked, answer.RetryAfter(DefaultBlockSeconds));
+                        SteamReadReservationStatus.Blocked, answer.RetryAfter(DefaultBlockSeconds), cleanFor);
             }
         }
         else if (answer.Status == HttpStatusCode.OK
@@ -76,9 +85,12 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
             && Bool(granted, "inventory") is { } inventory
             && Count(granted, "tradeSamples", request.TradeSamples) is { } samples
             && (inventory || samples > 0)
-            && (!inventory || request.InventorySteamId is not null))
+            && (!inventory || request.InventorySteamId is not null)
+            && samples + (inventory ? 1 : 0) <= (request.MaxReads ?? int.MaxValue))
         {
-            return new SteamReadReservation(SteamReadReservationStatus.Granted, id, inventory, samples, 0);
+            return new SteamReadReservation(
+                SteamReadReservationStatus.Granted, id, inventory, samples, 0,
+                samples == 0 ? cleanFor : 0);
         }
 
         LogUnusable("reservation", answer);

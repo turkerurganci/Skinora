@@ -38,7 +38,7 @@ public class HttpReservedSteamReadsTests
         Assert.Equal("key", Assert.Single(sent.Headers.GetValues("X-Internal-Key")));
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse($$"""
-                {"queueClass":"MARKET_APPROVE","inventory":"{{SteamId}}","tradeCheck":null,"tradeSamples":0,"marketLimitPerMinute":7}
+                {"queueClass":"MARKET_APPROVE","inventory":"{{SteamId}}","tradeCheck":null,"tradeSamples":0,"acceptKnownClean":false,"maxReads":null,"marketLimitPerMinute":7}
                 """),
             JsonNode.Parse(body!)), body);
     }
@@ -60,6 +60,45 @@ public class HttpReservedSteamReadsTests
             [$"/api/inventory/{SteamId}?reservationId={Reservation}",
              $"/api/account-limited/{SteamId}?reservationId={Reservation}"],
             asked);
+    }
+
+    /// <summary>⚠ PARA — "clean" without samples only from a plain record, and only when a check was asked for.</summary>
+    [Theory]
+    [InlineData("60", 0, 3, 60)]
+    [InlineData("86400", 0, 3, 86_400)]
+    [InlineData("86401", 0, 3, 0)]
+    [InlineData("-1", 0, 3, 0)]
+    [InlineData("0", 0, 3, 0)]
+    [InlineData("true", 0, 3, 0)]
+    [InlineData("\"60\"", 0, 3, 0)]
+    [InlineData("null", 0, 3, 0)]
+    // Samples were granted after all: they decide.
+    [InlineData("60", 2, 3, 0)]
+    [InlineData("60", 0, 0, 0)]
+    public async Task The_Record_Counts_Only_In_Its_Own_Form(string seconds, int granted, int asked, int expected)
+    {
+        var client = Client(_ => Task.FromResult(Json(HttpStatusCode.OK, $$"""
+            {"reservationId":"{{Reservation}}","granted":{"inventory":true,"tradeSamples":{{granted}}},"tradeCheckCleanForSeconds":{{seconds}}}
+            """)));
+
+        var place = await client.ReserveAsync(
+            new SteamReadReservationRequest(SteamReadClass.MARKET_BUY, SteamId, SteamId, asked, 4), default);
+
+        Assert.Equal((SteamReadReservationStatus.Granted, expected), (place.Status, place.CleanForSeconds));
+    }
+
+    [Fact]
+    public async Task More_Than_The_Person_May_Read_Is_Not_Accepted()
+    {
+        var client = Client(_ => Task.FromResult(Json(HttpStatusCode.OK, $$"""
+            {"reservationId":"{{Reservation}}","granted":{"inventory":true,"tradeSamples":1} }
+            """)));
+        SteamReadReservationRequest Asking(int? maxReads) =>
+            new(SteamReadClass.MARKET_BUY, SteamId, SteamId, 3, 4, maxReads);
+
+        Assert.Equal(SteamReadReservationStatus.Unavailable, (await client.ReserveAsync(Asking(1), default)).Status);
+        Assert.Equal(SteamReadReservationStatus.Granted, (await client.ReserveAsync(Asking(2), default)).Status);
+        Assert.Equal(SteamReadReservationStatus.Granted, (await client.ReserveAsync(Asking(null), default)).Status);
     }
 
     public static TheoryData<int, string> UnusableAnswers => new()

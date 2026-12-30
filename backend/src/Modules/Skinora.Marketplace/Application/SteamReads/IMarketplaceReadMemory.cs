@@ -10,7 +10,10 @@ namespace Skinora.Marketplace.Application.SteamReads;
 /// </summary>
 public interface IMarketplaceReadMemory
 {
-    /// <summary>Counts <paramref name="reads"/> for the person, all of them or none.</summary>
+    /// <summary>
+    /// Counts reads for the person: <paramref name="reads"/>, or as many as are
+    /// left. Not allowed when none is.
+    /// </summary>
     /// <param name="selling">Also counts towards the smaller share of publishing and inventory pages.</param>
     Task<ReadAllowance> TryStartReadsAsync(Guid userId, int reads, bool selling);
 
@@ -34,18 +37,26 @@ public interface IMarketplaceReadMemory
     /// <summary>The seller's last complete read, at most 5 minutes old.</summary>
     Task<StoredInventory?> GetInventoryAsync(Guid sellerId);
 
+    /// <summary>Keeps the read unless a later one has been stored or has given no list.</summary>
     Task StoreInventoryAsync(Guid sellerId, StoredInventory inventory);
 
-    Task ForgetInventoryAsync(Guid sellerId);
+    /// <summary>
+    /// A read made at <paramref name="readAt"/> gave no list: an earlier one no
+    /// longer holds, also when it is stored only after this.
+    /// </summary>
+    Task ForgetInventoryAsync(Guid sellerId, DateTime readAt);
 }
 
 /// <param name="Allowed">Also true when nothing could be counted.</param>
-/// <param name="RetryAfterSeconds">Set when not allowed.</param>
+/// <param name="RetryAfterSeconds">Until one more read is free; set when fewer were left than asked for.</param>
 /// <param name="Entries">The counted reads, for <see cref="IMarketplaceReadMemory.ReturnReadsAsync"/>.</param>
 public sealed record ReadAllowance(bool Allowed, int RetryAfterSeconds, Guid UserId, IReadOnlyList<string> Entries)
 {
     /// <summary>Not counted: no limit applies, or the count could not be reached.</summary>
     public static readonly ReadAllowance Uncounted = new(true, 0, Guid.Empty, []);
+
+    /// <summary>How many of the <paramref name="asked"/> reads may be made.</summary>
+    public int Of(int asked) => Entries.Count > 0 ? Entries.Count : asked;
 }
 
 /// <param name="CleanSamples">Clean samples of the last 10 minutes, for a check that was cut short.</param>

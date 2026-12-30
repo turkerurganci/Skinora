@@ -38,12 +38,14 @@ public enum SteamReadClass
 /// <param name="TradeCheckSteamId">Whose trade restriction will be sampled; null for none.</param>
 /// <param name="TradeSamples">0–3.</param>
 /// <param name="MarketLimitPerMinute">The admin setting; the service keeps no copy of it.</param>
+/// <param name="MaxReads">The most that may be read, samples and inventory together (samples first); null for no such limit.</param>
 public sealed record SteamReadReservationRequest(
     SteamReadClass Class,
     string? InventorySteamId,
     string? TradeCheckSteamId,
     int TradeSamples,
-    int MarketLimitPerMinute);
+    int MarketLimitPerMinute,
+    int? MaxReads = null);
 
 public enum SteamReadReservationStatus
 {
@@ -61,17 +63,25 @@ public enum SteamReadReservationStatus
 }
 
 /// <param name="RetryAfterSeconds">Set for <c>Busy</c> and <c>Blocked</c>; otherwise 0.</param>
+/// <param name="CleanForSeconds">
+/// ⚠ PARA — above 0: the service's 24-hour record says the trade-check account is
+/// clean, so it was given no samples. The record holds this much longer, counted
+/// from the request; after that it says nothing. Set for <c>Granted</c>,
+/// <c>Busy</c> and <c>Blocked</c>.
+/// </param>
 public sealed record SteamReadReservation(
     SteamReadReservationStatus Status,
     Guid Id,
     bool Inventory,
     int TradeSamples,
-    int RetryAfterSeconds)
+    int RetryAfterSeconds,
+    int CleanForSeconds = 0)
 {
     public static readonly SteamReadReservation Unavailable = Refused(SteamReadReservationStatus.Unavailable, 0);
 
-    public static SteamReadReservation Refused(SteamReadReservationStatus status, int retryAfterSeconds) =>
-        new(status, Guid.Empty, false, 0, retryAfterSeconds);
+    public static SteamReadReservation Refused(
+        SteamReadReservationStatus status, int retryAfterSeconds, int cleanForSeconds = 0) =>
+        new(status, Guid.Empty, false, 0, retryAfterSeconds, cleanForSeconds);
 }
 
 public enum ReservedInventoryStatus

@@ -12,6 +12,13 @@ namespace Skinora.Marketplace.Tests.Common;
 /// </summary>
 public sealed class RedisServer : IAsyncLifetime
 {
+    /// <summary>
+    /// For tests that are not about a slow Redis. Garnet starts its script engine
+    /// with the first script and takes 0.2–0.6 seconds for it, more than the 250 ms
+    /// the marketplace gives Redis; a real Redis needs 13–30 ms (measured, T186).
+    /// </summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
     private GarnetServer _server = null!;
 
     public int Port { get; private set; }

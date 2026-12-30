@@ -181,7 +181,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-30 (**T186 — v3.83:** §12.9 "Kodda netleşenler (T186)" tablosu: dört kullanım, kişisel sınırın yazılması ve geri verilmesi, kesin sonuç tanımı, okumanın ilanlara etkisi, geç gelen eski okuma, Redis'siz davranış. §12.12 `skinora_backend_market_steam_read_results_total`.)
+2026-12-30 (**T186 — v3.83:** §12.9 "Kodda netleşenler (T186)" tablosu: dört kullanım, kişisel sınırın yazılması ve geri verilmesi, kesin sonuç tanımı, okumanın ilanlara etkisi, geç gelen eski okuma, Redis'siz davranış. §12.12 `skinora_backend_market_steam_read_results_total`. Doğrulama tur 1 düzeltmesi: servisin tanıdığı alıcı 1 okuma, kalan hak kadar okuma, iptal, toplamsız 200 — ⚠.)
 
 2026-12-30 (**T183 — v3.82:** §12.12'ye olayları yayınlayan görevlerin kuralları (karşı tarafın kimliği olayda yok, `ItemName` pazar adı, süzme tüketicide, kapasite olayı para alarmını da çaldırır; öneriyle kaydedildi — ⚠); §12.2 satır 22 ve 24 "yapıldı".)
 
@@ -516,7 +516,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-30 (**T186 — v3.81:** §11 durum satırı, §11.1 satır 1 ve 2; §11.2'ye ortak sözleşme örnekleri ve backend'in cevap okuma kuralı.)
+2026-12-30 (**T186 — v3.81:** §11 durum satırı, §11.1 satır 1 ve 2; §11.2'ye ortak sözleşme örnekleri ve backend'in cevap okuma kuralı. Doğrulama tur 1 düzeltmesi: `acceptKnownClean` ve `maxReads`, `requests.json`, toplamsız 200 pazar yerinde okunamadı — ⚠.)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
 

@@ -3,10 +3,12 @@ import { getLimitedAccount } from './inventoryStore.js';
 
 /**
  * T186 — the reservation route of the real Steam service (08 §11.2), as far as
- * the backend can see it: everything asked for is granted, and a trade check
- * made with a reservation reports the samples it was granted. There is no
- * limit, no "busy" and no expiry here; those are tested on the real service and
- * on the backend's own fakes.
+ * the backend can see it: everything asked for is granted, up to `maxReads`
+ * (samples first), and a trade check made with a reservation reports the samples
+ * it was granted. There is no limit, no "busy", no expiry and no 24-hour record
+ * here (so `acceptKnownClean` never leaves samples out: a driven "limited" flag
+ * must show at once); those are tested on the real service and on the backend's
+ * own fakes.
  */
 interface Answer {
   status: number;
@@ -33,6 +35,8 @@ function isWhole(value: unknown, min: number, max: number): value is number {
 export function reservationResponse(raw: unknown): Answer {
   const body = (raw ?? {}) as Record<string, unknown>;
   const { queueClass, inventory, tradeCheck, tradeSamples = 0, marketLimitPerMinute } = body;
+  const acceptKnownClean = body.acceptKnownClean ?? false;
+  const maxReads = body.maxReads ?? 4;
   const steamIdOk = (value: unknown): boolean =>
     value === undefined || value === null || (typeof value === 'string' && STEAM_ID64.test(value));
   const valid =
@@ -41,11 +45,14 @@ export function reservationResponse(raw: unknown): Answer {
     steamIdOk(tradeCheck) &&
     isWhole(tradeSamples, 0, 3) &&
     isWhole(marketLimitPerMinute, 1, 10) &&
+    typeof acceptKnownClean === 'boolean' &&
+    isWhole(maxReads, 1, 4) &&
     (tradeSamples === 0 ? Boolean(inventory) : Boolean(tradeCheck));
   if (!valid) return { status: 400, body: { error: 'invalid reservation request' } };
 
   const reservationId = randomUUID();
-  grantedSamples.set(reservationId, tradeSamples as number);
+  const samples = Math.min(tradeSamples as number, maxReads as number);
+  grantedSamples.set(reservationId, samples);
   if (grantedSamples.size > MAX_KEPT) {
     grantedSamples.delete(grantedSamples.keys().next().value as string);
   }
@@ -53,7 +60,10 @@ export function reservationResponse(raw: unknown): Answer {
     status: 200,
     body: {
       reservationId,
-      granted: { inventory: Boolean(inventory), tradeSamples },
+      granted: {
+        inventory: Boolean(inventory) && samples < (maxReads as number),
+        tradeSamples: samples,
+      },
       expiresInSeconds: 20,
     },
   };

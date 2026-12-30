@@ -20,7 +20,14 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     private readonly Guid _user = Guid.NewGuid();
 
     private RedisMarketplaceReadMemory Memory(IConnectionMultiplexer? connection = null) =>
-        new(connection ?? redis.Connection, _clock, NullLogger<RedisMarketplaceReadMemory>.Instance);
+        new(connection ?? redis.Connection, _clock, NullLogger<RedisMarketplaceReadMemory>.Instance)
+        {
+            Patience = RedisServer.Patience,
+        };
+
+    /// <summary>As the server has it.</summary>
+    private RedisMarketplaceReadMemory ImpatientMemory(IConnectionMultiplexer connection) =>
+        new(connection, _clock, NullLogger<RedisMarketplaceReadMemory>.Instance);
 
     private IDatabase Db => redis.Connection.GetDatabase();
 
@@ -33,8 +40,9 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         for (var i = 0; i < 3; i++) Assert.True((await memory.TryStartReadsAsync(_user, 1, selling: true)).Allowed);
 
         Assert.False((await memory.TryStartReadsAsync(_user, 1, selling: true)).Allowed);
-        Assert.False((await memory.TryStartReadsAsync(_user, 4, selling: false)).Allowed);
-        Assert.True((await memory.TryStartReadsAsync(_user, 3, selling: false)).Allowed);
+        // Four are asked for, three are left.
+        var rest = await memory.TryStartReadsAsync(_user, 4, selling: false);
+        Assert.Equal((true, 3, 600), (rest.Allowed, rest.Entries.Count, rest.RetryAfterSeconds));
         Assert.False((await memory.TryStartReadsAsync(_user, 1, selling: false)).Allowed);
         Assert.True((await memory.TryStartReadsAsync(Guid.NewGuid(), 1, selling: true)).Allowed);
     }
@@ -56,16 +64,16 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         var memory = Memory();
         await memory.TryStartReadsAsync(_user, 2, selling: false);
         _clock.Advance(TimeSpan.FromMinutes(4));
-        await memory.TryStartReadsAsync(_user, 4, selling: false);
+        Assert.Equal(0, (await memory.TryStartReadsAsync(_user, 4, selling: false)).RetryAfterSeconds);
 
         // Two places come free after 6 more minutes, the other four after 10.
-        Assert.Equal(360, (await memory.TryStartReadsAsync(_user, 2, selling: false)).RetryAfterSeconds);
-        Assert.Equal(600, (await memory.TryStartReadsAsync(_user, 3, selling: false)).RetryAfterSeconds);
+        Assert.Equal(360, (await memory.TryStartReadsAsync(_user, 1, selling: false)).RetryAfterSeconds);
 
         _clock.Advance(TimeSpan.FromSeconds(359));
-        Assert.False((await memory.TryStartReadsAsync(_user, 2, selling: false)).Allowed);
+        Assert.False((await memory.TryStartReadsAsync(_user, 1, selling: false)).Allowed);
         _clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.True((await memory.TryStartReadsAsync(_user, 2, selling: false)).Allowed);
+        var next = await memory.TryStartReadsAsync(_user, 3, selling: false);
+        Assert.Equal((2, 240), (next.Entries.Count, next.RetryAfterSeconds));
     }
 
     [Fact]
@@ -89,9 +97,11 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
 
         await memory.ReturnReadsAsync(allowance, ^1..);
         await memory.ReturnReadsAsync(allowance, ^1..);
-        Assert.False((await memory.TryStartReadsAsync(_user, 4, selling: false)).Allowed);
+        var second = await memory.TryStartReadsAsync(_user, 4, selling: false);
+        Assert.Equal(3, second.Entries.Count);
+        await memory.ReturnReadsAsync(second, ..);
         await memory.ReturnReadsAsync(allowance, ..3);
-        Assert.True((await memory.TryStartReadsAsync(_user, 6, selling: false)).Allowed);
+        Assert.Equal(6, (await memory.TryStartReadsAsync(_user, 6, selling: false)).Entries.Count);
     }
 
     // ---------------- trade samples ----------------
@@ -200,8 +210,23 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     public async Task A_Forgotten_Read_Is_Gone()
     {
         await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, []));
-        await Memory().ForgetInventoryAsync(_user);
+        await Memory().ForgetInventoryAsync(_user, Now);
         Assert.Null(await Memory().GetInventoryAsync(_user));
+    }
+
+    /// <summary>The inventory became private; the list read before that must not come back.</summary>
+    [Fact]
+    public async Task A_Read_From_Before_The_Forgetting_Is_Not_Stored_After_It()
+    {
+        await Memory().ForgetInventoryAsync(_user, Now);
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), []));
+        Assert.Null(await Memory().GetInventoryAsync(_user));
+
+        // Nor does an older "private" remove a newer list.
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddSeconds(1), []));
+        await Memory().ForgetInventoryAsync(_user, Now);
+        Assert.NotNull(await Memory().GetInventoryAsync(_user));
     }
 
     [Fact]
@@ -222,7 +247,7 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     public async Task With_Redis_Off_Nothing_Is_Known_And_Nothing_Is_Refused()
     {
         await using var nothing = RedisServer.ConnectToNothing();
-        await AssertNothingKnownAsync(Memory(nothing), TimeSpan.FromSeconds(2));
+        await AssertNothingKnownAsync(ImpatientMemory(nothing), TimeSpan.FromSeconds(2));
     }
 
     [Fact]
@@ -236,7 +261,8 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
 
         proxy.Stall();
         // The client's own patience is 5 seconds per command; there are eight here.
-        await AssertNothingKnownAsync(memory, TimeSpan.FromSeconds(4));
+        Assert.Equal(TimeSpan.FromMilliseconds(250), ImpatientMemory(connection).Patience);
+        await AssertNothingKnownAsync(ImpatientMemory(connection), TimeSpan.FromSeconds(4));
     }
 
     [Theory]
@@ -254,14 +280,14 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     [InlineData("{\"readAt\":\"2026-12-30T12:00:01Z\",\"items\":[]}")]
     public async Task A_Corrupted_Inventory_Is_No_Inventory(string value)
     {
-        await Db.StringSetAsync(Key("seller-inventory:v1"), value);
+        await Db.HashSetAsync(Key("seller-inventory:v1"), "read", value);
         Assert.Null(await Memory().GetInventoryAsync(_user));
     }
 
     [Fact]
     public async Task An_Intact_Value_In_The_Same_Form_Is_Read()
     {
-        await Db.StringSetAsync(Key("seller-inventory:v1"), "{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[]}");
+        await Db.HashSetAsync(Key("seller-inventory:v1"), "read", "{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[]}");
         Assert.NotNull(await Memory().GetInventoryAsync(_user));
     }
 
@@ -271,7 +297,7 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         await Db.StringSetAsync(Key("steam-reads"), "junk");
         await Db.StringSetAsync(Key("trade-samples"), "junk");
         await Db.HashSetAsync(Key("trade-result"), "a", "b");
-        await Db.HashSetAsync(Key("seller-inventory:v1"), "a", "b");
+        await Db.StringSetAsync(Key("seller-inventory:v1"), "junk");
         var memory = Memory();
 
         Assert.Equal(BuyerTradeMemory.Nothing, await memory.GetBuyerTradeAsync(_user));
@@ -283,6 +309,9 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         Assert.Equal(new BuyerTradeMemory(false, false, 1), await memory.GetBuyerTradeAsync(_user));
         await memory.RememberClearAsync(_user);
         Assert.True((await memory.GetBuyerTradeAsync(_user)).IsClear);
+        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        Assert.NotNull(await memory.GetInventoryAsync(_user));
+        await Db.HashSetAsync(Key("seller-inventory:v1"), "at", "junk");
         await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
         Assert.NotNull(await memory.GetInventoryAsync(_user));
     }
@@ -301,7 +330,7 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         await memory.RememberRestrictedAsync(_user);
         await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
         Assert.Null(await memory.GetInventoryAsync(_user));
-        await memory.ForgetInventoryAsync(_user);
+        await memory.ForgetInventoryAsync(_user, Now);
         Assert.InRange(time.Elapsed, TimeSpan.Zero, atMost);
     }
 

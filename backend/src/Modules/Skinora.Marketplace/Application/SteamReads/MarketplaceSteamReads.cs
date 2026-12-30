@@ -19,8 +19,14 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
     /// <summary>The samples just read hold their places in the queue this long.</summary>
     private const int QueueWindowSeconds = 60;
 
-    /// <summary>Another request is reading the same buyer right now; its samples are stored in a moment.</summary>
-    private const int JoinedRetrySeconds = 5;
+    /// <summary>Places nobody used come free this long after they were reserved (08 §11.2).</summary>
+    private const int ReservationSeconds = 20;
+
+    /// <summary>
+    /// Another request is reading the same buyer right now, or the record that made
+    /// samples unnecessary has just ended: the next try can go on at once.
+    /// </summary>
+    private const int NothingReadRetrySeconds = 5;
 
     private readonly AppDbContext _db;
     private readonly IReservedSteamReads _steam;
@@ -88,10 +94,8 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             return MarketRead<SellerInventory>.Refused(
                 MarketReadRefusalReason.LimitReached, allowance.RetryAfterSeconds);
 
-        var place = await _steam.ReserveAsync(
-            new SteamReadReservationRequest(readClass, steamId, null, 0, limitPerMinute), cancellationToken);
-        if (!place.Inventory)
-            await _memory.ReturnReadsAsync(allowance, ..);
+        var place = await ReserveAsync(
+            new SteamReadReservationRequest(readClass, steamId, null, 0, limitPerMinute), allowance, cancellationToken);
         return place.Status switch
         {
             SteamReadReservationStatus.Granted => MarketRead<SellerInventory>.Of(
@@ -118,7 +122,9 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             return Result(SteamAccountLimitedProbeResult.Limited, SellerInventory.Unavailable);
         var missing = known.IsClear ? 0 : Math.Max(0, RequiredSamples - known.CleanSamples);
 
-        // The seller's own approval is not counted (07 §13.1).
+        // The seller's own approval is not counted (07 §13.1). A purchase takes
+        // what is left of the buyer's six: samples without the inventory still
+        // open the order, and one read is enough for a buyer the service knows.
         var allowance = isApproval
             ? ReadAllowance.Uncounted
             : await _memory.TryStartReadsAsync(buyerId, missing + 1, selling: false);
@@ -126,25 +132,33 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             return MarketRead<OrderReads>.Refused(
                 MarketReadRefusalReason.LimitReached, allowance.RetryAfterSeconds);
 
-        var place = await _steam.ReserveAsync(
+        var mayRead = allowance.Of(missing + 1);
+
+        // Taken before the request, so the record is never trusted too long.
+        var askedAt = _clock.GetTimestamp();
+        var place = await ReserveAsync(
             new SteamReadReservationRequest(
                 isApproval ? SteamReadClass.MARKET_APPROVE : SteamReadClass.MARKET_BUY,
-                sellerSteamId, missing > 0 ? buyerSteamId : null, missing, limit),
-            cancellationToken);
-        var startedAt = _clock.GetTimestamp();
-        var notGranted = missing - place.TradeSamples + (place.Inventory ? 0 : 1);
-        // From the end; samples that turn out not to be read go back from the start.
-        if (notGranted > 0)
-            await _memory.ReturnReadsAsync(allowance, ^notGranted..);
+                sellerSteamId, missing > 0 ? buyerSteamId : null, missing, limit,
+                isApproval ? null : mayRead),
+            allowance, cancellationToken);
+
+        // ⚠ PARA — without samples the buyer is clear only by a record that still
+        // holds at the moment it is used.
+        bool KnownClear() => missing == 0
+            || _clock.GetElapsedTime(askedAt) < TimeSpan.FromSeconds(place.CleanForSeconds);
+        int SecondsUntil(int seconds) =>
+            Math.Max(1, seconds - (int)_clock.GetElapsedTime(askedAt).TotalSeconds);
 
         if (place.Status != SteamReadReservationStatus.Granted)
         {
             // Only the inventory had no place: the order may open without it, an
             // approval may not (08 §11.2 "Satın al"ın yeri, "Onayın yeri").
-            if (place.Status == SteamReadReservationStatus.Busy && (isApproval || missing > 0))
+            var clear = KnownClear();
+            if (place.Status == SteamReadReservationStatus.Busy && (isApproval || !clear))
                 return MarketRead<OrderReads>.Refused(MarketReadRefusalReason.Busy, place.RetryAfterSeconds);
             return Result(
-                missing == 0 ? SteamAccountLimitedProbeResult.Clear : SteamAccountLimitedProbeResult.Unavailable,
+                clear ? SteamAccountLimitedProbeResult.Clear : SteamAccountLimitedProbeResult.Unavailable,
                 NotRead(place));
         }
 
@@ -153,35 +167,62 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             : Task.FromResult(SellerInventory.Unavailable);
         var checking = place.TradeSamples > 0
             ? CheckBuyerAsync(buyerId, buyerSteamId, place, known.CleanSamples, allowance, cancellationToken)
-            : Task.FromResult(new BuyerCheck(SteamAccountLimitedProbeResult.Clear, Joined: false));
+            : Task.FromResult<BuyerCheck?>(null);
         await Task.WhenAll(reading, checking);
 
         var inventory = await RefreshAsync(sellerId, await reading, cancellationToken);
-        var buyer = await checking;
+        var buyer = await checking
+            ?? new BuyerCheck(KnownClear() ? SteamAccountLimitedProbeResult.Clear : null, StartedReads: false);
         if (buyer.Trade is null)
         {
+            // Every sample the person may still read was read; the queue had room.
+            if (buyer.StartedReads && mayRead < missing && place.TradeSamples == mayRead)
+                return MarketRead<OrderReads>.Refused(
+                    MarketReadRefusalReason.LimitReached, allowance.RetryAfterSeconds);
             return MarketRead<OrderReads>.Refused(
                 MarketReadRefusalReason.Busy,
-                buyer.Joined
-                    ? JoinedRetrySeconds
-                    : Math.Max(1, QueueWindowSeconds - (int)_clock.GetElapsedTime(startedAt).TotalSeconds));
+                buyer.StartedReads ? SecondsUntil(QueueWindowSeconds) : NothingReadRetrySeconds);
         }
         if (isApproval && !place.Inventory && buyer.Trade == SteamAccountLimitedProbeResult.Clear)
             return MarketRead<OrderReads>.Refused(
                 MarketReadRefusalReason.Busy,
-                Math.Max(1, QueueWindowSeconds - (int)_clock.GetElapsedTime(startedAt).TotalSeconds));
+                SecondsUntil(buyer.StartedReads ? QueueWindowSeconds : ReservationSeconds));
         return Result(buyer.Trade, inventory);
     }
 
+    /// <summary>
+    /// Takes the places and gives back every counted read that got none. A request
+    /// cancelled up to here has read nothing, so all of them go back; from the
+    /// first read on, Steam may have been asked and what was counted stays.
+    /// </summary>
+    private async Task<SteamReadReservation> ReserveAsync(
+        SteamReadReservationRequest request, ReadAllowance allowance, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var place = await _steam.ReserveAsync(request, cancellationToken);
+            // From the end; samples that turn out not to be read go back from the start.
+            await _memory.ReturnReadsAsync(allowance, (place.TradeSamples + (place.Inventory ? 1 : 0))..);
+            cancellationToken.ThrowIfCancellationRequested();
+            return place;
+        }
+        catch (OperationCanceledException)
+        {
+            await _memory.ReturnReadsAsync(allowance, ..);
+            throw;
+        }
+    }
+
     /// <param name="Trade">Null while samples are still missing.</param>
-    private sealed record BuyerCheck(SteamAccountLimitedProbeResult? Trade, bool Joined);
+    /// <param name="StartedReads">Samples were read for this request, so their places stay used.</param>
+    private sealed record BuyerCheck(SteamAccountLimitedProbeResult? Trade, bool StartedReads);
 
     /// <summary>
     /// ⚠ PARA — "clear" needs three samples that were each really read. The
     /// samples are stored as soon as they are here, whatever happens to the rest
     /// of the request.
     /// </summary>
-    private async Task<BuyerCheck> CheckBuyerAsync(
+    private async Task<BuyerCheck?> CheckBuyerAsync(
         Guid buyerId, string buyerSteamId, SteamReadReservation place, int knownSamples,
         ReadAllowance allowance, CancellationToken cancellationToken)
     {
@@ -193,13 +234,13 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
         if (check.Status == ReservedTradeCheckStatus.Restricted)
         {
             await _memory.RememberRestrictedAsync(buyerId);
-            return new BuyerCheck(SteamAccountLimitedProbeResult.Limited, Joined: false);
+            return new BuyerCheck(SteamAccountLimitedProbeResult.Limited, check.StartedReads);
         }
 
         // The Steam service keeps that record itself; storing it again would
         // stretch its 24 hours.
         if (check.KnownClean)
-            return new BuyerCheck(SteamAccountLimitedProbeResult.Clear, Joined: false);
+            return new BuyerCheck(SteamAccountLimitedProbeResult.Clear, check.StartedReads);
 
         // Also asked with 0 new samples: the request this one joined may have
         // stored its own by now.
@@ -208,11 +249,11 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
         if (samples >= RequiredSamples)
         {
             await _memory.RememberClearAsync(buyerId);
-            return new BuyerCheck(SteamAccountLimitedProbeResult.Clear, Joined: false);
+            return new BuyerCheck(SteamAccountLimitedProbeResult.Clear, check.StartedReads);
         }
-        return check.Status == ReservedTradeCheckStatus.Clean
-            ? new BuyerCheck(null, Joined: !check.StartedReads)
-            : new BuyerCheck(SteamAccountLimitedProbeResult.Unavailable, Joined: false);
+        return new BuyerCheck(
+            check.Status == ReservedTradeCheckStatus.Clean ? null : SteamAccountLimitedProbeResult.Unavailable,
+            check.StartedReads);
     }
 
     private async Task<SellerInventory> ReadInventoryAsync(
@@ -241,7 +282,7 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
         if (inventory.Status == SellerInventoryStatus.Read)
             await _memory.StoreInventoryAsync(sellerId, new StoredInventory(readAt, inventory.Items));
         else
-            await _memory.ForgetInventoryAsync(sellerId);
+            await _memory.ForgetInventoryAsync(sellerId, readAt);
         return inventory;
     }
 
