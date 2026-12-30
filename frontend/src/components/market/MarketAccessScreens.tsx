@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { buttonClasses } from "@/components/ui/Button";
 import { MARKET_PATHS } from "@/lib/market/catalog";
-import type { MarketAccess } from "@/lib/market/types";
+import type { MarketFailure } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 /** "Pazar yeri şu an kapalı" (04 §7.8): S24–S28. Ürün, fiyat, satıcı taşımaz. */
@@ -59,13 +59,7 @@ export function MarketBlocked() {
 }
 
 /** Pazar yeri yanıt vermedi; adres (arama, kategori) korunur. */
-export function MarketFailed({
-  reason,
-  onRetry,
-}: {
-  reason: Extract<MarketAccess, { kind: "failed" }>["reason"];
-  onRetry?: () => void;
-}) {
+export function MarketFailed({ reason, onRetry }: { reason: MarketFailure; onRetry?: () => void }) {
   const t = useTranslations("marketCommon.failed");
   const router = useRouter();
   return (

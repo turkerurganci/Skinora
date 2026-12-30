@@ -4051,7 +4051,6 @@
   },
   "marketCommon": {
     "nav": {
-      "primary": "Pazar yeri menüsü",
       "categories": "Kategoriler",
       "all": "Tüm eşyalar",
       "RIFLE": "Tüfek",
@@ -4105,7 +4104,6 @@
       "rarity": "Nadirlik: {rarity}",
       "sellerCount": "{count} satıcı",
       "lowestPrice": "En düşük fiyat",
-      "wear": "Aşınma",
       "wearValue": "Aşınma {wear}"
     },
     "tag": {

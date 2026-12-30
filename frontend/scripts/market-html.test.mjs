@@ -67,6 +67,8 @@ const refuse = (status, code) => [
 /** Backend answering like MK1/MK2 (07 §13.4), in the order the real one checks. */
 function answer(mode, path, headers) {
   if (mode === "down") return refuse(500, "INTERNAL_ERROR");
+  if (mode === "brokenStatus") return ok({});
+  if (mode === "brokenList" && path === "/api/v1/market/products") return ok({});
   if (path === "/api/v1/market/status") {
     if (mode === "closed") return ok({ isOpen: false });
     if (headers["x-country-code"] === REFUSED_COUNTRY) return refuse(403, "GEO_BLOCKED");
@@ -87,7 +89,7 @@ function answer(mode, path, headers) {
 }
 
 function site(mode) {
-  const state = { asked: [] };
+  const state = { asked: [], silent: false };
   let backend;
   let frontend;
 
@@ -95,6 +97,7 @@ function site(mode) {
     backend = createServer((req, res) => {
       const path = req.url.split("?")[0];
       state.asked.push({ path, url: req.url, headers: req.headers });
+      if (state.silent) return; // takes the request, never answers
       const [status, body] = answer(mode, path, req.headers);
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
@@ -293,5 +296,61 @@ describe("backend out of reach", () => {
     assert.equal(market.status, 200);
     assert.ok(market.text.includes('data-error-kind="server"'));
     assertNoTrace(market, "/tr/market");
+  });
+});
+
+describe("a successful answer the page cannot be drawn from", () => {
+  const status = site("brokenStatus");
+  const list = site("brokenList");
+  test("a broken status is an error screen, and / is today's site", async () => {
+    const market = await status.get("/tr/market");
+    assert.equal(market.status, 200);
+    assert.ok(market.text.includes('data-error-kind="server"'));
+    assert.ok((await status.get("/tr")).text.includes('id="how-it-works"'));
+  });
+  test("a broken list is an error inside the open marketplace", async () => {
+    for (const path of ["/tr", "/tr/market"]) {
+      const page = await list.get(path);
+      assert.equal(page.status, 200);
+      assert.ok(page.text.includes('data-testid="market-header"'));
+      assert.ok(page.text.includes('data-error-kind="server"'));
+    }
+  });
+});
+
+describe("backend that stops answering", () => {
+  const s = site("open");
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  /** Three pages at once; how long the fastest took and what was asked. */
+  async function drawThree() {
+    s.asked.length = 0;
+    const startedAt = performance.now();
+    const times = await Promise.all(
+      [1, 2, 3].map(async () => {
+        const page = { text: await (await fetch(`${s.base}/tr/support`)).text() };
+        assert.equal(theme(page), "light");
+        return performance.now() - startedAt;
+      }),
+    );
+    return { fastest: Math.min(...times), asked: s.asked.length };
+  }
+
+  test("private-sale pages do not wait for it, and it is asked once", async () => {
+    assert.equal(theme(await s.get("/tr/support")), "light");
+    // The answer grows old (15 s) and is asked for again behind these pages.
+    await sleep(15_100);
+    s.silent = true;
+    // A question is given up after 2 s: pages that waited for it always take
+    // longer. A busy machine can be that slow too, but not three times.
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      if (i > 0) await sleep(7_500); // given up (2 s), then left alone (5 s)
+      const { fastest, asked } = await drawThree();
+      assert.equal(asked, 1);
+      seen.push(Math.round(fastest));
+      if (fastest < 1_900) return;
+    }
+    assert.fail(`the pages waited: ${seen.join(", ")} ms`);
   });
 });

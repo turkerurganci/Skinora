@@ -81,24 +81,21 @@ function MarketHomeBody({
     <MarketShell>
       {access.kind === "closed" && <MarketClosed />}
       {access.kind === "failed" && <MarketFailed reason={access.reason} onRetry={retry} />}
-      {access.kind === "open" && (
-        <OpenHome status={access.status} products={access.products} query={query} retry={retry} />
-      )}
+      {access.kind === "open" && <OpenHome access={access} query={query} retry={retry} />}
     </MarketShell>
   );
 }
 
 function OpenHome({
-  status,
-  products,
+  access,
   query,
   retry,
 }: {
-  status: MarketStatus;
-  products: MarketProductList | null;
+  access: Extract<MarketHomeAccess, { kind: "open" }>;
   query: MarketHomeQuery;
   retry?: () => void;
 }) {
+  const { status, products } = access;
   const t = useTranslations("marketHome");
   const tNav = useTranslations("marketCommon.nav");
   const locale = useLocale();
@@ -125,11 +122,11 @@ function OpenHome({
             </span>
           )}
         </div>
-        {products === null ? (
-          <MarketFailed reason="server" onRetry={retry} />
-        ) : products.items.length > 0 ? (
+        {access.products === null ? (
+          <MarketFailed reason={access.reason} onRetry={retry} />
+        ) : access.products.items.length > 0 ? (
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-            {products.items.map((product) => (
+            {access.products.items.map((product) => (
               <li key={product.itemSlug} className="min-w-0">
                 <ProductCard product={product} />
               </li>

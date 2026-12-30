@@ -1,5 +1,5 @@
 import { ApiError, apiClient } from "./client";
-import { marketRefusal, productsQuery } from "@/lib/market/access";
+import { asMarketStatus, asProductList, marketRefusal, productsQuery } from "@/lib/market/access";
 import type {
   MarketHomeAccess,
   MarketHomeQuery,
@@ -20,9 +20,13 @@ export function getMarketProducts(query: MarketHomeQuery): Promise<MarketProduct
 /** S24 as `readMarketHome` gives it, asked by the browser. */
 export async function fetchMarketHome(query: MarketHomeQuery): Promise<MarketHomeAccess> {
   try {
-    const status = await getMarketStatus();
+    const status = asMarketStatus(await getMarketStatus());
+    if (!status) return { kind: "failed", reason: "server" };
     if (!status.isOpen) return { kind: "closed" };
-    return { kind: "open", status, products: await getMarketProducts(query) };
+    const products = asProductList(await getMarketProducts(query));
+    return products
+      ? { kind: "open", status, products }
+      : { kind: "open", status, products: null, reason: "server" };
   } catch (error) {
     return error instanceof ApiError
       ? marketRefusal(error.status, error.code)

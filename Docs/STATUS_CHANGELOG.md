@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T208 ⏳ (PR #459; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
 
 **Önceki güncelleme:** 2026-12-30 — T183 ⏳ (PR #454; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Doğrulama bekliyor.

@@ -4051,7 +4051,6 @@
   },
   "marketCommon": {
     "nav": {
-      "primary": "市场菜单",
       "categories": "分类",
       "all": "全部物品",
       "RIFLE": "步枪",
@@ -4105,7 +4104,6 @@
       "rarity": "稀有度：{rarity}",
       "sellerCount": "{count} 位卖家",
       "lowestPrice": "最低价格",
-      "wear": "磨损",
       "wearValue": "磨损 {wear}"
     },
     "tag": {

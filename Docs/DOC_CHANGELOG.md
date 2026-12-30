@@ -123,7 +123,7 @@
 
 ## 04_UI_SPECS.md
 
-2026-12-30 (**T208 — v4.39:** §4.2a, §6.1, §7.8, §7.17, §11.2 ve §11.9 durum notları. §7.8'e yasaklı ülkede pazar yeri sayfasının davranışı (S03a, adres değişmez; girişli kullanıcıda ikinci sorgu) yazıldı. Yerleşim ve kural değişmedi.)
+2026-12-30 (**T208 — v4.39:** §4.2a, §6.1, §7.8, §7.17, §11.2 ve §11.9 durum notları. §7.8'e yasaklı ülkede pazar yeri sayfasının davranışı (S03a, adres değişmez; girişli kullanıcıda ikinci sorgu) yazıldı. Kapanışta: §7.17 Başlık, açıkken bağlantı satırı 1024 px'ten itibaren; §11.9 açık mı bilgisi en çok 60 saniye eskiyebilir (⚠). Başka yerleşim ve kural değişmedi.)
 
 2026-12-30 (**T183 — v4.38:** §7.7 S11: yedinci ikon "Pazar yeri" ve 15 yeni türün ikonları (öneriyle kaydedildi — ⚠). Hedef ekranlar gelene kadar pazar yeri satırı tıklanmaz.)
 
@@ -187,7 +187,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-30 (**T208 — v3.83 (⚠ GÜVENLİK):** §12.12'ye izleme kataloğunun pazar yeri girişleri ve ön yüz sunucusunun ziyaretçi adına yaptığı isteklerin güven zinciri.)
+2026-12-30 (**T208 — v3.83 (⚠ GÜVENLİK):** §12.12'ye izleme kataloğunun pazar yeri girişleri ve ön yüz sunucusunun ziyaretçi adına yaptığı isteklerin güven zinciri. Kapanışta: açık mı bilgisinin belleği (tek soru, beklemeden çizim, 60 saniye üst sınır — ⚠) ve bozuk gövdenin "okunamadı" sayılması.)
 
 2026-12-30 (**T183 — v3.82:** §12.12'ye olayları yayınlayan görevlerin kuralları (karşı tarafın kimliği olayda yok, `ItemName` pazar adı, süzme tüketicide, kapasite olayı para alarmını da çaldırır; öneriyle kaydedildi — ⚠); §12.2 satır 22 ve 24 "yapıldı".)
 
@@ -643,7 +643,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-30 (**T208 (`plan/11_F10.md`):** T208'e yapım notu: bileşenlerin ve metin ad alanlarının yeri. Kriter değişmedi.)
+2026-12-30 (**T208 (`plan/11_F10.md`):** T208'e yapım notu: bileşenlerin ve metin ad alanlarının yeri. Kapanışta doğrulama tur 1'in notları: T209'a uzun arama ve telefonda başlık yüksekliği, T212'ye kapalı pazar yerinin başlığı, T218'e kapalıyken görünen hukuk cümleleri. Kriter değişmedi.)
 
 2026-12-30 (**T183 kapanışı (`plan/11_F10.md` v1.15):** doğrulama tur 1'in notları: T193'e yarıda kesilen tüketimde çift bildirim, T204'e tek alarm etiketi, T213'e `market-admin` hedefi. Kriter değişmedi. Ana dosya değişmedi.)
 
@@ -758,7 +758,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2026-12-30 (**T208 (⚠ GÜVENLİK):** §B'ye `INTERNAL_API_URL` ve `TRUST_PROXY_HEADERS`; ön yüz, compose ve `nginx.conf` birlikte kurulur.)
+2026-12-30 (**T208 (⚠ GÜVENLİK):** §B'ye `INTERNAL_API_URL` ve `TRUST_PROXY_HEADERS`; ön yüz, compose ve `nginx.conf` birlikte kurulur. Kapanışta: §K.10 T208 kurulumu, nginx önce yenilenir.)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi (⚠ PARA):** "Adres değiştirme yordamı"na 0. adım (önce gönderim durur, belirsiz satırlar eski ayarla sonuca bağlanır); §D 7.5 ve ilk kurulum notunda nonce onayının bedeli; §S.1 gönderen kuralı, §S.3 kontratsız arama, §S.5 `@panelHotWallet`, §S.6 ve §S.7 bütün sıcak cüzdanlar ve `SearchSinceMs`.)
 

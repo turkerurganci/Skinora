@@ -70,7 +70,10 @@ export interface MarketHomeQuery {
   category: string | null;
 }
 
+export type MarketFailure = Extract<MarketAccess, { kind: "failed" }>["reason"];
+
 /** S24: `products` is null when the list did not come although the market is open. */
 export type MarketHomeAccess =
-  | { kind: "open"; status: MarketStatus; products: MarketProductList | null }
+  | { kind: "open"; status: MarketStatus; products: MarketProductList }
+  | { kind: "open"; status: MarketStatus; products: null; reason: MarketFailure }
   | Exclude<MarketAccess, { kind: "open" }>;

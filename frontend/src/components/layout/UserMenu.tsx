@@ -24,6 +24,7 @@ import { signOut } from "@/lib/auth/signOut";
 import { MARKET_PATHS } from "@/lib/market/catalog";
 import { useSiteState } from "@/lib/site/SiteState";
 import { cn } from "@/lib/utils/cn";
+import { navBreakpoint } from "./navBreakpoint";
 
 /**
  * Hesap menüsü. P2P başlığında ve pazar yeri başlığında (T208, 04 §7.8) aynı
@@ -40,6 +41,7 @@ export function UserMenu({ market = false }: { market?: boolean }) {
   const avatarUrl = useAuthStore((s) => s.avatarUrl);
   const isAdmin = useAuthStore((s) => s.isAdmin);
   const { marketplaceOpen } = useSiteState();
+  const inRow = navBreakpoint(marketplaceOpen).menu;
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   // Menü hangi yolda açıldıysa yalnız orada açık sayılır: gezinince kendiliğinden kapanır.
@@ -118,7 +120,8 @@ export function UserMenu({ market = false }: { market?: boolean }) {
                 <Link
                   role="menuitem"
                   href={`/${locale}${MARKET_PATHS.home}`}
-                  className={cn(item, "md:hidden")}
+                  className={cn(item, inRow)}
+                  data-testid="nav-market-menu"
                   data-track="MARKET_OPEN"
                 >
                   <Store className="h-4 w-4" aria-hidden="true" />
@@ -148,7 +151,7 @@ export function UserMenu({ market = false }: { market?: boolean }) {
             </div>
           )}
           {/* Pazar yeri başlığında panel bağlantısı yoktur; menüde her genişlikte durur. */}
-          <div className={cn("py-1", !market && "md:hidden")}>
+          <div className={cn("py-1", !market && inRow)} data-testid="nav-row-in-menu">
             <Link role="menuitem" href={`/${locale}/dashboard`} className={item}>
               <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
               {market ? tMarket("nav.privateSalePanel") : t("dashboard")}

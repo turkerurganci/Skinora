@@ -4051,7 +4051,6 @@
   },
   "marketCommon": {
     "nav": {
-      "primary": "Menú del mercado",
       "categories": "Categorías",
       "all": "Todos los objetos",
       "RIFLE": "Rifle",
@@ -4105,7 +4104,6 @@
       "rarity": "Rareza: {rarity}",
       "sellerCount": "{count, plural, one {# vendedor} other {# vendedores}}",
       "lowestPrice": "Precio más bajo",
-      "wear": "Desgaste",
       "wearValue": "Desgaste {wear}"
     },
     "tag": {

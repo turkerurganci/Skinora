@@ -1,6 +1,6 @@
 # T208 — Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS | **Tarih:** 2026-12-30
 
 ---
 
@@ -34,7 +34,7 @@ Hepsi `MarketShell`'i kullanır (T213 hariç: yönetici çerçevesi). `marketCom
 
 ## Kararlar
 
-1. **Açık mı bilgisi 15 saniye bellekte.** Her sayfanın teması ve menüsü buna bağlı; sayfa başına sormak ziyaretçinin dakikada 60 hakkını yerdi. Hiç okunamadıysa kapalı sayılır, yani site bugünküdür. Bedeli: açıp kapatma en çok 15 saniye geç görünür. `/market`'in kendisi her seferinde sorar.
+1. **Açık mı bilgisi bellekte (⚠).** Her sayfanın teması ve menüsü buna bağlı; sayfa başına sormak ziyaretçinin dakikada 60 hakkını yerdi. 15 saniyeden sonra arkada yenilenir, sayfa beklemez. Hiç okunamadıysa ya da bilgi 60 saniyeden eskiyse kapalı sayılır, yani site bugünküdür. Bedeli: kapatma, trafik varken yaklaşık 15 saniye, arka uç okunamıyorken ya da site sessizken en çok 60 saniye geç görünür; arka ucun kendi 15 saniyelik önbelleği buna eklenir. `/market`'in kendisi her seferinde sorar. (Kapanışta değişti; ilk hâlinde üst sınır yoktu.)
 2. **Ülke kuralı ve oturum.** Oturum yalnız tarayıcıda bilindiği için sunucu girişliyi ayıramaz. Engel dönerse ve kullanıcı girişliyse sayfa tarayıcıdan jetonla bir kez daha sorar (07 §13.3: kural girişliye uygulanmaz).
 3. **Yasaklı ülkede adres değişmez.** S03a aynı adreste çizilir; pazar yeri başlığı da yoktur.
 4. **Hukuk bölümleri yalnız pazar yeri açıkken çizilir** ve "taslak" notu taşır (`MARKETPLACE_TEXT_IN_FORCE = false`). Sözleşme sürümü yükseltilmedi: yürürlüğe koyma sahibin kararı (soru 9). Belge bütünlüğü için bu iki sayfa "siz" dilinde kaldı.
@@ -48,13 +48,13 @@ Hepsi `MarketShell`'i kullanır (T213 hariç: yönetici çerçevesi). `marketCom
 | 2a | IP ve ülke taşınır, tarayıcı değiştiremez | ✓ (nginx'in Docker testi CI'da) | `visitorHeaders.test.ts`, `marketServer.test.ts`, `market-html.test.mjs` ("a browser cannot choose…"), `edge-realip.test.mjs` |
 | 3 | Tema | ✓ | `theme.test.tsx`; HTML testi; tarayıcıda belge boyunca tek tema değeri görüldü |
 | 4 | Kapalı ekranı | ✓ | `market.test.tsx`, HTML testi. Süren sipariş kuralı T212 |
-| 5 | Ad alanları dört dilde | ✓ | `market.test.ts`; i18n denetimi (4 × 2985 anahtar) |
+| 5 | Ad alanları dört dilde | ✓ | `market.test.ts`; i18n denetimi (4 × 2983 anahtar) |
 | 6 | "Sen" ve "eşya"; P2P metni değişmez | ✓ | `market.test.ts`; değişen P2P metni yalnız hukuk sayfalarında (kriter 10) |
 | 7 | Başlığın üç hâli, S27'ye dönüş, yasaklı ülke | ✓ | `market.test.tsx`; HTML testi `/`, `/market`, `/market?q=` için hem HTML hem sayfa içi gezinme yanıtı |
 | 8 | Ağ listesi, üç eşik | ✓ | `market.test.tsx` (beş ölçü çeşidi, dört ağ hâli) |
 | 9 | İzleme kataloğu | ✓ | `TelemetryCatalogParityTests` 3/3, `actionKeys.test.ts` |
 | 10 | Hukuk metinleri | ✓ (taslak) | `legal.marketplace.test.tsx`, `legal.test.tsx` |
-| 11 | O1, O3, O4, O5, O6 | ✓ | Aşağıda |
+| 11 | O1, O3, O4, O5, O6 | ✓ (doğrulamada "~"; tablet örtüşmesi kapanışta düzeltildi) | Aşağıda ve "Kapanış" bölümünde |
 
 ## P2P önce / sonra (O1)
 
@@ -124,15 +124,15 @@ Her bozma uygulandı, test koşuldu, geri alındı.
 
 | Koşu | Sonuç |
 |---|---|
-| Ön yüz vitest | 1005 geçti, 1 atlandı (eski) |
-| Derlenmiş sunucunun HTML'i (`test:html`) | 12/12 |
+| Ön yüz vitest | 1033 geçti, 1 atlandı (eski); yapımda 1005 |
+| Derlenmiş sunucunun HTML'i (`test:html`) | 15/15; yapımda 12 |
 | Tip denetimi, lint, prettier, i18n, kontrast, `npm audit` | temiz |
 | Arka uç birim, bütün çözüm (CI süzgeci) | 3974/3974 |
 | `Skinora.API.Tests` izleme entegrasyonu (gerçek SQL Server) | 88/88 |
 | `dotnet format --verify-no-changes --severity error` | temiz |
-| `scripts/` nginx ve compose testleri | Docker istemeyenler 29/29 |
+| `scripts/nginx` testleri (kapanışta) | 37/37, atlanan yok: gerçek nginx ile sahte `X-Real-IP` / `X-Country-Code` bölümü de koştu |
 
-**CI'a kalan:** `edge-realip.test.mjs`'in Docker bölümü (gerçek nginx ile sahte `X-Real-IP` / `X-Country-Code`) ve Docker imaj derlemeleri. Yerelde koşulmadı.
+**CI'a kalan:** Docker imaj derlemeleri.
 
 **Değişen mevcut test:** yalnız `scripts/nginx/edge-realip.test.mjs`: sahte başlıklara iki ad eklendi, ön yüzün ülkeyi gördüğü sınanıyor, Docker istemeyen bir test eklendi. P2P testleri değişmedi.
 
@@ -142,13 +142,44 @@ Yok. **Gerçek uç: yok** — istekler yalnız kendi arka ucumuza gider. Ön yü
 
 ## Bilinen sınırlar ve emin olmadıklarım
 
-1. **Kurulum sırası (⚠ GÜVENLİK).** Yeni ön yüz eski `nginx.conf` ile kurulursa tarayıcının yazdığı `X-Country-Code` geçer. İkisi birlikte kurulmalı (DEPLOY_RUNBOOK §B).
+1. **Kurulum sırası (⚠ GÜVENLİK).** Yeni ön yüz eski `nginx.conf` ile kurulursa tarayıcının yazdığı `X-Country-Code` geçer. nginx önce yenilenir (DEPLOY_RUNBOOK §B, §K.10).
 2. `/market/sell`, `/market/orders`, `/market/selling`, ürün ve satıcı bağlantıları T209–T212'ye kadar 404 verir. Pazar yeri kapalı olduğu sürece P2P'den ulaşılmaz.
 3. Açık bir sekmede pazar yeri açılıp kapanırsa başlık ve tema sayfa yenilenince değişir.
 4. Kapalı ekranında pazar yeri başlığı ("Satışa koy", kategoriler) çizilmeye devam eder. 04 §7.8 yalnız menü bağlantılarını söylüyor; T212'de bakılmalı.
 5. Hesap silme uyarısı ("Tüm kişisel verileriniz silinecek") alıcının SteamID'sinin kaldığını söylemiyor. S10 T212'nin; plana not düşüldü.
 6. Yasaklı ülkede ve kapalıyken sayfa 200 döner, 403 / 503 değil.
 7. Çince, İspanyolca ve İngilizce metinleri anadili konuşan biri okumadı.
+
+## Kapanış (doğrulama tur 1: PASS; 1 S2, 10 S4)
+
+| Bulgu | Sonuç |
+|---|---|
+| S2-1 açıkken P2P başlığında "Yeni işlem" bağlantının üstüne biniyor | Düzeltildi: açıkken bağlantı satırı ve menüdeki karşılığı 1024 px eşiğinde (`navBreakpoint`), kapalıyken 768 px |
+| S4-1 testi olmayan beş davranış | Testleri yazıldı, her birinde bozma |
+| S4-2 arka uç donunca bütün sayfalar bekliyor | Düzeltildi: tek soru, eldeki bilgiyle çizim, ilk cevapta en çok 0,5 sn bekleme, 60 sn üst sınır (⚠ Kararlar 1) |
+| S4-3 bozuk gövde 500 | Düzeltildi: MK1 ve MK2 gövdesi okunurken denetlenir; sunucuda ve tarayıcıda "okunamadı" |
+| S4-5 MK2'nin 429'unda "sorun bizde" | Düzeltildi: bekleme metni. 11 ve üzeri kelimelik arama T209'a not |
+| S4-6 kurulum sırası | DEPLOY_RUNBOOK §K.10'a T208 maddesi |
+| S4-8 kullanılmayan iki metin | Kullanılmadığı arandı, dört dilden silindi |
+| S4-4, S4-7, S4-9 | Plana not: T218, T212, T209 |
+| S4-10 ve kapalıyken yönetici başlığındaki örtüşme | Backlog `PrivateSaleHeaderOverlapOnTablet` ⚪ |
+
+**Örtüşme ölçümü** (Chromium, derlenmiş sunucu; 768, 800, 820, 900, 1023, 1024, 1280 px × tr, en, es, zh × sıradan ve yönetici = 56 durum). Başlıktaki bütün bağlantı ve düğmelerin kesişimi ölçüldü.
+
+| | Önce | Sonra |
+|---|---|---|
+| Açık: örtüşen durum | 14 / 56, en çok 143 px (yönetici, es, 800 px) | **0 / 56** |
+| Açık: satır ile "Yeni işlem" arasındaki en dar boşluk | — | 20 px (yönetici, es, 1024 px) |
+| Açık: her bağlantı ya satırda ya menüde, tam bir kez | — | 56 / 56 |
+| Kapalı: başlık ve açık menü görüntüsü | — | 112 / 112 dosya bayt bayt aynı |
+
+Kapalıyken yönetici hesabındaki eski örtüşme (4 durum) O1 gereği duruyor.
+
+**Donmuş arka uç** (derlenmiş sunucu, aynı anda üç sayfa): önce en hızlısı 2,6–2,9 sn; sonra 0,2 sn, arka uç cevap verirken 0,2–0,7 sn.
+
+**Bozmalar:** 19 bozma, 19'u kırmızı: satır eşiği, menü eşiği, kapalıyken geniş eşik, tek soru, eldeki bilgiyle beklemeden çizim, 60 sn üst sınır, 0,5 sn bekleme, geç gelen eski cevap, hatada son cevap, 5 sn hata belleği, 429'un susturmaması, 2 sn zaman sınırı, MK1 gövdesi, MK2 gövdesi, tarayıcıda MK2 gövdesi, 429 nedeni (okuma ve ekran), `ItemImage` varsayılanı, onay süresinin yuvarlanması. Ayrıca düzeltmeden önceki derleme yeni üç HTML testinin üçünde de kaldı.
+
+`visitorHeaders.ts`, `nginx.conf` ve arka uç kodu kapanışta değişmedi.
 
 ## Commit & PR
 

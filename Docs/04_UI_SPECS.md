@@ -1992,7 +1992,7 @@ P2P ekranlarının yerleşimi, bileşenleri ve davranışı aşağıdakiler dı�
 
 | Ekran | Etki |
 |---|---|
-| Başlık (S05–S11) | Başa "Pazar yeri" bağlantısı eklenir; Panel, "Yeni işlem" ve diğerleri yerinde kalır. Hesap menüsüne "Siparişlerim" ve "Satıcı paneli" eklenir. Pazar yeri kapalıysa §7.8 kuralı |
+| Başlık (S05–S11) | Başa "Pazar yeri" bağlantısı eklenir; Panel, "Yeni işlem" ve diğerleri yerinde kalır. Hesap menüsüne "Siparişlerim" ve "Satıcı paneli" eklenir. Pazar yeri kapalıysa §7.8 kuralı. **Açıkken** bağlantı satırı 1024 px'ten itibaren görünür, altında hesap menüsündedir: satır 768 px'te "Yeni işlem" düğmesinin altına giriyordu. **Kapalıyken** eşik bugünkü gibi 768 px'tir (T208) |
 | S01 Açılış | Pazar yeri **açıkken** girişsiz ziyaretçi `/` adresinde S24'ü görür; **giriş yapmış kullanıcı bugünkü gibi S05'e gider.** S01 `/private-sale` adresinde özel satış tanıtımı olarak kalır, içeriği değişmez (02 §24.1 istisna 8); giriş yapmış kullanıcı da bu adreste sayfayı görür. **Kapalıyken** `/` bugünkü gibidir (girişsize S01, girişliye S05), `/private-sale` ise `/`'a yönlendirilir (öneriyle kaydedildi — ⚠) |
 | S02 Giriş | Dönüş adresi varsa oraya (S27, S28, S29); S24, S25 ya da S26'dan girişte bulunulan sayfaya; yoksa bugünkü gibi S05 |
 | S05 Panel | Yalnız P2P işlemlerini listeler. Puan ve başarı oranı iki kanalı birlikte sayar (02 §24.1 istisna 1) |
@@ -2874,7 +2874,7 @@ Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve 
 | Başlık | Tek satır, 64 px | İki satır: arama (72) + kategoriler (44) | Pazar yerine özgü başlık (§7.8) |
 | Birincil düğme | Sayfada tek | "Ara" + sayfanın eylemi | Arama alanına bitişik "Ara" sayılmaz. Teklif satırlarında "Satın al" `outline`, kutuda `primary` |
 | Eşya görseli | Nadirlik ışığı + alt şerit | Nötr zemin, adın yanında 8 px nadirlik karesi | Pazar yerinde nötr zemin: yan yana çok kartta ışık fiyatı bastırıyor. `ItemImage`'a seçenek olarak eklenir |
-| Varsayılan tema | Koyu | Açık | Pazar yeri açıldığında **bütün sitenin** varsayılanı açık olur; kullanıcının kayıtlı `sk_theme` tercihi korunur. Gerekçe: aynı sitede sayfadan sayfaya tema değişmesin. Kapalıyken bugünkü kural (koyu) sürer (öneriyle kaydedildi — ⚠). Tema ilk HTML'e yazılır; açık mı bilgisi ön yüz sunucusunda 15 saniye tutulur (T208) |
+| Varsayılan tema | Koyu | Açık | Pazar yeri açıldığında **bütün sitenin** varsayılanı açık olur; kullanıcının kayıtlı `sk_theme` tercihi korunur. Gerekçe: aynı sitede sayfadan sayfaya tema değişmesin. Kapalıyken bugünkü kural (koyu) sürer (öneriyle kaydedildi — ⚠). Tema ilk HTML'e yazılır; açık mı bilgisi ön yüz sunucusunda 15 saniye tutulur, en çok 60 saniye eskiyebilir (⚠, 05 §12.12; T208) |
 | Tablo, dar ekran | Kart (§9.4) | Yatay kaydırma | Kart |
 
 **Yeni belirteçler:**

@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "@/i18n/messages/tr.json";
 import { Header } from "@/components/layout/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
+import { ItemImage } from "@/components/ui/ItemImage";
 import { SiteStateProvider } from "@/lib/site/SiteState";
 import type { MarketHomeAccess, MarketHomeQuery, MarketStatus } from "@/lib/market/types";
 import {
@@ -19,6 +20,7 @@ import {
   SellerMetrics,
   SellerName,
   WearBar,
+  sellerMetrics,
 } from ".";
 
 const nav = vi.hoisted(() => ({
@@ -221,6 +223,16 @@ describe("MarketHome (S24)", () => {
     expect(nav.refresh).toHaveBeenCalledOnce();
   });
 
+  it("a list that did not come: wait when there were too many requests, else our fault", () => {
+    const access = { kind: "open", status: STATUS, products: null } as const;
+    show(<MarketHome access={{ ...access, reason: "rateLimited" }} query={ALL} />);
+    expect(screen.getByText(messages.marketCommon.failed.rateLimited)).toBeInTheDocument();
+    expect(screen.queryByText(messages.marketCommon.failed.message)).toBeNull();
+    cleanup();
+    show(<MarketHome access={{ ...access, reason: "server" }} query={ALL} />);
+    expect(screen.getByText(messages.marketCommon.failed.message)).toBeInTheDocument();
+  });
+
   it("blocked: S03a without the marketplace; a signed-in user is asked for again", async () => {
     show(<MarketHome access={{ kind: "blocked" }} query={ALL} />);
     expect(screen.getByText(messages.auth.geoBlock.title)).toBeInTheDocument();
@@ -267,6 +279,26 @@ describe("private-sale pages beside the marketplace", () => {
     expect(screen.getByTestId("nav-market-selling")).toHaveAttribute("href", "/tr/market/selling");
   });
 
+  // 04 §9.1: 768–1023 px'te satır "Yeni işlem" düğmesinin altına giriyordu.
+  it.each([
+    [true, "lg"],
+    [false, "md"],
+  ])("open=%s: row and menu change places at the same width (%s)", (isOpen, width) => {
+    Object.assign(auth, { isAuthenticated: true, isAdmin: true });
+    show(<Header />, isOpen);
+    const breakpoints = (element: HTMLElement) =>
+      [...element.classList].filter((name) => /^(sm|md|lg|xl):(flex|hidden)$/.test(name));
+    expect(screen.getByTestId("nav-row")).toHaveClass("hidden");
+    expect(breakpoints(screen.getByTestId("nav-row"))).toEqual([`${width}:flex`]);
+    fireEvent.click(screen.getByTestId("user-menu"));
+    expect(breakpoints(screen.getByTestId("nav-row-in-menu"))).toEqual([`${width}:hidden`]);
+    if (isOpen) {
+      expect(breakpoints(screen.getByTestId("nav-market-menu"))).toEqual(["lg:hidden"]);
+    } else {
+      expect(screen.queryByTestId("nav-market-menu")).toBeNull();
+    }
+  });
+
   it("the public menu points at the page the introduction is on", () => {
     show(<Header />, false);
     expect(document.querySelector('a[href="/tr#fees"]')).not.toBeNull();
@@ -301,6 +333,28 @@ describe("components (04 §11.9)", () => {
     expect(card).toHaveTextContent("StatTrak™ · Görevde kullanılmış");
     expect(card).toHaveTextContent("1,240.00 USDT");
     expect(card.querySelector("[data-backdrop]")).toHaveAttribute("data-backdrop", "stage");
+  });
+
+  it("an item image is the private-sale one unless a page asks for the stage", () => {
+    const { container } = show(<ItemImage name="AK-47 | Redline" type="Classified Rifle" />);
+    const image = container.querySelector("[data-rarity]")!;
+    expect(image).not.toHaveAttribute("data-backdrop");
+    expect(image).not.toHaveClass("item-stage");
+    expect(image).toHaveClass("border", "bg-surface-2", "h-24", "w-full");
+    // Işık ve alt şerit.
+    expect(image.querySelectorAll(":scope > div[aria-hidden]")).toHaveLength(2);
+  });
+
+  it.each([
+    [1, 1],
+    [60, 1],
+    [61, 2],
+    [120, 2],
+  ])("an approval time of %s seconds reads %s min: never faster than it is", (seconds, minutes) => {
+    expect(sellerMetrics(metric({ averageApprovalSeconds: seconds }))).toContainEqual({
+      kind: "approval",
+      minutes,
+    });
   });
 
   const metric = (over: object) => ({

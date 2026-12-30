@@ -12,6 +12,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { MARKET_PATHS } from "@/lib/market/catalog";
 import { useSiteState } from "@/lib/site/SiteState";
 import { cn } from "@/lib/utils/cn";
+import { navBreakpoint } from "./navBreakpoint";
 import { UserMenu } from "./UserMenu";
 
 export interface HeaderProps {
@@ -146,7 +147,11 @@ function AuthedNav() {
     });
   }
   return (
-    <nav className="hidden items-center gap-1 md:flex" aria-label={t("primary")}>
+    <nav
+      className={cn("hidden items-center gap-1", navBreakpoint(marketplaceOpen).row)}
+      aria-label={t("primary")}
+      data-testid="nav-row"
+    >
       {links.map((l) => {
         const active = pathname === l.href;
         return (
