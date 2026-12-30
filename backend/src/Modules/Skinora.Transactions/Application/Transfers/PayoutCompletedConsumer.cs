@@ -1,11 +1,15 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
+using Skinora.Shared.Exceptions;
 using Skinora.Shared.Persistence;
+using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Domain.Entities;
+using Skinora.Transactions.Domain.StateMachine;
 
 namespace Skinora.Transactions.Application.Transfers;
 
@@ -23,8 +27,7 @@ namespace Skinora.Transactions.Application.Transfers;
 /// <c>SaveChangesAsync</c>, so an outbox redelivery simply finds the
 /// transaction already past ITEM_DELIVERED and no-ops. A transaction that is
 /// on emergency hold cannot be completed (the state machine rejects every
-/// trigger while held); it is logged and left to
-/// <see cref="IPaidTransactionCompleter"/>, which the hold release calls. A
+/// trigger while held); it is logged and left for the hold-release path. A
 /// concurrent-modification failure propagates so the outbox retries.
 /// </remarks>
 public sealed class PayoutCompletedConsumer
@@ -68,8 +71,8 @@ public sealed class PayoutCompletedConsumer
         }
 
         // A held transaction cannot be completed (state machine rejects all
-        // triggers while IsOnHold). T178: the release completes it
-        // (IPaidTransactionCompleter), and that job's scan if the release fails.
+        // triggers while IsOnHold). Leave it for the hold-release flow rather
+        // than throwing into an outbox retry loop.
         if (transaction.IsOnHold)
         {
             _logger.LogWarning(
@@ -78,12 +81,40 @@ public sealed class PayoutCompletedConsumer
             return;
         }
 
-        // COMPLETED + history are committed first; the reputation aggregator
-        // reads Transaction rows AsNoTracking so it must observe the status.
-        if (!await TransactionCompletion.CompleteAsync(_db, transaction, _logger, cancellationToken))
+        // 09 §9.2 — caller-side state machine without an expected RowVersion:
+        // the row was loaded fresh in this scope and EF Core's optimistic
+        // concurrency token still guards the SaveChanges below.
+        var machine = new TransactionStateMachine(transaction);
+        if (!machine.CanFire(TransactionTrigger.Complete))
         {
+            _logger.LogWarning(
+                "PayoutCompleted: transaction {TransactionId} state {State} does not permit Complete — skipping.",
+                transaction.Id, transaction.Status);
             return;
         }
+
+        var previousStatus = transaction.Status;
+        try
+        {
+            machine.Fire(TransactionTrigger.Complete);
+        }
+        catch (DomainException ex)
+        {
+            _logger.LogWarning(ex,
+                "PayoutCompleted: Complete fire rejected for transaction {TransactionId} state {State}.",
+                transaction.Id, transaction.Status);
+            return;
+        }
+
+        // WP15 — audit-trail row (06 §3.6) for the SYSTEM-driven completion.
+        TransactionHistoryRecorder.Record(
+            _db, transaction, previousStatus, TransactionTrigger.Complete,
+            ActorType.SYSTEM, SeedConstants.SystemUserId,
+            transaction.CompletedAt ?? DateTime.UtcNow);
+
+        // Flush COMPLETED + history first; the reputation aggregator reads
+        // Transaction rows AsNoTracking so it must observe the committed status.
+        await _db.SaveChangesAsync(cancellationToken);
 
         // WP15 — recompute the denormalized reputation snapshot for both parties:
         // a successful trade bumps each side's CompletedTransactionCount and

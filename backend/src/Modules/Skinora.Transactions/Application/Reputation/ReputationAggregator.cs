@@ -13,8 +13,6 @@ namespace Skinora.Transactions.Application.Reputation;
 /// the 06 §3.1 responsibility map and the 02 §14.1 wash-trading filter, then
 /// writes the recomputed <c>CompletedTransactionCount</c> and
 /// <c>SuccessfulTransactionRate</c> back onto the tracked <see cref="User"/>.
-/// Both count P2P and marketplace together (02 §24.1); T181 adds the P2P part of
-/// the count, <c>P2PCompletedTransactionCount</c> (05 §12.2 row 7).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -97,7 +95,6 @@ public sealed class ReputationAggregator : IReputationAggregator
                                 && t.DeliveryReversedAt != null)))
             .Select(t => new TxRow(
                 t.Id,
-                t.Channel,
                 t.Status,
                 t.SellerId,
                 t.BuyerId,
@@ -112,8 +109,6 @@ public sealed class ReputationAggregator : IReputationAggregator
         // Raw COMPLETED count — wash filter intentionally NOT applied
         // (02 §13 / 06 §3.1 scope it to the rate denominator).
         var completedCount = rows.Count(r => r.Status == TransactionStatus.COMPLETED);
-        var p2pCompletedCount = rows.Count(r =>
-            r.Status == TransactionStatus.COMPLETED && r.Channel == TransactionChannel.P2P);
 
         // Need PreviousStatus only for CANCELLED_TIMEOUT rows that involve
         // this user; pull from TransactionHistory.
@@ -160,7 +155,6 @@ public sealed class ReputationAggregator : IReputationAggregator
             : Math.Round((decimal)numerator / denominator, 4, MidpointRounding.ToZero);
 
         user.CompletedTransactionCount = completedCount;
-        user.P2PCompletedTransactionCount = p2pCompletedCount;
         user.SuccessfulTransactionRate = rate;
 
         return new ReputationSnapshot(completedCount, rate);
@@ -168,7 +162,6 @@ public sealed class ReputationAggregator : IReputationAggregator
 
     private record struct TxRow(
         Guid Id,
-        TransactionChannel Channel,
         TransactionStatus Status,
         Guid SellerId,
         Guid? BuyerId,

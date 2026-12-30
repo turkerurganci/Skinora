@@ -2,7 +2,6 @@ import { logger as defaultLogger, type Logger } from '../logger.js';
 import { PlatformRateLimitedError, PLATFORM_MAX_QUEUE_WAIT_MS } from './PlatformAccountQueue.js';
 import type { PlatformHttpResponse } from './PlatformHttpClient.js';
 import type { PlatformCookies } from './PlatformSession.js';
-import type { SteamQueueClass } from '../queue/SteamQueueClass.js';
 
 /**
  * T172g — reads a buyer's PARTNER inventory with the platform account's
@@ -99,28 +98,18 @@ export interface PartnerSession {
 
 /** What the fetcher needs from the queue (PlatformAccountQueue). */
 export interface PartnerQueue {
-  run<T>(fn: () => Promise<T>, notAfter: number, queueClass?: SteamQueueClass): Promise<T>;
+  run<T>(fn: () => Promise<T>, notAfter: number): Promise<T>;
   recordRateLimited(): void;
   recordAccepted(): void;
 }
 
 /** What the fetcher needs from the HTTP client (PlatformHttpClient). */
 export interface PartnerHttpClient {
-  request(
-    method: string,
-    url: string,
-    cookies: PlatformCookies,
-    signal?: AbortSignal,
-  ): Promise<PlatformHttpResponse>;
+  request(method: string, url: string, cookies: PlatformCookies): Promise<PlatformHttpResponse>;
 }
 
 export interface PartnerInventoryReader {
-  /** `queueClass` — T185, 08 §11.2; absent = P2P. */
-  read(
-    steamId: string,
-    token: string,
-    queueClass?: SteamQueueClass,
-  ): Promise<PartnerInventoryResult>;
+  read(steamId: string, token: string): Promise<PartnerInventoryResult>;
 }
 
 export interface PartnerInventoryFetcherOptions {
@@ -129,7 +118,7 @@ export interface PartnerInventoryFetcherOptions {
   http: PartnerHttpClient;
   now?: () => number;
   maxQueueWaitMs?: number;
-  onOutcome?: (result: PartnerReadMetric, queueClass: SteamQueueClass) => void;
+  onOutcome?: (result: PartnerReadMetric) => void;
   log?: Logger;
 }
 
@@ -150,7 +139,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
   private readonly http: PartnerHttpClient;
   private readonly now: () => number;
   private readonly maxQueueWaitMs: number;
-  private readonly onOutcome?: PartnerInventoryFetcherOptions['onOutcome'];
+  private readonly onOutcome?: (result: PartnerReadMetric) => void;
   private readonly log: Logger;
 
   constructor(options: PartnerInventoryFetcherOptions) {
@@ -163,11 +152,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
     this.log = options.log ?? defaultLogger;
   }
 
-  async read(
-    steamId: string,
-    token: string,
-    queueClass: SteamQueueClass = 'P2P',
-  ): Promise<PartnerInventoryResult> {
+  async read(steamId: string, token: string): Promise<PartnerInventoryResult> {
     const startedAt = this.now();
     let outcome: PartnerInventoryResult;
     let failedContext: number | null = null;
@@ -183,7 +168,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
       outcome = { result: 'READ', contexts };
       for (const contextId of PARTNER_CONTEXTS) {
         try {
-          contexts.push(await this.readContext(steamId, token, contextId, notAfter, queueClass));
+          contexts.push(await this.readContext(steamId, token, contextId, notAfter));
         } catch (err) {
           if (!(err instanceof ReadFailure)) throw err;
           // One context unreadable → the whole answer (contract §2: no half READ).
@@ -201,12 +186,11 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
           : outcome.code === 'RATE_LIMITED'
             ? 'rate_limited'
             : 'unreadable';
-    this.onOutcome?.(metric, queueClass);
+    this.onOutcome?.(metric);
     this.log.info(
       {
         event: 'PARTNER_INVENTORY_READ',
-        // 05 §12.11 — a marketplace read's log line carries no SteamID.
-        ...(queueClass === 'P2P' ? { partnerSteamId: steamId } : { queueClass }),
+        partnerSteamId: steamId,
         result: outcome.result,
         ...(outcome.result === 'READ'
           ? {
@@ -227,12 +211,11 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
     token: string,
     contextId: number,
     notAfter: number,
-    queueClass: SteamQueueClass,
   ): Promise<PartnerContext> {
     const assets = new Map<string, PartnerAssetProperty[]>();
     let start: string | null = null;
     for (let page = 0; page < MAX_PARTNER_PAGES; page++) {
-      const body = await this.fetchPage(steamId, token, contextId, start, notAfter, queueClass);
+      const body = await this.fetchPage(steamId, token, contextId, start, notAfter);
       mergePage(body, assets);
       if (body.more !== true) {
         return {
@@ -265,7 +248,6 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
     contextId: number,
     start: string | null,
     notAfter: number,
-    queueClass: SteamQueueClass,
   ): Promise<PartnerPageBody> {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const cookies = this.session.cookies();
@@ -285,7 +267,6 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
         response = await this.queue.run(
           () => this.http.request('GET', url.toString(), cookies),
           notAfter,
-          queueClass,
         );
       } catch (err) {
         if (err instanceof PlatformRateLimitedError) throw unreadable('RATE_LIMITED', err.message);

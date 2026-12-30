@@ -121,7 +121,7 @@ public static class SingleAttemptSends
     /// <summary>
     /// Stamps a row that <see cref="PayoutRefundExclusivity.ClaimAsync"/> does
     /// not (a refund other than <c>BUYER_REFUND</c>) before it is handed to the
-    /// service, inside <see cref="PayoutRefundExclusivity.ClaimOtherRefundAsync"/>. False: the row is no longer open or already carries a stamp.
+    /// service. False: the row is no longer open or already carries a stamp.
     /// </summary>
     public static async Task<bool> TryStampAsync(
         AppDbContext db, Guid rowId, DateTime now, CancellationToken cancellationToken) =>

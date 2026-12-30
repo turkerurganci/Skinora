@@ -164,9 +164,7 @@ public sealed class OutgoingTransferDispatchJob
         // simply is not picked, so it never takes a batch slot either.
         var autoSend = await OutboundApprovalGate.IsAutoSendEnabledAsync(_db, cancellationToken);
         // T172t — payouts and refunds their transaction's state holds back.
-        // T177 — and every payout or refund whose recipient is on the sanctions list.
         var blocked = await PayoutRefundExclusivity.ReadBlockedRowsAsync(_db, _disputes, cancellationToken);
-        ReportSanctionedDestinations(blocked);
         await ReportAwaitingApprovalAsync(now, autoSend, blocked, cancellationToken);
         await ReportQueueAsync(now, autoSend, blocked, cancellationToken);
 
@@ -364,26 +362,6 @@ public sealed class OutgoingTransferDispatchJob
             }
             _queueObserver.ReportAwaitingApproval(
                 network, rows, since.Count == 0 ? 0d : Math.Max(0d, (now - since.Min()).TotalSeconds));
-        }
-    }
-
-    /// <summary>
-    /// T177 (⚠ PARA) — the rows that wait because their recipient is on the
-    /// sanctions list, every run and before the pause check: the alarm must not
-    /// go quiet because sending is switched off.
-    /// </summary>
-    private void ReportSanctionedDestinations(IReadOnlyList<PayoutRefundExclusivity.BlockedRow> blocked)
-    {
-        var rows = blocked
-            .Where(b => b.DestinationSanctioned)
-            .Select(b => new SanctionedDestinationRow(b.Id, b.Network, b.Type))
-            .ToList();
-        _queueObserver.ReportSanctionedDestinations(rows);
-        if (rows.Count > 0)
-        {
-            _logger.LogWarning(
-                "{Count} outbound payout/refund row(s) are held: their recipient is on the sanctions list — nothing sent, no retry spent; they leave by themselves once the address is taken off the list (AD24).",
-                rows.Count);
         }
     }
 
@@ -840,19 +818,14 @@ public sealed class OutgoingTransferDispatchJob
 
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
-        // the seller and to the buyer. T177 — and never to an address on the
-        // sanctions list, whatever the payout or refund type. An admin approval
-        // does not override it.
+        // the seller and to the buyer. An admin approval does not override it.
         var singleAttempt = SingleAttemptSends.Applies(row.Network, row.Type);
         var claimedAt = _clock.GetUtcNow().UtcDateTime;
         var firstAttempt = false;
-        if (SanctionedDestinations.Types.Contains(row.Type))
+        if (PayoutRefundExclusivity.Applies(row.Type))
         {
-            var claim = PayoutRefundExclusivity.Applies(row.Type)
-                ? await PayoutRefundExclusivity.ClaimAsync(
-                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken)
-                : await PayoutRefundExclusivity.ClaimOtherRefundAsync(
-                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken);
+            var claim = await PayoutRefundExclusivity.ClaimAsync(
+                _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken);
             if (!claim.Granted)
             {
                 // Drop the unsaved sender so no later save writes it.
@@ -865,6 +838,10 @@ public sealed class OutgoingTransferDispatchJob
                 return false;
             }
             firstAttempt = claim.FirstAttempt;
+        }
+        else if (singleAttempt)
+        {
+            firstAttempt = await SingleAttemptSends.TryStampAsync(_db, row.Id, claimedAt, cancellationToken);
         }
         if (singleAttempt && !firstAttempt)
         {

@@ -5,7 +5,6 @@ using Skinora.API.RateLimiting;
 using Skinora.API.Services.OutboundApprovals;
 using Skinora.Auth.Configuration;
 using Skinora.Shared.Models;
-using Skinora.Transactions.Application.Transfers;
 
 namespace Skinora.API.Controllers;
 
@@ -86,8 +85,6 @@ public sealed class AdminOutboundApprovalsController : ControllerBase
             LimitReleaseError.RowNotFound => (StatusCodes.Status404NotFound, "ROW_NOT_FOUND"),
             LimitReleaseError.RowNotHeld => (StatusCodes.Status409Conflict, "ROW_NOT_HELD"),
             LimitReleaseError.AlreadyReleased => (StatusCodes.Status409Conflict, "ALREADY_RELEASED"),
-            LimitReleaseError.DestinationSanctioned =>
-                (StatusCodes.Status409Conflict, nameof(OutboundBlockReason.DESTINATION_SANCTIONED)),
             _ => (StatusCodes.Status500InternalServerError, "INTERNAL_ERROR"),
         };
         return StatusCode(status, ApiResponse<object>.Fail(

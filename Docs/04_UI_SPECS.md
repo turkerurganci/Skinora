@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.36** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: §8.8 yetki tablosuna `VIEW_MARKET` ve `MANAGE_MARKET` eklendi (15 giriş). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.34** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi: S22 engelli satır ve itiraz ret nedeni; pazar yeri ekranları hedef. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2408,7 +2408,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 #### Yetki Matrisi
 
-> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 15 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
+> Bu tablo kod kataloğunun (`PermissionCatalog.All`) ve 07 §9.11 `availablePermissions` nüshasının aynasıdır — **anahtar, etiket ve sıra dahil, 13 giriş**. Katalog değişirse bu tablo aynı commit'te güncellenir; doğrulama anahtar kümesinin `PermissionCatalog.All` ile farkının boş olmasıdır (T133a).
 
 | Anahtar | Yetki | Açıklama |
 |---------|-------|----------|
@@ -2425,8 +2425,6 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 | `MANAGE_DISPUTES` | İtirazları çöz | Eskale edilmiş itirazı satıcı veya alıcı lehine karara bağlama ve eskale edilmiş mutabakat kontrolünü satıcı lehine kapatma (07 §9.30 AD29, §9.22b AD32). `VIEW_DISPUTES`'ten ayrıdır: kuyruğu okuyan admin karar veremez (least-privilege) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet | Yaptırımlı cüzdan adresleri listesinin yönetimi — ekleme/listeleme/deaktive (02 §21.1, 03 §11a.3, 07 §9.23–§9.25 AD22/AD23/AD24). `MANAGE_SETTINGS`'ten ayrıdır: sanctions admin'i sistem ayarlarına dokunmaz (least-privilege) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle | S23'e, S20'deki giriş geçmişi ve ziyaretler bölümlerine, S16'daki ziyaret bağlantısına erişim — ziyaretler, girişler, işlem ve para sayıları, sistem durumu (07 §9.36 AD43–AD51). Salt okur; IP adresi ve kişilerin site hareketleri göründüğü için öteki görüntüleme yetkilerinden ayrıdır (T172s) |
-| `VIEW_MARKET` | Pazar yerini görüntüle | S32'ye erişim (§8.13). Ekran henüz yok; yetki T182 ile geldi |
-| `MANAGE_MARKET` | Pazar yerini yönet | İlan ve satıcı incelemesini sonuçlandırma, ilan kaldırma (§8.13). Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister |
 
 > **Not (v3.0, P2P geçişi):** "Steam hesaplarını görüntüle" (`VIEW_STEAM_ACCOUNTS`) ve "Steam recovery yönet" (`MANAGE_STEAM_RECOVERY`) satırları kaldırılmıştır (T132) — koruyacakları S18 ekranı ve recovery kuyruğu yoktur (02 §15, §8.7).
 
@@ -2532,10 +2530,10 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 - **Kapı durumu:** `outbound.auto_send_enabled` kapalıysa belirgin uyarı "Otomatik gönderim KAPALI: her satıcı ödemesi ve alıcı iadesi siz onaylayana kadar bekler."; açıksa "Otomatik gönderim açık: ödemeler ve iadeler onay beklemeden gönderilir." Kısa açıklama: onay satırı olduğu gibi gönderime bırakır (tutar ve alıcı satır oluşurken sabitlenmiştir), gönderimi sonraki dakikalık tur yapar, sweep onay beklemez, kapı Ayarlar ekranındaki ayardır.
 - **Liste (en eski önce):** onay bekleyen `SELLER_PAYOUT` / `*_REFUND` satırları — ağ, tür, tutar (iadede düşülen ağ ücreti ayrı satırda), alıcı adres (kopyalanabilir), oluşma zamanı, **Onayla**. Boşsa "Onay bekleyen ödeme ya da iade yok."
-- **Onay penceresi:** ağ, tür, tutar, alıcı adres ve işlem kimliği; uyarı "Onaydan sonra bu tutar zincirde gerçekten gönderilir ve geri alınamaz. Ağı, tutarı ve alıcı adresini kontrol edin."; düğmeler "Vazgeç" / "Onayla ve gönderime bırak". Onaylanan satır panelden düşer; alıcı adresi yaptırım listesindeyse düşmez (aşağıda). Reddedilen onay (`ROW_NOT_APPROVABLE`, `ROW_NOT_OPEN`, `ALREADY_APPROVED`, `ROW_NOT_FOUND`) hata olarak gösterilir; hiçbir şey yazılmaz.
-- **Engelli satır (T172t, ⚠ PARA):** gönderilemeyecek satırda **Onayla** kapalıdır ve altında nedeni yazar ("Onaylanamaz: …"): işlem dondurulmuş, açık itiraz var, işlem iade yoluna girdi (ödeme gönderilmeyecek, kendiliğinden kapanır), satıcı ödemesi gönderilmiş / gönderilmiş olabilir (iade gönderilemez) ya da **alıcı adres yaptırım listesinde** (T177, ⚠ GÜVENLİK: "alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez; onay bunu değiştirmez."). Yaptırımlı satır **onaylanmış olsa da listede kalır**, adres listeden çıkınca onaylı satır panelden düşer ve kendiliğinden gider. Engel liste okunduktan sonra doğduysa onay penceresi aynı nedeni hata olarak gösterir, hiçbir şey yazılmaz (07 §9.35 `blockReason`).
+- **Onay penceresi:** ağ, tür, tutar, alıcı adres ve işlem kimliği; uyarı "Onaydan sonra bu tutar zincirde gerçekten gönderilir ve geri alınamaz. Ağı, tutarı ve alıcı adresini kontrol edin."; düğmeler "Vazgeç" / "Onayla ve gönderime bırak". Onaylanan satır panelden düşer. Reddedilen onay (`ROW_NOT_APPROVABLE`, `ROW_NOT_OPEN`, `ALREADY_APPROVED`, `ROW_NOT_FOUND`) hata olarak gösterilir; hiçbir şey yazılmaz.
+- **Engelli satır (T172t, ⚠ PARA):** gönderilemeyecek satırda **Onayla** kapalıdır ve altında nedeni yazar ("Onaylanamaz: …"): işlem dondurulmuş, açık itiraz var, işlem iade yoluna girdi (ödeme gönderilmeyecek, kendiliğinden kapanır) ya da satıcı ödemesi gönderilmiş / gönderilmiş olabilir (iade gönderilemez). Engel liste okunduktan sonra doğduysa onay penceresi aynı nedeni hata olarak gösterir, hiçbir şey yazılmaz (07 §9.35 `blockReason`).
 - Onay işlemi kendisi para göndermez ve tutara/alıcıya dokunmaz; her onay AuditLog `OUTBOUND_TRANSFER_APPROVED` (runbook §M).
-- **Günlük iade tavanı (depozitten) — T169a, ⚠ PARA (07 §9.35 AD40/AD42, 08 §3.3c):** panelin altında. Ağ başına "{ağ}: son 24 saatte depozitlerden {kullanılan} / {tavan} USDT iade edildi"; açıklama (kayan 24 saat, aşan iade bekler, tavandan büyük iade kendiliğinden gitmez, sıcak cüzdan iadesi sayılmaz, ayar adı); tavanın beklettiği iadeler tablosu (ağ, tür, tutar, alıcı adres, bekleme başlangıcı, **Tavanı aşarak gönder**), boşsa "Tavana takılan iade yok.". Onay penceresi ağ, tür, tutar, alıcı ve işlem kimliğini gösterir; uyarı "Bu iade bugünkü depozit iade tavanını aşacak. Serbest bıraktıktan sonra tutar zincirde gerçekten gönderilir ve geri alınamaz; tutar yine günlük toplama sayılır…"; düğmeler "Vazgeç" / "Serbest bırak ve gönderime bırak". **Alıcısı yaptırım listesinde olan iade (T177):** düğme kapalıdır ve altında nedeni yazar ("Alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez."); adres liste okunduktan sonra listeye girdiyse pencere aynı metni hata olarak gösterir, hiçbir şey yazılmaz. Her serbest bırakma AuditLog `DEPOSIT_REFUND_LIMIT_RELEASED` (runbook §M.4).
+- **Günlük iade tavanı (depozitten) — T169a, ⚠ PARA (07 §9.35 AD40/AD42, 08 §3.3c):** panelin altında. Ağ başına "{ağ}: son 24 saatte depozitlerden {kullanılan} / {tavan} USDT iade edildi"; açıklama (kayan 24 saat, aşan iade bekler, tavandan büyük iade kendiliğinden gitmez, sıcak cüzdan iadesi sayılmaz, ayar adı); tavanın beklettiği iadeler tablosu (ağ, tür, tutar, alıcı adres, bekleme başlangıcı, **Tavanı aşarak gönder**), boşsa "Tavana takılan iade yok.". Onay penceresi ağ, tür, tutar, alıcı ve işlem kimliğini gösterir; uyarı "Bu iade bugünkü depozit iade tavanını aşacak. Serbest bıraktıktan sonra tutar zincirde gerçekten gönderilir ve geri alınamaz; tutar yine günlük toplama sayılır…"; düğmeler "Vazgeç" / "Serbest bırak ve gönderime bırak". Her serbest bırakma AuditLog `DEPOSIT_REFUND_LIMIT_RELEASED` (runbook §M.4).
 
 **Bölümler (her ağ için ayrı kart, ağ etiketiyle: "TRON (TRC-20)" / "Ethereum (ERC-20)"):**
 
@@ -2592,7 +2590,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 **Amaç:** ilanları ve siparişleri aramak, incelemeleri sonuçlandırmak, ilan kaldırmak, ödeme ve ağ kapasitesini izlemek.
 
-**Erişim:** Admin (`/admin/market?tab=…`). İki yetki: `VIEW_MARKET` (ekranı görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma) (öneriyle kaydedildi — ⚠). İki yetki T182 ile geldi (§8.8). Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister.
+**Erişim:** Admin (`/admin/market?tab=…`). İki yeni yetki önerilir: `VIEW_MARKET` (ekranı görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma) (öneriyle kaydedildi — ⚠). §8.8'deki yetki tablosu kod kataloğunun aynası olduğu için bu iki satır oraya uygulayan görevde eklenir. Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister.
 
 **Üst şerit:** pazar yeri açık / kapalı, inceleme bekleyen ilan ve satıcı sayısı, onay bekleyen sipariş, ödeme zamanı kararı bekleyen sipariş (⚠ PARA; basınca Siparişler sekmesi o süzgeçle açılır), açık kapasite alarmı.
 

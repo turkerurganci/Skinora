@@ -117,15 +117,6 @@ public static class AuditLogCategoryMap
             [AuditAction.OUTBOUND_TRANSFER_APPROVED] = Categories.FundMovement,
             [AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED] = Categories.FundMovement,
             [AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND] = Categories.FundMovement,
-
-            // T182 — marketplace (06 §9.9).
-            [AuditAction.MARKETPLACE_LISTING_APPROVED] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_LISTING_REJECTED] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_LISTING_REMOVED] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_SELLER_REVIEW_DECIDED] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_ORDER_CANCELLED_ADMIN] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_PAYMENT_TIMING_DECIDED] = Categories.AdminAction,
-            [AuditAction.MARKETPLACE_NETWORK_GATE_CHANGED] = Categories.SecurityEvent,
         };
 
     /// <summary>Returns the API category for the supplied <paramref name="action"/>.</summary>

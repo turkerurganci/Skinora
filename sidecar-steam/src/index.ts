@@ -9,45 +9,27 @@ import {
   loadPlatformRefreshToken,
   type PlatformRefreshToken,
 } from './config/platformCredentials.js';
-import {
-  loadMarketAccountCredential,
-  type ConfiguredMarketAccount,
-} from './config/marketAccountCredentials.js';
-import { createMarketSession, MarketReadAccount } from './platform/MarketReadAccount.js';
 import { PlatformSession } from './platform/PlatformSession.js';
 import { PlatformAccountQueue } from './platform/PlatformAccountQueue.js';
-import {
-  MARKET_ACCOUNT_REQUEST_ALLOWLIST,
-  PlatformHttpClient,
-} from './platform/PlatformHttpClient.js';
+import { PlatformHttpClient } from './platform/PlatformHttpClient.js';
 import { PartnerInventoryFetcher } from './platform/PartnerInventoryFetcher.js';
 import { logger } from './logger.js';
 import { correlationMiddleware } from './api/middleware.js';
 import { buildRouter } from './api/routes.js';
 import { InventoryService } from './trade/InventoryService.js';
-import { HttpInventoryFetcher, isNoAccessAnswer } from './trade/HttpInventoryFetcher.js';
-import { MarketInventoryService } from './trade/MarketInventoryService.js';
+import { HttpInventoryFetcher } from './trade/HttpInventoryFetcher.js';
 import { TradeHoldService } from './trade/TradeHoldService.js';
 import { LimitedAccountService } from './trade/LimitedAccountService.js';
-import { CommunityReadQueue } from './queue/CommunityReadQueue.js';
 import { RateLimitedQueue } from './queue/RateLimitedQueue.js';
-import type { SteamQueueClass } from './queue/SteamQueueClass.js';
 import { CommunityHealthTracker } from './health/CommunityHealth.js';
 import {
   inventoryCacheTotal,
   limitedAccountChecksTotal,
-  marketAccountReadsTotal,
-  observeCommunityRequestsInLastMinute,
-  observeMarketAccount,
   observePlatformCooldown,
   observePlatformTokenExpiry,
   partnerInventoryReadsTotal,
   platformSessionUp,
   rateLimitedQueueDepth,
-  steamMarketInventoryPages,
-  steamMarketInventoryTooLargeTotal,
-  steamMarketQueueBusyTotal,
-  steamQueueRequestsTotal,
 } from './metrics.js';
 import {
   InMemoryInventoryCache,
@@ -157,39 +139,6 @@ function startupPlatformRefreshToken(): {
   }
 }
 
-// T187 — the marketplace's own reading account (config/marketAccountCredentials.ts).
-// Optional: without a usable token the marketplace reads anonymously and
-// nothing else changes. The account's SteamID is never logged.
-const marketCredential = startupMarketAccount();
-
-function startupMarketAccount() {
-  const platformSteamId = platformCredential.token?.configured
-    ? platformCredential.token.steamId
-    : null;
-  try {
-    const loaded = loadMarketAccountCredential(process.env, platformSteamId);
-    if (loaded.status === 'configured') {
-      logger.info(
-        {
-          marketAccountTokenSource: loaded.source,
-          marketAccountTokenExpiresAt: loaded.expiresAt.toISOString(),
-        },
-        'Marketplace Steam account: loaded (neither the token nor the account is logged)',
-      );
-    } else if (loaded.status === 'unusable') {
-      logger.error(
-        { event: 'MARKET_ACCOUNT_TOKEN_REFUSED', reason: loaded.reason },
-        'Marketplace Steam account not used — marketplace inventories are read anonymously',
-      );
-    }
-    return loaded;
-  } catch (err) {
-    const code = err instanceof CredentialError ? err.code : 'STARTUP_FAILED';
-    logger.fatal({ code }, `Steam sidecar refused to start: ${code}`);
-    throw err;
-  }
-}
-
 // T133 — the sidecar is a READ-ONLY Steam proxy. The bot pool, its
 // credentials and the trade offer send/monitor stack went with the custody
 // layer (05 §3.2). Everything wired below is keyed on the platform's Steam Web
@@ -208,12 +157,6 @@ const observeQueueDepth =
   (depth: number): void => {
     rateLimitedQueueDepth.set({ queue }, depth);
   };
-// T185 — the community and platform queues publish one series per class.
-const observeClassedQueueDepth =
-  (queue: string) =>
-  (depth: number, queueClass: SteamQueueClass = 'P2P'): void => {
-    rateLimitedQueueDepth.set({ queue, class: queueClass }, depth);
-  };
 
 // Trade-hold / MA check (08 §2.2) — Steam Web API call rate-limited to the
 // documented 1 req/s budget shared with other Web API usage.
@@ -224,47 +167,15 @@ const steamWebApiQueue = new RateLimitedQueue(
 );
 const tradeHoldService = new TradeHoldService(providerCredentials.steamApiKey, steamWebApiQueue);
 
-// T187 — session, queue and HTTP client of the marketplace's account; none of
-// them is shared with the platform account below.
-const marketAccount =
-  marketCredential.status === 'configured' ? buildMarketAccount(marketCredential) : null;
-
-function buildMarketAccount(credential: ConfiguredMarketAccount) {
-  const session = createMarketSession({
-    refreshToken: credential.refreshToken,
-    refreshTokenExpiresAt: credential.expiresAt,
-    log: logger.child({ steamAccount: 'market' }),
-  });
-  const reader = new MarketReadAccount({
-    session,
-    http: new PlatformHttpClient({ allowlist: MARKET_ACCOUNT_REQUEST_ALLOWLIST }),
-    ownSteamId: credential.steamId,
-    onOutcome: (queueClass, result) => marketAccountReadsTotal.inc({ class: queueClass, result }),
-    onDepthChange: observeClassedQueueDepth('market_account'),
-  });
-  observeMarketAccount({
-    sessionUp: () => session.state === 'up',
-    cooldownSeconds: () => reader.cooldownRemainingSeconds(),
-    tokenExpiresInSeconds: () => session.refreshTokenExpiresInSeconds(),
-  });
-  return { session, reader };
-}
-
 // T120 — the Steam Community inventory endpoint gets its OWN queue (08 §2.6).
 // Its limit is far tighter than the Web API's and it is now on the critical
 // path: inventory reads are the only means of verifying delivery (02 §9.2), so
 // they must not queue behind trade-hold checks governed by a different budget.
-// T185 — the queue has classes (08 §11.2): P2P reads as before, marketplace
-// reads only through a reservation and only while P2P leaves room.
-const steamCommunityQueue = new CommunityReadQueue({
-  requestsPerMinute: config.steamCommunityRequestsPerMinute,
-  onDepthChange: observeClassedQueueDepth('community'),
-  onRequest: (queueClass, result) => steamQueueRequestsTotal.inc({ class: queueClass, result }),
-  onBusy: (queueClass) => steamMarketQueueBusyTotal.inc({ class: queueClass }),
-  isNoAccess: isNoAccessAnswer,
-  inventoryAccount: marketAccount?.reader,
-});
-observeCommunityRequestsInLastMinute(() => steamCommunityQueue.requestsInLastMinute());
+const steamCommunityQueue = new RateLimitedQueue(
+  config.steamCommunityRequestsPerMinute,
+  60_000,
+  observeQueueDepth('community'),
+);
 
 // T67 — inventory service wires:
 //   * Anonymous SteamCommunity instance (read-only; profile auth not required)
@@ -277,23 +188,15 @@ const redisClient = providerCredentials.redisUrl ? new Redis(providerCredentials
 const inventoryCache: InventoryCache = redisClient
   ? new RedisInventoryCache(redisClient)
   : new InMemoryInventoryCache();
-const inventoryFetcher = new HttpInventoryFetcher();
 const inventoryService = new InventoryService(
   // F2 — `steamcommunity` paketi yerine doğrudan HTTP: paketin taşıdığı
   // eski `request` yığını Steam tarafından 429 ile reddediliyordu, aynı
   // konteynerden düz fetch 200 dönüyordu (`UITour-InventoryClientRefusedBySteam`).
-  inventoryFetcher,
+  new HttpInventoryFetcher(),
   inventoryCache,
   steamCommunityQueue,
   (result) => inventoryCacheTotal.inc({ result }),
 );
-// T185 — marketplace inventory reads (08 §11.2); the P2P cache is not touched.
-const marketInventoryService = new MarketInventoryService({
-  fetcher: inventoryFetcher,
-  account: marketAccount?.reader,
-  onPages: (pages) => steamMarketInventoryPages.observe(pages),
-  onTooLarge: () => steamMarketInventoryTooLargeTotal.inc(),
-});
 
 // Limited-account kontrolü (08 §2.2a) — Steam Community profil XML'i, yani
 // envanter okumalarıyla AYNI kotayı paylaşır ve bu yüzden aynı kuyruğa girer.
@@ -333,17 +236,16 @@ observePlatformTokenExpiry(() => platformSession.refreshTokenExpiresInSeconds())
 const platformQueue = new PlatformAccountQueue({
   requestsPerMinute: config.steamPlatformRequestsPerMinute,
   cooldownSeconds: config.steamPlatformCooldownSeconds,
-  onDepthChange: observeClassedQueueDepth('platform'),
+  onDepthChange: observeQueueDepth('platform'),
 });
 observePlatformCooldown(() => platformQueue.cooldownRemainingSeconds());
 const partnerInventoryFetcher = new PartnerInventoryFetcher({
   session: platformSession,
   queue: platformQueue,
   http: new PlatformHttpClient(),
-  onOutcome: (result, queueClass) => partnerInventoryReadsTotal.inc({ class: queueClass, result }),
+  onOutcome: (result) => partnerInventoryReadsTotal.inc({ result }),
 });
 platformSession.start();
-marketAccount?.session.start();
 
 // Middleware
 app.use(express.json());
@@ -356,8 +258,6 @@ app.use(
     inventoryService,
     tradeHoldService,
     limitedAccountService,
-    communityQueue: steamCommunityQueue,
-    marketInventoryService,
     partnerInventoryReader: partnerInventoryFetcher,
     health: { communityHealth, platformSession },
   }),
@@ -376,7 +276,6 @@ function shutdown(signal: string): void {
   // stopped (T172g; nothing is written anywhere — the cookies live only in
   // memory); the rate-limited queues are in-process timers that die with it.
   platformSession.stop();
-  marketAccount?.session.stop();
   server.close(() => {
     logger.info('HTTP server closed');
   });

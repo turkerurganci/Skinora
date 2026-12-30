@@ -1,4 +1,3 @@
-using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Domain.Seed;
 
@@ -281,11 +280,6 @@ public static class SystemSettingSeed
         Default     (88, "monitoring.visit_event_daily_cap",             "int",     "Monitoring",   "500000",       "Bir UTC gününde kaydedilecek en çok ziyaret adımı (06 §3.29). Aşılınca o gün yeni adım yazılmaz ve bir kez uyarı loglanır; site etkilenmez (T172s)."),
 
         Default     (83, "outbound.dispatch_paused",                     "bool",    "Settlement",   "false",        "Giden transfer gönderimi DURDURULSUN mu (T172a — DEPLOY_RUNBOOK §N.8). true iken gönderim işi HİÇBİR satırı göndermez (ödeme, iade, sweep, her ağ): satır PENDING kalır, deneme hakkı harcanmaz, FAILED olmaz; onay işi ve izleme sürer. Geri yüklemeden sonra imza servisleri kapatma aracının (AD33–AD37) zincir okuması için açıkken kullanılır. Normalde false."),
-
-        // T182 — the marketplace (06 §9.7, seed indices 89–132). Defaults and
-        // limits live in one table, MarketplaceSettings.
-        .. MarketplaceSettings.All.Select(d =>
-            Default(d.SeedIndex, d.Key, d.DataType, MarketplaceSettings.StorageCategory, d.DefaultValue, d.Description)),
     ];
 
     private static SystemSetting Unconfigured(

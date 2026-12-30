@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.54** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: iki yeni yetki (§9, §9.11), ayar kategorisi `marketplace` (§9.8) ve `marketplace.enabled` kilidi (§9.9). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.46** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-28 — T172t (#429) ile birleştirildi: §7–§9 bugünü, §13 hedefi anlatır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -626,8 +626,6 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 }
 ```
 
-> **Kanal (T181, §13.9):** `completedTransactionCount` yalnız P2P işlemleridir. `successfulTransactionRate` ve `reputationScore` iki kanalı birlikte sayar (02 §24.1).
-
 ### 5.3 U3 — `PUT /users/me/wallet/seller`
 
 **Amaç:** Satıcı ödeme adresi kaydet/güncelle (S08).
@@ -1023,7 +1021,7 @@ Kişisel veriler temizlenir, işlem geçmişi + AuditLog anonim korunur (03 §10
 
 ### 7.1 T1 — `GET /transactions`
 
-**Amaç:** Kullanıcının işlem listesi (S05). Yalnız P2P işlemleri (T181, §13.9).
+**Amaç:** Kullanıcının işlem listesi (S05).
 
 | Konu | Değer |
 |------|-------|
@@ -1955,10 +1953,8 @@ Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint 
 | `MANAGE_DISPUTES` | İtirazları çöz (AD29) + eskale edilmiş mutabakatı satıcı lehine kapatma (AD32) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet (AD22, AD23, AD24) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle (AD43–AD51, T172s) |
-| `VIEW_MARKET` | Pazar yeri ekranını görüntüle (§13.8; uçlar henüz yok, T182) |
-| `MANAGE_MARKET` | Pazar yeri incelemesini sonuçlandır, ilan kaldır (§13.8; uçlar henüz yok, T182) |
 
-> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **15 giriş**).
+> **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **13 giriş**).
 
 ### 9.1 AD1 — `GET /admin/dashboard`
 
@@ -2203,6 +2199,8 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.8 AD8 — `GET /admin/settings`
 
+> **Hedef (pazar yeri, §13.9; kodda yok):** yeni kategori `marketplace` (06 §9.7).
+
 **Amaç:** Platform parametreleri (S17). Permission: `MANAGE_SETTINGS`.
 
 **Response (200) `data`:**
@@ -2223,10 +2221,10 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 }
 ```
 
-**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`, `marketplace` (T182; 06 §9.7'nin 44 ayarı)
+**Kategoriler (API lehçesi):** `timeout`, `commission`, `gas_fee`, `transaction_limits`, `new_account`, `cancel_rules`, `fraud_detection`, `buyer_identification`, `geo_blocking`, `age_verification`, `blockchain_health`, `wallet_security`, `reputation`, `platform_maintenance`, `retention`, `delivery_verification`, `settlement`
 
 > **Notlar:**
-> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**133 giriş**: 129 `SystemSetting` satırı, 44'ü pazar yerinin (T182), + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; 2026-12-29 sayımı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
+> - Yalnızca `SystemSettingsCatalog` (kod) içindeki anahtarlar döner (**79 giriş**: 75 `SystemSetting` satırı + 4 ortam değişkeninden okunan cüzdan adresi — TRON ve Ethereum'un sıcak/soğuk adresleri; T149 sayımı, satır önceki turlarda 66'da kalmıştı). `category`, DB `Category` kolonunun (06 §3.17, daha kaba) ince API lehçesidir — eşleme kataloğda tanımlıdır.
 > - `valueType` ∈ `number` (int/decimal) | `boolean` | `string`. `value`, henüz yapılandırılmamış anahtarlarda `null` döner (06 §3.17 `IsConfigured = false`).
 > - `isEditable` (bool, varsayılan `true`): `false` olan girişler **deployment yapılandırmasıdır**, `SystemSetting` satırları yoktur ve değerleri ortam değişkeninden okunur — bugün yalnız `reconciliation.hot_wallet_address` ve `reconciliation.cold_wallet_address` (05 §3.3, owner kararı 2026-09-16). S17 bu satırları düzenleme düğmesi olmadan gösterir; yine de denenirse AD9 422 `SETTING_READ_ONLY` döner.
 > - DTO **etki-kapsamı** alanı taşımaz; S17 UI etkiyi (yeni işlem / runtime) kategoriden türetir (04 §8.6).
@@ -2234,9 +2232,7 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 
 ### 9.9 AD9 — `PUT /admin/settings/:key`
 
-> **Pazar yeri (T182):** `marketplace.enabled` T207'ye kadar `true` yapılamaz; 400 `VALIDATION_ERROR` döner. Bir ayarı bağlı olduğu ayarla çelişen değere getirmek de 400'dür (06 §9.7 "Sınır"; ör. yeni hesap sınırı olağan sınırı aşamaz, `marketplace.tron.order_cap` 0 iken TRON açılamaz).
->
-> **Hedef (pazar yeri, §13.8; kodda yok, T207):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
+> **Hedef (pazar yeri, §13.8; kodda yok):** ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET`.
 
 **Amaç:** Tek parametre güncelleme (S17). Permission: `MANAGE_SETTINGS`.
 
@@ -2263,6 +2259,8 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
 > Alt bölüm numarası bilinçli korundu — §9.11 ve sonrası referanslarının kayması engellendi.
 
 ### 9.11 AD11 — `GET /admin/roles`
+
+> **Hedef (pazar yeri, §13.8; kodda yok):** iki yeni yetki, `VIEW_MARKET` ve `MANAGE_MARKET`.
 
 **Amaç:** Rol listesi (S19). Permission: `MANAGE_ROLES`.
 
@@ -2292,9 +2290,7 @@ Steam tarafındaki tek izleme noktası salt okunur API çağrılarının sağlı
     { "key": "VIEW_DISPUTES", "label": "İtirazları görüntüle" },
     { "key": "MANAGE_DISPUTES", "label": "İtirazları çöz" },
     { "key": "MANAGE_SANCTIONS", "label": "Sanctions listesi yönet" },
-    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" },
-    { "key": "VIEW_MARKET", "label": "Pazar yerini görüntüle" },
-    { "key": "MANAGE_MARKET", "label": "Pazar yerini yönet" }
+    { "key": "VIEW_MONITORING", "label": "İzleme ekranlarını görüntüle" }
   ]
 }
 ```
@@ -2486,9 +2482,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 **İptal edilemez:** ITEM_DELIVERED (item alıcıya teslim edilmiş ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz; alıcı lehine tek çıkış AD29 dispute çözümüdür, §9.30), COMPLETED, CANCELLED_*, REFUNDED. Hold'daki işlem de reddedilir: hold bir statü değil, statünün üzerine binen bir bayraktır (`isOnHold`) — önce AD19c ile kaldırılır (§9.22).
 
-**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **T176 (⚠ PARA):** depozite gelmiş ama henüz işlenmemiş ödeme varsa (05 §12.7) o da satır satır iade edilir; işlem durumu tek başına ölçü değildir. **`paymentRefunded`:** `true`, kabul edilmiş ödemenin iadesinin **istendiğini** ya da iptalle birlikte henüz işlenmemiş bir ödemenin iadesinin açıldığını söyler. İstenen iade birkaç saniye sonra açılır; ağ ücreti düşünce eşiğin altında kalırsa **açılmaz**, para depozittedir ve yönetici alarm alır (cevap yine `true`'dur). `false`: iade istenmedi ve açılmadı — ödeme yok, işlenmemiş ödeme iade eşiğinin altında, ödemeye karar verilemedi, alıcının iade adresi yok ya da işlemde kaynağı bilinmeyen eski bir iade var. Karar verilemeyen ödeme sonraki taramalarda yeniden denenir, iadesi sonradan açılabilir. Denetim kaydındaki `PaymentRefunded` yalnız kabul edilmiş ödemenin iadesinin istendiğini söyler (05 §12.7). **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
-
-**Hatalar (T176 eki):** 409 `TRANSACTION_CHANGED_CONCURRENTLY` — işlem okunduktan sonra değişti (ör. tam o anda ödemeye karar verildi); hiçbir şey yazılmaz, yeniden denenir.
+**İade kuralları:** Yalnızca para hareket eder. Ödeme alınmışsa (PAYMENT_RECEIVED) alıcıya iade edilir — fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee (02 §4.4); ödeme alınmamışsa iade yoktur. **Item iadesi diye bir işlem yoktur:** platform item'ı hiçbir aşamada tutmaz, iptal anında item nerede duruyorsa orada kalır (02 §3.2). Yanıttaki `itemReturned` alanı v3.0'da kaldırıldı (§7.7 ile aynı gerekçe).
 
 **Hatalar:** 409 `INVALID_STATE_TRANSITION`, 422 `CANNOT_CANCEL_AT_DELIVERY_STAGE` (ITEM_DELIVERED+), 404 `TRANSACTION_NOT_FOUND`, 400 `VALIDATION_ERROR`
 
@@ -2538,7 +2532,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 }
 ```
 
-İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`). **T178 (⚠ PARA):** satıcı ödemesi dondurma sırasında zincirde onaylandıysa işlem hemen tamamlanır ve `status` `COMPLETED` döner. Tamamlanma o anda yazılamazsa cevap yine 200'dür (`ITEM_DELIVERED`); dakikalık tarama tamamlar.
+İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır.
 
 **CANCEL response (200) `data`:**
 ```json
@@ -2554,14 +2548,14 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 | `previousStatus` | CANCEL izinli mi | İade kuralları |
 |-------------------|------------------|----------------|
-| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir. İstisna (T176, ⚠ PARA): dondurma sırasında kesinleşmiş ödeme geç ödeme gibi iade edilir; `paymentRefunded` bu iade açıldıysa `true` döner (§9.20) |
-| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2). `paymentRefunded: true` iadenin istendiğini söyler; eşik altında kalırsa açılmaz, yönetici alarm alır (§9.20) |
+| CREATED, ACCEPTED, SELLER_CONFIRMED | Evet | Ödeme henüz alınmamıştır → iade doğmaz; item zaten satıcının envanterindedir |
+| PAYMENT_RECEIVED | Evet | Ödeme alıcıya iade edilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı, sweep öncesi iadede tam — 02 §4.6, K8) − gas fee). Item'a dokunulmaz — iptal anında nerede duruyorsa orada kalır (02 §3.2) |
 | FLAGGED | Evet | İade yok — FLAGGED yalnız işlem oluşturma anında set edilir, o noktada ödeme henüz alınmamıştır (05 §4.2) |
 | ITEM_DELIVERED | **Hayır** | Item zaten alıcıda ve mutabakat penceresi işliyor — standart iptal/para iadesi uygulanamaz. CANCEL reddedilir (422 `CANNOT_CANCEL_AT_DELIVERY_STAGE`), yalnızca RESUME izinli; alıcı lehine çıkış yolu AD29 dispute çözümüdür (§9.30) |
 
 > **Tasarım kararı:** ITEM_DELIVERED → EMERGENCY_HOLD → CANCEL zinciri yasaktır. Bu, AD19'daki "ITEM_DELIVERED'da standart iptal uygulanamaz" kuralıyla tutarlıdır. Admin bu durumda yalnızca RESUME yapabilir; exceptional resolution (ör. yanlış item teslimi) ayrı bir süreçle ele alınır. **(WP5)** Bu yetkilendirilmiş "ayrı süreç" admin dispute çözümüdür (AD29 §9.30): ITEM_DELIVERED'da açılan WRONG_ITEM/DELIVERY dispute'u buyer-favor çözüldüğünde işlem `AdminResolveRefund` ile `REFUNDED`'a geçer (alıcıya iade). Fiziksel item geri-alma WP6/manuel kapsamındadır.
 
-**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T176 — işlem o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
+**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi)
 
 ### 9.22a AD19d — `POST /admin/transactions/hold-by-user/:userId`
 
@@ -2651,7 +2645,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 ### 9.24 AD23 — `POST /admin/sanctions/addresses`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** onay bekleyen siparişlere sabitlenmiş adresler de taranır (T194). P2P işlemleri T177'den beri taranır (aşağıda).
+> **Hedef (pazar yeri, §13.9; kodda yok):** işlemlere sabitlenmiş adresler de taranır. P2P tarafı: backlog `SanctionsScanMissesPinnedAddresses`.
 
 **Amaç:** Listeye yeni yaptırımlı adres ekleme. Permission: `MANAGE_SANCTIONS`.
 
@@ -2672,11 +2666,9 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 **Yan etkiler:**
 - 06 §3.25 `SanctionedAddress` satırı yazılır (`ListedAt = CreatedAt`, `AddedByAdminId = caller`).
 - `AuditLog` SECURITY_EVENT kategorisinde yeni `SANCTIONS_LIST_ADDRESS_ADDED` aksiyon yazılır (06 §3.20).
-- **Retroaktif eşleşme kontrolü:** Yeni adres, **aynı ağda** mevcut bir kullanıcının ödeme ya da iade adresiyle (`UserWalletAddress`, T146 — Ethereum listesi de artık profil adresleriyle eşleşir) kanonik biçimde birebir eşleşirse → o kullanıcı için `FraudFlagType.SANCTIONS_MATCH` (`cascadeEmergencyHold = true`) tetiklenir; tüm aktif işlemleri EMERGENCY_HOLD'a alınır (03 §11a.3 ile aynı kural — admin tarafından adres eklemek de retro pipeline'ı tetikler). **T177 (⚠ GÜVENLİK):** aynı kural bitmemiş işlemlere **sabitlenmiş** adreslere de uygulanır: ödeme adresinde (satıcının ağ seçenekleri dahil) satıcı, iade adresinde alıcı. Kullanıcının bekleyen `SANCTIONS_MATCH` işareti varsa ikinci işaret açılmaz ama donmamış aktif işlemleri yine dondurulur. Adres kaydedildikten sonra istek iptal edilse de tarama tamamlanır.
-- **Tarama bir kullanıcıda hata verirse (T177, ⚠ GÜVENLİK):** öteki kullanıcılar yine işlenir, sonra istek 500 `INTERNAL_ERROR` ile döner; adres listeye **girmiştir**. Kaç kullanıcının işlenemediği loga yazılır (adres yazılmaz). Yönetici aynı isteği yineler: adres zaten listedeyken tarama yeniden çalışır, tamamlanırsa cevap her zamanki 409 `SANCTIONS_ADDRESS_ALREADY_LISTED`'dir, tamamlanmazsa yine 500. İşareti bekleyen ve işlemleri donmuş kullanıcıda yeni kayıt doğmaz. İnceleme bitip işaret kapatılmış ya da dondurma elle kaldırılmışsa ve adres hâlâ listedeyse, yinelenen istek kullanıcıyı yeniden işaretler / işlemini yeniden dondurur (girişteki kuralla aynı).
-- **Çıkmayı bekleyen para (T177, ⚠ PARA):** hedefi bu adres olan ödeme ve iadeler gönderilmez, bekler (AD40 `DESTINATION_SANCTIONED`; 05 §3.3). Bitmiş ya da iptal edilmiş işlemin iadesi de buna dahildir.
+- **Retroaktif eşleşme kontrolü:** Yeni adres, **aynı ağda** mevcut bir kullanıcının ödeme ya da iade adresiyle (`UserWalletAddress`, T146 — Ethereum listesi de artık profil adresleriyle eşleşir) kanonik biçimde birebir eşleşirse → o kullanıcı için `FraudFlagType.SANCTIONS_MATCH` (`cascadeEmergencyHold = true`) tetiklenir; tüm aktif işlemleri EMERGENCY_HOLD'a alınır (03 §11a.3 ile aynı kural — admin tarafından adres eklemek de retro pipeline'ı tetikler).
 
-**Hatalar:** 400 `VALIDATION_ERROR` (format / network / source / reason uzunluğu), 400 `INVALID_WALLET_ADDRESS` (seçilen ağın adres doğrulaması başarısız), 409 `SANCTIONS_ADDRESS_ALREADY_LISTED` (aktif olarak listede; geriye dönük tarama yeniden çalıştı ve tamamlandı), 500 `INTERNAL_ERROR` (adres listede, tarama tamamlanmadı; isteği yineleyin), 403 `INSUFFICIENT_PERMISSION`
+**Hatalar:** 400 `VALIDATION_ERROR` (format / network / source / reason uzunluğu), 400 `INVALID_WALLET_ADDRESS` (seçilen ağın adres doğrulaması başarısız), 409 `SANCTIONS_ADDRESS_ALREADY_LISTED` (aktif olarak listede), 403 `INSUFFICIENT_PERMISSION`
 
 ### 9.25 AD24 — `DELETE /admin/sanctions/addresses/:id`
 
@@ -2698,7 +2690,6 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 - 06 §3.25 satırı `IsActive = false`, `UpdatedAt` set edilir.
 - `AuditLog` SECURITY_EVENT kategorisinde yeni `SANCTIONS_LIST_ADDRESS_REMOVED` aksiyon yazılır.
 - **Mevcut hold'lar kalkmaz:** Deactivation, daha önce sanctions match nedeniyle uygulanmış EMERGENCY_HOLD'ları otomatik kaldırmaz. Admin AD19c (`/release-hold`) ile hold'u manuel kaldırır (incelemeyi tamamladıktan sonra).
-- **Bekleyen para kendiliğinden gider (T177, ⚠ PARA):** yalnız bu adres yüzünden bekleyen ödeme ya da iade gönderim işinin sonraki turunda gönderilir; onaylıysa yeniden onay istenmez. İşlem ayrıca donmuşsa satır önce hold'un kalkmasını bekler.
 
 **Hatalar:** 404 `SANCTIONS_ADDRESS_NOT_FOUND` (kayıt yok), 409 `SANCTIONS_ADDRESS_ALREADY_INACTIVE` (zaten deaktif), 403 `INSUFFICIENT_PERMISSION`
 
@@ -2905,13 +2896,13 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 
 | Uç | Açıklama |
 |---|---|
-| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`, `blockReason` (T172t; aşağıdaki tablo, engel yoksa `null`). Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları; **T177:** hedefi yaptırım listesinde olan satır onaylı olsa da listelenir ve 200 sınırına sayılmaz. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt`, `blockReason` (T177: alıcı yaptırım listesindeyse `DESTINATION_SANCTIONED`, değilse `null`) |
+| AD40 `GET /admin/wallets/outbound-approvals` | `{ autoSendEnabled, rows[], depositRefundLimits[], limitHeldRows[] }` — kapının durumu ve onay bekleyen satırlar (her ağ, en eski önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `token` (işlemin beklediği), `chainToken` (satırın zincirde taşıdığı; çözülemezse `null`), `amount`, `gasFee` (iadede düşülmüş, payout'ta satıcıya yansıyan ücret; yoksa `null`), `toAddress`, `retryCount`, `createdAt`, `blockReason` (T172t; aşağıdaki tablo, engel yoksa `null`). Yalnız `PENDING`, hash'siz, onaysız ödeme/iade satırları. **T169a:** `depositRefundLimits[]` her ağ için `{ network, limitUsdt, usedLast24hUsdt }` (depozitten iade günlük tavanı ve son 24 saatin toplamı — 08 §3.3c); `limitHeldRows[]` tavanın şu an beklettiği iadeler (ilk bekleme önce, en çok 200): `blockchainTransactionId`, `transactionId`, `network`, `type`, `chainToken`, `amount`, `gasFee`, `toAddress`, `heldAt`, `approvedAt` (T169 onayı; yoksa `null`), `createdAt` |
 | AD41 `POST /admin/wallets/outbound-approvals/:id/approve` | Gövde yok. Satıra `ApprovedAt` + `ApprovedByAdminId` yazar ve aynı kayıtta `OUTBOUND_TRANSFER_APPROVED` audit satırı ekler (ağ, tür, token, tutar, ücret, alıcı, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda (dakikada bir) satırı **olduğu gibi** gönderir — aynı kimlik, aynı tutar, aynı alıcı, imzalayan servisin kendi tavanları. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, approvedAt, approvedByAdminId }` |
-| AD42 `POST /admin/wallets/outbound-approvals/:id/release-daily-limit` | **T169a ⚠ PARA.** Gövde yok. Ağın depozit iade günlük tavanının beklettiği iadeyi tavanın üstünde gönderime bırakır: satıra `DepositRefundLimitReleasedAt` + `DepositRefundLimitReleasedByAdminId` yazar, `NextAttemptAt`'i temizler ve aynı kayıtta `DEPOSIT_REFUND_LIMIT_RELEASED` audit satırı ekler (ağ, tür, token, tutar, alıcı, tavan, son 24 saatin toplamı, ilk bekleme, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda satırı gönderir (onay kapısı yine geçerlidir) ve tutarı toplama sayar. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, limitUsdt, usedLast24hUsdt, releasedAt, releasedByAdminId }`. Bilinmeyen kimlik 404 `ROW_NOT_FOUND`; tavanın şu an beklemediği satır 409 `ROW_NOT_HELD`; ikinci kez 409 `ALREADY_RELEASED`; alıcı adres yaptırım listesindeyse 409 `DESTINATION_SANCTIONED` (T177) — reddedilen istek hiçbir şey yazmaz |
+| AD42 `POST /admin/wallets/outbound-approvals/:id/release-daily-limit` | **T169a ⚠ PARA.** Gövde yok. Ağın depozit iade günlük tavanının beklettiği iadeyi tavanın üstünde gönderime bırakır: satıra `DepositRefundLimitReleasedAt` + `DepositRefundLimitReleasedByAdminId` yazar, `NextAttemptAt`'i temizler ve aynı kayıtta `DEPOSIT_REFUND_LIMIT_RELEASED` audit satırı ekler (ağ, tür, token, tutar, alıcı, tavan, son 24 saatin toplamı, ilk bekleme, IP). **Hiçbir şey göndermez:** gönderim işi sonraki turunda satırı gönderir (onay kapısı yine geçerlidir) ve tutarı toplama sayar. Yanıt `{ blockchainTransactionId, network, type, amount, toAddress, limitUsdt, usedLast24hUsdt, releasedAt, releasedByAdminId }`. Bilinmeyen kimlik 404 `ROW_NOT_FOUND`; tavanın şu an beklemediği satır 409 `ROW_NOT_HELD`; ikinci kez 409 `ALREADY_RELEASED` — reddedilen istek hiçbir şey yazmaz |
 
 **Kurallar:** yalnız ödeme/iade satırı (sweep → 422 `ROW_NOT_APPROVABLE`); yalnız `PENDING` ve hash'siz (değilse 409 `ROW_NOT_OPEN`); bir kez (409 `ALREADY_APPROVED`); bilinmeyen kimlik 404 `ROW_NOT_FOUND`. Reddedilen her istek hiçbir şey yazmaz. Kapı açıkken verilen onay da kaydedilir; kapı kapanana kadar etkisi yoktur.
 
-**Engel nedenleri (T172t, T177; ⚠ PARA):** AD40 `blockReason`'un değeri, AD41'in 409 kodunun **aynısıdır**. Engelli satır onaylanamaz ve onaylı olsa da gönderilmez.
+**Engel nedenleri (T172t, ⚠ PARA):** AD40 `blockReason`'un değeri, AD41'in 409 kodunun **aynısıdır**. Engelli satır onaylanamaz ve onaylı olsa da gönderilmez.
 
 | Kod | Hangi satır | Anlamı |
 |---|---|---|
@@ -2919,9 +2910,6 @@ Bakiyeler her ağın **kendi servisinden** (Ethereum `finalized`, TRON solidity)
 | `ACTIVE_DISPUTE` | `SELLER_PAYOUT` | Açık ya da eskale itiraz var |
 | `REFUND_STARTED` | `SELLER_PAYOUT` | İşlem iade yolunda; satır kalıcı olarak kapatılır |
 | `PAYOUT_MAY_HAVE_LEFT` | `BUYER_REFUND` | Satıcı ödemesi gitmiş ya da gitmiş olabilir; operatör ödemeyi zincirde arar (DEPLOY_RUNBOOK §M.5). AD33–AD37 yalnız `PENDING` ödeme satırını bağlayabilir; `FAILED` olmuş satırı (TRON'da sonucu belirsiz her ödeme) bağlayamaz |
-| `DESTINATION_SANCTIONED` | `SELLER_PAYOUT` ve bütün iade türleri | T177: alıcı adres, satırın ağında yaptırım listesinde. AD41 ve AD42 bu satırı reddeder, daha önce verilmiş onay ya da serbest bırakma da bunu geçersiz kılmaz; adres listeden çıkınca (AD24) satır kendiliğinden gider. Başka adrese yönlendirme yolu yoktur |
-
-Birden çok neden varsa sıra: iade yolu / ödeme gitmiş olabilir, yaptırım, dondurma, itiraz.
 
 **Gönderim işi (08 §3.3b):** kapı kapalıyken onaysız ödeme/iade satırı aday sayılmaz — gönderilmez, `RetryCount` artmaz, `FAILED` olmaz, parti yerini de almaz; işin ikinci katmanı satırı tek tek açarken ayarı veritabanından yeniden okuyarak aynı koşulu sınar, böylece tur ortasında kapatılan kapı turda kalan onaysız satırları da durdurur (kapalı → açık geçiş sonraki turda). Ayar okunamazsa (satır yok, yapılandırılmamış, bozuk) kapı **kapalı** sayılır. Ethereum ücret "bekle" alarmı (`FeeCapWaitAlarmMinutes`) onay bekleyen satırı saymaz; onaylanan satır onay anından itibaren sayılır. Kapıyı açmak/kapatmak AD9 (`PUT /admin/settings/outbound.auto_send_enabled`) ile olur ve her ayar değişikliği gibi audit'lenir; env'den doldurulamaz. Açılış prosedürü DEPLOY_RUNBOOK §M.
 
@@ -3925,7 +3913,7 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 - Ön koşulu sağlanmayan açma 422 `SETTING_PRECONDITION_NOT_MET` + `details.missing` (`NO_OPEN_NETWORK`, `STEAM_PRICE_DISABLED`, `TRON_ORDER_CAP_ZERO`). 05 §12.13'teki elle doğrulanan ön koşullar burada denetlenmez; istemci onay penceresinde listeler.
 - `marketplace.enabled = false`: önce ayar kaydedilir, sonra onay bekleyen siparişler tek tek, her biri kendi veritabanı işleminde kapatılır (05 §12.13); cevap `closedOrderCount` taşır. Yarıda kalırsa geride kalan sipariş onaylanamaz ve 30 saniye içinde kendiliğinden kapanır. Tekrarı etkisizdir.
 
-**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". **Geldi (T182)** — §9, §9.11, 04 §8.8.
+**Yetkiler:** `VIEW_MARKET` "Pazar yerini görüntüle", `MANAGE_MARKET` "Pazar yerini yönet". Uygulayan görev §9, §9.11 ve 04 §8.8 tablolarına aynı commit'te ekler.
 
 ### 13.9 Var Olan Uçlara Etkisi
 
@@ -3934,7 +3922,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | Uç | Değişiklik |
 |---|---|
 | **T2** `POST /transactions` | Yeni ret: **422 `ITEM_HAS_MARKET_ORDER`** + `details.orderId` — eşyanın satıcı onayı bekleyen siparişi var. Metin 04 §7.17. Onaylanmış siparişteki eşya bugünkü `ITEM_ALREADY_LISTED`'ı alır, çünkü artık açık bir işlemdir; istemci iki kodda da siparişe bağlantı verir. Satıştaki eşyada hata yoktur: ilan aynı işlemde kapanır, cevap `closedListingId` taşır |
-| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar. **Yapıldı (T181)** |
+| **T1**, **U2** | Yalnız P2P işlemleri; puan ve başarı oranı iki kanalı sayar |
 | **T5** `GET /transactions/:id` | Pazar yeri işleminde: yalnız taraflar, başkasına ve girişsize 404 (herkese açık kısa biçim **yoktur**). Cevap `channel: "MARKETPLACE"` ve `marketOrder: { "number", "stage" }` ekler. `stage = AWAITING_FINALITY` iken `payment.address`, `payment.amount` ve QR verisi `null` döner; iptal `availableActions`'ta yoktur. P2P işleminde `channel: "P2P"` ve yalnız satıcıya `sellerPayoutQueued`: ödemesi 05 §12.10 "Tavanda bekleyen" tanımına giriyorsa `true`; tavanda bekleyenin arkasında kalan ödemede de `true`'dur, itiraz ya da dondurma sürerken `false` (02 §24.1 istisna 14; alan öneriyle kaydedildi — ⚠). Alıcıya ve taraf olmayana dönmez. Pazar yeri siparişinde bu bilgi MK21 `payoutState`'tir |
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
@@ -3946,10 +3934,10 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **AD1** | `summaryCards.pendingMarketReviews` |
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |
-| **AD23** | Yan etki: onay bekleyen siparişlere ve pazar yeri işlemlerine sabitlenmiş adresler de taranır (05 §12.6). P2P tarafı yapıldı (T177, §9.24) |
+| **AD23** | Yan etki: işlemlere sabitlenmiş adresler de taranır. Pazar yeri 05 §12.6; P2P backlog `SanctionsScanMissesPinnedAddresses` |
 | **AD19** | Pazar yeri işleminde iade, işlemin toplamından değil gelen ve iade edilmemiş paradan hesaplanır; her ödeme satırı ayrı iade edilir, tutma sırasında gelen ve zamanı bilinmeyen ödeme dahil (05 §12.7). P2P işleminde bugünkü gibi |
 | **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir. Ayrıca ortak tavanda bekleyen P2P ödemeleri: `p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt` (AD63 ile aynı kaynak: 05 §12.10 "Tavanda bekleyen", sıcak cüzdandan çıkan P2P iadeleri dahil; pazar yeri kapalıyken de döner) |
-| **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED` (`rows[]` için yapıldı: T177, §9.35): hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
+| **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED`: hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |
 | **AD43–AD51** | "Bakılması gerekenler"deki `PAYOUT_AWAITING_APPROVAL`, `marketPayouts` dizisini de sayar; engelli satır sayılmaz |
 | **P4** | Pazar yeri sayfaları ve düğmeleri kataloğa eklenir; adres süzgeçsiz, arama metinsiz yazılır |
 

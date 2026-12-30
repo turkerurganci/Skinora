@@ -532,9 +532,6 @@ public class AuthSteamEndpointTests : IClassFixture<AuthSteamEndpointTests.Facto
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.Set<RefreshToken>().RemoveRange(db.Set<RefreshToken>());
             db.Set<UserLoginLog>().RemoveRange(db.Set<UserLoginLog>());
-            // T182 — signing up also opens the marketplace row, which holds the user (NO ACTION).
-            db.Set<Skinora.Marketplace.Domain.Entities.MarketplaceAccount>().RemoveRange(
-                db.Set<Skinora.Marketplace.Domain.Entities.MarketplaceAccount>());
             db.Set<User>().RemoveRange(db.Set<User>());
             db.Set<Skinora.Platform.Domain.Entities.SystemSetting>().RemoveRange(
                 db.Set<Skinora.Platform.Domain.Entities.SystemSetting>());

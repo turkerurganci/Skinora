@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -65,25 +64,18 @@ namespace Skinora.API.Services.Reconciliation;
 /// detected rows are excluded so a payment mid-finalization does not show
 /// up as a deposit "shortfall".
 /// </para>
-///
-/// <para>
-/// T180 (⚠ PARA) — every watched deposit is read, page by page in <c>Id</c>
-/// order (05 §12.10, 08 §11.8); until T180 only the 98 oldest ones were. Each
-/// chunk is compared with the ledger right after it is read (a long round
-/// must not compare an early balance with a late ledger), but nothing leaves
-/// the round — audit row, admin event, metric — before <b>every</b> page has
-/// been read: a round cut short by a failed chunk, a cancellation or an
-/// exception produces no mismatch. The job only reads the chain and the
-/// ledger; it starts, stops or holds no payment.
-/// </para>
 /// </summary>
 public sealed class ReconciliationService : IReconciliationService
 {
-    /// <summary>Deposit addresses read from the database per page (05 §12.10).</summary>
-    public const int DepositPageSize = 98;
 
-    /// <summary>The blockchain services accept at most 100 addresses per balances request (07).</summary>
-    private const int MaxAddressesPerRequest = 100;
+    /// <summary>
+    /// Sidecar accepts at most 100 addresses per request. Reconcile up to
+    /// 98 deposit addresses in a single sweep — the remaining two slots
+    /// cover the hot and cold wallet. If more deposits are active the run
+    /// processes the oldest ones first and logs a warning so an operator
+    /// can adjust cadence.
+    /// </summary>
+    public const int MaxDepositAddressesPerRun = 98;
 
     /// <summary>Supported stablecoin tokens (08 §3.3 allowlist).</summary>
     public static readonly IReadOnlyList<StablecoinType> SupportedTokens =
@@ -178,8 +170,6 @@ public sealed class ReconciliationService : IReconciliationService
     private readonly IStablecoinContractRegistry _contracts;
     private readonly TimeProvider _clock;
     private readonly ILogger<ReconciliationService> _logger;
-    /// <summary>T180 — how a failed balance chunk is read again (none unless the host registers a policy).</summary>
-    public ReconciliationChunkRetryPolicy ChunkRetry { get; }
 
     public ReconciliationService(
         AppDbContext db,
@@ -190,8 +180,7 @@ public sealed class ReconciliationService : IReconciliationService
         IOutboxService outbox,
         IStablecoinContractRegistry contracts,
         TimeProvider clock,
-        ILogger<ReconciliationService> logger,
-        ReconciliationChunkRetryPolicy? chunkRetry = null)
+        ILogger<ReconciliationService> logger)
     {
         _db = db;
         _services = services;
@@ -202,7 +191,6 @@ public sealed class ReconciliationService : IReconciliationService
         _contracts = contracts;
         _clock = clock;
         _logger = logger;
-        ChunkRetry = chunkRetry ?? ReconciliationChunkRetryPolicy.None;
     }
 
     /// <remarks>
@@ -215,8 +203,6 @@ public sealed class ReconciliationService : IReconciliationService
     /// </remarks>
     public async Task<ReconciliationOutcome> RunAsync(CancellationToken cancellationToken)
     {
-        // T180 — how long the round takes (reconciliation-run-too-long alarm).
-        using var run = _runObserver.BeginRun();
         var outcomes = new List<ReconciliationOutcome>();
         foreach (var network in _services.ConfiguredNetworks)
         {
@@ -259,98 +245,81 @@ public sealed class ReconciliationService : IReconciliationService
                 network, ColdWalletKeyFor(network));
         }
 
-        // Collected in memory; written only after every page was read.
-        var mismatches = new List<DetectedMismatch>();
-        var depositsRead = 0;
-        var depositMissing = 0;
-        var hotChecked = false;
-        var coldChecked = false;
-        var anyTarget = false;
-        long? lowestBlock = null;
+        var depositAddresses = await _db.Set<PaymentAddress>()
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(pa => !pa.IsDeleted
+                && pa.MonitoringStatus != MonitoringStatus.STOPPED
+                && pa.Network == network)
+            .OrderBy(pa => pa.CreatedAt)
+            .Select(pa => new { pa.Id, pa.Address })
+            .Take(MaxDepositAddressesPerRun + 1)
+            .ToListAsync(cancellationToken);
 
-        await foreach (var chunk in ReadTargetsInChunksAsync(network, hotWallet, coldWallet, cancellationToken))
+        var truncated = false;
+        if (depositAddresses.Count > MaxDepositAddressesPerRun)
         {
-            anyTarget = true;
-            var snapshot = await ReadChunkAsync(network, chunk, cancellationToken);
-            if (snapshot.Status != BlockchainSidecarStatus.Success || snapshot.Balances is null)
-            {
-                // The balances client turns a cancelled request into "unavailable".
-                cancellationToken.ThrowIfCancellationRequested();
-
-                // T158 (i) — not a mismatch, but the network's books went unchecked
-                // this round: the admin alarm (reconciliation-network-failed) sees it.
-                _logger.LogError(
-                    "Reconciliation of {Network} aborted: its service returned {Status} after {Deposits} deposit address(es) — this round did not check the network's balances (admin alarm). {UnrecordedMismatches} mismatch(es) found before that were not recorded.",
-                    network, snapshot.Status, depositsRead, mismatches.Count);
-                _runObserver.Report(network, succeeded: false);
-                return new ReconciliationOutcome(0, false, false, 0, null);
-            }
-
-            if (snapshot.BlockNumber is { } block && (lowestBlock is null || block < lowestBlock))
-            {
-                lowestBlock = block;
-            }
-
-            // Canonical comparer (06 §1.4, T145): the sidecar may echo an EVM
-            // address in a different letter case than the one stored/configured.
-            // TRON base58 still compares exactly.
-            var snapshotByAddress = snapshot.Balances
-                .GroupBy(b => b.Address, BlockchainAddress.Comparer)
-                .ToDictionary(g => g.Key, g => g.First().Tokens, BlockchainAddress.Comparer);
-            var detectedAt = _clock.GetUtcNow().UtcDateTime;
-
-            foreach (var target in chunk)
-            {
-                if (target.DepositId is not { } depositId) continue;
-                depositsRead++;
-                if (!snapshotByAddress.TryGetValue(target.Address, out var tokens))
-                {
-                    _logger.LogWarning(
-                        "Reconciliation snapshot missing deposit address {Address}.", target.Address);
-                    depositMissing++;
-                    continue;
-                }
-                mismatches.AddRange(await CompareDepositAddressAsync(
-                    network, depositId, target.Address, tokens,
-                    snapshot.BlockNumber, detectedAt, cancellationToken));
-            }
-
-            if (!hotChecked
-                && !string.IsNullOrEmpty(hotWallet)
-                && snapshotByAddress.TryGetValue(hotWallet, out var hotTokens))
-            {
-                mismatches.AddRange(await CompareHotWalletAsync(
-                    network, hotWallet, hotTokens, snapshot.BlockNumber, detectedAt, cancellationToken));
-                hotChecked = true;
-            }
-
-            if (!coldChecked
-                && !string.IsNullOrEmpty(coldWallet)
-                && snapshotByAddress.TryGetValue(coldWallet, out var coldTokens))
-            {
-                mismatches.AddRange(await CompareColdWalletAsync(
-                    coldWallet, coldTokens, snapshot.BlockNumber, detectedAt, cancellationToken));
-                coldChecked = true;
-            }
+            truncated = true;
+            depositAddresses = depositAddresses
+                .Take(MaxDepositAddressesPerRun)
+                .ToList();
+            _logger.LogWarning(
+                "Reconciliation deposit address list truncated to {Cap} oldest active addresses; consider lowering cadence.",
+                MaxDepositAddressesPerRun);
         }
 
-        if (!anyTarget)
+        var addresses = new List<string>(depositAddresses.Count + 2);
+        foreach (var deposit in depositAddresses) addresses.Add(deposit.Address);
+        if (!string.IsNullOrEmpty(hotWallet)) addresses.Add(hotWallet);
+        if (!string.IsNullOrEmpty(coldWallet) && !BlockchainAddress.AreEqual(coldWallet, hotWallet))
+        {
+            addresses.Add(coldWallet);
+        }
+
+        if (addresses.Count == 0)
         {
             _logger.LogInformation(
                 "Reconciliation run skipped — no active deposit addresses and no wallet settings configured.");
             return new ReconciliationOutcome(0, false, false, 0, null);
         }
 
-        // Every page was read: only now does the round have a result.
-        _runObserver.Report(network, succeeded: true);
-        foreach (var mismatch in mismatches)
+        var snapshot = await ReadBalancesAsync(network, addresses, cancellationToken);
+        if (snapshot.Status != BlockchainSidecarStatus.Success || snapshot.Balances is null)
         {
-            await RecordMismatchAsync(mismatch, cancellationToken);
+            // T158 (i) — not a mismatch, but the network's books went unchecked
+            // this round: the admin alarm (reconciliation-network-failed) sees it.
+            _logger.LogError(
+                "Reconciliation of {Network} aborted: its service returned {Status} — this round did not check the network's balances (admin alarm).",
+                network, snapshot.Status);
+            _runObserver.Report(network, succeeded: false);
+            return new ReconciliationOutcome(0, false, false, 0, null);
         }
+        _runObserver.Report(network, succeeded: true);
 
-        var depositMismatches = mismatches.Count(m => m.Scope == ReconciliationScope.DepositAddress);
-        var hotMismatches = mismatches.Count(m => m.Scope == ReconciliationScope.HotWallet);
-        var coldMismatches = mismatches.Count(m => m.Scope == ReconciliationScope.ColdWallet);
+        // Canonical comparer (06 §1.4, T145): the sidecar may echo an EVM
+        // address in a different letter case than the one stored/configured.
+        // TRON base58 still compares exactly.
+        var snapshotByAddress = snapshot.Balances
+            .GroupBy(b => b.Address, BlockchainAddress.Comparer)
+            .ToDictionary(g => g.Key, g => g.First().Tokens, BlockchainAddress.Comparer);
+
+        var detectedAt = _clock.GetUtcNow().UtcDateTime;
+
+        var depositMismatches = 0;
+        var depositMissing = 0;
+        foreach (var deposit in depositAddresses)
+        {
+            if (!snapshotByAddress.TryGetValue(deposit.Address, out var tokens))
+            {
+                _logger.LogWarning(
+                    "Reconciliation snapshot missing deposit address {Address}.", deposit.Address);
+                depositMissing++;
+                continue;
+            }
+            depositMismatches += await ReconcileDepositAddressAsync(
+                network, deposit.Id, deposit.Address, tokens,
+                snapshot.BlockNumber, detectedAt, cancellationToken);
+        }
 
         // T165 kapanış (yeniden doğrulama Y2, ⚠ PARA): a deposit address the
         // snapshot left out was NOT compared. A balanced count over the rest is
@@ -369,108 +338,62 @@ public sealed class ReconciliationService : IReconciliationService
                 depositReported is null ? "not reported (previous value kept)" : "reported with the mismatches found");
         }
 
+        var hotChecked = false;
+        var hotMismatches = 0;
+        if (!string.IsNullOrEmpty(hotWallet)
+            && snapshotByAddress.TryGetValue(hotWallet, out var hotTokens))
+        {
+            hotMismatches = await ReconcileHotWalletAsync(
+                network, hotWallet, hotTokens, snapshot.BlockNumber, detectedAt, cancellationToken);
+            hotChecked = true;
+        }
+
+        var coldChecked = false;
+        var coldMismatches = 0;
+        if (!string.IsNullOrEmpty(coldWallet)
+            && snapshotByAddress.TryGetValue(coldWallet, out var coldTokens))
+        {
+            coldMismatches = await ReconcileColdWalletAsync(
+                coldWallet, coldTokens, snapshot.BlockNumber, detectedAt, cancellationToken);
+            coldChecked = true;
+        }
+
+        var totalMismatches = depositMismatches + hotMismatches + coldMismatches;
         await ReportMismatchesAsync(
             network,
             depositReported,
             hotChecked ? hotMismatches : null,
             coldChecked ? coldMismatches : null,
-            _clock.GetUtcNow().UtcDateTime,
+            detectedAt,
             cancellationToken);
 
-        if (mismatches.Count == 0)
+        if (totalMismatches == 0)
         {
             _logger.LogInformation(
-                "Reconciliation run complete: {Deposits} deposit address(es) + hot:{Hot} + cold:{Cold} all balanced (block {Block}).",
-                depositsRead, hotChecked, coldChecked, lowestBlock);
+                "Reconciliation run complete: {Deposits} deposit address(es) + hot:{Hot} + cold:{Cold} all balanced (block {Block}{Truncated}).",
+                depositAddresses.Count, hotChecked, coldChecked, snapshot.BlockNumber,
+                truncated ? ", truncated" : string.Empty);
         }
         else
         {
             _logger.LogWarning(
                 "Reconciliation run complete with {MismatchCount} mismatch(es) across {Deposits} deposit address(es) + hot:{Hot} + cold:{Cold} (block {Block}).",
-                mismatches.Count, depositsRead, hotChecked, coldChecked, lowestBlock);
+                totalMismatches, depositAddresses.Count, hotChecked, coldChecked, snapshot.BlockNumber);
         }
 
         return new ReconciliationOutcome(
-            depositsRead,
+            depositAddresses.Count,
             hotChecked,
             coldChecked,
-            mismatches.Count,
-            lowestBlock);
+            totalMismatches,
+            snapshot.BlockNumber);
     }
 
     /// <summary>
-    /// T180 — every address of the round in request-sized chunks: the watched
-    /// deposits page by page in <c>Id</c> order, then the hot and cold wallets.
-    /// The cursor is the last <c>Id</c> read, not an offset: a deposit created
-    /// or stopped during the round neither shifts the pages nor makes an
-    /// address appear twice or be skipped. A deposit created during the round
-    /// is read when its <c>Id</c> sorts after the cursor, otherwise by the next
-    /// daily round. Chunks run across page borders, so a page of 98 does not
-    /// leave a short request behind.
-    /// </summary>
-    private async IAsyncEnumerable<IReadOnlyList<ReadTarget>> ReadTargetsInChunksAsync(
-        BlockchainNetwork network,
-        string? hotWallet,
-        string? coldWallet,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var chunkSize = BlockchainNetworkPolicy.For(network).BalanceSnapshotChunkSize ?? MaxAddressesPerRequest;
-        var pending = new List<ReadTarget>(chunkSize);
-
-        Guid? cursor = null;
-        while (true)
-        {
-            var query = _db.Set<PaymentAddress>()
-                .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(pa => !pa.IsDeleted
-                    && pa.MonitoringStatus != MonitoringStatus.STOPPED
-                    && pa.Network == network);
-            if (cursor is { } last)
-            {
-                query = query.Where(pa => pa.Id.CompareTo(last) > 0);
-            }
-
-            var page = await query
-                .OrderBy(pa => pa.Id)
-                .Select(pa => new { pa.Id, pa.Address })
-                .Take(DepositPageSize)
-                .ToListAsync(cancellationToken);
-
-            foreach (var deposit in page)
-            {
-                pending.Add(new ReadTarget(deposit.Address, deposit.Id));
-                if (pending.Count < chunkSize) continue;
-                yield return pending;
-                pending = new List<ReadTarget>(chunkSize);
-            }
-
-            if (page.Count < DepositPageSize) break;
-            cursor = page[^1].Id;
-        }
-
-        var wallets = new List<string>(2);
-        if (!string.IsNullOrEmpty(hotWallet)) wallets.Add(hotWallet);
-        if (!string.IsNullOrEmpty(coldWallet) && !BlockchainAddress.AreEqual(coldWallet, hotWallet))
-        {
-            wallets.Add(coldWallet);
-        }
-        foreach (var wallet in wallets)
-        {
-            pending.Add(new ReadTarget(wallet, DepositId: null));
-            if (pending.Count < chunkSize) continue;
-            yield return pending;
-            pending = new List<ReadTarget>(chunkSize);
-        }
-
-        if (pending.Count > 0) yield return pending;
-    }
-
-    /// <summary>
-    /// T158 (i) — one balance request of the network's
+    /// T158 (i) — the balance snapshot in chunks of the network's
     /// <see cref="BlockchainNetworkPolicy.BalanceSnapshotChunkSize"/> (Ethereum
     /// 10; TRON 10 since T172k — two TronGrid round trips per unswept deposit). The Ethereum service paces its reads through a
-    /// 200 CU/s pacer it shares with the payment scanner and its 6-hourly
+    /// 200 CU/s pacer it shares with the payment scanner and its hourly
     /// reconciliation, interleaved per call: an address is 3 calls (72 CU),
     /// each waiting at most one scanner <c>eth_getLogs</c> (60 CU) and one
     /// reconciliation call (≤ 26 CU), so 3 × (60 + 26) + 72 = 330 CU = 1.65 s
@@ -480,39 +403,37 @@ public sealed class ReconciliationService : IReconciliationService
     /// chain-read budget, not the 10-s wallet one
     /// (<see cref="HttpBlockchainSidecarClient.GetWalletBalancesAsync"/>); the
     /// T158 chunk of 20 (≈ 33 s worst case) ran on the 10-s client (T158
-    /// doğrulaması, bulgu (i)).
-    /// <para>
-    /// T180 (08 §11.8) — a chunk that fails is read again up to
-    /// <see cref="ReconciliationChunkRetryPolicy.MaxRetries"/> times, spaced by
-    /// <see cref="ReconciliationChunkRetryPolicy.Delay"/>. One that still fails
-    /// fails the network's round — a partial snapshot would leave the missing
-    /// addresses unchecked without saying so.
-    /// </para>
+    /// doğrulaması, bulgu (i)). Any failed chunk fails the round — a partial
+    /// snapshot would leave the missing addresses unchecked without saying so.
+    /// The block reported is
+    /// the lowest chunk's (each chunk is read at its own finalized head).
     /// </summary>
-    private async Task<BlockchainSidecarBalancesResult> ReadChunkAsync(
-        BlockchainNetwork network, IReadOnlyList<ReadTarget> chunk, CancellationToken cancellationToken)
+    private async Task<BlockchainSidecarBalancesResult> ReadBalancesAsync(
+        BlockchainNetwork network, IReadOnlyList<string> addresses, CancellationToken cancellationToken)
     {
-        var addresses = chunk.Select(t => t.Address).ToList();
+        var chunkSize = BlockchainNetworkPolicy.For(network).BalanceSnapshotChunkSize;
         var sidecar = _services.Sidecar(network);
-        for (var attempt = 0; ; attempt++)
+        if (chunkSize is not { } size || addresses.Count <= size)
         {
-            var result = await sidecar.GetWalletBalancesAsync(addresses, cancellationToken);
-            if (result.Status == BlockchainSidecarStatus.Success && result.Balances is not null)
-            {
-                return result;
-            }
-            if (attempt >= ChunkRetry.MaxRetries)
+            return await sidecar.GetWalletBalancesAsync(addresses, cancellationToken);
+        }
+
+        var balances = new List<BlockchainSidecarAddressBalances>(addresses.Count);
+        long? block = null;
+        foreach (var chunk in addresses.Chunk(size))
+        {
+            var part = await sidecar.GetWalletBalancesAsync(chunk, cancellationToken);
+            if (part.Status != BlockchainSidecarStatus.Success || part.Balances is null)
             {
                 _logger.LogWarning(
-                    "Reconciliation of {Network}: a balance chunk of {Count} address(es) returned {Status} on attempt {Attempt} — the round is abandoned.",
-                    network, addresses.Count, result.Status, attempt + 1);
-                return result;
+                    "Reconciliation of {Network}: a balance chunk of {Count} address(es) returned {Status} — the round is abandoned.",
+                    network, chunk.Length, part.Status);
+                return new BlockchainSidecarBalancesResult(part.Status, null, null);
             }
-            _logger.LogWarning(
-                "Reconciliation of {Network}: a balance chunk of {Count} address(es) returned {Status} on attempt {Attempt}; reading it again in {Delay}.",
-                network, addresses.Count, result.Status, attempt + 1, ChunkRetry.Delay);
-            await Task.Delay(ChunkRetry.Delay, _clock, cancellationToken);
+            balances.AddRange(part.Balances);
+            if (part.BlockNumber is { } number && (block is null || number < block)) block = number;
         }
+        return new BlockchainSidecarBalancesResult(BlockchainSidecarStatus.Success, block, balances);
     }
 
     /// <summary>
@@ -607,7 +528,7 @@ public sealed class ReconciliationService : IReconciliationService
     /// <c>UQ (Network, Address)</c> under the same collation and base58check
     /// both rule out two deposits differing only in letter case.
     /// </remarks>
-    private async Task<IReadOnlyList<DetectedMismatch>> CompareDepositAddressAsync(
+    private async Task<int> ReconcileDepositAddressAsync(
         BlockchainNetwork network,
         Guid paymentAddressId,
         string address,
@@ -636,11 +557,17 @@ public sealed class ReconciliationService : IReconciliationService
             inflowTypes: DepositInflowTypes,
             outflowTypes: DepositOutflowTypes);
 
-        return Compare(
-            ReconciliationScope.DepositAddress, address, expectedByToken, onChainTokens, blockNumber, detectedAt);
+        return await EvaluateAndRecordAsync(
+            scope: ReconciliationScope.DepositAddress,
+            address: address,
+            expectedByToken: expectedByToken,
+            onChainTokens: onChainTokens,
+            blockNumber: blockNumber,
+            detectedAt: detectedAt,
+            cancellationToken: cancellationToken);
     }
 
-    private async Task<IReadOnlyList<DetectedMismatch>> CompareHotWalletAsync(
+    private async Task<int> ReconcileHotWalletAsync(
         BlockchainNetwork network,
         string hotWallet,
         IReadOnlyDictionary<string, string> onChainTokens,
@@ -692,11 +619,17 @@ public sealed class ReconciliationService : IReconciliationService
             expectedByToken[row.Token] = current - row.Total;
         }
 
-        return Compare(
-            ReconciliationScope.HotWallet, hotWallet, expectedByToken, onChainTokens, blockNumber, detectedAt);
+        return await EvaluateAndRecordAsync(
+            scope: ReconciliationScope.HotWallet,
+            address: hotWallet,
+            expectedByToken: expectedByToken,
+            onChainTokens: onChainTokens,
+            blockNumber: blockNumber,
+            detectedAt: detectedAt,
+            cancellationToken: cancellationToken);
     }
 
-    private async Task<IReadOnlyList<DetectedMismatch>> CompareColdWalletAsync(
+    private async Task<int> ReconcileColdWalletAsync(
         string coldWallet,
         IReadOnlyDictionary<string, string> onChainTokens,
         long? blockNumber,
@@ -716,33 +649,49 @@ public sealed class ReconciliationService : IReconciliationService
             expectedByToken[row.Token] = row.Total;
         }
 
-        return Compare(
-            ReconciliationScope.ColdWallet, coldWallet, expectedByToken, onChainTokens, blockNumber, detectedAt);
+        return await EvaluateAndRecordAsync(
+            scope: ReconciliationScope.ColdWallet,
+            address: coldWallet,
+            expectedByToken: expectedByToken,
+            onChainTokens: onChainTokens,
+            blockNumber: blockNumber,
+            detectedAt: detectedAt,
+            cancellationToken: cancellationToken);
     }
 
-    /// <summary>Tolerance zero (05 §3.3). Pure: records nothing.</summary>
-    private static IReadOnlyList<DetectedMismatch> Compare(
+    private async Task<int> EvaluateAndRecordAsync(
         ReconciliationScope scope,
         string address,
         Dictionary<StablecoinType, decimal> expectedByToken,
         IReadOnlyDictionary<string, string> onChainTokens,
         long? blockNumber,
-        DateTime detectedAt)
+        DateTime detectedAt,
+        CancellationToken cancellationToken)
     {
-        var found = new List<DetectedMismatch>();
+        var mismatchCount = 0;
         foreach (var token in SupportedTokens)
         {
             expectedByToken.TryGetValue(token, out var expected);
             var actual = ReadOnChainAmount(onChainTokens, token);
             if (expected == actual) continue;
-            found.Add(new DetectedMismatch(scope, address, token, expected, actual, blockNumber, detectedAt));
+
+            await RecordMismatchAsync(scope, address, token, expected, actual,
+                blockNumber, detectedAt, cancellationToken);
+            mismatchCount++;
         }
-        return found;
+        return mismatchCount;
     }
 
-    private async Task RecordMismatchAsync(DetectedMismatch mismatch, CancellationToken cancellationToken)
+    private async Task RecordMismatchAsync(
+        ReconciliationScope scope,
+        string address,
+        StablecoinType token,
+        decimal expected,
+        decimal actual,
+        long? blockNumber,
+        DateTime detectedAt,
+        CancellationToken cancellationToken)
     {
-        var (scope, address, token, expected, actual, blockNumber, detectedAt) = mismatch;
         var scopeLabel = scope.ToString();
         var tokenLabel = token.ToString();
         var delta = actual - expected;
@@ -787,19 +736,6 @@ public sealed class ReconciliationService : IReconciliationService
                 DetectedAt: detectedAt),
             cancellationToken);
     }
-
-    /// <summary>One address of the round; <paramref name="DepositId"/> null = hot / cold wallet.</summary>
-    private sealed record ReadTarget(string Address, Guid? DepositId);
-
-    /// <summary>A difference found while reading, held until the network's round is complete.</summary>
-    private sealed record DetectedMismatch(
-        ReconciliationScope Scope,
-        string Address,
-        StablecoinType Token,
-        decimal Expected,
-        decimal Actual,
-        long? BlockNumber,
-        DateTime DetectedAt);
 
     private static decimal ReadOnChainAmount(
         IReadOnlyDictionary<string, string> tokens, StablecoinType token)

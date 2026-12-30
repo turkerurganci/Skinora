@@ -206,41 +206,6 @@ public class AdminSettingsEndpointTests : IClassFixture<AdminSettingsEndpointTes
             json.GetProperty("error").GetProperty("code").GetString());
     }
 
-    /// <summary>T182 — the marketplace stays shut until T207 removes the lock.</summary>
-    [Fact]
-    public async Task UpdateSetting_MarketplaceEnabled_CannotBeTurnedOn_YetIsListed()
-    {
-        var admin = await _factory.CreateUserAsync();
-        var client = BuildClient(admin.Id, admin.SteamId, AuthRoles.Admin, ["MANAGE_SETTINGS"]);
-
-        var refused = await client.PutAsJsonAsync(
-            "/api/v1/admin/settings/marketplace.enabled", new { value = "true" });
-        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        var error = (await refused.Content.ReadFromJsonAsync<JsonElement>(JsonOptions)).GetProperty("error");
-        Assert.Equal("VALIDATION_ERROR", error.GetProperty("code").GetString());
-
-        var list = await client.GetFromJsonAsync<JsonElement>("/api/v1/admin/settings", JsonOptions);
-        var setting = list.GetProperty("data").GetProperty("settings").EnumerateArray()
-            .Single(s => s.GetProperty("key").GetString() == "marketplace.enabled");
-        Assert.Equal("false", setting.GetProperty("value").ToString().ToLowerInvariant());
-    }
-
-    [Fact]
-    public async Task The_Real_Container_Wires_The_Marketplace_Into_Sign_Up()
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        // Never committed: Reset() deletes the users and knows nothing of this table.
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var provisioning = scope.ServiceProvider
-            .GetRequiredService<Skinora.Auth.Application.SteamAuthentication.IUserProvisioningService>();
-
-        var created = await provisioning.UpsertFromSteamLoginAsync("76561198000001828", null, "tr", default);
-
-        Assert.True(await db.Set<Skinora.Marketplace.Domain.Entities.MarketplaceAccount>()
-            .AnyAsync(a => a.UserId == created.User.Id));
-    }
-
     [Fact]
     public async Task UpdateSetting_MissingPermission_Returns403()
     {

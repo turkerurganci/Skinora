@@ -187,43 +187,6 @@ public class BlockchainTransaction
     /// <summary>T169a — the admin who released the row (<see cref="DepositRefundLimitReleasedAt"/>); NULL with it.</summary>
     public Guid? DepositRefundLimitReleasedByAdminId { get; set; }
 
-    /// <summary>
-    /// T176 (⚠ PARA) — the lasting result of a confirmed <c>BUYER_PAYMENT</c>
-    /// (05 §12.7). NULL on such a row = not decided yet, the payment step picks
-    /// it up; NULL on every other row. Written with the refund row or the
-    /// transition it stands for, in one database transaction.
-    /// </summary>
-    public PaymentOutcome? PaymentOutcome { get; set; }
-
-    /// <summary>
-    /// T176 (⚠ PARA) — refund rows: the incoming row this refund returns. One
-    /// refund of a type per incoming row (unique index). NULL on a refund = its
-    /// payment is not known (a row from before T176 the migration could not tie,
-    /// or a buyer refund of a transaction with no accepted payment row).
-    /// </summary>
-    public Guid? RefundSourcePaymentId { get; set; }
-
-    /// <summary>
-    /// T181 — incoming rows: the time of the block the transfer is in, as the
-    /// chain service reported it (<c>blockTimestampMs</c>). NULL = not reported,
-    /// or a row from before T181. P2P records it and decides nothing by it; the
-    /// marketplace decides whether a payment was in time (05 §12.7, T199).
-    /// </summary>
-    public DateTime? BlockTime { get; set; }
-
-    /// <summary>
-    /// T181 (⚠ PARA) — an admin's decision on a payment without a
-    /// <see cref="BlockTime"/> (05 §12.7). Marketplace only; nothing writes it yet (T200).
-    /// </summary>
-    public PaymentTimingDecision? PaymentTimingDecision { get; set; }
-
-    /// <summary>
-    /// T181 (⚠ PARA) — when a payment below the refund minimum was last weighed
-    /// (05 §12.7). Marketplace only: a P2P row stays NULL and is not weighed
-    /// again. Nothing writes it yet (T200).
-    /// </summary>
-    public DateTime? RefundEvaluatedAt { get; set; }
-
     public DateTime CreatedAt { get; set; }
     public DateTime? ConfirmedAt { get; set; }
 

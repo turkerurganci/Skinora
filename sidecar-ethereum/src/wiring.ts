@@ -18,7 +18,7 @@ import { FeeWaitTracker } from './transfer/FeeWaitTracker.js';
 import { TransferGuard } from './transfer/TransferGuard.js';
 import { DepositRefundPermitStore } from './transfer/DepositRefundPermits.js';
 import { checksummedEvmAddress } from './address/evmAddress.js';
-import { depositRefundPermitsTotal, publishAlarmCountersAtZero } from './metrics.js';
+import { depositRefundPermitsTotal } from './metrics.js';
 import { TransferService } from './transfer/TransferService.js';
 import type { TxJournal } from './transfer/TxJournal.js';
 import type { EthereumHdWallet } from './wallet/HdWalletService.js';
@@ -58,7 +58,6 @@ export function buildServices(
   });
   const pacer = new RatePacer({ cuPerSecond: config.reconciliation.cuPerSecond });
   const reader = new BalanceReader(rpc, allowlist, pacer);
-  publishAlarmCountersAtZero(reader.configuredSymbols());
   const registry = new DepositRegistry();
   const fuel = new FuelLedger();
   const scanner = new PaymentScanner({

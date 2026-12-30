@@ -63,11 +63,9 @@ public sealed class TransactionListService : ITransactionListService
         var (safePage, safePageSize) = ClampPaging(query.Page, query.PageSize);
         var statuses = ResolveStatusFilter(query.Tab);
 
-        // 05 §12.2 row 8 (T181) — S05 lists P2P transactions only.
         var baseQuery = _db.Set<Transaction>()
             .AsNoTracking()
             .Where(t => !t.IsDeleted
-                        && t.Channel == TransactionChannel.P2P
                         && (t.SellerId == callerId || t.BuyerId == callerId)
                         && statuses.Contains(t.Status));
 

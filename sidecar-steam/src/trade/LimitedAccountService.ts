@@ -1,6 +1,4 @@
-import { SidecarError, SteamRateLimitedError } from '../errors/SidecarError.js';
-import type { ReservedRead } from '../queue/CommunityReadQueue.js';
-import { SingleFlight } from '../queue/SingleFlight.js';
+import { SidecarError } from '../errors/SidecarError.js';
 import type { TaskQueue } from '../queue/RateLimitedQueue.js';
 import type { LimitedAccountCache } from '../cache/LimitedAccountCache.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
@@ -56,33 +54,13 @@ export interface LimitedAccountResult {
 }
 
 /**
- * T185 — pazar yerinin takas kısıtı okuması (08 §11.2). `samples` bu çağrıda
- * okunan örnek sayısıdır; okuma yarıda kalsa da verilir, çünkü okunan örnekler
- * çağıran tarafta saklanır. `limited: false` tek başına "takas edebilir"
- * DEMEK DEĞİLDİR: çağıran, sakladıklarıyla birlikte üç örneği tamamlamalıdır.
- *
- * ⚠ PARA — `joined`: sonuç, aynı hesap için başka bir çağrının başlattığı
- * okumadan geldi. Örnekleri okumayı başlatan çağrı bildirir, burada `samples`
- * 0'dır; yoksa cevapları toplayan sunucu aynı örneği iki kez sayar ve üç örnek
- * şartı eksik okumayla dolar.
- */
-export type TradeSampleResult = (
-  | ({ status: 'READ' } & LimitedAccountResult)
-  | {
-      status: 'UNREADABLE';
-      samples: number;
-      error: SteamProfileUnreadableError | SteamRateLimitedError;
-    }
-) & { joined?: true };
-
-/**
  * Enjekte edilebilir fetch yüzeyi. `TradeHoldService`'inkinden tek farkı
  * gövdenin `json()` değil `text()` ile okunması: cevap XML ve arıza hâlinde
  * HTML olabiliyor.
  */
 export type TextFetchLike = (
   input: string,
-  init?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal },
+  init?: { method?: string; headers?: Record<string, string> },
 ) => Promise<{ ok: boolean; status: number; text: () => Promise<string> }>;
 
 const STEAM_PROFILE_XML_URL = 'https://steamcommunity.com/profiles';
@@ -157,7 +135,6 @@ export class LimitedAccountService {
   private readonly sampleCount: number;
   private readonly sampleDelayMs: number;
   private readonly deadlineMs: number;
-  private readonly sampleFlights = new SingleFlight<TradeSampleResult>();
 
   constructor(deps: LimitedAccountDeps = {}) {
     this.cache = deps.cache;
@@ -224,53 +201,6 @@ export class LimitedAccountService {
     return { limited: false, samples, source: 'live' };
   }
 
-  /**
-   * T185 — ayrılmış yerle örnek okur (08 §11.2). P2P yolundan farkları: örnek
-   * sayısı ayırmada verilendir, olumsuz ya da eksik sonuç burada saklanmaz ve
-   * 24 saatlik TEMİZ kaydı yalnız bu çağrı tam örnek sayısını tek başına
-   * okuduysa yazılır — P2P o kayda güveniyor.
-   */
-  async readSamples(
-    steamId: string,
-    read: ReservedRead,
-    callerGone?: AbortSignal,
-  ): Promise<TradeSampleResult> {
-    if (this.cache && (await this.cache.isKnownClean(steamId))) {
-      return { status: 'READ', limited: false, samples: 0, source: 'cache' };
-    }
-    try {
-      const { value, joined } = await this.sampleFlights.run(
-        steamId,
-        (signal) => this.readReservedSamples(steamId, read, signal),
-        callerGone,
-      );
-      return joined ? { ...value, samples: 0, joined: true } : value;
-    } catch (err) {
-      return { status: 'UNREADABLE', samples: 0, error: toSampleError(err) };
-    }
-  }
-
-  private async readReservedSamples(
-    steamId: string,
-    read: ReservedRead,
-    signal: AbortSignal,
-  ): Promise<TradeSampleResult> {
-    let samples = 0;
-    while (samples < read.granted) {
-      if (samples > 0) await this.sleepFn(this.sampleDelayMs);
-      let limited: boolean;
-      try {
-        limited = await read.run((cutOff) => this.readLimitedFlag(steamId, cutOff), { signal });
-      } catch (err) {
-        return { status: 'UNREADABLE', samples, error: toSampleError(err) };
-      }
-      samples++;
-      if (limited) return { status: 'READ', limited: true, samples, source: 'live' };
-    }
-    if (samples >= this.sampleCount) await this.cache?.markClean(steamId);
-    return { status: 'READ', limited: false, samples, source: 'live' };
-  }
-
   /** Önbellekteki temiz kaydı siler — sonraki kontrol canlı okur. */
   async invalidate(steamId: string): Promise<void> {
     await this.cache?.forget(steamId);
@@ -280,19 +210,14 @@ export class LimitedAccountService {
     return this.queue ? this.queue.enqueue(run) : run();
   }
 
-  /** `signal` yalnız pazar yeri okumasında verilir; o okuma SteamID loglamaz (05 §12.11). */
-  private async readLimitedFlag(steamId: string, signal?: AbortSignal): Promise<boolean> {
+  private async readLimitedFlag(steamId: string): Promise<boolean> {
     const url = `${STEAM_PROFILE_XML_URL}/${steamId}?xml=1`;
 
     let response: Awaited<ReturnType<TextFetchLike>>;
     try {
       // T172q — the language header only (steamRequestHeaders.ts); no key, no
       // cookie: this read is anonymous.
-      response = await this.fetchFn(url, {
-        method: 'GET',
-        headers: withSteamRequestHeaders(),
-        ...(signal ? { signal } : {}),
-      });
+      response = await this.fetchFn(url, { method: 'GET', headers: withSteamRequestHeaders() });
     } catch (err) {
       throw new SteamProfileUnreadableError(
         `Steam profile XML transport failure: ${(err as Error).message}`,
@@ -316,18 +241,9 @@ export class LimitedAccountService {
       // HTTP 200 ile döndü. Tek geçerlilik testi alanın kendisidir.
       const shape = classifyUnreadableBody(body);
       this.log.warn(
-        {
-          ...(signal ? {} : { steamId }),
-          status: response.status,
-          shape,
-          bodyLength: body.length,
-        },
+        { steamId, status: response.status, shape, bodyLength: body.length },
         'Steam profile XML did not carry isLimitedAccount',
       );
-      // T185 — engel, bozuk sayfadan ayırt edilir (08 §11.3); ikisi de okunamadıdır.
-      if (response.status === 429) {
-        throw new SteamRateLimitedError('Steam answered 429 to the profile read');
-      }
       throw new SteamProfileUnreadableError(
         `Steam profile XML did not carry isLimitedAccount (shape: ${shape})`,
         shape,
@@ -336,14 +252,6 @@ export class LimitedAccountService {
 
     return match[1] === '1';
   }
-}
-
-/** Kuyruğun bıraktığı ya da süresi dolan okuma da "profil okunamadı"dır (08 §11.3). */
-function toSampleError(err: unknown): SteamProfileUnreadableError | SteamRateLimitedError {
-  if (err instanceof SteamProfileUnreadableError || err instanceof SteamRateLimitedError) {
-    return err;
-  }
-  return new SteamProfileUnreadableError((err as Error).message, 'deadline');
 }
 
 /**

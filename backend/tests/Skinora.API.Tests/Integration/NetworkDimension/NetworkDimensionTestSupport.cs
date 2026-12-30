@@ -2,7 +2,6 @@ using Skinora.Admin.Infrastructure.Persistence;
 using Skinora.Auth.Infrastructure.Persistence;
 using Skinora.Disputes.Infrastructure.Persistence;
 using Skinora.Fraud.Infrastructure.Persistence;
-using Skinora.Marketplace.Infrastructure.Persistence;
 using Skinora.Notifications.Infrastructure.Persistence;
 using Skinora.Payments.Infrastructure.Persistence;
 using Skinora.Platform.Infrastructure.Persistence;
@@ -38,7 +37,6 @@ internal static class NetworkDimensionTestSupport
         SteamModuleDbRegistration.RegisterSteamModule();
         DisputesModuleDbRegistration.RegisterDisputesModule();
         FraudModuleDbRegistration.RegisterFraudModule();
-        MarketplaceModuleDbRegistration.RegisterMarketplaceModule();
         NotificationsModuleDbRegistration.RegisterNotificationsModule();
         AdminModuleDbRegistration.RegisterAdminModule();
         PaymentsModuleDbRegistration.RegisterPaymentsModule();

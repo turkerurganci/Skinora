@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.9** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T182: §4 klasör ağacına `Skinora.Marketplace` ve test projesi eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.8** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: §13.5 kısa aralıklı iş kuralı (SkipWhenRunning; bekleyen worker birikmez). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -214,12 +214,7 @@ backend/
 │   │   │   ├── Application/
 │   │   │   └── Infrastructure/
 │   │   │
-│   │   ├── Skinora.Fraud/                    ← Anomali tespiti, flag'leme
-│   │   │   ├── Domain/
-│   │   │   ├── Application/
-│   │   │   └── Infrastructure/
-│   │   │
-│   │   └── Skinora.Marketplace/              ← Pazar yeri (05 §12); hiçbir modül ona başvurmaz (T182)
+│   │   └── Skinora.Fraud/                    ← Anomali tespiti, flag'leme
 │   │       ├── Domain/
 │   │       ├── Application/
 │   │       └── Infrastructure/
@@ -263,7 +258,6 @@ backend/
 │   ├── Skinora.Admin.Tests/
 │   ├── Skinora.Disputes.Tests/
 │   ├── Skinora.Fraud.Tests/
-│   ├── Skinora.Marketplace.Tests/
 │   └── Skinora.API.Tests/                    ← Integration test (API seviyesi)
 │       └── Integration/
 ```

@@ -15,12 +15,8 @@ export function correlationMiddleware(req: Request, res: Response, next: NextFun
   next();
 }
 
-/**
- * Query parameters whose values never reach a log line: trade offer tokens and
- * (T185) the reservation id — one reservation covers the buyer's and the
- * seller's read, so logging it would tie the two SteamIDs together (05 §12.11).
- */
-const MASKED_QUERY_PARAMS = /([?&](?:token|accessToken|reservationId)=)[^&#]*/gi;
+/** Query parameters whose values never reach a log line: trade offer tokens. */
+const MASKED_QUERY_PARAMS = /([?&](?:token|accessToken)=)[^&#]*/gi;
 
 /**
  * T172g — the request line with every trade token masked (`token=***`). The

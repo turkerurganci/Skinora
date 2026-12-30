@@ -589,14 +589,7 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Outbound row closure refused",
       "OUTBOUND_TRANSFER_APPROVED": "Outbound payment approved",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Deposit refund limit released",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund",
-      "MARKETPLACE_LISTING_APPROVED": "Listing review approved",
-      "MARKETPLACE_LISTING_REJECTED": "Listing review rejected",
-      "MARKETPLACE_LISTING_REMOVED": "Listing removed by an admin",
-      "MARKETPLACE_SELLER_REVIEW_DECIDED": "Seller review decided",
-      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Marketplace order cancelled by an admin",
-      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Marketplace payment ruled on time or late",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "Network closed or reopened for new marketplace orders"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Seller payout closed because of a refund"
     }
   },
   "adminTransactions": {
@@ -976,9 +969,7 @@
       "VIEW_DISPUTES": "View disputes",
       "MANAGE_DISPUTES": "Resolve disputes",
       "MANAGE_SANCTIONS": "Manage sanctions list",
-      "VIEW_MONITORING": "View monitoring screens",
-      "VIEW_MARKET": "View marketplace",
-      "MANAGE_MARKET": "Manage marketplace"
+      "VIEW_MONITORING": "View monitoring screens"
     },
     "assignment": {
       "heading": "User-Role Assignment",
@@ -2745,8 +2736,7 @@
         "TRANSACTION_ON_HOLD": "the transaction is on hold. It can be approved once the hold is released.",
         "ACTIVE_DISPUTE": "the transaction has an open dispute. It can be approved once the dispute is resolved.",
         "REFUND_STARTED": "the transaction is being refunded. This payout will not be sent and closes on its own.",
-        "PAYOUT_MAY_HAVE_LEFT": "the seller payout was sent or may have been sent. This refund cannot be sent.",
-        "DESTINATION_SANCTIONED": "the recipient address is on the sanctions list. Nothing is sent to it while it is listed, approved or not."
+        "PAYOUT_MAY_HAVE_LEFT": "the seller payout was sent or may have been sent. This refund cannot be sent."
       },
       "confirm": {
         "title": "Approve payment",
@@ -2800,7 +2790,6 @@
       "ACTIVE_DISPUTE": "The transaction has an open dispute. This payout cannot be approved until the dispute is resolved.",
       "REFUND_STARTED": "The transaction is being refunded. This seller payout can no longer be sent.",
       "PAYOUT_MAY_HAVE_LEFT": "The seller payout was sent or may have been sent. The same transaction cannot also be refunded.",
-      "DESTINATION_SANCTIONED": "The recipient address is on the sanctions list. Nothing is sent to it while it is listed.",
       "ROW_NOT_HELD": "This refund is not held by the daily refund limit; there is nothing to release.",
       "ALREADY_RELEASED": "This refund is already released.",
       "CLOSURE_NOT_FOUND": "The closure was not found.",

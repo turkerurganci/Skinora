@@ -4,36 +4,6 @@
 
 ## Güncelleme geçmişi
 
-**Önceki güncelleme:** 2026-12-29 — T182 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #438; F10 G3): pazar yeri modülü, sekiz tablo, 44 ayar, iki yetki, yedi denetim eylemi; bir geçiş.
-
-**Önceki güncelleme:** 2026-12-29 — T178 ✓ (PR #437, doğrulama tur 1 PASS; F10; ⚠ PARA): dondurulmuşken onaylanan satıcı ödemesi işlemi tamamlar; iptal sonrası izleme dakikada bir yeniden kurulur.
-
-**Önceki güncelleme:** 2026-12-29 — T178 ⏳ (⚠ PARA, doğrulama bekliyor): dondurulmuşken onaylanan satıcı ödemesi işlemi tamamlar; iptal sonrası izleme dakikada bir yeniden kurulur.
-
-**Önceki güncelleme:** 2026-12-29 — T181 ✓ (PR #436, doğrulama tur 1 PASS; F10; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
-
-**Önceki güncelleme:** 2026-12-29 — T180 ✓ (PR #435, doğrulama tur 1 PASS; F10 G3; ⚠ PARA): Ethereum kota sayacı ve alarmları, 6 saatlik bakiye mutabakatı, bütün adresleri okuyan günlük defter mutabakatı. Kapanışta: servis yeniden başlayınca bırakılan adresler 1 saat sonra ara turla okunur; Ethereum servisinin alarm sayaçları 0'dan başlar.
-
-**Önceki güncelleme:** 2026-12-29 — T181 ⏳ yapım bitti, bağımsız doğrulama bekliyor (PR #436, T176 birleşmeden birleştirilmez; ⚠ PARA): satış kanalı, P2P sayaçlarının ayrılması, ödemenin blok zamanı; iki geçiş.
-
-**Önceki güncelleme:** 2026-12-29 — T176 ✓ (PR #433, doğrulama tur 1 ve dar tur 2 PASS; ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz.
-
-**Önceki güncelleme:** 2026-12-28 — T180 ⏳ (PR #435; ⚠ PARA): Ethereum kota sayacı ve alarmları, 6 saatlik bakiye mutabakatı, bütün adresleri okuyan günlük defter mutabakatı. Doğrulama bekliyor.
-
-**Önceki güncelleme:** 2026-12-28 — T176 ⏳ doğrulama tur 1 PASS, bulgular kapatıldı, dar yeniden bakış bekliyor (PR #433, ⚠ PARA): kesinleşen her ödeme satırı kalıcı sonuç alır; dondurma sırasında gelen ödeme kaybolmaz.
-
-**Önceki güncelleme:** 2026-12-28 — T187 ✓ (PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi; F10 G2): pazar yerinin satıcı envanteri okumaları ikinci bir Steam hesabından geçer, hesap çalışmazsa girişsiz yola döner; P2P ve teslim okumaları aynı. Ö9 sahibindir.
-
-**Önceki güncelleme:** 2026-12-28 — T177 ✓ (PR #432, doğrulama tur 2 PASS; ⚠ GÜVENLİK ⚠ PARA): yaptırım listesindeki adrese satıcı ödemesi ve hiçbir iade gitmez; tarama işlemlere sabitlenmiş adreslere de bakar.
-
-**Önceki güncelleme:** 2026-12-28 — T187 ⏳ (PR #434): doğrulama tur 1 FAIL (oturum yenilemesinin süre sınırı yoktu, okuma girişsiz yola dönmüyordu). Düzeltildi; tur 2 bekliyor.
-
-**Önceki güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS; F10 G1): Steam okuma kuyruğunda pazar yeri sınıfları, yer ayırma ve engelin (429) ayrı kodu; P2P okuması aynı. Ö1 ölçümü T217'de.
-
-**Önceki güncelleme:** 2026-12-28 — T185 ✓ (PR #431, doğrulama tur 2 PASS): anonim Steam kuyruğunda altı sınıf, yer ayırma, 429 için ayrı kod; birleşen takas denetimi örneği iki kez saydırmaz (⚠ PARA); Ö1 ölçüm aracı yazıldı, çalıştırma T217.
-
-**Önceki güncelleme:** 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
-
 **Önceki güncelleme:** 2026-12-28 — T172t ✓ (PR #429, doğrulama tur 3 PASS, ⚠ PARA): aynı işlem için hem ödeme hem iade gidemez; sonucu belirsiz TRON gönderimi yinelenmez, yönetici "önce zincire bakın" bildirimi alır.
 
 **Önceki güncelleme:** 2026-12-27 — F10 (Pazar Yeri) planı yazıldı: 47 görev, T176–T222; hepsi bekliyor. T173 ve T175 F10 kapısından (T219) sonra.

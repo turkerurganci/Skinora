@@ -589,14 +589,7 @@
       "OUTBOUND_ROW_CLOSURE_REFUSED": "Giden satır kapatma geri çevrildi",
       "OUTBOUND_TRANSFER_APPROVED": "Giden ödeme onaylandı",
       "DEPOSIT_REFUND_LIMIT_RELEASED": "Depozit iade tavanı serbest bırakıldı",
-      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı",
-      "MARKETPLACE_LISTING_APPROVED": "İlan incelemesi onaylandı",
-      "MARKETPLACE_LISTING_REJECTED": "İlan incelemesi reddedildi",
-      "MARKETPLACE_LISTING_REMOVED": "İlan yönetici tarafından kaldırıldı",
-      "MARKETPLACE_SELLER_REVIEW_DECIDED": "Satıcı incelemesi sonuçlandı",
-      "MARKETPLACE_ORDER_CANCELLED_ADMIN": "Pazar yeri siparişi yönetici tarafından iptal edildi",
-      "MARKETPLACE_PAYMENT_TIMING_DECIDED": "Pazar yeri ödemesinin zamanı karara bağlandı",
-      "MARKETPLACE_NETWORK_GATE_CHANGED": "Ağ, yeni pazar yeri siparişlerine kapandı ya da açıldı"
+      "SELLER_PAYOUT_CLOSED_FOR_REFUND": "Satıcı ödemesi iade nedeniyle kapatıldı"
     }
   },
   "adminTransactions": {
@@ -976,9 +969,7 @@
       "VIEW_DISPUTES": "İtirazları görüntüle",
       "MANAGE_DISPUTES": "İtirazları çöz",
       "MANAGE_SANCTIONS": "Sanctions listesi yönet",
-      "VIEW_MONITORING": "İzleme ekranlarını görüntüle",
-      "VIEW_MARKET": "Pazar yerini görüntüle",
-      "MANAGE_MARKET": "Pazar yerini yönet"
+      "VIEW_MONITORING": "İzleme ekranlarını görüntüle"
     },
     "assignment": {
       "heading": "Kullanıcı-Rol Atama",
@@ -2745,8 +2736,7 @@
         "TRANSACTION_ON_HOLD": "işlem dondurulmuş. Dondurma kalkınca onaylanabilir.",
         "ACTIVE_DISPUTE": "işlemde açık itiraz var. İtiraz karara bağlanınca onaylanabilir.",
         "REFUND_STARTED": "işlem iade yoluna girdi. Bu ödeme gönderilmeyecek, kendiliğinden kapanır.",
-        "PAYOUT_MAY_HAVE_LEFT": "satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Bu iade gönderilemez.",
-        "DESTINATION_SANCTIONED": "alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez; onay bunu değiştirmez."
+        "PAYOUT_MAY_HAVE_LEFT": "satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Bu iade gönderilemez."
       },
       "confirm": {
         "title": "Ödemeyi onayla",
@@ -2800,7 +2790,6 @@
       "ACTIVE_DISPUTE": "İşlemde açık itiraz var. Bu ödeme, itiraz karara bağlanmadan onaylanamaz.",
       "REFUND_STARTED": "İşlem iade yoluna girdi. Bu satıcı ödemesi artık gönderilemez.",
       "PAYOUT_MAY_HAVE_LEFT": "Satıcı ödemesi gönderilmiş ya da gönderilmiş olabilir. Aynı işlem için iade gönderilemez.",
-      "DESTINATION_SANCTIONED": "Alıcı adres yaptırım listesinde. Listeden çıkana kadar bu adrese para gönderilmez.",
       "ROW_NOT_HELD": "Bu iade günlük iade tavanına takılı değil; serbest bırakılacak bir şey yok.",
       "ALREADY_RELEASED": "Bu iade zaten serbest bırakılmış.",
       "CLOSURE_NOT_FOUND": "Kapatma bulunamadı.",

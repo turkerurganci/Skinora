@@ -128,19 +128,6 @@ public sealed class FraudFlagService : IFraudFlagService
         return flagId;
     }
 
-    public Task<bool> StageActiveTransactionHoldsAsync(
-        Guid userId,
-        Guid flagId,
-        Guid actorId,
-        ActorType actorType,
-        string emergencyHoldReason,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(emergencyHoldReason);
-        return ApplyEmergencyHoldCascadeAsync(
-            userId, actorId, actorType, emergencyHoldReason, flagId, cancellationToken);
-    }
-
     public async Task<Guid> StageTransactionFlagAsync(
         Guid userId,
         Guid transactionId,

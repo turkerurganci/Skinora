@@ -298,25 +298,10 @@ public class HttpBlockchainTransferClientTests
     private static async Task<TransferBroadcastResult> BroadcastOverRealSocketAsync(
         Func<TcpClient, Task>? answer, int timeoutSeconds = 30)
     {
-        // Under load a short client timeout can end before the request is written. Such an
-        // attempt is not the case under test, so it is repeated with more time.
-        while (true)
-        {
-            var (result, requestArrived) = await AttemptOverRealSocketAsync(answer, timeoutSeconds);
-            if (answer is null || requestArrived) return result;
-            Assert.True(timeoutSeconds < 30, "The request never arrived.");
-            timeoutSeconds *= 4;
-        }
-    }
-
-    private static async Task<(TransferBroadcastResult Result, bool RequestArrived)> AttemptOverRealSocketAsync(
-        Func<TcpClient, Task>? answer, int timeoutSeconds)
-    {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        using var clientDone = new CancellationTokenSource();
-        var served = Task.FromResult(false);
+        var served = Task.CompletedTask;
         if (answer is null)
         {
             listener.Stop();
@@ -325,51 +310,24 @@ public class HttpBlockchainTransferClientTests
         {
             served = Task.Run(async () =>
             {
-                TcpClient peer;
-                try
-                {
-                    peer = await listener.AcceptTcpClientAsync(clientDone.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    return false;
-                }
-                using (peer)
-                {
-                    // The request has arrived before the peer misbehaves.
-                    if (await ReadOrZeroAsync(peer, clientDone.Token) == 0) return false;
-                    await answer(peer);
-                    return true;
-                }
+                using var peer = await listener.AcceptTcpClientAsync();
+                // The whole request has arrived before the peer misbehaves.
+                var buffer = new byte[8192];
+                Assert.True(await peer.GetStream().ReadAsync(buffer) > 0);
+                await answer(peer);
             });
         }
-        TransferBroadcastResult result;
-        using (var http = new HttpClient(new SocketsHttpHandler())
+        using var http = new HttpClient(new SocketsHttpHandler())
         {
             BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
             Timeout = TimeSpan.FromSeconds(timeoutSeconds),
-        })
-        {
-            var sut = new HttpBlockchainTransferClient(
-                BlockchainNetwork.TRON, http, new BlockchainSidecarOptions { BaseUrl = http.BaseAddress.ToString() },
-                NullLogger<HttpBlockchainTransferClient>.Instance);
-            result = await sut.BroadcastAsync(AnyPayout, CancellationToken.None);
-        }
-        await clientDone.CancelAsync();
-        return (result, await served);
-    }
-
-    /// <summary>0 = the client is gone.</summary>
-    private static async Task<int> ReadOrZeroAsync(TcpClient peer, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await peer.GetStream().ReadAsync(new byte[8192], cancellationToken);
-        }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException)
-        {
-            return 0;
-        }
+        };
+        var sut = new HttpBlockchainTransferClient(
+            BlockchainNetwork.TRON, http, new BlockchainSidecarOptions { BaseUrl = http.BaseAddress.ToString() },
+            NullLogger<HttpBlockchainTransferClient>.Instance);
+        var result = await sut.BroadcastAsync(AnyPayout, CancellationToken.None);
+        await served;
+        return result;
     }
 
     [Fact]
@@ -404,8 +362,7 @@ public class HttpBlockchainTransferClientTests
                         await peer.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Len"u8.ToArray());
                         break;
                     case LostAnswer.TimedOut:
-                        // Never answers: only the client's own timeout can end the request.
-                        while (await ReadOrZeroAsync(peer) > 0) { }
+                        await Task.Delay(TimeSpan.FromSeconds(3));
                         break;
                 }
             },

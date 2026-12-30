@@ -192,8 +192,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     protected OutboundApprovalService Approvals(AppDbContext ctx) =>
         new(ctx, new ActiveDisputeReader(ctx), Contracts, new BlockchainNetworkSettingsProvider(ctx), Clock, NullLogger<OutboundApprovalService>.Instance);
 
-    protected OutgoingTransferDispatchJob Dispatcher(
-        AppDbContext ctx, IBlockchainTransferClient? chain = null, IOutboundQueueObserver? queue = null) =>
+    protected OutgoingTransferDispatchJob Dispatcher(AppDbContext ctx, IBlockchainTransferClient? chain = null) =>
         new(
             ctx,
             new ActiveDisputeReader(ctx),
@@ -205,7 +204,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             new OutboxService(ctx),
             Contracts,
             new BlockchainNetworkSettingsProvider(ctx),
-            queue ?? NullOutboundQueueObserver.Instance,
+            NullOutboundQueueObserver.Instance,
             _wallets,
             NullDepositRefundLimitObserver.Instance,
             NullOutboundDispatchPauseObserver.Instance,
