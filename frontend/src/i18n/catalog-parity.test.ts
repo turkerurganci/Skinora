@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { AuditAction, TransactionStatus } from "@/types/enums";
+import { categoryForType } from "@/lib/utils/notification-icons";
+import { AuditAction, NotificationType, TransactionStatus } from "@/types/enums";
 import { TIMELINE_STEPS } from "@/components/common/TransactionTimeline";
 
 /**
@@ -19,6 +20,7 @@ import { TIMELINE_STEPS } from "@/components/common/TransactionTimeline";
  *   • `status`            ↔ ExtendedStatus (TransactionStatus + EMERGENCY_HOLD)
  *   • `timeline.step`     ↔ TIMELINE_STEPS
  *   • `adminAuditLog.action` ↔ AuditAction
+ *   • `notificationsInbox.category` ↔ the S11 category of every NotificationType (T183)
  *
  * The first two fail LOUDLY when a key is missing — `StatusBadge` renders
  * `t(status)` and `TransactionTimeline` renders `t("step." + step)`, so a gap is
@@ -53,6 +55,10 @@ function load(locale: string): Record<string, Record<string, unknown>> {
 const EXPECTED_STATUS_KEYS = [...Object.values(TransactionStatus), "EMERGENCY_HOLD"].sort();
 const EXPECTED_STEP_KEYS = [...TIMELINE_STEPS].sort();
 const EXPECTED_ACTION_KEYS = [...Object.values(AuditAction)].sort();
+// NotificationRow renders `category.${categoryForType(type)}` over the row text.
+const EXPECTED_CATEGORY_KEYS = [
+  ...new Set(Object.values(NotificationType).map(categoryForType)),
+].sort();
 
 describe("i18n ↔ catalogue parity", () => {
   it("expects a non-trivial key set (guard checks itself)", () => {
@@ -74,6 +80,18 @@ describe("i18n ↔ catalogue parity", () => {
     const auditLog = load(locale).adminAuditLog as { action: Record<string, string> };
     expect(Object.keys(auditLog.action).sort()).toEqual(EXPECTED_ACTION_KEYS);
   });
+
+  it.each(LOCALES)(
+    "%s notification labels cover exactly the S11 categories (04 §7.7)",
+    (locale) => {
+      const inbox = load(locale).notificationsInbox as { category: Record<string, string> };
+      expect(EXPECTED_CATEGORY_KEYS).toHaveLength(7); // T183: + marketplace
+      expect(Object.keys(inbox.category).sort()).toEqual(EXPECTED_CATEGORY_KEYS);
+      for (const [key, value] of Object.entries(inbox.category)) {
+        expect(value.trim().length > 0, `category.${key}`).toBe(true);
+      }
+    },
+  );
 
   it.each(LOCALES)("%s has no empty status, timeline or action label", (locale) => {
     const data = load(locale);
