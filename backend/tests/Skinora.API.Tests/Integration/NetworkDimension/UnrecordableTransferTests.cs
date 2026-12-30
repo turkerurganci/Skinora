@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Skinora.API.RateLimiting;
 using Skinora.API.Tests.Common;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.Webhooks;
@@ -106,6 +108,19 @@ public class UnrecordableTransferTests : PaymentOutcomeScenario, IDisposable
 
             Assert.Empty(await RowsAsync(deposit));
             Assert.Empty(await RefundsAsync(deposit.TransactionId));
+        }
+    }
+
+    [Fact]
+    public async Task A_Negative_Amount_Is_Answered_200_Invalid_And_Leaves_No_Row()
+    {
+        foreach (var (network, path) in AllPaths)
+        {
+            var deposit = await SeedForAsync(network, path);
+
+            Expect(HttpStatusCode.OK, "Invalid", await SendAsync(deposit, path, "-0.000001"));
+
+            Assert.Empty(await RowsAsync(deposit));
         }
     }
 
@@ -399,8 +414,24 @@ public class UnrecordableTransferTests : PaymentOutcomeScenario, IDisposable
             services.RemoveAll<IChargedGasFeeResolver>();
             services.AddSingleton<IChargedGasFeeResolver>(Fees);
             services.AddSingleton<ILogger<BlockchainWebhookHandler>>(_log);
+            // Hangfire'ın bellek içi deposu test sunucuları arasında ortaktır; başka bir
+            // sunucu kapanınca o da kapanır ve iş kuyruğa alınırken 500 oluşur.
+            services.RemoveAll<IBackgroundJobScheduler>();
+            services.AddSingleton<IBackgroundJobScheduler, NoopBackgroundJobScheduler>();
         });
     });
+
+    private sealed class NoopBackgroundJobScheduler : IBackgroundJobScheduler
+    {
+        public string Schedule<T>(Expression<Action<T>> methodCall, TimeSpan delay)
+            => Guid.NewGuid().ToString("N");
+        public string Enqueue<T>(Expression<Action<T>> methodCall)
+            => Guid.NewGuid().ToString("N");
+        public bool Delete(string jobId) => true;
+        public void AddOrUpdateRecurring<T>(
+            string jobId, Expression<Action<T>> methodCall, string cronExpression)
+        { }
+    }
 
     private sealed class RecordingLogger : ILogger<BlockchainWebhookHandler>
     {

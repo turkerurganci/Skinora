@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import client from 'prom-client';
+import { logger } from '../logger.js';
 import { WebhookDeliveryError, type SendWebhook } from '../webhook/WebhookClient.js';
 import {
   BUYER,
   SPAM,
+  USDC,
   USDT,
   deposit,
   monitorHarness,
@@ -63,6 +65,10 @@ async function junkThenPayment(junkStatus: 500 | 200) {
   for (let i = 0; i < 30; i++) await scanner.tick();
   return { scanner, sent, paid, junkAttempts: () => junkAttempts };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('a junk transfer the backend cannot record', () => {
   it('answered 500: the cursor stays and the payment to ANOTHER deposit is never reported', async () => {
@@ -164,6 +170,36 @@ describe('the progress value after a transfer the backend cannot record', () => 
     expect(h.scanner.progress(deposit(1))).toEqual(locked);
     expect(h.scanner.progress(deposit(2))).toEqual(h.okAt(160n));
   });
+
+  it.each([
+    { token: SPAM, value: TOO_LARGE, tokenClass: 'spam_token', level: 'warn' },
+    { token: USDC, value: TOO_LARGE_USDT, tokenClass: 'wrong_token', level: 'error' },
+    { token: USDT, value: TOO_LARGE_USDT, tokenClass: 'expected', level: 'error' },
+  ])(
+    '$tokenClass: one $level line about the refusal',
+    async ({ token, value, tokenClass, level }) => {
+      const h = await watchedWithRealAnswers();
+      const lines: Array<[string, unknown, unknown]> = [];
+      for (const name of ['warn', 'error'] as const) {
+        vi.spyOn(logger, name).mockImplementation(((data: unknown, text: unknown) => {
+          lines.push([name, data, text]);
+        }) as never);
+      }
+      const sent = h.chain.mine([{ contract: token, from: BUYER, to: deposit(1), value }]);
+      await h.finalizeAndTick(sent.block + 30n);
+
+      const about = lines.filter(([, , text]) => String(text).startsWith('Backend did not'));
+      expect(about).toEqual([
+        [
+          level,
+          expect.objectContaining({ address: deposit(1), tokenClass }),
+          level === 'warn'
+            ? expect.stringContaining('nothing to fix, no restart needed')
+            : expect.stringContaining('restart this service once the cause is fixed'),
+        ],
+      ]);
+    },
+  );
 
   it('junk that keeps getting a 5xx is not a refusal: no deposit’s time passes it', async () => {
     const h = await watchedWithRealAnswers();

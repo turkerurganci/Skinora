@@ -106,7 +106,8 @@ const MAX_CONTRACT_DECIMALS = 255;
  * can be written, and the transfer is then not reported at all.
  */
 export function formatSpamTokenAmount(rawValue: string, decimals: number): string | null {
-  if (!/^\d+$/.test(rawValue)) return null;
+  // The list API's JSON is not checked: a number here would pass the pattern and then throw.
+  if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue)) return null;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_CONTRACT_DECIMALS) return null;
   return placeDecimalPoint(rawValue, decimals);
 }

@@ -51,10 +51,10 @@ function transfer(
  * The first record carries the given `decimals` (junk unless `token` says
  * otherwise); the payment and the wrong token arrive after it.
  */
-function ledgerWithJunk(decimals: unknown, token = JUNK): FakeTronGridLedger {
+function ledgerWithJunk(decimals: unknown, token = JUNK, raw: unknown = RAW): FakeTronGridLedger {
   const ledger = new FakeTronGridLedger();
   ledger.add(
-    transfer('junk', HIT, 0, { address: token, decimals: decimals as number }, RAW),
+    transfer('junk', HIT, 0, { address: token, decimals: decimals as number }, raw as string),
     transfer('pay-hit', HIT, 3_000, { address: USDT, decimals: 6 }),
     transfer('usdc-hit', HIT, 6_000, { address: USDC, decimals: 6 }),
     transfer('pay-other', OTHER, 9_000, { address: USDT, decimals: 6 }),
@@ -85,8 +85,8 @@ const common = (address: string) => ({
 });
 
 /** Active monitoring of both deposits, several ticks. */
-async function watchActive(decimals: unknown, token = JUNK) {
-  const ledger = ledgerWithJunk(decimals, token);
+async function watchActive(decimals: unknown, token = JUNK, raw: unknown = RAW) {
+  const ledger = ledgerWithJunk(decimals, token, raw);
   const out = recorder();
   const registry = new MonitorRegistry({
     client: ledger.client as never,
@@ -106,8 +106,8 @@ async function watchActive(decimals: unknown, token = JUNK) {
 }
 
 /** Post-cancel monitoring of both deposits: eight ticks inside one hourly cadence step. */
-async function watchPostCancel(decimals: unknown, token = JUNK) {
-  const ledger = ledgerWithJunk(decimals, token);
+async function watchPostCancel(decimals: unknown, token = JUNK, raw: unknown = RAW) {
+  const ledger = ledgerWithJunk(decimals, token, raw);
   const out = recorder();
   const cancelledAt = new Date(T0 - 8 * 24 * 3_600_000); // the hourly window
   const registry = new PostCancelMonitorRegistry({
@@ -192,6 +192,15 @@ describe.each([
       });
     },
   );
+
+  it('a raw value that is a JSON number: not reported, one warning, the rest goes on', async () => {
+    const warn = warnings();
+    const out = await watch(6, JUNK, 5);
+    expect([...out.sent].sort()).toEqual([...rest].sort());
+    const lines = warn.mock.calls.filter((call) => (call as unknown[])[1] === NOT_REPORTED);
+    expect(lines).toHaveLength(1);
+    expect((lines[0] as unknown[])[0]).toMatchObject({ txHash: 'junk', rawValue: 5 });
+  });
 });
 
 describe('post-cancel cadence', () => {

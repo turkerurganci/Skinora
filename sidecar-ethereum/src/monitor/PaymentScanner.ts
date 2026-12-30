@@ -711,8 +711,21 @@ export class PaymentScanner {
   private noteRefused(entry: WatchEntry, t: Erc20Transfer, token: TokenClassification): void {
     monitorRefusedEvents.inc({ token_class: token.kind });
     if (token.kind === 'expected') entry.scan.refusedPayment = true;
+    const refused = {
+      address: entry.address,
+      txHash: t.txHash,
+      logIndex: t.logIndex,
+      tokenClass: token.kind,
+    };
+    if (token.kind === 'spam_token') {
+      logger.warn(
+        refused,
+        'Backend did not record a junk token transfer — it is not a payment: nothing to fix, no restart needed (08 §11.4)',
+      );
+      return;
+    }
     logger.error(
-      { address: entry.address, txHash: t.txHash, logIndex: t.logIndex, tokenClass: token.kind },
+      refused,
       'Backend did not accept the report of an incoming transfer — restart this service once the cause is fixed, the deposit is then read again (08 §11.4)',
     );
   }
