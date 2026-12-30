@@ -514,6 +514,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-30 (**T198 kapanışı — v3.82 (⚠ PARA):** §11.5: yanlış ağ alarmı 400 ve 404'te çalmaz; yeniden başlatma sonrası ilk tavan okumasının yükü (~720 istek, ~43 bin CU; hesap).)
+
 2026-12-30 (**T198 — v3.81 (⚠ PARA):** §11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda; "hedef" notları güncellendi. Eklenen kurallar (öneriyle kaydedildi — ⚠): `OK` için dört ek koşul, bölünen bildirim, `INVALID_PROGRESS_REQUEST`, istemcinin yaş ve saat kuralı, tavan ucunda imzadan sıkı sayılanlar, günlüğe güvenilemeyen hâller. Kota: tavan ucu ~1,6 M değil ~3,4 M CU; §11.6 kapasite notları buna göre. §11.10 Ö7 Ethereum'da yapıldı.)
 
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
@@ -634,6 +636,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-30 (**T198 kapanışı (`plan/11_F10.md` v1.16; ⚠ PARA):** doğrulama tur 1'in notları: T199'a `fix/spam-token-amount` ön koşulu ve sessiz sağlayıcı çelişkisi, T201'e kalanın büyük çıkabildiği iki hâl ve yanlış ağ alarmının sınırı. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-30 (**T183 kapanışı (`plan/11_F10.md` v1.15):** doğrulama tur 1'in notları: T193'e yarıda kesilen tüketimde çift bildirim, T204'e tek alarm etiketi, T213'e `market-admin` hedefi. Kriter değişmedi. Ana dosya değişmedi.)
 

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.81** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T198 (⚠ PARA): §11.4 ilerleme ve §11.5 tavan uçları Ethereum servisinde kodda; ek kurallar ve kota payı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.82** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T198 (⚠ PARA): §11.4 ilerleme ve §11.5 tavan uçları Ethereum servisinde kodda; ek kurallar ve kota payı; yanlış ağ alarmının sınırı, yeniden başlatma sonrası ilk tavan okumasının yükü. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -2091,7 +2091,7 @@ En çok 100 adres. Cevap servisin belleğinden gelir, sağlayıcıya istek **at�
 |---|---|
 | Hesap | İmza anındaki denetimin (`TransferGuard`) **aynı metodu**; ikinci bir hesap yazılmaz. `remaining` = tavan − zincirde görülen − imzalanmış ama görülmemiş; sıfırın altına inmez |
 | Hangi blok | Bu uç metodu **kesinleşmiş son blokla** çağırır; imza anındaki denetim bugünkü gibi son blokla sürer. Kesinleşmiş blokta henüz görülmeyen gönderimler imza günlüğünden `inFlight`'a girer; yani kalan, gerçekte olduğundan büyük bildirilmez. **Bu iki kural yalnız Ethereum içindir.** TRON servisinde kesinleşmiş blok parametresi ve imza günlüğü yoktur, `inFlight` bellektedir ve yeniden başlamada kaybolur; kalan o anda büyük görünebilir. Son sözü imza anındaki denetim söylediği için ödeme aşırı gitmez, yalnız bekler. TRON açılmadan önce bu fark yeniden değerlendirilir |
-| Hangi ağ | Servisin ağ denetimi yalnız `POST` gövdesine bakar, bu uç `GET`'tir. Backend cevaptaki `network` alanını sorduğu ağla karşılaştırır; tutmuyorsa cevabı okunamamış sayar, yer açmaz ve para alarmı verir |
+| Hangi ağ | Servisin ağ denetimi yalnız `POST` gövdesine bakar, bu uç `GET`'tir. Backend cevaptaki `network` alanını sorduğu ağla karşılaştırır; tutmuyorsa cevabı okunamamış sayar, yer açmaz ve para alarmı verir. **Alarmın sınırı:** yalnız başka ağ adı taşıyan 200 cevabında çalar. Ethereum adresinde TRON servisi varsa bugün ilerleme sorusu 400 ya da 404, tavan sorusu 404 alır: cevap yine kullanılmaz ("bekle", "yer yok") ama para alarmı gelmez, yalnız uyarı log'u yazılır. Bunu T201'in bekleme nedeni ve alarmları görünür kılar |
 | Kapsam | Sıcak cüzdandan çıkan her şey: iki kanalın ödemeleri ve sıcak cüzdandan çıkan iadeler. Soğuk cüzdana aktarım sayılmaz |
 | Uçta imzadan sıkı sayılanlar (Ethereum, T198; öneriyle kaydedildi — ⚠) | İmza anındaki denetim değişmedi. Bu uç ayrıca iki gönderimi `inFlight`'ta tutar: 24 saatten önce imzalanıp pencerenin dışında bloğa girdiği bilinmeyen gönderim ve geri döndüğü henüz kesinleşmemiş gönderim. Kalan bu yüzden imza servisinin izin vereceğinden küçük olabilir, büyük olamaz |
 | İmza günlüğüne güvenilemiyorsa (Ethereum, T198; öneriyle kaydedildi — ⚠) | `inFlight` günlükten geldiği için günlüğün eksik olduğu bilinen hâllerde sayı verilmez, 503 `OUTFLOW_HISTORY_INCOMPLETE` döner: zincir günlüğün ilerisinde (nonce kuralı), yöneticinin onayladığı nonce henüz kesinleşmedi, ya da son 24 saatte bir nonce'u günlükte olmayan bir işlem aldı |
@@ -2131,7 +2131,7 @@ En çok 100 adres. Cevap servisin belleğinden gelir, sağlayıcıya istek **at�
 
 **Sözleşme örneği:** `sidecar-ethereum/contracts/outflow-capacity/response.json`.
 
-**Yük:** Ethereum'da yalnız son okumadan sonraki bloklar okunur. Kesinleşmiş blokla, sürekli aday varken ayda en çok ~3,4 M CU (hesap): bloklar ~1,6 M (günde 225 baş × 4 aralık × 60 CU × 30), nonce kuralının iki okuması ~1,7 M (günde 1.440 soru × 2 × 20 CU × 30; T198). Yöneticinin onayladığı nonce varsa soru başına 20 CU daha. Son blokla sorulsaydı her dakika yeni blok bulunur, ~3,5 M olurdu (hesap: 1.440 × 80 CU × 30). TRON'da her çağrı cüzdanın 24 saatlik gönderim listesini sayfa sayfa okur: çağrı başına 1–10 istek, sürekli aday varken günde en az 1.440 istek (hesap).
+**Yük:** Ethereum'da yalnız son okumadan sonraki bloklar okunur. Kesinleşmiş blokla, sürekli aday varken ayda en çok ~3,4 M CU (hesap): bloklar ~1,6 M (günde 225 baş × 4 aralık × 60 CU × 30), nonce kuralının iki okuması ~1,7 M (günde 1.440 soru × 2 × 20 CU × 30; T198). Yöneticinin onayladığı nonce varsa soru başına 20 CU daha. **Servis yeniden başladıktan sonraki ilk okuma** pencerenin bütününü tarar, çünkü okunmuş bloklar bellektedir: 7.200 blok ÷ 10 = ~720 istek, ~43 bin CU (hesap). İmza anındaki denetim aynı belleği kullanır; hangisi önce gelirse yükü o öder. Bu okuma ödeme taramasının hız sınırlayıcısından geçmez, süresi ölçülmedi; backend'in 30 saniyelik okuma süresine sığmazsa o soru "yer yok" sayılır. Son blokla sorulsaydı her dakika yeni blok bulunur, ~3,5 M olurdu (hesap: 1.440 × 80 CU × 30). TRON'da her çağrı cüzdanın 24 saatlik gönderim listesini sayfa sayfa okur: çağrı başına 1–10 istek, sürekli aday varken günde en az 1.440 istek (hesap).
 
 ### 11.6 Ethereum Bakiye Mutabakatının Sıklığı ve Kota
 

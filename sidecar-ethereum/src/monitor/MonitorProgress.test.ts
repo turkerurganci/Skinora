@@ -409,6 +409,56 @@ describe('restart', () => {
     }
   });
 
+  it('armed again with an earlier start block: waits until the blocks before the old start are read', async () => {
+    const h = monitorHarness();
+    h.chain.mineTo(50n);
+    const early = pay(h);
+    h.chain.mineTo(100n);
+    h.chain.finalize(100n);
+    await h.scanner.tick();
+    h.arm(D, { watchFromBlock: 90n });
+    await h.scanner.tick();
+    expect(h.scanner.progress(D)).toEqual(ok(h, 100n));
+    expect(h.sent).toEqual([]);
+
+    // Asked before the next tick: the scan has not gone back to block 40 yet.
+    h.arm(D, { watchFromBlock: 40n });
+    expect(h.scanner.progress(D)).toEqual(CATCHING_UP);
+
+    await finalizeAndTick(h, 110n);
+    expect(h.sent.map((s) => [s.event, s.data.txHash])).toEqual([
+      ['payment.detected', early.txHashes[0]],
+      ['payment.confirmed', early.txHashes[0]],
+    ]);
+    expect(h.scanner.progress(D)).toEqual(ok(h, 110n));
+  });
+
+  it('an address in both lists: the answer is about the post-cancel entry, the one that is scanned', async () => {
+    const h = monitorHarness();
+    h.chain.mineTo(100n);
+    h.chain.finalize(100n);
+    await h.scanner.tick();
+    h.registry.startPostCancel({
+      address: D,
+      paymentAddressId: 'pa',
+      transactionId: 'tx',
+      expectedContract: USDT,
+      expectedSymbol: 'USDT',
+      watchFromBlock: 90n,
+      cancelledAt: new Date(h.clock.now),
+    });
+    h.arm(D, { watchFromBlock: 90n }); // drift: active started beside it, with a scan state of its own
+    await h.scanner.tick();
+    const listed = h.registry.entries();
+    expect(listed.map((e) => e.kind)).toEqual(['post_cancel']);
+    expect(h.registry.find(D)).toBe(listed[0]);
+    expect(h.scanner.progress(D)).toEqual(ok(h, 100n));
+    // With the post-cancel one gone the active one answers, and it has read nothing yet.
+    h.registry.stopPostCancel(D);
+    expect(h.registry.find(D)?.kind).toBe('active');
+    expect(h.scanner.progress(D)).toEqual(CATCHING_UP);
+  });
+
   it('armed but not picked up by a tick yet → CATCHING_UP', async () => {
     const h = await watched();
     const fresh = deposit(9);

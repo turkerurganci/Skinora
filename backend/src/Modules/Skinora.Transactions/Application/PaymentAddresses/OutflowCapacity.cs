@@ -58,10 +58,25 @@ internal static class OutflowCapacityReader
         }
 
         // The parts must give the remainder: a body that contradicts itself is a faulty one.
-        if (remaining != Math.Max(0m, cap - used - inFlight)) return null;
+        if (!TryRemainder(cap, used, inFlight, out var expected) || remaining != expected) return null;
 
         var capacity = new OutflowCapacity(cap, used, inFlight, remaining, maxSingle, readAt);
         return capacity.IsFreshAt(nowUtc) ? capacity : null;
+    }
+
+    /// <summary>False when the parts are too large to add up: no room, not an exception.</summary>
+    private static bool TryRemainder(decimal cap, decimal used, decimal inFlight, out decimal remainder)
+    {
+        try
+        {
+            remainder = Math.Max(0m, cap - used - inFlight);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            remainder = 0m;
+            return false;
+        }
     }
 
     /// <summary>Digits and a dot only: no sign, no exponent, no thousands separator.</summary>

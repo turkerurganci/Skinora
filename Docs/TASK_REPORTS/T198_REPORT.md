@@ -1,6 +1,6 @@
 # T198 — Ethereum servisi okunup kabul edilen son blok zamanını ve imza tavanının kalanını bildirir (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor — doğrulama bekliyor | **Tarih:** 2026-12-30
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS | **Tarih:** 2026-12-30
 
 ---
 
@@ -44,13 +44,13 @@ Hepsi öneriyle kaydedildi (⚠), 08 §11.4 ve §11.5'e yazıldı.
 |---|---|---|---|
 | 1 | İlerleme ucu, dört durum, sağlayıcıya istek yok | ✓ | `answers the four states exactly as contracts/monitor-progress/response.json`; `asks the provider nothing, whatever the state` |
 | 2 | Ö7 sahte zincir testi | ✓ | `MonitorProgress.test.ts` (54): geciken, bölünen, reddedilen bildirim; `holds over 60 stories…` her adımı, zinciri ve backend'in kabul ettiklerini bilen denetçiyle karşılaştırır |
-| 3 | Yalnız beklenen token kilitler | ✓ | `%s on payment.detected` / `… confirmed only` (her ret biçimi); reddedilen çöp ve yanlış token'da değer ilerler; `a refused junk token beside a refused payment…`. P2P yolu: mevcut testler değişmeden geçer |
+| 3 | Yalnız beklenen token kilitler | ~ (doğrulama tur 1) | `%s on payment.detected` / `… confirmed only` (her ret biçimi); reddedilen çöp ve yanlış token'da değer ilerler; `a refused junk token beside a refused payment…`. P2P yolu: mevcut testler değişmeden geçer. **Neden ~:** kriterin metni ve testi sağlanıyor; amacı, bu görevden önce de var olan bir backend hatası (B-1) yüzünden tam sağlanmıyor. Ayrı dalda düzeltiliyor |
 | 4 | Ölçüm, para alarmı, yeniden başlatınca baştan okuma | ✓ | `alertRuleWiring.test.ts` gerçek `rules.yml`'i okur; `NotificationAlertingProvisioningTests`; `clears a refusal: the deposit is read from its start again` |
 | 5 | `NOT_WATCHED` → `CATCHING_UP`, yanlış `OK` yok | ✓ | `NOT_WATCHED → CATCHING_UP → OK; the old payment is delivered again before the first OK` |
 | 6 | Backend istemcisi: ilerleme | ✓ | `MonitorProgressAndCapacityContractTests` |
 | 7 | Tavan ucu, tek hesap | ✓ | `answers exactly as contracts/outflow-capacity/response.json…`; denetim ve uç `hotWalletOutflow`'u çağırır |
 | 8 | Kesinleşmiş blok, `inFlight`, kalan büyük değil | ✓ | `a send mined above the finalized block is in flight…`; `asked with exactly the remainder the signer agrees, whatever the mix of sends` (rastgele karışım) |
-| 9 | İmza denetimi değişmez | ✓ | Mevcut `TransferGuard` ve gönderim testleri değiştirilmeden geçer; `the capacity read does not change what the signer answers` |
+| 9 | İmza denetimi değişmez | ✓ | Doğrulama tabanla satır satır karşılaştırdı: aynı anlam. Mevcut `TransferGuard` ve gönderim testleri değiştirilmeden geçer, ama iki kuralı tutmuyorlardı (B-3); kapanışta `what the signing check itself does not count` eklendi; `the capacity read does not change what the signer answers` |
 | 10 | Üç 503 kodu | ✓ | `monitorProgressAndCapacity.test.ts` (her iç hata kodu), bayat ve okunmamış `finalized` |
 | 11 | Backend istemcisi: tavan, yanlış ağ alarmı | ✓ | `MonitorProgressAndCapacityContractTests`; `BlockchainServiceRegistryWiringTests` alarmın üretim bağlantısını sınar |
 | 12 | O1, O3, O7 | ✓ | P2P davranışı aynı; belgeler bu PR'da; loglarda yalnız zincir adresi ve işlem kimliği var |
@@ -139,6 +139,33 @@ Her bozma ayrı uygulandı, test koşuldu, geri alındı.
 ## Dış varsayım
 
 Sağlayıcı ve `finalized` davranışı için yeni varsayım yok; 08 §3.7'deki ölçülmüş davranış kullanıldı. **Gerçek uç: yok** — uçlar iç uçlardır, zincir ve sağlayıcı testte taklittir.
+
+## Doğrulama (tur 1, 2026-12-30): PASS
+
+`1a313f0e` üstünde. On bir kriter ✓, kriter 3 "~". Görevin kodunda S1–S3 yok, sekiz S4; ayrıca kapsam dışı bir eski hata (B-1). Kapanışta yapılanlar:
+
+- **B-1** (eski hata, bu görevin kodu değil): bu dalda düzeltilmedi; ayrı dalda (`fix/spam-token-amount`) düzeltiliyor. T199 o birleşmeden başlamaz (plana yazıldı).
+- **B-2:** `armed again with an earlier start block…` eklendi; adres daha erken başlangıç bloğuyla yeniden kurulup sonraki turdan önce sorulunca `OK` dönmez.
+- **B-3:** imza anındaki denetimin iki kuralı (24 saatten eski kayıt ve geri dönmüş işlem sayılmaz) iki testle tutuluyor. Kurallar değişmedi.
+- **B-4** (kalanın büyük çıkabildiği iki dar hâl): kod değişmedi; backlog `OutflowRemainderTooLargeInTwoCases` 🟡, T201'e not.
+- **B-5:** parçaların toplamı taşarsa istisna yerine "yer yok" (`OutflowCapacityReader.TryRemainder`).
+- **B-6** (yanlış ağ alarmının sınırı): 08 §11.5'e açık cümle, T201'e not.
+- **B-7:** istemcideki yanlış yorum düzeltildi; yeniden başlatma sonrası ilk tavan okumasının yükü (~720 istek, ~43 bin CU; hesap) 08 §11.5 "Yük"te.
+- **B-8** (sağlayıcı çelişkisi sessiz): backlog `ProviderContradictionIsSilent` 🟡, T199'a not.
+- **B-9:** aynı adres iki listedeyken iptal sonrası kaydının seçildiği test eklendi.
+
+**Kapanış bozmaları (hepsi kırmızı, geri alındı):**
+
+| # | Bozma | Kırmızı |
+|---|---|---|
+| D1 | `coveredFrom > watchFromBlock` koşulu silinir | 1 |
+| D2 | İmza: 24 saatten eski kayıt sayılır | 1 |
+| D3 | İmza: geri dönmüş işlem sayılır | 1 |
+| D4 | `find` önce etkin listeye bakar | 1 |
+| D5 | `entries` etkin kaydı üstün tutar | 1 |
+| D6 | Toplama taşması yakalanmaz | 1 |
+
+**Kapanış testleri:** `sidecar-ethereum` 1194/1194, tip, lint ve biçim temiz; `MonitorProgressAndCapacityContractTests` 101/101 (`OutflowCapacity` okuması bu sınıfta sınanır); `dotnet format` temiz. İmza, tavan ve ilerleme davranışı değişmedi. Bütün paket CI'da koşar.
 
 ## Commit & PR
 

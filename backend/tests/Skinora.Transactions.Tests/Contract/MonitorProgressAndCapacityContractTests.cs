@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -20,6 +21,8 @@ namespace Skinora.Transactions.Tests.Contract;
 public sealed class MonitorProgressAndCapacityContractTests
 {
     private const string OkAddress = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
+
+    private static readonly string MaxDecimal = decimal.MaxValue.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The examples' <c>readAt</c>.</summary>
     private static readonly DateTimeOffset ReadAt = new(2026, 12, 27, 18, 20, 5, TimeSpan.Zero);
@@ -250,6 +253,7 @@ public sealed class MonitorProgressAndCapacityContractTests
         { "exponent", HttpStatusCode.OK, Capacity(b => b["maxSingleTransfer"] = "3e3") },
         { "a number, not a text", HttpStatusCode.OK, Capacity(b => b["maxSingleTransfer"] = 3000) },
         { "too large to hold", HttpStatusCode.OK, Capacity(b => b["maxSingleTransfer"] = new string('9', 40)) },
+        { "parts too large to add up", HttpStatusCode.OK, Capacity(b => { b["usedOnChain"] = MaxDecimal; b["inFlight"] = MaxDecimal; b["remaining"] = "0.00"; }) },
         { "readAt missing", HttpStatusCode.OK, Capacity(b => b.Remove("readAt")) },
         { "readAt without a zone", HttpStatusCode.OK, Capacity(b => b["readAt"] = "2026-12-27T18:20:05") },
         { "61 s old", HttpStatusCode.OK, Capacity(b => b["readAt"] = "2026-12-27T18:19:04Z") },

@@ -466,7 +466,8 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
     /// <inheritdoc />
     /// <remarks>
     /// On the chain-read client: the service reads the blocks since its last
-    /// read behind the rate pacer it shares with the payment scanner.
+    /// read, not behind the payment scanner's rate pacer. Its first read after
+    /// a restart covers the whole 24-hour window (load: 08 §11.5).
     /// </remarks>
     public async Task<OutflowCapacity?> ReadOutflowCapacityAsync(CancellationToken cancellationToken)
     {

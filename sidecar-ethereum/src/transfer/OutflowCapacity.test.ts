@@ -273,6 +273,37 @@ describe('never larger than what the signer allows', () => {
   });
 });
 
+/** The two rules only the signing check has; the capacity read counts both sends until they are final. */
+describe('what the signing check itself does not count', () => {
+  it('a transfer signed over 24 hours ago', async () => {
+    const { service, guard, journal } = build();
+    await service.payout(payout(1, '800')); // stays in the mempool
+    clock += 24 * HOUR;
+    expect(await signerAllows(guard, journal, 8_200n * UNIT)).toBe(true);
+    expect(await signerAllows(guard, journal, 8_200n * UNIT + 1n)).toBe(false);
+    clock += 1;
+    expect(await signerAllows(guard, journal, 9_000n * UNIT)).toBe(true);
+    expect(await signerAllows(guard, journal, 9_000n * UNIT + 1n)).toBe(false);
+  });
+
+  it('a transaction that reverted on chain, final or not', async () => {
+    const { service, guard, journal } = build();
+    await service.payout(payout(1, '500'));
+    chain.mine();
+    await service.keepAll();
+    chain.logs.length = 0; // a reverted transfer leaves no log
+    const mined = journal.get(`transfer:${ID(1)}`)!.mined!;
+    rewrite(journal, 1, { mined: { ...mined, status: 1, final: false } });
+    expect(await signerAllows(guard, journal, 8_500n * UNIT)).toBe(true);
+    expect(await signerAllows(guard, journal, 8_500n * UNIT + 1n)).toBe(false);
+    for (const final of [false, true]) {
+      rewrite(journal, 1, { mined: { ...mined, status: 0, final } });
+      expect(await signerAllows(guard, journal, 9_000n * UNIT)).toBe(true);
+      expect(await signerAllows(guard, journal, 9_000n * UNIT + 1n)).toBe(false);
+    }
+  });
+});
+
 describe('it refuses rather than guess', () => {
   it.each<[string, Overrides]>([
     ['no daily cap', { maxDaily: null }],
