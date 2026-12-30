@@ -38,11 +38,8 @@ export function useMarketFilters(query: MarketHomeQuery): MarketFilters {
 
   const carrying = panelOpen && pending;
   useEffect(() => (carrying ? takeBack : undefined), [carrying]);
-  // Read once: neither a later visit nor another screen finds it.
-  useEffect(() => {
-    takeBack();
-    return takeBack;
-  }, []);
+  // Used up by the screen that read it, also when the change arrived at once.
+  useEffect(takeBack, []);
 
   function go(next: MarketHomeQuery) {
     const path = marketHomePath(next);

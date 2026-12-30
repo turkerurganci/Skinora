@@ -4,10 +4,11 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "@/i18n/messages/tr.json";
-import { parseMarketHomeQuery } from "@/lib/market/homeQuery";
+import { EMPTY_HOME_QUERY, parseMarketHomeQuery } from "@/lib/market/homeQuery";
 import { SiteStateProvider } from "@/lib/site/SiteState";
 import type { MarketHomeAccess } from "@/lib/market/types";
 import { MarketHome } from ".";
+import { MarketFilters } from "./MarketFilters";
 
 /**
  * T209 — S24 is drawn at two addresses. The first change at `/` moves to
@@ -177,6 +178,10 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
     fireEvent.keyDown(panel(), { key: "Escape" });
     expectFreePage();
     expect(screen.getByTestId("open-filters")).toHaveFocus();
+    // Used up: the same address opens nothing the next time.
+    move("/tr/support");
+    move("/tr/market?statTrak=true");
+    expectFreePage();
   });
 
   it("the panel closed while the list is on its way stays closed", () => {
@@ -234,6 +239,40 @@ it("a change that did not arrive opens nothing at another address of the list", 
   fireEvent.click(statTrak());
   move("/tr/market");
   expectFreePage();
+});
+
+it("arriving at a different list address leaves the panel closed", () => {
+  start("/tr", NARROW);
+  site.arrives = false;
+  openPanel();
+  // In one go: the change is still on its way when the other page is drawn.
+  act(() => {
+    fireEvent.click(statTrak());
+    site.move("/tr/market?sort=newest");
+  });
+  expectFreePage();
+});
+
+it("told to be open on a wide screen, the panel is still not a dialog", () => {
+  width = WIDE;
+  const onClose = vi.fn();
+  render(
+    <NextIntlClientProvider locale="tr" messages={messages}>
+      <MarketFilters
+        query={EMPTY_HOME_QUERY}
+        onChange={vi.fn()}
+        clearings={0}
+        onClear={vi.fn()}
+        networks={[]}
+        exteriorCounts={null}
+        resultCount={null}
+        open
+        onClose={onClose}
+      />
+    </NextIntlClientProvider>,
+  );
+  expectFreePage();
+  expect(onClose).toHaveBeenCalled();
 });
 
 function sortBy(sort: string) {
