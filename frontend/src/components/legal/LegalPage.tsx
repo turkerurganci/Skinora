@@ -8,7 +8,11 @@ import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { cn } from "@/lib/utils/cn";
 import { tDynamic } from "@/lib/i18n/dynamicKey";
-import { LEGAL_TEXT_DATE, isOperatorInfoComplete } from "@/lib/legal/operator";
+import {
+  LEGAL_TEXT_DATE,
+  MARKETPLACE_TEXT_IN_FORCE,
+  isOperatorInfoComplete,
+} from "@/lib/legal/operator";
 import { LegalBody } from "./LegalBody";
 import { OperatorInfoBlock } from "./OperatorInfoBlock";
 import { useOperatorValues } from "./useOperatorValues";
@@ -143,6 +147,15 @@ export function LegalPage({
                       )}
                       {heading(key)}
                     </h2>
+                    {key === "marketplace" && !MARKETPLACE_TEXT_IN_FORCE && (
+                      <p
+                        className="mt-3 rounded-[10px] border border-warning/30 bg-warning-soft p-3.5 text-sm text-warning-text"
+                        role="note"
+                        data-testid="legal-marketplace-draft"
+                      >
+                        {tCommon("marketplaceDraft")}
+                      </p>
+                    )}
                     <div className="text-[15px] leading-relaxed text-fg-muted">
                       <LegalBody text={tDynamic(t, `sections.${key}.body`, key, values)} />
                     </div>

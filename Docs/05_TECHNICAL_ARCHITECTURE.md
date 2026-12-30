@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.83** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T198 (⚠ PARA): §3.3a Ethereum servisinin iki yeni ucu; §12.12 kabul edilmeyen bildirim ve yanlış ağ alarmları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.84** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §12.12 izleme kataloğuna pazar yeri girişi; ön yüz sunucusunun ziyaretçi adına yaptığı istekler. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1757,7 +1757,9 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Yanlış ağın servisi | İlerleme ya da tavan sorusuna başka ağın servisi cevap verdi (08 §11.5). Yapıldı (T198): `admin-money-alarm-raised`, `kind = blockchain.service-wrong-network` | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 
-**İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8).
+**İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8). T208 `/market`, `/private-sale` ve dokuz düğmeyi ekledi; seçilen kategori de kaydedilmez.
+
+**Ön yüz sunucusunun istekleri (T208, ⚠ GÜVENLİK):** pazar yeri sayfası sunucuda çizilirken MK1 ve MK2, ziyaretçinin IP'si ve ülkesiyle sorulur; yoksa bütün ziyaretçiler ön yüzün tek IP'siyle sayılır ve ülke engeli işlemezdi (öneriyle kaydedildi — ⚠). Zincir Cloudflare → nginx → ön yüz → arka uçtur. Ön yüz yalnız nginx'in **ezerek** yazdığı `X-Real-IP` ve `X-Country-Code`'a, o da yalnız `TRUST_PROXY_HEADERS=true` iken bakar; tarayıcıdan gelen öteki başlıklar taşınmaz (`frontend/src/lib/market/server/visitorHeaders.ts`). Pazar yeri açık mı bilgisi (tema, menü) bütün site için bellekte tutulur (öneriyle kaydedildi — ⚠): 15 saniyeden sonra yeniden sorulur, aynı anda tek soru gider ve sayfalar cevabı beklemeden eldeki bilgiyle çizilir. Okunamazsa 5 saniye yeniden sorulmaz. **60 saniyeden eski bilgi kullanılmaz:** sayfa yeni cevabı en çok yarım saniye bekler, gelmezse pazar yeri kapalı sayılır. Yani kapatma, trafik varken yaklaşık 15 saniyede, arka uç okunamıyorken ya da site sessizken en geç 60 saniyede tema ve menüye yansır (arka ucun kendi 15 saniyelik önbelleği buna eklenir, 07 §13.4). Pazar yeri sayfalarının kendisi ve ülke engeli bu belleğe bakmaz, her seferinde sorar. Başarı koduyla gelen ama beklenen alanları taşımayan gövde "okunamadı" sayılır.
 
 ### 12.13 Açma ve Kapatma
 

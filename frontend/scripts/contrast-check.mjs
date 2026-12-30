@@ -10,6 +10,8 @@
 //   3. (S4-3) Yumuşak zeminler (`*-soft`: rozet, uyarı kutusu, bildirim kutusu)
 //      her opak zeminin üstüne bindirilerek (saydamlık hesaplanır) — kendi `*-text`
 //      rengi ve fg / fg-muted ile.
+//   4. (T208, 04 §11.9) Pazar yeri: tanıtım bandı metni bandın zemini ve ışığı
+//      üstünde, eşya zemini (`stage`) geçişin iki ucunda.
 // Not: tur raporunun ölçümü `lab()` renklerini yanlış çözdüğü için geçersizdi;
 // burada değerler hex ya da `rgb(r g b / a)` belirteçlerden okunur.
 
@@ -97,6 +99,13 @@ for (const [name, t] of Object.entries(themes)) {
         rows.push([fgKey, `${family}-soft/${bgKey}`, c(fgKey), soft]);
       }
     }
+  }
+  for (const bgKey of ["banner", "banner-glow"]) {
+    for (const fgKey of ["banner-text", "banner-muted"]) rows.push([fgKey, bgKey, c(fgKey), c(bgKey)]);
+  }
+  // Ana düğme banttadır; üstündeki metin zaten accent-fg / accent satırında.
+  for (const bgKey of ["stage-from", "stage-to"]) {
+    for (const fgKey of ["fg", "fg-muted"]) rows.push([fgKey, bgKey, c(fgKey), c(bgKey)]);
   }
   console.log(`\n${name}`);
   for (const [f, b, fc, bc] of rows) {

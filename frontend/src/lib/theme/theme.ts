@@ -1,5 +1,6 @@
 /**
- * T172i — tema tercihi. Koyu varsayılan, açık seçilebilir.
+ * T172i — tema tercihi. Varsayılan koyu; pazar yeri açıkken bütün sitede açık
+ * (T208, 04 §11.9). Kayıtlı tercih her zaman varsayılandan önce gelir.
  *
  * Tercih `sk_theme` çerezinde durur; kök düzen (server component) çerezi okuyup
  * `<html data-theme>`'yı ilk HTML'e yazar. Böylece sayfa ilk boyamada doğru
@@ -10,8 +11,16 @@ export type Theme = "dark" | "light";
 export const THEME_COOKIE = "sk_theme";
 export const DEFAULT_THEME: Theme = "dark";
 
-export function parseTheme(value: string | undefined | null): Theme {
-  return value === "light" ? "light" : DEFAULT_THEME;
+export function parseTheme(
+  value: string | undefined | null,
+  fallback: Theme = DEFAULT_THEME,
+): Theme {
+  return value === "light" || value === "dark" ? value : fallback;
+}
+
+/** Tercihi olmayan ziyaretçinin teması. */
+export function defaultTheme(marketplaceOpen: boolean): Theme {
+  return marketplaceOpen ? "light" : DEFAULT_THEME;
 }
 
 export function readDocumentTheme(): Theme {

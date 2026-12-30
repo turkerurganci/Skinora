@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.28** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-30 — T183: §12.4 pazar yeri bildirimlerinin türleri, metinleri ve tüketicileri kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.29** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-30 — T208: §13.1 adım 1 ve 2 (giriş adresi, kapalı ekranı, dönüş adresi) kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -930,6 +930,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 İlk iki evrenin kayıttaki adı ve siparişin hangi anda işlem kaydına dönüştüğü 06'da belirlenir.
 
 ### 13.1 Gezme ve Arama
+
+> **Durum (T208):** adım 1 ve 2 kodda. Adım 3–4'ten yalnız ürün kartları, arama ve kategori var; süzgeç, sıralama, sayfalama ve adım 5–7'nin ekranları T209'dadır.
 
 1. Ziyaretçi pazar yerini açar. Girişsiz ziyaretçide `/` adresi pazar yeridir; giriş yapmış kullanıcı `/` adresinde bugünkü gibi kendi paneline gider ve pazar yerini başlıktaki bağlantıdan açar. Özel satış tanıtımı `/private-sale` adresindedir: giriş yapmış kullanıcı da görür; pazar yeri kapalıyken bu adres `/`'a yönlendirilir. Pazar yeri sayfasından (ana sayfa, ürün, satıcı profili) Steam girişi yapan ziyaretçi bulunduğu sayfaya döner. Gezmek için Steam girişi istenmez; erişim engelleri (§11a.1) burada da uygulanır
 2. **Sistem kontrolü:** pazar yeri açık mı? **Hayır →** "Pazar yeri şu an kapalı" sayfası gösterilir; özel satış çalışmaya devam eder
