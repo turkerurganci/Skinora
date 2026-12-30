@@ -613,6 +613,8 @@ public class AdminAlertNotificationConsumerTests
             typeof(SellerPayoutDeferredAdminNotificationConsumer),
             typeof(SettlementReviewAdminNotificationConsumer),
             typeof(RefundWithoutAcceptedPaymentAdminNotificationConsumer),
+            // T183 — the marketplace alarms of 05 §12.12, level "Para".
+            typeof(MarketplaceCapacityAlertAdminNotificationConsumer),
         };
         var notMoney = new[]
         {
@@ -627,6 +629,8 @@ public class AdminAlertNotificationConsumerTests
             // with its own gauge + deposit-refund-daily-limit-held money rule
             // (with "resolved"); the money-alarm observer would announce it twice.
             typeof(DepositRefundLimitHeldAdminNotificationConsumer),
+            // T183 — a review queue, no money waits on it.
+            typeof(MarketplaceReviewPendingAdminNotificationConsumer),
         };
 
         var all = typeof(AdminBroadcastNotificationConsumerBase<>).Assembly.GetTypes()

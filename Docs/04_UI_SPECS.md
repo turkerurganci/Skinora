@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.37** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §8.11 S22'ye "Yeniden gönderme" bölümü; ekranın kendisi T215'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.38** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T183: §7.7 S11'e "Pazar yeri" ikonu ve pazar yeri türlerinin ikon eşlemesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -1481,6 +1481,9 @@ Dispute aktifken işlem detay sayfasında ek bir bölüm gösterilir:
 | Tamamlanma | ✅ | "İşlem tamamlandı" |
 | İptal | ❌ | "İşlem iptal oldu" |
 | Flag | 🔍 | "İşleminiz incelemeye alındı" |
+| Pazar yeri *(T183)* | 🏪 | "Yeni siparişin var", "İlanın onaylandı", "Satış incelemen tamamlandı" |
+
+Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedildi — ⚠): ödeme yapılabilir ve ödeme sırada → Ödeme; onay hatırlatması, süresi dolan ilan, gizlenen ilanlar ve kapasite alarmı → Uyarı; kapanan sipariş, reddedilen ya da kaldırılan ilan ve onaylanmayan satış incelemesi → İptal; incelemedeki ilan ve yöneticinin bekleyen incelemesi → Flag. Dokununca gidilen ekranlar §7.17 S11'dedir; ekranlar gelene kadar (T209–T213) satır tıklanmaz.
 
 **State'ler:**
 

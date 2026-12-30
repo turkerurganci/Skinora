@@ -292,7 +292,8 @@ groups:
           description: >-
             Backend son bir saatte bir para alarmı verdi; aynı olay işlem kimliğiyle her
             admin'in gelen kutusunda da var (ADMIN_PAYMENT_FAILURE /
-            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION).
+            ADMIN_PAYMENT_OUTCOME_UNKNOWN / ADMIN_ESCALATION /
+            ADMIN_MARKET_CAPACITY_ALERT).
             kind = notifications.transfer-dispatch-failed-admin (bir ödeme / iade /
             sweep denemelerini tüketti ve FAILED; bildirim "sonuç belirsiz" diyorsa para
             gitmiş olabilir — elle göndermeden önce zincire bakın, DEPLOY_RUNBOOK §M.5),
@@ -306,7 +307,9 @@ groups:
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin
-            karar verene kadar alıcının parasını tutuyor). Her olaydan sonra bir saat
+            karar verene kadar alıcının parasını tutuyor),
+            notifications.market-capacity-alert-admin (pazar yerinin kapasite ya da
+            kesinleşme alarmı; nedeni bildirimin metninde). Her olaydan sonra bir saat
             ateşte kalır; backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a

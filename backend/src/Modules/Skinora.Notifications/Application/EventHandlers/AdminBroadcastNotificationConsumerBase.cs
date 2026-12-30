@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Skinora.Notifications.Application.Notifications;
+using Skinora.Notifications.Application.Templates;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Interfaces;
@@ -99,6 +100,8 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
                 TransactionId = template.TransactionId,
                 FlagId = template.FlagId,
                 Parameters = template.Parameters,
+                Phrases = template.Phrases
+                    ?? new Dictionary<string, IReadOnlyList<NotificationPhrase>>(StringComparer.Ordinal),
                 SuppressedChannels = template.SuppressedChannels ?? Array.Empty<NotificationChannel>(),
             })
             .ToList();
@@ -123,4 +126,5 @@ public sealed record AdminNotificationTemplate(
     IReadOnlyDictionary<string, string> Parameters,
     Guid? TransactionId = null,
     Guid? FlagId = null,
-    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null);
+    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null,
+    IReadOnlyDictionary<string, IReadOnlyList<NotificationPhrase>>? Phrases = null);

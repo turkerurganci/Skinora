@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.57** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): yeni §9.37 yeniden gönderme aracı, AD66–AD70. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.58** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T183: §8.1 pazar yerinin 15 bildirim türü ve dört hedefi; sayfa hedeflerinde `targetId` null. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1836,8 +1836,6 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 
 ### 8.1 N1 — `GET /notifications`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** 15 yeni tür ve dört yeni `targetType`.
-
 **Amaç:** Bildirim listesi (S11).
 
 | Konu | Değer |
@@ -1890,14 +1888,33 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `ACCOUNT_SUSPENDED` | İlgili kullanıcı | Hesap askıya alındı (02 §14.0) | null |
 | `ACCOUNT_UNSUSPENDED` | İlgili kullanıcı | Hesap askısı kaldırıldı | null |
 | `PAYOUT_ISSUE_RESOLVED` | Satıcı | Bildirdiği ödeme sorunu çözüldü (§7.11, 02 §10.3) | transaction |
+| `DELIVERY_DETECTED` | Alıcı | Teslimat taraması eşyanın geldiğini gördü; alıcıdan kontrol edip onaylaması istenir (02 §9.2) | transaction |
 | `ADMIN_RECONCILIATION_MISMATCH` | Admin | Günlük mutabakat bir ağda defter ile zincir arasında uyuşmazlık buldu (T165, 05 §3.3) | null |
+| `BUYER_TRADE_URL_INVALID` | Alıcı | Steam alıcının kayıtlı takas bağlantısını reddetti; işlem sayfasından yenisi kaydedilir (T172g, §7.6c) | transaction |
 | `ADMIN_PAYMENT_OUTCOME_UNKNOWN` | Admin | Ödeme ya da iade gönderiminin sonucu belirsiz, para gitmiş olabilir; önce zincire bakılır (T172t, 05 §3.3) | transaction |
+| `MARKET_ORDER_RECEIVED` | Satıcı | Sipariş geldi, süresinde onayla (T183) | market-order |
+| `MARKET_ORDER_APPROVAL_REMINDER` | Satıcı | Onay süresinin yarısı kaldı (T183) | market-order |
+| `MARKET_LISTINGS_HIDDEN` | Satıcı | İlanların gizlendi + neden (ağ nedeninde gitmez) (T183) | market-selling |
+| `MARKET_LISTING_EXPIRING` | Satıcı | İlanlarının süresi doluyor (T183) | market-listing |
+| `MARKET_LISTING_IN_REVIEW` | Satıcı | İlanın incelemede (T183) | market-listing |
+| `MARKET_LISTING_APPROVED` | Satıcı | İlanın onaylandı (T183) | market-listing |
+| `MARKET_LISTING_REJECTED` | Satıcı | İlanın reddedildi + gerekçe (T183) | market-listing |
+| `MARKET_LISTING_REMOVED` | Satıcı | İlanın kaldırıldı + gerekçe (T183) | market-listing |
+| `MARKET_SELLER_REVIEW_APPROVED` | Satıcı | Satış incelemen tamamlandı, onaylandı (T183) | market-selling |
+| `MARKET_SELLER_REVIEW_REJECTED` | Satıcı | Satış incelemen tamamlandı, onaylanmadı (T183) | market-selling |
+| `MARKET_PAYOUT_QUEUED` | Satıcı | Ödemen sırada bekliyor (T183) | market-order |
+| `MARKET_ORDER_APPROVED` | Alıcı | Satıcı onayladı, öde (T183) | market-order |
+| `MARKET_ORDER_CLOSED` | Alıcı | Siparişin kapandı + neden + sıradaki teklifin fiyatı (T183) | market-order |
+| `ADMIN_MARKET_REVIEW_PENDING` | Admin | İnceleme bekleyen ilan ya da satıcı (T183) | market-admin |
+| `ADMIN_MARKET_CAPACITY_ALERT` | Admin | Pazar yerinin kapasite ve kesinleşme alarmı (⚠ PARA, 05 §12.12) (T183) | market-admin |
 
 `message` bildirimin başlığı (`Notification.Title`), `detail` gövdesi (`Notification.Body` — eşya adı, sebep; boşsa `null`; T172i, aynı tipteki satırlar ayırt edilsin diye). İkisi de kullanıcının kayıtlı dilinde üretilir (`User.PreferredLanguage`); ön yüz kayıtlı dili oturum açık kullanıcının arayüz diline eşitler (§5.10 U8).
 
-`targetType`: Frontend route mapping için. `null` → tıklama yönlendirmez. Eşleme `NotificationTargetMapper`'da tutulur: `ADMIN_FLAG_ALERT` kendi `FlagId` kolonuna, `ADMIN_PLATFORM_OUTAGE` platform geneli, `ADMIN_RECONCILIATION_MISMATCH` ağ başına olduğu için hiçbir hedefe bağlanmaz; hesap seviyesi iki tip bir işleme bağlı olmadığı için `null` döner, kalan tipler işlem referansını taşır.
+`targetType`: Frontend route mapping için. `null` → tıklama yönlendirmez. Eşleme `NotificationTargetMapper`'da tutulur: `ADMIN_FLAG_ALERT` kendi `FlagId` kolonuna, `ADMIN_PLATFORM_OUTAGE` platform geneli, `ADMIN_RECONCILIATION_MISMATCH` ağ başına olduğu için hiçbir hedefe bağlanmaz; hesap seviyesi iki tip bir işleme bağlı olmadığı için `null` döner, kalan P2P tipleri işlem referansını taşır.
 
-> **Parity çapası (T133a):** Katalog **27 tip**tir ve 06 §2.13 ile birebir aynıdır — ad, hedef ve sıra dahil; normatif kaynak kod enum'u `NotificationType`'dır. v3.0'da `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti); `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). Enum'a tip eklendiğinde bu tablo ve 06 §2.13 aynı commit'te güncellenir.
+Pazar yeri hedefleri (T183, §13.9 N1): `market-order`'da `targetId` siparişin kimliğidir. `market-listing`, `market-selling` ve `market-admin` bir kayda değil bir sayfaya götürür; `targetId` **`null`** döner, adres yalnız `targetType`'tır.
+
+> **Parity çapası (T133a):** Katalog 06 §2.13 ile birebir aynıdır — ad, hedef ve sıra dahil; normatif kaynak kod enum'u `NotificationType`'dır. v3.0'da `ITEM_ESCROWED` → `PAYMENT_WINDOW_OPEN`, `TRADE_OFFER_SENT_TO_BUYER` → `DELIVERY_EXPECTED` (hedef taraf alıcıdan **satıcıya** geçti); `ITEM_RETURNED` ve `ADMIN_STEAM_BOT_ISSUE` kaldırıldı — item hiçbir zaman platformda bulunmadığı için iade edilecek eşya yok, platform Steam botu işletmiyor (02 §2.1, §15). Enum'a tip eklendiğinde bu tablo ve 06 §2.13 aynı commit'te güncellenir.
 
 ### 8.2 N2 — `GET /notifications/unread-count`
 
@@ -3291,7 +3308,7 @@ Frontend sayfa yüklemesinde P2'yi çağırır. Anlık değişiklikler RT2 ile p
 
 | Event | Payload | Tetikleyici |
 |-------|---------|-------------|
-| `NewNotification` | `{ id, type, message, targetType, targetId, createdAt }` | Yeni bildirim |
+| `NewNotification` | `{ id, type, message, targetType, targetId, createdAt }` | Yeni bildirim. `targetType` ve `targetId` §8.1'deki gibidir |
 | `UnreadCountChanged` | `{ unreadCount }` | Okunmamış sayı değişimi |
 | `TelegramConnected` | `{ username }` | Telegram bağlantısı tamamlandı |
 | `DiscordConnected` | `{ username }` | Discord bağlantısı tamamlandı |
@@ -3991,7 +4008,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
 | **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır: `HAS_ACTIVE_TRANSACTIONS` (T184 ile yapıldı). U14'ün uyarı bilgisine açık ilan sayısı eklenir (T212: uyarı bugün yalnız ekrandadır, uçta alanı yoktur) |
-| **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |
+| **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32); son üçünde `targetId` `null`'dır (öneriyle kaydedildi — ⚠). T183 ile yapıldı (§8.1). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |
 | **AD1** | `summaryCards.pendingMarketReviews` |
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |

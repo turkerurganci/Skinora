@@ -4,6 +4,10 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-30 — T183 ⏳ (PR #454; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Doğrulama bekliyor.
+
+**Önceki güncelleme:** 2026-12-30 — T179 ✓ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 3'ün tek engeli (TRON aramasının yeni isteği gerçek uçta denenmemişti) ölçümle kapandı.
+
 **Önceki güncelleme:** 2026-12-29 — T223 ✓ (PR #442, doğrulama tur 1 PASS; F10; ⚠ PARA): kendini yenileyen işler (outbox, süre tarayıcısı, heartbeat) ölünce kendiliğinden geri gelir, çoğalmaz; üç yeni para alarmı.
 
 **Önceki güncelleme:** 2026-12-29 — T179 ⏳ (PR #439; ⚠ PARA): gitmediği kanıtlanan başarısız satırı yeniden gönderen iki kişilik araç (sunucu) ve sonucu belirsiz gönderimin yordamı. Doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor.

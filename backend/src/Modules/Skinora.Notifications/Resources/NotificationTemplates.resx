@@ -198,4 +198,94 @@
   <data name="ADMIN_PAYMENT_OUTCOME_UNKNOWN_Body" xml:space="preserve">
     <value>Transaction {TransactionId}: the outcome is unknown, the money may have left ({ErrorCode}). Check the chain before sending anything by hand.</value>
   </data>
+  <data name="MARKET_ORDER_RECEIVED_Title" xml:space="preserve">
+    <value>You have a new order</value>
+  </data>
+  <data name="MARKET_ORDER_RECEIVED_Body" xml:space="preserve">
+    <value>An order came in for {ItemName}. Approve it within {ApprovalMinutes} minutes or it closes.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Title" xml:space="preserve">
+    <value>An order is waiting for your approval</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVAL_REMINDER_Body" xml:space="preserve">
+    <value>Time left to approve the {ItemName} order: {RemainingMinutes} min.</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Title" xml:space="preserve">
+    <value>Your listings are hidden</value>
+  </data>
+  <data name="MARKET_LISTINGS_HIDDEN_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Title" xml:space="preserve">
+    <value>Your listings are about to expire</value>
+  </data>
+  <data name="MARKET_LISTING_EXPIRING_Body" xml:space="preserve">
+    <value>Listings ending within the next {NoticeDays} days: {ListingCount}. You can extend them all at once.</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Title" xml:space="preserve">
+    <value>Your listing is in review</value>
+  </data>
+  <data name="MARKET_LISTING_IN_REVIEW_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Title" xml:space="preserve">
+    <value>Your listing was approved</value>
+  </data>
+  <data name="MARKET_LISTING_APPROVED_Body" xml:space="preserve">
+    <value>The review of {ItemName} is complete. It appears in the marketplace as long as it meets the listing conditions.</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Title" xml:space="preserve">
+    <value>Your listing was rejected</value>
+  </data>
+  <data name="MARKET_LISTING_REJECTED_Body" xml:space="preserve">
+    <value>The {ItemName} listing was rejected. {Reason} An order already in progress is not affected; the listing closes when that order ends, or right away if there is none. After it closes you can list the item again at a different price.</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Title" xml:space="preserve">
+    <value>Your listing was removed</value>
+  </data>
+  <data name="MARKET_LISTING_REMOVED_Body" xml:space="preserve">
+    <value>Our staff removed the {ItemName} listing. {Reason} An order already in progress is not affected.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Title" xml:space="preserve">
+    <value>Your sales review is complete</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_APPROVED_Body" xml:space="preserve">
+    <value>Your sales were approved. Listings that meet the listing conditions are on sale again.</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Title" xml:space="preserve">
+    <value>Your sales review is complete: not approved</value>
+  </data>
+  <data name="MARKET_SELLER_REVIEW_REJECTED_Body" xml:space="preserve">
+    <value>Your sales were not approved and your listings stay hidden. You can contact support.</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Title" xml:space="preserve">
+    <value>Your payout is in the queue</value>
+  </data>
+  <data name="MARKET_PAYOUT_QUEUED_Body" xml:space="preserve">
+    <value>The daily sending limit is full, so the payout for {ItemName} is waiting its turn. It goes out on its own when there is room.</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Title" xml:space="preserve">
+    <value>The seller approved, you can pay now</value>
+  </data>
+  <data name="MARKET_ORDER_APPROVED_Body" xml:space="preserve">
+    <value>Pay for {ItemName} within {PaymentMinutes} minutes. The payment address is on the order page.</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Title" xml:space="preserve">
+    <value>Your order was closed</value>
+  </data>
+  <data name="MARKET_ORDER_CLOSED_Body" xml:space="preserve">
+    <value>{ItemName}: {Reason}</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Title" xml:space="preserve">
+    <value>Marketplace review pending</value>
+  </data>
+  <data name="ADMIN_MARKET_REVIEW_PENDING_Body" xml:space="preserve">
+    <value>{Summary}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Title" xml:space="preserve">
+    <value>Capacity alarm: {Network}</value>
+  </data>
+  <data name="ADMIN_MARKET_CAPACITY_ALERT_Body" xml:space="preserve">
+    <value>{Reason}</value>
+  </data>
 </root>

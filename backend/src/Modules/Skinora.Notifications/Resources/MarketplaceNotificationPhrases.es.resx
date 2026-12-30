@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OrderClosed_SellerNoResponse" xml:space="preserve">
+    <value>El vendedor no respondió a tiempo.</value>
+  </data>
+  <data name="OrderClosed_SellerRejected" xml:space="preserve">
+    <value>El vendedor rechazó el pedido.</value>
+  </data>
+  <data name="OrderClosed_SellerCannotComplete" xml:space="preserve">
+    <value>El vendedor no puede completar esta venta.</value>
+  </data>
+  <data name="OrderClosed_SellerUnavailable" xml:space="preserve">
+    <value>El vendedor no puede vender en este momento.</value>
+  </data>
+  <data name="OrderClosed_OwnAccountRestricted" xml:space="preserve">
+    <value>El pedido no pudo continuar por el estado de tu cuenta. Puedes contactar con soporte.</value>
+  </data>
+  <data name="OrderClosed_BuyerSideBlock" xml:space="preserve">
+    <value>Tu cuenta de Steam no cumple las condiciones de intercambio.</value>
+  </data>
+  <data name="OrderClosed_BuyerTradeUrlInvalid" xml:space="preserve">
+    <value>Tu enlace de intercambio de Steam no es válido. Guarda el nuevo en tus ajustes.</value>
+  </data>
+  <data name="OrderClosed_BuyerMobileAuthenticator" xml:space="preserve">
+    <value>Steam Mobile Authenticator no está activo en tu cuenta.</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountLimited" xml:space="preserve">
+    <value>Tu cuenta de Steam está limitada y no puede intercambiar.</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountTooNew" xml:space="preserve">
+    <value>Tu cuenta de Steam es demasiado nueva para comprar aquí.</value>
+  </data>
+  <data name="OrderClosed_SteamUnavailable" xml:space="preserve">
+    <value>Steam no respondió y no se pudo comprobar el artículo.</value>
+  </data>
+  <data name="OrderClosed_MarketplaceClosed" xml:space="preserve">
+    <value>El mercado está cerrado temporalmente.</value>
+  </data>
+  <data name="OrderClosed_AdminCancelled" xml:space="preserve">
+    <value>Nuestro equipo canceló el pedido.</value>
+  </data>
+  <data name="OrderClosed_Other" xml:space="preserve">
+    <value>Consulta los detalles en la página del pedido.</value>
+  </data>
+  <data name="OrderClosed_NextOffer" xml:space="preserve">
+    <value>Siguiente oferta del mismo artículo: {Price} USDT.</value>
+  </data>
+  <data name="StaffNote" xml:space="preserve">
+    <value>Nota de nuestro equipo: "{Note}".</value>
+  </data>
+  <data name="StaffNoteMissing" xml:space="preserve">
+    <value>Puedes contactar con soporte para más detalles.</value>
+  </data>
+  <data name="ListingsHidden_NoResponse" xml:space="preserve">
+    <value>Un pedido se cerró porque no respondiste a tiempo. Puedes volver a publicar tus anuncios en un solo paso desde el panel de vendedor.</value>
+  </data>
+  <data name="ListingsHidden_InventoryPrivate" xml:space="preserve">
+    <value>Tu inventario de Steam es privado. Hazlo público y luego vuelve a publicar tus anuncios en un solo paso desde el panel de vendedor.</value>
+  </data>
+  <data name="ListingsHidden_SalesBan" xml:space="preserve">
+    <value>No puedes vender durante un tiempo por pedidos recientes que se cerraron por tu parte. Tus anuncios volverán solos.</value>
+  </data>
+  <data name="ListingsHidden_SalesBanUntil" xml:space="preserve">
+    <value>No puedes vender hasta el {Until} (UTC) por pedidos recientes que se cerraron por tu parte. Tus anuncios volverán solos.</value>
+  </data>
+  <data name="ListingsHidden_SellerReview" xml:space="preserve">
+    <value>Nuestro equipo está revisando tus ventas. Te avisaremos del resultado; los pedidos aprobados continúan.</value>
+  </data>
+  <data name="ListingsHidden_AccountCondition" xml:space="preserve">
+    <value>Tu cuenta no cumple ahora una condición de venta. El panel de vendedor muestra cuál; tus anuncios volverán solos cuando se cumpla.</value>
+  </data>
+  <data name="ListingInReview_PriceAbove" xml:space="preserve">
+    <value>El precio está muy por encima del precio de Steam.</value>
+  </data>
+  <data name="ListingInReview_PriceBelow" xml:space="preserve">
+    <value>El precio está muy por debajo del precio de Steam.</value>
+  </data>
+  <data name="ListingInReview_PreviouslyRemoved" xml:space="preserve">
+    <value>Nuestro equipo ya retiró antes un anuncio de este artículo.</value>
+  </data>
+  <data name="ListingInReview_StaffWillLook" xml:space="preserve">
+    <value>Nuestro equipo lo revisará y te avisaremos del resultado.</value>
+  </data>
+  <data name="ReviewPending_Listing" xml:space="preserve">
+    <value>Anuncio pendiente de revisión: {ItemName}.</value>
+  </data>
+  <data name="ReviewPending_Seller" xml:space="preserve">
+    <value>Un vendedor está pendiente de revisión.</value>
+  </data>
+  <data name="ReviewReason_PRICE_ABOVE" xml:space="preserve">
+    <value>Precio muy por encima de Steam.</value>
+  </data>
+  <data name="ReviewReason_PRICE_BELOW" xml:space="preserve">
+    <value>Precio muy por debajo de Steam.</value>
+  </data>
+  <data name="ReviewReason_DORMANT_ACCOUNT" xml:space="preserve">
+    <value>La cuenta estuvo inactiva mucho tiempo.</value>
+  </data>
+  <data name="ReviewReason_PREVIOUSLY_REMOVED" xml:space="preserve">
+    <value>El equipo ya retiró este artículo antes.</value>
+  </data>
+  <data name="ReviewReason_HIGH_VOLUME" xml:space="preserve">
+    <value>Alto volumen de ventas en las últimas 24 horas.</value>
+  </data>
+  <data name="CapacityAlert_PAYOUT_WAITING_TOO_LONG" xml:space="preserve">
+    <value>Un pago a un vendedor lleva demasiado tiempo esperando.</value>
+  </data>
+  <data name="CapacityAlert_REFUND_WAITING_TOO_LONG" xml:space="preserve">
+    <value>Un reembolso lleva demasiado tiempo esperando.</value>
+  </data>
+  <data name="CapacityAlert_NETWORK_CLOSED_BY_QUEUE" xml:space="preserve">
+    <value>El total sin pagar superó el límite de la cola; la red está cerrada a nuevos pedidos del mercado.</value>
+  </data>
+  <data name="CapacityAlert_QUEUE_NOT_ADVANCING" xml:space="preserve">
+    <value>La cola de pagos no avanza.</value>
+  </data>
+  <data name="CapacityAlert_SALE_ABOVE_DAILY_LIMIT_POSSIBLE" xml:space="preserve">
+    <value>La venta máxima permitida supera la cuota diaria o el límite compartido; un pago así nunca saldría solo.</value>
+  </data>
+  <data name="CapacityAlert_APPROVAL_BACKLOG" xml:space="preserve">
+    <value>Los pagos pendientes de aprobación suman más de una cuota diaria.</value>
+  </data>
+  <data name="CapacityAlert_FINALITY_WAIT_EXTENDED" xml:space="preserve">
+    <value>El plazo de pago venció, pero no se pudo leer la cadena lo suficiente para decidir el pedido.</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_TIME_UNKNOWN" xml:space="preserve">
+    <value>Se desconoce la hora del bloque de un pago confirmado; espera una decisión del equipo.</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_NOT_CONFIRMED" xml:space="preserve">
+    <value>Un pago visto en la cadena sigue sin confirmarse.</value>
+  </data>
+  <data name="CapacityAlert_OTHER" xml:space="preserve">
+    <value>Revisa la página de capacidad del mercado.</value>
+  </data>
+  <data name="CapacityAlert_Transaction" xml:space="preserve">
+    <value>Transacción: {TransactionId}.</value>
+  </data>
+  <data name="PayoutWait_SHARE_FULL" xml:space="preserve">
+    <value>Motivo: la cuota diaria del mercado está completa.</value>
+  </data>
+  <data name="PayoutWait_SHARED_CAP_FULL" xml:space="preserve">
+    <value>Motivo: el límite diario compartido de la red está completo.</value>
+  </data>
+  <data name="PayoutWait_P2P_PENDING" xml:space="preserve">
+    <value>Motivo: los pagos P2P salen primero.</value>
+  </data>
+  <data name="PayoutWait_P2P_AWAITING_APPROVAL" xml:space="preserve">
+    <value>Motivo: los pagos P2P pendientes de aprobación ocupan el espacio.</value>
+  </data>
+  <data name="PayoutWait_HELD_BY_STUCK_ROWS" xml:space="preserve">
+    <value>Motivo: transferencias que no pueden avanzar ocupan el espacio.</value>
+  </data>
+  <data name="PayoutWait_SIGNER_UNAVAILABLE" xml:space="preserve">
+    <value>Motivo: no se puede contactar con el servicio de firma.</value>
+  </data>
+</root>

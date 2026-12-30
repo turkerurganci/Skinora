@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OrderClosed_SellerNoResponse" xml:space="preserve">
+    <value>卖家未及时回应。</value>
+  </data>
+  <data name="OrderClosed_SellerRejected" xml:space="preserve">
+    <value>卖家拒绝了订单。</value>
+  </data>
+  <data name="OrderClosed_SellerCannotComplete" xml:space="preserve">
+    <value>卖家无法完成这笔交易。</value>
+  </data>
+  <data name="OrderClosed_SellerUnavailable" xml:space="preserve">
+    <value>卖家目前无法出售。</value>
+  </data>
+  <data name="OrderClosed_OwnAccountRestricted" xml:space="preserve">
+    <value>由于你的账户状态，订单无法继续。你可以联系客服。</value>
+  </data>
+  <data name="OrderClosed_BuyerSideBlock" xml:space="preserve">
+    <value>你的 Steam 账户不满足交易条件。</value>
+  </data>
+  <data name="OrderClosed_BuyerTradeUrlInvalid" xml:space="preserve">
+    <value>你的 Steam 交易链接无效。请在设置中保存新链接。</value>
+  </data>
+  <data name="OrderClosed_BuyerMobileAuthenticator" xml:space="preserve">
+    <value>你的账户未启用 Steam 手机令牌。</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountLimited" xml:space="preserve">
+    <value>你的 Steam 账户受限，无法交易。</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountTooNew" xml:space="preserve">
+    <value>你的 Steam 账户过新，暂时无法在此购买。</value>
+  </data>
+  <data name="OrderClosed_SteamUnavailable" xml:space="preserve">
+    <value>Steam 无响应，无法核验商品。</value>
+  </data>
+  <data name="OrderClosed_MarketplaceClosed" xml:space="preserve">
+    <value>市场已暂时关闭。</value>
+  </data>
+  <data name="OrderClosed_AdminCancelled" xml:space="preserve">
+    <value>我们的工作人员取消了订单。</value>
+  </data>
+  <data name="OrderClosed_Other" xml:space="preserve">
+    <value>详情请查看订单页面。</value>
+  </data>
+  <data name="OrderClosed_NextOffer" xml:space="preserve">
+    <value>同款商品的下一个报价：{Price} USDT。</value>
+  </data>
+  <data name="StaffNote" xml:space="preserve">
+    <value>工作人员备注：“{Note}”。</value>
+  </data>
+  <data name="StaffNoteMissing" xml:space="preserve">
+    <value>详情可联系客服。</value>
+  </data>
+  <data name="ListingsHidden_NoResponse" xml:space="preserve">
+    <value>你未及时回应订单，订单已关闭。你可以在卖家面板一键重新上架。</value>
+  </data>
+  <data name="ListingsHidden_InventoryPrivate" xml:space="preserve">
+    <value>你的 Steam 库存为私密。请先将其公开，然后在卖家面板一键重新上架。</value>
+  </data>
+  <data name="ListingsHidden_SalesBan" xml:space="preserve">
+    <value>由于近期有订单因你方原因关闭，你暂时无法出售。商品会自动恢复。</value>
+  </data>
+  <data name="ListingsHidden_SalesBanUntil" xml:space="preserve">
+    <value>由于近期有订单因你方原因关闭，你在 {Until}（UTC）之前无法出售。商品会自动恢复。</value>
+  </data>
+  <data name="ListingsHidden_SellerReview" xml:space="preserve">
+    <value>我们的工作人员正在审核你的销售。结果会通知你；已批准的订单照常进行。</value>
+  </data>
+  <data name="ListingsHidden_AccountCondition" xml:space="preserve">
+    <value>你的账户目前不满足某项出售条件。卖家面板会显示原因；满足后商品会自动恢复。</value>
+  </data>
+  <data name="ListingInReview_PriceAbove" xml:space="preserve">
+    <value>价格远高于 Steam 价格。</value>
+  </data>
+  <data name="ListingInReview_PriceBelow" xml:space="preserve">
+    <value>价格远低于 Steam 价格。</value>
+  </data>
+  <data name="ListingInReview_PreviouslyRemoved" xml:space="preserve">
+    <value>我们的工作人员曾移除过此物品的上架。</value>
+  </data>
+  <data name="ListingInReview_StaffWillLook" xml:space="preserve">
+    <value>工作人员会进行审核，并通知你结果。</value>
+  </data>
+  <data name="ReviewPending_Listing" xml:space="preserve">
+    <value>待审核商品：{ItemName}。</value>
+  </data>
+  <data name="ReviewPending_Seller" xml:space="preserve">
+    <value>有卖家等待审核。</value>
+  </data>
+  <data name="ReviewReason_PRICE_ABOVE" xml:space="preserve">
+    <value>价格远高于 Steam。</value>
+  </data>
+  <data name="ReviewReason_PRICE_BELOW" xml:space="preserve">
+    <value>价格远低于 Steam。</value>
+  </data>
+  <data name="ReviewReason_DORMANT_ACCOUNT" xml:space="preserve">
+    <value>账户长期未活动。</value>
+  </data>
+  <data name="ReviewReason_PREVIOUSLY_REMOVED" xml:space="preserve">
+    <value>此物品曾被工作人员移除。</value>
+  </data>
+  <data name="ReviewReason_HIGH_VOLUME" xml:space="preserve">
+    <value>过去 24 小时销售量过高。</value>
+  </data>
+  <data name="CapacityAlert_PAYOUT_WAITING_TOO_LONG" xml:space="preserve">
+    <value>有一笔卖家付款等待时间过长。</value>
+  </data>
+  <data name="CapacityAlert_REFUND_WAITING_TOO_LONG" xml:space="preserve">
+    <value>有一笔退款等待时间过长。</value>
+  </data>
+  <data name="CapacityAlert_NETWORK_CLOSED_BY_QUEUE" xml:space="preserve">
+    <value>未付总额超过队列上限；该网络已停止接受新的市场订单。</value>
+  </data>
+  <data name="CapacityAlert_QUEUE_NOT_ADVANCING" xml:space="preserve">
+    <value>付款队列没有推进。</value>
+  </data>
+  <data name="CapacityAlert_SALE_ABOVE_DAILY_LIMIT_POSSIBLE" xml:space="preserve">
+    <value>允许的最高售价超过每日份额或共享上限；此类付款无法自动发出。</value>
+  </data>
+  <data name="CapacityAlert_APPROVAL_BACKLOG" xml:space="preserve">
+    <value>待工作人员批准的付款总额已超过一天的份额。</value>
+  </data>
+  <data name="CapacityAlert_FINALITY_WAIT_EXTENDED" xml:space="preserve">
+    <value>付款期限已过，但链上数据读取不足，无法对订单作出判定。</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_TIME_UNKNOWN" xml:space="preserve">
+    <value>一笔已确认付款的区块时间未知；等待工作人员决定。</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_NOT_CONFIRMED" xml:space="preserve">
+    <value>链上发现的一笔付款仍未确认。</value>
+  </data>
+  <data name="CapacityAlert_OTHER" xml:space="preserve">
+    <value>请查看市场容量页面。</value>
+  </data>
+  <data name="CapacityAlert_Transaction" xml:space="preserve">
+    <value>交易：{TransactionId}。</value>
+  </data>
+  <data name="PayoutWait_SHARE_FULL" xml:space="preserve">
+    <value>原因：市场的每日份额已满。</value>
+  </data>
+  <data name="PayoutWait_SHARED_CAP_FULL" xml:space="preserve">
+    <value>原因：该网络的共享每日上限已满。</value>
+  </data>
+  <data name="PayoutWait_P2P_PENDING" xml:space="preserve">
+    <value>原因：P2P 付款优先。</value>
+  </data>
+  <data name="PayoutWait_P2P_AWAITING_APPROVAL" xml:space="preserve">
+    <value>原因：额度被待批准的 P2P 付款占用。</value>
+  </data>
+  <data name="PayoutWait_HELD_BY_STUCK_ROWS" xml:space="preserve">
+    <value>原因：额度被无法推进的转账占用。</value>
+  </data>
+  <data name="PayoutWait_SIGNER_UNAVAILABLE" xml:space="preserve">
+    <value>原因：无法连接签名服务。</value>
+  </data>
+</root>

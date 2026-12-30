@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OrderClosed_SellerNoResponse" xml:space="preserve">
+    <value>Satıcı süresinde cevap vermedi.</value>
+  </data>
+  <data name="OrderClosed_SellerRejected" xml:space="preserve">
+    <value>Satıcı siparişi reddetti.</value>
+  </data>
+  <data name="OrderClosed_SellerCannotComplete" xml:space="preserve">
+    <value>Satıcı bu satışı tamamlayamıyor.</value>
+  </data>
+  <data name="OrderClosed_SellerUnavailable" xml:space="preserve">
+    <value>Satıcı şu an satış yapamıyor.</value>
+  </data>
+  <data name="OrderClosed_OwnAccountRestricted" xml:space="preserve">
+    <value>Hesabının durumu nedeniyle sipariş sürdürülemedi. Destek ekibine başvurabilirsin.</value>
+  </data>
+  <data name="OrderClosed_BuyerSideBlock" xml:space="preserve">
+    <value>Steam hesabın takas koşullarını sağlamıyor.</value>
+  </data>
+  <data name="OrderClosed_BuyerTradeUrlInvalid" xml:space="preserve">
+    <value>Steam takas bağlantın geçerli değil. Yeni bağlantını ayarlarından kaydet.</value>
+  </data>
+  <data name="OrderClosed_BuyerMobileAuthenticator" xml:space="preserve">
+    <value>Hesabında Steam Mobile Authenticator açık değil.</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountLimited" xml:space="preserve">
+    <value>Steam hesabın kısıtlı, takas yapamıyor.</value>
+  </data>
+  <data name="OrderClosed_BuyerAccountTooNew" xml:space="preserve">
+    <value>Steam hesabın buradan alışveriş için çok yeni.</value>
+  </data>
+  <data name="OrderClosed_SteamUnavailable" xml:space="preserve">
+    <value>Steam cevap vermediği için eşya denetlenemedi.</value>
+  </data>
+  <data name="OrderClosed_MarketplaceClosed" xml:space="preserve">
+    <value>Pazar yeri geçici olarak kapatıldı.</value>
+  </data>
+  <data name="OrderClosed_AdminCancelled" xml:space="preserve">
+    <value>Siparişi ekibimiz iptal etti.</value>
+  </data>
+  <data name="OrderClosed_Other" xml:space="preserve">
+    <value>Ayrıntıyı sipariş sayfasında görebilirsin.</value>
+  </data>
+  <data name="OrderClosed_NextOffer" xml:space="preserve">
+    <value>Aynı eşya için sıradaki teklif: {Price} USDT.</value>
+  </data>
+  <data name="StaffNote" xml:space="preserve">
+    <value>Ekibimizin notu: "{Note}".</value>
+  </data>
+  <data name="StaffNoteMissing" xml:space="preserve">
+    <value>Ayrıntı için destek ekibine başvurabilirsin.</value>
+  </data>
+  <data name="ListingsHidden_NoResponse" xml:space="preserve">
+    <value>Bir siparişe süresinde cevap vermedin. Satıcı panelinden ilanlarını tek işlemle yeniden açabilirsin.</value>
+  </data>
+  <data name="ListingsHidden_InventoryPrivate" xml:space="preserve">
+    <value>Steam envanterin gizli. Envanterini herkese açık yap, sonra satıcı panelinden ilanlarını tek işlemle yeniden aç.</value>
+  </data>
+  <data name="ListingsHidden_SalesBan" xml:space="preserve">
+    <value>Son günlerde senin tarafında kapanan siparişler nedeniyle bir süre satış yapamazsın. İlanların kendiliğinden döner.</value>
+  </data>
+  <data name="ListingsHidden_SalesBanUntil" xml:space="preserve">
+    <value>Son günlerde senin tarafında kapanan siparişler nedeniyle {Until} (UTC) tarihine kadar satış yapamazsın. İlanların kendiliğinden döner.</value>
+  </data>
+  <data name="ListingsHidden_SellerReview" xml:space="preserve">
+    <value>Ekibimiz satışlarını inceliyor. Sonucu sana bildireceğiz; onaylanmış siparişlerin sürüyor.</value>
+  </data>
+  <data name="ListingsHidden_AccountCondition" xml:space="preserve">
+    <value>Hesabın şu an bir satış koşulunu sağlamıyor. Nedenini satıcı panelinde görebilirsin; koşul sağlanınca ilanların kendiliğinden döner.</value>
+  </data>
+  <data name="ListingInReview_PriceAbove" xml:space="preserve">
+    <value>Fiyat, Steam fiyatının çok üstünde.</value>
+  </data>
+  <data name="ListingInReview_PriceBelow" xml:space="preserve">
+    <value>Fiyat, Steam fiyatının çok altında.</value>
+  </data>
+  <data name="ListingInReview_PreviouslyRemoved" xml:space="preserve">
+    <value>Bu eşyanın ilanını ekibimiz daha önce kaldırmıştı.</value>
+  </data>
+  <data name="ListingInReview_StaffWillLook" xml:space="preserve">
+    <value>Ekibimiz bakacak, sonucu sana bildireceğiz.</value>
+  </data>
+  <data name="ReviewPending_Listing" xml:space="preserve">
+    <value>İnceleme bekleyen ilan: {ItemName}.</value>
+  </data>
+  <data name="ReviewPending_Seller" xml:space="preserve">
+    <value>İnceleme bekleyen satıcı var.</value>
+  </data>
+  <data name="ReviewReason_PRICE_ABOVE" xml:space="preserve">
+    <value>Fiyat Steam fiyatının çok üstünde.</value>
+  </data>
+  <data name="ReviewReason_PRICE_BELOW" xml:space="preserve">
+    <value>Fiyat Steam fiyatının çok altında.</value>
+  </data>
+  <data name="ReviewReason_DORMANT_ACCOUNT" xml:space="preserve">
+    <value>Hesap uzun süredir kullanılmıyordu.</value>
+  </data>
+  <data name="ReviewReason_PREVIOUSLY_REMOVED" xml:space="preserve">
+    <value>Bu eşya daha önce yönetici tarafından kaldırılmıştı.</value>
+  </data>
+  <data name="ReviewReason_HIGH_VOLUME" xml:space="preserve">
+    <value>Son 24 saatte yüksek satış hacmi.</value>
+  </data>
+  <data name="CapacityAlert_PAYOUT_WAITING_TOO_LONG" xml:space="preserve">
+    <value>Bir satıcı ödemesi çok uzun süredir bekliyor.</value>
+  </data>
+  <data name="CapacityAlert_REFUND_WAITING_TOO_LONG" xml:space="preserve">
+    <value>Bir iade çok uzun süredir bekliyor.</value>
+  </data>
+  <data name="CapacityAlert_NETWORK_CLOSED_BY_QUEUE" xml:space="preserve">
+    <value>Satıcıya gitmemiş toplam kuyruk sınırını aştı; ağ yeni pazar yeri siparişine kapandı.</value>
+  </data>
+  <data name="CapacityAlert_QUEUE_NOT_ADVANCING" xml:space="preserve">
+    <value>Ödeme sırası ilerlemiyor.</value>
+  </data>
+  <data name="CapacityAlert_SALE_ABOVE_DAILY_LIMIT_POSSIBLE" xml:space="preserve">
+    <value>İzin verilen en yüksek satış tutarı günlük paydan ya da ortak tavandan büyük; böyle bir ödeme kendiliğinden gidemez.</value>
+  </data>
+  <data name="CapacityAlert_APPROVAL_BACKLOG" xml:space="preserve">
+    <value>Yönetici onayı bekleyen ödemelerin toplamı bir günlük payı aştı.</value>
+  </data>
+  <data name="CapacityAlert_FINALITY_WAIT_EXTENDED" xml:space="preserve">
+    <value>Ödeme süresi doldu, ama zincir yeterince okunamadığı için siparişe karar verilemiyor.</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_TIME_UNKNOWN" xml:space="preserve">
+    <value>Kesinleşmiş bir ödemenin blok zamanı bilinmiyor; yönetici kararı bekliyor.</value>
+  </data>
+  <data name="CapacityAlert_PAYMENT_NOT_CONFIRMED" xml:space="preserve">
+    <value>Zincirde görülen bir ödeme hâlâ kesinleşmedi.</value>
+  </data>
+  <data name="CapacityAlert_OTHER" xml:space="preserve">
+    <value>Pazar yeri kapasite sayfasına bak.</value>
+  </data>
+  <data name="CapacityAlert_Transaction" xml:space="preserve">
+    <value>İşlem: {TransactionId}.</value>
+  </data>
+  <data name="PayoutWait_SHARE_FULL" xml:space="preserve">
+    <value>Neden: pazar yerinin günlük payı dolu.</value>
+  </data>
+  <data name="PayoutWait_SHARED_CAP_FULL" xml:space="preserve">
+    <value>Neden: ağın ortak günlük tavanı dolu.</value>
+  </data>
+  <data name="PayoutWait_P2P_PENDING" xml:space="preserve">
+    <value>Neden: P2P ödemeleri önce gidiyor.</value>
+  </data>
+  <data name="PayoutWait_P2P_AWAITING_APPROVAL" xml:space="preserve">
+    <value>Neden: yeri, yönetici onayı bekleyen P2P ödemeleri tutuyor.</value>
+  </data>
+  <data name="PayoutWait_HELD_BY_STUCK_ROWS" xml:space="preserve">
+    <value>Neden: yeri, ilerleyemeyen gönderimler tutuyor.</value>
+  </data>
+  <data name="PayoutWait_SIGNER_UNAVAILABLE" xml:space="preserve">
+    <value>Neden: imza servisine ulaşılamıyor.</value>
+  </data>
+</root>

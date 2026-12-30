@@ -1,3 +1,4 @@
+using Skinora.Notifications.Application.Templates;
 using Skinora.Shared.Enums;
 
 namespace Skinora.Notifications.Application.Notifications;
@@ -31,6 +32,13 @@ public sealed class NotificationRequest
     public Guid? FlagId { get; init; }
 
     /// <summary>
+    /// T183 — the marketplace order the notification links to (07 §13.9 N1,
+    /// <c>market-order</c>). Separate from <see cref="TransactionId"/>: before the
+    /// seller approves there is no transaction. NULL for every other type.
+    /// </summary>
+    public Guid? MarketplaceOrderId { get; init; }
+
+    /// <summary>
     /// Template parameter map used by <see cref="Templates.INotificationTemplateResolver"/>
     /// to substitute <c>{Placeholder}</c> tokens in the resource string.
     /// Keys match the placeholder name without the braces; values are
@@ -39,6 +47,14 @@ public sealed class NotificationRequest
     /// </summary>
     public IReadOnlyDictionary<string, string> Parameters { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// T183 — placeholders whose value is text in the recipient's language: the
+    /// placeholder name → the sentences that fill it, in order. Resolved by the
+    /// dispatcher, which knows the language. Empty for every P2P notification.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<NotificationPhrase>> Phrases { get; init; } =
+        new Dictionary<string, IReadOnlyList<NotificationPhrase>>(StringComparer.Ordinal);
 
     /// <summary>
     /// T172n — external channels this notification must NOT be delivered on,

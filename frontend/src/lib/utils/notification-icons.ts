@@ -4,13 +4,14 @@ import {
   CircleCheck,
   CircleX,
   ShieldAlert,
+  Store,
   TriangleAlert,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 
 /**
- * Six S11 ikon kategorisi tanımlandığı 04 §7.7. The 27 backend
+ * S11 ikon kategorileri (04 §7.7; "marketplace" T183 ile geldi). The backend
  * `NotificationType` values (07 §8.1 / 06 §2.13) are projected onto these
  * categories so the row UI renders the canonical icon set.
  *
@@ -27,7 +28,8 @@ export type NotificationIconCategory =
   | "warning"
   | "completion"
   | "cancellation"
-  | "flag";
+  | "flag"
+  | "marketplace";
 
 const CATEGORY_BY_TYPE: Record<NotificationType, NotificationIconCategory> = {
   [NotificationType.TRANSACTION_INVITE]: "transactionUpdate",
@@ -79,6 +81,24 @@ const CATEGORY_BY_TYPE: Record<NotificationType, NotificationIconCategory> = {
   [NotificationType.ADMIN_FLAG_ALERT]: "flag",
   [NotificationType.ADMIN_ESCALATION]: "flag",
   [NotificationType.ADMIN_PAYMENT_FAILURE]: "flag",
+
+  // T183 — marketplace. New business gets the shop icon; a type the reader must
+  // act on, pay for or lost something with keeps the icon that already says so.
+  [NotificationType.MARKET_ORDER_RECEIVED]: "marketplace",
+  [NotificationType.MARKET_LISTING_APPROVED]: "marketplace",
+  [NotificationType.MARKET_SELLER_REVIEW_APPROVED]: "marketplace",
+  [NotificationType.MARKET_ORDER_APPROVED]: "payment",
+  [NotificationType.MARKET_PAYOUT_QUEUED]: "payment",
+  [NotificationType.MARKET_ORDER_APPROVAL_REMINDER]: "warning",
+  [NotificationType.MARKET_LISTINGS_HIDDEN]: "warning",
+  [NotificationType.MARKET_LISTING_EXPIRING]: "warning",
+  [NotificationType.ADMIN_MARKET_CAPACITY_ALERT]: "warning",
+  [NotificationType.MARKET_ORDER_CLOSED]: "cancellation",
+  [NotificationType.MARKET_LISTING_REJECTED]: "cancellation",
+  [NotificationType.MARKET_LISTING_REMOVED]: "cancellation",
+  [NotificationType.MARKET_SELLER_REVIEW_REJECTED]: "cancellation",
+  [NotificationType.MARKET_LISTING_IN_REVIEW]: "flag",
+  [NotificationType.ADMIN_MARKET_REVIEW_PENDING]: "flag",
 };
 
 /**
@@ -97,6 +117,7 @@ const VISUAL_BY_CATEGORY: Record<
   completion: { icon: CircleCheck, tone: "success" },
   cancellation: { icon: CircleX, tone: "danger" },
   flag: { icon: ShieldAlert, tone: "warning" },
+  marketplace: { icon: Store, tone: "accent" },
 };
 
 export function categoryForType(type: NotificationType): NotificationIconCategory {
