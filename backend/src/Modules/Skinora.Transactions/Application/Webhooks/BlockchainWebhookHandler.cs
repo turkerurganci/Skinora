@@ -81,11 +81,21 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Invalid;
         }
 
-        if (!TryParseAmount(data.Amount, out var amount) || !TryParseToken(data.TokenSymbol, out var token))
+        if (!TryReadTransfer(
+                "PaymentDetected",
+                new ReportedTransfer(
+                    data.Amount, data.TxHash, data.EventIndex, data.FromAddress, data.ToAddress,
+                    data.ContractAddress, StoresTokenAddress: false),
+                correlationId, out var amount))
+        {
+            return BlockchainWebhookResult.Invalid;
+        }
+
+        if (!TryParseToken(data.TokenSymbol, out var token))
         {
             _logger.LogWarning(
-                "PaymentDetected rejected — amount={Amount} token={Token} unparseable. correlationId={CorrelationId}",
-                data.Amount, data.TokenSymbol, correlationId);
+                "PaymentDetected rejected — token={Token} unparseable. correlationId={CorrelationId}",
+                data.TokenSymbol, correlationId);
             return BlockchainWebhookResult.Invalid;
         }
 
@@ -244,12 +254,21 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Invalid;
         }
 
-        if (!TryParseAmount(data.Amount, out var amount)
-            || !TryParseToken(data.ActualTokenSymbol, out var actualToken))
+        if (!TryReadTransfer(
+                "WrongTokenIncoming",
+                new ReportedTransfer(
+                    data.Amount, data.TxHash, data.EventIndex, data.FromAddress, data.ToAddress,
+                    data.ActualContractAddress, StoresTokenAddress: true),
+                correlationId, out var amount))
+        {
+            return BlockchainWebhookResult.Invalid;
+        }
+
+        if (!TryParseToken(data.ActualTokenSymbol, out var actualToken))
         {
             _logger.LogWarning(
-                "WrongTokenIncoming rejected — amount={Amount} token={Token} unparseable. correlationId={CorrelationId}",
-                data.Amount, data.ActualTokenSymbol, correlationId);
+                "WrongTokenIncoming rejected — token={Token} unparseable. correlationId={CorrelationId}",
+                data.ActualTokenSymbol, correlationId);
             return BlockchainWebhookResult.Invalid;
         }
 
@@ -333,11 +352,13 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Invalid;
         }
 
-        if (!TryParseAmount(data.Amount, out var amount))
+        if (!TryReadTransfer(
+                "SpamTokenIncoming",
+                new ReportedTransfer(
+                    data.Amount, data.TxHash, data.EventIndex, data.FromAddress, data.ToAddress,
+                    data.ActualContractAddress, StoresTokenAddress: true),
+                correlationId, out var amount))
         {
-            _logger.LogWarning(
-                "SpamTokenIncoming rejected — amount={Amount} unparseable. correlationId={CorrelationId}",
-                data.Amount, correlationId);
             return BlockchainWebhookResult.Invalid;
         }
 
@@ -414,11 +435,21 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Invalid;
         }
 
-        if (!TryParseAmount(data.Amount, out var amount) || !TryParseToken(data.TokenSymbol, out var token))
+        if (!TryReadTransfer(
+                "LatePaymentDetected",
+                new ReportedTransfer(
+                    data.Amount, data.TxHash, data.EventIndex, data.FromAddress, data.ToAddress,
+                    data.ContractAddress, StoresTokenAddress: false),
+                correlationId, out var amount))
+        {
+            return BlockchainWebhookResult.Invalid;
+        }
+
+        if (!TryParseToken(data.TokenSymbol, out var token))
         {
             _logger.LogWarning(
-                "LatePaymentDetected rejected — amount={Amount} token={Token} unparseable. correlationId={CorrelationId}",
-                data.Amount, data.TokenSymbol, correlationId);
+                "LatePaymentDetected rejected — token={Token} unparseable. correlationId={CorrelationId}",
+                data.TokenSymbol, correlationId);
             return BlockchainWebhookResult.Invalid;
         }
 
@@ -739,9 +770,23 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
                         && network.Contains(b.Network));
     }
 
-    private static bool TryParseAmount(string raw, out decimal amount)
-        => decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out amount)
-            && amount >= 0m;
+    /// <summary>
+    /// ⚠ PARA (08 §3.4) — the one place every incoming transfer is checked
+    /// against what the ledger row can hold (<see cref="IncomingTransferLimits"/>),
+    /// before anything is read or written. The refused report leaves no row, so
+    /// the log line carries what the chain said, uncut.
+    /// </summary>
+    private bool TryReadTransfer(
+        string eventName, ReportedTransfer transfer, string correlationId, out decimal amount)
+    {
+        if (IncomingTransferLimits.TryRead(_db.Model, transfer, out amount, out var reason)) return true;
+
+        _logger.LogWarning(
+            "{Event} NOT RECORDED — {Reason}. amount={RawAmount} token={TokenAddress} txHash={TxHash} eventIndex={EventIndex} from={FromAddress} to={ToAddress}. correlationId={CorrelationId}",
+            eventName, reason, transfer.Amount, transfer.TokenAddress, transfer.TxHash, transfer.EventIndex,
+            transfer.FromAddress, transfer.ToAddress, correlationId);
+        return false;
+    }
 
     private static bool TryParseToken(string symbol, out StablecoinType token)
         => Enum.TryParse(symbol, ignoreCase: false, out token);

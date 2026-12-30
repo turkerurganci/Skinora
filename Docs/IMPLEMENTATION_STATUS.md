@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T188 ✓ (PR #453, doğrulama tur 2 PASS; F10): pazar yerinin kendi Steam fiyat istemcisi ve dakikalık fiyat işi; ayarı kapalı, P2P fiyat denetimi kapalı kalır. Kapanışta sıra kuralının testi ve üç belge notu eklendi.
+**Son güncelleme:** 2026-12-31 — Çöp token düzeltmesi ✓ (PR #460, doğrulama tur 1 PASS; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı ve metin olmayan tutarı da durdurmaz. Değersiz token'ın reddi para alarmı çalmaz. Geçiş yok. T199'un bu düzeltmeyi beklemesi bitti; ana dala alınması sahibin kararındadır.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
