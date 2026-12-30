@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-30, T198; dal `task/T198-ethereum-ilerleme`; PR #@@, doğrulama bekliyor):** **110 aktif / 194 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `ProviderOmittedLogsLookRead` 🟡 (T199'da karar), `BalanceBudgetTestUnderLoad` ⚪. Kapanan satır yok.
+> **Durum (2026-12-30, T198; dal `task/T198-ethereum-ilerleme`; PR #458, doğrulama bekliyor):** **110 aktif / 194 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `ProviderOmittedLogsLookRead` 🟡 (T199'da karar), `BalanceBudgetTestUnderLoad` ⚪. Kapanan satır yok.
 >
 > **Durum (2026-12-30, T183 kapanışı; dal `task/T183-pazar-yeri-bildirim`; doğrulama tur 1 PASS; PR #454):** **108 aktif / 194 çözülmüş** (dosyanın kendi `awk`'iyle). Bir yeni satır §16'da: `NotificationRetryDuplicatesRow` 🟡 (T193'ten önce). Kapanan satır yok.
 >

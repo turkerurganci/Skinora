@@ -124,7 +124,7 @@ Her bozma ayrı uygulandı, test koşuldu, geri alındı.
 | Backend birim, bütün çözüm (CI "3. Unit test" süzgeci) | 3980/3981; düşen tek test eski ve zamana bağlı (aşağıda). `Skinora.API.Tests` birimleri yeniden koşuldu: 765/765 |
 | Backend sözleşme, `MonitorProgressAndCapacityContractTests` | 100/100 |
 | Backend entegrasyon (gerçek SQL Server): `MoneyAlarmCompositionTests`, `NetworkQueueIsolationTests`, `ReconciliationAllAddressesTests` | 9/9 |
-| @@INT2@@
+| Backend `Skinora.Transactions.Tests`: bütün sözleşme testleri ve `PostCancelRearmTests` (gerçek SQL Server) | 247/247 |
 | `dotnet format Skinora.sln --verify-no-changes --severity error` | temiz |
 
 `Skinora.API.Tests` ve `Skinora.Transactions.Tests` entegrasyonlarının tamamı koşulmadı; kesin sonuç CI'dadır.
@@ -142,7 +142,7 @@ Sağlayıcı ve `finalized` davranışı için yeni varsayım yok; 08 §3.7'deki
 
 ## Commit & PR
 
-- PR: #@@ (taban `feature/pazar-yeri`)
+- PR: #458 (taban `feature/pazar-yeri`)
 
 ## Notlar
 
