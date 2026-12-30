@@ -23,6 +23,7 @@ import {
   WalletAddressInput,
   useToast,
 } from "@/components/common";
+import { MarketGallery } from "./MarketGallery";
 import {
   BlockchainNetwork,
   DisputeType,
@@ -387,6 +388,10 @@ function ContentInner() {
           ]}
           onApply={(values) => console.log("filter applied", values)}
         />
+      </Section>
+
+      <Section id="market" title="Marketplace (04 §11.9)">
+        <MarketGallery />
       </Section>
     </div>
   );

@@ -309,8 +309,11 @@ groups:
             notifications.settlement-review-admin (bir settlement parka alındı, admin
             karar verene kadar alıcının parasını tutuyor),
             notifications.market-capacity-alert-admin (pazar yerinin kapasite ya da
-            kesinleşme alarmı; nedeni bildirimin metninde). Her olaydan sonra bir saat
-            ateşte kalır; backend yeniden başlarsa zaman unutulur.
+            kesinleşme alarmı; nedeni bildirimin metninde),
+            blockchain.service-wrong-network (bir zincir servisinin adresinde başka ağın
+            servisi cevap verdi; cevap kullanılmadı, admin bildirimi yoktur — backend'in
+            servis adresi ayarına bakın). Her olaydan sonra bir saat ateşte kalır;
+            backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a
       # placeholder / malformed one): the channel is treated as switched off.
@@ -780,6 +783,53 @@ groups:
             TRANSFER_NONCE_CONFLICT döner. Servisi durdurun, hesabın işlemlerine
             Etherscan'de ve günlüğe bakın (DEPLOY_RUNBOOK §D); ondan önce hiçbir şey
             yeniden gönderilmez.
+
+      - uid: ethereum-monitor-refused-events
+        title: Ethereum Gelen Transfer Bildirimi Backend'de Kabul Edilmedi
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (token_class) (skinora_ethereum_monitor_refused_events) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 0m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Ethereum: gelen bir transferin bildirimi backend''de kabul edilmedi ({{ .Labels.token_class }})'
+          description: >-
+            Backend, depozit adresine gelen bir transferin bildirimini kalıcı olarak
+            reddetti (4xx) ya da 200 ile düşürdü (sonuç Applied / Idempotent değil).
+            Bildirim yeniden gönderilmez. token_class=expected ise müşterinin parası
+            backend'de kayıtlı değildir; adres REFUSED_EVENT durumundadır ve siparişi
+            süre dolunca iptal edilmez, bekler (08 §11.4). wrong_token / spam_token
+            siparişi bekletmez. Nedeni giderip Ethereum servisini yeniden başlatın:
+            adresler baştan okunur ve bildirim yeniden gönderilir. Alarm da ancak
+            yeniden başlatınca söner. Adımlar: DEPLOY_RUNBOOK §J.
 
       - uid: ethereum-journal-behind-chain
         title: Ethereum Günlüğü Zincirin Gerisinde — İmza Durdu

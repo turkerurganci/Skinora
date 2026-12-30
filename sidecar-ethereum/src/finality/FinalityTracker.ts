@@ -35,6 +35,7 @@ export interface FinalitySnapshot {
   readonly number: bigint;
   /** Block timestamp, unix seconds. */
   readonly timestamp: number;
+  readonly hash?: string;
   /** When the service read it, epoch ms. */
   readonly readAt: number;
   readonly provider: string;
@@ -93,6 +94,7 @@ export class FinalityTracker {
       this.snapshotValue = {
         number: head.number,
         timestamp: head.timestamp,
+        hash: head.hash,
         readAt: this.now(),
         provider: head.provider,
       };

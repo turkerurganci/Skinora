@@ -47,6 +47,9 @@
   --color-info: var(--sk-info);
   --color-info-soft: var(--sk-info-soft);
   --color-info-text: var(--sk-info-text);
+  --color-banner: var(--sk-banner);
+  --color-banner-text: var(--sk-banner-text);
+  --color-banner-muted: var(--sk-banner-muted);
   --color-chart-1: var(--sk-chart-1);
   --color-chart-2: var(--sk-chart-2);
   --color-chart-3: var(--sk-chart-3);
@@ -128,6 +131,13 @@ html:not([data-theme="light"]) {
   --sk-chart-1: #14a899;
   --sk-chart-2: #e8690f;
   --sk-chart-3: #8b5cf6;
+  /* T208 — pazar yeri (04 §11.9). Bant iki temada da koyudur. */
+  --sk-stage-from: #212a3b;
+  --sk-stage-to: #171e2b;
+  --sk-banner: #101b2b;
+  --sk-banner-glow: #24405a;
+  --sk-banner-text: #ffffff;
+  --sk-banner-muted: #c6d2e1;
 
   /* Nötr ölçek ters: 50 en koyu zemin, 900 en açık metin. */
   --color-white: #121722;
@@ -282,6 +292,12 @@ html[data-theme="light"] {
   --sk-chart-1: #0d9488;
   --sk-chart-2: #d9560b;
   --sk-chart-3: #7c3aed;
+  --sk-stage-from: #f3f6fa;
+  --sk-stage-to: #e4eaf2;
+  --sk-banner: #101b2b;
+  --sk-banner-glow: #24405a;
+  --sk-banner-text: #ffffff;
+  --sk-banner-muted: #c6d2e1;
 
   --color-white: #ffffff;
   --color-blue-50: #f0fdfa;
@@ -364,6 +380,15 @@ html[data-theme="light"] {
   background-image:
     radial-gradient(60% 50% at 70% 0%, var(--sk-hero-glow), transparent 70%),
     radial-gradient(40% 40% at 0% 30%, var(--sk-accent-soft), transparent 70%);
+}
+
+@utility item-stage {
+  background-image: linear-gradient(to bottom, var(--sk-stage-from), var(--sk-stage-to));
+}
+
+@utility market-banner {
+  background-color: var(--sk-banner);
+  background-image: radial-gradient(60% 120% at 85% 20%, var(--sk-banner-glow), transparent 70%);
 }
 
 @utility grid-bg {

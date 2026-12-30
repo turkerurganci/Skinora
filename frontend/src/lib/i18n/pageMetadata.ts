@@ -16,7 +16,9 @@ export type PageTitleKey =
   | "login"
   | "terms"
   | "privacy"
-  | "support";
+  | "support"
+  | "market"
+  | "privateSale";
 
 /**
  * T172i — sayfaya özgü sekme başlığı (tur Düşük 7). İstemci sayfaları

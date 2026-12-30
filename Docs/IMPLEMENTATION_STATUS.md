@@ -424,7 +424,7 @@
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
 | T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⏳ Devam ediyor |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
-| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ⬚ Bekliyor |
+| T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
@@ -434,7 +434,7 @@
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
 | T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
-| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ✓ Tamamlandı — PR #458, doğrulama tur 1 PASS (2026-12-30) |
 | T199 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
 | T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
 | T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |
@@ -444,7 +444,7 @@
 | T205 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
-| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⬚ Bekliyor |
+| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ✓ Tamamlandı — PR #459, doğrulama tur 1 PASS (2026-12-30) |
 | T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
 | T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |

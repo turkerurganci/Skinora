@@ -391,6 +391,21 @@ export const spamScanUnavailableTotal = getOrCreateCounter({
   help: 'Block ranges whose spam-token sweep the provider refused (address-less eth_getLogs)',
 });
 
+/**
+ * T198 (08 §11.4, ⚠ PARA) — incoming transfers this process reported and the
+ * backend did not accept: a final 4xx, or a 200 whose `result` is not `Applied`
+ * / `Idempotent`. They are not sent again, so the gauge only falls with a
+ * restart, which reads the deposits again (alarm `ethereum-monitor-refused-events`).
+ */
+export const monitorRefusedEvents = getOrCreateGauge({
+  name: 'skinora_ethereum_monitor_refused_events',
+  help: 'Incoming transfers reported since start that the backend did not accept, by token class',
+  labelNames: ['token_class'] as const,
+});
+for (const token_class of ['expected', 'wrong_token', 'spam_token']) {
+  monitorRefusedEvents.set({ token_class }, 0);
+}
+
 /** Block ranges whose scan failed (RPC or retryable webhook failure) and is retried. */
 export const monitorScanFailuresTotal = getOrCreateCounter({
   name: 'skinora_ethereum_monitor_scan_failures_total',

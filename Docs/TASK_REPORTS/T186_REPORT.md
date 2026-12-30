@@ -130,19 +130,20 @@ Her satır tek başına bozuldu, ilgili testler koşuldu, geri alındı.
 
 ## Testler
 
-Düzeltme turunun sonundaki kodla koşuldu.
+Düzeltme turunun sonunda, kol (T188, T198, T208 dahil) birleştirildikten sonra koşuldu; ayrı yazılan satır hariç.
 
 | Koşu | Sonuç |
 |---|---|
-| Backend birim, CI süzgeciyle, Release (12 proje) | 3.938 / 3.938 |
-| `Skinora.Marketplace.Tests` entegrasyon (gerçek SQL Server) | 234 / 234 (52'si yeni) |
-| `Skinora.API.Tests` pazar yeri entegrasyonu | 21 / 21 (1'i yeni) |
-| `Skinora.Steam.Tests` sözleşme | 23 / 23 (hepsi yeni) |
-| `sidecar-steam` bütün testler | 622 / 622; lint ve tip denetimi temiz |
-| `sidecar-fake` bütün testler | 210 / 210; tip denetimi temiz |
+| Backend birim, CI süzgeciyle, Release (12 proje) | 4.119 / 4.119 |
+| `Skinora.Marketplace.Tests` entegrasyon (gerçek SQL Server) | 298 / 298 |
+| `Skinora.API.Tests` `Integration` sınıflarının tamamı, parçalı (son birleştirmeden **önceki** kodla) | 1.650 / 1.650 |
+| `Skinora.API.Tests` `RateLimit`, `HostWithoutRedis`, pazar yeri (birleştirmeden sonra) | 46 / 46 |
+| `Skinora.Steam.Tests` sözleşme | 32 / 32 |
+| `sidecar-steam` bütün testler | 664 / 664; lint ve tip denetimi temiz |
+| `sidecar-fake` bütün testler | 214 / 214; tip denetimi temiz |
 | `dotnet format --severity error` | temiz |
 
-Öteki modüllerin entegrasyon testleri yerelde koşulmadı (CI'da); o modüllerde yalnız yeni bir arayüz dosyası var.
+Öteki modüllerin entegrasyon testleri yerelde koşulmadı (CI'da).
 
 Değişen mevcut test: `sidecar-steam/src/api/marketReads.test.ts` ve `sidecar-fake/src/contracts.test.ts`'e yeni bölüm eklendi; var olan beklentiler aynı.
 

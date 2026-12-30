@@ -36,7 +36,7 @@ import {
   type SignerPolicyConfig,
 } from './SignerPolicy.js';
 import { assertUsdtSendable } from './TokenSafety.js';
-import type { TransferGuard } from './TransferGuard.js';
+import { OUTFLOW_WINDOW_MS, type HotWalletOutflow, type TransferGuard } from './TransferGuard.js';
 import { generationId, generationOf, recordFeeCapWei, requestGuidOf } from './TxJournal.js';
 import type {
   JournalAttempt,
@@ -776,6 +776,67 @@ export class TransferService {
         missingNonces: used - held,
       },
     };
+  }
+
+  // ---- What is left of the 24-hour cap (GET /api/transfer/outflow-capacity, T198) ----
+
+  /**
+   * The hot wallet's cap and what counts against it, read at a finalized block
+   * (08 §11.5, ⚠ PARA). Transfers the chain does not show at that block come
+   * from the journal, so a journal the chain is ahead of cannot answer: the
+   * nonce rule speaks here as it does before a signature.
+   */
+  async outflowCapacity(
+    finalized: bigint,
+  ): Promise<HotWalletOutflow & { readonly maxSingle: bigint }> {
+    const maxSingle = this.deps.guard.maxSingleTransferUnits;
+    const hot = this.deps.hotWalletAddress;
+    if (maxSingle === null || !hot || !this.deps.tokenContracts.USDT) {
+      throw new SidecarError(
+        'The hot wallet, its token or the single-transfer limit is not configured — nothing can be sent.',
+        'TRANSFER_LIMIT_NOT_CONFIGURED',
+        false,
+      );
+    }
+    await this.nextNonce(hot, finalized);
+    await this.assertAcknowledgedNoncesFinal(hot, finalized);
+    const since = this.now() - OUTFLOW_WINDOW_MS;
+    const conflict = this.deps.journal
+      .bySender(hot)
+      .find((r) => r.conflict !== null && r.conflict.detectedAt >= since);
+    if (conflict) {
+      throw new SidecarError(
+        `A transaction this journal does not hold took the nonce of ${conflict.id} — the hot wallet's outflow is not fully known.`,
+        'OUTFLOW_HISTORY_INCOMPLETE',
+        true,
+      );
+    }
+    const outflow = await this.deps.guard.hotWalletOutflow(
+      finalized,
+      () => this.deps.journal.all(),
+      true,
+    );
+    return { ...outflow, maxSingle };
+  }
+
+  /**
+   * An operator's acknowledgement (DEPLOY_RUNBOOK §D) says "nonces the journal
+   * does not hold were used". Until the finalized block shows them, their
+   * amount is in neither the chain read nor the journal.
+   */
+  private async assertAcknowledgedNoncesFinal(hot: string, finalized: bigint): Promise<void> {
+    const acknowledged = this.deps.acknowledgedNonces?.get(hot) ?? 0;
+    if (acknowledged === 0) return;
+    const held = new Set(this.deps.journal.bySender(hot).map((r) => r.nonce));
+    const final = await this.deps.rpc.getTransactionCount(hot, finalized);
+    for (let nonce = final; nonce < acknowledged; nonce++) {
+      if (held.has(nonce)) continue;
+      throw new SidecarError(
+        `Acknowledged nonce ${nonce} is neither final on chain nor in the journal — the hot wallet's outflow is not fully known.`,
+        'OUTFLOW_HISTORY_INCOMPLETE',
+        true,
+      );
+    }
   }
 
   // ---- Status (GET /api/transfer/status/:txHash) -----------------------------

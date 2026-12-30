@@ -195,6 +195,9 @@ if (notificationChannels.Get(Skinora.Shared.Enums.NotificationChannel.DISCORD).I
 builder.Services.Configure<SteamMarketSettings>(
     builder.Configuration.GetSection(SteamMarketSettings.SectionName));
 builder.Services.AddSingleton<ISteamMarketRateLimiter, SteamMarketRateLimiter>();
+// T188 (08 §11.9) — the marketplace's own client counts in the same window, behind P2P.
+builder.Services.AddSingleton<ISteamMarketSpareCapacity>(sp =>
+    (SteamMarketRateLimiter)sp.GetRequiredService<ISteamMarketRateLimiter>());
 
 var steamMarketProvider = builder.Configuration[$"{SteamMarketSettings.SectionName}:{nameof(SteamMarketSettings.Provider)}"]
     ?? SteamMarketSettings.ProviderLogging;

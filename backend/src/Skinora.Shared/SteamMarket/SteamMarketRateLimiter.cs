@@ -22,7 +22,7 @@ namespace Skinora.Shared.SteamMarket;
 /// <see cref="Task.Delay(TimeSpan, TimeProvider, CancellationToken)"/>
 /// wait flow through it.
 /// </remarks>
-public sealed class SteamMarketRateLimiter : ISteamMarketRateLimiter
+public sealed class SteamMarketRateLimiter : ISteamMarketRateLimiter, ISteamMarketSpareCapacity
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
@@ -32,6 +32,7 @@ public sealed class SteamMarketRateLimiter : ISteamMarketRateLimiter
     private readonly object _lock = new();
 
     private DateTimeOffset _nextAllowedUtc = DateTimeOffset.MinValue;
+    private int _waiting;
 
     public SteamMarketRateLimiter(IOptions<SteamMarketSettings> options, TimeProvider timeProvider)
         : this(options.Value.RateLimitPerMinute, timeProvider)
@@ -51,40 +52,78 @@ public sealed class SteamMarketRateLimiter : ISteamMarketRateLimiter
 
     public async Task AcquireAsync(CancellationToken cancellationToken = default)
     {
-        while (true)
+        var waiting = false;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            TimeSpan wait;
-            lock (_lock)
+            while (true)
             {
-                var now = _timeProvider.GetUtcNow();
-                PruneLocked(now);
+                cancellationToken.ThrowIfCancellationRequested();
 
-                if (now < _nextAllowedUtc)
+                TimeSpan wait;
+                lock (_lock)
                 {
-                    wait = _nextAllowedUtc - now;
-                }
-                else if (_recentCalls.Count >= _limit)
-                {
-                    var oldest = _recentCalls.Peek();
-                    wait = (oldest + Window) - now;
-                    if (wait < TimeSpan.Zero)
+                    var now = _timeProvider.GetUtcNow();
+                    PruneLocked(now);
+
+                    if (now < _nextAllowedUtc)
                     {
-                        wait = TimeSpan.Zero;
+                        wait = _nextAllowedUtc - now;
+                    }
+                    else if (_recentCalls.Count >= _limit)
+                    {
+                        var oldest = _recentCalls.Peek();
+                        wait = (oldest + Window) - now;
+                        if (wait < TimeSpan.Zero)
+                        {
+                            wait = TimeSpan.Zero;
+                        }
+                    }
+                    else
+                    {
+                        _recentCalls.Enqueue(now);
+                        return;
+                    }
+
+                    // Until it gets through, TryAcquireSpare gives nothing away.
+                    if (!waiting)
+                    {
+                        waiting = true;
+                        _waiting++;
                     }
                 }
-                else
+
+                if (wait > TimeSpan.Zero)
                 {
-                    _recentCalls.Enqueue(now);
-                    return;
+                    await Task.Delay(wait, _timeProvider, cancellationToken).ConfigureAwait(false);
                 }
             }
-
-            if (wait > TimeSpan.Zero)
+        }
+        finally
+        {
+            if (waiting)
             {
-                await Task.Delay(wait, _timeProvider, cancellationToken).ConfigureAwait(false);
+                lock (_lock)
+                {
+                    _waiting--;
+                }
             }
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool TryAcquireSpare()
+    {
+        lock (_lock)
+        {
+            var now = _timeProvider.GetUtcNow();
+            PruneLocked(now);
+            if (_waiting > 0 || now < _nextAllowedUtc || _recentCalls.Count >= _limit)
+            {
+                return false;
+            }
+
+            _recentCalls.Enqueue(now);
+            return true;
         }
     }
 

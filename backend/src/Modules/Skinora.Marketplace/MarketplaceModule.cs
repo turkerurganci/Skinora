@@ -16,6 +16,7 @@ public static class MarketplaceModule
             .AddMarketplaceAccounts()
             .AddMarketplaceListings()
             .AddMarketplaceSteamReads()
+            .AddMarketplacePricing()
             .AddMarketplaceOrders()
             .AddMarketplacePayments()
             .AddMarketplaceAdministration();

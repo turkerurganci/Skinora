@@ -22,8 +22,10 @@ public static class TelemetryCatalog
         "/auth/suspended",
         "/dashboard",
         "/invite/[token]",
+        "/market",
         "/notifications",
         "/privacy",
+        "/private-sale",
         "/profile",
         "/settings",
         "/support",
@@ -79,5 +81,15 @@ public static class TelemetryCatalog
         "SUPPORT_CONTACT",
         "ACCOUNT_DEACTIVATE",
         "ACCOUNT_DELETE",
+        // T208 — marketplace. The search text and the chosen category never travel.
+        "MARKET_OPEN",
+        "MARKET_SEARCH",
+        "MARKET_CATEGORY_OPEN",
+        "MARKET_SELL_OPEN",
+        "MARKET_PRIVATE_SALE_OPEN",
+        "MARKET_ORDERS_OPEN",
+        "MARKET_SELLING_OPEN",
+        "MARKET_OFFERS_BROWSE",
+        "MARKET_PRODUCT_OPEN",
     };
 }

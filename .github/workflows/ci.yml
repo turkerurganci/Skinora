@@ -396,6 +396,12 @@ jobs:
         working-directory: frontend
         run: npm ci --include=optional && npm run build
 
+      # T208 — what the built server really sends: no product, price or seller in
+      # the first HTML while the marketplace is closed or the country is refused.
+      - name: Marketplace HTML (built server)
+        working-directory: frontend
+        run: npm run test:html
+
   # ----------------------------------------------------------------------------
   # 3b. JS test (vitest) — frontend + sidecar unit suites (WP18 PR-2)
   # Each step is gated by its own paths-filter output, so a frontend-only PR
