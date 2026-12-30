@@ -17,6 +17,8 @@ namespace Skinora.Transactions.Application.Networks;
 ///   <item><description>broadcast → <see cref="TransferBroadcastStatus.TransientFailure"/>
 ///   with code <see cref="ErrorCode"/>;</description></item>
 ///   <item><description>status → <see cref="TransferStatusOutcome.Unavailable"/>;</description></item>
+///   <item><description>monitor progress / outflow capacity (T198) → the port's
+///   default: "wait" and "no room";</description></item>
 ///   <item><description>fee estimate → <c>null</c> (the static per-network fallback).</description></item>
 /// </list>
 /// </summary>

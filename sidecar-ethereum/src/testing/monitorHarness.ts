@@ -66,20 +66,27 @@ export function monitorHarness(options: HarnessOptions = {}) {
   const sent: Sent[] = [];
   /** Send attempt number (1-based, counted over the harness' life) → the status it fails with (0 = transport). */
   const failAt = new Map<number, number>();
+  /** Send attempt number → the `data.result` the backend answers 200 with (null = unreadable body). Default: Applied. */
+  const resultAt = new Map<number, string | null>();
+  /** T198 — the default answer, by event. */
+  const answers: { result: (sent: Sent) => string | null | void } = { result: () => 'Applied' };
   let attempts = 0;
   const send: SendWebhook = async (event, data) => {
     attempts++;
     const status = failAt.get(attempts);
     if (status !== undefined) throw new WebhookDeliveryError(status, event);
-    sent.push({ event, data: data as Record<string, unknown> });
+    const entry: Sent = { event, data: data as Record<string, unknown> };
+    sent.push(entry);
+    return resultAt.has(attempts) ? resultAt.get(attempts)! : answers.result(entry);
   };
   /** When set, the finalized head the monitor is told (a lagging provider). */
-  const head: { override: bigint | null } = { override: null };
+  const head: { override: bigint | null; timestamp?: number; hash?: string } = { override: null };
   const finality = (): FinalityStatus => ({
     state: 'ok',
     snapshot: {
       number: head.override ?? chain.finalized,
-      timestamp: chain.timestampOf(chain.finalized),
+      timestamp: head.timestamp ?? chain.timestampOf(head.override ?? chain.finalized),
+      hash: head.hash ?? `0xhash-of-${head.override ?? chain.finalized}`,
       readAt: clock.now,
       provider: 'alchemy',
     },
@@ -134,6 +141,8 @@ export function monitorHarness(options: HarnessOptions = {}) {
     registry,
     sent,
     failAt,
+    resultAt,
+    answers,
     attempts: () => attempts,
     head,
     send,

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.API.Configuration;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Notifications;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Transfers;
@@ -137,8 +138,40 @@ public sealed class BlockchainServiceRegistryWiringTests
         Assert.Equal(["/api/wallet/balances", "/api/monitor/stop"], slow.Paths);
     }
 
+    /// <summary>
+    /// T198 (08 §11.5, ⚠ PARA) — the client the container builds raises the
+    /// money alarm when another network's service answers at its address, and
+    /// the capacity read (a chain read behind the service's rate pacer) gets
+    /// the chain-read budget while the progress read keeps the short one.
+    /// </summary>
+    [Fact]
+    public async Task T198_The_Built_Client_Carries_The_Money_Alarm_And_Each_Read_Its_Budget()
+    {
+        var alarms = new RecordingAlarms();
+        var slow = new LateAnsweringHandler(TimeSpan.FromSeconds(3.5), "{\"network\":\"TRON\"}");
+        using var provider = Build(slow, ethereum: true, ethereumTimeoutSeconds: "2", alarms); // budgets 2 s and 6 s
+        using var scope = provider.CreateScope();
+        var sidecar = scope.ServiceProvider.GetRequiredService<IBlockchainServiceRegistry>()
+            .Sidecar(BlockchainNetwork.ETHEREUM);
+
+        await sidecar.ReadMonitorProgressAsync(["0xaddr"], default); // cut off after 2 s: no answer, no alarm
+        Assert.Empty(alarms.Kinds);
+        Assert.Null(await sidecar.ReadOutflowCapacityAsync(default));
+
+        Assert.Equal([HttpBlockchainSidecarClient.WrongNetworkAlarmKind], alarms.Kinds);
+        Assert.Equal(["/api/monitor/progress", "/api/transfer/outflow-capacity"], slow.Paths);
+    }
+
+    private sealed class RecordingAlarms : IAdminMoneyAlarmObserver
+    {
+        public List<string> Kinds { get; } = [];
+
+        public void Raised(string kind) => Kinds.Add(kind);
+    }
+
     private static ServiceProvider Build(
-        HttpMessageHandler handler, bool ethereum, string ethereumTimeoutSeconds = "10")
+        HttpMessageHandler handler, bool ethereum, string ethereumTimeoutSeconds = "10",
+        IAdminMoneyAlarmObserver? alarms = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -154,6 +187,7 @@ public sealed class BlockchainServiceRegistryWiringTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        if (alarms is not null) services.AddSingleton(alarms);
         services.AddTransactionsModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
 
         foreach (var network in Enum.GetValues<BlockchainNetwork>())
@@ -195,7 +229,7 @@ public sealed class BlockchainServiceRegistryWiringTests
     /// the request's token, which is how <see cref="HttpClient.Timeout"/>
     /// reaches the handler — a call whose budget is shorter is cancelled.
     /// </summary>
-    private sealed class LateAnsweringHandler(TimeSpan delay) : HttpMessageHandler
+    private sealed class LateAnsweringHandler(TimeSpan delay, string otherwise = "{}") : HttpMessageHandler
     {
         public List<string> Paths { get; } = [];
 
@@ -206,7 +240,7 @@ public sealed class BlockchainServiceRegistryWiringTests
             await Task.Delay(delay, cancellationToken);
             var body = request.RequestUri.AbsolutePath == "/api/wallet/balances"
                 ? """{"blockNumber":1000,"balances":[{"address":"0xaddr","tokens":{"USDT":"0","USDC":"0","ETH":"0"}}]}"""
-                : "{}";
+                : otherwise;
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),

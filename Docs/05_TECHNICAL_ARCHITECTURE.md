@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.81** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §12.10 yeniden gönderme aracı ve belirsiz gönderim yordamı yapıldı; §12.13. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.83** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T198 (⚠ PARA): §3.3a Ethereum servisinin iki yeni ucu; §12.12 kabul edilmeyen bildirim ve yanlış ağ alarmları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -357,7 +357,7 @@ T148'den önce backend tek bir blockchain servisiyle konuşuyordu (`BlockchainSi
 | Konu | Hedef kural |
 |---|---|
 | Servisler | `TRON` → bugünkü blockchain servisi (`skinora-blockchain`). `ETHEREUM` → ayrı Ethereum servisi, kendi konteynerinde (§8.1), kendi tohumu ve anahtarlarıyla (§3.5, K7). Backend ağı bir istemci seçicisiyle (`Network` → servis adresi + iç anahtar) çözer; ağ bilinmeden hiçbir istek gönderilmez |
-| Uçlar | İki servis aynı uç kümesini sunar: `POST /api/wallet/derive`, `POST /api/wallet/balances`, `POST /api/monitor/start` / `stop`, `POST /api/monitor/post-cancel-start` / `post-cancel-stop`, `POST /api/transfer/payout` / `refund` / `sweep` / `cold-wallet` / `estimate-fee`, `GET /api/transfer/status/:txHash`, `GET /health`, `GET /metrics`. Ethereum servisi buna yakıt cüzdanının ve sıcak cüzdanın ETH bakiyesini ekler (alarm taban 0,06 ETH; 08 §3.7.5) |
+| Uçlar | İki servis aynı uç kümesini sunar: `POST /api/wallet/derive`, `POST /api/wallet/balances`, `POST /api/monitor/start` / `stop`, `POST /api/monitor/post-cancel-start` / `post-cancel-stop`, `POST /api/transfer/payout` / `refund` / `sweep` / `cold-wallet` / `estimate-fee`, `GET /api/transfer/status/:txHash`, `GET /health`, `GET /metrics`. Ethereum servisi buna yakıt cüzdanının ve sıcak cüzdanın ETH bakiyesini ekler (alarm taban 0,06 ETH; 08 §3.7.5). Yalnız Ethereum servisinde (T198; TRON T221): `POST /api/monitor/progress` ve `GET /api/transfer/outflow-capacity` (08 §11.4, §11.5) |
 | Webhook yükü | Her webhook (`payment-detected`, `payment-confirmed`, `wrong-token`, `spam-token`, `late-payment-detected`, `post-cancel-monitor-state-changed`) gövdesinde `network` alanını taşır. Backend, webhook'un ağı ile ilgili `PaymentAddress.Network`'ü karşılaştırır; uyuşmazlık reddedilir ve loglanır (öneriyle kaydedildi — ⚠) (11 §F8 "Ethereum akış ayrıntıları"). Tekrar tanıma anahtarı `(Network, TxHash, EventIndex)`'tir (06 §3.8) |
 | Tutar ve ücret alanları | Token tutarları ondalık **metin** olarak taşınır (en çok 6 kesir hanesi, bugünkü kural). Ethereum ücret tahmini ve gerçekleşen ücret **wei cinsinden metin** olarak taşınır; sayıya çevrilip hassasiyet kaybedilmez (T154) **Uygulandı (T154):** aşağıdaki "Uygulandı (T154)" notu |
 | Kimlik doğrulama | Her servisin kendi iç anahtarı (`X-Internal-Key`) ve kendi webhook HMAC sırrı vardır (§3.4, §3.5); bir servisin sırrını ele geçiren diğerinin adına istek ya da webhook üretemez |
@@ -401,7 +401,7 @@ T148'den önce backend tek bir blockchain servisiyle konuşuyordu (`BlockchainSi
 - **Durum sorgusunda beklenen transfer (⚠ PARA):** backend Ethereum durum sorgusuna satırın transferini ekler: `GET /api/transfer/status/:txHash?contract=&from=&to=&amount=` (payout'ta gönderici sıcak cüzdan). Servis günlüğünde olmayan bir hash'in makbuzunu buna göre denetler; eşleşmezse ya da beklenti yoksa `contractRet: "UNKNOWN"` — backend `TransferStatusOutcome.Unverified`: satır `DETECTED` kalır (asla `CONFIRMED`/`FAILED`), `ErrorMessage` `TRANSFER_UNVERIFIED`. Örnek `contracts/transfer-status/unknown.response.json`.
 - **Webhook 401:** Ethereum servisi backend'in 401'ini (imza / sır uyuşmazlığı) yeniden denenebilir sayar — olay kalıcı düşürülmez, aralık sırlar uyuşana kadar yeniden okunur.
 - **Bakiye anlık görüntüsü parçalı:** backend Ethereum `POST /api/wallet/balances` isteğini en çok 10 adreslik parçalarla gönderir (`BalanceSnapshotChunkSize`; tempolu okuma 30 sn zincir okuma bütçesini aşmasın — T158 doğrulaması; T172k ile TRON da 10, §3.3); bir parça düşerse aynı tur içinde 30 saniye arayla en çok 2 kez yeniden okunur (T180); yine düşerse o ağın turu düşer ve `reconciliation-network-failed` alarmı çalar.
-- **Yeni alarmlar:** `ethereum-monitor-scan-failing`, `ethereum-webhook-signature-refused`, `ethereum-transfer-status-unverified`, `ethereum-rpc-latency-high`, `outbound-transfer-backlog` (ağ başına bekleyen satır sayısı, eşik `OutboundQueueAlarm__PendingRowsThreshold` = 25), `reconciliation-network-failed`; T180 ile `ethereum-quota-projection`, `ethereum-quota-rejections`, `reconciliation-run-too-long` (DEPLOY_RUNBOOK §J.2).
+- **Yeni alarmlar:** `ethereum-monitor-scan-failing`, `ethereum-webhook-signature-refused`, `ethereum-transfer-status-unverified`, `ethereum-rpc-latency-high`, `outbound-transfer-backlog` (ağ başına bekleyen satır sayısı, eşik `OutboundQueueAlarm__PendingRowsThreshold` = 25), `reconciliation-network-failed`; T180 ile `ethereum-quota-projection`, `ethereum-quota-rejections`, `reconciliation-run-too-long`; T198 ile `ethereum-monitor-refused-events` (DEPLOY_RUNBOOK §J.2).
 
 **Uygulandı (T153, 2026-10-18) — yakıt cüzdanı** (ayrıntı 08 §3.7.5; kararlar 11 §F8 "T153 kararları", öneriyle kaydedildi — ⚠).
 
@@ -1154,7 +1154,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176–T180, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 
@@ -1731,6 +1731,8 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Ödeme zamanı bilinmiyor | Tutarı yeterli kesinleşmiş ödemenin `BlockTime`'ı yok ve satır ödeme süresinden sonra kaydedildi, yönetici kararı bekliyor (§12.7) | Para |
 | Ödeme kesinleşmedi | Görülen ödeme (`DETECTED`) payın bitişinden 60 dakika sonra hâlâ kesinleşmedi (§12.7) | Para |
 | Sağlayıcı kotası | Eşik ve kaynak 08 §11.7. İki ağda da var (Ethereum T180 ile: `ethereum-quota-projection`, `ethereum-quota-rejections`) | Para |
+| Kabul edilmeyen bildirim | Ethereum servisinin gelen transfer bildirimini backend kalıcı reddetti ya da düşürdü (08 §11.4). Yapıldı (T198): kural `ethereum-monitor-refused-events`; iki kanalda, servis yeniden başlayana kadar sürer. TRON'unki T221'de | Para |
+| Yanlış ağın servisi | İlerleme ya da tavan sorusuna başka ağın servisi cevap verdi (08 §11.5). Yapıldı (T198): `admin-money-alarm-raised`, `kind = blockchain.service-wrong-network` | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 
 **İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8).
