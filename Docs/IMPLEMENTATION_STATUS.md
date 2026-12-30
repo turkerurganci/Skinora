@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
+**Son güncelleme:** 2026-12-30 — T208 ⏳ (PR #PRNO; F10): pazar yeri başlığı, giriş sayfası (`/` ve `/market`), kapalı ve yasaklı ülke ekranları, ortak bileşenler, dört dilde metin ad alanları. Pazar yeri kapalıyken site aynı. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -444,7 +444,7 @@
 | T205 | Pazar yerinin teslim taraması ve mutabakatı ayrı sırada (⚠ PARA) | ⬚ Bekliyor |
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
-| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⬚ Bekliyor |
+| T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ⏳ Devam ediyor — PR #PRNO, doğrulama bekliyor |
 | T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
 | T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |

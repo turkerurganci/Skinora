@@ -265,7 +265,10 @@
     "security": "Güvenlik",
     "newTransaction": "Yeni İşlem",
     "accountMenu": "Hesap menüsü",
-    "adminPanel": "Yönetici paneli"
+    "adminPanel": "Yönetici paneli",
+    "market": "Pazar yeri",
+    "marketOrders": "Siparişlerim",
+    "marketSelling": "Satıcı paneli"
   },
   "adminNav": {
     "ariaLabel": "Admin menü",
@@ -1058,11 +1061,11 @@
         },
         "dataRetention": {
           "heading": "Saklama süresi ve silme",
-          "body": "- Hesabınız açık olduğu sürece verilerinizi hizmet için saklarız. Hesabı kapatmak (deaktif etmek) verileri silmez; yeniden giriş yaptığınızda hesap açılır.\n- Hesabınızı sildiğinizde Steam ID'niz anonim bir kimlikle değiştirilir; görünen adınız, profil fotoğrafınız, e-posta adresiniz, trade URL'iniz, kayıtlı cüzdan adresleriniz, bildirim kanallarınız ve oturum kayıtlarınızdaki cihaz ve IP bilgisi silinir ya da anonimleştirilir.\n- Giriş kayıtları (her girişin zamanı, IP adresi, tarayıcı bilgisi ve IP adresinden üretilen güvenlik sinyali) hesap güvenliği, çoklu hesap ve dolandırıcılık tespiti için kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlar hemen silinmez; anonim hesaba bağlı olarak bu süre dolana kadar kalır.\n- Reddedilen giriş denemeleri de kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlardaki Steam ID'niz hemen silinir; kaydın geri kalanı süresi dolana kadar kalır.\n- Site kullanım kayıtları 180 gün saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtların hesabınızla bağlantısı hemen kaldırılır.\n- İşlem geçmişi ve denetim kayıtları (para hareketleri, adres değişikliği geçmişi, yönetici kararları, güvenlik olayları) hesap silindikten sonra da anonim hesaba bağlı olarak süresiz saklanır; bu kayıtlar uyuşmazlık, muhasebe, dolandırıcılığın önlenmesi ve yasal yükümlülükler için gereklidir. Bu kayıtlardaki cüzdan adresleri ve işlem hash'leri, zincirde zaten herkese açık oldukları için silinmez.\n- Yasal bir saklama yükümlülüğü bulunan kayıtlar, o yükümlülüğün gerektirdiği süre boyunca saklanır."
+          "body": "- Hesabınız açık olduğu sürece verilerinizi hizmet için saklarız. Hesabı kapatmak (deaktif etmek) verileri silmez; yeniden giriş yaptığınızda hesap açılır.\n- Hesabınızı sildiğinizde hesap kaydınızdaki Steam ID anonim bir kimlikle değiştirilir; görünen adınız, profil fotoğrafınız, e-posta adresiniz, trade URL'iniz, kayıtlı cüzdan adresleriniz, bildirim kanallarınız ve oturum kayıtlarınızdaki cihaz ve IP bilgisi silinir ya da anonimleştirilir.\n- İstisna: alıcısı olduğunuz işlemlerde Steam ID'niz işlem kaydından silinmez ve hesabınızı sildikten sonra da orada kalır. Bu, satıcının sizi Steam ID'nizle belirlediği işlemlerde ve bütün pazar yeri siparişlerinde böyledir.\n- Giriş kayıtları (her girişin zamanı, IP adresi, tarayıcı bilgisi ve IP adresinden üretilen güvenlik sinyali) hesap güvenliği, çoklu hesap ve dolandırıcılık tespiti için kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlar hemen silinmez; anonim hesaba bağlı olarak bu süre dolana kadar kalır.\n- Reddedilen giriş denemeleri de kayıt tarihinden itibaren 1 yıl saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtlardaki Steam ID'niz hemen silinir; kaydın geri kalanı süresi dolana kadar kalır.\n- Site kullanım kayıtları 180 gün saklanır, sonra kalıcı olarak silinir. Hesabınızı sildiğinizde bu kayıtların hesabınızla bağlantısı hemen kaldırılır.\n- İşlem geçmişi ve denetim kayıtları (para hareketleri, adres değişikliği geçmişi, yönetici kararları, güvenlik olayları) hesap silindikten sonra da anonim hesaba bağlı olarak süresiz saklanır; bu kayıtlar uyuşmazlık, muhasebe, dolandırıcılığın önlenmesi ve yasal yükümlülükler için gereklidir. Bu kayıtlardaki cüzdan adresleri ve işlem hash'leri, zincirde zaten herkese açık oldukları için silinmez.\n- Yasal bir saklama yükümlülüğü bulunan kayıtlar, o yükümlülüğün gerektirdiği süre boyunca saklanır."
         },
         "yourRights": {
           "heading": "Haklarınız",
-          "body": "KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak şu haklara sahipsiniz:\n- Kişisel verilerinizin işlenip işlenmediğini öğrenme,\n- İşlenmişse buna ilişkin bilgi talep etme,\n- İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,\n- Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,\n- Eksik veya yanlış işlenmişse düzeltilmesini isteme,\n- Silinmesini veya yok edilmesini isteme,\n- Düzeltme, silme veya yok etme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,\n- Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme,\n- Kanuna aykırı işleme nedeniyle zarara uğradıysanız zararın giderilmesini talep etme.\n\nHaklarınızı nasıl kullanırsınız:\n- Hesabınızı kapatmak ya da silmek için hesap ayarlarındaki \"Hesap Yönetimi\" bölümünü kullanın. Kullanıcı Sözleşmesi'ni kabul etmemiş olsanız da kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden hesabınızı kapatabilir ya da silebilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez.\n- Diğer talepleriniz için {supportEmail} adresine, hesabınızın Steam ID'sini belirterek yazın. Talebi yerine getirmeden önce hesabın size ait olduğunu doğrularız (ör. Steam ile oturum açmanızı isteyerek).\n- Taleplerinizi en geç 30 gün içinde ve ücretsiz yanıtlarız.\n- Yanıtımızı yeterli bulmazsanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.\n- Silme hakkının sınırı: işlem geçmişi ve denetim kayıtları anonim olarak saklanır, giriş kayıtları ile Steam ID'si silinmiş reddedilen giriş denemeleri 1 yıllık, hesabınızla bağlantısı kaldırılmış site kullanım kayıtları 180 günlük süreleri dolana kadar kalır (\"Saklama süresi ve silme\")."
+          "body": "KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak şu haklara sahipsiniz:\n- Kişisel verilerinizin işlenip işlenmediğini öğrenme,\n- İşlenmişse buna ilişkin bilgi talep etme,\n- İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,\n- Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,\n- Eksik veya yanlış işlenmişse düzeltilmesini isteme,\n- Silinmesini veya yok edilmesini isteme,\n- Düzeltme, silme veya yok etme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,\n- Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme,\n- Kanuna aykırı işleme nedeniyle zarara uğradıysanız zararın giderilmesini talep etme.\n\nHaklarınızı nasıl kullanırsınız:\n- Hesabınızı kapatmak ya da silmek için hesap ayarlarındaki \"Hesap Yönetimi\" bölümünü kullanın. Kullanıcı Sözleşmesi'ni kabul etmemiş olsanız da kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden hesabınızı kapatabilir ya da silebilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez.\n- Diğer talepleriniz için {supportEmail} adresine, hesabınızın Steam ID'sini belirterek yazın. Talebi yerine getirmeden önce hesabın size ait olduğunu doğrularız (ör. Steam ile oturum açmanızı isteyerek).\n- Taleplerinizi en geç 30 gün içinde ve ücretsiz yanıtlarız.\n- Yanıtımızı yeterli bulmazsanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.\n- Silme hakkının sınırı: işlem geçmişi ve denetim kayıtları anonim hesaba bağlı olarak saklanır (alıcısı olduğunuz işlemlerin kaydında Steam ID'niz silinmeden kalır), giriş kayıtları ile Steam ID'si silinmiş reddedilen giriş denemeleri 1 yıllık, hesabınızla bağlantısı kaldırılmış site kullanım kayıtları 180 günlük süreleri dolana kadar kalır (\"Saklama süresi ve silme\")."
         },
         "security": {
           "heading": "Güvenlik",
@@ -1083,6 +1086,10 @@
         "contact": {
           "heading": "İletişim",
           "body": "Kişisel verilerinizle ilgili her soru ve talep için: {supportEmail}. Veri sorumlusunun bilgileri sayfanın sonundadır."
+        },
+        "marketplace": {
+          "heading": "Pazar yeri",
+          "body": "- Satışa eşya koyduğunuzda herkes şunları görür: Steam görünen adınız (içindeki bağlantı ve Steam ID benzeri metin süzülür), Skinora'ya üye olduğunuz ay, itibar skorunuz, tamamlanan satış sayınız, ortalama onay süreniz, teslim oranınız ve satıştaki eşyalarınız. Steam ID'niz, Steam profil bağlantınız ve profil fotoğrafınız gösterilmez.\n- Siparişi satıcı onayladıktan sonra iki taraf birbirinin Steam profilini görür.\n- Pazar yeri siparişinde alıcının Steam ID'si işlem kaydına yazılır ve hesap silinse de silinmeden kalır.\n- İşleme dönüşmeyen siparişler ve kapanmış ilanlar 365 gün saklanır, sonra silinir. Yöneticinin kaldırdığı ilanlar ve inceleme kayıtları süresiz saklanır.\n- Pazar yerinde yazdığınız arama metni ve seçtiğiniz süzgeçler kaydedilmez."
         }
       }
     },
@@ -1160,7 +1167,7 @@
         },
         "suspension": {
           "heading": "Askıya alma, hesap kapatma ve silme",
-          "body": "- Bu Sözleşme'yi ya da yürürlükteki mevzuatı ihlal eden, dolandırıcılık veya yaptırım kurallarına takılan hesapları işaretleyebilir, askıya alabilir ya da kapatabiliriz. Askıdaki hesap oturum açabilir ama para hareketi gerektiren işlem yapamaz; açık işlemlerin otomatik adımları sürer, kullanıcı eylemi gerektiren adımlar süre dolunca iptal olur.\n- Hesabınızı istediğiniz zaman ayarlardan kapatabilir (deaktif edebilir) ya da silebilirsiniz. Şartları ya da güncellenmiş bir sürümünü kabul etmeden de, kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden aynı işlemleri yapabilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez; önce işlemin tamamlanması ya da iptal edilmesi gerekir.\n- Kapatılan hesap yeniden giriş yapıldığında açılır. Silmede kişisel verileriniz silinir ya da anonimleştirilir; işlem geçmişi ve denetim kayıtları anonim olarak saklanır (Gizlilik Politikası).\n- Emanetteki para, hesap askıya alınsa ya da kapatılsa da bu Sözleşme'ye göre işlenir."
+          "body": "- Bu Sözleşme'yi ya da yürürlükteki mevzuatı ihlal eden, dolandırıcılık veya yaptırım kurallarına takılan hesapları işaretleyebilir, askıya alabilir ya da kapatabiliriz. Askıdaki hesap oturum açabilir ama para hareketi gerektiren işlem yapamaz; açık işlemlerin otomatik adımları sürer, kullanıcı eylemi gerektiren adımlar süre dolunca iptal olur.\n- Hesabınızı istediğiniz zaman ayarlardan kapatabilir (deaktif edebilir) ya da silebilirsiniz. Şartları ya da güncellenmiş bir sürümünü kabul etmeden de, kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden aynı işlemleri yapabilirsiniz. Aktif bir işleminiz varken hesap kapatılamaz ve silinemez; önce işlemin tamamlanması ya da iptal edilmesi gerekir.\n- Kapatılan hesap yeniden giriş yapıldığında açılır. Silmede kişisel verileriniz silinir ya da anonimleştirilir; işlem geçmişi ve denetim kayıtları anonim hesaba bağlı olarak saklanır; alıcısı olduğunuz işlemlerin kaydında Steam ID'niz silinmeden kalır (Gizlilik Politikası).\n- Emanetteki para, hesap askıya alınsa ya da kapatılsa da bu Sözleşme'ye göre işlenir."
         },
         "changes": {
           "heading": "Değişiklikler",
@@ -1173,6 +1180,10 @@
         "contact": {
           "heading": "İletişim",
           "body": "Bu Sözleşme ile ilgili sorularınızı {supportEmail} adresine gönderebilirsiniz. İşletmeci bilgileri sayfanın sonundadır."
+        },
+        "marketplace": {
+          "heading": "Pazar yeri",
+          "body": "Pazar yerinde satıcı eşyasını fiyatıyla herkese açık listeye koyar, alıcı teklifleri karşılaştırıp istediği satıcıya sipariş verir. Aşağıdaki kurallar yalnız pazar yeri siparişleri içindir. Burada yazmayan her konuda (ödeme, teslimat, mutabakat, iade, itiraz, sorumluluk) bu Sözleşme'nin öteki bölümleri aynen uygulanır.\n\n- İlan: satıcı yalnız kendi envanterindeki, takas edilebilir eşyayı listeye koyar ve fiyatı kendisi belirler. İlanın süresi vardır; Skinora ilanı incelemeye alabilir, gizleyebilir ya da gerekçesini bildirerek kaldırabilir.\n- Sipariş: alıcı fiyatı, komisyonu, varsa ağ ücretini ve toplamı görüp onaylar. Toplam değişirse sipariş oluşmaz, yeni toplam için onayınız yeniden istenir.\n- Satıcı onayı: satıcı siparişi süresinde (şu an 30 dakika) onaylamazsa ya da reddederse sipariş kapanır. Satıcı onaylamadan ödeme adresi gösterilmez ve alıcıdan para istenmez.\n- Ödeme: alıcı onaydan sonra süresinde (şu an 60 dakika) öder. Süre dolunca yeni ödeme göndermeyin; süresinde gönderilmiş ödemenin kesinleşmesi kısa bir süre daha beklenir. Süresinde gelmeyen ya da eksik ödeme \"İadeler\" bölümüne göre iade edilir.\n- Teslimat: satıcı eşyayı ödemeden sonra süresinde (şu an 12 saat) doğrudan alıcıya gönderir. Süreler siparişe verildiği anda sabitlenir.\n- Satıcıya ödeme: mutabakat süresinden sonra yapılır. Ağın günlük gönderim sınırı doluysa ödeme sırada bekler ve yer açılınca gönderilir; bekleme tutarı değiştirmez.\n- Sınırlar: ilan, açık sipariş ve iptal sayısı sınırlıdır. Siparişleri tekrar tekrar cevapsız bırakan, reddeden ya da iptal eden satıcı ile siparişleri ödemeden bırakan alıcı pazar yerini geçici olarak kullanamaz.\n- Gizlilik: satıcı onaylayana kadar taraflar birbirinin Steam profilini görmez; onaydan sonra \"Karşı tarafın gördüğü bilgiler\" bölümü geçerlidir.\n- Skinora pazar yerini kapatabilir. Onaylanmış siparişler tamamlanır; onay bekleyenler kimseden para istenmeden kapanır."
         }
       }
     },
@@ -1201,7 +1212,8 @@
           "body": "- Hangi ödeme yöntemini kabul ediyorsunuz? Yalnız USDT: TRON ağında (TRC-20) ya da Ethereum ağında (ERC-20). Satıcı kabul ettiği ağları seçer, alıcı bunlardan birini seçer.\n- Ödemeyi yanlış ağdan gönderdim. Ethereum dışındaki bir EVM ağından (ör. BNB Smart Chain, Polygon) gönderilen ödeme işleme sayılmaz ve otomatik iade edilmez; işlem numarası ve işlem hash'iyle bize yazın.\n- Eksik ya da fazla gönderdim. Eksik tutar kabul edilmez ve iade edilir; fazla tutarın fazlası iade edilir ve işlem devam eder. İadeler, iadenin ağ ücreti düşülerek iade adresinize gider.\n- Ne kadar öderim? Alıcı fiyat + komisyon öder; TRON'da buna TRON ağ ücreti eklenir. Ödenecek toplam, kabul ekranında her ağ için ayrı gösterilir.\n- Satıcı eşyayı ne zaman göndermeli? Ödeme doğrulandıktan sonra 12 saat içinde. Göndermezse işlem iptal edilir ve paranız iade edilir.\n- Eşyayı aldım, ne yapmalıyım? Çoğu zaman hiçbir şey: Skinora teslimi kendisi doğrular. Eşya Steam envanterinizde göründüğü hâlde işlem sayfası hâlâ teslimat bekliyorsa \"teslim aldım\" onayını verin; onay teslimi kaydeder ve geri alınamaz. Eşyayı görmeden onay vermeyin.\n- Satıcı olarak param ne zaman gelir? Teslimat doğrulandıktan en erken 7 gün sonra: Steam'in 7 günlük takas koruması bitip eşya alıcının envanterinde en az 10 dakika arayla iki ayrı okumada görüldüğünde. Bu bekleme, takas geri alınabilirken alıcıyı korur. Bazı dönemlerde (ör. deneme yayını) ödeme gönderilmeden önce yönetici onayı bekler; bu, ödemeyi biraz geciktirebilir.\n- Neden Steam Mobile Authenticator gerekiyor? Taraflardan birinde kapalıysa Steam takası 15 gün bekletir; bu yüzden iki tarafta da açık olmalıdır. Steam'de en az 5 USD harcamamış ya da ilk 15 gününü doldurmamış hesaplar takas yapamaz.\n- Türkiye'deki bir borsadan ödeyeceğim. Borsalar yeni alınan USDT'yi harici cüzdana en erken 48 saat sonra (ilk çekimde 72 saat) gönderir ve günlük sınır uygular; USDT'yi işlemi kabul etmeden önce alın. Ayrıntılar yukarıdaki MASAK bölümündedir.\n- Hesabımı nasıl silerim? Ayarlar > Hesap Yönetimi bölümünden. Kullanıcı Sözleşmesi'ni kabul etmediyseniz kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden. Aktif işleminiz varken hesap silinemez.\n- Steam parolamı ya da cüzdan anahtarımı isteyen bir mesaj aldım. Skinora bunları hiçbir zaman istemez; mesajı yanıtlamayın ve bize bildirin."
         }
       }
-    }
+    },
+    "marketplaceDraft": "Bu bölüm taslaktır ve henüz yürürlükte değildir."
   },
   "status": {
     "CREATED": "Oluşturuldu",
@@ -2877,7 +2889,9 @@
       "login": "Giriş",
       "terms": "Kullanıcı Sözleşmesi",
       "privacy": "Gizlilik Politikası",
-      "support": "Destek"
+      "support": "Destek",
+      "market": "Pazar yeri",
+      "privateSale": "Özel satış"
     }
   },
   "theme": {
@@ -3444,7 +3458,9 @@
       "transactionDetail": "İşlem ayrıntısı",
       "newTransaction": "Yeni işlem",
       "publicProfile": "Başka bir kullanıcının profili",
-      "other": "Başka bir sayfa"
+      "other": "Başka bir sayfa",
+      "market": "Pazar yeri",
+      "privateSale": "Özel satış tanıtımı"
     },
     "actions": {
       "SIGN_IN_STEAM": "Steam ile giriş düğmesine bastı",
@@ -3489,7 +3505,16 @@
       "SUPPORT_CONTACT": "destekle iletişime geçti",
       "ACCOUNT_DEACTIVATE": "hesabını dondurmaya yöneldi",
       "ACCOUNT_DELETE": "hesabını silmeye yöneldi",
-      "other": "bir düğmeye bastı"
+      "other": "bir düğmeye bastı",
+      "MARKET_OPEN": "Pazar yerini açtı",
+      "MARKET_SEARCH": "Pazar yerinde arama yaptı",
+      "MARKET_CATEGORY_OPEN": "Pazar yerinde kategori seçti",
+      "MARKET_SELL_OPEN": "Satışa koy'a bastı",
+      "MARKET_PRIVATE_SALE_OPEN": "Özel satışa geçti",
+      "MARKET_ORDERS_OPEN": "Siparişlerim'i açtı",
+      "MARKET_SELLING_OPEN": "Satıcı panelini açtı",
+      "MARKET_OFFERS_BROWSE": "Teklifleri incele'ye bastı",
+      "MARKET_PRODUCT_OPEN": "Pazar yerinde bir ürünü açtı"
     },
     "actionDetails": {
       "TR": "Türkçe",
@@ -4023,5 +4048,162 @@
         "action": "Durduysa işlem süreleri ve ödemeler ilerlemez; sunucuyu yeniden başlatmak gerekebilir."
       }
     }
+  },
+  "marketCommon": {
+    "nav": {
+      "primary": "Pazar yeri menüsü",
+      "categories": "Kategoriler",
+      "all": "Tüm eşyalar",
+      "RIFLE": "Tüfek",
+      "SNIPER_RIFLE": "Keskin nişancı",
+      "PISTOL": "Tabanca",
+      "SMG": "Hafif makineli",
+      "HEAVY": "Ağır silah",
+      "KNIFE": "Bıçak",
+      "GLOVES": "Eldiven",
+      "privateSale": "Özel satış",
+      "help": "Yardım",
+      "sell": "Satışa koy",
+      "orders": "Siparişlerim",
+      "selling": "Satıcı paneli",
+      "privateSalePanel": "Özel satış paneli"
+    },
+    "search": {
+      "label": "Pazar yerinde ara",
+      "placeholder": "Eşya, silah veya desen ara",
+      "submit": "Ara"
+    },
+    "footer": {
+      "ariaLabel": "Pazar yeri alt menüsü",
+      "tagline": "Ödemen, takas kesinleşene kadar emanette durur.",
+      "market": "Pazar yeri",
+      "help": "Yardım",
+      "legal": "Yasal",
+      "support": "Destek",
+      "faq": "Sık sorulan sorular",
+      "terms": "Kullanıcı Sözleşmesi",
+      "privacy": "Gizlilik Politikası",
+      "disclaimer": "Valve ve Steam ile bağlantılı değildir."
+    },
+    "closed": {
+      "title": "Pazar yeri şu an kapalı",
+      "description": "Verilmiş ve onaylanmış siparişler sürüyor."
+    },
+    "failed": {
+      "title": "Pazar yeri yüklenemedi",
+      "message": "Sorun bizde. Biraz sonra yeniden dene.",
+      "rateLimited": "Kısa sürede çok fazla istek yapıldı. Bir dakika sonra yeniden dene."
+    },
+    "exterior": {
+      "FACTORY_NEW": "Fabrikadan yeni",
+      "MINIMAL_WEAR": "Az aşınmış",
+      "FIELD_TESTED": "Görevde kullanılmış",
+      "WELL_WORN": "Eskimiş",
+      "BATTLE_SCARRED": "Savaştan çıkmış"
+    },
+    "item": {
+      "rarity": "Nadirlik: {rarity}",
+      "sellerCount": "{count} satıcı",
+      "lowestPrice": "En düşük fiyat",
+      "wear": "Aşınma",
+      "wearValue": "Aşınma {wear}"
+    },
+    "tag": {
+      "cheapest": "En ucuz",
+      "hasOrder": "Sipariş var",
+      "ownCheapest": "En ucuz sensin",
+      "published": "Yayınlandı",
+      "inReview": "İncelemede",
+      "hidden": "Gizli",
+      "rejected": "Reddedildi",
+      "removed": "Kaldırıldı"
+    },
+    "seller": {
+      "fallbackName": "Satıcı",
+      "newSeller": "Yeni satıcı",
+      "noScore": "Puanı henüz yok",
+      "score": "{score} puan",
+      "sales": "{count} satış",
+      "approval": "Ortalama {minutes} dk'da onaylıyor",
+      "delivery": "Teslim oranı {rate}"
+    },
+    "network": {
+      "label": "Ağ",
+      "paused": "Şu an yeni siparişe kapalı",
+      "none": "Şu an açık ağ yok"
+    },
+    "progress": {
+      "label": "Sipariş ilerlemesi",
+      "placed": "Sipariş verildi",
+      "approval": "Satıcı onayı",
+      "payment": "Ödeme",
+      "delivery": "Teslim",
+      "completed": "Tamamlandı",
+      "state": {
+        "done": "bitti",
+        "current": "sürüyor",
+        "pending": "sırada",
+        "stopped": "burada durdu"
+      }
+    },
+    "availability": {
+      "label": "Satıştayım",
+      "on": "Açık",
+      "off": "Kapalı"
+    }
+  },
+  "marketHome": {
+    "title": "Pazar yeri",
+    "banner": {
+      "title": "CS2 eşyalarının güvenli pazarı",
+      "subtitle": "Satıcıları karşılaştır, istediğinden al.",
+      "cta": "Teklifleri incele"
+    },
+    "promises": {
+      "label": "Nasıl korunursun",
+      "escrowTitle": "Emanetli ödeme",
+      "escrowText": "Para, takas kesinleşmeden satıcıya geçmez.",
+      "approvalTitle": "{minutes} dakikada onay",
+      "approvalText": "Satıcı onaylamazsa senden para istenmez.",
+      "costTitle": "Açık maliyet",
+      "costText": "{rate} komisyonu ve toplamı önceden görürsün."
+    },
+    "list": {
+      "results": "Arama sonuçları",
+      "count": "{count} ürün"
+    },
+    "empty": {
+      "title": "Şu an satışta eşya yok",
+      "description": "İlk ilanı sen koyabilirsin."
+    },
+    "noResults": {
+      "title": "Aramana uyan eşya bulunamadı",
+      "action": "Süzgeçleri temizle"
+    },
+    "congested": "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak."
+  },
+  "marketProduct": {
+    "title": "Ürün"
+  },
+  "marketSeller": {
+    "title": "Satıcı profili"
+  },
+  "marketSell": {
+    "title": "Satışa koy"
+  },
+  "marketCheckout": {
+    "title": "Satın alma onayı"
+  },
+  "marketOrder": {
+    "title": "Sipariş"
+  },
+  "marketSelling": {
+    "title": "Satıcı paneli"
+  },
+  "marketOrders": {
+    "title": "Siparişlerim"
+  },
+  "adminMarket": {
+    "title": "Pazar yeri yönetimi"
   }
 }

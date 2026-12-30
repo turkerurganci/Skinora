@@ -65,6 +65,11 @@ export interface ItemImageProps {
   name: string;
   type?: string;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
+  /**
+   * T208 (04 §11.9) — `stage`: pazar yerinin nötr zemini; ışık ve alt şerit yok,
+   * çerçeve yok, boyutu `className` verir. Varsayılan P2P görünüşüdür.
+   */
+  backdrop?: "rarity" | "stage";
   className?: string;
 }
 
@@ -76,30 +81,41 @@ const SIZE: Record<NonNullable<ItemImageProps["size"]>, string> = {
   xl: "h-56 w-full sm:h-72",
 };
 
-export function ItemImage({ src, name, type, size = "md", className }: ItemImageProps) {
+export function ItemImage({
+  src,
+  name,
+  type,
+  size = "md",
+  backdrop = "rarity",
+  className,
+}: ItemImageProps) {
   const [failed, setFailed] = useState(false);
   const rarity = rarityColorOf(name, type);
   const glow = rarity ?? "var(--sk-accent)";
   const showImage = !!src && !failed;
   const wc = weaponClassOf(name, type);
+  const stage = backdrop === "stage";
 
   return (
     <div
       className={cn(
-        "relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-surface-2",
-        SIZE[size],
+        "relative isolate flex shrink-0 items-center justify-center overflow-hidden",
+        stage ? "item-stage" : cn("rounded-[10px] border border-line bg-surface-2", SIZE[size]),
         className,
       )}
       data-rarity={rarity ?? undefined}
+      data-backdrop={stage ? "stage" : undefined}
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10"
-        style={{
-          background: `radial-gradient(70% 65% at 50% 60%, color-mix(in srgb, ${glow} ${rarity ? 26 : 12}%, transparent), transparent 72%)`,
-        }}
-      />
-      {rarity && (
+      {!stage && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10"
+          style={{
+            background: `radial-gradient(70% 65% at 50% 60%, color-mix(in srgb, ${glow} ${rarity ? 26 : 12}%, transparent), transparent 72%)`,
+          }}
+        />
+      )}
+      {!stage && rarity && (
         <div
           aria-hidden="true"
           className="absolute inset-x-0 bottom-0 h-[2px]"

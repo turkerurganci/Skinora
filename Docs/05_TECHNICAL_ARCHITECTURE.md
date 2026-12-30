@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.82** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T183: §12.12 on olay ve bildirim tüketicileri kodda; yayınlayan görevlerin kuralları. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.83** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §12.12 izleme kataloğuna pazar yeri girişi; ön yüz sunucusunun ziyaretçi adına yaptığı istekler. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1755,7 +1755,9 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Sağlayıcı kotası | Eşik ve kaynak 08 §11.7. İki ağda da var (Ethereum T180 ile: `ethereum-quota-projection`, `ethereum-quota-rejections`) | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 
-**İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8).
+**İzleme (S23):** pazar yeri sayfaları ve düğmeleri `TelemetryCatalog`'a eklenir; arama metni kaydedilmez (02 §24.8). T208 `/market`, `/private-sale` ve dokuz düğmeyi ekledi; seçilen kategori de kaydedilmez.
+
+**Ön yüz sunucusunun istekleri (T208, ⚠ GÜVENLİK):** pazar yeri sayfası sunucuda çizilirken MK1 ve MK2, ziyaretçinin IP'si ve ülkesiyle sorulur; yoksa bütün ziyaretçiler ön yüzün tek IP'siyle sayılır ve ülke engeli işlemezdi (öneriyle kaydedildi — ⚠). Zincir Cloudflare → nginx → ön yüz → arka uçtur. Ön yüz yalnız nginx'in **ezerek** yazdığı `X-Real-IP` ve `X-Country-Code`'a, o da yalnız `TRUST_PROXY_HEADERS=true` iken bakar; tarayıcıdan gelen öteki başlıklar taşınmaz (`frontend/src/lib/market/server/visitorHeaders.ts`). Pazar yeri açık mı bilgisi bütün site için 15 saniye (okunamazsa 5 saniye) bellekte tutulur; hiç okunamadıysa kapalı sayılır.
 
 ### 12.13 Açma ve Kapatma
 

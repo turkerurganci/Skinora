@@ -246,6 +246,11 @@ services:
       # ("/api/v1", "/hubs") which is exactly right behind nginx. Kept for
       # parity with a future split-origin build; change the image, not this line.
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-}
+      # T208 — the marketplace reads this server makes while drawing a page.
+      # TRUST_PROXY_HEADERS: nginx is the only public way in and overwrites
+      # X-Real-IP / X-Country-Code, so they may be passed on to the backend.
+      - INTERNAL_API_URL=http://skinora-backend:5000/api/v1
+      - TRUST_PROXY_HEADERS=true
     depends_on:
       skinora-backend:
         condition: service_healthy

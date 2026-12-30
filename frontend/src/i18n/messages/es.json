@@ -265,7 +265,10 @@
     "security": "Seguridad",
     "newTransaction": "Nueva operación",
     "accountMenu": "Menú de cuenta",
-    "adminPanel": "Panel de administración"
+    "adminPanel": "Panel de administración",
+    "market": "Mercado",
+    "marketOrders": "Mis pedidos",
+    "marketSelling": "Panel de vendedor"
   },
   "adminNav": {
     "ariaLabel": "Menú de administración",
@@ -1058,11 +1061,11 @@
         },
         "dataRetention": {
           "heading": "Retención y eliminación",
-          "body": "- Conservamos tus datos para el servicio mientras tu cuenta esté abierta. Cerrar (desactivar) la cuenta no elimina los datos; la cuenta se reabre cuando vuelves a iniciar sesión.\n- Cuando eliminas tu cuenta, tu Steam ID se sustituye por un identificador anónimo; tu nombre visible, foto de perfil, correo electrónico, trade URL, direcciones de billetera guardadas, canales de notificación y los datos de dispositivo e IP de tus registros de sesión se eliminan o se anonimizan.\n- Los registros de inicio de sesión (la hora, la dirección IP y la información del navegador de cada inicio de sesión, y una señal de seguridad derivada de la dirección IP) se conservan durante 1 año desde la fecha de registro, para la seguridad de la cuenta y la detección de cuentas múltiples y fraude, y después se eliminan de forma permanente. Eliminar tu cuenta no los elimina de inmediato; permanecen, vinculados a la cuenta anonimizada, hasta que termina ese plazo.\n- Los intentos de inicio de sesión rechazados también se conservan durante 1 año desde la fecha de registro y después se eliminan de forma permanente. Cuando eliminas tu cuenta, tu Steam ID se borra de estos registros de inmediato; el resto del registro permanece hasta que termina su plazo.\n- Los registros de uso del sitio se conservan durante 180 días y después se eliminan de forma permanente. Cuando eliminas tu cuenta, el vínculo entre estos registros y tu cuenta se elimina de inmediato.\n- El historial de transacciones y los registros de auditoría (movimientos de dinero, historial de cambios de dirección, decisiones del administrador, eventos de seguridad) se conservan indefinidamente tras la eliminación, vinculados a la cuenta anonimizada; son necesarios para disputas, contabilidad, prevención del fraude y obligaciones legales. Las direcciones de billetera y los hashes de transacción de estos registros no se eliminan, porque ya son públicos en la cadena.\n- Los registros sujetos a una obligación legal de conservación se mantienen durante el tiempo que exija dicha obligación."
+          "body": "- Conservamos tus datos para el servicio mientras tu cuenta esté abierta. Cerrar (desactivar) la cuenta no elimina los datos; la cuenta se reabre cuando vuelves a iniciar sesión.\n- Cuando eliminas tu cuenta, el Steam ID del registro de tu cuenta se sustituye por un identificador anónimo; tu nombre visible, foto de perfil, correo electrónico, trade URL, direcciones de billetera guardadas, canales de notificación y los datos de dispositivo e IP de tus registros de sesión se eliminan o se anonimizan.\n- Excepción: en las transacciones en las que eres el comprador, tu Steam ID no se elimina del registro de la transacción y permanece allí después de que elimines tu cuenta. Esto se aplica a las transacciones en las que el vendedor te designó por tu Steam ID y a todos los pedidos del mercado.\n- Los registros de inicio de sesión (la hora, la dirección IP y la información del navegador de cada inicio de sesión, y una señal de seguridad derivada de la dirección IP) se conservan durante 1 año desde la fecha de registro, para la seguridad de la cuenta y la detección de cuentas múltiples y fraude, y después se eliminan de forma permanente. Eliminar tu cuenta no los elimina de inmediato; permanecen, vinculados a la cuenta anonimizada, hasta que termina ese plazo.\n- Los intentos de inicio de sesión rechazados también se conservan durante 1 año desde la fecha de registro y después se eliminan de forma permanente. Cuando eliminas tu cuenta, tu Steam ID se borra de estos registros de inmediato; el resto del registro permanece hasta que termina su plazo.\n- Los registros de uso del sitio se conservan durante 180 días y después se eliminan de forma permanente. Cuando eliminas tu cuenta, el vínculo entre estos registros y tu cuenta se elimina de inmediato.\n- El historial de transacciones y los registros de auditoría (movimientos de dinero, historial de cambios de dirección, decisiones del administrador, eventos de seguridad) se conservan indefinidamente tras la eliminación, vinculados a la cuenta anonimizada; son necesarios para disputas, contabilidad, prevención del fraude y obligaciones legales. Las direcciones de billetera y los hashes de transacción de estos registros no se eliminan, porque ya son públicos en la cadena.\n- Los registros sujetos a una obligación legal de conservación se mantienen durante el tiempo que exija dicha obligación."
         },
         "yourRights": {
           "heading": "Tus derechos",
-          "body": "Conforme al artículo 11 de la KVKK, tienes derecho, dirigiéndote al responsable del tratamiento, a:\n- saber si tus datos personales se tratan,\n- solicitar información si se han tratado,\n- conocer la finalidad del tratamiento y si los datos se usan conforme a dicha finalidad,\n- conocer los terceros, en Türkiye o en el extranjero, a quienes se han transferido,\n- solicitar su corrección si están incompletos o son inexactos,\n- solicitar su eliminación o destrucción,\n- solicitar que las correcciones, eliminaciones o destrucciones se notifiquen a los terceros a quienes se transfirieron,\n- oponerte a un resultado desfavorable para ti derivado de un análisis realizado exclusivamente por sistemas automatizados,\n- reclamar una indemnización si sufres un daño por un tratamiento ilícito.\n\nCómo ejercer tus derechos:\n- Para cerrar o eliminar tu cuenta, usa la sección \"Gestión de la Cuenta\" de la configuración de tu cuenta. Aunque no hayas aceptado el Acuerdo de Usuario, puedes cerrar o eliminar tu cuenta desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa.\n- Para cualquier otra solicitud, escribe a {supportEmail} e incluye el Steam ID de tu cuenta. Antes de atender una solicitud verificamos que la cuenta es tuya (por ejemplo, pidiéndote que inicies sesión con Steam).\n- Respondemos a las solicitudes en un máximo de 30 días y de forma gratuita.\n- Si consideras insuficiente nuestra respuesta, puedes presentar una reclamación ante la Junta turca de Protección de Datos Personales (Kişisel Verileri Koruma Kurulu).\n- Límite del derecho de eliminación: el historial de transacciones y los registros de auditoría se conservan de forma anonimizada, los registros de inicio de sesión y los intentos rechazados (sin el Steam ID) permanecen hasta que termina su plazo de 1 año, y los registros de uso del sitio (ya sin vínculo con tu cuenta) hasta que termina su plazo de 180 días (\"Retención y eliminación\")."
+          "body": "Conforme al artículo 11 de la KVKK, tienes derecho, dirigiéndote al responsable del tratamiento, a:\n- saber si tus datos personales se tratan,\n- solicitar información si se han tratado,\n- conocer la finalidad del tratamiento y si los datos se usan conforme a dicha finalidad,\n- conocer los terceros, en Türkiye o en el extranjero, a quienes se han transferido,\n- solicitar su corrección si están incompletos o son inexactos,\n- solicitar su eliminación o destrucción,\n- solicitar que las correcciones, eliminaciones o destrucciones se notifiquen a los terceros a quienes se transfirieron,\n- oponerte a un resultado desfavorable para ti derivado de un análisis realizado exclusivamente por sistemas automatizados,\n- reclamar una indemnización si sufres un daño por un tratamiento ilícito.\n\nCómo ejercer tus derechos:\n- Para cerrar o eliminar tu cuenta, usa la sección \"Gestión de la Cuenta\" de la configuración de tu cuenta. Aunque no hayas aceptado el Acuerdo de Usuario, puedes cerrar o eliminar tu cuenta desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa.\n- Para cualquier otra solicitud, escribe a {supportEmail} e incluye el Steam ID de tu cuenta. Antes de atender una solicitud verificamos que la cuenta es tuya (por ejemplo, pidiéndote que inicies sesión con Steam).\n- Respondemos a las solicitudes en un máximo de 30 días y de forma gratuita.\n- Si consideras insuficiente nuestra respuesta, puedes presentar una reclamación ante la Junta turca de Protección de Datos Personales (Kişisel Verileri Koruma Kurulu).\n- Límite del derecho de eliminación: el historial de transacciones y los registros de auditoría se conservan vinculados a la cuenta anonimizada (en el registro de las transacciones en las que eres el comprador permanece tu Steam ID), los registros de inicio de sesión y los intentos rechazados (sin el Steam ID) permanecen hasta que termina su plazo de 1 año, y los registros de uso del sitio (ya sin vínculo con tu cuenta) hasta que termina su plazo de 180 días (\"Retención y eliminación\")."
         },
         "security": {
           "heading": "Seguridad",
@@ -1083,6 +1086,10 @@
         "contact": {
           "heading": "Contacto",
           "body": "Para cualquier pregunta o solicitud sobre tus datos personales: {supportEmail}. Los datos del responsable del tratamiento están al final de esta página."
+        },
+        "marketplace": {
+          "heading": "Mercado",
+          "body": "- Cuando pones un artículo a la venta, cualquiera puede ver: tu nombre visible de Steam (se filtran los enlaces y el texto parecido a un Steam ID), el mes en que te uniste a Skinora, tu puntuación de reputación, tu número de ventas completadas, tu tiempo medio de aprobación, tu tasa de entrega y tus artículos a la venta. No se muestran tu Steam ID, el enlace a tu perfil de Steam ni tu foto de perfil.\n- Después de que el vendedor aprueba el pedido, las dos partes ven el perfil de Steam de la otra.\n- En un pedido del mercado, el Steam ID del comprador se escribe en el registro de la transacción y permanece allí aunque se elimine la cuenta.\n- Los pedidos que no llegaron a ser una transacción y los anuncios cerrados se conservan durante 365 días y después se eliminan. Los anuncios retirados por un administrador y los registros de revisión se conservan indefinidamente.\n- El texto que buscas y los filtros que eliges en el mercado no se registran."
         }
       }
     },
@@ -1160,7 +1167,7 @@
         },
         "suspension": {
           "heading": "Suspensión, cierre y eliminación de la cuenta",
-          "body": "- Podemos marcar, suspender o cerrar cuentas que incumplan este Acuerdo o la ley aplicable, o que activen las reglas de fraude o de sanciones. Una cuenta suspendida puede iniciar sesión pero no puede realizar acciones que muevan dinero; los pasos automáticos de las transacciones abiertas continúan, y los pasos que requieren una acción del usuario se cancelan cuando se agota su tiempo.\n- Puedes cerrar (desactivar) o eliminar tu cuenta desde la configuración en cualquier momento. Incluso sin aceptar los términos o una versión actualizada de ellos, puedes hacer lo mismo desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa; primero la transacción debe completarse o cancelarse.\n- Una cuenta cerrada se reabre cuando vuelves a iniciar sesión. Al eliminarla, tus datos personales se eliminan o se anonimizan; el historial de transacciones y los registros de auditoría se conservan de forma anonimizada (Política de Privacidad).\n- El dinero en custodia se gestiona conforme a este Acuerdo aunque la cuenta esté suspendida o cerrada."
+          "body": "- Podemos marcar, suspender o cerrar cuentas que incumplan este Acuerdo o la ley aplicable, o que activen las reglas de fraude o de sanciones. Una cuenta suspendida puede iniciar sesión pero no puede realizar acciones que muevan dinero; los pasos automáticos de las transacciones abiertas continúan, y los pasos que requieren una acción del usuario se cancelan cuando se agota su tiempo.\n- Puedes cerrar (desactivar) o eliminar tu cuenta desde la configuración en cualquier momento. Incluso sin aceptar los términos o una versión actualizada de ellos, puedes hacer lo mismo desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede cerrarse ni eliminarse mientras tenga una transacción activa; primero la transacción debe completarse o cancelarse.\n- Una cuenta cerrada se reabre cuando vuelves a iniciar sesión. Al eliminarla, tus datos personales se eliminan o se anonimizan; el historial de transacciones y los registros de auditoría se conservan vinculados a la cuenta anonimizada; en el registro de las transacciones en las que eres el comprador permanece tu Steam ID (Política de Privacidad).\n- El dinero en custodia se gestiona conforme a este Acuerdo aunque la cuenta esté suspendida o cerrada."
         },
         "changes": {
           "heading": "Cambios",
@@ -1173,6 +1180,10 @@
         "contact": {
           "heading": "Contacto",
           "body": "Envía las preguntas sobre este Acuerdo a {supportEmail}. Los datos del operador están al final de esta página."
+        },
+        "marketplace": {
+          "heading": "Mercado",
+          "body": "En el mercado, el vendedor publica un artículo con su precio en una lista abierta a todos, y el comprador compara las ofertas y hace un pedido al vendedor que elija. Las reglas siguientes se aplican solo a los pedidos del mercado. En todo lo que no se indica aquí (pago, entrega, liquidación, reembolsos, disputas, responsabilidad) se aplican sin cambios las demás secciones de este Acuerdo.\n\n- Anuncio: el vendedor publica solo artículos intercambiables de su propio inventario y fija el precio. El anuncio tiene una duración limitada; Skinora puede revisarlo, ocultarlo o retirarlo indicando el motivo.\n- Pedido: el comprador ve y confirma el precio, la comisión, la tarifa de red si la hay y el total. Si el total cambia, el pedido no se crea y se te pide que confirmes el nuevo total.\n- Aprobación del vendedor: si el vendedor no aprueba el pedido a tiempo (actualmente 30 minutos) o lo rechaza, el pedido se cierra. Hasta que el vendedor apruebe, no se muestra ninguna dirección de pago ni se pide dinero al comprador.\n- Pago: tras la aprobación, el comprador paga dentro del plazo (actualmente 60 minutos). No envíes un nuevo pago cuando el plazo haya terminado; un pago enviado a tiempo dispone de un breve periodo adicional para ser definitivo. Un pago tardío o insuficiente se reembolsa según la sección \"Reembolsos\".\n- Entrega: después del pago, el vendedor envía el artículo directamente al comprador dentro del plazo (actualmente 12 horas). Los plazos quedan fijados para el pedido en el momento de hacerlo.\n- Pago al vendedor: se realiza después del periodo de liquidación. Si el límite diario de envío de la red está completo, el pago espera en cola y se envía cuando hay espacio; la espera no cambia el importe.\n- Límites: el número de anuncios, pedidos abiertos y cancelaciones es limitado. El vendedor que deja repetidamente pedidos sin respuesta, los rechaza o los cancela, y el comprador que deja pedidos sin pagar, no pueden usar el mercado durante un tiempo.\n- Privacidad: hasta que el vendedor apruebe, las partes no ven el perfil de Steam de la otra; después se aplica la sección \"Lo que ve la otra parte\".\n- Skinora puede cerrar el mercado. Los pedidos aprobados se completan; los que esperan aprobación se cierran sin que se pida dinero a nadie."
         }
       }
     },
@@ -1201,7 +1212,8 @@
           "body": "- ¿Qué método de pago aceptan? Solo USDT: en TRON (TRC-20) o en Ethereum (ERC-20). El vendedor elige las redes que acepta y el comprador elige una de ellas.\n- Envié el pago desde la red equivocada. Un pago enviado desde una red EVM distinta de Ethereum (por ejemplo, BNB Smart Chain, Polygon) no cuenta para la transacción y no se reembolsa automáticamente; escríbenos con el ID de la transacción y el hash de la transacción.\n- Envié de menos o de más. Un importe insuficiente no se acepta y se reembolsa; el exceso de un pago de más se reembolsa y la transacción continúa. Los reembolsos van a tu dirección de reembolso menos la tarifa de red del reembolso.\n- ¿Cuánto pago? El comprador paga precio + comisión; en TRON se añade la tarifa de red de TRON. El total a pagar se muestra por separado para cada red en la pantalla de aceptación.\n- ¿Cuándo debe enviar el artículo el vendedor? En las 12 horas siguientes a la verificación del pago. Si no lo hace, la transacción se cancela y tu dinero se reembolsa.\n- Recibí el artículo, ¿y ahora qué? Normalmente nada: Skinora verifica la entrega por sí misma. Si el artículo aparece en tu inventario de Steam pero la página de la transacción sigue esperando la entrega, confirma \"Lo recibí\"; la confirmación registra la entrega y no puede deshacerse. No confirmes antes de ver el artículo.\n- Como vendedor, ¿cuándo me pagan? Como pronto 7 días después de verificarse la entrega: cuando termina la protección de intercambio de 7 días de Steam y el artículo se ve en el inventario del comprador en dos lecturas separadas con al menos 10 minutos de diferencia. Esta espera protege al comprador mientras el intercambio aún puede revertirse. En algunos períodos (por ejemplo, el lanzamiento de prueba) el pago espera la aprobación de un administrador antes de enviarse, lo que puede retrasarlo un poco.\n- ¿Por qué se exige Steam Mobile Authenticator? Si alguna de las partes lo tiene desactivado, Steam retiene el intercambio 15 días, por lo que debe estar activado en ambas. Las cuentas de Steam que no han gastado al menos 5 USD o están en sus primeros 15 días no pueden intercambiar.\n- Voy a pagar desde un exchange en Türkiye. Los exchanges envían el USDT recién comprado a una billetera externa no antes de 48 horas después (72 horas en el primer retiro) y aplican un límite diario; compra el USDT antes de aceptar la transacción. Los detalles están en la sección de MASAK anterior.\n- ¿Cómo elimino mi cuenta? Desde Configuración > Gestión de la Cuenta. Si no has aceptado el Acuerdo de Usuario, desde la opción \"No acepto los términos\" de la pantalla de aceptación. Una cuenta no puede eliminarse mientras tenga una transacción activa.\n- Recibí un mensaje que pide mi contraseña de Steam o las claves de mi billetera. Skinora nunca los pide; no respondas y avísanos."
         }
       }
-    }
+    },
+    "marketplaceDraft": "Esta sección es un borrador y aún no está en vigor."
   },
   "status": {
     "CREATED": "Creado",
@@ -2877,7 +2889,9 @@
       "login": "Iniciar sesión",
       "terms": "Términos del servicio",
       "privacy": "Política de privacidad",
-      "support": "Soporte"
+      "support": "Soporte",
+      "market": "Mercado",
+      "privateSale": "Venta privada"
     }
   },
   "theme": {
@@ -3444,7 +3458,9 @@
       "transactionDetail": "Detalle de la transacción",
       "newTransaction": "Nueva transacción",
       "publicProfile": "Perfil de otro usuario",
-      "other": "Otra página"
+      "other": "Otra página",
+      "market": "Mercado",
+      "privateSale": "Presentación de la venta privada"
     },
     "actions": {
       "SIGN_IN_STEAM": "pulsó acceder con Steam",
@@ -3489,7 +3505,16 @@
       "SUPPORT_CONTACT": "contactó con soporte",
       "ACCOUNT_DEACTIVATE": "empezó a desactivar su cuenta",
       "ACCOUNT_DELETE": "empezó a eliminar su cuenta",
-      "other": "pulsó un botón"
+      "other": "pulsó un botón",
+      "MARKET_OPEN": "Abrió el mercado",
+      "MARKET_SEARCH": "Buscó en el mercado",
+      "MARKET_CATEGORY_OPEN": "Eligió una categoría del mercado",
+      "MARKET_SELL_OPEN": "Pulsó Vender",
+      "MARKET_PRIVATE_SALE_OPEN": "Pasó a la venta privada",
+      "MARKET_ORDERS_OPEN": "Abrió Mis pedidos",
+      "MARKET_SELLING_OPEN": "Abrió el panel de vendedor",
+      "MARKET_OFFERS_BROWSE": "Pulsó Ver ofertas",
+      "MARKET_PRODUCT_OPEN": "Abrió un producto del mercado"
     },
     "actionDetails": {
       "TR": "turco",
@@ -4023,5 +4048,162 @@
         "action": "Si se paró, los plazos y pagos no avanzan; quizá haya que reiniciar el servidor."
       }
     }
+  },
+  "marketCommon": {
+    "nav": {
+      "primary": "Menú del mercado",
+      "categories": "Categorías",
+      "all": "Todos los objetos",
+      "RIFLE": "Rifle",
+      "SNIPER_RIFLE": "Francotirador",
+      "PISTOL": "Pistola",
+      "SMG": "Subfusil",
+      "HEAVY": "Arma pesada",
+      "KNIFE": "Cuchillo",
+      "GLOVES": "Guantes",
+      "privateSale": "Venta privada",
+      "help": "Ayuda",
+      "sell": "Vender",
+      "orders": "Mis pedidos",
+      "selling": "Panel de vendedor",
+      "privateSalePanel": "Panel de venta privada"
+    },
+    "search": {
+      "label": "Buscar en el mercado",
+      "placeholder": "Busca objeto, arma o diseño",
+      "submit": "Buscar"
+    },
+    "footer": {
+      "ariaLabel": "Pie del mercado",
+      "tagline": "Tu pago queda en custodia hasta que el intercambio sea definitivo.",
+      "market": "Mercado",
+      "help": "Ayuda",
+      "legal": "Legal",
+      "support": "Soporte",
+      "faq": "Preguntas frecuentes",
+      "terms": "Acuerdo de Usuario",
+      "privacy": "Política de Privacidad",
+      "disclaimer": "No está afiliado a Valve ni a Steam."
+    },
+    "closed": {
+      "title": "El mercado está cerrado ahora",
+      "description": "Los pedidos ya realizados y aprobados continúan."
+    },
+    "failed": {
+      "title": "No se pudo cargar el mercado",
+      "message": "El problema es nuestro. Vuelve a intentarlo en breve.",
+      "rateLimited": "Demasiadas solicitudes en poco tiempo. Vuelve a intentarlo en un minuto."
+    },
+    "exterior": {
+      "FACTORY_NEW": "Recién fabricado",
+      "MINIMAL_WEAR": "Casi nuevo",
+      "FIELD_TESTED": "Algo desgastado",
+      "WELL_WORN": "Bastante desgastado",
+      "BATTLE_SCARRED": "Deplorable"
+    },
+    "item": {
+      "rarity": "Rareza: {rarity}",
+      "sellerCount": "{count, plural, one {# vendedor} other {# vendedores}}",
+      "lowestPrice": "Precio más bajo",
+      "wear": "Desgaste",
+      "wearValue": "Desgaste {wear}"
+    },
+    "tag": {
+      "cheapest": "El más barato",
+      "hasOrder": "Con pedido",
+      "ownCheapest": "Eres el más barato",
+      "published": "Publicado",
+      "inReview": "En revisión",
+      "hidden": "Oculto",
+      "rejected": "Rechazado",
+      "removed": "Retirado"
+    },
+    "seller": {
+      "fallbackName": "Vendedor",
+      "newSeller": "Vendedor nuevo",
+      "noScore": "Aún sin puntuación",
+      "score": "{score} de puntuación",
+      "sales": "{count, plural, one {# venta} other {# ventas}}",
+      "approval": "Aprueba en {minutes} min de media",
+      "delivery": "Tasa de entrega {rate}"
+    },
+    "network": {
+      "label": "Red",
+      "paused": "Cerrada a nuevos pedidos por ahora",
+      "none": "No hay ninguna red abierta ahora"
+    },
+    "progress": {
+      "label": "Progreso del pedido",
+      "placed": "Pedido realizado",
+      "approval": "Aprobación del vendedor",
+      "payment": "Pago",
+      "delivery": "Entrega",
+      "completed": "Completado",
+      "state": {
+        "done": "hecho",
+        "current": "en curso",
+        "pending": "pendiente",
+        "stopped": "se detuvo aquí"
+      }
+    },
+    "availability": {
+      "label": "Estoy vendiendo",
+      "on": "Activado",
+      "off": "Desactivado"
+    }
+  },
+  "marketHome": {
+    "title": "Mercado",
+    "banner": {
+      "title": "El mercado seguro de objetos de CS2",
+      "subtitle": "Compara vendedores y compra al que prefieras.",
+      "cta": "Ver ofertas"
+    },
+    "promises": {
+      "label": "Cómo te protegemos",
+      "escrowTitle": "Pago en custodia",
+      "escrowText": "El dinero no llega al vendedor hasta que el intercambio sea definitivo.",
+      "approvalTitle": "Aprobación en {minutes} minutos",
+      "approvalText": "Si el vendedor no aprueba, no se te pide dinero.",
+      "costTitle": "Coste claro",
+      "costText": "Ves la comisión del {rate} y el total por adelantado."
+    },
+    "list": {
+      "results": "Resultados de la búsqueda",
+      "count": "{count, plural, one {# producto} other {# productos}}"
+    },
+    "empty": {
+      "title": "Ahora no hay nada a la venta",
+      "description": "Puedes publicar el primer anuncio."
+    },
+    "noResults": {
+      "title": "Ningún objeto coincide con tu búsqueda",
+      "action": "Quitar filtros"
+    },
+    "congested": "Los pedidos nuevos están cerrados temporalmente por alta demanda; se reabrirán solos."
+  },
+  "marketProduct": {
+    "title": "Producto"
+  },
+  "marketSeller": {
+    "title": "Perfil del vendedor"
+  },
+  "marketSell": {
+    "title": "Vender"
+  },
+  "marketCheckout": {
+    "title": "Confirmar la compra"
+  },
+  "marketOrder": {
+    "title": "Pedido"
+  },
+  "marketSelling": {
+    "title": "Panel de vendedor"
+  },
+  "marketOrders": {
+    "title": "Mis pedidos"
+  },
+  "adminMarket": {
+    "title": "Gestión del mercado"
   }
 }
