@@ -13,7 +13,12 @@ import { buttonClasses } from "@/components/ui/Button";
 import { fetchMarketSeller } from "@/lib/api/market";
 import { MARKET_PATHS, signInHref } from "@/lib/market/catalog";
 import { listingsSearch } from "@/lib/market/pageQuery";
-import type { MarketPageAccess, MarketSellerPage, SellerSummary } from "@/lib/market/types";
+import type {
+  MarketListing,
+  MarketPageAccess,
+  MarketSellerPage,
+  SellerSummary,
+} from "@/lib/market/types";
 import { useOwnAnswer } from "@/lib/market/useOwnAnswer";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils/cn";
@@ -23,6 +28,7 @@ import { MarketShell } from "./MarketShell";
 import { ListingCard } from "./ProductCard";
 import { useMeasureTexts } from "./SellerMetrics";
 import { CardGrid, CardSkeletons, LoadingArea } from "./lists";
+import { StatusBox } from "./parts";
 
 export interface MarketSellerProps {
   /** Adresteki satıcı; kimlik biçiminde değilse `null`. */
@@ -54,18 +60,34 @@ export function MarketSeller({ sellerId, access: server, page }: MarketSellerPro
       )}
       {access?.kind === "closed" && <MarketClosed />}
       {access?.kind === "failed" && <MarketFailed reason={access.reason} onRetry={own.retry} />}
-      {access?.kind === "open" && <OpenSeller data={access.data} stale={own.stale} />}
+      {access?.kind === "open" && (
+        <OpenSeller
+          data={access.data}
+          acceptsNewOrders={access.status.acceptsNewOrders}
+          stale={own.stale}
+        />
+      )}
     </MarketShell>
   );
 }
 
-function OpenSeller({ data, stale }: { data: MarketSellerPage; stale: boolean }) {
+function OpenSeller({
+  data,
+  acceptsNewOrders,
+  stale,
+}: {
+  data: MarketSellerPage;
+  acceptsNewOrders: boolean;
+  stale: boolean;
+}) {
   const { seller, isOwn } = data;
   const t = useTranslations("marketSeller");
   const tCommon = useTranslations("marketCommon");
+  const tHome = useTranslations("marketHome");
   const locale = useLocale();
   return (
     <div className="space-y-4">
+      {!acceptsNewOrders && <StatusBox>{tHome("congested")}</StatusBox>}
       {isOwn && (
         <div
           className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4 text-sm text-fg"
@@ -91,7 +113,12 @@ function OpenSeller({ data, stale }: { data: MarketSellerPage; stale: boolean })
           </Link>
         </p>
       </div>
-      <Listings data={data} stale={stale} sellerId={seller.sellerId} />
+      <Listings
+        data={data}
+        acceptsNewOrders={acceptsNewOrders}
+        stale={stale}
+        sellerId={seller.sellerId}
+      />
     </div>
   );
 }
@@ -206,10 +233,12 @@ function Measures({ seller }: { seller: SellerSummary }) {
 
 function Listings({
   data: { listings, isOwn },
+  acceptsNewOrders,
   stale,
   sellerId,
 }: {
   data: MarketSellerPage;
+  acceptsNewOrders: boolean;
   stale: boolean;
   sellerId: string;
 }) {
@@ -226,11 +255,31 @@ function Listings({
     startTransition(() => router.push(address(page), { scroll: false }));
     document.getElementById("listings")?.scrollIntoView?.();
   }
-  /** Kart o ilanla S28'i açar; kendi ilanı satıcı panelinde düzenlenir. */
-  function target(listingId: string) {
-    if (isOwn) return `/${locale}${MARKET_PATHS.selling}`;
+  /**
+   * Kart o ilanla S28'i açar; kendi ilanı satıcı panelinde düzenlenir. Yeni sipariş
+   * alınmıyorken S28 yerine ürün sayfasına gider, satın almaya çağırmaz (04 §7.11).
+   */
+  function cardLink({ listingId, itemSlug }: MarketListing) {
+    if (isOwn) {
+      return {
+        href: `/${locale}${MARKET_PATHS.selling}`,
+        track: "MARKET_LISTING_EDIT",
+        action: t("edit"),
+      };
+    }
+    if (!acceptsNewOrders) {
+      return {
+        href: `/${locale}${MARKET_PATHS.product(itemSlug)}`,
+        track: "MARKET_PRODUCT_OPEN",
+        action: null,
+      };
+    }
     const checkout = MARKET_PATHS.checkout(listingId);
-    return isAuthenticated ? `/${locale}${checkout}` : signInHref(locale, checkout);
+    return {
+      href: isAuthenticated ? `/${locale}${checkout}` : signInHref(locale, checkout),
+      track: "MARKET_BUY_OPEN",
+      action: t("buyNow"),
+    };
   }
 
   return (
@@ -257,12 +306,7 @@ function Listings({
           <CardGrid>
             {listings.items.map((listing) => (
               <li key={listing.listingId} className="min-w-0">
-                <ListingCard
-                  listing={listing}
-                  href={target(listing.listingId)}
-                  track={isOwn ? "MARKET_LISTING_EDIT" : "MARKET_BUY_OPEN"}
-                  action={t(isOwn ? "edit" : "buyNow")}
-                />
+                <ListingCard listing={listing} {...cardLink(listing)} />
               </li>
             ))}
           </CardGrid>

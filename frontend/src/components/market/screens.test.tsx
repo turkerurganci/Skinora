@@ -282,34 +282,45 @@ describe("S24 list", () => {
     expect(within(place).getByRole("alert")).toHaveTextContent("Yalnız sayı yaz");
   });
 
-  it("leaving a range with the mouse applies it with the click, not under it", () => {
+  it("leaving a range with the mouse applies it after the click, not under it", () => {
     vi.useFakeTimers();
     try {
-      draw(home());
-      const price = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
-      const other = panel().getByRole("checkbox", { name: "Souvenir" });
-      const press = (value: string) => {
+      const leave = (value: string, { pressing }: { pressing: boolean }) => {
+        cleanup();
+        nav.push.mockClear();
+        draw(home());
+        const price = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
+        const other = panel().getByRole("checkbox", { name: "Souvenir" });
         fireEvent.change(price, { target: { value } });
-        fireEvent.pointerDown(other);
+        if (pressing) fireEvent.pointerDown(other);
         fireEvent.blur(price, { relatedTarget: other });
+        return other;
       };
-      press("5");
+      const pressed = leave("5", { pressing: true });
       expect(nav.push).not.toHaveBeenCalled();
-      fireEvent.pointerUp(other);
-      fireEvent.click(other);
-      expect(nav.push.mock.calls[0][0]).toBe("/tr/market?priceMin=5");
+      fireEvent.pointerUp(pressed);
+      fireEvent.click(pressed);
+      // The clicked filter first, then the range beside it; once.
       vi.runAllTimers();
-      expect(nav.push).toHaveBeenCalledTimes(2);
+      expect(nav.push.mock.calls.map(([address]) => address)).toEqual([
+        "/tr/market?souvenir=true",
+        "/tr/market?priceMin=5&souvenir=true",
+      ]);
+      // A click that leads elsewhere is not overtaken by the range.
+      leave("6", { pressing: true });
+      const link = screen.getAllByTestId("product-card")[0];
+      link.addEventListener("click", (event) => event.preventDefault());
+      fireEvent.pointerUp(link);
+      fireEvent.click(link);
+      vi.runAllTimers();
+      expect(nav.push).not.toHaveBeenCalled();
       // Let go without a click: applied all the same.
-      nav.push.mockClear();
-      press("7");
+      leave("7", { pressing: true });
       fireEvent.pointerUp(document.body);
       vi.runAllTimers();
       expect(lastAddress()).toContain("priceMin=7");
       // Without the mouse there is nothing to wait for.
-      nav.push.mockClear();
-      fireEvent.change(price, { target: { value: "8" } });
-      fireEvent.blur(price, { relatedTarget: other });
+      leave("8", { pressing: false });
       expect(lastAddress()).toContain("priceMin=8");
     } finally {
       vi.useRealTimers();

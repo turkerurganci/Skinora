@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,7 +19,11 @@ const site = vi.hoisted(() => ({
   address: "/tr",
   /** False: a navigation has started and has not arrived yet. */
   arrives: true,
-  move: (() => {}) as (address: string) => void,
+  redraw: () => {},
+  move(address: string) {
+    site.address = address;
+    site.redraw();
+  },
   push(address: string) {
     if (site.arrives) site.move(address);
   },
@@ -73,11 +77,13 @@ const ACCESS: MarketHomeAccess = {
 };
 
 function Site() {
-  const [address, setAddress] = useState(site.address);
-  site.move = (next) => {
-    site.address = next;
-    setAddress(next);
-  };
+  const address = useSyncExternalStore(
+    (redraw) => {
+      site.redraw = redraw;
+      return () => {};
+    },
+    () => site.address,
+  );
   const [path, search] = address.split("?");
   if (path !== "/tr" && path !== "/tr/market") return <p>elsewhere</p>;
   const query = parseMarketHomeQuery(Object.fromEntries(new URLSearchParams(search)));

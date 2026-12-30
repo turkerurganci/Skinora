@@ -169,6 +169,7 @@ export const asProductPage = parser((data): MarketProductPage => {
   const product = fields(answer.product);
   const offers = page(answer.offers, offer);
   const cheapest = answer.cheapestOffer == null ? null : fields(answer.cheapestOffer);
+  const cheapestRow = offers.items.find((o) => o.listingId === cheapest?.listingId);
   return {
     product: {
       ...itemLook(product),
@@ -189,7 +190,8 @@ export const asProductPage = parser((data): MarketProductPage => {
       networkFeeAmount: text(cheapest.networkFeeAmount),
       totalAmount: text(cheapest.totalAmount),
       seller: seller(cheapest.seller),
-      isOwn: offers.items.some((o) => o.isOwn && o.listingId === cheapest.listingId),
+      isOwn: cheapestRow?.isOwn === true,
+      severalNetworks: cheapestRow ? cheapestRow.sellableNetworks.length > 1 : null,
     },
     offers,
   };

@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
@@ -36,12 +37,30 @@ import { marketNetworkLabel } from "./NetworkChoice";
 export interface MarketFiltersProps {
   query: MarketHomeQuery;
   onChange: (next: MarketHomeQuery) => void;
+  /** Goes up when what is typed but not applied has to go too; `onClear` asks for it. */
+  clearings: number;
+  onClear: () => void;
   networks: MarketNetworkStatus[];
   exteriorCounts: Record<string, number> | null;
   /** Products of the current answer; null while it is on its way or did not come. */
   resultCount: number | null;
   open: boolean;
   onClose: () => void;
+}
+
+/** From here the panel stands beside the list (`lg`). */
+const WIDE = "(min-width: 1024px)";
+
+function useWideScreen(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia?.(WIDE);
+      media?.addEventListener("change", changed);
+      return () => media?.removeEventListener("change", changed);
+    },
+    () => window.matchMedia?.(WIDE).matches ?? false,
+    () => false,
+  );
 }
 
 /**
@@ -53,6 +72,8 @@ export interface MarketFiltersProps {
 export function MarketFilters({
   query,
   onChange,
+  clearings,
+  onClear,
   networks,
   exteriorCounts,
   resultCount,
@@ -64,29 +85,29 @@ export function MarketFilters({
   const panel = useRef<HTMLElement>(null);
   const titleId = useId();
   const change = (part: Parameters<typeof withFilters>[1]) => onChange(withFilters(query, part));
-  const filtersInPanel = panelFilterCount(query);
+  const wide = useWideScreen();
+  // Beside the list it is never a dialog, whoever opened it.
+  const dialog = open && !wide;
 
   useEffect(() => {
-    if (!open) return;
+    if (open && wide) onClose();
+  }, [open, wide, onClose]);
+
+  useEffect(() => {
+    if (!dialog) return;
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     panel.current?.focus();
-    // Wide enough for the panel to stand beside the list: no longer a dialog.
-    const wide = window.matchMedia?.("(min-width: 1024px)");
-    const onWide = () => wide.matches && onClose();
-    wide?.addEventListener("change", onWide);
     return () => {
-      wide?.removeEventListener("change", onWide);
       document.body.style.overflow = overflow;
       // Looked up when closing: a first filter at `/` draws the page anew at
       // `/market` and takes the button that opened the panel with it.
       document.querySelector<HTMLElement>("[aria-controls=market-filters]")?.focus();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
-  }, [open]);
+  }, [dialog]);
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!open) return;
+    if (!dialog) return;
     if (event.key === "Escape") onClose();
     if (event.key === "Tab") keepFocusInside(event, panel.current!);
   }
@@ -99,6 +120,15 @@ export function MarketFilters({
     else onClose();
   }
 
+  function clear() {
+    onClear();
+    const { problems } = query;
+    // Nothing of the panel in the address: what was typed is all there is to clear.
+    if (panelFilterCount(query) > 0 || problems.wear || problems.price || problems.filter) {
+      onChange(withoutPanelFilters(query));
+    }
+  }
+
   const weapons: readonly string[] = query.category ? CATEGORY_WEAPONS[query.category] : [];
   const weaponOptions =
     query.weapon && !weapons.includes(query.weapon) ? [...weapons, query.weapon] : weapons;
@@ -108,8 +138,8 @@ export function MarketFilters({
       ref={panel}
       id="market-filters"
       aria-labelledby={titleId}
-      role={open ? "dialog" : undefined}
-      aria-modal={open || undefined}
+      role={dialog ? "dialog" : undefined}
+      aria-modal={dialog || undefined}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-testid="market-filters"
@@ -172,8 +202,20 @@ export function MarketFilters({
             </Check>
           ))}
         </Group>
-        <Range kind="wear" title={t("wear")} query={query} onApply={onChange} />
-        <Range kind="price" title={t("price")} query={query} onApply={onChange} />
+        <Range
+          key={`wear-${clearings}`}
+          kind="wear"
+          title={t("wear")}
+          query={query}
+          onApply={onChange}
+        />
+        <Range
+          key={`price-${clearings}`}
+          kind="price"
+          title={t("price")}
+          query={query}
+          onApply={onChange}
+        />
 
         <Group title={t("seller")}>
           <Check checked={query.topRated} onChange={(topRated) => change({ topRated })}>
@@ -212,8 +254,9 @@ export function MarketFilters({
       <div className="flex shrink-0 gap-3 border-t border-line p-4 lg:hidden">
         <button
           type="button"
-          onClick={() => onChange(withoutPanelFilters(query))}
-          disabled={filtersInPanel === 0}
+          // Never disabled: a wrong range that was typed is not in the address, and a
+          // button that goes dead under the finger takes the focus with it.
+          onClick={clear}
           className={buttonClasses({ variant: "secondary", size: "lg" })}
           data-track="MARKET_FILTER_CLEAR"
         >
@@ -300,6 +343,54 @@ function Check({
 }
 
 /**
+ * Runs `action` when a field is left. Left by pressing the mouse on something
+ * else, it waits until that click has done its work: applying a range may draw
+ * the page anew, and a button that is replaced between press and release is not
+ * clicked. A click that leads to another page takes the range's place.
+ */
+function useWhenReleased(action: () => void): () => void {
+  const latest = useRef(action);
+  const pressed = useRef(false);
+  const waiting = useRef<AbortController | null>(null);
+  useEffect(() => {
+    latest.current = action;
+  });
+  useEffect(() => {
+    const listening = new AbortController();
+    const options = { capture: true, signal: listening.signal };
+    window.addEventListener("pointerdown", () => (pressed.current = true), options);
+    for (const end of ["pointerup", "pointercancel"]) {
+      window.addEventListener(end, () => (pressed.current = false), options);
+    }
+    return () => {
+      listening.abort();
+      waiting.current?.abort();
+    };
+  }, []);
+
+  return () => {
+    if (!pressed.current) return action();
+    waiting.current?.abort();
+    const wait = (waiting.current = new AbortController());
+    const run = () => {
+      if (wait.signal.aborted) return;
+      wait.abort();
+      latest.current();
+    };
+    const { signal } = wait;
+    // On the window: after the clicked filter, whose change the range is added to.
+    // Next's links prevent the default when they take the visitor elsewhere.
+    window.addEventListener("click", (e) => (e.defaultPrevented ? wait.abort() : run()), {
+      signal,
+    });
+    // Let go elsewhere: no click comes.
+    for (const end of ["pointerup", "pointercancel"]) {
+      window.addEventListener(end, () => setTimeout(run), { capture: true, signal });
+    }
+  };
+}
+
+/**
  * Two numbers that are applied together: with Enter, with the button, or by
  * leaving the pair. A wrong pair says so under the fields and is not applied.
  */
@@ -341,12 +432,14 @@ function Range({
     );
   }
 
+  const applyWhenReleased = useWhenReleased(apply);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     apply();
   }
   function onBlur(event: FocusEvent<HTMLFormElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget)) apply();
+    if (!event.currentTarget.contains(event.relatedTarget)) applyWhenReleased();
   }
 
   return (
@@ -382,11 +475,20 @@ function Range({
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {wrong && (
-          <p id={errorId} role="alert" className="mt-1.5 text-xs text-danger-text">
-            {t(wrong === "order" ? "errors.order" : `errors.${kind}`)}
-          </p>
-        )}
+        {/* As high as its longest message from the start: a message that comes up
+            must not push the next filter away from under the pointer. */}
+        <div className="mt-1.5 grid text-xs *:[grid-area:1/1]" data-testid="range-message">
+          {(["order", kind] as const).map((message) => (
+            <span key={message} aria-hidden="true" className="invisible">
+              {t(`errors.${message}`)}
+            </span>
+          ))}
+          {wrong && (
+            <p id={errorId} role="alert" className="text-danger-text">
+              {t(wrong === "order" ? "errors.order" : `errors.${kind}`)}
+            </p>
+          )}
+        </div>
       </Group>
     </form>
   );

@@ -29,7 +29,12 @@ import {
 } from "@/lib/market/homeQuery";
 import type { MarketHomeAccess, MarketProductList, MarketStatus } from "@/lib/market/types";
 import { useOwnAnswer } from "@/lib/market/useOwnAnswer";
-import { MARKET_VIEWS, rememberMarketView, type MarketView } from "@/lib/market/view";
+import {
+  MARKET_VIEWS,
+  rememberMarketView,
+  startingMarketView,
+  type MarketView,
+} from "@/lib/market/view";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils/cn";
 import { formatPercent } from "@/lib/utils/format";
@@ -39,7 +44,7 @@ import { MarketShell } from "./MarketShell";
 import { ProductCard, ProductRow } from "./ProductCard";
 import { CardGrid, CardSkeletons, SortSelect } from "./lists";
 import { StatusBox } from "./parts";
-import { addressChanged, isChangingAddress, useMarketFilters } from "./useMarketFilters";
+import { useMarketFilters } from "./useMarketFilters";
 
 export interface MarketHomeProps {
   /** Sunucunun bu ziyaretçi için aldığı yanıt; ilk HTML bundan çizilir. */
@@ -115,12 +120,13 @@ function OpenHome({
   const t = useTranslations("marketHome");
   const tNav = useTranslations("marketCommon.nav");
   const filters = useMarketFilters(settled);
-  const { query, go } = filters;
+  const { query, go, panelOpen, setPanelOpen } = filters;
   const pending = filters.pending || stale;
-  const [view, setView] = useState(initialView);
-  // `/`'da değişen ilk süzgeç aynı ekranı `/market`'te yeniden kurar; panel açık kalır.
-  const [panelOpen, setPanelOpen] = useState(isChangingAddress);
-  useEffect(addressChanged, []);
+  const [view, setView] = useState(() => startingMarketView(initialView));
+  // Artınca paneldeki aralık alanları baştan kurulur: yazılıp uygulanmamış yanlış
+  // aralık adreste yoktur, "temizle" onu yalnız böyle siler.
+  const [clearings, setClearings] = useState(0);
+  const forgetTyped = () => setClearings((n) => n + 1);
 
   const filterCount = panelFilterCount(query);
   // Tanıtım yalnız süzülmemiş ilk sayfada (04 §7.9).
@@ -147,6 +153,8 @@ function OpenHome({
         <MarketFilters
           query={query}
           onChange={go}
+          clearings={clearings}
+          onClear={forgetTyped}
           networks={status.networks}
           exteriorCounts={products?.exteriorCounts ?? null}
           resultCount={pending || !products ? null : products.totalCount}
@@ -207,7 +215,7 @@ function OpenHome({
             <CardSkeletons rows={view === "list"} />
           ) : access.products === null ? (
             access.reason === "invalidQuery" ? (
-              <InvalidQuery query={query} />
+              <InvalidQuery query={query} onClear={forgetTyped} />
             ) : (
               <MarketFailed reason={access.reason} onRetry={retry} />
             )
@@ -219,6 +227,7 @@ function OpenHome({
               acceptsNewOrders={status.acceptsNewOrders}
               firstPage={marketHomePath({ ...query, page: 1 })}
               onPage={openPage}
+              onClear={forgetTyped}
             />
           )}
         </section>
@@ -275,6 +284,7 @@ function Products({
   acceptsNewOrders,
   firstPage,
   onPage,
+  onClear,
 }: {
   products: MarketProductList;
   view: MarketView;
@@ -282,6 +292,7 @@ function Products({
   acceptsNewOrders: boolean;
   firstPage: string;
   onPage: (page: number) => void;
+  onClear: () => void;
 }) {
   const t = useTranslations("marketHome");
   const locale = useLocale();
@@ -328,19 +339,20 @@ function Products({
     );
   }
   return filtered ? (
-    <EmptyState title={t("noResults.title")} action={<ClearAll />} />
+    <EmptyState title={t("noResults.title")} action={<ClearAll onClear={onClear} />} />
   ) : (
     <NothingOnSale acceptsNewOrders={acceptsNewOrders} />
   );
 }
 
 /** Süzgeci, aramayı ve sıralamayı bırakıp en baştan. */
-function ClearAll() {
+function ClearAll({ onClear }: { onClear: () => void }) {
   const t = useTranslations("marketHome.noResults");
   const locale = useLocale();
   return (
     <Link
       href={`/${locale}${MARKET_PATHS.home}`}
+      onClick={onClear}
       className={buttonClasses({ variant: "secondary" })}
       data-track="MARKET_FILTER_CLEAR"
     >
@@ -378,7 +390,13 @@ function NothingOnSale({ acceptsNewOrders }: { acceptsNewOrders: boolean }) {
 }
 
 /** Adres anlaşılamadı; hiçbir ürün sorulmadı. Nedeni burada, panel kapalıyken de yazar. */
-function InvalidQuery({ query: { problems } }: { query: MarketHomeQuery }) {
+function InvalidQuery({
+  query: { problems },
+  onClear,
+}: {
+  query: MarketHomeQuery;
+  onClear: () => void;
+}) {
   const t = useTranslations("marketHome");
   const range = (["price", "wear"] as const).find((kind) => problems[kind]);
   const description = problems.search
@@ -397,7 +415,7 @@ function InvalidQuery({ query: { problems } }: { query: MarketHomeQuery }) {
       <EmptyState
         title={t(problems.search ? "invalid.searchTitle" : "invalid.title")}
         description={description}
-        action={<ClearAll />}
+        action={<ClearAll onClear={onClear} />}
       />
     </div>
   );

@@ -129,7 +129,8 @@ export function ListingCard({
   listing: MarketListing;
   href: string;
   track: string;
-  action: string;
+  /** Yoksa kart yalnız eşyayı ve fiyatı gösterir. */
+  action: string | null;
 }) {
   const t = useTranslations("marketCommon");
   const exterior = asItemExterior(listing.exterior);
@@ -143,7 +144,7 @@ export function ListingCard({
         .filter(Boolean)
         .join(" · ")}
       price={formatMarketPrice(listing.price)}
-      note={<span className="font-medium text-accent-text">{action}</span>}
+      note={action && <span className="font-medium text-accent-text">{action}</span>}
     />
   );
 }

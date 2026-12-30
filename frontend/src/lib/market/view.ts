@@ -11,6 +11,16 @@ export function parseMarketView(value: string | null | undefined): MarketView {
   return value === "list" ? "list" : "grid";
 }
 
+/**
+ * The view to start with. A page reached with the back button is drawn from an
+ * answer older than the last choice, so in the browser the cookie is asked first.
+ */
+export function startingMarketView(inAnswer: MarketView): MarketView {
+  if (typeof document === "undefined") return inAnswer;
+  const saved = document.cookie.match(new RegExp(`(?:^|; )${MARKET_VIEW_COOKIE}=(\\w+)`));
+  return saved ? parseMarketView(saved[1]) : inAnswer;
+}
+
 export function rememberMarketView(view: MarketView): void {
   document.cookie = `${MARKET_VIEW_COOKIE}=${view}; path=/; max-age=31536000; samesite=lax`;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useTransition, type ReactNode } from "react";
+import { Fragment, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -85,6 +85,7 @@ function OpenProduct({
   const router = useRouter();
   const [moving, startTransition] = useTransition();
   const pending = moving || stale;
+  const severalNetworks = useSeveralNetworks(cheapestOffer);
   const address = (next: OffersQuery) =>
     `/${locale}${MARKET_PATHS.product(product.itemSlug)}${offersSearch(next)}`;
   const go = (next: OffersQuery) =>
@@ -111,10 +112,7 @@ function OpenProduct({
           product={product}
           offer={cheapestOffer}
           status={status}
-          // Teklifin kabul ettiği ağlar yalnız kendi satırında yazar.
-          severalNetworks={offers.items.some(
-            (o) => o.listingId === cheapestOffer?.listingId && o.sellableNetworks.length > 1,
-          )}
+          severalNetworks={severalNetworks}
         />
       </div>
       {offers.totalCount > 0 && (
@@ -179,6 +177,19 @@ function OpenProduct({
       )}
     </div>
   );
+}
+
+/**
+ * En ucuz teklif birden çok ağ kabul ediyor mu? Bunu yalnız teklifin kendi satırı
+ * söyler; satırın olmadığı sayfada, önceki sayfada görülen hatırlanır. Hiç
+ * görülmediyse bilinmez ve not yazılmaz.
+ */
+function useSeveralNetworks(offer: MarketCheapestOffer | null): boolean {
+  const [seen, setSeen] = useState(offer);
+  if (offer && offer.severalNetworks !== null && offer !== seen) setSeen(offer);
+  if (!offer) return false;
+  const remembered = seen?.listingId === offer.listingId ? seen.severalNetworks : null;
+  return (offer.severalNetworks ?? remembered) === true;
 }
 
 /** Aynı silahın listesi; silahı bilinmiyorsa kategorinin, o da yoksa bütün liste. */

@@ -84,6 +84,8 @@ export interface MarketCheapestOffer {
   seller: SellerSummary;
   /** Not a field of MK3: read from the offers. */
   isOwn: boolean;
+  /** The same; null when its row is not in this answer. */
+  severalNetworks: boolean | null;
 }
 
 export interface MarketProduct {

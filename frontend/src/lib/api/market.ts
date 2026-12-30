@@ -87,15 +87,21 @@ export async function fetchMarketProduct(
   if (!cheapestOffer || offers.items.some((o) => o.listingId === cheapestOffer.listingId)) {
     return page;
   }
-  // MK3 does not say whose the cheapest offer is, and another order or page may
-  // not carry its row. It is always the first row of the default order.
+  // MK3 says neither whose the cheapest offer is nor which networks it takes, and
+  // another order or page may not carry its row. It is always the first row of the default order.
   const first = await fetchPage(
     page.status,
     productApiPath(itemSlug, { sort: "price", page: 1 }),
     asProductPage,
   );
-  const isOwn = first.kind === "open" && first.data.cheapestOffer?.isOwn === true;
-  return { ...page, data: { ...page.data, cheapestOffer: { ...cheapestOffer, isOwn } } };
+  const firstCheapest = first.kind === "open" ? first.data.cheapestOffer : null;
+  const isOwn = firstCheapest?.isOwn === true;
+  const severalNetworks =
+    firstCheapest?.listingId === cheapestOffer.listingId ? firstCheapest.severalNetworks : null;
+  return {
+    ...page,
+    data: { ...page.data, cheapestOffer: { ...cheapestOffer, isOwn, severalNetworks } },
+  };
 }
 
 /** S26. */
