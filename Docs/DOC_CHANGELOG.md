@@ -512,6 +512,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-30 (**Çöp token düzeltmesi — v3.81 (⚠ PARA):** §3.4'e "Deftere sığmayan bildirim": satırın alamayacağı tutar, olay sırası ya da metin kaydedilmez, cevap 200 `Invalid`, uyarı log'unda ham tutar + token + hash; dört gelen yolda aynı kural. TRON'da sahte token'ın basamak sayısı 0–255 aynen yazılır, okunamayanı bildirilmez. §11.4: böyle bir transferin ilerleme değerine etkisi. Rapor: `TASK_REPORTS/FIX_SPAM_TOKEN_AMOUNT_REPORT.md`.)
+
 2026-12-29 (**T179 doğrulama tur 2 düzeltmesi — v3.80 (⚠ PARA):** §3.3b arama kontratsız istenir; iki servis `expectedFromAddress` alır, başka cüzdanla imzalamaz (`HOT_WALLET_MISMATCH`); §3.7.6 günlükte kaydı olmayan geri dönmüş hash'in kolu ve `REVERTED_HASH_NOT_FINAL` yazıldı; §11.5 kod kümeleri.)
 
 2026-12-29 (**T179 doğrulama tur 1 düzeltmesi — v3.80 (⚠ PARA):** §11.5: "bekle" cevabından önce nonce okunur, günlük gerideyse `JOURNAL_BEHIND_CHAIN` döner. §3.3b: zincir araması gerçek uçta ölçüldü.)

@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.80** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §3.3b TRON zincir araması; §3.7.6 geri dönenin yerine yeni imza ve imza günlüğü okuması. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.81** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — Çöp token düzeltmesi (⚠ PARA): §3.4 deftere sığmayan gelen transfer kaydedilmez, taramayı durdurmaz; §11.4 sonucu. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -881,6 +881,19 @@ Filtresiz sonuçtan, beklenen token kontratı dışında kalan transferler aşa�
 | Transfer tutarı < minimum iade eşiği (2× gas fee) | Desteklenen token olsa bile iade yapılmaz — log + admin alert. Eşik çarpanı ağ başına bir ayardır (öneriyle kaydedildi — ⚠) — **uygulandı (T149):** TRON `min_refund_threshold_ratio`, Ethereum `blockchain.ethereum.min_refund_threshold_ratio` (06 §3.17) |
 
 > **Gerekçe:** Deposit adresleri public olduğundan üçüncü taraflar spam/dust token gönderebilir. Tüm bilinmeyen token'ları otomatik refund'a sokmak TRX/Energy tüketir ve operasyonel DoS yüzeyi oluşturur. Yalnızca desteklenen token'lar (USDT/USDC) otomatik iade akışına girer. F8'de ödeme token'ı yalnız USDT olduğu için izin listesindeki "beklenenden farklı" token pratikte USDC'dir. Ethereum'un izin listesi aynı kuralı izler (§3.7.4).
+
+**Deftere sığmayan bildirim (⚠ PARA; iki ağ, dört gelen yol: ödeme, yanlış token, sahte token, geç ödeme).** Gelen transferin değerleri zincirden gelir; sahte token'da hepsini token'ı yapan belirler. Satırın alamayacağı bir değer her denemede aynı hatayı verir. Bu yüzden backend böyle bir bildirimi kaydetmez, hata da (5xx) dönmez: cevap 200 ve `Invalid`'dir. 5xx yalnız "sonra yeniden dene" demektir; servis o bildirimi yineler ve arkasındaki ödemeler bekler.
+
+| Değer | Kaydedilmeyen |
+|---|---|
+| Tutar | Sayı olarak okunamayan, eksi, ya da 6 basamağa yuvarlanınca 999.999.999.999,999999'u aşan. Tutar **kırpılmaz**, yerine başka sayı yazılmaz |
+| Olay sırası | Eksi |
+| Metinler | İşlem hash'i 100'den, gönderen ya da alıcı adresi 50'den, yazılacak token adresi 50'den uzun |
+
+- Sınırlar tek yerdedir (`IncomingTransferLimits`) ve veritabanı modelinden okunur. Uyarı log'una ham tutar, token adresi, işlem hash'i ve neden yazılır.
+- 6 basamaktan uzun kesir sığmama değildir: eskisi gibi 6 basamağa yuvarlanır. 0 tutar da kaydedilir.
+- **Beklenen token'da** da kural aynıdır: `Invalid` alan ödemenin satırı yoktur, ardından gelen `payment-confirmed` `Unknown` alır, sipariş ödeme beklemeye devam eder. Bu sessiz kalmaz: Ethereum'da §11.4'teki para alarmı (T198), iki ağda da günlük defter mutabakatı (05 §3.3) farkı gösterir. Gerçek USDT'de bu büyüklükte bir transfer beklenmez.
+- **TRON'da sahte token'ın basamak sayısı** (`token_info.decimals`) kontratın söylediğidir. 0–255 (kontratın döndürebileceği bütün değerler) aynen yazılır. Bunun dışındaki ya da okunamayan bir değerle doğru tutar yazılamaz: o transfer bildirilmez, bir kez uyarı log'una yazılır, tarama sürer. Alan hiç yoksa eskisi gibi 6 sayılır. Beklenen token'da ve izin listesindeki token'larda kural değişmedi: okunamayan tutar bildirilmez, o adresin yoklaması yeniden denenir.
 
 > **Not:** İki ayrı çağrı yerine tek filtresiz çağrı + uygulama tarafı ayrıştırma da teknik olarak mümkündür. Ancak ayrı çağrılar tercih edilir: birincil sorgu `contract_address` filtresiyle daha az veri döner ve daha hızlıdır; wrong-token taraması yalnızca ek güvenlik katmanıdır.
 
@@ -2052,6 +2065,7 @@ En çok 100 adres. Cevap servisin belleğinden gelir, sağlayıcıya istek **at�
 
 - **Reddedilen bildirim (⚠ PARA):** bugün iki servis de kalıcı ret (4xx) alan bildirimi düşürüp **işlenmiş sayar** ve ilerler. 200 + `Unknown` / `Invalid` cevabını ise teslim sayar, çünkü gövdeyi okumaz. Bu uçta ikisi de öyle sayılamaz: ödeme backend'e ulaşmamıştır. Değişen taraf **servistir**: gövdedeki `result`'ı okur ve yalnız bu ucun değerinde kullanır. Backend'in cevabı, HTTP kodu ve P2P'nin teslim ve yeniden deneme yolu değişmez; backend 4xx dönseydi P2P'nin bildirimleri de etkilenirdi. Reddedilen bildirim siparişin beklenen token'ıysa servis adresi `REFUSED_EVENT` durumuna alır ve değer ilerlemez. Yanlış ya da sahte token bildirimi aynı yoldan gider ama siparişin ödemesi değildir: onun reddi adresi kilitlemez, yalnız alarm verir; yoksa adrese çöp token yollayan biri siparişin iptalini durdurabilirdi. Alarm: `skinora_*_monitor_refused_events{token_class}` > 0, para seviyesinde. Bildirimin kendisi bugünkü gibi yeniden gönderilmez; yönetici nedeni giderip servisi yeniden başlatınca adres baştan okunur.
 - **TRON'un liste gecikmesi:** TronGrid'in liste ucu, kesinleşmiş bir transferi bir süre göstermeyebilir. Bu gecikme ölçülmedi (§11.10, Ö4). Ölçülene kadar TRON'da değer 60 saniye geriden bildirilir (öneriyle kaydedildi — ⚠). TRON pazar yerinde zaten kapalıdır.
+- **Deftere sığmayan transfer (§3.4):** backend 200 ve `Invalid` döner. Beklenen token'daysa yukarıdaki kural işler: adres `REFUSED_EVENT` olur, sipariş iptal edilmez, para alarmı gelir. Yanlış ya da sahte token'daysa değer ilerler. Bildirimi kalıcı olarak 5xx alan bir transfer ise ilerlemeyi durdurur; Ethereum'da okuma sırası bütün adreslerde ortak olduğu için hepsinde (backlog `UndeliverableReportStopsScan`).
 - **Yeniden başlama:** kayıt bellektedir. Servis açılınca adresler `NOT_WATCHED`, sonra `CATCHING_UP` olur; hiçbir an yanlış `OK` dönmez.
 - **Tek kaynak:** kesinleşme payının uzunluğu (25 ve 5 dakika) ile bu uç ayrı işlerdir. Pay dolmadan iptal yok; pay dolunca da bu uç onaylamadan iptal yok.
 

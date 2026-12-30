@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — T183 ✓ (PR #454, doğrulama tur 1 PASS; F10): pazar yerinin on olayı, 15 bildirim türü, dört dilde metinleri ve tüketicileri; onaydan önce karşı tarafın kimliği hiçbir kanala gitmez. Geçiş yok. Kapanışta reddedilen ilanın metni süren siparişe göre düzeltildi.
+**Son güncelleme:** 2026-12-30 — Çöp token düzeltmesi (PR #PRNO; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı da durdurmaz. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
