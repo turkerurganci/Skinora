@@ -11,11 +11,23 @@ using Skinora.Users.Domain.Entities;
 namespace Skinora.API.Tests.Integration.Marketplace;
 
 /// <summary>
+/// Runs when no other test does. Every server of the process shares one logger: another
+/// test's server that opens or closes meanwhile takes lines away, also only those of one
+/// class, and a leak among them would not be seen.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class AloneWithTheLog
+{
+    public const string Name = "alone with the log";
+}
+
+/// <summary>
 /// T189 (3, 5, 14) — nothing that could lead to the seller's Steam account leaves
 /// the marketplace endpoints: not in an answer, a header, an error or a log line
 /// (02 §24.3, 05 §12.11, 07 §13.3). A task that adds a marketplace endpoint adds
 /// its requests to <see cref="RequestsAsync"/>.
 /// </summary>
+[Collection(AloneWithTheLog.Name)]
 public class MarketPrivacyContractTests : MarketReadTestBase
 {
     private const string RawName = "Zeynep 76561198001899998 steamcommunity.com/id/zeynep-raw";
@@ -253,9 +265,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     [Fact]
     public async Task Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID()
     {
-        // Every server of the process shares one logger, and one closing in another test
-        // silences it, for good or until the next one starts. What was written is checked
-        // each time; a run with a gap proves too little.
+        // No other server is there to silence the log (AloneWithTheLog). Should it have a gap
+        // all the same, what was written is checked, but proves too little.
         string? missing = null;
         for (var attempt = 0; attempt < LogAttempts; attempt++)
         {
@@ -266,7 +277,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Assert.Fail($"No run was logged as a whole; the last one lacks {missing}.");
     }
 
-    private const int LogAttempts = 6;
+    private const int LogAttempts = 3;
 
     private async Task<string> LogOfRequestsAsync()
     {
