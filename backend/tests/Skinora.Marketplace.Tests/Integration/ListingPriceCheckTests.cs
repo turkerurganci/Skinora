@@ -1,0 +1,322 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Skinora.Marketplace.Application.Pricing;
+using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Tests.Common;
+using Skinora.Shared.Enums;
+using Skinora.Shared.Events;
+using Skinora.Users.Domain.Entities;
+using static Skinora.Shared.Enums.MarketplaceListingStatus;
+
+namespace Skinora.Marketplace.Tests.Integration;
+
+/// <summary>T192 (1, 2) — a Steam price that comes after the listing went on sale (02 §24.2, 05 §12.8).</summary>
+public class ListingPriceCheckTests : AdministrationTestBase
+{
+    private const string Second = "27348562892";
+
+    private async Task RunAsync(ServiceProvider? services = null)
+    {
+        await using var own = services is null ? Administration() : null;
+        await AskAsync<IListingPriceCheck, bool>(services ?? own!, async c =>
+        {
+            await c.RunAsync(default);
+            return true;
+        });
+    }
+
+    private Task<MarketplaceListing> SaveOnSaleAsync(Action<MarketplaceListing>? change = null, string asset = Asset)
+    {
+        var listing = Listing(asset);
+        listing.PublishedAt = Now.AddHours(-1);
+        change?.Invoke(listing);
+        return SaveAsync(listing);
+    }
+
+    private Task<MarketplaceReview> ReviewOfAsync(Guid listingId) => ReadAsync<MarketplaceReview>(r => r.ListingId == listingId);
+
+    /// <summary>Steam says 100: more than twice as much, or less than 40, is looked at. The threshold itself is not.</summary>
+    [Theory]
+    [InlineData("200", null)]
+    [InlineData("200.01", MarketplaceReviewReason.PRICE_ABOVE)]
+    [InlineData("40", null)]
+    [InlineData("39.99", MarketplaceReviewReason.PRICE_BELOW)]
+    [InlineData("100", null)]
+    public async Task A_Late_Price_Beyond_A_Threshold_Sends_The_Listing_To_Review(string price, MarketplaceReviewReason? reason)
+    {
+        var amount = decimal.Parse(price, CultureInfo.InvariantCulture);
+        await SetSteamPriceAsync(100m);
+        var listing = await SaveOnSaleAsync(l => l.Price = amount);
+
+        await RunAsync();
+        await RunAsync();
+
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal(amount, after.Price);
+        if (reason is null)
+        {
+            Assert.Equal((ACTIVE, amount, listing.ExpiresAt), (after.Status, after.PriceCheckedPrice, after.ExpiresAt));
+            Assert.Equal(0, await CountAsync<MarketplaceReview>());
+            return;
+        }
+        Assert.Equal((IN_REVIEW, null), (after.Status, after.ExpiresAt));
+        var review = await ReviewOfAsync(listing.Id);
+        Assert.Equal((reason.Value, amount, 100m), (review.Reasons, review.PriceAtOpen!.Value, review.SteamPriceAtOpen!.Value));
+        var told = Assert.Single(Published<MarketplaceReviewOpenedEvent>());
+        Assert.Equal((listing.Id, Redline, reason.Value), (told.ListingId!.Value, told.ItemName, told.Reasons));
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(20, 49)] // older than 48 hours: no price to compare with
+    public async Task Without_A_Usable_Price_Nothing_Is_Decided(int? steamPrice, int ageHours)
+    {
+        await SetSteamPriceAsync(steamPrice, TimeSpan.FromHours(ageHours));
+        var listing = await SaveOnSaleAsync();
+
+        await RunAsync();
+
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal((ACTIVE, null), (after.Status, after.PriceCheckedPrice));
+    }
+
+    [Fact]
+    public async Task A_Checked_Price_Is_Checked_Again_Only_After_It_Changes()
+    {
+        await SetSteamPriceAsync(20m);
+        var listing = await SaveOnSaleAsync(l => l.PriceCheckedPrice = 50m);
+
+        await RunAsync();
+        Assert.Equal(ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+
+        await ChangeAsync(db => db.Set<MarketplaceListing>().ExecuteUpdateAsync(s => s.SetProperty(l => l.Price, 50.01m)));
+        await RunAsync();
+        Assert.Equal(IN_REVIEW, (await ReadListingAsync(listing.Id)).Status);
+    }
+
+    // ---------------- the listing is no longer what it was ----------------
+
+    public static TheoryData<string> OtherStates => ["closed", "removed", "expired", "in review", "waits for its removal"];
+
+    /// <summary>None of these is touched, and no review opens for it.</summary>
+    [Theory]
+    [MemberData(nameof(OtherStates))]
+    public async Task A_Listing_That_Is_Not_On_Sale_Is_Left_Alone(string state)
+    {
+        await SetSteamPriceAsync(20m);
+        Guid id;
+        switch (state)
+        {
+            case "closed": id = (await SaveClosedAsync(MarketplaceListingCloseReason.SOLD)).Id; break;
+            case "removed": id = (await SaveClosedAsync(MarketplaceListingCloseReason.ADMIN_REMOVED)).Id; break;
+            case "expired": id = (await SaveOverdueAsync()).Id; break;
+            case "in review": id = (await SaveInReviewAsync()).Listing.Id; break;
+            default:
+                id = (await SaveReservedAsync()).Listing.Id;
+                await using (var services = Administration()) await RemoveAsync(services, Admin, id);
+                break;
+        }
+        var reviews = await CountAsync<MarketplaceReview>();
+        var before = await ReadListingAsync(id);
+
+        await RunAsync();
+
+        var after = await ReadListingAsync(id);
+        Assert.Equal(
+            (before.Status, before.CloseReason, before.PendingCloseReason, before.PriceCheckedPrice, before.UpdatedAt),
+            (after.Status, after.CloseReason, after.PendingCloseReason, after.PriceCheckedPrice, after.UpdatedAt));
+        Assert.Equal(reviews, await CountAsync<MarketplaceReview>());
+    }
+
+    /// <summary>Its order goes on; the review waits for the end of it (05 §12.3.1).</summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(50)]
+    public async Task A_Reserved_Listing_Keeps_Its_Order(int steamPrice)
+    {
+        await SetSteamPriceAsync(steamPrice);
+        var (listing, order) = await SaveReservedAsync();
+
+        await RunAsync();
+        await RunAsync();
+
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal((RESERVED, order.Id, null), (after.Status, after.ActiveOrderId, after.PendingCloseReason));
+        Assert.Equal(steamPrice == 20 ? null : 50m, after.PriceCheckedPrice);
+        Assert.Equal(steamPrice == 20 ? 1 : 0, await CountAsync<MarketplaceReview>());
+    }
+
+    /// <summary>Something happens between finding the listing and locking it: the answer is about what is there now.</summary>
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("expired")]
+    [InlineData("cheaper")]
+    [InlineData("reserved")]
+    public async Task What_Changes_Before_The_Lock_Is_Seen(string change)
+    {
+        await SetSteamPriceAsync(20m);
+        var listing = await SaveOnSaleAsync();
+        await using var plain = Administration();
+        await using var services = Administration(new BeforeSql("[LockedAt] = @", async () =>
+        {
+            switch (change)
+            {
+                case "removed":
+                    await TransitionAsync(plain, l => l.RemoveBySellerAsync(Seller.Id, listing.Id, Now, default));
+                    break;
+                case "expired":
+                    Clock.Advance(TimeSpan.FromDays(30));
+                    await SetSteamPriceAsync(20m, -TimeSpan.FromDays(30));
+                    break;
+                case "cheaper":
+                    await TransitionAsync(plain, l => l.ChangePriceAsync(Seller.Id, listing.Id, 50m, 30m, null, Now, default));
+                    break;
+                default:
+                    var order = await SaveAsync(Order(listing));
+                    await TransitionAsync(plain, l => l.ReserveAsync(listing.Id, order.Id, 50m, Now, default));
+                    break;
+            }
+        }, times: 1));
+
+        await RunAsync(services);
+
+        var after = await ReadListingAsync(listing.Id);
+        switch (change)
+        {
+            case "removed":
+                Assert.Equal(MarketplaceListingCloseReason.SELLER_REMOVED, after.CloseReason);
+                Assert.Equal(0, await CountAsync<MarketplaceReview>());
+                break;
+            case "expired":
+                Assert.Equal((ACTIVE, null), (after.Status, after.PriceCheckedPrice));
+                Assert.Equal(0, await CountAsync<MarketplaceReview>());
+                break;
+            case "cheaper":
+                // 30 passes; 50 would not have. The result is noted for 30, never for 50.
+                Assert.Equal((ACTIVE, 30m, 30m), (after.Status, after.Price, after.PriceCheckedPrice));
+                Assert.Equal(0, await CountAsync<MarketplaceReview>());
+                break;
+            default:
+                Assert.Equal(RESERVED, after.Status);
+                Assert.Equal(50m, (await ReviewOfAsync(listing.Id)).PriceAtOpen);
+                break;
+        }
+    }
+
+    /// <summary>The seller changes the price while the check of the old one is being written.</summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(50)]
+    public async Task A_Result_For_The_Old_Price_Never_Meets_The_New_One(int steamPrice)
+    {
+        await SetSteamPriceAsync(steamPrice);
+        var listing = await SaveOnSaleAsync();
+        await using var plain = Administration();
+        Task<bool>? changed = null;
+        await using var services = Administration(new BeforeSql(
+            steamPrice == 20 ? "[Status] = N'IN_REVIEW'" : "[PriceCheckedPrice] = @", () =>
+            {
+                changed = TransitionAsync(plain, l => l.ChangePriceAsync(Seller.Id, listing.Id, 50m, 45m, null, Now, default));
+                return GiveWayToAsync(changed);
+            }, times: 1));
+
+        await RunAsync(services);
+
+        // In review the price does not change; on sale the new price waits for its own check.
+        Assert.Equal(steamPrice != 20, await changed!);
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal(
+            steamPrice == 20 ? (IN_REVIEW, 50m, null) : (ACTIVE, 45m, (decimal?)null),
+            (after.Status, after.Price, after.PriceCheckedPrice));
+    }
+
+    // ---------------- errors ----------------
+
+    /// <summary>One seller's listing fails: the others are checked, and it does not come first next time.</summary>
+    [Fact]
+    public async Task One_Listings_Error_Stops_Neither_The_Others_Nor_The_Run()
+    {
+        await SetSteamPriceAsync(20m);
+        var broken = await SaveOnSaleAsync(l => l.PublishedAt = Now.AddHours(-5));
+        User other = null!;
+        await ChangeAsync(async db => other = await MarketplaceSeed.SellerAsync(db));
+        var fine = await SaveOnSaleAsync(l => l.SellerId = other.Id, Second);
+        var log = new CapturedLog();
+        var fails = new BeforeSql("[LockedAt] = @", () => throw new InvalidOperationException($"secret {broken.Id}"), times: 1);
+        await using var services = Selling(s => s.AddLogging(l => l.AddProvider(log)), fails);
+
+        await RunAsync(services);
+
+        Assert.Equal((ACTIVE, IN_REVIEW),
+            ((await ReadListingAsync(broken.Id)).Status, (await ReadListingAsync(fine.Id)).Status));
+        // O7 — the product and the kind of error, nothing of the listing or its seller.
+        var line = Assert.Single(log.Lines);
+        Assert.Contains(Product.Id.ToString(), line, StringComparison.Ordinal);
+        foreach (var secret in new[] { broken.Id.ToString(), Seller.Id.ToString(), Seller.SteamId, Asset, "secret" })
+            Assert.DoesNotContain(secret, line, StringComparison.OrdinalIgnoreCase);
+
+        // Set aside for five minutes, then checked like any other.
+        await RunAsync(services);
+        Assert.Equal(ACTIVE, (await ReadListingAsync(broken.Id)).Status);
+        Clock.Advance(ListingPriceCheckMemory.SetAsideFor);
+        await RunAsync(services);
+        Assert.Equal(IN_REVIEW, (await ReadListingAsync(broken.Id)).Status);
+    }
+
+    [Fact]
+    public async Task When_Everything_Fails_The_Round_Ends_Without_An_Error()
+    {
+        await SetSteamPriceAsync(20m);
+        await ChangeAsync(async db =>
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                var listing = Listing($"2734856300{i}");
+                listing.SellerId = (await MarketplaceSeed.SellerAsync(db)).Id;
+                db.Add(listing);
+            }
+        });
+        var tried = 0;
+        await using var services = Administration(new BeforeSql("[LockedAt] = @", () =>
+        {
+            tried++;
+            throw new InvalidOperationException("the database is gone");
+        }));
+
+        await RunAsync(services);
+
+        Assert.Equal(ListingPriceCheck.FailuresInARow, tried);
+    }
+
+    [Fact]
+    public async Task A_List_That_Cannot_Be_Read_Is_No_Error_For_The_Job()
+    {
+        await using var services = Administration(
+            new BeforeSql("FROM [MarketplaceListings]", () => throw new InvalidOperationException("gone")));
+
+        await RunAsync(services);
+    }
+
+    private sealed class CapturedLog : ILoggerProvider, ILogger
+    {
+        public List<string> Lines { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName.EndsWith(nameof(ListingPriceCheck), StringComparison.Ordinal)
+                ? this : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Lines.Add($"{formatter(state, exception)} {exception}");
+
+        public void Dispose()
+        {
+        }
+    }
+}

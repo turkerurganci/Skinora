@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.31** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-31 — T190: §13.2 ve §13.4'ün yeniden açma kısmı sunucuda; ekranlar T210 ve T212'de. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.32** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-31 — T192: §13.17 ilan ve satıcı incelemesi, ilan kaldırma sunucuda; ekran T213'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -943,7 +943,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.2 Satışa Koyma
 
-> **Durum (T190):** adım 2–10'un sunucu tarafı kodda; ekran (S27) T210'dadır. Yayınlanan ama Steam fiyatı sonradan gelen ilanın denetimi T192'dedir.
+> **Durum (T190):** adım 2–10'un sunucu tarafı kodda; ekran (S27) T210'dadır. Yayınlanan ama Steam fiyatı sonradan gelen ilanın denetimi de kodda (T192).
 
 1. Satıcı "Satışa koy"a basar. Giriş yapmamışsa Steam girişine gider (§2.1) ve bu sayfaya döner
 2. **Sistem kontrolü:** satıcı ilan açabilir mi? Aşağıdakilerden biri varsa nedeni ve ne yapacağı gösterilir, yayın düğmesi kapalı kalır:
@@ -1173,6 +1173,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 **Deneme sınırı:** kendi hesap ya da adres koşulu yüzünden bir saatte 10 kez geçemeyen kullanıcı bir saat deneyemez.
 
 ### 13.17 Yönetici Akışları
+
+> **Durum (T192):** ilan incelemesi, satıcı incelemesinin kararı ve ilan kaldırma sunucuda; ekran (S32) T213'tedir. Yüksek hacim kuralı kodda, onu sipariş anında çağıran "Satın al" T193, onay bekleyen siparişleri kapatan adım T194.
 
 **İlan incelemesi (fiyat sapması, uyuyan hesap, yöneticinin daha önce kaldırdığı eşya):**
 
