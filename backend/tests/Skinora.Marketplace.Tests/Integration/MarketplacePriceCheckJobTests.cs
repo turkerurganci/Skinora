@@ -661,6 +661,68 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Equal(["oldest", "viewed", "refused", "older"], _steam.Asked.Skip(2));
     }
 
+    /// <summary>A 5xx is not a block: the longest-untried request was made, the usual order goes on.</summary>
+    [Fact]
+    public async Task A_5xx_Ends_The_Turn_Of_The_Longest_Untried_Product()
+    {
+        var (instance, viewed) = await BlockedTwiceAsync();
+        _steam.Answer = name => name == "oldest"
+            ? ScriptedSteam.Body("null", HttpStatusCode.InternalServerError)
+            : ScriptedSteam.Price("$1");
+        View(instance, viewed);
+
+        await RunAsync(instance);
+        // The third failure in a row: for a minute only the seller's product is asked.
+        Assert.Equal(["oldest", "viewed"], _steam.Asked);
+        await AdvanceAsync(TimeSpan.FromSeconds(61));
+        await RunAsync(instance);
+
+        Assert.Equal(["oldest", "viewed", "refused", "older"], _steam.Asked);
+    }
+
+    /// <summary>A 429 at that request leaves the turn: the next one is chosen the same way.</summary>
+    [Fact]
+    public async Task A_429_Does_Not_End_The_Turn_Of_The_Longest_Untried_Product()
+    {
+        var (instance, viewed) = await BlockedTwiceAsync();
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync(instance);
+        Assert.Equal(["oldest"], _steam.Asked);
+
+        _steam.Forget();
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        await AdvanceAsync(TimeSpan.FromMinutes(20));
+        View(instance, viewed);
+        await RunAsync(instance);
+
+        Assert.Equal(["older", "viewed", "refused", "oldest"], _steam.Asked);
+    }
+
+    /// <summary>
+    /// With the minute's unviewed room used up only the seller's product is asked: its
+    /// answer is not the longest-untried request, which still comes next.
+    /// </summary>
+    [Fact]
+    public async Task An_Ordinary_Answer_Does_Not_End_The_Turn_Of_The_Longest_Untried_Product()
+    {
+        var browsed = await ProductAsync("browsed", 1m, fetchedHoursAgo: 25);
+        var (instance, viewed) = await BlockedTwiceAsync();
+        for (var i = 0; i < SteamPriceRules.UnviewedRequestsPerMinute; i++) await ProductAsync($"sent {i}");
+        await ChangeAsync(db => db.Set<MarketplaceProduct>().Where(p => p.MarketHashName.StartsWith("sent"))
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SteamPriceAttemptedAt, Now)));
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        View(instance, viewed);
+        await RunAsync(instance);
+        Assert.Equal(["viewed"], _steam.Asked);
+
+        _steam.Forget();
+        await AdvanceAsync(TimeSpan.FromSeconds(61));
+        View(instance, browsed);
+        await RunAsync(instance);
+
+        Assert.Equal(["oldest", "browsed", "refused", "older"], _steam.Asked);
+    }
+
     /// <summary>
     /// 08 §11.9 — Steam refuses some names every time, and the queue puts them first (a
     /// listing waits for the price check, a seller keeps looking): the 20 others are read.
@@ -1026,6 +1088,28 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
 
     /// <summary>How many products whose name starts so were asked for.</summary>
     private int ReadOf(char first) => _steam.Asked.Where(name => name[0] == first).Distinct().Count();
+
+    /// <summary>
+    /// Two blocks, both over, both turns given back: the next request goes to "oldest",
+    /// although "viewed" comes first in the usual order.
+    /// </summary>
+    private async Task<(ServiceProvider Instance, MarketplaceProduct Viewed)> BlockedTwiceAsync()
+    {
+        await ProductAsync("refused", 1m, fetchedHoursAgo: 90);
+        await ProductAsync("oldest", 1m, fetchedHoursAgo: 80);
+        await ProductAsync("older", 1m, fetchedHoursAgo: 70);
+        var viewed = await ProductAsync("viewed", 1m, fetchedHoursAgo: 25);
+        var instance = Instance();
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync(instance);
+        await AdvanceAsync(TimeSpan.FromMinutes(5));
+        View(instance, viewed);
+        await RunAsync(instance);
+        Assert.Equal(["refused", "viewed"], _steam.Asked);
+        await AdvanceAsync(TimeSpan.FromMinutes(10));
+        _steam.Forget();
+        return (instance, viewed);
+    }
 
     private async Task WaitingForCheckAsync(string name)
     {
