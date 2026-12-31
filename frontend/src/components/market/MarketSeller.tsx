@@ -19,7 +19,7 @@ import type {
   MarketSellerPage,
   SellerSummary,
 } from "@/lib/market/types";
-import { useOwnAnswer } from "@/lib/market/useOwnAnswer";
+import { useKnownOwn, useOwnAnswer } from "@/lib/market/useOwnAnswer";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
@@ -72,7 +72,7 @@ export function MarketSeller({ sellerId, access: server, page }: MarketSellerPro
 }
 
 function OpenSeller({
-  data,
+  data: answer,
   acceptsNewOrders,
   stale,
 }: {
@@ -80,7 +80,9 @@ function OpenSeller({
   acceptsNewOrders: boolean;
   stale: boolean;
 }) {
-  const { seller, isOwn } = data;
+  const { seller } = answer;
+  const isOwn = useKnownOwn(answer.isOwn ? [seller.sellerId] : [])(seller.sellerId);
+  const data = { ...answer, isOwn };
   const t = useTranslations("marketSeller");
   const tCommon = useTranslations("marketCommon");
   const tHome = useTranslations("marketHome");

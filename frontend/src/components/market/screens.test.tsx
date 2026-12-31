@@ -336,16 +336,22 @@ describe("S24 list", () => {
         [{}, ""],
         [{ priceMin: "20" }, "20"],
       ] as const) {
-        for (const value of ["60", "abc"]) {
+        for (const [value, touch] of [
+          ["60", false],
+          ["abc", false],
+          ["abc", true],
+        ] as const) {
           cleanup();
           draw(home(), params);
           const price = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
           const link = screen.getAllByTestId("product-card")[0];
           link.addEventListener("click", (event) => event.preventDefault());
           fireEvent.change(price, { target: { value } });
+          // A touch lets go first; the field is left just before the click.
           fireEvent.pointerDown(link);
+          if (touch) fireEvent.pointerUp(link);
           fireEvent.blur(price, { relatedTarget: link });
-          fireEvent.pointerUp(link);
+          if (!touch) fireEvent.pointerUp(link);
           fireEvent.click(link);
           vi.runAllTimers();
           expect(price).toHaveValue(before);

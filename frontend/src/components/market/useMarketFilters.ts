@@ -15,18 +15,44 @@ export interface MarketFilters {
   setPanelOpen: (open: boolean) => void;
 }
 
+interface Move {
+  to: string;
+  /** Never true unless the panel was open; closing it meanwhile takes that back. */
+  panelOpen: boolean;
+  focus: FindControl;
+}
+
 /**
- * The first change at `/` draws the same screen anew at `/market`, and the panel
- * must not close under the visitor's finger. The screen that is leaving writes
- * here where it is going, only while its panel is open; the screen that is drawn
- * at exactly that address starts with the panel open. The one that wrote it
- * takes it back when its panel closes, when the change ends without moving it,
- * and when it leaves the page, wherever it went.
+ * The first change at `/` draws the same screen anew at `/market`. Two things
+ * must survive that: the open panel, and the focus on the control that was used.
+ *   - The leaving screen writes them here, with the address it is going to.
+ *   - Only a screen drawn at exactly that address reads them.
+ *   - The writer clears them when its change ends (moved or not) and when it
+ *     leaves the page, wherever it went.
+ * A value that was typed but not applied is not carried.
  */
-let panelOpenAt: string | null = null;
+let move: Move | null = null;
 const takeBack = () => {
-  panelOpenAt = null;
+  move = null;
 };
+
+type FindControl = () => HTMLElement | undefined;
+const OPENER = "#offers [aria-controls=market-filters]";
+// Known by their place: both screens draw the same ones in the same order.
+const PLACED = `#market-filters :is(button, select, input), ${OPENER}, #offers select`;
+const PAGES = "#offers nav button";
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+const nameOf = (page: HTMLElement) => page.getAttribute("aria-label") ?? page.textContent;
+
+/** How to find the control that has the focus once it is drawn anew. */
+function focusedControl(): FindControl {
+  const used = document.activeElement as HTMLElement;
+  const place = all(PLACED).indexOf(used);
+  if (place >= 0) return () => all(PLACED)[place];
+  if (!all(PAGES).includes(used)) return () => undefined;
+  const name = nameOf(used);
+  return () => all(PAGES).find((page) => nameOf(page) === name);
+}
 
 /** T209 — S24's filters live in the address; every change is a step back can undo. */
 export function useMarketFilters(query: MarketHomeQuery): MarketFilters {
@@ -34,16 +60,26 @@ export function useMarketFilters(query: MarketHomeQuery): MarketFilters {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(query);
-  const [panelOpen, setPanelOpen] = useState(() => panelOpenAt === marketHomePath(query));
+  const [arrived] = useState(() => (move?.to === marketHomePath(query) ? move : null));
+  const [panelOpen, setOpen] = useState(arrived?.panelOpen ?? false);
 
-  const carrying = panelOpen && pending;
-  useEffect(() => (carrying ? takeBack : undefined), [carrying]);
-  // Used up by the screen that read it, also when the change arrived at once.
-  useEffect(takeBack, []);
+  useEffect(() => (pending ? takeBack : undefined), [pending]);
+  useEffect(() => {
+    // Used up by the screen that read it, also when the change arrived at once.
+    takeBack();
+    arrived?.focus()?.focus({ preventScroll: true });
+  }, [arrived]);
+
+  function setPanelOpen(open: boolean) {
+    setOpen(open);
+    if (!open && move?.panelOpen) {
+      move = { ...move, panelOpen: false, focus: () => all(OPENER)[0] };
+    }
+  }
 
   function go(next: MarketHomeQuery) {
     const path = marketHomePath(next);
-    panelOpenAt = panelOpen ? path : null;
+    move = { to: path, panelOpen, focus: focusedControl() };
     startTransition(() => {
       setShown(next);
       router.push(`/${locale}${path}`, { scroll: false });

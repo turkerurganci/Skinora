@@ -1,6 +1,6 @@
 # T209 — Liste, ürün ve satıcı profili ekranları (S24, S25, S26)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor — doğrulama tur 1 FAIL, düzeltildi; yeniden doğrulama bekliyor | **Tarih:** 2026-12-31
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 2 PASS | **Tarih:** 2026-12-31
 
 ---
 
@@ -65,6 +65,21 @@ P2P sayfası, bileşeni ve metni değişmedi; mevcut P2P testleri değiştirilme
 - `/`'da aralık yazıp başka süzgece basınca, liste parmak kalkmadan gelirse tıklama kayboluyordu. Aralık artık tıklamadan sonra uygulanır; tıklama başka sayfaya götürüyorsa uygulanmaz.
 - "Temizle" basılınca kapanıp odağı kaybediyor, sonra Esc paneli kapatmıyordu.
 
+## Doğrulama tur 2 (PASS) ve kapanış düzeltmeleri
+
+Tur 2: PASS, engelleyen bulgu yok, yedi küçük bulgu (S4). Altısı bu PR'da düzeltildi, yedincisi (iki test boşluğu) onlarla kapandı. Kapanış düzeltmeleri bağımsız doğrulamadan geçmedi. Önce testler yazıldı ve değişmemiş kodda koştu: **19 kırmızı** (ayrı commit).
+
+| Bulgu | Düzeltme |
+|---|---|
+| 1 | "Ürünleri göster" yazılı aralıkları kendisi denetler: yanlışsa panel açık kalır, hata görünür, odak alana gider; doğruysa bir kez uygulanır ve panel kapanır. Fare, dokunmatik ve klavyede aynı |
+| 2 | Bağlantıya basılınca aralık alanı adresteki değere döner. Dokunmatikte alan bağlantıdan hemen önce bırakıldığı için kural her bağlantı tıklamasında işler (tarayıcı turunda bulundu) |
+| 3 | `/`'daki ilk değişiklikte odak yeni ekranda aynı denetime verilir: sıralama, süzgeç, sayfa. Panel o sırada kapandıysa odak "Filtrele" düğmesindedir. Panelin açık kalma bilgisiyle aynı değişken taşır |
+| 4 | Hatırlanan ağ bilgisi teklifin ağı ya da toplamı değişince bırakılır |
+| 5 | En ucuzun sahibi, yalnız aynı teklifi anlatan yanıttan alınır |
+| 6 | Öğrenilmiş "kendi ilanı" bilgisi sıralama ve sayfa değişiminde korunur (S25; aynı hata S26'da da vardı, o da düzeldi). Çıkışta ve başka hesapta bırakılır, jeton yenilenince bırakılmaz |
+
+**Aranırken bulunan (düzeltildi):** girişlinin yanıtı tarayıcı belleğinde hesaba bakılmadan tutuluyordu; aynı sekmede başka hesap girerse önceki hesabın "Düzenle"si kısa süre görünebilirdi. Anahtar artık hesabı da taşır.
+
 ## Tarayıcı turu
 
 Derlenmiş sunucu, sahte arka uç, Chromium. 8 sayfa / durum × 5 genişlik (375, 768, 820, 1024, 1280) × 4 dil × 2 tema = 320 görünüm.
@@ -76,7 +91,9 @@ Derlenmiş sunucu, sahte arka uç, Chromium. 8 sayfa / durum × 5 genişlik (375
 | Etkileşim: `/` ve `/market` ayrı, 375 ve 1280 px; sıralama, sayfa, süzgeç, etiket, "Temizle", arama, kategori, geri düğmesi, görünüm, yanlış aralık, genişleme, yarıda kalan ve hata alan gezinme; her adımdan sonra fare tekerleğiyle sayfanın kaydığı ölçülür | 78/78 (eski derlemede 47/78) |
 | Kontrast | 204 çift, AA altı 0 |
 
-İki tur da düzeltmenin son hâliyle derlenen sunucuda koştu. Eski derlemede kalan 31 adımın dördü (yarıda kalan ve hata alan gezinme) ölçüm betiğinin hatasıydı: aradığı bağlantı o sayfada yoktu; betik düzeltildi.
+**Kapanış turu** (yalnız etkileşim; `/` ve `/market`; 375 ve 800 px fare, klavye ve dokunmatik, 1280 px fare ve dokunmatik; S25 üç genişlikte girişli): 230 denetimin 229'u geçti. Kalan biri (`/`, 800 px, aralık uygulandıktan 0,9 sn sonra adres değişmemişti) gecikmeydi: aynı adım 15 sn'ye kadar beklenerek 100 kez yinelendi, hepsi vardı (ortanca 0,24 sn, en uzun 1,4 sn; makine yüklüydü).
+
+Tur 1 sonrasının iki turu o düzeltmenin son hâliyle derlenen sunucuda koştu. Eski derlemede kalan 31 adımın dördü (yarıda kalan ve hata alan gezinme) ölçüm betiğinin hatasıydı: aradığı bağlantı o sayfada yoktu; betik düzeltildi.
 
 ## Bozma denemeleri
 
@@ -113,7 +130,22 @@ Her bozma uygulandı, test koşuldu, geri alındı: **18/18 kırmızı.**
 | Yoğunlukta S26 kartı satın almaya gider | 1 |
 | Telefonda başlık çekilmez / klavyeyle geri inmez | 1 / 1 |
 
-İlk denemede üç bozma yakalanmadı; ikisine test eklendi, biri gereksiz tekrardı ve kaldırıldı.
+**Kapanış: 21/21 kırmızı** (tur 2'nin yakalanmayan 13. ve 20. bozması dahil).
+
+| Bozma | Kırmızı test |
+|---|---|
+| Yanlış aralıkta "göster" paneli kapatır (tur 2'nin 20.'si) / doğru aralığı uygulamaz / iki kez uygular / odağı alana vermez | 8 / 5 / 2 / 6 |
+| Kapanan panel yeni ekranda açık gelir | 4 |
+| Bağlantıya basılınca alan adrese dönmez | 1 |
+| Odak taşınmaz / sayfa düğmesi bulunmaz / bilgi bırakılmaz | 2 / 1 / 4 |
+| Hatırlanan ağ bilgisi yenilenmez (tur 2'nin 13.'sü) | 3 |
+| Ağ / toplam değişince bırakılmaz; başka teklife yazılır; gizlenir ama bırakılmaz | 1 / 1 / 1 / 2 |
+| En ucuzun sahibi teklif kimliğine bakmadan alınır | 1 |
+| "Kendi ilanı" hatırlanmaz (S25 / S26) | 1 / 1 |
+| Oturum değişince bırakılmaz / jeton yenilenince unutulur | 3 / 1 |
+| Bellek hesaba göre ayrılmaz / önceki hesabın yanıtı yer tutar | 1 / 1 |
+
+Tur 1 sonrasında ilk denemede üç bozma yakalanmadı; ikisine test eklendi, biri gereksiz tekrardı ve kaldırıldı.
 
 İlk turdaki 17. bozma ilk denemede yakalanmadı: testteki `AK-47` zaten kayıt biçimine uymuyordu. Test `Negev` ile düzeltildi.
 
@@ -121,7 +153,7 @@ Her bozma uygulandı, test koşuldu, geri alındı: **18/18 kırmızı.**
 
 | Koşu | Sonuç |
 |---|---|
-| Ön yüz vitest | 1145 geçti, 1 atlandı (eski) |
+| Ön yüz vitest | 1176 geçti, 1 atlandı (eski) |
 | Derlenmiş sunucunun HTML'i (`test:html`) | 22/22 |
 | Tip denetimi, lint, prettier, i18n (4 × 3101 anahtar), kontrast | temiz |
 | `TelemetryCatalogParityTests` | 3/3 |
@@ -143,13 +175,15 @@ Yok. **Gerçek uç: yok** — istekler yalnız kendi arka ucumuza gider. Ekranla
 ## Bilinen sınırlar ve emin olmadıklarım
 
 1. "Satın al" ve "Düzenle" S28 ile S30'a gider; o sayfalar T210 ve T212'ye kadar 404 verir.
-2. Girişli kullanıcı kendi ilanında, tarayıcının cevabı gelene kadar kısa süre "Satın al" görür. Cevap gelmezse öyle kalır; kendi ilanını almayı siparişi açan uç engellemelidir (T210'da bakılmalı).
+2. Girişli kullanıcı kendi ilanında, sayfa ilk açıldığında tarayıcının cevabı gelene kadar kısa süre "Satın al" görür. Cevap gelmezse öyle kalır; kendi ilanını almayı siparişi açan uç engellemelidir (plana T210 notu olarak yazıldı).
 3. MK4 nadirlik ve StatTrak alanı vermez; S26 kartında nadirlik karesi çoğu eşyada yoktur, StatTrak yalnız adda yazar. 04 §7.11 "S24 kartları" der.
 4. Silah listesi ön yüzde sabittir (arka uçta kapalı liste yok). Listede olmayan silah arama ve bağlantıyla çalışır; eldivende silah seçimi yoktur.
 5. Girişli kullanıcı S25 ve S26'da sayfa başına bir ya da iki ek istek yapar; 07 §13.1'in sınırından düşer.
 6. Çince, İspanyolca ve İngilizce metinleri anadili konuşan biri okumadı.
 7. "Birden çok ağ" notu: girişsiz ziyaretçi 2. sayfayı doğrudan bağlantıyla açarsa en ucuz teklifin ağları bilinmez, not yazılmaz.
 8. Başlığın telefonda çekilmesinin testi sınıf adlarına bakar; gerçek kaymayı yalnız tarayıcı ölçer.
+9. `/`'daki ilk değişiklik ekranı baştan kurar: yazılıp uygulanmamış aralık değeri ve hata yazısı taşınmaz, yalnız odak taşınır.
+10. Süzgeç etiketi silinince odak taşınmaz (düğme yok olur). `/market`'te sayfa değişince de odak kaybolur: düğmelerin yerine iskelet çizilir. İkisi de tur 2'de bulgu sayılmadı, dokunulmadı.
 
 ## Commit & PR
 

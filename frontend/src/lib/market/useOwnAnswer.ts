@@ -1,7 +1,9 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { userIdOf } from "@/lib/auth/accessToken";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { MarketAccess } from "./types";
 
@@ -13,6 +15,29 @@ export interface OwnAnswer<T> {
   /** The answer on screen belongs to the address before this one. */
   stale: boolean;
   retry: () => void;
+}
+
+/** Who is signed in; the same after the token is renewed. Null when nobody is. */
+function useSignedInUser(): string | null {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const token = useAuthStore((s) => s.accessToken);
+  return isAuthenticated ? (userIdOf(token) ?? token) : null;
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+/**
+ * T209 — whose something is does not change, but every other order and page is
+ * first drawn from the server's answer, which does not know it. What was once
+ * said to be the visitor's own (`ids`) stays so, until somebody else is signed in.
+ */
+export function useKnownOwn(ids: string[]): (id: string) => boolean {
+  const user = useSignedInUser();
+  const [known, setKnown] = useState({ user, ids: NOTHING });
+  const kept = known.user === user ? known.ids : NOTHING;
+  const all = ids.every((id) => kept.has(id)) ? kept : new Set([...kept, ...ids]);
+  if (known.user !== user || all !== kept) setKnown({ user, ids: all });
+  return (id) => all.has(id);
 }
 
 /**
@@ -38,17 +63,21 @@ export function useOwnAnswer<T extends Answer>({
 }): OwnAnswer<T> {
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useSignedInUser();
   const refused = server.kind === "blocked";
   const asking = enabled && isAuthenticated && (always || refused);
   const own = useQuery({
-    queryKey: ["market", ...queryKey],
+    // One person's answer is never drawn for another.
+    queryKey: ["market", user, ...queryKey],
     queryFn: ask,
     enabled: asking,
     retry: false,
     // Prices and offers change; a page that is opened again is asked again.
     staleTime: 0,
     // Only the refused visitor has nothing else to look at meanwhile.
-    placeholderData: refused ? keepPreviousData : undefined,
+    placeholderData: refused
+      ? (previous, query) => (query?.queryKey[1] === user ? previous : undefined)
+      : undefined,
   });
 
   if (!asking) return { access: server, stale: false, retry: () => router.refresh() };

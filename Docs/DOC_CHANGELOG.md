@@ -673,6 +673,8 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
+2026-12-31 (**T209 kapanışı (`plan/11_F10.md` v1.19):** T210'a not: kendi ilanını almayı sipariş ucu da engeller, S28 reddi yazar. Kriter değişmedi. Ana dosya değişmedi.)
+
 2026-12-30 (**T188 kapanışı (`plan/11_F10.md` v1.18):** T190'a not: 200 ürünlük bakılan ürün listesi bütün satıcılar için ortaktır. Başlık cümlesi 150 karakter kuralına indirildi.)
 
 2026-12-30 (**T188 doğrulama tur 1 düzeltmesi (`plan/11_F10.md` v1.18):** T190'a not: istekler dakikaya yayılır mı, bakılan ürüne hak ayrılır mı, 429 yiyen ürünün 1 saat beklemesi. T207'ye not: fiyat okumasının yaşı ölçümü ve alarmı. Ana dosya değişmedi.)

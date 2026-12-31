@@ -27,7 +27,7 @@ import type {
   MarketProductPage,
   MarketStatus,
 } from "@/lib/market/types";
-import { useOwnAnswer } from "@/lib/market/useOwnAnswer";
+import { useKnownOwn, useOwnAnswer } from "@/lib/market/useOwnAnswer";
 import { formatPercent } from "@/lib/utils/format";
 import { MarketBlocked, MarketClosed, MarketFailed, MarketNotFound } from "./MarketAccessScreens";
 import { MarketShell } from "./MarketShell";
@@ -86,6 +86,13 @@ function OpenProduct({
   const [moving, startTransition] = useTransition();
   const pending = moving || stale;
   const severalNetworks = useSeveralNetworks(cheapestOffer);
+  const isOwn = useKnownOwn(
+    [cheapestOffer, ...offers.items].flatMap((offer) => (offer?.isOwn ? offer.listingId : [])),
+  );
+  const marked = <T extends { listingId: string }>(offer: T) => ({
+    ...offer,
+    isOwn: isOwn(offer.listingId),
+  });
   const address = (next: OffersQuery) =>
     `/${locale}${MARKET_PATHS.product(product.itemSlug)}${offersSearch(next)}`;
   const go = (next: OffersQuery) =>
@@ -110,7 +117,7 @@ function OpenProduct({
         <ProductFacts product={product} />
         <CheapestOffer
           product={product}
-          offer={cheapestOffer}
+          offer={cheapestOffer && marked(cheapestOffer)}
           status={status}
           severalNetworks={severalNetworks}
         />
@@ -144,7 +151,7 @@ function OpenProduct({
             </LoadingArea>
           ) : offers.items.length > 0 ? (
             <OfferList
-              offers={offers.items}
+              offers={offers.items.map(marked)}
               exterior={product.exterior}
               acceptsNewOrders={status.acceptsNewOrders}
             />
@@ -181,15 +188,18 @@ function OpenProduct({
 
 /**
  * En ucuz teklif birden çok ağ kabul ediyor mu? Bunu yalnız teklifin kendi satırı
- * söyler; satırın olmadığı sayfada, önceki sayfada görülen hatırlanır. Hiç
- * görülmediyse bilinmez ve not yazılmaz.
+ * söyler; satırın olmadığı sayfada, önceki sayfada görülen hatırlanır. Teklifin
+ * ağı ya da toplamı değiştiyse görülen eskimiştir, bırakılır. Bilinmiyorsa not
+ * yazılmaz.
  */
 function useSeveralNetworks(offer: MarketCheapestOffer | null): boolean {
   const [seen, setSeen] = useState(offer);
-  if (offer && offer.severalNetworks !== null && offer !== seen) setSeen(offer);
   if (!offer) return false;
-  const remembered = seen?.listingId === offer.listingId ? seen.severalNetworks : null;
-  return (offer.severalNetworks ?? remembered) === true;
+  const same = (["listingId", "network", "totalAmount"] as const).every(
+    (field) => seen?.[field] === offer[field],
+  );
+  if (offer !== seen && (offer.severalNetworks !== null || !same)) setSeen(offer);
+  return (offer.severalNetworks ?? (same ? seen?.severalNetworks : null)) === true;
 }
 
 /** Aynı silahın listesi; silahı bilinmiyorsa kategorinin, o da yoksa bütün liste. */

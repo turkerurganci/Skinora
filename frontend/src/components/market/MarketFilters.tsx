@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
@@ -10,6 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowRight, X } from "lucide-react";
@@ -83,6 +85,8 @@ export function MarketFilters({
   const t = useTranslations("marketHome.filters");
   const tCommon = useTranslations("marketCommon");
   const panel = useRef<HTMLElement>(null);
+  const wear = useRef<RangeHandle>(null);
+  const price = useRef<RangeHandle>(null);
   const titleId = useId();
   const change = (part: Parameters<typeof withFilters>[1]) => onChange(withFilters(query, part));
   const wide = useWideScreen();
@@ -113,10 +117,15 @@ export function MarketFilters({
   }
 
   function showProducts() {
-    // A range that was typed but is wrong was not applied: its message is what
-    // the visitor has to see, not the list.
-    const wrong = panel.current?.querySelector<HTMLElement>("[aria-invalid=true]");
-    if (wrong) wrong.focus();
+    // Reads the fields itself: by mouse the range that was just left is applied
+    // only after this click, and a touch may not leave it at all. When one is
+    // wrong, its message is what the visitor has to see, not the list.
+    const ranges = [wear.current!, price.current!];
+    const parts = ranges.map((range) => range.check());
+    const typed = parts.filter((part) => part !== null && part !== "wrong");
+    if (typed.length > 0) change(Object.assign({}, ...typed));
+    const wrong = parts.indexOf("wrong");
+    if (wrong >= 0) ranges[wrong].focus();
     else onClose();
   }
 
@@ -204,6 +213,7 @@ export function MarketFilters({
         </Group>
         <Range
           key={`wear-${clearings}`}
+          ref={wear}
           kind="wear"
           title={t("wear")}
           query={query}
@@ -211,6 +221,7 @@ export function MarketFilters({
         />
         <Range
           key={`price-${clearings}`}
+          ref={price}
           kind="price"
           title={t("price")}
           query={query}
@@ -346,14 +357,16 @@ function Check({
  * Runs `action` when a field is left. Left by pressing the mouse on something
  * else, it waits until that click has done its work: applying a range may draw
  * the page anew, and a button that is replaced between press and release is not
- * clicked. A click that leads to another page takes the range's place.
+ * clicked. A link that leads elsewhere takes the range's place, however it was
+ * left: `drop`.
+ * `cancel`: somebody else has done it meanwhile.
  */
-function useWhenReleased(action: () => void): () => void {
-  const latest = useRef(action);
+function useWhenReleased(action: () => void, drop: () => void) {
+  const latest = useRef({ action, drop });
   const pressed = useRef(false);
   const waiting = useRef<AbortController | null>(null);
   useEffect(() => {
-    latest.current = action;
+    latest.current = { action, drop };
   });
   useEffect(() => {
     const listening = new AbortController();
@@ -362,32 +375,43 @@ function useWhenReleased(action: () => void): () => void {
     for (const end of ["pointerup", "pointercancel"]) {
       window.addEventListener(end, () => (pressed.current = false), options);
     }
+    // Next's links prevent the default when they take the visitor elsewhere.
+    const onLink = (event: MouseEvent) => {
+      if (!event.defaultPrevented || !(event.target as Element).closest("a")) return;
+      waiting.current?.abort();
+      latest.current.drop();
+    };
+    window.addEventListener("click", onLink, { signal: listening.signal });
     return () => {
       listening.abort();
       waiting.current?.abort();
     };
   }, []);
 
-  return () => {
+  function start() {
     if (!pressed.current) return action();
     waiting.current?.abort();
     const wait = (waiting.current = new AbortController());
     const run = () => {
       if (wait.signal.aborted) return;
       wait.abort();
-      latest.current();
+      latest.current.action();
     };
     const { signal } = wait;
     // On the window: after the clicked filter, whose change the range is added to.
-    // Next's links prevent the default when they take the visitor elsewhere.
-    window.addEventListener("click", (e) => (e.defaultPrevented ? wait.abort() : run()), {
-      signal,
-    });
+    window.addEventListener("click", run, { signal });
     // Let go elsewhere: no click comes.
     for (const end of ["pointerup", "pointercancel"]) {
       window.addEventListener(end, () => setTimeout(run), { capture: true, signal });
     }
-  };
+  }
+  return { start, cancel: () => waiting.current?.abort() };
+}
+
+interface RangeHandle {
+  /** Says what is wrong under the fields; else what was typed and is not applied yet. */
+  check: () => Parameters<typeof withFilters>[1] | "wrong" | null;
+  focus: () => void;
 }
 
 /**
@@ -395,11 +419,13 @@ function useWhenReleased(action: () => void): () => void {
  * leaving the pair. A wrong pair says so under the fields and is not applied.
  */
 function Range({
+  ref,
   kind,
   title,
   query,
   onApply,
 }: {
+  ref: Ref<RangeHandle>;
   kind: RangeKind;
   title: string;
   query: MarketHomeQuery;
@@ -411,35 +437,44 @@ function Range({
   const applied = `${min ?? ""}|${max ?? ""}`;
   const [typed, setTyped] = useState({ applied, min: min ?? "", max: max ?? "" });
   const [wrong, setWrong] = useState<RangeProblem | null>(query.problems[kind] ?? null);
-  // The address changed (back button, "Temizle"): the fields follow it.
-  if (typed.applied !== applied) {
+  const first = useRef<HTMLInputElement>(null);
+  function followAddress() {
     setTyped({ applied, min: min ?? "", max: max ?? "" });
     setWrong(query.problems[kind] ?? null);
   }
+  // The address changed (back button, "Temizle"): the fields follow it.
+  if (typed.applied !== applied) followAddress();
 
-  function apply() {
+  function check() {
     const [nextMin, nextMax] = [normalizeNumberInput(typed.min), normalizeNumberInput(typed.max)];
     const problem = rangeProblem(kind, nextMin, nextMax);
     setWrong(problem);
-    if (problem || (nextMin === min && nextMax === max)) return;
-    onApply(
-      withFilters(
-        query,
-        kind === "wear"
-          ? { wearMin: nextMin, wearMax: nextMax }
-          : { priceMin: nextMin, priceMax: nextMax },
-      ),
-    );
+    if (problem) return "wrong";
+    if (nextMin === min && nextMax === max) return null;
+    return kind === "wear"
+      ? { wearMin: nextMin, wearMax: nextMax }
+      : { priceMin: nextMin, priceMax: nextMax };
+  }
+  function apply() {
+    const part = check();
+    if (part && part !== "wrong") onApply(withFilters(query, part));
   }
 
-  const applyWhenReleased = useWhenReleased(apply);
+  const whenReleased = useWhenReleased(apply, followAddress);
+  useImperativeHandle(ref, () => ({
+    check: () => {
+      whenReleased.cancel();
+      return check();
+    },
+    focus: () => first.current?.focus(),
+  }));
 
   function submit(event: FormEvent) {
     event.preventDefault();
     apply();
   }
   function onBlur(event: FocusEvent<HTMLFormElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget)) applyWhenReleased();
+    if (!event.currentTarget.contains(event.relatedTarget)) whenReleased.start();
   }
 
   return (
@@ -449,6 +484,7 @@ function Range({
           {(["min", "max"] as const).map((end) => (
             <input
               key={end}
+              ref={end === "min" ? first : undefined}
               type="text"
               inputMode="decimal"
               autoComplete="off"

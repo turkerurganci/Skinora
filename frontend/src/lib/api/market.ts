@@ -95,9 +95,10 @@ export async function fetchMarketProduct(
     asProductPage,
   );
   const firstCheapest = first.kind === "open" ? first.data.cheapestOffer : null;
-  const isOwn = firstCheapest?.isOwn === true;
-  const severalNetworks =
-    firstCheapest?.listingId === cheapestOffer.listingId ? firstCheapest.severalNetworks : null;
+  // Between the two questions another offer may have become the cheapest.
+  const same = firstCheapest?.listingId === cheapestOffer.listingId ? firstCheapest : null;
+  const isOwn = same?.isOwn === true;
+  const severalNetworks = same?.severalNetworks ?? null;
   return {
     ...page,
     data: { ...page.data, cheapestOffer: { ...cheapestOffer, isOwn, severalNetworks } },

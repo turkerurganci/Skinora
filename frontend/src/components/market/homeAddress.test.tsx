@@ -278,7 +278,7 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
       expect(screen.getByTestId("open-filters")).toHaveFocus();
     });
 
-    it("two ranges typed: the right one is applied, the wrong one keeps the panel", () => {
+    it("two ranges typed: both are applied together; a wrong one keeps the panel", () => {
       start(home, NARROW);
       openPanel();
       fireEvent.change(range("Aşınma değeri"), { target: { value: "0.1" } });
@@ -286,6 +286,14 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
       fireEvent.click(show());
       expect(site.pushed).toEqual(["/tr/market?wearMin=0.1&priceMin=60"]);
       expectFreePage();
+      openPanel();
+      fireEvent.change(range("Aşınma değeri"), { target: { value: "7" } });
+      fireEvent.change(range(PRICE), { target: { value: "70" } });
+      fireEvent.click(show());
+      expect(site.address).toBe("/tr/market?wearMin=0.1&priceMin=70");
+      expectOpenPanel();
+      expect(range("Aşınma değeri")).toHaveFocus();
+      expect(range("Aşınma değeri")).toHaveValue("7");
     });
   });
 
@@ -317,9 +325,12 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
     site.arrives = false;
     openPanel();
     act(() => statTrak().focus());
-    fireEvent.click(statTrak());
-    fireEvent.keyDown(panel(), { key: "Escape" });
-    move("/tr/market?statTrak=true");
+    // In one go: the change is still on its way when the panel closes.
+    act(() => {
+      fireEvent.click(statTrak());
+      fireEvent.keyDown(panel(), { key: "Escape" });
+      site.move("/tr/market?statTrak=true");
+    });
     expectFreePage();
     expect(screen.getByTestId("open-filters")).toHaveFocus();
   });
