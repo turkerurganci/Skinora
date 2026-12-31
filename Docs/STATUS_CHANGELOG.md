@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — T191 ⏳ (PR #469; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-31 — T220 ✓ (PR #464, doğrulama tur 1 PASS; ⚠ PARA): TRON'da toplama bittikten sonra alıcı iadesi sıcak cüzdandan gider; servis yeniden başlasa da bir gelen transfer tek kayıt kalır. Geçiş yok. Kapanışta yalnız belge, yorum ve test değişti.
 
 **Önceki güncelleme:** 2026-12-31 — T190 ✓ (PR #466, doğrulama tur 1 PASS; F10 G6): satışa koyma ve yeniden açma uçları (MK6, MK7, MK8, MK12), bütün ilan geçişleri tek sınıfta. Kapanışta: her geçiş açık veritabanı işlemi ister; satıcının hesap satırı uzun tutulursa dört uç 503 `MARKET_BUSY` döner. Geçiş yok.

@@ -1,6 +1,6 @@
 # T191 — İlanları yönetme, "Satıştayım" ve ilan ömrü
 
-**Faz:** F10 (G7) | **Durum:** ⏳ Doğrulama bekliyor | **Tarih:** 2026-12-31
+**Faz:** F10 (G7) | **Durum:** ✓ Tamamlandı (doğrulama tur 1 PASS) | **Tarih:** 2026-12-31
 
 ---
 
@@ -10,7 +10,7 @@
 - **Yazmalar kilit altında.** Her değişiklik satıcının hesap kilidiyle başlar; pazar yerinin açık olması, askı ve ilanın hâli kilit altında yeniden sorulur. MK18'in Steam okuması kilitten ve veritabanı işleminden öncedir.
 - **Neden listesi tek kuraldan.** Bir ilanın görünüp görünmediğine listeyi süzen kural (`IListingPublication`) karar verir; `HiddenReasons` onu açıklar. Panel ile yayın ayrı düşemez: bütün nedenleri dolaşan test ikisini her nedende karşılaştırır.
 - **İlan ömrü işi** (`MarketplaceListingLifetimeJob`, saat başı): süresi dolanı kapatır, 3 gün kalanları satıcı başına tek olayda bildirir.
-- **Gizlenme olayı:** gizli envanter, takas uygunluğunun düşmesi, askı ve ilk hesap işareti. Tek kapısı `ListingsHiddenNotices`.
+- **Gizlenme olayı:** gizli envanter, takas uygunluğunun düşmesi, askı ve ilk hesap işareti. Tek kapısı `ListingsHiddenNotices`; hesap koşulunun üç kaynağı `AccountConditionNotices`'ten geçer.
 - **U3:** satıcı adresi değişince `marketListingsAffected`.
 
 ## Etkilenen Modüller / Dosyalar
@@ -34,7 +34,7 @@
 | 4 | MK18 yeniden okur, hâlâ gizliyse açmaz; cevapsızlık dönemi biter | ✓ | `An_Inventory_That_Can_Be_Read_Again_Opens`, `Anything_Else_Lifts_Nothing` (hâlâ gizli, okunamadı, envanter yok, sınır, yoğun), `Not_Answering_Is_Lifted_Without_Asking_Steam`, `A_Later_Private_Read_Is_Not_Overruled` |
 | 5 | Kendiliğinden biten gizlenme iş çalışmadan kalkar | ✓ | `Every_Reason_Shows_Alone_And_Ends_By_Itself` (hiçbir iş koşmaz) |
 | 6 | Ömür işi: satıcı başına tek bildirim, `EXPIRED`, iki kez zararsız | ✓ | `Each_Seller_Gets_One_Message`, `What_Has_Run_Out_Closes_And_Nothing_Else_Does`, `Two_Runs_At_Once_Send_One_Message`, `A_Run_That_Dies_Sends_The_Message_Neither_Never_Nor_Twice` |
-| 7 | `MarketplaceListingsHiddenEvent` 05 §12.12 nedenlerinde | ✓ yazarı bugün var olan nedenlerde | `The_First_Private_Read_Tells_The_Seller`, `Losing_The_Right_To_Trade_Is_Told_Once`, `A_Suspension_Tells_The_Seller_Once`, `Only_The_Flag_That_Hides_The_Listings_Tells_The_Seller`, `A_Suspension_Becomes_The_Sellers_Message`. Cevapsızlık ve satış yasağı T194'te, satıcı incelemesi T192 / T193'te yazılır; damgayı yazan kod henüz yok, plana not düşüldü |
+| 7 | `MarketplaceListingsHiddenEvent` 05 §12.12 nedenlerinde | ✓ yazarı bugün var olan nedenlerde; **doğrulamada iki kenar hâl yanlış çıktı, kapanışta düzeltildi** (B2: dağıtılmadan konan ikinci işarette hiç bildirim yoktu, işaretliyken askı ya da takas kaybında iki bildirim vardı) | `Each_Reason_Is_Told_Once_In_Every_Order`, `The_First_Private_Read_Tells_The_Seller`, `Losing_The_Right_To_Trade_Is_Told_Once`, `A_Suspension_Tells_The_Seller_Once`, `Only_The_Flag_That_Hides_The_Listings_Tells_The_Seller`, `A_Suspension_Becomes_The_Sellers_Message`. Cevapsızlık ve satış yasağı T194'te, satıcı incelemesi T192 / T193'te yazılır; damgayı yazan kod henüz yok, plana not düşüldü |
 | 8 | U3 `marketListingsAffected`; ilanı olmayanda P2P cevabı aynı | ✓ | `A_New_Payout_Address_Names_The_Listings_It_Holds_Back`, `Without_Listings_The_Answer_Is_What_It_Was` (gövde bayt bayt; ilansız ve kapalı), `A_Fault_While_Counting_Is_Not_The_Address_Pages` |
 | 9 | O2: fiyat değişikliği ile satın alma | ✓ | `A_Price_Change_And_A_Purchase_Never_Both_Succeed` (iki sıra), `Many_Price_Changes_And_Purchases_Leave_One_Winner`. Satın alma bugün `ListingTransitions.ReserveAsync`'tir; T193 gerçek "Satın al"a bağlar (plan notu) |
 | 10 | Askıda MK9, MK10, MK11, MK17, MK18 403; MK13, MK14 çalışır | ✓ | `Each_Endpoint_Is_Served_To_Whom_It_Should_Be` (yedi uç; kapalı ve askıda, 0 yazma, 0 Steam isteği) |
@@ -177,11 +177,13 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 2. **⚠ "Satıcı başına tek bildirim" bir tur içindir.** Farklı saatlerde 3 gün penceresine giren ilanlar ayrı bildirimle söylenir; ilan başına yine tek bildirimdir. Günde bir toplamak istenirse ayrı karar gerekir.
 3. **⚠ Kapalıyken ve askıdayken ömür bildirimi gitmez**, damga da yazılmaz; süre dolmadan engel kalkarsa gider. Süresi dolan ilan kapalıyken de kapanır.
 4. **⚠ MK9:** önizlemesiz istek yalnız `SET` alır; nedenlerin sırası 07'de.
-5. **⚠ MK13 `listedValue`** yalnız görünen ilanları toplar; `awaitingSettlementTotal` brüttür.
+5. **⚠ MK13 `listedValue`** yalnız görünen ilanları toplar; `awaitingSettlementTotal` brüttür ve yalnız mutabakatı **bitmemiş** satışları toplar. İlk hâli mutabakatı bitmiş, ödeme sırasındaki satışları da topluyordu (doğrulama B1); kapanışta düzeltildi.
 6. **⚠ `ITEM_IN_SALE`** yedek nedendir; bugün hiçbir akış ilanı bu hâlde bırakmaz.
-7. **⚠ U3:** ilanı olmayanda, kapalıyken ya da sayı okunamazsa alan hiç yazılmaz. İlk kez adres giren kullanıcıda bekleme süresi olmadığı için sayı 0'dır (P2P'nin bugünkü kuralı).
+7. **⚠ U3:** ilanı olmayanda, kapalıyken, sayı okunamazsa ya da 2 saniyede gelmezse alan hiç yazılmaz. İlk kez adres giren kullanıcıda bekleme süresi olmadığı için sayı 0'dır (P2P'nin bugünkü kuralı).
 8. **⚠ MK18 eksik olabilen listeyle de açar:** soru "envanter gizli mi"dir ve cevabı alınmıştır.
-9. **Belge düzeltmesi:** 07 §13.3, MK14'ün Steam fiyatı taşıdığını yazıyordu; MK14'ün kendi örneğinde böyle bir alan yok. Alan eklenmedi, cümle düzeltildi.
+9. **⚠ Ayrı nedenler ayrı bildirilir.** "Bir kez" kuralı neden başınadır: işaret, askı ve takas kaybı tek nedendir; gizli envanter ayrı nedendir ve askı sırasında da bildirilir. Susturulsaydı askı kalkınca ilanlar gizli kalır, satıcı envanterini açması gerektiğini hiç duymazdı.
+10. **⚠ Siparişi süren ilanda yönetici notu** görünür, `closeReason` boştur (07 §13.6; T212'ye not).
+11. **Belge düzeltmesi:** 07 §13.3, MK14'ün Steam fiyatı taşıdığını yazıyordu; MK14'ün kendi örneğinde böyle bir alan yok. Alan eklenmedi, cümle düzeltildi.
 
 ## Bilinen sınırlar
 
@@ -192,7 +194,25 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 
 | Alan | Sonuç |
 |---|---|
-| Doğrulama durumu | Bekliyor |
+| Doğrulama durumu | ✓ PASS, tur 1 (2026-12-31, `41cf3742`) |
+| Bulgular | S1 × 2, S4 × 10; para ya da güvenlik kaybı yok |
+
+| Bulgu | Ne yapıldı | Kanıt |
+|---|---|---|
+| B1. Kesinleşmeyi bekleyen tutar, kesinleşmiş satışları da topluyordu | `SettlementVerifiedAt` boş olan satışlar toplanır | `Only_A_Sale_Not_Settled_Yet_Is_Waiting_For_It` (önce kırmızı: 430.00 / 310.00) |
+| B2. Hesap koşulu bildirimi iki hâlde "bir kez" değildi | Bildirimi yalnız o an sürenlerin en erken başlayanı çıkarır; geç dağıtım sonucu değiştirmez | `Each_Reason_Is_Told_Once_In_Every_Order`: 13 ikili sıra × hemen / geç dağıtım, her birinde üç adım (önce kırmızı) |
+| B3, B8, B9 | 07 §13.6, 05 §12.9, plan T212 | Belge |
+| B4 | Backlog `LifetimeJobStartsOverAfterErrors` ⚪; 05 §12.8'in "sonraki tur sürdürür" cümlesi düzeltildi | §16 |
+| B5. Log testi ortadan susan logu bütün sayıyordu | Yedi panel isteğinin üç turdaki bütün satırları aranır; eksikse yeniden koşar (en çok altı kez) | Bozma 70, üç sınıfla birlikte altı koşu |
+| B6. Yakalanmayan bozmalar | a, b, d, e, f, g için test; c (35, hata sayacının sıfırlanması) atlandı: beş hata ile araya giren başarıyı kurmak ayrı bir düzenek ister, davranış yalnız turun erken bitmesidir | `Opening_Again_Leaves_The_Switch_Off`, `A_Later_Message_Counts_The_Listings_Of_The_Earlier_One`, `Open_Orders_Are_Those_Bought_Too`, `The_Host_Runs_The_Job_And_Listens`, `The_Sellers_Panel_Uses_These_Groups` |
+| B7. `canReopen` fazla iyimserdi | Eşyanın süren işlemi ya da bekleyen siparişi varken `false` | `What_Is_Being_Sold_Privately_Cannot_Be_Opened_Again` (önce kırmızı; MK12 ile karşılaştırır) |
+| B10. U3 kilit bekleyebiliyordu | Sayı en çok 2 saniye beklenir (⚠) | `A_Count_That_Takes_Too_Long_Is_Left_Out` (önce kırmızı: 31 s) |
+| B11. T192 ile kesişme | @@B11@@ | @@B11K@@ |
+| B12 | Backlog `StaleTradeEligibilityHidesListings` 🟡 (yapımda açılmıştı) | — |
+
+**Kapanış bozmaları:** @@MUT@@
+
+**Kapanış testleri:** @@TESTS@@
 
 ## Gerçek Uç
 

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.63** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191: §13.6 MK9, MK10, MK11, MK13, MK14, MK17, MK18 ve §13.9 U3 kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.64** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191 kapanışı: §13.6 `hiddenReasons`, `canReopen`, `closeNote`; §13.9 U3'ün süresi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -3767,7 +3767,7 @@ Başkasının ilanı MK11'de 404, MK12'de `NOT_FOUND` satırıdır; var olduğu 
 
 `hiddenReasons[].until`: satış yasağının sonu; `count`: sipariş sınırındaki sayı; `conditions`: `ACCOUNT_CONDITION`'da eksik olan koşulların §13.5'teki kodları (ör. `MOBILE_AUTHENTICATOR_REQUIRED`), ötekilerde boş. Birden çok neden varsa hepsi döner. `listingCount`: kapanmamış ilanlar. `openOrderCount`: kullanıcının alıcı ya da satıcı olduğu, onay bekleyen ve süren siparişler. İki sayı 04 §7.8'in "Pazar yeri kapalıyken menü" kuralının, `listingCountByNetwork` ise S08'in adres değiştirmeden **önceki** uyarısının kaynağıdır; MK13 kapalıyken de çalışır.
 
-**T191 (öneriyle kaydedildi — ⚠):** `listedValue`, o an görünen ilanların fiyat toplamıdır; gizli, incelemedeki ve siparişi süren ilan girmez. `awaitingSettlementTotal`, teslim edilmiş ve mutabakatı bitmemiş pazar yeri satışlarının fiyat toplamıdır (brüt; net tutar MK16'dadır). `conditions` değerleri: `ACCOUNT_SUSPENDED`, `MOBILE_AUTHENTICATOR_REQUIRED`, `ACCOUNT_FLAGGED`, `STEAM_ACCOUNT_LIMITED`, `STEAM_ACCOUNT_TOO_NEW`, `STEAM_UNAVAILABLE` (takas uygunluğu hiç okunmadı; ilanı olmayan satıcıya yazılmaz). Süresi dolmuş ama işin henüz kapatmadığı ilan sayılara girmez. `averageApprovalSeconds` ve `reputationScore` veri yoksa `null`'dır. Steam'e gidilmez.
+**T191 (öneriyle kaydedildi — ⚠):** `listedValue`, o an görünen ilanların fiyat toplamıdır; gizli, incelemedeki ve siparişi süren ilan girmez. `awaitingSettlementTotal`, teslim edilmiş ve mutabakatı bitmemiş pazar yeri satışlarının fiyat toplamıdır (brüt; net tutar MK16'dadır); mutabakatı biten satış, ödemesi henüz gitmediyse de girmez, MK16'dadır. `conditions` değerleri: `ACCOUNT_SUSPENDED`, `MOBILE_AUTHENTICATOR_REQUIRED`, `ACCOUNT_FLAGGED`, `STEAM_ACCOUNT_LIMITED`, `STEAM_ACCOUNT_TOO_NEW`, `STEAM_UNAVAILABLE` (takas uygunluğu hiç okunmadı; ilanı olmayan satıcıya yazılmaz). Süresi dolmuş ama işin henüz kapatmadığı ilan sayılara girmez. `averageApprovalSeconds` ve `reputationScore` veri yoksa `null`'dır. Steam'e gidilmez.
 
 #### MK14 — `GET /market/selling/listings`
 
@@ -3783,7 +3783,7 @@ Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in
 }
 ```
 
-**T191 (öneriyle kaydedildi — ⚠):** `ON_SALE` görünen ve siparişi süren ilanlardır; `HIDDEN` satışta olup görünmeyenlerdir, `hiddenReasons` nedenlerin **hepsini** taşır. Görünürlüğe listeyi süzen aynı kural karar verir (05 §12.11), nedenler onu yalnız açıklar. Süresi dolmuş ama işin henüz kapatmadığı ilan `CLOSED` / `EXPIRED` döner. `canReopen`: MK12'nin açabileceği kapalı ilan; aynı eşyanın başka açık ilanı varsa `false`. Süzgeç verilmezse bütün ilanlar, en yeni önce. Tanınmayan `state` ya da bozuk `assetIds` (virgülle ayrılmış rakamlar) 400 `VALIDATION_ERROR`.
+**T191 (öneriyle kaydedildi — ⚠):** `ON_SALE` görünen ve siparişi süren ilanlardır; `HIDDEN` satışta olup görünmeyenlerdir, `hiddenReasons` hesap nedenlerinin **hepsini** taşır. Ağ nedenlerinden (`CONGESTED`, `PAYOUT_ADDRESS_COOLDOWN`, `NO_SELLABLE_NETWORK`) yalnız en belirleyicisi döner: adresi hazır bir ağ varsa `CONGESTED`, yoksa bekleyen adres varsa `PAYOUT_ADDRESS_COOLDOWN`, o da yoksa `NO_SELLABLE_NETWORK`. `ITEM_IN_SALE` yedek nedendir, yalnız başka neden yokken yazılır. Görünürlüğe listeyi süzen aynı kural karar verir (05 §12.11), nedenler onu yalnız açıklar. Süresi dolmuş ama işin henüz kapatmadığı ilan `CLOSED` / `EXPIRED` döner. `canReopen`: MK12'nin açabileceği kapalı ilan; aynı eşyanın başka açık ilanı, süren işlemi (P2P dahil) ya da onay bekleyen siparişi varsa `false`. Yöneticinin kaldırdığı ama siparişi süren ilanda `closeNote` doludur, `closeReason` `null`'dır: ilan henüz kapanmamıştır, not sipariş bitince kapanacağını anlatır. Süzgeç verilmezse bütün ilanlar, en yeni önce. Tanınmayan `state` ya da bozuk `assetIds` (virgülle ayrılmış rakamlar) 400 `VALIDATION_ERROR`.
 
 #### MK15 — `GET /market/selling/orders`
 
@@ -4029,7 +4029,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
-| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür. **Yapıldı (T191):** yalnız satıcı adresinde; pazar yeri kapalıysa, kullanıcının açık ilanı yoksa ya da sayı okunamadıysa alan **hiç yazılmaz**, cevap eskisiyle bayt bayt aynıdır. Açık ilanı olup o ağda bekleyeni yoksa 0 (öneriyle kaydedildi — ⚠) |
+| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür. **Yapıldı (T191):** yalnız satıcı adresinde; pazar yeri kapalıysa, kullanıcının açık ilanı yoksa ya da sayı okunamadıysa ya da 2 saniyede gelmediyse alan **hiç yazılmaz** (adres kaydının cevabı sayıyı beklemez), cevap eskisiyle bayt bayt aynıdır. Açık ilanı olup o ağda bekleyeni yoksa 0 (öneriyle kaydedildi — ⚠) |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
 | **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır: `HAS_ACTIVE_TRANSACTIONS` (T184 ile yapıldı). U14'ün uyarı bilgisine açık ilan sayısı eklenir (T212: uyarı bugün yalnız ekrandadır, uçta alanı yoktur) |
 | **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32); son üçünde `targetId` `null`'dır (öneriyle kaydedildi — ⚠). T183 ile yapıldı (§8.1). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |

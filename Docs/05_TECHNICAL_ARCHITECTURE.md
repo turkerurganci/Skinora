@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.93** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191: §12.5 panelin kilidi, §12.8 ilan ömrü işi, §12.12 gizlenme olayını kim yayınlar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.94** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191 kapanışı: §12.12 hesap koşulunun üç kaynağı tek bildirimdir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1533,7 +1533,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 - Bir tur, satıcının pencereye girmiş ve henüz haber verilmemiş ilanlarını tek olayda toplar; damga ile olay aynı veritabanı işlemindedir, yarıda ölen tur ikisini de yazmamıştır. Olaydaki sayı, o an 3 gün içinde bitecek bütün ilanlardır. Farklı saatlerde pencereye giren ilanlar ayrı turda, ayrı bildirimle söylenir (öneriyle kaydedildi — ⚠).
 - Siparişi süren (`RESERVED`) ilana dokunmaz; sonunu sipariş belirler.
 - Pazar yeri kapalıyken süresi dolanlar yine kapanır, bildirim gitmez: o sırada uzatılamaz. Askıdaki ya da kapatılmış hesaba da gitmez. İkisinde de damga yazılmaz; engel kalkınca, süre dolmadıysa bildirim gider (öneriyle kaydedildi — ⚠).
-- 200'lük parçalarla ilerler. Bir kaydın hatası ötekileri durdurmaz; art arda beş hatada tur biter, sonraki tur sürdürür.
+- 200'lük parçalarla ilerler. Bir kaydın hatası ötekileri durdurmaz; art arda beş hatada tur biter. Sonraki tur kaldığı yerden değil, baştan başlar (backlog `LifetimeJobStartsOverAfterErrors` ⚪).
 
 **İşlem bitince ilan ne olur:** `TransactionCancelledEvent`, `TransactionTimedOutEvent`, `TransactionStatusChangedEvent` ve `PayoutCompletedEvent` tüketicisi, pazar yeri işlemiyse ilanı ve sayaçları günceller. Satıcının tamamlanan satış sayısı iki kanalı sayar: P2P işlemi tamamlanınca da bir kez artar (06 §9.3.1). P2P koduna çağrı eklenmez; olaylar zaten yayınlanıyor. İşleyici ile `MarketplaceOutcomeReconcileJob` aynı metodu çağırır.
 
@@ -1559,7 +1559,7 @@ Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıc
 | Alıcının takas denetimi | Üç ayrı Steam örneği ister. Okunan her örnek 10 dakika saklanır (öneriyle kaydedildi — ⚠): yarıda kalan denetim yeniden denemede kaldığı yerden sürer. Başka bir çağrının okumasına katılan cevap (`joined: true`) örnek sayılmaz (08 §11.2). Temiz sonuç bugünkü gibi 24 saat, "takas edemez" sonucu 10 dakika saklanır (öneriyle kaydedildi — ⚠); "okunamadı" sonucu saklanmaz. Örnekler ve "takas edemez" sonucu yalnız pazar yerinindir: P2P onları okumaz, bugünkü gibi yeniden sorar |
 | Aynı istek iki kez | Aynı istek kimliğiyle süren "Satın al" varken ikinci okuma başlamaz (07 MK19). Aynı hesabın süren pazar yeri okuması varsa ikinci istek onun sonucunu alır |
 
-**Kodda netleşenler (T186; `Skinora.Marketplace`, `IMarketplaceSteamReads`; çağıranlar: T190 satışa koyma, S27 ve yeniden açma; kalanlar T191–T197'de gelir):**
+**Kodda netleşenler (T186; `Skinora.Marketplace`, `IMarketplaceSteamReads`; çağıranlar: T190 satışa koyma, S27 ve yeniden açma; T191 gizlenen ilanları yeniden görünür yapma (MK18); kalanlar T193–T197'de gelir):**
 
 | Konu | Davranış |
 |---|---|
@@ -1762,12 +1762,12 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 - Satıcıya giden sipariş olaylarında alıcının kimliği, alıcıya giden kapanış olayında satıcının kimliği alan olarak **yoktur** ve eklenmez. `ItemName` ürünün Steam pazar adıdır, eşyanın isim etiketi asla değildir: etiket sahibinin yazdığı serbest metindir.
 - `MarketplaceOrderClosedEvent` nedeni süzülmeden taşır; alıcıya gidecek metni 07 §13.7 tablosuna göre tüketici seçer. Satıcının hesap durumundan gelen bütün nedenler harfi harfine aynı metni verir. Sıradaki teklifin yalnız fiyatı taşınır.
 - `MarketplaceListingsHiddenReason` kapalı listedir: ağ nedeni ve satıcının kendi yaptığı gizlenme değer olarak yoktur.
-- **Gizlenme olayını kim yayınlar (T191):** nedeni yazan kod, yazdığı veritabanı işleminde `ListingsHiddenNotices.AnnounceAsync`'i çağırır. O an satışta ilanı olmayan satıcıya ve pazar yeri kapalıyken olay çıkmaz. Neden sürerken ikinci kez yazılırsa ikinci olay çıkmaz.
+- **Gizlenme olayını kim yayınlar (T191):** nedeni yazan kod, yazdığı veritabanı işleminde `ListingsHiddenNotices.AnnounceAsync`'i çağırır. O an satışta ilanı olmayan satıcıya ve pazar yeri kapalıyken olay çıkmaz. Aynı neden sürerken ikinci olay çıkmaz; neden bitip yeniden başlarsa çıkar. Nedenler birbirini susturmaz: hesabı askıda olan satıcının envanteri de gizlenirse onu ayrıca duyar, çünkü askı kalkınca ilanları açmak için yapması gereken iş odur (öneriyle kaydedildi — ⚠).
 
 | Neden | Ne zaman | Durum |
 |---|---|---|
 | `INVENTORY_PRIVATE` | Gizli envanterin **ilk** okunduğu an | Yapıldı (T191) |
-| `ACCOUNT_CONDITION` | Takas uygunluğu "uygun"dan "uygun değil"e dönünce; hesap askıya alınınca; hesaba ilk işaret konunca. Son ikisini var olan P2P olaylarının pazar yeri tüketicisi (`HiddenByAccountConditionConsumer`) çevirir; koşul o arada kalktıysa olay çıkmaz, hatası P2P'nin aynı olaydaki bildirimini durdurmaz | Yapıldı (T191) |
+| `ACCOUNT_CONDITION` | Takas uygunluğu "uygun"dan "uygun değil"e dönünce, hesap askıya alınınca ya da işaretlenince. Üçü satıcı için **tek nedendir**: yalnız o an sürenlerin en erken başlayanı olay çıkarır (`AccountConditionNotices`), sıra ve olayların geç dağıtılması sonucu değiştirmez. Askıyı ve işareti var olan P2P olaylarının pazar yeri tüketicisi (`HiddenByAccountConditionConsumer`) çevirir; koşul o arada kalktıysa olay çıkmaz, hatası P2P'nin aynı olaydaki bildirimini durdurmaz | Yapıldı (T191) |
 | `NO_RESPONSE`, `SALES_BAN` | Damgayı yazan görev | T194 |
 | Satıcı incelemesi | İncelemeyi satıcıya bağlayan görev | T192, T193 |
 
