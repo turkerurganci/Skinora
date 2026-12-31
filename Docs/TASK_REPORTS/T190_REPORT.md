@@ -70,13 +70,147 @@ Olağan yol (sayfa → fiyatlar → yayın) toplam **1 envanter okuması**dır: 
 
 ## Test Sonuçları
 
-@@TESTS@@
+| Tür | Sonuç |
+|---|---|
+| `Skinora.Marketplace.Tests` tamamı (gerçek SQL Server) | ✓ 698/698 (10 dk 57 sn) |
+| API: pazar yeri sınıfları ve `MarketSellingAnswerTests` | ✓ 66/66 |
+| API: `HostWithoutRedis`, `RateLimit`, `TwoChannelEndpoint`, `AccountLifecycleEndpoint`, `TransactionLifecycleEndpoint` | ✓ 117/117 |
+| Birim testleri (CI süzgeci, Release, bütün projeler) | ✓ 4164/4164 |
+| `dotnet format --verify-no-changes --severity error` | ✓ temiz |
+
+Öteki entegrasyon ve sözleşme testleri yerelde koşulmadı; CI koşar.
+
+**Yolda bulunan test açıkları.** Beş bozma ilk koşuda yeşil kaldı ve testler güçlendirildi; beşi de sonra kırmızı oldu:
+
+- `i02`: satıcıyı bekleyen siparişin eşyası → `An_Item_In_A_Waiting_Order_Is_Taken` (yeni).
+- `n03`: seçilen ağlardan birinde adres yok → `Every_Chosen_Network_Needs_An_Address` (yeni).
+- `p15`: başkasının satılmış ilanı → `Every_Listing_To_Open_Again_Gets_Its_Own_Answer` satırı.
+- `p33`: ilanı duran ama envanterden çıkmış eşya → `Every_Item_Gets_Its_Own_Answer` satırı.
+- `t03`: geçişte satıcı denetimi → test yanlış eşyayla soruyordu, düzeltildi.
+
+`MarketPrivacyContractTests`'in üç testi ilk tam koşuda kırmızıydı; üçü de test hatasıydı, sızıntı değildi: adres küçük harfle dönüyor, çağıranın kendi gönderdiği eşya numarası cevapta yer alıyor, istek logu süreç genelindeki kaydediciden geçtiği için paralel testte kaybolabiliyor (artık ilan ucunun sınır reddi aranıyor).
 
 ## Bozma tablosu
 
-Her satır tek başına bozuldu, ilgili testler koşuldu.
+Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmızı, 2 eşdeğer (`m02`, `m03`: ikinci bir denetim aynı metni zaten reddeder).
 
-@@MUTS@@
+| # | Bozma | Kırmızı test |
+|---|---|---|
+| t01 | incelemedeki yeni ilana bitiş yazılır | `A_New_Listing_Goes_On_Sale_Or_To_Review` |
+| t02 | kalıcı kapanan ilan yeniden açılır | `A_Listing_Closed_For_Good_Stays_Closed` |
+| t03 | yeniden açmada satıcı sorulmaz (geçiş) | `Only_The_Sellers_Own_Closed_Listing_Of_That_Item_Opens_Again` |
+| t04 | yeniden açmada eşya sorulmaz | `Only_The_Sellers_Own_Closed_Listing_Of_That_Item_Opens_Again` |
+| t05 | yeniden açılıp incelemeye düşen ilana bitiş yazılır | `A_Listing_Opened_Again_With_A_Review_Reason_Waits_Without_An_End` |
+| t06 | fiyat değişikliğinde görülen fiyat sorulmaz | `A_Price_Nobody_Looked_At_Or_Another_Seller_Changes_Nothing` |
+| t07 | süresi dolan ilan satışta sayılır | `Only_A_Listing_On_Sale_Changes_Price_Or_End_Or_Is_Reserved` |
+| t08 | siparişli ilanda başka fiyat incelemeye gider | `A_Listing_With_An_Order_Only_Gets_The_Review` |
+| t09 | eski düşük onay yeni fiyata da sayılır (⚠) | `An_Earlier_Approval_Counts_Only_Up_To_Its_Price` |
+| t10 | fiyatla ilgisiz onay fiyat denetimini yapılmış sayar | `An_Approval_That_Was_Not_About_The_Price_Leaves_The_Price_Check_Open` |
+| t11 | inceleme reddi yöneticinin kaldırmasını ezer | `An_Admins_Removal_Is_Not_Replaced_By_A_Rejected_Review` |
+| t12 | ayırmada alıcının gördüğü fiyat sorulmaz (⚠) | `An_Order_Takes_It_Once_And_Only_At_The_Price_The_Buyer_Saw` |
+| t13 | süren siparişin ilanı geri döner (⚠) | `Another_Order_Or_One_Still_Running_Returns_Nothing` |
+| t14 | P2P'ye geçen eşyanın ilanı geri döner (⚠) | `After_The_Order_It_Returns_To_What_Is_True_Now` |
+| t15 | siparişten dönen ilanın süresi sorulmaz | `After_The_Order_It_Returns_To_What_Is_True_Now` |
+| t16 | saklanan kapanış nedeni yok sayılır | `A_Decision_During_An_Order_Waits_For_Its_End` (+1) |
+| t17 | bekleyen inceleme yok sayılıp satışa döner | `After_The_Order_It_Returns_To_What_Is_True_Now` |
+| t18 | teslim edilen ilana saklanan neden yazılır | `An_Order_That_Keeps_The_Item_Closes_It` |
+| t19 | süresi dolmamış ilan süreden kapanır | `A_Listing_Ends_By_Time_Only_When_Its_Time_Has_Run_Out` |
+| t20 | kapanan ilanın incelemesi açık kalır | `Everybody_Who_May_Close_An_Open_Listing_Does` |
+| t21 | başka siparişin ilanı değişir (⚠) | `Another_Order_Or_One_Still_Running_Returns_Nothing` |
+| t22 | başkasının ilanı kaldırılır | `Another_Seller_Removes_Nothing_And_A_Removal_Needs_A_Reason` |
+| t23 | işlem açılmadan durum değişir | `Without_The_Callers_Transaction_Nothing_Changes` |
+| t24 | teslim geri alınınca yalnız SOLD sorulmaz | `An_Order_That_Keeps_The_Item_Closes_It` |
+| p01 | hesap kilidi alınmaz (⚠) | `A_Reopened_Listing_Is_Not_Closed_By_The_Job_That_Was_Late` (+5) |
+| p02 | açık ilan kilit altında sorulmaz | `Many_Copies_Of_One_Request_List_Each_Item_Once` (+1) |
+| p03 | P2P işlemi kilit altında sorulmaz (⚠) | `Private_Sale_Against_Publish_The_Sale_First` |
+| p04 | ilan sınırı kilit altında sorulmaz | `The_Listing_Limit_Is_Exact_And_Smaller_For_A_New_Account` (+1) |
+| p05 | kapanış kilit altında sorulmaz | `What_Changes_Meanwhile_Is_Seen_Under_The_Lock` |
+| p06 | satıcı koşulları kilit altında sorulmaz | `What_Changes_Meanwhile_Is_Seen_Under_The_Lock` |
+| p07 | kapanan hesap satışa koyar | `An_Account_Closed_Meanwhile_Sells_Nothing` (+1) |
+| p08 | süresi dolan satır eşyayı tutar | `One_Whose_Time_Has_Run_Out_Opens_Again_Before_The_Job_Closed_It` |
+| p09 | hata veren satırın kaydı sonrakine kalır | `One_Items_Unexpected_Error_Stays_Its_Own_And_Is_Logged_Without_The_Item` |
+| p10 | beklenmeyen hatanın metni loga yazılır (GÜVENLİK) | `One_Items_Unexpected_Error_Stays_Its_Own_And_Is_Logged_Without_The_Item` |
+| p11 | kilitlenme beklenmeyen hata sayılır | `A_Publish_That_Is_The_Victim_Is_Run_Again_And_Then_Says_Busy` |
+| p12 | veritabanı yokken yüz satır denenir | `With_The_Database_Gone_The_Rest_Is_Not_Tried` |
+| p13 | aynı eşya iki kez kabul edilir | `Every_Item_Gets_Its_Own_Answer` |
+| p14 | yeniden açmada aynı ilan iki kez kabul edilir | `Every_Listing_To_Open_Again_Gets_Its_Own_Answer` |
+| p15 | başkasının ilanı aranır | `Every_Listing_To_Open_Again_Gets_Its_Own_Answer` |
+| p16 | alt fiyat sınırı yok | `Every_Listing_To_Open_Again_Gets_Its_Own_Answer` |
+| p17 | üst fiyat sınırı yok | `Every_Item_Gets_Its_Own_Answer` |
+| p18 | ağın en az tutarı sorulmaz | `Every_Item_Gets_Its_Own_Answer` |
+| p19 | iki ağdan biri yetmezse satır reddedilir | `Every_Item_Gets_Its_Own_Answer` |
+| p20 | takas edilemeyen eşya satışa çıkar | `Every_Item_Gets_Its_Own_Answer` |
+| p21 | pazar yerinde kapalı ağ kabul edilir | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| p22 | tekrar gelen istek sınıra takılır | `The_Same_Request_Again_Opens_Nothing_New_And_Changes_No_Price` |
+| p23 | adres ve ağ koşulu sorulmaz (⚠) | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| p24 | yayında takas engeline bakılmaz | `The_Trade_Check_Is_Asked_Once_A_Day_And_Its_Answer_Decides_What_Is_Visible` |
+| p25 | yeniden açmada takas engeline bakılmaz | `Every_Listing_To_Open_Again_Gets_Its_Own_Answer` |
+| p26 | her kapanış 'daha önce kaldırıldı' sayılır | `Another_Sellers_Removal_Or_Another_Close_Reason_Is_No_Reason` |
+| p27 | başka satıcının kaldırılan ilanı sayılır | `Another_Sellers_Removal_Or_Another_Close_Reason_Is_No_Reason` |
+| p28 | kaldırılan başka eşya sayılır | `Another_Sellers_Removal_Or_Another_Close_Reason_Is_No_Reason` |
+| p29 | onaydan sonraki kaldırma onaylı sayılır | `What_An_Admin_Approved_Is_Not_Asked_Again` |
+| p30 | Steam fiyatı yokken fiyat denetlenmiş yazılır (⚠) | `Without_A_Usable_Steam_Price_It_Goes_On_Sale_Unchecked` |
+| p31 | yüzden çok eşya kabul edilir | `A_Request_That_Makes_No_Sense_Is_400` |
+| p32 | eşya numarası rakam olmayabilir | `A_Request_That_Makes_No_Sense_Is_400` |
+| p33 | başkasının ya da olmayan eşya ayırt edilmez (var olan ilan önce sorulur) | `Every_Item_Gets_Its_Own_Answer` |
+| p34 | ürün adresi/ürün yarışı yakalanmaz | `Two_Sellers_Open_One_Product_And_Both_Sell` |
+| r01 | üst eşikte tam fiyat incelemeye düşer | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| r02 | alt eşikte tam fiyat incelemeye düşer | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| r03 | çok ucuz fiyat incelenmez (⚠) | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| r04 | çok pahalı fiyat incelenmez (⚠) | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| r05 | 'çok ucuz' onayı bir daha sorulmaz (⚠) | `What_An_Admin_Approved_Is_Not_Asked_Again` |
+| r06 | onaylanan fiyatın üstü de onaylı sayılır (⚠) | `What_An_Admin_Approved_Is_Not_Asked_Again` |
+| r07 | uyuyan hesap kuralı satıcıya adıyla söylenir | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| r08 | uyuyan hesap kuralı işlemez (⚠) | `What_An_Admin_Must_See_First_Waits_With_Every_Reason` |
+| m01 | üç ve dört ondalık kabul edilir (⚠) | `A_Price_That_Is_Not_Written_As_Documented_Is_400` |
+| m02 | satır sonu kabul edilir | yeşil: eşdeğer, `decimal.TryParse` da reddeder |
+| m03 | başka alfabenin rakamı kabul edilir | yeşil: eşdeğer, `decimal.TryParse` da reddeder |
+| m04 | çok uzun metin kabul edilir | `A_Price_That_Is_Not_Written_As_Documented_Is_400` |
+| c01 | temiz takas sonucu hiç eskimez | `The_Trade_Check_Is_Asked_Once_A_Day_And_Its_Answer_Decides_What_Is_Visible` |
+| c02 | takas edemeyen hesap her istekte sorulur | `The_Trade_Check_Is_Asked_Once_A_Day_And_Its_Answer_Decides_What_Is_Visible` |
+| c03 | bilinmeyen takas sonucu temiz sayılır (⚠) | `The_Trade_Check_Is_Asked_Once_A_Day_And_Its_Answer_Decides_What_Is_Visible` |
+| c04 | yaptırımlı adres sorulmaz (⚠) | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c05 | kullanılamaz adres adres sayılır (⚠) | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c06 | süresi dolan ilan sınırda sayılır | `The_Listing_Limit_Is_Exact_And_Smaller_For_A_New_Account` |
+| c07 | satış yasağı sorulmaz | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c08 | satıcı incelemesi sorulmaz | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c09 | mobil doğrulayıcı sorulmaz | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c10 | bayraklı hesap sorulmaz | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| c11 | yeni hesabın küçük sınırı yok | `The_Listing_Limit_Is_Exact_And_Smaller_For_A_New_Account` |
+| c12 | ilan sınırı bir fazla | `The_Listing_Limit_Is_Exact_And_Smaller_For_A_New_Account` (+1) |
+| e01 | kapalıyken istek sürer (O5) | `While_Closed_Nothing_Is_Asked_Or_Written` |
+| e02 | askıdaki oturum içeri girer | `Closed_Suspended_Or_Gone_Nothing_Is_Shown_Or_Asked` |
+| e03 | pazar yeri satırı olmayan satıcı 401 alır | `A_Seller_Without_A_Marketplace_Row_Gets_One` |
+| n01 | bekleme süresindeki adres engellemez (⚠) | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| n02 | iki adresten biri beklerse satış durur | `One_Of_Two_Networks_In_Its_Waiting_Time_Does_Not_Stop_The_Sale` |
+| n03 | seçilen ağda adres yokken yayınlanır (⚠) | `Every_Chosen_Network_Needs_An_Address` |
+| n04 | kapasite doluyken satış sürer (⚠) | `What_Is_Wrong_With_The_Seller_Stops_The_Request` |
+| h01 | gizlilik: ağ nedeni söylenmez | `A_Listing_Is_Hidden_Exactly_When_There_Is_A_Reason` |
+| h02 | gizlilik: hesap koşulu söylenmez | `A_Listing_Is_Hidden_Exactly_When_There_Is_A_Reason` |
+| h03 | gizlilik: 'satışta değilim' söylenmez | `A_Listing_Is_Hidden_Exactly_When_There_Is_A_Reason` |
+| h04 | gizlilik: sipariş sınırı söylenmez | `A_Listing_Is_Hidden_Exactly_When_There_Is_A_Reason` |
+| s01 | sayfa okumadan önceki ilanları gösterir | `The_Inventory_Says_What_Can_Be_Sold_And_Why_Not` |
+| s02 | P2P'deki eşya seçilebilir | `The_Inventory_Says_What_Can_Be_Sold_And_Why_Not` |
+| s03 | takas kilidi söylenmez | `The_Inventory_Says_What_Can_Be_Sold_And_Why_Not` |
+| k01 | başkasının ilanına fiyat söylenir (GÜVENLİK) | `Hints_Are_For_The_Sellers_Own_Items_Only` |
+| k02 | envanterde olmayan eşyaya cevap verilir (hata) | `Hints_Are_For_The_Sellers_Own_Items_Only` |
+| k03 | satıcının kendi ilanı 'en ucuz' olur | `Hints_Are_For_The_Sellers_Own_Items_Only` |
+| k04 | satıcının payı uygulanmaz | `A_Big_Inventory_Takes_Its_Share_Of_The_Price_Queue_And_No_More` |
+| k05 | Steam'in az önce cevapsız bıraktığı ürün beklenir | `The_Steam_Price_Is_Ready_Pending_Or_Unavailable` |
+| k06 | fiyat okuması kapalıyken istek yazılır | `While_Steam_Prices_Are_Off_None_Is_Awaited` |
+| k07 | taze fiyat yeniden istenir | `The_Steam_Price_Is_Ready_Pending_Or_Unavailable` |
+| q01 | satıcı payı bütün listeyi alır | `A_Place_Is_Kept_While_It_Is_Looked_At_And_Free_After_Five_Minutes` (+1) |
+| q02 | beş dakika geçince yer boşalmaz | `A_Place_Is_Kept_While_It_Is_Looked_At_And_Free_After_Five_Minutes` |
+| i01 | süresi dolan ilan eşyayı açık gösterir | `One_Whose_Time_Has_Run_Out_Opens_Again_Before_The_Job_Closed_It` |
+| i02 | onay bekleyen siparişin eşyası boş görünür (⚠) | `An_Item_In_A_Waiting_Order_Is_Taken` |
+| i03 | bitmiş işlemin eşyası dolu görünür | `Every_Item_Gets_Its_Own_Answer` |
+| a01 | gizli envanter 'okunamadı' sayılır | `An_Inventory_That_Was_Not_Read_Stops_Everything` (+1) |
+| a02 | sınır dolunca 'yoğun' denir | `An_Inventory_That_Was_Not_Read_Stops_Everything` |
+| x01 | yayın ucunda Steam istek sınırı yok | `The_Eleventh_Steam_Request_Of_A_Minute_Is_Refused` |
+| x02 | satıcının cevabı saklanabilir (GÜVENLİK) | `A_Seller_Looks_Publishes_And_Asks_Again` (+1) |
+| x03 | `Retry-After` yazılmaz | `No_Place_For_The_Read_Says_When_To_Try_Again` |
+| x04 | kapanan hesap 401 almaz | `Only_A_Signed_In_Unsuspended_User_Of_An_Open_Marketplace_Is_Served` |
+| x05 | satış yasağı cevabı eksik | `A_Refusal_Has_Its_Documented_Status` |
 
 ## Değişen mevcut testler (O1)
 
@@ -88,6 +222,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu.
 | `TwoChannelRaceTests.cs` | Gerçek yayın kodu; hesap kapatma ve kilitlenme testleri eklendi |
 | `MarketReadTestBase.cs` | `POST` isteği yardımcısı |
 | `MarketPrivacyContractTests.cs` | Dört yeni uç, log taraması |
+| `MarketplaceSeed.cs` | Tohum satıcıya `SteamAccountCreatedAt` yazıldı; boşsa takas denetimi "bilinmiyor" der ve satış durur |
 
 ## Kararlar ve emin olunmayanlar
 
@@ -107,6 +242,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu.
 ## Bilinen sınırlar
 
 - Steam fiyatının gecikmesi (`SteamPriceRateBelowLimit`) ve eksik envanter (`InventoryTotalAboveItems`) kapsam dışıydı; ikisi de backlog'da açık. MK7 bağlandığı için birincisi artık satıcının gördüğü bir gecikmedir.
+- Steam hesabının açılış tarihi kayıtta boş olan satıcı (`SteamAccountCreatedAt`; girişte Steam vermediyse) 503 `STEAM_UNAVAILABLE` alır; P2P denetimiyle aynıdır, tarih sonraki girişte dolabilir.
 - Fiyatı sonradan gelen ilanı T192 denetler; o güne kadar `PriceCheckedPrice` boş kalır.
 
 ## Gerçek Uç
@@ -125,7 +261,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu.
 
 ## Commit & PR
 
-- Dal: `task/T190-satisa-koyma`; taban `feature/pazar-yeri` `8e5de6d3`
+- Dal: `task/T190-satisa-koyma`; taban `feature/pazar-yeri` `8e5de6d3`, sonra `cfa0ba76` (T209) dala alındı
 - PR: @@PR@@
 - CI: yönetici izler
 

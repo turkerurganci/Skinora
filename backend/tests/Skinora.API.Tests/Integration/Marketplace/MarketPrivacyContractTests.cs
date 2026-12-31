@@ -24,6 +24,11 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     /// <summary>In the seller's inventory, not on sale.</summary>
     private const string OwnItem = "44559900001";
 
+    private const string OtherSellersItem = "88110000001";
+
+    /// <summary>In nobody's inventory.</summary>
+    private const string UnknownItem = "99";
+
     private readonly SellingStandIns _steam = new();
     private readonly List<string> _ownItems = [OwnItem];
     private User _seller = null!;
@@ -55,7 +60,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         await context.SaveChangesAsync();
         _otherSeller = await MarketplaceSeed.SellerAsync(context, "Other");
         _steam.Items[_seller.Id] = [.. _ownItems.Select(id => SellingStandIns.Item(id))];
-        _steam.Items[_otherSeller.Id] = [SellingStandIns.Item("88110000001")];
+        _steam.Items[_otherSeller.Id] = [SellingStandIns.Item(OtherSellersItem)];
     }
 
     /// <summary>
@@ -65,7 +70,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> SellingRequestsAsync(
         Guid userId, HttpStatusCode expected = HttpStatusCode.OK)
     {
-        var assetIds = _ownItems.Append("99").ToArray();
+        var assetIds = _ownItems.Append(UnknownItem).ToArray();
         return
         [
             ("sell/inventory", expected, await GetAsync("market/sell/inventory", userId: userId)),
@@ -128,15 +133,15 @@ public class MarketPrivacyContractTests : MarketReadTestBase
 
     /// <summary>
     /// What only the selling endpoints may say, and only about the caller's own: the item's
-    /// number, Steam's price and the seller's own address. Taken out field by field, so
-    /// the same text anywhere else is still found.
+    /// number (or the one he sent), Steam's price and the seller's own address. Taken out
+    /// field by field, so the same text anywhere else is still found.
     /// </summary>
     private string WithoutOwnFields(string text)
     {
-        foreach (var assetId in _ownItems)
+        foreach (var assetId in _ownItems.Concat([OtherSellersItem, UnknownItem]))
             text = text.Replace($"\"assetId\":\"{assetId}\"", string.Empty, StringComparison.Ordinal);
         text = text.Replace("\"assetId\":null", string.Empty, StringComparison.Ordinal)
-            .Replace($"\"payoutAddress\":\"{MarketplaceSeed.EthereumAddress}\"", string.Empty, StringComparison.Ordinal);
+            .Replace($"\"payoutAddress\":\"{MarketplaceSeed.EthereumAddress}\"", string.Empty, StringComparison.OrdinalIgnoreCase);
         return Regex.Replace(text, "\"steamPrice(Status)?\":(null|\"[^\"]*\")", string.Empty);
     }
 
@@ -206,6 +211,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         try
         {
             await RequestsAsync();
+            for (var i = 0; i < 11; i++)
+                await PostAsync("market/listings", new { networks = new[] { "ETHEREUM" }, items = new[] { new { assetId = OwnItem, price = "50.00" } } }, _seller.Id);
         }
         finally
         {
@@ -222,8 +229,10 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             && !l.Contains($"/market/products/{_seller.SteamId}", StringComparison.Ordinal)
             && !l.Contains($"/market/sellers/{_seller.SteamId}", StringComparison.Ordinal));
         Assert.DoesNotContain(RawName, log.ToString(), StringComparison.Ordinal);
-        // T190 (O7) — the selling endpoints were asked with these numbers.
-        Assert.Contains(lines, l => l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
+        // T190 (O7) — the selling endpoints were asked with these numbers. The refusal is looked for:
+        // request lines go through the process-wide logger, which a host closing in another test silences.
+        Assert.Contains(lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
+            && l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
         Assert.All(_ownItems, id => Assert.DoesNotContain(id, log.ToString(), StringComparison.Ordinal));
         Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log.ToString(), StringComparison.OrdinalIgnoreCase);
         var certificate = SellingStandIns.Item(OwnItem).AssetProperties[0].StringValue!;

@@ -152,12 +152,15 @@ public class ListingTransitionsTests : SellingTestBase
         var open = await SaveListingAsync(ACTIVE);
         Assert.False(await ReopenAsync(open.Id));
         var closed = await SaveClosedAsync(EXPIRED, "27348562892");
-        Assert.False(await ReopenAsync(closed.Id, sellerId: Buyer.Id));
+        var itsItem = SellableItem.Of(Item(closed.ItemAssetId)).Listed!;
+        Assert.False(await ReopenAsync(closed.Id, sellerId: Buyer.Id, item: itsItem));
         Assert.False(await ReopenAsync(closed.Id, review: AskReview(), item: TheItem));
 
         await AssertUnchangedAsync(open);
         await AssertUnchangedAsync(closed);
         Assert.Equal(0, await CountAsync<MarketplaceReview>());
+        // With the right seller and item the same call opens it.
+        Assert.True(await ReopenAsync(closed.Id, item: itsItem));
     }
 
     // ---------------- ACTIVE → ACTIVE ----------------

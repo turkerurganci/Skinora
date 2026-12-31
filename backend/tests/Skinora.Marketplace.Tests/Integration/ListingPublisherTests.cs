@@ -100,6 +100,7 @@ public class ListingPublisherTests : SellingTestBase
         await SetAsync("marketplace.tron.order_cap", "5");
         await SetAsync("blockchain.tron.min_transaction_amount_usdt", "50");
         var listed = await SaveAsync(Listing("100"));
+        await SaveAsync(Listing("98"));
         await SaveAsync(MarketplaceSeed.Sale(Seller.Id, TransactionStatus.CREATED, TransactionChannel.P2P, "101", Buyer.Id));
         await SaveAsync(MarketplaceSeed.Sale(Seller.Id, TransactionStatus.COMPLETED, TransactionChannel.P2P, "106", Buyer.Id));
         Steam.Items =
@@ -110,7 +111,7 @@ public class ListingPublisherTests : SellingTestBase
 
         var request = Request(
             ("99", "50"), ("100", "50"), ("101", "50"), ("102", "50"), ("103", "50"), ("104", "9.99"), ("104", "50"),
-            ("105", "2900.01"), ("106", "10"));
+            ("105", "2900.01"), ("106", "10"), ("98", "50"));
         var answer = await PublishAsync(services, request);
 
         Assert.Equal(
@@ -124,9 +125,11 @@ public class ListingPublisherTests : SellingTestBase
             ("104", "NOT_PUBLISHED", "DUPLICATE_ITEM"),
             ("105", "NOT_PUBLISHED", "PRICE_OUT_OF_RANGE"),
             ("106", "PUBLISHED", null),
+            // Still listed, but he no longer has it: the listing is not named as if all were well.
+            ("98", "NOT_PUBLISHED", "ITEM_NOT_IN_INVENTORY"),
         ], answer.Value!.Results.Select(r => (r.AssetId, r.Outcome, r.Reason)));
         Assert.Equal(listed.Id, answer.Value.Results[1].ListingId);
-        Assert.Equal(2, await CountAsync<MarketplaceListing>());
+        Assert.Equal(3, await CountAsync<MarketplaceListing>());
 
         // The network's own minimum: one accepted network that takes the price is enough.
         var tron = await PublishAsync(services, new PublishRequest(["TRON"], [new("104", "49.99"), new("105", "50")]));
@@ -134,6 +137,28 @@ public class ListingPublisherTests : SellingTestBase
         var both = await PublishAsync(services, new PublishRequest(["TRON", "ETHEREUM"], [new("104", "49.99")]));
         Assert.Equal([("PUBLISHED", null)], both.Value!.Results.Select(Result));
         Assert.Equal(2, (await ListingsAsync()).Single(l => l.ItemAssetId == "104").Networks.Count);
+    }
+
+    /// <summary>
+    /// ⚠ PARA — an order that waits for the seller holds the item by itself, whatever its
+    /// listing says; one that has ended does not.
+    /// </summary>
+    [Theory]
+    [InlineData(MarketplaceOrderStatus.AWAITING_SELLER, "ITEM_IN_PRIVATE_SALE")]
+    [InlineData(MarketplaceOrderStatus.CLOSED, null)]
+    public async Task An_Item_In_A_Waiting_Order_Is_Taken(MarketplaceOrderStatus status, string? reason)
+    {
+        var closed = await SaveClosedAsync(MarketplaceListingCloseReason.EXPIRED);
+        await SaveAsync(Order(closed, status));
+        await using var services = Selling();
+
+        Assert.Equal(reason, (await ReopenOneAsync(services, closed.Id)).Reason);
+        await ChangeAsync(db => db.Set<MarketplaceListing>().Where(l => l.Status != MarketplaceListingStatus.CLOSED)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Status, MarketplaceListingStatus.CLOSED)
+                .SetProperty(l => l.CloseReason, MarketplaceListingCloseReason.SELLER_REMOVED)
+                .SetProperty(l => l.ClosedAt, Now)));
+        Assert.Equal(reason, (await PublishOneAsync(services)).Reason);
     }
 
     [Fact]
@@ -151,7 +176,7 @@ public class ListingPublisherTests : SellingTestBase
 
     public static TheoryData<string> BrokenPrices =>
     [
-        "50.005", "50,00", "1,000", "5e1", "+50", "-50", " 50", "50 ", "50.", ".5", "050", "0x32", "NaN", "", "٥٠", "50.00\n",
+        "50.005", "50,00", "1,000", "5e1", "+50", "-50", " 50", "50 ", "50.", ".5", "050", "0x32", "NaN", "", "٥٠", "5٠", "50.00\n",
         new string('9', 13), new string('5', 100_000),
     ];
 
@@ -481,6 +506,25 @@ public class ListingPublisherTests : SellingTestBase
         Assert.Equal("PAYOUT_ADDRESS_COOLDOWN_ACTIVE", tron.Refusal?.Code);
     }
 
+    /// <summary>A listing must not promise a network the seller could not be paid on.</summary>
+    [Fact]
+    public async Task Every_Chosen_Network_Needs_An_Address()
+    {
+        await SetAsync("marketplace.tron.enabled", "true");
+        await SetAsync("marketplace.tron.order_cap", "5");
+        await ChangeAsync(db => db.Set<UserWalletAddress>()
+            .Where(a => a.UserId == Seller.Id && a.Network == BlockchainNetwork.TRON).ExecuteDeleteAsync());
+        await using var services = Selling();
+
+        var both = await PublishAsync(services, new PublishRequest(["ETHEREUM", "TRON"], [new(Asset, "100")]));
+
+        Assert.Equal("SELLER_WALLET_ADDRESS_MISSING", both.Refusal?.Code);
+        await AssertNothingHappenedAsync();
+        // The network without one is not needed when it is not chosen.
+        var one = await PublishAsync(services, new PublishRequest(["ETHEREUM"], [new(Asset, "100")]));
+        Assert.Equal([("PUBLISHED", null)], one.Value!.Results.Select(Result));
+    }
+
     /// <summary>03 §13.2 step 9: it goes on sale, and the seller hears why nobody sees it yet.</summary>
     [Fact]
     public async Task A_Seller_Who_Is_Hidden_Hears_It()
@@ -683,6 +727,7 @@ public class ListingPublisherTests : SellingTestBase
         var sold = await SaveClosedAsync(SOLD, "2");
         var open = await SaveAsync(Listing("3"));
         var others = await SaveClosedAsync(EXPIRED, "4", l => l.SellerId = Buyer.Id);
+        var othersSold = await SaveClosedAsync(SOLD, "10", l => l.SellerId = Buyer.Id);
         var locked = await SaveClosedAsync(EXPIRED, "5");
         var twice = await SaveClosedAsync(EXPIRED, "6");
         var older = await SaveClosedAsync(EXPIRED, "7");
@@ -692,7 +737,7 @@ public class ListingPublisherTests : SellingTestBase
         var unknown = Guid.NewGuid();
         await using var services = Selling();
 
-        var answer = await ReopenAsync(services, expired.Id, sold.Id, open.Id, others.Id, unknown, locked.Id,
+        var answer = await ReopenAsync(services, expired.Id, sold.Id, open.Id, others.Id, othersSold.Id, unknown, locked.Id,
             twice.Id, twice.Id, older.Id, newer.Id, gone.Id, tooCheap.Id);
 
         Assert.Equal(
@@ -702,6 +747,7 @@ public class ListingPublisherTests : SellingTestBase
             (open.Id, "NOT_PUBLISHED", "ITEM_ALREADY_LISTED"),
             // Whether it is somebody else's or no listing at all is not said.
             (others.Id, "NOT_PUBLISHED", "NOT_FOUND"),
+            (othersSold.Id, "NOT_PUBLISHED", "NOT_FOUND"),
             (unknown, "NOT_PUBLISHED", "NOT_FOUND"),
             (locked.Id, "NOT_PUBLISHED", "ITEM_NOT_TRADEABLE"),
             (twice.Id, "NOT_PUBLISHED", "DUPLICATE_ITEM"),
