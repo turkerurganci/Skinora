@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.SteamMarket;
 using Skinora.Transactions.Application.Lifecycle;
+using Xunit.Abstractions;
 
 namespace Skinora.Marketplace.Tests.Integration;
 
@@ -31,9 +33,16 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     private readonly ScriptedSteam _steam = new();
     private readonly SteamMarketRateLimiter _shared;
     private readonly CapturingLog _log = new();
+    private readonly FakeScheduler _jobs;
     private readonly List<ServiceProvider> _instances = [];
+    private readonly ITestOutputHelper _output;
 
-    public MarketplacePriceCheckJobTests() => _shared = new(limit: 20, _clock);
+    public MarketplacePriceCheckJobTests(ITestOutputHelper output)
+    {
+        _output = output;
+        _shared = new(limit: 20, _clock);
+        _jobs = new(_clock);
+    }
 
     protected override async Task SeedAsync(AppDbContext context)
     {
@@ -322,6 +331,138 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Equal(20, _steam.Asked.Distinct().Count());
     }
 
+    /// <summary>The backlog never takes the last three places; a seller's product finds them free.</summary>
+    [Fact]
+    public async Task Three_Of_The_Ten_Requests_Are_Kept_For_Products_A_Seller_Looks_At()
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}");
+        var looked = new List<MarketplaceProduct>();
+        for (var i = 0; i < 4; i++) looked.Add(await ProductAsync($"V{i}", 1m, fetchedHoursAgo: 25 + i));
+        var instance = Instance();
+
+        await RunAsync(instance);
+        Assert.Equal(7, _steam.Asked.Count);
+        Assert.DoesNotContain(_steam.Asked, name => name[0] == 'V');
+        await RunAsync(instance);
+        Assert.Equal(7, _steam.Asked.Count);
+
+        View(instance, [.. looked]);
+        await RunAsync(instance);
+        Assert.Equal(["V3", "V2", "V1"], _steam.Asked.Skip(7));
+        // Also in another process: the rate is in the database.
+        var other = Instance(new SteamMarketRateLimiter(20, _clock));
+        View(other, looked[0]);
+        await RunAsync(other);
+        Assert.Equal(10, _steam.Asked.Count);
+    }
+
+    /// <summary>
+    /// 08 §11.9 — half an hour as Hangfire runs it: every tick comes 0–5 s late, one that
+    /// finds a run in progress is skipped, a look starts a run at once. Most answers take
+    /// half a second, some nine.
+    /// </summary>
+    [Fact]
+    public async Task Under_A_Backlog_No_Minute_Stays_Empty_And_A_Looked_At_Price_Comes_Within_15_Seconds()
+    {
+        var period = TimeSpan.FromSeconds(MarketplacePriceCheckJob.Cron.Split(' ').Length == 6 ? 10 : 60);
+        var end = Start.AddMinutes(30);
+        await ChangeAsync(db =>
+        {
+            for (var i = 0; i < 330; i++) db.Add(MarketplaceSeed.Product($"P{i:D3}", p => p.SteamPrice = null));
+            return Task.CompletedTask;
+        });
+        var random = new Random(188);
+        var looks = new Queue<(DateTime At, MarketplaceProduct Product)>();
+        for (var at = Start.AddSeconds(20); at < end; at = at.AddSeconds(30 + random.Next(30)))
+        {
+            var product = MarketplaceSeed.Product($"V{looks.Count:D2}", p =>
+                (p.SteamPrice, p.SteamPriceFetchedAt, p.SteamPriceAttemptedAt) = (1m, Start.AddHours(-25), Start.AddHours(-25)));
+            looks.Enqueue((at, product));
+        }
+        var lookedAt = looks.ToDictionary(l => l.Product.MarketHashName, l => l.At);
+        await ChangeAsync(db =>
+        {
+            db.AddRange(looks.Select(l => l.Product));
+            return Task.CompletedTask;
+        });
+        var instance = Instance();
+        var sent = new List<(DateTime At, string Name)>();
+        var waited = new List<TimeSpan>();
+        void GoTo(DateTime time)
+        {
+            if (time > Now) _clock.SetUtcNow(time);
+        }
+        bool LookUntil(DateTime time)
+        {
+            if (!looks.TryPeek(out var look) || look.At > time) return false;
+            looks.Dequeue();
+            GoTo(look.At);
+            using var scope = instance.CreateScope();
+            scope.ServiceProvider.GetRequiredService<ISteamPriceRequests>().Request([look.Product.Id]);
+            return true;
+        }
+        _steam.Answer = name =>
+        {
+            sent.Add((Now, name));
+            var answered = Now.AddSeconds(sent.Count % 15 == 0 ? 9 : 0.5);
+            while (LookUntil(answered)) { }
+            GoTo(answered);
+            if (lookedAt.TryGetValue(name, out var at) && at <= sent[^1].At) waited.Add(Now - at);
+            return ScriptedSteam.Price("$1");
+        };
+
+        for (var tick = Start; tick < end; tick += period)
+        {
+            var runs = tick.AddSeconds(random.NextDouble() * 5);
+            _jobs.Queued.Clear(); // found the last run still going
+            while (LookUntil(runs))
+            {
+                if (_jobs.Queued.TryDequeue(out var queued)) await RunAsync(instance, queued);
+                _jobs.Queued.Clear();
+            }
+            if (Now > runs) continue;
+            GoTo(runs);
+            await RunAsync(instance);
+        }
+
+        int InMinuteUntil(DateTime at) => sent.Count(s => s.At > at.AddMinutes(-1) && s.At <= at);
+        var backlog = sent.Where(s => s.Name[0] == 'P').ToList();
+        var longestGap = backlog.Zip(backlog.Skip(1), (a, b) => b.At - a.At).Max();
+        var perMinute = backlog.Count / 30.0;
+        _output.WriteLine(
+            $"backlog: {perMinute:F1} a minute, longest gap {longestGap.TotalSeconds:F0} s; "
+            + $"looks: {waited.Count}, longest wait {waited.Max().TotalSeconds:F1} s; "
+            + $"most in 60 s: {sent.Max(s => InMinuteUntil(s.At))}");
+        Assert.All(sent, s => Assert.InRange(InMinuteUntil(s.At), 1, s.Name[0] == 'P' ? 7 : 10));
+        Assert.InRange(longestGap, TimeSpan.Zero, TimeSpan.FromSeconds(75));
+        Assert.InRange(perMinute, 5.5, 7);
+        Assert.Equal(lookedAt.Count, waited.Count);
+        Assert.All(waited, w => Assert.InRange(w, TimeSpan.Zero, TimeSpan.FromSeconds(15)));
+    }
+
+    /// <summary>Steam is down: the backlog loses three products a minute, not seven; a seller's product is still tried.</summary>
+    [Fact]
+    public async Task After_Three_Failures_Only_Viewed_Products_Are_Asked_For_A_Minute()
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}");
+        var viewed = await ProductAsync("viewed", 1m, fetchedHoursAgo: 25);
+        var instance = Instance();
+        _steam.Answer = _ => ScriptedSteam.Body("null", HttpStatusCode.BadGateway);
+        await RunAsync(instance);
+        Assert.Equal(3, _steam.Asked.Count);
+
+        await AdvanceAsync(TimeSpan.FromSeconds(10));
+        await RunAsync(instance);
+        Assert.Equal(3, _steam.Asked.Count);
+        View(instance, viewed);
+        await RunAsync(instance);
+        Assert.Equal("viewed", _steam.Asked.Skip(3).Single());
+
+        await AdvanceAsync(TimeSpan.FromSeconds(50));
+        await RunAsync(instance);
+        Assert.Equal(7, _steam.Asked.Count);
+    }
+
     [Fact]
     public async Task P2P_Uses_The_Shared_Limit_First()
     {
@@ -401,6 +542,92 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.True(_shared.AcquireAsync().IsCompletedSuccessfully);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Blocked_Product_A_Seller_Looks_At_Is_The_First_One_Asked_After_The_Block(bool triedBefore)
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}");
+        var viewed = await ProductAsync("viewed", triedBefore ? 1m : null, triedBefore ? 25 : null);
+        var before = await StateAsync(viewed);
+        var instance = Instance();
+        View(instance, viewed);
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync(instance);
+        Assert.Equal(["viewed"], _steam.Asked);
+        Assert.Equal(Start, (await StateAsync(viewed)).AttemptedAt);
+
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        await AdvanceAsync(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        await RunAsync(instance);
+        Assert.Single(_steam.Asked);
+        Assert.Equal(before, await StateAsync(viewed));
+
+        await AdvanceAsync(TimeSpan.FromSeconds(11));
+        await RunAsync(instance);
+        Assert.Equal(["viewed", "viewed"], _steam.Asked.Take(2));
+        Assert.Equal(1m, (await StateAsync(viewed)).Price);
+    }
+
+    /// <summary>The backend restarts right after the 429: only the database and the job storage remember.</summary>
+    [Fact]
+    public async Task A_Blocked_Request_Stays_Counted_And_The_Product_Keeps_Its_Turn_Over_A_Restart()
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}");
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync();
+        var blocked = Assert.Single(_steam.Asked);
+        _steam.Forget();
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+
+        await AdvanceAsync(TimeSpan.FromSeconds(59));
+        await RunAsync(Instance());
+        Assert.Equal(6, _steam.Asked.Count);
+        Assert.DoesNotContain(blocked, _steam.Asked);
+
+        await AdvanceAsync(TimeSpan.FromMinutes(2));
+        await RunAsync(Instance());
+        Assert.Contains(blocked, _steam.Asked);
+    }
+
+    /// <summary>Steam refuses one name every time: the others are still read.</summary>
+    [Fact]
+    public async Task A_Product_Blocked_Twice_In_A_Row_Lets_The_Others_Go_First()
+    {
+        for (var i = 0; i < 5; i++) await ProductAsync($"P{i}");
+        var refused = await ProductAsync("refused");
+        var instance = Instance();
+        View(instance, refused);
+        _steam.Answer = name => name == "refused" ? ScriptedSteam.Blocked() : ScriptedSteam.Price("$1");
+
+        await RunAsync(instance);
+        await AdvanceAsync(TimeSpan.FromMinutes(5));
+        await RunAsync(instance);
+        Assert.Equal(["refused", "refused"], _steam.Asked);
+
+        await AdvanceAsync(TimeSpan.FromMinutes(10));
+        await RunAsync(instance);
+        Assert.Equal(["P0", "P1", "P2", "P3", "P4"], _steam.Asked.Skip(2).Take(5).Order());
+        // Not dropped either: it comes right after them, not hours later.
+        Assert.Equal("refused", _steam.Asked[7]);
+    }
+
+    /// <summary>A price read meanwhile is not undone by the delayed job.</summary>
+    [Fact]
+    public async Task A_Turn_That_Comes_Back_Late_Changes_Nothing()
+    {
+        var product = await ProductAsync("A");
+        var instance = Instance();
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync(instance);
+        await ChangeAsync(db => db.Set<MarketplaceProduct>().Where(p => p.Id == product.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SteamPriceAttemptedAt, Start.AddMinutes(1))));
+
+        await AdvanceAsync(TimeSpan.FromHours(1));
+
+        Assert.Equal(Start.AddMinutes(1), (await StateAsync(product)).AttemptedAt);
+    }
+
     // ---------------- two instances, a run cut short ----------------
 
     [Fact]
@@ -421,6 +648,33 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
 
         Assert.Equal(9, _steam.Asked.Count);
         Assert.Equal(9, _steam.Asked.Distinct().Count());
+    }
+
+    /// <summary>
+    /// The lock between runs is lost (its database connection broke) and two runs
+    /// overlap at every request: together they still stay within the rate.
+    /// </summary>
+    [Fact]
+    public async Task Two_Runs_At_Once_Stay_Within_The_Rate_Of_One()
+    {
+        await ChangeAsync(db =>
+        {
+            for (var i = 0; i < 60; i++) db.Add(MarketplaceSeed.Product($"P{i:D2}", p => p.SteamPrice = null));
+            return Task.CompletedTask;
+        });
+        for (var round = 0; round < 4; round++)
+        {
+            _steam.Forget();
+            using var together = new Barrier(3);
+            await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>
+            {
+                var instance = Instance(new SteamMarketRateLimiter(20, _clock));
+                together.SignalAndWait(TimeSpan.FromSeconds(30));
+                await RunAsync(instance);
+            })));
+            Assert.InRange(_steam.Asked.Count, 1, 7);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
     }
 
     /// <summary>The process dies while Steam is being asked: the rest are read next, the lost one later.</summary>
@@ -549,6 +803,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         var services = new ServiceCollection();
         services.AddLogging(l => l.SetMinimumLevel(LogLevel.Trace).AddProvider(_log));
         services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton<IBackgroundJobScheduler>(_jobs);
         services.AddSingleton<ISteamMarketSpareCapacity>(shared ?? _shared);
         services.AddMarketplaceModule();
         services.AddHttpClient(PricingRegistration.SteamClientName).ConfigurePrimaryHttpMessageHandler(() => _steam);
@@ -558,10 +813,19 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         return instance;
     }
 
-    private async Task RunAsync(ServiceProvider? instance = null)
+    private async Task RunAsync(ServiceProvider? instance = null, Action<MarketplacePriceCheckJob>? call = null)
     {
         await using var scope = (instance ?? Instance()).CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<MarketplacePriceCheckJob>().ExecuteAsync();
+        var job = scope.ServiceProvider.GetRequiredService<MarketplacePriceCheckJob>();
+        if (call is null) await job.ExecuteAsync();
+        else call(job);
+    }
+
+    /// <summary>Lets time pass; delayed jobs that fall due run in a process of their own.</summary>
+    private async Task AdvanceAsync(TimeSpan time)
+    {
+        _clock.Advance(time);
+        foreach (var call in _jobs.TakeDue()) await RunAsync(call: call);
     }
 
     private static void View(ServiceProvider instance, params MarketplaceProduct[] products) =>
@@ -588,6 +852,44 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         await using var db = CreateContext();
         var row = await db.Set<MarketplaceProduct>().SingleAsync(p => p.Id == product.Id);
         return (row.SteamPrice, row.SteamPriceFetchedAt, row.SteamPriceAttemptedAt);
+    }
+
+    /// <summary>Hangfire's storage: what the job and the price page put there, for the test to run.</summary>
+    private sealed class FakeScheduler(TimeProvider clock) : IBackgroundJobScheduler
+    {
+        private readonly List<(DateTimeOffset Due, Action<MarketplacePriceCheckJob> Call)> _delayed = [];
+
+        public Queue<Action<MarketplacePriceCheckJob>> Queued { get; } = [];
+
+        public List<Action<MarketplacePriceCheckJob>> TakeDue()
+        {
+            var due = _delayed.Where(j => j.Due <= clock.GetUtcNow()).ToList();
+            foreach (var job in due) _delayed.Remove(job);
+            return [.. due.Select(j => j.Call)];
+        }
+
+        public string Schedule<T>(Expression<Action<T>> methodCall, TimeSpan delay)
+        {
+            _delayed.Add((clock.GetUtcNow() + delay, Call(methodCall)));
+            return "delayed";
+        }
+
+        public string Enqueue<T>(Expression<Action<T>> methodCall)
+        {
+            Queued.Enqueue(Call(methodCall));
+            return "queued";
+        }
+
+        public bool Delete(string jobId) => throw new NotSupportedException();
+
+        public void AddOrUpdateRecurring<T>(string jobId, Expression<Action<T>> methodCall, string cronExpression) =>
+            throw new NotSupportedException();
+
+        private static Action<MarketplacePriceCheckJob> Call<T>(Expression<Action<T>> call)
+        {
+            var compiled = call.Compile();
+            return job => compiled((T)(object)job);
+        }
     }
 
     private sealed class CapturingLog : ILoggerProvider, ILogger
