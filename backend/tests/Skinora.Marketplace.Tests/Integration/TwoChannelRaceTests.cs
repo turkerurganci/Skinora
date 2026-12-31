@@ -23,10 +23,13 @@ namespace Skinora.Marketplace.Tests.Integration;
 /// keeps the other side waiting; every test here is red without it.
 /// </summary>
 /// <remarks>
-/// Publishing is the real code (T190). Buying is the base class's stand-in until T193.
+/// Publishing (T190) and buying (T193) are the real code. Buying against everything that is
+/// not P2P or an account closing is in <see cref="PurchaseRaceTests"/>.
 /// </remarks>
-public class TwoChannelRaceTests : SellingTestBase
+public class TwoChannelRaceTests : BuyingTestBase
 {
+    protected override bool OfferIsOnSale => false;
+
     // ---------------- one item, private sale against publish ----------------
 
     [Fact]
@@ -72,15 +75,14 @@ public class TwoChannelRaceTests : SellingTestBase
     [Fact]
     public async Task Private_Sale_Against_Buy_The_Order_First()
     {
-        var listing = await SaveAsync(Listing());
-        await using var plain = Services();
+        await SaveAsync(Offer);
         var rival = new OtherChannel();
         await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
         var sale = OpenP2PAsync(services);
-        var orderId = await rival.RunAsync(beforeWrite => BuyAsync(plain, listing.Id, beforeWrite), sale);
+        var answer = await rival.RunAsync(beforeWrite => BuyWithTheLockHeldAsync(beforeWrite), sale);
 
-        Assert.NotNull(orderId);
+        Placed(answer);
         Assert.Equal(CreateTransactionStatus.ItemHasMarketOrder, (await sale).Status);
         await AssertOnOneChannelAsync();
     }
@@ -88,19 +90,19 @@ public class TwoChannelRaceTests : SellingTestBase
     [Fact]
     public async Task Private_Sale_Against_Buy_The_Sale_First()
     {
-        var listing = await SaveAsync(Listing());
-        await using var plain = Services();
-        Task<Guid?>? buy = null;
+        await SaveAsync(Offer);
+        await using var buying = Buying();
+        var (buy, letGo) = await StartBuyingAsync(buying);
         await using var services = Services(AfterReserve(() =>
         {
-            buy = BuyAsync(plain, listing.Id);
+            letGo.TrySetResult();
             return GiveWayToAsync(buy);
         }));
 
         var outcome = await OpenP2PAsync(services);
 
-        Assert.Equal(listing.Id, outcome.Body!.ClosedListingId);
-        Assert.Null(await buy!);
+        Assert.Equal(Offer.Id, outcome.Body!.ClosedListingId);
+        Assert.Equal("LISTING_NOT_AVAILABLE", (await buy).Refusal?.Code);
         Assert.Equal(0, await CountAsync<MarketplaceOrder>());
         await AssertOnOneChannelAsync();
     }
@@ -110,17 +112,19 @@ public class TwoChannelRaceTests : SellingTestBase
     public async Task Everyone_At_Once_The_Item_Ends_On_One_Channel()
     {
         await using var services = Services();
-        await using var selling = Selling();
+        await using var buying = Buying();
         Steam.Items = Enumerable.Range(0, 8).Select(round => Item($"9000000000{round}")).ToList();
         for (var round = 0; round < 8; round++)
         {
             var asset = $"9000000000{round}";
-            var listing = await SaveAsync(Listing(asset));
+            var listing = await SaveAsync(OfferOf(Seller.Id, asset));
+            // Each time somebody else, so no limit of the buyer's decides the race.
+            var buyer = await SaveBuyerAsync(round);
             await Task.WhenAll(
                 OpenP2PAsync(services, asset),
-                BuyAsync(services, listing.Id),
+                BuyAsync(buying, Purchase(listingId: listing.Id), buyer.Id),
                 OpenP2PAsync(services, asset),
-                PublishOneAsync(selling, asset: asset));
+                PublishOneAsync(buying, asset: asset));
             await AssertOnOneChannelAsync(asset);
         }
     }
@@ -134,16 +138,15 @@ public class TwoChannelRaceTests : SellingTestBase
     [InlineData(false, false)]
     public async Task Closing_An_Account_Against_Buy_The_Order_First(bool closeSeller, bool delete)
     {
-        var listing = await SaveAsync(Listing());
+        await SaveAsync(Offer);
         var userId = closeSeller ? Seller.Id : Buyer.Id;
-        await using var plain = Services();
         var rival = new OtherChannel();
         await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
         var closed = CloseAccountAsync(services, userId, delete);
-        var orderId = await rival.RunAsync(beforeWrite => BuyAsync(plain, listing.Id, beforeWrite), closed);
+        var answer = await rival.RunAsync(beforeWrite => BuyWithTheLockHeldAsync(beforeWrite), closed);
 
-        Assert.NotNull(orderId);
+        Placed(answer);
         Assert.False(await closed);
         var user = await ReadAsync<User>(u => u.Id == userId);
         Assert.False(user.IsDeleted || user.IsDeactivated);
@@ -154,23 +157,24 @@ public class TwoChannelRaceTests : SellingTestBase
     [InlineData(false)]
     public async Task Deleting_An_Account_Against_Buy_The_Deletion_First(bool deleteSeller)
     {
-        var listing = await SaveAsync(Listing());
-        await using var plain = Services();
-        Task<Guid?>? buy = null;
+        await SaveAsync(Offer);
+        await using var buying = Buying();
+        var (buy, letGo) = await StartBuyingAsync(buying);
         // The first step after the lock: the checks have passed, nothing is written yet.
         await using var services = Services(s => s.Replace(
             ServiceDescriptor.Scoped<IUserActiveTransactionChecker>(sp => new PausingChecker(
                 sp.GetRequiredService<AppDbContext>(),
                 () =>
                 {
-                    buy = BuyAsync(plain, listing.Id);
+                    letGo.TrySetResult();
                     return GiveWayToAsync(buy);
                 }))));
 
         Assert.True(await CloseAccountAsync(services, deleteSeller ? Seller.Id : Buyer.Id, delete: true));
 
-        Assert.Null(await buy!);
-        Assert.Equal(0, await CountAsync<MarketplaceOrder>());
+        var answer = await buy;
+        Assert.Equal((!deleteSeller, deleteSeller ? "LISTING_NOT_AVAILABLE" : null), (answer.AccountGone, answer.Refusal?.Code));
+        Assert.Equal((0, 0), (await CountAsync<MarketplaceOrder>(), BuyMemory.TakeFailed()));
     }
 
     private async Task<bool> CloseAccountAsync(ServiceProvider services, Guid userId, bool delete)
@@ -359,6 +363,26 @@ public class TwoChannelRaceTests : SellingTestBase
         Assert.Equal(code is null ? 2 : 1, await CountAsync<MarketplaceListing>());
     }
 
+    /// <summary>T193 — and for "Buy": Steam is asked once, and a busy database is no failed attempt.</summary>
+    [Theory]
+    [InlineData(Retries, null)]
+    [InlineData(int.MaxValue, "MARKET_BUSY")]
+    public async Task A_Purchase_That_Is_The_Victim_Is_Run_Again_And_Then_Says_Busy(int deadlocks, string? code)
+    {
+        await SaveAsync(Offer);
+        var rival = new Rival(ConnectionString, Offer.Id, Seller.Id, deadlocks);
+        await using var buying = Buying(null, rival);
+
+        var answer = await BuyAsync(buying);
+
+        Assert.Equal((code, code is null ? 0 : 5), (answer.Refusal?.Code, answer.Refusal?.RetryAfterSeconds ?? 0));
+        Assert.Equal(Retries + 1, rival.LocksTaken);
+        Assert.Equal((1, 0), (Steam.Purchases.Count, BuyMemory.TakeFailed()));
+        Assert.Equal(code is null ? 1 : 0, await CountAsync<MarketplaceOrder>());
+        Assert.Equal(code is null ? MarketplaceListingStatus.RESERVED : MarketplaceListingStatus.ACTIVE,
+            (await ReadListingAsync(Offer.Id)).Status);
+    }
+
     /// <summary>
     /// The deletion has already saved the emptied account when it meets the
     /// listing, so the second run must not start from what the first one remembers.
@@ -435,8 +459,10 @@ public class TwoChannelRaceTests : SellingTestBase
             await command.ExecuteNonQueryAsync();
         }
 
-        private static bool IsLock(DbCommand command) =>
-            command.CommandText.Contains("[LockedAt]", StringComparison.Ordinal);
+        /// <summary>The seller's row: "Buy" takes the buyer's too, before or after it.</summary>
+        private bool IsLock(DbCommand command) =>
+            command.CommandText.Contains("[LockedAt]", StringComparison.Ordinal)
+            && command.Parameters.Cast<DbParameter>().Any(p => p.Value is Guid id && id == sellerId);
     }
 
     // ---------------- helpers ----------------

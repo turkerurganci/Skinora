@@ -18,6 +18,10 @@ public static class MarketplaceSeed
     public const string EthereumAddress = "0x52908400098527886E0F7030069857D2E4169EE7";
     public const string TronAddress = "TXqH2JBkDgGWyCFg4GZzg8eUjG5JMZ7hPL";
 
+    /// <summary>Of <see cref="BuyerAsync"/>: looked for in answers and logs.</summary>
+    public const string BuyerRefundAddress = "0x8617e340b3d01fa5f11f306f4090fd50e238070d";
+    public const string BuyerToken = "BuyTok3n";
+
     private static int _number;
 
     private static int Next() => Interlocked.Increment(ref _number);
@@ -59,6 +63,19 @@ public static class MarketplaceSeed
         seller.CreatedAt = createdAt;
         await db.SaveChangesAsync();
         return seller;
+    }
+
+    /// <summary>A user who passes every condition of 02 §24.6: the seller above, with a trade link of its own and a refund address.</summary>
+    public static async Task<User> BuyerAsync(AppDbContext db, string name = "Buyer")
+    {
+        var buyer = await SellerAsync(db, name, u => u.SteamTradeUrl =
+            $"https://steamcommunity.com/tradeoffer/new/?partner={ulong.Parse(u.SteamId) - 76561197960265728UL}&token={BuyerToken}");
+        var refund = UserWalletAddress.For(
+            BlockchainNetwork.ETHEREUM, WalletAddressType.REFUND, BuyerRefundAddress, DateTime.UtcNow.AddDays(-30));
+        refund.UserId = buyer.Id;
+        db.Add(refund);
+        await db.SaveChangesAsync();
+        return buyer;
     }
 
     public static UserWalletAddress Address(

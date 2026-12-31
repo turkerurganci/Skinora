@@ -45,7 +45,12 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     private readonly List<string> _ownItems = [OwnItem];
     private User _seller = null!;
     private User _otherSeller = null!;
+    private User _buyer = null!;
+    private User _lateBuyer = null!;
     private MarketplaceListing _listing = null!;
+
+    /// <summary>The one that is bought; the seller's requests are about <see cref="_listing"/>.</summary>
+    private MarketplaceListing _offer = null!;
     private Guid _sellerPublicId;
     private Guid _productId;
 
@@ -66,11 +71,14 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         for (var i = 0; i < 3; i++)
         {
             _listing = MarketplaceSeed.Listing(_seller, product, 50 + i);
+            if (i == 0) _offer = _listing;
             _ownItems.Add(_listing.ItemAssetId);
             context.Add(_listing);
         }
         await context.SaveChangesAsync();
         _otherSeller = await MarketplaceSeed.SellerAsync(context, "Other");
+        _buyer = await MarketplaceSeed.BuyerAsync(context, "Mehmet");
+        _lateBuyer = await MarketplaceSeed.BuyerAsync(context, "Late");
         _steam.Items[_seller.Id] = [.. _ownItems.Select(id => SellingStandIns.Item(id))];
         _steam.Items[_otherSeller.Id] = [SellingStandIns.Item(OtherSellersItem)];
     }
@@ -119,6 +127,40 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         ];
     }
 
+    /// <summary>MK5 and MK19 (T193): the page, every kind of refusal, the order, the same request again, and somebody who came late.</summary>
+    private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> BuyingRequestsAsync()
+    {
+        var checkout = $"market/listings/{_offer.Id}/checkout";
+        var answers = new List<(string, HttpStatusCode, Answer)>();
+
+        async Task Look(HttpStatusCode expected, Guid? userId, string? path = null) =>
+            answers.Add(($"market/ checkout {expected}", expected, await GetAsync(path ?? checkout, userId: userId)));
+        async Task Buy(string what, HttpStatusCode expected, Guid? userId, object body) =>
+            answers.Add(($"market/ order {what}", expected, await PostAsync("market/orders", body, userId)));
+        object Order(Guid id, string total = "51.00", string network = "ETHEREUM", Guid? listingId = null) => new
+        {
+            clientRequestId = id, listingId = listingId ?? _offer.Id, network, expectedPrice = "50.00", expectedTotal = total,
+        };
+
+        await Look(HttpStatusCode.Unauthorized, null);
+        await Look(HttpStatusCode.UnprocessableEntity, _seller.Id);
+        await Look(HttpStatusCode.NotFound, _buyer.Id, $"market/listings/{Guid.NewGuid()}/checkout");
+        await Look(HttpStatusCode.OK, _buyer.Id);
+        var id = Guid.NewGuid();
+        await Buy("signed out", HttpStatusCode.Unauthorized, null, Order(id));
+        await Buy("own", HttpStatusCode.UnprocessableEntity, _seller.Id, Order(id));
+        await Buy("unknown", HttpStatusCode.NotFound, _buyer.Id, Order(id, listingId: Guid.NewGuid()));
+        await Buy("broken", HttpStatusCode.BadRequest, _buyer.Id, Order(id, network: _seller.SteamId));
+        await Buy("network", HttpStatusCode.UnprocessableEntity, _buyer.Id, Order(id, network: "TRON"));
+        await Buy("total", HttpStatusCode.Conflict, _buyer.Id, Order(id, total: "1.00"));
+        await Buy("placed", HttpStatusCode.Created, _buyer.Id, Order(id));
+        await Buy("again", HttpStatusCode.OK, _buyer.Id, Order(id));
+        await Buy("same seller", HttpStatusCode.UnprocessableEntity, _buyer.Id, Order(Guid.NewGuid()));
+        await Look(HttpStatusCode.Conflict, _lateBuyer.Id);
+        await Buy("late", HttpStatusCode.Conflict, _lateBuyer.Id, Order(id));
+        return answers;
+    }
+
     /// <summary>Every kind of answer the public endpoints give.</summary>
     private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> RequestsAsync()
     {
@@ -153,6 +195,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         answers.AddRange(await SellingRequestsAsync(_seller.Id));
         answers.AddRange(await SellingRequestsAsync(_otherSeller.Id));
         answers.AddRange(await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound));
+        answers.AddRange(await BuyingRequestsAsync());
         answers.AddRange(await PanelRequestsAsync(_seller.Id));
         foreach (var path in new[] { "market/status", "market/products", product, seller })
             await Ask(path, HttpStatusCode.Forbidden, country: Banned);
@@ -164,6 +207,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         await Ask("market/status");
         foreach (var path in new[] { "market/products", product, seller })
             await Ask(path, HttpStatusCode.ServiceUnavailable);
+        await Ask($"market/listings/{_listing.Id}/checkout", HttpStatusCode.ServiceUnavailable, _lateBuyer.Id);
         answers.AddRange(await SellingRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
         answers.AddRange(await PanelRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
         return answers;
@@ -310,6 +354,9 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             && !l.Contains($"/market/products/{_seller.SteamId}", StringComparison.Ordinal)
             && !l.Contains($"/market/sellers/{_seller.SteamId}", StringComparison.Ordinal));
         Assert.DoesNotContain(RawName, log, StringComparison.Ordinal);
+        // T193 (O7) — nor the buyer's trade link, address or SteamID.
+        Assert.All([MarketplaceSeed.BuyerToken, MarketplaceSeed.BuyerRefundAddress, "tradeoffer", _buyer.SteamId, _lateBuyer.SteamId],
+            text => Assert.DoesNotContain(text, log, StringComparison.OrdinalIgnoreCase));
         // T190 (O7) — the selling endpoints were asked with these numbers.
         Assert.All(_ownItems, id => Assert.DoesNotContain(id, log, StringComparison.Ordinal));
         Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log, StringComparison.OrdinalIgnoreCase);
@@ -413,6 +460,47 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Fields(panel[6].Answer.Data, "status", "closeReason");
     }
 
+    /// <summary>T193 — 07 §13.7 MK5, MK19 (the body is MK21's) and <c>nextOffer</c>.</summary>
+    [Fact]
+    public async Task Buying_Answers_Have_Exactly_The_Documented_Fields()
+    {
+        string[] seller = ["sellerId", "displayName", "initial", "reputationScore", "completedSaleCount", "averageApprovalSeconds", "deliveryRate"];
+        var answers = await BuyingRequestsAsync();
+        Assert.All(answers, a => Assert.True(a.Expected == a.Answer.Status, $"{a.Name}: {a.Answer.Status} {a.Answer.Body}"));
+        Answer Of(string name) => answers.First(a => a.Name == $"market/ {name}").Answer;
+
+        var page = Of("checkout OK").Data;
+        Fields(page, "listing", "price", "commissionRate", "commissionAmount", "networkQuotes", "hasTradeUrl",
+            "approvalTimeoutMinutes", "paymentTimeoutMinutes", "blockers");
+        Fields(page.GetProperty("listing"), "listingId", "itemSlug", "name", "exterior", "imageUrl", "wear", "paintSeed",
+            "phase", "stickers", "seller");
+        Fields(page.GetProperty("listing").GetProperty("seller"), seller);
+        Fields(page.GetProperty("networkQuotes")[0], "network", "networkFeeAmount", "totalAmount", "hasRefundAddress",
+            "refundCooldownEndsAt", "newAddressCooldownHours");
+        Assert.Equal("53.04", page.GetProperty("networkQuotes")[0].GetProperty("totalAmount").GetString());
+
+        foreach (var name in new[] { "order placed", "order again" })
+        {
+            var order = Of(name).Data;
+            Fields(order, "orderId", "number", "role", "stage", "remainingSeconds", "isFrozen", "isExtended",
+                "approvalTimeoutMinutes", "paymentTimeoutMinutes", "deliveryTimeoutMinutes", "item", "counterparty", "price",
+                "commissionAmount", "networkFeeAmount", "totalAmount", "network", "sellerReceives", "listing", "closing",
+                "nextOffer", "payoutState", "refundState", "paymentNotices", "remainingWithdrawals", "actions", "log", "createdAt");
+            Fields(order.GetProperty("item"), "itemSlug", "name", "exterior", "imageUrl", "wear", "paintSeed", "phase", "stickers");
+            Fields(order.GetProperty("counterparty"), "sellerId", "displayName", "initial", "reputationScore");
+            Fields(order.GetProperty("log")[0], "code", "at", "txHash");
+            Assert.Equal(_sellerPublicId, order.GetProperty("counterparty").GetProperty("sellerId").GetGuid());
+        }
+
+        foreach (var name in new[] { "checkout Conflict", "order late" })
+        {
+            var details = JsonDocument.Parse(Of(name).Body).RootElement.GetProperty("error").GetProperty("details");
+            Fields(details, "nextOffer");
+            Fields(details.GetProperty("nextOffer"), "listingId", "price", "totalAmount", "priceDifference", "wear", "seller");
+            Fields(details.GetProperty("nextOffer").GetProperty("seller"), seller);
+        }
+    }
+
     private static void Fields(JsonElement value, params string[] names) =>
         Assert.Equal(names, value.EnumerateObject().Select(p => p.Name));
 
@@ -426,9 +514,12 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             "steamcommunity.com", "steamId", "assetId", "classId", "instanceId", "userId", "avatar", "steamPrice", "98765",
             "zeynep-raw", "certificate", "C0DEC0DE", "trace-", "4455", "5566", "6677", "tradeoffer",
             MarketplaceSeed.EthereumAddress, _seller.Id.ToString(), _seller.Id.ToString("N"), _productId.ToString(),
+            // T193 — the buyer's own do not go out either (07 §13.7).
+            MarketplaceSeed.BuyerRefundAddress, MarketplaceSeed.BuyerToken, _buyer.Id.ToString(), _lateBuyer.Id.ToString(),
         ];
-        // Two random ids could hold four of these digits; the numbers are looked for outside ids.
-        var withoutIds = Regex.Replace(text, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\"traceId\":\"[^\"]*\"|X-Correlation[^\n]*", "", RegexOptions.IgnoreCase);
+        // Two random ids could hold four of these digits; the numbers are looked for outside ids,
+        // and outside an order's random number and the parts of a second.
+        var withoutIds = Regex.Replace(text, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\"traceId\":\"[^\"]*\"|X-Correlation[^\n]*|\"number\":\"SK-[0-9]+\"|\\.[0-9]+Z\"", "", RegexOptions.IgnoreCase);
         return forbidden.FirstOrDefault(f => (f.All(char.IsAsciiDigit) ? withoutIds : text).Contains(f, StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -254,8 +254,23 @@ public abstract class SellingTestBase : TwoChannelTestBase
             return Answer ?? MarketRead<SellerInventory>.Of(SellerInventory.Read(Items, Now, IsComplete));
         }
 
-        public Task<MarketRead<OrderReads>> ReadForPurchaseAsync(
-            Guid buyerId, Guid sellerId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        /// <summary>What Steam says of the buyer (T193).</summary>
+        public SteamAccountLimitedProbeResult BuyerTrade { get; set; } = SteamAccountLimitedProbeResult.Clear;
+
+        /// <summary>One entry per purchase that got as far as Steam.</summary>
+        public List<(Guid BuyerId, Guid SellerId)> Purchases { get; } = [];
+
+        public async Task<MarketRead<OrderReads>> ReadForPurchaseAsync(
+            Guid buyerId, Guid sellerId, CancellationToken cancellationToken)
+        {
+            lock (Purchases) Purchases.Add((buyerId, sellerId));
+            var trade = BuyerTrade;
+            if (Meanwhile is not null) await Meanwhile();
+            return Answer?.Refusal is { } refusal
+                ? MarketRead<OrderReads>.Refused(refusal.Reason, refusal.RetryAfterSeconds)
+                : MarketRead<OrderReads>.Of(new OrderReads(
+                    trade, Answer?.Value ?? SellerInventory.Read(Items, Now, IsComplete)));
+        }
 
         public Task<MarketRead<OrderReads>> ReadForApprovalAsync(
             Guid sellerId, Guid buyerId, CancellationToken cancellationToken) => throw new NotSupportedException();

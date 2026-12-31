@@ -920,30 +920,6 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
     }
 
-    /// <summary>
-    /// The refresh holds the seller's lock: a purchase that starts just before it
-    /// closes the listing waits, and then finds the listing closed.
-    /// </summary>
-    [Fact]
-    public async Task A_Purchase_Waits_For_A_Running_Refresh()
-    {
-        var listing = await SaveAsync(Listing());
-        Task<Guid?>? purchase = null;
-        ServiceProvider? services = null;
-        var beforeClosing = new BeforeFirstListingUpdate(() =>
-        {
-            purchase = Task.Run(() => BuyAsync(services!, listing.Id));
-            return GiveWayToAsync(purchase);
-        });
-        await using var wired = services = Wire(interceptors: beforeClosing);
-
-        await RunAsync(services, Use.Scan); // the item is not in it
-
-        Assert.Null(await purchase!);
-        Assert.Equal(MarketplaceListingCloseReason.ITEM_NOT_FOUND, (await ReadListingAsync(listing.Id)).CloseReason);
-        Assert.Equal(0, await CountAsync<MarketplaceOrder>());
-    }
-
     /// <summary>A job that closes listings by time takes no account lock; its reason must stay.</summary>
     [Fact]
     public async Task A_Listing_That_Expires_During_The_Refresh_Keeps_Its_Reason()
@@ -964,25 +940,6 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
 
         var after = await ReadListingAsync(listing.Id);
         Assert.Equal((MarketplaceListingCloseReason.EXPIRED, expiredAt), (after.CloseReason, after.ClosedAt));
-    }
-
-    [Fact]
-    public async Task A_Refresh_That_Meets_A_Running_Purchase_Leaves_The_Listing_Reserved()
-    {
-        await using var services = Wire();
-        var listing = await SaveAsync(Listing());
-        Task<ReadResult>? refresh = null;
-
-        var order = await BuyAsync(services, listing.Id, () =>
-        {
-            refresh = Task.Run(() => RunAsync(services, Use.Scan)); // the item is not in it
-            return GiveWayToAsync(refresh);
-        });
-        await refresh!;
-
-        Assert.NotNull(order);
-        var after = await ReadListingAsync(listing.Id);
-        Assert.Equal((MarketplaceListingStatus.RESERVED, order), (after.Status, after.ActiveOrderId));
     }
 
     // ---------------- without Redis (criterion 6) ----------------
