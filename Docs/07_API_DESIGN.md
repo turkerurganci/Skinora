@@ -3344,9 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
->
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 

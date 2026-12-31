@@ -34,7 +34,7 @@
 | 4 | MK18 yeniden okur, hâlâ gizliyse açmaz; cevapsızlık dönemi biter | ✓ | `An_Inventory_That_Can_Be_Read_Again_Opens`, `Anything_Else_Lifts_Nothing` (hâlâ gizli, okunamadı, envanter yok, sınır, yoğun), `Not_Answering_Is_Lifted_Without_Asking_Steam`, `A_Later_Private_Read_Is_Not_Overruled` |
 | 5 | Kendiliğinden biten gizlenme iş çalışmadan kalkar | ✓ | `Every_Reason_Shows_Alone_And_Ends_By_Itself` (hiçbir iş koşmaz) |
 | 6 | Ömür işi: satıcı başına tek bildirim, `EXPIRED`, iki kez zararsız | ✓ | `Each_Seller_Gets_One_Message`, `What_Has_Run_Out_Closes_And_Nothing_Else_Does`, `Two_Runs_At_Once_Send_One_Message`, `A_Run_That_Dies_Sends_The_Message_Neither_Never_Nor_Twice` |
-| 7 | `MarketplaceListingsHiddenEvent` 05 §12.12 nedenlerinde | ✓ yazarı bugün var olan nedenlerde; **doğrulamada iki kenar hâl yanlış çıktı, kapanışta düzeltildi** (B2: dağıtılmadan konan ikinci işarette hiç bildirim yoktu, işaretliyken askı ya da takas kaybında iki bildirim vardı) | `Each_Reason_Is_Told_Once_In_Every_Order`, `The_First_Private_Read_Tells_The_Seller`, `Losing_The_Right_To_Trade_Is_Told_Once`, `A_Suspension_Tells_The_Seller_Once`, `Only_The_Flag_That_Hides_The_Listings_Tells_The_Seller`, `A_Suspension_Becomes_The_Sellers_Message`. Cevapsızlık ve satış yasağı T194'te, satıcı incelemesi T192 / T193'te yazılır; damgayı yazan kod henüz yok, plana not düşüldü |
+| 7 | `MarketplaceListingsHiddenEvent` 05 §12.12 nedenlerinde | ✓ yazarı bugün var olan nedenlerde; **doğrulamada iki kenar hâl yanlış çıktı, kapanışta düzeltildi** (B2: dağıtılmadan konan ikinci işarette hiç bildirim yoktu, işaretliyken askı ya da takas kaybında iki bildirim vardı) | `Each_Reason_Is_Told_Once_In_Every_Order`, `The_First_Private_Read_Tells_The_Seller`, `Losing_The_Right_To_Trade_Is_Told_Once`, `A_Suspension_Tells_The_Seller_Once`, `Only_The_Flag_That_Hides_The_Listings_Tells_The_Seller`, `A_Suspension_Becomes_The_Sellers_Message`. Satıcı incelemesinin olayı T192'nin kodundan aynı kapıya bağlandı (B11). Cevapsızlık ve satış yasağı T194'te yazılır; damgayı yazan kod henüz yok, plana not düşüldü |
 | 8 | U3 `marketListingsAffected`; ilanı olmayanda P2P cevabı aynı | ✓ | `A_New_Payout_Address_Names_The_Listings_It_Holds_Back`, `Without_Listings_The_Answer_Is_What_It_Was` (gövde bayt bayt; ilansız ve kapalı), `A_Fault_While_Counting_Is_Not_The_Address_Pages` |
 | 9 | O2: fiyat değişikliği ile satın alma | ✓ | `A_Price_Change_And_A_Purchase_Never_Both_Succeed` (iki sıra), `Many_Price_Changes_And_Purchases_Leave_One_Winner`. Satın alma bugün `ListingTransitions.ReserveAsync`'tir; T193 gerçek "Satın al"a bağlar (plan notu) |
 | 10 | Askıda MK9, MK10, MK11, MK17, MK18 403; MK13, MK14 çalışır | ✓ | `Each_Endpoint_Is_Served_To_Whom_It_Should_Be` (yedi uç; kapalı ve askıda, 0 yazma, 0 Steam isteği) |
@@ -69,7 +69,7 @@
 
 Öteki entegrasyon testleri yerelde koşulmadı; CI koşar.
 
-**Yolda düzeltilen test:** `Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID` son koşuların birinde kırmızı oldu: aranan son "sınır aşıldı" satırı logda yoktu. Sızıntı değildi. Nedeni ölçülmedi, tahmin: süreçteki bütün test sunucuları tek kaydediciyi paylaşır ve kapanan bir sunucu onu susturur (testin eski notu da bunu yazıyordu); yeni uçlar testi uzatıp ihtimali artırdı. Test artık her koşunun logunda sızıntı arar, log yarıda kesildiyse en çok üç kez yeniden koşar.
+**Yolda düzeltilen test:** `Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID` son koşuların birinde kırmızı oldu: aranan son "sınır aşıldı" satırı logda yoktu. Sızıntı değildi. Nedeni ölçülmedi, tahmin: süreçteki bütün test sunucuları tek kaydediciyi paylaşır ve kapanan bir sunucu onu susturur (testin eski notu da bunu yazıyordu); yeni uçlar testi uzatıp ihtimali artırdı. Test artık her koşunun logunda sızıntı arar, log yarıda kesildiyse en çok üç kez yeniden koşar. Kapanışta sınıf öteki test sunucularından ayrıldı (B5).
 
 ## Bozma tablosu
 
@@ -167,6 +167,7 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 | `SellingTestBase.cs`, `PublishRaceTests.cs` | `BeforeCommit` yardımcısı ortak tabana taşındı |
 | `MarketReadTestBase.cs` | Her yöntemle istek ve yeniden giriş belirteci gönderen yardımcı; sunucuyu yeniden başlatma |
 | `MarketPrivacyContractTests.cs` | Yedi yeni uç; başkasının paneli testi; log testi yarıda kesilen logu yeniden dener |
+| `SellerVolumeRuleTests.cs` (T192) | İki teste satışta bir ilan eklendi: gizlenme olayı ilanı olmayana gitmez (B11) |
 | `MarketSellingAnswerTests.cs` | `LISTING_NOT_FOUND` 404, `LISTING_HAS_ORDER` 409 |
 
 ## Kararlar ve emin olunmayanlar
@@ -200,19 +201,19 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 | Bulgu | Ne yapıldı | Kanıt |
 |---|---|---|
 | B1. Kesinleşmeyi bekleyen tutar, kesinleşmiş satışları da topluyordu | `SettlementVerifiedAt` boş olan satışlar toplanır | `Only_A_Sale_Not_Settled_Yet_Is_Waiting_For_It` (önce kırmızı: 430.00 / 310.00) |
-| B2. Hesap koşulu bildirimi iki hâlde "bir kez" değildi | Bildirimi yalnız o an sürenlerin en erken başlayanı çıkarır; geç dağıtım sonucu değiştirmez | `Each_Reason_Is_Told_Once_In_Every_Order`: 13 ikili sıra × hemen / geç dağıtım, her birinde üç adım (önce kırmızı) |
+| B2. Hesap koşulu bildirimi iki hâlde "bir kez" değildi | Bildirimi yalnız o an sürenlerin en erken başlayanı çıkarır; geç dağıtım sonucu değiştirmez | `Each_Reason_Is_Told_Once_In_Every_Order`: 21 ikili sıra × hemen / geç dağıtım, her birinde üç adım (önce kırmızı) |
 | B3, B8, B9 | 07 §13.6, 05 §12.9, plan T212 | Belge |
 | B4 | Backlog `LifetimeJobStartsOverAfterErrors` ⚪; 05 §12.8'in "sonraki tur sürdürür" cümlesi düzeltildi | §16 |
-| B5. Log testi ortadan susan logu bütün sayıyordu | Yedi panel isteğinin üç turdaki bütün satırları aranır; eksikse yeniden koşar (en çok altı kez) | Bozma 70, üç sınıfla birlikte altı koşu |
+| B5. Log testi ortadan susan logu bütün sayıyordu | Yedi panel isteğinin üç turdaki bütün satırları aranır. Bu tek başına yetmedi (bozma 70 altı koşunun ikisinde yeşil kaldı), çünkü kaydedici süreçteki bütün test sunucularının ortağıdır; sınıf artık öteki test sunucuları yokken koşar, log eksikse en çok üç kez dener | Bozma 70, üç sınıfla birlikte altı koşu: altısı da gerçek sızıntıyla kırmızı |
 | B6. Yakalanmayan bozmalar | a, b, d, e, f, g için test; c (35, hata sayacının sıfırlanması) atlandı: beş hata ile araya giren başarıyı kurmak ayrı bir düzenek ister, davranış yalnız turun erken bitmesidir | `Opening_Again_Leaves_The_Switch_Off`, `A_Later_Message_Counts_The_Listings_Of_The_Earlier_One`, `Open_Orders_Are_Those_Bought_Too`, `The_Host_Runs_The_Job_And_Listens`, `The_Sellers_Panel_Uses_These_Groups` |
 | B7. `canReopen` fazla iyimserdi | Eşyanın süren işlemi ya da bekleyen siparişi varken `false` | `What_Is_Being_Sold_Privately_Cannot_Be_Opened_Again` (önce kırmızı; MK12 ile karşılaştırır) |
 | B10. U3 kilit bekleyebiliyordu | Sayı en çok 2 saniye beklenir (⚠) | `A_Count_That_Takes_Too_Long_Is_Left_Out` (önce kırmızı: 31 s) |
-| B11. T192 ile kesişme | @@B11@@ | @@B11K@@ |
+| B11. T192 ile kesişme | Satıcı incelemesinin olayı `ListingsHiddenNotices.AnnounceAsync`'ten, incelemeyi yazan işlemde çıkar; satışta ilanı olmayana ve pazar yeri kapalıyken çıkmaz, inceleme yine açılır. İnceleme ayrı nedendir | `Each_Reason_Is_Told_Once_In_Every_Order` (inceleme eklendi), `Without_Anything_On_Sale_Only_The_Review_Is_Written` |
 | B12 | Backlog `StaleTradeEligibilityHidesListings` 🟡 (yapımda açılmıştı) | — |
 
-**Kapanış bozmaları:** @@MUT@@
+**Kapanış bozmaları:** 21 bozma, hepsi kırmızı: B1, B2 (6), B7, B10 (2), B11 (4) ve doğrulamada yeşil kalanlardan 29, 32, 59, 70, 75, 77, 78. Bozma 70 altı kez koşuldu. Betik her bozmayı çalışma ağacında tek tek açıp geri aldı.
 
-**Kapanış testleri:** @@TESTS@@
+**Kapanış testleri** (T192 alındıktan sonra): birim 4197/4197 (CI süzgeci, Release); `Skinora.Marketplace.Tests` entegrasyon 590/590 (panel, anahtar, fiyat, uzatma, ömür işi, yarış, yayın, inceleme ve karar sınıfları); `Skinora.API.Tests` pazar yeri 106/106 (gizlilik dahil), adı `Wallet` geçen sınıflar 136/136; `dotnet format` temiz. Kalan entegrasyon testleri yerelde koşulmadı, CI koşar.
 
 ## Gerçek Uç
 
@@ -230,7 +231,7 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 
 ## Commit & PR
 
-- Dal: `task/T191-ilan-yonetimi`; taban `feature/pazar-yeri` `eb6f5f3f`, sonra `fd711872` (T220) ve `1051819f` (#468: belge ve fiyat testi) dala alındı
+- Dal: `task/T191-ilan-yonetimi`; taban `feature/pazar-yeri` `eb6f5f3f`, sonra `fd711872` (T220), `1051819f` (#468: belge ve fiyat testi) ve `653c6327` (T192) dala alındı
 - PR: #469 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 
@@ -238,4 +239,4 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 
 - Çalışma ağacı başlangıçta temizdi. Ana dalın son üç koşusu yeşil: `52738787601`, `52738787678`, `52735665917`.
 - Dış varsayım: yeni yok.
-- T192 aynı anda yürüyor; onun işine dokunulmadı.
+- T192 önce birleşti. Onun kodunda değişen tek yer `SellerVolumeRule`'un gizlenme olayıdır (B11); iki testine satışta bir ilan eklendi, çünkü olay artık ilanı olmayana gitmez.

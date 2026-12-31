@@ -207,7 +207,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur.)
+2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur. §12.3.1 ve §12.12: satıcı incelemesinin gizlenme olayı da tek kapıdan çıkar.)
 
 2026-12-31 (**T191 — v3.94:** §12.5: satıcı panelinin yazmaları da hesap kilidi altında. §12.8: ilan ömrü işinin ayrıntısı (tek olayda toplama, kapalıyken ve askıda bildirim yok, parça ve hata yalıtımı) — ⚠. §12.12: gizlenme olayını hangi görev, ne zaman yayınlar; Mobile Authenticator'da bildirim yok — ⚠. §12.13: kapalıyken panel açık.)
 
