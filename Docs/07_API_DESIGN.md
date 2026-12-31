@@ -1977,8 +1977,8 @@ Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint 
 | `MANAGE_DISPUTES` | İtirazları çöz (AD29) + eskale edilmiş mutabakatı satıcı lehine kapatma (AD32) |
 | `MANAGE_SANCTIONS` | Sanctions listesi yönet (AD22, AD23, AD24) |
 | `VIEW_MONITORING` | İzleme ekranlarını görüntüle (AD43–AD51, T172s) |
-| `VIEW_MARKET` | Pazar yeri ekranını görüntüle (§13.8; uçlar henüz yok, T182) |
-| `MANAGE_MARKET` | Pazar yeri incelemesini sonuçlandır, ilan kaldır (§13.8; uçlar henüz yok, T182) |
+| `VIEW_MARKET` | Pazar yeri ekranını görüntüle (§13.8; AD53, AD54, AD58 kodda, T192) |
+| `MANAGE_MARKET` | Pazar yeri incelemesini sonuçlandır, ilan kaldır (§13.8; AD55–AD57, AD59; T192). Tek başına yetmez, `VIEW_MARKET` de gerekir |
 
 > **Tek doğru kaynak §9.11'dir.** Yukarıdaki tablo okuma kolaylığı içindir; yetki kataloğunun normatif nüshası §9.11 `availablePermissions` (kodda `PermissionCatalog`, **15 giriş**).
 
@@ -3345,6 +3345,8 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 ## 13. Pazar Yeri Uçları (hedef)
 
 > **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+>
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -4005,10 +4007,22 @@ Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici c
 |---|---|---|
 | AD55, AD56 | Aynı karar verilmişse 200 ve var olan karar | 409 `REVIEW_NOT_PENDING` (başkası karara bağladı, satıcı kaldırdı), 409 `REVIEW_PRICE_CHANGED`, 400 `VALIDATION_ERROR`, 404 `REVIEW_NOT_FOUND` |
 | AD57 | Aynı | 409 `REVIEW_NOT_PENDING`, 400, 404 |
-| AD59 | Kaldırılmış ilanda 200; ilk gerekçe korunur | 409 `LISTING_ALREADY_CLOSED` (başka nedenle), 400, 404 |
+| AD59 | Kaldırılmış ilanda 200; ilk gerekçe korunur | 409 `LISTING_ALREADY_CLOSED` (başka nedenle), 400, 404 `LISTING_NOT_FOUND` |
 | AD62 | İptal edilmişse 200 | 409 `ORDER_ALREADY_APPROVED` + `transactionId` (bundan sonra AD19), 409 `ORDER_NOT_OPEN`, 400, 404 |
 | AD64 | Onaylanmışsa 200 ve var olan onay; ikinci denetim kaydı yazılmaz | 409 `PAYOUT_NOT_AWAITING_APPROVAL` (mutabakat bitmedi, onay gerekmiyor ya da ödeme kaydı oluşmuş — o zaman AD41), 409 `PAYOUT_AMOUNT_CHANGED` + yeni tutar, 409 `TRANSACTION_ON_HOLD` / `ACTIVE_DISPUTE` / `REFUND_STARTED` (T172t'nin kodları), 409 `DESTINATION_SANCTIONED`, 404 `ORDER_NOT_FOUND` |
 | AD65 | Aynı karar 200; farklı karar 409 `PAYMENT_TIMING_ALREADY_DECIDED` | 409 `PAYMENT_TIMING_NOT_PENDING` (ödeme karar beklemiyor: sonuçlandı, ör. alıcının ikinci ödemesi kabul edildi ve bu ödeme iade edildi), 400, 404 |
+
+**AD53–AD59, kodda (T192).** Bu paragraftaki seçimler öneriyle kaydedildi — ⚠:
+
+- **Yetki:** yedi ucun hepsi `VIEW_MARKET` ister, kararlar ayrıca `MANAGE_MARKET`. Askıdaki yönetici, belirteci hâlâ yetki taşısa da 403 `ACCOUNT_SUSPENDED`; kapalı ya da silinmiş hesap 401. Pazar yeri kapalıyken hepsi çalışır (04 §8.13). Cevaplar `no-store`.
+- **Gerekçe:** AD56, AD59 ve AD57'nin `REJECT`'i aynı kurala uyar: baştaki ve sondaki boşluk atılır, 10–500 karakter. Onayın notu isteğe bağlıdır, en çok 500; boşluksa yok sayılır. Onay notu ve AD57 gerekçesi satıcıya gitmez, denetim kaydında durur. AD56 ve AD59 gerekçesi gider; kararı verenin kim olduğu hiçbir zaman gitmez.
+- **AD55 `expectedPrice`:** §13.5'teki fiyat yazımı. İncelenen fiyattan farklıysa 409 `REVIEW_PRICE_CHANGED` + `details.price`; aynı karar tekrar gelse de bakılır. `details.price` karşılaştırılan, yani incelenen fiyattır; satıcı onaydan sonra fiyatı değiştirdiyse ilanın bugünkü fiyatı değildir.
+- **Karar cevabı:** AD55 ve AD56 `reviewId`, `status`, `decidedAt`, `decidedByAdminId`, `note`, `listingId`, `listingStatus`, `activeOrderId`; AD57 ilk beşi. Tekrarda ilk kararı verenin bilgisi döner. İlan incelemesinin numarası AD57'de, satıcınınki AD55 ve AD56'da 404'tür.
+- **Yoğunluk:** satıcının hesap satırı ya da ondan önce okunan bir satır beklenen sürede alınamazsa 503 `MARKET_BUSY` + `Retry-After`; hiçbir şey yazılmamıştır.
+- **Listeler:** `{ items, totalCount, page, pageSize }`; bekleyenlerde en uzun bekleyen önce, sonuçlananlarda son karar önce, AD58'de yeni ilan önce; aynı andaki satırların sırası numarayla sabittir. Bilinmeyen `status` ya da `network` 400. `status` bütün inceleme durumlarını kabul eder. `seller`: `userId`, `steamId`, `displayName`, `avatarUrl`.
+- **AD53:** `listing`: `listingId`, `itemName`, `imageUrl`, `wear`, `status`, `activeOrderId`. `deviationRatio` = (fiyat − Steam) / Steam, dört ondalık. `previousRemovals[]`: `listingId`, `note`, `removedAt`, `adminId`, `adminName`. Ek alanlar: `status`, `decidedAt`, `note`.
+- **AD54:** iki kanalın ayrımı saklanmaz; incelemenin açıldığı ana göre yeniden sayılır, eşikler bugünkü ayardır. Ek alanlar: `status`, `openedAt`, `decidedAt`, `note`.
+- **AD58:** `q` en çok 100 karakter; SteamID ve ilan no tam yazılır; arama metni loga yazılmaz. `hiddenReasons` yalnız `ACTIVE` ilanda doludur ve kod listesidir (§13.6). İki kod yalnız buradadır: `EXPIRED` (süresi doldu, iş henüz kapatmadı) ve `ITEM_IN_OTHER_SALE` (eşya başka açık işlemde ya da siparişte). Ek alanlar: `closeReason`, `pendingCloseReason`, `networks`, `publishedAt`.
 
 **Ayarlar:** S17'nin "Pazar yeri" grubu bugünkü AD8 ve AD9'dur; kategori `marketplace`. AD9'a pazar yeri anahtarlarında eklenen davranış:
 

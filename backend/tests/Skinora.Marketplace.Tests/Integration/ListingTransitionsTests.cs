@@ -261,7 +261,7 @@ public class ListingTransitionsTests : SellingTestBase
         var listing = await SaveListingAsync(IN_REVIEW);
         await SaveReviewAsync(listing.Id);
 
-        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default)));
+        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)));
 
         var after = await ReadListingAsync(listing.Id);
         Assert.Equal((ACTIVE, Now, NewEnd), (after.Status, after.PublishedAt, after.ExpiresAt));
@@ -271,7 +271,7 @@ public class ListingTransitionsTests : SellingTestBase
         var review = await ReadReviewAsync(listing.Id);
         Assert.Equal((MarketplaceReviewStatus.APPROVED, AdminId, Now), (review.Status, review.DecidedByAdminId, review.DecidedAt));
         // The other admin came later.
-        Assert.False(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd.AddDays(1), Now, default)));
+        Assert.False(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd.AddDays(1), Now, default)));
         Assert.False(await RunAsync(l => l.RejectReviewAsync(listing.Id, AdminId, Note, Now, default)));
         Assert.Equal((ACTIVE, NewEnd), ((await ReadListingAsync(listing.Id)).Status, (await ReadListingAsync(listing.Id)).ExpiresAt));
     }
@@ -285,7 +285,7 @@ public class ListingTransitionsTests : SellingTestBase
             (l.ApprovedPriceCeiling, l.ApprovedReasons) = (earlierCeiling, MarketplaceReviewReason.DORMANT_ACCOUNT));
         await SaveReviewAsync(listing.Id);
 
-        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default)));
+        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)));
 
         var after = await ReadListingAsync(listing.Id);
         Assert.Equal((expected, 50m), (after.ApprovedReasons, after.ApprovedPriceCeiling));
@@ -297,7 +297,7 @@ public class ListingTransitionsTests : SellingTestBase
         var listing = await SaveListingAsync(IN_REVIEW);
         await SaveReviewAsync(listing.Id, r => r.Reasons = MarketplaceReviewReason.PREVIOUSLY_REMOVED);
 
-        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default)));
+        Assert.True(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)));
 
         Assert.Null((await ReadListingAsync(listing.Id)).PriceCheckedPrice);
     }
@@ -316,7 +316,7 @@ public class ListingTransitionsTests : SellingTestBase
         Assert.Equal((CLOSED, REVIEW_REJECTED, AdminId, Note), (after.Status, after.CloseReason, after.ClosedByAdminId, after.CloseNote));
         var review = await ReadReviewAsync(listing.Id);
         Assert.Equal((MarketplaceReviewStatus.REJECTED, Note), (review.Status, review.DecisionNote));
-        Assert.False(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default)));
+        Assert.False(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)));
         Assert.False(await ReopenAsync(listing.Id));
     }
 
@@ -329,7 +329,7 @@ public class ListingTransitionsTests : SellingTestBase
         await SaveReviewAsync(listing.Id);
 
         Assert.True(await RunAsync(l => approve
-            ? l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default)
+            ? l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)
             : l.RejectReviewAsync(listing.Id, AdminId, Note, Now, default)));
 
         var during = await ReadListingAsync(listing.Id);
@@ -471,6 +471,7 @@ public class ListingTransitionsTests : SellingTestBase
         Assert.Equal((RESERVED, order.Id, ADMIN_REMOVED), (after.Status, after.ActiveOrderId, after.PendingCloseReason));
     }
 
+    /// <summary>T192: the removal is the last word, so the review ends with it and none opens after it.</summary>
     [Fact]
     public async Task An_Admins_Removal_Is_Not_Replaced_By_A_Rejected_Review()
     {
@@ -478,11 +479,30 @@ public class ListingTransitionsTests : SellingTestBase
         await SaveReviewAsync(listing.Id);
 
         Assert.True(await RunAsync(l => l.RemoveByAdminAsync(listing.Id, AdminId, Note, Now, default)));
-        Assert.True(await RunAsync(l => l.RejectReviewAsync(listing.Id, AdminId, "other", Now, default)));
+        Assert.False(await RunAsync(l => l.RejectReviewAsync(listing.Id, AdminId, "other", Now, default)));
+        Assert.False(await RunAsync(l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default)));
+        Assert.False(await RunAsync(l => l.SendToReviewAsync(listing.Id, 50m, AskReview(), Now, default)));
 
         var after = await ReadListingAsync(listing.Id);
         Assert.Equal((ADMIN_REMOVED, Note), (after.PendingCloseReason, after.CloseNote));
-        Assert.Equal(MarketplaceReviewStatus.REJECTED, (await ReadReviewAsync(listing.Id)).Status);
+        Assert.Equal(MarketplaceReviewStatus.WITHDRAWN, (await ReadReviewAsync(listing.Id)).Status);
+    }
+
+    /// <summary>06 §9.6: "high volume" is never a listing's reason, and there is always one.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData((int)MarketplaceReviewReason.HIGH_VOLUME)]
+    [InlineData((int)(MarketplaceReviewReason.HIGH_VOLUME | MarketplaceReviewReason.PRICE_ABOVE))]
+    [InlineData(1 << 20)]
+    public async Task Only_A_Listings_Own_Reasons_Open_Its_Review(int reasons)
+    {
+        var listing = await SaveListingAsync(ACTIVE);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => RunAsync(l => l.SendToReviewAsync(
+            listing.Id, 50m, new ListingReviewRequest((MarketplaceReviewReason)reasons, 50m, 10m, Redline), Now, default)));
+
+        await AssertUnchangedAsync(listing);
+        Assert.Equal(0, await CountAsync<MarketplaceReview>());
     }
 
     [Fact]
@@ -552,7 +572,7 @@ public class ListingTransitionsTests : SellingTestBase
             case nameof(ListingTransitions.ApproveReviewAsync):
                 listing = await SaveListingAsync(IN_REVIEW);
                 await SaveReviewAsync(listing.Id);
-                change = l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default);
+                change = l => l.ApproveReviewAsync(listing.Id, AdminId, null, NewEnd, Now, default);
                 break;
             case nameof(ListingTransitions.RejectReviewAsync):
                 listing = await SaveListingAsync(IN_REVIEW);

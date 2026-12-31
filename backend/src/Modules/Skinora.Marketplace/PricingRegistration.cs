@@ -51,6 +51,8 @@ public static class PricingRegistration
         services.AddSingleton<ViewedProducts>();
         services.AddScoped<ISteamPriceRequests, SteamPriceRequests>();
         services.AddScoped<SteamPriceTurns>();
+        services.AddSingleton<ListingPriceCheckMemory>();
+        services.AddScoped<IListingPriceCheck, ListingPriceCheck>();
         services.AddScoped<MarketplacePriceCheckJob>();
         services.AddHostedService<MarketplacePriceCheckJobRegistrar>();
         return services;

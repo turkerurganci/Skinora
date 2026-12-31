@@ -12,11 +12,15 @@ using Skinora.Fraud.Domain.Entities;
 using Skinora.Marketplace.Application.Pricing;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
+using Skinora.Platform.Infrastructure.Reputation;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.SteamMarket;
 using Skinora.Transactions.Application.Lifecycle;
+using Skinora.Transactions.Application.Settlement;
+using Skinora.Users.Application.Reputation;
 using Xunit.Abstractions;
 
 namespace Skinora.Marketplace.Tests.Integration;
@@ -34,6 +38,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     private readonly SteamMarketRateLimiter _shared;
     private readonly CapturingLog _log = new();
     private readonly FakeScheduler _jobs;
+    private readonly Mock<IOutboxService> _outbox = new();
     private readonly List<ServiceProvider> _instances = [];
     private readonly ITestOutputHelper _output;
 
@@ -944,6 +949,51 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Equal(777m, (await db.Set<ItemPriceCache>().SingleAsync()).MedianPrice);
     }
 
+    // ---------------- the listings (T192) ----------------
+
+    /// <summary>The price that has just come is compared in the same run; without a price to read, a run compares too.</summary>
+    [Fact]
+    public async Task A_Run_Compares_The_Listings_With_The_Prices_There_Are()
+    {
+        var late = await ListingAsync("A", steamPrice: null);
+        var known = await ListingAsync("B", steamPrice: 5m);
+        _steam.Answer = _ => ScriptedSteam.Price("$1.00");
+
+        await RunAsync();
+
+        Assert.Equal(["A"], _steam.Asked);
+        await using var db = CreateContext();
+        Assert.All(
+            await db.Set<MarketplaceListing>().Where(l => l.Id == late || l.Id == known).ToListAsync(),
+            l => Assert.Equal(MarketplaceListingStatus.IN_REVIEW, l.Status));
+    }
+
+    [Theory]
+    [InlineData("marketplace.steam_price_enabled")]
+    [InlineData("marketplace.enabled")]
+    public async Task While_A_Switch_Is_Off_No_Listing_Is_Compared(string key)
+    {
+        var id = await ListingAsync("B", steamPrice: 5m);
+        await ChangeAsync(db => MarketplaceSeed.SetAsync(db, key, "false"));
+
+        await RunAsync();
+
+        await using var db = CreateContext();
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await db.Set<MarketplaceListing>().SingleAsync(l => l.Id == id)).Status);
+    }
+
+    private async Task<Guid> ListingAsync(string name, decimal? steamPrice)
+    {
+        var product = await ProductAsync(name, steamPrice, steamPrice is null ? null : 1);
+        var listing = default(MarketplaceListing)!;
+        await ChangeAsync(async db =>
+        {
+            db.Attach(product);
+            db.Add(listing = MarketplaceSeed.Listing(await MarketplaceSeed.SellerAsync(db), product));
+        });
+        return listing.Id;
+    }
+
     // ---------------- log ----------------
 
     /// <summary>O7 — neither the seller nor the listing is in the log of a run that reads and fails.</summary>
@@ -995,6 +1045,11 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSingleton<IBackgroundJobScheduler>(_jobs);
         services.AddSingleton<ISteamMarketSpareCapacity>(shared ?? _shared);
+        // The check of the listings (T192) reads the terms and opens reviews.
+        services.AddScoped<ITransactionLimitsProvider, TransactionLimitsProvider>();
+        services.AddScoped<ISettlementSettingsProvider, SettlementSettingsProvider>();
+        services.AddScoped<IReputationThresholdsProvider, ReputationThresholdsProvider>();
+        services.AddSingleton(_outbox.Object);
         services.AddMarketplaceModule();
         services.AddHttpClient(PricingRegistration.SteamClientName).ConfigurePrimaryHttpMessageHandler(() => _steam);
         services.AddDbContext<AppDbContext>(o => o.UseSqlServer(ConnectionString));

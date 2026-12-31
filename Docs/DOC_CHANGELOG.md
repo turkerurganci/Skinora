@@ -89,7 +89,9 @@
 
 ## 03_USER_FLOWS.md
 
-2026-12-31 (**T191 — v3.32:** §13.3'e durum notu: fiyat değiştirme, uzatma, kaldırma, "satıştayım" ve gizlenen ilanları yeniden açma sunucuda kodda, ekran T212. Akış değişmedi.)
+2026-12-31 (**T191 — v3.33:** §13.3'e durum notu: fiyat değiştirme, uzatma, kaldırma, "satıştayım" ve gizlenen ilanları yeniden açma sunucuda kodda, ekran T212. Akış değişmedi.)
+
+2026-12-31 (**T192 — v3.32:** §13.17'ye durum notu: incelemeler ve ilan kaldırma sunucuda, ekran T213, yüksek hacim kuralını çağıran T193, siparişleri kapatan T194. §13.2 notu güncellendi. Akış değişmedi.)
 
 2026-12-31 (**T190 — v3.31:** §13.2'ye durum notu: adım 2–10'un sunucu tarafı kodda, ekran T210, sonradan gelen fiyatın denetimi T192. §13.4 yeniden açma kodda. Akış değişmedi.)
 
@@ -134,6 +136,8 @@
 2026-10-18 (**T156 — ağ seçimi arayüzü:** §3.2 adım 4, §3.4 adım 3 ve §9.1 adım 3 uygulandı notları.) · 2026-10-18 (**T147 — işlem akışında ağ seçimi (backend)**: §2.2 adım 9 ve §3.2 adım 4 uygulandı notları (ağ verilmezse TRON — öneriyle kaydedildi — ⚠; servisi olmayan ağ reddedilir; depozit kabul anında seçilen ağda); §3.4 K9 "bugünkü kod gönderen adrese iade ediyor" notu → uygulandı; §9.2 adım 3 — başka ağda aynı türde adres varken yeni ağa **ilk** adres de Steam onayı ister (11 §F8 T146 kararı xv).) · 2026-10-18 (**T146 — kullanıcı adresleri ağ başına (backend)**: §9 doğrulama kuralı ve §9.1/§9.2 — TRON base58check sağlaması uygulanıyor, Ethereum'da tümü küçük **ya da tümü büyük** harfli adres ikinci onay ister, yeniden onay ve cooldown ağ başına (06 §3.1a, 07 §5.3). Ağ seçen arayüz T156.) · 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K9): §2.2 satıcı token yerine **kabul ettiği ağları** seçer (yalnız USDT); §2.4 payout alıcının ödediği ağdan; §3.2 alıcı ağı seçer ve o ağ için iade adresi verir; §3.4 ödeme ekranında ağ, TRON ağ ücreti satırı ve borsa uyarısı yerine ağ uyarısı; §4.3/§5 **reddedilen ödeme iadeleri alıcının iade adresine** (K9 — eski "geldiği adrese" kuralı tersine döndü; kod T146/T147'de); §9 adresler ağ başına.) · 2026-10-02 (**§3.5 adım 6 + §12.2 — teslimat taraması** ve alıcıya "item'ın gelmiş görünüyor, onayla" bildirimi (`DELIVERY_DETECTED`, `P2P-DeliveryPollingJob`)) · 2026-10-01 (**§2.4a Senaryo B — sıfır ya da negatif ödeme** — transfer retry'ının hiç başlamadığı durum ve onun ertele / yeniden dene / alarm akışı eklendi (02 §4.7, `PayoutStallsOnNonPositiveNet`).) · 2026-08-19 (**T133a** — custodial kalıntı turu: §1.1 aktör tanımından "item'ı emanet eden" ifadesi kaldırıldı; §3.3/6, §5.3a/5 ve §8.7/6'daki item-iade adımları silindi, §5.4/1 "iade edilecek eşya yoktur" kuralına (02 §3.2) çekildi; §4.1/3'ün "item henüz platformda değil" kalıbı §4.3/§4.4 ile aynı dile getirildi; §5.3a/3'teki canlı `ITEM_ESCROWED` → `SELLER_CONFIRMED`; §8.1 admin dashboard'ından Steam hesapları maddesi kaldırıldı (kodda `AdminDashboardResponse` `steamAccounts` taşımaz); §8.7/2 ve §8.8/8'deki emekli `TRADE_OFFER_SENT_TO_BUYER` aralık ucu state machine'in izin verdiği kümeye (`CREATED → PAYMENT_RECEIVED` + FLAGGED) çekildi; §12.1'in "item'ını gönder" satırı `BUYER_ACCEPTED` şablonuna, §12.2'nin "teslim süreniz" uyarısı ödeme süresine hizalandı. Hijyen: §2.1 ve §2.4'teki yinelenen adım numaraları ve onlara bağlı iki çapraz atıf düzeltildi, satır 5'teki T118 borç notu kapanışa çevrildi, altbilgi başlıkla hizalandı. Davranış değişikliği yok — doküman koda hizalandı.) · 2026-08-18 (**T131 düzeltme turu** — §6.4'teki "satıcı lehine karar imzayı serbest bırakır" kuralına iki alt madde eklendi. (1) **B1:** "kayda kusur yazılmaz" bir **kayıt kuralıdır**, yalnız bir cümle değil — serbest bırakma `PAYMENT_RECEIVED → CANCELLED_TIMEOUT` üretir ve 06 §3.1 haritası o geçişi satıcıya yazardı; satır artık `Transactions.TimeoutReleasedByAdminRulingAt` ile damgalanır ve **itibar + cooldown'ın ikisinde de** sayım dışı kalır (sınıf gerekçesi `CANCELLED_ADMIN` ile aynı, 02 §13). Kanıtla ispatlanmış olağan teslimat timeout'u bu damgayı almaz. (2) **N2:** kapıyı yalnız imzayı **görmüş** bir karar açar — karar imzadan önce verilmişse o admin başka bir vakayı okumuştur; serbest bırakma uygulanmaz, dispute yeni bulguyla `ESCALATED`'a döner (02 §10.2) ve timeout beklemeye devam eder. Karşılaştırma `Disputes.ResolvedAt` ile imzanın **ilk** kayda geçtiği an arasındadır; eşit an ve boş `ResolvedAt` "görmemiş" sayılır.) · 2026-08-17 (**T131** — §6.4'e iki kural eklendi: **gerekçe kapısı** (`ITEM_DELIVERED`'da alıcı lehine karar, admin notundan ayrı bir `overrideReason` olmadan reddedilir; daha erken durumlarda alıcı lehine karar olağan sonuçtur ve gerekçe istenmez — olağan sonuç için gerekçe istemek admin'i alanı geçiştirmeye alıştırır) ve **satıcı lehine kararın bekletilen teslimat imzasını serbest bırakması** (dispute "satıcı kusurlu mu" sorusunu kapatır, para 02 §9.2 kanıt kuralına göre akar; satıcı payout'u yalnız `ITEM_DELIVERED`'da işlediği için "işlem onaylanır" bu durumda "satıcıya öde" anlamına gelmez). "(02 §10)" atfı **§10.4**'e sabitlendi.) · 2026-08-17 (**T130** — §6.2'ye **Sonuç E** eklendi (kanıt var + kapı kapalı → dispute OPEN kalır, alıcı admin'e yükseltebilir, otomatik eskalasyon yapılmaz; mesaj `DELIVERY_EVIDENCE_UNDER_REVIEW`). §6.3'e iki kural: (a) yanlış item karşılaştırmasının **referans noktası** `BuyerBaselineClassIds`'dir — sınıf-kapsamlı sayı farklı bir sınıfın gelişini göremez, baseline yoksa karşılaştırma yapılmaz; (b) **ad yalnız tek bir yeni sınıf geldiyse** yazılır (`Disputes.DeliveredItemName`), birden fazlaysa eskalasyon yine yapılır ama ad boş bırakılır — yanlış item'ı yazmak hiç yazmamaktan kötüdür.) · 2026-08-17 (T129 düzeltme turu — §2.4 adım 2'ye beşinci dal (karar girdisi hiç üretilememiş → eşik beklemeden admin, 07 §9.22b ile satıcı lehine kapatılır) ve "bir kez ayrılma gözlenmişse karar geri alınmaz" kuralı eklendi; geri alma dalı artık ayrılmanın gözlenmiş olmasını da şart koşuyor ve itibar güncellemesini de sayıyor.) · 2026-08-16 (T129 — §2.4 adım 2 mutabakat son kontrolü dört dala ayrıldı: item duruyor / geri alınmış (iki taraflı kanıt) / ayırt edilemeyen ayrılma → admin / okunamıyor → eşikten sonra admin.) · 2026-08-10
 
 ## 04_UI_SPECS.md
+
+2026-12-31 (**T192 — v4.42:** §8.13 durum notu. Ekran tarifi değişmedi.)
 
 2026-12-31 (**T209, doğrulama tur 1 sonrası — v4.41:** §7.11'e yoğunluk hâli (⚠): S26 kartı satın almaya çağırmaz, ürün sayfasına gider.)
 
@@ -205,7 +209,9 @@
 
 2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur.)
 
-2026-12-31 (**T191 — v3.93:** §12.5: satıcı panelinin yazmaları da hesap kilidi altında. §12.8: ilan ömrü işinin ayrıntısı (tek olayda toplama, kapalıyken ve askıda bildirim yok, parça ve hata yalıtımı) — ⚠. §12.12: gizlenme olayını hangi görev, ne zaman yayınlar; Mobile Authenticator'da bildirim yok — ⚠. §12.13: kapalıyken panel açık.)
+2026-12-31 (**T191 — v3.94:** §12.5: satıcı panelinin yazmaları da hesap kilidi altında. §12.8: ilan ömrü işinin ayrıntısı (tek olayda toplama, kapalıyken ve askıda bildirim yok, parça ve hata yalıtımı) — ⚠. §12.12: gizlenme olayını hangi görev, ne zaman yayınlar; Mobile Authenticator'da bildirim yok — ⚠. §12.13: kapalıyken panel açık.)
+
+2026-12-31 (**T192 — v3.93:** §12.3.1: yönetici kararları tek işlemde, kaldırılan `RESERVED` ilanın incelemesi geri çekilir — ⚠, kapanacak ilana inceleme açılmaz — ⚠, yüksek hacim kuralı ve verilmekte olan siparişin sayılmaması — ⚠. §12.8: ilan denetiminin turu, hata davranışı — ⚠. Kapanış: hesap silinince satıcı incelemesi geri çekilir; kilitten önceki okumalarda da "yoğun"; hesap satırı alınamayan satıcı bütün ilanlarıyla kenara konur, denetim turu 10 saniyeyle sınırlı — ⚠; T197'nin hedefi §12.3.1 tablosunda.)
 
 2026-12-31 (**T220 — v3.92 (⚠ PARA):** §3.3 sweep sonrası iade TRON'da da geçerli; §3.3 "Transfer limitleri"nde depozit tavanına giren iadeler (kapanış); §3.3a webhook satırına index tahmini; §12.10 kanıt aramasında alıcı iadesinin iki göndereni; §12.10 "TRON'un ön koşulu" yapıldı; §12.13'te iki ön koşul karşılandı.)
 
@@ -365,6 +371,8 @@
 
 ## 06_DATA_MODEL.md
 
+2026-12-31 (**T192 — v6.75:** §2.19 ve §9.9: dört denetim kaydını yazan kod ve içeriği. §9.6: `PendingCloseReason` ve `HIGH_VOLUME` kuralları kodda. §9.10: yüksek hacim tanımının kenarları. Kapanış: §9.9 içerik kayıt türü başına tabloda, §9.11 ve §2.40 silinen hesabın satıcı incelemesi. Şema değişmedi.)
+
 2026-12-31 (**T220 — v6.74 (⚠ PARA):** §3.8 `EventIndex`: TRON'da tahmin olabilir, aynı satırda düzeltilir, 1.000.000.000 ve üstü bekleyen tahmindir; tekilliği tek başına indeks sağlamaz. `PlatformNetworkCost`: TRON'un sıcak cüzdan iadesinde boş kalır (kapanış). §9.7 `marketplace.tron.enabled` ön koşulları. Şema değişmedi, geçiş yok.)
 
 2026-12-31 (**T190 — v6.73:** §9.6 "veritabanının tutmadığı kurallar": `IN_REVIEW` ilanda `ExpiresAt` boş kuralını `ListingTransitions` tutar. Şema değişmedi.)
@@ -458,7 +466,9 @@
 
 2026-12-31 (**T191 kapanışı — v4.64:** §13.6: ağ nedenlerinden en belirleyicisi döner, `ITEM_IN_SALE` yedek nedendir; `canReopen` süren satışta `false`; siparişi süren ilanda `closeNote`; `awaitingSettlementTotal` mutabakatı biteni saymaz. §13.9 U3: sayı en çok 2 saniye beklenir — ⚠.)
 
-2026-12-31 (**T191 — v4.63:** MK9, MK10, MK11, MK13, MK14, MK17, MK18 ve U3 `marketListingsAffected` kodda. MK9: önizlemesiz yalnız `SET`, nedenlerin sırası. MK10: `expiresAt` boş olabilir. MK13 ve MK14: sayıların tanımı, süresi dolmuş satır, yeni yedek neden `ITEM_IN_SALE`. MK18: 404, 429 ve arada gizlenen envanter. §13.3: MK14 Steam fiyatı taşımaz (örnekte de yoktu). Yeni seçimler ⚠ işaretli.)
+2026-12-31 (**T191 — v4.64:** MK9, MK10, MK11, MK13, MK14, MK17, MK18 ve U3 `marketListingsAffected` kodda. MK9: önizlemesiz yalnız `SET`, nedenlerin sırası. MK10: `expiresAt` boş olabilir. MK13 ve MK14: sayıların tanımı, süresi dolmuş satır, yeni yedek neden `ITEM_IN_SALE`. MK18: 404, 429 ve arada gizlenen envanter. §13.3: MK14 Steam fiyatı taşımaz (örnekte de yoktu). Yeni seçimler ⚠ işaretli.)
+
+2026-12-31 (**T192 — v4.63:** AD53–AD59 kodda. Askıdaki yönetici, gerekçe uzunluğu, `expectedPrice`, karar cevabı, liste biçimi ve AD58'in iki ek gizlenme kodu yazıldı; seçimler ⚠ işaretli. §9.11 yetki satırları güncellendi. Kapanış: `details.price` incelenen fiyattır, yoğunluk cevabı kilitten önceki okumaları da kapsar, aynı andaki satırların sırası sabit.)
 
 2026-12-31 (**T220 kapanışı — v4.62 (⚠ PARA):** §9.32: gönderilmemiş satırın göndereni; onaylı sweep sonrası alıcı iadesinde iki ağda da sıcak cüzdan. Uçlar değişmedi.)
 
@@ -727,7 +737,9 @@
 
 2026-12-31 (**T191 kapanışı (`plan/11_F10.md` v1.24):** T212'ye not: siparişi süren ilanda yönetici notu — ⚠. Ana dosya değişmedi.)
 
-2026-12-31 (**T191 (`plan/11_F10.md` v1.23):** T192, T193, T194, T195, T212'ye not: gizlenme olayının tek kapısı, panelin hazır parçaları, yarış testinin satın almaya bağlanması. Ana dosya değişmedi.)
+2026-12-31 (**T191 (`plan/11_F10.md` v1.24):** T192, T193, T194, T195, T212'ye not: gizlenme olayının tek kapısı, panelin hazır parçaları, yarış testinin satın almaya bağlanması. Ana dosya değişmedi.)
+
+2026-12-31 (**T192 (`plan/11_F10.md` v1.23):** T193'e not: yüksek hacim kuralı nasıl çağrılır; bekleyen siparişleri kapatmak T194'tedir. Kapanış: T193'e kilit şartı ve kilitsiz çağrının sonucu; T197'ye siparişteyken reddedilen ilan. Ana dosya değişmedi.)
 
 2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠; T210'a eksik olabilen liste. Ana dosya değişmedi.)
 
