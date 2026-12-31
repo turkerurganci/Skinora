@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.15** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-30 — T208: §19'a alıcının SteamID'sinin işlem kaydında kaldığı yazıldı; §24.1 istisna 8, 9 ve 10'un başlık kısmı kodda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.16** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-31 — T190: §24.2 "çok ucuz" fiyatın onayı kalıcı değildir — ⚠. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -800,7 +800,7 @@ Uyuyan hesap kuralı tamamlanan işlem sayısına bakar; puan iki kanalı saydı
 | Fiyat sapması | Steam fiyatının üst eşikten fazla üstündeki ya da alt eşikten fazla altındaki ilan yayınlanmaz, yönetici incelemesine düşer. İki eşik de pazar yerine özgü ayardır; başlangıç değerleri üstte %100, altta %60 (varsayım, ölçülmedi; pilotta gerçek ilanlarla ayarlanır). Fiyat değişikliğinde kontrol yinelenir |
 | Fiyat kaynağı | Pazar yerinin Steam fiyat kaynağı ayrı ayardır ve açılıştan önce açılır (08 §7). **P2P'nin fiyat denetimi bugünkü hâlinde kalır;** onu açmak ayrı bir sahip kararıdır. Fiyat alınamazsa ilan yayınlanır, fiyat gelince kontrol edilir ve gerekirse incelemeye çekilir; o an süren sipariş etkilenmez |
 | Uyuyan hesap (§14.4) | İlan yayınlanırken ve fiyatı artırılırken bakılır; takılan ilan yayınlanmadan incelemeye düşer |
-| İnceleme sonucu | Onay, o ilan için o fiyata ve daha düşüğüne geçerlidir; aynı sebeple yeniden incelemeye düşmez. Düşen fiyat alt eşiği aşarsa fiyat kontrolü yine işler. Reddedilen ilan kapanır; satıcı farklı fiyatla yeni ilan açabilir |
+| İnceleme sonucu | Onay, o ilan için o fiyata ve daha düşüğüne geçerlidir; aynı sebeple yeniden incelemeye düşmez. Düşen fiyat alt eşiği aşarsa fiyat kontrolü yine işler. "Çok ucuz" onayı kalıcı değildir: ilan yeniden açılırken ya da fiyatı değişirken fiyat hâlâ alt eşiğin altındaysa, daha önce onaylanmış olsa da yeniden incelenir (öneriyle kaydedildi — ⚠). Reddedilen ilan kapanır; satıcı farklı fiyatla yeni ilan açabilir |
 | Fiyat değiştirme | Sipariş yokken serbesttir; satıcı seçtiği ilanların fiyatını birlikte de değiştirir (en ucuza eşitleme ya da yüzdeyle). Her yeni fiyat, tek tek girilmiş gibi denetlenir; geçemeyen ilanın eski fiyatı kalır ve satıcıya söylenir. Fiyat, alıcı sayfayı açtıktan sonra değiştiyse sipariş oluşmaz, alıcıya yeni fiyat gösterilip yeniden onayı istenir |
 | Ömür | 30 gün. 3 gün kala satıcıya bildirim gider; satıcı ilanlarını tek işlemle 30 gün uzatır. Uzatılmayan ilan listeden kalkar, silinmez, yeniden açılabilir |
 | Kaldırma | Satıcı istediği an kaldırır. Siparişi süren eşyada önce sipariş iptal edilir (§24.4) |

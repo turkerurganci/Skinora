@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2026-12-31 (**T190 kapanışı — v5.16:** §24.2 "İnceleme sonucu": "çok ucuz" fiyatın onayı kalıcı değildir; kod ve 06 §3.32 böyleydi — ⚠.)
+
 2026-12-30 (**T208 — v5.15:** §19 veri saklama satırına istisna: alıcının SteamID'si işlem kaydında kalır (06 §9.11). §24.1 istisna 8 ve 9 ile 10'un başlık kısmı uygulandı. Kural değişmedi.)
 
 2026-12-29 (**T179 — v5.14 (⚠ PARA):** §24.7 "Başarısız ödemenin çıkışı": araç "yoktur"dan "vardır"a geçti, belirsiz gönderimin yordamı DEPLOY_RUNBOOK §S. Kural değişmedi.)
@@ -195,7 +197,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**T190 — v3.89:** §12.3.1 "Yapıldı" notu: bütün geçişler `ListingTransitions`'ta, süresi dolmuş satırın sayılması, yeniden açılan ilanda onayın kapsamı — ⚠. §12.5: satışa koyma ve yeniden açmanın kilit altında baktıkları, eşya başına ayrı işlem. §12.9: satıcının takas denetimi — ⚠.)
+2026-12-31 (**T190 — v3.89:** §12.3.1 "Yapıldı" notu: bütün geçişler `ListingTransitions`'ta, süresi dolmuş satırın sayılması, yeniden açılan ilanda onayın kapsamı — ⚠. §12.5: satışa koyma ve yeniden açmanın kilit altında baktıkları, eşya başına ayrı işlem. §12.9: satıcının takas denetimi — ⚠. Kapanış: "24 saatte bir" yalnız temiz sonuçta, temiz sonuç en çok 48 saatlik — ⚠; işlem koşulunun testi bütün geçişleri dolaşır.)
 
 2026-12-31 (**T209 — v3.88 (⚠ GÜVENLİK):** §12.12: ön yüz sunucusu MK3 ve MK4'ü de ziyaretçi adına sorar; yanıtlar sayfaya alan alan kopyalanır; izleme kataloğuna iki sayfa ve on bir düğme.)
 
@@ -434,7 +436,7 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-31 (**T190 — v4.61:** MK6, MK7, MK8, MK12 kodda. MK6: bütün engeller, `null` alanlar, Steam okuma sayısı. MK7: ürün satırını açar, satıcı başına 5 dakikada 20 ürün. MK8: fiyat yazımı, `UNEXPECTED_ERROR`, yarıda duran istek, 404 ve 429, dolu sınırda tekrar. MK12: kapalı ağ. Yeni seçimler ⚠ işaretli.)
+2026-12-31 (**T190 — v4.61:** MK6, MK7, MK8, MK12 kodda. MK6: bütün engeller, `null` alanlar, Steam okuma sayısı. MK7: ürün satırını açar, satıcı başına 5 dakikada 20 ürün. MK8: fiyat yazımı, `UNEXPECTED_ERROR`, yarıda duran istek, 404 ve 429, dolu sınırda tekrar. MK12: kapalı ağ. Yeni seçimler ⚠ işaretli. Kapanış: `UNEXPECTED_ERROR` satırında ilan açılmış olabilir; MK6 takas denetiminin sıklığı; MK7'de pay dışındaki satırsız ürün; MK12'de adresi olmayan ağ; hesap satırı uzun tutulursa dört uçta `MARKET_BUSY`.)
 
 2026-12-31 (**T209 — v4.60:** §13 durum notuna MK3 ve MK4. Uçların sözleşmesi değişmedi.)
 
@@ -689,7 +691,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-31 (**T190 (`plan/11_F10.md` v1.21):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Ana dosya değişmedi.)
+2026-12-31 (**T190 (`plan/11_F10.md` v1.21):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠. Ana dosya değişmedi.)
 
 2026-12-31 (**T209 kapanışı (`plan/11_F10.md` v1.20):** T210'a not: kendi ilanını almayı sipariş ucu da engeller, S28 reddi yazar. Kriter değişmedi. Ana dosya değişmedi.)
 
