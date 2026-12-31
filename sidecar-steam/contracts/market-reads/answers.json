@@ -121,7 +121,127 @@
         }
       ],
       "totalCount": 2,
-      "tradeableCount": 1
+      "tradeableCount": 1,
+      "complete": true
+    }
+  },
+  "inventoryNotComplete": {
+    "status": 200,
+    "body": {
+      "visibility": "PUBLIC",
+      "items": [
+        {
+          "assetId": "27348562900",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562901",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562902",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562903",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562904",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562905",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562906",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562907",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        },
+        {
+          "assetId": "27348562908",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": null,
+          "exterior": null,
+          "iconUrl": null,
+          "tradable": true,
+          "marketable": true
+        }
+      ],
+      "totalCount": 10,
+      "tradeableCount": 9,
+      "complete": false
     }
   },
   "inventoryEmpty": {
@@ -130,7 +250,8 @@
       "visibility": "PUBLIC",
       "items": [],
       "totalCount": 0,
-      "tradeableCount": 0
+      "tradeableCount": 0,
+      "complete": true
     }
   },
   "inventoryWithoutTotal": {

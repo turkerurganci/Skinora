@@ -183,12 +183,12 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         {
             AssetProperties = [new InventoryAssetProperty(6, "Item Certificate", null, null, "C0DE")],
         };
-        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, [item]));
+        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, [item], true));
 
         var stored = await memory.GetInventoryAsync(_user);
         Assert.Equal(Now, stored!.ReadAt);
         Assert.Equal(JsonSerializer.Serialize(item), JsonSerializer.Serialize(Assert.Single(stored.Items)));
-        await AssertLifetimeAsync("seller-inventory:v1", TimeSpan.FromMinutes(5));
+        await AssertLifetimeAsync("seller-inventory:v2", TimeSpan.FromMinutes(5));
 
         _clock.Advance(TimeSpan.FromMinutes(5));
         Assert.NotNull(await memory.GetInventoryAsync(_user));
@@ -199,17 +199,17 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     [Fact]
     public async Task The_Lifetime_Runs_From_The_Read_Not_From_Storing_It()
     {
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMinutes(-4), []));
-        await AssertLifetimeAsync("seller-inventory:v1", TimeSpan.FromMinutes(1));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMinutes(-4), [], true));
+        await AssertLifetimeAsync("seller-inventory:v2", TimeSpan.FromMinutes(1));
 
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMinutes(-6), []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMinutes(-6), [], true));
         Assert.Equal(Now.AddMinutes(-4), (await Memory().GetInventoryAsync(_user))!.ReadAt);
     }
 
     [Fact]
     public async Task A_Forgotten_Read_Is_Gone()
     {
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, [], true));
         await Memory().ForgetInventoryAsync(_user, Now);
         Assert.Null(await Memory().GetInventoryAsync(_user));
     }
@@ -219,12 +219,12 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     public async Task A_Read_From_Before_The_Forgetting_Is_Not_Stored_After_It()
     {
         await Memory().ForgetInventoryAsync(_user, Now);
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), [], true));
         Assert.Null(await Memory().GetInventoryAsync(_user));
 
         // Nor does an older "private" remove a newer list.
         _clock.Advance(TimeSpan.FromSeconds(1));
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddSeconds(1), []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddSeconds(1), [], true));
         await Memory().ForgetInventoryAsync(_user, Now);
         Assert.NotNull(await Memory().GetInventoryAsync(_user));
     }
@@ -232,12 +232,12 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     [Fact]
     public async Task An_Older_Read_Stored_Later_Does_Not_Replace_The_Newer_One()
     {
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, []));
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now, [], true));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(-1), [], true));
         Assert.Equal(Now, (await Memory().GetInventoryAsync(_user))!.ReadAt);
 
         _clock.Advance(TimeSpan.FromMilliseconds(1));
-        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(1), []));
+        await Memory().StoreInventoryAsync(_user, new StoredInventory(Now.AddMilliseconds(1), [], true));
         Assert.Equal(Now.AddMilliseconds(1), (await Memory().GetInventoryAsync(_user))!.ReadAt);
     }
 
@@ -272,22 +272,24 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
     [InlineData("[]")]
     [InlineData("{}")]
     [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\"}")]
-    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":null}")]
-    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[null]}")]
-    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[{\"assetId\":\"1\"}]}")]
+    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":null,\"isComplete\":true}")]
+    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[null],\"isComplete\":true}")]
+    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[{\"assetId\":\"1\"}],\"isComplete\":true}")]
     // Older than five minutes, or from the future.
-    [InlineData("{\"readAt\":\"2026-12-30T11:54:59Z\",\"items\":[]}")]
-    [InlineData("{\"readAt\":\"2026-12-30T12:00:01Z\",\"items\":[]}")]
+    [InlineData("{\"readAt\":\"2026-12-30T11:54:59Z\",\"items\":[],\"isComplete\":true}")]
+    [InlineData("{\"readAt\":\"2026-12-30T12:00:01Z\",\"items\":[],\"isComplete\":true}")]
+    // Written without saying whether the list is complete.
+    [InlineData("{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[]}")]
     public async Task A_Corrupted_Inventory_Is_No_Inventory(string value)
     {
-        await Db.HashSetAsync(Key("seller-inventory:v1"), "read", value);
+        await Db.HashSetAsync(Key("seller-inventory:v2"), "read", value);
         Assert.Null(await Memory().GetInventoryAsync(_user));
     }
 
     [Fact]
     public async Task An_Intact_Value_In_The_Same_Form_Is_Read()
     {
-        await Db.HashSetAsync(Key("seller-inventory:v1"), "read", "{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[]}");
+        await Db.HashSetAsync(Key("seller-inventory:v2"), "read", "{\"readAt\":\"2026-12-30T12:00:00Z\",\"items\":[],\"isComplete\":true}");
         Assert.NotNull(await Memory().GetInventoryAsync(_user));
     }
 
@@ -297,7 +299,7 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         await Db.StringSetAsync(Key("steam-reads"), "junk");
         await Db.StringSetAsync(Key("trade-samples"), "junk");
         await Db.HashSetAsync(Key("trade-result"), "a", "b");
-        await Db.StringSetAsync(Key("seller-inventory:v1"), "junk");
+        await Db.StringSetAsync(Key("seller-inventory:v2"), "junk");
         var memory = Memory();
 
         Assert.Equal(BuyerTradeMemory.Nothing, await memory.GetBuyerTradeAsync(_user));
@@ -309,10 +311,10 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         Assert.Equal(new BuyerTradeMemory(false, false, 1), await memory.GetBuyerTradeAsync(_user));
         await memory.RememberClearAsync(_user);
         Assert.True((await memory.GetBuyerTradeAsync(_user)).IsClear);
-        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, [], true));
         Assert.NotNull(await memory.GetInventoryAsync(_user));
-        await Db.HashSetAsync(Key("seller-inventory:v1"), "at", "junk");
-        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        await Db.HashSetAsync(Key("seller-inventory:v2"), "at", "junk");
+        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, [], true));
         Assert.NotNull(await memory.GetInventoryAsync(_user));
     }
 
@@ -328,7 +330,7 @@ public class RedisMarketplaceReadMemoryTests(RedisServer redis) : IClassFixture<
         Assert.Equal(BuyerTradeMemory.Nothing, await memory.GetBuyerTradeAsync(_user));
         Assert.Null(await memory.AddCleanSamplesAsync(_user, 2));
         await memory.RememberRestrictedAsync(_user);
-        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, []));
+        await memory.StoreInventoryAsync(_user, new StoredInventory(Now, [], true));
         Assert.Null(await memory.GetInventoryAsync(_user));
         await memory.ForgetInventoryAsync(_user, Now);
         Assert.InRange(time.Elapsed, TimeSpan.Zero, atMost);

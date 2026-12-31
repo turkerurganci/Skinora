@@ -50,6 +50,79 @@ public class SteamPriceTests
         Assert.True(gate.TryEnter());
     }
 
+    /// <summary>Three failures count only without an answer in between; the rest then lasts a minute.</summary>
+    [Fact]
+    public void Failures_Are_Counted_From_The_Last_Answer()
+    {
+        var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
+        gate.Failed();
+        gate.Failed();
+        gate.Answered(Guid.NewGuid());
+        gate.Failed();
+        gate.Failed();
+        Assert.False(gate.IsResting);
+
+        gate.Failed();
+        Assert.True(gate.IsResting);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(gate.IsResting);
+    }
+
+    [Fact]
+    public void A_Product_Gets_Its_Turn_Back_Once_Until_Steam_Answers_For_It()
+    {
+        var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
+        Guid product = Guid.NewGuid(), other = Guid.NewGuid();
+        Assert.True(gate.GivesTurnBack(product));
+        gate.Answered(other);
+        Assert.Equal([product], gate.TurnGivenBack);
+        Assert.False(gate.GivesTurnBack(product));
+        Assert.Empty(gate.TurnGivenBack);
+
+        // It stepped aside for hours; its next 429 may be a passing block again.
+        Assert.True(gate.GivesTurnBack(product));
+        gate.Answered(product);
+        Assert.True(gate.GivesTurnBack(product));
+    }
+
+    /// <summary>Answers in class order do not use the request up; only its own outcome does.</summary>
+    [Fact]
+    public void After_Every_Second_Block_One_Request_Goes_To_The_Product_Tried_Longest_Ago()
+    {
+        var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        gate.Answered(Guid.NewGuid());
+        Assert.False(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        Assert.True(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero); // that request met a 429 too
+        gate.Answered(Guid.NewGuid());
+        Assert.True(gate.LongestUntriedFirst);
+
+        gate.LongestUntriedAsked();
+        Assert.False(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        Assert.False(gate.LongestUntriedFirst);
+    }
+
+    /// <summary>A look at a blocked product lasts 5 minutes past the block, and another look does not cut that short.</summary>
+    [Fact]
+    public void A_Look_At_A_Blocked_Product_Counts_From_The_End_Of_The_Block()
+    {
+        var viewed = new ViewedProducts(_clock);
+        Guid blocked = Guid.NewGuid(), other = Guid.NewGuid();
+        viewed.Add([blocked, other]);
+
+        viewed.KeepUntil(blocked, _clock.GetUtcNow().AddMinutes(20));
+        viewed.KeepUntil(Guid.NewGuid(), _clock.GetUtcNow().AddMinutes(20)); // nobody looks at it
+        Assert.False(viewed.Add([blocked]));
+
+        _clock.Advance(TimeSpan.FromMinutes(25));
+        Assert.Equal([blocked], viewed.Current());
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Empty(viewed.Current());
+    }
+
     [Fact]
     public void A_New_Product_Starts_A_Run_And_Asking_Again_Does_Not()
     {
@@ -147,7 +220,7 @@ public class SteamPriceTests
     }
 
     [Fact]
-    public async Task The_Job_Is_Registered_To_Run_Every_Minute()
+    public async Task The_Job_Is_Registered_To_Run_Every_Ten_Seconds()
     {
         var scheduler = new Mock<IBackgroundJobScheduler>();
         await using var services = new ServiceCollection().AddSingleton(scheduler.Object).BuildServiceProvider();
@@ -157,6 +230,7 @@ public class SteamPriceTests
             NullLogger<MarketplacePriceCheckJobRegistrar>.Instance).StartAsync(default);
 
         scheduler.Verify(s => s.AddOrUpdateRecurring(
-            "marketplace-price-check", It.IsAny<Expression<Action<MarketplacePriceCheckJob>>>(), "* * * * *"), Times.Once);
+            "marketplace-price-check", It.IsAny<Expression<Action<MarketplacePriceCheckJob>>>(), "*/10 * * * * *"),
+            Times.Once);
     }
 }
