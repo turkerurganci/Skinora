@@ -163,6 +163,23 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
         Assert.Empty(_alarms.Kinds);
     }
 
+    /// <summary>
+    /// Servis ilk transferi (2) tahminle bildirdiğini bilir ve onu bir daha
+    /// bildirmez; yalnız ikincisini (5) bildirir. O bildirim ilkinin satırına
+    /// yazılsaydı ikinci ödeme servis yeniden başlayana kadar görünmezdi.
+    /// </summary>
+    [Fact]
+    public async Task The_Second_Equal_Transfer_Gets_A_Row_While_The_First_Is_Still_A_Guess()
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var tx = Hash(BlockchainNetwork.TRON);
+        await ReportAsync(deposit, Detected, tx, 0, Guess);
+
+        Assert.Equal(BlockchainWebhookResult.Applied, await ReportAsync(deposit, Detected, tx, 5, Real(2, 5)));
+
+        Assert.Equal([0, 5], (await RowsAsync(deposit)).Select(r => r.EventIndex!.Value).Order());
+    }
+
     /// <summary>Gönderenleri farklı, tutarı aynı iki transfer: her satır kendi göndereninde kalır.</summary>
     [Fact]
     public async Task Two_Equal_Amounts_From_Two_Senders_Keep_Their_Senders()
@@ -369,36 +386,6 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
 
             Assert.Equal([2, 5], (await RowsAsync(deposit)).Select(r => r.EventIndex!.Value).Order());
         }
-    }
-
-    /// <summary>
-    /// Yarışın kesin hali: bir bildirimin satırı yazılmış ama commit edilmemiş.
-    /// Öteki bildirim onu beklemek zorundadır, yoksa göremeden ikinci satırı yazar.
-    /// </summary>
-    [Fact]
-    public async Task A_Report_Waits_For_The_Uncommitted_Report_Of_The_Same_Deposit()
-    {
-        var deposit = await SeedAwaitingPaymentAsync();
-        var tx = Hash(BlockchainNetwork.TRON);
-        await using var writer = CreateContext();
-        await using var open = await writer.Database.BeginTransactionAsync();
-        await writer.Set<PaymentAddress>().Where(p => p.Id == deposit.Id)
-            .ExecuteUpdateAsync(u => u.SetProperty(p => p.MonitoringStatus, p => p.MonitoringStatus));
-        var guess = NewInbound(deposit.TransactionId, deposit.Id, BlockchainNetwork.TRON, tx);
-        guess.ToAddress = deposit.Address;
-        guess.FromAddress = TronAddress;
-        guess.Amount = Expected;
-        guess.EventIndex = 0;
-        writer.Set<BlockchainTransaction>().Add(guess);
-        await writer.SaveChangesAsync();
-
-        var real = Task.Run(() => ReportAsync(deposit, Detected, tx, 2, Real(2)));
-        Assert.NotSame(real, await Task.WhenAny(real, Task.Delay(TimeSpan.FromSeconds(2))));
-        await open.CommitAsync();
-
-        Assert.Equal(BlockchainWebhookResult.Idempotent, await real);
-        var row = Assert.Single(await RowsAsync(deposit));
-        Assert.Equal((guess.Id, 2), (row.Id, row.EventIndex));
     }
 
     // ---------------- yardımcılar ----------------

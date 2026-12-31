@@ -270,5 +270,15 @@ describe('T220 — polling cadence while a transfer is held', () => {
     now += POLL_MS;
     await registry.tick();
     expect(ledger.listCalls.length).toBeGreaterThan(calls);
+
+    // A newer record that has just started to wait is not slowed down by the held one before it.
+    ledger.add(newer());
+    ledger.unknownToNode.set(NEWER, Infinity);
+    now += POLL_MS;
+    await registry.tick();
+    calls = ledger.listCalls.length;
+    now += 1;
+    await registry.tick();
+    expect(ledger.listCalls.length).toBeGreaterThan(calls);
   });
 });
