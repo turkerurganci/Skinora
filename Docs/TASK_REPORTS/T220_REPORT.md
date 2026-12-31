@@ -142,6 +142,7 @@ Her bozma ayrı uygulandı, ilgili testler koşuldu, geri alındı. Sayı düşe
 | API: düzeltilen iki test, ödeme–iade dışlaması, onay kapısı, depozit iade tavanı, satır kapatma, ağ yalıtımı, cüzdan ekranı, izleme, sözleşme | 289/289 |
 | TRON servisi (vitest) | 994/994; tsc, eslint, prettier temiz |
 | `dotnet format --verify-no-changes` | temiz |
+| Kol alındıktan sonra (T186, T209; yalnız belge çakıştı): bütün çözüm derlemesi ve birim testleri | 4132/4132; veritabanı testleri bu hâlde yeniden koşulmadı |
 
 **Değişen mevcut testler.** Hepsi TRON'un eski kusurunu ("toplamadan sonra iade boş depozitten") sabitliyordu:
 
@@ -171,8 +172,8 @@ Bekliyor.
 ## Commit & PR
 
 - Branch: `task/T220-tron-iade` (taban `feature/pazar-yeri`, `9335a28c`)
-- Commit: `3c7c90e2` yeniden üretim testleri · `6752b03e` iade · `6503a381` index tahmini · `f80af100` bozma denemelerinin gösterdiği ek testler · `dc3cdca1` tavan testlerinin örnek işlemi · belgeler
-- PR: #PRNO
+- Commit: `3c7c90e2` yeniden üretim testleri · `6752b03e` iade · `6503a381` index tahmini · `f80af100` bozma denemelerinin gösterdiği ek testler · `dc3cdca1` tavan testlerinin örnek işlemi · `3fc7ee5c` belgeler · `85bcb940` kolun alınması
+- PR: #464
 
 ## Known Limitations / Follow-up
 

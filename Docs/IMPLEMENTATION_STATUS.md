@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T220 (PR #PRNO; ⚠ PARA): TRON'da toplama bittikten sonra alıcı iadesi sıcak cüzdandan gider; servis yeniden başlasa da bir gelen transfer tek kayıt kalır. Geçiş yok. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-31 — T220 (PR #464; ⚠ PARA): TRON'da toplama bittikten sonra alıcı iadesi sıcak cüzdandan gider; servis yeniden başlasa da bir gelen transfer tek kayıt kalır. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
