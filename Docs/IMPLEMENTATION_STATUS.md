@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (PR #463; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün ilk seferinde sırasını korur, hep 429 alan ad ötekileri durduramaz. P2P değişmedi, geçiş yok. Doğrulama tur 1 FAIL, düzeltme 1 yapıldı, yeniden doğrulama bekliyor.
+**Son güncelleme:** 2026-12-31 — T190 ✓ (PR #466, doğrulama tur 1 PASS; F10 G6): satışa koyma ve yeniden açma uçları (MK6, MK7, MK8, MK12), bütün ilan geçişleri tek sınıfta. Kapanışta: her geçiş açık veritabanı işlemi ister; satıcının hesap satırı uzun tutulursa dört uç 503 `MARKET_BUSY` döner. Geçiş yok.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -426,7 +426,7 @@
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
-| T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
+| T190 | Satışa koyma ve yeniden açma | ✓ Tamamlandı — PR #466, doğrulama tur 1 PASS (2026-12-31) |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
 | T192 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
 | T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |

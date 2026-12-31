@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
@@ -150,7 +151,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
                 {
                     var product = products[c.ProductId];
                     return new MarketProductCardDto(
-                        product.Slug, ItemName(product.MarketHashName, product.Exterior), product.Exterior?.ToString(),
+                        product.Slug, ProductNames.ItemName(product.MarketHashName, product.Exterior), product.Exterior?.ToString(),
                         product.IsStatTrak, product.IsSouvenir, product.Rarity, product.IconUrl,
                         Money(c.LowestPrice), c.SellerCount);
                 }));
@@ -250,7 +251,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
 
             return new MarketProductPageDto(
                 new MarketProductDto(
-                    product.Slug, ItemName(product.MarketHashName, product.Exterior), product.Category.ToString(),
+                    product.Slug, ProductNames.ItemName(product.MarketHashName, product.Exterior), product.Category.ToString(),
                     product.Weapon, product.Exterior?.ToString(), product.IsStatTrak, product.IsSouvenir,
                     product.Rarity, product.IconUrl, totals?.Sellers ?? 0,
                     Normalized(totals?.WearMin), Normalized(totals?.WearMax)),
@@ -369,7 +370,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
                 IsOwn: seller.Id == viewerId,
                 new MarketPageDto<MarketSellerListingDto>(
                     page.Select(l => new MarketSellerListingDto(
-                        l.Id, l.Slug, ItemName(l.MarketHashName, l.Exterior), l.Exterior?.ToString(), l.IconUrl,
+                        l.Id, l.Slug, ProductNames.ItemName(l.MarketHashName, l.Exterior), l.Exterior?.ToString(), l.IconUrl,
                         Money(l.Price), WithoutTrailingZeros(l.WearValue), Names(networks[l.Id]))).ToList(),
                     totalCount, paging.Page, paging.PageSize));
         });
@@ -461,15 +462,6 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
             publicId, displayName, SellerDisplayName.Initial(displayName), Normalized(score), completedSales,
             approvalSamples < MinSamples ? null : averageApprovalSeconds,
             deliverySamples < MinSamples ? null : Normalized(deliveryRate));
-    }
-
-    /// <summary>Steam's market name without the exterior, which is its own field.</summary>
-    private static string ItemName(string marketHashName, MarketplaceItemExterior? exterior)
-    {
-        var bracket = exterior is null || !marketHashName.EndsWith(')')
-            ? -1
-            : marketHashName.LastIndexOf(" (", StringComparison.Ordinal);
-        return bracket > 0 ? marketHashName[..bracket] : marketHashName;
     }
 
     private static IReadOnlyList<MarketStickerDto> Stickers(string? json)

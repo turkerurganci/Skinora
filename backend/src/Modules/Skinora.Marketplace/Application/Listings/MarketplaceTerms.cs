@@ -17,6 +17,23 @@ public sealed record MarketplaceTerms
     /// <summary>A payout address changed after this moment is still in its waiting time (02 §12.3).</summary>
     public required DateTime PayoutAddressUsableSince { get; init; }
 
+    /// <summary>Listings a seller may have open: on sale, hidden or in review (02 §24.6).</summary>
+    public required int ListingLimit { get; init; }
+    public required int ListingLimitNewAccount { get; init; }
+
+    /// <summary>02 §24.2 "Fiyat sapması": 1.00 = more than twice the Steam price goes to review.</summary>
+    public required decimal PriceAboveRatio { get; init; }
+
+    /// <summary>0.60 = more than 60 % under the Steam price goes to review.</summary>
+    public required decimal PriceBelowRatio { get; init; }
+
+    /// <summary>The dormant account rule shared with P2P (02 §14.4); off without both values.</summary>
+    public required int? DormantMinAgeDays { get; init; }
+    public required decimal? DormantValueThreshold { get; init; }
+
+    /// <summary>Whether Steam prices are being read at all (08 §11.9).</summary>
+    public required bool ReadsSteamPrices { get; init; }
+
     /// <summary>Orders the seller may have approved and not delivered (02 §24.6).</summary>
     public required int SellerOrderLimit { get; init; }
     public required int SellerOrderLimitNewAccount { get; init; }
