@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — Çöp token düzeltmesi ✓ (PR #460, doğrulama tur 1 PASS; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı ve metin olmayan tutarı da durdurmaz. Değersiz token'ın reddi para alarmı çalmaz. Geçiş yok. T199'un bu düzeltmeyi beklemesi bitti; ana dala alınması sahibin kararındadır.
+**Son güncelleme:** 2026-12-31 — T220 (PR #PRNO; ⚠ PARA): TRON'da toplama bittikten sonra alıcı iadesi sıcak cüzdandan gider; servis yeniden başlasa da bir gelen transfer tek kayıt kalır. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -456,7 +456,7 @@
 | T217 | Açılış ölçümleri (sunucuda; sahip onayıyla) | ⬚ Bekliyor |
 | T218 | Deneme yayınında gerçek alışveriş provası (⚠ PARA) | ⬚ Bekliyor |
 | T219 | F10 Gate Check | ⬚ Bekliyor |
-| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
+| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⏳ Devam ediyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
 | T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ Tamamlandı — PR #442, doğrulama tur 1 PASS (2026-12-29) |
