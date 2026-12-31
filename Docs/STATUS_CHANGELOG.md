@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — T220 ✓ (PR #464, doğrulama tur 1 PASS; ⚠ PARA): TRON'da toplama bittikten sonra alıcı iadesi sıcak cüzdandan gider; servis yeniden başlasa da bir gelen transfer tek kayıt kalır. Geçiş yok. Kapanışta yalnız belge, yorum ve test değişti.
+
 **Önceki güncelleme:** 2026-12-31 — T190 ✓ (PR #466, doğrulama tur 1 PASS; F10 G6): satışa koyma ve yeniden açma uçları (MK6, MK7, MK8, MK12), bütün ilan geçişleri tek sınıfta. Kapanışta: her geçiş açık veritabanı işlemi ister; satıcının hesap satırı uzun tutulursa dört uç 503 `MARKET_BUSY` döner. Geçiş yok.
 
 **Önceki güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (PR #463; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün ilk seferinde sırasını korur, hep 429 alan ad ötekileri durduramaz. P2P değişmedi, geçiş yok. Doğrulama tur 1 FAIL, düzeltme 1 yapıldı, yeniden doğrulama bekliyor.

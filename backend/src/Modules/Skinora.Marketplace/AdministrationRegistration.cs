@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Skinora.Marketplace.Application.Administration;
 
 namespace Skinora.Marketplace;
 
@@ -8,5 +9,12 @@ namespace Skinora.Marketplace;
 /// </summary>
 internal static class AdministrationRegistration
 {
-    public static IServiceCollection AddMarketplaceAdministration(this IServiceCollection services) => services;
+    public static IServiceCollection AddMarketplaceAdministration(this IServiceCollection services)
+    {
+        services.AddScoped<IMarketAdminCheck, MarketAdminCheck>();
+        services.AddScoped<IMarketplaceDecisions, MarketplaceDecisions>();
+        services.AddScoped<IMarketplaceAdminQueries, MarketplaceAdminQueries>();
+        services.AddScoped<ISellerVolumeRule, SellerVolumeRule>();
+        return services;
+    }
 }

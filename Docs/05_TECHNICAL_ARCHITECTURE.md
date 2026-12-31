@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.92** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): TRON'da sweep sonrası iade sıcak cüzdandan; §12.10 ve §12.13'te TRON'un iki ön koşulu karşılandı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.93** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §12.3.1 yönetici kararları ve yüksek hacim kuralı; §12.8 geç gelen fiyatın denetimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1271,7 +1271,7 @@ Dört durum vardır. **"Gizli" bir durum değildir:** gizlenme nedenleri birden 
 | `IN_REVIEW` → `CLOSED` | Yönetici reddeder | Gerekçe yazıldı | `REVIEW_REJECTED`; yeniden açılamaz |
 | `ACTIVE` → `RESERVED` | Sipariş oluşur | Satır hâlâ `ACTIVE` ve fiyatı alıcının gördüğü fiyat | `ActiveOrderId` yazılır |
 | `RESERVED` → `ACTIVE` | Sipariş, ilanı geri döndüren bir nedenle biter (02 §24.4) | `ActiveOrderId` o sipariş; satıcının `MarketplaceAccount` satırı kilitli (§12.5) | Saklanan kapanış nedeni (`PendingCloseReason`) varsa ilan onunla kapanır. Eşya o arada açılmış bir P2P işlemindeyse `CLOSED / MOVED_TO_PRIVATE_SALE`. Süresi dolmuşsa `CLOSED / EXPIRED`; bekleyen inceleme varsa `IN_REVIEW` |
-| `RESERVED` → `CLOSED` | Sipariş, ilanı döndürmeyen bir nedenle biter ya da eşya teslim edilir | Aynı | Neden yazılır; teslimde `SOLD`. Saklanan kapanış nedeni varsa teslim dışındaki hâllerde o yazılır. Teslim sonradan geri alınırsa neden `SELLER_DID_NOT_DELIVER` olur (öneriyle kaydedildi — ⚠) |
+| `RESERVED` → `CLOSED` | Sipariş, ilanı döndürmeyen bir nedenle biter ya da eşya teslim edilir | Aynı | Neden yazılır; teslimde `SOLD`. Saklanan kapanış nedeni varsa teslim dışındaki hâllerde o yazılır. Teslim sonradan geri alınırsa neden `SELLER_DID_NOT_DELIVER` olur (öneriyle kaydedildi — ⚠). Hedef (T197): yöneticinin siparişteyken kaldırdığı ya da incelemesini reddettiği ilan o hâlde de yeniden açılamaz |
 | `ACTIVE` / `IN_REVIEW` → `CLOSED` | Satıcı kaldırır, yönetici kaldırır, süre dolar, eşya gitmiş ya da uygun değil, P2P işlemi açılır, hesap silinir | Satıcı kaldırmasında siparişi yok | Neden yazılır. `RESERVED` ilanı yönetici kaldırırsa neden saklanır, sipariş sürer, sipariş bitince ilan dönmez |
 
 **Yapıldı (T190):** tablodaki bütün geçişler `ListingTransitions` sınıfındadır; ilanın durumunu başka kod yazmaz (test koruması). Sonraki görevler oradaki metotları çağırır.
@@ -1281,6 +1281,16 @@ Dört durum vardır. **"Gizli" bir durum değildir:** gizlenme nedenleri birden 
 - Süresi dolmuş ama işin henüz kapatmadığı `ACTIVE` ilan satışta sayılmaz: fiyatı değişmez, uzamaz, ayrılmaz, ilan sınırına girmez. Eşya yeniden satışa konursa eski satır aynı işlemde `EXPIRED` olur (öneriyle kaydedildi — ⚠).
 - Yeniden açılan ilan aynı satırdır: fiyatı, ağları ve onayı (`ApprovedReasons`) durur; ömrü, eşyanın sertifikası ve izi son okumadan yenilenir. Onay, kendisinden **sonra** yapılan yönetici kaldırmasını kapsamaz (öneriyle kaydedildi — ⚠).
 - Önceki daha düşük fiyatın onayı yeni fiyata taşınmaz (öneriyle kaydedildi — ⚠).
+
+**Yönetici kararları (T192):** onay, ret, kaldırma ve satıcı incelemesinin kararı `MarketplaceDecisions`'tadır. Her karar satıcının hesap kilidi altında tek veritabanı işlemidir: durum, denetim kaydı ve satıcı olayı birlikte yazılır ya da hiçbiri yazılmaz. Yöneticinin gördüğü durum kilit altında yeniden sorulur; iki yöneticiden yalnız biri yazar.
+
+- Yönetici `RESERVED` ilanı kaldırırsa bekleyen inceleme de geri çekilir (`WITHDRAWN`): karar verilecek bir şey kalmamıştır, sonraki bir onay satıcıya yanlış bildirim gönderirdi (öneriyle kaydedildi — ⚠).
+- Hesap silinince satıcının **kendi** bekleyen incelemesi de geri çekilir ve `ActiveSellerReviewId` boşalır; sonuçlanmış inceleme olduğu gibi kalır (06 §9.11).
+- Beklenen sürede alınamayan satır, kilitten önceki okumalarda da "yoğun" cevabıdır (07 §13.8); başka veritabanı hatası hata olarak kalır.
+- Kapanacağı yazılmış (`PendingCloseReason` dolu) `RESERVED` ilana yeni inceleme açılmaz (öneriyle kaydedildi — ⚠).
+- İlan incelemesinin nedeni yalnız fiyat, uyuyan hesap ve önceki kaldırmadır; `HIGH_VOLUME`, sıfır ya da tanımsız bayrak hata verir.
+
+**Yüksek hacim (T192):** kural `ISellerVolumeRule`'dadır; "Satın al" onu hesap kilidi altında, kendi işleminde, siparişi yazmadan önce sorar (kilidi kural almaz). Eşik **aşılınca** (eşitlik geçer) satıcı incelemesi, ilanların gizlenmesi ve iki olay çağıranın işleminde yazılır; çağıran sipariş yazmaz ama işlemi **kaydeder**. Verilmekte olan siparişin kendisi sayıma girmez (öneriyle kaydedildi — ⚠).
 
 #### 12.3.2 Sipariş
 
@@ -1521,7 +1531,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 | `MarketplaceListingLifetimeJob` | 1 saat | 3 gün kalanlara satıcı başına **tek** bildirim; süresi dolanı `CLOSED / EXPIRED` yapar | Bildirim damgası; süresi dolan ilan iş çalışmadan da görünmez, çünkü sorgu `ExpiresAt`'e bakar |
 | `MarketplaceCapacityJob` | 1 dk | Ağ başına ödenmemiş toplamı ve TRON tavanını hesaplar, ağı kapatır ya da açar, alarm üretir (§12.10) | Her turda baştan hesaplanır; durum değişmediyse yazmaz |
 | `MarketplacePayoutReleaseJob` | 1 dk | Sırası gelen, yönetici onayı gerekmeyen ya da onaylanmış ödemeye yer açar; gönderilemez hâle gelenin yerini geri alır (§12.10) | `PayoutReleasedAt` bir kez yazılır; ağ kilidi iki turun aynı yeri vermesini önler |
-| `MarketplacePriceCheckJob` | 10 sn; satıcı yeni bir ürüne bakınca hemen | Fiyatı eski ya da eksik ürünün Steam fiyatını alır (**yapıldı, T188**; 08 §11.9). Tur, son 60 saniyenin boş bıraktığı kadar istek gönderir; dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrılmıştır; denetlenmemiş ilanları denetler (T192) | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
+| `MarketplacePriceCheckJob` | 10 sn; satıcı yeni bir ürüne bakınca hemen | Fiyatı eski ya da eksik ürünün Steam fiyatını alır (**yapıldı, T188**; 08 §11.9). Tur, son 60 saniyenin boş bıraktığı kadar istek gönderir; dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrılmıştır; ardından denetlenmemiş ilanları denetler (**yapıldı, T192**; aşağıda) | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
 | `MarketplaceInventoryScanJob` | 5 dk | En uzun süredir okunmamış satıcının envanterini okur (§12.9) | Sıra `InventoryReadAt`'ten gelir; kaçan tur kaybolmaz |
 | `MarketplaceDeliveryPollingJob`, `MarketplaceSettlementJob` | 1 dk | Pazar yeri siparişlerinin teslim taraması (süresi dolanın son kontrolü dahil) ve mutabakatı; dakikalık okuma bütçesi §12.9 | P2P işlerinin aynı sınıfları; aynı damgalar |
 | `MarketplaceOutcomeReconcileJob` | 5 dk | Sonuçlanmış işlemi olup ilanı hâlâ `RESERVED` duranları tamamlar | Olay kaybolduysa düzeltir; işlem yoksa boş döner |
@@ -1531,6 +1541,14 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 **İşlem bitince ilan ne olur:** `TransactionCancelledEvent`, `TransactionTimedOutEvent`, `TransactionStatusChangedEvent` ve `PayoutCompletedEvent` tüketicisi, pazar yeri işlemiyse ilanı ve sayaçları günceller. Satıcının tamamlanan satış sayısı iki kanalı sayar: P2P işlemi tamamlanınca da bir kez artar (06 §9.3.1). P2P koduna çağrı eklenmez; olaylar zaten yayınlanıyor. İşleyici ile `MarketplaceOutcomeReconcileJob` aynı metodu çağırır.
 
 **Kendiliğinden biten gizlenme** (satış yasağı, sipariş sınırı, ağ, adres bekleme süresi, hesap koşulu, açma-kapama) bir iş gerektirmez: sorgu o anki değere bakar. Yalnız cevapsızlık ve gizli envanter, satıcı açana kadar duran damgalardır.
+
+**Geç gelen fiyatın denetimi (T192; `ListingPriceCheck`, fiyat işinin turunun sonunda; iki anahtar da açıkken).** Steam'e istek atmaz, okunmuş ve 48 saatten genç fiyatı kullanır; fiyat okumasının hızına ve sırasına dokunmaz.
+
+- **Kim denetlenir:** satıştaki (süresi dolmamış) ya da siparişi süren ilan; `PriceCheckedPrice`'ı boş ya da fiyatından farklı, bekleyen incelemesi ve `PendingCloseReason`'ı yok. Turda en çok 100 ilan (öneriyle kaydedildi — ⚠), en eski yayın önce.
+- **Nasıl yazılır:** her ilan kendi veritabanı işleminde, satıcının hesap kilidi altında baştan okunur. Bu arada kapanan, kaldırılan, süresi dolan ya da fiyatı değişen ilana eski sonuç yazılmaz; koşul `UPDATE`'in içindedir. Eşik aşıldıysa inceleme açılır, aşılmadıysa `PriceCheckedPrice` yazılır.
+- **Hata:** bir ilanın hatası ne turu ne fiyat işini durdurur. O satıcının kalan ilanları o turda atlanır, yerlerine öteki satıcıların ilanları alınır. Hesap satırı alınamadıysa **satıcı** bütün ilanlarıyla, hata ilanın kendisindeyse yalnız o ilan 5 dakika kenara konur (süreç belleğinde). Art arda 3 hatada tur biter (öneriyle kaydedildi — ⚠).
+- **Süre:** denetim turu 10 saniyeyle sınırlıdır; sınır dolunca yeni ilana başlanmaz, kalanlar sonraki turadır. Hesap satırı en çok 2, öteki sorgular en çok 5 saniye bekler (öneriyle kaydedildi — ⚠).
+- **Log:** yalnız ürün numarası ve hatanın türü yazılır.
 
 ### 12.9 Steam Okumaları
 

@@ -314,8 +314,9 @@ public class SellPageTests : SellingTestBase
     public async Task An_Account_Row_Held_Too_Long_Is_Busy()
     {
         var closed = await SaveClosedAsync(MarketplaceListingCloseReason.EXPIRED);
-        await using var services = Selling(s => s.ConfigureDbContext<AppDbContext>(
-            o => o.UseSqlServer(sql => sql.CommandTimeout(1))));
+        // Only the read of the held row is hurried, and only while it is held.
+        await using var services = Selling(null, new ShortWait("[MarketplaceAccounts]"));
+        await using var unhurried = Selling();
         await using (var holder = CreateContext())
         {
             await using var transaction = await holder.Database.BeginTransactionAsync();
@@ -336,7 +337,7 @@ public class SellPageTests : SellingTestBase
         Assert.Empty(Steam.Reads);
         Assert.Equal(0, TradeProbe.Asked);
         Assert.Equal(MarketplaceListingStatus.CLOSED, Assert.Single(await ListingsAsync()).Status);
-        Assert.NotNull((await HintsAsync(services, For(closed.Id))).Value);
+        Assert.NotNull((await HintsAsync(unhurried, For(closed.Id))).Value);
     }
 
     /// <summary>Only a wait that ran out is "busy"; any other database error stays an error.</summary>

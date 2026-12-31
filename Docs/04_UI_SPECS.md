@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.41** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T209: S24'ün süzgeçleri, S25 ve S26 kodda; geçersiz adres, telefonda başlık ve yoğunlukta S26 kuralı yazıldı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.42** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §8.13 durum notu; İncelemeler ve İlanlar sekmesinin uçları kodda, ekran T213'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -2606,7 +2606,7 @@ Platform Steam hesabı işletmediği için izlenecek bot hesabı, emanet item sa
 
 ### 8.13 S32 — Pazar Yeri Yönetimi
 
-> **Durum: hedef — henüz uygulanmadı** (02 §24.8, 03 §13.17).
+> **Durum: hedef — ekran henüz yok** (02 §24.8, 03 §13.17; T213). İncelemeler ve İlanlar sekmesinin uçları kodda (T192, 07 §13.8).
 
 **Amaç:** ilanları ve siparişleri aramak, incelemeleri sonuçlandırmak, ilan kaldırmak, ödeme ve ağ kapasitesini izlemek.
 

@@ -47,6 +47,9 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
     /// <summary>Replaces the working in-memory limiter store when a test needs a broken one.</summary>
     protected IRateLimiterStore LimiterStore { get; set; } = new InMemoryRateLimiterStore();
 
+    /// <summary>Not empty: the next requests come from an admin whose role has these permissions (07 §9.11).</summary>
+    protected string[] Permissions { get; set; } = [];
+
     protected IServiceProvider Services => (_host ??= CreateHost()).Services;
 
     public void Dispose() => _host?.Dispose();
@@ -131,7 +134,7 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
         });
     });
 
-    private static string Token(Guid userId)
+    private string Token(Guid userId)
     {
         var handler = new JwtSecurityTokenHandler();
         return handler.WriteToken(handler.CreateToken(new SecurityTokenDescriptor
@@ -142,7 +145,8 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
             [
                 new Claim(AuthClaimTypes.UserId, userId.ToString()),
                 new Claim(AuthClaimTypes.SteamId, "76561198999999999"),
-                new Claim(AuthClaimTypes.Role, AuthRoles.User),
+                new Claim(AuthClaimTypes.Role, Permissions.Length == 0 ? AuthRoles.User : AuthRoles.Admin),
+                .. Permissions.Select(p => new Claim(AuthClaimTypes.Permission, p)),
             ]),
             Expires = DateTime.UtcNow.AddMinutes(15),
             SigningCredentials = new SigningCredentials(

@@ -62,7 +62,7 @@ public sealed class SellerEntry
     }
 
     /// <summary>EF wraps the driver's error, so the whole chain is read.</summary>
-    private static bool IsTimeout(Exception? exception)
+    internal static bool IsTimeout(Exception? exception)
     {
         for (var e = exception; e is not null; e = e.InnerException)
         {
