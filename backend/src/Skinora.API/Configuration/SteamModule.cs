@@ -86,6 +86,20 @@ public static class SteamModule
         services.Replace(ServiceDescriptor.Scoped<ISteamAccountLimitedProbe>(sp =>
             sp.GetRequiredService<HttpSteamAccountLimitedClient>()));
 
+        // T186 — the marketplace's reserved reads (08 §11.2). Without HttpClient's
+        // own loggers: they write the request path, and it holds the SteamID
+        // (05 §12.11).
+        services.AddHttpClient<IReservedSteamReads, HttpReservedSteamReads>(
+            HttpReservedSteamReads.HttpClientName, (sp, client) =>
+            {
+                var options = sp.GetRequiredService<IOptions<SteamSidecarOptions>>().Value;
+                if (!string.IsNullOrWhiteSpace(options.BaseUrl))
+                {
+                    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+                }
+                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds <= 0 ? 30 : options.TimeoutSeconds);
+            }).RemoveAllLoggers();
+
         // Swap the stub `ITradeHoldChecker` registered by Users module
         // (TryAddScoped → first wins) with the sidecar-backed checker (U17
         // trade-URL save). The IMobileAuthenticatorCheck swap (A7) lives in

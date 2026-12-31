@@ -27,6 +27,11 @@ import { logger as defaultLogger, type Logger } from '../logger.js';
 export interface LimitedAccountCache {
   /** True yalnızca "bu hesabın temiz olduğu doğrulandı ve kaydı hâlâ taze" anlamına gelir. */
   isKnownClean(steamId: string): Promise<boolean>;
+  /**
+   * T186 — temiz kaydın kalan tam saniyesi; kayıt yoksa, okunamıyorsa ya da
+   * süresi bilinmiyorsa 0. Kayda dokunmaz: 24 saat uzamaz.
+   */
+  cleanForSeconds(steamId: string): Promise<number>;
   /** N ardışık örnekle doğrulanmış temiz sonucu kaydeder. */
   markClean(steamId: string): Promise<void>;
   /** Kaydı siler — kısıtlanmış olabileceğinden şüphelenilen hesap için elle tazeleme yolu. */
@@ -75,6 +80,18 @@ export class RedisLimitedAccountCache implements LimitedAccountCache {
     }
   }
 
+  async cleanForSeconds(steamId: string): Promise<number> {
+    const key = limitedAccountCacheKey(steamId);
+    try {
+      if ((await this.redis.get(key)) !== CLEAN_MARKER) return 0;
+      return Math.max(0, Math.floor((await this.redis.pttl(key)) / 1000));
+    } catch (err) {
+      // SteamID yazılmaz: bu okumayı yalnız pazar yeri yapar (05 §12.11).
+      this.log.warn({ err: (err as Error).message }, 'Limited-account cache TTL read failed');
+      return 0;
+    }
+  }
+
   async markClean(steamId: string): Promise<void> {
     try {
       await this.redis.setex(limitedAccountCacheKey(steamId), this.ttlSeconds, CLEAN_MARKER);
@@ -118,6 +135,11 @@ export class InMemoryLimitedAccountCache implements LimitedAccountCache {
       return false;
     }
     return true;
+  }
+
+  async cleanForSeconds(steamId: string): Promise<number> {
+    const left = (this.store.get(steamId) ?? 0) - this.now();
+    return Math.max(0, Math.floor(left / 1000));
   }
 
   async markClean(steamId: string): Promise<void> {

@@ -1,0 +1,47 @@
+{
+  "purchase": {
+    "queueClass": "MARKET_BUY",
+    "inventory": "76561198000000001",
+    "tradeCheck": "76561198000000002",
+    "tradeSamples": 3,
+    "acceptKnownClean": true,
+    "maxReads": 4,
+    "marketLimitPerMinute": 4
+  },
+  "purchaseWithOneReadLeft": {
+    "queueClass": "MARKET_BUY",
+    "inventory": "76561198000000001",
+    "tradeCheck": "76561198000000002",
+    "tradeSamples": 3,
+    "acceptKnownClean": true,
+    "maxReads": 1,
+    "marketLimitPerMinute": 4
+  },
+  "purchaseOfStoredBuyer": {
+    "queueClass": "MARKET_BUY",
+    "inventory": "76561198000000001",
+    "tradeCheck": null,
+    "tradeSamples": 0,
+    "acceptKnownClean": false,
+    "maxReads": 1,
+    "marketLimitPerMinute": 4
+  },
+  "approval": {
+    "queueClass": "MARKET_APPROVE",
+    "inventory": "76561198000000001",
+    "tradeCheck": "76561198000000002",
+    "tradeSamples": 3,
+    "acceptKnownClean": true,
+    "maxReads": null,
+    "marketLimitPerMinute": 4
+  },
+  "publish": {
+    "queueClass": "MARKET_PUBLISH",
+    "inventory": "76561198000000001",
+    "tradeCheck": null,
+    "tradeSamples": 0,
+    "acceptKnownClean": false,
+    "maxReads": null,
+    "marketLimitPerMinute": 4
+  }
+}
