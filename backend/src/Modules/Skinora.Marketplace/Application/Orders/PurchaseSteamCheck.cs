@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Shared.Steam;
 using Skinora.Transactions.Application.Lifecycle;
@@ -46,8 +47,13 @@ internal sealed class PurchaseSteamCheck
     /// <summary>Set once Steam was reached for; its refusal explains an "unavailable".</summary>
     public MarketRead<OrderReads>? Read { get; private set; }
 
-    /// <summary>Asks Steam. Outside a database transaction only.</summary>
-    public BuyerConditions Asking() => _conditions(new AskingHold(this), Eligibility(new AskingTrade(this)));
+    /// <summary>
+    /// Asks Steam, once: a look that is taken again after that gets the same answers.
+    /// Outside a database transaction only.
+    /// </summary>
+    public BuyerConditions Asking() => Read is null
+        ? _conditions(new AskingHold(this), Eligibility(new AskingTrade(this)))
+        : Remembering();
 
     /// <summary>Asks nothing: what <see cref="Asking"/> was told, for the check under the lock.</summary>
     public BuyerConditions Remembering() => _conditions(new RememberedHold(this), Eligibility(new RememberedTrade(this)));
@@ -85,6 +91,8 @@ internal sealed class PurchaseSteamCheck
         public async Task<SteamAccountLimitedProbeResult> ProbeAsync(
             string steamId64, CancellationToken cancellationToken)
         {
+            // Should this end in an error, Steam may have been asked: "busy", and not a second read.
+            check.Read = MarketRead<OrderReads>.Refused(MarketReadRefusalReason.Busy, SellerEntry.BusyRetrySeconds);
             check.Read = await check._reads.ReadForPurchaseAsync(check._buyerId, check._sellerId, cancellationToken);
             return check.Read.Refusal is null ? check.Read.Value.BuyerTrade : SteamAccountLimitedProbeResult.Unavailable;
         }

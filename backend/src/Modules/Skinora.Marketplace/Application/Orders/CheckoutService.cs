@@ -53,7 +53,8 @@ public sealed class CheckoutService : ICheckoutService
         {
             var entry = await _entry.EnterAsync(buyerId, cancellationToken);
             return entry.Ended<CheckoutDto>()
-                ?? await ReadAsync(entry.Buyer!, listingId, entry.Terms, cancellationToken);
+                ?? await DeadlockRetry.RunAsync(
+                    ct => ReadAsync(entry.Buyer!, listingId, entry.Terms, ct), cancellationToken);
         }
         catch (Exception ex) when (BuyerEntry.IsBusy(ex))
         {

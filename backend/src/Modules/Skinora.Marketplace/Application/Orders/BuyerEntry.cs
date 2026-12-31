@@ -24,7 +24,10 @@ public sealed class BuyerEntry
         _buyers = buyers;
     }
 
-    public async Task<Result> EnterAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<Result> EnterAsync(Guid userId, CancellationToken cancellationToken) =>
+        DeadlockRetry.RunAsync(ct => LookAsync(userId, ct), cancellationToken);
+
+    private async Task<Result> LookAsync(Guid userId, CancellationToken cancellationToken)
     {
         var terms = await _terms.GetAsync(cancellationToken);
         if (!terms.IsOpen) return new Result(terms, null, Closed);

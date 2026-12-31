@@ -1,9 +1,14 @@
+using System.Data.Common;
+using System.Reflection;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Administration;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Orders;
+using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
@@ -123,12 +128,27 @@ public class PurchaseRaceTests : BuyingTestBase
         PriceCheck,
     }
 
-    /// <summary>What the rival does, with the seller's account locked as its own request locks it.</summary>
+    /// <summary>The seller's own request (T191).</summary>
+    private async Task<bool> SetPriceAsync(ServiceProvider services, string price)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var answer = await scope.ServiceProvider.GetRequiredService<IListingPriceChanger>().ChangeAsync(
+            Seller.Id, new(false, "SET", null, [new(Offer.Id, price, "50.00")], false), default);
+        return Assert.Single(answer.Value!.Results).Outcome == "CHANGED";
+    }
+
+    private async Task<bool> TakeDownAsync(ServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<IListingKeeper>()
+            .RemoveAsync(Seller.Id, Offer.Id, default)).Value is not null;
+    }
+
+    /// <summary>What the rival does: the seller's and the admin's own requests, and the price job's step.</summary>
     private async Task<bool> RunAsync(ServiceProvider services, Rival rival) => rival switch
     {
-        Rival.PriceChange => await TransitionAsync(
-            services, t => t.ChangePriceAsync(Seller.Id, Offer.Id, 50m, 49m, null, Now, default)),
-        Rival.Removal => await TransitionAsync(services, t => t.RemoveBySellerAsync(Seller.Id, Offer.Id, Now, default)),
+        Rival.PriceChange => await SetPriceAsync(services, "49.00"),
+        Rival.Removal => await TakeDownAsync(services),
         Rival.AdminRemoval => (await RemoveAsync(services, Admin, Offer.Id)).Value is not null,
         _ => await TransitionAsync(services, t => t.SendToReviewAsync(
             Offer.Id, 50m, new ListingReviewRequest(MarketplaceReviewReason.PRICE_ABOVE, 50m, 20m, Redline), Now, default)),
@@ -175,6 +195,53 @@ public class PurchaseRaceTests : BuyingTestBase
         Assert.Equal(succeeds, await other!);
         var order = await AssertOneOrderAsync();
         Assert.Equal((50m, 50m), (order.Price, (await ReadListingAsync(Offer.Id)).Price));
+    }
+
+    /// <summary>
+    /// ⚠ PARA (T191, criterion 9) — the buyer pays the price he saw or nothing: whoever is
+    /// first, the other one is refused.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_Price_Change_And_A_Purchase_Never_Both_Succeed(bool buyerFirst)
+    {
+        await using var plain = Buying();
+        Task<OrderAnswer<MarketOrderDto>>? buying = null;
+        // The buyer comes before the seller has the lock, or while the seller is writing.
+        await using var services = Buying(null, new BeforeSql(
+            buyerFirst ? ShortWait.AccountLock : "[Price] =",
+            () => GiveWayToAsync(buying = Task.Run(() => BuyAsync(plain))), times: 1));
+
+        Assert.Equal(!buyerFirst, await SetPriceAsync(services, "60.00"));
+
+        Assert.Equal(buyerFirst ? null : "ORDER_TOTAL_CHANGED", (await buying!).Refusal?.Code);
+        var after = await ReadListingAsync(Offer.Id);
+        Assert.Equal(
+            buyerFirst ? (MarketplaceListingStatus.RESERVED, 50m) : (MarketplaceListingStatus.ACTIVE, 60m),
+            (after.Status, after.Price));
+        Assert.Equal(buyerFirst ? [50m] : [], (await OrdersAsync()).Select(o => o.Price));
+    }
+
+    /// <summary>The same without anybody being held: neither both nor none.</summary>
+    [Fact]
+    public async Task Many_Price_Changes_And_Purchases_Leave_One_Winner()
+    {
+        await using var services = Buying();
+        for (var round = 0; round < 8; round++)
+        {
+            var change = SetPriceAsync(services, "60.00");
+            var buy = BuyAsync(services);
+            await Task.WhenAll(change, buy);
+
+            var isBought = (await buy).Value is not null;
+            Assert.NotEqual(await change, isBought);
+            Assert.Equal(isBought ? 50m : 60m, (await ReadListingAsync(Offer.Id)).Price);
+            Assert.Equal(isBought ? 1 : 0, await CountAsync<MarketplaceOrder>());
+
+            await ChangeOfferAsync(l => (l.Status, l.ActiveOrderId, l.Price) = (MarketplaceListingStatus.ACTIVE, null, 50m));
+            await ChangeAsync(db => db.Set<MarketplaceOrder>().ExecuteDeleteAsync());
+        }
     }
 
     /// <summary>The job that ends listings holds no account lock: only the reservation itself can see it.</summary>
@@ -227,18 +294,119 @@ public class PurchaseRaceTests : BuyingTestBase
         Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(Offer.Id)).Status);
     }
 
-    private sealed class TakenNumber(int number, int times) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    private sealed class TakenNumber(int number, int times) : SaveChangesInterceptor
     {
         private int _left = times;
 
-        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
-            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
-            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
         {
             foreach (var entry in eventData.Context!.ChangeTracker.Entries<MarketplaceOrder>())
                 if (entry.State == EntityState.Added && _left-- > 0) entry.Entity.Number = number;
             return ValueTask.FromResult(result);
+        }
+    }
+
+    // ---------------- the deadlock's victim ----------------
+
+    /// <summary>
+    /// 05 §12.5 — a plain read, too, waits for locks and may be the one SQL Server gives up.
+    /// Each command of an order in turn, before, under and after the lock: the buyer notices
+    /// nothing, and Steam is asked once.
+    /// </summary>
+    [Fact]
+    public async Task Whichever_Command_Is_The_Victim_The_Order_Is_Placed_And_Steam_Asked_Once()
+    {
+        var command = 1;
+        for (var reached = true; reached; command++)
+        {
+            var victim = new VictimAt(command);
+            await using var services = Buying(null, victim);
+            var answer = await BuyAsync(services);
+
+            Assert.True(answer.Value is not null, $"command {command}: {answer.Refusal?.Code}");
+            Assert.Equal((1, 1), (Steam.Purchases.Count, await CountAsync<MarketplaceOrder>()));
+            reached = victim.WasReached;
+            Steam.Purchases.Clear();
+            await ChangeOfferAsync(l => (l.Status, l.ActiveOrderId) = (MarketplaceListingStatus.ACTIVE, null));
+            await ChangeAsync(db => db.Set<MarketplaceOrder>().ExecuteDeleteAsync());
+        }
+        Assert.InRange(command, 40, 90);
+    }
+
+    [Fact]
+    public async Task Whichever_Command_Is_The_Victim_The_Page_Is_Shown()
+    {
+        var command = 1;
+        for (var reached = true; reached; command++)
+        {
+            var victim = new VictimAt(command);
+            await using var services = Buying(null, victim);
+            var answer = await CheckoutAsync(services);
+            Assert.True(answer.Value is not null, $"command {command}: {answer.Refusal?.Code}");
+            reached = victim.WasReached;
+        }
+        Assert.InRange(command, 10, 20);
+    }
+
+    /// <summary>The victim is the read of Steam itself: it may have cost a read, so it is not made again.</summary>
+    [Fact]
+    public async Task A_Victim_Inside_The_Steam_Read_Is_Busy_And_Costs_No_Second_Read()
+    {
+        await using var services = Buying();
+        Steam.Meanwhile = () => throw VictimAt.Error();
+
+        var answer = await BuyAsync(services);
+
+        Assert.Equal(("MARKET_BUSY", 5), (answer.Refusal?.Code, answer.Refusal?.RetryAfterSeconds));
+        Assert.Equal((1, 0, 0), (Steam.Purchases.Count, await CountAsync<MarketplaceOrder>(), BuyMemory.TakeFailed()));
+    }
+
+    /// <summary>Fails one command as SQL Server does with a deadlock's victim.</summary>
+    private sealed class VictimAt(int number) : DbCommandInterceptor
+    {
+        private int _seen;
+
+        public bool WasReached => _seen >= number;
+
+        private void Count()
+        {
+            if (Interlocked.Increment(ref _seen) == number) throw Error();
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count();
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count();
+            return ValueTask.FromResult(result);
+        }
+
+        /// <summary>The driver's error has no public constructor.</summary>
+        public static SqlException Error()
+        {
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+            var constructor = typeof(SqlError).GetConstructors(hidden).OrderBy(c => c.GetParameters().Length).First();
+            var arguments = constructor.GetParameters().Select((p, i) =>
+                i == 0 ? 1205
+                : p.ParameterType == typeof(string) ? "deadlock victim"
+                : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType)
+                : null).ToArray();
+            var errors = (SqlErrorCollection)Activator.CreateInstance(typeof(SqlErrorCollection), nonPublic: true)!;
+            typeof(SqlErrorCollection).GetMethod("Add", hidden)!.Invoke(errors, [constructor.Invoke(arguments)]);
+            return (SqlException)typeof(SqlException).GetMethods(hidden)
+                .First(m => m.Name == "CreateException" && m.GetParameters().Length == 2)
+                .Invoke(null, [errors, "15.0"])!;
         }
     }
 

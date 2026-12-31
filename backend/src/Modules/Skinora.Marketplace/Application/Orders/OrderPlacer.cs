@@ -156,7 +156,8 @@ public sealed class OrderPlacer : IOrderPlacer
         var outcome = await RunAsync(purchase, terms, buyer, blockedFor, cancellationToken);
         if (outcome.AccountGone) return OrderAnswer<MarketOrderDto>.Gone;
         if (outcome.OrderId is { } orderId)
-            return OrderAnswer<MarketOrderDto>.Of(await _views.ForBuyerAsync(orderId, cancellationToken), isNew: true);
+            return OrderAnswer<MarketOrderDto>.Of(
+                await ReadAsync(ct => _views.ForBuyerAsync(orderId, ct), cancellationToken), isNew: true);
 
         // The same request, sent twice, may have placed the order meanwhile: then the
         // listing is taken, or the buyer waits for this seller, because of that very order.
@@ -168,7 +169,9 @@ public sealed class OrderPlacer : IOrderPlacer
             await _memory.RecordFailedAttemptAsync(purchase.BuyerId, failedAttemptLimit);
         if (OrderCodes.HasNextOffer(refusal.Code) && outcome.Listing is { } gone)
         {
-            var next = blockedFor > 0 ? null : await FindNextOfferAsync(purchase, gone, cancellationToken);
+            var next = blockedFor > 0
+                ? null
+                : await ReadAsync(ct => FindNextOfferAsync(purchase, gone, ct), cancellationToken);
             refusal = refusal with { Details = new { nextOffer = next } };
         }
         return OrderAnswer<MarketOrderDto>.Refused(refusal);
@@ -177,13 +180,17 @@ public sealed class OrderPlacer : IOrderPlacer
     private async Task<Outcome> RunAsync(
         Purchase purchase, MarketplaceTerms terms, BuyerStanding buyer, int blockedFor, CancellationToken cancellationToken)
     {
-        var first = await FindAsync(purchase.ListingId, cancellationToken);
-        if (first is null) return Outcome.Refused(OrderCodes.ListingNotFound);
-
-        var steam = new PurchaseSteamCheck(
-            _reads, _tradeHold, _conditions, _clock, _tradeLogger, purchase.BuyerId, first.Listing.SellerId);
-        var check = await CheckAsync(
-            purchase, first, terms, buyer, networkFee: null, blockedFor, steam.Asking(), cancellationToken);
+        PurchaseSteamCheck? asked = null;
+        var look = await ReadAsync(async ct =>
+        {
+            if (await FindAsync(purchase.ListingId, ct) is not { } found) return null;
+            asked ??= new PurchaseSteamCheck(
+                _reads, _tradeHold, _conditions, _clock, _tradeLogger, purchase.BuyerId, found.Listing.SellerId);
+            return new FirstLook(found, asked, await CheckAsync(
+                purchase, found, terms, buyer, networkFee: null, blockedFor, asked.Asking(), ct));
+        }, cancellationToken);
+        if (look is null) return Outcome.Refused(OrderCodes.ListingNotFound);
+        var (first, steam, check) = look;
         if (check.Refusal is { } refusal)
         {
             // Only the marketplace's own reads tell why Steam was not asked.
@@ -203,7 +210,11 @@ public sealed class OrderPlacer : IOrderPlacer
         if (item.Item is null && (item.InventoryMissing || item.Visibility != InventoryVisibility.Unavailable))
             return Outcome.Refused(OrderCodes.ListingNotAvailable, first.Listing);
 
-        await _accounts.EnsureAsync(first.Listing.SellerId, cancellationToken);
+        await ReadAsync(async ct =>
+        {
+            await _accounts.EnsureAsync(first.Listing.SellerId, ct);
+            return true;
+        }, cancellationToken);
         for (var attempt = 0; attempt < MaxTries; attempt++)
         {
             try
@@ -402,7 +413,10 @@ public sealed class OrderPlacer : IOrderPlacer
 
     /// <summary>The order this request has already placed (05 §12.5 "Aynı isteğin tekrarı"). Nothing is checked again.</summary>
     /// <returns>Null when there is none.</returns>
-    private async Task<OrderAnswer<MarketOrderDto>?> RepeatAsync(Purchase purchase, CancellationToken cancellationToken)
+    private Task<OrderAnswer<MarketOrderDto>?> RepeatAsync(Purchase purchase, CancellationToken cancellationToken) =>
+        ReadAsync(ct => FindPlacedAsync(purchase, ct), cancellationToken);
+
+    private async Task<OrderAnswer<MarketOrderDto>?> FindPlacedAsync(Purchase purchase, CancellationToken cancellationToken)
     {
         var placed = await _db.Set<MarketplaceOrder>().AsNoTracking()
             .Where(o => o.BuyerId == purchase.BuyerId && o.ClientRequestId == purchase.ClientRequestId)
@@ -418,6 +432,13 @@ public sealed class OrderPlacer : IOrderPlacer
                 : OrderAnswer<MarketOrderDto>.Refused(new OrderRefusal(OrderCodes.RequestIdReused));
     }
 
+    /// <summary>
+    /// Also a plain read waits for locks here, and is the first to be made the deadlock's
+    /// victim (05 §12.5): the seller only has to change a price at that moment.
+    /// </summary>
+    private Task<T> ReadAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken) =>
+        DeadlockRetry.RunAsync(read, cancellationToken, _db.ChangeTracker.Clear);
+
     private async Task<FoundListing?> FindAsync(Guid listingId, CancellationToken cancellationToken) =>
         await (
             from listing in _db.Set<MarketplaceListing>().AsNoTracking()
@@ -426,6 +447,8 @@ public sealed class OrderPlacer : IOrderPlacer
             select new FoundListing(listing, product)).SingleOrDefaultAsync(cancellationToken);
 
     private sealed record FoundListing(MarketplaceListing Listing, MarketplaceProduct Product);
+
+    private sealed record FirstLook(FoundListing Found, PurchaseSteamCheck Steam, Check Check);
 
     /// <summary>A request that can be read.</summary>
     private sealed record Purchase(
