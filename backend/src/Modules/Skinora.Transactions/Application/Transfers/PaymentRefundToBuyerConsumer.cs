@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
@@ -210,6 +211,9 @@ public sealed class PaymentRefundToBuyerConsumer
         // T158 (f) — after the sweep (or while it is in flight) an Ethereum
         // refund leaves the hot wallet, so that is the sender priced; the
         // dispatcher asks RefundSourceResolver the same question when it sends.
+        // T220 (⚠ PARA) — a TRON refund leaves the hot wallet then too, but its
+        // fee, and so the buyer's amount, is still asked for the deposit
+        // (PricesSweptRefundFromHotWallet).
         //
         // ⚠ PARA — the one case the two answers differ (T158 doğrulaması,
         // yönetici kararı): a refund queued while the sweep is in flight
@@ -227,7 +231,9 @@ public sealed class PaymentRefundToBuyerConsumer
         // its own failure costs.
         var source = await RefundSourceResolver.ResolveAsync(
             _db, network, BlockchainTransactionType.BUYER_REFUND, transaction.Id, cancellationToken);
-        var resolvedGasFee = source == RefundSource.Deposit
+        var pricedFromDeposit = source == RefundSource.Deposit
+            || !BlockchainNetworkPolicy.For(network).PricesSweptRefundFromHotWallet;
+        var resolvedGasFee = pricedFromDeposit
             ? await _chargedGasFee.ResolveRefundFeeAsync(
                 network,
                 depositAddress,
@@ -271,7 +277,7 @@ public sealed class PaymentRefundToBuyerConsumer
             Type = BlockchainTransactionType.BUYER_REFUND,
             RefundSourcePaymentId = acceptedPaymentId,
             TxHash = null,
-            FromAddress = string.Empty,        // Deposit address set at dispatch (OutgoingTransferDispatchJob).
+            FromAddress = string.Empty,        // Deposit or hot wallet, set at dispatch (OutgoingTransferDispatchJob).
             ToAddress = notification.BuyerRefundAddress,
             Amount = decision.NetRefund,       // Net (refundable − gasFee), 02 §4.6 / T149.
             Token = transaction.StablecoinType,

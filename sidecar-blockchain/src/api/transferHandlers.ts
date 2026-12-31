@@ -11,6 +11,7 @@ interface PayoutBody {
   amount?: unknown;
   token?: unknown;
   expectedFromAddress?: unknown;
+  transferType?: unknown;
 }
 
 interface RefundBody {
@@ -82,6 +83,7 @@ export function payoutHandler(service: TransferService) {
         ...(isNonEmptyString(body.expectedFromAddress)
           ? { expectedFromAddress: body.expectedFromAddress }
           : {}),
+        ...(body.transferType === 'BUYER_REFUND' ? { transferType: 'BUYER_REFUND' } : {}),
       });
       res.status(200).json({ txHash: result.txHash });
     } catch (err) {

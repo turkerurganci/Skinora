@@ -103,7 +103,8 @@ public class BlockchainTransaction
     /// deposit needed no fuel of its own), reported with the final status. A
     /// hot-wallet send (Ethereum payout, refund after the sweep) pays its own
     /// fee: the receipt fee. NULL = not measured (an older service, a lost
-    /// journal, a TRON hot-wallet payout). <c>decimal(38,0)</c>, exact.
+    /// journal, a TRON hot-wallet send: payout, refund after the sweep).
+    /// <c>decimal(38,0)</c>, exact.
     /// </summary>
     public decimal? PlatformNetworkCost { get; set; }
 

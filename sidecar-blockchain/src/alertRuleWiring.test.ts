@@ -9,6 +9,7 @@ import {
   tronApiErrorsTotal,
   tronApiRequestDuration,
   tronGridDailyRequestBudget,
+  transfersHeldTotal,
 } from './metrics.js';
 
 /**
@@ -71,6 +72,14 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
     expect(block).toMatch(/category: money/);
   });
 
+  it('tron-incoming-transfer-held reads the held-transfer counter', async () => {
+    const block = ruleBlock('tron-incoming-transfer-held');
+    const name = (await transfersHeldTotal.get()).name;
+    expect(block).toContain(`sum(increase(${name}[2h])) or vector(0)`);
+    expect(block).toMatch(/type: gt\s+params: \[0\]/);
+    expect(block).toMatch(/category: money/);
+  });
+
   it('tron-api-errors-high reads the error counter that now also counts unanswered requests', async () => {
     const block = ruleBlock('tron-api-errors-high');
     const name = (await tronApiErrorsTotal.get()).name;
@@ -94,6 +103,7 @@ describe('T170 — production timings of the TRON money alarms', () => {
   it.each([
     ['tron-solid-block-stalled', '2m'],
     ['tron-energy-delegation-stranded', '0s'],
+    ['tron-incoming-transfer-held', '0s'],
     ['tron-api-errors-high', '5m'],
   ] as const)('%s holds for %s', (uid, expected) => {
     expect(forOf(uid)).toBe(expected);

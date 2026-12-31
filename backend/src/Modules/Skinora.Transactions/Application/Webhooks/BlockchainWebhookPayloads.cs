@@ -58,10 +58,39 @@ public sealed class BlockchainWebhookEnvelope<TData>
 }
 
 /// <summary>
+/// T220 (⚠ PARA, 08 §3.4) — how sure the TRON service is of <c>eventIndex</c>.
+/// It sends exactly one of the two with every incoming transfer. Neither: an
+/// older TRON service, or Ethereum, whose logs carry their index.
+/// </summary>
+public abstract class IncomingTransferData
+{
+    /// <summary>True: the node did not know the transaction in time and index 0 is a guess.</summary>
+    [JsonPropertyName("eventIndexGuessed")]
+    public bool? EventIndexGuessed { get; set; }
+
+    /// <summary>
+    /// The index is real; these are all transfers of the same token and amount
+    /// to the deposit in the transaction, the reported one included.
+    /// </summary>
+    [JsonPropertyName("transactionTransfers")]
+    public List<TransactionTransferData>? TransactionTransfers { get; set; }
+}
+
+/// <summary>One entry of <see cref="IncomingTransferData.TransactionTransfers"/>.</summary>
+public sealed class TransactionTransferData
+{
+    [JsonPropertyName("eventIndex")]
+    public int EventIndex { get; set; }
+
+    [JsonPropertyName("amount")]
+    public string Amount { get; set; } = string.Empty;
+}
+
+/// <summary>
 /// Phase 1 first sighting — the deposit address received a Transfer from
 /// the expected token contract.
 /// </summary>
-public sealed class PaymentDetectedData
+public sealed class PaymentDetectedData : IncomingTransferData
 {
     [JsonPropertyName("paymentAddressId")]
     public Guid PaymentAddressId { get; set; }
@@ -138,7 +167,7 @@ public sealed class PaymentConfirmedData
 /// Phase 2 hit — the deposit address received a supported stablecoin that is
 /// different from the one the buyer was billed for.
 /// </summary>
-public sealed class WrongTokenIncomingData
+public sealed class WrongTokenIncomingData : IncomingTransferData
 {
     [JsonPropertyName("paymentAddressId")]
     public Guid PaymentAddressId { get; set; }
@@ -186,7 +215,7 @@ public sealed class WrongTokenIncomingData
 /// <c>BUYER_PAYMENT</c> row + queues a <c>LATE_PAYMENT_REFUND</c> refund
 /// intent (T73 pipeline reused).
 /// </summary>
-public sealed class LatePaymentDetectedData
+public sealed class LatePaymentDetectedData : IncomingTransferData
 {
     [JsonPropertyName("paymentAddressId")]
     public Guid PaymentAddressId { get; set; }
@@ -266,7 +295,7 @@ public sealed class PostCancelMonitorStateChangedData
 /// allowlist. Recorded as terminal <c>CONFIRMED</c>; no refund attempted
 /// (08 §3.4 spam policy).
 /// </summary>
-public sealed class SpamTokenIncomingData
+public sealed class SpamTokenIncomingData : IncomingTransferData
 {
     [JsonPropertyName("paymentAddressId")]
     public Guid PaymentAddressId { get; set; }

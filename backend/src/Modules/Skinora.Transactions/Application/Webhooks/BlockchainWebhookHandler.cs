@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Domain.Entities;
 
@@ -39,6 +40,12 @@ namespace Skinora.Transactions.Application.Webhooks;
 /// row without a result; the service's retry of the webhook, the periodic scan,
 /// a hold release, a timeout or a cancel decides it.
 /// </para>
+///
+/// <para>
+/// T220 (⚠ PARA, 08 §3.4) — a TRON report says whether its event index is a
+/// guess; <see cref="IncomingTransferRecorder"/> then decides which row it is.
+/// Without that (Ethereum, an older TRON service) the index alone decides.
+/// </para>
 /// </summary>
 public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
 {
@@ -47,17 +54,20 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
     private readonly TimeProvider _clock;
     private readonly ILogger<BlockchainWebhookHandler> _logger;
     private readonly IPaymentOutcomeProcessor _paymentOutcomes;
+    private readonly IncomingTransferRecorder _recorder;
 
     public BlockchainWebhookHandler(
         AppDbContext db,
         IAmountValidationService amountValidation,
         TimeProvider clock,
-        ILogger<BlockchainWebhookHandler> logger)
+        ILogger<BlockchainWebhookHandler> logger,
+        IAdminMoneyAlarmObserver? moneyAlarms = null)
     {
         _db = db;
         _amountValidation = amountValidation;
         // Same scope, same context: the step must see what this handler saved.
         _paymentOutcomes = new PaymentOutcomeProcessor(db, amountValidation, logger);
+        _recorder = new IncomingTransferRecorder(db, moneyAlarms ?? NullAdminMoneyAlarmObserver.Instance, logger);
         _clock = clock;
         _logger = logger;
     }
@@ -99,7 +109,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return rejected;
         }
 
-        if (await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
+        var hasIndexEvidence = HasIndexEvidence(envelope);
+        if (!hasIndexEvidence && await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
         {
             _logger.LogInformation(
                 "PaymentDetected for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
@@ -137,7 +148,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
         };
 
         _db.Set<BlockchainTransaction>().Add(entity);
-        await _db.SaveChangesAsync(cancellationToken);
+        if (await SaveIncomingAsync(entity, data, hasIndexEvidence, correlationId, cancellationToken) is { } notNew)
+            return notNew;
 
         _logger.LogInformation(
             "PaymentDetected recorded: txHash={TxHash} amount={Amount} {Token} transactionId={TransactionId} correlationId={CorrelationId}",
@@ -170,6 +182,11 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
         {
             return rejected;
         }
+
+        // T220 (⚠ PARA) — finality is the transaction's: a guessed row that had
+        // to leave index 0 (IncomingTransferRecorder) is confirmed with it. The
+        // service knows that transfer as index 0 and sends no other event for it.
+        await ConfirmParkedAsync(data, correlationId, cancellationToken);
 
         // WP10 (08 §3.4) — match on (TxHash, EventIndex). A transaction with
         // multiple Transfer events to the deposit address has one DETECTED row
@@ -212,14 +229,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return BlockchainWebhookResult.Idempotent;
         }
 
-        existing.Status = BlockchainTransactionStatus.CONFIRMED;
-        existing.BlockNumber = data.BlockNumber;
-        // T148 — the network's policy, not a TRON constant: TRON never stores
-        // fewer than its 20 blocks on a CONFIRMED row (the CHECK requires it),
-        // Ethereum stores what its service reported.
-        existing.ConfirmationCount = BlockchainNetworkPolicy.For(existing.Network)
-            .RecordedConfirmationCount(data.ConfirmationCount);
-        existing.ConfirmedAt = _clock.GetUtcNow().UtcDateTime;
+        MarkConfirmed(existing, data);
 
         // T176 — the fact first, the decision after it: the refund fee estimate
         // is a network call and must not be asked while anything is locked.
@@ -230,6 +240,35 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             "PaymentConfirmed applied: txHash={TxHash} block={Block} confirmations={Confirmations} transactionId={TransactionId} correlationId={CorrelationId}",
             data.TxHash, data.BlockNumber, existing.ConfirmationCount, existing.TransactionId, correlationId);
         return BlockchainWebhookResult.Applied;
+    }
+
+    private void MarkConfirmed(BlockchainTransaction row, PaymentConfirmedData data)
+    {
+        row.Status = BlockchainTransactionStatus.CONFIRMED;
+        row.BlockNumber = data.BlockNumber;
+        // T148 — the network's policy, not a TRON constant: TRON never stores
+        // fewer than its 20 blocks on a CONFIRMED row (the CHECK requires it),
+        // Ethereum stores what its service reported.
+        row.ConfirmationCount = BlockchainNetworkPolicy.For(row.Network)
+            .RecordedConfirmationCount(data.ConfirmationCount);
+        row.ConfirmedAt = _clock.GetUtcNow().UtcDateTime;
+    }
+
+    private async Task ConfirmParkedAsync(
+        PaymentConfirmedData data, string correlationId, CancellationToken cancellationToken)
+    {
+        var parked = await _db.Set<BlockchainTransaction>()
+            .Where(b => b.PaymentAddressId == data.PaymentAddressId
+                && b.TxHash == data.TxHash
+                && b.EventIndex >= IncomingTransferRecorder.FirstParkedIndex
+                && b.Type == BlockchainTransactionType.BUYER_PAYMENT
+                && b.Status == BlockchainTransactionStatus.DETECTED)
+            .ToListAsync(cancellationToken);
+        if (parked.Count == 0) return;
+
+        foreach (var row in parked) MarkConfirmed(row, data);
+        await _db.SaveChangesAsync(cancellationToken);
+        await _paymentOutcomes.ProcessTransactionAsync(parked[0].TransactionId, correlationId, cancellationToken);
     }
 
     public async Task<BlockchainWebhookResult> HandleWrongTokenIncomingAsync(
@@ -271,7 +310,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return rejected;
         }
 
-        if (await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
+        var hasIndexEvidence = HasIndexEvidence(envelope);
+        if (!hasIndexEvidence && await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
         {
             _logger.LogInformation(
                 "WrongTokenIncoming for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
@@ -311,6 +351,10 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
         // T172f (⚠ PARA) — recorded final, see MarkReportedFinal.
         MarkReportedFinal(entity, nowUtc);
 
+        // A transfer that has a row already gets no second refund, and its fee is not asked.
+        if (hasIndexEvidence && !await _recorder.WouldInsertAsync(entity, data, cancellationToken))
+            return await RecordAsync(entity, data, mayInsert: false, correlationId, cancellationToken);
+
         _db.Set<BlockchainTransaction>().Add(entity);
 
         // T72 — wrong-token validation: classify against refund threshold and
@@ -321,7 +365,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             correlationId,
             cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        if (await SaveIncomingAsync(entity, data, hasIndexEvidence, correlationId, cancellationToken) is { } notNew)
+            return notNew;
 
         _logger.LogWarning(
             "WrongTokenIncoming recorded: txHash={TxHash} actual={ActualToken} expected={ExpectedToken} transactionId={TransactionId} outcome={Outcome} correlationId={CorrelationId}",
@@ -360,7 +405,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return rejected;
         }
 
-        if (await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
+        var hasIndexEvidence = HasIndexEvidence(envelope);
+        if (!hasIndexEvidence && await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
         {
             _logger.LogInformation(
                 "SpamTokenIncoming for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
@@ -405,7 +451,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
         };
 
         _db.Set<BlockchainTransaction>().Add(entity);
-        await _db.SaveChangesAsync(cancellationToken);
+        if (await SaveIncomingAsync(entity, data, hasIndexEvidence, correlationId, cancellationToken) is { } notNew)
+            return notNew;
 
         _logger.LogWarning(
             "SpamTokenIncoming recorded (terminal, no refund): txHash={TxHash} contract={Contract} transactionId={TransactionId} correlationId={CorrelationId}",
@@ -450,28 +497,13 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return rejected;
         }
 
-        var recorded = await EventRows(data.PaymentAddressId, data.TxHash, data.EventIndex)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (recorded is { Type: BlockchainTransactionType.BUYER_PAYMENT, Status: BlockchainTransactionStatus.DETECTED })
+        var hasIndexEvidence = HasIndexEvidence(envelope);
+        if (!hasIndexEvidence)
         {
-            // T176 (⚠ PARA) — seen before the cancellation, final after it. The
-            // active monitor is gone, so no payment-confirmed will follow: this
-            // report is the row's confirmation.
-            MarkReportedFinal(recorded, _clock.GetUtcNow().UtcDateTime);
-            await _db.SaveChangesAsync(cancellationToken);
-            await _paymentOutcomes.ProcessTransactionAsync(recorded.TransactionId, correlationId, cancellationToken);
-            _logger.LogInformation(
-                "LatePaymentDetected confirmed the DETECTED row of {TxHash}. transactionId={TransactionId} correlationId={CorrelationId}",
-                data.TxHash, recorded.TransactionId, correlationId);
-            return BlockchainWebhookResult.Applied;
-        }
-        if (recorded is not null)
-        {
-            await DecideIfUndecidedAsync(recorded, correlationId, cancellationToken);
-            _logger.LogInformation(
-                "LatePaymentDetected for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
-                data.TxHash, correlationId);
-            return BlockchainWebhookResult.Idempotent;
+            var recorded = await EventRows(data.PaymentAddressId, data.TxHash, data.EventIndex)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (recorded is not null)
+                return await ReportedLateAgainAsync(recorded, data, correlationId, cancellationToken);
         }
 
         var paymentAddress = await LoadPaymentAddressAsync(data.PaymentAddressId, cancellationToken);
@@ -520,13 +552,53 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
 
         // T176 — then the same step as every other payment: a cancelled
         // transaction queues LATE_PAYMENT_REFUND (or one admin alarm).
-        await _db.SaveChangesAsync(cancellationToken);
+        if (hasIndexEvidence)
+        {
+            var record = await _recorder.RecordAsync(entity, data, mayInsert: true, correlationId, cancellationToken);
+            if (record.Result == IncomingRecordResult.Deferred) return BlockchainWebhookResult.Deferred;
+            if (record.Result == IncomingRecordResult.Existing)
+            {
+                var recorded = await _db.Set<BlockchainTransaction>()
+                    .SingleAsync(b => b.Id == record.RowId, cancellationToken);
+                return await ReportedLateAgainAsync(recorded, data, correlationId, cancellationToken);
+            }
+        }
+        else
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            await _recorder.WarnIfPossiblyTwiceAsync(entity, correlationId, cancellationToken);
+        }
         await _paymentOutcomes.ProcessTransactionAsync(entity.TransactionId, correlationId, cancellationToken);
 
         _logger.LogInformation(
             "LatePaymentDetected recorded: txHash={TxHash} amount={Amount} {Token} transactionId={TransactionId} monitorState={MonitorState} correlationId={CorrelationId}",
             data.TxHash, amount, token, entity.TransactionId, data.MonitorState, correlationId);
         return BlockchainWebhookResult.Applied;
+    }
+
+    private async Task<BlockchainWebhookResult> ReportedLateAgainAsync(
+        BlockchainTransaction recorded, LatePaymentDetectedData data, string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (recorded is { Type: BlockchainTransactionType.BUYER_PAYMENT, Status: BlockchainTransactionStatus.DETECTED })
+        {
+            // T176 (⚠ PARA) — seen before the cancellation, final after it. The
+            // active monitor is gone, so no payment-confirmed will follow: this
+            // report is the row's confirmation.
+            MarkReportedFinal(recorded, _clock.GetUtcNow().UtcDateTime);
+            await _db.SaveChangesAsync(cancellationToken);
+            await _paymentOutcomes.ProcessTransactionAsync(recorded.TransactionId, correlationId, cancellationToken);
+            _logger.LogInformation(
+                "LatePaymentDetected confirmed the DETECTED row of {TxHash}. transactionId={TransactionId} correlationId={CorrelationId}",
+                data.TxHash, recorded.TransactionId, correlationId);
+            return BlockchainWebhookResult.Applied;
+        }
+
+        await DecideIfUndecidedAsync(recorded, correlationId, cancellationToken);
+        _logger.LogInformation(
+            "LatePaymentDetected for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
+            data.TxHash, correlationId);
+        return BlockchainWebhookResult.Idempotent;
     }
 
     public async Task<BlockchainWebhookResult> HandlePostCancelMonitorStateChangedAsync(
@@ -598,6 +670,49 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             "PostCancelMonitorStateChanged applied: paymentAddressId={PaymentAddressId} {Previous} → {New} expiresAt={ExpiresAt} correlationId={CorrelationId}",
             paymentAddress.Id, previousStatus, newState, paymentAddress.MonitoringExpiresAt, correlationId);
         return BlockchainWebhookResult.Applied;
+    }
+
+    /// <summary>Whether the report says how sure its event index is (T220).</summary>
+    private static bool HasIndexEvidence<TData>(BlockchainWebhookEnvelope<TData> envelope)
+        where TData : IncomingTransferData =>
+        TryParseNetwork(envelope.Network, out var network) && IncomingTransferRecorder.Applies(network, envelope.Data);
+
+    /// <summary>
+    /// Saves a new incoming row, already added to the context, with whatever
+    /// belongs to it. Null: saved. Otherwise nothing of it was, and this is the answer.
+    /// </summary>
+    private async Task<BlockchainWebhookResult?> SaveIncomingAsync(
+        BlockchainTransaction entity, IncomingTransferData data, bool hasIndexEvidence, string correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (hasIndexEvidence)
+        {
+            var result = await RecordAsync(entity, data, mayInsert: true, correlationId, cancellationToken);
+            return result == BlockchainWebhookResult.Applied ? null : result;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await _recorder.WarnIfPossiblyTwiceAsync(entity, correlationId, cancellationToken);
+        return null;
+    }
+
+    private async Task<BlockchainWebhookResult> RecordAsync(
+        BlockchainTransaction entity, IncomingTransferData data, bool mayInsert, string correlationId,
+        CancellationToken cancellationToken)
+    {
+        var record = await _recorder.RecordAsync(entity, data, mayInsert, correlationId, cancellationToken);
+        switch (record.Result)
+        {
+            case IncomingRecordResult.Inserted:
+                return BlockchainWebhookResult.Applied;
+            case IncomingRecordResult.Deferred:
+                return BlockchainWebhookResult.Deferred;
+            default:
+                _logger.LogInformation(
+                    "{Type} for {TxHash} already recorded as row {RowId} — idempotent ack. correlationId={CorrelationId}",
+                    entity.Type, entity.TxHash, record.RowId, correlationId);
+                return BlockchainWebhookResult.Idempotent;
+        }
     }
 
     /// <summary>T176 — a replayed report of a confirmed payment that has no result yet decides it.</summary>

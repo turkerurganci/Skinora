@@ -2054,8 +2054,9 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
     }
 
     [Fact]
-    public async Task T158f_Tron_BuyerRefund_After_A_Confirmed_Sweep_Is_Unchanged_Deposit_Sourced()
+    public async Task T220_Tron_BuyerRefund_After_A_Confirmed_Sweep_Leaves_The_Hot_Wallet()
     {
+        _walletAddresses.HotWalletAddress = TronHot;
         var fixture = await SeedRefundAsync(BlockchainTransactionType.BUYER_REFUND, amount: 99m);
         _db.Set<BlockchainTransaction>().Add(new BlockchainTransaction
         {
@@ -2079,8 +2080,13 @@ public sealed class OutgoingTransferDispatchJobTests : IDisposable
         await _sut.ExecuteAsync();
 
         var call = Assert.Single(_client.Calls);
-        Assert.False(call.FromHotWallet);
-        Assert.Equal(fixture.PaymentAddress.Address, call.DepositAddress);
+        Assert.True(call.FromHotWallet);
+        Assert.Null(call.DepositIndex);
+        Assert.Null(call.DepositAddress);
+        Assert.Equal(TronHot, call.ExpectedFromAddress);
+        Assert.Equal(99m, call.Amount);
+        var row = await _db.Set<BlockchainTransaction>().AsNoTracking().FirstAsync(b => b.Id == fixture.RefundRow.Id);
+        Assert.Equal(TronHot, row.FromAddress);
     }
 
     [Fact]

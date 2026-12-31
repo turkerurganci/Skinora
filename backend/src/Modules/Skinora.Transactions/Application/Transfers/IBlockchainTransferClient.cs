@@ -186,8 +186,9 @@ public sealed record TransferStatusExpectation(
 /// </param>
 /// <param name="FromHotWallet">
 /// T158 (f) — a refund leaving the network's hot wallet (its deposit was swept,
-/// 08 §3.7.6 "Kaynaklar"): the body says <c>source: "HOT_WALLET"</c> and names
-/// no deposit. Only on a network whose policy allows it (Ethereum).
+/// 08 §3.7.6 "Kaynaklar"). Ethereum: the refund body says
+/// <c>source: "HOT_WALLET"</c> and names no deposit. TRON (T220): it is sent
+/// through the payout endpoint.
 /// </param>
 /// <param name="ReplacesRevertedTxHash">
 /// T179 (⚠ PARA) — the row was opened again after this hash reverted on chain

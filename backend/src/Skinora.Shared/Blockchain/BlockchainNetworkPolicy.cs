@@ -86,6 +86,7 @@ public sealed record BlockchainNetworkPolicy(
         // runs past its budget, the round fails (fail closed) and
         // tron-quota-rejections fires.
         BalanceSnapshotChunkSize = 10,
+        RefundsAfterSweepFromHotWallet = true,
     };
 
     /// <summary>Ethereum — <c>finalized</c> blocks, ETH in wei, no Energy (08 §3.7).</summary>
@@ -102,6 +103,7 @@ public sealed record BlockchainNetworkPolicy(
         OutboundSendsAreIdempotent = true,
         ReportsMonitorStartBlock = true,
         RefundsAfterSweepFromHotWallet = true,
+        PricesSweptRefundFromHotWallet = true,
         VerifiesUnjournalledTransferStatus = true,
         BalanceSnapshotChunkSize = 10,
     };
@@ -119,13 +121,20 @@ public sealed record BlockchainNetworkPolicy(
     public bool ReportsMonitorStartBlock { get; init; }
 
     /// <summary>
-    /// T158 (f) — a buyer refund queued after the deposit was swept leaves the
-    /// network's HOT wallet (08 §3.7.6 "Kaynaklar"): the deposit is empty, the
-    /// escrowed money is in the hot wallet. A refund while the sweep is in
-    /// flight waits for it to settle. TRON's service only signs deposit-sourced
-    /// refunds: <c>false</c> (unchanged behaviour).
+    /// T158 (f), T220 — a buyer refund queued after the deposit was swept leaves
+    /// the network's HOT wallet (08 §3.3, §3.7.6 "Kaynaklar"): the deposit is
+    /// empty, the escrowed money is in the hot wallet. A refund while the sweep
+    /// is in flight waits for it to settle. Both networks: <c>true</c>.
     /// </summary>
     public bool RefundsAfterSweepFromHotWallet { get; init; }
+
+    /// <summary>
+    /// T220 (⚠ PARA) — whether the fee withheld from such a refund is the
+    /// estimate of a hot-wallet send. TRON: <c>false</c>. Moving the refund to
+    /// the hot wallet changed where the money leaves from, not what the buyer
+    /// gets: the fee stays the one asked for a refund from the deposit.
+    /// </summary>
+    public bool PricesSweptRefundFromHotWallet { get; init; }
 
     /// <summary>
     /// T158 (g) — every status read carries what the row says the transfer is

@@ -1,0 +1,46 @@
+{
+  "description": "Guess at index 0; cancellation; the post-cancel monitor (no memory) reports index 2 as a late payment.",
+  "expectedRows": 1,
+  "reports": [
+    {
+      "path": "payment-detected",
+      "data": {
+        "paymentAddressId": "aaaaaaaa-1111-2222-3333-444444444444",
+        "transactionId": "bbbbbbbb-1111-2222-3333-444444444444",
+        "txHash": "tx-event-index-0001",
+        "eventIndex": 0,
+        "eventIndexGuessed": true,
+        "fromAddress": "TEdvoHEatmDKvTh3o9vBRB9Vdtbhn4QFhy",
+        "toAddress": "TD5gsCwxykWsLN9aPrq2TAfNjByuZKYp4E",
+        "contractAddress": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "tokenSymbol": "USDT",
+        "amount": "51.000000",
+        "blockTimestampMs": 1798707540000,
+        "detectedAt": "2026-12-31T09:02:00.000Z"
+      }
+    },
+    {
+      "path": "late-payment-detected",
+      "data": {
+        "paymentAddressId": "aaaaaaaa-1111-2222-3333-444444444444",
+        "transactionId": "bbbbbbbb-1111-2222-3333-444444444444",
+        "txHash": "tx-event-index-0001",
+        "eventIndex": 2,
+        "transactionTransfers": [
+          {
+            "eventIndex": 2,
+            "amount": "51.000000"
+          }
+        ],
+        "fromAddress": "TEdvoHEatmDKvTh3o9vBRB9Vdtbhn4QFhy",
+        "toAddress": "TD5gsCwxykWsLN9aPrq2TAfNjByuZKYp4E",
+        "contractAddress": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "tokenSymbol": "USDT",
+        "amount": "51.000000",
+        "blockTimestampMs": 1798707540000,
+        "detectedAt": "2026-12-31T09:02:00.000Z",
+        "monitorState": "POST_CANCEL_24H"
+      }
+    }
+  ]
+}

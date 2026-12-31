@@ -132,7 +132,7 @@ public sealed partial class UnknownOutcomeProcedureTests
     [InlineData(BlockchainTransactionType.BUYER_REFUND)]     // stamped by ClaimAsync
     [InlineData(BlockchainTransactionType.EXCESS_REFUND)]    // stamped by TryStampAsync
     [InlineData(BlockchainTransactionType.WRONG_TOKEN_REFUND)]
-    public async Task A_Refund_Cut_Off_Names_Its_Deposit(BlockchainTransactionType type)
+    public async Task A_Refund_Cut_Off_Names_Its_Sender(BlockchainTransactionType type)
     {
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
         var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
@@ -141,7 +141,8 @@ public sealed partial class UnknownOutcomeProcedureTests
 
         var stored = await ReloadRowAsync(refund.Id);
         Assert.NotNull(stored.DispatchStartedAt);
-        Assert.Equal(await DepositAsync(tx), stored.FromAddress);
+        // T220: the sweep is confirmed, so the buyer refund left the hot wallet.
+        Assert.Equal(type == BlockchainTransactionType.BUYER_REFUND ? TronHot : await DepositAsync(tx), stored.FromAddress);
         await FollowTheProcedureAsync(refund);
         Assert.Single(Chain.Succeeded);
     }
