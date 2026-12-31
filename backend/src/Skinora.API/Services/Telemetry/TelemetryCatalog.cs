@@ -23,6 +23,8 @@ public static class TelemetryCatalog
         "/dashboard",
         "/invite/[token]",
         "/market",
+        "/market/items/[itemSlug]",
+        "/market/sellers/[sellerId]",
         "/notifications",
         "/privacy",
         "/private-sale",
@@ -91,5 +93,17 @@ public static class TelemetryCatalog
         "MARKET_SELLING_OPEN",
         "MARKET_OFFERS_BROWSE",
         "MARKET_PRODUCT_OPEN",
+        // T209 — which control was used; never the filter, the order, the item or the seller.
+        "MARKET_FILTER_OPEN",
+        "MARKET_FILTER_CHANGE",
+        "MARKET_FILTER_CLEAR",
+        "MARKET_SORT_CHANGE",
+        "MARKET_VIEW_CHANGE",
+        "MARKET_PAGE_CHANGE",
+        "MARKET_OFFERS_SORT",
+        "MARKET_SIMILAR_OPEN",
+        "MARKET_SELLER_OPEN",
+        "MARKET_BUY_OPEN",
+        "MARKET_LISTING_EDIT",
     };
 }

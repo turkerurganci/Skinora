@@ -1089,7 +1089,7 @@
         },
         "marketplace": {
           "heading": "Pazar yeri",
-          "body": "- Satışa eşya koyduğunuzda herkes şunları görür: Steam görünen adınız (içindeki bağlantı ve Steam ID benzeri metin süzülür), Skinora'ya üye olduğunuz ay, itibar skorunuz, tamamlanan satış sayınız, ortalama onay süreniz, teslim oranınız ve satıştaki eşyalarınız. Steam ID'niz, Steam profil bağlantınız ve profil fotoğrafınız gösterilmez.\n- Siparişi satıcı onayladıktan sonra iki taraf birbirinin Steam profilini görür.\n- Pazar yeri siparişinde alıcının Steam ID'si işlem kaydına yazılır ve hesap silinse de silinmeden kalır.\n- İşleme dönüşmeyen siparişler ve kapanmış ilanlar 365 gün saklanır, sonra silinir. Yöneticinin kaldırdığı ilanlar ve inceleme kayıtları süresiz saklanır.\n- Pazar yerinde yazdığınız arama metni ve seçtiğiniz süzgeçler kaydedilmez."
+          "body": "- Satışa eşya koyduğunuzda herkes şunları görür: Steam görünen adınız (içindeki bağlantı ve Steam ID benzeri metin süzülür), Skinora'ya üye olduğunuz ay, itibar skorunuz, tamamlanan satış sayınız, ortalama onay süreniz, teslim oranınız ve satıştaki eşyalarınız. Steam ID'niz, Steam profil bağlantınız ve profil fotoğrafınız gösterilmez.\n- Siparişi satıcı onayladıktan sonra iki taraf birbirinin Steam profilini görür.\n- Pazar yeri siparişinde alıcının Steam ID'si işlem kaydına yazılır ve hesap silinse de silinmeden kalır.\n- İşleme dönüşmeyen siparişler ve kapanmış ilanlar 365 gün saklanır, sonra silinir. Yöneticinin kaldırdığı ilanlar ve inceleme kayıtları süresiz saklanır.\n- Pazar yerinde yazdığınız arama metni ve seçtiğiniz süzgeçler kaydedilmez.\n- Pazar yeri listesinin görünümü (ızgara ya da satır) bir çerezde hatırlanır."
         }
       }
     },
@@ -2891,7 +2891,9 @@
       "privacy": "Gizlilik Politikası",
       "support": "Destek",
       "market": "Pazar yeri",
-      "privateSale": "Özel satış"
+      "privateSale": "Özel satış",
+      "marketProduct": "Ürün",
+      "marketSeller": "Satıcı profili"
     }
   },
   "theme": {
@@ -3460,7 +3462,9 @@
       "publicProfile": "Başka bir kullanıcının profili",
       "other": "Başka bir sayfa",
       "market": "Pazar yeri",
-      "privateSale": "Özel satış tanıtımı"
+      "privateSale": "Özel satış tanıtımı",
+      "marketProduct": "Pazar yerinde bir ürün",
+      "marketSeller": "Pazar yerinde bir satıcı profili"
     },
     "actions": {
       "SIGN_IN_STEAM": "Steam ile giriş düğmesine bastı",
@@ -3514,7 +3518,18 @@
       "MARKET_ORDERS_OPEN": "Siparişlerim'i açtı",
       "MARKET_SELLING_OPEN": "Satıcı panelini açtı",
       "MARKET_OFFERS_BROWSE": "Teklifleri incele'ye bastı",
-      "MARKET_PRODUCT_OPEN": "Pazar yerinde bir ürünü açtı"
+      "MARKET_PRODUCT_OPEN": "Pazar yerinde bir ürünü açtı",
+      "MARKET_FILTER_OPEN": "Süzgeç panelini açtı",
+      "MARKET_FILTER_CHANGE": "Pazar yerinde süzgeç değiştirdi",
+      "MARKET_FILTER_CLEAR": "Süzgeçleri temizledi",
+      "MARKET_SORT_CHANGE": "Pazar yeri sıralamasını değiştirdi",
+      "MARKET_VIEW_CHANGE": "Izgara ya da satır görünümünü seçti",
+      "MARKET_PAGE_CHANGE": "Pazar yerinde sayfa değiştirdi",
+      "MARKET_OFFERS_SORT": "Tekliflerin sıralamasını değiştirdi",
+      "MARKET_SIMILAR_OPEN": "Benzer eşyalara bak'a bastı",
+      "MARKET_SELLER_OPEN": "Bir satıcının profilini açtı",
+      "MARKET_BUY_OPEN": "Satın al'a bastı",
+      "MARKET_LISTING_EDIT": "Kendi ilanını düzenlemeye gitti"
     },
     "actionDetails": {
       "TR": "Türkçe",
@@ -4123,7 +4138,8 @@
       "score": "{score} puan",
       "sales": "{count} satış",
       "approval": "Ortalama {minutes} dk'da onaylıyor",
-      "delivery": "Teslim oranı {rate}"
+      "delivery": "Teslim oranı {rate}",
+      "minutes": "{minutes} dk"
     },
     "network": {
       "label": "Ağ",
@@ -4168,7 +4184,8 @@
     },
     "list": {
       "results": "Arama sonuçları",
-      "count": "{count} ürün"
+      "count": "{count} ürün",
+      "loading": "Liste yükleniyor"
     },
     "empty": {
       "title": "Şu an satışta eşya yok",
@@ -4178,13 +4195,146 @@
       "title": "Aramana uyan eşya bulunamadı",
       "action": "Süzgeçleri temizle"
     },
-    "congested": "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak."
+    "congested": "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak.",
+    "view": {
+      "label": "Görünüm",
+      "grid": "Izgara",
+      "list": "Satır"
+    },
+    "sort": {
+      "label": "Sırala",
+      "price": "En düşük fiyat",
+      "price_desc": "En yüksek fiyat",
+      "newest": "En yeni"
+    },
+    "pastEnd": {
+      "title": "Bu sayfada ürün yok",
+      "action": "İlk sayfaya dön"
+    },
+    "invalid": {
+      "title": "Adresteki süzgeç geçersiz",
+      "filter": "Bağlantı eksik ya da değiştirilmiş olabilir.",
+      "searchTitle": "Bu arama yapılamıyor",
+      "search": "Arama {min}–{max} karakter ve en çok {words} kelime olabilir."
+    },
+    "filters": {
+      "title": "Filtrele",
+      "open": "Filtrele",
+      "openCount": "Filtrele ({count})",
+      "close": "Süzgeçleri kapat",
+      "clear": "Temizle",
+      "show": "{count} ürünü göster",
+      "showAny": "Ürünleri göster",
+      "active": "Seçili süzgeçler",
+      "remove": "Kaldır: {filter}",
+      "weapon": "Silah",
+      "any": "Tümü",
+      "exterior": "Aşınma",
+      "wear": "Aşınma değeri",
+      "price": "Fiyat, USDT",
+      "seller": "Satıcı",
+      "trait": "Özellik",
+      "network": "Ağ",
+      "min": "En az",
+      "max": "En çok",
+      "apply": "Uygula",
+      "topRated": "{score} puan ve üzeri",
+      "fastApproval": "{minutes} dakikada onaylayan",
+      "errors": {
+        "order": "En az, en çoktan büyük olamaz",
+        "wear": "0 ile 1 arasında bir sayı yaz",
+        "price": "Yalnız sayı yaz"
+      },
+      "chips": {
+        "search": "Arama: {text}",
+        "wearBetween": "Aşınma {min} – {max}",
+        "wearFrom": "Aşınma en az {min}",
+        "wearTo": "Aşınma en çok {max}",
+        "priceBetween": "{min} – {max} USDT",
+        "priceFrom": "En az {min} USDT",
+        "priceTo": "En çok {max} USDT"
+      }
+    }
   },
   "marketProduct": {
-    "title": "Ürün"
+    "title": "Ürün",
+    "breadcrumb": "Bulunduğun yer",
+    "sellers": "Satıcı sayısı",
+    "wearRange": "Aşınma aralığı",
+    "buy": "Satın al",
+    "buyNamed": "Satın al: {seller}, {price}",
+    "edit": "Düzenle",
+    "editNamed": "Düzenle: senin ilanın, {price}",
+    "own": "Senin ilanın",
+    "box": {
+      "title": "En ucuz teklif",
+      "commission": "Komisyon ({rate})",
+      "networkFee": "Ağ ücreti",
+      "noFee": "Yok",
+      "total": "Toplam",
+      "note": "Şimdi ödeme yapmazsın. Önce satıcı onaylar.",
+      "networkNote": "Satıcı birden çok ağ kabul ediyor. Toplam, en ucuza gelen ağla hesaplandı; ağı sonraki adımda seçersin.",
+      "none": "Şu an satan yok.",
+      "similar": "Benzer eşyalara bak"
+    },
+    "sort": {
+      "label": "Teklifleri sırala",
+      "price": "En düşük fiyat",
+      "wear": "En düşük aşınma",
+      "approvalTime": "En hızlı onay"
+    },
+    "offers": {
+      "title": "Satıcı teklifleri",
+      "seller": "Satıcı",
+      "approval": "Ort. onay",
+      "delivery": "Teslim",
+      "wear": "Aşınma",
+      "details": "Desen, çıkartma",
+      "networks": "Ağ",
+      "price": "Fiyat",
+      "action": "İşlem",
+      "pattern": "Desen {seed}",
+      "stickers": "{count} çıkartma",
+      "noStickers": "Çıkartma yok"
+    },
+    "pastEnd": {
+      "title": "Bu sayfada teklif yok",
+      "action": "İlk sayfaya dön"
+    },
+    "notFound": {
+      "title": "Ürün bulunamadı",
+      "description": "Bağlantı eksik ya da değiştirilmiş olabilir."
+    }
   },
   "marketSeller": {
-    "title": "Satıcı profili"
+    "title": "Satıcı profili",
+    "memberSince": "{month}''{ending, select, y3 {ten} y4 {ten} y5 {ten} y6 {dan} y9 {dan} y30 {dan} other {den}} beri üye",
+    "labels": {
+      "steam": "Steam ile giriş yaptı",
+      "mobile": "Mobil doğrulama açık",
+      "selling": "Şu an satışta"
+    },
+    "measures": {
+      "score": "Puan",
+      "sales": "Tamamlanan satış",
+      "approval": "Ortalama onay",
+      "delivery": "Teslim oranı"
+    },
+    "warning": "Satıcının Steam profili, siparişin onaylandıktan sonra görünür. Skinora dışında ödeme isteyen satıcıyı destek ekibine bildir.",
+    "own": "Alıcılar seni böyle görüyor.",
+    "listings": "İlanları",
+    "listingCount": "{count} ilan",
+    "buyNow": "Hemen al",
+    "edit": "Düzenle",
+    "empty": "Şu an satışta ilanı yok.",
+    "pastEnd": {
+      "title": "Bu sayfada ilan yok",
+      "action": "İlk sayfaya dön"
+    },
+    "notFound": {
+      "title": "Satıcı bulunamadı",
+      "description": "Bağlantı eksik ya da değiştirilmiş olabilir."
+    }
   },
   "marketSell": {
     "title": "Satışa koy"

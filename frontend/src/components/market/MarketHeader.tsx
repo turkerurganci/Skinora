@@ -26,8 +26,12 @@ export interface MarketHeaderProps {
 
 /**
  * T208 (04 §7.8, §11.9) — pazar yeri başlığı: üstte logo, arama, "Satışa koy" ve
- * hesap; altta kategoriler. P2P başlığından ayrıdır, o değişmez. Telefonda arama
+ * hesap; altta kategoriler. P2P başlığından ayrıdır, o değişmez. Dar ekranda arama
  * ikinci satıra iner, kategoriler yatay kayar.
+ *
+ * T209 — 1024 px'in altında üst iki satır (112 px) sayfayla birlikte kayar, ekranda
+ * yalnız kategori satırı kalır; üç satır telefonda ekranın beşte birini tutuyordu.
+ * Klavyeyle başlığa gelinince tamamı geri iner, yoksa odak ekranın dışında kalırdı.
  */
 export function MarketHeader({ unreadNotifications = 0 }: MarketHeaderProps) {
   const tNav = useTranslations("nav");
@@ -37,14 +41,17 @@ export function MarketHeader({ unreadNotifications = 0 }: MarketHeaderProps) {
   const href = (path: string) => `/${locale}${path}`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg" data-testid="market-header">
+    <header
+      className="sticky top-0 z-40 border-b border-line bg-bg max-lg:-top-28 max-lg:has-[:focus-visible]:top-0"
+      data-testid="market-header"
+    >
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-fg"
       >
         {tNav("skipToContent")}
       </a>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:h-[72px] lg:flex-nowrap lg:gap-x-6 lg:py-0">
+      <div className="mx-auto flex h-28 max-w-7xl flex-wrap content-center items-center gap-x-3 gap-y-2 px-4 sm:px-6 lg:h-[72px] lg:flex-nowrap lg:gap-x-6">
         <Link
           href={href(MARKET_PATHS.home)}
           aria-label="Skinora"

@@ -18,6 +18,11 @@ export type SellerMetric =
   | { kind: "delivery"; rate: number }
   | { kind: "newSeller" };
 
+/** Yukarı yuvarlanır: 61 saniye "1 dk" görünüp satıcıyı olduğundan hızlı göstermesin. */
+export function approvalMinutes(seconds: number): number {
+  return Math.max(1, Math.ceil(seconds / 60));
+}
+
 /**
  * T208 kriter 8 — üç eşik (02 §24.3, 04 §7.8). Sunucu eşiğin altındaki ölçüyü
  * `null` verir: puan yoksa "Puanı henüz yok" (0 gösterilmez); onay süresi ya da
@@ -30,24 +35,47 @@ export function sellerMetrics(seller: Metrics): SellerMetric[] {
     { kind: "sales", count: seller.completedSaleCount },
   ];
   if (averageApprovalSeconds !== null) {
-    // Yukarı yuvarlanır: 61 saniye "1 dk" görünüp satıcıyı olduğundan hızlı göstermesin.
-    const minutes = Math.max(1, Math.ceil(averageApprovalSeconds / 60));
-    result.push({ kind: "approval", minutes });
+    result.push({ kind: "approval", minutes: approvalMinutes(averageApprovalSeconds) });
   }
   if (deliveryRate !== null) result.push({ kind: "delivery", rate: deliveryRate });
   if (averageApprovalSeconds === null || deliveryRate === null) result.push({ kind: "newSeller" });
   return result;
 }
 
+/** Puan; oluşmamışsa sözle. 0 hiçbir hâlde yazılmaz. */
+export function useScoreText(): (score: number | null) => string {
+  const t = useTranslations("marketCommon.seller");
+  const locale = useLocale();
+  return (score) =>
+    score === null
+      ? t("noScore")
+      : t("score", { score: formatNumber(score, locale, { maximumFractionDigits: 1 }) });
+}
+
+/**
+ * T209 — onay süresi ve teslim oranı ayrı yerlerde yazılınca (S25 tablosu, S26
+ * başlığı) aynı kural: eşiğin altındaki ölçünün yerine "Yeni satıcı", ikisi de
+ * eşiğin altındaysa bir kez, ötekinin yerine çizgi.
+ */
+export function useMeasureTexts(): (seller: Metrics) => { approval: string; delivery: string } {
+  const t = useTranslations("marketCommon.seller");
+  const locale = useLocale();
+  return ({ averageApprovalSeconds: seconds, deliveryRate: rate }) => ({
+    approval:
+      seconds === null ? t("newSeller") : t("minutes", { minutes: approvalMinutes(seconds) }),
+    delivery:
+      rate !== null ? formatPercent(rate * 100, locale) : seconds === null ? "–" : t("newSeller"),
+  });
+}
+
 export function SellerMetrics({ seller, className }: { seller: Metrics; className?: string }) {
   const t = useTranslations("marketCommon.seller");
   const locale = useLocale();
+  const scoreText = useScoreText();
   const text = (metric: SellerMetric): string => {
     switch (metric.kind) {
       case "score":
-        return t("score", {
-          score: formatNumber(metric.score, locale, { maximumFractionDigits: 1 }),
-        });
+        return scoreText(metric.score);
       case "sales":
         return t("sales", { count: metric.count });
       case "approval":

@@ -304,8 +304,11 @@ function onTrackedElement(event: Event): void {
   if (isChoice !== (event.type === "change")) return;
   const key = target.getAttribute("data-track");
   if (!isActionKey(key)) return;
+  // A list whose choice must not be recorded (a marketplace filter, T209) says
+  // so with an empty `data-track-detail`.
   const detail =
-    target instanceof HTMLSelectElement ? target.value : target.getAttribute("data-track-detail");
+    target.getAttribute("data-track-detail") ??
+    (target instanceof HTMLSelectElement ? target.value : null);
   const word = detail?.toUpperCase() ?? "";
   trackAction(key, ACTION_DETAIL_PATTERN.test(word) ? word : null);
 }

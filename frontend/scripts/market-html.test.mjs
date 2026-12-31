@@ -5,7 +5,9 @@
 //     or seller anywhere in the answer;
 //   * the address and country the backend is told come only from the two
 //     headers nginx overwrites, whatever else the browser sends;
-//   * the theme is already on <html>.
+//   * the theme is already on <html>;
+//   * T209: nothing on the three public screens says who the seller is on
+//     Steam, even when the backend's answer carried it.
 //
 // Needs `npm run build` first. Run: npm run test:html
 import { after, before, describe, test } from "node:test";
@@ -34,7 +36,26 @@ const PRODUCT = {
   sellerCount: 73,
 };
 // Not on any screen; a refusal that carried them would still have to be caught.
-const SELLER = { sellerId: "leak-probe-seller", displayName: "LeakProbeSeller" };
+const SELLER_ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
+// What no screen may carry before the seller approves (04 §7.8), in any answer.
+const PRIVATE = {
+  steamId: "76561198000000209",
+  steamId64: "76561198000000209",
+  avatarUrl: "https://avatars.example/leak-probe.jpg",
+  assetId: "38209000111",
+  profileUrl: "/users/76561198000000209",
+};
+const SELLER = {
+  sellerId: SELLER_ID,
+  displayName: "LeakProbeSeller",
+  initial: "L",
+  reputationScore: 4.8,
+  completedSaleCount: 12,
+  averageApprovalSeconds: 240,
+  deliveryRate: 0.98,
+  ...PRIVATE,
+};
+const LISTING_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const TRACES = [
   PRODUCT.itemSlug,
   PRODUCT.name,
@@ -57,6 +78,47 @@ const STATUS = {
   minPrice: "10.00",
   maxPrice: "2900.00",
 };
+const PRODUCT_PATH = `/tr/market/items/${PRODUCT.itemSlug}`;
+const SELLER_PATH = `/tr/market/sellers/${SELLER_ID}`;
+const OFFER = {
+  listingId: LISTING_ID,
+  price: "1240.75",
+  seller: SELLER,
+  wear: 0.2512,
+  paintSeed: 412,
+  phase: null,
+  stickers: [{ name: "Crown (Foil)", ...PRIVATE }],
+  sellableNetworks: ["TRON"],
+  isCheapest: true,
+  isOwn: false,
+  ...PRIVATE,
+};
+const listOf = (item) => ({ items: [item], totalCount: 1, page: 1, pageSize: 20 });
+const PRODUCT_PAGE = {
+  product: {
+    ...PRODUCT,
+    category: "RIFLE",
+    weapon: "AK-47",
+    wearMin: 0.2512,
+    wearMax: 0.2512,
+    ...PRIVATE,
+  },
+  cheapestOffer: {
+    ...OFFER,
+    commissionAmount: "24.82",
+    network: "TRON",
+    networkFeeAmount: "0.00",
+    totalAmount: "1265.57",
+  },
+  offers: listOf(OFFER),
+};
+const SELLER_PAGE = {
+  seller: SELLER,
+  memberSince: "2026-03",
+  labels: ["STEAM_SIGN_IN", "SELLING_NOW"],
+  isOwn: false,
+  listings: listOf({ ...PRODUCT, ...PRIVATE, listingId: LISTING_ID, price: "1240.75", wear: 0.25 }),
+};
 const REFUSED_COUNTRY = "XX";
 const ok = (data) => [200, { success: true, data, error: null, traceId: "t" }];
 const refuse = (status, code) => [
@@ -78,12 +140,20 @@ function answer(mode, path, headers) {
     if (mode === "closed" || mode === "closedMeanwhile") return refuse(503, "MARKETPLACE_CLOSED");
     if (headers["x-country-code"] === REFUSED_COUNTRY) return refuse(403, "GEO_BLOCKED");
     return ok({
-      items: [{ ...PRODUCT, seller: SELLER }],
+      items: [{ ...PRODUCT, ...PRIVATE, seller: SELLER }],
       exteriorCounts: { FIELD_TESTED: 1 },
       totalCount: 1,
       page: 1,
       pageSize: 24,
     });
+  }
+  const subject = path.match(/^\/api\/v1\/market\/(products|sellers)\/([^/]+)$/);
+  if (subject) {
+    if (mode === "closed" || mode === "closedMeanwhile") return refuse(503, "MARKETPLACE_CLOSED");
+    if (headers["x-country-code"] === REFUSED_COUNTRY) return refuse(403, "GEO_BLOCKED");
+    if (subject[2] === PRODUCT.itemSlug) return ok(PRODUCT_PAGE);
+    if (subject[2] === SELLER_ID) return ok(SELLER_PAGE);
+    return refuse(404, subject[1] === "products" ? "PRODUCT_NOT_FOUND" : "SELLER_NOT_FOUND");
   }
   return refuse(404, "NOT_FOUND");
 }
@@ -175,6 +245,17 @@ function assertNoTrace(page, where) {
 }
 const theme = (page) => page.text.match(/<html[^>]*data-theme="(\w+)"/)?.[1];
 const askedFor = (s, path) => s.asked.filter((r) => r.path === `/api/v1${path}`);
+/** Everything asked of the marketplace except whether it is open. */
+const askedBeyondStatus = (s) =>
+  s.asked.map((r) => r.url).filter((url) => /\/market\/(?!status)/.test(url));
+function assertNothingPrivate(page, where) {
+  for (const value of new Set(Object.values(PRIVATE))) {
+    assert.ok(!page.text.includes(value), `${where} carries "${value}"`);
+  }
+  // Field names are in the message files too; what a field would hold is not.
+  assert.doesNotMatch(page.text, /7656119\d{10}/, where);
+  assert.doesNotMatch(page.text, /href="[^"]*\/users\//, where);
+}
 
 describe("marketplace closed", () => {
   const s = site("closed");
@@ -197,6 +278,21 @@ describe("marketplace closed", () => {
       assert.equal(askedFor(s, "/market/products").length, 0);
     }
     assert.ok((await s.get("/tr/market")).text.includes('data-testid="market-closed"'));
+  });
+
+  test("a product and a seller say it is closed and ask for nothing (T209)", async () => {
+    for (const path of [PRODUCT_PATH, SELLER_PATH]) {
+      for (const read of [s.get, s.flight]) {
+        const page = await read(path);
+        assert.equal(page.status, 200);
+        // The address itself is in the answer; what is behind it is not.
+        for (const trace of [PRODUCT.name, "1240.75", "1,240.75", SELLER.displayName]) {
+          assert.ok(!page.text.includes(trace), `${path} carries "${trace}"`);
+        }
+        assert.deepEqual(askedBeyondStatus(s), []);
+      }
+      assert.ok((await s.get(path)).text.includes('data-testid="market-closed"'));
+    }
   });
 
   test("/private-sale goes to /", async () => {
@@ -250,6 +346,79 @@ describe("marketplace open", () => {
     }
   });
 
+  test("a refused country gets S03a instead of a product or a seller (T209)", async () => {
+    const refused = { "x-country-code": REFUSED_COUNTRY };
+    for (const path of [PRODUCT_PATH, SELLER_PATH, "/tr/market/items/no-such-thing"]) {
+      for (const read of [s.get, s.flight]) {
+        const page = await read(path, refused);
+        assert.equal(page.status, 200);
+        for (const trace of [PRODUCT.name, "1240.75", "1,240.75", SELLER.displayName]) {
+          assert.ok(!page.text.includes(trace), `${path} carries "${trace}"`);
+        }
+        assert.ok(!page.text.includes('data-testid="market-header"'));
+        assert.deepEqual(askedBeyondStatus(s), []);
+      }
+      assert.ok((await s.get(path, refused)).text.includes('id="auth-info-title"'), path);
+    }
+  });
+
+  test("the first HTML of the three screens is whole and says nothing private (T209)", async () => {
+    for (const [path, texts] of [
+      ["/tr", [PRODUCT.name, "1,240.75 USDT"]],
+      ["/tr/market", [PRODUCT.name, "1,240.75 USDT"]],
+      [PRODUCT_PATH, [PRODUCT.name, "1,265.57 USDT", SELLER.displayName, "Desen 412"]],
+      [SELLER_PATH, [PRODUCT.name, "1,240.75 USDT", SELLER.displayName, "Steam ile giriş yaptı"]],
+    ]) {
+      const page = await s.get(path);
+      assert.equal(page.status, 200);
+      for (const text of texts) assert.ok(page.text.includes(text), `${path} shows ${text}`);
+      assertNothingPrivate(page, path);
+      assertNothingPrivate(await s.flight(path), `${path} (flight)`);
+    }
+  });
+
+  test("'Satın al' of a signed-out visitor comes back to the same offer (T209)", async () => {
+    const back = encodeURIComponent(`/tr/market/checkout/${LISTING_ID}`);
+    for (const path of [PRODUCT_PATH, SELLER_PATH]) {
+      const page = await s.get(path);
+      assert.ok(page.text.includes(`href="/tr/auth/login?returnUrl=${back}"`), path);
+    }
+  });
+
+  test("a product or a seller that does not exist is a 404; a wrong address asks nothing (T209)", async () => {
+    for (const path of ["/tr/market/items/nothing", `${SELLER_PATH.slice(0, -1)}f`]) {
+      const page = await s.get(path);
+      // Next draws a 404 of its own page in the browser, from this payload.
+      assert.equal(page.status, 404, path);
+      assertNothingPrivate(page, path);
+    }
+    for (const path of [
+      "/tr/market/items/%2e%2e%2fstatus",
+      "/tr/market/items/a%3Fpage=2",
+      "/tr/market/sellers/76561198000000209",
+    ]) {
+      const page = await s.get(path);
+      assert.equal(page.status, 404, path);
+      assert.deepEqual(askedBeyondStatus(s), [], path);
+    }
+  });
+
+  test("the orders and pages reach the backend under its own names (T209)", async () => {
+    await s.get(`${PRODUCT_PATH}?sort=approvalTime&page=2&x=1`);
+    assert.deepEqual(askedBeyondStatus(s), [
+      `/api/v1/market/products/${PRODUCT.itemSlug}?sortBy=approvalTime&page=2`,
+    ]);
+    await s.get(`${SELLER_PATH}?page=3`);
+    assert.deepEqual(askedBeyondStatus(s), [`/api/v1/market/sellers/${SELLER_ID}?page=3`]);
+  });
+
+  test("grid or rows: the first HTML is already the visitor's choice (T209)", async () => {
+    const rows = await s.get("/tr/market", { cookie: "sk_market_view=list" });
+    assert.ok(rows.text.includes('data-testid="product-row"'));
+    const cards = await s.get("/tr/market", { cookie: "sk_market_view=nonsense" });
+    assert.ok(cards.text.includes('data-testid="product-card"'));
+  });
+
   test("a browser cannot choose the address or the country the backend is told", async () => {
     const page = await s.get("/tr/market", {
       "x-country-code": REFUSED_COUNTRY,
@@ -267,14 +436,24 @@ describe("marketplace open", () => {
     assert.ok(!JSON.stringify(asked.headers).includes("198.51.100."));
   });
 
-  test("the search and the category reach the backend, unknown ones do not", async () => {
+  test("the search and the category reach the backend; an address not understood asks nothing", async () => {
     await s.get("/tr/market?q=red%20line&category=RIFLE&sort=x");
     assert.equal(
       askedFor(s, "/market/products")[0].url,
       "/api/v1/market/products?q=red+line&category=RIFLE",
     );
-    await s.get("/tr/market?q=a&category=STICKER");
-    assert.equal(askedFor(s, "/market/products")[0].url, "/api/v1/market/products");
+    // T209: such a value used to be dropped, which showed what it excludes.
+    for (const search of [
+      "q=a&category=STICKER",
+      "priceMin=20&priceMax=10",
+      "wearMin=2",
+      "q=a+b+c+d+e+f+g+h+i+j+k",
+      "exterior=NEW",
+    ]) {
+      const page = await s.get(`/tr/market?${search}`);
+      assert.deepEqual(askedBeyondStatus(s), [], search);
+      assert.ok(page.text.includes('data-testid="invalid-query"'), search);
+    }
   });
 });
 
@@ -283,6 +462,9 @@ describe("marketplace closed between the two reads", () => {
   test("/market closes and / falls back to the landing page", async () => {
     assert.ok((await s.get("/tr/market")).text.includes('data-testid="market-closed"'));
     assert.ok((await s.get("/tr")).text.includes('id="how-it-works"'));
+    for (const path of [PRODUCT_PATH, SELLER_PATH]) {
+      assert.ok((await s.get(path)).text.includes('data-testid="market-closed"'), path);
+    }
   });
 });
 
@@ -296,6 +478,11 @@ describe("backend out of reach", () => {
     assert.equal(market.status, 200);
     assert.ok(market.text.includes('data-error-kind="server"'));
     assertNoTrace(market, "/tr/market");
+    for (const path of [PRODUCT_PATH, SELLER_PATH]) {
+      const page = await s.get(path);
+      assert.equal(page.status, 200);
+      assert.ok(page.text.includes('data-error-kind="server"'), path);
+    }
   });
 });
 

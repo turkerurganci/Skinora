@@ -7,7 +7,8 @@ import { Header } from "@/components/layout/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { ItemImage } from "@/components/ui/ItemImage";
 import { SiteStateProvider } from "@/lib/site/SiteState";
-import type { MarketHomeAccess, MarketHomeQuery, MarketStatus } from "@/lib/market/types";
+import { EMPTY_HOME_QUERY } from "@/lib/market/homeQuery";
+import type { MarketHomeAccess, MarketStatus } from "@/lib/market/types";
 import {
   AvailabilitySwitch,
   MarketFooter,
@@ -102,7 +103,7 @@ const PRODUCT = {
   lowestPrice: "1240.00",
   sellerCount: 3,
 };
-const ALL: MarketHomeQuery = { q: null, category: null };
+const ALL = EMPTY_HOME_QUERY;
 const open = (items = [PRODUCT], status: Partial<MarketStatus> = {}): MarketHomeAccess => ({
   kind: "open",
   status: { ...STATUS, ...status },
@@ -135,6 +136,17 @@ describe("MarketHeader (04 §7.8)", () => {
       "href",
       "/tr/auth/login?returnUrl=%2Ftr%2Fmarket",
     );
+  });
+
+  // 04 §7.8: 1024 px'in altında üst iki satır sayfayla kayar, kategori satırı kalır.
+  it("below 1024 px the rows above the categories scroll away and come back for the keyboard", () => {
+    show(<MarketHeader />);
+    const header = screen.getByTestId("market-header");
+    const above = screen.getByTestId("market-categories").previousElementSibling!;
+    expect(header).toHaveClass("sticky", "top-0", "max-lg:has-[:focus-visible]:top-0");
+    // As far up as the rows are high.
+    const height = [...above.classList].find((name) => /^h-\d+$/.test(name))!;
+    expect(header).toHaveClass(`max-lg:-top-${height.slice(2)}`);
   });
 
   it("gives a signed-in user selling, notifications and the whole menu", () => {
@@ -187,7 +199,7 @@ describe("MarketHome (S24)", () => {
   });
 
   it("hides the introduction while searching and offers a way out of no results", () => {
-    show(<MarketHome access={open([])} query={{ q: "zzz", category: null }} />);
+    show(<MarketHome access={open([])} query={{ ...ALL, q: "zzz" }} />);
     expect(screen.queryByTestId("market-introduction")).toBeNull();
     expect(screen.getByRole("link", { name: "Süzgeçleri temizle" })).toHaveAttribute(
       "href",

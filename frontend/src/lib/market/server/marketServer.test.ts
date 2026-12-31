@@ -1,11 +1,18 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isMarketplaceOpen, readMarketHome, resetMarketplaceMemory } from "./marketServer";
+import { EMPTY_HOME_QUERY } from "@/lib/market/homeQuery";
+import {
+  isMarketplaceOpen,
+  readMarketHome,
+  readMarketProduct,
+  readMarketSeller,
+  resetMarketplaceMemory,
+} from "./marketServer";
 
 const visitor = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("next/headers", () => ({ headers: async () => visitor.headers }));
 
-const ALL = { q: null, category: null };
+const ALL = EMPTY_HOME_QUERY;
 const OPEN = {
   isOpen: true,
   acceptsNewOrders: true,
@@ -63,7 +70,7 @@ afterEach(() => {
 describe("readMarketHome", () => {
   it("asks for the visitor it draws the page for", async () => {
     backend({ status: [200, null, OPEN] });
-    await expect(readMarketHome({ q: "red line", category: "RIFLE" })).resolves.toEqual({
+    await expect(readMarketHome({ ...ALL, q: "red line", category: "RIFLE" })).resolves.toEqual({
       kind: "open",
       status: OPEN,
       products: LIST,
@@ -135,6 +142,83 @@ describe("readMarketHome", () => {
     await expect(readMarketHome(ALL)).resolves.toEqual({ kind: "failed", reason: "server" });
     expect(performance.now() - startedAt).toBeGreaterThan(1_900);
     expect(performance.now() - startedAt).toBeLessThan(3_000);
+  });
+});
+
+describe("readMarketHome with an address that is not understood (T209)", () => {
+  it("asks for no products, but a closed market still says so", async () => {
+    const wrong = { ...ALL, problems: { price: "order" as const } };
+    backend({ status: [200, null, OPEN] });
+    await expect(readMarketHome(wrong)).resolves.toEqual({
+      kind: "open",
+      status: OPEN,
+      products: null,
+      reason: "invalidQuery",
+    });
+    expect(paths()).toEqual(["/market/status"]);
+    backend({ status: [200, null, { isOpen: false }] });
+    await expect(readMarketHome(wrong)).resolves.toEqual({ kind: "closed" });
+  });
+});
+
+describe("readMarketProduct and readMarketSeller (T209)", () => {
+  const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const reads = [
+    ["product", () => readMarketProduct("ak-47", { sort: "wear", page: 2 })],
+    ["seller", () => readMarketSeller(ID, 3)],
+  ] as const;
+
+  /** MK1 answers `status`, everything else `page`. */
+  function pages(status: Reply, page: Reply = [200, null, {}]) {
+    fetchMock.mockImplementation(async (url) => {
+      const [code, error, data] = url.endsWith("/market/status") ? status : page;
+      const body = { success: !error, data: data ?? null, error: error ? { code: error } : null };
+      return new Response(JSON.stringify(body), { status: code });
+    });
+  }
+
+  it.each(reads)(
+    "%s: nothing is asked for in a closed market or refused country",
+    async (_, read) => {
+      pages([200, null, { isOpen: false }]);
+      await expect(read()).resolves.toEqual({ kind: "closed" });
+      pages([403, "GEO_BLOCKED"]);
+      await expect(read()).resolves.toEqual({ kind: "blocked" });
+      expect(new Set(paths())).toEqual(new Set(["/market/status"]));
+    },
+  );
+
+  it("the order and page are sent under the backend's names", async () => {
+    pages([200, null, OPEN]);
+    for (const [, read] of reads) await read();
+    expect(paths().filter((path) => path !== "/market/status")).toEqual([
+      "/market/products/ak-47?sortBy=wear&page=2",
+      `/market/sellers/${ID}?page=3`,
+    ]);
+  });
+
+  it.each(reads)("%s: every refusal of the page has its own screen", async (kind, read) => {
+    const code = kind === "product" ? "PRODUCT_NOT_FOUND" : "SELLER_NOT_FOUND";
+    for (const [reply, expected] of [
+      [[404, code], { kind: "notFound" }],
+      [[404, "NOT_FOUND"], { kind: "failed", reason: "server" }],
+      [[403, "GEO_BLOCKED"], { kind: "blocked" }],
+      [[503, "MARKETPLACE_CLOSED"], { kind: "closed" }],
+      [[429, "RATE_LIMITED"], { kind: "failed", reason: "rateLimited" }],
+      [[200, null, {}], { kind: "failed", reason: "server" }],
+    ] as [Reply, object][]) {
+      pages([200, null, OPEN], reply);
+      await expect(read()).resolves.toEqual(expected);
+    }
+  });
+
+  it("an address nothing can have asks for no page", async () => {
+    pages([200, null, OPEN]);
+    await expect(readMarketProduct(null, { sort: "price", page: 1 })).resolves.toEqual({
+      kind: "notFound",
+    });
+    await expect(readMarketSeller(null, 1)).resolves.toEqual({ kind: "notFound" });
+    expect(new Set(paths())).toEqual(new Set(["/market/status"]));
   });
 });
 

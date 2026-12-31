@@ -1089,7 +1089,7 @@
         },
         "marketplace": {
           "heading": "Mercado",
-          "body": "- Cuando pones un artículo a la venta, cualquiera puede ver: tu nombre visible de Steam (se filtran los enlaces y el texto parecido a un Steam ID), el mes en que te uniste a Skinora, tu puntuación de reputación, tu número de ventas completadas, tu tiempo medio de aprobación, tu tasa de entrega y tus artículos a la venta. No se muestran tu Steam ID, el enlace a tu perfil de Steam ni tu foto de perfil.\n- Después de que el vendedor aprueba el pedido, las dos partes ven el perfil de Steam de la otra.\n- En un pedido del mercado, el Steam ID del comprador se escribe en el registro de la transacción y permanece allí aunque se elimine la cuenta.\n- Los pedidos que no llegaron a ser una transacción y los anuncios cerrados se conservan durante 365 días y después se eliminan. Los anuncios retirados por un administrador y los registros de revisión se conservan indefinidamente.\n- El texto que buscas y los filtros que eliges en el mercado no se registran."
+          "body": "- Cuando pones un artículo a la venta, cualquiera puede ver: tu nombre visible de Steam (se filtran los enlaces y el texto parecido a un Steam ID), el mes en que te uniste a Skinora, tu puntuación de reputación, tu número de ventas completadas, tu tiempo medio de aprobación, tu tasa de entrega y tus artículos a la venta. No se muestran tu Steam ID, el enlace a tu perfil de Steam ni tu foto de perfil.\n- Después de que el vendedor aprueba el pedido, las dos partes ven el perfil de Steam de la otra.\n- En un pedido del mercado, el Steam ID del comprador se escribe en el registro de la transacción y permanece allí aunque se elimine la cuenta.\n- Los pedidos que no llegaron a ser una transacción y los anuncios cerrados se conservan durante 365 días y después se eliminan. Los anuncios retirados por un administrador y los registros de revisión se conservan indefinidamente.\n- El texto que buscas y los filtros que eliges en el mercado no se registran.\n- La vista de la lista del mercado (cuadrícula o filas) se recuerda en una cookie."
         }
       }
     },
@@ -2891,7 +2891,9 @@
       "privacy": "Política de privacidad",
       "support": "Soporte",
       "market": "Mercado",
-      "privateSale": "Venta privada"
+      "privateSale": "Venta privada",
+      "marketProduct": "Producto",
+      "marketSeller": "Perfil del vendedor"
     }
   },
   "theme": {
@@ -3460,7 +3462,9 @@
       "publicProfile": "Perfil de otro usuario",
       "other": "Otra página",
       "market": "Mercado",
-      "privateSale": "Presentación de la venta privada"
+      "privateSale": "Presentación de la venta privada",
+      "marketProduct": "Un producto del mercado",
+      "marketSeller": "Un perfil de vendedor del mercado"
     },
     "actions": {
       "SIGN_IN_STEAM": "pulsó acceder con Steam",
@@ -3514,7 +3518,18 @@
       "MARKET_ORDERS_OPEN": "Abrió Mis pedidos",
       "MARKET_SELLING_OPEN": "Abrió el panel de vendedor",
       "MARKET_OFFERS_BROWSE": "Pulsó Ver ofertas",
-      "MARKET_PRODUCT_OPEN": "Abrió un producto del mercado"
+      "MARKET_PRODUCT_OPEN": "Abrió un producto del mercado",
+      "MARKET_FILTER_OPEN": "Abrió el panel de filtros",
+      "MARKET_FILTER_CHANGE": "Cambió un filtro del mercado",
+      "MARKET_FILTER_CLEAR": "Quitó los filtros",
+      "MARKET_SORT_CHANGE": "Cambió el orden del mercado",
+      "MARKET_VIEW_CHANGE": "Eligió la vista de cuadrícula o de filas",
+      "MARKET_PAGE_CHANGE": "Cambió de página en el mercado",
+      "MARKET_OFFERS_SORT": "Cambió el orden de las ofertas",
+      "MARKET_SIMILAR_OPEN": "Pulsó Ver objetos parecidos",
+      "MARKET_SELLER_OPEN": "Abrió el perfil de un vendedor",
+      "MARKET_BUY_OPEN": "Pulsó Comprar",
+      "MARKET_LISTING_EDIT": "Fue a editar su propio anuncio"
     },
     "actionDetails": {
       "TR": "turco",
@@ -4123,7 +4138,8 @@
       "score": "{score} de puntuación",
       "sales": "{count, plural, one {# venta} other {# ventas}}",
       "approval": "Aprueba en {minutes} min de media",
-      "delivery": "Tasa de entrega {rate}"
+      "delivery": "Tasa de entrega {rate}",
+      "minutes": "{minutes} min"
     },
     "network": {
       "label": "Red",
@@ -4168,7 +4184,8 @@
     },
     "list": {
       "results": "Resultados de la búsqueda",
-      "count": "{count, plural, one {# producto} other {# productos}}"
+      "count": "{count, plural, one {# producto} other {# productos}}",
+      "loading": "La lista se está cargando"
     },
     "empty": {
       "title": "Ahora no hay nada a la venta",
@@ -4178,13 +4195,146 @@
       "title": "Ningún objeto coincide con tu búsqueda",
       "action": "Quitar filtros"
     },
-    "congested": "Los pedidos nuevos están cerrados temporalmente por alta demanda; se reabrirán solos."
+    "congested": "Los pedidos nuevos están cerrados temporalmente por alta demanda; se reabrirán solos.",
+    "view": {
+      "label": "Vista",
+      "grid": "Cuadrícula",
+      "list": "Filas"
+    },
+    "sort": {
+      "label": "Ordenar",
+      "price": "Precio más bajo",
+      "price_desc": "Precio más alto",
+      "newest": "Más recientes"
+    },
+    "pastEnd": {
+      "title": "No hay productos en esta página",
+      "action": "Volver a la primera página"
+    },
+    "invalid": {
+      "title": "El filtro de la dirección no es válido",
+      "filter": "Puede que el enlace esté incompleto o modificado.",
+      "searchTitle": "Esta búsqueda no es posible",
+      "search": "La búsqueda puede tener de {min} a {max} caracteres y un máximo de {words} palabras."
+    },
+    "filters": {
+      "title": "Filtrar",
+      "open": "Filtrar",
+      "openCount": "Filtrar ({count})",
+      "close": "Cerrar los filtros",
+      "clear": "Quitar",
+      "show": "{count, plural, one {Ver # producto} other {Ver # productos}}",
+      "showAny": "Ver productos",
+      "active": "Filtros elegidos",
+      "remove": "Quitar: {filter}",
+      "weapon": "Arma",
+      "any": "Todas",
+      "exterior": "Desgaste",
+      "wear": "Valor de desgaste",
+      "price": "Precio, USDT",
+      "seller": "Vendedor",
+      "trait": "Característica",
+      "network": "Red",
+      "min": "Mín.",
+      "max": "Máx.",
+      "apply": "Aplicar",
+      "topRated": "Puntuación de {score} o más",
+      "fastApproval": "Aprueba en {minutes} minutos",
+      "errors": {
+        "order": "El mínimo no puede ser mayor que el máximo",
+        "wear": "Escribe un número entre 0 y 1",
+        "price": "Escribe solo números"
+      },
+      "chips": {
+        "search": "Búsqueda: {text}",
+        "wearBetween": "Desgaste {min} – {max}",
+        "wearFrom": "Desgaste desde {min}",
+        "wearTo": "Desgaste hasta {max}",
+        "priceBetween": "{min} – {max} USDT",
+        "priceFrom": "Desde {min} USDT",
+        "priceTo": "Hasta {max} USDT"
+      }
+    }
   },
   "marketProduct": {
-    "title": "Producto"
+    "title": "Producto",
+    "breadcrumb": "Dónde estás",
+    "sellers": "Número de vendedores",
+    "wearRange": "Rango de desgaste",
+    "buy": "Comprar",
+    "buyNamed": "Comprar: {seller}, {price}",
+    "edit": "Editar",
+    "editNamed": "Editar: tu anuncio, {price}",
+    "own": "Tu anuncio",
+    "box": {
+      "title": "Oferta más barata",
+      "commission": "Comisión ({rate})",
+      "networkFee": "Tarifa de red",
+      "noFee": "Ninguna",
+      "total": "Total",
+      "note": "No pagas ahora. Primero aprueba el vendedor.",
+      "networkNote": "El vendedor acepta más de una red. El total usa la más barata; eliges la red en el paso siguiente.",
+      "none": "Ahora nadie lo vende.",
+      "similar": "Ver objetos parecidos"
+    },
+    "sort": {
+      "label": "Ordenar las ofertas",
+      "price": "Precio más bajo",
+      "wear": "Menor desgaste",
+      "approvalTime": "Aprobación más rápida"
+    },
+    "offers": {
+      "title": "Ofertas de vendedores",
+      "seller": "Vendedor",
+      "approval": "Aprobación media",
+      "delivery": "Entrega",
+      "wear": "Desgaste",
+      "details": "Patrón, pegatinas",
+      "networks": "Red",
+      "price": "Precio",
+      "action": "Acción",
+      "pattern": "Patrón {seed}",
+      "stickers": "{count, plural, one {# pegatina} other {# pegatinas}}",
+      "noStickers": "Sin pegatinas"
+    },
+    "pastEnd": {
+      "title": "No hay ofertas en esta página",
+      "action": "Volver a la primera página"
+    },
+    "notFound": {
+      "title": "Producto no encontrado",
+      "description": "Puede que el enlace esté incompleto o modificado."
+    }
   },
   "marketSeller": {
-    "title": "Perfil del vendedor"
+    "title": "Perfil del vendedor",
+    "memberSince": "Miembro desde {month}",
+    "labels": {
+      "steam": "Inició sesión con Steam",
+      "mobile": "Autenticación móvil activada",
+      "selling": "Vende ahora"
+    },
+    "measures": {
+      "score": "Puntuación",
+      "sales": "Ventas completadas",
+      "approval": "Aprobación media",
+      "delivery": "Tasa de entrega"
+    },
+    "warning": "El perfil de Steam del vendedor se ve cuando se aprueba tu pedido. Avisa al equipo de soporte si un vendedor te pide pagar fuera de Skinora.",
+    "own": "Así te ven los compradores.",
+    "listings": "Anuncios",
+    "listingCount": "{count, plural, one {# anuncio} other {# anuncios}}",
+    "buyNow": "Comprar ya",
+    "edit": "Editar",
+    "empty": "Ahora no tiene nada a la venta.",
+    "pastEnd": {
+      "title": "No hay anuncios en esta página",
+      "action": "Volver a la primera página"
+    },
+    "notFound": {
+      "title": "Vendedor no encontrado",
+      "description": "Puede que el enlace esté incompleto o modificado."
+    }
   },
   "marketSell": {
     "title": "Vender"

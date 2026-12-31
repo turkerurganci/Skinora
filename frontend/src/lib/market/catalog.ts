@@ -14,6 +14,54 @@ export const MARKET_CATEGORIES = [
 ] as const;
 export type MarketCategory = (typeof MARKET_CATEGORIES)[number];
 
+/**
+ * T209 — the weapons offered under each category (04 §7.9), in Steam's English,
+ * which is also the filter's value. The backend's list is open: a weapon that is
+ * missing here is still found by search and by a link that names it. Gloves have
+ * no weapon name.
+ */
+export const CATEGORY_WEAPONS: Readonly<Record<MarketCategory, readonly string[]>> = {
+  RIFLE: ["AK-47", "AUG", "FAMAS", "Galil AR", "M4A1-S", "M4A4", "SG 553"],
+  SNIPER_RIFLE: ["AWP", "G3SG1", "SCAR-20", "SSG 08"],
+  PISTOL: [
+    "CZ75-Auto",
+    "Desert Eagle",
+    "Dual Berettas",
+    "Five-SeveN",
+    "Glock-18",
+    "P2000",
+    "P250",
+    "R8 Revolver",
+    "Tec-9",
+    "USP-S",
+  ],
+  SMG: ["MAC-10", "MP5-SD", "MP7", "MP9", "P90", "PP-Bizon", "UMP-45"],
+  HEAVY: ["M249", "MAG-7", "Negev", "Nova", "Sawed-Off", "XM1014"],
+  KNIFE: [
+    "Bayonet",
+    "Bowie Knife",
+    "Butterfly Knife",
+    "Classic Knife",
+    "Falchion Knife",
+    "Flip Knife",
+    "Gut Knife",
+    "Huntsman Knife",
+    "Karambit",
+    "Kukri Knife",
+    "M9 Bayonet",
+    "Navaja Knife",
+    "Nomad Knife",
+    "Paracord Knife",
+    "Shadow Daggers",
+    "Skeleton Knife",
+    "Stiletto Knife",
+    "Survival Knife",
+    "Talon Knife",
+    "Ursus Knife",
+  ],
+  GLOVES: [],
+};
+
 export const ITEM_EXTERIORS = [
   "FACTORY_NEW",
   "MINIMAL_WEAR",
