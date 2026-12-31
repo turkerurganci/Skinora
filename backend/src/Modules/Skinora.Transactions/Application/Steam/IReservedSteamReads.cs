@@ -128,8 +128,13 @@ public enum ReservedTradeCheckStatus
 /// <param name="KnownClean">The Steam service has a complete check from the last 24 hours.</param>
 /// <param name="StartedReads">False when no request was made for this call: it joined another's, or was answered from the record.</param>
 /// <param name="RetryAfterSeconds">Set for <c>Blocked</c>; otherwise 0.</param>
+/// <param name="UnreadSamples">
+/// Granted samples that surely never went out because this call's check stopped at
+/// a failure before them. 0 when the answer does not say how far it came.
+/// </param>
 public sealed record ReservedTradeCheck(
-    ReservedTradeCheckStatus Status, int CleanSamples, bool KnownClean, bool StartedReads, int RetryAfterSeconds)
+    ReservedTradeCheckStatus Status, int CleanSamples, bool KnownClean, bool StartedReads, int RetryAfterSeconds,
+    int UnreadSamples = 0)
 {
     public static readonly ReservedTradeCheck Unavailable =
         new(ReservedTradeCheckStatus.Unavailable, 0, false, true, 0);

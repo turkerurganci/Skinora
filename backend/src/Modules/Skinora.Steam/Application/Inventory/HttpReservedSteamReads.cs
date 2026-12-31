@@ -144,16 +144,19 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
             }
             if (answer.Status == HttpStatusCode.ServiceUnavailable)
             {
+                // The service reads one sample after the other and stops at the
+                // first failure. The failed one may have reached Steam.
+                var unread = joined ? 0 : Math.Max(0, grantedSamples - read - 1);
                 switch (answer.Code)
                 {
                     case "STEAM_RATE_LIMITED":
                         return new ReservedTradeCheck(
                             ReservedTradeCheckStatus.Blocked, read, false, !joined,
-                            answer.RetryAfter(DefaultBlockSeconds));
+                            answer.RetryAfter(DefaultBlockSeconds), unread);
                     case "STEAM_PROFILE_UNREADABLE":
                         LogUnusable("trade-check", answer);
                         return new ReservedTradeCheck(
-                            ReservedTradeCheckStatus.Unavailable, read, false, !joined, 0);
+                            ReservedTradeCheckStatus.Unavailable, read, false, !joined, 0, unread);
                 }
             }
         }

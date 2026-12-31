@@ -98,21 +98,21 @@ public class MarketReadsContractTests
     }
 
     [Theory]
-    //                                   status                                samples known  started retry
-    [InlineData("tradeClean", ReservedTradeCheckStatus.Clean, 2, false, true, 0)]
-    [InlineData("tradeKnownClean", ReservedTradeCheckStatus.Clean, 0, true, false, 0)]
-    [InlineData("tradeJoined", ReservedTradeCheckStatus.Clean, 0, false, false, 0)]
-    [InlineData("tradeRestricted", ReservedTradeCheckStatus.Restricted, 0, false, true, 0)]
-    [InlineData("tradeBlocked", ReservedTradeCheckStatus.Blocked, 0, false, true, 240)]
-    [InlineData("tradeUnreadableAfterOne", ReservedTradeCheckStatus.Unavailable, 1, false, true, 0)]
-    [InlineData("tradeReservationExpired", ReservedTradeCheckStatus.Unavailable, 0, false, true, 0)]
-    [InlineData("reservationMismatch", ReservedTradeCheckStatus.Unavailable, 0, false, true, 0)]
+    //                                   status                                samples known  started retry unread
+    [InlineData("tradeClean", ReservedTradeCheckStatus.Clean, 2, false, true, 0, 0)]
+    [InlineData("tradeKnownClean", ReservedTradeCheckStatus.Clean, 0, true, false, 0, 0)]
+    [InlineData("tradeJoined", ReservedTradeCheckStatus.Clean, 0, false, false, 0, 0)]
+    [InlineData("tradeRestricted", ReservedTradeCheckStatus.Restricted, 0, false, true, 0, 0)]
+    [InlineData("tradeBlocked", ReservedTradeCheckStatus.Blocked, 0, false, true, 240, 2)]
+    [InlineData("tradeUnreadableAfterOne", ReservedTradeCheckStatus.Unavailable, 1, false, true, 0, 1)]
+    [InlineData("tradeReservationExpired", ReservedTradeCheckStatus.Unavailable, 0, false, true, 0, 2)]
+    [InlineData("reservationMismatch", ReservedTradeCheckStatus.Unavailable, 0, false, true, 0, 0)]
     public async Task Trade_Check(
-        string answer, ReservedTradeCheckStatus status, int samples, bool known, bool started, int retryAfter)
+        string answer, ReservedTradeCheckStatus status, int samples, bool known, bool started, int retryAfter, int unread)
     {
         var check = await Client(answer).ReadTradeSamplesAsync(SteamId, ReservationId, 3, default);
 
-        Assert.Equal(new ReservedTradeCheck(status, samples, known, started, retryAfter), check);
+        Assert.Equal(new ReservedTradeCheck(status, samples, known, started, retryAfter, unread), check);
     }
 
     /// <summary>A new example in the file has to be read by a test here.</summary>

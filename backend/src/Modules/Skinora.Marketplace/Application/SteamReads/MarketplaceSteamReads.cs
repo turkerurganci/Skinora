@@ -192,8 +192,8 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
 
     /// <summary>
     /// Takes the places and gives back every counted read that got none. A request
-    /// cancelled up to here has read nothing, so all of them go back; from the
-    /// first read on, Steam may have been asked and what was counted stays.
+    /// cancelled up to here has read nothing, so all of them go back; cancelled
+    /// later, Steam may have been asked and what was counted stays.
     /// </summary>
     private async Task<SteamReadReservation> ReserveAsync(
         SteamReadReservationRequest request, ReadAllowance allowance, CancellationToken cancellationToken)
@@ -228,8 +228,8 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
     {
         var check = await _steam.ReadTradeSamplesAsync(
             buyerSteamId, place.Id, place.TradeSamples, cancellationToken);
-        if (!check.StartedReads)
-            await _memory.ReturnReadsAsync(allowance, ..place.TradeSamples);
+        await _memory.ReturnReadsAsync(
+            allowance, ..(check.StartedReads ? check.UnreadSamples : place.TradeSamples));
 
         if (check.Status == ReservedTradeCheckStatus.Restricted)
         {

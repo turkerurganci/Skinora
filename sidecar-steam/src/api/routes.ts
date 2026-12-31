@@ -196,45 +196,51 @@ function reservationPostHandler(
       return reject('nothing to reserve: give inventory or tradeCheck with tradeSamples');
     }
 
-    // Without an inventory there would be nothing left to reserve.
-    const cleanForSeconds =
-      acceptKnownClean && tradeSamples > 0 && tradeCheck !== undefined && inventory !== undefined
-        ? ((await limitedAccounts?.cleanForSeconds(tradeCheck)) ?? 0)
-        : 0;
-    const samples = cleanForSeconds > 0 ? 0 : Math.min(tradeSamples, maxReads);
-    const known = cleanForSeconds > 0 ? { tradeCheckCleanForSeconds: cleanForSeconds } : {};
-    const result = queue.reserve({
-      queueClass,
-      inventory: samples < maxReads ? inventory : undefined,
-      tradeCheck,
-      tradeSamples: samples,
-      marketLimitPerMinute,
-    });
-    switch (result.status) {
-      case 'GRANTED':
-        res.status(200).json({
-          reservationId: result.reservationId,
-          granted: result.granted,
-          expiresInSeconds: result.expiresInSeconds,
-          ...known,
-        });
-        return;
-      case 'BUSY':
-        res.status(503).json({
-          code: 'MARKET_QUEUE_BUSY',
-          error: 'No marketplace read can be reserved right now',
-          retryAfterSeconds: result.retryAfterSeconds,
-          ...known,
-        });
-        return;
-      case 'RATE_LIMITED':
-        res.status(503).json({
-          code: 'STEAM_RATE_LIMITED',
-          error: 'Steam block window is open',
-          retryAfterSeconds: result.retryAfterSeconds,
-          ...known,
-        });
-        return;
+    try {
+      // Without an inventory there would be nothing left to reserve.
+      const cleanForSeconds =
+        acceptKnownClean && tradeSamples > 0 && tradeCheck !== undefined && inventory !== undefined
+          ? ((await limitedAccounts?.cleanForSeconds(tradeCheck)) ?? 0)
+          : 0;
+      const samples = cleanForSeconds > 0 ? 0 : Math.min(tradeSamples, maxReads);
+      const known = cleanForSeconds > 0 ? { tradeCheckCleanForSeconds: cleanForSeconds } : {};
+      const result = queue.reserve({
+        queueClass,
+        inventory: samples < maxReads ? inventory : undefined,
+        tradeCheck,
+        tradeSamples: samples,
+        marketLimitPerMinute,
+      });
+      switch (result.status) {
+        case 'GRANTED':
+          res.status(200).json({
+            reservationId: result.reservationId,
+            granted: result.granted,
+            expiresInSeconds: result.expiresInSeconds,
+            ...known,
+          });
+          return;
+        case 'BUSY':
+          res.status(503).json({
+            code: 'MARKET_QUEUE_BUSY',
+            error: 'No marketplace read can be reserved right now',
+            retryAfterSeconds: result.retryAfterSeconds,
+            ...known,
+          });
+          return;
+        case 'RATE_LIMITED':
+          res.status(503).json({
+            code: 'STEAM_RATE_LIMITED',
+            error: 'Steam block window is open',
+            retryAfterSeconds: result.retryAfterSeconds,
+            ...known,
+          });
+          return;
+      }
+    } catch (err) {
+      // The class only: no log line of a marketplace read names an account (05 §12.11).
+      req.log.error({ queueClass, errName: (err as Error).name }, 'Reservation threw');
+      res.status(500).json({ error: (err as Error).message });
     }
   };
 }
