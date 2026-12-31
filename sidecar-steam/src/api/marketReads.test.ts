@@ -443,6 +443,70 @@ describe('GET /api/inventory/:steamId with a reservation', () => {
     },
   );
 
+  /** Two pages: items `first` (from, to), then items `second`; `total` on both. */
+  const twoPages =
+    (first: [number, number], second: [number, number], total: number): Steam =>
+    (url) => {
+      const isSecond = url.searchParams.has('start_assetid');
+      const [from, to] = isSecond ? second : first;
+      return {
+        status: 200,
+        body: {
+          success: 1,
+          total_inventory_count: total,
+          assets: Array.from({ length: to - from }, (_, i) => ({
+            assetid: `A${from + i}`,
+            classid: 'C1',
+          })),
+          descriptions: [{ classid: 'C1', instanceid: '0', name: 'AK-47', tradable: 1 }],
+          ...(isSecond ? {} : { more_items: 1, last_assetid: `A${to - 1}` }),
+        },
+      };
+    };
+
+  // T186: rows are not items; "A9" twice must not hide a missing "A10".
+  it.each([
+    ['the second page starts over', twoPages([0, 1000], [0, 999], 1009), 1000, 1009],
+    ['one item on two pages, one missing', twoPages([0, 1000], [999, 1008], 1009), 1008, 1009],
+  ])('%s: each item once, marked as not complete', async (_label, steam, items, total) => {
+    const s = await serve(steam);
+    const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const res = await s.get(`/api/inventory/${SELLER}?reservationId=${id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ totalCount: total, tradeableCount: items, complete: false });
+    const ids = (res.body.items as { assetId: string }[]).map((i) => i.assetId);
+    expect(ids).toHaveLength(items);
+    expect(new Set(ids).size).toBe(items);
+  });
+
+  it.each([
+    ['the second page starts over, too much is missing', twoPages([0, 10], [0, 9], 19)],
+    ['one item on two pages, none missing', twoPages([0, 10], [9, 19], 19)],
+  ])('%s: unreadable', async (_label, steam) => {
+    const s = await serve(steam);
+    const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const res = await s.get(`/api/inventory/${SELLER}?reservationId=${id}`);
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ visibility: 'UNAVAILABLE', code: 'STEAM_UNAVAILABLE' });
+    expect(res.body).not.toHaveProperty('items');
+  });
+
+  it('two pages without a repeated item: whole', async () => {
+    const s = await serve(twoPages([0, 10], [10, 19], 19));
+    const id = await s.reserveId({ queueClass: 'MARKET_APPROVE', inventory: SELLER });
+    const res = await s.get(`/api/inventory/${SELLER}?reservationId=${id}`);
+    expect(res.body).toMatchObject({ totalCount: 19, complete: true });
+  });
+
+  it('P2P: a repeated item is answered and cached as before', async () => {
+    const s = await serve(twoPages([0, 10], [9, 19], 20));
+    const res = await s.get(`/api/inventory/${SELLER}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ visibility: 'PUBLIC', totalCount: 20 });
+    expect(res.body.items).toHaveLength(20);
+    expect((await s.cache.get(SELLER))?.totalCount).toBe(20);
+  });
+
   // 02 §24.1 — delivery of a P2P transaction is decided by counting this list.
   it('P2P: the same answer stays unreadable, uncached, and a whole one has no new field', async () => {
     const s = await serve(() => shortPage(267, 269));

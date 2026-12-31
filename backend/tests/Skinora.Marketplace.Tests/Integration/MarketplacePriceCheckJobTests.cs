@@ -621,6 +621,85 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Equal("refused", _steam.Asked[7]);
     }
 
+    /// <summary>
+    /// 08 §11.9 — Steam refuses some names every time, and the queue puts them first (a
+    /// listing waits for the price check, a seller keeps looking): the 20 others are read.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(2, 0)]
+    [InlineData(3, 0)]
+    [InlineData(6, 0)]
+    [InlineData(12, 0)]
+    [InlineData(0, 6)]
+    public async Task Names_Steam_Always_Refuses_Do_Not_Stop_The_Others(int withListing, int lookedAt)
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}", 1m, fetchedHoursAgo: 30);
+        for (var i = 0; i < withListing; i++) await WaitingForCheckAsync($"refused {i}");
+        var looked = new List<MarketplaceProduct>();
+        for (var i = 0; i < lookedAt; i++) looked.Add(await ProductAsync($"refused {i}"));
+        _steam.Answer = name => name[0] == 'r' ? ScriptedSteam.Blocked() : ScriptedSteam.Price("$1");
+        var instance = Instance();
+
+        var minutes = await MinutesUntilAsync(
+            instance, TimeSpan.FromHours(24), () => ReadOf('P') == 20,
+            minute => { if (minute % 4 == 0) View(instance, [.. looked]); });
+
+        _output.WriteLine(
+            $"{withListing} + {lookedAt} refused: {ReadOf('P')} of 20 others read in {minutes} minutes, "
+            + $"{_steam.Asked.Count(name => name[0] == 'r')} requests refused");
+        Assert.Equal(20, ReadOf('P'));
+    }
+
+    /// <summary>The answers for other products a seller looks at do not make each refusal count as the first.</summary>
+    [Fact]
+    public async Task A_Refused_Name_Does_Not_Stop_The_Others_While_A_Seller_Browses()
+    {
+        for (var i = 0; i < 20; i++) await ProductAsync($"P{i:D2}", 1m, fetchedHoursAgo: 30);
+        await WaitingForCheckAsync("refused");
+        var browsed = new List<MarketplaceProduct>();
+        for (var i = 0; i < 70; i++) browsed.Add(await ProductAsync($"V{i:D2}", 1m, fetchedHoursAgo: 30));
+        // Tried 70 minutes ago: read again only while a seller looks.
+        await ChangeAsync(db => db.Set<MarketplaceProduct>().Where(p => p.MarketHashName.StartsWith("V"))
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SteamPriceAttemptedAt, Start.AddMinutes(-70))));
+        _steam.Answer = name => name[0] == 'r' ? ScriptedSteam.Blocked() : ScriptedSteam.Price("$1");
+        var instance = Instance();
+
+        var minutes = await MinutesUntilAsync(
+            instance, TimeSpan.FromMinutes(70 * 4), () => ReadOf('P') == 20,
+            minute => { if (minute % 4 == 0) View(instance, browsed[minute / 4]); });
+
+        _output.WriteLine($"{ReadOf('P')} of 20 others read in {minutes} minutes");
+        Assert.Equal(20, ReadOf('P'));
+    }
+
+    /// <summary>
+    /// Steam refuses everything for a day: one request a block, as before. When it is
+    /// back, only the few refused twice in the last six hours wait for their next turn.
+    /// </summary>
+    [Fact]
+    public async Task After_A_Day_Of_429_For_Everything_The_Prices_Come_Back()
+    {
+        for (var i = 0; i < 30; i++) await ProductAsync($"P{i:D2}", 1m, fetchedHoursAgo: 30);
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        var instance = Instance();
+        await MinutesUntilAsync(instance, TimeSpan.FromHours(24), () => false);
+        var (sent, names) = (_steam.Asked.Count, _steam.Asked.Distinct().Count());
+
+        _steam.Forget();
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        var most = await MinutesUntilAsync(instance, TimeSpan.FromHours(7), () => ReadOf('P') >= 27);
+        var rest = await MinutesUntilAsync(instance, TimeSpan.FromHours(7), () => ReadOf('P') == 30);
+
+        _output.WriteLine(
+            $"{sent} requests for {names} products in the day; then 27 of 30 after {most} minutes, all after {most + rest}");
+        Assert.Equal(27, sent); // 0, 5, 15, 35, 75 minutes, then once an hour
+        // The last block may still have an hour to go; then seven a minute.
+        Assert.InRange(most, 0, 65);
+        Assert.InRange(most + rest, 0, 6 * 60);
+    }
+
     /// <summary>A price read meanwhile is not undone by the delayed job.</summary>
     [Fact]
     public async Task A_Turn_That_Comes_Back_Late_Changes_Nothing()
@@ -839,6 +918,33 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     {
         _clock.Advance(time);
         foreach (var call in _jobs.TakeDue()) await RunAsync(call: call);
+    }
+
+    /// <summary>One run a minute until <paramref name="done"/>, at most for <paramref name="limit"/>.</summary>
+    private async Task<int> MinutesUntilAsync(
+        ServiceProvider instance, TimeSpan limit, Func<bool> done, Action<int>? everyMinute = null)
+    {
+        var minute = 0;
+        for (; minute < limit.TotalMinutes && !done(); minute++)
+        {
+            everyMinute?.Invoke(minute);
+            await RunAsync(instance);
+            await AdvanceAsync(TimeSpan.FromMinutes(1));
+        }
+        return minute;
+    }
+
+    /// <summary>How many products whose name starts so were asked for.</summary>
+    private int ReadOf(char first) => _steam.Asked.Where(name => name[0] == first).Distinct().Count();
+
+    private async Task WaitingForCheckAsync(string name)
+    {
+        var product = await ProductAsync(name);
+        await ChangeAsync(async db =>
+        {
+            db.Attach(product);
+            db.Add(MarketplaceSeed.Listing(await MarketplaceSeed.SellerAsync(db), product));
+        });
     }
 
     private static void View(ServiceProvider instance, params MarketplaceProduct[] products) =>
