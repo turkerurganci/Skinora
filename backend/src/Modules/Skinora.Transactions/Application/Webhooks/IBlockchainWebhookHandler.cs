@@ -91,4 +91,13 @@ public enum BlockchainWebhookResult
     /// sidecar treats as terminal — re-sending cannot make the two agree.
     /// </summary>
     NetworkMismatch,
+
+    /// <summary>
+    /// T220 (⚠ PARA, 08 §3.4) — the TRON service guessed the transfer's event
+    /// index, and with a guess it cannot be told apart from a transfer that has
+    /// a row. Nothing is written; logged at Error with a money alarm. The
+    /// controller answers 425 <c>TRANSFER_INDEX_NOT_KNOWN</c>: the service holds
+    /// the transfer and reports it again.
+    /// </summary>
+    Deferred,
 }

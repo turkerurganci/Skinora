@@ -32,7 +32,7 @@ internal static class OutboundRowTransferResolver
     /// dispatcher would resolve it when the row does not record one (T172a — a
     /// row restored or re-created before it was ever sent): the payout's hot
     /// wallet; a refund's deposit (the transaction's payment address), or the
-    /// hot wallet for an Ethereum buyer refund after a confirmed sweep; a
+    /// hot wallet for a buyer refund after a confirmed sweep; a
     /// refund whose sweep is still in flight is unresolved (null: fail closed).
     /// </summary>
     public static async Task<TransferStatusExpectation?> ExpectationAsync(
@@ -106,7 +106,13 @@ internal static class OutboundRowTransferResolver
             return string.IsNullOrWhiteSpace(hot) ? null : hot;
         }
 
-        // The deposit the transaction's payment arrived on — the dispatcher's rule.
+        return await DepositOfAsync(db, row, cancellationToken);
+    }
+
+    /// <summary>The deposit the transaction's payment arrived on — the dispatcher's rule.</summary>
+    public static async Task<string?> DepositOfAsync(
+        AppDbContext db, BlockchainTransaction row, CancellationToken cancellationToken)
+    {
         var paymentAddressId = await db.Set<BlockchainTransaction>()
             .AsNoTracking()
             .IgnoreQueryFilters()

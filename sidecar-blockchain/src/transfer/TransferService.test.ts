@@ -867,6 +867,38 @@ describe('destination pinning and amount limits (05 §3.3)', () => {
     expect(client.sendTransfer).toHaveBeenCalledTimes(1);
   });
 
+  it('T220 — a refund from the hot wallet and a payout share the 24-hour outflow ceiling', async () => {
+    const client = buildStubClient();
+    const service = new TransferService({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      walletManager: buildStubWallet({}) as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      client: client as any,
+      tokenContracts: { USDT: TOKEN_USDT, USDC: TOKEN_USDC },
+      guard: buildGuard({ maxDailyOutflowUnits: 100n * UNIT }),
+      hotWalletAddress: HOT_WALLET,
+      hotWalletPrivateKey: DUMMY_SIGNER,
+    });
+    const send = (id: string, amount: string, transferType?: 'BUYER_REFUND') =>
+      service.payout({
+        blockchainTransactionId: id,
+        toAddress: OTHER_ADDRESS,
+        amount,
+        token: 'USDT',
+        correlationId: id,
+        ...(transferType ? { transferType } : {}),
+      });
+
+    await send('bx-refund', '60', 'BUYER_REFUND');
+    await expect(send('bx-payout', '60')).rejects.toMatchObject({
+      code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED',
+    });
+    await expect(send('bx-refund-2', '60', 'BUYER_REFUND')).rejects.toMatchObject({
+      code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED',
+    });
+    expect(client.sendTransfer).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a refund above the single-transfer ceiling', async () => {
     const client = buildStubClient();
     const wallet = buildStubWallet({

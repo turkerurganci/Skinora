@@ -64,11 +64,26 @@ export function buildWebhookEnvelope<TData>(
 }
 
 /**
+ * T220 (⚠ PARA, 08 §3.4) — how sure this service is of `eventIndex`. Exactly
+ * one of the two is sent with every incoming transfer; a service older than
+ * T220 sends neither, and a backend older than T220 ignores both.
+ */
+export interface EventIndexEvidence {
+  /** The solidity node did not know the transaction in time: `eventIndex` 0 is a guess. */
+  eventIndexGuessed?: true;
+  /**
+   * `eventIndex` is the real log index. Every transfer of the same token and
+   * amount to this address in the transaction, this one included.
+   */
+  transactionTransfers?: { eventIndex: number; amount: string }[];
+}
+
+/**
  * Phase 1 first sighting — the deposit address has received a Transfer from
  * the expected token contract. Backend persists a `BlockchainTransaction`
  * row with `Status=DETECTED` (06 §3.8).
  */
-export interface PaymentDetectedData {
+export interface PaymentDetectedData extends EventIndexEvidence {
   paymentAddressId: string;
   transactionId: string;
   txHash: string;
@@ -111,7 +126,7 @@ export interface PaymentConfirmedData {
  * different from the one the buyer was billed for. Backend records a
  * `WRONG_TOKEN_INCOMING` row and queues a refund (T72/T73).
  */
-export interface WrongTokenIncomingData {
+export interface WrongTokenIncomingData extends EventIndexEvidence {
   paymentAddressId: string;
   transactionId: string;
   txHash: string;
@@ -132,7 +147,7 @@ export interface WrongTokenIncomingData {
  * records a `SPAM_TOKEN_INCOMING` row at terminal `CONFIRMED` (06 §3.8)
  * and does **not** attempt a refund (08 §3.4 spam policy).
  */
-export interface SpamTokenIncomingData {
+export interface SpamTokenIncomingData extends EventIndexEvidence {
   paymentAddressId: string;
   transactionId: string;
   txHash: string;
@@ -158,7 +173,7 @@ export interface SpamTokenIncomingData {
  * decision is owned by the backend, which may apply its own confirmation
  * policy or proceed optimistically depending on cadence.
  */
-export interface LatePaymentDetectedData {
+export interface LatePaymentDetectedData extends EventIndexEvidence {
   paymentAddressId: string;
   transactionId: string;
   txHash: string;

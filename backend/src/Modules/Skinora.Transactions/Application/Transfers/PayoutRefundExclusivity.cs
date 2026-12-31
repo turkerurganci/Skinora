@@ -47,7 +47,7 @@ public enum OutboundBlockReason
 /// dispute only when it wrote the payout row. A row waiting for an approval,
 /// the fee cap or a retry could stay queued for days, and a dispute or hold
 /// opened meanwhile did not stop it; a buyer-favour ruling then queued a refund
-/// next to it and both could be sent (Ethereum: both from the hot wallet).
+/// next to it and both could be sent (after the sweep both from the hot wallet).
 /// </para>
 /// <para>
 /// <b>The race.</b> <see cref="ClaimAsync"/> takes the parent

@@ -134,6 +134,27 @@ describe('T179 — the payout request names its sender', () => {
     );
   });
 
+  it('T220 — signs a refund after the sweep on the same path and names what it is', async () => {
+    const refund = JSON.parse(
+      readFileSync(resolve(CONTRACT_DIR, 'transfer-payout/hot-wallet-refund.request.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    const { service, captured } = await post(refund);
+    expect(captured.statusCode).toBe(200);
+    expect(service).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toAddress: refund.toAddress,
+        amount: '50.5',
+        expectedFromAddress: refund.expectedFromAddress,
+        transferType: 'BUYER_REFUND',
+      }),
+    );
+    const payout = await post({ ...example, transferType: 'SOMETHING_ELSE' });
+    expect(payout.captured.statusCode).toBe(200);
+    expect(payout.service).toHaveBeenCalledWith(
+      expect.not.objectContaining({ transferType: expect.anything() }),
+    );
+  });
+
   it.each(['', null, 7])('refuses %j as a sender', async (bad) => {
     const { service, captured } = await post({ ...example, expectedFromAddress: bad });
     expect(captured.statusCode).toBe(400);

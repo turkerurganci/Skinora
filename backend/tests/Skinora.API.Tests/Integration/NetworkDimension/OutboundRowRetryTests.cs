@@ -870,7 +870,8 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
     public async Task A_Reopened_Deposit_Refund_Is_Weighed_Against_The_Daily_Limit_Again()
     {
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
-        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
+        // T220 — the limit weighs refunds that leave the deposit: this one was never swept.
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN, swept: false);
         var refund = await SeedRefundAsync(tx);
         await SendAndRevertAsync();
         Assert.NotNull((await ReloadRowAsync(refund.Id)).DepositRefundCountedAt);
@@ -900,7 +901,8 @@ public class OutboundRowRetryTests : OutboundRowRetryScenario
     public async Task A_Reopened_Deposit_Refund_Needs_A_New_Release_Past_The_Daily_Limit()
     {
         await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
-        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
+        // T220 — the limit weighs refunds that leave the deposit: this one was never swept.
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN, swept: false);
         var refund = await SeedRefundAsync(tx, r =>
         {
             r.Amount = 120m; // above the limit (100) by itself

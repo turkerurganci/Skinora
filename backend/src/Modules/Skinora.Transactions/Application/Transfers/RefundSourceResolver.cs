@@ -9,7 +9,7 @@ namespace Skinora.Transactions.Application.Transfers;
 /// <summary>Where a refund leaves from (T158 (f) — 08 §3.7.6 "Kaynaklar").</summary>
 public enum RefundSource
 {
-    /// <summary>The deposit address the money arrived on (before the sweep; every TRON refund).</summary>
+    /// <summary>The deposit address the money arrived on (before the sweep).</summary>
     Deposit,
 
     /// <summary>The network's hot wallet — the deposit was swept, the escrowed money is there.</summary>
@@ -25,21 +25,20 @@ public enum RefundSource
 }
 
 /// <summary>
-/// T158 (f) — decides the source of a refund from the transaction's SWEEP row
-/// (08 §3.7.6 "Kaynaklar": İade sweep öncesi depozitten, sonrası sıcak
+/// T158 (f), T220 — decides the source of a refund from the transaction's SWEEP
+/// row (08 §3.3, §3.7.6 "Kaynaklar": İade sweep öncesi depozitten, sonrası sıcak
 /// cüzdandan). Shared by the refund consumer (which prices the transfer from
 /// that sender) and the dispatcher (which sends it), so the two never disagree.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Only on a network whose service signs hot-wallet refunds
-/// (<see cref="BlockchainNetworkPolicy.RefundsAfterSweepFromHotWallet"/> —
-/// Ethereum) and only for <see cref="BlockchainTransactionType.BUYER_REFUND"/>:
+/// (<see cref="BlockchainNetworkPolicy.RefundsAfterSweepFromHotWallet"/>)
+/// and only for <see cref="BlockchainTransactionType.BUYER_REFUND"/>:
 /// the sweep moves the escrowed total (<c>Transaction.TotalAmount</c>, in the
 /// expected token), which is exactly what a buyer refund returns. Every other
 /// refund type stays on the deposit: an excess, a wrong token or a late
 /// payment is never part of the sweep and is still on the deposit after it.
-/// TRON keeps today's deposit-only behaviour.
 /// </para>
 /// <para>
 /// A SWEEP row that is <c>PENDING</c> may already be signed on Ethereum (the
@@ -50,6 +49,15 @@ public enum RefundSource
 /// (a reverted sweep leaves it on the deposit). Only a <c>CONFIRMED</c> sweep
 /// moves the source to the hot wallet; a <c>FAILED</c> one leaves it on the
 /// deposit (öneriyle kaydedildi — ⚠ PARA, 11 §F8 "T158 kararları").
+/// </para>
+/// <para>
+/// T220 — a <c>FAILED</c> TRON sweep may still have left (it is tried more than
+/// once, and an unanswered attempt is not recorded). The deposit is asked all
+/// the same: it holds the money once, so either the refund goes out or the
+/// signer finds the deposit empty and signs nothing, and the refund ends
+/// <c>FAILED</c> with an alarm. Once the sweep's hash is recorded (DEPLOY_RUNBOOK
+/// §S) the sweep is <c>CONFIRMED</c> and the retried refund leaves the hot
+/// wallet. The hot wallet never pays on a guess.
 /// </para>
 /// </remarks>
 public static class RefundSourceResolver
