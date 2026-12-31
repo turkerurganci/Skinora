@@ -18,6 +18,8 @@ export type PageTitleKey =
   | "privacy"
   | "support"
   | "market"
+  | "marketProduct"
+  | "marketSeller"
   | "privateSale";
 
 /**

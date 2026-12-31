@@ -145,6 +145,8 @@ export interface LimitedAccountDeps extends LimitedAccountOptions {
 export const DEFAULT_LIMITED_ACCOUNT_SAMPLES = 3;
 export const DEFAULT_LIMITED_ACCOUNT_SAMPLE_DELAY_MS = 3_000;
 export const DEFAULT_LIMITED_ACCOUNT_DEADLINE_MS = 20_000;
+/** T186 — yer ayırma, cevap vermeyen bir Redis'i bundan uzun beklemez. */
+export const CLEAN_RECORD_PATIENCE_MS = 250;
 
 export class LimitedAccountService {
   private readonly cache?: LimitedAccountCache;
@@ -222,6 +224,23 @@ export class LimitedAccountService {
     await this.cache?.markClean(steamId);
     this.onOutcome?.('clean');
     return { limited: false, samples, source: 'live' };
+  }
+
+  /**
+   * T186 — 24 saatlik temiz kaydın kalan süresi (saniye), yer ayrılırken
+   * sorulur; 0 = kayıt yok ya da zamanında okunamadı, örnek gerekir.
+   */
+  async cleanForSeconds(steamId: string): Promise<number> {
+    if (!this.cache) return 0;
+    let timer: NodeJS.Timeout | undefined;
+    const tooLate = new Promise<number>((resolve) => {
+      timer = setTimeout(() => resolve(0), CLEAN_RECORD_PATIENCE_MS);
+    });
+    try {
+      return await Promise.race([this.cache.cleanForSeconds(steamId), tooLate]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

@@ -239,6 +239,9 @@ builder.Services.AddSingleton<Skinora.API.Services.IMarketResponseCache>(sp =>
         sp.GetRequiredService<ILogger<Skinora.API.Services.RedisMarketResponseCache>>()));
 builder.Services.AddSingleton<Skinora.Marketplace.Application.Listings.IMarketplaceListQueryObserver,
     Skinora.API.Monitoring.PrometheusMarketplaceListQueryObserver>();
+// T186 — results of the marketplace's Steam reads, by operation.
+builder.Services.AddSingleton<Skinora.Marketplace.Application.SteamReads.IMarketplaceSteamReadObserver,
+    Skinora.API.Monitoring.PrometheusMarketplaceSteamReadObserver>();
 
 // T82 — Admin sanctions list management (07 §9.23–§9.25 AD22/AD23/AD24,
 // 02 §21.1, 03 §11a.3). Cross-module orchestrator (Skinora.API/Services/

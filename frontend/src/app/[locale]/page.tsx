@@ -1,7 +1,9 @@
+import { cookies } from "next/headers";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { MarketHome } from "@/components/market";
-import { parseMarketHomeQuery } from "@/lib/market/access";
+import { parseMarketHomeQuery } from "@/lib/market/homeQuery";
 import { isMarketplaceOpen, readMarketHome } from "@/lib/market/server/marketServer";
+import { MARKET_VIEW_COOKIE, parseMarketView } from "@/lib/market/view";
 
 /**
  * `/` — pazar yeri kapalıyken S01 (bugünkü hâli), açıkken S24; adres `/` kalır
@@ -16,5 +18,6 @@ export default async function HomePage({
   const query = parseMarketHomeQuery(await searchParams);
   const access = await readMarketHome(query);
   if (access.kind === "closed") return <LandingPage />;
-  return <MarketHome access={access} query={query} redirectSignedIn />;
+  const view = parseMarketView((await cookies()).get(MARKET_VIEW_COOKIE)?.value);
+  return <MarketHome access={access} query={query} initialView={view} redirectSignedIn />;
 }

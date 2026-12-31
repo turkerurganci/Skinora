@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/messages/en.json";
 import tr from "@/i18n/messages/tr.json";
 import { type ItemExterior, MARKET_CATEGORIES, normalizeSearch, signInHref } from "./catalog";
-import { parseMarketHomeQuery } from "./access";
 import { formatMarketAmount, formatMarketPrice, formatWear } from "./format";
+import { EMPTY_HOME_QUERY, parseMarketHomeQuery } from "./homeQuery";
 
 describe("marketplace numbers (04 §11.9)", () => {
   it("puts commas between thousands and keeps the decimals as they came", () => {
@@ -25,12 +25,14 @@ describe("marketplace numbers (04 §11.9)", () => {
 describe("marketplace addresses", () => {
   it("takes only a real search and a known category", () => {
     expect(parseMarketHomeQuery({ q: "  ak-47 ", category: "RIFLE" })).toEqual({
+      ...EMPTY_HOME_QUERY,
       q: "ak-47",
       category: "RIFLE",
     });
-    expect(parseMarketHomeQuery({ q: "a", category: "rifle" })).toEqual({
-      q: null,
+    // T209: a value that is not understood is a problem, not a wider list.
+    expect(parseMarketHomeQuery({ q: "a", category: "rifle" })).toMatchObject({
       category: null,
+      problems: { search: true, filter: true },
     });
     expect(parseMarketHomeQuery({ q: ["xy", "z"], category: undefined }).q).toBe("xy");
     expect(normalizeSearch("x".repeat(101))).toBeNull();

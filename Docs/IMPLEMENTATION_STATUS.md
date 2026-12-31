@@ -422,7 +422,7 @@
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ✓ Tamamlandı — PR #454, doğrulama tur 1 PASS (2026-12-30) |
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ✓ Tamamlandı — PR #441, doğrulama tur 1 PASS (2026-12-29) |
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
-| T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
+| T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ✓ Tamamlandı — PR #456, doğrulama tur 2 PASS (2026-12-31) |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
@@ -445,7 +445,7 @@
 | T206 | Yönetici uçları: özet, siparişler ve var olan yönetici ekranları | ⬚ Bekliyor |
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
 | T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ✓ Tamamlandı — PR #459, doğrulama tur 1 PASS (2026-12-30) |
-| T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ⬚ Bekliyor |
+| T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ✓ Tamamlandı — PR #461, doğrulama tur 2 PASS (2026-12-31) |
 | T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |
 | T212 | Satıcı paneli, alıcının siparişleri (S30, S31) ve pazar yerinin var olan kullanıcı ekranlarına etkisi | ⬚ Bekliyor |

@@ -8,6 +8,7 @@ import {
 } from './LimitedAccountService.js';
 import {
   InMemoryLimitedAccountCache,
+  RedisLimitedAccountCache,
   LIMITED_ACCOUNT_CACHE_TTL_SECONDS,
 } from '../cache/LimitedAccountCache.js';
 
@@ -270,5 +271,50 @@ describe('LimitedAccountService', () => {
     for (const [, init] of fetchFn.mock.calls) {
       expect(init?.headers?.['Accept-Language']).toBe('en-US');
     }
+  });
+});
+
+/** T186 — kaydın kalan süresi: yer ayırma "temiz"i yalnız bu süre içinde kullanır. */
+describe('temiz kaydın kalan süresi', () => {
+  const ID = '76561198000000002';
+  const redisSaying = (value: string | null, pttl: number) =>
+    new RedisLimitedAccountCache({
+      get: async () => value,
+      pttl: async () => pttl,
+    } as never);
+
+  it('tam saniyeye aşağı yuvarlanır; kayıt yoksa ya da bitmişse 0', async () => {
+    let now = 0;
+    const cache = new InMemoryLimitedAccountCache(10_000, () => now);
+    expect(await cache.cleanForSeconds(ID)).toBe(0);
+    await cache.markClean(ID);
+    expect(await cache.cleanForSeconds(ID)).toBe(10);
+    now = 9_001;
+    expect(await cache.cleanForSeconds(ID)).toBe(0);
+    now = 20_000;
+    expect(await cache.cleanForSeconds(ID)).toBe(0);
+  });
+
+  it('Redis: yalnız "clean" değeri ve bilinen bir süre sayılır', async () => {
+    expect(await redisSaying('clean', 5_999).cleanForSeconds(ID)).toBe(5);
+    expect(await redisSaying(null, 5_999).cleanForSeconds(ID)).toBe(0);
+    expect(await redisSaying('other', 5_999).cleanForSeconds(ID)).toBe(0);
+    // GET ile PTTL arasında silindi; süresiz yazılmış kayıt.
+    expect(await redisSaying('clean', -2).cleanForSeconds(ID)).toBe(0);
+    expect(await redisSaying('clean', -1).cleanForSeconds(ID)).toBe(0);
+  });
+
+  it('hata veren ya da cevap vermeyen Redis "bilinmiyor"dur ve bekletmez', async () => {
+    const failing = new RedisLimitedAccountCache({
+      get: async () => {
+        throw new Error('down');
+      },
+    } as never);
+    expect(await failing.cleanForSeconds(ID)).toBe(0);
+
+    const silent = new RedisLimitedAccountCache({ get: () => new Promise(() => {}) } as never);
+    const started = Date.now();
+    expect(await new LimitedAccountService({ cache: silent }).cleanForSeconds(ID)).toBe(0);
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 });

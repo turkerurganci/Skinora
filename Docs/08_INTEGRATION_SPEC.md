@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.85** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §3.3 TRON'da sweep sonrası iade; §3.4 index tahmini tek satırdır, 425 cevabı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.86** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §3.3 TRON'da sweep sonrası iade; §3.4 index tahmini tek satırdır, 425 cevabı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -228,6 +228,8 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 > Örnek sayısı `DEPLOY_RUNBOOK §G.5`'in insan prosedüründeki **5**'in altındadır ve bu bilinçlidir: runbook'taki kural tek seferlik çalışır, buradaki her soğuk kullanıcı için kotadan örnek sayısı kadar görev harcar. Değer `STEAM_LIMITED_ACCOUNT_SAMPLES` ile rebuild olmadan yükseltilebilir.
 
 **Önbellek — yalnız "temiz" sonuç saklanır (24 saat, `REDIS_URL` ile kalıcı).** Kısıtlı sonuç ve arıza **saklanmaz**: 5 USD'yi harcayıp kısıtı kaldıran kullanıcı anında geçebilmeli, ve dakikalık bir kesinti bir güne yayılmamalı. Kabul edilen bedel: temiz okunduktan sonra 24 saat içinde kısıtlanan bir hesap bir kapıdan daha geçebilir; kaçış yolu yukarıdaki `DELETE .../cache` ucudur.
+
+**Pazar yeri açıkken elle silme iki yerde yapılır (T186).** `DELETE .../cache` yalnız Steam servisinin kaydını siler. Backend, pazar yerinin kendi üç örneğinden çıkan "temiz" sonucunu Redis'te ayrıca 24 saate kadar tutar; o durdukça satın alma ve satıcı onayı hesabı yeniden sormaz. Kısıtlandığından şüphelenilen hesapta backend'in kullandığı Redis'te şu iki anahtar da silinir: `skinora:market:trade-result:{UserId}` (sonuç) ve `skinora:market:trade-samples:{UserId}` (yarım kalmış denetimin örnekleri, en çok 10 dakika). `{UserId}` SteamID değil, platformun kullanıcı kimliğidir (06 §9.7). Sıra: önce servisin kaydı, sonra backend'inki.
 
 **Kapılar ve hata kodları (07 §7.2/§7.6/§7.6a):**
 
@@ -1850,9 +1852,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da; **§11.6–§11.8 (T180) ve §11.9 (T188) kodda**. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
->
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da; **§11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda (T198, 2026-12-30)**, TRON tarafı T221'de, cevabı kullanan kararlar T199 ve T201'de. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da kodda (2026-12-30; çağıran uçlar T190'dan başlar); **§11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda (T198, 2026-12-30)**, TRON tarafı T221'de, cevabı kullanan kararlar T199 ve T201'de; **§11.6–§11.8 (T180) ve §11.9 (T188) kodda**. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
 
@@ -1860,8 +1860,8 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 | # | Sözleşme | Bugün | Hedef |
 |---|---|---|---|
-| 1 | Envanter kuyruğu | **Steam servisinde yapıldı (T185);** çağıran henüz yok (T186) | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
-| 2 | Steam engeli (429) | **Steam servisinde yapıldı (T185);** backend koda henüz bakmaz (T186) | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
+| 1 | Envanter kuyruğu | **Yapıldı** (Steam servisi T185, backend T186) | Altı sınıf, pazar yerine üst sınır, okuma yeri işleme baştan ayrılır (§11.2) |
+| 2 | Steam engeli (429) | **Yapıldı** (Steam servisi T185; pazar yeri okumalarında backend T186). P2P'nin iki istemcisi koda bakmaz | Envanter ve takas kısıtı uçlarında ayrı kod ve bekleme süresi (§11.3) |
 | 3 | Okuma ilerlemesi | **Ethereum servisinde yapıldı (T198);** TRON T221; backend kararı henüz sormaz (T199) | `POST /api/monitor/progress` (§11.4) |
 | 4 | Çıkış tavanı ve kalanı | **Ethereum servisinde yapıldı (T198);** TRON T221; backend kararı henüz sormaz (T201) | `GET /api/transfer/outflow-capacity` (§11.5) |
 | 5 | Ethereum bakiye mutabakatı | **Yapıldı (T180)** | 6 saatte bir, bütün adresler (proje sahibi kararı; §11.6) |
@@ -1885,6 +1885,8 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
   "inventory": "76561198000000001",
   "tradeCheck": "76561198000000002",
   "tradeSamples": 3,
+  "acceptKnownClean": true,
+  "maxReads": 4,
   "marketLimitPerMinute": 4
 }
 ```
@@ -1899,13 +1901,23 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 
 (İki SteamID örnektir.) Yer önce örneklere, kalırsa envantere verilir. Hiç yer yoksa cevap 503 `MARKET_QUEUE_BUSY` + `retryAfterSeconds`'tır ve Steam'e istek gitmez; backend kullanıcıya `MARKET_BUSY` döner (07 §13.1). Yer varsa backend, `GET /api/inventory/:steamId` ve takas kısıtı uçlarını `reservationId` parametresiyle çağırır. Kullanılmayan yer süre dolunca geri döner. `marketLimitPerMinute` backend'den gelir; servis ikinci bir ayar tutmaz.
 
+**İki isteğe bağlı alan (T186):**
+
+- `acceptKnownClean: true` — servisin 24 saatlik temiz kaydı alıcıyı tanıyorsa örneğe **yer ayrılmaz**; cevap (200 de, iki 503 de) `tradeCheckCleanForSeconds` taşır: kaydın kalan tam saniyesi. Çağıran "temiz"i yalnız bu süre içinde sayar. Kayıt yoksa, son saniyesindeyse ya da 250 ms içinde okunamadıysa alan yoktur ve örnekler her zamanki gibi ayrılır. Yalnız envanter de isteniyorsa uygulanır.
+- `maxReads` (1–4) — örnek ve envanter birlikte en çok bu kadar okuma verilir, önce örnekler: kişinin 10 dakikalık hakkından kalan (07 §13.1).
+
+Alanları göndermeyen çağrı eskisi gibi cevap alır; P2P bu ucu kullanmaz.
+
 **Kodda netleşenler (T185):**
 
 | Konu | Davranış |
 |---|---|
-| Ayırma isteği | `P2P` sınıfı, 1–10 dışındaki `marketLimitPerMinute`, 0–3 dışındaki `tradeSamples`, hesapsız `tradeSamples` ve boş istek 400 alır. Engel penceresi açıksa 503 `STEAM_RATE_LIMITED` |
+| Ayırma isteği | `P2P` sınıfı, 1–10 dışındaki `marketLimitPerMinute`, 0–3 dışındaki `tradeSamples`, 1–4 dışındaki `maxReads`, hesapsız `tradeSamples` ve boş istek 400 alır. Engel penceresi açıksa 503 `STEAM_RATE_LIMITED` |
 | `reservationId` ile okuma | Ayırmanın her parçası bir kez ve yalnız ayrılan hesap için kullanılır; aksi 409 `RESERVATION_MISMATCH`. Süresi geçmiş ya da servisin tanımadığı (ör. servis yeniden başladı) ayırma okunamadı sayılır: envanterde `STEAM_UNAVAILABLE`, takas kısıtında `STEAM_PROFILE_UNREADABLE`. Pazar yeri sınıfı `reservationId`'siz gelirse 400 |
 | Envanter | Her zaman canlı okunur. P2P'nin 2 dakikalık önbelleği **okunmaz ve yazılmaz**; pazar yerinin son okumasını backend saklar (T186) |
+| Sözleşme örnekleri (T186) | `sidecar-steam/contracts/market-reads/answers.json`: ayırma, envanter ve takas kısıtının 24 cevabı, başarısızlar dahil. Dosyayı servisin gerçek uçları üretir (`marketReads.test.ts`), backend'in istemcisi okur (`MarketReadsContractTests`); biri değişirse öteki kırmızı olur. `requests.json` ters yöndür: backend'in gönderdiği beş ayırma isteği; servis testi onları gerçek kuyruğa verir. Sahte servis de aynı biçimi verir, ama 24 saatlik kaydı yoktur |
+| Backend'in okuması (T186) | HTTP durumu ve gövde birlikte tutmalıdır; tutmayan, eksik ya da tanınmayan her cevap "okunamadı"dır. `totalCount` listedeki eşya sayısından farklıysa liste eksik sayılır. Ayrılandan çok `samples`, `maxReads`'ten çok yer kabul edilmez |
+| Toplamsız cevap (T186) | Steam 200 verip `total_inventory_count` göndermezse pazar yeri okuması `STEAM_UNAVAILABLE`'dır: listenin tam olduğu bilinemez, boş sanılsa satıcının bütün ilanları kapanırdı. İkinci okuma hesabı bunu zaten kabul etmiyordu. P2P'nin okuması değişmez |
 | Takas kısıtı | Bir çağrı ayrılan örneklerin hepsini 3 sn arayla okur; `samples` o çağrıda okunan sayıdır, hata cevabında da bulunur (yarıda kalan denetim için). `limited: false` tek başına "takas edebilir" demek değildir, üç örneği tamamlamak çağıranın işidir. P2P'nin de güvendiği 24 saatlik temiz kaydı yalnız bütün örnekler **tek çağrıda** okunduysa yazılır; kayıt varsa Steam'e gidilmez (`samples: 0`, `source: "cache"`) |
 | Birleşen takas denetimi (⚠ PARA) | Aynı hesabın süren denetimine katılan çağrı `samples: 0` ve `joined: true` alır; `limited` ya da hata kodu okumanın sonucudur. Okunan örnekleri yalnız okumayı **başlatan** çağrı bildirir (onun cevabında `joined` alanı yoktur). Kural: çağıran yalnız `samples` kadar örnek ekler; `joined: true` cevabı üç örnek şartına hiçbir şey katmaz, eksik örnek yeni bir ayırmayla okunur. Böylece bildirilen örneklerin toplamı Steam'e giden isteği aşamaz. Başlatan çağıran cevabı almadan koparsa okuduğu örnek kimseye bildirilmez, yeniden okunur (güvenli yön) |
 | Uzun süreli sınırlar | 10 dakikada 5 (teslim) ve saatte 12 (arka plan) serviste sabittir ve **istek** sayar: çok sayfalı envanterin her sayfası düşer |
@@ -1939,7 +1951,7 @@ Satıcının herkese açık envanteri ve hesabın takas kısıtı (limited accou
 - **İstek sayılır, okuma değil.** Yeniden denemeler ve envanterin her sayfası pazar yeri sınıflarında sınıra ayrı yazılır.
 - **Çok sayfalı envanter:** ayırma ilk sayfa içindir, çünkü sayfa sayısı ancak ilk cevapta görülür. Öteki sayfalar pazar yerinin 4'lük sınırını beklemeden istenir ve pencereye yazılır; pencere 4'ün altına inene kadar yeni pazar yeri işlemi başlamaz. "Toplam 10'un altında ve P2P kuyruğu boş" kuralı her sayfada yine geçerlidir: araya gelen P2P isteği önce gider, P2P yoğunken büyük envanter 20 saniyede bitmeyip "okunamadı" sayılabilir. En çok 10 sayfa okunur; daha büyüğü "okunamadı" sayılır ve ölçüme yazılır (öneriyle kaydedildi — ⚠). 1.000 eşyadan büyük envanterin seyrek olduğu tahmindir (§11.10, Ö1).
 - **"Satın al"ın yeri:** alıcının takas denetiminde eksik olan 0–3 örnek + satıcının envanteri 1 okuma. Takas denetimi olmadan sipariş açılamaz: bütün örneklere yer yoksa verilen örnekler okunup saklanır, cevap "yoğun"dur, sonraki deneme yalnız eksiği ister. Örnekler tamam ama envantere yer yoksa envanter "geçici olarak okunamadı" sayılır ve sipariş açılır, satıcının onayında yeniden okunur (öneriyle kaydedildi — ⚠; 02 §24.7 tablosu). Satın alma dakikada en çok 3 yer kullandığı için **üç örneği tek seferde okunan yeni alıcının siparişi envanter okunmadan açılır**; satılmış eşya o hâlde ancak onayda görülür.
-- **Onayın yeri:** 1 okuma. Alıcının denetimi satın almada saklanmıştır. Saklanan sonuç kaybolmuşsa 4 okuma gerekir ve "Satın al"daki kısmi ayırma işler; ama onayda envanter okunmadan geçilmez.
+- **Onayın yeri:** 1 okuma. Alıcının denetimi satın almada saklanmıştır ya da Steam servisinin temiz kaydındadır (`acceptKnownClean`). Saklanan sonuç kaybolmuşsa 4 okuma gerekir ve "Satın al"daki kısmi ayırma işler; ama onayda envanter okunmadan geçilmez.
 - **Saklanan örnekler:** takas denetiminin okunan her örneği 10 dakika saklanır (öneriyle kaydedildi — ⚠). Yarıda kalan denetim kaldığı yerden sürer. Üç örnek tamamlanınca sonuç bugünkü gibi 24 saat saklanır. Örnekler ve "takas edemez" sonucu yalnız pazar yerinin kaydındadır, **P2P bu kayıtları okumaz**: P2P bugün olumsuz sonucu bilerek saklamaz (`LimitedAccountService`).
 - **Yayın ve yeniden açma:** satıcının en çok 5 dakikalık son pazar yeri okuması kullanılır; yoksa 1 okuma. Okuma satıcının bütün eşyasını kapsadığı için bir işlemde 100 eşyaya kadar yayınlanır ya da yeniden açılır.
 - **Tek okuma:** aynı hesabın süren pazar yeri okuması varsa ikinci istek yeni okuma başlatmaz, onun sonucunu alır. Katılan okuma **ilk ayırmanın** 20 saniyesine bağlıdır: kendi ayırması taze olsa da ilkinin süresi dolunca "okunamadı" alır, yeni ayırmayla yeniden dener. İlk çağıran bağlantıyı kapatırsa okuma sürer, ancak bütün çağıranlar kapatınca bırakılır.

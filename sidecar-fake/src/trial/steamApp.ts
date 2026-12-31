@@ -1,12 +1,8 @@
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import crypto, { timingSafeEqual } from 'crypto';
-import {
-  getLimitedAccount,
-  getTradeHold,
-  inventoryResponse,
-  partnerInventoryResponse,
-} from '../inventoryStore.js';
+import { getTradeHold, inventoryResponse, partnerInventoryResponse } from '../inventoryStore.js';
+import { limitedResponse, reservationResponse } from '../reservations.js';
 import { platformSessionCheck } from '../partnerState.js';
 import { isLimitedUnavailable, isTradeHoldUnavailable } from './trialState.js';
 import type { TrialMetrics } from './metrics.js';
@@ -120,6 +116,12 @@ export function buildTrialSteamApp(deps: SteamAppDeps): Express {
     return false;
   };
 
+  // T186 — a marketplace operation reserves its reads first (08 §11.2).
+  api.post('/inventory-queue/reservations', express.json(), (req, res) => {
+    const { status, body } = reservationResponse(req.body);
+    answer('inventory_reservation', req, res, status, body);
+  });
+
   api.get('/inventory/:steamId', (req, res) => {
     if (!steamIdOk('inventory', req, res)) return;
     const refresh = parseRefresh(req.query.refresh);
@@ -170,8 +172,8 @@ export function buildTrialSteamApp(deps: SteamAppDeps): Express {
       });
       return;
     }
-    const { limited } = getLimitedAccount(req.params.steamId);
-    answer('account_limited', req, res, 200, { limited, samples: limited ? 1 : 3, source: 'live' });
+    const { status, body } = limitedResponse(req.params.steamId, req.query.reservationId);
+    answer('account_limited', req, res, status, body);
   });
 
   api.delete('/account-limited/:steamId/cache', (req, res) => {
