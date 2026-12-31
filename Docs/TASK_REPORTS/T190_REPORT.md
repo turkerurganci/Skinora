@@ -89,9 +89,9 @@ Doğrulama `5ca44bec` üzerinde PASS verdi; eşyayı iki kez satışa çıkaran 
 
 | Test | Sonuç |
 |---|---|
-| `Skinora.Marketplace.Tests`: yayın, geçiş, yarış, iki kanal, P2P ayırma, hesap kapatma, sayfa, Steam okuma ve yük sınıfları | ✓ 315/315 |
-| `Skinora.API.Tests`: pazar yeri, iki kanal ve hesap silme sınıfları | ✓ 93/93 |
-| Kol alındıktan sonra: çözüm derlemesi, birim testler, `dotnet format` | @@AFTER@@ |
+| `Skinora.Marketplace.Tests`: yayın, geçiş, yarış, iki kanal, P2P ayırma, hesap kapatma, sayfa, Steam okuma ve yük sınıfları | ✓ 326/326 (#463 birleştikten sonra) |
+| `Skinora.API.Tests`: pazar yeri, iki kanal ve hesap silme sınıfları | ✓ 96/96 (#463 birleştikten sonra) |
+| Kol alındıktan sonra: çözüm derlemesi, birim testler, `dotnet format` | Derleme 0 hata, `dotnet format` temiz. Birim testler (CI süzgeci, Release): 4180 testin 4179'u ilk koşuda yeşil. Düşen test `BlockchainServiceRegistryWiringTests.T158i_…` bu görevin dokunmadığı kodu sınar ve gerçek saniyelere bağlıdır (2 sn'lik cevap, 1 sn'lik ayar); tekrarında `Skinora.API.Tests` birim testleri 789/789, sınıfı üç kez 5/5. Nedeni ölçülmedi, tahmin: bütün projeler birlikte koşarken makine yükü |
 
 ## Test Sonuçları (yapım)
 

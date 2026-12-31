@@ -279,7 +279,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
 
         // T190 — the seller's own page.
         var selling = await SellingRequestsAsync(_seller.Id);
-        Fields(selling[0].Answer.Data, "blockers", "networks", "remainingListingSlots", "items");
+        Fields(selling[0].Answer.Data, "blockers", "networks", "remainingListingSlots", "inventoryComplete", "items");
         Fields(selling[0].Answer.Data.GetProperty("networks")[0], "network", "acceptsNewOrders", "payoutAddress",
             "cooldownEndsAt", "newAddressCooldownHours", "minPrice");
         Fields(selling[0].Answer.Data.GetProperty("items")[0], "assetId", "itemSlug", "name", "exterior", "imageUrl",
