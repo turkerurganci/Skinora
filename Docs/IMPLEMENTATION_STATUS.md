@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T191 ✓ (PR #469, doğrulama tur 1 PASS; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Kapanışta iki sapma düzeltildi: kesinleşmeyi bekleyen tutar yalnız mutabakatı bitmemiş satışları toplar; işaret, askı ve takas hakkının düşmesi satıcıya tek bildirimle söylenir.
+**Son güncelleme:** 2027-01-01 — T193 ⏳ (PR #YENI, doğrulama bekliyor; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. İki kanal yarışları gerçek koda bağlandı. Geçiş yok.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -429,7 +429,7 @@
 | T190 | Satışa koyma ve yeniden açma | ✓ Tamamlandı — PR #466, doğrulama tur 1 PASS (2026-12-31) |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ✓ Tamamlandı — PR #469, doğrulama tur 1 PASS (2026-12-31) |
 | T192 | İlan ve satıcı incelemeleri | ✓ Tamamlandı — PR #467, doğrulama tur 1 PASS (2026-12-31) |
-| T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
+| T193 | Sipariş verme (⚠ PARA) | ⏳ Devam ediyor — yapım bitti, PR #YENI, doğrulama bekliyor (2027-01-01) |
 | T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |

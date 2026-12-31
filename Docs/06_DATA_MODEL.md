@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.75** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §2.19 ve §9.9 dört denetim kaydı yazılıyor; §9.6 iki kural kodda (şema değişmedi). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.76** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T193: §9.6 siparişin tutar ve eşya kuralı kodda; §9.7 iki Redis anahtarı. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -57,7 +57,7 @@ Bu doküman, Skinora platformundaki tüm veri yapılarını tanımlar. Entity'le
 | 39 |  | **MarketplaceReview** *(T182 — §3.35)* | İlan ya da satıcı incelemesi |
 | 40 |  | **MarketplaceSellerFault** *(T182 — §3.36)* | Satış yasağı sayacının olayları |
 
-> **Pazar yeri (hedef):** tablolar T182 ile geldi (33–40), ama onlara ilan ve sipariş yazan kod henüz yok. Bekleyen alanlar ve bildirim türleri §9'dadır.
+> **Pazar yeri (hedef):** tablolar T182 ile geldi (33–40), ilanı T190, siparişi T193 yazar; onay ve sonrası henüz yok. Bekleyen alanlar ve bildirim türleri §9'dadır.
 
 ### 1.2 İlişki Diyagramı
 
@@ -2787,7 +2787,7 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 | MarketplaceListing | `IN_REVIEW` ilanda `ExpiresAt` boştur | T190 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`) |
 | MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`, `MarketplaceDecisionsTests`) |
 | MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 — **kodda** (`ListingTransitions`, `SellerVolumeRule`; test `Only_A_Listings_Own_Reasons_Open_Its_Review`) |
-| MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 |
+| MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 — **kodda** (`OrderQuote`, `OrderPlacer`; test `OrderRulesTests`, `Every_Field_Is_Fixed_And_Stays_When_Everything_Behind_It_Changes`, `A_Broken_Network_Fee_Opens_No_Order`) |
 | MarketplaceOrder | `TimeoutFreezeReason` yalnız `MAINTENANCE` ya da `STEAM_OUTAGE`'dır | T194 |
 | MarketplaceSellerFault | `PeriodId` `NO_RESPONSE` ve `INVENTORY_PRIVATE`'ta doludur, öteki türlerde boştur. Boş bırakılırsa aynı dönem birden çok olay sayılır | T194 |
 | MarketplaceOrder | ⚠ PARA: `PayoutQueuedAt` yalnız `CONVERTED` siparişte dolar | T201 |
@@ -2867,7 +2867,7 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T18
 - **`marketplace.payout_queue_close_usdt` elle girilen sabittir**, günlük paydan kendiliğinden hesaplanmaz (02 §24.7 "yönetici ayarı"). Ayar ekranı güncel (mutabakat günü + 3) × pay değerini yanında gösterir.
 - Teknik değerler (iş sıklıkları, 15 saniyelik önbellek, 20 saniyelik okuma süresi, istek başına 10 saniyelik kesme, yayında 5 dakikalık envanter kaydı, `DETECTED` ödemenin 60 dakikalık üst süresi, eşik altı ödemenin 24 saatlik tartma aralığı, belirsiz gönderim alarmının 30 dakikası, 10 dakikalık olumsuz uygunluk ve takas örneği saklaması, teslim taramasının 10 dakikada 5 okuması, kişi başına 10 dakikada 6 okuma) ayar değil uygulama yapılandırmasıdır; `DeliveryPolling:*` ile aynı biçim.
 
-**Redis:** geçemeyen "Satın al" denemesi sayacı ve bir saatlik engel (`skinora:market:failed-buy:{UserId}`), kişi başına Steam okuması sayacı (`skinora:market:steam-reads:{UserId}`, 10 dakika; T186), süren "Satın al" isteğinin işareti (`skinora:market:order-request:{UserId}:{ClientRequestId}`, 60 saniye), okunan takas örnekleri (`skinora:market:trade-samples:{UserId}`, örnek başına 10 dakika) ve takas uygunluğunun sonucu (`skinora:market:trade-result:{UserId}`; olumsuz 10 dakika, üç örnekle temiz 24 saat; ikisi de yalnız pazar yerinin anahtarlarında, P2P okumaz), satıcının son envanter okuması (`skinora:market:seller-inventory:v2:{UserId}`, okumanın başından 5 dakika; hash: `at` okumanın başladığı an, `read` liste ve tam olup olmadığı, "gizli" ve "envanteri yok" sonucunda boş; daha eski okuma yazılmaz), liste önbelleği. Steam okuma anahtarları SteamID taşımaz (T186). Redis çökerse bunlar işlemez, sipariş kuralları işler: hepsi yalnız Steam ve veritabanı yükünü azaltır (05 §2.5). Aynı isteğin iki sipariş açmasını Redis değil §9.6'daki indeks önler.
+**Redis:** geçemeyen "Satın al" denemesi sayacı ve bir saatlik engel (`skinora:market:failed-buy:{UserId}`, son denemeden 1 saat; T193), kişi başına Steam okuması sayacı (`skinora:market:steam-reads:{UserId}`, 10 dakika; T186), süren "Satın al" isteğinin işareti (`skinora:market:order-request:{UserId}:{ClientRequestId}`, 60 saniye; T193), okunan takas örnekleri (`skinora:market:trade-samples:{UserId}`, örnek başına 10 dakika) ve takas uygunluğunun sonucu (`skinora:market:trade-result:{UserId}`; olumsuz 10 dakika, üç örnekle temiz 24 saat; ikisi de yalnız pazar yerinin anahtarlarında, P2P okumaz), satıcının son envanter okuması (`skinora:market:seller-inventory:v2:{UserId}`, okumanın başından 5 dakika; hash: `at` okumanın başladığı an, `read` liste ve tam olup olmadığı, "gizli" ve "envanteri yok" sonucunda boş; daha eski okuma yazılmaz), liste önbelleği. Steam okuma anahtarları SteamID taşımaz (T186). Redis çökerse bunlar işlemez, sipariş kuralları işler: hepsi yalnız Steam ve veritabanı yükünü azaltır (05 §2.5). Aynı isteğin iki sipariş açmasını Redis değil §9.6'daki indeks önler.
 
 ### 9.8 Bildirim Tipleri
 

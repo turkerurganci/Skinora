@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — T191 ✓ (PR #469, doğrulama tur 1 PASS; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Kapanışta iki sapma düzeltildi: kesinleşmeyi bekleyen tutar yalnız mutabakatı bitmemiş satışları toplar; işaret, askı ve takas hakkının düşmesi satıcıya tek bildirimle söylenir.
+
 **Önceki güncelleme:** 2026-12-31 — T192 ✓ (PR #467, doğrulama tur 1 PASS; F10 G6; ⚠ PARA): ilan ve satıcı incelemeleri, sunucu tarafı. Yedi yönetici ucu (AD53–AD59), sonradan gelen Steam fiyatının ilan denetimi ve yüksek hacim kuralı. Karar, denetim kaydı ve satıcı bildirimi tek işlemde, satıcının hesap kilidi altında yazılır. Kapanışta: silinen hesabın satıcı incelemesi geri çekilir, hesap satırı tutulan satıcı fiyat denetiminde ötekileri bekletmez. Geçiş yok.
 
 **Önceki güncelleme:** 2026-12-31 — T191 ⏳ (PR #469; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Doğrulama bekliyor.
