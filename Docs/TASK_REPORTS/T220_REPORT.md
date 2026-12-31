@@ -1,6 +1,6 @@
 # T220 — TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA)
 
-**Faz:** F10 | **Durum:** ⏳ Devam ediyor (doğrulama bekliyor) | **Tarih:** 2026-12-31
+**Faz:** F10 | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS | **Tarih:** 2026-12-31
 
 İki ayrı iş, ayrı commit'lerde: **A** iade, **B** olay sırası (index) tahmini.
 
@@ -83,11 +83,11 @@
 | 6 | Üç yolda tek satır | ✓ | önce kırmızı, şimdi yeşil: `The_Services_Reports_Leave_One_Row_Per_Transfer`; B2 |
 | 7 | İki gerçek transfer iki satır | ✓ | `Two_Equal_Transfers_Stay_Two_Rows_In_Any_Order` (7 sıra), `The_Second_Equal_Transfer…`, eşzamanlı 25 tur; B3, B4, B5 |
 | 8 | Eski tahmin satırı ikinci iade doğurmaz | ✓ | yukarıda; tek açık hâl "Known Limitations" 1 |
-| 9 | O1, O2, O3; iki backlog satırı | ✓ | aşağıda |
+| 9 | O1, O2, O3; iki backlog satırı | ✓ | aşağıda; O3 doğrulamada kısmen eksik bulundu (eski cümleler), kapanışta tamamlandı |
 
 **O1.** P2P'nin görünen davranışı iki kusur dışında aynı. İkisi de P2P hatasıdır, bu yüzden "istisna sayılmayan ayrı iş"tir (02 §24.1). Değişen mevcut testler "Test Sonuçları"ndadır.
 **O2.** İade: 25 tur ödeme–iade, 15 tur iki karar + üç gönderici, 15 tur toplama–iade. Index: tahmin ile gerçek bildirim aynı anda 2 × 40 tur, iki eş transfer 25 tur. Hepsi gerçek SQL Server'da ayrı bağlantılarla; koruma kaldırılınca kırmızı (A2, A8, B1).
-**O3.** 02, 05, 06, 08, DEPLOY_RUNBOOK, DOC_CHANGELOG, tracker, backlog bu PR'da.
+**O3.** 02, 05, 06, 07, 08, DEPLOY_RUNBOOK, DOC_CHANGELOG, tracker, backlog bu PR'da.
 
 ## Bozma denemeleri
 
@@ -154,9 +154,37 @@ Her bozma ayrı uygulandı, ilgili testler koşuldu, geri alındı. Sayı düşe
 
 Olay sırası işinde hiçbir mevcut testin beklentisi değişmedi.
 
-## Doğrulama
+## Doğrulama tur 1 (PASS) ve kapanış
 
-Bekliyor.
+Bağımsız doğrulama `94eb1ef7` üzerinde: **PASS**, engelleyen bulgu yok, altı küçük not (S4). Doğrulayıcının 63 bozmasından 50'si kırmızı; 40.000 yeni ve 8.000 eski satırlı rastgele geçmişte çift satır ve kaçan transfer 0. Kapanışta **ürün davranışı değişmedi**: yalnız kod yorumu, belge ve test. Kapanış değişiklikleri bağımsız doğrulamadan geçmedi.
+
+| Not | Kapanışta yapılan |
+|---|---|
+| 1 Eski cümleler | Beş yer düzeltildi. Aynı arama `Docs/`, `backend/src` ve `sidecar-blockchain/src`'te sürdürüldü; ek olarak düzelenler: 06 §3.8 `PlatformNetworkCost`, 08 §3.1a "İade — sweep'ten sonra" (boş depozitten düşer diyordu), DEPLOY_RUNBOOK §M.4 "Sayılan" ve altı kod yorumu (`IBlockchainTransferClient`, `RefundFeeLedger`, `PayoutRefundExclusivity`, `MeasuredGasFeeCache`, `BlockchainTransaction`, `OutboundRowClosureService`). Seed değeri ve açıklama metni değişmedi, geçiş yok. Geçmişi anlatan plan ve rapor satırlarına dokunulmadı |
+| 2 Yanlış ve çöp token kanıt alanları | İki izleyicide ikişer servis testi (tahmin işareti ve eş transfer listesi) |
+| 3 İade gider defteri | Backlog `TronHotWalletRefundCostUnmeasured` 🟡 |
+| 4 Düşen toplama | Backlog `DroppedSweepStaysDetected` ⚪ → 🟡 |
+| 5 Otomatik gönderimden önceki denetim | Salt okur sorgu DEPLOY_RUNBOOK §M.5'te, §M.3'ten atıfla. Yerel SQL Server'da, testlerin doldurduğu veritabanlarında denendi: eş satırları buldu, eş satır yokken boş döndü |
+| 6 Kayıt sınıfının testsiz korumaları | `mayInsert` (B21), satır sayısı kuralı (B8) ve gönderen önceliği (B7) için birer test |
+
+| Kapanış bozması | Sonuç |
+|---|---|
+| Yanlış token bildiriminden kanıt alanları kalkar: aktif izleme / iptal sonrası | kırmızı / kırmızı |
+| Çöp token bildiriminden kanıt alanları kalkar: aktif izleme / iptal sonrası | kırmızı / kırmızı |
+| B21 `mayInsert` yok sayılır | kırmızı |
+| B7 iki tahminden göndereni uyan seçilmez | kırmızı |
+| B8 satır sayısı zincirdekiyle karşılaştırılmaz | kırmızı |
+
+B7'nin sınadığı hâl (bir işlemde iki eş tahmin satırı) bildirimlerle kendiliğinden oluşmuyor; test o iki satırı işaretsiz bildirimle elle kurar. B7 ve B8 doğrulama raporunda yalnız adıyla yazılıydı; bozmaların tam metni kapanışta koddan çıkarıldı.
+
+| Kapanış koşusu | Sonuç |
+|---|---|
+| Çözüm derlemesi (`-m:2`), kol alındıktan sonra (#463, #465) | 0 hata |
+| Backend birim testleri, bütün çözüm (CI süzgeci), kol alındıktan sonra | 4148/4148 |
+| Veritabanı, kol alındıktan sonra: olay sırası | 38/38 |
+| Veritabanı, kol alındıktan sonra: kaydedilemeyen transfer, webhook ucu, sıcak cüzdandan iade | 72/72 |
+| TRON servisi (vitest), kol alındıktan sonra | 998/998; tsc, eslint, prettier temiz |
+| `dotnet format --verify-no-changes --severity error` | temiz |
 
 ## Gerçek Uç
 
@@ -177,12 +205,13 @@ Bekliyor.
 
 ## Known Limitations / Follow-up
 
-1. **T220'den önce iki kez yazılmış ve ikinci satırı kurulum anında hâlâ `DETECTED` olan transfer:** kesinleşince ikinci ödeme gibi iade ister. İade yönetici onayı bekler; alarm ve yordam "onaylama" der. Otomatik gönderim (`outbound.auto_send_enabled`) açıksa bu durdurma yoktur. Kayıtlı örneği yok.
-2. **Zincirin hiç almadığı toplama** `DETECTED` kalır (eski davranış); iadesi de bekler, alarm çalar. Backlog `DroppedSweepStaysDetected` ⚪.
+1. **T220'den önce iki kez yazılmış ve ikinci satırı kurulum anında hâlâ `DETECTED` olan transfer:** kesinleşince ikinci ödeme gibi iade ister. İade yönetici onayı bekler; alarm ve yordam "onaylama" der. Otomatik gönderim (`outbound.auto_send_enabled`) açıksa bu durdurma yoktur; açmadan önce DEPLOY_RUNBOOK §M.5'teki sorgu koşulur. Kayıtlı örneği yok.
+2. **Zincirin hiç almadığı toplama** `DETECTED` kalır (eski davranış); iadesi de bekler, alarm çalar. Backlog `DroppedSweepStaysDetected` 🟡.
 3. **Kesinti fiyatı:** backlog `TronSweptRefundPricedFromDeposit` 🟡, sahip kararı.
 4. **Toplama sonrası TRON iadesi 100 USDT'lik günlük depozit iade tavanından çıktı.** Tavan yalnız depozitten çıkan iadeyi ölçer (Ethereum'da T158'den beri böyle). Yerine sıcak cüzdanın tek gönderim ve 24 saatlik çıkış tavanı geçer; yönetici onayı kapısı aynıdır.
 5. **Günlük çıkış tavanını aşan iade** ödeme gibi `FAILED` olur; bekletme T203'te. T203 yapılırken TRON'un sıcak cüzdan iadesi de kapsanmalı.
 6. **Bekletilen transfer** aynı adreste 20'den çok yeni transfer birikirse onların arkasını da bekletir.
+7. **Sıcak cüzdandan giden TRON iadesinin ağ gideri** yönetici cüzdan ekranında "ölçülmemiş" sayılır, defterin neti olduğundan yüksek görünür: backlog `TronHotWalletRefundCostUnmeasured` 🟡.
 
 ## Notlar
 

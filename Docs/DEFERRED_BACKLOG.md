@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-31, T220; dal `task/T220-tron-iade`; doğrulama bekliyor; ⚠ PARA):** **118 aktif / 201 çözülmüş** (dosyanın kendi `awk`'iyle; T186 birleştirildikten sonra). İki satır kapandı: `TronRefundAfterSweepFromDeposit` (§4) ve `EventIndexGuessNotPersisted` (§13) ✅. İki satır açıldı (§16): `TronSweptRefundPricedFromDeposit` 🟡 (proje sahibi kararı), `DroppedSweepStaysDetected` ⚪. **Açık 🔴 YOK**.
+> **Durum (2026-12-31, T220 kapanışı; dal `task/T220-tron-iade`; doğrulama tur 1 PASS; PR #464; ⚠ PARA):** **118 aktif / 201 çözülmüş** (dosyanın kendi `awk`'iyle; kolun #463 ve #465 birleşimleri alındıktan sonra). İki satır kapandı: `TronRefundAfterSweepFromDeposit` (§4) ve `EventIndexGuessNotPersisted` (§13) ✅. Üç satır açıldı (§16): `TronSweptRefundPricedFromDeposit` 🟡 (proje sahibi kararı), `DroppedSweepStaysDetected` 🟡 (kapanışta ⚪'dan yükseldi), `TronHotWalletRefundCostUnmeasured` 🟡. **Açık 🔴 YOK**.
 >
 > **Durum (2026-12-31, satışa koymadan önceki iki düzeltme; dal `fix/market-read-limits`; PR #463; doğrulama tur 1 FAIL, düzeltme 1 yapıldı, yeniden doğrulama bekliyor):** **117 aktif / 199 çözülmüş** (dosyanın kendi `awk`'iyle). §16'da iki satır kapandı (`InventoryTotalAboveItems` ve `SteamPriceRateBelowLimit` ✅), bir satır açıldı (`UnseenItemListingLoops` 🟡, T195'ten önce). **Açık 🔴 YOK**.
 >
