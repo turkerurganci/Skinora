@@ -957,16 +957,16 @@ public class TransactionCreatedNotificationHandler
         TransactionCreatedEvent @event, CancellationToken ct)
     {
         // Idempotency kontrolü
-        if (await _processedEventStore.ExistsAsync(@event.EventId, ct))
+        if (await _processedEventStore.ExistsAsync(@event.EventId, ConsumerName, ct))
             return; // Zaten işlenmiş — skip
 
         // İş mantığı
         await _notificationService.SendBuyerInvite(
             @event.TransactionId, @event.BuyerId, ct);
 
-        // İşlenmiş olarak kaydet (aynı transaction'da)
-        await _processedEventStore.MarkAsProcessedAsync(@event.EventId, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        // İşareti ekle. SaveChanges çağrılmaz: tüketici dönünce dağıtıcı
+        // işareti ve yukarıdaki kayıtları birlikte yazar (05 §5.1).
+        await _processedEventStore.MarkAsProcessedAsync(@event.EventId, ConsumerName, ct);
     }
 }
 ```
@@ -981,7 +981,8 @@ public class TransactionCreatedNotificationHandler
 | Kural | Neden |
 |---|---|
 | Kaydı dağıtıcıya bırak: satırları ve `MarkAsProcessedAsync` işaretini ekle, `SaveChanges` çağırma (bildirim ve canlı güncelleme taban sınıfları böyledir) | Tüketici dönünce hepsi birlikte yazılır, hata verirse hiçbiri yazılmaz |
-| Kendi `SaveChanges`'ini yapan tüketici, yeniden verildiğinde işi yapılmış bulup çıkar (durum denetimi ya da teklik kısıtı) | Kendi kaydı geri alınmaz; sonraki adım hata verirse olay yeniden gelir |
+| `SaveChanges`'i kendisi çağırmak zorunda olan tüketici, `ProcessedEvents` işaretini kendi kaydıyla **aynı** `SaveChanges`'te yazar ve başta o işarete bakar. İşaret yerine durum denetimi ya da teklik kısıtı ancak o dal bulunacak bir iz bırakıyorsa yeter (ör. açılan iadenin satırı, `COMPLETED` durumu) | Kendi kaydı geri alınmaz; sıradaki tüketici hata verirse olay yeniden gelir. İzi olmayan dal yeniden çalışır: ikinci alarm, hatta ters karar (`PaymentRefundToBuyerConsumer`, PR #470) |
+| Kendi kaydını yapan para tüketicisi, hiçbir şey yazmadan ve kimseye haber vermeden çıktığı dalda işaret yazmaz | Yeniden denemede güncel veriye göre karar verir; işaret, kimseye haber verilmemiş bir kararı dondururdu |
 | `ExecuteUpdate` / `ExecuteDelete` yalnız tekrarı zararsızsa kullanılır | Hemen yazılır, yarım olayla birlikte düşmez |
 | Kendi işlemini açan tüketici `await using` ile açar | Açık kalan işlem sıradaki olayların kayıtlarını içine alır |
 | HTTP çağrısı, canlı mesaj ve kuyruğa atma kayıttan önceyse, kayıt düşebilir | Teslim işi bu yüzden commit'ten sonra kuyruğa girer (05 §7.6) |

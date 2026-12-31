@@ -201,7 +201,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.93 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır.)
+2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.93 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır. Doğrulama tur 1 sonrası: açılmayan iade o olay için kesindir; bağlantı koptuysa tur bitebilir.)
 
 2026-12-31 (**T220 — v3.92 (⚠ PARA):** §3.3 sweep sonrası iade TRON'da da geçerli; §3.3 "Transfer limitleri"nde depozit tavanına giren iadeler (kapanış); §3.3a webhook satırına index tahmini; §12.10 kanıt aramasında alıcı iadesinin iki göndereni; §12.10 "TRON'un ön koşulu" yapıldı; §12.13'te iki ön koşul karşılandı.)
 
@@ -691,7 +691,7 @@
 
 ## 09_CODING_GUIDELINES.md
 
-2026-12-31 (**yarıda hata veren olayın çift kaydı (v1.11; ⚠ PARA; PR #470):** §9.3'e "Tüketici yazarken" tablosu: kaydı dağıtıcı yapar; kendi kaydını yapan, `ExecuteUpdate` kullanan, işlem açan ve dışarı çağrı yapan tüketicinin uyacağı kurallar.)
+2026-12-31 (**yarıda hata veren olayın çift kaydı (v1.11; ⚠ PARA; PR #470):** §9.3'e "Tüketici yazarken" tablosu: kaydı dağıtıcı yapar; kendi kaydını yapan, `ExecuteUpdate` kullanan, işlem açan ve dışarı çağrı yapan tüketicinin uyacağı kurallar. Doğrulama tur 1 sonrası: örnek tüketici artık `SaveChanges` çağırmaz; kendi kaydını yapan işaretini onunla aynı anda yazar.)
 
 2026-12-29 (**T223 (v1.10; ⚠ PARA):** §13.4 yeniden yazıldı: "zincir kırılmaz" ve "kilit tekilliği sağlar" yanlıştı; zincirin koptuğu iki yol, bekçi, kuşak numarası, katalog. Örnek kod gerçeğe uyduruldu. §13.5'e "Gecikmeli iş kaybolabilir" satırı.)
 
