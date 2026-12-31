@@ -1290,7 +1290,7 @@ Dört durum vardır. **"Gizli" bir durum değildir:** gizlenme nedenleri birden 
 - Kapanacağı yazılmış (`PendingCloseReason` dolu) `RESERVED` ilana yeni inceleme açılmaz (öneriyle kaydedildi — ⚠).
 - İlan incelemesinin nedeni yalnız fiyat, uyuyan hesap ve önceki kaldırmadır; `HIGH_VOLUME`, sıfır ya da tanımsız bayrak hata verir.
 
-**Yüksek hacim (T192):** kural `ISellerVolumeRule`'dadır; "Satın al" onu hesap kilidi altında, kendi işleminde, siparişi yazmadan önce sorar (kilidi kural almaz). Eşik **aşılınca** (eşitlik geçer) satıcı incelemesi, ilanların gizlenmesi ve iki olay çağıranın işleminde yazılır; çağıran sipariş yazmaz ama işlemi **kaydeder**. Verilmekte olan siparişin kendisi sayıma girmez (öneriyle kaydedildi — ⚠).
+**Yüksek hacim (T192):** kural `ISellerVolumeRule`'dadır; "Satın al" onu hesap kilidi altında, kendi işleminde, siparişi yazmadan önce sorar (kilidi kural almaz). Eşik **aşılınca** (eşitlik geçer) satıcı incelemesi, ilanların gizlenmesi ve iki olay çağıranın işleminde yazılır (gizlenme olayı §12.12'deki tek kapıdan geçer: satışta ilanı olmayana ve pazar yeri kapalıyken çıkmaz); çağıran sipariş yazmaz ama işlemi **kaydeder**. Verilmekte olan siparişin kendisi sayıma girmez (öneriyle kaydedildi — ⚠).
 
 #### 12.3.2 Sipariş
 
@@ -1787,7 +1787,7 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | `INVENTORY_PRIVATE` | Gizli envanterin **ilk** okunduğu an | Yapıldı (T191) |
 | `ACCOUNT_CONDITION` | Takas uygunluğu "uygun"dan "uygun değil"e dönünce, hesap askıya alınınca ya da işaretlenince. Üçü satıcı için **tek nedendir**: yalnız o an sürenlerin en erken başlayanı olay çıkarır (`AccountConditionNotices`), sıra ve olayların geç dağıtılması sonucu değiştirmez. Askıyı ve işareti var olan P2P olaylarının pazar yeri tüketicisi (`HiddenByAccountConditionConsumer`) çevirir; koşul o arada kalktıysa olay çıkmaz, hatası P2P'nin aynı olaydaki bildirimini durdurmaz | Yapıldı (T191) |
 | `NO_RESPONSE`, `SALES_BAN` | Damgayı yazan görev | T194 |
-| Satıcı incelemesi | İncelemeyi satıcıya bağlayan görev | T192, T193 |
+| `SELLER_REVIEW` | Yüksek hacim kuralı satıcı incelemesini açınca, incelemeyi satıcıya bağlayan işlemde (`ISellerVolumeRule`, §12.3.1). Ayrı nedendir; inceleme sürerken soran sonraki satın almalar olay çıkarmaz | Yapıldı (T192; T191 tek kapıya bağladı). Kuralı soran "Satın al" T193'tedir |
 
   Mobile Authenticator'ın kapatılması bildirim üretmez: bilgi yalnız kullanıcının kendi isteğinde yenilenir, neden panelde görünür (öneriyle kaydedildi — ⚠).
 - `MarketplaceCapacityAlertEvent` yöneticinin gelen kutusuyla birlikte `admin-money-alarm-raised` alarmını da çaldırır (`kind = notifications.market-capacity-alert-admin`). Aynı koşula ayrıca Grafana kuralı yazılmaz, yoksa iki kez bildirilir. Sağlayıcı kotası, takılan ödeme, sonucu belirsiz gönderim ve yaptırımlı hedef bu olaya girmez; kendi alarmları vardır.

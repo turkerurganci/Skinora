@@ -1,15 +1,19 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Fraud.Domain.Entities;
+using Skinora.Marketplace.Application.Accounts;
+using Skinora.Marketplace.Application.Administration;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
+using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Shared.Steam;
 using Skinora.Transactions.Application.Steam;
+using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.Marketplace.Tests.Integration;
 
@@ -25,7 +29,9 @@ public class ListingsHiddenOrderTests : SellerPanelTestBase
     private const string TradeLoss = "trade loss";
     private const string PrivateInventory = "private inventory";
 
-    private static readonly string[] All = [Flag, Suspension, TradeLoss, PrivateInventory];
+    private const string VolumeReview = "seller review";
+
+    private static readonly string[] All = [Flag, Suspension, TradeLoss, PrivateInventory, VolumeReview];
 
     /// <summary>What the outbox has not handed over yet.</summary>
     private readonly Queue<Func<HiddenByAccountConditionConsumer, Task>> _undelivered = new();
@@ -35,6 +41,10 @@ public class ListingsHiddenOrderTests : SellerPanelTestBase
     public async Task Each_Reason_Is_Told_Once_In_Every_Order()
     {
         await OnSaleAsync();
+        // One sale over the limit of the volume rule.
+        await SetAsync("marketplace.high_volume_order_count", "1");
+        for (var i = 0; i < 2; i++) await SaveSaleAsync(TransactionStatus.COMPLETED);
+        await ChangeAsync(db => db.Set<Transaction>().ExecuteUpdateAsync(s => s.SetProperty(t => t.PaymentReceivedAt, Now)));
         TradeProbe.Result = SteamAccountLimitedProbeResult.Limited;
         await using var services = Consumers();
         var wrong = new List<string>();
@@ -82,9 +92,12 @@ public class ListingsHiddenOrderTests : SellerPanelTestBase
         await ExpectAsync("second again after both ended");
     }
 
-    private static MarketplaceListingsHiddenReason ReasonOf(string cause) => cause == PrivateInventory
-        ? MarketplaceListingsHiddenReason.INVENTORY_PRIVATE
-        : MarketplaceListingsHiddenReason.ACCOUNT_CONDITION;
+    private static MarketplaceListingsHiddenReason ReasonOf(string cause) => cause switch
+    {
+        PrivateInventory => MarketplaceListingsHiddenReason.INVENTORY_PRIVATE,
+        VolumeReview => MarketplaceListingsHiddenReason.SELLER_REVIEW,
+        _ => MarketplaceListingsHiddenReason.ACCOUNT_CONDITION,
+    };
 
     private async Task ResetAsync()
     {
@@ -127,11 +140,27 @@ public class ListingsHiddenOrderTests : SellerPanelTestBase
                     return await conditions.CheckTradeAsync((await conditions.ReadAsync(Seller.Id, terms, default))!, default);
                 }));
                 break;
+            case VolumeReview:
+                // Two purchases one after the other; only the first opens the review.
+                for (var i = 0; i < 2; i++) Assert.True(await AskVolumeRuleAsync(services, now));
+                break;
             default:
                 await RefreshAsync(services, Seller.Id, SellerInventory.Private(now));
                 break;
         }
     }
+
+    /// <summary>What "Buy" does with the rule: the lock, the question, the commit.</summary>
+    private Task<bool> AskVolumeRuleAsync(ServiceProvider services, DateTime now) =>
+        WithAsync<IServiceProvider, bool>(services, async scoped =>
+        {
+            var db = scoped.GetRequiredService<AppDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await scoped.GetRequiredService<IMarketplaceAccounts>().LockAsync([Seller.Id], default);
+            var isStopped = await scoped.GetRequiredService<ISellerVolumeRule>().StopSellerOverLimitAsync(Seller.Id, now, default);
+            await transaction.CommitAsync();
+            return isStopped;
+        });
 
     private async Task EndAsync(string cause)
     {
@@ -147,6 +176,10 @@ public class ListingsHiddenOrderTests : SellerPanelTestBase
                 break;
             case TradeLoss:
                 await ChangeAccountAsync(a => a.TradeEligibility = TradeEligibilitySnapshot.ELIGIBLE);
+                break;
+            case VolumeReview:
+                await ChangeAccountAsync(a => a.ActiveSellerReviewId = null);
+                await ChangeAsync(db => db.Set<MarketplaceReview>().ExecuteDeleteAsync());
                 break;
             case PrivateInventory:
                 await ChangeAccountAsync(a => (a.InventoryPrivateSince, a.InventoryPrivatePeriodId) = (null, null));
