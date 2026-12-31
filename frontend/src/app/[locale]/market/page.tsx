@@ -1,7 +1,9 @@
+import { cookies } from "next/headers";
 import { MarketHome } from "@/components/market";
 import { titleMetadata } from "@/lib/i18n/pageMetadata";
-import { parseMarketHomeQuery } from "@/lib/market/access";
+import { parseMarketHomeQuery } from "@/lib/market/homeQuery";
 import { readMarketHome } from "@/lib/market/server/marketServer";
+import { MARKET_VIEW_COOKIE, parseMarketView } from "@/lib/market/view";
 
 export const generateMetadata = titleMetadata("market");
 
@@ -12,5 +14,6 @@ export default async function MarketPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = parseMarketHomeQuery(await searchParams);
-  return <MarketHome access={await readMarketHome(query)} query={query} />;
+  const view = parseMarketView((await cookies()).get(MARKET_VIEW_COOKIE)?.value);
+  return <MarketHome access={await readMarketHome(query)} query={query} initialView={view} />;
 }

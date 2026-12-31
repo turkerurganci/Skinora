@@ -1089,7 +1089,7 @@
         },
         "marketplace": {
           "heading": "市场",
-          "body": "- 当您出售物品时，所有人都可以看到：您的 Steam 显示名称（其中的链接和类似 Steam ID 的文本会被过滤）、您加入 Skinora 的月份、信誉评分、已完成的销售数量、平均确认时间、交付率以及您在售的物品。不会显示您的 Steam ID、Steam 个人资料链接和头像。\n- 卖家确认订单后，双方可以看到对方的 Steam 个人资料。\n- 在市场订单中，买家的 Steam ID 会写入交易记录，即使账户被删除也会保留。\n- 未转为交易的订单和已关闭的商品保存 365 天，之后删除。被管理员移除的商品和审核记录将无限期保存。\n- 您在市场中输入的搜索文本和选择的筛选条件不会被记录。"
+          "body": "- 当您出售物品时，所有人都可以看到：您的 Steam 显示名称（其中的链接和类似 Steam ID 的文本会被过滤）、您加入 Skinora 的月份、信誉评分、已完成的销售数量、平均确认时间、交付率以及您在售的物品。不会显示您的 Steam ID、Steam 个人资料链接和头像。\n- 卖家确认订单后，双方可以看到对方的 Steam 个人资料。\n- 在市场订单中，买家的 Steam ID 会写入交易记录，即使账户被删除也会保留。\n- 未转为交易的订单和已关闭的商品保存 365 天，之后删除。被管理员移除的商品和审核记录将无限期保存。\n- 您在市场中输入的搜索文本和选择的筛选条件不会被记录。\n- 市场列表的显示方式（网格或列表）会保存在 Cookie 中。"
         }
       }
     },
@@ -2891,7 +2891,9 @@
       "privacy": "隐私政策",
       "support": "支持",
       "market": "市场",
-      "privateSale": "私下交易"
+      "privateSale": "私下交易",
+      "marketProduct": "商品",
+      "marketSeller": "卖家资料"
     }
   },
   "theme": {
@@ -3460,7 +3462,9 @@
       "publicProfile": "其他用户的资料",
       "other": "其他页面",
       "market": "市场",
-      "privateSale": "私下交易介绍"
+      "privateSale": "私下交易介绍",
+      "marketProduct": "市场中的商品",
+      "marketSeller": "市场中的卖家资料"
     },
     "actions": {
       "SIGN_IN_STEAM": "点击了 Steam 登录按钮",
@@ -3514,7 +3518,18 @@
       "MARKET_ORDERS_OPEN": "打开了我的订单",
       "MARKET_SELLING_OPEN": "打开了卖家面板",
       "MARKET_OFFERS_BROWSE": "点击了浏览报价",
-      "MARKET_PRODUCT_OPEN": "打开了市场商品"
+      "MARKET_PRODUCT_OPEN": "打开了市场商品",
+      "MARKET_FILTER_OPEN": "打开了筛选面板",
+      "MARKET_FILTER_CHANGE": "更改了市场筛选",
+      "MARKET_FILTER_CLEAR": "清除了筛选",
+      "MARKET_SORT_CHANGE": "更改了市场排序",
+      "MARKET_VIEW_CHANGE": "选择了网格或列表视图",
+      "MARKET_PAGE_CHANGE": "在市场中翻页",
+      "MARKET_OFFERS_SORT": "更改了报价排序",
+      "MARKET_SIMILAR_OPEN": "点击了查看类似物品",
+      "MARKET_SELLER_OPEN": "打开了卖家资料",
+      "MARKET_BUY_OPEN": "点击了购买",
+      "MARKET_LISTING_EDIT": "前往编辑自己的商品"
     },
     "actionDetails": {
       "TR": "土耳其语",
@@ -4123,7 +4138,8 @@
       "score": "评分 {score}",
       "sales": "{count} 笔销售",
       "approval": "平均 {minutes} 分钟确认",
-      "delivery": "交付率 {rate}"
+      "delivery": "交付率 {rate}",
+      "minutes": "{minutes} 分钟"
     },
     "network": {
       "label": "网络",
@@ -4168,7 +4184,8 @@
     },
     "list": {
       "results": "搜索结果",
-      "count": "{count} 种商品"
+      "count": "{count} 种商品",
+      "loading": "列表加载中"
     },
     "empty": {
       "title": "目前没有在售物品",
@@ -4178,13 +4195,146 @@
       "title": "没有符合搜索的物品",
       "action": "清除筛选"
     },
-    "congested": "由于繁忙，暂时不接受新订单；稍后会自动恢复。"
+    "congested": "由于繁忙，暂时不接受新订单；稍后会自动恢复。",
+    "view": {
+      "label": "显示方式",
+      "grid": "网格",
+      "list": "列表"
+    },
+    "sort": {
+      "label": "排序",
+      "price": "价格最低",
+      "price_desc": "价格最高",
+      "newest": "最新上架"
+    },
+    "pastEnd": {
+      "title": "这一页没有商品",
+      "action": "返回第一页"
+    },
+    "invalid": {
+      "title": "地址中的筛选条件无效",
+      "filter": "链接可能不完整或被改动过。",
+      "searchTitle": "无法进行此搜索",
+      "search": "搜索内容需为 {min}–{max} 个字符，最多 {words} 个词。"
+    },
+    "filters": {
+      "title": "筛选",
+      "open": "筛选",
+      "openCount": "筛选（{count}）",
+      "close": "关闭筛选",
+      "clear": "清除",
+      "show": "显示 {count} 种商品",
+      "showAny": "显示商品",
+      "active": "已选筛选",
+      "remove": "移除：{filter}",
+      "weapon": "武器",
+      "any": "全部",
+      "exterior": "外观",
+      "wear": "磨损值",
+      "price": "价格，USDT",
+      "seller": "卖家",
+      "trait": "特性",
+      "network": "网络",
+      "min": "最低",
+      "max": "最高",
+      "apply": "应用",
+      "topRated": "评分 {score} 及以上",
+      "fastApproval": "{minutes} 分钟内确认",
+      "errors": {
+        "order": "最低值不能大于最高值",
+        "wear": "请输入 0 到 1 之间的数字",
+        "price": "请只输入数字"
+      },
+      "chips": {
+        "search": "搜索：{text}",
+        "wearBetween": "磨损 {min} – {max}",
+        "wearFrom": "磨损不低于 {min}",
+        "wearTo": "磨损不高于 {max}",
+        "priceBetween": "{min} – {max} USDT",
+        "priceFrom": "不低于 {min} USDT",
+        "priceTo": "不高于 {max} USDT"
+      }
+    }
   },
   "marketProduct": {
-    "title": "商品"
+    "title": "商品",
+    "breadcrumb": "当前位置",
+    "sellers": "卖家数量",
+    "wearRange": "磨损范围",
+    "buy": "购买",
+    "buyNamed": "购买：{seller}，{price}",
+    "edit": "编辑",
+    "editNamed": "编辑：你的商品，{price}",
+    "own": "你的商品",
+    "box": {
+      "title": "最低报价",
+      "commission": "佣金（{rate}）",
+      "networkFee": "网络费",
+      "noFee": "无",
+      "total": "总计",
+      "note": "现在无需付款。先由卖家确认。",
+      "networkNote": "卖家接受多个网络。总计按最便宜的网络计算；你可以在下一步选择网络。",
+      "none": "目前没有人出售。",
+      "similar": "查看类似物品"
+    },
+    "sort": {
+      "label": "报价排序",
+      "price": "价格最低",
+      "wear": "磨损最低",
+      "approvalTime": "确认最快"
+    },
+    "offers": {
+      "title": "卖家报价",
+      "seller": "卖家",
+      "approval": "平均确认",
+      "delivery": "交付",
+      "wear": "磨损",
+      "details": "图案、印花",
+      "networks": "网络",
+      "price": "价格",
+      "action": "操作",
+      "pattern": "图案 {seed}",
+      "stickers": "{count} 个印花",
+      "noStickers": "无印花"
+    },
+    "pastEnd": {
+      "title": "这一页没有报价",
+      "action": "返回第一页"
+    },
+    "notFound": {
+      "title": "未找到商品",
+      "description": "链接可能不完整或被改动过。"
+    }
   },
   "marketSeller": {
-    "title": "卖家资料"
+    "title": "卖家资料",
+    "memberSince": "{month}加入",
+    "labels": {
+      "steam": "已用 Steam 登录",
+      "mobile": "已开启手机验证",
+      "selling": "正在出售"
+    },
+    "measures": {
+      "score": "评分",
+      "sales": "已完成销售",
+      "approval": "平均确认",
+      "delivery": "交付率"
+    },
+    "warning": "订单获得确认后才能看到卖家的 Steam 个人资料。如果卖家要求在 Skinora 之外付款，请告知客服团队。",
+    "own": "买家看到的你就是这样。",
+    "listings": "在售商品",
+    "listingCount": "{count} 件商品",
+    "buyNow": "立即购买",
+    "edit": "编辑",
+    "empty": "该卖家目前没有在售商品。",
+    "pastEnd": {
+      "title": "这一页没有商品",
+      "action": "返回第一页"
+    },
+    "notFound": {
+      "title": "未找到卖家",
+      "description": "链接可能不完整或被改动过。"
+    }
   },
   "marketSell": {
     "title": "出售物品"

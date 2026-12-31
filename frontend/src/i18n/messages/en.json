@@ -1089,7 +1089,7 @@
         },
         "marketplace": {
           "heading": "Marketplace",
-          "body": "- When you put an item on sale, everyone can see: your Steam display name (links and text resembling a Steam ID are filtered out), the month you joined Skinora, your reputation score, your number of completed sales, your average approval time, your delivery rate and your items on sale. Your Steam ID, Steam profile link and profile picture are not shown.\n- After the seller approves the order, the two parties see each other's Steam profile.\n- In a marketplace order the buyer's Steam ID is written to the transaction record and remains there even if the account is deleted.\n- Orders that did not become a transaction and closed listings are kept for 365 days and then deleted. Listings removed by an admin and review records are kept indefinitely.\n- The search text you type and the filters you choose on the marketplace are not recorded."
+          "body": "- When you put an item on sale, everyone can see: your Steam display name (links and text resembling a Steam ID are filtered out), the month you joined Skinora, your reputation score, your number of completed sales, your average approval time, your delivery rate and your items on sale. Your Steam ID, Steam profile link and profile picture are not shown.\n- After the seller approves the order, the two parties see each other's Steam profile.\n- In a marketplace order the buyer's Steam ID is written to the transaction record and remains there even if the account is deleted.\n- Orders that did not become a transaction and closed listings are kept for 365 days and then deleted. Listings removed by an admin and review records are kept indefinitely.\n- The search text you type and the filters you choose on the marketplace are not recorded.\n- The look of the marketplace list (grid or rows) is remembered in a cookie."
         }
       }
     },
@@ -2891,7 +2891,9 @@
       "privacy": "Privacy Policy",
       "support": "Support",
       "market": "Marketplace",
-      "privateSale": "Private sale"
+      "privateSale": "Private sale",
+      "marketProduct": "Product",
+      "marketSeller": "Seller profile"
     }
   },
   "theme": {
@@ -3460,7 +3462,9 @@
       "publicProfile": "Another user's profile",
       "other": "Another page",
       "market": "Marketplace",
-      "privateSale": "Private sale introduction"
+      "privateSale": "Private sale introduction",
+      "marketProduct": "A marketplace product",
+      "marketSeller": "A marketplace seller profile"
     },
     "actions": {
       "SIGN_IN_STEAM": "pressed the Steam sign-in button",
@@ -3514,7 +3518,18 @@
       "MARKET_ORDERS_OPEN": "Opened My orders",
       "MARKET_SELLING_OPEN": "Opened the seller panel",
       "MARKET_OFFERS_BROWSE": "Pressed Browse offers",
-      "MARKET_PRODUCT_OPEN": "Opened a marketplace product"
+      "MARKET_PRODUCT_OPEN": "Opened a marketplace product",
+      "MARKET_FILTER_OPEN": "Opened the filter panel",
+      "MARKET_FILTER_CHANGE": "Changed a marketplace filter",
+      "MARKET_FILTER_CLEAR": "Cleared the filters",
+      "MARKET_SORT_CHANGE": "Changed the marketplace order",
+      "MARKET_VIEW_CHANGE": "Chose the grid or row view",
+      "MARKET_PAGE_CHANGE": "Changed the marketplace page",
+      "MARKET_OFFERS_SORT": "Changed the order of the offers",
+      "MARKET_SIMILAR_OPEN": "Pressed See similar items",
+      "MARKET_SELLER_OPEN": "Opened a seller's profile",
+      "MARKET_BUY_OPEN": "Pressed Buy",
+      "MARKET_LISTING_EDIT": "Went to edit their own listing"
     },
     "actionDetails": {
       "TR": "Turkish",
@@ -4123,7 +4138,8 @@
       "score": "Score {score}",
       "sales": "{count, plural, one {# sale} other {# sales}}",
       "approval": "Approves in {minutes} min on average",
-      "delivery": "Delivery rate {rate}"
+      "delivery": "Delivery rate {rate}",
+      "minutes": "{minutes} min"
     },
     "network": {
       "label": "Network",
@@ -4168,7 +4184,8 @@
     },
     "list": {
       "results": "Search results",
-      "count": "{count, plural, one {# product} other {# products}}"
+      "count": "{count, plural, one {# product} other {# products}}",
+      "loading": "The list is loading"
     },
     "empty": {
       "title": "Nothing is on sale right now",
@@ -4178,13 +4195,146 @@
       "title": "No item matches your search",
       "action": "Clear filters"
     },
-    "congested": "New orders are temporarily closed because of high demand; they reopen on their own."
+    "congested": "New orders are temporarily closed because of high demand; they reopen on their own.",
+    "view": {
+      "label": "View",
+      "grid": "Grid",
+      "list": "Rows"
+    },
+    "sort": {
+      "label": "Sort",
+      "price": "Lowest price",
+      "price_desc": "Highest price",
+      "newest": "Newest"
+    },
+    "pastEnd": {
+      "title": "There are no products on this page",
+      "action": "Back to the first page"
+    },
+    "invalid": {
+      "title": "The filter in the address is not valid",
+      "filter": "The link may be incomplete or altered.",
+      "searchTitle": "This search is not possible",
+      "search": "A search can have {min}–{max} characters and at most {words} words."
+    },
+    "filters": {
+      "title": "Filter",
+      "open": "Filter",
+      "openCount": "Filter ({count})",
+      "close": "Close the filters",
+      "clear": "Clear",
+      "show": "{count, plural, one {Show # product} other {Show # products}}",
+      "showAny": "Show products",
+      "active": "Selected filters",
+      "remove": "Remove: {filter}",
+      "weapon": "Weapon",
+      "any": "All",
+      "exterior": "Wear",
+      "wear": "Wear value",
+      "price": "Price, USDT",
+      "seller": "Seller",
+      "trait": "Feature",
+      "network": "Network",
+      "min": "Min",
+      "max": "Max",
+      "apply": "Apply",
+      "topRated": "Score {score} and above",
+      "fastApproval": "Approves within {minutes} minutes",
+      "errors": {
+        "order": "The minimum cannot be greater than the maximum",
+        "wear": "Enter a number between 0 and 1",
+        "price": "Enter numbers only"
+      },
+      "chips": {
+        "search": "Search: {text}",
+        "wearBetween": "Wear {min} – {max}",
+        "wearFrom": "Wear from {min}",
+        "wearTo": "Wear up to {max}",
+        "priceBetween": "{min} – {max} USDT",
+        "priceFrom": "From {min} USDT",
+        "priceTo": "Up to {max} USDT"
+      }
+    }
   },
   "marketProduct": {
-    "title": "Product"
+    "title": "Product",
+    "breadcrumb": "You are here",
+    "sellers": "Number of sellers",
+    "wearRange": "Wear range",
+    "buy": "Buy",
+    "buyNamed": "Buy: {seller}, {price}",
+    "edit": "Edit",
+    "editNamed": "Edit: your listing, {price}",
+    "own": "Your listing",
+    "box": {
+      "title": "Cheapest offer",
+      "commission": "Commission ({rate})",
+      "networkFee": "Network fee",
+      "noFee": "None",
+      "total": "Total",
+      "note": "You do not pay now. The seller approves first.",
+      "networkNote": "The seller accepts more than one network. The total uses the cheapest one; you choose the network in the next step.",
+      "none": "Nobody is selling this right now.",
+      "similar": "See similar items"
+    },
+    "sort": {
+      "label": "Sort the offers",
+      "price": "Lowest price",
+      "wear": "Lowest wear",
+      "approvalTime": "Fastest approval"
+    },
+    "offers": {
+      "title": "Seller offers",
+      "seller": "Seller",
+      "approval": "Avg. approval",
+      "delivery": "Delivery",
+      "wear": "Wear",
+      "details": "Pattern, stickers",
+      "networks": "Network",
+      "price": "Price",
+      "action": "Action",
+      "pattern": "Pattern {seed}",
+      "stickers": "{count, plural, one {# sticker} other {# stickers}}",
+      "noStickers": "No stickers"
+    },
+    "pastEnd": {
+      "title": "There are no offers on this page",
+      "action": "Back to the first page"
+    },
+    "notFound": {
+      "title": "Product not found",
+      "description": "The link may be incomplete or altered."
+    }
   },
   "marketSeller": {
-    "title": "Seller profile"
+    "title": "Seller profile",
+    "memberSince": "Member since {month}",
+    "labels": {
+      "steam": "Signed in with Steam",
+      "mobile": "Mobile authentication on",
+      "selling": "Selling now"
+    },
+    "measures": {
+      "score": "Score",
+      "sales": "Completed sales",
+      "approval": "Average approval",
+      "delivery": "Delivery rate"
+    },
+    "warning": "The seller's Steam profile becomes visible after your order is approved. Report a seller who asks for payment outside Skinora to the support team.",
+    "own": "This is how buyers see you.",
+    "listings": "Listings",
+    "listingCount": "{count, plural, one {# listing} other {# listings}}",
+    "buyNow": "Buy now",
+    "edit": "Edit",
+    "empty": "This seller has nothing on sale right now.",
+    "pastEnd": {
+      "title": "There are no listings on this page",
+      "action": "Back to the first page"
+    },
+    "notFound": {
+      "title": "Seller not found",
+      "description": "The link may be incomplete or altered."
+    }
   },
   "marketSell": {
     "title": "Sell an item"

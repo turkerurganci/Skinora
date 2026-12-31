@@ -1,8 +1,23 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import type { ApiResponse } from "@/types/api";
-import { asMarketStatus, asProductList, marketRefusal, productsQuery } from "@/lib/market/access";
-import type { MarketAccess, MarketHomeAccess, MarketHomeQuery } from "@/lib/market/types";
+import {
+  asMarketStatus,
+  asProductList,
+  asProductPage,
+  asSellerPage,
+  marketRefusal,
+  pageRefusal,
+} from "@/lib/market/access";
+import { hasProblems, productsQuery, type MarketHomeQuery } from "@/lib/market/homeQuery";
+import { productApiPath, sellerApiPath, type OffersQuery } from "@/lib/market/pageQuery";
+import type {
+  MarketAccess,
+  MarketHomeAccess,
+  MarketPageAccess,
+  MarketProductPage,
+  MarketSellerPage,
+} from "@/lib/market/types";
 import { visitorHeaders } from "./visitorHeaders";
 
 /**
@@ -127,17 +142,49 @@ export const isMarketplaceOpen = cache(async (): Promise<boolean> => {
 
 /**
  * S24 for this visitor. Products are asked for only when MK1 let the visitor
- * in, and a refusal in between (closed, blocked) wins over what MK1 said.
+ * in, and a refusal in between (closed, blocked) wins over what MK1 said. An
+ * address that was not understood asks for no products at all.
  */
 export async function readMarketHome(query: MarketHomeQuery): Promise<MarketHomeAccess> {
   const access = await readMarketAccess();
   if (access.kind !== "open") return access;
+  if (hasProblems(query)) return { ...access, products: null, reason: "invalidQuery" };
   const read = await readMarket(`/market/products${productsQuery(query)}`, asProductList);
   if (read.ok) return { ...access, products: read.data };
   const refusal = marketRefusal(read.status, read.code);
   return refusal.kind === "failed"
     ? { ...access, products: null, reason: refusal.reason }
     : refusal;
+}
+
+/**
+ * T209 — S25 and S26 for this visitor. `path` is null for an address no product
+ * or seller can have: nothing is asked for then, but a closed marketplace and a
+ * refused country still say so first.
+ */
+async function readMarketPage<T>(
+  path: string | null,
+  parse: (data: unknown) => T | null,
+): Promise<MarketPageAccess<T>> {
+  const access = await readMarketAccess();
+  if (access.kind !== "open") return access;
+  if (path === null) return { kind: "notFound" };
+  const read = await readMarket(path, parse);
+  return read.ok ? { ...access, data: read.data } : pageRefusal(read.status, read.code);
+}
+
+export function readMarketProduct(
+  itemSlug: string | null,
+  query: OffersQuery,
+): Promise<MarketPageAccess<MarketProductPage>> {
+  return readMarketPage(itemSlug && productApiPath(itemSlug, query), asProductPage);
+}
+
+export function readMarketSeller(
+  sellerId: string | null,
+  page: number,
+): Promise<MarketPageAccess<MarketSellerPage>> {
+  return readMarketPage(sellerId && sellerApiPath(sellerId, page), asSellerPage);
 }
 
 /** Tests only: forgets what the site knew. */
