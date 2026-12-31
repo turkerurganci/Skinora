@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T209 ✓ (PR #461, doğrulama tur 2 PASS; F10): pazar yerinin liste, ürün ve satıcı profili ekranları. Kapanışta altı küçük bulgu düzeltildi; yanlış aralıkta süzgeç paneli açık kalır, kendi ilanı bilgisi sıralama ve sayfa değişiminde korunur.
+**Son güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (@@PR@@; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün sırasını korur. P2P değişmedi, geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
