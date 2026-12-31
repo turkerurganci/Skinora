@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T191 ⏳ (F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-31 — T191 ⏳ (PR #469; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

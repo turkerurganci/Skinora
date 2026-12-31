@@ -210,8 +210,8 @@ Bozmalar ayrı bir kopyada, birer birer açılarak koşuldu; çalışma ağacın
 
 ## Commit & PR
 
-- Dal: `task/T191-ilan-yonetimi`; taban `feature/pazar-yeri` `eb6f5f3f`, sonra `fd711872` (T220) dala alındı
-- PR: @@PR@@ (`--base feature/pazar-yeri`)
+- Dal: `task/T191-ilan-yonetimi`; taban `feature/pazar-yeri` `eb6f5f3f`, sonra `fd711872` (T220) ve `1051819f` (#468: belge ve fiyat testi) dala alındı
+- PR: #469 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 
 ## Notlar
