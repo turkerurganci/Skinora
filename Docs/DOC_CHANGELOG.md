@@ -201,6 +201,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.93 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır.)
+
 2026-12-31 (**T220 — v3.92 (⚠ PARA):** §3.3 sweep sonrası iade TRON'da da geçerli; §3.3 "Transfer limitleri"nde depozit tavanına giren iadeler (kapanış); §3.3a webhook satırına index tahmini; §12.10 kanıt aramasında alıcı iadesinin iki göndereni; §12.10 "TRON'un ön koşulu" yapıldı; §12.13'te iki ön koşul karşılandı.)
 
 2026-12-31 (**T190 — v3.91:** §12.3.1 "Yapıldı" notu: bütün geçişler `ListingTransitions`'ta, süresi dolmuş satırın sayılması, yeniden açılan ilanda onayın kapsamı — ⚠. §12.5: satışa koyma ve yeniden açmanın kilit altında baktıkları, eşya başına ayrı işlem. §12.9: satıcının takas denetimi — ⚠. Kapanış: "24 saatte bir" yalnız temiz sonuçta, temiz sonuç en çok 48 saatlik — ⚠; işlem koşulunun testi bütün geçişleri dolaşır.)
@@ -689,6 +691,8 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2026-12-31 (**yarıda hata veren olayın çift kaydı (v1.11; ⚠ PARA; PR #470):** §9.3'e "Tüketici yazarken" tablosu: kaydı dağıtıcı yapar; kendi kaydını yapan, `ExecuteUpdate` kullanan, işlem açan ve dışarı çağrı yapan tüketicinin uyacağı kurallar.)
+
 2026-12-29 (**T223 (v1.10; ⚠ PARA):** §13.4 yeniden yazıldı: "zincir kırılmaz" ve "kilit tekilliği sağlar" yanlıştı; zincirin koptuğu iki yol, bekçi, kuşak numarası, katalog. Örnek kod gerçeğe uyduruldu. §13.5'e "Gecikmeli iş kaybolabilir" satırı.)
 
 2026-12-29 (**T182 (v1.9):** §4 klasör ağacına `Skinora.Marketplace` ve test projesi.)
@@ -714,6 +718,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-31 (**yarıda hata veren olayın çift kaydı (`plan/11_F10.md` v1.23; PR #470):** T193'teki çift bildirim notu kapandı; yeni tüketici 09 §9.3'e uyar. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠; T210'a eksik olabilen liste. Ana dosya değişmedi.)
 

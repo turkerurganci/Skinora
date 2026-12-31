@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.10** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T223: §13.4 kendini yenileyen işlerin tek kalması ve ölünce geri gelmesi; §13.5 gecikmeli işin kaybı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.11** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — §9.3 dağıtıcı altında çalışan tüketicinin kuralları (⚠ PARA): kaydı dağıtıcı yapar, yarım kayıt düşer. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -975,6 +975,16 @@ public class TransactionCreatedNotificationHandler
 > - Dış servislere yapılan çağrılarda `EventId` bazlı idempotency key gönderilmelidir (ör: bildirim servisinde `deduplicationId`).
 > - Dış çağrı idempotent değilse, önce `MarkAsProcessed` + `SaveChanges` yapılıp ardından dış çağrı fire-and-forget/outbox ile tetiklenmelidir (at-most-once tercih ediliyorsa).
 > - Hangi stratejinin uygulanacağı akışın iş gereksinimlerine bağlıdır — çift bildirim tolere edilebilir mi yoksa kesinlikle engellenmeli mi?
+
+**Tüketici yazarken (05 §5.1 "Yarıda hata veren olay", ⚠ PARA):**
+
+| Kural | Neden |
+|---|---|
+| Kaydı dağıtıcıya bırak: satırları ve `MarkAsProcessedAsync` işaretini ekle, `SaveChanges` çağırma (bildirim ve canlı güncelleme taban sınıfları böyledir) | Tüketici dönünce hepsi birlikte yazılır, hata verirse hiçbiri yazılmaz |
+| Kendi `SaveChanges`'ini yapan tüketici, yeniden verildiğinde işi yapılmış bulup çıkar (durum denetimi ya da teklik kısıtı) | Kendi kaydı geri alınmaz; sonraki adım hata verirse olay yeniden gelir |
+| `ExecuteUpdate` / `ExecuteDelete` yalnız tekrarı zararsızsa kullanılır | Hemen yazılır, yarım olayla birlikte düşmez |
+| Kendi işlemini açan tüketici `await using` ile açar | Açık kalan işlem sıradaki olayların kayıtlarını içine alır |
+| HTTP çağrısı, canlı mesaj ve kuyruğa atma kayıttan önceyse, kayıt düşebilir | Teslim işi bu yüzden commit'ten sonra kuyruğa girer (05 §7.6) |
 
 ### 9.4 Value Object Kullanımı
 
