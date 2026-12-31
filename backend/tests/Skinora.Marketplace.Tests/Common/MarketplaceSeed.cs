@@ -46,6 +46,7 @@ public static class MarketplaceSeed
             TosAcceptedAt = DateTime.UtcNow,
             AgeConfirmedAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow.AddDays(-400),
+            SteamAccountCreatedAt = DateTime.UtcNow.AddYears(-5),
         };
         user?.Invoke(seller);
         var row = new MarketplaceAccount { UserId = seller.Id, TradeEligibility = TradeEligibilitySnapshot.ELIGIBLE };

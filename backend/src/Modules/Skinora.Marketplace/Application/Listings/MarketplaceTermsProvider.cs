@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Platform.Application.Settings;
@@ -25,6 +26,13 @@ public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
         "marketplace.listing_lifetime_days",
         "marketplace.seller_undelivered_limit",
         "marketplace.seller_undelivered_limit_new_account",
+        "marketplace.listing_limit",
+        "marketplace.listing_limit_new_account",
+        "marketplace.price_above_ratio",
+        "marketplace.price_below_ratio",
+        MarketplaceSettings.SteamPriceEnabledKey,
+        FraudPreCheckService.DormantMinAgeDaysKey,
+        FraudPreCheckService.DormantValueThresholdKey,
     ];
 
     private readonly AppDbContext _db;
@@ -77,6 +85,13 @@ public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
             SellerOrderLimit = MarketplaceSettings.ReadInt(stored, "marketplace.seller_undelivered_limit"),
             SellerOrderLimitNewAccount = MarketplaceSettings.ReadInt(
                 stored, "marketplace.seller_undelivered_limit_new_account"),
+            ListingLimit = MarketplaceSettings.ReadInt(stored, "marketplace.listing_limit"),
+            ListingLimitNewAccount = MarketplaceSettings.ReadInt(stored, "marketplace.listing_limit_new_account"),
+            PriceAboveRatio = MarketplaceSettings.ReadNumber(stored, "marketplace.price_above_ratio"),
+            PriceBelowRatio = MarketplaceSettings.ReadNumber(stored, "marketplace.price_below_ratio"),
+            ReadsSteamPrices = MarketplaceSettings.ReadFlag(stored, MarketplaceSettings.SteamPriceEnabledKey),
+            DormantMinAgeDays = ReadDormantAge(stored),
+            DormantValueThreshold = ReadDormantValue(stored),
             // Without the setting nobody is a new account, as in P2P.
             NewAccountSince = limits.NewAccountPeriodDays is { } days ? now.AddDays(-days) : DateTime.MaxValue,
             ScoredAccountsOpenedUntil = now.AddDays(-reputation.MinAccountAgeDays),
@@ -91,6 +106,17 @@ public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
             SettlementDays = settlement.SettlementDays,
         };
     }
+
+    // Read the way FraudPreCheckService does: an unusable value switches the rule off.
+    private static int? ReadDormantAge(IReadOnlyDictionary<string, string?> stored) =>
+        int.TryParse(
+            stored.GetValueOrDefault(FraudPreCheckService.DormantMinAgeDaysKey),
+            NumberStyles.Integer, CultureInfo.InvariantCulture, out var days) && days >= 0 ? days : null;
+
+    private static decimal? ReadDormantValue(IReadOnlyDictionary<string, string?> stored) =>
+        decimal.TryParse(
+            stored.GetValueOrDefault(FraudPreCheckService.DormantValueThresholdKey),
+            NumberStyles.Number, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
     private static bool IsOpenOnMarketplace(BlockchainNetwork network, IReadOnlyDictionary<string, string?> stored) =>
         network switch

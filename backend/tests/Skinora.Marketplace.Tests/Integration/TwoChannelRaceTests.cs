@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Listings;
+using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
@@ -22,22 +23,24 @@ namespace Skinora.Marketplace.Tests.Integration;
 /// keeps the other side waiting; every test here is red without it.
 /// </summary>
 /// <remarks>
-/// The marketplace side is the base class's stand-in. T190 (publish) and T193
-/// (buy) bind their real code to these tests.
+/// Publishing is the real code (T190). Buying is the base class's stand-in until T193.
 /// </remarks>
-public class TwoChannelRaceTests : TwoChannelTestBase
+public class TwoChannelRaceTests : SellingTestBase
 {
     // ---------------- one item, private sale against publish ----------------
 
     [Fact]
     public async Task Private_Sale_Against_Publish_The_Listing_First()
     {
-        await using var plain = Services();
         var rival = new OtherChannel();
         await using var services = Services(BeforeLock(rival.HoldsTheLock));
 
         var sale = OpenP2PAsync(services);
-        var listingId = await rival.RunAsync(beforeWrite => PublishAsync(plain, beforeWrite: beforeWrite), sale);
+        var listingId = await rival.RunAsync(async beforeWrite =>
+        {
+            await using var selling = Selling(null, new BeforeSql("INSERT INTO [MarketplaceListings]", beforeWrite));
+            return (await PublishOneAsync(selling)).ListingId;
+        }, sale);
         var outcome = await sale;
 
         Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
@@ -49,18 +52,18 @@ public class TwoChannelRaceTests : TwoChannelTestBase
     [Fact]
     public async Task Private_Sale_Against_Publish_The_Sale_First()
     {
-        await using var plain = Services();
-        Task<Guid?>? publish = null;
+        await using var selling = Selling();
+        var (publish, letGo) = await StartPublishingAsync(selling);
         await using var services = Services(AfterReserve(() =>
         {
-            publish = PublishAsync(plain);
+            letGo.TrySetResult();
             return GiveWayToAsync(publish);
         }));
 
         var outcome = await OpenP2PAsync(services);
 
         Assert.Equal(CreateTransactionStatus.Created, outcome.Status);
-        Assert.Null(await publish!);
+        Assert.Equal(("NOT_PUBLISHED", "ITEM_IN_PRIVATE_SALE"), (Row(await publish).Outcome, Row(await publish).Reason));
         await AssertOnOneChannelAsync();
     }
 
@@ -107,6 +110,8 @@ public class TwoChannelRaceTests : TwoChannelTestBase
     public async Task Everyone_At_Once_The_Item_Ends_On_One_Channel()
     {
         await using var services = Services();
+        await using var selling = Selling();
+        Steam.Items = Enumerable.Range(0, 8).Select(round => Item($"9000000000{round}")).ToList();
         for (var round = 0; round < 8; round++)
         {
             var asset = $"9000000000{round}";
@@ -115,7 +120,7 @@ public class TwoChannelRaceTests : TwoChannelTestBase
                 OpenP2PAsync(services, asset),
                 BuyAsync(services, listing.Id),
                 OpenP2PAsync(services, asset),
-                PublishAsync(services, asset));
+                PublishOneAsync(selling, asset: asset));
             await AssertOnOneChannelAsync(asset);
         }
     }
@@ -188,6 +193,61 @@ public class TwoChannelRaceTests : TwoChannelTestBase
             if (db.Database.CurrentTransaction is not null) await pause();
             return false;
         }
+    }
+
+    // ---------------- closing an account against publish (T190) ----------------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Closing_An_Account_Against_Publish_The_Listing_First(bool delete)
+    {
+        var rival = new OtherChannel();
+        await using var services = Services(BeforeLock(rival.HoldsTheLock));
+
+        var closing = CloseAccountAsync(services, Seller.Id, delete);
+        var listingId = await rival.RunAsync(async beforeWrite =>
+        {
+            await using var selling = Selling(null, new BeforeSql("INSERT INTO [MarketplaceListings]", beforeWrite));
+            return (await PublishOneAsync(selling)).ListingId;
+        }, closing);
+
+        Assert.True(await closing);
+        var listing = await ReadListingAsync(listingId!.Value);
+        // A paused account keeps its listings, unseen (02 §24.2); a deleted one has none open.
+        Assert.Equal(delete ? MarketplaceListingCloseReason.ACCOUNT_DELETED : null, listing.CloseReason);
+        await using var db = CreateContext();
+        Assert.False(await new ListingPublication(db, new Skinora.Fraud.Application.Account.FlaggedAccountsQuery(db))
+            .PublishedListings(await TermsAsync()).AnyAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Closing_An_Account_Against_Publish_The_Closing_First(bool delete)
+    {
+        await using var selling = Selling();
+        var (publish, letGo) = await StartPublishingAsync(selling);
+        await using var services = Services(s => s.Replace(
+            ServiceDescriptor.Scoped<IUserActiveTransactionChecker>(sp => new PausingChecker(
+                sp.GetRequiredService<AppDbContext>(),
+                () =>
+                {
+                    letGo.TrySetResult();
+                    return GiveWayToAsync(publish);
+                }))));
+
+        Assert.True(await CloseAccountAsync(services, Seller.Id, delete));
+
+        Assert.True((await publish).AccountGone);
+        Assert.Equal(0, await CountAsync<MarketplaceListing>());
+    }
+
+    private async Task<MarketplaceTerms> TermsAsync()
+    {
+        await using var services = Selling();
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMarketplaceTermsProvider>().GetAsync(default);
     }
 
     // ---------------- lock order ----------------
@@ -278,6 +338,25 @@ public class TwoChannelRaceTests : TwoChannelTestBase
         Assert.Equal(1, Inventory.Reads);
         Assert.Equal(0, await CountAsync<Transaction>());
         Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+    }
+
+    /// <summary>T190 — the same for publishing: run again without asking Steam again, then 503 <c>MARKET_BUSY</c>.</summary>
+    [Theory]
+    [InlineData(Retries, null)]
+    [InlineData(int.MaxValue, "MARKET_BUSY")]
+    public async Task A_Publish_That_Is_The_Victim_Is_Run_Again_And_Then_Says_Busy(int deadlocks, string? code)
+    {
+        var other = await SaveAsync(Listing("27348562892"));
+        var rival = new Rival(ConnectionString, other.Id, Seller.Id, deadlocks);
+        await using var selling = Selling(null, rival);
+
+        var answer = await PublishAsync(selling, (Asset, "50.00"));
+
+        Assert.Equal(code, answer.Refusal?.Code);
+        Assert.Equal(code is null ? 0 : 5, answer.RetryAfterSeconds);
+        Assert.Equal(Retries + 1, rival.LocksTaken);
+        Assert.Single(Steam.Reads);
+        Assert.Equal(code is null ? 2 : 1, await CountAsync<MarketplaceListing>());
     }
 
     /// <summary>

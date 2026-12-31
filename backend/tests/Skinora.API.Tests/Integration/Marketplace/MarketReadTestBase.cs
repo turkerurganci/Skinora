@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -64,12 +65,24 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
     }
 
     /// <summary>One request, as the proxy passes it on.</summary>
-    protected async Task<Answer> GetAsync(
-        string path, string address = Visitor, string? country = null, Guid? userId = null, string peer = Proxy)
+    protected Task<Answer> GetAsync(
+        string path, string address = Visitor, string? country = null, Guid? userId = null, string peer = Proxy) =>
+        SendAsync(HttpMethod.Get, path, null, address, country, userId, peer);
+
+    protected Task<Answer> PostAsync(string path, object body, Guid? userId) =>
+        SendAsync(HttpMethod.Post, path, JsonContent.Create(body), Visitor, null, userId, Proxy);
+
+    /// <summary>What this test puts in the place of the host's own services.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
+    }
+
+    private async Task<Answer> SendAsync(
+        HttpMethod method, string path, HttpContent? body, string address, string? country, Guid? userId, string peer)
     {
         using var client = (_host ??= CreateHost()).CreateClient(
             new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/" + path);
+        using var request = new HttpRequestMessage(method, "/api/v1/" + path) { Content = body };
         request.Headers.Add(PeerHeader, peer);
         request.Headers.Add("X-Forwarded-For", address);
         if (country is not null)
@@ -114,6 +127,7 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
             services.AddSingleton(LimiterStore);
             services.RemoveAll<IConnectionMultiplexer>();
             services.AddSingleton(Redis.Connection);
+            Configure(services);
         });
     });
 

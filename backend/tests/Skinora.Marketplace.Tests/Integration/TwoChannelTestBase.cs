@@ -144,40 +144,12 @@ public abstract class TwoChannelTestBase : IntegrationTestBase
     }
 
     /// <summary>
-    /// Stands in for the seller's publish (T190): the lock and the checks of the
-    /// 05 §12.5 table, nothing else. T190 binds its real code to the race tests
-    /// that call this and removes it.
+    /// Stands in for "Buy" (T193): the lock and the checks of the 05 §12.5 table,
+    /// nothing else. T193 binds its real code to the race tests that call this and
+    /// removes it. Locks BOTH parties: the buyer's row is what makes the buyer's own
+    /// account closing wait.
     /// </summary>
     /// <param name="beforeWrite">Runs after the checks, with the lock held.</param>
-    /// <returns>The new listing, or null when the item was taken.</returns>
-    protected async Task<Guid?> PublishAsync(
-        ServiceProvider services, string asset = Asset, Func<Task>? beforeWrite = null)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var accounts = scope.ServiceProvider.GetRequiredService<IMarketplaceAccounts>();
-
-        await accounts.EnsureAsync(Seller.Id, default);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await accounts.LockAsync([Seller.Id], default);
-        var taken = !await IsLiveAsync(db, Seller.Id)
-            || await HasOpenTransactionAsync(db, Seller.Id, asset)
-            || await db.Set<MarketplaceListing>().AnyAsync(l => l.SellerId == Seller.Id
-                && l.ItemAssetId == asset && l.Status != MarketplaceListingStatus.CLOSED);
-        if (beforeWrite is not null) await beforeWrite();
-        if (taken) return null;
-
-        var listing = Listing(asset);
-        db.Add(listing);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return listing.Id;
-    }
-
-    /// <summary>
-    /// Stands in for "Buy" (T193), the same way. Locks BOTH parties: the buyer's
-    /// row is what makes the buyer's own account closing wait.
-    /// </summary>
     /// <returns>The new order, or null when the listing could not be taken.</returns>
     protected async Task<Guid?> BuyAsync(
         ServiceProvider services, Guid listingId, Func<Task>? beforeWrite = null)

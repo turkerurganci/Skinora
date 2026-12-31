@@ -179,8 +179,8 @@ B7'nin sınadığı hâl (bir işlemde iki eş tahmin satırı) bildirimlerle ke
 
 | Kapanış koşusu | Sonuç |
 |---|---|
-| Çözüm derlemesi (`-m:2`), kol alındıktan sonra (#463, #465) | 0 hata |
-| Backend birim testleri, bütün çözüm (CI süzgeci), kol alındıktan sonra | 4148/4148 |
+| Çözüm derlemesi (`-m:2`), kol alındıktan sonra (#463, #465, #466) | 0 hata |
+| Backend birim testleri, bütün çözüm (CI süzgeci), kol alındıktan sonra | 4188/4188 |
 | Veritabanı, kol alındıktan sonra: olay sırası | 38/38 |
 | Veritabanı, kol alındıktan sonra: kaydedilemeyen transfer, webhook ucu, sıcak cüzdandan iade | 72/72 |
 | TRON servisi (vitest), kol alındıktan sonra | 998/998; tsc, eslint, prettier temiz |
@@ -200,7 +200,7 @@ B7'nin sınadığı hâl (bir işlemde iki eş tahmin satırı) bildirimlerle ke
 ## Commit & PR
 
 - Branch: `task/T220-tron-iade` (taban `feature/pazar-yeri`, `9335a28c`)
-- Commit: `3c7c90e2` yeniden üretim testleri · `6752b03e` iade · `6503a381` index tahmini · `f80af100` bozma denemelerinin gösterdiği ek testler · `dc3cdca1` tavan testlerinin örnek işlemi · `3fc7ee5c` belgeler · `85bcb940` kolun alınması
+- Commit: `3c7c90e2` yeniden üretim testleri · `6752b03e` iade · `6503a381` index tahmini · `f80af100` bozma denemelerinin gösterdiği ek testler · `dc3cdca1` tavan testlerinin örnek işlemi · `3fc7ee5c` belgeler · `85bcb940` kolun alınması · kapanış: ek testler ve yorumlar, belgeler, kayıtlar, kolun yeniden alınması (#463, #465, #466)
 - PR: #464
 
 ## Known Limitations / Follow-up
