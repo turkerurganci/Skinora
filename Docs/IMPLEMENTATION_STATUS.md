@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (@@PR@@; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün sırasını korur. P2P değişmedi, geçiş yok. Doğrulama bekliyor.
+**Son güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (PR #463; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün sırasını korur. P2P değişmedi, geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 

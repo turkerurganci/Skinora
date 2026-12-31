@@ -128,7 +128,7 @@ P2P testi değişmedi. Kendi yeni testimde bir savı sonucu gördükten sonra d�
 
 ## Commit & PR
 
-- Dal: `fix/market-read-limits` | Taban: `feature/pazar-yeri` | PR: @@PR@@
+- Dal: `fix/market-read-limits` | Taban: `feature/pazar-yeri` | PR #463
 - CI: ⏳ yönetici izler
 
 ## Known Limitations / Emin olunmayanlar
