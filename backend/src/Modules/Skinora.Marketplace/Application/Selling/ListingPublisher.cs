@@ -37,9 +37,6 @@ public sealed class ListingPublisher : IListingPublisher
 {
     public const int MaxItems = 100;
 
-    /// <summary>The database did not let the request through; it is over in seconds.</summary>
-    private const int BusyRetrySeconds = 5;
-
     /// <summary>
     /// After this many unexpected errors in a row the rest is not tried: with the
     /// database gone, a hundred items would each wait for their own timeout.
@@ -307,7 +304,7 @@ public sealed class ListingPublisher : IListingPublisher
                 }
                 catch (Exception ex) when (DeadlockRetry.IsDeadlockVictim(ex))
                 {
-                    stop = new Stop(new SellerBlocker(SellingCodes.Busy), BusyRetrySeconds);
+                    stop = new Stop(new SellerBlocker(SellingCodes.Busy), SellerEntry.BusyRetrySeconds);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

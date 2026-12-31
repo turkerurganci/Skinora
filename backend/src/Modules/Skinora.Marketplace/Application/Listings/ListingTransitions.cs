@@ -18,7 +18,8 @@ namespace Skinora.Marketplace.Application.Listings;
 /// <para>
 /// Runs inside the caller's transaction, with the seller's account row locked
 /// (05 §12.5). The caller decides whether the change is wanted (limits, prices,
-/// conditions); this class only refuses one the table does not allow.
+/// conditions); this class only refuses one the table does not allow. Without a
+/// transaction it throws; only <see cref="ExpireAsync"/> needs none.
 /// </para>
 /// <para>
 /// <b>A refusal is an answer, not an error:</b> false, null or 0. The state is asked
@@ -110,26 +111,32 @@ public sealed class ListingTransitions
     /// <param name="expectedPrice">The price the seller was looking at.</param>
     public async Task<bool> ChangePriceAsync(
         Guid sellerId, Guid listingId, decimal expectedPrice, decimal price, decimal? priceCheckedPrice,
-        DateTime nowUtc, CancellationToken cancellationToken) =>
-        await OnSale(listingId, nowUtc)
+        DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        return await OnSale(listingId, nowUtc)
             .Where(l => l.SellerId == sellerId && l.Price == expectedPrice)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(l => l.Price, price)
                 .SetProperty(l => l.PriceCheckedPrice, priceCheckedPrice)
                 .SetProperty(l => l.UpdatedAt, nowUtc),
                 cancellationToken) == 1;
+    }
 
     /// <summary><c>ACTIVE</c> → <c>ACTIVE</c>: a new end.</summary>
     /// <returns>False also for one whose time has already run out; that one is reopened.</returns>
     public async Task<bool> ExtendAsync(
-        Guid sellerId, Guid listingId, DateTime expiresAt, DateTime nowUtc, CancellationToken cancellationToken) =>
-        await OnSale(listingId, nowUtc)
+        Guid sellerId, Guid listingId, DateTime expiresAt, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        return await OnSale(listingId, nowUtc)
             .Where(l => l.SellerId == sellerId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(l => l.ExpiresAt, expiresAt)
                 .SetProperty(l => l.ExpiryNoticeSentAt, (DateTime?)null)
                 .SetProperty(l => l.UpdatedAt, nowUtc),
                 cancellationToken) == 1;
+    }
 
     // ---------------- review ----------------
 
@@ -238,14 +245,17 @@ public sealed class ListingTransitions
     /// the listing is visible is the caller's question (<see cref="IListingPublication"/>).
     /// </summary>
     public async Task<bool> ReserveAsync(
-        Guid listingId, Guid orderId, decimal priceSeen, DateTime nowUtc, CancellationToken cancellationToken) =>
-        await OnSale(listingId, nowUtc)
+        Guid listingId, Guid orderId, decimal priceSeen, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        return await OnSale(listingId, nowUtc)
             .Where(l => l.Price == priceSeen)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(l => l.Status, MarketplaceListingStatus.RESERVED)
                 .SetProperty(l => l.ActiveOrderId, orderId)
                 .SetProperty(l => l.UpdatedAt, nowUtc),
                 cancellationToken) == 1;
+    }
 
     /// <summary>
     /// The order ended for a reason that gives the listing back (02 §24.4). It returns to
@@ -316,14 +326,17 @@ public sealed class ListingTransitions
     }
 
     /// <summary>The delivery was taken back later: <c>SOLD</c> becomes <c>SELLER_DID_NOT_DELIVER</c>.</summary>
-    public async Task<bool> RevertSoldAsync(Guid listingId, DateTime nowUtc, CancellationToken cancellationToken) =>
-        await _db.Set<MarketplaceListing>()
+    public async Task<bool> RevertSoldAsync(Guid listingId, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        RequireTransaction();
+        return await _db.Set<MarketplaceListing>()
             .Where(l => l.Id == listingId && l.Status == MarketplaceListingStatus.CLOSED
                 && l.CloseReason == MarketplaceListingCloseReason.SOLD)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(l => l.CloseReason, MarketplaceListingCloseReason.SELLER_DID_NOT_DELIVER)
                 .SetProperty(l => l.UpdatedAt, nowUtc),
                 cancellationToken) == 1;
+    }
 
     // ---------------- closing ----------------
 
@@ -382,6 +395,7 @@ public sealed class ListingTransitions
     public async Task<Guid?> MoveToPrivateSaleAsync(
         Guid sellerId, string itemAssetId, DateTime nowUtc, CancellationToken cancellationToken)
     {
+        RequireTransaction();
         var listingId = await _db.Set<MarketplaceListing>()
             .Where(l => l.SellerId == sellerId && l.ItemAssetId == itemAssetId
                 && (l.Status == MarketplaceListingStatus.ACTIVE || l.Status == MarketplaceListingStatus.IN_REVIEW))
@@ -412,6 +426,7 @@ public sealed class ListingTransitions
         Guid sellerId, IReadOnlySet<string> presentAssetIds, DateTime nowUtc, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(presentAssetIds);
+        RequireTransaction();
         var open = await _db.Set<MarketplaceListing>()
             .Where(l => l.SellerId == sellerId
                 && (l.Status == MarketplaceListingStatus.ACTIVE || l.Status == MarketplaceListingStatus.IN_REVIEW))
@@ -440,6 +455,7 @@ public sealed class ListingTransitions
     public async Task CloseForDeletedAccountAsync(
         Guid sellerId, DateTime nowUtc, CancellationToken cancellationToken)
     {
+        RequireTransaction();
         await CloseAsync(
             _db.Set<MarketplaceListing>().Where(l =>
                 l.SellerId == sellerId && l.Status != MarketplaceListingStatus.CLOSED),
