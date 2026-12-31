@@ -11,6 +11,7 @@ import {
   INVENTORY_LANGUAGE,
   type InventoryFetchResult,
 } from '../trade/InventoryService.js';
+import { dropRepeatedItems } from '../trade/MarketInventoryService.js';
 import { PlatformAccountQueue, PlatformRateLimitedError } from './PlatformAccountQueue.js';
 import type { PartnerHttpClient, PartnerSession } from './PartnerInventoryFetcher.js';
 import type { PlatformHttpResponse } from './PlatformHttpClient.js';
@@ -196,6 +197,7 @@ export class MarketReadAccount {
       if (fetched.items.length === 0 || fetched.totalInventoryCount == null) {
         throw new AccountReadFailure('empty');
       }
+      if (dropRepeatedItems(fetched).repeated) throw new AccountReadFailure('incomplete', fetched);
       this.failuresInARow = 0;
       this.queue.recordAccepted();
       result = { ok: true, fetched, pages };

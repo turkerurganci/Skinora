@@ -28,6 +28,35 @@ class InventoryTotalMissingError extends SteamUnavailableError {
   }
 }
 
+/**
+ * An item came twice although as many different items as stated were sent: the
+ * list changed while it was read, so an item missing from it proves nothing.
+ */
+class InventoryRepeatsItemError extends SteamUnavailableError {
+  constructor() {
+    super('Steam sent an item twice, so the list may not be whole');
+    this.name = 'InventoryRepeatsItemError';
+  }
+}
+
+/**
+ * ⚠ PARA — the list with each item once. Rows must not be counted: an item on two pages
+ * would stand in for one that was not sent. P2P still counts rows (02 §24.1).
+ */
+export function dropRepeatedItems(fetched: InventoryFetchResult): {
+  distinct: InventoryFetchResult;
+  repeated: boolean;
+} {
+  const seen = new Set<string>();
+  const items = fetched.items.filter((item) => {
+    const id = String(item.assetid ?? item.id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return { distinct: { ...fetched, items }, repeated: items.length < fetched.items.length };
+}
+
 /** Largest inventory a marketplace read follows; a longer one is unreadable (08 §11.2). */
 export const MAX_MARKET_INVENTORY_PAGES = 10;
 
@@ -49,11 +78,16 @@ export type MarketInventoryReadResult =
 function judgeList(fetched: InventoryFetchResult): MarketInventoryReadResult {
   const total = fetched.totalInventoryCount;
   if (total == null) return { visibility: 'UNAVAILABLE', error: new InventoryTotalMissingError() };
-  const inventory = buildInventoryResponse(fetched.items);
-  const short = detectShortRead(fetched);
-  if (!short) return { visibility: 'PUBLIC', inventory: { ...inventory, complete: true } };
+  const { distinct, repeated } = dropRepeatedItems(fetched);
+  const inventory = buildInventoryResponse(distinct.items);
+  const short = detectShortRead(distinct);
+  if (!short) {
+    return repeated
+      ? { visibility: 'UNAVAILABLE', error: new InventoryRepeatsItemError() }
+      : { visibility: 'PUBLIC', inventory: { ...inventory, complete: true } };
+  }
   // Also refuses 0 items: all of them are missing then.
-  const fewMissing = (total - fetched.items.length) * 100 <= total * MAX_MISSING_PERCENT;
+  const fewMissing = (total - distinct.items.length) * 100 <= total * MAX_MISSING_PERCENT;
   return fetched.endedBySteam && fewMissing
     ? { visibility: 'PUBLIC', inventory: { ...inventory, totalCount: total, complete: false } }
     : { visibility: 'UNAVAILABLE', error: short };
@@ -161,7 +195,8 @@ export class MarketInventoryService {
       const confirmed =
         result.visibility === 'PUBLIC'
           ? !result.inventory.complete
-          : result.error instanceof InventoryShortReadError;
+          : result.error instanceof InventoryShortReadError ||
+            result.error instanceof InventoryRepeatsItemError;
       if (!confirmed) this.account.recordUnconfirmedAnswer();
     } else if (answer.reason === 'no_access' || answer.reason === 'empty') {
       const confirmed =

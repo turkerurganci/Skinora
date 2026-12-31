@@ -135,8 +135,9 @@ export interface InventoryFetchResult {
   items: CEconItem[];
   totalInventoryCount: number | null;
   /**
-   * True when the last page had items and Steam said that no page follows it.
-   * Only the marketplace reads it ({@link MarketInventoryService}).
+   * True when Steam said that no page follows the last one, which carried an
+   * `assets` list (possibly an empty one). Only the marketplace reads it
+   * ({@link MarketInventoryService}).
    */
   endedBySteam?: boolean;
 }
