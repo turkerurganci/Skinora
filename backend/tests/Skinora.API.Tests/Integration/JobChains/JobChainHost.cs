@@ -246,10 +246,7 @@ public sealed class JobChainHost : IAsyncDisposable
     /// <summary>The newest links of a chain with every state they went through, for a failure message.</summary>
     public async Task<string> HistoryAsync(Type jobType)
     {
-        await using var connection = new SqlConnection(_database);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
+        const string sql = """
             SELECT TOP 30 j.Id,
                 (SELECT p.Value FROM [HangFire].[JobParameter] p WHERE p.JobId = j.Id AND p.Name = @generation),
                 (SELECT STRING_AGG(CONCAT(CONVERT(varchar(12), s.CreatedAt, 114), ' ', s.Name, ' ' + LEFT(s.Reason, 60),
@@ -257,33 +254,51 @@ public sealed class JobChainHost : IAsyncDisposable
                     WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id)
             FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type ORDER BY j.Id DESC
             """;
-        command.Parameters.AddWithValue("@generation", JobChainFilter.GenerationParameter);
-        command.Parameters.AddWithValue("@type", $"%{jobType.FullName}%");
-        var history = new System.Text.StringBuilder();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            history.AppendLine().Append($"  link {reader[0]}, generation {reader[1]}: {reader[2]}");
-        return history.ToString();
+        var links = await ReadAsync(
+            sql,
+            [("@generation", JobChainFilter.GenerationParameter), ("@type", $"%{jobType.FullName}%")],
+            reader => $"\n  link {reader[0]}, generation {reader[1]}: {reader[2]}");
+        return string.Concat(links);
     }
 
     /// <summary>Links whose body ran to the end.</summary>
     public async Task<int> FinishedRunsAsync(Type jobType) =>
         (await JobIdsAsync(jobType, SucceededState.StateName)).Count;
 
-    public async Task<List<string>> JobIdsAsync(Type jobType, params string[] states)
-    {
-        await using var connection = new SqlConnection(_database);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText =
+    public Task<List<string>> JobIdsAsync(Type jobType, params string[] states) =>
+        ReadAsync(
             "SELECT Id FROM [HangFire].[Job] WHERE InvocationData LIKE @type "
-            + $"AND StateName IN ({string.Join(",", states.Select((_, i) => "@s" + i))}) ORDER BY Id";
-        command.Parameters.AddWithValue("@type", $"%{jobType.FullName}%");
-        for (var i = 0; i < states.Length; i++) command.Parameters.AddWithValue("@s" + i, states[i]);
-        var ids = new List<string>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync()) ids.Add(reader.GetInt64(0).ToString());
-        return ids;
+            + $"AND StateName IN ({string.Join(",", states.Select((_, i) => "@s" + i))}) ORDER BY Id",
+            [("@type", $"%{jobType.FullName}%"), .. states.Select((state, i) => ("@s" + i, state))],
+            reader => reader.GetInt64(0).ToString());
+
+    /// <summary>
+    /// Reads Hangfire's tables while the servers write them. The reads scan, so they
+    /// can deadlock with a running job: the reader offers itself as the victim and
+    /// reads again. Otherwise the test itself fails, or fails the job it watches.
+    /// </summary>
+    private async Task<List<string>> ReadAsync(
+        string sql, (string Name, string Value)[] parameters, Func<SqlDataReader, string> row)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await using var connection = new SqlConnection(_database);
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SET DEADLOCK_PRIORITY LOW; " + sql;
+                foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+                var rows = new List<string>();
+                await using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync()) rows.Add(row(reader));
+                return rows;
+            }
+            catch (SqlException ex) when (attempt < 20 && DeadlockRetry.IsDeadlockVictim(ex))
+            {
+                await Task.Delay(50);
+            }
+        }
     }
 
     public async Task WaitForRunsAsync(Type jobType, int more, TimeSpan? timeout = null)
