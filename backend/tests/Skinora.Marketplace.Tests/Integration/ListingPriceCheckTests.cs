@@ -287,6 +287,140 @@ public class ListingPriceCheckTests : AdministrationTestBase
         Assert.Equal(IN_REVIEW, (await ReadListingAsync(broken.Id)).Status);
     }
 
+    /// <summary>A seller whose row is held is set aside with all his listings; the others are checked in the same round.</summary>
+    [Fact]
+    public async Task A_Held_Seller_With_Many_Listings_Does_Not_Stop_The_Others()
+    {
+        await SetSteamPriceAsync(20m);
+        var other = await SaveOtherAsync(l => l.PublishedAt = Now.AddHours(-1));
+        var held = new List<Guid>();
+        await ChangeAsync(db =>
+        {
+            // More than one round's worth, all older than the other seller's.
+            for (var i = 0; i <= ListingPriceCheck.BatchSize; i++)
+            {
+                var listing = Listing($"27348570{i:D3}");
+                listing.PublishedAt = Now.AddDays(-2).AddMinutes(i);
+                held.Add(listing.Id);
+                db.Add(listing);
+            }
+            return Task.CompletedTask;
+        });
+        var locks = 0;
+        await using var services = Administration(
+            new ShortWait(ShortWait.AccountLock),
+            new BeforeSql(ShortWait.AccountLock, () =>
+            {
+                locks++;
+                return Task.CompletedTask;
+            }));
+        await using (var holder = CreateContext())
+        {
+            await using var transaction = await holder.Database.BeginTransactionAsync();
+            await holder.Set<MarketplaceAccount>().Where(a => a.UserId == Seller.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedAt, Now));
+
+            await RunAsync(services);
+
+            Assert.Equal((IN_REVIEW, 2), ((await ReadListingAsync(other)).Status, locks));
+        }
+
+        // The seller, not one listing of his, is left alone for five minutes.
+        await RunAsync(services);
+        Assert.Equal((2, 0), (locks, await CountReviewsAsync(held)));
+        Clock.Advance(ListingPriceCheckMemory.SetAsideFor);
+        await RunAsync(services);
+        await RunAsync(services);
+        Assert.Equal(held.Count, await CountReviewsAsync(held));
+    }
+
+    /// <summary>What a round has no time for waits for the next one: the Steam prices are read in between.</summary>
+    [Fact]
+    public async Task A_Round_Ends_When_Its_Time_Is_Up()
+    {
+        await SetSteamPriceAsync(20m);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 4; i++)
+            ids.Add((await SaveOnSaleAsync(l => l.PublishedAt = Now.AddHours(i - 9), $"2734858000{i}")).Id);
+        var step = ListingPriceCheck.RoundLimit / 2;
+        await using var services = Administration(new BeforeSql(ShortWait.AccountLock, () =>
+        {
+            Clock.Advance(step);
+            return Task.CompletedTask;
+        }));
+
+        await RunAsync(services);
+        Assert.Equal([IN_REVIEW, IN_REVIEW, ACTIVE, ACTIVE], await StatesAsync(ids));
+
+        await RunAsync(services);
+        Assert.Equal([IN_REVIEW, IN_REVIEW, IN_REVIEW, IN_REVIEW], await StatesAsync(ids));
+    }
+
+    /// <summary>
+    /// An error with the listing itself, after the seller's row was locked: his others wait
+    /// for the next round only, and the listing alone is set aside.
+    /// </summary>
+    [Fact]
+    public async Task An_Error_With_One_Listing_Does_Not_Set_Its_Seller_Aside()
+    {
+        await SetSteamPriceAsync(20m);
+        var broken = await SaveOnSaleAsync(l => l.PublishedAt = Now.AddHours(-5));
+        var next = await SaveOnSaleAsync(l => l.PublishedAt = Now.AddHours(-4), Second);
+        await using var services = Administration(new BeforeSql(
+            "[Status] = N'IN_REVIEW'", () => throw new InvalidOperationException("this listing"), times: 1));
+
+        await RunAsync(services);
+        Assert.Equal([ACTIVE, ACTIVE], await StatesAsync([broken.Id, next.Id]));
+
+        await RunAsync(services);
+        Assert.Equal([ACTIVE, IN_REVIEW], await StatesAsync([broken.Id, next.Id]));
+        Clock.Advance(ListingPriceCheckMemory.SetAsideFor);
+        await RunAsync(services);
+        Assert.Equal([IN_REVIEW, IN_REVIEW], await StatesAsync([broken.Id, next.Id]));
+    }
+
+    /// <summary>Only failures in a row end the round: one that succeeds starts the count again.</summary>
+    [Fact]
+    public async Task A_Success_Between_Failures_Keeps_The_Round_Going()
+    {
+        await SetSteamPriceAsync(20m);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 6; i++)
+            ids.Add(await SaveOtherAsync(l => l.PublishedAt = Now.AddHours(i - 9), $"2734859000{i}"));
+        var tried = 0;
+        await using var services = Administration(new BeforeSql(ShortWait.AccountLock, () =>
+            ++tried is 3 or 6 ? Task.CompletedTask : throw new InvalidOperationException("busy")));
+
+        await RunAsync(services);
+
+        Assert.Equal([ACTIVE, ACTIVE, IN_REVIEW, ACTIVE, ACTIVE, IN_REVIEW], await StatesAsync(ids));
+    }
+
+    /// <summary>A listing of a new seller.</summary>
+    private async Task<Guid> SaveOtherAsync(Action<MarketplaceListing> change, string asset = Second)
+    {
+        User other = null!;
+        await ChangeAsync(async db => other = await MarketplaceSeed.SellerAsync(db));
+        return (await SaveOnSaleAsync(l =>
+        {
+            l.SellerId = other.Id;
+            change(l);
+        }, asset)).Id;
+    }
+
+    private async Task<List<MarketplaceListingStatus>> StatesAsync(List<Guid> ids)
+    {
+        var states = new List<MarketplaceListingStatus>();
+        foreach (var id in ids) states.Add((await ReadListingAsync(id)).Status);
+        return states;
+    }
+
+    private async Task<int> CountReviewsAsync(List<Guid> listingIds)
+    {
+        await using var db = CreateContext();
+        return await db.Set<MarketplaceReview>().CountAsync(r => r.ListingId != null && listingIds.Contains(r.ListingId.Value));
+    }
+
     [Fact]
     public async Task When_Everything_Fails_The_Round_Ends_Without_An_Error()
     {

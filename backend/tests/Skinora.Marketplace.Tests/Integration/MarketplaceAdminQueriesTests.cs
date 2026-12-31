@@ -112,6 +112,52 @@ public class MarketplaceAdminQueriesTests : AdministrationTestBase
         }
     }
 
+    /// <summary>The admin took down the very listing under review: that is no removal "before" it.</summary>
+    [Fact]
+    public async Task A_Listings_Own_Removal_Is_Not_A_Previous_One()
+    {
+        var (listing, review) = await SaveInReviewAsync();
+        await using var services = Administration();
+        await RemoveAsync(services, Admin, listing.Id);
+
+        var row = Assert.Single((await QueryAsync(x => x.ListListingReviewsAsync("WITHDRAWN", FirstPage, default)))!.Items);
+
+        Assert.Equal((review.Id, 0), (row.ReviewId, row.PreviousRemovals.Count));
+    }
+
+    /// <summary>Rows of the same moment have one order: the one the pages are cut by.</summary>
+    [Theory]
+    [InlineData("PENDING")]
+    [InlineData("REJECTED")]
+    [InlineData("listings")]
+    public async Task Rows_Of_The_Same_Moment_Keep_One_Order(string list)
+    {
+        await using var services = Administration();
+        for (var i = 0; i < 8; i++)
+        {
+            var (_, review) = await SaveInReviewAsync($"2734860000{i}");
+            if (list == "REJECTED") await RejectAsync(services, Admin, review.Id);
+        }
+        await ChangeAsync(async db =>
+        {
+            await db.Set<MarketplaceReview>().ExecuteUpdateAsync(s => s.SetProperty(r => r.CreatedAt, Now));
+            await db.Set<MarketplaceListing>().ExecuteUpdateAsync(s => s.SetProperty(l => l.CreatedAt, Now));
+        });
+
+        async Task<List<Guid>> PageAsync(string page, string size) => list == "listings"
+            ? (await QueryAsync(x => x.ListListingsAsync(new AdminListingsRequest { Page = page, PageSize = size }, default)))!
+                .Items.Select(r => r.ListingId).ToList()
+            : (await QueryAsync(x => x.ListListingReviewsAsync(list, MarketPaging.Parse(page, size), default)))!
+                .Items.Select(r => r.ReviewId).ToList();
+
+        var together = await PageAsync("1", "20");
+        var oneByOne = new List<Guid>();
+        for (var page = 1; page <= 8; page++) oneByOne.AddRange(await PageAsync($"{page}", "1"));
+
+        Assert.Equal(8, together.Distinct().Count());
+        Assert.Equal(oneByOne, together);
+    }
+
     // ---------------- AD54 ----------------
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Platform.Domain.Entities;
@@ -59,6 +60,10 @@ public class AdminMarketAccessTests : MarketReadTestBase
         await context.Set<MarketplaceAccount>().Where(a => a.UserId == _seller.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.ActiveSellerReviewId, _sellerReview.Id));
     }
+
+    /// <summary>Only the wait for a seller's row is short, so that the 503 does not take half a minute.</summary>
+    protected override void Configure(IServiceCollection services) =>
+        services.ConfigureDbContext<AppDbContext>(o => o.AddInterceptors(new ShortWait(ShortWait.AccountLock)));
 
     private static bool Decides(string endpoint) => endpoint is "approve" or "reject" or "decide" or "remove";
 
@@ -156,6 +161,31 @@ public class AdminMarketAccessTests : MarketReadTestBase
             var answer = await GetAsync("admin/market/" + path, userId: _admin.Id);
             Assert.Equal((HttpStatusCode.BadRequest, "VALIDATION_ERROR"), (answer.Status, answer.ErrorCode));
         }
+    }
+
+    /// <summary>07 §13.8: 503 with the time to wait, in the header and in the body.</summary>
+    [Theory]
+    [InlineData("approve")]
+    [InlineData("reject")]
+    [InlineData("decide")]
+    [InlineData("remove")]
+    public async Task A_Seller_Whose_Row_Is_Held_Is_503_With_Retry_After(string endpoint)
+    {
+        Permissions = ["VIEW_MARKET", "MANAGE_MARKET"];
+        await using (var holder = CreateContext())
+        {
+            await using var held = await holder.Database.BeginTransactionAsync();
+            await holder.Set<MarketplaceAccount>().Where(a => a.UserId == _seller.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedAt, DateTime.UtcNow));
+
+            var answer = await AskAsync(endpoint, _admin.Id);
+
+            Assert.Equal((HttpStatusCode.ServiceUnavailable, "MARKET_BUSY"), (answer.Status, answer.ErrorCode));
+            Assert.Equal("5", answer.Headers["Retry-After"]);
+            Assert.Equal(5, JsonDocument.Parse(answer.Body).RootElement
+                .GetProperty("error").GetProperty("details").GetProperty("retryAfterSeconds").GetInt32());
+        }
+        await AssertNothingWrittenAsync();
     }
 
     [Fact]

@@ -53,6 +53,9 @@ public sealed class ListingPriceCheck : IListingPriceCheck
     /// <summary>Listings of one round; the next comes ten seconds later.</summary>
     public const int BatchSize = 100;
 
+    /// <summary>One round takes no longer than this; what is left waits for the next.</summary>
+    public static readonly TimeSpan RoundLimit = TimeSpan.FromSeconds(10);
+
     /// <summary>So many in a row say that the database, not the listing, is the trouble.</summary>
     public const int FailuresInARow = 3;
 

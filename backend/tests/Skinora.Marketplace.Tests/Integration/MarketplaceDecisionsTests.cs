@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -130,6 +131,22 @@ public class MarketplaceDecisionsTests : AdministrationTestBase
         // Also when it has been approved since: "approved at 49.99" would be untrue.
         Assert.NotNull((await ApproveAsync(services, Admin, review.Id)).Value);
         Assert.Equal(MarketAdminCodes.ReviewPriceChanged, (await ApproveAsync(services, Admin, review.Id, price)).Refusal);
+    }
+
+    /// <summary>The refusal names the price it compared with: the reviewed one, not the one asked since.</summary>
+    [Fact]
+    public async Task A_Repeated_Approval_Is_Told_The_Reviewed_Price()
+    {
+        var (listing, review) = await SaveInReviewAsync();
+        await using var services = Administration();
+        await ApproveAsync(services, Admin, review.Id);
+        Assert.True(await TransitionAsync(services, l =>
+            l.ChangePriceAsync(Seller.Id, listing.Id, 50m, 40m, null, Now, default)));
+
+        var refused = await ApproveAsync(services, Admin, review.Id, "40.00");
+
+        Assert.Equal(MarketAdminCodes.ReviewPriceChanged, refused.Refusal);
+        Assert.Equal("""{"price":"50.00"}""", JsonSerializer.Serialize(refused.Details));
     }
 
     /// <summary>07 §13.8: the same decision again is 200 with the first one, another is 409.</summary>
@@ -427,18 +444,105 @@ public class MarketplaceDecisionsTests : AdministrationTestBase
     public async Task A_Seller_Whose_Row_Is_Held_Too_Long_Is_Busy()
     {
         var (_, review) = await SaveInReviewAsync();
-        await using var services = Administration();
+        await using var services = Administration(new ShortWait(ShortWait.AccountLock));
         await using var holder = CreateContext();
         await using var held = await holder.Database.BeginTransactionAsync();
         await holder.Set<MarketplaceAccount>().Where(a => a.UserId == Seller.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedAt, Now));
 
-        await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.SetCommandTimeout(1);
-        var answer = await scope.ServiceProvider.GetRequiredService<IMarketplaceDecisions>()
-            .RejectListingAsync(Admin, review.Id, new StaffNoteRequest(Note), default);
+        var answer = await RejectAsync(services, Admin, review.Id);
 
         Assert.Equal((MarketAdminCodes.Busy, 5), (answer.Refusal, answer.RetryAfterSeconds));
+    }
+
+    /// <summary>Every read that comes before the lock may meet a held row too.</summary>
+    [Theory]
+    [InlineData("approve", "[SystemSettings]")]
+    [InlineData("approve", "[MarketplaceReviews]")]
+    [InlineData("reject", "[MarketplaceReviews]")]
+    [InlineData("decide", "[MarketplaceReviews]")]
+    [InlineData("remove", "[MarketplaceListings]")]
+    public async Task A_Row_Held_Too_Long_Before_The_Lock_Is_Busy(string decision, string table)
+    {
+        var (listing, review) = await SaveInReviewAsync();
+        var ofSeller = await SaveSellerReviewAsync();
+        await using var services = Administration(new ShortWait(table));
+        await using (var holder = CreateContext())
+        {
+            await using var held = await holder.Database.BeginTransactionAsync();
+            await (table switch
+            {
+                "[SystemSettings]" => holder.Set<SystemSetting>().ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, Now)),
+                "[MarketplaceReviews]" => holder.Set<MarketplaceReview>().ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, Now)),
+                _ => holder.Set<MarketplaceListing>().ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, Now)),
+            });
+
+            var answer = decision switch
+            {
+                "approve" => Of(await ApproveAsync(services, Admin, review.Id)),
+                "reject" => Of(await RejectAsync(services, Admin, review.Id)),
+                "decide" => Of(await DecideAsync(services, Admin, ofSeller.Id, "APPROVE")),
+                _ => Of(await RemoveAsync(services, Admin, listing.Id)),
+            };
+            Assert.Equal((MarketAdminCodes.Busy, 5), answer);
+        }
+
+        Assert.Equal(IN_REVIEW, (await ReadListingAsync(listing.Id)).Status);
+        Assert.Empty(await AuditAsync());
+
+        static (string?, int) Of<T>(AdminAnswer<T> answer) where T : class => (answer.Refusal, answer.RetryAfterSeconds);
+    }
+
+    /// <summary>Only a wait that ran out is "busy"; any other database error stays an error.</summary>
+    [Fact]
+    public async Task Another_Database_Error_Before_The_Lock_Is_Not_Called_Busy()
+    {
+        var (_, review) = await SaveInReviewAsync();
+        await using var services = Administration(new BeforeSql("[MarketplaceReviews]", async () =>
+        {
+            await using var db = CreateContext();
+            await db.Database.ExecuteSqlRawAsync("SELECT 1 / 0");
+        }));
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => RejectAsync(services, Admin, review.Id));
+
+        Assert.Equal(8134, Assert.IsType<SqlException>(error.GetBaseException()).Number);
+    }
+
+    /// <summary>The time of a decision is the one after the wait for the seller's row.</summary>
+    [Fact]
+    public async Task A_Decision_Is_Stamped_After_The_Wait()
+    {
+        var (listing, review) = await SaveInReviewAsync();
+        var waited = Now.AddMinutes(5);
+        await using var services = Administration(new BeforeSql(ShortWait.AccountLock, () =>
+        {
+            Clock.Advance(TimeSpan.FromMinutes(5));
+            return Task.CompletedTask;
+        }, times: 1));
+
+        Assert.Equal(waited, (await ApproveAsync(services, Admin, review.Id)).Value!.DecidedAt);
+        var after = await ReadListingAsync(listing.Id);
+        Assert.Equal((waited, waited.AddDays(30)), (after.PublishedAt, after.ExpiresAt));
+    }
+
+    /// <summary>06 §9.11: a deleted account leaves no review to decide on.</summary>
+    [Fact]
+    public async Task Deleting_The_Account_Withdraws_The_Sellers_Own_Review()
+    {
+        var review = await SaveSellerReviewAsync();
+        await using var services = Administration();
+
+        Assert.IsType<Users.Application.Account.AccountDeleteOutcome.Success>(await DeleteAccountAsync(services, Seller.Id));
+
+        Assert.Empty((await AskAsync<IMarketplaceAdminQueries, MarketPageDto<AdminSellerReviewDto>?>(
+            services, q => q.ListSellerReviewsAsync(null, MarketPaging.Parse(null, null), default)))!.Items);
+        foreach (var decision in new[] { "APPROVE", "REJECT" })
+            Assert.Equal(MarketAdminCodes.ReviewNotPending, (await DecideAsync(services, Admin, review.Id, decision)).Refusal);
+        Assert.Equal(MarketplaceReviewStatus.WITHDRAWN, (await ReadAsync<MarketplaceReview>(r => r.Id == review.Id)).Status);
+        Assert.Null((await ReadAsync<MarketplaceAccount>(a => a.UserId == Seller.Id)).ActiveSellerReviewId);
+        Assert.Empty(await AuditAsync());
+        Assert.Empty(Published<MarketplaceReviewResolvedEvent>());
     }
 
     /// <summary>Criterion 2, from the decision to the next sale of the same listing.</summary>

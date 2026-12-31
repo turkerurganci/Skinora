@@ -72,6 +72,19 @@ public class SellerVolumeRuleTests : AdministrationTestBase
         Assert.True(await AskAsync());
     }
 
+    /// <summary>The window is the setting, not 24 hours.</summary>
+    [Theory]
+    [InlineData("36", 30, true)]
+    [InlineData("36", 37, false)]
+    [InlineData("12", 13, false)]
+    public async Task The_Window_Is_As_Long_As_The_Setting_Says(string hours, int soldHoursAgo, bool isStopped)
+    {
+        await SetAsync("marketplace.high_volume_period_hours", hours);
+        for (var i = 0; i < 4; i++) await SaveSaleAsync(P2P, Now.AddHours(-soldHoursAgo));
+
+        Assert.Equal(isStopped, await AskAsync());
+    }
+
     /// <summary>06 §9.10: P2P counts when it is opened, the marketplace only when it is paid.</summary>
     [Fact]
     public async Task What_Was_Not_Paid_Or_Is_Not_The_Sellers_Does_Not_Count()
