@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T192 ✓ (PR #467, doğrulama tur 1 PASS; F10 G6; ⚠ PARA): ilan ve satıcı incelemeleri, sunucu tarafı. Yedi yönetici ucu (AD53–AD59), sonradan gelen Steam fiyatının ilan denetimi ve yüksek hacim kuralı. Karar, denetim kaydı ve satıcı bildirimi tek işlemde, satıcının hesap kilidi altında yazılır. Kapanışta: silinen hesabın satıcı incelemesi geri çekilir, hesap satırı tutulan satıcı fiyat denetiminde ötekileri bekletmez. Geçiş yok.
+**Son güncelleme:** 2026-12-31 — T191 ✓ (PR #469, doğrulama tur 1 PASS; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Kapanışta iki sapma düzeltildi: kesinleşmeyi bekleyen tutar yalnız mutabakatı bitmemiş satışları toplar; işaret, askı ve takas hakkının düşmesi satıcıya tek bildirimle söylenir.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -427,7 +427,7 @@
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ✓ Tamamlandı — PR #466, doğrulama tur 1 PASS (2026-12-31) |
-| T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
+| T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ✓ Tamamlandı — PR #469, doğrulama tur 1 PASS (2026-12-31) |
 | T192 | İlan ve satıcı incelemeleri | ✓ Tamamlandı — PR #467, doğrulama tur 1 PASS (2026-12-31) |
 | T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
 | T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |

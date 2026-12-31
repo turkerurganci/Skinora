@@ -25,4 +25,8 @@ public sealed class FlaggedAccountsQuery : IFlaggedAccountsQuery
 
     public IQueryable<Guid> FlaggedUserIds() =>
         _db.Set<FraudFlag>().AsNoTracking().Where(IsActiveAccountFlag).Select(f => f.UserId);
+
+    public IQueryable<ActiveAccountFlag> ActiveFlags() =>
+        _db.Set<FraudFlag>().AsNoTracking().Where(IsActiveAccountFlag)
+            .Select(f => new ActiveAccountFlag { Id = f.Id, UserId = f.UserId, CreatedAt = f.CreatedAt });
 }

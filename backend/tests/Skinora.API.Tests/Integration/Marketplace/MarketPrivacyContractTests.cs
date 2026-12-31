@@ -11,11 +11,23 @@ using Skinora.Users.Domain.Entities;
 namespace Skinora.API.Tests.Integration.Marketplace;
 
 /// <summary>
+/// Runs when no other test does. Every server of the process shares one logger: another
+/// test's server that opens or closes meanwhile takes lines away, also only those of one
+/// class, and a leak among them would not be seen.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class AloneWithTheLog
+{
+    public const string Name = "alone with the log";
+}
+
+/// <summary>
 /// T189 (3, 5, 14) — nothing that could lead to the seller's Steam account leaves
 /// the marketplace endpoints: not in an answer, a header, an error or a log line
 /// (02 §24.3, 05 §12.11, 07 §13.3). A task that adds a marketplace endpoint adds
 /// its requests to <see cref="RequestsAsync"/>.
 /// </summary>
+[Collection(AloneWithTheLog.Name)]
 public class MarketPrivacyContractTests : MarketReadTestBase
 {
     private const string RawName = "Zeynep 76561198001899998 steamcommunity.com/id/zeynep-raw";
@@ -84,6 +96,29 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         ];
     }
 
+    /// <summary>
+    /// MK9–MK11, MK13, MK14, MK17 and MK18 (T191), as <see cref="SellingRequestsAsync"/>. MK11
+    /// comes last: it takes the listing down.
+    /// </summary>
+    private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> PanelRequestsAsync(
+        Guid userId, HttpStatusCode expected = HttpStatusCode.OK, HttpStatusCode removed = HttpStatusCode.OK)
+    {
+        var assetIds = string.Join(',', _ownItems.Append(UnknownItem));
+        var price = new { listingId = _listing.Id, price = "61.00", expectedPrice = "52.00" };
+        return
+        [
+            ("prices", expected, await SendAsync(
+                HttpMethod.Put, "market/listings/prices", new { preview = true, mode = "SET", items = new[] { price } }, userId)),
+            ("extend", expected, await PostAsync("market/listings/extend", new { listingIds = new[] { _listing.Id } }, userId)),
+            ("selling", HttpStatusCode.OK, await GetAsync("market/selling", userId: userId)),
+            ("selling/listings", HttpStatusCode.OK, await GetAsync($"market/selling/listings?assetIds={assetIds}", userId: userId)),
+            ("availability", expected, await SendAsync(
+                HttpMethod.Put, "market/selling/availability", new { isSelling = true }, userId)),
+            ("selling/reopen", expected, await SendAsync(HttpMethod.Post, "market/selling/reopen", null, userId)),
+            ("remove", removed, await SendAsync(HttpMethod.Delete, $"market/listings/{_listing.Id}", null, userId)),
+        ];
+    }
+
     /// <summary>Every kind of answer the public endpoints give.</summary>
     private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> RequestsAsync()
     {
@@ -117,6 +152,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         }
         answers.AddRange(await SellingRequestsAsync(_seller.Id));
         answers.AddRange(await SellingRequestsAsync(_otherSeller.Id));
+        answers.AddRange(await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound));
+        answers.AddRange(await PanelRequestsAsync(_seller.Id));
         foreach (var path in new[] { "market/status", "market/products", product, seller })
             await Ask(path, HttpStatusCode.Forbidden, country: Banned);
         for (var i = 0; i < 60; i++)
@@ -128,6 +165,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         foreach (var path in new[] { "market/products", product, seller })
             await Ask(path, HttpStatusCode.ServiceUnavailable);
         answers.AddRange(await SellingRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
+        answers.AddRange(await PanelRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
         return answers;
     }
 
@@ -171,6 +209,28 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Assert.Equal("NOT_FOUND", others[4].Answer.Data.GetProperty("results")[0].GetProperty("reason").GetString());
     }
 
+    /// <summary>T191 — the same for the panel: the listing is on sale, and he is told it does not exist.</summary>
+    [Fact]
+    public async Task Another_Sellers_Panel_Does_Not_Know_The_Listing()
+    {
+        var others = await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound);
+
+        Assert.All(others, a => Assert.True(a.Expected == a.Answer.Status, $"{a.Name}: {a.Answer.Body}"));
+        var price = others[0].Answer.Data.GetProperty("results")[0];
+        Assert.Equal(("NOT_FOUND", JsonValueKind.Null, JsonValueKind.Null), (
+            price.GetProperty("reason").GetString(), price.GetProperty("oldPrice").ValueKind, price.GetProperty("newPrice").ValueKind));
+        Assert.Equal("NOT_FOUND", others[1].Answer.Data.GetProperty("skipped")[0].GetProperty("reason").GetString());
+        Assert.Equal(0, others[2].Answer.Data.GetProperty("listingCount").GetInt32());
+        Assert.Equal(0, others[3].Answer.Data.GetProperty("totalCount").GetInt32());
+        Assert.All(others, a => Assert.DoesNotContain(_listing.ItemAssetId, a.Answer.All, StringComparison.Ordinal));
+
+        // Nothing of the owner's changed.
+        var own = await PanelRequestsAsync(_seller.Id);
+        Assert.Equal("CHANGED", own[0].Answer.Data.GetProperty("results")[0].GetProperty("outcome").GetString());
+        Assert.Equal(3, own[3].Answer.Data.GetProperty("totalCount").GetInt32());
+        Assert.Equal("SELLER_REMOVED", own[6].Answer.Data.GetProperty("closeReason").GetString());
+    }
+
     [Fact]
     public async Task No_Answer_Leads_To_The_Sellers_Steam_Account()
     {
@@ -205,6 +265,22 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     [Fact]
     public async Task Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID()
     {
+        // No other server is there to silence the log (AloneWithTheLog). Should it have a gap
+        // all the same, what was written is checked, but proves too little.
+        string? missing = null;
+        for (var attempt = 0; attempt < LogAttempts; attempt++)
+        {
+            if (attempt > 0) Restart();
+            missing = CheckLog(await LogOfRequestsAsync());
+            if (missing is null) return;
+        }
+        Assert.Fail($"No run was logged as a whole; the last one lacks {missing}.");
+    }
+
+    private const int LogAttempts = 3;
+
+    private async Task<string> LogOfRequestsAsync()
+    {
         var log = new StringWriter();
         var before = Console.Out;
         Console.SetOut(TextWriter.Synchronized(log));
@@ -218,25 +294,44 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         {
             Console.SetOut(before);
         }
+        return log.ToString();
+    }
 
-        var lines = log.ToString().Split('\n').Where(l => l.Contains("/market/", StringComparison.Ordinal)).ToList();
-        // Requests and the refusal over the limit were logged, so the check below has something to look at.
-        Assert.Contains(lines, l => l.Contains("/api/v1/market/products", StringComparison.Ordinal));
-        Assert.Contains(lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal));
-        Assert.DoesNotContain("zqxsearch", log.ToString(), StringComparison.OrdinalIgnoreCase);
+    /// <returns>
+    /// Null when the log reaches from the first requests to the refusal of the last one and
+    /// holds every request to the seller's panel; otherwise the first thing it lacks.
+    /// </returns>
+    private string? CheckLog(string log)
+    {
+        var lines = log.Split('\n').Where(l => l.Contains("/market/", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain("zqxsearch", log, StringComparison.OrdinalIgnoreCase);
         // A SteamID the visitor typed into the address himself is the only one a path can hold.
         Assert.DoesNotContain(lines, l => l.Contains(_seller.SteamId, StringComparison.Ordinal)
             && !l.Contains($"/market/products/{_seller.SteamId}", StringComparison.Ordinal)
             && !l.Contains($"/market/sellers/{_seller.SteamId}", StringComparison.Ordinal));
-        Assert.DoesNotContain(RawName, log.ToString(), StringComparison.Ordinal);
-        // T190 (O7) — the selling endpoints were asked with these numbers. The refusal is looked for:
-        // request lines go through the process-wide logger, which a host closing in another test silences.
-        Assert.Contains(lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
-            && l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
-        Assert.All(_ownItems, id => Assert.DoesNotContain(id, log.ToString(), StringComparison.Ordinal));
-        Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(RawName, log, StringComparison.Ordinal);
+        // T190 (O7) — the selling endpoints were asked with these numbers.
+        Assert.All(_ownItems, id => Assert.DoesNotContain(id, log, StringComparison.Ordinal));
+        Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log, StringComparison.OrdinalIgnoreCase);
         var certificate = SellingStandIns.Item(OwnItem).AssetProperties[0].StringValue!;
-        Assert.DoesNotContain(certificate, log.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(certificate, log, StringComparison.OrdinalIgnoreCase);
+
+        if (!lines.Any(l => l.Contains("/api/v1/market/products", StringComparison.Ordinal))) return "the first requests";
+        // Another seller, the seller, and the seller while the marketplace is closed.
+        const int PanelRounds = 3;
+        foreach (var (method, path) in new[]
+        {
+            ("PUT", "listings/prices"), ("POST", "listings/extend"), ("GET", "selling"), ("GET", "selling/listings"),
+            ("PUT", "selling/availability"), ("POST", "selling/reopen"), ("DELETE", $"listings/{_listing.Id}"),
+        })
+        {
+            var logged = lines.Count(l => l.Contains($"\"RequestMethod\":\"{method}\"", StringComparison.Ordinal)
+                && l.Contains($"\"RequestPath\":\"/api/v1/market/{path}\"", StringComparison.Ordinal)
+                && l.Contains("\"StatusCode\":", StringComparison.Ordinal));
+            if (logged < PanelRounds) return $"{PanelRounds - logged} x {method} {path}";
+        }
+        return lines.Any(l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
+            && l.Contains("/api/v1/market/listings", StringComparison.Ordinal)) ? null : "the last refusal";
     }
 
     [Fact]
@@ -288,6 +383,34 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Fields(selling[3].Answer.Data.GetProperty("results")[0], "assetId", "outcome", "listingId", "hiddenReasons",
             "reviewReasons", "reason");
         Fields(selling[4].Answer.Data.GetProperty("results")[0], "listingId", "outcome", "hiddenReasons", "reviewReasons", "reason");
+
+        // T191 — the seller's panel.
+        await ChangeAsync(async db =>
+        {
+            db.Set<MarketplaceAccount>().Single(a => a.UserId == _seller.Id).IsSelling = false;
+            var ordered = db.Set<MarketplaceListing>().First(l => l.SellerId == _seller.Id && l.Id != _listing.Id);
+            db.Add(MarketplaceSeed.Order(ordered, _otherSeller.Id));
+            await Task.CompletedTask;
+        });
+        var panel = await PanelRequestsAsync(_seller.Id);
+        string[] reason = ["code", "until", "count", "conditions", "canReopen"];
+        Fields(panel[0].Answer.Data, "results");
+        Fields(panel[0].Answer.Data.GetProperty("results")[0], "listingId", "outcome", "oldPrice", "newPrice", "reason");
+        Fields(panel[1].Answer.Data, "extendedCount", "expiresAt", "skipped");
+        var overview = panel[2].Answer.Data;
+        Fields(overview, "isSelling", "hiddenReasons", "pendingOrders", "listedValue", "awaitingSettlementTotal",
+            "averageApprovalSeconds", "reputationScore", "hasExternalNotificationChannel", "listingCount",
+            "listingCountByNetwork", "openOrderCount");
+        Fields(overview.GetProperty("hiddenReasons")[0], reason);
+        Fields(overview.GetProperty("pendingOrders")[0], "orderId", "number", "itemName", "approvalRemainingSeconds");
+        Fields(overview.GetProperty("listingCountByNetwork")[0], "network", "count");
+        Fields(panel[3].Answer.Data, page);
+        Fields(panel[3].Answer.Data.GetProperty("items")[0], "listingId", "assetId", "itemSlug", "name", "exterior",
+            "imageUrl", "wear", "status", "isCheapest", "hiddenReasons", "closeReason", "closeNote", "canReopen", "price",
+            "cheapestOtherPrice", "expiresAt", "networks", "activeOrderId");
+        Fields(panel[4].Answer.Data, "isSelling", "hiddenReasons");
+        Fields(panel[5].Answer.Data, "visibleCount", "hiddenReasons");
+        Fields(panel[6].Answer.Data, "status", "closeReason");
     }
 
     private static void Fields(JsonElement value, params string[] names) =>

@@ -17,14 +17,17 @@ public sealed class SellerInventoryRefresh
     private readonly AppDbContext _db;
     private readonly IMarketplaceAccounts _accounts;
     private readonly ListingTransitions _listings;
+    private readonly ListingsHiddenNotices _notices;
     private readonly TimeProvider _clock;
 
     public SellerInventoryRefresh(
-        AppDbContext db, IMarketplaceAccounts accounts, ListingTransitions listings, TimeProvider clock)
+        AppDbContext db, IMarketplaceAccounts accounts, ListingTransitions listings, ListingsHiddenNotices notices,
+        TimeProvider clock)
     {
         _db = db;
         _accounts = accounts;
         _listings = listings;
+        _notices = notices;
         _clock = clock;
     }
 
@@ -68,17 +71,23 @@ public sealed class SellerInventoryRefresh
                         l => l.SellerId == sellerId && l.Status != MarketplaceListingStatus.CLOSED, token):
                     // The first private read opens the period; the next ones belong to it.
                     var periodId = Guid.NewGuid();
-                    await account
+                    var isFirst = await account
                         .Where(a => a.InventoryPrivateSince == null)
                         .ExecuteUpdateAsync(s => s
                             .SetProperty(a => a.InventoryPrivateSince, nowUtc)
                             .SetProperty(a => a.InventoryPrivatePeriodId, periodId)
-                            .SetProperty(a => a.UpdatedAt, nowUtc), token);
+                            .SetProperty(a => a.UpdatedAt, nowUtc), token) == 1;
+                    if (isFirst)
+                    {
+                        await _notices.AnnounceAsync(
+                            sellerId, MarketplaceListingsHiddenReason.INVENTORY_PRIVATE, null, nowUtc, token);
+                        await _db.SaveChangesAsync(token);
+                    }
                     break;
             }
 
             await transaction.CommitAsync(token);
             return true;
-        }, cancellationToken);
+        }, cancellationToken, _db.ChangeTracker.Clear);
     }
 }

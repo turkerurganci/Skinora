@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.32** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-31 — T192: §13.17 ilan ve satıcı incelemesi, ilan kaldırma sunucuda; ekran T213'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.33** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-31 — T191: §13.3, §13.4 ve §13.15'in ilan yönetimi sunucuda; ekran T212'de. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -967,6 +967,8 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 10. Sonuç eşya eşya gösterilir: yayınlandı / yayınlandı ama gizli + neden / incelemede / yayınlanmadı + neden. İsteğin sonucu gelmezse önce hangi eşyaların yayınlandığına bakılır, yalnız kalanlar yeniden denenir
 
 ### 13.3 Fiyat Değiştirme
+
+> **Durum (T191):** §13.3, §13.4 ve §13.15'te satıcının kendi yaptıkları ("satıştayım", gizlenen ilanları yeniden açma) sunucuda kodda; ekran (S30) T212'dedir.
 
 **Tek ilan:**
 

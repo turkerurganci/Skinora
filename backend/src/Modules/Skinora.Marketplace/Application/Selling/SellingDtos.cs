@@ -19,7 +19,11 @@ public static class SellingCodes
     public const string ListingLimitReached = "LISTING_LIMIT_REACHED";
     public const string Congested = "MARKET_CONGESTED";
 
+    public const string ListingNotFound = "LISTING_NOT_FOUND";
+    public const string ListingHasOrder = "LISTING_HAS_ORDER";
+
     // Reasons of a single row.
+    public const string ListingClosed = "LISTING_CLOSED";
     public const string InPrivateSale = "ITEM_IN_PRIVATE_SALE";
     public const string DuplicateItem = "DUPLICATE_ITEM";
     public const string NotReopenable = "LISTING_NOT_REOPENABLE";

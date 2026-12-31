@@ -62,43 +62,84 @@ public static class SellerNetworks
 /// </summary>
 public static class HiddenReasons
 {
+    public const string NoResponse = "NO_RESPONSE";
+    public const string InventoryPrivate = "INVENTORY_PRIVATE";
+    public const string OrderLimit = "ORDER_LIMIT";
+    public const string SalesBan = "SALES_BAN";
+    public const string AccountCondition = "ACCOUNT_CONDITION";
+    public const string Congested = "CONGESTED";
+
+    /// <summary>
+    /// Nothing about the seller or the networks is wrong: the item is in another sale. No
+    /// flow leaves a listing so; the answer must not say "hidden" without a reason.
+    /// </summary>
+    public const string ItemInSale = "ITEM_IN_SALE";
+
+    /// <summary>The seller lifts these (MK18); every other reason ends by itself or with MK17.</summary>
+    public static readonly IReadOnlyList<string> Reopenable = [NoResponse, InventoryPrivate];
+
     /// <param name="accepted">The networks the listing accepts.</param>
     public static IReadOnlyList<string> Of(
         SellerState seller, IReadOnlyList<PayoutAddress> addresses,
         decimal price, IReadOnlyCollection<BlockchainNetwork> accepted, MarketplaceTerms terms)
     {
-        ArgumentNullException.ThrowIfNull(seller);
-        ArgumentNullException.ThrowIfNull(terms);
-        var reasons = new List<string>();
-        var (user, account) = (seller.User, seller.Account);
-        if (!terms.IsOpen) reasons.Add("MARKETPLACE_CLOSED");
-        if (account.NoResponseSince is not null) reasons.Add("NO_RESPONSE");
-        if (account.InventoryPrivateSince is not null) reasons.Add("INVENTORY_PRIVATE");
-        if (!account.IsSelling) reasons.Add("NOT_SELLING");
-        var limit = seller.IsNew(terms) ? terms.SellerOrderLimitNewAccount : terms.SellerOrderLimit;
-        if (seller.UndeliveredOrders >= limit) reasons.Add("ORDER_LIMIT");
-        if (account.SalesBannedUntil > terms.Now) reasons.Add("SALES_BAN");
-        if (account.ActiveSellerReviewId is not null)
-            reasons.Add(seller.ReviewStatus == MarketplaceReviewStatus.REJECTED ? "SELLER_REVIEW_REJECTED" : "SELLER_REVIEW");
-        if (account.TradeEligibility != TradeEligibilitySnapshot.ELIGIBLE
-            || !user.MobileAuthenticatorVerified || user.IsSuspended || seller.IsFlagged)
-            reasons.Add("ACCOUNT_CONDITION");
-        if (OfNetworks(addresses, price, accepted, terms) is { } network) reasons.Add(network);
+        var reasons = OfSeller(seller, terms).ToList();
+        if (OfListing(addresses, price, accepted, terms) is { } network) reasons.Add(network);
         return reasons;
     }
 
+    /// <summary>What hides every listing of the seller.</summary>
+    public static IReadOnlyList<string> OfSeller(SellerState seller, MarketplaceTerms terms)
+    {
+        ArgumentNullException.ThrowIfNull(seller);
+        ArgumentNullException.ThrowIfNull(terms);
+        var reasons = new List<string>();
+        var account = seller.Account;
+        if (!terms.IsOpen) reasons.Add(SellingCodes.Closed);
+        if (account.NoResponseSince is not null) reasons.Add(NoResponse);
+        if (account.InventoryPrivateSince is not null) reasons.Add(InventoryPrivate);
+        if (!account.IsSelling) reasons.Add("NOT_SELLING");
+        var limit = seller.IsNew(terms) ? terms.SellerOrderLimitNewAccount : terms.SellerOrderLimit;
+        if (seller.UndeliveredOrders >= limit) reasons.Add(OrderLimit);
+        if (account.SalesBannedUntil > terms.Now) reasons.Add(SalesBan);
+        if (account.ActiveSellerReviewId is not null)
+            reasons.Add(seller.ReviewStatus == MarketplaceReviewStatus.REJECTED ? "SELLER_REVIEW_REJECTED" : "SELLER_REVIEW");
+        if (MissingConditions(seller, terms.Now).Count > 0) reasons.Add(AccountCondition);
+        return reasons;
+    }
+
+    /// <summary>What is behind <see cref="AccountCondition"/>, in the codes of 07 §13.5.</summary>
+    public static IReadOnlyList<string> MissingConditions(SellerState seller, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(seller);
+        var (user, account) = (seller.User, seller.Account);
+        var missing = new List<string>();
+        if (user.IsSuspended) missing.Add(TransactionErrorCodes.AccountSuspended);
+        if (!user.MobileAuthenticatorVerified) missing.Add(TransactionErrorCodes.MobileAuthenticatorRequired);
+        if (seller.IsFlagged) missing.Add(TransactionErrorCodes.AccountFlagged);
+        if (account.TradeEligibility == TradeEligibilitySnapshot.UNKNOWN)
+            missing.Add(TransactionErrorCodes.SteamUnavailable);
+        else if (account.TradeEligibility != TradeEligibilitySnapshot.ELIGIBLE)
+            missing.Add(
+                user.SteamAccountCreatedAt?.AddDays(SteamTradeEligibilityChecker.SteamTradeEligibilityWaitDays) > nowUtc
+                    ? TransactionErrorCodes.SteamAccountTooNew
+                    : TransactionErrorCodes.SteamAccountLimited);
+        return missing;
+    }
+
     /// <summary>Null when one network is enough to sell on; otherwise what is nearest to being over.</summary>
-    private static string? OfNetworks(
+    public static string? OfListing(
         IReadOnlyList<PayoutAddress> addresses, decimal price,
         IReadOnlyCollection<BlockchainNetwork> accepted, MarketplaceTerms terms)
     {
+        ArgumentNullException.ThrowIfNull(terms);
         var possible = (
             from network in terms.Networks
             join address in addresses on network.Network equals address.Network
             where accepted.Contains(network.Network) && price >= network.MinPrice
             select new { network.HasRoom, IsWaiting = SellerNetworks.IsWaiting(address, terms) }).ToList();
         if (possible.Any(n => n.HasRoom && !n.IsWaiting)) return null;
-        if (possible.Any(n => !n.IsWaiting)) return "CONGESTED";
+        if (possible.Any(n => !n.IsWaiting)) return Congested;
         return possible.Count > 0 ? "PAYOUT_ADDRESS_COOLDOWN" : "NO_SELLABLE_NETWORK";
     }
 }

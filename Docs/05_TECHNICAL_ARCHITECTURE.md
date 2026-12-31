@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.93** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §12.3.1 yönetici kararları ve yüksek hacim kuralı; §12.8 geç gelen fiyatın denetimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.94** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191 kapanışı: §12.12 hesap koşulunun üç kaynağı tek bildirimdir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1157,7 +1157,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182, T184, T188, T189, T190, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176, T177, T181, T182, T184, T188, T189, T190, T191, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 
@@ -1290,7 +1290,7 @@ Dört durum vardır. **"Gizli" bir durum değildir:** gizlenme nedenleri birden 
 - Kapanacağı yazılmış (`PendingCloseReason` dolu) `RESERVED` ilana yeni inceleme açılmaz (öneriyle kaydedildi — ⚠).
 - İlan incelemesinin nedeni yalnız fiyat, uyuyan hesap ve önceki kaldırmadır; `HIGH_VOLUME`, sıfır ya da tanımsız bayrak hata verir.
 
-**Yüksek hacim (T192):** kural `ISellerVolumeRule`'dadır; "Satın al" onu hesap kilidi altında, kendi işleminde, siparişi yazmadan önce sorar (kilidi kural almaz). Eşik **aşılınca** (eşitlik geçer) satıcı incelemesi, ilanların gizlenmesi ve iki olay çağıranın işleminde yazılır; çağıran sipariş yazmaz ama işlemi **kaydeder**. Verilmekte olan siparişin kendisi sayıma girmez (öneriyle kaydedildi — ⚠).
+**Yüksek hacim (T192):** kural `ISellerVolumeRule`'dadır; "Satın al" onu hesap kilidi altında, kendi işleminde, siparişi yazmadan önce sorar (kilidi kural almaz). Eşik **aşılınca** (eşitlik geçer) satıcı incelemesi, ilanların gizlenmesi ve iki olay çağıranın işleminde yazılır (gizlenme olayı §12.12'deki tek kapıdan geçer: satışta ilanı olmayana ve pazar yeri kapalıyken çıkmaz); çağıran sipariş yazmaz ama işlemi **kaydeder**. Verilmekte olan siparişin kendisi sayıma girmez (öneriyle kaydedildi — ⚠).
 
 #### 12.3.2 Sipariş
 
@@ -1361,7 +1361,7 @@ Dönüşüm, satıcının onayının geçtiği andır ve tek veritabanı işlemi
 
 - **P2P'de kilit pazar yeri kapalıyken de alınır.** Açma ve kapama anında iki farklı yol çalışmasın diye; bu, "açıkken ve kapalıyken aynı sonuç" ölçütünü de basitleştirir. Kilit satırı kullanıcı kaydıyla birlikte açılır (§12.2 satır 28), var olan kullanıcılara geçiş yazar (06 §9.12); böylece P2P isteği satır oluşturmaz ve iki eşzamanlı istek birincil anahtarda çarpışmaz. Satır yine de bulunamazsa oluşturulur; birincil anahtar ihlali yakalanıp satır yeniden okunur, istek 500 dönmez. **Bu adım geldi (T182):** `IMarketplaceAccounts.EnsureAsync` kendi bağlantısında çalışır, çağıranın bekleyen değişikliklerine ve veritabanı işlemine dokunmaz. Bu yüzden kilitten ve çağıran işlem `Users`'a yazmadan **önce** çağrılır; sonra çağrılırsa iki bağlantı birbirini bekler.
 - **Satır açılamazsa istek durur (T184):** bu yalnız veritabanı cevap vermezken olur; P2P isteği bugünkü veritabanı hatasıyla biter, hiçbir şey yazılmaz. Kilitsiz sürdürülmez, çünkü o zaman eşya iki kez satılabilirdi.
-- **Yapılanlar (T184):** kilit `IMarketplaceAccounts.LockAsync`'tir: açık veritabanı işlemi ister, birden çok kişiyi küçük `UserId`'den başlayarak kilitler. Tablodaki ilk iki P2P satırı ve `RESERVED` satırı, hesap kapatma ve silme bunu kullanır. **Satışa koyma ve yeniden açma da kullanır (T190):** Steam okuması ve ürün satırının açılması kilitten öncedir; sonra her eşya **kendi** veritabanı işleminde yazılır ve kilit altında hesap koşulları, pazar yerinin açık olması, açık işlem ve sipariş, açık ilan ve ilan sınırı yeniden okunur. Bir eşyanın hatası ötekileri geri almaz; art arda üç beklenmeyen hatada kalanlar denenmez. Ürün satırı kendi bağlantısında açılır, iki satıcı aynı anda açarsa tek satır kalır. "Satın al" (T193), satıcı onayı (T195) ve ilanın geri dönmesi (T197) henüz yoktur. "Satın al" **iki tarafın** satırını da kilitler; yalnız satıcınınki kilitlenirse alıcı aynı anda hesabını silebilir.
+- **Yapılanlar (T184):** kilit `IMarketplaceAccounts.LockAsync`'tir: açık veritabanı işlemi ister, birden çok kişiyi küçük `UserId`'den başlayarak kilitler. Tablodaki ilk iki P2P satırı ve `RESERVED` satırı, hesap kapatma ve silme bunu kullanır. **Satışa koyma ve yeniden açma da kullanır (T190):** Steam okuması ve ürün satırının açılması kilitten öncedir; sonra her eşya **kendi** veritabanı işleminde yazılır ve kilit altında hesap koşulları, pazar yerinin açık olması, açık işlem ve sipariş, açık ilan ve ilan sınırı yeniden okunur. Bir eşyanın hatası ötekileri geri almaz; art arda üç beklenmeyen hatada kalanlar denenmez. Ürün satırı kendi bağlantısında açılır, iki satıcı aynı anda açarsa tek satır kalır. **Fiyat, uzatma, kaldırma, "satıştayım" ve yeniden görünür yapma da kullanır (T191):** her fiyat kendi işleminde, uzatma 100 ilanlık parçalarla ve parça içinde küçük `Id`'den başlayarak yazılır; askı, pazar yerinin açık olması ve ilanın hâli kilit altında yeniden okunur. Yeniden görünür yapmanın Steam okuması kilitten öncedir. Süresi dolanı kapatan iş hesap kilidi almaz, bitişi `UPDATE`'in içinde sorar; bildirimi yazarken alır. "Satın al" (T193), satıcı onayı (T195) ve ilanın geri dönmesi (T197) henüz yoktur. "Satın al" **iki tarafın** satırını da kilitler; yalnız satıcınınki kilitlenirse alıcı aynı anda hesabını silebilir.
 - **Kilit sırası (her yerde):** `MarketplaceAccount` (küçük `UserId` önce) → `Users` → `SystemSettings` → `MarketplaceNetworkState` → `DepositRefundLimitLocks` → `MarketplaceProduct` → `MarketplaceOrder` → `MarketplaceListing` (son ikisi `Id` sırasıyla) → `MarketplaceReview` → `MarketplaceSellerFault` → `FraudFlags` → `Transactions` → `BlockchainTransactions`. Son ikisinin sırası bugünkü ödeme / iade dışlamasıyla aynıdır (§3.3). Bir adımı gerekmeyen işlem o tabloyu atlar, geri dönmez.
 - **Sıranın getirdiği kurallar:** hesap silme önce `MarketplaceAccount`'u kilitler, sonra `Users`'a yazar; aktif işlem ve açık sipariş denetimi veritabanı işleminden önce yapılır ve kilit altında yinelenir (T184), yoksa arada açılan sipariş silinmiş hesapta kalırdı. Pazar yerini kapatma siparişleri `Id` sırasıyla ve **her birini kendi veritabanı işleminde** kapatır (§12.13). Dönüşüm öteki siparişleri `Transaction`'dan önce kapatır (§12.4 adım 5). İade gönderimi ağ kilidini depozit iade kilidinden önce alır. `MarketplaceOrder.PayoutQueuedAt`, `Transactions` satırını kilitleyen veritabanı işleminde yazılmaz; o işlem bittikten sonra ayrı bir işlemde yazılır (§12.10).
 - **Kilitlenme (SQL Server 1205):** kodda `READ_COMMITTED_SNAPSHOT` ve EF yeniden deneme ayarı bulunamadı; düz okuma da kilit bekler. Kurban seçilen veritabanı işlemi baştan, en çok 2 kez, 50–250 ms rastgele arayla yeniden çalışır (öneriyle kaydedildi — ⚠); Steam okumaları yinelenmez. Üçüncüde pazar yeri isteği 503 `MARKET_BUSY` alır, iş ise sonraki turda dener. P2P isteğinde yeniden deneme yalnız yeni kilidin alındığı veritabanı işlemini kapsar; tükenirse bugünkü hata döner. Yeniden deneme tek yerdedir (`DeadlockRetry`, `Skinora.Shared`; T184).
@@ -1528,7 +1528,7 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 |---|---|---|---|
 | `MarketplaceOrderDeadlineJob` | 30 sn | Onay süresinin yarısında hatırlatır; süresi dolanı kapatır | Hatırlatma damgası ve koşullu güncelleme: ikinci kez etkisi yok |
 | `MarketplacePaymentGraceJob` | 30 sn | §12.7: önce sonucu olmayan ödeme satırlarını işler, sonra ödeme uyarısını atar, sonra iptal koşullarına bakar. Eşik altı kaldığı için iade edilmemiş satırları günde bir yeniden tartar | Sonuç, uyarı damgası, tartma zamanı ve durum koşulludur; işlenmiş satırı, uyarılmış ya da iptal olmuş işlemi seçmez |
-| `MarketplaceListingLifetimeJob` | 1 saat | 3 gün kalanlara satıcı başına **tek** bildirim; süresi dolanı `CLOSED / EXPIRED` yapar | Bildirim damgası; süresi dolan ilan iş çalışmadan da görünmez, çünkü sorgu `ExpiresAt`'e bakar |
+| `MarketplaceListingLifetimeJob` | 1 saat | 3 gün kalanlara satıcı başına **tek** bildirim; süresi dolanı `CLOSED / EXPIRED` yapar (**yapıldı, T191**; aşağıda) | Bildirim damgası; süresi dolan ilan iş çalışmadan da görünmez, çünkü sorgu `ExpiresAt`'e bakar |
 | `MarketplaceCapacityJob` | 1 dk | Ağ başına ödenmemiş toplamı ve TRON tavanını hesaplar, ağı kapatır ya da açar, alarm üretir (§12.10) | Her turda baştan hesaplanır; durum değişmediyse yazmaz |
 | `MarketplacePayoutReleaseJob` | 1 dk | Sırası gelen, yönetici onayı gerekmeyen ya da onaylanmış ödemeye yer açar; gönderilemez hâle gelenin yerini geri alır (§12.10) | `PayoutReleasedAt` bir kez yazılır; ağ kilidi iki turun aynı yeri vermesini önler |
 | `MarketplacePriceCheckJob` | 10 sn; satıcı yeni bir ürüne bakınca hemen | Fiyatı eski ya da eksik ürünün Steam fiyatını alır (**yapıldı, T188**; 08 §11.9). Tur, son 60 saniyenin boş bıraktığı kadar istek gönderir; dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrılmıştır; ardından denetlenmemiş ilanları denetler (**yapıldı, T192**; aşağıda) | Denetlenen fiyat ilana yazılır; aynı fiyat iki kez incelemeye düşmez |
@@ -1537,6 +1537,13 @@ Bütün işler Hangfire üzerinde çalışır ve durumunu veritabanından okur; 
 | `MarketplaceOutcomeReconcileJob` | 5 dk | Sonuçlanmış işlemi olup ilanı hâlâ `RESERVED` duranları tamamlar | Olay kaybolduysa düzeltir; işlem yoksa boş döner |
 | `MarketplaceSellerMetricsJob` | Her gece | Son 90 günün iki ölçüsünü ve satıcının tamamlanan satış sayısını (`CompletedSaleCount`, iki kanal, bütün geçmiş) yeniden hesaplar | Baştan hesaplar, eklemez |
 | `MarketplaceRetentionJob` | Her gece | 06 §9.11 | Silinecek satır yoksa boş döner |
+
+**İlan ömrü işi (T191):**
+
+- Bir tur, satıcının pencereye girmiş ve henüz haber verilmemiş ilanlarını tek olayda toplar; damga ile olay aynı veritabanı işlemindedir, yarıda ölen tur ikisini de yazmamıştır. Olaydaki sayı, o an 3 gün içinde bitecek bütün ilanlardır. Farklı saatlerde pencereye giren ilanlar ayrı turda, ayrı bildirimle söylenir (öneriyle kaydedildi — ⚠).
+- Siparişi süren (`RESERVED`) ilana dokunmaz; sonunu sipariş belirler.
+- Pazar yeri kapalıyken süresi dolanlar yine kapanır, bildirim gitmez: o sırada uzatılamaz. Askıdaki ya da kapatılmış hesaba da gitmez. İkisinde de damga yazılmaz; engel kalkınca, süre dolmadıysa bildirim gider (öneriyle kaydedildi — ⚠).
+- 200'lük parçalarla ilerler. Bir kaydın hatası ötekileri durdurmaz; art arda beş hatada tur biter. Sonraki tur kaldığı yerden değil, baştan başlar (backlog `LifetimeJobStartsOverAfterErrors` ⚪).
 
 **İşlem bitince ilan ne olur:** `TransactionCancelledEvent`, `TransactionTimedOutEvent`, `TransactionStatusChangedEvent` ve `PayoutCompletedEvent` tüketicisi, pazar yeri işlemiyse ilanı ve sayaçları günceller. Satıcının tamamlanan satış sayısı iki kanalı sayar: P2P işlemi tamamlanınca da bir kez artar (06 §9.3.1). P2P koduna çağrı eklenmez; olaylar zaten yayınlanıyor. İşleyici ile `MarketplaceOutcomeReconcileJob` aynı metodu çağırır.
 
@@ -1570,7 +1577,7 @@ Bugün iki ayrı kuyruk vardır (sidecar, 08 §2.6): **anonim envanter** (satıc
 | Alıcının takas denetimi | Üç ayrı Steam örneği ister. Okunan her örnek 10 dakika saklanır (öneriyle kaydedildi — ⚠): yarıda kalan denetim yeniden denemede kaldığı yerden sürer. Başka bir çağrının okumasına katılan cevap (`joined: true`) örnek sayılmaz (08 §11.2). Temiz sonuç bugünkü gibi 24 saat, "takas edemez" sonucu 10 dakika saklanır (öneriyle kaydedildi — ⚠); "okunamadı" sonucu saklanmaz. Örnekler ve "takas edemez" sonucu yalnız pazar yerinindir: P2P onları okumaz, bugünkü gibi yeniden sorar |
 | Aynı istek iki kez | Aynı istek kimliğiyle süren "Satın al" varken ikinci okuma başlamaz (07 MK19). Aynı hesabın süren pazar yeri okuması varsa ikinci istek onun sonucunu alır |
 
-**Kodda netleşenler (T186; `Skinora.Marketplace`, `IMarketplaceSteamReads`; çağıranlar: T190 satışa koyma, S27 ve yeniden açma; kalanlar T191–T197'de gelir):**
+**Kodda netleşenler (T186; `Skinora.Marketplace`, `IMarketplaceSteamReads`; çağıranlar: T190 satışa koyma, S27 ve yeniden açma; T191 gizlenen ilanları yeniden görünür yapma (MK18); kalanlar T193–T197'de gelir):**
 
 | Konu | Davranış |
 |---|---|
@@ -1773,6 +1780,16 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 - Satıcıya giden sipariş olaylarında alıcının kimliği, alıcıya giden kapanış olayında satıcının kimliği alan olarak **yoktur** ve eklenmez. `ItemName` ürünün Steam pazar adıdır, eşyanın isim etiketi asla değildir: etiket sahibinin yazdığı serbest metindir.
 - `MarketplaceOrderClosedEvent` nedeni süzülmeden taşır; alıcıya gidecek metni 07 §13.7 tablosuna göre tüketici seçer. Satıcının hesap durumundan gelen bütün nedenler harfi harfine aynı metni verir. Sıradaki teklifin yalnız fiyatı taşınır.
 - `MarketplaceListingsHiddenReason` kapalı listedir: ağ nedeni ve satıcının kendi yaptığı gizlenme değer olarak yoktur.
+- **Gizlenme olayını kim yayınlar (T191):** nedeni yazan kod, yazdığı veritabanı işleminde `ListingsHiddenNotices.AnnounceAsync`'i çağırır. O an satışta ilanı olmayan satıcıya ve pazar yeri kapalıyken olay çıkmaz. Aynı neden sürerken ikinci olay çıkmaz; neden bitip yeniden başlarsa çıkar. Nedenler birbirini susturmaz: hesabı askıda olan satıcının envanteri de gizlenirse onu ayrıca duyar, çünkü askı kalkınca ilanları açmak için yapması gereken iş odur (öneriyle kaydedildi — ⚠).
+
+| Neden | Ne zaman | Durum |
+|---|---|---|
+| `INVENTORY_PRIVATE` | Gizli envanterin **ilk** okunduğu an | Yapıldı (T191) |
+| `ACCOUNT_CONDITION` | Takas uygunluğu "uygun"dan "uygun değil"e dönünce, hesap askıya alınınca ya da işaretlenince. Üçü satıcı için **tek nedendir**: yalnız o an sürenlerin en erken başlayanı olay çıkarır (`AccountConditionNotices`), sıra ve olayların geç dağıtılması sonucu değiştirmez. Askıyı ve işareti var olan P2P olaylarının pazar yeri tüketicisi (`HiddenByAccountConditionConsumer`) çevirir; koşul o arada kalktıysa olay çıkmaz, hatası P2P'nin aynı olaydaki bildirimini durdurmaz | Yapıldı (T191) |
+| `NO_RESPONSE`, `SALES_BAN` | Damgayı yazan görev | T194 |
+| `SELLER_REVIEW` | Yüksek hacim kuralı satıcı incelemesini açınca, incelemeyi satıcıya bağlayan işlemde (`ISellerVolumeRule`, §12.3.1). Ayrı nedendir; inceleme sürerken soran sonraki satın almalar olay çıkarmaz | Yapıldı (T192; T191 tek kapıya bağladı). Kuralı soran "Satın al" T193'tedir |
+
+  Mobile Authenticator'ın kapatılması bildirim üretmez: bilgi yalnız kullanıcının kendi isteğinde yenilenir, neden panelde görünür (öneriyle kaydedildi — ⚠).
 - `MarketplaceCapacityAlertEvent` yöneticinin gelen kutusuyla birlikte `admin-money-alarm-raised` alarmını da çaldırır (`kind = notifications.market-capacity-alert-admin`). Aynı koşula ayrıca Grafana kuralı yazılmaz, yoksa iki kez bildirilir. Sağlayıcı kotası, takılan ödeme, sonucu belirsiz gönderim ve yaptırımlı hedef bu olaya girmez; kendi alarmları vardır.
 - Bildirim metninin nedene göre değişen cümleleri alıcının dilinde `MarketplaceNotificationPhrases` kaynaklarından gelir; dört dil testle zorlanır.
 
@@ -1811,7 +1828,7 @@ Tek ayar: `marketplace.enabled` (06 §9.7), kapalı başlar. Sunucuda her pazar 
 | Kapalıyken | Davranış |
 |---|---|
 | Liste, ürün, satıcı profili, yeni ilan, fiyat değişikliği, yeni sipariş | "Pazar yeri şu an kapalı" |
-| İlan kaldırma | Açık (04 §7.8) |
+| İlan kaldırma, satıcı paneli | Açık (04 §7.8; T191). Süresi dolan ilan da kapanmaya devam eder |
 | Onay bekleyen siparişler | Kapatma isteği önce ayarı commit eder, sonra siparişleri `Id` sırasıyla, her birini kendi veritabanı işleminde kapatır (`MARKETPLACE_CLOSED`). Yarıda kalırsa ya da o anda yeni bir sipariş oluşuyorsa geride kalan sipariş onaylanamaz (§12.6) ve `MarketplaceOrderDeadlineJob` onu 30 saniye içinde kapatır |
 | Onaylanmış siparişler | Ödeme, teslim, mutabakat, ödeme sırası, kesinleşme payı işleri **çalışmaya devam eder** |
 | Arka plan taraması ve fiyat işi | Durur |

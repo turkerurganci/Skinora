@@ -54,6 +54,14 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
 
     public void Dispose() => _host?.Dispose();
 
+    /// <summary>The next request starts a new server, with nothing counted yet.</summary>
+    protected void Restart()
+    {
+        _host?.Dispose();
+        _host = null;
+        LimiterStore = new InMemoryRateLimiterStore();
+    }
+
     protected override async Task SeedAsync(AppDbContext context)
     {
         await MarketplaceSeed.OpenAsync(context);
@@ -75,13 +83,18 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
     protected Task<Answer> PostAsync(string path, object body, Guid? userId) =>
         SendAsync(HttpMethod.Post, path, JsonContent.Create(body), Visitor, null, userId, Proxy);
 
+    protected Task<Answer> SendAsync(
+        HttpMethod method, string path, object? body, Guid? userId, string? reAuthToken = null) =>
+        SendAsync(method, path, body is null ? null : JsonContent.Create(body), Visitor, null, userId, Proxy, reAuthToken);
+
     /// <summary>What this test puts in the place of the host's own services.</summary>
     protected virtual void Configure(IServiceCollection services)
     {
     }
 
     private async Task<Answer> SendAsync(
-        HttpMethod method, string path, HttpContent? body, string address, string? country, Guid? userId, string peer)
+        HttpMethod method, string path, HttpContent? body, string address, string? country, Guid? userId, string peer,
+        string? reAuthToken = null)
     {
         using var client = (_host ??= CreateHost()).CreateClient(
             new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -90,6 +103,8 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
         request.Headers.Add("X-Forwarded-For", address);
         if (country is not null)
             request.Headers.Add("X-Country-Code", country);
+        if (reAuthToken is not null)
+            request.Headers.Add("X-ReAuth-Token", reAuthToken);
         if (userId is { } id)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(id));
 
