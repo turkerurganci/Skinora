@@ -63,8 +63,9 @@ public class MarketReadsContractTests
     }
 
     [Theory]
-    [InlineData("inventoryPublic", ReservedInventoryStatus.Read, 0)]
-    [InlineData("inventoryEmpty", ReservedInventoryStatus.Read, 0)]
+    [InlineData("inventoryPublic", ReservedInventoryStatus.Read, 0, true)]
+    [InlineData("inventoryNotComplete", ReservedInventoryStatus.Read, 0)]
+    [InlineData("inventoryEmpty", ReservedInventoryStatus.Read, 0, true)]
     [InlineData("inventoryWithoutTotal", ReservedInventoryStatus.Unavailable, 0)]
     [InlineData("inventoryPrivate", ReservedInventoryStatus.Private, 0)]
     [InlineData("inventoryNone", ReservedInventoryStatus.NoInventory, 0)]
@@ -72,12 +73,13 @@ public class MarketReadsContractTests
     [InlineData("inventorySteamError", ReservedInventoryStatus.Unavailable, 0)]
     [InlineData("reservationExpired", ReservedInventoryStatus.Unavailable, 0)]
     [InlineData("reservationMismatch", ReservedInventoryStatus.Unavailable, 0)]
-    public async Task Inventory(string answer, ReservedInventoryStatus status, int retryAfter)
+    public async Task Inventory(
+        string answer, ReservedInventoryStatus status, int retryAfter, bool complete = false)
     {
         var read = await Client(answer).ReadInventoryAsync(SteamId, ReservationId, default);
 
-        Assert.Equal((status, retryAfter), (read.Status, read.RetryAfterSeconds));
-        Assert.Equal(answer == "inventoryPublic", read.Items.Count > 0);
+        Assert.Equal((status, retryAfter, complete), (read.Status, read.RetryAfterSeconds, read.IsComplete));
+        Assert.Equal(answer is "inventoryPublic" or "inventoryNotComplete", read.Items.Count > 0);
     }
 
     [Fact]

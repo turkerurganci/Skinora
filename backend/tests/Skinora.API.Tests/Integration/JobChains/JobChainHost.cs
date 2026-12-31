@@ -51,7 +51,8 @@ public sealed class JobChainHost : IAsyncDisposable
         string database,
         IJobFilterProvider? extraFilters = null,
         Action<IServiceCollection>? configure = null,
-        JobChainKeeperOptions? keeperOptions = null)
+        JobChainKeeperOptions? keeperOptions = null,
+        TimeSpan? queuePollInterval = null)
     {
         // Hangfire's log provider is a static; whatever an earlier test's host left there may be disposed.
         LogProvider.SetCurrentLogProvider(new AspNetCoreLogProvider(NullLoggerFactory.Instance));
@@ -63,7 +64,7 @@ public sealed class JobChainHost : IAsyncDisposable
             PrepareSchemaIfNecessary = true,
             CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
             SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-            QueuePollInterval = TimeSpan.FromMilliseconds(200),
+            QueuePollInterval = queuePollInterval ?? TimeSpan.FromMilliseconds(200),
             UseRecommendedIsolationLevel = true,
             DisableGlobalLocks = true,
         });

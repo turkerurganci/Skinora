@@ -14,7 +14,9 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
-2026-12-31 (**T190 kapanışı — v5.16:** §24.2 "İnceleme sonucu": "çok ucuz" fiyatın onayı kalıcı değildir; kod ve 06 §3.32 böyleydi — ⚠.)
+2026-12-31 (**T190 kapanışı — v5.17:** §24.2 "İnceleme sonucu": "çok ucuz" fiyatın onayı kalıcı değildir; kod ve 06 §3.32 böyleydi — ⚠.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme, düzeltme 1 — v5.16:** §24.4 "Steam cevap vermedi" satırına ve §24.7'ye öneri (⚠, kodda yok): listesi eksik gelen satıcının ilanı onayda "görülmedi" yüzünden düşerse listeye dönmez. Kural değişmedi.)
 
 2026-12-30 (**T208 — v5.15:** §19 veri saklama satırına istisna: alıcının SteamID'si işlem kaydında kalır (06 §9.11). §24.1 istisna 8 ve 9 ile 10'un başlık kısmı uygulandı. Kural değişmedi.)
 
@@ -197,7 +199,11 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**T190 — v3.89:** §12.3.1 "Yapıldı" notu: bütün geçişler `ListingTransitions`'ta, süresi dolmuş satırın sayılması, yeniden açılan ilanda onayın kapsamı — ⚠. §12.5: satışa koyma ve yeniden açmanın kilit altında baktıkları, eşya başına ayrı işlem. §12.9: satıcının takas denetimi — ⚠. Kapanış: "24 saatte bir" yalnız temiz sonuçta, temiz sonuç en çok 48 saatlik — ⚠; işlem koşulunun testi bütün geçişleri dolaşır.)
+2026-12-31 (**T190 — v3.91:** §12.3.1 "Yapıldı" notu: bütün geçişler `ListingTransitions`'ta, süresi dolmuş satırın sayılması, yeniden açılan ilanda onayın kapsamı — ⚠. §12.5: satışa koyma ve yeniden açmanın kilit altında baktıkları, eşya başına ayrı işlem. §12.9: satıcının takas denetimi — ⚠. Kapanış: "24 saatte bir" yalnız temiz sonuçta, temiz sonuç en çok 48 saatlik — ⚠; işlem koşulunun testi bütün geçişleri dolaşır.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme, düzeltme 1 — v3.90:** §12.9 "Eksik olabilen liste": ilanın listeye dönüp yeni alıcı alması ve önerisi (⚠) yazıldı; iki kez gelen eşya.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme — v3.89:** §12.8 `MarketplacePriceCheckJob` 10 saniyede bir. §12.9 "Tek okuma", "Kesin sonuç" ve yeni "Eksik olabilen liste" satırı (⚠ PARA ⚠ öneri). §12.12 `read_not_complete` sonucu.)
 
 2026-12-31 (**T209 — v3.88 (⚠ GÜVENLİK):** §12.12: ön yüz sunucusu MK3 ve MK4'ü de ziyaretçi adına sorar; yanıtlar sayfaya alan alan kopyalanır; izleme kataloğuna iki sayfa ve on bir düğme.)
 
@@ -349,7 +355,9 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-31 (**T190 — v6.72:** §9.6 "veritabanının tutmadığı kurallar": `IN_REVIEW` ilanda `ExpiresAt` boş kuralını `ListingTransitions` tutar. Şema değişmedi.)
+2026-12-31 (**T190 — v6.73:** §9.6 "veritabanının tutmadığı kurallar": `IN_REVIEW` ilanda `ExpiresAt` boş kuralını `ListingTransitions` tutar. Şema değişmedi.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme — v6.72:** §9.7 `seller-inventory` anahtarı `v2`: kayıt listenin tam olup olmadığını taşır; eski kayıtlar okunmaz, 5 dakikada düşer. Şema değişmedi.)
 
 2026-12-30 (**T186 — v6.71:** §9.7 Redis: takas örnekleri, takas sonucu ve satıcının son envanteri için anahtar adları ve süreleri. Doğrulama tur 1 düzeltmesi: son envanter okuma zamanıyla saklanır, eski okuma yenisini ezmez. Şema değişmedi.)
 
@@ -556,7 +564,11 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-31 (**T190 — v3.86:** §11.9 sıra: bakılan ürünleri MK7 bildirir, satıcı başına 5 dakikada en çok 20 — ⚠. §11 durum satırı.)
+2026-12-31 (**T190 — v3.88:** §11.9 sıra: bakılan ürünleri MK7 bildirir, satıcı başına 5 dakikada en çok 20 — ⚠. §11 durum satırı.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme, düzeltme 1 — v3.87:** §11.9 Engel: aynı ürünün ikinci 429'unda sıra geri verilmez; her ikinci engelden sonra bir istek en uzun süredir denenmemiş ürüne gider (v3.86'nın "ötekiler öne geçer" cümlesi doğru değildi). §11.9 Hız: ikinci örnek yalnız saatler eşitse sınırı aşmaz. §11.2: farklı eşya sayılır; "son sayfa eşya taşıyor" cümlesi koda uyduruldu. ⚠ öneri.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme — v3.86:** §11.2 "Eksik olabilen liste" (%10 sınırı ve gerekçesi), `complete` alanı ve eski servisle uyum, sözleşme örneği 25, ikinci okuma hesabının eksik listesi. §11.9 Hız (3 hak bakılan ürüne, ötekiler 7), Sıra, Engel (429 alan ürün sırasını geri alır), Fiyat gelmeyen ürün, Yük. §11.10 Ö9. Değerler ⚠ öneri.)
 
 2026-12-30 (**T186 — v3.85:** §11 durum satırı, §11.1 satır 1 ve 2; §11.2'ye ortak sözleşme örnekleri ve backend'in cevap okuma kuralı. Doğrulama tur 1 düzeltmesi: `acceptKnownClean` ve `maxReads`, `requests.json`, toplamsız 200 pazar yerinde okunamadı — ⚠. Kapanış (2026-12-31): §2.2a elle silmede backend'in Redis anahtarları.)
 
@@ -691,7 +703,9 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-31 (**T190 (`plan/11_F10.md` v1.21):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠. Ana dosya değişmedi.)
+2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠. Ana dosya değişmedi.)
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme — 11_F10 v1.21:** T190'ın fiyat hızı notu kapandı; eksik olabilen envanter notu eklendi.)
 
 2026-12-31 (**T209 kapanışı (`plan/11_F10.md` v1.20):** T210'a not: kendi ilanını almayı sipariş ucu da engeller, S28 reddi yazar. Kriter değişmedi. Ana dosya değişmedi.)
 
@@ -817,6 +831,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2026-12-31 (**satışa koymadan önceki iki düzeltme:** sahte Steam'in görünürlük değerlerine `NOT_COMPLETE` eklendi.)
 
 2026-12-31 (**Çöp token düzeltmesi:** §J.2 `ethereum-monitor-refused-events`: değersiz token'ın reddi alarm çalmaz, log'da ayrı bir uyarı satırıdır.)
 

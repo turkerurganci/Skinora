@@ -30,7 +30,7 @@ public sealed class SellingStandIns
                     : SellerInventory.Unavailable));
         var memory = new Mock<IMarketplaceReadMemory>();
         memory.Setup(m => m.GetInventoryAsync(It.IsAny<Guid>())).ReturnsAsync((Guid id) =>
-            Items.TryGetValue(id, out var items) ? new StoredInventory(DateTime.UtcNow, items) : null);
+            Items.TryGetValue(id, out var items) ? new StoredInventory(DateTime.UtcNow, items, IsComplete: true) : null);
         services.Replace(ServiceDescriptor.Singleton(_reads.Object));
         services.Replace(ServiceDescriptor.Singleton(memory.Object));
         services.Replace(ServiceDescriptor.Singleton(Mock.Of<ISteamAccountLimitedProbe>(p =>

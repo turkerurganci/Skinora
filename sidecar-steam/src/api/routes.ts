@@ -4,7 +4,10 @@ import { metricsHandler } from '../metrics.js';
 import { internalKeyAuth } from './middleware.js';
 import type { InventoryReadResult, InventoryService } from '../trade/InventoryService.js';
 import { SteamUnavailableError } from '../trade/InventoryService.js';
-import type { MarketInventoryService } from '../trade/MarketInventoryService.js';
+import type {
+  MarketInventoryReadResult,
+  MarketInventoryService,
+} from '../trade/MarketInventoryService.js';
 import type {
   CommunityReadQueue,
   ReservationPart,
@@ -422,7 +425,7 @@ function inventoryGetHandler(
       }
       const read = claimReservedRead(res, queue, reservation.reservationId, 'inventory', steamId);
       if (read === undefined) return;
-      const result: InventoryReadResult =
+      const result: MarketInventoryReadResult =
         read === null
           ? {
               visibility: 'UNAVAILABLE',

@@ -415,6 +415,7 @@ function run(command: string, args: Args, now: Date): CommandOutcome {
         private: 'PRIVATE',
         unavailable: 'UNAVAILABLE',
         'no-inventory': 'NO_INVENTORY',
+        'not-complete': 'NOT_COMPLETE',
       };
       if (!map[value]) {
         throw new ControlCommandError(

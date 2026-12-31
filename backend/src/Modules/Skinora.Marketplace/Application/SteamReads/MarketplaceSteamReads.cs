@@ -59,7 +59,8 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
                 return MarketRead<SellerInventory>.Refused(MarketReadRefusalReason.Closed);
 
             if (!fresh && await _memory.GetInventoryAsync(sellerId) is { } stored)
-                return MarketRead<SellerInventory>.Of(SellerInventory.Read(stored.Items, stored.ReadAt));
+                return MarketRead<SellerInventory>.Of(
+                    SellerInventory.Read(stored.Items, stored.ReadAt, stored.IsComplete));
 
             return await ReadSellerAsync(
                 sellerId, SteamReadClass.MARKET_PUBLISH, limit, counted: true, cancellationToken);
@@ -263,7 +264,7 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
         var read = await _steam.ReadInventoryAsync(steamId, reservationId, cancellationToken);
         return read.Status switch
         {
-            ReservedInventoryStatus.Read => SellerInventory.Read(read.Items, readAt),
+            ReservedInventoryStatus.Read => SellerInventory.Read(read.Items, readAt, read.IsComplete),
             ReservedInventoryStatus.Private => SellerInventory.Private(readAt),
             ReservedInventoryStatus.NoInventory => SellerInventory.NoInventory(readAt),
             ReservedInventoryStatus.Blocked => SellerInventory.Blocked(read.RetryAfterSeconds),
@@ -280,7 +281,8 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             return inventory;
 
         if (inventory.Status == SellerInventoryStatus.Read)
-            await _memory.StoreInventoryAsync(sellerId, new StoredInventory(readAt, inventory.Items));
+            await _memory.StoreInventoryAsync(
+                sellerId, new StoredInventory(readAt, inventory.Items, inventory.IsComplete));
         else
             await _memory.ForgetInventoryAsync(sellerId, readAt);
         return inventory;
@@ -332,15 +334,15 @@ public sealed class MarketplaceSteamReads : IMarketplaceSteamReads
             {
                 OrderReads { BuyerTrade.Available: false } => "buyer_unavailable",
                 OrderReads { BuyerTrade.IsLimited: true } => "buyer_restricted",
-                OrderReads order => Word(order.Inventory.Status),
-                SellerInventory inventory => Word(inventory.Status),
+                OrderReads order => Word(order.Inventory),
+                SellerInventory inventory => Word(inventory),
                 _ => "unknown",
             });
         return read;
 
-        static string Word(SellerInventoryStatus status) => status switch
+        static string Word(SellerInventory inventory) => inventory.Status switch
         {
-            SellerInventoryStatus.Read => "read",
+            SellerInventoryStatus.Read => inventory.IsComplete ? "read" : "read_not_complete",
             SellerInventoryStatus.Private => "private",
             SellerInventoryStatus.NoInventory => "no_inventory",
             _ => "unavailable",

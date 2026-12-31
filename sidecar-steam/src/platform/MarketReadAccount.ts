@@ -11,6 +11,7 @@ import {
   INVENTORY_LANGUAGE,
   type InventoryFetchResult,
 } from '../trade/InventoryService.js';
+import { dropRepeatedItems } from '../trade/MarketInventoryService.js';
 import { PlatformAccountQueue, PlatformRateLimitedError } from './PlatformAccountQueue.js';
 import type { PartnerHttpClient, PartnerSession } from './PartnerInventoryFetcher.js';
 import type { PlatformHttpResponse } from './PlatformHttpClient.js';
@@ -26,6 +27,7 @@ import { PlatformSession, type PlatformSessionOptions } from './PlatformSession.
  *
  * Only a complete inventory with items in it counts as an answer here.
  * Everything else ends as `ok: false` and the caller reads anonymously instead
+ * (a short list is handed on with it, for the case that this read fails)
  * — also Steam's "private" / "no inventory" / "empty" shapes, whose meaning was
  * measured only for anonymous requests.
  */
@@ -71,7 +73,8 @@ export type AccountReadFailureReason =
 
 export type AccountReadResult =
   | { ok: true; fetched: InventoryFetchResult; pages: number }
-  | { ok: false; reason: AccountReadFailureReason };
+  /** `fetched`: the list Steam gave, set for `incomplete`. */
+  | { ok: false; reason: AccountReadFailureReason; fetched?: InventoryFetchResult };
 
 export type AccountHold =
   | { status: 'HELD'; release: () => void }
@@ -79,7 +82,10 @@ export type AccountHold =
   | { status: 'UNAVAILABLE' };
 
 class AccountReadFailure extends Error {
-  constructor(readonly reason: AccountReadFailureReason) {
+  constructor(
+    readonly reason: AccountReadFailureReason,
+    readonly fetched?: InventoryFetchResult,
+  ) {
     super(`marketplace account read failed: ${reason}`);
     this.name = 'AccountReadFailure';
   }
@@ -186,18 +192,23 @@ export class MarketReadAccount {
           return this.runPage(request, queueClass, notAfter, signal);
         },
       );
-      if (detectShortRead(fetched)) throw new AccountReadFailure('incomplete');
+      if (detectShortRead(fetched)) throw new AccountReadFailure('incomplete', fetched);
       // "Empty" would close all of a seller's listings (05 §12.9).
       if (fetched.items.length === 0 || fetched.totalInventoryCount == null) {
         throw new AccountReadFailure('empty');
       }
+      if (dropRepeatedItems(fetched).repeated) throw new AccountReadFailure('incomplete', fetched);
       this.failuresInARow = 0;
       this.queue.recordAccepted();
       result = { ok: true, fetched, pages };
     } catch (err) {
       const reason = failureReason(err, signal);
       if (reason === 'server_error' || reason === 'error') this.recordFailure();
-      result = { ok: false, reason };
+      result = {
+        ok: false,
+        reason,
+        fetched: err instanceof AccountReadFailure ? err.fetched : undefined,
+      };
     }
     this.onOutcome?.(queueClass, result.ok ? 'read' : result.reason);
     if (!result.ok) {

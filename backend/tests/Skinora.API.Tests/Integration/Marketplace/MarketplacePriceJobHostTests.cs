@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -14,6 +15,7 @@ using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.SteamMarket;
 using Skinora.Shared.Tests.Integration;
+using Xunit.Abstractions;
 
 namespace Skinora.API.Tests.Integration.Marketplace;
 
@@ -128,9 +130,10 @@ public class MarketplacePriceClientCompositionTests : IClassFixture<HangfireBypa
 /// T188 — two backend instances on one database, each with a real Hangfire server and
 /// its own memory: together they stay within the rate of one.
 /// </summary>
-public class MarketplacePriceJobInstancesTests : IntegrationTestBase
+public class MarketplacePriceJobInstancesTests(ITestOutputHelper output) : IntegrationTestBase
 {
     private readonly ScriptedSteam _steam = new();
+    private readonly ITestOutputHelper _output = output;
 
     protected override async Task SeedAsync(AppDbContext context)
     {
@@ -142,7 +145,7 @@ public class MarketplacePriceJobInstancesTests : IntegrationTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task Two_Instances_Together_Send_10_Requests_A_Minute()
+    public async Task Two_Instances_Together_Send_7_Requests_A_Minute_When_Nobody_Looks()
     {
         // Slow answers keep a run open while the other instance's runs come and go.
         _steam.Answer = _ =>
@@ -168,16 +171,77 @@ public class MarketplacePriceJobInstancesTests : IntegrationTestBase
         await JobChainHost.WaitUntilAsync(
             async () => await first.LiveLinksAsync(typeof(MarketplacePriceCheckJob)) == 0,
             TimeSpan.FromSeconds(50), "the runs did not end");
-        Assert.Equal(10, _steam.Asked.Count);
-        Assert.Equal(10, _steam.Asked.Distinct().Count());
+        Assert.Equal(7, _steam.Asked.Count);
+        Assert.Equal(7, _steam.Asked.Distinct().Count());
         await using var db = CreateContext();
-        Assert.Equal(10, await db.Set<MarketplaceProduct>().CountAsync(p => p.SteamPrice == 13.10m));
+        Assert.Equal(7, await db.Set<MarketplaceProduct>().CountAsync(p => p.SteamPrice == 13.10m));
     }
 
-    private JobChainHost Instance() => new(ConnectionString, configure: services =>
+    /// <summary>
+    /// 08 §11.9 — with the live queue setting (a worker looks into the queue every 15 s):
+    /// the run a look starts is signalled to the workers, it does not wait for that.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task A_Looked_At_Price_Comes_Within_Seconds_Although_The_Backlog_Is_Full()
+    {
+        Guid product;
+        await using (var db = CreateContext())
+        {
+            var viewed = MarketplaceSeed.Product("viewed");
+            viewed.SteamPriceFetchedAt = viewed.SteamPriceAttemptedAt = DateTime.UtcNow.AddHours(-25);
+            db.Add(viewed);
+            await db.SaveChangesAsync();
+            product = viewed.Id;
+        }
+        await using var host = Instance(queuePollInterval: TimeSpan.FromSeconds(15));
+        await host.StartAsync(withKeeper: false, withHooks: false);
+        using var scope = host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IBackgroundJobScheduler>()
+            .Enqueue<MarketplacePriceCheckJob>(job => job.Execute());
+        await JobChainHost.WaitUntilAsync(
+            () => Task.FromResult(_steam.Asked.Count == 7), TimeSpan.FromSeconds(50), "the backlog run did not start");
+
+        var looked = Stopwatch.StartNew();
+        scope.ServiceProvider.GetRequiredService<ISteamPriceRequests>().Request([product]);
+        await JobChainHost.WaitUntilAsync(
+            () => Task.FromResult(_steam.Asked.Contains("viewed")), TimeSpan.FromSeconds(50), "nobody asked");
+
+        _output.WriteLine($"asked {looked.Elapsed.TotalSeconds:F1} s after the look");
+        Assert.InRange(looked.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>The delayed job of a 429 goes through Hangfire's storage and back with its exact stamps.</summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_Returned_Turn_Survives_The_Job_Storage(bool triedBefore)
+    {
+        var stamp = new DateTime(2026, 12, 31, 1, 2, 3, DateTimeKind.Utc).AddTicks(1234567);
+        DateTime? turn = triedBefore ? stamp.AddDays(-1).AddTicks(1) : null;
+        await using var db = CreateContext();
+        var product = await db.Set<MarketplaceProduct>().FirstAsync();
+        await db.Set<MarketplaceProduct>().Where(p => p.Id == product.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SteamPriceAttemptedAt, stamp));
+        await using var host = Instance();
+        await host.StartAsync(withKeeper: false, withHooks: false);
+
+        using var scope = host.Services.CreateScope();
+        var (id, stampTicks, turnTicks) = (product.Id, stamp.Ticks, turn?.Ticks);
+        scope.ServiceProvider.GetRequiredService<IBackgroundJobScheduler>().Schedule<SteamPriceTurns>(
+            turns => turns.Return(id, stampTicks, turnTicks), TimeSpan.FromMilliseconds(100));
+
+        await JobChainHost.WaitUntilAsync(
+            async () => await db.Set<MarketplaceProduct>().AsNoTracking()
+                .AnyAsync(p => p.Id == id && p.SteamPriceAttemptedAt == turn),
+            TimeSpan.FromSeconds(50), "the turn did not come back");
+    }
+
+    private JobChainHost Instance(TimeSpan? queuePollInterval = null) => new(ConnectionString, configure: services =>
     {
         services.AddSingleton<ISteamMarketSpareCapacity>(new SteamMarketRateLimiter(20, TimeProvider.System));
         services.AddMarketplaceModule();
         services.AddHttpClient(PricingRegistration.SteamClientName).ConfigurePrimaryHttpMessageHandler(() => _steam);
-    });
+    }, queuePollInterval: queuePollInterval);
 }

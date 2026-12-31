@@ -131,6 +131,13 @@ public class HttpReservedSteamReadsTests
         { 200, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + ",{\"classId\":\"2\",\"tradable\":true}],\"totalCount\":2}" },
         { 200, "{\"visibility\":\"PUBLIC\",\"items\":[{\"assetId\":1,\"classId\":\"2\",\"tradable\":true}],\"totalCount\":1}" },
         { 200, "{\"visibility\":\"PUBLIC\",\"items\":[{\"assetId\":\"1\",\"classId\":\"2\"}],\"totalCount\":1}" },
+        // "complete" and the total say different things; or 0 items that may not be all.
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + "],\"totalCount\":2,\"complete\":true}" },
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + "],\"totalCount\":1,\"complete\":false}" },
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + "],\"totalCount\":0,\"complete\":false}" },
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + "],\"complete\":false}" },
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[],\"totalCount\":2,\"complete\":false}" },
+        { 200, "{\"visibility\":\"PUBLIC\",\"items\":[],\"totalCount\":0}" },
         // Samples that were not granted, or are no number of samples.
         { 200, "{\"limited\":false,\"samples\":4,\"source\":\"live\"}" },
         { 200, "{\"limited\":false,\"samples\":-1,\"source\":\"live\"}" },
@@ -148,6 +155,23 @@ public class HttpReservedSteamReadsTests
     [MemberData(nameof(UnusableAnswers))]
     public async Task An_Answer_That_Is_Not_Exact_Is_Unavailable(int status, string body) =>
         await AssertUnavailableAsync(Client(_ => Task.FromResult(Json((HttpStatusCode)status, body))));
+
+    /// <summary>Only an explicit <c>complete: true</c> makes a list whole; an older service does not send it.</summary>
+    [Theory]
+    [InlineData(",\"totalCount\":1,\"complete\":true", true)]
+    [InlineData(",\"totalCount\":2,\"complete\":false", false)]
+    [InlineData(",\"totalCount\":1", false)]
+    [InlineData(",\"totalCount\":1,\"complete\":null", false)]
+    [InlineData(",\"totalCount\":1,\"complete\":\"true\"", false)]
+    public async Task A_List_Is_Complete_Only_When_The_Service_Says_So(string rest, bool complete)
+    {
+        var client = Client(_ => Task.FromResult(Json(
+            HttpStatusCode.OK, "{\"visibility\":\"PUBLIC\",\"items\":[" + Item + "]" + rest + "}")));
+
+        var read = await client.ReadInventoryAsync(SteamId, Reservation, default);
+
+        Assert.Equal((ReservedInventoryStatus.Read, 1, complete), (read.Status, read.Items.Count, read.IsComplete));
+    }
 
     [Fact]
     public async Task A_Broken_Connection_Is_Unavailable() =>

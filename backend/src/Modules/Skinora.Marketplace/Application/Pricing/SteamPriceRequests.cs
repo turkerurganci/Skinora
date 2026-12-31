@@ -48,10 +48,28 @@ public sealed class ViewedProducts
                     if (_seenAt.Count >= Capacity) continue;
                     added = true;
                 }
-                _seenAt[id] = _clock.GetUtcNow();
+                Keep(id, _clock.GetUtcNow());
             }
         }
         return added;
+    }
+
+    /// <summary>
+    /// Steam blocked the request for this product: the look counts from the end of
+    /// the block, so that the product is still first then.
+    /// </summary>
+    public void KeepUntil(Guid productId, DateTimeOffset blockEnds)
+    {
+        lock (_seenAt)
+        {
+            RemoveOld();
+            if (_seenAt.ContainsKey(productId)) Keep(productId, blockEnds);
+        }
+    }
+
+    private void Keep(Guid id, DateTimeOffset at)
+    {
+        if (!_seenAt.TryGetValue(id, out var seenAt) || seenAt < at) _seenAt[id] = at;
     }
 
     public List<Guid> Current()
@@ -97,8 +115,8 @@ public sealed class SteamPriceRequests : ISteamPriceRequests
         }
         catch (Exception ex)
         {
-            // The minute run reads them; the seller's page must not fail over a price.
-            _logger.LogWarning(ex, "The marketplace price run could not be queued; the next minute run reads the prices.");
+            // The next regular run reads them; the seller's page must not fail over a price.
+            _logger.LogWarning(ex, "The marketplace price run could not be queued; the next regular run reads the prices.");
         }
     }
 }

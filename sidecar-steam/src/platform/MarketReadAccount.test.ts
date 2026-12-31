@@ -409,6 +409,107 @@ describe('falling back to the anonymous read', () => {
     expect(t.account.cooldownRemainingSeconds()).toBeGreaterThan(0);
   });
 
+  describe('an account list with one item on two pages', () => {
+    /** `A0…A9`, then `A9…A18`: 20 rows, 19 items. */
+    const repeating =
+      (total: number) =>
+      (url: URL): Answer => {
+        const second = url.searchParams.has('start_assetid');
+        return {
+          status: 200,
+          body: {
+            success: 1,
+            total_inventory_count: total,
+            assets: Array.from({ length: 10 }, (_, i) => ({
+              assetid: `A${(second ? 9 : 0) + i}`,
+              classid: 'C1',
+            })),
+            descriptions: [{ classid: 'C1', instanceid: '0', name: 'AK-47', tradable: 1 }],
+            ...(second ? {} : { more_items: 1, last_assetid: 'A9' }),
+          },
+        };
+      };
+
+    it.each([19, 20])('is not taken as whole (total %i): the anonymous list is used', async (n) => {
+      const t = setup();
+      await settle();
+      t.steam.account = repeating(n);
+      t.steam.anonymous = () => page();
+      expect(await t.read(SELLER)).toMatchObject({ inventory: { totalCount: 1, complete: true } });
+      expect(t.outcomes).toEqual(['incomplete']);
+    });
+
+    it.each([19, 20])('the anonymous list repeats too (total %i): not blamed', async (n) => {
+      const t = setup();
+      await settle();
+      t.steam.account = repeating(n);
+      t.steam.anonymous = repeating(n);
+      for (let i = 0; i < 4; i++) {
+        expect((await t.read(SELLER)).visibility).toBe(n === 20 ? 'PUBLIC' : 'UNAVAILABLE');
+      }
+      expect(t.account.cooldownRemainingSeconds()).toBe(0);
+    });
+  });
+
+  describe('an inventory whose list always ends slightly short (267 of 269)', () => {
+    const list = (sent: number, total: number): Answer => ({
+      status: 200,
+      body: {
+        success: 1,
+        total_inventory_count: total,
+        assets: Array.from({ length: sent }, (_, i) => ({ assetid: `A${i}`, classid: 'C1' })),
+        descriptions: [{ classid: 'C1', instanceid: '0', name: 'AK-47', tradable: 1 }],
+      },
+    });
+
+    it('both ways say the same: not complete, and the account is not blamed', async () => {
+      const t = setup();
+      await settle();
+      t.steam.account = () => list(267, 269);
+      t.steam.anonymous = () => list(267, 269);
+      for (let i = 0; i < 4; i++) {
+        const read = await t.read(SELLER);
+        expect(read).toMatchObject({
+          visibility: 'PUBLIC',
+          inventory: { totalCount: 269, complete: false },
+        });
+      }
+      expect(t.account.cooldownRemainingSeconds()).toBe(0);
+    });
+
+    it('the anonymous list is whole: that one is used', async () => {
+      const t = setup();
+      await settle();
+      t.steam.account = () => list(267, 269);
+      t.steam.anonymous = () => list(269, 269);
+      expect(await t.read(SELLER)).toMatchObject({
+        inventory: { totalCount: 269, complete: true },
+      });
+    });
+
+    it.each([
+      ['blocked', { status: 429 }],
+      ['down', { status: 500 }],
+      ['far too short', list(100, 269)],
+    ] as [string, Answer][])(
+      "the anonymous way is %s: the account's list is used and the account is not blamed",
+      async (_label, answer) => {
+        const t = setup();
+        await settle();
+        t.steam.account = () => list(267, 269);
+        t.steam.anonymous = () => answer;
+        for (let i = 0; i < 3; i++) {
+          expect(await t.read(SELLER)).toMatchObject({
+            visibility: 'PUBLIC',
+            inventory: { totalCount: 269, complete: false },
+          });
+          await vi.advanceTimersByTimeAsync(600_000);
+        }
+        expect(t.account.cooldownRemainingSeconds()).toBe(0);
+      },
+    );
+  });
+
   it.each([
     ['network error', 'network'],
     ['a short list', page(0, 1, 5)],

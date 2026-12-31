@@ -71,7 +71,7 @@ public abstract class SellingTestBase : TwoChannelTestBase
         s.Replace(ServiceDescriptor.Scoped<IMarketplaceSteamReads>(_ => Steam));
         var memory = new Mock<IMarketplaceReadMemory>();
         memory.Setup(m => m.GetInventoryAsync(It.IsAny<Guid>()))
-            .ReturnsAsync((Guid id) => id == Seller.Id && Steam.Stored ? new StoredInventory(Now, Steam.Items) : null);
+            .ReturnsAsync((Guid id) => id == Seller.Id && Steam.Stored ? new StoredInventory(Now, Steam.Items, Steam.IsComplete) : null);
         s.Replace(ServiceDescriptor.Singleton(memory.Object));
         var prices = new Mock<ISteamPriceRequests>();
         prices.Setup(p => p.Request(It.IsAny<IReadOnlyCollection<Guid>>()))
@@ -231,6 +231,9 @@ public abstract class SellingTestBase : TwoChannelTestBase
     {
         public IReadOnlyList<InventoryItemSnapshot> Items { get; set; } = [];
 
+        /// <summary>False: Steam states more items than it sent (05 §12.9).</summary>
+        public bool IsComplete { get; set; } = true;
+
         /// <summary>Whether the price guide finds a stored read.</summary>
         public bool Stored { get; set; } = true;
 
@@ -248,7 +251,7 @@ public abstract class SellingTestBase : TwoChannelTestBase
         {
             lock (Reads) Reads.Add(fresh);
             if (Meanwhile is not null) await Meanwhile();
-            return Answer ?? MarketRead<SellerInventory>.Of(SellerInventory.Read(Items, Now));
+            return Answer ?? MarketRead<SellerInventory>.Of(SellerInventory.Read(Items, Now, IsComplete));
         }
 
         public Task<MarketRead<OrderReads>> ReadForPurchaseAsync(

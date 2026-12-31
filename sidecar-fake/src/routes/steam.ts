@@ -30,7 +30,8 @@ steamRouter.get('/api/inventory/:steamId', (req, res) => {
   // `?refresh=true` needs no handling: the fake serves no cache, so every read
   // is already fresh. The 08 §2.3 visibility travels in the body AND in the
   // status code, exactly as the real sidecar sends it.
-  const { status, body } = inventoryResponse(req.params.steamId);
+  const market = req.query.reservationId !== undefined;
+  const { status, body } = inventoryResponse(req.params.steamId, new Date(), market);
   res.status(status).json(body);
 });
 

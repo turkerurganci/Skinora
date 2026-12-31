@@ -59,6 +59,7 @@ public class SellingSteamCostTests(RedisServer redis) : SellingTestBase, IClassF
         })]),
         ["totalCount"] = Steam.Items.Count,
         ["tradeableCount"] = Steam.Items.Count,
+        ["complete"] = true,
     }.ToJsonString());
 
     private async Task<string?> LookAsync(ServiceProvider services, bool refresh = false)
