@@ -242,3 +242,14 @@ export function metricsHandler(_req: Request, res: Response): void {
       res.status(500).end(String(err));
     });
 }
+
+/**
+ * T220 (⚠ PARA) — an incoming transfer that is not reported yet because it
+ * cannot be told apart from one already reported: the solidity node still does
+ * not know its transaction. Counted on every poll that finds it so. Label-free,
+ * so the series exists at 0 from start-up. Alert `tron-incoming-transfer-held`.
+ */
+export const transfersHeldTotal = getOrCreateCounter({
+  name: 'skinora_blockchain_incoming_transfer_held_total',
+  help: 'Polls that held an incoming transfer back because its event index is not known yet',
+});

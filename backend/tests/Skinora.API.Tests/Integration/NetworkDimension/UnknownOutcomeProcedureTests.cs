@@ -72,6 +72,51 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
         await AssertPaidAsync(tx, payout, left);
     }
 
+    /// <summary>
+    /// T220 (DEPLOY_RUNBOOK §S.6) — a TRON sweep that left but is written FAILED,
+    /// and the refund the emptied deposit could not pay. The sweep gets its
+    /// hash; the refund is then opened again and leaves the hot wallet, once.
+    /// </summary>
+    [Fact]
+    public async Task Sent_A_Tron_Sweep_Gets_Its_Hash_And_The_Refund_Then_Leaves_The_Hot_Wallet()
+    {
+        await SetSettingAsync(OutboundApprovalGate.AutoSendKey, "true");
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN);
+        var deposit = await DepositAsync(tx);
+        await SetSweepAsync(tx, BlockchainTransactionStatus.FAILED);
+        var sweep = await ReadAsync(c => c.Set<BlockchainTransaction>().AsNoTracking()
+            .SingleAsync(b => b.TransactionId == tx.Id && b.Type == BlockchainTransactionType.SWEEP));
+        await PatchAsync(sweep, r =>
+        {
+            r.TxHash = null;
+            r.FromAddress = deposit;
+            r.ToAddress = HotWallet(BlockchainNetwork.TRON);
+            r.CreatedAt = Now.AddHours(-3);
+            r.ErrorMessage = "TRANSPORT_FAILURE: no answer";
+        });
+        sweep = await ReloadRowAsync(sweep.Id);
+        var left = Chain.Put(BlockchainNetwork.TRON, deposit, sweep.ToAddress, sweep.Amount);
+        var refund = await SeedRowAsync(tx, BlockchainTransactionType.BUYER_REFUND, r =>
+        {
+            r.Status = BlockchainTransactionStatus.FAILED;
+            r.CreatedAt = Now.AddHours(-2);
+            r.FromAddress = deposit;
+            r.ErrorMessage = "DEPOSIT_TRANSFER_WOULD_REVERT: refused";
+        });
+
+        await PauseAsync();
+        await SettleAsync(sweep, Sent(await DescribeAsync(sweep), left));
+        await ResumeAsync();
+        await ConfirmAsync();
+        Assert.Equal(BlockchainTransactionStatus.CONFIRMED, (await ReloadRowAsync(sweep.Id)).Status);
+        await ReopenAsync(refund.Id);
+        await DispatchAsync();
+        await DispatchAsync();
+
+        var paid = Assert.Single(Chain.Succeeded, t => t.Hash != left.Hash);
+        Assert.Equal((HotWallet(BlockchainNetwork.TRON), refund.ToAddress), (paid.From, paid.To));
+    }
+
     [Theory]
     [InlineData(BlockchainNetwork.TRON, BlockchainTransactionStatus.PENDING, "REVERTED")]
     [InlineData(BlockchainNetwork.TRON, BlockchainTransactionStatus.FAILED, "NOT_SENT")]
