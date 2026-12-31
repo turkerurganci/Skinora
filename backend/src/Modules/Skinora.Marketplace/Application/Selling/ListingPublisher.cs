@@ -121,16 +121,18 @@ public sealed class ListingPublisher : IListingPublisher
         for (var i = 0; i < wanted.Count; i++)
         {
             var (assetId, price) = wanted[i];
+            var snapshot = inventory.GetValueOrDefault(assetId);
             // Which of the two prices would be meant? Neither is guessed.
             if (repeated.Contains(assetId))
                 rows[i] = Placement.Refused(SellingCodes.DuplicateItem);
-            else if (!inventory.TryGetValue(assetId, out var snapshot))
-                rows[i] = Placement.Refused(TransactionErrorCodes.ItemNotInInventory);
+            // Not in a list that may be short, but on sale: that is what the seller must hear.
+            else if (snapshot is null && (read.Value.IsComplete || !open.ContainsKey(assetId)))
+                rows[i] = NotSeen(read.Value);
             else if (open.TryGetValue(assetId, out var listingId))
                 rows[i] = Placement.AlreadyListed(listingId);
             else
                 (rows[i], candidates[i]) = Consider(
-                    SellableItem.Of(snapshot), price, networks, listingId: null, inSale, terms);
+                    SellableItem.Of(snapshot!), price, networks, listingId: null, inSale, terms);
         }
 
         var refused = await PlaceAllAsync(sellerId, rows, candidates, addresses, terms, cancellationToken);
@@ -195,7 +197,7 @@ public sealed class ListingPublisher : IListingPublisher
                 if (rows[i] is not null) continue;
                 var listing = wanted[ids[i]];
                 if (!inventory.TryGetValue(listing.ItemAssetId, out var snapshot))
-                    rows[i] = Placement.Refused(TransactionErrorCodes.ItemNotInInventory);
+                    rows[i] = NotSeen(read.Value);
                 else
                     (rows[i], candidates[i]) = Consider(
                         SellableItem.Of(snapshot), listing.Price, listing.Networks.Select(n => n.Network).ToList(),
@@ -252,6 +254,10 @@ public sealed class ListingPublisher : IListingPublisher
         seller.AccountBlockers(terms).FirstOrDefault()
         ?? (isRepeat || seller.HasRoom(terms) ? null : seller.LimitBlocker(terms))
         ?? networkBlockers.FirstOrDefault();
+
+    /// <summary>The item is not in the list: gone, or unknown when the list may be short (05 §12.9).</summary>
+    private static Placement NotSeen(SellerInventory inventory) => Placement.Refused(
+        inventory.IsComplete ? TransactionErrorCodes.ItemNotInInventory : TransactionErrorCodes.SteamUnavailable);
 
     /// <summary>What can be said about one item without the lock.</summary>
     private static (Placement? Refused, Candidate? Candidate) Consider(

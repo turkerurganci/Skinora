@@ -66,7 +66,7 @@
 
 Olağan yol (sayfa → fiyatlar → yayın) toplam **1 envanter okuması**dır: `One_Read_Serves_The_Page_The_Prices_And_The_Publishing` (gerçek okuma katmanı ve gerçek Redis protokolü, yalnız Steam servisi sahte). Yer yoksa 503 `MARKET_BUSY`, kişisel sınır dolunca 429 `RATE_LIMIT_EXCEEDED`; ikisi de `Retry-After` taşır.
 
-**Bakılan ürün listesi.** Liste 200'lük ve bütün satıcılar için ortaktır. Yalnız satılabilen ve fiyatı eksik ya da eski ürün, sorulduğu sırayla, satıcı başına 5 dakikada en çok **20** bildirilir. Gerekçe: on satıcı aynı anda sığar, iki büyük envanter listeyi dolduramaz; 20 ürün dakikada 10 istekle iki dakikada okunur. Test: `A_Big_Inventory_Takes_Its_Share…`, `Big_Inventories_Leave_Room_For_The_Other_Sellers`.
+**Bakılan ürün listesi.** Liste 200'lük ve bütün satıcılar için ortaktır. Yalnız satılabilen ve fiyatı eksik ya da eski ürün, sorulduğu sırayla, satıcı başına 5 dakikada en çok **20** bildirilir. Gerekçe: on satıcı aynı anda sığar, iki büyük envanter listeyi dolduramaz; 20 ürün, dakikada 10 istekle yaklaşık iki dakikada okunur (PR #463'ten beri bu 10 hakkın yalnız 3'ü bakılan ürünlere ayrılmıştır; birikme varken süre uzar). Test: `A_Big_Inventory_Takes_Its_Share…`, `Big_Inventories_Leave_Room_For_The_Other_Sellers`.
 
 ## Kapanış (doğrulama tur 1 PASS sonrası)
 
@@ -82,10 +82,10 @@ Doğrulama `5ca44bec` üzerinde PASS verdi; eşyayı iki kez satışa çıkaran 
 | B9 | 02 §24.2: "çok ucuz" onayı kalıcı değildir (⚠) | Kod ve 06 §3.32 böyleydi |
 | B5, B12 | Plan notu: T193 (taze okuma şart), T197 (yöneticinin kaldırdığı ilan teslim geri alınsa da açılmaz; yönetici kararı ⚠) | `plan/11_F10.md` |
 | B7'nin yükü, B13 | Backlog `TradeCheckRepeatsWhileSteamIsDown` 🟡, `TradeCheckClientLogsSteamId` ⚪ | §16 |
-| B14 | PR #463 kolda değil; onun kapanışında yapılacak: `SellingTestBase.cs` ve `SellingStandIns.cs` üçüncü parametreyle kurulur, eksik gelen listede olmayan eşyaya MK8 ve MK12 "okunamadı" der | — |
+| B14. PR #463 ile birleşme | #463 kola girdi, burada yapıldı. `SellingTestBase.cs`, `SellingStandIns.cs` ve `SellingSteamCostTests.cs` yeni biçimde kurulur. Eksik gelen listede görülmeyen eşyaya MK8 ve MK12 `STEAM_UNAVAILABLE` der; eşya kendi açık ilanındaysa `ITEM_ALREADY_LISTED`. MK6'ya `inventoryComplete` eklendi (⚠): cevap yanlış bir şey söylemiyordu, ama ekran "satışa konabilecek eşya yok" derken listenin eksik olduğunu bilemezdi | `An_Item_Missing_From_A_List_Is_Gone_Only_When_The_List_Is_Complete`, `An_Unseen_Item_That_Is_On_Sale_Is_Named_As_Such` (ikisi önce kırmızı), `The_Page_Knows_Whether_The_List_Is_Complete` |
 | B15 | Repo `MEMORY.md` satırı | — |
 
-**Bozma:** doğrulamada yeşil kalan `m12` (yaptırım yalnız seçilen ağda), `m18` (hata sayacı sıfırlanmaz), `m38` (adres çakışmasında ek yok), `m48` (düz atama ve ham SQL, ayrı ayrı) artık kırmızı. Yeni: "her hata yoğun sayılır" kırmızı. İşlem koşulunun ve `MARKET_BUSY`'nin yokluğu, değiştirilmemiş kodda kırmızıydı.
+**Bozma:** doğrulamada yeşil kalan `m12` (yaptırım yalnız seçilen ağda), `m18` (hata sayacı sıfırlanmaz), `m38` (adres çakışmasında ek yok), `m48` (düz atama ve ham SQL, ayrı ayrı) artık kırmızı. Yeni: "her hata yoğun sayılır" kırmızı. İşlem koşulunun ve `MARKET_BUSY`'nin yokluğu, değiştirilmemiş kodda kırmızıydı. Eksik liste için: MK8 ve MK12'de "yok" denir, görülmeyen eşyanın açık ilanı sorulmaz, tam listede de "okunamadı" denir, MK6 listeyi hep tam sayar; hepsi kırmızı.
 
 | Test | Sonuç |
 |---|---|
@@ -266,7 +266,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmı
 
 ## Bilinen sınırlar
 
-- Steam fiyatının gecikmesi (`SteamPriceRateBelowLimit`) ve eksik envanter (`InventoryTotalAboveItems`) kapsam dışıydı; ikisi de backlog'da açık. MK7 bağlandığı için birincisi artık satıcının gördüğü bir gecikmedir.
+- Steam fiyatının gecikmesi (`SteamPriceRateBelowLimit`) ve eksik envanter (`InventoryTotalAboveItems`) PR #463 ile çözüldü; kapanışta dala alındı.
 - Steam hesabının açılış tarihi kayıtta boş olan satıcı (`SteamAccountCreatedAt`; girişte Steam vermediyse) 503 `STEAM_UNAVAILABLE` alır; P2P denetimiyle aynıdır, tarih sonraki girişte dolabilir.
 - Fiyatı sonradan gelen ilanı T192 denetler; o güne kadar `PriceCheckedPrice` boş kalır.
 
@@ -286,7 +286,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmı
 
 ## Commit & PR
 
-- Dal: `task/T190-satisa-koyma`; taban `feature/pazar-yeri` `8e5de6d3`, sonra `cfa0ba76` (T209) dala alındı
+- Dal: `task/T190-satisa-koyma`; taban `feature/pazar-yeri` `8e5de6d3`, sonra `cfa0ba76` (T209) ve kapanışta `9ae4bf13` (#463) dala alındı
 - PR: #466 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 

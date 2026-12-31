@@ -43,10 +43,12 @@ public sealed record SellingAnswer<T>(T? Value, SellerBlocker? Refusal, int Retr
 }
 
 /// <summary>MK6.</summary>
+/// <param name="InventoryComplete">False when Steam sent fewer items than it states: an item may be missing here.</param>
 public sealed record SellInventoryDto(
     IReadOnlyList<SellerBlockerDto> Blockers,
     IReadOnlyList<SellNetworkDto> Networks,
     int RemainingListingSlots,
+    bool InventoryComplete,
     IReadOnlyList<SellItemDto> Items);
 
 public sealed record SellerBlockerDto(string Code, object? Details);

@@ -291,6 +291,21 @@ public class SellPageTests : SellingTestBase
         Assert.Equal(0, TradeProbe.Asked);
     }
 
+    /// <summary>A list that may be short is shown, and the page can say that something may be missing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_Page_Knows_Whether_The_List_Is_Complete(bool isComplete)
+    {
+        (Steam.Items, Steam.IsComplete) = ([Item(Asset)], isComplete);
+        await using var services = Selling();
+
+        var page = (await InventoryAsync(services)).Value!;
+
+        Assert.Equal(isComplete, page.InventoryComplete);
+        Assert.Equal(Asset, Assert.Single(page.Items).AssetId);
+    }
+
     /// <summary>
     /// Somebody holds the seller's row longer than a query waits: all four answer "busy,
     /// try again", as they do for a deadlock, and nothing was done.

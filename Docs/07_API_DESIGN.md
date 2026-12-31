@@ -3624,6 +3624,7 @@ Pazar yerinin en çok 5 dakikalık okuması varsa onu döner, yoksa envanteri ok
     { "network": "ETHEREUM", "acceptsNewOrders": true, "payoutAddress": "0x5aAe…", "cooldownEndsAt": null, "newAddressCooldownHours": 24, "minPrice": "10.00" }
   ],
   "remainingListingSlots": 88,
+  "inventoryComplete": true,
   "items": [
     { "assetId": "27348562891", "itemSlug": "…", "name": "AK-47 | Redline", "exterior": "FIELD_TESTED", "imageUrl": "…", "wear": 0.2214, "paintSeed": 412, "phase": null, "stickers": [], "unsellableReason": null, "listingId": null }
   ]
@@ -3634,6 +3635,7 @@ Pazar yerinin en çok 5 dakikalık okuması varsa onu döner, yoksa envanteri ok
 - `newAddressCooldownHours`: bu ağda adresi yok ama başka ağda varsa doludur; ekran kayıttan önce uyarır.
 - Pazar yerinin sınıfıyla okunur (`MARKET_PUBLISH`, 08 §11.2). S1 ucu P2P'nindir ve değişmez.
 - Yalnız isteği yapanın envanteri okunur; istek başka bir SteamID ya da kullanıcı kimliği almaz.
+- `inventoryComplete`: `false` ise Steam bildirdiğinden az eşya göndermiştir (05 §12.9 "Eksik olabilen liste"). Listedeki eşya satılabilir; ekran listede olmayan eşya için "envanterinde yok" demez, bazı eşyaların görünmeyebileceğini yazar (öneriyle kaydedildi — ⚠).
 - **Hatalar:** 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY`, 429 `RATE_LIMIT_EXCEEDED`.
 - **T190 (öneriyle kaydedildi — ⚠):** `blockers` engellerin hepsini taşır, ilkini değil. Satıcının takas engeli okunamadıysa listede `STEAM_UNAVAILABLE` durur, envanter yine döner. `itemSlug`, ürünü sitede henüz kimse satmadıysa `null`'dır. `phase` hep `null`, `stickers` hep boştur: Steam servisinin cevabı bu ikisini taşımaz.
 - **Steam okuması:** en çok 5 dakikalık kayıt varsa 0, yoksa 1 envanter okuması; satıcının takas denetimi en çok 3 örnek. Temiz sonuç 24 saat saklanır ve en çok 48 saatlik olabilir; "takas edemez" 10 dakika saklanır; "okunamadı" saklanmaz, sonraki istekte yeniden sorulur (öneriyle kaydedildi — ⚠) (05 §12.9).
@@ -3677,10 +3679,11 @@ En çok 100 eşya. S27'nin en çok 5 dakikalık okuması kullanılır (05 §12.9
 | `PUBLISHED` | — |
 | `PUBLISHED_HIDDEN` | `hiddenReasons` (§13.6) |
 | `IN_REVIEW` | `reviewReasons`: `PRICE`, `PREVIOUSLY_REMOVED`, `GENERAL`. Uyuyan hesap yalnız `GENERAL` döner; kuralın adı söylenmez |
-| `NOT_PUBLISHED` | `reason`: `ITEM_NOT_IN_INVENTORY`, `ITEM_NOT_TRADEABLE`, `ITEM_NOT_TRACEABLE`, `ITEM_IN_PRIVATE_SALE`, `ITEM_ALREADY_LISTED` (`listingId` = var olan ilan), `PRICE_OUT_OF_RANGE`, `NETWORK_MIN_AMOUNT_NOT_MET`, `LISTING_LIMIT_REACHED`, `DUPLICATE_ITEM`, `UNEXPECTED_ERROR` |
+| `NOT_PUBLISHED` | `reason`: `ITEM_NOT_IN_INVENTORY`, `ITEM_NOT_TRADEABLE`, `ITEM_NOT_TRACEABLE`, `ITEM_IN_PRIVATE_SALE`, `ITEM_ALREADY_LISTED` (`listingId` = var olan ilan), `PRICE_OUT_OF_RANGE`, `NETWORK_MIN_AMOUNT_NOT_MET`, `LISTING_LIMIT_REACHED`, `DUPLICATE_ITEM`, `STEAM_UNAVAILABLE` (Steam eksik liste gönderdi, eşya görülmedi), `UNEXPECTED_ERROR` |
 
 - 201 değil 200 döner: tek istekte birden çok kayıt ve başarısız satır vardır, tek `Location` yazılamaz.
 - Fiyat biçimi: metin olarak rakamlar ve noktadan sonra en çok iki ondalık (`"50"`, `"50.5"`, `"50.00"`). Virgül, binlik ayırıcı, işaret, boşluk, üstel yazım ve on ikiden çok basamak kabul edilmez, yuvarlama yapılmaz; bozuksa bütün istek 400 `VALIDATION_ERROR`. P2P'nin ayrıştırıcısı kullanılmaz: o `1,000`'i bin sayar (T190).
+- **Eksik olabilen liste** (05 §12.9) (öneriyle kaydedildi — ⚠): listede görülmeyen eşyanın satırı `ITEM_NOT_IN_INVENTORY` değil `STEAM_UNAVAILABLE` olur ("okunamadı"); görülen eşyalar yayınlanır. Görülmeyen eşya istek sahibinin açık ilanındaysa `ITEM_ALREADY_LISTED` döner. MK12'de de aynıdır.
 - `DUPLICATE_ITEM`: aynı eşya istekte iki kez varsa **hiçbiri** yayınlanmaz; hangi fiyatın istendiği tahmin edilmez (öneriyle kaydedildi — ⚠).
 - **Yarıda duran istek (T190; öneriyle kaydedildi — ⚠):** her eşya ayrı yazılır. Yazma sırasında satıcıdan ya da pazar yerinden gelen bir engel çıkarsa (kapandı, askıya alındı, veritabanı yoğun) ve henüz hiçbir eşya yayınlanmadıysa bütün istek o hatayı döner. En az biri yayınlandıysa cevap 200'dür, kalan satırların `reason`'ı o engelin kodudur (`MARKETPLACE_CLOSED`, `MARKET_BUSY`, `ACCOUNT_SUSPENDED` ve yukarıdaki engeller). Beklenmeyen hata yalnız o satırı `UNEXPECTED_ERROR` yapar; art arda üç olursa kalanlar denenmez. **`UNEXPECTED_ERROR` "ilan açılmadı" demek değildir:** veritabanı yazıp cevabı kaybolduysa ilan satıştadır. İstemci sayfayı yeniler; aynı istek tekrarlanırsa ikinci ilan açılmaz, satır `ITEM_ALREADY_LISTED` ve ilan numarasıyla döner.
 - `networks`: pazar yerinde kapalı ağ 422 `NETWORK_NOT_SELLABLE` + `network`.

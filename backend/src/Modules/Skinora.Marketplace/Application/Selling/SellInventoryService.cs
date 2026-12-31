@@ -65,6 +65,7 @@ public sealed class SellInventoryService : ISellInventoryService
             blockers.Select(b => new SellerBlockerDto(b.Code, b.Details)).ToList(),
             terms.Networks.Select(n => Describe(n, addresses, terms)).ToList(),
             Math.Max(0, current.ListingLimit(terms) - current.OpenListings),
+            read.Value.IsComplete,
             read.Value.Items.Select(i => Describe(
                 SellableItem.Of(i), slugs.GetValueOrDefault(i.MarketHashName), open, inSale)).ToList()));
     }

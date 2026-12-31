@@ -444,7 +444,7 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-31 (**T190 — v4.61:** MK6, MK7, MK8, MK12 kodda. MK6: bütün engeller, `null` alanlar, Steam okuma sayısı. MK7: ürün satırını açar, satıcı başına 5 dakikada 20 ürün. MK8: fiyat yazımı, `UNEXPECTED_ERROR`, yarıda duran istek, 404 ve 429, dolu sınırda tekrar. MK12: kapalı ağ. Yeni seçimler ⚠ işaretli. Kapanış: `UNEXPECTED_ERROR` satırında ilan açılmış olabilir; MK6 takas denetiminin sıklığı; MK7'de pay dışındaki satırsız ürün; MK12'de adresi olmayan ağ; hesap satırı uzun tutulursa dört uçta `MARKET_BUSY`.)
+2026-12-31 (**T190 — v4.61:** MK6, MK7, MK8, MK12 kodda. MK6: bütün engeller, `null` alanlar, Steam okuma sayısı. MK7: ürün satırını açar, satıcı başına 5 dakikada 20 ürün. MK8: fiyat yazımı, `UNEXPECTED_ERROR`, yarıda duran istek, 404 ve 429, dolu sınırda tekrar. MK12: kapalı ağ. Yeni seçimler ⚠ işaretli. Kapanış: `UNEXPECTED_ERROR` satırında ilan açılmış olabilir; MK6 takas denetiminin sıklığı; MK7'de pay dışındaki satırsız ürün; MK12'de adresi olmayan ağ; hesap satırı uzun tutulursa dört uçta `MARKET_BUSY`. PR #463 ile birleşince: MK6 `inventoryComplete`; MK8 ve MK12'de eksik listede görülmeyen eşya `STEAM_UNAVAILABLE` — ⚠.)
 
 2026-12-31 (**T209 — v4.60:** §13 durum notuna MK3 ve MK4. Uçların sözleşmesi değişmedi.)
 
@@ -703,7 +703,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠. Ana dosya değişmedi.)
+2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠; T210'a eksik olabilen liste. Ana dosya değişmedi.)
 
 2026-12-31 (**satışa koymadan önceki iki düzeltme — 11_F10 v1.21:** T190'ın fiyat hızı notu kapandı; eksik olabilen envanter notu eklendi.)
 
