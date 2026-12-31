@@ -601,6 +601,14 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
                 new PayoutBody(
                     network, idStr, request.ToAddress, amountStr, tokenStr, feeCapStr,
                     request.ReplacesRevertedTxHash, request.ExpectedFromAddress)),
+            // T220 (⚠ PARA) — TRON signs every transfer to a customer from the hot
+            // wallet on this one path: its single-transfer and 24-hour outflow
+            // caps are checked there, and a service older than T220 has it too.
+            _ when request.FromHotWallet && network == nameof(BlockchainNetwork.TRON) => (
+                "api/transfer/payout",
+                new PayoutBody(
+                    network, idStr, request.ToAddress, amountStr, tokenStr, feeCapStr,
+                    request.ReplacesRevertedTxHash, request.ExpectedFromAddress, request.Type.ToString())),
             BlockchainTransactionType.BUYER_PAYMENT or BlockchainTransactionType.WRONG_TOKEN_INCOMING
                 or BlockchainTransactionType.SPAM_TOKEN_INCOMING =>
                 throw new InvalidOperationException(
@@ -667,7 +675,8 @@ public sealed class HttpBlockchainTransferClient : IBlockchainTransferClient
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("feeCapUsd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FeeCapUsd,
         [property: JsonPropertyName("replacesRevertedTxHash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplacesRevertedTxHash,
-        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress);
+        [property: JsonPropertyName("expectedFromAddress"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedFromAddress,
+        [property: JsonPropertyName("transferType"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TransferType = null);
 
     private sealed record RefundBody(
         [property: JsonPropertyName("network")] string Network,

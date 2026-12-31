@@ -456,7 +456,7 @@
 | T217 | Açılış ölçümleri (sunucuda; sahip onayıyla) | ⬚ Bekliyor |
 | T218 | Deneme yayınında gerçek alışveriş provası (⚠ PARA) | ⬚ Bekliyor |
 | T219 | F10 Gate Check | ⬚ Bekliyor |
-| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
+| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ✓ Tamamlandı — PR #464, doğrulama tur 1 PASS (2026-12-31) |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
 | T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ Tamamlandı — PR #442, doğrulama tur 1 PASS (2026-12-29) |

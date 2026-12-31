@@ -53,6 +53,9 @@ export const MAX_PAGES_PER_POLL = 5;
  * One record waiting does not hold back the records after it.
  */
 export class RecordNotReadyError extends Error {
+  /** False when the record may wait at the address's own cadence; the scan then prefers an urgent one. */
+  readonly urgent: boolean = true;
+
   constructor(message: string) {
     super(message);
     this.name = 'RecordNotReadyError';
@@ -104,7 +107,7 @@ export async function scanForward(args: ForwardScanArgs): Promise<void> {
         await handle(record);
       } catch (err) {
         if (!(err instanceof RecordNotReadyError)) throw err;
-        notReady ??= err;
+        if (!notReady || (!notReady.urgent && err.urgent)) notReady = err;
       }
     }
     if (notReady) throw notReady;

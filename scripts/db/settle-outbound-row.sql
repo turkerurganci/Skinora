@@ -142,7 +142,7 @@ BEGIN
     DECLARE @sweep nvarchar(20) =
         (SELECT Status FROM dbo.BlockchainTransactions WHERE TransactionId = @transactionId AND Type = N'SWEEP');
     DECLARE @fromHot bit = CASE WHEN @type = N'SELLER_PAYOUT'
-        OR (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND @sweep = N'CONFIRMED') THEN 1 ELSE 0 END;
+        OR (@type = N'BUYER_REFUND' AND @sweep = N'CONFIRMED') THEN 1 ELSE 0 END;
     IF @fromHot = 1
     BEGIN
         -- The hot wallet is configuration, not a table: known only while every
@@ -156,7 +156,7 @@ BEGIN
         IF @panelHotWallet IS NULL OR LOWER(LTRIM(RTRIM(@panelHotWallet))) <> LOWER(@from)
             SET @from = NULL;
     END
-    ELSE IF NOT (@network = N'ETHEREUM' AND @type = N'BUYER_REFUND' AND ISNULL(@sweep, N'') IN (N'PENDING', N'DETECTED'))
+    ELSE IF NOT (@type = N'BUYER_REFUND' AND ISNULL(@sweep, N'') IN (N'PENDING', N'DETECTED'))
         SELECT @from = Address FROM dbo.PaymentAddresses WHERE TransactionId = @transactionId AND Network = @network;
     IF @from IS NULL
         THROW 51045, 'Refused: the records do not say which account this row leaves from; ask the project owner (S.1).', 1;

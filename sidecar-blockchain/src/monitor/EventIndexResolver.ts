@@ -1,5 +1,8 @@
 import { logger } from '../logger.js';
+import { transfersHeldTotal } from '../metrics.js';
 import type { Trc20Record, TransferLogEntry } from '../tron/TronGridClient.js';
+import { WebhookDeliveryError } from '../webhook/WebhookClient.js';
+import type { EventIndexEvidence } from '../webhook/WebhookPayloads.js';
 import { pickEventIndex, RecordNotReadyError } from './ForwardScan.js';
 
 /**
@@ -25,6 +28,32 @@ export class LogsNotReadyError extends RecordNotReadyError {
   }
 }
 
+/**
+ * T220 (⚠ PARA) — the transfer cannot be told apart from one already reported
+ * until the node knows its transaction: another transfer's guess holds index
+ * 0, or the backend said so (HTTP 425). It is not skipped: the cursor stays
+ * before it and it is read again at the address's own cadence (the two-minute
+ * wait is over, so a tick-by-tick retry would only burn the TronGrid quota).
+ */
+export class TransferHeldError extends LogsNotReadyError {
+  override readonly urgent = false;
+
+  constructor(txHash: string) {
+    super(txHash);
+    this.name = 'TransferHeldError';
+    transfersHeldTotal.inc();
+  }
+}
+
+/** The backend's "not yet": it cannot tell this report from a transfer it already has. */
+const HTTP_TOO_EARLY = 425;
+
+/** What a webhook's failure means for the transfer it carried: held, or the failure itself. */
+export function heldOr(err: unknown, data: unknown): unknown {
+  if (!(err instanceof WebhookDeliveryError) || err.status !== HTTP_TOO_EARLY) return err;
+  return new TransferHeldError((data as { txHash?: string }).txHash ?? 'unknown');
+}
+
 /** Per-address memory of the answers, waits and guesses below. Lives as long as the monitor. */
 export interface EventIndexBook {
   /**
@@ -45,8 +74,10 @@ export interface EventIndexBook {
    * against it.
    */
   guesses: Map<string, { contract: string; value: string }>;
-  /** Transfers already logged as not reported, so a re-read does not log them again. */
-  droppedLogged: Set<string>;
+  /** Transactions whose real log 0 was reported, as opposed to a guess holding that key. */
+  zeroReported: Set<string>;
+  /** Transfers already logged as held or late, so a re-read does not log them again. */
+  heldLogged: Set<string>;
 }
 
 export function createEventIndexBook(): EventIndexBook {
@@ -54,7 +85,8 @@ export function createEventIndexBook(): EventIndexBook {
     knownLogs: new Map(),
     waitingSince: new Map(),
     guesses: new Map(),
-    droppedLogged: new Set(),
+    zeroReported: new Set(),
+    heldLogged: new Set(),
   };
 }
 
@@ -120,8 +152,8 @@ export function eventKey(txHash: string, eventIndex: number): string {
  * the caller reports the guess ({@link markReported}) it is remembered and
  * tied to the real log when the logs arrive. Every other transfer of that
  * transaction met while the node still does not know it finds index 0
- * taken: it is not reported then, and an error is logged — it is reported
- * under its real index if the node answers while its block is still re-read.
+ * taken: it is held ({@link resolveUnreported}) until the node answers, and
+ * an error is logged.
  * </para>
  */
 export async function resolveEventIndex(
@@ -168,10 +200,9 @@ export async function resolveEventIndex(
     );
     return { index: 0, guessed: true };
   }
-  const guess = book.guesses.get(txHash);
-  const isTheGuess = reads === 1 && guess?.contract === contract && guess.value === record.value;
-  if (!isTheGuess) {
-    logDropped(
+  if (!isTheGuess(book, scan, record)) {
+    const guess = book.guesses.get(txHash);
+    logOnce(
       book,
       `${readKey}#${reads}`,
       {
@@ -181,11 +212,76 @@ export async function resolveEventIndex(
         guessedContract: guess?.contract,
         guessedValue: guess?.value,
       },
-      'Transfer not reported — the solidity node still does not know its transaction and index 0 is taken; ' +
-        'it is reported under its real index if the node answers while its block is still re-read',
+      'Transfer HELD — the solidity node still does not know its transaction and index 0 is taken; ' +
+        'read again every poll, reported under its real index once the node answers',
     );
   }
   return { index: 0, guessed: true };
+}
+
+/** On the guess path, after resolveEventIndex counted the read: a re-read of the transfer that holds index 0. */
+function isTheGuess(book: EventIndexBook, scan: EventIndexScan, record: Trc20Record): boolean {
+  const guess = book.guesses.get(record.transaction_id);
+  const readKey = `${record.transaction_id}:${record.token_info.address}:${record.value}`;
+  return (
+    scan.guessReads.get(readKey) === 1 &&
+    guess?.contract === record.token_info.address &&
+    guess.value === record.value
+  );
+}
+
+/**
+ * {@link resolveEventIndex} for a monitor: the resolution to report, or
+ * undefined when this transfer was already reported.
+ *
+ * <para>
+ * T220 (⚠ PARA) — index 0 may be held by another transfer's guess. A transfer
+ * that finds it so is never skipped: without its real index it is held
+ * ({@link TransferHeldError}); when 0 IS its real index it is reported, and
+ * the backend moves the guessed row aside.
+ * </para>
+ */
+export async function resolveUnreported(
+  args: ResolveEventIndexArgs,
+): Promise<EventIndexResolution | undefined> {
+  const { record, scan, seenEvents, book } = args;
+  const txHash = record.transaction_id;
+  const resolution = await resolveEventIndex(args);
+  if (!seenEvents.has(eventKey(txHash, resolution.index))) return resolution;
+  if (resolution.guessed) {
+    if (isTheGuess(book, scan, record)) return undefined;
+    throw new TransferHeldError(txHash);
+  }
+  const guess = book.guesses.get(txHash);
+  const heldByAnotherGuess =
+    resolution.index === 0 &&
+    guess !== undefined &&
+    !book.zeroReported.has(txHash) &&
+    (guess.contract !== record.token_info.address || guess.value !== record.value);
+  return heldByAnotherGuess ? resolution : undefined;
+}
+
+/** More equal transfers than this in one transaction are not listed: only a junk token does that. */
+const MAX_LISTED_TRANSFERS = 100;
+
+/**
+ * T220 (⚠ PARA) — what the report says about its index. A guess is named as
+ * one. A real index comes with every transfer of the same token and amount in
+ * the transaction: from that list the backend, whose rows outlive this
+ * service's memory, tells a transfer it already has under a guess from a
+ * second, equal one.
+ */
+export function eventIndexEvidence(
+  book: EventIndexBook,
+  record: Trc20Record,
+  resolution: EventIndexResolution,
+  amount: string,
+): EventIndexEvidence {
+  if (resolution.guessed) return { eventIndexGuessed: true };
+  const entries = book.knownLogs.get(`${record.transaction_id}:${record.token_info.address}`) ?? [];
+  const equal = entries.filter((e) => e.value === record.value);
+  if (equal.length > MAX_LISTED_TRANSFERS) return {};
+  return { transactionTransfers: equal.map((e) => ({ eventIndex: e.index, amount })) };
 }
 
 /**
@@ -199,7 +295,10 @@ export function markReported(
   resolution: EventIndexResolution,
 ): void {
   seenEvents.add(eventKey(record.transaction_id, resolution.index));
-  if (!resolution.guessed) return;
+  if (!resolution.guessed) {
+    if (resolution.index === 0) book.zeroReported.add(record.transaction_id);
+    return;
+  }
   book.guesses.set(record.transaction_id, {
     contract: record.token_info.address,
     value: record.value,
@@ -229,8 +328,8 @@ export async function catchLogsNotReady(
  * at index 0 was right; otherwise the first log with its value is marked
  * reported, so the re-read does not report the same transfer again under its
  * real index. For any token: a transfer whose real index is 0 while the
- * guess took that key is not reported — the backend's (TxHash, EventIndex)
- * UNIQUE would refuse it too — and is logged.
+ * guess took that key is logged. It is reported all the same
+ * ({@link resolveUnreported}); a backend older than T220 refuses it.
  */
 function checkGuessAgainstLogs(
   book: EventIndexBook,
@@ -254,7 +353,7 @@ function checkGuessAgainstLogs(
     }
   }
   if (atZero) {
-    logDropped(
+    logOnce(
       book,
       `${txHash}:${contract}:${atZero.value}#atZero`,
       {
@@ -264,12 +363,13 @@ function checkGuessAgainstLogs(
         guessedContract: guess.contract,
         guessedValue: guess.value,
       },
-      'Transfer not reported — its real index is 0, which the index-0 guess of another transfer in its transaction holds',
+      'A transfer whose real index is 0 finds it held by the index-0 guess of another transfer in its transaction — ' +
+        'reported all the same, the backend moves the guess aside',
     );
   }
 }
 
-function logDropped(
+function logOnce(
   book: EventIndexBook,
   logKey: string,
   details: {
@@ -281,7 +381,7 @@ function logDropped(
   },
   message: string,
 ): void {
-  if (book.droppedLogged.has(logKey)) return;
-  book.droppedLogged.add(logKey);
+  if (book.heldLogged.has(logKey)) return;
+  book.heldLogged.add(logKey);
   logger.error(details, message);
 }
