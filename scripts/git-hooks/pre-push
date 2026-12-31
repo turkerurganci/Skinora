@@ -193,7 +193,15 @@ EOF
     task/T*)
       branch_txx="$(echo "$pushing_branch" | sed -nE 's|^task/(T[0-9]+(\.[0-9]+)?[a-z]?).*$|\1|p')"
       if [ -n "$branch_txx" ]; then
-        found_txx="$(git log main..HEAD --format='%s' 2>/dev/null | grep -oE '^T[0-9]+(\.[0-9]+)?[a-z]?' | sort -u || true)"
+        # commit-msg ile ayni olcu: main'de ya da uzaktaki ortak kollarda (pazar yeri,
+        # P2P canli) birlesmis gorevler yabanci degildir.
+        merged_refs="main"
+        for ref in refs/remotes/origin/feature/pazar-yeri refs/remotes/origin/feature/p2p-canli; do
+          if git rev-parse --verify --quiet "$ref" >/dev/null; then
+            merged_refs="$merged_refs $ref"
+          fi
+        done
+        found_txx="$(git log HEAD --format='%s' --not $merged_refs 2>/dev/null | grep -oE '^T[0-9]+(\.[0-9]+)?[a-z]?' | sort -u || true)"
         invalid_txx=""
         for txx in $found_txx; do
           if [ "$txx" != "$branch_txx" ]; then

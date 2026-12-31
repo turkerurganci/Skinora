@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
+**Son güncelleme:** 2027-01-01 — P2P'nin gerçek ağa hazırlığı `feature/p2p-canli` kolunda yürür (sahip kararı 2027-01-01). 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -355,6 +355,8 @@
 ---
 
 ## F9 — Canlıya Çıkış (T161–T175)
+
+> **P2P'nin canlıya hazırlığı `feature/p2p-canli` kolunda yürür** (sahip kararı 2027-01-01): pazar yeri beklenmez. Pazar yeri kolunda biten P2P düzeltmeleri (T176–T180, T220, T223, #460, #462, #470) pazar yeri kodu olmadan buraya taşınır, canlıdan önceki yeni işler burada yapılır. PR bu kola gider (CI bu kolda da koşar); kol ana dala yalnız sahip isteyince birleşir. T173 ve T175'in F10 kapısına bağımlılığı kalktı (sahip kararı 2026-12-30: önce P2P, sonra pazar yeri).
 
 > **Fazın var oluş sebebi:** 2026-10-04'te çıkarılan "canlıya çıkmadan kesin yapılması gerekenler" listesi; F8'den sonra, iki ağı birlikte kurar. Verilmiş kararlar: günde 5–20 satış · `getskinora.com` (marka Skinora; `skinora.com` alınamadı) · hukuk metinlerini biz tamamlıyoruz, avukat sonra · yalnız USDT · teslimat süresi 12 saat · SQL Server Express.
 

@@ -10,7 +10,7 @@
 # Davranis:
 #   - Branch task/TXX-* degilse -> exit 0 (skip, sadece task branch'lerine ozel)
 #   - Branch task/TXX-* ise:
-#       Yeni commit subject + main..HEAD'deki tum commit subject'lerinden
+#       Yeni commit subject + main'de ve ortak kollarda olmayan commit subject'lerinden
 #       ^T[0-9]+(\.[0-9]+)?[a-z]? pattern'i ile TXX referanslari toplanir.
 #       Eger setteki TXX'lerden biri branch'in TXX'inden farkliysa -> BLOCK.
 #   - SKINORA_ALLOW_BUNDLED=1 set ise -> WARN + BYPASS_LOG'a kayit + izin verir.
@@ -67,8 +67,16 @@ case "$NEW_SUBJECT" in
     ;;
 esac
 
-# main..HEAD'deki tum mevcut commit subject'lerini al (varsa)
-EXISTING_SUBJECTS="$(git log main..HEAD --format='%s' 2>/dev/null || echo '')"
+# Ne main'de ne de ortak kollarda (pazar yeri, P2P canli) olan commit subject'lerini al.
+# Gorev dallari o kollardan kesilir; orada PR ile birlesmis gorevler yabanci degildir.
+# Olcu uzaktaki koldur: yerelde kalan, gonderilmemis hali sayilmaz.
+MERGED_REFS="main"
+for ref in refs/remotes/origin/feature/pazar-yeri refs/remotes/origin/feature/p2p-canli; do
+  if git rev-parse --verify --quiet "$ref" >/dev/null; then
+    MERGED_REFS="$MERGED_REFS $ref"
+  fi
+done
+EXISTING_SUBJECTS="$(git log HEAD --format='%s' --not $MERGED_REFS 2>/dev/null || echo '')"
 
 # Tum subject'leri birlestir
 ALL_SUBJECTS="$(printf '%s\n%s\n' "$NEW_SUBJECT" "$EXISTING_SUBJECTS")"

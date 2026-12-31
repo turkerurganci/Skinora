@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, feature/p2p-canli]
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/p2p-canli]
 
 env:
   DOTNET_VERSION: '9.0.x'
