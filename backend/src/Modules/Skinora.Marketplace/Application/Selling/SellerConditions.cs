@@ -92,7 +92,7 @@ public sealed class SellerConditions : ISellerConditions
     private readonly IWalletAddressValidator _addressValidator;
     private readonly IWalletSanctionsCheck _sanctions;
     private readonly ISteamTradeEligibilityChecker _trade;
-    private readonly ListingsHiddenNotices _notices;
+    private readonly AccountConditionNotices _notices;
     private readonly TimeProvider _clock;
 
     public SellerConditions(
@@ -101,7 +101,7 @@ public sealed class SellerConditions : ISellerConditions
         IWalletAddressValidator addressValidator,
         IWalletSanctionsCheck sanctions,
         ISteamTradeEligibilityChecker trade,
-        ListingsHiddenNotices notices,
+        AccountConditionNotices notices,
         TimeProvider clock)
     {
         _db = db;
@@ -217,8 +217,7 @@ public sealed class SellerConditions : ISellerConditions
                 .SetProperty(a => a.UpdatedAt, now), token);
             if (isLost)
             {
-                await _notices.AnnounceAsync(
-                    sellerId, MarketplaceListingsHiddenReason.ACCOUNT_CONDITION, null, now, token);
+                await _notices.AnnounceTradeLossAsync(sellerId, now, token);
                 await _db.SaveChangesAsync(token);
             }
             await transaction.CommitAsync(token);

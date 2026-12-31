@@ -104,7 +104,7 @@ public sealed class SellerPanelService : ISellerPanelService
 
         var awaitingSettlement = await _db.Set<Transaction>()
             .Where(t => t.SellerId == sellerId && t.Channel == TransactionChannel.MARKETPLACE
-                && t.Status == TransactionStatus.ITEM_DELIVERED)
+                && t.Status == TransactionStatus.ITEM_DELIVERED && t.SettlementVerifiedAt == null)
             .SumAsync(t => t.Price, cancellationToken);
         var ordersToAnswer = await _db.Set<MarketplaceOrder>().CountAsync(
             o => (o.SellerId == sellerId || o.BuyerId == sellerId) && o.Status == MarketplaceOrderStatus.AWAITING_SELLER,
@@ -174,6 +174,7 @@ public sealed class SellerPanelService : ISellerPanelService
             terms, sellerId, page.Select(p => p.Product.Id).Distinct().ToList(), cancellationToken);
         var addresses = await _conditions.ReadAddressesAsync(sellerId, cancellationToken);
         var open = await _items.OpenListingsAsync(sellerId, terms.Now, cancellationToken);
+        var inSale = await _items.InSaleAsync(sellerId, cancellationToken);
 
         return SellingAnswer<MarketPageDto<SellerListingDto>>.Of(new MarketPageDto<SellerListingDto>(
             page.Select(row =>
@@ -197,7 +198,7 @@ public sealed class SellerPanelService : ISellerPanelService
                     terms.IsOpen ? row.IsVisible && (other is null || listing.Price <= other) : null,
                     hidden, closeReason?.ToString(), listing.CloseNote,
                     closeReason is { } reason && !ListingTransitions.NotReopenable.Contains(reason)
-                        && !open.ContainsKey(listing.ItemAssetId),
+                        && !open.ContainsKey(listing.ItemAssetId) && !inSale.Contains(listing.ItemAssetId),
                     MarketPrice.Format(listing.Price), other is { } o ? MarketPrice.Format(o) : null,
                     listing.ExpiresAt, networks.Select(n => n.ToString()).ToList(), listing.ActiveOrderId);
             }).ToList(),
@@ -227,6 +228,9 @@ public sealed class SellerPanelService : ISellerPanelService
 /// <summary>T191 — the listings a new payout address keeps from selling (07 §13.9, U3).</summary>
 public sealed class PayoutAddressListingImpact : IPayoutAddressListingImpact
 {
+    /// <summary>The address page waits no longer than this for a number it can do without.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
+
     private readonly AppDbContext _db;
     private readonly IMarketplaceTermsProvider _terms;
     private readonly ISellerConditions _conditions;
@@ -246,24 +250,31 @@ public sealed class PayoutAddressListingImpact : IPayoutAddressListingImpact
 
     public async Task<int?> CountAsync(Guid userId, BlockchainNetwork network, CancellationToken cancellationToken)
     {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(Patience);
         try
         {
-            if (!await _terms.IsOpenAsync(cancellationToken)) return null;
-            var open = await SellerVisibility.OpenListingsAsync(
-                _db, userId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
-            if (open.Count == 0) return null;
-
-            var terms = await _terms.GetAsync(cancellationToken);
-            var isWaiting = terms.Networks.Any(n => n.Network == network)
-                && (await _conditions.ReadAddressesAsync(userId, cancellationToken))
-                    .Any(a => a.Network == network && SellerNetworks.IsWaiting(a, terms));
-            return isWaiting ? open.Count(l => l.Networks.Contains(network)) : 0;
+            return await ReadCountAsync(userId, network, limit.Token);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested || ex is not OperationCanceledException)
         {
-            // The address is saved: P2P's answer must not fail over a number (O1).
+            // The address is saved: P2P's answer must not fail, or wait, over a number (O1).
             _logger.LogError("The listings on a changed address could not be counted: {ErrorType}.", ex.GetType().Name);
             return null;
         }
+    }
+
+    private async Task<int?> ReadCountAsync(Guid userId, BlockchainNetwork network, CancellationToken cancellationToken)
+    {
+        if (!await _terms.IsOpenAsync(cancellationToken)) return null;
+        var open = await SellerVisibility.OpenListingsAsync(
+            _db, userId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
+        if (open.Count == 0) return null;
+
+        var terms = await _terms.GetAsync(cancellationToken);
+        var isWaiting = terms.Networks.Any(n => n.Network == network)
+            && (await _conditions.ReadAddressesAsync(userId, cancellationToken))
+                .Any(a => a.Network == network && SellerNetworks.IsWaiting(a, terms));
+        return isWaiting ? open.Count(l => l.Networks.Contains(network)) : 0;
     }
 }

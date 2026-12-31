@@ -10,8 +10,8 @@ public interface IPayoutAddressListingImpact
 {
     /// <summary>The open listings that cannot be sold on this network until the address may be used (02 §12.3).</summary>
     /// <returns>
-    /// Null when there is nothing to say: no open listing, or the marketplace is closed.
-    /// Never throws for a fault: the address is saved already.
+    /// Null when there is nothing to say: no open listing, the marketplace is closed, or the
+    /// count did not come in a short time. Never throws for a fault: the address is saved already.
     /// </returns>
     Task<int?> CountAsync(Guid userId, BlockchainNetwork network, CancellationToken cancellationToken);
 }

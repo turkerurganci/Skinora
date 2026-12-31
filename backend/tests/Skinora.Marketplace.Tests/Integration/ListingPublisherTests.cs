@@ -952,6 +952,9 @@ public class ListingPublisherTests : SellingTestBase
     private sealed class EveryoneFlagged(AppDbContext db) : IFlaggedAccountsQuery
     {
         public IQueryable<Guid> FlaggedUserIds() => db.Set<User>().Select(u => u.Id);
+
+        public IQueryable<ActiveAccountFlag> ActiveFlags() =>
+            db.Set<User>().Select(u => new ActiveAccountFlag { Id = u.Id, UserId = u.Id, CreatedAt = u.CreatedAt });
     }
 
     /// <summary>The database refuses the listing of one item, naming it in the message.</summary>
