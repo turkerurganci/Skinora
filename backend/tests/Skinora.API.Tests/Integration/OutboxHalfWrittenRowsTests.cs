@@ -261,7 +261,7 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task A_Session_Killed_Halfway_Fails_The_Event_And_The_Rest_Of_The_Poll_Goes_On()
+    public async Task A_Session_Killed_Halfway_Leaves_No_Half_Rows_And_The_Rest_Of_The_Poll_Goes_On()
     {
         // SqlClient silently reopens a session that died while idle; a lost connection is what it cannot repair.
         await using var host = NewHost(
@@ -274,7 +274,9 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
 
         await host.PollAsync();
 
-        Assert.Equal(OutboxMessageStatus.FAILED, (await MessageAsync(killed)).Status);
+        // FAILED, or still PENDING when the lost connection also swallowed the write of the failure
+        // (the next test forces that case); never PROCESSED.
+        Assert.NotEqual(OutboxMessageStatus.PROCESSED, (await MessageAsync(killed)).Status);
         Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(after)).Status);
         AssertOneEach([_otherUser], await RowsAsync(), host);
 
@@ -303,6 +305,73 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
 
         await host.PollAsync();
         AssertOneEach([_user, _otherUser], await RowsAsync(), host);
+    }
+
+    [Fact]
+    public async Task When_The_Database_Is_Gone_The_Batch_Ends_And_No_Event_Is_Charged_An_Attempt()
+    {
+        await using var host = NewHost();
+        var first = Suspended(_user);
+        var unread = Suspended(_firstAdmin);
+        var last = Suspended(_otherUser);
+        await host.PublishAsync(first);
+        await host.PublishAsync(unread);
+        await host.PublishAsync(last);
+        // The second event cannot be read when its turn comes.
+        host.Faults.Fail(@"SELECT TOP\(1\).*FROM \[OutboxMessages\]", nth: 2);
+
+        await host.PollAsync();
+
+        Assert.Equal([_user.Id], host.Live);
+        foreach (var waiting in new[] { unread, last })
+        {
+            var message = await MessageAsync(waiting);
+            Assert.Equal((OutboxMessageStatus.PENDING, 0), (message.Status, message.RetryCount));
+        }
+
+        await host.PollAsync();
+        AssertOneEach([_user, _firstAdmin, _otherUser], await RowsAsync(), host);
+    }
+
+    [Fact]
+    public async Task The_Attempt_That_Raises_The_Admin_Alert_Leaves_No_Half_Rows_Either()
+    {
+        await using var host = NewHost();
+        var failing = Suspended(_user);
+        await host.PublishAsync(failing);
+        var alertAt = new OutboxOptions().MaxRetryCount;
+
+        for (var attempt = 1; attempt <= alertAt; attempt++)
+        {
+            host.Faults.Fail(PreferenceQuery, nth: 1);
+            await host.PollAsync();
+            Assert.Equal(attempt, (await MessageAsync(failing)).RetryCount);
+            Assert.Empty(await RowsAsync());
+            host.PassBackoff(attempt);
+        }
+
+        await host.PollAsync();
+        AssertOneEach([_user], await RowsAsync(), host);
+    }
+
+    [Fact]
+    public async Task An_Event_Reads_What_Is_Committed_Not_What_An_Earlier_Event_Tracked()
+    {
+        var transaction = await SeedPaidTransactionAsync(settled: false);
+        await using var host = NewHost();
+        await host.PublishAsync(Payout(transaction));
+        await host.PublishAsync(Payout(transaction));
+        // The first payout event finds no settlement clearance; it is given while the first is delivered.
+        host.OnLiveMessage = async () =>
+        {
+            await using var other = CreateContext();
+            await other.Set<Transaction>().Where(t => t.Id == transaction.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(t => t.SettlementVerifiedAt, At));
+        };
+
+        await host.PollAsync();
+
+        Assert.Equal(TransactionStatus.COMPLETED, await StatusAsync(transaction));
     }
 
     // ------------------------ several consumers of one event ------------------------
@@ -419,6 +488,31 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
         Assert.Equal([_user.Id], host.Live);
     }
 
+    [Fact]
+    public async Task A_Retry_Another_Dispatcher_Made_Earlier_In_The_Poll_Keeps_Its_Backoff()
+    {
+        await using var host = NewHost();
+        var retried = Suspended(_otherUser);
+        await host.PublishAsync(retried);
+        host.Faults.Fail(PreferenceQuery, nth: 1);
+        await host.PollAsync();
+        host.PassBackoff();
+        Assert.Equal([_otherUser.Id], host.Live);
+
+        await host.PublishAsync(Suspended(_user));
+        host.OnLiveMessage = async () =>
+        {
+            await using var other = CreateContext();
+            await other.OutboxMessages.Where(m => m.Id == retried.EventId).ExecuteUpdateAsync(u => u
+                .SetProperty(m => m.RetryCount, 2)
+                .SetProperty(m => m.NextAttemptAt, DateTime.UtcNow.AddHours(1)));
+        };
+        await host.PollAsync();
+
+        Assert.Equal([_otherUser.Id, _user.Id], host.Live);
+        Assert.Equal(2, (await MessageAsync(retried)).RetryCount);
+    }
+
     // ------------------------ what leaves before the save ------------------------
 
     [Fact]
@@ -445,11 +539,11 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
     private static PayoutCompletedEvent Payout(Transaction transaction) =>
         new(Guid.NewGuid(), transaction.Id, "tx-555", 49m, At);
 
-    private async Task<Transaction> SeedPaidTransactionAsync()
+    private async Task<Transaction> SeedPaidTransactionAsync(bool settled = true)
     {
         var transaction = NewTransaction(_user.Id, TransactionStatus.ITEM_DELIVERED, BlockchainNetwork.TRON);
         transaction.BuyerId = _otherUser.Id;
-        transaction.SettlementVerifiedAt = At;
+        transaction.SettlementVerifiedAt = settled ? At : null;
         await using var context = CreateContext();
         context.Set<Transaction>().Add(transaction);
         await context.SaveChangesAsync();
@@ -551,7 +645,7 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
             }
         }
 
-        public void PassBackoff() => _clock.Advance(OutboxDispatcher.RetryDelay(new OutboxOptions(), 1));
+        public void PassBackoff(int attempts = 1) => _clock.Advance(OutboxDispatcher.RetryDelay(new OutboxOptions(), attempts));
 
         public ValueTask DisposeAsync() => _services.DisposeAsync();
     }
@@ -581,8 +675,12 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
                     new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
                 await killer.OpenAsync();
                 await using var kill = killer.CreateCommand();
-                kill.CommandText = $"KILL {((SqlConnection)command.Connection!).ServerProcessId}";
+                var session = ((SqlConnection)command.Connection!).ServerProcessId;
+                kill.CommandText = $"KILL {session}";
                 await kill.ExecuteNonQueryAsync();
+                // KILL returns before the session has ended; until then the command would still be answered.
+                kill.CommandText = $"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE session_id = {session}";
+                for (var i = 0; i < 100 && (int)(await kill.ExecuteScalarAsync())! > 0; i++) await Task.Delay(20);
             });
 
         private void Add(string pattern, int nth, Guid? parameter, Func<DbCommand, Task> @break)

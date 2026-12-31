@@ -25,10 +25,10 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// </para>
 /// <para>
 /// The base does not call <c>SaveChangesAsync</c>: the outer outbox
-/// dispatcher commits all pending changes (notification rows, delivery
-/// rows, processed-event row, outbox status update) in a single transaction
-/// at the end of its batch. This matches the contract documented on
-/// <see cref="INotificationDispatcher"/>.
+/// dispatcher commits this consumer's rows (notifications, deliveries, the
+/// processed-event mark) in a single transaction once the consumer has
+/// returned, and drops all of them when it throws (05 §5.1). This matches the
+/// contract documented on <see cref="INotificationDispatcher"/>.
 /// </para>
 /// <para>
 /// T37 ships this base class as the recommended pattern for T44+ event

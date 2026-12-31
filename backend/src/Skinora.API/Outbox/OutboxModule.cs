@@ -45,6 +45,7 @@ public static class OutboxModule
         // invocation and the dispatcher pulls request-scoped dependencies
         // (DbContext, MediatR publisher).
         services.AddScoped<IOutboxDispatcher, OutboxDispatcher>();
+        services.AddScoped<OutboxConsumerBoundary>();
 
         // Admin alert hook — default logging sink. Replaceable by registering
         // another implementation later in the pipeline (notification module).
@@ -55,6 +56,8 @@ public static class OutboxModule
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssemblies(GetMediatRScanAssemblies());
+            // Commits each consumer of an event before the next one starts (05 §5.1).
+            cfg.NotificationPublisherType = typeof(OutboxNotificationPublisher);
         });
 
         // Distributed lock — Medallion over SQL Server using the same
