@@ -145,8 +145,9 @@ public class OrderRepeatTests : BuyingTestBase
         Assert.Equal(("CLOSED", null, code, detail), (view.Stage, view.RemainingSeconds, view.Closing?.Code, view.Closing?.Detail));
         Assert.Empty(view.Actions);
         Assert.Equal(["ORDER_CREATED", "ORDER_CLOSED"], view.Log.Select(l => l.Code));
-        // The offer is free again: the old request must not order it a second time.
+        // The offer is free again: the old request must not order it a second time, nor ask Steam for that.
         Assert.Single(await OrdersAsync());
+        Assert.Single(Steam.Purchases);
     }
 
     [Theory]

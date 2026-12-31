@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.Orders;
+using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
@@ -207,6 +208,21 @@ public class CheckoutTests : BuyingTestBase
         }
 
         Assert.Null(await NextAsync(services));
+    }
+
+    /// <summary>Steam says the seller has no inventory: no order, but the offer stays on sale (05 §12.9). It is not offered again at once.</summary>
+    [Fact]
+    public async Task The_Offer_That_Was_Refused_Is_Not_The_Next_One_While_It_Is_Still_On_Sale()
+    {
+        var next = await SaveAsync(OfferOf((await SaveSellerAsync(1)).Id, "101", 60m));
+        await using var services = Buying();
+        Steam.Answer = MarketRead<SellerInventory>.Of(SellerInventory.NoInventory(Now));
+
+        var order = await BuyAsync(services);
+
+        Assert.Equal("LISTING_NOT_AVAILABLE", order.Refusal?.Code);
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(Offer.Id)).Status);
+        Assert.Equal((string?)Details(order)!["nextOffer"]!["listingId"], $"{next.Id}");
     }
 
     /// <summary>A reserved offer is told apart only by the order endpoint; the page just says it is gone.</summary>

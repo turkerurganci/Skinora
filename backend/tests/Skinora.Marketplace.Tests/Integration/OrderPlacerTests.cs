@@ -322,7 +322,9 @@ public class OrderPlacerTests : BuyingTestBase
             "no body" => [null],
             _ => Unreadable.Select(row => (PlaceOrderRequest?)(good with
             {
-                ExpectedPrice = (string?)row[0], ExpectedTotal = (string?)row[1], Network = (string?)row[2],
+                ExpectedPrice = (string?)row[0],
+                ExpectedTotal = (string?)row[1],
+                Network = (string?)row[2],
             })).ToList(),
         };
         await using var services = Buying();
@@ -347,6 +349,47 @@ public class OrderPlacerTests : BuyingTestBase
         Assert.Equal((TronPayout, TronRefund), (order.SellerPayoutAddress, order.BuyerRefundAddress));
         // A second question to the chain's service would run inside the database transaction.
         Assert.Equal(1, NetworkFees.Asked);
+    }
+
+    /// <summary>⚠ PARA — both parties have an address on each network; the chosen one's are written.</summary>
+    [Fact]
+    public async Task On_Ethereum_The_Tron_Addresses_Are_Not_Used()
+    {
+        await AddTronAsync();
+        await using var services = Buying();
+
+        Placed(await BuyAsync(services));
+
+        var order = await AssertOneOrderAsync();
+        Assert.Equal((BlockchainNetwork.ETHEREUM, 25), (order.Network, order.PaymentGraceMinutes));
+        Assert.Equal((SellerPayout, BuyerRefund), (order.SellerPayoutAddress, order.BuyerRefundAddress));
+    }
+
+    /// <summary>Both are missing: the trade link is asked for first, as in 07 §13.7.</summary>
+    [Fact]
+    public async Task A_Buyer_Without_Anything_Is_Asked_For_The_Trade_Link_First()
+    {
+        await ChangeBuyerAsync(u => u.SteamTradeUrl = null);
+        await Address(Buyer, w => w.Network = BlockchainNetwork.TRON)();
+        await using var services = Buying();
+
+        Assert.Equal("BUYER_TRADE_URL_MISSING", (await BuyAsync(services)).Refusal?.Code);
+    }
+
+    /// <summary>
+    /// ⚠ PARA — the payout address is changed after the network was found open: the
+    /// new address still waits, so no order may carry it.
+    /// </summary>
+    [Fact]
+    public async Task A_Payout_Address_Changed_During_The_Check_Is_Not_Used()
+    {
+        await using var services = Buying();
+        NetworkFees.Meanwhile = Address(Seller, w => w.ChangedAt = Now);
+
+        var answer = await BuyAsync(services);
+
+        Assert.Equal(("LISTING_NOT_AVAILABLE", 0), (answer.Refusal?.Code, Steam.Purchases.Count));
+        Assert.Equal(0, await CountOwnOrdersAsync());
     }
 
     /// <summary>Criterion 7 with a second network: the other one stays, and the answer names it.</summary>

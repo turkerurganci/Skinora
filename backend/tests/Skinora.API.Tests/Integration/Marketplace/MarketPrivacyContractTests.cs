@@ -139,7 +139,11 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             answers.Add(($"market/ order {what}", expected, await PostAsync("market/orders", body, userId)));
         object Order(Guid id, string total = "51.00", string network = "ETHEREUM", Guid? listingId = null) => new
         {
-            clientRequestId = id, listingId = listingId ?? _offer.Id, network, expectedPrice = "50.00", expectedTotal = total,
+            clientRequestId = id,
+            listingId = listingId ?? _offer.Id,
+            network,
+            expectedPrice = "50.00",
+            expectedTotal = total,
         };
 
         await Look(HttpStatusCode.Unauthorized, null);
@@ -477,7 +481,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Fields(page.GetProperty("listing").GetProperty("seller"), seller);
         Fields(page.GetProperty("networkQuotes")[0], "network", "networkFeeAmount", "totalAmount", "hasRefundAddress",
             "refundCooldownEndsAt", "newAddressCooldownHours");
-        Assert.Equal("53.04", page.GetProperty("networkQuotes")[0].GetProperty("totalAmount").GetString());
+        Assert.Equal("51.00", page.GetProperty("networkQuotes")[0].GetProperty("totalAmount").GetString());
 
         foreach (var name in new[] { "order placed", "order again" })
         {

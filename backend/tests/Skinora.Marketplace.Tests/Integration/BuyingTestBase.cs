@@ -352,15 +352,19 @@ public abstract class BuyingTestBase : AdministrationTestBase
 
         public int Asked => _asked;
 
+        /// <summary>What happens while the fee is asked for: after the networks were looked at, before the addresses.</summary>
+        public Func<Task>? Meanwhile { get; set; }
+
         public decimal Ethereum { get; set; }
         public decimal Tron { get; set; } = 1.37m;
 
-        public Task<NetworkFeeQuote> GetBuyerNetworkFeeAsync(
+        public async Task<NetworkFeeQuote> GetBuyerNetworkFeeAsync(
             BlockchainNetwork network, StablecoinType token, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _asked);
-            return Task.FromResult(new NetworkFeeQuote(
-                network, network == BlockchainNetwork.TRON ? Tron : Ethereum, NetworkFeeSource.RuntimeEstimate));
+            if (Meanwhile is not null) await Meanwhile();
+            return new NetworkFeeQuote(
+                network, network == BlockchainNetwork.TRON ? Tron : Ethereum, NetworkFeeSource.RuntimeEstimate);
         }
     }
 

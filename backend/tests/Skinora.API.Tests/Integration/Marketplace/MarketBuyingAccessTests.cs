@@ -37,7 +37,11 @@ public class MarketBuyingAccessTests : MarketReadTestBase
 
     private Task<Answer> BuyAsync(Guid? userId, Guid? id = null, string total = "51.00") => PostAsync("market/orders", new
     {
-        clientRequestId = id ?? Guid.NewGuid(), listingId = _listing.Id, network = "ETHEREUM", expectedPrice = "50.00", expectedTotal = total,
+        clientRequestId = id ?? Guid.NewGuid(),
+        listingId = _listing.Id,
+        network = "ETHEREUM",
+        expectedPrice = "50.00",
+        expectedTotal = total,
     }, userId);
 
     /// <summary>Criterion 10, and O5: the refusal comes before Steam, and no row is written.</summary>
