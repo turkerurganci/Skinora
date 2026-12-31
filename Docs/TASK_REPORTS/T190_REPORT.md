@@ -1,6 +1,6 @@
 # T190 — Satışa koyma ve yeniden açma
 
-**Faz:** F10 (G6) | **Durum:** ⏳ Devam ediyor (yapım bitti, doğrulama bekliyor) | **Tarih:** 2026-12-31
+**Faz:** F10 (G6) | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS (2026-12-31) | **Tarih:** 2026-12-31
 
 ---
 
@@ -29,7 +29,7 @@
 
 | # | Kriter | Sonuç | Kanıt |
 |---|---|---|---|
-| 1 | Geçişler tek sınıfta; her geçiş ve reddi testli | ✓ | `ListingTransitionsTests`; `No_Other_Class_Writes_The_Status` kaynak kodu tarar |
+| 1 | Geçişler tek sınıfta; her geçiş ve reddi testli | ✓ (doğrulama tur 1'de ~: yedi geçiş işlem açılmadan çalışıyordu, kaynak taraması iki yazma biçimini görmüyordu; kapanışta düzeltildi) | `ListingTransitionsTests`; `Without_The_Callers_Transaction_Nothing_Changes` bütün geçişleri dolaşır; `No_Other_Class_Writes_The_Status` kaynak kodu tarar |
 | 2 | MK6 yalnız kendi envanteri; nedenler 04 §7.12'den | ✓ | `The_Inventory_Says_What_Can_Be_Sold_And_Why_Not`, `Another_Sellers_Items_And_Listings_Are_Not_Known` |
 | 3 | Eşya eşya sonuç; ret ötekileri düşürmez | ✓ | `Every_Item_Gets_Its_Own_Answer`, `Every_Listing_To_Open_Again_Gets_Its_Own_Answer`, `One_Items_Unexpected_Error_Stays_Its_Own…` |
 | 4 | Fiyat ve ilan sınırı, adres, hesap koşulları | ✓ | `The_Price_Limits_Themselves_Are_Allowed`, `The_Listing_Limit_Is_Exact_And_Smaller_For_A_New_Account`, `What_Is_Wrong_With_The_Seller_Stops_The_Request`, `One_Of_Two_Networks_In_Its_Waiting_Time…` |
@@ -59,7 +59,7 @@
 
 | Uç | Envanter okuması | Takas denetimi |
 |---|---|---|
-| MK6 | 5 dakikadan yeni kayıt varsa 0, yoksa 1; `refresh=true` 1 | 24 saatte bir kez, en çok 3 örnek |
+| MK6 | 5 dakikadan yeni kayıt varsa 0, yoksa 1; `refresh=true` 1 | En çok 3 örnek; temiz sonuç 24 saat, "takas edemez" 10 dakika saklanır, "okunamadı" her istekte yeniden sorulur |
 | MK8 (100 eşyaya kadar) | 0 ya da 1 | Aynı kayıt; MK6'dan sonra 0 |
 | MK12 (100 ilana kadar) | 0 ya da 1; bütün satırlar baştan reddedilirse 0 | Aynı |
 | MK7 | 0 | 0 |
@@ -68,7 +68,32 @@ Olağan yol (sayfa → fiyatlar → yayın) toplam **1 envanter okuması**dır: 
 
 **Bakılan ürün listesi.** Liste 200'lük ve bütün satıcılar için ortaktır. Yalnız satılabilen ve fiyatı eksik ya da eski ürün, sorulduğu sırayla, satıcı başına 5 dakikada en çok **20** bildirilir. Gerekçe: on satıcı aynı anda sığar, iki büyük envanter listeyi dolduramaz; 20 ürün dakikada 10 istekle iki dakikada okunur. Test: `A_Big_Inventory_Takes_Its_Share…`, `Big_Inventories_Leave_Room_For_The_Other_Sellers`.
 
-## Test Sonuçları
+## Kapanış (doğrulama tur 1 PASS sonrası)
+
+Doğrulama `5ca44bec` üzerinde PASS verdi; eşyayı iki kez satışa çıkaran yol bulunamadı. On beş bulgu burada kapatıldı ya da sahibi yazıldı.
+
+| Bulgu | Ne yapıldı | Kanıt |
+|---|---|---|
+| B1. Yedi geçiş işlem açılmadan çalışıyordu | Yedisi de `RequireTransaction` ister. Tek istisna süreden kapatma (05 §12.3.1). Bugünkü üç çağıran (P2P'ye geçiş, hesap silme, envanter yenileme) işlemi zaten açıyordu; koddan okundu, testleri yeşil | `Without_The_Callers_Transaction_Nothing_Changes` 17 geçişi sınıftan okuyup dolaşır; değiştirilmemiş kodda tam yedisi kırmızı |
+| B2. Durum yazımı testi iki biçimi görmüyordu | Düz atama, nesne kurma ve `SetProperty` aranır; tablo adını yazan dosyalar da sayılır. İstisnalar adıyla: `MarketplaceListingConfiguration.cs` ve T182 geçişi (üretilen model dosyaları hariç) | `No_Other_Class_Writes_The_Status` |
+| B3. Üç testsiz davranış | Üç test | `A_Sanctioned_Address_On_Another_Open_Network_Stops_The_Sale`, `Two_Product_Names_With_One_Slug_Are_Two_Products`, `An_Item_That_Goes_On_Sale_Ends_The_Row_Of_Errors` |
+| B6. Hesap satırı uzun tutulunca 500 | Girişte zaman aşımı dört uçta 503 `MARKET_BUSY` + `Retry-After: 5`; başka veritabanı hatası aynı kalır | `An_Account_Row_Held_Too_Long_Is_Busy` (önce kırmızı), `Another_Database_Error_Is_Not_Called_Busy` |
+| B4, B7, B8, B10, B11 | 05 §12.9 ve 07 §13.1, MK6, MK7, MK8, MK12 | Yeni davranış cümleleri ⚠ |
+| B9 | 02 §24.2: "çok ucuz" onayı kalıcı değildir (⚠) | Kod ve 06 §3.32 böyleydi |
+| B5, B12 | Plan notu: T193 (taze okuma şart), T197 (yöneticinin kaldırdığı ilan teslim geri alınsa da açılmaz; yönetici kararı ⚠) | `plan/11_F10.md` |
+| B7'nin yükü, B13 | Backlog `TradeCheckRepeatsWhileSteamIsDown` 🟡, `TradeCheckClientLogsSteamId` ⚪ | §16 |
+| B14 | PR #463 kolda değil; onun kapanışında yapılacak: `SellingTestBase.cs` ve `SellingStandIns.cs` üçüncü parametreyle kurulur, eksik gelen listede olmayan eşyaya MK8 ve MK12 "okunamadı" der | — |
+| B15 | Repo `MEMORY.md` satırı | — |
+
+**Bozma:** doğrulamada yeşil kalan `m12` (yaptırım yalnız seçilen ağda), `m18` (hata sayacı sıfırlanmaz), `m38` (adres çakışmasında ek yok), `m48` (düz atama ve ham SQL, ayrı ayrı) artık kırmızı. Yeni: "her hata yoğun sayılır" kırmızı. İşlem koşulunun ve `MARKET_BUSY`'nin yokluğu, değiştirilmemiş kodda kırmızıydı.
+
+| Test | Sonuç |
+|---|---|
+| `Skinora.Marketplace.Tests`: yayın, geçiş, yarış, iki kanal, P2P ayırma, hesap kapatma, sayfa, Steam okuma ve yük sınıfları | ✓ 315/315 |
+| `Skinora.API.Tests`: pazar yeri, iki kanal ve hesap silme sınıfları | ✓ 93/93 |
+| Kol alındıktan sonra: çözüm derlemesi, birim testler, `dotnet format` | @@AFTER@@ |
+
+## Test Sonuçları (yapım)
 
 | Tür | Sonuç |
 |---|---|
@@ -118,7 +143,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmı
 | t20 | kapanan ilanın incelemesi açık kalır | `Everybody_Who_May_Close_An_Open_Listing_Does` |
 | t21 | başka siparişin ilanı değişir (⚠) | `Another_Order_Or_One_Still_Running_Returns_Nothing` |
 | t22 | başkasının ilanı kaldırılır | `Another_Seller_Removes_Nothing_And_A_Removal_Needs_A_Reason` |
-| t23 | işlem açılmadan durum değişir | `Without_The_Callers_Transaction_Nothing_Changes` |
+| t23 | işlem açılmadan durum değişir (ilk hâli yalnız iki geçişi sınıyordu; kapanıştan beri süreden kapatma dışında hepsini) | `Without_The_Callers_Transaction_Nothing_Changes` |
 | t24 | teslim geri alınınca yalnız SOLD sorulmaz | `An_Order_That_Keeps_The_Item_Closes_It` |
 | p01 | hesap kilidi alınmaz (⚠) | `A_Reopened_Listing_Is_Not_Closed_By_The_Job_That_Was_Late` (+5) |
 | p02 | açık ilan kilit altında sorulmaz | `Many_Copies_Of_One_Request_List_Each_Item_Once` (+1) |
@@ -228,7 +253,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmı
 
 ⚠ işaretliler belgelere de "(öneriyle kaydedildi — ⚠)" diye yazıldı.
 
-1. **⚠ Satıcının takas engeli P2P'nin denetimiyle, P2P kuyruğunun hakkından sorulur** (24 saatte en çok 3 örnek). 08 §11.2 yayını tek okuma sayar; ayrı yer ayrılsaydı okuma katmanı genişletilmeliydi. "Okunamadı" saklanmaz, dakikada 10 istek sınırı içinde yeniden sorulabilir.
+1. **⚠ Satıcının takas engeli P2P'nin denetimiyle, P2P kuyruğunun hakkından sorulur** (sonuç temizse 24 saatte en çok 3 örnek). 08 §11.2 yayını tek okuma sayar; ayrı yer ayrılsaydı okuma katmanı genişletilmeliydi. "Okunamadı" saklanmaz, dakikada 10 istek sınırı içinde yeniden sorulabilir.
 2. **⚠ MK7 ürün satırı açar.** 07 "veri değiştirmez" diyordu; satır olmadan fiyat sıraya alınamıyor. Belge netleştirildi, satıcının kaydı değişmez.
 3. **⚠ Aynı eşya istekte iki kez varsa hiçbiri yayınlanmaz** (`DUPLICATE_ITEM`); hangi fiyatın istendiği tahmin edilmez.
 4. **⚠ Yarıda duran istek:** hiçbir eşya yayınlanmadıysa bütün istek hata alır; en az biri yayınlandıysa cevap 200'dür ve kalan satırların nedeni o engelin kodudur. `UNEXPECTED_ERROR` satır nedeni yenidir.

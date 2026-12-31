@@ -4,6 +4,8 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
+> **Durum (2026-12-31, T190 kapanışı; dal `task/T190-satisa-koyma`; doğrulama tur 1 PASS; PR #466):** **120 aktif / 197 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `TradeCheckRepeatsWhileSteamIsDown` 🟡 (pazar yeri açılmadan önce), `TradeCheckClientLogsSteamId` ⚪. Kapanan satır yok. **Açık 🔴 YOK**.
+>
 > **Durum (2026-12-31, T186 kapanışı; dal `task/T186-steam-okuma`; doğrulama tur 2 PASS; PR #456):** **118 aktif / 197 çözülmüş** (dosyanın kendi `awk`'iyle; çöp token düzeltmesi birleştirildikten sonra). §16'da bir satır kapandı (`SteamFakeHasNoReservations` ✅), bir satır açıldı (`LaterPageZeroTotalEmptiesInventory` 🟡). **Açık 🔴 YOK**.
 >
 > **Durum (2026-12-31, çöp token düzeltmesi kapanışı; dal `fix/spam-token-amount`; doğrulama tur 1 PASS; PR #460; ⚠ PARA):** **118 aktif / 196 çözülmüş** (dosyanın kendi `awk`'iyle; T188 birleştirildikten sonra). §16'da iki satır kapandı (`UnrecordableJunkStopsPayments` ve bu PR'da açılıp kapanan `RefusedJunkAlarmCannotBeCleared` ✅), iki satır açıldı (`UndeliverableReportStopsScan` 🟡, tasarım kararı; `MissingTokenInfoStopsDeposit` ⚪).
