@@ -20,6 +20,7 @@ using Skinora.Notifications.Domain.Entities;
 using Skinora.Notifications.Infrastructure.DeliveryJobs;
 using Skinora.Realtime.Application;
 using Skinora.Realtime.Application.Contracts;
+using Skinora.Platform.Application.Audit;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Email;
@@ -30,6 +31,7 @@ using Skinora.Shared.Outbox;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Shared.Tests.Integration;
+using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
@@ -45,7 +47,7 @@ namespace Skinora.API.Tests.Integration;
 /// session) on one SQL command; the provider clients, the hub, the job server and
 /// the lock are test doubles.
 /// </summary>
-public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
+public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
 {
     static OutboxHalfWrittenRowsTests() => RegisterAllModules();
 
@@ -605,6 +607,11 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
             services.AddNotificationsModule(configuration);
             services.AddSingleton(Mock.Of<ITransactionReputationRefresher>());
             services.AddScoped<INotificationHandler<PayoutCompletedEvent>, PayoutCompletedConsumer>();
+            services.AddSingleton<IChargedGasFeeResolver>(Refunds);
+            services.AddSingleton<IRefundDecisionService>(Refunds);
+            services.AddScoped<IAuditLogger, AuditLogger>();
+            services.AddScoped<IRefundBlockedAlertService, RefundBlockedAlertService>();
+            services.AddScoped<INotificationHandler<PaymentRefundToBuyerRequestedEvent>, PaymentRefundToBuyerConsumer>();
             services.AddScoped<INotificationHandler<HalfWrittenTestEvent>, FinishingTestConsumer>();
             services.AddScoped<INotificationHandler<HalfWrittenTestEvent>, MisbehavingTestConsumer>();
             services.AddOutboxModule(configuration);
@@ -619,6 +626,7 @@ public sealed class OutboxHalfWrittenRowsTests : IntegrationTestBase
         }
 
         public Faults Faults { get; } = new();
+        public TestRefundDecision Refunds { get; } = new();
         public Func<Task>? OnLiveMessage { get; set; }
         public ConcurrentQueue<Guid> Live { get; } = new();
         public IReadOnlyCollection<string> Emails => _email.Recipients;
