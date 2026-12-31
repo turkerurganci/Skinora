@@ -4,6 +4,8 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
+> **Durum (2027-01-01, P2P koluna ilk kopya; dal `port/p2p-para-duzeltmeleri-1`):** **89 aktif / 193 çözülmüş** (dosyanın kendi `awk`'iyle). Altı satır kapandı: `HeldPaymentNeverReprocessed` (T176), `SanctionsScanMissesPinnedAddresses` ve `CascadeHoldLosesRowVersionRace` (T177), `HeldPayoutConfirmationNeverCompletes` ve `PostCancelRearmOnlyOnBackendStart` (T178), `SelfReschedulingJobChainsPileUp` (T223); `SelfReschedulingChainDies` kapalı geldi. O işlerin açtığı 16 satır da geldi (§13, §16). **Açık 🔴 YOK.**
+>
 > **Durum (2026-12-30, SQL Server temiz kapanışının kurulumu; dal `docs/mssql-stop-installed`):** **79 aktif / 186 çözülmüş** (dosyanın kendi `awk`'iyle). Bir yeni satır §15'te: `SelfReschedulingJobChainsPileUp` 🟡. Kapanan satır yok.
 >
 > **Durum (2026-12-30, pazar yeri ayrı kola alındı; kol `feature/pazar-yeri`):** **78 aktif / 186 çözülmüş** (dosyanın kendi `awk`'iyle). Pazar yeri görevlerinin (T176–T189, T223) açtığı ve kapattığı satırlar o koldadır, birleşince geri gelir. Bir yeni satır §15'te: `OutageHistoryAndShortOutageNotice` 🟡.

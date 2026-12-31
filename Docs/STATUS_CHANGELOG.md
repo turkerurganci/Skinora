@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — P2P kolu, ilk kopya (⚠ PARA ⚠ GÜVENLİK): T176, T177, T178, T180, T223 ve ws yükseltmesi (#462) pazar yeri kodu olmadan alındı; kopyanın doğrulaması bekliyor.
+
 **Önceki güncelleme:** 2026-12-28 — T172t ✓ (PR #429, doğrulama tur 3 PASS, ⚠ PARA): aynı işlem için hem ödeme hem iade gidemez; sonucu belirsiz TRON gönderimi yinelenmez, yönetici "önce zincire bakın" bildirimi alır.
 
 **Önceki güncelleme:** 2026-12-27 — F10 (Pazar Yeri) planı yazıldı: 47 görev, T176–T222; hepsi bekliyor. T173 ve T175 F10 kapısından (T219) sonra.
