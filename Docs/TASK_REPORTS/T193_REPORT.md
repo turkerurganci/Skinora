@@ -261,7 +261,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: **90 bozma, 89 kırmı
 ## Commit & PR
 
 - Dal: `task/T193-siparis-verme`; T192'nin son commit'inden kesildi, #467 birleşince ilk commit'ten önce kolun ucuna (`653c6327`) alındı (iki taban içerik olarak aynı); push'tan önce #469'un üzerine (`21f8a002`) taşındı
-- PR: #YENI (`--base feature/pazar-yeri`)
+- PR: #472 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 
 ## Notlar
