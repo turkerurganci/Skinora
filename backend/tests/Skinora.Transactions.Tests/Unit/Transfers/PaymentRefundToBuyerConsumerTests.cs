@@ -466,6 +466,28 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
         Assert.Equal("0x9858effd232b4033e47d90003d41ec34ecaeda94", Assert.Single(_gasFee.RefundCalls).From);
     }
 
+    /// <summary>
+    /// T220 (⚠ PARA) — a TRON refund after the sweep leaves the hot wallet, but
+    /// the buyer's amount does not move: the fee is still the one asked for a
+    /// refund from the deposit, whatever the hot wallet's estimate says.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainTransactionStatus.CONFIRMED)]
+    [InlineData(BlockchainTransactionStatus.DETECTED)]
+    [InlineData(BlockchainTransactionStatus.FAILED)]
+    public async Task T220_Tron_Refund_After_The_Sweep_Is_Still_Priced_From_The_Deposit(
+        BlockchainTransactionStatus sweepStatus)
+    {
+        var tx = await SeedTronWithFeeLineAsync();
+        await AddSweepAsync(tx, sweepStatus, broadcast: true);
+
+        await _sut.Handle(EventFor(tx), CancellationToken.None);
+
+        Assert.Empty(_gasFee.HotWalletRefundCalls);
+        Assert.Equal("TDepositSwept00000000000000000000000", Assert.Single(_gasFee.RefundCalls).From);
+        Assert.Equal(2.00m, (await RefundRowAsync(tx)).GasFee);
+    }
+
     private PaymentRefundToBuyerRequestedEvent EventFor(Transaction tx) =>
         new(
             EventId: Guid.NewGuid(),

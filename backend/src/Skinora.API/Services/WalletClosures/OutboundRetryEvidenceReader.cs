@@ -209,6 +209,11 @@ internal sealed class OutboundRetryEvidenceReader
                     _db, _walletAddresses, row.Network, cancellationToken))
                 .Where(a => a != expected.FromAddress));
         }
+        else if (row.Type == BlockchainTransactionType.BUYER_REFUND)
+        {
+            senders.AddRange((await OtherRefundSendersAsync(row, cancellationToken))
+                .Where(a => a != expected.FromAddress));
+        }
         var hashes = new List<string>();
         var completeUntil = DateTime.MaxValue;
         foreach (var sender in senders)
@@ -250,6 +255,28 @@ internal sealed class OutboundRetryEvidenceReader
             ownedTransfers = hashes.Count,
             ownedHashes = hashes.Take(MaxListedHashes),
         }, null);
+    }
+
+    /// <summary>
+    /// T220 — a buyer refund leaves the deposit or, once it was swept, the hot
+    /// wallet. When the sweep was settled between two attempts the row names
+    /// only the last account, so the chain is asked about every one of them.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> OtherRefundSendersAsync(
+        BlockchainTransaction row, CancellationToken cancellationToken)
+    {
+        var hasSweep = await _db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .AnyAsync(b => b.TransactionId == row.TransactionId
+                && b.Type == BlockchainTransactionType.SWEEP, cancellationToken);
+        if (!hasSweep) return [];
+
+        var senders = (await OutboundRowTransferResolver.KnownHotWalletsAsync(
+            _db, _walletAddresses, row.Network, cancellationToken)).ToList();
+        if (await OutboundRowTransferResolver.DepositOfAsync(_db, row, cancellationToken) is { } deposit)
+            senders.Add(deposit);
+        return senders;
     }
 
     /// <summary>

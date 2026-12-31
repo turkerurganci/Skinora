@@ -263,8 +263,9 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
     [Theory]
     [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.SELLER_PAYOUT)]
     [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.SELLER_PAYOUT)]
-    [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.BUYER_REFUND)]
-    [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.BUYER_REFUND)]   // the sweep is confirmed: hot wallet
+    [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.BUYER_REFUND)]       // the sweep is confirmed: hot wallet
+    [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.BUYER_REFUND)]   // the same
+    [InlineData(BlockchainNetwork.TRON, BlockchainTransactionType.EXCESS_REFUND)]
     [InlineData(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.EXCESS_REFUND)]
     public async Task Every_Result_Names_The_Rows_Own_Sender(BlockchainNetwork network, BlockchainTransactionType type)
     {
@@ -273,8 +274,7 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
             var (tx, row) = await SeedUnknownRowAsync(network, type);
             var deposit = await DepositAsync(tx);
             var hot = HotWallet(network);
-            var fromHot = type == BlockchainTransactionType.SELLER_PAYOUT
-                || (network == BlockchainNetwork.ETHEREUM && type == BlockchainTransactionType.BUYER_REFUND);
+            var fromHot = type is BlockchainTransactionType.SELLER_PAYOUT or BlockchainTransactionType.BUYER_REFUND;
             var (own, other) = fromHot ? (hot, deposit) : (deposit, hot);
             if (recorded) await PatchAsync(row, b => b.FromAddress = own);
             await PauseAsync();
@@ -310,10 +310,12 @@ public sealed partial class UnknownOutcomeProcedureTests : OutboundRowRetryScena
         await SettleAsync(payout, fill);
     }
 
-    [Fact]
-    public async Task An_Ethereum_Refund_Whose_Sweep_Is_On_Its_Way_Has_No_Known_Sender()
+    [Theory]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    [InlineData(BlockchainNetwork.TRON)]
+    public async Task A_Refund_Whose_Sweep_Is_On_Its_Way_Has_No_Known_Sender(BlockchainNetwork network)
     {
-        var (tx, refund) = await SeedUnknownRowAsync(BlockchainNetwork.ETHEREUM, BlockchainTransactionType.BUYER_REFUND);
+        var (tx, refund) = await SeedUnknownRowAsync(network, BlockchainTransactionType.BUYER_REFUND);
         await SetSweepAsync(tx, BlockchainTransactionStatus.DETECTED);
         await PauseAsync();
         var fill = NotSent(await DescribeAsync(refund));
