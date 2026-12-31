@@ -167,11 +167,25 @@ D1–D6 iade testleriyle (19), m'ler uyarı ve yeniden deneme testleriyle (6) ko
 
 ### Test sonuçları (düzeltme 1)
 
-@@TESTS@@
+Kol birleştirildikten sonra (T192, #467 dahil):
+
+| Koşu | Sonuç |
+|---|---|
+| Çözüm derlemesi; `dotnet format --verify-no-changes` | 0 hata; temiz |
+| Bütün birim testleri (12 proje; `PaymentRefundToBuyerConsumerTests` dahil) | 4188/4188 |
+| `OutboxHalfWrittenRowsTests` (39), `OutboxTests`, `NetworkQueueIsolationTests`, `MarketplaceNotificationPipelineTests` | 83/83 |
+| `PaymentOutcomeTests`, `…CompositionTests`, `…FinishedAndFailedTests`, `…RaceTests` | 90/90 |
+| `PayoutRefundExclusivityTests`, `ReopenedPayoutCompletionTests`, `HeldPayoutCompletionTests`, `HeldPayoutCompositionTests`, `MoneyAlarmCompositionTests` | 100/100 |
+| `TronHotWalletRefundTests`, `HeldPaymentReprocessingTests`, `DepositRefundDailyLimitTests`, `AdminDisputeServiceTests` | 66/66 |
+| `UnknownOutcomeProcedureTests` | 71/71 |
+| `Skinora.Transactions.Tests`: yönetici iptali, iptal, süre dolması, mutabakat, ödeme kayıtları | 173/173 |
+
+Değişen mevcut test yok (yalnız bu PR'ın kendi dosyası). Kolun T192'si yeni tüketici getirmiyor; yayınladığı olaylar kendi kaydıyla aynı işlemde yazılıyor, 09 §9.3'e uygun.
 
 ### Emin olunmayanlar (düzeltme 1)
 
 - **İki dağıtıcı zıt karar verirse** (biri engeller, öteki aynı anda iadeyi açar) hem alarm hem iade satırı yazılıyor (geçici testle ölçüldü: 1 alarm, 1 iade). İade açılan dal işaret yazmadığı için. Dağıtık kilit tek dağıtıcıya izin verdiğinden yalnız kilit kaybolursa olur; eskiden de vardı. Talimat iade açılan dalı değiştirmemeyi istediği için dokunmadım; backlog `RefusedRefundOppositeRace` ⚪.
+- **Grafana para alarmı sayacı kayıttan önce artar** (değişmedi, koddan okundu). "Kabul edilmiş ödeme yok" alarmının tüketicisi yarıda hata verir, ödeme de o arada kabul edilirse sayaç bir kez çalmış olur, ama yönetici bildirimi yazılmaz ve iade açılır.
 - **İşaret 30 gün sonra silinir** (saklama süresi). Yandaki tüketici 30 gün boyunca hata vermeyi sürdürürse iade kararı yeniden verilir. Bütün `ProcessedEvents` kullanıcıları için geçerlidir; koddan okundu.
 - **Pazar yerinde, ilk teslimde bile** ödeme satırı iade tüketicisi ile alarm tüketicisi arasındaki kısa anda kabul edilirse ne iade ne alarm çıkar. Düzeltmeden önce de vardı; ödeme sonucunun iptalden sonra yazılması T176 öncesi satırlara özgü olduğundan pazar yerinde beklenmez (koddan okundu).
 - `KILL` testinde ilk turun bitme sıklığı doğrulamadakinden çok farklı (199/400'e karşı 4/400); nedeni araştırılmadı.
