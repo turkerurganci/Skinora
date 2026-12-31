@@ -434,6 +434,60 @@ public class ListingPublisherTests : SellingTestBase
         else change(address);
     });
 
+    /// <summary>
+    /// It is the person who is sanctioned: an address on a network open here stops the
+    /// sale also when that network was not chosen. On a closed one it cannot be paid to.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_Sanctioned_Address_On_Another_Open_Network_Stops_The_Sale(bool isOpen)
+    {
+        await SetAsync("marketplace.tron.enabled", isOpen ? "true" : "false");
+        await SetAsync("marketplace.tron.order_cap", "5");
+        await using var services = Selling(s => s.Replace(ServiceDescriptor.Singleton(Mock.Of<IWalletSanctionsCheck>(c =>
+            c.EvaluateAsync(BlockchainNetwork.TRON, It.IsAny<string>(), It.IsAny<CancellationToken>())
+                == Task.FromResult(WalletSanctionsDecision.Match("list"))
+            && c.EvaluateAsync(BlockchainNetwork.ETHEREUM, It.IsAny<string>(), It.IsAny<CancellationToken>())
+                == Task.FromResult(WalletSanctionsDecision.NoMatch())))));
+        Steam.Items = [Item(Asset)];
+
+        var answer = await PublishAsync(services, new PublishRequest(["ETHEREUM"], [new(Asset, "100")]));
+
+        if (isOpen)
+        {
+            Assert.Equal("SANCTIONS_MATCH", answer.Refusal?.Code);
+            Assert.Equal("{\"network\":\"TRON\"}", JsonSerializer.Serialize(answer.Refusal!.Details));
+            await AssertNothingHappenedAsync();
+        }
+        else
+        {
+            Assert.Equal([("PUBLISHED", null)], answer.Value!.Results.Select(Result));
+        }
+    }
+
+    /// <summary>Two market names that make one address: the second gets a suffix, and both go on sale.</summary>
+    [Fact]
+    public async Task Two_Product_Names_With_One_Slug_Are_Two_Products()
+    {
+        const string name = "M4A1-S | Printstream (Minimal Wear)";
+        const string lookalike = "M4A1-S Printstream (Minimal Wear)";
+        Assert.Equal(ProductNames.Slug(name), ProductNames.Slug(lookalike));
+        Steam.Items = [Item(Asset, name), Item(Second, lookalike)];
+        await using var services = Selling();
+
+        var answer = await PublishAsync(services, (Asset, "300"), (Second, "310"));
+
+        Assert.Equal([("PUBLISHED", null), ("PUBLISHED", null)], answer.Value!.Results.Select(Result));
+        var first = await ReadAsync<MarketplaceProduct>(p => p.MarketHashName == name);
+        var second = await ReadAsync<MarketplaceProduct>(p => p.MarketHashName == lookalike);
+        Assert.Equal("m4a1-s-printstream-minimal-wear", first.Slug);
+        Assert.Equal(ProductNames.SlugWithSuffix(first.Slug, lookalike), second.Slug);
+        Assert.Equal(
+            [(Asset, first.Id), (Second, second.Id)],
+            (await ListingsAsync()).Select(l => (l.ItemAssetId, l.ProductId)).Order());
+    }
+
     /// <summary>The trade answer is kept for a day, so publishing does not ask Steam every time.</summary>
     [Fact]
     public async Task The_Trade_Check_Is_Asked_Once_A_Day_And_Its_Answer_Decides_What_Is_Visible()
@@ -628,6 +682,21 @@ public class ListingPublisherTests : SellingTestBase
 
         Assert.All(answer.Value!.Results, r => Assert.Equal(("NOT_PUBLISHED", "UNEXPECTED_ERROR"), Result(r)));
         Assert.Equal(3, fails.Times);
+    }
+
+    /// <summary>Three errors, but never three in a row: the database is there, and the rest is tried.</summary>
+    [Fact]
+    public async Task An_Item_That_Goes_On_Sale_Ends_The_Row_Of_Errors()
+    {
+        Steam.Items = Enumerable.Range(11, 5).Select(i => Item($"{i}")).ToList();
+        await using var services = Selling(null, new FailsFor("11"), new FailsFor("12"), new FailsFor("14"));
+
+        var answer = await PublishAsync(services, Enumerable.Range(11, 5).Select(i => ((string?)$"{i}", (string?)"50")).ToArray());
+
+        Assert.Equal(
+            ["UNEXPECTED_ERROR", "UNEXPECTED_ERROR", null, "UNEXPECTED_ERROR", null],
+            answer.Value!.Results.Select(r => r.Reason));
+        Assert.Equal(["13", "15"], (await ListingsAsync()).Select(l => l.ItemAssetId).Order());
     }
 
     public static TheoryData<string, string> StoppedMidway => new()

@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -64,13 +66,11 @@ public class ListingTransitionsTests : SellingTestBase
     private Task<MarketplaceReview> ReadReviewAsync(Guid listingId) =>
         ReadAsync<MarketplaceReview>(r => r.ListingId == listingId);
 
-    private async Task AssertUnchangedAsync(MarketplaceListing before)
-    {
-        var after = await ReadListingAsync(before.Id);
-        Assert.Equal(
-            (before.Status, before.Price, before.ExpiresAt, before.CloseReason, before.PendingCloseReason, before.ActiveOrderId),
-            (after.Status, after.Price, after.ExpiresAt, after.CloseReason, after.PendingCloseReason, after.ActiveOrderId));
-    }
+    private static object StateOf(MarketplaceListing l) =>
+        (l.Status, l.Price, l.ExpiresAt, l.CloseReason, l.PendingCloseReason, l.ActiveOrderId);
+
+    private async Task AssertUnchangedAsync(MarketplaceListing before) =>
+        Assert.Equal(StateOf(before), StateOf(await ReadListingAsync(before.Id)));
 
     // ---------------- → ACTIVE, → IN_REVIEW ----------------
 
@@ -512,24 +512,122 @@ public class ListingTransitionsTests : SellingTestBase
         await AssertUnchangedAsync(listing);
     }
 
-    [Fact]
-    public async Task Without_The_Callers_Transaction_Nothing_Changes()
+    /// <summary>
+    /// Every public transition but the one closing that needs no transaction (05 §12.3.1).
+    /// Read from the class: a new one fails below until it has its case there.
+    /// </summary>
+    public static TheoryData<string> NeedingATransaction => new(typeof(ListingTransitions)
+        .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        .Select(m => m.Name).Where(name => name != nameof(ListingTransitions.ExpireAsync)).Distinct());
+
+    [Theory]
+    [MemberData(nameof(NeedingATransaction))]
+    public async Task Without_The_Callers_Transaction_Nothing_Changes(string transition)
     {
-        var listing = await SaveListingAsync(ACTIVE);
-        await using var services = Selling();
-        await using var scope = services.CreateAsyncScope();
-        var transitions = scope.ServiceProvider.GetRequiredService<ListingTransitions>();
+        // Each on a listing it would change, so that only the missing transaction can stop it.
+        MarketplaceListing? listing = null;
+        Func<ListingTransitions, Task> change;
+        var later = NewEnd.AddDays(1);
+        switch (transition)
+        {
+            case nameof(ListingTransitions.PublishAsync):
+                change = l => l.PublishAsync(Listing(), null, NewEnd, Now, default);
+                break;
+            case nameof(ListingTransitions.ReopenAsync):
+                listing = await SaveClosedAsync(EXPIRED);
+                change = l => l.ReopenAsync(Seller.Id, listing.Id, TheItem, 50m, null, NewEnd, Now, default);
+                break;
+            case nameof(ListingTransitions.ChangePriceAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.ChangePriceAsync(Seller.Id, listing.Id, 50m, 45m, 45m, Now, default);
+                break;
+            case nameof(ListingTransitions.ExtendAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.ExtendAsync(Seller.Id, listing.Id, later, Now, default);
+                break;
+            case nameof(ListingTransitions.SendToReviewAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.SendToReviewAsync(listing.Id, 50m, AskReview(), Now, default);
+                break;
+            case nameof(ListingTransitions.ApproveReviewAsync):
+                listing = await SaveListingAsync(IN_REVIEW);
+                await SaveReviewAsync(listing.Id);
+                change = l => l.ApproveReviewAsync(listing.Id, AdminId, NewEnd, Now, default);
+                break;
+            case nameof(ListingTransitions.RejectReviewAsync):
+                listing = await SaveListingAsync(IN_REVIEW);
+                await SaveReviewAsync(listing.Id);
+                change = l => l.RejectReviewAsync(listing.Id, AdminId, Note, Now, default);
+                break;
+            case nameof(ListingTransitions.ReserveAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.ReserveAsync(listing.Id, Guid.NewGuid(), 50m, Now, default);
+                break;
+            case nameof(ListingTransitions.ReturnFromOrderAsync):
+                var (returning, ended) = await SaveReservedAsync(MarketplaceOrderStatus.CLOSED);
+                listing = returning;
+                change = l => l.ReturnFromOrderAsync(returning.Id, ended.Id, Now, default);
+                break;
+            case nameof(ListingTransitions.CloseWithOrderAsync):
+                var (sold, delivered) = await SaveReservedAsync(MarketplaceOrderStatus.CONVERTED);
+                listing = sold;
+                change = l => l.CloseWithOrderAsync(sold.Id, delivered.Id, SOLD, Now, default);
+                break;
+            case nameof(ListingTransitions.RevertSoldAsync):
+                listing = await SaveClosedAsync(SOLD);
+                change = l => l.RevertSoldAsync(listing.Id, Now, default);
+                break;
+            case nameof(ListingTransitions.RemoveBySellerAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.RemoveBySellerAsync(Seller.Id, listing.Id, Now, default);
+                break;
+            case nameof(ListingTransitions.CloseUnsellableAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.CloseUnsellableAsync(listing.Id, ITEM_NOT_FOUND, Now, default);
+                break;
+            case nameof(ListingTransitions.RemoveByAdminAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.RemoveByAdminAsync(listing.Id, AdminId, Note, Now, default);
+                break;
+            case nameof(ListingTransitions.MoveToPrivateSaleAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.MoveToPrivateSaleAsync(Seller.Id, Asset, Now, default);
+                break;
+            case nameof(ListingTransitions.CloseMissingItemsAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.CloseMissingItemsAsync(Seller.Id, new HashSet<string>(), Now, default);
+                break;
+            case nameof(ListingTransitions.CloseForDeletedAccountAsync):
+                listing = await SaveListingAsync(ACTIVE);
+                change = l => l.CloseForDeletedAccountAsync(Seller.Id, Now, default);
+                break;
+            default:
+                throw new InvalidOperationException($"{transition} is new: give it a case here.");
+        }
+        var before = listing is null ? null : StateOf(await ReadListingAsync(listing.Id));
+        var reviews = await CountAsync<MarketplaceReview>();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            transitions.PublishAsync(Listing("27348562892"), null, NewEnd, Now, default));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            transitions.RemoveBySellerAsync(Seller.Id, listing.Id, Now, default));
+        await using (var services = Selling())
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var transitions = scope.ServiceProvider.GetRequiredService<ListingTransitions>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => change(transitions));
+        }
 
-        await AssertUnchangedAsync(listing);
-        Assert.Equal(1, await CountAsync<MarketplaceListing>());
+        Assert.Equal(before, await StateNowAsync());
+        Assert.Equal(reviews, await CountAsync<MarketplaceReview>());
+        // The same call inside one does change it.
+        await RunAsync(async l => { await change(l); return 0; });
+        Assert.NotEqual(before, await StateNowAsync());
+
+        async Task<object?> StateNowAsync() =>
+            (await ListingsAsync()).SingleOrDefault() is { } only ? StateOf(only) : null;
     }
 
-    /// <summary>The status has one writer (05 §12.3.1): nobody else in the module assigns it.</summary>
+    /// <summary>
+    /// The status has one writer (05 §12.3.1): no other source file assigns it, and none
+    /// but the table's own mapping and its migration names the table in SQL.
+    /// </summary>
     [Fact]
     public void No_Other_Class_Writes_The_Status()
     {
@@ -538,15 +636,24 @@ public class ListingTransitionsTests : SellingTestBase
             folder = folder.Parent;
         Assert.NotNull(folder);
 
-        var writers = Directory
+        var sources = Directory
             .EnumerateFiles(Path.Combine(folder.FullName, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => System.Text.RegularExpressions.Regex.IsMatch(
-                File.ReadAllText(f), @"Status\s*(=(?!=)|,)\s*[^;\n]*MarketplaceListingStatus\.\w+\s*[),;?]")
-                && File.ReadAllText(f).Contains("SetProperty", StringComparison.Ordinal))
-            .Select(Path.GetFileName).ToList();
+            // Generated descriptions of the whole model.
+            .Where(f => !f.EndsWith(".Designer.cs", StringComparison.Ordinal)
+                && !f.EndsWith("ModelSnapshot.cs", StringComparison.Ordinal))
+            .Select(f => (Name: Path.GetFileName(f), Text: File.ReadAllText(f)))
+            .ToList();
+        List<string> FilesWith(string pattern) =>
+            sources.Where(s => Regex.IsMatch(s.Text, pattern)).Select(s => s.Name).Order(StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["ListingTransitions.cs"], writers);
+        // Assigned, set in an object initializer, or given to SetProperty. Comparing is not writing.
+        Assert.Equal(
+            ["ListingTransitions.cs"],
+            FilesWith(@"\bStatus\s*(=(?![=>])|,)\s*[^;\n]*\bMarketplaceListingStatus\.\w+"));
+        Assert.Equal(
+            ["20261229003338_T182_MarketplaceCore.cs", "MarketplaceListingConfiguration.cs"],
+            FilesWith(@"\bMarketplaceListings\b"));
     }
 
     private Task SaveSaleAsync(TransactionStatus status, Guid? id = null)

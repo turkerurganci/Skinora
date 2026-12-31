@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.Listings;
@@ -8,6 +9,7 @@ using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Persistence;
 using Skinora.Shared.Steam;
 using Skinora.Users.Domain.Entities;
 
@@ -287,6 +289,54 @@ public class SellPageTests : SellingTestBase
         Assert.Empty(Steam.Reads);
         Assert.Empty(PricesAskedFor);
         Assert.Equal(0, TradeProbe.Asked);
+    }
+
+    /// <summary>
+    /// Somebody holds the seller's row longer than a query waits: all four answer "busy,
+    /// try again", as they do for a deadlock, and nothing was done.
+    /// </summary>
+    [Fact]
+    public async Task An_Account_Row_Held_Too_Long_Is_Busy()
+    {
+        var closed = await SaveClosedAsync(MarketplaceListingCloseReason.EXPIRED);
+        await using var services = Selling(s => s.ConfigureDbContext<AppDbContext>(
+            o => o.UseSqlServer(sql => sql.CommandTimeout(1))));
+        await using (var holder = CreateContext())
+        {
+            await using var transaction = await holder.Database.BeginTransactionAsync();
+            await holder.Set<MarketplaceAccount>().Where(a => a.UserId == Seller.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedAt, Now));
+
+            var inventory = await InventoryAsync(services);
+            var hints = await HintsAsync(services, For(closed.Id));
+            var publish = await PublishAsync(services, (Asset, "50"));
+            var reopen = await ReopenAsync(services, closed.Id);
+
+            Assert.Equal(("MARKET_BUSY", 5), (inventory.Refusal?.Code, inventory.RetryAfterSeconds));
+            Assert.Equal(("MARKET_BUSY", 5), (hints.Refusal?.Code, hints.RetryAfterSeconds));
+            Assert.Equal(("MARKET_BUSY", 5), (publish.Refusal?.Code, publish.RetryAfterSeconds));
+            Assert.Equal(("MARKET_BUSY", 5), (reopen.Refusal?.Code, reopen.RetryAfterSeconds));
+        }
+
+        Assert.Empty(Steam.Reads);
+        Assert.Equal(0, TradeProbe.Asked);
+        Assert.Equal(MarketplaceListingStatus.CLOSED, Assert.Single(await ListingsAsync()).Status);
+        Assert.NotNull((await HintsAsync(services, For(closed.Id))).Value);
+    }
+
+    /// <summary>Only a wait that ran out is "busy"; any other database error stays an error.</summary>
+    [Fact]
+    public async Task Another_Database_Error_Is_Not_Called_Busy()
+    {
+        await using var services = Selling(null, new BeforeSql("[MarketplaceAccounts]", async () =>
+        {
+            await using var db = CreateContext();
+            await db.Database.ExecuteSqlRawAsync("SELECT 1 / 0");
+        }));
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => InventoryAsync(services));
+
+        Assert.Equal(8134, Assert.IsType<SqlException>(error.GetBaseException()).Number);
     }
 
     // ---------------- why a listing is hidden ----------------
