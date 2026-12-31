@@ -313,22 +313,22 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     // ---------------- rate ----------------
 
     [Fact]
-    public async Task No_Minute_Has_More_Than_10_Requests_Even_After_A_Restart()
+    public async Task Without_Viewed_Products_No_Minute_Has_More_Than_7_Requests_Even_After_A_Restart()
     {
         for (var i = 0; i < 25; i++) await ProductAsync($"P{i:D2}");
 
         await RunAsync();
-        Assert.Equal(10, _steam.Asked.Count);
+        Assert.Equal(7, _steam.Asked.Count);
 
         // Another process: only the database remembers.
         _clock.Advance(TimeSpan.FromSeconds(59));
         await RunAsync(Instance(new SteamMarketRateLimiter(20, _clock)));
-        Assert.Equal(10, _steam.Asked.Count);
+        Assert.Equal(7, _steam.Asked.Count);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         await RunAsync();
-        Assert.Equal(20, _steam.Asked.Count);
-        Assert.Equal(20, _steam.Asked.Distinct().Count());
+        Assert.Equal(14, _steam.Asked.Count);
+        Assert.Equal(14, _steam.Asked.Distinct().Count());
     }
 
     /// <summary>The backlog never takes the last three places; a seller's product finds them free.</summary>
@@ -428,14 +428,15 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         int InMinuteUntil(DateTime at) => sent.Count(s => s.At > at.AddMinutes(-1) && s.At <= at);
         var backlog = sent.Where(s => s.Name[0] == 'P').ToList();
         var longestGap = backlog.Zip(backlog.Skip(1), (a, b) => b.At - a.At).Max();
-        var perMinute = backlog.Count / 30.0;
+        var perMinute = sent.Count / 30.0; // a look takes its place from the same seven
         _output.WriteLine(
-            $"backlog: {perMinute:F1} a minute, longest gap {longestGap.TotalSeconds:F0} s; "
+            $"backlog: {backlog.Count / 30.0:F1} a minute, longest gap {longestGap.TotalSeconds:F0} s; "
+            + $"all: {perMinute:F1} a minute; "
             + $"looks: {waited.Count}, longest wait {waited.Max().TotalSeconds:F1} s; "
             + $"most in 60 s: {sent.Max(s => InMinuteUntil(s.At))}");
         Assert.All(sent, s => Assert.InRange(InMinuteUntil(s.At), 1, s.Name[0] == 'P' ? 7 : 10));
         Assert.InRange(longestGap, TimeSpan.Zero, TimeSpan.FromSeconds(75));
-        Assert.InRange(perMinute, 5.5, 7);
+        Assert.InRange(perMinute, 6.3, 10);
         Assert.Equal(lookedAt.Count, waited.Count);
         Assert.All(waited, w => Assert.InRange(w, TimeSpan.Zero, TimeSpan.FromSeconds(15)));
     }
@@ -458,9 +459,17 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         await RunAsync(instance);
         Assert.Equal("viewed", _steam.Asked.Skip(3).Single());
 
+        // The viewed product's failure was the first of the next three.
         await AdvanceAsync(TimeSpan.FromSeconds(50));
         await RunAsync(instance);
-        Assert.Equal(7, _steam.Asked.Count);
+        await RunAsync(instance);
+        Assert.Equal(6, _steam.Asked.Count);
+
+        // Steam is back.
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        await AdvanceAsync(TimeSpan.FromMinutes(1));
+        await RunAsync(instance);
+        Assert.Equal(13, _steam.Asked.Count);
     }
 
     [Fact]
@@ -481,7 +490,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         _clock.Advance(TimeSpan.FromMinutes(1));
         await p2p.WaitAsync(TimeSpan.FromSeconds(10));
         await RunAsync();
-        Assert.Equal(12, _steam.Asked.Count);
+        Assert.Equal(10, _steam.Asked.Count);
     }
 
     /// <summary>A turn that was not taken is not lost: the product was not stamped.</summary>
@@ -527,7 +536,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         _steam.Answer = _ => ScriptedSteam.Price("$1");
         _clock.Advance(TimeSpan.FromMinutes(5));
         await RunAsync(instance);
-        Assert.Equal(12, _steam.Asked.Count);
+        Assert.Equal(9, _steam.Asked.Count);
     }
 
     [Fact]
@@ -633,7 +642,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     [Fact]
     public async Task Two_Runs_At_Once_Never_Ask_For_The_Same_Product()
     {
-        for (var i = 0; i < 9; i++) await ProductAsync($"P{i}");
+        for (var i = 0; i < 7; i++) await ProductAsync($"P{i}");
         using var bothInside = new Barrier(2);
         _steam.Answer = _ =>
         {
@@ -646,13 +655,14 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
             Task.Run(() => RunAsync(Instance())),
             Task.Run(() => RunAsync(Instance(new SteamMarketRateLimiter(20, _clock)))));
 
-        Assert.Equal(9, _steam.Asked.Count);
-        Assert.Equal(9, _steam.Asked.Distinct().Count());
+        Assert.Equal(7, _steam.Asked.Count);
+        Assert.Equal(7, _steam.Asked.Distinct().Count());
     }
 
     /// <summary>
     /// The lock between runs is lost (its database connection broke) and two runs
-    /// overlap at every request: together they still stay within the rate.
+    /// overlap at every request: together they still stay within the rate, and a
+    /// product stamped for a request that was not sent keeps its turn.
     /// </summary>
     [Fact]
     public async Task Two_Runs_At_Once_Stay_Within_The_Rate_Of_One()
@@ -662,6 +672,7 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
             for (var i = 0; i < 60; i++) db.Add(MarketplaceSeed.Product($"P{i:D2}", p => p.SteamPrice = null));
             return Task.CompletedTask;
         });
+        var asked = 0;
         for (var round = 0; round < 4; round++)
         {
             _steam.Forget();
@@ -673,6 +684,9 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
                 await RunAsync(instance);
             })));
             Assert.InRange(_steam.Asked.Count, 1, 7);
+            asked += _steam.Asked.Count;
+            await using var db = CreateContext();
+            Assert.Equal(asked, await db.Set<MarketplaceProduct>().CountAsync(p => p.SteamPriceAttemptedAt != null));
             _clock.Advance(TimeSpan.FromMinutes(1));
         }
     }
@@ -813,12 +827,11 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         return instance;
     }
 
-    private async Task RunAsync(ServiceProvider? instance = null, Action<MarketplacePriceCheckJob>? call = null)
+    private async Task RunAsync(ServiceProvider? instance = null, Action<IServiceProvider>? call = null)
     {
         await using var scope = (instance ?? Instance()).CreateAsyncScope();
-        var job = scope.ServiceProvider.GetRequiredService<MarketplacePriceCheckJob>();
-        if (call is null) await job.ExecuteAsync();
-        else call(job);
+        if (call is null) await scope.ServiceProvider.GetRequiredService<MarketplacePriceCheckJob>().ExecuteAsync();
+        else call(scope.ServiceProvider);
     }
 
     /// <summary>Lets time pass; delayed jobs that fall due run in a process of their own.</summary>
@@ -857,11 +870,11 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
     /// <summary>Hangfire's storage: what the job and the price page put there, for the test to run.</summary>
     private sealed class FakeScheduler(TimeProvider clock) : IBackgroundJobScheduler
     {
-        private readonly List<(DateTimeOffset Due, Action<MarketplacePriceCheckJob> Call)> _delayed = [];
+        private readonly List<(DateTimeOffset Due, Action<IServiceProvider> Call)> _delayed = [];
 
-        public Queue<Action<MarketplacePriceCheckJob>> Queued { get; } = [];
+        public Queue<Action<IServiceProvider>> Queued { get; } = [];
 
-        public List<Action<MarketplacePriceCheckJob>> TakeDue()
+        public List<Action<IServiceProvider>> TakeDue()
         {
             var due = _delayed.Where(j => j.Due <= clock.GetUtcNow()).ToList();
             foreach (var job in due) _delayed.Remove(job);
@@ -885,10 +898,10 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         public void AddOrUpdateRecurring<T>(string jobId, Expression<Action<T>> methodCall, string cronExpression) =>
             throw new NotSupportedException();
 
-        private static Action<MarketplacePriceCheckJob> Call<T>(Expression<Action<T>> call)
+        private static Action<IServiceProvider> Call<T>(Expression<Action<T>> call)
         {
             var compiled = call.Compile();
-            return job => compiled((T)(object)job);
+            return services => compiled((T)services.GetService(typeof(T))!);
         }
     }
 

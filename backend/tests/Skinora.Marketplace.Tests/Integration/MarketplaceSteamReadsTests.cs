@@ -761,6 +761,7 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal(1, _steam.InventoryReads);
         Assert.Equal(Asset, stored.Value.Find(Asset).Item?.AssetId);
         Assert.Equal(InventoryLookupResult.Unavailable, stored.Value.Find("gone"));
+        Assert.Equal(Enumerable.Repeat(("publish", "read_not_complete"), 2), _observer.Seen);
     }
 
     /// <summary>A service that does not say whether the list is complete closes no listing.</summary>

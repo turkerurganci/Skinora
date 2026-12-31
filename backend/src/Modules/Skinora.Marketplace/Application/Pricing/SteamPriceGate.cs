@@ -6,6 +6,7 @@ namespace Skinora.Marketplace.Application.Pricing;
 /// T188 (08 §11.9) — decides whether a marketplace price request may leave now: not
 /// while Steam blocks us, and only in the room P2P leaves in the shared limit. The
 /// marketplace's own rate is counted in the database (<see cref="MarketplacePriceCheckJob"/>).
+/// It also keeps the job's short memory of failures.
 /// </summary>
 /// <remarks>
 /// It is also the limiter of the marketplace's client, which reports a 429 here
@@ -17,12 +18,23 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
     public static readonly TimeSpan FirstBlock = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan LongestBlock = TimeSpan.FromMinutes(60);
 
+    /// <summary>
+    /// After this many failures in a row, across runs, only viewed products are asked
+    /// for until <see cref="Rest"/> is over: while Steam is down every request sends
+    /// one more product to the back of the queue.
+    /// </summary>
+    public const int FailuresUntilRest = 3;
+    public static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
+
     private readonly ISteamMarketSpareCapacity _shared;
     private readonly TimeProvider _clock;
     private readonly object _lock = new();
 
     private TimeSpan _nextBlock = FirstBlock;
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _restsUntil = DateTimeOffset.MinValue;
+    private int _failures;
+    private Guid? _lastBlocked;
 
     public SteamPriceGate(ISteamMarketSpareCapacity shared, TimeProvider clock)
     {
@@ -43,7 +55,44 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
     /// <summary>Steam answered: the next block starts from the shortest again.</summary>
     public void Answered()
     {
-        lock (_lock) _nextBlock = FirstBlock;
+        lock (_lock)
+        {
+            _nextBlock = FirstBlock;
+            _lastBlocked = null;
+            _failures = 0;
+        }
+    }
+
+    public DateTimeOffset BlockedUntil
+    {
+        get { lock (_lock) return _blockedUntil; }
+    }
+
+    /// <summary>True when the block before this one also came at this product, with no answer in between.</summary>
+    public bool BlockedAgainAt(Guid productId)
+    {
+        lock (_lock)
+        {
+            var again = _lastBlocked == productId;
+            _lastBlocked = productId;
+            return again;
+        }
+    }
+
+    /// <summary>Steam gave no usable answer.</summary>
+    public void Failed()
+    {
+        lock (_lock)
+        {
+            if (++_failures < FailuresUntilRest) return;
+            _failures = 0;
+            _restsUntil = _clock.GetUtcNow() + Rest;
+        }
+    }
+
+    public bool IsResting
+    {
+        get { lock (_lock) return _clock.GetUtcNow() < _restsUntil; }
     }
 
     /// <summary>The job entered through <see cref="TryEnter"/> before it called the client.</summary>

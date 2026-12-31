@@ -14,6 +14,12 @@ public static class SteamPriceRules
     public const int RequestsPerMinute = 10;
 
     /// <summary>
+    /// What products nobody is looking at may use of it. The rest waits for a
+    /// seller: a price asked for on the screen must not stand behind the backlog.
+    /// </summary>
+    public const int UnviewedRequestsPerMinute = 7;
+
+    /// <summary>
     /// How long a product whose read brought no price steps aside. Items Steam never
     /// prices (above 1,800 USD) would otherwise use up the rate.
     /// </summary>
