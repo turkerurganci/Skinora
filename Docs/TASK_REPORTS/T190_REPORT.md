@@ -262,7 +262,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 115 bozma, 113 kırmı
 ## Commit & PR
 
 - Dal: `task/T190-satisa-koyma`; taban `feature/pazar-yeri` `8e5de6d3`, sonra `cfa0ba76` (T209) dala alındı
-- PR: @@PR@@
+- PR: #466 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 
 ## Notlar
