@@ -26,6 +26,9 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
     public const int FailuresUntilRest = 3;
     public static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
 
+    /// <summary>After this many blocks one request ignores the classes of the queue: <see cref="LongestUntriedFirst"/>.</summary>
+    public const int BlocksUntilLongestUntried = 2;
+
     private readonly ISteamMarketSpareCapacity _shared;
     private readonly TimeProvider _clock;
     private readonly object _lock = new();
@@ -34,7 +37,8 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
     private DateTimeOffset _restsUntil = DateTimeOffset.MinValue;
     private int _failures;
-    private Guid? _lastBlocked;
+    private int _blocks;
+    private readonly HashSet<Guid> _turnGivenBack = [];
 
     public SteamPriceGate(ISteamMarketSpareCapacity shared, TimeProvider clock)
     {
@@ -52,13 +56,13 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
         return _shared.TryAcquireSpare();
     }
 
-    /// <summary>Steam answered: the next block starts from the shortest again.</summary>
-    public void Answered()
+    /// <summary>Steam answered for this product: the next block starts from the shortest again.</summary>
+    public void Answered(Guid productId)
     {
         lock (_lock)
         {
             _nextBlock = FirstBlock;
-            _lastBlocked = null;
+            _turnGivenBack.Remove(productId);
             _failures = 0;
         }
     }
@@ -68,15 +72,41 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
         get { lock (_lock) return _blockedUntil; }
     }
 
-    /// <summary>True when the block before this one also came at this product, with no answer in between.</summary>
-    public bool BlockedAgainAt(Guid productId)
+    /// <summary>
+    /// A 429 came at this product. True = it gets its turn back; false at its second
+    /// 429 without an answer of its own in between. Answers for other products do not
+    /// count: a seller who browses would make every refusal the first one.
+    /// </summary>
+    public bool GivesTurnBack(Guid productId)
     {
         lock (_lock)
         {
-            var again = _lastBlocked == productId;
-            _lastBlocked = productId;
-            return again;
+            if (_turnGivenBack.Remove(productId)) return false;
+            _turnGivenBack.Add(productId);
+            return true;
         }
+    }
+
+    /// <summary>Products that met a 429, got their turn back and had no answer since.</summary>
+    public List<Guid> TurnGivenBack
+    {
+        get { lock (_lock) return [.. _turnGivenBack]; }
+    }
+
+    /// <summary>
+    /// True after every second block until <see cref="LongestUntriedAsked"/>: the next
+    /// request goes to the product tried longest ago, whatever its class. However many
+    /// names Steam refuses, and however often a seller looks at them, the others move on.
+    /// </summary>
+    public bool LongestUntriedFirst
+    {
+        get { lock (_lock) return _blocks >= BlocksUntilLongestUntried; }
+    }
+
+    /// <summary>That request was sent and did not meet a 429.</summary>
+    public void LongestUntriedAsked()
+    {
+        lock (_lock) _blocks = 0;
     }
 
     /// <summary>Steam gave no usable answer.</summary>
@@ -107,6 +137,7 @@ public sealed class SteamPriceGate : ISteamMarketRateLimiter
             _blockedUntil = _clock.GetUtcNow() + (block < LongestBlock ? block : LongestBlock);
             var doubled = _nextBlock * 2;
             _nextBlock = doubled < LongestBlock ? doubled : LongestBlock;
+            _blocks++;
         }
     }
 }

@@ -115,8 +115,8 @@ public sealed class SteamPriceRequests : ISteamPriceRequests
         }
         catch (Exception ex)
         {
-            // The minute run reads them; the seller's page must not fail over a price.
-            _logger.LogWarning(ex, "The marketplace price run could not be queued; the next minute run reads the prices.");
+            // The next regular run reads them; the seller's page must not fail over a price.
+            _logger.LogWarning(ex, "The marketplace price run could not be queued; the next regular run reads the prices.");
         }
     }
 }

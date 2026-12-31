@@ -599,9 +599,11 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
         Assert.Contains(blocked, _steam.Asked);
     }
 
-    /// <summary>Steam refuses one name every time: the others are still read.</summary>
-    [Fact]
-    public async Task A_Product_Blocked_Twice_In_A_Row_Lets_The_Others_Go_First()
+    /// <summary>The second 429 at a product costs it its turn: it waits like any product without a price.</summary>
+    [Theory]
+    [InlineData(false, 6)]
+    [InlineData(true, 1)]
+    public async Task A_Product_Blocked_Twice_In_A_Row_Lets_The_Others_Go_First(bool stillLookedAt, int asideHours)
     {
         for (var i = 0; i < 5; i++) await ProductAsync($"P{i}");
         var refused = await ProductAsync("refused");
@@ -616,9 +618,42 @@ public class MarketplacePriceCheckJobTests : MarketplaceBrowseTestBase, IAsyncLi
 
         await AdvanceAsync(TimeSpan.FromMinutes(10));
         await RunAsync(instance);
-        Assert.Equal(["P0", "P1", "P2", "P3", "P4"], _steam.Asked.Skip(2).Take(5).Order());
-        // Not dropped either: it comes right after them, not hours later.
-        Assert.Equal("refused", _steam.Asked[7]);
+        Assert.Equal(["P0", "P1", "P2", "P3", "P4"], _steam.Asked.Skip(2).Order());
+
+        // Not dropped either. The second request left 10 minutes ago.
+        await AdvanceAsync(TimeSpan.FromHours(asideHours) - TimeSpan.FromMinutes(10));
+        if (stillLookedAt) View(instance, refused);
+        await RunAsync(instance);
+        Assert.Equal(7, _steam.Asked.Count);
+        await AdvanceAsync(TimeSpan.FromSeconds(1));
+        await RunAsync(instance);
+        Assert.Equal("refused", _steam.Asked.Skip(7).Single());
+    }
+
+    /// <summary>
+    /// After the second block one product goes first that is neither looked at nor has
+    /// just met a 429; then the seller's product comes as usual.
+    /// </summary>
+    [Fact]
+    public async Task After_The_Second_Block_The_Product_Tried_Longest_Ago_Goes_First()
+    {
+        await ProductAsync("refused", 1m, fetchedHoursAgo: 90);
+        await ProductAsync("oldest", 1m, fetchedHoursAgo: 80);
+        await ProductAsync("older", 1m, fetchedHoursAgo: 70);
+        var viewed = await ProductAsync("viewed", 1m, fetchedHoursAgo: 25);
+        var instance = Instance();
+        _steam.Answer = _ => ScriptedSteam.Blocked();
+        await RunAsync(instance);
+        await AdvanceAsync(TimeSpan.FromMinutes(5));
+        View(instance, viewed);
+        await RunAsync(instance);
+        Assert.Equal(["refused", "viewed"], _steam.Asked);
+
+        _steam.Answer = _ => ScriptedSteam.Price("$1");
+        await AdvanceAsync(TimeSpan.FromMinutes(10));
+        await RunAsync(instance);
+
+        Assert.Equal(["oldest", "viewed", "refused", "older"], _steam.Asked.Skip(2));
     }
 
     /// <summary>

@@ -18,8 +18,9 @@ namespace Skinora.Marketplace.Application.Pricing;
 /// marketplace's products, at most <see cref="SteamPriceRules.RequestsPerMinute"/> a
 /// minute: first what a seller is looking at, then listings waiting for the price
 /// check, then the product tried longest ago. The last two use at most
-/// <see cref="SteamPriceRules.UnviewedRequestsPerMinute"/> of it. T192 adds the check
-/// of the listings.
+/// <see cref="SteamPriceRules.UnviewedRequestsPerMinute"/> of it. After every second
+/// block one request ignores this order (<see cref="SteamPriceGate.LongestUntriedFirst"/>).
+/// T192 adds the check of the listings.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -38,7 +39,7 @@ namespace Skinora.Marketplace.Application.Pricing;
 /// <para>
 /// A failed read leaves the old price and its date alone: it ages out by itself
 /// (<see cref="SteamPriceRules.UsablePrice"/>). A 429 says nothing about the product,
-/// so it gets its turn back (<see cref="SteamPriceTurns.Return"/>).
+/// so it gets its turn back (<see cref="SteamPriceTurns.Return"/>), once.
 /// </para>
 /// </remarks>
 public sealed class MarketplacePriceCheckJob
@@ -124,7 +125,9 @@ public sealed class MarketplacePriceCheckJob
             var viewedOnly = sent >= SteamPriceRules.UnviewedRequestsPerMinute || _gate.IsResting;
             if (sent >= SteamPriceRules.RequestsPerMinute || (viewedOnly && viewed.Count == 0)) return null;
 
-            if (await FindNextAsync(now, viewed, viewedOnly, cancellationToken) is not { } next) return null;
+            var longestUntried = !viewedOnly && _gate.LongestUntriedFirst;
+            if (await FindNextAsync(now, viewed, viewedOnly, longestUntried, cancellationToken) is not { } next)
+                return null;
             if (!_gate.TryEnter()) return null;
             if (!await _turns.StampAsync(next.Id, next.AttemptedAt, now, cancellationToken)) continue;
 
@@ -133,7 +136,8 @@ public sealed class MarketplacePriceCheckJob
             var limit = viewed.Contains(next.Id)
                 ? SteamPriceRules.RequestsPerMinute
                 : SteamPriceRules.UnviewedRequestsPerMinute;
-            if (await CountSentAsync(now, cancellationToken) <= limit) return next with { StampedAt = now };
+            if (await CountSentAsync(now, cancellationToken) <= limit)
+                return next with { StampedAt = now, IsLongestUntried = longestUntried };
             await _turns.StampAsync(next.Id, now, next.AttemptedAt, cancellationToken);
             return null;
         }
@@ -148,22 +152,29 @@ public sealed class MarketplacePriceCheckJob
     }
 
     private Task<ProductToRead?> FindNextAsync(
-        DateTime now, List<Guid> viewed, bool viewedOnly, CancellationToken cancellationToken)
+        DateTime now, List<Guid> viewed, bool viewedOnly, bool longestUntried, CancellationToken cancellationToken)
     {
         var oldPrice = now - SteamPriceRules.RefreshAfter;
         var retry = now - SteamPriceRules.RetryAfter;
         var retryViewed = now - SteamPriceRules.RetryViewedAfter;
 
-        return _db.Set<MarketplaceProduct>()
+        var askable = _db.Set<MarketplaceProduct>()
             .AsNoTracking()
             .Where(p => !viewedOnly || viewed.Contains(p.Id))
             .Where(p => p.SteamPriceFetchedAt == null || p.SteamPriceFetchedAt < oldPrice)
             .Where(p => p.SteamPriceAttemptedAt == null || p.SteamPriceAttemptedAt < retry
-                || (viewed.Contains(p.Id) && p.SteamPriceAttemptedAt < retryViewed))
-            .OrderBy(p => viewed.Contains(p.Id) ? 0
+                || (viewed.Contains(p.Id) && p.SteamPriceAttemptedAt < retryViewed));
+
+        // A name that has just met a 429 and stands in its old place is no way out of the block.
+        var refused = longestUntried ? _gate.TurnGivenBack : [];
+        var ordered = longestUntried
+            ? askable.OrderBy(p => refused.Contains(p.Id) ? 1 : 0)
+            : askable.OrderBy(p => viewed.Contains(p.Id) ? 0
                 : _db.Set<MarketplaceListing>().Any(l => l.ProductId == p.Id
                     && l.Status != MarketplaceListingStatus.CLOSED
-                    && (l.PriceCheckedPrice == null || l.PriceCheckedPrice != l.Price)) ? 1 : 2)
+                    && (l.PriceCheckedPrice == null || l.PriceCheckedPrice != l.Price)) ? 1 : 2);
+
+        return ordered
             // Never tried comes first (NULL sorts lowest). The attempt, not the price's
             // date: a product Steam has no price for must not hold the front (06 §3.31).
             .ThenBy(p => p.SteamPriceAttemptedAt)
@@ -183,11 +194,13 @@ public sealed class MarketplacePriceCheckJob
         catch (SteamMarketException ex)
         {
             _logger.LogWarning(ex, "The Steam price of marketplace product {ProductId} could not be read.", product.Id);
-            if (ex is SteamMarketRateLimitedException) ScheduleReturn(product);
+            if (ex is SteamMarketRateLimitedException) ReturnTurn(product);
+            else if (product.IsLongestUntried) _gate.LongestUntriedAsked();
             return false;
         }
 
-        _gate.Answered();
+        _gate.Answered(product.Id);
+        if (product.IsLongestUntried) _gate.LongestUntriedAsked();
         // No price is an answer too: the item is not sold on Steam right now.
         if (quote.EffectivePrice is not > 0m) return true;
 
@@ -202,25 +215,18 @@ public sealed class MarketplacePriceCheckJob
     }
 
     /// <summary>
-    /// A 429 costs the product nothing: once the block is over it stands where it stood,
-    /// and is still "viewed" if a seller was looking. If the next request after the block
-    /// meets a 429 at the same product, others go first: one name that Steam refuses
-    /// must not stop all prices.
+    /// The first 429 costs the product nothing: once the block is over it stands where it
+    /// stood, and is still "viewed" if a seller was looking. At the second one it keeps
+    /// the stamp and steps aside like any product without a price
+    /// (<see cref="SteamPriceRules.RetryAfter"/>): a name that Steam always refuses must
+    /// not stop all prices.
     /// </summary>
-    private void ScheduleReturn(ProductToRead product)
+    private void ReturnTurn(ProductToRead product)
     {
-        var turn = product.AttemptedAt;
-        if (_gate.BlockedAgainAt(product.Id))
-        {
-            var behindOthers = product.StampedAt - SteamPriceRules.RetryAfter;
-            if (turn is null || turn < behindOthers) turn = behindOthers;
-        }
-        else
-        {
-            _viewed.KeepUntil(product.Id, _gate.BlockedUntil);
-        }
+        if (!_gate.GivesTurnBack(product.Id)) return;
+        _viewed.KeepUntil(product.Id, _gate.BlockedUntil);
 
-        var (id, stampTicks, turnTicks) = (product.Id, product.StampedAt.Ticks, turn?.Ticks);
+        var (id, stampTicks, turnTicks) = (product.Id, product.StampedAt.Ticks, product.AttemptedAt?.Ticks);
         try
         {
             _scheduler.Schedule<SteamPriceTurns>(
@@ -249,5 +255,8 @@ public sealed class MarketplacePriceCheckJob
     {
         /// <summary>The stamp of this request.</summary>
         public DateTime StampedAt { get; init; }
+
+        /// <summary>Chosen by <see cref="SteamPriceGate.LongestUntriedFirst"/>.</summary>
+        public bool IsLongestUntried { get; init; }
     }
 }

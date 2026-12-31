@@ -57,7 +57,7 @@ public class SteamPriceTests
         var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
         gate.Failed();
         gate.Failed();
-        gate.Answered();
+        gate.Answered(Guid.NewGuid());
         gate.Failed();
         gate.Failed();
         Assert.False(gate.IsResting);
@@ -69,17 +69,40 @@ public class SteamPriceTests
     }
 
     [Fact]
-    public void A_Product_Is_Blocked_Again_Only_When_Nothing_Was_Answered_In_Between()
+    public void A_Product_Gets_Its_Turn_Back_Once_Until_Steam_Answers_For_It()
     {
         var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
         Guid product = Guid.NewGuid(), other = Guid.NewGuid();
-        Assert.False(gate.BlockedAgainAt(product));
-        Assert.True(gate.BlockedAgainAt(product));
-        Assert.False(gate.BlockedAgainAt(other));
-        Assert.False(gate.BlockedAgainAt(product));
+        Assert.True(gate.GivesTurnBack(product));
+        gate.Answered(other);
+        Assert.Equal([product], gate.TurnGivenBack);
+        Assert.False(gate.GivesTurnBack(product));
+        Assert.Empty(gate.TurnGivenBack);
 
-        gate.Answered();
-        Assert.False(gate.BlockedAgainAt(product));
+        // It stepped aside for hours; its next 429 may be a passing block again.
+        Assert.True(gate.GivesTurnBack(product));
+        gate.Answered(product);
+        Assert.True(gate.GivesTurnBack(product));
+    }
+
+    /// <summary>Answers in class order do not use the request up; only its own outcome does.</summary>
+    [Fact]
+    public void After_Every_Second_Block_One_Request_Goes_To_The_Product_Tried_Longest_Ago()
+    {
+        var gate = new SteamPriceGate(Mock.Of<ISteamMarketSpareCapacity>(), _clock);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        gate.Answered(Guid.NewGuid());
+        Assert.False(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        Assert.True(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero); // that request met a 429 too
+        gate.Answered(Guid.NewGuid());
+        Assert.True(gate.LongestUntriedFirst);
+
+        gate.LongestUntriedAsked();
+        Assert.False(gate.LongestUntriedFirst);
+        gate.RegisterRetryAfter(TimeSpan.Zero);
+        Assert.False(gate.LongestUntriedFirst);
     }
 
     /// <summary>A look at a blocked product lasts 5 minutes past the block, and another look does not cut that short.</summary>
