@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T190 ✓ (PR #466, doğrulama tur 1 PASS; F10 G6): satışa koyma ve yeniden açma uçları (MK6, MK7, MK8, MK12), bütün ilan geçişleri tek sınıfta. Kapanışta: her geçiş açık veritabanı işlemi ister; satıcının hesap satırı uzun tutulursa dört uç 503 `MARKET_BUSY` döner. Geçiş yok.
+**Son güncelleme:** 2026-12-31 — T192 ⏳ (dal `task/T192-incelemeler`; F10 G6; ⚠ PARA): ilan ve satıcı incelemeleri, sunucu tarafı. Yedi yönetici ucu (AD53–AD59), sonradan gelen Steam fiyatının ilan denetimi ve yüksek hacim kuralı. Karar, denetim kaydı ve satıcı bildirimi tek işlemde, satıcının hesap kilidi altında yazılır. Geçiş yok. Bağımsız doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -428,7 +428,7 @@
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ✓ Tamamlandı — PR #466, doğrulama tur 1 PASS (2026-12-31) |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
-| T192 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
+| T192 | İlan ve satıcı incelemeleri | ⏳ Devam ediyor |
 | T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
 | T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |

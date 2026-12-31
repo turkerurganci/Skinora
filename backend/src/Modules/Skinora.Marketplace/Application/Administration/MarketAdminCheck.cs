@@ -6,7 +6,7 @@ namespace Skinora.Marketplace.Application.Administration;
 
 /// <summary>
 /// T192 (⚠ GÜVENLİK) — whether the signed-in admin may still act. The permission is in
-/// the token, which outlives a suspension by its own lifetime.
+/// the token, and a suspension neither ends the session nor stops its renewal.
 /// </summary>
 public interface IMarketAdminCheck
 {

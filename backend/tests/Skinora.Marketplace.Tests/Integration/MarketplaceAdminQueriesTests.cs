@@ -66,6 +66,26 @@ public class MarketplaceAdminQueriesTests : AdministrationTestBase
     }
 
     [Fact]
+    public async Task Each_Item_Of_A_Seller_Shows_Only_Its_Own_Removals()
+    {
+        var ids = new List<(Guid Listing, Guid Removed)>();
+        foreach (var (asset, trace) in new[] { (Asset, "trace-1"), (Second, "trace-2") })
+        {
+            var removed = await SaveClosedAsync(MarketplaceListingCloseReason.ADMIN_REMOVED, asset, l => l.ItemTraceKey = trace);
+            var (listing, _) = await SaveInReviewAsync(asset);
+            await ChangeAsync(db => db.Set<MarketplaceListing>().Where(l => l.Id == listing.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.ItemTraceKey, trace)));
+            ids.Add((listing.Id, removed.Id));
+        }
+
+        var page = await QueryAsync(x => x.ListListingReviewsAsync(null, FirstPage, default));
+
+        Assert.Equal(
+            ids.Order(),
+            page!.Items.Select(r => (r.Listing.ListingId, Assert.Single(r.PreviousRemovals).ListingId)).Order());
+    }
+
+    [Fact]
     public async Task The_Longest_Waiting_Comes_First_And_The_State_Is_A_Filter()
     {
         var (_, late) = await SaveInReviewAsync(change: r => r.SteamPriceAtOpen = null);

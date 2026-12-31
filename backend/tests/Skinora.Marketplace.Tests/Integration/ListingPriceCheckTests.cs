@@ -98,14 +98,27 @@ public class ListingPriceCheckTests : AdministrationTestBase
 
     // ---------------- the listing is no longer what it was ----------------
 
-    public static TheoryData<string> OtherStates => ["closed", "removed", "expired", "in review", "waits for its removal"];
+    public static TheoryData<string, int> OtherStates
+    {
+        get
+        {
+            var data = new TheoryData<string, int>();
+            foreach (var state in new[] { "closed", "removed", "expired", "in review", "waits for its removal" })
+            {
+                data.Add(state, 20);
+                data.Add(state, 50);
+            }
+            return data;
+        }
+    }
 
     /// <summary>None of these is touched, and no review opens for it.</summary>
     [Theory]
     [MemberData(nameof(OtherStates))]
-    public async Task A_Listing_That_Is_Not_On_Sale_Is_Left_Alone(string state)
+    public async Task A_Listing_That_Is_Not_On_Sale_Is_Left_Alone(string state, int steamPrice)
     {
-        await SetSteamPriceAsync(20m);
+        // 20 would open a review, 50 would note the price as compared: neither is for this listing.
+        await SetSteamPriceAsync(steamPrice);
         Guid id;
         switch (state)
         {
@@ -146,17 +159,26 @@ public class ListingPriceCheckTests : AdministrationTestBase
         Assert.Equal((RESERVED, order.Id, null), (after.Status, after.ActiveOrderId, after.PendingCloseReason));
         Assert.Equal(steamPrice == 20 ? null : 50m, after.PriceCheckedPrice);
         Assert.Equal(steamPrice == 20 ? 1 : 0, await CountAsync<MarketplaceReview>());
+        if (steamPrice != 20) return;
+
+        // A new Steam price that would pass does not answer for the admin.
+        await SetSteamPriceAsync(50m);
+        await RunAsync();
+        Assert.Null((await ReadListingAsync(listing.Id)).PriceCheckedPrice);
+        Assert.Equal(MarketplaceReviewStatus.PENDING, (await ReviewOfAsync(listing.Id)).Status);
     }
 
     /// <summary>Something happens between finding the listing and locking it: the answer is about what is there now.</summary>
     [Theory]
-    [InlineData("removed")]
-    [InlineData("expired")]
-    [InlineData("cheaper")]
-    [InlineData("reserved")]
-    public async Task What_Changes_Before_The_Lock_Is_Seen(string change)
+    [InlineData("removed", 20)]
+    [InlineData("removed", 50)]
+    [InlineData("expired", 20)]
+    [InlineData("expired", 50)]
+    [InlineData("cheaper", 20)]
+    [InlineData("reserved", 20)]
+    public async Task What_Changes_Before_The_Lock_Is_Seen(string change, int steamPrice)
     {
-        await SetSteamPriceAsync(20m);
+        await SetSteamPriceAsync(steamPrice);
         var listing = await SaveOnSaleAsync();
         await using var plain = Administration();
         await using var services = Administration(new BeforeSql("[LockedAt] = @", async () =>
@@ -168,7 +190,7 @@ public class ListingPriceCheckTests : AdministrationTestBase
                     break;
                 case "expired":
                     Clock.Advance(TimeSpan.FromDays(30));
-                    await SetSteamPriceAsync(20m, -TimeSpan.FromDays(30));
+                    await SetSteamPriceAsync(steamPrice, -TimeSpan.FromDays(30));
                     break;
                 case "cheaper":
                     await TransitionAsync(plain, l => l.ChangePriceAsync(Seller.Id, listing.Id, 50m, 30m, null, Now, default));
@@ -186,7 +208,7 @@ public class ListingPriceCheckTests : AdministrationTestBase
         switch (change)
         {
             case "removed":
-                Assert.Equal(MarketplaceListingCloseReason.SELLER_REMOVED, after.CloseReason);
+                Assert.Equal((MarketplaceListingCloseReason.SELLER_REMOVED, null), (after.CloseReason, after.PriceCheckedPrice));
                 Assert.Equal(0, await CountAsync<MarketplaceReview>());
                 break;
             case "expired":
