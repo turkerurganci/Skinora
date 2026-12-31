@@ -36,7 +36,7 @@ namespace Skinora.API.Services.WalletClosures;
 /// The TRON service answers the verify read too (<c>POST /api/transfer/verify</c>,
 /// solidified transaction, TRC-20 <c>Transfer</c> log). The sender of a row the
 /// dispatcher never sent is resolved the way the dispatcher would (the deposit
-/// of the transaction's payment, or the hot wallet for a payout / an Ethereum
+/// of the transaction's payment, or the hot wallet for a payout / a buyer
 /// refund after the sweep) and written to the row on approval, so the
 /// reconciliation and the refund-fee ledger count it where it left from.
 /// </para>

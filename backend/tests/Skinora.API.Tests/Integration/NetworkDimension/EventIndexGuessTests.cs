@@ -1,9 +1,12 @@
+using System.Data.Common;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Notifications;
+using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using static Skinora.API.Tests.Integration.NetworkDimension.NetworkDimensionTestSupport;
@@ -134,6 +137,45 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
 
         Assert.Equal(2, (await RowsAsync(deposit)).Count);
         Assert.Equal([UnresolvedAlarmKind], _alarms.Kinds);
+    }
+
+    /// <summary>
+    /// Zincirde bu tutarda tek transfer var ve satırı var: göndereni ne
+    /// yazarsa yazsın tahmin satırı odur, ikinci satır (ve iade) doğmaz.
+    /// </summary>
+    [Fact]
+    public async Task The_Only_Transfer_On_Chain_Is_The_Guessed_Row_Whatever_Its_Sender()
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var tx = Hash(BlockchainNetwork.TRON);
+        await ReportAsync(deposit, Detected, tx, 0, Guess, from: OtherBuyer);
+
+        Assert.Equal(BlockchainWebhookResult.Idempotent, await ReportAsync(deposit, Detected, tx, 2, Real(2)));
+
+        Assert.Equal(2, Assert.Single(await RowsAsync(deposit)).EventIndex);
+        Assert.Empty(_alarms.Kinds);
+    }
+
+    /// <summary>
+    /// Zincirdeki kadar satır var ama ikisinin de yeri tahmin: her bildirim,
+    /// göndereni kendisininki olan satırı taşır. Bildirimler bu hâli kendi
+    /// başına üretmez (bir işlemde en çok bir eş tahmin olur); kurulum elle.
+    /// </summary>
+    [Theory]
+    [InlineData(TronAddress, OtherBuyer)]
+    [InlineData(OtherBuyer, TronAddress)]
+    public async Task Of_Two_Guessed_Rows_The_One_With_The_Reports_Sender_Is_Moved(string atZero, string parked)
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var tx = Hash(BlockchainNetwork.TRON);
+        await ReportAsync(deposit, Detected, tx, 0, Unmarked, from: atZero);
+        await ReportAsync(deposit, Detected, tx, FirstParkedIndex, Unmarked, from: parked);
+
+        Assert.Equal(BlockchainWebhookResult.Idempotent, await ReportAsync(deposit, Detected, tx, 2, Real(2, 5)));
+
+        var rows = await RowsAsync(deposit);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(TronAddress, Assert.Single(rows, r => r.EventIndex == 2).FromAddress);
     }
 
     // ---------------- iki gerçek transfer iki satır (kriter 7) ----------------
@@ -346,6 +388,36 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
 
     // ---------------- yarış ----------------
 
+    /// <summary>
+    /// Kilitsiz ön bakış "ayırt edilemiyor" dedi, iade satırı hazırlanmadı;
+    /// kilide gelene kadar öteki transferin tahmini yerine taşındı ve karar
+    /// "yeni satır" oldu. Yazılacak bir şey hazır değildir: "yazıldı" denmez,
+    /// servis tekrar bildirir ve transfer o zaman iadesiyle yazılır.
+    /// </summary>
+    [Fact]
+    public async Task A_Report_Prepared_As_Not_New_Is_Never_Answered_As_Recorded()
+    {
+        var deposit = await SeedAwaitingPaymentAsync();
+        var tx = Hash(BlockchainNetwork.TRON);
+        await ReportAsync(deposit, WrongToken, tx, 0, Guess, amount: 20m); // gerçekte 3
+
+        var between = BlockchainWebhookResult.Deferred;
+        await using var ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(ConnectionString)
+            .AddInterceptors(new BeforeDepositLock(async () =>
+                between = await ReportAsync(deposit, WrongToken, tx, 3, Real(3), amount: 20m)))
+            .Options);
+        var result = await ReportAsync(deposit, WrongToken, tx, 0, Guess, amount: 31m, context: ctx);
+
+        Assert.Equal(BlockchainWebhookResult.Idempotent, between); // öteki bildirim gerçekten araya girdi
+        Assert.Equal(BlockchainWebhookResult.Deferred, result);
+        Assert.Equal((3, 20m), Assert.Single((await RowsAsync(deposit)).Select(r => (r.EventIndex!.Value, r.Amount))));
+
+        Assert.Equal(BlockchainWebhookResult.Applied, await ReportAsync(deposit, WrongToken, tx, 1, Real(1), amount: 31m));
+        Assert.Equal([(1, 31m), (3, 20m)], (await RowsAsync(deposit)).Select(r => (r.EventIndex!.Value, r.Amount)).Order());
+        Assert.Equal(2, (await RefundsAsync(deposit.TransactionId)).Count);
+    }
+
     /// <summary>Tahmin ve gerçek bildirim aynı anda, 40 kez: tek satır.</summary>
     [Theory]
     [InlineData(Detected)]
@@ -403,7 +475,7 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
 
     private async Task<BlockchainWebhookResult> ReportAsync(
         PaymentAddress deposit, string path, string txHash, int index, JsonObject evidence,
-        decimal amount = Expected, string from = TronAddress)
+        decimal amount = Expected, string from = TronAddress, AppDbContext? context = null)
     {
         var wire = amount.ToString("0.000000#", System.Globalization.CultureInfo.InvariantCulture);
         foreach (var transfer in evidence["transactionTransfers"]?.AsArray() ?? []) transfer!["amount"] = wire;
@@ -425,7 +497,7 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
             ["monitorState"] = nameof(MonitoringStatus.POST_CANCEL_24H),
         };
         foreach (var (name, value) in evidence.ToList()) data[name] = value?.DeepClone();
-        return await SendAsync(deposit, path, data);
+        return await SendAsync(deposit, path, data, context);
     }
 
     private async Task<BlockchainWebhookResult> ConfirmIndexAsync(PaymentAddress deposit, string txHash, int index)
@@ -453,7 +525,7 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
         })));
     }
 
-    private BlockchainWebhookHandler AlarmedWebhooks(Skinora.Shared.Persistence.AppDbContext ctx) =>
+    private BlockchainWebhookHandler AlarmedWebhooks(AppDbContext ctx) =>
         new(ctx, Validation(ctx), Clock, NullLogger<BlockchainWebhookHandler>.Instance, _alarms);
 
     private sealed class RecordingAlarms : IAdminMoneyAlarmObserver
@@ -463,6 +535,25 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
         public void Raised(string kind)
         {
             lock (Kinds) Kinds.Add(kind);
+        }
+    }
+
+    /// <summary>Bildirim depozitin kilidini almadan hemen önce, bir kez, verilen adımı koşar.</summary>
+    private sealed class BeforeDepositLock(Func<Task> once) : DbCommandInterceptor
+    {
+        private Func<Task>? _once = once;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("UPDATE", StringComparison.Ordinal)
+                && command.CommandText.Contains("[PaymentAddresses]", StringComparison.Ordinal)
+                && Interlocked.Exchange(ref _once, null) is { } step)
+            {
+                await step();
+            }
+            return result;
         }
     }
 
@@ -484,10 +575,11 @@ public class EventIndexGuessTests : PaymentOutcomeScenario
         return await SendAsync(deposit, (string)report["path"]!, data);
     }
 
-    private async Task<BlockchainWebhookResult> SendAsync(PaymentAddress deposit, string path, JsonObject data)
+    private async Task<BlockchainWebhookResult> SendAsync(
+        PaymentAddress deposit, string path, JsonObject data, AppDbContext? context = null)
     {
-        await using var ctx = CreateContext();
-        var handler = AlarmedWebhooks(ctx);
+        await using var own = context is null ? CreateContext() : null;
+        var handler = AlarmedWebhooks(context ?? own!);
         var result = path switch
         {
             "payment-detected" => await handler.HandlePaymentDetectedAsync(

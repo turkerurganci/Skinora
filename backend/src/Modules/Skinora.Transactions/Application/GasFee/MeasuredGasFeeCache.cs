@@ -9,7 +9,7 @@ public enum GasFeeSender
     /// <summary>The deposit address (refund before the sweep): TRON's activation and burn, Ethereum's fuel.</summary>
     Deposit,
 
-    /// <summary>The network's hot wallet (payout; Ethereum refund after the sweep).</summary>
+    /// <summary>The network's hot wallet (payout; Ethereum refund after the sweep — TRON's is priced as <see cref="Deposit"/>, T220).</summary>
     HotWallet,
 }
 

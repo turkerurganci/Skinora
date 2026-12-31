@@ -15,6 +15,7 @@ const DEPOSIT = 'TD5gsCwxykWsLN9aPrq2TAfNjByuZKYp4E';
 const BUYER = 'TEdvoHEatmDKvTh3o9vBRB9Vdtbhn4QFhy';
 const USDT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 const USDC = 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8';
+const JUNK = 'TSpam111111111111111111111111111111';
 const TX = 'tx-held-0001';
 const NEWER = 'tx-held-0002';
 const START = Date.parse('2026-12-31T09:00:00.000Z');
@@ -215,6 +216,38 @@ describe.each(['active', 'post-cancel'] as const)('T220 — held transfers (%s m
     expect(incoming()).toEqual([
       [NEWER, 0, false],
       [TX, 2, false],
+    ]);
+  });
+
+  // Without these fields the backend records the transfer by its index alone,
+  // and a guess forgotten on a restart would be refunded twice.
+  it.each([
+    ['a wrong token', 'payment.wrong_token', USDC],
+    ['a junk token', 'payment.spam_token', JUNK],
+  ])('%s carries the same evidence: a guess, or the equal transfers', async (_, event, address) => {
+    const token_info = { address, decimals: 6 };
+    ledger.add(
+      transfer(1, { token_info }),
+      transfer(4, { token_info, value: '9000000' }),
+      transfer(6, { token_info }),
+      transfer(3, { token_info, transaction_id: NEWER, block_timestamp: START - 30_000 }),
+    );
+    ledger.unknownToNode.set(NEWER, Infinity);
+    await pollUntilGuessed();
+
+    const both = [
+      { eventIndex: 1, amount: '51.000000' },
+      { eventIndex: 6, amount: '51.000000' },
+    ];
+    expect(
+      sent
+        .filter((r) => r.amount !== undefined)
+        .map((r) => [r.event, r.txHash, r.eventIndex, r.transactionTransfers, r.eventIndexGuessed]),
+    ).toEqual([
+      [event, TX, 1, both, undefined],
+      [event, TX, 4, [{ eventIndex: 4, amount: '9.000000' }], undefined],
+      [event, TX, 6, both, undefined],
+      [event, NEWER, 0, undefined, true],
     ]);
   });
 

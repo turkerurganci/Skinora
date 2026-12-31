@@ -23,8 +23,8 @@ namespace Skinora.Transactions.Application.Transfers;
 ///   <item><b>Withheld</b> — a refund row (<see cref="RefundTypes"/>) that is
 ///   <c>CONFIRMED</c>, has a positive <c>GasFee</c> and left
 ///   <i>the deposit</i> (<c>FromAddress</c> = the deposit address). A refund
-///   the hot wallet sent (Ethereum <c>BUYER_REFUND</c> after the sweep, T158
-///   (f)) kept its fee in the hot wallet already; a refund not final yet still
+///   the hot wallet sent (<c>BUYER_REFUND</c> after the sweep: Ethereum T158
+///   (f), TRON T220) kept its fee in the hot wallet already; a refund not final yet still
 ///   holds its whole base on the deposit; a FAILED one moved nothing. The fee
 ///   is counted in the token the refund actually moved (a wrong-token refund
 ///   withholds USDC — T159a ⚠ 1).</item>
