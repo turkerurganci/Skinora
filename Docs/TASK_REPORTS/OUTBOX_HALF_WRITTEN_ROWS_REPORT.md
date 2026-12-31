@@ -1,6 +1,6 @@
 # Yarıda hata veren olayın çift kaydı (⚠ PARA)
 
-**Faz:** F10 (görev dışı düzeltme, T193'ten önce) | **Durum:** ⏳ Yeniden doğrulama bekliyor (tur 1 FAIL, düzeltme 1 yapıldı) | **Tarih:** 2026-12-31
+**Faz:** F10 (görev dışı düzeltme, T193'ten önce) | **Durum:** ✓ Tamamlandı (doğrulama tur 1 FAIL, düzeltme 1, tur 2 PASS) | **Tarih:** 2026-12-31
 
 Backlog `NotificationRetryDuplicatesRow`. Bütün olaylar bu yoldan geçer; plan görevi değildir, tracker satırı yoktur.
 
@@ -189,6 +189,15 @@ Değişen mevcut test yok (yalnız bu PR'ın kendi dosyası). Kolun T192'si yeni
 - **İşaret 30 gün sonra silinir** (saklama süresi). Yandaki tüketici 30 gün boyunca hata vermeyi sürdürürse iade kararı yeniden verilir. Bütün `ProcessedEvents` kullanıcıları için geçerlidir; koddan okundu.
 - **Pazar yerinde, ilk teslimde bile** ödeme satırı iade tüketicisi ile alarm tüketicisi arasındaki kısa anda kabul edilirse ne iade ne alarm çıkar. Düzeltmeden önce de vardı; ödeme sonucunun iptalden sonra yazılması T176 öncesi satırlara özgü olduğundan pazar yerinde beklenmez (koddan okundu).
 - `KILL` testinde ilk turun bitme sıklığı doğrulamadakinden çok farklı (199/400'e karşı 4/400); nedeni araştırılmadı.
+
+## Doğrulama tur 2 (2027-01-01, commit `63cf7735`): ✓ PASS
+
+S1, S2, S3 yok; beş S4. İade ve ödeme olayları gerçek SQL Server'da 1.150 noktada kesildi: çift iade, çift alarm, kayıp olay yok. 21 bozmanın 20'si yakalandı; kalanını (koşulsuz `FAILED`) tablo kısıtı tutar.
+
+- **N1, N2, N3** backlog'da: `RefundMissedWhenPaymentIsAcceptedBetween`, `RefusalMarkOutlivedByRetries`, `RefusedRefundOppositeRace`.
+- **N4:** 05 §5.1'de ölü bağlantının nedeni düzeltildi: bağlantının kapanması arka planda bitmeden yeniden kullanılıyor (ölçüldü).
+- **N5:** iş yok; koşul ikinci kattır.
+- **Turun bitme oranı** doğrulamada %0–7 çıktı; düzeltme 1'deki 199/400 yeniden üretilemedi. Üretimde etkisi, kalan olayların bir yoklama (5 saniye) beklemesidir.
 
 ## Gerçek Uç
 

@@ -9,4 +9,15 @@ namespace Skinora.Transactions.Application.Lifecycle;
 public interface IFlaggedAccountsQuery
 {
     IQueryable<Guid> FlaggedUserIds();
+
+    /// <summary>The flags behind that answer, one row each (T191).</summary>
+    IQueryable<ActiveAccountFlag> ActiveFlags();
+}
+
+/// <summary>T191 — an account flag in force: whose, and since when.</summary>
+public sealed class ActiveAccountFlag
+{
+    public Guid Id { get; init; }
+    public Guid UserId { get; init; }
+    public DateTime CreatedAt { get; init; }
 }

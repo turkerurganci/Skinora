@@ -306,4 +306,16 @@ public abstract class SellingTestBase : TwoChannelTestBase
                 await action();
         }
     }
+
+    /// <summary>Runs with everything written and nothing committed yet.</summary>
+    protected sealed class BeforeCommit(Func<Task> action) : DbTransactionInterceptor
+    {
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            await action();
+            return result;
+        }
+    }
 }

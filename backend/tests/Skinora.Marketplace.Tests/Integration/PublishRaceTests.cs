@@ -1,6 +1,4 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Selling;
@@ -185,16 +183,5 @@ public class PublishRaceTests : SellingTestBase
         await using var scope = services.CreateAsyncScope();
         var terms = await scope.ServiceProvider.GetRequiredService<IMarketplaceTermsProvider>().GetAsync(default);
         return await scope.ServiceProvider.GetRequiredService<IListingPublication>().PublishedListings(terms).CountAsync();
-    }
-
-    private sealed class BeforeCommit(Func<Task> action) : DbTransactionInterceptor
-    {
-        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
-            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result,
-            CancellationToken cancellationToken = default)
-        {
-            await action();
-            return result;
-        }
     }
 }

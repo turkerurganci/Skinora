@@ -487,7 +487,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
     private static decimal? Normalized(decimal? value) => value is { } v ? WithoutTrailingZeros(v) : null;
 
     /// <summary>0.980000 → 0.98: the column's scale is not part of the value.</summary>
-    private static decimal WithoutTrailingZeros(decimal value) => value / 1.0000000000000000000000000000m;
+    internal static decimal WithoutTrailingZeros(decimal value) => value / 1.0000000000000000000000000000m;
 
     private async Task<T> MeasuredAsync<T>(string endpoint, Func<Task<T>> run)
     {

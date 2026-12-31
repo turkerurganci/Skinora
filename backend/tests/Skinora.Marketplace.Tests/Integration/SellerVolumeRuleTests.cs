@@ -145,6 +145,23 @@ public class SellerVolumeRuleTests : AdministrationTestBase
         Assert.Single(Published<MarketplaceListingsHiddenEvent>());
     }
 
+    /// <summary>05 §12.12: nothing was hidden, so the seller is told nothing; the review opens all the same.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Without_Anything_On_Sale_Only_The_Review_Is_Written(bool hasListing, bool isOpen)
+    {
+        if (hasListing) await SaveAsync(Listing());
+        if (!isOpen) await SetAsync("marketplace.enabled", "false");
+        for (var i = 0; i < 4; i++) await SaveSaleAsync(P2P, Now.AddHours(-1));
+
+        Assert.True(await AskAsync());
+
+        Assert.NotNull((await AccountAsync()).ActiveSellerReviewId);
+        Assert.Single(Published<MarketplaceReviewOpenedEvent>());
+        Assert.Empty(Published<MarketplaceListingsHiddenEvent>());
+    }
+
     private async Task<int> VisibleAsync()
     {
         await using var services = Administration();
@@ -156,6 +173,7 @@ public class SellerVolumeRuleTests : AdministrationTestBase
     [Fact]
     public async Task When_An_Event_Cannot_Be_Written_Nothing_Is()
     {
+        await SaveAsync(Listing());
         for (var i = 0; i < 4; i++) await SaveSaleAsync(P2P, Now.AddHours(-1));
         Outbox.Setup(o => o.PublishAsync(It.IsAny<MarketplaceListingsHiddenEvent>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("no event"));
@@ -229,6 +247,7 @@ public class SellerVolumeRuleTests : AdministrationTestBase
     [Fact]
     public async Task Two_Purchases_At_Once_Open_One_Review()
     {
+        await SaveAsync(Listing());
         for (var i = 0; i < 4; i++) await SaveSaleAsync(P2P, Now.AddHours(-1));
         await using var plain = Administration();
         Task<bool>? rival = null;

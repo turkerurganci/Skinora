@@ -128,6 +128,61 @@ public sealed class MarketListingsController : ControllerBase
         [FromServices] IListingPublisher publisher, [FromBody] ReopenRequest request, CancellationToken cancellationToken) =>
         SellAsync(sellerId => publisher.ReopenAsync(sellerId, request, cancellationToken));
 
+    /// <summary>MK9 — <c>PUT /market/listings/prices</c>.</summary>
+    [HttpPut("listings/prices")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> ChangePrices(
+        [FromServices] IListingPriceChanger prices, [FromBody] ChangePricesRequest request,
+        CancellationToken cancellationToken) =>
+        SellAsync(sellerId => prices.ChangeAsync(sellerId, request, cancellationToken));
+
+    /// <summary>MK10 — <c>POST /market/listings/extend</c>.</summary>
+    [HttpPost("listings/extend")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> Extend(
+        [FromServices] IListingKeeper listings, [FromBody] ExtendRequest request, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => listings.ExtendAsync(sellerId, request, cancellationToken));
+
+    /// <summary>MK11 — <c>DELETE /market/listings/:listingId</c>. Also while the marketplace is closed.</summary>
+    [HttpDelete("listings/{listingId}")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> Remove(
+        [FromServices] IListingKeeper listings, string listingId, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => listings.RemoveAsync(
+            sellerId, Guid.TryParseExact(listingId, "D", out var id) ? id : null, cancellationToken));
+
+    /// <summary>MK13 — <c>GET /market/selling</c>. Also while closed, and to a suspended seller.</summary>
+    [HttpGet("selling")]
+    [RateLimit("user-read")]
+    public Task<IActionResult> GetSelling(
+        [FromServices] ISellerPanelService panel, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => panel.GetOverviewAsync(sellerId, cancellationToken));
+
+    /// <summary>MK14 — <c>GET /market/selling/listings</c>. Also while closed, and to a suspended seller.</summary>
+    [HttpGet("selling/listings")]
+    [RateLimit("user-read")]
+    public Task<IActionResult> ListOwn(
+        [FromServices] ISellerPanelService panel,
+        [FromQuery] string? state, [FromQuery] string? assetIds, [FromQuery] string? page, [FromQuery] string? pageSize,
+        CancellationToken cancellationToken) =>
+        SellAsync(sellerId => panel.ListAsync(
+            sellerId, new SellerListingsRequest(state, assetIds, page, pageSize), cancellationToken));
+
+    /// <summary>MK17 — <c>PUT /market/selling/availability</c>.</summary>
+    [HttpPut("selling/availability")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> SetAvailability(
+        [FromServices] ISellerAvailability availability, [FromBody] AvailabilityRequest request,
+        CancellationToken cancellationToken) =>
+        SellAsync(sellerId => availability.SetAsync(sellerId, request, cancellationToken));
+
+    /// <summary>MK18 — <c>POST /market/selling/reopen</c>.</summary>
+    [HttpPost("selling/reopen")]
+    [RateLimit(SteamLimit)]
+    public Task<IActionResult> ReopenSelling(
+        [FromServices] ISellerAvailability availability, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => availability.ReopenAsync(sellerId, cancellationToken));
+
     /// <summary>The seller's own answers: they hold item numbers and Steam prices, so nothing may keep them.</summary>
     private async Task<IActionResult> SellAsync<T>(Func<Guid, Task<SellingAnswer<T>>> run) where T : class
     {
@@ -149,7 +204,7 @@ public sealed class MarketListingsController : ControllerBase
             status, ApiResponse<object>.Fail(refusal.Code, message, details, HttpContext.TraceIdentifier));
     }
 
-    /// <summary>07 §13.1, §13.5; a code T2 also has keeps its status there.</summary>
+    /// <summary>07 §13.1, §13.5, §13.6; a code T2 also has keeps its status there.</summary>
     private static (int Status, string Message) Describe(string code) => code switch
     {
         TransactionErrorCodes.ValidationError => (StatusCodes.Status400BadRequest, "The request is not valid."),
@@ -161,6 +216,8 @@ public sealed class MarketListingsController : ControllerBase
         SellingCodes.ReadLimit => (StatusCodes.Status429TooManyRequests, "Too many Steam reads. Try again later."),
         TransactionErrorCodes.InventoryNotFound =>
             (StatusCodes.Status404NotFound, "This Steam account has no CS2 inventory."),
+        SellingCodes.ListingNotFound => (StatusCodes.Status404NotFound, "Listing not found."),
+        SellingCodes.ListingHasOrder => (StatusCodes.Status409Conflict, "The listing has an order."),
         TransactionErrorCodes.AccountSuspended => (StatusCodes.Status403Forbidden, "The account is suspended."),
         SellingCodes.SalesBanned => (StatusCodes.Status403Forbidden, "Selling on the marketplace is not allowed for now."),
         SellingCodes.UnderReview => (StatusCodes.Status403Forbidden, "The seller is under review."),

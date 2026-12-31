@@ -92,6 +92,7 @@ public sealed class SellerConditions : ISellerConditions
     private readonly IWalletAddressValidator _addressValidator;
     private readonly IWalletSanctionsCheck _sanctions;
     private readonly ISteamTradeEligibilityChecker _trade;
+    private readonly AccountConditionNotices _notices;
     private readonly TimeProvider _clock;
 
     public SellerConditions(
@@ -100,6 +101,7 @@ public sealed class SellerConditions : ISellerConditions
         IWalletAddressValidator addressValidator,
         IWalletSanctionsCheck sanctions,
         ISteamTradeEligibilityChecker trade,
+        AccountConditionNotices notices,
         TimeProvider clock)
     {
         _db = db;
@@ -107,6 +109,7 @@ public sealed class SellerConditions : ISellerConditions
         _addressValidator = addressValidator;
         _sanctions = sanctions;
         _trade = trade;
+        _notices = notices;
         _clock = clock;
     }
 
@@ -186,12 +189,7 @@ public sealed class SellerConditions : ISellerConditions
         var snapshot = result.Status == SteamTradeEligibilityStatus.Eligible
             ? TradeEligibilitySnapshot.ELIGIBLE
             : TradeEligibilitySnapshot.NOT_ELIGIBLE;
-        await _db.Set<MarketplaceAccount>()
-            .Where(a => a.UserId == seller.User.Id)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.TradeEligibility, snapshot)
-                .SetProperty(a => a.TradeEligibilityCheckedAt, now)
-                .SetProperty(a => a.UpdatedAt, now), cancellationToken);
+        await KeepAsync(seller.User.Id, snapshot, now, cancellationToken);
         return result.Status switch
         {
             SteamTradeEligibilityStatus.Limited => new SellerBlocker(TransactionErrorCodes.SteamAccountLimited),
@@ -200,4 +198,29 @@ public sealed class SellerConditions : ISellerConditions
             _ => null,
         };
     }
+
+    /// <summary>Stores the answer; the one that takes "may trade" away also tells the seller (05 §12.12).</summary>
+    private Task KeepAsync(
+        Guid sellerId, TradeEligibilitySnapshot snapshot, DateTime now, CancellationToken cancellationToken) =>
+        DeadlockRetry.RunAsync(async token =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(token);
+            // The first statement of the transaction takes the account row, so of two checks
+            // at once only one sees it change.
+            var account = _db.Set<MarketplaceAccount>().Where(a => a.UserId == sellerId);
+            var isLost = snapshot == TradeEligibilitySnapshot.NOT_ELIGIBLE
+                && await account.Where(a => a.TradeEligibility == TradeEligibilitySnapshot.ELIGIBLE)
+                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.TradeEligibility, snapshot), token) == 1;
+            await account.ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.TradeEligibility, snapshot)
+                .SetProperty(a => a.TradeEligibilityCheckedAt, now)
+                .SetProperty(a => a.UpdatedAt, now), token);
+            if (isLost)
+            {
+                await _notices.AnnounceTradeLossAsync(sellerId, now, token);
+                await _db.SaveChangesAsync(token);
+            }
+            await transaction.CommitAsync(token);
+            return true;
+        }, cancellationToken, _db.ChangeTracker.Clear);
 }

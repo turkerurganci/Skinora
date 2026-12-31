@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.63** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §13.8 AD53–AD59 kodda; yetki, gerekçe, cevap alanları ve hatalar tamamlandı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.64** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191 kapanışı: §13.6 `hiddenReasons`, `canReopen`, `closeNote`; §13.9 U3'ün süresi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -3344,7 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3393,7 +3393,7 @@ Satıcı onayından sonra ayrı pazar yeri ucu yoktur: ödeme, iptal, teslim ona
 | Kişi başına okuma | Bir kullanıcı 10 dakikada en çok 6 Steam okuması başlatabilir; bunun en çok 3'ü MK6, MK8, MK12 ve MK18'e gider. Kendi satışını onaylaması (MK22) sayılmaz; aynı siparişte iki onay denemesi arasında en az 60 saniye olmalıdır (öneriyle kaydedildi — ⚠). Bütün pazar yerinin tavanı aynı sürede 40'tır, bir kişi onu tek başına dolduramaz. Yayının payı 3–10'dur; art arda işlem yapan tek satıcı bu payın alt ucunu doldurabilir (08 §11.2) | 429 `RATE_LIMIT_EXCEEDED` + `Retry-After` |
 | Ortak yer | İşlemin okumalarına o an yer yoksa istek kuyrukta beklemez, Steam'e hiç gidilmez | 503 `MARKET_BUSY` + `details.retryAfterSeconds`. Ekran: "Şu an yoğunluk var, az sonra yeniden dene" |
 
-`MARKET_BUSY` ile `MARKET_CONGESTED` ayrıdır: ilki saniyelik okuma yoğunluğudur, ikincisi ödeme kuyruğu ya da sipariş tavanı yüzünden yeni satışın kapalı olmasıdır. `MARKET_BUSY` alan istek hiçbir şey değiştirmemiştir, saatlik deneme sayacına (02 §24.6) yazılmaz ve onaydaki 60 saniyelik arayı başlatmaz. Yazan pazar yeri uçları, veritabanı kilitlenmesi yeniden denemelerle çözülmezse de bu kodu döner (05 §12.5). MK6, MK7, MK8 ve MK12, satıcının hesap satırını başka bir işlem veritabanı süresinden (30 sn) uzun tutarsa girişte aynı kodu döner; hiçbir şey yazılmaz, Steam'e gidilmez (T190; öneriyle kaydedildi — ⚠).
+`MARKET_BUSY` ile `MARKET_CONGESTED` ayrıdır: ilki saniyelik okuma yoğunluğudur, ikincisi ödeme kuyruğu ya da sipariş tavanı yüzünden yeni satışın kapalı olmasıdır. `MARKET_BUSY` alan istek hiçbir şey değiştirmemiştir, saatlik deneme sayacına (02 §24.6) yazılmaz ve onaydaki 60 saniyelik arayı başlatmaz. Yazan pazar yeri uçları, veritabanı kilitlenmesi yeniden denemelerle çözülmezse de bu kodu döner (05 §12.5). MK6–MK14, MK17 ve MK18, satıcının hesap satırını başka bir işlem veritabanı süresinden (30 sn) uzun tutarsa girişte aynı kodu döner, MK11, MK17 ve MK18 yazarken de; hiçbir şey yazılmaz (T190, T191; öneriyle kaydedildi — ⚠).
 
 **`GET /users/:steamId` (U5) sınırı:** T189'a kadar "Public" grubundaydı: IP başına dakikada 30, girişli kullanıcı dahil. Artık kendi kovası var; girişsizde IP başına 10, girişlide kişi başına 30. Gerekçe: SteamID denemesini yavaşlatır, P2P'de karşı tarafın profiline bakan girişli kullanıcı etkilenmez. **Önlemez, yavaşlatır:** elinde az sayıda aday olan biri sınırdan etkilenmez; bu yol 02 §24.3'te kabul edilen sınırdır. Ucun cevabı değişmez.
 
@@ -3451,7 +3451,7 @@ Steam görünen adı, taraflar birbirini görene kadar yalnız süzülmüş hâl
 | Steam fiyatı | — | — | — | — | — | — |
 | `sellerId` (rastgele) | Var | Var | Var | — | — | Var |
 
-**Satıcının kendi verisi:** MK6, MK7, MK8 ve MK14, istek sahibinin **kendi** eşya numarasını (`assetId`) taşır; yayın isteği eşyayı onunla gösterir. MK7 ve MK14'te Steam fiyatı da yalnız satıcıya döner. Bu dört uç ayrı cevap sınıfları kullanır; alıcıya dönen sınıflarla ortak alanları yoktur.
+**Satıcının kendi verisi:** MK6, MK7, MK8 ve MK14, istek sahibinin **kendi** eşya numarasını (`assetId`) taşır; yayın isteği eşyayı onunla gösterir. MK7'de Steam fiyatı da yalnız satıcıya döner; MK14 Steam fiyatı taşımaz, ekran onu MK7'den alır. Bu dört uç ayrı cevap sınıfları kullanır; alıcıya dönen sınıflarla ortak alanları yoktur.
 
 **Ürün görseli** Steam'in eşya görseli adresidir, kişiye bağlı değildir.
 
@@ -3699,7 +3699,7 @@ En çok 100 eşya. S27'nin en çok 5 dakikalık okuması kullanılır (05 §12.9
 | Kapsam | Değerler |
 |---|---|
 | Bütün ilanlar | `NO_RESPONSE`, `INVENTORY_PRIVATE`, `NOT_SELLING`, `ORDER_LIMIT`, `SALES_BAN`, `SELLER_REVIEW`, `SELLER_REVIEW_REJECTED`, `ACCOUNT_CONDITION`, `MARKETPLACE_CLOSED` |
-| Tek ilan | `NO_SELLABLE_NETWORK`, `PAYOUT_ADDRESS_COOLDOWN`, `CONGESTED` (kuyruk sınırı ya da sipariş tavanı). Bütün ilanlar `CONGESTED` yüzünden gizliyse MK13 de döner |
+| Tek ilan | `NO_SELLABLE_NETWORK`, `PAYOUT_ADDRESS_COOLDOWN`, `CONGESTED` (kuyruk sınırı ya da sipariş tavanı). Bütün ilanlar `CONGESTED` yüzünden gizliyse MK13 de döner. `ITEM_IN_SALE`: eşyanın başka bir açık işlemi ya da siparişi var; hiçbir akış ilanı bu hâlde bırakmaz, "gizli ama nedensiz" cevap olmasın diye durur (T191; öneriyle kaydedildi — ⚠) |
 
 Yalnız `NO_RESPONSE` ve `INVENTORY_PRIVATE` satıcının açmasını ister (MK18). `NOT_SELLING` MK17 ile açılır, ötekiler kendiliğinden biter.
 
@@ -3732,11 +3732,19 @@ Tek ve toplu fiyat değişikliği aynı uçtur.
 
 `outcome`: `CHANGED`, `UNCHANGED`, `SENT_TO_REVIEW`. `UNCHANGED` nedenleri: `ALREADY_CHEAPEST`, `NO_OTHER_OFFER`, `REVIEW_REQUIRED`, `HAS_ORDER`, `IN_REVIEW`, `PRICE_CHANGED`, `PRICE_OUT_OF_RANGE`, `NETWORK_MIN_AMOUNT_NOT_MET`, `LISTING_CLOSED`, `NOT_FOUND`. Bir satırın geçememesi ötekileri durdurmaz. **Tekrar:** aynı fiyat yeniden gelirse `PRICE_CHANGED` ya da `UNCHANGED` döner, etkisi yoktur.
 
+**T191 (öneriyle kaydedildi — ⚠):**
+
+- 1–100 satır; aynı ilan iki kez gelirse 400 `VALIDATION_ERROR`. `preview: false` yalnız `SET` ile gelir, öteki iki kip 400 alır: yukarıdaki kural sunucuda da tutulur.
+- Nedenlerin sırası: `NOT_FOUND` → `LISTING_CLOSED` / `HAS_ORDER` / `IN_REVIEW` → `PRICE_CHANGED` → kipin kendi nedenleri → fiyat sınırları → `REVIEW_REQUIRED`. Yeni fiyat eskisiyle aynıysa `UNCHANGED`, `reason: null`.
+- `oldPrice` yalnız `NOT_FOUND`'da `null`'dır; `newPrice` hesaplanmadıysa `null`. `REVIEW_REQUIRED` satırı istenen yeni fiyatı taşır.
+- Fiyat düşerken yalnız fiyat sapması denetlenir, artarken ilk yayının bütün nedenleri (03 §13.3).
+- Her satır ayrı yazılır; yarıda duran istek MK8'deki gibidir. Envanter okunmaz.
+
 #### MK10, MK11, MK12
 
 | Uç | İstek | Sonuç | Tekrar gelirse | Hatalar |
 |---|---|---|---|---|
-| MK10 `POST /market/listings/extend` | `{ "all": true }` ya da `{ "listingIds": [] }` | `{ "extendedCount": 14, "expiresAt": "…", "skipped": [ { "listingId": "…", "reason": "HAS_ORDER" } ] }`. Gizli ilanın süresi de uzar, `hiddenReasons` MK14'te görünür. Başkasının ilanı `skipped` içinde `NOT_FOUND` alır | Bitiş yine şimdi + 30 gün olur; zararsız | — |
+| MK10 `POST /market/listings/extend` | `{ "all": true }` ya da `{ "listingIds": [] }` | `{ "extendedCount": 14, "expiresAt": "…", "skipped": [ { "listingId": "…", "reason": "HAS_ORDER" } ] }`. Gizli ilanın süresi de uzar, `hiddenReasons` MK14'te görünür. Başkasının ilanı `skipped` içinde `NOT_FOUND` alır. Öteki nedenler `IN_REVIEW`, `LISTING_CLOSED`. `listingIds` en çok 100; ikisi birden ya da hiçbiri 400. Hiçbiri uzamadıysa `expiresAt` `null` (T191; öneriyle kaydedildi — ⚠) | Bitiş yine şimdi + 30 gün olur; zararsız | — |
 | MK11 `DELETE /market/listings/:listingId` | — | 200 `{ "status": "CLOSED", "closeReason": "SELLER_REMOVED" }`. İncelemedeki ilan da kaldırılır | Kapalı ilanda 200 ve var olan `closeReason` | 409 `LISTING_HAS_ORDER` + `orderId`, 404 `LISTING_NOT_FOUND` |
 | MK12 `POST /market/listings/reopen` | `{ "listingIds": ["…"] }`, en çok 100 | MK8'in cevabı; satırlar `assetId` yerine `listingId` ile döner. Eski fiyat ve ağlarla açılır; envanter MK8'deki gibi **bir kez** okunur, kaç ilan olursa olsun. Satır nedenlerine iki değer eklenir: `LISTING_NOT_REOPENABLE` (reddedilen, yöneticinin kaldırdığı, satılan) ve `NOT_FOUND`. Bütün satırlar baştan reddedilirse Steam'e gidilmez. Kabul ettiği ağ artık kapalıysa ilan gizli açılır (T190; öneriyle kaydedildi — ⚠). İlanın ağında satıcının ödeme adresi yok, ama başka bir açık ağda varsa da gizli açılır (`NO_SELLABLE_NETWORK`); MK8 aynı durumda 422 `SELLER_WALLET_ADDRESS_MISSING` verir (öneriyle kaydedildi — ⚠). `UNEXPECTED_ERROR` satırında ilan açılmış olabilir, sayfa yenilenir (MK8) | Açık ilanda satır `ITEM_ALREADY_LISTED` | MK8 hataları |
 
@@ -3759,6 +3767,8 @@ Başkasının ilanı MK11'de 404, MK12'de `NOT_FOUND` satırıdır; var olduğu 
 
 `hiddenReasons[].until`: satış yasağının sonu; `count`: sipariş sınırındaki sayı; `conditions`: `ACCOUNT_CONDITION`'da eksik olan koşulların §13.5'teki kodları (ör. `MOBILE_AUTHENTICATOR_REQUIRED`), ötekilerde boş. Birden çok neden varsa hepsi döner. `listingCount`: kapanmamış ilanlar. `openOrderCount`: kullanıcının alıcı ya da satıcı olduğu, onay bekleyen ve süren siparişler. İki sayı 04 §7.8'in "Pazar yeri kapalıyken menü" kuralının, `listingCountByNetwork` ise S08'in adres değiştirmeden **önceki** uyarısının kaynağıdır; MK13 kapalıyken de çalışır.
 
+**T191 (öneriyle kaydedildi — ⚠):** `listedValue`, o an görünen ilanların fiyat toplamıdır; gizli, incelemedeki ve siparişi süren ilan girmez. `awaitingSettlementTotal`, teslim edilmiş ve mutabakatı bitmemiş pazar yeri satışlarının fiyat toplamıdır (brüt; net tutar MK16'dadır); mutabakatı biten satış, ödemesi henüz gitmediyse de girmez, MK16'dadır. `conditions` değerleri: `ACCOUNT_SUSPENDED`, `MOBILE_AUTHENTICATOR_REQUIRED`, `ACCOUNT_FLAGGED`, `STEAM_ACCOUNT_LIMITED`, `STEAM_ACCOUNT_TOO_NEW`, `STEAM_UNAVAILABLE` (takas uygunluğu hiç okunmadı; ilanı olmayan satıcıya yazılmaz). Süresi dolmuş ama işin henüz kapatmadığı ilan sayılara girmez. `averageApprovalSeconds` ve `reputationScore` veri yoksa `null`'dır. Steam'e gidilmez.
+
 #### MK14 — `GET /market/selling/listings`
 
 Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in sonuç denetimi için, en çok 100. Yalnız istek sahibinin ilanları döner; başkasına ait eşya numarası sonuçsuz kalır. Satır:
@@ -3772,6 +3782,8 @@ Süzgeç `state`: `ON_SALE`, `HIDDEN`, `IN_REVIEW`, `CLOSED`. `assetIds`: MK8'in
   "expiresAt": "2027-01-26T18:04:00Z", "networks": ["ETHEREUM"], "activeOrderId": null
 }
 ```
+
+**T191 (öneriyle kaydedildi — ⚠):** `ON_SALE` görünen ve siparişi süren ilanlardır; `HIDDEN` satışta olup görünmeyenlerdir, `hiddenReasons` hesap nedenlerinin **hepsini** taşır. Ağ nedenlerinden (`CONGESTED`, `PAYOUT_ADDRESS_COOLDOWN`, `NO_SELLABLE_NETWORK`) yalnız en belirleyicisi döner: adresi hazır bir ağ varsa `CONGESTED`, yoksa bekleyen adres varsa `PAYOUT_ADDRESS_COOLDOWN`, o da yoksa `NO_SELLABLE_NETWORK`. `ITEM_IN_SALE` yedek nedendir, yalnız başka neden yokken yazılır. Görünürlüğe listeyi süzen aynı kural karar verir (05 §12.11), nedenler onu yalnız açıklar. Süresi dolmuş ama işin henüz kapatmadığı ilan `CLOSED` / `EXPIRED` döner. `canReopen`: MK12'nin açabileceği kapalı ilan; aynı eşyanın başka açık ilanı, süren işlemi (P2P dahil) ya da onay bekleyen siparişi varsa `false`. Yöneticinin kaldırdığı ama siparişi süren ilanda `closeNote` doludur, `closeReason` `null`'dır: ilan henüz kapanmamıştır, not sipariş bitince kapanacağını anlatır. Süzgeç verilmezse bütün ilanlar, en yeni önce. Tanınmayan `state` ya da bozuk `assetIds` (virgülle ayrılmış rakamlar) 400 `VALIDATION_ERROR`.
 
 #### MK15 — `GET /market/selling/orders`
 
@@ -3803,7 +3815,9 @@ Teslim edilmiş her sipariş, ödemesi gidene ya da iade edilene kadar tam bir b
 | Uç | İstek | Sonuç | Tekrar gelirse | Hatalar |
 |---|---|---|---|---|
 | MK17 `PUT /market/selling/availability` | `{ "isSelling": false }` | `{ "isSelling": false, "hiddenReasons": [] }` | Aynı değer: etkisiz 200 | — |
-| MK18 `POST /market/selling/reopen` | — | `{ "visibleCount": 11, "hiddenReasons": [] }`. Cevapsızlık damgası silinir; gizli envanter nedeni varsa envanter önce taze okunur, eşyası olmayan ilan kapanır | Neden kalmadıysa etkisiz 200 | 422 `INVENTORY_PRIVATE` (hâlâ gizli), 503 `STEAM_UNAVAILABLE` ya da `MARKET_BUSY` (hiçbir neden silinmez). Envanter okuması gerekmiyorsa ikisi de dönmez |
+| MK18 `POST /market/selling/reopen` | — | `{ "visibleCount": 11, "hiddenReasons": [] }`. Cevapsızlık damgası silinir; gizli envanter nedeni varsa envanter önce taze okunur, eşyası olmayan ilan kapanır | Neden kalmadıysa etkisiz 200 | 422 `INVENTORY_PRIVATE` (hâlâ gizli), 503 `STEAM_UNAVAILABLE` ya da `MARKET_BUSY`, 404 `INVENTORY_NOT_FOUND`, 429 `RATE_LIMIT_EXCEEDED` (hiçbir neden silinmez). Envanter okuması gerekmiyorsa hiçbiri okuma yüzünden dönmez |
+
+**T191 (öneriyle kaydedildi — ⚠):** `hiddenReasons` ikisinde de MK13'ün nesneleridir ve işlemden sonra kalan nedenleri taşır; `visibleCount` görünen ilan sayısıdır. MK18 eksik olabilen listeyle de açar: envanter okunabilmiştir, görülmeyen eşyanın ilanı kapanmaz (05 §12.9). Okuma sürerken envanter başka bir okumada yeniden gizli görüldüyse 503 `MARKET_BUSY` döner ve neden silinmez.
 
 ### 13.7 Sipariş (S28, S29, S31)
 
@@ -4027,7 +4041,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **T5a**, **T6**, **T6a** | Pazar yeri işleminde 404 / 409: davet bağlantısı yoktur, kabul ve hazırlık adımları geçilmiştir |
 | **T7** `POST …/cancel` | Pazar yeri işleminde ödeme süresi dolduktan sonra iki tarafa da 422 `PAYMENT_FINALITY_PENDING` |
 | **U4**, **U17** | Değişmez; S28 bunları çağırır |
-| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür |
+| **U3** | Cevaba `marketListingsAffected`: bekleme süresi yüzünden o ağda satılamayacak ilan sayısı. Değişiklikten **önceki** uyarının kaynağı MK13'tür. **Yapıldı (T191):** yalnız satıcı adresinde; pazar yeri kapalıysa, kullanıcının açık ilanı yoksa ya da sayı okunamadıysa ya da 2 saniyede gelmediyse alan **hiç yazılmaz** (adres kaydının cevabı sayıyı beklemez), cevap eskisiyle bayt bayt aynıdır. Açık ilanı olup o ağda bekleyeni yoksa 0 (öneriyle kaydedildi — ⚠) |
 | **U5** | Yalnız istek sınırı (§13.1). `sellerId` dönmez |
 | **U13**, **U14** | Onay bekleyen sipariş aktif işlem sayılır: `HAS_ACTIVE_TRANSACTIONS` (T184 ile yapıldı). U14'ün uyarı bilgisine açık ilan sayısı eklenir (T212: uyarı bugün yalnız ekrandadır, uçta alanı yoktur) |
 | **N1** | 06 §9.8'deki 15 tür. Yeni `targetType`: `market-order` (S29; `targetId` = `orderId`), `market-listing` (S30 ilanlar), `market-selling` (S30 durum kutusu), `market-admin` (S32); son üçünde `targetId` `null`'dır (öneriyle kaydedildi — ⚠). T183 ile yapıldı (§8.1). Onaydan önceki bildirimde karşı tarafa ait ad yoktur |

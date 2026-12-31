@@ -5,6 +5,16 @@ using Skinora.Transactions.Application.Lifecycle;
 
 namespace Skinora.Marketplace.Application.Selling;
 
+/// <summary>T191 — when a request is let in all the same (07 §13.1 "Kapalı pazar yeri", "Askıdaki oturum").</summary>
+[Flags]
+public enum SellerDoor
+{
+    /// <summary>Open marketplace, account not suspended.</summary>
+    Selling = 0,
+    WhileClosed = 1,
+    WhileSuspended = 2,
+}
+
 /// <summary>
 /// T190 — what every request of the "put on sale" page passes first (07 §13.1): the
 /// marketplace is open and the account is neither closed nor suspended. While it is
@@ -14,6 +24,7 @@ namespace Skinora.Marketplace.Application.Selling;
 /// Another request of the seller may hold the account row for longer than a query waits.
 /// That is "busy", like a deadlock later on; any other database error stays an error.
 /// </remarks>
+/// <seealso cref="SellerDoor"/>
 public sealed class SellerEntry
 {
     /// <summary>The database did not let the request through; it is over in seconds.</summary>
@@ -33,10 +44,11 @@ public sealed class SellerEntry
         _conditions = conditions;
     }
 
-    public async Task<Result> EnterAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<Result> EnterAsync(
+        Guid userId, CancellationToken cancellationToken, SellerDoor door = SellerDoor.Selling)
     {
         var terms = await _terms.GetAsync(cancellationToken);
-        if (!terms.IsOpen)
+        if (!terms.IsOpen && !door.HasFlag(SellerDoor.WhileClosed))
             return new Result(terms, null, new SellerBlocker(SellingCodes.Closed));
 
         SellerState? seller;
@@ -58,7 +70,7 @@ public sealed class SellerEntry
         }
         return new Result(
             terms, seller,
-            seller?.User.IsSuspended == true ? new SellerBlocker(TransactionErrorCodes.AccountSuspended) : null);
+            seller?.User.IsSuspended == true && !door.HasFlag(SellerDoor.WhileSuspended) ? new SellerBlocker(TransactionErrorCodes.AccountSuspended) : null);
     }
 
     /// <summary>EF wraps the driver's error, so the whole chain is read.</summary>

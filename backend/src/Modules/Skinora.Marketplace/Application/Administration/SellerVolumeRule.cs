@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
@@ -58,11 +59,13 @@ public sealed class SellerVolumeRule : ISellerVolumeRule
 
     private readonly AppDbContext _db;
     private readonly IOutboxService _outbox;
+    private readonly ListingsHiddenNotices _notices;
 
-    public SellerVolumeRule(AppDbContext db, IOutboxService outbox)
+    public SellerVolumeRule(AppDbContext db, IOutboxService outbox, ListingsHiddenNotices notices)
     {
         _db = db;
         _outbox = outbox;
+        _notices = notices;
     }
 
     public async Task<bool> StopSellerOverLimitAsync(
@@ -98,10 +101,8 @@ public sealed class SellerVolumeRule : ISellerVolumeRule
             new MarketplaceReviewOpenedEvent(
                 Guid.NewGuid(), review.Id, null, sellerId, null, review.Reasons, nowUtc),
             cancellationToken);
-        await _outbox.PublishAsync(
-            new MarketplaceListingsHiddenEvent(
-                Guid.NewGuid(), sellerId, MarketplaceListingsHiddenReason.SELLER_REVIEW, null, nowUtc),
-            cancellationToken);
+        await _notices.AnnounceAsync(
+            sellerId, MarketplaceListingsHiddenReason.SELLER_REVIEW, null, nowUtc, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await _db.Set<MarketplaceAccount>()
             .Where(a => a.UserId == sellerId)
