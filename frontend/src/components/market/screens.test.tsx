@@ -30,6 +30,7 @@ vi.mock("next/navigation", () => ({
 }));
 const auth = vi.hoisted(() => ({
   isAuthenticated: false,
+  accessToken: null as string | null,
   isSuspended: false,
   isAdmin: false,
   displayName: "tester",
@@ -63,6 +64,7 @@ function show(ui: React.ReactElement) {
 
 beforeEach(() => {
   auth.isAuthenticated = false;
+  auth.accessToken = null;
   document.cookie = "sk_market_view=; path=/; max-age=0";
 });
 afterEach(() => {
@@ -327,6 +329,35 @@ describe("S24 list", () => {
     }
   });
 
+  it("a range left for a link goes back to what the address says", () => {
+    vi.useFakeTimers();
+    try {
+      for (const [params, before] of [
+        [{}, ""],
+        [{ priceMin: "20" }, "20"],
+      ] as const) {
+        for (const value of ["60", "abc"]) {
+          cleanup();
+          draw(home(), params);
+          const price = panel().getByRole("textbox", { name: "Fiyat, USDT, En az" });
+          const link = screen.getAllByTestId("product-card")[0];
+          link.addEventListener("click", (event) => event.preventDefault());
+          fireEvent.change(price, { target: { value } });
+          fireEvent.pointerDown(link);
+          fireEvent.blur(price, { relatedTarget: link });
+          fireEvent.pointerUp(link);
+          fireEvent.click(link);
+          vi.runAllTimers();
+          expect(price).toHaveValue(before);
+          expect(screen.queryByRole("alert")).toBeNull();
+          expect(nav.push).not.toHaveBeenCalled();
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("grid or rows is remembered for the next page", () => {
     draw(home());
     expect(screen.getAllByTestId("product-card")).toHaveLength(1);
@@ -480,6 +511,136 @@ describe("S25", () => {
     api.fetchMarketProduct.mockResolvedValue(own);
     draw(second);
     await waitFor(() => expect(box().getByText(NOTE)).toBeInTheDocument());
+  });
+
+  /** The page as the router draws it: one screen, one answer after another. */
+  function walk() {
+    const client = new QueryClient();
+    const site = (
+      access: MarketPageAccess<MarketProductPage>,
+      sort: "price" | "wear",
+      page: number,
+    ) => (
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="tr" messages={messages}>
+          <MarketProduct itemSlug={ITEM.itemSlug} access={access} query={{ sort, page }} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(<div />);
+    return (
+      access: MarketPageAccess<MarketProductPage>,
+      sort: "price" | "wear" = "price",
+      page = 1,
+    ) => rerender(site(access, sort, page));
+  }
+  /** A page that does not carry the row of the cheapest offer. */
+  const withoutRow = (
+    change: Partial<NonNullable<MarketProductPage["cheapestOffer"]>> = {},
+  ): MarketPageAccess<MarketProductPage> => {
+    const access = product([offer()]);
+    if (access.kind !== "open") throw new Error();
+    access.data.offers.items = [offer({ listingId: "l2", isCheapest: false })];
+    Object.assign(access.data.cheapestOffer!, { severalNetworks: null }, change);
+    return access;
+  };
+
+  it("the note on several networks follows what was seen last", () => {
+    const NOTE = messages.marketProduct.box.networkNote;
+    const both = product([offer({ sellableNetworks: ["TRON", "ETHEREUM"] })]);
+    const go = walk();
+    // The same offer takes one network by the time its row is seen again.
+    go(both);
+    go(product([offer()]));
+    go(withoutRow(), "price", 2);
+    expect(box().queryByText(NOTE)).toBeNull();
+    go(both);
+    go(withoutRow(), "price", 2);
+    expect(box().getByText(NOTE)).toBeInTheDocument();
+  });
+
+  it.each([{ network: "TRON" }, { totalAmount: "35.43" }])(
+    "the note is forgotten when the offer changes: %j",
+    (change) => {
+      const NOTE = messages.marketProduct.box.networkNote;
+      const go = walk();
+      go(product([offer({ sellableNetworks: ["TRON", "ETHEREUM"] })]));
+      go(withoutRow(change), "price", 2);
+      expect(box().queryByText(NOTE)).toBeNull();
+      // Forgotten, not hidden: the old values coming back say nothing either.
+      go(withoutRow(), "price", 3);
+      expect(box().queryByText(NOTE)).toBeNull();
+    },
+  );
+
+  describe("one's own listing, once known", () => {
+    const tokenOf = (sub: string, issue = 1) => `h.${btoa(JSON.stringify({ sub, issue }))}.s`;
+    const signIn = (sub: string, issue = 1) => {
+      auth.isAuthenticated = true;
+      auth.accessToken = tokenOf(sub, issue);
+    };
+    const mine = product([offer({ isOwn: true })]);
+    const silence = () => api.fetchMarketProduct.mockReturnValue(new Promise(() => {}));
+    const expectOwn = (links: number) => {
+      expect(screen.getAllByRole("link", { name: /^Düzenle/ })).toHaveLength(links);
+      expect(screen.queryByRole("link", { name: /^Satın al: Ada, 33.75/ })).toBeNull();
+    };
+    const expectNotOwn = () => {
+      expect(screen.queryByRole("link", { name: /^Düzenle/ })).toBeNull();
+      expect(screen.getAllByRole("link", { name: /^Satın al/ })).toHaveLength(3);
+    };
+    async function learnt() {
+      signIn("ada");
+      api.fetchMarketProduct.mockResolvedValue(mine);
+      const go = walk();
+      go(product());
+      await waitFor(() => expectOwn(3));
+      silence();
+      return go;
+    }
+
+    it("stays known in another order and on another page while the answer is awaited", async () => {
+      const go = await learnt();
+      go(product(), "wear");
+      expectOwn(3);
+      // Renewing the session is not another session.
+      signIn("ada", 2);
+      go(product(), "wear", 2);
+      expectOwn(3);
+      // Only that offer: the box says 'Düzenle', the row of another one does not.
+      go(withoutRow(), "wear", 3);
+      expect(box().getByRole("link", { name: /^Düzenle/ })).toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: /^Düzenle/ })).toHaveLength(1);
+    });
+
+    it("is forgotten after signing out", async () => {
+      const go = await learnt();
+      auth.isAuthenticated = false;
+      auth.accessToken = null;
+      go(product(), "wear");
+      expectNotOwn();
+    });
+
+    it("is forgotten when another account signs in, also at the same address", async () => {
+      const go = await learnt();
+      signIn("bora");
+      go(product());
+      expectNotOwn();
+      go(product(), "wear");
+      expectNotOwn();
+    });
+
+    it("another account never sees it where only the browser's answer is drawn", async () => {
+      signIn("ada");
+      api.fetchMarketProduct.mockResolvedValue(mine);
+      const go = walk();
+      go({ kind: "blocked" });
+      await waitFor(() => expectOwn(3));
+      silence();
+      signIn("bora");
+      go({ kind: "blocked" }, "wear");
+      expect(screen.queryByRole("link", { name: /^Düzenle/ })).toBeNull();
+    });
   });
 
   it("signed out, 'Satın al' comes back to the same offer after sign-in", () => {
@@ -678,6 +839,30 @@ describe("S26", () => {
     await waitFor(() => expect(screen.getByTestId("own-profile")).toBeInTheDocument());
     expect(screen.getByTestId("listing-card")).toHaveAttribute("href", "/tr/market/selling");
     expect(screen.getByTestId("listing-card")).toHaveTextContent("Düzenle");
+  });
+
+  it("one's own profile stays known on its next page while the answer is awaited", async () => {
+    auth.isAuthenticated = true;
+    auth.accessToken = `h.${btoa(JSON.stringify({ sub: "ada" }))}.s`;
+    api.fetchMarketSeller.mockResolvedValue(page({ isOwn: true }));
+    const client = new QueryClient();
+    const site = (number: number) => (
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="tr" messages={messages}>
+          <MarketSeller sellerId={ID} access={page()} page={number} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(site(1));
+    await waitFor(() => expect(screen.getByTestId("own-profile")).toBeInTheDocument());
+    api.fetchMarketSeller.mockReturnValue(new Promise(() => {}));
+    rerender(site(2));
+    expect(screen.getByTestId("own-profile")).toBeInTheDocument();
+    expect(screen.getByTestId("listing-card")).toHaveTextContent("Düzenle");
+    auth.isAuthenticated = false;
+    auth.accessToken = null;
+    rerender(site(2));
+    expect(screen.queryByTestId("own-profile")).toBeNull();
   });
 
   it("not found, blocked and too many requests", () => {

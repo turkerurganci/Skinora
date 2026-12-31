@@ -140,6 +140,16 @@ describe("fetchMarketProduct and fetchMarketSeller", () => {
     await expect(ask(elsewhere, moved)).resolves.toBeNull();
   });
 
+  it("whose the cheapest is: only from an answer about that same offer", async () => {
+    const elsewhere = answer([offer("other")]);
+    const moved = answer([offer("new", { isOwn: true })]);
+    moved.cheapestOffer.listingId = "new";
+    apiClient.mockResolvedValueOnce(elsewhere).mockResolvedValueOnce(moved);
+    await expect(
+      fetchMarketProduct("ak", { sort: "price", page: 2 }, known),
+    ).resolves.toMatchObject({ data: { cheapestOffer: { listingId: "cheap", isOwn: false } } });
+  });
+
   it("a missing seller and an address nothing can have are both 'not found'", async () => {
     apiClient.mockRejectedValueOnce(
       new ApiError({ code: "SELLER_NOT_FOUND", message: "x", details: null }, "t", 404),

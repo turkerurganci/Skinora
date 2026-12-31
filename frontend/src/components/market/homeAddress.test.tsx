@@ -21,11 +21,13 @@ const site = vi.hoisted(() => ({
   /** False: a navigation has started and has not arrived yet. */
   arrives: true,
   redraw: () => {},
+  pushed: [] as string[],
   move(address: string) {
     site.address = address;
     site.redraw();
   },
   push(address: string) {
+    site.pushed.push(address);
     if (site.arrives) site.move(address);
   },
 }));
@@ -114,6 +116,7 @@ function start(address: string, at: number) {
 
 beforeEach(() => {
   site.arrives = true;
+  site.pushed = [];
   widthListeners = new Set();
   document.cookie = "sk_market_view=; path=/; max-age=0";
   vi.stubGlobal("matchMedia", (media: string) => ({
@@ -223,6 +226,114 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
     expectFreePage();
   });
 
+  describe("'Ürünleri göster' after a range was typed", () => {
+    const range = (title: string) =>
+      within(panel()).getByRole("textbox", { name: `${title}, En az` });
+    const PRICE = "Fiyat, USDT";
+    const type = (title: string, value: string) => {
+      act(() => range(title).focus());
+      fireEvent.change(range(title), { target: { value } });
+    };
+    const show = () => screen.getByTestId("show-products");
+    const ways: [string, () => void][] = [
+      // The mouse leaves the field while it is pressed; the click comes after.
+      [
+        "mouse",
+        () => {
+          fireEvent.pointerDown(show());
+          act(() => show().focus());
+          fireEvent.pointerUp(show());
+          fireEvent.click(show());
+        },
+      ],
+      // Safari gives a touched button no focus: the field is never left.
+      ["touch", () => fireEvent.click(show())],
+      [
+        "keyboard",
+        () => {
+          act(() => show().focus());
+          fireEvent.click(show());
+        },
+      ],
+    ];
+
+    it.each(ways)("wrong, by %s: the panel stays and says why", (_, press) => {
+      start(home, NARROW);
+      openPanel();
+      type(PRICE, "abc");
+      press();
+      expectOpenPanel();
+      expect(screen.getByRole("alert")).toHaveTextContent("Yalnız sayı yaz");
+      expect(range(PRICE)).toHaveFocus();
+      expect(site.pushed).toEqual([]);
+    });
+
+    it.each(ways)("right, by %s: applied once and the panel closes", (_, press) => {
+      start(home, NARROW);
+      openPanel();
+      type(PRICE, "60");
+      press();
+      expect(site.pushed).toEqual(["/tr/market?priceMin=60"]);
+      expectFreePage();
+      expect(screen.getByTestId("open-filters")).toHaveFocus();
+    });
+
+    it("two ranges typed: the right one is applied, the wrong one keeps the panel", () => {
+      start(home, NARROW);
+      openPanel();
+      fireEvent.change(range("Aşınma değeri"), { target: { value: "0.1" } });
+      fireEvent.change(range(PRICE), { target: { value: "60" } });
+      fireEvent.click(show());
+      expect(site.pushed).toEqual(["/tr/market?wearMin=0.1&priceMin=60"]);
+      expectFreePage();
+    });
+  });
+
+  it("the control that was used has the focus after the change", () => {
+    start(home, WIDE);
+    const sort = () => screen.getByTestId("market-sort");
+    act(() => sort().focus());
+    sortBy("newest");
+    expect(site.address).toBe("/tr/market?sort=newest");
+    expect(sort()).toHaveFocus();
+    cleanup();
+
+    start(home, WIDE);
+    act(() => statTrak().focus());
+    fireEvent.click(statTrak());
+    expect(statTrak()).toHaveFocus();
+    cleanup();
+
+    start(home, NARROW);
+    openPanel();
+    act(() => statTrak().focus());
+    fireEvent.click(statTrak());
+    expectOpenPanel();
+    expect(statTrak()).toHaveFocus();
+  });
+
+  it("the panel closed while the list is on its way: the button that opened it has the focus", () => {
+    start(home, NARROW);
+    site.arrives = false;
+    openPanel();
+    act(() => statTrak().focus());
+    fireEvent.click(statTrak());
+    fireEvent.keyDown(panel(), { key: "Escape" });
+    move("/tr/market?statTrak=true");
+    expectFreePage();
+    expect(screen.getByTestId("open-filters")).toHaveFocus();
+  });
+
+  it("a change that was left for another page moves no focus later", () => {
+    start(home, WIDE);
+    site.arrives = false;
+    act(() => statTrak().focus());
+    fireEvent.click(statTrak());
+    move("/tr/support");
+    move("/tr/market?statTrak=true");
+    expect(document.body).toHaveFocus();
+  });
+
   it("rows chosen once stay when the page is drawn anew from an older answer", () => {
     start(home, WIDE);
     pressButton("Satır");
@@ -230,6 +341,15 @@ describe.each(["/tr", "/tr/market"])("S24 at %s", (home) => {
     move(home);
     expect(screen.getAllByTestId("product-row")).toHaveLength(20);
   });
+});
+
+it("the page chosen at '/' has the focus at '/market'", () => {
+  start("/tr", WIDE);
+  const second = () => screen.getByRole("button", { name: "2" });
+  act(() => second().focus());
+  fireEvent.click(second());
+  expect(site.address).toBe("/tr/market?page=2");
+  expect(second()).toHaveFocus();
 });
 
 it("a change that did not arrive opens nothing at another address of the list", () => {
