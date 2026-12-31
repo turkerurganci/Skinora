@@ -3,6 +3,7 @@ using Hangfire;
 using Hangfire.AspNetCore;
 using Hangfire.Common;
 using Hangfire.Logging;
+using Hangfire.Server;
 using Hangfire.States;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,7 +66,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await host.FailPendingLinksAsync(job);
 
         await host.WaitForRunsAsync(job, more: 2);
-        Assert.Equal(1, await host.ChainCountAsync(job));
+        await host.WaitForOneChainAsync(job);
     }
 
     /// <summary>
@@ -118,7 +119,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
 
         await host.WaitForRunsAsync(job, more: 2);
         Assert.Contains(JobChain.Of(job)!.Name, host.Observed.Revived);
-        Assert.Equal(1, await host.ChainCountAsync(job));
+        await host.WaitForOneChainAsync(job);
     }
 
     /// <summary>The start itself may fail to queue the first link.</summary>
@@ -161,7 +162,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await last.StartAsync();
         await last.WaitForRunsAsync(job, more: 4);
 
-        Assert.Equal(1, await last.ChainCountAsync(job));
+        await last.WaitForOneChainAsync(job);
     }
 
     [Fact]
@@ -176,8 +177,27 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         foreach (var chain in JobChain.All)
         {
             await first.WaitForRunsAsync(chain.JobType, more: 4);
-            Assert.Equal(1, await first.ChainCountAsync(chain.JobType));
+            await first.WaitForOneChainAsync(chain.JobType);
         }
+    }
+
+    /// <summary>
+    /// A link whose claim fails on a database error is repeated by Hangfire's
+    /// automatic retry. By then another link has run its number: it ends there.
+    /// </summary>
+    [Fact]
+    public async Task ALinkWhoseClaimFailedOnce_DoesNotBecomeASecondChain()
+    {
+        var fault = new FailOnce(typeof(IHeartbeatJob));
+        await using var first = new JobChainHost(ConnectionString, extraFilters: new JobFilterCollection { fault });
+        await using var second = new JobChainHost(ConnectionString);
+        await second.StartAsync(withServer: false); // a second link of the same number
+        await first.StartAsync();
+
+        await first.WaitForRunsAsync(typeof(IHeartbeatJob), more: 4);
+
+        Assert.True(fault.Failed);
+        await first.WaitForOneChainAsync(typeof(IHeartbeatJob));
     }
 
     /// <summary>What the first start after this change finds: links without a number, one per earlier start.</summary>
@@ -192,7 +212,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
 
         await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 4);
 
-        Assert.Equal(1, await host.ChainCountAsync(typeof(IOutboxDispatcher)));
+        await host.WaitForOneChainAsync(typeof(IOutboxDispatcher));
     }
 
     [Fact]
@@ -212,7 +232,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         Assert.True(SlowScanner.FirstRun > JobChainHost.StoppedAfter * 1.5);
         Assert.Equal(1, scans.MostAtOnce);
         Assert.DoesNotContain(JobChain.DeadlineScanner.Name, host.Observed.Revived);
-        Assert.Equal(1, await host.ChainCountAsync(typeof(IDeadlineScannerJob)));
+        await host.WaitForOneChainAsync(typeof(IDeadlineScannerJob));
     }
 
     /// <summary>
@@ -226,7 +246,8 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
             ConnectionString, keeperOptions: new JobChainKeeperOptions { IntervalSeconds = 0.5 });
         await host.StartAsync();
 
-        await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 10, TimeSpan.FromSeconds(90));
+        // Longer than ten runs need: one failed claim alone pauses the chain up to 44 s.
+        await host.WaitForRunsAsync(typeof(IOutboxDispatcher), more: 10, TimeSpan.FromSeconds(180));
 
         Assert.Empty(host.Observed.Revived);
         Assert.Equal((0, 0), (host.Observed.Overdue, host.Observed.Failed));
@@ -325,6 +346,24 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
 
         Assert.Equal(1, log.Runs);
         Assert.Equal([later], await host.JobIdsAsync(typeof(ThrowingJob), ScheduledState.StateName));
+    }
+
+    /// <summary>The first link of a chain meets a database error before its body runs.</summary>
+    private sealed class FailOnce(Type jobType) : IServerFilter
+    {
+        private int _met;
+
+        public bool Failed => _met > 0;
+
+        public void OnPerforming(PerformingContext context)
+        {
+            if (context.BackgroundJob.Job.Type == jobType && Interlocked.Exchange(ref _met, 1) == 0)
+                throw new InvalidOperationException("the claim failed");
+        }
+
+        public void OnPerformed(PerformedContext context)
+        {
+        }
     }
 
     public sealed class ThrowingJob(ThrowingJob.Log log)

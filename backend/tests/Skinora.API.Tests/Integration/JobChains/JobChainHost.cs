@@ -230,6 +230,42 @@ public sealed class JobChainHost : IAsyncDisposable
         return fewest;
     }
 
+    /// <summary>
+    /// The database ends with one chain. Waited for, not read once: a link whose
+    /// claim failed on a transient database error is Scheduled again by Hangfire's
+    /// automatic retry (first one after 15–44 s) and counts as a second chain until
+    /// it runs, is refused and ends. Chains that really multiplied never get there.
+    /// </summary>
+    public Task WaitForOneChainAsync(Type jobType) =>
+        WaitUntilAsync(
+            async () => await ChainCountAsync(jobType) == 1,
+            TimeSpan.FromSeconds(120),
+            $"{jobType.Name} did not settle on one chain",
+            () => HistoryAsync(jobType));
+
+    /// <summary>The newest links of a chain with every state they went through, for a failure message.</summary>
+    public async Task<string> HistoryAsync(Type jobType)
+    {
+        await using var connection = new SqlConnection(_database);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT TOP 30 j.Id,
+                (SELECT p.Value FROM [HangFire].[JobParameter] p WHERE p.JobId = j.Id AND p.Name = @generation),
+                (SELECT STRING_AGG(CONCAT(CONVERT(varchar(12), s.CreatedAt, 114), ' ', s.Name, ' ' + LEFT(s.Reason, 60),
+                        CASE WHEN s.Name = 'Failed' THEN ' ' + LEFT(JSON_VALUE(s.Data, '$.ExceptionMessage'), 200) END), ' > ')
+                    WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id)
+            FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type ORDER BY j.Id DESC
+            """;
+        command.Parameters.AddWithValue("@generation", JobChainFilter.GenerationParameter);
+        command.Parameters.AddWithValue("@type", $"%{jobType.FullName}%");
+        var history = new System.Text.StringBuilder();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            history.AppendLine().Append($"  link {reader[0]}, generation {reader[1]}: {reader[2]}");
+        return history.ToString();
+    }
+
     /// <summary>Links whose body ran to the end.</summary>
     public async Task<int> FinishedRunsAsync(Type jobType) =>
         (await JobIdsAsync(jobType, SucceededState.StateName)).Count;
@@ -256,15 +292,18 @@ public sealed class JobChainHost : IAsyncDisposable
         await WaitUntilAsync(
             async () => await FinishedRunsAsync(jobType) >= target,
             timeout ?? TimeSpan.FromSeconds(90),
-            $"{jobType.Name} did not run {more} more time(s)");
+            $"{jobType.Name} did not run {more} more time(s)",
+            () => HistoryAsync(jobType));
     }
 
-    public static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout, string failure)
+    public static async Task WaitUntilAsync(
+        Func<Task<bool>> condition, TimeSpan timeout, string failure, Func<Task<string>>? details = null)
     {
         var until = DateTime.UtcNow + timeout;
         while (!await condition())
         {
-            if (DateTime.UtcNow > until) Assert.Fail(failure + $" within {timeout.TotalSeconds:0} s");
+            if (DateTime.UtcNow > until)
+                Assert.Fail(failure + $" within {timeout.TotalSeconds:0} s" + (details is null ? "" : await details()));
             await Task.Delay(100);
         }
     }
