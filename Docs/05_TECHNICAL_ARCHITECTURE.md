@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.86** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T186: §12.9 pazar yerinin Steam okuma katmanı ve kişisel sınırın geri verme kuralı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.87** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T186: §12.9 pazar yerinin Steam okuma katmanı ve kişisel sınırın geri verme kuralı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1768,7 +1768,7 @@ Olaylar bugünkü outbox'tan geçer (§5.1); kayıt ile olay aynı veritabanı i
 | Ödeme zamanı bilinmiyor | Tutarı yeterli kesinleşmiş ödemenin `BlockTime`'ı yok ve satır ödeme süresinden sonra kaydedildi, yönetici kararı bekliyor (§12.7) | Para |
 | Ödeme kesinleşmedi | Görülen ödeme (`DETECTED`) payın bitişinden 60 dakika sonra hâlâ kesinleşmedi (§12.7) | Para |
 | Sağlayıcı kotası | Eşik ve kaynak 08 §11.7. İki ağda da var (Ethereum T180 ile: `ethereum-quota-projection`, `ethereum-quota-rejections`) | Para |
-| Kabul edilmeyen bildirim | Ethereum servisinin gelen transfer bildirimini backend kalıcı reddetti ya da düşürdü (08 §11.4). Yapıldı (T198): kural `ethereum-monitor-refused-events`; iki kanalda, servis yeniden başlayana kadar sürer. TRON'unki T221'de | Para |
+| Kabul edilmeyen bildirim | Ethereum servisinin gelen transfer bildirimini backend kalıcı reddetti ya da düşürdü (08 §11.4). Yapıldı (T198): kural `ethereum-monitor-refused-events`; iki kanalda, servis yeniden başlayana kadar sürer. Değersiz token'ın reddi sayılır, alarm çalmaz (⚠ öneri, 2026-12-30). TRON'unki T221'de | Para |
 | Yanlış ağın servisi | İlerleme ya da tavan sorusuna başka ağın servisi cevap verdi (08 §11.5). Yapıldı (T198): `admin-money-alarm-raised`, `kind = blockchain.service-wrong-network` | Para |
 | İlan takılı | Bitmiş işlemin ilanı 15 dakikadır `RESERVED` | Warning |
 

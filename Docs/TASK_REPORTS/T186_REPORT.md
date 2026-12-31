@@ -1,6 +1,6 @@
 # T186 — Pazar yerinin Steam okuma katmanı (sunucu tarafı)
 
-**Faz:** F10 (G4) | **Durum:** ⏳ Devam ediyor — doğrulama tur 1 FAIL, bulgular düzeltildi; yeniden doğrulama bekliyor | **Tarih:** 2026-12-30 | **PR:** #456 (taban `feature/pazar-yeri`)
+**Faz:** F10 (G4) | **Durum:** ✓ Tamamlandı — doğrulama tur 2 PASS (2026-12-31; tur 1 FAIL) | **Tarih:** 2026-12-31 | **PR:** #456 (taban `feature/pazar-yeri`)
 
 ---
 
@@ -96,6 +96,26 @@ var item = read.Value.Inventory.Find(order.ItemAssetId);        // HandoverCondi
 | Birim | kayıt kurucudan; eskiyen örnek silinmez (7); sayaç süresiz (7); örnek anahtarı süresiz (7); eski okuma ezer; "gizli" sonucu iz bırakmaz; ya hep ya hiç sayım; satış payı kısmi sayımda yok; `maxReads` aşımı kabul; örnek verilmişken kayda güvenir; `acceptKnownClean` gönderilmez; `maxReads` gönderilmez |
 | Veritabanı | durum yeniden sorulmaz (7); süresi dolan kayıt temiz (⚠); örneksiz yer temiz (⚠); yer yokken tanınan alıcı reddedilir; onay envantersiz geçer; kalan hak bildirilmez; yarım denetim "yoğun" der; iptalde geri verme yok; başlamış okuma geri verilir; bekleme 60 sn sanılır; kayıt yeniden saklanır; servise kayıt sorulmaz |
 
+## Kapanış (doğrulama tur 2 PASS sonrası)
+
+Tur 2: engel yok, 36 bozmanın 36'sı kırmızı, tur 1'in dokuz bulgusu kapalı. Altı düşük bulgu:
+
+| Bulgu | Ne yapıldı |
+|---|---|
+| 1. Takas denetimi hata verince başlamayan örnekler geri verilmiyordu | Düzeltildi. Servis örnekleri sırayla okur ve ilk hatada durur; cevabındaki `samples` hatadan önce okunanlardır. Geri verilen = verilen yer − okunan − 1 (hata veren okuma Steam'e gitmiş olabilir). Cevap sayı vermiyorsa, tanınmıyorsa ya da gelmediyse geri verilmez. Servis sözleşmesine alan eklenmedi. `joined`, kısıtlı alıcı ve üç örnek kuralı aynı |
+| 2. Elle silme backend'in temiz kaydını silmiyor | 08 §2.2a'ya iki Redis anahtarı yazıldı; runbook'ta bu adım yok |
+| 3 ve 5. Sayaç kısa süre fazla gösterebilir | 05 §12.9 (⚠) ve planda T193 notu |
+| 4. İkinci sayfanın "toplam 0" cevabı | Ortak P2P kodu, değişmedi: backlog `LaterPageZeroTotalEmptiesInventory` 🟡 |
+| 6. Küçükler | Yer ayırma ucu hatada 500 döner; belge başlıkları tek cümle; bu rapordaki T183 satırı düzeltildi |
+
+**Önce kırmızı:** `A_Check_That_Stops_At_Its_First_Sample…` 2 / 2, `After_A_Failed_Check…` 3 / 5 (geri verme beklemeyen iki hâl eski kodda da doğruydu), servis testi 1 / 1 (istek cevapsız kalıyordu).
+
+**Bozma:** geri verme kaldırılınca 5 test, bir fazla geri verilince 9 test (6 veritabanı, 3 sözleşme) kırmızı.
+
+**Testler (kol #460 ile birleştirildikten sonra):** çözüm derlemesi 0 hata; `dotnet format` temiz; `sidecar-steam` 665 / 665, tip ve lint temiz; `Skinora.Steam.Tests` 188 / 188 (sözleşme dahil); `Skinora.Marketplace.Tests` Steam okuma sınıfları 108 / 108 (gerçek SQL Server). Öteki testler yerelde koşulmadı, CI'dadır.
+
+Değişen mevcut test: yalnız bu görevin kendi `MarketReadsContractTests.Trade_Check` testi; yeni alan için bir sütun eklendi.
+
 ## Bozma (ilk tur)
 
 Her satır tek başına bozuldu, ilgili testler koşuldu, geri alındı.
@@ -157,12 +177,12 @@ Değişen mevcut test: `sidecar-steam/src/api/marketReads.test.ts` ve `sidecar-f
 
 1. **"Envanteri yok" cevabı (Steam 401) ilan kapatmıyor.** Belgede ayrı kural yok; P2P bunu eşya hakkında kanıt saymıyor, aynısı yapıldı (05 §12.9, ⚠).
 2. **Gönderilmiş takas denetimi yarıda kesilirse** servis kaç örneğin başlamadığını bildiremez; hepsi sayılı kalır (Steam'i koruyan yön, kişi en çok 10 dakika bekler). Temiz kayıt ayırma ile kullanım arasında elle silinirse o tek istek kaydı geçerli sayar.
-3. **Gizli envanter bildirimi** (`MarketplaceListingsHiddenEvent`) yayınlanmıyor: olay henüz yok (T183), yayını T191 (7)'de.
+3. **Gizli envanter bildirimi** (`MarketplaceListingsHiddenEvent`) yayınlanmıyor: olay T183 ile geldi, yayını T191 (7)'dedir.
 4. Backlog `InventoryTotalAboveItems` açık kalıyor: gerçek Steam ölçümü gerekir. Böyle bir satıcı "okunamadı" görünür (güvenli yön).
 
 ## Kapsam dışı bulunan
 
-Yok.
+`LaterPageZeroTotalEmptiesInventory` 🟡 (doğrulama tur 2, Bulgu 4).
 
 ## Başlangıç denetimi
 

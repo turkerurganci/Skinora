@@ -702,12 +702,30 @@ export class PaymentScanner {
    * T198 (08 §11.4, ⚠ PARA) — the backend did not record the transfer. Only the
    * expected token locks the deposit's progress: locking on any token would
    * let anyone hold an order open by sending it junk.
+   *
+   * This holds for a REFUSED report. A junk transfer the backend's row cannot
+   * hold is one (200 `Invalid`, 08 §3.4). A report that keeps getting a 5xx is
+   * not: it never comes here, it holds the cursor and with it every deposit
+   * (backlog `UndeliverableReportStopsScan`).
    */
   private noteRefused(entry: WatchEntry, t: Erc20Transfer, token: TokenClassification): void {
     monitorRefusedEvents.inc({ token_class: token.kind });
     if (token.kind === 'expected') entry.scan.refusedPayment = true;
+    const refused = {
+      address: entry.address,
+      txHash: t.txHash,
+      logIndex: t.logIndex,
+      tokenClass: token.kind,
+    };
+    if (token.kind === 'spam_token') {
+      logger.warn(
+        refused,
+        'Backend did not record a junk token transfer — it is not a payment: nothing to fix, no restart needed (08 §11.4)',
+      );
+      return;
+    }
     logger.error(
-      { address: entry.address, txHash: t.txHash, logIndex: t.logIndex, tokenClass: token.kind },
+      refused,
       'Backend did not accept the report of an incoming transfer — restart this service once the cause is fixed, the deposit is then read again (08 §11.4)',
     );
   }

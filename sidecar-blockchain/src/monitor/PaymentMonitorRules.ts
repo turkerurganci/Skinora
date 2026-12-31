@@ -92,6 +92,27 @@ export function formatTokenAmount(rawValue: string, decimals: number): string {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
     throw new Error(`Invalid decimals: ${decimals}`);
   }
+  return placeDecimalPoint(rawValue, decimals);
+}
+
+/** The most a contract's `decimals()` can return (uint8). */
+const MAX_CONTRACT_DECIMALS = 255;
+
+/**
+ * 08 §3.4 (⚠ PARA) — the amount of a junk transfer. Unlike the stablecoins
+ * {@link formatTokenAmount} serves, a junk token's `decimals` are whatever its
+ * contract says, so they must never fail the poll the payments share. Every
+ * value a contract can return is written exactly; `null` when no true amount
+ * can be written, and the transfer is then not reported at all.
+ */
+export function formatSpamTokenAmount(rawValue: string, decimals: number): string | null {
+  // The list API's JSON is not checked: a number here would pass the pattern and then throw.
+  if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue)) return null;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_CONTRACT_DECIMALS) return null;
+  return placeDecimalPoint(rawValue, decimals);
+}
+
+function placeDecimalPoint(rawValue: string, decimals: number): string {
   if (decimals === 0) {
     return rawValue;
   }

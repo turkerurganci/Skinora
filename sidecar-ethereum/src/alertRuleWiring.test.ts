@@ -235,10 +235,21 @@ describe('ethereum-monitor-refused-events — wired to the gauge the scanner set
 
   it('reads the gauge per token class, above 0, at once, as a critical money alarm', async () => {
     const { name } = await monitorRefusedEvents.get();
-    expect(block).toContain(`expr: max by (token_class) (${name}) or vector(0)`);
+    expect(block).toContain(
+      `expr: max by (token_class) (${name}{token_class!="spam_token"}) or vector(0)`,
+    );
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical\s+category: money/);
+  });
+
+  /**
+   * A junk token's refusal is counted but is not money, and anyone can cause
+   * one that no restart clears: it must not hide a real one (08 §11.4).
+   */
+  it('leaves out junk tokens and nothing else', () => {
+    const left = [...block.matchAll(/token_class(=~|!~|!=|=)"([^"]*)"/g)].map((m) => m[1] + m[2]);
+    expect(left).toEqual(['!=spam_token']);
   });
 
   it('every class the scanner can report exists at 0 from the start and the first refusal passes the threshold', async () => {
