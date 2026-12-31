@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.74** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §3.8 `EventIndex` TRON'da tahmin olabilir ve aynı satırda düzeltilir. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.75** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §2.19 ve §9.9 dört denetim kaydı yazılıyor; §9.6 iki kural kodda (şema değişmedi). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -428,10 +428,10 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `OUTBOUND_TRANSFER_APPROVED` | Fon | **T169 ⚠ PARA.** Admin, `outbound.auto_send_enabled` kapalıyken bir satıcı ödemesini ya da alıcı iadesini gönderime bıraktı (07 §9.35 AD41). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, ücreti, alıcı adresi; satırın tutarı ve alıcısı değişmez |
 | `DEPOSIT_REFUND_LIMIT_RELEASED` | Fon | **T169a ⚠ PARA.** Admin, ağın depozit iade günlük tavanına takılan bir iadeyi tavanın üstünde gönderime bıraktı (07 §9.35 AD42, 08 §3.3c). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, tavan, son 24 saatin toplamı, ilk bekleme anı; tutar ve alıcı değişmez, satır toplama sayılır |
 | `SELLER_PAYOUT_CLOSED_FOR_REFUND` | Fon | **T172t ⚠ PARA.** Gönderilmemiş satıcı ödemesi, işlem iade yoluna girdiği için kalıcı olarak kapatıldı (05 §3.3 "Ödeme / iade dışlaması"). `EntityType=BlockchainTransaction`; aktör kararı veren admin ya da `SYSTEM` (gönderim işi). `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, varsa onay anı |
-| `MARKETPLACE_LISTING_APPROVED` | Admin | *(T182; yazan kod henüz yok)* İlan incelemesi onaylandı |
-| `MARKETPLACE_LISTING_REJECTED` | Admin | *(T182; yazan kod henüz yok)* İlan incelemesi reddedildi |
-| `MARKETPLACE_LISTING_REMOVED` | Admin | *(T182; yazan kod henüz yok)* Yönetici ilanı kaldırdı |
-| `MARKETPLACE_SELLER_REVIEW_DECIDED` | Admin | *(T182; yazan kod henüz yok)* Satıcı incelemesi sonuçlandı ya da karar çevrildi |
+| `MARKETPLACE_LISTING_APPROVED` | Admin | *(T182; yazan T192)* İlan incelemesi onaylandı |
+| `MARKETPLACE_LISTING_REJECTED` | Admin | *(T182; yazan T192)* İlan incelemesi reddedildi |
+| `MARKETPLACE_LISTING_REMOVED` | Admin | *(T182; yazan T192)* Yönetici ilanı kaldırdı |
+| `MARKETPLACE_SELLER_REVIEW_DECIDED` | Admin | *(T182; yazan T192)* Satıcı incelemesi sonuçlandı ya da karar çevrildi |
 | `MARKETPLACE_ORDER_CANCELLED_ADMIN` | Admin | *(T182; yazan kod henüz yok)* Onay bekleyen sipariş iptal edildi (onaydan sonrası bugünkü `TRANSACTION_CANCELLED_ADMIN`) |
 | `MARKETPLACE_PAYMENT_TIMING_DECIDED` | Admin | *(T182; yazan kod henüz yok)* **⚠ PARA.** Blok zamanı bilinmeyen ödeme için "süresinde say" ya da "iade et" kararı; tutar, işlem hash'i ve gerekçeyle |
 | `MARKETPLACE_NETWORK_GATE_CHANGED` | Güvenlik | *(T182; yazan kod henüz yok)* Kuyruk sınırı ya da sipariş tavanı bir ağı kapattı / açtı; aktör `SYSTEM` |
@@ -643,7 +643,7 @@ Bit bayrağı, sayı saklanır; bir incelemenin birden çok nedeni olabilir. `PR
 
 ### 2.40 MarketplaceReviewStatus *(T182)*
 
-`PENDING` · `APPROVED` · `REJECTED` · `WITHDRAWN` (karar verilmeden ilan kapandı)
+`PENDING` · `APPROVED` · `REJECTED` · `WITHDRAWN` (karar verilmeden ilan kapandı ya da satıcının hesabı silindi)
 
 ### 2.41 MarketplaceSellerFaultKind *(T182)*
 
@@ -2785,8 +2785,8 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 |---|---|---|
 | Hepsi | Durum, neden, ağ ve tür metinleri §2.35–§2.45'teki listelerdendir (elle yazılan `Status = 'FOO'` kabul edilir). Zorunlu metin boş olmaz | Yazan her görev |
 | MarketplaceListing | `IN_REVIEW` ilanda `ExpiresAt` boştur | T190 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`) |
-| MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 |
-| MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 |
+| MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`, `MarketplaceDecisionsTests`) |
+| MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 — **kodda** (`ListingTransitions`, `SellerVolumeRule`; test `Only_A_Listings_Own_Reasons_Open_Its_Review`) |
 | MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 |
 | MarketplaceOrder | `TimeoutFreezeReason` yalnız `MAINTENANCE` ya da `STEAM_OUTAGE`'dır | T194 |
 | MarketplaceSellerFault | `PeriodId` `NO_RESPONSE` ve `INVENTORY_PRIVATE`'ta doludur, öteki türlerde boştur. Boş bırakılırsa aynı dönem birden çok olay sayılır | T194 |
@@ -2897,7 +2897,15 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T18
 
 **Geldi (T182):** `VIEW_MARKET` (S32'yi görür) ve `MANAGE_MARKET` (inceleme sonucu, ilan kaldırma); 04 §8.8, 07 §9.11. Sipariş iptali `CANCEL_TRANSACTIONS`, hesap kararı `MANAGE_FLAGS`, ayarlar `MANAGE_SETTINGS` ister (04 §8.13).
 
-**Geldi (T182):** yedi `AuditAction` değeri; listesi §2.19'da. Bugün hiçbir kod yazmaz.
+**Geldi (T182):** yedi `AuditAction` değeri; listesi §2.19'da. Dördünü T192 yazar; ötekileri yazan kod henüz yoktur.
+
+**Yazılan (T192):** `UserId` satıcı, `ActorId` yönetici, IP adresi dolu. Aynı karar tekrar gelirse ikinci kayıt yazılmaz.
+
+| Kayıt | `EntityType` | `OldValue` | `NewValue` |
+|---|---|---|---|
+| `MARKETPLACE_LISTING_APPROVED`, `MARKETPLACE_LISTING_REJECTED` | `MarketplaceReview` | İncelemenin ve ilanın önceki durumu | İncelemenin ve ilanın yeni durumu, ilan ve varsa süren sipariş numarası, fiyat, Steam fiyatı, nedenler, not |
+| `MARKETPLACE_LISTING_REMOVED` | `MarketplaceListing` | İlanın önceki durumu | İlanın yeni durumu, varsa süren sipariş numarası, fiyat, not |
+| `MARKETPLACE_SELLER_REVIEW_DECIDED` | `MarketplaceReview` | Önceki durum ve önceki gerekçe: ret onaya çevrilince inceleme satırında yenisi durur | Yeni durum, incelemenin açıldığı andaki satış sayısı ve tutarı, not |
 
 Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin onayı bugünkü `OUTBOUND_TRANSFER_APPROVED` ile yazılır (`EntityType = Transaction`: o anda ödeme kaydı yoktur).
 
@@ -2909,7 +2917,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | Alıcının açık siparişi | `AWAITING_SELLER` siparişleri + `SELLER_CONFIRMED` pazar yeri işlemleri |
 | Alıcının günlük sınırı | Son 24 saatte `BUYER_WITHDREW` / `BUYER_SIDE_BLOCK` ile kapanan siparişler |
 | Pazar yeri iptal limiti | Son 24 saatte `CANCELLED_BUYER` ya da ödeme alınmadan (`PaymentReceivedAt` boş) `CANCELLED_TIMEOUT` olan pazar yeri işlemleri, alıcı olarak |
-| Yüksek hacim (pazar yeri kararı) | P2P işlemleri bugünkü tanımla + `PaymentReceivedAt` penceredeki pazar yeri işlemleri |
+| Yüksek hacim (pazar yeri kararı) | P2P işlemleri bugünkü tanımla (`CreatedAt` pencerede, ödenmemiş olan dahil) + `PaymentReceivedAt` penceredeki pazar yeri işlemleri; pencere başı dahil, tutar `TotalAmount` (T192) |
 | Uyuyan hesap | P2P kararı `P2PCompletedTransactionCount`; pazar yeri kararı `CompletedTransactionCount` |
 | **Ödeme payı** | `OutflowShareCountedAt` son 24 saatte olan ve gitmiş olabilecek satırların `Amount` toplamı + `PayoutReleasedAt` dolu, henüz sayılmamış ve şu an gönderilebilir (`Status = ITEM_DELIVERED`, `SettlementVerifiedAt` dolu, itirazsız, dondurulmamış, hedefi yaptırımsız, toplama ve ödeme kaydı `FAILED` değil) işlemler + aynı cüzdandan çıkmayı bekleyen, hedefi yaptırımsız ve kaydı `FAILED` olmayan pazar yeri iadeleri. Kesin gitmemiş `FAILED` satır yer tutmaz, belirsiz (gitmiş olabilecek) satır tutar. Yönetici onayı bekleyen ödeme sayılmaz; onaylanınca sıraya girer. Tanımların tamamı 05 §12.10 |
 | Yönetici onayı bekleyen pazar yeri ödemesi | `ITEM_DELIVERED` pazar yeri işlemi: `SettlementVerifiedAt` dolu, `PayoutEligibleAt` geçmiş, `PayoutApprovedAt` ve `PayoutReleasedAt` boş, `outbound.auto_send_enabled` kapalı |
@@ -2934,6 +2942,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | Kayıt | İşlem |
 |---|---|
 | Açık ilanlar | `CLOSED / ACCOUNT_DELETED`; siparişi az önce bitmiş `RESERVED` ilan da (`ActiveOrderId` ve `PendingCloseReason` boşalır). İlana ait `PENDING` inceleme `WITHDRAWN` olur |
+| Satıcının kendi `PENDING` incelemesi | `WITHDRAWN` olur, `ActiveSellerReviewId` boşalır (T192). Sonuçlanmış inceleme değişmez |
 | Bütün ilanlar | `ItemCertificate` ve `ItemAssetId` saklanır: eşyanın kaydıdır, anonimleşen `User` satırına bağlı kalır |
 | `MarketplaceAccount` | `PublicId` yeni rastgele değerle değişir (eski bağlantılar 404 olur), ölçüler sıfırlanır (iki örnek sayısı, ortalama onay süresi, teslim oranı, tamamlanan satış); yasak ve olay kayıtları kalır |
 | Dönüşmeyen siparişler | `SellerPayoutAddress` / `BuyerRefundAddress` içinden silinen kişiye ait olan ve `BuyerTradeUrl` boşaltılır |

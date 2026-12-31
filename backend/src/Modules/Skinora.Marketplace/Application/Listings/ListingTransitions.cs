@@ -145,7 +145,10 @@ public sealed class ListingTransitions
     /// keeps its state and its price: only the review opens, and the listing goes to it
     /// when the order has ended.
     /// </summary>
-    /// <returns>False when the listing is in another state, or already waits for a review.</returns>
+    /// <returns>
+    /// False when the listing is in another state or has another price, already waits for a
+    /// review, or closes after its order anyway because an admin has decided so.
+    /// </returns>
     public async Task<bool> SendToReviewAsync(
         Guid listingId, decimal expectedPrice, ListingReviewRequest review, DateTime nowUtc,
         CancellationToken cancellationToken)
@@ -165,7 +168,7 @@ public sealed class ListingTransitions
         // Nothing but the review is written for a reserved listing, and its price must
         // be the one under review.
         if (!sent && !await _db.Set<MarketplaceListing>().AnyAsync(
-                l => l.Id == listingId && l.Status == MarketplaceListingStatus.RESERVED
+                l => l.Id == listingId && l.Status == MarketplaceListingStatus.RESERVED && l.PendingCloseReason == null
                     && l.Price == expectedPrice && l.Price == review.Price, cancellationToken))
             return false;
 
@@ -180,9 +183,11 @@ public sealed class ListingTransitions
     /// starts now; a <c>RESERVED</c> listing keeps its state. Both remember the approved
     /// price and reasons.
     /// </summary>
+    /// <param name="note">For the other admins; the seller is not told.</param>
     /// <returns>False when no review is pending.</returns>
     public async Task<bool> ApproveReviewAsync(
-        Guid listingId, Guid adminId, DateTime expiresAt, DateTime nowUtc, CancellationToken cancellationToken)
+        Guid listingId, Guid adminId, string? note, DateTime expiresAt, DateTime nowUtc,
+        CancellationToken cancellationToken)
     {
         RequireTransaction();
         if (await FindPendingReviewAsync(listingId, cancellationToken) is not { } review
@@ -209,7 +214,7 @@ public sealed class ListingTransitions
                 cancellationToken);
         return updated == 1
             && await DecideReviewAsync(
-                review.Id, MarketplaceReviewStatus.APPROVED, adminId, null, nowUtc, cancellationToken);
+                review.Id, MarketplaceReviewStatus.APPROVED, adminId, note, nowUtc, cancellationToken);
     }
 
     /// <summary>
@@ -367,7 +372,8 @@ public sealed class ListingTransitions
 
     /// <summary>
     /// An admin takes it down. A <c>RESERVED</c> listing keeps its state and its order; it
-    /// closes when the order has ended, and this reason replaces a rejected review's.
+    /// closes when the order has ended, and this reason replaces a rejected review's. In
+    /// every state a pending review ends here: there is nothing left to decide.
     /// </summary>
     /// <param name="note">Why; the seller reads it.</param>
     /// <returns>False when it is closed already.</returns>
@@ -376,14 +382,13 @@ public sealed class ListingTransitions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(note);
         RequireTransaction();
-        if (await CloseByAdminAsync(
+        if (!await CloseByAdminAsync(
+                listingId, MarketplaceListingCloseReason.ADMIN_REMOVED, adminId, note, nowUtc, cancellationToken)
+            && !await CloseAfterItsOrderAsync(
                 listingId, MarketplaceListingCloseReason.ADMIN_REMOVED, adminId, note, nowUtc, cancellationToken))
-        {
-            await WithdrawReviewsAsync(r => r.ListingId == listingId, nowUtc, cancellationToken);
-            return true;
-        }
-        return await CloseAfterItsOrderAsync(
-            listingId, MarketplaceListingCloseReason.ADMIN_REMOVED, adminId, note, nowUtc, cancellationToken);
+            return false;
+        await WithdrawReviewsAsync(r => r.ListingId == listingId, nowUtc, cancellationToken);
+        return true;
     }
 
     /// <summary>
@@ -450,7 +455,8 @@ public sealed class ListingTransitions
 
     /// <summary>
     /// The seller's account is being deleted: every open listing closes, also a
-    /// <c>RESERVED</c> one whose order has just ended.
+    /// <c>RESERVED</c> one whose order has just ended, and every pending review ends, also
+    /// the one of the seller himself: nobody is left to decide about.
     /// </summary>
     public async Task CloseForDeletedAccountAsync(
         Guid sellerId, DateTime nowUtc, CancellationToken cancellationToken)
@@ -460,8 +466,14 @@ public sealed class ListingTransitions
             _db.Set<MarketplaceListing>().Where(l =>
                 l.SellerId == sellerId && l.Status != MarketplaceListingStatus.CLOSED),
             MarketplaceListingCloseReason.ACCOUNT_DELETED, nowUtc, cancellationToken);
-        await WithdrawReviewsAsync(
-            r => r.SellerId == sellerId && r.ListingId != null, nowUtc, cancellationToken);
+        // First, while the review is still pending: a rejected one stays as it was decided (06 §9.11).
+        await _db.Set<MarketplaceAccount>()
+            .Where(a => a.UserId == sellerId && _db.Set<MarketplaceReview>().Any(r =>
+                r.Id == a.ActiveSellerReviewId && r.Status == MarketplaceReviewStatus.PENDING))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.ActiveSellerReviewId, (Guid?)null)
+                .SetProperty(a => a.UpdatedAt, nowUtc), cancellationToken);
+        await WithdrawReviewsAsync(r => r.SellerId == sellerId, nowUtc, cancellationToken);
     }
 
     // ---------------- shared steps ----------------
@@ -537,6 +549,13 @@ public sealed class ListingTransitions
     private async Task OpenReviewAsync(
         Guid listingId, Guid sellerId, ListingReviewRequest request, DateTime nowUtc, CancellationToken cancellationToken)
     {
+        // 06 §9.6 — "high volume" is about the seller, never about one listing.
+        const MarketplaceReviewReason aboutListing =
+            MarketplaceReviewReason.PRICE_ABOVE | MarketplaceReviewReason.PRICE_BELOW
+            | MarketplaceReviewReason.DORMANT_ACCOUNT | MarketplaceReviewReason.PREVIOUSLY_REMOVED;
+        if (request.Reasons == 0 || (request.Reasons & ~aboutListing) != 0)
+            throw new ArgumentOutOfRangeException(nameof(request), request.Reasons, "Not a reason to review a listing.");
+
         var review = new MarketplaceReview
         {
             Id = Guid.NewGuid(),
