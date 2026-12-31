@@ -53,7 +53,25 @@ public sealed record MarketplaceTerms
     public required int DeliveryTimeoutMinutes { get; init; }
     public required int ListingLifetimeDays { get; init; }
     public required int SettlementDays { get; init; }
+
+    /// <summary>What a buyer may do (02 §24.6; T193).</summary>
+    public required BuyerLimits BuyerLimits { get; init; }
+    public required BuyerLimits BuyerLimitsNewAccount { get; init; }
+
+    /// <summary>02 §12.3 — how long a changed refund address waits; null = it does not.</summary>
+    public required int? RefundAddressCooldownHours { get; init; }
+
+    /// <summary>How long a payment made in time may take to become final (05 §12.7).</summary>
+    public required IReadOnlyDictionary<BlockchainNetwork, int> PaymentGraceMinutes { get; init; }
 }
+
+/// <param name="OpenOrders">Waiting for the seller and waiting for the payment, together.</param>
+/// <param name="PendingPerSeller">Orders waiting for the approval of one seller.</param>
+/// <param name="PreapprovalCloses">Closed within 24 hours before the approval, by the buyer or because of the buyer.</param>
+/// <param name="Unpaid">Ended within 24 hours after the approval without a payment.</param>
+/// <param name="FailedAttempts">Within an hour, because of the buyer's own account or address.</param>
+public sealed record BuyerLimits(
+    int OpenOrders, int PendingPerSeller, int PreapprovalCloses, int Unpaid, int FailedAttempts);
 
 /// <param name="HasRoom">False when the payout queue limit or the order cap (02 §24.7) has closed the network.</param>
 /// <param name="MinPrice">The network's own minimum price (02 §4.2); 0 when it has none.</param>
