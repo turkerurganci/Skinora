@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.84** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-30 — T186: §11.2 ve §11.3'ü backend kullanıyor; sözleşme örnekleri ortak dosyada. 2026-12-30 — T188: §11.9 pazar yerinin Steam fiyat istemcisi kodda, isteği `Accept-Language: en-US` taşır (§2.5a); §11.10 Ö2 ve Ö3 aracı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.84** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-31 — T186: §11.2 ve §11.3 backend'de kullanılıyor; §2.2a temiz kaydın elle silinmesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -228,6 +228,8 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 > Örnek sayısı `DEPLOY_RUNBOOK §G.5`'in insan prosedüründeki **5**'in altındadır ve bu bilinçlidir: runbook'taki kural tek seferlik çalışır, buradaki her soğuk kullanıcı için kotadan örnek sayısı kadar görev harcar. Değer `STEAM_LIMITED_ACCOUNT_SAMPLES` ile rebuild olmadan yükseltilebilir.
 
 **Önbellek — yalnız "temiz" sonuç saklanır (24 saat, `REDIS_URL` ile kalıcı).** Kısıtlı sonuç ve arıza **saklanmaz**: 5 USD'yi harcayıp kısıtı kaldıran kullanıcı anında geçebilmeli, ve dakikalık bir kesinti bir güne yayılmamalı. Kabul edilen bedel: temiz okunduktan sonra 24 saat içinde kısıtlanan bir hesap bir kapıdan daha geçebilir; kaçış yolu yukarıdaki `DELETE .../cache` ucudur.
+
+**Pazar yeri açıkken elle silme iki yerde yapılır (T186).** `DELETE .../cache` yalnız Steam servisinin kaydını siler. Backend, pazar yerinin kendi üç örneğinden çıkan "temiz" sonucunu Redis'te ayrıca 24 saate kadar tutar; o durdukça satın alma ve satıcı onayı hesabı yeniden sormaz. Kısıtlandığından şüphelenilen hesapta backend'in kullandığı Redis'te şu iki anahtar da silinir: `skinora:market:trade-result:{UserId}` (sonuç) ve `skinora:market:trade-samples:{UserId}` (yarım kalmış denetimin örnekleri, en çok 10 dakika). `{UserId}` SteamID değil, platformun kullanıcı kimliğidir (06 §9.7). Sıra: önce servisin kaydı, sonra backend'inki.
 
 **Kapılar ve hata kodları (07 §7.2/§7.6/§7.6a):**
 

@@ -187,7 +187,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-30 (**T186 — v3.86:** §12.9 "Kodda netleşenler (T186)" tablosu: dört kullanım, kişisel sınırın yazılması ve geri verilmesi, kesin sonuç tanımı, okumanın ilanlara etkisi, geç gelen eski okuma, Redis'siz davranış. §12.12 `skinora_backend_market_steam_read_results_total`. Doğrulama tur 1 düzeltmesi: servisin tanıdığı alıcı 1 okuma, kalan hak kadar okuma, iptal, toplamsız 200 — ⚠.)
+2026-12-30 (**T186 — v3.86:** §12.9 "Kodda netleşenler (T186)" tablosu: dört kullanım, kişisel sınırın yazılması ve geri verilmesi, kesin sonuç tanımı, okumanın ilanlara etkisi, geç gelen eski okuma, Redis'siz davranış. §12.12 `skinora_backend_market_steam_read_results_total`. Doğrulama tur 1 düzeltmesi: servisin tanıdığı alıcı 1 okuma, kalan hak kadar okuma, iptal, toplamsız 200 — ⚠. Kapanış (2026-12-31): yarıda duran takas denetiminde başlamayan örneklerin geri verilmesi, sayacın kısa süre fazla gösterdiği iki hâl — ⚠.)
 
 2026-12-30 (**T188 — v3.85:** §12.8 `MarketplacePriceCheckJob` satırı: fiyat okuma yapıldı, ilan denetimi T192; satıcı yeni bir ürüne bakınca iş hemen başlar. §12 durum notu ve §12.1.)
 
@@ -534,7 +534,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2026-12-30 (**T186 — v3.84:** §11 durum satırı, §11.1 satır 1 ve 2; §11.2'ye ortak sözleşme örnekleri ve backend'in cevap okuma kuralı. Doğrulama tur 1 düzeltmesi: `acceptKnownClean` ve `maxReads`, `requests.json`, toplamsız 200 pazar yerinde okunamadı — ⚠.)
+2026-12-30 (**T186 — v3.84:** §11 durum satırı, §11.1 satır 1 ve 2; §11.2'ye ortak sözleşme örnekleri ve backend'in cevap okuma kuralı. Doğrulama tur 1 düzeltmesi: `acceptKnownClean` ve `maxReads`, `requests.json`, toplamsız 200 pazar yerinde okunamadı — ⚠. Kapanış (2026-12-31): §2.2a elle silmede backend'in Redis anahtarları.)
 
 2026-12-30 (**T188 doğrulama tur 1 düzeltmesi — v3.83:** §2.5a ve §11.9: pazar yerinin fiyat isteği `Accept-Language: en-US` taşır, ölçüm tablosu; başlıksız istek 429 alıyordu. §11.9: hız üst sınır 10, ortalama ~6; bakılan ürün listesi 200; bozuk metin başarısız okuma; katı biçim ve "yalnız pazar yeri durur" kararları ⚠ işaretlendi. §7: P2P istemcisi başlıksız.)
 
@@ -663,7 +663,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-30 (**T186 (`plan/11_F10.md` v1.19):** T190, T191, T193, T195, T197'ye not: okuma katmanı nasıl çağrılır, neyi bilerek yapmaz. Ana dosya değişmedi.)
+2026-12-30 (**T186 (`plan/11_F10.md` v1.19):** T190, T191, T193, T195, T197'ye not: okuma katmanı nasıl çağrılır, neyi bilerek yapmaz. Kapanış (2026-12-31): T193'e kişisel sınırın bekleme süresi notu. Ana dosya değişmedi.)
 
 2026-12-30 (**T188 kapanışı (`plan/11_F10.md` v1.18):** T190'a not: 200 ürünlük bakılan ürün listesi bütün satıcılar için ortaktır. Başlık cümlesi 150 karakter kuralına indirildi.)
 
