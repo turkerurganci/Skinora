@@ -630,6 +630,41 @@ public class ListingPublisherTests : SellingTestBase
         Assert.Equal(CLOSED, Assert.Single(await ListingsAsync()).Status);
     }
 
+    /// <summary>
+    /// 05 §12.9 — Steam sent fewer items than it states. What is seen is there; about the
+    /// rest nothing is known, and the seller must not hear that it is gone.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "STEAM_UNAVAILABLE")]
+    [InlineData(true, "ITEM_NOT_IN_INVENTORY")]
+    public async Task An_Item_Missing_From_A_List_Is_Gone_Only_When_The_List_Is_Complete(bool isComplete, string reason)
+    {
+        var closed = await SaveClosedAsync(EXPIRED, Second);
+        Steam.Items = [Item(Asset)];
+        Steam.IsComplete = isComplete;
+        await using var services = Selling();
+
+        var publish = await PublishAsync(services, (Asset, "50"), (Second, "50"));
+        var reopen = await ReopenAsync(services, closed.Id);
+
+        Assert.Equal([("PUBLISHED", null), ("NOT_PUBLISHED", reason)], publish.Value!.Results.Select(Result));
+        Assert.Equal([("NOT_PUBLISHED", reason)], reopen.Value!.Results.Select(Result));
+        Assert.Equal(CLOSED, (await ReadListingAsync(closed.Id)).Status);
+    }
+
+    /// <summary>The same request again hears that the item is on sale, though this list does not show it.</summary>
+    [Fact]
+    public async Task An_Unseen_Item_That_Is_On_Sale_Is_Named_As_Such()
+    {
+        var open = await SaveAsync(Listing());
+        (Steam.Items, Steam.IsComplete) = ([Item(Second)], false);
+        await using var services = Selling();
+
+        var row = await PublishOneAsync(services);
+
+        Assert.Equal(("ITEM_ALREADY_LISTED", open.Id), (row.Reason, row.ListingId));
+    }
+
     // ---------------- repeats ----------------
 
     /// <summary>Criterion 7: the answer was lost, the client sends it again — even when it used up the limit.</summary>
