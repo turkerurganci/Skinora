@@ -637,6 +637,17 @@ describe('an account answer without items is not trusted', () => {
     expect(t.outcomes).toEqual(['empty']);
   });
 
+  it('no total from either: unreadable (T186), and the account is not blamed', async () => {
+    const t = setup();
+    await settle();
+    t.steam.account = () => EMPTY[1][1];
+    t.steam.anonymous = () => EMPTY[1][1];
+    for (let i = 0; i < 4; i++) {
+      expect(await t.read(SELLER)).toMatchObject({ visibility: 'UNAVAILABLE' });
+    }
+    expect(t.account.cooldownRemainingSeconds()).toBe(0);
+  });
+
   it('three that the anonymous read contradicts pause the account; confirmed ones do not', async () => {
     const t = setup();
     await settle();

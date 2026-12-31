@@ -361,3 +361,58 @@ describe('STEAM — sidecar-steam/contracts/inventory/no-inventory.response.json
     await post('TRON', '/__e2e/steam/reset', {});
   });
 });
+
+describe('STEAM — sidecar-steam/contracts/market-reads/answers.json', () => {
+  const examples = readJson(
+    path.join(ROOT, 'sidecar-steam', 'contracts', 'market-reads', 'answers.json'),
+  ) as Record<string, { status: number; body: Record<string, unknown> }>;
+  const BUYER = '76561198000000002';
+  const reserve = (tradeSamples: number, more: Record<string, unknown> = {}) =>
+    post('TRON', '/api/inventory-queue/reservations', {
+      queueClass: 'MARKET_BUY',
+      inventory: '76561198000000001',
+      tradeCheck: BUYER,
+      tradeSamples,
+      marketLimitPerMinute: 4,
+      ...more,
+    });
+  const tradeCheck = async (reservationId: unknown) => {
+    const res = await fetch(
+      `${base.TRON}/api/account-limited/${BUYER}?reservationId=${String(reservationId)}`,
+    );
+    return { status: res.status, body: (await res.json()) as unknown };
+  };
+
+  it('reserves, and reports as many samples as were granted', async () => {
+    const reserved = await reserve(2);
+    expect(reserved.status).toBe(examples.reservationPartial.status);
+    expect(shapeOf(reserved.body)).toEqual(shapeOf(examples.reservationPartial.body));
+    expect(await tradeCheck(reserved.body.reservationId)).toEqual(examples.tradeClean);
+  });
+
+  it('takes the bodies the backend sends, and maxReads caps the grant, samples first', async () => {
+    const requests = readJson(
+      path.join(ROOT, 'sidecar-steam', 'contracts', 'market-reads', 'requests.json'),
+    ) as Record<string, unknown>;
+    const granted: Record<string, unknown> = {};
+    for (const [name, body] of Object.entries(requests)) {
+      const answer = await post('TRON', '/api/inventory-queue/reservations', body);
+      granted[name] = answer.body.granted;
+    }
+    expect(granted).toEqual({
+      purchase: { inventory: true, tradeSamples: 3 },
+      purchaseWithOneReadLeft: { inventory: false, tradeSamples: 1 },
+      purchaseOfStoredBuyer: { inventory: true, tradeSamples: 0 },
+      approval: { inventory: true, tradeSamples: 3 },
+      publish: { inventory: true, tradeSamples: 0 },
+    });
+  });
+
+  it('refuses a wrong request and an unknown reservation like the real service', async () => {
+    expect((await reserve(4)).status).toBe(examples.reservationInvalid.status);
+    expect((await reserve(3, { maxReads: 0 })).status).toBe(examples.reservationInvalid.status);
+    expect(await tradeCheck('6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11')).toEqual(
+      examples.tradeReservationExpired,
+    );
+  });
+});

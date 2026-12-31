@@ -1,10 +1,6 @@
 import { Router } from 'express';
-import {
-  getLimitedAccount,
-  getTradeHold,
-  inventoryResponse,
-  partnerInventoryResponse,
-} from '../inventoryStore.js';
+import { getTradeHold, inventoryResponse, partnerInventoryResponse } from '../inventoryStore.js';
+import { limitedResponse, reservationResponse } from '../reservations.js';
 
 /**
  * Steam sidecar surface (:5100) — the outbound calls the backend makes.
@@ -23,6 +19,12 @@ import {
  * of announcing a custody event.
  */
 export const steamRouter = Router();
+
+// T186 — a marketplace operation reserves its reads first (08 §11.2).
+steamRouter.post('/api/inventory-queue/reservations', (req, res) => {
+  const { status, body } = reservationResponse(req.body);
+  res.status(status).json(body);
+});
 
 steamRouter.get('/api/inventory/:steamId', (req, res) => {
   // `?refresh=true` needs no handling: the fake serves no cache, so every read
@@ -59,8 +61,8 @@ steamRouter.get('/api/account-limited/:steamId', (req, res) => {
   // `/api/trade-hold` would reproduce the very inference that let the
   // 2026-09-02 rehearsal reach escrowed payment on an untradeable account.
   // `samples` mirrors the real shape; the fake takes no samples.
-  const { limited } = getLimitedAccount(req.params.steamId);
-  res.json({ limited, samples: limited ? 1 : 3, source: 'live' });
+  const { status, body } = limitedResponse(req.params.steamId, req.query.reservationId);
+  res.status(status).json(body);
 });
 
 steamRouter.delete('/api/account-limited/:steamId/cache', (_req, res) => {

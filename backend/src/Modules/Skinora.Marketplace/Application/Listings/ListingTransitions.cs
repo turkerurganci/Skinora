@@ -45,6 +45,38 @@ public sealed class ListingTransitions
     }
 
     /// <summary>
+    /// The seller's inventory was read in full: a listing for sale or in review
+    /// whose item is not in it closes. A <c>RESERVED</c> one stays, its item may
+    /// already be with the buyer; its order decides.
+    /// </summary>
+    /// <param name="presentAssetIds">Every item of a complete read. Never call this after a failed one.</param>
+    /// <returns>How many listings closed.</returns>
+    public async Task<int> CloseMissingItemsAsync(
+        Guid sellerId, IReadOnlySet<string> presentAssetIds, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(presentAssetIds);
+        var open = await _db.Set<MarketplaceListing>()
+            .Where(l => l.SellerId == sellerId
+                && (l.Status == MarketplaceListingStatus.ACTIVE || l.Status == MarketplaceListingStatus.IN_REVIEW))
+            .OrderBy(l => l.Id)
+            .Select(l => new { l.Id, l.ItemAssetId })
+            .ToListAsync(cancellationToken);
+        var missing = open.Where(l => !presentAssetIds.Contains(l.ItemAssetId)).Select(l => l.Id).ToList();
+        if (missing.Count == 0) return 0;
+
+        // Status is asked again for the same reason as above.
+        var closed = await CloseAsync(
+            _db.Set<MarketplaceListing>().Where(l => missing.Contains(l.Id)
+                && (l.Status == MarketplaceListingStatus.ACTIVE || l.Status == MarketplaceListingStatus.IN_REVIEW)),
+            MarketplaceListingCloseReason.ITEM_NOT_FOUND, nowUtc, cancellationToken);
+        await WithdrawReviewsAsync(
+            r => r.ListingId != null && _db.Set<MarketplaceListing>().Any(l => l.Id == r.ListingId
+                && missing.Contains(l.Id) && l.CloseReason == MarketplaceListingCloseReason.ITEM_NOT_FOUND),
+            nowUtc, cancellationToken);
+        return closed;
+    }
+
+    /// <summary>
     /// The seller's account is being deleted: every open listing closes, also a
     /// <c>RESERVED</c> one whose order has just ended.
     /// </summary>

@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — Çöp token düzeltmesi ✓ (PR #460, doğrulama tur 1 PASS; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı ve metin olmayan tutarı da durdurmaz. Değersiz token'ın reddi para alarmı çalmaz. Geçiş yok. T199'un bu düzeltmeyi beklemesi bitti; ana dala alınması sahibin kararındadır.
+**Son güncelleme:** 2026-12-31 — T186 ✓ (PR #456, doğrulama tur 2 PASS; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Kapanışta: yarıda duran takas denetiminde Steam'e hiç gitmemiş örneklerin hakkı geri verilir.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -422,7 +422,7 @@
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ✓ Tamamlandı — PR #454, doğrulama tur 1 PASS (2026-12-30) |
 | T184 | Aynı eşya iki kanalda satılamaz (ortak kilit, hesap kapatma ve silme); alıcı ve satıcı koşulları ortak sınıflarda | ✓ Tamamlandı — PR #441, doğrulama tur 1 PASS (2026-12-29) |
 | T185 | Steam envanter kuyruğunun sınıfları ve engelin ayırt edilmesi | ✓ Tamamlandı — PR #431, doğrulama tur 2 PASS (2026-12-28) |
-| T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ⬚ Bekliyor |
+| T186 | Pazar yerinin Steam okuma katmanı (sunucu tarafı) | ✓ Tamamlandı — PR #456, doğrulama tur 2 PASS (2026-12-31) |
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |

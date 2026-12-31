@@ -10,8 +10,21 @@ import {
   detectShortRead,
   INVENTORY_LANGUAGE,
   InventoryShortReadError,
+  SteamUnavailableError,
   type InventoryReadResult,
 } from './InventoryService.js';
+
+/**
+ * T186 — a 200 without `total_inventory_count`: nothing says the list is whole,
+ * and an incomplete one would close the seller's listings (05 §12.9). P2P still
+ * accepts such an answer (02 §24.1).
+ */
+class InventoryTotalMissingError extends SteamUnavailableError {
+  constructor() {
+    super('Steam gave no total_inventory_count, so the list may not be whole');
+    this.name = 'InventoryTotalMissingError';
+  }
+}
 
 /** Largest inventory a marketplace read follows; a longer one is unreadable (08 §11.2). */
 export const MAX_MARKET_INVENTORY_PAGES = 10;
@@ -112,8 +125,9 @@ export class MarketInventoryService {
         result.visibility === 'PRIVATE' ||
         result.visibility === 'NO_INVENTORY' ||
         (answer.reason === 'empty' &&
-          result.visibility === 'PUBLIC' &&
-          result.inventory.totalCount === 0);
+          (result.visibility === 'PUBLIC'
+            ? result.inventory.totalCount === 0
+            : result.error instanceof InventoryTotalMissingError));
       if (!confirmed) this.account.recordUnconfirmedAnswer();
     }
     return result;
@@ -136,9 +150,12 @@ export class MarketInventoryService {
           return read.run(request, { continuation: pageIndex > 0, signal });
         },
       );
-      const shortRead = detectShortRead(fetched);
-      result = shortRead
-        ? { visibility: 'UNAVAILABLE', error: shortRead }
+      const unusable =
+        fetched.totalInventoryCount == null
+          ? new InventoryTotalMissingError()
+          : detectShortRead(fetched);
+      result = unusable
+        ? { visibility: 'UNAVAILABLE', error: unusable }
         : { visibility: 'PUBLIC', inventory: buildInventoryResponse(fetched.items) };
     } catch (err) {
       if (err instanceof InventoryPageLimitError) this.onTooLarge?.();

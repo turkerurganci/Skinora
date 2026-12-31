@@ -1,0 +1,250 @@
+{
+  "reservationPartial": {
+    "status": 200,
+    "body": {
+      "reservationId": "6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11",
+      "granted": {
+        "inventory": false,
+        "tradeSamples": 3
+      },
+      "expiresInSeconds": 20
+    }
+  },
+  "reservationInventoryOnly": {
+    "status": 200,
+    "body": {
+      "reservationId": "6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11",
+      "granted": {
+        "inventory": true,
+        "tradeSamples": 0
+      },
+      "expiresInSeconds": 20
+    }
+  },
+  "reservationKnownClean": {
+    "status": 200,
+    "body": {
+      "reservationId": "6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11",
+      "granted": {
+        "inventory": true,
+        "tradeSamples": 0
+      },
+      "expiresInSeconds": 20,
+      "tradeCheckCleanForSeconds": 86399
+    }
+  },
+  "reservationBusy": {
+    "status": 503,
+    "body": {
+      "code": "MARKET_QUEUE_BUSY",
+      "error": "No marketplace read can be reserved right now",
+      "retryAfterSeconds": 20
+    }
+  },
+  "reservationKnownCleanBusy": {
+    "status": 503,
+    "body": {
+      "code": "MARKET_QUEUE_BUSY",
+      "error": "No marketplace read can be reserved right now",
+      "retryAfterSeconds": 20,
+      "tradeCheckCleanForSeconds": 86399
+    }
+  },
+  "reservationBlocked": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_RATE_LIMITED",
+      "error": "Steam block window is open",
+      "retryAfterSeconds": 240
+    }
+  },
+  "reservationKnownCleanBlocked": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_RATE_LIMITED",
+      "error": "Steam block window is open",
+      "retryAfterSeconds": 240,
+      "tradeCheckCleanForSeconds": 86399
+    }
+  },
+  "reservationInvalid": {
+    "status": 400,
+    "body": {
+      "error": "marketLimitPerMinute must be an integer from 1 to 10"
+    }
+  },
+  "inventoryPublic": {
+    "status": 200,
+    "body": {
+      "visibility": "PUBLIC",
+      "items": [
+        {
+          "assetId": "27348562891",
+          "classId": "310776557",
+          "instanceId": "302028390",
+          "name": "AK-47 | Redline",
+          "marketHashName": "AK-47 | Redline (Field-Tested)",
+          "type": "Rifle",
+          "exterior": "Field-Tested",
+          "iconUrl": "https://steamcommunity-a.akamaihd.net/economy/image/abc/",
+          "tradable": true,
+          "marketable": true,
+          "assetProperties": [
+            {
+              "propertyId": 1,
+              "name": "Pattern Template",
+              "intValue": "412"
+            },
+            {
+              "propertyId": 2,
+              "name": "Wear Rating",
+              "floatValue": "0.2214000076055526733"
+            },
+            {
+              "propertyId": 6,
+              "name": "Item Certificate",
+              "stringValue": "00180720"
+            }
+          ]
+        },
+        {
+          "assetId": "27348562999",
+          "classId": "310776999",
+          "instanceId": "0",
+          "name": "Operation Case",
+          "marketHashName": "Operation Case",
+          "type": "Base Grade Container",
+          "exterior": null,
+          "iconUrl": "https://steamcommunity-a.akamaihd.net/economy/image/def/",
+          "tradable": false,
+          "marketable": false
+        }
+      ],
+      "totalCount": 2,
+      "tradeableCount": 1
+    }
+  },
+  "inventoryEmpty": {
+    "status": 200,
+    "body": {
+      "visibility": "PUBLIC",
+      "items": [],
+      "totalCount": 0,
+      "tradeableCount": 0
+    }
+  },
+  "inventoryWithoutTotal": {
+    "status": 503,
+    "body": {
+      "visibility": "UNAVAILABLE",
+      "code": "STEAM_UNAVAILABLE",
+      "error": "Steam gave no total_inventory_count, so the list may not be whole"
+    }
+  },
+  "inventoryPrivate": {
+    "status": 422,
+    "body": {
+      "visibility": "PRIVATE",
+      "code": "INVENTORY_PRIVATE",
+      "error": "Steam inventory for 76561198000000001 is private"
+    }
+  },
+  "inventoryNone": {
+    "status": 404,
+    "body": {
+      "visibility": "NO_INVENTORY",
+      "code": "INVENTORY_NOT_FOUND",
+      "error": "Steam account 76561198000000001 has no CS2 inventory"
+    }
+  },
+  "inventoryBlocked": {
+    "status": 503,
+    "body": {
+      "visibility": "UNAVAILABLE",
+      "code": "STEAM_RATE_LIMITED",
+      "error": "HTTP error 429",
+      "retryAfterSeconds": 240
+    }
+  },
+  "inventorySteamError": {
+    "status": 503,
+    "body": {
+      "visibility": "UNAVAILABLE",
+      "code": "STEAM_UNAVAILABLE",
+      "error": "HTTP error 500"
+    }
+  },
+  "reservationExpired": {
+    "status": 503,
+    "body": {
+      "visibility": "UNAVAILABLE",
+      "code": "STEAM_UNAVAILABLE",
+      "error": "The reservation has expired"
+    }
+  },
+  "reservationMismatch": {
+    "status": 409,
+    "body": {
+      "code": "RESERVATION_MISMATCH",
+      "error": "The reservation does not cover this read or was already used for it"
+    }
+  },
+  "tradeClean": {
+    "status": 200,
+    "body": {
+      "limited": false,
+      "samples": 2,
+      "source": "live"
+    }
+  },
+  "tradeKnownClean": {
+    "status": 200,
+    "body": {
+      "limited": false,
+      "samples": 0,
+      "source": "cache"
+    }
+  },
+  "tradeRestricted": {
+    "status": 200,
+    "body": {
+      "limited": true,
+      "samples": 1,
+      "source": "live"
+    }
+  },
+  "tradeJoined": {
+    "status": 200,
+    "body": {
+      "limited": false,
+      "samples": 0,
+      "source": "live",
+      "joined": true
+    }
+  },
+  "tradeBlocked": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_RATE_LIMITED",
+      "error": "Steam answered 429 to the profile read",
+      "samples": 0,
+      "retryAfterSeconds": 240
+    }
+  },
+  "tradeUnreadableAfterOne": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_PROFILE_UNREADABLE",
+      "error": "Steam profile XML did not carry isLimitedAccount (shape: html)",
+      "samples": 1
+    }
+  },
+  "tradeReservationExpired": {
+    "status": 503,
+    "body": {
+      "code": "STEAM_PROFILE_UNREADABLE",
+      "error": "The reservation has expired",
+      "samples": 0
+    }
+  }
+}
