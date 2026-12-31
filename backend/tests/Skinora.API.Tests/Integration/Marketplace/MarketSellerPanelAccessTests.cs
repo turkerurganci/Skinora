@@ -1,15 +1,17 @@
+using System.Linq.Expressions;
 using System.Net;
 using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
+using Moq;
 using Skinora.Auth.Application.ReAuthentication;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
@@ -26,6 +28,7 @@ public class MarketSellerPanelAccessTests : MarketReadTestBase
     private const string NewAddress = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 
     private readonly SellingStandIns _steam = new();
+    private readonly Mock<IBackgroundJobScheduler> _scheduler = new();
     private User _seller = null!;
     private MarketplaceListing _listing = null!;
 
@@ -46,6 +49,8 @@ public class MarketSellerPanelAccessTests : MarketReadTestBase
         _steam.Register(services);
         services.RemoveAll<IReAuthTokenValidator>();
         services.AddSingleton<IReAuthTokenValidator>(new AnyToken());
+        services.RemoveAll<IBackgroundJobScheduler>();
+        services.AddSingleton(_scheduler.Object);
     }
 
     /// <summary>Tokens live in Redis, which these tests do not have: the header is the user's id.</summary>
@@ -235,7 +240,9 @@ public class MarketSellerPanelAccessTests : MarketReadTestBase
         using var scope = Services.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MarketplaceListingLifetimeJob>());
-        Assert.Contains(scope.ServiceProvider.GetServices<IHostedService>(), s => s is MarketplaceListingLifetimeJobRegistrar);
+        // Starting the host put it on the clock, once, every hour (05 §12.8).
+        _scheduler.Verify(s => s.AddOrUpdateRecurring(
+            "marketplace-listing-lifetime", It.IsAny<Expression<Action<MarketplaceListingLifetimeJob>>>(), "0 * * * *"), Times.Once);
         Assert.Contains(scope.ServiceProvider.GetServices<INotificationHandler<AccountSuspendedEvent>>(),
             h => h is HiddenByAccountConditionConsumer);
         Assert.Contains(scope.ServiceProvider.GetServices<INotificationHandler<FraudFlagCreatedEvent>>(),

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
+using Skinora.Fraud.Domain.Entities;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Application.SteamReads;
@@ -11,8 +12,10 @@ using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
 using Skinora.Shared.Notifications;
+using Skinora.Shared.Outbox;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Domain.Entities;
@@ -183,24 +186,61 @@ public abstract class SellerPanelTestBase : SellingTestBase
             .Select(m => JsonSerializer.Deserialize<T>(m.Payload)!).ToList();
     }
 
-    protected Task FlagAsync(Guid userId) => SaveAsync(new Skinora.Fraud.Domain.Entities.FraudFlag
+    protected async Task<FraudFlag> FlagAsync(Guid userId)
     {
-        Id = Guid.NewGuid(),
-        UserId = userId,
-        Scope = FraudFlagScope.ACCOUNT_LEVEL,
-        Type = FraudFlagType.MULTI_ACCOUNT,
-        Details = "{}",
-        Status = ReviewStatus.PENDING,
-    });
+        var flag = await SaveAsync(new FraudFlag
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Scope = FraudFlagScope.ACCOUNT_LEVEL,
+            Type = FraudFlagType.MULTI_ACCOUNT,
+            Details = "{}",
+            Status = ReviewStatus.PENDING,
+        });
+        // Saving stamped it with the real clock.
+        await ChangeAsync(db => db.Set<FraudFlag>().Where(f => f.Id == flag.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.CreatedAt, Clock.GetUtcNow().UtcDateTime)));
+        return flag;
+    }
 
     protected Task SaveSaleAsync(
         TransactionStatus status, TransactionChannel channel = TransactionChannel.MARKETPLACE, string? asset = null,
-        decimal price = 50m, Guid? sellerId = null, Guid? buyerId = null)
+        decimal price = 50m, Guid? sellerId = null, Guid? buyerId = null, DateTime? settledAt = null)
     {
         var sale = MarketplaceSeed.Sale(sellerId ?? Seller.Id, status, channel, asset, buyerId);
-        sale.Price = price;
+        (sale.Price, sale.SettlementVerifiedAt) = (price, settledAt);
         return SaveAsync<Transaction>(sale);
     }
+
+    // ---------------- suspension and flag ----------------
+
+    private readonly HashSet<Guid> _processed = [];
+
+    /// <summary>With the consumer of P2P's suspension and flag events.</summary>
+    protected ServiceProvider Consumers() => Panel(s =>
+    {
+        var store = new Mock<IProcessedEventStore>();
+        store.Setup(p => p.ExistsAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, string _, CancellationToken _) => _processed.Contains(id));
+        store.Setup(p => p.MarkAsProcessedAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid id, string _, CancellationToken _) => _processed.Add(id)).Returns(Task.CompletedTask);
+        s.AddSingleton(store.Object);
+        s.AddScoped<HiddenByAccountConditionConsumer>();
+    });
+
+    protected static async Task DeliverAsync(ServiceProvider services, Func<HiddenByAccountConditionConsumer, Task> handle)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await handle(scope.ServiceProvider.GetRequiredService<HiddenByAccountConditionConsumer>());
+        // The outbox dispatcher does this.
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().SaveChangesAsync();
+    }
+
+    protected AccountSuspendedEvent Suspended() => new(Guid.NewGuid(), Seller.Id, "reason", null, Now);
+
+    protected FraudFlagCreatedEvent Flagged(
+        Guid? flagId = null, FraudFlagScope scope = FraudFlagScope.ACCOUNT_LEVEL) => new(
+        Guid.NewGuid(), flagId ?? Guid.NewGuid(), Seller.Id, null, scope, FraudFlagType.MULTI_ACCOUNT, false, Now);
 
     /// <summary>The real service lives in the API project, with the same row.</summary>
     private sealed class TableOutbox(AppDbContext db) : IOutboxService

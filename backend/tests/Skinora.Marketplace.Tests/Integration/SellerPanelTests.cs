@@ -189,6 +189,36 @@ public class SellerPanelTests : SellerPanelTestBase
         Assert.Equal([new NetworkListingCountDto("ETHEREUM", 3)], overview.ListingCountByNetwork);
     }
 
+    /// <summary>07 §13.6 — delivered and settled is on its way to be paid (MK16), no longer waiting to become final.</summary>
+    [Fact]
+    public async Task Only_A_Sale_Not_Settled_Yet_Is_Waiting_For_It()
+    {
+        await SaveSaleAsync(TransactionStatus.ITEM_DELIVERED, price: 310m);
+        await SaveSaleAsync(TransactionStatus.ITEM_DELIVERED, price: 120m, settledAt: Now.AddHours(-1));
+        await SaveSaleAsync(TransactionStatus.COMPLETED, price: 70m, settledAt: Now.AddDays(-1));
+        await using var services = Panel();
+
+        Assert.Equal("310.00", Value(await OverviewAsync(services)).AwaitingSettlementTotal);
+    }
+
+    /// <summary>Both sides of the orders and of the sales, each while it runs (04 §7.15).</summary>
+    [Fact]
+    public async Task Open_Orders_Are_Those_Bought_Too()
+    {
+        await MakeBuyerASellerAsync();
+        var bought = await OnSaleAsync("201", sellerId: Buyer.Id);
+        var order = Order(bought);
+        (order.SellerId, order.BuyerId) = (Buyer.Id, Seller.Id);
+        await SaveAsync(order);
+        await using var services = Panel();
+
+        var overview = Value(await OverviewAsync(services));
+
+        Assert.Equal(1, overview.OpenOrderCount);
+        // It waits for somebody else's answer.
+        Assert.Empty(overview.PendingOrders);
+    }
+
     /// <summary>Never sold here: nothing is wrong, and nothing is asked of him.</summary>
     [Fact]
     public async Task A_User_Without_Listings_Has_An_Empty_Panel()
@@ -253,6 +283,24 @@ public class SellerPanelTests : SellerPanelTestBase
         Assert.All((await InAsync(null)).Values, l => Assert.Equal((null, null), (l.IsCheapest, l.CheapestOtherPrice)));
 
         static (string, string?, bool) Closed(SellerListingDto l) => (l.Status, l.CloseReason, l.CanReopen);
+    }
+
+    /// <summary>07 §13.6 — "can be opened again" says what MK12 would.</summary>
+    [Fact]
+    public async Task What_Is_Being_Sold_Privately_Cannot_Be_Opened_Again()
+    {
+        var listing = await SaveClosedAsync(MarketplaceListingCloseReason.MOVED_TO_PRIVATE_SALE);
+        await SaveSaleAsync(TransactionStatus.CREATED, TransactionChannel.P2P, Asset);
+        await using var services = Panel();
+
+        async Task<bool> CanReopenAsync() => Assert.Single(Value(await ListAsync(services)).Items).CanReopen;
+        Assert.False(await CanReopenAsync());
+        Assert.Equal("ITEM_IN_PRIVATE_SALE", (await ReopenOneAsync(services, listing.Id)).Reason);
+
+        await ChangeAsync(db => db.Set<Transaction>().ExecuteDeleteAsync());
+        await SaveSaleAsync(TransactionStatus.CANCELLED_BUYER, TransactionChannel.P2P, Asset);
+        Assert.True(await CanReopenAsync());
+        Assert.Equal("PUBLISHED", (await ReopenOneAsync(services, listing.Id)).Outcome);
     }
 
     [Fact]
@@ -341,6 +389,30 @@ public class SellerPanelTests : SellerPanelTestBase
         await ChangedAsync(Now);
         await SetAsync("marketplace.enabled", "false");
         Assert.Null(await CountAsync());
+    }
+
+    /// <summary>O1 — somebody holds the listings: the answer about the address does not wait for them.</summary>
+    [Fact]
+    public async Task A_Count_That_Takes_Too_Long_Is_Left_Out()
+    {
+        await OnSaleAsync();
+        await using var services = Panel();
+        Task<int?> CountAsync(CancellationToken cancellationToken = default) =>
+            WithAsync<IPayoutAddressListingImpact, int?>(
+                services, s => s.CountAsync(Seller.Id, BlockchainNetwork.ETHEREUM, cancellationToken));
+        await using (var other = CreateContext())
+        {
+            await using var held = await other.Database.BeginTransactionAsync();
+            await other.Set<MarketplaceListing>().ExecuteUpdateAsync(s => s.SetProperty(l => l.Price, 51m));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            Assert.Null(await CountAsync());
+
+            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15));
+            // The request itself is over: that is not the count's to swallow.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CountAsync(new CancellationToken(canceled: true)));
+        }
+        Assert.Equal(0, await CountAsync());
     }
 
     /// <summary>O1 — the address is saved; the marketplace may not turn that into an error.</summary>

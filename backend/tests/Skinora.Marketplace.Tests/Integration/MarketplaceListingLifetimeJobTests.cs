@@ -80,6 +80,21 @@ public class MarketplaceListingLifetimeJobTests : SellerPanelTestBase
         Assert.Equal(2, (await EventsAsync<MarketplaceListingExpiringEvent>()).Count);
     }
 
+    /// <summary>The message counts everything that is about to end, also what an earlier one named.</summary>
+    [Fact]
+    public async Task A_Later_Message_Counts_The_Listings_Of_The_Earlier_One()
+    {
+        await EndingAsync("101", Soon);
+        await EndingAsync("102", Soon.AddHours(2));
+        await using var services = Panel();
+
+        await RunLifetimeAsync(services);
+        Clock.Advance(TimeSpan.FromHours(2));
+        await RunLifetimeAsync(services);
+
+        Assert.Equal([1, 2], (await EventsAsync<MarketplaceListingExpiringEvent>()).Select(e => e.ListingCount).Order());
+    }
+
     /// <summary>O3 — the run dies between the stamp and the message, or right after both.</summary>
     [Theory]
     [InlineData(true)]

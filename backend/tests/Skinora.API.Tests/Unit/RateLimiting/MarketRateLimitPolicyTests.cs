@@ -132,6 +132,19 @@ public class MarketRateLimitPolicyTests
             controller.GetMethods().Single(m => m.Name == method).GetCustomAttribute<RateLimitAttribute>()!;
     }
 
+    /// <summary>07 §13.6 — what reads Steam (MK18) counts with the other Steam reads; every other one has the user's limit.</summary>
+    [Theory]
+    [InlineData("ChangePrices", "user-write")]
+    [InlineData("Extend", "user-write")]
+    [InlineData("Remove", "user-write")]
+    [InlineData("GetSelling", "user-read")]
+    [InlineData("ListOwn", "user-read")]
+    [InlineData("SetAvailability", "user-write")]
+    [InlineData("ReopenSelling", "market-steam")]
+    public void The_Sellers_Panel_Uses_These_Groups(string method, string policy) =>
+        Assert.Equal(policy, typeof(MarketListingsController).GetMethods().Single(m => m.Name == method)
+            .GetCustomAttribute<RateLimitAttribute>()?.PolicyName);
+
     // ---------------- the store is down ----------------
 
     [Theory]

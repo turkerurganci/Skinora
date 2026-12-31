@@ -171,6 +171,22 @@ public class SellerAvailabilityTests : SellerPanelTestBase
         Assert.NotNull(account.NoResponseSince);
     }
 
+    /// <summary>02 §24.2 — the switch is the seller's own; opening again does not turn it.</summary>
+    [Fact]
+    public async Task Opening_Again_Leaves_The_Switch_Off()
+    {
+        await OnSaleAsync();
+        await HideAsync(noResponse: true, isPrivate: true);
+        await using var services = Panel();
+        await SwitchAsync(services, false);
+
+        var answer = Value(await ReopenSellingAsync(services));
+
+        Assert.Equal(0, answer.VisibleCount);
+        Assert.Equal(["NOT_SELLING"], answer.HiddenReasons.Select(r => r.Code));
+        Assert.False((await AccountAsync()).IsSelling);
+    }
+
     [Fact]
     public async Task Other_Reasons_Stay_And_Are_Named()
     {
@@ -261,32 +277,6 @@ public class SellerAvailabilityTests : SellerPanelTestBase
 
     // ---------------- suspension and flag ----------------
 
-    private readonly HashSet<Guid> _processed = [];
-
-    private ServiceProvider Consumers() => Panel(s =>
-    {
-        var store = new Mock<IProcessedEventStore>();
-        store.Setup(p => p.ExistsAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, string _, CancellationToken _) => _processed.Contains(id));
-        store.Setup(p => p.MarkAsProcessedAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback((Guid id, string _, CancellationToken _) => _processed.Add(id)).Returns(Task.CompletedTask);
-        s.AddSingleton(store.Object);
-        s.AddScoped<HiddenByAccountConditionConsumer>();
-    });
-
-    private static async Task DeliverAsync(ServiceProvider services, Func<HiddenByAccountConditionConsumer, Task> handle)
-    {
-        await using var scope = services.CreateAsyncScope();
-        await handle(scope.ServiceProvider.GetRequiredService<HiddenByAccountConditionConsumer>());
-        // The outbox dispatcher does this.
-        await scope.ServiceProvider.GetRequiredService<Skinora.Shared.Persistence.AppDbContext>().SaveChangesAsync();
-    }
-
-    private AccountSuspendedEvent Suspended() => new(Guid.NewGuid(), Seller.Id, "reason", null, Now);
-
-    private FraudFlagCreatedEvent Flagged(FraudFlagScope scope = FraudFlagScope.ACCOUNT_LEVEL) => new(
-        Guid.NewGuid(), Guid.NewGuid(), Seller.Id, null, scope, FraudFlagType.MULTI_ACCOUNT, false, Now);
-
     [Fact]
     public async Task A_Suspension_Tells_The_Seller_Once()
     {
@@ -316,20 +306,22 @@ public class SellerAvailabilityTests : SellerPanelTestBase
         await DeliverAsync(services, c => c.Handle(Flagged(), default));
         Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
 
-        await FlagAsync(Seller.Id);
         // The suspension has hidden them already.
         await ChangeSellerAsync(u => (u.IsSuspended, u.SuspendedAt) = (true, Now));
-        await DeliverAsync(services, c => c.Handle(Flagged(), default));
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        var first = await FlagAsync(Seller.Id);
+        await DeliverAsync(services, c => c.Handle(Flagged(first.Id), default));
         Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
         await ChangeSellerAsync(u => (u.IsSuspended, u.SuspendedAt) = (false, null));
 
-        await DeliverAsync(services, c => c.Handle(Flagged(FraudFlagScope.TRANSACTION_PRE_CREATE), default));
+        await DeliverAsync(services, c => c.Handle(Flagged(first.Id, FraudFlagScope.TRANSACTION_PRE_CREATE), default));
         Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
-        await DeliverAsync(services, c => c.Handle(Flagged(), default));
+        await DeliverAsync(services, c => c.Handle(Flagged(first.Id), default));
         Assert.Single(await EventsAsync<MarketplaceListingsHiddenEvent>());
 
-        await FlagAsync(Seller.Id);
-        await DeliverAsync(services, c => c.Handle(Flagged(), default));
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        var second = await FlagAsync(Seller.Id);
+        await DeliverAsync(services, c => c.Handle(Flagged(second.Id), default));
         Assert.Single(await EventsAsync<MarketplaceListingsHiddenEvent>());
     }
 

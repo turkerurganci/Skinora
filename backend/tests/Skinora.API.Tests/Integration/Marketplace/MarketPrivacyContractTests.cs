@@ -254,15 +254,19 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     public async Task Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID()
     {
         // Every server of the process shares one logger, and one closing in another test
-        // silences it. What was written is checked each time; a silenced run proves too little.
-        var isWhole = false;
-        for (var attempt = 0; attempt < 3 && !isWhole; attempt++)
+        // silences it, for good or until the next one starts. What was written is checked
+        // each time; a run with a gap proves too little.
+        string? missing = null;
+        for (var attempt = 0; attempt < LogAttempts; attempt++)
         {
             if (attempt > 0) Restart();
-            isWhole = CheckLog(await LogOfRequestsAsync());
+            missing = CheckLog(await LogOfRequestsAsync());
+            if (missing is null) return;
         }
-        Assert.True(isWhole, "The requests or the last refusal were not logged in three runs.");
+        Assert.Fail($"No run was logged as a whole; the last one lacks {missing}.");
     }
+
+    private const int LogAttempts = 6;
 
     private async Task<string> LogOfRequestsAsync()
     {
@@ -282,8 +286,11 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         return log.ToString();
     }
 
-    /// <returns>Whether the log reaches from the first requests to the refusal of the last one.</returns>
-    private bool CheckLog(string log)
+    /// <returns>
+    /// Null when the log reaches from the first requests to the refusal of the last one and
+    /// holds every request to the seller's panel; otherwise the first thing it lacks.
+    /// </returns>
+    private string? CheckLog(string log)
     {
         var lines = log.Split('\n').Where(l => l.Contains("/market/", StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain("zqxsearch", log, StringComparison.OrdinalIgnoreCase);
@@ -298,9 +305,22 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         var certificate = SellingStandIns.Item(OwnItem).AssetProperties[0].StringValue!;
         Assert.DoesNotContain(certificate, log, StringComparison.OrdinalIgnoreCase);
 
-        return lines.Any(l => l.Contains("/api/v1/market/products", StringComparison.Ordinal))
-            && lines.Any(l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
-                && l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
+        if (!lines.Any(l => l.Contains("/api/v1/market/products", StringComparison.Ordinal))) return "the first requests";
+        // Another seller, the seller, and the seller while the marketplace is closed.
+        const int PanelRounds = 3;
+        foreach (var (method, path) in new[]
+        {
+            ("PUT", "listings/prices"), ("POST", "listings/extend"), ("GET", "selling"), ("GET", "selling/listings"),
+            ("PUT", "selling/availability"), ("POST", "selling/reopen"), ("DELETE", $"listings/{_listing.Id}"),
+        })
+        {
+            var logged = lines.Count(l => l.Contains($"\"RequestMethod\":\"{method}\"", StringComparison.Ordinal)
+                && l.Contains($"\"RequestPath\":\"/api/v1/market/{path}\"", StringComparison.Ordinal)
+                && l.Contains("\"StatusCode\":", StringComparison.Ordinal));
+            if (logged < PanelRounds) return $"{PanelRounds - logged} x {method} {path}";
+        }
+        return lines.Any(l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
+            && l.Contains("/api/v1/market/listings", StringComparison.Ordinal)) ? null : "the last refusal";
     }
 
     [Fact]
