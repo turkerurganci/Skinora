@@ -246,8 +246,12 @@ public class BuyingCostTests(RedisServer redis, ITestOutputHelper output) : Buyi
         var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BuyAsync(services, request)));
 
         var order = await AssertOneOrderAsync();
-        Assert.All(answers, a => Assert.Equal(order.Id, a.Value?.OrderId));
         Assert.Single(answers, a => a.IsNew);
+        // Nothing keeps the copies from Steam now. One that joins a running trade check has no
+        // sample of its own (05 §12.9): "busy", and sent again it finds the order.
+        Assert.All(answers, a => Assert.True(
+            a.Value?.OrderId == order.Id || a.Refusal is { Code: "MARKET_BUSY", RetryAfterSeconds: > 0 }, $"{a}"));
+        Assert.Equal(order.Id, (await BuyAsync(services, request)).Value?.OrderId);
         Assert.NotNull((await CheckoutAsync(services, (await SaveAsync(
             OfferOf((await SaveSellerAsync(1)).Id, "555"))).Id)).Value);
     }
