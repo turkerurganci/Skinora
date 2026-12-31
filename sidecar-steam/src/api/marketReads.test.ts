@@ -250,6 +250,18 @@ describe('POST /api/inventory-queue/reservations', () => {
     // The only place of a limit of 1 is still free.
     expect((await s.reserve(body)).status).toBe(200);
   });
+
+  it('answers 500 like the other routes when something throws', async () => {
+    const s = await serve();
+    const body = { queueClass: 'MARKET_BUY', inventory: SELLER, marketLimitPerMinute: 4 };
+    const reserve = vi.spyOn(s.queue, 'reserve').mockImplementation(() => {
+      throw new Error('broken');
+    });
+    expect(await s.reserve(body)).toEqual({ status: 500, body: { error: 'broken' } });
+
+    reserve.mockRestore();
+    expect((await s.reserve(body)).status).toBe(200);
+  });
 });
 
 describe('GET /api/inventory/:steamId with a reservation', () => {

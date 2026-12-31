@@ -282,6 +282,55 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Equal(2, SamplesAsked()[^1]);
     }
 
+    /// <summary>The buyer's profile cannot be read: the check stops at its first sample, the other two never go out.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Check_That_Stops_At_Its_First_Sample_Counts_Only_That_One(bool blocked)
+    {
+        await using var services = Wire();
+        var asked = 0;
+        _steam.Grant = (_, samples) => (false, samples);
+        _steam.TradeCheck = _ =>
+        {
+            asked++;
+            return Task.FromResult(blocked ? FakeSteamService.Blocked(240) : FakeSteamService.Unreadable(0));
+        };
+
+        for (var i = 0; i < 6; i++)
+            Assert.Equal(SteamAccountLimitedProbeResult.Unavailable, (await BuyReadAsync(services)).Value.BuyerTrade);
+
+        Assert.Equal(new MarketReadRefusal(MarketReadRefusalReason.LimitReached, 600), (await BuyReadAsync(services)).Refusal);
+        Assert.Equal(6, asked);
+    }
+
+    /// <summary>The samples before the failure and the failed one stay counted; an answer that does not say how many, counts all.</summary>
+    [Theory]
+    [InlineData(0, false, 5)]
+    [InlineData(1, false, 4)]
+    [InlineData(2, false, 3)]
+    [InlineData(0, true, 4)]
+    [InlineData(null, false, 3)]
+    public async Task After_A_Failed_Check_The_Buyer_Has_The_Reads_That_Never_Went_Out(
+        int? samplesBefore, bool inventory, int left)
+    {
+        await using var services = Wire();
+        _steam.Grant = (_, samples) => (inventory, samples);
+        _steam.TradeCheck = _ =>
+        {
+            var answer = FakeSteamService.Unreadable(samplesBefore ?? 0);
+            if (samplesBefore is null) answer.Body.Remove("samples");
+            return Task.FromResult(answer);
+        };
+        await BuyReadAsync(services);
+
+        // From here on every purchase is one read.
+        _steam.Grant = (place, samples) => (place, samples);
+        _steam.CleanForSeconds = 50_000;
+        for (var i = 0; i < left; i++) Assert.Null((await BuyReadAsync(services)).Refusal);
+        Assert.Equal(MarketReadRefusalReason.LimitReached, (await BuyReadAsync(services)).Refusal?.Reason);
+    }
+
     // ---------------- a request that is cancelled ----------------
 
     [Theory]
