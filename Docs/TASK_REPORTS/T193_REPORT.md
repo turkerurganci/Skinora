@@ -88,19 +88,21 @@ Kilit altında ağ çağrısı yoktur. Kilit yalnız o satıcıyı ve o alıcıy
 
 ## Test Sonuçları
 
-Gerçek SQL Server; her koşu 15 dakikanın altında.
+Gerçek SQL Server; her koşu 15 dakikanın altında. Sayılar taban #469'un üzerine taşındıktan sonraki koşulardandır.
 
 | Tür | Sonuç |
 |---|---|
-| Yeni sınıflar: sipariş, sabitleme, sınırlar, tekrar, yarışlar, özet, yük; `TwoChannelRaceTests` | 138/139 ilk koşuda; düşen test aşağıda, düzeltildikten sonra 10 tekrarda ✓ |
+| Sipariş, sabitleme, tekrar, özet; yarışlar, sınırlar, yük | ✓ 121/121 |
+| İki kanal yarışları; T191'in yarışları, "Satıştayım" ve ilan yönetimi | ✓ 68/68 |
+| T191'in fiyat değişikliği, gizlenen ilan, ilan ömrü, satışa kapanma testleri | ✓ 66/66 |
 | Steam okuması, yayın yarışları, satış sayfası | ✓ 113/113 |
 | Yayın, geçişler, yayın koşulu | ✓ 173/173 |
-| Yönetici kararları, yarışları, yüksek hacim, yönetici listeleri | ✓ 116/116 |
+| Yönetici kararları, yarışları, yüksek hacim, yönetici listeleri | ✓ 118/118 |
 | P2P ayırma, hesap kapatma, gezme, fiyat denetimi | ✓ 96/96 |
 | Şema | ✓ 92/92 |
-| API: MK5 ve MK19'un erişimi, gizlilik, satış ve gezme uçları | ✓ 47/47 |
+| API: MK5 ve MK19'un erişimi, gizlilik, satış, satıcı paneli ve gezme uçları | ✓ 64/64 |
 | API: yönetici uçları, bildirim hattı, fiyat işi, iki kanal, hesap yaşam döngüsü, Redis'siz açılış | ✓ 55/55 |
-| Birim testler (CI süzgeci, Debug, bütün projeler) | 4239 testin 4238'si yeşil. Düşen `T158i_Ethereum_Balances_Run_Under_The_Chain_Read_Budget_And_Monitor_Calls_Keep_The_Short_One` bu görevin dokunmadığı kodda ve gerçek saniyelere dayanır; dört tekrarda yeşil. Neden ölçülmedi (tahmin: makine yükü) |
+| Birim testler (CI süzgeci, Debug, bütün projeler) | ✓ 4248/4248. Taban taşınmadan önceki koşuda `T158i_Ethereum_Balances_Run_Under_The_Chain_Read_Budget_And_Monitor_Calls_Keep_The_Short_One` bir kez düşmüştü: bu görevin dokunmadığı kod, gerçek saniyelere dayanır, yinelenince yeşil. Neden ölçülmedi (tahmin: makine yükü) |
 | Çözüm derlemesi, `dotnet format --verify-no-changes --severity error` | ✓ 0 hata, temiz |
 
 Öteki entegrasyon ve sözleşme testleri yerelde koşulmadı; CI koşar. `MarketplacePriceCheckJobTests` koşulmadı: fiyat işinin kodu değişmedi.
@@ -199,6 +201,12 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: **90 bozma, 89 kırmı
 | satıcının adı süzülmeden döner (GÜVENLİK) | `No_Answer_Leads_To_The_Sellers_Steam_Account` |
 | yeni sipariş 200, tekrar 201 | `A_Buyer_Looks_Orders_And_Asks_Again`, `Only_A_Signed_In_Unsuspended_User_Of_An_Open_Marketplace_Is_Served` |
 | `no-store` yok | `A_Buyer_Looks_Orders_And_Asks_Again`, `Only_A_Signed_In_Unsuspended_User_Of_An_Open_Marketplace_Is_Served` |
+| kilitten önceki okuma kilitlenmede yeniden denenmez | `Whichever_Command_Is_The_Victim_The_Order_Is_Placed_And_Steam_Asked_Once` |
+| satıcının hesap satırına bakış yeniden denenmez | `Whichever_Command_Is_The_Victim_The_Order_Is_Placed_And_Steam_Asked_Once` |
+| girişteki okuma yeniden denenmez | `Whichever_Command_Is_The_Victim_The_Order_Is_Placed_And_Steam_Asked_Once`, `Whichever_Command_Is_The_Victim_The_Page_Is_Shown` |
+| özet sayfasının okuması yeniden denenmez | `Whichever_Command_Is_The_Victim_The_Page_Is_Shown` |
+| yeniden deneme Steam'e yeniden sorar | `A_Victim_Inside_The_Steam_Read_Is_Busy_And_Costs_No_Second_Read` |
+| hatayla biten Steam okuması unutulur, yeniden sorulur | `A_Victim_Inside_The_Steam_Read_Is_Busy_And_Costs_No_Second_Read` |
 
 ## Değişen mevcut testler (O1)
 
