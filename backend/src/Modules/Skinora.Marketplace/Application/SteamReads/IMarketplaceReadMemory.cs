@@ -34,7 +34,7 @@ public interface IMarketplaceReadMemory
     /// <summary>The account cannot trade: kept for 10 minutes.</summary>
     Task RememberRestrictedAsync(Guid buyerId);
 
-    /// <summary>The seller's last complete read, at most 5 minutes old.</summary>
+    /// <summary>The seller's last read that gave a list, at most 5 minutes old.</summary>
     Task<StoredInventory?> GetInventoryAsync(Guid sellerId);
 
     /// <summary>Keeps the read unless a later one has been stored or has given no list.</summary>
@@ -65,4 +65,5 @@ public sealed record BuyerTradeMemory(bool IsRestricted, bool IsClear, int Clean
     public static readonly BuyerTradeMemory Nothing = new(false, false, 0);
 }
 
-public sealed record StoredInventory(DateTime ReadAt, IReadOnlyList<InventoryItemSnapshot> Items);
+/// <param name="IsComplete"><see cref="SellerInventory.IsComplete"/>.</param>
+public sealed record StoredInventory(DateTime ReadAt, IReadOnlyList<InventoryItemSnapshot> Items, bool IsComplete);

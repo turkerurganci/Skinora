@@ -10,7 +10,7 @@ namespace Skinora.Marketplace.Application.SteamReads;
 /// <summary>
 /// T186 — one inventory read refreshes all of the seller's listings (05 §12.9
 /// "Tek okuma"): the listing of an item that is gone closes; a private inventory
-/// hides them all.
+/// hides them all. A list that is not complete shows no item to be gone.
 /// </summary>
 public sealed class SellerInventoryRefresh
 {
@@ -55,7 +55,7 @@ public sealed class SellerInventoryRefresh
             var nowUtc = _clock.GetUtcNow().UtcDateTime;
             switch (inventory.Status)
             {
-                case SellerInventoryStatus.Read:
+                case SellerInventoryStatus.Read when inventory.IsComplete:
                     // A stamp left by an earlier private read stays: the seller
                     // lifts it (02 §24.2).
                     await _listings.CloseMissingItemsAsync(

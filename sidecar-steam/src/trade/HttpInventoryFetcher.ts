@@ -210,7 +210,7 @@ export class HttpInventoryFetcher implements InventoryFetcher, PagedInventoryFet
       // ölçtüğü yardımcı ölçü budur.
       totalInventoryCount = body.total_inventory_count ?? totalInventoryCount;
 
-      if (!body.more_items) return { items, totalInventoryCount };
+      if (!body.more_items) return { items, totalInventoryCount, endedBySteam: true };
       startAssetId = body.last_assetid;
       if (!startAssetId) return { items, totalInventoryCount };
     }

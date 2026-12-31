@@ -134,6 +134,11 @@ export interface InventoryFetcher {
 export interface InventoryFetchResult {
   items: CEconItem[];
   totalInventoryCount: number | null;
+  /**
+   * True when the last page had items and Steam said that no page follows it.
+   * Only the marketplace reads it ({@link MarketInventoryService}).
+   */
+  endedBySteam?: boolean;
 }
 
 /**

@@ -27,7 +27,7 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     public TimeSpan Patience { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Raise when <see cref="StoredInventory"/> or an item in it changes.</summary>
-    private const int InventoryVersion = 1;
+    private const int InventoryVersion = 2;
 
     private const string Restricted = "RESTRICTED";
     private const string Clear = "CLEAR";

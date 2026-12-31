@@ -15,7 +15,7 @@ public interface IReservedSteamReads
     Task<SteamReadReservation> ReserveAsync(
         SteamReadReservationRequest request, CancellationToken cancellationToken);
 
-    /// <summary>The whole public inventory, always live.</summary>
+    /// <summary>The public inventory, always live.</summary>
     Task<ReservedInventoryRead> ReadInventoryAsync(
         string steamId64, Guid reservationId, CancellationToken cancellationToken);
 
@@ -86,7 +86,10 @@ public sealed record SteamReadReservation(
 
 public enum ReservedInventoryStatus
 {
-    /// <summary>The complete list, possibly empty.</summary>
+    /// <summary>
+    /// A list. Only a <see cref="ReservedInventoryRead.IsComplete"/> one (it may be
+    /// empty) shows that an item is missing.
+    /// </summary>
     Read,
     Private,
 
@@ -101,8 +104,13 @@ public enum ReservedInventoryStatus
 }
 
 /// <param name="RetryAfterSeconds">Set for <c>Blocked</c>; otherwise 0.</param>
+/// <param name="IsComplete">
+/// The Steam service said that the list is whole. False also when it did not say:
+/// Steam states more items than it sends for some inventories (08 §11.2).
+/// </param>
 public sealed record ReservedInventoryRead(
-    ReservedInventoryStatus Status, IReadOnlyList<InventoryItemSnapshot> Items, int RetryAfterSeconds)
+    ReservedInventoryStatus Status, IReadOnlyList<InventoryItemSnapshot> Items, int RetryAfterSeconds,
+    bool IsComplete = false)
 {
     public static readonly ReservedInventoryRead Private = new(ReservedInventoryStatus.Private, [], 0);
     public static readonly ReservedInventoryRead NoInventory = new(ReservedInventoryStatus.NoInventory, [], 0);

@@ -31,7 +31,7 @@ with `scripts/trial/steam-fake.sh on|off`.
 | Start checks (`src/trial/startupGuard.ts`) | `TRON_NETWORK` nile/shasta; `TRON_USDT_CONTRACT` set and not mainnet (USDC, if set, not mainnet); Ethereum open → `ETHEREUM_NETWORK=sepolia` + non-mainnet contract; no webhook secret / DB password variable or mounted file; internal key only from `/run/secrets/steam_sidecar_internal_key` (≥ 32) |
 | State | `STEAM_FAKE_STATE_DIR` (`/var/lib/skinora-steam-fake`): `state.json` (atomic write; a damaged file stops the start — `STEAM_FAKE_STATE_CORRUPT`), `journal.jsonl` (append-only, never shortened) |
 | Catalog | real market names, `name` prefixed `[TAKLİT] ` (→ `Transactions.ItemName`), float/pattern `assetProperties`; no icon (no measurable CDN path, T172d report) |
-| Commands | `seed` / `add` / `remove`, `visibility` (public / private / unavailable / no-inventory), `hold --ma on/off/unavailable`, `limited on/off/unavailable`, `deliver`, `send-elsewhere`, `reverse [--rotate]`, `sell-on`, `wrong-item`, `state`, `catalog`, `journal`, `reset --confirm`. Every writing command needs `--note` |
+| Commands | `seed` / `add` / `remove`, `visibility` (public / private / unavailable / no-inventory / not-complete), `hold --ma on/off/unavailable`, `limited on/off/unavailable`, `deliver`, `send-elsewhere`, `reverse [--rotate]`, `sell-on`, `wrong-item`, `state`, `catalog`, `journal`, `reset --confirm`. Every writing command needs `--note` |
 
 ## Why a separate service
 

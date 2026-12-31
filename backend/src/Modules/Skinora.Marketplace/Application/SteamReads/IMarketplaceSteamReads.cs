@@ -98,7 +98,11 @@ public sealed record OrderReads(SteamAccountLimitedProbeResult BuyerTrade, Selle
 
 public enum SellerInventoryStatus
 {
-    /// <summary>The complete list. Only here is a missing item really missing.</summary>
+    /// <summary>
+    /// The list was read. An item in it is there; one that is not in it is gone only
+    /// when the list <see cref="SellerInventory.IsComplete"/>. Ask
+    /// <see cref="SellerInventory.Find"/>, which keeps the two apart.
+    /// </summary>
     Read,
 
     /// <summary>Private; the seller's listings are hidden until the seller reopens them.</summary>
@@ -124,26 +128,40 @@ public sealed record SellerInventory
     /// <summary>Filled only for <see cref="SellerInventoryStatus.Read"/>.</summary>
     public IReadOnlyList<InventoryItemSnapshot> Items { get; private init; } = [];
 
+    /// <summary>
+    /// False for a list that is shorter than the number of items Steam states
+    /// (08 §11.2). Such a list closes no listing.
+    /// </summary>
+    public bool IsComplete { get; private init; }
+
     /// <summary>When it was asked for (UTC); null when it was not read.</summary>
     public DateTime? ReadAt { get; private init; }
 
     /// <summary>Steam blocks reads (429): how long the block window still runs. The scan waits for it.</summary>
     public int? BlockedForSeconds { get; private init; }
 
-    /// <summary>One item, in the form the shared conditions take (<c>HandoverConditions</c>).</summary>
+    /// <summary>
+    /// One item, in the form the shared conditions take (<c>HandoverConditions</c>).
+    /// ⚠ PARA — an item missing from a list that is not complete is "not read".
+    /// </summary>
     public InventoryLookupResult Find(string itemAssetId) => Status switch
     {
         SellerInventoryStatus.Read =>
             Items.FirstOrDefault(i => string.Equals(i.AssetId, itemAssetId, StringComparison.Ordinal)) is { } item
                 ? InventoryLookupResult.Found(item)
-                : InventoryLookupResult.NotFound,
+                : IsComplete ? InventoryLookupResult.NotFound : InventoryLookupResult.Unavailable,
         SellerInventoryStatus.Private => InventoryLookupResult.Private,
         SellerInventoryStatus.NoInventory => InventoryLookupResult.NoInventory,
         _ => InventoryLookupResult.Unavailable,
     };
 
+    /// <summary>A complete list.</summary>
     public static SellerInventory Read(IReadOnlyList<InventoryItemSnapshot> items, DateTime readAt) =>
-        new(SellerInventoryStatus.Read) { Items = items, ReadAt = readAt };
+        Read(items, readAt, isComplete: true);
+
+    public static SellerInventory Read(
+        IReadOnlyList<InventoryItemSnapshot> items, DateTime readAt, bool isComplete) =>
+        new(SellerInventoryStatus.Read) { Items = items, ReadAt = readAt, IsComplete = isComplete };
 
     public static SellerInventory Private(DateTime readAt) =>
         new(SellerInventoryStatus.Private) { ReadAt = readAt };

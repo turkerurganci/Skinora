@@ -54,14 +54,25 @@ import {
  * 08 §2.3 readability. T172d added `NO_INVENTORY` — the real service's 404
  * branch (Steam 401: the account has no CS2 inventory), which the backend
  * reads as `InventoryNotFound` only when the body says so.
+ *
+ * `NOT_COMPLETE`: Steam states one item more than it sends (08 §11.2). P2P gets
+ * the 503 of `UNAVAILABLE`; a marketplace read gets the list with
+ * `complete: false`. Unlike the real service this one does not ask how much is
+ * missing, so it can be driven with a handful of items.
  */
-export type InventoryVisibility = 'PUBLIC' | 'PRIVATE' | 'UNAVAILABLE' | 'NO_INVENTORY';
+export type InventoryVisibility =
+  | 'PUBLIC'
+  | 'PRIVATE'
+  | 'UNAVAILABLE'
+  | 'NO_INVENTORY'
+  | 'NOT_COMPLETE';
 
 const VISIBILITIES: readonly InventoryVisibility[] = [
   'PUBLIC',
   'PRIVATE',
   'UNAVAILABLE',
   'NO_INVENTORY',
+  'NOT_COMPLETE',
 ];
 
 /** T172d — one float / pattern entry, the real service's `AssetProperty` shape. */
@@ -800,10 +811,22 @@ export interface InventoryHttpResponse {
  * and carry `visibility` in the body ALONGSIDE them. Collapsing every outcome
  * onto 200 would leave the backend's status-code branch — the one an older
  * consumer relies on — unexercised by every e2e run.
+ *
+ * @param market the read was made with a reservation (08 §11.2): a list says
+ * whether it is `complete`.
  */
-export function inventoryResponse(steamId: string, now: Date = new Date()): InventoryHttpResponse {
+export function inventoryResponse(
+  steamId: string,
+  now: Date = new Date(),
+  market = false,
+): InventoryHttpResponse {
   const entry = getInventory(steamId);
-  switch (entry.visibility) {
+  // T172g — a trade-protected item is neither listed nor counted: the
+  // public inventory does not show it for its 7 days (G1, S18).
+  const visible = entry.items.filter((it) => !isProtected(it, now)).map(toWireItem);
+  const complete = entry.visibility !== 'NOT_COMPLETE';
+  const readable = complete || (market && visible.length > 0);
+  switch (readable ? entry.visibility : 'UNAVAILABLE') {
     case 'PRIVATE':
       return {
         status: 422,
@@ -817,7 +840,7 @@ export function inventoryResponse(steamId: string, now: Date = new Date()): Inve
       return {
         status: 503,
         body: {
-          visibility: entry.visibility,
+          visibility: 'UNAVAILABLE',
           code: 'STEAM_UNAVAILABLE',
           error: `Steam inventory for ${steamId} is temporarily unavailable`,
         },
@@ -833,20 +856,17 @@ export function inventoryResponse(steamId: string, now: Date = new Date()): Inve
           error: `Steam account ${steamId} has no CS2 inventory`,
         },
       };
-    default: {
-      // T172g — a trade-protected item is neither listed nor counted: the
-      // public inventory does not show it for its 7 days (G1, S18).
-      const visible = entry.items.filter((it) => !isProtected(it, now)).map(toWireItem);
+    default:
       return {
         status: 200,
         body: {
-          visibility: entry.visibility,
+          visibility: 'PUBLIC',
           items: visible,
-          totalCount: visible.length,
+          totalCount: visible.length + (complete ? 0 : 1),
           tradeableCount: visible.filter((it) => it.tradable).length,
+          ...(market ? { complete } : {}),
         },
       };
-    }
   }
 }
 
