@@ -137,9 +137,16 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
         await host.PollAsync();
 
         // The duplicates first: they are what the recipient sees.
-        Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(domainEvent)).Status);
+        var finished = await MessageAsync(domainEvent);
+        Assert.Equal(OutboxMessageStatus.PROCESSED, finished.Status);
         AssertOneEach(recipients, await RowsAsync(), host);
         Assert.Equal((0, 0), afterFailure);
+
+        // The finished event keeps the count of its attempts, not the traces of the failed one.
+        Assert.Equal(1, finished.RetryCount);
+        Assert.NotNull(finished.ProcessedAt);
+        Assert.Null(finished.ErrorMessage);
+        Assert.Null(finished.NextAttemptAt);
     }
 
     private static void AssertOneEach(User[] recipients, List<Notification> rows, Host host)
@@ -216,6 +223,9 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
         await using var context = CreateContext();
         Assert.Equal(1, await context.Set<TransactionHistory>().CountAsync(
             h => h.TransactionId == transaction.Id && h.NewStatus == TransactionStatus.COMPLETED));
+        // The money consumer ran twice and did its work once: it found the transaction completed.
+        Assert.Equal(1, host.ReputationRefreshes);
+        Assert.Equal(payout.EventId, (await context.OutboxMessages.AsNoTracking().SingleAsync()).Id);
     }
 
     [Fact]
@@ -262,8 +272,14 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
         AssertOneEach([_user, _firstAdmin, _otherUser], await RowsAsync(), host);
     }
 
+    /// <summary>
+    /// A real lost connection. For a few milliseconds the dead connection can be handed out
+    /// again; then the write of the failure is lost with it (the event stays PENDING, no attempt
+    /// counted) and reading the next event can end the poll. What must hold either way: no event
+    /// is lost, none is charged for another's connection, nobody is written to twice.
+    /// </summary>
     [Fact]
-    public async Task A_Session_Killed_Halfway_Leaves_No_Half_Rows_And_The_Rest_Of_The_Poll_Goes_On()
+    public async Task A_Session_Killed_Halfway_Loses_No_Event_And_Writes_Nobody_Twice()
     {
         // SqlClient silently reopens a session that died while idle; a lost connection is what it cannot repair.
         await using var host = NewHost(
@@ -276,14 +292,18 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
 
         await host.PollAsync();
 
-        // FAILED, or still PENDING when the lost connection also swallowed the write of the failure
-        // (the next test forces that case); never PROCESSED.
-        Assert.NotEqual(OutboxMessageStatus.PROCESSED, (await MessageAsync(killed)).Status);
-        Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(after)).Status);
-        AssertOneEach([_otherUser], await RowsAsync(), host);
+        var killedState = await StateAsync(killed);
+        var afterState = await StateAsync(after);
+        Assert.Contains(killedState, new[] { (OutboxMessageStatus.FAILED, 1), (OutboxMessageStatus.PENDING, 0) });
+        Assert.Contains(afterState, new[] { (OutboxMessageStatus.PROCESSED, 0), (OutboxMessageStatus.PENDING, 0) });
+        AssertOneEach(afterState.Status == OutboxMessageStatus.PROCESSED ? [_otherUser] : [], await RowsAsync(), host);
 
         host.PassBackoff();
         await host.PollAsync();
+
+        // The attempts are what the first poll recorded: the later one succeeded.
+        Assert.Equal((OutboxMessageStatus.PROCESSED, killedState.RetryCount), await StateAsync(killed));
+        Assert.Equal((OutboxMessageStatus.PROCESSED, 0), await StateAsync(after));
         AssertOneEach([_user, _otherUser], await RowsAsync(), host);
     }
 
@@ -354,6 +374,42 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
 
         await host.PollAsync();
         AssertOneEach([_user], await RowsAsync(), host);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_The_Admin_Alert_Writes_Is_Saved_And_Its_Failure_Is_Only_Its_Own(bool alertFails)
+    {
+        await using var host = NewHost();
+        var failing = Suspended(_user);
+        var after = Suspended(_otherUser);
+        await host.PublishAsync(failing);
+        await host.PublishAsync(after);
+        var alertAt = new OutboxOptions().MaxRetryCount;
+        // One attempt short of the alert, and due before the other event.
+        await using (var context = CreateContext())
+        {
+            await context.OutboxMessages.ExecuteUpdateAsync(u => u
+                .SetProperty(m => m.Status, OutboxMessageStatus.FAILED)
+                .SetProperty(m => m.ErrorMessage, "earlier failure")
+                .SetProperty(m => m.RetryCount, m => m.Id == failing.EventId ? alertAt - 1 : 1)
+                .SetProperty(m => m.NextAttemptAt, m => m.Id == failing.EventId ? DateTime.UtcNow.AddDays(-2) : DateTime.UtcNow.AddDays(-1)));
+        }
+
+        host.Faults.Fail(PreferenceQuery, nth: 1);
+        host.OnMaxRetryAlert = async db =>
+        {
+            if (alertFails) throw new InvalidOperationException("the alert could not be sent");
+            await new ProcessedEventStore(db).MarkAsProcessedAsync(failing.EventId, "test-alert");
+        };
+
+        await host.PollAsync();
+
+        Assert.Equal((OutboxMessageStatus.FAILED, alertAt), await StateAsync(failing));
+        Assert.Equal(alertFails ? 0 : 1, await MarksAsync(failing));
+        Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(after)).Status);
+        AssertOneEach([_otherUser], await RowsAsync(), host);
     }
 
     [Fact]
@@ -564,6 +620,12 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
         return await context.OutboxMessages.AsNoTracking().SingleAsync(m => m.Id == domainEvent.EventId);
     }
 
+    private async Task<(OutboxMessageStatus Status, int RetryCount)> StateAsync(IDomainEvent domainEvent)
+    {
+        var message = await MessageAsync(domainEvent);
+        return (message.Status, message.RetryCount);
+    }
+
     private async Task<List<Notification>> RowsAsync()
     {
         await using var context = CreateContext();
@@ -605,7 +667,12 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
 
             // The order of Program.cs: the money consumers are registered before the scanned ones.
             services.AddNotificationsModule(configuration);
-            services.AddSingleton(Mock.Of<ITransactionReputationRefresher>());
+            var reputation = new Mock<ITransactionReputationRefresher>();
+            reputation.Setup(r => r.RefreshAsync(
+                    It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                .Callback(() => ReputationRefreshes++)
+                .Returns(Task.CompletedTask);
+            services.AddSingleton(reputation.Object);
             services.AddScoped<INotificationHandler<PayoutCompletedEvent>, PayoutCompletedConsumer>();
             services.AddSingleton<IChargedGasFeeResolver>(Refunds);
             services.AddSingleton<IRefundDecisionService>(Refunds);
@@ -617,6 +684,8 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
             services.AddOutboxModule(configuration);
 
             services.Replace(ServiceDescriptor.Singleton<IDistributedLockProvider, InMemoryDistributedLockProvider>());
+            services.Replace(ServiceDescriptor.Scoped<IOutboxAdminAlertSink>(
+                sp => new TestAlertSink(this, sp.GetRequiredService<AppDbContext>())));
             services.AddSingleton<IBackgroundJobScheduler>(_jobs);
             services.AddSingleton<INotificationRealtimePublisher>(new RecordingHub(this));
             services.AddSingleton(Mock.Of<ITransactionRealtimePublisher>());
@@ -628,6 +697,8 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
         public Faults Faults { get; } = new();
         public TestRefundDecision Refunds { get; } = new();
         public Func<Task>? OnLiveMessage { get; set; }
+        public Func<AppDbContext, Task>? OnMaxRetryAlert { get; set; }
+        public int ReputationRefreshes { get; private set; }
         public ConcurrentQueue<Guid> Live { get; } = new();
         public IReadOnlyCollection<string> Emails => _email.Recipients;
         public int QueuedDeliveries => _jobs.Deliveries.Count;
@@ -732,6 +803,12 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
             await ApplyAsync(command);
             return result;
         }
+    }
+
+    private sealed class TestAlertSink(Host host, AppDbContext db) : IOutboxAdminAlertSink
+    {
+        public Task RaiseMaxRetryExceededAsync(OutboxMessage message, CancellationToken cancellationToken = default) =>
+            host.OnMaxRetryAlert?.Invoke(db) ?? Task.CompletedTask;
     }
 
     private sealed class Admins(Guid[] ids) : IAdminRecipientResolver
