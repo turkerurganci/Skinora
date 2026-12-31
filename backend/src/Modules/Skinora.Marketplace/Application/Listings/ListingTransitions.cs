@@ -455,7 +455,8 @@ public sealed class ListingTransitions
 
     /// <summary>
     /// The seller's account is being deleted: every open listing closes, also a
-    /// <c>RESERVED</c> one whose order has just ended.
+    /// <c>RESERVED</c> one whose order has just ended, and every pending review ends, also
+    /// the one of the seller himself: nobody is left to decide about.
     /// </summary>
     public async Task CloseForDeletedAccountAsync(
         Guid sellerId, DateTime nowUtc, CancellationToken cancellationToken)
@@ -465,8 +466,14 @@ public sealed class ListingTransitions
             _db.Set<MarketplaceListing>().Where(l =>
                 l.SellerId == sellerId && l.Status != MarketplaceListingStatus.CLOSED),
             MarketplaceListingCloseReason.ACCOUNT_DELETED, nowUtc, cancellationToken);
-        await WithdrawReviewsAsync(
-            r => r.SellerId == sellerId && r.ListingId != null, nowUtc, cancellationToken);
+        // First, while the review is still pending: a rejected one stays as it was decided (06 §9.11).
+        await _db.Set<MarketplaceAccount>()
+            .Where(a => a.UserId == sellerId && _db.Set<MarketplaceReview>().Any(r =>
+                r.Id == a.ActiveSellerReviewId && r.Status == MarketplaceReviewStatus.PENDING))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.ActiveSellerReviewId, (Guid?)null)
+                .SetProperty(a => a.UpdatedAt, nowUtc), cancellationToken);
+        await WithdrawReviewsAsync(r => r.SellerId == sellerId, nowUtc, cancellationToken);
     }
 
     // ---------------- shared steps ----------------

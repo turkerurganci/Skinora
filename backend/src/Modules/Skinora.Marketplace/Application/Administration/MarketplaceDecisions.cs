@@ -85,12 +85,15 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
             || !TryReadNote(request!.Note, isRequired: false, out var note))
             return AdminAnswer<ListingReviewDecisionDto>.Refused(MarketAdminCodes.ValidationError);
 
-        var lifetimeDays = (await _terms.GetAsync(cancellationToken)).ListingLifetimeDays;
-        return await DecideListingAsync(
-            admin, reviewId, MarketplaceReviewStatus.APPROVED, note, expectedPrice,
-            (listingId, now) => _listings.ApproveReviewAsync(
-                listingId, admin.Id, note, now.AddDays(lifetimeDays), now, cancellationToken),
-            cancellationToken);
+        return await OrBusyAsync(async () =>
+        {
+            var lifetimeDays = (await _terms.GetAsync(cancellationToken)).ListingLifetimeDays;
+            return await DecideListingAsync(
+                admin, reviewId, MarketplaceReviewStatus.APPROVED, note, expectedPrice,
+                (listingId, now) => _listings.ApproveReviewAsync(
+                    listingId, admin.Id, note, now.AddDays(lifetimeDays), now, cancellationToken),
+                cancellationToken);
+        });
     }
 
     public async Task<AdminAnswer<ListingReviewDecisionDto>> RejectListingAsync(
@@ -99,10 +102,10 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
         if (!TryReadNote(request?.Note, isRequired: true, out var note))
             return AdminAnswer<ListingReviewDecisionDto>.Refused(MarketAdminCodes.ValidationError);
 
-        return await DecideListingAsync(
+        return await OrBusyAsync(() => DecideListingAsync(
             admin, reviewId, MarketplaceReviewStatus.REJECTED, note, expectedPrice: null,
             (listingId, now) => _listings.RejectReviewAsync(listingId, admin.Id, note!, now, cancellationToken),
-            cancellationToken);
+            cancellationToken));
     }
 
     private async Task<AdminAnswer<ListingReviewDecisionDto>> DecideListingAsync(
@@ -118,11 +121,14 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
         return await RunLockedAsync(seller, async now =>
         {
             var (review, listing, itemName) = await ReadAsync();
-            // ⚠ PARA — an approval is for the price the admin saw, also when it is repeated.
-            if (expectedPrice is { } expected && (expected != listing.Price && review.Status == MarketplaceReviewStatus.PENDING
-                || expected != (review.PriceAtOpen ?? listing.Price)))
+            // ⚠ PARA — an approval is for the price the admin saw, also when it is repeated:
+            // the seller may have asked for another one since.
+            var reviewedPrice = review.PriceAtOpen ?? listing.Price;
+            var askedPrice = review.Status == MarketplaceReviewStatus.PENDING ? listing.Price : reviewedPrice;
+            if (expectedPrice is { } expected && (expected != reviewedPrice || expected != askedPrice))
                 return AdminAnswer<ListingReviewDecisionDto>.Refused(
-                    MarketAdminCodes.ReviewPriceChanged, new { price = MarketPrice.Format(listing.Price) });
+                    MarketAdminCodes.ReviewPriceChanged,
+                    new { price = MarketPrice.Format(expected != reviewedPrice ? reviewedPrice : askedPrice) });
             if (review.Status == decision) return AdminAnswer<ListingReviewDecisionDto>.Of(Describe(review, listing));
             if (review.Status != MarketplaceReviewStatus.PENDING || !await write(listing.Id, now))
                 return NotPending<ListingReviewDecisionDto>(review.Status);
@@ -176,6 +182,12 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
             || !TryReadNote(request!.Note, isRequired: wanted == MarketplaceReviewStatus.REJECTED, out var note))
             return AdminAnswer<SellerReviewDecisionDto>.Refused(MarketAdminCodes.ValidationError);
 
+        return await OrBusyAsync(() => DecideSellerAsync(admin, reviewId, wanted, note, cancellationToken));
+    }
+
+    private async Task<AdminAnswer<SellerReviewDecisionDto>> DecideSellerAsync(
+        MarketAdmin admin, Guid reviewId, MarketplaceReviewStatus wanted, string? note, CancellationToken cancellationToken)
+    {
         var sellerId = await _db.Set<MarketplaceReview>()
             .Where(r => r.Id == reviewId && r.ListingId == null)
             .Select(r => (Guid?)r.SellerId).SingleOrDefaultAsync(cancellationToken);
@@ -236,6 +248,12 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
         if (!TryReadNote(request?.Note, isRequired: true, out var note))
             return AdminAnswer<RemovedListingDto>.Refused(MarketAdminCodes.ValidationError);
 
+        return await OrBusyAsync(() => RemoveListingAsync(admin, listingId, note!, cancellationToken));
+    }
+
+    private async Task<AdminAnswer<RemovedListingDto>> RemoveListingAsync(
+        MarketAdmin admin, Guid listingId, string note, CancellationToken cancellationToken)
+    {
         var sellerId = await _db.Set<MarketplaceListing>()
             .Where(l => l.Id == listingId).Select(l => (Guid?)l.SellerId).SingleOrDefaultAsync(cancellationToken);
         if (sellerId is not { } seller)
@@ -245,7 +263,7 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
         {
             var before = await ReadAsync();
             if (IsRemoved(before)) return Answer(before);
-            if (!await _listings.RemoveByAdminAsync(listingId, admin.Id, note!, now, cancellationToken))
+            if (!await _listings.RemoveByAdminAsync(listingId, admin.Id, note, now, cancellationToken))
                 return AdminAnswer<RemovedListingDto>.Refused(MarketAdminCodes.ListingAlreadyClosed);
 
             var after = await ReadAsync();
@@ -277,6 +295,25 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
 
     // ---------------- shared steps ----------------
 
+    /// <summary>
+    /// A row held for longer than a query waits is "busy", before the lock as well as at it
+    /// (07 §13.8). Any other database error stays an error.
+    /// </summary>
+    private static async Task<AdminAnswer<T>> OrBusyAsync<T>(Func<Task<AdminAnswer<T>>> run) where T : class
+    {
+        try
+        {
+            return await run();
+        }
+        catch (Exception ex) when (SellerEntry.IsTimeout(ex))
+        {
+            return Busy<T>();
+        }
+    }
+
+    private static AdminAnswer<T> Busy<T>() where T : class =>
+        AdminAnswer<T>.Refused(MarketAdminCodes.Busy, retryAfterSeconds: SellerEntry.BusyRetrySeconds);
+
     /// <summary>One decision, alone with the seller; written only when it is not refused.</summary>
     /// <param name="decide">Gets the time after the wait for the lock.</param>
     private async Task<AdminAnswer<T>> RunLockedAsync<T>(
@@ -294,9 +331,9 @@ public sealed class MarketplaceDecisions : IMarketplaceDecisions
                 return answer;
             }, cancellationToken);
         }
-        catch (Exception ex) when (DeadlockRetry.IsDeadlockVictim(ex) || SellerEntry.IsTimeout(ex))
+        catch (Exception ex) when (DeadlockRetry.IsDeadlockVictim(ex))
         {
-            return AdminAnswer<T>.Refused(MarketAdminCodes.Busy, retryAfterSeconds: SellerEntry.BusyRetrySeconds);
+            return Busy<T>();
         }
     }
 

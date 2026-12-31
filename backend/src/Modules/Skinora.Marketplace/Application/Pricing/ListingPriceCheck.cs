@@ -22,14 +22,18 @@ public interface IListingPriceCheck
     Task RunAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Listings whose check failed a short while ago, so that they do not stand in front of the others.</summary>
+/// <summary>
+/// What could not be checked a short while ago, so that it does not stand in front of the
+/// others: a seller whose account row was held, or one listing.
+/// </summary>
 public sealed class ListingPriceCheckMemory
 {
     public static readonly TimeSpan SetAsideFor = TimeSpan.FromMinutes(5);
 
     private readonly ConcurrentDictionary<Guid, DateTime> _until = new();
 
-    public void SetAside(Guid listingId, DateTime nowUtc) => _until[listingId] = nowUtc + SetAsideFor;
+    /// <param name="id">Of the seller or of the listing.</param>
+    public void SetAside(Guid id, DateTime nowUtc) => _until[id] = nowUtc + SetAsideFor;
 
     public List<Guid> Current(DateTime nowUtc)
     {
@@ -53,14 +57,22 @@ public sealed class ListingPriceCheck : IListingPriceCheck
     /// <summary>Listings of one round; the next comes ten seconds later.</summary>
     public const int BatchSize = 100;
 
-    /// <summary>One round takes no longer than this; what is left waits for the next.</summary>
+    /// <summary>
+    /// No check begins after this; what is left waits for the next round. As long as the
+    /// time between two runs: the Steam prices are not read meanwhile.
+    /// </summary>
     public static readonly TimeSpan RoundLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>So many in a row say that the database, not the listing, is the trouble.</summary>
     public const int FailuresInARow = 3;
 
-    /// <summary>A seller busy with a request of his own must not hold the price job for half a minute.</summary>
     private const int CommandTimeoutSeconds = 5;
+
+    /// <summary>
+    /// The wait for a seller's row. A seller busy with a request of his own must not use up
+    /// the round: with <see cref="FailuresInARow"/> such waits there is still time for others.
+    /// </summary>
+    private const int LockTimeoutSeconds = 2;
 
     private readonly AppDbContext _db;
     private readonly IServiceScopeFactory _scopes;
@@ -81,32 +93,50 @@ public sealed class ListingPriceCheck : IListingPriceCheck
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        List<Candidate> candidates;
-        try
+        var round = new Round(_clock.GetTimestamp());
+        int skipped;
+        do
         {
-            candidates = await FindAsync(cancellationToken);
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning("The listings waiting for the price check could not be read: {Error}.", ex.GetType().Name);
-            return;
-        }
-
-        var failures = 0;
-        var busySellers = new HashSet<Guid>();
-        foreach (var candidate in candidates.Where(c => !busySellers.Contains(c.SellerId)))
-        {
-            if (failures == FailuresInARow) return;
+            List<Candidate> candidates;
             try
             {
-                await CheckAsync(candidate, cancellationToken);
-                failures = 0;
+                candidates = await FindAsync(round, cancellationToken);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                failures++;
-                busySellers.Add(candidate.SellerId);
-                _memory.SetAside(candidate.ListingId, UtcNow());
+                _logger.LogWarning("The listings waiting for the price check could not be read: {Error}.", ex.GetType().Name);
+                return;
+            }
+            skipped = round.SkippedSellers.Count;
+            await CheckAsync(candidates, round, cancellationToken);
+            // A seller skipped just now may have filled the list alone: then it is the others' turn.
+        }
+        while (round.SkippedSellers.Count > skipped && !IsOver(round));
+    }
+
+    private bool IsOver(Round round) =>
+        round.Tried == BatchSize || round.FailuresInARow == FailuresInARow
+        || _clock.GetElapsedTime(round.StartedAt) >= RoundLimit;
+
+    private async Task CheckAsync(List<Candidate> candidates, Round round, CancellationToken cancellationToken)
+    {
+        foreach (var candidate in candidates.Where(c => !round.SkippedSellers.Contains(c.SellerId)))
+        {
+            if (IsOver(round)) return;
+            round.Tried++;
+            var isSellerHeld = false;
+            try
+            {
+                await CheckAsync(candidate, held => isSellerHeld = held, cancellationToken);
+                round.FailuresInARow = 0;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                round.FailuresInARow++;
+                round.SkippedSellers.Add(candidate.SellerId);
+                // Without the seller's row none of his listings can be checked. Any other
+                // error is the listing's own, and must not hide the rest of them for good.
+                _memory.SetAside(isSellerHeld ? candidate.SellerId : candidate.ListingId, UtcNow());
                 // Neither the listing nor the seller is named; an SQL error text can hold both.
                 _logger.LogWarning(
                     "A listing of marketplace product {ProductId} could not be checked against the Steam price: {Error}.",
@@ -115,19 +145,21 @@ public sealed class ListingPriceCheck : IListingPriceCheck
         }
     }
 
-    private Task<List<Candidate>> FindAsync(CancellationToken cancellationToken)
+    private Task<List<Candidate>> FindAsync(Round round, CancellationToken cancellationToken)
     {
         var now = UtcNow();
         var usableSince = now - SteamPriceRules.UsableFor;
         var setAside = _memory.Current(now);
+        var skippedSellers = round.SkippedSellers.ToList();
         return (
             from listing in Unchecked(_db, now)
             join product in _db.Set<MarketplaceProduct>() on listing.ProductId equals product.Id
             where product.SteamPrice != null && product.SteamPriceFetchedAt >= usableSince
-                && !setAside.Contains(listing.Id)
+                && !setAside.Contains(listing.Id) && !setAside.Contains(listing.SellerId)
+                && !skippedSellers.Contains(listing.SellerId)
             orderby listing.PublishedAt, listing.Id
             select new Candidate(listing.Id, listing.SellerId, listing.ProductId))
-            .Take(BatchSize)
+            .Take(BatchSize - round.Tried)
             .ToListAsync(cancellationToken);
     }
 
@@ -143,7 +175,8 @@ public sealed class ListingPriceCheck : IListingPriceCheck
             && !db.Set<MarketplaceReview>().Any(r =>
                 r.ListingId == l.Id && r.Status == MarketplaceReviewStatus.PENDING));
 
-    private async Task CheckAsync(Candidate candidate, CancellationToken cancellationToken)
+    /// <param name="sellerIsHeld">Told true while the seller's row is waited for, false once it is locked.</param>
+    private async Task CheckAsync(Candidate candidate, Action<bool> sellerIsHeld, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -157,7 +190,11 @@ public sealed class ListingPriceCheck : IListingPriceCheck
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            sellerIsHeld(true);
+            db.Database.SetCommandTimeout(LockTimeoutSeconds);
             await accounts.LockAsync([candidate.SellerId], ct);
+            db.Database.SetCommandTimeout(CommandTimeoutSeconds);
+            sellerIsHeld(false);
             var now = UtcNow();
             var listing = await Unchecked(db, now).SingleOrDefaultAsync(l => l.Id == candidate.ListingId, ct);
             if (listing is null) return false;
@@ -184,4 +221,16 @@ public sealed class ListingPriceCheck : IListingPriceCheck
     private DateTime UtcNow() => _clock.GetUtcNow().UtcDateTime;
 
     private sealed record Candidate(Guid ListingId, Guid SellerId, Guid ProductId);
+
+    private sealed class Round(long startedAt)
+    {
+        public long StartedAt { get; } = startedAt;
+
+        public int Tried { get; set; }
+
+        public int FailuresInARow { get; set; }
+
+        /// <summary>Not asked again in this round, whatever the error was.</summary>
+        public HashSet<Guid> SkippedSellers { get; } = [];
+    }
 }

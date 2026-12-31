@@ -545,6 +545,19 @@ public class MarketplaceDecisionsTests : AdministrationTestBase
         Assert.Empty(Published<MarketplaceReviewResolvedEvent>());
     }
 
+    [Fact]
+    public async Task Deleting_The_Account_Keeps_A_Decided_Review()
+    {
+        var review = await SaveSellerReviewAsync(MarketplaceReviewStatus.REJECTED);
+        await using var services = Administration();
+
+        await DeleteAccountAsync(services, Seller.Id);
+
+        var after = await ReadAsync<MarketplaceReview>(r => r.Id == review.Id);
+        Assert.Equal((MarketplaceReviewStatus.REJECTED, Note), (after.Status, after.DecisionNote));
+        Assert.Equal(review.Id, (await ReadAsync<MarketplaceAccount>(a => a.UserId == Seller.Id)).ActiveSellerReviewId);
+    }
+
     /// <summary>Criterion 2, from the decision to the next sale of the same listing.</summary>
     [Theory]
     [InlineData(50, "ACTIVE")]

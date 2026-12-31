@@ -1,3 +1,4 @@
+using System.Data.SqlTypes;
 using Microsoft.EntityFrameworkCore;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Selling;
@@ -176,7 +177,7 @@ public sealed class MarketplaceAdminQueries : IMarketplaceAdminQueries
         var sellers = await ReadSellersAsync(page.Select(r => r.Listing.SellerId), cancellationToken);
         var hidden = await ReadHiddenReasonsAsync(page.Select(r => r.Listing).ToList(), networks, cancellationToken);
         var items = page
-            .OrderByDescending(r => r.Listing.CreatedAt)
+            .OrderByDescending(r => r.Listing.CreatedAt).ThenBy(r => new SqlGuid(r.Listing.Id))
             .Select(r => new AdminListingDto(
                 r.Listing.Id, r.MarketHashName, r.IconUrl, r.Listing.WearValue, sellers[r.Listing.SellerId],
                 MarketPrice.Format(r.Listing.Price),
@@ -302,12 +303,16 @@ public sealed class MarketplaceAdminQueries : IMarketplaceAdminQueries
             ? reviews.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
             : reviews.OrderByDescending(r => r.DecidedAt).ThenByDescending(r => r.CreatedAt).ThenBy(r => r.Id);
 
-    /// <summary>The page's own order again: a join does not keep it.</summary>
+    /// <summary>
+    /// The page's own order again: a join does not keep it. Rows of the same moment follow
+    /// their numbers as SQL Server compares them, which is not how .NET does.
+    /// </summary>
     private static IEnumerable<T> Sort<T>(
         IEnumerable<T> rows, Func<T, MarketplaceReview> review, MarketplaceReviewStatus status) =>
         status == MarketplaceReviewStatus.PENDING
-            ? rows.OrderBy(r => review(r).CreatedAt)
-            : rows.OrderByDescending(r => review(r).DecidedAt).ThenByDescending(r => review(r).CreatedAt);
+            ? rows.OrderBy(r => review(r).CreatedAt).ThenBy(r => new SqlGuid(review(r).Id))
+            : rows.OrderByDescending(r => review(r).DecidedAt).ThenByDescending(r => review(r).CreatedAt)
+                .ThenBy(r => new SqlGuid(review(r).Id));
 
     private sealed record PreviousRemoval(Guid SellerId, string ItemTraceKey, AdminPreviousRemovalDto Removal);
 }
