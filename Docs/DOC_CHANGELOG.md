@@ -205,7 +205,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2026-12-31 (**T192 — v3.93:** §12.3.1: yönetici kararları tek işlemde, kaldırılan `RESERVED` ilanın incelemesi geri çekilir — ⚠, kapanacak ilana inceleme açılmaz — ⚠, yüksek hacim kuralı ve verilmekte olan siparişin sayılmaması — ⚠. §12.8: ilan denetiminin turu, hata davranışı — ⚠.)
+2026-12-31 (**T192 — v3.93:** §12.3.1: yönetici kararları tek işlemde, kaldırılan `RESERVED` ilanın incelemesi geri çekilir — ⚠, kapanacak ilana inceleme açılmaz — ⚠, yüksek hacim kuralı ve verilmekte olan siparişin sayılmaması — ⚠. §12.8: ilan denetiminin turu, hata davranışı — ⚠. Kapanış: hesap silinince satıcı incelemesi geri çekilir; kilitten önceki okumalarda da "yoğun"; hesap satırı alınamayan satıcı bütün ilanlarıyla kenara konur, denetim turu 10 saniyeyle sınırlı — ⚠; T197'nin hedefi §12.3.1 tablosunda.)
 
 2026-12-31 (**T220 — v3.92 (⚠ PARA):** §3.3 sweep sonrası iade TRON'da da geçerli; §3.3 "Transfer limitleri"nde depozit tavanına giren iadeler (kapanış); §3.3a webhook satırına index tahmini; §12.10 kanıt aramasında alıcı iadesinin iki göndereni; §12.10 "TRON'un ön koşulu" yapıldı; §12.13'te iki ön koşul karşılandı.)
 
@@ -365,7 +365,7 @@
 
 ## 06_DATA_MODEL.md
 
-2026-12-31 (**T192 — v6.75:** §2.19 ve §9.9: dört denetim kaydını yazan kod ve içeriği. §9.6: `PendingCloseReason` ve `HIGH_VOLUME` kuralları kodda. §9.10: yüksek hacim tanımının kenarları. Şema değişmedi.)
+2026-12-31 (**T192 — v6.75:** §2.19 ve §9.9: dört denetim kaydını yazan kod ve içeriği. §9.6: `PendingCloseReason` ve `HIGH_VOLUME` kuralları kodda. §9.10: yüksek hacim tanımının kenarları. Kapanış: §9.9 içerik kayıt türü başına tabloda, §9.11 ve §2.40 silinen hesabın satıcı incelemesi. Şema değişmedi.)
 
 2026-12-31 (**T220 — v6.74 (⚠ PARA):** §3.8 `EventIndex`: TRON'da tahmin olabilir, aynı satırda düzeltilir, 1.000.000.000 ve üstü bekleyen tahmindir; tekilliği tek başına indeks sağlamaz. `PlatformNetworkCost`: TRON'un sıcak cüzdan iadesinde boş kalır (kapanış). §9.7 `marketplace.tron.enabled` ön koşulları. Şema değişmedi, geçiş yok.)
 
@@ -458,7 +458,7 @@
 
 ## 07_API_DESIGN.md
 
-2026-12-31 (**T192 — v4.63:** AD53–AD59 kodda. Askıdaki yönetici, gerekçe uzunluğu, `expectedPrice`, karar cevabı, liste biçimi ve AD58'in iki ek gizlenme kodu yazıldı; seçimler ⚠ işaretli. §9.11 yetki satırları güncellendi.)
+2026-12-31 (**T192 — v4.63:** AD53–AD59 kodda. Askıdaki yönetici, gerekçe uzunluğu, `expectedPrice`, karar cevabı, liste biçimi ve AD58'in iki ek gizlenme kodu yazıldı; seçimler ⚠ işaretli. §9.11 yetki satırları güncellendi. Kapanış: `details.price` incelenen fiyattır, yoğunluk cevabı kilitten önceki okumaları da kapsar, aynı andaki satırların sırası sabit.)
 
 2026-12-31 (**T220 kapanışı — v4.62 (⚠ PARA):** §9.32: gönderilmemiş satırın göndereni; onaylı sweep sonrası alıcı iadesinde iki ağda da sıcak cüzdan. Uçlar değişmedi.)
 
@@ -723,7 +723,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2026-12-31 (**T192 (`plan/11_F10.md` v1.23):** T193'e not: yüksek hacim kuralı nasıl çağrılır; bekleyen siparişleri kapatmak T194'tedir. Ana dosya değişmedi.)
+2026-12-31 (**T192 (`plan/11_F10.md` v1.23):** T193'e not: yüksek hacim kuralı nasıl çağrılır; bekleyen siparişleri kapatmak T194'tedir. Kapanış: T193'e kilit şartı ve kilitsiz çağrının sonucu; T197'ye siparişteyken reddedilen ilan. Ana dosya değişmedi.)
 
 2026-12-31 (**T190 (`plan/11_F10.md` v1.22):** T191, T192, T193, T197'ye not: hangi geçiş ve kural sınıfı hazır, ikincisi yazılmaz. T210'a not: fiyat rehberinde satıcı payı. Kapanış: T193'e taze okuma şartı; T197'ye yöneticinin kaldırdığı ilanın teslim geri alınsa da açılmaması — ⚠; T210'a eksik olabilen liste. Ana dosya değişmedi.)
 

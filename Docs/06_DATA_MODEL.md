@@ -643,7 +643,7 @@ Bit bayrağı, sayı saklanır; bir incelemenin birden çok nedeni olabilir. `PR
 
 ### 2.40 MarketplaceReviewStatus *(T182)*
 
-`PENDING` · `APPROVED` · `REJECTED` · `WITHDRAWN` (karar verilmeden ilan kapandı)
+`PENDING` · `APPROVED` · `REJECTED` · `WITHDRAWN` (karar verilmeden ilan kapandı ya da satıcının hesabı silindi)
 
 ### 2.41 MarketplaceSellerFaultKind *(T182)*
 
@@ -2899,7 +2899,13 @@ Kategori `Marketplace`; hepsi seed'de yapılandırılmış gelir (**geldi**, T18
 
 **Geldi (T182):** yedi `AuditAction` değeri; listesi §2.19'da. Dördünü T192 yazar; ötekileri yazan kod henüz yoktur.
 
-**Yazılan (T192):** `UserId` satıcı, `ActorId` yönetici, IP adresi dolu. `EntityType` onay, ret ve satıcı kararında `MarketplaceReview`, kaldırmada `MarketplaceListing`. `NewValue`: yeni durum, fiyat ve Steam fiyatı ya da hacim, nedenler, yöneticinin notu. Aynı karar tekrar gelirse ikinci kayıt yazılmaz. `REJECTED` satıcı incelemesi onaya çevrilince önceki gerekçe `OldValue`'da kalır (inceleme satırında yenisi durur).
+**Yazılan (T192):** `UserId` satıcı, `ActorId` yönetici, IP adresi dolu. Aynı karar tekrar gelirse ikinci kayıt yazılmaz.
+
+| Kayıt | `EntityType` | `OldValue` | `NewValue` |
+|---|---|---|---|
+| `MARKETPLACE_LISTING_APPROVED`, `MARKETPLACE_LISTING_REJECTED` | `MarketplaceReview` | İncelemenin ve ilanın önceki durumu | İncelemenin ve ilanın yeni durumu, ilan ve varsa süren sipariş numarası, fiyat, Steam fiyatı, nedenler, not |
+| `MARKETPLACE_LISTING_REMOVED` | `MarketplaceListing` | İlanın önceki durumu | İlanın yeni durumu, varsa süren sipariş numarası, fiyat, not |
+| `MARKETPLACE_SELLER_REVIEW_DECIDED` | `MarketplaceReview` | Önceki durum ve önceki gerekçe: ret onaya çevrilince inceleme satırında yenisi durur | Yeni durum, incelemenin açıldığı andaki satış sayısı ve tutarı, not |
 
 Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin onayı bugünkü `OUTBOUND_TRANSFER_APPROVED` ile yazılır (`EntityType = Transaction`: o anda ödeme kaydı yoktur).
 
@@ -2936,6 +2942,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 | Kayıt | İşlem |
 |---|---|
 | Açık ilanlar | `CLOSED / ACCOUNT_DELETED`; siparişi az önce bitmiş `RESERVED` ilan da (`ActiveOrderId` ve `PendingCloseReason` boşalır). İlana ait `PENDING` inceleme `WITHDRAWN` olur |
+| Satıcının kendi `PENDING` incelemesi | `WITHDRAWN` olur, `ActiveSellerReviewId` boşalır (T192). Sonuçlanmış inceleme değişmez |
 | Bütün ilanlar | `ItemCertificate` ve `ItemAssetId` saklanır: eşyanın kaydıdır, anonimleşen `User` satırına bağlı kalır |
 | `MarketplaceAccount` | `PublicId` yeni rastgele değerle değişir (eski bağlantılar 404 olur), ölçüler sıfırlanır (iki örnek sayısı, ortalama onay süresi, teslim oranı, tamamlanan satış); yasak ve olay kayıtları kalır |
 | Dönüşmeyen siparişler | `SellerPayoutAddress` / `BuyerRefundAddress` içinden silinen kişiye ait olan ve `BuyerTradeUrl` boşaltılır |
