@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2026-12-31, T192; dal `task/T192-incelemeler`; bağımsız doğrulama bekliyor):** **120 aktif / 199 çözülmüş** (dosyanın kendi `awk`'iyle). Bir yeni satır §16'da: `SuspendedAdminKeepsAdminEndpoints` 🟡. Kapanan satır yok. **Açık 🔴 YOK**.
+> **Durum (2026-12-31, T192; dal `task/T192-incelemeler`; PR #467; bağımsız doğrulama bekliyor):** **120 aktif / 199 çözülmüş** (dosyanın kendi `awk`'iyle). Bir yeni satır §16'da: `SuspendedAdminKeepsAdminEndpoints` 🟡. Kapanan satır yok. **Açık 🔴 YOK**.
 >
 > **Durum (2026-12-31, T190 kapanışı; dal `task/T190-satisa-koyma`; doğrulama tur 1 PASS; PR #466):** **119 aktif / 199 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni satır §16'da: `TradeCheckRepeatsWhileSteamIsDown` 🟡 (pazar yeri açılmadan önce), `TradeCheckClientLogsSteamId` ⚪. Kapanan satır yok. **Açık 🔴 YOK**.
 >

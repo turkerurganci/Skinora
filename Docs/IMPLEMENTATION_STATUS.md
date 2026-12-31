@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T192 ⏳ (dal `task/T192-incelemeler`; F10 G6; ⚠ PARA): ilan ve satıcı incelemeleri, sunucu tarafı. Yedi yönetici ucu (AD53–AD59), sonradan gelen Steam fiyatının ilan denetimi ve yüksek hacim kuralı. Karar, denetim kaydı ve satıcı bildirimi tek işlemde, satıcının hesap kilidi altında yazılır. Geçiş yok. Bağımsız doğrulama bekliyor.
+**Son güncelleme:** 2026-12-31 — T192 ⏳ (PR #467; F10 G6; ⚠ PARA): ilan ve satıcı incelemeleri, sunucu tarafı. Yedi yönetici ucu (AD53–AD59), sonradan gelen Steam fiyatının ilan denetimi ve yüksek hacim kuralı. Karar, denetim kaydı ve satıcı bildirimi tek işlemde, satıcının hesap kilidi altında yazılır. Geçiş yok. Bağımsız doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -428,7 +428,7 @@
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
 | T190 | Satışa koyma ve yeniden açma | ✓ Tamamlandı — PR #466, doğrulama tur 1 PASS (2026-12-31) |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
-| T192 | İlan ve satıcı incelemeleri | ⏳ Devam ediyor |
+| T192 | İlan ve satıcı incelemeleri | ⏳ Devam ediyor — PR #467 |
 | T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
 | T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⬚ Bekliyor |
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
