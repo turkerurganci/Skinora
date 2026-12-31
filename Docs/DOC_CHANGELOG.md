@@ -572,6 +572,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2026-12-31 (**fiyat okuması notları ve Ethereum yedek sağlayıcısı — v3.90:** §3.7.1, §8, §9.1: Ethereum yedeği deneme ağında Ankr (29 Kasım 2026'dan beri), canlı ağda canlıya çıkarken seçilir ve geçmiş blok okuması önce ölçülür (öneriyle kaydedildi — ⚠); `DEPLOY_RUNBOOK.md` §B, §J.1, §O ve `.env.example` açıklaması aynı. §11.9: "bütün fiyatları durduramaz" sözü servis sık yeniden başlamadıkça geçerlidir; çok ad 429 alırken bakan satıcının beklemesi ve günlük ~96 ürün; uygulama saati geri alınırsa okuma durur. §11.10 Ö9: iki sayfalı envanter. Ürün davranışı değişmedi.)
+
 2026-12-31 (**T220 — v3.89 (⚠ PARA):** §3.1a "İade — sweep'ten sonra" satırı: iade artık kendiliğinden sıcak cüzdandan gider (kapanış); §3.3'e "Sweep sonrası alıcı iadesi" satırı (ödeme ucu, `transferType`, sweep durumuna göre davranış); §3.1a TRON kesintisi değişmedi; §3.3c sayılan türler; §3.4: iki bilinen boşluk kapandı — tahmin kapattığı transfer bekletilir, bellek kaybında tek satır (`eventIndexGuessed`, `transactionTransfers`, 425 `TRANSFER_INDEX_NOT_KNOWN`); §3.7.6 TRON notu.)
 
 2026-12-31 (**T190 — v3.88:** §11.9 sıra: bakılan ürünleri MK7 bildirir, satıcı başına 5 dakikada en çok 20 — ⚠. §11 durum satırı.)
