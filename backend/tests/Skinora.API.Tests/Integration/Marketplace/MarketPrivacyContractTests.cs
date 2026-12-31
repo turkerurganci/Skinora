@@ -253,6 +253,19 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     [Fact]
     public async Task Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID()
     {
+        // Every server of the process shares one logger, and one closing in another test
+        // silences it. What was written is checked each time; a silenced run proves too little.
+        var isWhole = false;
+        for (var attempt = 0; attempt < 3 && !isWhole; attempt++)
+        {
+            if (attempt > 0) Restart();
+            isWhole = CheckLog(await LogOfRequestsAsync());
+        }
+        Assert.True(isWhole, "The requests or the last refusal were not logged in three runs.");
+    }
+
+    private async Task<string> LogOfRequestsAsync()
+    {
         var log = new StringWriter();
         var before = Console.Out;
         Console.SetOut(TextWriter.Synchronized(log));
@@ -266,25 +279,28 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         {
             Console.SetOut(before);
         }
+        return log.ToString();
+    }
 
-        var lines = log.ToString().Split('\n').Where(l => l.Contains("/market/", StringComparison.Ordinal)).ToList();
-        // Requests and the refusal over the limit were logged, so the check below has something to look at.
-        Assert.Contains(lines, l => l.Contains("/api/v1/market/products", StringComparison.Ordinal));
-        Assert.Contains(lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal));
-        Assert.DoesNotContain("zqxsearch", log.ToString(), StringComparison.OrdinalIgnoreCase);
+    /// <returns>Whether the log reaches from the first requests to the refusal of the last one.</returns>
+    private bool CheckLog(string log)
+    {
+        var lines = log.Split('\n').Where(l => l.Contains("/market/", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain("zqxsearch", log, StringComparison.OrdinalIgnoreCase);
         // A SteamID the visitor typed into the address himself is the only one a path can hold.
         Assert.DoesNotContain(lines, l => l.Contains(_seller.SteamId, StringComparison.Ordinal)
             && !l.Contains($"/market/products/{_seller.SteamId}", StringComparison.Ordinal)
             && !l.Contains($"/market/sellers/{_seller.SteamId}", StringComparison.Ordinal));
-        Assert.DoesNotContain(RawName, log.ToString(), StringComparison.Ordinal);
-        // T190 (O7) — the selling endpoints were asked with these numbers. The refusal is looked for:
-        // request lines go through the process-wide logger, which a host closing in another test silences.
-        Assert.Contains(lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
-            && l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
-        Assert.All(_ownItems, id => Assert.DoesNotContain(id, log.ToString(), StringComparison.Ordinal));
-        Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(RawName, log, StringComparison.Ordinal);
+        // T190 (O7) — the selling endpoints were asked with these numbers.
+        Assert.All(_ownItems, id => Assert.DoesNotContain(id, log, StringComparison.Ordinal));
+        Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log, StringComparison.OrdinalIgnoreCase);
         var certificate = SellingStandIns.Item(OwnItem).AssetProperties[0].StringValue!;
-        Assert.DoesNotContain(certificate, log.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(certificate, log, StringComparison.OrdinalIgnoreCase);
+
+        return lines.Any(l => l.Contains("/api/v1/market/products", StringComparison.Ordinal))
+            && lines.Any(l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
+                && l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
     }
 
     [Fact]

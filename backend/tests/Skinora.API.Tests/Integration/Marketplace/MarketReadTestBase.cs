@@ -51,6 +51,14 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
 
     public void Dispose() => _host?.Dispose();
 
+    /// <summary>The next request starts a new server, with nothing counted yet.</summary>
+    protected void Restart()
+    {
+        _host?.Dispose();
+        _host = null;
+        LimiterStore = new InMemoryRateLimiterStore();
+    }
+
     protected override async Task SeedAsync(AppDbContext context)
     {
         await MarketplaceSeed.OpenAsync(context);
