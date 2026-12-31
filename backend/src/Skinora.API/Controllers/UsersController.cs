@@ -646,7 +646,11 @@ public sealed class UsersController : ControllerBase
                 result.Network.ToString(),
                 result.UpdatedAt!.Value,
                 result.ActiveTransactionsUsingOldAddress,
-                result.ChecksumVerified)),
+                result.ChecksumVerified,
+                role == WalletRole.Seller
+                    ? await HttpContext.RequestServices.GetRequiredService<IPayoutAddressListingImpact>()
+                        .CountAsync(userId, result.Network, cancellationToken)
+                    : null)),
 
             WalletUpdateStatus.UserNotFound => Unauthorized(),
 

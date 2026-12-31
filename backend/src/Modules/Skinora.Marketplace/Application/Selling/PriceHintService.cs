@@ -82,11 +82,7 @@ public sealed class PriceHintService : IPriceHintService
             await AskForPricesAsync(sellerId, asked, products, terms.Now, cancellationToken);
 
         var productIds = products.Values.Select(p => p.Id).ToList();
-        var cheapest = await _publication.PublishedListings(terms)
-            .Where(o => productIds.Contains(o.Listing.ProductId) && o.Listing.SellerId != sellerId)
-            .GroupBy(o => o.Listing.ProductId)
-            .Select(g => new { ProductId = g.Key, Price = g.Min(o => o.Listing.Price) })
-            .ToDictionaryAsync(g => g.ProductId, g => g.Price, cancellationToken);
+        var cheapest = await _publication.CheapestByOthersAsync(terms, sellerId, productIds, cancellationToken);
 
         return SellingAnswer<PriceHintsDto>.Of(new PriceHintsDto(asked.Select(a =>
         {

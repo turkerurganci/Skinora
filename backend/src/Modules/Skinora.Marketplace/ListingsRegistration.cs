@@ -19,6 +19,9 @@ internal static class ListingsRegistration
         services.AddScoped<IListingPublication, ListingPublication>();
         services.AddScoped<IMarketplaceBrowseService, MarketplaceBrowseService>();
         services.AddScoped<ListingTransitions>();
+        services.AddScoped<ListingsHiddenNotices>();
+        services.AddScoped<MarketplaceListingLifetimeJob>();
+        services.AddHostedService<MarketplaceListingLifetimeJobRegistrar>();
         services.AddScoped<IItemReservationGuard, ItemReservationGuard>();
         return services;
     }

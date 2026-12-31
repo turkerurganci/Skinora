@@ -35,6 +35,8 @@ public sealed class MarketSellingAnswerTests
     [InlineData("STEAM_ACCOUNT_LIMITED", 403)]
     [InlineData("STEAM_ACCOUNT_TOO_NEW", 403)]
     [InlineData("SANCTIONS_MATCH", 403)]
+    [InlineData("LISTING_NOT_FOUND", 404)]
+    [InlineData("LISTING_HAS_ORDER", 409)]
     public async Task A_Refusal_Has_Its_Documented_Status(string code, int status)
     {
         var publisher = new Mock<IListingPublisher>();

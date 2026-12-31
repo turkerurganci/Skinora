@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Listings;
-using Skinora.Marketplace.Application.Pricing;
 using Skinora.Marketplace.Application.SteamReads;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
@@ -37,12 +36,6 @@ public sealed class ListingPublisher : IListingPublisher
 {
     public const int MaxItems = 100;
 
-    /// <summary>
-    /// After this many unexpected errors in a row the rest is not tried: with the
-    /// database gone, a hundred items would each wait for their own timeout.
-    /// </summary>
-    private const int MaxFailuresInARow = 3;
-
     private readonly AppDbContext _db;
     private readonly SellerEntry _entry;
     private readonly IMarketplaceTermsProvider _terms;
@@ -52,6 +45,7 @@ public sealed class ListingPublisher : IListingPublisher
     private readonly IProductCatalog _catalog;
     private readonly IMarketplaceAccounts _accounts;
     private readonly ListingTransitions _listings;
+    private readonly ListingReviewCheck _reviews;
     private readonly TimeProvider _clock;
     private readonly ILogger<ListingPublisher> _logger;
 
@@ -65,6 +59,7 @@ public sealed class ListingPublisher : IListingPublisher
         IProductCatalog catalog,
         IMarketplaceAccounts accounts,
         ListingTransitions listings,
+        ListingReviewCheck reviews,
         TimeProvider clock,
         ILogger<ListingPublisher> logger)
     {
@@ -77,6 +72,7 @@ public sealed class ListingPublisher : IListingPublisher
         _catalog = catalog;
         _accounts = accounts;
         _listings = listings;
+        _reviews = reviews;
         _clock = clock;
         _logger = logger;
     }
@@ -264,16 +260,11 @@ public sealed class ListingPublisher : IListingPublisher
         SellableItem item, decimal price, IReadOnlyCollection<BlockchainNetwork> networks, Guid? listingId,
         IReadOnlySet<string> inSale, MarketplaceTerms terms)
     {
-        // Only a listing opened again can accept no network that is still open here. It
-        // goes back hidden, and appears when the network opens.
-        var minimums = terms.Networks.Where(n => networks.Contains(n.Network)).Select(n => n.MinPrice).ToList();
         var reason =
             inSale.Contains(item.Source.AssetId) ? SellingCodes.InPrivateSale
             : item.Problem == ItemProblem.TradeLocked ? TransactionErrorCodes.ItemNotTradeable
             : item.Problem == ItemProblem.NotTraceable ? TransactionErrorCodes.ItemNotTraceable
-            : price < terms.MinPrice || price > terms.MaxPrice ? TransactionErrorCodes.PriceOutOfRange
-            : minimums.Count > 0 && minimums.All(minimum => price < minimum) ? TransactionErrorCodes.NetworkMinAmountNotMet
-            : null;
+            : ListingReviewCheck.PriceProblem(price, networks, terms);
         return reason is null
             ? (null, new Candidate(item, item.Listed!, price, networks, listingId))
             : (Placement.Refused(reason), null);
@@ -283,7 +274,7 @@ public sealed class ListingPublisher : IListingPublisher
 
     /// <summary>Fills the empty rows, one transaction each.</summary>
     /// <returns>Null when the rows are the answer. A refusal when nothing went on sale and the seller, not an item, is why.</returns>
-    private async Task<Stop?> PlaceAllAsync(
+    private async Task<SellerRowWriter.Stop?> PlaceAllAsync(
         Guid sellerId, Placement?[] rows, Candidate?[] candidates, IReadOnlyList<PayoutAddress> addresses,
         MarketplaceTerms terms, CancellationToken cancellationToken)
     {
@@ -291,50 +282,14 @@ public sealed class ListingPublisher : IListingPublisher
         // Before the first lock: products come before listings in the lock order.
         var products = await _catalog.EnsureAsync(
             candidates.OfType<Candidate>().Select(c => c.Item).ToList(), cancellationToken);
-
-        Stop? stop = null;
-        var placed = false;
-        var failures = 0;
-        for (var i = 0; i < rows.Length; i++)
-        {
-            if (candidates[i] is not { } candidate) continue;
-            if (stop is null)
-            {
-                try
-                {
-                    (rows[i], stop) = await DeadlockRetry.RunAsync(
-                        ct => PlaceAsync(sellerId, candidate, products[candidate.Item.Name], addresses, terms, ct),
-                        cancellationToken);
-                    failures = 0;
-                    placed |= rows[i]?.Reason is null && stop is null;
-                }
-                catch (Exception ex) when (DeadlockRetry.IsDeadlockVictim(ex))
-                {
-                    stop = new Stop(new SellerBlocker(SellingCodes.Busy), SellerEntry.BusyRetrySeconds);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // Only the type: SQL Server repeats the item's number in its messages.
-                    _logger.LogError(
-                        "An item could not be put on sale for user {UserId}: {ErrorType}.", sellerId, ex.GetType().Name);
-                    rows[i] = Placement.Refused(SellingCodes.UnexpectedError);
-                    if (++failures == MaxFailuresInARow)
-                    {
-                        // Not a refusal of the seller: every row says so itself.
-                        for (var rest = i + 1; rest < rows.Length; rest++)
-                            rows[rest] ??= Placement.Refused(SellingCodes.UnexpectedError);
-                        return null;
-                    }
-                }
-            }
-            if (stop is null) continue;
-            if (stop.Reason is null || !placed) return stop;
-            rows[i] = Placement.Refused(stop.Reason.Code);
-        }
-        return null;
+        return await SellerRowWriter.WriteAsync(
+            rows,
+            (i, ct) => PlaceAsync(sellerId, candidates[i]!, products[candidates[i]!.Item.Name], addresses, terms, ct),
+            (_, code) => Placement.Refused(code), row => row.Reason is null,
+            _logger, sellerId, cancellationToken);
     }
 
-    private async Task<(Placement? Row, Stop? Stop)> PlaceAsync(
+    private async Task<(Placement? Row, SellerRowWriter.Stop? Stop)> PlaceAsync(
         Guid sellerId, Candidate candidate, MarketplaceProduct product, IReadOnlyList<PayoutAddress> addresses,
         MarketplaceTerms terms, CancellationToken cancellationToken)
     {
@@ -346,11 +301,11 @@ public sealed class ListingPublisher : IListingPublisher
         var item = candidate.Listed;
         var now = _clock.GetUtcNow().UtcDateTime;
         if (await _conditions.ReadAsync(sellerId, terms, cancellationToken) is not { } seller)
-            return (null, Stop.AccountGone);
+            return (null, SellerRowWriter.Stop.AccountGone);
         if (!await _terms.IsOpenAsync(cancellationToken))
-            return (null, new Stop(new SellerBlocker(SellingCodes.Closed)));
+            return (null, new SellerRowWriter.Stop(new SellerBlocker(SellingCodes.Closed)));
         if (seller.AccountBlockers(terms).FirstOrDefault() is { } blocker)
-            return (null, new Stop(blocker));
+            return (null, new SellerRowWriter.Stop(blocker));
 
         // The job that ends listings by time may be late; the row would hold the item.
         var expired = await _db.Set<MarketplaceListing>()
@@ -376,7 +331,8 @@ public sealed class ListingPublisher : IListingPublisher
             if (closed is null) return (Placement.Refused(SellingCodes.NotFound), null);
         }
 
-        var (review, checkedPrice) = await CheckAsync(seller, candidate, closed, product, terms, now, cancellationToken);
+        var (review, checkedPrice) = await _reviews.ForPublishingAsync(
+            seller, item.TraceKey, candidate.Item.Name, candidate.Price, closed, product, terms, now, cancellationToken);
         var expiresAt = now.AddDays(terms.ListingLifetimeDays);
         var id = closed?.Id ?? Guid.NewGuid();
         if (closed is null)
@@ -413,37 +369,6 @@ public sealed class ListingPublisher : IListingPublisher
             : Placement.Published(id, HiddenReasons.Of(seller, addresses, candidate.Price, candidate.Networks, terms)), null);
     }
 
-    /// <summary>⚠ PARA — whether an admin must look first (02 §24.2, §24.8).</summary>
-    /// <returns>The review with all of its reasons, or the price that passed the Steam check; null when it could not be made yet.</returns>
-    private async Task<(ListingReviewRequest? Review, decimal? CheckedPrice)> CheckAsync(
-        SellerState seller, Candidate candidate, MarketplaceListing? closed, MarketplaceProduct product,
-        MarketplaceTerms terms, DateTime now, CancellationToken cancellationToken)
-    {
-        var price = candidate.Price;
-        var steamPrice = SteamPriceRules.UsablePrice(product, now);
-        var approved = closed?.ApprovedReasons ?? 0;
-
-        var removedAt = await _db.Set<MarketplaceListing>()
-            .Where(l => l.SellerId == seller.User.Id
-                && l.CloseReason == MarketplaceListingCloseReason.ADMIN_REMOVED
-                && l.ItemTraceKey == candidate.Listed.TraceKey)
-            .MaxAsync(l => l.ClosedAt, cancellationToken);
-        // An approval covers the removals before it, not one made since.
-        if (closed?.PublishedAt is not { } publishedAt || removedAt > publishedAt)
-            approved &= ~MarketplaceReviewReason.PREVIOUSLY_REMOVED;
-
-        var reasons = ListingReviewRules.WithoutApproved(
-            ListingReviewRules.PriceReasons(price, steamPrice, terms)
-            | ListingReviewRules.DormantReason(price, seller.User.CompletedTransactionCount, seller.User.CreatedAt, terms)
-            | (removedAt is null ? 0 : MarketplaceReviewReason.PREVIOUSLY_REMOVED),
-            price, approved, closed?.ApprovedPriceCeiling);
-
-        const MarketplaceReviewReason aboutPrice = MarketplaceReviewReason.PRICE_ABOVE | MarketplaceReviewReason.PRICE_BELOW;
-        return (
-            reasons == 0 ? null : new ListingReviewRequest(reasons, price, steamPrice, candidate.Item.Name),
-            steamPrice is not null && (reasons & aboutPrice) == 0 ? price : null);
-    }
-
     /// <param name="ListingId">The closed listing to open again; null for a new one.</param>
     private sealed record Candidate(
         SellableItem Item, ListedItem Listed, decimal Price, IReadOnlyCollection<BlockchainNetwork> Networks, Guid? ListingId);
@@ -462,15 +387,5 @@ public sealed class ListingPublisher : IListingPublisher
 
         public static Placement AlreadyListed(Guid listingId) =>
             new("NOT_PUBLISHED", listingId, [], [], TransactionErrorCodes.ItemAlreadyListed);
-    }
-
-    /// <summary>Why no further item is tried.</summary>
-    /// <param name="Reason">Null when the account itself is gone.</param>
-    private sealed record Stop(SellerBlocker? Reason, int RetryAfterSeconds = 0)
-    {
-        public static readonly Stop AccountGone = new((SellerBlocker?)null);
-
-        public SellingAnswer<T> To<T>() where T : class =>
-            Reason is null ? SellingAnswer<T>.Gone : SellingAnswer<T>.Refused(Reason, RetryAfterSeconds);
     }
 }

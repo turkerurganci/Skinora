@@ -28,6 +28,23 @@ public interface IListingPublication
     IQueryable<SellableNetwork> SellableNetworks(MarketplaceTerms terms);
 }
 
+/// <summary>T191 — questions the seller's pages share, over the one rule above.</summary>
+public static class ListingPublicationQueries
+{
+    /// <summary>The cheapest offer of anybody but this seller that can be bought now, by product.</summary>
+    public static Task<Dictionary<Guid, decimal>> CheapestByOthersAsync(
+        this IListingPublication publication, MarketplaceTerms terms, Guid sellerId,
+        IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(publication);
+        return publication.PublishedListings(terms)
+            .Where(o => productIds.Contains(o.Listing.ProductId) && o.Listing.SellerId != sellerId)
+            .GroupBy(o => o.Listing.ProductId)
+            .Select(g => new { ProductId = g.Key, Price = g.Min(o => o.Listing.Price) })
+            .ToDictionaryAsync(g => g.ProductId, g => g.Price, cancellationToken);
+    }
+}
+
 /// <summary>A listing on sale. Never leaves the server; answers use <c>MarketplaceBrowseDtos</c>.</summary>
 public sealed class PublishedListing
 {

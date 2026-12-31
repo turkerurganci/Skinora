@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Skinora.Users.Application.Wallet;
 
 /// <summary>
@@ -39,12 +41,17 @@ public sealed record UpdateWalletRequest(
 /// mixed-case EIP-55 Ethereum address); <c>false</c> when an all-lowercase /
 /// all-uppercase Ethereum address was accepted on the user's confirmation.
 /// </param>
+/// <param name="MarketListingsAffected">
+/// T191 (07 §13.9) — marketplace listings that wait for the new payout address. Left out
+/// of the body without an open listing, so P2P's answer is what it was.
+/// </param>
 public sealed record UpdateWalletResponse(
     string WalletAddress,
     string Network,
     DateTime UpdatedAt,
     int ActiveTransactionsUsingOldAddress,
-    bool ChecksumVerified);
+    bool ChecksumVerified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MarketListingsAffected = null);
 
 /// <summary>
 /// One saved address in <c>GET /users/me</c> <c>wallets[]</c> (07 §5.1, T146).

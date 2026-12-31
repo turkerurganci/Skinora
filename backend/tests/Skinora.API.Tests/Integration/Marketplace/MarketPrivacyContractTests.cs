@@ -84,6 +84,29 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         ];
     }
 
+    /// <summary>
+    /// MK9–MK11, MK13, MK14, MK17 and MK18 (T191), as <see cref="SellingRequestsAsync"/>. MK11
+    /// comes last: it takes the listing down.
+    /// </summary>
+    private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> PanelRequestsAsync(
+        Guid userId, HttpStatusCode expected = HttpStatusCode.OK, HttpStatusCode removed = HttpStatusCode.OK)
+    {
+        var assetIds = string.Join(',', _ownItems.Append(UnknownItem));
+        var price = new { listingId = _listing.Id, price = "61.00", expectedPrice = "52.00" };
+        return
+        [
+            ("prices", expected, await SendAsync(
+                HttpMethod.Put, "market/listings/prices", new { preview = true, mode = "SET", items = new[] { price } }, userId)),
+            ("extend", expected, await PostAsync("market/listings/extend", new { listingIds = new[] { _listing.Id } }, userId)),
+            ("selling", HttpStatusCode.OK, await GetAsync("market/selling", userId: userId)),
+            ("selling/listings", HttpStatusCode.OK, await GetAsync($"market/selling/listings?assetIds={assetIds}", userId: userId)),
+            ("availability", expected, await SendAsync(
+                HttpMethod.Put, "market/selling/availability", new { isSelling = true }, userId)),
+            ("selling/reopen", expected, await SendAsync(HttpMethod.Post, "market/selling/reopen", null, userId)),
+            ("remove", removed, await SendAsync(HttpMethod.Delete, $"market/listings/{_listing.Id}", null, userId)),
+        ];
+    }
+
     /// <summary>Every kind of answer the public endpoints give.</summary>
     private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> RequestsAsync()
     {
@@ -117,6 +140,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         }
         answers.AddRange(await SellingRequestsAsync(_seller.Id));
         answers.AddRange(await SellingRequestsAsync(_otherSeller.Id));
+        answers.AddRange(await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound));
+        answers.AddRange(await PanelRequestsAsync(_seller.Id));
         foreach (var path in new[] { "market/status", "market/products", product, seller })
             await Ask(path, HttpStatusCode.Forbidden, country: Banned);
         for (var i = 0; i < 60; i++)
@@ -128,6 +153,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         foreach (var path in new[] { "market/products", product, seller })
             await Ask(path, HttpStatusCode.ServiceUnavailable);
         answers.AddRange(await SellingRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
+        answers.AddRange(await PanelRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
         return answers;
     }
 
@@ -169,6 +195,28 @@ public class MarketPrivacyContractTests : MarketReadTestBase
                 .Select(r => (r.GetProperty("reason").GetString(), r.GetProperty("listingId").ValueKind))
                 .Distinct().Select(r => r.ValueKind == JsonValueKind.Null ? r.Item1 : "listing named"));
         Assert.Equal("NOT_FOUND", others[4].Answer.Data.GetProperty("results")[0].GetProperty("reason").GetString());
+    }
+
+    /// <summary>T191 — the same for the panel: the listing is on sale, and he is told it does not exist.</summary>
+    [Fact]
+    public async Task Another_Sellers_Panel_Does_Not_Know_The_Listing()
+    {
+        var others = await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound);
+
+        Assert.All(others, a => Assert.True(a.Expected == a.Answer.Status, $"{a.Name}: {a.Answer.Body}"));
+        var price = others[0].Answer.Data.GetProperty("results")[0];
+        Assert.Equal(("NOT_FOUND", JsonValueKind.Null, JsonValueKind.Null), (
+            price.GetProperty("reason").GetString(), price.GetProperty("oldPrice").ValueKind, price.GetProperty("newPrice").ValueKind));
+        Assert.Equal("NOT_FOUND", others[1].Answer.Data.GetProperty("skipped")[0].GetProperty("reason").GetString());
+        Assert.Equal(0, others[2].Answer.Data.GetProperty("listingCount").GetInt32());
+        Assert.Equal(0, others[3].Answer.Data.GetProperty("totalCount").GetInt32());
+        Assert.All(others, a => Assert.DoesNotContain(_listing.ItemAssetId, a.Answer.All, StringComparison.Ordinal));
+
+        // Nothing of the owner's changed.
+        var own = await PanelRequestsAsync(_seller.Id);
+        Assert.Equal("CHANGED", own[0].Answer.Data.GetProperty("results")[0].GetProperty("outcome").GetString());
+        Assert.Equal(3, own[3].Answer.Data.GetProperty("totalCount").GetInt32());
+        Assert.Equal("SELLER_REMOVED", own[6].Answer.Data.GetProperty("closeReason").GetString());
     }
 
     [Fact]
@@ -288,6 +336,34 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Fields(selling[3].Answer.Data.GetProperty("results")[0], "assetId", "outcome", "listingId", "hiddenReasons",
             "reviewReasons", "reason");
         Fields(selling[4].Answer.Data.GetProperty("results")[0], "listingId", "outcome", "hiddenReasons", "reviewReasons", "reason");
+
+        // T191 — the seller's panel.
+        await ChangeAsync(async db =>
+        {
+            db.Set<MarketplaceAccount>().Single(a => a.UserId == _seller.Id).IsSelling = false;
+            var ordered = db.Set<MarketplaceListing>().First(l => l.SellerId == _seller.Id && l.Id != _listing.Id);
+            db.Add(MarketplaceSeed.Order(ordered, _otherSeller.Id));
+            await Task.CompletedTask;
+        });
+        var panel = await PanelRequestsAsync(_seller.Id);
+        string[] reason = ["code", "until", "count", "conditions", "canReopen"];
+        Fields(panel[0].Answer.Data, "results");
+        Fields(panel[0].Answer.Data.GetProperty("results")[0], "listingId", "outcome", "oldPrice", "newPrice", "reason");
+        Fields(panel[1].Answer.Data, "extendedCount", "expiresAt", "skipped");
+        var overview = panel[2].Answer.Data;
+        Fields(overview, "isSelling", "hiddenReasons", "pendingOrders", "listedValue", "awaitingSettlementTotal",
+            "averageApprovalSeconds", "reputationScore", "hasExternalNotificationChannel", "listingCount",
+            "listingCountByNetwork", "openOrderCount");
+        Fields(overview.GetProperty("hiddenReasons")[0], reason);
+        Fields(overview.GetProperty("pendingOrders")[0], "orderId", "number", "itemName", "approvalRemainingSeconds");
+        Fields(overview.GetProperty("listingCountByNetwork")[0], "network", "count");
+        Fields(panel[3].Answer.Data, page);
+        Fields(panel[3].Answer.Data.GetProperty("items")[0], "listingId", "assetId", "itemSlug", "name", "exterior",
+            "imageUrl", "wear", "status", "isCheapest", "hiddenReasons", "closeReason", "closeNote", "canReopen", "price",
+            "cheapestOtherPrice", "expiresAt", "networks", "activeOrderId");
+        Fields(panel[4].Answer.Data, "isSelling", "hiddenReasons");
+        Fields(panel[5].Answer.Data, "visibleCount", "hiddenReasons");
+        Fields(panel[6].Answer.Data, "status", "closeReason");
     }
 
     private static void Fields(JsonElement value, params string[] names) =>
