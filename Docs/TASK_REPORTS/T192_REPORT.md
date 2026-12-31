@@ -1,6 +1,6 @@
 # T192 — İlan ve satıcı incelemeleri
 
-**Faz:** F10 (G6) | **Durum:** ⏳ Devam ediyor — yapım bitti, bağımsız doğrulama bekliyor | **Tarih:** 2026-12-31
+**Faz:** F10 (G6) | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS (2026-12-31) | **Tarih:** 2026-12-31
 
 ---
 
@@ -52,7 +52,61 @@
 
 **Geç gelen fiyat, ilanın bu arada değiştiği hâller:** kapanmış, kaldırılmış, süresi dolmuş, fiyatı değişmiş, siparişe girmiş: `What_Changes_Before_The_Lock_Is_Seen`, `A_Result_For_The_Old_Price_Never_Meets_The_New_One`, `A_Listing_That_Is_Not_On_Sale_Is_Left_Alone`, `A_Reserved_Listing_Keeps_Its_Order`. Tek ilanın hatası: `One_Listings_Error_Stops_Neither_The_Others_Nor_The_Run`.
 
-## Test Sonuçları
+## Kapanış (doğrulama tur 1 PASS sonrası)
+
+Doğrulama `fe52c9ee` üzerinde PASS verdi; S1, S2 ve S3 bulgu yok, dokuz S4 not var. Hepsi burada kapatıldı ya da sahibi yazıldı.
+
+| Not | Ne yapıldı | Kanıt |
+|---|---|---|
+| N1. Siparişteyken reddedilen ilan, teslim geri alınınca yeniden açılabilir (bugün ulaşılamaz) | T197'nin plan notu `ADMIN_REMOVED` ile birlikte `REVIEW_REJECTED`'ı da kapsar; 05 §12.3.1 tablosu hedefi söyler | `plan/11_F10.md` |
+| N2. Silinen hesabın satıcı incelemesi listede kalıyordu | Bekleyen satıcı incelemesi de `WITHDRAWN` olur, `ActiveSellerReviewId` boşalır; AD54'te görünmez, karar 409 `REVIEW_NOT_PENDING` alır. Sonuçlanmış inceleme değişmez | `Deleting_The_Account_Withdraws_The_Sellers_Own_Review` (önce kırmızı), `Deleting_The_Account_Keeps_A_Decided_Review` |
+| N3. Hesap satırı tutulan satıcı fiyat denetiminde sırayı tıkıyordu | Satıcı bütün ilanlarıyla 5 dakika kenara konur; yerine öteki satıcıların ilanları **aynı turda** alınır. Hata ilanın kendisindeyse yalnız o ilan kenara konur. Tur 10 saniyeyle sınırlı, hesap satırı en çok 2 saniye beklenir (⚠) | `A_Held_Seller_With_Many_Listings_Does_Not_Stop_The_Others`, `A_Round_Ends_When_Its_Time_Is_Up` (ikisi de önce kırmızı), `An_Error_With_One_Listing_Does_Not_Set_Its_Seller_Aside` |
+| N4. Kilitten önceki okumada zaman aşımı 500 oluyordu | Dört kararda da 503 `MARKET_BUSY`; başka veritabanı hatası aynı kalır | `A_Row_Held_Too_Long_Before_The_Lock_Is_Busy` (beş hâl, önce kırmızı), `Another_Database_Error_Before_The_Lock_Is_Not_Called_Busy` |
+| N5. Tekrarlanan onayın 409'u yanıltıcı fiyat gösteriyordu | `details.price` karşılaştırılan (incelenen) fiyattır; 07 §13.8'de yazılı | `A_Repeated_Approval_Is_Told_The_Reviewed_Price` (önce kırmızı) |
+| N6. Eşit zamanlı satırların sırası | `Id` ile sabit, SQL Server'ın karşılaştırmasıyla (`SqlGuid`): sayfa içi sıra sayfaların kesildiği sıradır. Sorgu sayısı: backlog `AdminMarketListQueriesPerRow` ⚪ | `Rows_Of_The_Same_Moment_Keep_One_Order` |
+| N7. Testsiz davranışlar | B49, B55, B11, B26, B29, B36 için test | aşağıdaki tablo |
+| N8. Denetim kaydının tarifi | 06 §9.9 kayıt türü başına tablo; kod değişmedi | — |
+| N9. Görünmez karakterli gerekçe | Backlog `InvisibleReasonAccepted` ⚪ | §16 |
+| Kararsız test | 1 saniyelik sınır yalnız tutulan satırı bekleyen komuta (`ShortWait`); iki testte de. Sınanan şey aynı: zaman aşımı tanıması bozulunca ikisi de kırmızı (`k9`) | `An_Account_Row_Held_Too_Long_Is_Busy`, `A_Seller_Whose_Row_Is_Held_Too_Long_Is_Busy` |
+| T193 notu | Kural kilidi kendisi almaz; kilitsiz çağrıda aynı anda gelen istek 2601 alır | `plan/11_F10.md` |
+
+**Satıcının kenara konması neden bekleme süresini de değiştirdi:** hesap satırı eskiden 5 saniye bekleniyordu; 10 saniyelik turda iki tutulan satıcı bütün süreyi yerdi ve ötekilere sıra gelmezdi. #463'ün fiyat okuma kodu değişmedi.
+
+**Bozma (kapanış):** 21 bozma, 21 kırmızı. Her biri tek başına uygulandı; doğrulamada yeşil kalan altısı (B11, B26, B29, B36, B49, B55) artık kırmızı.
+
+| # | Bozma | Kırmızı test |
+|---|---|---|
+| n2a | yalnız ilan incelemesi geri çekilir | `Deleting_The_Account_Withdraws_The_Sellers_Own_Review` |
+| n2b | hesaptaki inceleme bağı kalır | aynı |
+| n2c | sonuçlanmış incelemenin bağı da silinir | `Deleting_The_Account_Keeps_A_Decided_Review` |
+| n3a | satıcı değil ilan kenara konur | `A_Held_Seller_With_Many_Listings_Does_Not_Stop_The_Others` |
+| n3b | ilanın hatasında da satıcı kenara konur | `An_Error_With_One_Listing_Does_Not_Set_Its_Seller_Aside` |
+| n3c | atlanan satıcının yerine başkası alınmaz | `A_Held_Seller_With_Many_Listings_Does_Not_Stop_The_Others` |
+| n3d | turun süre sınırı yok | `A_Round_Ends_When_Its_Time_Is_Up` |
+| b26 | hata veren satıcının kalan ilanları aynı turda denenir | `An_Error_With_One_Listing_Does_Not_Set_Its_Seller_Aside` (+1) |
+| b29 | başarı hata sayacını sıfırlamaz | `A_Success_Between_Failures_Keeps_The_Round_Going` |
+| n4a | zaman aşımı "yoğun" sayılmaz | `A_Row_Held_Too_Long_Before_The_Lock_Is_Busy`, `A_Seller_Whose_Row_Is_Held_Too_Long_Is_Busy` |
+| n4b | her hata "yoğun" sayılır | `Another_Database_Error_Before_The_Lock_Is_Not_Called_Busy` (+1) |
+| k9 | zaman aşımı tanınmaz (ortak kod) | `An_Account_Row_Held_Too_Long_Is_Busy`, `A_Seller_Whose_Row_Is_Held_Too_Long_Is_Busy` (+1) |
+| n5 | ilanın bugünkü fiyatı döner | `A_Repeated_Approval_Is_Told_The_Reviewed_Price` |
+| n6a, n6b, n6c | .NET'in sırası (bekleyen, sonuçlanan, ilan listesi) | `Rows_Of_The_Same_Moment_Keep_One_Order` |
+| b55 | hacim penceresi 24 saat sabit | `The_Window_Is_As_Long_As_The_Setting_Says` |
+| b11 | karar zamanı kilitten önce alınır | `A_Decision_Is_Stamped_After_The_Wait` |
+| b36 | ilanın kendi kaldırılması "önceki" sayılır | `A_Listings_Own_Removal_Is_Not_A_Previous_One` |
+| b49a, b49b | `Retry-After` yok; 503 yerine 500 | `A_Seller_Whose_Row_Is_Held_Is_503_With_Retry_After` |
+
+| Test | Sonuç |
+|---|---|
+| `Skinora.Marketplace.Tests`: kararlar, yarışlar, yüksek hacim, yönetici listeleri | ✓ 116/116 (kol alındıktan sonra) |
+| Fiyat denetimi, geçişler, satış sayfası, hesap kapatma | ✓ 141/141 (kol alındıktan sonra) |
+| `MarketplacePriceCheckJobTests` (#463'ün hız ve sıra testleri, #468'in ekleriyle) | ✓ 73/73 |
+| API: `AdminMarketAccessTests`, `AccountLifecycleEndpointTests`, `TwoChannelEndpointTests` | ✓ 45/45 |
+| Çözüm derlemesi, `dotnet format --verify-no-changes --severity error` | ✓ 0 hata, temiz |
+| Birim testler (CI süzgeci, Debug, bütün projeler) | 4188 testin 4187'si ilk koşuda yeşil. Düşen `DiscordNotificationChannelHandlerTests.SendAsync_NoCacheEntry_CreatesDmThenSends` bu görevin dokunmadığı koddadır; tekrarında o proje 374/374. Hata metni saklanmadı, neden ölçülmedi (tahmin: test veritabanı ister, ilk koşuda bağlantı satırı tanımsızdı) |
+
+Öteki entegrasyon ve sözleşme testleri yerelde koşulmadı; CI koşar.
+
+## Test Sonuçları (yapım)
 
 Hepsi #466'nın birleşmiş hâli üzerinde koşuldu (gerçek SQL Server; her koşu 15 dakikanın altında).
 
@@ -68,11 +122,11 @@ Hepsi #466'nın birleşmiş hâli üzerinde koşuldu (gerçek SQL Server; her ko
 
 Öteki entegrasyon ve sözleşme testleri yerelde koşulmadı; CI koşar.
 
-**Düşen test:** `SellPageTests.An_Account_Row_Held_Too_Long_Is_Busy` (T190) bir kez zaman aşımına uğradı. Test sorgu süresini 1 saniyeye indirir; düşen satır, kilit bırakıldıktan sonraki sıradan bir okumadır. Üç tekrarda yeşil. Bu görev o kodu değiştirmedi. Neden ölçülmedi; tahmin: makine yükü. CI'da da arada düşebilir.
+**Düşen test:** `SellPageTests.An_Account_Row_Held_Too_Long_Is_Busy` (T190) bir kez zaman aşımına uğradı. Test sorgu süresini 1 saniyeye indirir; düşen satır, kilit bırakıldıktan sonraki sıradan bir okumadır. Üç tekrarda yeşil. Bu görev o kodu değiştirmedi. Neden ölçülmedi; tahmin: makine yükü. Kapanışta düzeltildi (yukarıda).
 
 **Fiyat işinin süresi:** tur artık bir ayar okuması ve bir ilan sorgusu daha yapar. Bunun test süresine etkisi ayrıca ölçülmedi.
 
-## Bozma tablosu
+## Bozma tablosu (yapım)
 
 Her satır tek başına bozuldu, ilgili testler koşuldu: 53 bozma, 52 kırmızı, 1 eşdeğer (`v10`).
 
@@ -143,6 +197,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 53 bozma, 52 kırmız�
 | `ListingTransitionsTests.cs` | Onayın yeni `note` alanı. `An_Admins_Removal_Is_Not_Replaced_By_A_Rejected_Review`'ın **beklentisi değişti**: kaldırılan ilanın incelemesi artık geri çekilir, sonraki karar reddedilir (karar 1). Yeni test: `Only_A_Listings_Own_Reasons_Open_Its_Review` |
 | `MarketplacePriceCheckJobTests.cs` | İşin yeni bağımlılığının kaydı, iki yeni test (üç durum); hız ve sıra testlerinin beklentisi aynı |
 | `MarketReadTestBase.cs` | Test yöneticisine yetki verilebilir |
+| `SellPageTests.cs` | Kapanış: 1 saniyelik sınır yalnız tutulan satırı okuyan komutta; beklenti aynı |
 
 ## Kararlar ve emin olunmayanlar
 
@@ -158,10 +213,11 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: 53 bozma, 52 kırmız�
 8. **⚠ AD58'in iki ek gizlenme kodu:** `EXPIRED`, `ITEM_IN_OTHER_SALE`.
 9. **Satıcıya giden metin:** ilan reddinin ve kaldırmanın gerekçesi gider (06 ve 07 böyle diyor); satıcı incelemesinin ret gerekçesi ve onay notu gitmez. Yöneticinin kimliği hiçbirinde yoktur.
 10. **Yönetici kendi ilanı ya da kendi satıcı incelemesi hakkında karar verebilir.** Belgeler susuyor, engel konmadı; denetim kaydında görünür. Sahip kararı gerekebilir.
-11. **⚠ Fiyat denetiminin sayıları** (turda 100 ilan, art arda 3 hatada tur biter, 5 dakika kenara koyma, 5 saniye bekleme) benim seçimimdir.
+11. **⚠ Fiyat denetiminin sayıları** (turda 100 ilan, art arda 3 hatada tur biter, 5 dakika kenara koyma, tur 10 saniye, hesap satırında 2, öteki sorgularda 5 saniye bekleme) benim seçimimdir.
 
 ## Bilinen sınırlar
 
+- Silinen hesabın **reddedilmiş** satıcı incelemesi "Onaylanmayanlar"da kalır ve sonradan onaylanabilir; para etkisi yok, kapanış yalnız süren incelemeyi kapsadı.
 - Satıcı incelemeye düşünce bekleyen siparişlerin kapanması (`SELLER_UNDER_REVIEW`) T194'tedir; plana not yazıldı.
 - Yönetici ekranı T213'tedir; bugün uçları çağıran arayüz yok.
 - `ListingPriceCheck`'in sonucu yazan `UPDATE`'indeki "fiyat aynı mı" koşulu kilit altında ikinci bir güvencedir; tek başına kaldırılması hiçbir testi düşürmez.
