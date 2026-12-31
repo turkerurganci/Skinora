@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — Satışa koymadan önceki iki düzeltme ⏳ (PR #463; görev dışı; F10): Steam'in bildirdiğinden az gönderdiği envanter pazar yerinde "okundu, ama eksik olabilir" sayılır, görülmeyen eşyanın ilanı kapanmaz; fiyat okumasında dakikadaki 10 hakkın 3'ü satıcının baktığı ürüne ayrıldı, 429 alan ürün ilk seferinde sırasını korur, hep 429 alan ad ötekileri durduramaz. P2P değişmedi, geçiş yok. Doğrulama tur 1 FAIL, düzeltme 1 yapıldı, yeniden doğrulama bekliyor.
+
 **Önceki güncelleme:** 2026-12-31 — T209 ✓ (PR #461, doğrulama tur 2 PASS; F10): pazar yerinin liste, ürün ve satıcı profili ekranları. Kapanışta altı küçük bulgu düzeltildi; yanlış aralıkta süzgeç paneli açık kalır, kendi ilanı bilgisi sıralama ve sayfa değişiminde korunur.
 
 **Önceki güncelleme:** 2026-12-31 — T186 ✓ (PR #456, doğrulama tur 2 PASS; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Kapanışta: yarıda duran takas denetiminde Steam'e hiç gitmemiş örneklerin hakkı geri verilir.

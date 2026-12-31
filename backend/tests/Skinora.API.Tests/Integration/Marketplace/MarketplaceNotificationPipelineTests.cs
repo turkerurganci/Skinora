@@ -298,6 +298,12 @@ public sealed class MarketplaceNotificationPipelineTests : IntegrationTestBase
             {
                 return false;
             }
+            catch (Exception ex) when (DeadlockRetry.IsDeadlockVictim(ex))
+            {
+                // SQL Server may end the same race by picking a victim. Its rows are
+                // rolled back and the outbox delivers the event again, as after the index error.
+                return false;
+            }
         }
     }
 

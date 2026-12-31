@@ -7,7 +7,7 @@
  *   state [<steamId>]                       catalog
  *   journal [--tail N]
  *   seed|add <steamId> <catalogKey>...      remove <steamId> --asset <id>
- *   visibility <steamId> public|private|unavailable|no-inventory
+ *   visibility <steamId> public|private|unavailable|no-inventory|not-complete
  *   hold <steamId> --ma on|off|unavailable [--seconds N]
  *   limited <steamId> on|off|unavailable
  *   deliver --seller S --buyer B --asset A [--protection-days N]

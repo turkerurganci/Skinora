@@ -129,7 +129,8 @@ export function buildTrialSteamApp(deps: SteamAppDeps): Express {
       answer('inventory', req, res, 400, { error: refresh.error });
       return;
     }
-    const { status, body } = inventoryResponse(String(req.params.steamId));
+    const market = req.query.reservationId !== undefined;
+    const { status, body } = inventoryResponse(String(req.params.steamId), new Date(), market);
     answer('inventory', req, res, status, body);
   });
 

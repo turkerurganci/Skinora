@@ -708,6 +708,80 @@ public class MarketplaceSteamReadsTests(RedisServer redis) : TwoChannelTestBase,
         Assert.Null(account.InventoryPrivateSince);
     }
 
+    /// <summary>
+    /// ⚠ PARA — Steam states more items than it sends (measured: 267 of 269). An item
+    /// in the list is there; about one that is not in it nothing is known.
+    /// </summary>
+    [Theory]
+    [InlineData(Use.Selling)]
+    [InlineData(Use.Purchase)]
+    [InlineData(Use.Approval)]
+    [InlineData(Use.Scan)]
+    public async Task A_List_That_Is_Not_Complete_Shows_What_Is_There_And_Closes_Nothing(Use use)
+    {
+        await using var services = Wire();
+        var seen = await SaveAsync(Listing("100"));
+        var unseen = await SaveAsync(Listing("200"));
+        var inReview = await SaveAsync(Listing("300", MarketplaceListingStatus.IN_REVIEW));
+        var review = await SaveAsync(Review(inReview.Id));
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.NotComplete("100"));
+
+        var read = await RunAsync(services, use);
+
+        Assert.Null(read.Refusal);
+        Assert.Equal(SellerInventoryStatus.Read, read.Inventory!.Status);
+        Assert.Equal("100", read.Inventory.Find("100").Item?.AssetId);
+        Assert.Equal(InventoryLookupResult.Unavailable, read.Inventory.Find("200"));
+        foreach (var id in new[] { seen.Id, unseen.Id })
+            Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(id)).Status);
+        Assert.Equal(MarketplaceListingStatus.IN_REVIEW, (await ReadListingAsync(inReview.Id)).Status);
+        Assert.Equal(MarketplaceReviewStatus.PENDING,
+            (await ReadAsync<MarketplaceReview>(r => r.Id == review.Id)).Status);
+        // The scan goes on to the next seller.
+        var account = await AccountAsync();
+        Assert.Equal((Now, null), (account.InventoryReadAt, account.InventoryPrivateSince));
+
+        // A complete list settles it.
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.Items("100"));
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        await RunAsync(services, Use.Scan);
+        Assert.Equal(MarketplaceListingStatus.CLOSED, (await ReadListingAsync(unseen.Id)).Status);
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(seen.Id)).Status);
+    }
+
+    [Fact]
+    public async Task The_Stored_Read_Remembers_That_The_List_Was_Not_Complete()
+    {
+        await using var services = Wire();
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.NotComplete(Asset));
+        await SellAsync(services);
+
+        var stored = await SellAsync(services);
+
+        Assert.Equal(1, _steam.InventoryReads);
+        Assert.Equal(Asset, stored.Value.Find(Asset).Item?.AssetId);
+        Assert.Equal(InventoryLookupResult.Unavailable, stored.Value.Find("gone"));
+        Assert.Equal(Enumerable.Repeat(("publish", "read_not_complete"), 2), _observer.Seen);
+    }
+
+    /// <summary>A service that does not say whether the list is complete closes no listing.</summary>
+    [Fact]
+    public async Task A_Service_Without_The_Field_Is_Not_Taken_For_A_Complete_List()
+    {
+        await using var services = Wire();
+        var listing = await SaveAsync(Listing("200"));
+
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.ItemsFromOldService("100"));
+        var some = await RunAsync(services, Use.Purchase);
+        _steam.Inventory = () => Task.FromResult(FakeSteamService.ItemsFromOldService());
+        var none = await RunAsync(services, Use.Scan);
+
+        Assert.Equal("100", some.Inventory!.Find("100").Item?.AssetId);
+        Assert.Equal(InventoryLookupResult.Unavailable, some.Inventory.Find("200"));
+        Assert.Equal(SellerInventoryStatus.Unavailable, none.Inventory!.Status);
+        Assert.Equal(MarketplaceListingStatus.ACTIVE, (await ReadListingAsync(listing.Id)).Status);
+    }
+
     [Fact]
     public async Task A_Private_Inventory_Hides_The_Listings_Closes_None_And_Starts_One_Period()
     {

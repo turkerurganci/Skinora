@@ -408,6 +408,42 @@ describe('STEAM — sidecar-steam/contracts/market-reads/answers.json', () => {
     });
   });
 
+  it('a marketplace read says whether the list is complete; P2P gets no such field', async () => {
+    const steamId = '76561198000000001';
+    const read = async (query = '') => {
+      const res = await fetch(`${base.TRON}/api/inventory/${steamId}${query}`);
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const market = '?reservationId=6f1c2f0e-6c0b-4e55-9a51-0d5a1f0f8a11';
+    const drive = (more: object) =>
+      post('TRON', '/__e2e/steam/inventory', {
+        steamId,
+        items: [{ catalog: 'AK47_REDLINE' }],
+        ...more,
+      });
+
+    expect(await read(market)).toEqual(examples.inventoryEmpty);
+    await drive({});
+    const whole = await read(market);
+    expect(Object.keys(whole.body)).toEqual(Object.keys(examples.inventoryPublic.body));
+    expect(whole.body).toMatchObject({ totalCount: 1, complete: true });
+    expect((await read()).body).not.toHaveProperty('complete');
+
+    await drive({ visibility: 'NOT_COMPLETE' });
+    const short = await read(market);
+    expect(short.status).toBe(examples.inventoryNotComplete.status);
+    expect(Object.keys(short.body)).toEqual(Object.keys(examples.inventoryNotComplete.body));
+    expect(short.body).toMatchObject({ visibility: 'PUBLIC', totalCount: 2, complete: false });
+    const p2p = await read();
+    expect(p2p.status).toBe(503);
+    expect(p2p.body).toMatchObject({ visibility: 'UNAVAILABLE', code: 'STEAM_UNAVAILABLE' });
+
+    // Steam states an item but sends none: nothing was read.
+    await drive({ items: [] });
+    expect((await read(market)).status).toBe(503);
+    await post('TRON', '/__e2e/steam/reset', {});
+  });
+
   it('refuses a wrong request and an unknown reservation like the real service', async () => {
     expect((await reserve(4)).status).toBe(examples.reservationInvalid.status);
     expect((await reserve(3, { maxReads: 0 })).status).toBe(examples.reservationInvalid.status);

@@ -50,6 +50,7 @@ public static class PricingRegistration
         services.AddSingleton<SteamPriceGate>();
         services.AddSingleton<ViewedProducts>();
         services.AddScoped<ISteamPriceRequests, SteamPriceRequests>();
+        services.AddScoped<SteamPriceTurns>();
         services.AddScoped<MarketplacePriceCheckJob>();
         services.AddHostedService<MarketplacePriceCheckJobRegistrar>();
         return services;

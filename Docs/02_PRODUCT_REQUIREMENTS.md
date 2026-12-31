@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.16** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §4.6, TRON'da sweep sonrası iade sıcak cüzdandan gider. Kural ve kesinti değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.17** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §4.6, TRON'da sweep sonrası iade sıcak cüzdandan gider. Kural ve kesinti değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -850,7 +850,7 @@ Uyuyan hesap kuralı tamamlanan işlem sayısına bakar; puan iki kanalı saydı
 | Satıcı onaylamayı denedi, engel alıcının hesabından (işaret, askı ve yaptırım hariç) ya da takas bağlantısından | Sipariş hemen kapanır, ilan listeye döner. Satıcıya kusur yazılmaz (§9.1a ile aynı ilke); alıcının günlük sınırına yazılır (§24.6) |
 | Satıcı onaylamayı denedi, engel kendi eşyasından, envanterinden ya da hesabından (eşya gitmiş, takas edilemiyor, envanter gizli, izi yok, hesap koşulu düşmüş; işaret, askı ve yaptırım hariç) | Sipariş kapanır, o ilan listeden kalkar, alıcıya sıradaki teklif önerilir. Puana yazılmaz, satış yasağı sayacına yazılır. Envanter gizliyse satıcının bütün ilanları gizlenir (§24.7); bu hâl "Steam cevap vermedi" sayılmaz |
 | Onay beklerken ya da onay anında taraflardan biri işaretli, askıda ya da yaptırım listesiyle eşleşmiş | Sipariş hemen kapanır. Alıcıysa ilan listeye döner; satıcıysa bütün ilanları gizlenir (§24.2) ve alıcıya sıradaki teklif önerilir. Hiçbir sayaca yazılmaz, karşı tarafa neden söylenmez |
-| Satıcı onaylamayı denedi, Steam cevap vermedi (geçici hata, istek engeli) | Satıcı süre içinde yeniden dener. Süre dolarsa sipariş kapanır, ilan listeye döner, kimseye kusur yazılmaz |
+| Satıcı onaylamayı denedi, Steam cevap vermedi (geçici hata, istek engeli) | Satıcı süre içinde yeniden dener. Süre dolarsa sipariş kapanır, ilan listeye döner, kimseye kusur yazılmaz. **Öneri — ⚠ (karar değil, kodda yok):** envanter okundu ama Steam listeyi eksik gönderdiği için eşya görülmediyse ilan listeye dönmez, satıcı yeniden açana kadar kapalı kalır |
 | Satıcı reddeder | Sipariş kapanır, o ilan listeden kalkar, alıcıya sıradaki teklif önerilir. Puana yazılmaz, satış yasağı sayacına yazılır |
 | Alıcı, satıcı onayından önce vazgeçer | Sipariş kapanır, ilan listeye döner. Puana yazılmaz, alıcının günlük sınırına yazılır (§24.6) |
 | Alıcı, onaydan sonra ve ödemeden önce vazgeçer ya da ödemez (kesinleşme payı da dolar) | İptal edilir, ilan listeye döner. Alıcının puanına (§13) ve pazar yeri iptal limitine yazılır |
@@ -918,7 +918,7 @@ Steam'in açık envanter okuması dakikada 10 istekle yapılandırılmıştır; 
 - **Teslim taraması:** pazar yeri siparişleri ayrı sırada taranır; P2P teslimatlarının tarama sıklığı pazar yeri yüzünden düşmez.
 - **Alıcının takas uygunluğu:** olumsuz sonuç kısa süre saklanır, aynı hesabın tekrar denemesi Steam'e yeniden sorulmaz. Geçemeyen denemeler §24.6'da sınırlıdır.
 - Okuma satıcı başınadır: tek okuma satıcının bütün ilanlarını yeniler.
-- Kabul edilen sonuç: site dışında satılmış eşya, biri satın almak isteyene ya da arka plan sırası gelene kadar listede görünür. Para kaybına yol açmaz.
+- Kabul edilen sonuç: site dışında satılmış eşya, biri satın almak isteyene ya da arka plan sırası gelene kadar listede görünür. Para kaybına yol açmaz. İstisna: Steam'in listesini hep eksik gönderdiği satıcıda eşyanın gittiği anlaşılamaz, ilan bu iki yolla da kalkmaz (05 §12.9; öneri — ⚠: §24.4'teki "Steam cevap vermedi" satırı).
 
 **Ödeme izleme kapasitesi:** TRON ödeme adresleri ortak bir günlük istek kotasıyla izlenir (08 §3.4). Bugünkü sıklıkla ödenmeyen bir pazar yeri siparişi ilk günde yaklaşık 8.160, 30 günlük izleme boyunca toplam yaklaşık 12.700 istek harcar; ücretsiz plan (~100.000 istek/gün) sürekli hâlde günde yaklaşık 8 ödenmemiş siparişle dolar (hesap, ölçüm değil). Bu yüzden:
 

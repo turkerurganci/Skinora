@@ -28,7 +28,7 @@ public sealed class ReservedSteamReadsWiringTests
         // simulated, and a broken connection whose exception names the address.
         Func<HttpRequestMessage, HttpResponseMessage>[] answers =
         [
-            _ => Json(HttpStatusCode.OK, "{\"visibility\":\"PUBLIC\",\"items\":[],\"totalCount\":0}"),
+            _ => Json(HttpStatusCode.OK, "{\"visibility\":\"PUBLIC\",\"items\":[],\"totalCount\":0,\"complete\":true}"),
             _ => Json(HttpStatusCode.ServiceUnavailable, $"{{\"code\":\"STEAM_UNAVAILABLE\",\"error\":\"{SellerId}\"}}"),
             _ => Json(HttpStatusCode.OK, $"<html>{BuyerId}</html>"),
             _ =>

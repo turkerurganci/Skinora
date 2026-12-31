@@ -104,20 +104,35 @@ public sealed class FakeSteamService : HttpMessageHandler
     public static HttpResponseMessage NoInventory() =>
         Response(404, "{\"visibility\":\"NO_INVENTORY\",\"code\":\"INVENTORY_NOT_FOUND\"}");
 
-    public static HttpResponseMessage Items(params string[] assetIds) => Response(200, new JsonObject
+    public static HttpResponseMessage Items(params string[] assetIds) => List(assetIds, assetIds.Length, complete: true);
+
+    /// <summary>Steam states one item more than it sends.</summary>
+    public static HttpResponseMessage NotComplete(params string[] assetIds) =>
+        List(assetIds, assetIds.Length + 1, complete: false);
+
+    /// <summary>A service from before the field: it does not say whether the list is complete.</summary>
+    public static HttpResponseMessage ItemsFromOldService(params string[] assetIds) =>
+        List(assetIds, assetIds.Length, complete: null);
+
+    private static HttpResponseMessage List(string[] assetIds, int total, bool? complete)
     {
-        ["visibility"] = "PUBLIC",
-        ["items"] = new JsonArray([.. assetIds.Select(id => new JsonObject
+        var body = new JsonObject
         {
-            ["assetId"] = id,
-            ["classId"] = "2",
-            ["name"] = "AK-47 | Redline",
-            ["marketHashName"] = "AK-47 | Redline (Field-Tested)",
-            ["tradable"] = true,
-        })]),
-        ["totalCount"] = assetIds.Length,
-        ["tradeableCount"] = assetIds.Length,
-    }.ToJsonString());
+            ["visibility"] = "PUBLIC",
+            ["items"] = new JsonArray([.. assetIds.Select(id => new JsonObject
+            {
+                ["assetId"] = id,
+                ["classId"] = "2",
+                ["name"] = "AK-47 | Redline",
+                ["marketHashName"] = "AK-47 | Redline (Field-Tested)",
+                ["tradable"] = true,
+            })]),
+            ["totalCount"] = total,
+            ["tradeableCount"] = assetIds.Length,
+        };
+        if (complete is not null) body["complete"] = complete;
+        return Response(200, body.ToJsonString());
+    }
 
     public static HttpResponseMessage Response(int status, string body) =>
         new((HttpStatusCode)status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

@@ -106,8 +106,8 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
 
         switch (answer.Status, answer.Text("visibility"))
         {
-            case (HttpStatusCode.OK, "PUBLIC") when Items(answer.Body) is { } items:
-                return new ReservedInventoryRead(ReservedInventoryStatus.Read, items, 0);
+            case (HttpStatusCode.OK, "PUBLIC") when List(answer.Body) is { } list:
+                return list;
             case (HttpStatusCode.UnprocessableEntity, "PRIVATE"):
                 return ReservedInventoryRead.Private;
             case (HttpStatusCode.NotFound, "NO_INVENTORY"):
@@ -211,12 +211,23 @@ public sealed class HttpReservedSteamReads : IReservedSteamReads
             "Steam service {Call} answered HTTP {Status} {Code}: treated as unreadable",
             call, (int)answer.Status, answer.Code ?? "-");
 
-    /// <summary>The items, or null when the list cannot be trusted to be whole.</summary>
+    /// <summary>
+    /// The list, or null when nothing can be learned from it. A service that does
+    /// not say <c>complete</c> is not taken to have sent every item, and an empty
+    /// list that may not be whole says nothing.
+    /// </summary>
+    private static ReservedInventoryRead? List(JsonElement body)
+    {
+        var complete = Bool(body, "complete");
+        if (Items(body) is not { } items || Count(body, "totalCount", int.MaxValue) is not { } total) return null;
+        if (complete == false ? total <= items.Count : total != items.Count) return null;
+        if (items.Count == 0 && complete != true) return null;
+        return new ReservedInventoryRead(ReservedInventoryStatus.Read, items, 0, IsComplete: complete == true);
+    }
+
     private static List<InventoryItemSnapshot>? Items(JsonElement body)
     {
-        if (!body.TryGetProperty("items", out var list) || list.ValueKind != JsonValueKind.Array
-            || Count(body, "totalCount", int.MaxValue) != list.GetArrayLength())
-            return null;
+        if (!body.TryGetProperty("items", out var list) || list.ValueKind != JsonValueKind.Array) return null;
 
         var items = new List<InventoryItemSnapshot>(list.GetArrayLength());
         foreach (var item in list.EnumerateArray())
