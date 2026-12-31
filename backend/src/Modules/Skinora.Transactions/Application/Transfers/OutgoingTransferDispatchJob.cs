@@ -7,6 +7,7 @@ using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
+using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Networks;
@@ -79,6 +80,17 @@ public sealed class OutgoingTransferDispatchJob
     /// </summary>
     public static readonly TimeSpan DeferredRetryDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// T220 (⚠ PARA) — how long a refund may wait for its deposit's sweep before
+    /// the money alarm, on a network without an oldest-pending-row alarm (TRON,
+    /// where a sweep is final in about a minute). A sweep whose transaction the
+    /// chain dropped never becomes final, and the refund would wait unseen.
+    /// </summary>
+    public static readonly TimeSpan SweepWaitAlarmAfter = TimeSpan.FromHours(1);
+
+    /// <summary>T220 — money alarm kind (<see cref="IAdminMoneyAlarmObserver"/>).</summary>
+    public const string SweepWaitAlarmKind = "refund-waits-for-sweep";
+
     private static readonly BlockchainTransactionType[] OutboundTypes =
     [
         BlockchainTransactionType.SELLER_PAYOUT,
@@ -111,6 +123,7 @@ public sealed class OutgoingTransferDispatchJob
     private readonly IOutboundDispatchPauseObserver _pauseObserver;
     private readonly TimeProvider _clock;
     private readonly ILogger<OutgoingTransferDispatchJob> _logger;
+    private readonly IAdminMoneyAlarmObserver _moneyAlarms;
 
     public OutgoingTransferDispatchJob(
         AppDbContext db,
@@ -126,7 +139,8 @@ public sealed class OutgoingTransferDispatchJob
         IDepositRefundLimitObserver depositRefundLimitObserver,
         IOutboundDispatchPauseObserver pauseObserver,
         TimeProvider clock,
-        ILogger<OutgoingTransferDispatchJob> logger)
+        ILogger<OutgoingTransferDispatchJob> logger,
+        IAdminMoneyAlarmObserver? moneyAlarms = null)
     {
         _db = db;
         _disputes = disputes;
@@ -142,6 +156,7 @@ public sealed class OutgoingTransferDispatchJob
         _pauseObserver = pauseObserver;
         _clock = clock;
         _logger = logger;
+        _moneyAlarms = moneyAlarms ?? NullAdminMoneyAlarmObserver.Instance;
     }
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
@@ -661,10 +676,9 @@ public sealed class OutgoingTransferDispatchJob
             return false;
         }
 
-        // T158 (f) — a buyer refund on a network that signs hot-wallet refunds
-        // (Ethereum) leaves the hot wallet once the deposit was swept, and
-        // waits while the sweep is in flight (RefundSourceResolver; 08 §3.7.6
-        // "Kaynaklar"). Every other row keeps its deposit / hot-wallet sender.
+        // T158 (f), T220 — a buyer refund leaves the hot wallet once the
+        // deposit was swept, and waits while the sweep is in flight
+        // (RefundSourceResolver; 08 §3.3, §3.7.6 "Kaynaklar"). Every other row keeps its deposit / hot-wallet sender.
         var refundSource = RefundSource.Deposit;
         if (row.Type is not (BlockchainTransactionType.SELLER_PAYOUT
             or BlockchainTransactionType.SWEEP
@@ -675,6 +689,7 @@ public sealed class OutgoingTransferDispatchJob
         }
         if (refundSource == RefundSource.WaitForSweep)
         {
+            await AlarmIfSweepNeverSettlesAsync(row, cancellationToken);
             // Nothing signed: the money may be leaving the deposit right now.
             await HandleDeferredAsync(
                 row,
@@ -1001,6 +1016,18 @@ public sealed class OutgoingTransferDispatchJob
         _logger.LogInformation(
             "Outbound transfer broadcast OK — row {Id} ({Type}) → txHash {TxHash}; platform spend {PlatformSpendSun} SUN",
             row.Id, row.Type, result.TxHash, result.PlatformSpendSun);
+    }
+
+    private async Task AlarmIfSweepNeverSettlesAsync(BlockchainTransaction row, CancellationToken cancellationToken)
+    {
+        if ((await _networkSettings.GetAsync(row.Network, cancellationToken)).FeeCapWaitAlarmMinutes is not null) return;
+        var waited = _clock.GetUtcNow().UtcDateTime - row.CreatedAt;
+        if (waited < SweepWaitAlarmAfter) return;
+
+        _logger.LogError(
+            "Refund row {Id} of transaction {TransactionId} on {Network} has waited {Waited} for the deposit's sweep to become final; look the sweep up on the chain (DEPLOY_RUNBOOK §M.5).",
+            row.Id, row.TransactionId, row.Network, waited);
+        _moneyAlarms.Raised(SweepWaitAlarmKind);
     }
 
     private async Task HandleDeferredAsync(

@@ -253,8 +253,8 @@ public static class SystemSettingSeed
         Default     (80, "outbound.auto_send_enabled",                    "bool",    "Settlement",   "false",        "Satıcı ödemeleri ve alıcı iadeleri OTOMATİK gönderilsin mi (T169 / T175 açılış kapısı). false iken her SELLER_PAYOUT ve *_REFUND satırı admin onayı bekler (AD40/AD41 — cüzdan ekranı, AuditLog OUTBOUND_TRANSFER_APPROVED); sweep (depozit → sıcak cüzdan) beklemez. Test boyunca kapalı (proje sahibi kararı 2026-10-21); ilk en az 5 gerçek teslimat elle incelendikten sonra açılır (11 T175)."),
 
         // --- T169a: deposit refund daily limit (proje sahibi kararı 2026-10-21) ---
-        // Per network: the refunds that leave a DEPOSIT address (TRON always;
-        // Ethereum before the sweep) may send at most this much in any 24 hours.
+        // Per network: the refunds that leave a DEPOSIT address (on both
+        // networks not a buyer refund after the sweep, T220) may send at most this much in any 24 hours.
         // A refund that would cross it waits PENDING (no retry spent, never
         // FAILED), raises an alarm and goes out when the window has room again
         // or an admin releases it (AD42). Seeded configured (Default) — an

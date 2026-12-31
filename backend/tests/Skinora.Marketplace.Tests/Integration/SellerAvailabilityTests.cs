@@ -312,7 +312,17 @@ public class SellerAvailabilityTests : SellerPanelTestBase
         await OnSaleAsync();
         await using var services = Consumers();
 
+        // Lifted before the event was delivered.
+        await DeliverAsync(services, c => c.Handle(Flagged(), default));
+        Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
+
         await FlagAsync(Seller.Id);
+        // The suspension has hidden them already.
+        await ChangeSellerAsync(u => (u.IsSuspended, u.SuspendedAt) = (true, Now));
+        await DeliverAsync(services, c => c.Handle(Flagged(), default));
+        Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
+        await ChangeSellerAsync(u => (u.IsSuspended, u.SuspendedAt) = (false, null));
+
         await DeliverAsync(services, c => c.Handle(Flagged(FraudFlagScope.TRANSACTION_PRE_CREATE), default));
         Assert.Empty(await EventsAsync<MarketplaceListingsHiddenEvent>());
         await DeliverAsync(services, c => c.Handle(Flagged(), default));

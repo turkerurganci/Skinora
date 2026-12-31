@@ -217,6 +217,44 @@ public sealed class RetryEvidenceContractTests
         AssertSent(sent, "/api/transfer/payout", expected);
     }
 
+    /// <summary>
+    /// T220 (⚠ PARA) — TRON's service signs a refund after the sweep on the path
+    /// whose 24-hour outflow cap covers every transfer from the hot wallet.
+    /// </summary>
+    [Fact]
+    public async Task ATronRefundFromTheHotWallet_GoesThroughTheCappedPath()
+    {
+        var expected = Load("sidecar-blockchain", "transfer-payout", "hot-wallet-refund.request.json");
+        var (client, sent) = Client(BlockchainNetwork.TRON, HttpStatusCode.OK, "{\"txHash\":\"a\"}");
+
+        var result = await client.BroadcastAsync(
+            new TransferBroadcastRequest(
+                RowId, BlockchainTransactionType.BUYER_REFUND, StablecoinType.USDT, 50.5m,
+                "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL", null, null,
+                FromHotWallet: true, ExpectedFromAddress: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7"),
+            CancellationToken.None);
+
+        AssertSent(sent, "/api/transfer/payout", expected);
+        Assert.Equal((TransferBroadcastStatus.Success, "a"), (result.Status, result.TxHash));
+    }
+
+    /// <summary>The cap's answer proves nothing was signed: the row is refused, not "may have left".</summary>
+    [Fact]
+    public async Task ATronRefundAboveTheDailyOutflowCap_IsRefused_AndProvesNothingWasSigned()
+    {
+        var (client, _) = Client(BlockchainNetwork.TRON, HttpStatusCode.BadRequest,
+            "{\"error\":\"DAILY_OUTFLOW_LIMIT_EXCEEDED\",\"message\":\"above the limit\",\"retryable\":false}");
+
+        var result = await client.BroadcastAsync(
+            new TransferBroadcastRequest(
+                RowId, BlockchainTransactionType.BUYER_REFUND, StablecoinType.USDT, 50.5m,
+                "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL", null, null, FromHotWallet: true),
+            CancellationToken.None);
+
+        Assert.Equal((TransferBroadcastStatus.InvalidRequest, "DAILY_OUTFLOW_LIMIT_EXCEEDED"), (result.Status, result.ErrorCode));
+        Assert.True(SingleAttemptSends.ProvesNothingWasSigned(result));
+    }
+
     [Theory]
     [InlineData(BlockchainTransactionType.SELLER_PAYOUT, false)]
     [InlineData(BlockchainTransactionType.BUYER_REFUND, true)]

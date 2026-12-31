@@ -42,6 +42,12 @@ public sealed class BlockchainWebhooksController : ControllerBase
     /// <summary>409 — the body's network differs from the signer's or the deposit's.</summary>
     public const string NetworkMismatchCode = "WEBHOOK_NETWORK_MISMATCH";
 
+    /// <summary>HTTP 425; the framework has no constant for it.</summary>
+    private const int TooEarly = 425;
+
+    /// <summary>425 — report the transfer again once its event index is known (T220).</summary>
+    public const string TransferIndexNotKnownCode = "TRANSFER_INDEX_NOT_KNOWN";
+
     private readonly IBlockchainWebhookHandler _handler;
     private readonly ILogger<BlockchainWebhooksController> _logger;
 
@@ -181,6 +187,13 @@ public sealed class BlockchainWebhooksController : ControllerBase
         if (result == BlockchainWebhookResult.NetworkMismatch)
         {
             return NetworkMismatch();
+        }
+        if (result == BlockchainWebhookResult.Deferred)
+        {
+            return StatusCode(TooEarly, ApiResponse<object>.Fail(
+                TransferIndexNotKnownCode,
+                "The transfer cannot be told apart from a recorded one yet; report it again.",
+                traceId: HttpContext.TraceIdentifier));
         }
 
         return Ok(ApiResponse<object>.Ok(new { acknowledged = true, result = result.ToString() }));

@@ -125,6 +125,41 @@ public sealed class BlockchainWebhookEndpointTests : IClassFixture<BlockchainWeb
         Assert.Equal(ids.PaymentAddressId, row.PaymentAddressId);
     }
 
+    /// <summary>
+    /// T220 (⚠ PARA) — a guessed index that may be a transfer already recorded
+    /// is answered 425: the TRON service holds it and reports it again (its
+    /// EventIndexHeld.test.ts). A 200 or any other 4xx would drop it.
+    /// </summary>
+    [Fact]
+    public async Task PaymentDetected_AGuessThatMayBeRecorded_Returns425_AndWritesNothing()
+    {
+        var ids = await _factory.SeedTransactionWithPaymentAddressAsync();
+        var client = _factory.CreateClient();
+        var txHash = "tx-guess-" + Guid.NewGuid().ToString("N");
+        object Report(int eventIndex, bool? eventIndexGuessed, object[]? transactionTransfers)
+        {
+            var known = MakeDetectedEnvelope(ids.PaymentAddressId, ids.TransactionId);
+            var data = JsonSerializer.SerializeToNode(known.data, JsonOptions)!.AsObject();
+            data["txHash"] = txHash;
+            data["eventIndex"] = eventIndex;
+            if (eventIndexGuessed is { } guessed) data["eventIndexGuessed"] = guessed;
+            if (transactionTransfers is not null)
+                data["transactionTransfers"] = JsonSerializer.SerializeToNode(transactionTransfers, JsonOptions);
+            var envelope = JsonSerializer.SerializeToNode(known, JsonOptions)!.AsObject();
+            envelope["data"] = data;
+            return envelope;
+        }
+        const string Path = "/api/v1/webhooks/blockchain/payment-detected";
+
+        var real = await SendSignedAsync(client, Path, Report(2, null, [new { eventIndex = 2, amount = "100.000000" }]));
+        var guess = await SendSignedAsync(client, Path, Report(0, true, null));
+
+        Assert.Equal(HttpStatusCode.OK, real.StatusCode);
+        Assert.Equal(425, (int)guess.StatusCode);
+        Assert.Contains("TRANSFER_INDEX_NOT_KNOWN", await guess.Content.ReadAsStringAsync());
+        Assert.Equal(1, await _factory.CountBlockchainTransactionsAsync(txHash));
+    }
+
     [Fact]
     public async Task PaymentDetected_DuplicateTxHash_ReturnsIdempotent()
     {
