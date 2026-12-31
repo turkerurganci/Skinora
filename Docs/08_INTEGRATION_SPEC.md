@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.85** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-31 — T186: §11.2 ve §11.3 backend'de kullanılıyor; §2.2a temiz kaydın elle silinmesi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.86** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2026-12-31 — T190: §11.9 bakılan ürün listesini fiyat rehberi doldurur, satıcı başına en çok 20 ürün. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -1844,7 +1844,7 @@ Her ortam için gerekli credential'lar ve saklama yeri:
 
 ## 11. Pazar Yeri Entegrasyonları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da kodda (2026-12-30; çağıran uçlar T190'dan başlar); **§11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda (T198, 2026-12-30)**, TRON tarafı T221'de, cevabı kullanan kararlar T199 ve T201'de; **§11.6–§11.8 (T180) ve §11.9 (T188) kodda**. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **istisna: §11.2 (T185; ikinci okuma hesabı T187) ve §11.3 (T185) Steam servisinde kodda (2026-12-28)**, sunucu tarafı T186'da kodda (2026-12-30; ilk çağıranlar T190'ın uçları); **§11.4 ve §11.5 Ethereum servisinde ve backend istemcisinde kodda (T198, 2026-12-30)**, TRON tarafı T221'de, cevabı kullanan kararlar T199 ve T201'de; **§11.6–§11.8 (T180) ve §11.9 (T188) kodda**. Kurallar 02 §24.7, davranış 05 §12.7–§12.10, ayarlar 06 §9.7. "Bugün" diye yazılan her şey koddan okunmuştur. "(öneriyle kaydedildi — ⚠)" işaretli değerler 02'de yazmayan teknik seçimlerdir.
 >
 > **Sayıların etiketi:** **ölçüm** = gerçek sisteme sorularak görüldü (tarihi yazılıdır). **hesap** = ölçülmüş ya da belgedeki sayılardan çarpma ve bölmeyle çıktı. **tahmin** = kanıtı yok. Ölçülmemiş her sayının ne zaman ve nasıl ölçüleceği §11.10'dadır.
 
@@ -2305,7 +2305,7 @@ S32 "Kapasite" sekmesi iki ağın yüzdesini bu sayaçlardan gösterir; okunamay
 | Başlık | İstek `Accept-Language: en-US` taşır; tarayıcı adı eklenmez. Yalnız pazar yerinin kaydındadır, P2P'nin isteği değişmez. Başlıksız istek bu istemcide 429 alır (ölçüm aşağıda) |
 | Uç, ayrıştırma | Uç ve öncelik (ortanca, yoksa en düşük) §7.2 ile aynı; para birimi USD, 1 USD = 1 USDT sayılır. **Biçim daha katıdır** (öneriyle kaydedildi — ⚠)**:** `success: true` şarttır ve fiyat `$1,234.56` biçiminde, 0'dan büyük olmalıdır. P2P'nin ayrıştırıcısı `12,50€` metnini 1250 okur; pazar yerinde bu, başarısız okumadır. Bozuk metin (yarım karakter) de başarısız okumadır |
 | Tazelik | 24 saatten eski fiyat yenilenir. 48 saatten eski fiyat denetimde kullanılmaz ve satıcıya "Alınamadı" gösterilir (§7.3'teki süreler) |
-| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat (en uzun süredir denenmemiş ürün). "O an" = son 5 dakika; `ISteamPriceRequests.Request` ile bildirilir (T190'ın fiyat rehberi çağırır) ve yeni ürün işi hemen başlatır. Bakılan ürün listesi en çok 200'dür; doluyken yeni ürün olağan sırasını bekler (öneriyle kaydedildi — ⚠) |
+| Sıra | Önce satıcının o an baktığı ürünler, sonra denetim bekleyen ilanlar, sonra en eski fiyat (en uzun süredir denenmemiş ürün). "O an" = son 5 dakika; `ISteamPriceRequests.Request` ile bildirilir (fiyat rehberi MK7 çağırır, satıcı başına 5 dakikada en çok 20 ürün; T190) ve yeni ürün işi hemen başlatır. Bakılan ürün listesi en çok 200'dür; doluyken yeni ürün olağan sırasını bekler (öneriyle kaydedildi — ⚠) |
 | Hız | Üst sınır dakikada 10 istek (öneriyle kaydedildi — ⚠). **Ortalama yaklaşık 6'dır** (sahte saatle ölçüldü): istekler turun başında art arda gider, sonraki tur birkaç saniye erken başlarsa boş geçer (backlog `SteamPriceRateBelowLimit`). Veritabanından sayılır: yeniden başlatma ve ikinci örnek sınırı aşmaz. İki istemci de açılırsa ortak sınırlayıcı (20 / dk) ikisini birlikte sayar, P2P önce gider: pazar yeri yalnız boş yeri alır, beklemez |
 | Engel (429) | Yalnız **pazar yerinin** fiyat okuması durur, P2P'ninki durmaz (öneriyle kaydedildi — ⚠): 5 dakika, üst üste engelde ikiye katlanarak en çok 60 dakika (öneriyle kaydedildi — ⚠). Steam daha uzun süre söylerse o geçerlidir, yine en çok 60 dakika. Engel bellekte durur; yeniden başlayan servis tek istekle yeniden öğrenir |
 | Fiyat gelmeyen ürün | Eski fiyat ve tarihi değişmez. Ürün 6 saat, satıcı bakıyorsa 1 saat sonra yeniden denenir; bir turda üç başarısız okuma turu bitirir (öneriyle kaydedildi — ⚠) |

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.59** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-30 — T208: §13 MK1 ve MK2'yi ön yüz sunucusu da ziyaretçi adına çağırır; uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.60** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T190: §13.5 MK6, MK7, MK8 ve §13.6 MK12 kodda; satır nedenleri ve hatalar tamamlandı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -235,7 +235,7 @@ X-RateLimit-Reset: 1710600000
 | Public | 1 dk | 30 |
 | Ziyaret ölçümü (P4, T172s) — IP başına | 1 dk | 120 |
 | Pazar yeri okuma (`market-read`, T189) — girişliyse kullanıcı, değilse IP | 1 dk | 60 |
-| Pazar yeri Steam (`market-steam`, T189; kullanan uç henüz yok) — kullanıcı | 1 dk | 10 |
+| Pazar yeri Steam (`market-steam`, T189; MK6, MK8 ve MK12 kullanır, T190) — kullanıcı | 1 dk | 10 |
 | Herkese açık profil (U5, `public-profile`, T189) | 1 dk | Girişsiz IP başına 10, girişli kişi başına 30 |
 
 Son üç grupta IPv6 ziyaretçi tek adresiyle değil /64 ağıyla sayılır: bir ev bağlantısının o kadar adresi vardır (öneriyle kaydedildi — ⚠).
@@ -3344,7 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; MK1 ve MK2'yi sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; MK1 ve MK2'yi sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3634,17 +3634,21 @@ Pazar yerinin en çok 5 dakikalık okuması varsa onu döner, yoksa envanteri ok
 - `newAddressCooldownHours`: bu ağda adresi yok ama başka ağda varsa doludur; ekran kayıttan önce uyarır.
 - Pazar yerinin sınıfıyla okunur (`MARKET_PUBLISH`, 08 §11.2). S1 ucu P2P'nindir ve değişmez.
 - Yalnız isteği yapanın envanteri okunur; istek başka bir SteamID ya da kullanıcı kimliği almaz.
-- **Hatalar:** 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY`.
+- **Hatalar:** 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY`, 429 `RATE_LIMIT_EXCEEDED`.
+- **T190 (öneriyle kaydedildi — ⚠):** `blockers` engellerin hepsini taşır, ilkini değil. Satıcının takas engeli okunamadıysa listede `STEAM_UNAVAILABLE` durur, envanter yine döner. `itemSlug`, ürünü sitede henüz kimse satmadıysa `null`'dır. `phase` hep `null`, `stickers` hep boştur: Steam servisinin cevabı bu ikisini taşımaz.
+- **Steam okuması:** en çok 5 dakikalık kayıt varsa 0, yoksa 1 envanter okuması; satıcının takas denetimi 24 saatte en çok bir kez (en çok 3 örnek; 05 §12.9).
 
 #### MK7 — `POST /market/sell/price-hints`
 
-Veri değiştirmez; uzun liste adrese sığmadığı için `POST`'tur. `{ "assetIds": ["27348562891"] }` ya da `{ "listingIds": ["…"] }`; en çok 100.
+Satıcının kayıtlarını değiştirmez; uzun liste adrese sığmadığı için `POST`'tur. Steam'e gitmez. Tek yazdığı, ürünün ortak satırıdır: sitede henüz kimsenin satmadığı ürünün satırı burada açılır, çünkü satır olmadan fiyatı sıraya alınamaz (T190). `{ "assetIds": ["27348562891"] }` ya da `{ "listingIds": ["…"] }`; en çok 100.
 
 ```json
 { "items": [ { "assetId": "27348562891", "listingId": null, "cheapestPrice": "50.00", "steamPrice": "61.20", "steamPriceStatus": "READY" } ] }
 ```
 
 `cheapestPrice`: **başka** satıcıların satın alınabilir en ucuz teklifi; yoksa `null`. `steamPriceStatus`: `READY`, `PENDING` (sıraya alındı; istemci 3 saniye sonra en çok 5 kez yeniden sorar), `UNAVAILABLE`. Eşya numarası istek sahibinin son okunan envanterinde yoksa satırı dönmez. İlan numarası **istek sahibinin ilanı değilse** ya da tanınmıyorsa satırı dönmez ve var olduğu söylenmez: ilan numaraları herkese açıktır, eşya numarası ve Steam fiyatı değildir.
+
+**Hangi fiyatlar öne alınır (T190; öneriyle kaydedildi — ⚠):** yalnız sorulan, satılabilen ve fiyatı olmayan ya da eskimiş (08 §11.9) ürünler, sorulduğu sırayla, **satıcı başına 5 dakikada en çok 20 ürün**. Öne alınanlar listesi bütün satıcılar için ortak ve 200'lüktür; pay olmasa iki büyük envanter onu doldururdu. Pay dışında kalan ürün olağan sırasını bekler; ekran görünen satırları sormalıdır. Son bir saatte Steam'in fiyat vermediği ürün `UNAVAILABLE` döner.
 
 #### MK8 — `POST /market/listings`
 
@@ -3673,14 +3677,17 @@ En çok 100 eşya. S27'nin en çok 5 dakikalık okuması kullanılır (05 §12.9
 | `PUBLISHED` | — |
 | `PUBLISHED_HIDDEN` | `hiddenReasons` (§13.6) |
 | `IN_REVIEW` | `reviewReasons`: `PRICE`, `PREVIOUSLY_REMOVED`, `GENERAL`. Uyuyan hesap yalnız `GENERAL` döner; kuralın adı söylenmez |
-| `NOT_PUBLISHED` | `reason`: `ITEM_NOT_IN_INVENTORY`, `ITEM_NOT_TRADEABLE`, `ITEM_NOT_TRACEABLE`, `ITEM_IN_PRIVATE_SALE`, `ITEM_ALREADY_LISTED` (`listingId` = var olan ilan), `PRICE_OUT_OF_RANGE`, `NETWORK_MIN_AMOUNT_NOT_MET`, `LISTING_LIMIT_REACHED`, `DUPLICATE_ITEM` |
+| `NOT_PUBLISHED` | `reason`: `ITEM_NOT_IN_INVENTORY`, `ITEM_NOT_TRADEABLE`, `ITEM_NOT_TRACEABLE`, `ITEM_IN_PRIVATE_SALE`, `ITEM_ALREADY_LISTED` (`listingId` = var olan ilan), `PRICE_OUT_OF_RANGE`, `NETWORK_MIN_AMOUNT_NOT_MET`, `LISTING_LIMIT_REACHED`, `DUPLICATE_ITEM`, `UNEXPECTED_ERROR` |
 
 - 201 değil 200 döner: tek istekte birden çok kayıt ve başarısız satır vardır, tek `Location` yazılamaz.
-- Fiyat biçimi: en çok iki ondalık; bozuksa bütün istek 400 `VALIDATION_ERROR`.
+- Fiyat biçimi: metin olarak rakamlar ve noktadan sonra en çok iki ondalık (`"50"`, `"50.5"`, `"50.00"`). Virgül, binlik ayırıcı, işaret, boşluk, üstel yazım ve on ikiden çok basamak kabul edilmez, yuvarlama yapılmaz; bozuksa bütün istek 400 `VALIDATION_ERROR`. P2P'nin ayrıştırıcısı kullanılmaz: o `1,000`'i bin sayar (T190).
+- `DUPLICATE_ITEM`: aynı eşya istekte iki kez varsa **hiçbiri** yayınlanmaz; hangi fiyatın istendiği tahmin edilmez (öneriyle kaydedildi — ⚠).
+- **Yarıda duran istek (T190; öneriyle kaydedildi — ⚠):** her eşya ayrı yazılır. Yazma sırasında satıcıdan ya da pazar yerinden gelen bir engel çıkarsa (kapandı, askıya alındı, veritabanı yoğun) ve henüz hiçbir eşya yayınlanmadıysa bütün istek o hatayı döner. En az biri yayınlandıysa cevap 200'dür, kalan satırların `reason`'ı o engelin kodudur (`MARKETPLACE_CLOSED`, `MARKET_BUSY`, `ACCOUNT_SUSPENDED` ve yukarıdaki engeller). Beklenmeyen hata yalnız o satırı `UNEXPECTED_ERROR` yapar; art arda üç olursa kalanlar denenmez.
 - `networks`: pazar yerinde kapalı ağ 422 `NETWORK_NOT_SELLABLE` + `network`.
 - **Tekrar gelen istek:** satıştaki eşya `ITEM_ALREADY_LISTED` ve var olan `listingId` ile döner; ikinci ilan oluşmaz (06 §9.6 indeksi). Fiyatı da değişmez. `listingId` yalnız istek sahibinin kendi ilanıysa döner; envanter denetimi önce gelir, başkasının eşyası `ITEM_NOT_IN_INVENTORY` alır.
 - **Sonuç gelmezse:** istemci `GET /market/selling/listings?assetIds=…` ile hangilerinin yayınlandığına bakar, yalnız kalanları yeniden gönderir.
-- **Hatalar:** yukarıdaki engeller, 422 `INVENTORY_PRIVATE`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY` (hiçbir ilan yayınlanmadı), 503 `MARKETPLACE_CLOSED`.
+- **Hatalar:** yukarıdaki engeller, 422 `INVENTORY_PRIVATE`, 404 `INVENTORY_NOT_FOUND`, 503 `STEAM_UNAVAILABLE`, 503 `MARKET_BUSY` (hiçbir ilan yayınlanmadı), 429 `RATE_LIMIT_EXCEEDED`, 503 `MARKETPLACE_CLOSED`.
+- **İlan sınırı:** tekrar gelen istekte sınır doluysa istek durmaz, satırlar `ITEM_ALREADY_LISTED` döner; sınırı dolduran, cevabı kaybolmuş ilk istek olabilir (T190).
 
 ### 13.6 Satıcı Paneli (S30)
 
@@ -3728,7 +3735,7 @@ Tek ve toplu fiyat değişikliği aynı uçtur.
 |---|---|---|---|---|
 | MK10 `POST /market/listings/extend` | `{ "all": true }` ya da `{ "listingIds": [] }` | `{ "extendedCount": 14, "expiresAt": "…", "skipped": [ { "listingId": "…", "reason": "HAS_ORDER" } ] }`. Gizli ilanın süresi de uzar, `hiddenReasons` MK14'te görünür. Başkasının ilanı `skipped` içinde `NOT_FOUND` alır | Bitiş yine şimdi + 30 gün olur; zararsız | — |
 | MK11 `DELETE /market/listings/:listingId` | — | 200 `{ "status": "CLOSED", "closeReason": "SELLER_REMOVED" }`. İncelemedeki ilan da kaldırılır | Kapalı ilanda 200 ve var olan `closeReason` | 409 `LISTING_HAS_ORDER` + `orderId`, 404 `LISTING_NOT_FOUND` |
-| MK12 `POST /market/listings/reopen` | `{ "listingIds": ["…"] }`, en çok 100 | MK8'in cevabı; satırlar `assetId` yerine `listingId` ile döner. Eski fiyat ve ağlarla açılır; envanter MK8'deki gibi **bir kez** okunur, kaç ilan olursa olsun. Satır nedenlerine iki değer eklenir: `LISTING_NOT_REOPENABLE` (reddedilen, yöneticinin kaldırdığı, satılan) ve `NOT_FOUND` | Açık ilanda satır `ITEM_ALREADY_LISTED` | MK8 hataları |
+| MK12 `POST /market/listings/reopen` | `{ "listingIds": ["…"] }`, en çok 100 | MK8'in cevabı; satırlar `assetId` yerine `listingId` ile döner. Eski fiyat ve ağlarla açılır; envanter MK8'deki gibi **bir kez** okunur, kaç ilan olursa olsun. Satır nedenlerine iki değer eklenir: `LISTING_NOT_REOPENABLE` (reddedilen, yöneticinin kaldırdığı, satılan) ve `NOT_FOUND`. Bütün satırlar baştan reddedilirse Steam'e gidilmez. Kabul ettiği ağ artık kapalıysa ilan gizli açılır (T190; öneriyle kaydedildi — ⚠) | Açık ilanda satır `ITEM_ALREADY_LISTED` | MK8 hataları |
 
 Başkasının ilanı MK11'de 404, MK12'de `NOT_FOUND` satırıdır; var olduğu söylenmez.
 

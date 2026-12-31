@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2026-12-31 — T186 ✓ (PR #456, doğrulama tur 2 PASS; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Kapanışta: yarıda duran takas denetiminde Steam'e hiç gitmemiş örneklerin hakkı geri verilir.
+
 **Önceki güncelleme:** 2026-12-31 — Çöp token düzeltmesi ✓ (PR #460, doğrulama tur 1 PASS; görev dışı; ⚠ PARA): deftere sığmayan gelen transfer artık hata üretmez, kaydedilmez ve ödemelerin okunmasını durdurmaz; TRON servisinde sahte token'ın basamak sayısı ve metin olmayan tutarı da durdurmaz. Değersiz token'ın reddi para alarmı çalmaz. Geçiş yok. T199'un bu düzeltmeyi beklemesi bitti; ana dala alınması sahibin kararındadır.
 
 **Önceki güncelleme:** 2026-12-30 — T186 ⏳ (PR #456; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Doğrulama tur 1 FAIL; bulgular düzeltildi, yeniden doğrulama bekliyor.

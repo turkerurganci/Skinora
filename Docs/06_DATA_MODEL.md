@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.71** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T186: §9.7 pazar yerinin Steam kayıtlarının Redis anahtarları (şema değişmedi). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.72** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T190: §9.6 `IN_REVIEW` ilanda boş bitiş kuralı kodda ve testte (şema değişmedi). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -2784,7 +2784,7 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 | Varlık | Kural | Görev |
 |---|---|---|
 | Hepsi | Durum, neden, ağ ve tür metinleri §2.35–§2.45'teki listelerdendir (elle yazılan `Status = 'FOO'` kabul edilir). Zorunlu metin boş olmaz | Yazan her görev |
-| MarketplaceListing | `IN_REVIEW` ilanda `ExpiresAt` boştur | T190 |
+| MarketplaceListing | `IN_REVIEW` ilanda `ExpiresAt` boştur | T190 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`) |
 | MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 |
 | MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 |
 | MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 |

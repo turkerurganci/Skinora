@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
@@ -20,9 +21,18 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     private const string RawName = "Zeynep 76561198001899998 steamcommunity.com/id/zeynep-raw";
     private const string SearchText = "redline zqxsearch";
 
+    /// <summary>In the seller's inventory, not on sale.</summary>
+    private const string OwnItem = "44559900001";
+
+    private readonly SellingStandIns _steam = new();
+    private readonly List<string> _ownItems = [OwnItem];
     private User _seller = null!;
+    private User _otherSeller = null!;
+    private MarketplaceListing _listing = null!;
     private Guid _sellerPublicId;
     private Guid _productId;
+
+    protected override void Configure(IServiceCollection services) => _steam.Register(services);
 
     protected override async Task SeedAsync(AppDbContext context)
     {
@@ -37,8 +47,36 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         _productId = product.Id;
         context.Add(product);
         for (var i = 0; i < 3; i++)
-            context.Add(MarketplaceSeed.Listing(_seller, product, 50 + i));
+        {
+            _listing = MarketplaceSeed.Listing(_seller, product, 50 + i);
+            _ownItems.Add(_listing.ItemAssetId);
+            context.Add(_listing);
+        }
         await context.SaveChangesAsync();
+        _otherSeller = await MarketplaceSeed.SellerAsync(context, "Other");
+        _steam.Items[_seller.Id] = [.. _ownItems.Select(id => SellingStandIns.Item(id))];
+        _steam.Items[_otherSeller.Id] = [SellingStandIns.Item("88110000001")];
+    }
+
+    /// <summary>
+    /// MK6, MK7, MK8 and MK12 (T190): the seller's own, and another seller who has got
+    /// hold of the first one's item and listing numbers.
+    /// </summary>
+    private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> SellingRequestsAsync(
+        Guid userId, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        var assetIds = _ownItems.Append("99").ToArray();
+        return
+        [
+            ("sell/inventory", expected, await GetAsync("market/sell/inventory", userId: userId)),
+            ("price-hints by item", expected, await PostAsync("market/sell/price-hints", new { assetIds }, userId)),
+            ("price-hints by listing", expected,
+                await PostAsync("market/sell/price-hints", new { listingIds = new[] { _listing.Id } }, userId)),
+            ("listings", expected, await PostAsync(
+                "market/listings",
+                new { networks = new[] { "ETHEREUM" }, items = assetIds.Select(assetId => new { assetId, price = "50.00" }) }, userId)),
+            ("reopen", expected, await PostAsync("market/listings/reopen", new { listingIds = new[] { _listing.Id } }, userId)),
+        ];
     }
 
     /// <summary>Every kind of answer the public endpoints give.</summary>
@@ -72,6 +110,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             await Ask($"market/sellers/{_seller.SteamId}", HttpStatusCode.NotFound, viewer);
             await Ask($"market/sellers/{_seller.Id}", HttpStatusCode.NotFound, viewer);
         }
+        answers.AddRange(await SellingRequestsAsync(_seller.Id));
+        answers.AddRange(await SellingRequestsAsync(_otherSeller.Id));
         foreach (var path in new[] { "market/status", "market/products", product, seller })
             await Ask(path, HttpStatusCode.Forbidden, country: Banned);
         for (var i = 0; i < 60; i++)
@@ -82,7 +122,48 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         await Ask("market/status");
         foreach (var path in new[] { "market/products", product, seller })
             await Ask(path, HttpStatusCode.ServiceUnavailable);
+        answers.AddRange(await SellingRequestsAsync(_seller.Id, HttpStatusCode.ServiceUnavailable));
         return answers;
+    }
+
+    /// <summary>
+    /// What only the selling endpoints may say, and only about the caller's own: the item's
+    /// number, Steam's price and the seller's own address. Taken out field by field, so
+    /// the same text anywhere else is still found.
+    /// </summary>
+    private string WithoutOwnFields(string text)
+    {
+        foreach (var assetId in _ownItems)
+            text = text.Replace($"\"assetId\":\"{assetId}\"", string.Empty, StringComparison.Ordinal);
+        text = text.Replace("\"assetId\":null", string.Empty, StringComparison.Ordinal)
+            .Replace($"\"payoutAddress\":\"{MarketplaceSeed.EthereumAddress}\"", string.Empty, StringComparison.Ordinal);
+        return Regex.Replace(text, "\"steamPrice(Status)?\":(null|\"[^\"]*\")", string.Empty);
+    }
+
+    /// <summary>T190 (11) — another seller gets nothing about an item or a listing that is not his, not even that it exists.</summary>
+    [Fact]
+    public async Task Another_Sellers_Items_And_Listings_Are_Not_Known()
+    {
+        var own = await SellingRequestsAsync(_seller.Id);
+        Assert.All(own, a => Assert.True(a.Answer.Status == HttpStatusCode.OK, $"{a.Name}: {a.Answer.Body}"));
+        Assert.All(own, a => Assert.True(Leaks(WithoutOwnFields(a.Answer.All)) is null,
+            $"{a.Name}: {Leaks(WithoutOwnFields(a.Answer.All))}\n{a.Answer.All}"));
+        Assert.Equal(4, own[0].Answer.Data.GetProperty("items").GetArrayLength());
+        Assert.Equal(4, own[1].Answer.Data.GetProperty("items").GetArrayLength());
+        Assert.Equal(1, own[2].Answer.Data.GetProperty("items").GetArrayLength());
+
+        var others = await SellingRequestsAsync(_otherSeller.Id);
+
+        Assert.DoesNotContain(others[0].Answer.Body, _ownItems, StringComparer.Ordinal);
+        Assert.Equal(0, others[1].Answer.Data.GetProperty("items").GetArrayLength());
+        Assert.Equal(0, others[2].Answer.Data.GetProperty("items").GetArrayLength());
+        // On sale by somebody else, in nobody's inventory: the same answer.
+        Assert.Equal(
+            ["ITEM_NOT_IN_INVENTORY"],
+            others[3].Answer.Data.GetProperty("results").EnumerateArray()
+                .Select(r => (r.GetProperty("reason").GetString(), r.GetProperty("listingId").ValueKind))
+                .Distinct().Select(r => r.ValueKind == JsonValueKind.Null ? r.Item1 : "listing named"));
+        Assert.Equal("NOT_FOUND", others[4].Answer.Data.GetProperty("results")[0].GetProperty("reason").GetString());
     }
 
     [Fact]
@@ -96,7 +177,10 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Assert.All(answers, a =>
         {
             Assert.True(a.Expected == a.Answer.Status, $"{a.Name}: {a.Answer.Status} {a.Answer.Body}");
-            Assert.True(Leaks(a.Answer.All) is not { } found, $"{a.Name}: {Leaks(a.Answer.All)}\n{a.Answer.All}");
+            var text = a.Name.StartsWith("market/", StringComparison.Ordinal) || a.Name == "over the limit"
+                ? a.Answer.All
+                : WithoutOwnFields(a.Answer.All);
+            Assert.True(Leaks(text) is not { } found, $"{a.Name}: {Leaks(text)}\n{a.Answer.All}");
         });
     }
 
@@ -138,6 +222,12 @@ public class MarketPrivacyContractTests : MarketReadTestBase
             && !l.Contains($"/market/products/{_seller.SteamId}", StringComparison.Ordinal)
             && !l.Contains($"/market/sellers/{_seller.SteamId}", StringComparison.Ordinal));
         Assert.DoesNotContain(RawName, log.ToString(), StringComparison.Ordinal);
+        // T190 (O7) — the selling endpoints were asked with these numbers.
+        Assert.Contains(lines, l => l.Contains("/api/v1/market/listings", StringComparison.Ordinal));
+        Assert.All(_ownItems, id => Assert.DoesNotContain(id, log.ToString(), StringComparison.Ordinal));
+        Assert.DoesNotContain(MarketplaceSeed.EthereumAddress, log.ToString(), StringComparison.OrdinalIgnoreCase);
+        var certificate = SellingStandIns.Item(OwnItem).AssetProperties[0].StringValue!;
+        Assert.DoesNotContain(certificate, log.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -177,6 +267,18 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         Fields(sellerPage.GetProperty("listings"), page);
         Fields(sellerPage.GetProperty("listings").GetProperty("items")[0], "listingId", "itemSlug", "name", "exterior",
             "imageUrl", "price", "wear", "sellableNetworks");
+
+        // T190 — the seller's own page.
+        var selling = await SellingRequestsAsync(_seller.Id);
+        Fields(selling[0].Answer.Data, "blockers", "networks", "remainingListingSlots", "items");
+        Fields(selling[0].Answer.Data.GetProperty("networks")[0], "network", "acceptsNewOrders", "payoutAddress",
+            "cooldownEndsAt", "newAddressCooldownHours", "minPrice");
+        Fields(selling[0].Answer.Data.GetProperty("items")[0], "assetId", "itemSlug", "name", "exterior", "imageUrl",
+            "wear", "paintSeed", "phase", "stickers", "unsellableReason", "listingId");
+        Fields(selling[1].Answer.Data.GetProperty("items")[0], "assetId", "listingId", "cheapestPrice", "steamPrice", "steamPriceStatus");
+        Fields(selling[3].Answer.Data.GetProperty("results")[0], "assetId", "outcome", "listingId", "hiddenReasons",
+            "reviewReasons", "reason");
+        Fields(selling[4].Answer.Data.GetProperty("results")[0], "listingId", "outcome", "hiddenReasons", "reviewReasons", "reason");
     }
 
     private static void Fields(JsonElement value, params string[] names) =>

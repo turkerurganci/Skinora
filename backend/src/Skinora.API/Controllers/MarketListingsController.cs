@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,9 @@ using Skinora.API.Services;
 using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Configuration;
 using Skinora.Marketplace.Application.Listings;
+using Skinora.Marketplace.Application.Selling;
 using Skinora.Shared.Models;
+using Skinora.Transactions.Application.Lifecycle;
 
 namespace Skinora.API.Controllers;
 
@@ -27,6 +30,7 @@ public sealed class MarketListingsController : ControllerBase
     public const string ErrorClosed = "MARKETPLACE_CLOSED";
     public const string ErrorCountry = "GEO_BLOCKED";
     private const string ReadLimit = "market-read";
+    private const string SteamLimit = "market-steam";
 
     /// <summary>MK1 — <c>GET /market/status</c>. The one read that also answers while closed.</summary>
     [HttpGet("status")]
@@ -95,6 +99,90 @@ public sealed class MarketListingsController : ControllerBase
             Closed, () => Refuse(StatusCodes.Status404NotFound, "SELLER_NOT_FOUND", "Seller not found."),
             cancellationToken);
     }
+
+    /// <summary>MK6 — <c>GET /market/sell/inventory</c>. Only the caller's own; nobody else can be named.</summary>
+    [HttpGet("sell/inventory")]
+    [RateLimit(SteamLimit)]
+    public Task<IActionResult> GetSellInventory(
+        [FromServices] ISellInventoryService inventory, [FromQuery] bool refresh, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => inventory.GetAsync(sellerId, refresh, cancellationToken));
+
+    /// <summary>MK7 — <c>POST /market/sell/price-hints</c>.</summary>
+    [HttpPost("sell/price-hints")]
+    [RateLimit("user-read")]
+    public Task<IActionResult> GetPriceHints(
+        [FromServices] IPriceHintService hints, [FromBody] PriceHintsRequest request, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => hints.GetAsync(sellerId, request, cancellationToken));
+
+    /// <summary>MK8 — <c>POST /market/listings</c>.</summary>
+    [HttpPost("listings")]
+    [RateLimit(SteamLimit)]
+    public Task<IActionResult> Publish(
+        [FromServices] IListingPublisher publisher, [FromBody] PublishRequest request, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => publisher.PublishAsync(sellerId, request, cancellationToken));
+
+    /// <summary>MK12 — <c>POST /market/listings/reopen</c>.</summary>
+    [HttpPost("listings/reopen")]
+    [RateLimit(SteamLimit)]
+    public Task<IActionResult> Reopen(
+        [FromServices] IListingPublisher publisher, [FromBody] ReopenRequest request, CancellationToken cancellationToken) =>
+        SellAsync(sellerId => publisher.ReopenAsync(sellerId, request, cancellationToken));
+
+    /// <summary>The seller's own answers: they hold item numbers and Steam prices, so nothing may keep them.</summary>
+    private async Task<IActionResult> SellAsync<T>(Func<Guid, Task<SellingAnswer<T>>> run) where T : class
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(AuthClaimTypes.UserId), out var sellerId)) return Unauthorized();
+
+        var answer = await run(sellerId);
+        if (answer.AccountGone) return Unauthorized();
+        if (answer.Refusal is not { } refusal) return Ok(answer.Value);
+
+        var (status, message) = Describe(refusal.Code);
+        var details = refusal.Details;
+        if (answer.RetryAfterSeconds > 0)
+        {
+            Response.Headers.RetryAfter = answer.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+            details ??= new { retryAfterSeconds = answer.RetryAfterSeconds };
+        }
+        return StatusCode(
+            status, ApiResponse<object>.Fail(refusal.Code, message, details, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>07 §13.1, §13.5; a code T2 also has keeps its status there.</summary>
+    private static (int Status, string Message) Describe(string code) => code switch
+    {
+        TransactionErrorCodes.ValidationError => (StatusCodes.Status400BadRequest, "The request is not valid."),
+        SellingCodes.Closed => (StatusCodes.Status503ServiceUnavailable, "The marketplace is closed."),
+        SellingCodes.Busy => (StatusCodes.Status503ServiceUnavailable, "The marketplace is busy. Try again shortly."),
+        SellingCodes.Congested =>
+            (StatusCodes.Status503ServiceUnavailable, "The marketplace is not taking new sales right now."),
+        TransactionErrorCodes.SteamUnavailable => (StatusCodes.Status503ServiceUnavailable, "Steam could not be reached."),
+        SellingCodes.ReadLimit => (StatusCodes.Status429TooManyRequests, "Too many Steam reads. Try again later."),
+        TransactionErrorCodes.InventoryNotFound =>
+            (StatusCodes.Status404NotFound, "This Steam account has no CS2 inventory."),
+        TransactionErrorCodes.AccountSuspended => (StatusCodes.Status403Forbidden, "The account is suspended."),
+        SellingCodes.SalesBanned => (StatusCodes.Status403Forbidden, "Selling on the marketplace is not allowed for now."),
+        SellingCodes.UnderReview => (StatusCodes.Status403Forbidden, "The seller is under review."),
+        SellingCodes.ReviewRejected => (StatusCodes.Status403Forbidden, "The seller review was not approved."),
+        TransactionErrorCodes.SanctionsMatch => (StatusCodes.Status403Forbidden, "The payout address cannot be used."),
+        TransactionErrorCodes.SteamAccountLimited => (StatusCodes.Status403Forbidden, "The Steam account cannot trade."),
+        TransactionErrorCodes.SteamAccountTooNew =>
+            (StatusCodes.Status403Forbidden, "The Steam account is too new to trade."),
+        SellingCodes.NetworkNotSellable =>
+            (StatusCodes.Status422UnprocessableEntity, "The network is not open on the marketplace."),
+        SellingCodes.ListingLimitReached => (StatusCodes.Status422UnprocessableEntity, "The listing limit is reached."),
+        TransactionErrorCodes.SellerWalletAddressMissing =>
+            (StatusCodes.Status422UnprocessableEntity, "A payout address is missing."),
+        TransactionErrorCodes.PayoutAddressCooldownActive =>
+            (StatusCodes.Status422UnprocessableEntity, "The payout address was changed recently."),
+        TransactionErrorCodes.InventoryPrivate =>
+            (StatusCodes.Status422UnprocessableEntity, "The Steam inventory is private."),
+        TransactionErrorCodes.MobileAuthenticatorRequired =>
+            (StatusCodes.Status422UnprocessableEntity, "The Steam mobile authenticator is not active."),
+        TransactionErrorCodes.AccountFlagged => (StatusCodes.Status422UnprocessableEntity, "The account is under review."),
+        _ => throw new InvalidOperationException($"No HTTP answer for {code}."),
+    };
 
     /// <summary>The one road to the public answers (⚠ GÜVENLİK: the order is the rule).</summary>
     /// <param name="read">Gets the signed-in viewer's id, if any. Null = the request itself is not answerable.</param>

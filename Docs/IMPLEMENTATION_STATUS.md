@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2026-12-31 — T186 ✓ (PR #456, doğrulama tur 2 PASS; F10 G4): pazar yerinin Steam okuma katmanı (sunucu): yer ayırma, kişisel sınır, takas örnekleri, tek okumayla bütün ilanların yenilenmesi. Kapanışta: yarıda duran takas denetiminde Steam'e hiç gitmemiş örneklerin hakkı geri verilir.
+**Son güncelleme:** 2026-12-31 — T190 ⏳ (F10 G6): satışa koyma ve yeniden açma uçları (MK6, MK7, MK8, MK12), bütün ilan geçişleri tek sınıfta, satıcı koşulları kilit altında yeniden okunur. Geçiş yok. Doğrulama bekliyor.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -426,7 +426,7 @@
 | T187 | Pazar yeri için ikinci Steam okuma hesabı | ✓ Tamamlandı — PR #434, doğrulama tur 2 PASS, gerçek hesapla okuma denendi (2026-12-28) |
 | T188 | Pazar yerinin Steam fiyat istemcisi ve fiyat yenileme işi | ✓ Tamamlandı — PR #453, doğrulama tur 2 PASS (2026-12-30) |
 | T189 | Yayın koşulu, liste, ürün ve satıcı uçları; istek sınırı grupları ve adres/`Referer` logunun temizliği (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #440, doğrulama tur 1 PASS (2026-12-29) |
-| T190 | Satışa koyma ve yeniden açma | ⬚ Bekliyor |
+| T190 | Satışa koyma ve yeniden açma | ⏳ Devam ediyor |
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ⬚ Bekliyor |
 | T192 | İlan ve satıcı incelemeleri | ⬚ Bekliyor |
 | T193 | Sipariş verme (⚠ PARA) | ⬚ Bekliyor |
