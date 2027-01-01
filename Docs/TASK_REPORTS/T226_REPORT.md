@@ -180,7 +180,7 @@ Yok: dış istek atan kodun isteği değişmedi. Madde 2 var olan girişin çevr
 ## Commit ve PR
 
 - Madde başına ayrı commit, ardından belgeler ve bu rapor. Dal, T224 birleşince yeni tabana alındı; kod çakışmadı, yalnız belgeler elle birleşti.
-- PR: @PR@ → `feature/p2p-canli`
+- PR: #479 → `feature/p2p-canli`
 - CI: yapım ajanı izlemez.
 
 ## Notlar
