@@ -121,6 +121,8 @@ public sealed class NotificationAlertingProvisioningTests
         // T172j — the watchdogs of the other rules' evaluation (warning channel)
         WatchdogRule,
         UnavailableWatchdogRule,
+        // T229 — a service the money rules read sends no metrics (warning channel)
+        DataMissingWatchdogRule,
     ];
 
     /// <summary>T172j — the watchdog of some rules failing (Grafana's failure counter).</summary>
@@ -132,6 +134,9 @@ public sealed class NotificationAlertingProvisioningTests
     /// on its own evaluation error.
     /// </summary>
     public const string UnavailableWatchdogRule = "grafana-alerting-unavailable";
+
+    /// <summary>T229 — the watchdog of the data itself: Prometheus cannot read a service the money rules depend on.</summary>
+    public const string DataMissingWatchdogRule = "monitoring-data-missing";
 
     [Fact]
     public void EveryRule_IsClassified_AsMoneyOrNotMoney()
@@ -300,8 +305,105 @@ public sealed class NotificationAlertingProvisioningTests
         var block = RuleBlock(uid);
         var expected = uid == UnavailableWatchdogRule ? "Alerting" : "KeepLast";
         Assert.Matches($@"\n {{8}}for: \S+\n {{8}}execErrState: {expected}\n", block);
-        // noDataState stays Grafana's default (the rules end in `or vector(…)`).
-        Assert.DoesNotContain("noDataState", block);
+        // T229 — no data: a money rule keeps its last state too (an open money
+        // alarm is not "resolved" by a service that stopped answering), the
+        // data watchdog counts it as missing. The others keep Grafana's default
+        // (DatasourceNoData, warning channel).
+        var noData = Regex.Match(block, @"\n {8}noDataState: (\S+)\n").Groups[1].Value;
+        Assert.Equal(MoneyRules.Contains(uid) ? "KeepLast" : uid == DataMissingWatchdogRule ? "Alerting" : "", noData);
+    }
+
+    // ---- T229 (backlog GrafanaSqliteLockFalseMoneyAlert, ⚠ PARA) — no data is not "healthy" ----
+
+    /// <summary>The scrape job that exports a money rule's series, by the series' prefix.</summary>
+    private static readonly Dictionary<string, string> JobOfPrefix = new()
+    {
+        ["skinora_backend_"] = "skinora-backend",
+        ["skinora_blockchain_"] = "skinora-blockchain-sidecar",
+        ["skinora_ethereum_"] = "skinora-ethereum-sidecar",
+    };
+
+    /// <summary>How long a service must have been readable before "no such series" counts as healthy.</summary>
+    private const string SteadyWindow = "3m";
+
+    private static string Expression(string uid) =>
+        Regex.Match(RuleBlock(uid), @"\n {14}expr: ([^|\n][^\n]*)\n").Groups[1].Value;
+
+    /// <summary>The one scrape job a money rule reads. Two would lose half of its instances when one service stops.</summary>
+    private static string JobReadBy(string uid)
+    {
+        var expression = Expression(uid);
+        var jobs = Regex.Matches(expression, @"\bskinora_[a-z]+_")
+            .Select(m => JobOfPrefix.TryGetValue(m.Value, out var job) ? job : $"unknown prefix {m.Value}")
+            .Concat(Regex.Matches(expression, @"\bup\{job=""([^""]+)""\}").Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+        Assert.True(jobs.Count == 1, $"{uid} reads {jobs.Count} scrape jobs ({string.Join(", ", jobs)})");
+        return jobs[0];
+    }
+
+    /// <summary>
+    /// `X or vector(0)` read a service that does not answer as "healthy": the
+    /// series go, the 0 stays, and an open money alarm was sent as "ÇÖZÜLDÜ"
+    /// (measured on 11.3.0, T229B_REPORT). The healthy value is allowed only
+    /// while that service has answered every scrape of the last 3 minutes;
+    /// otherwise the query is empty and noDataState: KeepLast holds the state.
+    /// `and` binds tighter than `or`, so the condition is on vector(…) only: a
+    /// series that is there is always evaluated.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MoneyRuleIds))]
+    public void MoneyRule_DoesNotReadAMissingServiceAsHealthy(string uid)
+    {
+        var expression = Expression(uid);
+        var job = JobReadBy(uid);
+        if (expression == $"up{{job=\"{job}\"}}") return; // the scrape itself: 0 or no data, never a made-up value
+
+        Assert.Matches(
+            $@"^[^\n]+ or vector\([0-9e]+\) and on\(\) \(min_over_time\(up\{{job=""{job}""\}}\[{SteadyWindow}\]\) == 1\)$",
+            expression);
+        Assert.Single(Regex.Matches(expression, @"vector\("));
+    }
+
+    /// <summary>
+    /// What KeepLast hides, this rule says: every service a money rule reads is
+    /// watched, under the same window the money rules use, on the warning
+    /// channel. A short outage (a restart, one lost scrape) sends nothing.
+    /// </summary>
+    [Fact]
+    public void DataMissingWatchdog_CoversEveryServiceTheMoneyRulesRead_AfterTheOwnersSixMinutes()
+    {
+        var block = RuleBlock(DataMissingWatchdogRule);
+        var expression = Expression(DataMissingWatchdogRule);
+
+        foreach (var job in MoneyRules.Select(JobReadBy).Distinct())
+        {
+            // Scrapes that fail, and a job that is gone from prometheus.yml.
+            Assert.Contains($"min_over_time(up{{job=\"{job}\"}}[{SteadyWindow}]) < bool 1", expression);
+            Assert.Contains($"absent_over_time(up{{job=\"{job}\"}}[{SteadyWindow}])", expression);
+        }
+        // The Ethereum service is optional (compose profile): watched once the
+        // backend probes it.
+        Assert.EndsWith(
+            $" and on() last_over_time({PlatformHealthMetrics.BlockchainServiceDegraded.Name}{{network=\"ETHEREUM\"}}[1d])",
+            expression);
+
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(DataMissingWatchdogRule)));
+        Assert.Equal("İzleme Verisi Gelmiyor", RuleLabels(DataMissingWatchdogRule)["alertname"]);
+        Assert.Contains("{{ .Labels.job }}", Regex.Match(block, @"\n {10}summary: ([^\n]+)\n").Groups[1].Value);
+        Assert.Contains("DEPLOY_RUNBOOK §P.4", block);
+
+        // One lost scrape keeps the value at 1 for the window, so an outage
+        // shorter than `for` − window never pages.
+        var group = GroupIntervalOf(Read("rules.yml"), DataMissingWatchdogRule);
+        var pending = PendingSpan(block, group);
+        var window = Duration(SteadyWindow);
+        Assert.True(pending - window >= OwnersUnbrokenFailure, $"an outage of {pending - window} pages");
+        var groupWait = Duration(Regex.Match(Read("policies.yml"), @"\n {4}group_wait: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(
+            TimeSpan.FromSeconds(15) + group + pending + groupWait <= LongestDelayOfALastingFailure,
+            "a lasting outage is heard too late");
     }
 
     [Fact]
