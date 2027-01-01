@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T228 (⚠ PARA): envanter okuyucusunun iki dar hâli ve T227 doğrulama notları; doğrulaması bekliyor.
+
 **Önceki güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): iade bildirimi, kapanan hesap, yönetici yetkisi, ülke engelinde yönetici istisnası; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T224 (⚠ PARA): Steam ve TRON servislerinde paket açıkları; doğrulaması bekliyor.

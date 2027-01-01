@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.99** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): yeni §4.6 kapanan hesap; §5.1, §5.3 iade bildirimi; §6.1, §6.2 yetki ve ülke engeli. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.100** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T228 (⚠ PARA): §4.6 kilit kuralları; §6.1, §6.2 ülke engeli, yeni yetki ve yönetici bildirimlerinin alıcısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -711,7 +711,9 @@ Hesap kapatma ve silme ile işlem açma ve kabul, hesabın `Users` satırında b
 
 - Steam okumaları kilit tutmaz; kilit yalnız son kaydın veritabanı işlemindedir.
 - Davet edilen alıcı o arada hesabını kapattıysa işlemin alıcısı boş kalır, kişi yalnız Steam kimliğiyle davetli olur.
-- **Kilit sırası:** `Users`, sonra `Transactions`. Kilitlenmede kaybeden baştan koşar (`DeadlockRetry`); olay bir kez yayınlanır.
+- **Yalnız ilgili hesaplar (T228):** kilit, işlemin taraflarının satırlarını tutar; başka hesabın işi beklemez. Kimlikler sorguya sabit olarak yazılır (`EF.Constant`): parametre listesiyle SQL Server küçük tabloyu baştan sona tarıyor ve bütün hesapları kilitliyordu.
+- **Kilit sırası:** `Users`, sonra `Transactions`. Kilitlenmede kaybeden açma, kabul ya da kapatma baştan koşar (`DeadlockRetry`). İptal bu sıraya uymaz ve baştan koşmaz: önce işlemi, sonra kendi taraflarının itibarını yazar. Aynı tarafın başka işleminin açılışı ya da kabulüyle aynı anda koşarsa kısa süre bekleyebilir.
+- **Olay bir kez yayınlanır** ve kaydedilen işlemi anlatır: iki deneme arasında davetli alıcı hesabını kapattıysa önceki denemenin olayı bırakılır, yerine alıcısız olan yazılır (T228).
 - Sonuç `READ_COMMITTED_SNAPSHOT` ayarına bağlı değildir. SQL Server yalıtım düzeyini havuza dönen bağlantıda bıraktığı için iş bitince olağan düzey geri konur.
 - Pazar yeri kolunda satıcının `MarketplaceAccount` satırı da kilitlenir (§12.5): önce o, sonra `Users`.
 
@@ -864,7 +866,7 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 
 | Yer | Engel | Yönetici istisnası |
 |---|---|---|
-| Giriş (`GET /auth/steam/callback`) | Uygulanır | `AdminGeoBlockExemption`: hesap açık, askıda değil, yönetici rolünde. Yalnız bu denetim geçilir; yaptırım, yaş ve kapalı hesap denetimleri çalışır. Kayıt (`ADMIN_LOGIN_GEO_EXEMPTED`) oturumla aynı veritabanı kaydındadır |
+| Giriş (`GET /auth/steam/callback`) | Uygulanır | `AdminGeoBlockExemption`: hesap açık, askıda değil, yönetici rolünde. Yalnız bu denetim geçilir; yaptırım, yaş ve kapalı hesap denetimleri çalışır. Kayıt (`ADMIN_LOGIN_GEO_EXEMPTED`) oturumla aynı veritabanı kaydındadır. Giriş sürerken rolü alınan kişi ülke reddini alır: engelli ülkeden yalnız içinde yönetici rolü olan belirteç verilir (T228) |
 | Kayıt | Girişin parçası | Yok: engelli ülkeden hesap açılmaz. İstisna yalnız var olan hesabı günceller |
 | Yenileme (`POST /auth/refresh`) | Ülkeye bakmaz; sıradan kullanıcının açık oturumu sürer | Bir zamanlar yönetici rolü almış, bugün yönetici olmayan kişi engelli ülkeden yenileyemez (401 `REFRESH_TOKEN_INVALID`) |
 | Yeniden doğrulama (`/auth/steam/re-verify`) | Açık oturum ister, ülkeye bakmaz | Gerekmez |
@@ -878,7 +880,8 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 | Yaklaşım | **Policy-based authorization** (.NET built-in) |
 | Kullanıcı tarafı | Authenticated vs Anonymous, Mobile Authenticator kontrolü, resource-based erişim (kendi işlemi) |
 | Admin tarafı | Süper admin + dinamik rol grupları, policy bazlı yetki atama |
-| Yönetici yetkisinin kaynağı (T227, ⚠ GÜVENLİK) | **İstek anında veritabanı.** `ICurrentAdminAuthority` tek sorguyla hesabın durumunu (açık, askıda değil), rolünü ve izinlerini okur; istek başına en çok bir sorgu. Bütün `Permission:<KEY>`, `AdminAccess` ve `SuperAdmin` policy'leri, Hangfire paneli ve iki SignalR hub'ı ona sorar. Belirteçteki rol yalnız ön elemedir: rolü yönetici demeyen belirteç için sorgu atılmaz, yetki verilmez. Yeni verilen yetki, belirteç yenilenince geçerli olur |
+| Yönetici yetkisinin kaynağı (T227, ⚠ GÜVENLİK) | **İstek anında veritabanı.** `ICurrentAdminAuthority` tek sorguyla hesabın durumunu (açık, askıda değil), rolünü ve izinlerini okur; istek başına en çok bir sorgu. Bütün `Permission:<KEY>`, `AdminAccess` ve `SuperAdmin` policy'leri, Hangfire paneli ve iki SignalR hub'ı ona sorar. Belirteçteki rol yalnız ön elemedir: rolü yönetici demeyen belirteç için sorgu atılmaz, yetki verilmez. İlk kez yönetici yapılan kişinin yetkisi, belirteci yenilenince geçerli olur. Zaten yönetici olan kişiye verilen ek izin ya da süper yönetici rolü sonraki istekte geçerlidir (T228) |
+| Yönetici bildirimlerinin alıcısı (T228) | Yetkisi o anda geçerli olanlar (`ActiveAdmins`): hesabı açık, askıda değil, rolü silinmemiş. Askıdaki ve kapanmış yönetici bildirim almaz; satıcının yükselttiği ödeme sorunu da ona atanmaz. Böyle kimse kalmadıysa `admin.no-active-recipient` para alarmı operatöre gider; olay kuyruğa geri atılmaz, yoksa aynı olayın sonraki alıcıları (tarafların kendi bildirimleri) da beklerdi |
 | Veritabanı okunamazsa | İstek yerine getirilmez (500); belirteçteki role geri düşülmez |
 | Açık canlı bağlantı | Yönetici odasına girerken sorulur. O anda bağlı olan yöneticinin yetkisi alınırsa bağlantı kopana kadar iki salt okur yönetici olayını alabilir (backlog `RevokedAdminKeepsLiveRoom`) |
 
@@ -1191,7 +1194,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 | 3 | Veritabanı | SQL Server 2022 | .NET uyumu, ACID, proje sahibinin deneyimi |
 | 4 | Cache/Session | Redis 7 | Session, cache, rate limiting — sadece çökse tolere edilebilir roller |
 | 5 | Frontend | Next.js (React + TypeScript) | AI kod üretim kalitesi, SSR, modern ekosistem |
-| 6 | Steam entegrasyonu | Node.js sidecar (steam-tradeoffer-manager) | En olgun kütüphane ekosistemi, fiili standart |
+| 6 | Steam entegrasyonu | Node.js servisi, Steam'e doğrudan HTTP ile (paket yok: `steam-tradeoffer-manager` T133'te, `steamcommunity` T224'te düştü) | Platform takasın tarafı değildir; servis yalnız okur (§3.2) |
 | 7 | Blockchain entegrasyonu | Kendi altyapı — TronWeb (Node.js), HD Wallet | Tam kontrol, komisyon tasarrufu, edge case yönetimi |
 | 8 | State machine | Stateless + Outbox Pattern + Hangfire (SQL Server) | Event kaybı sıfır, persistent timeout'lar, Redis bağımsız, audit trail |
 | 9 | Auth & güvenlik | Steam OpenID + JWT/Refresh + Policy-based authz | Anlık iptal, dinamik yetkiler, endüstri standardı |

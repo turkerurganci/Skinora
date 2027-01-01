@@ -177,6 +177,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.100:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi.)
+
 2027-01-01 (**T227 — hesap, yetki ve iade bildirimi (⚠ PARA ⚠ GÜVENLİK), v3.99:** yeni §4.6 (`AccountRowLock`, kilit sırası); §5.1 ve §5.3 `PaymentRefundOpenedEvent`; §6.1 yenileme ve ülke engelinin yerleri; §6.2 yönetici yetkisi istek anında veritabanından.)
 
 2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.98:** §3.2: `steamcommunity` paketi bağımlılıklarda bulunmaz; "örneğine oturum verilmez" cümlesi düzeltildi.)
@@ -456,6 +458,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2027-01-01 (**T228 — envanter okuma (⚠ PARA), v3.92:** §2.3: 200 döndüğü hâlde okunamadı sayılan üç cevap (eksik liste, çelişkili "toplam 0", açıklamasız eşya). Yanlış kalmış iki bilgi düzeltildi: §1 tablosunda teklif gönderme, §2.3'te sayfa boyu (5000 → 1000).)
+
 2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.91:** §2.5a: `steamcommunity` paketi bağımlılıklardan kaldırıldı; sözleşme testi üretimdeki okuyucuyla koşar. Davranış değişmedi. §2.3, §2.4, §2.5: paketi hâlâ kullanılan kütüphane sayan cümleler düzeltildi; §3: TRON servisinde vekil sunucu desteklenmez.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v3.90:** T179, T198, T220, #460, #468: §3.1a, §3.3b, §3.3c, §3.4, §3.7, §8, §9.1, §11. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
@@ -653,6 +657,8 @@
 2026-12-13 (**chore — E2E yalnız istek üzerine (proje sahibi kararı):** `e2e.yml`'in haftalık zamanlayıcısı kaldırıldı (sınadığı kod değişmeyen haftalarda da ~135 dk harcıyordu). §1'e "E2E sorusu": main'e merge sonrası `scripts/e2e-due.mjs` son tam yeşil koşudan beri E2E'nin sınadığı kod değiştiyse sahibine sorulacağını söyler (hayır → `--decline`); kurulumdan önce `--deploy` her zaman sorar; "tam yeşil" bacak bacak ölçülür (`continue-on-error` yüzünden kırmızı bacaklı koşu da `success` biter — ölçüldü). Dakika bütçesi paragrafı tablonun dışına alındı (tabloyu bölüyordu).) · 2026-12-12 (**chore — E2E haftalık + istek üzerine:** repo private yapıldı (proje sahibi kararı); GitHub Free'de private repoya ayda 2.000 Actions dakikası düşer. 16 CI koşusunda E2E bacakları iş dakikalarının %84'üydü (1.770'in 1.482'si). §1 envantere `e2e.yml` (pazartesi 03:00 UTC main + `workflow_dispatch`) ve dakika bütçesi notu eklendi; E2E `ci.yml`'den çıktı, CI Gate değişmedi. `pre-push` CI kontrolü yalnız `ci.yml` koşularına bakar.) · 2026-04-07 (T11 ile oluşturuldu)
 
 ## DEPLOY_RUNBOOK.md
+
+2027-01-01 (**T228 (⚠ PARA):** §P.4 alarm tablosuna `admin.no-active-recipient`: açık ve askıda olmayan yönetici kalmadı.)
 
 2027-01-01 (**T227 (⚠ GÜVENLİK):** yeni §T yasaklı ülke ekleme sırası, iki süper yönetici koşulu; §C ve §F ona bağlandı: kendi ülkenle deneme yönetici olmayan hesapla yapılır.)
 

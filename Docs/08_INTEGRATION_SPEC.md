@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.91** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2027-01-01 — `steamcommunity` paketi kaldırıldı (T224). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.92** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2027-01-01 — T228 (⚠ PARA): §2.3 çelişkili envanter cevabı okunamadı sayılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -32,7 +32,7 @@ Bu doküman, Skinora platformunun üçüncü parti servislerle olan entegrasyonl
 |---|-------------|---------|----------|-----------|
 | 1 | Steam OpenID | .NET Backend | Kullanıcı kimlik doğrulama | Kritik — giriş yapılamaz |
 | 2 | Steam Web API | Node.js Sidecar | Profil bilgisi, MA kontrolü | Kritik — profil çekilemez |
-| 3 | Steam Community (Inventory + Trade Offer) | Node.js Sidecar | Envanter okuma, trade offer gönderme/takip/onay | Kritik — işlem başlatılamaz, item transferi durur |
+| 3 | Steam Community (envanter + teklif listesi) | Node.js Sidecar | Envanter ve alıcının teklif listesini okuma; teklif gönderilmez (§2.4) | Kritik — işlem başlatılamaz, teslim doğrulanamaz |
 | 4 | Tron Blockchain (TronWeb) | Node.js Blockchain Service (TRON) | Adres üretimi, transfer, imzalama | Kritik — TRON'da ödeme durur |
 | 5 | TronGrid API | Node.js Blockchain Service (TRON) | Blockchain sorgulama, monitoring | Kritik — TRON'da ödeme doğrulama durur |
 | 5a | Ethereum ağı + JSON-RPC sağlayıcısı (birincil + yedek) — **F8 hedefi, T150–T154** | Node.js Ethereum Service (ayrı konteyner, K7) | Adres üretimi, izleme (`eth_getLogs`, `finalized`), transfer, imzalama, yakıt | Kritik — Ethereum'da ödeme durur; TRON çalışmaya devam eder (§3.0) |
@@ -259,11 +259,11 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 | `730` | CS2 App ID | CS2 oyunu |
 | `2` | Context ID | CS2 item context |
 | `l` | `english` | Dil (item açıklamaları) |
-| `count` | `5000` | Sayfa başına item (max 5000) |
+| `count` | `1000` | Sayfa başına eşya (`HttpInventoryFetcher`) |
 
 > **Önemli:** Bu endpoint resmi Steam Web API'nin parçası değildir — Steam Community endpoint'idir. Rate limiting daha agresiftir ve belgelenmemiştir. Envanter verisini Steam servisi doğrudan HTTP ile çeker (`HttpInventoryFetcher`, F2); kütüphane kullanılmaz.
 
-**Pagination (5000+ item envanterler için):**
+**Sayfalama (1000'den çok eşyalı envanterler için):**
 
 | Parametre | Açıklama |
 |-----------|----------|
@@ -314,6 +314,16 @@ Teslimat doğrulaması için "envanter okunamadı" ile "envanter okundu ve item 
 > **Steam'in 401'i — hesabın CS2 envanteri hiç yok (P2P-InventoryUnauthorizedMapping, ölçüm 2026-10-02).** Anonim envanter ucu dört statü döndürür: 200 (okundu), 403 + `null` (gizli), 401 + `null`, 429 (hız sınırı). 401 envanterin **var olmadığını** söyler ve gizlilikten önce gelir: envanteri gizli bir hesap, envanteri olan bir oyunda (TF2, `440/2`) 403, hiç olmayan bir oyunda (Dota 2, `570/2`) 401 döndürdü; CS2 envanteri boş ama var olan bir hesap 200 + `total_inventory_count: 0` döndürdü; Community profili kurulmamış üç hesap `730/2`'de 401, `753/6`'da 403 verdi (kurulmamış profil gizlidir; CS2 envanterleri yoktur). Sidecar bu cevabı ayrı raporlar (`NO_INVENTORY`, HTTP 404 — 422 backend'de zaten "gizli" demektir); satıcıya bakan üç uç onu 422 `INVENTORY_NOT_FOUND` olarak gösterir (07 §6.1). **Teslimat kanıtı tarafında `Unavailable` gibi işlenir:** alıcının 401'i sıfır başlangıç sayımı yazdırmaz (proje sahibi kararı 2026-10-02: yalnız mesaj). Ham ölçüm: [`INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md`](INTEGRATION_RUNBOOKS/STEAM_INVENTORY_READ_BEHAVIOR.md) §2.
 
 > Bu ayrım yapılmazsa, Steam kesintisi sırasında teslim edilmiş bir işlem "item gelmemiş" sayılıp haksız yere iade edilebilir.
+
+**Steam 200 döndüğü hâlde `Unavailable` sayılan cevaplar (⚠ PARA):**
+
+| Cevap | Neden |
+|---|---|
+| Toplam, gelen eşyadan büyük (T125) | Liste eksik; görülmeyen eşya için sonuç çıkmaz. Hep eksik gelen hesap özel satış açamaz (backlog `ShortInventoryListBlocksPrivateSale`) |
+| "Toplam 0", ama cevap eşya taşıyor, devam sayfası bildiriyor ya da ilk sayfa değil (T228) | Cevap kendisiyle çelişiyor. "Toplam 0" yalnız ilk sayfada, eşya ve devam sayfası yokken boş envanterdir |
+| Bir eşyanın açıklaması hiçbir sayfada yok (T228) | Adı ve takas durumu bilinmiyor. Açıklama önce eşyanın kendi sayfasında, sonra öteki sayfalarda aranır; bulunamayan eşya "takas edilemez" sayılmaz |
+
+Son iki cevap gerçek Steam'de görülmedi; betikli cevaplarla sınandı (T228).
 
 **Teslimat doğrulamasında kullanılan alanlar (v3.0):**
 
