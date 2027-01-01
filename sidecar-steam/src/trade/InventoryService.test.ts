@@ -543,7 +543,8 @@ describe('InventoryService — short-read guard (T125 — 08 §2.3 pagination)',
     expect(result.visibility).toBe('UNAVAILABLE');
     if (result.visibility !== 'UNAVAILABLE') throw new Error('unreachable');
     expect(result.error).toBeInstanceOf(InventoryShortReadError);
-    expect(result.error.code).toBe('STEAM_UNAVAILABLE');
+    // Its own code, so the seller reads the reason (T228); still UNAVAILABLE.
+    expect(result.error.code).toBe('INVENTORY_INCOMPLETE');
     expect(result.error.retryable).toBe(true);
     expect((result.error as InventoryShortReadError).received).toBe(2);
     expect((result.error as InventoryShortReadError).expected).toBe(5);

@@ -30,6 +30,7 @@ import { resetHealthCacheForTests } from '../health/HealthController.js';
 import { correlationMiddleware } from './middleware.js';
 import {
   InventoryNotFoundError,
+  InventoryShortReadError,
   InventoryPrivateError,
   InventoryService,
   SteamUnavailableError,
@@ -196,6 +197,30 @@ describe('GET /api/inventory/:steamId (T67)', () => {
       const body = (await res.json()) as { code: string; visibility: string };
       expect(body.code).toBe(contract.body.code);
       expect(body.visibility).toBe(contract.body.visibility);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('answers the shared incomplete-list contract for a short read (T228)', async () => {
+    // Same file as the backend's client test. Status and visibility are those of
+    // any unreadable inventory; only `code` names the reason.
+    const contract = JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../contracts/inventory/incomplete.response.json'),
+        'utf8',
+      ),
+    ) as { status: number; body: Record<string, string> };
+    const { service } = inventoryServiceReturning({
+      visibility: 'UNAVAILABLE',
+      error: new InventoryShortReadError(219, 220),
+    });
+
+    const ctx = await startInventoryApp(service);
+    try {
+      const res = await fetch(`${ctx.url}/api/inventory/${VALID_STEAM_ID}`);
+      expect(res.status).toBe(contract.status);
+      expect(await res.json()).toEqual(contract.body);
     } finally {
       await ctx.close();
     }
