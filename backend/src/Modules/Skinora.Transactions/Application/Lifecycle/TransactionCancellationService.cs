@@ -227,7 +227,20 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         // roll back together — atomicity boundary 09 §13.3.
         await using var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex) when (TransactionRowConflict.Is(ex))
+        {
+            // T231 — the other side (an accept, a payment, a hold, the timeout) was
+            // first. Nothing is written and nothing is tried again.
+            await dbTx.RollbackAsync(cancellationToken);
+            _db.ChangeTracker.Clear();
+            return Failure(CancelTransactionStatus.InvalidStateTransition,
+                TransactionErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while it was being cancelled; reload the page.");
+        }
 
         // 7a. Recompute denormalized reputation for both parties (when present).
         // The aggregator's responsibility map handles "who counts what"; calling

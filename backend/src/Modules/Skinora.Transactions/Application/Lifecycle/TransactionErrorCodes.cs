@@ -52,6 +52,13 @@ public static class TransactionErrorCodes
     /// (07 §7.6), the code it already used for the OPEN_LINK case.
     /// </summary>
     public const string SelfTradeNotAllowed = "SELF_TRADE_NOT_ALLOWED";
+    /// <summary>
+    /// T231 — 409 on accept and cancel: somebody else changed the transaction
+    /// between reading and saving it (typically the seller cancels while the buyer
+    /// accepts). Nothing was written and nothing is tried again; the caller reloads.
+    /// Same literal as the admin and dispute endpoints'.
+    /// </summary>
+    public const string TransactionChangedConcurrently = "TRANSACTION_CHANGED_CONCURRENTLY";
     public const string AccountFlagged = "ACCOUNT_FLAGGED";
     // T105a — suspended account cannot take fund/asset-flow action.
     public const string AccountSuspended = "ACCOUNT_SUSPENDED";
