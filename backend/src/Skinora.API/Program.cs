@@ -327,6 +327,8 @@ builder.Services.AddRealtimeModule(builder.Configuration);
 // Order: registered AFTER the outbox hook so the recovery pass observes a
 // settled DB. Hosted services run in registration order (StartAsync sequence).
 builder.Services.AddScoped<IRestartRecoveryService, RestartRecoveryService>();
+// T226 (⚠ PARA) — closed until that pass has succeeded; the jobs that act on a deadline ask it.
+builder.Services.AddSingleton<Skinora.Shared.BackgroundJobs.RestartRecoveryGate>();
 
 // Rate limiting (T07) — Redis-backed fixed window, opt-in via [RateLimit] attribute
 builder.Services.AddRateLimiting(builder.Configuration);

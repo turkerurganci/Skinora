@@ -1,3 +1,4 @@
+using System.Reflection;
 using Hangfire;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +8,9 @@ using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.BackgroundJobs.Timeouts;
 using Skinora.API.Monitoring;
 using Skinora.API.Tests.Common;
+using Skinora.Platform.Application.Heartbeat;
+using Skinora.Shared.BackgroundJobs;
+using Skinora.Transactions.Application.Timeouts;
 
 namespace Skinora.API.Tests.Integration.JobChains;
 
@@ -32,6 +36,30 @@ public sealed class JobChainCompositionTests
         var recovery = factory.HostedInProgram.IndexOf(typeof(TimeoutSchedulerStartupHook));
         var keeper = factory.HostedInProgram.IndexOf(typeof(JobChainKeeperService));
         Assert.True(recovery >= 0 && keeper > recovery, $"recovery hook {recovery}, keeper {keeper}");
+    }
+
+    /// <summary>
+    /// T226 (⚠ PARA) — the constructors take the gate optionally; without it in the
+    /// real host a deadline would expire before the outage is given back.
+    /// </summary>
+    [Fact]
+    public void Host_GivesTheRecoveryGate_ToEveryJobThatActsOnADeadline()
+    {
+        using var factory = new Factory();
+        var gate = factory.Services.GetRequiredService<RestartRecoveryGate>();
+        using var scope = factory.Services.CreateScope();
+        object[] users =
+        [
+            scope.ServiceProvider.GetRequiredService<IHeartbeatJob>(),
+            scope.ServiceProvider.GetRequiredService<IDeadlineScannerJob>(),
+            scope.ServiceProvider.GetRequiredService<ITimeoutExecutor>(),
+            ReconcilerOf(scope.ServiceProvider.GetRequiredService<IPlatformHealthProbeJob>()),
+        ];
+        Assert.All(users, user => Assert.Same(gate, Field(user, "_recovery")));
+
+        static object ReconcilerOf(object probe) => Field(probe, "_reconciler")!;
+        static object? Field(object owner, string name) =>
+            owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
     }
 
     private sealed class Factory : HangfireBypassFactory

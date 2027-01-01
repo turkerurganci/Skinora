@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Skinora.API.Services;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
@@ -72,14 +73,17 @@ public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
     private readonly IAuditLogger _auditLogger;
     private readonly PlatformHealthMonitorState _state;
     private readonly ILogger _logger;
+    private readonly RestartRecoveryGate? _recovery;
 
     public FrozenTimeoutReconciler(
         AppDbContext db,
         ITimeoutFreezeService freeze,
         IAuditLogger auditLogger,
         PlatformHealthMonitorState state,
-        ILogger logger)
+        ILogger logger,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _db = db;
         _freeze = freeze;
         _auditLogger = auditLogger;
@@ -110,6 +114,9 @@ public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
         IReadOnlySet<string> healthy, IReadOnlySet<string> recovered, IReadOnlySet<string> degraded)
     {
         var releasedByComponent = recovered.ToDictionary(c => c, _ => (int?)null, StringComparer.Ordinal);
+        // T226 (⚠ PARA) — a row released now would get the last outage added on top of
+        // its stored remainder. It stays frozen; the probe after the recovery decides.
+        if (_recovery?.IsPending == true) return releasedByComponent;
         try
         {
             var (maintenance, frozen) = await ReadMaintenanceAndFrozenAsync();

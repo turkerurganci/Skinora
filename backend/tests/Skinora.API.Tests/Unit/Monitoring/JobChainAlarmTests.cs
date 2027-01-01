@@ -226,6 +226,8 @@ public sealed class JobChainAlarmTests : IDisposable
         "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)")]
     [InlineData("recurring-job-closed", "0s",
         "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)")]
+    [InlineData("restart-recovery-pending", "5m",
+        "max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0)")]
     public void Rule_ReadsThePublishedSeries_AsACriticalMoneyAlarm(string uid, string pending, string expression)
     {
         string[] published =
@@ -234,6 +236,7 @@ public sealed class JobChainAlarmTests : IDisposable
             PrometheusJobChainObserver.OldestPending.Name,
             PrometheusJobChainObserver.SchedulerStalled.Name,
             PrometheusJobChainObserver.RecurringClosed.Name,
+            Skinora.API.BackgroundJobs.Timeouts.TimeoutSchedulerStartupHook.Pending.Name,
         ];
         Assert.Contains(published, name => expression.Contains(name, StringComparison.Ordinal));
         var block = RuleBlock(uid);

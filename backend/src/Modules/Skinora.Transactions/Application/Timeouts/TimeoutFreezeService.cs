@@ -199,7 +199,7 @@ public sealed class TimeoutFreezeService : ITimeoutFreezeService
     // freeze captures the right field's remainder and resume rewrites the
     // right field on the way back. Terminal + matrix-blank states return
     // null and freeze with a zero remainder.
-    internal static DateTime? GetActiveDeadline(Transaction t) => t.Status switch
+    public static DateTime? GetActiveDeadline(Transaction t) => t.Status switch
     {
         TransactionStatus.CREATED => t.AcceptDeadline,
         TransactionStatus.ACCEPTED => t.SellerConfirmDeadline,
@@ -232,7 +232,7 @@ public sealed class TimeoutFreezeService : ITimeoutFreezeService
         }
     }
 
-    internal static int ComputeRemainingSeconds(DateTime? deadline, DateTime now)
+    public static int ComputeRemainingSeconds(DateTime? deadline, DateTime now)
     {
         if (deadline is null) return 0;
         var diff = (deadline.Value - now).TotalSeconds;

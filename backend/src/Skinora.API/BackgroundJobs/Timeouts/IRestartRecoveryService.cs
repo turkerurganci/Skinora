@@ -13,7 +13,9 @@ public interface IRestartRecoveryService
     /// Runs the recovery pass synchronously and returns the outage window
     /// detected (<see cref="TimeSpan.Zero"/> when no extension was applied).
     /// Idempotent: calling twice in a row produces a no-op the second time
-    /// because the heartbeat row is stamped at the end.
+    /// because the heartbeat row is stamped with the deadlines, in one database
+    /// transaction (T226). A call that throws has changed nothing and is repeated;
+    /// the outage it stands for is the same while <c>LastHeartbeat</c> is.
     /// </summary>
     Task<RestartRecoveryResult> RunAsync(CancellationToken cancellationToken);
 }

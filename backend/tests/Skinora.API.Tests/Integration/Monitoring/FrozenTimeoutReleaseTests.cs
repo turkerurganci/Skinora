@@ -432,6 +432,30 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         Assert.Equal(runningDeadline + downtime, (await ReadAsync(running)).SellerConfirmDeadline);
     }
 
+    /// <summary>
+    /// T226 — açılıştaki telafi hata verip beklerken yoklama ne çözer ne dondurur:
+    /// çözseydi telafi, saklı süreyle kurulan sona kesintiyi bir kez daha eklerdi.
+    /// </summary>
+    [Fact]
+    public async Task Release_Waits_For_A_Recovery_That_Failed_And_The_Outage_Is_Given_Back_Once()
+    {
+        var frozen = await AddTransactionForAsync(PlatformComponents.Steam);
+        await EnterOutageAsync(PlatformComponents.Steam);
+        await StampHeartbeatAsync();
+        _clock.Advance(TimeSpan.FromMinutes(20));
+        RestartBackend();
+        _health.Set(PlatformComponents.Steam, true);
+
+        _recovery.IsPending = true;
+        await ProbeAsync();
+        Assert.NotNull((await ReadAsync(frozen)).TimeoutFrozenAt);
+
+        Assert.Equal(0, await RunRestartRecoveryAsync());
+        _recovery.IsPending = false;
+        await ProbeAsync();
+        await AssertRunningAsync(frozen, NowUtc + Remaining);
+    }
+
     [Fact]
     public async Task Two_Probes_At_Once_Release_Once()
     {
@@ -534,6 +558,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         Assert.True(_state.IsInOutage(component));
     }
 
+    private readonly RestartRecoveryGate _recovery = new();
+
     private async Task ProbeAsync(IInterceptor? interceptor = null, Func<Task>? beforeRelease = null)
     {
         await using var db = OpenContext(interceptor);
@@ -542,7 +568,7 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await new PlatformHealthProbeJob(
             _health, _state, _outbox, new AuditLogger(db, _clock), freeze, db, _clock,
             Options.Create(new HealthProbeOptions { FailureThreshold = Threshold }),
-            NullLogger<PlatformHealthProbeJob>.Instance).ProbeAsync();
+            NullLogger<PlatformHealthProbeJob>.Instance, _recovery).ProbeAsync();
     }
 
     private TimeoutFreezeService BuildFreeze(AppDbContext db) =>

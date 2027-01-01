@@ -1,0 +1,277 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using Skinora.API.BackgroundJobs.Timeouts;
+using Skinora.API.Tests.Integration.JobChains;
+using Skinora.API.Tests.Integration.NetworkDimension;
+using Skinora.Platform.Application.Audit;
+using Skinora.Platform.Application.Heartbeat;
+using Skinora.Platform.Domain.Entities;
+using Skinora.Shared.BackgroundJobs;
+using Skinora.Shared.Domain.Seed;
+using Skinora.Shared.Enums;
+using Skinora.Shared.Persistence;
+using Skinora.Shared.Tests.Integration;
+using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Domain.Entities;
+using Skinora.Users.Domain.Entities;
+
+namespace Skinora.API.Tests.Integration.Timeouts;
+
+/// <summary>
+/// T226 (⚠ PARA, <c>FailedRecoveryPassIsForgotten</c>) — the time the platform was
+/// down is given back even when the pass at start fails: it is repeated, nothing
+/// times out meanwhile, and no failure point makes it count twice.
+/// </summary>
+public sealed class RestartRecoveryRetryTests : IntegrationTestBase
+{
+    private const string Wallet = "TXyzABCDEFGHJKLMNPQRSTUVWXYZ234567";
+    private static readonly TimeSpan Outage = TimeSpan.FromHours(2);
+    private static readonly TimeSpan Left = TimeSpan.FromMinutes(20);
+
+    private User _seller = null!;
+
+    static RestartRecoveryRetryTests() => NetworkDimensionTestSupport.RegisterAllModules();
+
+    protected override async Task SeedAsync(AppDbContext context)
+    {
+        _seller = NewUser();
+        context.Set<User>().Add(_seller);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>The real hook, chains, server and keeper; only the pass itself fails for a while.</summary>
+    [Fact]
+    public async Task AFailedPass_IsRepeated_AndNothingTimesOutMeanwhile()
+    {
+        var wentDownAt = DateTime.UtcNow - Outage;
+        await StampHeartbeatAsync(wentDownAt);
+        // Both ran out while the platform was down.
+        var offer = await AddAsync(TransactionStatus.CREATED, wentDownAt + Left);
+        var unpaid = await AddAsync(TransactionStatus.SELLER_CONFIRMED, wentDownAt + Left);
+        var fault = new Fault { Active = true };
+
+        await using var host = new JobChainHost(ConnectionString, configure: services =>
+        {
+            services.AddScoped<IAuditLogger, AuditLogger>();
+            services.AddScoped<ITimeoutSchedulingService, TimeoutSchedulingService>();
+            services.AddScoped<RestartRecoveryService>();
+            services.AddScoped<IRestartRecoveryService>(sp =>
+                new FaultyRecovery(sp.GetRequiredService<RestartRecoveryService>(), fault));
+        });
+        await host.StartAsync();
+
+        Assert.Equal(1, TimeoutSchedulerStartupHook.Pending.Value);
+
+        // Long enough for the keeper to revive a chain that was never primed (6 s here).
+        await host.WaitForRunsAsync(typeof(IHeartbeatJob), 8);
+        await host.WaitForRunsAsync(typeof(IDeadlineScannerJob), 3);
+
+        Assert.Equal(TransactionStatus.CREATED, (await ReadAsync(offer)).Status);
+        Assert.Equal(TransactionStatus.SELLER_CONFIRMED, (await ReadAsync(unpaid)).Status);
+        Assert.Equal(wentDownAt, await HeartbeatAsync(), TimeSpan.FromSeconds(1));
+        Assert.True(fault.Calls > 1, "the pass was not repeated");
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            // The job of the payment deadline itself, in the same host.
+            await ActivatorUtilities.CreateInstance<TimeoutExecutor>(scope.ServiceProvider).ExecutePaymentTimeoutAsync(unpaid);
+        }
+        Assert.Equal(TransactionStatus.SELLER_CONFIRMED, (await ReadAsync(unpaid)).Status);
+
+        fault.Active = false;
+        await JobChainHost.WaitUntilAsync(
+            async () => await HeartbeatAsync() > wentDownAt.AddMinutes(1), TimeSpan.FromSeconds(60), "the pass did not succeed");
+
+        var back = DateTime.UtcNow;
+        await JobChainHost.WaitUntilAsync(
+            () => Task.FromResult(TimeoutSchedulerStartupHook.Pending.Value == 0), TimeSpan.FromSeconds(10), "still reported as pending");
+        Assert.Equal(back + Left, (await ReadAsync(offer)).AcceptDeadline!.Value, TimeSpan.FromSeconds(30));
+        Assert.Equal(back + Left, (await ReadAsync(unpaid)).PaymentDeadline!.Value, TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>The pass fails after it has written the new deadlines.</summary>
+    [Fact]
+    public async Task APassThatFailsHalfway_ChangesNothing_AndTheNextOneExtendsOnce()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var wentDownAt = clock.GetUtcNow().UtcDateTime - Outage;
+        await StampHeartbeatAsync(wentDownAt);
+        var unpaid = await AddAsync(TransactionStatus.SELLER_CONFIRMED, wentDownAt + Left);
+        var before = (await ReadAsync(unpaid)).PaymentDeadline;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RunPassAsync(clock, BrokenAudit()));
+        Assert.Equal(before, (await ReadAsync(unpaid)).PaymentDeadline);
+        Assert.Equal(wentDownAt, await HeartbeatAsync());
+
+        clock.Advance(TimeSpan.FromSeconds(10));
+        var result = await RunPassAsync(clock);
+
+        Assert.Equal(1, result.ExtendedTransactionCount);
+        Assert.Equal(clock.GetUtcNow().UtcDateTime + Left, (await ReadAsync(unpaid)).PaymentDeadline);
+    }
+
+    /// <summary>The platform was up between the attempts: a phase entered then lost only the wait.</summary>
+    [Theory]
+    [InlineData(TransactionStatus.CREATED)]
+    [InlineData(TransactionStatus.ACCEPTED)]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED)]
+    public async Task APhaseEnteredBetweenTwoAttempts_GetsItsWholeWindow_NotTheOutage(TransactionStatus status)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var now = clock.GetUtcNow().UtcDateTime;
+        await StampHeartbeatAsync(now - Outage);
+        var enteredAt = now.AddMinutes(-3);
+        var window = TimeSpan.FromHours(1);
+        var id = await AddAsync(status, enteredAt + window, t =>
+        {
+            if (status == TransactionStatus.ACCEPTED) t.AcceptedAt = enteredAt;
+            if (status == TransactionStatus.SELLER_CONFIRMED) t.SellerReadyConfirmedAt = enteredAt;
+            if (status == TransactionStatus.PAYMENT_RECEIVED) t.PaymentReceivedAt = enteredAt;
+        }, createdAt: status == TransactionStatus.CREATED ? enteredAt : null);
+
+        await RunPassAsync(clock);
+
+        Assert.Equal(now + window, TimeoutFreezeService.GetActiveDeadline(await ReadAsync(id)));
+    }
+
+    /// <summary>A clock stopped between the attempts stored what the outage had eaten: here nothing was left.</summary>
+    [Theory]
+    [InlineData(TimeoutFreezeReason.MAINTENANCE)]
+    [InlineData(TimeoutFreezeReason.EMERGENCY_HOLD)]
+    public async Task AClockStoppedBetweenTwoAttempts_GetsTheOutageBack_Once(TimeoutFreezeReason reason)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var now = clock.GetUtcNow().UtcDateTime;
+        await StampHeartbeatAsync(now - Outage);
+        var id = await AddAsync(TransactionStatus.ACCEPTED, now - Outage + Left, t =>
+        {
+            t.TimeoutFrozenAt = now.AddMinutes(-3);
+            t.TimeoutFreezeReason = reason;
+            t.TimeoutRemainingSeconds = 0;
+            if (reason != TimeoutFreezeReason.EMERGENCY_HOLD) return;
+            t.IsOnHold = true;
+            t.EmergencyHoldAt = now.AddMinutes(-3);
+            t.EmergencyHoldReason = "test";
+            t.EmergencyHoldByAdminId = _seller.Id;
+        });
+
+        await RunPassAsync(clock);
+        Assert.Equal((int)Left.TotalSeconds, (await ReadAsync(id)).TimeoutRemainingSeconds);
+
+        clock.Advance(Outage); // the next restart
+        await RunPassAsync(clock);
+        Assert.Equal((int)Left.TotalSeconds, (await ReadAsync(id)).TimeoutRemainingSeconds);
+    }
+
+    // ---------------- helpers ----------------
+
+    private async Task<RestartRecoveryResult> RunPassAsync(TimeProvider clock, IAuditLogger? audit = null)
+    {
+        await using var db = NewContext();
+        var scheduler = new Mock<IBackgroundJobScheduler>();
+        scheduler.Setup(s => s.Schedule(It.IsAny<System.Linq.Expressions.Expression<Action<ITimeoutExecutor>>>(), It.IsAny<TimeSpan>()))
+            .Returns(() => Guid.NewGuid().ToString("N"));
+        return await new RestartRecoveryService(
+            db, new TimeoutSchedulingService(db, scheduler.Object, clock), audit ?? new AuditLogger(db, clock), clock,
+            Options.Create(new TimeoutSchedulingOptions { RecoveryThresholdSeconds = 60 }),
+            NullLogger<RestartRecoveryService>.Instance).RunAsync(CancellationToken.None);
+    }
+
+    private static IAuditLogger BrokenAudit()
+    {
+        var audit = new Mock<IAuditLogger>();
+        audit.Setup(a => a.LogAsync(It.IsAny<AuditLogEntry>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("the database went away"));
+        return audit.Object;
+    }
+
+    private AppDbContext NewContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options);
+
+    private async Task<Transaction> ReadAsync(Guid id)
+    {
+        await using var db = NewContext();
+        return await db.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == id);
+    }
+
+    private async Task<DateTime> HeartbeatAsync()
+    {
+        await using var db = NewContext();
+        return (await db.Set<SystemHeartbeat>().AsNoTracking().SingleAsync(h => h.Id == SeedConstants.SystemHeartbeatId)).LastHeartbeat;
+    }
+
+    private async Task StampHeartbeatAsync(DateTime at)
+    {
+        await using var db = NewContext();
+        var heartbeat = await db.Set<SystemHeartbeat>().SingleAsync(h => h.Id == SeedConstants.SystemHeartbeatId);
+        heartbeat.LastHeartbeat = at;
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<Guid> AddAsync(TransactionStatus status, DateTime deadline, Action<Transaction>? adjust = null, DateTime? createdAt = null)
+    {
+        await using var db = NewContext();
+        var hasBuyer = status != TransactionStatus.CREATED;
+        var buyer = hasBuyer ? NewUser() : null;
+        if (buyer is not null) db.Set<User>().Add(buyer);
+        var transaction = new Transaction
+        {
+            Id = Guid.NewGuid(),
+            Status = status,
+            SellerId = _seller.Id,
+            BuyerId = buyer?.Id,
+            Network = hasBuyer ? BlockchainNetwork.TRON : null,
+            BuyerRefundAddress = hasBuyer ? Wallet : null,
+            SellerPayoutAddress = Wallet,
+            BuyerIdentificationMethod = BuyerIdentificationMethod.OPEN_LINK,
+            InviteToken = "tok-" + Guid.NewGuid().ToString("N")[..12],
+            ItemAssetId = Guid.NewGuid().ToString("N")[..16],
+            ItemClassId = "class",
+            ItemName = "AK-47 | Redline",
+            StablecoinType = StablecoinType.USDT,
+            Price = 100m,
+            CommissionRate = 0.02m,
+            CommissionAmount = 2m,
+            TotalAmount = 102m,
+            PaymentTimeoutMinutes = 1440,
+            AcceptDeadline = status == TransactionStatus.CREATED ? deadline : null,
+            SellerConfirmDeadline = status == TransactionStatus.ACCEPTED ? deadline : null,
+            PaymentDeadline = status == TransactionStatus.SELLER_CONFIRMED ? deadline : null,
+            DeliveryDeadline = status == TransactionStatus.PAYMENT_RECEIVED ? deadline : null,
+        };
+        adjust?.Invoke(transaction);
+        db.Set<Transaction>().Add(transaction);
+        await db.SaveChangesAsync();
+        // The row is older than the outage; the context stamps it with the current time.
+        await db.Set<Transaction>().Where(t => t.Id == transaction.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.CreatedAt, createdAt ?? deadline - TimeSpan.FromDays(1)));
+        return transaction.Id;
+    }
+
+    private static User NewUser() => new()
+    {
+        Id = Guid.NewGuid(),
+        SteamId = "7656" + Random.Shared.NextInt64(1_000_000_000_000L, 9_999_999_999_999L),
+        SteamDisplayName = "User",
+    };
+
+    private sealed class Fault
+    {
+        public volatile bool Active;
+        public int Calls;
+    }
+
+    private sealed class FaultyRecovery(IRestartRecoveryService inner, Fault fault) : IRestartRecoveryService
+    {
+        public Task<RestartRecoveryResult> RunAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref fault.Calls);
+            if (fault.Active) throw new InvalidOperationException("the database went away");
+            return inner.RunAsync(cancellationToken);
+        }
+    }
+}

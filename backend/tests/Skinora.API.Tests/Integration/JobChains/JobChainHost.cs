@@ -87,7 +87,7 @@ public sealed class JobChainHost : IAsyncDisposable
 
         services.AddSingleton(Options.Create(new OutboxOptions { PollingIntervalSeconds = 1 }));
         services.AddSingleton(Options.Create(new HeartbeatOptions { IntervalSeconds = 1 }));
-        services.AddSingleton(Options.Create(new TimeoutSchedulingOptions { DeadlineScannerIntervalSeconds = 1 }));
+        services.AddSingleton(Options.Create(new TimeoutSchedulingOptions { DeadlineScannerIntervalSeconds = 1, RecoveryRetrySeconds = 1 }));
 
         services.AddScoped<IOutboxService, OutboxService>();
         services.AddScoped<IOutboxAdminAlertSink, SpyOutboxAdminAlertSink>();
@@ -104,6 +104,7 @@ public sealed class JobChainHost : IAsyncDisposable
         recovery.Setup(r => r.RunAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RestartRecoveryResult(TimeSpan.Zero, false, 0, 0));
         services.AddSingleton(recovery.Object);
+        services.AddSingleton<RestartRecoveryGate>();
         services.AddSingleton<OutboxStartupHook>();
         services.AddSingleton<TimeoutSchedulerStartupHook>();
         services.AddSingleton(Options.Create(keeperOptions ?? new JobChainKeeperOptions
