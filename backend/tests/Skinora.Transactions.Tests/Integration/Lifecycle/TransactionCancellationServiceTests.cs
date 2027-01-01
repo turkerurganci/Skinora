@@ -476,6 +476,75 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
         Assert.Equal(persisted.CancelledAt, outcome.Body!.CancelledAt);
     }
 
+    /// <summary>
+    /// T231 — the buyer accepts while the seller's cancellation is being saved. The
+    /// seller is told that the transaction changed (409, not 500); the cancellation is
+    /// not tried again and the acceptance stands.
+    /// </summary>
+    [Fact]
+    public async Task Concurrent_Accept_During_Cancel_Returns_Changed_And_The_Accept_Stands()
+    {
+        var tx = await CreateTransactionAsync(TransactionStatus.CREATED, withBuyer: false);
+        await using var raceDb = new RaceDbContext(Options(), async _ =>
+        {
+            await using var competing = new AppDbContext(Options());
+            var row = await competing.Set<Transaction>().SingleAsync(t => t.Id == tx.Id);
+            row.BuyerId = _buyer.Id;
+            row.BuyerRefundAddress = ValidWallet;
+            row.Status = TransactionStatus.ACCEPTED;
+            row.AcceptedAt = _clock.GetUtcNow().UtcDateTime;
+            row.Network = BlockchainNetwork.TRON;
+            await competing.SaveChangesAsync();
+        });
+
+        var outcome = await BuildSut(raceDb).CancelAsync(
+            _seller.Id, tx.Id, new CancelTransactionRequest("Fiyatı yükseltmek istiyorum"), CancellationToken.None);
+
+        Assert.Equal(CancelTransactionStatus.InvalidStateTransition, outcome.Status); // 409
+        Assert.Equal("TRANSACTION_CHANGED_CONCURRENTLY", outcome.ErrorCode);
+        Assert.Equal(0, await raceDb.SaveChangesAsync()); // nothing of the lost cancellation is left to be saved
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        Assert.Equal((TransactionStatus.ACCEPTED, _buyer.Id, null),
+            (persisted.Status, persisted.BuyerId, persisted.CancelledAt));
+        Assert.Empty(await Context.Set<TransactionHistory>().Where(h => h.TransactionId == tx.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_Conflict_On_Another_Row_During_Cancel_Is_Not_Reported_As_A_Changed_Transaction()
+    {
+        var tx = await CreateTransactionAsync(TransactionStatus.CREATED, withBuyer: false);
+        await using var raceDb = new RaceDbContext(Options(), async db =>
+        {
+            (await db.Set<User>().SingleAsync(u => u.Id == _seller.Id)).SteamDisplayName = "ours";
+            await using var competing = new AppDbContext(Options());
+            (await competing.Set<User>().SingleAsync(u => u.Id == _seller.Id)).SteamDisplayName = "theirs";
+            await competing.SaveChangesAsync();
+        });
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => BuildSut(raceDb).CancelAsync(
+            _seller.Id, tx.Id, new CancelTransactionRequest("Fiyatı yükseltmek istiyorum"), CancellationToken.None));
+    }
+
+    private DbContextOptions<AppDbContext> Options() =>
+        new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options;
+
+    /// <summary>Runs <paramref name="beforeSave"/> once, just before the changed transaction is saved.</summary>
+    private sealed class RaceDbContext(DbContextOptions<AppDbContext> options, Func<AppDbContext, Task> beforeSave)
+        : AppDbContext(options)
+    {
+        private bool _fired;
+
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            if (!_fired && ChangeTracker.Entries<Transaction>().Any(e => e.State == EntityState.Modified))
+            {
+                _fired = true;
+                await beforeSave(this);
+            }
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     private async Task<Transaction> CreateTransactionAsync(TransactionStatus status, bool withBuyer)
     {
         var nowUtc = _clock.GetUtcNow().UtcDateTime;
@@ -535,17 +604,18 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
         return transaction;
     }
 
-    private TransactionCancellationService BuildSut()
+    private TransactionCancellationService BuildSut(AppDbContext? db = null)
     {
+        db ??= Context;
         // Bound to the test Context (not the seed context) so the recorded status
         // is read from the same database the service writes to.
-        _nonDelivery = new Skinora.Transactions.Tests.Helpers.RecordingNonDeliveryAbuseEvaluator(Context);
+        _nonDelivery = new Skinora.Transactions.Tests.Helpers.RecordingNonDeliveryAbuseEvaluator(db);
         return new(
-            Context,
+            db,
             _outbox,
             _timeouts,
-            new ReputationAggregator(Context),
-            new CancelCooldownEvaluator(Context, new SettingsBackedThresholdsProvider(Context), _clock),
+            new ReputationAggregator(db),
+            new CancelCooldownEvaluator(db, new SettingsBackedThresholdsProvider(db), _clock),
             _nonDelivery,
             new Skinora.Transactions.Tests.Helpers.NoOpPostCancelMonitorStarter(),
             _clock);

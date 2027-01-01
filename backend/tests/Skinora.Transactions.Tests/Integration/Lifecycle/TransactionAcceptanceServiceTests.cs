@@ -331,13 +331,12 @@ public class TransactionAcceptanceServiceTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Concurrent_Cancel_During_Accept_Rethrows_Not_Masked_As_AlreadyAccepted()
+    public async Task Concurrent_Cancel_During_Accept_Returns_Changed_Not_AlreadyAccepted_Not_500()
     {
-        // WP12 (T46) — the concurrency catch only swallows when the row really
-        // reached ACCEPTED. A competing CANCEL during the accept save flips the
-        // row to a non-ACCEPTED terminal state; the re-query then fails the
-        // ACCEPTED check and the original DbUpdateConcurrencyException re-throws
-        // unmasked (it must not be mislabelled ALREADY_ACCEPTED / swallowed).
+        // WP12 (T46) — a competing CANCEL during the accept save must not be
+        // mislabelled ALREADY_ACCEPTED. T231 — the buyer is told that the
+        // transaction changed (409) instead of getting an unhandled 500; the
+        // accept is not tried again and the cancellation stands.
         var transaction = await CreateTransactionAsync(
             BuyerIdentificationMethod.STEAM_ID, BuyerSteamId);
 
@@ -355,22 +354,37 @@ public class TransactionAcceptanceServiceTests : IntegrationTestBase
             await competing.SaveChangesAsync();
         });
 
-        var sut = new TransactionAcceptanceService(
-            raceDb,
-            new WalletAddressValidator(),
-            new NoMatchWalletSanctionsCheck(),
-            new StubAccountFlagChecker(false),
-            new TradeUrlParser(),
-            _tradeHold,
-            new FakeSteamTradeEligibilityChecker(),
-            _outbox,
-            _networks,
-            _allocator,
-            _networkFees,
-            _clock);
+        var outcome = await BuildSut(db: raceDb).AcceptAsync(
+            _buyer.Id, transaction.Id,
+            new AcceptTransactionRequest(ValidWallet2, BuyerTradeUrl),
+            CancellationToken.None);
+
+        Assert.Equal(AcceptTransactionStatus.InvalidStateTransition, outcome.Status); // 409
+        Assert.Equal("TRANSACTION_CHANGED_CONCURRENTLY", outcome.ErrorCode);
+        Assert.Equal(0, await raceDb.SaveChangesAsync()); // nothing of the lost accept is left to be saved
+        Assert.Empty(_allocator.Allocations);
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal((TransactionStatus.CANCELLED_ADMIN, null), (persisted.Status, persisted.AcceptedAt));
+    }
+
+    [Fact]
+    public async Task A_Conflict_On_Another_Row_During_Accept_Is_Not_Reported_As_A_Changed_Transaction()
+    {
+        var transaction = await CreateTransactionAsync(
+            BuyerIdentificationMethod.STEAM_ID, BuyerSteamId);
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(ConnectionString)
+            .Options;
+        await using var staleDb = new AppDbContext(options);
+        (await staleDb.Set<User>().SingleAsync(u => u.Id == _seller.Id)).SteamDisplayName = "ours";
+        await using (var competing = new AppDbContext(options))
+        {
+            (await competing.Set<User>().SingleAsync(u => u.Id == _seller.Id)).SteamDisplayName = "theirs";
+            await competing.SaveChangesAsync();
+        }
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            sut.AcceptAsync(
+            BuildSut(db: staleDb).AcceptAsync(
                 _buyer.Id, transaction.Id,
                 new AcceptTransactionRequest(ValidWallet2, BuyerTradeUrl),
                 CancellationToken.None));
@@ -1454,9 +1468,10 @@ public class TransactionAcceptanceServiceTests : IntegrationTestBase
         IWalletSanctionsCheck? sanctions = null,
         IAccountFlagChecker? flagChecker = null,
         ITradeHoldChecker? tradeHold = null,
-        ISteamTradeEligibilityChecker? steamEligibility = null) =>
+        ISteamTradeEligibilityChecker? steamEligibility = null,
+        AppDbContext? db = null) =>
         new(
-            Context,
+            db ?? Context,
             new WalletAddressValidator(),
             sanctions ?? new NoMatchWalletSanctionsCheck(),
             flagChecker ?? new StubAccountFlagChecker(false),
