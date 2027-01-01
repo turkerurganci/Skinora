@@ -74,7 +74,7 @@ Akışlar: `sendTrx`, `delegateResource` ve `undelegateResource` (düz ve çok i
 | | Steam | TRON |
 |---|---|---|
 | Temiz `npm ci`, tip denetimi, biçim, lint, derleme | ✓ | ✓ |
-| Testler | 429/429 (önce 427; +2 yeni) | 998/998 (önce 998) |
+| Testler | 430/430 (önce 427; +3 yeni) | 998/998 (önce 998) |
 
 Silinen test yok. Docker imajı CI'da derlenir.
 
@@ -86,6 +86,14 @@ Betikler depo dışında, `p2p-handoff/T224_KANIT/` altında. `/tmp/t224` altın
 
 - Kalan orta ve düşük uyarılara dokunulmadı; eşik yüksektir.
 - Denetim ağdaki uyarı listesine bağlıdır: yeni bir yüksek uyarı ilgisiz bir PR'ı da kırmızıya çevirir. `axios` yeniden yükselirse TRON karşılaştırması yinelenmeli.
-- Ortam değişkeniyle vekil sunucu (`HTTP_PROXY`) kullanımı karşılaştırılmadı; compose dosyalarında tanımlı değil.
-- Karşılaştırma Node 24'te ve düz HTTP ile koştu; imajlar ve HTTPS ayrıca ölçülmedi.
+- Vekil sunucu desteklenmez (08 §3): `HTTPS_PROXY` tanımlıyken cevap vermeyen vekil, isteği zaman aşımına uğramadan bekletir; eskiden en geç 30 sn'de hata gelirdi. Çift gönderim riski yok, compose dosyalarında tanımlı değil.
+- `https-proxy-agent` 5.0.2 kayıt deposuna 2026-12-29'da kondu; 5.0.1 ile kaynak farkı doğrulamada okundu, zararlı kod görülmedi.
 - `sidecar-fake` kapsam dışıydı: 1 kritik, 4 yüksek. Canlıya çıkmaz; `DependabotAlertsBeforeMainnet` satırında duruyor.
+
+## Düzeltme 1 (bağımsız doğrulama tur 1: FAIL, tek neden belge)
+
+- **S1-1:** 08 §2.3, §2.4, §2.5 ve 05 §3.2, kaldırılan `steamcommunity` paketini hâlâ kullanılan kütüphane sayıyordu. Cümleler düzeltildi; §2.5 tablosunda artık `steam-session` var.
+- **S4-1:** vekil sunucunun desteklenmediği 08 §3'e yazıldı.
+- **S4-2:** yeni gelen paketin yayın tarihi yukarıya yazıldı.
+- **S4-3, S4-4:** sözleşme testi güçlendi. `last_assetid` taşıyan ama `more_items` taşımayan son sayfa için yeni test geldi; "toplam son sayfadan gelir" testinde iki sayfanın toplamı artık farklı. İki bozma da (`more_items` yalnız 0 iken dur, toplam ilk sayfadan) artık kırmızı.
+- Doğrulama, HTTPS'i ve Node 20'yi de ölçtü: vekil yokken fark yok. Üretim kodu bu düzeltmede değişmedi.

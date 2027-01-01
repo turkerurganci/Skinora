@@ -128,6 +128,25 @@ describe('inventory pagination consumer (T125 — T122 §4.2 / B9)', () => {
     expect(result.totalInventoryCount).toBe(3);
   });
 
+  it('terminates when more_items is absent even if the page carries last_assetid', async () => {
+    // Without this page a reader that compared `more_items` to `0` would stay
+    // green: on the pages above the missing `last_assetid` stops it as well.
+    const { fetchImpl, requests } = steamServing([
+      {
+        success: 1,
+        assets: [asset('1')],
+        descriptions: [description()],
+        last_assetid: '1',
+        total_inventory_count: 1,
+      },
+    ]);
+
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
+
+    expect(requests).toHaveLength(1);
+    expect(result.items).toHaveLength(1);
+  });
+
   it('follows last_assetid as the next page cursor', async () => {
     const { fetchImpl, requests } = steamServing([
       {
@@ -169,7 +188,9 @@ describe('inventory pagination consumer (T125 — T122 §4.2 / B9)', () => {
         descriptions: [description()],
         more_items: 1,
         last_assetid: '1',
-        total_inventory_count: 2,
+        // Differs from the last page on purpose: equal totals would not show
+        // which page the number came from.
+        total_inventory_count: 3,
       },
       { success: 1, assets: [asset('2')], descriptions: [description()], total_inventory_count: 2 },
     ]);

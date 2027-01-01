@@ -171,6 +171,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.98:** §3.2: `steamcommunity` paketi bağımlılıklarda bulunmaz; "örneğine oturum verilmez" cümlesi düzeltildi.)
+
 2027-01-01 (**T230 — kesinti ve bakım sürerken süreler (⚠ PARA), v3.97:** §4.4'e "Dondurma kararı", "Çözme kararının tek yeri" ve "Donmuşken aşama değişimi" satırları; §4.5'te bekletme saklanmış süreyi korur ve kalkınca süren nedene döner.)
 
 2027-01-01 (**T225 — donmuş süreler (⚠ PARA), v3.96:** §4.4'e "Çözme kararı" ve "Restart ve donmuş işlem" satırları: yoklama her turda donmuş satırları kaynaklarıyla karşılaştırır, devir ve yineleme kuralları. §12 başındaki "uygulandı" listesine T220 (ikinci kopyanın doğrulama notu S4-2).)
@@ -442,7 +444,7 @@
 
 ## 08_INTEGRATION_SPEC.md
 
-2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.91:** §2.5a: `steamcommunity` paketi bağımlılıklardan kaldırıldı; sözleşme testi üretimdeki okuyucuyla koşar. Davranış değişmedi.)
+2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.91:** §2.5a: `steamcommunity` paketi bağımlılıklardan kaldırıldı; sözleşme testi üretimdeki okuyucuyla koşar. Davranış değişmedi. §2.3, §2.4, §2.5: paketi hâlâ kullanılan kütüphane sayan cümleler düzeltildi; §3: TRON servisinde vekil sunucu desteklenmez.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v3.90:** T179, T198, T220, #460, #468: §3.1a, §3.3b, §3.3c, §3.4, §3.7, §8, §9.1, §11. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 

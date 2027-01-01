@@ -261,7 +261,7 @@ GET https://steamcommunity.com/profiles/{steamId64}?xml=1
 | `l` | `english` | Dil (item açıklamaları) |
 | `count` | `5000` | Sayfa başına item (max 5000) |
 
-> **Önemli:** Bu endpoint resmi Steam Web API'nin parçası değildir — Steam Community endpoint'idir. Rate limiting daha agresiftir ve belgelenmemiştir. Envanter verisi node.js sidecar üzerinden `steamcommunity` kütüphanesi ile çekilir.
+> **Önemli:** Bu endpoint resmi Steam Web API'nin parçası değildir — Steam Community endpoint'idir. Rate limiting daha agresiftir ve belgelenmemiştir. Envanter verisini Steam servisi doğrudan HTTP ile çeker (`HttpInventoryFetcher`, F2); kütüphane kullanılmaz.
 
 **Pagination (5000+ item envanterler için):**
 
@@ -392,7 +392,7 @@ Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır (yarım `READ` yok
 
 **Teklif gönderme yolunun olmadığının testi** (`sidecar-steam/src/platform/`):
 1. Oturumlu HTTP istemcisi (`PlatformHttpClient`) dondurulmuş bir izin listesiyle sarılıdır: yalnız `GET https://steamcommunity.com/tradeoffer/new/partnerinventory/`. Başka yöntem, köken ya da yol (ör. `POST …/tradeoffer/new/send`, `POST …/tradeoffer/<id>/cancel`, teklif sayfasının kendisi `GET …/tradeoffer/new/`) ağa çıkmadan programlama hatası fırlatır. T172h'nin `Referer`'ı bu listeyi genişletmez: sayfa adı yalnız başlıkta gider.
-2. Statik test: kaynak kodda teklif gönderme ucu, `TradeOfferManager`, `steam-tradeoffer-manager`, `steam-totp`, `setCookies(` geçmez; `package.json`'da bu paketler yok; `steamcommunity` örneği oturumsuz kurulur. Oturum çerezi yalnız `PlatformHttpClient`'ta isteğe eklenir.
+2. Statik test: kaynak kodda teklif gönderme ucu, `TradeOfferManager`, `steam-tradeoffer-manager`, `steam-totp`, `setCookies(` geçmez; `package.json`'da bu paketler ve `steamcommunity` yok. Oturum çerezi yalnız `PlatformHttpClient`'ta isteğe eklenir.
 
 `steam-session`'ın kendi giriş/yenileme çağrıları (Steam'in kimlik doğrulama API'si) bu istemciden geçmez; kütüphanenin işidir ve teklif uçlarına dokunmaz.
 
@@ -400,9 +400,9 @@ Bağlamlardan biri okunamazsa bütün cevap `UNREADABLE`'dır (yarım `READ` yok
 
 | Kütüphane | Amaç | Minimum Versiyon |
 |-----------|-------|-----------------|
-| `steamcommunity` | **Yalnız anonim envanter okuma** — oturum/login/confirmation kullanılmaz | ^3.x |
+| `steam-session` | **Yalnız platform hesabının oturumu** — çerez yenileme ve sahibin giriş aracı (§2.4); envanter okuması ve teklif gönderme için kullanılmaz | ^1.9.4 |
 
-> **v3.0 — üç kütüphane kaldırıldı (T133).** `steam-tradeoffer-manager`, `steam-totp` ve `steam-user` sidecar'ın `package.json`'ından düştü; üçü de yalnız bot oturumu ve trade offer gönderimi için vardı (§2.4). `steamcommunity` kaldı ama **rolü daraldı**: sidecar hiç login olmaz, anonim `SteamCommunity` örneğiyle public envanter okur — teslimat doğrulamasının tek aracı (§2.3, 02 §9.2). Trade-hold probu (§2.2) kütüphane değil, doğrudan Web API çağrısıdır.
+> **v3.0 — üç kütüphane kaldırıldı (T133).** `steam-tradeoffer-manager`, `steam-totp` ve `steam-user` sidecar'ın `package.json`'ından düştü; üçü de yalnız bot oturumu ve trade offer gönderimi için vardı (§2.4). Dördüncüsü `steamcommunity` de T224'te düştü: herkese açık envanter F2'den beri `HttpInventoryFetcher` ile, oturumsuz okunur (§2.3, 02 §9.2). Trade-hold probu (§2.2) kütüphane değil, doğrudan Web API çağrısıdır.
 
 **Versiyon sabitleme politikası:**
 
@@ -551,6 +551,7 @@ Tüm blockchain işlemleri (adres üretimi, ödeme izleme, transfer, iade) ağ b
 | Özellik | Detay |
 |---------|-------|
 | Kütüphane | `tronweb` (Tron Foundation resmi SDK) |
+| Vekil sunucu (proxy) | **Desteklenmez.** TRON servisinin ortamında `HTTP_PROXY`, `HTTPS_PROXY` ve `ALL_PROXY` tanımlanmaz: `HTTPS_PROXY` tanımlıyken cevap vermeyen vekil isteği zaman aşımına uğramadan bekletir, ödeme gecikir (T224 doğrulamasında ölçüldü) |
 | Versiyon | ^5.x |
 | Sorumluluk | Transaction oluşturma, imzalama, broadcasting, smart contract etkileşimi |
 | Runtime | Node.js (Blockchain Service container) |
