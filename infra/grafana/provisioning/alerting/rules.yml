@@ -312,6 +312,10 @@ groups:
             onaylamadan önce zincire bakın, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
             refund-waits-for-sweep (alıcı iadesi bir saattir süpürmenin kesinleşmesini
             bekliyor, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
+            tron-hot-wallet-mismatch (TRON imza servisi backend'in beklediğinden başka bir
+            sıcak cüzdanla çalışıyor; TRON ödeme ve iadeleri imzalanmadan bekler — önce iki
+            servisin HOT_WALLET_ADDRESS değerini karşılaştırın, aynıysa satırı §S ile çözün;
+            adımlar DEPLOY_RUNBOOK §C.3; admin bildirimi yoktur),
             blockchain.service-wrong-network (bir zincir servisinin adresinde başka ağın
             servisi cevap verdi; cevap kullanılmadı, admin bildirimi yoktur — backend'in
             servis adresi ayarına bakın). Her olaydan sonra bir saat ateşte kalır;

@@ -17,6 +17,7 @@ using Skinora.Shared.Domain;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
+using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Transactions.Application.Admin;
@@ -210,7 +211,18 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             NullDepositRefundLimitObserver.Instance,
             NullOutboundDispatchPauseObserver.Instance,
             Clock,
-            NullLogger<OutgoingTransferDispatchJob>.Instance);
+            NullLogger<OutgoingTransferDispatchJob>.Instance,
+            MoneyAlarms);
+
+    /// <summary>Kinds of the money alarms the dispatcher raised.</summary>
+    protected RecordingMoneyAlarms MoneyAlarms { get; } = new();
+
+    protected sealed class RecordingMoneyAlarms : IAdminMoneyAlarmObserver
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Kinds { get; } = new();
+
+        public void Raised(string kind) => Kinds.Enqueue(kind);
+    }
 
     protected PaymentRefundToBuyerConsumer RefundConsumer(AppDbContext ctx) =>
         new(

@@ -939,6 +939,16 @@ public sealed class NotificationAlertingProvisioningTests
             Skinora.Transactions.Application.PaymentAddresses.HttpBlockchainSidecarClient.WrongNetworkAlarmKind,
             RuleBlock("admin-money-alarm-raised"));
 
+    /// <summary>T226 — likewise, and the text names the setting to compare first.</summary>
+    [Fact]
+    public void AdminMoneyAlarmRule_ExplainsTheTronWalletMismatchKind()
+    {
+        var block = RuleBlock("admin-money-alarm-raised");
+        Assert.Contains(
+            Skinora.Transactions.Application.Transfers.OutgoingTransferDispatchJob.TronWalletMismatchAlarmKind, block);
+        Assert.Contains("HOT_WALLET_ADDRESS", block);
+    }
+
     [Fact]
     public void ChannelMisconfiguredRule_ReadsTheStateTheReporterPublishes()
     {
