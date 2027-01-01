@@ -382,3 +382,132 @@ describe('a contradictory read is not read, and is not remembered (T228)', () =>
     ]);
   });
 });
+
+/**
+ * T228 (⚠ PARA) — the four answers that used to look like a complete or an
+ * empty inventory although they do not say so. Each must reach the backend as
+ * "not read" and leave the cache alone.
+ */
+describe('an answer that does not prove the whole list is not read (T228)', () => {
+  const cases: Array<[string, object[]]> = [
+    // The measured answer of ANOTHER context (730/16, runbook §9.2). On 730/2 an
+    // empty inventory says total 0; this body says nothing about the items.
+    ['success with neither a total nor an item list', [{ success: 1, rwgrsn: -2 }]],
+    ['an empty item list without a total', [{ success: 1, assets: [], descriptions: [] }]],
+    [
+      'items without a total on any page',
+      [{ success: 1, assets: [asset('1')], descriptions: [description()] }],
+    ],
+    [
+      'more pages announced without a cursor, total already reached',
+      [
+        {
+          success: 1,
+          assets: [asset('1')],
+          descriptions: [description()],
+          more_items: 1,
+          total_inventory_count: 1,
+        },
+      ],
+    ],
+    [
+      'the same item twice covers a missing one',
+      [
+        {
+          success: 1,
+          assets: [asset('1'), asset('2')],
+          descriptions: [description()],
+          more_items: 1,
+          last_assetid: '2',
+          total_inventory_count: 3,
+        },
+        {
+          success: 1,
+          assets: [asset('2')],
+          descriptions: [description()],
+          total_inventory_count: 3,
+        },
+      ],
+    ],
+    [
+      'the same item twice on one page',
+      [
+        {
+          success: 1,
+          assets: [asset('1'), asset('1')],
+          descriptions: [description()],
+          total_inventory_count: 1,
+        },
+      ],
+    ],
+  ];
+
+  it.each(cases)('%s', async (_name, pages) => {
+    const { fetchImpl } = steamServing(pages as InventoryPage[]);
+    const cache = new InMemoryInventoryCache();
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      cache,
+    ).getInventory(STEAM_ID, { refresh: true });
+
+    expect(result.visibility).toBe('UNAVAILABLE');
+    expect(await cache.get(STEAM_ID)).toBeNull();
+  });
+
+  it('a last page without a total keeps the total of the page before it', async () => {
+    const pages = [
+      {
+        success: 1,
+        assets: [asset('1')],
+        descriptions: [description()],
+        more_items: 1,
+        last_assetid: '1',
+        total_inventory_count: 2,
+      },
+      { success: 1, assets: [asset('2')], descriptions: [description()] },
+    ];
+    const { fetchImpl } = steamServing(pages as InventoryPage[]);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+
+    expect(result.visibility).toBe('PUBLIC');
+  });
+});
+
+describe('the recorded real answers stay readable (T228)', () => {
+  async function read(answer: object) {
+    const { fetchImpl } = steamServing([answer as InventoryPage]);
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+    if (result.visibility !== 'PUBLIC') throw new Error(`not read: ${result.error.message}`);
+    return result.inventory;
+  }
+
+  it('the empty CS2 inventory (200, total 0, no items — runbook §2, §9.2) is an empty inventory', async () => {
+    expect(await read({ total_inventory_count: 0, success: 1, rwgrsn: -2 })).toEqual({
+      items: [],
+      totalCount: 0,
+      tradeableCount: 0,
+    });
+  });
+
+  it('the recorded one-item capture, byte for byte, is a complete inventory', async () => {
+    const answer = JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../../Docs/INTEGRATION_RUNBOOKS/data/T122_owner_capture.json'),
+        'utf8',
+      ),
+    ) as object;
+
+    const inventory = await read(answer);
+
+    expect(inventory.totalCount).toBe(1);
+    expect(inventory.items[0].marketHashName).toBe('Tec-9 | Groundwater (Minimal Wear)');
+  });
+});
