@@ -562,8 +562,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await WithMaintenanceServiceAsync(s => s.FreezeAsync(
             _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None), interceptor);
 
-    private async Task CloseMaintenanceAsync() =>
-        await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None));
+    private async Task CloseMaintenanceAsync(IInterceptor? interceptor = null) =>
+        await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None), interceptor);
 
     private async Task WithMaintenanceServiceAsync(
         Func<AdminMaintenanceService, Task> action, IInterceptor? interceptor = null)

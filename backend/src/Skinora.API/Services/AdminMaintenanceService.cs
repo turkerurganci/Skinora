@@ -11,6 +11,7 @@ using Skinora.Realtime.Application.Contracts;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.API.Services;
 
@@ -182,7 +183,37 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     /// transactions affected. The cache eviction happens after commit; the
     /// realtime push is the caller's responsibility (post-commit).
     /// </summary>
+    /// <remarks>
+    /// T226 — a transaction that changed while its clock was being stopped or
+    /// started (a payment, a probe) rolls everything back; the change is made once
+    /// more on fresh rows. A conflict on the settings is another admin's decision
+    /// and is not written over.
+    /// </remarks>
     private async Task<int> ApplyAsync(
+        Guid adminId,
+        string? ipAddress,
+        bool active,
+        string type,
+        string message,
+        string plannedEnd,
+        TimeoutFreezeReason? freezeReason,
+        TimeoutFreezeReason? resumeReason,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ApplyOnceAsync(
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is Transaction))
+        {
+            _db.ChangeTracker.Clear();
+            return await ApplyOnceAsync(
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, cancellationToken);
+        }
+    }
+
+    private async Task<int> ApplyOnceAsync(
         Guid adminId,
         string? ipAddress,
         bool active,
