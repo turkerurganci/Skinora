@@ -153,7 +153,9 @@ public sealed class AdminGeoBlockExemptionTests : IClassFixture<AuthSteamEndpoin
             // The flag a match raises is recorded in the platform's name; the reset removed that row.
             db.Set<User>().Add(new User
             {
-                Id = SeedConstants.SystemUserId, SteamId = "00000000000000001", SteamDisplayName = "System",
+                Id = SeedConstants.SystemUserId,
+                SteamId = "00000000000000001",
+                SteamDisplayName = "System",
             });
             db.Set<UserWalletAddress>().Add(new UserWalletAddress
             {

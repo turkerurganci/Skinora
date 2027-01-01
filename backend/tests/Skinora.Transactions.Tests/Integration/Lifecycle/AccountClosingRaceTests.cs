@@ -293,6 +293,36 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         Assert.Equal(1, await ActiveAsync(Side.BuyerAccepts));
     }
 
+    /// <summary>
+    /// The same for an opening: another writer has the listings and wants the seller's
+    /// row. The opening runs again, and the message it had staged is not staged twice.
+    /// </summary>
+    [Fact]
+    public async Task An_Opening_Chosen_As_The_Deadlock_Victim_Is_Saved_Again()
+    {
+        await using var other = CreateContext();
+        await using var held = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY HIGH");
+        // The message is staged while the seller's row is held and before the insert.
+        var publishing = new Gate();
+        _outbox.OnPublish = publishing.PassAsync;
+        var asked = 0;
+        var trade = TradeAsync(Side.SellerOpens, listing: null, onSteam: () => asked++);
+        await publishing.ReachedAsync(trade);
+        await other.Database.ExecuteSqlRawAsync("DECLARE @n int; SELECT @n = COUNT(*) FROM Transactions WITH (TABLOCKX, HOLDLOCK)");
+        publishing.Open();
+        await AssertWaitsAsync(trade);
+
+        await other.Set<User>().Where(u => u.Id == _seller.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.SteamDisplayName, "renamed")).WaitAsync(Limit);
+        await held.CommitAsync();
+
+        Assert.Equal("done", await trade.WaitAsync(Limit));
+        Assert.Equal(1, asked);
+        Assert.Single(_outbox.Published);
+        Assert.Equal(1, await ActiveAsync(Side.SellerOpens));
+    }
+
     // ------------------------ the connection afterwards ------------------------
 
     /// <summary>
@@ -552,11 +582,12 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
     private sealed class RecordingOutbox : IOutboxService
     {
         public List<IDomainEvent> Published { get; } = [];
+        public Func<Task>? OnPublish { get; set; }
 
         public Task PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken = default)
         {
             Published.Add(domainEvent);
-            return Task.CompletedTask;
+            return OnPublish?.Invoke() ?? Task.CompletedTask;
         }
     }
 }

@@ -231,12 +231,17 @@ public class RefreshTokenServiceTests : IntegrationTestBase
         var role = new AdminRole { Id = Guid.NewGuid(), Name = $"role {Guid.NewGuid():N}", IsSuperAdmin = superAdmin };
         var assignment = new AdminUserRole
         {
-            Id = Guid.NewGuid(), UserId = userId, AdminRoleId = role.Id, AssignedAt = DateTime.UtcNow,
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            AdminRoleId = role.Id,
+            AssignedAt = DateTime.UtcNow,
         };
         Context.Set<AdminRole>().Add(role);
         Context.Set<AdminRolePermission>().Add(new AdminRolePermission
         {
-            Id = Guid.NewGuid(), AdminRoleId = role.Id, Permission = "VIEW_FLAGS",
+            Id = Guid.NewGuid(),
+            AdminRoleId = role.Id,
+            Permission = "VIEW_FLAGS",
         });
         Context.Set<AdminUserRole>().Add(assignment);
         await Context.SaveChangesAsync();
