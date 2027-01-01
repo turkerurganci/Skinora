@@ -99,10 +99,29 @@ Her bozma tek başına uygulandı, ilgili testler koştu, geri alındı.
 | 2j kabul: olay her denemede yayınlanır | 1 / 31 | `An_Acceptance_Chosen_As_The_Deadlock_Victim…` |
 | 3a askı sorulmaz | 8 / 13 | `The_Next_Request…(Suspended)` ve askı testleri; ikisi yan etki olabilir, ayrılmadı |
 | 3b kapalı hesap sorulmaz | 2 / 19 | `The_Next_Request…(Deactivated)` |
+| 3g süper yönetici koşulu ayırt etmez | 0 / 21; doğru süzgeçle 1 / 16 ve 1 / 16 | `SuperAdminEndpoint_WithAdminRole_Returns403`, `APermissionOfTheTokenThatTheRoleNoLongerHas_IsNotHeld` |
+| 4a kayıtlı herkes istisna | 4 / 14 | `EverybodyElse_IsRefused…` |
+| 4b istisnada yaptırım atlanır | 1 / 17 | `ASanctionedAdmin_IsStillRefused` |
+| 4c istisnada yaş denetimi atlanır | 1 / 17 | `AnAdminWhoseSteamAccountIsTooYoung…` |
+| 4f yenileme ülkeye bakmaz | 2 / 16 | `OnceTheAuthorityIsGone…` |
+| 4h yetkili yönetici de düşer | 2 / 16 | `AnAdmin_SignsInFromABlockedCountry…` |
+| 4j düşen belirteç iptal edilmez | 2 / 16 | `OnceTheAuthorityIsGone…` |
 
 **2i bir test açığıydı, eşdeğer bozma değil.** Açma, kilitlenme kurbanı olup yeniden koşunca olay ikinci kez yazılır, yani davet iki kez giderdi. Koruma kodda vardı, ama kilitlenme testi yalnız kabul için yazılmıştı. Açma için aynı test eklendi; 2i artık onu düşürür (son iki koşu yalnız iki kilitlenme testini süzer).
 
-3g, 4a, 4b, 4c, 4f, 4h ve 4j koşuluyor; sonuçları sonraki push ile eklenir.
+**3g'de açık testte değil, denemenin süzgecindeydi.** İlk süzgeç yalnız `AdminAuthorityAtRequestTests`'i koşuyordu ve orada yalnız süper yöneticiye açık uç yok. Ayrımı `AuthenticationTests` ve `Skinora.Auth.Tests` içindeki `PermissionPolicyTests` sınar; ikisi de düştü. 3a ve 3b de yalnız `AdminAuthorityAtRequestTests` ile koştu.
+
+**Koşulmayan bozmalar** (süre nedeniyle; sonuçları bilinmiyor):
+
+- 3c belirteç yönetici demese de veritabanına sorulur: koşulmadı
+- 3d yetki istek içinde birden çok okunur: koşulmadı
+- 3e bildirim kanalı belirtece bakar: koşulmadı
+- 3f işlem kanalı belirtece bakar: koşulmadı
+- 3h Hangfire paneli belirtece bakar: koşulmadı
+- 4d istisna girişi kaydedilmez: koşulmadı
+- 4e istisnada hesap açılabilir: koşulmadı
+- 4g hiç yönetici olmamış kişi de yenileyemez: koşulmadı
+- 4i engelsiz ülkede de yenileme düşer: koşulmadı
 
 ## Testler
 
