@@ -1,6 +1,3 @@
-using System.Data.Common;
-using System.Reflection;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,11 +23,13 @@ public class PurchaseRaceTests : BuyingTestBase
     /// <summary>Lets every purchase finish its first look before any of them goes on to the lock.</summary>
     private void MeetAtSteam(int count)
     {
-        var arrived = new CountdownEvent(count);
-        Steam.Meanwhile = async () =>
+        var missing = count;
+        var met = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Steam.Meanwhile = () =>
         {
-            arrived.Signal();
-            for (var i = 0; i < 300 && !arrived.IsSet; i++) await Task.Delay(50);
+            if (Interlocked.Decrement(ref missing) == 0) met.TrySetResult();
+            // The limit only ends a test in which one of them never comes.
+            return met.Task.WaitAsync(TimeSpan.FromMinutes(1));
         };
     }
 
@@ -94,6 +93,77 @@ public class PurchaseRaceTests : BuyingTestBase
         var refused = Assert.Single(answers, a => a.Value is null);
         Assert.Equal("ORDER_PENDING_WITH_SELLER", refused.Refusal?.Code);
         Assert.Equal($"{order.Id}", (string?)Details(refused)!["orderId"]);
+    }
+
+    /// <summary>
+    /// 03 §13.5 step 6 — somebody orders the listing in the middle of the first look: before
+    /// its row is read, or between that and the question whether it is on sale. The answer is
+    /// about now: taken by somebody else, or by this buyer's own other click.
+    /// </summary>
+    [Theory]
+    [InlineData(BeforeTheRow, false)]
+    [InlineData(BeforeTheRow, true)]
+    [InlineData(BeforeIsItOnSale, false)]
+    [InlineData(BeforeIsItOnSale, true)]
+    public async Task Whoever_Comes_A_Moment_Too_Late_Hears_Who_Took_It(string text, bool isOwn)
+    {
+        var rival = isOwn ? Buyer.Id : (await SaveBuyerAsync(1)).Id;
+        await using var plain = Buying();
+        await using var services = Buying(
+            null, new BeforeSql(text, async () => Placed(await BuyAsync(plain, rival)), times: 1));
+
+        var answer = await BuyAsync(services);
+
+        var order = await AssertOneOrderAsync();
+        Assert.Equal(rival, order.BuyerId);
+        Assert.Equal(isOwn ? "ORDER_PENDING_WITH_SELLER" : "LISTING_TAKEN", answer.Refusal?.Code);
+        if (isOwn) Assert.Equal($"{order.Id}", (string?)Details(answer)!["orderId"]);
+        Assert.Single(Steam.Purchases);
+    }
+
+    private const string BeforeTheRow = "INNER JOIN [MarketplaceProducts]";
+    private const string BeforeIsItOnSale = "SELECT CASE";
+
+    /// <summary>The same unforced: nobody waits for anybody, so the late ones arrive at every moment.</summary>
+    [Fact]
+    public async Task Of_Twenty_Buyers_Nineteen_Hear_That_It_Is_Taken()
+    {
+        var buyers = new List<Guid>();
+        for (var i = 0; i < 20; i++) buyers.Add((await SaveBuyerAsync(i)).Id);
+        await using var services = Buying();
+        for (var round = 0; round < 3; round++)
+        {
+            var answers = await Task.WhenAll(buyers.Select(b => BuyAsync(services, b)));
+
+            await AssertOneOrderAsync();
+            Assert.Single(answers, a => a.IsNew);
+            Assert.Equal(Enumerable.Repeat("LISTING_TAKEN", 19), answers.Where(a => a.Value is null).Select(a => a.Refusal?.Code));
+            await PutBackOnSaleAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_Double_Click_Always_Hears_Of_Its_Own_Order()
+    {
+        await using var services = Buying();
+        for (var round = 0; round < 15; round++)
+        {
+            var answers = await Task.WhenAll(BuyAsync(services), BuyAsync(services));
+
+            var order = await AssertOneOrderAsync();
+            Assert.Single(answers, a => a.IsNew);
+            var refused = Assert.Single(answers, a => a.Value is null);
+            Assert.Equal("ORDER_PENDING_WITH_SELLER", refused.Refusal?.Code);
+            Assert.Equal($"{order.Id}", (string?)Details(refused)!["orderId"]);
+            await PutBackOnSaleAsync();
+        }
+    }
+
+    private async Task PutBackOnSaleAsync()
+    {
+        await ChangeOfferAsync(l => (l.Status, l.ActiveOrderId) = (MarketplaceListingStatus.ACTIVE, null));
+        await ChangeAsync(db => db.Set<MarketplaceOrder>().ExecuteDeleteAsync());
+        Outbox.Invocations.Clear();
     }
 
     [Theory]
@@ -208,10 +278,15 @@ public class PurchaseRaceTests : BuyingTestBase
     {
         await using var plain = Buying();
         Task<OrderAnswer<MarketOrderDto>>? buying = null;
-        // The buyer comes before the seller has the lock, or while the seller is writing.
+        // The buyer comes before the seller has the lock, and nothing keeps him from finishing;
+        // or while the seller is writing, and then he cannot finish before the seller has.
         await using var services = Buying(null, new BeforeSql(
             buyerFirst ? ShortWait.AccountLock : "[Price] =",
-            () => GiveWayToAsync(buying = Task.Run(() => BuyAsync(plain))), times: 1));
+            () =>
+            {
+                buying = Task.Run(() => BuyAsync(plain));
+                return buyerFirst ? buying : GiveWayToAsync(buying);
+            }, times: 1));
 
         Assert.Equal(!buyerFirst, await SetPriceAsync(services, "60.00"));
 
@@ -364,52 +439,6 @@ public class PurchaseRaceTests : BuyingTestBase
         Assert.Equal((1, 0, 0), (Steam.Purchases.Count, await CountAsync<MarketplaceOrder>(), BuyMemory.TakeFailed()));
     }
 
-    /// <summary>Fails one command as SQL Server does with a deadlock's victim.</summary>
-    private sealed class VictimAt(int number) : DbCommandInterceptor
-    {
-        private int _seen;
-
-        public bool WasReached => _seen >= number;
-
-        private void Count()
-        {
-            if (Interlocked.Increment(ref _seen) == number) throw Error();
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count();
-            return ValueTask.FromResult(result);
-        }
-
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count();
-            return ValueTask.FromResult(result);
-        }
-
-        /// <summary>The driver's error has no public constructor.</summary>
-        public static SqlException Error()
-        {
-            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-            var constructor = typeof(SqlError).GetConstructors(hidden).OrderBy(c => c.GetParameters().Length).First();
-            var arguments = constructor.GetParameters().Select((p, i) =>
-                i == 0 ? 1205
-                : p.ParameterType == typeof(string) ? "deadlock victim"
-                : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType)
-                : null).ToArray();
-            var errors = (SqlErrorCollection)Activator.CreateInstance(typeof(SqlErrorCollection), nonPublic: true)!;
-            typeof(SqlErrorCollection).GetMethod("Add", hidden)!.Invoke(errors, [constructor.Invoke(arguments)]);
-            return (SqlException)typeof(SqlException).GetMethods(hidden)
-                .First(m => m.Name == "CreateException" && m.GetParameters().Length == 2)
-                .Invoke(null, [errors, "15.0"])!;
-        }
-    }
-
     // ---------------- somebody holds the lock ----------------
 
     /// <summary>⚠ PARA — "busy" must be true: nothing was written, and it is no failed attempt.</summary>
@@ -419,14 +448,19 @@ public class PurchaseRaceTests : BuyingTestBase
     public async Task When_The_Lock_Does_Not_Come_The_Answer_Is_Busy(bool sellersRow)
     {
         await using var holder = CreateContext();
-        await using var services = Buying(null, new ShortWait("[MarketplaceAccounts]"));
+        var row = sellersRow ? Seller.Id : Buyer.Id;
+        Guid? held = null;
+        // Only what waits for the held row is hurried, and only while it is held.
+        await using var services = Buying(null, new ShortWait("[MarketplaceAccounts]", () => held));
         Steam.Meanwhile = async () =>
         {
             await holder.Database.BeginTransactionAsync();
-            await new MarketplaceAccounts(holder, null!).LockAsync([sellersRow ? Seller.Id : Buyer.Id], default);
+            await new MarketplaceAccounts(holder, null!).LockAsync([row], default);
+            held = row;
         };
         var answer = await BuyAsync(services);
         await holder.Database.RollbackTransactionAsync();
+        held = null;
         Steam.Meanwhile = null;
 
         Assert.Equal(("MARKET_BUSY", 5), (answer.Refusal?.Code, answer.Refusal?.RetryAfterSeconds));

@@ -179,12 +179,34 @@ public class CheckoutTests : BuyingTestBase
         Assert.Equal("61.20", (string?)(await NextAsync(services, "52.37", "TRON"))!["totalAmount"]);
     }
 
+    /// <summary>
+    /// Without a chosen network, or when the offer does not take it, the total is on the
+    /// cheapest one (07 §13.7), whichever network comes first.
+    /// </summary>
+    [Theory]
+    [InlineData(1.37, 0, "61.20")]
+    [InlineData(0.5, 2, "61.70")]
+    public async Task Without_A_Chosen_Network_The_Total_Is_On_The_Cheapest_One(
+        decimal tronFee, decimal ethereumFee, string total)
+    {
+        await AddTronAsync();
+        await TakeOffSaleAsync();
+        var seller = await SaveSellerAsync(1);
+        await SaveAsync(MarketplaceSeed.Address(seller.Id, BlockchainNetwork.TRON, TronPayout, Now.AddDays(-30)));
+        await SaveAsync(OfferOf(seller.Id, "101", 60m, BlockchainNetwork.ETHEREUM, BlockchainNetwork.TRON));
+        (NetworkFees.Tron, NetworkFees.Ethereum) = (tronFee, ethereumFee);
+        await using var services = Buying();
+
+        Assert.Equal(total, (string?)Details(await CheckoutAsync(services))!["nextOffer"]!["totalAmount"]);
+    }
+
     /// <summary>An offer nobody may order now would send the buyer to the next refusal.</summary>
     [Theory]
     [InlineData("banned")]
     [InlineData("open orders")]
     [InlineData("attempts")]
     [InlineData("flagged")]
+    [InlineData("new Steam account")]
     public async Task Whoever_Can_Order_Nothing_Is_Offered_Nothing(string what)
     {
         await TakeOffSaleAsync();
@@ -201,6 +223,9 @@ public class CheckoutTests : BuyingTestBase
                 break;
             case "attempts":
                 BuyMemory.BlockedFor = 1;
+                break;
+            case "new Steam account":
+                await ChangeBuyerAsync(u => u.SteamAccountCreatedAt = Now.AddDays(-15).AddSeconds(1));
                 break;
             default:
                 await SaveAsync(Flag(Buyer.Id));

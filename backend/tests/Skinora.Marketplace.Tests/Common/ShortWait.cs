@@ -8,7 +8,11 @@ namespace Skinora.Marketplace.Tests.Common;
 /// that wait for a row somebody holds. Every other command keeps its own time, so a loaded
 /// machine cannot fail the test somewhere else. Also compiled into Skinora.API.Tests.
 /// </summary>
-public sealed class ShortWait(string text) : DbCommandInterceptor
+/// <param name="heldRow">
+/// When given: only commands that name this row's id as well, and none while it is null. For a
+/// row that is held only from some moment on.
+/// </param>
+public sealed class ShortWait(string text, Func<Guid?>? heldRow = null) : DbCommandInterceptor
 {
     /// <summary>The statement that locks a seller's account row.</summary>
     public const string AccountLock = "[LockedAt] = @";
@@ -31,6 +35,10 @@ public sealed class ShortWait(string text) : DbCommandInterceptor
 
     private void Shorten(DbCommand command)
     {
-        if (command.CommandText.Contains(text, StringComparison.Ordinal)) command.CommandTimeout = 1;
+        if (!command.CommandText.Contains(text, StringComparison.Ordinal)) return;
+        if (heldRow is not null && !(heldRow() is { } held
+            && command.Parameters.Cast<DbParameter>().Any(p => p.Value is Guid id && id == held)))
+            return;
+        command.CommandTimeout = 1;
     }
 }
