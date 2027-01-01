@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.68** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner; §9.22 ve §9.31, süre telafisi beklerken 503 `RESTART_RECOVERY_PENDING`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.69** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T229: §9.9 ve §9.31, başka yönetici aynı anda değiştirdiyse 409 `SETTING_CHANGED_CONCURRENTLY`. 2027-01-01 — T226 (⚠ PARA): §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner; §9.22 ve §9.31, süre telafisi beklerken 503 `RESTART_RECOVERY_PENDING`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2252,7 +2252,7 @@ T5'teki tüm alanlar + admin'e özel bölümler. **`network` *(T157)*:** işlemi
 { "key": "commission_rate", "value": "3", "updatedAt": "..." }
 ```
 
-**Hatalar:** 404 `SETTING_NOT_FOUND`, 400 `VALIDATION_ERROR`, 422 `SETTING_READ_ONLY` (ortam değişkeninden okunan anahtar — panelden değiştirilemez; sunucudaki değeri değiştirip backend ile blockchain sidecar'ı yeniden başlatmak gerekir, 05 §3.3)
+**Hatalar:** 404 `SETTING_NOT_FOUND`, 400 `VALIDATION_ERROR`, 422 `SETTING_READ_ONLY` (ortam değişkeninden okunan anahtar — panelden değiştirilemez; sunucudaki değeri değiştirip backend ile blockchain sidecar'ı yeniden başlatmak gerekir, 05 §3.3), 409 `SETTING_CHANGED_CONCURRENTLY` *(T229 — başka bir yönetici aynı anda kaydetti; hiçbir şey yazılmaz. Ekran nedeni ve güncel değeri gösterir)*
 
 ### 9.10 AD10 — `GET /admin/steam-accounts`
 
@@ -2817,7 +2817,7 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 ```
 `affectedTransactions` = bu çağrıda dondurulan işlem sayısı (`PLANNED_MAINTENANCE`'te 0); sonradan donanlar sayılmaz.
 
-**Hatalar:** 400 `VALIDATION_ERROR` (geçersiz `type` veya `plannedEnd`), 403 `INSUFFICIENT_PERMISSION`, 401.
+**Hatalar:** 400 `VALIDATION_ERROR` (geçersiz `type` veya `plannedEnd`), 403 `INSUFFICIENT_PERMISSION`, 401, 409 `SETTING_CHANGED_CONCURRENTLY` *(T229, aşağıda)*.
 
 #### AD31 — `POST /admin/maintenance/resume`
 
@@ -2833,9 +2833,9 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 
 > **Süren kesinti (T230, ⚠ PARA):** sistemin algıladığı bir Steam ya da ağ kesintisi sürüyorsa onun kapsadığı işlemler çözülmez, kesinti bitince kendiliğinden yürür. "Yine de çöz" seçeneği yoktur. Ağ bakımı kapanırken yalnız kesintisi süren ağın işlemleri donuk kalır. **T226:** son yoklaması hatalı olan ve açılıştan beri henüz yoklanmamış servis de sürüyor sayılır; kararı bir sonraki yoklama verir.
 
-**Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 401, 503 `RESTART_RECOVERY_PENDING` *(T226, ⚠ PARA — backend'in kapalı kaldığı süre işlemlere henüz eklenemedi; bakım açık kalır, hiçbir şey yazılmaz, az sonra yeniden denenir)*.
+**Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 401, 503 `RESTART_RECOVERY_PENDING` *(T226, ⚠ PARA — backend'in kapalı kaldığı süre işlemlere henüz eklenemedi; bakım açık kalır, hiçbir şey yazılmaz, az sonra yeniden denenir)*, 409 `SETTING_CHANGED_CONCURRENTLY` *(T229, aşağıda)*.
 
-> **Aynı anda iki yönetici (T226):** AD30 ve AD31 bir ödeme ya da yoklamayla çakışırsa sunucu bir kez kendisi yineler. Bu arada başka bir yönetici bakım ayarını değiştirdiyse istek hata verir ve hiçbir şey yazmaz; onun kararı geçerli kalır.
+> **Aynı anda iki yönetici (T226):** AD30 ve AD31 bir ödeme ya da yoklamayla çakışırsa sunucu bir kez kendisi yineler. Bu arada başka bir yönetici bakım ayarını değiştirdiyse istek 409 `SETTING_CHANGED_CONCURRENTLY` döner (T229; önceden genel 500) ve hiçbir şey yazmaz; onun kararı geçerli kalır. Yeniden denemeden önce güncel duruma bakılır.
 
 > **Audit:** AD30/AD31 her ikisi de `MAINTENANCE_MODE_CHANGED` audit satırı yazar (`EntityType=Maintenance`, `EntityId`=yeni tip, eski/yeni dört ayar + işlem sayısı). 05 §4.4 "maintenance mode giriş/çıkış AuditLog'a kaydedilir".
 
