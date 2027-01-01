@@ -147,7 +147,18 @@ public sealed class RecurringJobRescuer
             if (found == Condition.Fine || LastRunIsNotOver(connection, record, now)) return (found, false);
 
             using var keeperLock = TryLock(connection, KeeperLock(id));
-            if (keeperLock is null) return (found, false); // another keeper is at it
+            if (keeperLock is null)
+            {
+                // Another keeper is at it. One that died leaves the lock in its session; going
+                // around it would queue the job twice beside a slow one, so the log asks for help.
+                if (!(now - record.DueAt < LockedJobGrace))
+                {
+                    _logger.LogWarning(
+                        "Recurring job {RecurringJob} is late and another session holds its rescue lock {Lock}; it is not queued here. "
+                        + "If this repeats, that session is probably dead (DEPLOY_RUNBOOK §R.3).", id, KeeperLock(id));
+                }
+                return (found, false);
+            }
             // The resource Hangfire itself locks for one recurring job.
             using var jobLock = TryLock(connection, $"lock:recurring-job:{id}");
             if (jobLock is null)
