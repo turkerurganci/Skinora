@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { MarketNetworkStatus } from "@/lib/market/types";
 import { networkLabel, parseNetwork } from "@/lib/utils/blockchain";
@@ -17,6 +17,10 @@ export interface NetworkChoiceProps {
   networks: MarketNetworkStatus[];
   value: string | null;
   onChange: (network: string) => void;
+  /** T210: ağın yanında yazan (S28'de o ağdaki toplam). */
+  detail?: (network: string) => ReactNode;
+  /** T210: adı üstündeki başlık yazıyor; yalnız ekran okuyucuya kalır. */
+  isLabelHidden?: boolean;
   className?: string;
 }
 
@@ -25,7 +29,14 @@ export interface NetworkChoiceProps {
  * yoktur. Tek ağ açıkken seçim yerine düz metin durur. Seçilen değer her iki
  * hâlde de çağıranındır: tek ağda da ağı o gönderir.
  */
-export function NetworkChoice({ networks, value, onChange, className }: NetworkChoiceProps) {
+export function NetworkChoice({
+  networks,
+  value,
+  onChange,
+  detail,
+  isLabelHidden = false,
+  className,
+}: NetworkChoiceProps) {
   const t = useTranslations("marketCommon.network");
   const name = useId();
 
@@ -35,6 +46,7 @@ export function NetworkChoice({ networks, value, onChange, className }: NetworkC
       <p className={cn("text-sm text-fg", className)} data-testid="network-text">
         <span className="text-fg-muted">{t("label")}: </span>
         {only ? marketNetworkLabel(only.network) : t("none")}
+        {only && detail?.(only.network)}
         {only && !only.acceptsNewOrders && (
           <span className="block text-xs text-warning-text">{t("paused")}</span>
         )}
@@ -44,7 +56,7 @@ export function NetworkChoice({ networks, value, onChange, className }: NetworkC
 
   return (
     <fieldset className={cn("min-w-0", className)}>
-      <legend className="text-sm text-fg-muted">{t("label")}</legend>
+      <legend className={isLabelHidden ? "sr-only" : "text-sm text-fg-muted"}>{t("label")}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {networks.map((option) => (
           <label
@@ -66,6 +78,7 @@ export function NetworkChoice({ networks, value, onChange, className }: NetworkC
             />
             <span>
               {marketNetworkLabel(option.network)}
+              {detail?.(option.network)}
               {!option.acceptsNewOrders && (
                 <span className="block text-xs text-warning-text">{t("paused")}</span>
               )}

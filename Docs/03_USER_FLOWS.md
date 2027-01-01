@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.34** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T193: §13.5 adım 4–8 ve sıradaki teklif sunucuda; ekranlar T210 ve T211. Akış değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.35** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T210: §13.2 ve §13.5'in ekranları (S27, S28) kodda. Akış değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -943,7 +943,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 ### 13.2 Satışa Koyma
 
-> **Durum (T190):** adım 2–10'un sunucu tarafı kodda; ekran (S27) T210'dadır. Yayınlanan ama Steam fiyatı sonradan gelen ilanın denetimi de kodda (T192).
+> **Durum (T190):** adımlar kodda; sunucu tarafı T190, ekran (S27) T210. Yayınlanan ama Steam fiyatı sonradan gelen ilanın denetimi de kodda (T192).
 
 1. Satıcı "Satışa koy"a basar. Giriş yapmamışsa Steam girişine gider (§2.1) ve bu sayfaya döner
 2. **Sistem kontrolü:** satıcı ilan açabilir mi? Aşağıdakilerden biri varsa nedeni ve ne yapacağı gösterilir, yayın düğmesi kapalı kalır:
@@ -1032,7 +1032,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Sıradaki teklif:** aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez (öneriyle kaydedildi — ⚠). Yeni sipariş yalnız alıcının onayıyla açılır, kendiliğinden açılmaz. Başka teklif yoksa ürün sayfasına dönüş gösterilir.
 
-> **Durum (T193):** adım 4–8'in sunucu tarafı ve sıradaki teklif kodda; ekran (S28) T210, sipariş sayfası (S29) T196 ve T211'dedir. Günlük sınırları dolduran kapanışlar ve yasağın yazılması T194'tedir.
+> **Durum (T193):** adım 4–8'in sunucu tarafı ve sıradaki teklif, ekran (S28) ile birlikte kodda (T210); sipariş sayfası (S29) T196 ve T211'dedir. Günlük sınırları dolduran kapanışlar ve yasağın yazılması T194'tedir.
 
 ### 13.6 Satıcı Onayı
 

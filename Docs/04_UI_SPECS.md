@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.42** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T192: §8.13 durum notu; İncelemeler ve İlanlar sekmesinin uçları kodda, ekran T213'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.43** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T210: S27 ve S28 kodda; taslağın saklanması, belirsiz sonuç ve aynı deneme ayrıntıları (⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -79,8 +79,8 @@ Bu doküman, Skinora platformunun ekran bazında kullanıcı arayüzü tanımlar
 | S24 | Pazar Yeri | Pazar yeri | `/market` |
 | S25 | Ürün | Pazar yeri | `/market/items/:itemSlug` |
 | S26 | Satıcı Profili — Pazar Yeri | Pazar yeri | `/market/sellers/:sellerId` (SteamID değildir) |
-| S27 | Satışa Koy *(hedef)* | Pazar yeri | `/market/sell` |
-| S28 | Satın Alma Onayı *(hedef)* | Pazar yeri | `/market/checkout/:listingId` |
+| S27 | Satışa Koy | Pazar yeri | `/market/sell` |
+| S28 | Satın Alma Onayı | Pazar yeri | `/market/checkout/:listingId` |
 | S29 | Sipariş *(hedef)* | Pazar yeri | `/market/orders/:orderId` |
 | S30 | Satıcı Paneli *(hedef)* | Pazar yeri | `/market/selling` (+ `/listings`, `/orders`, `/payments`) |
 | S31 | Siparişlerim *(hedef)* | Pazar yeri | `/market/orders` |
@@ -335,7 +335,7 @@ S11 Bildirimler
 
 ### 4.2a Pazar Yeri Navigasyonu (hedef)
 
-> **Durum (T208, T209):** `/`, S24, S25, S26, başlık ve menü bağlantıları kodda. S27–S31 bağlantıları çizilir ama sayfaları T210–T212'de gelir; o zamana kadar 404 verirler.
+> **Durum (T208, T209, T210):** `/`, S24–S28, başlık ve menü bağlantıları kodda. S29'un yerinde geçici bir sayfa durur (T211); S30 ve S31 bağlantıları çizilir ama sayfaları T212'de gelir, o zamana kadar 404 verirler.
 
 ```
 [Pazar yeri açıkken `/`] ── girişsiz ──→ S24 Pazar Yeri
@@ -1501,7 +1501,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 ### 7.8 Pazar Yeri Ekranları — Ortak Kurallar
 
-> **Durum:** bu bölümün başlığı, kapalı ekranı, ağ ve ölçü gösterimi **kodda (T208)**, S24, S25 ve S26 **kodda (T209)**; kalanı hedef (02 §24, 03 §13; S27–S32). Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
+> **Durum:** bu bölümün başlığı, kapalı ekranı, ağ ve ölçü gösterimi **kodda (T208)**, S24, S25 ve S26 **kodda (T209)**, S27 ve S28 **kodda (T210)**; kalanı hedef (02 §24, 03 §13; S29–S32). Görünüş kaynağı proje sahibinin 2026-12-27'de onayladığı taslaktır; taslaktaki takip listesi, fiyat alarmı, fiyat geçmişi, son satışlar, "son 30 günde satılan", satış raporları, grafik, CSV ve PDF özeti ilk sürümde **yoktur** (02 §24.9) ve ekrana konmaz. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02'de ya da taslakta açık yazmayan ayrıntılardır.
 
 **Pazar yeri başlığı (S24–S31):**
 
@@ -1717,6 +1717,8 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 **Erişim:** giriş yapmış kullanıcı (`/market/sell`).
 
+> **Durum: kodda (T210).** Yazılan ayrıntılar (öneriyle kaydedildi — ⚠): seçim ve fiyatlar sekme kapanana kadar saklanır (yenileme, düşen oturum, profile gidip dönme); ödeme adresi saklanmaz. Sonuç listesinde arandığı hâlde ne olduğu öğrenilemeyen eşya "Yayınlanmadı" değil "Sonuç belirsiz" der. Steam envanteri eksik gönderdiyse "Bazı eşyaların burada görünmeyebilir" yazar, "eşya yok" denmez.
+
 **Yerleşim:** iki adım, tek sayfa.
 
 ```
@@ -1785,6 +1787,8 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 **Amaç:** alıcının ağı seçip toplamı görerek siparişi vermesi. Onaylanan taslakta bu adımın ekranı yoktur; 02 §24.4 adım 1 (ağ, toplam, takas bağlantısı, iade adresi, onay) gerektirdiği için eklendi (öneriyle kaydedildi — ⚠).
 
 **Erişim:** giriş yapmış kullanıcı (`/market/checkout/:listingId`). Adres ekleme Steam onayına gidip dönebildiği için pencere değil ayrı sayfadır.
+
+> **Durum: kodda (T210).** Yazılan ayrıntılar (öneriyle kaydedildi — ⚠): aynı hesap, ilan, ağ, fiyat ve toplam aynı denemedir ve hep aynı kimlikle gider; yenileme, geri düğmesi ve ikinci sekme de. Cevabı gelmemiş bir deneme varken sayfa yeniden açılırsa istek kendiliğinden gitmez. İlan o sırada satıştan kalkmışsa "Sonucu denetle" çıkar ve sıradaki teklif, sonuç öğrenilene kadar gösterilmez. Bilinmeyen ret nedeninde genel metin yazar.
 
 **Yerleşim:** solda üç bölüm, sağda ödeme özeti.
 
@@ -2710,7 +2714,7 @@ Her eylem denetim kaydına (S21) yazılır.
 | Tablolar (S13, S15) | Tam tablo | Yatay scroll | Kart görünümüne geçiş |
 | S24 Pazar Yeri | Süzgeç solda + 4 sütun kart | Süzgeç panelde + 3 sütun | Süzgeç panelde + 2 sütun |
 | S25 Ürün | Görsel, bilgi, kutu yan yana | Görsel üstte, bilgi ve kutu yan yana | Tek sütun, teklifler kart |
-| S27–S29 *(hedef)* | İçerik + sağ özet | Tek sütun | Tek sütun, ana eylem altta sabit |
+| S27–S29 *(S29 hedef)* | İçerik + sağ özet | Tek sütun | Tek sütun, ana eylem altta sabit |
 | S30 Satıcı Paneli *(hedef)* | Sol menü + içerik | Yatay sekme + içerik | Yatay sekme + kart |
 
 ### 9.3 C05 Transaction Timeline
@@ -2863,7 +2867,7 @@ Rozet rol alırsa (`role="seller" \| "buyer"`) metin `statusRole.<rol>.<durum>`'
 
 ### 11.9 Pazar yeri görünüşü
 
-> **Durum: kodda (T208).** Bileşenler `frontend/src/components/market`, örnekleri geliştirme ortamında `/dev/components#market`. Sipariş ilerlemesi, anahtar ve ağ seçimi henüz hiçbir ekranda kullanılmaz (T210–T212 kullanacak).
+> **Durum: kodda (T208).** Bileşenler `frontend/src/components/market`, örnekleri geliştirme ortamında `/dev/components#market`. Ağ seçimini S28 kullanır (T210). Sipariş ilerlemesi ve anahtar henüz hiçbir ekranda kullanılmaz (T211, T212 kullanacak).
 
 Kaynak: proje sahibinin 2026-12-27'de onayladığı taslak. Renk, yazı tipi ve anlam renkleri §11.1–§11.3'tür; taslak bugünkü temadan türetildi. **Aşağıdakiler yalnız S24–S31'de geçerlidir; P2P ekranlarının yerleşimi ve ortak bileşenlerin kuralları değişmez. Tek istisna "Varsayılan tema" satırıdır: o bütün siteyi etkiler.**
 

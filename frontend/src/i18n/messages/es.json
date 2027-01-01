@@ -2893,7 +2893,10 @@
       "market": "Mercado",
       "privateSale": "Venta privada",
       "marketProduct": "Producto",
-      "marketSeller": "Perfil del vendedor"
+      "marketSeller": "Perfil del vendedor",
+      "marketSell": "Vender",
+      "marketCheckout": "Confirmar compra",
+      "marketOrder": "Pedido"
     }
   },
   "theme": {
@@ -3464,7 +3467,10 @@
       "market": "Mercado",
       "privateSale": "Presentación de la venta privada",
       "marketProduct": "Un producto del mercado",
-      "marketSeller": "Un perfil de vendedor del mercado"
+      "marketSeller": "Un perfil de vendedor del mercado",
+      "marketSell": "Venta en el mercado",
+      "marketCheckout": "Confirmación de una compra en el mercado",
+      "marketOrder": "Un pedido del mercado"
     },
     "actions": {
       "SIGN_IN_STEAM": "pulsó acceder con Steam",
@@ -3529,7 +3535,22 @@
       "MARKET_SIMILAR_OPEN": "Pulsó Ver objetos parecidos",
       "MARKET_SELLER_OPEN": "Abrió el perfil de un vendedor",
       "MARKET_BUY_OPEN": "Pulsó Comprar",
-      "MARKET_LISTING_EDIT": "Fue a editar su propio anuncio"
+      "MARKET_LISTING_EDIT": "Fue a editar su propio anuncio",
+      "MARKET_SELL_ITEM_TOGGLE": "Eligió o quitó un objeto para vender",
+      "MARKET_SELL_CONTINUE": "Pasó a poner precios",
+      "MARKET_INVENTORY_REFRESH": "Volvió a leer el inventario",
+      "MARKET_SELL_MATCH_CHEAPEST": "Igualó los precios al más barato",
+      "MARKET_SELL_CHANGE_PERCENT": "Cambió los precios por porcentaje",
+      "MARKET_SELL_ITEM_REMOVE": "Quitó un objeto de la lista de precios",
+      "MARKET_SELL_NETWORK": "Cambió una red aceptada",
+      "MARKET_PUBLISH": "Pulsó Publicar",
+      "MARKET_SELL_FIX_REST": "Volvió a vender desde el resultado",
+      "MARKET_CHECKOUT_NETWORK": "Eligió la red del pedido",
+      "MARKET_ORDER_PLACE": "Pulsó Hacer el pedido",
+      "MARKET_ORDER_ACCEPT_CHANGE": "Aceptó el importe cambiado y pidió",
+      "MARKET_ORDER_CANCEL_CHANGE": "Canceló tras cambiar el importe",
+      "MARKET_NEXT_OFFER_OPEN": "Abrió la siguiente oferta",
+      "MARKET_ORDER_OPEN": "Abrió un pedido del mercado"
     },
     "actionDetails": {
       "TR": "turco",
@@ -4164,6 +4185,17 @@
       "label": "Estoy vendiendo",
       "on": "Activado",
       "off": "Desactivado"
+    },
+    "signIn": {
+      "title": "Tienes que iniciar sesión",
+      "message": "Volverás aquí después de iniciar sesión con Steam."
+    },
+    "duration": {
+      "seconds": "{count} s",
+      "minutes": "{count} min",
+      "hours": "{count, plural, one {# hora} other {# horas}}",
+      "days": "{count, plural, one {# día} other {# días}}",
+      "soon": "un momento"
     }
   },
   "marketHome": {
@@ -4337,13 +4369,310 @@
     }
   },
   "marketSell": {
-    "title": "Vender"
+    "title": "Vender",
+    "draftKept": "Se conservan los objetos que elegiste y los precios que escribiste.",
+    "readingSteam": "Leyendo desde Steam…",
+    "lostItems": "{count, plural, one {# objeto que elegiste no se puede vender ahora o no aparece en la lista.} other {# objetos que elegiste no se pueden vender ahora o no aparecen en la lista.}}",
+    "dropLost": "Quitar de la selección",
+    "support": "Escribir a soporte",
+    "sellerPanel": "Panel de vendedor",
+    "addAddress": "Añadir dirección en tu perfil",
+    "settings": "Ir a ajustes",
+    "steamPrivacy": "Ajustes de privacidad de Steam",
+    "readAgain": "Leer de nuevo",
+    "choose": {
+      "title": "Elige objetos",
+      "search": "Buscar en tu inventario",
+      "count": "{count, plural, one {# objeto} other {# objetos}}",
+      "refresh": "Leer de nuevo",
+      "incomplete": "Steam no envió todo tu inventario. Puede que algunos objetos no aparezcan aquí.",
+      "empty": "No hay nada en tu inventario que se pueda vender.",
+      "notFound": "Ningún objeto coincide con esta búsqueda.",
+      "more": "Mostrar más",
+      "full": "Puedes elegir como máximo {limit, plural, one {# objeto} other {# objetos}}.",
+      "continue": "{count, plural, =0 {Elige objetos para continuar} one {Continuar con # objeto} other {Continuar con # objetos}}"
+    },
+    "unsellable": {
+      "TRADE_LOCKED": "Bloqueado para intercambio en Steam",
+      "NOT_TRACEABLE": "No se puede verificar su entrega (caja, pegatina, agente)",
+      "IN_PRIVATE_SALE": "En una venta privada abierta",
+      "ALREADY_LISTED": "Ya está a la venta",
+      "other": "No se puede vender ahora"
+    },
+    "pricing": {
+      "back": "Volver a elegir objetos",
+      "title": "Pon precios",
+      "item": "Objeto",
+      "cheapest": "Más barato aquí",
+      "steam": "Precio en Steam",
+      "yours": "Tu precio",
+      "buyerPays": "Paga el comprador",
+      "noOffer": "Sin ofertas",
+      "notLearnt": "No disponible",
+      "steamPending": "Consultando…",
+      "steamNote": "Los precios están en USDT. El precio de Steam suele ser más alto.",
+      "tronFee": "En TRON se añade la tarifa de red",
+      "networkTooSmall": "{networks} no se puede usar con este precio",
+      "remove": "Quitar: {name}",
+      "problem": {
+        "missing": "Escribe un precio",
+        "range": "Mínimo {min}, máximo {max} USDT",
+        "decimals": "Como máximo dos decimales",
+        "network": "Ninguna red abierta admite este precio"
+      },
+      "noNetwork": "Elige al menos una red.",
+      "nothingPublished": "No se publicó nada; se conservan tu selección y tus precios.",
+      "checking": "Comprobando el resultado…",
+      "unresolved": "No pudimos saber el resultado. Mira el Panel de vendedor antes de volver a intentarlo.",
+      "checkAgain": "Comprobar de nuevo",
+      "sellerPanel": "Panel de vendedor",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "summary": {
+        "title": "Resumen de publicación",
+        "items": "Objetos",
+        "count": "{count, plural, one {# objeto} other {# objetos}}",
+        "lifetime": "Duración",
+        "days": "{count, plural, one {# día} other {# días}}",
+        "total": "Total que recibes",
+        "payout": "Tu pago se envía como muy pronto {days, plural, one {# día} other {# días}} después de la entrega; en días de mucha actividad puede esperar en cola.",
+        "tronShare": "En TRON, parte de la tarifa de envío puede descontarse de lo que recibes."
+      }
+    },
+    "bulk": {
+      "matchCheapest": "Igualar todo al más barato",
+      "percent": "Cambiar por porcentaje",
+      "apply": "Aplicar",
+      "percentProblem": "Escribe un porcentaje entre {min} y {max} que no sea 0.",
+      "matched": "{count, plural, one {# precio igualado} other {# precios igualados}} al más barato.",
+      "noOffer": "{count, plural, one {# objeto no tiene} other {# objetos no tienen}} otra oferta.",
+      "notLearnt": "No se pudo leer el precio de {count, plural, one {# objeto} other {# objetos}}.",
+      "changed": "{count, plural, one {# precio cambiado} other {# precios cambiados}}."
+    },
+    "networks": {
+      "title": "Redes",
+      "note": "Las redes en las que aceptas el pago. El comprador elige una de ellas.",
+      "addAddress": "Añadir dirección en tu perfil",
+      "newAddressWait": "Si añades una dirección en esta red, por seguridad no podrás vender en ella durante {hours, plural, one {# hora} other {# horas}}.",
+      "cooldown": "Cambiaste tu dirección de cobro hace poco. Por seguridad podrás vender en esta red dentro de <time></time>."
+    },
+    "result": {
+      "title": "Resultado de la publicación",
+      "item": "Objeto",
+      "summary": "Se abrieron anuncios para {published} de {total} objetos.",
+      "foundSome": "No llegó respuesta, así que miramos tus anuncios. {count, plural, one {# objeto tiene} other {# objetos tienen}} anuncio. El resto se conserva con sus precios; el mismo objeto nunca se publica dos veces.",
+      "foundNone": "No llegó respuesta, así que miramos tus anuncios y no vimos ninguno de estos objetos. Se conservan tus precios; el mismo objeto nunca se publica dos veces.",
+      "outcome": {
+        "PUBLISHED": "Publicado",
+        "PUBLISHED_HIDDEN": "Publicado, oculto por ahora",
+        "IN_REVIEW": "En revisión",
+        "NOT_PUBLISHED": "No publicado"
+      },
+      "sellerPanel": "Ir al panel de vendedor",
+      "fixRest": "Corregir el resto ({count})",
+      "sellMore": "Vender más objetos",
+      "unclear": "Resultado incierto"
+    },
+    "hidden": {
+      "NO_RESPONSE": "Tus anuncios están ocultos porque no respondiste a pedidos",
+      "INVENTORY_PRIVATE": "Tu inventario de Steam es privado",
+      "NOT_SELLING": "\"Estoy vendiendo\" está desactivado",
+      "ORDER_LIMIT": "Tu límite de pedidos está lleno",
+      "SALES_BAN": "Tienes prohibido vender por ahora",
+      "SELLER_REVIEW": "Tus ventas están en revisión",
+      "SELLER_REVIEW_REJECTED": "Tus ventas se revisaron y no se aprobaron",
+      "ACCOUNT_CONDITION": "Tu cuenta no cumple ahora las condiciones de intercambio",
+      "MARKETPLACE_CLOSED": "El mercado está cerrado",
+      "NO_SELLABLE_NETWORK": "Ninguna de las redes que aceptas está abierta",
+      "PAYOUT_ADDRESS_COOLDOWN": "Tu dirección de cobro sigue en tiempo de espera",
+      "CONGESTED": "Los nuevos pedidos están cerrados temporalmente por alta actividad",
+      "ITEM_IN_SALE": "El objeto está en una venta en curso",
+      "other": "No visible para los compradores por ahora"
+    },
+    "review": {
+      "PRICE": "El precio es muy distinto al de Steam; nuestro equipo lo revisará",
+      "PREVIOUSLY_REMOVED": "Nuestro equipo retiró el anuncio anterior de este objeto; lo revisaremos de nuevo",
+      "GENERAL": "Nuestro equipo lo revisará"
+    },
+    "notPublished": {
+      "ITEM_NOT_IN_INVENTORY": "El objeto ya no está en tu inventario",
+      "ITEM_NOT_TRADEABLE": "Bloqueado para intercambio en Steam",
+      "ITEM_NOT_TRACEABLE": "No se puede verificar su entrega (caja, pegatina, agente)",
+      "ITEM_IN_PRIVATE_SALE": "En una venta privada abierta",
+      "ITEM_ALREADY_LISTED": "Ya está a la venta; su precio no cambió",
+      "PRICE_OUT_OF_RANGE": "El precio está fuera del rango permitido",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "Ninguna red abierta admite este precio",
+      "LISTING_LIMIT_REACHED": "Has llegado a tu límite de anuncios",
+      "DUPLICATE_ITEM": "El mismo objeto se envió dos veces; no se publicó ninguno",
+      "STEAM_UNAVAILABLE": "Steam no mostró este objeto; vuelve a intentarlo en breve",
+      "UNEXPECTED_ERROR": "No pudimos saber el resultado. Mira el Panel de vendedor antes de volver a intentarlo",
+      "other": "No se pudo publicar este objeto"
+    },
+    "refusal": {
+      "other": "Ahora no puedes vender. Vuelve a intentarlo en breve o escribe a soporte.",
+      "MARKET_SALES_BANNED": "Ahora no puedes vender. No completaste 3 pedidos en los últimos 7 días. {hasTime, select, yes {La prohibición termina sola el {at} (quedan <time></time>).} other {La prohibición termina sola cuando se cumple el plazo.}}",
+      "SELLER_UNDER_REVIEW": "Tus ventas están en revisión. Te avisaremos del resultado.",
+      "SELLER_REVIEW_REJECTED": "Tus ventas se revisaron y no se aprobaron. No puedes abrir nuevos anuncios. Si crees que es un error, escribe a soporte.",
+      "LISTING_LIMIT_REACHED": "{limit, plural, =0 {Has llegado a tu límite de anuncios.} one {Puedes tener como máximo # anuncio.} other {Puedes tener como máximo # anuncios.}} Retira uno para hacer sitio.",
+      "SELLER_WALLET_ADDRESS_MISSING": "No tienes dirección de cobro en las redes abiertas. Añádela en tu perfil.",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Cambiaste tu dirección de cobro hace poco. Por seguridad podrás vender dentro de <time></time>.",
+      "MARKET_CONGESTED": "Los nuevos pedidos están cerrados temporalmente por alta actividad; se abrirán solos.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Para vender, tu Steam Mobile Authenticator debe estar activo. Después de activarlo, guarda de nuevo tu enlace de intercambio en ajustes.",
+      "STEAM_ACCOUNT_LIMITED": "Tu cuenta de Steam está limitada y no puede intercambiar. Gasta al menos 5 USD en Steam y vuelve a intentarlo.",
+      "STEAM_ACCOUNT_TOO_NEW": "Tu cuenta de Steam es demasiado nueva para intercambiar.{days, plural, =0 {} one { Vuelve a intentarlo dentro de # día.} other { Vuelve a intentarlo dentro de # días.}}",
+      "ACCOUNT_FLAGGED": "Tu cuenta está en revisión; ahora no puedes vender.",
+      "SANCTIONS_MATCH": "Tu dirección de cobro no se puede usar. Guarda otra en tu perfil.",
+      "INVENTORY_PRIVATE": "Tu inventario de Steam es privado. Aparecerá aquí cuando lo hagas público.",
+      "INVENTORY_NOT_FOUND": "No se encontró tu inventario de CS2 en Steam.",
+      "STEAM_UNAVAILABLE": "Steam no responde ahora. Vuelve a intentarlo en breve.",
+      "MARKET_BUSY": "Hay mucha actividad ahora, vuelve a intentarlo dentro de <time></time>.",
+      "RATE_LIMIT_EXCEEDED": "Hiciste demasiadas solicitudes en poco tiempo. Vuelve a intentarlo dentro de <time></time>.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} está cerrada ahora en el mercado.} other {La red que elegiste está cerrada ahora en el mercado.}}",
+      "MARKETPLACE_CLOSED": "El mercado está cerrado ahora.",
+      "ACCOUNT_SUSPENDED": "Tu cuenta está suspendida; no puedes vender.",
+      "VALIDATION_ERROR": "No se entendió la solicitud. Recarga la página y vuelve a intentarlo."
+    }
   },
   "marketCheckout": {
-    "title": "Confirmar la compra"
+    "title": "Confirmar la compra",
+    "notFound": {
+      "title": "No se encontró este anuncio",
+      "description": "Puede que el enlace esté incompleto o modificado.",
+      "action": "Volver al mercado"
+    },
+    "sellerPanel": "Panel de vendedor",
+    "goToOrder": "Ir al pedido",
+    "myOrders": "Mis pedidos",
+    "settings": "Ir a ajustes",
+    "support": "Escribir a soporte",
+    "alreadyOrdered": "Hiciste un pedido de este objeto.",
+    "requestWithoutAnswer": "Enviaste una solicitud de pedido para este objeto, pero no supimos el resultado. Comprobarlo no abre un segundo pedido.",
+    "checkOrder": "Comprobar el resultado",
+    "noOrder": "No se creó ningún pedido.",
+    "sameRequestNote": "Ya enviaste una solicitud para este pedido. Volver a pulsar no abre un segundo pedido.",
+    "sending": "Comprobando que el vendedor tiene el objeto…",
+    "checking": "Estamos comprobando si se creó tu pedido…",
+    "unresolved": "No pudimos saber el resultado. Mira Mis pedidos antes de hacer otro pedido. Volver a intentarlo no abre un segundo pedido.",
+    "tryAgain": "Volver a intentarlo",
+    "order": "Hacer el pedido",
+    "missing": {
+      "network": "Elige primero la red.",
+      "tradeUrl": "Escribe y guarda tu enlace de intercambio para pedir.",
+      "refund": "Necesitas una dirección de reembolso en esta red para pedir."
+    },
+    "network": {
+      "title": "Red"
+    },
+    "item": {
+      "title": "Objeto y vendedor",
+      "seller": "Vendedor",
+      "pattern": "Patrón {seed}"
+    },
+    "delivery": {
+      "title": "Entrega y reembolso",
+      "loadFailed": "No se pudieron cargar los datos de tu perfil.",
+      "tradeUrl": "Tu enlace de intercambio de Steam",
+      "tradeUrlNote": "El objeto se envía a este enlace. Es el enlace de tu perfil.",
+      "refund": "Tu dirección de reembolso",
+      "refundOn": "Tu dirección de reembolso, {network}",
+      "chooseNetworkFirst": "Aparece cuando eliges la red.",
+      "unknownNetwork": "Recarga la página para añadir una dirección en esta red.",
+      "change": "Cambiar",
+      "saved": "Guardado",
+      "changeWaits": "Si cambias tu dirección, no podrás pedir durante un tiempo, por seguridad.",
+      "cooldown": "Cambiaste tu dirección de reembolso hace poco. Por seguridad podrás pedir dentro de <time></time>.",
+      "tradeUrlLabel": "Pega tu enlace de intercambio",
+      "tradeUrlProblem": {
+        "EMPTY": "Escribe tu enlace de intercambio.",
+        "FORMAT": "Este no es un enlace de intercambio de Steam.",
+        "NOT_OWN": "Este enlace es de otra cuenta. Pega el tuyo."
+      },
+      "savedToProfile": "Se guarda en tu perfil.",
+      "whereIsTradeUrl": "Buscar mi enlace en Steam",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saveFailed": "No se pudo guardar. Vuelve a intentarlo en breve.",
+      "newAddressWait": "Si añades una dirección en esta red, por seguridad no podrás pedir en ella durante {hours, plural, one {# hora} other {# horas}}.",
+      "approvalNeeded": "No tienes dirección de reembolso en esta red. Para añadirla, primero confirma con Steam; después vuelves aquí.",
+      "approveOnSteam": "Confirmar con Steam y añadir dirección",
+      "goingToSteam": "Yendo a Steam…",
+      "addressInvalid": "Esta dirección no es válida en esta red. Revísala y escríbela de nuevo.",
+      "addressRefused": "Esta dirección no se puede usar. Escribe otra.",
+      "approvalOver": "Tu confirmación de Steam ha caducado. Confirma de nuevo."
+    },
+    "summary": {
+      "title": "Resumen del pago",
+      "price": "Precio del objeto",
+      "commission": "Comisión ({rate})",
+      "networkFee": "Tarifa de red",
+      "noFee": "Ninguna",
+      "chooseNetwork": "Depende de la red",
+      "total": "Total"
+    },
+    "notes": {
+      "noPaymentNow": "Ahora no pagas. Si el vendedor aprueba en {approval} minutos, tendrás {payment} minutos para pagar. Si no pagas tras la aprobación, baja tu puntuación.",
+      "exchange": "Ten tus USDT listos en tu cartera. Un primer retiro desde un exchange puede tardar 48–72 horas, y tienes {payment} minutos para pagar."
+    },
+    "change": {
+      "price": "El vendedor cambió el precio: {before} → {after} USDT.",
+      "commission": "La comisión cambió: {before} → {after}.",
+      "networkFee": "La tarifa de red cambió: {before} → {after} USDT.",
+      "total": "Nuevo total {after} USDT (antes {before} USDT).",
+      "acceptPrice": "Pedir al nuevo precio",
+      "acceptTotal": "Pedir con el nuevo total",
+      "cancel": "Cancelar"
+    },
+    "nextOffer": {
+      "title": "Siguiente oferta",
+      "price": "Precio",
+      "total": "Total",
+      "difference": "Diferencia con la oferta anterior",
+      "open": "Ver esta oferta",
+      "none": "Ahora nadie más lo vende.",
+      "backToMarket": "Volver al mercado"
+    },
+    "refusal": {
+      "other": "Ahora no puedes pedir. Vuelve a intentarlo en breve o escribe a soporte.",
+      "ORDER_TOTAL_CHANGED": "El importe a pagar ha cambiado. Mira el nuevo importe y confirma de nuevo.",
+      "LISTING_TAKEN": "Otra persona acaba de llevarse este objeto.",
+      "LISTING_NOT_AVAILABLE": "Esta oferta ya no está a la venta.",
+      "LISTING_NOT_FOUND": "No se encontró este anuncio.",
+      "OWN_LISTING": "No puedes comprar tu propio anuncio.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} está cerrada a nuevos pedidos por ahora.} other {La red que elegiste está cerrada a nuevos pedidos por ahora.}}",
+      "MARKETPLACE_CLOSED": "El mercado está cerrado ahora.",
+      "BUYER_MARKET_BANNED": "Ahora no puedes hacer nuevos pedidos. Muchos de tus pedidos de las últimas 24 horas no se completaron. Se abre dentro de <time></time>. Tus ventas privadas no se ven afectadas.",
+      "OPEN_ORDER_LIMIT_REACHED": "{limit, plural, =0 {Has llegado a tu límite de pedidos abiertos.} one {Tienes # pedido abierto sin pagar.} other {Tienes # pedidos abiertos sin pagar.}} Paga o cancela uno para hacer otro.",
+      "ORDER_PENDING_WITH_SELLER": "Tienes un pedido pendiente de aprobación con este vendedor.",
+      "BUY_ATTEMPT_LIMIT_REACHED": "Has hecho demasiados intentos. Vuelve a intentarlo dentro de <time></time>.",
+      "BUYER_TRADE_URL_MISSING": "No tienes un enlace de intercambio guardado o ya no es válido. Guarda el actual.",
+      "BUYER_REFUND_ADDRESS_MISSING": "No tienes dirección de reembolso en esta red.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Para pedir, tu Steam Mobile Authenticator debe estar activo. Después de activarlo, guarda de nuevo tu enlace de intercambio en ajustes.",
+      "ACCOUNT_FLAGGED": "Tu cuenta está en revisión; ahora no puedes pedir.",
+      "STEAM_ACCOUNT_LIMITED": "Tu cuenta de Steam está limitada y no puede recibir intercambios. Gasta al menos 5 USD en Steam y vuelve a intentarlo.",
+      "STEAM_ACCOUNT_TOO_NEW": "Tu cuenta de Steam es demasiado nueva para intercambiar.{days, plural, =0 {} one { Vuelve a intentarlo dentro de # día.} other { Vuelve a intentarlo dentro de # días.}}",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "Cambiaste tu dirección de reembolso hace poco. Por seguridad no puedes pedir hasta que termine el tiempo de espera.",
+      "SANCTIONS_MATCH": "Tu dirección de reembolso no se puede usar. Guarda otra en tu perfil.",
+      "INVALID_WALLET_ADDRESS": "Tu dirección de reembolso guardada no es válida. Cámbiala en tu perfil.",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "{hasNetwork, select, yes {{network} no se puede usar con este precio.} other {La red que elegiste no se puede usar con este precio.}}",
+      "STEAM_UNAVAILABLE": "No se pudo verificar tu cuenta con Steam. Es temporal; vuelve a intentarlo en breve.",
+      "MARKET_BUSY": "Hay mucha actividad ahora, vuelve a intentarlo dentro de <time></time>.",
+      "RATE_LIMIT_EXCEEDED": "Hiciste demasiadas solicitudes en poco tiempo. Vuelve a intentarlo dentro de <time></time>.",
+      "ORDER_REQUEST_IN_PROGRESS": "Tu solicitud de pedido anterior sigue en curso.",
+      "REQUEST_ID_REUSED": "Esta solicitud ya se usó para otro pedido. Revisa los datos y pulsa de nuevo.",
+      "VALIDATION_ERROR": "No se entendió la solicitud. Recarga la página y vuelve a intentarlo.",
+      "ACCOUNT_SUSPENDED": "Tu cuenta está suspendida; no puedes pedir."
+    }
   },
   "marketOrder": {
-    "title": "Pedido"
+    "title": "Pedido",
+    "placed": {
+      "title": "Tu pedido está hecho",
+      "description": "El vendedor tiene {minutes} minutos para aprobar. Ahora no pagas."
+    },
+    "soon": {
+      "title": "Los detalles del pedido aparecerán aquí",
+      "description": "Esta página aún no está lista."
+    }
   },
   "marketSelling": {
     "title": "Panel de vendedor"

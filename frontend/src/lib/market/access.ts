@@ -55,11 +55,11 @@ export function asMarketStatus(data: unknown): MarketStatusAnswer | null {
  * avatar) must not travel on just because it was in the body.
  */
 
-type Fields = Record<string, unknown>;
-class UnusableAnswer extends Error {}
+export type Fields = Record<string, unknown>;
+export class UnusableAnswer extends Error {}
 
 /** `read` throws on the first part a screen could not be drawn from. */
-function parser<T>(read: (data: unknown) => T): (data: unknown) => T | null {
+export function parser<T>(read: (data: unknown) => T): (data: unknown) => T | null {
   return (data) => {
     try {
       return read(data);
@@ -70,24 +70,24 @@ function parser<T>(read: (data: unknown) => T): (data: unknown) => T | null {
   };
 }
 
-function fields(value: unknown): Fields {
+export function fields(value: unknown): Fields {
   if (!isObject(value) || Array.isArray(value)) throw new UnusableAnswer();
   return value as Fields;
 }
-function text(value: unknown): string {
+export function text(value: unknown): string {
   if (typeof value !== "string") throw new UnusableAnswer();
   return value;
 }
-function count(value: unknown): number {
+export function count(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new UnusableAnswer();
   return value;
 }
-function list<T>(value: unknown, read: (item: unknown) => T): T[] {
+export function list<T>(value: unknown, read: (item: unknown) => T): T[] {
   if (!Array.isArray(value)) throw new UnusableAnswer();
   return value.map(read);
 }
-const textOrNull = (value: unknown) => (typeof value === "string" ? value : null);
-const numberOrNull = (value: unknown) => (typeof value === "number" ? value : null);
+export const textOrNull = (value: unknown) => (typeof value === "string" ? value : null);
+export const numberOrNull = (value: unknown) => (typeof value === "number" ? value : null);
 
 function page<T>(value: unknown, read: (item: unknown) => T): MarketPage<T> {
   const data = fields(value);
@@ -110,7 +110,7 @@ function itemLook(item: Fields) {
   };
 }
 
-function seller(value: unknown): SellerSummary {
+export function seller(value: unknown): SellerSummary {
   const data = fields(value);
   return {
     sellerId: text(data.sellerId),

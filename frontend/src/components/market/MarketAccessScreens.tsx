@@ -59,28 +59,42 @@ export function MarketBlocked() {
   );
 }
 
-/** S25 ve S26: böyle bir ürün ya da satıcı yok (04 §7.10, §7.11). Nedeni yazılmaz. */
-export function MarketNotFound({ kind }: { kind: "product" | "seller" }) {
-  const tProduct = useTranslations("marketProduct.notFound");
-  const tSeller = useTranslations("marketSeller.notFound");
-  const tNav = useTranslations("marketCommon.nav");
-  const locale = useLocale();
-  const t = kind === "product" ? tProduct : tSeller;
+export type NotFoundKind = "product" | "seller" | "listing";
+
+/** S25, S26 ve S28: böyle bir ürün, satıcı ya da ilan yok (04 §7.10, §7.11, §7.13). Nedeni yazılmaz. */
+export function MarketNotFound({ kind }: { kind: NotFoundKind }) {
   return (
     <MarketShell>
-      <div data-testid="market-not-found">
-        <EmptyState
-          icon={<PackageSearch className="h-6 w-6" />}
-          title={t("title")}
-          description={t("description")}
-          action={
-            <Link href={`/${locale}${MARKET_PATHS.home}`} className={buttonClasses()}>
-              {tNav("all")}
-            </Link>
-          }
-        />
-      </div>
+      <NotFoundBox kind={kind} />
     </MarketShell>
+  );
+}
+
+export function NotFoundBox({ kind }: { kind: NotFoundKind }) {
+  const tProduct = useTranslations("marketProduct.notFound");
+  const tSeller = useTranslations("marketSeller.notFound");
+  const tListing = useTranslations("marketCheckout.notFound");
+  const tNav = useTranslations("marketCommon.nav");
+  const locale = useLocale();
+  const texts = {
+    product: [tProduct("title"), tProduct("description"), tNav("all")],
+    seller: [tSeller("title"), tSeller("description"), tNav("all")],
+    listing: [tListing("title"), tListing("description"), tListing("action")],
+  };
+  const [title, description, action] = texts[kind];
+  return (
+    <div data-testid="market-not-found">
+      <EmptyState
+        icon={<PackageSearch className="h-6 w-6" />}
+        title={title}
+        description={description}
+        action={
+          <Link href={`/${locale}${MARKET_PATHS.home}`} className={buttonClasses()}>
+            {action}
+          </Link>
+        }
+      />
+    </div>
   );
 }
 

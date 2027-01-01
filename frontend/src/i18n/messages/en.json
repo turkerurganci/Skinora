@@ -2893,7 +2893,10 @@
       "market": "Marketplace",
       "privateSale": "Private sale",
       "marketProduct": "Product",
-      "marketSeller": "Seller profile"
+      "marketSeller": "Seller profile",
+      "marketSell": "Sell an item",
+      "marketCheckout": "Confirm purchase",
+      "marketOrder": "Order"
     }
   },
   "theme": {
@@ -3464,7 +3467,10 @@
       "market": "Marketplace",
       "privateSale": "Private sale introduction",
       "marketProduct": "A marketplace product",
-      "marketSeller": "A marketplace seller profile"
+      "marketSeller": "A marketplace seller profile",
+      "marketSell": "Selling on the marketplace",
+      "marketCheckout": "Confirming a marketplace purchase",
+      "marketOrder": "A marketplace order"
     },
     "actions": {
       "SIGN_IN_STEAM": "pressed the Steam sign-in button",
@@ -3529,7 +3535,22 @@
       "MARKET_SIMILAR_OPEN": "Pressed See similar items",
       "MARKET_SELLER_OPEN": "Opened a seller's profile",
       "MARKET_BUY_OPEN": "Pressed Buy",
-      "MARKET_LISTING_EDIT": "Went to edit their own listing"
+      "MARKET_LISTING_EDIT": "Went to edit their own listing",
+      "MARKET_SELL_ITEM_TOGGLE": "Chose or released an item to sell",
+      "MARKET_SELL_CONTINUE": "Went on to set prices",
+      "MARKET_INVENTORY_REFRESH": "Had the inventory read again",
+      "MARKET_SELL_MATCH_CHEAPEST": "Matched prices to the cheapest",
+      "MARKET_SELL_CHANGE_PERCENT": "Changed prices by percent",
+      "MARKET_SELL_ITEM_REMOVE": "Removed an item from the price list",
+      "MARKET_SELL_NETWORK": "Changed an accepted network",
+      "MARKET_PUBLISH": "Pressed Publish",
+      "MARKET_SELL_FIX_REST": "Went back to selling from the result",
+      "MARKET_CHECKOUT_NETWORK": "Chose the order's network",
+      "MARKET_ORDER_PLACE": "Pressed Place the order",
+      "MARKET_ORDER_ACCEPT_CHANGE": "Accepted the changed amount and ordered",
+      "MARKET_ORDER_CANCEL_CHANGE": "Cancelled after the amount changed",
+      "MARKET_NEXT_OFFER_OPEN": "Opened the next offer",
+      "MARKET_ORDER_OPEN": "Opened a marketplace order"
     },
     "actionDetails": {
       "TR": "Turkish",
@@ -4164,6 +4185,17 @@
       "label": "I am selling",
       "on": "On",
       "off": "Off"
+    },
+    "signIn": {
+      "title": "You need to sign in",
+      "message": "You come back here after signing in with Steam."
+    },
+    "duration": {
+      "seconds": "{count} sec",
+      "minutes": "{count} min",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "soon": "a moment"
     }
   },
   "marketHome": {
@@ -4337,13 +4369,310 @@
     }
   },
   "marketSell": {
-    "title": "Sell an item"
+    "title": "Sell an item",
+    "draftKept": "The items you chose and the prices you typed are kept.",
+    "readingSteam": "Reading from Steam…",
+    "lostItems": "{count, plural, one {# item you chose} other {# items you chose}} cannot be put on sale right now or {count, plural, one {does} other {do}} not appear in the list.",
+    "dropLost": "Remove from selection",
+    "support": "Contact support",
+    "sellerPanel": "Seller panel",
+    "addAddress": "Add an address in your profile",
+    "settings": "Go to settings",
+    "steamPrivacy": "Steam privacy settings",
+    "readAgain": "Read again",
+    "choose": {
+      "title": "Choose items",
+      "search": "Search your inventory",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "refresh": "Read again",
+      "incomplete": "Steam did not send your whole inventory. Some of your items may not appear here.",
+      "empty": "There is nothing in your inventory that can be put on sale.",
+      "notFound": "No item matches this search.",
+      "more": "Show more",
+      "full": "You can choose at most {limit, plural, one {# item} other {# items}}.",
+      "continue": "{count, plural, =0 {Choose items to continue} one {Continue with # item} other {Continue with # items}}"
+    },
+    "unsellable": {
+      "TRADE_LOCKED": "Trade-locked on Steam",
+      "NOT_TRACEABLE": "Its delivery cannot be verified (case, sticker, agent)",
+      "IN_PRIVATE_SALE": "In an open private sale",
+      "ALREADY_LISTED": "Already on sale",
+      "other": "Cannot be put on sale right now"
+    },
+    "pricing": {
+      "back": "Back to choosing items",
+      "title": "Set prices",
+      "item": "Item",
+      "cheapest": "Cheapest here",
+      "steam": "Steam price",
+      "yours": "Your price",
+      "buyerPays": "Buyer pays",
+      "noOffer": "No offer",
+      "notLearnt": "Not available",
+      "steamPending": "Asking…",
+      "steamNote": "Prices are in USDT. The Steam price is usually higher.",
+      "tronFee": "Network fee is added on TRON",
+      "networkTooSmall": "{networks} cannot be used at this price",
+      "remove": "Remove: {name}",
+      "problem": {
+        "missing": "Enter a price",
+        "range": "At least {min}, at most {max} USDT",
+        "decimals": "At most two decimal places",
+        "network": "No open network can be accepted at this price"
+      },
+      "noNetwork": "Choose at least one network.",
+      "nothingPublished": "Nothing was published; your selection and prices are kept.",
+      "checking": "Checking the result…",
+      "unresolved": "We could not learn the result. Look at the Seller panel before trying again.",
+      "checkAgain": "Check again",
+      "sellerPanel": "Seller panel",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "summary": {
+        "title": "Publishing summary",
+        "items": "Items",
+        "count": "{count, plural, one {# item} other {# items}}",
+        "lifetime": "Duration",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "total": "Total you receive",
+        "payout": "Your payment is sent {days, plural, one {# day} other {# days}} after delivery at the earliest; on busy days it may wait in a queue.",
+        "tronShare": "On TRON, part of the sending fee may be taken from what you receive."
+      }
+    },
+    "bulk": {
+      "matchCheapest": "Match all to the cheapest",
+      "percent": "Change by percent",
+      "apply": "Apply",
+      "percentProblem": "Enter a percentage between {min} and {max}, not 0.",
+      "matched": "{count, plural, one {# price was} other {# prices were}} matched to the cheapest.",
+      "noOffer": "{count, plural, one {# item has} other {# items have}} no other offer.",
+      "notLearnt": "The price of {count, plural, one {# item} other {# items}} could not be read.",
+      "changed": "{count, plural, one {# price} other {# prices}} changed."
+    },
+    "networks": {
+      "title": "Networks",
+      "note": "The networks you accept payment on. The buyer chooses one of them.",
+      "addAddress": "Add an address in your profile",
+      "newAddressWait": "If you add an address on this network, for security you cannot sell on it for {hours, plural, one {# hour} other {# hours}}.",
+      "cooldown": "You changed your payout address recently. For security you can sell on this network in <time></time>."
+    },
+    "result": {
+      "title": "Publishing result",
+      "item": "Item",
+      "summary": "Listings were opened for {published} of {total} items.",
+      "foundSome": "No answer came, so we looked at your listings. {count, plural, one {# item has} other {# items have}} a listing. The rest are kept with their prices; the same item is never published twice.",
+      "foundNone": "No answer came, so we looked at your listings and saw none for these items. Your prices are kept; the same item is never published twice.",
+      "outcome": {
+        "PUBLISHED": "Published",
+        "PUBLISHED_HIDDEN": "Published, hidden right now",
+        "IN_REVIEW": "In review",
+        "NOT_PUBLISHED": "Not published"
+      },
+      "sellerPanel": "Go to the seller panel",
+      "fixRest": "Fix the rest ({count})",
+      "sellMore": "Sell more items",
+      "unclear": "Result unclear"
+    },
+    "hidden": {
+      "NO_RESPONSE": "Your listings are hidden because orders went unanswered",
+      "INVENTORY_PRIVATE": "Your Steam inventory is private",
+      "NOT_SELLING": "\"I am selling\" is off",
+      "ORDER_LIMIT": "Your order limit is full",
+      "SALES_BAN": "You are banned from selling for now",
+      "SELLER_REVIEW": "Your sales are under review",
+      "SELLER_REVIEW_REJECTED": "Your sales were reviewed and not approved",
+      "ACCOUNT_CONDITION": "Your account does not meet the trading conditions right now",
+      "MARKETPLACE_CLOSED": "The marketplace is closed",
+      "NO_SELLABLE_NETWORK": "None of the networks you accept is open",
+      "PAYOUT_ADDRESS_COOLDOWN": "Your payout address is still in its waiting time",
+      "CONGESTED": "New orders are temporarily closed because it is busy",
+      "ITEM_IN_SALE": "The item is in an ongoing sale",
+      "other": "Not visible to buyers right now"
+    },
+    "review": {
+      "PRICE": "The price is very different from the Steam price; our team will look at it",
+      "PREVIOUSLY_REMOVED": "Our team removed the previous listing of this item; we will look again",
+      "GENERAL": "Our team will look at it"
+    },
+    "notPublished": {
+      "ITEM_NOT_IN_INVENTORY": "The item is no longer in your inventory",
+      "ITEM_NOT_TRADEABLE": "Trade-locked on Steam",
+      "ITEM_NOT_TRACEABLE": "Its delivery cannot be verified (case, sticker, agent)",
+      "ITEM_IN_PRIVATE_SALE": "In an open private sale",
+      "ITEM_ALREADY_LISTED": "Already on sale; its price did not change",
+      "PRICE_OUT_OF_RANGE": "The price is outside the allowed range",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "No open network can be accepted at this price",
+      "LISTING_LIMIT_REACHED": "You have reached your listing limit",
+      "DUPLICATE_ITEM": "The same item was sent twice; neither was published",
+      "STEAM_UNAVAILABLE": "Steam did not show this item; try again shortly",
+      "UNEXPECTED_ERROR": "We could not learn the result. Look at the Seller panel before trying again",
+      "other": "This item could not be published"
+    },
+    "refusal": {
+      "other": "You cannot sell right now. Try again shortly or contact support.",
+      "MARKET_SALES_BANNED": "You cannot sell right now. You did not complete 3 orders in the last 7 days. {hasTime, select, yes {The ban ends by itself on {at} (<time></time> left).} other {The ban ends by itself when its time is over.}}",
+      "SELLER_UNDER_REVIEW": "Your sales are under review. We will let you know the result.",
+      "SELLER_REVIEW_REJECTED": "Your sales were reviewed and not approved. You cannot open new listings. If you think this is wrong, contact support.",
+      "LISTING_LIMIT_REACHED": "{limit, plural, =0 {You have reached your listing limit.} one {You can have at most # listing.} other {You can have at most # listings.}} Remove one to make room.",
+      "SELLER_WALLET_ADDRESS_MISSING": "You have no payout address on the open networks. Add one in your profile.",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "You changed your payout address recently. For security you can sell in <time></time>.",
+      "MARKET_CONGESTED": "New orders are temporarily closed because it is busy; they will open again by themselves.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Your Steam Mobile Authenticator must be on to sell. After turning it on, save your trade link again in settings.",
+      "STEAM_ACCOUNT_LIMITED": "Your Steam account is limited and cannot trade. Spend at least 5 USD on Steam, then try again.",
+      "STEAM_ACCOUNT_TOO_NEW": "Your Steam account is still too new to trade.{days, plural, =0 {} one { Try again in # day.} other { Try again in # days.}}",
+      "ACCOUNT_FLAGGED": "Your account is under review; you cannot sell right now.",
+      "SANCTIONS_MATCH": "Your payout address cannot be used. Save another address in your profile.",
+      "INVENTORY_PRIVATE": "Your Steam inventory is private. It appears here once you make it public.",
+      "INVENTORY_NOT_FOUND": "Your CS2 inventory was not found on Steam.",
+      "STEAM_UNAVAILABLE": "Steam is not answering right now. Try again shortly.",
+      "MARKET_BUSY": "It is busy right now, try again in <time></time>.",
+      "RATE_LIMIT_EXCEEDED": "You made too many requests in a short time. Try again in <time></time>.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} is closed in the marketplace right now.} other {The network you chose is closed in the marketplace right now.}}",
+      "MARKETPLACE_CLOSED": "The marketplace is closed right now.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended; you cannot sell.",
+      "VALIDATION_ERROR": "The request was not understood. Reload the page and try again."
+    }
   },
   "marketCheckout": {
-    "title": "Purchase confirmation"
+    "title": "Purchase confirmation",
+    "notFound": {
+      "title": "This listing was not found",
+      "description": "The link may be incomplete or altered.",
+      "action": "Back to the marketplace"
+    },
+    "sellerPanel": "Seller panel",
+    "goToOrder": "Go to the order",
+    "myOrders": "My orders",
+    "settings": "Go to settings",
+    "support": "Contact support",
+    "alreadyOrdered": "You placed an order for this item.",
+    "requestWithoutAnswer": "You sent an order request for this item but we did not learn its result. Checking does not open a second order.",
+    "checkOrder": "Check the result",
+    "noOrder": "No order was placed.",
+    "sameRequestNote": "You already sent a request for this order. Pressing again does not open a second order.",
+    "sending": "Checking that the seller still has the item…",
+    "checking": "We are checking whether your order was placed…",
+    "unresolved": "We could not learn the result. Look at My orders before placing another order. Trying again does not open a second order.",
+    "tryAgain": "Try again",
+    "order": "Place the order",
+    "missing": {
+      "network": "Choose the network first.",
+      "tradeUrl": "Enter and save your trade link to order.",
+      "refund": "You need a refund address on this network to order."
+    },
+    "network": {
+      "title": "Network"
+    },
+    "item": {
+      "title": "Item and seller",
+      "seller": "Seller",
+      "pattern": "Pattern {seed}"
+    },
+    "delivery": {
+      "title": "Delivery and refund",
+      "loadFailed": "Your profile details could not be loaded.",
+      "tradeUrl": "Your Steam trade link",
+      "tradeUrlNote": "The item is sent to this link. It is the link in your profile.",
+      "refund": "Your refund address",
+      "refundOn": "Your refund address, {network}",
+      "chooseNetworkFirst": "Shown once you choose the network.",
+      "unknownNetwork": "Reload the page to add an address on this network.",
+      "change": "Change",
+      "saved": "Saved",
+      "changeWaits": "If you change your address, you cannot order for a while, for security.",
+      "cooldown": "You changed your refund address recently. For security you can order in <time></time>.",
+      "tradeUrlLabel": "Paste your trade link",
+      "tradeUrlProblem": {
+        "EMPTY": "Enter your trade link.",
+        "FORMAT": "This is not a Steam trade link.",
+        "NOT_OWN": "This link belongs to another account. Paste your own."
+      },
+      "savedToProfile": "It is saved to your profile.",
+      "whereIsTradeUrl": "Find my link on Steam",
+      "save": "Save",
+      "saving": "Saving…",
+      "saveFailed": "It could not be saved. Try again shortly.",
+      "newAddressWait": "If you add an address on this network, for security you cannot order on it for {hours, plural, one {# hour} other {# hours}}.",
+      "approvalNeeded": "You have no refund address on this network. To add one you first confirm with Steam; then you come back here.",
+      "approveOnSteam": "Confirm with Steam and add an address",
+      "goingToSteam": "Going to Steam…",
+      "addressInvalid": "This address is not valid on this network. Check it and enter it again.",
+      "addressRefused": "This address cannot be used. Enter another one.",
+      "approvalOver": "Your Steam confirmation has expired. Confirm again."
+    },
+    "summary": {
+      "title": "Payment summary",
+      "price": "Item price",
+      "commission": "Commission ({rate})",
+      "networkFee": "Network fee",
+      "noFee": "None",
+      "chooseNetwork": "Depends on the network",
+      "total": "Total"
+    },
+    "notes": {
+      "noPaymentNow": "You do not pay now. If the seller approves within {approval} minutes, you have {payment} minutes to pay. If you do not pay after the approval, your score drops.",
+      "exchange": "Have your USDT ready in your wallet. A first withdrawal from an exchange can take 48–72 hours, and you have {payment} minutes to pay."
+    },
+    "change": {
+      "price": "The seller changed the price: {before} → {after} USDT.",
+      "commission": "The commission changed: {before} → {after}.",
+      "networkFee": "The network fee changed: {before} → {after} USDT.",
+      "total": "New total {after} USDT (was {before} USDT).",
+      "acceptPrice": "Order at the new price",
+      "acceptTotal": "Order with the new total",
+      "cancel": "Cancel"
+    },
+    "nextOffer": {
+      "title": "Next offer",
+      "price": "Price",
+      "total": "Total",
+      "difference": "Difference from the previous offer",
+      "open": "See this offer",
+      "none": "Nobody else is selling this right now.",
+      "backToMarket": "Back to the marketplace"
+    },
+    "refusal": {
+      "other": "You cannot order right now. Try again shortly or contact support.",
+      "ORDER_TOTAL_CHANGED": "The amount to pay has changed. Look at the new amount and confirm again.",
+      "LISTING_TAKEN": "Somebody else just took this item.",
+      "LISTING_NOT_AVAILABLE": "This offer is no longer for sale.",
+      "LISTING_NOT_FOUND": "This listing was not found.",
+      "OWN_LISTING": "You cannot buy your own listing.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} is closed to new orders right now.} other {The network you chose is closed to new orders right now.}}",
+      "MARKETPLACE_CLOSED": "The marketplace is closed right now.",
+      "BUYER_MARKET_BANNED": "You cannot place new orders right now. Many of your orders in the last 24 hours were not completed. It opens in <time></time>. Your private sales are not affected.",
+      "OPEN_ORDER_LIMIT_REACHED": "{limit, plural, =0 {You have reached your open order limit.} one {You have # unpaid open order.} other {You have # unpaid open orders.}} Pay or cancel one to place another.",
+      "ORDER_PENDING_WITH_SELLER": "You have an order waiting for this seller's approval.",
+      "BUY_ATTEMPT_LIMIT_REACHED": "You made too many attempts. Try again in <time></time>.",
+      "BUYER_TRADE_URL_MISSING": "You have no saved trade link, or it is no longer valid. Save your current link.",
+      "BUYER_REFUND_ADDRESS_MISSING": "You have no refund address on this network.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Your Steam Mobile Authenticator must be on to order. After turning it on, save your trade link again in settings.",
+      "ACCOUNT_FLAGGED": "Your account is under review; you cannot order right now.",
+      "STEAM_ACCOUNT_LIMITED": "Your Steam account is limited and cannot receive trades. Spend at least 5 USD on Steam, then try again.",
+      "STEAM_ACCOUNT_TOO_NEW": "Your Steam account is still too new to trade.{days, plural, =0 {} one { Try again in # day.} other { Try again in # days.}}",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "You changed your refund address recently. For security you cannot order until the waiting time is over.",
+      "SANCTIONS_MATCH": "Your refund address cannot be used. Save another address in your profile.",
+      "INVALID_WALLET_ADDRESS": "Your saved refund address is not valid. Change it in your profile.",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "{hasNetwork, select, yes {{network} cannot be used at this price.} other {The network you chose cannot be used at this price.}}",
+      "STEAM_UNAVAILABLE": "Your account could not be verified with Steam. This is temporary; try again shortly.",
+      "MARKET_BUSY": "It is busy right now, try again in <time></time>.",
+      "RATE_LIMIT_EXCEEDED": "You made too many requests in a short time. Try again in <time></time>.",
+      "ORDER_REQUEST_IN_PROGRESS": "Your previous order request is still being processed.",
+      "REQUEST_ID_REUSED": "This request was already used for another order. Check the details and press again.",
+      "VALIDATION_ERROR": "The request was not understood. Reload the page and try again.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended; you cannot order."
+    }
   },
   "marketOrder": {
-    "title": "Order"
+    "title": "Order",
+    "placed": {
+      "title": "Your order is placed",
+      "description": "The seller has {minutes} minutes to approve. You do not pay now."
+    },
+    "soon": {
+      "title": "Order details will appear here",
+      "description": "This page is not ready yet."
+    }
   },
   "marketSelling": {
     "title": "Seller panel"

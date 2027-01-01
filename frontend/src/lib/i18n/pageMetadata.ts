@@ -20,6 +20,9 @@ export type PageTitleKey =
   | "market"
   | "marketProduct"
   | "marketSeller"
+  | "marketSell"
+  | "marketCheckout"
+  | "marketOrder"
   | "privateSale";
 
 /**

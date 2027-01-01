@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2027-01-01 — T193 ✓ (PR #472, doğrulama tur 1 PASS; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. Geçiş yok. Kapanışta: satıcının bütün istekleri veritabanı kilitlenmesinde yeniden denenir (500 yerine "yoğun"); hesabı engelli alıcıya sıradaki teklif dönmez; yarışı kaybeden alıcı doğru nedeni duyar.
+**Son güncelleme:** 2027-01-01 — T210 ⏳ (PR #PRNO, doğrulama bekliyor; F10 G9; ⚠ PARA): satışa koyma ve satın alma onayı ekranları (S27, S28). Sonucu belirsiz istekte ikinci yayın ya da sipariş gitmez; aynı deneme hep aynı kimlikle gider. Geçiş yok.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -446,7 +446,7 @@
 | T207 | Pazar yerini açma ve kapatma; izleme kataloğu | ⬚ Bekliyor |
 | T208 | Pazar yeri başlığı, giriş sayfası, görünüş ve ortak bileşenler | ✓ Tamamlandı — PR #459, doğrulama tur 1 PASS (2026-12-30) |
 | T209 | Liste, ürün ve satıcı profili ekranları (S24, S25, S26) | ✓ Tamamlandı — PR #461, doğrulama tur 2 PASS (2026-12-31) |
-| T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⬚ Bekliyor |
+| T210 | Satışa koyma ve satın alma onayı ekranları (S27, S28) | ⏳ Devam ediyor — PR #PRNO, doğrulama bekliyor |
 | T211 | Sipariş ekranı (S29) | ⬚ Bekliyor |
 | T212 | Satıcı paneli, alıcının siparişleri (S30, S31) ve pazar yerinin var olan kullanıcı ekranlarına etkisi | ⬚ Bekliyor |
 | T213 | Yönetici: Pazar yeri yönetimi ekranı (S32) | ⬚ Bekliyor |
