@@ -2298,7 +2298,8 @@ groups:
             turda kontrol edilmedi. Alarm, o ağın sonraki bir turu tamamlanınca kalkar
             (tur reconciliation.schedule_cron ile çalışır). Bakiyeler 30 saniyelik zaman
             aşımı altında 10'ar adreslik parçalarla okunur ve düşen parça 30 saniye arayla
-            iki kez daha denenir; bu alarm üçü de düştü demektir. Yavaş bir sağlayıcı
+            iki kez daha denenir; bu alarm üçü de düştü demektir. Henüz açılmamış servis
+            önce 10 dakika beklenir: açılıştan sonra geldiyse servis kalkmamıştır. Yavaş bir sağlayıcı
             (ethereum-rpc-latency-high) ya da çökmüş servis burada görünür
             (DEPLOY_RUNBOOK §J).
 

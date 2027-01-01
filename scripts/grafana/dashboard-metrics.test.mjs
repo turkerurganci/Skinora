@@ -113,7 +113,7 @@ function exportedMetrics() {
   }
   for (const file of walk(join(ROOT, "backend", "src"), (p) => p.endsWith(".cs"))) {
     const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(/Metrics\.Create(Histogram|Counter|Gauge)\(\s*"([a-z0-9_]+)"/g)) {
+    for (const m of text.matchAll(/(?:Metrics|factory)\.Create(Histogram|Counter|Gauge)\(\s*"([a-z0-9_]+)"/g)) {
       names.add(m[2]);
       if (m[1] === "Histogram") histograms.add(m[2]);
     }
