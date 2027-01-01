@@ -13,7 +13,8 @@ vi.mock('../logger.js', () => ({
 }));
 
 import { HttpInventoryFetcher } from './HttpInventoryFetcher.js';
-import { buildInventoryResponse } from './InventoryService.js';
+import { buildInventoryResponse, InventoryService } from './InventoryService.js';
+import { InMemoryInventoryCache } from '../cache/InventoryCache.js';
 
 /**
  * T125 — contract tests over the LIVE inventory pagination consumer
@@ -305,5 +306,79 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
     expect(mapped.items[0]).not.toHaveProperty('market_tradable_restriction');
     expect(mapped.items[0]).not.toHaveProperty('marketTradableRestriction');
     expect(Object.keys(mapped.items[0])).not.toContain('market_marketable_restriction');
+  });
+});
+
+/**
+ * T228 (⚠ PARA) — what the backend hears when Steam's pages contradict each other.
+ * UNAVAILABLE is "not read"; PUBLIC with the item missing or locked is evidence.
+ */
+describe('a contradictory read is not read, and is not remembered (T228)', () => {
+  const first: InventoryPage = {
+    success: 1,
+    assets: [asset('1')],
+    descriptions: [description()],
+    more_items: 1,
+    last_assetid: '1',
+    total_inventory_count: 2,
+  };
+  const cases: Array<[string, InventoryPage[]]> = [
+    [
+      'a later page says total 0',
+      [first, { success: 1, assets: [], descriptions: [], total_inventory_count: 0 }],
+    ],
+    [
+      'the first page says total 0 and carries an item',
+      [
+        {
+          success: 1,
+          assets: [asset('1')],
+          descriptions: [description()],
+          total_inventory_count: 0,
+        },
+      ],
+    ],
+    [
+      'an item has no description on any page',
+      [
+        first,
+        { success: 1, assets: [asset('2', '999')], descriptions: [], total_inventory_count: 2 },
+      ],
+    ],
+  ];
+
+  it.each(cases)('%s', async (_name, pages) => {
+    const { fetchImpl } = steamServing(pages);
+    const cache = new InMemoryInventoryCache();
+    const before = { items: [], totalCount: 0, tradeableCount: 0 };
+    await cache.set(STEAM_ID, before);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      cache,
+    ).getInventory(STEAM_ID, { refresh: true });
+
+    expect(result.visibility).toBe('UNAVAILABLE');
+    expect(await cache.get(STEAM_ID)).toBe(before);
+  });
+
+  it('an item described only on an earlier page is read with its name and trade state', async () => {
+    const { fetchImpl } = steamServing([
+      first,
+      { success: 1, assets: [asset('2')], descriptions: [], total_inventory_count: 2 },
+    ]);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+
+    expect(result.visibility).toBe('PUBLIC');
+    if (result.visibility !== 'PUBLIC') return;
+    expect(result.inventory.tradeableCount).toBe(2);
+    expect(result.inventory.items.map((i) => i.marketHashName)).toEqual([
+      'AK-47 | Redline (Field-Tested)',
+      'AK-47 | Redline (Field-Tested)',
+    ]);
   });
 });

@@ -280,3 +280,118 @@ describe('HttpInventoryFetcher (F2)', () => {
     }
   });
 });
+
+/**
+ * T228 (⚠ PARA) — iki dar hâl. Okuyucu, gördüğü eşyayı atarak ya da tanımadığı
+ * eşyayı "takas edilemez" sayarak cevap verirse, backend bunu envanterin kendisi
+ * sanar: eşya yok, teslim olmamış ya da takas kilitli. Böyle cevap okunamadı
+ * sayılır.
+ */
+describe('T228: toplam 0 yalnız ilk sayfada ve eşya yokken boş envanterdir', () => {
+  const ZERO = { success: 1, total_inventory_count: 0 };
+
+  it('sonraki sayfa "toplam 0" derse görülen eşyalar atılmaz, okuma başarısız olur', async () => {
+    const { fetcher } = makeFetcher([jsonResponse(PAGE_ONE), jsonResponse(ZERO)]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('total_inventory_count 0');
+  });
+
+  it('sonraki sayfa eşya taşıyıp "toplam 0" derse de başarısız olur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse(PAGE_ONE),
+      jsonResponse({ ...PAGE_TWO, total_inventory_count: 0 }),
+    ]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('total_inventory_count 0');
+  });
+
+  it('ilk sayfa "toplam 0" deyip eşya taşırsa başarısız olur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse({ ...PAGE_ONE, more_items: 0, total_inventory_count: 0 }),
+    ]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('total_inventory_count 0');
+  });
+
+  it('ilk sayfa "toplam 0" deyip devamı olduğunu söylerse başarısız olur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse({ ...ZERO, more_items: 1, last_assetid: 'A1' }),
+      jsonResponse(PAGE_TWO),
+    ]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('total_inventory_count 0');
+  });
+
+  it('boş eşya listesiyle gelen "toplam 0" yine boş envanterdir', async () => {
+    const { fetcher } = makeFetcher([jsonResponse({ ...ZERO, assets: [], descriptions: [] })]);
+
+    await expect(fetcher.fetch('765', 'english')).resolves.toEqual({
+      items: [],
+      totalInventoryCount: 0,
+    });
+  });
+});
+
+describe('T228: açıklamalar sayfalar arasında birleşir', () => {
+  const SAME_CLASS = { assetid: 'A2', classid: 'C1', instanceid: '0', amount: '1' };
+
+  it('açıklaması yalnız önceki sayfada gelen eşya adıyla ve takas durumuyla okunur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse(PAGE_ONE),
+      jsonResponse({ ...PAGE_TWO, assets: [SAME_CLASS], descriptions: [] }),
+    ]);
+
+    const { items } = await fetcher.fetch('765', 'english');
+
+    expect(items.map((i) => [i.id, i.name, i.tradable])).toEqual([
+      ['A1', 'AK-47 | Redline', true],
+      ['A2', 'AK-47 | Redline', true],
+    ]);
+  });
+
+  it('açıklaması sonraki sayfada gelen eşya da okunur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse({ ...PAGE_ONE, descriptions: [] }),
+      jsonResponse({ ...PAGE_TWO, assets: [SAME_CLASS], descriptions: PAGE_ONE.descriptions }),
+    ]);
+
+    const { items } = await fetcher.fetch('765', 'english');
+
+    expect(items.map((i) => [i.id, i.name])).toEqual([
+      ['A1', 'AK-47 | Redline'],
+      ['A2', 'AK-47 | Redline'],
+    ]);
+  });
+
+  it('eşyanın kendi sayfasındaki açıklama, öteki sayfadakinden önce gelir', async () => {
+    const own = { ...PAGE_ONE.descriptions[0], name: 'Kendi sayfası', tradable: 0 };
+    const { fetcher } = makeFetcher([
+      jsonResponse(PAGE_ONE),
+      jsonResponse({ ...PAGE_TWO, assets: [SAME_CLASS], descriptions: [own] }),
+    ]);
+
+    const { items } = await fetcher.fetch('765', 'english');
+
+    expect(items.map((i) => [i.name, i.tradable])).toEqual([
+      ['AK-47 | Redline', true],
+      ['Kendi sayfası', false],
+    ]);
+  });
+
+  it('hiçbir sayfada açıklaması olmayan eşya "takas edilemez" sayılmaz, okuma başarısız olur', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse(PAGE_ONE),
+      jsonResponse({ ...PAGE_TWO, descriptions: [] }),
+    ]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('no description');
+  });
+
+  it('tek sayfada da açıklamasız eşya okumayı başarısız yapar', async () => {
+    const { fetcher } = makeFetcher([
+      jsonResponse({ ...PAGE_ONE, more_items: 0, descriptions: [] }),
+    ]);
+
+    await expect(fetcher.fetch('765', 'english')).rejects.toThrow('no description');
+  });
+});
