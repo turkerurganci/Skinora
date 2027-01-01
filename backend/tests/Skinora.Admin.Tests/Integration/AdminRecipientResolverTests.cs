@@ -1,6 +1,9 @@
+using Microsoft.EntityFrameworkCore;
+using Moq;
 using Skinora.Admin.Application.Notifications;
 using Skinora.Admin.Domain.Entities;
 using Skinora.Admin.Infrastructure.Persistence;
+using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Users.Domain.Entities;
@@ -71,6 +74,58 @@ public class AdminRecipientResolverTests : IntegrationTestBase
         Assert.Contains(_adminA.Id, ids);
         Assert.Contains(_adminB.Id, ids);
         Assert.DoesNotContain(_nonAdmin.Id, ids);
+    }
+
+    /// <summary>
+    /// T228 — who cannot open the panel (T227) is not told what happens in it. The other
+    /// admin still is, so nobody else has to hear of it.
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("suspended")]
+    [InlineData("deactivated")]
+    [InlineData("deleted")]
+    [InlineData("role deleted")]
+    public async Task GetAdminUserIdsAsync_LeavesOutWhoIsNoLongerAnActiveAdmin(string state)
+    {
+        await GiveAdminAThisStateAsync(state);
+        Context.Set<AdminUserRole>().Add(Assignment(_adminB.Id, _role1.Id));
+        await Context.SaveChangesAsync();
+        var alarms = new Mock<IAdminMoneyAlarmObserver>();
+
+        var ids = await new AdminRecipientResolver(CreateContext(), alarms.Object).GetAdminUserIdsAsync(CancellationToken.None);
+
+        Assert.Equal(_adminB.Id, Assert.Single(ids));
+        alarms.VerifyNoOtherCalls();
+    }
+
+    /// <summary>T228 — nobody is left to tell: the operator hears that, on the path that needs no admin.</summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData("suspended")]
+    [InlineData("deactivated")]
+    [InlineData("never assigned")]
+    public async Task GetAdminUserIdsAsync_WhenNoActiveAdminIsLeft_RaisesTheOperatorsAlarm(string state)
+    {
+        await GiveAdminAThisStateAsync(state);
+        var alarms = new Mock<IAdminMoneyAlarmObserver>();
+
+        var ids = await new AdminRecipientResolver(CreateContext(), alarms.Object).GetAdminUserIdsAsync(CancellationToken.None);
+
+        Assert.Empty(ids);
+        alarms.Verify(a => a.Raised("admin.no-active-recipient"), Times.Once);
+    }
+
+    private async Task GiveAdminAThisStateAsync(string state)
+    {
+        if (state != "never assigned")
+            Context.Set<AdminUserRole>().Add(Assignment(_adminA.Id, _role2.Id));
+        var admin = await Context.Set<User>().SingleAsync(u => u.Id == _adminA.Id);
+        admin.IsSuspended = state == "suspended";
+        admin.IsDeactivated = state == "deactivated";
+        admin.IsDeleted = state == "deleted";
+        (await Context.Set<AdminRole>().SingleAsync(r => r.Id == _role2.Id)).IsDeleted = state == "role deleted";
+        await Context.SaveChangesAsync();
     }
 
     [Fact]

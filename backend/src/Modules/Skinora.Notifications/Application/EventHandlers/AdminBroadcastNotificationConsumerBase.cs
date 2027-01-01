@@ -22,7 +22,8 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// — the event is marked processed once per consumer name, so a redelivered
 /// outbox row never double-notifies, even if the admin set changed between
 /// deliveries. When no admins are resolved the consumer logs a warning and
-/// no-ops (the alert is still in the audit trail / Loki logs).
+/// no-ops (the alert is still in the audit trail / Loki logs), and the resolver
+/// has raised the operator's alarm (T228).
 /// </remarks>
 public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
     : NotificationConsumerBase<TEvent>

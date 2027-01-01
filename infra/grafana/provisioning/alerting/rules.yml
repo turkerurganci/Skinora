@@ -314,7 +314,11 @@ groups:
             bekliyor, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
             blockchain.service-wrong-network (bir zincir servisinin adresinde başka ağın
             servisi cevap verdi; cevap kullanılmadı, admin bildirimi yoktur — backend'in
-            servis adresi ayarına bakın). Her olaydan sonra bir saat ateşte kalır;
+            servis adresi ayarına bakın),
+            admin.no-active-recipient (yöneticiye bir bildirim ya da ödeme sorunu
+            gidecekti, ama açık ve askıda olmayan yönetici yok: kimse duymadı — bir
+            yönetici atayın ya da askısını kaldırın, sonra backend kaydında "no admin
+            recipients" satırındaki olaylara bakın). Her olaydan sonra bir saat ateşte kalır;
             backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a
