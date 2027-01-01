@@ -1,6 +1,6 @@
 # T226 — Sessiz duruşlar: durunca toparlansın ya da alarm çalsın (⚠ PARA)
 
-**Faz:** F9 (P2P kolu) · **Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T226-sessiz-duruslar` · **Taban:** `feature/p2p-canli` (`d9c0ca25`) · **Backlog:** `RecurringJobsHaveNoRescuer`, `PlatformLoginHasNoTimeout`, `TronWalletMismatchHasNoAlarm`, `LabelledCounterMissesFirstEvent`, `AlarmStateLostOnBackendRestart`, `FailedRecoveryPassIsForgotten`; T230 doğrulamasının S4-1…S4-6 notları
+**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1'in bulguları düzeltildi, yeniden doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T226-sessiz-duruslar` · **Taban:** `feature/p2p-canli` (`d9c0ca25`) · **Backlog:** `RecurringJobsHaveNoRescuer`, `PlatformLoginHasNoTimeout`, `TronWalletMismatchHasNoAlarm`, `LabelledCounterMissesFirstEvent`, `AlarmStateLostOnBackendRestart`, `FailedRecoveryPassIsForgotten`; T230 doğrulamasının S4-1…S4-6 notları
 
 ## Sorun
 
@@ -27,19 +27,19 @@ S4-3 (09 §13.6 ve arayüz açıklaması) belge düzeltmesidir; S4-6 eksik testt
 
 ## Yapılan işler
 
-1. **Düzenli işlere bekçi (⚠ PARA, `RecurringJobRescuer`).** T223'ün bekçi döngüsü, vakti 30 sn geçmiş düzenli işi kuyruğa koyar ve Hangfire'ın hatayla kapattığını açar. İşin kendi kilidi içinde yeniden okur; sonraki zaman, kuyruğa konan işle aynı işlemde yazılır: aynı tur iki kez konmaz. Son turu süren iş yinelenmez. İşin kilidi de ölüyse 2 dakika sonra yalnız bekçilerin kullandığı kilitle sürer; kilit kırılmaz, oturum kapatılmaz. Hatasız duran, kaydı silinen ve kodu kalmayan iş açılmaz. Yeni kritik para alarmı `recurring-job-closed`. Para gönderen işlerin kilitleri değişmedi; iki turun üst üste koşması her ödemeyi bir kez gönderir (`RescuedMoneyJobTests`).
+1. **Düzenli işlere bekçi (⚠ PARA, `RecurringJobRescuer`).** T223'ün bekçi döngüsü, vakti 30 sn geçmiş düzenli işi kuyruğa koyar ve Hangfire'ın hatayla kapattığını açar. İşin kendi kilidi içinde yeniden okur; sonraki zaman, kuyruğa konan işle aynı işlemde yazılır: bekçiler aynı turu iki kez koymaz. Son turu süren iş yinelenmez. Bekçi önce yalnız bekçilerin kullandığı kilidi alır; işin kilidi ölüyse 2 dakika sonra onsuz sürer (tur 1'de düzeltildi). Kilit kırılmaz, oturum kapatılmaz. Hatasız duran, kaydı silinen ve kodu kalmayan iş açılmaz. Yeni kritik para alarmı `recurring-job-closed`. Para gönderen işlerin kilitleri değişmedi; iki turun üst üste koşması her ödemeyi bir kez gönderir (`RescuedMoneyJobTests`).
 2. **Platform girişine süre sınırı.** `PlatformSession.loginTimeoutMs` (pazar yeri kolundaki ad ve anlam), platform hesabında 30 sn. Aşılırsa yenileme başarısız sayılır, gösterge düşer, geç gelen çerez kullanılmaz. Envanter okuması yenilemeyi kendi 20 saniyesinden uzun beklemez ve "okunamadı" döner. Yeni alarm gerekmedi: `steam-platform-session-down` artık çalar.
 3. **TRON cüzdan uyuşmazlığı.** İlk `HOT_WALLET_MISMATCH` reddinde `admin-money-alarm-raised`, `kind="tron-hot-wallet-mismatch"`. Ethereum aynı türü üretmez (kendi alarmı var). Adımlar DEPLOY_RUNBOOK §C.3.
 4. **İlk olayda çalan alarm.** TRON servisi `publishAlarmCountersAtZero()` ile açılışta 0 yazar. İki tarafta da listede olmayan yeni bir `increase()` kuralı testi düşürür.
 5. **Yeniden başlatmada silinmeyen alarm.** Mutabakatın ve sıcak cüzdan izleyicisinin son sonucu Hangfire'ın kendi deposunda saklanır (`skinora:last-result:*`), açılışta yeniden yayımlanır. Kayıt yoksa seri yayımlanmaz; artık izlenmeyen ağ ya da cüzdan geri yüklenmez; taze sonuç ezilmez. Dört kural değeri `last_over_time(…[10m])` ile okur.
-6. **T230 notları (⚠ PARA).** Ayarın yeniden okunması tür satırını da bekler. Yönetici yolunda son yoklaması hatalı bileşen "sürüyor" sayılır. Çakışan kapatma, yalnız `Transaction` satırları çakıştıysa bir kez yinelenir; başka yöneticinin değişikliği ezilmez. Teslimden sonraki sayaç donmayı yalnız acil bekletmede gösterir. 09 §13.6 bugünkü kurala çevrildi.
+6. **T230 notları (⚠ PARA).** Ayarın yeniden okunması tür satırını da bekler. Yönetici yolunda son yoklaması hatalı bileşen "sürüyor" sayılır. Çakışan kapatma, yalnız `Transaction` satırları çakıştıysa bir kez yinelenir. İlk yapımda yineleme, iki deneme arasında yazan başka yöneticiyi eziyordu; "ezilmez" cümlesi ancak tur 1 düzeltmesiyle doğru oldu. Teslimden sonraki sayaç donmayı yalnız acil bekletmede gösterir. 09 §13.6 bugünkü kurala çevrildi.
 7. **Ek madde: açılıştaki süre telafisi (⚠ PARA).** Telafi başarana kadar 10 sn'de bir yinelenir; backend ve öteki işler çalışır. Yeni süreler, denetim kaydı ve heartbeat tek veritabanı işleminde yazılır. 5 dakika sürerse `restart-recovery-pending` çalar.
 
 ### Bekleyen işlem neden zaman aşımına uğramaz (ek madde)
 
 En küçük değişiklik tek bir bayraktır: `RestartRecoveryGate.IsPending`. Bir süreye göre karar veren ya da heartbeat yazan dört yer ona bakar: `DeadlineScannerJob` (süre adımları), `TimeoutExecutor`, `HeartbeatJob`, `FrozenTimeoutReconciler` (yoklama). Süreler ve durumlar değişmez; iş yalnız o turu atlar. Ödeme, teslim ve iade işleri etkilenmez.
 
-Süre iki kez uzamaz: telafi ya bütünüyle yazılır ya hiç. Denemeler arasında yeni aşamaya giren işlem kesintiyi değil, yalnız o aşamada geçen süreyi alır; arada dondurulan işlemin saklanan süresi düzeltilir.
+Telafi ya bütünüyle yazılır ya hiç, kendisi süreyi iki kez uzatmaz. İlk yapımda iki yol yine de fazla süre veriyordu: beklerken çözülen bekletme ya da bakım ve beklerken onaylanan işaretli ilan. İkisi tur 1'de kapandı. Denemeler arasında yeni aşamaya giren işlem kesintiyi değil, yalnız o aşamada geçen süreyi alır; arada dondurulan işlemin saklanan süresi düzeltilir.
 
 ### Açılışta gecikme üretimde olur mu (ana oturumun sorusu)
 
@@ -50,6 +50,45 @@ Koddan okundu, üretimde ölçülmedi. Hangfire 1.8.18'in işçileri ve yoklayı
 - Bu sürede bekçi fazladan zincir halkası kuyruğa koyar (zararsız); zincir alarmı 5. dakikada çalar.
 
 Düşen testteki ~120 sn, testlerin paylaştığı `JobStorage.Current`, `GlobalJobFilters` ve log sağlayıcısından da gelebilir. O test burada iki koşuda geçti; altyapıya dokunulmadı. Yeni testler kendi depo nesnesini kullanır.
+
+## Tur 1 düzeltmeleri (2027-01-01, ⚠ PARA)
+
+Bağımsız doğrulamanın ilk turu beş bulgu çıkardı; bu rapordaki iki cümle de yanlıştı ("başka yöneticinin değişikliği ezilmez" ve "süre iki kez uzamaz"). Cümleler aşağıda düzeltildi. Her bulgu önce kırmızı testle üretildi (gerçek SQL Server), sonra düzeltildi; her biri ayrı commit.
+
+| # | Bulgu | Düzeltilmemiş kodda | Düzeltme | Bozma (düzeltme geri alınınca) |
+|---|---|---|---|---|
+| 1 | Yinelenen bakım değişikliği, arada başka yöneticinin yazdığını eziyordu | `A_Repeated_Maintenance_Change_Does_Not_Override_The_Admin_In_Between` 4/4, `A_Maintenance_Saved_Beside_A_Repeated_Close_Is_Never_Lost` 1/2 (sırası sabitlenmemiş yarış: bozmada 2/2) | İlk deneme dört ayarın `RowVersion`'ını saklar. İkincisi farklı bulursa hiçbir şey yazmadan `DbUpdateConcurrencyException` atar; aynıysa bir kez yineler | Karşılaştırma kaldırıldı: 6 kırmızı |
+| 2 | Telafi beklerken onaylanan işaretli ilan kesintinin tamamını alıyordu | `AListingApprovedBetweenTwoAttempts_…` 3/3 (60 dk yerine 181 dk) | Kabul süresinin başlangıcı, `TransactionHistory`'deki son `FLAGGED` → `CREATED` satırıdır | Onay anı yok sayıldı: 3 kırmızı |
+| 3 | Telafi beklerken bekletme kaldırılınca ya da bakım kapatılınca kesinti fazladan ekleniyordu | `Hold_Is_Not_Released_…` 2/2, `Maintenance_Is_Not_Closed_…` 2/2, uç testi | İki uç 503 `RESTART_RECOVERY_PENDING` döner, hiçbir şey yazmaz. Yönetici ekranında dört dilde kendi mesajı | İki uçtaki kontrol kaldırıldı: 5 kırmızı |
+| 4 | İşin kilidini tutan bekçi yavaşsa ikinci bekçi aynı turu bir daha koyuyordu | `ALateJob_IsQueuedOnce_WhenTheKeeperHoldingItsLockIsSlow` | Bekçi önce kendi kilidini, sonra işin kilidini alır | Bekçi kilidi alınmadan devam edildi: 1 kırmızı |
+| 5 | İlk yoklamadan önce kapatılan bakım ya da kaldırılan bekletme, süren kesintide süreyi yürütüyordu | `Closing_Maintenance_Before_The_First_Probe_…` 4/4, `Hold_Released_Before_The_First_Probe_…` 2/2, `Host_WaitsForTheFirstProbe_…` 1/2 | Açılıştan beri yoklanmamış bileşen "sürüyor olabilir" sayılır, ilk yoklama karar verir. Adresi tanımsız ya da yoklaması kapalı bileşen beklenmez | Yoklanmamış bileşen sağlam sayıldı: 6 kırmızı |
+
+Yeni testlerin 12'si düzeltmeden önce de yeşildi: doğru olan davranışı ve kalan sınırı ölçerler (aşağıda).
+
+**Gerekçeler**
+
+- **Süre başlatan başka geçiş var mı (2).** `AcceptDeadline` üç yerde yazılır: ilan oluşturma (başlangıcı `CreatedAt`), işaretli ilanın onayı ve donmuş sürenin çözülmesi. Üçüncüsü telafi beklerken reddedilir. Öteki aşamaların başlangıç anı zaten kendi alanındadır. Onay ile geçmiş satırı aynı işlemde yazılır, geçmiş işlem satırlarından sonra okunur; onaylanmış görünen ilanın kaydı bu yüzden hep bulunur.
+- **Kontrol ile telafinin bitişi yarışır mı (3).** Hayır. Bayrak satır okunmadan önce sorulur ve bir kez indi mi o süreçte bir daha kalkmaz: indi görüldüyse sonra okunan satır düzeltilmiştir, hâlâ bekliyorsa istek reddedilir.
+- **Donmayı bitiren öteki yollar (3).** Yoklama zaten telafiyi bekler. İptal, iade ve bekletmeden iptal işlemi sonlandırır, süre eklenmez (`A_Frozen_Row_That_Ends_…`, 3). Kesinleşen ödeme yalnız kendi teslim penceresini açar (`A_Payment_That_Ends_The_Freeze_…`). Bu yüzden bekletmeden iptal açık bırakıldı.
+- **Yeni hata kodu (3).** 07'de "sunucu henüz hazır değil, az sonra dene" anlamında genel bir kod yoktu; var olan 503'ler Steam'e, ağa ya da pazar yerine aittir. Bakımın yönetici ekranı yoktur, mesaj yalnız bekletme ekranındadır.
+- **Kilitlenme (4).** Sıra hep aynıdır ve Hangfire bekçi kilidini hiç almaz; iki kilit birbirini çember hâlinde bekleyemez.
+- **Canlı zamanlayıcıyla yarış (4).** Ölçüldü (`ALateJob_BesideALiveScheduler_…`): kaydı okuduktan sonra takılan Hangfire zamanlayıcısı, iş 1 dakika gecikmişken bir, 5 dakika gecikmişken iki kopya bırakır. Hangfire'ın kodu değiştirilemediği için 2 dakikayı aşan takılmada sınır kalır; 09 §13.4 ve §13.5 anlatır. Para gönderen işler kendi kilidi ve satır damgasıyla korunur.
+
+**Değişen eski testler.** `AdminMaintenanceEndpointTests`: kapatma testi önce sağlam yoklama kaydeder, çünkü yoklanmamış bileşen artık beklenir. Aynı sınıfın konağı açılıştaki telafi işini çalıştırmaz: o iş tablolar kurulmadan düşüyor ve uçları reddettiriyordu. Zayıflatılan ya da silinen test yok.
+
+**Koşular**
+
+| Koşu | Sonuç |
+|---|---|
+| Yeni testler, düzeltmesiz kod | 33 testin 21'i kırmızı, hepsi beklenen nedenle |
+| Yeni ve ilgili API sınıfları, düzeltmeyle | 167/167 |
+| Beş bozma tek derlemede, yeni testler | 33 testin 21'i kırmızı, her biri kendi bozmasından |
+| Yönetici işlemleri ve işaret onayı (Transactions, Fraud) | 40/40 · 83/83 |
+| Birim testlerin tamamı (CI süzgeci) | 3.651/3.651 |
+| Ön yüz | 946/946 (1 atlanan, eskiden beri); lint, tip, biçim ve dört dil anahtarı temiz |
+| `dotnet format` | temiz |
+
+Beş bozma ayrı testleri kırdığı için birlikte derlendi; hangi testin hangi bozmaya ait olduğu adından okunur.
 
 ## Etkilenen modüller
 
@@ -67,8 +106,8 @@ Düşen testteki ~120 sn, testlerin paylaştığı `JobStorage.Current`, `Global
 | 4 | TRON uyuşmazlığı ilk redde kritik; ağlar karışmaz | ✓ | `A_Service_With_Another_Hot_Wallet…` (iki ağ), `AdminMoneyAlarmRule_ExplainsTheTronWalletMismatchKind` |
 | 5 | Sayaçlar açılışta 0; listede olmayan kural testi kırar | ✓ | `alertRuleWiring.test.ts`, `AlarmCounterPrimingTests` |
 | 6 | Açık alarm yeniden başlatmada sönmez; kayıt yoksa bilinmeyen | ✓ | `LastResultTests`, `LastResultStoreTests`, `Host_KeepsTheLastResults…` |
-| 7 | T230 notları S4-1…S4-6 | ✓ | `FrozenTimeoutReleaseTests.LiveSources`, `Settlement_Countdown_*`, 09 §13.6 |
-| 8 | Telafi başarana kadar yinelenir, iki kez uzatmaz, alarm verir, öteki işler durmaz | ✓ | `RestartRecoveryRetryTests` (8), `Release_Waits_For_A_Recovery…`, `Host_GivesTheRecoveryGate…` |
+| 7 | T230 notları S4-1…S4-6 | ✓ (tur 1 düzeltmesiyle) | `FrozenTimeoutReleaseTests.LiveSources`, `Settlement_Countdown_*`, 09 §13.6; başka yöneticinin değişikliği: bulgu 1 |
+| 8 | Telafi başarana kadar yinelenir, iki kez uzatmaz, alarm verir, öteki işler durmaz | ✓ (tur 1 düzeltmesiyle) | `RestartRecoveryRetryTests` (12), bulgu 2 ve 3, `Release_Waits_For_A_Recovery…`, `Host_GivesTheRecoveryGate…` |
 | 9 | `IsInOutage`, `LastProbeHealthy`, `ITimeoutFreezeService` imzaları ve anlamları aynı | ✓ | Arayüzde yalnız açıklama değişti |
 
 ## Bozmalar
@@ -162,11 +201,11 @@ Yok: dış istek atan kodun isteği değişmedi. Madde 2 var olan girişin çevr
 
 ## Bilinen sınırlar
 
-- Telafi beklerken yönetici acil bekletmeyi kaldırır ya da bakımı kapatırsa kesinti süresi o işlemlere bir kez fazladan eklenir; süre uzar, kısalmaz (backlog `HoldReleasedDuringPendingRecovery`, runbook uyarır).
-- Telafi beklerken onaylanan işaretli ilan fazladan kabul süresi alır. Ödeme uyarısı işi bayrağa bakmaz: uyarı erken gidebilir.
+- Telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; yönetici birkaç saniye ile, hata sürüyorsa hata giderilene kadar bekler. Ödeme uyarısı işi bayrağa bakmaz: uyarı erken gidebilir.
+- Başka yöneticinin araya girdiği bakım değişikliği API'de genel 500 hatası olarak döner (ayar çakışması önceden de böyleydi); hiçbir şey yazılmaz.
 - TRON'da sıcak cüzdan adresi backend'de hiç tanımlı değilse bekleyiş hâlâ alarmsızdır (backlog `TronWalletNotConfiguredIsSilent`).
 - Yeniden başlatmada `admin-money-alarm-raised` ve sağlık izleyicisinin durumu yine unutulur. İlk kurulumda saklı sonuç yoktur. Backend 2 saatten uzun kapalı kaldıysa `hot-wallet-monitor-stale` açılışta bir kez çalabilir.
-- Düzenli işin kilidini tutan oturum aslında yaşıyorsa iş iki kez koşabilir; para işlerinin kendi kilidi ve satır damgası bunu zararsız kılar.
+- Düzenli işin kilidini tutan Hangfire zamanlayıcısı yaşıyor ama 2 dakikadan uzun takılmışsa o tur iki kez koşabilir; para işlerinin kendi kilidi ve satır damgası bunu zararsız kılar. İki bekçi arasında bu artık olmaz.
 
 ## Emin olunmayan
 
@@ -175,11 +214,11 @@ Yok: dış istek atan kodun isteği değişmedi. Madde 2 var olan girişin çevr
 
 ## Belgeler
 
-05 §4.4, §5.1, §9.2, §9.3 (v3.99) · 07 §7.5 (v4.67) · 08 §2.4.1, §2.7, §3.3b (v3.92) · 09 §13.4–§13.6 (v1.12) · DEPLOY_RUNBOOK §C.3, §J, §P.4, §Q.4, §R · doküman geçmişi, backlog (6 kapandı, 2 yeni: 104 aktif / 209 çözülmüş), durum tablosu, proje hafızası.
+05 §4.4, §5.1, §9.2, §9.3 (v3.99) · 07 §7.5, §9.22, §9.31 (v4.67) · 08 §2.4.1, §2.7, §3.3b (v3.92) · 09 §13.4–§13.6 (v1.12) · DEPLOY_RUNBOOK §C.3, §J, §P.4, §Q.4, §R · doküman geçmişi, backlog (7 kapandı, 1 açık yeni satır: 103 aktif / 210 çözülmüş), durum tablosu, proje hafızası.
 
 ## Commit ve PR
 
-- Madde başına ayrı commit, ardından belgeler ve bu rapor. Dal, T224 birleşince yeni tabana alındı; kod çakışmadı, yalnız belgeler elle birleşti.
+- Madde başına ayrı commit, ardından belgeler ve bu rapor. Tur 1 düzeltmeleri bulgu başına ayrı commit'tir. Dal, T224 birleşince yeni tabana alındı; kod çakışmadı, yalnız belgeler elle birleşti.
 - PR: #479 → `feature/p2p-canli`
 - CI: yapım ajanı izlemez.
 

@@ -171,7 +171,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.99:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı.)
+2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.99:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı. **Doğrulama tur 1:** §4.4: telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; telafi beklerken onaylanan ilan yalnız onaydan sonrasını geri alır; açılıştan beri yoklanmamış bileşen "sürüyor" sayılır; yinelenen bakım değişikliği, başka yönetici ayarı değiştirdiyse hata verir.)
 
 2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.98:** §3.2: `steamcommunity` paketi bağımlılıklarda bulunmaz; "örneğine oturum verilmez" cümlesi düzeltildi.)
 
@@ -354,7 +354,7 @@
 
 ## 07_API_DESIGN.md
 
-2027-01-01 (**T226 — teslimden sonraki sayaç, v4.67:** §7.5 `timeout`: `settlement` sayacında donma bilgisi yalnız acil bekletmede, gerçek kalan süreyle. Alan adları ve uçlar değişmedi.)
+2027-01-01 (**T226 — teslimden sonraki sayaç, v4.67:** §7.5 `timeout`: `settlement` sayacında donma bilgisi yalnız acil bekletmede, gerçek kalan süreyle. Alan adları değişmedi. **Doğrulama tur 1 (⚠ PARA):** §9.22 (`RESUME`) ve §9.31 AD31 yeni hata 503 `RESTART_RECOVERY_PENDING`; ilk yoklamadan önce süre donuk kalabilir; aynı anda iki yöneticinin bakım değişikliği.)
 
 2027-01-01 (**T230 — kesinti ve bakım sürerken süreler (⚠ PARA), v4.66:** §9.31: AD31 süren kesintinin işlemlerini çözmez ve saymaz; eskimiş "yalnız elle" notu ve ayar ekranından düzenleme notu güncel davranışa göre. Uç, alan ve hata kodu değişmedi. v4.63–v4.65 pazar yeri kolundadır, burada atlandı.)
 
@@ -527,7 +527,7 @@
 
 ## 09_CODING_GUIDELINES.md
 
-2027-01-01 (**T226 — v1.12 (⚠ PARA):** §13.4 düzenli işin geri gelmesi, §13.5 iki kez çalışma kuralı; §13.6 kod ve kurallar bugünkü davranışa çevrildi: yeni süre = çözülme anı + saklanan kalan süre (eski metin donma süresini ekliyordu; T230 doğrulamasının notu); süre telafisi bekleyen işin kuralı.)
+2027-01-01 (**T226 — v1.12 (⚠ PARA):** §13.4 düzenli işin geri gelmesi, §13.5 iki kez çalışma kuralı; §13.6 kod ve kurallar bugünkü davranışa çevrildi: yeni süre = çözülme anı + saklanan kalan süre (eski metin donma süresini ekliyordu; T230 doğrulamasının notu); süre telafisi bekleyen işin kuralı. **Doğrulama tur 1:** §13.4 bekçi önce kendi kilidini alır, kalan sınır yazıldı; §13.5 iki kez çalışmanın ikinci yolu; süre başlatan yönetici ucunun kuralı.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v1.11:** #470: §9.3. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 
@@ -650,7 +650,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2027-01-01 (**T226 (⚠ PARA):** §C.3 TRON cüzdan uyuşmazlığı alarmında yapılacaklar; §J ve §P.4 yeniden başlatmada silinmeyen alarmlar, iki yeni tablo kaydı; §Q.4 giriş süresi; §R.1 ve §R.3 düzenli işler ve bekleyen süre telafisi.)
+2027-01-01 (**T226 (⚠ PARA):** §C.3 TRON cüzdan uyuşmazlığı alarmında yapılacaklar; §J ve §P.4 yeniden başlatmada silinmeyen alarmlar, iki yeni tablo kaydı; §Q.4 giriş süresi; §R.1 ve §R.3 düzenli işler ve bekleyen süre telafisi. Doğrulama tur 1: telafi beklerken bekletme kaldırma ve bakım kapatma reddedilir.)
 
 2027-01-01 (**İkinci kopyanın doğrulama notu (S4-1, ⚠ PARA):** §K.4'e kollar birleşince aralık betiğinin eski damgalı geçişleri atladığı yazıldı: `--idempotent` betiği kullanılır, geçiş sayısı denetlenir.)
 

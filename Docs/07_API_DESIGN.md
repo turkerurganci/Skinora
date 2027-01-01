@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226: §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner. Uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner; §9.22 ve §9.31, süre telafisi beklerken 503 `RESTART_RECOVERY_PENDING`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2536,6 +2536,8 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 İşlem `previousStatus`'a döner. Timeout freeze kalkar, kalan süre korunarak `expiresAt` ileri kaydırılır. **T176 (⚠ PARA):** dondurma sırasında kesinleşmiş ödeme varsa hemen işlenir; `status` ödeme işlendikten sonraki durumdur (ör. `SELLER_CONFIRMED`'de dondurulmuş işlemde `PAYMENT_RECEIVED`). **T178 (⚠ PARA):** satıcı ödemesi dondurma sırasında zincirde onaylandıysa işlem hemen tamamlanır ve `status` `COMPLETED` döner. Tamamlanma o anda yazılamazsa cevap yine 200'dür (`ITEM_DELIVERED`); dakikalık tarama tamamlar.
 
+**Süre hemen yürümeyebilir (T230, T226, ⚠ PARA):** işlemin aşamasını kapsayan bir kesinti ya da bakım sürüyorsa, ya da açılıştan beri o servis henüz yoklanmadıysa süre donuk kalır; kaynak bitince ya da ilk sağlam yoklamada kendiliğinden yürür (05 §4.4).
+
 **CANCEL response (200) `data`:**
 ```json
 {
@@ -2557,7 +2559,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 > **Tasarım kararı:** ITEM_DELIVERED → EMERGENCY_HOLD → CANCEL zinciri yasaktır. Bu, AD19'daki "ITEM_DELIVERED'da standart iptal uygulanamaz" kuralıyla tutarlıdır. Admin bu durumda yalnızca RESUME yapabilir; exceptional resolution (ör. yanlış item teslimi) ayrı bir süreçle ele alınır. **(WP5)** Bu yetkilendirilmiş "ayrı süreç" admin dispute çözümüdür (AD29 §9.30): ITEM_DELIVERED'da açılan WRONG_ITEM/DELIVERY dispute'u buyer-favor çözüldüğünde işlem `AdminResolveRefund` ile `REFUNDED`'a geçer (alıcıya iade). Fiziksel item geri-alma WP6/manuel kapsamındadır.
 
-**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T176 — işlem o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*
+**Hatalar:** 409 `NOT_ON_HOLD`, 400 `VALIDATION_ERROR`, 422 `CANNOT_CANCEL_DELIVERED_HOLD` (ITEM_DELIVERED hold'unda CANCEL denemesi), 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T176 — işlem o sırada değişti; hiçbir şey yazılmaz, yeniden denenir)*, 503 `RESTART_RECOVERY_PENDING` *(T226, ⚠ PARA — yalnız `RESUME`: backend'in kapalı kaldığı süre işlemlere henüz eklenemedi; hold sürer, hiçbir şey yazılmaz, az sonra yeniden denenir. Süre başlatmayan `CANCEL` açıktır)*
 
 ### 9.22a AD19d — `POST /admin/transactions/hold-by-user/:userId`
 
@@ -2823,9 +2825,11 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 ```
 `affectedTransactions` = çözülen işlem sayısı. Süren kesinti nedeniyle donuk kalanlar sayılmaz.
 
-> **Süren kesinti (T230, ⚠ PARA):** sistemin algıladığı bir Steam ya da ağ kesintisi sürüyorsa onun kapsadığı işlemler çözülmez, kesinti bitince kendiliğinden yürür. "Yine de çöz" seçeneği yoktur. Ağ bakımı kapanırken yalnız kesintisi süren ağın işlemleri donuk kalır.
+> **Süren kesinti (T230, ⚠ PARA):** sistemin algıladığı bir Steam ya da ağ kesintisi sürüyorsa onun kapsadığı işlemler çözülmez, kesinti bitince kendiliğinden yürür. "Yine de çöz" seçeneği yoktur. Ağ bakımı kapanırken yalnız kesintisi süren ağın işlemleri donuk kalır. **T226:** son yoklaması hatalı olan ve açılıştan beri henüz yoklanmamış servis de sürüyor sayılır; kararı bir sonraki yoklama verir.
 
-**Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 401.
+**Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 401, 503 `RESTART_RECOVERY_PENDING` *(T226, ⚠ PARA — backend'in kapalı kaldığı süre işlemlere henüz eklenemedi; bakım açık kalır, hiçbir şey yazılmaz, az sonra yeniden denenir)*.
+
+> **Aynı anda iki yönetici (T226):** AD30 ve AD31 bir ödeme ya da yoklamayla çakışırsa sunucu bir kez kendisi yineler. Bu arada başka bir yönetici bakım ayarını değiştirdiyse istek hata verir ve hiçbir şey yazmaz; onun kararı geçerli kalır.
 
 > **Audit:** AD30/AD31 her ikisi de `MAINTENANCE_MODE_CHANGED` audit satırı yazar (`EntityType=Maintenance`, `EntityId`=yeni tip, eski/yeni dört ayar + işlem sayısı). 05 §4.4 "maintenance mode giriş/çıkış AuditLog'a kaydedilir".
 
