@@ -297,4 +297,15 @@ public sealed record BlockchainSidecarBalancesResult(
 {
     public static readonly BlockchainSidecarBalancesResult Unavailable =
         new(BlockchainSidecarStatus.Unavailable, null, null);
+
+    /// <summary>
+    /// T229 — <see cref="Unavailable"/> because the service is not open yet:
+    /// nothing listens at its address, or it has not read its first final block.
+    /// An error of a service that answers is never this.
+    /// </summary>
+    public static readonly BlockchainSidecarBalancesResult NotReady =
+        Unavailable with { ServiceNotReady = true };
+
+    /// <summary>See <see cref="NotReady"/>.</summary>
+    public bool ServiceNotReady { get; init; }
 }
