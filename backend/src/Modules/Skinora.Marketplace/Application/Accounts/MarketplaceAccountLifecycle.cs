@@ -22,8 +22,18 @@ public sealed class MarketplaceAccountLifecycle : IMarketplaceAccountLifecycle
         _listings = listings;
     }
 
+    /// <remarks>
+    /// Before the lock, in a scope of its own, and it waits for whoever holds the row: as with
+    /// <c>ItemReservationGuard.PrepareAsync</c>, its deadlocks are not the closing's to fail on (T194).
+    /// </remarks>
     public Task EnsureAsync(Guid userId, CancellationToken cancellationToken) =>
-        _accounts.EnsureAsync(userId, cancellationToken);
+        DeadlockRetry.RunAsync(
+            async ct =>
+            {
+                await _accounts.EnsureAsync(userId, ct);
+                return true;
+            },
+            cancellationToken);
 
     public Task LockAsync(Guid userId, CancellationToken cancellationToken) =>
         _accounts.LockAsync([userId], cancellationToken);

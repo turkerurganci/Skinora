@@ -1,3 +1,4 @@
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Outbox;
@@ -26,8 +27,12 @@ public sealed record JobChain(string Name, Type JobType, Func<IBackgroundJobSche
         "heartbeat", typeof(IHeartbeatJob),
         s => s.Enqueue<IHeartbeatJob>(j => j.TickAsync()));
 
+    public static readonly JobChain MarketplaceOrderDeadline = new(
+        "marketplace-order-deadline", typeof(IMarketplaceOrderDeadlineJob),
+        s => s.Enqueue<IMarketplaceOrderDeadlineJob>(j => j.RunAndRescheduleAsync()));
+
     /// <summary>Every self-rescheduling job. One that is not listed is neither kept single nor revived.</summary>
-    public static readonly IReadOnlyList<JobChain> All = [Outbox, DeadlineScanner, Heartbeat];
+    public static readonly IReadOnlyList<JobChain> All = [Outbox, DeadlineScanner, Heartbeat, MarketplaceOrderDeadline];
 
     public static JobChain? Of(Type? jobType) => All.FirstOrDefault(c => c.JobType == jobType);
 }

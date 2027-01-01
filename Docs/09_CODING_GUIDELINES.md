@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.11** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — §9.3 dağıtıcı altında çalışan tüketicinin kuralları (⚠ PARA): kaydı dağıtıcı yapar, yarım kayıt düşer. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.12** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T194: §13.4 dördüncü zincir, `MarketplaceOrderDeadlineJob`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1444,7 +1444,7 @@ Bu pattern `SendTimeoutWarningAsync` için de geçerlidir — handler çalışı
 
 ### 13.4 Outbox Dispatcher — Kendini Yenileyen İşler
 
-Hangfire recurring job'lar cron bazlı çalışır — minimum granülarite pratikte dakikadır. Saniye bazlı polling gerektiren işler için **self-rescheduling delayed job** pattern'i kullanılır: iş, turunun sonunda kendini yeniden `Schedule` eder. Bir tur bir **halka**, art arda halkalar bir **zincirdir**. Bugün üç zincir var: `OutboxDispatcher` (5 sn), `DeadlineScannerJob` ve `HeartbeatJob` (30 sn).
+Hangfire recurring job'lar cron bazlı çalışır — minimum granülarite pratikte dakikadır. Saniye bazlı polling gerektiren işler için **self-rescheduling delayed job** pattern'i kullanılır: iş, turunun sonunda kendini yeniden `Schedule` eder. Bir tur bir **halka**, art arda halkalar bir **zincirdir**. Bugün dört zincir var: `OutboxDispatcher` (5 sn), `DeadlineScannerJob`, `HeartbeatJob` ve `MarketplaceOrderDeadlineJob` (30 sn; T194).
 
 ```csharp
 public async Task ProcessAndRescheduleAsync()

@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.65** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T193: §13.7 MK5 ve MK19 kodda; tekrar gelen istek, hata kodları ve sıradaki teklif netleşti. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T194: §13.7 MK23 ve MK24 kodda; §9.24 liste taraması onay bekleyen siparişleri de kapatır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2673,7 +2673,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 ### 9.24 AD23 — `POST /admin/sanctions/addresses`
 
-> **Hedef (pazar yeri, §13.9; kodda yok):** onay bekleyen siparişlere sabitlenmiş adresler de taranır (T194). P2P işlemleri T177'den beri taranır (aşağıda).
+> **Pazar yeri (T194, ⚠ GÜVENLİK):** onay bekleyen siparişlere sabitlenmiş adresler de taranır: adresin sahibi işaretlenir, sipariş `ACCOUNT_RESTRICTED` ile kapanır (05 §12.6). Sahibi, adres listeye girdikten **sonra** kapanmış siparişlerde de aranır: sipariş arada kapansa da (süre işi, ret, vazgeçme) işaret kaçmaz. Sahibi işaretlenemeyen ya da kapanamayan sipariş kalırsa istek 500 `INTERNAL_ERROR` döner; yinelenince kalan sahip işaretlenir, kalan sipariş kapanır. Adres listeye girmeden 1 dakikadan daha önce kapanmış sipariş kimseyi işaretletmez; son 1 dakikada kapanan sayılır, çünkü kapanış anı işlemin başında yazılır.
 
 **Amaç:** Listeye yeni yaptırımlı adres ekleme. Permission: `MANAGE_SANCTIONS`.
 
@@ -3344,7 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; **MK5 ve MK19 kodda (T193)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; **MK5 ve MK19 kodda (T193)**; **MK23 ve MK24 kodda (T194)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3994,6 +3994,13 @@ Yaptırım ve hesap işareti, karşı tarafa olağan bir engelle **aynı kodu** 
 | Tekrar gelirse | Kendi reddiyle kapanmışsa aynı 200; sayaç ikinci kez artmaz | Aynı |
 | Hatalar | 409 `ORDER_NOT_OPEN`, 403 `NOT_ORDER_SELLER`, 404 | 409 `ORDER_NOT_OPEN` (satıcı o an onayladıysa da: alıcı artık T7 ile iptal eder), 403 `NOT_ORDER_BUYER`, 404 |
 
+**Kodda netleşenler (T194; öneriyle kaydedildi — ⚠):**
+
+- Süresi dolmuş ama henüz kapatılmamış siparişte istek siparişi **sürenin** nedeniyle kapatır ve 409 `ORDER_NOT_OPEN` döner; sayaç isteği yapanın sayılmaz.
+- Saati durmuş siparişte ve pazar yeri kapalıyken iki uç da çalışır. Askıdaki hesap 403 `ACCOUNT_SUSPENDED`, kapatılmış hesap 401 alır.
+- MK24, kapanan siparişte de `remainingWithdrawals` döner; yasak bu istekle başladıysa 0'dır. MK23'ün cevabında `listing` ilanın son hâlini taşır.
+- Hesap satırı 30 saniyede alınamazsa ya da kilitlenme üç kez yinelenirse 503 `MARKET_BUSY` (5 saniye).
+
 ### 13.8 Yönetici Uçları (S32)
 
 Okuma `VIEW_MARKET`, karar `MANAGE_MARKET` ister; aksi yazılıdır. Yönetici cevapları SteamID ve ham ad taşır, §13.3 bunlara uygulanmaz. Her karar denetim kaydına yazılır (06 §9.9).
@@ -4062,7 +4069,7 @@ P2P isteği ve cevabı aşağıdakiler dışında değişmez.
 | **AD1** | `summaryCards.pendingMarketReviews` |
 | **AD6**, **AD7** | `channel` alanı, AD6'da `channel` süzgeci. AD7'de sipariş no, süreler, `payoutState` |
 | **AD16** | `market` bölümü: ilan sayıları, siparişler, satış yasağı olayları, alıcı sınırları ve yasakları, ölçüler |
-| **AD23** | Yan etki: onay bekleyen siparişlere ve pazar yeri işlemlerine sabitlenmiş adresler de taranır (05 §12.6). P2P tarafı yapıldı (T177, §9.24) |
+| **AD23** | Yan etki: onay bekleyen siparişlere ve pazar yeri işlemlerine sabitlenmiş adresler de taranır (05 §12.6). Yapıldı (T177, T194; §9.24) |
 | **AD19** | Pazar yeri işleminde iade, işlemin toplamından değil gelen ve iade edilmemiş paradan hesaplanır; her ödeme satırı ayrı iade edilir, tutma sırasında gelen ve zamanı bilinmeyen ödeme dahil (05 §12.7). P2P işleminde bugünkü gibi |
 | **AD38** | S22 için ağ başına `marketPayoutsPendingTotal` (sırada ve yönetici onayında). Sırada bekleyenin ödeme kaydı oluşmadığı için AD40'ta görünmez; onay bekleyen AD40'ın `marketPayouts` dizisindedir. Ayrıca ortak tavanda bekleyen P2P ödemeleri: `p2pPayoutsWaitingCount`, `p2pPayoutsWaitingTotal`, `p2pPayoutsWaitingOldestAt` (AD63 ile aynı kaynak: 05 §12.10 "Tavanda bekleyen", sıcak cüzdandan çıkan P2P iadeleri dahil; pazar yeri kapalıyken de döner) |
 | **AD40** | Yeni dizi `marketPayouts[]`: yönetici onayı bekleyen pazar yeri ödemeleri — `orderId`, `number`, `network`, `amount`, `toAddress`, `eligibleAt`, `blockReason`. Sıra `eligibleAt`, en çok 200. Onayı AD64'tür. Var olan `rows[]` ve AD41 aynı kalır (pazar yeri iadeleri `rows[]` içindedir); AD41 engelli satırda bugünkü gibi engel nedenini 409 kodu olarak döner, aşağıdaki yeni neden de bu kodlara eklenir. `blockReason`'a yeni değer `DESTINATION_SANCTIONED` (`rows[]` için yapıldı: T177, §9.35): hedef adres yaptırım listesinde. Bu nedenle bekleyen satır onaylı olsa da listede kalır ve onaylanamaz; adres listeden çıkınca kendiliğinden gider |

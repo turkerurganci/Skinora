@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
@@ -165,6 +166,45 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         return answers;
     }
 
+    /// <summary>MK23 and MK24 (T194): a stranger, the wrong party, the right one, once more, and the other one too late.</summary>
+    private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> StoppingRequestsAsync()
+    {
+        var answers = new List<(string, HttpStatusCode, Answer)>();
+        async Task<Guid> OrderAsync(Guid buyerId)
+        {
+            var order = MarketplaceSeed.Order(_offer, buyerId);
+            await ChangeAsync(async db =>
+            {
+                db.Add(order);
+                await db.SaveChangesAsync();
+                await db.Set<MarketplaceListing>().Where(l => l.Id == _offer.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.Status, MarketplaceListingStatus.RESERVED)
+                    .SetProperty(l => l.CloseReason, (MarketplaceListingCloseReason?)null)
+                    .SetProperty(l => l.ClosedAt, (DateTime?)null)
+                    .SetProperty(l => l.ActiveOrderId, order.Id));
+            });
+            return order.Id;
+        }
+        async Task Stop(string what, HttpStatusCode expected, Guid orderId, Guid? userId) => answers.Add(
+            ($"market/ {what} {expected}", expected,
+                await SendAsync(HttpMethod.Post, $"market/orders/{orderId}/{what}", null, userId)));
+
+        await ChangeAsync(db => db.Set<MarketplaceOrder>().Where(o => o.Status == MarketplaceOrderStatus.AWAITING_SELLER)
+            .ExecuteDeleteAsync());
+        var withdrawn = await OrderAsync(_lateBuyer.Id);
+        foreach (var what in new[] { "reject", "withdraw" })
+        {
+            await Stop(what, HttpStatusCode.Unauthorized, withdrawn, null);
+            await Stop(what, HttpStatusCode.NotFound, withdrawn, _otherSeller.Id);
+            await Stop(what, HttpStatusCode.Forbidden, withdrawn, what == "reject" ? _lateBuyer.Id : _offer.SellerId);
+        }
+        await Stop("withdraw", HttpStatusCode.OK, withdrawn, _lateBuyer.Id);
+        await Stop("withdraw", HttpStatusCode.OK, withdrawn, _lateBuyer.Id);
+        await Stop("reject", HttpStatusCode.Conflict, withdrawn, _offer.SellerId);
+        await Stop("reject", HttpStatusCode.OK, await OrderAsync(_lateBuyer.Id), _offer.SellerId);
+        return answers;
+    }
+
     /// <summary>Every kind of answer the public endpoints give.</summary>
     private async Task<List<(string Name, HttpStatusCode Expected, Answer Answer)>> RequestsAsync()
     {
@@ -201,6 +241,7 @@ public class MarketPrivacyContractTests : MarketReadTestBase
         answers.AddRange(await PanelRequestsAsync(_otherSeller.Id, removed: HttpStatusCode.NotFound));
         answers.AddRange(await BuyingRequestsAsync());
         answers.AddRange(await PanelRequestsAsync(_seller.Id));
+        answers.AddRange(await StoppingRequestsAsync());
         foreach (var path in new[] { "market/status", "market/products", product, seller })
             await Ask(path, HttpStatusCode.Forbidden, country: Banned);
         for (var i = 0; i < 60; i++)

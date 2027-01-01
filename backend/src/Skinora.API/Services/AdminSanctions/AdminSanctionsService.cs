@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Blockchain;
@@ -27,6 +28,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
     private readonly ISanctionsViolationHandler _violations;
     private readonly TimeProvider _clock;
     private readonly ILogger<AdminSanctionsService> _logger;
+    private readonly IRestrictedOrders? _marketOrders;
 
     public AdminSanctionsService(
         AppDbContext db,
@@ -34,7 +36,8 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         IWalletAddressValidator addressValidator,
         ISanctionsViolationHandler violations,
         TimeProvider clock,
-        ILogger<AdminSanctionsService> logger)
+        ILogger<AdminSanctionsService> logger,
+        IRestrictedOrders? marketOrders = null)
     {
         _db = db;
         _audit = audit;
@@ -42,6 +45,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         _violations = violations;
         _clock = clock;
         _logger = logger;
+        _marketOrders = marketOrders;
     }
 
     public async Task<PagedResult<SanctionedAddressDto>> ListAsync(
@@ -250,7 +254,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         // 06 §3.25 retroaktif eşleşme: yeni adres mevcut kullanıcıların aynı
         // ağdaki ödeme ya da iade adresiyle (UserWalletAddress, T146) eşleşirse
         // fraud flag + emergency hold cascade tetikle (07 §9.24 "Yan etkiler").
-        await ScanOwnersAsync(network, address, source);
+        await ScanOwnersAsync(network, new ActiveListing(address, source, entity.ListedAt, entity.CreatedAt));
 
         var dto = MapDto(entity, new Dictionary<Guid, string>());
         if (entity.AddedByAdminId.HasValue)
@@ -330,7 +334,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
     private async Task<AddSanctionedAddressOutcome> RescanListedAsync(
         BlockchainNetwork network, ActiveListing listed)
     {
-        await ScanOwnersAsync(network, listed.Address, listed.Source);
+        await ScanOwnersAsync(network, listed);
         return Fail(AddSanctionedAddressStatus.AlreadyListed,
             "Address is already on the active sanctions list.");
     }
@@ -345,8 +349,9 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
     /// when the request is cancelled, and not when one owner fails. The others
     /// are still done, then the request fails so that the admin repeats it.
     /// </remarks>
-    private async Task ScanOwnersAsync(BlockchainNetwork network, string address, string source)
+    private async Task ScanOwnersAsync(BlockchainNetwork network, ActiveListing listed)
     {
+        var (address, source) = (listed.Address, listed.Source);
         var scanToken = CancellationToken.None;
         var candidates = await _db.Set<UserWalletAddress>()
             .AsNoTracking()
@@ -354,6 +359,13 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             .Select(w => new { w.UserId, w.Address })
             .ToListAsync(scanToken);
 
+        // T194 (05 §12.2 row 11, ⚠ GÜVENLİK) — a marketplace order keeps the address it was
+        // given, also once it has closed: whoever closes it, this scan or a later one must still
+        // find its owner. Before the transactions: an order that is approved in this moment is
+        // seen here as an order, or below as the transaction it has become.
+        IEnumerable<Guid> orderOwnerIds = _marketOrders is null
+            ? []
+            : await _marketOrders.FindAddressOwnersAsync(network, address, listed.Since, scanToken);
         // A transaction keeps the address it was given even after the user
         // changes their profile, so the pinned ones are read too.
         var pinnedOwnerIds = await FindPinnedOwnersAsync(network, address, scanToken);
@@ -364,6 +376,7 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             .Where(w => string.Equals(w.Address, address, StringComparison.Ordinal))
             .Select(w => w.UserId)
             .Union(pinnedOwnerIds)
+            .Union(orderOwnerIds)
             .ToList();
 
         var failed = 0;
@@ -384,7 +397,25 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
             }
         }
 
-        if (failed == 0) return;
+        // After the owners, whatever became of them: the address alone is reason enough.
+        var ordersLeft = false;
+        try
+        {
+            if (_marketOrders is not null) await _marketOrders.CloseForAddressAsync(network, address, scanToken);
+        }
+        catch (Exception ex)
+        {
+            ordersLeft = true;
+            _db.ChangeTracker.Clear();
+            _logger.LogError(
+                "SANCTIONS SCAN — waiting marketplace orders with the listed {Network} address could not be closed: {ErrorType}.",
+                network, ex.GetType().Name);
+        }
+
+        if (failed == 0 && !ordersLeft) return;
+        if (failed == 0)
+            throw new InvalidOperationException(
+                "The address is listed, but not every waiting marketplace order with it could be closed. Repeat the request to finish the scan.");
 
         _logger.LogError(
             "SANCTIONS SCAN INCOMPLETE — {Failed} of {Total} owners of a listed {Network} address could not be processed; repeat the AD23 request to finish the scan.",
@@ -439,10 +470,19 @@ public sealed class AdminSanctionsService : IAdminSanctionsService
         => await _db.Set<SanctionedAddress>()
             .AsNoTracking()
             .Where(s => s.IsActive && s.Network == network && s.Address == address)
-            .Select(s => new ActiveListing(s.Address, s.Source))
+            .Select(s => new ActiveListing(s.Address, s.Source, s.ListedAt, s.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
-    private sealed record ActiveListing(string Address, string Source);
+    /// <param name="ListedAt">A source's own date may lie years before the row (06 §3.25).</param>
+    /// <param name="CreatedAt">Empty (0001-01-01) in rows written before T172m.</param>
+    private sealed record ActiveListing(string Address, string Source, DateTime ListedAt, DateTime CreatedAt)
+    {
+        /// <summary>
+        /// When this row came into force. An address taken off the list and put on it again has a
+        /// new row, so the time before it is never counted in.
+        /// </summary>
+        public DateTime Since => CreatedAt > ListedAt ? CreatedAt : ListedAt;
+    }
 
     private static AddSanctionedAddressOutcome Fail(
         AddSanctionedAddressStatus status, string message)

@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.76** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T193: §9.6 siparişin tutar ve eşya kuralı kodda; §9.7 iki Redis anahtarı. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.77** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T194: §9.6 iki kural kodda; §9.10 alıcı yasağından önceki kapanışlar sayılmaz. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -57,7 +57,7 @@ Bu doküman, Skinora platformundaki tüm veri yapılarını tanımlar. Entity'le
 | 39 |  | **MarketplaceReview** *(T182 — §3.35)* | İlan ya da satıcı incelemesi |
 | 40 |  | **MarketplaceSellerFault** *(T182 — §3.36)* | Satış yasağı sayacının olayları |
 
-> **Pazar yeri (hedef):** tablolar T182 ile geldi (33–40), ilanı T190, siparişi T193 yazar; onay ve sonrası henüz yok. Bekleyen alanlar ve bildirim türleri §9'dadır.
+> **Pazar yeri (hedef):** tablolar T182 ile geldi (33–40), ilanı T190, siparişi T193 yazar, onaydan önce T194 kapatır; onay ve sonrası henüz yok. Bekleyen alanlar ve bildirim türleri §9'dadır.
 
 ### 1.2 İlişki Diyagramı
 
@@ -2006,7 +2006,7 @@ Kullanıcı başına tam bir satır; kullanıcı kaydıyla aynı veritabanı iş
 | `InventoryPrivatePeriodId` | guid | NULL | Art arda kapanışların tek olay sayılması için |
 | `SalesBannedUntil` | datetime | NULL | Satış yasağının sonu |
 | `SalesFaultsCountedFrom` | datetime | NULL | Sayaç bu andan sonraki olayları sayar; yasağın bitiş anı yazılır |
-| `BuyerBannedUntil` | datetime | NULL | Alıcı yasağının sonu; yalnız pazar yerini etkiler |
+| `BuyerBannedUntil` | datetime | NULL | Alıcı yasağının sonu; yalnız pazar yerini etkiler. Bu andan önceki kapanışlar bir daha sayılmaz; elle kaldırmak için boşaltılmaz, şimdiye çekilir (T194, ⚠) |
 | `ActiveSellerReviewId` | guid | NULL, FK → MarketplaceReview | Dolu = satıcı incelemesi sürüyor ya da onaylanmadı; ilanlar gizli |
 | `VolumeRuleExemptUntil` | datetime | NULL | Onaylanan incelemeden sonra yüksek hacim kuralının uygulanmadığı sürenin sonu |
 | `TradeEligibility` | string(20) | NOT NULL, DEFAULT `UNKNOWN` | §2.42. Takas uygunluğunun **son bilinen** sonucu. Liste buna, sipariş taze kontrole bakar (02 §24.2). `UNKNOWN` ilanı gizler: ilk yayında zaten taze kontrol yapılır |
@@ -2788,8 +2788,8 @@ Pazar yeri tablolarının satırları **geldi** (T182); her CHECK, NULL gelen al
 | MarketplaceListing | `PendingCloseReason` yalnız `RESERVED`'da doludur; değeri yalnız `ADMIN_REMOVED` ya da `REVIEW_REJECTED`'dır | T192 — **kodda** (`ListingTransitions`; test `ListingTransitionsTests`, `MarketplaceDecisionsTests`) |
 | MarketplaceReview | `HIGH_VOLUME` yalnız satıcı incelemesindedir (`ListingId` boş); `Reasons`'ta §2.39 dışında bayrak yoktur | T192 — **kodda** (`ListingTransitions`, `SellerVolumeRule`; test `Only_A_Listings_Own_Reasons_Open_Its_Review`) |
 | MarketplaceOrder | ⚠ PARA: `CommissionRate` ve `NetworkFeeAmount` eksi olmaz; komisyon §8.3'teki gibi orandan hesaplanır; satıcı ve eşya numarası ilanınkiyle aynıdır | T193 — **kodda** (`OrderQuote`, `OrderPlacer`; test `OrderRulesTests`, `Every_Field_Is_Fixed_And_Stays_When_Everything_Behind_It_Changes`, `A_Broken_Network_Fee_Opens_No_Order`) |
-| MarketplaceOrder | `TimeoutFreezeReason` yalnız `MAINTENANCE` ya da `STEAM_OUTAGE`'dır | T194 |
-| MarketplaceSellerFault | `PeriodId` `NO_RESPONSE` ve `INVENTORY_PRIVATE`'ta doludur, öteki türlerde boştur. Boş bırakılırsa aynı dönem birden çok olay sayılır | T194 |
+| MarketplaceOrder | `TimeoutFreezeReason` yalnız `MAINTENANCE` ya da `STEAM_OUTAGE`'dır | T194 — **kodda** (`WaitingOrderTimeouts`; test `Only_The_Two_Stops_Stop_And_Only_What_Waits`) |
+| MarketplaceSellerFault | `PeriodId` `NO_RESPONSE` ve `INVENTORY_PRIVATE`'ta doludur, öteki türlerde boştur. Boş bırakılırsa aynı dönem birden çok olay sayılır | T194 — **kodda** (`SellerFaults`; test `One_Period_Is_One_Event_And_One_Notice`) |
 | MarketplaceOrder | ⚠ PARA: `PayoutQueuedAt` yalnız `CONVERTED` siparişte dolar | T201 |
 
 **Performans:**
@@ -2915,7 +2915,7 @@ Ayar değişikliği bugünkü `SYSTEM_SETTING_CHANGED`, pazar yeri ödemesinin o
 |---|---|
 | Satıcının açık siparişi | `Transaction`: `MARKETPLACE`, `SELLER_CONFIRMED` + `PAYMENT_RECEIVED` |
 | Alıcının açık siparişi | `AWAITING_SELLER` siparişleri + `SELLER_CONFIRMED` pazar yeri işlemleri |
-| Alıcının günlük sınırı | Son 24 saatte `BUYER_WITHDREW` / `BUYER_SIDE_BLOCK` ile kapanan siparişler |
+| Alıcının günlük sınırı | Son 24 saatte **ve `BuyerBannedUntil`'den sonra** `BUYER_WITHDREW` / `BUYER_SIDE_BLOCK` ile kapanan siparişler (T194; alttaki satırda da) |
 | Pazar yeri iptal limiti | Son 24 saatte `CANCELLED_BUYER` ya da ödeme alınmadan (`PaymentReceivedAt` boş) `CANCELLED_TIMEOUT` olan pazar yeri işlemleri, alıcı olarak |
 | Yüksek hacim (pazar yeri kararı) | P2P işlemleri bugünkü tanımla (`CreatedAt` pencerede, ödenmemiş olan dahil) + `PaymentReceivedAt` penceredeki pazar yeri işlemleri; pencere başı dahil, tutar `TotalAmount` (T192) |
 | Uyuyan hesap | P2P kararı `P2PCompletedTransactionCount`; pazar yeri kararı `CompletedTransactionCount` |

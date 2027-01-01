@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.Tests.Integration.NetworkDimension;
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Domain;
@@ -33,7 +34,7 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
     static SelfReschedulingChainTests() => NetworkDimensionTestSupport.RegisterAllModules();
 
     public static TheoryData<Type> Chains() =>
-        [typeof(IOutboxDispatcher), typeof(IDeadlineScannerJob), typeof(IHeartbeatJob)];
+        [typeof(IOutboxDispatcher), typeof(IDeadlineScannerJob), typeof(IHeartbeatJob), typeof(IMarketplaceOrderDeadlineJob)];
 
     /// <summary>
     /// Hangfire keeps its log provider in a static. Another test's host leaves its own

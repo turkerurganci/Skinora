@@ -15,7 +15,7 @@ namespace Skinora.API.Controllers;
 /// T182 — the marketplace's order endpoints for the two parties (07 §13,
 /// MK5, MK15, MK19–MK24).
 /// </summary>
-/// <remarks>MK5 and MK19 are here (T193); T194–T196 add the others.</remarks>
+/// <remarks>MK5 and MK19 (T193), MK23 and MK24 (T194); T195 and T196 add the others.</remarks>
 [ApiController]
 [Route("api/v1/market")]
 [Authorize(Policy = AuthPolicies.Authenticated)]
@@ -39,14 +39,28 @@ public sealed class MarketOrdersController : ControllerBase
                 ? Created($"/api/v1/market/orders/{answer.Value!.OrderId}", answer.Value)
                 : Ok(answer.Value));
 
-    /// <summary>The buyer's own answers: nothing in between may keep them.</summary>
+    /// <summary>MK23 — <c>POST /market/orders/:orderId/reject</c>, by the seller.</summary>
+    [HttpPost("orders/{orderId:guid}/reject")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> RejectOrder(
+        [FromServices] IOrderStops stops, Guid orderId, CancellationToken cancellationToken) =>
+        AnswerAsync(sellerId => stops.RejectAsync(sellerId, orderId, cancellationToken), answer => Ok(answer.Value));
+
+    /// <summary>MK24 — <c>POST /market/orders/:orderId/withdraw</c>, by the buyer.</summary>
+    [HttpPost("orders/{orderId:guid}/withdraw")]
+    [RateLimit("user-write")]
+    public Task<IActionResult> WithdrawOrder(
+        [FromServices] IOrderStops stops, Guid orderId, CancellationToken cancellationToken) =>
+        AnswerAsync(buyerId => stops.WithdrawAsync(buyerId, orderId, cancellationToken), answer => Ok(answer.Value));
+
+    /// <summary>The caller's own answers: nothing in between may keep them.</summary>
     private async Task<IActionResult> AnswerAsync<T>(
         Func<Guid, Task<OrderAnswer<T>>> run, Func<OrderAnswer<T>, IActionResult> succeeded) where T : class
     {
         Response.Headers.CacheControl = "no-store";
-        if (!Guid.TryParse(User.FindFirstValue(AuthClaimTypes.UserId), out var buyerId)) return Unauthorized();
+        if (!Guid.TryParse(User.FindFirstValue(AuthClaimTypes.UserId), out var userId)) return Unauthorized();
 
-        var answer = await run(buyerId);
+        var answer = await run(userId);
         if (answer.AccountGone) return Unauthorized();
         if (answer.Refusal is not { } refusal) return succeeded(answer);
 
@@ -71,6 +85,11 @@ public sealed class MarketOrdersController : ControllerBase
             (StatusCodes.Status503ServiceUnavailable, "The account could not be checked with Steam."),
         SellingCodes.ReadLimit => (StatusCodes.Status429TooManyRequests, "Too many Steam reads. Try again later."),
         OrderCodes.AttemptLimit => (StatusCodes.Status429TooManyRequests, "Too many failed attempts. Try again later."),
+
+        OrderCodes.OrderNotFound => (StatusCodes.Status404NotFound, "There is no such order."),
+        OrderCodes.OrderNotOpen => (StatusCodes.Status409Conflict, "The order is no longer open."),
+        OrderCodes.NotSeller => (StatusCodes.Status403Forbidden, "Only the seller can do this."),
+        OrderCodes.NotBuyer => (StatusCodes.Status403Forbidden, "Only the buyer can do this."),
 
         OrderCodes.ListingNotFound => (StatusCodes.Status404NotFound, "There is no such listing."),
         OrderCodes.ListingNotAvailable => (StatusCodes.Status409Conflict, "This offer is no longer for sale."),

@@ -7,6 +7,7 @@ using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Sanctions;
+using Skinora.Users.Application.Account;
 using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Fraud.Application.Sanctions;
@@ -22,11 +23,14 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
 
     private readonly IFraudFlagService _flags;
     private readonly AppDbContext _db;
+    private readonly IMarketplaceAccountLifecycle _marketplace;
 
-    public SanctionsViolationHandler(IFraudFlagService flags, AppDbContext db)
+    public SanctionsViolationHandler(
+        IFraudFlagService flags, AppDbContext db, IMarketplaceAccountLifecycle? marketplace = null)
     {
         _flags = flags;
         _db = db;
+        _marketplace = marketplace ?? NoMarketplaceAccountLifecycle.Instance;
     }
 
     public Task RecordWalletAttemptAsync(
@@ -95,18 +99,32 @@ public sealed class SanctionsViolationHandler : ISanctionsViolationHandler
     /// transactions deadlock. It is done over from fresh data: the user must not
     /// stay unflagged because one of their payouts left in that moment.
     /// </summary>
+    /// <remarks>
+    /// T194 (05 §12.4) — the user's marketplace row is locked before the
+    /// transactions are looked up. An order that becomes a transaction holds the
+    /// same row: either it is done first and the transaction is found and frozen,
+    /// or it comes second and finds the flag. The lock has to be the first of the
+    /// database transaction, so this opens its own and is not called inside one.
+    /// </remarks>
     private async Task FlagAndFreezeAsync(
         Guid userId,
         string details,
         string emergencyHoldReason,
         CancellationToken cancellationToken)
     {
+        if (_db.Database.CurrentTransaction is not null)
+            throw new InvalidOperationException("A sanctions match is recorded outside any open database transaction.");
+
         for (var attempt = 1; ; attempt++)
         {
             try
             {
+                await _marketplace.EnsureAsync(userId, cancellationToken);
+                await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+                await _marketplace.LockAsync(userId, cancellationToken);
                 await StageAsync(userId, details, emergencyHoldReason, cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 return;
             }
             catch (Exception ex) when (attempt < MaxAttempts && LostARace(ex))

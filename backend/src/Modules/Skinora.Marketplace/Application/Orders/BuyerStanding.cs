@@ -15,6 +15,7 @@ namespace Skinora.Marketplace.Application.Orders;
 /// <param name="AwaitingPayment">Approved orders the buyer has not paid.</param>
 /// <param name="Waiting">Orders waiting for their seller, the newest first.</param>
 /// <param name="PreapprovalCloses">See <see cref="BuyerLimits.PreapprovalCloses"/>.</param>
+/// <param name="HasReachedLimit">One of the 24-hour limits is reached and its ban is not written yet (T194).</param>
 public sealed record BuyerStanding(
     User User,
     bool IsFlagged,
@@ -22,6 +23,7 @@ public sealed record BuyerStanding(
     int AwaitingPayment,
     IReadOnlyList<WaitingOrder> Waiting,
     int PreapprovalCloses,
+    bool HasReachedLimit,
     BuyerLimits Limits)
 {
     /// <summary>Why this buyer can order nothing at all now.</summary>
@@ -59,11 +61,16 @@ public sealed record BuyerStanding(
     public static OrderRefusal PendingOrder(WaitingOrder order) =>
         new(OrderCodes.PendingWithSeller, new { orderId = order.Id });
 
-    /// <summary>How often the buyer may still withdraw before the ban.</summary>
-    public int RemainingWithdrawals => Math.Max(0, Limits.PreapprovalCloses - PreapprovalCloses);
+    /// <summary>How often the buyer may still withdraw before the ban; none is left while it runs.</summary>
+    public int RemainingWithdrawals =>
+        BannedUntil is not null ? 0 : Math.Max(0, Limits.PreapprovalCloses - PreapprovalCloses);
 }
 
 public sealed record WaitingOrder(Guid Id, Guid SellerId, Guid ListingId);
+
+/// <summary>T194 — an order that is about to close: the standing is the one right after that.</summary>
+/// <param name="CountsForBuyer">Towards the daily limit (02 §24.6).</param>
+public sealed record EndingOrder(Guid Id, bool CountsForBuyer);
 
 /// <summary>Reads <see cref="BuyerStanding"/> (06 §9.10); again under the account lock.</summary>
 public sealed class BuyerStandingReader
@@ -82,11 +89,20 @@ public sealed class BuyerStandingReader
 
     /// <returns>Null when the account is closed or deleted, or has no marketplace row yet.</returns>
     public async Task<BuyerStanding?> ReadAsync(
-        Guid buyerId, MarketplaceTerms terms, CancellationToken cancellationToken)
+        Guid buyerId, MarketplaceTerms terms, CancellationToken cancellationToken, EndingOrder? ending = null)
     {
         ArgumentNullException.ThrowIfNull(terms);
-        var closedByBuyer = ClosedByBuyer(buyerId, terms.Now);
-        var unpaid = Unpaid(buyerId, terms.Now);
+        // T194 — a written ban has settled everything up to its end: from then on only the ban
+        // is asked, and an order that ends later starts a new count (like the seller's).
+        var bannedUntil = await _db.Set<MarketplaceAccount>().AsNoTracking()
+            .Where(a => a.UserId == buyerId).Select(a => a.BuyerBannedUntil).SingleOrDefaultAsync(cancellationToken);
+        var endingId = ending?.Id;
+        var since = terms.Now - CountedFor;
+        if (bannedUntil > since) since = bannedUntil.Value;
+        // What ends at the very end of a ban does not count either.
+        var closedByBuyer = ClosedByBuyer(
+            buyerId, since, ending is { CountsForBuyer: true } && terms.Now > since ? endingId : null, terms.Now);
+        var unpaid = Unpaid(buyerId, since);
         var flagged = _flaggedAccounts.FlaggedUserIds();
         // A deleted user is left out by the global filter.
         var row = await (
@@ -97,7 +113,6 @@ public sealed class BuyerStandingReader
             {
                 User = user,
                 IsFlagged = flagged.Contains(user.Id),
-                account.BuyerBannedUntil,
                 AwaitingPayment = _db.Set<Transaction>().Count(t => t.BuyerId == user.Id
                     && t.Channel == TransactionChannel.MARKETPLACE && t.Status == TransactionStatus.SELLER_CONFIRMED),
                 PreapprovalCloses = closedByBuyer.Count(),
@@ -106,50 +121,45 @@ public sealed class BuyerStandingReader
         if (row is null) return null;
 
         var waiting = await _db.Set<MarketplaceOrder>().AsNoTracking()
-            .Where(o => o.BuyerId == buyerId && o.Status == MarketplaceOrderStatus.AWAITING_SELLER)
+            .Where(o => o.BuyerId == buyerId && o.Status == MarketplaceOrderStatus.AWAITING_SELLER && o.Id != endingId)
             .OrderByDescending(o => o.CreatedAt)
             .Select(o => new WaitingOrder(o.Id, o.SellerId, o.ListingId))
             .ToListAsync(cancellationToken);
 
         var limits = row.User.CreatedAt > terms.NewAccountSince ? terms.BuyerLimitsNewAccount : terms.BuyerLimits;
-        // Whoever closes the orders writes the ban (T194). The counts are asked here too, so
-        // the limit holds in the moment between the last closing and the ban.
-        DateTime?[] bans =
+        // Whoever closes the orders writes the ban (OrderClosings). The counts are asked here
+        // too, so the limit holds in the moment between the last closing and the ban.
+        DateTime?[] reached =
         [
-            row.BuyerBannedUntil,
             row.PreapprovalCloses < limits.PreapprovalCloses ? null
                 : await UnderLimitAtAsync(closedByBuyer, limits.PreapprovalCloses, cancellationToken),
             row.Unpaid < limits.Unpaid ? null
                 : await UnderLimitAtAsync(unpaid, limits.Unpaid, cancellationToken),
         ];
         return new BuyerStanding(
-            row.User, row.IsFlagged, bans.Where(until => until > terms.Now).Max(), row.AwaitingPayment, waiting,
-            row.PreapprovalCloses, limits);
+            row.User, row.IsFlagged, reached.Append(bannedUntil).Where(until => until > terms.Now).Max(),
+            row.AwaitingPayment, waiting, row.PreapprovalCloses, reached.Any(at => at is not null), limits);
     }
 
     public Task<bool> IsUserPresentAsync(Guid userId, CancellationToken cancellationToken) =>
         _db.Set<User>().AnyAsync(u => u.Id == userId && !u.IsDeactivated, cancellationToken);
 
     /// <summary>When each order the buyer gave up, or could not go on with, was closed.</summary>
-    private IQueryable<DateTime?> ClosedByBuyer(Guid buyerId, DateTime now)
-    {
-        var since = now - CountedFor;
-        return _db.Set<MarketplaceOrder>().AsNoTracking()
-            .Where(o => o.BuyerId == buyerId && o.ClosedAt > since
-                && (o.CloseReason == MarketplaceOrderCloseReason.BUYER_WITHDREW
-                    || o.CloseReason == MarketplaceOrderCloseReason.BUYER_SIDE_BLOCK))
-            .Select(o => o.ClosedAt);
-    }
+    private IQueryable<DateTime?> ClosedByBuyer(Guid buyerId, DateTime since, Guid? endingId, DateTime? now) =>
+        _db.Set<MarketplaceOrder>().AsNoTracking()
+            .Where(o => o.BuyerId == buyerId
+                && (o.Id == endingId
+                    || o.ClosedAt > since
+                    && (o.CloseReason == MarketplaceOrderCloseReason.BUYER_WITHDREW
+                        || o.CloseReason == MarketplaceOrderCloseReason.BUYER_SIDE_BLOCK)))
+            .Select(o => o.Id == endingId ? now : o.ClosedAt);
 
-    private IQueryable<DateTime?> Unpaid(Guid buyerId, DateTime now)
-    {
-        var since = now - CountedFor;
-        return _db.Set<Transaction>().AsNoTracking()
+    private IQueryable<DateTime?> Unpaid(Guid buyerId, DateTime since) =>
+        _db.Set<Transaction>().AsNoTracking()
             .Where(t => t.BuyerId == buyerId && t.Channel == TransactionChannel.MARKETPLACE && t.CancelledAt > since
                 && (t.Status == TransactionStatus.CANCELLED_BUYER
                     || t.Status == TransactionStatus.CANCELLED_TIMEOUT && t.PaymentReceivedAt == null))
             .Select(t => t.CancelledAt);
-    }
 
     /// <summary>When the count falls below the limit again: 24 hours after the last one that is still too many.</summary>
     private static async Task<DateTime?> UnderLimitAtAsync(

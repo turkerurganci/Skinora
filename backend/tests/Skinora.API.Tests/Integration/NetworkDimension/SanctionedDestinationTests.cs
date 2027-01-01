@@ -209,6 +209,17 @@ public sealed class SanctionedDestinationTests : SanctionedDestinationScenario
         Assert.False((await ReloadAsync(tx)).IsOnHold);
     }
 
+    /// <summary>The same of the address in the profile (T194, owed since T177).</summary>
+    [Fact]
+    public async Task A_Profile_Tron_Address_That_Differs_Only_In_Letter_Case_Flags_Nobody()
+    {
+        await SetProfileAddressAsync(Buyer, WalletAddressType.REFUND, BlockchainNetwork.TRON, TronAddress.ToLowerInvariant());
+
+        await ListAddressAsync(BlockchainNetwork.TRON, TronAddress);
+
+        Assert.Empty(await SanctionsFlagsAsync(Buyer));
+    }
+
     /// <summary>
     /// The list row is saved first, so an admin closing the page must not leave
     /// the scan undone.
@@ -438,6 +449,32 @@ public sealed class SanctionedDestinationTests : SanctionedDestinationScenario
         await UnlistAddressAsync(listing);
         Assert.Null((await HeldAsync())[refund.Id]);
         Assert.Null((await ReleaseAsync()).Error);
+    }
+
+    /// <summary>
+    /// AD42 names what the admin can act on: a row that is released already, or not held at all,
+    /// is not explained with the list (T194, owed since T177).
+    /// </summary>
+    [Fact]
+    public async Task A_Release_That_Is_Not_Needed_Says_So_Before_The_List()
+    {
+        async Task<LimitReleaseError?> ReleaseAsync(DateTime? heldAt, DateTime? releasedAt)
+        {
+            var refund = await SeedRowAsync(
+                await SeedPinnedAsync(BlockchainNetwork.TRON, TransactionStatus.CANCELLED_ADMIN),
+                BlockchainTransactionType.LATE_PAYMENT_REFUND,
+                r => (r.DepositRefundLimitHeldAt, r.DepositRefundLimitReleasedAt, r.DepositRefundLimitReleasedByAdminId) =
+                    (heldAt, releasedAt, releasedAt is null ? null : Admin.Id));
+            await using var ctx = CreateContext();
+            return (await Approvals(ctx).ReleaseDailyLimitAsync(Admin.Id, refund.Id, null, CancellationToken.None)).Error;
+        }
+        var now = Start.UtcDateTime;
+        await InsertListingAsync(
+            BlockchainNetwork.TRON, Destination(BlockchainNetwork.TRON, BlockchainTransactionType.LATE_PAYMENT_REFUND));
+
+        Assert.Equal(LimitReleaseError.AlreadyReleased, await ReleaseAsync(now, now));
+        Assert.Equal(LimitReleaseError.RowNotHeld, await ReleaseAsync(null, null));
+        Assert.Equal(LimitReleaseError.DestinationSanctioned, await ReleaseAsync(now, null));
     }
 
     /// <summary>Released first, listed afterwards: the dispatcher's own check is what is left.</summary>

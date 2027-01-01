@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Transactions.Application.Timeouts;
@@ -12,7 +13,8 @@ namespace Skinora.API.BackgroundJobs.Timeouts;
 /// (05 §4.4 + 09 §13.4):
 /// (1) runs <see cref="IRestartRecoveryService"/> once,
 /// (2) primes the heartbeat self-rescheduling chain,
-/// (3) primes the deadline-scanner self-rescheduling chain.
+/// (3) primes the deadline-scanner self-rescheduling chain,
+/// (4) primes the marketplace order deadline chain (T194).
 /// Mirrors <c>OutboxStartupHook</c> so failures during scheduler bring-up are
 /// logged but do not block the API host from starting.
 /// </summary>
@@ -55,10 +57,14 @@ public sealed class TimeoutSchedulerStartupHook : IHostedService
             // Step 3 — deadline scanner self-rescheduling chain.
             var scannerJobId = scheduler.Enqueue<IDeadlineScannerJob>(j => j.ScanAndRescheduleAsync());
             _logger.LogInformation("Deadline scanner chain primed (Hangfire job {JobId}).", scannerJobId);
+
+            // Step 4 — marketplace order deadlines, after the recovery pass for the same reason.
+            var ordersJobId = scheduler.Enqueue<IMarketplaceOrderDeadlineJob>(j => j.RunAndRescheduleAsync());
+            _logger.LogInformation("Marketplace order deadline chain primed (Hangfire job {JobId}).", ordersJobId);
         }
         catch (Exception ex)
         {
-            // Do not block startup — the job chain keeper primes the two chains
+            // Do not block startup — the job chain keeper primes the three chains
             // later (T223). The recovery pass is not repeated: the revived heartbeat
             // renews LastHeartbeat, so the next start no longer sees this outage and
             // its deadlines stay unextended (backlog FailedRecoveryPassIsForgotten).
