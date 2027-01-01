@@ -110,10 +110,12 @@ public sealed class JobChainHost : IAsyncDisposable
         {
             IntervalSeconds = 0.5,
             DelayedJobGraceSeconds = 2,
+            RecurringJobGraceSeconds = 2,
             ChainStoppedAfterSeconds = StoppedAfter.TotalSeconds,
         }));
         services.AddSingleton<IJobChainObserver>(Observed);
         services.AddSingleton<DelayedJobRescuer>();
+        services.AddSingleton<RecurringJobRescuer>();
         services.AddSingleton<JobChainKeeper>();
         services.AddSingleton<JobChainKeeperService>();
         configure?.Invoke(services);

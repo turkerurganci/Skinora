@@ -2660,9 +2660,9 @@ groups:
             oturumunda kalmış olabilir (DEPLOY_RUNBOOK §R).
 
       # Hangfire's poll for delayed (or recurring) jobs is not doing its work.
-      # For the delayed ones the keeper queues them itself, late by 20-30 s; for
-      # the recurring ones nothing does. max_over_time: a pass that found
-      # nothing late between two that did must not restart the 5 minutes.
+      # The keeper queues them itself, late by 20-40 s (the recurring ones since
+      # T226). max_over_time: a pass that found nothing late between two that did
+      # must not restart the 5 minutes.
       - uid: job-scheduler-stalled
         title: Arka Plan İşlerinin Zamanlayıcısı Takıldı
         condition: C
@@ -2702,11 +2702,59 @@ groups:
           summary: 'Hangfire zamanlayıcısı ({{ .Labels.scheduler }}) vakti gelen işleri 5 dakikadır kuyruğa koymuyor'
           description: >-
             Olası neden: kopan bir bağlantının veritabanı oturumu hâlâ açık ve
-            zamanlayıcının kilidini tutuyor. scheduler=delayed ise gecikmeli işleri
-            backend'in bekçisi 20-30 saniye geç de olsa kuyruğa koyar: sistem çalışır ama
-            yedeksizdir. scheduler=recurring ise düzenli işler (ödeme gönderimi, teslim
-            doğrulaması, mutabakat) hiç çalışmıyor, para beklemede. Kilidi tutan oturumu
-            bulup kapatma adımları DEPLOY_RUNBOOK §R içindedir.
+            zamanlayıcının kilidini tutuyor. Gecikmeli işleri (scheduler=delayed) 20-30
+            saniye, düzenli işleri (scheduler=recurring: ödeme gönderimi, teslim doğrulaması,
+            mutabakat) 30-40 saniye geç de olsa backend'in bekçisi kuyruğa koyar: sistem
+            çalışır ama yedeksizdir, bekçi de durursa para bekler. Kilidi tutan oturumu bulup
+            kapatma adımları DEPLOY_RUNBOOK §R içindedir.
+
+      # T226 — Hangfire switches a recurring job off after it failed to queue it
+      # six times in a row. The keeper opens it again within seconds; a job it
+      # cannot open keeps the time fresh and the alarm up. A time, so the first
+      # event fires (see admin-money-alarm-raised).
+      - uid: recurring-job-closed
+        title: Düzenli Bir Arka Plan İşi Kapandı
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [900]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 0s
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Hangfire {{ .Labels.recurring_job }} işini art arda hatadan sonra kapattı'
+          description: >-
+            Kapanan düzenli iş kendiliğinden çalışmaz: ödeme gönderimi, teslim doğrulaması
+            ya da mutabakat durur, para bekler (kaybolmaz). Backend'in bekçisi işi yeniden
+            açar ve hemen kuyruğa koyar; alarm son görülmeden 15 dakika sonra çözülür.
+            Çözülmüyorsa iş açılamıyor ya da yeniden kapanıyor: backend günlüğünde
+            "Recurring job" satırlarındaki hatayı okuyun ve DEPLOY_RUNBOOK §R.3'ü izleyin.
 
 
   # ===========================================================================

@@ -161,9 +161,60 @@ public sealed class JobChainAlarmTests : IDisposable
         await keeper.RunOnceAsync(default);
         Assert.True(SchedulerAlarm("recurring"));
 
+        // T226 — the keeper queued it, so the next passes find nothing late; the
+        // series still holds for a minute, or Prometheus could scrape past it.
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await keeper.RunOnceAsync(default);
+        Assert.True(SchedulerAlarm("recurring"));
+
         new RecurringJobManager(_storage).RemoveIfExists("minute");
+        _clock.Advance(JobChainKeeper.RecurringStallHeld);
         await keeper.RunOnceAsync(default);
         Assert.False(SchedulerAlarm("recurring"));
+    }
+
+    /// <summary>
+    /// T226 — the keeper hands the jobs out itself, so a job that runs every minute
+    /// is late for a moment only. The rule's two-minute window still bridges the gaps.
+    /// </summary>
+    [Fact]
+    public async Task SchedulerStalled_StaysUp_WhileTheKeeperDoesTheSchedulersWork()
+    {
+        var keeper = NewKeeper();
+        new RecurringJobManager(_storage).AddOrUpdate("minute", () => Console.WriteLine(), "* * * * *");
+        _clock.Advance(TimeSpan.FromSeconds(100));
+
+        var lastUp = Now;
+        for (var pass = 0; pass < 60; pass++)
+        {
+            await keeper.RunOnceAsync(default);
+            if (SchedulerAlarm("recurring")) lastUp = Now;
+            Assert.True(Now - lastUp < 120, $"pass {pass}: the series was 0 for {Now - lastUp} s");
+            _clock.Advance(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    /// <summary>T226 — a job Hangfire switched off raises its own alarm, and it ends after the job is open again.</summary>
+    [Fact]
+    public async Task RecurringJobClosed_FiresForAJobHangfireSwitchedOff()
+    {
+        var name = $"closed-{Guid.NewGuid():N}";
+        var keeper = NewKeeper();
+        new RecurringJobManager(_storage).AddOrUpdate(name, () => Console.WriteLine(), "0 3 * * *");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await keeper.RunOnceAsync(default);
+        Assert.False(ClosedAlarm(name));
+
+        SwitchOff(name, error: "System.Exception: the database went away");
+        await keeper.RunOnceAsync(default);
+        Assert.True(ClosedAlarm(name));
+
+        _clock.Advance(TimeSpan.FromMinutes(14));
+        await keeper.RunOnceAsync(default);
+        Assert.True(ClosedAlarm(name));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await keeper.RunOnceAsync(default);
+        Assert.False(ClosedAlarm(name));
     }
 
     [Theory]
@@ -173,6 +224,8 @@ public sealed class JobChainAlarmTests : IDisposable
         "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)")]
     [InlineData("job-scheduler-stalled", "5m",
         "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)")]
+    [InlineData("recurring-job-closed", "0s",
+        "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)")]
     public void Rule_ReadsThePublishedSeries_AsACriticalMoneyAlarm(string uid, string pending, string expression)
     {
         string[] published =
@@ -180,6 +233,7 @@ public sealed class JobChainAlarmTests : IDisposable
             PrometheusJobChainObserver.LastRun.Name,
             PrometheusJobChainObserver.OldestPending.Name,
             PrometheusJobChainObserver.SchedulerStalled.Name,
+            PrometheusJobChainObserver.RecurringClosed.Name,
         ];
         Assert.Contains(published, name => expression.Contains(name, StringComparison.Ordinal));
         var block = RuleBlock(uid);
@@ -194,8 +248,9 @@ public sealed class JobChainAlarmTests : IDisposable
         return new JobChainKeeper(
             _storage,
             new DelayedJobRescuer(_storage, options, _clock, NullLogger<DelayedJobRescuer>.Instance),
+            new RecurringJobRescuer(_storage, options, _clock, NullLogger<RecurringJobRescuer>.Instance),
             _services.GetRequiredService<IServiceScopeFactory>(),
-            new PrometheusJobChainObserver(),
+            new PrometheusJobChainObserver(_clock),
             options,
             _clock,
             NullLogger<JobChainKeeper>.Instance);
@@ -238,9 +293,28 @@ public sealed class JobChainAlarmTests : IDisposable
     private static bool SchedulerAlarm(string scheduler) =>
         PrometheusJobChainObserver.SchedulerStalled.WithLabels(scheduler).Value > Threshold("job-scheduler-stalled");
 
+    private bool ClosedAlarm(string job) =>
+        PrometheusJobChainObserver.RecurringClosed.GetAllLabelValues().Any(l => l[0] == job)
+        && Now - PrometheusJobChainObserver.RecurringClosed.WithLabels(job).Value < Threshold("recurring-job-closed");
+
+    /// <summary>What Hangfire's RecurringJobEntity.Disable leaves behind.</summary>
+    private void SwitchOff(string job, string error)
+    {
+        using var connection = _storage.GetConnection();
+        using var transaction = connection.CreateWriteTransaction();
+        transaction.SetRangeInHash($"recurring-job:{job}", new Dictionary<string, string>
+        {
+            ["NextExecution"] = string.Empty,
+            ["Error"] = error,
+            ["RetryAttempt"] = "5",
+        });
+        transaction.AddToSet("recurring-jobs", job, -1);
+        transaction.Commit();
+    }
+
     private static double Threshold(string uid) =>
         double.Parse(
-            Regex.Match(RuleBlock(uid), @"type: gt\s+params: \[([0-9.]+)\]").Groups[1].Value,
+            Regex.Match(RuleBlock(uid), @"type: [gl]t\s+params: \[([0-9.]+)\]").Groups[1].Value,
             CultureInfo.InvariantCulture);
 
     private static string RuleBlock(string uid)

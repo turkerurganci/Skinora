@@ -88,6 +88,8 @@ public sealed class NotificationAlertingProvisioningTests
         "job-chain-stopped",
         "outbox-not-draining",
         "job-scheduler-stalled",
+        // T226 — a recurring job Hangfire switched off after repeated errors (⚠ PARA)
+        "recurring-job-closed",
         // T220 — an incoming TRON transfer held until its event index is known (⚠ PARA)
         "tron-incoming-transfer-held",
     ];
@@ -139,7 +141,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(45, MoneyRules.Length);
+        Assert.Equal(46, MoneyRules.Length);
     }
 
     [Theory]

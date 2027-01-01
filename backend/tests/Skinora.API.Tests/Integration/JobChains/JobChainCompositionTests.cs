@@ -24,6 +24,7 @@ public sealed class JobChainCompositionTests
         Assert.IsType<PrometheusJobChainObserver>(services.GetRequiredService<IJobChainObserver>());
         Assert.NotNull(services.GetRequiredService<JobChainKeeper>());
         Assert.Equal(20, services.GetRequiredService<IOptions<JobChainKeeperOptions>>().Value.DelayedJobGraceSeconds);
+        Assert.Equal(30, services.GetRequiredService<IOptions<JobChainKeeperOptions>>().Value.RecurringJobGraceSeconds);
         Assert.Equal(120, services.GetRequiredService<IOptions<JobChainKeeperOptions>>().Value.ChainStoppedAfterSeconds);
 
         // The keeper queues overdue jobs: they must not run before the recovery
