@@ -442,6 +442,8 @@
 
 ## 08_INTEGRATION_SPEC.md
 
+2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.91:** §2.5a: `steamcommunity` paketi bağımlılıklardan kaldırıldı; sözleşme testi üretimdeki okuyucuyla koşar. Davranış değişmedi.)
+
 2027-01-01 (**P2P koluna ikinci kopya — v3.90:** T179, T198, T220, #460, #468: §3.1a, §3.3b, §3.3c, §3.4, §3.7, §8, §9.1, §11. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 
 2027-01-01 (**P2P koluna kopya — v3.78:** T178, T180: §3.4, §11.6–§11.8. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)

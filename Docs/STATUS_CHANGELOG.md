@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T224 (⚠ PARA): Steam ve TRON servislerinde paket açıkları; doğrulaması bekliyor.
+
 **Önceki güncelleme:** 2027-01-01 — T230 (⚠ PARA): kesinti ve bakım sürerken süreler adil işler; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T225 (⚠ PARA): kesinti bitince durmuş süreler her durumda yeniden yürür; doğrulaması bekliyor.

@@ -1,6 +1,9 @@
-import type CEconItem from 'steamcommunity/classes/CEconItem.js';
 import { logger as defaultLogger, type Logger } from '../logger.js';
-import type { InventoryFetcher, InventoryFetchResult } from './InventoryService.js';
+import type {
+  InventoryFetcher,
+  InventoryFetchResult,
+  RawInventoryItem,
+} from './InventoryService.js';
 import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
 
 /**
@@ -13,7 +16,9 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
  * hipotezler: User-Agent (paketin gönderdiği Chrome UA ile de 200) · URL biçimi
  * (`start_assetid` boş, sondaki eğik çizgi — üçü de 200) · profil gizliliği ·
  * `STEAM_API_KEY` (bu yol anahtar kullanmıyor). Geriye paketin taşıdığı eski
- * `request` HTTP yığını kaldı; bu adaptör onu devreden çıkarır.
+ * `request` HTTP yığını kaldı; bu adaptör onu devreden çıkardı. Paket T224'te
+ * bağımlılıklardan da kaldırıldı; aşağıda "kütüphane" o paketi
+ * (`steamcommunity@3.50.0`) anlatır.
  *
  * Kütüphanenin gözlenebilir davranışı **birebir** korunur, çünkü
  * `InventoryService` ona göre yazılmış:
@@ -114,7 +119,7 @@ export class HttpInventoryFetcher implements InventoryFetcher {
   }
 
   async fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
-    const items: CEconItem[] = [];
+    const items: RawInventoryItem[] = [];
     let totalInventoryCount: number | null = null;
     let startAssetId: string | undefined;
 
@@ -245,7 +250,7 @@ function indexAssetProperties(
 }
 
 /**
- * `CEconItem` ile aynı gözlenebilir şekli üretir: asset alanları, üstüne
+ * Kütüphanenin `CEconItem`'i ile aynı gözlenebilir şekli üretir: asset alanları, üstüne
  * ÇAKIŞMAYAN description alanları, normalize edilmiş id/instanceid ve boolean
  * bayraklar — artı `getImageURL()` metodu.
  */
@@ -253,7 +258,7 @@ function buildItem(
   asset: SteamAsset,
   description: Record<string, unknown> | undefined,
   assetProperties: unknown,
-): CEconItem {
+): RawInventoryItem {
   const item: Record<string, unknown> = { ...asset };
 
   const id = asset.id ?? asset.assetid;
@@ -280,5 +285,5 @@ function buildItem(
       ? `https://steamcommunity-a.akamaihd.net/economy/image/${iconUrl}/`
       : null;
 
-  return item as unknown as CEconItem;
+  return item as unknown as RawInventoryItem;
 }

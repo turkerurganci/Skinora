@@ -178,7 +178,7 @@ const steamCommunityQueue = new RateLimitedQueue(
 );
 
 // T67 — inventory service wires:
-//   * Anonymous SteamCommunity instance (read-only; profile auth not required)
+//   * Anonymous HTTP inventory reader (read-only; profile auth not required)
 //   * Redis when REDIS_URL is set, else in-memory fallback (dev/test friendly).
 //   * The Community queue above (T120).
 // Tek Redis bağlantısı iki önbelleğe de hizmet eder. İstemci bilerek bir
