@@ -4,8 +4,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Domain;
 using Skinora.Shared.Events;
+using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Tests.Helpers;
 using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.Transfers;
@@ -77,7 +80,8 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
 
     private PaymentRefundToBuyerConsumer NewConsumer(
         AppDbContext db, ILogger<PaymentRefundToBuyerConsumer> logger) =>
-        new(db, _gasFee, GasFeeSettingsBackedNetworkSettings.NewRefundDecisionService(_settings), _alert, _clock, logger);
+        new(db, _gasFee, GasFeeSettingsBackedNetworkSettings.NewRefundDecisionService(_settings), _alert,
+            new StagingOutbox(db), _clock, logger);
 
     [Fact]
     public async Task ValidRefund_QueuesPendingBuyerRefund_WithNetAmountAndGasSnapshot()
@@ -100,6 +104,11 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
         Assert.Equal(string.Empty, refund.FromAddress);
         Assert.Null(refund.NextAttemptAt);
         Assert.Empty(_alert.Raised);
+
+        // T227 — the event the buyer's notification listens to, once.
+        var opened = Assert.Single(await OpenedEventsAsync());
+        Assert.Contains(tx.Id.ToString("D"), opened.Payload);
+        Assert.Contains(BuyerRefundAddress, opened.Payload);
     }
 
     [Fact]
@@ -174,6 +183,7 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
             b => b.TransactionId == tx.Id
                 && b.Type == BlockchainTransactionType.BUYER_REFUND);
         Assert.Equal(1, count);
+        Assert.Single(await OpenedEventsAsync());
     }
 
     [Fact]
@@ -256,6 +266,11 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
         Assert.Equal(1, count);
         Assert.Contains(logger.Entries, e =>
             e.Level == LogLevel.Warning && e.Message.Contains("concurrent insert race"));
+
+        // T227 — the refund is the other delivery's, and so is telling the buyer:
+        // nothing of this one is left for the scope's next save.
+        await raceDb.SaveChangesAsync();
+        Assert.Empty(await OpenedEventsAsync());
     }
 
     [Fact]
@@ -488,6 +503,11 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
         Assert.Equal(2.00m, (await RefundRowAsync(tx)).GasFee);
     }
 
+    private Task<List<OutboxMessage>> OpenedEventsAsync() =>
+        _db.OutboxMessages.AsNoTracking()
+            .Where(m => m.EventType == nameof(PaymentRefundOpenedEvent))
+            .ToListAsync();
+
     private PaymentRefundToBuyerRequestedEvent EventFor(Transaction tx) =>
         new(
             EventId: Guid.NewGuid(),
@@ -603,6 +623,23 @@ public sealed class PaymentRefundToBuyerConsumerTests : IDisposable
             BlockchainNetwork network, string toAddress, decimal amount, StablecoinType token,
             CancellationToken cancellationToken) =>
             Task.FromResult(new ResolvedGasFee(PayoutFee, Source));
+    }
+
+    /// <summary>Stages the message in the consumer's own context, as the API's outbox service does.</summary>
+    private sealed class StagingOutbox(AppDbContext db) : IOutboxService
+    {
+        public Task PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken = default)
+        {
+            db.OutboxMessages.Add(new OutboxMessage
+            {
+                Id = domainEvent.EventId,
+                EventType = domainEvent.GetType().Name,
+                Payload = System.Text.Json.JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
+                Status = OutboxMessageStatus.PENDING,
+                CreatedAt = domainEvent.OccurredAt,
+            });
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class RecordingRefundBlockedAlertService : IRefundBlockedAlertService

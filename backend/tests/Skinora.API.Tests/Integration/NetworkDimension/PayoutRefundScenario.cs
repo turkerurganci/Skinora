@@ -218,6 +218,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             new FixedGasFee(),
             new RefundDecisionService(new GasFeeSettingsProvider(ctx), new BlockchainNetworkSettingsProvider(ctx)),
             new RefundBlockedAlertService(new AuditLogger(ctx, Clock), new OutboxService(ctx), Clock),
+            new OutboxService(ctx),
             Clock,
             NullLogger<PaymentRefundToBuyerConsumer>.Instance);
 

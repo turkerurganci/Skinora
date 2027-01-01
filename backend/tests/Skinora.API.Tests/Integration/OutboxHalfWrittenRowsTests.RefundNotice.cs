@@ -54,7 +54,7 @@ public sealed partial class OutboxHalfWrittenRowsTests
         await using var host = NewHost();
         var refund = await SeedRefundAsync(accepted: true);
         await host.PublishAsync(refund);
-        FailBuyersNotification(host);
+        host.Faults.Fail(PreferenceQuery, nth: 1, _otherUser.Id);
 
         await host.PollAsync();
         await host.PollAsync();

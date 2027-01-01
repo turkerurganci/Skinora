@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
+using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.GasFee;
@@ -63,6 +64,12 @@ namespace Skinora.Transactions.Application.Transfers;
 /// meanwhile, open the refund an admin has just been told to settle by hand. A
 /// new event of the same transaction is decided afresh.
 /// </para>
+/// <para>
+/// <b>The buyer hears of an opened refund only (T227, ⚠ PARA).</b> The request
+/// event may be refused, so the buyer's notification listens to
+/// <see cref="PaymentRefundOpenedEvent"/>, published here in the save that
+/// writes the refund row: one row, one event; no row, no event.
+/// </para>
 /// </remarks>
 public sealed class PaymentRefundToBuyerConsumer
     : INotificationHandler<PaymentRefundToBuyerRequestedEvent>
@@ -74,6 +81,7 @@ public sealed class PaymentRefundToBuyerConsumer
     private readonly IChargedGasFeeResolver _chargedGasFee;
     private readonly IRefundDecisionService _refundDecision;
     private readonly IRefundBlockedAlertService _refundBlockedAlert;
+    private readonly IOutboxService _outbox;
     private readonly TimeProvider _clock;
     private readonly ILogger<PaymentRefundToBuyerConsumer> _logger;
 
@@ -82,6 +90,7 @@ public sealed class PaymentRefundToBuyerConsumer
         IChargedGasFeeResolver chargedGasFee,
         IRefundDecisionService refundDecision,
         IRefundBlockedAlertService refundBlockedAlert,
+        IOutboxService outbox,
         TimeProvider clock,
         ILogger<PaymentRefundToBuyerConsumer> logger)
     {
@@ -89,6 +98,7 @@ public sealed class PaymentRefundToBuyerConsumer
         _chargedGasFee = chargedGasFee;
         _refundDecision = refundDecision;
         _refundBlockedAlert = refundBlockedAlert;
+        _outbox = outbox;
         _clock = clock;
         _logger = logger;
     }
@@ -322,6 +332,17 @@ public sealed class PaymentRefundToBuyerConsumer
         };
 
         _db.Set<BlockchainTransaction>().Add(refundRow);
+
+        // T227 — in the row's own save: the buyer is told once, and only when
+        // there is a refund to tell about.
+        var opened = new PaymentRefundOpenedEvent(
+            Guid.NewGuid(),
+            transaction.Id,
+            notification.BuyerId,
+            refundRow.ToAddress,
+            refundRow.CreatedAt);
+        await _outbox.PublishAsync(opened, cancellationToken);
+
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -333,8 +354,15 @@ public sealed class PaymentRefundToBuyerConsumer
             // the filtered unique index rejected this one. Detach the rejected
             // row so the scope's DbContext stays clean, then confirm a
             // BUYER_REFUND row now exists before swallowing — any unrelated
-            // failure re-throws unchanged.
+            // failure re-throws unchanged. The opened event goes with its row:
+            // left behind, the scope's next save would tell the buyer twice.
             _db.Entry(refundRow).State = EntityState.Detached;
+            foreach (var staged in _db.ChangeTracker.Entries<OutboxMessage>()
+                .Where(e => e.State == EntityState.Added && e.Entity.Id == opened.EventId)
+                .ToList())
+            {
+                staged.State = EntityState.Detached;
+            }
 
             var nowQueued = await _db.Set<BlockchainTransaction>()
                 .AsNoTracking()
