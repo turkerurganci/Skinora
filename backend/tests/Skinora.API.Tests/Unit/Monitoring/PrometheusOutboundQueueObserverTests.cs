@@ -13,6 +13,7 @@ namespace Skinora.API.Tests.Unit.Monitoring;
 /// gauges actually carry.
 /// </summary>
 [Trait("Category", "Unit")]
+[Collection(MoneyGauges.Name)]
 public sealed class PrometheusOutboundQueueObserverTests
 {
     [Fact]
@@ -85,7 +86,7 @@ public sealed class PrometheusOutboundQueueObserverTests
             PrometheusReconciliationRunObserver.LastSuccess.WithLabels("ETHEREUM").Value);
 
         var block = RuleBlock("reconciliation-network-failed");
-        Assert.Contains($"max by (network) ({PrometheusReconciliationRunObserver.LastRunFailed.Name})", block);
+        Assert.Contains($"max by (network) (last_over_time({PrometheusReconciliationRunObserver.LastRunFailed.Name}[10m]))", block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
     }
 

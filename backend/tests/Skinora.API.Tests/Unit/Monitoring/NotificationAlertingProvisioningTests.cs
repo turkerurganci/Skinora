@@ -25,6 +25,7 @@ namespace Skinora.API.Tests.Unit.Monitoring;
 /// from policies.yml).
 /// </summary>
 [Trait("Category", "Unit")]
+[Collection(MoneyGauges.Name)]
 public sealed class NotificationAlertingProvisioningTests
 {
     /// <summary>Every rule that is about money (chain, sweep, payout, refund, wallet, fee).</summary>
@@ -781,7 +782,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(0, PrometheusHotWalletThresholdObserver.Breached.WithLabels("TRON", "USDT", "upper").Value);
 
         var block = RuleBlock("hot-wallet-threshold-breached");
-        Assert.Contains($"max by (network, asset, direction) ({PrometheusHotWalletThresholdObserver.Breached.Name}) or vector(0)", block);
+        Assert.Contains($"max by (network, asset, direction) (last_over_time({PrometheusHotWalletThresholdObserver.Breached.Name}[10m])) or vector(0)", block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
     }
 
@@ -828,7 +829,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(clock.GetUtcNow().ToUnixTimeSeconds(), PrometheusHotWalletThresholdObserver.LastCheck.WithLabels(label).Value);
 
         var block = RuleBlock("hot-wallet-monitor-stale");
-        Assert.Contains($"(time() - max by (network) ({PrometheusHotWalletThresholdObserver.LastCheck.Name})) or vector(0)", block);
+        Assert.Contains($"(time() - max by (network) (last_over_time({PrometheusHotWalletThresholdObserver.LastCheck.Name}[10m]))) or vector(0)", block);
         Assert.Matches(@"type: gt\s+params: \[7200\]", block);
         Assert.Contains("category: money", block);
     }
@@ -897,7 +898,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal("skinora_backend_reconciliation_mismatches", PrometheusReconciliationRunObserver.Mismatches.Name);
 
         var block = RuleBlock("reconciliation-mismatch");
-        Assert.Contains($"max by (network, scope) ({PrometheusReconciliationRunObserver.Mismatches.Name}) or vector(0)", block);
+        Assert.Contains($"max by (network, scope) (last_over_time({PrometheusReconciliationRunObserver.Mismatches.Name}[10m])) or vector(0)", block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
         Assert.Contains("for: 0s", block);
         Assert.Contains("severity: critical", block);

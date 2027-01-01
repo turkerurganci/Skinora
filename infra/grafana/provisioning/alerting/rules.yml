@@ -145,7 +145,10 @@ groups:
 
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner
-      # for whoever had the panel open.
+      # for whoever had the panel open. T226 — the backend publishes the last
+      # result again at start; last_over_time bridges the minutes it is down, so
+      # a restart neither resolves an open alarm nor sends it a second time. The
+      # same for the other rules on a value the backend publishes once per round.
       - uid: hot-wallet-threshold-breached
         title: Sıcak Cüzdan Eşiğin Dışında
         condition: C
@@ -156,7 +159,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, asset, direction) (skinora_backend_hot_wallet_threshold_breached) or vector(0)
+              expr: max by (network, asset, direction) (last_over_time(skinora_backend_hot_wallet_threshold_breached[10m])) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -210,7 +213,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, scope) (skinora_backend_reconciliation_mismatches) or vector(0)
+              expr: max by (network, scope) (last_over_time(skinora_backend_reconciliation_mismatches[10m])) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -245,8 +248,7 @@ groups:
             ayrıntı (beklenen, gerçek, fark, blok) admin panelindeki
             RECONCILIATION_MISMATCH denetim kayıtlarındadır. Alarm, aynı kapsamın
             sonraki bir turu dengeli çıkınca çözülür (reconciliation.schedule_cron,
-            günlük); backend yeniden başlarsa bir sonraki tura kadar silinir
-            (DEPLOY_RUNBOOK §P.4).
+            günlük); backend'in yeniden başlaması onu silmez (DEPLOY_RUNBOOK §P.4).
 
       # Backend money alarms (IAdminMoneyAlarmObserver): the admin-broadcast
       # consumers for a failed / blocked / deferred money movement publish the
@@ -2205,8 +2207,8 @@ groups:
             servis /health'ine ve gönderici günlüğüne bakın (DEPLOY_RUNBOOK §J).
 
       # T158 (i) — 11 §F8 T151 doğrulamasından: a failed round used to be only a
-      # warning log line. The gauge is published after each round; a backend
-      # restart clears it until the next round.
+      # warning log line. The gauge is published after each round and, T226, again
+      # at start from the last stored round.
       - uid: reconciliation-network-failed
         title: Bir Ağda Defter Mutabakatı Turu Başarısız
         condition: C
@@ -2217,7 +2219,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (skinora_backend_reconciliation_last_run_failed)) or vector(0)
+              expr: (max by (network) (last_over_time(skinora_backend_reconciliation_last_run_failed[10m]))) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -2951,7 +2953,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (time() - max by (network) (skinora_backend_hot_wallet_last_check_timestamp_seconds)) or vector(0)
+              expr: (time() - max by (network) (last_over_time(skinora_backend_hot_wallet_last_check_timestamp_seconds[10m]))) or vector(0)
               instant: true
               refId: A
           - refId: C
