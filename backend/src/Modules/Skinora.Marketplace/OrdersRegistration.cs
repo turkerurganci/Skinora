@@ -43,6 +43,7 @@ internal static class OrdersRegistration
         services.AddScoped<IOrderStops, OrderStops>();
         services.AddScoped<IRestrictedOrders, RestrictedOrders>();
         services.AddSingleton<OwedOrderTime>();
+        services.AddSingleton<SteamSight>();
         services.AddScoped<IWaitingOrderTimeouts, WaitingOrderTimeouts>();
         services.AddScoped<IOrderDeadlines, OrderDeadlines>();
         services.AddScoped<IMarketplaceOrderDeadlineJob, MarketplaceOrderDeadlineJob>();

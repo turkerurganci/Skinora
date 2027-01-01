@@ -366,10 +366,15 @@ public class MarketOrderStopTests : MarketReadTestBase
         return sale;
     }
 
+    /// <summary>Nothing probes Steam in a test; not known, it would hold the clocks after a maintenance.</summary>
+    private void SteamIsThere() => Services.GetRequiredService<PlatformHealthMonitorState>()
+        .Record(PlatformComponents.Steam, healthy: true, failureThreshold: 3, DateTime.UtcNow);
+
     /// <summary>One stop for both; what it returns is still the number of transactions (AD39 shows it).</summary>
     [Fact]
     public async Task A_Stop_Reaches_Transactions_And_Orders_But_Counts_Transactions()
     {
+        SteamIsThere();
         await SaveSaleAsync(DateTime.UtcNow.AddMinutes(30));
         async Task<(bool Order, bool Sale)> FrozenAsync() => (
             (await ReadOrderAsync()).TimeoutFrozenAt is not null,
@@ -399,6 +404,7 @@ public class MarketOrderStopTests : MarketReadTestBase
     [InlineData(DeadlockRetry.MaxRetries + 1)]
     public async Task The_Maintenance_Switch_Outlives_A_Deadlock_On_The_Orders(int deadlocks)
     {
+        SteamIsThere();
         await SaveSaleAsync(DateTime.UtcNow.AddMinutes(30));
         var isRetried = deadlocks <= DeadlockRetry.MaxRetries;
         foreach (var on in new[] { true, false })

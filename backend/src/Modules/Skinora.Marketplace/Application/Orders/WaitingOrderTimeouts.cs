@@ -21,14 +21,19 @@ public sealed class WaitingOrderTimeouts : IWaitingOrderTimeouts
 {
     private readonly AppDbContext _db;
     private readonly OwedOrderTime _owed;
+    private readonly IPlatformStops _stops;
+    private readonly SteamSight _steam;
     private readonly TimeProvider _clock;
     private readonly ILogger<WaitingOrderTimeouts> _logger;
 
     public WaitingOrderTimeouts(
-        AppDbContext db, OwedOrderTime owed, TimeProvider clock, ILogger<WaitingOrderTimeouts> logger)
+        AppDbContext db, OwedOrderTime owed, IPlatformStops stops, SteamSight steam, TimeProvider clock,
+        ILogger<WaitingOrderTimeouts> logger)
     {
         _db = db;
         _owed = owed;
+        _stops = stops;
+        _steam = steam;
         _clock = clock;
         _logger = logger;
     }
@@ -53,20 +58,29 @@ public sealed class WaitingOrderTimeouts : IWaitingOrderTimeouts
     public async Task ResumeAsync(TimeoutFreezeReason reason, CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow().UtcDateTime;
-        await RunAsync(token => Waiting().Where(o => o.TimeoutFrozenAt != null && o.TimeoutFreezeReason == reason)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(o => o.ApprovalDeadline, o => now.AddSeconds(o.TimeoutRemainingSeconds!.Value))
-                .SetProperty(o => o.TimeoutFrozenAt, (DateTime?)null)
-                .SetProperty(o => o.TimeoutFreezeReason, (TimeoutFreezeReason?)null)
-                .SetProperty(o => o.TimeoutRemainingSeconds, (int?)null)
-                .SetProperty(o => o.UpdatedAt, now), token), cancellationToken);
+        await RunAsync(async token =>
+            // The maintenance may have hidden an outage of Steam's; the job asks again (05 §12.8).
+            reason == TimeoutFreezeReason.MAINTENANCE && _steam.IsAwaited(await _stops.ReadAsync(token), now)
+                ? 0
+                : await Waiting().Where(o => o.TimeoutFrozenAt != null && o.TimeoutFreezeReason == reason)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(o => o.ApprovalDeadline, o => now.AddSeconds(o.TimeoutRemainingSeconds!.Value))
+                        .SetProperty(o => o.TimeoutFrozenAt, (DateTime?)null)
+                        .SetProperty(o => o.TimeoutFreezeReason, (TimeoutFreezeReason?)null)
+                        .SetProperty(o => o.TimeoutRemainingSeconds, (int?)null)
+                        .SetProperty(o => o.UpdatedAt, now), token), cancellationToken);
     }
 
     public async Task ExtendAsync(TimeSpan outage, CancellationToken cancellationToken)
     {
-        var debt = new OwedOrderTime.Debt(_clock.GetUtcNow().UtcDateTime, (int)Math.Ceiling(outage.TotalSeconds));
+        var debt = DebtOf(outage);
         if (!await GiveBackAsync(debt, cancellationToken)) _owed.Add(debt);
     }
+
+    public void Owe(TimeSpan outage) => _owed.Add(DebtOf(outage));
+
+    private OwedOrderTime.Debt DebtOf(TimeSpan outage) =>
+        new(_clock.GetUtcNow().UtcDateTime, (int)Math.Ceiling(outage.TotalSeconds));
 
     public Task<bool> SettleAsync(CancellationToken cancellationToken) =>
         _owed.SettleAsync(debt => GiveBackAsync(debt, cancellationToken), cancellationToken);

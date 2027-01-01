@@ -25,7 +25,9 @@ public interface IRestrictedOrders
     /// whatever reason. An order that has become a transaction is not among them.
     /// </summary>
     /// <param name="address">In its stored form; compared letter for letter.</param>
-    /// <param name="listedAt">Since when the address is on the list. An order that closed before says nothing.</param>
+    /// <param name="listedAt">
+    /// Since when the address is on the list. An order that closed more than a minute before says nothing.
+    /// </param>
     Task<IReadOnlyCollection<Guid>> FindAddressOwnersAsync(
         BlockchainNetwork network, string address, DateTime listedAt, CancellationToken cancellationToken);
 
@@ -44,6 +46,12 @@ public interface IRestrictedOrders
 /// </remarks>
 public sealed class RestrictedOrders : IRestrictedOrders
 {
+    /// <summary>
+    /// A closing is stamped when it begins and seen when it has ended: an address listed in
+    /// between would find the order neither waiting nor closed since.
+    /// </summary>
+    private const int LongestClosingMinutes = 1;
+
     private readonly AppDbContext _db;
     private readonly OrderCloser _closer;
     private readonly IFlaggedAccountsQuery _flaggedAccounts;
@@ -79,7 +87,8 @@ public sealed class RestrictedOrders : IRestrictedOrders
         var closedSince = await ReadAsync(
             WithAddress(
                 _db.Set<MarketplaceOrder>().AsNoTracking()
-                    .Where(o => o.Status == MarketplaceOrderStatus.CLOSED && o.ClosedAt >= listedAt),
+                    .Where(o => o.Status == MarketplaceOrderStatus.CLOSED
+                        && o.ClosedAt!.Value.AddMinutes(LongestClosingMinutes) >= listedAt),
                 network, address),
             cancellationToken);
 

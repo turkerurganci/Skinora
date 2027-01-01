@@ -82,6 +82,28 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
             return new RestartRecoveryResult(outage, false, 0, 0);
         }
 
+        // T194 (05 §12.2 row 12) — the marketplace orders that wait for their seller get the time
+        // once, whatever becomes of the transactions: now when the pass is kept. Otherwise it is
+        // owed: the heartbeat is still the old one, so a backend that starts again before the job
+        // has paid measures the whole outage anew, and this process's debt is gone with it.
+        RestartRecoveryResult result;
+        try
+        {
+            result = await RecoverTransactionsAsync(heartbeat, outage, now, cancellationToken);
+        }
+        catch
+        {
+            _waitingOrders.Owe(outage);
+            throw;
+        }
+        // The heartbeat is new by now: nobody would see this outage again.
+        await _waitingOrders.ExtendAsync(outage, CancellationToken.None);
+        return result;
+    }
+
+    private async Task<RestartRecoveryResult> RecoverTransactionsAsync(
+        SystemHeartbeat heartbeat, TimeSpan outage, DateTime now, CancellationToken cancellationToken)
+    {
         // Every state that carries a live deadline in the 06 §3.5 matrix — the
         // outage skew has to be added back to all of them, not just the two
         // whose names survived the P2P rename. ACCEPTED holds
@@ -143,10 +165,6 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         }
 
         if (rescheduledPaymentJobs > 0) await _db.SaveChangesAsync(cancellationToken);
-
-        // T194 (05 §12.2 row 12) — the marketplace orders that wait for their seller. An error
-        // there is logged and stays there; the counts below are the transactions'.
-        await _waitingOrders.ExtendAsync(outage, cancellationToken);
 
         // WP16 — 05 §4.4:536 requires the automatic timeout extension to be
         // audited (the automatic counterpart of the manual MAINTENANCE_MODE_CHANGED

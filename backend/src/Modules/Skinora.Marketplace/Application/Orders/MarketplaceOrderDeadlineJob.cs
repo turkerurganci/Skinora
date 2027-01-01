@@ -92,6 +92,7 @@ public sealed class OrderDeadlines : IOrderDeadlines
     private readonly IRestrictedOrders _restricted;
     private readonly IPlatformStops _stops;
     private readonly IWaitingOrderTimeouts _clocks;
+    private readonly SteamSight _steam;
     private readonly IMarketplaceTermsProvider _terms;
     private readonly IOutboxService _outbox;
     private readonly TimeProvider _clock;
@@ -103,6 +104,7 @@ public sealed class OrderDeadlines : IOrderDeadlines
         IRestrictedOrders restricted,
         IPlatformStops stops,
         IWaitingOrderTimeouts clocks,
+        SteamSight steam,
         IMarketplaceTermsProvider terms,
         IOutboxService outbox,
         TimeProvider clock,
@@ -113,6 +115,7 @@ public sealed class OrderDeadlines : IOrderDeadlines
         _restricted = restricted;
         _stops = stops;
         _clocks = clocks;
+        _steam = steam;
         _terms = terms;
         _outbox = outbox;
         _clock = clock;
@@ -180,6 +183,8 @@ public sealed class OrderDeadlines : IOrderDeadlines
     private async Task SetClocksAsync(CancellationToken cancellationToken)
     {
         var stops = await ReadAsync(_stops.ReadAsync, cancellationToken);
+        // At every run, also while nothing has to start: how long it has not been known counts.
+        _steam.IsAwaited(stops, _clock.GetUtcNow().UtcDateTime);
         (TimeoutFreezeReason Reason, bool? IsOn)[] known =
             [(TimeoutFreezeReason.MAINTENANCE, stops.Maintenance), (TimeoutFreezeReason.STEAM_OUTAGE, stops.SteamOutage)];
         // First the ends: an order may have to go over from one reason to the other.

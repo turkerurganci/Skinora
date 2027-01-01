@@ -11,7 +11,7 @@ public interface IPlatformStops
     Task<PlatformStops> ReadAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Null = not known; then nothing is stopped or started.</summary>
+/// <summary>Null = not known; then nothing is stopped or started. For how long: <see cref="SteamSight"/>.</summary>
 public sealed record PlatformStops(bool? Maintenance, bool? SteamOutage)
 {
     public static readonly PlatformStops Unknown = new(null, null);

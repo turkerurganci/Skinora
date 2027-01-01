@@ -20,7 +20,10 @@ public interface IWaitingOrderTimeouts
     /// </summary>
     Task FreezeAsync(TimeoutFreezeReason reason, CancellationToken cancellationToken);
 
-    /// <summary>Starts the clocks stopped for this reason again, with the time that was left.</summary>
+    /// <summary>
+    /// Starts the clocks stopped for this reason again, with the time that was left. After a
+    /// maintenance not before it is known whether Steam is there; the orders' own job sees to it.
+    /// </summary>
     Task ResumeAsync(TimeoutFreezeReason reason, CancellationToken cancellationToken);
 
     /// <summary>
@@ -29,7 +32,13 @@ public interface IWaitingOrderTimeouts
     /// </summary>
     Task ExtendAsync(TimeSpan outage, CancellationToken cancellationToken);
 
-    /// <summary>Gives back what an <see cref="ExtendAsync"/> could not.</summary>
+    /// <summary>
+    /// Only writes that time down as owed, without touching the database: for a recovery that
+    /// failed, and may be made again by a backend that starts anew.
+    /// </summary>
+    void Owe(TimeSpan outage);
+
+    /// <summary>Gives back what an <see cref="ExtendAsync"/> could not, or an <see cref="Owe"/> wrote down.</summary>
     /// <returns>True when nothing is owed any more; until then no order's time is known to be over.</returns>
     Task<bool> SettleAsync(CancellationToken cancellationToken);
 }
@@ -46,6 +55,8 @@ public sealed class NoWaitingOrderTimeouts : IWaitingOrderTimeouts
     public Task ResumeAsync(TimeoutFreezeReason reason, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task ExtendAsync(TimeSpan outage, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public void Owe(TimeSpan outage) { }
 
     public Task<bool> SettleAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 }
