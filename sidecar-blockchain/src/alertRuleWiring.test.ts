@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
+import client from 'prom-client';
 import {
   depositRefundLimitRefusalsTotal,
   energyDelegationStrandedTotal,
+  publishAlarmCountersAtZero,
   solidBlockAgeSeconds,
   solidBlockStallThresholdSeconds,
   tronApiErrorsTotal,
@@ -130,6 +132,61 @@ describe('T170 — production timings of the TRON money alarms', () => {
     );
     const example = readFileSync(resolve(root, '.env.example'), 'utf8');
     expect(example).toMatch(/^TRON_SOLID_BLOCK_STALL_SECONDS=300\r?$/m);
+  });
+});
+
+/**
+ * T226 (`LabelledCounterMissesFirstEvent`) — the TRON twin of the Ethereum
+ * service's T180 B-2: the first event after a start raises the alarm.
+ */
+describe('T226 — the first event after a start raises the alarm', () => {
+  const labelled = [
+    ['tron-deposit-refund-limit-refused', depositRefundLimitRefusalsTotal, 3],
+  ] as const;
+
+  it.each(labelled)(
+    '%s: every series it reads exists at 0 from the start',
+    async (uid, metric, n) => {
+      metric.reset();
+      expect((await metric.get()).values).toEqual([]);
+      publishAlarmCountersAtZero();
+      const { name, values } = await metric.get();
+      expect(values).toHaveLength(n);
+      expect(values.every((v) => v.value === 0)).toBe(true);
+      const block = ruleBlock(uid);
+      expect(block).toContain(`increase(${name}`);
+
+      // One event of each kind, as the rule sees it: the change since the first sample.
+      const threshold = Number(/type: gt\s+params: \[([0-9.]+)\]/.exec(block)![1]);
+      for (const { labels } of values) {
+        metric.inc(labels as Record<string, string>);
+        const after = (await metric.get()).values.find(
+          (v) => JSON.stringify(v.labels) === JSON.stringify(labels),
+        )!;
+        expect(after.value - 0).toBeGreaterThan(threshold);
+      }
+      expect((await metric.get()).values).toHaveLength(n);
+    },
+  );
+
+  it('no other increase() rule reads a labelled counter that is not listed here', () => {
+    const rules = readFileSync(RULES_FILE, 'utf8');
+    const read = new Set(
+      [...rules.matchAll(/increase\((skinora_blockchain_[a-z0-9_]+)/g)].map((m) => m[1]),
+    );
+    const known = new Set(
+      labelled.map(([, metric]) => (metric as unknown as { name: string }).name),
+    );
+    for (const name of read) {
+      const metric = client.register.getSingleMetric(name) as unknown as { labelNames: string[] };
+      if (metric.labelNames.length > 0) expect(known).toContain(name);
+    }
+    expect(read.size).toBeGreaterThan(known.size);
+  });
+
+  it('index.ts publishes them at start', () => {
+    const entry = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+    expect(entry).toMatch(/^publishAlarmCountersAtZero\(\);$/m);
   });
 });
 
