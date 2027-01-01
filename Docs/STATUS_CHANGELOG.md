@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T229: işletme ayarları ve metinler (madde 2 ve 3 T226'yı bekliyor); doğrulaması bekliyor.
+
 **Önceki güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): iade bildirimi, kapanan hesap, yönetici yetkisi, ülke engelinde yönetici istisnası; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T224 (⚠ PARA): Steam ve TRON servislerinde paket açıkları; doğrulaması bekliyor.

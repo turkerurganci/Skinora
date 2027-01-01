@@ -82,27 +82,30 @@ describe("CancelInfoBlock (Orta 20)", () => {
     ["PENDING", /is being refunded/, refundAmounts],
     ["CONFIRMED", /was sent back to the refund address/, refundAmounts],
     ["FAILED", /could not be sent/, refundAmounts],
-  ] as const)("refund %s → its own sentence, to the buyer and the seller", (status, text, amounts) => {
-    for (const viewerRole of ["buyer", "seller"] as const) {
-      wrap(
-        <CancelInfoBlock
-          cancelInfo={{
-            ...timeoutCancel(TransactionStatus.PAYMENT_RECEIVED),
-            paymentRefunded: status === "CONFIRMED",
-            refundStatus: status,
-          }}
-          refund={viewerRole === "buyer" ? amounts : null}
-          stablecoin="USDT"
-          network={null}
-          viewerRole={viewerRole}
-        />,
-      );
-      const line = screen.getByTestId("cancel-refund-status");
-      expect(line).toHaveTextContent(text);
-      if (status !== "CONFIRMED") expect(line).not.toHaveTextContent(/sent back/);
-      cleanup();
-    }
-  });
+  ] as const)(
+    "refund %s → its own sentence, to the buyer and the seller",
+    (status, text, amounts) => {
+      for (const viewerRole of ["buyer", "seller"] as const) {
+        wrap(
+          <CancelInfoBlock
+            cancelInfo={{
+              ...timeoutCancel(TransactionStatus.PAYMENT_RECEIVED),
+              paymentRefunded: status === "CONFIRMED",
+              refundStatus: status,
+            }}
+            refund={viewerRole === "buyer" ? amounts : null}
+            stablecoin="USDT"
+            network={null}
+            viewerRole={viewerRole}
+          />,
+        );
+        const line = screen.getByTestId("cancel-refund-status");
+        expect(line).toHaveTextContent(text);
+        if (status !== "CONFIRMED") expect(line).not.toHaveTextContent(/sent back/);
+        cleanup();
+      }
+    },
+  );
 
   it("the seller whose delivery window ran out is told it counts against them; the buyer is not", () => {
     wrap(
