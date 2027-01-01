@@ -33,6 +33,8 @@ export interface ConfirmReadyButtonProps {
  *     Permanent, so not a retry either (P2P-InventoryUnauthorizedMapping).
  *   • BUYER_MOBILE_AUTHENTICATOR_INACTIVE — the fix belongs to the other party,
  *     so the message must not read as "enable your authenticator".
+ *   • INVENTORY_INCOMPLETE — Steam leaves items out of the seller's own list
+ *     (T228); retryable, but not an outage.
  *   • STEAM_UNAVAILABLE — retryable; everything else here is not.
  *
  * On success the caller refetches. The "buyer's inventory is hidden" warning is

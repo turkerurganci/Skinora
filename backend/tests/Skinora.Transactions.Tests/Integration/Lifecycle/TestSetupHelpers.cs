@@ -71,6 +71,9 @@ internal sealed class FakeSteamInventoryReader : ISteamInventoryReader
     /// </summary>
     public bool ForcedNoInventory { get; set; }
 
+    /// <summary>T228 — the item read answers <see cref="InventoryLookupResult.Incomplete"/>.</summary>
+    public bool ForcedIncomplete { get; set; }
+
     /// <summary>
     /// T123 — the freshness every call arrived with, newest last. Lets a test
     /// assert that confirm-ready asked for an uncached read (07 §7.6a) without
@@ -281,6 +284,8 @@ internal sealed class FakeSteamInventoryReader : ISteamInventoryReader
     {
         if (ForcedNoInventory)
             return Task.FromResult(InventoryLookupResult.NoInventory);
+        if (ForcedIncomplete)
+            return Task.FromResult(InventoryLookupResult.Incomplete);
         if (ForcedVisibility is InventoryVisibility.Private)
             return Task.FromResult(InventoryLookupResult.Private);
         if (ForcedVisibility is InventoryVisibility.Unavailable)

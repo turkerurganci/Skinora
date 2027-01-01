@@ -204,7 +204,8 @@ public class Transaction : BaseEntity, ISoftDeletable, IAuditableEntity
 
     // Plan K5: the delivery deadline passed, the item left the seller, and the
     // buyer side stayed unreadable past settlement.unreadable_escalation_hours —
-    // admins were told once (money stays parked; visibility only).
+    // admins were told once (money stays parked; visibility only). T228: also
+    // when it is the seller's inventory that stayed unreadable.
     public DateTime? DeliveryUnreadableAlertedAt { get; set; }
 
     public DateTime? BuyerConfirmedReceiptAt { get; set; }

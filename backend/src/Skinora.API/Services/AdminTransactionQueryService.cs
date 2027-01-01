@@ -363,9 +363,9 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
     /// the caller then shows the code without a detail.
     /// </summary>
     /// <remarks>
-    /// <see cref="SettlementReviewReasons.DeliveryBuyerUnreadable"/> rides the
-    /// same event type but is a delivery-phase alert, never a settlement
-    /// escalation, so it is skipped. Only the escalation row's own transaction
+    /// The delivery-phase alerts (<see cref="SettlementReviewReasons.IsDeliveryAlert"/>)
+    /// ride the same event type but are never a settlement escalation, so they
+    /// are skipped. Only the escalation row's own transaction
     /// id is matched — the payload is serialized with C# property names
     /// (<c>OutboxService.PayloadSerializerOptions</c>).
     /// </remarks>
@@ -398,7 +398,7 @@ public sealed class AdminTransactionQueryService : IAdminTransactionQueryService
 
             if (evt is null
                 || evt.TransactionId != transactionId
-                || evt.Reason == SettlementReviewReasons.DeliveryBuyerUnreadable
+                || SettlementReviewReasons.IsDeliveryAlert(evt.Reason)
                 || string.IsNullOrWhiteSpace(evt.Detail))
             {
                 continue;

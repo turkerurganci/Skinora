@@ -83,6 +83,30 @@ describe("Step1ItemSelection — inventory read failures", () => {
       ).toBeTruthy();
     },
   );
+
+  // T228 — Steam sends this seller's list with items missing; "Steam could not
+  // be reached" would be untrue.
+  it.each(LOCALES)("says the list came incomplete, with a retry, in $locale", (entry) => {
+    renderStep("INVENTORY_INCOMPLETE", entry.locale, entry.messages);
+
+    const error: Record<string, string> = entry.messages.newTransaction.step1.error;
+    expect(error.incompleteTitle).toBeTruthy();
+    expect(screen.getByText(error.incompleteTitle)).toBeInTheDocument();
+    expect(screen.getByText(error.incompleteMessage)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: entry.messages.common.retry })).toBeInTheDocument();
+  });
+
+  it.each(LOCALES)(
+    "has a step-4 and a confirm-ready message for INVENTORY_INCOMPLETE in $locale",
+    ({ messages }) => {
+      const create: Record<string, string> = messages.newTransaction.step4.errors;
+      const ready: Record<string, string> =
+        messages.transactionDetail.actions.accepted.seller.errors;
+      expect(POST_ERROR_CODES.has("INVENTORY_INCOMPLETE")).toBe(true);
+      expect(create.INVENTORY_INCOMPLETE).toBeTruthy();
+      expect(ready.INVENTORY_INCOMPLETE).toBeTruthy();
+    },
+  );
 });
 
 describe("Step1ItemSelection — item already in an open listing (T172i Orta 14)", () => {

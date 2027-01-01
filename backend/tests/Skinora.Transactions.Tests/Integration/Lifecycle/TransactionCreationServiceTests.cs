@@ -632,6 +632,19 @@ public class TransactionCreationServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Rejects_With_InventoryIncomplete_When_Steam_Leaves_Items_Out_Of_The_List()
+    {
+        // T228 — the sale stays closed (delivery could not be verified); only the
+        // reason the seller reads differs from an outage.
+        _inventory.ForcedIncomplete = true;
+
+        var outcome = await BuildSut().CreateAsync(_seller.Id, ValidRequest(), CancellationToken.None);
+
+        Assert.Equal(CreateTransactionStatus.InventoryIncomplete, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.InventoryIncomplete, outcome.ErrorCode);
+    }
+
+    [Fact]
     public async Task Rejects_With_SteamUnavailable_When_Inventory_Cannot_Be_Read()
     {
         // T121 — a Steam outage is absence of information, not a missing item

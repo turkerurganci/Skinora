@@ -39,6 +39,11 @@ public static class TransactionErrorCodes
     // no CS2 inventory at all. Same literal as the listing endpoint's code
     // (07 §6.1); permanent, so it is 422 and never STEAM_UNAVAILABLE's "retry".
     public const string InventoryNotFound = "INVENTORY_NOT_FOUND";
+
+    // T228 — Steam sends the SELLER's list with items missing, so no sale can be
+    // opened or confirmed. Same literal as the listing endpoint's code (07 §6.1);
+    // 503 like STEAM_UNAVAILABLE, but with the real reason.
+    public const string InventoryIncomplete = "INVENTORY_INCOMPLETE";
     public const string PriceOutOfRange = "PRICE_OUT_OF_RANGE";
     public const string TimeoutOutOfRange = "TIMEOUT_OUT_OF_RANGE";
     public const string OpenLinkDisabled = "OPEN_LINK_DISABLED";

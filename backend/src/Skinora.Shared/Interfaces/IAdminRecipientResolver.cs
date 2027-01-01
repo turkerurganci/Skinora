@@ -16,10 +16,17 @@ namespace Skinora.Shared.Interfaces;
 public interface IAdminRecipientResolver
 {
     /// <summary>
-    /// Returns the distinct user ids of every active admin (a user with at
-    /// least one non-deleted <c>AdminUserRole</c> assignment). Returns an
-    /// empty list when no admins exist — callers translate that to "no
-    /// in-app fan-out" rather than an error.
+    /// T228 — <c>kind</c> of the money alarm raised when an admin had to be told
+    /// and no active admin was found (<c>IAdminMoneyAlarmObserver</c>).
+    /// </summary>
+    public const string NoActiveAdminAlarmKind = "admin.no-active-recipient";
+
+    /// <summary>
+    /// Returns the distinct user ids of every active admin: an open, not
+    /// suspended account with at least one non-deleted <c>AdminUserRole</c>
+    /// assignment. Returns an empty list when there is none — callers translate
+    /// that to "no in-app fan-out" rather than an error, and the operator gets
+    /// <see cref="NoActiveAdminAlarmKind"/>.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAdminUserIdsAsync(CancellationToken cancellationToken);
 }

@@ -925,6 +925,163 @@ public class DeliveryTimeoutRoundTests : IntegrationTestBase
         Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
     }
 
+    // ================= T228 — the seller side stays unreadable =================
+
+    private const string SellerUnreadableReason = "DELIVERY_SELLER_UNREADABLE";
+
+    private void MakeSeller(string state)
+    {
+        _inventory.ForcedNoInventory = state == "NoInventory";
+        _inventory.ForcedIncomplete = state == "Incomplete";
+        _inventory.ForcedVisibility = state switch
+        {
+            "Private" => InventoryVisibility.Private,
+            "Unavailable" => InventoryVisibility.Unavailable,
+            _ => null,
+        };
+    }
+
+    private async Task UpdateAsync(Transaction transaction, Action<Transaction> change)
+    {
+        change(await Context.Set<Transaction>().FirstAsync(t => t.Id == transaction.Id));
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+    }
+
+    [Theory]
+    [InlineData("Unavailable")]
+    [InlineData("Private")]
+    [InlineData("NoInventory")]
+    [InlineData("Incomplete")]
+    public async Task Seller_Unreadable_Past_The_Threshold_Alerts_Admins_Once_And_Moves_No_Money(string state)
+    {
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 48 * 60);
+        MakeSeller(state);
+
+        var decision = await RunTrace(transaction);
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, decision);
+        var alert = Assert.IsType<SettlementReviewRequiredEvent>(Assert.Single(_outbox.Published));
+        Assert.Equal(SellerUnreadableReason, alert.Reason);
+        Assert.Equal(transaction.Id, alert.TransactionId);
+        await Context.SaveChangesAsync();
+        var persisted = await ReloadAsync(transaction.Id);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, persisted.DeliveryUnreadableAlertedAt);
+        Assert.Equal(TransactionStatus.PAYMENT_RECEIVED, persisted.Status);
+        Assert.Null(persisted.CancelledAt);
+        Assert.Null(persisted.DeliveryVerifiedAt);
+        Assert.Null(persisted.PayoutEligibleAt);
+        Assert.Null(persisted.SettlementEscalationReason);
+        Assert.Empty(_escalator.Escalations);
+
+        // Days later, still unreadable: nobody is told twice.
+        _clock.Advance(TimeSpan.FromDays(3));
+        Assert.Equal(DeliveryTimeoutDecision.Held, await RunTrace(persisted));
+        Assert.Single(_outbox.Published);
+    }
+
+    [Fact]
+    public async Task Seller_Unreadable_Before_The_Threshold_Does_Not_Alert()
+    {
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 48 * 60 - 1);
+        MakeSeller("Unavailable");
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, await RunTrace(transaction));
+
+        Assert.Empty(_outbox.Published);
+    }
+
+    [Theory]
+    [InlineData(false, DeliveryTimeoutDecision.Cancel)]
+    [InlineData(true, DeliveryTimeoutDecision.Delivered)]
+    public async Task Seller_Readable_Again_After_The_Alert_Follows_The_Ordinary_Course(
+        bool itemReachedTheBuyer, DeliveryTimeoutDecision expected)
+    {
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 72 * 60);
+        if (itemReachedTheBuyer) _inventory.SetPartnerTrace(BuyerSteamId, TraceKey, context16: 1);
+        else RegisterSellerStillHoldsItem();
+        MakeSeller("Unavailable");
+
+        // Even with the item seen at the buyer: the rule needs the seller's half too.
+        Assert.Equal(DeliveryTimeoutDecision.Held, await RunTrace(transaction));
+        await Context.SaveChangesAsync();
+        Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+
+        MakeSeller("Readable");
+        Assert.Equal(expected, await RunTrace(transaction));
+        Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+    }
+
+    /// <summary>
+    /// A Steam outage freezes the delivery clock, and the release restarts the
+    /// overdue clock, so the outage itself never becomes one alert per
+    /// transaction. Frozen rows do not reach this round at all
+    /// (<c>DeadlineScannerJobTests.Scanner_Skips_Overdue_When_Frozen</c>).
+    /// </summary>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(47 * 60)]
+    public async Task A_Steam_Outage_Does_Not_Count_Towards_The_Seller_Alert(int overdueMinutesBefore)
+    {
+        var transaction = await CreateOverdueTraceAsync(overdueMinutesBefore);
+        MakeSeller("Unavailable");
+        var scheduler = new Timeouts.CapturingJobScheduler();
+        var freeze = new Skinora.Transactions.Application.Timeouts.TimeoutFreezeService(
+            Context, scheduler,
+            new Skinora.Transactions.Application.Timeouts.TimeoutSchedulingService(Context, scheduler, _clock),
+            _clock);
+
+        Assert.Equal(1, await freeze.FreezeManyAsync(TimeoutFreezeReason.STEAM_OUTAGE, CancellationToken.None));
+        _clock.Advance(TimeSpan.FromDays(4));
+        Assert.Equal(1, await freeze.ResumeManyAsync(TimeoutFreezeReason.STEAM_OUTAGE, CancellationToken.None));
+        Context.ChangeTracker.Clear();
+
+        await RunTrace(transaction);
+        _clock.Advance(TimeSpan.FromHours(47));
+        await RunTrace(transaction);
+        Assert.Empty(_outbox.Published);
+
+        // 48 h of running clock after the outage the alert is due.
+        _clock.Advance(TimeSpan.FromHours(1));
+        await RunTrace(transaction);
+        Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+    }
+
+    /// <summary>
+    /// The seller's half was recorded by an earlier round. If the buyer side is
+    /// read and empty, the seller side blocks the verdict; if the buyer side is
+    /// unreadable, its read alone would settle it.
+    /// </summary>
+    [Theory]
+    [InlineData(PartnerTraceReadOutcome.Read, SellerUnreadableReason)]
+    [InlineData(PartnerTraceReadOutcome.Unreadable, SettlementReviewReasons.DeliveryBuyerUnreadable)]
+    public async Task Gone_Seen_Earlier_The_Alert_Names_The_Side_That_Blocks_The_Verdict(
+        PartnerTraceReadOutcome buyerRead, string expectedReason)
+    {
+        var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 72 * 60);
+        await UpdateAsync(transaction, t => t.DeliveryEvidence = DeliveryEvidence.SELLER_ASSET_GONE);
+        MakeSeller("Unavailable");
+        if (buyerRead != PartnerTraceReadOutcome.Read) _inventory.ForcePartnerOutcome(BuyerSteamId, buyerRead);
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, await RunTrace(transaction));
+
+        var alert = Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+        Assert.Equal(expectedReason, alert.Reason);
+    }
+
+    [Fact]
+    public async Task Seller_Unreadable_On_The_Class_Count_Route_Alerts_Too()
+    {
+        var transaction = await CreateOverdueAsync();
+        await UpdateAsync(transaction, t => t.DeliveryDeadline = _clock.GetUtcNow().UtcDateTime.AddHours(-48));
+        MakeSeller("Unavailable");
+
+        Assert.Equal(DeliveryTimeoutDecision.Held, await Run(transaction));
+
+        var alert = Assert.Single(_outbox.Published.OfType<SettlementReviewRequiredEvent>());
+        Assert.Equal(SellerUnreadableReason, alert.Reason);
+    }
+
     // ================= Helpers =================
 
     private async Task<DeliveryTimeoutDecision> Run(Transaction transaction)

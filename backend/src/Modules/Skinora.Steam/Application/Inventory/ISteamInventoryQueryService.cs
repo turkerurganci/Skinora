@@ -24,4 +24,7 @@ public enum GetInventoryStatus
 
     /// <summary>The account has no CS2 inventory (Steam 401) — 422 <c>INVENTORY_NOT_FOUND</c>.</summary>
     InventoryNotFound,
+
+    /// <summary>Steam sent fewer items than it reports — 503 <c>INVENTORY_INCOMPLETE</c> (T228).</summary>
+    InventoryIncomplete,
 }

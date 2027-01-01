@@ -27,8 +27,10 @@ public sealed record HeldAccount(Guid Id, bool IsDeactivated, bool IsSuspended)
 /// locks (READ_COMMITTED_SNAPSHOT).
 /// </para>
 /// <para>
-/// Lock order: <c>Users</c> before <c>Transactions</c>. The transaction that loses a
-/// deadlock runs again (<see cref="DeadlockRetry"/>).
+/// Lock order: <c>Users</c> before <c>Transactions</c>, and only the rows of the accounts
+/// that were asked for. An opening, an acceptance or a closing that loses a deadlock runs
+/// again (<see cref="DeadlockRetry"/>). A cancellation writes the listing first and then the
+/// reputation of its own parties; it does not run again.
 /// </para>
 /// </remarks>
 public static class AccountRowLock
@@ -68,9 +70,11 @@ public static class AccountRowLock
             try
             {
                 // REPEATABLE READ: the rows read here stay locked against a change until the commit.
+                // EF.Constant (T228): the ids are written into the query, so SQL Server searches
+                // for them. As a parameter list it scanned a small table and held every account.
                 await using var dbTx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
                 var accounts = await db.Set<User>()
-                    .Where(u => userIds.Contains(u.Id))
+                    .Where(u => EF.Constant(userIds).Contains(u.Id))
                     .Select(u => new HeldAccount(u.Id, u.IsDeactivated, u.IsSuspended))
                     .ToDictionaryAsync(u => u.Id, ct);
                 var result = await step(accounts, ct);

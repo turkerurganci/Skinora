@@ -139,8 +139,14 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         var access = await _accessTokenGenerator.GenerateAsync(
             provisioning.User, cancellationToken);
         if (geo.IsBlocked)
+        {
+            // T228 — the role was taken away, or the account suspended, since it was looked at
+            // above: the token names an ordinary user, who gets the ordinary answer. It is
+            // dropped here and no session is opened.
+            if (!access.IsAdmin) return await RefuseForCountryAsync();
             await _geoBlockExemption.StageRecordAsync(
                 provisioning.User, geo.CountryCode!, ipAddress, cancellationToken);
+        }
         // Saves the session, and the record above with it.
         var refresh = await _refreshTokenGenerator.IssueAsync(
             provisioning.User.Id, ipAddress, userAgent, cancellationToken);

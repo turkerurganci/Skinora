@@ -44,12 +44,14 @@ public sealed class ResxNotificationTemplateResolver : INotificationTemplateReso
     public RenderedNotificationTemplate Resolve(
         NotificationType type,
         string locale,
-        IReadOnlyDictionary<string, string> parameters)
+        IReadOnlyDictionary<string, string> parameters,
+        string? templateKey = null)
     {
         var culture = ResolveCulture(locale);
+        var baseKey = templateKey ?? type.ToString();
 
-        var titleTemplate = LookupOrFallback(type, "Title", culture);
-        var bodyTemplate = LookupOrFallback(type, "Body", culture);
+        var titleTemplate = LookupOrFallback(baseKey, "Title", culture);
+        var bodyTemplate = LookupOrFallback(baseKey, "Body", culture);
 
         return new RenderedNotificationTemplate(
             Title: ApplyParameters(titleTemplate, parameters),
@@ -73,9 +75,9 @@ public sealed class ResxNotificationTemplateResolver : INotificationTemplateReso
         }
     }
 
-    private string LookupOrFallback(NotificationType type, string suffix, CultureInfo culture)
+    private string LookupOrFallback(string baseKey, string suffix, CultureInfo culture)
     {
-        var key = $"{type}_{suffix}";
+        var key = $"{baseKey}_{suffix}";
 
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = culture;

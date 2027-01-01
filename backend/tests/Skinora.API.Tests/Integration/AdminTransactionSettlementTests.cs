@@ -85,6 +85,7 @@ public class AdminTransactionSettlementTests : IntegrationTestBase
             // A later delivery-phase alert on the same event type must not be
             // read as the settlement detail.
             Escalation(_open.Id, SettlementReviewReasons.DeliveryBuyerUnreadable, "delivery alert", Now.AddHours(-1)),
+            Escalation(_open.Id, SettlementReviewReasons.DeliverySellerUnreadable, "seller alert", Now.AddMinutes(-30)),
             // The code was raised later (no second event): the detail belongs to the first finding.
             Escalation(_raised.Id, SettlementReviewReasons.Unreadable, "inventory unreadable for 48 h", Now.AddHours(-4)),
             Escalation(_held.Id, SettlementReviewReasons.Unreadable, "held row detail", Now.AddHours(-4)),

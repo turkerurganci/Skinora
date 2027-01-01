@@ -31,6 +31,8 @@ public sealed class SteamInventoryQueryService : ISteamInventoryQueryService
                 new GetInventoryResult(GetInventoryStatus.InventoryPrivate, Inventory: null),
             SteamSidecarStatus.InventoryNotFound =>
                 new GetInventoryResult(GetInventoryStatus.InventoryNotFound, Inventory: null),
+            SteamSidecarStatus.InventoryIncomplete =>
+                new GetInventoryResult(GetInventoryStatus.InventoryIncomplete, Inventory: null),
             _ =>
                 new GetInventoryResult(GetInventoryStatus.SteamUnavailable, Inventory: null),
         };

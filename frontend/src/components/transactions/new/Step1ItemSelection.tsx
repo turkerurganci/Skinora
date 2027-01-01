@@ -127,12 +127,15 @@ export function Step1ItemSelection({
     // P2P-InventoryUnauthorizedMapping — Steam's 401: the account has no CS2
     // inventory at all. Permanent like a private profile, so no retry button.
     const isNotFound = errorCode === "INVENTORY_NOT_FOUND";
+    // T228 — Steam answered but left items out of the list; retrying may help.
+    const isIncomplete = errorCode === "INVENTORY_INCOMPLETE";
     // T172i S3-2 — envanter metni yalnız sunucu/Steam hatasında doğru; bağlantı,
     // oturum, hız sınırı ve erişim hatası kendi metnini alır.
     const kind = error !== undefined && error !== null ? errorKindOf(error) : null;
     if (
       !isPrivate &&
       !isNotFound &&
+      !isIncomplete &&
       kind !== null &&
       kind !== "server" &&
       kind !== "generic" &&
@@ -144,12 +147,16 @@ export function Step1ItemSelection({
       ? "error.privateTitle"
       : isNotFound
         ? "error.notFoundTitle"
-        : "error.title";
+        : isIncomplete
+          ? "error.incompleteTitle"
+          : "error.title";
     const messageKey = isPrivate
       ? "error.privateMessage"
       : isNotFound
         ? "error.notFoundMessage"
-        : "error.message";
+        : isIncomplete
+          ? "error.incompleteMessage"
+          : "error.message";
     return (
       <ErrorState
         title={t(titleKey)}

@@ -265,6 +265,49 @@ public sealed class HttpSteamSidecarInventoryClientTests
         Assert.Equal(SteamSidecarStatus.Unavailable, result.Status);
     }
 
+    /// <summary>
+    /// T228 — Steam sent fewer items than it reports: the sidecar's answer, read
+    /// from the file its own route test answers against.
+    /// </summary>
+    [Fact]
+    public async Task GetInventoryAsync_Names_An_Incomplete_List_From_The_Sidecar_Contract()
+    {
+        var contract = JsonNode.Parse(File.ReadAllText(Path.Combine(
+            FindRepositoryRoot(), "sidecar-steam", "contracts", "inventory",
+            "incomplete.response.json")))!;
+        var status = (HttpStatusCode)contract["status"]!.GetValue<int>();
+        var body = contract["body"]!.ToJsonString();
+        var handler = new StubHandler(_ => new HttpResponseMessage(status)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        });
+
+        var result = await BuildClient(handler)
+            .GetInventoryAsync(SteamId, bypassCache: true, CancellationToken.None);
+
+        Assert.Equal("InventoryIncomplete", result.Status.ToString());
+        Assert.Null(result.Inventory);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "not json")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{\"error\":\"InventoryService not configured\"}")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{\"visibility\":\"UNAVAILABLE\",\"code\":\"STEAM_UNAVAILABLE\"}")]
+    [InlineData(HttpStatusCode.BadGateway, "{\"visibility\":\"UNAVAILABLE\",\"code\":\"INVENTORY_INCOMPLETE\"}")]
+    public async Task GetInventoryAsync_Reads_Any_Other_5xx_As_Unavailable(HttpStatusCode status, string body)
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(status)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        });
+
+        var result = await BuildClient(handler)
+            .GetInventoryAsync(SteamId, bypassCache: false, CancellationToken.None);
+
+        Assert.Equal(SteamSidecarStatus.Unavailable, result.Status);
+    }
+
     [Fact]
     public async Task GetInventoryAsync_Returns_Unavailable_On_5xx()
     {

@@ -352,7 +352,7 @@ public sealed class DeliveryTimeoutRound : IDeliveryTimeoutRound
             + "not a negative finding (08 §2.3). Retried on the next scan.",
             transaction.Id, result.Verdict, result.SellerVisibility);
 
-        await AlertIfBuyerLongUnreadableAsync(transaction, result, nowUtc, cancellationToken);
+        await AlertIfLongUnreadableAsync(transaction, result, nowUtc, cancellationToken);
 
         return DeliveryTimeoutDecision.Held;
     }
@@ -362,18 +362,25 @@ public sealed class DeliveryTimeoutRound : IDeliveryTimeoutRound
     /// row waited here without limit, and only a buyer dispute ended it. Now,
     /// once the same threshold the settlement check uses
     /// (<c>settlement.unreadable_escalation_hours</c>) has passed since the
-    /// deadline, admins are told once. Visibility only: nothing is cancelled,
+    /// deadline, admins are told once. T228 — the same for a seller whose
+    /// inventory cannot be read. Visibility only: nothing is cancelled,
     /// delivered or released here.
     /// </summary>
-    private async Task AlertIfBuyerLongUnreadableAsync(
+    /// <remarks>
+    /// One alert per transaction, whichever side it names
+    /// (<c>DeliveryUnreadableAlertedAt</c>). A Steam outage freezes the clock and
+    /// its release restarts it (<c>TimeoutFreezeService</c> sets an overdue
+    /// deadline to the release time), so the outage itself is not reported
+    /// transaction by transaction.
+    /// </remarks>
+    private async Task AlertIfLongUnreadableAsync(
         Transaction transaction,
         DeliveryVerificationResult result,
         DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         if (transaction.DeliveryUnreadableAlertedAt is not null) return;
-        if (!result.Evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE)) return;
-        if (result.Verdict != DeliveryVerdict.Inconclusive) return;
+        if (UnreadableReason(result) is not { } reason) return;
         if (transaction.DeliveryDeadline is not { } deadline) return;
 
         var settings = await _settlementSettings.GetAsync(cancellationToken);
@@ -386,17 +393,51 @@ public sealed class DeliveryTimeoutRound : IDeliveryTimeoutRound
                 TransactionId: transaction.Id,
                 SellerId: transaction.SellerId,
                 BuyerId: transaction.BuyerId,
-                Reason: SettlementReviewReasons.DeliveryBuyerUnreadable,
+                Reason: reason,
                 Detail: $"Teslim süresi {settings.UnreadableEscalationHours} saatten uzun süre önce doldu; "
-                    + "item satıcıdan ayrıldı ama alıcı tarafı (teklif listesi) okunamıyor. "
-                    + "Para parkta; işlem bekliyor (T172g K5).",
+                    + (reason == SettlementReviewReasons.DeliverySellerUnreadable
+                        ? SellerUnreadableDetail(result)
+                        : "item satıcıdan ayrıldı ama alıcı tarafı (teklif listesi) okunamıyor. ")
+                    + "Para parkta; işlem bekliyor.",
                 OccurredAt: nowUtc),
             cancellationToken);
 
         _logger.LogWarning(
-            "Transaction {TransactionId}: buyer side unreadable for {Hours}h past the delivery deadline "
-            + "with the seller's item gone — admins alerted once (T172g K5)",
-            transaction.Id, settings.UnreadableEscalationHours);
+            "Transaction {TransactionId}: {Reason} for {Hours}h past the delivery deadline (seller "
+            + "inventory {SellerVisibility}, evidence {Evidence}) — admins alerted once",
+            transaction.Id, reason, settings.UnreadableEscalationHours,
+            result.SellerVisibility, result.Evidence);
+    }
+
+    /// <summary>
+    /// Which unreadable side keeps the verdict open; <c>null</c> when neither
+    /// does. With the seller's half already on record the buyer's read alone
+    /// would settle the round, so the buyer is named first there.
+    /// </summary>
+    private static string? UnreadableReason(DeliveryVerificationResult result)
+    {
+        if (result.Verdict != DeliveryVerdict.Inconclusive) return null;
+
+        var itemGone = result.Evidence.HasFlag(DeliveryEvidence.SELLER_ASSET_GONE);
+        var buyerRead = result.BuyerTraceRead is { } trace
+            ? trace.Outcome == PartnerTraceReadOutcome.Read && trace.TotalMatches <= 1
+            : result.BuyerVisibility == InventoryVisibility.Public;
+
+        if (result.SellerVisibility != InventoryVisibility.Public && (!itemGone || buyerRead))
+            return SettlementReviewReasons.DeliverySellerUnreadable;
+
+        return itemGone ? SettlementReviewReasons.DeliveryBuyerUnreadable : null;
+    }
+
+    private static string SellerUnreadableDetail(DeliveryVerificationResult result)
+    {
+        var seenAtBuyer = (result.Evidence
+            & (DeliveryEvidence.INVENTORY_DELTA | DeliveryEvidence.BUYER_TRACE_SEEN)) != DeliveryEvidence.NONE;
+        return (result.SellerVisibility == InventoryVisibility.Private
+                ? "satıcının Steam envanteri gizli, "
+                : "satıcının Steam envanteri okunamıyor, ")
+            + "eşyanın gönderilip gönderilmediği bilinmiyor. "
+            + (seenAtBuyer ? "DİKKAT: eşya alıcı tarafında görüldü. " : string.Empty);
     }
 
     /// <summary>

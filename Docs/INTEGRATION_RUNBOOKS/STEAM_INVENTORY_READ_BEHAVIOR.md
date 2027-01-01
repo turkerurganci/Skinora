@@ -75,7 +75,7 @@ açık — yani 401 tek bir sebebe indirgenemiyor (bu runbook onu tek sebebe ba�
 
 ```
 Steam 401
-  └─> steamcommunity kütüphanesi: yalnız `HTTP error 403 && body === null` özel-kasa
+  └─> steamcommunity kütüphanesi (ölçüm günündeki okuyucu; T224'te kaldırıldı): yalnız `HTTP error 403 && body === null` özel-kasa
       (node_modules/steamcommunity/components/users.js:599-606) → 401 generic Error'a düşer
       └─> sidecar InventoryService: message !== 'This profile is private.'  → UNAVAILABLE
           (sidecar-steam/src/trade/InventoryService.ts:165)
@@ -190,9 +190,9 @@ market_bucket_group_name, market_bucket_group_id, sealed_type, market_name_insid
 ### §4.2 Sayfalama
 
 `count=200` → 199 asset döndü, `more_items: 1`, `last_assetid` dolu. 08 §2.3'ün `start_assetid`/`more_items`
-döngüsü gerçek; `steamcommunity` kütüphanesi bu döngüyü kendi içinde yürütüyor (`InventoryService.ts:96`).
+döngüsü gerçek; ölçüm günü bu döngüyü `steamcommunity` kütüphanesi yürütüyordu, bugün `HttpInventoryFetcher` yürütür (paket T224'te kaldırıldı).
 `total_inventory_count` sayfadan bağımsız gerçek toplamı veriyor — **eksik sayfalanmış bir okumanın tespiti
-için kullanılabilir** ve bugün kullanılmıyor.
+için kullanılabilir**; T125'ten beri kullanılıyor.
 
 **Son sayfada `more_items` ve `last_assetid` alanları hiç gelmiyor** (T122-B capture'ı, tek item'lık envanter:
 üst seviye anahtarlar yalnız `assets, descriptions, asset_properties, total_inventory_count, success, rwgrsn`).

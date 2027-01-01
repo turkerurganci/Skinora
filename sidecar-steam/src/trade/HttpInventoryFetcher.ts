@@ -24,6 +24,7 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
  * `InventoryService` ona göre yazılmış:
  *   - sayfalama `more_items` / `last_assetid` üzerinden (08 §2.3),
  *   - `assets[] × descriptions[]` birleştirmesi `classid_instanceid` anahtarıyla,
+ *     açıklamalar sayfalar arasında hatırlanarak (T228),
  *   - `asset_properties` assetid'ye göre eşlenir,
  *   - `total_inventory_count` **son sayfadan** taşınır (T125 kısa-okuma kapısı
  *     bunu ölçüyor),
@@ -34,6 +35,14 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
  *     401 eskiden genel hataya düşüyordu (P2P-InventoryUnauthorizedMapping),
  *   - diğer HTTP hataları `'HTTP error {status}'` biçiminde fırlatılır, böylece
  *     loglar önceki uygulamayla karşılaştırılabilir kalır.
+ *
+ * Kendiyle çelişen cevap okunamadı sayılır (T228, ⚠ PARA): görülen eşyayla
+ * birlikte "toplam 0" ve hiçbir sayfada açıklaması olmayan eşya. Kütüphane
+ * ilkinde eşyaları atıyor, ikincisinde eşyayı adsız ve "takas edilemez"
+ * veriyordu; backend ikisini de envanterin kendisi sanardı. Listenin tam
+ * olduğunu göstermeyen cevap da okunamadıdır: toplam hiç gelmemişse, devam
+ * sayfası bildirilip başlangıcı verilmemişse ya da aynı eşya iki kez geldiyse
+ * (çift sayılan eşya eksik olanı örter).
  *
  * `getImageURL()` bilerek eklenir: `InventoryService.mapItem` bunu bir **metot**
  * olarak çağırıyor (`typeof raw.getImageURL === 'function' ? … : null`). Düz
@@ -75,6 +84,13 @@ export const PRIVATE_INVENTORY_MESSAGE = 'This profile is private.';
  */
 export const NO_INVENTORY_MESSAGE = 'This account has no inventory for this app.';
 
+/** T228 — eşya görülmüşken ya da sayfalar sürerken gelen "toplam 0". */
+const CONTRADICTORY_ZERO_MESSAGE =
+  'Steam answered total_inventory_count 0 for an inventory that is not empty';
+
+/** T228 — kısa okuma kapısı (T125) toplam olmadan hiçbir şey ölçemez. */
+const MISSING_TOTAL_MESSAGE = 'Steam sent no total_inventory_count';
+
 interface SteamAsset {
   assetid?: string;
   id?: string;
@@ -88,13 +104,23 @@ interface SteamAsset {
 interface SteamInventoryResponse {
   success?: number | boolean;
   assets?: SteamAsset[];
-  descriptions?: Record<string, unknown>[];
+  descriptions?: SteamDescription[];
   asset_properties?: { assetid?: string; asset_properties?: unknown }[];
   total_inventory_count?: number;
   more_items?: number | boolean;
   last_assetid?: string;
   error?: string;
   Error?: string;
+}
+
+type SteamDescription = Record<string, unknown>;
+
+/** Bir sayfada görülen eşya; açıklaması başka sayfada gelmiş olabilir. */
+interface SeenAsset {
+  asset: SteamAsset;
+  descriptionKey: string;
+  ownPageDescription: SteamDescription | undefined;
+  properties: unknown;
 }
 
 export interface HttpInventoryFetcherOptions {
@@ -119,21 +145,31 @@ export class HttpInventoryFetcher implements InventoryFetcher {
   }
 
   async fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
-    const items: RawInventoryItem[] = [];
+    const seen: SeenAsset[] = [];
+    const seenIds = new Set<string | undefined>();
+    const allDescriptions = new Map<string, SteamDescription>();
     let totalInventoryCount: number | null = null;
     let startAssetId: string | undefined;
 
     for (let page = 0; page < MAX_PAGES; page++) {
       const body = await this.fetchPage(steamId, language, startAssetId);
 
-      // Boş envanter — kütüphanenin ilk özel durumu.
+      // Boş envanter — yalnız ilk sayfada, eşya ve devam sayfası yokken.
       if (body.success && body.total_inventory_count === 0) {
+        const carriesItems = (body.assets ?? []).some((a) => a.currencyid == null);
+        if (page > 0 || carriesItems || body.more_items) {
+          throw new Error(CONTRADICTORY_ZERO_MESSAGE);
+        }
         return { items: [], totalInventoryCount: 0 };
       }
 
       // CS2'ye özel: görünür item yokken `assets` hiç gelmez.
       if (body.success && !body.assets) {
-        return { items, totalInventoryCount: body.total_inventory_count ?? totalInventoryCount };
+        return completeRead(
+          seen,
+          allDescriptions,
+          body.total_inventory_count ?? totalInventoryCount,
+        );
       }
 
       if (!body.success || !body.assets || !body.descriptions) {
@@ -141,26 +177,32 @@ export class HttpInventoryFetcher implements InventoryFetcher {
       }
 
       const descriptions = indexDescriptions(body.descriptions);
+      for (const [key, description] of descriptions) allDescriptions.set(key, description);
       const assetProperties = indexAssetProperties(body.asset_properties);
 
       for (const asset of body.assets) {
         // Para birimi girdileri envanter listesine girmez (kütüphane bunları
         // ayrı `currency` dizisine koyuyor ve çağıran taraf kullanmıyor).
         if (asset.currencyid != null) continue;
-        const instanceId = asset.instanceid || '0';
-        const description = descriptions.get(`${asset.classid}_${instanceId}`);
-        items.push(
-          buildItem(asset, description, assetProperties.get(asset.assetid ?? asset.id ?? '')),
-        );
+        const assetId = asset.assetid ?? asset.id;
+        if (seenIds.has(assetId)) throw new Error(`Steam sent item ${assetId} twice`);
+        seenIds.add(assetId);
+        const descriptionKey = `${asset.classid}_${asset.instanceid || '0'}`;
+        seen.push({
+          asset,
+          descriptionKey,
+          ownPageDescription: descriptions.get(descriptionKey),
+          properties: assetProperties.get(asset.assetid ?? asset.id ?? ''),
+        });
       }
 
       // `total_inventory_count` son sayfadan taşınır — T125 kısa-okuma kapısının
       // ölçtüğü yardımcı ölçü budur.
       totalInventoryCount = body.total_inventory_count ?? totalInventoryCount;
 
-      if (!body.more_items) return { items, totalInventoryCount };
+      if (!body.more_items) return completeRead(seen, allDescriptions, totalInventoryCount);
       startAssetId = body.last_assetid;
-      if (!startAssetId) return { items, totalInventoryCount };
+      if (!startAssetId) throw new Error('Steam announced more items without last_assetid');
     }
 
     throw new Error(`Inventory pagination exceeded ${MAX_PAGES} pages`);
@@ -226,11 +268,36 @@ export class HttpInventoryFetcher implements InventoryFetcher {
   }
 }
 
+function completeRead(
+  seen: SeenAsset[],
+  allDescriptions: Map<string, SteamDescription>,
+  totalInventoryCount: number | null,
+): InventoryFetchResult {
+  if (totalInventoryCount == null) throw new Error(MISSING_TOTAL_MESSAGE);
+  return { items: mergeItems(seen, allDescriptions), totalInventoryCount };
+}
+
+/**
+ * Görülen eşyaları açıklamalarıyla birleştirir: önce eşyanın kendi sayfası, yoksa
+ * öteki sayfalar. Hiçbirinde yoksa okuma başarısızdır; eşyanın adı ve takas
+ * durumu bilinmiyor.
+ */
+function mergeItems(
+  seen: SeenAsset[],
+  allDescriptions: Map<string, SteamDescription>,
+): RawInventoryItem[] {
+  return seen.map(({ asset, descriptionKey, ownPageDescription, properties }) => {
+    const description = ownPageDescription ?? allDescriptions.get(descriptionKey);
+    if (!description) {
+      throw new Error(`Steam sent no description for item class ${descriptionKey}`);
+    }
+    return buildItem(asset, description, properties);
+  });
+}
+
 /** `classid_instanceid` → description (kütüphanenin `getDescription` araması). */
-function indexDescriptions(
-  descriptions: Record<string, unknown>[],
-): Map<string, Record<string, unknown>> {
-  const map = new Map<string, Record<string, unknown>>();
+function indexDescriptions(descriptions: SteamDescription[]): Map<string, SteamDescription> {
+  const map = new Map<string, SteamDescription>();
   for (const d of descriptions) {
     const classId = String((d as { classid?: unknown }).classid ?? '');
     const instanceId = String((d as { instanceid?: unknown }).instanceid ?? '0') || '0';
@@ -256,7 +323,7 @@ function indexAssetProperties(
  */
 function buildItem(
   asset: SteamAsset,
-  description: Record<string, unknown> | undefined,
+  description: SteamDescription,
   assetProperties: unknown,
 ): RawInventoryItem {
   const item: Record<string, unknown> = { ...asset };
@@ -267,12 +334,10 @@ function buildItem(
   item.instanceid = asset.instanceid || '0';
   item.contextid = asset.contextid ?? String(CS2_CONTEXT_ID);
 
-  if (description) {
-    for (const [key, value] of Object.entries(description)) {
-      // Kütüphanenin kuralı: asset'te ZATEN olan alan description'dan
-      // ezilmez (`!this.hasOwnProperty(thing)`).
-      if (!(key in item)) item[key] = value;
-    }
+  for (const [key, value] of Object.entries(description)) {
+    // Kütüphanenin kuralı: asset'te ZATEN olan alan description'dan
+    // ezilmez (`!this.hasOwnProperty(thing)`).
+    if (!(key in item)) item[key] = value;
   }
 
   item.tradable = Boolean(item.tradable);

@@ -1,0 +1,8 @@
+{
+  "status": 503,
+  "body": {
+    "visibility": "UNAVAILABLE",
+    "code": "INVENTORY_INCOMPLETE",
+    "error": "Inventory read returned 219 assets but Steam reports 220 — pagination incomplete"
+  }
+}

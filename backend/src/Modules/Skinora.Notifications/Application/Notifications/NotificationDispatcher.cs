@@ -77,7 +77,8 @@ public sealed class NotificationDispatcher : INotificationDispatcher
     public async Task DispatchAsync(NotificationRequest request, CancellationToken cancellationToken)
     {
         var locale = await ResolveLocaleAsync(request.UserId, cancellationToken);
-        var rendered = _templateResolver.Resolve(request.Type, locale, request.Parameters);
+        var rendered = _templateResolver.Resolve(
+            request.Type, locale, request.Parameters, request.TemplateKey);
 
         var notification = new Notification
         {

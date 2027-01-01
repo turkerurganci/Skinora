@@ -60,7 +60,7 @@ interface FakeCEconItem {
   tradable: boolean;
   marketable: boolean;
   getImageURL?: () => string;
-  /** T122 runbook §5 — steamcommunity attaches these per asset when Steam sends them. */
+  /** T122 runbook §5 — the fetcher attaches these per asset when Steam sends them. */
   asset_properties?: Array<{
     propertyid?: number | string;
     name?: string;
@@ -99,7 +99,7 @@ function buildAk47(overrides: Partial<FakeCEconItem> = {}): FakeCEconItem {
  */
 function buildFetcher(
   items: FakeCEconItem[] = [],
-  totalInventoryCount: number | null = items.length,
+  totalInventoryCount: number = items.length,
 ): InventoryFetcher & { calls: number } {
   const stub: InventoryFetcher & { calls: number } = {
     calls: 0,
@@ -178,7 +178,7 @@ describe('InventoryService (T67 — 08 §2.3)', () => {
     expect(fetcher.calls).toBe(2);
   });
 
-  it('reports PRIVATE (not an exception) when steamcommunity says the profile is private', async () => {
+  it('reports PRIVATE (not an exception) when the fetcher says the profile is private', async () => {
     const fetcher: InventoryFetcher = {
       async fetch() {
         throw new Error('This profile is private.');
@@ -543,7 +543,8 @@ describe('InventoryService — short-read guard (T125 — 08 §2.3 pagination)',
     expect(result.visibility).toBe('UNAVAILABLE');
     if (result.visibility !== 'UNAVAILABLE') throw new Error('unreachable');
     expect(result.error).toBeInstanceOf(InventoryShortReadError);
-    expect(result.error.code).toBe('STEAM_UNAVAILABLE');
+    // Its own code, so the seller reads the reason (T228); still UNAVAILABLE.
+    expect(result.error.code).toBe('INVENTORY_INCOMPLETE');
     expect(result.error.retryable).toBe(true);
     expect((result.error as InventoryShortReadError).received).toBe(2);
     expect((result.error as InventoryShortReadError).expected).toBe(5);
@@ -580,15 +581,6 @@ describe('InventoryService — short-read guard (T125 — 08 §2.3 pagination)',
     // excludes currency items, so only the `<` direction is an error.
     const excess = new InventoryService(buildFetcher([buildAk47(), buildAk47()], 1), cache);
     expect(expectPublic(await excess.getInventory('76561198000000063')).totalCount).toBe(2);
-  });
-
-  it('stays silent when no total was reported (the check disables, not fails)', async () => {
-    const fetcher = buildFetcher([buildAk47()], null);
-    const svc = new InventoryService(fetcher, cache);
-
-    const result = await svc.getInventory('76561198000000064');
-
-    expect(result.visibility).toBe('PUBLIC');
   });
 
   it('treats a public-but-empty inventory as complete, not short', async () => {

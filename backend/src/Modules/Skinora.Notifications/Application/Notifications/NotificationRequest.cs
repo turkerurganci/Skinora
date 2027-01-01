@@ -20,6 +20,12 @@ public sealed class NotificationRequest
 
     public required NotificationType Type { get; init; }
 
+    /// <summary>
+    /// T228 — the text to use instead of the type's own
+    /// (<see cref="Templates.NotificationTemplateKeys"/>); <c>null</c> = the type's.
+    /// </summary>
+    public string? TemplateKey { get; init; }
+
     public Guid? TransactionId { get; init; }
 
     /// <summary>
