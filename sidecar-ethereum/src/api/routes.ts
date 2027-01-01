@@ -17,6 +17,7 @@ import {
   coldWalletTransferHandler,
   payoutHandler,
   refundHandler,
+  signingRecordHandler,
   sweepHandler,
   transferStatusHandler,
 } from './transferHandlers.js';
@@ -27,6 +28,9 @@ import {
   startMonitorHandler,
   stopMonitorHandler,
 } from './monitorHandlers.js';
+import { monitorProgressHandler } from './progressHandler.js';
+import { outflowCapacityHandler } from './capacityHandler.js';
+import type { MonitorProgress } from '../monitor/MonitorProgress.js';
 import { estimateFeeHandler } from './feeHandlers.js';
 import type { EthFeeEstimationService } from '../fee/FeeEstimationService.js';
 import { NOT_YET_IMPLEMENTED, notImplementedHandler } from './notImplemented.js';
@@ -34,6 +38,8 @@ import { NOT_YET_IMPLEMENTED, notImplementedHandler } from './notImplemented.js'
 /** The payment monitor's half of the surface (T151). */
 export interface PaymentDeps {
   registry: DepositRegistry;
+  /** T198 — `POST /api/monitor/progress`; absent = the endpoint answers 501. */
+  progress?: (address: string) => MonitorProgress;
   allowlist: StablecoinAllowlist;
   reader: Pick<BalanceReader, 'read' | 'configuredSymbols'>;
   maxFinalizedAgeSeconds: number;
@@ -64,6 +70,7 @@ export const PAYMENT_ENDPOINTS = [
   '/monitor/stop',
   '/monitor/post-cancel-start',
   '/monitor/post-cancel-stop',
+  '/monitor/progress',
 ] as const;
 
 /**
@@ -104,6 +111,10 @@ export function createApp(deps: AppDeps): Express {
   api.post('/transfer/sweep', sweepHandler(deps.transfers));
   api.post('/transfer/cold-wallet', coldWalletTransferHandler(deps.transfers));
   api.get('/transfer/status/:txHash', transferStatusHandler(deps.transfers));
+  // T198 — read-only: what is left of the hot wallet's 24-hour cap.
+  api.get('/transfer/outflow-capacity', outflowCapacityHandler(deps.transfers, deps.finality));
+  // T179 — read-only: the journal's answer for the backend's retry tool.
+  api.post('/transfer/signing-record', signingRecordHandler(deps.transfers));
   // T157 — read-only check that a chain hash carries a given token transfer.
   api.post(
     '/transfer/verify',
@@ -126,6 +137,10 @@ export function createApp(deps: AppDeps): Express {
       postCancelStartHandler(payments.registry, payments.allowlist),
     );
     api.post('/monitor/post-cancel-stop', postCancelStopHandler(payments.registry));
+    api.post(
+      '/monitor/progress',
+      payments.progress ? monitorProgressHandler(payments.progress) : notImplementedHandler('T198'),
+    );
   } else {
     for (const path of PAYMENT_ENDPOINTS) api.post(path, notImplementedHandler('T151'));
   }

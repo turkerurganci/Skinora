@@ -22,8 +22,9 @@ namespace Skinora.Transactions.Application.Transfers;
 /// <remarks>
 /// <para>
 /// <b>What counts.</b> Every refund type (<see cref="RefundTypes"/>) the
-/// dispatcher sends from a deposit — TRON always, Ethereum before the sweep
-/// (<see cref="RefundSourceResolver"/>). Hot-wallet refunds, payouts, sweeps
+/// dispatcher sends from a deposit (<see cref="RefundSourceResolver"/>): on
+/// both networks all but a buyer refund after the sweep (TRON since T220).
+/// Hot-wallet refunds, payouts, sweeps
 /// and fee collections do not. A refund is counted when the dispatcher stamps
 /// <c>DepositRefundCountedAt</c> just before the broadcast; the window's total is
 /// the <c>Amount</c> (what the buyer receives) of every non-FAILED row stamped in

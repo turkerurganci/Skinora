@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Domain.Calculations;
 using Skinora.Transactions.Domain.Entities;
@@ -52,10 +54,22 @@ namespace Skinora.Transactions.Application.Transfers;
 /// legitimate: every publish site is a terminal transition and a transaction is
 /// unwound exactly once.
 /// </para>
+/// <para>
+/// <b>A refusal is final for its event (⚠ PARA, 05 §5.1).</b> The three branches
+/// that raise the "refund blocked" alarm leave no refund row to find, so they
+/// write this consumer's <c>ProcessedEvents</c> mark in the same save as the
+/// alarm (<see cref="SaveRefusalAsync"/>). Without it a redelivery — another
+/// consumer of the event failed — would alarm again, or, the reason gone
+/// meanwhile, open the refund an admin has just been told to settle by hand. A
+/// new event of the same transaction is decided afresh.
+/// </para>
 /// </remarks>
 public sealed class PaymentRefundToBuyerConsumer
     : INotificationHandler<PaymentRefundToBuyerRequestedEvent>
 {
+    /// <summary>This consumer's name in <c>ProcessedEvents</c>; written for a refusal only.</summary>
+    public const string ConsumerName = "transactions.payment-refund-to-buyer";
+
     private readonly AppDbContext _db;
     private readonly IChargedGasFeeResolver _chargedGasFee;
     private readonly IRefundDecisionService _refundDecision;
@@ -98,6 +112,19 @@ public sealed class PaymentRefundToBuyerConsumer
         bool requiresAcceptedPayment,
         CancellationToken cancellationToken)
     {
+        var alreadyRefused = await _db.ProcessedEvents
+            .AsNoTracking()
+            .AnyAsync(
+                p => p.EventId == notification.EventId && p.ConsumerName == ConsumerName,
+                cancellationToken);
+        if (alreadyRefused)
+        {
+            _logger.LogInformation(
+                "BuyerRefund: event {EventId} of transaction {TransactionId} was already refused and the admins alerted — skipped.",
+                notification.EventId, notification.TransactionId);
+            return;
+        }
+
         var transaction = await _db.Set<Transaction>()
             .FirstOrDefaultAsync(t => t.Id == notification.TransactionId, cancellationToken);
         if (transaction is null)
@@ -136,7 +163,7 @@ public sealed class PaymentRefundToBuyerConsumer
                     RefundOutcome.Block, NetRefund: 0m, Threshold: 0m, GasFee: 0m,
                     TotalPaid: transaction.TotalAmount, RefundBlockedReason.PayoutMayHaveLeft),
                 cancellationToken);
-            await _db.SaveChangesAsync(cancellationToken);
+            await SaveRefusalAsync(notification, cancellationToken);
             _logger.LogError(
                 "BuyerRefund NOT queued — transaction {TransactionId}: the seller payout left or may have left; admins alerted.",
                 transaction.Id);
@@ -149,7 +176,7 @@ public sealed class PaymentRefundToBuyerConsumer
         {
             await _refundBlockedAlert.RaiseAsync(
                 transaction.Id, RefundSources.UnknownSource(transaction.TotalAmount), cancellationToken);
-            await _db.SaveChangesAsync(cancellationToken);
+            await SaveRefusalAsync(notification, cancellationToken);
             _logger.LogError(
                 "BuyerRefund NOT queued — transaction {TransactionId} has an older refund whose payment is not known; admins alerted.",
                 transaction.Id);
@@ -160,6 +187,10 @@ public sealed class PaymentRefundToBuyerConsumer
             _db, transaction.Id, cancellationToken);
         if (acceptedPaymentId is null && requiresAcceptedPayment)
         {
+            // No mark here (⚠ PARA): nothing is written and nobody has been told
+            // yet — the alarm is the event's last consumer's, which looks for the
+            // payment itself. Marked, a payment accepted between two attempts
+            // would get neither a refund nor an alarm.
             _logger.LogError(
                 "BuyerRefund NOT queued — transaction {TransactionId} has no accepted payment row.",
                 transaction.Id);
@@ -210,6 +241,9 @@ public sealed class PaymentRefundToBuyerConsumer
         // T158 (f) — after the sweep (or while it is in flight) an Ethereum
         // refund leaves the hot wallet, so that is the sender priced; the
         // dispatcher asks RefundSourceResolver the same question when it sends.
+        // T220 (⚠ PARA) — a TRON refund leaves the hot wallet then too, but its
+        // fee, and so the buyer's amount, is still asked for the deposit
+        // (PricesSweptRefundFromHotWallet).
         //
         // ⚠ PARA — the one case the two answers differ (T158 doğrulaması,
         // yönetici kararı): a refund queued while the sweep is in flight
@@ -227,7 +261,9 @@ public sealed class PaymentRefundToBuyerConsumer
         // its own failure costs.
         var source = await RefundSourceResolver.ResolveAsync(
             _db, network, BlockchainTransactionType.BUYER_REFUND, transaction.Id, cancellationToken);
-        var resolvedGasFee = source == RefundSource.Deposit
+        var pricedFromDeposit = source == RefundSource.Deposit
+            || !BlockchainNetworkPolicy.For(network).PricesSweptRefundFromHotWallet;
+        var resolvedGasFee = pricedFromDeposit
             ? await _chargedGasFee.ResolveRefundFeeAsync(
                 network,
                 depositAddress,
@@ -255,7 +291,7 @@ public sealed class PaymentRefundToBuyerConsumer
             // RaiseAsync only Adds the audit + outbox rows to the shared context
             // (mirrors OutboxService — caller commits), so own the SaveChanges.
             await _refundBlockedAlert.RaiseAsync(transaction.Id, decision, cancellationToken);
-            await _db.SaveChangesAsync(cancellationToken);
+            await SaveRefusalAsync(notification, cancellationToken);
             _logger.LogWarning(
                 "BuyerRefund blocked — transaction {TransactionId} refundable={Refundable} (total {TotalPaid}, network fee {NetworkFee}, swept {Swept}) gasFee={GasFee} reason={Reason}; admin alerted, no row queued.",
                 transaction.Id, refundable, transaction.TotalAmount, transaction.NetworkFeeAmount, sweepHasRun, gasFee, decision.Reason);
@@ -271,7 +307,7 @@ public sealed class PaymentRefundToBuyerConsumer
             Type = BlockchainTransactionType.BUYER_REFUND,
             RefundSourcePaymentId = acceptedPaymentId,
             TxHash = null,
-            FromAddress = string.Empty,        // Deposit address set at dispatch (OutgoingTransferDispatchJob).
+            FromAddress = string.Empty,        // Deposit or hot wallet, set at dispatch (OutgoingTransferDispatchJob).
             ToAddress = notification.BuyerRefundAddress,
             Amount = decision.NetRefund,       // Net (refundable − gasFee), 02 §4.6 / T149.
             Token = transaction.StablecoinType,
@@ -317,5 +353,28 @@ public sealed class PaymentRefundToBuyerConsumer
         _logger.LogInformation(
             "BuyerRefund queued — transaction {TransactionId} refund row {RowId} amount {Amount} {Token} (gasFee {GasFee}).",
             transaction.Id, refundRow.Id, decision.NetRefund, transaction.StablecoinType, gasFee);
+    }
+
+    /// <summary>
+    /// Saves the alarm just raised and the mark that keeps it the only one, in one
+    /// commit: both or neither. Of two dispatchers the second is rejected by
+    /// <c>UX_ProcessedEvents_EventId_ConsumerName</c>, its alarm with it.
+    /// </summary>
+    /// <remarks>
+    /// Written to the context directly rather than through
+    /// <c>IProcessedEventStore</c>: the mark cannot be left out by a missing
+    /// registration or a stand-in.
+    /// </remarks>
+    private async Task SaveRefusalAsync(
+        PaymentRefundToBuyerRequestedEvent notification, CancellationToken cancellationToken)
+    {
+        _db.ProcessedEvents.Add(new ProcessedEvent
+        {
+            Id = Guid.NewGuid(),
+            EventId = notification.EventId,
+            ConsumerName = ConsumerName,
+            ProcessedAt = _clock.GetUtcNow().UtcDateTime,
+        });
+        await _db.SaveChangesAsync(cancellationToken);
     }
 }

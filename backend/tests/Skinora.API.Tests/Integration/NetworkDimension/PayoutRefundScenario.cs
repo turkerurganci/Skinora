@@ -56,7 +56,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
     protected User Seller = null!;
     protected User Buyer = null!;
     protected User Admin = null!;
-    private readonly StubPlatformWalletAddressProvider _wallets = new();
+    protected readonly StubPlatformWalletAddressProvider Wallets = new();
     private int _seq;
 
     protected static readonly IStablecoinContractRegistry Contracts =
@@ -70,14 +70,14 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         context.Set<User>().AddRange(Seller, Buyer, Admin);
         await context.SaveChangesAsync();
 
-        _wallets.HotWalletAddress = TronHot;
-        _wallets.Pairs[BlockchainNetwork.ETHEREUM] =
+        Wallets.HotWalletAddress = TronHot;
+        Wallets.Pairs[BlockchainNetwork.ETHEREUM] =
             new PlatformWalletAddresses(BlockchainNetwork.ETHEREUM, EvmChecksummed, null);
     }
 
     /// <summary>ITEM_DELIVERED + settlement verified + payment and sweep CONFIRMED.</summary>
     protected async Task<Transaction> SeedDeliveredAsync(
-        BlockchainNetwork network, TransactionStatus status = TransactionStatus.ITEM_DELIVERED)
+        BlockchainNetwork network, TransactionStatus status = TransactionStatus.ITEM_DELIVERED, bool swept = true)
     {
         await using var ctx = CreateContext();
         var now = Start.UtcDateTime;
@@ -113,7 +113,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
         payment.ConfirmedAt = now.AddDays(-9);
         payment.ToAddress = deposit.Address;
         ctx.Set<BlockchainTransaction>().Add(payment);
-        ctx.Set<BlockchainTransaction>().Add(new BlockchainTransaction
+        if (swept) ctx.Set<BlockchainTransaction>().Add(new BlockchainTransaction
         {
             Id = Guid.NewGuid(),
             TransactionId = tx.Id,
@@ -206,7 +206,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
             Contracts,
             new BlockchainNetworkSettingsProvider(ctx),
             queue ?? NullOutboundQueueObserver.Instance,
-            _wallets,
+            Wallets,
             NullDepositRefundLimitObserver.Instance,
             NullOutboundDispatchPauseObserver.Instance,
             Clock,
@@ -239,7 +239,7 @@ public abstract class PayoutRefundScenario : IntegrationTestBase
                 new FakeBlockchainServiceRegistry()
                     .With(BlockchainNetwork.TRON, transfers: Chain)
                     .With(BlockchainNetwork.ETHEREUM, transfers: Chain),
-                AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts, _wallets,
+                AlwaysHealthyBlockchainNetworks.Instance, new OutboxService(ctx), Contracts, Wallets,
                 Clock, NullLogger<OutgoingTransferConfirmationJob>.Instance)
             .ExecuteAsync();
     }

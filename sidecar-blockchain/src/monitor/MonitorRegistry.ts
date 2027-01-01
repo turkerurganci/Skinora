@@ -7,9 +7,11 @@ import {
   catchLogsNotReady,
   createEventIndexBook,
   createEventIndexScan,
+  eventIndexEvidence,
   eventKey,
+  heldOr,
   markReported,
-  resolveEventIndex,
+  resolveUnreported,
   type EventIndexBook,
   type EventIndexResolution,
   type EventIndexScan,
@@ -31,6 +33,7 @@ import { BlockchainWebhookEvents, buildWebhookEnvelope } from '../webhook/Webhoo
 import {
   classifyToken,
   confirmationCount,
+  formatSpamTokenAmount,
   formatTokenAmount,
   isFinalized,
   isIncomingFor,
@@ -346,7 +349,7 @@ export class MonitorRegistry {
       const phase1 = await catchLogsNotReady(() => this.pollPhase1(state));
       if (phase1) this.retryOnNextTick(state, phase1);
       const phase2 = await catchLogsNotReady(() => this.pollPhase2(state));
-      if (phase2 && !phase1) this.retryOnNextTick(state, phase2);
+      if (phase2 && !phase1?.urgent) this.retryOnNextTick(state, phase2);
       if (state.pendingFinality.size > 0) {
         await this.checkFinality(state);
       }
@@ -365,9 +368,11 @@ export class MonitorRegistry {
   /**
    * A record waits for the solidity node: poll the address again on the next
    * tick even when it is HOLDING. The wait is two minutes (LOG_WAIT_MS); a
-   * whole holding interval would let it run out before a second look.
+   * whole holding interval would let it run out before a second look. A held
+   * transfer ({@link TransferHeldError}) is past that wait and keeps the cadence.
    */
   private retryOnNextTick(state: MonitorState, notReady: LogsNotReadyError): void {
+    if (!notReady.urgent) return;
     state.nextPollAt = this.clock().getTime();
     logger.info(
       {
@@ -397,11 +402,11 @@ export class MonitorRegistry {
           );
           return;
         }
-        const resolution = await this.resolveEventIndex(state, record, scan);
+        const resolution = await this.resolveUnreported(state, record, scan);
+        if (!resolution) return;
         const eventIndex = resolution.index;
         const key = eventKey(record.transaction_id, eventIndex);
-        if (state.seenEvents.has(key)) return;
-        await this.emitPaymentDetected(state, record, eventIndex);
+        await this.emitPaymentDetected(state, record, resolution);
         markReported(state.seenEvents, state.eventIndexBook, record, resolution);
         state.pendingFinality.set(key, {
           txHash: record.transaction_id,
@@ -427,14 +432,14 @@ export class MonitorRegistry {
           expectedContract: state.options.expectedContract,
           allowlist: this.deps.allowlist,
         });
-        const resolution = await this.resolveEventIndex(state, record, scan);
+        const resolution = await this.resolveUnreported(state, record, scan);
+        if (!resolution) return;
         const eventIndex = resolution.index;
         const key = eventKey(record.transaction_id, eventIndex);
-        if (state.seenEvents.has(key)) return;
         if (classification.kind === 'expected') {
           // Late catch — phase 1 has not reported this transfer (e.g. the
           // indexer surfaced it between the two calls). Treat as detected.
-          await this.emitPaymentDetected(state, record, eventIndex);
+          await this.emitPaymentDetected(state, record, resolution);
           state.pendingFinality.set(key, {
             txHash: record.transaction_id,
             eventIndex,
@@ -442,9 +447,9 @@ export class MonitorRegistry {
             firstSeenAt: this.clock().getTime(),
           });
         } else if (classification.kind === 'wrong_token') {
-          await this.emitWrongTokenIncoming(state, record, classification.symbol, eventIndex);
+          await this.emitWrongTokenIncoming(state, record, classification.symbol, resolution);
         } else {
-          await this.emitSpamTokenIncoming(state, record, eventIndex);
+          await this.emitSpamTokenIncoming(state, record, resolution);
         }
         markReported(state.seenEvents, state.eventIndexBook, record, resolution);
       },
@@ -453,16 +458,16 @@ export class MonitorRegistry {
 
   /**
    * Resolve the on-chain log index for a trc20-list record (08 §3.4 — WP10)
-   * with {@link resolveEventIndex}. A failed log lookup, or a transaction the
+   * with {@link resolveUnreported}. A failed log lookup, or a transaction the
    * solidity node does not know yet, aborts the poll before anything is
    * reported.
    */
-  private resolveEventIndex(
+  private resolveUnreported(
     state: MonitorState,
     record: Trc20Record,
     scan: EventIndexScan,
-  ): Promise<EventIndexResolution> {
-    return resolveEventIndex({
+  ): Promise<EventIndexResolution | undefined> {
+    return resolveUnreported({
       client: this.deps.client,
       record,
       depositAddress: state.options.address,
@@ -528,19 +533,21 @@ export class MonitorRegistry {
   private async emitPaymentDetected(
     state: MonitorState,
     record: Trc20Record,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatTokenAmount(record.value, decimals);
     const data: PaymentDetectedData = {
       paymentAddressId: state.options.paymentAddressId,
       transactionId: state.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(state.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       contractAddress: record.token_info.address,
       tokenSymbol: state.options.expectedSymbol,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };
@@ -583,20 +590,22 @@ export class MonitorRegistry {
     state: MonitorState,
     record: Trc20Record,
     actualSymbol: StablecoinSymbol,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatTokenAmount(record.value, decimals);
     const data: WrongTokenIncomingData = {
       paymentAddressId: state.options.paymentAddressId,
       transactionId: state.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(state.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       expectedContractAddress: state.options.expectedContract,
       actualContractAddress: record.token_info.address,
       actualTokenSymbol: actualSymbol,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };
@@ -612,19 +621,36 @@ export class MonitorRegistry {
   private async emitSpamTokenIncoming(
     state: MonitorState,
     record: Trc20Record,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatSpamTokenAmount(record.value, decimals);
+    if (amount === null) {
+      // The caller marks it seen: one line, and the scan goes on (08 §3.4).
+      logger.warn(
+        {
+          correlationId: state.correlationId,
+          address: state.options.address,
+          txHash: record.transaction_id,
+          contract: record.token_info.address,
+          rawValue: record.value,
+          decimals,
+        },
+        'Junk transfer NOT REPORTED: its token gives no readable amount',
+      );
+      return;
+    }
     const data: SpamTokenIncomingData = {
       paymentAddressId: state.options.paymentAddressId,
       transactionId: state.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(state.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       expectedContractAddress: state.options.expectedContract,
       actualContractAddress: record.token_info.address,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };
@@ -654,7 +680,8 @@ export class MonitorRegistry {
         envelope as unknown as AnyBlockchainWebhookPayload,
         args.state.correlationId,
       );
-    } catch (err) {
+    } catch (failure) {
+      const err = heldOr(failure, args.data);
       if (err instanceof WebhookDeliveryError && !err.retryable) {
         logger.error(
           {

@@ -10,6 +10,8 @@ interface PayoutBody {
   toAddress?: unknown;
   amount?: unknown;
   token?: unknown;
+  expectedFromAddress?: unknown;
+  transferType?: unknown;
 }
 
 interface RefundBody {
@@ -60,12 +62,13 @@ export function payoutHandler(service: TransferService) {
       !isNonEmptyString(body.blockchainTransactionId) ||
       !isNonEmptyString(body.toAddress) ||
       !isNonEmptyString(body.amount) ||
-      asTokenSymbol(body.token) === null
+      asTokenSymbol(body.token) === null ||
+      (body.expectedFromAddress !== undefined && !isNonEmptyString(body.expectedFromAddress))
     ) {
       res.status(400).json({
         error: 'INVALID_TRANSFER_REQUEST',
         message:
-          'Fields {blockchainTransactionId, toAddress, amount, token=USDT|USDC} are required.',
+          'Fields {blockchainTransactionId, toAddress, amount, token=USDT|USDC} are required; expectedFromAddress, when sent, is an address.',
       });
       return;
     }
@@ -77,6 +80,10 @@ export function payoutHandler(service: TransferService) {
         amount: body.amount,
         token: asTokenSymbol(body.token)!,
         correlationId: req.correlationId,
+        ...(isNonEmptyString(body.expectedFromAddress)
+          ? { expectedFromAddress: body.expectedFromAddress }
+          : {}),
+        ...(body.transferType === 'BUYER_REFUND' ? { transferType: 'BUYER_REFUND' } : {}),
       });
       res.status(200).json({ txHash: result.txHash });
     } catch (err) {

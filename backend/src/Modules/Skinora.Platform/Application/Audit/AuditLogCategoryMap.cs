@@ -117,6 +117,13 @@ public static class AuditLogCategoryMap
             [AuditAction.OUTBOUND_TRANSFER_APPROVED] = Categories.FundMovement,
             [AuditAction.DEPOSIT_REFUND_LIMIT_RELEASED] = Categories.FundMovement,
             [AuditAction.SELLER_PAYOUT_CLOSED_FOR_REFUND] = Categories.FundMovement,
+
+            // T179 — sending a failed row again (07 §9.37); same split as the closure.
+            [AuditAction.OUTBOUND_ROW_RETRY_PROPOSED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_APPROVED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_REJECTED] = Categories.FundMovement,
+            [AuditAction.OUTBOUND_ROW_RETRY_REFUSED] = Categories.SecurityEvent,
+            [AuditAction.OUTBOUND_ROW_SETTLED] = Categories.FundMovement,
         };
 
     /// <summary>Returns the API category for the supplied <paramref name="action"/>.</summary>

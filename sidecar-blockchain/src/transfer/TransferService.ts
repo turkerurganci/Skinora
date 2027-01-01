@@ -1,6 +1,6 @@
 import { logger } from '../logger.js';
 import { sameAddress } from '../address/canonicalAddress.js';
-import { SidecarError } from '../errors/SidecarError.js';
+import { SidecarError, TransferDeferredError } from '../errors/SidecarError.js';
 import { WalletManager } from '../wallet/WalletManager.js';
 import {
   TronTransferClient,
@@ -25,6 +25,10 @@ export interface PayoutRequest {
   amount: string;
   token: TokenSymbol;
   correlationId: string;
+  /** T179 — the hot wallet the backend recorded as the row's sender; absent = not checked. */
+  expectedFromAddress?: string;
+  /** T220 — what the backend's row is, for the log only; absent = a seller payout. */
+  transferType?: 'BUYER_REFUND';
 }
 
 export interface ColdWalletTransferRequest {
@@ -120,7 +124,8 @@ export interface SweepResult extends SendTransferResult {
  * <para>
  * Two flows live here:
  * <list type="bullet">
- *   <item><c>payout</c> — hot wallet → seller (SELLER_PAYOUT row).
+ *   <item><c>payout</c> — hot wallet → seller (SELLER_PAYOUT row), or → buyer
+ *     for a refund after the sweep (T220, BUYER_REFUND row).
  *     Signing key: the <c>tron_hot_wallet_private_key</c> Docker secret file.</item>
  *   <item><c>coldWalletTransfer</c> — hot wallet → cold wallet (admin-driven
  *     operational consolidation, T77 — 05 §3.3 hot wallet limit alert flow).
@@ -174,10 +179,21 @@ export class TransferService {
         false,
       );
     }
+    // T179 (⚠ PARA) — the backend committed this sender with the row. Signed by
+    // another account, the transfer would later be looked for where it is not.
+    if (
+      request.expectedFromAddress !== undefined &&
+      request.expectedFromAddress !== this.hotWalletAddress
+    ) {
+      throw new TransferDeferredError(
+        `The backend expects hot wallet ${request.expectedFromAddress}, this service signs with ${this.hotWalletAddress} — nothing signed; restart both with the same address (DEPLOY_RUNBOOK "Adres değiştirme yordamı").`,
+        'HOT_WALLET_MISMATCH',
+      );
+    }
     const contract = this.resolveContract(request.token);
     const amountUnits = TransferService.toRawUnits(request.amount, this.decimalsPower);
 
-    // The seller's address cannot be pinned — it is the seller's own. Both
+    // The recipient cannot be pinned — it is the seller's or buyer's own. Both
     // limits therefore guard this path: the single-transfer ceiling catches a
     // miscomputed amount, the 24-hour ceiling caps what a compromised caller
     // can drain in many small steps (05 §3.3 "Transfer limitleri").
@@ -192,7 +208,7 @@ export class TransferService {
         amount: request.amount,
         toAddress: request.toAddress,
       },
-      'Broadcasting SELLER_PAYOUT',
+      `Broadcasting ${request.transferType ?? 'SELLER_PAYOUT'}`,
     );
 
     const result = await this.client.sendTransfer({

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { TransferService } from './TransferService.js';
 import { RefundService } from './RefundService.js';
 import { TransferGuard, OutflowHistoryPage, OutflowHistoryRecord } from './TransferGuard.js';
-import { SidecarError } from '../errors/SidecarError.js';
+import { SidecarError, TransferDeferredError } from '../errors/SidecarError.js';
 import { DepositRefundLedger, DepositRefundLimit } from './DepositRefundLimit.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -214,6 +214,37 @@ describe('TransferService.payout()', () => {
       }),
     ).rejects.toMatchObject({ code: 'HOT_WALLET_NOT_CONFIGURED', retryable: false });
     expect(client.sendTransfer).not.toHaveBeenCalled();
+  });
+
+  it('T179 (⚠ PARA): signs only as the hot wallet the backend recorded for the row', async () => {
+    const client = buildStubClient();
+    const service = new TransferService({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      walletManager: buildStubWallet({}) as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      client: client as any,
+      tokenContracts: { USDT: TOKEN_USDT, USDC: TOKEN_USDC },
+      guard: buildGuard(),
+      hotWalletAddress: HOT_WALLET,
+      hotWalletPrivateKey: DUMMY_SIGNER,
+    });
+    const send = (expectedFromAddress: string) =>
+      service.payout({
+        blockchainTransactionId: 'bx-1',
+        toAddress: 'TSellerAddress',
+        amount: '50.25',
+        token: 'USDT',
+        correlationId: 'corr-1',
+        expectedFromAddress,
+      });
+
+    const refused = send('TAnotherHotWallet');
+    await expect(refused).rejects.toBeInstanceOf(TransferDeferredError);
+    await expect(refused).rejects.toMatchObject({ code: 'HOT_WALLET_MISMATCH' });
+    expect(client.sendTransfer).not.toHaveBeenCalled();
+
+    expect((await send(HOT_WALLET)).txHash).toBe('tx-fake');
+    expect(client.sendTransfer).toHaveBeenCalledOnce();
   });
 });
 
@@ -833,6 +864,38 @@ describe('destination pinning and amount limits (05 §3.3)', () => {
         correlationId: 'corr-2',
       }),
     ).rejects.toMatchObject({ code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED' });
+    expect(client.sendTransfer).toHaveBeenCalledTimes(1);
+  });
+
+  it('T220 — a refund from the hot wallet and a payout share the 24-hour outflow ceiling', async () => {
+    const client = buildStubClient();
+    const service = new TransferService({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      walletManager: buildStubWallet({}) as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      client: client as any,
+      tokenContracts: { USDT: TOKEN_USDT, USDC: TOKEN_USDC },
+      guard: buildGuard({ maxDailyOutflowUnits: 100n * UNIT }),
+      hotWalletAddress: HOT_WALLET,
+      hotWalletPrivateKey: DUMMY_SIGNER,
+    });
+    const send = (id: string, amount: string, transferType?: 'BUYER_REFUND') =>
+      service.payout({
+        blockchainTransactionId: id,
+        toAddress: OTHER_ADDRESS,
+        amount,
+        token: 'USDT',
+        correlationId: id,
+        ...(transferType ? { transferType } : {}),
+      });
+
+    await send('bx-refund', '60', 'BUYER_REFUND');
+    await expect(send('bx-payout', '60')).rejects.toMatchObject({
+      code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED',
+    });
+    await expect(send('bx-refund-2', '60', 'BUYER_REFUND')).rejects.toMatchObject({
+      code: 'DAILY_OUTFLOW_LIMIT_EXCEEDED',
+    });
     expect(client.sendTransfer).toHaveBeenCalledTimes(1);
   });
 

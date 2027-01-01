@@ -1,0 +1,9 @@
+{
+  "network": "TRON",
+  "blockchainTransactionId": "11111111-2222-3333-4444-555555555555",
+  "toAddress": "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL",
+  "amount": "50.5",
+  "token": "USDT",
+  "expectedFromAddress": "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7",
+  "transferType": "BUYER_REFUND"
+}

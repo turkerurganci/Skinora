@@ -7,6 +7,7 @@ using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
+using Skinora.Shared.Notifications;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Networks;
@@ -79,6 +80,17 @@ public sealed class OutgoingTransferDispatchJob
     /// </summary>
     public static readonly TimeSpan DeferredRetryDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// T220 (⚠ PARA) — how long a refund may wait for its deposit's sweep before
+    /// the money alarm, on a network without an oldest-pending-row alarm (TRON,
+    /// where a sweep is final in about a minute). A sweep whose transaction the
+    /// chain dropped never becomes final, and the refund would wait unseen.
+    /// </summary>
+    public static readonly TimeSpan SweepWaitAlarmAfter = TimeSpan.FromHours(1);
+
+    /// <summary>T220 — money alarm kind (<see cref="IAdminMoneyAlarmObserver"/>).</summary>
+    public const string SweepWaitAlarmKind = "refund-waits-for-sweep";
+
     private static readonly BlockchainTransactionType[] OutboundTypes =
     [
         BlockchainTransactionType.SELLER_PAYOUT,
@@ -111,6 +123,7 @@ public sealed class OutgoingTransferDispatchJob
     private readonly IOutboundDispatchPauseObserver _pauseObserver;
     private readonly TimeProvider _clock;
     private readonly ILogger<OutgoingTransferDispatchJob> _logger;
+    private readonly IAdminMoneyAlarmObserver _moneyAlarms;
 
     public OutgoingTransferDispatchJob(
         AppDbContext db,
@@ -126,7 +139,8 @@ public sealed class OutgoingTransferDispatchJob
         IDepositRefundLimitObserver depositRefundLimitObserver,
         IOutboundDispatchPauseObserver pauseObserver,
         TimeProvider clock,
-        ILogger<OutgoingTransferDispatchJob> logger)
+        ILogger<OutgoingTransferDispatchJob> logger,
+        IAdminMoneyAlarmObserver? moneyAlarms = null)
     {
         _db = db;
         _disputes = disputes;
@@ -142,6 +156,7 @@ public sealed class OutgoingTransferDispatchJob
         _pauseObserver = pauseObserver;
         _clock = clock;
         _logger = logger;
+        _moneyAlarms = moneyAlarms ?? NullAdminMoneyAlarmObserver.Instance;
     }
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
@@ -661,10 +676,9 @@ public sealed class OutgoingTransferDispatchJob
             return false;
         }
 
-        // T158 (f) — a buyer refund on a network that signs hot-wallet refunds
-        // (Ethereum) leaves the hot wallet once the deposit was swept, and
-        // waits while the sweep is in flight (RefundSourceResolver; 08 §3.7.6
-        // "Kaynaklar"). Every other row keeps its deposit / hot-wallet sender.
+        // T158 (f), T220 — a buyer refund leaves the hot wallet once the
+        // deposit was swept, and waits while the sweep is in flight
+        // (RefundSourceResolver; 08 §3.3, §3.7.6 "Kaynaklar"). Every other row keeps its deposit / hot-wallet sender.
         var refundSource = RefundSource.Deposit;
         if (row.Type is not (BlockchainTransactionType.SELLER_PAYOUT
             or BlockchainTransactionType.SWEEP
@@ -675,6 +689,7 @@ public sealed class OutgoingTransferDispatchJob
         }
         if (refundSource == RefundSource.WaitForSweep)
         {
+            await AlarmIfSweepNeverSettlesAsync(row, cancellationToken);
             // Nothing signed: the money may be leaving the deposit right now.
             await HandleDeferredAsync(
                 row,
@@ -721,15 +736,18 @@ public sealed class OutgoingTransferDispatchJob
             // confirmed payout out of the expected balance (a false mismatch
             // after the first payout, on both networks). Nothing else about
             // the send changes: an unconfigured hot wallet address never held
-            // a payout back and does not now — the row then keeps an empty
-            // FromAddress, which the reconciliation still counts as this
-            // network's hot-wallet outflow (ReconciliationService, T172c).
+            // a payout back and does not now — the row then carries an empty
+            // FromAddress (T179: also when an earlier attempt named one, this
+            // attempt's sender is not known), which the reconciliation still
+            // counts as this network's hot-wallet outflow
+            // (ReconciliationService, T172c).
             var hotWallet = _walletAddresses.For(row.Network).HotWalletAddress;
             if (string.IsNullOrWhiteSpace(hotWallet))
             {
                 _logger.LogWarning(
                     "Payout row {Id} on {Network}: the {Network} hot wallet address is unconfigured — the payout is sent without recording its sender.",
                     row.Id, row.Network, row.Network);
+                row.FromAddress = string.Empty;
             }
             else
             {
@@ -827,6 +845,11 @@ public sealed class OutgoingTransferDispatchJob
             feeCapUsd = Math.Min(cap, row.Amount);
         }
 
+        // T179 (⚠ PARA) — committed with the stamp below, before the send. The
+        // service is told which hot wallet that was and signs with no other one.
+        var sender = row.FromAddress;
+        var leavesHotWallet = refundSource == RefundSource.HotWallet
+            || row.Type == BlockchainTransactionType.SELLER_PAYOUT;
         var request = new TransferBroadcastRequest(
             BlockchainTransactionId: row.Id,
             Type: row.Type,
@@ -836,7 +859,9 @@ public sealed class OutgoingTransferDispatchJob
             DepositIndex: depositIndex,
             DepositAddress: depositAddress,
             FeeCapUsd: feeCapUsd,
-            FromHotWallet: refundSource == RefundSource.HotWallet);
+            FromHotWallet: refundSource == RefundSource.HotWallet,
+            ReplacesRevertedTxHash: await RetriedRows.ReplacedHashAsync(_db, row, cancellationToken),
+            ExpectedFromAddress: leavesHotWallet && sender.Length > 0 ? sender : null);
 
         // T172t (⚠ PARA) — the last word before money leaves, under the
         // transaction's lock: not while it is frozen or disputed, never both to
@@ -850,9 +875,9 @@ public sealed class OutgoingTransferDispatchJob
         {
             var claim = PayoutRefundExclusivity.Applies(row.Type)
                 ? await PayoutRefundExclusivity.ClaimAsync(
-                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken)
+                    _db, _disputes, row.Id, row.TransactionId, row.Type, claimedAt, cancellationToken, sender)
                 : await PayoutRefundExclusivity.ClaimOtherRefundAsync(
-                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken);
+                    _db, row.Id, row.TransactionId, singleAttempt, claimedAt, cancellationToken, sender);
             if (!claim.Granted)
             {
                 // Drop the unsaved sender so no later save writes it.
@@ -865,6 +890,14 @@ public sealed class OutgoingTransferDispatchJob
                 return false;
             }
             firstAttempt = claim.FirstAttempt;
+            if (!firstAttempt && claim.Sender is { } first && first != sender)
+            {
+                // Handed over before, and the hot wallet is another one now. What
+                // may have been signed left the first one: the row keeps it, and
+                // the service signs nothing new for this row until that is ruled out.
+                row.FromAddress = first;
+                if (leavesHotWallet && first.Length > 0) request = request with { ExpectedFromAddress = first };
+            }
         }
         if (singleAttempt && !firstAttempt)
         {
@@ -882,6 +915,9 @@ public sealed class OutgoingTransferDispatchJob
             startedAt.OriginalValue = claimedAt;
             startedAt.CurrentValue = claimedAt;
             startedAt.IsModified = false;
+            var from = _db.Entry(row).Property(b => b.FromAddress);
+            from.OriginalValue = sender;
+            from.IsModified = false;
         }
 
         // Same-network rule (11 §F8 K3): the row's own network's service.
@@ -901,6 +937,9 @@ public sealed class OutgoingTransferDispatchJob
         switch (result.Status)
         {
             case TransferBroadcastStatus.Success:
+                // An earlier attempt left no sender (stamped before T179): now
+                // that it is sent, the books name the wallet of today.
+                if (row.FromAddress.Length == 0) row.FromAddress = sender;
                 await HandleSuccessAsync(row, result, cancellationToken);
                 return false;
 
@@ -933,7 +972,7 @@ public sealed class OutgoingTransferDispatchJob
     /// A refusal speaks only for its own attempt, so it clears the stamp only
     /// when this attempt set it — except on a network whose service answers from
     /// its journal by row id (Ethereum): there "deferred" means the id was never
-    /// signed at all. Two Ethereum refusals say the opposite, that something WAS
+    /// signed at all. Some Ethereum refusals say the opposite, that something WAS
     /// signed under the id (<see cref="SignedUnderThisIdCodes"/>).
     /// </remarks>
     private static bool NothingWasSigned(
@@ -948,7 +987,10 @@ public sealed class OutgoingTransferDispatchJob
 
     /// <summary>Refusals of the Ethereum service that mean the row id already has a signed transaction.</summary>
     private static readonly IReadOnlySet<string> SignedUnderThisIdCodes =
-        new HashSet<string>(StringComparer.Ordinal) { "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT" };
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "IDEMPOTENCY_CONFLICT", "TRANSFER_NONCE_CONFLICT", "REVERTED_HASH_MISMATCH",
+        };
 
     private async Task HandleSuccessAsync(
         BlockchainTransaction row,
@@ -974,6 +1016,18 @@ public sealed class OutgoingTransferDispatchJob
         _logger.LogInformation(
             "Outbound transfer broadcast OK — row {Id} ({Type}) → txHash {TxHash}; platform spend {PlatformSpendSun} SUN",
             row.Id, row.Type, result.TxHash, result.PlatformSpendSun);
+    }
+
+    private async Task AlarmIfSweepNeverSettlesAsync(BlockchainTransaction row, CancellationToken cancellationToken)
+    {
+        if ((await _networkSettings.GetAsync(row.Network, cancellationToken)).FeeCapWaitAlarmMinutes is not null) return;
+        var waited = _clock.GetUtcNow().UtcDateTime - row.CreatedAt;
+        if (waited < SweepWaitAlarmAfter) return;
+
+        _logger.LogError(
+            "Refund row {Id} of transaction {TransactionId} on {Network} has waited {Waited} for the deposit's sweep to become final; look the sweep up on the chain (DEPLOY_RUNBOOK §M.5).",
+            row.Id, row.TransactionId, row.Network, waited);
+        _moneyAlarms.Raised(SweepWaitAlarmKind);
     }
 
     private async Task HandleDeferredAsync(

@@ -105,6 +105,30 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
         Assert.False(await read.Set<AuditLog>().AnyAsync(a => a.Action == AuditAction.RECONCILIATION_MISMATCH));
     }
 
+    /// <summary>T220 — a TRON buyer refund after the sweep is the hot wallet's outflow, from the real dispatcher.</summary>
+    [Fact]
+    public async Task A_Tron_Buyer_Refund_After_The_Sweep_Is_Hot_Wallet_Outflow_No_Mismatch()
+    {
+        await SeedConfirmedSweepAsync(BlockchainNetwork.TRON, TronHot, 200m);
+        var refund = await SeedSweptRefundAsync(30m);
+
+        await using (var ctx = CreateContext())
+        {
+            await Dispatcher(ctx).ExecuteAsync();
+        }
+        Assert.True(Assert.Single(_tron.Broadcasts).FromHotWallet);
+        await ConfirmAsync(refund);
+
+        // On chain: 200 swept in, 30 refunded. The refund's own deposit holds nothing.
+        foreach (var (balance, mismatches) in new[] { (170m, 0), (200m, 1) })
+        {
+            await using var ctx = CreateContext();
+            var outcome = await Reconciler(
+                ctx, new BalancesSidecar(TronHot, balance), new BalancesSidecar(EvmChecksummed, 0m)).RunAsync(CancellationToken.None);
+            Assert.Equal(mismatches, outcome.MismatchCount);
+        }
+    }
+
     [Fact]
     public async Task An_Older_Payout_Without_A_Sender_Never_Counts_On_The_Other_Network()
     {
@@ -121,6 +145,28 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
             outcome = await Reconciler(ctx, tronBalances, ethBalances).RunAsync(CancellationToken.None);
         }
 
+        Assert.Equal(0, outcome.MismatchCount);
+    }
+
+    /// <summary>T179: the sender is written before the answer; until the row is confirmed it is no outflow.</summary>
+    [Fact]
+    public async Task A_Payout_Whose_Outcome_Is_Unknown_Is_No_Outflow_Although_It_Names_Its_Sender()
+    {
+        await SeedConfirmedSweepAsync(BlockchainNetwork.TRON, TronHot, 200m);
+        await SeedConfirmedSweepAsync(BlockchainNetwork.ETHEREUM, EvmLower, 300m);
+        foreach (var (network, sender) in new[] { (BlockchainNetwork.TRON, TronHot), (BlockchainNetwork.ETHEREUM, EvmLower) })
+        {
+            var cut = await SeedPayoutAsync(network, 50m, confirmed: false);
+            await using var ctx = CreateContext();
+            await ctx.Set<BlockchainTransaction>().Where(b => b.Id == cut).ExecuteUpdateAsync(u => u
+                .SetProperty(b => b.DispatchStartedAt, Start.UtcDateTime).SetProperty(b => b.FromAddress, sender));
+        }
+
+        await using var read = CreateContext();
+        var outcome = await Reconciler(read, new BalancesSidecar(TronHot, 200m), new BalancesSidecar(EvmChecksummed, 300m))
+            .RunAsync(CancellationToken.None);
+
+        Assert.True(outcome.HotWalletChecked);
         Assert.Equal(0, outcome.MismatchCount);
     }
 
@@ -220,6 +266,32 @@ public class PayoutHotWalletReconciliationTests : IntegrationTestBase
             BlockNumber = confirmed ? 1 : null,
             ConfirmedAt = confirmed ? Start.UtcDateTime : null,
             CreatedAt = Start.UtcDateTime.AddSeconds(seq),
+        };
+        ctx.Set<BlockchainTransaction>().Add(row);
+        await ctx.SaveChangesAsync();
+        return row.Id;
+    }
+
+    /// <summary>A buyer refund queued on the transaction of the sweep seeded last.</summary>
+    private async Task<Guid> SeedSweptRefundAsync(decimal amount)
+    {
+        await using var ctx = CreateContext();
+        var transactionId = await ctx.Set<BlockchainTransaction>()
+            .Where(b => b.Type == BlockchainTransactionType.SWEEP && b.Network == BlockchainNetwork.TRON)
+            .Select(b => b.TransactionId).SingleAsync();
+        var row = new BlockchainTransaction
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = transactionId,
+            Network = BlockchainNetwork.TRON,
+            Type = BlockchainTransactionType.BUYER_REFUND,
+            FromAddress = string.Empty,
+            ToAddress = SellerWallet,
+            Amount = amount,
+            GasFee = 0.5m,
+            Token = StablecoinType.USDT,
+            Status = BlockchainTransactionStatus.PENDING,
+            CreatedAt = Start.UtcDateTime.AddSeconds(++_seq),
         };
         ctx.Set<BlockchainTransaction>().Add(row);
         await ctx.SaveChangesAsync();

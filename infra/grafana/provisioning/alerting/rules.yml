@@ -306,8 +306,16 @@ groups:
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin
-            karar verene kadar alıcının parasını tutuyor). Her olaydan sonra bir saat
-            ateşte kalır; backend yeniden başlarsa zaman unutulur.
+            karar verene kadar alıcının parasını tutuyor),
+            incoming-transfer-index-unresolved (bir TRON transferi daha önce yazılandan
+            ayırt edilemedi, ya da aynı transferin iki kaydı olabilir — alıcı iadesini
+            onaylamadan önce zincire bakın, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
+            refund-waits-for-sweep (alıcı iadesi bir saattir süpürmenin kesinleşmesini
+            bekliyor, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
+            blockchain.service-wrong-network (bir zincir servisinin adresinde başka ağın
+            servisi cevap verdi; cevap kullanılmadı, admin bildirimi yoktur — backend'in
+            servis adresi ayarına bakın). Her olaydan sonra bir saat ateşte kalır;
+            backend yeniden başlarsa zaman unutulur.
 
       # T165 — a real provider selected without its secrets (or with a
       # placeholder / malformed one): the channel is treated as switched off.
@@ -777,6 +785,55 @@ groups:
             TRANSFER_NONCE_CONFLICT döner. Servisi durdurun, hesabın işlemlerine
             Etherscan'de ve günlüğe bakın (DEPLOY_RUNBOOK §D); ondan önce hiçbir şey
             yeniden gönderilmez.
+
+      - uid: ethereum-monitor-refused-events
+        title: Ethereum Gelen Transfer Bildirimi Backend'de Kabul Edilmedi
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (token_class) (skinora_ethereum_monitor_refused_events{token_class!="spam_token"}) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 0m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Ethereum: gelen bir transferin bildirimi backend''de kabul edilmedi ({{ .Labels.token_class }})'
+          description: >-
+            Backend, depozit adresine gelen bir transferin bildirimini kalıcı olarak
+            reddetti (4xx) ya da 200 ile düşürdü (sonuç Applied / Idempotent değil).
+            Bildirim yeniden gönderilmez. token_class=expected ise müşterinin parası
+            backend'de kayıtlı değildir; adres REFUSED_EVENT durumundadır. P2P işlemi
+            süre dolunca yine de iptal edilir; neden giderilip servis yeniden
+            başlayınca geç ödeme olarak görülür ve iade edilir. wrong_token beklenen
+            ödeme değildir. Değersiz token'ın (spam_token) reddi sayılır ama bu alarmı
+            çalmaz: para değildir ve giderilecek bir nedeni yoktur. Nedeni giderip Ethereum servisini yeniden başlatın:
+            adresler baştan okunur ve bildirim yeniden gönderilir. Alarm da ancak
+            yeniden başlatınca söner. Adımlar: DEPLOY_RUNBOOK §J.
 
       - uid: ethereum-journal-behind-chain
         title: Ethereum Günlüğü Zincirin Gerisinde — İmza Durdu
@@ -2926,6 +2983,55 @@ groups:
             transferde kullanılamaz (onlar onun yerine TRX yakar). Depoziti TRON servis
             günlüğünde bulun ("Energy undelegate failed — stranded delegation") ve stake
             hesabından elle geri alın (DEPLOY_RUNBOOK §C.2).
+
+      # T220 (08 §3.4) — an incoming TRON transfer the service holds back because
+      # it cannot be told apart from one already reported until the solidity node
+      # knows its transaction. Nothing is lost: it is read again on every poll
+      # and reported under its real index. The window covers the slowest cadence
+      # (one hour, 7–30 days after a cancellation).
+      - uid: tron-incoming-transfer-held
+        title: TRON Gelen Transferi Bekletiliyor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: sum(increase(skinora_blockchain_incoming_transfer_held_total[2h])) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 0s
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          category: money
+        annotations:
+          summary: 'Bir TRON gelen transferi henüz kaydedilmedi (index bilinmiyor)'
+          description: >-
+            TRON servisi bir depozite gelen transferi bekletiyor: işlemi solidity düğümü
+            hâlâ tanımıyor ve transfer, daha önce bildirilenden ayırt edilemiyor. Para
+            depozitte, kayıt düşmedi; düğüm işlemi tanıyınca kendiliğinden kaydedilir ve
+            alarm iki saat içinde söner. Sönmezse TRON servis günlüğünde "Transfer HELD"
+            satırındaki işlemi zincirde kontrol edin (DEPLOY_RUNBOOK §M.5).
 
   # ===========================================================================
   # T172j — the watchdogs of every rule above. Their own group (doğrulama tur

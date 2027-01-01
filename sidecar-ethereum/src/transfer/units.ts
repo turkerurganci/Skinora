@@ -55,6 +55,12 @@ export function formatTokenUnits(units: bigint): string {
   return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
+/** Raw units → a USDT amount with at least two fraction digits, exact ("9000.00", "0.000001"). */
+export function formatUsdtAmount(units: bigint): string {
+  const [whole, fraction = ''] = formatTokenUnits(units).split('.');
+  return `${whole}.${fraction.padEnd(2, '0')}`;
+}
+
 /** A positive USD amount ("0.50") → micro-dollars (500000n); null when malformed or zero. */
 export function usdToMicros(value: string): bigint | null {
   const micros = scaled(value.trim(), 6);

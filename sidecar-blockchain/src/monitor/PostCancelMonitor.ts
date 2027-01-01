@@ -7,9 +7,10 @@ import {
   catchLogsNotReady,
   createEventIndexBook,
   createEventIndexScan,
-  eventKey,
+  eventIndexEvidence,
+  heldOr,
   markReported,
-  resolveEventIndex,
+  resolveUnreported,
   type EventIndexBook,
   type EventIndexResolution,
   type EventIndexScan,
@@ -34,6 +35,7 @@ import {
 } from '../webhook/WebhookPayloads.js';
 import {
   classifyToken,
+  formatSpamTokenAmount,
   formatTokenAmount,
   isIncomingFor,
   isTransferRecord,
@@ -313,7 +315,8 @@ export class PostCancelMonitorRegistry {
       // without holding back the other phase.
       const phase1 = await catchLogsNotReady(() => this.pollPhase1(entry));
       const phase2 = await catchLogsNotReady(() => this.pollPhase2(entry));
-      const waiting = phase1 ?? phase2;
+      // A held transfer (TransferHeldError) is past its wait and keeps the cadence.
+      const waiting = [phase1, phase2].find((held) => held?.urgent);
       if (waiting) {
         // nextPollAt stays: the entry is polled again on the next tick, whatever its cadence.
         logger.info(
@@ -454,11 +457,9 @@ export class PostCancelMonitorRegistry {
           );
           return;
         }
-        const resolution = await this.resolveEventIndex(entry, record, scan);
-        const eventIndex = resolution.index;
-        const key = eventKey(record.transaction_id, eventIndex);
-        if (entry.seenEvents.has(key)) return;
-        await this.emitLatePaymentDetected(entry, record, eventIndex);
+        const resolution = await this.resolveUnreported(entry, record, scan);
+        if (!resolution) return;
+        await this.emitLatePaymentDetected(entry, record, resolution);
         markReported(entry.seenEvents, entry.eventIndexBook, record, resolution);
       },
     });
@@ -478,17 +479,15 @@ export class PostCancelMonitorRegistry {
           expectedContract: entry.options.expectedContract,
           allowlist: this.deps.allowlist,
         });
-        const resolution = await this.resolveEventIndex(entry, record, scan);
-        const eventIndex = resolution.index;
-        const key = eventKey(record.transaction_id, eventIndex);
-        if (entry.seenEvents.has(key)) return;
+        const resolution = await this.resolveUnreported(entry, record, scan);
+        if (!resolution) return;
         if (classification.kind === 'expected') {
           // Late catch — phase 1 has not reported this transfer. Treat as detected.
-          await this.emitLatePaymentDetected(entry, record, eventIndex);
+          await this.emitLatePaymentDetected(entry, record, resolution);
         } else if (classification.kind === 'wrong_token') {
-          await this.emitWrongTokenIncoming(entry, record, classification.symbol, eventIndex);
+          await this.emitWrongTokenIncoming(entry, record, classification.symbol, resolution);
         } else {
-          await this.emitSpamTokenIncoming(entry, record, eventIndex);
+          await this.emitSpamTokenIncoming(entry, record, resolution);
         }
         markReported(entry.seenEvents, entry.eventIndexBook, record, resolution);
       },
@@ -497,14 +496,14 @@ export class PostCancelMonitorRegistry {
 
   /**
    * Resolve the on-chain log index for a record (08 §3.4 — WP10) with
-   * {@link resolveEventIndex}. Mirrors <c>MonitorRegistry.resolveEventIndex</c>.
+   * {@link resolveUnreported}. Mirrors <c>MonitorRegistry.resolveUnreported</c>.
    */
-  private resolveEventIndex(
+  private resolveUnreported(
     entry: PostCancelMonitorEntry,
     record: Trc20Record,
     scan: EventIndexScan,
-  ): Promise<EventIndexResolution> {
-    return resolveEventIndex({
+  ): Promise<EventIndexResolution | undefined> {
+    return resolveUnreported({
       client: this.deps.client,
       record,
       depositAddress: entry.options.address,
@@ -531,19 +530,21 @@ export class PostCancelMonitorRegistry {
   private async emitLatePaymentDetected(
     entry: PostCancelMonitorEntry,
     record: Trc20Record,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatTokenAmount(record.value, decimals);
     const data: LatePaymentDetectedData = {
       paymentAddressId: entry.options.paymentAddressId,
       transactionId: entry.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(entry.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       contractAddress: record.token_info.address,
       tokenSymbol: entry.options.expectedSymbol,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
       monitorState: entry.state,
@@ -561,20 +562,22 @@ export class PostCancelMonitorRegistry {
     entry: PostCancelMonitorEntry,
     record: Trc20Record,
     actualSymbol: StablecoinSymbol,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatTokenAmount(record.value, decimals);
     const data: WrongTokenIncomingData = {
       paymentAddressId: entry.options.paymentAddressId,
       transactionId: entry.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(entry.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       expectedContractAddress: entry.options.expectedContract,
       actualContractAddress: record.token_info.address,
       actualTokenSymbol: actualSymbol,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };
@@ -590,19 +593,36 @@ export class PostCancelMonitorRegistry {
   private async emitSpamTokenIncoming(
     entry: PostCancelMonitorEntry,
     record: Trc20Record,
-    eventIndex: number,
+    resolution: EventIndexResolution,
   ): Promise<void> {
     const decimals = record.token_info.decimals ?? 6;
+    const amount = formatSpamTokenAmount(record.value, decimals);
+    if (amount === null) {
+      // The caller marks it seen: one line, and the scan goes on (08 §3.4).
+      logger.warn(
+        {
+          correlationId: entry.correlationId,
+          address: entry.options.address,
+          txHash: record.transaction_id,
+          contract: record.token_info.address,
+          rawValue: record.value,
+          decimals,
+        },
+        'Junk transfer NOT REPORTED: its token gives no readable amount',
+      );
+      return;
+    }
     const data: SpamTokenIncomingData = {
       paymentAddressId: entry.options.paymentAddressId,
       transactionId: entry.options.transactionId,
       txHash: record.transaction_id,
-      eventIndex,
+      eventIndex: resolution.index,
+      ...eventIndexEvidence(entry.eventIndexBook, record, resolution, amount),
       fromAddress: record.from,
       toAddress: record.to,
       expectedContractAddress: entry.options.expectedContract,
       actualContractAddress: record.token_info.address,
-      amount: formatTokenAmount(record.value, decimals),
+      amount,
       blockTimestampMs: record.block_timestamp,
       detectedAt: this.clock().toISOString(),
     };
@@ -656,7 +676,8 @@ export class PostCancelMonitorRegistry {
         envelope as unknown as AnyBlockchainWebhookPayload,
         args.entry.correlationId,
       );
-    } catch (err) {
+    } catch (failure) {
+      const err = heldOr(failure, args.data);
       if (err instanceof WebhookDeliveryError && !err.retryable) {
         logger.error(
           {

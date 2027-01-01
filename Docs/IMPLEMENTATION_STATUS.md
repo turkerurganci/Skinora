@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2027-01-01 — P2P kolunun ilk kopyası: T176, T177, T178, T180, T223 ve ws yükseltmesi (#462); bağımsız doğrulama bekliyor ([`P2P_PORT_1_REPORT.md`](TASK_REPORTS/P2P_PORT_1_REPORT.md)). P2P'nin gerçek ağa hazırlığı `feature/p2p-canli` kolunda yürür (sahip kararı 2027-01-01). 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
+**Son güncelleme:** 2027-01-01 — P2P kolunun ikinci kopyası: T179, T198, T220, #460, #470 ve #468'in Ethereum bölümü; bağımsız doğrulama bekliyor ([`P2P_PORT_2_REPORT.md`](TASK_REPORTS/P2P_PORT_2_REPORT.md)). İlk kopya (T176, T177, T178, T180, T223, ws #462) birleşti, doğrulama PASS (#471, [`P2P_PORT_1_REPORT.md`](TASK_REPORTS/P2P_PORT_1_REPORT.md)). P2P'nin gerçek ağa hazırlığı `feature/p2p-canli` kolunda yürür (sahip kararı 2027-01-01). 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -356,7 +356,7 @@
 
 ## F9 — Canlıya Çıkış (T161–T175)
 
-> **P2P'nin canlıya hazırlığı `feature/p2p-canli` kolunda yürür** (sahip kararı 2027-01-01): pazar yeri beklenmez. Pazar yeri kolunda biten P2P düzeltmeleri (T176–T180, T220, T223, #460, #462, #470) pazar yeri kodu olmadan buraya taşınır, canlıdan önceki yeni işler burada yapılır. PR bu kola gider (CI bu kolda da koşar); kol ana dala yalnız sahip isteyince birleşir. T173 ve T175'in F10 kapısına bağımlılığı kalktı (sahip kararı 2026-12-30: önce P2P, sonra pazar yeri). **Kopyalananlar:** ws güvenlik yükseltmesi (#462) ✓ P2P kolunda (kopya); T176, T177, T178, T180 ve T223 F10 tablosunda.
+> **P2P'nin canlıya hazırlığı `feature/p2p-canli` kolunda yürür** (sahip kararı 2027-01-01): pazar yeri beklenmez. Pazar yeri kolunda biten P2P düzeltmeleri (T176–T180, T220, T223, #460, #462, #470) pazar yeri kodu olmadan buraya taşınır, canlıdan önceki yeni işler burada yapılır. PR bu kola gider (CI bu kolda da koşar); kol ana dala yalnız sahip isteyince birleşir. T173 ve T175'in F10 kapısına bağımlılığı kalktı (sahip kararı 2026-12-30: önce P2P, sonra pazar yeri). **Kopyalananlar:** ws güvenlik yükseltmesi (#462; kopya PR #471, doğrulama PASS), çöp token düzeltmesi (#460), yarıda hata veren olay (#470) ve Ethereum yedek sağlayıcısının belgeleri (#468'in o bölümü) ✓ P2P kolunda (kopya; son üçünün doğrulaması bekliyor); T176–T180, T198, T220 ve T223 F10 tablosunda.
 
 > **Fazın var oluş sebebi:** 2026-10-04'te çıkarılan "canlıya çıkmadan kesin yapılması gerekenler" listesi; F8'den sonra, iki ağı birlikte kurar. Verilmiş kararlar: günde 5–20 satış · `getskinora.com` (marka Skinora; `skinora.com` alınamadı) · hukuk metinlerini biz tamamlıyoruz, avukat sonra · yalnız USDT · teslimat süresi 12 saat · SQL Server Express.
 
@@ -414,11 +414,11 @@
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #433; kopyanın doğrulaması bekliyor |
-| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #432; kopyanın doğrulaması bekliyor |
-| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #437; kopyanın doğrulaması bekliyor |
-| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
-| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #435; kopyanın doğrulaması bekliyor |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #433; kopya PR #471, doğrulama PASS |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #432; kopya PR #471, doğrulama PASS |
+| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #437; kopya PR #471, doğrulama PASS |
+| T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #439; kopyanın doğrulaması bekliyor |
+| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #435; kopya PR #471, doğrulama PASS |
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
@@ -436,7 +436,7 @@
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
 | T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |
-| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ⬚ Bekliyor |
+| T198 | Ethereum servisi "okuyup teslim ettiğim son blok zamanı"nı ve imza tavanının kalanını bildirir (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #458; kopyanın doğrulaması bekliyor |
 | T199 | Kesinleşme payı ve ödeme satırının tek adımı (⚠ PARA) | ⬚ Bekliyor |
 | T200 | Eşik altı ödemenin günlük tartması ve ödeme zamanı kararı (⚠ PARA) | ⬚ Bekliyor |
 | T201 | Ödeme payı ve yer açma (geçiş 4) (⚠ PARA) | ⬚ Bekliyor |
@@ -458,10 +458,10 @@
 | T217 | Açılış ölçümleri (sunucuda; sahip onayıyla) | ⬚ Bekliyor |
 | T218 | Deneme yayınında gerçek alışveriş provası (⚠ PARA) | ⬚ Bekliyor |
 | T219 | F10 Gate Check | ⬚ Bekliyor |
-| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
+| T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #464; kopyanın doğrulaması bekliyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
-| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #442, test düzeltmeleri #455 ve #465; kopyanın doğrulaması bekliyor |
+| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #442, test düzeltmeleri #455 ve #465; kopya PR #471, doğrulama PASS. Tanımı ve kabul kriterleri bu kolda değil, `feature/pazar-yeri` kolundadır (`plan/11_F10.md`) |
 
 ---
 
