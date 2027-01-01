@@ -17,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Skinora.Admin.Domain.Entities;
 using Skinora.API.BackgroundJobs.Timeouts;
+using Skinora.API.Monitoring;
 using Skinora.API.Outbox;
 using Skinora.API.RateLimiting;
 using Skinora.API.Startup;
@@ -309,6 +310,9 @@ public class AdminMaintenanceEndpointTests : IClassFixture<AdminMaintenanceEndpo
             "/api/v1/admin/maintenance/freeze",
             new { type = "PLATFORM_MAINTENANCE" }, JsonOptions);
 
+        // T226 — before the first probe the close would leave the row to its answer.
+        var health = _factory.Services.GetRequiredService<PlatformHealthMonitorState>();
+        foreach (var component in PlatformComponents.All) health.Record(component, healthy: true, failureThreshold: 3);
         var resume = await client.PostAsync("/api/v1/admin/maintenance/resume", content: null);
 
         Assert.Equal(HttpStatusCode.OK, resume.StatusCode);

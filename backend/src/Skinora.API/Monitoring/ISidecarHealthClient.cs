@@ -13,4 +13,10 @@ public interface ISidecarHealthClient
     /// base URL) and therefore not monitored.
     /// </summary>
     Task<bool?> IsHealthyAsync(string component, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the component has an address, so that a probe gets an answer about
+    /// it; <c>false</c> = <see cref="IsHealthyAsync"/> always returns <c>null</c>.
+    /// </summary>
+    bool IsConfigured(string component);
 }

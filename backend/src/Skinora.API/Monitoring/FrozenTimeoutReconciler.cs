@@ -74,16 +74,23 @@ public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
     private readonly PlatformHealthMonitorState _state;
     private readonly ILogger _logger;
     private readonly RestartRecoveryGate? _recovery;
+    private readonly Func<string, bool> _isProbed;
 
+    /// <param name="isProbed">
+    /// Whether the health probe will give an answer about the component: it has an
+    /// address and the probe runs. Without it no component is waited for.
+    /// </param>
     public FrozenTimeoutReconciler(
         AppDbContext db,
         ITimeoutFreezeService freeze,
         IAuditLogger auditLogger,
         PlatformHealthMonitorState state,
         ILogger logger,
-        RestartRecoveryGate? recovery = null)
+        RestartRecoveryGate? recovery = null,
+        Func<string, bool>? isProbed = null)
     {
         _recovery = recovery;
+        _isProbed = isProbed ?? (_ => false);
         _db = db;
         _freeze = freeze;
         _auditLogger = auditLogger;
@@ -163,8 +170,8 @@ public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
     /// T230 (⚠ PARA) — the admin closed the maintenance that froze with
     /// <paramref name="reason"/>. Rows a detected outage still covers stay frozen
     /// (handed to that outage when it has another reason), the rest are released.
-    /// T226 — a component whose last probe failed counts as an outage here
-    /// (<see cref="MayBeDown"/>). Runs inside the caller's database transaction, after the setting was
+    /// T226 — a component whose last probe failed, or that has not been probed since
+    /// the start, counts as an outage here (<see cref="MayBeDown"/>). Runs inside the caller's database transaction, after the setting was
     /// written; a failure is the caller's to roll back.
     /// </summary>
     /// <returns>The number of released transactions.</returns>
@@ -201,15 +208,17 @@ public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
         source.Component is not null && _state.IsInOutage(source.Component);
 
     /// <summary>
-    /// T226 — a detected outage, or a last probe that failed. For the admin's steps
-    /// (maintenance close, end of a hold), which ask between two probes: after a
-    /// backend restart in the middle of an outage the threshold is not reached yet,
-    /// and a clock started there would run until it is. The next probe decides.
+    /// T226 — a detected outage, a last probe that failed, or a first probe that is
+    /// still to come. For the admin's steps (maintenance close, end of a hold), which
+    /// ask between two probes: after a backend restart in the middle of an outage the
+    /// threshold is not reached yet, and a clock started there would run until it is.
+    /// The next probe decides. A component nobody will probe is not waited for.
     /// The probe itself freezes running clocks only at the threshold.
     /// </summary>
     private bool MayBeDown(FreezeSource source) =>
-        IsInOutage(source)
-        || (source.Component is not null && _state.LastProbeHealthy(source.Component) == false);
+        source.Component is { } component
+        && (_state.IsInOutage(component)
+            || !(_state.LastProbeHealthy(component) ?? !_isProbed(component)));
 
     /// <summary>What keeps clocks stopped now: the admin's maintenance and every component that is down.</summary>
     private static List<FreezeSource> LiveSources(TimeoutFreezeReason? maintenance, Func<FreezeSource, bool> isDown)

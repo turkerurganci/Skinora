@@ -418,13 +418,20 @@ builder.Services.Configure<HealthProbeOptions>(
     builder.Configuration.GetSection(HealthProbeOptions.SectionName));
 builder.Services.AddSingleton<PlatformHealthMonitorState>();
 // T230 (⚠ PARA) — the same decision for the admin's maintenance close and for a
-// transaction leaving an emergency hold during an outage.
-builder.Services.AddScoped(sp => new FrozenTimeoutReconciler(
-    sp.GetRequiredService<AppDbContext>(),
-    sp.GetRequiredService<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeService>(),
-    sp.GetRequiredService<Skinora.Platform.Application.Audit.IAuditLogger>(),
-    sp.GetRequiredService<PlatformHealthMonitorState>(),
-    sp.GetRequiredService<ILogger<FrozenTimeoutReconciler>>()));
+// transaction leaving an emergency hold during an outage. T226 — until the first
+// probe after a start both wait for its answer, where one will come.
+builder.Services.AddScoped(sp =>
+{
+    var health = sp.GetRequiredService<ISidecarHealthClient>();
+    var probeRuns = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<HealthProbeOptions>>().Value.Enabled;
+    return new FrozenTimeoutReconciler(
+        sp.GetRequiredService<AppDbContext>(),
+        sp.GetRequiredService<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeService>(),
+        sp.GetRequiredService<Skinora.Platform.Application.Audit.IAuditLogger>(),
+        sp.GetRequiredService<PlatformHealthMonitorState>(),
+        sp.GetRequiredService<ILogger<FrozenTimeoutReconciler>>(),
+        isProbed: component => probeRuns && health.IsConfigured(component));
+});
 builder.Services.AddScoped<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeSourceReader>(
     sp => sp.GetRequiredService<FrozenTimeoutReconciler>());
 // T148 — per-network health (05 §3.3a): the network availability check

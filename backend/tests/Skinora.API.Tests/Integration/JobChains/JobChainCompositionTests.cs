@@ -64,6 +64,32 @@ public sealed class JobChainCompositionTests
         static object ReconcilerOf(object probe) => Field(probe, "_reconciler")!;
     }
 
+    /// <summary>
+    /// T226 (⚠ PARA) — "no answer yet" keeps a clock stopped only where an answer will
+    /// come: the component has an address and the probe runs.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Host_WaitsForTheFirstProbe_OnlyOfComponentsThatAreProbed(bool probeEnabled)
+    {
+        using var factory = new Factory();
+        using var host = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("HealthProbe:Enabled", probeEnabled ? "true" : "false");
+            b.UseSetting("SteamSidecar:BaseUrl", "http://steam.test");
+            b.UseSetting("BlockchainSidecar:BaseUrl", "http://tron.test");
+            b.UseSetting("EthereumSidecar:BaseUrl", "");
+        });
+        using var scope = host.Services.CreateScope();
+        var isProbed = (Func<string, bool>)Field(
+            scope.ServiceProvider.GetRequiredService<FrozenTimeoutReconciler>(), "_isProbed")!;
+
+        Assert.Equal(probeEnabled, isProbed(PlatformComponents.Steam));
+        Assert.Equal(probeEnabled, isProbed(PlatformComponents.BlockchainTron));
+        Assert.False(isProbed(PlatformComponents.BlockchainEthereum));
+    }
+
     private static object? Field(object owner, string name) =>
         owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
 

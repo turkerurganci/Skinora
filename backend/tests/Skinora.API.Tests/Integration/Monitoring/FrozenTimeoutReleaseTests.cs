@@ -575,7 +575,10 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         new(db, _scheduler, new TimeoutSchedulingService(db, _scheduler, _clock), _clock);
 
     private FrozenTimeoutReconciler BuildReconciler(AppDbContext db) =>
-        new(db, BuildFreeze(db), new AuditLogger(db, _clock), _state, NullLogger.Instance);
+        new(db, BuildFreeze(db), new AuditLogger(db, _clock), _state, NullLogger.Instance, isProbed: _isProbed);
+
+    /// <summary>T226 — hangi bileşen için yoklama cevabı beklenir; üretimde yapılandırılmış olanlar.</summary>
+    private Func<string, bool> _isProbed = _ => false;
 
     private AppDbContext OpenContext(IInterceptor? interceptor = null)
     {
@@ -709,6 +712,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
 
         public Task<bool?> IsHealthyAsync(string component, CancellationToken cancellationToken)
             => Task.FromResult(_answers[component]);
+
+        public bool IsConfigured(string component) => _answers[component] is not null;
     }
 
     private sealed class RecordingOutbox : IOutboxService

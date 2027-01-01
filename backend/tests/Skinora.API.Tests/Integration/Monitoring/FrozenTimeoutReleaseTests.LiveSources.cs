@@ -408,6 +408,73 @@ public partial class FrozenTimeoutReleaseTests
         }
     }
 
+    // ==================== Açılıştan sonra henüz yoklanmamış bileşen ====================
+
+    /// <summary>
+    /// T226 — backend yeni açıldı, hiç yoklama yapılmadı: kesintinin sürüp sürmediği
+    /// bilinmez. Kapatma süreyi yürütmez, ilk yoklama karar verir.
+    /// </summary>
+    [Theory]
+    [InlineData("STEAM_OUTAGE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("BLOCKCHAIN_DEGRADATION", PlatformComponents.BlockchainTron, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.BlockchainEthereum, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    public async Task Closing_Maintenance_Before_The_First_Probe_Waits_For_Its_Answer(
+        string type, string component, TimeoutFreezeReason outageReason)
+    {
+        _isProbed = _health.IsConfigured;
+        var transaction = await AddTransactionForAsync(component);
+        await OpenMaintenanceAsync(type);
+        _health.Set(component, false);
+
+        await CloseMaintenanceAsync();
+        var row = await ReadAsync(transaction);
+        Assert.Equal(outageReason, row.TimeoutFreezeReason);
+        Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await ProbeAsync(); // kesinti sürüyormuş
+        Assert.NotNull((await ReadAsync(transaction)).TimeoutFrozenAt);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _health.Set(component, true);
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    [Theory]
+    [InlineData(PlatformComponents.Steam)]
+    [InlineData(PlatformComponents.BlockchainTron)]
+    public async Task Hold_Released_Before_The_First_Probe_Runs_After_A_Healthy_Answer(string component)
+    {
+        _isProbed = _health.IsConfigured;
+        var transaction = await AddTransactionForAsync(component);
+        await HoldAsync(transaction);
+
+        await ReleaseHoldAsync(transaction);
+        Assert.Equal(RemainingSeconds, (await ReadAsync(transaction)).TimeoutRemainingSeconds);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    /// <summary>T226 — servisi olmayan ağ hiç cevap vermez; onun işlemi beklemeden yürür.</summary>
+    [Theory]
+    [InlineData("PLATFORM_MAINTENANCE")]
+    [InlineData("BLOCKCHAIN_DEGRADATION")]
+    public async Task A_Component_That_Is_Never_Probed_Does_Not_Keep_A_Row_Frozen(string type)
+    {
+        _isProbed = _health.IsConfigured;
+        _health.Set(PlatformComponents.BlockchainEthereum, null);
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainEthereum);
+        await OpenMaintenanceAsync(type);
+
+        await CloseMaintenanceAsync();
+
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
     // ==================== Açılıştaki telafi beklerken çözme ====================
 
     /// <summary>
