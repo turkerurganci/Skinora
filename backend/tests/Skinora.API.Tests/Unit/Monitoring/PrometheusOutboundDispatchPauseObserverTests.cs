@@ -1,3 +1,4 @@
+using Prometheus;
 using Skinora.API.Monitoring;
 using Skinora.Transactions.Application.Transfers;
 
@@ -22,6 +23,25 @@ public sealed class PrometheusOutboundDispatchPauseObserverTests
 
         observer.Report(false);
         Assert.Equal(0, PrometheusOutboundDispatchPauseObserver.Paused.Value);
+    }
+
+    /// <summary>T229 — an unread switch is not "sending": a restart must not resolve an open alarm.</summary>
+    [Fact]
+    public async Task Nothing_Is_Published_Before_The_First_Round()
+    {
+        var registry = Metrics.NewCustomRegistry();
+        var gauge = PrometheusOutboundDispatchPauseObserver.CreateGauge(Metrics.WithCustomRegistry(registry));
+        Assert.DoesNotContain("\nskinora_backend_outbound_dispatch_paused ", await ExportAsync(registry));
+
+        gauge.Set(0);
+        Assert.Contains("\nskinora_backend_outbound_dispatch_paused 0", await ExportAsync(registry));
+    }
+
+    private static async Task<string> ExportAsync(CollectorRegistry registry)
+    {
+        using var stream = new MemoryStream();
+        await registry.CollectAndExportAsTextAsync(stream);
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
     [Fact]

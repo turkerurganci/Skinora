@@ -79,7 +79,7 @@ public sealed class ReconciliationRunDurationTests
         var started = PrometheusReconciliationRunObserver.RunStarted.Name;
         var duration = PrometheusReconciliationRunObserver.LastRunDuration.Name;
         Assert.Contains(
-            $"expr: (max(time() - ({started} > 0)) > max({duration})) or max({duration}) or vector(0)\n",
+            $"expr: (max(time() - ({started} > 0)) > max({duration})) or max({duration}) or vector(0) and on() (min_over_time(up{{job=\"skinora-backend\"}}[3m]) == 1)\n",
             RuleBlock());
         Assert.Matches(@"severity: warning\s+category: money", RuleBlock());
     }

@@ -240,7 +240,8 @@ public sealed class JobChainAlarmTests : IDisposable
         ];
         Assert.Contains(published, name => expression.Contains(name, StringComparison.Ordinal));
         var block = RuleBlock(uid);
-        Assert.Contains($"expr: {expression}\n", block);
+        // T229 — the healthy value counts only while the backend answers.
+        Assert.Contains($"expr: {expression} and on() (min_over_time(up{{job=\"skinora-backend\"}}[3m]) == 1)\n", block);
         Assert.Contains($"\n        for: {pending}\n", block);
         Assert.Matches(@"severity: critical\s+category: money", block);
     }

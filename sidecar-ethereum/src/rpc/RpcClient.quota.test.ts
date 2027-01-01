@@ -214,7 +214,7 @@ describe('T180 — ethereum-quota-projection: 80 % of the monthly budget, over 2
     const units = (await rpcComputeUnitsTotal.get()).name;
     const budget = (await rpcMonthlyComputeUnitBudget.get()).name;
     expect(expression(uid)).toBe(
-      `max(sum by (provider) (increase(${units}[24h])) * 30 / max by (provider) (${budget})) or vector(0)`,
+      `max(sum by (provider) (increase(${units}[24h])) * 30 / max by (provider) (${budget})) or vector(0) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1)`,
     );
     expect(threshold(uid)).toBe(0.8);
     expect(ruleBlock(uid)).toMatch(/\n {8}for: 1h\n/);
@@ -249,7 +249,7 @@ describe('T180 — ethereum-quota-rejections: the first refusal of the primary p
     const refused = (await rpcQuotaRejectionsTotal.get()).name;
     const budget = (await rpcMonthlyComputeUnitBudget.get()).name;
     expect(expression(uid)).toBe(
-      `max(sum by (provider) (increase(${refused}[1h])) and on (provider) ${budget}) or vector(0)`,
+      `max(sum by (provider) (increase(${refused}[1h])) and on (provider) ${budget}) or vector(0) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1)`,
     );
     expect(threshold(uid)).toBe(0);
     expect(ruleBlock(uid)).toMatch(/\n {8}for: 0m\n/);

@@ -195,7 +195,10 @@ describe('tron-deposit-refund-limit-refused (T172b) — wired to the series the 
     const block = ruleBlock('tron-deposit-refund-limit-refused');
     const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
     const { name } = await depositRefundLimitRefusalsTotal.get();
-    expect(expr).toBe(`sum(increase(${name}[1h])) or vector(0)`);
+    // T229 — the 0 counts only while the service answers.
+    expect(expr).toBe(
+      `sum(increase(${name}[1h])) or vector(0) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1)`,
+    );
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical/);
