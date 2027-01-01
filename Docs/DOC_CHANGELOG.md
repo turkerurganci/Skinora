@@ -209,7 +209,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T193 — v3.95 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri. Kapanış: §12.5'te satıcının kilitten önceki okumaları da aynı kuralda; §12.11'de takas denetimi istemcilerinin hata logu P2P'den kalan istisna.)
+2027-01-01 (**T193 — v3.96 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri. Kapanış: §12.5'te satıcının kilitten önceki okumaları da aynı kuralda; §12.11'de takas denetimi istemcilerinin hata logu P2P'den kalan istisna.)
+
+2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.95 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır. Doğrulama tur 1 sonrası: açılmayan iade o olay için kesindir; bağlantı koptuysa tur bitebilir.)
 
 2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur. §12.3.1 ve §12.12: satıcı incelemesinin gizlenme olayı da tek kapıdan çıkar.)
 
@@ -717,6 +719,8 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2026-12-31 (**yarıda hata veren olayın çift kaydı (v1.11; ⚠ PARA; PR #470):** §9.3'e "Tüketici yazarken" tablosu: kaydı dağıtıcı yapar; kendi kaydını yapan, `ExecuteUpdate` kullanan, işlem açan ve dışarı çağrı yapan tüketicinin uyacağı kurallar. Doğrulama tur 1 sonrası: örnek tüketici artık `SaveChanges` çağırmaz; kendi kaydını yapan işaretini onunla aynı anda yazar.)
+
 2026-12-29 (**T223 (v1.10; ⚠ PARA):** §13.4 yeniden yazıldı: "zincir kırılmaz" ve "kilit tekilliği sağlar" yanlıştı; zincirin koptuğu iki yol, bekçi, kuşak numarası, katalog. Örnek kod gerçeğe uyduruldu. §13.5'e "Gecikmeli iş kaybolabilir" satırı.)
 
 2026-12-29 (**T182 (v1.9):** §4 klasör ağacına `Skinora.Marketplace` ve test projesi.)
@@ -743,7 +747,9 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2027-01-01 (**T193 (`plan/11_F10.md` v1.25):** T194'e not: alıcının 24 saatlik sayımı satın almada da çalışır, onay süresi ayrı alan değildir. T196'ya not: sipariş görünümünün sınıfı ve boş dönen alanlar. Kapanış: T195'e takaslanamaz görünen eşya kararı, T196'ya testi olmayan iki kural. Ana dosya değişmedi.)
+2027-01-01 (**T193 (`plan/11_F10.md` v1.26):** T194'e not: alıcının 24 saatlik sayımı satın almada da çalışır, onay süresi ayrı alan değildir. T196'ya not: sipariş görünümünün sınıfı ve boş dönen alanlar. Kapanış: T195'e takaslanamaz görünen eşya kararı, T196'ya testi olmayan iki kural. Ana dosya değişmedi.)
+
+2026-12-31 (**yarıda hata veren olayın çift kaydı (`plan/11_F10.md` v1.25; PR #470):** T193'teki çift bildirim notu kapandı; yeni tüketici 09 §9.3'e uyar. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-31 (**T191 kapanışı (`plan/11_F10.md` v1.24):** T212'ye not: siparişi süren ilanda yönetici notu — ⚠. Ana dosya değişmedi.)
 

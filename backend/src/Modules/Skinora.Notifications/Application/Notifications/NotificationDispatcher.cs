@@ -34,11 +34,11 @@ namespace Skinora.Notifications.Application.Notifications;
 ///         <see cref="DeliveryStatus.PENDING"/>.</item>
 /// </list>
 /// <para>
-/// The dispatcher does NOT call <c>SaveChangesAsync</c> — the surrounding
-/// MediatR notification handler runs inside the
-/// <see cref="Skinora.Shared.Outbox"/> dispatcher's batch
-/// <c>SaveChangesAsync</c>, so all writes commit atomically with the
-/// originating <c>OutboxMessage</c> status update (05 §5.1, 09 §9.3).
+/// The dispatcher does NOT call <c>SaveChangesAsync</c> — the
+/// <see cref="Skinora.Shared.Outbox"/> dispatcher saves once the surrounding
+/// MediatR notification handler has returned, so all writes commit atomically
+/// with that consumer's <c>ProcessedEvents</c> mark, or not at all (05 §5.1,
+/// 09 §9.3).
 /// </para>
 /// <para>
 /// T172e — the dispatcher no longer enqueues the delivery jobs. Enqueueing
