@@ -594,7 +594,8 @@
       "OUTBOUND_ROW_RETRY_APPROVED": "已批准重新发送",
       "OUTBOUND_ROW_RETRY_REJECTED": "已拒绝重新发送请求",
       "OUTBOUND_ROW_RETRY_REFUSED": "已驳回重新发送",
-      "OUTBOUND_ROW_SETTLED": "已记录不明转账的结果"
+      "OUTBOUND_ROW_SETTLED": "已记录不明转账的结果",
+      "ADMIN_LOGIN_GEO_EXEMPTED": "管理员从受限国家登录"
     }
   },
   "adminTransactions": {

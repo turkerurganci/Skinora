@@ -16,6 +16,7 @@ using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Calculations;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
+using Skinora.Users.Application.Account;
 using Skinora.Users.Application.Settings;
 using Skinora.Users.Application.Wallet;
 using Skinora.Users.Domain.Entities;
@@ -481,21 +482,43 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
         // here, which contradicted the snapshot principle and could lock the
         // buyer out of accepting other open invites within the cooldown window.
 
-        // ---------- Stage 7: outbox publish (T62/T78–T80 consume) ----------
-        await _outbox.PublishAsync(
-            new BuyerAcceptedEvent(
-                EventId: Guid.NewGuid(),
-                TransactionId: transaction.Id,
-                SellerId: transaction.SellerId,
-                BuyerId: buyerId,
-                ItemName: transaction.ItemName,
-                AcceptedAt: transaction.AcceptedAt!.Value,
-                OccurredAt: nowUtc),
-            cancellationToken);
-
+        // ---------- Stage 7: the buyer once more, outbox publish (T62/T78–T80 consume), save ----------
+        // T227 (⚠ PARA) — Steam was asked since the buyer was looked up, and the
+        // account may have been closed or suspended meanwhile. It is read again
+        // with its row held until the commit, so a closing either counts this
+        // transaction or is seen here (AccountRowLock, 02 §19). The seller's
+        // account cannot close while the listing is open.
+        var published = false;
+        bool buyerMayTrade;
         try
         {
-            await _db.SaveChangesAsync(cancellationToken);
+            buyerMayTrade = await AccountRowLock.WhileHeldAsync(
+                _db,
+                [buyerId],
+                async (accounts, ct) =>
+                {
+                    if (accounts.GetValueOrDefault(buyerId) is not { MayTrade: true }) return false;
+
+                    // Once: a repeated attempt saves the message already staged.
+                    if (!published)
+                    {
+                        await _outbox.PublishAsync(
+                            new BuyerAcceptedEvent(
+                                EventId: Guid.NewGuid(),
+                                TransactionId: transaction.Id,
+                                SellerId: transaction.SellerId,
+                                BuyerId: buyerId,
+                                ItemName: transaction.ItemName,
+                                AcceptedAt: transaction.AcceptedAt!.Value,
+                                OccurredAt: nowUtc),
+                            ct);
+                        published = true;
+                    }
+
+                    await _db.SaveChangesAsync(ct);
+                    return true;
+                },
+                cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -520,6 +543,15 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                     TransactionErrorCodes.AlreadyAccepted,
                     "Transaction has already been accepted.");
             throw;
+        }
+
+        if (!buyerMayTrade)
+        {
+            // Nothing was saved; what is staged must not be saved later either.
+            _db.ChangeTracker.Clear();
+            return Failure(AcceptTransactionStatus.BuyerNotFound,
+                TransactionErrorCodes.AccountFlagged,
+                "Buyer not found.");
         }
 
         // ---------- Stage 8: deposit address on the chosen network (T147) ----

@@ -594,7 +594,8 @@
       "OUTBOUND_ROW_RETRY_APPROVED": "Resend approved",
       "OUTBOUND_ROW_RETRY_REJECTED": "Resend request rejected",
       "OUTBOUND_ROW_RETRY_REFUSED": "Resend refused",
-      "OUTBOUND_ROW_SETTLED": "Outcome of an unclear transfer recorded"
+      "OUTBOUND_ROW_SETTLED": "Outcome of an unclear transfer recorded",
+      "ADMIN_LOGIN_GEO_EXEMPTED": "Admin signed in from a blocked country"
     }
   },
   "adminTransactions": {

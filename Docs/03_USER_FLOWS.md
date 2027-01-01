@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.26** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2026-12-28 — T176 (⚠ PARA): §8.8'e dondurma sırasında gelen ödemenin ne olacağı eklendi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.35** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): §2.1 ve §11a.1 yönetici istisnası; §10.1, §10.2 kapatma ile işlem aynı anda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -54,7 +54,7 @@ Bu doküman, Skinora platformundaki tüm kullanıcı akışlarını adım adım 
 4. Steam hesabıyla onay verir
 5. Platform geri döner
 6. **Sistem kontrolü (deterministik pipeline — 04 §S02):**
-   - **Geo-block? →** Yasaklı bölgeden erişim → erişim engellenir (§11a.1)
+   - **Geo-block? →** Yasaklı bölgeden erişim → erişim engellenir (§11a.1; platform yöneticisi istisnadır)
    - **Sanctions eşleşmesi? →** Mevcut profil adresi yaptırımlı → hesap flag'lenir, aktif işlemlere auto EMERGENCY_HOLD (§11a.3)
    - **Hesap askıya alınmış mı? →** Askıya alınmışsa → kısıtlı (suspended) oturum başlatılır: fon akışı aksiyonları engellenir, aktif işlemler salt okunur erişilebilir
    - **İlk kez giriş mi? →** 18+ yaş beyanı + Kullanıcı Sözleşmesi (ToS) gösterilir — her ikisi kabul edilmeden devam edemez. Yaş gate başarısızsa erişim engellenir (§11a.2)
@@ -765,6 +765,8 @@ Platform Steam hesabı işletmez (02 §15); izlenecek bot durumu, emanet item sa
 6. İşlem geçmişi ve audit logları anonim olarak saklanır (audit trail — TransactionHistory + AuditLog korunur)
 7. Hesap silinir
 
+> **Aynı anda işlem (T227, ⚠ PARA):** §10.1 ve §10.2'de "aktif işlem var mı" sorusu son kayıttan hemen önce kilit altında yeniden sorulur. Kullanıcı onaylarken bir işlem açıldıysa ya da kabul edildiyse uyarı o anda gösterilir, hesap açık kalır. Hesap önce kapandıysa işlem açma ve kabul reddedilir. Davet edilen alıcı o anda hesabını kapattıysa işlem, platformda hesabı olmayan birine açılmış gibi kurulur (02 §6.1).
+
 > **Pazar yeri (hedef):** onay bekleyen sipariş §10.1 ve §10.2'de aktif işlem sayılır; ilanlar hesapla birlikte kalkar (§13.19).
 
 ---
@@ -819,6 +821,8 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 3. **Yasaklı bölge (OFAC/AB/BM yaptırım listesi) →** Kullanıcıya bilgilendirme sayfası gösterilir, platforma erişim engellenir
 4. **İzin verilen bölge →** Normal akış devam eder
 5. Yasaklı ülke listesi admin tarafından yönetilir ve güncellenebilir
+6. **Platform yöneticisi (T227, ⚠ GÜVENLİK) →** Steam kimliği doğrulandıktan sonra hesabı açık, askıda değil ve o anda yönetici rolündeyse engel uygulanmaz; sonraki denetimler (§11a.2, §11a.3) aynen çalışır, giriş denetim kaydına yazılır. Koşullardan biri yoksa adım 3 geçerlidir ve gösterilen sayfa herkesinkiyle aynıdır
+7. **Yetki sonradan biterse →** Kişi engelli ülkedeyken oturumu yenilenmez, yeniden giriş adım 3'e düşer. İzin verilen bölgedeyse sıradan kullanıcı olarak sürer
 
 ### 11a.2 Yaş Gate'i (Soft — MVP)
 

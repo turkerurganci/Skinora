@@ -15,8 +15,10 @@ using Skinora.API.Outbox;
 using Skinora.API.RateLimiting;
 using Skinora.API.Startup;
 using Skinora.API.Tests.Common;
+using Skinora.Auth.Application.Session;
 using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Domain.Entities;
+using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Persistence;
 using Skinora.Users.Domain.Entities;
@@ -532,7 +534,9 @@ public class AuthSteamEndpointTests : IClassFixture<AuthSteamEndpointTests.Facto
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.Set<RefreshToken>().RemoveRange(db.Set<RefreshToken>());
             db.Set<UserLoginLog>().RemoveRange(db.Set<UserLoginLog>());
-            db.Set<User>().RemoveRange(db.Set<User>());
+            AdminRows.Clear(db);
+            db.Set<AuditLog>().ExecuteDelete();
+            db.Set<User>().RemoveRange(db.Set<User>().IgnoreQueryFilters());
             db.Set<Skinora.Platform.Domain.Entities.SystemSetting>().RemoveRange(
                 db.Set<Skinora.Platform.Domain.Entities.SystemSetting>());
             db.SaveChanges();
@@ -642,6 +646,10 @@ public class AuthSteamEndpointTests : IClassFixture<AuthSteamEndpointTests.Facto
                 // --- Rate limiter (Redis) → InMemory ---
                 services.RemoveAll<IRateLimiterStore>();
                 services.AddSingleton<IRateLimiterStore, InMemoryRateLimiterStore>();
+
+                // --- Refresh token cache (Redis) → none ---
+                services.RemoveAll<IRefreshTokenCache>();
+                services.AddSingleton<IRefreshTokenCache, NullRefreshTokenCache>();
 
                 // --- Steam fakes ---
                 services.RemoveAll<ISteamOpenIdValidator>();

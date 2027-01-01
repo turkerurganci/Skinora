@@ -461,11 +461,13 @@ public class EnumTests
         Assert.True(Enum.IsDefined(typeof(ActorType), Enum.Parse<ActorType>(valueName)));
     }
 
-    // ── AuditAction (41) ────────────────────────────────────────────
+    // ── AuditAction (42) ────────────────────────────────────────────
 
     [Fact]
-    public void AuditAction_ShouldHave41Values()
+    public void AuditAction_ShouldHave42Values()
     {
+        // 42 after T227 added ADMIN_LOGIN_GEO_EXEMPTED (an admin signed in from a
+        // blocked country, 02 §21.1).
         // 41 after T179 added OUTBOUND_ROW_RETRY_PROPOSED / _APPROVED /
         // _REJECTED / _REFUSED (a failed outbound row sent again, 07 §9.37) and
         // OUTBOUND_ROW_SETTLED (an unknown outcome settled, DEPLOY_RUNBOOK §S).
@@ -499,7 +501,7 @@ public class EnumTests
         // row there — and never the reverse: do NOT delete enum values to
         // "align", every one of them has a writer.
         var values = Enum.GetValues<AuditAction>();
-        Assert.Equal(41, values.Length);
+        Assert.Equal(42, values.Length);
     }
 
     [Theory]
@@ -509,6 +511,7 @@ public class EnumTests
     [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_REJECTED))]
     [InlineData(nameof(AuditAction.OUTBOUND_ROW_RETRY_REFUSED))]
     [InlineData(nameof(AuditAction.OUTBOUND_ROW_SETTLED))]
+    [InlineData(nameof(AuditAction.ADMIN_LOGIN_GEO_EXEMPTED))]
     [InlineData(nameof(AuditAction.WALLET_DEPOSIT))]
     [InlineData(nameof(AuditAction.WALLET_WITHDRAW))]
     [InlineData(nameof(AuditAction.WALLET_ESCROW_LOCK))]

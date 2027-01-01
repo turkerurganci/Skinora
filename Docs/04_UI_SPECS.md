@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.37** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T179 (⚠ PARA): §8.11 S22'ye "Yeniden gönderme" bölümü; ekranın kendisi T215'te. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.43** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ GÜVENLİK): §6.2 giriş sırası ve §6.4 S03a, platform yöneticisinin ülke engeli istisnası. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -706,7 +706,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 | Sıra | Kontrol | Sonuç |
 |------|---------|-------|
 | 0 | Steam auth başarısız | → Hata mesajı + "Tekrar Dene" butonu |
-| 1 | Geo-block (IP kontrolü) | → S03a — erişim engeli (en önce, auth sonucu fark etmez) |
+| 1 | Geo-block (IP kontrolü) | → S03a — erişim engeli. Steam kimliği doğrulandıktan sonra bakılır; platform yöneticisi istisnadır (T227, 03 §11a.1) |
 | 2 | Sanctions eşleşmesi (mevcut profil adresi) | → S03c — sanctions uyarı + aktif işlemlere auto EMERGENCY_HOLD. **Not:** Sanctions side-effect (auto-hold) her durumda çalışır — askıya alınmış hesaplarda bile |
 | 3 | Hesap askıya alınmış mı? | → S03d — suspended session |
 | 4a | Yeni kullanıcı: 18+ beyan + ToS | → ToS modal (18+ checkbox + ToS checkbox). Yaş gate başarısızsa → S03b |
@@ -755,7 +755,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 3. **Ek bilgi:** Platforma erişilemeyen bölgeler hakkında genel bilgi (spesifik ülke listesi gösterilmez)
 4. **Destek linki:** İletişim bilgileri
 
-**Davranış:** Tam blocker — platform hiçbir şekilde kullanılamaz. Login yapılamaz.
+**Davranış:** Tam blocker — platform hiçbir şekilde kullanılamaz. Login yapılamaz. Ekran, hesabın yönetici olduğunu ya da eskiden olduğunu söylemez (T227).
 
 ### 6.5 S03b — Yaş Gate Ekranı
 

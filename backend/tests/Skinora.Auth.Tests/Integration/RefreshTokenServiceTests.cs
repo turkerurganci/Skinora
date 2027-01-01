@@ -1,11 +1,14 @@
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Skinora.Admin.Domain.Entities;
 using Skinora.Admin.Infrastructure.Persistence;
 using Skinora.Auth.Application.Session;
 using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Configuration;
 using Skinora.Auth.Domain.Entities;
 using Skinora.Auth.Infrastructure.Persistence;
+using Skinora.Platform.Application.Audit;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Users.Domain.Entities;
 using Skinora.Users.Infrastructure.Persistence;
@@ -37,7 +40,10 @@ public class RefreshTokenServiceTests : IntegrationTestBase
         var resolver = new AdminAuthorityResolver(Context);
         var access = new AccessTokenGenerator(options, resolver);
         return new RefreshTokenService(
-            Context, cache ?? new NullRefreshTokenCache(), access, generator, options);
+            Context, cache ?? new NullRefreshTokenCache(), access, generator,
+            new AdminGeoBlockExemption(
+                Context, resolver, new AllowAllGeoBlockCheck(), new AuditLogger(Context, TimeProvider.System)),
+            options);
     }
 
     private async Task<User> CreateUserAsync(string steamId = "76561198000000001")
@@ -178,6 +184,68 @@ public class RefreshTokenServiceTests : IntegrationTestBase
         var outcome = await sut.RotateAsync(token.PlainTextToken, null, null, default);
 
         Assert.IsType<RotateOutcome.Expired>(outcome);
+    }
+
+    /// <summary>
+    /// T227 (⚠ GÜVENLİK) — a suspended user keeps the restricted session (04 S07b), an admin's
+    /// authority does not come with it; lifted, the next refresh brings it back.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task RotateAsync_SuspendedAdmin_GetsAnOrdinaryUsersToken(bool superAdmin)
+    {
+        var user = await CreateUserAsync();
+        await GiveRoleAsync(user.Id, superAdmin);
+        var sut = CreateSut();
+        var (role, permissions, refresh) = await RotateAsync(sut, (await IssueTokenAsync(user.Id)).PlainTextToken);
+        Assert.Equal(superAdmin ? AuthRoles.SuperAdmin : AuthRoles.Admin, role);
+        Assert.Equal(superAdmin ? [] : ["VIEW_FLAGS"], permissions);
+
+        user.IsSuspended = true;
+        await Context.SaveChangesAsync();
+        (role, permissions, refresh) = await RotateAsync(sut, refresh);
+        Assert.Equal(AuthRoles.User, role);
+        Assert.Empty(permissions);
+
+        user.IsSuspended = false;
+        await Context.SaveChangesAsync();
+        (role, _, _) = await RotateAsync(sut, refresh);
+        Assert.Equal(superAdmin ? AuthRoles.SuperAdmin : AuthRoles.Admin, role);
+    }
+
+    private static async Task<(string Role, string[] Permissions, string Refresh)> RotateAsync(
+        RefreshTokenService sut, string plainText)
+    {
+        var success = Assert.IsType<RotateOutcome.Success>(await sut.RotateAsync(plainText, null, null, default));
+        var claims = new JwtSecurityTokenHandler().ReadJwtToken(success.Access.Token).Claims.ToList();
+        return (
+            claims.Single(c => c.Type == AuthClaimTypes.Role).Value,
+            claims.Where(c => c.Type == AuthClaimTypes.Permission).Select(c => c.Value).ToArray(),
+            success.Refresh.PlainTextToken);
+    }
+
+    private async Task<AdminUserRole> GiveRoleAsync(Guid userId, bool superAdmin)
+    {
+        var role = new AdminRole { Id = Guid.NewGuid(), Name = $"role {Guid.NewGuid():N}", IsSuperAdmin = superAdmin };
+        var assignment = new AdminUserRole
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            AdminRoleId = role.Id,
+            AssignedAt = DateTime.UtcNow,
+        };
+        Context.Set<AdminRole>().Add(role);
+        Context.Set<AdminRolePermission>().Add(new AdminRolePermission
+        {
+            Id = Guid.NewGuid(),
+            AdminRoleId = role.Id,
+            Permission = "VIEW_FLAGS",
+        });
+        Context.Set<AdminUserRole>().Add(assignment);
+        await Context.SaveChangesAsync();
+        return assignment;
     }
 
     [Fact]

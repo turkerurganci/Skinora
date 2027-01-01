@@ -300,7 +300,7 @@ public class HangfireTests : IClassFixture<HangfireTests.TestFactory>
     [Fact]
     public async Task HangfireDashboard_AdminToken_Returns200()
     {
-        var token = GenerateToken(role: AuthRoles.Admin);
+        var token = GenerateToken(role: AuthRoles.Admin, KnownAdmins.Admin);
         var request = new HttpRequestMessage(HttpMethod.Get, "/hangfire");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -311,7 +311,7 @@ public class HangfireTests : IClassFixture<HangfireTests.TestFactory>
     [Fact]
     public async Task HangfireDashboard_SuperAdminToken_Returns200()
     {
-        var token = GenerateToken(role: AuthRoles.SuperAdmin);
+        var token = GenerateToken(role: AuthRoles.SuperAdmin, KnownAdmins.SuperAdmin);
         var request = new HttpRequestMessage(HttpMethod.Get, "/hangfire");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -319,11 +319,25 @@ public class HangfireTests : IClassFixture<HangfireTests.TestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>T227 — the dashboard is no endpoint and asks for itself: the token alone does not open it.</summary>
+    [Theory]
+    [InlineData(AuthRoles.Admin)]
+    [InlineData(AuthRoles.SuperAdmin)]
+    public async Task HangfireDashboard_FormerAdminWithAValidToken_Returns403(string role)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/hangfire");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken(role, KnownAdmins.FormerAdmin));
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     #endregion
 
     #region Test plumbing
 
-    private static string GenerateToken(string role)
+    private static string GenerateToken(string role, Guid? userId = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSecret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -333,7 +347,7 @@ public class HangfireTests : IClassFixture<HangfireTests.TestFactory>
             audience: TestAudience,
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "test-user-id"),
+                new Claim(AuthClaimTypes.UserId, (userId ?? Guid.NewGuid()).ToString()),
                 new Claim(AuthClaimTypes.Role, role),
             },
             notBefore: DateTime.UtcNow,
@@ -424,6 +438,7 @@ public class HangfireTests : IClassFixture<HangfireTests.TestFactory>
                 // Register the test job target so Hangfire can resolve
                 // ITestJobTarget when (de)serializing scheduled job expressions.
                 services.AddScoped<ITestJobTarget, TestJobTarget>();
+                KnownAdmins.Use(services);
             });
         }
     }

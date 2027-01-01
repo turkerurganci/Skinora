@@ -98,6 +98,7 @@ public class TransactionsHubEndpointTests : IClassFixture<TransactionsHubEndpoin
         // transaction room so the admin tx-detail surface (S16) gets live updates.
         var (_, _, tx) = await _factory.SeedTransactionAsync();
         var admin = await _factory.CreateUserAsync("76561198000077777");
+        AdminRows.Grant(_factory.Services, admin.Id, AuthRoles.Admin);
 
         await using var connection = await ConnectAsync(admin.Id, admin.SteamId, AuthRoles.Admin);
 
@@ -279,6 +280,7 @@ public class TransactionsHubEndpointTests : IClassFixture<TransactionsHubEndpoin
         {
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            AdminRows.Clear(db);
             db.Set<Transaction>().RemoveRange(db.Set<Transaction>());
             db.Set<User>().RemoveRange(db.Set<User>());
             db.SaveChanges();

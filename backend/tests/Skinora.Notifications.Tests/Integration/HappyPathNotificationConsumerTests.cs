@@ -351,7 +351,7 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
             NullLogger<PaymentRefundedNotificationConsumer>.Instance);
 
         await sut.Handle(
-            new PaymentRefundToBuyerRequestedEvent(
+            new PaymentRefundOpenedEvent(
                 EventId: Guid.NewGuid(),
                 TransactionId: tx.Id,
                 BuyerId: _buyer.Id,
@@ -382,7 +382,7 @@ public class HappyPathNotificationConsumerTests : IntegrationTestBase
             NullLogger<PaymentRefundedNotificationConsumer>.Instance);
 
         await sut.Handle(
-            new PaymentRefundToBuyerRequestedEvent(
+            new PaymentRefundOpenedEvent(
                 EventId: Guid.NewGuid(),
                 TransactionId: missingId,
                 BuyerId: _buyer.Id,

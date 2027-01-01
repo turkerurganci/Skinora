@@ -20,10 +20,8 @@ public sealed class UserProvisioningService : IUserProvisioningService
         string? preferredLanguage,
         CancellationToken cancellationToken)
     {
-        var existing = await _db.Set<User>()
-            .FirstOrDefaultAsync(u => u.SteamId == steamId64, cancellationToken);
-
-        if (existing is null)
+        var updated = await UpdateFromSteamLoginAsync(steamId64, profile, cancellationToken);
+        if (updated is null)
         {
             var created = new User
             {
@@ -52,6 +50,18 @@ public sealed class UserProvisioningService : IUserProvisioningService
             await _db.SaveChangesAsync(cancellationToken);
             return new UserProvisioningResult(created, IsNewUser: true);
         }
+
+        return updated;
+    }
+
+    public async Task<UserProvisioningResult?> UpdateFromSteamLoginAsync(
+        string steamId64,
+        SteamPlayerSummary? profile,
+        CancellationToken cancellationToken)
+    {
+        var existing = await _db.Set<User>()
+            .FirstOrDefaultAsync(u => u.SteamId == steamId64, cancellationToken);
+        if (existing is null) return null;
 
         if (profile is not null)
         {

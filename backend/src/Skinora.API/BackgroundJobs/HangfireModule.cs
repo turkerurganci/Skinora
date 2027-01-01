@@ -180,10 +180,10 @@ public static class HangfireModule
 
         app.UseHangfireDashboard(options.DashboardPath, new DashboardOptions
         {
-            Authorization = new IDashboardAuthorizationFilter[]
-            {
-                new HangfireDashboardAuthFilter(),
-            },
+            // Emptied, not omitted: the default is "local requests only", which
+            // behind Nginx says nothing. The filter below decides alone.
+            Authorization = [],
+            AsyncAuthorization = [new HangfireDashboardAuthFilter()],
             // Disable the dashboard's "back to site" link spoofing — it is an
             // admin tool only, never linked from the public app.
             DisplayStorageConnectionString = false,

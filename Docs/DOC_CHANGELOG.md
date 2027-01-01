@@ -14,6 +14,8 @@
 
 ## 02_PRODUCT_REQUIREMENTS.md
 
+2027-01-01 (**T227 — hesap, yetki ve ülke engeli (⚠ PARA ⚠ GÜVENLİK), v5.21:** §16.1 yönetici yetkisi hemen biter; §19 kapatma ile işlem aynı anda; §21.1 yönetici istisnası.)
+
 2027-01-01 (**T230 — kesinti ve bakım sürerken süreler (⚠ PARA), v5.20:** §3.3'e üç kural: aşamaya sonradan giren işlem de donar, yönetici kapatsa da süren kesintinin işlemleri donuk kalır, aşama değişince yeni aşamanın tam süresi verilir.)
 
 2027-01-01 (**T225 — donmuş süreler (⚠ PARA), v5.19:** §3.3: bir nedenle donmuş işlem, o nedeni süren kaynak kalmayınca kendiliğinden çözülür; yeniden başlatma, çözme hatası ve bakım türü değişimi engellemez.)
@@ -79,6 +81,8 @@
 
 ## 03_USER_FLOWS.md
 
+2027-01-01 (**T227 — (⚠ PARA ⚠ GÜVENLİK), v3.35:** §2.1 adım 6, §11a.1 adım 6–7 yönetici istisnası; §10.2 altında kapatma ile işlem aynı anda. v3.27–v3.34 pazar yeri kolundadır, burada atlandı.)
+
 2027-01-01 (**P2P koluna kopya — v3.26:** T176: §8.8. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v3.25:** kural değişmedi; §2.4 adım 5'te son denetim (bugün) ile tavanda bekleme (hedef) yan yana. İki dal v3.20–v3.21 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
@@ -112,6 +116,8 @@
 2026-10-18 (**T156 — ağ seçimi arayüzü:** §3.2 adım 4, §3.4 adım 3 ve §9.1 adım 3 uygulandı notları.) · 2026-10-18 (**T147 — işlem akışında ağ seçimi (backend)**: §2.2 adım 9 ve §3.2 adım 4 uygulandı notları (ağ verilmezse TRON — öneriyle kaydedildi — ⚠; servisi olmayan ağ reddedilir; depozit kabul anında seçilen ağda); §3.4 K9 "bugünkü kod gönderen adrese iade ediyor" notu → uygulandı; §9.2 adım 3 — başka ağda aynı türde adres varken yeni ağa **ilk** adres de Steam onayı ister (11 §F8 T146 kararı xv).) · 2026-10-18 (**T146 — kullanıcı adresleri ağ başına (backend)**: §9 doğrulama kuralı ve §9.1/§9.2 — TRON base58check sağlaması uygulanıyor, Ethereum'da tümü küçük **ya da tümü büyük** harfli adres ikinci onay ister, yeniden onay ve cooldown ağ başına (06 §3.1a, 07 §5.3). Ağ seçen arayüz T156.) · 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K9): §2.2 satıcı token yerine **kabul ettiği ağları** seçer (yalnız USDT); §2.4 payout alıcının ödediği ağdan; §3.2 alıcı ağı seçer ve o ağ için iade adresi verir; §3.4 ödeme ekranında ağ, TRON ağ ücreti satırı ve borsa uyarısı yerine ağ uyarısı; §4.3/§5 **reddedilen ödeme iadeleri alıcının iade adresine** (K9 — eski "geldiği adrese" kuralı tersine döndü; kod T146/T147'de); §9 adresler ağ başına.) · 2026-10-02 (**§3.5 adım 6 + §12.2 — teslimat taraması** ve alıcıya "item'ın gelmiş görünüyor, onayla" bildirimi (`DELIVERY_DETECTED`, `P2P-DeliveryPollingJob`)) · 2026-10-01 (**§2.4a Senaryo B — sıfır ya da negatif ödeme** — transfer retry'ının hiç başlamadığı durum ve onun ertele / yeniden dene / alarm akışı eklendi (02 §4.7, `PayoutStallsOnNonPositiveNet`).) · 2026-08-19 (**T133a** — custodial kalıntı turu: §1.1 aktör tanımından "item'ı emanet eden" ifadesi kaldırıldı; §3.3/6, §5.3a/5 ve §8.7/6'daki item-iade adımları silindi, §5.4/1 "iade edilecek eşya yoktur" kuralına (02 §3.2) çekildi; §4.1/3'ün "item henüz platformda değil" kalıbı §4.3/§4.4 ile aynı dile getirildi; §5.3a/3'teki canlı `ITEM_ESCROWED` → `SELLER_CONFIRMED`; §8.1 admin dashboard'ından Steam hesapları maddesi kaldırıldı (kodda `AdminDashboardResponse` `steamAccounts` taşımaz); §8.7/2 ve §8.8/8'deki emekli `TRADE_OFFER_SENT_TO_BUYER` aralık ucu state machine'in izin verdiği kümeye (`CREATED → PAYMENT_RECEIVED` + FLAGGED) çekildi; §12.1'in "item'ını gönder" satırı `BUYER_ACCEPTED` şablonuna, §12.2'nin "teslim süreniz" uyarısı ödeme süresine hizalandı. Hijyen: §2.1 ve §2.4'teki yinelenen adım numaraları ve onlara bağlı iki çapraz atıf düzeltildi, satır 5'teki T118 borç notu kapanışa çevrildi, altbilgi başlıkla hizalandı. Davranış değişikliği yok — doküman koda hizalandı.) · 2026-08-18 (**T131 düzeltme turu** — §6.4'teki "satıcı lehine karar imzayı serbest bırakır" kuralına iki alt madde eklendi. (1) **B1:** "kayda kusur yazılmaz" bir **kayıt kuralıdır**, yalnız bir cümle değil — serbest bırakma `PAYMENT_RECEIVED → CANCELLED_TIMEOUT` üretir ve 06 §3.1 haritası o geçişi satıcıya yazardı; satır artık `Transactions.TimeoutReleasedByAdminRulingAt` ile damgalanır ve **itibar + cooldown'ın ikisinde de** sayım dışı kalır (sınıf gerekçesi `CANCELLED_ADMIN` ile aynı, 02 §13). Kanıtla ispatlanmış olağan teslimat timeout'u bu damgayı almaz. (2) **N2:** kapıyı yalnız imzayı **görmüş** bir karar açar — karar imzadan önce verilmişse o admin başka bir vakayı okumuştur; serbest bırakma uygulanmaz, dispute yeni bulguyla `ESCALATED`'a döner (02 §10.2) ve timeout beklemeye devam eder. Karşılaştırma `Disputes.ResolvedAt` ile imzanın **ilk** kayda geçtiği an arasındadır; eşit an ve boş `ResolvedAt` "görmemiş" sayılır.) · 2026-08-17 (**T131** — §6.4'e iki kural eklendi: **gerekçe kapısı** (`ITEM_DELIVERED`'da alıcı lehine karar, admin notundan ayrı bir `overrideReason` olmadan reddedilir; daha erken durumlarda alıcı lehine karar olağan sonuçtur ve gerekçe istenmez — olağan sonuç için gerekçe istemek admin'i alanı geçiştirmeye alıştırır) ve **satıcı lehine kararın bekletilen teslimat imzasını serbest bırakması** (dispute "satıcı kusurlu mu" sorusunu kapatır, para 02 §9.2 kanıt kuralına göre akar; satıcı payout'u yalnız `ITEM_DELIVERED`'da işlediği için "işlem onaylanır" bu durumda "satıcıya öde" anlamına gelmez). "(02 §10)" atfı **§10.4**'e sabitlendi.) · 2026-08-17 (**T130** — §6.2'ye **Sonuç E** eklendi (kanıt var + kapı kapalı → dispute OPEN kalır, alıcı admin'e yükseltebilir, otomatik eskalasyon yapılmaz; mesaj `DELIVERY_EVIDENCE_UNDER_REVIEW`). §6.3'e iki kural: (a) yanlış item karşılaştırmasının **referans noktası** `BuyerBaselineClassIds`'dir — sınıf-kapsamlı sayı farklı bir sınıfın gelişini göremez, baseline yoksa karşılaştırma yapılmaz; (b) **ad yalnız tek bir yeni sınıf geldiyse** yazılır (`Disputes.DeliveredItemName`), birden fazlaysa eskalasyon yine yapılır ama ad boş bırakılır — yanlış item'ı yazmak hiç yazmamaktan kötüdür.) · 2026-08-17 (T129 düzeltme turu — §2.4 adım 2'ye beşinci dal (karar girdisi hiç üretilememiş → eşik beklemeden admin, 07 §9.22b ile satıcı lehine kapatılır) ve "bir kez ayrılma gözlenmişse karar geri alınmaz" kuralı eklendi; geri alma dalı artık ayrılmanın gözlenmiş olmasını da şart koşuyor ve itibar güncellemesini de sayıyor.) · 2026-08-16 (T129 — §2.4 adım 2 mutabakat son kontrolü dört dala ayrıldı: item duruyor / geri alınmış (iki taraflı kanıt) / ayırt edilemeyen ayrılma → admin / okunamıyor → eşikten sonra admin.) · 2026-08-10
 
 ## 04_UI_SPECS.md
+
+2027-01-01 (**T227 — ülke engeli (⚠ GÜVENLİK), v4.43:** §6.2 sırasında engel Steam doğrulamasından sonradır (kod hep böyleydi, "auth sonucu fark etmez" yanlıştı) ve yönetici istisnadır; §6.4. v4.38–v4.42 pazar yeri kolundadır, burada atlandı.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v4.37:** T179: §8.11. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 
@@ -171,7 +177,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.99:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı. **Doğrulama tur 1:** §4.4: telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; telafi beklerken onaylanan ilan yalnız onaydan sonrasını geri alır; açılıştan beri yoklanmamış bileşen "sürüyor" sayılır; yinelenen bakım değişikliği, başka yönetici ayarı değiştirdiyse hata verir.)
+2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.100:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı. **Doğrulama tur 1:** §4.4: telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; telafi beklerken onaylanan ilan yalnız onaydan sonrasını geri alır; açılıştan beri yoklanmamış bileşen "sürüyor" sayılır; yinelenen bakım değişikliği, başka yönetici ayarı değiştirdiyse hata verir.)
+
+2027-01-01 (**T227 — hesap, yetki ve iade bildirimi (⚠ PARA ⚠ GÜVENLİK), v3.99:** yeni §4.6 (`AccountRowLock`, kilit sırası); §5.1 ve §5.3 `PaymentRefundOpenedEvent`; §6.1 yenileme ve ülke engelinin yerleri; §6.2 yönetici yetkisi istek anında veritabanından.)
 
 2027-01-01 (**T224 — paket açıkları (⚠ PARA), v3.98:** §3.2: `steamcommunity` paketi bağımlılıklarda bulunmaz; "örneğine oturum verilmez" cümlesi düzeltildi.)
 
@@ -283,6 +291,8 @@
 
 ## 06_DATA_MODEL.md
 
+2027-01-01 (**T227 — (⚠ GÜVENLİK), v6.78:** §2.19 `AuditAction` += `ADMIN_LOGIN_GEO_EXEMPTED` (42 değer); §2.13 `PAYMENT_REFUNDED` iade açılınca gider. Şema ve geçiş değişmedi.)
+
 2027-01-01 (**T230 — kesinti ve bakım sürerken süreler (⚠ PARA), v6.77:** §3.5 `TimeoutRemainingSeconds` ve acil bekletme notu, §8.1 "Donmuşken aşama değişirse". Şema, enum ve geçiş değişmedi.)
 
 2027-01-01 (**T225 — donmuş süreler (⚠ PARA), v6.76:** §2.19 `TIMEOUT_AUTO_EXTENDED` ikinci bir EntityType ile yazılır (`TimeoutFreeze`); `PLATFORM_OUTAGE_DETECTED` açıklaması açık bakımı anar. Yeni tür, şema ve geçiş yok. v6.75 pazar yeri kolundadır, burada atlandı.)
@@ -354,7 +364,9 @@
 
 ## 07_API_DESIGN.md
 
-2027-01-01 (**T226 — teslimden sonraki sayaç, v4.67:** §7.5 `timeout`: `settlement` sayacında donma bilgisi yalnız acil bekletmede, gerçek kalan süreyle. Alan adları değişmedi. **Doğrulama tur 1 (⚠ PARA):** §9.22 (`RESUME`) ve §9.31 AD31 yeni hata 503 `RESTART_RECOVERY_PENDING`; ilk yoklamadan önce süre donuk kalabilir; aynı anda iki yöneticinin bakım değişikliği.)
+2027-01-01 (**T226 — teslimden sonraki sayaç, v4.68:** §7.5 `timeout`: `settlement` sayacında donma bilgisi yalnız acil bekletmede, gerçek kalan süreyle. Alan adları değişmedi. **Doğrulama tur 1 (⚠ PARA):** §9.22 (`RESUME`) ve §9.31 AD31 yeni hata 503 `RESTART_RECOVERY_PENDING`; ilk yoklamadan önce süre donuk kalabilir; aynı anda iki yöneticinin bakım değişikliği.)
+
+2027-01-01 (**T227 — (⚠ GÜVENLİK), v4.67:** §4.3 üç eksik yönlendirme kodu (kodda vardı) ve yönetici istisnası; §4.10 yetkisi biten yönetici; §8.1 `PAYMENT_REFUNDED`; §9 yetki istek anında; §9.26, §11.2. Yeni uç, alan ve hata kodu yok.)
 
 2027-01-01 (**T230 — kesinti ve bakım sürerken süreler (⚠ PARA), v4.66:** §9.31: AD31 süren kesintinin işlemlerini çözmez ve saymaz; eskimiş "yalnız elle" notu ve ayar ekranından düzenleme notu güncel davranışa göre. Uç, alan ve hata kodu değişmedi. v4.63–v4.65 pazar yeri kolundadır, burada atlandı.)
 
@@ -651,6 +663,8 @@
 ## DEPLOY_RUNBOOK.md
 
 2027-01-01 (**T226 (⚠ PARA):** §C.3 TRON cüzdan uyuşmazlığı alarmında yapılacaklar; §J ve §P.4 yeniden başlatmada silinmeyen alarmlar, iki yeni tablo kaydı; §Q.4 giriş süresi; §R.1 ve §R.3 düzenli işler ve bekleyen süre telafisi. Doğrulama tur 1: telafi beklerken bekletme kaldırma ve bakım kapatma reddedilir.)
+
+2027-01-01 (**T227 (⚠ GÜVENLİK):** yeni §T yasaklı ülke ekleme sırası, iki süper yönetici koşulu; §C ve §F ona bağlandı: kendi ülkenle deneme yönetici olmayan hesapla yapılır.)
 
 2027-01-01 (**İkinci kopyanın doğrulama notu (S4-1, ⚠ PARA):** §K.4'e kollar birleşince aralık betiğinin eski damgalı geçişleri atladığı yazıldı: `--idempotent` betiği kullanılır, geçiş sayısı denetlenir.)
 

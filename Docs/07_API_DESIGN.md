@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner; §9.22 ve §9.31, süre telafisi beklerken 503 `RESTART_RECOVERY_PENDING`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.68** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner; §9.22 ve §9.31, süre telafisi beklerken 503 `RESTART_RECOVERY_PENDING`. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -397,7 +397,9 @@ Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/au
 - `status=new_user` → `POST /auth/refresh` → access token → ToS modal → `POST /auth/tos/accept` → dashboard
 - `error=*` → Hata mesajı + "Tekrar Dene"
 
-**Hatalar:** Redirect ile: `?error=auth_failed`, `?error=account_banned`
+**Hatalar:** Redirect ile: `?error=auth_failed`, `?error=account_banned`, `?error=geo_blocked`, `?error=sanctions_match`, `?error=age_blocked`
+
+**Ülke engeli ve yönetici (T227, ⚠ GÜVENLİK):** engelli ülkeden gelen, o anda etkin ve askıda olmayan yönetici olağan başarı cevabını alır. Başka herkes (eski yönetici, askıdaki yönetici, sıradan kullanıcı, hesabı olmayan) birebir aynı `?error=geo_blocked` yönlendirmesini alır: çerez yoktur, hesap açılmaz (05 §6.1).
 
 ### 4.4 A3 — `POST /auth/tos/accept`
 
@@ -565,6 +567,8 @@ Davranış: Refresh token silinir, cookie temizlenir (`Set-Cookie: refreshToken=
 | `expiresIn` | Token ömrü (saniye) — 900 = 15 dk |
 
 **Hatalar:** 401 `REFRESH_TOKEN_MISSING`, 401 `REFRESH_TOKEN_INVALID`, 401 `REFRESH_TOKEN_EXPIRED`
+
+**Yönetici yetkisi biten kişi (T227, ⚠ GÜVENLİK):** yeni belirteç sıradan kullanıcınındır. İstek engelli bir ülkeden geliyorsa oturum biter (401 `REFRESH_TOKEN_INVALID`). Hiç yönetici olmamış kullanıcı için ülkeye bakılmaz.
 
 ---
 
@@ -1868,7 +1872,7 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 | `TRANSACTION_FLAGGED` | Satıcı | İşlem incelemeye alındı | transaction |
 | `PAYMENT_INCORRECT` | Alıcı | Eksik/fazla/yanlış ödeme | transaction |
 | `LATE_PAYMENT_REFUNDED` | Alıcı | Gecikmeli ödeme iade edildi | transaction |
-| `PAYMENT_REFUNDED` | Alıcı | İptal/timeout sonrası ödeme iade edildi | transaction |
+| `PAYMENT_REFUNDED` | Alıcı | İptal/timeout sonrası ödeme iadesi açıldı; engellenen iadede gitmez (T227) | transaction |
 | `DISPUTE_RESULT` | Alıcı | Dispute sonucu | transaction |
 | `FLAG_RESOLVED` | Satıcı | Flag sonuçlandı (onay veya red) | transaction |
 | `ADMIN_FLAG_ALERT` | Admin | Flag'lenmiş işlem | flag |
@@ -1935,6 +1939,8 @@ Sistem otomatik kontrol yapar ve sonucu döner. `autoCheckResult.resolved: true`
 ## 9. Admin Endpoints
 
 Tüm admin endpoint'leri `Authenticated + Admin rolü` gerektirir. Her endpoint kendi permission'ını kontrol eder.
+
+**Yetki istek anında okunur (T227, ⚠ GÜVENLİK):** rol, izin ve hesabın durumu her istekte veritabanından okunur; belirteçte ne yazdığı yetmez. Askıya alınan, rolü ya da izni alınan, hesabı kapanan yönetici bir sonraki isteğinde 403 alır. Veritabanı okunamazsa istek 500 ile biter, yerine getirilmez (05 §6.2).
 
 **Permission listesi:**
 
@@ -2753,7 +2759,7 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 
 **Hatalar:** 400 `VALIDATION_ERROR` (reason <10 veya durationDays ≤0), 404 `USER_NOT_FOUND`, 409 `ALREADY_SUSPENDED`, 403 `INSUFFICIENT_PERMISSION`
 
-> **Not:** Askıya alma, otomatik EMERGENCY_HOLD uygulamaz (S14 "Hold" ayrı aksiyon — AD19d). SignalR canlı force-restrict ertelendi; kullanıcının sonraki isteği/login'i suspended durumu algılar.
+> **Not:** Askıya alma, otomatik EMERGENCY_HOLD uygulamaz (S14 "Hold" ayrı aksiyon — AD19d). SignalR canlı force-restrict ertelendi; kullanıcının sonraki isteği/login'i suspended durumu algılar. Askıya alınan kişi yöneticiyse yönetici yetkisi hemen biter (T227, §9 başı); rolünü ayrıca geri almak gerekmez, askı kalkınca yetki geri gelir.
 
 ### 9.27 AD21 — `DELETE /admin/users/:userId/suspend`
 
@@ -3294,7 +3300,7 @@ Frontend sayfa yüklemesinde P2'yi çağırır. Anlık değişiklikler RT2 ile p
 | `DiscordConnected` | `{ username }` | Discord bağlantısı tamamlandı |
 | `MaintenanceStatusChanged` | `{ active, type, message, plannedEnd }` | Bakım/kesinti durumu değişti (C08 banner) |
 
-**Admin grubu (WP9):** Aşağıdaki **iki** olay yalnızca **admin grubuna** (`admins`) push edilir — admin (`role ∈ {admin, super_admin}`) bağlantıları RT2'ye bağlanırken otomatik bu gruba katılır; admin olmayan istemciler bu payload'ları almaz (`Clients.All` yerine grup kapsamı). Kalıcı kayıt: ilgili AuditLog satırı (`RECONCILIATION_MISMATCH` / `HOT_WALLET_THRESHOLD_BREACHED`).
+**Admin grubu (WP9):** Aşağıdaki **iki** olay yalnızca **admin grubuna** (`admins`) push edilir — admin (`role ∈ {admin, super_admin}`) bağlantıları RT2'ye bağlanırken otomatik bu gruba katılır (rol, bağlanma anında veritabanından okunur; T227); admin olmayan istemciler bu payload'ları almaz (`Clients.All` yerine grup kapsamı). Kalıcı kayıt: ilgili AuditLog satırı (`RECONCILIATION_MISMATCH` / `HOT_WALLET_THRESHOLD_BREACHED`).
 
 > **Not (v3.0, P2P geçişi):** Bu liste T132'ye kadar **üç** olaydı. `AdminBotStatusChanged` (T69 — platform Steam bot'u RESTRICTED/BANNED/OFFLINE'a geçti veya havuzdan çıkarıldı) **kaldırılmıştır**: platform Steam hesabı işletmediği için bildirilecek bot durumu, kalıcı kaydı tutan `PlatformSteamBot` tablosu (T117'de düştü) ve backend'de payload / publisher portu / SignalR event sabiti yoktur (02 §15, 05 §3.2).
 

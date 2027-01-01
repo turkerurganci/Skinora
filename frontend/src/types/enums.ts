@@ -279,6 +279,8 @@ export enum AuditAction {
   OUTBOUND_ROW_RETRY_REFUSED = "OUTBOUND_ROW_RETRY_REFUSED",
   // T179 — an unknown outcome settled by two people (DEPLOY_RUNBOOK §S)
   OUTBOUND_ROW_SETTLED = "OUTBOUND_ROW_SETTLED",
+  // T227 — an admin signed in from a country the platform is closed to (02 §21.1)
+  ADMIN_LOGIN_GEO_EXEMPTED = "ADMIN_LOGIN_GEO_EXEMPTED",
 }
 
 // §2.20 — 4 values

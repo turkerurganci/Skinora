@@ -124,6 +124,49 @@ public class AdminAuthorityResolverTests : IntegrationTestBase
         Assert.Equal(new[] { "VIEW_TRANSACTIONS" }, after.Permissions);
     }
 
+    /// <summary>
+    /// T227 (⚠ GÜVENLİK) — the role rows stay with a suspended or closed account, its authority does not.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "suspended")]
+    [InlineData(true, "suspended")]
+    [InlineData(false, "deactivated")]
+    [InlineData(true, "deactivated")]
+    [InlineData(false, "deleted")]
+    [InlineData(true, "deleted")]
+    [Trait("Category", "Integration")]
+    public async Task ResolveAsync_AccountNotInUse_HoldsNoAuthority(bool superAdmin, string state)
+    {
+        var user = await CreateUserAsync();
+        var role = await CreateRoleAsync("Yönetici", superAdmin, superAdmin ? [] : ["VIEW_FLAGS"]);
+        await AssignRoleAsync(user.Id, role.Id);
+        var sut = new AdminAuthorityResolver(Context);
+        Assert.True((await sut.ResolveAsync(user.Id, default)).IsAdmin);
+
+        user.IsSuspended = state == "suspended";
+        user.IsDeactivated = state == "deactivated";
+        user.IsDeleted = state == "deleted";
+        user.DeletedAt = user.IsDeleted ? DateTime.UtcNow : null;
+        await Context.SaveChangesAsync();
+
+        Assert.Equal(AdminAuthority.None, await sut.ResolveAsync(user.Id, default));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ResolveAsync_RoleWithoutPermissions_IsAnAdminWhoHoldsNone()
+    {
+        var user = await CreateUserAsync();
+        var role = await CreateRoleAsync("Boş Rol", isSuperAdmin: false, permissions: []);
+        await AssignRoleAsync(user.Id, role.Id);
+
+        var authority = await new AdminAuthorityResolver(Context).ResolveAsync(user.Id, default);
+
+        Assert.Equal(AuthRoles.Admin, authority.Role);
+        Assert.Empty(authority.Permissions);
+        Assert.False(authority.HoldsAny(["VIEW_FLAGS"]));
+    }
+
     private async Task<User> CreateUserAsync()
     {
         var user = new User

@@ -21,6 +21,14 @@ public interface IUserProvisioningService
         SteamPlayerSummary? profile,
         string? preferredLanguage,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// T227 — the same for a login that must not open an account: null when there is none.
+    /// </summary>
+    Task<UserProvisioningResult?> UpdateFromSteamLoginAsync(
+        string steamId64,
+        SteamPlayerSummary? profile,
+        CancellationToken cancellationToken);
 }
 
 public sealed record UserProvisioningResult(User User, bool IsNewUser);

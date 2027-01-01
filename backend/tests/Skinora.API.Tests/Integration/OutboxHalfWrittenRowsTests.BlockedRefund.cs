@@ -31,12 +31,12 @@ public sealed partial class OutboxHalfWrittenRowsTests
 
     [Theory]
     [MemberData(nameof(Refusals))]
-    public async Task A_Refused_Refund_Alarms_Once_When_The_Buyers_Notification_Fails(Refusal refusal)
+    public async Task A_Refused_Refund_Alarms_Once_When_A_Later_Consumer_Fails(Refusal refusal)
     {
         await using var host = NewHost();
         var refund = await SeedRefusedRefundAsync(host, refusal);
         await host.PublishAsync(refund);
-        FailBuyersNotification(host);
+        FailLaterConsumer(host);
 
         await host.PollAsync();
         await AssertFailedOnceAsync(refund);
@@ -44,7 +44,7 @@ public sealed partial class OutboxHalfWrittenRowsTests
 
         Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(refund)).Status);
         await AssertRefusedOnceAsync(refund, refusal);
-        Assert.Single(await RowsAsync(), r => r.UserId == _otherUser.Id);
+        Assert.DoesNotContain(await RowsAsync(), r => r.UserId == _otherUser.Id); // T227: no refund, no notice
     }
 
     [Theory]
@@ -54,7 +54,7 @@ public sealed partial class OutboxHalfWrittenRowsTests
         await using var host = NewHost();
         var refund = await SeedRefusedRefundAsync(host, refusal);
         await host.PublishAsync(refund);
-        FailBuyersNotification(host);
+        FailLaterConsumer(host);
 
         await host.PollAsync();
         await AssertFailedOnceAsync(refund);
@@ -135,7 +135,7 @@ public sealed partial class OutboxHalfWrittenRowsTests
         Assert.Equal(1, first.Refunds.Decisions);
         Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(refund)).Status);
         await AssertRefusedOnceAsync(refund, Refusal.BelowMinimumThreshold);
-        Assert.Single(await RowsAsync(), r => r.UserId == _otherUser.Id);
+        Assert.DoesNotContain(await RowsAsync(), r => r.UserId == _otherUser.Id); // T227: no refund, no notice
     }
 
     // ------------------------ no accepted payment ------------------------
@@ -148,32 +148,36 @@ public sealed partial class OutboxHalfWrittenRowsTests
         // P2P refunds without an accepted payment row; the alarm is another consumer's, the event's
         // last one (RefundWithoutAcceptedPaymentAdminNotificationConsumer). The refund row is saved
         // before the failure: the retry opens no second one, and the alarm is still raised.
-        foreach (var failing in new[] { _otherUser, _secondAdmin })
-        {
-            await using var host = NewHost();
-            var refund = await SeedRefundAsync(accepted: false);
-            await host.PublishAsync(refund);
-            host.Faults.Fail(PreferenceQuery, nth: 1, failing.Id);
+        // The buyer's notification is another event's (T227): RefundNotice.cs fails that one.
+        await using var host = NewHost();
+        var refund = await SeedRefundAsync(accepted: false);
+        await host.PublishAsync(refund);
+        host.Faults.Fail(PreferenceQuery, nth: 1, _secondAdmin.Id);
 
-            await host.PollAsync();
-            await AssertFailedOnceAsync(refund);
-            Assert.Equal(1, await RefundRowsAsync(refund));
-            Assert.Equal(0, await AdminNotificationsAsync(refund));
+        await host.PollAsync();
+        await AssertFailedOnceAsync(refund);
+        Assert.Equal(1, await RefundRowsAsync(refund));
+        Assert.Equal(0, await AdminNotificationsAsync(refund));
 
-            if (acceptedMeanwhile) await AcceptPaymentAsync(refund);
-            await PollAgainAsync(host);
+        if (acceptedMeanwhile) await AcceptPaymentAsync(refund);
+        await PollAgainAsync(host);
 
-            Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(refund)).Status);
-            Assert.Equal(
-                (1, acceptedMeanwhile ? 0 : 2),
-                (await RefundRowsAsync(refund), await AdminNotificationsAsync(refund)));
-            Assert.Equal(0, await AuditsAsync(refund));
-        }
+        Assert.Equal(OutboxMessageStatus.PROCESSED, (await MessageAsync(refund)).Status);
+        Assert.Equal(
+            (1, acceptedMeanwhile ? 0 : 2),
+            (await RefundRowsAsync(refund), await AdminNotificationsAsync(refund)));
+        Assert.Equal(0, await AuditsAsync(refund));
+        Assert.Single(await RowsAsync(), r => r.UserId == _otherUser.Id);
     }
 
     // ------------------------ helpers ------------------------
 
-    private void FailBuyersNotification(Host host) => host.Faults.Fail(PreferenceQuery, nth: 1, _otherUser.Id);
+    /// <summary>
+    /// The refusal's own mark is the event's first <c>ProcessedEvents</c> insert; the second is that
+    /// of the consumer after it (RefundWithoutAcceptedPaymentAdminNotificationConsumer).
+    /// </summary>
+    private static void FailLaterConsumer(Host host) =>
+        host.Faults.Fail(@"(INSERT INTO|MERGE) \[ProcessedEvents\]", nth: 2);
 
     /// <summary>The retry, and one more poll for an alarm the retry might have published.</summary>
     private static async Task PollAgainAsync(Host host)

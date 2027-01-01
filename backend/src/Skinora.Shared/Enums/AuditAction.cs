@@ -186,5 +186,11 @@ public enum AuditAction
     // scripts/db/settle-outbound-row.sql (DEPLOY_RUNBOOK §S). Only that script
     // writes it. EntityType = "BlockchainTransaction"; OldValue = the row
     // before; NewValue = the result, the hash, both admins and the evidence.
-    OUTBOUND_ROW_SETTLED
+    OUTBOUND_ROW_SETTLED,
+
+    // T227 (⚠ GÜVENLİK) — an admin signed in from a country the platform is
+    // closed to (02 §21.1). Saved with the session it opens. EntityType =
+    // "User"; EntityId = the admin; NewValue = {countryCode}. ActorType =
+    // ADMIN. SECURITY_EVENT category.
+    ADMIN_LOGIN_GEO_EXEMPTED
 }

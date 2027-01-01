@@ -84,7 +84,7 @@ Yeni testlerin 12'si düzeltmeden önce de yeşildi: doğru olan davranışı ve
 | Yeni ve ilgili API sınıfları, düzeltmeyle | 167/167 |
 | Beş bozma tek derlemede, yeni testler | 33 testin 21'i kırmızı, her biri kendi bozmasından |
 | Yönetici işlemleri ve işaret onayı (Transactions, Fraud) | 40/40 · 83/83 |
-| Birim testlerin tamamı (CI süzgeci) | 3.651/3.651 |
+| Birim testlerin tamamı (CI süzgeci) | 3.651/3.651; T227 alındıktan sonra 3.656/3.656 |
 | Ön yüz | 946/946 (1 atlanan, eskiden beri); lint, tip, biçim ve dört dil anahtarı temiz |
 | `dotnet format` | temiz |
 
@@ -214,11 +214,11 @@ Yok: dış istek atan kodun isteği değişmedi. Madde 2 var olan girişin çevr
 
 ## Belgeler
 
-05 §4.4, §5.1, §9.2, §9.3 (v3.99) · 07 §7.5, §9.22, §9.31 (v4.67) · 08 §2.4.1, §2.7, §3.3b (v3.92) · 09 §13.4–§13.6 (v1.12) · DEPLOY_RUNBOOK §C.3, §J, §P.4, §Q.4, §R · doküman geçmişi, backlog (7 kapandı, 1 açık yeni satır: 103 aktif / 210 çözülmüş), durum tablosu, proje hafızası.
+05 §4.4, §5.1, §9.2, §9.3 (v3.100) · 07 §7.5, §9.22, §9.31 (v4.68) · 08 §2.4.1, §2.7, §3.3b (v3.92) · 09 §13.4–§13.6 (v1.12) · DEPLOY_RUNBOOK §C.3, §J, §P.4, §Q.4, §R · doküman geçmişi, backlog (7 kapandı, 1 açık yeni satır: T227 ile birlikte 106 aktif / 214 çözülmüş), durum tablosu, proje hafızası.
 
 ## Commit ve PR
 
-- Madde başına ayrı commit, ardından belgeler ve bu rapor. Tur 1 düzeltmeleri bulgu başına ayrı commit'tir. Dal, T224 birleşince yeni tabana alındı; kod çakışmadı, yalnız belgeler elle birleşti.
+- Madde başına ayrı commit, ardından belgeler ve bu rapor. Tur 1 düzeltmeleri bulgu başına ayrı commit'tir; ardından T227 birleşmiş taban bu dala alındı (kod kendiliğinden birleşti, yalnız belgeler elle; birim testlerin tamamı ve ilgili sınıflar birleşmiş kodla yeniden koştu). Dal, T224 birleşince yeni tabana alındı; kod çakışmadı, yalnız belgeler elle birleşti.
 - PR: #479 → `feature/p2p-canli`
 - CI: yapım ajanı izlemez.
 
