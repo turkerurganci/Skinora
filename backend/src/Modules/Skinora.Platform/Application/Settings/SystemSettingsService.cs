@@ -201,7 +201,15 @@ public sealed class SystemSettingsService : ISystemSettingsService
                 IpAddress: ipAddress),
             cancellationToken);
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return new UpdateSettingOutcome.ChangedConcurrently(key);
+        }
 
         // WP14 — propagate the committed change to side-effect targets that live
         // outside this module (Hangfire cron-job re-registration in the API

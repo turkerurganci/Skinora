@@ -34,6 +34,9 @@ public enum MaintenanceOperationStatus
 
     /// <summary>T226 — the time the platform was down is not given back yet; nothing was written.</summary>
     RecoveryPending,
+
+    /// <summary>T229 — another admin changed the maintenance settings meanwhile; nothing was written.</summary>
+    SettingsChanged,
 }
 
 /// <summary>Outcome of an <see cref="IAdminMaintenanceService"/> call.</summary>
@@ -51,6 +54,10 @@ public sealed record MaintenanceOperationOutcome(
     public static MaintenanceOperationOutcome RecoveryPending() =>
         new(MaintenanceOperationStatus.RecoveryPending, null,
             "The time the platform was down is still being given back; the maintenance stays open. Try again shortly (07 §9.31).");
+
+    public static MaintenanceOperationOutcome SettingsChanged() =>
+        new(MaintenanceOperationStatus.SettingsChanged, null,
+            "Another admin changed the maintenance settings at the same time; nothing was saved. Look at the current state before you try again (07 §9.31).");
 }
 
 /// <summary>

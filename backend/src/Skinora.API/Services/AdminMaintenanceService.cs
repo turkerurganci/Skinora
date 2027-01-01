@@ -107,7 +107,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
 
         var reason = FreezeReasonFor(type);
 
-        var affected = await ApplyAsync(
+        if (await ApplyAsync(
             adminId,
             ipAddress,
             active: true,
@@ -117,7 +117,10 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
             // PLANNED_MAINTENANCE is banner-only (07 §10.2): no timeout freeze.
             freezeReason: reason,
             resumeReason: null,
-            cancellationToken);
+            cancellationToken) is not { } affected)
+        {
+            return MaintenanceOperationOutcome.SettingsChanged();
+        }
 
         await BroadcastAsync(true, type, message, plannedEnd, cancellationToken);
 
@@ -147,7 +150,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
             .FirstOrDefaultAsync(cancellationToken);
         var resumeReason = currentType is null ? null : FreezeReasonFor(currentType);
 
-        var affected = await ApplyAsync(
+        if (await ApplyAsync(
             adminId,
             ipAddress,
             active: false,
@@ -156,7 +159,10 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
             plannedEnd: NoneSentinel,
             freezeReason: null,
             resumeReason: resumeReason,
-            cancellationToken);
+            cancellationToken) is not { } affected)
+        {
+            return MaintenanceOperationOutcome.SettingsChanged();
+        }
 
         await BroadcastAsync(false, NoneSentinel, NoneSentinel, NoneSentinel, cancellationToken);
 
@@ -199,7 +205,8 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     /// and is not written over, also when it was saved between the two attempts:
     /// the second one goes on only from the settings the first one read.
     /// </remarks>
-    private async Task<int> ApplyAsync(
+    /// <returns>Null when another admin changed the settings meanwhile (T229); nothing was written.</returns>
+    private async Task<int?> ApplyAsync(
         Guid adminId,
         string? ipAddress,
         bool active,
@@ -213,14 +220,23 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         var settingVersions = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         try
         {
-            return await ApplyOnceAsync(
-                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+            try
+            {
+                return await ApplyOnceAsync(
+                    adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is Transaction))
+            {
+                _db.ChangeTracker.Clear();
+                return await ApplyOnceAsync(
+                    adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+            }
         }
-        catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is Transaction))
+        catch (DbUpdateConcurrencyException ex) when (!ex.Entries.Any(e => e.Entity is Transaction))
         {
+            // The settings themselves: refused by the database, or found changed by the second attempt.
             _db.ChangeTracker.Clear();
-            return await ApplyOnceAsync(
-                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+            return null;
         }
     }
 

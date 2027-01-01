@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Tests.Common;
 using Skinora.Platform.Application.Settings;
@@ -421,6 +422,40 @@ public class SystemSettingsServiceTests : IntegrationTestBase
             CancellationToken.None);
 
         Assert.Empty(spy.Calls);
+    }
+
+    /// <summary>T229 — another admin saves the setting between this update's read and write.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task UpdateAsync_Beside_Another_Admins_Save_Reports_It_And_Writes_Nothing()
+    {
+        const string key = "platform.maintenance.message";
+        await using var late = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(ConnectionString)
+            .AddInterceptors(new BeforeFirstSave(() => CreateService().UpdateAsync(
+                key, new UpdateSettingRequest("first"), _admin.Id, null, CancellationToken.None)))
+            .Options);
+
+        var outcome = await CreateService(late).UpdateAsync(
+            key, new UpdateSettingRequest("second"), _admin.Id, null, CancellationToken.None);
+
+        Assert.Equal(new UpdateSettingOutcome.ChangedConcurrently(key), outcome);
+        await using var check = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options);
+        Assert.Equal("first", (await check.Set<SystemSetting>().SingleAsync(s => s.Key == key)).Value);
+        Assert.Equal(1, await check.Set<AuditLog>().CountAsync(a => a.EntityId == key));
+    }
+
+    private sealed class BeforeFirstSave(Func<Task> step) : SaveChangesInterceptor
+    {
+        private Func<Task>? _step = step;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _step, null) is { } once) await once();
+            return result;
+        }
     }
 
     private sealed class SpyPropagator : ISettingChangePropagator

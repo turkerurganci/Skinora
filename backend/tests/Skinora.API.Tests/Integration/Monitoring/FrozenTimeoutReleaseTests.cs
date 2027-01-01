@@ -587,12 +587,21 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         return new AppDbContext(options.Options);
     }
 
-    private async Task OpenMaintenanceAsync(string type, IInterceptor? interceptor = null) =>
-        await WithMaintenanceServiceAsync(s => s.FreezeAsync(
-            _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None), interceptor);
+    private async Task<MaintenanceOperationStatus> OpenMaintenanceAsync(string type, IInterceptor? interceptor = null)
+    {
+        var status = MaintenanceOperationStatus.Ok;
+        await WithMaintenanceServiceAsync(async s => status = (await s.FreezeAsync(
+            _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None)).Status, interceptor);
+        return status;
+    }
 
-    private async Task CloseMaintenanceAsync(IInterceptor? interceptor = null) =>
-        await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None), interceptor);
+    private async Task<MaintenanceOperationStatus> CloseMaintenanceAsync(IInterceptor? interceptor = null)
+    {
+        var status = MaintenanceOperationStatus.Ok;
+        await WithMaintenanceServiceAsync(
+            async s => status = (await s.ResumeAsync(_user.Id, null, CancellationToken.None)).Status, interceptor);
+        return status;
+    }
 
     private async Task WithMaintenanceServiceAsync(
         Func<AdminMaintenanceService, Task> action, IInterceptor? interceptor = null)

@@ -878,6 +878,7 @@
     "operationalNote": "Ajustes de tiempo de ejecución / operativos no listados en la especificación 04 §8.6.",
     "saved": "Parámetro actualizado.",
     "saveError": "No se pudo guardar el parámetro. Verifica el valor e inténtalo de nuevo.",
+    "changedConcurrently": "Otro administrador cambió este parámetro al mismo tiempo; tu cambio no se guardó. Valor actual: {value}. Guárdalo de nuevo si sigue siendo necesario.",
     "managedByEnv": "Definido en la configuración del despliegue",
     "edit": "Editar",
     "save": "Guardar",
