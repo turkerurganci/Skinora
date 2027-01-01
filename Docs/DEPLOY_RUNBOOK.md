@@ -2369,6 +2369,28 @@ Ayrıntı ve DNS tablosu: [RESEND_SETUP.md](INTEGRATION_RUNBOOKS/RESEND_SETUP.md
 
 **Grafana e-postası:** Grafana kendi SMTP istemcisiyle Resend SMTP'sine bağlanır — `smtp.resend.com:587`, STARTTLS zorunlu, kullanıcı `resend`, parola = Grafana'nın Resend anahtarı (resend.com/docs/send-with-smtp). Taban dosyada kapalı, deneme yayınında açık (`GF_SMTP_ENABLED=true`); parola boşken e-posta entegrasyonları gönderim anında hata loglar, Telegram yine çalışır. Seçim gerekçesi: Grafana'nın e-posta için tek yolu SMTP'dir; ikinci bir sağlayıcı açmak yerine aynı Resend hesabı kullanılır (öneriyle kaydedildi — ⚠).
 
+### P.2a Destek adresi — gelen postanın yönlendirilmesi (sahibin adımları, T229)
+
+Site her yerde tek bir destek adresi gösterir (`frontend/src/lib/legal/operator.ts`, `SUPPORT_EMAIL`; başka yerde yazılırsa test düşer). Resend yalnız **gönderir**: aşağıdaki adımlar yapılmadan bu adrese yazan kullanıcının postası kimseye ulaşmaz. Kişisel adres repoya, `.env`'e ya da belgeye **yazılmaz**; yalnız Cloudflare hesabında durur.
+
+1. Cloudflare → **Compute → Email Service → Email Routing → Onboard Domain** → `<alan-adı>`. Önerilen DNS kayıtlarını (MX, SPF ve DKIM için TXT) inceleyin → **Done**.
+   - Kayıtlar **kök** alan adına gelir; Resend'inkiler `send.` ve `resend._domainkey.` altındadır, **silinmez**.
+   - Kökte zaten bir SPF kaydı (`v=spf1 …`) varsa ikincisi eklenmez, iki değer tek kayıtta birleştirilir: kökte iki SPF kaydı geçersizdir.
+   - Başka sağlayıcının MX kaydı var diye reddederse (hata 2008) **durun**, Resend'in `send.` kaydını silmeyin. Bu hatanın alt alandaki kayıt için de çıkıp çıkmadığı bilinmiyor.
+2. **Destination Addresses** → postanın gideceği kişisel adres → gelen kutusundaki **Verify email address** bağlantısı.
+3. **Routing Rules → Create routing rule**: `support` → **Send to an email** → 2. adımdaki adres → **Save**.
+4. DNS 5–15 dakikada, en geç 24 saatte yayılır: `dig +short mx <alan-adı>` Cloudflare sunucularını göstermeli.
+
+**Deneme adımı:**
+
+1. Hedef adresten **farklı** bir hesaptan destek adresine yazın (aynı hesaptan yazılan posta görünmeyebilir). Birkaç dakikada gelmeli; gelmediyse istenmeyen klasörüne ve Cloudflare'deki Email Routing kaydına bakın.
+2. Sitedeki bir "destek" düğmesine basın: açılan postada alıcı aynı adres olmalı.
+3. Resend'in bozulmadığını görün: siteden bir doğrulama e-postası isteyin, gelmeli.
+
+**Cevap yazarken:** yönlendirme yalnız gelen postadır. Kişisel kutudan "Yanıtla" denirse kullanıcı **kişisel adresi görür**. Destek adresinden cevap için posta programına "farklı gönder" hesabı eklenir: sunucu `smtp.resend.com`, kapı `587` (STARTTLS), kullanıcı `resend`, parola ayrı bir Resend anahtarı (**Sending access**, alan adına kısıtlı). Ayarlayana kadar cevap yazmayın.
+
+**Doğrulanmadı:** adımlar Cloudflare'in belgesinden yazıldı (2027-01-01), hesapta denenmedi.
+
 ### P.3 Telegram botu (sahibin adımları)
 
 Ayrıntı: [TELEGRAM_SETUP.md](INTEGRATION_RUNBOOKS/TELEGRAM_SETUP.md). **Tek bot iki iş görür** (öneriyle kaydedildi — ⚠): backend kullanıcıların (ve adminlerin) bildirimlerini DM ile gönderir, Grafana operatör alarmlarını `TELEGRAM_CHAT_ID`'ye gönderir.

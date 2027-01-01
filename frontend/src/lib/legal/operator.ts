@@ -75,8 +75,8 @@ export const OPERATOR_FIELD_ORDER = [
  */
 export const SUPPORT_EMAIL = "support@getskinora.com";
 
-/** `mailto:` fallback for the "contact support" buttons (overridable by env). */
-export const SUPPORT_HREF = process.env.NEXT_PUBLIC_SUPPORT_URL ?? `mailto:${SUPPORT_EMAIL}`;
+/** Target of every "contact support" button; always the address above (T229). */
+export const SUPPORT_HREF = `mailto:${SUPPORT_EMAIL}`;
 
 /** Date shown as "last updated" on the legal pages (ISO, yyyy-mm-dd). */
 export const LEGAL_TEXT_DATE = "2026-12-27";

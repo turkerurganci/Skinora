@@ -27,6 +27,8 @@ Resend domain ekledikten sonra dashboard'da beş kayıt üretir. Bunları DNS sa
 | **DMARC** | TXT | `_dmarc.getskinora.com` | `v=DMARC1; p=none;` | Başlangıçta izleme (`p=none`); tam mainstream öncesi `quarantine` / `reject`'e sıkılaştırılır. |
 | **Tıklama/açılış izleme** | CNAME | `rsend.getskinora.com` | `send.forge.rmta.net` | Cloudflare'de **proxy kapalı** (yalnız DNS, gri bulut). |
 
+**Gelen posta (T229):** bu kayıtlar yalnız gönderim içindir. Destek adresine yazılan postanın sahibine ulaşması ayrı bir ayardır: [DEPLOY_RUNBOOK §P.2a](../DEPLOY_RUNBOOK.md). O adım köke MX, SPF ve DKIM ekler; buradaki kayıtlar silinmez.
+
 **Doğrulama:**
 - Resend dashboard'da *Verify DNS* → tüm kayıtlar yeşil ✓ olana kadar tekrarla (DNS propagation 5 dk–1 sa arası).
 - CLI ile manuel:
