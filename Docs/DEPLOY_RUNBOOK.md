@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2026-12-31 — Ethereum yedek sağlayıcısı (§B, §J.1, §O). 2026-12-31 — T220 (⚠ PARA): TRON'da toplama sonrası iade sıcak cüzdandan; §K.10 kurulum sırası (önce backend, sonra TRON servisi), §M.5 iki yeni para alarmı. 2026-12-30 — çöp token düzeltmesi: §J.2 `ethereum-monitor-refused-events` satırında deftere sığmayan çöp token. 2026-12-30 — T198 (⚠ PARA): §J.2 kabul edilmeyen bildirim alarmı (`ethereum-monitor-refused-events`), §P.4 yanlış ağın servisi. 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2027-01-01 — §K.10 P2P kolunun ortak kurulum sırası. 2026-12-31 — Ethereum yedek sağlayıcısı (§B, §J.1, §O). 2026-12-31 — T220 (⚠ PARA): TRON'da toplama sonrası iade sıcak cüzdandan; §K.10 kurulum sırası (önce backend, sonra TRON servisi), §M.5 iki yeni para alarmı. 2026-12-30 — çöp token düzeltmesi: §J.2 `ethereum-monitor-refused-events` satırında deftere sığmayan çöp token. 2026-12-30 — T198 (⚠ PARA): §J.2 kabul edilmeyen bildirim alarmı (`ethereum-monitor-refused-events`), §P.4 yanlış ağın servisi. 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -1428,6 +1428,33 @@ Doğrulama: `skinora_backend_steam_simulated` = 0 (pano göstergesi **KAPALI**),
 6. Değişen yapılandırmaya göre ek `$TRIAL up -d --wait --force-recreate <servisler>` (örnek: Grafana alarm dosyaları değiştiyse `skinora-grafana-provisioning skinora-grafana skinora-prometheus`).
 7. **Backend ya da frontend yeniden oluştuysa `$TRIAL restart skinora-reverse-proxy`.** Ölçülen tuzak: nginx eski backend IP'sinde kalır, `/api/*` ~5 dk 502 verir (günlük: `connect() failed (111) … upstream`). Yerel yığındaki aynı tuzak gibi.
 8. Doğrula: `/api/health` 200, `/tr` 200, 15 sürekli servis Up/healthy, §P.6 kontrolleri (alarm kuralları değiştiyse satır 9: `up{job="skinora-grafana"}` = 1, `grafana_alerting_rule_evaluation_failures_total{org="1"}` = 0, kural sayısı).
+
+**P2P kolunun ortak kurulum sırası (`feature/p2p-canli`; T172t, T176–T180, T198, T220, T223, #460, #470; ⚠ PARA):** kol bu işleri **birden** kurar. Sıra budur; aşağıdaki "kurulumuna özel" notları ayrıntı için okunur, kendi sıraları ayrıca uygulanmaz. Bu sıra henüz sunucuda denenmedi.
+
+1. **Eski sürüm çalışırken:** E2E sorusu (yukarıda; koşulacaksa `gh workflow run e2e.yml --ref feature/p2p-canli`) ve §N yedeği. İsteğe bağlı: §R.2 sorguları (zincir ölmüş mü; yeniden başlatma izi siler). Sonra `outbound.dispatch_paused` = `true` ve en az 300 saniye bekleme; T172t daha önce kurulmadıysa onun iki salt okur sorgusu da şimdi koşulur.
+2. **Kod getirme (kol ana dala birleşmediyse).** Yukarıdaki komutlar `origin/main` içindir; bu kol için (önce "SQL Server'ın temiz kapanışı" notunun 1. adımı):
+   ```bash
+   # yönetici PC'sinde
+   git fetch origin && git bundle create x.bundle refs/remotes/origin/feature/p2p-canli
+   # sunucuda (x.bundle /root'a kopyalandıktan sonra)
+   install -o skinora -g skinora -m 600 /root/x.bundle /home/skinora/x.bundle
+   $AS_SKINORA git -C /opt/skinora fetch /home/skinora/x.bundle refs/remotes/origin/feature/p2p-canli:refs/remotes/origin/feature/p2p-canli
+   $AS_SKINORA git -C /opt/skinora checkout -B p2p-canli origin/feature/p2p-canli
+   rm /home/skinora/x.bundle
+   ```
+   Ardından izin kontrolü ("Kod güncelleme" adım 3).
+3. **`.env.trial`:** T180 notunun 1. ve 2. maddesi (`ETHEREUM_RECONCILIATION_INTERVAL_MS`, `ETHEREUM_RPC_MONTHLY_CU_BUDGET`).
+4. **İmajlar:** `$TRIAL build skinora-backend skinora-frontend skinora-blockchain-sidecar skinora-ethereum-sidecar`.
+5. **Durdur:** `$TRIAL stop skinora-backend`. Buradan 8. adıma kadar backend kapalı kalır.
+6. **Geçiş:** §K.4 "Güncelleme" aralık betiği, son uygulanandan `20261229060256_T179_OutboundRowRetries`'e kadar. Kolda 73 geçiş vardır; sonra `__EFMigrationsHistory` 73'tür. Betikteki üç yeni geçiş: T172t (sütun ve damga), T176 (sonuç sütunları, eski satırların doldurulması), T179 (yalnız yeni `OutboundRowRetries` tablosu; var olan satır değişmez).
+7. **T176 inceleme listesi** (T176 notu, 3. adım). Elle geri verilmiş ya da emin olunamayan ödeme varsa burada durulur, backend açılmaz.
+8. **Önce backend:** `$TRIAL up -d --wait --no-deps skinora-backend skinora-frontend`, sonra `$TRIAL restart skinora-reverse-proxy`.
+9. **Sonra iki ağ servisi:** `$TRIAL up -d --wait --no-deps skinora-blockchain-sidecar skinora-ethereum-sidecar`. Ters sıra TRON'da bir transferi iki kez kaydettirir (T220 notu). Gönderim bu adım bitmeden açılmaz: eski servis, T179'un gönderen hesap denetimini (`expectedFromAddress`) yok sayar.
+10. **Kalanlar:** `$TRIAL up -d --wait`, sonra `$TRIAL up -d --wait --force-recreate skinora-grafana-provisioning skinora-grafana`.
+11. **Kontrol:** "Kod güncelleme" adım 8; T176 notunun 5. maddesi (AD40 listesi); T223'ün 1. ve 2., T180'in 4., T220'nin 5. maddesi. `skinora_ethereum_monitor_refused_events` 0 olmalıdır (§J.2).
+12. **En son** `outbound.dispatch_paused` = `false`.
+
+**Geri dönüş** ters sıradadır: gönderim durdurulur, önce iki ağ servisi, sonra backend. Bir Ethereum satırı araçla yeniden gönderildiyse Ethereum servisi eski imaja döndürülmez (§S.6).
 
 **T172m kurulumuna özel (⚠ PARA):**
 - **Migration:** `20261214201608_T172m_AuditLogEntityIdLength` — `AuditLogs.EntityId` nvarchar(50) → nvarchar(100); yalnız genişletme, satır değişmez. Backend açılışta migration uygulamaz: §K.4 "Güncelleme" aralık betiğiyle (`<önceki>` = `20261208224523_T172g_TradeProtectionTrace`); `__EFMigrationsHistory` sonra 68. Betik (ölçüldü) tek işlemde `IX_AuditLogs_EntityType_EntityId`'yi düşürür, sütunu genişletir, indeksi yeniden kurar; kolon ekleyen ifade yok (Msg 207 tuzağı yok). İndeks yeniden kurulumu `AuditLogs` satır sayısıyla uzar (deneme yayınında küçük). Uygulanmazsa 51 karakterlik iki ayar (`blockchain.ethereum.fuel_wallet_eth_balance_minimum`, `blockchain.ethereum.deposit_refund_daily_limit_usdt`) admin panelinden yine 500 ile kaydedilemez.

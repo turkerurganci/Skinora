@@ -414,11 +414,11 @@
 
 | # | Task | Durum |
 |---|---|---|
-| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #433; kopyanın doğrulaması bekliyor |
-| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #432; kopyanın doğrulaması bekliyor |
-| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #437; kopyanın doğrulaması bekliyor |
+| T176 | Kesinleşen her ödeme satırı kalıcı bir sonuç alır (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #433; kopya PR #471, doğrulama PASS |
+| T177 | Yaptırımlı adrese para gitmez (⚠ GÜVENLİK ⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #432; kopya PR #471, doğrulama PASS |
+| T178 | Dondurulmuşken onaylanan ödeme işlemi tamamlar; iptal sonrası izleme kendiliğinden yeniden kurulur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #437; kopya PR #471, doğrulama PASS |
 | T179 | Başarısız giden satırı yeniden gönderme aracı, sunucu tarafı (⚠ PARA) | ⬚ Bekliyor |
-| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #435; kopyanın doğrulaması bekliyor |
+| T180 | Ethereum kota sayacı, kota alarmı ve mutabakat sıklığı; günlük defter mutabakatı bütün adresleri okur (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #435; kopya PR #471, doğrulama PASS |
 | T181 | Satış kanalı, P2P sayaçlarının ayrılması ve ödemenin blok zamanı (geçiş 1 ve 2) (⚠ PARA) | ⬚ Bekliyor |
 | T182 | Pazar yeri modülü, tabloları, ayarları ve yetkileri (geçiş 3) | ⬚ Bekliyor |
 | T183 | Pazar yeri olayları, bildirim türleri ve şablonları | ⬚ Bekliyor |
@@ -461,7 +461,7 @@
 | T220 | TRON'da toplama sonrası alıcı iadesi sıcak cüzdandan gider; olay sırası tahmini kalıcı olur (⚠ PARA) | ⬚ Bekliyor |
 | T221 | TRON servisinin ilerleme ve tavan uçları; TRON'u pazar yerinde açma hazırlığı (⚠ PARA) | ⬚ Bekliyor |
 | T222 | TRON servisine gönderim günlüğü; belirsiz gönderimde otomatik denemenin geri gelmesi (⚠ PARA) | ⬚ Bekliyor |
-| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #442, test düzeltmeleri #455 ve #465; kopyanın doğrulaması bekliyor |
+| T223 | Kendini yeniden kuran işler ölünce geri gelir (⚠ PARA) | ✓ P2P kolunda (kopya) — asıl PR #442, test düzeltmeleri #455 ve #465; kopya PR #471, doğrulama PASS. Tanımı ve kabul kriterleri bu kolda değil, `feature/pazar-yeri` kolundadır (`plan/11_F10.md`) |
 
 ---
 
