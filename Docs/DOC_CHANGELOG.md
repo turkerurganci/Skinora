@@ -117,6 +117,8 @@
 
 ## 04_UI_SPECS.md
 
+2027-01-02 (**T231 — iadenin gerçek hâli, v4.45:** §7.3 `CANCELLED_*` tablosundaki sabit "iade edildi" cümleleri `cancelInfo.refundStatus`'a uyar; C01'e `REFUNDED` rozetinin kuralı eklendi. v4.44 T228'indir.)
+
 2027-01-01 (**T227 — ülke engeli (⚠ GÜVENLİK), v4.43:** §6.2 sırasında engel Steam doğrulamasından sonradır (kod hep böyleydi, "auth sonucu fark etmez" yanlıştı) ve yönetici istisnadır; §6.4. v4.38–v4.42 pazar yeri kolundadır, burada atlandı.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v4.37:** T179: §8.11. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
@@ -568,6 +570,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2027-01-02 (**T231 — `plan/11_F9.md` v1.51:** T175'in işletmeci bilgisi koşulu sahip kararına (2026-12-31) uyduruldu. v1.50 T229'un ikinci bölümünündür. Ana dosya değişmedi.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v1.21; `plan/11_F10.md` v1.6, `plan/11_F9.md` v1.49 (⚠ PARA):** F10'un T172t koşulu karşılandı; T222'ye (14) imza öncesi TRON hataları (backlog `TronPreSignErrorsLookUnknown`), 15 kriter; T179 (11)'den gereksiz kalan backlog kapatma ibaresi çıktı; T178, T179, FK10-2 atıfları. İki dal `plan/11_F9.md` v1.48 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
 

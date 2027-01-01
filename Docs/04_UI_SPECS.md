@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.43** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ GÜVENLİK): §6.2 giriş sırası ve §6.4 S03a, platform yöneticisinin ülke engeli istisnası. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.45** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T231: iptal sayfasında ve rozette iadenin gerçek hâli (§7.3, C01). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -436,6 +436,8 @@ Bu bölüm, birden fazla ekranda tekrar eden UI pattern'lerini tanımlar. Her ek
 | EMERGENCY_HOLD | Donduruldu | Kırmızı-Turuncu |
 
 > **v3.0 (P2P):** `TRADE_OFFER_SENT_TO_SELLER` → `SELLER_CONFIRMED`; `ITEM_ESCROWED` ve `TRADE_OFFER_SENT_TO_BUYER` kaldırıldı. `PAYMENT_RECEIVED`'ın etiketi "Ödeme Alındı"dan **"Teslimat Bekleniyor"a** değişti — bu durumda beklenen aksiyon artık platformun teslimatı değil, **satıcının item'ı göndermesidir** (02 §2.2). `REFUNDED` daha önce bu tabloda eksikti.
+
+> **Not (`REFUNDED`, T231):** işlem sayfasının rozeti "iade edildi"yi yalnız iade zincirde kesinleşince (`cancelInfo.refundStatus` = `CONFIRMED`, 07 §7.5) yazar. Öncesinde: `NOT_OPENED` → "İade bekleniyor", `PENDING` → "İade ediliyor", `FAILED` → "İade inceleniyor". Oturumsuz izleyiciye iadenin hâli gönderilmez; rozet "İptal edildi" der. Listeler ve yönetici ekranları bu bilgiyi almaz, tablodaki etiket kalır (backlog `RefundedBadgeInListsSaysDone`).
 
 > **Not (EMERGENCY_HOLD overlay):** `EMERGENCY_HOLD` bir `TransactionStatus` enum değeri **değildir** — işlemin gerçek `status`'ünün üzerine binen `IsOnHold` freeze flag'inin overlay/efektif-durum rozetidir. `FLAGGED` ise **kanonik bir `TransactionStatus` değeridir** (06 §2.1; fraud tespitinde oluşturmada atanır — `TransactionStatus.cs`, 07 §9.6 `statusGroup`), yalnızca aktif fraud-flag/inceleme rozeti olarak da görünür. Kanonik statü kümesi için 06 §2 `TransactionStatus` geçerlidir.
 
@@ -1211,11 +1213,13 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 | Alan | Satıcı | Alıcı |
 |------|--------|-------|
 | Aksiyon alanı | İptal bilgisi (sebep, tür) | İptal bilgisi (sebep, tür) |
-| İade bilgisi (CANCELLED_TIMEOUT, ödeme sonrası) | "Item'ı zamanında göndermediniz; ödeme alıcıya iade edildi" — item sizde kaldı, iade edilecek bir eşya yoktur | İade özeti: orijinal tutar (fiyat + komisyon; TRON'da + ağ ücreti satırı — 02 §4.6), gas fee kesintisi, net iade tutarı, tx hash |
+| İade bilgisi (CANCELLED_TIMEOUT, ödeme sonrası) | "Item'ı zamanında göndermediniz" + iadenin hâli *(aşağıdaki not)* — item sizde kaldı, iade edilecek bir eşya yoktur | İade özeti: orijinal tutar (fiyat + komisyon; TRON'da + ağ ücreti satırı — 02 §4.6), gas fee kesintisi, net iade tutarı, tx hash |
 | İade bilgisi (CANCELLED_TIMEOUT, ödeme öncesi) | İade yok — para gönderilmedi, item sizde kaldı | — |
-| İade bilgisi (CANCELLED_SELLER/BUYER, ödeme sonrası) | "Ödeme alıcıya iade edildi" bilgisi | İade özeti: orijinal tutar (fiyat + komisyon; TRON'da + ağ ücreti satırı — 02 §4.6), gas fee kesintisi, net iade tutarı, tx hash |
+| İade bilgisi (CANCELLED_SELLER/BUYER, ödeme sonrası) | İadenin hâli *(aşağıdaki not)* | İade özeti: orijinal tutar (fiyat + komisyon; TRON'da + ağ ücreti satırı — 02 §4.6), gas fee kesintisi, net iade tutarı, tx hash |
 | İade bilgisi (CANCELLED_ADMIN) | Ödeme alınmışsa iade bilgisi gösterilir (fiyat + komisyon (+ TRON'da ağ ücreti satırı — 02 §4.6) − gas fee, tx hash) | Aynı |
 | Ek bilgi (CANCELLED_ADMIN) | "İşleminiz admin tarafından reddedildi" + admin notu (varsa) | Aynı |
+
+> **İadenin hâli (T229):** ödeme alınmışsa iki taraf da `cancelInfo.refundStatus`'a (07 §7.5) uyan tek cümleyi görür: henüz başlamadı, iade ediliyor, geri gönderildi, gönderilemedi. "Geri gönderildi" yalnız iade zincirde kesinleşince yazılır. Başlıktaki rozet aynı bilgiye uyar (C01).
 
 ##### FLAGGED Durumu
 

@@ -1,5 +1,5 @@
 export { StatusBadge } from "./StatusBadge";
-export type { StatusBadgeProps, ExtendedStatus } from "./StatusBadge";
+export type { StatusBadgeProps, ExtendedStatus, BadgeRefundStatus } from "./StatusBadge";
 
 export { CountdownTimer } from "./CountdownTimer";
 export type { CountdownTimerProps } from "./CountdownTimer";

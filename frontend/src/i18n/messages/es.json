@@ -1161,7 +1161,7 @@
           "body": "Podemos actualizar este Acuerdo. El texto vigente se publica en esta página y la fecha de la parte superior cambia. En caso de un cambio sustancial, se te pide que aceptes el nuevo texto en tu próxima sesión. Los cambios se aplican a las transacciones iniciadas después de su publicación; una transacción abierta se completa conforme a los términos vigentes cuando se inició."
         },
         "governingLaw": {
-          "heading": "Ley aplicable y jurisdicción",
+          "heading": "{operatorMode, select, unnamed {Ley aplicable} other {Ley aplicable y jurisdicción}}",
           "body": "Este Acuerdo se rige por la ley de la República de Türkiye.{operatorMode, select, unnamed {} other { Los tribunales y las oficinas de ejecución de {courtVenue} son competentes para las disputas derivadas del mismo.}} Los usuarios que actúan como consumidores conservan su derecho a acudir a las juntas arbitrales de consumo dentro de los límites monetarios fijados por la ley de consumo, y a los tribunales de consumo para las disputas que superen esos límites.\n\nAntes de llevar una disputa a los tribunales, te rogamos que la presentes en nuestra dirección de soporte ({supportEmail}); la mayoría de los problemas se resuelven rápidamente a partir de los registros de la transacción."
         },
         "contact": {
@@ -2930,6 +2930,12 @@
     "toDashboard": "Volver al panel",
     "toHome": "Volver al inicio",
     "toSupport": "Soporte"
+  },
+  "statusRefund": {
+    "NOT_OPENED": "Reembolso pendiente",
+    "PENDING": "Reembolso en curso",
+    "FAILED": "Reembolso en revisión",
+    "UNKNOWN": "Cancelada"
   },
   "statusRole": {
     "seller": {

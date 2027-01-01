@@ -1161,7 +1161,7 @@
           "body": "我们会更新本协议。现行文本发布在本页面，顶部的日期随之变更。对于重大变更，会在您下次登录时请您接受新文本。变更适用于发布之后发起的交易；未完成的交易按其开始时有效的条款完成。"
         },
         "governingLaw": {
-          "heading": "适用法律与管辖",
+          "heading": "{operatorMode, select, unnamed {适用法律} other {适用法律与管辖}}",
           "body": "本协议适用土耳其共和国法律。{operatorMode, select, unnamed {} other {{courtVenue}的法院和执行机构对由此产生的争议具有管辖权。}}以消费者身份行事的用户，在消费者法规定的金额限度内保留向消费者仲裁委员会申请的权利，对超过该限度的争议保留向消费者法院起诉的权利。\n\n在将争议提交法院之前，请先联系我们的客服地址（{supportEmail}）；大多数问题可以根据交易记录迅速解决。"
         },
         "contact": {
@@ -2930,6 +2930,12 @@
     "toDashboard": "返回控制面板",
     "toHome": "返回首页",
     "toSupport": "支持"
+  },
+  "statusRefund": {
+    "NOT_OPENED": "等待退款",
+    "PENDING": "退款中",
+    "FAILED": "退款审核中",
+    "UNKNOWN": "已取消"
   },
   "statusRole": {
     "seller": {

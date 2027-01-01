@@ -94,6 +94,30 @@ public sealed class DroppedSweepProcedureTests : OutboundRowRetryScenario
         await RefusedAsync(51062, other, Fill(other));
     }
 
+    /// <summary>
+    /// T231 — a payout or a refund in the very same state (TRON, DETECTED, hash seen)
+    /// is not a sweep: written off as "never sent", it could be paid a second time.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainTransactionType.SELLER_PAYOUT, TransactionStatus.ITEM_DELIVERED)]
+    [InlineData(BlockchainTransactionType.BUYER_REFUND, TransactionStatus.CANCELLED_ADMIN)]
+    [InlineData(BlockchainTransactionType.LATE_PAYMENT_REFUND, TransactionStatus.CANCELLED_ADMIN)]
+    public async Task A_Payment_To_A_User_Is_Never_Settled_As_A_Sweep(
+        BlockchainTransactionType type, TransactionStatus status)
+    {
+        var tx = await SeedDeliveredAsync(BlockchainNetwork.TRON, status);
+        var row = await SeedRowAsync(tx, type);
+        await PatchAsync(row.Id, r =>
+        {
+            r.Status = BlockchainTransactionStatus.DETECTED;
+            r.TxHash = DroppedHash;
+            r.CreatedAt = Now.AddDays(-3);
+        });
+        row = await ReloadRowAsync(row.Id);
+
+        await RefusedAsync(51062, row, Fill(row));
+    }
+
     // -----------------------------------------------------------------
 
     private async Task<(Transaction Tx, BlockchainTransaction Sweep)> SeedDroppedSweepAsync(TransactionStatus status)
@@ -157,7 +181,7 @@ public sealed class DroppedSweepProcedureTests : OutboundRowRetryScenario
         Assert.Equal("WRITTEN", await RunAsync(fill, apply: true));
         var settled = await ReloadRowAsync(row.Id);
         Assert.Equal((BlockchainTransactionStatus.FAILED, null), (settled.Status, settled.TxHash));
-        Assert.Contains(DroppedHash, settled.ErrorMessage);
+        Assert.Equal($"SWEEP_NEVER_ON_CHAIN: DEPLOY_RUNBOOK V.1, hash {DroppedHash}", settled.ErrorMessage);
 
         // Through the entity: the row the script wrote must be readable by the application.
         var log = await ReadAsync(ctx => ctx.Set<AuditLog>().AsNoTracking()

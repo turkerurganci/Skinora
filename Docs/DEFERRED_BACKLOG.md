@@ -4,6 +4,8 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
+> **Durum (2027-01-02, T231 son notlar; dal `task/T231-son-notlar`):** **106 aktif / 218 çözülmüş** (dosyanın kendi `awk`'iyle). Yeni ⚪ satır §16'da: `RefundedBadgeInListsSaysDone`. Kapanan satır yok. **Açık 🔴 YOK.**
+>
 > **Durum (2027-01-01, T229 işletme ayarları ve metinler; dal `task/T229-isletme-metinler`):** **105 aktif / 218 çözülmüş** (dosyanın kendi `awk`'iyle; T226 ile birlikte). Dört satır kapandı: `LokiRetentionNotEnabled`, `FeeCapSeedDescriptionStale`, `CancelledPageSaysRefundedWhenRefundNotOpened`, `RefundNoticeTitleSaysDone`. Beş dar hâlin satırına elle yordamı yazıldı (DEPLOY_RUNBOOK §V), satırlar açık. Üç yeni ⚪ satır §16'da: `OtherRefundNoticesSayDone`, `TosVersionNotPassedToBuild`, `SettingDescriptionsPartlyStale`. **Açık 🔴 YOK.**
 >
 > **Durum (2027-01-01, T226 sessiz duruşlar; dal `task/T226-sessiz-duruslar`; ⚠ PARA):** **106 aktif / 214 çözülmüş** (dosyanın kendi `awk`'iyle; T227 ile birlikte). Yedi satır kapandı: doğrulama tur 1'de `HoldReleasedDuringPendingRecovery`; `RecurringJobsHaveNoRescuer`, `FailedRecoveryPassIsForgotten`, `TronWalletMismatchHasNoAlarm`, `LabelledCounterMissesFirstEvent`, `AlarmStateLostOnBackendRestart` ve pazar yeri kolunun listesinden gelen `PlatformLoginHasNoTimeout`. Yeni satır: `TronWalletNotConfiguredIsSilent` 🟡. **Açık 🔴 YOK.**
@@ -949,6 +951,7 @@ P2P pivotu sırasında bilinçli olarak kapsam dışında bırakılan kalemler (
 | ⚪ | OtherRefundNoticesSayDone 🆕 | **Öteki iade bildirimleri de iade bitmeden "iade edildi" der.** `LATE_PAYMENT_REFUNDED` başlığı ve gövdesi dört dilde, `OVERPAYMENT_REFUNDED` başlığı İngilizce, İspanyolca ve Çincede. Bildirim satır açılınca gider, satır gönderim onayı bekliyor olabilir. 03 §5'teki bildirim cümleleri de öyle yazar. **Yapılacak:** T229'un iade başlığıyla aynı düzeltme | copy | T229 |
 | ⚪ | TosVersionNotPassedToBuild 🆕 | **`NEXT_PUBLIC_TOS_VERSION` frontend derlemesine geçirilmiyor.** Kullanıcıya sözleşmeyi yeniden onaylatan tek değer budur; `.env`'e yazmak etkisizdir, hep `1.0` kalır. Hukuk metni yayınlanırken (DEPLOY_RUNBOOK §O.3) sürüm yükseltilecekse önce `frontend/Dockerfile` ve `docker-compose.yml`'e derleme değeri eklenmeli | bug | T229 |
 | ⚪ | SettingDescriptionsPartlyStale 🆕 | **Birkaç ayarın açıklaması bugünkü kuralı eksik anlatır (admin panelinde görünür; değerler doğru).** Seed satırları 50, 64, 68, 70 (T160b'den önceki kesinti anlatımı) ve 72 (bekleme alarmı iadeyi saymıyor gibi yazar). **Yapılacak:** tek geçişte metin düzeltmesi | copy | T229 |
+| ⚪ | RefundedBadgeInListsSaysDone 🆕 | **Listelerde ve yönetici ekranlarında `REFUNDED` rozeti, iade zincirde kesinleşmeden de "iade edildi" der.** İşlem sayfasının rozeti T231'de düzeldi; liste uçları ve yönetici ayrıntısı `refundStatus` taşımaz. Para etkilenmez, satıra girilince doğru hâl görünür. **Yapılacak:** uçlara `refundStatus` eklenir, rozet aynı kuralla yazılır | copy | T231 |
 
 ## Ek — Zaten çözülmüş / non-actionable (yalnız izlenebilirlik)
 

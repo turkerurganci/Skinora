@@ -79,6 +79,22 @@ describe("legal pages published without the operator's details", () => {
     });
   });
 
+  it.each([
+    ["tr", "Uygulanacak hukuk"],
+    ["en", "Governing law"],
+    ["es", "Ley aplicable"],
+    ["zh", "适用法律"],
+  ] as const)(
+    "%s: the heading drops the court together with the sentence (T231)",
+    (locale, text) => {
+      wrap(<LegalPage namespace="legal.terms" sectionKeys={TERMS_SECTIONS} showContents />, locale);
+      // The heading and its line in the contents list; both are numbered.
+      for (const at of ["#governingLaw h2", 'a[href="#governingLaw"]']) {
+        expect(document.querySelector(at)!.textContent).toMatch(new RegExp(`^\\d+\\.?${text}$`));
+      }
+    },
+  );
+
   it("terms (TR): the law stays, the court clause is gone, the consumer's rights stay", () => {
     wrap(<LegalPage namespace="legal.terms" sectionKeys={TERMS_SECTIONS} />, "tr");
     const law = document.getElementById("governingLaw");

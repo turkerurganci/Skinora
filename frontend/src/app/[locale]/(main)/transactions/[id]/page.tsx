@@ -167,7 +167,13 @@ export default function TransactionDetailPage({ params }: TransactionDetailPageP
     <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:py-8">
       {isSuspended && <SuspendedBanner />}
 
-      <DetailHeader id={data.id} status={status} itemName={data.item.name} role={role ?? null} />
+      <DetailHeader
+        id={data.id}
+        status={status}
+        itemName={data.item.name}
+        role={role ?? null}
+        refundStatus={data.cancelInfo?.refundStatus ?? "UNKNOWN"}
+      />
 
       <div className="surface-card px-4 py-4 sm:px-6">
         <TransactionTimeline

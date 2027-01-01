@@ -1161,7 +1161,7 @@
           "body": "Bu Sözleşme'yi güncelleyebiliriz. Güncel metin bu sayfada yayımlanır ve sayfanın başındaki tarih değişir. Esaslı bir değişiklikte bir sonraki oturumunuzda yeni metni kabul etmeniz istenir. Değişiklikler yayımlandıktan sonra başlatılan işlemlere uygulanır; açık bir işlem, başladığı andaki koşullarla tamamlanır."
         },
         "governingLaw": {
-          "heading": "Uygulanacak hukuk ve yetkili mahkeme",
+          "heading": "{operatorMode, select, unnamed {Uygulanacak hukuk} other {Uygulanacak hukuk ve yetkili mahkeme}}",
           "body": "Bu Sözleşme'ye Türkiye Cumhuriyeti hukuku uygulanır.{operatorMode, select, unnamed {} other { Sözleşmeden doğan uyuşmazlıklarda {courtVenue} mahkemeleri ve icra daireleri yetkilidir.}} Tüketici olarak hareket eden kullanıcıların, tüketici mevzuatında belirlenen parasal sınırlar içinde tüketici hakem heyetlerine, bu sınırları aşan uyuşmazlıklarda tüketici mahkemelerine başvurma hakkı saklıdır.\n\nBir uyuşmazlığı mahkemeye taşımadan önce destek adresimize ({supportEmail}) iletmenizi rica ederiz; çoğu sorun işlem kayıtları üzerinden hızla çözülür."
         },
         "contact": {
@@ -2930,6 +2930,12 @@
     "toDashboard": "Panele Dön",
     "toHome": "Ana Sayfaya Dön",
     "toSupport": "Destek"
+  },
+  "statusRefund": {
+    "NOT_OPENED": "İade bekleniyor",
+    "PENDING": "İade ediliyor",
+    "FAILED": "İade inceleniyor",
+    "UNKNOWN": "İptal edildi"
   },
   "statusRole": {
     "seller": {

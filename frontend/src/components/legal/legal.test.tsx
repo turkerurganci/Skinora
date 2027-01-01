@@ -145,6 +145,24 @@ describe("legal pages while the operator is unknown", () => {
     ).toHaveLength(TERMS_SECTIONS.length);
   });
 
+  it.each([
+    ["tr", "Uygulanacak hukuk ve yetkili mahkeme"],
+    ["en", "Governing law and jurisdiction"],
+    ["es", "Ley aplicable y jurisdicción"],
+    ["zh", "适用法律与管辖"],
+  ] as const)("%s: the governing law heading still names the court (T231)", (locale, text) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale={locale} messages={LOCALES[locale]} timeZone="UTC">
+          <LegalPage namespace="legal.terms" sectionKeys={TERMS_SECTIONS} showContents />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    for (const at of ["#governingLaw h2", 'a[href="#governingLaw"]']) {
+      expect(document.querySelector(at)!.textContent).toMatch(new RegExp(`^\\d+\\.?${text}$`));
+    }
+  });
+
   it("privacy: data controller is the operator (pending) and the KVKK rights are listed", () => {
     wrap(<LegalPage namespace="legal.privacy" sectionKeys={PRIVACY_SECTIONS} showContents />);
     expect(screen.getByTestId("legal-draft-notice")).toBeInTheDocument();
