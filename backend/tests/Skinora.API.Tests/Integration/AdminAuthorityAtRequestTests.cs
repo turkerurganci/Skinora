@@ -347,6 +347,9 @@ public sealed class AdminAuthorityAtRequestTests : IClassFixture<AdminRbacEndpoi
             })
             .Build();
         await connection.StartAsync();
+        // StartAsync returns at the handshake; the server joins the groups after it. It answers a call
+        // only once that is done, so the refusal of an unknown method says the joining is over.
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync("NoSuchMethod"));
         return connection;
     }
 
