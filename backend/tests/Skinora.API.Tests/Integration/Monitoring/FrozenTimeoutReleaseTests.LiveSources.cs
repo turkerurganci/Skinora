@@ -328,6 +328,85 @@ public partial class FrozenTimeoutReleaseTests
         Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
     }
 
+    /// <summary>
+    /// T226 — kapatmanın (ya da tür değişiminin) iki denemesi arasında başka bir yönetici
+    /// ayarı kaydeder: yineleme onu ezmez, çakışma döner.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task A_Repeated_Maintenance_Change_Does_Not_Override_The_Admin_In_Between(
+        bool closing, bool snapshotReads)
+    {
+        await SetSnapshotReadsAsync(snapshotReads);
+        var steam = await AddTransactionForAsync(PlatformComponents.Steam);
+        var payment = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+
+        if (closing)
+        {
+            var race = new LostRaceThenOtherAdmin(
+                () => TouchAsync(steam), () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => CloseMaintenanceAsync(race));
+
+            Assert.True(race.OtherAdminSaved);
+            Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+            Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
+            Assert.NotNull((await ReadAsync(steam)).TimeoutFrozenAt);
+            Assert.NotNull((await ReadAsync(payment)).TimeoutFrozenAt);
+        }
+        else
+        {
+            var race = new LostRaceThenOtherAdmin(() => TouchAsync(payment), () => CloseMaintenanceAsync());
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE", race));
+
+            Assert.True(race.OtherAdminSaved);
+            Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
+            Assert.Equal("NONE", await SettingAsync("platform.maintenance.type"));
+            await AssertRunningAsync(steam, NowUtc + Remaining);
+            await AssertRunningAsync(payment, NowUtc + Remaining);
+        }
+    }
+
+    /// <summary>T226 — sıra sabitlenmeden: kaydı kabul edilen yöneticinin bakımı hiçbir turda kaybolmaz.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Maintenance_Saved_Beside_A_Repeated_Close_Is_Never_Lost(bool snapshotReads)
+    {
+        await SetSnapshotReadsAsync(snapshotReads);
+        for (var round = 0; round < 10; round++)
+        {
+            await OpenMaintenanceAsync("STEAM_OUTAGE");
+            var transaction = await AddTransactionForAsync(PlatformComponents.Steam);
+            await ProbeAsync(); // dondurur
+
+            var opening = Task.CompletedTask;
+            var closeError = await Record.ExceptionAsync(() => CloseMaintenanceAsync(new BeforeTransactionSave(async () =>
+            {
+                await TouchAsync(transaction);
+                // Ayar satırları kapatmanın elinde: öteki yönetici bekler, geri alınınca yarışır.
+                opening = Task.Run(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
+                await Task.Delay(50);
+            }, times: 1)));
+            var openError = await Record.ExceptionAsync(() => opening);
+
+            Assert.True(closeError is null || openError is null, $"{closeError} / {openError}");
+            if (openError is null)
+            {
+                Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+                Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
+            }
+            else
+            {
+                Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
+            }
+        }
+    }
+
     // ==================== Çözme ile bakım açılışının yarışı ====================
 
     [Theory]
@@ -788,6 +867,42 @@ public partial class FrozenTimeoutReleaseTests
             {
                 _left--;
                 await step();
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// İlk deneme işlem satırında yarışı kaybeder; ikinci deneme veritabanı işlemini
+    /// açmadan hemen önce öteki yönetici kaydeder.
+    /// </summary>
+    private sealed class LostRaceThenOtherAdmin(Func<Task> loseRace, Func<Task> otherAdmin)
+        : ISaveChangesInterceptor, IDbTransactionInterceptor
+    {
+        private int _transactions;
+        private bool _lost;
+
+        public bool OtherAdminSaved { get; private set; }
+
+        public async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_lost && eventData.Context!.ChangeTracker.Entries<Transaction>().Any(e => e.State == EntityState.Modified))
+            {
+                _lost = true;
+                await loseRace();
+            }
+            return result;
+        }
+
+        public async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (++_transactions == 2)
+            {
+                await otherAdmin();
+                OtherAdminSaved = true;
             }
             return result;
         }

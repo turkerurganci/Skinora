@@ -187,7 +187,8 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     /// T226 — a transaction that changed while its clock was being stopped or
     /// started (a payment, a probe) rolls everything back; the change is made once
     /// more on fresh rows. A conflict on the settings is another admin's decision
-    /// and is not written over.
+    /// and is not written over, also when it was saved between the two attempts:
+    /// the second one goes on only from the settings the first one read.
     /// </remarks>
     private async Task<int> ApplyAsync(
         Guid adminId,
@@ -200,19 +201,24 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         TimeoutFreezeReason? resumeReason,
         CancellationToken cancellationToken)
     {
+        var settingVersions = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         try
         {
             return await ApplyOnceAsync(
-                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, cancellationToken);
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is Transaction))
         {
             _db.ChangeTracker.Clear();
             return await ApplyOnceAsync(
-                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, cancellationToken);
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
         }
     }
 
+    /// <param name="settingVersions">
+    /// <c>RowVersion</c> of each setting: filled by the first attempt, compared by the second.
+    /// </param>
+    /// <exception cref="DbUpdateConcurrencyException">Another admin changed the settings; nothing was written.</exception>
     private async Task<int> ApplyOnceAsync(
         Guid adminId,
         string? ipAddress,
@@ -222,6 +228,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         string plannedEnd,
         TimeoutFreezeReason? freezeReason,
         TimeoutFreezeReason? resumeReason,
+        Dictionary<string, byte[]> settingVersions,
         CancellationToken cancellationToken)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
@@ -230,6 +237,15 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
             .Where(s => MaintenanceKeys.Contains(s.Key))
             .ToListAsync(cancellationToken);
         var byKey = rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (!settingVersions.TryAdd(row.Key, row.RowVersion)
+                && !settingVersions[row.Key].AsSpan().SequenceEqual(row.RowVersion))
+            {
+                throw new DbUpdateConcurrencyException(
+                    $"'{row.Key}' was changed by another admin between the two attempts.");
+            }
+        }
 
         var oldValues = MaintenanceKeys.ToDictionary(
             k => k,
