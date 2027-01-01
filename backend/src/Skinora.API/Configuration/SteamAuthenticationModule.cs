@@ -113,6 +113,7 @@ public static class SteamAuthenticationModule
         services.AddSingleton<ICountryResolver>(sp =>
             new ChainedCountryResolver(sp.GetRequiredService<IEnumerable<ICountryResolver>>()));
         services.AddScoped<IGeoBlockCheck, SettingsBasedGeoBlockCheck>();
+        services.AddScoped<IAdminGeoBlockExemption, AdminGeoBlockExemption>();
         services.AddScoped<IAgeGateCheck, SettingsBasedAgeGateCheck>();
 
         // T83 — VPN/proxy supportive signal. Disabled by default

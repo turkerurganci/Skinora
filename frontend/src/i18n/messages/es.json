@@ -594,7 +594,8 @@
       "OUTBOUND_ROW_RETRY_APPROVED": "Reenvío aprobado",
       "OUTBOUND_ROW_RETRY_REJECTED": "Solicitud de reenvío rechazada",
       "OUTBOUND_ROW_RETRY_REFUSED": "Reenvío denegado",
-      "OUTBOUND_ROW_SETTLED": "Resultado de un envío incierto registrado"
+      "OUTBOUND_ROW_SETTLED": "Resultado de un envío incierto registrado",
+      "ADMIN_LOGIN_GEO_EXEMPTED": "Un administrador inició sesión desde un país bloqueado"
     }
   },
   "adminTransactions": {

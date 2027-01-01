@@ -21,6 +21,7 @@ public class SteamAuthenticationPipelineTests
     private readonly Mock<ILoginAuditService> _audit = new();
     private readonly Mock<ILoginRejectionRecorder> _rejections = new();
     private readonly Mock<IGeoBlockCheck> _geo = new();
+    private readonly Mock<IAdminGeoBlockExemption> _geoExemption = new();
     private readonly Mock<ISanctionsCheck> _sanctions = new();
     private readonly Mock<ISanctionsViolationHandler> _sanctionsViolation = new();
     private readonly Mock<IAgeGateCheck> _ageGate = new();
@@ -35,7 +36,7 @@ public class SteamAuthenticationPipelineTests
             .ReturnsAsync(AgeGateDecision.Allowed());
         return new(_validator.Object, _profile.Object, _provisioning.Object,
             _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
-            _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
+            _geo.Object, _geoExemption.Object, _sanctions.Object, _sanctionsViolation.Object,
             _ageGate.Object, _vpnDetector.Object, _logger);
     }
 
@@ -72,6 +73,55 @@ public class SteamAuthenticationPipelineTests
         _provisioning.Verify(p => p.UpsertFromSteamLoginAsync(
             It.IsAny<string>(), It.IsAny<SteamPlayerSummary?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    /// <summary>T227 — the record is staged before the save that opens the session, not after it.</summary>
+    [Fact]
+    public async Task ExecuteAsync_ExemptAdmin_IsRecordedInTheSaveThatOpensTheSession()
+    {
+        StubValidAssertion();
+        StubExemptAdmin();
+        var admin = new User { Id = Guid.NewGuid(), SteamId = SteamId };
+        _provisioning.Setup(p => p.UpdateFromSteamLoginAsync(SteamId, It.IsAny<SteamPlayerSummary?>(), default))
+            .ReturnsAsync(new UserProvisioningResult(admin, IsNewUser: false));
+        _access.Setup(a => a.GenerateAsync(admin, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GeneratedAccessToken("access.jwt", DateTime.UtcNow.AddMinutes(15)));
+        var steps = new List<string>();
+        _geoExemption.Setup(e => e.StageRecordAsync(admin, "XX", "1.2.3.4", default))
+            .Callback(() => steps.Add("record")).Returns(Task.CompletedTask);
+        _refresh.Setup(r => r.IssueAsync(admin.Id, "1.2.3.4", null, default))
+            .Callback(() => steps.Add("session"))
+            .ReturnsAsync(new GeneratedRefreshToken(new RefreshToken(), "refresh-plain", DateTime.UtcNow.AddDays(7)));
+
+        var result = await BuildPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", null, null, default);
+
+        Assert.IsType<AuthenticationOutcome.Success>(result);
+        Assert.Equal(["record", "session"], steps);
+    }
+
+    /// <summary>T227 — deleted while signing in: a blocked country opens no account in its place.</summary>
+    [Fact]
+    public async Task ExecuteAsync_ExemptAdminDeletedMeanwhile_IsRefusedAndNoAccountIsOpened()
+    {
+        StubValidAssertion();
+        StubExemptAdmin();
+
+        var result = await BuildPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", null, null, default);
+
+        Assert.IsType<AuthenticationOutcome.GeoBlocked>(result);
+        Assert.Equal(LoginRejectionReason.GEO_BLOCKED,
+            Assert.IsType<LoginRejectionEntry>(Assert.Single(_rejections.Invocations).Arguments[0]).Reason);
+        _provisioning.Verify(p => p.UpsertFromSteamLoginAsync(
+            It.IsAny<string>(), It.IsAny<SteamPlayerSummary?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _refresh.VerifyNoOtherCalls();
+    }
+
+    private void StubExemptAdmin()
+    {
+        _geo.Setup(g => g.EvaluateAsync(It.IsAny<string?>(), default)).ReturnsAsync(GeoBlockDecision.Blocked("XX"));
+        _geoExemption.Setup(e => e.AppliesToAsync(SteamId, default)).ReturnsAsync(true);
+        _sanctions.Setup(s => s.EvaluateAsync(SteamId, default)).ReturnsAsync(SanctionsDecision.NoMatch());
     }
 
     [Fact]
@@ -111,7 +161,7 @@ public class SteamAuthenticationPipelineTests
         var result = await new SteamAuthenticationPipeline(
             _validator.Object, _profile.Object, _provisioning.Object,
             _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
-            _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
+            _geo.Object, _geoExemption.Object, _sanctions.Object, _sanctionsViolation.Object,
             _ageGate.Object, _vpnDetector.Object, _logger)
             .ExecuteAsync(ValidCallback(), null, null, null, default);
 
@@ -320,7 +370,7 @@ public class SteamAuthenticationPipelineTests
     private SteamAuthenticationPipeline BuildRefusingPipeline() =>
         new(_validator.Object, _profile.Object, _provisioning.Object,
             _access.Object, _refresh.Object, _audit.Object, _rejections.Object,
-            _geo.Object, _sanctions.Object, _sanctionsViolation.Object,
+            _geo.Object, _geoExemption.Object, _sanctions.Object, _sanctionsViolation.Object,
             _ageGate.Object, _vpnDetector.Object, _logger);
 
     private void StubValidAssertion()

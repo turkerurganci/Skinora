@@ -594,7 +594,8 @@
       "OUTBOUND_ROW_RETRY_APPROVED": "Yeniden gönderme onaylandı",
       "OUTBOUND_ROW_RETRY_REJECTED": "Yeniden gönderme isteği reddedildi",
       "OUTBOUND_ROW_RETRY_REFUSED": "Yeniden gönderme geri çevrildi",
-      "OUTBOUND_ROW_SETTLED": "Belirsiz gönderimin sonucu yazıldı"
+      "OUTBOUND_ROW_SETTLED": "Belirsiz gönderimin sonucu yazıldı",
+      "ADMIN_LOGIN_GEO_EXEMPTED": "Yönetici engelli ülkeden giriş yaptı"
     }
   },
   "adminTransactions": {

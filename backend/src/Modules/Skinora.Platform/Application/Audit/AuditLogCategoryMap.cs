@@ -124,6 +124,9 @@ public static class AuditLogCategoryMap
             [AuditAction.OUTBOUND_ROW_RETRY_REJECTED] = Categories.FundMovement,
             [AuditAction.OUTBOUND_ROW_RETRY_REFUSED] = Categories.SecurityEvent,
             [AuditAction.OUTBOUND_ROW_SETTLED] = Categories.FundMovement,
+
+            // T227 — the one sign-in the country block lets through (02 §21.1).
+            [AuditAction.ADMIN_LOGIN_GEO_EXEMPTED] = Categories.SecurityEvent,
         };
 
     /// <summary>Returns the API category for the supplied <paramref name="action"/>.</summary>

@@ -8,6 +8,7 @@ using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Configuration;
 using Skinora.Auth.Domain.Entities;
 using Skinora.Auth.Infrastructure.Persistence;
+using Skinora.Platform.Application.Audit;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Users.Domain.Entities;
 using Skinora.Users.Infrastructure.Persistence;
@@ -39,7 +40,10 @@ public class RefreshTokenServiceTests : IntegrationTestBase
         var resolver = new AdminAuthorityResolver(Context);
         var access = new AccessTokenGenerator(options, resolver);
         return new RefreshTokenService(
-            Context, cache ?? new NullRefreshTokenCache(), access, generator, options);
+            Context, cache ?? new NullRefreshTokenCache(), access, generator,
+            new AdminGeoBlockExemption(
+                Context, resolver, new AllowAllGeoBlockCheck(), new AuditLogger(Context, TimeProvider.System)),
+            options);
     }
 
     private async Task<User> CreateUserAsync(string steamId = "76561198000000001")
