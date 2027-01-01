@@ -138,6 +138,6 @@ Entegrasyon kümesinin kalanı PR'ın CI'ına bırakıldı (yerel veritabanı s�
 
 ## Belgeler
 
-05 §9.1 (v4.00) · 07 §7.5 (v4.68) · DEPLOY_RUNBOOK §U, §V, §O.3, §P.2a (yeni), §J.3, §J.7, §M.5 · RESEND_SETUP §2 · doküman geçmişi, backlog (4 kapandı, 3 açıldı: 109 aktif / 211 çözülmüş), durum tablosu, hafıza.
+05 §9.1 (v3.101) · 07 §7.5 (v4.69) · DEPLOY_RUNBOOK §U, §V, §O.3, §P.2a (yeni), §J.3, §J.7, §M.5 · RESEND_SETUP §2 · doküman geçmişi, backlog (4 kapandı, 3 açıldı: 109 aktif / 211 çözülmüş), durum tablosu, hafıza.
 
 Sürüm numaraları T226 ve T228 ile aynı anda ilerliyor; sonra birleşen kendi numarasını bir artırır.

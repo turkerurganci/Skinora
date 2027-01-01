@@ -16,6 +16,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Skinora.Admin.Domain.Entities;
+using Skinora.API.BackgroundJobs.Timeouts;
+using Skinora.API.Monitoring;
 using Skinora.API.Outbox;
 using Skinora.API.RateLimiting;
 using Skinora.API.Startup;
@@ -308,6 +310,9 @@ public class AdminMaintenanceEndpointTests : IClassFixture<AdminMaintenanceEndpo
             "/api/v1/admin/maintenance/freeze",
             new { type = "PLATFORM_MAINTENANCE" }, JsonOptions);
 
+        // T226 — before the first probe the close would leave the row to its answer.
+        var health = _factory.Services.GetRequiredService<PlatformHealthMonitorState>();
+        foreach (var component in PlatformComponents.All) health.Record(component, healthy: true, failureThreshold: 3);
         var resume = await client.PostAsync("/api/v1/admin/maintenance/resume", content: null);
 
         Assert.Equal(HttpStatusCode.OK, resume.StatusCode);
@@ -337,6 +342,41 @@ public class AdminMaintenanceEndpointTests : IClassFixture<AdminMaintenanceEndpo
         Assert.Equal(2, pushes.Count);
         Assert.False(pushes[^1].Active);
         Assert.Null(pushes[^1].Type);
+    }
+
+    /// <summary>T226 (⚠ PARA) — AD31 and AD19c RESUME start no clock while the downtime is not given back.</summary>
+    [Fact]
+    public async Task WhileTheRestartRecoveryIsPending_ResumeAndReleaseHold_Return503_AndWriteNothing()
+    {
+        var admin = await _factory.CreateUserAsync();
+        var client = BuildClient(admin.Id, admin.SteamId, AuthRoles.Admin, ["MANAGE_SETTINGS", "EMERGENCY_HOLD"]);
+        await client.PostAsJsonAsync(
+            "/api/v1/admin/maintenance/freeze", new { type = "PLATFORM_MAINTENANCE" }, JsonOptions);
+        var gate = _factory.Services.GetRequiredService<RestartRecoveryGate>();
+        gate.IsPending = true;
+        try
+        {
+            var close = await client.PostAsync("/api/v1/admin/maintenance/resume", content: null);
+            var release = await client.PostAsJsonAsync(
+                $"/api/v1/admin/transactions/{Guid.NewGuid()}/release-hold",
+                new { action = "RESUME", note = "checked" }, JsonOptions);
+
+            foreach (var response in new[] { close, release })
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                var json = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+                Assert.Equal("RESTART_RECOVERY_PENDING", json.GetProperty("error").GetProperty("code").GetString());
+            }
+        }
+        finally
+        {
+            gate.IsPending = false;
+        }
+
+        // Still open, and nobody was told otherwise.
+        Assert.True(Assert.Single(_factory.Publisher.MaintenancePushes).Active);
+        var state = await _factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/platform/maintenance", JsonOptions);
+        Assert.True(state.GetProperty("data").GetProperty("active").GetBoolean());
     }
 
     [Fact]
@@ -671,7 +711,10 @@ public class AdminMaintenanceEndpointTests : IClassFixture<AdminMaintenanceEndpo
                 var startupHookDescriptors = services
                     .Where(d =>
                         d.ImplementationType == typeof(OutboxStartupHook) ||
-                        d.ImplementationType == typeof(SettingsBootstrapHook))
+                        d.ImplementationType == typeof(SettingsBootstrapHook) ||
+                        // T226 — runs before this factory creates its tables, fails, and
+                        // would keep the maintenance close refused until its next attempt.
+                        d.ImplementationType == typeof(TimeoutSchedulerStartupHook))
                     .ToList();
                 foreach (var d in startupHookDescriptors) services.Remove(d);
 

@@ -19,14 +19,17 @@ public sealed class HeartbeatJob : IHeartbeatJob
     private readonly TimeProvider _clock;
     private readonly HeartbeatOptions _options;
     private readonly ILogger<HeartbeatJob> _logger;
+    private readonly RestartRecoveryGate? _recovery;
 
     public HeartbeatJob(
         AppDbContext db,
         IBackgroundJobScheduler scheduler,
         TimeProvider clock,
         IOptions<HeartbeatOptions> options,
-        ILogger<HeartbeatJob> logger)
+        ILogger<HeartbeatJob> logger,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _db = db;
         _scheduler = scheduler;
         _clock = clock;
@@ -38,6 +41,10 @@ public sealed class HeartbeatJob : IHeartbeatJob
     {
         try
         {
+            // T226 (⚠ PARA) — the row still says when the platform went down; the
+            // recovery pass needs it and moves it itself. The chain keeps running.
+            if (_recovery?.IsPending == true) return;
+
             var now = _clock.GetUtcNow().UtcDateTime;
             var heartbeat = await _db.Set<SystemHeartbeat>()
                 .FirstOrDefaultAsync(h => h.Id == SeedConstants.SystemHeartbeatId);

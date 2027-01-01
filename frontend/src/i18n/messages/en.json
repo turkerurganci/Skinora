@@ -604,6 +604,7 @@
     "empty": "No transactions found.",
     "loadError": "Could not load transactions.",
     "actionError": "The action could not be completed. Please try again.",
+    "recoveryPendingError": "The platform has just restarted and the lost time is still being added back. Nothing was changed and the hold stands; try again in a few minutes.",
     "columns": {
       "id": "ID",
       "item": "Item",

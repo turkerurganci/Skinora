@@ -308,10 +308,15 @@ public sealed partial class UnknownOutcomeProcedureTests
         Assert.StartsWith("HOT_WALLET_MISMATCH", waiting.ErrorMessage);
         Assert.Equal((BlockchainTransactionStatus.PENDING, 0), (waiting.Status, waiting.RetryCount));
         Assert.Null(waiting.DispatchStartedAt);
+        // T226 — the first refusal raises the alarm, on TRON only: Ethereum has
+        // outbound-transfer-stuck.
+        string[] raised = network == BlockchainNetwork.TRON ? [OutgoingTransferDispatchJob.TronWalletMismatchAlarmKind] : [];
+        Assert.Equal(raised, MoneyAlarms.Kinds);
 
         ChangeHotWallet(network, NewHotWallet(network));
         Clock.Advance(TimeSpan.FromMinutes(30));
         await DispatchAsync();
+        Assert.Equal(raised, MoneyAlarms.Kinds); // nothing more once the wallets agree
         var sent = await ReloadRowAsync(payout.Id);
         Assert.Equal(sent.FromAddress, Assert.Single(Chain.Succeeded).From, ignoreCase: true);
     }

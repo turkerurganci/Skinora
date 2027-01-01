@@ -31,6 +31,9 @@ public enum MaintenanceOperationStatus
 {
     Ok,
     ValidationFailed,
+
+    /// <summary>T226 — the time the platform was down is not given back yet; nothing was written.</summary>
+    RecoveryPending,
 }
 
 /// <summary>Outcome of an <see cref="IAdminMaintenanceService"/> call.</summary>
@@ -44,6 +47,10 @@ public sealed record MaintenanceOperationOutcome(
 
     public static MaintenanceOperationOutcome Invalid(string message) =>
         new(MaintenanceOperationStatus.ValidationFailed, null, message);
+
+    public static MaintenanceOperationOutcome RecoveryPending() =>
+        new(MaintenanceOperationStatus.RecoveryPending, null,
+            "The time the platform was down is still being given back; the maintenance stays open. Try again shortly (07 §9.31).");
 }
 
 /// <summary>
@@ -84,7 +91,8 @@ public interface IAdminMaintenanceService
     /// Leave maintenance/outage mode: resume the timeouts frozen by the active
     /// reason, clear the four <c>platform.maintenance.*</c> settings, evict the
     /// public cache and broadcast the banner-cleared push. Idempotent when no
-    /// maintenance is active.
+    /// maintenance is active. Refused without writing anything while the restart
+    /// recovery is pending (T226, 05 §4.4).
     /// </summary>
     Task<MaintenanceOperationOutcome> ResumeAsync(
         Guid adminId,

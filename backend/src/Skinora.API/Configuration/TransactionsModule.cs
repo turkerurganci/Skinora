@@ -465,6 +465,9 @@ public static class TransactionsModule
         services.AddScoped<IHotWalletService, HotWalletService>();
         // T165 — breaches also published as a metric (hot-wallet-threshold-breached, money alarm).
         services.AddSingleton<IHotWalletThresholdObserver, PrometheusHotWalletThresholdObserver>();
+        // T226 — both results are published again after a restart.
+        services.AddSingleton<Skinora.API.Monitoring.ILastResultStore, Skinora.API.Monitoring.HangfireLastResultStore>();
+        services.AddHostedService<Skinora.API.Monitoring.LastResultRestorer>();
         services.AddScoped<IHotWalletMonitorService, HotWalletMonitorService>();
         // T157 — two-person closure of an Ethereum outbound row after journal loss (07 §9.32).
         services.AddScoped<IOutboundRowClosureService, OutboundRowClosureService>();

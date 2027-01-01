@@ -503,8 +503,12 @@ public sealed class TransactionDetailService : ITransactionDetailService
 
         if (string.IsNullOrEmpty(type)) return null;
 
-        var frozen = transaction.TimeoutFrozenAt.HasValue;
-        var remaining = frozen
+        // T226 — the settlement window has no freeze (05 §4.4): a maintenance stamp
+        // on a delivered transaction stored a remainder of 0 and says nothing about
+        // it. Only an emergency hold shows here (07 §7.5), with the real time left.
+        var isSettlement = transaction.Status == TransactionStatus.ITEM_DELIVERED;
+        var frozen = transaction.TimeoutFrozenAt.HasValue && (!isSettlement || transaction.IsOnHold);
+        var remaining = frozen && !isSettlement
             ? transaction.TimeoutRemainingSeconds ?? 0
             : Math.Max(0, (int)Math.Floor((expiresAt - nowUtc).TotalSeconds));
 
@@ -514,8 +518,8 @@ public sealed class TransactionDetailService : ITransactionDetailService
             RemainingSeconds: remaining,
             WarningThresholdPercent: warningPercent,
             Frozen: frozen,
-            FrozenReason: transaction.TimeoutFreezeReason?.ToString(),
-            FrozenAt: transaction.TimeoutFrozenAt);
+            FrozenReason: frozen ? transaction.TimeoutFreezeReason?.ToString() : null,
+            FrozenAt: frozen ? transaction.TimeoutFrozenAt : null);
     }
 
     private static AvailableActionsDto BuildAuthenticatedActions(

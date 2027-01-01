@@ -434,6 +434,8 @@ public class PlatformHealthProbeJobTests : IntegrationTestBase
                 PlatformComponents.BlockchainEthereum => EthereumHealthy,
                 _ => null,
             });
+
+        public bool IsConfigured(string component) => true;
     }
 
     private sealed class RecordingOutbox : IOutboxService

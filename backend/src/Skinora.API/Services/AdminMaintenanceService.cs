@@ -8,9 +8,11 @@ using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Realtime.Application;
 using Skinora.Realtime.Application.Contracts;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Timeouts;
+using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.API.Services;
 
@@ -48,6 +50,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     private readonly IMemoryCache _cache;
     private readonly INotificationRealtimePublisher _realtime;
     private readonly IPlatformPublicService _platformPublic;
+    private readonly RestartRecoveryGate? _recovery;
 
     public AdminMaintenanceService(
         AppDbContext db,
@@ -56,8 +59,10 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         IAuditLogger audit,
         IMemoryCache cache,
         INotificationRealtimePublisher realtime,
-        IPlatformPublicService platformPublic)
+        IPlatformPublicService platformPublic,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _db = db;
         _freeze = freeze;
         _reconciler = reconciler;
@@ -129,6 +134,11 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         string? ipAddress,
         CancellationToken cancellationToken)
     {
+        // T226 (⚠ PARA) — a clock started now would get the whole outage added on top
+        // of its stored remainder. Asked before anything is read: once the gate is
+        // down it stays down, and what is read after that is already corrected.
+        if (_recovery?.IsPending == true) return MaintenanceOperationOutcome.RecoveryPending();
+
         // Resume the timeouts frozen by whatever reason is currently active.
         var currentType = await _db.Set<SystemSetting>()
             .AsNoTracking()
@@ -182,6 +192,13 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     /// transactions affected. The cache eviction happens after commit; the
     /// realtime push is the caller's responsibility (post-commit).
     /// </summary>
+    /// <remarks>
+    /// T226 — a transaction that changed while its clock was being stopped or
+    /// started (a payment, a probe) rolls everything back; the change is made once
+    /// more on fresh rows. A conflict on the settings is another admin's decision
+    /// and is not written over, also when it was saved between the two attempts:
+    /// the second one goes on only from the settings the first one read.
+    /// </remarks>
     private async Task<int> ApplyAsync(
         Guid adminId,
         string? ipAddress,
@@ -193,12 +210,51 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         TimeoutFreezeReason? resumeReason,
         CancellationToken cancellationToken)
     {
+        var settingVersions = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        try
+        {
+            return await ApplyOnceAsync(
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is Transaction))
+        {
+            _db.ChangeTracker.Clear();
+            return await ApplyOnceAsync(
+                adminId, ipAddress, active, type, message, plannedEnd, freezeReason, resumeReason, settingVersions, cancellationToken);
+        }
+    }
+
+    /// <param name="settingVersions">
+    /// <c>RowVersion</c> of each setting: filled by the first attempt, compared by the second.
+    /// </param>
+    /// <exception cref="DbUpdateConcurrencyException">Another admin changed the settings; nothing was written.</exception>
+    private async Task<int> ApplyOnceAsync(
+        Guid adminId,
+        string? ipAddress,
+        bool active,
+        string type,
+        string message,
+        string plannedEnd,
+        TimeoutFreezeReason? freezeReason,
+        TimeoutFreezeReason? resumeReason,
+        Dictionary<string, byte[]> settingVersions,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
 
         var rows = await _db.Set<SystemSetting>()
             .Where(s => MaintenanceKeys.Contains(s.Key))
             .ToListAsync(cancellationToken);
         var byKey = rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (!settingVersions.TryAdd(row.Key, row.RowVersion)
+                && !settingVersions[row.Key].AsSpan().SequenceEqual(row.RowVersion))
+            {
+                throw new DbUpdateConcurrencyException(
+                    $"'{row.Key}' was changed by another admin between the two attempts.");
+            }
+        }
 
         var oldValues = MaintenanceKeys.ToDictionary(
             k => k,

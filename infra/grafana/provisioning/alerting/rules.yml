@@ -145,7 +145,10 @@ groups:
 
       # T77 monitor — T170: every network's hot wallet (TRON and Ethereum, label
       # network). Before T165 a breach was an AuditLog row + a SignalR banner
-      # for whoever had the panel open.
+      # for whoever had the panel open. T226 — the backend publishes the last
+      # result again at start; last_over_time bridges the minutes it is down, so
+      # a restart neither resolves an open alarm nor sends it a second time. The
+      # same for the other rules on a value the backend publishes once per round.
       - uid: hot-wallet-threshold-breached
         title: Sıcak Cüzdan Eşiğin Dışında
         condition: C
@@ -156,7 +159,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, asset, direction) (skinora_backend_hot_wallet_threshold_breached) or vector(0)
+              expr: max by (network, asset, direction) (last_over_time(skinora_backend_hot_wallet_threshold_breached[10m])) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -210,7 +213,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, scope) (skinora_backend_reconciliation_mismatches) or vector(0)
+              expr: max by (network, scope) (last_over_time(skinora_backend_reconciliation_mismatches[10m])) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -245,8 +248,7 @@ groups:
             ayrıntı (beklenen, gerçek, fark, blok) admin panelindeki
             RECONCILIATION_MISMATCH denetim kayıtlarındadır. Alarm, aynı kapsamın
             sonraki bir turu dengeli çıkınca çözülür (reconciliation.schedule_cron,
-            günlük); backend yeniden başlarsa bir sonraki tura kadar silinir
-            (DEPLOY_RUNBOOK §P.4).
+            günlük); backend'in yeniden başlaması onu silmez (DEPLOY_RUNBOOK §P.4).
 
       # Backend money alarms (IAdminMoneyAlarmObserver): the admin-broadcast
       # consumers for a failed / blocked / deferred money movement publish the
@@ -312,6 +314,10 @@ groups:
             onaylamadan önce zincire bakın, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
             refund-waits-for-sweep (alıcı iadesi bir saattir süpürmenin kesinleşmesini
             bekliyor, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),
+            tron-hot-wallet-mismatch (TRON imza servisi backend'in beklediğinden başka bir
+            sıcak cüzdanla çalışıyor; TRON ödeme ve iadeleri imzalanmadan bekler — önce iki
+            servisin HOT_WALLET_ADDRESS değerini karşılaştırın, aynıysa satırı §S ile çözün;
+            adımlar DEPLOY_RUNBOOK §C.3; admin bildirimi yoktur),
             blockchain.service-wrong-network (bir zincir servisinin adresinde başka ağın
             servisi cevap verdi; cevap kullanılmadı, admin bildirimi yoktur — backend'in
             servis adresi ayarına bakın). Her olaydan sonra bir saat ateşte kalır;
@@ -2201,8 +2207,8 @@ groups:
             servis /health'ine ve gönderici günlüğüne bakın (DEPLOY_RUNBOOK §J).
 
       # T158 (i) — 11 §F8 T151 doğrulamasından: a failed round used to be only a
-      # warning log line. The gauge is published after each round; a backend
-      # restart clears it until the next round.
+      # warning log line. The gauge is published after each round and, T226, again
+      # at start from the last stored round.
       - uid: reconciliation-network-failed
         title: Bir Ağda Defter Mutabakatı Turu Başarısız
         condition: C
@@ -2213,7 +2219,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (skinora_backend_reconciliation_last_run_failed)) or vector(0)
+              expr: (max by (network) (last_over_time(skinora_backend_reconciliation_last_run_failed[10m]))) or vector(0)
               instant: true
               refId: A
           - refId: C
@@ -2611,6 +2617,55 @@ groups:
             yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
             DEPLOY_RUNBOOK §R.
 
+      # T226 (⚠ PARA) — the recovery pass at start (05 §4.4) fails and is being
+      # repeated. Until it succeeds no deadline expires. last_over_time: a backend
+      # that keeps restarting over it does not start the 5 minutes again.
+      - uid: restart-recovery-pending
+        title: Kesinti Süresi Açık İşlemlere Geri Verilemedi
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 5m
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Açılıştaki süre telafisi 5 dakikadır başarısız; hiçbir işlemin süresi dolmuyor'
+          description: >-
+            Backend kapalıyken geçen süre açık işlemlere eklenemedi. Ekleme 10 saniyede bir
+            yinelenir; başarana kadar süresi dolan işlem kapanmaz, ödenmeyen işlem ve
+            teslim edilmeyen eşya bekler. Ödeme, teslim ve iade işleri çalışmaya devam
+            eder, para kaybolmaz. Backend günlüğünde "Restart recovery failed" satırındaki
+            hatayı giderin; alarm ilk başarılı denemede çözülür. Yeniden başlatmak
+            kesintiyi unutturmaz. SystemHeartbeats satırını elle değiştirmeyin: kesintinin
+            tek kaydı odur. Adımlar: DEPLOY_RUNBOOK §R.
+
       # A row is PENDING only until the dispatcher first reads it (a failed one
       # turns FAILED with its own retry time), so an old PENDING row means the
       # dispatcher is not working even when its chain runs.
@@ -2660,9 +2715,9 @@ groups:
             oturumunda kalmış olabilir (DEPLOY_RUNBOOK §R).
 
       # Hangfire's poll for delayed (or recurring) jobs is not doing its work.
-      # For the delayed ones the keeper queues them itself, late by 20-30 s; for
-      # the recurring ones nothing does. max_over_time: a pass that found
-      # nothing late between two that did must not restart the 5 minutes.
+      # The keeper queues them itself, late by 20-40 s (the recurring ones since
+      # T226). max_over_time: a pass that found nothing late between two that did
+      # must not restart the 5 minutes.
       - uid: job-scheduler-stalled
         title: Arka Plan İşlerinin Zamanlayıcısı Takıldı
         condition: C
@@ -2702,11 +2757,59 @@ groups:
           summary: 'Hangfire zamanlayıcısı ({{ .Labels.scheduler }}) vakti gelen işleri 5 dakikadır kuyruğa koymuyor'
           description: >-
             Olası neden: kopan bir bağlantının veritabanı oturumu hâlâ açık ve
-            zamanlayıcının kilidini tutuyor. scheduler=delayed ise gecikmeli işleri
-            backend'in bekçisi 20-30 saniye geç de olsa kuyruğa koyar: sistem çalışır ama
-            yedeksizdir. scheduler=recurring ise düzenli işler (ödeme gönderimi, teslim
-            doğrulaması, mutabakat) hiç çalışmıyor, para beklemede. Kilidi tutan oturumu
-            bulup kapatma adımları DEPLOY_RUNBOOK §R içindedir.
+            zamanlayıcının kilidini tutuyor. Gecikmeli işleri (scheduler=delayed) 20-30
+            saniye, düzenli işleri (scheduler=recurring: ödeme gönderimi, teslim doğrulaması,
+            mutabakat) 30-40 saniye geç de olsa backend'in bekçisi kuyruğa koyar: sistem
+            çalışır ama yedeksizdir, bekçi de durursa para bekler. Kilidi tutan oturumu bulup
+            kapatma adımları DEPLOY_RUNBOOK §R içindedir.
+
+      # T226 — Hangfire switches a recurring job off after it failed to queue it
+      # six times in a row. The keeper opens it again within seconds; a job it
+      # cannot open keeps the time fresh and the alarm up. A time, so the first
+      # event fires (see admin-money-alarm-raised).
+      - uid: recurring-job-closed
+        title: Düzenli Bir Arka Plan İşi Kapandı
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [900]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 0s
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          category: money
+        annotations:
+          summary: 'Hangfire {{ .Labels.recurring_job }} işini art arda hatadan sonra kapattı'
+          description: >-
+            Kapanan düzenli iş kendiliğinden çalışmaz: ödeme gönderimi, teslim doğrulaması
+            ya da mutabakat durur, para bekler (kaybolmaz). Backend'in bekçisi işi yeniden
+            açar ve hemen kuyruğa koyar; alarm son görülmeden 15 dakika sonra çözülür.
+            Çözülmüyorsa iş açılamıyor ya da yeniden kapanıyor: backend günlüğünde
+            "Recurring job" satırlarındaki hatayı okuyun ve DEPLOY_RUNBOOK §R.3'ü izleyin.
 
 
   # ===========================================================================
@@ -2899,7 +3002,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (time() - max by (network) (skinora_backend_hot_wallet_last_check_timestamp_seconds)) or vector(0)
+              expr: (time() - max by (network) (last_over_time(skinora_backend_hot_wallet_last_check_timestamp_seconds[10m]))) or vector(0)
               instant: true
               refId: A
           - refId: C

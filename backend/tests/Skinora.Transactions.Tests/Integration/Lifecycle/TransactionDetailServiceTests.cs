@@ -215,6 +215,58 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.False(outcome.Body.Timeout.Frozen);
     }
 
+    /// <summary>
+    /// T226 — the settlement window keeps running through a maintenance; the seller
+    /// must not read "frozen, 0 seconds left".
+    /// </summary>
+    [Fact]
+    public async Task Settlement_Countdown_Ignores_A_Maintenance_Freeze()
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.ITEM_DELIVERED, buyerId: _buyer.Id);
+        await FreezeDeliveredAsync(transaction, TimeoutFreezeReason.MAINTENANCE);
+
+        var outcome = await BuildSut().GetAsync(transaction.Id, _seller.Id, callerSteamId: null, CancellationToken.None);
+
+        var timeout = outcome.Body!.Timeout!;
+        Assert.Equal("settlement", timeout.Type);
+        Assert.False(timeout.Frozen);
+        Assert.Null(timeout.FrozenReason);
+        Assert.Null(timeout.FrozenAt);
+        Assert.Equal((int)TimeSpan.FromDays(6).TotalSeconds, timeout.RemainingSeconds);
+    }
+
+    /// <summary>07 §7.5 — a hold does show, with the time the window really has left.</summary>
+    [Fact]
+    public async Task Settlement_Countdown_Shows_An_Emergency_Hold_With_The_Real_Remainder()
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.ITEM_DELIVERED, buyerId: _buyer.Id);
+        transaction.IsOnHold = true;
+        transaction.EmergencyHoldAt = _clock.GetUtcNow().UtcDateTime;
+        transaction.EmergencyHoldReason = "Manual review";
+        transaction.EmergencyHoldByAdminId = _seller.Id;
+        transaction.PreviousStatusBeforeHold = (int)TransactionStatus.ITEM_DELIVERED;
+        await FreezeDeliveredAsync(transaction, TimeoutFreezeReason.EMERGENCY_HOLD);
+
+        var outcome = await BuildSut().GetAsync(transaction.Id, _seller.Id, callerSteamId: null, CancellationToken.None);
+
+        var timeout = outcome.Body!.Timeout!;
+        Assert.True(timeout.Frozen);
+        Assert.Equal("EMERGENCY_HOLD", timeout.FrozenReason);
+        Assert.Equal((int)TimeSpan.FromDays(6).TotalSeconds, timeout.RemainingSeconds);
+    }
+
+    /// <summary>What <c>TimeoutFreezeService</c> writes on a row without a deadline: a remainder of 0.</summary>
+    private async Task FreezeDeliveredAsync(Transaction transaction, TimeoutFreezeReason reason)
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        transaction.PayoutEligibleAt = now.AddDays(6);
+        transaction.TimeoutFrozenAt = now;
+        transaction.TimeoutFreezeReason = reason;
+        transaction.TimeoutRemainingSeconds = 0;
+        Context.Set<Transaction>().Update(transaction);
+        await Context.SaveChangesAsync();
+    }
+
     [Fact]
     public async Task Emergency_Hold_Forces_All_Actions_False()
     {

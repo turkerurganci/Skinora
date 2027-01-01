@@ -45,25 +45,19 @@ public sealed class SidecarHealthClient : ISidecarHealthClient
         _logger = logger;
     }
 
+    public bool IsConfigured(string component) => !string.IsNullOrWhiteSpace(AddressOf(component).BaseUrl);
+
+    private (BlockchainNetwork? Network, string BaseUrl, string InternalKey) AddressOf(string component)
+    {
+        if (component == PlatformComponents.Steam) return (null, _steam.BaseUrl, _steam.InternalKey);
+        if (!PlatformComponents.TryGetNetwork(component, out var network)) return (null, string.Empty, string.Empty);
+        var options = _blockchain.Get(BlockchainSidecarOptions.OptionsNameFor(network));
+        return (network, options.BaseUrl, options.InternalKey);
+    }
+
     public async Task<bool?> IsHealthyAsync(string component, CancellationToken cancellationToken)
     {
-        BlockchainNetwork? network = null;
-        string baseUrl;
-        string internalKey;
-        if (component == PlatformComponents.Steam)
-        {
-            (baseUrl, internalKey) = (_steam.BaseUrl, _steam.InternalKey);
-        }
-        else if (PlatformComponents.TryGetNetwork(component, out var resolved))
-        {
-            network = resolved;
-            var options = _blockchain.Get(BlockchainSidecarOptions.OptionsNameFor(resolved));
-            (baseUrl, internalKey) = (options.BaseUrl, options.InternalKey);
-        }
-        else
-        {
-            (baseUrl, internalKey) = (string.Empty, string.Empty);
-        }
+        var (network, baseUrl, internalKey) = AddressOf(component);
 
         // Unconfigured component → not monitored (null), never a false outage.
         if (string.IsNullOrWhiteSpace(baseUrl)) return null;

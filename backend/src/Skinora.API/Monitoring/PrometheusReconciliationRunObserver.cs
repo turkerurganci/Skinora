@@ -1,5 +1,7 @@
+using System.Globalization;
 using Prometheus;
 using Skinora.API.Services.Reconciliation;
+using Skinora.Platform.Application.Wallets;
 using Skinora.Shared.Enums;
 using Skinora.Transactions.Application.Reconciliation;
 
@@ -11,8 +13,9 @@ namespace Skinora.API.Monitoring;
 /// last round could not read the balances, 0 = it ran) and the time of the
 /// last completed round. The <c>reconciliation-network-failed</c> alert fires
 /// on the first; it stays raised until a later round of that network
-/// completes. A network that has not run since the backend started publishes
-/// nothing (the alarm cannot see it — DEPLOY_RUNBOOK §J).
+/// completes. T226 — results survive a restart (<see cref="LastResultRestorer"/>);
+/// a network that never ran publishes nothing (the alarm cannot see it —
+/// DEPLOY_RUNBOOK §J).
 /// T165 — <c>skinora_backend_reconciliation_mismatches{network,scope}</c>: the
 /// mismatches the last completed round found per scope, read by the
 /// <c>reconciliation-mismatch</c> money alarm (critical, Telegram + e-mail).
@@ -23,8 +26,12 @@ namespace Skinora.API.Monitoring;
 /// first catches a round still running, the second one that ended between two
 /// scrapes of the alarm. A round covers every network, one after the other.
 /// </summary>
-public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObserver, IReconciliationRunHistory
+public sealed class PrometheusReconciliationRunObserver
+    : IReconciliationRunObserver, IReconciliationRunHistory, ILastResultPublisher
 {
+    /// <summary>Name of the check in the <see cref="ILastResultStore"/>.</summary>
+    public const string Check = "reconciliation";
+
     public static readonly Gauge LastRunFailed = Metrics.CreateGauge(
         "skinora_backend_reconciliation_last_run_failed",
         "1 when the last ledger reconciliation round of the network could not read its balances, 0 when it ran",
@@ -51,32 +58,101 @@ public sealed class PrometheusReconciliationRunObserver : IReconciliationRunObse
     private readonly List<DateTimeOffset> _running = [];
 
     private readonly TimeProvider _clock;
+    private readonly ILastResultStore? _store;
     private readonly object _lock = new();
     private readonly Dictionary<BlockchainNetwork, (DateTime At, bool Succeeded)> _runs = [];
     private readonly Dictionary<(BlockchainNetwork Network, ReconciliationScope Scope), int> _mismatches = [];
 
-    public PrometheusReconciliationRunObserver(TimeProvider clock)
+    public PrometheusReconciliationRunObserver(TimeProvider clock, ILastResultStore? store = null)
     {
         _clock = clock;
+        _store = store;
     }
 
     public void Report(BlockchainNetwork network, bool succeeded)
     {
-        lock (_lock) _runs[network] = (_clock.GetUtcNow().UtcDateTime, succeeded);
+        var at = _clock.GetUtcNow().UtcDateTime;
+        lock (_lock) PublishRun(network, at, succeeded, successAt: succeeded ? at : null);
 
-        var label = network.ToString();
-        LastRunFailed.WithLabels(label).Set(succeeded ? 0 : 1);
-        if (succeeded)
+        var fields = new Dictionary<string, string>
         {
-            LastSuccess.WithLabels(label).Set(_clock.GetUtcNow().ToUnixTimeSeconds());
-        }
+            [Field(network, "ranAt")] = Text(at),
+            [Field(network, "succeeded")] = succeeded.ToString(),
+        };
+        if (succeeded) fields[Field(network, "successAt")] = Text(at);
+        _store?.Save(Check, fields);
     }
 
     public void ReportMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches)
     {
-        lock (_lock) _mismatches[(network, scope)] = mismatches;
+        lock (_lock) PublishMismatches(network, scope, mismatches);
+        _store?.Save(Check, new Dictionary<string, string>
+        {
+            [Field(network, scope.ToString())] = mismatches.ToString(CultureInfo.InvariantCulture),
+        });
+    }
+
+    /// <inheritdoc/>
+    public void RestoreLastResult(Func<BlockchainNetwork, PlatformWalletAddresses?> watched)
+    {
+        if (_store?.Load(Check) is not { Count: > 0 } stored) return;
+        foreach (var network in Enum.GetValues<BlockchainNetwork>())
+        {
+            if (watched(network) is not { } wallets) continue;
+            lock (_lock)
+            {
+                if (!_runs.ContainsKey(network)
+                    && Time(stored.GetValueOrDefault(Field(network, "ranAt"))) is { } ranAt
+                    && bool.TryParse(stored.GetValueOrDefault(Field(network, "succeeded")), out var succeeded))
+                {
+                    PublishRun(network, ranAt, succeeded, Time(stored.GetValueOrDefault(Field(network, "successAt"))));
+                }
+
+                foreach (var scope in Enum.GetValues<ReconciliationScope>())
+                {
+                    if (IsCompared(scope, wallets)
+                        && !_mismatches.ContainsKey((network, scope))
+                        && int.TryParse(
+                            stored.GetValueOrDefault(Field(network, scope.ToString())),
+                            NumberStyles.None, CultureInfo.InvariantCulture, out var mismatches))
+                    {
+                        PublishMismatches(network, scope, mismatches);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>A wallet without an address is not compared any more (<see cref="ReportMismatches"/>).</summary>
+    private static bool IsCompared(ReconciliationScope scope, PlatformWalletAddresses wallets) => scope switch
+    {
+        ReconciliationScope.HotWallet => !string.IsNullOrWhiteSpace(wallets.HotWalletAddress),
+        ReconciliationScope.ColdWallet => !string.IsNullOrWhiteSpace(wallets.ColdWalletAddress),
+        _ => true,
+    };
+
+    private void PublishRun(BlockchainNetwork network, DateTime at, bool succeeded, DateTime? successAt)
+    {
+        _runs[network] = (at, succeeded);
+        LastRunFailed.WithLabels(network.ToString()).Set(succeeded ? 0 : 1);
+        if (successAt is { } success)
+        {
+            LastSuccess.WithLabels(network.ToString()).Set(new DateTimeOffset(success).ToUnixTimeSeconds());
+        }
+    }
+
+    private void PublishMismatches(BlockchainNetwork network, ReconciliationScope scope, int mismatches)
+    {
+        _mismatches[(network, scope)] = mismatches;
         Mismatches.WithLabels(network.ToString(), scope.ToString()).Set(mismatches);
     }
+
+    private static string Field(BlockchainNetwork network, string name) => $"{network}:{name}";
+
+    private static string Text(DateTime at) => at.ToString("O", CultureInfo.InvariantCulture);
+
+    private static DateTime? Time(string? text) =>
+        DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
 
     /// <inheritdoc/>
     public IDisposable BeginRun()
