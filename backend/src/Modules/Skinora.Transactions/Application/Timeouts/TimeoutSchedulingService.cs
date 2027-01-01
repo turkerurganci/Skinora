@@ -180,7 +180,8 @@ public sealed class TimeoutSchedulingService : ITimeoutSchedulingService
         // starts when the platform learns the money is there (03 §3.5 step 2 —
         // the "ödeme alındı, item'ı şimdi gönder" notification rides the same
         // unit of work), and the two are the same instant on the happy path.
-        var deadline = _clock.GetUtcNow().UtcDateTime + TimeSpan.FromMinutes(minutes);
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var deadline = nowUtc + TimeSpan.FromMinutes(minutes);
         transaction.DeliveryDeadline = deadline;
 
         // T127 — freeze/resume phase shift. TimeoutRemainingSeconds is captured
@@ -203,12 +204,7 @@ public sealed class TimeoutSchedulingService : ITimeoutSchedulingService
         // delivery timeout can cancel again, a window collapsed to seconds
         // produces exactly the outcome the verification round exists to
         // prevent — refund the buyer and blame a seller who had no time to send.
-        if (transaction.TimeoutFrozenAt is not null)
-        {
-            // CK_Transactions_FreezeActive keeps this NOT NULL while frozen, so
-            // the column is overwritten rather than cleared.
-            transaction.TimeoutRemainingSeconds = (int)TimeSpan.FromMinutes(minutes).TotalSeconds;
-        }
+        FrozenPhaseWindow.Renew(transaction, nowUtc);
 
         // No Hangfire job here — 05 §4.4 "Aşama ayrımı" makes the delivery
         // phase scanner-driven (DeadlineScannerJob). Arming a delayed job as

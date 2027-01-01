@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.76** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T225 (⚠ PARA): §2.19 `TIMEOUT_AUTO_EXTENDED` donmuş sürelerin çözülmesini de kaydeder. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.77** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §3.5 ve §8.1, donmuşken aşama değişimi ve acil bekletmede `TimeoutRemainingSeconds`. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -785,7 +785,7 @@ Kullanıcının bildirim kanalı tercihleri ve dış hesap bağlantıları.
 | `DeliveryDeadline` | datetime | NULL | Satıcının item'ı teslim etmesi için son tarih (v3.0: eski `TradeOfferToBuyerDeadline`). Satıcı non-delivery riskine karşı tek zaman sınırı — dolduğunda iptal uygulanmadan önce bir teslimat doğrulama turu çalışır (05 §4.4) |
 | `TimeoutFrozenAt` | datetime | NULL | Bakım/kesinti/blockchain degradasyonu — dondurma başlangıcı (null = aktif) |
 | `TimeoutFreezeReason` | int | NULL | Enum: TimeoutFreezeReason (MAINTENANCE, STEAM_OUTAGE, BLOCKCHAIN_DEGRADATION, EMERGENCY_HOLD) |
-| `TimeoutRemainingSeconds` | int | NULL | Freeze anında kalan süre (saniye). Resume'da bu süre ile yeni job schedule edilir (05 §4.4) |
+| `TimeoutRemainingSeconds` | int | NULL | Freeze anında kalan süre (saniye). Donmuşken aşama değişirse yeni aşamanın tam süresi yazılır (T230, §8.1). Resume'da bu süre ile yeni job schedule edilir (05 §4.4) |
 | **Emergency Hold** | | | |
 | `IsOnHold` | bit | NOT NULL, DEFAULT 0 | Emergency hold aktif mi — state değişmez, flag olarak çalışır (05 §4.5) |
 | `EmergencyHoldAt` | datetime | NULL | Admin emergency hold başlangıcı (null = hold yok) |
@@ -793,7 +793,7 @@ Kullanıcının bildirim kanalı tercihleri ve dış hesap bağlantıları.
 | `EmergencyHoldByAdminId` | guid | FK → User, NULL | Hold uygulayan admin |
 | `PreviousStatusBeforeHold` | int | NULL | Hold uygulandığı andaki state (audit amaçlı). Flag-based modelde status değişmediği için operasyonel olarak kullanılmaz, ancak hold geçmişi için kayıt tutar (05 §4.5) |
 
-> **Emergency hold ve timeout freeze ilişkisi (05 §4.5):** Emergency hold, timeout freeze mekanizmasının özel bir türüdür. Hold uygulandığında `TimeoutFreezeReason = EMERGENCY_HOLD` set edilir ve standart freeze akışı işler (timeout durur, `TimeoutRemainingSeconds` kaydedilir). Ek olarak `IsOnHold = true` flag'i state machine guard'ını ve kullanıcı aksiyonlarını engeller — bu, sıradan freeze'in yapmadığı ek katmandır. Hold kaldırıldığında `IsOnHold = false` yapılır ve standart freeze resume mekanizması devreye girer. Ayrı Emergency Hold field'ları (`EmergencyHoldAt`, `EmergencyHoldReason`, `EmergencyHoldByAdminId`, `PreviousStatusBeforeHold`) admin audit ve operasyonel ihtiyaçlar için tutulur.
+> **Emergency hold ve timeout freeze ilişkisi (05 §4.5):** Emergency hold, timeout freeze mekanizmasının özel bir türüdür. Hold uygulandığında `TimeoutFreezeReason = EMERGENCY_HOLD` set edilir ve standart freeze akışı işler (timeout durur, `TimeoutRemainingSeconds` kaydedilir). Ek olarak `IsOnHold = true` flag'i state machine guard'ını ve kullanıcı aksiyonlarını engeller — bu, sıradan freeze'in yapmadığı ek katmandır. İşlem hold'dan önce donmuşsa `TimeoutFrozenAt` ve `TimeoutRemainingSeconds` korunur (T230). Hold kaldırıldığında `IsOnHold = false` yapılır ve standart freeze resume mekanizması devreye girer; aşamayı kapsayan bir kesinti ya da bakım sürüyorsa işlem çözülmez, `TimeoutFreezeReason` o nedene döner (T230). Ayrı Emergency Hold field'ları (`EmergencyHoldAt`, `EmergencyHoldReason`, `EmergencyHoldByAdminId`, `PreviousStatusBeforeHold`) admin audit ve operasyonel ihtiyaçlar için tutulur.
 | `PaymentTimeoutJobId` | string(50) | NULL | Hangfire ödeme timeout job ID'si — iptal/freeze'de silinir (09 §13.3) |
 | `TimeoutWarningJobId` | string(50) | NULL | Hangfire timeout uyarı job ID'si — **yalnızca SELLER_CONFIRMED (ödeme aşaması)** için geçerlidir. Diğer aşamalar poller ile çalışır, ayrı warning job kullanmaz. İptal/freeze'de silinir (09 §13.3) |
 | `TimeoutWarningSentAt` | datetime | NULL | Timeout uyarısı gönderildi mi — **yalnızca SELLER_CONFIRMED (ödeme aşaması)** için geçerlidir. Çift uyarı engeli (09 §13.3). **Reset kuralı:** SELLER_CONFIRMED'a her girişte (ilk giriş veya freeze resume sonrası) NULL'a resetlenir — önceki aşamadan kalma stale değer taşınmaz |
@@ -2086,6 +2086,10 @@ Bakım veya Steam kesintisinde (02 §3.3, §23). Resume modeli: **TimeoutRemaini
 2. Aktif deadline'dan kalan süre hesaplanır ve `TimeoutRemainingSeconds` kaydedilir
 3. **SELLER_CONFIRMED aşamasında** (per-transaction Hangfire job): `PaymentTimeoutJobId` ve `TimeoutWarningJobId` job'ları iptal edilir
 4. **Diğer aşamalarda** (scanner/poller): ek aksiyon gerekmez — poller zaten `TimeoutFrozenAt IS NOT NULL` kayıtları atlar
+
+**Donmuşken aşama değişirse (T230, 05 §4.4):**
+1. Neden yeni aşamayı kapsıyorsa: `TimeoutFrozenAt` ve `TimeoutFreezeReason` aynı kalır, `TimeoutRemainingSeconds` = yeni aşamanın tam süresi (`ITEM_DELIVERED`'da 0). Ödeme job'ı kurulmaz
+2. Kapsamıyorsa: üç alan `NULL` olur, yeni aşamanın süresi hemen işler
 
 **Resume (devam ettirme):**
 1. Aktif deadline field'ları güncellenir: `yeni deadline = NOW + TimeoutRemainingSeconds`

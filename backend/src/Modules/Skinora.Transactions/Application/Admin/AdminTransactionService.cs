@@ -63,6 +63,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
     private readonly TimeProvider _clock;
     private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
     private readonly IPaidTransactionCompleter? _paidTransactions;
+    private readonly ITimeoutFreezeSourceReader? _freezeSources;
 
     public AdminTransactionService(
         AppDbContext db,
@@ -73,8 +74,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         IPostCancelMonitorStarter postCancelMonitor,
         TimeProvider clock,
         IPaymentOutcomeProcessor? paymentOutcomes = null,
-        IPaidTransactionCompleter? paidTransactions = null)
+        IPaidTransactionCompleter? paidTransactions = null,
+        ITimeoutFreezeSourceReader? freezeSources = null)
     {
+        _freezeSources = freezeSources;
         _paymentOutcomes = paymentOutcomes;
         _paidTransactions = paidTransactions;
         _db = db;
@@ -297,10 +300,8 @@ public sealed class AdminTransactionService : IAdminTransactionService
 
         // ---------- Stage 5: domain stamp via state machine ----------
         // ApplyEmergencyHold sets IsOnHold + EmergencyHold* + PreviousStatusBeforeHold.
-        // It also re-stamps TimeoutFrozenAt + TimeoutFreezeReason — same values
-        // already written by FreezeAsync. The clock skew between TimeProvider
-        // (FreezeAsync) and DateTime.UtcNow (state machine) is acceptable; no
-        // CK constraint compares the two timestamps.
+        // T230 (⚠ PARA) — it keeps the stamp and the remainder FreezeAsync left,
+        // which during an outage are the ones of the original freeze.
         var previousStatus = transaction.Status;
 
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
@@ -456,7 +457,15 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // clears the freeze trio. ReleaseEmergencyHold (state machine) then
         // flips IsOnHold off — the freeze trio fields it would clear are
         // already null after ResumeAsync, so the second clear is a no-op.
-        await _freeze.ResumeAsync(transaction, cancellationToken);
+        //
+        // T230 (⚠ PARA) — while an outage or a maintenance still covers the
+        // phase, the clock does not run: the row goes back to that source with
+        // the same stamp and remainder, and the source's end releases it.
+        var liveReason = _freezeSources is null
+            ? null
+            : await _freezeSources.FindLiveReasonAsync(transaction, cancellationToken);
+        var frozenAt = transaction.TimeoutFrozenAt;
+        if (liveReason is null) await _freeze.ResumeAsync(transaction, cancellationToken);
 
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
         try
@@ -468,6 +477,12 @@ public sealed class AdminTransactionService : IAdminTransactionService
             return ReleaseFailure(ReleaseEmergencyHoldStatus.NotOnHold,
                 ex.ErrorCode,
                 ex.Message);
+        }
+
+        if (liveReason is not null)
+        {
+            transaction.TimeoutFrozenAt = frozenAt;
+            transaction.TimeoutFreezeReason = liveReason;
         }
 
         var occurredAt = _clock.GetUtcNow().UtcDateTime;

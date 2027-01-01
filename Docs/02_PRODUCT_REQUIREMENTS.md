@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.19** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T225 (⚠ PARA): §3.3, donmuş süre kaynağı kalmayınca her durumda kendiliğinden yürür. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.20** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §3.3, kesinti ve bakım sürerken süreler: sonradan giren işlem, yöneticinin bakımı kapatması, aşama değişimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -83,6 +83,9 @@ Her işlem adımı için ayrı timeout süresi bulunur:
 - Steam kesintileri sırasında da aynı yaklaşım uygulanır. Tespit: Steam envanter/trade-hold sorguları sürekli başarısız olduğunda otomatik algılanır; admin manuel olarak da tetikleyebilir. (v3.0 öncesinde tespit bot health check'ine dayanıyordu; platform Steam hesabı kalmadığı için sinyal salt okunur API çağrılarının sağlığına taşındı — §15)
 - Blockchain doğrulama altyapısı sağlıksız olduğunda (node/indexer erişim kaybı) ödeme adımındaki aktif işlemlerin timeout süreleri dondurulur. Tespit: blockchain health check başarısız olduğunda otomatik algılanır; admin manuel olarak da tetikleyebilir. Altyapı normale dönünce gecikmeli ödeme tespiti otomatik yapılır
 - Bakım/kesinti bittiğinde timeout kaldığı yerden devam eder. Bir nedenle donmuş işlem, o nedeni süren hiçbir kaynak (algılanan kesinti ya da yöneticinin açık bakımı) kalmadığında kendiliğinden çözülür; backend'in yeniden başlaması, çözmenin bir kez hata vermesi ya da bakım türünün değiştirilmesi bunu engellemez (T225)
+- Kesinti ya da bakım sürerken donan bir aşamaya giren işlemin süresi de dondurulur (T230). Sistem bunu dakikada bir denetler: işlem denetim anından başlayarak donar, aradaki en çok bir dakika geri verilmez. Denetimden önce süresi dolup iptal edilmiş işlem geri açılmaz
+- Yönetici bakımı kapattığında, sistemin algıladığı bir kesinti hâlâ sürüyorsa o kesintinin kapsadığı işlemler donuk kalır ve kesinti bitince yürür; "yine de çöz" seçeneği yoktur (T230). Yöneticinin acil bekletmesi kaldırıldığında da aynı kural geçerlidir
+- Donmuşken aşama değiştiren işlemde yeni aşamanın süresi tam olarak verilir, önceki aşamadan kalan süre taşınmaz. Süren kesinti yeni aşamayı kapsamıyorsa yeni süre hemen başlar (T230)
 - Kullanıcılara planlı bakım öncesi bildirim gönderilir
 
 ### 3.4 Timeout Uyarısı

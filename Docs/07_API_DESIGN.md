@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.62** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §9.32 satır kapatma aracında TRON alıcı iadesinin göndereni. Uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.66** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §9.31, bakım kapanınca süren kesintinin işlemleri donuk kalır. Uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2788,7 +2788,7 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 
 > **Tip → freeze eşlemesi (07 §10.2 birebir):** `PLANNED_MAINTENANCE` → freeze YOK (yalnız banner); `PLATFORM_MAINTENANCE` → tüm aktif timeout'lar (`MAINTENANCE`); `STEAM_OUTAGE` → Steam-bağımlı state'ler (`STEAM_OUTAGE`); `BLOCKCHAIN_DEGRADATION` → ödeme adımı (`BLOCKCHAIN_DEGRADATION`). Freeze enum değerleri 06 §2.20 `TimeoutFreezeReason` ile birebir.
 
-> **MVP notu (WP7):** Otomatik tespit (Steam/blockchain health check → otomatik freeze, 02 §3.3) bu sürümde **manuel-only**; health-probe altyapısı WP16'da kurulunca bu endpoint'lerin üstüne biner. `suspend-signalr` canlı force-restrict MVP-dışı (§9.22a).
+> **Otomatik tespitle birlikte (T225, T230):** sağlık yoklaması kesintiyi kendisi algılar, dondurur ve çözer (05 §4.4). Dakikada bir, açık bakımın kapsadığı donmamış işlemleri de dondurur: bakım açıldıktan sonra aşamaya giren işlem en çok bir dakika içinde donar. `suspend-signalr` canlı force-restrict MVP-dışı (§9.22a).
 
 #### AD30 — `POST /admin/maintenance/freeze`
 
@@ -2807,7 +2807,7 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 ```json
 { "active": true, "type": "PLATFORM_MAINTENANCE", "message": "Platform şu an bakımda.", "plannedEnd": "2026-07-01T18:00:00Z", "affectedTransactions": 12 }
 ```
-`affectedTransactions` = dondurulan işlem sayısı (`PLANNED_MAINTENANCE`'te 0).
+`affectedTransactions` = bu çağrıda dondurulan işlem sayısı (`PLANNED_MAINTENANCE`'te 0); sonradan donanlar sayılmaz.
 
 **Hatalar:** 400 `VALIDATION_ERROR` (geçersiz `type` veya `plannedEnd`), 403 `INSUFFICIENT_PERMISSION`, 401.
 
@@ -2821,13 +2821,15 @@ Permission: `MANAGE_DISPUTES`. Body: `{ outcome: "SELLER_FAVOR" | "BUYER_FAVOR",
 ```json
 { "active": false, "type": null, "message": null, "plannedEnd": null, "affectedTransactions": 8 }
 ```
-`affectedTransactions` = çözülen işlem sayısı.
+`affectedTransactions` = çözülen işlem sayısı. Süren kesinti nedeniyle donuk kalanlar sayılmaz.
+
+> **Süren kesinti (T230, ⚠ PARA):** sistemin algıladığı bir Steam ya da ağ kesintisi sürüyorsa onun kapsadığı işlemler çözülmez, kesinti bitince kendiliğinden yürür. "Yine de çöz" seçeneği yoktur. Ağ bakımı kapanırken yalnız kesintisi süren ağın işlemleri donuk kalır.
 
 **Hatalar:** 403 `INSUFFICIENT_PERMISSION`, 401.
 
 > **Audit:** AD30/AD31 her ikisi de `MAINTENANCE_MODE_CHANGED` audit satırı yazar (`EntityType=Maintenance`, `EntityId`=yeni tip, eski/yeni dört ayar + işlem sayısı). 05 §4.4 "maintenance mode giriş/çıkış AuditLog'a kaydedilir".
 
-> **Doğrudan ayar düzenleme:** `platform.maintenance.*` anahtarları AD9 (`PUT /admin/settings/:key`) ile de düzenlenebilir; bu yolda da cache invalidate + push yapılır (banner stale kalmaz) ama **freeze tetiklenmez** (freeze AD30/AD31'e özgü). `active=true` + `type=NONE` kombinasyonu cross-key invariant ile reddedilir → bakıma giriş AD30 üzerinden yapılır.
+> **Doğrudan ayar düzenleme:** `platform.maintenance.*` anahtarları AD9 (`PUT /admin/settings/:key`) ile de düzenlenebilir; bu yolda da cache invalidate + push yapılır (banner stale kalmaz) ama çağrı anında freeze/çözme yapılmaz; sağlık yoklaması ayarı okur ve en çok bir dakika içinde süreleri ayara uydurur: `active=false` çözer, tür değişimi yeni kapsama göre dondurur (T225, T230). `active=true` + `type=NONE` kombinasyonu cross-key invariant ile reddedilir → bakıma giriş AD30 üzerinden yapılır.
 
 ### 9.32 AD33–AD37 — Gönderim satırı kapatma aracı (`/admin/wallets/outbound-closures`, T157) ⚠ PARA
 

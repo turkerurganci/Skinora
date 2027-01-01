@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Skinora.API.Monitoring;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
@@ -42,6 +43,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
 
     private readonly AppDbContext _db;
     private readonly ITimeoutFreezeService _freeze;
+    private readonly FrozenTimeoutReconciler _reconciler;
     private readonly IAuditLogger _audit;
     private readonly IMemoryCache _cache;
     private readonly INotificationRealtimePublisher _realtime;
@@ -50,6 +52,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     public AdminMaintenanceService(
         AppDbContext db,
         ITimeoutFreezeService freeze,
+        FrozenTimeoutReconciler reconciler,
         IAuditLogger audit,
         IMemoryCache cache,
         INotificationRealtimePublisher realtime,
@@ -57,6 +60,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     {
         _db = db;
         _freeze = freeze;
+        _reconciler = reconciler;
         _audit = audit;
         _cache = cache;
         _realtime = realtime;
@@ -221,7 +225,8 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         if (freezeReason is { } fr)
             affected = await _freeze.FreezeManyAsync(fr, cancellationToken);
         else if (resumeReason is { } rr)
-            affected = await _freeze.ResumeManyAsync(rr, cancellationToken);
+            // T230 (⚠ PARA) — what a detected outage still covers stays frozen.
+            affected = await _reconciler.ReleaseClosedMaintenanceAsync(rr, cancellationToken);
 
         // 07 §9.31 — the audit envelope records the old/new four settings plus
         // the number of transactions the freeze/resume touched. The count is

@@ -12,6 +12,7 @@ using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
+using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Calculations;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
@@ -456,6 +457,10 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                 ex.ErrorCode,
                 ex.Message);
         }
+
+        // T230 (⚠ PARA) — accepted during an outage or a maintenance: the
+        // seller gets the whole confirm window, not what was left of the listing.
+        FrozenPhaseWindow.Renew(transaction, nowUtc);
 
         // WP15 — audit-trail row (06 §3.6). The buyer is the actor (USER).
         TransactionHistoryRecorder.Record(

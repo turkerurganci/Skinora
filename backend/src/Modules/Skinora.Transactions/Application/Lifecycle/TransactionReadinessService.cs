@@ -372,6 +372,9 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
         // listing is the window they get.
         var paymentDeadline = nowUtc + TimeSpan.FromMinutes(transaction.PaymentTimeoutMinutes);
         transaction.PaymentDeadline = paymentDeadline;
+        // T230 (⚠ PARA) — confirmed while a maintenance keeps the clocks
+        // stopped: the buyer gets the whole payment window when it ends.
+        FrozenPhaseWindow.Renew(transaction, nowUtc);
 
         // WP15 — audit-trail row (06 §3.6). The seller is the actor (USER).
         TransactionHistoryRecorder.Record(
@@ -389,7 +392,10 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
         // This is also the first production caller SchedulePaymentTimeoutAsync
         // has ever had — the custodial leg that used to arm the payment window
         // was deleted in T117.
-        await _timeouts.SchedulePaymentTimeoutAsync(transaction.Id, cancellationToken);
+        //
+        // T230 — a frozen window has no running job; the release schedules it.
+        if (transaction.TimeoutFrozenAt is null)
+            await _timeouts.SchedulePaymentTimeoutAsync(transaction.Id, cancellationToken);
 
         // ---------- Stage 10: outbox publish ----------
         // The generic status-changed event is the producer WP19's consumer has

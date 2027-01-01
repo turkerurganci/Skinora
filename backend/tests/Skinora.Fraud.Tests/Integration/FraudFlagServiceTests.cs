@@ -253,6 +253,35 @@ public class FraudFlagServiceTests : IntegrationTestBase
 
     // ── ApproveAsync ─────────────────────────────────────────────────────
 
+    /// <summary>
+    /// T230 (⚠ PARA) — incelemedeki işlemin süresi yoktur, bakımda 0 saniyeyle
+    /// donar. Bakım sürerken onaylanırsa kabul süresinin tamamını almalıdır;
+    /// yoksa bakım bitince ilk taramada iptal edilir.
+    /// </summary>
+    [Fact]
+    public async Task Approve_During_Maintenance_Gives_The_Whole_Accept_Window_When_It_Ends()
+    {
+        var tx = await CreateTransactionAsync(_seller.Id, buyerId: null, status: TransactionStatus.FLAGGED);
+        var flag = await StageTransactionFlagDirectlyAsync(_seller.Id, tx.Id);
+        var scheduler = new NoopJobScheduler();
+        var freeze = new TimeoutFreezeService(
+            Context, scheduler, new TimeoutSchedulingService(Context, scheduler, _clock), _clock);
+        await freeze.FreezeManyAsync(TimeoutFreezeReason.MAINTENANCE, CancellationToken.None);
+        Assert.Equal(0, tx.TimeoutRemainingSeconds);
+
+        Assert.IsType<ApproveFlagOutcome.Success>(
+            await BuildSut().ApproveAsync(flag.Id, _admin.Id, null, CancellationToken.None));
+        var approved = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        Assert.Equal(TimeoutFreezeReason.MAINTENANCE, approved.TimeoutFreezeReason);
+        var window = approved.AcceptDeadline!.Value - _clock.GetUtcNow().UtcDateTime;
+        Assert.Equal((int)window.TotalSeconds, approved.TimeoutRemainingSeconds);
+
+        _clock.Advance(TimeSpan.FromHours(200));
+        await freeze.ResumeManyAsync(TimeoutFreezeReason.MAINTENANCE, CancellationToken.None);
+        var resumed = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == tx.Id);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime + window, resumed.AcceptDeadline);
+    }
+
     [Fact]
     public async Task Approve_TransactionFlag_PromotesFlaggedToCreated_AndSetsAcceptDeadline()
     {

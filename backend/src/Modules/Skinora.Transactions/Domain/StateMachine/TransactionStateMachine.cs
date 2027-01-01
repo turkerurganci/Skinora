@@ -1,5 +1,6 @@
 using Skinora.Shared.Enums;
 using Skinora.Shared.Exceptions;
+using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Entities;
 using Stateless;
 
@@ -88,6 +89,11 @@ public class TransactionStateMachine
         _transaction.EmergencyHoldByAdminId = adminId;
         _transaction.PreviousStatusBeforeHold = (int)_transaction.Status;
         _transaction.TimeoutFreezeReason = TimeoutFreezeReason.EMERGENCY_HOLD;
+
+        // T230 (⚠ PARA) — süre zaten durmuşsa (kesinti, bakım) saklanmış kalan
+        // süre ve donma anı korunur. Deadline alanı donma boyunca eskir; ondan
+        // yeniden hesaplamak geçen donma süresini taraftan keserdi.
+        if (_transaction.TimeoutFrozenAt is not null) return;
         _transaction.TimeoutFrozenAt = now;
 
         // Kalan süreyi, o state'te hangi deadline aktifse ondan hesapla
@@ -137,6 +143,31 @@ public class TransactionStateMachine
 
         ApplyCancellationFields(trigger, ctx);
         _machine.Fire(trigger);
+        CarryFreezeIntoNewState();
+    }
+
+    /// <summary>
+    /// T230 (⚠ PARA) — donma nedeni yeni aşamayı kapsamıyorsa (Steam kesintisi
+    /// ödeme süresini, ağ kesintisi teslim süresini durdurmaz) donma geçişle
+    /// biter ve yeni süre hemen yürür. Kapsıyorsa işlem donuk kalır; kalan
+    /// süreyi yeni aşamanın süresini kuran çağıran yeniler
+    /// (<see cref="FrozenPhaseWindow"/>). Başka bir süren kaynak yeni aşamayı
+    /// kapsıyorsa sağlık yoklaması işlemi yeniden dondurur (05 §4.4).
+    /// </summary>
+    private void CarryFreezeIntoNewState()
+    {
+        if (_transaction.TimeoutFreezeReason is not { } reason) return;
+
+        if (TimeoutFreezeReasonScopes.For(reason).Contains(_transaction.Status))
+        {
+            // Mutabakatın zaman aşımı yoktur; teslimden kalan süre burada anlamsız.
+            if (_transaction.Status == TransactionStatus.ITEM_DELIVERED) _transaction.TimeoutRemainingSeconds = 0;
+            return;
+        }
+
+        _transaction.TimeoutFrozenAt = null;
+        _transaction.TimeoutFreezeReason = null;
+        _transaction.TimeoutRemainingSeconds = null;
     }
 
     private void EnforceRowVersion()
