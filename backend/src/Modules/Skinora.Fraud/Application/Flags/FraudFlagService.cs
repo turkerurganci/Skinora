@@ -236,6 +236,10 @@ public sealed class FraudFlagService : IFraudFlagService
                 var limits = await _limits.GetAsync(cancellationToken);
                 transaction.AcceptDeadline = nowUtc + TimeSpan.FromMinutes(
                     limits.AcceptTimeoutMinutes ?? DefaultAcceptTimeoutMinutes);
+                // T230 (⚠ PARA) — a FLAGGED row has no deadline and freezes with
+                // 0 seconds; approved during a maintenance it would expire the
+                // moment the maintenance ends.
+                FrozenPhaseWindow.Renew(transaction, nowUtc);
 
                 finalTxStatus = transaction.Status;
             }

@@ -141,6 +141,34 @@ public class TransactionAcceptanceServiceTests : IntegrationTestBase
         Assert.Equal(BlockchainNetwork.TRON, persisted.Network);
     }
 
+    /// <summary>
+    /// T230 (⚠ PARA) — donmuşken kabul edilen ilan, satıcı onay süresinin
+    /// TAMAMINI alır; ilanın kalan 3 dakikası yeni aşamaya taşınmaz.
+    /// </summary>
+    [Theory]
+    [InlineData(TimeoutFreezeReason.MAINTENANCE)]
+    [InlineData(TimeoutFreezeReason.STEAM_OUTAGE)]
+    public async Task Accept_While_Frozen_Gives_The_Seller_The_Whole_Confirm_Window(TimeoutFreezeReason reason)
+    {
+        var transaction = await CreateTransactionAsync(BuyerIdentificationMethod.STEAM_ID, BuyerSteamId);
+        var frozenAt = _clock.GetUtcNow().UtcDateTime.AddMinutes(-5);
+        transaction.TimeoutFrozenAt = frozenAt;
+        transaction.TimeoutFreezeReason = reason;
+        transaction.TimeoutRemainingSeconds = 180;
+        await Context.SaveChangesAsync();
+
+        var outcome = await BuildSut().AcceptAsync(
+            _buyer.Id, transaction.Id, new AcceptTransactionRequest(ValidWallet2, BuyerTradeUrl), CancellationToken.None);
+        Assert.Equal(AcceptTransactionStatus.Accepted, outcome.Status);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        var window = persisted.SellerConfirmDeadline!.Value - _clock.GetUtcNow().UtcDateTime;
+        Assert.True(window > TimeSpan.FromMinutes(3));
+        Assert.Equal((int)window.TotalSeconds, persisted.TimeoutRemainingSeconds);
+        Assert.Equal(frozenAt, persisted.TimeoutFrozenAt);
+        Assert.Equal(reason, persisted.TimeoutFreezeReason);
+    }
+
     [Fact]
     public async Task Rejects_Accept_When_Buyer_Suspended()
     {

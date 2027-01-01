@@ -618,6 +618,63 @@ public class TransactionStateMachineTests
         Assert.Equal(0, transaction.TimeoutRemainingSeconds);
     }
 
+    /// <summary>
+    /// T230 (⚠ PARA) — 75 dakikası saklanmış, 30 dakikadır donuk işlem: bekletme
+    /// kalan süreyi eski bitişten yeniden hesaplamaz.
+    /// </summary>
+    [Theory]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED, TimeoutFreezeReason.STEAM_OUTAGE)]
+    public void ApplyEmergencyHold_OnAFrozenTransaction_KeepsTheStoredRemainder(
+        TransactionStatus status, TimeoutFreezeReason reason)
+    {
+        var transaction = NewTransactionWithAllRequiredFields(status);
+        var frozenAt = DateTime.UtcNow.AddMinutes(-30);
+        transaction.PaymentDeadline = DateTime.UtcNow.AddMinutes(45);
+        transaction.DeliveryDeadline = DateTime.UtcNow.AddMinutes(45);
+        transaction.TimeoutFrozenAt = frozenAt;
+        transaction.TimeoutFreezeReason = reason;
+        transaction.TimeoutRemainingSeconds = 75 * 60;
+
+        new TransactionStateMachine(transaction).ApplyEmergencyHold(Guid.NewGuid(), "Investigation");
+
+        Assert.Equal(75 * 60, transaction.TimeoutRemainingSeconds);
+        Assert.Equal(frozenAt, transaction.TimeoutFrozenAt);
+        Assert.Equal(TimeoutFreezeReason.EMERGENCY_HOLD, transaction.TimeoutFreezeReason);
+    }
+
+    /// <summary>
+    /// T230 — donma, yeni aşamayı kapsamıyorsa geçişle birlikte kalkar;
+    /// kapsıyorsa neden ve an aynı kalır.
+    /// </summary>
+    [Theory]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED, TransactionTrigger.ConfirmPayment, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, false)]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED, TransactionTrigger.ConfirmPayment, TimeoutFreezeReason.MAINTENANCE, true)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED, TransactionTrigger.DeliverItem, TimeoutFreezeReason.STEAM_OUTAGE, false)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED, TransactionTrigger.DeliverItem, TimeoutFreezeReason.MAINTENANCE, true)]
+    [InlineData(TransactionStatus.CREATED, TransactionTrigger.BuyerAccept, TimeoutFreezeReason.STEAM_OUTAGE, true)]
+    [InlineData(TransactionStatus.ACCEPTED, TransactionTrigger.SellerConfirmReady, TimeoutFreezeReason.STEAM_OUTAGE, false)]
+    [InlineData(TransactionStatus.ACCEPTED, TransactionTrigger.Timeout, TimeoutFreezeReason.MAINTENANCE, false)]
+    public void Transition_KeepsTheFreezeOnlyWhereItsReasonCoversTheNewState(
+        TransactionStatus from, TransactionTrigger trigger, TimeoutFreezeReason reason, bool staysFrozen)
+    {
+        var transaction = NewTransactionWithAllRequiredFields(from);
+        var frozenAt = DateTime.UtcNow.AddMinutes(-30);
+        transaction.TimeoutFrozenAt = frozenAt;
+        transaction.TimeoutFreezeReason = reason;
+        transaction.TimeoutRemainingSeconds = 60;
+
+        new TransactionStateMachine(transaction).Fire(trigger);
+
+        Assert.Equal(staysFrozen ? frozenAt : null, transaction.TimeoutFrozenAt);
+        Assert.Equal(staysFrozen ? reason : (TimeoutFreezeReason?)null, transaction.TimeoutFreezeReason);
+        // CK_Transactions_FreezeActive / FreezePassive.
+        Assert.Equal(staysFrozen, transaction.TimeoutRemainingSeconds is not null);
+        // Mutabakatın zaman aşımı yok: teslimden kalan saniye taşınmaz.
+        if (staysFrozen && transaction.Status == TransactionStatus.ITEM_DELIVERED)
+            Assert.Equal(0, transaction.TimeoutRemainingSeconds);
+    }
+
     [Fact]
     public void ApplyEmergencyHold_OnAcceptedState_DoesNotSetTimeoutRemainingSeconds()
     {

@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T230 (⚠ PARA): kesinti ve bakım sürerken süreler adil işler; doğrulaması bekliyor.
+
 **Önceki güncelleme:** 2027-01-01 — T225 (⚠ PARA): kesinti bitince durmuş süreler her durumda yeniden yürür; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — P2P kolu, ikinci kopya (⚠ PARA): T179, T198, T220, #460, #470 ve #468'in Ethereum yedek sağlayıcısı belgeleri pazar yeri kodu olmadan alındı; kopyanın doğrulaması bekliyor. İlk kopyanın doğrulaması geçti (#471).

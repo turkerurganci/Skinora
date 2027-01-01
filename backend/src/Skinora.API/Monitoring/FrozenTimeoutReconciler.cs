@@ -12,9 +12,11 @@ using Skinora.Transactions.Domain.Entities;
 namespace Skinora.API.Monitoring;
 
 /// <summary>
-/// T225 (⚠ PARA) — releases every timeout whose freeze reason no source keeps
-/// any more (02 §3.3, 05 §4.4). Run by <see cref="PlatformHealthProbeJob"/> on
-/// each probe.
+/// T225 / T230 (⚠ PARA) — keeps the frozen timeouts equal to what the live
+/// sources say (02 §3.3, 05 §4.4): releases what no source keeps any more and
+/// freezes what a live source covers. Run by <see cref="PlatformHealthProbeJob"/>
+/// on each probe; the admin's maintenance close and the end of an emergency hold
+/// ask the same class.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -39,15 +41,25 @@ namespace Skinora.API.Monitoring;
 /// it takes that source's reason and keeps its original remainder.
 /// </para>
 /// <para>
+/// <b>Late arrivals (T230).</b> The bulk freeze runs once, when the source
+/// starts. A transaction that enters a covered phase afterwards is frozen by the
+/// next probe with what is left then: at most one probe interval is lost, and a
+/// row that timed out before the probe stays cancelled. The same step repeats a
+/// freeze that failed.
+/// </para>
+/// <para>
 /// <b>Concurrency.</b> Release, hand-over and audit row commit together; the
 /// transactions' <c>RowVersion</c> lets one of two overlapping runs win and the
 /// other roll back. Any failure is logged and the next probe tries again.
 /// </para>
 /// </remarks>
-internal sealed class FrozenTimeoutReconciler
+public sealed class FrozenTimeoutReconciler : ITimeoutFreezeSourceReader
 {
     /// <summary><c>AuditLog.EntityType</c> of a release recorded here (06 §2.19).</summary>
     public const string AuditEntityType = "TimeoutFreeze";
+
+    /// <summary>A value the setting never holds; see <see cref="ReadMaintenanceAfterOpenWritesAsync"/>.</summary>
+    private const string ImpossibleValue = "lock-only";
 
     private static readonly FreezeSource[] Sources =
     [
@@ -76,8 +88,9 @@ internal sealed class FrozenTimeoutReconciler
     }
 
     /// <summary>
-    /// Releases what no source keeps frozen. Must run with no staged changes on
-    /// the context: a failed release clears the change tracker.
+    /// Releases what no source keeps frozen, then freezes what a live source
+    /// covers. Must run with no staged changes on the context: a failed step
+    /// clears the change tracker.
     /// </summary>
     /// <param name="healthy">Components that answered healthy on this probe.</param>
     /// <param name="recovered">
@@ -85,34 +98,28 @@ internal sealed class FrozenTimeoutReconciler
     /// caller's <c>PLATFORM_OUTAGE_DETECTED</c> row, so no second audit row is
     /// written for them.
     /// </param>
+    /// <param name="degraded">
+    /// Components whose outage started on this probe. The caller has just run
+    /// their bulk freeze; a failed one is repeated on the next probe.
+    /// </param>
     /// <returns>
     /// Released transactions per recovered component; <c>null</c> = the release
     /// failed and will be retried.
     /// </returns>
     public async Task<IReadOnlyDictionary<string, int?>> RunAsync(
-        IReadOnlySet<string> healthy, IReadOnlySet<string> recovered)
+        IReadOnlySet<string> healthy, IReadOnlySet<string> recovered, IReadOnlySet<string> degraded)
     {
         var releasedByComponent = recovered.ToDictionary(c => c, _ => (int?)null, StringComparer.Ordinal);
         try
         {
-            // The only query of a probe that finds nothing frozen.
-            var frozen = await _db.Set<Transaction>()
-                .AsNoTracking()
-                .Where(t => !t.IsDeleted
-                            && t.TimeoutFrozenAt != null
-                            && t.TimeoutFreezeReason != TimeoutFreezeReason.EMERGENCY_HOLD)
-                .Select(t => new { t.TimeoutFreezeReason, t.Network })
-                .Distinct()
-                .ToListAsync();
+            var (maintenance, frozen) = await ReadMaintenanceAndFrozenAsync();
 
             var ended = Sources
                 .Where(s => IsOutageOver(s, healthy)
                             && (IsRecovered(s, recovered)
-                                || frozen.Any(f => s.Covers(f.TimeoutFreezeReason, f.Network))))
+                                || frozen.Any(f => f.Reason == s.Reason && s.IsOnNetwork(f.Network))))
                 .ToList();
-            if (ended.Count == 0) return releasedByComponent;
 
-            var maintenance = await ReadMaintenanceReasonAsync();
             var releasedTotal = 0;
             foreach (var source in ended)
             {
@@ -124,7 +131,16 @@ internal sealed class FrozenTimeoutReconciler
                 releasedTotal += released ?? 0;
             }
 
-            if (releasedTotal > 0) await RefreezeIfMaintenanceOpenedAsync(maintenance);
+            // An admin may open a maintenance after the setting was read and
+            // before the release commits; its bulk freeze then skips the rows as
+            // already frozen. Read again after the commit, and waiting for a
+            // write still open, the setting shows every such case; a maintenance
+            // opened later freezes the released rows itself.
+            if (releasedTotal > 0) maintenance = await ReadMaintenanceAfterOpenWritesAsync();
+
+            await FreezeRunningAsync(LiveSources(maintenance)
+                .Where(s => s.Component is null || !degraded.Contains(s.Component))
+                .ToList());
         }
         catch (Exception ex)
         {
@@ -136,9 +152,96 @@ internal sealed class FrozenTimeoutReconciler
         return releasedByComponent;
     }
 
+    /// <summary>
+    /// T230 (⚠ PARA) — the admin closed the maintenance that froze with
+    /// <paramref name="reason"/>. Rows a detected outage still covers stay frozen
+    /// (handed to that outage when it has another reason), the rest are released.
+    /// Runs inside the caller's database transaction, after the setting was
+    /// written; a failure is the caller's to roll back.
+    /// </summary>
+    /// <returns>The number of released transactions.</returns>
+    public async Task<int> ReleaseClosedMaintenanceAsync(
+        TimeoutFreezeReason reason, CancellationToken cancellationToken)
+    {
+        var releasedTotal = 0;
+        foreach (var source in Sources.Where(s => s.Reason == reason && !IsInOutage(s)))
+        {
+            var (released, handedOver) = await ReleaseAsync(source, maintenance: null, cancellationToken);
+            releasedTotal += released;
+            if (handedOver > 0)
+            {
+                _logger.LogWarning(
+                    "Maintenance closed during an outage — {HandedOver} timeout(s) of {Source} stay frozen.",
+                    handedOver, source.Key);
+            }
+        }
+
+        return releasedTotal;
+    }
+
+    /// <inheritdoc/>
+    public async Task<TimeoutFreezeReason?> FindLiveReasonAsync(
+        Transaction transaction, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        var maintenance = await ReadMaintenanceReasonAsync(cancellationToken);
+        return LiveSources(maintenance)
+            .FirstOrDefault(s => s.Freezes(transaction.Status, transaction.Network))?.Reason;
+    }
+
+    private bool IsInOutage(FreezeSource source) =>
+        source.Component is not null && _state.IsInOutage(source.Component);
+
+    /// <summary>What keeps clocks stopped now: the admin's maintenance and every detected outage.</summary>
+    private List<FreezeSource> LiveSources(TimeoutFreezeReason? maintenance)
+    {
+        var live = Sources.Where(IsInOutage).ToList();
+        if (maintenance is { } reason) live.Insert(0, new FreezeSource(reason, Network: null, Component: null));
+        return live;
+    }
+
+    /// <summary>
+    /// T230 — freezes the running rows a live source covers. Costs one query per
+    /// probe while a source is live and writes only when there is such a row.
+    /// </summary>
+    private async Task FreezeRunningAsync(List<FreezeSource> live)
+    {
+        if (live.Count == 0) return;
+
+        var statuses = live.SelectMany(s => TimeoutFreezeReasonScopes.For(s.Reason)).Distinct().ToList();
+        var running = await _db.Set<Transaction>()
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted
+                        && !t.IsOnHold
+                        && t.TimeoutFrozenAt == null
+                        && statuses.Contains(t.Status))
+            .Select(t => new { t.Status, t.Network })
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var source in live)
+        {
+            if (running.RemoveAll(r => source.Freezes(r.Status, r.Network)) == 0) continue;
+            try
+            {
+                var frozen = source.Network is { } network
+                    ? await _freeze.FreezeManyAsync(source.Reason, network, CancellationToken.None)
+                    : await _freeze.FreezeManyAsync(source.Reason, CancellationToken.None);
+                _logger.LogInformation(
+                    "Froze {Count} timeout(s) that were running while {Source} is live.", frozen, source.Key);
+            }
+            catch (Exception ex)
+            {
+                _db.ChangeTracker.Clear();
+                _logger.LogError(
+                    ex, "Freezing the running timeouts of {Source} failed — the next probe tries again.", source.Key);
+            }
+        }
+    }
+
     private bool IsOutageOver(FreezeSource source, IReadOnlySet<string> healthy) =>
         source.Component is null
-        || (healthy.Contains(source.Component) && !_state.IsInOutage(source.Component));
+        || (healthy.Contains(source.Component) && !IsInOutage(source));
 
     private static bool IsRecovered(FreezeSource source, IReadOnlySet<string> recovered) =>
         source.Component is not null && recovered.Contains(source.Component);
@@ -150,10 +253,7 @@ internal sealed class FrozenTimeoutReconciler
         {
             await using var dbTx = await _db.Database.BeginTransactionAsync();
 
-            var handedOver = await HandOverAsync(source, maintenance);
-            var released = source.Network is { } network
-                ? await _freeze.ResumeManyAsync(source.Reason, network, CancellationToken.None)
-                : await _freeze.ResumeManyAsync(source.Reason, CancellationToken.None);
+            var (released, handedOver) = await ReleaseAsync(source, maintenance, CancellationToken.None);
 
             if (released > 0 && writeAudit)
             {
@@ -200,19 +300,26 @@ internal sealed class FrozenTimeoutReconciler
         }
     }
 
+    /// <summary>Hands over what another live source covers and releases the rest; the caller owns the transaction.</summary>
+    private async Task<(int Released, int HandedOver)> ReleaseAsync(
+        FreezeSource source, TimeoutFreezeReason? maintenance, CancellationToken cancellationToken)
+    {
+        var handedOver = await HandOverAsync(source, maintenance, cancellationToken);
+        var released = source.Network is { } network
+            ? await _freeze.ResumeManyAsync(source.Reason, network, cancellationToken)
+            : await _freeze.ResumeManyAsync(source.Reason, cancellationToken);
+        return (released, handedOver);
+    }
+
     /// <summary>
     /// Gives the rows another live source covers that source's reason. Stamp
     /// and remainder stay, so nothing is lost or added on the way.
     /// </summary>
-    private async Task<int> HandOverAsync(FreezeSource ended, TimeoutFreezeReason? maintenance)
+    private async Task<int> HandOverAsync(
+        FreezeSource ended, TimeoutFreezeReason? maintenance, CancellationToken cancellationToken)
     {
-        var live = Sources
-            .Where(s => s.Component is not null && _state.IsInOutage(s.Component))
-            .ToList();
-        if (maintenance is { } reason) live.Insert(0, new FreezeSource(reason, Network: null, Component: null));
-
         var handedOver = 0;
-        foreach (var source in live)
+        foreach (var source in LiveSources(maintenance))
         {
             var statuses = TimeoutFreezeReasonScopes.For(source.Reason);
             var rows = await source.OnNetwork(ended.OnNetwork(_db.Set<Transaction>()))
@@ -220,11 +327,11 @@ internal sealed class FrozenTimeoutReconciler
                             && t.TimeoutFrozenAt != null
                             && t.TimeoutFreezeReason == ended.Reason
                             && statuses.Contains(t.Status))
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
             if (rows.Count == 0) continue;
 
             foreach (var row in rows) row.TimeoutFreezeReason = source.Reason;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
             handedOver += rows.Count;
         }
 
@@ -232,32 +339,68 @@ internal sealed class FrozenTimeoutReconciler
     }
 
     /// <summary>
-    /// An admin may open a maintenance after the setting was read and before the
-    /// release commits; its bulk freeze then skips the rows as already frozen.
-    /// Read after the commit, the setting shows every such case — and a
-    /// maintenance opened later freezes the released rows itself.
+    /// The maintenance and the distinct reasons of the frozen rows, in one
+    /// command: it is the whole cost of a probe that finds no live source and
+    /// nothing frozen.
     /// </summary>
-    private async Task RefreezeIfMaintenanceOpenedAsync(TimeoutFreezeReason? before)
+    private async Task<(TimeoutFreezeReason? Maintenance, List<FrozenGroup> Frozen)> ReadMaintenanceAndFrozenAsync()
     {
-        var now = await ReadMaintenanceReasonAsync();
-        if (now is { } opened && opened != before)
-            await _freeze.FreezeManyAsync(opened, CancellationToken.None);
+        var frozenRows = _db.Set<Transaction>()
+            .Where(t => !t.IsDeleted
+                        && t.TimeoutFrozenAt != null
+                        && t.TimeoutFreezeReason != TimeoutFreezeReason.EMERGENCY_HOLD)
+            .Select(t => new FrozenGroup { Reason = t.TimeoutFreezeReason, Network = t.Network })
+            .Distinct();
+
+        var rows = await MaintenanceSettings()
+            .Select(s => new { s.Key, s.Value, Frozen = frozenRows.ToList() })
+            .ToListAsync();
+
+        // Both settings are seeded; without them nothing would carry the frozen rows.
+        return rows.Count == 0
+            ? (null, await frozenRows.ToListAsync())
+            : (MaintenanceReason(rows.ToDictionary(r => r.Key, r => r.Value)), rows[0].Frozen);
     }
 
     /// <summary>The reason the admin's open maintenance freezes with; <c>null</c> = none.</summary>
-    private async Task<TimeoutFreezeReason?> ReadMaintenanceReasonAsync()
-    {
-        // Read from the table, not from the 30-second public cache.
-        var values = await _db.Set<SystemSetting>()
-            .AsNoTracking()
-            .Where(s => s.Key == AdminMaintenanceService.KeyActive || s.Key == AdminMaintenanceService.KeyType)
-            .ToDictionaryAsync(s => s.Key, s => s.Value);
+    private async Task<TimeoutFreezeReason?> ReadMaintenanceReasonAsync(CancellationToken cancellationToken) =>
+        MaintenanceReason(await MaintenanceSettings()
+            .ToDictionaryAsync(s => s.Key, s => s.Value, cancellationToken));
 
-        return values.TryGetValue(AdminMaintenanceService.KeyActive, out var raw)
-            && bool.TryParse(raw, out var active) && active
-            && values.TryGetValue(AdminMaintenanceService.KeyType, out var type) && type is not null
-                ? AdminMaintenanceService.FreezeReasonFor(type)
-                : null;
+    /// <summary>
+    /// T230 — <see cref="ReadMaintenanceReasonAsync"/> that first waits for an
+    /// admin who has written the setting and not committed yet. With
+    /// <c>READ_COMMITTED_SNAPSHOT</c> on (EF turns it on in a database it
+    /// creates) a plain read does not wait and returns the old value. An UPDATE
+    /// locks the row it examines under either setting; this one matches nothing,
+    /// so the row and its <c>RowVersion</c> do not change.
+    /// </summary>
+    private async Task<TimeoutFreezeReason?> ReadMaintenanceAfterOpenWritesAsync()
+    {
+        await _db.Set<SystemSetting>()
+            .Where(s => s.Key == AdminMaintenanceService.KeyActive && s.Value == ImpossibleValue)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.UpdatedAt, s => s.UpdatedAt));
+        return await ReadMaintenanceReasonAsync(CancellationToken.None);
+    }
+
+    // Read from the table, not from the 30-second public cache.
+    private IQueryable<SystemSetting> MaintenanceSettings() =>
+        _db.Set<SystemSetting>()
+            .AsNoTracking()
+            .Where(s => s.Key == AdminMaintenanceService.KeyActive || s.Key == AdminMaintenanceService.KeyType);
+
+    private static TimeoutFreezeReason? MaintenanceReason(Dictionary<string, string?> settings) =>
+        settings.TryGetValue(AdminMaintenanceService.KeyActive, out var raw)
+        && bool.TryParse(raw, out var active) && active
+        && settings.TryGetValue(AdminMaintenanceService.KeyType, out var type) && type is not null
+            ? AdminMaintenanceService.FreezeReasonFor(type)
+            : null;
+
+    /// <summary>One freeze reason on one network (<c>null</c> before the acceptance).</summary>
+    private sealed record FrozenGroup
+    {
+        public TimeoutFreezeReason? Reason { get; init; }
+        public BlockchainNetwork? Network { get; init; }
     }
 
     /// <summary>What one source freezes: a reason, on one network or on all.</summary>
@@ -271,8 +414,12 @@ internal sealed class FrozenTimeoutReconciler
                 : new(TimeoutFreezeReason.STEAM_OUTAGE, Network: null, component);
 
         // A row without a network is TRON (06 §1.4), as in TimeoutFreezeService.
-        public bool Covers(TimeoutFreezeReason? reason, BlockchainNetwork? network) =>
-            reason == Reason && (Network is null || (network ?? BlockchainNetwork.TRON) == Network);
+        public bool IsOnNetwork(BlockchainNetwork? network) =>
+            Network is null || (network ?? BlockchainNetwork.TRON) == Network;
+
+        /// <summary>Whether this source stops the clock of a row in that state and network.</summary>
+        public bool Freezes(TransactionStatus status, BlockchainNetwork? network) =>
+            IsOnNetwork(network) && TimeoutFreezeReasonScopes.For(Reason).Contains(status);
 
         public IQueryable<Transaction> OnNetwork(IQueryable<Transaction> query)
         {

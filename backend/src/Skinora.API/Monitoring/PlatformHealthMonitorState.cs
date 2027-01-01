@@ -151,7 +151,6 @@ public sealed class PlatformHealthMonitorState
             {
                 var wasOutage = health.InOutage;
                 health.ConsecutiveFailures = 0;
-                health.FreezePending = false;
                 health.InOutage = false;
                 return wasOutage ? HealthTransition.Recovered : HealthTransition.None;
             }
@@ -204,27 +203,6 @@ public sealed class PlatformHealthMonitorState
         }
     }
 
-    /// <summary>
-    /// T225 — remembers whether the freeze of the current outage still has to be
-    /// applied (the bulk call failed). Cleared by a healthy probe.
-    /// </summary>
-    public void SetFreezePending(string component, bool pending)
-    {
-        lock (_lock)
-        {
-            if (_state.TryGetValue(component, out var health)) health.FreezePending = pending;
-        }
-    }
-
-    /// <summary>True while the component is in an outage whose freeze failed (T225).</summary>
-    public bool IsFreezePending(string component)
-    {
-        lock (_lock)
-        {
-            return _state.TryGetValue(component, out var health) && health.InOutage && health.FreezePending;
-        }
-    }
-
     /// <summary>Current consecutive-failure count for the component (0 if unknown/healthy).</summary>
     public int ConsecutiveFailures(string component)
     {
@@ -268,7 +246,6 @@ public sealed class PlatformHealthMonitorState
         public DateTime? FailingSince;
         public int ConsecutiveFailures;
         public bool InOutage;
-        public bool FreezePending;
         public bool? LastHealthy;
     }
 }

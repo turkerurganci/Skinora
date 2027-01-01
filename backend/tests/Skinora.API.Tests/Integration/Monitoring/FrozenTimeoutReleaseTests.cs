@@ -38,7 +38,7 @@ namespace Skinora.API.Tests.Integration.Monitoring;
 /// Hangfire taklit. Her yoklama üretimdeki gibi kendi context'iyle koşar;
 /// "yeniden başlatma" bellekteki durumun sıfırlanmasıdır.
 /// </summary>
-public class FrozenTimeoutReleaseTests : IntegrationTestBase
+public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
 {
     static FrozenTimeoutReleaseTests()
     {
@@ -548,6 +548,9 @@ public class FrozenTimeoutReleaseTests : IntegrationTestBase
     private TimeoutFreezeService BuildFreeze(AppDbContext db) =>
         new(db, _scheduler, new TimeoutSchedulingService(db, _scheduler, _clock), _clock);
 
+    private FrozenTimeoutReconciler BuildReconciler(AppDbContext db) =>
+        new(db, BuildFreeze(db), new AuditLogger(db, _clock), _state, NullLogger.Instance);
+
     private AppDbContext OpenContext(IInterceptor? interceptor = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString);
@@ -555,19 +558,20 @@ public class FrozenTimeoutReleaseTests : IntegrationTestBase
         return new AppDbContext(options.Options);
     }
 
-    private async Task OpenMaintenanceAsync(string type) =>
+    private async Task OpenMaintenanceAsync(string type, IInterceptor? interceptor = null) =>
         await WithMaintenanceServiceAsync(s => s.FreezeAsync(
-            _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None));
+            _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None), interceptor);
 
     private async Task CloseMaintenanceAsync() =>
         await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None));
 
-    private async Task WithMaintenanceServiceAsync(Func<AdminMaintenanceService, Task> action)
+    private async Task WithMaintenanceServiceAsync(
+        Func<AdminMaintenanceService, Task> action, IInterceptor? interceptor = null)
     {
-        await using var db = OpenContext();
+        await using var db = OpenContext(interceptor);
         using var cache = new MemoryCache(new MemoryCacheOptions());
         await action(new AdminMaintenanceService(
-            db, BuildFreeze(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState()));
+            db, BuildFreeze(db), BuildReconciler(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState()));
     }
 
     private async Task<int> RunRestartRecoveryAsync()
@@ -705,16 +709,28 @@ public class FrozenTimeoutReleaseTests : IntegrationTestBase
 
         public TimeSpan? LastPaymentDelay { get; private set; }
 
+        public int PaymentSchedules { get; private set; }
+
+        public List<string> Deleted { get; } = [];
+
         public string Schedule<T>(Expression<Action<T>> methodCall, TimeSpan delay)
         {
             if (++_calls == _failOnCall) throw new InvalidOperationException("Simulated scheduler failure.");
-            if (typeof(T) == typeof(ITimeoutExecutor)) LastPaymentDelay = delay;
+            if (typeof(T) == typeof(ITimeoutExecutor))
+            {
+                LastPaymentDelay = delay;
+                PaymentSchedules++;
+            }
             return Guid.NewGuid().ToString("N");
         }
 
         public string Enqueue<T>(Expression<Action<T>> methodCall) => Guid.NewGuid().ToString("N");
 
-        public bool Delete(string jobId) => true;
+        public bool Delete(string jobId)
+        {
+            Deleted.Add(jobId);
+            return true;
+        }
 
         public void AddOrUpdateRecurring<T>(string jobId, Expression<Action<T>> methodCall, string cronExpression) { }
     }

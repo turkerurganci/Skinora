@@ -407,13 +407,24 @@ builder.Services.AddHostedService<RetentionJobsRegistrar>();
 
 // WP16 — platform health probe (05 §4.4, 02 §3.3). Periodic Hangfire job sweeps
 // the Steam + blockchain sidecar /health endpoints and raises an admin alert
-// (in-app + audit) on each outage / recovery transition. Backlog WP1 (T50) added
-// the automatic bulk timeout freeze/resume on those same edges per 02 §3.3; the
-// admin's manual maintenance freeze (WP7) still works. Single-instance MVP state
-// (Redis scale-out is post-MVP, PRE_F6_PLAN §3).
+// (in-app + audit) on each outage / recovery transition. Every probe also compares
+// the frozen timeouts with the live outages and the admin's open maintenance (WP7):
+// it releases what nothing keeps any more and freezes what runs inside a live one
+// (02 §3.3, 05 §4.4; T225, T230). Single-instance MVP state (Redis scale-out is
+// post-MVP, PRE_F6_PLAN §3).
 builder.Services.Configure<HealthProbeOptions>(
     builder.Configuration.GetSection(HealthProbeOptions.SectionName));
 builder.Services.AddSingleton<PlatformHealthMonitorState>();
+// T230 (⚠ PARA) — the same decision for the admin's maintenance close and for a
+// transaction leaving an emergency hold during an outage.
+builder.Services.AddScoped(sp => new FrozenTimeoutReconciler(
+    sp.GetRequiredService<AppDbContext>(),
+    sp.GetRequiredService<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeService>(),
+    sp.GetRequiredService<Skinora.Platform.Application.Audit.IAuditLogger>(),
+    sp.GetRequiredService<PlatformHealthMonitorState>(),
+    sp.GetRequiredService<ILogger<FrozenTimeoutReconciler>>()));
+builder.Services.AddScoped<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeSourceReader>(
+    sp => sp.GetRequiredService<FrozenTimeoutReconciler>());
 // T148 — per-network health (05 §3.3a): the network availability check
 // (07 §7.4 supportedNetworks) reads which network's service is in an outage
 // from the probe's state. Replaces the always-healthy default the

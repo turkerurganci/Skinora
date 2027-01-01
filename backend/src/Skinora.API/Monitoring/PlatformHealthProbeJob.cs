@@ -38,7 +38,8 @@ namespace Skinora.API.Monitoring;
 /// rows to <see cref="FrozenTimeoutReconciler"/>, which releases those whose
 /// reason neither an outage nor the admin's open maintenance keeps — so a
 /// restart, a failed release or a maintenance type change cannot leave a clock
-/// stopped. A failed freeze is repeated while the outage lasts.
+/// stopped. T230 — the same step freezes a transaction that enters a covered
+/// phase while the source is live, and repeats a freeze that failed.
 /// </para>
 /// <para>
 /// <b>Per network (T148 — 05 §3.3a "Sağlık ve dondurma", 11 §6.2 FK8-6).</b>
@@ -111,14 +112,7 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
             if (transition != HealthTransition.None) transitions.Add((component, transition));
 
             if (transition == HealthTransition.Degraded)
-            {
                 affected[component] = await TryFreezeAsync(component);
-            }
-            else if (_state.IsFreezePending(component))
-            {
-                // T225 — the freeze of this outage failed earlier.
-                await TryFreezeAsync(component);
-            }
         }
 
         // WP1 (T50) / T225 — every freeze and release runs BEFORE the first alert
@@ -130,9 +124,12 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
         // the next tick cannot double-apply.
         var released = await _reconciler.RunAsync(
             healthy: probed.Where(p => p.Healthy).Select(p => p.Component).ToHashSet(StringComparer.Ordinal),
-            recovered: transitions.Where(t => t.Transition == HealthTransition.Recovered)
-                .Select(t => t.Component).ToHashSet(StringComparer.Ordinal));
+            recovered: ComponentsWith(HealthTransition.Recovered),
+            degraded: ComponentsWith(HealthTransition.Degraded));
         foreach (var (component, count) in released) affected[component] = count;
+
+        HashSet<string> ComponentsWith(HealthTransition transition) => transitions
+            .Where(t => t.Transition == transition).Select(t => t.Component).ToHashSet(StringComparer.Ordinal);
 
         foreach (var (component, transition) in transitions)
         {
@@ -224,24 +221,21 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
     /// </summary>
     /// <remarks>
     /// A failure is logged and swallowed on purpose: the alert must still reach
-    /// the admins. T225 — it is also remembered, and the freeze is repeated on
-    /// every probe of this outage until it succeeds.
+    /// the admins. The next probes find the rows still running and freeze them
+    /// (<see cref="FrozenTimeoutReconciler"/>).
     /// </remarks>
     private async Task<int?> TryFreezeAsync(string component)
     {
         try
         {
             // T148 — a network outage freezes only that network's transactions.
-            var frozen = PlatformComponents.TryGetNetwork(component, out var network)
+            return PlatformComponents.TryGetNetwork(component, out var network)
                 ? await _freeze.FreezeManyAsync(
                     TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, network, CancellationToken.None)
                 : await _freeze.FreezeManyAsync(TimeoutFreezeReason.STEAM_OUTAGE, CancellationToken.None);
-            _state.SetFreezePending(component, pending: false);
-            return frozen;
         }
         catch (Exception ex)
         {
-            _state.SetFreezePending(component, pending: true);
             // What the failed attempt left on the tracker must not reach the
             // alert's SaveChanges.
             _db.ChangeTracker.Clear();

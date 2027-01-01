@@ -239,6 +239,58 @@ public class TransactionReadinessServiceTests : IntegrationTestBase
         Assert.False(string.IsNullOrEmpty(persisted.PaymentTimeoutJobId));
     }
 
+    /// <summary>
+    /// T230 (⚠ PARA) — bakımda donmuşken verilen satıcı onayı ödeme süresinin
+    /// tamamını açar; süre donuk kaldığı için ödeme işi de kurulmaz.
+    /// </summary>
+    [Fact]
+    public async Task Confirm_While_Frozen_By_Maintenance_Keeps_The_Whole_Payment_Window_Without_Jobs()
+    {
+        var transaction = await CreateFrozenAcceptedTransactionAsync(TimeoutFreezeReason.MAINTENANCE);
+
+        var outcome = await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+        Assert.Equal(ConfirmReadyStatus.Confirmed, outcome.Status);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(TimeoutFreezeReason.MAINTENANCE, persisted.TimeoutFreezeReason);
+        Assert.Equal(1440 * 60, persisted.TimeoutRemainingSeconds);
+        Assert.Null(persisted.PaymentTimeoutJobId);
+        Assert.Null(persisted.TimeoutWarningJobId);
+        Assert.Empty(_scheduler.Scheduled);
+    }
+
+    /// <summary>
+    /// T230 — Steam kesintisi ödeme süresini durdurmaz: aşama değişince donma
+    /// kalkar, yeni süre hemen yürür.
+    /// </summary>
+    [Fact]
+    public async Task Confirm_While_Frozen_By_A_Steam_Outage_Starts_The_Payment_Window_At_Once()
+    {
+        var transaction = await CreateFrozenAcceptedTransactionAsync(TimeoutFreezeReason.STEAM_OUTAGE);
+
+        await BuildSut().ConfirmReadyAsync(_seller.Id, transaction.Id, CancellationToken.None);
+
+        var persisted = await Context.Set<Transaction>().AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Null(persisted.TimeoutFrozenAt);
+        Assert.Null(persisted.TimeoutFreezeReason);
+        Assert.Null(persisted.TimeoutRemainingSeconds);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime.AddMinutes(1440), persisted.PaymentDeadline);
+        Assert.NotNull(persisted.PaymentTimeoutJobId);
+    }
+
+    private async Task<Transaction> CreateFrozenAcceptedTransactionAsync(TimeoutFreezeReason reason)
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        await using var ctx = CreateContext();
+        var tracked = await ctx.Set<Transaction>().SingleAsync(t => t.Id == transaction.Id);
+        tracked.TimeoutFrozenAt = _clock.GetUtcNow().UtcDateTime.AddMinutes(-5);
+        tracked.TimeoutFreezeReason = reason;
+        tracked.TimeoutRemainingSeconds = 180;
+        await ctx.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+        return tracked;
+    }
+
     // ---------- AC: cache-free inventory read ----------
 
     [Fact]
