@@ -99,6 +99,11 @@ public class RestartRecoveryServiceTests : IntegrationTestBase
         var t3 = NewActive(TransactionStatus.PAYMENT_RECEIVED, deliveryDeadline: nowUtc.AddMinutes(12), buyerId: b3);
         Context.Set<Transaction>().AddRange(t1, t2, t3);
         await Context.SaveChangesAsync();
+        // The context stamps the real time, which is after this test's clock; the
+        // listing is older than the outage (T229: a later one lost nothing).
+        await Context.Set<Transaction>().Where(t => t.Id == t1.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.CreatedAt, nowUtc.AddDays(-1)));
+        Context.ChangeTracker.Clear();
 
         var sut = BuildSut(recoveryThresholdSeconds: 60);
         var result = await sut.RunAsync(CancellationToken.None);
