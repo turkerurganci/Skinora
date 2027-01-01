@@ -981,7 +981,7 @@ ORDER  BY SettlementEscalationReason, SettlementEscalatedAt;
 - **T158'den sonra ayrılan depozitler** kesintiden etkilenmez: backend her depozitin türetildiği andaki `finalized` bloğu (`PaymentAddresses.MonitorFromBlock`) saklar ve her izleme başlatmasında (dakikada bir yeniden kurma, iptal sonrası devir, açılış kurtarması) servise gönderir; servis depoziti o bloktan itibaren, sıfır bakiye tabanıyla okur.
 - **İki şerit (T158 düzeltme turu, yönetici kararı — ⚠ PARA):** yeniden başlatmadan sonra her depozitin son ~24 saati (7.200 blok; taze depozitte yalnız kendi başlangıç bloğundan sonrası) **canlı şeritte** her tikte okunur — taze ödeme T158 öncesi kadar hızlı bildirilir (ölçüm: 15 sn), geçmiş ne kadar uzun olursa olsun. Başlangıç bloğundan oraya kadar olan geçmiş **tarih şeridinde**, arka planda, tikin yalnız ilk yarısında okunur. **Bedel artık her yeniden başlatmada taze ödemeye değil, yalnız bu arka plan okumasına düşer:** 30 günlük bir iptal sonrası depozitin geçmişi tempolu (200 CU/s, 10 blokluk aralık) ~7,4 sa, 8 günlük bir depozitinki ~1,9 sa sürer; maliyet aynıdır (30 günde ≈ 216.000 blok ≈ 43.200 `eth_getLogs` ≈ 2,6 M CU — Alchemy Free aylık 30 M CU; kota planlamasında sayın). Bu sürede o depozitin eski geçmişindeki bir geç ödeme geç bildirilir (kaybolmaz) ve depozit saatlik mutabakata girmez. İzleyin: `skinora_ethereum_monitor_history_deposits` (geçmişi okunan depozit sayısı) sıfıra inince arka plan okuması bitmiştir; `skinora_ethereum_monitor_catch_up_deposits` canlı şeridin geri okumasıdır (dakikalar).
 - **T158'den önce ayrılmış depozitler** (`MonitorFromBlock` NULL) eski kurala bağlıdır: yeniden başlatmadan sonra yalnız `ETHEREUM_MONITOR_RESTART_LOOKBACK_BLOCKS` (7.200 ≈ 24 sa) geri okunur. Kesinti daha uzunsa değeri kesinti süresini kapsayacak kadar büyütüp servisi yeniden başlatın (§B), iş bitince eski değere döndürün.
-- **İptal sonrası izleme (T178):** backend, 30 günlük pencerede olan iptal sonrası adresleri dakikada bir servise yeniden kaydeder (`EnsurePostCancelMonitorJob`). Servis tek başına yeniden başlarsa izleme en geç bir dakikada döner; **backend'i yeniden başlatmak gerekmez.** Pencerenin sonu servis kapalıyken geçtiyse adres yeniden kurulmaz, satır `STOPPED` olur.
+- **İptal sonrası izleme (T178):** backend, 30 günlük pencerede olan iptal sonrası adresleri dakikada bir servise yeniden kaydeder (`EnsurePostCancelMonitorJob`). Servis tek başına yeniden başlarsa izleme en geç bir dakikada döner; **backend'i yeniden başlatmak gerekmez.** Pencerenin sonu servis kapalıyken geçtiyse adres yeniden kurulmaz, satır `STOPPED` olur; o arada para gelmiş olabilir, §V.2 ile bakılır.
 - **Yeniden başlatmanın bedeli (T178'de sahte zincirle sayıldı):** Ethereum'da 10 blok başına 2 `eth_getLogs`; bedeli en eski depozit belirler, adres sayısı değil (sorgu başına 1.000 adrese kadar). En eski iptal 30 günlükse yukarıdaki ≈ 43.200 istek ≈ 2,6 M CU, **her Ethereum servisi yeniden başlatmasında** (hesap; aylık 30 M CU kotanın ~%9'u). Servis çalışırken ek istek yoktur. **`ethereum-quota-projection` yeniden başlatmadan sonra bir güne kadar çalabilir:** alarm son 24 saati 30'la çarpar, bu ise bir kerelik okumadır; aylık toplama sağlayıcı panelinden bakın. Servis art arda çöküp kalkıyorsa önce durdurun, sonra nedenini arayın. TRON'da yeniden başlatma, adres başına 2 liste isteği ve eski transfer başına 1 olay sorgusudur; sonrası olağan sıklıktır.
 
 ### J.4 Yanlış EVM ağına gelen para — elle kurtarma (08 §3.0 "Yanlış ağ", K6/K7)
@@ -1017,7 +1017,7 @@ Sweep olmuş bir Ethereum işleminin alıcı iadesi (`BUYER_REFUND` — mutabaka
 
 Servis hiçbir gas miktarını sabit varsaymaz (yönetici kararı, ⚠ PARA; 08 §3.7.5 "Uygulandı (T159a)"): token gönderimi `eth_estimateGas` + %10, yakıt yakıt cüzdanından depozite 1 wei'lik düz ETH gönderiminin tahmini (depozitin hesap durumu dahil); ücret tavanı bu tahminlere bölüşülür. Sebep: T159 Sepolia provasında boş hesaba ETH 204.600 gas tuttu, sabit 21.000'lik yakıt zincirde geri döndü.
 
-1. **`GAS_ESTIMATE_UNAVAILABLE` (satır `PENDING`, ErrorMessage'da kod):** düğüm tahmini veremedi (`header not found`, `block not found`, taşıma arızası). Kendiliğinden geçer — backend dakikada bir yeniden sorar, deneme hakkı harcanmaz. 3 saati aşarsa `ethereum-transfer-wait` çalar: servis log'unda "could not be estimated" satırının sebebi; sağlayıcıysa `ETHEREUM_RPC_PRIMARY_URL`'i değiştirin (§J.2 `ethereum-rpc-latency-high` ile aynı yol). Yakıt tahmini yakıt cüzdanında en az 1 wei ister: yakıt cüzdanı tamamen boşsa tahmin de düşer (önce `ethereum-wallet-eth-low` çalmış olur — §D adım 8).
+1. **`GAS_ESTIMATE_UNAVAILABLE` (satır `PENDING`, ErrorMessage'da kod):** düğüm tahmini veremedi (`header not found`, `block not found`, taşıma arızası). Kendiliğinden geçer — backend dakikada bir yeniden sorar, deneme hakkı harcanmaz. 3 saati aşarsa `ethereum-transfer-wait` çalar: servis log'unda "could not be estimated" satırının sebebi; sağlayıcıysa `ETHEREUM_RPC_PRIMARY_URL`'i değiştirin (§J.2 `ethereum-rpc-latency-high` ile aynı yol). Yakıt tahmini yakıt cüzdanında en az 1 wei ister: yakıt cüzdanı tamamen boşsa tahmin de düşer (önce `ethereum-wallet-eth-low` çalmış olur — §V.5).
 2. **`GAS_ESTIMATE_ABNORMAL` + `ethereum-gas-estimate-abnormal` (critical):** tahmin 21.000'in altında ya da 1.000.000'un üstünde. İmza yok. Sırayla: (a) log'daki `leg` ve `estimate`; (b) `leg="token"` ise USDT / USDC kontratı değişti mi (Etherscan'de proxy / implementation olayı, Tether / Circle duyurusu) — değiştiyse gönderimleri durdurun ve yöneticiye bildirin; (c) aynı çağrıyı ikinci sağlayıcıya elle sorun (`eth_estimateGas`, aynı gönderen / alıcı / calldata) — yalnız biri anormalse sağlayıcıyı değiştirin; (d) ağ bir hard fork'la gas tarifesini değiştirdiyse ve gerçek tahmin 1.000.000'u geçiyorsa bu sınır kod sabitidir (`MAX_GAS_ESTIMATE`), değiştirmek yönetici kararıdır. Sınır geçince satırlar kendiliğinden ilerler.
 3. **Tavanın üstünde bekleme (`FEE_ABOVE_CAP`):** gas pahalılaşınca (yeni hesaba yakıt, ilk kez token alan adres) aynı 0,50 $ tavanı daha az gas başı fiyata izin verir; gönderim ücret düşünce kendiliğinden çıkar. **Sepolia provası:** Sepolia'nın bahşiş medyanı ~1 gwei'dir (taban 16 wei) — yeni depozitten sweep ≈ 0,61 $, ilk kez alan adrese iade ≈ 0,89 $ tutar ve 0,50 $ tavanında bekler. Provada `blockchain.ethereum.fee_cap_usd_per_transfer`'i geçici olarak `1.00` yapın, prova bitince `0.50`'ye döndürüp veritabanından teyit edin. Mainnet'te bugünkü bahşişle (~0,01 gwei) aynı akış ~0,01 $'dır.
 4. **Elle müdahale gerekmez:** T159 provasındaki geçici çareler (depozite elle ETH, alıcı adresine önceden token) artık gereksizdir. Bir depozite dışarıdan ETH gönderilirse servis onu depozitin kendi ETH'si sayar (yakıt 21.000 gas'a düşer) ve `ethereum-deposit-native-eth` çalar — yapmayın.
@@ -1926,7 +1926,7 @@ Belirsiz iade, depozit iade günlük tavanına (§M.4) sayılmaya devam eder.
 
 **Toplamayı bekleyen alıcı iadesi (T220, alarm `admin-money-alarm-raised`, `kind="refund-waits-for-sweep"`).** TRON'da toplama yoldayken gelen alıcı iadesi bekler (satır `PENDING`, `SWEEP_IN_FLIGHT`). Olağan süre birkaç dakikadır; alarm bir saatte çalar. İşlemin `SWEEP` satırına bakın:
 - **`PENDING`:** toplama gönderilemiyor; nedeni satırın `ErrorMessage`'ındadır. Gidince iade kendiliğinden yürür.
-- **`DETECTED`:** hash'i Tronscan'de açın. Kesinleşmişse iade birkaç dakikada yürür. Zincirde **yoksa** toplama düşmüştür ve satır kendiliğinden değişmez: `Status`'u elle değiştirmeyin, proje sahibine bildirin (para depozittedir).
+- **`DETECTED`:** hash'i Tronscan'de açın. Kesinleşmişse iade birkaç dakikada yürür. Zincirde **yoksa** toplama düşmüştür ve satır kendiliğinden değişmez: §V.1 (24 saat bekleme, iki kişi). `Status`'u kendi SQL'inizle değiştirmeyin; para depozittedir.
 
 **İki kez yazılmış olabilecek gelen transfer (T220, ⚠ PARA; alarm `kind="incoming-transfer-index-unresolved"`, admin bildirimi yoktur).** Backend günlüğünde işlemin hash'i yazar:
 - **`Transfer HELD`:** transfer kaydedilmedi, TRON servisi onu bekletiyor ve kendiliğinden yeniden bildiriyor (`tron-incoming-transfer-held` da çalar). İki saat içinde sönmezse hash'i Tronscan'de açın; işlem kesinleşmişse ve düğüm hâlâ tanımıyorsa TronGrid'e bakın (§P.7). TRON servisini yeniden başlatmak zararsızdır.
@@ -3049,3 +3049,95 @@ Arşiv kullanıcı verisi (IP, hesap kimliği) taşır: yalnız yöneticinin oku
 - Süreyi değiştirmek: `retention_period`. Kısaltmak yine geri alınamaz bir silmedir, 1. adımdan başlayın.
 
 **Doğrulanmadı:** sunucuda koşulmadı. Ayar gerçek imajla denendi: 8 günlük log silindi, 6 günlük kaldı; eski ayarla hiçbiri silinmedi.
+
+---
+
+## V. Kendiliğinden çözülmeyen dar hâller (T229, ⚠ PARA)
+
+Beş dar hâlin elle yordamı. Hepsinde para platformdadır ya da zincirde görünür, kaybolmaz. `sqlq` ve `$TRIAL`: §S girişi. Saatler UTC. SQL dosyaları önce **önizleme** koşar (`@apply = 0`, hiçbir şey yazmaz), sonra yazar; satır sayısı tutmazsa `Msg 51…` ile hiçbir şey yazmadan durur.
+
+| Hâl | Nasıl fark edilir | Yol |
+|---|---|---|
+| TRON toplaması yayınlandı ama zincirde yok | `refund-waits-for-sweep` alarmı ya da saatlerdir `DETECTED` duran `SWEEP` satırı | V.1 |
+| İptalden 30 gün sonraki kapanış kesintiye denk geldi | **Alarm yoktur**; ağ servisi kesintisinden sonra bakılır | V.2 |
+| Ethereum hesabında açıklanamayan nonce | Yeniden gönderme aracı `SIGNER_RECORD_CONFLICT`, SQL `Msg 51035` | V.3 |
+| Ethereum tavan ucunun "kalan" sayısı büyük | Uç, gezgindeki son 24 saatle uyuşmuyor | V.4 |
+| Yakıt cüzdanı tamamen boş | Ethereum satırları `GAS_ESTIMATE_UNAVAILABLE` ile bekliyor | V.5 |
+
+### V.1 Zincirde olmayan toplama (TRON)
+
+**Belirti:** alıcı iadesi `SWEEP_IN_FLIGHT` ile bekliyor ve alarm çalıyor; iade yoksa satıcı ödemesi hiç açılmıyor.
+
+**Neden 24 saat:** TRON işlemi imzadan en çok 24 saat sonra geçersizdir. O süreden sonra zincirde olmayan hash bir daha gelemez; daha erken karar verilirse eski işlem sonradan gerçekleşebilir.
+
+1. **İlk bakış** (yalnız okur). Çıktıyı saklayın; `FirstSeenAt` bu bakışın saatidir:
+
+   ```bash
+   sqlq -d Skinora -Q "SELECT Id, TransactionId, TxHash, FromAddress, ToAddress, Token, Amount, CreatedAt, SYSUTCDATETIME() AS FirstSeenAt, DATEDIFF_BIG(MILLISECOND, '1970-01-01', DATEADD(HOUR, -1, CreatedAt)) AS SearchSinceMs FROM BlockchainTransactions WHERE Network = 'TRON' AND Type = 'SWEEP' AND Status = 'DETECTED' AND CreatedAt < DATEADD(HOUR, -1, SYSUTCDATETIME())"
+   ```
+
+   Hash'i Tronscan'de açın. **Görünüyorsa** bu yordam gerekmez, onay işi birkaç dakikada bitirir.
+2. **`FirstSeenAt`'ten en az 24 saat sonra** aynı sorguyu yeniden koşun: satır hâlâ `DETECTED` ve hash aynı olmalı. Hash değiştiyse saat baştan başlar.
+3. **Zincirde arayın:** §S.3 TRON araması, `from` = `FromAddress`, `to` = `ToAddress`, `sinceMs` = `SearchSinceMs`. Üçü birden doğru olmalı:
+   - hash Tronscan'de yok,
+   - `matches` içinde sahipsiz gönderim yok (sahiplik sorgusu §S.3 adım 3),
+   - depozit adresinin bakiyesi en az `Amount`.
+
+   Biri tutmuyorsa satıra **dokunmayın**, proje sahibine bildirin: toplama başka bir hash'le gitmiş olabilir.
+4. `cp scripts/db/settle-dropped-sweep.sql /tmp/settle-sweep-<Id>.sql`, `FILL IN` bölümünü doldurun (`@tronSolidBlockAt` = aramanın `solidBlockTimestampMs`'i). İki farklı kişi gerekir. Önizleme, karşılaştırma, sonra `@apply = 1` (§S.5 adım 3–4 ile aynı).
+5. **Sonra:** satır `FAILED` olur, hash silinir (eskisi denetim kaydında, `OUTBOUND_ROW_SETTLED`). Bekleyen alıcı iadesi, onaylıysa, birkaç dakikada depozitten kendiliğinden gider. İade yoksa toplama iki kişilik araçla yeniden gönderilir (§S.6).
+
+Ethereum toplaması bu yordama girmez: servis imzaladığı işlemi kendisi yeniden yayınlar (§D adım 5).
+
+### V.2 İptal sonrası 30. günün sonu kesintiye denk geldiyse
+
+**Belirti:** yoktur. Ağ servisi 30. günün sonunda kapalıysa ya da Ethereum servisi yeniden başladıktan sonra geçmişi okurken (~8 saat) süre dolduysa, adres okunmadan kapanır. O arada gelen ödeme adreste kalır; günlük mutabakat da kapanmış adresi okumaz. Bu yüzden **10 dakikadan uzun her ağ servisi kesintisinden sonra** bakılır.
+
+1. Kesintide kapanan adresler (yalnız okur). Bitiş saati: TRON'da servisin kalktığı an, Ethereum'da ondan 8 saat sonrası:
+
+   ```bash
+   sqlq -d Skinora -Q "SELECT p.Id, p.Network, p.Address, t.CancelledAt, DATEADD(DAY, 30, t.CancelledAt) AS WindowEnd, p.MonitorFromBlock FROM PaymentAddresses p JOIN Transactions t ON t.Id = p.TransactionId WHERE p.MonitoringStatus = 'STOPPED' AND p.IsDeleted = 0 AND t.Status LIKE 'CANCELLED[_]%' AND DATEADD(DAY, 30, t.CancelledAt) BETWEEN DATEADD(HOUR, -1, '<kesinti başı>') AND DATEADD(HOUR, 1, '<bitiş>')"
+   ```
+
+   Boşsa iş bitmiştir.
+2. Her adresi gezginde açın (Tronscan / Etherscan). USDT ve USDC bakiyesi 0 ise yapılacak iş yoktur. Bakiye varsa transferin saatine bakın: **`WindowEnd`'den sonra** gelen para bu yordama girmez, proje sahibine sorulur.
+3. Adresi yeniden izlemeye alın: `cp scripts/db/reopen-post-cancel-watch.sql /tmp/reopen-<Id>.sql`, `FILL IN`: `@paymentAddressId` ve gezgindeki `@address`. Önizleme, sonra `@apply = 1`. Adres üç gün daha izlenir; dosya para göndermez. Kim, ne zaman, neden: kurulum kaydına yazın (dosya denetim kaydı yazmaz).
+   - Ethereum'da `MonitorFromBlock` boşsa servis yalnız son ~24 saati okur: önce §J.3 "T158'den önce ayrılmış depozitler" uygulanır.
+4. **Kontrol:** TRON'da birkaç dakikada, Ethereum'da ~8 saate kadar ödeme kaydedilir ve geç ödeme iadesi kendiliğinden açılır; S22'de onay bekler (§M).
+
+   ```bash
+   sqlq -d Skinora -Q "SELECT Type, Status, Amount, TxHash, CreatedAt FROM BlockchainTransactions WHERE TransactionId = (SELECT TransactionId FROM PaymentAddresses WHERE Id = '<Id>') ORDER BY CreatedAt"
+   ```
+
+   Üç gün sonra adres kendiliğinden yeniden kapanır. Ödeme hâlâ kaydedilmediyse proje sahibine bildirin.
+
+### V.3 Ethereum hesabında açıklanamayan nonce
+
+**Belirti:** yeniden gönderme aracı o hesabın **her** satırını `SIGNER_RECORD_CONFLICT` ile reddeder; "kesin gitmedi" ve "geri döndü" de yazılamaz (`Msg 51035`). Üç meşru nedeni vardır: günlük kaybından sonra verilen onay (§D adım 7.5), sıcak cüzdandan elle gönderim, daha önce kullanılmış cüzdanla kurulum.
+
+**Bakılacak:** §S.3 Ethereum sorgusu; `missingNonces` > 0 ya da `latestNonce` > `journalNext`.
+
+**Çözüm, sırayla:**
+
+1. Daha yeni bir günlük yedeği varsa geri yükleyin (§D adım 7.3). Bu **tek tam çözümdür**; araç yeniden açılır.
+2. Yedek yoksa Etherscan'de eksik nonce'ların işlemlerini açın. Biri bekleyen satırın alıcısına satırın tutarını göndermişse para gitmiştir: §S.4 / §S.5 `SENT` yazılır, bu yol çakışmadan etkilenmez.
+3. Hiçbiri bu satırın ödemesi değilse satır **kapalı kalır** ve proje sahibine sorulur. Bugün bunu kayda geçirecek araç yoktur (backlog `AcknowledgedNonceClosesRetryTool`). Satırı SQL ile açmayın: bu denetim çift ödemeyi engeller.
+4. Sonraki satırlar için yeni, hiç kullanılmamış bir sıcak cüzdana geçilir ("Adres değiştirme yordamı"). Eski cüzdanda kapanan satırları açmaz.
+
+### V.4 Ethereum tavan ucunun "kalan" sayısı büyük çıkarsa
+
+**Belirti:** `GET /api/transfer/outflow-capacity` (Ethereum servisi) gerçekte kalandan büyük `remaining` verir. Ucu bugün hiçbir ekran ve hiçbir iş kullanmaz; tavan **imza anında ayrıca** denetlenir.
+
+**Bakılacak:** iki hâlde sayıya güvenilmez: (a) `ethereum-nonce-conflict` çalıyor ya da bir gönderim zincirde bulunamıyor, (b) günlük son 24 saatte yedekten döndü.
+
+**Çözüm:** düzeltilecek kayıt yoktur. Kalan gerekiyorsa elle hesaplayın: günlük tavan (`ETHEREUM_MAX_DAILY_OUTFLOW_USDT`) eksi sıcak cüzdanın Etherscan'de son 24 saatte gönderdiği USDT toplamı, eksi bekleyen satırlar. (a)'da §D adım 3; (b)'de `.env`'deki `ETHEREUM_JOURNAL_ACKNOWLEDGED_NONCES` satırını onayı verdikten sonra **en az 24 saat silmeyin**.
+
+### V.5 Yakıt cüzdanı tamamen boş
+
+**Belirti:** Ethereum toplama ve iade satırları `PENDING`, `ErrorMessage` = `GAS_ESTIMATE_UNAVAILABLE`. Kod "tahmin alınamadı" der, asıl neden yakıttır. Kendi ETH'si yeten depozitin gönderimi de bekler. Satıcı ödemesi etkilenmez (gazını sıcak cüzdan öder).
+
+**Bakılacak:** panel → Cüzdanlar → Ethereum → **Yakıt** bakiyesi 0 mı; `ethereum-wallet-eth-low` (`wallet="fuel"`) çalıyor mu. Bakiye 0 değilse neden başkadır: §J.7.
+
+**Çözüm:** yakıt cüzdanını doldurun (§D adım 8.2). Satırlar sonraki turlarda kendiliğinden gider; satırı değiştirmeyin, yeniden göndermeyin.
+
+**Doğrulanmadı:** sunucu komutları ve gerçek zincirde düşmüş bir toplama. İki SQL dosyası gerçek SQL Server'da örnek veriyle denendi (`DroppedSweepProcedureTests`, `PostCancelRearmTests`).
