@@ -47,20 +47,25 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
     /// <summary>Replaces the working in-memory limiter store when a test needs a broken one.</summary>
     protected IRateLimiterStore LimiterStore { get; set; } = new InMemoryRateLimiterStore();
 
+    /// <summary>What this test's server, and no other one, has logged.</summary>
+    protected HostLog HostLog { get; } = new();
+
+    /// <summary>
+    /// Counts like the working one, but its window never ends: a minute that runs out while a
+    /// test uses up a limit would let the request through that has to be refused.
+    /// </summary>
+    protected static IRateLimiterStore LimiterWithoutEnd()
+    {
+        var start = DateTimeOffset.UtcNow;
+        return new InMemoryRateLimiterStore(() => start);
+    }
+
     /// <summary>Not empty: the next requests come from an admin whose role has these permissions (07 §9.11).</summary>
     protected string[] Permissions { get; set; } = [];
 
     protected IServiceProvider Services => (_host ??= CreateHost()).Services;
 
     public void Dispose() => _host?.Dispose();
-
-    /// <summary>The next request starts a new server, with nothing counted yet.</summary>
-    protected void Restart()
-    {
-        _host?.Dispose();
-        _host = null;
-        LimiterStore = new InMemoryRateLimiterStore();
-    }
 
     protected override async Task SeedAsync(AppDbContext context)
     {
@@ -145,6 +150,7 @@ public abstract class MarketReadTestBase : IntegrationTestBase, IDisposable
             services.AddSingleton(LimiterStore);
             services.RemoveAll<IConnectionMultiplexer>();
             services.AddSingleton(Redis.Connection);
+            HostLog.AttachTo(services);
             Configure(services);
         });
     });
