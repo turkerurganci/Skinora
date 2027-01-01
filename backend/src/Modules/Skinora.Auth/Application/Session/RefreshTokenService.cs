@@ -16,6 +16,7 @@ public sealed class RefreshTokenService : IRefreshTokenService
     private readonly IRefreshTokenCache _cache;
     private readonly IAccessTokenGenerator _accessTokenGenerator;
     private readonly IRefreshTokenGenerator _refreshTokenGenerator;
+    private readonly IAdminGeoBlockExemption _geoBlockExemption;
     private readonly JwtSettings _settings;
 
     public RefreshTokenService(
@@ -23,12 +24,14 @@ public sealed class RefreshTokenService : IRefreshTokenService
         IRefreshTokenCache cache,
         IAccessTokenGenerator accessTokenGenerator,
         IRefreshTokenGenerator refreshTokenGenerator,
+        IAdminGeoBlockExemption geoBlockExemption,
         IOptions<JwtSettings> settings)
     {
         _db = db;
         _cache = cache;
         _accessTokenGenerator = accessTokenGenerator;
         _refreshTokenGenerator = refreshTokenGenerator;
+        _geoBlockExemption = geoBlockExemption;
         _settings = settings.Value;
     }
 
@@ -71,6 +74,17 @@ public sealed class RefreshTokenService : IRefreshTokenService
             .FirstOrDefaultAsync(u => u.Id == existing.UserId, cancellationToken);
         if (user is null)
         {
+            await _cache.RemoveAsync(hash, cancellationToken);
+            return new RotateOutcome.Invalid();
+        }
+
+        // T227 (⚠ GÜVENLİK) — the country block let this person in as an admin; once they are
+        // not one, they do not stay in as an ordinary user from there.
+        if (await _geoBlockExemption.HasLapsedAsync(user.Id, ipAddress, cancellationToken))
+        {
+            existing.IsRevoked = true;
+            existing.RevokedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(cancellationToken);
             await _cache.RemoveAsync(hash, cancellationToken);
             return new RotateOutcome.Invalid();
         }

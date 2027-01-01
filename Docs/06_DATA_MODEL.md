@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.77** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §3.5 ve §8.1, donmuşken aşama değişimi ve acil bekletmede `TimeoutRemainingSeconds`. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.78** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ GÜVENLİK): §2.19 `ADMIN_LOGIN_GEO_EXEMPTED` (42 değer); §2.13 `PAYMENT_REFUNDED` açıklaması. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -286,7 +286,7 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `TRANSACTION_FLAGGED` | Satıcı | İşlem incelemeye alındı |
 | `PAYMENT_INCORRECT` | Alıcı | Eksik/fazla/yanlış ödeme |
 | `LATE_PAYMENT_REFUNDED` | Alıcı | Gecikmeli ödeme iade edildi |
-| `PAYMENT_REFUNDED` | Alıcı | İptal/timeout sonrası ödeme iade edildi |
+| `PAYMENT_REFUNDED` | Alıcı | İptal/timeout sonrası ödeme iadesi açıldı; engellenen iadede gitmez (T227, 05 §5.1) |
 | `DISPUTE_RESULT` | Alıcı | Dispute sonucu |
 | `FLAG_RESOLVED` | Satıcı | Flag sonuçlandı (onay veya red) |
 | `ADMIN_FLAG_ALERT` | Admin | Flag'lenmiş işlem |
@@ -397,11 +397,12 @@ F8 Ethereum'u ekler (11 §F8 K1). Bu bölüm hedef modeli tanımlar; §3'teki en
 | `OUTBOUND_ROW_RETRY_REJECTED` | Fon | **T179.** İstek reddedildi ya da geri çekildi (07 §9.37 AD70); satıra dokunulmaz |
 | `OUTBOUND_ROW_RETRY_REFUSED` | Güvenlik | **T179 ⚠ PARA.** Araç bir isteği ya da onayı reddetti: aynı admin, satır değişmiş, para gitmiş ya da gitmiş olabilir, sahipsiz gönderim bulundu, kanıt çelişkili (07 §9.37). `NewValue` ret kodu ve bulunan hash'ler |
 | `OUTBOUND_ROW_SETTLED` | Fon | **T179 ⚠ PARA** (öneriyle kaydedildi — ⚠). Sonucu belirsiz bir giden satır, zincir kanıtına bakılarak iki kişiyle kesin sonuca bağlandı (DEPLOY_RUNBOOK §S; uygulama değil, yalnız `scripts/db/settle-outbound-row.sql` yazar) — EntityType = `BlockchainTransaction`; aktör onaylayan. `OldValue` satırın önceki hâli, `NewValue` sonuç (`SENT` / `REVERTED` / `NOT_SENT`), hash, iki kişi, kanıt metni ve okuma saatleri |
+| `ADMIN_LOGIN_GEO_EXEMPTED` | Güvenlik | **T227 ⚠ GÜVENLİK.** Yönetici, platformun kapalı olduğu bir ülkeden giriş yaptı (02 §21.1). Açılan oturumla aynı kayıtta yazılır. EntityType = `User`; aktör yönetici; `NewValue` = `{countryCode}` |
 | `OUTBOUND_TRANSFER_APPROVED` | Fon | **T169 ⚠ PARA.** Admin, `outbound.auto_send_enabled` kapalıyken bir satıcı ödemesini ya da alıcı iadesini gönderime bıraktı (07 §9.35 AD41). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, ücreti, alıcı adresi; satırın tutarı ve alıcısı değişmez |
 | `DEPOSIT_REFUND_LIMIT_RELEASED` | Fon | **T169a ⚠ PARA.** Admin, ağın depozit iade günlük tavanına takılan bir iadeyi tavanın üstünde gönderime bıraktı (07 §9.35 AD42, 08 §3.3c). `EntityType=BlockchainTransaction`, `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, tavan, son 24 saatin toplamı, ilk bekleme anı; tutar ve alıcı değişmez, satır toplama sayılır |
 | `SELLER_PAYOUT_CLOSED_FOR_REFUND` | Fon | **T172t ⚠ PARA.** Gönderilmemiş satıcı ödemesi, işlem iade yoluna girdiği için kalıcı olarak kapatıldı (05 §3.3 "Ödeme / iade dışlaması"). `EntityType=BlockchainTransaction`; aktör kararı veren admin ya da `SYSTEM` (gönderim işi). `NewValue` = satırın ağı, türü, token'ı, tutarı, alıcı adresi, varsa onay anı |
 
-> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **41 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
+> **Kaynak:** Kod enum'u `AuditAction` (`backend/src/Skinora.Shared/Enums/AuditAction.cs`) — tablo **42 değerin tamamını** listeler, alt küme değildir; enum'a değer eklendiğinde bu tabloya da satır eklenir. `Grup` kolonu 07 §9.19 AD18 `category` filtresinin birebir karşılığıdır: Fon = `FUND_MOVEMENT`, Admin = `ADMIN_ACTION`, Güvenlik = `SECURITY_EVENT`; eşleme `AuditLogCategoryMap`'te tutulur ve haritalanmamış bir değer çalışma zamanında hata verir. Alanın entity tanımı için bkz. §3.20.
 
 ### 2.20 TimeoutFreezeReason
 

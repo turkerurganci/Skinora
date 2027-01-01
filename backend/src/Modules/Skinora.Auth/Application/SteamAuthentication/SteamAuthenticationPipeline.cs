@@ -15,6 +15,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
     private readonly ILoginAuditService _loginAudit;
     private readonly ILoginRejectionRecorder _rejections;
     private readonly IGeoBlockCheck _geoBlock;
+    private readonly IAdminGeoBlockExemption _geoBlockExemption;
     private readonly ISanctionsCheck _sanctions;
     private readonly ISanctionsViolationHandler _sanctionsViolation;
     private readonly IAgeGateCheck _ageGate;
@@ -30,6 +31,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         ILoginAuditService loginAudit,
         ILoginRejectionRecorder rejections,
         IGeoBlockCheck geoBlock,
+        IAdminGeoBlockExemption geoBlockExemption,
         ISanctionsCheck sanctions,
         ISanctionsViolationHandler sanctionsViolation,
         IAgeGateCheck ageGate,
@@ -44,6 +46,7 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         _loginAudit = loginAudit;
         _rejections = rejections;
         _geoBlock = geoBlock;
+        _geoBlockExemption = geoBlockExemption;
         _sanctions = sanctions;
         _sanctionsViolation = sanctionsViolation;
         _ageGate = ageGate;
@@ -72,7 +75,13 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
         var steamId64 = validation.SteamId64;
 
         var geo = await _geoBlock.EvaluateAsync(ipAddress, cancellationToken);
-        if (geo.IsBlocked)
+        // T227 (⚠ GÜVENLİK) — only an account that is an admin right now gets past the block, and
+        // only past the block: every check below still runs. Everybody else, a former or a
+        // suspended admin included, gets the one answer there is.
+        if (geo.IsBlocked && !await _geoBlockExemption.AppliesToAsync(steamId64, cancellationToken))
+            return await RefuseForCountryAsync();
+
+        async Task<AuthenticationOutcome> RefuseForCountryAsync()
         {
             await RecordRejectionAsync(new LoginRejectionEntry(
                 LoginRejectionReason.GEO_BLOCKED, steamId64, null,
@@ -111,8 +120,13 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
             return new AuthenticationOutcome.AgeBlocked(age.AccountAgeDays!.Value, age.RequiredDays!.Value);
         }
 
-        var provisioning = await _provisioning.UpsertFromSteamLoginAsync(
-            steamId64, profile, preferredLanguage, cancellationToken);
+        // A blocked country never opens an account, not even if the admin's own was deleted
+        // since it was looked at above.
+        var provisioning = geo.IsBlocked
+            ? await _provisioning.UpdateFromSteamLoginAsync(steamId64, profile, cancellationToken)
+            : await _provisioning.UpsertFromSteamLoginAsync(
+                steamId64, profile, preferredLanguage, cancellationToken);
+        if (provisioning is null) return await RefuseForCountryAsync();
 
         if (provisioning.User.IsDeactivated)
         {
@@ -124,6 +138,10 @@ public sealed class SteamAuthenticationPipeline : ISteamAuthenticationPipeline
 
         var access = await _accessTokenGenerator.GenerateAsync(
             provisioning.User, cancellationToken);
+        if (geo.IsBlocked)
+            await _geoBlockExemption.StageRecordAsync(
+                provisioning.User, geo.CountryCode!, ipAddress, cancellationToken);
+        // Saves the session, and the record above with it.
         var refresh = await _refreshTokenGenerator.IssueAsync(
             provisioning.User.Id, ipAddress, userAgent, cancellationToken);
 

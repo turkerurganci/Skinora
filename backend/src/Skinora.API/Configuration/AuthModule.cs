@@ -111,14 +111,18 @@ public static class AuthModule
                 policy.RequireAuthenticatedUser())
             .AddPolicy(AuthPolicies.AdminAccess, policy =>
                 policy.RequireAuthenticatedUser()
-                      .RequireClaim(AuthClaimTypes.Role, AuthRoles.Admin, AuthRoles.SuperAdmin))
+                      .AddRequirements(new AdminRoleRequirement(SuperAdminOnly: false)))
             .AddPolicy(AuthPolicies.SuperAdmin, policy =>
                 policy.RequireAuthenticatedUser()
-                      .RequireClaim(AuthClaimTypes.Role, AuthRoles.SuperAdmin));
+                      .AddRequirements(new AdminRoleRequirement(SuperAdminOnly: true)));
 
         // Dynamic permission-based policy provider
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
-        services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+
+        // T227 (⚠ GÜVENLİK) — every admin policy is decided here, from the database
+        // at the moment of the request; scoped so a request asks once.
+        services.AddScoped<ICurrentAdminAuthority, CurrentAdminAuthority>();
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         return services;
     }

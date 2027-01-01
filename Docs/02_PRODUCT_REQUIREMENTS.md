@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.20** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §3.3, kesinti ve bakım sürerken süreler: sonradan giren işlem, yöneticinin bakımı kapatması, aşama değişimi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.21** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): §21.1 ülke engelinde yönetici istisnası, §19 kapanan hesap, §16.1 yönetici yetkisi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -593,6 +593,7 @@ Bu bölümün kaldırılmasıyla ortadan kalkan gereksinimler: bot havuzu ve ris
 | Admin paneli | Var |
 | Roller | Süper admin + özel rol grupları |
 | Yetki yönetimi | Süper admin rol ve yetkileri belirler |
+| Yetkinin bitişi (T227, ⚠ GÜVENLİK) | Rolü ya da izni alınan, askıya alınan ya da hesabı kapanan yönetici bir sonraki isteğinde yönetici değildir; oturumunun süresi beklenmez (05 §6.2) |
 
 ### 16.2 Admin Tarafından Yönetilen Parametreler
 
@@ -667,6 +668,7 @@ Bu bölümün kaldırılmasıyla ortadan kalkan gereksinimler: bot havuzu ve ris
 |---|---|
 | Hesap silme/deaktif etme | Kullanıcı hesabını silebilir veya deaktif edebilir |
 | Aktif işlem varken | Hesap silinemez — önce işlemlerin tamamlanması veya iptal edilmesi gerekir |
+| Kapatma ile işlem aynı anda (T227, ⚠ PARA) | Hesap kapatılırken ya da silinirken aynı anda işlem açılır ya da kabul edilirse ikisinden yalnız biri olur: önce kaydedilen işlemse hesap açık kalır, önce kapanan hesapsa işlem açılmaz, kabul edilmez. Kapanmış hesaba işlem kalmaz (05 §4.6) |
 | Veri saklama | Hesap silindiğinde kişisel veriler temizlenir, işlem geçmişi ve audit logları anonim olarak saklanır (audit trail) |
 | Şartları kabul etmemiş hesap (T168) | Kapatma ve silme Kullanım Şartları kabulünü beklemez — kabul ekranındaki "Şartları kabul etmiyorum" seçeneğinden de yapılır — ilk kabulde ve yeni sürümün yeniden onayında (KVKK silme hakkı; sunucuda yalnız bu iki uç ToS kapısından muaftır — 07 §4.4) |
 
@@ -720,6 +722,7 @@ Platform kendi sürecini garanti eder, üçüncü taraflardan (Steam, blockchain
 |---|---|
 | Yasaklı bölgeler | OFAC/AB/BM yaptırım listesindeki ülkelerden erişim engellenir (geo-block). Yasaklı ülke listesi admin tarafından yönetilir ve güncellenebilir. **Açılış listesi: IR, KP, CU, MM** (FATF eylem çağrısı listesi — İran, Kuzey Kore, Myanmar — + ABD'nin kapsamlı yaptırımlı ülkesi Küba; proje sahibi kararı 2026-10-21, T169). RU/BY hukuk incelemesinde yeniden bakılır |
 | Geo-block mekanizması | IP bazlı coğrafi engelleme uygulanır. Engellenen kullanıcıya bilgilendirme sayfası gösterilir |
+| Yönetici istisnası (T227, ⚠ GÜVENLİK; proje sahibi kararı) | Platform yöneticisi, engelli ülkeden de girebilir. İstisna yalnız Steam kimliği doğrulanmış, hesabı açık, askıda olmayan ve o anda yönetici rolü olan kişiyedir. Yaptırım ve yaş denetimleri sürer, engelli ülkeden yeni hesap açılmaz, her istisna denetim kaydına yazılır. Yetkisi biten yöneticinin oturumu engelli ülkeden yenilenmez. Yönetici olmayan herkes, eski ve askıdaki yönetici dahil, aynı cevabı alır. Ülke ekleme sırası: DEPLOY_RUNBOOK §T |
 | Yaş kısıtı | Platform kullanımı için minimum 18 yaş gereklidir. MVP'de Steam hesap yaşı ve kullanıcının kendi beyanı ile kontrol edilir. Beyan ve Kullanım Şartları kabulü **sunucu tarafında zorunludur** (T166): kabul etmemiş hesap, istemciyi atlasa da yetkili uçlardan reddedilir (07 §4.4). Steam hesap yaşı minimum eşiği admin tarafından `auth.min_steam_account_age_days` SystemSetting (default 30 gün) üzerinden yönetilir — burner/fake hesap caydırıcısı, gerçek yaş doğrulaması değildir |
 | Sanctions screening | MVP'de cüzdan adresi bazlı temel tarama uygulanır — bilinen yaptırımlı adreslerle eşleşen adresler engellenir. Eşleşme tespit edildiğinde: yeni işlem/adres kaydı engellenir, hesap flag'lenir, kullanıcının tüm aktif işlemlerine otomatik EMERGENCY_HOLD uygulanır (§7). Tarama listesi admin tarafından güncellenebilir — ayrı bir yetki (`MANAGE_SANCTIONS`) gerektirir (07 §9.23–§9.25 AD22/AD23/AD24). MVP'de yalnız manuel admin entry; OFAC/EU/BM JSON feed auto-sync post-MVP |
 | VPN/proxy tespiti | MVP'de destekleyici sinyal olarak kullanılır — tek başına engelleme sebebi değil, diğer risk sinyalleriyle birlikte değerlendirilir |

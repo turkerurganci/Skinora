@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace Skinora.Auth.Authorization;
 
 /// <summary>
-/// Requirement that checks whether the user holds a permission claim.
+/// Requirement that checks whether the user holds a permission.
 /// Used by permission-based policies (e.g. [Authorize(Policy = "Permission:VIEW_USERS")]).
 /// </summary>
 /// <remarks>

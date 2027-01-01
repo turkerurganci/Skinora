@@ -3,16 +3,13 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Skinora.API.Tests.Common;
 using Skinora.Auth.Configuration;
-using Skinora.Shared.Persistence;
 
 namespace Skinora.API.Tests.Integration;
 
-public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
+public class AuthenticationTests : IClassFixture<AdminRbacEndpointTests.Factory>
 {
     private const string TestSecret = "test-jwt-secret-key-minimum-32-characters-long!!";
     private const string TestIssuer = "skinora";
@@ -21,12 +18,17 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
 
     private readonly HttpClient _client;
 
+    // T227 — the admin policies ask the database, so these callers exist in it.
+    private readonly Guid _admin;
+    private readonly Guid _userManager;
+    private readonly Guid _superAdmin;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public AuthenticationTests(HangfireBypassFactory factory)
+    public AuthenticationTests(AdminRbacEndpointTests.Factory factory)
     {
         _client = factory.WithWebHostBuilder(builder =>
         {
@@ -36,17 +38,19 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             builder.UseSetting("Jwt:AccessTokenExpiryMinutes", "15");
             builder.UseSetting("Jwt:RefreshTokenExpiryDays", "7");
             builder.UseSetting("Jwt:PreviousSecret", PreviousSecret);
-
-            builder.ConfigureServices(services =>
-            {
-                var descriptor = services.SingleOrDefault(
-                    d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
-                if (descriptor != null) services.Remove(descriptor);
-
-                services.AddDbContext<AppDbContext>(options =>
-                    options.UseSqlite("DataSource=:memory:"));
-            });
         }).CreateClient();
+
+        factory.Reset();
+        _admin = SeedAdmin(factory, AuthRoles.Admin);
+        _userManager = SeedAdmin(factory, AuthRoles.Admin, "ManageUsers");
+        _superAdmin = SeedAdmin(factory, AuthRoles.SuperAdmin);
+    }
+
+    private static Guid SeedAdmin(AdminRbacEndpointTests.Factory factory, string role, params string[] permissions)
+    {
+        var id = factory.CreateUserAsync().GetAwaiter().GetResult().Id;
+        AdminRows.Grant(factory.Services, id, role, permissions);
+        return id;
     }
 
     #region JWT Validation
@@ -185,7 +189,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "admin-1"),
+                new Claim(AuthClaimTypes.UserId, _admin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.Admin),
             });
 
@@ -202,7 +206,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "superadmin-1"),
+                new Claim(AuthClaimTypes.UserId, _superAdmin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.SuperAdmin),
             });
 
@@ -223,7 +227,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "admin-1"),
+                new Claim(AuthClaimTypes.UserId, _admin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.Admin),
             });
 
@@ -240,7 +244,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "superadmin-1"),
+                new Claim(AuthClaimTypes.UserId, _superAdmin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.SuperAdmin),
             });
 
@@ -261,7 +265,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "admin-1"),
+                new Claim(AuthClaimTypes.UserId, _admin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.Admin),
             });
 
@@ -278,7 +282,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "admin-1"),
+                new Claim(AuthClaimTypes.UserId, _userManager.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.Admin),
                 new Claim(AuthClaimTypes.Permission, "ManageUsers"),
             });
@@ -296,7 +300,7 @@ public class AuthenticationTests : IClassFixture<HangfireBypassFactory>
             expires: DateTime.UtcNow.AddMinutes(15),
             claims: new[]
             {
-                new Claim(AuthClaimTypes.UserId, "superadmin-1"),
+                new Claim(AuthClaimTypes.UserId, _superAdmin.ToString()),
                 new Claim(AuthClaimTypes.Role, AuthRoles.SuperAdmin),
             });
 

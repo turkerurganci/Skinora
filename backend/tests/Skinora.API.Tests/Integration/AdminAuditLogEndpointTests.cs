@@ -163,6 +163,7 @@ public class AdminAuditLogEndpointTests
     private HttpClient BuildClient(
         Guid userId, string steamId, string role, IReadOnlyList<string> permissions)
     {
+        AdminRows.Grant(_factory.Services, userId, role, permissions);
         var token = IssueAccessToken(userId, steamId, role, permissions);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

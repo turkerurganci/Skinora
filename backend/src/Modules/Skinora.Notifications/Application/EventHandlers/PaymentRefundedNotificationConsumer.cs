@@ -20,6 +20,13 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// word at all — the money moved and the only trace was the transaction page.
 /// </para>
 /// <para>
+/// T227 (⚠ PARA) — it listens to <see cref="PaymentRefundOpenedEvent"/>, not to
+/// the request: a request may be refused, and the buyer was then told of a
+/// refund that did not exist. A refusal alarms the admins only
+/// (<see cref="RefundBlockedAdminAlertEvent"/>); the buyer hears when the refund
+/// is opened, however many requests later.
+/// </para>
+/// <para>
 /// Distinct from the neighbouring refund notifications, and the distinction is
 /// what makes each of them worth sending: <c>LATE_PAYMENT_REFUNDED</c> and
 /// <c>OVERPAYMENT_REFUNDED</c> return money the platform never ACCEPTED, while
@@ -39,7 +46,7 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// </para>
 /// </remarks>
 public sealed class PaymentRefundedNotificationConsumer
-    : NotificationConsumerBase<PaymentRefundToBuyerRequestedEvent>
+    : NotificationConsumerBase<PaymentRefundOpenedEvent>
 {
     private readonly AppDbContext _dbContext;
 
@@ -56,7 +63,7 @@ public sealed class PaymentRefundedNotificationConsumer
     protected override string ConsumerName => "notifications.payment-refunded";
 
     protected override async Task<IReadOnlyCollection<NotificationRequest>> BuildRequestsAsync(
-        PaymentRefundToBuyerRequestedEvent domainEvent,
+        PaymentRefundOpenedEvent domainEvent,
         CancellationToken cancellationToken)
     {
         var itemName = await TransactionItemNameLookup.ResolveAsync(

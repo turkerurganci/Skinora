@@ -136,7 +136,8 @@ public class AuditLogCategoryMapTests
                 AuditAction.SANCTIONS_LIST_ADDRESS_REMOVED,
                 AuditAction.PLATFORM_OUTAGE_DETECTED,
                 AuditAction.OUTBOUND_ROW_CLOSURE_REFUSED, // T157
-                AuditAction.OUTBOUND_ROW_RETRY_REFUSED, // T179, inserted last
+                AuditAction.OUTBOUND_ROW_RETRY_REFUSED, // T179
+                AuditAction.ADMIN_LOGIN_GEO_EXEMPTED, // T227, inserted last
             },
             actions);
     }

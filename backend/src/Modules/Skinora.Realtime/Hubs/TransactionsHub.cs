@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Skinora.Auth.Authorization;
 using Skinora.Auth.Configuration;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Domain.Entities;
@@ -32,8 +33,8 @@ namespace Skinora.Realtime.Hubs;
 /// <para>
 /// Membership is enforced on <see cref="JoinTransaction(Guid)"/> by checking
 /// that the caller is the buyer or the seller of the transaction. Admins
-/// (WP9 — T61 K3) are permitted via the JWT role claim
-/// (<see cref="HubClaims.IsAdmin"/>) so the admin transaction-detail surface
+/// (WP9 — T61 K3; admins at that moment, <see cref="ICurrentAdminAuthority"/>)
+/// are permitted so the admin transaction-detail surface
 /// (S16) can subscribe to live updates for any transaction.
 /// </para>
 /// </remarks>
@@ -43,11 +44,14 @@ public class TransactionsHub : Hub
     public const string GroupPrefix = "tx:";
 
     private readonly AppDbContext _db;
+    private readonly ICurrentAdminAuthority _adminAuthority;
     private readonly ILogger<TransactionsHub> _logger;
 
-    public TransactionsHub(AppDbContext db, ILogger<TransactionsHub> logger)
+    public TransactionsHub(
+        AppDbContext db, ICurrentAdminAuthority adminAuthority, ILogger<TransactionsHub> logger)
     {
         _db = db;
+        _adminAuthority = adminAuthority;
         _logger = logger;
     }
 
@@ -80,12 +84,11 @@ public class TransactionsHub : Hub
         }
 
         // WP9 (T61 K3) — admins join any transaction room (the admin
-        // transaction-detail surface, S16, subscribes to the same hub). Role is
-        // read from the JWT claim, matching the permission gate the admin REST
-        // endpoints already enforce.
+        // transaction-detail surface, S16, subscribes to the same hub). The same
+        // question the admin REST endpoints ask (T227).
         if (participation.SellerId != userId
             && participation.BuyerId != userId
-            && !HubClaims.IsAdmin(Context.User))
+            && !(await _adminAuthority.GetAsync(Context.User, Context.ConnectionAborted)).IsAdmin)
         {
             _logger.LogWarning(
                 "TransactionsHub join refused: user {UserId} is not a participant of transaction {TransactionId}.",

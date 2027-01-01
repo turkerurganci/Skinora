@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using Moq;
+using Skinora.Auth.Application.SteamAuthentication;
 using Skinora.Auth.Authorization;
 using Skinora.Auth.Configuration;
 
@@ -23,18 +25,31 @@ public class PermissionPolicyTests
     private static PermissionPolicyProvider Provider() =>
         new(Options.Create(new AuthorizationOptions()));
 
-    private static ClaimsPrincipal User(string role, params string[] permissions)
+    private static readonly Guid UserId = Guid.NewGuid();
+
+    /// <summary>A caller whose token and database rows say the same.</summary>
+    private static (ClaimsPrincipal Token, AdminAuthority Now) User(string role, params string[] permissions) =>
+        (Token(role, permissions), new AdminAuthority(role, permissions));
+
+    private static ClaimsPrincipal Token(string role, params string[] permissions)
     {
-        var claims = new List<Claim> { new(AuthClaimTypes.Role, role) };
+        var claims = new List<Claim> { new(AuthClaimTypes.UserId, UserId.ToString()), new(AuthClaimTypes.Role, role) };
         claims.AddRange(permissions.Select(p => new Claim(AuthClaimTypes.Permission, p)));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
     }
 
-    private static async Task<bool> SucceedsAsync(
-        PermissionRequirement requirement, ClaimsPrincipal user)
+    private static Mock<IAdminAuthorityResolver> Database(AdminAuthority now)
     {
-        var context = new AuthorizationHandlerContext([requirement], user, resource: null);
-        await new PermissionAuthorizationHandler().HandleAsync(context);
+        var resolver = new Mock<IAdminAuthorityResolver>();
+        resolver.Setup(r => r.ResolveAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(now);
+        return resolver;
+    }
+
+    private static async Task<bool> SucceedsAsync(
+        IAuthorizationRequirement requirement, (ClaimsPrincipal Token, AdminAuthority Now) caller)
+    {
+        var context = new AuthorizationHandlerContext([requirement], caller.Token, resource: null);
+        await new PermissionAuthorizationHandler(new CurrentAdminAuthority(Database(caller.Now).Object)).HandleAsync(context);
         return context.HasSucceeded;
     }
 
@@ -127,5 +142,74 @@ public class PermissionPolicyTests
         var requirement = new PermissionRequirement(["VIEW_USERS", "MANAGE_ROLES"]);
 
         Assert.True(await SucceedsAsync(requirement, User(AuthRoles.SuperAdmin)));
+    }
+
+    // ---------- T227: the database decides, the token only says who is asking ----------
+
+    [Theory]
+    [InlineData(AuthRoles.Admin)]
+    [InlineData(AuthRoles.SuperAdmin)]
+    public async Task ATokenIssuedBeforeTheAuthorityWasLost_OpensNothing(string role)
+    {
+        var former = (Token(role, "MANAGE_ROLES"), AdminAuthority.None);
+
+        Assert.False(await SucceedsAsync(new PermissionRequirement("MANAGE_ROLES"), former));
+        Assert.False(await SucceedsAsync(new AdminRoleRequirement(SuperAdminOnly: false), former));
+        Assert.False(await SucceedsAsync(new AdminRoleRequirement(SuperAdminOnly: true), former));
+    }
+
+    [Fact]
+    public async Task APermissionOfTheTokenThatTheRoleNoLongerHas_IsNotHeld()
+    {
+        var caller = (Token(AuthRoles.SuperAdmin, "MANAGE_ROLES"), new AdminAuthority(AuthRoles.Admin, ["VIEW_USERS"]));
+
+        Assert.False(await SucceedsAsync(new PermissionRequirement("MANAGE_ROLES"), caller));
+        Assert.True(await SucceedsAsync(new PermissionRequirement("VIEW_USERS"), caller));
+        Assert.True(await SucceedsAsync(new AdminRoleRequirement(SuperAdminOnly: false), caller));
+        Assert.False(await SucceedsAsync(new AdminRoleRequirement(SuperAdminOnly: true), caller));
+    }
+
+    [Theory]
+    [InlineData(AuthRoles.User)]
+    [InlineData("something-else")]
+    [InlineData(null)]
+    public async Task ATokenThatDoesNotCallItsHolderAnAdmin_IsRefusedWithoutAsking(string? role)
+    {
+        var database = Database(new AdminAuthority(AuthRoles.SuperAdmin, []));
+        var claims = new List<Claim> { new(AuthClaimTypes.UserId, UserId.ToString()) };
+        if (role is not null) claims.Add(new Claim(AuthClaimTypes.Role, role));
+        var sut = new CurrentAdminAuthority(database.Object);
+
+        Assert.False((await sut.GetAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, "test")))).IsAdmin);
+        Assert.False((await sut.GetAsync(null)).IsAdmin);
+        database.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SeveralGatesOfOneRequest_AskOnce()
+    {
+        var database = Database(new AdminAuthority(AuthRoles.Admin, ["VIEW_USERS"]));
+        var context = new AuthorizationHandlerContext(
+            [new PermissionRequirement("VIEW_USERS"), new AdminRoleRequirement(SuperAdminOnly: false)],
+            Token(AuthRoles.Admin), resource: null);
+
+        await new PermissionAuthorizationHandler(new CurrentAdminAuthority(database.Object)).HandleAsync(context);
+
+        Assert.True(context.HasSucceeded);
+        database.Verify(r => r.ResolveAsync(UserId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AnUnreadableDatabase_IsNotAnAnswer()
+    {
+        var database = new Mock<IAdminAuthorityResolver>();
+        database.Setup(r => r.ResolveAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("down"));
+        var context = new AuthorizationHandlerContext(
+            [new PermissionRequirement("VIEW_USERS")], Token(AuthRoles.SuperAdmin), resource: null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new PermissionAuthorizationHandler(new CurrentAdminAuthority(database.Object)).HandleAsync(context));
+        Assert.False(context.HasSucceeded);
     }
 }

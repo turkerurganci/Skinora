@@ -1,5 +1,5 @@
-using System.Linq;
 using Hangfire.Dashboard;
+using Skinora.Auth.Authorization;
 using Skinora.Auth.Configuration;
 
 namespace Skinora.API.BackgroundJobs;
@@ -9,27 +9,20 @@ namespace Skinora.API.BackgroundJobs;
 /// kriteri "Hangfire dashboard admin auth arkasında mı?").
 /// </summary>
 /// <remarks>
-/// The filter checks the current <c>HttpContext</c>'s authenticated principal
-/// for an <see cref="AuthClaimTypes.Role"/> claim equal to
-/// <see cref="AuthRoles.Admin"/> or <see cref="AuthRoles.SuperAdmin"/>.
-/// Anonymous users and authenticated non-admins receive a 401 from Hangfire's
-/// pipeline. The same role gating is used by the API's
-/// <c>AuthPolicies.AdminAccess</c> policy (T06).
+/// The dashboard is a middleware of its own, outside the endpoint policies, so the
+/// filter asks <see cref="ICurrentAdminAuthority"/> itself: any admin role the caller
+/// holds in the database at that moment (T227). Anonymous users and authenticated
+/// non-admins are refused by Hangfire's pipeline. Same gate as the API's
+/// <see cref="AuthPolicies.AdminAccess"/> policy (T06).
 /// </remarks>
-public sealed class HangfireDashboardAuthFilter : IDashboardAuthorizationFilter
+public sealed class HangfireDashboardAuthFilter : IDashboardAsyncAuthorizationFilter
 {
-    public bool Authorize(DashboardContext context)
+    public async Task<bool> AuthorizeAsync(DashboardContext context)
     {
         var httpContext = context.GetHttpContext();
-        var user = httpContext.User;
+        if (httpContext.User.Identity is not { IsAuthenticated: true }) return false;
 
-        if (user?.Identity is null || !user.Identity.IsAuthenticated)
-        {
-            return false;
-        }
-
-        return user.Claims.Any(c =>
-            c.Type == AuthClaimTypes.Role &&
-            (c.Value == AuthRoles.Admin || c.Value == AuthRoles.SuperAdmin));
+        var current = httpContext.RequestServices.GetRequiredService<ICurrentAdminAuthority>();
+        return (await current.GetAsync(httpContext.User, httpContext.RequestAborted)).IsAdmin;
     }
 }

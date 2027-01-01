@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.98** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T224: §3.2, kaldırılan `steamcommunity` paketini anlatan cümle düzeltildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.99** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): yeni §4.6 kapanan hesap; §5.1, §5.3 iade bildirimi; §6.1, §6.2 yetki ve ülke engeli. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -700,6 +700,21 @@ Emergency hold bir state değişikliği değil, herhangi bir aktif state üzerin
 
 > **Karşılıklı constraint:** `IsOnHold = 1` ise `TimeoutFrozenAt NOT NULL` ve `TimeoutFreezeReason = EMERGENCY_HOLD` zorunlu; `TimeoutFreezeReason = EMERGENCY_HOLD` ise `IsOnHold = 1` zorunlu (06 §3.5).
 
+### 4.6 Hesap Kapatma ile İşlem Aynı Anda (T227, ⚠ PARA)
+
+Hesap kapatma ve silme ile işlem açma ve kabul, hesabın `Users` satırında buluşur (`AccountRowLock`). Biri ötekinin sonucunu her sırada görür.
+
+| Taraf | Kilit | Kilit altında bakılan |
+|---|---|---|
+| Kapatma, silme (`AccountLifecycleService`) | Satırı kendine alır (hiçbir şeyi değiştirmeyen koşulsuz `ExecuteUpdate`) | Hesap hâlâ açık mı, aktif işlem var mı |
+| İşlem açma (`TransactionCreationService`), kabul (`TransactionAcceptanceService`) | Satırı kendi commit'ine kadar değişmez tutar (`REPEATABLE READ` okuma); iki işlem birbirini beklemez | Hesap açık mı, askıda mı. Değilse bugünkü ret (`ACCOUNT_FLAGGED`) |
+
+- Steam okumaları kilit tutmaz; kilit yalnız son kaydın veritabanı işlemindedir.
+- Davet edilen alıcı o arada hesabını kapattıysa işlemin alıcısı boş kalır, kişi yalnız Steam kimliğiyle davetli olur.
+- **Kilit sırası:** `Users`, sonra `Transactions`. Kilitlenmede kaybeden baştan koşar (`DeadlockRetry`); olay bir kez yayınlanır.
+- Sonuç `READ_COMMITTED_SNAPSHOT` ayarına bağlı değildir. SQL Server yalıtım düzeyini havuza dönen bağlantıda bıraktığı için iş bitince olağan düzey geri konur.
+- Pazar yeri kolunda satıcının `MarketplaceAccount` satırı da kilitlenir (§12.5): önce o, sonra `Users`.
+
 ---
 
 ## 5. Event Sistemi
@@ -727,6 +742,7 @@ State geçişlerinde event kaybı kabul edilemez. Outbox Pattern bu garantiyi sa
 > - **Hata veren tüketicinin yazılmamış kayıtları hiçbir yolla yazılmaz.** `FAILED`, deneme sayısı, hata metni ve sonraki deneme anı bağlamdan ayrı, tek komutla yazılır.
 > - **Bir olayın birden çok tüketicisi varsa** biten tüketicinin kayıtları `ProcessedEvents` işaretiyle birlikte, sıradaki başlamadan yazılır. Sonraki hata verirse biten korunur ve yeniden denemede atlanır.
 > - **Açılmayan iade o olay için kesindir.** `PaymentRefundToBuyerConsumer` iadeyi engellediğinde (satıcı ödemesi gitmiş olabilir, eski iadenin kaynağı bilinmiyor, tutar eşiğin altında) alarmı, denetim kaydını ve kendi işaretini tek kayıtta yazar. Yeniden denemede ikinci alarm çıkmaz ve neden ortadan kalksa bile, yöneticiye "engellendi" denmiş iade kendiliğinden açılmaz. Aynı işlem için **yeni** bir iade olayına yeniden karar verilir. İşaret yazılmayan tek dal, kabul edilmiş ödeme isteyen çağrıdır (§12.7; P2P istemez, bu dala girmez): tüketici hiçbir şey yazmaz, alarmı olayın son tüketicisi verir.
+> - **Alıcı yalnız açılan iadeyi duyar (T227, ⚠ PARA).** `PAYMENT_REFUNDED` bildirimi iade isteğini değil, `PaymentRefundOpenedEvent`'i dinler. Bu olay iade satırının kendi kaydında yazılır: satır yoksa olay yoktur, satır bir kez açıldığı için bildirim de birdir. Engellenen iade sonradan yeni bir olayla açılırsa bildirim o zaman gider. Aynı satırı iki dağıtıcı birden açarsa kaybeden, olayını satırıyla birlikte bırakır.
 > - **Kaydetme hatası da o olayın hatasıdır** (1205, kısıt): yalnız o olay `FAILED` olur, turun öteki olayları etkilenmez.
 > - **Bağlantı koptuysa tur bitebilir.** Ölü bağlantı, kapanması arka planda bitene kadar (ölçülen ~11 ms) yeniden kullanılabiliyor: o zaman hatanın yazımı ve sıradaki olayın okunması da düşer. Yazılamayan olay ve kalan olaylar sonraki turda, deneme sayıları artmadan verilir; hiçbir olay kaybolmaz, kimseye iki kayıt yazılmaz.
 > - **Veritabanı yoksa tur biter.** Olayın satırı tüketiciden önce yeniden okunur; okunamazsa sıradaki olaylar denenmez ve deneme sayıları artmaz. Hata yazılamazsa satır olduğu gibi kalır, sonraki turda yeniden verilir.
@@ -788,6 +804,7 @@ Her state geçişi bir domain event publish eder. Aşağıdaki tablo **kodda var
 | `TransactionStatusChangedEvent`<br>(→ `REFUNDED`) | `SettlementVerificationJob` | Realtime | Mutabakatta geri alma tespit edildi → taraf ekranları mutabakat sayacını göstermeye devam etmesin. `SettlementReversalDetectedEvent` ile **aynı** unit-of-work'te yayınlanır (aşağıdaki nota bak) |
 | `PayoutCompletedEvent` | `OutgoingTransferConfirmationJob` | Notification, Realtime | Payout onaylandı → `COMPLETED`; **her iki tarafa** bildirim (`TRANSACTION_COMPLETED`). **T178 (⚠ PARA):** dondurulmuş işlemi `PayoutCompletedConsumer` atlar ve olay yeniden yayınlanmaz (bildirimler ikinci kez giderdi); işlemi dondurmanın kaldırılması tamamlar, o başarısız olursa `PaidTransactionCompleter` taraması (dakikada bir, onaydan en az 2 dk sonra). Dondurma kalkarken sıra: kaldırma commit edilir, sonuçsuz ödemeler işlenir (§12.7), sonra tamamlanma; üçü ayrı commit'tir, birinin hatası ötekini geri almaz. Hiçbiri para göndermez |
 | `TransactionCancelledEvent` | `TransactionCancellationService`<br>`AdminTransactionService` | Notification, Realtime | İptal bildirimleri + durum push'u. **Para iadesini bu olay sürmez** — iade ayrı `PaymentRefundToBuyerRequestedEvent` ile yürür. **Item iadesi yoktur** (aşağıdaki v3.0 notu) |
+| `PaymentRefundOpenedEvent` (T227, ⚠ PARA) | `PaymentRefundToBuyerConsumer` | Notification | Alıcı iadesinin satırı açıldı → **alıcıya** `PAYMENT_REFUNDED`. İade satırıyla aynı kayıtta yayınlanır; engellenen iadede yayınlanmaz (§5.1). Para henüz zincirde değildir: satır gönderim onayı bekliyor olabilir |
 | `TransactionTimedOutEvent` | `TimeoutSideEffectPublisher` | Notification, Realtime | Süre doldu → iptal bildirimi |
 | `FraudFlagCreatedEvent` | `FraudFlagService` | Notification | Admin'e alert |
 | `TimeoutWarningEvent` | `WarningDispatcher` | Notification | Yaklaşan timeout bildirimi |
@@ -840,7 +857,19 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 2. Platform JWT (access token) + refresh token üretir
 3. Access token her istekte header'da gönderilir
 4. Süresi dolunca refresh token ile yenilenir
-5. Ban veya logout → refresh token iptal → access token süresi dolunca erişim kesilir
+5. Ban veya logout → refresh token iptal → access token süresi dolunca erişim kesilir. **Yönetici yetkisi bunu beklemez** (§6.2, T227)
+6. Yenileme yetkiyi veritabanından yeniden okur: askıdaki, rolü alınmış ya da hesabı kapanmış yöneticinin yeni belirteci sıradan kullanıcınındır
+
+**Ülke engeli (T227, ⚠ GÜVENLİK; 02 §21.1).** Engelin uygulandığı tek yer `SteamAuthenticationPipeline`'dır ve Steam kimliği doğrulandıktan sonra çalışır. Kayıt ayrı bir yol değildir, aynı giriş hesabı açar.
+
+| Yer | Engel | Yönetici istisnası |
+|---|---|---|
+| Giriş (`GET /auth/steam/callback`) | Uygulanır | `AdminGeoBlockExemption`: hesap açık, askıda değil, yönetici rolünde. Yalnız bu denetim geçilir; yaptırım, yaş ve kapalı hesap denetimleri çalışır. Kayıt (`ADMIN_LOGIN_GEO_EXEMPTED`) oturumla aynı veritabanı kaydındadır |
+| Kayıt | Girişin parçası | Yok: engelli ülkeden hesap açılmaz. İstisna yalnız var olan hesabı günceller |
+| Yenileme (`POST /auth/refresh`) | Ülkeye bakmaz; sıradan kullanıcının açık oturumu sürer | Bir zamanlar yönetici rolü almış, bugün yönetici olmayan kişi engelli ülkeden yenileyemez (401 `REFRESH_TOKEN_INVALID`) |
+| Yeniden doğrulama (`/auth/steam/re-verify`) | Açık oturum ister, ülkeye bakmaz | Gerekmez |
+| Ön yüz | Engeli uygulamaz, yalnız sonucu gösterir (`/auth/geo-block`) | Gerekmez |
+| nginx | Engeli uygulamaz, yalnız ülke başlığını taşır (T166) | Gerekmez |
 
 ### 6.2 Authorization
 
@@ -849,6 +878,9 @@ Full event sourcing'in karmaşıklığı olmadan tam tarihçe sağlanır. Transa
 | Yaklaşım | **Policy-based authorization** (.NET built-in) |
 | Kullanıcı tarafı | Authenticated vs Anonymous, Mobile Authenticator kontrolü, resource-based erişim (kendi işlemi) |
 | Admin tarafı | Süper admin + dinamik rol grupları, policy bazlı yetki atama |
+| Yönetici yetkisinin kaynağı (T227, ⚠ GÜVENLİK) | **İstek anında veritabanı.** `ICurrentAdminAuthority` tek sorguyla hesabın durumunu (açık, askıda değil), rolünü ve izinlerini okur; istek başına en çok bir sorgu. Bütün `Permission:<KEY>`, `AdminAccess` ve `SuperAdmin` policy'leri, Hangfire paneli ve iki SignalR hub'ı ona sorar. Belirteçteki rol yalnız ön elemedir: rolü yönetici demeyen belirteç için sorgu atılmaz, yetki verilmez. Yeni verilen yetki, belirteç yenilenince geçerli olur |
+| Veritabanı okunamazsa | İstek yerine getirilmez (500); belirteçteki role geri düşülmez |
+| Açık canlı bağlantı | Yönetici odasına girerken sorulur. O anda bağlı olan yöneticinin yetkisi alınırsa bağlantı kopana kadar iki salt okur yönetici olayını alabilir (backlog `RevokedAdminKeepsLiveRoom`) |
 
 ### 6.3 Güvenlik Katmanları
 
