@@ -181,6 +181,9 @@ public sealed class ReconciliationService : IReconciliationService
     /// <summary>T180 — how a failed balance chunk is read again (none unless the host registers a policy).</summary>
     public ReconciliationChunkRetryPolicy ChunkRetry { get; }
 
+    /// <summary>T229 — how long a service that is not open yet is waited for (not at all unless the host registers a policy).</summary>
+    public ReconciliationReadinessPolicy Readiness { get; }
+
     public ReconciliationService(
         AppDbContext db,
         IBlockchainServiceRegistry services,
@@ -191,7 +194,8 @@ public sealed class ReconciliationService : IReconciliationService
         IStablecoinContractRegistry contracts,
         TimeProvider clock,
         ILogger<ReconciliationService> logger,
-        ReconciliationChunkRetryPolicy? chunkRetry = null)
+        ReconciliationChunkRetryPolicy? chunkRetry = null,
+        ReconciliationReadinessPolicy? readiness = null)
     {
         _db = db;
         _services = services;
@@ -203,6 +207,7 @@ public sealed class ReconciliationService : IReconciliationService
         _clock = clock;
         _logger = logger;
         ChunkRetry = chunkRetry ?? ReconciliationChunkRetryPolicy.None;
+        Readiness = readiness ?? ReconciliationReadinessPolicy.None;
     }
 
     /// <remarks>
