@@ -114,6 +114,6 @@ Yok. **Gerçek uç: yok** — istekler yalnız kendi arka ucumuza gider. Ekranla
 
 ## Commit & PR
 
-- PR: #PRNO (taban `feature/pazar-yeri`)
+- PR: #475 (taban `feature/pazar-yeri`)
 - Başlangıç: çalışma ağacı temizdi; main'in son üç CI koşusu başarılıydı (52738787601, 52738787678, 52735665917)
 - E2E sorusu yöneticinindir: ön yüz değişti.
