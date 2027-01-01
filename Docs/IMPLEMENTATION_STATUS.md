@@ -1,6 +1,6 @@
 # Skinora — Implementation Status
 
-**Son güncelleme:** 2027-01-01 — T194 ⏳ (PR #476, doğrulama tur 1 FAIL, düzeltme 1 bitti, yeniden doğrulama bekliyor; F10 G9; ⚠ GÜVENLİK): onaydan önce kapanan sipariş. 13 kapanış nedeni tek metotta; satış ve alıcı yasağı, süre işi, ret (MK23) ve vazgeçme (MK24); hesap işareti, askı ve listeye eklenen adres bekleyen siparişi kapatır. Geçiş yok.
+**Son güncelleme:** 2027-01-01 — T194 ✓ (PR #476, doğrulama tur 2 PASS; F10 G9; ⚠ GÜVENLİK): onaydan önce kapanan sipariş. 13 kapanış nedeni tek metotta; satış ve alıcı yasağı, süre işi, ret (MK23) ve vazgeçme (MK24); hesap işareti, askı ve listeye eklenen adres bekleyen siparişi kapatır. Geçiş yok. Kapanışta: yeniden başlatma telafisi P2P'nin hatasından bağımsız ve bir kez verilir; bakım biterken Steam bilinmiyorsa saat en çok 10 dakika bekler; yaptırım taramasına 1 dakikalık pay.
 
 **Önceki güncellemeler:** → [`STATUS_CHANGELOG.md`](STATUS_CHANGELOG.md) (en yeni en üstte).
 
@@ -430,7 +430,7 @@
 | T191 | İlanları yönetme, "Satıştayım" ve ilan ömrü | ✓ Tamamlandı — PR #469, doğrulama tur 1 PASS (2026-12-31) |
 | T192 | İlan ve satıcı incelemeleri | ✓ Tamamlandı — PR #467, doğrulama tur 1 PASS (2026-12-31) |
 | T193 | Sipariş verme (⚠ PARA) | ✓ Tamamlandı — PR #472, doğrulama tur 1 PASS (2027-01-01) |
-| T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ⏳ Devam ediyor — doğrulama tur 1 FAIL, düzeltme 1 bitti, yeniden doğrulama bekliyor; PR #476 (2027-01-01) |
+| T194 | Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK) | ✓ Tamamlandı — PR #476, doğrulama tur 2 PASS (2027-01-01) |
 | T195 | Satıcı onayı ve siparişin işleme dönüşmesi (⚠ PARA) | ⬚ Bekliyor |
 | T196 | Sipariş ekranının uçları ve canlı güncelleme | ⬚ Bekliyor |
 | T197 | İşlem bitince ilan ve sayaçlar; arka plan taraması, satıcı ölçüleri ve saklama işleri | ⬚ Bekliyor |

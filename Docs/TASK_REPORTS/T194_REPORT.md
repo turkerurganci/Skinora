@@ -1,8 +1,74 @@
 # T194 — Onaydan önce kapanan sipariş, satış yasağı ve alıcı yasağı (⚠ GÜVENLİK)
 
-**Faz:** F10 (G9) | **Durum:** ⏳ Devam ediyor — doğrulama tur 1 FAIL, düzeltme 1 bitti, yeniden doğrulama bekliyor | **Tarih:** 2027-01-01
+**Faz:** F10 (G9) | **Durum:** ✓ Tamamlandı — doğrulama tur 1 FAIL, tur 2 PASS | **Tarih:** 2027-01-01
 
 ---
+
+## Doğrulama tur 2 ve kapanış (2027-01-01)
+
+**Tur 2: ✓ PASS** (`631f25b7`). On bir kriter sağlanıyor, tur 1'in iki büyük bulgusu kapanmış; yedi küçük not (S4). Bu bölüm aşağıdakilerin üstündedir; çelişirse bu geçerlidir.
+
+| Not | Sonuç |
+|---|---|
+| **S4-1:** CI'da `HealthyChains_AreNeitherRescuedNorRevived` düştü | T194 ile ilgisi bulunmadı. Backlog `HealthyChainsTestIsUnstable` ⚪ |
+| **S4-2:** P2P'nin telafisi düşerse siparişlerin süresi ne uzuyor ne borç oluyordu | Düzeltildi: P2P hata verirse süre **borç** yazılır, hata yine yukarı çıkar. P2P'nin sırası ve davranışı aynı |
+| **S4-3:** bakım, Steam henüz bilinmiyorken biterse saat yürüyordu | Düzeltildi: saat Steam'in cevabını bekler, en çok 10 dakika (`SteamSight`) |
+| **S4-4, S4-6** | Backlog: `OwedTimeAddedToStoppedClock`, `BannedBuyerToldOfNextOffer` ⚪ |
+| **S4-5:** kapanış sürerken listeye giren adresin sahibi bulunmuyordu | Düzeltildi: kapanış anına 1 dakikalık pay |
+| **S4-7:** testsiz sekiz koruma | Sekizine de test; bozmaları artık kırmızı |
+
+**Süre neden iki kez verilmez.** Siparişlerin süresi artık heartbeat yazıldıktan sonra uzar. P2P'nin adımı düşerse heartbeat eski kalır ve hemen yeniden başlayan süreç kesintiyi baştan ölçer; süreyi o anda vermek ikinci kez verdirirdi. Bu yüzden yalnız bellekte borç yazılır, süre işi öder; süreç önce ölürse borç da gider, yeni süreç bir kez verir. Eski kodda denetim kaydı ya da heartbeat yazılamayınca bu iki kez verme gerçekten oluyordu (test, 20 dakika).
+
+**Steam hiç bilinmezse.** Yoklama kapalı ya da yapılandırılmamış olabilir. Steam kesintisiz 10 dakikadır bilinmiyorsa bakımın bitişi eskisi gibi saati hemen yürütür. Yoklama dakikada bir, kesinti eşiği üç başarısız yoklamadır; olağan bekleyiş 1–3 dakikadır. Süre ve sınıf benim seçimim (05 §12.8, ⚠).
+
+### Önce kırmızı (kapanış)
+
+| Test | Değiştirilmemiş kod |
+|---|---|
+| `A_Recovery_That_Fails_At_The_Transactions_Still_Gives_The_Order_Its_Time_Once` | 6 durumun 3'ü kırmızı: okuma ve yazma hatasında sipariş cevapsızlıkla kapandı; heartbeat hatasında süre iki kez verildi |
+| `The_End_Of_A_Maintenance_Waits_Until_Steam_Is_Known`, `A_Steam_That_Stays_Unknown_Holds_The_Clock_Ten_Minutes` | 4 / 4 ve 1 / 1 kırmızı |
+| `The_Owner_Is_Found_Behind_An_Order_That_Closed_Since` | Yeni iki durum (1 ve 60 saniye önce kapanan) kırmızı |
+
+### Bozma (kapanış)
+
+Hepsi ayrı bir kopyada, tek denetim bozularak; hepsi kırmızı, bozma kapalıyken aynı testler yeşil (40 / 40 ve 7 / 7).
+
+| Bozulan denetim | Kırmızı test |
+|---|---|
+| S4-2: hatada borç yazılması | `A_Recovery_That_Fails_…` (3 / 6) |
+| S4-2: borç yerine hemen verme (iki kez) | aynı (3 / 6) |
+| S4-2: olağan telafide uzatma | `A_Restart_After_An_Outage_Gives_The_Order_Its_Time_Back` (1 / 1) |
+| S4-3: Steam'in beklenmesi | `The_End_Of_A_Maintenance_…`, `A_Steam_That_…` (5 / 5) |
+| S4-3: 10 dakikalık sınır | `A_Steam_That_…`, `What_Was_Unknown_All_Along_…` (2 / 6) |
+| S4-3: her turda bakılması / bilinince sıfırlanması | `What_Was_Unknown_All_Along_…` (1 / 1) / `The_End_Of_A_Maintenance_…` (4 / 4) |
+| S4-5: pay yok / pay 5 dakika | `The_Owner_Is_Found_…` (2 / 8 ve 2 / 8) |
+| S4-7, 23: başarılı telafinin borç yazmaması | `What_Was_Given_Back_Is_Not_Owed` (1 / 1) |
+| S4-7, 13: yasaktan sonra ödenmemişlerin sayımı | `A_Ban_Settles_The_Unpaid_Orders_Too` (1 / 1) |
+| S4-7, 31: ret ve vazgeçmenin kilit dışı okumaları | `Whichever_Read_Is_The_Victim_The_Answer_Is_The_Same` (2 / 2) |
+| S4-7, 47: hatırlatmanın yinelenmesi | `A_Reminder_That_Was_A_Deadlocks_Victim_…` (1 / 1) |
+| S4-7, 14: kapanan siparişin bekleyen sayılmaması | `The_Order_That_Ends_Does_Not_Stand_In_The_Way_…` (2 / 2) |
+| S4-7, 35: süresi bitmiş ilanın "kapalı" görünmesi | `The_Seller_Sees_A_Listing_Closed_From_Its_Last_Moment` (1 / 2) |
+| S4-7, 15 / 37: yasağın tam bitiş anı, alıcı / satıcı | `The_Last_Moment_Of_A_Ban_Still_Belongs_To_It` (1 / 4 ve 1 / 4) |
+
+### Koşular (kapanış, son kod)
+
+Kolun ucu değişmedi (`0ee69ac0`), birleştirme gerekmedi. Gerçek SQL Server:
+
+| Koşu | Sonuç |
+|---|---|
+| Çözüm derlemesi; `dotnet format --verify-no-changes` | 0 hata; temiz |
+| Birim testlerin tamamı (CI süzgeci) | 4295 / 4295 |
+| Pazar yeri: süre işi, okumalar, kısıt, ret / vazgeçme | 104 / 104 |
+| Pazar yeri: kapanış, yasak, alıcı sınırı, yarış, hesap kapatma | 132 / 132 |
+| API: durdurma, yeniden başlatma, sipariş taraması, bakım, sağlık yoklaması, açılış | 66 / 66 |
+| API: yaptırım uçları ve yinelenen tarama | 25 / 25 |
+| API: iş zincirleri (`HealthyChains_…` dahil) | 29 / 29 |
+| API: `SanctionedDestinationTests` (T177) | hepsi yeşil; sınıf 15 dakikayı aştığı için iki parça koşuldu (ilk parça süre sınırında 31 yeşil ile kesildi, kalanı 52 / 52) |
+| İşlem süreleri (Transactions) | 92 / 92 |
+
+**Değişen mevcut testler (hepsi T194'ün kendi testi; P2P testi değişmedi):** sipariş taramasının üç testinde "önceden kapanmış" artık 2 dakika öncedir (1 dakikalık pay yüzünden) ve ilk liste satırı 10 dakika geriye alınır; tek siparişli teori testinde 1 saniye önce kapanan artık bulunur; bakımı çözen iki API testi önce Steam'i "iyi" yapar.
+
+**Kalan sınırlar:** heartbeat satırının kendisi okunamazsa kesintinin uzunluğu bilinmez ve siparişler de onu alamaz; heartbeat yazıldıktan hemen sonra, uzatmadan önce süreç ölürse o kesinti unutulur. P2P'nin kendi açığı backlog'da (`FailedRecoveryPassIsForgotten`).
 
 ## Doğrulama tur 1 ve düzeltme 1 (2027-01-01)
 
@@ -103,6 +169,7 @@ Taban taşınmadan önce aynı yarış 6 turda yeşildi; yedinci tur 240 saniyel
 ### Bilinen sınırlar (düzeltme 1)
 
 - **Kapanış anı ile listeye giriş anı** saatle karşılaştırılır. Kapanış, adres yazılmadan hemen önceki anı damgalayıp ondan sonra commit edilirse, okuma onu bekleyen olarak görebilir (sahip bulunur) ya da tam o aralıkta "önce kapanmış" sayabilir. Kişinin süren işlemleri yine ayrıca taranır.
+- **Kapanış anı sınırı kapanışta daraltıldı:** son 1 dakikada kapanan da sayılır (yukarıda).
 - **Borçlu süre bellektedir.** Süreç, borcu ödeyemeden (30 sn'de bir denenir) yeniden ölürse kesinti unutulur; P2P'deki eşi backlog `FailedRecoveryPassIsForgotten`.
 - **Yasak, yüksek hacim ve satıcı sınırıyla toplu kapanan** öteki siparişlerin teklifi kilit altında okunur: hangileri oldukları daha önce bilinmez. Bu yollarda kilitlenme hâlâ olabilir ve yinelenir.
 

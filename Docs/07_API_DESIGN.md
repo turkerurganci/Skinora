@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.66** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T194: §13.7 MK23 ve MK24 kodda; §9.24 liste taraması onay bekleyen siparişleri de kapatır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T194: §13.7 MK23 ve MK24 kodda; §9.24 liste taraması onay bekleyen siparişleri de kapatır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -2673,7 +2673,7 @@ Response: AD6 ile aynı yapı, bu kullanıcıya filtrelenmiş.
 
 ### 9.24 AD23 — `POST /admin/sanctions/addresses`
 
-> **Pazar yeri (T194, ⚠ GÜVENLİK):** onay bekleyen siparişlere sabitlenmiş adresler de taranır: adresin sahibi işaretlenir, sipariş `ACCOUNT_RESTRICTED` ile kapanır (05 §12.6). Sahibi, adres listeye girdikten **sonra** kapanmış siparişlerde de aranır: sipariş arada kapansa da (süre işi, ret, vazgeçme) işaret kaçmaz. Sahibi işaretlenemeyen ya da kapanamayan sipariş kalırsa istek 500 `INTERNAL_ERROR` döner; yinelenince kalan sahip işaretlenir, kalan sipariş kapanır. Adres listeye girmeden önce kapanmış sipariş kimseyi işaretletmez.
+> **Pazar yeri (T194, ⚠ GÜVENLİK):** onay bekleyen siparişlere sabitlenmiş adresler de taranır: adresin sahibi işaretlenir, sipariş `ACCOUNT_RESTRICTED` ile kapanır (05 §12.6). Sahibi, adres listeye girdikten **sonra** kapanmış siparişlerde de aranır: sipariş arada kapansa da (süre işi, ret, vazgeçme) işaret kaçmaz. Sahibi işaretlenemeyen ya da kapanamayan sipariş kalırsa istek 500 `INTERNAL_ERROR` döner; yinelenince kalan sahip işaretlenir, kalan sipariş kapanır. Adres listeye girmeden 1 dakikadan daha önce kapanmış sipariş kimseyi işaretletmez; son 1 dakikada kapanan sayılır, çünkü kapanış anı işlemin başında yazılır.
 
 **Amaç:** Listeye yeni yaptırımlı adres ekleme. Permission: `MANAGE_SANCTIONS`.
 
