@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ItemCard } from "@/components/common/ItemCard";
 import { Button } from "@/components/ui/Button";
 import { tDynamic } from "@/lib/i18n/dynamicKey";
 import { asItemExterior } from "@/lib/market/catalog";
-import type { SellInventory, SellItem } from "@/lib/market/sell";
+import { foldForSearch, type SellInventory, type SellItem } from "@/lib/market/sell";
 import { CardGrid } from "./lists";
 import { StatusBox } from "./parts";
 
@@ -34,7 +34,6 @@ export function SellChoose({
   const t = useTranslations("marketSell.choose");
   const tReason = useTranslations("marketSell.unsellable");
   const tExterior = useTranslations("marketCommon.exterior");
-  const locale = useLocale();
   const searchId = useId();
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -86,11 +85,11 @@ export function SellChoose({
     );
   }
 
-  const wanted = search.trim().toLocaleLowerCase(locale);
+  const wanted = foldForSearch(search.trim());
   const found = [
     ...sellable,
     ...inventory.items.filter((item) => item.unsellableReason !== null),
-  ].filter((item) => item.name.toLocaleLowerCase(locale).includes(wanted));
+  ].filter((item) => foldForSearch(item.name).includes(wanted));
   const isFull = chosen.length >= limit;
 
   const card = (item: SellItem) => {
@@ -163,7 +162,10 @@ export function SellChoose({
           </Button>
         </div>
       )}
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6">
+      <div
+        className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6"
+        data-sticky-bar="always"
+      >
         {isFull && (
           <p role="status" className="text-sm text-warning-text">
             {t("full", { limit })}

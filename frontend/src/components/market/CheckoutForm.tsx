@@ -18,22 +18,21 @@ import {
 } from "@/lib/market/checkout";
 import { formatMarketAmount, formatMarketPrice, formatWear } from "@/lib/market/format";
 import {
-  attemptsOn,
-  knownAttempt,
-  mayHaveAnOrder,
+  openAttempt,
   rememberedNetwork,
   rememberNetwork,
+  type PurchaseAttempt,
 } from "@/lib/market/purchaseAttempt";
-import type { OrderTerms, Refusal } from "@/lib/market/refusal";
-import type { OrderPlacing } from "@/lib/market/useOrderPlacing";
+import { readRefusal, type OrderTerms, type Refusal } from "@/lib/market/refusal";
+import { useOpenAttempt, type OrderPlacing } from "@/lib/market/useOrderPlacing";
 import { formatPercent } from "@/lib/utils/format";
 import { CheckoutDelivery, type ReturnedApproval } from "./CheckoutDelivery";
-import { NetworkChoice } from "./NetworkChoice";
+import { marketNetworkLabel, NetworkChoice } from "./NetworkChoice";
 import { SellerLink } from "./OfferList";
 import { ItemVariant } from "./ProductCard";
 import { RefusalText } from "./RefusalText";
 import { SellerMetrics } from "./SellerMetrics";
-import { useSecondsLeft, useWhenOver } from "./TradeGate";
+import { useSecondsLeft, useWhenOver, WaitNote } from "./TradeGate";
 import { StatusBox, WearBar } from "./parts";
 
 type Missing = "network" | "tradeUrl" | "refund";
@@ -50,7 +49,12 @@ export interface CheckoutFormProps {
   onApprovalUsed: () => void;
 }
 
-/** S28'in kendisi: eşya, ağ, teslim ve iade, ödeme özeti (04 §7.13). */
+/**
+ * S28'in kendisi: eşya, ağ, teslim ve iade, ödeme özeti (04 §7.13).
+ *
+ * ⚠ PARA: sonucu bilinmeyen bir istek varken (`locked`) sayfa yalnız onu gösterir
+ * ve yalnız onu yeniden gönderir; ağ, adres ve takas bağlantısı değiştirilemez.
+ */
 export function CheckoutForm({
   listingId,
   userId,
@@ -68,25 +72,32 @@ export function CheckoutForm({
   const { step } = placing;
   const { quotes } = checkout;
 
+  const open = useOpenAttempt(userId, listingId);
+  // Yoldaki istek; yoksa bu sekmenin ya da başka bir sekmenin cevapsız kalanı.
+  const locked =
+    step.kind === "sending" || step.kind === "checking" || step.kind === "unresolved"
+      ? step.attempt
+      : open;
+
   const [picked, setPicked] = useState<string | null>(
     () =>
-      approval?.network ??
-      attemptsOn(userId, listingId).find(mayHaveAnOrder)?.network ??
-      rememberedNetwork(listingId),
+      openAttempt(userId, listingId)?.network ?? approval?.network ?? rememberedNetwork(listingId),
   );
-  const network = quotes.some((q) => q.network === picked)
-    ? picked
-    : quotes.length === 1
-      ? quotes[0].network
-      : null;
+  // Tek ağ kendiliğinden seçilir ve seçili sayılır: o da kapanırsa yerine başkası geçmez.
+  if (picked === null && !locked && quotes.length === 1) setPicked(quotes[0].network);
+  const isGone = !locked && picked !== null && !quotes.some((q) => q.network === picked);
+  // Seçilen ağ kapandı: kalan tek ağ bile olsa kişi onu kendisi seçer.
+  const [mustChoose, setMustChoose] = useState(false);
+  if (isGone && !mustChoose) setMustChoose(true);
+  const network = locked ? locked.network : isGone ? null : picked;
   const quote = quotes.find((q) => q.network === network) ?? null;
-  const terms = termsOf(checkout, network);
+  const terms = locked ? locked.terms : termsOf(checkout, network);
 
   // Alıcının gördüğü ilk tutarlar; sonra değişen her tutar yeniden onay ister.
   const [first] = useState(checkout);
   const [accepted, setAccepted] = useState<Record<string, OrderTerms>>({});
   const agreed = network === null ? null : (accepted[network] ?? termsOf(first, network));
-  const changed = terms !== null && agreed !== null && !sameTerms(agreed, terms);
+  const changed = !locked && terms !== null && agreed !== null && !sameTerms(agreed, terms);
 
   const [missing, setMissing] = useState<Missing | null>(null);
   const networkBox = useRef<HTMLDivElement>(null);
@@ -105,12 +116,17 @@ export function CheckoutForm({
     const known = asCheckoutCode(b.code);
     return !known || CHECKOUT_CODES[known] !== "form";
   });
-  const waiting = useSecondsLeft(refusal?.until ?? null) > 0;
+  const refusalWaits = useSecondsLeft(refusal?.until ?? null) > 0;
+  const waiting = useSecondsLeft(placing.waitUntil) > 0;
   const coolingDown = useSecondsLeft(quote?.refundCooldownEndsAt ?? null) > 0;
   useWhenOver(quote?.refundCooldownEndsAt ?? null, () => void refresh());
   const isBusy = step.kind === "sending" || step.kind === "checking";
+  // Cevapsız istek yeni bir sipariş değildir: engeller ve eksikler onu sormayı durdurmaz.
   const disabled =
-    isBusy || refreshing || blockers.length > 0 || waiting || coolingDown || quotes.length === 0;
+    isBusy ||
+    waiting ||
+    (!locked &&
+      (refusalWaits || refreshing || blockers.length > 0 || coolingDown || quotes.length === 0));
 
   function choose(next: string) {
     setPicked(next);
@@ -127,6 +143,13 @@ export function CheckoutForm({
 
   function order() {
     if (disabled) return;
+    // Başka sekme, bu sayfa çizildikten sonra istek göndermiş olabilir; sayfa birazdan onu gösterir.
+    if (openAttempt(userId, listingId)?.id !== locked?.id) return;
+    if (locked) {
+      setPicked(locked.network);
+      setAccepted({ ...accepted, [locked.network]: locked.terms });
+      return placing.check(locked);
+    }
     const needed: Missing | null =
       !network || !terms
         ? "network"
@@ -145,17 +168,19 @@ export function CheckoutForm({
     placing.place(network, terms);
   }
 
-  const unanswered =
-    network && terms && step.kind === "idle"
-      ? knownAttempt(userId, listingId, network, terms)
-      : null;
   const networkErrorId = useId();
   const networkError =
     inForm("NETWORK_NOT_SELLABLE", "NETWORK_MIN_AMOUNT_NOT_MET") ??
-    (missing === "network" ? t("missing.network") : null);
+    (isGone ? (
+      <RefusalText
+        t={tRefusal}
+        refusal={readRefusal("NETWORK_NOT_SELLABLE", { network: picked })}
+      />
+    ) : null);
+  const chooseFirst = missing === "network" && !network ? t("missing.network") : null;
 
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-7 max-lg:[&_:is(a,button,input)]:scroll-mb-40">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-7">
       <div className="min-w-0 space-y-5">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg">{t("title")}</h1>
         {blockers.map((blocker) => (
@@ -167,24 +192,29 @@ export function CheckoutForm({
             ref={networkBox}
             role="group"
             aria-label={t("network.title")}
-            aria-describedby={networkError ? networkErrorId : undefined}
+            aria-describedby={networkError || chooseFirst ? networkErrorId : undefined}
             tabIndex={-1}
             data-track="MARKET_CHECKOUT_NETWORK"
             data-track-detail=""
           >
-            <NetworkChoice
-              networks={quotes.map((q) => ({ network: q.network, acceptsNewOrders: true }))}
-              value={network}
-              onChange={choose}
-              isLabelHidden
-              detail={(name) => {
-                const total = quotes.find((q) => q.network === name)?.totalAmount;
-                return total && <span className="num"> — {formatMarketPrice(total)}</span>;
-              }}
-            />
-            {networkError && (
+            {locked ? (
+              <RequestLine attempt={locked} testId="network-text" />
+            ) : (
+              <NetworkChoice
+                networks={quotes.map((q) => ({ network: q.network, acceptsNewOrders: true }))}
+                value={network}
+                onChange={choose}
+                isLabelHidden
+                mustChoose={mustChoose}
+                detail={(name) => {
+                  const total = quotes.find((q) => q.network === name)?.totalAmount;
+                  return total && <span className="num"> — {formatMarketPrice(total)}</span>;
+                }}
+              />
+            )}
+            {(networkError || chooseFirst) && (
               <p id={networkErrorId} role="alert" className="mt-2 text-sm text-danger-text">
-                {networkError}
+                {networkError} {chooseFirst}
               </p>
             )}
           </div>
@@ -214,6 +244,7 @@ export function CheckoutForm({
             }
             tradeUrlRef={tradeUrlBox}
             refundRef={refundBox}
+            isLocked={locked !== null}
           />
           {profile.isError && (
             <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-warning-text">
@@ -239,6 +270,7 @@ export function CheckoutForm({
         <div
           className="surface-card p-5 max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:px-4 max-lg:py-3 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:rounded-t-none"
           data-testid="order-bar"
+          data-sticky-bar=""
         >
           <p className="flex items-baseline justify-between gap-4 text-base font-semibold text-fg">
             <span>{t("summary.total")}</span>
@@ -257,14 +289,16 @@ export function CheckoutForm({
                   refusal &&
                   kind !== "form" && (
                     <p role="alert" className="text-sm text-danger-text" data-testid="refusal">
-                      <RefusalText t={tRefusal} refusal={refusal} /> {t("noOrder")}{" "}
+                      <RefusalText t={tRefusal} refusal={refusal} />{" "}
+                      {t(locked ? "mayHaveOrder" : "noOrder")}
                       <RefusalLink refusal={refusal} />
                     </p>
                   )
                 )}
-                {unanswered && mayHaveAnOrder(unanswered) && !changed && (
+                {locked && step.kind === "idle" && (
                   <p className="text-sm text-warning-text">{t("sameRequestNote")}</p>
                 )}
+                {(!refusal || kind === "form") && <WaitNote until={placing.waitUntil} />}
                 {step.kind === "sending" && (
                   <p role="status" className="text-sm text-fg-muted">
                     {t("sending")}
@@ -375,10 +409,10 @@ function Summary({ checkout, terms }: { checkout: Checkout; terms: OrderTerms | 
   const t = useTranslations("marketCheckout.summary");
   const locale = useLocale();
   const lines = [
-    [t("price"), formatMarketAmount(checkout.price)],
+    [t("price"), formatMarketAmount((terms ?? checkout).price)],
     [
-      t("commission", { rate: formatPercent(checkout.commissionRate * 100, locale, 2) }),
-      formatMarketAmount(checkout.commissionAmount),
+      t("commission", { rate: formatPercent((terms ?? checkout).commissionRate * 100, locale, 2) }),
+      formatMarketAmount((terms ?? checkout).commissionAmount),
     ],
     [
       t("networkFee"),
@@ -493,12 +527,28 @@ function Blocker({ refusal, onOver }: { refusal: Refusal; onOver: () => void }) 
   );
 }
 
+/** Gönderilmiş isteğin ağı ve toplamı; sayfanın şimdiki tutarları değil. */
+export function RequestLine({
+  attempt,
+  testId = "request-line",
+}: {
+  attempt: PurchaseAttempt;
+  testId?: string;
+}) {
+  return (
+    <p className="text-sm text-fg" data-testid={testId}>
+      {marketNetworkLabel(attempt.network)}
+      <span className="num"> — {formatMarketPrice(attempt.terms.totalAmount)}</span>
+    </p>
+  );
+}
+
 /** Sipariş isteğinin sonucu belirsiz (04 §7.13): aynı istek yinelenir, "olmadı" denmez. */
 export function Unanswered({ placing }: { placing: OrderPlacing }) {
   const t = useTranslations("marketCheckout");
   const locale = useLocale();
   const { step } = placing;
-  const waiting = useSecondsLeft(step.kind === "unresolved" ? step.until : null) > 0;
+  const waiting = useSecondsLeft(placing.waitUntil) > 0;
   if (step.kind !== "unresolved") {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-fg" data-testid="checking">
@@ -512,6 +562,7 @@ export function Unanswered({ placing }: { placing: OrderPlacing }) {
   return (
     <div role="alert" className="space-y-3" data-testid="unresolved">
       <p className="text-sm text-warning-text">{t("unresolved")}</p>
+      <WaitNote until={placing.waitUntil} />
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => placing.check(step.attempt)}

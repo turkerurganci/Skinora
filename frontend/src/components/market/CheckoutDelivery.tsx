@@ -75,18 +75,38 @@ function Row({
   );
 }
 
-function Saved({ value, href, note }: { value: string; href: string; note: string }) {
+/**
+ * Cevap gelmedi ya da sunucu hata verdi: kayıt yapılmış olabilir, "kaydedilemedi"
+ * denmez.
+ */
+function isAnswerLost(failure: unknown): boolean {
+  return !(failure instanceof ApiError) || failure.status >= 500;
+}
+
+function Saved({
+  value,
+  href,
+  note,
+  isLocked,
+}: {
+  value: string;
+  href: string;
+  note: string;
+  isLocked: boolean;
+}) {
   const t = useTranslations("marketCheckout.delivery");
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <code className="num min-w-0 break-all font-mono text-sm text-fg">{value}</code>
-        <Link
-          href={href}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text hover:underline lg:min-h-8"
-        >
-          {t("change")}
-        </Link>
+        {!isLocked && (
+          <Link
+            href={href}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text hover:underline lg:min-h-8"
+          >
+            {t("change")}
+          </Link>
+        )}
       </p>
       <p className="text-xs text-fg-muted">{note}</p>
     </>
@@ -107,6 +127,8 @@ export interface CheckoutDeliveryProps {
   refundError: ReactNode;
   tradeUrlRef: Ref<HTMLDivElement>;
   refundRef: Ref<HTMLDivElement>;
+  /** Sonucu bilinmeyen bir sipariş isteği var: teslim bilgileri değiştirilemez. */
+  isLocked: boolean;
 }
 
 /**
@@ -125,6 +147,7 @@ export function CheckoutDelivery({
   refundError,
   tradeUrlRef,
   refundRef,
+  isLocked,
 }: CheckoutDeliveryProps) {
   const t = useTranslations("marketCheckout.delivery");
   const locale = useLocale();
@@ -133,7 +156,8 @@ export function CheckoutDelivery({
   const needsLink = !hasTradeUrl || tradeUrlError !== null;
 
   return (
-    <div className="divide-y divide-line">
+    // Kapalı `fieldset` içindeki her alanı ve düğmeyi kapatır.
+    <fieldset disabled={isLocked} className="min-w-0 divide-y divide-line">
       <Row title={t("tradeUrl")} boxRef={tradeUrlRef}>
         {needsLink ? (
           <TradeUrlForm steamId={profile?.steamId} error={tradeUrlError} onSaved={onSaved} />
@@ -142,6 +166,7 @@ export function CheckoutDelivery({
             value={profile?.steamTradeUrl ? maskTradeUrl(profile.steamTradeUrl) : t("saved")}
             href={`/${locale}/settings`}
             note={t("tradeUrlNote")}
+            isLocked={isLocked}
           />
         )}
       </Row>
@@ -150,13 +175,14 @@ export function CheckoutDelivery({
         boxRef={refundRef}
       >
         {!quote ? (
-          <p className="text-sm text-fg-muted">{t("chooseNetworkFirst")}</p>
+          <p className="text-sm text-fg-muted">{t(isLocked ? "saved" : "chooseNetworkFirst")}</p>
         ) : quote.hasRefundAddress ? (
           <>
             <Saved
               value={address ? maskWalletAddress(address) : t("saved")}
               href={`/${locale}/profile`}
               note={t("changeWaits")}
+              isLocked={isLocked}
             />
             {quote.refundCooldownEndsAt !== null && (
               <p className="text-sm text-warning-text" data-testid="refund-cooldown">
@@ -187,7 +213,7 @@ export function CheckoutDelivery({
         )}
         {refundError && <FieldError>{refundError}</FieldError>}
       </Row>
-    </div>
+    </fieldset>
   );
 }
 
@@ -218,11 +244,15 @@ function TradeUrlForm({
       await updateSteamTradeUrl(value.trim());
       await onSaved();
     } catch (failure) {
+      const isLost = isAnswerLost(failure);
+      if (isLost) await onSaved();
       setProblem(
         t(
-          failure instanceof ApiError && failure.code === "INVALID_TRADE_URL"
-            ? "tradeUrlProblem.FORMAT"
-            : "saveFailed",
+          isLost
+            ? "saveUnknown"
+            : (failure as ApiError).code === "INVALID_TRADE_URL"
+              ? "tradeUrlProblem.FORMAT"
+              : "saveFailed",
         ),
       );
     } finally {
@@ -326,15 +356,20 @@ function RefundForm({
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : "";
       if (code === "RE_AUTH_REQUIRED" || code === "RE_AUTH_TOKEN_INVALID") onApprovalUsed();
+      const isLost = isAnswerLost(failure);
+      // Kaydedildiyse yeniden okuma adresi getirir ve bu alan kapanır.
+      if (isLost) await onSaved();
       setProblem(
         t(
-          code === "INVALID_WALLET_ADDRESS"
-            ? "addressInvalid"
-            : code === "SANCTIONS_MATCH"
-              ? "addressRefused"
-              : code.startsWith("RE_AUTH")
-                ? "approvalOver"
-                : "saveFailed",
+          isLost
+            ? "saveUnknown"
+            : code === "INVALID_WALLET_ADDRESS"
+              ? "addressInvalid"
+              : code === "SANCTIONS_MATCH"
+                ? "addressRefused"
+                : code.startsWith("RE_AUTH")
+                  ? "approvalOver"
+                  : "saveFailed",
         ),
       );
     } finally {
@@ -358,7 +393,6 @@ function RefundForm({
             disabled={busy}
             className="h-auto min-h-11 whitespace-normal py-2"
             data-track="WALLET_CHANGE_START"
-            data-track-detail={network}
           >
             {t(busy ? "goingToSteam" : "approveOnSteam")}
           </Button>

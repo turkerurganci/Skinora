@@ -68,14 +68,20 @@ function Sell({ status, userId }: { status: MarketStatus; userId: string }) {
 
   // Sonuç listesi adları kendisi taşır: envanter o sırada yeniden okunuyor olabilir.
   const [names, setNames] = useState<Record<string, string>>({});
-  const publishing = usePublishing((rows: PublishRow[]) => {
-    const settled = new Set(
-      rows
-        .filter((r) => r.outcome !== "NOT_PUBLISHED" || r.reason === "ITEM_ALREADY_LISTED")
-        .map((r) => r.assetId),
-    );
-    setDraft((now) => ({ ...now, items: now.items.filter((i) => !settled.has(i.assetId)) }));
-    again();
+  const publishing = usePublishing({
+    onDone(rows: PublishRow[]) {
+      const settled = new Set(
+        rows
+          .filter((r) => r.outcome !== "NOT_PUBLISHED" || r.reason === "ITEM_ALREADY_LISTED")
+          .map((r) => r.assetId),
+      );
+      setDraft((now) => ({ ...now, items: now.items.filter((i) => !settled.has(i.assetId)) }));
+      again();
+    },
+    onRefused({ code }) {
+      // Ekrandaki ağ listesi eskimiş; okunmazsa aynı istek aynı redde döner.
+      if (code === "NETWORK_NOT_SELLABLE") again();
+    },
   });
   const { step } = publishing;
 

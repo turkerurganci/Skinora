@@ -14,6 +14,7 @@ import { formatMarketAmount, formatMarketPrice } from "@/lib/market/format";
 import {
   changedByPercent,
   isUsable,
+  matchCheapest,
   networksTooSmall,
   parsePercent,
   PERCENT_LIMITS,
@@ -32,10 +33,15 @@ import { BlockchainNetwork } from "@/types/enums";
 import type { ChosenItem } from "./MarketSell";
 import { marketNetworkLabel } from "./NetworkChoice";
 import { RefusalText } from "./RefusalText";
-import { TimeLeft, useSecondsLeft } from "./TradeGate";
+import { TimeLeft, useSecondsLeft, useWhenOver, WaitNote } from "./TradeGate";
 
+/**
+ * Sütunlar ekranın değil listenin genişliğine bakar: 1024–1200 px ekranda özet
+ * yanda durur ve listeye 600 px kalır; tablo orada eşya adına 44 px bırakıyordu
+ * (T210 doğrulama B1). 52rem'den darda her eşya karttır, ada en az 160 px kalır.
+ */
 const ROW_GRID =
-  "lg:grid lg:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_8rem_7rem_2.75rem] lg:items-start lg:gap-3";
+  "@[52rem]:grid @[52rem]:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_8rem_7rem_2.75rem] @[52rem]:items-start @[52rem]:gap-3";
 
 /** S27, adım 2: fiyatlar, ağlar, yayın özeti. Toplu araçlar yalnız alanları doldurur. */
 export function SellPricing({
@@ -65,18 +71,21 @@ export function SellPricing({
   const t = useTranslations("marketSell.pricing");
   const tRefusal = useTranslations("marketSell.refusal");
   const locale = useLocale();
-  const { hints, see, learn } = usePriceHints();
   const { step } = publishing;
   const refusal = step.kind === "refused" ? step.refusal : null;
   const isBusy = step.kind === "sending" || step.kind === "checking";
-  const waiting = useSecondsLeft(refusal?.until ?? null) > 0;
-  const [now] = useState(() => Date.now());
+  const { hints, see, learn } = usePriceHints(isBusy);
+  const waiting = useSecondsLeft(publishing.waitUntil) > 0;
+  // Bekleme süresi dolan ağ sayfa yenilenmeden açılır.
+  const [now, setNow] = useState(() => Date.now());
+  const waits = inventory.networks.flatMap((n) =>
+    n.cooldownEndsAt !== null && n.cooldownEndsAt > now ? n.cooldownEndsAt : [],
+  );
+  useWhenOver(waits.length > 0 ? Math.min(...waits) : null, () => setNow(Date.now()));
 
   const usable = inventory.networks.filter((n) => isUsable(n, now));
-  // Tek ağda seçim yoktur; eski bir işaret onu kapatamaz.
-  const taken = usable.filter(
-    (n) => picked === null || inventory.networks.length <= 1 || picked.includes(n.network),
-  );
+  // Kişi ağları seçtiyse seçmediği ağ, tek kalsa bile, kendiliğinden eklenmez.
+  const taken = usable.filter((n) => picked === null || picked.includes(n.network));
   const [showProblems, setShowProblems] = useState(false);
   const problems = chosen.map(({ price }) => priceProblem(price, status, taken));
   const fields = useRef(new Map<string, HTMLInputElement>());
@@ -100,7 +109,7 @@ export function SellPricing({
   }
 
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-7 max-lg:[&_:is(a,button,input)]:scroll-mb-40">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-7 ">
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="ghost" onClick={onBack} disabled={isBusy} className="-ml-3 max-lg:h-11">
@@ -110,7 +119,7 @@ export function SellPricing({
           <h2 className="text-lg font-semibold text-fg">{t("title")}</h2>
         </div>
         <BulkTools chosen={chosen} disabled={isBusy} learn={learn} onPrices={onPrices} />
-        <section aria-label={t("title")} className="surface-card">
+        <section aria-label={t("title")} className="surface-card @container">
           <div
             aria-hidden="true"
             className={cn("hidden border-b border-line px-4 py-3 text-xs text-fg-muted", ROW_GRID)}
@@ -155,6 +164,7 @@ export function SellPricing({
           all={inventory.networks}
           taken={taken}
           now={now}
+          isChosen={picked !== null}
           boxRef={networksBox}
           error={showProblems && taken.length === 0 ? t("noNetwork") : null}
           disabled={isBusy}
@@ -192,12 +202,14 @@ export function SellPricing({
         <div
           className="surface-card space-y-3 p-5 max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:px-4 max-lg:py-3 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:rounded-t-none"
           data-testid="publish-bar"
+          data-sticky-bar=""
         >
           {refusal && (
             <p role="alert" className="text-sm text-danger-text" data-testid="refusal">
               <RefusalText t={tRefusal} refusal={refusal} /> {t("nothingPublished")}
             </p>
           )}
+          {step.kind === "idle" && <WaitNote until={publishing.waitUntil} />}
           {step.kind === "checking" && (
             <p role="status" className="flex items-center gap-2 text-sm text-fg">
               <span aria-hidden="true">
@@ -209,8 +221,13 @@ export function SellPricing({
           {step.kind === "unresolved" ? (
             <div role="alert" className="space-y-3" data-testid="unresolved">
               <p className="text-sm text-warning-text">{t("unresolved")}</p>
+              <WaitNote until={publishing.waitUntil} />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void publishing.check(step.request)} className="max-lg:h-11">
+                <Button
+                  onClick={() => void publishing.check(step.request)}
+                  disabled={waiting}
+                  className="max-lg:h-11"
+                >
                   {t("checkAgain")}
                 </Button>
                 <Link
@@ -290,29 +307,35 @@ function BulkTools({
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [matching, setMatching] = useState(false);
+  // Fiyatlar sorulurken yazılan fiyat sayılır.
+  const latest = useRef(chosen);
+  useEffect(() => {
+    latest.current = chosen;
+  });
 
-  async function matchCheapest() {
+  async function matchAll() {
     setMatching(true);
     setProblem(null);
     const known = await learn(chosen.map(({ item }) => item.assetId));
     setMatching(false);
     const prices: Record<string, string> = {};
-    let failed = 0;
-    for (const { item } of chosen) {
+    const counts = { matched: 0, alreadyCheapest: 0, noOffer: 0, notLearnt: 0 };
+    for (const { item, price } of latest.current) {
       const hint = known[item.assetId] ?? "failed";
-      if (hint === "failed") failed++;
-      else if (hint.cheapestPrice) prices[item.assetId] = hint.cheapestPrice;
+      const match = hint === "failed" ? null : matchCheapest(price, hint.cheapestPrice);
+      if (match === null) counts.notLearnt++;
+      else if (match === "NO_OTHER_OFFER") counts.noOffer++;
+      else if (match === "ALREADY_CHEAPEST") counts.alreadyCheapest++;
+      else {
+        counts.matched++;
+        prices[item.assetId] = match.price;
+      }
     }
     onPrices(prices);
-    const changed = Object.keys(prices).length;
     setSaid(
-      [
-        t("matched", { count: changed }),
-        chosen.length - changed - failed > 0 &&
-          t("noOffer", { count: chosen.length - changed - failed }),
-        failed > 0 && t("notLearnt", { count: failed }),
-      ]
-        .filter(Boolean)
+      (["matched", "alreadyCheapest", "noOffer", "notLearnt"] as const)
+        .filter((key) => counts[key] > 0)
+        .map((key) => t(key, { count: counts[key] }))
         .join(" "),
     );
   }
@@ -328,7 +351,7 @@ function BulkTools({
     const prices: Record<string, string> = {};
     for (const { item, price } of chosen) {
       const next = changedByPercent(price, units);
-      if (next !== null) prices[item.assetId] = next;
+      if (next !== null && toCents(next) !== toCents(price)) prices[item.assetId] = next;
     }
     onPrices(prices);
     setSaid(t("changed", { count: Object.keys(prices).length }));
@@ -339,7 +362,7 @@ function BulkTools({
       <div className="flex flex-wrap items-end gap-3">
         <Button
           variant="secondary"
-          onClick={() => void matchCheapest()}
+          onClick={() => void matchAll()}
           disabled={disabled || matching}
           aria-busy={matching || undefined}
           className="h-11"
@@ -451,11 +474,19 @@ function PriceRow({
   const notes = [problem && `${id}-error`, tooSmall.length > 0 && `${id}-network`].filter(Boolean);
 
   return (
-    <li ref={li} className={cn("relative p-4 max-lg:space-y-3", ROW_GRID)} data-testid="price-row">
-      <div className="flex min-w-0 items-center gap-3 max-lg:pr-12">
+    <li
+      ref={li}
+      className={cn("relative p-4 @max-[52rem]:space-y-3", ROW_GRID)}
+      data-testid="price-row"
+    >
+      <div className="flex min-w-0 items-center gap-3 @max-[52rem]:pr-12">
         <ItemImage src={item.imageUrl} name={item.name} size="xs" />
         <div className="min-w-0">
-          <p id={`${id}-name`} className="text-sm font-medium text-fg [overflow-wrap:anywhere]">
+          <p
+            id={`${id}-name`}
+            className="text-sm font-medium text-fg [overflow-wrap:anywhere]"
+            data-testid="price-row-name"
+          >
             {item.name}
           </p>
           {exterior && <p className="text-xs text-fg-muted">{tExterior(exterior)}</p>}
@@ -464,7 +495,7 @@ function PriceRow({
       <Guide name={t("cheapest")}>{cheapest}</Guide>
       <Guide name={t("steam")}>{steam}</Guide>
       <div className="min-w-0">
-        <label htmlFor={id} className="mb-1 block text-xs text-fg-muted lg:sr-only">
+        <label htmlFor={id} className="mb-1 block text-xs text-fg-muted @[52rem]:sr-only">
           {t("yours")}
           <span className="sr-only">: {item.name}</span>
         </label>
@@ -504,7 +535,7 @@ function PriceRow({
         onClick={onRemove}
         disabled={disabled}
         aria-label={t("remove", { name: item.name })}
-        className="h-11 w-11 px-0 max-lg:absolute max-lg:right-2 max-lg:top-2 max-lg:!mt-0"
+        className="h-11 w-11 px-0 @max-[52rem]:absolute @max-[52rem]:right-2 @max-[52rem]:top-2 @max-[52rem]:!mt-0"
         data-track="MARKET_SELL_ITEM_REMOVE"
       >
         <X className="h-4 w-4" aria-hidden="true" />
@@ -513,11 +544,11 @@ function PriceRow({
   );
 }
 
-/** Dar ekranda adıyla yan yana, geniş ekranda sütun başlığının altında. */
+/** Kartta adıyla yan yana, tabloda sütun başlığının altında. */
 function Guide({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <p className="flex items-baseline justify-between gap-3 text-sm lg:block lg:pt-3 lg:text-right">
-      <span className="text-xs text-fg-muted lg:sr-only">{name}: </span>
+    <p className="flex items-baseline justify-between gap-3 text-sm @[52rem]:block @[52rem]:pt-3 @[52rem]:text-right">
+      <span className="text-xs text-fg-muted @[52rem]:sr-only">{name}: </span>
       <span className="num text-fg">{children}</span>
     </p>
   );
@@ -527,6 +558,7 @@ function Networks({
   all,
   taken,
   now,
+  isChosen,
   boxRef,
   error,
   disabled,
@@ -535,6 +567,8 @@ function Networks({
   all: SellNetwork[];
   taken: SellNetwork[];
   now: number;
+  /** Kişi seçti; tek ağ kalsa da işareti kendisi koyar. */
+  isChosen: boolean;
   boxRef: React.Ref<HTMLDivElement>;
   error: string | null;
   disabled: boolean;
@@ -585,7 +619,7 @@ function Networks({
         {t("title")}
       </h2>
       <p className="mt-1 text-sm text-fg-muted">{t("note")}</p>
-      {all.length <= 1 ? (
+      {all.length === 0 || (all.length === 1 && !isChosen) ? (
         <div className="mt-3 text-sm text-fg" data-testid="network-text">
           {all[0] ? marketNetworkLabel(all[0].network) : tNetwork("none")}
           {all[0] && notes(all[0])}

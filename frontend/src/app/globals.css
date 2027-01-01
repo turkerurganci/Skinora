@@ -376,6 +376,26 @@ html[data-theme="light"] {
   box-shadow: var(--sk-shadow-card);
 }
 
+/* T210 (04 §7.12, §7.13): klavyeyle gelinen öğe yapışkan pazar yeri başlığının
+   (1024 px'ten genişte 118 px, darda 45 px) ve alttaki sabit çubuğun arkasında
+   kalmaz. Çubuğun kendi düğmeleri zaten görünür, onlar için sayfa kaymaz. */
+@utility focus-room {
+  & :is(a, button, input, [tabindex]) {
+    scroll-margin-block: 4rem 18rem;
+    @media (min-width: 64rem) {
+      scroll-margin-block: 9rem 6rem;
+    }
+  }
+  & [data-sticky-bar] :is(a, button) {
+    @media (max-width: 63.99rem) {
+      scroll-margin-block: 4rem 0;
+    }
+  }
+  & [data-sticky-bar="always"] :is(a, button) {
+    scroll-margin-block: 4rem 0;
+  }
+}
+
 @utility hero-glow {
   background-image:
     radial-gradient(60% 50% at 70% 0%, var(--sk-hero-glow), transparent 70%),

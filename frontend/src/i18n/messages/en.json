@@ -4195,7 +4195,8 @@
       "minutes": "{count} min",
       "hours": "{count, plural, one {# hour} other {# hours}}",
       "days": "{count, plural, one {# day} other {# days}}",
-      "soon": "a moment"
+      "soon": "a moment",
+      "waitNote": "You can try again in <time></time>."
     }
   },
   "marketHome": {
@@ -4445,6 +4446,7 @@
       "apply": "Apply",
       "percentProblem": "Enter a percentage between {min} and {max}, not 0.",
       "matched": "{count, plural, one {# price was} other {# prices were}} matched to the cheapest.",
+      "alreadyCheapest": "{count, plural, one {# price was} other {# prices were}} already the cheapest and did not change.",
       "noOffer": "{count, plural, one {# item has} other {# items have}} no other offer.",
       "notLearnt": "The price of {count, plural, one {# item} other {# items}} could not be read.",
       "changed": "{count, plural, one {# price} other {# prices}} changed."
@@ -4549,6 +4551,7 @@
     "requestWithoutAnswer": "You sent an order request for this item but we did not learn its result. Checking does not open a second order.",
     "checkOrder": "Check the result",
     "noOrder": "No order was placed.",
+    "mayHaveOrder": "We cannot tell right now whether your order was placed. Trying again does not open a second order.",
     "sameRequestNote": "You already sent a request for this order. Pressing again does not open a second order.",
     "sending": "Checking that the seller still has the item…",
     "checking": "We are checking whether your order was placed…",
@@ -4592,6 +4595,7 @@
       "save": "Save",
       "saving": "Saving…",
       "saveFailed": "It could not be saved. Try again shortly.",
+      "saveUnknown": "We could not learn whether it was saved. If you do not see it here, try again.",
       "newAddressWait": "If you add an address on this network, for security you cannot order on it for {hours, plural, one {# hour} other {# hours}}.",
       "approvalNeeded": "You have no refund address on this network. To add one you first confirm with Steam; then you come back here.",
       "approveOnSteam": "Confirm with Steam and add an address",

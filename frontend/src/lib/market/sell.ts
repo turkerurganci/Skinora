@@ -253,6 +253,12 @@ export function isUsable(network: SellNetwork, now: number): boolean {
   );
 }
 
+/**
+ * For the search in the seller's own items. Item names are English on every
+ * page; with the rules of Turkish "ice" would not find "Ice Coaled".
+ */
+export const foldForSearch = (value: string) => value.replace(/[İIı]/g, "i").toLowerCase();
+
 // ---------------- prices ----------------
 
 export type PriceProblem = "missing" | "range" | "decimals" | "network";
@@ -284,6 +290,17 @@ export function networksTooSmall(price: string, chosen: readonly SellNetwork[]):
   return cents === null
     ? []
     : chosen.filter((n) => (toCents(n.minPrice) ?? 0) > cents).map((n) => n.network);
+}
+
+/** What MK9's `MATCH_CHEAPEST` does (07 §13.6): a price is never raised to it. */
+export type CheapestMatch = { price: string } | "ALREADY_CHEAPEST" | "NO_OTHER_OFFER";
+
+/** An item without a price yet takes the cheapest one. */
+export function matchCheapest(price: string, cheapest: string | null): CheapestMatch {
+  const others = cheapest === null ? null : toCents(cheapest);
+  if (others === null) return "NO_OTHER_OFFER";
+  const own = toCents(price);
+  return own !== null && own <= others ? "ALREADY_CHEAPEST" : { price: centsToString(others) };
 }
 
 /** As MK9's `PERCENT` (07 §13.6): −90 … 900, not 0, half away from zero, whole cents. */

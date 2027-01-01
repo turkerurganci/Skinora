@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T210 ⏳ (PR #475, doğrulama bekliyor; F10 G9; ⚠ PARA): satışa koyma ve satın alma onayı ekranları (S27, S28). Sonucu belirsiz istekte ikinci yayın ya da sipariş gitmez; aynı deneme hep aynı kimlikle gider. Geçiş yok.
+
 **Önceki güncelleme:** 2027-01-01 — T193 ✓ (PR #472, doğrulama tur 1 PASS; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. Geçiş yok. Kapanışta: satıcının bütün istekleri veritabanı kilitlenmesinde yeniden denenir (500 yerine "yoğun"); hesabı engelli alıcıya sıradaki teklif dönmez; yarışı kaybeden alıcı doğru nedeni duyar.
 
 **Önceki güncelleme:** 2027-01-01 — T193 ⏳ (PR #472, doğrulama bekliyor; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. İki kanal yarışları gerçek koda bağlandı. Geçiş yok.

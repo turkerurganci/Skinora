@@ -209,6 +209,30 @@ describe("step 1: choosing", () => {
     expect(text()).toContain("1 eşya");
   });
 
+  it.each([
+    ["ice", /Ice Coaled/],
+    ["ıce", /Ice Coaled/],
+    ["İCE", /Ice Coaled/],
+    ["ICE", /Ice Coaled/],
+    ["fıre", /FIRE SERPENT/],
+    ["fire", /FIRE SERPENT/],
+  ])("the search takes every i for the same letter: %s", async (wanted, name) => {
+    routes[INVENTORY] = inventory({
+      items: [
+        item("21", "AK-47 | Ice Coaled"),
+        item("22", "AK-47 | FIRE SERPENT"),
+        item("23", "AWP | Dragon Lore"),
+      ],
+    });
+    show();
+    await card(/Dragon/);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Envanterinde ara" }), {
+      target: { value: wanted },
+    });
+    expect(await card(name)).toBeVisible();
+    expect(text()).toContain("1 eşya");
+  });
+
   it("no more than the free listing slots", async () => {
     routes[INVENTORY] = inventory({ remainingListingSlots: 1 });
     show();
@@ -361,6 +385,50 @@ describe("step 2: prices", () => {
     expect(asked[1]).toEqual({ assetIds: ["11"] });
   });
 
+  it("after the last time the Steam price is 'not learnt', not 'asking'", async () => {
+    routes[HINTS] = { items: [hint("11", null, "PENDING"), hint("13", null)] };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toPrices();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    const [first] = screen.getAllByTestId("price-row");
+    expect(first).toHaveTextContent("Steam fiyatı: Soruluyor…");
+    await act(() => vi.advanceTimersByTimeAsync(40_000));
+    expect(first).toHaveTextContent("Steam fiyatı: Alınamadı");
+    expect(first).toHaveTextContent("Sitede en ucuz: Teklif yok");
+  });
+
+  it.each([
+    ["dearer than the cheapest", "50", "48.00", "48.00", "1 eşyanın fiyatı en ucuza eşitlendi."],
+    ["as cheap", "48", "48.00", "48", "1 eşyanın fiyatı zaten en ucuz, değişmedi."],
+    ["cheaper", "45", "48.00", "45", "1 eşyanın fiyatı zaten en ucuz, değişmedi."],
+    ["a cent cheaper", "47.99", "48.00", "47.99", "1 eşyanın fiyatı zaten en ucuz, değişmedi."],
+    ["a cent dearer", "48.01", "48.00", "48.00", "1 eşyanın fiyatı en ucuza eşitlendi."],
+    ["cheaper with fewer digits", "9", "10.00", "9", "1 eşyanın fiyatı zaten en ucuz, değişmedi."],
+    ["not written yet", "", "48.00", "48.00", "1 eşyanın fiyatı en ucuza eşitlendi."],
+  ])("matching the cheapest never raises a price: %s", async (_, own, others, after, said) => {
+    routes[HINTS] = { items: [hint("11", others), hint("13", null)] };
+    await toPrices(own, "60");
+    await waitFor(() => expect(text()).toContain("Teklif yok"));
+    click("Hepsini en ucuza eşitle");
+    await waitFor(() => expect(text()).toContain(said));
+    expect(price(/Redline/).value).toBe(after);
+    expect(price(/Howl/).value).toBe("60");
+    expect(text()).toContain("1 eşyada başka teklif yok.");
+    expect(text()).not.toMatch(/\b0 eşya/);
+  });
+
+  it("a price typed while the cheapest ones are being read counts", async () => {
+    let answer: (value: unknown) => void = () => {};
+    routes[HINTS] = () => new Promise((resolve) => (answer = resolve));
+    await toPrices("50", "60");
+    click("Hepsini en ucuza eşitle");
+    await waitFor(() => expect(calls(HINTS)).toHaveLength(1));
+    type(/Redline/, "45");
+    await act(async () => answer({ items: [hint("11", "48.00"), hint("13", null)] }));
+    await waitFor(() => expect(text()).toContain("zaten en ucuz"));
+    expect(price(/Redline/).value).toBe("45");
+  });
+
   it("the two tools fill the fields and publish nothing", async () => {
     await toPrices();
     await waitFor(() => expect(text()).toContain("Teklif yok"));
@@ -428,6 +496,43 @@ describe("step 2: prices", () => {
     const tron = screen.getByRole("checkbox", { name: "TRON (TRC-20)" });
     expect(tron).toBeDisabled();
     expect(tron).toHaveAccessibleDescription(/5 saat sonra bu ağda satışa koyabilirsin/);
+  });
+
+  it("a network opens when the wait of its address ends, without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const until = new Date(Date.now() + 20_000).toISOString();
+    routes[INVENTORY] = inventory({ networks: [{ ...TRON, cooldownEndsAt: until }, ETHEREUM] });
+    await toPrices("60", "70");
+    const tron = screen.getByRole("checkbox", { name: "TRON (TRC-20)" });
+    expect(tron).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(22_000));
+    expect(tron).toBeEnabled();
+    expect(tron).not.toHaveAccessibleDescription(/satışa koyabilirsin/);
+  });
+
+  it("the only network that was ticked closed: the one that is left is not taken by itself", async () => {
+    routes[INVENTORY] = inventory({ networks: [TRON, ETHEREUM] });
+    await toPrices("60", "70");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ethereum (ERC-20)" }));
+    routes[PUBLISH] = refuse("NETWORK_NOT_SELLABLE", { networks: ["TRON"] });
+    routes[INVENTORY] = inventory({ networks: [ETHEREUM] });
+    click("Yayınla");
+    expect(await screen.findByTestId("refusal")).toHaveTextContent("Hiçbir eşya yayınlanmadı");
+    const left = await screen.findByRole("checkbox", { name: "Ethereum (ERC-20)" });
+    await waitFor(() =>
+      expect(screen.queryByRole("checkbox", { name: "TRON (TRC-20)" })).toBeNull(),
+    );
+    expect(calls(INVENTORY)).toHaveLength(2);
+    expect(left).not.toBeChecked();
+    expect(price(/Redline/).value).toBe("60");
+    click("Yayınla");
+    expect(await screen.findByText("En az bir ağ seç.")).toBeVisible();
+    expect(published()).toHaveLength(1);
+    routes[PUBLISH] = { results: [row("11", "PUBLISHED"), row("13", "PUBLISHED")] };
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ethereum (ERC-20)" }));
+    click("Yayınla");
+    await waitFor(() => expect(published()).toHaveLength(2));
+    expect(published()[1].networks).toEqual(["ETHEREUM"]);
   });
 
   it("an item is taken out; the choice and the prices outlive a reload", async () => {
@@ -596,6 +701,56 @@ describe("publishing (⚠ PARA)", () => {
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     expect(publish).toBeEnabled();
     expect(published()).toHaveLength(1);
+  });
+
+  it("the wait outlives the way back to the items and another network", async () => {
+    routes[INVENTORY] = inventory({ networks: [TRON, ETHEREUM] });
+    routes[PUBLISH] = refuse("RATE_LIMIT_EXCEEDED", null, 429, 30);
+    await toPrices("60", "70");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    click("Yayınla");
+    await screen.findByTestId("refusal");
+    fireEvent.click(screen.getByRole("checkbox", { name: "TRON (TRC-20)" }));
+    click("Eşya seçimine dön");
+    click("2 eşyayla devam");
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeEnabled();
+    expect(published()).toHaveLength(1);
+  });
+
+  it("'check again' waits as long as the refused check asked for", async () => {
+    routes[PUBLISH] = new TypeError("network");
+    routes[OWN] = refuse("RATE_LIMIT_EXCEEDED", null, 429, 20);
+    await toPrices("50", "60");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    click("Yayınla");
+    await act(() => vi.advanceTimersByTimeAsync(3_500));
+    const box = await screen.findByTestId("unresolved");
+    const check = within(box).getByRole("button", { name: "Yeniden denetle" });
+    expect(check).toBeDisabled();
+    expect(box).toHaveTextContent(/\d+ sn sonra yeniden deneyebilirsin/);
+    await act(() => vi.advanceTimersByTimeAsync(21_000));
+    expect(check).toBeEnabled();
+    expect(calls(OWN)).toHaveLength(1);
+  });
+
+  it("guide prices are not asked for while a request is on its way or being checked", async () => {
+    routes[HINTS] = { items: [hint("11", null, "PENDING"), hint("13", null)] };
+    let answer: (value: unknown) => void = () => {};
+    routes[PUBLISH] = () => new Promise((_, reject) => (answer = reject));
+    routes[OWN] = () => new Promise(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toPrices("50", "60");
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    click("Yayınla");
+    const asked = calls(HINTS).length;
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(calls(HINTS)).toHaveLength(asked);
+    await act(async () => answer(new TypeError("network")));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(calls(OWN)).toHaveLength(1);
+    expect(calls(HINTS)).toHaveLength(asked);
   });
 
   it("a blocker at the press takes the form's place; the draft comes back", async () => {

@@ -46,6 +46,15 @@ export function writeSellDraft(draft: SellDraft): void {
   }
 }
 
+/** The account signs out. */
+export function forgetSellDraft(): void {
+  try {
+    window.sessionStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
+  } catch {
+    // Nothing was stored either.
+  }
+}
+
 function isDraft(value: unknown): value is SellDraft {
   if (typeof value !== "object" || value === null) return false;
   const d = value as Record<string, unknown>;

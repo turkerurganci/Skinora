@@ -25,21 +25,30 @@ export type PublishStep =
  * The request is never repeated from here: when its answer is lost, the seller's
  * own listings are read instead, and publishing the rest is the seller's press.
  */
-export function usePublishing(onDone: (rows: PublishRow[]) => void) {
+export function usePublishing(on: {
+  onDone: (rows: PublishRow[]) => void;
+  onRefused: (refusal: Refusal) => void;
+}) {
   const [step, setStep] = useState<PublishStep>({ kind: "idle" });
+  // Apart from the refusal: its text goes, the wait does not.
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const noteWait = ({ until }: Refusal) => {
+    if (until !== null) setWaitUntil((now) => Math.max(now ?? 0, until));
+  };
   const running = useRef(false);
-  const told = useRef(onDone);
+  const told = useRef(on);
   useEffect(() => {
-    told.current = onDone;
+    told.current = on;
   });
 
   const look = useCallback(async (request: PublishRequest) => {
     setStep({ kind: "checking" });
     await new Promise((resolve) => window.setTimeout(resolve, CHECK_DELAY_MS));
-    const rows = await findPublished(request.items.map((item) => item.assetId));
-    if (rows === null) return setStep({ kind: "unresolved", request });
-    setStep({ kind: "done", rows, lost: true });
-    told.current(rows);
+    const answer = await findPublished(request.items.map((item) => item.assetId));
+    if (answer.kind === "refused") noteWait(answer.refusal);
+    if (answer.kind !== "ok") return setStep({ kind: "unresolved", request });
+    setStep({ kind: "done", rows: answer.data, lost: true });
+    told.current.onDone(answer.data);
   }, []);
 
   /** One at a time; state is a render late, a double press arrives before it. */
@@ -58,7 +67,11 @@ export function usePublishing(onDone: (rows: PublishRow[]) => void) {
       alone(async () => {
         setStep({ kind: "sending" });
         const answer = await publishListings(request);
-        if (answer.kind === "refused") return setStep({ kind: "refused", refusal: answer.refusal });
+        if (answer.kind === "refused") {
+          noteWait(answer.refusal);
+          setStep({ kind: "refused", refusal: answer.refusal });
+          return told.current.onRefused(answer.refusal);
+        }
         if (answer.kind === "unknown") return look(request);
 
         // A row that is missing or "unexpected" may still have a listing (07 MK8).
@@ -70,17 +83,19 @@ export function usePublishing(onDone: (rows: PublishRow[]) => void) {
         let found: PublishRow[] = [];
         if (open.length > 0) {
           setStep({ kind: "checking" });
-          found = (await findPublished(open)) ?? [];
+          const looked = await findPublished(open);
+          if (looked.kind === "refused") noteWait(looked.refusal);
+          if (looked.kind === "ok") found = looked.data;
         }
         const final = rows.map((row) => found.find((f) => f.assetId === row.assetId) ?? row);
         setStep({ kind: "done", rows: final, lost: false });
-        told.current(final);
+        told.current.onDone(final);
       }),
     [alone, look],
   );
   const check = useCallback((request: PublishRequest) => alone(() => look(request)), [alone, look]);
   const reset = useCallback(() => setStep({ kind: "idle" }), []);
-  return { step, publish, check, reset };
+  return { step, waitUntil, publish, check, reset };
 }
 
 const unexpected = (assetId: string): PublishRow => ({

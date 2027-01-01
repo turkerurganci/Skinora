@@ -92,26 +92,25 @@ export function publishListings(request: PublishRequest): Promise<Asked<PublishR
 
 /**
  * MK14 — which of these items have an open listing (07 MK8 "Sonuç gelmezse").
- * Null when that could not be learnt. Closed listings of the same items come
- * too, so the pages are read to the end.
+ * Closed listings of the same items come too, so the pages are read to the end.
  */
-export async function findPublished(assetIds: string[]): Promise<PublishRow[] | null> {
+export async function findPublished(assetIds: string[]): Promise<Asked<PublishRow[]>> {
   const found = new Map<string, PublishRow>();
   let seen = 0;
   for (let page = 1; ; page++) {
     const answer = await ask(
       `/market/selling/listings?assetIds=${assetIds.join(",")}&page=${page}&pageSize=${MAX_PUBLISH_ITEMS}`,
       asOwnListings,
-      () => false,
+      isSellRefusal,
     );
-    if (answer.kind !== "ok") return null;
+    if (answer.kind !== "ok") return answer;
     for (const listing of answer.data.items) {
       const row = rowOfListing(listing);
       if (row && assetIds.includes(row.assetId)) found.set(row.assetId, row);
     }
     seen += answer.data.items.length;
     if (seen >= answer.data.totalCount || answer.data.items.length === 0)
-      return [...found.values()];
+      return { kind: "ok", data: [...found.values()] };
   }
 }
 

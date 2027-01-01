@@ -4195,7 +4195,8 @@
       "minutes": "{count} min",
       "hours": "{count, plural, one {# hora} other {# horas}}",
       "days": "{count, plural, one {# día} other {# días}}",
-      "soon": "un momento"
+      "soon": "un momento",
+      "waitNote": "Podrás volver a intentarlo dentro de <time></time>."
     }
   },
   "marketHome": {
@@ -4445,6 +4446,7 @@
       "apply": "Aplicar",
       "percentProblem": "Escribe un porcentaje entre {min} y {max} que no sea 0.",
       "matched": "{count, plural, one {# precio igualado} other {# precios igualados}} al más barato.",
+      "alreadyCheapest": "{count, plural, one {# precio ya era el más barato y no cambió} other {# precios ya eran los más baratos y no cambiaron}}.",
       "noOffer": "{count, plural, one {# objeto no tiene} other {# objetos no tienen}} otra oferta.",
       "notLearnt": "No se pudo leer el precio de {count, plural, one {# objeto} other {# objetos}}.",
       "changed": "{count, plural, one {# precio cambiado} other {# precios cambiados}}."
@@ -4549,6 +4551,7 @@
     "requestWithoutAnswer": "Enviaste una solicitud de pedido para este objeto, pero no supimos el resultado. Comprobarlo no abre un segundo pedido.",
     "checkOrder": "Comprobar el resultado",
     "noOrder": "No se creó ningún pedido.",
+    "mayHaveOrder": "Ahora mismo no podemos saber si se creó tu pedido. Volver a intentarlo no abre un segundo pedido.",
     "sameRequestNote": "Ya enviaste una solicitud para este pedido. Volver a pulsar no abre un segundo pedido.",
     "sending": "Comprobando que el vendedor tiene el objeto…",
     "checking": "Estamos comprobando si se creó tu pedido…",
@@ -4592,6 +4595,7 @@
       "save": "Guardar",
       "saving": "Guardando…",
       "saveFailed": "No se pudo guardar. Vuelve a intentarlo en breve.",
+      "saveUnknown": "No pudimos saber si se guardó. Si no lo ves aquí, vuelve a intentarlo.",
       "newAddressWait": "Si añades una dirección en esta red, por seguridad no podrás pedir en ella durante {hours, plural, one {# hora} other {# horas}}.",
       "approvalNeeded": "No tienes dirección de reembolso en esta red. Para añadirla, primero confirma con Steam; después vuelves aquí.",
       "approveOnSteam": "Confirmar con Steam y añadir dirección",

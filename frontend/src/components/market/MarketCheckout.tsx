@@ -10,17 +10,17 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { fetchCheckout } from "@/lib/api/marketTrade";
 import { MARKET_PATHS } from "@/lib/market/catalog";
 import { asCheckoutCode, CHECKOUT_CODES, withTerms, type PlacedOrder } from "@/lib/market/checkout";
-import { attemptsOn, forgetEndedOrders, mayHaveAnOrder } from "@/lib/market/purchaseAttempt";
+import { attemptsOn, forgetEndedOrders } from "@/lib/market/purchaseAttempt";
 import type { Refusal } from "@/lib/market/refusal";
 import type { MarketAccess } from "@/lib/market/types";
-import { useOrderPlacing, type OrderPlacing } from "@/lib/market/useOrderPlacing";
+import { useOpenAttempt, useOrderPlacing, type OrderPlacing } from "@/lib/market/useOrderPlacing";
 import { parseNetwork } from "@/lib/utils/blockchain";
 import type { ReturnedApproval } from "./CheckoutDelivery";
-import { CheckoutForm, Unanswered } from "./CheckoutForm";
+import { CheckoutForm, RequestLine, Unanswered } from "./CheckoutForm";
 import { MarketClosed, MarketFailed, NotFoundBox } from "./MarketAccessScreens";
 import { NextOfferCard } from "./NextOfferCard";
 import { RefusalText } from "./RefusalText";
-import { PageSkeleton, TradeGate, useSecondsLeft } from "./TradeGate";
+import { PageSkeleton, TradeGate, useSecondsLeft, WaitNote } from "./TradeGate";
 import { StatusBox } from "./parts";
 
 export interface MarketCheckoutProps {
@@ -155,6 +155,7 @@ function Loaded(props: PageProps) {
     return (
       <div className="space-y-5">
         <Title />
+        <RequestLine attempt={step.attempt} />
         <Unanswered placing={placing} />
       </div>
     );
@@ -227,6 +228,8 @@ function Instead({
 }) {
   const t = useTranslations("marketCheckout");
   const locale = useLocale();
+  const open = useOpenAttempt(userId, listingId);
+  const waiting = useSecondsLeft(placing.waitUntil) > 0;
   const code = asCheckoutCode(refusal.code);
   if (code === "ACCOUNT_SUSPENDED") return <SuspendedScreen />;
   if (code === "MARKETPLACE_CLOSED") return <MarketClosed />;
@@ -254,7 +257,6 @@ function Instead({
   // Teklifi satıştan kaldıran bu kişinin kendi isteği olabilir.
   const attempts = attemptsOn(userId, listingId);
   const placed = attempts.find((a) => a.state === "placed" && a.orderId !== null);
-  const open = placed ? undefined : attempts.find(mayHaveAnOrder);
   return (
     <div className="max-w-xl space-y-5">
       <Title />
@@ -275,12 +277,19 @@ function Instead({
       ) : open ? (
         <StatusBox
           action={
-            <Button onClick={() => placing.check(open)} className="max-lg:h-11">
+            <Button
+              onClick={() => placing.check(open)}
+              disabled={waiting}
+              className="max-lg:h-11"
+              data-track="MARKET_ORDER_PLACE"
+            >
               {t("checkOrder")}
             </Button>
           }
         >
           {t("requestWithoutAnswer")}
+          <RequestLine attempt={open} />
+          <WaitNote until={placing.waitUntil} />
         </StatusBox>
       ) : (
         <>

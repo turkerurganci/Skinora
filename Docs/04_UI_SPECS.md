@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.43** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T210: S27 ve S28 kodda; taslağın saklanması, belirsiz sonuç ve aynı deneme ayrıntıları (⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.44** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T210 düzeltme 1: S28'de cevapsız istek sayfayı kilitler, MARKET_BUSY metni değişti.
 
 ---
 
@@ -1717,7 +1717,7 @@ Pazar yeri türlerinin ötekileri anlamına uyan ikonu alır (öneriyle kaydedil
 
 **Erişim:** giriş yapmış kullanıcı (`/market/sell`).
 
-> **Durum: kodda (T210).** Yazılan ayrıntılar (öneriyle kaydedildi — ⚠): seçim ve fiyatlar sekme kapanana kadar saklanır (yenileme, düşen oturum, profile gidip dönme); ödeme adresi saklanmaz. Sonuç listesinde arandığı hâlde ne olduğu öğrenilemeyen eşya "Yayınlanmadı" değil "Sonuç belirsiz" der. Steam envanteri eksik gönderdiyse "Bazı eşyaların burada görünmeyebilir" yazar, "eşya yok" denmez.
+> **Durum: kodda (T210).** Yazılan ayrıntılar (öneriyle kaydedildi — ⚠): seçim ve fiyatlar sekme kapanana kadar saklanır (yenileme, düşen oturum, profile gidip dönme); ödeme adresi saklanmaz. Sonuç listesinde arandığı hâlde ne olduğu öğrenilemeyen eşya "Yayınlanmadı" değil "Sonuç belirsiz" der. Steam envanteri eksik gönderdiyse "Bazı eşyaların burada görünmeyebilir" yazar, "eşya yok" denmez. **Düzeltme 1:** "en ucuza eşitle" en ucuza eşit ya da ondan düşük fiyata dokunmaz (03 §13.3) ve kaçının değiştiğini, kaçının zaten en ucuz olduğunu ayrı yazar. Steam fiyatı son sormada da gelmezse "Alınamadı" olur. Seçilen ağ kapanırsa liste yeniden okunur, seçilmemiş ağ kendiliğinden eklenmez. Arama I, ı, İ ve i harflerini bir sayar.
 
 **Yerleşim:** iki adım, tek sayfa.
 
@@ -1778,7 +1778,7 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 
 **Eylemler:** hepsini en ucuza eşitle, yüzdeyle değiştir (03 §13.3; yalnız alanları doldurur, yayınlamaz), eşyayı çıkar, yayınla.
 
-**Dar ekran:** envanter iki sütun. Fiyat tablosu karta döner; her kartta iki rehber fiyat, giriş alanı ve "Alıcı öder". Yayın özeti altta sabit durur: eşya sayısı + "Yayınla".
+**Dar ekran:** envanter iki sütun. Fiyat listesine 832 px'ten az yer kaldığında (1200 px'e kadar bütün ekranlar) tablo karta döner, eşya adına en az 160 px kalır; her kartta iki rehber fiyat, giriş alanı ve "Alıcı öder". Yayın özeti altta sabit durur: eşya sayısı + "Yayınla".
 
 ---
 
@@ -1789,6 +1789,8 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 **Erişim:** giriş yapmış kullanıcı (`/market/checkout/:listingId`). Adres ekleme Steam onayına gidip dönebildiği için pencere değil ayrı sayfadır.
 
 > **Durum: kodda (T210).** Yazılan ayrıntılar (öneriyle kaydedildi — ⚠): aynı hesap, ilan, ağ, fiyat ve toplam aynı denemedir ve hep aynı kimlikle gider; yenileme, geri düğmesi ve ikinci sekme de. Cevabı gelmemiş bir deneme varken sayfa yeniden açılırsa istek kendiliğinden gitmez. İlan o sırada satıştan kalkmışsa "Sonucu denetle" çıkar ve sıradaki teklif, sonuç öğrenilene kadar gösterilmez. Bilinmeyen ret nedeninde genel metin yazar.
+>
+> **Cevapsız istek sayfayı tutar (T210 düzeltme 1; ⚠ PARA, öneriyle kaydedildi — ⚠).** İstek sürerken, denetlenirken ve sonucu belirsizken ekrandaki ağ, tutarlar ve toplam o isteğindir; ağ, iade adresi ve takas bağlantısı değiştirilemez, yenileme ve başka sekme de bunu değiştirmez. Belirsizliği yalnız sunucunun, siparişi aradıktan sonra verdiği "yok" cevabı kaldırır; arada gelen 429, kapalı pazar yeri, askı, "anlaşılamadı" ya da bilinmeyen cevap kaldırmaz. Düğmenin bekleme süresi ret metninden ayrıdır: ağ seçmek, adres ya da bağlantı kaydetmek onu kaldırmaz. Seçili ağ kapanırsa kalan tek ağ bile kendiliğinden seçilmez; değişen tutar yeniden onay ister. Adres ya da bağlantı kaydının cevabı gelmezse "kaydedilemedi" denmez: bilgiler yeniden okunur, yoksa "Kaydedilip kaydedilmediğini öğrenemedik" yazar.
 
 **Yerleşim:** solda üç bölüm, sağda ödeme özeti.
 
@@ -1824,9 +1826,9 @@ Adım 1 — Eşya seç                        Adım 2 — Fiyatlandır
 | Deneme sınırı | "Çok fazla deneme yaptın. {süre} sonra yeniden dene." |
 | Mobile Authenticator, takas uygunluğu, hesap işareti, iade adresi bekleme süresi, yaptırım eşleşmesi | S07 kabul ekranındaki nedenlerle aynı (§7.3) |
 | Steam alıcının hesabını doğrulayamadı | "Hesabın Steam üzerinden doğrulanamadı. Bu geçici, biraz sonra yeniden dene." |
-| Okuma yoğunluğu (07 `MARKET_BUSY`) | "Şu an yoğunluk var, az sonra yeniden dene. Sipariş oluşmadı." Düğme cevaptaki süre kadar kapalı kalır |
-| Kişi başına okuma sınırı (429) | "Kısa sürede çok fazla istek yaptın. {süre} sonra yeniden dene. Sipariş oluşmadı." Düğme `Retry-After` kadar kapalı kalır |
-| Seçilen ağ kapandı | "{Ağ} şu an yeni siparişe kapalı." + kalan ağlar |
+| Okuma yoğunluğu (07 `MARKET_BUSY`) | "Şu an yoğunluk var, {süre} sonra yeniden dene. Siparişin oluşup oluşmadığını şu an bilemiyoruz. Yeniden denemen ikinci sipariş açmaz." "Sipariş oluşmadı" yazılmaz: bu kod, kaydın cevabının kaybolduğu hâli de kapsar (07 §13.7). Düğme cevaptaki süre kadar kapalı kalır |
+| Kişi başına okuma sınırı (429) | "Kısa sürede çok fazla istek yaptın. {süre} sonra yeniden dene. Sipariş oluşmadı." Düğme `Retry-After` kadar kapalı kalır. Önceki istek cevapsızsa "Sipariş oluşmadı" yazılmaz |
+| Seçilen ağ kapandı | "{Ağ} şu an yeni siparişe kapalı." + kalan ağlar; hiçbiri seçili gelmez |
 
 **Sıradaki teklif kartı (S28 ve S29 ortak):** satıcı, ölçüleri, aşınma, fiyat, toplam, önceki teklifle fark; düğme "Bu teklife bak" → o teklifin S28'i. Kendiliğinden sipariş açılmaz. Teklif yoksa "Bu ürünü şu an başka satan yok" + "Pazar yerine dön".
 

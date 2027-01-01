@@ -17,8 +17,8 @@ export interface PurchaseAttempt {
   userId: string;
   listingId: string;
   network: string;
-  price: string;
-  total: string;
+  /** Everything the buyer agreed to; the screen shows these while the attempt is open. */
+  terms: OrderTerms;
   /**
    * `sent`: no usable answer yet; the order may exist.
    * `busy`: refused with MARKET_BUSY, which also covers a lost commit (07 §13.7).
@@ -27,6 +27,7 @@ export interface PurchaseAttempt {
    */
   state: "new" | "sent" | "busy" | "refused" | "placed";
   orderId: string | null;
+  /** Grows with every change, so a tab can tell that another one has sent it since. */
   at: number;
 }
 
@@ -41,10 +42,13 @@ let isStored = true;
 function isAttempt(value: unknown): value is PurchaseAttempt {
   if (typeof value !== "object" || value === null) return false;
   const a = value as Record<string, unknown>;
+  const terms = (a.terms ?? {}) as Record<string, unknown>;
   return (
-    ["id", "userId", "listingId", "network", "price", "total"].every(
-      (key) => typeof a[key] === "string",
+    ["id", "userId", "listingId", "network"].every((key) => typeof a[key] === "string") &&
+    ["price", "commissionAmount", "networkFeeAmount", "totalAmount"].every(
+      (key) => typeof terms[key] === "string",
     ) &&
+    typeof terms.commissionRate === "number" &&
     ["new", "sent", "busy", "refused", "placed"].includes(a.state as string) &&
     (a.orderId === null || typeof a.orderId === "string") &&
     typeof a.at === "number"
@@ -65,6 +69,8 @@ function read(): PurchaseAttempt[] {
   return all.filter((a) => Date.now() - a.at < KEEP_MS);
 }
 
+const listeners = new Set<() => void>();
+
 function write(all: PurchaseAttempt[]): void {
   memory = all;
   try {
@@ -73,6 +79,20 @@ function write(all: PurchaseAttempt[]): void {
   } catch {
     isStored = false;
   }
+  listeners.forEach((heard) => heard());
+}
+
+/** Changes made by this page and by the other tabs. */
+export function subscribeToAttempts(heard: () => void): () => void {
+  const fromAnotherTab = ({ key }: StorageEvent) => {
+    if (key === null || key === ATTEMPTS_STORAGE_KEY) heard();
+  };
+  listeners.add(heard);
+  window.addEventListener("storage", fromAnotherTab);
+  return () => {
+    listeners.delete(heard);
+    window.removeEventListener("storage", fromAnotherTab);
+  };
 }
 
 function newId(): string {
@@ -89,7 +109,7 @@ export function attemptFor(
   userId: string,
   listingId: string,
   network: string,
-  terms: Pick<OrderTerms, "price" | "totalAmount">,
+  terms: OrderTerms,
 ): PurchaseAttempt {
   const all = read();
   const known = all.find(
@@ -97,8 +117,8 @@ export function attemptFor(
       a.userId === userId &&
       a.listingId === listingId &&
       a.network === network &&
-      a.price === terms.price &&
-      a.total === terms.totalAmount,
+      a.terms.price === terms.price &&
+      a.terms.totalAmount === terms.totalAmount,
   );
   if (known) return known;
   const attempt: PurchaseAttempt = {
@@ -106,8 +126,7 @@ export function attemptFor(
     userId,
     listingId,
     network,
-    price: terms.price,
-    total: terms.totalAmount,
+    terms,
     state: "new",
     orderId: null,
     at: Date.now(),
@@ -116,14 +135,39 @@ export function attemptFor(
   return attempt;
 }
 
-export function markAttempt(
-  attempt: PurchaseAttempt,
+function put(attempt: PurchaseAttempt): PurchaseAttempt {
+  write([...read().filter((a) => a.id !== attempt.id), attempt]);
+  return attempt;
+}
+
+/**
+ * The request is about to go out. `before` is what was known until now, read
+ * again from storage: another tab may have sent it since the page was drawn.
+ */
+export function startAttempt(known: PurchaseAttempt): {
+  attempt: PurchaseAttempt;
+  before: PurchaseAttempt;
+} {
+  const before = read().find((a) => a.id === known.id) ?? known;
+  const at = Math.max(Date.now(), before.at + 1);
+  const attempt: PurchaseAttempt =
+    before.state === "placed" ? before : put({ ...before, state: "sent", orderId: null, at });
+  return { attempt, before };
+}
+
+/**
+ * What the answer said about it. An order that was found stays found, and "there
+ * is no order" counts only while nobody else has sent the same request since.
+ */
+export function settleAttempt(
+  sent: PurchaseAttempt,
   state: PurchaseAttempt["state"],
   orderId: string | null = null,
 ): PurchaseAttempt {
-  const marked = { ...attempt, state, orderId, at: Date.now() };
-  write([...read().filter((a) => a.id !== attempt.id), marked]);
-  return marked;
+  const now = read().find((a) => a.id === sent.id);
+  if (now?.state === "placed" && state !== "placed") return now;
+  if (now && state === "refused" && now.at !== sent.at) return now;
+  return put({ ...sent, state, orderId, at: Math.max(Date.now(), sent.at + 1) });
 }
 
 export function forgetAttempt(id: string): void {
@@ -137,21 +181,24 @@ export function attemptsOn(userId: string, listingId: string): PurchaseAttempt[]
     .sort((a, b) => b.at - a.at);
 }
 
-/** The attempt with exactly these amounts, if there was one; nothing is written. */
-export function knownAttempt(
-  userId: string,
-  listingId: string,
-  network: string,
-  terms: Pick<OrderTerms, "price" | "totalAmount">,
-): PurchaseAttempt | null {
-  return (
-    attemptsOn(userId, listingId).find(
-      (a) => a.network === network && a.price === terms.price && a.total === terms.totalAmount,
-    ) ?? null
-  );
+/**
+ * The account signs out. An attempt without a usable answer stays
+ * until its day is over: forgotten, the next press after signing in again would
+ * carry a new id, and the order that may already exist would get a second one.
+ */
+export function forgetSettledAttempts(userId: string | null): void {
+  write(read().filter((a) => a.userId !== userId || mayHaveAnOrder(a)));
 }
 
 const NETWORK_STORAGE_KEY = "sk_market_network";
+
+export function forgetNetwork(): void {
+  try {
+    window.sessionStorage.removeItem(NETWORK_STORAGE_KEY);
+  } catch {
+    // Nothing was stored either.
+  }
+}
 
 /** The network ticked on this listing, so that a reload or a new sign-in keeps it. */
 export function rememberNetwork(listingId: string, network: string): void {
@@ -175,6 +222,11 @@ export function rememberedNetwork(listingId: string): string | null {
 /** Its answer never came, or came without saying whether there is an order. */
 export function mayHaveAnOrder(attempt: PurchaseAttempt): boolean {
   return attempt.state === "sent" || attempt.state === "busy";
+}
+
+/** The request on this listing that is still without a usable answer: nothing else may be ordered. */
+export function openAttempt(userId: string, listingId: string): PurchaseAttempt | null {
+  return attemptsOn(userId, listingId).find(mayHaveAnOrder) ?? null;
 }
 
 /**

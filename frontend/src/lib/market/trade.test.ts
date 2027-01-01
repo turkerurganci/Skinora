@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asCheckout, asPlacedOrder, provesNoOrder, sameTerms, termsOf } from "./checkout";
 import {
@@ -5,16 +7,22 @@ import {
   attemptFor,
   attemptsOn,
   forgetEndedOrders,
-  markAttempt,
+  forgetSettledAttempts,
+  openAttempt,
   rememberedNetwork,
   rememberNetwork,
+  settleAttempt,
+  startAttempt,
 } from "./purchaseAttempt";
 import { readRefusal } from "./refusal";
 import {
   asSellInventory,
   changedByPercent,
+  foldForSearch,
+  matchCheapest,
   networksTooSmall,
   parsePercent,
+  PERCENT_LIMITS,
   priceProblem,
   rowOfListing,
   totalOf,
@@ -26,7 +34,13 @@ import { emptyDraft, readSellDraft, SELL_DRAFT_STORAGE_KEY, writeSellDraft } fro
 /** T210 — the rules behind S27 and S28, without a screen. */
 
 const LISTING = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-const TERMS = { price: "50.00", totalAmount: "51.00" };
+const TERMS = {
+  price: "50.00",
+  commissionRate: 0.02,
+  commissionAmount: "1.00",
+  networkFeeAmount: "0.00",
+  totalAmount: "51.00",
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -42,7 +56,7 @@ describe("one agreement, one request id", () => {
     const first = attemptFor("u1", LISTING, "TRON", TERMS);
     expect(first.id).toMatch(/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/);
     expect(attemptFor("u1", LISTING, "TRON", TERMS).id).toBe(first.id);
-    markAttempt(first, "sent");
+    startAttempt(first);
     expect(attemptFor("u1", LISTING, "TRON", TERMS)).toMatchObject({ id: first.id, state: "sent" });
   });
 
@@ -58,7 +72,7 @@ describe("one agreement, one request id", () => {
   });
 
   it("an order that ended is forgotten once the listing can be bought again", () => {
-    const attempt = markAttempt(attemptFor("u1", LISTING, "TRON", TERMS), "placed", "o1");
+    const attempt = settleAttempt(attemptFor("u1", LISTING, "TRON", TERMS), "placed", "o1");
     forgetEndedOrders("u1", LISTING, attempt.at - 1);
     expect(attemptsOn("u1", LISTING)).toHaveLength(1);
     forgetEndedOrders("u1", LISTING, attempt.at + 1);
@@ -66,9 +80,40 @@ describe("one agreement, one request id", () => {
   });
 
   it("an unanswered one is not forgotten then", () => {
-    const attempt = markAttempt(attemptFor("u1", LISTING, "TRON", TERMS), "sent");
+    const attempt = startAttempt(attemptFor("u1", LISTING, "TRON", TERMS)).attempt;
     forgetEndedOrders("u1", LISTING, attempt.at + 1);
     expect(attemptFor("u1", LISTING, "TRON", TERMS).id).toBe(attempt.id);
+  });
+
+  it("an order that was found stays found; a 'no' is for the last request that was sent", () => {
+    const first = startAttempt(attemptFor("u1", LISTING, "TRON", TERMS));
+    expect(first.before.state).toBe("new");
+    // Another tab sends the same request before the answer to the first one.
+    const second = startAttempt(first.attempt);
+    expect(second.before.state).toBe("sent");
+    settleAttempt(first.attempt, "refused");
+    expect(openAttempt("u1", LISTING)).toMatchObject({ id: first.attempt.id, state: "sent" });
+    settleAttempt(second.attempt, "placed", "o1");
+    for (const late of ["sent", "busy", "refused"] as const) settleAttempt(second.attempt, late);
+    expect(attemptsOn("u1", LISTING)).toMatchObject([{ state: "placed", orderId: "o1" }]);
+    expect(startAttempt(first.attempt).attempt).toMatchObject({ state: "placed", orderId: "o1" });
+  });
+
+  it("signing out leaves only the requests nobody has answered", () => {
+    const open = startAttempt(attemptFor("u1", LISTING, "TRON", TERMS)).attempt;
+    const busy = startAttempt(attemptFor("u1", LISTING, "ETHEREUM", TERMS)).attempt;
+    settleAttempt(busy, "busy");
+    const other = { ...TERMS, totalAmount: "60.00" };
+    settleAttempt(attemptFor("u1", LISTING, "TRON", other), "placed", "o1");
+    settleAttempt(attemptFor("u1", LISTING, "ETHEREUM", other), "refused");
+    attemptFor("u2", LISTING, "TRON", TERMS);
+    forgetSettledAttempts("u1");
+    expect(
+      attemptsOn("u1", LISTING)
+        .map((a) => a.id)
+        .sort(),
+    ).toEqual([open.id, busy.id].sort());
+    expect(attemptsOn("u2", LISTING)).toHaveLength(1);
   });
 
   it("is kept on the page when storage is refused", () => {
@@ -140,6 +185,7 @@ describe("MK5 and MK19", () => {
       "ACCOUNT_SUSPENDED",
       "MARKET_BUSY",
       "RATE_LIMIT_EXCEEDED",
+      "VALIDATION_ERROR",
       "ORDER_REQUEST_IN_PROGRESS",
       "SOMETHING_NEW",
     ])
@@ -217,7 +263,91 @@ describe("prices of S27", () => {
   });
 });
 
+/** The seller's panel (MK9) and S27 must fill in the same price for the same press. */
+describe("the bulk tools against the server's ListingPriceChanger", () => {
+  const server = readFileSync(
+    resolve(
+      process.cwd(),
+      "../backend/src/Modules/Skinora.Marketplace/Application/Selling/ListingPriceChanger.cs",
+    ),
+    "utf8",
+  );
+
+  it("the rules compared below are still the server's", () => {
+    for (const rule of [
+      `MinPercent = ${PERCENT_LIMITS.min}m;`,
+      `MaxPercent = ${PERCENT_LIMITS.max}m;`,
+      "case Mode.MATCH_CHEAPEST when old <= cheapest:",
+      "Math.Round(old * (1m + asked.Percent / 100m), 2, MidpointRounding.AwayFromZero)",
+    ])
+      expect(server).toContain(rule);
+  });
+
+  it.each([
+    // own price, cheapest of the others, what the server does
+    ["50.00", null, "NO_OTHER_OFFER"],
+    ["48.00", "48.00", "ALREADY_CHEAPEST"],
+    ["47.99", "48.00", "ALREADY_CHEAPEST"],
+    ["9.00", "10.00", "ALREADY_CHEAPEST"],
+    ["48.01", "48.00", "48.00"],
+    ["100.00", "9.99", "9.99"],
+  ])("match the cheapest: %s against %s → %s", (own, cheapest, result) => {
+    expect(matchCheapest(own, cheapest)).toEqual(
+      result === "NO_OTHER_OFFER" || result === "ALREADY_CHEAPEST" ? result : { price: result },
+    );
+  });
+
+  it("a field without a price takes the cheapest", () => {
+    for (const own of ["", "x", "1.005"])
+      expect(matchCheapest(own, "48.00")).toEqual({ price: "48.00" });
+  });
+
+  it("percent: exact decimal arithmetic, half a cent away from zero", () => {
+    const exact = (cents: number, units: number) => {
+      const [scaled, one] = [BigInt(cents) * BigInt(10_000 + units), BigInt(10_000)];
+      const isHalf = (scaled % one) * BigInt(2) >= one;
+      const rounded = String(scaled / one + BigInt(isHalf ? 1 : 0)).padStart(3, "0");
+      return `${rounded.slice(0, -2)}.${rounded.slice(-2)}`;
+    };
+    for (const cents of [1000, 1001, 1005, 1050, 3333, 4999, 5000, 99_999, 289_999, 290_000])
+      for (const percent of ["-90", "-33.33", "-5", "-0.01", "0.01", "0.5", "2.5", "10", "900"]) {
+        const units = parsePercent(percent)!;
+        const own = `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+        expect(changedByPercent(own, units), `${own} ${percent}`).toBe(exact(cents, units));
+      }
+  });
+
+  it.each([
+    ["9.99", "range"],
+    ["10.00", "network"],
+    ["49.99", "network"],
+    ["50.00", null],
+    ["2900.00", null],
+    ["2900.01", "range"],
+  ])("limits: %s → %s", (price, problem) => {
+    expect(priceProblem(price, LIMITS, [network("TRON", "50.00")])).toBe(problem);
+    if (problem === "network")
+      expect(priceProblem(price, LIMITS, [network("TRON", "50.00"), OPEN])).toBeNull();
+  });
+  const LIMITS = { minPrice: "10.00", maxPrice: "2900.00" };
+  const network = (name: string, minPrice: string): SellNetwork => ({
+    network: name,
+    acceptsNewOrders: true,
+    payoutAddress: "x",
+    cooldownEndsAt: null,
+    newAddressCooldownHours: null,
+    minPrice,
+  });
+  const OPEN = network("ETHEREUM", "10.00");
+});
+
 describe("S27's answers", () => {
+  it("the search folds every i and every case the same in each language", () => {
+    for (const one of ["Ice", "ICE", "ice", "ıce", "İCE"]) expect(foldForSearch(one)).toBe("ice");
+    expect(foldForSearch("★ Karambit | 龙王")).toBe("★ karambit | 龙王");
+    expect(foldForSearch("Señuelo ÇIĞ")).toBe(foldForSearch("señuelo çiğ"));
+  });
+
   it("a missing 'complete' is not complete; a listing that closed is not an open one", () => {
     const answer = asSellInventory({
       blockers: [],

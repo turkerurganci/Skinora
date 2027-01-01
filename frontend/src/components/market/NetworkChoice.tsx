@@ -21,6 +21,8 @@ export interface NetworkChoiceProps {
   detail?: (network: string) => ReactNode;
   /** T210: adı üstündeki başlık yazıyor; yalnız ekran okuyucuya kalır. */
   isLabelHidden?: boolean;
+  /** T210: tek ağ kalsa da düz metne dönmez; onu kişi kendisi seçer. */
+  mustChoose?: boolean;
   className?: string;
 }
 
@@ -35,12 +37,13 @@ export function NetworkChoice({
   onChange,
   detail,
   isLabelHidden = false,
+  mustChoose = false,
   className,
 }: NetworkChoiceProps) {
   const t = useTranslations("marketCommon.network");
   const name = useId();
 
-  if (networks.length <= 1) {
+  if (networks.length === 0 || (networks.length === 1 && !mustChoose)) {
     const only = networks[0];
     return (
       <p className={cn("text-sm text-fg", className)} data-testid="network-text">

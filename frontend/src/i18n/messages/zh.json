@@ -4195,7 +4195,8 @@
       "minutes": "{count} 分钟",
       "hours": "{count} 小时",
       "days": "{count} 天",
-      "soon": "片刻"
+      "soon": "片刻",
+      "waitNote": "<time></time>后可以重试。"
     }
   },
   "marketHome": {
@@ -4445,6 +4446,7 @@
       "apply": "应用",
       "percentProblem": "请输入 {min} 到 {max} 之间且不为 0 的百分比。",
       "matched": "已将 {count} 件物品匹配到最低价。",
+      "alreadyCheapest": "{count} 件物品已是最低价，未更改。",
       "noOffer": "{count} 件物品没有其他报价。",
       "notLearnt": "{count} 件物品的价格无法获取。",
       "changed": "已更改 {count} 件物品的价格。"
@@ -4549,6 +4551,7 @@
     "requestWithoutAnswer": "你已为此物品发送下单请求，但我们未能得知结果。查询不会产生第二个订单。",
     "checkOrder": "查询结果",
     "noOrder": "订单未生成。",
+    "mayHaveOrder": "目前我们无法确定你的订单是否已生成。重试不会产生第二个订单。",
     "sameRequestNote": "你之前已为此订单发送过请求。再次点击不会产生第二个订单。",
     "sending": "正在确认物品仍在卖家处…",
     "checking": "正在查询你的订单是否已生成…",
@@ -4592,6 +4595,7 @@
       "save": "保存",
       "saving": "正在保存…",
       "saveFailed": "保存失败。请稍后再试。",
+      "saveUnknown": "我们未能得知是否已保存。如果这里没有显示，请重试。",
       "newAddressWait": "如果在此网络添加地址，出于安全考虑，你在 {hours} 小时内无法在此网络下单。",
       "approvalNeeded": "你在此网络上没有退款地址。添加前需先通过 Steam 确认，之后会回到此页面。",
       "approveOnSteam": "通过 Steam 确认并添加地址",

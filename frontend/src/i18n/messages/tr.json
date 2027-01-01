@@ -4195,7 +4195,8 @@
       "minutes": "{count} dk",
       "hours": "{count} saat",
       "days": "{count} gün",
-      "soon": "az"
+      "soon": "az",
+      "waitNote": "<time></time> sonra yeniden deneyebilirsin."
     }
   },
   "marketHome": {
@@ -4445,6 +4446,7 @@
       "apply": "Uygula",
       "percentProblem": "{min} ile {max} arasında, 0 olmayan bir yüzde yaz.",
       "matched": "{count} eşyanın fiyatı en ucuza eşitlendi.",
+      "alreadyCheapest": "{count} eşyanın fiyatı zaten en ucuz, değişmedi.",
       "noOffer": "{count} eşyada başka teklif yok.",
       "notLearnt": "{count} eşyanın fiyatı alınamadı.",
       "changed": "{count} eşyanın fiyatı değişti."
@@ -4549,6 +4551,7 @@
     "requestWithoutAnswer": "Bu eşya için sipariş isteği gönderdin ama sonucunu öğrenemedik. Denetlemek ikinci sipariş açmaz.",
     "checkOrder": "Sonucu denetle",
     "noOrder": "Sipariş oluşmadı.",
+    "mayHaveOrder": "Siparişin oluşup oluşmadığını şu an bilemiyoruz. Yeniden denemen ikinci sipariş açmaz.",
     "sameRequestNote": "Bu sipariş için daha önce istek gönderdin. Yeniden basman ikinci sipariş açmaz.",
     "sending": "Eşyanın satıcıda olduğuna bakılıyor…",
     "checking": "Siparişin oluşup oluşmadığına bakıyoruz…",
@@ -4592,6 +4595,7 @@
       "save": "Kaydet",
       "saving": "Kaydediliyor…",
       "saveFailed": "Kaydedilemedi. Biraz sonra yeniden dene.",
+      "saveUnknown": "Kaydedilip kaydedilmediğini öğrenemedik. Burada görünmüyorsa yeniden dene.",
       "newAddressWait": "Bu ağa adres eklersen güvenlik için {hours} saat bu ağda sipariş veremezsin.",
       "approvalNeeded": "Bu ağda iade adresin yok. Eklemek için önce Steam ile onay vermen gerekiyor; sonra buraya dönersin.",
       "approveOnSteam": "Steam ile onayla ve adres ekle",

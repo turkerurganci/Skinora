@@ -172,6 +172,24 @@ const press = async (name?: string) => {
   fireEvent.click(found);
 };
 const text = () => document.body.textContent ?? "";
+/** What saving an address or the router's focus check does. */
+const readAgain = () => act(() => client.invalidateQueries({ queryKey: ["market"] }));
+/** Presses until nothing can be learnt: the request stays open. */
+async function leaveOpen() {
+  const answer = routes["/market/orders"];
+  routes["/market/orders"] = new TypeError("network");
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await press();
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  await screen.findByTestId("unresolved");
+  vi.useRealTimers();
+  routes["/market/orders"] = answer;
+}
+const stored = () =>
+  JSON.parse(localStorage.getItem(ATTEMPTS_STORAGE_KEY) ?? "[]") as {
+    id: string;
+    state: string;
+  }[];
 
 beforeEach(() => {
   localStorage.clear();
@@ -439,8 +457,9 @@ describe("ordering (⚠ PARA)", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await press();
     expect(await screen.findByTestId("refusal")).toHaveTextContent(
-      /yoğunluk var, \d sn sonra yeniden dene\. Sipariş oluşmadı\./,
+      /yoğunluk var, \d sn sonra yeniden dene\. Siparişin oluşup oluşmadığını şu an bilemiyoruz\. Yeniden denemen ikinci sipariş açmaz\.$/,
     );
+    expect(text()).not.toContain("Sipariş oluşmadı");
     expect(await button()).toBeDisabled();
     await act(() => vi.advanceTimersByTimeAsync(6_000));
     expect(await button()).toBeEnabled();
@@ -451,10 +470,392 @@ describe("ordering (⚠ PARA)", () => {
     show();
     await press();
     await waitFor(() => expect(nav.replace).toHaveBeenCalled());
-    const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
-    expect(stored).toContain(ORDER);
-    expect(stored).not.toMatch(/0x5aAe|steamcommunity|SeCrEt|Redline/i);
-    expect(JSON.parse(localStorage.getItem(ATTEMPTS_STORAGE_KEY)!)).toHaveLength(1);
+    const all = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+    expect(all).toContain(ORDER);
+    expect(all).not.toMatch(/0x5aAe|steamcommunity|SeCrEt|Redline/i);
+    expect(stored()).toHaveLength(1);
+  });
+
+  it("the listing can be bought again after the order ended: a new agreement", async () => {
+    show();
+    await press();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    reload();
+    await press();
+    await waitFor(() => expect(orders()).toHaveLength(2));
+    expect(orders()[1].clientRequestId).not.toBe(orders()[0].clientRequestId);
+  });
+});
+
+/** The screen shows one agreement and it is the one that goes out. */
+function expectLockedTo(network: string, total: string, fee: string) {
+  expect(screen.queryAllByRole("radio").filter((r) => !(r as HTMLInputElement).disabled)).toEqual(
+    [],
+  );
+  expect(screen.getByTestId("network-text")).toHaveTextContent(`${network} — ${total} USDT`);
+  expect(screen.getByTestId("order-total")).toHaveTextContent(`${total} USDT`);
+  expect(screen.getByTestId("order-summary")).toHaveTextContent(`Ağ ücreti${fee}`);
+  expect(screen.queryByTestId("terms-changed")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Değiştir" })).toBeNull();
+}
+
+describe("a request without an answer holds the page (⚠ PARA)", () => {
+  const onTron = async () => {
+    routes[CHECKOUT] = checkout({ networkQuotes: BOTH });
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /TRON/ }));
+  };
+
+  it("while it is on its way", async () => {
+    routes["/market/orders"] = () => new Promise(() => {});
+    await onTron();
+    await press();
+    await screen.findByText("Eşyanın satıcıda olduğuna bakılıyor…");
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+  });
+
+  it("while it is being checked, also when the page is read again", async () => {
+    let times = 0;
+    routes["/market/orders"] = () =>
+      ++times === 1 ? new TypeError("network") : new Promise(() => {});
+    await onTron();
+    await press();
+    await screen.findByTestId("checking");
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+    routes[CHECKOUT] = checkout();
+    await readAgain();
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+  });
+
+  it("when the result is unknown: what is shown is what is sent", async () => {
+    await onTron();
+    await leaveOpen();
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+    await press("Yeniden dene");
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+    expect(new Set(orders().map((o) => JSON.stringify(o))).size).toBe(1);
+  });
+
+  it("after a reload, though the amounts are others now and its network is closed", async () => {
+    await onTron();
+    await leaveOpen();
+    sessionStorage.setItem("sk_market_network", `${LISTING} ETHEREUM`);
+    routes[CHECKOUT] = checkout({ price: "70.00", networkQuotes: [quote("ETHEREUM", "71.00")] });
+    reload();
+    expect(await screen.findByText(/Yeniden basman ikinci sipariş açmaz/)).toBeVisible();
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+    expect(screen.getByTestId("order-summary")).toHaveTextContent("Eşya fiyatı50.00");
+    expect(text()).not.toContain("Ağı seçince görünür");
+    const before = orders()[0];
+    await press();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+    expect(orders().at(-1)).toEqual(before);
+    expect(before).toMatchObject({ network: "TRON", expectedTotal: "53.10" });
+  });
+
+  it("after a reload, though the buyer is blocked by now: it can still be asked for", async () => {
+    await onTron();
+    await leaveOpen();
+    routes[CHECKOUT] = checkout({
+      networkQuotes: BOTH,
+      blockers: [{ code: "ACCOUNT_FLAGGED", details: null }],
+    });
+    reload();
+    await press();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+  });
+
+  it("the trade link and the address cannot be written then", async () => {
+    await onTron();
+    await leaveOpen();
+    routes[CHECKOUT] = checkout({
+      hasTradeUrl: false,
+      networkQuotes: [quote("TRON", "53.10", { hasRefundAddress: false })],
+    });
+    routes["/users/me"] = { ...PROFILE, wallets: [] };
+    reload();
+    expect(await screen.findByLabelText("Takas bağlantını yapıştır")).toBeDisabled();
+    const address = await screen.findByLabelText(/TRON \(TRC-20\)/, { selector: "input" });
+    expect(address).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
+  });
+
+  it("sent in another tab: this one shows that request and sends no other", async () => {
+    await onTron();
+    await leaveOpen();
+    const open = localStorage.getItem(ATTEMPTS_STORAGE_KEY)!;
+    const sent = orders().length;
+    localStorage.clear();
+    reload();
+    fireEvent.click(await screen.findByRole("radio", { name: /Ethereum/ }));
+    await waitFor(async () => expect(await button()).toBeEnabled());
+    // The press is faster than the news of the other tab.
+    localStorage.setItem(ATTEMPTS_STORAGE_KEY, open);
+    fireEvent.click(await button());
+    await act(async () => {});
+    expect(orders()).toHaveLength(sent);
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+    await press();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+    expect(orders().at(-1)).toEqual(orders()[0]);
+  });
+
+  it("sent in another tab, refused here: the page stays on that network", async () => {
+    await onTron();
+    await leaveOpen();
+    const open = localStorage.getItem(ATTEMPTS_STORAGE_KEY)!;
+    localStorage.clear();
+    reload();
+    fireEvent.click(await screen.findByRole("radio", { name: /Ethereum/ }));
+    localStorage.setItem(ATTEMPTS_STORAGE_KEY, open);
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
+    routes["/market/orders"] = refuse("STEAM_UNAVAILABLE", null, 503);
+    await press();
+    expect(await screen.findByTestId("refusal")).toHaveTextContent("Sipariş oluşmadı.");
+    expect(screen.getByRole("radio", { name: /TRON/ })).toBeChecked();
+    expect(screen.getByTestId("order-total")).toHaveTextContent("53.10 USDT");
+  });
+
+  it("another tab hears 'no' while this one still waits: held until this answer comes", async () => {
+    await onTron();
+    routes["/market/orders"] = new TypeError("network");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press();
+    await screen.findByTestId("checking");
+    const now = JSON.parse(localStorage.getItem(ATTEMPTS_STORAGE_KEY)!);
+    localStorage.setItem(
+      ATTEMPTS_STORAGE_KEY,
+      JSON.stringify([{ ...now[0], state: "refused", at: now[0].at + 1 }]),
+    );
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
+    expectLockedTo("TRON (TRC-20)", "53.10", "2.10");
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await screen.findByTestId("unresolved");
+    expect(stored().map((a) => a.state)).toEqual(["sent"]);
+  });
+
+  it("the backend's 'no' lets go, with the amounts that were agreed to beside the new ones", async () => {
+    await onTron();
+    await leaveOpen();
+    const now = { price: "60.00", commissionAmount: "1.20" };
+    routes[CHECKOUT] = checkout({
+      ...now,
+      networkQuotes: [quote("TRON", "63.30"), quote("ETHEREUM", "61.20")],
+    });
+    reload();
+    routes["/market/orders"] = refuse("ORDER_TOTAL_CHANGED", {
+      ...now,
+      commissionRate: 0.02,
+      networkFeeAmount: "2.10",
+      totalAmount: "63.30",
+    });
+    await press();
+    expect(await screen.findByTestId("terms-changed")).toHaveTextContent(
+      "Yeni toplam 63.30 USDT (önceki 53.10 USDT).",
+    );
+    expect(await screen.findByRole("radio", { name: /TRON/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Ethereum/ })).toBeEnabled();
+  });
+});
+
+describe("only the backend's 'no' ends the uncertainty (⚠ PARA)", () => {
+  const ANSWERS: [string, unknown][] = [
+    ["RATE_LIMIT_EXCEEDED", refuse("RATE_LIMIT_EXCEEDED", null, 429)],
+    ["MARKETPLACE_CLOSED", refuse("MARKETPLACE_CLOSED", null, 503)],
+    ["ACCOUNT_SUSPENDED", refuse("ACCOUNT_SUSPENDED", null, 403)],
+    ["VALIDATION_ERROR", refuse("VALIDATION_ERROR", null, 400)],
+    ["MARKET_BUSY", refuse("MARKET_BUSY", null, 503)],
+    ["ORDER_REQUEST_IN_PROGRESS", refuse("ORDER_REQUEST_IN_PROGRESS")],
+    ["an unknown code", refuse("SOMETHING_NEW", null, 422)],
+    ["a 5xx", refuse("INTERNAL_ERROR", null, 500)],
+    ["a 5xx without a body", new Error("502")],
+    ["no connection", new TypeError("network")],
+  ];
+  /** The first answer, whose wait is over. */
+  const BUSY = refuse("MARKET_BUSY", { retryAfterSeconds: 1 }, 503);
+  async function busyOnce() {
+    routes["/market/orders"] = BUSY;
+    show();
+    await button();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press();
+    await screen.findByTestId("refusal");
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+  }
+  async function expectStillOpen() {
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    vi.useRealTimers();
+    expect(await screen.findByTestId("unresolved")).toBeVisible();
+    expect(text()).not.toContain("Sipariş oluşmadı");
+    expect(screen.queryByTestId("market-closed")).toBeNull();
+    // Now the offer is off sale, which may be this very order's doing.
+    routes[CHECKOUT] = refuse("LISTING_TAKEN", { nextOffer: OFFER });
+    reload();
+    expect(await button("Sonucu denetle")).toBeVisible();
+    expect(screen.queryByTestId("next-offer")).toBeNull();
+    expect(text()).not.toContain("başkası aldı");
+    routes["/market/orders"] = PLACED;
+    await press("Sonucu denetle");
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+    expect(new Set(orders().map((o) => o.clientRequestId)).size).toBe(1);
+  }
+
+  it.each(ANSWERS)("busy, then %s on the same page", async (_, answer) => {
+    await busyOnce();
+    routes["/market/orders"] = answer;
+    await press();
+    await expectStillOpen();
+  });
+
+  it.each(ANSWERS)("busy, a reload, then %s", async (_, answer) => {
+    await busyOnce();
+    reload();
+    routes["/market/orders"] = answer;
+    await press();
+    await expectStillOpen();
+  });
+
+  it.each(ANSWERS)("busy in another tab, then %s in this one", async (_, answer) => {
+    await busyOnce();
+    const open = localStorage.getItem(ATTEMPTS_STORAGE_KEY)!;
+    localStorage.clear();
+    reload();
+    await button();
+    localStorage.setItem(ATTEMPTS_STORAGE_KEY, open);
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
+    routes["/market/orders"] = answer;
+    await press();
+    await expectStillOpen();
+  });
+
+  it("busy, then the listing leaves the page: the request is checked first", async () => {
+    await busyOnce();
+    vi.useRealTimers();
+    routes[CHECKOUT] = refuse("LISTING_NOT_AVAILABLE", { nextOffer: OFFER });
+    await readAgain();
+    expect(await button("Sonucu denetle")).toBeVisible();
+    expect(screen.queryByTestId("next-offer")).toBeNull();
+    expect(text()).not.toContain("artık satışta değil");
+  });
+
+  it("busy, then LISTING_TAKEN: that is a 'no', and the next offer comes", async () => {
+    await busyOnce();
+    vi.useRealTimers();
+    routes["/market/orders"] = refuse("LISTING_TAKEN", { nextOffer: OFFER });
+    await press();
+    expect(await screen.findByTestId("next-offer")).toBeVisible();
+    expect(stored().map((a) => a.state)).toEqual(["refused"]);
+  });
+
+  it("a request that never reached the order is no reason to hold the page", async () => {
+    routes[CHECKOUT] = checkout({ networkQuotes: BOTH });
+    routes["/market/orders"] = refuse("RATE_LIMIT_EXCEEDED", { retryAfterSeconds: 1 }, 429);
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /TRON/ }));
+    await press();
+    expect(await screen.findByTestId("refusal")).toHaveTextContent("Sipariş oluşmadı.");
+    expect(screen.getByRole("radio", { name: /Ethereum/ })).toBeEnabled();
+  });
+});
+
+describe("the wait", () => {
+  const WAIT = refuse("RATE_LIMIT_EXCEEDED", { retryAfterSeconds: 40 }, 429);
+  const waitsOn = async () => {
+    expect(screen.queryByTestId("refusal")).toBeNull();
+    expect(screen.getByTestId("order-bar")).toHaveTextContent(
+      /\d+ sn sonra yeniden deneyebilirsin/,
+    );
+    fireEvent.click(await button());
+    await act(async () => {});
+    expect(orders()).toHaveLength(1);
+    expect(await button()).toBeDisabled();
+  };
+
+  it("outlives another network, and ends by itself", async () => {
+    routes[CHECKOUT] = checkout({ networkQuotes: BOTH });
+    routes["/market/orders"] = WAIT;
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /TRON/ }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press();
+    await screen.findByTestId("refusal");
+    fireEvent.click(screen.getByRole("radio", { name: /Ethereum/ }));
+    await waitsOn();
+    await readAgain();
+    await waitsOn();
+    await act(() => vi.advanceTimersByTimeAsync(41_000));
+    expect(await button()).toBeEnabled();
+    expect(screen.getByTestId("order-bar")).not.toHaveTextContent("yeniden deneyebilirsin");
+  });
+
+  it("outlives a saved address", async () => {
+    const noTron = quote("TRON", "53.10", { hasRefundAddress: false });
+    routes[CHECKOUT] = checkout({ networkQuotes: [quote("ETHEREUM", "51.00"), noTron] });
+    routes["/users/me"] = { ...PROFILE, wallets: [] };
+    routes["/users/me/wallet/refund"] = {};
+    routes["/market/orders"] = WAIT;
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /Ethereum/ }));
+    await press();
+    await screen.findByTestId("refusal");
+    fireEvent.click(screen.getByRole("radio", { name: /TRON/ }));
+    const field = await screen.findByLabelText(/TRON \(TRC-20\)/, { selector: "input[type=text]" });
+    fireEvent.change(field, { target: { value: "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8" } });
+    fireEvent.submit(field.closest("form")!);
+    routes[CHECKOUT] = checkout({ networkQuotes: BOTH });
+    fireEvent.click(document.querySelector('[data-track="WALLET_ADDRESS_CONFIRM"]')!);
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText(/TRON \(TRC-20\)/, { selector: "input[type=text]" }),
+      ).toBeNull(),
+    );
+    await waitsOn();
+  });
+
+  it("outlives a saved trade link", async () => {
+    let times = 0;
+    routes["/market/orders"] = () =>
+      ++times === 1 ? refuse("BUYER_TRADE_URL_MISSING", { retryAfterSeconds: 40 }, 422) : PLACED;
+    routes["/users/me/settings/steam/trade-url"] = { tradeUrl: TRADE_URL };
+    show();
+    await press();
+    fireEvent.change(await screen.findByLabelText("Takas bağlantını yapıştır"), {
+      target: { value: TRADE_URL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(screen.queryByLabelText("Takas bağlantını yapıştır")).toBeNull());
+    await waitsOn();
+  });
+
+  it("holds the check when the offer is off sale", async () => {
+    routes["/market/orders"] = refuse("MARKET_BUSY", { retryAfterSeconds: 30 }, 503);
+    show();
+    await press();
+    await screen.findByTestId("refusal");
+    routes[CHECKOUT] = refuse("LISTING_NOT_AVAILABLE", { nextOffer: OFFER });
+    await readAgain();
+    expect(await button("Sonucu denetle")).toBeDisabled();
+    expect(screen.getByTestId("request-line")).toHaveTextContent("Ethereum (ERC-20) — 51.00 USDT");
+    expect(text()).toMatch(/\d+ sn sonra yeniden deneyebilirsin/);
+  });
+
+  it("holds the check of an unanswered request too", async () => {
+    let times = 0;
+    routes["/market/orders"] = () => (++times === 1 ? new TypeError("x") : WAIT);
+    show();
+    await button();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    const box = await screen.findByTestId("unresolved");
+    expect(box).toHaveTextContent(/\d+ sn sonra yeniden deneyebilirsin/);
+    expect(within(box).getByRole("button", { name: "Yeniden dene" })).toBeDisabled();
+    routes[CHECKOUT] = refuse("LISTING_NOT_AVAILABLE", { nextOffer: OFFER });
+    await readAgain();
+    await act(() => vi.advanceTimersByTimeAsync(41_000));
+    expect(within(await screen.findByTestId("unresolved")).getByRole("button")).toBeEnabled();
   });
 });
 
@@ -614,8 +1015,66 @@ describe("refusals and blockers", () => {
     routes[CHECKOUT] = checkout();
     await press();
     expect(await screen.findByText("TRON (TRC-20) şu an yeni siparişe kapalı.")).toBeVisible();
-    expect(await screen.findByTestId("network-text")).toHaveTextContent("Ethereum");
+    // The only one left is offered, not taken: its total was never agreed to.
+    const left = await screen.findByRole("radio", { name: /Ethereum/ });
+    expect(left).not.toBeChecked();
+    expect(screen.getByTestId("order-total")).toHaveTextContent("–");
+    await press();
     expect(orders()).toHaveLength(1);
+    fireEvent.click(left);
+    expect(screen.getByTestId("order-total")).toHaveTextContent("51.00 USDT");
+    routes["/market/orders"] = PLACED;
+    await press();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled());
+    expect(orders()[1]).toMatchObject({ network: "ETHEREUM", expectedTotal: "51.00" });
+  });
+
+  it("the chosen network is gone when the page is read again: nothing is chosen instead", async () => {
+    routes[CHECKOUT] = checkout({ networkQuotes: BOTH });
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /TRON/ }));
+    routes[CHECKOUT] = checkout();
+    await readAgain();
+    expect(await screen.findByText(/TRON \(TRC-20\) şu an yeni siparişe kapalı/)).toBeVisible();
+    expect(screen.getByTestId("order-total")).toHaveTextContent("–");
+    await press();
+    expect(await screen.findByText(/Önce ağı seç/)).toBeVisible();
+    expect(orders()).toHaveLength(0);
+  });
+
+  it("the amount changed when the page is read again: asked again before it is sent", async () => {
+    show();
+    await button();
+    routes[CHECKOUT] = checkout({ networkQuotes: [quote("ETHEREUM", "51.40")] });
+    await readAgain();
+    expect(await screen.findByTestId("terms-changed")).toHaveTextContent(
+      "Yeni toplam 51.40 USDT (önceki 51.00 USDT).",
+    );
+    expect(screen.queryByRole("button", { name: "Siparişi ver" })).toBeNull();
+    await press("Yeni toplamla sipariş ver");
+    await waitFor(() => expect(orders()).toHaveLength(1));
+    expect(orders()[0].expectedTotal).toBe("51.40");
+  });
+
+  const REFUND = "İade adresin, Ethereum (ERC-20)";
+  it.each([
+    ["NETWORK_MIN_AMOUNT_NOT_MET", "Ağ", "Bu fiyatta Ethereum (ERC-20) kullanılamaz."],
+    ["BUYER_REFUND_ADDRESS_MISSING", REFUND, "Bu ağda iade adresin yok."],
+    ["INVALID_WALLET_ADDRESS", REFUND, "Kayıtlı iade adresin geçerli değil."],
+    ["WALLET_CHANGE_COOLDOWN_ACTIVE", REFUND, "İade adresini yeni değiştirdin."],
+  ])("%s is written beside its field, not beside the button", async (code, field, start) => {
+    const details = {
+      availableAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+      network: "ETHEREUM",
+    };
+    routes["/market/orders"] = refuse(code, details, 422);
+    show();
+    await press();
+    const box = screen.getByRole("group", { name: field });
+    await waitFor(() => expect(box).toHaveTextContent(start));
+    expect(within(box).getByRole("alert")).toHaveTextContent(start);
+    expect(screen.getByTestId("order-bar")).not.toHaveTextContent(start);
+    expect(text()).not.toContain("<time>");
   });
 });
 
@@ -676,6 +1135,44 @@ describe("delivery and refund", () => {
     await waitFor(() => expect(screen.queryByText(/iade adresi gerekiyor/)).toBeNull());
   });
 
+  it.each([
+    ["it is there", true],
+    ["it is not there", false],
+  ])("the answer to saving an address is lost: looked up again, and %s", async (_, isSaved) => {
+    const none = quote("ETHEREUM", "51.00", { hasRefundAddress: false });
+    routes[CHECKOUT] = checkout({ networkQuotes: [none] });
+    routes["/users/me"] = { ...PROFILE, wallets: [] };
+    routes["/users/me/wallet/refund"] = new TypeError("network");
+    show();
+    const field = await screen.findByLabelText(/Ethereum \(ERC-20\)/, { selector: "input" });
+    fireEvent.change(field, { target: { value: ADDRESS } });
+    fireEvent.submit(field.closest("form")!);
+    if (isSaved) {
+      routes[CHECKOUT] = checkout();
+      routes["/users/me"] = PROFILE;
+    }
+    fireEvent.click(document.querySelector('[data-track="WALLET_ADDRESS_CONFIRM"]')!);
+    expect(
+      await screen.findByText(
+        isSaved ? "0x5aAe...eAed" : /Kaydedilip kaydedilmediğini öğrenemedik/,
+      ),
+    ).toBeVisible();
+    expect(text()).not.toContain("Kaydedilemedi.");
+  });
+
+  it("the answer to saving the trade link is lost: looked up again", async () => {
+    routes[CHECKOUT] = checkout({ hasTradeUrl: false });
+    routes["/users/me/settings/steam/trade-url"] = new TypeError("network");
+    show();
+    const field = await screen.findByLabelText("Takas bağlantını yapıştır");
+    fireEvent.change(field, { target: { value: TRADE_URL } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText(/Kaydedilip kaydedilmediğini öğrenemedik/)).toBeVisible();
+    routes[CHECKOUT] = checkout();
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(screen.queryByLabelText("Takas bağlantını yapıştır")).toBeNull());
+  });
+
   it("an address on another network: the wait is told before anything can be typed", async () => {
     routes[CHECKOUT] = checkout({
       networkQuotes: [
@@ -688,7 +1185,11 @@ describe("delivery and refund", () => {
       "güvenlik için 24 saat bu ağda sipariş veremezsin",
     );
     expect(screen.queryByLabelText(/TRON \(TRC-20\)/, { selector: "input" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Steam ile onayla ve adres ekle" }));
+    const ask = screen.getByRole("button", { name: "Steam ile onayla ve adres ekle" });
+    // 05 §12.12: the network chosen on the marketplace is not recorded.
+    expect(ask.getAttribute("data-track")).toBe("WALLET_CHANGE_START");
+    expect(ask.getAttribute("data-track-detail") ?? "").toBe("");
+    fireEvent.click(ask);
     await waitFor(() => expect(calls("/auth/steam/re-verify")).toHaveLength(1));
     expect(calls("/auth/steam/re-verify")[0]).toEqual({
       purpose: "wallet_change",

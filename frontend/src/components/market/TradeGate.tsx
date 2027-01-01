@@ -48,7 +48,8 @@ export function TradeGate({
         ) : isSuspended ? (
           <SuspendedScreen />
         ) : (
-          children(access.status, userId ?? "")
+          // Klavyeyle gelinen öğeye yapışkan başlık ve alt çubuk kadar yer bırakılır.
+          <div className="focus-room">{children(access.status, userId ?? "")}</div>
         ))}
     </MarketShell>
   );
@@ -116,6 +117,17 @@ export function TimeLeft({ until }: { until: number | null }) {
     <span role="timer" className="num whitespace-nowrap font-medium">
       {left > 0 ? duration(left) : t("soon")}
     </span>
+  );
+}
+
+/** "40 sn sonra yeniden deneyebilirsin."; bekleme yoksa hiçbir şey. */
+export function WaitNote({ until }: { until: number | null }) {
+  const t = useTranslations("marketCommon.duration");
+  if (useSecondsLeft(until) === 0) return null;
+  return (
+    <p className="text-sm text-fg-muted" data-testid="wait-note">
+      {t.rich("waitNote", { time: () => <TimeLeft until={until} /> })}
+    </p>
   );
 }
 
