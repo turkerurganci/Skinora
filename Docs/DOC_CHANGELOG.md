@@ -624,6 +624,8 @@
 
 ## DEPLOY_RUNBOOK.md
 
+2027-01-01 (**İkinci kopyanın doğrulama notu (S4-1, ⚠ PARA):** §K.4'e kollar birleşince aralık betiğinin eski damgalı geçişleri atladığı yazıldı: `--idempotent` betiği kullanılır, geçiş sayısı denetlenir.)
+
 2027-01-01 (**P2P koluna ikinci kopya:** T179, T198, T220, #460, #468: §B, §C.3, §D, §J, §K.10, §M, §O, §P, §R.3, yeni §S. Bu kola özgü: §K.10 ortak kurulum sırası. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
 
 2027-01-01 (**P2P koluna kopya:** T176, T177, T178, T180, T223: §J, §K.10, §M, §O.1, §P, yeni §R. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)

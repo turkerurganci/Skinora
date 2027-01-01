@@ -1167,7 +1167,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176–T180, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176–T180, T198, T220). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 
