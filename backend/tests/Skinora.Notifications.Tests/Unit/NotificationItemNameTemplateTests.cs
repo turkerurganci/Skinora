@@ -54,17 +54,43 @@ public class NotificationItemNameTemplateTests
         return data;
     }
 
+    /// <summary>
+    /// T229 — the notice is sent when the refund row is opened, before any money
+    /// moved: the title must say what the body says ("is being refunded"), not
+    /// that the refund is done.
+    /// </summary>
     [Theory]
-    [MemberData(nameof(Cases))]
-    public void Body_Names_The_Item_Not_The_Transaction_Id(NotificationType type, string locale)
+    [InlineData("en", "is being refunded")]
+    [InlineData("tr", "iade ediliyor")]
+    [InlineData("es", "se está reembolsando")]
+    [InlineData("zh", "正在退")]
+    public void Payment_Refund_Title_And_Body_Both_Say_The_Refund_Is_On_Its_Way(string locale, string onItsWay)
+    {
+        var rendered = Resolver().Resolve(NotificationType.PAYMENT_REFUNDED, locale, new Dictionary<string, string>
+        {
+            ["ItemName"] = Item,
+            ["RefundAddress"] = "TRefundAddr000000000000000000000000",
+        });
+
+        Assert.Contains(onItsWay, rendered.Title, StringComparison.Ordinal);
+        Assert.Contains(onItsWay, rendered.Body, StringComparison.Ordinal);
+    }
+
+    private static ResxNotificationTemplateResolver Resolver()
     {
         var services = new ServiceCollection();
         services.AddLocalization();
         services.AddLogging();
-        using var provider = services.BuildServiceProvider();
-        var resolver = new ResxNotificationTemplateResolver(
-            provider.GetRequiredService<IStringLocalizer<NotificationTemplates>>(),
+        return new ResxNotificationTemplateResolver(
+            services.BuildServiceProvider().GetRequiredService<IStringLocalizer<NotificationTemplates>>(),
             NullLogger<ResxNotificationTemplateResolver>.Instance);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Body_Names_The_Item_Not_The_Transaction_Id(NotificationType type, string locale)
+    {
+        var resolver = Resolver();
 
         // The union of what the producers pass (TransactionId included, as
         // PAYMENT_REFUNDED and FLAG_RESOLVED still carry it).

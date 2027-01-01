@@ -299,7 +299,13 @@ export interface TransactionDetailCancelInfo {
   cancelledBy: string;
   reason: string;
   cancelledAt: string;
+  /** T229 — true only once the refund is final on chain (`refundStatus` = CONFIRMED). */
   paymentRefunded: boolean;
+  /**
+   * T229 (07 §7.5) — where the refund of the accepted payment stands. Absent
+   * when no payment was accepted, so there is nothing to refund.
+   */
+  refundStatus?: "NOT_OPENED" | "PENDING" | "CONFIRMED" | "FAILED";
   /**
    * WP2c — status the flow held when it was cancelled (07 §7.5), derived
    * backend-side from the recorded transition. Drives the timeline red X

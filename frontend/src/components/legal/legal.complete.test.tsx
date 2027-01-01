@@ -32,6 +32,7 @@ vi.mock("@/lib/legal/operator", async (importOriginal) => {
     ...actual,
     OPERATOR_INFO: FILLED,
     isOperatorInfoComplete: (info = FILLED) => actual.isOperatorInfoComplete(info),
+    operatorMode: (info = FILLED) => actual.operatorMode(info),
     operatorMessageValues: (pending: string, info = FILLED) =>
       actual.operatorMessageValues(pending, info),
   };
@@ -63,6 +64,8 @@ describe("legal pages once the operator is known", () => {
     );
     expect(main).not.toHaveTextContent(tr.legal.operator.pending);
     expect(screen.getByTestId("operator-mersisNo")).toHaveTextContent(FILLED.mersisNo);
+    // T229 — the trial launch is an example only while the texts are a draft.
+    expect(main).not.toHaveTextContent("deneme yayını");
   });
 
   it("MASAK declaration carries the trade name and address (Yönetmelik 24/A-6)", () => {

@@ -1019,7 +1019,8 @@
         "kepAddress": "KEP adresi",
         "courtVenue": "Yetkili mahkeme ve icra daireleri",
         "email": "E-posta"
-      }
+      },
+      "contactHeading": "İletişim"
     },
     "privacy": {
       "title": "Gizlilik Politikası ve KVKK Aydınlatma Metni",
@@ -1027,7 +1028,7 @@
       "sections": {
         "controller": {
           "heading": "Veri sorumlusu",
-          "body": "Veri sorumlusu Skinora'nın işletmecisidir: {legalName}, adres: {address}. Kişisel verilerinizle ilgili her soru ve talep için {supportEmail} adresine yazabilirsiniz.\n\nYürürlükteki başka bir veri koruma mevzuatı (ör. Avrupa Birliği'nde GDPR) size ek haklar tanıyorsa bu haklarınız saklıdır."
+          "body": "Veri sorumlusu Skinora'nın işletmecisidir{operatorMode, select, unnamed {} other {: {legalName}, adres: {address}}}. Kişisel verilerinizle ilgili her soru ve talep için {supportEmail} adresine yazabilirsiniz.\n\nYürürlükteki başka bir veri koruma mevzuatı (ör. Avrupa Birliği'nde GDPR) size ek haklar tanıyorsa bu haklarınız saklıdır."
         },
         "dataWeCollect": {
           "heading": "İşlediğimiz kişisel veriler",
@@ -1075,13 +1076,13 @@
         },
         "contact": {
           "heading": "İletişim",
-          "body": "Kişisel verilerinizle ilgili her soru ve talep için: {supportEmail}. Veri sorumlusunun bilgileri sayfanın sonundadır."
+          "body": "Kişisel verilerinizle ilgili her soru ve talep için: {supportEmail}.{operatorMode, select, unnamed {} other { Veri sorumlusunun bilgileri sayfanın sonundadır.}}"
         }
       }
     },
     "terms": {
       "title": "Kullanıcı Sözleşmesi",
-      "intro": "Bu Kullanıcı Sözleşmesi (\"Sözleşme\"), CS2 eşya alım satımında alıcının ödemesini emanette tutan Skinora platformunun (\"Skinora\", \"biz\") işletmecisi ile platformu kullanan siz arasındaki ilişkiyi düzenler. İşletmeci: {legalName}, adres: {address}.\n\nSteam ile oturum açtıktan sonra 18 yaş beyanını ve bu Sözleşme'yi onay kutularıyla kabul edersiniz. Kabul etmeden işlem başlatamaz, işlem kabul edemez ve ödeme alamazsınız. Kabul etmek istemezseniz hesabınızı aynı ekrandan kapatabilir ya da silebilirsiniz. Kişisel verilerin işlenmesi Gizlilik Politikası ve KVKK Aydınlatma Metni'nde anlatılır.",
+      "intro": "Bu Kullanıcı Sözleşmesi (\"Sözleşme\"), CS2 eşya alım satımında alıcının ödemesini emanette tutan Skinora platformunun (\"Skinora\", \"biz\") işletmecisi ile platformu kullanan siz arasındaki ilişkiyi düzenler.{operatorMode, select, unnamed {} other { İşletmeci: {legalName}, adres: {address}.}}\n\nSteam ile oturum açtıktan sonra 18 yaş beyanını ve bu Sözleşme'yi onay kutularıyla kabul edersiniz. Kabul etmeden işlem başlatamaz, işlem kabul edemez ve ödeme alamazsınız. Kabul etmek istemezseniz hesabınızı aynı ekrandan kapatabilir ya da silebilirsiniz. Kişisel verilerin işlenmesi Gizlilik Politikası ve KVKK Aydınlatma Metni'nde anlatılır.",
       "sections": {
         "parties": {
           "heading": "Tanımlar ve dil",
@@ -1113,7 +1114,7 @@
         },
         "settlement": {
           "heading": "Mutabakat süresi ve satıcıya ödeme",
-          "body": "- Steam, takasla gelen eşyayı alıcının envanterinde 7 gün boyunca takas korumasında tutar; bu sürede takas geri alınabilir ve takasın iki tarafı da geri almayı başlatabilir. Bu yüzden teslimat doğrulandıktan sonra satıcıya ödeme en az 7 gün (mutabakat süresi) bekletilir; para bu sürede emanette kalır.\n- Süre sonunda, ödemeden önce Skinora eşyanın alıcıda olduğunu ve takas korumasının bittiğini, eşya sertifikasındaki iz ile alıcının teklif listesinden kontrol eder. Eşya korumadan çıkıp alıcının envanterinde en az 10 dakika arayla iki ayrı okumada görülünce takas kesinleşmiş sayılır: komisyon ayrılır, kalan tutar satıcıya gönderilir ve işlem tamamlanır. Steam korumayı daha uzun tutarsa ödeme de o kadar bekler.\n- Satıcıya ödemeleri ve iadeleri Skinora gönderir. Bazı dönemlerde (ör. deneme yayını süresince) her satıcı ödemesi ve her iade, gönderilmeden önce bir yöneticinin onayını bekler. Onay tutarı ve alıcı adresini değiştirmez; yalnız gönderimi onay verilene kadar geciktirir.\n- Eşya alıcıda değilse ve satıcıya geri döndüyse takas geri alınmış sayılır: satıcıya ödeme yapılmaz, para yönetici incelemesinden sonra alıcıya iade edilir ve satıcının hesabına dolandırıcılık işareti konur.\n- Durum ayırt edilemiyorsa (eşya alıcıda değil, ama satıcıya döndüğü de görünmüyor) otomatik karar verilmez; bir yönetici inceler ve para karar verilene kadar bekler.\n- Satıcıya ödeme, işlem oluşturulurken o ağ için sabitlenen ödeme adresine gönderilir. Profildeki adresi sonradan değiştirmek açık işlemi etkilemez.\n- Ödemeyi almadığınızı düşünüyorsanız işlem sayfasından bildirin; gönderim blok zincirinde kontrol edilir, gerekirse yeniden denenir ya da yöneticiye iletilir.\n- Satıcıya ödemeler her ağda Skinora'nın aynı gönderim adresinden çıkar. Ödemeyi Türkiye'deki bir borsada alıyorsanız borsanız göndericiyi beyan etmenizi isteyebilir (\"Türkiye'deki borsalar ve MASAK\")."
+          "body": "- Steam, takasla gelen eşyayı alıcının envanterinde 7 gün boyunca takas korumasında tutar; bu sürede takas geri alınabilir ve takasın iki tarafı da geri almayı başlatabilir. Bu yüzden teslimat doğrulandıktan sonra satıcıya ödeme en az 7 gün (mutabakat süresi) bekletilir; para bu sürede emanette kalır.\n- Süre sonunda, ödemeden önce Skinora eşyanın alıcıda olduğunu ve takas korumasının bittiğini, eşya sertifikasındaki iz ile alıcının teklif listesinden kontrol eder. Eşya korumadan çıkıp alıcının envanterinde en az 10 dakika arayla iki ayrı okumada görülünce takas kesinleşmiş sayılır: komisyon ayrılır, kalan tutar satıcıya gönderilir ve işlem tamamlanır. Steam korumayı daha uzun tutarsa ödeme de o kadar bekler.\n- Satıcıya ödemeleri ve iadeleri Skinora gönderir. Bazı dönemlerde{operatorMode, select, draft { (ör. deneme yayını süresince)} other {}} her satıcı ödemesi ve her iade, gönderilmeden önce bir yöneticinin onayını bekler. Onay tutarı ve alıcı adresini değiştirmez; yalnız gönderimi onay verilene kadar geciktirir.\n- Eşya alıcıda değilse ve satıcıya geri döndüyse takas geri alınmış sayılır: satıcıya ödeme yapılmaz, para yönetici incelemesinden sonra alıcıya iade edilir ve satıcının hesabına dolandırıcılık işareti konur.\n- Durum ayırt edilemiyorsa (eşya alıcıda değil, ama satıcıya döndüğü de görünmüyor) otomatik karar verilmez; bir yönetici inceler ve para karar verilene kadar bekler.\n- Satıcıya ödeme, işlem oluşturulurken o ağ için sabitlenen ödeme adresine gönderilir. Profildeki adresi sonradan değiştirmek açık işlemi etkilemez.\n- Ödemeyi almadığınızı düşünüyorsanız işlem sayfasından bildirin; gönderim blok zincirinde kontrol edilir, gerekirse yeniden denenir ya da yöneticiye iletilir.\n- Satıcıya ödemeler her ağda Skinora'nın aynı gönderim adresinden çıkar. Ödemeyi Türkiye'deki bir borsada alıyorsanız borsanız göndericiyi beyan etmenizi isteyebilir (\"Türkiye'deki borsalar ve MASAK\")."
         },
         "cancellation": {
           "heading": "İptal ve cayma",
@@ -1141,7 +1142,7 @@
         },
         "masak": {
           "heading": "Türkiye'deki borsalar ve MASAK",
-          "body": "Türkiye'deki kripto varlık hizmet sağlayıcıları (borsalar), MASAK düzenlemesi gereği harici cüzdanlara yapılan çekimlere bekleme süresi ve tutar sınırı uygular ve transferin karşı tarafını beyan ettirir. Borsanız Skinora'nın ödeme ve gönderim adreslerini harici cüzdan olarak görür. Bu kuralları borsanız uygular, Skinora değil. Ödemenin süresinde ve tek seferde gönderilmesi ve beyanın doğru yapılması kullanıcının sorumluluğundadır. Bekleme süresi, sınırlar ve beyan bilgileri Destek sayfasının \"Türkiye'deki borsalar ve MASAK kuralları\" bölümündedir; bu bilgi pratik bir özettir, hukuki tavsiye değildir.\n\nBeyanda tüzel kişi bilgisi istenirse: unvan {legalName}, adres {address}."
+          "body": "Türkiye'deki kripto varlık hizmet sağlayıcıları (borsalar), MASAK düzenlemesi gereği harici cüzdanlara yapılan çekimlere bekleme süresi ve tutar sınırı uygular ve transferin karşı tarafını beyan ettirir. Borsanız Skinora'nın ödeme ve gönderim adreslerini harici cüzdan olarak görür. Bu kuralları borsanız uygular, Skinora değil. Ödemenin süresinde ve tek seferde gönderilmesi ve beyanın doğru yapılması kullanıcının sorumluluğundadır. Bekleme süresi, sınırlar ve beyan bilgileri Destek sayfasının \"Türkiye'deki borsalar ve MASAK kuralları\" bölümündedir; bu bilgi pratik bir özettir, hukuki tavsiye değildir.{operatorMode, select, unnamed {} other {\n\nBeyanda tüzel kişi bilgisi istenirse: unvan {legalName}, adres {address}.}}"
         },
         "liability": {
           "heading": "Sorumluluk",
@@ -1161,11 +1162,11 @@
         },
         "governingLaw": {
           "heading": "Uygulanacak hukuk ve yetkili mahkeme",
-          "body": "Bu Sözleşme'ye Türkiye Cumhuriyeti hukuku uygulanır. Sözleşmeden doğan uyuşmazlıklarda {courtVenue} mahkemeleri ve icra daireleri yetkilidir. Tüketici olarak hareket eden kullanıcıların, tüketici mevzuatında belirlenen parasal sınırlar içinde tüketici hakem heyetlerine, bu sınırları aşan uyuşmazlıklarda tüketici mahkemelerine başvurma hakkı saklıdır.\n\nBir uyuşmazlığı mahkemeye taşımadan önce destek adresimize ({supportEmail}) iletmenizi rica ederiz; çoğu sorun işlem kayıtları üzerinden hızla çözülür."
+          "body": "Bu Sözleşme'ye Türkiye Cumhuriyeti hukuku uygulanır.{operatorMode, select, unnamed {} other { Sözleşmeden doğan uyuşmazlıklarda {courtVenue} mahkemeleri ve icra daireleri yetkilidir.}} Tüketici olarak hareket eden kullanıcıların, tüketici mevzuatında belirlenen parasal sınırlar içinde tüketici hakem heyetlerine, bu sınırları aşan uyuşmazlıklarda tüketici mahkemelerine başvurma hakkı saklıdır.\n\nBir uyuşmazlığı mahkemeye taşımadan önce destek adresimize ({supportEmail}) iletmenizi rica ederiz; çoğu sorun işlem kayıtları üzerinden hızla çözülür."
         },
         "contact": {
           "heading": "İletişim",
-          "body": "Bu Sözleşme ile ilgili sorularınızı {supportEmail} adresine gönderebilirsiniz. İşletmeci bilgileri sayfanın sonundadır."
+          "body": "Bu Sözleşme ile ilgili sorularınızı {supportEmail} adresine gönderebilirsiniz.{operatorMode, select, unnamed {} other { İşletmeci bilgileri sayfanın sonundadır.}}"
         }
       }
     },
@@ -1191,7 +1192,7 @@
         },
         "faq": {
           "heading": "Sık sorulan sorular",
-          "body": "- Hangi ödeme yöntemini kabul ediyorsunuz? Yalnız USDT: TRON ağında (TRC-20) ya da Ethereum ağında (ERC-20). Satıcı kabul ettiği ağları seçer, alıcı bunlardan birini seçer.\n- Ödemeyi yanlış ağdan gönderdim. Ethereum dışındaki bir EVM ağından (ör. BNB Smart Chain, Polygon) gönderilen ödeme işleme sayılmaz ve otomatik iade edilmez; işlem numarası ve işlem hash'iyle bize yazın.\n- Eksik ya da fazla gönderdim. Eksik tutar kabul edilmez ve iade edilir; fazla tutarın fazlası iade edilir ve işlem devam eder. İadeler, iadenin ağ ücreti düşülerek iade adresinize gider.\n- Ne kadar öderim? Alıcı fiyat + komisyon öder; TRON'da buna TRON ağ ücreti eklenir. Ödenecek toplam, kabul ekranında her ağ için ayrı gösterilir.\n- Satıcı eşyayı ne zaman göndermeli? Ödeme doğrulandıktan sonra 12 saat içinde. Göndermezse işlem iptal edilir ve paranız iade edilir.\n- Eşyayı aldım, ne yapmalıyım? Çoğu zaman hiçbir şey: Skinora teslimi kendisi doğrular. Eşya Steam envanterinizde göründüğü hâlde işlem sayfası hâlâ teslimat bekliyorsa \"teslim aldım\" onayını verin; onay teslimi kaydeder ve geri alınamaz. Eşyayı görmeden onay vermeyin.\n- Satıcı olarak param ne zaman gelir? Teslimat doğrulandıktan en erken 7 gün sonra: Steam'in 7 günlük takas koruması bitip eşya alıcının envanterinde en az 10 dakika arayla iki ayrı okumada görüldüğünde. Bu bekleme, takas geri alınabilirken alıcıyı korur. Bazı dönemlerde (ör. deneme yayını) ödeme gönderilmeden önce yönetici onayı bekler; bu, ödemeyi biraz geciktirebilir.\n- Neden Steam Mobile Authenticator gerekiyor? Taraflardan birinde kapalıysa Steam takası 15 gün bekletir; bu yüzden iki tarafta da açık olmalıdır. Steam'de en az 5 USD harcamamış ya da ilk 15 gününü doldurmamış hesaplar takas yapamaz.\n- Türkiye'deki bir borsadan ödeyeceğim. Borsalar yeni alınan USDT'yi harici cüzdana en erken 48 saat sonra (ilk çekimde 72 saat) gönderir ve günlük sınır uygular; USDT'yi işlemi kabul etmeden önce alın. Ayrıntılar yukarıdaki MASAK bölümündedir.\n- Hesabımı nasıl silerim? Ayarlar > Hesap Yönetimi bölümünden. Kullanıcı Sözleşmesi'ni kabul etmediyseniz kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden. Aktif işleminiz varken hesap silinemez.\n- Steam parolamı ya da cüzdan anahtarımı isteyen bir mesaj aldım. Skinora bunları hiçbir zaman istemez; mesajı yanıtlamayın ve bize bildirin."
+          "body": "- Hangi ödeme yöntemini kabul ediyorsunuz? Yalnız USDT: TRON ağında (TRC-20) ya da Ethereum ağında (ERC-20). Satıcı kabul ettiği ağları seçer, alıcı bunlardan birini seçer.\n- Ödemeyi yanlış ağdan gönderdim. Ethereum dışındaki bir EVM ağından (ör. BNB Smart Chain, Polygon) gönderilen ödeme işleme sayılmaz ve otomatik iade edilmez; işlem numarası ve işlem hash'iyle bize yazın.\n- Eksik ya da fazla gönderdim. Eksik tutar kabul edilmez ve iade edilir; fazla tutarın fazlası iade edilir ve işlem devam eder. İadeler, iadenin ağ ücreti düşülerek iade adresinize gider.\n- Ne kadar öderim? Alıcı fiyat + komisyon öder; TRON'da buna TRON ağ ücreti eklenir. Ödenecek toplam, kabul ekranında her ağ için ayrı gösterilir.\n- Satıcı eşyayı ne zaman göndermeli? Ödeme doğrulandıktan sonra 12 saat içinde. Göndermezse işlem iptal edilir ve paranız iade edilir.\n- Eşyayı aldım, ne yapmalıyım? Çoğu zaman hiçbir şey: Skinora teslimi kendisi doğrular. Eşya Steam envanterinizde göründüğü hâlde işlem sayfası hâlâ teslimat bekliyorsa \"teslim aldım\" onayını verin; onay teslimi kaydeder ve geri alınamaz. Eşyayı görmeden onay vermeyin.\n- Satıcı olarak param ne zaman gelir? Teslimat doğrulandıktan en erken 7 gün sonra: Steam'in 7 günlük takas koruması bitip eşya alıcının envanterinde en az 10 dakika arayla iki ayrı okumada görüldüğünde. Bu bekleme, takas geri alınabilirken alıcıyı korur. Bazı dönemlerde{operatorMode, select, draft { (ör. deneme yayını)} other {}} ödeme gönderilmeden önce yönetici onayı bekler; bu, ödemeyi biraz geciktirebilir.\n- Neden Steam Mobile Authenticator gerekiyor? Taraflardan birinde kapalıysa Steam takası 15 gün bekletir; bu yüzden iki tarafta da açık olmalıdır. Steam'de en az 5 USD harcamamış ya da ilk 15 gününü doldurmamış hesaplar takas yapamaz.\n- Türkiye'deki bir borsadan ödeyeceğim. Borsalar yeni alınan USDT'yi harici cüzdana en erken 48 saat sonra (ilk çekimde 72 saat) gönderir ve günlük sınır uygular; USDT'yi işlemi kabul etmeden önce alın. Ayrıntılar yukarıdaki MASAK bölümündedir.\n- Hesabımı nasıl silerim? Ayarlar > Hesap Yönetimi bölümünden. Kullanıcı Sözleşmesi'ni kabul etmediyseniz kabul ekranındaki \"Şartları kabul etmiyorum\" seçeneğinden. Aktif işleminiz varken hesap silinemez.\n- Steam parolamı ya da cüzdan anahtarımı isteyen bir mesaj aldım. Skinora bunları hiçbir zaman istemez; mesajı yanıtlamayın ve bize bildirin."
         }
       }
     }
@@ -1796,8 +1797,12 @@
         "PAYMENT_RECEIVED": "Satıcı eşyayı teslim süresi içinde göndermedi."
       },
       "sellerNonDelivery": "Ödeme alındıktan sonra teslim etmemek itibarınıza işlenir. Tekrarlanırsa hesabınız önce incelemeye alınır, sonra askıya alınabilir. Alıcının hesabı takas alamadığı için dolan süre sayılmaz.",
-      "paymentRefundedYes": "Ödeme iade adresine geri gönderildi.",
-      "paymentRefundPending": "Ödeme iade adresine geri gönderilecek."
+      "refundStatus": {
+        "NOT_OPENED": "Ödemenin iadesi henüz başlamadı. Birkaç dakika içinde başlamazsa bir yönetici inceler.",
+        "PENDING": "Ödeme iade ediliyor. Gönderim zincirde kesinleşince burada görünür.",
+        "CONFIRMED": "Ödeme iade adresine geri gönderildi.",
+        "FAILED": "İade gönderilemedi; bir yönetici inceliyor."
+      }
     },
     "flagHold": {
       "flag": {

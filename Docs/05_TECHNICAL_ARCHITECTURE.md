@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.100** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §9.2–§9.3, duran düzenli iş toparlanır; alarmlar ilk olayda çalar, yeniden başlatmada silinmez (§4.4, §5.1). Doğrulama tur 1: §4.4 telafi beklerken süre çözülmez, yoklanmamış bileşen beklenir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.101** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T229: §9.1 loglar 7 gün saklanır, eskisini Loki siler. 2027-01-01 — T226 (⚠ PARA): §9.2–§9.3, duran düzenli iş toparlanır; alarmlar ilk olayda çalar, yeniden başlatmada silinmez (§4.4, §5.1). Doğrulama tur 1: §4.4 telafi beklerken süre çözülmez, yoklanmamış bileşen beklenir. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -1070,6 +1070,7 @@ Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationD
 | Node.js logging | Pino → Loki push |
 | Format | Structured JSON |
 | Correlation ID | Her işlemle ilgili tüm loglar (backend, sidecar, blockchain) aynı `correlationId` ile etiketlenir |
+| Saklama | 7 gün (168 saat); eskisini Loki kendisi siler (T229, `infra/loki/loki-config.yml` `compactor`). Elle silme ucu kapalı. İlk kurulum: DEPLOY_RUNBOOK §U |
 | DB audit trail | Fon hareketleri, admin aksiyonları, güvenlik olayları → AuditLog tablosuna kalıcı yazılır (Loki retention'ından bağımsız) |
 
 ### 9.2 Metrikler

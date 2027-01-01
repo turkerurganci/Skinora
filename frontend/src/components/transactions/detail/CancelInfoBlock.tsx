@@ -18,12 +18,6 @@ export interface CancelInfoBlockProps {
   viewerRole?: "seller" | "buyer" | null;
 }
 
-/** Stages at which the buyer's money had already arrived (02 §4.2). */
-const PAID_STAGES: ReadonlySet<string> = new Set([
-  TransactionStatus.PAYMENT_RECEIVED,
-  TransactionStatus.ITEM_DELIVERED,
-]);
-
 /** Stages a timeout can stop at, each with its own plain-language reason. */
 const TIMEOUT_STAGES: ReadonlySet<string> = new Set([
   TransactionStatus.CREATED,
@@ -40,10 +34,15 @@ const TIMEOUT_STAGES: ReadonlySet<string> = new Set([
  *     the server's fixed sentence ("Timeout: işlem süresi…") is Turkish-only
  *     and says nothing about whose step it was. Free-text reasons that a person
  *     typed (seller, buyer, admin) are still shown verbatim.
- *   - "payment refunded: no" is not shown when no payment was ever made;
+ *   - nothing is said about a refund when no payment was ever accepted;
  *   - the refund's network fee says what it is;
  *   - a seller whose delivery window ran out is told it counts against them
  *     (02 §13 non-delivery rule).
+ *
+ * T229 (⚠ PARA görünürlüğü) — what is said about the refund follows the refund
+ * row (`refundStatus`), not the fact that a payment had arrived: a refund that
+ * was blocked or is still queued is never called "sent back". Both parties read
+ * it, and the buyer also next to the amounts.
  */
 export function CancelInfoBlock({
   cancelInfo,
@@ -57,10 +56,6 @@ export function CancelInfoBlock({
   const stoppedAt = cancelInfo.statusAtCancellation ?? null;
   const isTimeout = cancelInfo.cancelledBy === "TIMEOUT";
   const timeoutStage = isTimeout && stoppedAt && TIMEOUT_STAGES.has(stoppedAt) ? stoppedAt : null;
-  const paid =
-    Boolean(refund) ||
-    cancelInfo.paymentRefunded ||
-    (stoppedAt !== null && PAID_STAGES.has(stoppedAt));
   const sellerMissedDelivery =
     isTimeout && viewerRole === "seller" && stoppedAt === TransactionStatus.PAYMENT_RECEIVED;
 
@@ -102,9 +97,9 @@ export function CancelInfoBlock({
         </p>
       )}
 
-      {paid && !refund && (
-        <p className="text-sm text-fg" data-testid="cancel-payment-refunded">
-          {cancelInfo.paymentRefunded ? t("paymentRefundedYes") : t("paymentRefundPending")}
+      {cancelInfo.refundStatus && (
+        <p className="text-sm text-fg" data-testid="cancel-refund-status">
+          {t(`refundStatus.${cancelInfo.refundStatus}`)}
         </p>
       )}
 

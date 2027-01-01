@@ -34,6 +34,9 @@ public sealed class TransactionDetailService : ITransactionDetailService
         TransactionStatus.SELLER_CONFIRMED,
     ];
 
+    /// <summary>T229 — <c>cancelInfo.refundStatus</c> when the payment's refund has no row yet.</summary>
+    public const string RefundNotOpened = "NOT_OPENED";
+
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
     private readonly ITransactionDisputeSummaryProvider _disputeSummaries;
@@ -269,6 +272,8 @@ public sealed class TransactionDetailService : ITransactionDetailService
                 Message: "İşleminiz incelemeye alındı. Sonuç size bildirilecektir.");
         }
 
+        var refundRow = await LoadPaymentRefundAsync(transaction, cancellationToken);
+
         CancelInfoDto? cancel = null;
         if (transaction.CancelledAt.HasValue && transaction.CancelledBy.HasValue)
         {
@@ -291,8 +296,11 @@ public sealed class TransactionDetailService : ITransactionDetailService
                 CancelledBy: transaction.CancelledBy.Value.ToString(),
                 Reason: transaction.CancelReason ?? string.Empty,
                 CancelledAt: transaction.CancelledAt.Value,
-                PaymentRefunded: transaction.PaymentReceivedAt.HasValue,
-                StatusAtCancellation: statusAtCancellation?.ToString());
+                PaymentRefunded: refundRow?.Status == BlockchainTransactionStatus.CONFIRMED,
+                StatusAtCancellation: statusAtCancellation?.ToString(),
+                RefundStatus: refundRow is not null
+                    ? PaymentEventProjector.RefundStatusOf(refundRow.Status)
+                    : transaction.PaymentReceivedAt.HasValue ? RefundNotOpened : null);
         }
 
         HoldInfoDto? hold = null;
@@ -326,7 +334,7 @@ public sealed class TransactionDetailService : ITransactionDetailService
         var payment = await BuildPaymentAsync(transaction, role, cancellationToken);
         var (acceptedNetworks, networkQuotes) = await BuildNetworkChoiceAsync(transaction, cancellationToken);
         var sellerPayout = await BuildSellerPayoutAsync(transaction, role, cancellationToken);
-        var refund = await BuildRefundAsync(transaction, role, cancellationToken);
+        var refund = BuildRefund(refundRow, role);
         var dispute = await BuildDisputeAsync(transaction, role, cancellationToken);
 
         var dto = new TransactionDetailDto(
@@ -890,10 +898,21 @@ public sealed class TransactionDetailService : ITransactionDetailService
             SentAt: payout.ConfirmedAt ?? payout.CreatedAt);
     }
 
-    private async Task<RefundDto?> BuildRefundAsync(
-        Transaction transaction,
-        string? role,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// The newest refund of the accepted payment (<c>BUYER_REFUND</c>), or
+    /// <c>null</c>. Both the <c>refund</c> block and <c>cancelInfo</c> speak from
+    /// this one row (T229), so they cannot contradict each other.
+    /// </summary>
+    private Task<BlockchainTransaction?> LoadPaymentRefundAsync(
+        Transaction transaction, CancellationToken cancellationToken) =>
+        _db.Set<BlockchainTransaction>()
+            .AsNoTracking()
+            .Where(b => b.TransactionId == transaction.Id
+                && b.Type == BlockchainTransactionType.BUYER_REFUND)
+            .OrderByDescending(b => b.ConfirmedAt ?? b.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static RefundDto? BuildRefund(BlockchainTransaction? refund, string? role)
     {
         // WP2 / 07 §7.5 — the refund breakdown is surfaced in the buyer's view
         // once a payment refund (BUYER_REFUND) has been queued for a cancelled
@@ -907,16 +926,8 @@ public sealed class TransactionDetailService : ITransactionDetailService
         // line was spent on it; price and commission still in full). TxHash /
         // RefundedAt stay null until the dispatcher broadcasts and the
         // confirmation job finalises on chain.
-        if (role != "buyer")
+        if (role != "buyer" || refund is null)
             return null;
-
-        var refund = await _db.Set<BlockchainTransaction>()
-            .AsNoTracking()
-            .Where(b => b.TransactionId == transaction.Id
-                && b.Type == BlockchainTransactionType.BUYER_REFUND)
-            .OrderByDescending(b => b.ConfirmedAt ?? b.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (refund is null) return null;
 
         var gasFee = refund.GasFee ?? 0m;
         return new RefundDto(
