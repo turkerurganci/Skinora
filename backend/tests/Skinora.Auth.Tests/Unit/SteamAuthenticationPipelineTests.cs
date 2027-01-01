@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.Auth.Application.SteamAuthentication;
+using Skinora.Auth.Configuration;
 using Skinora.Auth.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Sanctions;
@@ -115,6 +117,39 @@ public class SteamAuthenticationPipelineTests
             It.IsAny<string>(), It.IsAny<SteamPlayerSummary?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
         _refresh.VerifyNoOtherCalls();
+    }
+
+    /// <summary>
+    /// T228 (T227 validation, S4-2) — the role is taken away, or the account suspended, while Steam
+    /// is asked for the profile. The token then names an ordinary user, and an ordinary user gets
+    /// the country refusal: no session, no exemption record.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteAsync_ExemptAdminLosesTheRoleMeanwhile_IsRefusedLikeAnybodyElse()
+    {
+        StubValidAssertion();
+        StubExemptAdmin();
+        var user = new User { Id = Guid.NewGuid(), SteamId = SteamId };
+        _provisioning.Setup(p => p.UpdateFromSteamLoginAsync(SteamId, It.IsAny<SteamPlayerSummary?>(), default))
+            .ReturnsAsync(new UserProvisioningResult(user, IsNewUser: false));
+        var noAuthority = new Mock<IAdminAuthorityResolver>();
+        noAuthority.Setup(r => r.ResolveAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AdminAuthority.None);
+        var tokens = new AccessTokenGenerator(
+            Options.Create(new JwtSettings { Secret = new string('k', 64), Issuer = "i", Audience = "a" }), noAuthority.Object);
+        _access.Setup(a => a.GenerateAsync(user, It.IsAny<CancellationToken>()))
+            .Returns((User u, CancellationToken ct) => tokens.GenerateAsync(u, ct));
+        _refresh.Setup(r => r.IssueAsync(user.Id, "1.2.3.4", null, default))
+            .ReturnsAsync(new GeneratedRefreshToken(new RefreshToken(), "refresh-plain", DateTime.UtcNow.AddDays(7)));
+
+        var result = await BuildPipeline().ExecuteAsync(ValidCallback(), "1.2.3.4", null, null, default);
+
+        Assert.Equal("XX", Assert.IsType<AuthenticationOutcome.GeoBlocked>(result).CountryCode);
+        Assert.Equal(LoginRejectionReason.GEO_BLOCKED,
+            Assert.IsType<LoginRejectionEntry>(Assert.Single(_rejections.Invocations).Arguments[0]).Reason);
+        _geoExemption.Verify(e => e.StageRecordAsync(
+            It.IsAny<User>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _refresh.VerifyNoOtherCalls();
+        _audit.VerifyNoOtherCalls();
     }
 
     private void StubExemptAdmin()
