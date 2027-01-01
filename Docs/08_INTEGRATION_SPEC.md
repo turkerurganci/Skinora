@@ -1,6 +1,6 @@
 # Skinora — Integration Specifications
 
-**Versiyon: v3.92** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2027-01-01 — T228 (⚠ PARA): §2.3 çelişkili envanter cevabı okunamadı sayılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
+**Versiyon: v3.92** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md` | **Son güncelleme:** 2027-01-01 — T228 (⚠ PARA): §2.3 çelişkili ya da tam olduğunu göstermeyen envanter cevabı okunamadı sayılır. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#08_integration_specmd)
 
 ---
 
@@ -319,11 +319,14 @@ Teslimat doğrulaması için "envanter okunamadı" ile "envanter okundu ve item 
 
 | Cevap | Neden |
 |---|---|
-| Toplam, gelen eşyadan büyük (T125) | Liste eksik; görülmeyen eşya için sonuç çıkmaz. Hep eksik gelen hesap özel satış açamaz (backlog `ShortInventoryListBlocksPrivateSale`) |
+| Toplam, gelen eşyadan büyük (T125) | Liste eksik; görülmeyen eşya için sonuç çıkmaz. Steam servisi bunu `UNAVAILABLE` + `INVENTORY_INCOMPLETE` koduyla bildirir; kodu yalnız satıcının ekranı kullanır (07 §6.1). Hep eksik gelen hesap özel satış açamaz (backlog `ShortInventoryListBlocksPrivateSale`) |
 | "Toplam 0", ama cevap eşya taşıyor, devam sayfası bildiriyor ya da ilk sayfa değil (T228) | Cevap kendisiyle çelişiyor. "Toplam 0" yalnız ilk sayfada, eşya ve devam sayfası yokken boş envanterdir |
 | Bir eşyanın açıklaması hiçbir sayfada yok (T228) | Adı ve takas durumu bilinmiyor. Açıklama önce eşyanın kendi sayfasında, sonra öteki sayfalarda aranır; bulunamayan eşya "takas edilemez" sayılmaz |
+| Hiçbir sayfa toplam bildirmiyor; eşya listesi olsun olmasın (T228) | Listenin tam olduğu gösterilemez. Gerçek boş envanter toplamı açıkça 0 bildirir |
+| Devam sayfası var deniyor, ama nereden devam edileceği (`last_assetid`) yok (T228) | Kalan sayfalar okunamaz |
+| Aynı eşya iki kez geliyor (T228) | İki kez sayılırsa eksik bir eşyayı örter |
 
-Son iki cevap gerçek Steam'de görülmedi; betikli cevaplarla sınandı (T228).
+Eksik liste gerçek Steam'de görüldü. T228 satırlarındaki cevaplar bu uçta görülmedi; betikli cevaplarla sınandı. Kayıtlı gerçek cevaplar (boş envanter ve T122 kaydı) eskisi gibi okunur.
 
 **Teslimat doğrulamasında kullanılan alanlar (v3.0):**
 

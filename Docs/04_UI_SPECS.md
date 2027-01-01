@@ -1,6 +1,6 @@
 # Skinora — UI Specifications
 
-**Versiyon: v4.43** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ GÜVENLİK): §6.2 giriş sırası ve §6.4 S03a, platform yöneticisinin ülke engeli istisnası. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
+**Versiyon: v4.44** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T228: eşya seçiminde eksik gelen envanter listesi iletisi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#04_ui_specsmd)
 
 ---
 
@@ -919,6 +919,7 @@ Filtreleme çubuğu. Admin ekranlarında (S13, S15) ve dashboard'da kullanılır
 - Steam API hatası: "Envanter okunamadı, lütfen tekrar deneyin"
 - Envanter gizli (`INVENTORY_PRIVATE`): "Envanteriniz gizli — işlem başlatmak için herkese açık yapın"; tekrar dene butonu yok
 - Hesabın CS2 envanteri yok (`INVENTORY_NOT_FOUND`, Steam 401 — 07 §6.1): "Bu hesapta CS2 envanteri yok — item başka bir Steam hesabındaysa o hesapla giriş yapın"; tekrar dene butonu yok (kalıcı durum)
+- Steam listeyi eksik gönderiyor (`INVENTORY_INCOMPLETE`, T228 — 07 §6.1): "Steam envanter listenizde bazı eşyaları göndermiyor; bu yüzden şu an satış açılamıyor"; tekrar dene butonu var
 - **İzsiz item (T172g, `ITEM_NOT_TRACEABLE`, 422 — ilan oluşturma gönderiminde):** "Bu item Steam'in takas koruması boyunca izlenemiyor, bu yüzden ilana konamaz. Lütfen başka bir item seçin." (`newTransaction.gate.errors.ITEM_NOT_TRACEABLE`; kasa, çıkartma, ajan gibi sertifikasız eşyalar). Kalıcı durum: tekrar dene butonu yok, seçim adımına dönülür ve başka item seçilir. Envanter listesi izi önceden göstermez (07 §6.1 listesi değişmedi); ret ilan gönderiminde döner
 
 #### Adım 2: İşlem Detayları

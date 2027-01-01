@@ -306,7 +306,8 @@ groups:
             notifications.seller-payout-deferred-admin (gas tahmini ödemenin tamamını üç
             kez yuttu — sıcak cüzdanın enerjisini geri getirin, DEPLOY_RUNBOOK §C.2),
             notifications.settlement-review-admin (bir settlement parka alındı, admin
-            karar verene kadar alıcının parasını tutuyor),
+            karar verene kadar alıcının parasını tutuyor; ya da teslim süresi çoktan
+            doldu ama satıcı veya alıcı okunamıyor — DEPLOY_RUNBOOK §I.6),
             incoming-transfer-index-unresolved (bir TRON transferi daha önce yazılandan
             ayırt edilemedi, ya da aynı transferin iki kaydı olabilir — alıcı iadesini
             onaylamadan önce zincire bakın, DEPLOY_RUNBOOK §M.5; admin bildirimi yoktur),

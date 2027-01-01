@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.35** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): §2.1 ve §11a.1 yönetici istisnası; §10.1, §10.2 kapatma ile işlem aynı anda. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.36** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T228 (⚠ PARA görünürlüğü): §12.3 okunamayan satıcı uyarısı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -883,6 +883,7 @@ Platform Steam hesabı işletmediği için kısıtlanacak, banlanacak veya item'
 | Anormal davranış | "Flag: Anormal davranış — Kullanıcı Y" |
 | Çoklu hesap tespiti | "Flag: Çoklu hesap tespiti — aynı cüzdan adresi — Kullanıcı Y" |
 | Eskalasyon | "Yeni eskalasyon — İşlem #X" |
+| Ödeme alınmış işlemde teslim süresi çoktan dolmuş, satıcının envanteri okunamıyor (T228) | "Satıcının envanteri okunamıyor — İşlem #X" ve yapılacaklar (`ADMIN_ESCALATION` tipi, kendi metni; DEPLOY_RUNBOOK §I.6) |
 | Satıcıya ödeme başarısız (tekrarlayan) | "Ödeme gönderim hatası — İşlem #X" |
 | Ödeme ya da iadenin sonucu belirsiz (T172t, ⚠ PARA) | "Sonuç belirsiz, para gitmiş olabilir. Elle göndermeden önce zincire bakın." — İşlem #X (`ADMIN_PAYMENT_OUTCOME_UNKNOWN`) |
 | Platform kesintisi | "Platform kesintisi tespit edildi" (`ADMIN_PLATFORM_OUTAGE`) — ağ kesintisinde (TRON, Ethereum) yalnız panelde; Telegram/e-postaya aynı olayı Grafana para alarmı taşır. Steam kesintisi bütün kanallara gider (T172n) |

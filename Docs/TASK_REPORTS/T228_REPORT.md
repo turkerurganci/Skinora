@@ -7,6 +7,7 @@
 1. Envanter okuyucusu kendisiyle çelişen iki cevabı artık "okunamadı" sayar.
 2. Steam'in eksik listesi (269 bildirip 267 gönderme) için **yalnız çözümleme** yapıldı; kod yazılmadı. Sonuç: satışı yalnız okuma kuralını gevşeterek açmak bugünden kötüdür.
 3. T227 doğrulamasının notları kapandı.
+4. **Ek bölüm (sonda):** uzun süre okunamayan satıcı için yönetici uyarılır; okuyucunun kalan dört gevşek hâli kapandı; eksik listeli satıcı nedeni okur.
 
 ## 1. Okuyucu düzeltmeleri
 
@@ -153,7 +154,7 @@ Yerelde koşulmayan, CI'a kalan: öteki entegrasyon ve sözleşme sınıfları (
 - Eksik listenin ne sıklıkta geldiği ve teklif listesinde de olup olmadığı ölçülmedi.
 - İkinci bölüm koddan okunarak çıkarıldı; senaryolar çalıştırılmadı.
 - `EF.Constant` her kimlik için ayrı sorgu planı üretir. Etkisi küçük bekleniyor, ölçülmedi.
-- Okuyucunun gevşek kalan dört hâli kapsam dışı bırakıldı (backlog `EmptyLookingInventoryAnswers` ⚪).
+- Okuyucunun gevşek kalan dört hâli bu bölümde kapsam dışıydı; ek bölümde kapandı.
 
 **Backlog:** iki satır kapandı; dört yeni satır: `ShortInventoryListBlocksPrivateSale` 🟡, `PartnerInventoryHasNoTotal` 🟡, `UnreadableSellerHoldsPaymentSilently` 🟡, `EmptyLookingInventoryAnswers` ⚪ (113 aktif / 209 çözülmüş).
 
@@ -162,3 +163,98 @@ Yerelde koşulmayan, CI'a kalan: öteki entegrasyon ve sözleşme sınıfları (
 ## Belgeler
 
 05 §4.6, §6.1, §6.2, karar tablosu · 08 §1, §2.3 · DEPLOY_RUNBOOK §P.4 · Steam envanter ölçüm belgesi · T224 raporu (sözleşme testi sayısı) · doküman geçmişi, backlog, durum tablosu, proje hafızası.
+
+---
+
+# Ek bölüm — okunamayan satıcı sessiz kalmasın (⚠ PARA)
+
+**Durum:** yapım bitti; ilk bölümle birlikte bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Karar (yönetici):** yukarıdaki A seçeneği. Eksik listeli satıcıya satış açılmaz, teslim kanıtı kuralı değişmez. İlk bölümün kodu yeniden düzenlenmedi.
+
+## E1. Okunamayan satıcı için uyarı
+
+Ödeme alınmış, teslim süresi dolmuş ve satıcının envanteri okunamadığı için karar verilemiyorsa, sürenin dolmasından 48 saat sonra yönetici **bir kez** uyarılır (`DELIVERY_SELLER_UNREADABLE`). Yol, eşik ve damga var olan alıcı uyarısınındır; yeni ayar, tablo ve geçiş yok.
+
+| Durum | Uyarı |
+|---|---|
+| Satıcı okunamıyor, eşyanın gittiği daha önce görülmemiş | Satıcı |
+| Eşyanın gittiği görülmüş, alıcı okunamıyor | Alıcı (eskisi gibi) |
+| Eşyanın gittiği görülmüş, alıcı okunuyor, satıcı okunamıyor | Satıcı |
+| Karar verilebiliyor | Yok |
+
+- **Para:** uyarı hiçbir durum değiştirmez; işlem `PAYMENT_RECEIVED`'da kalır. Okuma düzelirse olağan akış sürer (eşya satıcıdaysa iptal, alıcıdaysa teslim). İkisi de testlidir.
+- **Ne yapacağını söyler:** bildirimin dört dilde kendi metni var; adımlar DEPLOY_RUNBOOK §I.6 7. maddede. Yeni bildirim tipi **açılmadı**: tip sayı olarak saklanıyor ve pazar yeri kolu aynı sıraya yeni değer ekledi. Yerine var olan yükseltme tipine ikinci metin seçilebiliyor (`TemplateKey`).
+- **Yönetici ekranı:** bu uyarı mutabakat ayrıntısı sanılmaz; alıcı uyarısıyla aynı süzgeçtedir.
+
+**Steam kesintisi.** Algılanan kesintide işlem donar ve tura girmez; kesinti bitince süresi dolmuş işlemin süresi yeniden başlar, 48 saat oradan sayılır. Gerçek dondurma servisiyle sınandı. İki sınırı var:
+
+- Kesintiyi hesap denetimleri algılar, envanter okumaları değil. **Yalnız envanter ucu** 48 saatten uzun susarsa donma olmaz ve süresi dolmuş her işlem için birer uyarı gider. Runbook bu görüntüyü anlatır.
+- Sık yinelenen kesinti 48 saati her seferinde yeniden başlatır, uyarı gecikir.
+
+**İşlem başına tek uyarı.** Satıcı için uyarı gittiyse, sonra alıcı okunamaz olursa ikinci uyarı gitmez.
+
+### Alıcı ne görüyor (koddan okundu)
+
+- İşlem sayfası "Ödemeniz emanette. Satıcı eşyayı Steam'den gönderecek." der, sayaç "Süre doldu" olur. Neden beklendiği yazmaz.
+- Alıcı teslimat itirazı açarsa "**Envanteriniz** okunamadı, herkese açık yapın" iletisini alır. Okunamayan satıcınınkiyken bu yanlış yönlendirir.
+- Yolu kapalı değildir: "Teslim Aldım" Steam okumadan çalışır, itiraz yöneticiye yükseltilebilir.
+
+Yeni ekran yapılmadı; backlog satırı açıldı: `BuyerNotToldSellerUnreadable` ⚪.
+
+## E2. Okuyucunun gevşek dört hâli
+
+| Cevap | Önce | Şimdi |
+|---|---|---|
+| `success` var, toplam ve eşya listesi yok | Boş envanter | Okunamadı |
+| Eşya var, toplam hiç gelmiyor | Tam liste | Okunamadı |
+| Devam sayfası var deniyor, yeri belirsiz | Okuma biter | Okunamadı |
+| Aynı eşya iki kez geliyor | İki kez sayılır, eksikliği örter | Okunamadı |
+
+Gerçek boş envanterin cevabı ve T122'nin gerçek kaydı, repodaki hâlleriyle testten geçer: ikisi de eskisi gibi okunur. Dört hâl bu uçta gerçek Steam'de görülmedi. Toplamı yalnız ilk sayfada bildiren çok sayfalı cevap okunmayı sürdürür.
+
+**Ek gözlem:** T122 kaydında da eksik liste var: tek tam sayfa 220 bildirip 219 eşya gönderdi. Yani T187'deki tek örnek değil; sıklık yine ölçülmedi.
+
+## E3. Satıcıya doğru ileti
+
+Liste eksik geldiyse satıcı "Steam'e ulaşılamıyor" yerine nedeni okur. Yeni kod 503 `INVENTORY_INCOMPLETE`: eşya seçimi, satış açma ve satıcı onayı. Dört dilde metin var, "tekrar dene" düğmesi kalır.
+
+- **Yalnız satıcı:** kod satıcının kendi listesinden gelir. Alıcının eksik listesi eskisi gibi taban yazdırmaz ve satıcıya söylenmez.
+- **Kararlar değişmez:** okuma her kanıt yolunda "okunamadı"dır (`Unavailable`); neden ayrı bir işaretle yalnız satıcı ekranına taşınır. Steam servisi aynı 503'ü ve aynı görünürlüğü gönderir; eski backend onu bugünkü gibi okur.
+
+## Testler
+
+Yeni testler önce değişmemiş kodda koştu:
+
+| Madde | Değişmemiş kodda | Düzeltmeyle |
+|---|---|---|
+| E1 `DeliveryTimeoutRoundTests` | 9 kırmızı / 34 yeşil | 43 / 43; sonra eksik liste hâli eklendi, o da yeşil |
+| E2 okuyucu sözleşme testleri | 6 kırmızı / 16 yeşil | yeşil |
+| E3 Steam servisi · backend istemcisi · ön yüz | 2 · 1 · 8 kırmızı | yeşil |
+
+E1'in bildirim metni ve yönetici ekranı testleri ile E3'ün satış açma, satıcı onayı ve uç testleri düzeltmeyle birlikte yazıldı; eski kodda koşulmadı. Bunlar için ayrıca bozma yapılmadı.
+
+| Küme (yerel, düzeltmeli kod) | Sonuç |
+|---|---|
+| Satış açma, satıcı onayı, uyarı testleri (SQL Server) | 127 / 127 |
+| İlgili uç testleri (SQL Server) | 30 / 30 |
+| Yönetici mutabakat ayrıntısı (SQL Server) | 9 / 9 |
+| Bildirim gönderici ve metinleri (SQL Server) | 49 / 49 |
+| Backend birim testleri (CI süzgeci) | 3.647 / 3.647 |
+| Steam servisi | 453 / 453; tip, lint, biçim temiz |
+| Ön yüz: işlem ekranları, izleme, dil katalogları | 336 / 336; tip, lint, biçim ve dil eşliği temiz |
+| `dotnet format --verify-no-changes` | temiz |
+
+Birim koşusunda 16 bildirim kanalı testi önce düştü: bu sınıflar veritabanı ister, bağlantı satırı verilmemişti. Bağlantıyla aynı proje 274 / 274 geçti. Kalan entegrasyon ve sözleşme sınıfları CI'dadır.
+
+**Silinen test (bir):** `InventoryService.test.ts`, "stays silent when no total was reported (the check disables, not fails)". Kapatılan gevşek davranışın kendisini bekliyordu; yerini E2'nin sözleşme testleri aldı. **Değişen beklenti (bir):** aynı dosyada eksik listenin kodu `STEAM_UNAVAILABLE` yerine `INVENTORY_INCOMPLETE`; okunamadı ve yeniden denenebilir olması aynı.
+
+## Kolların birleşmesi (ek)
+
+- **`HttpInventoryFetcher` (#463):** pazar yerinin `readPages`'i eşyaları ayrı sayar; burada yinelenen eşya okumayı düşürür. Birleşmede ikisi birlikte kalabilir: önce yineleme denetimi.
+- **Pazar yerinin eksik liste kuralı** `INVENTORY_INCOMPLETE` kodunu görmez; kendi uçları isterse kullanır.
+- **`AdminNotificationTemplate` ve `NotificationRequest`** sona eklenen isteğe bağlı alan aldı.
+
+## Backlog ve belgeler (ek)
+
+`UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` kapandı; `ShortInventoryListBlocksPrivateSale` "satış kapalı, açmak yeni kanıt kuralı ister" diye güncellendi; `PartnerInventoryHasNoTotal` açık; yeni `BuyerNotToldSellerUnreadable` ⚪. Toplam 112 aktif / 211 çözülmüş.
+
+02 §9.2 · 03 §12.3 · 04 eşya seçimi · 05 teslim kanıtı ve olay tablosu · 06 `DeliveryUnreadableAlertedAt` · 07 §6.1, §7.2, §7.6a · 08 §2.3 · DEPLOY_RUNBOOK §I.6 · para alarmı kuralının açıklama metni.
