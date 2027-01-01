@@ -156,6 +156,9 @@ jobs:
               # nginx/nginx.conf (/health, the tunnel's client IP / scheme
               # trust); an nginx-only PR must run them.
               - 'nginx/**'
+              # T229 — scripts/loki/loki-config.test.mjs loads this file with the
+              # real Loki image (7-day deletion).
+              - 'infra/loki/**'
               # T171a — compose-secrets.test.mjs also renders the e2e stack and
               # reads the file names the backend and the sidecars read.
               - 'docker-compose.e2e.yml'

@@ -1070,6 +1070,7 @@ Dış kanal teslimi (`NotificationDeliveries` satırı + Hangfire `NotificationD
 | Node.js logging | Pino → Loki push |
 | Format | Structured JSON |
 | Correlation ID | Her işlemle ilgili tüm loglar (backend, sidecar, blockchain) aynı `correlationId` ile etiketlenir |
+| Saklama | 7 gün (168 saat); eskisini Loki kendisi siler (T229, `infra/loki/loki-config.yml` `compactor`). Elle silme ucu kapalı. İlk kurulum: DEPLOY_RUNBOOK §U |
 | DB audit trail | Fon hareketleri, admin aksiyonları, güvenlik olayları → AuditLog tablosuna kalıcı yazılır (Loki retention'ından bağımsız) |
 
 ### 9.2 Metrikler

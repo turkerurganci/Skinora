@@ -2978,3 +2978,40 @@ Birinci deneme başarısızsa açık pencereden ülke listeden çıkarılır, so
 - Bütün yöneticiler dışarıda kaldıysa engelsiz bir ülkeden giriş denenir; sebep ülke değil askı ya da roldür, çünkü engel etkin yöneticiye uygulanmaz.
 
 **Doğrulanmadı:** sunucuda ve gerçek bir ülke başlığıyla denenmedi; kurallar yerel testlerle sınandı (`AdminGeoBlockExemptionTests`).
+
+---
+
+## U. Logların saklanması — 7 günlük silme (T229)
+
+Loki 3.2.1 silmeyi kendisi yapar (`infra/loki/loki-config.yml`, `compactor`): 7 günden (168 saat) eski log silinir. Bu ayarın ilk kurulduğu güne kadar **hiçbir log silinmemişti**; kurulumdan birkaç saat sonra birikmiş bütün eski loglar **bir kerede ve geri alınamaz biçimde** gider. Para ve yetki kayıtları etkilenmez: onlar veritabanındadır (`AuditLogs`).
+
+**1. Kurulumdan önce ölçün** (yalnız okur; çıktıyı kurulum kaydına yazın):
+
+```bash
+$TRIAL exec -T skinora-loki sh -c '
+  du -sh /loki                                                                      # toplam boyut
+  find /loki/chunks -type f -exec stat -c "%y" {} + | sort | head -1                # en eski log dosyası
+  find /loki/chunks -type f | wc -l; find /loki/chunks -type f -mtime +7 | wc -l'   # bütün dosyalar; 7 günden eski olanlar
+```
+
+**2. Süren bir inceleme var mı?** Açık itiraz, sonucu belirsiz gönderim (§S), güvenlik olayı ya da süren prova kanıtı 7 günden eski bir loga dayanıyorsa önce bütün logları dışarı alın. Loki durur, servisler çalışmayı sürdürür; bu birkaç dakikanın logu eksik kalabilir:
+
+```bash
+df -h .                                                     # boş yer, 1. adımdaki boyuttan büyük olmalı
+$TRIAL stop skinora-loki
+$TRIAL run --rm --no-deps -T --entrypoint tar skinora-loki cf - -C /loki . > loki-oncesi-$(date -u +%Y%m%d).tar
+$TRIAL start skinora-loki
+tar tf loki-oncesi-*.tar | wc -l                            # 1. adımdaki dosya sayısından az olmamalı
+```
+
+Arşiv kullanıcı verisi (IP, hesap kimliği) taşır: yalnız yöneticinin okuyabildiği bir yerde durur, inceleme bitince silinir. Okumak için ayrı bir Loki'ye açılır ve o Loki'de `retention_enabled: false` yapılır; yoksa o da siler.
+
+**3. Kurun.** Ayar dosyası değişince servis yeniden oluşturulur: `$TRIAL up -d --force-recreate skinora-loki`. Kalkmıyorsa `$TRIAL logs skinora-loki` ayarın hangi satırının geçersiz olduğunu yazar; log toplanmaması siteyi durdurmaz.
+
+**4. Ertesi gün bakın.** 1. adımı yeniden koşun: 7 günden eski dosya sayısı sıfıra yakın olmalı (silme günlük dizinlerle ilerler, bir gün pay bırakın), boyut düşmüş olmalı.
+
+- Silinmediyse: `$TRIAL logs skinora-loki | grep -i compactor`.
+- **Logu elle silme kapalıdır** (`deletion_mode: disabled`): açık olsaydı ağdaki her servis kimlik sormayan bir uçla log silebilirdi. Bunun yüzünden Loki sorgu sırasında kendi günlüğüne `deletion is not available for this tenant` yazar; zararsızdır.
+- Süreyi değiştirmek: `retention_period`. Kısaltmak yine geri alınamaz bir silmedir, 1. adımdan başlayın.
+
+**Doğrulanmadı:** sunucuda koşulmadı. Ayar gerçek imajla denendi: 8 günlük log silindi, 6 günlük kaldı; eski ayarla hiçbiri silinmedi.
