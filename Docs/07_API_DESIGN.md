@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.66** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T230 (⚠ PARA): §9.31, bakım kapanınca süren kesintinin işlemleri donuk kalır. Uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.67** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226: §7.5, teslimden sonraki sayaçta donma bilgisi yalnız acil bekletmede döner. Uçlar değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -1311,7 +1311,7 @@ Uygun değilse `eligible: false` + `reasons: ["CONCURRENT_LIMIT_REACHED"]`. Her 
 | Bölüm | Ne zaman dolar |
 |--------|---------------|
 | `buyer` | ACCEPTED'dan itibaren. CREATED ve FLAGGED statülerinde `null` — STEAM_ID yönteminde alıcı kaydı işlem oluşturulurken bağlansa bile blok açılmaz |
-| `timeout` | Aktif bir sayaç varsa dolar. `type` değerleri: `accept` (CREATED), `seller_confirm` (ACCEPTED), `payment` (SELLER_CONFIRMED), `delivery` (PAYMENT_RECEIVED), `settlement` (ITEM_DELIVERED — mutabakat penceresi; dolduğunda iptal değil, payout uygunluğu doğar, 02 §4.5.1). Terminal statülerde ve FLAGGED'de `null`. Freeze durumunda `frozen: true` + `frozenReason` + `frozenAt` dolar |
+| `timeout` | Aktif bir sayaç varsa dolar. `type` değerleri: `accept` (CREATED), `seller_confirm` (ACCEPTED), `payment` (SELLER_CONFIRMED), `delivery` (PAYMENT_RECEIVED), `settlement` (ITEM_DELIVERED — mutabakat penceresi; dolduğunda iptal değil, payout uygunluğu doğar, 02 §4.5.1). Terminal statülerde ve FLAGGED'de `null`. Freeze durumunda `frozen: true` + `frozenReason` + `frozenAt` dolar. `settlement` sayacı kesinti ve bakımda durmaz: orada yalnız acil bekletme `frozen: true` gösterir, `remainingSeconds` gerçek kalan süredir (T226) |
 | `payment` | SELLER_CONFIRMED'dan itibaren — ödeme adresi alıcıya satıcının hazırlık onayıyla açılır (§7.6a). Kapı onay damgasıdır, bu yüzden pencere açıldıktan sonra iptal edilen işlemlerde de görünür kalır (geç gelen transferin eşlenebilmesi için, 03 §5.4). Yalnız işlem taraflarına döner; public/prospective görünümde `null`. Adres henüz tahsis edilmemişse blok komple `null` |
 | `payment.status` / `payment.txHash` / `payment.confirmedAt` | **(WP6b)** İlgili `BUYER_PAYMENT` `BlockchainTransaction` satırından okunur — `status` `BlockchainTransactionStatus` adıdır (`DETECTED` / `PENDING` / `CONFIRMED` / `FAILED`). Henüz transfer görülmemişse **üçü de** yoktur; bu "hiçbir şey gelmedi" demektir ve "0 alındı"dan farklıdır. Birden fazla gelen satır varsa (çoklu ödeme, gecikmeli ödeme) **en yenisi** anlatılır |
 | `sellerPayout` | COMPLETED'da (satıcı view) |

@@ -31,7 +31,9 @@ public sealed class LastResultStoreTests : IntegrationTestBase
         Assert.Equal(
             new Dictionary<string, string>
             {
-                ["TRON:HotWallet"] = "0", ["TRON:DepositAddress"] = "1", ["ETHEREUM:ColdWallet"] = "",
+                ["TRON:HotWallet"] = "0",
+                ["TRON:DepositAddress"] = "1",
+                ["ETHEREUM:ColdWallet"] = "",
             },
             stored);
         Assert.Empty(NewProcess().Load("another-check"));
