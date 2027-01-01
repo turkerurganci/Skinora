@@ -16,8 +16,8 @@ namespace Skinora.API.Services;
 /// <inheritdoc cref="IAdminMaintenanceService"/>
 public sealed class AdminMaintenanceService : IAdminMaintenanceService
 {
-    private const string KeyActive = "platform.maintenance.active";
-    private const string KeyType = "platform.maintenance.type";
+    internal const string KeyActive = "platform.maintenance.active";
+    internal const string KeyType = "platform.maintenance.type";
     private const string KeyMessage = "platform.maintenance.message";
     private const string KeyPlannedEnd = "platform.maintenance.planned_end";
 
@@ -280,9 +280,10 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     /// Maps a maintenance <c>type</c> to its timeout-freeze reason (07 §10.2):
     /// PLATFORM_MAINTENANCE → all active, STEAM_OUTAGE → steam-bound,
     /// BLOCKCHAIN_DEGRADATION → payment step. PLANNED_MAINTENANCE and NONE map
-    /// to <c>null</c> (no freeze).
+    /// to <c>null</c> (no freeze). Shared with the probe's reconciliation (T225),
+    /// which also releases the rows a type change leaves behind.
     /// </summary>
-    private static TimeoutFreezeReason? FreezeReasonFor(string type) => type switch
+    internal static TimeoutFreezeReason? FreezeReasonFor(string type) => type switch
     {
         "PLATFORM_MAINTENANCE" => TimeoutFreezeReason.MAINTENANCE,
         "STEAM_OUTAGE" => TimeoutFreezeReason.STEAM_OUTAGE,

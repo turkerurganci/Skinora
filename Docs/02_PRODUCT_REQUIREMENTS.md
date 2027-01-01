@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.18** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §4.6, TRON'da sweep sonrası iade sıcak cüzdandan gider. Kural ve kesinti değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.19** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T225 (⚠ PARA): §3.3, donmuş süre kaynağı kalmayınca her durumda kendiliğinden yürür. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -82,7 +82,7 @@ Her işlem adımı için ayrı timeout süresi bulunur:
 - Platform bakımı sırasında aktif işlemlerin timeout süreleri dondurulur
 - Steam kesintileri sırasında da aynı yaklaşım uygulanır. Tespit: Steam envanter/trade-hold sorguları sürekli başarısız olduğunda otomatik algılanır; admin manuel olarak da tetikleyebilir. (v3.0 öncesinde tespit bot health check'ine dayanıyordu; platform Steam hesabı kalmadığı için sinyal salt okunur API çağrılarının sağlığına taşındı — §15)
 - Blockchain doğrulama altyapısı sağlıksız olduğunda (node/indexer erişim kaybı) ödeme adımındaki aktif işlemlerin timeout süreleri dondurulur. Tespit: blockchain health check başarısız olduğunda otomatik algılanır; admin manuel olarak da tetikleyebilir. Altyapı normale dönünce gecikmeli ödeme tespiti otomatik yapılır
-- Bakım/kesinti bittiğinde timeout kaldığı yerden devam eder
+- Bakım/kesinti bittiğinde timeout kaldığı yerden devam eder. Bir nedenle donmuş işlem, o nedeni süren hiçbir kaynak (algılanan kesinti ya da yöneticinin açık bakımı) kalmadığında kendiliğinden çözülür; backend'in yeniden başlaması, çözmenin bir kez hata vermesi ya da bakım türünün değiştirilmesi bunu engellemez (T225)
 - Kullanıcılara planlı bakım öncesi bildirim gönderilir
 
 ### 3.4 Timeout Uyarısı
