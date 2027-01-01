@@ -38,6 +38,7 @@ public sealed class JobChainKeeperTests : IDisposable
         var services = new ServiceCollection();
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(_database));
         services.AddSingleton<IBackgroundJobClient>(new BackgroundJobClient(_storage));
+        services.AddSingleton<IRecurringJobManager>(new RecurringJobManager(_storage));
         services.AddScoped<IBackgroundJobScheduler, HangfireBackgroundJobScheduler>();
         _services = services.BuildServiceProvider();
         using var scope = _services.CreateScope();

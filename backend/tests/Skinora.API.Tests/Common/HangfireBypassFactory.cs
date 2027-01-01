@@ -1,10 +1,13 @@
 using System;
 using System.Linq;
 using Hangfire;
+using Hangfire.AspNetCore;
+using Hangfire.InMemory;
 using Medallion.Threading;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Skinora.API.BackgroundJobs;
 using Skinora.API.Outbox;
@@ -39,6 +42,11 @@ namespace Skinora.API.Tests.Common;
 /// <see cref="GlobalJobFilters"/> can do so against the test host; the
 /// production HangfireModule mutates the global filters in place, so
 /// per-test re-application is unnecessary.
+/// </para>
+/// <para>
+/// Servers of other test classes run at the same time. This one therefore
+/// owns its storage and its job activator and writes none of Hangfire's
+/// statics (<c>ParallelHostsTests</c>).
 /// </para>
 /// </remarks>
 public class HangfireBypassFactory : WebApplicationFactory<Program>
@@ -77,22 +85,20 @@ public class HangfireBypassFactory : WebApplicationFactory<Program>
             }
 
             // Re-register a minimal Hangfire pipeline backed by InMemoryStorage.
-            services.AddHangfire(config =>
-            {
-                config
-                    .UseSimpleAssemblyNameTypeSerializer()
-                    .UseRecommendedSerializerSettings()
-                    .UseInMemoryStorage();
-            });
+            // Registered before AddHangfire, which would otherwise take both from
+            // JobStorage.Current and JobActivator.Current: those of the server
+            // that was configured last, perhaps already closed.
+            services.AddSingleton<JobStorage>(_ => new InMemoryStorage());
+            services.AddSingleton<JobActivator>(provider =>
+                new AspNetCoreJobActivator(provider.GetRequiredService<IServiceScopeFactory>()));
+            services.AddHangfire(_ => { });
 
-            // Mirror HangfireModule's in-place mutation of the global
-            // AutomaticRetry filter (Attempts = 3 per 09 §13.5).
-            foreach (var attr in GlobalJobFilters.Filters
-                         .Select(f => f.Instance)
-                         .OfType<AutomaticRetryAttribute>())
-            {
-                attr.Attempts = 3;
-            }
+            // AddHangfire's own registration puts this server's loggers and
+            // activator into Hangfire's statics, where they stay after it has
+            // closed. What the process needs there is set once, in
+            // TestAssemblyModuleInitializer.
+            services.RemoveAll<IGlobalConfiguration>();
+            services.AddSingleton<IGlobalConfiguration>(_ => GlobalConfiguration.Configuration);
 
             // The IBackgroundJobScheduler descriptor was scrubbed because its
             // implementation type lives in Skinora.API.BackgroundJobs (not

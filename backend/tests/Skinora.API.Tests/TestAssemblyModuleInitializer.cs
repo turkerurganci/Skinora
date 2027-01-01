@@ -1,4 +1,7 @@
 using System.Runtime.CompilerServices;
+using Hangfire;
+using Hangfire.AspNetCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Admin.Infrastructure.Persistence;
 using Skinora.Auth.Infrastructure.Persistence;
 using Skinora.Disputes.Infrastructure.Persistence;
@@ -43,6 +46,18 @@ internal static class TestAssemblyModuleInitializer
         PaymentsModuleDbRegistration.RegisterPaymentsModule();
         PlatformModuleDbRegistration.RegisterPlatformModule();
     }
+
+    // Hangfire keeps these in statics, one for the whole process. The serializer
+    // settings are those of HangfireModule. The log provider is asked for a logger in
+    // the middle of Hangfire's work: a server's own one throws there once that server
+    // has closed, and a job that was just fetched is lost for five minutes. This one
+    // outlives every server; no test host may replace it (ParallelHostsTests).
+    [ModuleInitializer]
+    internal static void SetHangfiresStaticsOnce() =>
+        GlobalConfiguration.Configuration
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseLogProvider(new AspNetCoreLogProvider(NullLoggerFactory.Instance));
 
     // T223 — the job chain keeper of a test host would read the outbox every 10 s
     // over the single SQLite connection the endpoint tests share with it, and would
