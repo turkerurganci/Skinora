@@ -114,6 +114,12 @@
   <data name="ADMIN_ESCALATION_Body" xml:space="preserve">
     <value>Transaction {TransactionId} was escalated.</value>
   </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Title" xml:space="preserve">
+    <value>Admin: seller inventory cannot be read</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Body" xml:space="preserve">
+    <value>Transaction {TransactionId}: the delivery deadline passed long ago, but the seller's Steam inventory cannot be read, so the platform cannot tell whether the item was sent. The buyer's money is on hold and nothing will move by itself. Ask the seller to make their inventory public, and ask the buyer whether the item arrived: if it did, the buyer presses "I Received It". Do not refund before checking the buyer's side (DEPLOY_RUNBOOK §I.6, step 7).</value>
+  </data>
   <data name="ADMIN_PAYMENT_FAILURE_Title" xml:space="preserve">
     <value>Admin: payment failure</value>
   </data>

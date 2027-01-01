@@ -125,6 +125,34 @@ public class NotificationDispatcherTests : IntegrationTestBase
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task DispatchAsync_TemplateKey_ChangesTheTextOnly()
+    {
+        var (dispatcher, _, _) = CreateSut();
+        var transactionId = Guid.NewGuid().ToString("D");
+
+        await dispatcher.DispatchAsync(
+            new NotificationRequest
+            {
+                UserId = _user.Id,
+                Type = NotificationType.ADMIN_ESCALATION,
+                TemplateKey = NotificationTemplateKeys.EscalationSellerUnreadable,
+                Parameters = new Dictionary<string, string> { ["TransactionId"] = transactionId },
+            },
+            CancellationToken.None);
+
+        await _dispatchContext.SaveChangesAsync();
+
+        await using var verify = CreateContext();
+        var notification = await verify.Set<Notification>().SingleAsync(n => n.UserId == _user.Id);
+
+        Assert.Equal(NotificationType.ADMIN_ESCALATION, notification.Type);
+        Assert.Equal("Admin: satıcının envanteri okunamıyor", notification.Title);
+        Assert.Contains(transactionId, notification.Body);
+        Assert.Contains("Teslim Aldım", notification.Body);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task DispatchAsync_AdminFlagAlert_PersistsFlagId_AndPushesFlagTarget()
     {
         var (dispatcher, _, realtimePublisher) = CreateSut();

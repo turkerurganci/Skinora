@@ -97,6 +97,7 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
             {
                 UserId = adminUserId,
                 Type = template.Type,
+                TemplateKey = template.TemplateKey,
                 TransactionId = template.TransactionId,
                 FlagId = template.FlagId,
                 Parameters = template.Parameters,
@@ -119,9 +120,11 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
 /// T172n — external channels not to deliver on (see
 /// <see cref="NotificationRequest.SuppressedChannels"/>); <c>null</c> = none.
 /// </param>
+/// <param name="TemplateKey">T228 — see <see cref="NotificationRequest.TemplateKey"/>.</param>
 public sealed record AdminNotificationTemplate(
     NotificationType Type,
     IReadOnlyDictionary<string, string> Parameters,
     Guid? TransactionId = null,
     Guid? FlagId = null,
-    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null);
+    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null,
+    string? TemplateKey = null);

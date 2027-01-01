@@ -114,6 +114,12 @@
   <data name="ADMIN_ESCALATION_Body" xml:space="preserve">
     <value>{TransactionId} numaralı işlem üst mercie iletildi.</value>
   </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Title" xml:space="preserve">
+    <value>Admin: satıcının envanteri okunamıyor</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Body" xml:space="preserve">
+    <value>{TransactionId} numaralı işlem: teslim süresi çoktan doldu, ama satıcının Steam envanteri okunamadığı için eşyanın gönderilip gönderilmediği bilinmiyor. Alıcının parası bekliyor ve kendiliğinden hareket etmeyecek. Satıcıdan envanterini herkese açmasını isteyin; alıcıya eşyanın gelip gelmediğini sorun: geldiyse alıcı "Teslim Aldım" der. Alıcı tarafına bakmadan iade etmeyin (DEPLOY_RUNBOOK §I.6, 7. madde).</value>
+  </data>
   <data name="ADMIN_PAYMENT_FAILURE_Title" xml:space="preserve">
     <value>Admin: ödeme hatası</value>
   </data>
