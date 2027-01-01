@@ -241,6 +241,60 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
         Assert.Single(await host.JobIdsAsync(typeof(CountedJob), "Enqueued"));
     }
 
+    /// <summary>
+    /// The holder of the job's lock is a keeper that is alive and only slow: it has read the
+    /// record and not written it yet. The second keeper does not go around it.
+    /// </summary>
+    [Fact]
+    public async Task ALateJob_IsQueuedOnce_WhenTheKeeperHoldingItsLockIsSlow()
+    {
+        await using var slow = NewHost();
+        await using var other = NewHost();
+        new RecurringJobManager(slow.Storage).AddOrUpdate<SlowlyQueuedJob>(Name, j => j.Run(), Daily);
+        await slow.MakeLateAsync(Name, TimeSpan.FromMinutes(5));
+        using var gate = new QueueGate(slow.Storage);
+
+        var slowPass = Task.Run(() => NewRescuer(slow).Run());
+        await gate.Reached.WaitAsync(TimeSpan.FromSeconds(30));
+        var otherPass = await Task.Run(() => NewRescuer(other).Run());
+        gate.Open();
+
+        Assert.Equal(1, (await slowPass).Queued);
+        Assert.Equal((1, 0), (otherPass.Late, otherPass.Queued));
+        Assert.Single(await slow.JobIdsAsync(typeof(SlowlyQueuedJob), "Enqueued"));
+        Assert.Equal(0, NewRescuer(other).Run().Late);
+    }
+
+    /// <summary>
+    /// The holder is Hangfire's own live scheduler, stuck between reading the record and
+    /// writing it. Up to the grace the keeper waits. Past it the scheduler cannot be told
+    /// from a dead session and queues the same turn a second time: the limit 09 §13.4 names.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(5, 2)]
+    public async Task ALateJob_BesideALiveScheduler_ThatIsStuckWhileQueuingIt(int minutesLate, int copies)
+    {
+        await using var scheduler = NewHost();
+        await using var keeper = NewHost();
+        new RecurringJobManager(scheduler.Storage).AddOrUpdate<SlowlyQueuedJob>(Name, j => j.Run(), Daily);
+        await scheduler.MakeLateAsync(Name, TimeSpan.FromMinutes(minutesLate));
+        using var gate = new QueueGate(scheduler.Storage);
+
+        await scheduler.StartAsync(withKeeper: false, withHooks: false);
+        await gate.Reached.WaitAsync(TimeSpan.FromSeconds(60));
+        var pass = NewRescuer(keeper).Run();
+        gate.Open();
+
+        Assert.Equal((1, copies - 1), (pass.Late, pass.Queued));
+        await JobChainHost.WaitUntilAsync(
+            async () => await scheduler.FinishedRunsAsync(typeof(SlowlyQueuedJob)) >= copies,
+            TimeSpan.FromSeconds(60), "the job did not run");
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Equal(copies, await scheduler.FinishedRunsAsync(typeof(SlowlyQueuedJob)));
+        Assert.Equal(0, NewRescuer(keeper).Run().Late); // one turn, not a loop
+    }
+
     // ---------------- normal running ----------------
 
     /// <summary>The production limits, a job every second and a start with work that came due meanwhile.</summary>
@@ -328,6 +382,55 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
             Thread.Sleep(Length);
             Interlocked.Decrement(ref _running);
             _names.Enqueue(name);
+        }
+    }
+
+    public sealed class SlowlyQueuedJob
+    {
+        [WaitAtTheGate]
+        public void Run()
+        {
+        }
+    }
+
+    /// <summary>Stops whoever creates <see cref="SlowlyQueuedJob"/> through one storage object, until it is opened.</summary>
+    private sealed class QueueGate : IDisposable
+    {
+        private static readonly ConcurrentDictionary<JobStorage, QueueGate> Gates = new();
+        private readonly JobStorage _storage;
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _open = new();
+
+        public QueueGate(JobStorage storage)
+        {
+            _storage = storage;
+            Gates[storage] = this;
+        }
+
+        public Task Reached => _reached.Task;
+
+        public void Open() => _open.Set();
+
+        public static void Pass(JobStorage storage)
+        {
+            if (!Gates.TryGetValue(storage, out var gate)) return;
+            gate._reached.TrySetResult();
+            gate._open.Wait(TimeSpan.FromSeconds(60));
+        }
+
+        public void Dispose()
+        {
+            Gates.TryRemove(_storage, out _);
+            _open.Set();
+        }
+    }
+
+    private sealed class WaitAtTheGateAttribute : JobFilterAttribute, IClientFilter
+    {
+        public void OnCreating(CreatingContext context) => QueueGate.Pass(context.Storage);
+
+        public void OnCreated(CreatedContext context)
+        {
         }
     }
 

@@ -38,15 +38,19 @@ public sealed record RecurringJobRescueResult(
 /// under the recurring job's own lock, from the record read inside that lock, and
 /// the next time is written in the same transaction as the queued job. Another
 /// keeper or a scheduler that comes back finds the next time already moved.
-/// A job whose last run still waits or works is not queued again.
+/// A job whose last run still waits or works is not queued again. Keepers first
+/// take a lock of their own (<see cref="KeeperLock"/>), always in that order, so
+/// two of them never work on one job, however slow the first is; Hangfire never
+/// takes it, so the two locks cannot be waited for in a circle.
 /// </para>
 /// <para>
 /// <b>The job's own lock may be held by the same dead session.</b> Hangfire waits
 /// a minute for it. When the job is <see cref="LockedJobGrace"/> late nobody is
-/// making progress behind that lock, and the job is queued without it, under a
-/// lock only keepers take. No lock is broken and no session is ended. Should the
-/// holder be alive after all, the job runs twice: recurring jobs are written for
-/// that (09 §13.5), and the ones that send money hold their own lock.
+/// making progress behind that lock, and the job is queued without it. No lock is
+/// broken and no session is ended. Only Hangfire's own scheduler can still hold it:
+/// should that be alive after all and stuck between reading the record and writing
+/// it, it queues the same turn a second time. Recurring jobs are written for that
+/// (09 §13.5), and the ones that send money hold their own lock.
 /// </para>
 /// <para>
 /// <b>Closed on purpose stays closed.</b> Hangfire leaves the error on a job it
@@ -60,7 +64,7 @@ public sealed class RecurringJobRescuer
     /// <summary>Hangfire's sorted set of recurring job ids; the score is the next time, −1 = none.</summary>
     private const string JobSet = "recurring-jobs";
 
-    /// <summary>How long a job's own lock is waited for.</summary>
+    /// <summary>How long each of the two locks is waited for.</summary>
     public static readonly TimeSpan JobLockTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>Twice the minute Hangfire's scheduler itself waits for the job's lock.</summary>
@@ -142,10 +146,17 @@ public sealed class RecurringJobRescuer
             found = record.ConditionAt(now - _grace);
             if (found == Condition.Fine || LastRunIsNotOver(connection, record, now)) return (found, false);
 
-            using var jobLock = Lock(connection, id, late: now - record.DueAt);
-            if (jobLock is null) return (found, false);
+            using var keeperLock = TryLock(connection, KeeperLock(id));
+            if (keeperLock is null) return (found, false); // another keeper is at it
+            // The resource Hangfire itself locks for one recurring job.
+            using var jobLock = TryLock(connection, $"lock:recurring-job:{id}");
+            if (jobLock is null)
+            {
+                if (now - record.DueAt < LockedJobGrace) return (found, false);
+                _logger.LogWarning("The lock of recurring job {RecurringJob} is held by another session; going on without it.", id);
+            }
 
-            // Read again inside the lock: whoever held it may have queued the job.
+            // Read again inside the locks: whoever held them may have queued the job.
             record = Record.Read(connection, id);
             if (record.ConditionAt(now - _grace) != found || LastRunIsNotOver(connection, record, now)) return (found, false);
             if (JobOf(id, record) is not { } job) return (Condition.Fine, false);
@@ -176,15 +187,6 @@ public sealed class RecurringJobRescuer
         && now - record.LastExecution < JobChainKeeper.LongestRun
         && connection.GetStateData(last)?.Name is var state
         && (state == EnqueuedState.StateName || state == ProcessingState.StateName);
-
-    private IDisposable? Lock(IStorageConnection connection, string id, TimeSpan? late)
-    {
-        // The resource Hangfire itself locks for one recurring job.
-        if (TryLock(connection, $"lock:recurring-job:{id}") is { } jobLock) return jobLock;
-        if (late < LockedJobGrace) return null;
-        _logger.LogWarning("The lock of recurring job {RecurringJob} is held by another session; going on without it.", id);
-        return TryLock(connection, KeeperLock(id));
-    }
 
     public static string KeeperLock(string recurringJobId) => "skinora:recurring-job-rescue:" + recurringJobId;
 
