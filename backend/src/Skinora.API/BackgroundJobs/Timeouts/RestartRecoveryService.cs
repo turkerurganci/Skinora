@@ -107,11 +107,12 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
                         && t.TimeoutFrozenAt == null
                         && activeStates.Contains(t.Status))
             .ToListAsync(cancellationToken);
+        var approvedAt = await ReadApprovalsAsync(actives, heartbeat.LastHeartbeat, cancellationToken);
 
         var rescheduledPaymentJobs = 0;
         foreach (var transaction in actives)
         {
-            var lost = now - ClockStoodStillFrom(transaction, heartbeat.LastHeartbeat, now);
+            var lost = now - ClockStoodStillFrom(transaction, approvedAt, heartbeat.LastHeartbeat, now);
             if (transaction.AcceptDeadline.HasValue)
                 transaction.AcceptDeadline = transaction.AcceptDeadline.Value + lost;
             if (transaction.SellerConfirmDeadline.HasValue)
@@ -192,17 +193,40 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
     /// When the platform went down, or the start of the phase if that is later: a
     /// phase entered between two attempts (T226) did not live through the outage.
     /// </summary>
-    private static DateTime ClockStoodStillFrom(Transaction transaction, DateTime wentDownAt, DateTime now)
+    private static DateTime ClockStoodStillFrom(
+        Transaction transaction, Dictionary<Guid, DateTime> approvedAt, DateTime wentDownAt, DateTime now)
     {
-        var phaseStart = transaction.Status switch
+        DateTime? phaseStart = transaction.Status switch
         {
-            TransactionStatus.CREATED => transaction.CreatedAt,
+            // A flagged listing gets its acceptance window from the admin's approval.
+            TransactionStatus.CREATED =>
+                approvedAt.TryGetValue(transaction.Id, out var approval) ? approval : transaction.CreatedAt,
             TransactionStatus.ACCEPTED => transaction.AcceptedAt,
             TransactionStatus.SELLER_CONFIRMED => transaction.SellerReadyConfirmedAt,
             TransactionStatus.PAYMENT_RECEIVED => transaction.PaymentReceivedAt,
             _ => null,
         };
         return phaseStart is { } start && start > wentDownAt && start <= now ? start : wentDownAt;
+    }
+
+    /// <summary>
+    /// When the listings among <paramref name="rows"/> that were approved after
+    /// <paramref name="wentDownAt"/> left FLAGGED (06 §3.6). Read after the rows: the
+    /// approval commits both together, so a row seen as CREATED has its record here.
+    /// </summary>
+    private async Task<Dictionary<Guid, DateTime>> ReadApprovalsAsync(
+        List<Transaction> rows, DateTime wentDownAt, CancellationToken cancellationToken)
+    {
+        var listings = rows.Where(t => t.Status == TransactionStatus.CREATED).Select(t => t.Id).ToList();
+        if (listings.Count == 0) return [];
+        return await _db.Set<TransactionHistory>()
+            .Where(h => listings.Contains(h.TransactionId)
+                        && h.PreviousStatus == TransactionStatus.FLAGGED
+                        && h.NewStatus == TransactionStatus.CREATED
+                        && h.CreatedAt > wentDownAt)
+            .GroupBy(h => h.TransactionId)
+            .Select(g => new { g.Key, At = g.Max(h => h.CreatedAt) })
+            .ToDictionaryAsync(a => a.Key, a => a.At, cancellationToken);
     }
 
     /// <summary>
@@ -216,9 +240,10 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         var stopped = await _db.Set<Transaction>()
             .Where(t => !t.IsDeleted && t.TimeoutFrozenAt >= stoppedSince && activeStates.Contains(t.Status))
             .ToListAsync(cancellationToken);
+        var approvedAt = await ReadApprovalsAsync(stopped, wentDownAt, cancellationToken);
         foreach (var transaction in stopped)
         {
-            var from = ClockStoodStillFrom(transaction, wentDownAt, now);
+            var from = ClockStoodStillFrom(transaction, approvedAt, wentDownAt, now);
             if (from >= transaction.TimeoutFrozenAt) continue; // stored with the whole new phase
             transaction.TimeoutRemainingSeconds = TimeoutFreezeService.ComputeRemainingSeconds(
                 TimeoutFreezeService.GetActiveDeadline(transaction), from);

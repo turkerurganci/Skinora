@@ -5,8 +5,11 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Skinora.API.BackgroundJobs.Timeouts;
+using Skinora.API.Outbox;
 using Skinora.API.Tests.Integration.JobChains;
 using Skinora.API.Tests.Integration.NetworkDimension;
+using Skinora.Fraud.Application.Flags;
+using Skinora.Fraud.Domain.Entities;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Platform.Domain.Entities;
@@ -15,6 +18,7 @@ using Skinora.Shared.Domain.Seed;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Tests.Integration;
+using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Users.Domain.Entities;
@@ -167,7 +171,95 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
         Assert.Equal((int)Left.TotalSeconds, (await ReadAsync(id)).TimeoutRemainingSeconds);
     }
 
+    /// <summary>
+    /// A flagged listing waits without a deadline; its acceptance window opens with the
+    /// admin's approval, long after <c>CreatedAt</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("running")]
+    [InlineData("frozen before the approval")]
+    [InlineData("frozen after the approval")]
+    public async Task AListingApprovedBetweenTwoAttempts_GetsItsWholeWindow_NotTheOutage(string clockOfTheListing)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        await StampHeartbeatAsync(clock.GetUtcNow().UtcDateTime - Outage);
+        var (id, flagId) = await AddFlaggedAsync(clock);
+
+        if (clockOfTheListing == "frozen before the approval") await FreezeAsync(id, clock);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var window = await ApproveAsync(id, flagId, clock);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        if (clockOfTheListing == "frozen after the approval") await FreezeAsync(id, clock);
+        clock.Advance(TimeSpan.FromMinutes(1));
+
+        await RunPassAsync(clock);
+
+        var row = await ReadAsync(id);
+        if (clockOfTheListing == "running") Assert.Equal(clock.GetUtcNow().UtcDateTime + window, row.AcceptDeadline);
+        else Assert.Equal((int)window.TotalSeconds, row.TimeoutRemainingSeconds);
+    }
+
+    /// <summary>Approved before the platform went down: the listing lived through the whole outage.</summary>
+    [Fact]
+    public async Task AListingApprovedBeforeTheOutage_GetsTheWholeOutageBack()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var (id, flagId) = await AddFlaggedAsync(clock);
+        var window = await ApproveAsync(id, flagId, clock);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await StampHeartbeatAsync(clock.GetUtcNow().UtcDateTime);
+        clock.Advance(Outage);
+
+        await RunPassAsync(clock);
+
+        Assert.Equal(
+            clock.GetUtcNow().UtcDateTime + window - TimeSpan.FromMinutes(5), (await ReadAsync(id)).AcceptDeadline);
+    }
+
     // ---------------- helpers ----------------
+
+    private async Task<(Guid Id, Guid FlagId)> AddFlaggedAsync(TimeProvider clock)
+    {
+        var createdAt = clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(1);
+        var id = await AddAsync(TransactionStatus.FLAGGED, createdAt, createdAt: createdAt);
+        var flag = new FraudFlag
+        {
+            Id = Guid.NewGuid(),
+            UserId = _seller.Id,
+            TransactionId = id,
+            Scope = FraudFlagScope.TRANSACTION_PRE_CREATE,
+            Type = FraudFlagType.PRICE_DEVIATION,
+            Status = ReviewStatus.PENDING,
+            Details = "{}",
+        };
+        await using var db = NewContext();
+        db.Set<FraudFlag>().Add(flag);
+        await db.SaveChangesAsync();
+        return (id, flag.Id);
+    }
+
+    /// <summary>AD4 with the real service; returns the acceptance window it opened.</summary>
+    private async Task<TimeSpan> ApproveAsync(Guid id, Guid flagId, TimeProvider clock)
+    {
+        await using var db = NewContext();
+        var outcome = await new FraudFlagService(
+            db, new AuditLogger(db, clock), new OutboxService(db), new TransactionLimitsProvider(db),
+            NewFreeze(db, clock), clock, NullLogger<FraudFlagService>.Instance)
+            .ApproveAsync(flagId, _seller.Id, "checked", CancellationToken.None);
+        Assert.IsType<ApproveFlagOutcome.Success>(outcome);
+        return (await ReadAsync(id)).AcceptDeadline!.Value - clock.GetUtcNow().UtcDateTime;
+    }
+
+    private async Task FreezeAsync(Guid id, TimeProvider clock)
+    {
+        await using var db = NewContext();
+        var row = await db.Set<Transaction>().SingleAsync(t => t.Id == id);
+        await NewFreeze(db, clock).FreezeAsync(row, TimeoutFreezeReason.MAINTENANCE, CancellationToken.None);
+        await db.SaveChangesAsync();
+    }
+
+    private static TimeoutFreezeService NewFreeze(AppDbContext db, TimeProvider clock) =>
+        new(db, Mock.Of<IBackgroundJobScheduler>(), Mock.Of<ITimeoutSchedulingService>(), clock);
 
     private async Task<RestartRecoveryResult> RunPassAsync(TimeProvider clock, IAuditLogger? audit = null)
     {
@@ -215,7 +307,7 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
     private async Task<Guid> AddAsync(TransactionStatus status, DateTime deadline, Action<Transaction>? adjust = null, DateTime? createdAt = null)
     {
         await using var db = NewContext();
-        var hasBuyer = status != TransactionStatus.CREATED;
+        var hasBuyer = status is not (TransactionStatus.CREATED or TransactionStatus.FLAGGED);
         var buyer = hasBuyer ? NewUser() : null;
         if (buyer is not null) db.Set<User>().Add(buyer);
         var transaction = new Transaction
