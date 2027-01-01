@@ -227,22 +227,4 @@ public abstract class SellerPanelTestBase : SellingTestBase
     protected FraudFlagCreatedEvent Flagged(
         Guid? flagId = null, FraudFlagScope scope = FraudFlagScope.ACCOUNT_LEVEL) => new(
         Guid.NewGuid(), flagId ?? Guid.NewGuid(), Seller.Id, null, scope, FraudFlagType.MULTI_ACCOUNT, false, Now);
-
-    /// <summary>The real service lives in the API project, with the same row.</summary>
-    private sealed class TableOutbox(AppDbContext db) : IOutboxService
-    {
-        public Task PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken = default)
-        {
-            db.Set<OutboxMessage>().Add(new OutboxMessage
-            {
-                Id = domainEvent.EventId,
-                EventType = domainEvent.GetType().Name,
-                Payload = JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
-                Status = OutboxMessageStatus.PENDING,
-                CreatedAt = Now,
-                Sequence = 1,
-            });
-            return Task.CompletedTask;
-        }
-    }
 }

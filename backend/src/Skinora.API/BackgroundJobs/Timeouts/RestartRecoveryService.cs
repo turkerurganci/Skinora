@@ -41,6 +41,7 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
     private readonly TimeProvider _clock;
     private readonly TimeoutSchedulingOptions _options;
     private readonly ILogger<RestartRecoveryService> _logger;
+    private readonly IWaitingOrderTimeouts _waitingOrders;
 
     public RestartRecoveryService(
         AppDbContext db,
@@ -48,7 +49,8 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         IAuditLogger auditLogger,
         TimeProvider clock,
         IOptions<TimeoutSchedulingOptions> options,
-        ILogger<RestartRecoveryService> logger)
+        ILogger<RestartRecoveryService> logger,
+        IWaitingOrderTimeouts? waitingOrders = null)
     {
         _db = db;
         _scheduling = scheduling;
@@ -56,6 +58,7 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         _clock = clock;
         _options = options.Value;
         _logger = logger;
+        _waitingOrders = waitingOrders ?? NoWaitingOrderTimeouts.Instance;
     }
 
     public async Task<RestartRecoveryResult> RunAsync(CancellationToken cancellationToken)
@@ -140,6 +143,10 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         }
 
         if (rescheduledPaymentJobs > 0) await _db.SaveChangesAsync(cancellationToken);
+
+        // T194 (05 §12.2 row 12) — the marketplace orders that wait for their seller. An error
+        // there is logged and stays there; the counts below are the transactions'.
+        await _waitingOrders.ExtendAsync(outage, cancellationToken);
 
         // WP16 — 05 §4.4:536 requires the automatic timeout extension to be
         // audited (the automatic counterpart of the manual MAINTENANCE_MODE_CHANGED

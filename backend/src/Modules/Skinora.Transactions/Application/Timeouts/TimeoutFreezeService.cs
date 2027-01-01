@@ -17,17 +17,20 @@ public sealed class TimeoutFreezeService : ITimeoutFreezeService
     private readonly IBackgroundJobScheduler _scheduler;
     private readonly ITimeoutSchedulingService _scheduling;
     private readonly TimeProvider _clock;
+    private readonly IWaitingOrderTimeouts _waitingOrders;
 
     public TimeoutFreezeService(
         AppDbContext db,
         IBackgroundJobScheduler scheduler,
         ITimeoutSchedulingService scheduling,
-        TimeProvider clock)
+        TimeProvider clock,
+        IWaitingOrderTimeouts? waitingOrders = null)
     {
         _db = db;
         _scheduler = scheduler;
         _scheduling = scheduling;
         _clock = clock;
+        _waitingOrders = waitingOrders ?? NoWaitingOrderTimeouts.Instance;
     }
 
     public Task FreezeAsync(Transaction transaction, TimeoutFreezeReason reason, CancellationToken cancellationToken)
@@ -145,10 +148,22 @@ public sealed class TimeoutFreezeService : ITimeoutFreezeService
         return query.Where(t => t.Network == scoped || (includeUnset && t.Network == null));
     }
 
+    /// <summary>
+    /// T194 — not inside a caller's transaction: a deadlock there rolls back all of it, so the
+    /// orders' step could not be tried again and would take the transactions' stop with it (O1).
+    /// Who opens one stops the orders after the commit (<c>AdminMaintenanceService</c>).
+    /// </summary>
+    private bool StopsOrdersToo(BlockchainNetwork? network) =>
+        network is null && _db.Database.CurrentTransaction is null;
+
     private async Task<int> FreezeManyCoreAsync(
         TimeoutFreezeReason reason, BlockchainNetwork? network, CancellationToken cancellationToken)
     {
         var statuses = TimeoutFreezeReasonScopes.For(reason);
+
+        // T194 (05 §12.2 row 12) — orders before transactions (05 §12.5); not counted below.
+        // One network's outage does not touch an order that only waits for its seller.
+        if (StopsOrdersToo(network)) await _waitingOrders.FreezeAsync(reason, cancellationToken);
 
         // !IsOnHold + TimeoutFrozenAt == null filters out emergency-held and
         // already-frozen rows so a maintenance window never clobbers an
@@ -177,6 +192,8 @@ public sealed class TimeoutFreezeService : ITimeoutFreezeService
         // Re-trigger the EMERGENCY_HOLD guard so misuse fails fast at the
         // bulk surface as well.
         _ = TimeoutFreezeReasonScopes.For(reason);
+
+        if (StopsOrdersToo(network)) await _waitingOrders.ResumeAsync(reason, cancellationToken);
 
         var frozen = await OnNetwork(_db.Set<Transaction>(), network)
             .Where(t => !t.IsDeleted

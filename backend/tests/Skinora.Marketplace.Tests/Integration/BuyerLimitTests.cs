@@ -135,7 +135,10 @@ public class BuyerLimitTests : BuyingTestBase
         Placed(await BuyAsync(services));
     }
 
-    /// <summary>The ban whoever closes orders writes (T194): in force until its time, and the longest one is told.</summary>
+    /// <summary>
+    /// T194 — the ban whoever closes orders writes decides alone: the orders that led to it
+    /// neither make it longer nor stop the buyer again when it is over.
+    /// </summary>
     [Fact]
     public async Task A_Ban_Ends_At_Its_Time()
     {
@@ -146,9 +149,6 @@ public class BuyerLimitTests : BuyingTestBase
         await AssertBannedAsync(services, Now.AddHours(30));
 
         await ChangeAccountAsync(a => a.BuyerBannedUntil = Now.AddHours(1), Buyer.Id);
-        await AssertBannedAsync(services, Now.AddHours(23));
-
-        await ChangeAsync(db => db.Set<MarketplaceOrder>().ExecuteDeleteAsync());
         await AssertBannedAsync(services, Now.AddHours(1));
         Clock.Advance(TimeSpan.FromHours(1));
         Placed(await BuyAsync(services));

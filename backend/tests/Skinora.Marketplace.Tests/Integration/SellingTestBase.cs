@@ -15,6 +15,7 @@ using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Shared.Steam;
 using Skinora.Shared.Tests.TestSupport;
+using Skinora.Transactions.Application.GasFee;
 using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Settlement;
 using Skinora.Transactions.Application.Steam;
@@ -67,6 +68,8 @@ public abstract class SellingTestBase : TwoChannelTestBase
         s.AddScoped<IReputationThresholdsProvider, ReputationThresholdsProvider>();
         s.AddScoped<IFlaggedAccountsQuery, FlaggedAccountsQuery>();
         s.AddSingleton<ISteamAccountLimitedProbe>(TradeProbe);
+        // Closing an order names the next offer; its price comes from the database alone (T194).
+        s.AddSingleton(Mock.Of<INetworkFeeQuoteService>());
         s.AddScoped<ISteamTradeEligibilityChecker, SteamTradeEligibilityChecker>();
         s.Replace(ServiceDescriptor.Scoped<IMarketplaceSteamReads>(_ => Steam));
         var memory = new Mock<IMarketplaceReadMemory>();

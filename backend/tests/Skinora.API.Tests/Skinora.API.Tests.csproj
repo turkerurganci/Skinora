@@ -28,6 +28,7 @@
   <ItemGroup>
     <!-- T189 - the marketplace rows are seeded the same way in both projects. -->
     <Compile Include="..\Skinora.Marketplace.Tests\Common\MarketplaceSeed.cs" Link="Common\MarketplaceSeed.cs" />
+    <Compile Include="..\Skinora.Marketplace.Tests\Common\VictimAt.cs" Link="Common\VictimAt.cs" />
     <Compile Include="..\Skinora.Marketplace.Tests\Common\ScriptedSteam.cs" Link="Common\ScriptedSteam.cs" />
     <Compile Include="..\Skinora.Marketplace.Tests\Common\ShortWait.cs" Link="Common\ShortWait.cs" />
     <!-- T183 - one event per consumer branch, shared by the unit and the end-to-end tests. -->

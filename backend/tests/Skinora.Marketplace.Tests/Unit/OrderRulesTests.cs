@@ -54,6 +54,8 @@ public class OrderRulesTests
             "VALIDATION_ERROR", "NETWORK_NOT_SELLABLE", "ORDER_TOTAL_CHANGED", "LISTING_TAKEN", "LISTING_NOT_AVAILABLE",
             "LISTING_NOT_FOUND", "OWN_LISTING", "BUYER_MARKET_BANNED", "OPEN_ORDER_LIMIT_REACHED",
             "ORDER_PENDING_WITH_SELLER", "BUY_ATTEMPT_LIMIT_REACHED", "REQUEST_ID_REUSED", "ORDER_REQUEST_IN_PROGRESS",
+            // T194 — a refusal or a withdrawal of an order is no purchase.
+            "ORDER_NOT_FOUND", "ORDER_NOT_OPEN", "NOT_ORDER_SELLER", "NOT_ORDER_BUYER",
         ];
 
         Assert.All(counted, code => Assert.True(OrderCodes.IsFailedAttempt(code), code));

@@ -19,6 +19,7 @@ using Skinora.API.BackgroundJobs;
 using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.BackgroundJobs.Timeouts;
 using Skinora.API.Outbox;
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Interfaces;
@@ -34,7 +35,7 @@ namespace Skinora.API.Tests.Integration.JobChains;
 
 /// <summary>
 /// T223 — one backend instance as far as the self-rescheduling jobs are
-/// concerned: the three real jobs and their real startup hooks on Hangfire's SQL
+/// concerned: the four real jobs and their real startup hooks on Hangfire's SQL
 /// Server storage. The storage objects are its own (not <c>JobStorage.Current</c>),
 /// so several instances can run on one database.
 /// </summary>
@@ -92,6 +93,8 @@ public sealed class JobChainHost : IAsyncDisposable
         services.AddScoped<IOutboxDispatcher, OutboxDispatcher>();
         services.AddScoped<IHeartbeatJob, HeartbeatJob>();
         services.AddScoped<IDeadlineScannerJob, DeadlineScannerJob>();
+        services.AddScoped<IMarketplaceOrderDeadlineJob, MarketplaceOrderDeadlineJob>();
+        services.AddSingleton(Mock.Of<IOrderDeadlines>());
         services.AddSingleton(Mock.Of<ITimeoutSideEffectPublisher>());
         services.AddSingleton(Mock.Of<IPostCancelMonitorStarter>());
         services.AddSingleton(Mock.Of<ITransactionReputationRefresher>());

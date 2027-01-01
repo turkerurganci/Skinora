@@ -46,6 +46,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     private readonly IMemoryCache _cache;
     private readonly INotificationRealtimePublisher _realtime;
     private readonly IPlatformPublicService _platformPublic;
+    private readonly IWaitingOrderTimeouts _waitingOrders;
 
     public AdminMaintenanceService(
         AppDbContext db,
@@ -53,7 +54,8 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         IAuditLogger audit,
         IMemoryCache cache,
         INotificationRealtimePublisher realtime,
-        IPlatformPublicService platformPublic)
+        IPlatformPublicService platformPublic,
+        IWaitingOrderTimeouts? waitingOrders = null)
     {
         _db = db;
         _freeze = freeze;
@@ -61,6 +63,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         _cache = cache;
         _realtime = realtime;
         _platformPublic = platformPublic;
+        _waitingOrders = waitingOrders ?? NoWaitingOrderTimeouts.Instance;
     }
 
     public async Task<MaintenanceOperationOutcome> FreezeAsync(
@@ -243,8 +246,15 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         await _db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-
         InvalidateCache();
+
+        // T194 (05 §12.2 row 12) — the marketplace orders that wait for their seller, in a step of
+        // their own: it is tried again after a deadlock, and its error does not undo the switch.
+        // Whatever is left the orders' own job sees from the settings within half a minute. The
+        // switch is thrown by now, so the request's end does not stop it.
+        if (freezeReason is { } stopped) await _waitingOrders.FreezeAsync(stopped, CancellationToken.None);
+        else if (resumeReason is { } over) await _waitingOrders.ResumeAsync(over, CancellationToken.None);
+
         return affected;
     }
 

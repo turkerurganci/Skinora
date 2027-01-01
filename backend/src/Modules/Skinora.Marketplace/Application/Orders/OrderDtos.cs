@@ -23,6 +23,10 @@ public static class OrderCodes
     public const string RefundAddressMissing = "BUYER_REFUND_ADDRESS_MISSING";
     public const string RequestIdReused = "REQUEST_ID_REUSED";
     public const string RequestInProgress = "ORDER_REQUEST_IN_PROGRESS";
+    public const string OrderNotFound = "ORDER_NOT_FOUND";
+    public const string OrderNotOpen = "ORDER_NOT_OPEN";
+    public const string NotSeller = "NOT_ORDER_SELLER";
+    public const string NotBuyer = "NOT_ORDER_BUYER";
 
     /// <summary>
     /// The buyer's own account or address is why: a failed attempt (02 §24.6). Everything
@@ -108,7 +112,10 @@ public sealed record NextOfferDto(
 public sealed record PlaceOrderRequest(
     Guid? ClientRequestId, Guid? ListingId, string? Network, string? ExpectedPrice, string? ExpectedTotal);
 
-/// <summary>MK21, for the buyer.</summary>
+/// <summary>MK21.</summary>
+/// <param name="Counterparty"><see cref="OrderSellerDto"/> to the buyer, <see cref="OrderBuyerDto"/> to the seller.</param>
+/// <param name="SellerReceives">Only to the seller.</param>
+/// <param name="Listing">Only to the seller, and only of an order that has ended.</param>
 public sealed record MarketOrderDto(
     Guid OrderId,
     string Number,
@@ -121,14 +128,14 @@ public sealed record MarketOrderDto(
     int PaymentTimeoutMinutes,
     int DeliveryTimeoutMinutes,
     OrderItemDto Item,
-    OrderCounterpartyDto Counterparty,
+    object Counterparty,
     string Price,
     string CommissionAmount,
     string NetworkFeeAmount,
     string TotalAmount,
     string Network,
     string? SellerReceives,
-    object? Listing,
+    OrderListingDto? Listing,
     OrderClosingDto? Closing,
     NextOfferDto? NextOffer,
     string? PayoutState,
@@ -151,7 +158,17 @@ public sealed record OrderItemDto(
 
 /// <param name="SellerId">The account's random public id.</param>
 /// <param name="DisplayName">Filtered (<see cref="SellerDisplayName"/>).</param>
-public sealed record OrderCounterpartyDto(Guid SellerId, string? DisplayName, string? Initial, decimal? ReputationScore);
+public sealed record OrderSellerDto(Guid SellerId, string? DisplayName, string? Initial, decimal? ReputationScore);
+
+/// <summary>⚠ GÜVENLİK — before the approval the seller learns nothing else about the buyer (07 §13.7).</summary>
+public sealed record OrderBuyerDto(decimal? ReputationScore);
+
+/// <summary>What became of the seller's listing (07 §13.7).</summary>
+/// <param name="HiddenReasons">In the words of 07 §13.6; empty when buyers see it.</param>
+public sealed record OrderListingDto(Guid ListingId, string Status, IReadOnlyList<string> HiddenReasons);
+
+/// <summary>MK23, MK24.</summary>
+public sealed record OrderStoppedDto(MarketOrderDto Order);
 
 /// <param name="Detail">Only when the block is the reader's own.</param>
 public sealed record OrderClosingDto(string Code, string? Detail, string? Note);
