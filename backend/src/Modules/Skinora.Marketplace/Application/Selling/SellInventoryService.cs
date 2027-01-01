@@ -32,24 +32,35 @@ public sealed class SellInventoryService : ISellInventoryService
         _steam = steam;
     }
 
-    public async Task<SellingAnswer<SellInventoryDto>> GetAsync(
+    public Task<SellingAnswer<SellInventoryDto>> GetAsync(
+        Guid sellerId, bool refresh, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => GetCoreAsync(sellerId, refresh, cancellationToken));
+
+    private async Task<SellingAnswer<SellInventoryDto>> GetCoreAsync(
         Guid sellerId, bool refresh, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
         if (entry.Ended<SellInventoryDto>() is { } ended) return ended;
-        var (terms, seller) = (entry.Terms, entry.Seller!);
 
         var read = await _steam.ReadForSellingAsync(sellerId, refresh, cancellationToken);
         if (InventoryAnswers.Refusal<SellInventoryDto>(read) is { } unread) return unread;
-        var trade = await _conditions.CheckTradeAsync(seller, cancellationToken);
+        var trade = await _conditions.CheckTradeAsync(entry.Seller!, cancellationToken);
+        return await DeadlockRetry.RunAsync(
+            ct => DescribeAsync(sellerId, read.Value, trade, entry.Terms, ct), cancellationToken);
+    }
 
+    /// <summary>The page, once Steam has been asked. Only reads.</summary>
+    private async Task<SellingAnswer<SellInventoryDto>> DescribeAsync(
+        Guid sellerId, SellerInventory inventory, SellerBlocker? trade, MarketplaceTerms terms,
+        CancellationToken cancellationToken)
+    {
         // Read again: the inventory read may have closed listings whose item is gone.
         if (await _conditions.ReadAsync(sellerId, terms, cancellationToken) is not { } current)
             return SellingAnswer<SellInventoryDto>.Gone;
         var addresses = await _conditions.ReadAddressesAsync(sellerId, cancellationToken);
         var open = await _items.OpenListingsAsync(sellerId, terms.Now, cancellationToken);
         var inSale = await _items.InSaleAsync(sellerId, cancellationToken);
-        var names = read.Value.Items.Select(i => i.MarketHashName).Distinct().ToList();
+        var names = inventory.Items.Select(i => i.MarketHashName).Distinct().ToList();
         var slugs = await _db.Set<MarketplaceProduct>().AsNoTracking()
             .Where(p => names.Contains(p.MarketHashName))
             .ToDictionaryAsync(p => p.MarketHashName, p => p.Slug, StringComparer.OrdinalIgnoreCase, cancellationToken);
@@ -65,8 +76,8 @@ public sealed class SellInventoryService : ISellInventoryService
             blockers.Select(b => new SellerBlockerDto(b.Code, b.Details)).ToList(),
             terms.Networks.Select(n => Describe(n, addresses, terms)).ToList(),
             Math.Max(0, current.ListingLimit(terms) - current.OpenListings),
-            read.Value.IsComplete,
-            read.Value.Items.Select(i => Describe(
+            inventory.IsComplete,
+            inventory.Items.Select(i => Describe(
                 SellableItem.Of(i), slugs.GetValueOrDefault(i.MarketHashName), open, inSale)).ToList()));
     }
 

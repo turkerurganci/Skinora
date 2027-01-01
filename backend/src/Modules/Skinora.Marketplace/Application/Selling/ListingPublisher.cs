@@ -77,7 +77,11 @@ public sealed class ListingPublisher : IListingPublisher
         _logger = logger;
     }
 
-    public async Task<SellingAnswer<PublishResultDto>> PublishAsync(
+    public Task<SellingAnswer<PublishResultDto>> PublishAsync(
+        Guid sellerId, PublishRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => PublishCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<PublishResultDto>> PublishCoreAsync(
         Guid sellerId, PublishRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -89,8 +93,10 @@ public sealed class ListingPublisher : IListingPublisher
         if (ClosedNetwork(networks, terms) is { } closed)
             return SellingAnswer<PublishResultDto>.Refused(closed);
 
-        var open = await _items.OpenListingsAsync(sellerId, terms.Now, cancellationToken);
-        var addresses = await _conditions.ReadAddressesAsync(sellerId, cancellationToken);
+        var now = terms.Now;
+        var (open, addresses) = await DeadlockRetry.RunAsync(async ct => (
+            await _items.OpenListingsAsync(sellerId, now, ct),
+            await _conditions.ReadAddressesAsync(sellerId, ct)), cancellationToken);
         var blocker = FindBlocker(
             seller, terms, isRepeat: wanted.Any(w => open.ContainsKey(w.AssetId)),
             SellerNetworks.Blockers(terms, addresses, networks, allNeedAddress: true));
@@ -101,14 +107,16 @@ public sealed class ListingPublisher : IListingPublisher
         if (InventoryAnswers.Refusal<PublishResultDto>(read) is { } unread) return unread;
 
         // Seconds may have passed.
-        terms = await _terms.GetAsync(cancellationToken);
+        terms = await DeadlockRetry.RunAsync(_terms.GetAsync, cancellationToken);
         if (!terms.IsOpen) return SellingAnswer<PublishResultDto>.Refused(SellingCodes.Closed);
         closed = ClosedNetwork(networks, terms);
         if (closed is not null) return SellingAnswer<PublishResultDto>.Refused(closed);
 
         var inventory = read.Value.Items.DistinctBy(i => i.AssetId).ToDictionary(i => i.AssetId, StringComparer.Ordinal);
-        open = await _items.OpenListingsAsync(sellerId, terms.Now, cancellationToken);
-        var inSale = await _items.InSaleAsync(sellerId, cancellationToken);
+        now = terms.Now;
+        (open, var inSale) = await DeadlockRetry.RunAsync(async ct => (
+            await _items.OpenListingsAsync(sellerId, now, ct),
+            await _items.InSaleAsync(sellerId, ct)), cancellationToken);
         var repeated = wanted.GroupBy(w => w.AssetId, StringComparer.Ordinal)
             .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
@@ -137,7 +145,11 @@ public sealed class ListingPublisher : IListingPublisher
             wanted[i].AssetId, row!.Outcome, row.ListingId, row.HiddenReasons, row.ReviewReasons, row.Reason)).ToList()));
     }
 
-    public async Task<SellingAnswer<ReopenResultDto>> ReopenAsync(
+    public Task<SellingAnswer<ReopenResultDto>> ReopenAsync(
+        Guid sellerId, ReopenRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => ReopenCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<ReopenResultDto>> ReopenCoreAsync(
         Guid sellerId, ReopenRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -148,12 +160,14 @@ public sealed class ListingPublisher : IListingPublisher
             return SellingAnswer<ReopenResultDto>.Refused(TransactionErrorCodes.ValidationError);
 
         // Another seller's listing gets the same answer as one that does not exist.
-        var wanted = await _db.Set<MarketplaceListing>().AsNoTracking()
-            .Include(l => l.Networks)
-            .Where(l => l.SellerId == sellerId && ids.Contains(l.Id))
-            .ToDictionaryAsync(l => l.Id, cancellationToken);
-        var open = await _items.OpenListingsAsync(sellerId, terms.Now, cancellationToken);
-        var addresses = await _conditions.ReadAddressesAsync(sellerId, cancellationToken);
+        var now = terms.Now;
+        var (wanted, open, addresses) = await DeadlockRetry.RunAsync(async ct => (
+            await _db.Set<MarketplaceListing>().AsNoTracking()
+                .Include(l => l.Networks)
+                .Where(l => l.SellerId == sellerId && ids.Contains(l.Id))
+                .ToDictionaryAsync(l => l.Id, ct),
+            await _items.OpenListingsAsync(sellerId, now, ct),
+            await _conditions.ReadAddressesAsync(sellerId, ct)), cancellationToken);
         var blocker = FindBlocker(
             seller, terms, isRepeat: wanted.Values.Any(l => open.ContainsKey(l.ItemAssetId)),
             SellerNetworks.Blockers(
@@ -183,11 +197,11 @@ public sealed class ListingPublisher : IListingPublisher
             var read = await _steam.ReadForSellingAsync(sellerId, fresh: false, cancellationToken);
             if (InventoryAnswers.Refusal<ReopenResultDto>(read) is { } unread) return unread;
 
-            terms = await _terms.GetAsync(cancellationToken);
+            terms = await DeadlockRetry.RunAsync(_terms.GetAsync, cancellationToken);
             if (!terms.IsOpen) return SellingAnswer<ReopenResultDto>.Refused(SellingCodes.Closed);
 
             var inventory = read.Value.Items.DistinctBy(i => i.AssetId).ToDictionary(i => i.AssetId, StringComparer.Ordinal);
-            var inSale = await _items.InSaleAsync(sellerId, cancellationToken);
+            var inSale = await DeadlockRetry.RunAsync(ct => _items.InSaleAsync(sellerId, ct), cancellationToken);
             for (var i = 0; i < ids.Count; i++)
             {
                 if (rows[i] is not null) continue;
@@ -280,8 +294,8 @@ public sealed class ListingPublisher : IListingPublisher
     {
         if (candidates.All(c => c is null)) return null;
         // Before the first lock: products come before listings in the lock order.
-        var products = await _catalog.EnsureAsync(
-            candidates.OfType<Candidate>().Select(c => c.Item).ToList(), cancellationToken);
+        var items = candidates.OfType<Candidate>().Select(c => c.Item).ToList();
+        var products = await DeadlockRetry.RunAsync(ct => _catalog.EnsureAsync(items, ct), cancellationToken);
         return await SellerRowWriter.WriteAsync(
             rows,
             (i, ct) => PlaceAsync(sellerId, candidates[i]!, products[candidates[i]!.Item.Name], addresses, terms, ct),

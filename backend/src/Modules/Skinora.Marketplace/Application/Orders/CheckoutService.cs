@@ -5,7 +5,6 @@ using Skinora.Marketplace.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.GasFee;
-using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Users.Domain.Entities;
 
@@ -100,7 +99,8 @@ public sealed class CheckoutService : ICheckoutService
             HasTradeUrl: !string.IsNullOrWhiteSpace(buyer.User.SteamTradeUrl),
             terms.ApprovalTimeoutMinutes,
             terms.PaymentTimeoutMinutes,
-            Blockers(buyer, listing.SellerId, blockedFor, terms)));
+            buyer.Blockers(terms.Now, listing.SellerId, blockedFor)
+                .Select(b => new BuyerBlockerDto(b.Code, b.Details)).ToList()));
     }
 
     private async Task<List<NetworkQuoteDto>> QuotesAsync(
@@ -128,25 +128,6 @@ public sealed class CheckoutService : ICheckoutService
                 NewAddressCooldownHours: address is null && addresses.Count > 0 ? terms.RefundAddressCooldownHours : null));
         }
         return quotes;
-    }
-
-    private static List<BuyerBlockerDto> Blockers(
-        BuyerStanding buyer, Guid sellerId, int blockedForSeconds, MarketplaceTerms terms)
-    {
-        var blockers = new List<BuyerBlockerDto>();
-        void Add(OrderRefusal? refusal)
-        {
-            if (refusal is not null) blockers.Add(new BuyerBlockerDto(refusal.Code, refusal.Details));
-        }
-
-        Add(buyer.Blocker);
-        Add(buyer.BlockerWith(sellerId));
-        if (blockedForSeconds > 0)
-            Add(new OrderRefusal(OrderCodes.AttemptLimit, new { retryAfterSeconds = blockedForSeconds }));
-        if (buyer.IsFlagged) Add(new OrderRefusal(TransactionErrorCodes.AccountFlagged));
-        if (buyer.User.SteamAccountCreatedAt?.AddDays(SteamTradeEligibilityChecker.SteamTradeEligibilityWaitDays) > terms.Now)
-            Add(new OrderRefusal(TransactionErrorCodes.SteamAccountTooNew));
-        return blockers;
     }
 
     private static OrderAnswer<CheckoutDto> Refused(string code, object? details = null) =>

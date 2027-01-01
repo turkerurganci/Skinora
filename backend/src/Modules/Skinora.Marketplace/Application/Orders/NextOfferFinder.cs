@@ -35,7 +35,7 @@ public sealed class NextOfferFinder
     {
         ArgumentNullException.ThrowIfNull(gone);
         ArgumentNullException.ThrowIfNull(buyer);
-        if (buyer.Blocker is not null || buyer.IsFlagged) return null;
+        if (buyer.Blockers(terms.Now).Any()) return null;
 
         terms = Reachable(terms, _networks);
         var buyerId = buyer.User.Id;

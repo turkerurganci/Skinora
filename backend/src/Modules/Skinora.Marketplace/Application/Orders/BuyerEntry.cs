@@ -47,12 +47,8 @@ public sealed class BuyerEntry
     public static readonly OrderRefusal Suspended = new(TransactionErrorCodes.AccountSuspended);
     public static readonly OrderRefusal Busy = new(SellingCodes.Busy, RetryAfterSeconds: SellerEntry.BusyRetrySeconds);
 
-    /// <summary>
-    /// The database did not let the request through: it was the deadlock victim once too
-    /// often, or somebody held a row for longer than a query waits (05 §12.5).
-    /// </summary>
-    public static bool IsBusy(Exception exception) =>
-        SellerEntry.IsTimeout(exception) || DeadlockRetry.IsDeadlockVictim(exception);
+    /// <inheritdoc cref="SellerEntry.IsBusy"/>
+    public static bool IsBusy(Exception exception) => SellerEntry.IsBusy(exception);
 
     /// <param name="Buyer">Null when refused, or when the account is closed or deleted.</param>
     public sealed record Result(MarketplaceTerms Terms, BuyerStanding? Buyer, OrderRefusal? Refusal)

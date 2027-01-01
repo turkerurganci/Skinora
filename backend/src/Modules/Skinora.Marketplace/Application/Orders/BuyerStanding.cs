@@ -10,7 +10,7 @@ using Skinora.Users.Domain.Entities;
 namespace Skinora.Marketplace.Application.Orders;
 
 /// <summary>T193 — the buyer's account and what the limits of 02 §24.6 say about it.</summary>
-/// <param name="IsFlagged">For telling the buyer beforehand; <c>BuyerConditions</c> decides.</param>
+/// <param name="IsFlagged">For telling the buyer beforehand (<see cref="Blockers"/>); <c>BuyerConditions</c> decides.</param>
 /// <param name="BannedUntil">Null = not banned.</param>
 /// <param name="AwaitingPayment">Approved orders the buyer has not paid.</param>
 /// <param name="Waiting">Orders waiting for their seller, the newest first.</param>
@@ -36,6 +36,24 @@ public sealed record BuyerStanding(
     {
         var waiting = Waiting.Where(o => o.SellerId == sellerId).ToList();
         return waiting.Count >= Limits.PendingPerSeller ? PendingOrder(waiting[0]) : null;
+    }
+
+    /// <summary>
+    /// Everything that is known, without asking Steam, to stop this buyer: what MK5 tells
+    /// (07 §13.7 <c>blockers</c>) and what keeps an offer from being named. Anybody with one of
+    /// these is refused whatever he orders, so both ask here.
+    /// </summary>
+    /// <param name="sellerId">Also why nothing of this seller can be ordered.</param>
+    /// <param name="blockedForSeconds">What is left of the hour after too many failed attempts.</param>
+    public IEnumerable<OrderRefusal> Blockers(DateTime nowUtc, Guid? sellerId = null, int blockedForSeconds = 0)
+    {
+        if (Blocker is { } limit) yield return limit;
+        if (sellerId is { } seller && BlockerWith(seller) is { } pending) yield return pending;
+        if (blockedForSeconds > 0)
+            yield return new OrderRefusal(OrderCodes.AttemptLimit, new { retryAfterSeconds = blockedForSeconds });
+        if (IsFlagged) yield return new OrderRefusal(TransactionErrorCodes.AccountFlagged);
+        if (User.SteamAccountCreatedAt?.AddDays(SteamTradeEligibilityChecker.SteamTradeEligibilityWaitDays) > nowUtc)
+            yield return new OrderRefusal(TransactionErrorCodes.SteamAccountTooNew);
     }
 
     public static OrderRefusal PendingOrder(WaitingOrder order) =>

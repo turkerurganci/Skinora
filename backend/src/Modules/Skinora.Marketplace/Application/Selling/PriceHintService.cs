@@ -54,7 +54,11 @@ public sealed class PriceHintService : IPriceHintService
         _prices = prices;
     }
 
-    public async Task<SellingAnswer<PriceHintsDto>> GetAsync(
+    public Task<SellingAnswer<PriceHintsDto>> GetAsync(
+        Guid sellerId, PriceHintsRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => GetCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<PriceHintsDto>> GetCoreAsync(
         Guid sellerId, PriceHintsRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -68,21 +72,23 @@ public sealed class PriceHintService : IPriceHintService
                 asked = await FindItemsAsync(sellerId, assetIds, cancellationToken);
                 break;
             case { ListingIds: { Count: > 0 and <= ListingPublisher.MaxItems } listingIds, AssetIds: null }:
-                asked = await FindListingsAsync(sellerId, listingIds, cancellationToken);
+                asked = await DeadlockRetry.RunAsync(
+                    ct => FindListingsAsync(sellerId, listingIds, ct), cancellationToken);
                 break;
             default:
                 return SellingAnswer<PriceHintsDto>.Refused(TransactionErrorCodes.ValidationError);
         }
 
         var names = asked.Select(a => a.MarketHashName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var products = await _db.Set<MarketplaceProduct>().AsNoTracking()
+        var products = await DeadlockRetry.RunAsync(ct => _db.Set<MarketplaceProduct>().AsNoTracking()
             .Where(p => names.Contains(p.MarketHashName))
-            .ToDictionaryAsync(p => p.MarketHashName, StringComparer.OrdinalIgnoreCase, cancellationToken);
+            .ToDictionaryAsync(p => p.MarketHashName, StringComparer.OrdinalIgnoreCase, ct), cancellationToken);
         if (terms.ReadsSteamPrices)
             await AskForPricesAsync(sellerId, asked, products, terms.Now, cancellationToken);
 
         var productIds = products.Values.Select(p => p.Id).ToList();
-        var cheapest = await _publication.CheapestByOthersAsync(terms, sellerId, productIds, cancellationToken);
+        var cheapest = await DeadlockRetry.RunAsync(
+            ct => _publication.CheapestByOthersAsync(terms, sellerId, productIds, ct), cancellationToken);
 
         return SellingAnswer<PriceHintsDto>.Of(new PriceHintsDto(asked.Select(a =>
         {
@@ -149,7 +155,8 @@ public sealed class PriceHintService : IPriceHintService
         var missing = wanted.Where(a => !products.ContainsKey(a.MarketHashName)).Select(a => a.Item!).ToList();
         if (missing.Count > 0)
         {
-            foreach (var (name, product) in await _catalog.EnsureAsync(missing, cancellationToken))
+            var opened = await DeadlockRetry.RunAsync(ct => _catalog.EnsureAsync(missing, ct), cancellationToken);
+            foreach (var (name, product) in opened)
                 products[name] = product;
         }
         _prices.Request(wanted.Select(a => products[a.MarketHashName].Id).ToList());

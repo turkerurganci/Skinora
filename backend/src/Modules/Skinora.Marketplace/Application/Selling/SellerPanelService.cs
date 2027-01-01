@@ -70,11 +70,20 @@ public sealed class SellerPanelService : ISellerPanelService
         CLOSED,
     }
 
-    public async Task<SellingAnswer<SellerPanelDto>> GetOverviewAsync(Guid sellerId, CancellationToken cancellationToken)
+    public Task<SellingAnswer<SellerPanelDto>> GetOverviewAsync(Guid sellerId, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => GetOverviewCoreAsync(sellerId, cancellationToken));
+
+    private async Task<SellingAnswer<SellerPanelDto>> GetOverviewCoreAsync(Guid sellerId, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken, Always);
-        if (entry.Ended<SellerPanelDto>() is { } ended) return ended;
-        var (terms, seller) = (entry.Terms, entry.Seller!);
+        return entry.Ended<SellerPanelDto>()
+            ?? await DeadlockRetry.RunAsync(ct => ReadOverviewAsync(entry.Seller!, entry.Terms, ct), cancellationToken);
+    }
+
+    private async Task<SellingAnswer<SellerPanelDto>> ReadOverviewAsync(
+        SellerState seller, MarketplaceTerms terms, CancellationToken cancellationToken)
+    {
+        var sellerId = seller.User.Id;
         var state = await _visibility.ReadAsync(seller, terms, cancellationToken);
 
         var waiting = await (
@@ -131,13 +140,23 @@ public sealed class SellerPanelService : ISellerPanelService
             ordersToAnswer + ordersRunning));
     }
 
-    public async Task<SellingAnswer<MarketPageDto<SellerListingDto>>> ListAsync(
+    public Task<SellingAnswer<MarketPageDto<SellerListingDto>>> ListAsync(
+        Guid sellerId, SellerListingsRequest request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => ListCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<MarketPageDto<SellerListingDto>>> ListCoreAsync(
         Guid sellerId, SellerListingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var entry = await _entry.EnterAsync(sellerId, cancellationToken, Always);
-        if (entry.Ended<MarketPageDto<SellerListingDto>>() is { } ended) return ended;
-        var (terms, seller) = (entry.Terms, entry.Seller!);
+        return entry.Ended<MarketPageDto<SellerListingDto>>()
+            ?? await DeadlockRetry.RunAsync(ct => ReadListAsync(entry.Seller!, request, entry.Terms, ct), cancellationToken);
+    }
+
+    private async Task<SellingAnswer<MarketPageDto<SellerListingDto>>> ReadListAsync(
+        SellerState seller, SellerListingsRequest request, MarketplaceTerms terms, CancellationToken cancellationToken)
+    {
+        var sellerId = seller.User.Id;
         if (!TryRead(request, out var wanted, out var assetIds))
             return SellingAnswer<MarketPageDto<SellerListingDto>>.Refused(TransactionErrorCodes.ValidationError);
         var paging = MarketPaging.Parse(request.Page, request.PageSize);

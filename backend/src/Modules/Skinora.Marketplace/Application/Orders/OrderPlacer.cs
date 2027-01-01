@@ -316,14 +316,7 @@ public sealed class OrderPlacer : IOrderPlacer
         var listing = found.Listing;
         if (listing.SellerId == purchase.BuyerId) return Check.Refused(OrderCodes.OwnListing);
         if (!await _publication.PublishedListings(terms).AnyAsync(o => o.Listing.Id == listing.Id, cancellationToken))
-        {
-            // Not "somebody else took it" to the one who did.
-            if (buyer.Waiting.FirstOrDefault(o => o.ListingId == listing.Id) is { } own)
-                return new Check(BuyerStanding.PendingOrder(own));
-            return Check.Refused(listing.Status == MarketplaceListingStatus.RESERVED
-                ? OrderCodes.ListingTaken
-                : OrderCodes.ListingNotAvailable);
-        }
+            return new Check(await WhyNotOnSaleAsync(purchase, cancellationToken));
 
         var sellable = await _publication.SellableNetworks(NextOfferFinder.Reachable(terms, _networks))
             .Where(n => n.ListingId == listing.Id).Select(n => n.Network).ToListAsync(cancellationToken);
@@ -399,6 +392,28 @@ public sealed class OrderPlacer : IOrderPlacer
 
         return new Check(null, new FixedTerms(
             quote, payout.Address, result.RefundAddress!, result.TradeUrl!.Normalized, result.CheckedAtUtc));
+    }
+
+    /// <summary>
+    /// As it is now, not as the listing and the buyer were read a moment ago: the order that
+    /// took the listing may have come in between (03 §13.5 step 6).
+    /// </summary>
+    private async Task<OrderRefusal> WhyNotOnSaleAsync(Purchase purchase, CancellationToken cancellationToken)
+    {
+        var status = await _db.Set<MarketplaceListing>()
+            .Where(l => l.Id == purchase.ListingId)
+            .Select(l => (MarketplaceListingStatus?)l.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+        // Not "somebody else took it" to the one who did.
+        var own = await _db.Set<MarketplaceOrder>()
+            .Where(o => o.ListingId == purchase.ListingId && o.BuyerId == purchase.BuyerId
+                && o.Status == MarketplaceOrderStatus.AWAITING_SELLER)
+            .Select(o => new WaitingOrder(o.Id, o.SellerId, o.ListingId))
+            .FirstOrDefaultAsync(cancellationToken);
+        return own is not null ? BuyerStanding.PendingOrder(own)
+            : new OrderRefusal(status == MarketplaceListingStatus.RESERVED
+                ? OrderCodes.ListingTaken
+                : OrderCodes.ListingNotAvailable);
     }
 
     private async Task<NextOfferDto?> FindNextOfferAsync(

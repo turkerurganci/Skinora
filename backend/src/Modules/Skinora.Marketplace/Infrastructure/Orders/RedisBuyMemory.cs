@@ -10,7 +10,11 @@ public sealed class RedisBuyMemory : IBuyMemory
     /// <summary>02 §24.6: the hour the attempts are counted in, and the hour of waiting.</summary>
     public static readonly TimeSpan AttemptWindow = TimeSpan.FromHours(1);
 
-    /// <summary>Longer than any request lives (05 §12.9), so a mark that was not taken off does not stay.</summary>
+    /// <summary>
+    /// So that a mark that was not taken off does not stay (05 §12.9). Longer than a request
+    /// usually lives; one that waits for Steam and for locks can outlive it. Its copy is then
+    /// let in, and the database keeps the two to one order.
+    /// </summary>
     public static readonly TimeSpan RequestLifetime = TimeSpan.FromSeconds(60);
 
     // KEYS[1] attempts by time. ARGV: type, now, window, limit.

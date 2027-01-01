@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Listings;
+using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Lifecycle;
 
 namespace Skinora.Marketplace.Application.Selling;
@@ -21,8 +22,10 @@ public enum SellerDoor
 /// closed nothing is written and Steam is not asked.
 /// </summary>
 /// <remarks>
-/// Another request of the seller may hold the account row for longer than a query waits.
-/// That is "busy", like a deadlock later on; any other database error stays an error.
+/// T193 (05 §12.5) — a purchase, a P2P sale being opened or another request of the seller
+/// holds rows that are read here, and a plain read, too, may be made the deadlock's victim.
+/// Every read a request makes outside a transaction is therefore in a
+/// <see cref="DeadlockRetry"/>, and the whole request in <see cref="OrBusyAsync"/>.
 /// </remarks>
 /// <seealso cref="SellerDoor"/>
 public sealed class SellerEntry
@@ -44,34 +47,52 @@ public sealed class SellerEntry
         _conditions = conditions;
     }
 
-    public async Task<Result> EnterAsync(
-        Guid userId, CancellationToken cancellationToken, SellerDoor door = SellerDoor.Selling)
+    public Task<Result> EnterAsync(
+        Guid userId, CancellationToken cancellationToken, SellerDoor door = SellerDoor.Selling) =>
+        DeadlockRetry.RunAsync(ct => LookAsync(userId, door, ct), cancellationToken);
+
+    private async Task<Result> LookAsync(Guid userId, SellerDoor door, CancellationToken cancellationToken)
     {
         var terms = await _terms.GetAsync(cancellationToken);
         if (!terms.IsOpen && !door.HasFlag(SellerDoor.WhileClosed))
             return new Result(terms, null, new SellerBlocker(SellingCodes.Closed));
 
-        SellerState? seller;
-        try
+        var seller = await _conditions.ReadAsync(userId, terms, cancellationToken);
+        if (seller is null)
         {
+            // Either the account is gone or its marketplace row was never opened (06 §9.12).
+            if (!await _conditions.IsUserPresentAsync(userId, cancellationToken))
+                return new Result(terms, null, null);
+            await _accounts.EnsureAsync(userId, cancellationToken);
             seller = await _conditions.ReadAsync(userId, terms, cancellationToken);
-            if (seller is null)
-            {
-                // Either the account is gone or its marketplace row was never opened (06 §9.12).
-                if (!await _conditions.IsUserPresentAsync(userId, cancellationToken))
-                    return new Result(terms, null, null);
-                await _accounts.EnsureAsync(userId, cancellationToken);
-                seller = await _conditions.ReadAsync(userId, terms, cancellationToken);
-            }
-        }
-        catch (Exception ex) when (IsTimeout(ex))
-        {
-            return new Result(terms, null, new SellerBlocker(SellingCodes.Busy), BusyRetrySeconds);
         }
         return new Result(
             terms, seller,
             seller?.User.IsSuspended == true && !door.HasFlag(SellerDoor.WhileSuspended) ? new SellerBlocker(TransactionErrorCodes.AccountSuspended) : null);
     }
+
+    /// <summary>
+    /// The request's own answer, or 503 <c>MARKET_BUSY</c> when the database did not let it
+    /// through (05 §12.5). Any other database error stays an error.
+    /// </summary>
+    internal static async Task<SellingAnswer<T>> OrBusyAsync<T>(Func<Task<SellingAnswer<T>>> request) where T : class
+    {
+        try
+        {
+            return await request();
+        }
+        catch (Exception ex) when (IsBusy(ex))
+        {
+            return SellingAnswer<T>.Refused(new SellerBlocker(SellingCodes.Busy), BusyRetrySeconds);
+        }
+    }
+
+    /// <summary>
+    /// The database did not let the request through: it was the deadlock victim once too
+    /// often, or somebody held a row for longer than a query waits.
+    /// </summary>
+    internal static bool IsBusy(Exception exception) =>
+        IsTimeout(exception) || DeadlockRetry.IsDeadlockVictim(exception);
 
     /// <summary>EF wraps the driver's error, so the whole chain is read.</summary>
     internal static bool IsTimeout(Exception? exception)
@@ -84,12 +105,11 @@ public sealed class SellerEntry
     }
 
     /// <param name="Seller">Null when refused, or when the account is closed or deleted.</param>
-    public sealed record Result(
-        MarketplaceTerms Terms, SellerState? Seller, SellerBlocker? Refusal, int RetryAfterSeconds = 0)
+    public sealed record Result(MarketplaceTerms Terms, SellerState? Seller, SellerBlocker? Refusal)
     {
         /// <summary>The answer when the request ends here; null when it goes on.</summary>
         public SellingAnswer<T>? Ended<T>() where T : class =>
-            Refusal is not null ? SellingAnswer<T>.Refused(Refusal, RetryAfterSeconds)
+            Refusal is not null ? SellingAnswer<T>.Refused(Refusal)
             : Seller is null ? SellingAnswer<T>.Gone
             : null;
     }
