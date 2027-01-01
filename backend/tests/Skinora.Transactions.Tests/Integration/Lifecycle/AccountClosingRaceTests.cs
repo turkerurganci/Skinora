@@ -53,6 +53,7 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeSteamInventoryReader _inventory = new();
     private readonly RecordingOutbox _outbox = new();
+    private string? _onlyConnection;
 
     private static User Person(string steamId, string? payout)
     {
@@ -292,6 +293,28 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         Assert.Equal(1, await ActiveAsync(Side.BuyerAccepts));
     }
 
+    // ------------------------ the connection afterwards ------------------------
+
+    /// <summary>
+    /// The row is held by a stricter isolation level, and SQL Server keeps that level on a
+    /// connection that returns to the pool. The next query on it must not inherit it.
+    /// </summary>
+    [Theory]
+    [InlineData(Side.SellerOpens)]
+    [InlineData(Side.BuyerAccepts)]
+    public async Task The_Connection_Goes_Back_To_The_Pool_With_The_Usual_Isolation(Side side)
+    {
+        _onlyConnection = $"{ConnectionString};Max Pool Size=1;Application Name=T227-{side}";
+        Assert.Equal("done", await TradeAsync(side, await SeedListingAsync(side)));
+
+        await using var next = ContextStoppingAt(null);
+        const string level = "SELECT CAST(transaction_isolation_level AS int) AS Value FROM sys.dm_exec_sessions WHERE session_id = @@SPID";
+        const int readCommitted = 2;
+        Assert.Equal(readCommitted, await next.Database.SqlQueryRaw<int>(level).SingleAsync());
+        await using var transaction = await next.Database.BeginTransactionAsync();
+        Assert.Equal(readCommitted, await next.Database.SqlQueryRaw<int>(level).SingleAsync());
+    }
+
     // ------------------------ the two sides ------------------------
 
     private User Account(Side side) => side == Side.SellerOpens ? _seller : _buyer;
@@ -457,7 +480,7 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         {
             Assert.False(task.IsCompleted, "finished without waiting for the other side");
             var waiting = await context.Database
-                .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.dm_tran_locks WHERE request_status = 'WAIT' AND resource_database_id = DB_ID()")
+                .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.dm_tran_locks WHERE request_status IN ('WAIT', 'CONVERT') AND resource_database_id = DB_ID()")
                 .SingleAsync();
             if (waiting > 0) return;
             await Task.Delay(50);
@@ -476,7 +499,7 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
 
     private AppDbContext ContextStoppingAt(Gate? beforeCommit)
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_onlyConnection ?? ConnectionString);
         if (beforeCommit is not null) options.AddInterceptors(new StopBeforeCommit(beforeCommit));
         return new AppDbContext(options.Options);
     }

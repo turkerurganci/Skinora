@@ -11,6 +11,7 @@ using Skinora.Transactions.Application.Steam;
 using Skinora.Transactions.Domain.Calculations;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Infrastructure.Persistence;
+using Skinora.Users.Application.Account;
 using Skinora.Users.Application.Wallet;
 using Skinora.Users.Domain.Entities;
 
@@ -485,22 +486,48 @@ public sealed class TransactionCreationService : ITransactionCreationService
                 cancellationToken);
         }
 
-        // ---------- Stage 10: outbox publish (T62/T78–T80 consume) ----------
-        await _outbox.PublishAsync(
-            new TransactionCreatedEvent(
-                EventId: Guid.NewGuid(),
-                TransactionId: transaction.Id,
-                SellerId: sellerId,
-                BuyerId: buyerId,
-                ItemName: transaction.ItemName,
-                Price: price,
-                Stablecoin: request.Stablecoin,
-                OccurredAt: nowUtc),
-            cancellationToken);
-
+        // ---------- Stage 10: the accounts once more, outbox publish (T62/T78–T80 consume), save ----------
+        // T227 (⚠ PARA) — Steam was asked since the seller was looked up, and the
+        // account may have been closed or suspended meanwhile. It is read again
+        // with its row held until the commit, so a closing either counts this
+        // transaction or is seen here (AccountRowLock, 02 §19).
+        var published = false;
+        bool sellerMayTrade;
         try
         {
-            await _db.SaveChangesAsync(cancellationToken);
+            sellerMayTrade = await AccountRowLock.WhileHeldAsync(
+                _db,
+                buyerId is { } invited ? [sellerId, invited] : [sellerId],
+                async (accounts, ct) =>
+                {
+                    if (accounts.GetValueOrDefault(sellerId) is not { MayTrade: true }) return false;
+
+                    // The invited buyer closed their account: invited by Steam ID
+                    // alone, like someone who never had one (02 §6.1).
+                    if (buyerId is { } id && accounts.GetValueOrDefault(id) is not { IsDeactivated: false })
+                        transaction.BuyerId = null;
+
+                    // Once: a repeated attempt saves the message already staged.
+                    if (!published)
+                    {
+                        await _outbox.PublishAsync(
+                            new TransactionCreatedEvent(
+                                EventId: Guid.NewGuid(),
+                                TransactionId: transaction.Id,
+                                SellerId: sellerId,
+                                BuyerId: transaction.BuyerId,
+                                ItemName: transaction.ItemName,
+                                Price: price,
+                                Stablecoin: request.Stablecoin,
+                                OccurredAt: nowUtc),
+                            ct);
+                        published = true;
+                    }
+
+                    await _db.SaveChangesAsync(ct);
+                    return true;
+                },
+                cancellationToken);
         }
         catch (DbUpdateException ex) when (DbConstraintViolations.IsUnique(ex))
         {
@@ -530,6 +557,14 @@ public sealed class TransactionCreationService : ITransactionCreationService
 
             return Failure(CreateTransactionStatus.ItemAlreadyListed, TransactionErrorCodes.ItemAlreadyListed,
                 "The seller already has an open transaction for this item (02 §2.3).");
+        }
+
+        if (!sellerMayTrade)
+        {
+            // As above: nothing was saved, and nothing staged may be saved later.
+            _db.ChangeTracker.Clear();
+            return Failure(CreateTransactionStatus.SellerNotFound, TransactionErrorCodes.AccountFlagged,
+                "Seller not found.");
         }
 
         // ---------- Stage 10b: best-effort inventory cache invalidation ----------
