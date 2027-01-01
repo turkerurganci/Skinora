@@ -11,9 +11,12 @@ import { cn } from "@/lib/utils/cn";
 export function SlowLoadingHint({
   className,
   delayMs = 3000,
+  text,
 }: {
   className?: string;
   delayMs?: number;
+  /** Genel metnin yerine; neyin beklendiği biliniyorsa. */
+  text?: string;
 }) {
   const t = useTranslations("common");
   const [visible, setVisible] = useState(false);
@@ -27,7 +30,7 @@ export function SlowLoadingHint({
       className={cn("animate-fade-in text-center text-sm text-fg-muted", className)}
       aria-live="polite"
     >
-      {t("slowLoading")}
+      {text ?? t("slowLoading")}
     </p>
   );
 }

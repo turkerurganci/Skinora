@@ -255,25 +255,27 @@ public class AdminMarketAccessTests : MarketReadTestBase
     [Fact]
     public async Task Logs_Hold_No_Search_Text_Person_Or_Reason()
     {
+        const int AdminReadLimit = 120;
         Permissions = ["VIEW_MARKET", "MANAGE_MARKET"];
-        var log = new StringWriter();
-        var before = Console.Out;
-        Console.SetOut(TextWriter.Synchronized(log));
-        try
-        {
-            foreach (var endpoint in Endpoints7) await AskAsync(endpoint, _admin.Id);
-            await GetAsync($"admin/market/listings?q={_seller.SteamId}", userId: _admin.Id);
-            await GetAsync("admin/market/listings?q=zqxsearch", userId: _admin.Id);
-            // The refusal over the limit is always logged; the request lines may be silenced by another host.
-            for (var i = 0; i < 130; i++) await GetAsync("admin/market/listings?q=zqxsearch", userId: _admin.Id);
-        }
-        finally
-        {
-            Console.SetOut(before);
-        }
+        LimiterStore = LimiterWithoutEnd();
+        foreach (var endpoint in Endpoints7) await AskAsync(endpoint, _admin.Id);
+        await GetAsync($"admin/market/listings?q={_seller.SteamId}", userId: _admin.Id);
+        var last = HttpStatusCode.OK;
+        for (var i = 0; i <= AdminReadLimit && last != HttpStatusCode.TooManyRequests; i++)
+            last = (await GetAsync("admin/market/listings?q=zqxsearch", userId: _admin.Id)).Status;
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
 
-        var text = log.ToString();
-        Assert.Contains("/admin/market/listings", text, StringComparison.Ordinal);
+        // Every request left its line, and the refusal its own; nothing was lost that could have told.
+        foreach (var path in new[]
+        {
+            "listing-reviews", "seller-reviews", "listings", $"listing-reviews/{_review.Id}/approve",
+            $"listing-reviews/{_review.Id}/reject", $"seller-reviews/{_sellerReview.Id}/decide", $"listings/{_onSale.Id}/remove",
+        })
+            Assert.Contains(HostLog.Lines, l => l.Contains($"\"RequestPath\":\"/api/v1/admin/market/{path}\"", StringComparison.Ordinal)
+                && l.Contains("\"StatusCode\":", StringComparison.Ordinal));
+        Assert.Contains(HostLog.Lines, l => l.Contains("Rate limit exceeded", StringComparison.Ordinal)
+            && l.Contains("/admin/market/listings", StringComparison.Ordinal));
+        var text = HostLog.Text;
         foreach (var secret in new[] { "zqxsearch", "zqxreason", _seller.SteamId, RawName, _seller.Id.ToString(), _admin.SteamId })
             Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase);
     }

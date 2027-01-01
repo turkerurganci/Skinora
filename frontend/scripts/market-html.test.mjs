@@ -56,6 +56,9 @@ const SELLER = {
   ...PRIVATE,
 };
 const LISTING_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const SELL_PATH = "/tr/market/sell";
+const CHECKOUT_PATH = `/tr/market/checkout/${LISTING_ID}`;
+const ORDER_PATH = `/tr/market/orders/${LISTING_ID}`;
 const TRACES = [
   PRODUCT.itemSlug,
   PRODUCT.name,
@@ -295,6 +298,16 @@ describe("marketplace closed", () => {
     }
   });
 
+  test("selling and checkout say it is closed; an address nobody can have too (T210)", async () => {
+    for (const path of [SELL_PATH, CHECKOUT_PATH, "/tr/market/checkout/1"]) {
+      const page = await s.get(path);
+      assert.equal(page.status, 200, path);
+      assert.ok(page.text.includes('data-testid="market-closed"'), path);
+      assertNoTrace(page, path);
+      assert.deepEqual(askedBeyondStatus(s), []);
+    }
+  });
+
   test("/private-sale goes to /", async () => {
     const page = await s.get("/tr/private-sale");
     assert.equal(page.status, 307);
@@ -419,6 +432,44 @@ describe("marketplace open", () => {
     assert.ok(cards.text.includes('data-testid="product-card"'));
   });
 
+  test("selling and checkout: the server asks for nothing but the status (T210)", async () => {
+    for (const path of [SELL_PATH, CHECKOUT_PATH, ORDER_PATH]) {
+      for (const read of [s.get, s.flight]) {
+        const page = await read(path);
+        assert.equal(page.status, 200, path);
+        // What is personal belongs to a session the server does not know.
+        assertNoTrace(page, path);
+        assertNothingPrivate(page, path);
+        assert.deepEqual(askedBeyondStatus(s), [], path);
+      }
+      const page = await s.get(path);
+      assert.ok(page.text.includes('data-testid="auth-pending"'), path);
+      assert.ok(page.text.includes('data-testid="market-header"'), path);
+    }
+  });
+
+  test("a listing or order nobody can have is a 404 and asks nothing (T210)", async () => {
+    for (const path of [
+      "/tr/market/checkout/76561198000000209",
+      "/tr/market/checkout/%2e%2e%2fstatus",
+      `${CHECKOUT_PATH}%3Fa=1`,
+      "/tr/market/orders/1",
+    ]) {
+      const page = await s.get(path);
+      assert.equal(page.status, 404, path);
+      assert.deepEqual(askedBeyondStatus(s), [], path);
+    }
+  });
+
+  test("a refused country gets S03a instead of selling or checkout (T210)", async () => {
+    for (const path of [SELL_PATH, CHECKOUT_PATH, "/tr/market/checkout/1"]) {
+      const page = await s.get(path, { "x-country-code": REFUSED_COUNTRY });
+      assert.equal(page.status, 200, path);
+      assert.ok(page.text.includes('id="auth-info-title"'), path);
+      assert.ok(!page.text.includes('data-testid="market-header"'), path);
+    }
+  });
+
   test("a browser cannot choose the address or the country the backend is told", async () => {
     const page = await s.get("/tr/market", {
       "x-country-code": REFUSED_COUNTRY,
@@ -478,7 +529,7 @@ describe("backend out of reach", () => {
     assert.equal(market.status, 200);
     assert.ok(market.text.includes('data-error-kind="server"'));
     assertNoTrace(market, "/tr/market");
-    for (const path of [PRODUCT_PATH, SELLER_PATH]) {
+    for (const path of [PRODUCT_PATH, SELLER_PATH, SELL_PATH, CHECKOUT_PATH]) {
       const page = await s.get(path);
       assert.equal(page.status, 200);
       assert.ok(page.text.includes('data-error-kind="server"'), path);

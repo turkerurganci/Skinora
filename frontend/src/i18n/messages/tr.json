@@ -2893,7 +2893,10 @@
       "market": "Pazar yeri",
       "privateSale": "Özel satış",
       "marketProduct": "Ürün",
-      "marketSeller": "Satıcı profili"
+      "marketSeller": "Satıcı profili",
+      "marketSell": "Satışa koy",
+      "marketCheckout": "Satın alma onayı",
+      "marketOrder": "Sipariş"
     }
   },
   "theme": {
@@ -3464,7 +3467,10 @@
       "market": "Pazar yeri",
       "privateSale": "Özel satış tanıtımı",
       "marketProduct": "Pazar yerinde bir ürün",
-      "marketSeller": "Pazar yerinde bir satıcı profili"
+      "marketSeller": "Pazar yerinde bir satıcı profili",
+      "marketSell": "Pazar yerinde satışa koyma",
+      "marketCheckout": "Pazar yerinde satın alma onayı",
+      "marketOrder": "Pazar yerinde bir sipariş"
     },
     "actions": {
       "SIGN_IN_STEAM": "Steam ile giriş düğmesine bastı",
@@ -3529,7 +3535,22 @@
       "MARKET_SIMILAR_OPEN": "Benzer eşyalara bak'a bastı",
       "MARKET_SELLER_OPEN": "Bir satıcının profilini açtı",
       "MARKET_BUY_OPEN": "Satın al'a bastı",
-      "MARKET_LISTING_EDIT": "Kendi ilanını düzenlemeye gitti"
+      "MARKET_LISTING_EDIT": "Kendi ilanını düzenlemeye gitti",
+      "MARKET_SELL_ITEM_TOGGLE": "Satılacak eşya seçti ya da bıraktı",
+      "MARKET_SELL_CONTINUE": "Seçtiği eşyalarla fiyatlandırmaya geçti",
+      "MARKET_INVENTORY_REFRESH": "Envanterini yeniden okuttu",
+      "MARKET_SELL_MATCH_CHEAPEST": "Fiyatları en ucuza eşitledi",
+      "MARKET_SELL_CHANGE_PERCENT": "Fiyatları yüzdeyle değiştirdi",
+      "MARKET_SELL_ITEM_REMOVE": "Fiyat listesinden eşya çıkardı",
+      "MARKET_SELL_NETWORK": "Kabul ettiği ağı değiştirdi",
+      "MARKET_PUBLISH": "Yayınla'ya bastı",
+      "MARKET_SELL_FIX_REST": "Yayın sonucundan satışa döndü",
+      "MARKET_CHECKOUT_NETWORK": "Siparişin ağını seçti",
+      "MARKET_ORDER_PLACE": "Siparişi ver'e bastı",
+      "MARKET_ORDER_ACCEPT_CHANGE": "Değişen tutarı kabul edip sipariş verdi",
+      "MARKET_ORDER_CANCEL_CHANGE": "Değişen tutarda vazgeçti",
+      "MARKET_NEXT_OFFER_OPEN": "Sıradaki teklife baktı",
+      "MARKET_ORDER_OPEN": "Pazar yeri siparişini açtı"
     },
     "actionDetails": {
       "TR": "Türkçe",
@@ -4164,6 +4185,18 @@
       "label": "Satıştayım",
       "on": "Açık",
       "off": "Kapalı"
+    },
+    "signIn": {
+      "title": "Giriş yapman gerekiyor",
+      "message": "Steam ile giriş yapınca buraya dönersin."
+    },
+    "duration": {
+      "seconds": "{count} sn",
+      "minutes": "{count} dk",
+      "hours": "{count} saat",
+      "days": "{count} gün",
+      "soon": "az",
+      "waitNote": "<time></time> sonra yeniden deneyebilirsin."
     }
   },
   "marketHome": {
@@ -4337,13 +4370,313 @@
     }
   },
   "marketSell": {
-    "title": "Satışa koy"
+    "title": "Satışa koy",
+    "draftKept": "Seçtiğin eşyalar ve yazdığın fiyatlar duruyor.",
+    "readingSteam": "Steam'den okunuyor…",
+    "lostItems": "Seçtiğin {count} eşya şu an satışa konamıyor ya da listede görünmüyor.",
+    "dropLost": "Seçimden çıkar",
+    "support": "Desteğe yaz",
+    "sellerPanel": "Satıcı paneli",
+    "addAddress": "Profilinden adres ekle",
+    "settings": "Ayarlara git",
+    "steamPrivacy": "Steam gizlilik ayarları",
+    "readAgain": "Yeniden oku",
+    "choose": {
+      "title": "Eşya seç",
+      "search": "Envanterinde ara",
+      "count": "{count} eşya",
+      "refresh": "Yeniden oku",
+      "incomplete": "Steam envanterinin tamamını göndermedi. Bazı eşyaların burada görünmeyebilir.",
+      "empty": "Envanterinde satışa konabilecek eşya yok.",
+      "notFound": "Bu aramaya uyan eşya yok.",
+      "more": "Daha fazla göster",
+      "full": "En çok {limit} eşya seçebilirsin.",
+      "continue": "{count, plural, =0 {Devam etmek için eşya seç} other {# eşyayla devam}}"
+    },
+    "unsellable": {
+      "TRADE_LOCKED": "Steam takas kilidinde",
+      "NOT_TRACEABLE": "Teslimi doğrulanamıyor (kasa, çıkartma, ajan)",
+      "IN_PRIVATE_SALE": "Açık bir özel satış işleminde",
+      "ALREADY_LISTED": "Zaten satışta",
+      "other": "Şu an satışa konamıyor"
+    },
+    "pricing": {
+      "back": "Eşya seçimine dön",
+      "title": "Fiyatlandır",
+      "item": "Eşya",
+      "cheapest": "Sitede en ucuz",
+      "steam": "Steam fiyatı",
+      "yours": "Senin fiyatın",
+      "buyerPays": "Alıcı öder",
+      "noOffer": "Teklif yok",
+      "notLearnt": "Alınamadı",
+      "steamPending": "Soruluyor…",
+      "steamNote": "Fiyatlar USDT'dir. Steam fiyatı genelde daha yüksektir.",
+      "tronFee": "TRON'da ağ ücreti eklenir",
+      "networkTooSmall": "Bu fiyatta {networks} kullanılamaz",
+      "remove": "Çıkar: {name}",
+      "problem": {
+        "missing": "Fiyat yaz",
+        "range": "En az {min}, en çok {max} USDT",
+        "decimals": "En çok iki ondalık hane",
+        "network": "Bu fiyatta kabul edebileceğin açık ağ yok"
+      },
+      "noNetwork": "En az bir ağ seç.",
+      "nothingPublished": "Hiçbir eşya yayınlanmadı; seçimin ve fiyatların duruyor.",
+      "checking": "Sonuç denetleniyor…",
+      "unresolved": "Sonucu öğrenemedik. Yeniden denemeden önce Satıcı paneline bak.",
+      "checkAgain": "Yeniden denetle",
+      "sellerPanel": "Satıcı paneli",
+      "publish": "Yayınla",
+      "publishing": "Yayınlanıyor…",
+      "summary": {
+        "title": "Yayın özeti",
+        "items": "Eşya",
+        "count": "{count} eşya",
+        "lifetime": "Süre",
+        "days": "{count} gün",
+        "total": "Eline geçecek toplam",
+        "payout": "Ödemen teslimden en erken {days} gün sonra gönderilir; yoğun günlerde sırada bekleyebilir.",
+        "tronShare": "TRON'da gönderim ücretinin bir kısmı alacağından düşebilir."
+      }
+    },
+    "bulk": {
+      "matchCheapest": "Hepsini en ucuza eşitle",
+      "percent": "Yüzdeyle değiştir",
+      "apply": "Uygula",
+      "percentProblem": "{min} ile {max} arasında, 0 olmayan bir yüzde yaz.",
+      "matched": "{count} eşyanın fiyatı en ucuza eşitlendi.",
+      "alreadyCheapest": "{count} eşyanın fiyatı zaten en ucuz, değişmedi.",
+      "noOffer": "{count} eşyada başka teklif yok.",
+      "notLearnt": "{count} eşyanın fiyatı alınamadı.",
+      "changed": "{count} eşyanın fiyatı değişti."
+    },
+    "networks": {
+      "title": "Ağlar",
+      "note": "Ödemeni hangi ağlarda kabul ettiğin. Alıcı bunlardan birini seçer.",
+      "addAddress": "Profilinden adres ekle",
+      "newAddressWait": "Bu ağa adres eklersen güvenlik için {hours} saat bu ağda satışa koyamazsın.",
+      "cooldown": "Ödeme adresini yeni değiştirdin. Güvenlik için <time></time> sonra bu ağda satışa koyabilirsin."
+    },
+    "result": {
+      "title": "Yayın sonucu",
+      "item": "Eşya",
+      "summary": "{total} eşyadan {published} tanesi için ilan açıldı.",
+      "foundSome": "Cevap gelmedi; ilanlarına baktık. {count} eşyan için ilan açılmış. Kalanlar fiyatlarıyla duruyor; aynı eşya iki kez yayınlanmaz.",
+      "foundNone": "Cevap gelmedi; ilanlarına baktık, bu eşyalardan açılmış ilan görmedik. Fiyatların duruyor; aynı eşya iki kez yayınlanmaz.",
+      "outcome": {
+        "PUBLISHED": "Yayınlandı",
+        "PUBLISHED_HIDDEN": "Yayınlandı, şu an gizli",
+        "IN_REVIEW": "İncelemede",
+        "NOT_PUBLISHED": "Yayınlanmadı"
+      },
+      "sellerPanel": "Satıcı paneline git",
+      "fixRest": "Kalanları düzelt ({count})",
+      "sellMore": "Başka eşya sat",
+      "unclear": "Sonuç belirsiz"
+    },
+    "hidden": {
+      "NO_RESPONSE": "Cevap vermediğin siparişler yüzünden ilanların gizlendi",
+      "INVENTORY_PRIVATE": "Steam envanterin gizli",
+      "NOT_SELLING": "Satıştayım kapalı",
+      "ORDER_LIMIT": "Sipariş sınırın dolu",
+      "SALES_BAN": "Satış yasağın sürüyor",
+      "SELLER_REVIEW": "Satışların incelemede",
+      "SELLER_REVIEW_REJECTED": "Satışların incelendi ve onaylanmadı",
+      "ACCOUNT_CONDITION": "Hesabın şu an takas koşullarını karşılamıyor",
+      "MARKETPLACE_CLOSED": "Pazar yeri kapalı",
+      "NO_SELLABLE_NETWORK": "Kabul ettiğin ağlardan açık olan yok",
+      "PAYOUT_ADDRESS_COOLDOWN": "Ödeme adresinin bekleme süresi bitmedi",
+      "CONGESTED": "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı",
+      "ITEM_IN_SALE": "Eşya süren bir satışta",
+      "other": "Şu an alıcılara görünmüyor"
+    },
+    "review": {
+      "PRICE": "Fiyat Steam fiyatından çok farklı, ekibimiz bakacak",
+      "PREVIOUSLY_REMOVED": "Bu eşyanın önceki ilanını ekibimiz kaldırmıştı, yeniden bakacağız",
+      "GENERAL": "Ekibimiz bakacak"
+    },
+    "notPublished": {
+      "ITEM_NOT_IN_INVENTORY": "Eşya artık envanterinde değil",
+      "ITEM_NOT_TRADEABLE": "Steam takas kilidinde",
+      "ITEM_NOT_TRACEABLE": "Teslimi doğrulanamıyor (kasa, çıkartma, ajan)",
+      "ITEM_IN_PRIVATE_SALE": "Açık bir özel satış işleminde",
+      "ITEM_ALREADY_LISTED": "Zaten satışta; fiyatı değişmedi",
+      "PRICE_OUT_OF_RANGE": "Fiyat izin verilen aralıkta değil",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "Bu fiyatta kabul edebileceğin açık ağ yok",
+      "LISTING_LIMIT_REACHED": "İlan sınırın doldu",
+      "DUPLICATE_ITEM": "Aynı eşya iki kez gönderildi, hiçbiri yayınlanmadı",
+      "STEAM_UNAVAILABLE": "Steam bu eşyayı göstermedi, biraz sonra yeniden dene",
+      "UNEXPECTED_ERROR": "Sonucu öğrenemedik. Yeniden denemeden önce Satıcı paneline bak",
+      "other": "Bu eşya yayınlanamadı"
+    },
+    "refusal": {
+      "other": "Şu an satışa koyamazsın. Biraz sonra yeniden dene ya da desteğe yaz.",
+      "MARKET_SALES_BANNED": "Şu an satışa çıkamazsın. Son 7 günde 3 siparişi tamamlamadın. {hasTime, select, yes {Yasak {at} tarihinde kendiliğinden biter (<time></time> kaldı).} other {Yasak süresi dolunca kendiliğinden biter.}}",
+      "SELLER_UNDER_REVIEW": "Satışların incelemede. Sonuç çıkınca haber vereceğiz.",
+      "SELLER_REVIEW_REJECTED": "Satışların incelendi ve onaylanmadı. Yeni ilan açamazsın. Yanlış olduğunu düşünüyorsan destek ekibine yaz.",
+      "LISTING_LIMIT_REACHED": "{limit, plural, =0 {İlan sınırın dolu.} other {En çok # ilanın olabilir.}} Yer açmak için bir ilanını kaldır.",
+      "SELLER_WALLET_ADDRESS_MISSING": "Açık ağlarda ödeme adresin yok. Profilinden ekle.",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "Ödeme adresini yeni değiştirdin. Güvenlik için <time></time> sonra satışa koyabilirsin.",
+      "MARKET_CONGESTED": "Yoğunluk nedeniyle yeni sipariş geçici olarak kapalı; kendiliğinden açılacak.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Satışa koyabilmek için Steam Mobile Authenticator'ın açık olmalı. Açtıktan sonra ayarlarda takas bağlantını yeniden kaydet.",
+      "STEAM_ACCOUNT_LIMITED": "Steam hesabın kısıtlı olduğu için takas yapamıyor. Steam'de en az 5 USD harcadıktan sonra yeniden dene.",
+      "STEAM_ACCOUNT_TOO_NEW": "Steam hesabın takas için henüz çok yeni.{days, plural, =0 {} other { # gün sonra yeniden dene.}}",
+      "ACCOUNT_FLAGGED": "Hesabın incelemede; şu an satışa koyamazsın.",
+      "SANCTIONS_MATCH": "Ödeme adresin kullanılamıyor. Profilinden başka bir adres kaydet.",
+      "INVENTORY_PRIVATE": "Steam envanterin gizli. Herkese açık yapınca burada görünür.",
+      "INVENTORY_NOT_FOUND": "Steam'de CS2 envanterin bulunamadı.",
+      "STEAM_UNAVAILABLE": "Steam şu an cevap vermiyor. Biraz sonra yeniden dene.",
+      "MARKET_BUSY": "Şu an yoğunluk var, <time></time> sonra yeniden dene.",
+      "RATE_LIMIT_EXCEEDED": "Kısa sürede çok fazla istek yaptın. <time></time> sonra yeniden dene.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} pazar yerinde şu an kapalı.} other {Seçtiğin ağ pazar yerinde şu an kapalı.}}",
+      "MARKETPLACE_CLOSED": "Pazar yeri şu an kapalı.",
+      "ACCOUNT_SUSPENDED": "Hesabın askıda; satışa koyamazsın.",
+      "VALIDATION_ERROR": "İstek anlaşılamadı. Sayfayı yenileyip yeniden dene."
+    }
   },
   "marketCheckout": {
-    "title": "Satın alma onayı"
+    "title": "Satın alma onayı",
+    "notFound": {
+      "title": "Bu ilan bulunamadı",
+      "description": "Bağlantı eksik ya da değiştirilmiş olabilir.",
+      "action": "Pazar yerine dön"
+    },
+    "sellerPanel": "Satıcı paneli",
+    "goToOrder": "Siparişe git",
+    "myOrders": "Siparişlerim",
+    "settings": "Ayarlara git",
+    "support": "Desteğe yaz",
+    "alreadyOrdered": "Bu eşya için sipariş verdin.",
+    "requestWithoutAnswer": "Bu eşya için sipariş isteği gönderdin ama sonucunu öğrenemedik. Denetlemek ikinci sipariş açmaz.",
+    "checkOrder": "Sonucu denetle",
+    "noOrder": "Sipariş oluşmadı.",
+    "mayHaveOrder": "Siparişin oluşup oluşmadığını şu an bilemiyoruz. Yeniden denemen ikinci sipariş açmaz.",
+    "sameRequestNote": "Bu sipariş için daha önce istek gönderdin. Yeniden basman ikinci sipariş açmaz.",
+    "sending": "Eşyanın satıcıda olduğuna bakılıyor…",
+    "checking": "Siparişin oluşup oluşmadığına bakıyoruz…",
+    "unresolved": "Sonucu öğrenemedik. Başka sipariş vermeden önce Siparişlerim'e bak. Yeniden denemek ikinci sipariş açmaz.",
+    "tryAgain": "Yeniden dene",
+    "order": "Siparişi ver",
+    "missing": {
+      "network": "Önce ağı seç.",
+      "tradeUrl": "Sipariş için takas bağlantını yaz ve kaydet.",
+      "refund": "Sipariş için bu ağda iade adresi gerekiyor."
+    },
+    "network": {
+      "title": "Ağ"
+    },
+    "item": {
+      "title": "Eşya ve satıcı",
+      "seller": "Satıcı",
+      "pattern": "Desen {seed}"
+    },
+    "delivery": {
+      "title": "Teslim ve iade",
+      "loadFailed": "Profil bilgilerin yüklenemedi.",
+      "tradeUrl": "Steam takas bağlantın",
+      "tradeUrlNote": "Eşya bu bağlantıya gönderilir. Profilindeki bağlantıdır.",
+      "refund": "İade adresin",
+      "refundOn": "İade adresin, {network}",
+      "chooseNetworkFirst": "Ağı seçince görünür.",
+      "unknownNetwork": "Bu ağa adres eklemek için sayfayı yenile.",
+      "change": "Değiştir",
+      "saved": "Kayıtlı",
+      "changeWaits": "Adresini değiştirirsen güvenlik için bir süre sipariş veremezsin.",
+      "cooldown": "İade adresini yeni değiştirdin. Güvenlik için <time></time> sonra sipariş verebilirsin.",
+      "tradeUrlLabel": "Takas bağlantını yapıştır",
+      "tradeUrlProblem": {
+        "EMPTY": "Takas bağlantını yaz.",
+        "FORMAT": "Bu bir Steam takas bağlantısı değil.",
+        "NOT_OWN": "Bu bağlantı başka bir hesabın. Kendi bağlantını yapıştır."
+      },
+      "savedToProfile": "Profiline kaydedilir.",
+      "whereIsTradeUrl": "Bağlantımı Steam'de bul",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor…",
+      "saveFailed": "Kaydedilemedi. Biraz sonra yeniden dene.",
+      "saveUnknown": "Kaydedilip kaydedilmediğini öğrenemedik. Burada görünmüyorsa yeniden dene.",
+      "newAddressWait": "Bu ağa adres eklersen güvenlik için {hours} saat bu ağda sipariş veremezsin.",
+      "approvalNeeded": "Bu ağda iade adresin yok. Eklemek için önce Steam ile onay vermen gerekiyor; sonra buraya dönersin.",
+      "approveOnSteam": "Steam ile onayla ve adres ekle",
+      "goingToSteam": "Steam'e gidiliyor…",
+      "addressInvalid": "Bu adres bu ağ için geçerli değil. Denetleyip yeniden yaz.",
+      "addressRefused": "Bu adres kullanılamaz. Başka bir adres yaz.",
+      "approvalOver": "Steam onayının süresi doldu. Yeniden onay ver."
+    },
+    "summary": {
+      "title": "Ödeme özeti",
+      "price": "Eşya fiyatı",
+      "commission": "Komisyon ({rate})",
+      "networkFee": "Ağ ücreti",
+      "noFee": "Yok",
+      "chooseNetwork": "Ağa göre değişir",
+      "total": "Toplam"
+    },
+    "notes": {
+      "noPaymentNow": "Şimdi para istenmez. Satıcı {approval} dakika içinde onaylarsa ödemen için {payment} dakikan olur. Onaydan sonra ödemezsen puanın düşer.",
+      "exchange": "USDT'n cüzdanında hazır olsun. Borsadan ilk çekim 48–72 saat sürebilir, ödeme süren ise {payment} dakikadır."
+    },
+    "change": {
+      "price": "Satıcı fiyatı değiştirdi: {before} → {after} USDT.",
+      "commission": "Komisyon değişti: {before} → {after}.",
+      "networkFee": "Ağ ücreti değişti: {before} → {after} USDT.",
+      "total": "Yeni toplam {after} USDT (önceki {before} USDT).",
+      "acceptPrice": "Yeni fiyatla sipariş ver",
+      "acceptTotal": "Yeni toplamla sipariş ver",
+      "cancel": "Vazgeç"
+    },
+    "nextOffer": {
+      "title": "Sıradaki teklif",
+      "price": "Fiyat",
+      "total": "Toplam",
+      "difference": "Önceki teklifle fark",
+      "open": "Bu teklife bak",
+      "none": "Bu ürünü şu an başka satan yok.",
+      "backToMarket": "Pazar yerine dön"
+    },
+    "refusal": {
+      "other": "Şu an sipariş veremezsin. Biraz sonra yeniden dene ya da desteğe yaz.",
+      "ORDER_TOTAL_CHANGED": "Ödenecek tutar değişti. Yeni tutara bakıp yeniden onayla.",
+      "LISTING_TAKEN": "Bu eşyayı az önce başkası aldı.",
+      "LISTING_NOT_AVAILABLE": "Bu teklif artık satışta değil.",
+      "LISTING_NOT_FOUND": "Bu ilan bulunamadı.",
+      "OWN_LISTING": "Kendi ilanını satın alamazsın.",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} şu an yeni siparişe kapalı.} other {Seçtiğin ağ şu an yeni siparişe kapalı.}}",
+      "MARKETPLACE_CLOSED": "Pazar yeri şu an kapalı.",
+      "BUYER_MARKET_BANNED": "Şu an yeni sipariş veremezsin. Son 24 saatte çok sayıda siparişin tamamlanmadı. <time></time> sonra açılır. Özel satış işlemlerin etkilenmez.",
+      "OPEN_ORDER_LIMIT_REACHED": "{limit, plural, =0 {Açık sipariş sınırın dolu.} other {Ödemediğin # açık siparişin var.}} Yenisi için birini öde ya da iptal et.",
+      "ORDER_PENDING_WITH_SELLER": "Bu satıcıda onay bekleyen siparişin var.",
+      "BUY_ATTEMPT_LIMIT_REACHED": "Çok fazla deneme yaptın. <time></time> sonra yeniden dene.",
+      "BUYER_TRADE_URL_MISSING": "Kayıtlı takas bağlantın yok ya da artık geçerli değil. Güncel bağlantını kaydet.",
+      "BUYER_REFUND_ADDRESS_MISSING": "Bu ağda iade adresin yok.",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "Sipariş verebilmek için Steam Mobile Authenticator'ın açık olmalı. Açtıktan sonra ayarlarda takas bağlantını yeniden kaydet.",
+      "ACCOUNT_FLAGGED": "Hesabın incelemede; şu an sipariş veremezsin.",
+      "STEAM_ACCOUNT_LIMITED": "Steam hesabın kısıtlı olduğu için takas alamıyor. Steam'de en az 5 USD harcadıktan sonra yeniden dene.",
+      "STEAM_ACCOUNT_TOO_NEW": "Steam hesabın takas için henüz çok yeni.{days, plural, =0 {} other { # gün sonra yeniden dene.}}",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "İade adresini yeni değiştirdin. Güvenlik için bekleme süresi bitene kadar sipariş veremezsin.",
+      "SANCTIONS_MATCH": "İade adresin kullanılamıyor. Profilinden başka bir adres kaydet.",
+      "INVALID_WALLET_ADDRESS": "Kayıtlı iade adresin geçerli değil. Profilinden değiştir.",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "{hasNetwork, select, yes {Bu fiyatta {network} kullanılamaz.} other {Bu fiyatta seçtiğin ağ kullanılamaz.}}",
+      "STEAM_UNAVAILABLE": "Hesabın Steam üzerinden doğrulanamadı. Bu geçici, biraz sonra yeniden dene.",
+      "MARKET_BUSY": "Şu an yoğunluk var, <time></time> sonra yeniden dene.",
+      "RATE_LIMIT_EXCEEDED": "Kısa sürede çok fazla istek yaptın. <time></time> sonra yeniden dene.",
+      "ORDER_REQUEST_IN_PROGRESS": "Önceki sipariş isteğin hâlâ sürüyor.",
+      "REQUEST_ID_REUSED": "Bu istek daha önce başka bir sipariş için kullanılmış. Bilgileri denetleyip yeniden bas.",
+      "VALIDATION_ERROR": "İstek anlaşılamadı. Sayfayı yenileyip yeniden dene.",
+      "ACCOUNT_SUSPENDED": "Hesabın askıda; sipariş veremezsin."
+    }
   },
   "marketOrder": {
-    "title": "Sipariş"
+    "title": "Sipariş",
+    "placed": {
+      "title": "Siparişin verildi",
+      "description": "Satıcının onaylaması için {minutes} dakikası var. Şimdi para istenmez."
+    },
+    "soon": {
+      "title": "Sipariş ayrıntıları burada görünecek",
+      "description": "Bu sayfa henüz hazır değil."
+    }
   },
   "marketSelling": {
     "title": "Satıcı paneli"

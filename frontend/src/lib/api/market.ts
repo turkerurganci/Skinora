@@ -23,7 +23,7 @@ import type {
  * session. The page's server cannot do that: only the browser knows who is
  * signed in (07 §13.3).
  */
-async function fetchAccess(): Promise<MarketAccess> {
+export async function fetchMarketAccess(): Promise<MarketAccess> {
   try {
     const status = asMarketStatus(await apiClient<unknown>("/market/status"));
     if (!status) return { kind: "failed", reason: "server" };
@@ -39,7 +39,7 @@ function refusalOf(error: unknown): [status: number, code: string | null] {
 
 /** S24 as `readMarketHome` gives it. */
 export async function fetchMarketHome(query: MarketHomeQuery): Promise<MarketHomeAccess> {
-  const access = await fetchAccess();
+  const access = await fetchMarketAccess();
   if (access.kind !== "open") return access;
   if (hasProblems(query)) return { ...access, products: null, reason: "invalidQuery" };
   try {
@@ -64,7 +64,7 @@ async function fetchPage<T>(
   path: string | null,
   parse: (data: unknown) => T | null,
 ): Promise<MarketPageAccess<T>> {
-  const access = known ? ({ kind: "open", status: known } as const) : await fetchAccess();
+  const access = known ? ({ kind: "open", status: known } as const) : await fetchMarketAccess();
   if (access.kind !== "open") return access;
   if (path === null) return { kind: "notFound" };
   try {

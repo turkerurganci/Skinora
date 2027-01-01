@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using Skinora.API.Tests.Common;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
@@ -11,23 +12,11 @@ using Skinora.Users.Domain.Entities;
 namespace Skinora.API.Tests.Integration.Marketplace;
 
 /// <summary>
-/// Runs when no other test does. Every server of the process shares one logger: another
-/// test's server that opens or closes meanwhile takes lines away, also only those of one
-/// class, and a leak among them would not be seen.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class AloneWithTheLog
-{
-    public const string Name = "alone with the log";
-}
-
-/// <summary>
 /// T189 (3, 5, 14) — nothing that could lead to the seller's Steam account leaves
 /// the marketplace endpoints: not in an answer, a header, an error or a log line
 /// (02 §24.3, 05 §12.11, 07 §13.3). A task that adds a marketplace endpoint adds
 /// its requests to <see cref="RequestsAsync"/>.
 /// </summary>
-[Collection(AloneWithTheLog.Name)]
 public class MarketPrivacyContractTests : MarketReadTestBase
 {
     private const string RawName = "Zeynep 76561198001899998 steamcommunity.com/id/zeynep-raw";
@@ -53,6 +42,8 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     private MarketplaceListing _offer = null!;
     private Guid _sellerPublicId;
     private Guid _productId;
+
+    public MarketPrivacyContractTests() => LimiterStore = LimiterWithoutEnd();
 
     protected override void Configure(IServiceCollection services) => _steam.Register(services);
 
@@ -313,36 +304,29 @@ public class MarketPrivacyContractTests : MarketReadTestBase
     [Fact]
     public async Task Logs_Hold_Neither_The_Search_Text_Nor_A_SteamID()
     {
-        // No other server is there to silence the log (AloneWithTheLog). Should it have a gap
-        // all the same, what was written is checked, but proves too little.
-        string? missing = null;
-        for (var attempt = 0; attempt < LogAttempts; attempt++)
-        {
-            if (attempt > 0) Restart();
-            missing = CheckLog(await LogOfRequestsAsync());
-            if (missing is null) return;
-        }
-        Assert.Fail($"No run was logged as a whole; the last one lacks {missing}.");
+        await RequestsAsync();
+        for (var i = 0; i < 11; i++)
+            await PostAsync("market/listings", new { networks = new[] { "ETHEREUM" }, items = new[] { new { assetId = OwnItem, price = "50.00" } } }, _seller.Id);
+
+        // What was written is checked first; a log with a gap would prove too little.
+        var missing = CheckLog(HostLog.Text);
+        Assert.True(missing is null, $"The log lacks {missing}.");
     }
 
-    private const int LogAttempts = 3;
-
-    private async Task<string> LogOfRequestsAsync()
+    /// <summary>
+    /// The servers of this process share Serilog's static logger, and one that closes silences
+    /// it. That must not touch the log the tests above read, or a leak would go unseen.
+    /// </summary>
+    [Fact]
+    public async Task The_Log_Is_Whole_Although_Another_Server_Closes()
     {
-        var log = new StringWriter();
-        var before = Console.Out;
-        Console.SetOut(TextWriter.Synchronized(log));
-        try
-        {
-            await RequestsAsync();
-            for (var i = 0; i < 11; i++)
-                await PostAsync("market/listings", new { networks = new[] { "ETHEREUM" }, items = new[] { new { assetId = OwnItem, price = "50.00" } } }, _seller.Id);
-        }
-        finally
-        {
-            Console.SetOut(before);
-        }
-        return log.ToString();
+        await GetAsync("market/status");
+        await using (var other = new HangfireBypassFactory()) _ = other.Services;
+        var before = HostLog.Lines.Count;
+
+        await GetAsync("market/products");
+
+        Assert.Contains(HostLog.Lines.Skip(before), l => l.Contains("\"RequestPath\":\"/api/v1/market/products\"", StringComparison.Ordinal));
     }
 
     /// <returns>

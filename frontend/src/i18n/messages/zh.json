@@ -2893,7 +2893,10 @@
       "market": "市场",
       "privateSale": "私下交易",
       "marketProduct": "商品",
-      "marketSeller": "卖家资料"
+      "marketSeller": "卖家资料",
+      "marketSell": "出售物品",
+      "marketCheckout": "确认购买",
+      "marketOrder": "订单"
     }
   },
   "theme": {
@@ -3464,7 +3467,10 @@
       "market": "市场",
       "privateSale": "私下交易介绍",
       "marketProduct": "市场中的商品",
-      "marketSeller": "市场中的卖家资料"
+      "marketSeller": "市场中的卖家资料",
+      "marketSell": "市场中的出售页面",
+      "marketCheckout": "市场中的购买确认",
+      "marketOrder": "市场中的订单"
     },
     "actions": {
       "SIGN_IN_STEAM": "点击了 Steam 登录按钮",
@@ -3529,7 +3535,22 @@
       "MARKET_SIMILAR_OPEN": "点击了查看类似物品",
       "MARKET_SELLER_OPEN": "打开了卖家资料",
       "MARKET_BUY_OPEN": "点击了购买",
-      "MARKET_LISTING_EDIT": "前往编辑自己的商品"
+      "MARKET_LISTING_EDIT": "前往编辑自己的商品",
+      "MARKET_SELL_ITEM_TOGGLE": "选择或取消了要出售的物品",
+      "MARKET_SELL_CONTINUE": "进入定价步骤",
+      "MARKET_INVENTORY_REFRESH": "重新读取了库存",
+      "MARKET_SELL_MATCH_CHEAPEST": "将价格匹配到最低价",
+      "MARKET_SELL_CHANGE_PERCENT": "按百分比调整了价格",
+      "MARKET_SELL_ITEM_REMOVE": "从定价列表中移除了物品",
+      "MARKET_SELL_NETWORK": "更改了接受的网络",
+      "MARKET_PUBLISH": "点击了发布",
+      "MARKET_SELL_FIX_REST": "从发布结果返回出售",
+      "MARKET_CHECKOUT_NETWORK": "选择了订单网络",
+      "MARKET_ORDER_PLACE": "点击了下单",
+      "MARKET_ORDER_ACCEPT_CHANGE": "接受变更后的金额并下单",
+      "MARKET_ORDER_CANCEL_CHANGE": "金额变更后取消",
+      "MARKET_NEXT_OFFER_OPEN": "查看了下一个报价",
+      "MARKET_ORDER_OPEN": "打开了市场订单"
     },
     "actionDetails": {
       "TR": "土耳其语",
@@ -4164,6 +4185,18 @@
       "label": "我正在出售",
       "on": "开启",
       "off": "关闭"
+    },
+    "signIn": {
+      "title": "你需要先登录",
+      "message": "使用 Steam 登录后会回到此页面。"
+    },
+    "duration": {
+      "seconds": "{count} 秒",
+      "minutes": "{count} 分钟",
+      "hours": "{count} 小时",
+      "days": "{count} 天",
+      "soon": "片刻",
+      "waitNote": "<time></time>后可以重试。"
     }
   },
   "marketHome": {
@@ -4337,13 +4370,313 @@
     }
   },
   "marketSell": {
-    "title": "出售物品"
+    "title": "出售物品",
+    "draftKept": "你选择的物品和填写的价格已保留。",
+    "readingSteam": "正在从 Steam 读取…",
+    "lostItems": "你选择的 {count} 件物品目前无法上架，或未出现在列表中。",
+    "dropLost": "从选择中移除",
+    "support": "联系客服",
+    "sellerPanel": "卖家面板",
+    "addAddress": "在个人资料中添加地址",
+    "settings": "前往设置",
+    "steamPrivacy": "Steam 隐私设置",
+    "readAgain": "重新读取",
+    "choose": {
+      "title": "选择物品",
+      "search": "在库存中搜索",
+      "count": "{count} 件物品",
+      "refresh": "重新读取",
+      "incomplete": "Steam 未发送你的完整库存。部分物品可能未在此显示。",
+      "empty": "你的库存中没有可上架的物品。",
+      "notFound": "没有符合搜索的物品。",
+      "more": "显示更多",
+      "full": "最多可选择 {limit} 件物品。",
+      "continue": "{count, plural, =0 {请选择物品后继续} other {继续（# 件物品）}}"
+    },
+    "unsellable": {
+      "TRADE_LOCKED": "处于 Steam 交易锁定中",
+      "NOT_TRACEABLE": "无法验证交付（武器箱、印花、探员）",
+      "IN_PRIVATE_SALE": "正处于进行中的私下交易",
+      "ALREADY_LISTED": "已在出售中",
+      "other": "目前无法上架"
+    },
+    "pricing": {
+      "back": "返回选择物品",
+      "title": "定价",
+      "item": "物品",
+      "cheapest": "本站最低",
+      "steam": "Steam 价格",
+      "yours": "你的价格",
+      "buyerPays": "买家支付",
+      "noOffer": "无报价",
+      "notLearnt": "无法获取",
+      "steamPending": "查询中…",
+      "steamNote": "价格以 USDT 计。Steam 价格通常更高。",
+      "tronFee": "TRON 上另加网络费",
+      "networkTooSmall": "此价格无法使用 {networks}",
+      "remove": "移除：{name}",
+      "problem": {
+        "missing": "请输入价格",
+        "range": "最低 {min}，最高 {max} USDT",
+        "decimals": "最多两位小数",
+        "network": "此价格没有可接受的开放网络"
+      },
+      "noNetwork": "请至少选择一个网络。",
+      "nothingPublished": "没有发布任何物品；你的选择和价格已保留。",
+      "checking": "正在查询结果…",
+      "unresolved": "我们未能得知结果。重试前请先查看卖家面板。",
+      "checkAgain": "重新查询",
+      "sellerPanel": "卖家面板",
+      "publish": "发布",
+      "publishing": "正在发布…",
+      "summary": {
+        "title": "发布摘要",
+        "items": "物品",
+        "count": "{count} 件物品",
+        "lifetime": "期限",
+        "days": "{count} 天",
+        "total": "你将收到的总额",
+        "payout": "你的款项最早在交付 {days} 天后发送；繁忙时可能需要排队。",
+        "tronShare": "在 TRON 上，部分转账费用可能会从你的收款中扣除。"
+      }
+    },
+    "bulk": {
+      "matchCheapest": "全部匹配最低价",
+      "percent": "按百分比调整",
+      "apply": "应用",
+      "percentProblem": "请输入 {min} 到 {max} 之间且不为 0 的百分比。",
+      "matched": "已将 {count} 件物品匹配到最低价。",
+      "alreadyCheapest": "{count} 件物品已是最低价，未更改。",
+      "noOffer": "{count} 件物品没有其他报价。",
+      "notLearnt": "{count} 件物品的价格无法获取。",
+      "changed": "已更改 {count} 件物品的价格。"
+    },
+    "networks": {
+      "title": "网络",
+      "note": "你接受付款的网络。买家从中选择一个。",
+      "addAddress": "在个人资料中添加地址",
+      "newAddressWait": "如果在此网络添加地址，出于安全考虑，你在 {hours} 小时内无法在此网络上架。",
+      "cooldown": "你最近更改了收款地址。出于安全考虑，<time></time>后才能在此网络上架。"
+    },
+    "result": {
+      "title": "发布结果",
+      "item": "物品",
+      "summary": "{total} 件物品中有 {published} 件已创建上架信息。",
+      "foundSome": "未收到回复，因此我们查看了你的上架信息。{count} 件物品已上架。其余物品及价格已保留；同一物品不会重复发布。",
+      "foundNone": "未收到回复，因此我们查看了你的上架信息，未发现这些物品。你的价格已保留；同一物品不会重复发布。",
+      "outcome": {
+        "PUBLISHED": "已发布",
+        "PUBLISHED_HIDDEN": "已发布，目前隐藏",
+        "IN_REVIEW": "审核中",
+        "NOT_PUBLISHED": "未发布"
+      },
+      "sellerPanel": "前往卖家面板",
+      "fixRest": "修改其余物品（{count}）",
+      "sellMore": "出售更多物品",
+      "unclear": "结果不明"
+    },
+    "hidden": {
+      "NO_RESPONSE": "因未回应订单，你的上架信息已被隐藏",
+      "INVENTORY_PRIVATE": "你的 Steam 库存为私密",
+      "NOT_SELLING": "“我正在出售”已关闭",
+      "ORDER_LIMIT": "你的订单已达上限",
+      "SALES_BAN": "你目前被禁止出售",
+      "SELLER_REVIEW": "你的销售正在审核中",
+      "SELLER_REVIEW_REJECTED": "你的销售经审核未获批准",
+      "ACCOUNT_CONDITION": "你的账号目前不满足交易条件",
+      "MARKETPLACE_CLOSED": "市场已关闭",
+      "NO_SELLABLE_NETWORK": "你接受的网络均未开放",
+      "PAYOUT_ADDRESS_COOLDOWN": "你的收款地址仍在等待期内",
+      "CONGESTED": "因繁忙，暂时不接受新订单",
+      "ITEM_IN_SALE": "物品正处于进行中的销售",
+      "other": "目前对买家不可见"
+    },
+    "review": {
+      "PRICE": "价格与 Steam 价格相差很大，我们的团队会进行审核",
+      "PREVIOUSLY_REMOVED": "我们的团队曾移除此物品之前的上架信息，将再次审核",
+      "GENERAL": "我们的团队会进行审核"
+    },
+    "notPublished": {
+      "ITEM_NOT_IN_INVENTORY": "物品已不在你的库存中",
+      "ITEM_NOT_TRADEABLE": "处于 Steam 交易锁定中",
+      "ITEM_NOT_TRACEABLE": "无法验证交付（武器箱、印花、探员）",
+      "ITEM_IN_PRIVATE_SALE": "正处于进行中的私下交易",
+      "ITEM_ALREADY_LISTED": "已在出售中；价格未更改",
+      "PRICE_OUT_OF_RANGE": "价格超出允许范围",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "此价格没有可接受的开放网络",
+      "LISTING_LIMIT_REACHED": "你的上架数量已达上限",
+      "DUPLICATE_ITEM": "同一物品被提交两次，均未发布",
+      "STEAM_UNAVAILABLE": "Steam 未显示此物品，请稍后再试",
+      "UNEXPECTED_ERROR": "我们未能得知结果。重试前请先查看卖家面板",
+      "other": "此物品无法发布"
+    },
+    "refusal": {
+      "other": "你目前无法出售。请稍后再试或联系客服。",
+      "MARKET_SALES_BANNED": "你目前无法出售。过去 7 天内你有 3 个订单未完成。{hasTime, select, yes {禁令将于 {at} 自动解除（剩余 <time></time>）。} other {禁令到期后会自动解除。}}",
+      "SELLER_UNDER_REVIEW": "你的销售正在审核中。有结果时我们会通知你。",
+      "SELLER_REVIEW_REJECTED": "你的销售经审核未获批准，无法创建新的上架信息。如认为有误，请联系客服。",
+      "LISTING_LIMIT_REACHED": "{limit, plural, =0 {你的上架数量已达上限。} other {你最多可以有 # 个上架信息。}}请先移除一个。",
+      "SELLER_WALLET_ADDRESS_MISSING": "你在开放的网络上没有收款地址。请在个人资料中添加。",
+      "PAYOUT_ADDRESS_COOLDOWN_ACTIVE": "你最近更改了收款地址。出于安全考虑，<time></time>后才能上架。",
+      "MARKET_CONGESTED": "因繁忙，暂时不接受新订单；之后会自动开放。",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "出售前必须开启 Steam Mobile Authenticator。开启后，请在设置中重新保存你的交易链接。",
+      "STEAM_ACCOUNT_LIMITED": "你的 Steam 账号受限，无法交易。请在 Steam 上消费至少 5 美元后重试。",
+      "STEAM_ACCOUNT_TOO_NEW": "你的 Steam 账号注册时间太短，还不能交易。{days, plural, =0 {} other {请在 # 天后重试。}}",
+      "ACCOUNT_FLAGGED": "你的账号正在审核中，目前无法出售。",
+      "SANCTIONS_MATCH": "你的收款地址无法使用。请在个人资料中保存其他地址。",
+      "INVENTORY_PRIVATE": "你的 Steam 库存为私密。设为公开后会显示在此处。",
+      "INVENTORY_NOT_FOUND": "未在 Steam 上找到你的 CS2 库存。",
+      "STEAM_UNAVAILABLE": "Steam 目前没有响应。请稍后再试。",
+      "MARKET_BUSY": "目前繁忙，请在<time></time>后重试。",
+      "RATE_LIMIT_EXCEEDED": "你在短时间内请求过多。请在<time></time>后重试。",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} 目前在市场中已关闭。} other {你选择的网络目前在市场中已关闭。}}",
+      "MARKETPLACE_CLOSED": "市场目前已关闭。",
+      "ACCOUNT_SUSPENDED": "你的账号已被暂停，无法出售。",
+      "VALIDATION_ERROR": "无法识别该请求。请刷新页面后重试。"
+    }
   },
   "marketCheckout": {
-    "title": "确认购买"
+    "title": "确认购买",
+    "notFound": {
+      "title": "未找到此物品上架信息",
+      "description": "链接可能不完整或被改动过。",
+      "action": "返回市场"
+    },
+    "sellerPanel": "卖家面板",
+    "goToOrder": "查看订单",
+    "myOrders": "我的订单",
+    "settings": "前往设置",
+    "support": "联系客服",
+    "alreadyOrdered": "你已为此物品下单。",
+    "requestWithoutAnswer": "你已为此物品发送下单请求，但我们未能得知结果。查询不会产生第二个订单。",
+    "checkOrder": "查询结果",
+    "noOrder": "订单未生成。",
+    "mayHaveOrder": "目前我们无法确定你的订单是否已生成。重试不会产生第二个订单。",
+    "sameRequestNote": "你之前已为此订单发送过请求。再次点击不会产生第二个订单。",
+    "sending": "正在确认物品仍在卖家处…",
+    "checking": "正在查询你的订单是否已生成…",
+    "unresolved": "我们未能得知结果。再次下单前请先查看“我的订单”。重试不会产生第二个订单。",
+    "tryAgain": "重试",
+    "order": "下单",
+    "missing": {
+      "network": "请先选择网络。",
+      "tradeUrl": "下单前请填写并保存你的交易链接。",
+      "refund": "下单需要此网络上的退款地址。"
+    },
+    "network": {
+      "title": "网络"
+    },
+    "item": {
+      "title": "物品和卖家",
+      "seller": "卖家",
+      "pattern": "图案 {seed}"
+    },
+    "delivery": {
+      "title": "交付与退款",
+      "loadFailed": "无法加载你的个人资料。",
+      "tradeUrl": "你的 Steam 交易链接",
+      "tradeUrlNote": "物品会发送到此链接，即你个人资料中的链接。",
+      "refund": "你的退款地址",
+      "refundOn": "你的退款地址，{network}",
+      "chooseNetworkFirst": "选择网络后显示。",
+      "unknownNetwork": "请刷新页面后再为此网络添加地址。",
+      "change": "更改",
+      "saved": "已保存",
+      "changeWaits": "更改地址后，出于安全考虑，你在一段时间内无法下单。",
+      "cooldown": "你最近更改了退款地址。出于安全考虑，<time></time>后才能下单。",
+      "tradeUrlLabel": "粘贴你的交易链接",
+      "tradeUrlProblem": {
+        "EMPTY": "请填写你的交易链接。",
+        "FORMAT": "这不是 Steam 交易链接。",
+        "NOT_OWN": "此链接属于其他账号。请粘贴你自己的链接。"
+      },
+      "savedToProfile": "将保存到你的个人资料。",
+      "whereIsTradeUrl": "在 Steam 上查找我的链接",
+      "save": "保存",
+      "saving": "正在保存…",
+      "saveFailed": "保存失败。请稍后再试。",
+      "saveUnknown": "我们未能得知是否已保存。如果这里没有显示，请重试。",
+      "newAddressWait": "如果在此网络添加地址，出于安全考虑，你在 {hours} 小时内无法在此网络下单。",
+      "approvalNeeded": "你在此网络上没有退款地址。添加前需先通过 Steam 确认，之后会回到此页面。",
+      "approveOnSteam": "通过 Steam 确认并添加地址",
+      "goingToSteam": "正在前往 Steam…",
+      "addressInvalid": "此地址在该网络上无效。请检查后重新填写。",
+      "addressRefused": "此地址无法使用。请填写其他地址。",
+      "approvalOver": "Steam 确认已过期。请重新确认。"
+    },
+    "summary": {
+      "title": "付款摘要",
+      "price": "物品价格",
+      "commission": "佣金（{rate}）",
+      "networkFee": "网络费",
+      "noFee": "无",
+      "chooseNetwork": "取决于网络",
+      "total": "总计"
+    },
+    "notes": {
+      "noPaymentNow": "现在无需付款。如果卖家在 {approval} 分钟内确认，你有 {payment} 分钟付款。确认后不付款会降低你的评分。",
+      "exchange": "请提前在钱包中备好 USDT。首次从交易所提币可能需要 48–72 小时，而你的付款时间为 {payment} 分钟。"
+    },
+    "change": {
+      "price": "卖家更改了价格：{before} → {after} USDT。",
+      "commission": "佣金已变更：{before} → {after}。",
+      "networkFee": "网络费已变更：{before} → {after} USDT。",
+      "total": "新总计 {after} USDT（原为 {before} USDT）。",
+      "acceptPrice": "按新价格下单",
+      "acceptTotal": "按新总计下单",
+      "cancel": "取消"
+    },
+    "nextOffer": {
+      "title": "下一个报价",
+      "price": "价格",
+      "total": "总计",
+      "difference": "与上一报价的差额",
+      "open": "查看此报价",
+      "none": "目前没有其他人出售此物品。",
+      "backToMarket": "返回市场"
+    },
+    "refusal": {
+      "other": "你目前无法下单。请稍后再试或联系客服。",
+      "ORDER_TOTAL_CHANGED": "应付金额已变更。请查看新金额后重新确认。",
+      "LISTING_TAKEN": "此物品刚刚被他人买走。",
+      "LISTING_NOT_AVAILABLE": "此报价已不再出售。",
+      "LISTING_NOT_FOUND": "未找到此物品上架信息。",
+      "OWN_LISTING": "你不能购买自己上架的物品。",
+      "NETWORK_NOT_SELLABLE": "{hasNetwork, select, yes {{network} 目前不接受新订单。} other {你选择的网络目前不接受新订单。}}",
+      "MARKETPLACE_CLOSED": "市场目前已关闭。",
+      "BUYER_MARKET_BANNED": "你目前无法下新订单。过去 24 小时内你有多个订单未完成。<time></time>后恢复。你的私下交易不受影响。",
+      "OPEN_ORDER_LIMIT_REACHED": "{limit, plural, =0 {你的未完成订单已达上限。} other {你有 # 个未付款的订单。}}请先付款或取消一个，再下新订单。",
+      "ORDER_PENDING_WITH_SELLER": "你有一个订单正在等待此卖家确认。",
+      "BUY_ATTEMPT_LIMIT_REACHED": "你的尝试次数过多。请在<time></time>后重试。",
+      "BUYER_TRADE_URL_MISSING": "你没有已保存的交易链接，或链接已失效。请保存当前链接。",
+      "BUYER_REFUND_ADDRESS_MISSING": "你在此网络上没有退款地址。",
+      "MOBILE_AUTHENTICATOR_REQUIRED": "下单前必须开启 Steam Mobile Authenticator。开启后，请在设置中重新保存你的交易链接。",
+      "ACCOUNT_FLAGGED": "你的账号正在审核中，目前无法下单。",
+      "STEAM_ACCOUNT_LIMITED": "你的 Steam 账号受限，无法接收交易。请在 Steam 上消费至少 5 美元后重试。",
+      "STEAM_ACCOUNT_TOO_NEW": "你的 Steam 账号注册时间太短，还不能交易。{days, plural, =0 {} other {请在 # 天后重试。}}",
+      "WALLET_CHANGE_COOLDOWN_ACTIVE": "你最近更改了退款地址。出于安全考虑，等待期结束前无法下单。",
+      "SANCTIONS_MATCH": "你的退款地址无法使用。请在个人资料中保存其他地址。",
+      "INVALID_WALLET_ADDRESS": "你保存的退款地址无效。请在个人资料中更改。",
+      "NETWORK_MIN_AMOUNT_NOT_MET": "{hasNetwork, select, yes {此价格无法使用 {network}。} other {此价格无法使用你选择的网络。}}",
+      "STEAM_UNAVAILABLE": "无法通过 Steam 验证你的账号。这是暂时的，请稍后再试。",
+      "MARKET_BUSY": "目前繁忙，请在<time></time>后重试。",
+      "RATE_LIMIT_EXCEEDED": "你在短时间内请求过多。请在<time></time>后重试。",
+      "ORDER_REQUEST_IN_PROGRESS": "你之前的下单请求仍在处理中。",
+      "REQUEST_ID_REUSED": "此请求已用于其他订单。请核对信息后再次点击。",
+      "VALIDATION_ERROR": "无法识别该请求。请刷新页面后重试。",
+      "ACCOUNT_SUSPENDED": "你的账号已被暂停，无法下单。"
+    }
   },
   "marketOrder": {
-    "title": "订单"
+    "title": "订单",
+    "placed": {
+      "title": "订单已提交",
+      "description": "卖家有 {minutes} 分钟进行确认。现在无需付款。"
+    },
+    "soon": {
+      "title": "订单详情将显示在此处",
+      "description": "此页面尚未就绪。"
+    }
   },
   "marketSelling": {
     "title": "卖家面板"

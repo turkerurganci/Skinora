@@ -5,3 +5,4 @@ export { TosModal } from "./TosModal";
 export type { TosModalProps } from "./TosModal";
 
 export { TosRepromptGate } from "./TosRepromptGate";
+export { SuspendedScreen } from "./SuspendedScreen";

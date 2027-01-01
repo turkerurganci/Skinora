@@ -68,10 +68,7 @@ var steamSimulationReport = SteamSimulationGuard.Evaluate(builder.Configuration)
 
 // Serilog (T08 — sinks/format/labels driven by appsettings.json; secret masking
 // applied centrally via SecretMaskingEnricher per 09 §18.5)
-builder.Host.UseSerilog((context, config) =>
-    config.ReadFrom.Configuration(context.Configuration)
-          .Enrich.FromLogContext()
-          .Enrich.With<SecretMaskingEnricher>());
+builder.Host.UseSerilog((context, config) => HostLogging.Configure(config, context.Configuration));
 
 // DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>

@@ -17,16 +17,72 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { logoutRequest } = vi.hoisted(() => ({ logoutRequest: vi.fn() }));
 vi.mock("@/lib/api/auth", () => ({ logout: logoutRequest }));
 
-const { storeLogout } = vi.hoisted(() => ({ storeLogout: vi.fn() }));
+const { storeLogout, session } = vi.hoisted(() => ({
+  storeLogout: vi.fn(),
+  session: { accessToken: null as string | null },
+}));
 vi.mock("@/lib/stores/auth-store", () => ({
-  useAuthStore: { getState: () => ({ logout: storeLogout }) },
+  useAuthStore: { getState: () => ({ logout: storeLogout, accessToken: session.accessToken }) },
 }));
 
 const { signOut } = await import("./signOut");
+const { attemptFor, attemptsOn, rememberNetwork, settleAttempt, startAttempt } =
+  await import("@/lib/market/purchaseAttempt");
+const { writeSellDraft } = await import("@/lib/market/sellDraft");
 
 beforeEach(() => {
   logoutRequest.mockReset();
   storeLogout.mockReset();
+});
+
+/**
+ * T210 — pazar yerinin tarayıcıda tuttukları: satış taslağı, seçilen ağ, sipariş
+ * denemeleri. Çıkışta silinir; yalnız sonucu bilinmeyen sipariş isteği kalır.
+ */
+describe("signOut ve pazar yeri", () => {
+  const LISTING = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const terms = (totalAmount: string) => ({
+    price: "50.00",
+    commissionRate: 0.02,
+    commissionAmount: "1.00",
+    networkFeeAmount: "0.00",
+    totalAmount,
+  });
+  const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    logoutRequest.mockResolvedValue(undefined);
+    session.accessToken = tokenOf("u1");
+    storeLogout.mockImplementation(() => (session.accessToken = null));
+  });
+
+  it("taslak, seçilen ağ ve sonucu bilinen denemeler silinir", async () => {
+    writeSellDraft({
+      userId: "u1",
+      step: "price",
+      items: [{ assetId: "11", price: "50" }],
+      networks: null,
+    });
+    rememberNetwork(LISTING, "TRON");
+    settleAttempt(attemptFor("u1", LISTING, "TRON", terms("51.00")), "placed", "o1");
+    await signOut();
+    expect({ ...sessionStorage }).toEqual({});
+    expect(attemptsOn("u1", LISTING)).toEqual([]);
+  });
+
+  it("sonucu bilinmeyen istek kalır: yeniden girince aynı kimlikle sorulur", async () => {
+    const { attempt } = startAttempt(attemptFor("u1", LISTING, "TRON", terms("51.00")));
+    await signOut();
+    expect(attemptFor("u1", LISTING, "TRON", terms("51.00")).id).toBe(attempt.id);
+  });
+
+  it("başka hesabın denemesine dokunulmaz", async () => {
+    attemptFor("u2", LISTING, "TRON", terms("51.00"));
+    await signOut();
+    expect(attemptsOn("u2", LISTING)).toHaveLength(1);
+  });
 });
 
 describe("signOut", () => {

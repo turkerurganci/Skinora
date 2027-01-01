@@ -27,6 +27,8 @@ export interface ItemCardProps {
   disabled?: boolean;
   /** Kartın altında durum notu (ör. "Açık ilanda") — rozet yerine. */
   note?: ReactNode;
+  /** Seçilebilir kartın ziyaret kaydındaki adı (T210: pazar yeri kendi adını verir). */
+  track?: string;
   className?: string;
 }
 
@@ -63,6 +65,7 @@ export function ItemCard({
   onSelect,
   disabled,
   note,
+  track = "TX_CREATE_ITEM_SELECT",
   className,
 }: ItemCardProps) {
   const t = useTranslations("itemCard");
@@ -100,7 +103,7 @@ export function ItemCard({
     return (
       <button
         type="button"
-        data-track="TX_CREATE_ITEM_SELECT"
+        data-track={track}
         onClick={disabled ? undefined : () => onSelect?.(item)}
         aria-pressed={selected}
         aria-disabled={disabled || undefined}
