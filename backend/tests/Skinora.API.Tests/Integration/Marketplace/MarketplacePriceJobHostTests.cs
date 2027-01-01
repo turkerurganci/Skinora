@@ -201,6 +201,11 @@ public class MarketplacePriceJobInstancesTests(ITestOutputHelper output) : Integ
             .Enqueue<MarketplacePriceCheckJob>(job => job.Execute());
         await JobChainHost.WaitUntilAsync(
             () => Task.FromResult(_steam.Asked.Count == 7), TimeSpan.FromSeconds(50), "the backlog run did not start");
+        // Its last request is not its end: a look before that starts a run that finds the lock
+        // taken and is cancelled. Live, the recurring run asks 10 s later; here there is none.
+        await JobChainHost.WaitUntilAsync(
+            async () => await host.FinishedRunsAsync(typeof(MarketplacePriceCheckJob)) == 1,
+            TimeSpan.FromSeconds(50), "the backlog run did not end");
 
         var looked = Stopwatch.StartNew();
         scope.ServiceProvider.GetRequiredService<ISteamPriceRequests>().Request([product]);
