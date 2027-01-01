@@ -5,6 +5,7 @@ using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.Steam;
@@ -491,7 +492,7 @@ public sealed class TransactionCreationService : ITransactionCreationService
         // account may have been closed or suspended meanwhile. It is read again
         // with its row held until the commit, so a closing either counts this
         // transaction or is seen here (AccountRowLock, 02 §19).
-        var published = false;
+        TransactionCreatedEvent? staged = null;
         bool sellerMayTrade;
         try
         {
@@ -507,21 +508,22 @@ public sealed class TransactionCreationService : ITransactionCreationService
                     if (buyerId is { } id && accounts.GetValueOrDefault(id) is not { IsDeactivated: false })
                         transaction.BuyerId = null;
 
-                    // Once: a repeated attempt saves the message already staged.
-                    if (!published)
+                    // Once: a repeated attempt saves the message already staged, unless the
+                    // invited buyer closed their account between the two (T228). Then that
+                    // message is dropped and one without them takes its place.
+                    if (staged is null || staged.BuyerId != transaction.BuyerId)
                     {
-                        await _outbox.PublishAsync(
-                            new TransactionCreatedEvent(
-                                EventId: Guid.NewGuid(),
-                                TransactionId: transaction.Id,
-                                SellerId: sellerId,
-                                BuyerId: transaction.BuyerId,
-                                ItemName: transaction.ItemName,
-                                Price: price,
-                                Stablecoin: request.Stablecoin,
-                                OccurredAt: nowUtc),
-                            ct);
-                        published = true;
+                        if (staged is not null) Unstage(staged.EventId);
+                        staged = new TransactionCreatedEvent(
+                            EventId: Guid.NewGuid(),
+                            TransactionId: transaction.Id,
+                            SellerId: sellerId,
+                            BuyerId: transaction.BuyerId,
+                            ItemName: transaction.ItemName,
+                            Price: price,
+                            Stablecoin: request.Stablecoin,
+                            OccurredAt: nowUtc);
+                        await _outbox.PublishAsync(staged, ct);
                     }
 
                     await _db.SaveChangesAsync(ct);
@@ -597,6 +599,14 @@ public sealed class TransactionCreationService : ITransactionCreationService
             Body: response,
             ErrorCode: null,
             ErrorMessage: null);
+    }
+
+    /// <summary>Takes back a message this unit of work has staged and not saved.</summary>
+    private void Unstage(Guid eventId)
+    {
+        foreach (var message in _db.ChangeTracker.Entries<OutboxMessage>()
+                     .Where(m => m.Entity.Id == eventId).ToList())
+            message.State = EntityState.Detached;
     }
 
     /// <summary>
