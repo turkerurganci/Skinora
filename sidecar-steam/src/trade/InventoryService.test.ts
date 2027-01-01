@@ -60,7 +60,7 @@ interface FakeCEconItem {
   tradable: boolean;
   marketable: boolean;
   getImageURL?: () => string;
-  /** T122 runbook §5 — steamcommunity attaches these per asset when Steam sends them. */
+  /** T122 runbook §5 — the fetcher attaches these per asset when Steam sends them. */
   asset_properties?: Array<{
     propertyid?: number | string;
     name?: string;
@@ -178,7 +178,7 @@ describe('InventoryService (T67 — 08 §2.3)', () => {
     expect(fetcher.calls).toBe(2);
   });
 
-  it('reports PRIVATE (not an exception) when steamcommunity says the profile is private', async () => {
+  it('reports PRIVATE (not an exception) when the fetcher says the profile is private', async () => {
     const fetcher: InventoryFetcher = {
       async fetch() {
         throw new Error('This profile is private.');

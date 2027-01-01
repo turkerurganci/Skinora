@@ -26,8 +26,8 @@ import { InMemoryInventoryCache } from '../cache/InventoryCache.js';
  * the real termination rule.
  *
  * T224: until then these ran over the `steamcommunity` package, which
- * production had stopped using (F2). The package is gone; the staged Steam
- * answers and every expectation are unchanged.
+ * production had stopped using (F2). The package is gone; every earlier
+ * expectation is unchanged.
  *
  * Why it matters (T122 §4.2, finding B9): Steam omits `more_items` entirely on
  * the last page rather than sending `more_items: 0`. The reader terminates on
