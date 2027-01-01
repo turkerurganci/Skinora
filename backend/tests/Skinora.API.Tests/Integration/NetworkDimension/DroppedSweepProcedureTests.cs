@@ -67,7 +67,7 @@ public sealed class DroppedSweepProcedureTests : OutboundRowRetryScenario
         await RefusedAsync(51060, sweep, new(fill) { ["firstSeenAt"] = Now.AddHours(-23) });
         await RefusedAsync(51060, sweep, new(fill) { ["firstSeenAt"] = null });
         await RefusedAsync(51060, sweep, new(fill) { ["evidenceReadAt"] = Now.AddHours(1) });
-        await RefusedAsync(51061, sweep, new(fill) { ["tronSolidBlockAt"] = Now.AddHours(-20) });
+        await RefusedAsync(51061, sweep, new(fill) { ["tronSolidBlockAt"] = Now.AddHours(-25) });
         await RefusedAsync(51061, sweep, new(fill) { ["tronSolidBlockAt"] = null });
         await RefusedAsync(51063, sweep, new(fill) { ["firstSeenAt"] = Now.AddDays(-9) });
         await RefusedAsync(51004, sweep, new(fill) { ["approvedBy"] = Admin.Id });
