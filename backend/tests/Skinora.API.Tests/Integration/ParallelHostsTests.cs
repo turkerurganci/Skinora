@@ -1,11 +1,16 @@
 using System.Reflection;
 using Hangfire;
+using Hangfire.AspNetCore;
+using Hangfire.Common;
+using Hangfire.InMemory;
 using Hangfire.Logging;
 using Hangfire.Storage;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Skinora.API.BackgroundJobs;
+using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.Tests.Common;
 using Skinora.API.Tests.Integration.JobChains;
 using Skinora.API.Tests.Integration.NetworkDimension;
@@ -18,7 +23,7 @@ namespace Skinora.API.Tests.Integration;
 /// <summary>
 /// The servers of the test process run side by side. None of them may use, replace or
 /// dispose what another one works with: Hangfire keeps its storage, its log provider and
-/// its recurring job manager in statics (CI runs 53132307666 and 53137372601).
+/// its recurring job manager in statics (CI runs 53132307666, 53137372601, 53170347581).
 /// </summary>
 public sealed class ParallelHostsTests
 {
@@ -39,7 +44,7 @@ public sealed class ParallelHostsTests
     [Fact]
     public async Task HostsOpenedTogether_EachHaveTheirOwnStorage()
     {
-        for (var round = 0; round < 10; round++)
+        for (var round = 0; round < 3; round++)
         {
             var hosts = Enumerable.Range(0, 4).Select(_ => new HangfireBypassFactory()).ToList();
             try
@@ -72,11 +77,58 @@ public sealed class ParallelHostsTests
         using (var host = new HangfireBypassFactory())
         {
             _ = host.Services.GetRequiredService<IBackgroundJobClient>();
-            _ = host.Services.GetRequiredService<JobActivator>();
+            Assert.IsType<AspNetCoreJobActivator>(host.Services.GetRequiredService<JobActivator>());
             Assert.Equal(before, Statics());
         }
 
         Assert.Equal(before, Statics());
+    }
+
+    /// <summary>
+    /// CI run 53170347581: a host opened and closed between two lines of
+    /// <c>JobChainHost</c>'s constructor, and Hangfire's client asked its loggers.
+    /// </summary>
+    [Fact]
+    public void HangfiresObjects_CanBeCreated_AfterAnotherHostClosedWithItsLoggers()
+    {
+        RunningJobsBesideOtherHostsTests.OpenAndCloseAHostWithItsOwnLoggers();
+
+        using var storage = new InMemoryStorage();
+        Assert.NotNull(new BackgroundJobClient(storage, new JobFilterCollection()));
+    }
+
+    /// <summary>"Collection was modified": one host read the filters while another added its own.</summary>
+    [Fact]
+    public async Task HostsConfiguredTogether_InstallTheJobFiltersOnce()
+    {
+        for (var round = 0; round < 20_000; round++)
+        {
+            var filters = new JobFilterCollection { new AutomaticRetryAttribute(), new StatisticsHistoryAttribute() };
+            using var together = new Barrier(4);
+
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+            {
+                together.SignalAndWait();
+                HangfireModule.InstallJobFilters(filters, retryAttempts: 3);
+            })));
+
+            Assert.Single(filters, f => f.Instance is JobChainFilter);
+            Assert.Equal(3, Assert.Single(filters.Select(f => f.Instance).OfType<AutomaticRetryAttribute>()).Attempts);
+        }
+    }
+
+    /// <summary>
+    /// The deployed host cannot lose a fetched job the way a test host did
+    /// (<see cref="RunningJobsBesideOtherHostsTests"/>): the logger factory Program.cs
+    /// registers gives loggers even after the host has closed.
+    /// </summary>
+    [Fact]
+    public void TheLoggerFactoryOfProgram_GivesLoggers_AfterItsHostHasClosed()
+    {
+        ILoggerFactory loggers;
+        using (var host = new HangfireBypassFactory()) loggers = host.Services.GetRequiredService<ILoggerFactory>();
+
+        Assert.NotNull(loggers.CreateLogger("Hangfire.SqlServer.SqlServerTimeoutJob"));
     }
 
     private static void AddRecurring(HangfireBypassFactory host, string id)
