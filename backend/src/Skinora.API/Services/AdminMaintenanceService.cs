@@ -8,6 +8,7 @@ using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Realtime.Application;
 using Skinora.Realtime.Application.Contracts;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Timeouts;
@@ -49,6 +50,7 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
     private readonly IMemoryCache _cache;
     private readonly INotificationRealtimePublisher _realtime;
     private readonly IPlatformPublicService _platformPublic;
+    private readonly RestartRecoveryGate? _recovery;
 
     public AdminMaintenanceService(
         AppDbContext db,
@@ -57,8 +59,10 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         IAuditLogger audit,
         IMemoryCache cache,
         INotificationRealtimePublisher realtime,
-        IPlatformPublicService platformPublic)
+        IPlatformPublicService platformPublic,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _db = db;
         _freeze = freeze;
         _reconciler = reconciler;
@@ -130,6 +134,11 @@ public sealed class AdminMaintenanceService : IAdminMaintenanceService
         string? ipAddress,
         CancellationToken cancellationToken)
     {
+        // T226 (⚠ PARA) — a clock started now would get the whole outage added on top
+        // of its stored remainder. Asked before anything is read: once the gate is
+        // down it stays down, and what is read after that is already corrected.
+        if (_recovery?.IsPending == true) return MaintenanceOperationOutcome.RecoveryPending();
+
         // Resume the timeouts frozen by whatever reason is currently active.
         var currentType = await _db.Set<SystemSetting>()
             .AsNoTracking()

@@ -603,6 +603,7 @@
     "empty": "未找到交易。",
     "loadError": "无法加载交易。",
     "actionError": "操作无法完成。请重试。",
+    "recoveryPendingError": "平台刚刚重启，停机时间仍在补回。未做任何更改，冻结仍然有效；请几分钟后重试。",
     "columns": {
       "id": "ID",
       "item": "物品",

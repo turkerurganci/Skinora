@@ -7,9 +7,11 @@ using Microsoft.Extensions.Options;
 using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.BackgroundJobs.Timeouts;
 using Skinora.API.Monitoring;
+using Skinora.API.Services;
 using Skinora.API.Tests.Common;
 using Skinora.Platform.Application.Heartbeat;
 using Skinora.Shared.BackgroundJobs;
+using Skinora.Transactions.Application.Admin;
 using Skinora.Transactions.Application.Timeouts;
 
 namespace Skinora.API.Tests.Integration.JobChains;
@@ -54,13 +56,16 @@ public sealed class JobChainCompositionTests
             scope.ServiceProvider.GetRequiredService<IDeadlineScannerJob>(),
             scope.ServiceProvider.GetRequiredService<ITimeoutExecutor>(),
             ReconcilerOf(scope.ServiceProvider.GetRequiredService<IPlatformHealthProbeJob>()),
+            scope.ServiceProvider.GetRequiredService<IAdminTransactionService>(),
+            scope.ServiceProvider.GetRequiredService<IAdminMaintenanceService>(),
         ];
         Assert.All(users, user => Assert.Same(gate, Field(user, "_recovery")));
 
         static object ReconcilerOf(object probe) => Field(probe, "_reconciler")!;
-        static object? Field(object owner, string name) =>
-            owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
     }
+
+    private static object? Field(object owner, string name) =>
+        owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
 
     private sealed class Factory : HangfireBypassFactory
     {

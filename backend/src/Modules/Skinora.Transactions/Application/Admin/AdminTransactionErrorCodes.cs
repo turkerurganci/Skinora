@@ -24,4 +24,8 @@ public static class AdminTransactionErrorCodes
     // T172l (S4-1) — RowVersion conflict on commit: the transaction changed
     // meanwhile (concurrent AD32, dispute or hold); nothing was written.
     public const string TransactionChangedConcurrently = "TRANSACTION_CHANGED_CONCURRENTLY";
+
+    // T226 (⚠ PARA) — no clock is started while the time the platform was down
+    // still has to be given back (05 §4.4); also AD31, the maintenance close.
+    public const string RestartRecoveryPending = "RESTART_RECOVERY_PENDING";
 }

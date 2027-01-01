@@ -597,7 +597,7 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await using var db = OpenContext(interceptor);
         using var cache = new MemoryCache(new MemoryCacheOptions());
         await action(new AdminMaintenanceService(
-            db, BuildFreeze(db), BuildReconciler(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState()));
+            db, BuildFreeze(db), BuildReconciler(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState(), _recovery));
     }
 
     private async Task<int> RunRestartRecoveryAsync()

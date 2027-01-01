@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.Monitoring;
 using Skinora.API.Outbox;
+using Skinora.API.Services;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Enums;
@@ -405,6 +406,136 @@ public partial class FrozenTimeoutReleaseTests
                 Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
             }
         }
+    }
+
+    // ==================== Açılıştaki telafi beklerken çözme ====================
+
+    /// <summary>
+    /// T226 — telafi hata verip beklerken bekletme kalkmaz: kalksaydı telafi, saklı süreyle
+    /// kurulan sona kesintiyi bir kez daha eklerdi (ölçüm: 45 dk yerine 2 sa 45 dk).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Hold_Is_Not_Released_While_A_Recovery_Is_Pending(bool heldBeforeTheOutage)
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        if (heldBeforeTheOutage) await HoldAsync(transaction);
+        await GoDownAsync(heldBeforeTheOutage ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(20));
+        if (!heldBeforeTheOutage) await HoldAsync(transaction); // koymak engellenmez
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var before = await ReadAsync(transaction);
+        var audits = (await AuditsAsync(_ => true)).Count;
+
+        var refused = await TryReleaseHoldAsync(transaction, EmergencyHoldReleaseAction.RESUME);
+
+        Assert.Equal(ReleaseEmergencyHoldStatus.RecoveryPending, refused.Status);
+        Assert.Equal("RESTART_RECOVERY_PENDING", refused.ErrorCode);
+        Assert.Equal(before.RowVersion, (await ReadAsync(transaction)).RowVersion);
+        Assert.Equal(audits, (await AuditsAsync(_ => true)).Count);
+
+        await FinishRecoveryAsync();
+        await ReleaseHoldAsync(transaction);
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Maintenance_Is_Not_Closed_While_A_Recovery_Is_Pending(bool openedBeforeTheOutage)
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        if (openedBeforeTheOutage) await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        await GoDownAsync(openedBeforeTheOutage ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(20));
+        if (!openedBeforeTheOutage) await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var before = await ReadAsync(transaction);
+        var audits = (await AuditsAsync(_ => true)).Count;
+
+        MaintenanceOperationOutcome? refused = null;
+        await WithMaintenanceServiceAsync(async s => refused = await s.ResumeAsync(_user.Id, null, CancellationToken.None));
+
+        Assert.Equal(MaintenanceOperationStatus.RecoveryPending, refused!.Status);
+        Assert.Equal(before.RowVersion, (await ReadAsync(transaction)).RowVersion);
+        Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+        Assert.Equal(audits, (await AuditsAsync(_ => true)).Count);
+
+        await FinishRecoveryAsync();
+        await CloseMaintenanceAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    /// <summary>T226 — işlemi bitiren yollar dondurmayı da bitirir ama süre kurmaz; telafi onlara dokunmaz.</summary>
+    [Theory]
+    [InlineData("release and cancel")]
+    [InlineData("cancel")]
+    [InlineData("refund")]
+    public async Task A_Frozen_Row_That_Ends_While_A_Recovery_Is_Pending_Gets_No_Time(string how)
+    {
+        var transaction = await AddDeliveryAsync(BlockchainNetwork.TRON);
+        if (how == "release and cancel") await HoldAsync(transaction);
+        else await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        await GoDownAsync(TimeSpan.FromHours(2));
+
+        switch (how)
+        {
+            case "release and cancel":
+                var released = await TryReleaseHoldAsync(transaction, EmergencyHoldReleaseAction.CANCEL);
+                Assert.Equal(ReleaseEmergencyHoldStatus.Released, released.Status);
+                break;
+            case "cancel":
+                await using (var db = OpenContext())
+                {
+                    var outcome = await BuildAdmin(db).CancelAsync(
+                        _user.Id, transaction, new AdminCancelTransactionRequest("İnceleme bitti, iptal"), null, CancellationToken.None);
+                    Assert.Equal(AdminCancelTransactionStatus.Cancelled, outcome.Status);
+                }
+                break;
+            default:
+                await using (var db = OpenContext())
+                {
+                    var row = await db.Set<Transaction>().SingleAsync(t => t.Id == transaction);
+                    new TransactionStateMachine(row).Fire(
+                        TransactionTrigger.AdminResolveRefund, new CancellationContext("İtiraz alıcı lehine"));
+                    await db.SaveChangesAsync();
+                }
+                break;
+        }
+
+        var ended = await ReadAsync(transaction);
+        Assert.Null(ended.TimeoutFrozenAt);
+        Assert.Equal(0, await FinishRecoveryAsync());
+        Assert.Equal(ended.RowVersion, (await ReadAsync(transaction)).RowVersion);
+    }
+
+    /// <summary>T226 — ödeme onayı ağ kesintisinin dondurmasını bitirir; yeni süre kesintiyi almaz.</summary>
+    [Fact]
+    public async Task A_Payment_That_Ends_The_Freeze_While_A_Recovery_Is_Pending_Opens_Only_Its_Own_Window()
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron, t =>
+        {
+            t.BuyerTradeUrl = "https://steamcommunity.com/tradeoffer/new/?partner=1&token=AbCdEfGh";
+            t.SellerReadyConfirmedAt = NowUtc;
+        });
+        await EnterOutageAsync(PlatformComponents.BlockchainTron);
+        await GoDownAsync(TimeSpan.FromHours(2));
+
+        DateTime deadline;
+        await using (var db = OpenContext())
+        {
+            var scheduling = new TimeoutSchedulingService(db, _scheduler, _clock);
+            var row = await db.Set<Transaction>().SingleAsync(t => t.Id == transaction);
+            new TransactionStateMachine(row).Fire(TransactionTrigger.ConfirmPayment);
+            row.PaymentReceivedAt = NowUtc; // durum makinesi gerçek saati yazar
+            deadline = await scheduling.ArmDeliveryDeadlineAsync(transaction, CancellationToken.None);
+            await db.SaveChangesAsync();
+        }
+        Assert.Null((await ReadAsync(transaction)).TimeoutFrozenAt);
+
+        var waited = TimeSpan.FromMinutes(3);
+        _clock.Advance(waited);
+        await FinishRecoveryAsync();
+        Assert.Equal(deadline + waited, (await ReadAsync(transaction)).DeliveryDeadline);
     }
 
     // ==================== Çözme ile bakım açılışının yarışı ====================
@@ -821,10 +952,33 @@ public partial class FrozenTimeoutReleaseTests
         Assert.Equal(ReleaseEmergencyHoldStatus.Released, outcome.Status);
     }
 
+    private async Task<ReleaseEmergencyHoldOutcome> TryReleaseHoldAsync(Guid id, EmergencyHoldReleaseAction action)
+    {
+        await using var db = OpenContext();
+        return await BuildAdmin(db).ReleaseEmergencyHoldAsync(
+            _user.Id, id, new ReleaseEmergencyHoldRequest(action, "İnceleme bitti"), null, CancellationToken.None);
+    }
+
+    /// <summary>Backend bu kadar kapalı kalır; açılıştaki ilk telafi denemesi hata vermiştir.</summary>
+    private async Task GoDownAsync(TimeSpan downtime)
+    {
+        await StampHeartbeatAsync();
+        _clock.Advance(downtime);
+        RestartBackend();
+        _recovery.IsPending = true;
+    }
+
+    private async Task<int> FinishRecoveryAsync()
+    {
+        var extended = await RunRestartRecoveryAsync();
+        _recovery.IsPending = false;
+        return extended;
+    }
+
     private AdminTransactionService BuildAdmin(AppDbContext db) =>
         new(db, Mock.Of<IOutboxService>(), new AuditLogger(db, _clock),
             new TimeoutSchedulingService(db, _scheduler, _clock), BuildFreeze(db),
-            Mock.Of<IPostCancelMonitorStarter>(), _clock, freezeSources: BuildReconciler(db));
+            Mock.Of<IPostCancelMonitorStarter>(), _clock, freezeSources: BuildReconciler(db), recovery: _recovery);
 
     /// <summary>Veritabanının <c>READ_COMMITTED_SNAPSHOT</c> ayarı; EF'in kendi yarattığı veritabanında açıktır.</summary>
     private async Task SetSnapshotReadsAsync(bool enabled)

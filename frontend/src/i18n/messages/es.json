@@ -603,6 +603,7 @@
     "empty": "No se encontraron transacciones.",
     "loadError": "No se pudieron cargar las transacciones.",
     "actionError": "No se pudo completar la acción. Inténtalo de nuevo.",
+    "recoveryPendingError": "La plataforma acaba de reiniciarse y todavía se está devolviendo el tiempo perdido. No se ha cambiado nada y la retención sigue activa; inténtalo de nuevo en unos minutos.",
     "columns": {
       "id": "ID",
       "item": "Artículo",

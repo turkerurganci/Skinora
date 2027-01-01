@@ -210,6 +210,9 @@ public sealed class AdminTransactionsController : ControllerBase
             ReleaseEmergencyHoldStatus.CannotCancelDeliveredHold => UnprocessableEntity(
                 ReleaseEnvelope(outcome)),
 
+            ReleaseEmergencyHoldStatus.RecoveryPending => StatusCode(
+                StatusCodes.Status503ServiceUnavailable, ReleaseEnvelope(outcome)),
+
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
     }
