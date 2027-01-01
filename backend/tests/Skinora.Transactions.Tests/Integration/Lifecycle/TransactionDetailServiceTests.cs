@@ -525,6 +525,46 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         Assert.Null(outcome.Body!.Refund);
     }
 
+    // ---------- T229: cancelInfo speaks for the refund row, not for the payment ----------
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(BlockchainTransactionStatus.PENDING, false)]
+    [InlineData(BlockchainTransactionStatus.DETECTED, false)]
+    [InlineData(BlockchainTransactionStatus.FAILED, false)]
+    [InlineData(BlockchainTransactionStatus.CONFIRMED, true)]
+    public async Task CancelInfo_PaymentRefunded_Only_Once_The_Refund_Is_Final_On_Chain(
+        BlockchainTransactionStatus? refund, bool refunded)
+    {
+        var transaction = await CreatePaidAndCancelledAsync(refund);
+
+        foreach (var (id, steamId) in new[] { (_buyer.Id, BuyerSteamId), (_seller.Id, SellerSteamId) })
+        {
+            var outcome = await BuildSut().GetAsync(transaction.Id, id, steamId, CancellationToken.None);
+            Assert.Equal(refunded, outcome.Body!.CancelInfo!.PaymentRefunded);
+        }
+    }
+
+    private async Task<Transaction> CreatePaidAndCancelledAsync(BlockchainTransactionStatus? refund)
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.CANCELLED_SELLER, buyerId: _buyer.Id);
+        await Context.Set<Transaction>().Where(t => t.Id == transaction.Id).ExecuteUpdateAsync(
+            u => u.SetProperty(t => t.PaymentReceivedAt, _clock.GetUtcNow().UtcDateTime.AddHours(-1)));
+        if (refund is null) return transaction;
+
+        await AddConfirmedRefundAsync(transaction.Id, netAmount: 100m, gasSnapshot: 2m);
+        if (refund == BlockchainTransactionStatus.CONFIRMED) return transaction;
+        await Context.Set<BlockchainTransaction>()
+            .Where(b => b.TransactionId == transaction.Id && b.Type == BlockchainTransactionType.BUYER_REFUND)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(b => b.Status, refund.Value)
+                .SetProperty(b => b.ConfirmedAt, (DateTime?)null)
+                .SetProperty(b => b.BlockNumber, (long?)null)
+                .SetProperty(b => b.ConfirmationCount, 0)
+                .SetProperty(b => b.TxHash, b => refund == BlockchainTransactionStatus.DETECTED ? b.TxHash : null));
+        return transaction;
+    }
+
     private async Task AddConfirmedRefundAsync(Guid transactionId, decimal netAmount, decimal gasSnapshot)
     {
         Context.Set<BlockchainTransaction>().Add(new BlockchainTransaction
