@@ -128,8 +128,8 @@ public static class HangfireModule
     }
 
     /// <summary>
-    /// T223 (⚠ PARA) — the keeper of the self-rescheduling jobs and of every
-    /// delayed job (<see cref="JobChainKeeper"/>). Registered after the processing
+    /// T223 / T226 (⚠ PARA) — the keeper of the self-rescheduling jobs and of every
+    /// delayed and recurring job (<see cref="JobChainKeeper"/>). Registered after the processing
     /// server, hence after restart recovery: it queues overdue jobs, and those must
     /// not run against deadlines the recovery has not extended yet.
     /// </summary>
@@ -142,6 +142,7 @@ public static class HangfireModule
         // Factories: the endpoint tests build this host without Hangfire's storage,
         // and a type registration would fail the container's validation there.
         services.AddSingleton(sp => ActivatorUtilities.CreateInstance<DelayedJobRescuer>(sp));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<RecurringJobRescuer>(sp));
         services.AddSingleton(sp => ActivatorUtilities.CreateInstance<JobChainKeeper>(sp));
         services.AddHostedService<JobChainKeeperService>();
         return services;

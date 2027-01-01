@@ -15,7 +15,7 @@ import {
 import { logger } from './logger.js';
 import { configureWebhookSecret } from './webhook/WebhookClient.js';
 import { CredentialError, loadProviderCredentials } from './config/providerCredentials.js';
-import { publishTronGridDailyRequestBudget } from './metrics.js';
+import { publishAlarmCountersAtZero, publishTronGridDailyRequestBudget } from './metrics.js';
 import { correlationMiddleware } from './api/middleware.js';
 import { createRouter } from './api/routes.js';
 import { WalletManager } from './wallet/WalletManager.js';
@@ -283,6 +283,9 @@ logger.info(
       ? 'Energy delegation: the hot wallet holds its own stake (STAKE_ACCOUNT_ADDRESS unset)'
       : 'Energy delegation: stake account, signed by the hot wallet key through an active permission',
 );
+
+// T226 — before anything can be refused or scraped (metrics.ts).
+publishAlarmCountersAtZero();
 
 // T139-ActiveMonitorQuotaAlarm — the two cadences and the budget the
 // tron-quota-projection alert divides by, read back from the objects that use

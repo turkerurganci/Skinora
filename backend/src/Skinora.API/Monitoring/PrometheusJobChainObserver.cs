@@ -5,7 +5,8 @@ namespace Skinora.API.Monitoring;
 
 /// <summary>
 /// T223 (⚠ PARA) — the series behind <c>job-chain-stopped</c>,
-/// <c>outbox-not-draining</c> and <c>job-scheduler-stalled</c>. The alarms go
+/// <c>outbox-not-draining</c>, <c>job-scheduler-stalled</c> and (T226)
+/// <c>recurring-job-closed</c>. The alarms go
 /// Prometheus → Grafana → Telegram / e-mail; none of it passes through the outbox
 /// or a Hangfire job, the two things they report on.
 /// <para>
@@ -36,17 +37,34 @@ public sealed class PrometheusJobChainObserver : IJobChainObserver
         "1 while Hangfire's scheduler (label scheduler: delayed, recurring) leaves due jobs unqueued, 0 otherwise",
         new GaugeConfiguration { LabelNames = ["scheduler"], SuppressInitialValue = true });
 
+    public static readonly Counter RecurringRescued = Metrics.CreateCounter(
+        "skinora_backend_recurring_job_rescued_total",
+        "Recurring Hangfire jobs queued by the keeper (reason=late: left unqueued; reason=closed: switched off after repeated errors)",
+        new CounterConfiguration { LabelNames = ["reason"] });
+
+    // A time, not a counter: it needs no series per job beforehand, and a job
+    // that stays closed keeps the alarm up (see PrometheusAdminMoneyAlarmObserver).
+    public static readonly Gauge RecurringClosed = Metrics.CreateGauge(
+        "skinora_backend_recurring_job_closed_last_seconds",
+        "Unix time the keeper last found this recurring job switched off by Hangfire",
+        new GaugeConfiguration { LabelNames = ["recurring_job"] });
+
     public static readonly Gauge OldestPending = Metrics.CreateGauge(
         "skinora_backend_outbox_oldest_pending_timestamp_seconds",
         "Unix time the oldest PENDING outbox row was written; 0 = none waiting",
         new GaugeConfiguration { SuppressInitialValue = true });
 
-    public PrometheusJobChainObserver()
+    private readonly TimeProvider _clock;
+
+    public PrometheusJobChainObserver(TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         // Counters start at 0, so the first event is an increase Prometheus sees.
         foreach (var chain in JobChain.All) Revived.WithLabels(chain.Name);
         Rescued.WithLabels("overdue");
         Rescued.WithLabels("failed");
+        RecurringRescued.WithLabels("late");
+        RecurringRescued.WithLabels("closed");
     }
 
     public void ChainLastRun(string chain, DateTime at) => LastRun.WithLabels(chain).Set(Unix(at));
@@ -62,6 +80,13 @@ public sealed class PrometheusJobChainObserver : IJobChainObserver
 
     public void RecurringScheduler(bool stalled) =>
         SchedulerStalled.WithLabels("recurring").Set(stalled ? 1 : 0);
+
+    public void RecurringJobs(RecurringJobRescueResult result)
+    {
+        RecurringRescued.WithLabels("late").Inc(result.Queued);
+        RecurringRescued.WithLabels("closed").Inc(result.Reopened);
+        foreach (var job in result.Closed) RecurringClosed.WithLabels(job).Set(Unix(_clock.GetUtcNow().UtcDateTime));
+    }
 
     public void OutboxOldestPending(DateTime? writtenAt) => OldestPending.Set(writtenAt is { } at ? Unix(at) : 0);
 

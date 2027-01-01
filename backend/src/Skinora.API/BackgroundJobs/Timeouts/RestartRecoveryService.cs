@@ -20,10 +20,17 @@ namespace Skinora.API.BackgroundJobs.Timeouts;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The recovery pass runs once at startup, before
+/// The recovery pass runs at startup, before
 /// <see cref="TimeoutSchedulerStartupHook"/> primes the heartbeat and scanner
-/// chains. Frozen transactions (<c>TimeoutFrozenAt != null</c> or
-/// <c>IsOnHold</c>) are skipped — their resume is owned by T50.
+/// chains, and is repeated there until it succeeds. Transactions already frozen
+/// when the platform went down are skipped — their resume is owned by T50.
+/// </para>
+/// <para>
+/// T226 (⚠ PARA) — deadlines, audit row and <c>LastHeartbeat</c> commit together:
+/// a pass that fails halfway has changed nothing, so its repetition cannot count
+/// the outage twice. Between two attempts the platform is up, so a transaction may
+/// enter a phase or be frozen in that time; <see cref="ClockStoodStillFrom"/> and
+/// <see cref="RestoreRemainderAsync"/> give each exactly what it lost.
 /// </para>
 /// <para>
 /// The implementation lives in Skinora.API rather than in
@@ -79,6 +86,8 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
             return new RestartRecoveryResult(outage, false, 0, 0);
         }
 
+        await using var dbTx = await _db.Database.BeginTransactionAsync(cancellationToken);
+
         // Every state that carries a live deadline in the 06 §3.5 matrix — the
         // outage skew has to be added back to all of them, not just the two
         // whose names survived the P2P rename. ACCEPTED holds
@@ -98,24 +107,29 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
                         && t.TimeoutFrozenAt == null
                         && activeStates.Contains(t.Status))
             .ToListAsync(cancellationToken);
+        var approvedAt = await ReadApprovalsAsync(actives, heartbeat.LastHeartbeat, cancellationToken);
 
         var rescheduledPaymentJobs = 0;
         foreach (var transaction in actives)
         {
+            var lost = now - ClockStoodStillFrom(transaction, approvedAt, heartbeat.LastHeartbeat, now);
             if (transaction.AcceptDeadline.HasValue)
-                transaction.AcceptDeadline = transaction.AcceptDeadline.Value + outage;
+                transaction.AcceptDeadline = transaction.AcceptDeadline.Value + lost;
             if (transaction.SellerConfirmDeadline.HasValue)
-                transaction.SellerConfirmDeadline = transaction.SellerConfirmDeadline.Value + outage;
+                transaction.SellerConfirmDeadline = transaction.SellerConfirmDeadline.Value + lost;
             if (transaction.PaymentDeadline.HasValue)
-                transaction.PaymentDeadline = transaction.PaymentDeadline.Value + outage;
+                transaction.PaymentDeadline = transaction.PaymentDeadline.Value + lost;
             if (transaction.DeliveryDeadline.HasValue)
-                transaction.DeliveryDeadline = transaction.DeliveryDeadline.Value + outage;
+                transaction.DeliveryDeadline = transaction.DeliveryDeadline.Value + lost;
         }
 
-        // Persist deadline extensions before re-issuing the per-tx Hangfire
-        // jobs so the re-scheduled job sees the new PaymentDeadline value when
-        // it later calls back into the executor.
-        if (actives.Count > 0) await _db.SaveChangesAsync(cancellationToken);
+        await RestoreRemainderAsync(activeStates, heartbeat.LastHeartbeat, now, cancellationToken);
+
+        // Written before the per-tx Hangfire jobs are re-issued: a write the
+        // database refuses must not leave new jobs behind on every attempt.
+        heartbeat.LastHeartbeat = now;
+        heartbeat.UpdatedAt = now;
+        await _db.SaveChangesAsync(cancellationToken);
 
         foreach (var transaction in actives.Where(t => t.Status == TransactionStatus.SELLER_CONFIRMED))
         {
@@ -145,8 +159,7 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         // audited (the automatic counterpart of the manual MAINTENANCE_MODE_CHANGED
         // downtime trail). One summary row per recovery pass; SYSTEM actor; the
         // heartbeat singleton that drove the outage calculation is the entity.
-        // Staged on the change tracker and committed by the heartbeat SaveChanges
-        // below so the audit row is atomic with the recovery write.
+        // Committed with the deadlines and the heartbeat.
         await _auditLogger.LogAsync(
             new AuditLogEntry(
                 UserId: null,
@@ -165,9 +178,8 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
                 IpAddress: null),
             cancellationToken);
 
-        heartbeat.LastHeartbeat = now;
-        heartbeat.UpdatedAt = now;
         await _db.SaveChangesAsync(cancellationToken);
+        await dbTx.CommitAsync(cancellationToken);
 
         _logger.LogInformation(
             "Restart recovery extended {ExtendedCount} transaction deadline(s) by {OutageSeconds}s "
@@ -175,5 +187,66 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
             actives.Count, (long)outage.TotalSeconds, rescheduledPaymentJobs);
 
         return new RestartRecoveryResult(outage, true, actives.Count, rescheduledPaymentJobs);
+    }
+
+    /// <summary>
+    /// When the platform went down, or the start of the phase if that is later: a
+    /// phase entered between two attempts (T226) did not live through the outage.
+    /// </summary>
+    private static DateTime ClockStoodStillFrom(
+        Transaction transaction, Dictionary<Guid, DateTime> approvedAt, DateTime wentDownAt, DateTime now)
+    {
+        DateTime? phaseStart = transaction.Status switch
+        {
+            // A flagged listing gets its acceptance window from the admin's approval.
+            TransactionStatus.CREATED =>
+                approvedAt.TryGetValue(transaction.Id, out var approval) ? approval : transaction.CreatedAt,
+            TransactionStatus.ACCEPTED => transaction.AcceptedAt,
+            TransactionStatus.SELLER_CONFIRMED => transaction.SellerReadyConfirmedAt,
+            TransactionStatus.PAYMENT_RECEIVED => transaction.PaymentReceivedAt,
+            _ => null,
+        };
+        return phaseStart is { } start && start > wentDownAt && start <= now ? start : wentDownAt;
+    }
+
+    /// <summary>
+    /// When the listings among <paramref name="rows"/> that were approved after
+    /// <paramref name="wentDownAt"/> left FLAGGED (06 §3.6). Read after the rows: the
+    /// approval commits both together, so a row seen as CREATED has its record here.
+    /// </summary>
+    private async Task<Dictionary<Guid, DateTime>> ReadApprovalsAsync(
+        List<Transaction> rows, DateTime wentDownAt, CancellationToken cancellationToken)
+    {
+        var listings = rows.Where(t => t.Status == TransactionStatus.CREATED).Select(t => t.Id).ToList();
+        if (listings.Count == 0) return [];
+        return await _db.Set<TransactionHistory>()
+            .Where(h => listings.Contains(h.TransactionId)
+                        && h.PreviousStatus == TransactionStatus.FLAGGED
+                        && h.NewStatus == TransactionStatus.CREATED
+                        && h.CreatedAt > wentDownAt)
+            .GroupBy(h => h.TransactionId)
+            .Select(g => new { g.Key, At = g.Max(h => h.CreatedAt) })
+            .ToDictionaryAsync(a => a.Key, a => a.At, cancellationToken);
+    }
+
+    /// <summary>
+    /// A clock stopped while the pass was being repeated (an outage, a maintenance or
+    /// a hold) stored what was left of a deadline that did not count the outage yet.
+    /// </summary>
+    private async Task RestoreRemainderAsync(
+        TransactionStatus[] activeStates, DateTime wentDownAt, DateTime now, CancellationToken cancellationToken)
+    {
+        var stoppedSince = wentDownAt.AddSeconds(_options.RecoveryThresholdSeconds);
+        var stopped = await _db.Set<Transaction>()
+            .Where(t => !t.IsDeleted && t.TimeoutFrozenAt >= stoppedSince && activeStates.Contains(t.Status))
+            .ToListAsync(cancellationToken);
+        var approvedAt = await ReadApprovalsAsync(stopped, wentDownAt, cancellationToken);
+        foreach (var transaction in stopped)
+        {
+            var from = ClockStoodStillFrom(transaction, approvedAt, wentDownAt, now);
+            if (from >= transaction.TimeoutFrozenAt) continue; // stored with the whole new phase
+            transaction.TimeoutRemainingSeconds = TimeoutFreezeService.ComputeRemainingSeconds(
+                TimeoutFreezeService.GetActiveDeadline(transaction), from);
+        }
     }
 }

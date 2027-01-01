@@ -604,6 +604,7 @@
     "empty": "İşlem bulunamadı.",
     "loadError": "İşlemler yüklenemedi.",
     "actionError": "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
+    "recoveryPendingError": "Platform yeni açıldı, kapalı kalınan süre işlemlere hâlâ ekleniyor. Hiçbir şey değişmedi, hold sürüyor; birkaç dakika sonra tekrar deneyin.",
     "columns": {
       "id": "ID",
       "item": "Eşya",

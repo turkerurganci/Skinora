@@ -1,5 +1,6 @@
 import client from 'prom-client';
 import type { Request, Response } from 'express';
+import type { DepositRefundRefusal } from './transfer/DepositRefundLimit.js';
 
 // prom-client stores its default registry in module-level state. Under
 // vitest's `singleFork: true` pool, multiple test files share the process
@@ -230,6 +231,26 @@ export const depositRefundDailyLimitUsdt = getOrCreateGauge({
   name: 'skinora_blockchain_deposit_refund_daily_limit_usdt',
   help: 'Configured 24-hour deposit refund cap, USDT',
 });
+
+/** Every reason a deposit refund is refused for (a new one does not compile without its series). */
+const DEPOSIT_REFUND_REFUSALS: Record<DepositRefundRefusal, true> = {
+  DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED: true,
+  DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED: true,
+  DEPOSIT_REFUND_LEDGER_UNAVAILABLE: true,
+};
+
+/**
+ * T226 (⚠ PARA görünürlüğü) — publishes the labelled counters the TRON alerts
+ * read at 0. `increase()` sees only the change between two samples: a series
+ * born at 1 has no change, so the first event after a start would not raise its
+ * alarm. Counters without labels start at 0 by themselves. Same rule as in the
+ * Ethereum service; alertRuleWiring.test.ts keeps the list complete.
+ */
+export function publishAlarmCountersAtZero(): void {
+  for (const reason of Object.keys(DEPOSIT_REFUND_REFUSALS)) {
+    depositRefundLimitRefusalsTotal.inc({ reason }, 0);
+  }
+}
 
 export function metricsHandler(_req: Request, res: Response): void {
   client.register

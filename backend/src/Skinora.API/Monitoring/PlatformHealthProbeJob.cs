@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Skinora.Platform.Application.Audit;
 using Skinora.Shared.Domain.Seed;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
@@ -80,7 +81,8 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
         AppDbContext db,
         TimeProvider clock,
         IOptions<HealthProbeOptions> options,
-        ILogger<PlatformHealthProbeJob> logger)
+        ILogger<PlatformHealthProbeJob> logger,
+        RestartRecoveryGate? recovery = null)
     {
         _healthClient = healthClient;
         _state = state;
@@ -92,7 +94,7 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
         _options = options.Value;
         _logger = logger;
         // Built here on purpose: it shares this run's context and has no other user.
-        _reconciler = new FrozenTimeoutReconciler(db, freeze, auditLogger, state, logger);
+        _reconciler = new FrozenTimeoutReconciler(db, freeze, auditLogger, state, logger, recovery);
     }
 
     public async Task ProbeAsync()

@@ -91,6 +91,17 @@ public sealed class OutgoingTransferDispatchJob
     /// <summary>T220 — money alarm kind (<see cref="IAdminMoneyAlarmObserver"/>).</summary>
     public const string SweepWaitAlarmKind = "refund-waits-for-sweep";
 
+    /// <summary>
+    /// T226 (⚠ PARA) — money alarm kind: the TRON service signs with another hot
+    /// wallet than the one this backend wrote on the row. Nothing leaves until a
+    /// person acts, and TRON has no oldest-pending-row alarm to say so
+    /// (Ethereum: <c>outbound-transfer-stuck</c>).
+    /// </summary>
+    public const string TronWalletMismatchAlarmKind = "tron-hot-wallet-mismatch";
+
+    /// <summary>The chain service's refusal behind <see cref="TronWalletMismatchAlarmKind"/> (08 §3.7.7).</summary>
+    private const string WalletMismatchCode = "HOT_WALLET_MISMATCH";
+
     private static readonly BlockchainTransactionType[] OutboundTypes =
     [
         BlockchainTransactionType.SELLER_PAYOUT,
@@ -1040,6 +1051,14 @@ public sealed class OutgoingTransferDispatchJob
         // RetryCount is NOT incremented: waiting for the fee is not a failure.
 
         await _db.SaveChangesAsync(cancellationToken);
+        if (row.Network == BlockchainNetwork.TRON && result.ErrorCode == WalletMismatchCode)
+        {
+            // Every attempt says so again; one alarm per kind, up while rows wait.
+            _logger.LogError(
+                "Outbound row {Id} ({Type}) waits: the TRON service signs with another hot wallet than this backend expects (DEPLOY_RUNBOOK §C.3).",
+                row.Id, row.Type);
+            _moneyAlarms.Raised(TronWalletMismatchAlarmKind);
+        }
         _logger.LogInformation(
             "Outbound transfer waits — row {Id} ({Type}) on {Network}: {Code} — {Message}; asked again after {Delay}",
             row.Id, row.Type, row.Network, result.ErrorCode, result.ErrorMessage, DeferredRetryDelay);

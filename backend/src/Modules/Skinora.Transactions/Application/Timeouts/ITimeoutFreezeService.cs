@@ -6,8 +6,8 @@ namespace Skinora.Transactions.Application.Timeouts;
 /// <summary>
 /// Timeout freeze/resume engine (T50 — 02 §3.3, 05 §4.4–§4.5, 09 §13.3).
 /// Stamps the freeze tracking fields, cancels and re-issues the per-transaction
-/// Hangfire jobs, and extends the four phase deadlines by the elapsed freeze
-/// duration so users keep the relative time they had before the freeze.
+/// Hangfire jobs, and on resume rewrites the active phase's deadline as
+/// <c>now + remaining</c>, so users keep the time they had before the freeze.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,12 +29,11 @@ namespace Skinora.Transactions.Application.Timeouts;
 /// </para>
 /// <para>
 /// <b>Authority (05 §4.4 + 06 §8.1).</b> Resume reads
-/// <c>Transaction.TimeoutRemainingSeconds</c> as the source of truth for the
-/// remaining payment window. <c>PaymentDeadline</c> is recomputed from
-/// <c>now + remaining</c> on resume. The other phase deadlines
-/// (<c>AcceptDeadline</c>, <c>SellerConfirmDeadline</c>,
-/// <c>DeliveryDeadline</c>) are bumped by the elapsed freeze time directly
-/// because they are poller-driven and have no per-tx job.
+/// <c>Transaction.TimeoutRemainingSeconds</c> as the source of truth: the
+/// deadline of the phase the transaction is in <b>now</b> becomes
+/// <c>now + remaining</c>, whichever phase that is. The elapsed freeze time is
+/// never added to the old deadline: a transaction may change phase while
+/// frozen, and then the old deadline belongs to another phase.
 /// </para>
 /// </remarks>
 public interface ITimeoutFreezeService
@@ -42,16 +41,16 @@ public interface ITimeoutFreezeService
     /// <summary>
     /// Freezes a single transaction in place. Stamps <c>TimeoutFrozenAt</c> and
     /// <c>TimeoutFreezeReason</c> if not already frozen, captures
-    /// <c>TimeoutRemainingSeconds</c> for <c>SELLER_CONFIRMED</c>, and cancels the
-    /// payment + warning Hangfire jobs (if any). Idempotent: re-freezing an
+    /// <c>TimeoutRemainingSeconds</c> of the active phase (0 when it has no
+    /// deadline), and cancels the payment + warning Hangfire jobs (if any). Idempotent: re-freezing an
     /// already-frozen transaction preserves the original stamp and only
     /// re-runs the job cancel pass. Caller owns <c>SaveChangesAsync</c>.
     /// </summary>
     Task FreezeAsync(Transaction transaction, TimeoutFreezeReason reason, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Resumes a single frozen transaction. Extends each populated phase
-    /// deadline by <c>now − TimeoutFrozenAt</c>, re-issues the
+    /// Resumes a single frozen transaction. Sets the active phase's deadline to
+    /// <c>now + TimeoutRemainingSeconds</c>, re-issues the
     /// <c>SELLER_CONFIRMED</c> payment + warning Hangfire jobs from
     /// <c>TimeoutRemainingSeconds</c>, and clears <c>TimeoutFrozenAt</c>,
     /// <c>TimeoutFreezeReason</c> and <c>TimeoutRemainingSeconds</c>.

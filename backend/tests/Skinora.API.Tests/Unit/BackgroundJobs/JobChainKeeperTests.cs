@@ -146,6 +146,7 @@ public sealed class JobChainKeeperTests : IDisposable
         return new JobChainKeeper(
             _storage,
             new DelayedJobRescuer(_storage, options, _clock, NullLogger<DelayedJobRescuer>.Instance),
+            new RecurringJobRescuer(_storage, options, _clock, NullLogger<RecurringJobRescuer>.Instance),
             _services.GetRequiredService<IServiceScopeFactory>(),
             observer,
             options,
@@ -169,6 +170,10 @@ public sealed class JobChainKeeperTests : IDisposable
         public void DelayedJobs(DelayedJobRescueResult result) => Reach("delayed");
 
         public void RecurringScheduler(bool stalled) => Reach("recurring");
+
+        public void RecurringJobs(RecurringJobRescueResult result)
+        {
+        }
 
         public void OutboxOldestPending(DateTime? writtenAt) => Reach("outbox");
 

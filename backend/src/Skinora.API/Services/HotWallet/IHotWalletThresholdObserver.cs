@@ -1,5 +1,7 @@
-using System.Collections.Concurrent;
+using System.Globalization;
 using Prometheus;
+using Skinora.API.Monitoring;
+using Skinora.Platform.Application.Wallets;
 using Skinora.Shared.Enums;
 
 namespace Skinora.API.Services.HotWallet;
@@ -49,9 +51,13 @@ public interface IHotWalletThresholdObserver
 /// and (T170) <c>skinora_backend_hot_wallet_balance{network,asset}</c>,
 /// <c>skinora_backend_hot_wallet_threshold{network,asset,direction}</c>,
 /// <c>skinora_backend_hot_wallet_last_check_timestamp_seconds{network}</c>.
+/// T226 — the last completed pass survives a restart (<see cref="LastResultRestorer"/>).
 /// </summary>
-public sealed class PrometheusHotWalletThresholdObserver : IHotWalletThresholdObserver
+public sealed class PrometheusHotWalletThresholdObserver : IHotWalletThresholdObserver, ILastResultPublisher
 {
+    /// <summary>Name of the check in the <see cref="ILastResultStore"/>.</summary>
+    public const string Check = "hot-wallet";
+
     public static readonly Gauge Breached = Metrics.CreateGauge(
         "skinora_backend_hot_wallet_threshold_breached",
         "1 while the hot wallet is beyond a threshold (asset above hot_wallet_limit / gas asset below its floor), per network, asset and direction",
@@ -72,55 +78,108 @@ public sealed class PrometheusHotWalletThresholdObserver : IHotWalletThresholdOb
         "Unix time of the last hot wallet check that read the balances, per network (seeded with the first attempt)",
         new GaugeConfiguration { LabelNames = ["network"] });
 
-    // Networks whose last-check series exists — static like the gauge itself.
-    private static readonly ConcurrentDictionary<string, bool> Seeded = new(StringComparer.Ordinal);
+    // Stored series, by the first part of their field name.
+    private const string BreachedField = "breached", BalanceField = "balance", ThresholdField = "threshold", CheckedField = "checked";
+
+    private readonly object _lock = new();
+
+    // Series of the running pass, stored together when it completes.
+    private readonly Dictionary<string, string> _pass = [];
+    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
 
     private readonly TimeProvider _clock;
+    private readonly ILastResultStore? _store;
 
     public PrometheusHotWalletThresholdObserver()
         : this(TimeProvider.System)
     {
     }
 
-    public PrometheusHotWalletThresholdObserver(TimeProvider clock)
+    public PrometheusHotWalletThresholdObserver(TimeProvider clock, ILastResultStore? store = null)
     {
         _clock = clock;
+        _store = store;
     }
 
     public void Report(BlockchainNetwork network, string asset, string direction, bool breached) =>
-        Breached.WithLabels(network.ToString(), asset, direction.ToLowerInvariant()).Set(breached ? 1 : 0);
+        Record(breached ? 1 : 0, BreachedField, network.ToString(), asset, direction.ToLowerInvariant());
 
     public void ReportBalance(BlockchainNetwork network, string asset, decimal balance) =>
-        Balance.WithLabels(network.ToString(), asset).Set((double)balance);
+        Record((double)balance, BalanceField, network.ToString(), asset);
 
-    public void ReportThreshold(BlockchainNetwork network, string asset, string direction, decimal? threshold)
-    {
-        var labels = new[] { network.ToString(), asset, direction.ToLowerInvariant() };
-        if (threshold is { } value)
-        {
-            Threshold.WithLabels(labels).Set((double)value);
-        }
-        else
-        {
-            Threshold.RemoveLabelled(labels);
-        }
-    }
+    public void ReportThreshold(BlockchainNetwork network, string asset, string direction, decimal? threshold) =>
+        Record((double?)threshold, ThresholdField, network.ToString(), asset, direction.ToLowerInvariant());
 
     public void ReportAttempt(BlockchainNetwork network)
     {
-        var label = network.ToString();
-        if (Seeded.TryAdd(label, true))
+        lock (_lock)
         {
-            LastCheck.WithLabels(label).Set(Now());
+            if (LastCheck.GetAllLabelValues().All(labels => labels[0] != network.ToString()))
+            {
+                LastCheck.WithLabels(network.ToString()).Set(Now());
+            }
         }
     }
 
     public void ReportChecked(BlockchainNetwork network)
     {
-        var label = network.ToString();
-        Seeded.TryAdd(label, true);
-        LastCheck.WithLabels(label).Set(Now());
+        Record(Now(), CheckedField, network.ToString());
+        Dictionary<string, string> pass;
+        lock (_lock)
+        {
+            pass = _pass.Where(f => f.Key.Split(':')[1] == network.ToString()).ToDictionary();
+            foreach (var field in pass.Keys) _pass.Remove(field);
+        }
+        _store?.Save(Check, pass);
     }
+
+    /// <inheritdoc/>
+    public void RestoreLastResult(Func<BlockchainNetwork, PlatformWalletAddresses?> watched)
+    {
+        if (_store is null) return;
+        foreach (var (field, text) in _store.Load(Check))
+        {
+            string[] series = field.Split(':');
+            if (!Enum.TryParse<BlockchainNetwork>(series[1], out var network)
+                || string.IsNullOrWhiteSpace(watched(network)?.HotWalletAddress)
+                || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                continue;
+            }
+
+            lock (_lock)
+            {
+                if (!_reported.Contains(field)) Publish(value, series);
+            }
+        }
+    }
+
+    private void Record(double? value, params string[] series)
+    {
+        var field = string.Join(':', series);
+        lock (_lock)
+        {
+            Publish(value, series);
+            _reported.Add(field);
+            _pass[field] = value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+        }
+    }
+
+    private static void Publish(double? value, string[] series)
+    {
+        var (gauge, labels) = (GaugeOf(series[0]), series[1..]);
+        if (value is { } number) gauge.WithLabels(labels).Set(number);
+        else gauge.RemoveLabelled(labels);
+    }
+
+    private static Gauge GaugeOf(string name) => name switch
+    {
+        BreachedField => Breached,
+        BalanceField => Balance,
+        ThresholdField => Threshold,
+        CheckedField => LastCheck,
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Not a stored hot wallet series."),
+    };
 
     private double Now() => _clock.GetUtcNow().ToUnixTimeMilliseconds() / 1000d;
 }

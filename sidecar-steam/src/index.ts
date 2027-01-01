@@ -9,7 +9,7 @@ import {
   loadPlatformRefreshToken,
   type PlatformRefreshToken,
 } from './config/platformCredentials.js';
-import { PlatformSession } from './platform/PlatformSession.js';
+import { createPlatformAccountSession } from './platform/PlatformSession.js';
 import { PlatformAccountQueue } from './platform/PlatformAccountQueue.js';
 import { PlatformHttpClient } from './platform/PlatformHttpClient.js';
 import { PartnerInventoryFetcher } from './platform/PartnerInventoryFetcher.js';
@@ -226,7 +226,7 @@ const limitedAccountService = new LimitedAccountService({
 // logged-in account limited while anonymous reads from the same IP were not)
 // and the only HTTP client that carries its cookies (GET partnerinventory only).
 const platformToken = platformCredential.token;
-const platformSession = new PlatformSession({
+const platformSession = createPlatformAccountSession({
   refreshToken: platformToken?.configured ? platformToken.refreshToken : null,
   refreshTokenExpiresAt: platformToken?.configured ? platformToken.expiresAt : null,
   invalidReason: platformCredential.invalidReason,

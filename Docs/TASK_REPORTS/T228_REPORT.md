@@ -243,6 +243,8 @@ E1'in bildirim metni ve yönetici ekranı testleri ile E3'ün satış açma, sat
 | Ön yüz: işlem ekranları, izleme, dil katalogları | 336 / 336; tip, lint, biçim ve dil eşliği temiz |
 | `dotnet format --verify-no-changes` | temiz |
 
+**T226 dala alındıktan sonra** yeniden koşuldu: backend birim 3.671 / 3.671, uyarı testleri 44 / 44, ilgili uç testleri 22 / 22, Steam servisi 461 / 461, ön yüzün ilgili testleri 519 / 519; biçim denetimi temiz. Kodda çakışma yoktu.
+
 Birim koşusunda 16 bildirim kanalı testi önce düştü: bu sınıflar veritabanı ister, bağlantı satırı verilmemişti. Bağlantıyla aynı proje 274 / 274 geçti. Kalan entegrasyon ve sözleşme sınıfları CI'dadır.
 
 **Silinen test (bir):** `InventoryService.test.ts`, "stays silent when no total was reported (the check disables, not fails)". Kapatılan gevşek davranışın kendisini bekliyordu; yerini E2'nin sözleşme testleri aldı. **Değişen beklenti (bir):** aynı dosyada eksik listenin kodu `STEAM_UNAVAILABLE` yerine `INVENTORY_INCOMPLETE`; okunamadı ve yeniden denenebilir olması aynı.
@@ -255,6 +257,6 @@ Birim koşusunda 16 bildirim kanalı testi önce düştü: bu sınıflar veritab
 
 ## Backlog ve belgeler (ek)
 
-`UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` kapandı; `ShortInventoryListBlocksPrivateSale` "satış kapalı, açmak yeni kanıt kuralı ister" diye güncellendi; `PartnerInventoryHasNoTotal` açık; yeni `BuyerNotToldSellerUnreadable` ⚪. Toplam 112 aktif / 211 çözülmüş.
+`UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` kapandı; `ShortInventoryListBlocksPrivateSale` "satış kapalı, açmak yeni kanıt kuralı ister" diye güncellendi; `PartnerInventoryHasNoTotal` açık; yeni `BuyerNotToldSellerUnreadable` ⚪. Toplam 108 aktif / 218 çözülmüş (T226 ile birlikte).
 
 02 §9.2 · 03 §12.3 · 04 eşya seçimi · 05 teslim kanıtı ve olay tablosu · 06 `DeliveryUnreadableAlertedAt` · 07 §6.1, §7.2, §7.6a · 08 §2.3 · DEPLOY_RUNBOOK §I.6 · para alarmı kuralının açıklama metni.

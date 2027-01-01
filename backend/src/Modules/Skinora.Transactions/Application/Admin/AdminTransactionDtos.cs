@@ -85,6 +85,9 @@ public enum ReleaseEmergencyHoldStatus
     ValidationFailed,
     NotOnHold,
     CannotCancelDeliveredHold,
+
+    /// <summary>T226 — the time the platform was down is not given back yet; nothing was written.</summary>
+    RecoveryPending,
 }
 
 public sealed record ReleaseEmergencyHoldOutcome(

@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.11** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — §9.3 dağıtıcı altında çalışan tüketicinin kuralları (⚠ PARA): kaydı dağıtıcı yapar, yarım kayıt düşer. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.12** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §13.4–§13.5 düzenli işlerin bekçisi, §13.6 süre dondurma ve çözme bugünkü kurala çevrildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1472,6 +1472,7 @@ public async Task ProcessAndRescheduleAsync()
 | Kural | Nerede |
 |---|---|
 | **Zincir geri gelir.** Bekçi (`JobChainKeeperService`, 10 sn'de bir) vakti 20 sn geçmiş gecikmeli işi ve zamanlayıcının `Failed` bıraktığını kuyruğa koyar; 2 dakikadır çalışmayan zincire yeni halka verir. Hangfire işi değil **`IHostedService` döngüsüdür**: yinelenen iş de aynı türden, bütün veritabanına ait bir kilide bağlıdır ve art arda hatada Hangfire onu kapatır; bekçi kurtardığı hatayla ölürdü | `BackgroundJobs/Chains/` |
+| **Düzenli iş de geri gelir (T226, ⚠ PARA).** Hangfire'ın düzenli iş yoklaması da tek kilide bağlıdır (`HangFire:recurring-jobs:lock`) ve art arda altı kez kuyruğa koyamadığı işi kapatır. Aynı bekçi vakti 30 sn geçmiş düzenli işi kuyruğa koyar, hata yüzünden kapananı açar. Önce **bekçilerin kendi kilidini**, sonra Hangfire'ın kullandığı **işin kilidini** alır ve kaydı ikisinin içinde yeniden okur; sonraki zaman aynı işlemde yazılır. Sıra hep budur ve Hangfire bekçi kilidini hiç almaz: kilitlenme olmaz, ne kadar yavaş olursa olsun iki bekçi aynı turu iki kez koyamaz. Son turu hâlâ bekleyen ya da çalışan iş yeniden konmaz. İşin kilidi 2 dakika geçmesine rağmen alınamıyorsa (ölü oturum) bekçi onsuz sürer; kilit kırılmaz, oturum kapatılmaz. **Kalan sınır:** o kilidi tutan Hangfire zamanlayıcısı ölü değil de kaydı okuduktan sonra 2 dakikadan uzun takıldıysa, dönünce aynı turu bir kez daha koyar (ölçüldü: 1 dakikada bir, 5 dakikada iki kopya); işler buna dayanıklıdır (§13.5). Hatasız duran (sonraki zamanı olmayan) iş bilerek durdurulmuş sayılır ve açılmaz | `RecurringJobRescuer` |
 | **Zincir tek kalır.** Her halka, son çalışanın bir fazlası bir **kuşak numarası** taşır ve bir numara bir kez çalışır (`JobChainFilter`). Fazla zincirin halkası çalışmadan ve kendini yeniden kurmadan biter. Yeniden başlatma, birden çok örnek ve bekçinin gereksiz halkası bu yüzden zincir çoğaltmaz | `JobChainFilter` |
 | **Kataloğa yazılır.** Kendini zamanlayan yeni bir iş `JobChain.All`'a eklenir; eklenmezse `JobChainCatalogTests` düşer | `JobChain` |
 | **Durunca alarm verir.** Zincirin son çalışması ve outbox'ta bekleyen en eski kaydın yaşı yayımlanır; alarm yolu outbox'tan ve Hangfire'dan geçmez (05 §9.3) | `PrometheusJobChainObserver` |
@@ -1493,6 +1494,7 @@ public async Task ProcessAndRescheduleAsync()
 | Logging | Her job başlangıç ve bitiş loglar. Correlation ID taşır. |
 | UTC | Tüm schedule'lar UTC (§7.1) |
 | Kısa aralıklı iş (T172r) | Dakikadan sık koşan yinelenen iş (saniye alanlı cron) `[DisableConcurrentExecution]` **kullanmaz**: o filtre kilidi worker üstünde bekler, uzun bir tur arkasındaki turlarla bütün worker'ları tutar. `[SkipWhenRunning("<kaynak>")]` + `[AutomaticRetry(Attempts = 0, OnAttemptsExceeded = Delete)]` kullanılır: süren tur varken gelen tur hemen biter, sonraki tur yeniden denemedir. İşin aralığı `Hangfire:SchedulePollingIntervalSeconds`'in (5 sn) en az iki katı olmalı. Örnek: `SettlementVerificationJob`. |
+| Düzenli iş iki kez çalışabilir (T226, ⚠ PARA) | Bekçiler bir turu iki kez kuyruğa koymaz, ama iki yol kalır: Hangfire bir işi en az bir kez çalıştırmayı garanti eder (işçisi ölen tur yinelenir) ve 2 dakikadan uzun takılıp dönen zamanlayıcı bekçinin koyduğu turu bir daha koyar (§13.4). Para gönderen düzenli iş bu yüzden kendi kilidini ve satırdaki damgayı korur; iki tur üst üste koşsa da her satır bir kez gönderilir (`RescuedMoneyJobTests`). |
 | Gecikmeli iş kaybolabilir (T223) | `Schedule` ile verilen iş ve Hangfire'ın otomatik yeniden denemesi, zamanlayıcının hatasıyla kuyruğa hiç girmeyebilir (§13.4). Bekçi bütün gecikmeli işleri kurtarır, ama iş geç çalışabilir: iş, çalıştığı anda veritabanından hâlâ geçerli mi diye bakar (ör. `TimeoutExecutor` durum ve süre denetimi). |
 | Commit'ten sonra kuyruk (T172e) | Bir DB satırını işleyecek Hangfire işi, o satırı yazan işlem **commit edildikten sonra** kuyruğa konur — commit'ten önce `Enqueue` edilen iş, satır görünmeden çalışıp düşebilir. Satırı ekleyen kod işi kendisi kuyruğa koymaz; commit sonrası kuyruğa koyma bir EF kesicisinde ya da commit'i yapan kodda olur. Örnek: bildirim teslimi (05 §7.6, `NotificationDeliveryEnqueueInterceptor`). |
 | Kaybolan iş için süpürücü | Kuyruğa girmesi gereken ama girmemiş olabilecek iş (süreç çöküşü, zamanlayıcı hatası) için periyodik süpürücü; yeniden kuyruğa koyma koşullu tek ifadeyle (`UPDATE ... WHERE <hâlâ bekliyor>`) damgalanır, iş tarafında ilk deneme `RowVersion` korumalı bir "alma" kaydıyla tek işe bağlanır — böylece aynı satır iki kez işlenmez (05 §7.6). Süpürücünün her güncellemesi seçimin koşulunu tekrarlar; seçimle güncelleme arasında ilerlemiş satıra dokunmaz. |
@@ -1502,42 +1504,34 @@ public async Task ProcessAndRescheduleAsync()
 
 Platform bakımı veya Steam/blockchain kesintisi sırasında aktif işlemlerin timeout'ları dondurulur (02 §3.3, 05 §4.4, 06 §8.1).
 
-**Freeze başlatma (admin tetikler):**
+**Dondurma** (`ITimeoutFreezeService.FreezeAsync` / `FreezeManyAsync`):
 ```csharp
-// 1. Tüm aktif transaction'larda TimeoutFrozenAt = UtcNow
-// 2. Tüm aktif timeout VE warning Hangfire job'larını durdur:
-//    BackgroundJob.Delete(transaction.PaymentTimeoutJobId)
-//    BackgroundJob.Delete(transaction.TimeoutWarningJobId)
-// 3. Admin'e ve aktif kullanıcılara bildirim gönder
+// 1. Aşamanın sona erme anına kalan süre saklanır
+transaction.TimeoutRemainingSeconds = Math.Max(0, (int)(activeDeadline - now).TotalSeconds);
+// 2. TimeoutFrozenAt = now, TimeoutFreezeReason = <neden>
+// 3. Timeout ve uyarı Hangfire job'ları silinir
+// 4. SaveChanges: çağıranın işlemi içinde
 ```
 
-**Resume (admin tetikler):**
+**Çözme** (`ResumeAsync` / `ResumeManyAsync`):
 ```csharp
-// 1. Her aktif transaction için frozen süreyi hesapla
-var frozenDuration = DateTime.UtcNow - transaction.TimeoutFrozenAt!.Value;
-
-// 2. Deadline'ları uzat
-transaction.PaymentDeadline = transaction.PaymentDeadline!.Value + frozenDuration;
-// ... diğer deadline field'ları
-
-// 3. TimeoutFrozenAt = null
-transaction.TimeoutFrozenAt = null;
-
-// 4. SaveChanges (business DB atomik)
-// 5. Timeout job'ını yeni deadline'a göre yeniden schedule et
-//    transaction.PaymentTimeoutJobId = BackgroundJob.Schedule(...)
-// 6. Warning job yalnızca henüz gönderilmemişse schedule et:
-//    if (transaction.TimeoutWarningSentAt == null)
-//        transaction.TimeoutWarningJobId = BackgroundJob.Schedule(...)
+// 1. Yalnız içinde bulunulan aşamanın süresi, saklanan kalan süreyle şimdiden kurulur
+transaction.PaymentDeadline = now.AddSeconds(transaction.TimeoutRemainingSeconds!.Value);
+// 2. TimeoutFrozenAt, TimeoutFreezeReason ve TimeoutRemainingSeconds = null
+// 3. SaveChanges
+// 4. Timeout job'ı, henüz gönderilmediyse uyarı job'ı da yeni süreye göre zamanlanır
 ```
 
-> **Not:** Adım 4 (DB commit) ve adım 5 (Hangfire schedule) farklı transaction'lardır. DB commit başarılı olup Hangfire schedule başarısız olursa, job'sız deadline kalır. Bu durumda reconciliation job (§13.3 notu) orphan durumu yakalar.
+> **Not:** DB commit ve Hangfire schedule farklı transaction'lardır. DB commit başarılı olup Hangfire schedule başarısız olursa, job'sız deadline kalır. Bu durumda reconciliation job (§13.3 notu) orphan durumu yakalar.
 
 **Kurallar:**
 - Freeze/resume business state güncellemesi atomik DB transaction'da yapılır. Hangfire job işlemleri ayrı adımdır — tam atomiklik garanti edilmez (§13.3 atomiklik sınırı notu).
 - Freeze sırasında yeni timeout job schedule edilmez.
-- Freeze süresi tüm aktif deadline'lara eklenir — sıfırlanmaz, duraklatılır.
+- **Yeni süre = çözülme anı + saklanan kalan süre.** Donma süresi deadline'lara eklenmez: donmuşken aşama değişirse saklanan değer yeni aşamanın tam süresi olur (05 §4.4), eski aşamanın süresi üzerinden hesap yanlış sonuç verir.
+- Kimin donacağına ve çözüleceğine tek yer karar verir: `FrozenTimeoutReconciler` (05 §4.4). Başka bir yol `ResumeManyAsync`'i doğrudan çağırmaz.
+- Teslimden sonraki mutabakat bekleyişi (`ITEM_DELIVERED`) kesinti ve bakımda durmaz; ekranda donma yalnız acil bekletmede gösterilir.
 - Timeout checker job çalıştığında `TimeoutFrozenAt != null` ise skip eder.
+- Bir sürenin dolmasına göre karar veren ya da `LastHeartbeat` yazan iş, önce `RestartRecoveryGate.IsPending`'e bakar (T226, ⚠ PARA): açılıştaki süre telafisi bitmemişse süreler fazla erkendir (05 §4.4). Durmuş bir sayacı yeniden başlatan yönetici ucu da ona bakar ve satırı **okumadan önce** reddeder: bayrak bir kez indi mi kalkmaz, sonra okunan satır düzeltilmiştir.
 
 ### 13.7 Retention Cleanup
 
