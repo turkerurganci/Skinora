@@ -146,12 +146,12 @@ export interface InventoryFetcher {
  * `total_inventory_count` for the whole inventory.
  *
  * T125 — the count is carried so {@link InventoryService} can tell a COMPLETE
- * read from a SHORT one (08 §2.3 pagination). It is `null` when the fetcher
- * could not report one, which disables the check rather than failing it.
+ * read from a SHORT one (08 §2.3 pagination). Never absent (T228): a fetcher
+ * that got no total fails the read, because nothing could show it is complete.
  */
 export interface InventoryFetchResult {
   items: RawInventoryItem[];
-  totalInventoryCount: number | null;
+  totalInventoryCount: number;
 }
 
 /**
@@ -433,11 +433,10 @@ function mapAssetProperties(raw: RawInventoryItem): AssetProperty[] {
 /**
  * T125 — compare the merged asset list against Steam's `total_inventory_count`.
  * Returns an error when the list falls short, `null` when the read looks
- * complete or when no total was reported.
+ * complete.
  */
 function detectShortRead(fetched: InventoryFetchResult): InventoryShortReadError | null {
   const { items, totalInventoryCount } = fetched;
-  if (totalInventoryCount == null) return null;
   if (items.length >= totalInventoryCount) return null;
   return new InventoryShortReadError(items.length, totalInventoryCount);
 }

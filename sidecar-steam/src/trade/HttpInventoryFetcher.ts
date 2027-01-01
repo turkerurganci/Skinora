@@ -39,7 +39,10 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
  * Kendiyle çelişen cevap okunamadı sayılır (T228, ⚠ PARA): görülen eşyayla
  * birlikte "toplam 0" ve hiçbir sayfada açıklaması olmayan eşya. Kütüphane
  * ilkinde eşyaları atıyor, ikincisinde eşyayı adsız ve "takas edilemez"
- * veriyordu; backend ikisini de envanterin kendisi sanardı.
+ * veriyordu; backend ikisini de envanterin kendisi sanardı. Listenin tam
+ * olduğunu göstermeyen cevap da okunamadıdır: toplam hiç gelmemişse, devam
+ * sayfası bildirilip başlangıcı verilmemişse ya da aynı eşya iki kez geldiyse
+ * (çift sayılan eşya eksik olanı örter).
  *
  * `getImageURL()` bilerek eklenir: `InventoryService.mapItem` bunu bir **metot**
  * olarak çağırıyor (`typeof raw.getImageURL === 'function' ? … : null`). Düz
@@ -84,6 +87,9 @@ export const NO_INVENTORY_MESSAGE = 'This account has no inventory for this app.
 /** T228 — eşya görülmüşken ya da sayfalar sürerken gelen "toplam 0". */
 const CONTRADICTORY_ZERO_MESSAGE =
   'Steam answered total_inventory_count 0 for an inventory that is not empty';
+
+/** T228 — kısa okuma kapısı (T125) toplam olmadan hiçbir şey ölçemez. */
+const MISSING_TOTAL_MESSAGE = 'Steam sent no total_inventory_count';
 
 interface SteamAsset {
   assetid?: string;
@@ -140,6 +146,7 @@ export class HttpInventoryFetcher implements InventoryFetcher {
 
   async fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
     const seen: SeenAsset[] = [];
+    const seenIds = new Set<string | undefined>();
     const allDescriptions = new Map<string, SteamDescription>();
     let totalInventoryCount: number | null = null;
     let startAssetId: string | undefined;
@@ -158,10 +165,11 @@ export class HttpInventoryFetcher implements InventoryFetcher {
 
       // CS2'ye özel: görünür item yokken `assets` hiç gelmez.
       if (body.success && !body.assets) {
-        return {
-          items: mergeItems(seen, allDescriptions),
-          totalInventoryCount: body.total_inventory_count ?? totalInventoryCount,
-        };
+        return completeRead(
+          seen,
+          allDescriptions,
+          body.total_inventory_count ?? totalInventoryCount,
+        );
       }
 
       if (!body.success || !body.assets || !body.descriptions) {
@@ -176,6 +184,9 @@ export class HttpInventoryFetcher implements InventoryFetcher {
         // Para birimi girdileri envanter listesine girmez (kütüphane bunları
         // ayrı `currency` dizisine koyuyor ve çağıran taraf kullanmıyor).
         if (asset.currencyid != null) continue;
+        const assetId = asset.assetid ?? asset.id;
+        if (seenIds.has(assetId)) throw new Error(`Steam sent item ${assetId} twice`);
+        seenIds.add(assetId);
         const descriptionKey = `${asset.classid}_${asset.instanceid || '0'}`;
         seen.push({
           asset,
@@ -189,11 +200,9 @@ export class HttpInventoryFetcher implements InventoryFetcher {
       // ölçtüğü yardımcı ölçü budur.
       totalInventoryCount = body.total_inventory_count ?? totalInventoryCount;
 
-      if (!body.more_items) {
-        return { items: mergeItems(seen, allDescriptions), totalInventoryCount };
-      }
+      if (!body.more_items) return completeRead(seen, allDescriptions, totalInventoryCount);
       startAssetId = body.last_assetid;
-      if (!startAssetId) return { items: mergeItems(seen, allDescriptions), totalInventoryCount };
+      if (!startAssetId) throw new Error('Steam announced more items without last_assetid');
     }
 
     throw new Error(`Inventory pagination exceeded ${MAX_PAGES} pages`);
@@ -257,6 +266,15 @@ export class HttpInventoryFetcher implements InventoryFetcher {
 
     throw new Error(`HTTP error ${lastStatus}`);
   }
+}
+
+function completeRead(
+  seen: SeenAsset[],
+  allDescriptions: Map<string, SteamDescription>,
+  totalInventoryCount: number | null,
+): InventoryFetchResult {
+  if (totalInventoryCount == null) throw new Error(MISSING_TOTAL_MESSAGE);
+  return { items: mergeItems(seen, allDescriptions), totalInventoryCount };
 }
 
 /**

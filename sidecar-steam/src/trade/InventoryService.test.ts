@@ -99,7 +99,7 @@ function buildAk47(overrides: Partial<FakeCEconItem> = {}): FakeCEconItem {
  */
 function buildFetcher(
   items: FakeCEconItem[] = [],
-  totalInventoryCount: number | null = items.length,
+  totalInventoryCount: number = items.length,
 ): InventoryFetcher & { calls: number } {
   const stub: InventoryFetcher & { calls: number } = {
     calls: 0,
@@ -580,15 +580,6 @@ describe('InventoryService — short-read guard (T125 — 08 §2.3 pagination)',
     // excludes currency items, so only the `<` direction is an error.
     const excess = new InventoryService(buildFetcher([buildAk47(), buildAk47()], 1), cache);
     expect(expectPublic(await excess.getInventory('76561198000000063')).totalCount).toBe(2);
-  });
-
-  it('stays silent when no total was reported (the check disables, not fails)', async () => {
-    const fetcher = buildFetcher([buildAk47()], null);
-    const svc = new InventoryService(fetcher, cache);
-
-    const result = await svc.getInventory('76561198000000064');
-
-    expect(result.visibility).toBe('PUBLIC');
   });
 
   it('treats a public-but-empty inventory as complete, not short', async () => {
