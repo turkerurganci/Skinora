@@ -8,7 +8,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { cn } from "@/lib/utils/cn";
 import { tDynamic } from "@/lib/i18n/dynamicKey";
-import { LEGAL_TEXT_DATE, isOperatorInfoComplete } from "@/lib/legal/operator";
+import { LEGAL_TEXT_DATE, operatorMode } from "@/lib/legal/operator";
 import { LegalBody } from "./LegalBody";
 import { OperatorInfoBlock } from "./OperatorInfoBlock";
 import { useOperatorValues } from "./useOperatorValues";
@@ -32,8 +32,8 @@ export interface LegalPageProps {
 
 /**
  * Shared public legal/help page shell (WP13, completed in T168). Renders a
- * localized title, the DRAFT notice (while the operator's identity is not
- * filled in — owner decision 2026-10-21, `lib/legal/operator.ts`), the
+ * localized title, the DRAFT notice (until the operator's identity is filled
+ * in or the owner approves the texts without it — `lib/legal/operator.ts`), the
  * "last updated" date, an intro, an optional contents list, the ordered
  * sections and the operator block.
  *
@@ -54,7 +54,7 @@ export function LegalPage({
   const locale = useLocale();
   const format = useFormatter();
   const values = useOperatorValues();
-  const draft = !isOperatorInfoComplete();
+  const draft = operatorMode() === "draft";
 
   const heading = (key: string) => tDynamic(t, `sections.${key}.heading`, key, values);
 

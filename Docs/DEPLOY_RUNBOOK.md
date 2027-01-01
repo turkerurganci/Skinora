@@ -2325,6 +2325,18 @@ Gerçek ağ kurulumunda (T171) ve deneme yayınında (§K) bu liste satır satı
 ### O.2 KMS/HSM (karar yok)
 Anahtarların donanım güvenlik modülüne taşınma eşiği **kararlaştırılmadı** — pilot (T173) sonrası proje sahibine sorulacak (T169, 2026-10-21). O zamana kadar tohum ve imza anahtarları Docker secret + çevrimdışı yedekte (T163) yazılım anahtarı olarak durur (DEFERRED_BACKLOG `SigningSecretsInPlainEnv`).
 
+### O.3 Hukuk metinlerini taslaktan çıkarma (T229)
+
+Sahip kararı (2026-12-31): şirket adı şimdilik yazılmaz. Metinlerin şirket bilgisi istemeyen hâli hazırdır ama **yayında değildir**; sayfalar "TASLAK" uyarısıyla durur. Yayına tek ayar alır ve yalnız **proje sahibinin açık onayıyla** değiştirilir.
+
+1. Sahip değişen cümleleri okur: [T229 raporu](TASK_REPORTS/T229_REPORT.md), "Hukuk metni: anlamı değişen cümleler".
+2. Onay yazılı gelince `frontend/src/lib/legal/operator.ts` içinde `LEGAL_TEXT_APPROVED` = `true`, `LEGAL_TEXT_DATE` = yayın günü. Ayarın kapalı olduğunu sınayan test (`legal.test.tsx`) aynı değişiklikte güncellenir.
+3. **Yeniden onay istenecek mi?** Kullanıcıya sözleşmeyi yeniden onaylatan sürüm numarası `NEXT_PUBLIC_TOS_VERSION`'dır (bugün `1.0`). Bu değer frontend derlemesine **geçirilmiyor**; `.env`'e yazmak işe yaramaz. Yükseltilecekse önce `frontend/Dockerfile` ve `docker-compose.yml`'e derleme değeri olarak eklenir.
+4. Destek adresi çalışmadan yayınlanmaz (§P.2a): kalan tek iletişim yolu odur.
+5. Kontrol, dört dilde: sözleşme, gizlilik ve yardım sayfalarında ve ödeme ekranında "TASLAK" ve "şirket bilgisi eklenecek" yazmamalı.
+
+Şirket bilgisi sonradan gelirse aynı dosyadaki `OPERATOR_INFO` doldurulur; işletmeci cümleleri kendiliğinden geri gelir, bu ayarın değeri artık önemsizdir.
+
 ---
 
 ## P. Bildirim kanalları, para alarmları ve dış izleme (T165)
