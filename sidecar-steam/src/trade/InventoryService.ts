@@ -312,8 +312,8 @@ export class InventoryNotFoundError extends SidecarError {
 }
 
 export class SteamUnavailableError extends SidecarError {
-  constructor(message: string) {
-    super(message, 'STEAM_UNAVAILABLE', true);
+  constructor(message: string, code = 'STEAM_UNAVAILABLE') {
+    super(message, code, true);
     this.name = 'SteamUnavailableError';
   }
 }
@@ -325,7 +325,8 @@ export class SteamUnavailableError extends SidecarError {
  *
  * A subclass of {@link SteamUnavailableError} rather than a sibling, because a
  * short read IS an unreadable inventory as far as every caller is concerned:
- * retryable, and never evidence of absence (08 §2.7).
+ * retryable, and never evidence of absence (08 §2.7). Only the code differs
+ * (`INVENTORY_INCOMPLETE`, T228), so the seller can be told the real reason.
  *
  * Why it cannot be a warning. A truncated read is indistinguishable, downstream,
  * from a genuinely smaller inventory. Delivery verification (02 §9.2) counts
@@ -345,6 +346,7 @@ export class InventoryShortReadError extends SteamUnavailableError {
   ) {
     super(
       `Inventory read returned ${received} assets but Steam reports ${expected} — pagination incomplete`,
+      'INVENTORY_INCOMPLETE',
     );
     this.name = 'InventoryShortReadError';
   }

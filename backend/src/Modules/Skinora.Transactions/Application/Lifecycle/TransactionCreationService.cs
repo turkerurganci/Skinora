@@ -356,6 +356,11 @@ public sealed class TransactionCreationService : ITransactionCreationService
         if (lookup.InventoryMissing)
             return Failure(CreateTransactionStatus.InventoryNotFound, TransactionErrorCodes.InventoryNotFound,
                 "The seller's Steam account has no CS2 inventory (Steam 401, 07 §6.1).");
+        // T228 — same split: unreadable to the evidence, but the seller hears that
+        // Steam's list is incomplete, not that Steam could not be reached.
+        if (lookup.InventoryIncomplete)
+            return Failure(CreateTransactionStatus.InventoryIncomplete, TransactionErrorCodes.InventoryIncomplete,
+                "Steam sent an incomplete list of the seller's inventory (07 §6.1).");
         switch (lookup.Visibility)
         {
             case InventoryVisibility.Private:

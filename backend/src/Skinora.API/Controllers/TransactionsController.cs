@@ -198,8 +198,10 @@ public sealed class TransactionsController : ControllerBase
 
             // T121 — 503 STEAM_UNAVAILABLE: the inventory check is undecided,
             // not negative. Retryable, mirroring the accept endpoint's
-            // fail-closed 503 (07 §7.6).
-            CreateTransactionStatus.SteamUnavailable => StatusCode(
+            // fail-closed 503 (07 §7.6). T228 — INVENTORY_INCOMPLETE is the same
+            // undecided check with its own reason.
+            CreateTransactionStatus.SteamUnavailable
+                or CreateTransactionStatus.InventoryIncomplete => StatusCode(
                 StatusCodes.Status503ServiceUnavailable, CreateErrorEnvelope(outcome)),
 
             // T147 — 503 NETWORK_UNAVAILABLE (07 §1.3): an accepted network has
@@ -422,8 +424,10 @@ public sealed class TransactionsController : ControllerBase
                 or ConfirmReadyStatus.BuyerTradeUrlInvalid
                 => UnprocessableEntity(ConfirmReadyErrorEnvelope(outcome)),
 
-            // 503 STEAM_UNAVAILABLE — fail-closed and retryable (08 §2.2).
+            // 503 STEAM_UNAVAILABLE — fail-closed and retryable (08 §2.2);
+            // INVENTORY_INCOMPLETE (T228) is the same with the seller's reason.
             ConfirmReadyStatus.SteamUnavailable
+                or ConfirmReadyStatus.InventoryIncomplete
                 => StatusCode(StatusCodes.Status503ServiceUnavailable,
                     ConfirmReadyErrorEnvelope(outcome)),
 

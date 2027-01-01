@@ -136,6 +136,22 @@ public sealed class SteamInventoryEndpointTests : IClassFixture<SteamInventoryEn
     }
 
     [Fact]
+    public async Task GetInventory_IncompleteList_Returns503_InventoryIncomplete()
+    {
+        // T228 — undecided like an outage (503), with the real reason.
+        var user = await _factory.CreateUserAsync();
+        _factory.InventoryFake.SetIncomplete();
+
+        var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+
+        var response = await client.GetAsync("/api/v1/steam/inventory");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        Assert.Equal("INVENTORY_INCOMPLETE", body.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task GetInventory_Unavailable_Returns503_SteamUnavailable()
     {
         var user = await _factory.CreateUserAsync();
@@ -245,6 +261,9 @@ public sealed class SteamInventoryEndpointTests : IClassFixture<SteamInventoryEn
 
         public void SetNoInventory()
             => _result = new GetInventoryResult(GetInventoryStatus.InventoryNotFound, Inventory: null);
+
+        public void SetIncomplete()
+            => _result = new GetInventoryResult(GetInventoryStatus.InventoryIncomplete, Inventory: null);
 
         public Task<GetInventoryResult> GetForSteamIdAsync(
             string steamId, CancellationToken cancellationToken)

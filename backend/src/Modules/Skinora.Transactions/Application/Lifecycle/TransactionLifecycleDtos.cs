@@ -140,6 +140,10 @@ public enum CreateTransactionStatus
     /// Same code as the listing endpoint (07 §6.1); retrying does not help.</summary>
     InventoryNotFound,
 
+    /// <summary>503 <c>INVENTORY_INCOMPLETE</c> — Steam sent the seller's list
+    /// with items missing (T228). Undecided like <see cref="SteamUnavailable"/>.</summary>
+    InventoryIncomplete,
+
     /// <summary>503 <c>STEAM_UNAVAILABLE</c> — Steam could not be reached, so
     /// the inventory check is undecided and retryable. Mirrors the accept
     /// endpoint's fail-closed 503 (07 §7.6, T119a) rather than reporting an
@@ -368,6 +372,10 @@ public enum ConfirmReadyStatus
     /// <see cref="InventoryPrivate"/>: the platform could not look, it did not
     /// find the item gone (P2P-InventoryUnauthorizedMapping).</summary>
     InventoryNotFound,
+
+    /// <summary>503 <c>INVENTORY_INCOMPLETE</c> — Steam sent the SELLER's list
+    /// with items missing (T228). The buyer's unreadable list never ends here.</summary>
+    InventoryIncomplete,
 
     /// <summary>403 <c>BUYER_MOBILE_AUTHENTICATOR_INACTIVE</c> — the buyer's MA
     /// is off, so the seller's trade would land in Steam's 15-day escrow

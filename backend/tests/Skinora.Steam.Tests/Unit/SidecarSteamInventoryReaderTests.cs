@@ -178,6 +178,29 @@ public sealed class SidecarSteamInventoryReaderTests
         Assert.False(down.InventoryMissing);
     }
 
+    /// <summary>
+    /// T228 — an incomplete list is Unavailable to every evidence path; the
+    /// reason rides on the item read only, which the seller-facing paths use.
+    /// </summary>
+    [Fact]
+    public async Task An_Incomplete_List_Is_Unavailable_Everywhere_With_The_Reason_On_The_Item_Read()
+    {
+        var read = new SteamSidecarInventoryResult(SteamSidecarStatus.InventoryIncomplete, Inventory: null);
+
+        var item = await ReadWith(read);
+        var baseline = await BaselineWith(read);
+        var down = await ReadWith(new SteamSidecarInventoryResult(
+            SteamSidecarStatus.Unavailable, Inventory: null));
+
+        Assert.Equal(InventoryVisibility.Unavailable, item.Visibility);
+        Assert.Null(item.Item);
+        Assert.True(item.InventoryIncomplete);
+        Assert.False(item.InventoryMissing);
+        Assert.False(down.InventoryIncomplete);
+        Assert.Equal(InventoryVisibility.Unavailable, baseline.Visibility);
+        Assert.Empty(baseline.AssetIds);
+    }
+
     [Fact]
     public async Task GetItemAsync_Returns_Unavailable_On_Empty_Inputs_Without_Calling_Sidecar()
     {

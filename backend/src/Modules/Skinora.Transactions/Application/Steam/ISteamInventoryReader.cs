@@ -258,7 +258,7 @@ public enum InventoryVisibility
 /// </summary>
 /// <remarks>
 /// <para>
-/// The constructor is private on purpose: the four factories below are the
+/// The constructor is private on purpose: the factories below are the
 /// only reachable shapes, so a <see cref="InventoryVisibility.Private"/> or
 /// <see cref="InventoryVisibility.Unavailable"/> result can never be built
 /// carrying an item, and a caller cannot reconstruct the pre-T121 collapse by
@@ -273,11 +273,13 @@ public enum InventoryVisibility
 public sealed record InventoryLookupResult
 {
     private InventoryLookupResult(
-        InventoryVisibility visibility, InventoryItemSnapshot? item, bool inventoryMissing = false)
+        InventoryVisibility visibility, InventoryItemSnapshot? item, bool inventoryMissing = false,
+        bool inventoryIncomplete = false)
     {
         Visibility = visibility;
         Item = item;
         InventoryMissing = inventoryMissing;
+        InventoryIncomplete = inventoryIncomplete;
     }
 
     /// <summary>Which of the 08 §2.3 states the read ended in.</summary>
@@ -295,6 +297,13 @@ public sealed record InventoryLookupResult
     /// reason instead of "Steam is unavailable, retry".
     /// </remarks>
     public bool InventoryMissing { get; }
+
+    /// <summary>
+    /// True only for <see cref="Incomplete"/>: Steam sent fewer items than it says
+    /// the inventory holds (T228). Same rule as <see cref="InventoryMissing"/> —
+    /// only the seller-facing create and readiness paths read it.
+    /// </summary>
+    public bool InventoryIncomplete { get; }
 
     /// <summary>
     /// The resolved item. Non-null only for <see cref="Found"/>; a
@@ -329,6 +338,14 @@ public sealed record InventoryLookupResult
     /// </summary>
     public static InventoryLookupResult NoInventory { get; } =
         new(InventoryVisibility.Unavailable, item: null, inventoryMissing: true);
+
+    /// <summary>
+    /// Steam's list came back short of its own total (T228). Unavailable to every
+    /// evidence path; <see cref="InventoryIncomplete"/> carries the reason to the
+    /// seller-facing paths.
+    /// </summary>
+    public static InventoryLookupResult Incomplete { get; } =
+        new(InventoryVisibility.Unavailable, item: null, inventoryIncomplete: true);
 }
 
 /// <summary>

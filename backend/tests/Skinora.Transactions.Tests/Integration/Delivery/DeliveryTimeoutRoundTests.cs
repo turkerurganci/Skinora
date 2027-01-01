@@ -932,6 +932,7 @@ public class DeliveryTimeoutRoundTests : IntegrationTestBase
     private void MakeSeller(string state)
     {
         _inventory.ForcedNoInventory = state == "NoInventory";
+        _inventory.ForcedIncomplete = state == "Incomplete";
         _inventory.ForcedVisibility = state switch
         {
             "Private" => InventoryVisibility.Private,
@@ -951,6 +952,7 @@ public class DeliveryTimeoutRoundTests : IntegrationTestBase
     [InlineData("Unavailable")]
     [InlineData("Private")]
     [InlineData("NoInventory")]
+    [InlineData("Incomplete")]
     public async Task Seller_Unreadable_Past_The_Threshold_Alerts_Admins_Once_And_Moves_No_Money(string state)
     {
         var transaction = await CreateOverdueTraceAsync(deadlinePassedMinutes: 48 * 60);
