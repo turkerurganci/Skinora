@@ -87,7 +87,7 @@ public class SteamAuthenticationPipelineTests
         _provisioning.Setup(p => p.UpdateFromSteamLoginAsync(SteamId, It.IsAny<SteamPlayerSummary?>(), default))
             .ReturnsAsync(new UserProvisioningResult(admin, IsNewUser: false));
         _access.Setup(a => a.GenerateAsync(admin, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GeneratedAccessToken("access.jwt", DateTime.UtcNow.AddMinutes(15)));
+            .ReturnsAsync(new GeneratedAccessToken("access.jwt", DateTime.UtcNow.AddMinutes(15), AuthRoles.Admin));
         var steps = new List<string>();
         _geoExemption.Setup(e => e.StageRecordAsync(admin, "XX", "1.2.3.4", default))
             .Callback(() => steps.Add("record")).Returns(Task.CompletedTask);
