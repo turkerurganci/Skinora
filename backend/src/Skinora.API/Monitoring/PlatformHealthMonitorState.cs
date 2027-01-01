@@ -119,7 +119,9 @@ public enum HealthTransition
 /// a multi-instance deployment would need a shared store, which is the explicitly
 /// post-MVP Redis scale-out (PRE_F6_PLAN §3). On a backend restart the state
 /// resets — the first post-restart probe sweep re-establishes it, at worst
-/// re-alerting once for a still-degraded component, which is acceptable.
+/// re-alerting once for a still-degraded component, which is acceptable. The
+/// release of frozen timeouts does not depend on it: it is decided from the rows
+/// (<see cref="FrozenTimeoutReconciler"/>, T225).
 /// </remarks>
 public sealed class PlatformHealthMonitorState
 {
@@ -149,6 +151,7 @@ public sealed class PlatformHealthMonitorState
             {
                 var wasOutage = health.InOutage;
                 health.ConsecutiveFailures = 0;
+                health.FreezePending = false;
                 health.InOutage = false;
                 return wasOutage ? HealthTransition.Recovered : HealthTransition.None;
             }
@@ -201,6 +204,27 @@ public sealed class PlatformHealthMonitorState
         }
     }
 
+    /// <summary>
+    /// T225 — remembers whether the freeze of the current outage still has to be
+    /// applied (the bulk call failed). Cleared by a healthy probe.
+    /// </summary>
+    public void SetFreezePending(string component, bool pending)
+    {
+        lock (_lock)
+        {
+            if (_state.TryGetValue(component, out var health)) health.FreezePending = pending;
+        }
+    }
+
+    /// <summary>True while the component is in an outage whose freeze failed (T225).</summary>
+    public bool IsFreezePending(string component)
+    {
+        lock (_lock)
+        {
+            return _state.TryGetValue(component, out var health) && health.InOutage && health.FreezePending;
+        }
+    }
+
     /// <summary>Current consecutive-failure count for the component (0 if unknown/healthy).</summary>
     public int ConsecutiveFailures(string component)
     {
@@ -244,6 +268,7 @@ public sealed class PlatformHealthMonitorState
         public DateTime? FailingSince;
         public int ConsecutiveFailures;
         public bool InOutage;
+        public bool FreezePending;
         public bool? LastHealthy;
     }
 }

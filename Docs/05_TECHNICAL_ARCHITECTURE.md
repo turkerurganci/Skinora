@@ -1,6 +1,6 @@
 # Skinora — Technical Architecture
 
-**Versiyon: v3.95** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — §5.1 yarıda hata veren olay (⚠ PARA): her olay kendi iş birimidir, yarım kayıt yazılmaz; §7.6 madde 1. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
+**Versiyon: v3.96** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T225 (⚠ PARA): §4.4, donmuş süre kaynağı kalmayınca çözülür; karar geçişe değil satırlara bakar. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#05_technical_architecturemd)
 
 > **v3.1 (T118):** §4.2 geçiş tablosuna `ACCEPTED | seller_cancel | CANCELLED_SELLER` satırı geri eklendi. Satır v2.0'da vardı, v3.0 yazımında sehven düştü; kod, `POST /transactions/:id/cancel` ucu ve 07 §7.7 iptal yetkisi tablosu bu geçişi kesintisiz uyguluyordu. Davranış değişikliği yoktur — 05 ↔ 07 tutarsızlığı kapatıldı. **Doğrulamada eklendi:** §4.2 admin-iptal notundaki emekli `TRADE_OFFER_SENT_TO_BUYER` adı `PAYMENT_RECEIVED` ile değiştirildi (tablonun zaten söylediği sınır; yalnız adlandırma düzeltmesi).
 
@@ -616,6 +616,7 @@ Item hiçbir durumda platformda bulunmaz — "item iadesi" diye bir geçiş yan 
 | Eski job iptali | State değişiminde önceki state'in timeout job'ı Hangfire üzerinden iptal edilir (`BackgroundJob.Delete`). Guard koruması ek güvence sağlar (belt-and-suspenders) |
 | Freeze mekanizması | Timeout dondurulduğunda: aktif job iptal edilir, kalan süre transaction'da kaydedilir (`TimeoutRemainingSeconds`). Freeze kaldırıldığında kalan süre ile yeni job schedule edilir |
 | Freeze/resume kaydı | Transaction'da `TimeoutFreezeReason`, `TimeoutFrozenAt`, `TimeoutRemainingSeconds` alanları (06 Data Model ile uyumlu) |
+| Çözme kararı (T225, ⚠ PARA) | Geçişe değil **satırlara** bakılır: sağlık yoklaması her turda (dakikada bir) donmuş satırların nedenini süren kaynaklarla karşılaştırır ve kaynağı kalmayanı çözer. Kaynak ikidir: yoklamanın gördüğü kesinti ve yöneticinin açık bakımı (`platform.maintenance.active` + `type`). Bileşen o turda **sağlam cevap** vermiş olmalıdır; yapılandırılmamış, henüz yoklanmamış ya da eşiğin altında hata veren bileşen sağlam sayılmaz. `MAINTENANCE`'ın tek kaynağı yönetici ayarıdır; `EMERGENCY_HOLD`'a dokunulmaz. Nedeni biten satırın aşamasını süren başka bir kaynak kapsıyorsa satır çözülmez, o nedene **devredilir** (donma anı ve kalan süre aynı). Başarısız çözme sonraki turda, başarısız dondurma kesinti sürdükçe yinelenir. Donmuş satır yokken maliyeti tek sorgudur; yöneticiye alarm üretmez, yalnız satır çözünce denetim kaydı yazar (06 §2.19 `TIMEOUT_AUTO_EXTENDED`). `HealthProbe:Enabled=false` iken çalışmaz (`FrozenTimeoutReconciler`) |
 
 > **Otorite:** Reschedule'ın kaynağı `TimeoutRemainingSeconds`'tır. Deadline field'ları bu değerden türetilir (06 §8.1).
 
@@ -629,6 +630,7 @@ Tekil transaction freeze'den farklı olarak, planlı bakım veya beklenmedik tam
 | Beklenmedik kesinti | Backend çöker → Hangfire job'ları SQL Server'da kalır. Backend restart'ta: başlatma sırasında son bilinen uptime ile şimdiki zaman arasındaki fark (outage window) hesaplanır |
 | Restart sonrası recovery | 1) Outage window boyunca overdue olmuş timeout job'ları hemen ateşlenmez. 2) Tüm aktif işlemlerin timeout süreleri outage window kadar uzatılır (reschedule). 3) Uzatma işlemi tamamlandıktan sonra Hangfire processing resume edilir |
 | Uptime tracking | Heartbeat job'ı 30 saniyede bir `LastHeartbeat` timestamp'ını DB'ye yazar. Restart'ta son heartbeat ile şimdiki zaman farkı = outage window. **T223:** iş kendini yenileyen bir zincirdir; backend çalışırken durursa sonraki açılış aradaki bütün süreyi kesinti sayar ve süreleri fazladan uzatırdı. Bekçi onu 2 dakika içinde yeniden başlatır (§5.1) |
+| Restart ve donmuş işlem (T225) | Açılıştaki uzatma donmuş satırları atlar; kesinti backend kapalıyken bittiyse onları ilk sağlam yoklama çözer ve donma anındaki kalan süre verilir. Kurtarma, Hangfire işlemcisinden önce bittiği için süre iki kez uzamaz |
 | Audit | Maintenance mode giriş/çıkış ve otomatik timeout uzatma işlemleri AuditLog'a kaydedilir |
 
 ### 4.4a Teslim ve Mutabakat Kararı — Eşya İzi (T172g)
@@ -1167,7 +1169,7 @@ Grafana operatör içindir: servis, metrik, alarm. **S23 "İzleme"** admin için
 
 ## 12. Pazar Yeri (hedef tasarım)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176–T180, T198). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); "yapıldı" işaretli satırlar uygulandı (T176–T180, T198, T220). Ürün kuralları 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tablolar ve ayarlar 06 §9. Bu bölümde "bugün" diye yazılan her şey koddan okunmuştur; geri kalan her şey yapılacak iştir. HTTP uçları 07 §13'te, sidecar ve zincir sözleşmeleri 08 §11'de tanımlanır. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02 ve 03'te açık yazmayan seçimlerdir.
 
 ### 12.1 Modülün Yeri ve Sınırı
 

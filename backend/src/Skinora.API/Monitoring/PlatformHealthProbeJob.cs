@@ -27,12 +27,18 @@ namespace Skinora.API.Monitoring;
 /// charged a timeout for the platform's own outage whenever no admin was
 /// awake. On the degraded edge the probe now calls
 /// <see cref="ITimeoutFreezeService.FreezeManyAsync"/> for the component's
-/// reason and on the recovery edge <see cref="ITimeoutFreezeService.ResumeManyAsync"/>.
-/// Edge-detection lives in <see cref="PlatformHealthMonitorState"/> so a
+/// reason. Edge-detection lives in <see cref="PlatformHealthMonitorState"/> so a
 /// sustained outage alerts (and freezes) once, not every poll, and the
 /// <c>HealthProbe:FailureThreshold</c> consecutive-failure debounce already
 /// keeps a single flaky probe from tripping it. The admin's manual
 /// maintenance freeze (WP7) is unaffected and still available.
+/// </para>
+/// <para>
+/// <b>Release is level-based (T225, ⚠ PARA).</b> Every probe hands the frozen
+/// rows to <see cref="FrozenTimeoutReconciler"/>, which releases those whose
+/// reason neither an outage nor the admin's open maintenance keeps — so a
+/// restart, a failed release or a maintenance type change cannot leave a clock
+/// stopped. A failed freeze is repeated while the outage lasts.
 /// </para>
 /// <para>
 /// <b>Per network (T148 — 05 §3.3a "Sağlık ve dondurma", 11 §6.2 FK8-6).</b>
@@ -58,6 +64,7 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
     private readonly IOutboxService _outbox;
     private readonly IAuditLogger _auditLogger;
     private readonly ITimeoutFreezeService _freeze;
+    private readonly FrozenTimeoutReconciler _reconciler;
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
     private readonly HealthProbeOptions _options;
@@ -83,11 +90,14 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
         _clock = clock;
         _options = options.Value;
         _logger = logger;
+        // Built here on purpose: it shares this run's context and has no other user.
+        _reconciler = new FrozenTimeoutReconciler(db, freeze, auditLogger, state, logger);
     }
 
     public async Task ProbeAsync()
     {
-        var applied = new List<(string Component, HealthTransition Transition)>();
+        var transitions = new List<(string Component, HealthTransition Transition)>();
+        var affected = new Dictionary<string, int?>(StringComparer.Ordinal);
         var probed = new List<(string Component, bool Healthy)>();
 
         foreach (var component in PlatformComponents.All)
@@ -98,22 +108,38 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
             var transition = _state.Record(
                 component, healthy.Value, _options.FailureThreshold, _clock.GetUtcNow().UtcDateTime);
             probed.Add((component, healthy.Value));
-            if (transition == HealthTransition.None) continue;
+            if (transition != HealthTransition.None) transitions.Add((component, transition));
 
+            if (transition == HealthTransition.Degraded)
+            {
+                affected[component] = await TryFreezeAsync(component);
+            }
+            else if (_state.IsFreezePending(component))
+            {
+                // T225 — the freeze of this outage failed earlier.
+                await TryFreezeAsync(component);
+            }
+        }
+
+        // WP1 (T50) / T225 — every freeze and release runs BEFORE the first alert
+        // row is staged. They own their SaveChanges on this same scoped
+        // AppDbContext; running them first keeps those commits out of the alert
+        // unit of work, so the revert path below still governs exactly the rows
+        // it staged. Both directions are idempotent — freeze skips rows already
+        // frozen and release matches on the reason — so a revert + re-detect on
+        // the next tick cannot double-apply.
+        var released = await _reconciler.RunAsync(
+            healthy: probed.Where(p => p.Healthy).Select(p => p.Component).ToHashSet(StringComparer.Ordinal),
+            recovered: transitions.Where(t => t.Transition == HealthTransition.Recovered)
+                .Select(t => t.Component).ToHashSet(StringComparer.Ordinal));
+        foreach (var (component, count) in released) affected[component] = count;
+
+        foreach (var (component, transition) in transitions)
+        {
             var status = transition == HealthTransition.Degraded ? "DEGRADED" : "RECOVERED";
             var consecutiveFailures = _state.ConsecutiveFailures(component);
             var now = _clock.GetUtcNow().UtcDateTime;
-
-            // WP1 (T50) — apply the bulk timeout freeze/resume BEFORE staging the
-            // alert rows. FreezeManyAsync/ResumeManyAsync own their own
-            // SaveChanges on this same scoped AppDbContext; running them first
-            // keeps that commit out of the alert unit of work, so the revert
-            // path below still governs exactly the rows it staged. Both calls
-            // are idempotent — freeze skips rows already frozen
-            // (TimeoutFrozenAt == null filter) and resume matches on the same
-            // reason — so a revert + re-detect on the next tick cannot
-            // double-apply.
-            var frozenOrResumed = await ApplyTimeoutFreezeAsync(component, transition);
+            var timeoutsAffected = affected[component];
 
             // Audit row (SECURITY_EVENT) — durable record of the transition,
             // pairs 1:1 with the admin notification raised by the event below.
@@ -132,10 +158,10 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
                         status,
                         consecutiveFailures,
                         // WP1 (T50) — how many transactions the automatic
-                        // freeze/resume touched. null = the bulk call failed;
-                        // the alert still stands and the admin can apply the
-                        // manual maintenance freeze (WP7).
-                        timeoutsAffected = frozenOrResumed,
+                        // freeze/release touched. null = the bulk call failed;
+                        // the alert still stands and the next probe tries the
+                        // call again (T225).
+                        timeoutsAffected,
                     }),
                     IpAddress: null),
                 CancellationToken.None);
@@ -150,16 +176,15 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
                     OccurredAt: now),
                 CancellationToken.None);
 
-            applied.Add((component, transition));
             _logger.LogWarning(
                 "Platform health transition — component={Component} status={Status} "
                 + "consecutiveFailures={Failures} timeoutsAffected={Affected}.",
-                component, status, consecutiveFailures, frozenOrResumed);
+                component, status, consecutiveFailures, timeoutsAffected);
         }
 
         try
         {
-            if (applied.Count > 0)
+            if (transitions.Count > 0)
             {
                 await _db.SaveChangesAsync(CancellationToken.None);
             }
@@ -172,14 +197,14 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
             // re-detects the same transition; otherwise the alert is lost for the
             // whole outage (the state would report "already alerted" forever).
             // Swallowed — the recurring job re-runs every ProbeCron tick.
-            foreach (var (component, transition) in applied)
+            foreach (var (component, transition) in transitions)
                 _state.Revert(component, transition);
 
             _logger.LogError(
                 ex,
                 "Platform health probe could not persist {Count} outage transition(s) — "
                 + "reverted in-memory state for re-detection on the next run.",
-                applied.Count);
+                transitions.Count);
         }
         finally
         {
@@ -193,56 +218,38 @@ public sealed class PlatformHealthProbeJob : IPlatformHealthProbeJob
     }
 
     /// <summary>
-    /// WP1 (T50) — maps a component health edge onto the bulk timeout
-    /// freeze/resume required by 02 §3.3 and applies it. Returns the number of
-    /// transactions touched, or <c>null</c> when the component has no
-    /// platform-level freeze reason or the bulk call failed.
+    /// WP1 (T50) — applies the bulk timeout freeze 02 §3.3 requires for the
+    /// component's outage. Returns the number of transactions touched, or
+    /// <c>null</c> when the bulk call failed.
     /// </summary>
     /// <remarks>
-    /// A failure is logged and swallowed on purpose: the alert is the safety
-    /// net and it must still reach the admins, who retain the manual WP7
-    /// maintenance freeze. Failing the whole probe here would trade a partial
-    /// outcome (alert without freeze) for no outcome at all.
+    /// A failure is logged and swallowed on purpose: the alert must still reach
+    /// the admins. T225 — it is also remembered, and the freeze is repeated on
+    /// every probe of this outage until it succeeds.
     /// </remarks>
-    private async Task<int?> ApplyTimeoutFreezeAsync(string component, HealthTransition transition)
+    private async Task<int?> TryFreezeAsync(string component)
     {
-        TimeoutFreezeReason? reason = null;
-        BlockchainNetwork? network = null;
-        if (component == PlatformComponents.Steam)
-        {
-            reason = TimeoutFreezeReason.STEAM_OUTAGE;
-        }
-        else if (PlatformComponents.TryGetNetwork(component, out var resolved))
-        {
-            reason = TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION;
-            network = resolved;
-        }
-
-        if (reason is null) return null;
-
         try
         {
-            if (network is { } scoped)
-            {
-                // T148 — only the degraded network's transactions.
-                return transition == HealthTransition.Degraded
-                    ? await _freeze.FreezeManyAsync(reason.Value, scoped, CancellationToken.None)
-                    : await _freeze.ResumeManyAsync(reason.Value, scoped, CancellationToken.None);
-            }
-
-            return transition == HealthTransition.Degraded
-                ? await _freeze.FreezeManyAsync(reason.Value, CancellationToken.None)
-                : await _freeze.ResumeManyAsync(reason.Value, CancellationToken.None);
+            // T148 — a network outage freezes only that network's transactions.
+            var frozen = PlatformComponents.TryGetNetwork(component, out var network)
+                ? await _freeze.FreezeManyAsync(
+                    TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, network, CancellationToken.None)
+                : await _freeze.FreezeManyAsync(TimeoutFreezeReason.STEAM_OUTAGE, CancellationToken.None);
+            _state.SetFreezePending(component, pending: false);
+            return frozen;
         }
         catch (Exception ex)
         {
+            _state.SetFreezePending(component, pending: true);
+            // What the failed attempt left on the tracker must not reach the
+            // alert's SaveChanges.
+            _db.ChangeTracker.Clear();
             _logger.LogError(
                 ex,
-                "Automatic timeout {Action} failed for component={Component} reason={Reason} — "
-                + "the outage alert still fires; apply the manual maintenance freeze if needed.",
-                transition == HealthTransition.Degraded ? "freeze" : "resume",
-                component,
-                reason.Value);
+                "Automatic timeout freeze failed for component={Component} — the outage alert still fires "
+                + "and the next probe tries the freeze again.",
+                component);
             return null;
         }
     }
