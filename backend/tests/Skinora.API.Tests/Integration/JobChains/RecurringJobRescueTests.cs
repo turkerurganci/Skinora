@@ -4,6 +4,7 @@ using Hangfire;
 using Hangfire.Client;
 using Hangfire.Common;
 using Hangfire.Storage;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -356,9 +357,42 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
         var keepers = _hosts.Select((h, i) =>
             $"\n  host {i + 1}: RecurringClosed [{string.Join(", ", h.Observed.RecurringClosed)}], "
             + $"RecurringReopened {h.Observed.RecurringReopened}, RecurringQueued {h.Observed.RecurringQueued}");
-        return $"\n  {_runs.Count} run(s) ended, {target} expected{string.Concat(keepers)}"
-            + await _hosts[0].RecurringJobReportAsync(Name)
-            + $"\n  jobs:{await _hosts[0].HistoryAsync(typeof(CountedJob), newestLinks: 1000)}";
+        var record = await ReadAsync("""
+            SELECT CONCAT(h.Field, ' = ', h.Value) FROM [HangFire].[Hash] h WHERE h.[Key] = 'recurring-job:' + @name
+                AND h.Field IN ('NextExecution', 'LastExecution', 'LastJobId', 'Error', 'RetryAttempt')
+            UNION ALL
+            SELECT CONCAT('score = ', CONVERT(varchar(40), s.Score, 3)) FROM [HangFire].[Set] s
+                WHERE s.[Key] = 'recurring-jobs' AND s.Value = @name
+            ORDER BY 1
+            """);
+        var servers = await ReadAsync(
+            "SELECT CONCAT(Id, ', last heartbeat ', CONVERT(varchar(23), LastHeartbeat, 126)) FROM [HangFire].[Server]");
+        var queue = await ReadAsync("""
+            SELECT CONCAT('job ', JobId, ISNULL(' fetched ' + CONVERT(varchar(23), FetchedAt, 126), ' not fetched'))
+            FROM [HangFire].[JobQueue] ORDER BY Id
+            """);
+        var jobs = await ReadAsync("""
+            SELECT CONCAT('job ', j.Id, ': ', (SELECT STRING_AGG(CONCAT(CONVERT(varchar(12), s.CreatedAt, 114), ' ', s.Name,
+                    ' ' + LEFT(s.Reason, 60), ' ' + LEFT(JSON_VALUE(s.Data, '$.ExceptionMessage'), 200)), ' > ')
+                WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id))
+            FROM [HangFire].[Job] j WHERE j.InvocationData LIKE '%CountedJob%' ORDER BY j.Id
+            """);
+        return $"\n  now {DateTime.UtcNow:O}, {_runs.Count} run(s) ended, {target} expected{string.Concat(keepers)}"
+            + $"\n  record of {Name}:{record}\n  servers:{servers}\n  queue:{queue}\n  jobs:{jobs}";
+    }
+
+    /// <summary>One line per row. Reads past locks: a deadlock here would hide the failure it explains.</summary>
+    private async Task<string> ReadAsync(string sql)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; " + sql;
+        command.Parameters.AddWithValue("@name", Name);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = "";
+        while (await reader.ReadAsync()) rows += $"\n    {reader.GetString(0)}";
+        return rows.Length == 0 ? " none" : rows;
     }
 
     /// <summary>The scheduler of this host cannot create the job.</summary>

@@ -249,75 +249,22 @@ public sealed class JobChainHost : IAsyncDisposable
             $"{jobType.Name} did not settle on one chain",
             () => HistoryAsync(jobType));
 
-    /// <summary>
-    /// For a failure message: first every link that is still alive, however old
-    /// (T231: the one that hung was older than the newest 30), with the time a worker
-    /// fetched it, then the newest links. Each with every state it went through.
-    /// </summary>
-    public async Task<string> HistoryAsync(Type jobType, int newestLinks = 30)
+    /// <summary>The newest links of a chain with every state they went through, for a failure message.</summary>
+    public async Task<string> HistoryAsync(Type jobType)
     {
-        const string link = """
-            j.Id,
+        const string sql = """
+            SELECT TOP 30 j.Id,
                 (SELECT p.Value FROM [HangFire].[JobParameter] p WHERE p.JobId = j.Id AND p.Name = @generation),
                 (SELECT STRING_AGG(CONCAT(CONVERT(varchar(12), s.CreatedAt, 114), ' ', s.Name, ' ' + LEFT(s.Reason, 60),
                         CASE WHEN s.Name = 'Failed' THEN ' ' + LEFT(JSON_VALUE(s.Data, '$.ExceptionMessage'), 200) END), ' > ')
                     WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id)
+            FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type ORDER BY j.Id DESC
             """;
-        (string, string)[] parameters =
-            [("@generation", JobChainFilter.GenerationParameter), ("@type", $"%{jobType.FullName}%")];
-        var live = await ReadAsync(
-            $"""
-            SELECT {link}, j.StateName,
-                (SELECT STRING_AGG(ISNULL('fetched ' + CONVERT(varchar(12), q.FetchedAt, 114), 'not fetched'), ', ')
-                    FROM [HangFire].[JobQueue] q WHERE q.JobId = j.Id)
-            FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type
-                AND j.StateName IN ('{ScheduledState.StateName}', '{EnqueuedState.StateName}', '{ProcessingState.StateName}')
-            ORDER BY j.Id
-            """,
-            parameters,
-            reader => $"\n  LIVE link {reader[0]}, generation {reader[1]}, {reader[3]}, "
-                + $"queue: {(reader.IsDBNull(4) ? "no row" : reader[4])}: {reader[2]}");
-        var newest = await ReadAsync(
-            $"SELECT TOP {newestLinks} {link} FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type ORDER BY j.Id DESC",
-            parameters,
+        var links = await ReadAsync(
+            sql,
+            [("@generation", JobChainFilter.GenerationParameter), ("@type", $"%{jobType.FullName}%")],
             reader => $"\n  link {reader[0]}, generation {reader[1]}: {reader[2]}");
-        return string.Concat(live.Concat(newest));
-    }
-
-    /// <summary>
-    /// T231 — for a failure message: what Hangfire has written about one recurring job,
-    /// the servers and the queue. Tells a job nobody queued from one no worker took.
-    /// </summary>
-    public async Task<string> RecurringJobReportAsync(string name)
-    {
-        var record = await ReadAsync(
-            """
-            SELECT h.Field, h.Value FROM [HangFire].[Hash] h WHERE h.[Key] = 'recurring-job:' + @name
-                AND h.Field IN ('NextExecution', 'LastExecution', 'LastJobId', 'Error', 'RetryAttempt')
-            UNION ALL
-            SELECT 'score', CONVERT(nvarchar(40), s.Score, 3) FROM [HangFire].[Set] s
-                WHERE s.[Key] = 'recurring-jobs' AND s.Value = @name
-            ORDER BY 1
-            """,
-            [("@name", name)],
-            reader => $"\n    {reader[0]} = {Readable((string)reader[0], reader[1] as string)}");
-        var servers = await ReadAsync(
-            "SELECT Id, CONVERT(varchar(23), LastHeartbeat, 126) FROM [HangFire].[Server] ORDER BY LastHeartbeat DESC",
-            [],
-            reader => $"\n    {reader[0]}, last heartbeat {reader[1]}");
-        var queue = await ReadAsync(
-            "SELECT JobId, Queue, CONVERT(varchar(23), FetchedAt, 126) FROM [HangFire].[JobQueue] ORDER BY Id",
-            [],
-            reader => $"\n    job {reader[0]} in '{reader[1]}', "
-                + (reader.IsDBNull(2) ? "not fetched" : $"fetched {reader[2]}"));
-        return $"\n  now {DateTime.UtcNow:O}\n  record of {name}:{Listed(record)}"
-            + $"\n  servers:{Listed(servers)}\n  queue:{Listed(queue)}";
-
-        static string Listed(List<string> rows) => rows.Count == 0 ? " none" : string.Concat(rows);
-        static string Readable(string field, string? value) =>
-            string.IsNullOrEmpty(value) ? "(empty)"
-            : field.EndsWith("Execution", StringComparison.Ordinal) ? $"{JobHelper.DeserializeDateTime(value):O}"
-            : value;
+        return string.Concat(links);
     }
 
     /// <summary>Links whose body ran to the end.</summary>
