@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
  * T172g — acceptance criterion 2 / plan §2 "Teklif gönderme yolunun
  * olmadığının testi" (2) and (3): no code path sends, creates or cancels a
  * trade offer, and the session cookies never reach the `steamcommunity`
- * library (which has write methods).
+ * library (which has write methods — removed from the dependencies in T224,
+ * and forbidden here so that it does not come back).
  *
  * Static: the production sources (`src/**` without the tests — the tests name
  * the forbidden URLs on purpose, to prove they are refused) and package.json.
@@ -31,7 +32,12 @@ const FORBIDDEN_IN_SOURCE = [
   'setCookies(',
 ];
 
-const FORBIDDEN_PACKAGES = ['steam-tradeoffer-manager', 'steam-totp', 'steam-user'];
+const FORBIDDEN_PACKAGES = [
+  'steam-tradeoffer-manager',
+  'steam-totp',
+  'steam-user',
+  'steamcommunity',
+];
 
 describe('no trade offer is ever sent (T172g)', () => {
   const files = productionSources(SRC);
@@ -71,7 +77,7 @@ describe('no trade offer is ever sent (T172g)', () => {
     expect(hits).toEqual(['platform/PlatformHttpClient.ts']);
   });
 
-  it('the steamcommunity instance is anonymous: constructed without options, never given cookies', () => {
+  it('no SteamCommunity instance is built with options and no client is given cookies', () => {
     const offenders: string[] = [];
     for (const f of files) {
       const text = readFileSync(f, 'utf8');

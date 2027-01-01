@@ -1,5 +1,3 @@
-import SteamCommunity from 'steamcommunity';
-import type CEconItem from 'steamcommunity/classes/CEconItem.js';
 import { SidecarError } from '../errors/SidecarError.js';
 import type { InventoryCache } from '../cache/InventoryCache.js';
 import type { TaskQueue } from '../queue/RateLimitedQueue.js';
@@ -113,9 +111,31 @@ export type CacheOutcome = 'hit' | 'miss' | 'bypass';
 export type CacheOutcomeObserver = (outcome: CacheOutcome) => void;
 
 /**
- * Read-only port over an authenticated/anonymous SteamCommunity instance. Lets
- * tests inject a stub without monkey-patching steamcommunity. The real
- * implementation is a thin adapter around `SteamCommunity.getUserInventoryContents`.
+ * One merged inventory entry (`assets[] × descriptions[]`) as the fetcher hands
+ * it over — only the fields {@link buildInventoryResponse} reads. Steam's other
+ * fields are present at runtime but deliberately not part of the contract.
+ *
+ * `tags` and `asset_properties` stay `unknown`: they are passed through
+ * unvalidated from Steam, and the mapper checks their shape before use.
+ */
+export interface RawInventoryItem {
+  id: string | number;
+  assetid?: string | number;
+  classid: string | number;
+  instanceid?: string | number | null;
+  name: string;
+  market_hash_name: string;
+  type?: string;
+  tags?: unknown;
+  tradable: boolean;
+  marketable: boolean;
+  asset_properties?: unknown;
+  getImageURL?: () => string | null;
+}
+
+/**
+ * Read-only port over the anonymous Steam Community inventory read. Lets tests
+ * inject a stub; production uses `HttpInventoryFetcher`.
  */
 export interface InventoryFetcher {
   fetch(steamId: string, language: string): Promise<InventoryFetchResult>;
@@ -130,61 +150,8 @@ export interface InventoryFetcher {
  * could not report one, which disables the check rather than failing it.
  */
 export interface InventoryFetchResult {
-  items: CEconItem[];
+  items: RawInventoryItem[];
   totalInventoryCount: number | null;
-}
-
-/**
- * Adapter for the live `steamcommunity` package — handles pagination internally
- * (08 §2.3 `start_assetid` / `more_items` loop runs inside the library) and
- * returns the merged `assets[] × descriptions[]` result as `CEconItem[]`.
- *
- * App ID 730 (CS2) + context 2 are hard-coded per task scope; if the platform
- * ever supports another game this becomes a parameter on the constructor.
- */
-export class SteamCommunityInventoryFetcher implements InventoryFetcher {
-  /** CS2 = appID 730, inventory context 2 (08 §2.3 path parameters). */
-  private static readonly CS2_APP_ID = 730;
-  private static readonly CS2_CONTEXT_ID = 2;
-
-  constructor(private readonly community: SteamCommunity = new SteamCommunity()) {}
-
-  fetch(steamId: string, language: string): Promise<InventoryFetchResult> {
-    return new Promise((resolve, reject) => {
-      // @types/steamcommunity narrows Callback to `(err) => any`, but the real
-      // library invokes `(err, inventory, currencies, totalCount)` (see
-      // node_modules/steamcommunity/components/users.js line 628). Cast through
-      // unknown so we can carry the inventory argument out.
-      //
-      // T125 — the fourth argument is Steam's `total_inventory_count`, which
-      // the library forwards only from the LAST page of the pagination loop
-      // (users.js: `callback(null, inventory, currency, body.total_inventory_count)`).
-      // It is therefore the honest yardstick for "did we get the whole thing".
-      const callback = (
-        err: Error | null,
-        inventory: CEconItem[] | undefined,
-        _currency: unknown,
-        totalInventoryCount: number | undefined,
-      ): void => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve({
-          items: inventory ?? [],
-          totalInventoryCount: typeof totalInventoryCount === 'number' ? totalInventoryCount : null,
-        });
-      };
-      this.community.getUserInventoryContents(
-        steamId,
-        SteamCommunityInventoryFetcher.CS2_APP_ID,
-        SteamCommunityInventoryFetcher.CS2_CONTEXT_ID,
-        false,
-        language,
-        callback as unknown as (err: Error | null) => void,
-      );
-    });
-  }
 }
 
 /**
@@ -193,11 +160,11 @@ export class SteamCommunityInventoryFetcher implements InventoryFetcher {
  * Flow per request:
  *   1. Cache lookup (Redis-backed, 120s TTL) — key `inventory:{steamId}`.
  *      Skipped entirely when `refresh` is set (08 §2.3 cache bypass).
- *   2. Cache miss / bypass → `steamcommunity.getUserInventoryContents`, dispatched
+ *   2. Cache miss / bypass → {@link InventoryFetcher.fetch}, dispatched
  *      through the **Community** rate-limited queue (08 §2.6 — separate from the
- *      Web API queue). Pagination + merge are handled by the library; `count`
- *      defaults to the library's 1000/page, under the 5000 Steam max.
- *   3. Map `CEconItem[]` to the normalized `InventoryItem[]` shape (08 §2.3
+ *      Web API queue). Pagination + merge are handled by the fetcher, 1000
+ *      assets/page, under the 5000 Steam max.
+ *   3. Map `RawInventoryItem[]` to the normalized `InventoryItem[]` shape (08 §2.3
  *      `assets + descriptions` table) and write it back to cache.
  *
  * The read never throws for expected Steam conditions — it returns an
@@ -205,17 +172,15 @@ export class SteamCommunityInventoryFetcher implements InventoryFetcher {
  * / Unavailable (08 §2.3). Only programming errors propagate.
  *
  * Invalidation: callers (backend on transaction create) hit the cache directly
- * via {@link invalidate}. Library-side fetches stay deterministic — no
+ * via {@link invalidate}. Fetches stay deterministic — no
  * event-driven invalidation here.
  */
 export class InventoryService {
   private static readonly DEFAULT_LANGUAGE = 'english';
   /**
-   * Error message emitted by steamcommunity when the profile/inventory is
-   * private. The library offers no error code for this case — `users.js`
-   * translates "HTTP 403 + null body" into exactly this string
-   * (steamcommunity@3.50.0), so string matching is the only available signal.
-   * Anything else is treated as Unavailable, which fails safe: an unrecognized
+   * The fetcher's message for a private profile/inventory — Steam's "HTTP 403
+   * + null body" (`HttpInventoryFetcher.PRIVATE_INVENTORY_MESSAGE`). Matched by
+   * equality. Anything else is treated as Unavailable, which fails safe: an unrecognized
    * error never becomes evidence of absence.
    */
   private static readonly PRIVATE_INVENTORY_MARKER = 'This profile is private.';
@@ -386,12 +351,12 @@ export class InventoryShortReadError extends SteamUnavailableError {
 }
 
 /**
- * Map `CEconItem[]` to the normalized `InventoryItem[]` shape. Pure / exported
- * for unit testing — `descriptions` join is performed by the library, here we
+ * Map `RawInventoryItem[]` to the normalized `InventoryItem[]` shape. Pure / exported
+ * for unit testing — `descriptions` join is performed by the fetcher, here we
  * only project the fields the backend exposes (07 §6.1) and 03 §2.2 step 8
  * needs.
  */
-export function buildInventoryResponse(rawItems: CEconItem[]): InventoryResponse {
+export function buildInventoryResponse(rawItems: RawInventoryItem[]): InventoryResponse {
   const items = rawItems.map(mapItem);
   return {
     items,
@@ -400,8 +365,8 @@ export function buildInventoryResponse(rawItems: CEconItem[]): InventoryResponse
   };
 }
 
-function mapItem(raw: CEconItem): InventoryItem {
-  // CEconItem types assetid/classid/instanceid as `number | string` — Steam can
+function mapItem(raw: RawInventoryItem): InventoryItem {
+  // assetid/classid/instanceid are typed as `number | string` — Steam can
   // emit assetIDs larger than `Number.MAX_SAFE_INTEGER`, so we normalize to
   // string at the wire boundary to avoid precision loss in downstream consumers.
   //
@@ -428,7 +393,7 @@ function mapItem(raw: CEconItem): InventoryItem {
   };
 }
 
-/** Raw `asset_properties` entry as steamcommunity attaches it to a CEconItem. */
+/** Raw `asset_properties` entry as Steam sends it. */
 interface RawAssetProperty {
   propertyid?: number | string;
   name?: string;
@@ -446,7 +411,7 @@ interface RawAssetProperty {
  * across two inventories, so a lossy round-trip would corrupt exactly the
  * comparison the capture exists for.
  */
-function mapAssetProperties(raw: CEconItem): AssetProperty[] {
+function mapAssetProperties(raw: RawInventoryItem): AssetProperty[] {
   const entries = (raw as { asset_properties?: unknown }).asset_properties;
   if (!Array.isArray(entries)) return [];
 
@@ -485,7 +450,7 @@ interface TagEntry {
   name?: string;
 }
 
-function extractTag(raw: CEconItem, category: string): string | null {
+function extractTag(raw: RawInventoryItem, category: string): string | null {
   const tags = Array.isArray(raw.tags) ? (raw.tags as TagEntry[]) : [];
   for (const tag of tags) {
     if (tag.category === category) {
