@@ -1,7 +1,10 @@
+using System.Reflection;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Skinora.API.Monitoring;
+using Skinora.API.Services.HotWallet;
 using Skinora.API.Services.Reconciliation;
 using Skinora.API.Tests.Common;
 using Skinora.Notifications.Application.EventHandlers;
@@ -48,6 +51,25 @@ public class MoneyAlarmCompositionTests : IClassFixture<HangfireBypassFactory>
     public void Host_PublishesReconciliationRounds_ToPrometheus()
     {
         Assert.IsType<PrometheusReconciliationRunObserver>(_services.GetRequiredService<IReconciliationRunObserver>());
+    }
+
+    /// <summary>T226 — both observers store their result, and the host publishes it at start.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void Host_KeepsTheLastResultsOfTheMoneyChecks_AcrossARestart()
+    {
+        var store = Assert.IsType<HangfireLastResultStore>(_services.GetRequiredService<ILastResultStore>());
+        Assert.Single(_services.GetServices<IHostedService>().OfType<LastResultRestorer>());
+        foreach (object observer in new object[]
+        {
+            _services.GetRequiredService<IReconciliationRunObserver>(),
+            _services.GetRequiredService<IHotWalletThresholdObserver>(),
+        })
+        {
+            Assert.IsAssignableFrom<ILastResultPublisher>(observer);
+            var field = observer.GetType().GetField("_store", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.Same(store, field!.GetValue(observer));
+        }
     }
 
     [Fact]

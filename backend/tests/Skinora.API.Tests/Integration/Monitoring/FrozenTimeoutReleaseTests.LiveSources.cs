@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.Monitoring;
 using Skinora.API.Outbox;
+using Skinora.API.Services;
 using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Enums;
@@ -144,6 +145,28 @@ public partial class FrozenTimeoutReleaseTests
         await AssertRunningAsync(transaction, NowUtc + Remaining);
     }
 
+    /// <summary>T226 — ağı boş ödeme satırı TRON sayılır (06 §1.4); öteki ağın kesintisi ona dokunmaz.</summary>
+    [Fact]
+    public async Task A_Payment_Row_Without_A_Network_Counts_As_Tron()
+    {
+        await EnterOutageAsync(PlatformComponents.BlockchainEthereum);
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron, t => t.Network = null);
+        await ProbeAsync();
+        Assert.Null((await ReadAsync(transaction)).TimeoutFrozenAt);
+
+        _health.Set(PlatformComponents.BlockchainEthereum, true);
+        await EnterOutageAsync(PlatformComponents.BlockchainTron);
+        var late = await AddTransactionForAsync(PlatformComponents.BlockchainTron, t => t.Network = null);
+        await ProbeAsync();
+        Assert.Equal(TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, (await ReadAsync(late)).TimeoutFreezeReason);
+
+        RestartBackend();
+        _health.Set(PlatformComponents.BlockchainTron, true);
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+        await AssertRunningAsync(late, NowUtc + Remaining);
+    }
+
     [Fact]
     public async Task Repeated_Probes_Freeze_Once_Without_Alerts_Audits_Or_Writes()
     {
@@ -236,6 +259,352 @@ public partial class FrozenTimeoutReleaseTests
         Assert.Contains("\"affectedTransactions\":1", audit.NewValue);
     }
 
+    /// <summary>
+    /// T226 — backend kesintinin ortasında yeniden başladı: eşik dolmadı ama son
+    /// yoklama başarısız. Kapatma süreyi yürütmez; kararı sonraki yoklama verir.
+    /// </summary>
+    [Theory]
+    [InlineData("STEAM_OUTAGE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("BLOCKCHAIN_DEGRADATION", PlatformComponents.BlockchainTron, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.BlockchainEthereum, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    public async Task Closing_Maintenance_After_A_Failed_Probe_Leaves_Its_Rows_Frozen(
+        string type, string component, TimeoutFreezeReason outageReason)
+    {
+        var transaction = await AddTransactionForAsync(component);
+        await OpenMaintenanceAsync(type);
+        await EnterOutageAsync(component);
+        RestartBackend();
+        await ProbeAsync();
+        Assert.False(_state.IsInOutage(component));
+
+        await CloseMaintenanceAsync();
+
+        var row = await ReadAsync(transaction);
+        Assert.Equal(outageReason, row.TimeoutFreezeReason);
+        Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
+
+        _health.Set(component, true);
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    /// <summary>T226 — ödeme ya da yoklama satırı tam o anda yazdı: kapatma hata vermez, bir kez yinelenir.</summary>
+    [Fact]
+    public async Task Closing_Maintenance_That_Loses_A_Write_Race_Is_Repeated_Once()
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.Steam);
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+
+        await CloseMaintenanceAsync(new BeforeTransactionSave(() => TouchAsync(transaction), times: 1));
+
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+        var closes = await AuditsAsync(a => a.Action == AuditAction.MAINTENANCE_MODE_CHANGED && a.EntityId == "NONE");
+        Assert.Contains("\"affectedTransactions\":1", Assert.Single(closes).NewValue);
+    }
+
+    [Fact]
+    public async Task Closing_Maintenance_That_Keeps_Losing_Changes_Nothing()
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.Steam);
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            CloseMaintenanceAsync(new BeforeTransactionSave(() => TouchAsync(transaction), times: 2)));
+
+        Assert.NotNull((await ReadAsync(transaction)).TimeoutFrozenAt);
+        Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+    }
+
+    /// <summary>Başka bir yöneticinin o anda açtığı bakım yinelemeyle kapatılmaz.</summary>
+    [Fact]
+    public async Task Closing_Maintenance_Does_Not_Override_Another_Admins_Change()
+    {
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            CloseMaintenanceAsync(new BeforeFirstSave(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"))));
+
+        Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+        Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
+    }
+
+    /// <summary>
+    /// T226 — kapatmanın (ya da tür değişiminin) iki denemesi arasında başka bir yönetici
+    /// ayarı kaydeder: yineleme onu ezmez, çakışma döner.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task A_Repeated_Maintenance_Change_Does_Not_Override_The_Admin_In_Between(
+        bool closing, bool snapshotReads)
+    {
+        await SetSnapshotReadsAsync(snapshotReads);
+        var steam = await AddTransactionForAsync(PlatformComponents.Steam);
+        var payment = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+
+        if (closing)
+        {
+            var race = new LostRaceThenOtherAdmin(
+                () => TouchAsync(steam), () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => CloseMaintenanceAsync(race));
+
+            Assert.True(race.OtherAdminSaved);
+            Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+            Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
+            Assert.NotNull((await ReadAsync(steam)).TimeoutFrozenAt);
+            Assert.NotNull((await ReadAsync(payment)).TimeoutFrozenAt);
+        }
+        else
+        {
+            var race = new LostRaceThenOtherAdmin(() => TouchAsync(payment), () => CloseMaintenanceAsync());
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE", race));
+
+            Assert.True(race.OtherAdminSaved);
+            Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
+            Assert.Equal("NONE", await SettingAsync("platform.maintenance.type"));
+            await AssertRunningAsync(steam, NowUtc + Remaining);
+            await AssertRunningAsync(payment, NowUtc + Remaining);
+        }
+    }
+
+    /// <summary>T226 — sıra sabitlenmeden: kaydı kabul edilen yöneticinin bakımı hiçbir turda kaybolmaz.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Maintenance_Saved_Beside_A_Repeated_Close_Is_Never_Lost(bool snapshotReads)
+    {
+        await SetSnapshotReadsAsync(snapshotReads);
+        for (var round = 0; round < 10; round++)
+        {
+            await OpenMaintenanceAsync("STEAM_OUTAGE");
+            var transaction = await AddTransactionForAsync(PlatformComponents.Steam);
+            await ProbeAsync(); // dondurur
+
+            var opening = Task.CompletedTask;
+            var closeError = await Record.ExceptionAsync(() => CloseMaintenanceAsync(new BeforeTransactionSave(async () =>
+            {
+                await TouchAsync(transaction);
+                // Ayar satırları kapatmanın elinde: öteki yönetici bekler, geri alınınca yarışır.
+                opening = Task.Run(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
+                await Task.Delay(50);
+            }, times: 1)));
+            var openError = await Record.ExceptionAsync(() => opening);
+
+            Assert.True(closeError is null || openError is null, $"{closeError} / {openError}");
+            if (openError is null)
+            {
+                Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+                Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
+            }
+            else
+            {
+                Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
+            }
+        }
+    }
+
+    // ==================== Açılıştan sonra henüz yoklanmamış bileşen ====================
+
+    /// <summary>
+    /// T226 — backend yeni açıldı, hiç yoklama yapılmadı: kesintinin sürüp sürmediği
+    /// bilinmez. Kapatma süreyi yürütmez, ilk yoklama karar verir.
+    /// </summary>
+    [Theory]
+    [InlineData("STEAM_OUTAGE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.Steam, TimeoutFreezeReason.STEAM_OUTAGE)]
+    [InlineData("BLOCKCHAIN_DEGRADATION", PlatformComponents.BlockchainTron, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    [InlineData("PLATFORM_MAINTENANCE", PlatformComponents.BlockchainEthereum, TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION)]
+    public async Task Closing_Maintenance_Before_The_First_Probe_Waits_For_Its_Answer(
+        string type, string component, TimeoutFreezeReason outageReason)
+    {
+        _isProbed = _health.IsConfigured;
+        var transaction = await AddTransactionForAsync(component);
+        await OpenMaintenanceAsync(type);
+        _health.Set(component, false);
+
+        await CloseMaintenanceAsync();
+        var row = await ReadAsync(transaction);
+        Assert.Equal(outageReason, row.TimeoutFreezeReason);
+        Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await ProbeAsync(); // kesinti sürüyormuş
+        Assert.NotNull((await ReadAsync(transaction)).TimeoutFrozenAt);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _health.Set(component, true);
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    [Theory]
+    [InlineData(PlatformComponents.Steam)]
+    [InlineData(PlatformComponents.BlockchainTron)]
+    public async Task Hold_Released_Before_The_First_Probe_Runs_After_A_Healthy_Answer(string component)
+    {
+        _isProbed = _health.IsConfigured;
+        var transaction = await AddTransactionForAsync(component);
+        await HoldAsync(transaction);
+
+        await ReleaseHoldAsync(transaction);
+        Assert.Equal(RemainingSeconds, (await ReadAsync(transaction)).TimeoutRemainingSeconds);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    /// <summary>T226 — servisi olmayan ağ hiç cevap vermez; onun işlemi beklemeden yürür.</summary>
+    [Theory]
+    [InlineData("PLATFORM_MAINTENANCE")]
+    [InlineData("BLOCKCHAIN_DEGRADATION")]
+    public async Task A_Component_That_Is_Never_Probed_Does_Not_Keep_A_Row_Frozen(string type)
+    {
+        _isProbed = _health.IsConfigured;
+        _health.Set(PlatformComponents.BlockchainEthereum, null);
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainEthereum);
+        await OpenMaintenanceAsync(type);
+
+        await CloseMaintenanceAsync();
+
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    // ==================== Açılıştaki telafi beklerken çözme ====================
+
+    /// <summary>
+    /// T226 — telafi hata verip beklerken bekletme kalkmaz: kalksaydı telafi, saklı süreyle
+    /// kurulan sona kesintiyi bir kez daha eklerdi (ölçüm: 45 dk yerine 2 sa 45 dk).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Hold_Is_Not_Released_While_A_Recovery_Is_Pending(bool heldBeforeTheOutage)
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        if (heldBeforeTheOutage) await HoldAsync(transaction);
+        await GoDownAsync(heldBeforeTheOutage ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(20));
+        if (!heldBeforeTheOutage) await HoldAsync(transaction); // koymak engellenmez
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var before = await ReadAsync(transaction);
+        var audits = (await AuditsAsync(_ => true)).Count;
+
+        var refused = await TryReleaseHoldAsync(transaction, EmergencyHoldReleaseAction.RESUME);
+
+        Assert.Equal(ReleaseEmergencyHoldStatus.RecoveryPending, refused.Status);
+        Assert.Equal("RESTART_RECOVERY_PENDING", refused.ErrorCode);
+        Assert.Equal(before.RowVersion, (await ReadAsync(transaction)).RowVersion);
+        Assert.Equal(audits, (await AuditsAsync(_ => true)).Count);
+
+        await FinishRecoveryAsync();
+        await ReleaseHoldAsync(transaction);
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Maintenance_Is_Not_Closed_While_A_Recovery_Is_Pending(bool openedBeforeTheOutage)
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        if (openedBeforeTheOutage) await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        await GoDownAsync(openedBeforeTheOutage ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(20));
+        if (!openedBeforeTheOutage) await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var before = await ReadAsync(transaction);
+        var audits = (await AuditsAsync(_ => true)).Count;
+
+        MaintenanceOperationOutcome? refused = null;
+        await WithMaintenanceServiceAsync(async s => refused = await s.ResumeAsync(_user.Id, null, CancellationToken.None));
+
+        Assert.Equal(MaintenanceOperationStatus.RecoveryPending, refused!.Status);
+        Assert.Equal(before.RowVersion, (await ReadAsync(transaction)).RowVersion);
+        Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
+        Assert.Equal(audits, (await AuditsAsync(_ => true)).Count);
+
+        await FinishRecoveryAsync();
+        await CloseMaintenanceAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
+    /// <summary>T226 — işlemi bitiren yollar dondurmayı da bitirir ama süre kurmaz; telafi onlara dokunmaz.</summary>
+    [Theory]
+    [InlineData("release and cancel")]
+    [InlineData("cancel")]
+    [InlineData("refund")]
+    public async Task A_Frozen_Row_That_Ends_While_A_Recovery_Is_Pending_Gets_No_Time(string how)
+    {
+        var transaction = await AddDeliveryAsync(BlockchainNetwork.TRON);
+        if (how == "release and cancel") await HoldAsync(transaction);
+        else await OpenMaintenanceAsync("PLATFORM_MAINTENANCE");
+        await GoDownAsync(TimeSpan.FromHours(2));
+
+        switch (how)
+        {
+            case "release and cancel":
+                var released = await TryReleaseHoldAsync(transaction, EmergencyHoldReleaseAction.CANCEL);
+                Assert.Equal(ReleaseEmergencyHoldStatus.Released, released.Status);
+                break;
+            case "cancel":
+                await using (var db = OpenContext())
+                {
+                    var outcome = await BuildAdmin(db).CancelAsync(
+                        _user.Id, transaction, new AdminCancelTransactionRequest("İnceleme bitti, iptal"), null, CancellationToken.None);
+                    Assert.Equal(AdminCancelTransactionStatus.Cancelled, outcome.Status);
+                }
+                break;
+            default:
+                await using (var db = OpenContext())
+                {
+                    var row = await db.Set<Transaction>().SingleAsync(t => t.Id == transaction);
+                    new TransactionStateMachine(row).Fire(
+                        TransactionTrigger.AdminResolveRefund, new CancellationContext("İtiraz alıcı lehine"));
+                    await db.SaveChangesAsync();
+                }
+                break;
+        }
+
+        var ended = await ReadAsync(transaction);
+        Assert.Null(ended.TimeoutFrozenAt);
+        Assert.Equal(0, await FinishRecoveryAsync());
+        Assert.Equal(ended.RowVersion, (await ReadAsync(transaction)).RowVersion);
+    }
+
+    /// <summary>T226 — ödeme onayı ağ kesintisinin dondurmasını bitirir; yeni süre kesintiyi almaz.</summary>
+    [Fact]
+    public async Task A_Payment_That_Ends_The_Freeze_While_A_Recovery_Is_Pending_Opens_Only_Its_Own_Window()
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron, t =>
+        {
+            t.BuyerTradeUrl = "https://steamcommunity.com/tradeoffer/new/?partner=1&token=AbCdEfGh";
+            t.SellerReadyConfirmedAt = NowUtc;
+        });
+        await EnterOutageAsync(PlatformComponents.BlockchainTron);
+        await GoDownAsync(TimeSpan.FromHours(2));
+
+        DateTime deadline;
+        await using (var db = OpenContext())
+        {
+            var scheduling = new TimeoutSchedulingService(db, _scheduler, _clock);
+            var row = await db.Set<Transaction>().SingleAsync(t => t.Id == transaction);
+            new TransactionStateMachine(row).Fire(TransactionTrigger.ConfirmPayment);
+            row.PaymentReceivedAt = NowUtc; // durum makinesi gerçek saati yazar
+            deadline = await scheduling.ArmDeliveryDeadlineAsync(transaction, CancellationToken.None);
+            await db.SaveChangesAsync();
+        }
+        Assert.Null((await ReadAsync(transaction)).TimeoutFrozenAt);
+
+        var waited = TimeSpan.FromMinutes(3);
+        _clock.Advance(waited);
+        await FinishRecoveryAsync();
+        Assert.Equal(deadline + waited, (await ReadAsync(transaction)).DeliveryDeadline);
+    }
+
     // ==================== Çözme ile bakım açılışının yarışı ====================
 
     [Theory]
@@ -275,6 +644,47 @@ public partial class FrozenTimeoutReleaseTests
         Assert.True(released.Task.IsCompletedSuccessfully);
         var row = await ReadAsync(transaction);
         Assert.Equal(TimeoutFreezeReason.STEAM_OUTAGE, row.TimeoutFreezeReason);
+        Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
+    }
+
+    /// <summary>
+    /// T226 — bakım açık kalır, yalnız türü değişir: <c>active</c> satırı yazılmaz.
+    /// Yeniden okuma onaylanmamış tür değişimini de beklemelidir.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Maintenance_Type_Changed_During_The_Release_Still_Freezes_The_Row(bool snapshotReads)
+    {
+        await SetSnapshotReadsAsync(snapshotReads);
+        await OpenMaintenanceAsync("STEAM_OUTAGE");
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        await EnterOutageAsync(PlatformComponents.BlockchainTron);
+        _health.Set(PlatformComponents.BlockchainTron, true);
+
+        var adminReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var changing = Task.CompletedTask;
+        await ProbeAsync(
+            interceptor: new AroundCommit(after: () =>
+            {
+                released.TrySetResult();
+                return Task.CompletedTask;
+            }),
+            beforeRelease: async () =>
+            {
+                changing = Task.Run(() => OpenMaintenanceAsync("BLOCKCHAIN_DEGRADATION", new AroundCommit(before: async () =>
+                {
+                    adminReady.TrySetResult();
+                    await released.Task.WaitAsync(TimeSpan.FromSeconds(20));
+                    await Task.Delay(TimeSpan.FromMilliseconds(700));
+                })));
+                await adminReady.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            });
+        await changing;
+
+        var row = await ReadAsync(transaction);
+        Assert.Equal(TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, row.TimeoutFreezeReason);
         Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
     }
 
@@ -507,7 +917,42 @@ public partial class FrozenTimeoutReleaseTests
         await AssertRunningAsync(transaction, NowUtc + Remaining);
     }
 
+    /// <summary>T226 — bekletme, eşik dolmadan ama son yoklama başarısızken kalkarsa süre donuk kalır.</summary>
+    [Fact]
+    public async Task Hold_Released_After_A_Failed_Probe_Returns_To_The_Outage()
+    {
+        var transaction = await AddTransactionForAsync(PlatformComponents.BlockchainTron);
+        await EnterOutageAsync(PlatformComponents.BlockchainTron);
+        await HoldAsync(transaction);
+        RestartBackend();
+        await ProbeAsync();
+
+        await ReleaseHoldAsync(transaction);
+        var row = await ReadAsync(transaction);
+        Assert.Equal(TimeoutFreezeReason.BLOCKCHAIN_DEGRADATION, row.TimeoutFreezeReason);
+        Assert.Equal(RemainingSeconds, row.TimeoutRemainingSeconds);
+
+        _health.Set(PlatformComponents.BlockchainTron, true);
+        await ProbeAsync();
+        await AssertRunningAsync(transaction, NowUtc + Remaining);
+    }
+
     // ==================== Kurulum ====================
+
+    /// <summary>Satıra başka bir iş yazar: <c>RowVersion</c> değişir.</summary>
+    private async Task TouchAsync(Guid id)
+    {
+        await using var db = OpenContext();
+        var row = await db.Set<Transaction>().SingleAsync(t => t.Id == id);
+        row.ItemName += " ";
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<string?> SettingAsync(string key)
+    {
+        await using var db = OpenContext();
+        return await db.Set<SystemSetting>().Where(s => s.Key == key).Select(s => s.Value).SingleAsync();
+    }
 
     /// <summary>Ödemesi alınmış, teslimine 45 dakika kalmış bir işlem.</summary>
     private Task<Guid> AddDeliveryAsync(BlockchainNetwork network) =>
@@ -574,10 +1019,33 @@ public partial class FrozenTimeoutReleaseTests
         Assert.Equal(ReleaseEmergencyHoldStatus.Released, outcome.Status);
     }
 
+    private async Task<ReleaseEmergencyHoldOutcome> TryReleaseHoldAsync(Guid id, EmergencyHoldReleaseAction action)
+    {
+        await using var db = OpenContext();
+        return await BuildAdmin(db).ReleaseEmergencyHoldAsync(
+            _user.Id, id, new ReleaseEmergencyHoldRequest(action, "İnceleme bitti"), null, CancellationToken.None);
+    }
+
+    /// <summary>Backend bu kadar kapalı kalır; açılıştaki ilk telafi denemesi hata vermiştir.</summary>
+    private async Task GoDownAsync(TimeSpan downtime)
+    {
+        await StampHeartbeatAsync();
+        _clock.Advance(downtime);
+        RestartBackend();
+        _recovery.IsPending = true;
+    }
+
+    private async Task<int> FinishRecoveryAsync()
+    {
+        var extended = await RunRestartRecoveryAsync();
+        _recovery.IsPending = false;
+        return extended;
+    }
+
     private AdminTransactionService BuildAdmin(AppDbContext db) =>
         new(db, Mock.Of<IOutboxService>(), new AuditLogger(db, _clock),
             new TimeoutSchedulingService(db, _scheduler, _clock), BuildFreeze(db),
-            Mock.Of<IPostCancelMonitorStarter>(), _clock, freezeSources: BuildReconciler(db));
+            Mock.Of<IPostCancelMonitorStarter>(), _clock, freezeSources: BuildReconciler(db), recovery: _recovery);
 
     /// <summary>Veritabanının <c>READ_COMMITTED_SNAPSHOT</c> ayarı; EF'in kendi yarattığı veritabanında açıktır.</summary>
     private async Task SetSnapshotReadsAsync(bool enabled)
@@ -604,6 +1072,59 @@ public partial class FrozenTimeoutReleaseTests
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             if (Interlocked.Exchange(ref _step, null) is { } once) await once();
+            return result;
+        }
+    }
+
+    /// <summary>İşlem satırı yazan ilk <paramref name="times"/> kayıttan hemen önce verilen adımı koşar.</summary>
+    private sealed class BeforeTransactionSave(Func<Task> step, int times) : SaveChangesInterceptor
+    {
+        private int _left = times;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (_left > 0 && eventData.Context!.ChangeTracker.Entries<Transaction>().Any(e => e.State == EntityState.Modified))
+            {
+                _left--;
+                await step();
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// İlk deneme işlem satırında yarışı kaybeder; ikinci deneme veritabanı işlemini
+    /// açmadan hemen önce öteki yönetici kaydeder.
+    /// </summary>
+    private sealed class LostRaceThenOtherAdmin(Func<Task> loseRace, Func<Task> otherAdmin)
+        : ISaveChangesInterceptor, IDbTransactionInterceptor
+    {
+        private int _transactions;
+        private bool _lost;
+
+        public bool OtherAdminSaved { get; private set; }
+
+        public async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_lost && eventData.Context!.ChangeTracker.Entries<Transaction>().Any(e => e.State == EntityState.Modified))
+            {
+                _lost = true;
+                await loseRace();
+            }
+            return result;
+        }
+
+        public async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (++_transactions == 2)
+            {
+                await otherAdmin();
+                OtherAdminSaved = true;
+            }
             return result;
         }
     }

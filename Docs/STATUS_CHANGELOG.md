@@ -6,6 +6,8 @@
 
 **Önceki güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): iade bildirimi, kapanan hesap, yönetici yetkisi, ülke engelinde yönetici istisnası; doğrulaması bekliyor.
 
+**Önceki güncelleme:** 2027-01-01 — T224 (⚠ PARA): Steam ve TRON servislerinde yüksek/kritik paket uyarısı kalmadı, CI ikisinde de bloke eder; yapım bitti, bağımsız doğrulama bekliyor ([`T224_REPORT.md`](TASK_REPORTS/T224_REPORT.md)). 2027-01-01 — T230 (⚠ PARA): kesinti ve bakım sürerken süreler adil işler; birleşti, doğrulama PASS (#477, [`T230_REPORT.md`](TASK_REPORTS/T230_REPORT.md)). 2027-01-01 — T225 (⚠ PARA): kesinti bitince durmuş süreler her durumda yeniden yürür; birleşti, doğrulama PASS (#474, [`T225_REPORT.md`](TASK_REPORTS/T225_REPORT.md)). 2027-01-01 — P2P kolunun ikinci kopyası: T179, T198, T220, #460, #470 ve #468'in Ethereum bölümü; bağımsız doğrulama bekliyor ([`P2P_PORT_2_REPORT.md`](TASK_REPORTS/P2P_PORT_2_REPORT.md)). İlk kopya (T176, T177, T178, T180, T223, ws #462) birleşti, doğrulama PASS (#471, [`P2P_PORT_1_REPORT.md`](TASK_REPORTS/P2P_PORT_1_REPORT.md)). P2P'nin gerçek ağa hazırlığı `feature/p2p-canli` kolunda yürür (sahip kararı 2027-01-01). 2026-12-30 — Pazar yeri ana daldan ayrıldı: kodu `feature/pazar-yeri` kolunda, hepsi bitince topluca birleşir (sahip kararı 2026-12-29). 2026-12-28 — Pazar yeri mimarisi ve F10 planı T172t (#429) ile birleştirildi: F10'un (47 görev, T176–T222) dış ön koşulu karşılandı; T173 ve T175 F10 kapısından (T219) sonra.
+
 **Önceki güncelleme:** 2027-01-01 — T224 (⚠ PARA): Steam ve TRON servislerinde paket açıkları; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T230 (⚠ PARA): kesinti ve bakım sürerken süreler adil işler; doğrulaması bekliyor.

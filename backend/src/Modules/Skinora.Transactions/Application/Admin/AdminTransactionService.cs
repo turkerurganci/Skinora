@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Skinora.Platform.Application.Audit;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
@@ -64,6 +65,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
     private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
     private readonly IPaidTransactionCompleter? _paidTransactions;
     private readonly ITimeoutFreezeSourceReader? _freezeSources;
+    private readonly RestartRecoveryGate? _recovery;
 
     public AdminTransactionService(
         AppDbContext db,
@@ -75,8 +77,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         TimeProvider clock,
         IPaymentOutcomeProcessor? paymentOutcomes = null,
         IPaidTransactionCompleter? paidTransactions = null,
-        ITimeoutFreezeSourceReader? freezeSources = null)
+        ITimeoutFreezeSourceReader? freezeSources = null,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _freezeSources = freezeSources;
         _paymentOutcomes = paymentOutcomes;
         _paidTransactions = paidTransactions;
@@ -389,6 +393,16 @@ public sealed class AdminTransactionService : IAdminTransactionService
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // ---------- Stage 0: restart recovery (T226, ⚠ PARA) ----------
+        // A clock started now would get the whole outage added on top of its stored
+        // remainder. Asked before the row is read: once the gate is down it stays
+        // down, and what is read after that is already corrected. CANCEL starts no
+        // clock and stays open.
+        if (request.Action == EmergencyHoldReleaseAction.RESUME && _recovery?.IsPending == true)
+            return ReleaseFailure(ReleaseEmergencyHoldStatus.RecoveryPending,
+                AdminTransactionErrorCodes.RestartRecoveryPending,
+                "The time the platform was down is still being given back; the hold stands. Try again shortly (07 §9.22).");
 
         // ---------- Stage 1: load transaction ----------
         var transaction = await _db.Set<Transaction>()

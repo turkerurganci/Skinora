@@ -59,6 +59,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
     private readonly TimeoutSchedulingOptions _options;
     private readonly ILogger<DeadlineScannerJob> _logger;
     private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
+    private readonly RestartRecoveryGate? _recovery;
 
     public DeadlineScannerJob(
         AppDbContext db,
@@ -72,8 +73,10 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         ISteamTradeEligibilityChecker steamTradeEligibility,
         IOptions<TimeoutSchedulingOptions> options,
         ILogger<DeadlineScannerJob> logger,
-        IPaymentOutcomeProcessor? paymentOutcomes = null)
+        IPaymentOutcomeProcessor? paymentOutcomes = null,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _paymentOutcomes = paymentOutcomes;
         _db = db;
         _scheduler = scheduler;
@@ -275,6 +278,9 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
     private async Task ScanBatchAsync()
     {
         await DecideWaitingPaymentsAsync();
+
+        // T226 (⚠ PARA) — the deadlines do not count the last outage yet.
+        if (_recovery?.IsPending == true) return;
 
         var now = _clock.GetUtcNow().UtcDateTime;
 
@@ -542,4 +548,7 @@ public sealed class TimeoutSchedulingOptions
     /// extensions.
     /// </summary>
     public int RecoveryThresholdSeconds { get; set; } = 60;
+
+    /// <summary>T226 — wait before a failed restart-recovery pass is repeated.</summary>
+    public double RecoveryRetrySeconds { get; set; } = 10;
 }

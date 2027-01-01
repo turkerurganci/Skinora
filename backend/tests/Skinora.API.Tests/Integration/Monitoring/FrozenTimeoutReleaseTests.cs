@@ -432,6 +432,30 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         Assert.Equal(runningDeadline + downtime, (await ReadAsync(running)).SellerConfirmDeadline);
     }
 
+    /// <summary>
+    /// T226 — açılıştaki telafi hata verip beklerken yoklama ne çözer ne dondurur:
+    /// çözseydi telafi, saklı süreyle kurulan sona kesintiyi bir kez daha eklerdi.
+    /// </summary>
+    [Fact]
+    public async Task Release_Waits_For_A_Recovery_That_Failed_And_The_Outage_Is_Given_Back_Once()
+    {
+        var frozen = await AddTransactionForAsync(PlatformComponents.Steam);
+        await EnterOutageAsync(PlatformComponents.Steam);
+        await StampHeartbeatAsync();
+        _clock.Advance(TimeSpan.FromMinutes(20));
+        RestartBackend();
+        _health.Set(PlatformComponents.Steam, true);
+
+        _recovery.IsPending = true;
+        await ProbeAsync();
+        Assert.NotNull((await ReadAsync(frozen)).TimeoutFrozenAt);
+
+        Assert.Equal(0, await RunRestartRecoveryAsync());
+        _recovery.IsPending = false;
+        await ProbeAsync();
+        await AssertRunningAsync(frozen, NowUtc + Remaining);
+    }
+
     [Fact]
     public async Task Two_Probes_At_Once_Release_Once()
     {
@@ -534,6 +558,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         Assert.True(_state.IsInOutage(component));
     }
 
+    private readonly RestartRecoveryGate _recovery = new();
+
     private async Task ProbeAsync(IInterceptor? interceptor = null, Func<Task>? beforeRelease = null)
     {
         await using var db = OpenContext(interceptor);
@@ -542,14 +568,17 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await new PlatformHealthProbeJob(
             _health, _state, _outbox, new AuditLogger(db, _clock), freeze, db, _clock,
             Options.Create(new HealthProbeOptions { FailureThreshold = Threshold }),
-            NullLogger<PlatformHealthProbeJob>.Instance).ProbeAsync();
+            NullLogger<PlatformHealthProbeJob>.Instance, _recovery).ProbeAsync();
     }
 
     private TimeoutFreezeService BuildFreeze(AppDbContext db) =>
         new(db, _scheduler, new TimeoutSchedulingService(db, _scheduler, _clock), _clock);
 
     private FrozenTimeoutReconciler BuildReconciler(AppDbContext db) =>
-        new(db, BuildFreeze(db), new AuditLogger(db, _clock), _state, NullLogger.Instance);
+        new(db, BuildFreeze(db), new AuditLogger(db, _clock), _state, NullLogger.Instance, isProbed: _isProbed);
+
+    /// <summary>T226 — hangi bileşen için yoklama cevabı beklenir; üretimde yapılandırılmış olanlar.</summary>
+    private Func<string, bool> _isProbed = _ => false;
 
     private AppDbContext OpenContext(IInterceptor? interceptor = null)
     {
@@ -562,8 +591,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await WithMaintenanceServiceAsync(s => s.FreezeAsync(
             _user.Id, new MaintenanceFreezeRequest(type, null, null), null, CancellationToken.None), interceptor);
 
-    private async Task CloseMaintenanceAsync() =>
-        await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None));
+    private async Task CloseMaintenanceAsync(IInterceptor? interceptor = null) =>
+        await WithMaintenanceServiceAsync(s => s.ResumeAsync(_user.Id, null, CancellationToken.None), interceptor);
 
     private async Task WithMaintenanceServiceAsync(
         Func<AdminMaintenanceService, Task> action, IInterceptor? interceptor = null)
@@ -571,7 +600,7 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
         await using var db = OpenContext(interceptor);
         using var cache = new MemoryCache(new MemoryCacheOptions());
         await action(new AdminMaintenanceService(
-            db, BuildFreeze(db), BuildReconciler(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState()));
+            db, BuildFreeze(db), BuildReconciler(db), new AuditLogger(db, _clock), cache, new AdminMaintenanceEndpointTests.CapturingRealtimePublisher(), new NoPublicState(), _recovery));
     }
 
     private async Task<int> RunRestartRecoveryAsync()
@@ -683,6 +712,8 @@ public partial class FrozenTimeoutReleaseTests : IntegrationTestBase
 
         public Task<bool?> IsHealthyAsync(string component, CancellationToken cancellationToken)
             => Task.FromResult(_answers[component]);
+
+        public bool IsConfigured(string component) => _answers[component] is not null;
     }
 
     private sealed class RecordingOutbox : IOutboxService

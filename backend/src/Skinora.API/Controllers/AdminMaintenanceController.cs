@@ -6,6 +6,7 @@ using Skinora.API.Services;
 using Skinora.Auth.Configuration;
 using Skinora.Platform.Application.Settings;
 using Skinora.Shared.Models;
+using Skinora.Transactions.Application.Admin;
 
 namespace Skinora.API.Controllers;
 
@@ -77,6 +78,13 @@ public sealed class AdminMaintenanceController : ControllerBase
             SettingsErrorCodes.ValidationError,
             outcome.ErrorMessage ?? "Invalid maintenance request.",
             traceId: HttpContext.TraceIdentifier)),
+
+        MaintenanceOperationStatus.RecoveryPending => StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            ApiResponse<object>.Fail(
+                AdminTransactionErrorCodes.RestartRecoveryPending,
+                outcome.ErrorMessage!,
+                traceId: HttpContext.TraceIdentifier)),
 
         _ => StatusCode(StatusCodes.Status500InternalServerError),
     };

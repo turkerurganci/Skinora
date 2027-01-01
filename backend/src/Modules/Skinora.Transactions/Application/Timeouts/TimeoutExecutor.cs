@@ -29,6 +29,7 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
     private readonly ITransactionReputationRefresher _reputation;
     private readonly ILogger<TimeoutExecutor> _logger;
     private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
+    private readonly RestartRecoveryGate? _recovery;
 
     public TimeoutExecutor(
         AppDbContext db,
@@ -37,8 +38,10 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
         IPostCancelMonitorStarter postCancelMonitor,
         ITransactionReputationRefresher reputation,
         ILogger<TimeoutExecutor> logger,
-        IPaymentOutcomeProcessor? paymentOutcomes = null)
+        IPaymentOutcomeProcessor? paymentOutcomes = null,
+        RestartRecoveryGate? recovery = null)
     {
+        _recovery = recovery;
         _paymentOutcomes = paymentOutcomes;
         _db = db;
         _clock = clock;
@@ -68,6 +71,10 @@ public sealed class TimeoutExecutor : ITimeoutExecutor
         if (transaction.IsOnHold) return;
         if (transaction.TimeoutFrozenAt is not null) return;
         if (transaction.PaymentDeadline > _clock.GetUtcNow().UtcDateTime) return;
+
+        // T226 (⚠ PARA) — the deadline does not count the last outage yet. The pass
+        // schedules this job again; the scanner covers a job that got lost here.
+        if (_recovery?.IsPending == true) return;
 
         // T176 — never cancelled as unpaid while money on the deposit has no
         // result. The scanner tries again; nothing is lost by waiting.

@@ -63,6 +63,7 @@ function harness(
     refreshToken?: string | null;
     tokenExpiresAt?: Date | null;
     invalidReason?: string;
+    loginTimeoutMs?: number;
   } = {},
 ) {
   let now = T0;
@@ -88,6 +89,7 @@ function harness(
     refreshTokenExpiresAt:
       options.tokenExpiresAt === undefined ? TOKEN_EXPIRES : options.tokenExpiresAt,
     invalidReason: options.invalidReason,
+    loginTimeoutMs: options.loginTimeoutMs,
     cookieSource: source,
     now: () => now,
     schedule,
@@ -402,6 +404,55 @@ describe('PlatformSession (T172g)', () => {
       await flush();
       expect(['healthy', 'degraded']).toContain(h.session.healthCheck().status);
     }
+  });
+});
+
+describe('login time limit', () => {
+  it('with a limit three timed-out logins in a row bring the session down, on the usual back-off', async () => {
+    const h = harness({ source: () => new Promise(() => {}), loginTimeoutMs: 30_000 });
+    h.session.start();
+    for (const retry of [1, 2, 4]) {
+      await flush();
+      expect(h.pending().map((t) => t.delay)).toEqual([30_000]);
+      await h.fire();
+      expect(h.pending().map((t) => t.delay)).toEqual([retry * MINUTE]);
+      if (retry < 4) await h.fire();
+    }
+    expect(h.session.state).toBe('down');
+  });
+
+  it('a login within the limit leaves no timer of its own', async () => {
+    const h = harness({ loginTimeoutMs: 30_000 });
+    h.session.start();
+    await flush();
+    expect(h.session.state).toBe('up');
+    expect(h.pending()).toHaveLength(1);
+  });
+
+  it('a live session leaves "up" with the first unanswered login, and its late answer changes nothing (T226)', async () => {
+    let logins = 0;
+    let answerLate: (cookies: string[]) => void = () => {};
+    const h = harness({
+      source: () =>
+        ++logins === 1
+          ? Promise.resolve(webCookies(T0 + 24 * HOUR))
+          : new Promise((resolve) => {
+              answerLate = resolve;
+            }),
+      loginTimeoutMs: 30_000,
+    });
+    h.session.start();
+    await flush();
+    const refreshed = h.session.refreshAfterRejection();
+    await flush();
+    await h.fire();
+    expect(await refreshed).toBe(false);
+    expect(h.states).toEqual(['connecting', 'up', 'connecting']);
+
+    answerLate(webCookies(T0 + 24 * HOUR));
+    await flush();
+    expect(h.session.state).toBe('connecting');
+    expect(h.session.cookies()).toBeNull();
   });
 });
 

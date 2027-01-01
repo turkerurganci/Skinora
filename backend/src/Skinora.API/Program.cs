@@ -327,6 +327,8 @@ builder.Services.AddRealtimeModule(builder.Configuration);
 // Order: registered AFTER the outbox hook so the recovery pass observes a
 // settled DB. Hosted services run in registration order (StartAsync sequence).
 builder.Services.AddScoped<IRestartRecoveryService, RestartRecoveryService>();
+// T226 (⚠ PARA) — closed until that pass has succeeded; the jobs that act on a deadline ask it.
+builder.Services.AddSingleton<Skinora.Shared.BackgroundJobs.RestartRecoveryGate>();
 
 // Rate limiting (T07) — Redis-backed fixed window, opt-in via [RateLimit] attribute
 builder.Services.AddRateLimiting(builder.Configuration);
@@ -416,13 +418,20 @@ builder.Services.Configure<HealthProbeOptions>(
     builder.Configuration.GetSection(HealthProbeOptions.SectionName));
 builder.Services.AddSingleton<PlatformHealthMonitorState>();
 // T230 (⚠ PARA) — the same decision for the admin's maintenance close and for a
-// transaction leaving an emergency hold during an outage.
-builder.Services.AddScoped(sp => new FrozenTimeoutReconciler(
-    sp.GetRequiredService<AppDbContext>(),
-    sp.GetRequiredService<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeService>(),
-    sp.GetRequiredService<Skinora.Platform.Application.Audit.IAuditLogger>(),
-    sp.GetRequiredService<PlatformHealthMonitorState>(),
-    sp.GetRequiredService<ILogger<FrozenTimeoutReconciler>>()));
+// transaction leaving an emergency hold during an outage. T226 — until the first
+// probe after a start both wait for its answer, where one will come.
+builder.Services.AddScoped(sp =>
+{
+    var health = sp.GetRequiredService<ISidecarHealthClient>();
+    var probeRuns = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<HealthProbeOptions>>().Value.Enabled;
+    return new FrozenTimeoutReconciler(
+        sp.GetRequiredService<AppDbContext>(),
+        sp.GetRequiredService<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeService>(),
+        sp.GetRequiredService<Skinora.Platform.Application.Audit.IAuditLogger>(),
+        sp.GetRequiredService<PlatformHealthMonitorState>(),
+        sp.GetRequiredService<ILogger<FrozenTimeoutReconciler>>(),
+        isProbed: component => probeRuns && health.IsConfigured(component));
+});
 builder.Services.AddScoped<Skinora.Transactions.Application.Timeouts.ITimeoutFreezeSourceReader>(
     sp => sp.GetRequiredService<FrozenTimeoutReconciler>());
 // T148 — per-network health (05 §3.3a): the network availability check

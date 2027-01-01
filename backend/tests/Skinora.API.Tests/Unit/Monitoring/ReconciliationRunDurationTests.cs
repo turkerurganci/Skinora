@@ -11,6 +11,7 @@ namespace Skinora.API.Tests.Unit.Monitoring;
 /// hour, whether the round is still running or already ended.
 /// </summary>
 [Trait("Category", "Unit")]
+[Collection(MoneyGauges.Name)]
 public sealed class ReconciliationRunDurationTests
 {
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 28, 3, 0, 0, TimeSpan.Zero));

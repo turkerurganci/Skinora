@@ -241,6 +241,24 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
     );
   }
 
+  /**
+   * The session refresh, waited for no longer than this read may still start a
+   * request (T226). Past that moment the queue would refuse the repeat anyway,
+   * and the backend stops listening at 30 s: the read answers UNREADABLE while
+   * the refresh runs on for the next one.
+   */
+  private async refreshSession(notAfter: number): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const outOfTime = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), Math.max(0, notAfter - this.now()));
+    });
+    try {
+      return await Promise.race([this.session.refreshAfterRejection(), outOfTime]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** One page, with the single session refresh + repeat; returns the parsed JSON body. */
   private async fetchPage(
     steamId: string,
@@ -298,7 +316,7 @@ export class PartnerInventoryFetcher implements PartnerInventoryReader {
       }
 
       if (isSessionless(response)) {
-        if (attempt === 1 && (await this.session.refreshAfterRejection())) continue;
+        if (attempt === 1 && (await this.refreshSession(notAfter))) continue;
         if (attempt === 2) this.session.recordRejectedAfterRefresh();
         throw unreadable(
           'PLATFORM_SESSION_DOWN',

@@ -28,6 +28,12 @@ public sealed class JobChainKeeperOptions
     public double DelayedJobGraceSeconds { get; set; } = 20;
 
     /// <summary>
+    /// T226 — how late a recurring job may be before the keeper queues it, and how
+    /// long after a start Hangfire is given to hand out what came due meanwhile.
+    /// </summary>
+    public double RecurringJobGraceSeconds { get; set; } = 30;
+
+    /// <summary>
     /// Silence after which a chain is given a new link. The slowest chain runs
     /// every 30 s; a link that was only late is ended by <see cref="JobChainFilter"/>.
     /// </summary>
@@ -45,13 +51,16 @@ public interface IJobChainObserver
 
     void RecurringScheduler(bool stalled);
 
+    void RecurringJobs(RecurringJobRescueResult result);
+
     /// <param name="writtenAt">When the oldest waiting outbox row was written; null when none waits.</param>
     void OutboxOldestPending(DateTime? writtenAt);
 }
 
 /// <summary>
-/// T223 (⚠ PARA) — one pass of the keeper: queues the delayed jobs Hangfire left
-/// behind, restarts a chain that has stopped, and reports what the alarms read
+/// T223 / T226 (⚠ PARA) — one pass of the keeper: queues the delayed and the
+/// recurring jobs Hangfire left behind, reopens the recurring ones it switched
+/// off, restarts a chain that has stopped, and reports what the alarms read
 /// (<see cref="IJobChainObserver"/>). Run by <see cref="JobChainKeeperService"/>.
 /// </summary>
 public sealed class JobChainKeeper
@@ -63,11 +72,16 @@ public sealed class JobChainKeeper
     /// </summary>
     public static readonly TimeSpan LongestRun = TimeSpan.FromMinutes(15);
 
-    /// <summary>How late a recurring job may be; the shortest period is 10 s, the poll 5 s.</summary>
-    public static readonly TimeSpan RecurringGrace = TimeSpan.FromMinutes(2);
+    /// <summary>
+    /// How long the recurring scheduler is reported stalled after the last late job.
+    /// The keeper queues a late job at once, so most passes of a long stall find
+    /// none; without this the series would flicker past Prometheus' scrapes.
+    /// </summary>
+    public static readonly TimeSpan RecurringStallHeld = TimeSpan.FromMinutes(1);
 
     private readonly JobStorage _storage;
     private readonly DelayedJobRescuer _rescuer;
+    private readonly RecurringJobRescuer _recurring;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IJobChainObserver _observer;
     private readonly TimeSpan _stoppedAfter;
@@ -78,10 +92,12 @@ public sealed class JobChainKeeper
     // last given a link (a link waiting for a free worker is not given another).
     private readonly DateTime _since;
     private readonly Dictionary<string, DateTime> _revivedAt = [];
+    private DateTime? _recurringLateAt;
 
     public JobChainKeeper(
         JobStorage storage,
         DelayedJobRescuer rescuer,
+        RecurringJobRescuer recurring,
         IServiceScopeFactory scopeFactory,
         IJobChainObserver observer,
         IOptions<JobChainKeeperOptions> options,
@@ -90,6 +106,7 @@ public sealed class JobChainKeeper
     {
         _storage = storage;
         _rescuer = rescuer;
+        _recurring = recurring;
         _scopeFactory = scopeFactory;
         _observer = observer;
         _stoppedAfter = TimeSpan.FromSeconds(options.Value.ChainStoppedAfterSeconds);
@@ -102,7 +119,7 @@ public sealed class JobChainKeeper
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         Step("delayed jobs", () => _observer.DelayedJobs(_rescuer.Run()));
-        Step("recurring jobs", () => _observer.RecurringScheduler(stalled: RecurringSchedulerIsStalled()));
+        Step("recurring jobs", RescueRecurringJobs);
         foreach (var chain in JobChain.All) Step(chain.Name, () => Keep(chain));
         try
         {
@@ -148,15 +165,13 @@ public sealed class JobChainKeeper
             chain.Name, lastRun, jobId);
     }
 
-    /// <summary>
-    /// Recurring jobs are handed out by a poll with a database-wide lock of its
-    /// own, which can be lost the same way. Only reported (DEPLOY_RUNBOOK §R).
-    /// </summary>
-    private bool RecurringSchedulerIsStalled()
+    private void RescueRecurringJobs()
     {
-        using var connection = _storage.GetConnection();
-        var dueBefore = _clock.GetUtcNow() - RecurringGrace;
-        return connection.GetFirstByLowestScoreFromSet("recurring-jobs", 0, dueBefore.ToUnixTimeSeconds()) is not null;
+        var result = _recurring.Run();
+        var now = _clock.GetUtcNow().UtcDateTime;
+        if (result.Late > 0) _recurringLateAt = now;
+        _observer.RecurringScheduler(stalled: now - _recurringLateAt < RecurringStallHeld);
+        _observer.RecurringJobs(result);
     }
 
     private async Task<DateTime?> OldestPendingAsync(CancellationToken cancellationToken)

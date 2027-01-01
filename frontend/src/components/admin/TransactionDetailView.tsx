@@ -11,6 +11,7 @@ import { explorerTxUrl, networkLabel, networkMeta, parseNetwork } from "@/lib/ut
 import { BlockchainNetwork, EmergencyHoldReleaseAction, TransactionStatus } from "@/types/enums";
 import type { AdminTransactionDetail, AdminTransactionParty } from "@/lib/api/admin";
 import { getMe } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/client";
 import {
   CLEAR_SETTLEMENT_REASON_MIN,
   canShowClearSettlement,
@@ -36,6 +37,7 @@ import { SettlementPanel } from "./SettlementPanel";
 const CANCEL_REASON_MIN = 10;
 const HOLD_REASON_MIN = 10;
 const RELEASE_NOTE_MIN = 1;
+const RESTART_RECOVERY_PENDING = "RESTART_RECOVERY_PENDING";
 
 const TERMINAL_STATES: ReadonlySet<TransactionStatus> = new Set([
   TransactionStatus.COMPLETED,
@@ -169,6 +171,9 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
     releaseHold.isError ||
     approveFlag.isError ||
     rejectFlag.isError;
+  // T226 — the hold stands until the time the platform was down is given back (07 §9.22).
+  const recoveryPending =
+    releaseHold.error instanceof ApiError && releaseHold.error.code === RESTART_RECOVERY_PENDING;
 
   function done(message: string) {
     setAction(null);
@@ -830,7 +835,11 @@ export function TransactionDetailView({ transaction: tx, onRefetch }: Transactio
                   </>
                 )}
 
-                {actionError && <p className="text-sm text-red-600">{t("actionError")}</p>}
+                {actionError && (
+                  <p className="text-sm text-red-600">
+                    {t(recoveryPending ? "recoveryPendingError" : "actionError")}
+                  </p>
+                )}
                 {settlementErrorMessage && action === null && (
                   <p className="text-sm text-red-600">{settlementErrorMessage}</p>
                 )}
