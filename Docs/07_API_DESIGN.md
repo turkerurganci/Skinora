@@ -3838,7 +3838,7 @@ Alıcının kendi takas bağlantısı ve iade adresi bu cevapta **yoktur**; ekra
 
 Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kaydedilir; Steam onayı ve bekleme süresi kuralları oradadır.
 
-**Kodda netleşenler (T193):** yalnız sipariş verilebilecek ağlar döner; ağın kendi servisi kapalıysa o ağ da listede yoktur. Siparişe ayrılmış ilan burada `LISTING_NOT_AVAILABLE` alır; `LISTING_TAKEN` yalnız MK19'dadır (öneriyle kaydedildi — ⚠). `blockers` satırı `{ "code", "details" }` biçimindedir; deneme engelinde `details.retryAfterSeconds` taşır. Steam'e hiç sorulmaz.
+**Kodda netleşenler (T193):** yalnız sipariş verilebilecek ağlar döner; ağın kendi servisi kapalıysa o ağ da listede yoktur. Siparişe ayrılmış ilan burada `LISTING_NOT_AVAILABLE` alır; `LISTING_TAKEN` yalnız MK19'dadır (öneriyle kaydedildi — ⚠). `blockers` satırı `{ "code", "details" }` biçimindedir; deneme engelinde `details.retryAfterSeconds` taşır. Steam'e hiç sorulmaz. `hasTradeUrl` yalnız **kaydın varlığıdır**: bağlantı artık geçersizse ya da başkasınınsa da `true` döner, bunu MK19 `BUYER_TRADE_URL_MISSING` ile söyler.
 
 #### MK19 — `POST /market/orders`
 
@@ -3870,10 +3870,10 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 |---|---|---|
 | `ORDER_TOTAL_CHANGED` | 409 | `price`, `commissionRate`, `commissionAmount`, `networkFeeAmount`, `totalAmount` (yeni değerler). Sipariş oluşmaz |
 | `LISTING_TAKEN` | 409 | `nextOffer` |
-| `LISTING_NOT_AVAILABLE` | 409 | `nextOffer`. Satıcı tarafındaki bütün nedenler (süre, inceleme, yasak, yüksek hacim, adres bekleme süresi, gizli envanter, eşya gitmiş) bu tek kodu alır; neden alıcıya söylenmez |
+| `LISTING_NOT_AVAILABLE` | 409 | `nextOffer`. Satıcı tarafındaki bütün nedenler (süre, inceleme, yasak, yüksek hacim, adres bekleme süresi, gizli envanter, eşya gitmiş) bu tek kodu alır; neden alıcıya söylenmez. Adres bekleme süresi yalnız ilanın **satılabilir ağı kalmadıysa** bu kodu verir; bir ağ kaldıysa aşağıdaki `NETWORK_NOT_SELLABLE` döner |
 | `LISTING_NOT_FOUND` | 404 | — |
 | `OWN_LISTING` | 422 | — |
-| `NETWORK_NOT_SELLABLE` | 422 | `network`, `sellableNetworks` |
+| `NETWORK_NOT_SELLABLE` | 422 | `network`, `sellableNetworks`. İki ağlı ilanda istenen ağın ödeme adresi bekliyorsa da bu döner; `sellableNetworks` kalan ağdır, neden söylenmez |
 | `MARKETPLACE_CLOSED` | 503 | — |
 
 **Hatalar — alıcı:**
@@ -3890,7 +3890,7 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 | `MARKET_BUSY` (alıcının takas denetimi tamamlanamadı) | 503 | `retryAfterSeconds`. Sipariş oluşmaz. Yer olan örnekler okunup saklandığı için sonraki deneme yalnız eksiği okur | Hayır |
 | `ORDER_REQUEST_IN_PROGRESS` | 409 | `retryAfterSeconds` | Hayır |
 
-**`nextOffer`:** `listingId`, `price`, `totalAmount`, `priceDifference`, `wear`, `seller` (`SellerSummary`) ya da `null`. MK21'de satıcı kaynaklı kapanışta, Steam cevap vermediğinde ve satıcının onaydan sonra, ödemeden önceki iptalinde de dolar. Aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Alıcı yasaklıysa ya da engel alıcıdansa dönmez. MK5 ve MK19'da (T193; öneriyle kaydedildi — ⚠): açık sipariş sınırı dolu, hesabı işaretli ya da deneme engeli süren alıcıya da dönmez; alıcının onay beklediği satıcının ilanı atlanır. `totalAmount`, istenen ağ o ilanda satılabiliyorsa o ağda, değilse en ucuz ağda hesaplanır.
+**`nextOffer`:** `listingId`, `price`, `totalAmount`, `priceDifference`, `wear`, `seller` (`SellerSummary`) ya da `null`. MK21'de satıcı kaynaklı kapanışta, Steam cevap vermediğinde ve satıcının onaydan sonra, ödemeden önceki iptalinde de dolar. Aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Alıcı yasaklıysa ya da engel alıcıdansa dönmez. MK5 ve MK19'da (T193; öneriyle kaydedildi — ⚠): MK5'in `blockers`'ında hesaba ait bir engel varsa da dönmez (açık sipariş sınırı, işaretli hesap, çok yeni Steam hesabı, süren deneme engeli; ikisi aynı listeye bakar); alıcının onay beklediği satıcının ilanı atlanır. `totalAmount`, istenen ağ o ilanda satılabiliyorsa o ağda, değilse en ucuz ağda hesaplanır.
 
 #### MK21 — `GET /market/orders/:orderId`
 

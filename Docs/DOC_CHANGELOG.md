@@ -209,7 +209,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T193 — v3.95 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri.)
+2027-01-01 (**T193 — v3.95 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri. Kapanış: §12.5'te satıcının kilitten önceki okumaları da aynı kuralda; §12.11'de takas denetimi istemcilerinin hata logu P2P'den kalan istisna.)
 
 2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur. §12.3.1 ve §12.12: satıcı incelemesinin gizlenme olayı da tek kapıdan çıkar.)
 
@@ -470,7 +470,7 @@
 
 ## 07_API_DESIGN.md
 
-2027-01-01 (**T193 — v4.65 (⚠ PARA):** MK5 ve MK19 kodda. MK19'a "kodda netleşenler": aynı kimlik farklı koşulla, kapalıyken ve askıdayken tekrar, alıcının kendi siparişine ayrılmış ilan, geçersiz takas bağlantısı, alt tutar, envanteri olmayan satıcı, yasaktan önceki sayım, "yoğun". `nextOffer`'ın kime dönmediği ve hangi ağın toplamını taşıdığı. Seçimler ⚠ işaretli. §1.1'in sayıları değişmedi.)
+2027-01-01 (**T193 — v4.65 (⚠ PARA):** MK5 ve MK19 kodda. MK19'a "kodda netleşenler": aynı kimlik farklı koşulla, kapalıyken ve askıdayken tekrar, alıcının kendi siparişine ayrılmış ilan, geçersiz takas bağlantısı, alt tutar, envanteri olmayan satıcı, yasaktan önceki sayım, "yoğun". `nextOffer`'ın kime dönmediği ve hangi ağın toplamını taşıdığı. Seçimler ⚠ işaretli. §1.1'in sayıları değişmedi. Kapanış: `hasTradeUrl` yalnız kaydın varlığıdır; iki ağlı ilanda bir ağın adresi bekliyorsa `NETWORK_NOT_SELLABLE`; `nextOffer` ile `blockers` aynı listeye bakar.)
 
 2026-12-31 (**T191 kapanışı — v4.64:** §13.6: ağ nedenlerinden en belirleyicisi döner, `ITEM_IN_SALE` yedek nedendir; `canReopen` süren satışta `false`; siparişi süren ilanda `closeNote`; `awaitingSettlementTotal` mutabakatı biteni saymaz. §13.9 U3: sayı en çok 2 saniye beklenir — ⚠.)
 
@@ -743,7 +743,7 @@
 
 ## 11_IMPLEMENTATION_PLAN.md
 
-2027-01-01 (**T193 (`plan/11_F10.md` v1.25):** T194'e not: alıcının 24 saatlik sayımı satın almada da çalışır, onay süresi ayrı alan değildir. T196'ya not: sipariş görünümünün sınıfı ve boş dönen alanlar. Ana dosya değişmedi.)
+2027-01-01 (**T193 (`plan/11_F10.md` v1.25):** T194'e not: alıcının 24 saatlik sayımı satın almada da çalışır, onay süresi ayrı alan değildir. T196'ya not: sipariş görünümünün sınıfı ve boş dönen alanlar. Kapanış: T195'e takaslanamaz görünen eşya kararı, T196'ya testi olmayan iki kural. Ana dosya değişmedi.)
 
 2026-12-31 (**T191 kapanışı (`plan/11_F10.md` v1.24):** T212'ye not: siparişi süren ilanda yönetici notu — ⚠. Ana dosya değişmedi.)
 
