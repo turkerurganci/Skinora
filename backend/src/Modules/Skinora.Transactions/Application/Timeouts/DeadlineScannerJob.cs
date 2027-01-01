@@ -12,6 +12,7 @@ using Skinora.Transactions.Application.History;
 using Skinora.Transactions.Application.PostCancel;
 using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Application.Lifecycle;
+using Skinora.Transactions.Application.Webhooks;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Domain.StateMachine;
 using Skinora.Users.Domain.Entities;
@@ -40,7 +41,8 @@ namespace Skinora.Transactions.Application.Timeouts;
 /// </para>
 /// <para>
 /// The reschedule is wrapped in a <c>try/finally</c> so a batch error never
-/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4).
+/// breaks the chain (mirrors <c>OutboxDispatcher</c>, 09 §13.4). A next run lost
+/// inside Hangfire is made up for by the API host's <c>JobChainKeeper</c> (T223).
 /// </para>
 /// </remarks>
 public sealed class DeadlineScannerJob : IDeadlineScannerJob
@@ -56,6 +58,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
     private readonly ISteamTradeEligibilityChecker _steamTradeEligibility;
     private readonly TimeoutSchedulingOptions _options;
     private readonly ILogger<DeadlineScannerJob> _logger;
+    private readonly IPaymentOutcomeProcessor? _paymentOutcomes;
 
     public DeadlineScannerJob(
         AppDbContext db,
@@ -68,8 +71,10 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         IWarningDispatcher warnings,
         ISteamTradeEligibilityChecker steamTradeEligibility,
         IOptions<TimeoutSchedulingOptions> options,
-        ILogger<DeadlineScannerJob> logger)
+        ILogger<DeadlineScannerJob> logger,
+        IPaymentOutcomeProcessor? paymentOutcomes = null)
     {
+        _paymentOutcomes = paymentOutcomes;
         _db = db;
         _scheduler = scheduler;
         _clock = clock;
@@ -105,7 +110,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
             {
                 _logger.LogCritical(
                     scheduleEx,
-                    "Deadline scanner could not reschedule itself — chain broken until restart.");
+                    "Deadline scanner could not reschedule itself — the job chain keeper restarts the chain.");
             }
         }
     }
@@ -249,8 +254,28 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         }
     }
 
+    /// <summary>
+    /// T176 (⚠ PARA) — the periodic turn of the payment step: whatever a crash or
+    /// a failed step left undecided gets its result here, whether or not a
+    /// deadline is involved. A failure must not stop the timeouts of the others.
+    /// </summary>
+    private async Task DecideWaitingPaymentsAsync()
+    {
+        if (_paymentOutcomes is null) return;
+        try
+        {
+            await _paymentOutcomes.ProcessAllAsync(_options.DeadlineScannerBatchSize, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Periodic payment step failed; the timeout scan continues.");
+        }
+    }
+
     private async Task ScanBatchAsync()
     {
+        await DecideWaitingPaymentsAsync();
+
         var now = _clock.GetUtcNow().UtcDateTime;
 
         // Single query covers the three phases whose deadline decides on its
@@ -265,7 +290,11 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
                         && (
                             (t.Status == TransactionStatus.CREATED && t.AcceptDeadline != null && t.AcceptDeadline < now)
                             || (t.Status == TransactionStatus.ACCEPTED && t.SellerConfirmDeadline != null && t.SellerConfirmDeadline < now)
-                            || (t.Status == TransactionStatus.SELLER_CONFIRMED && t.PaymentDeadline != null && t.PaymentDeadline < now)
+                            || (t.Status == TransactionStatus.SELLER_CONFIRMED && t.PaymentDeadline != null && t.PaymentDeadline < now
+                                // T176 — not "unpaid" while a confirmed payment has no result.
+                                && !_db.Set<BlockchainTransaction>()
+                                    .Where(UndecidedPayments.IsUndecided)
+                                    .Any(b => b.TransactionId == t.Id))
                         ))
             .Take(_options.DeadlineScannerBatchSize)
             .ToListAsync();

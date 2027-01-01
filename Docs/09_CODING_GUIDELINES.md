@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.8** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-27 — T172r: §13.5 kısa aralıklı iş kuralı (SkipWhenRunning; bekleyen worker birikmez). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.10** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T223: §13.4 kendini yenileyen işlerin tek kalması ve ölünce geri gelmesi; §13.5 gecikmeli işin kaybı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1425,53 +1425,51 @@ Bu pattern `SendTimeoutWarningAsync` için de geçerlidir — handler çalışı
 
 > **Scope ve reset kuralı (06 §3.5):** `TimeoutWarningJobId` ve `TimeoutWarningSentAt` yalnızca ITEM_ESCROWED (ödeme aşaması) için geçerlidir — diğer aşamalar poller ile çalışır, ayrı warning job kullanmaz. ITEM_ESCROWED'a her girişte `TimeoutWarningSentAt = NULL` olarak başlar. ITEM_ESCROWED'dan çıkışta (PAYMENT_RECEIVED veya CANCELLED_*) job iptal edilir ve her iki alan NULL'a döner. Freeze resume sonrası yeni job schedule edilir ve SentAt NULL'a resetlenir.
 
-### 13.4 Outbox Dispatcher
+### 13.4 Outbox Dispatcher — Kendini Yenileyen İşler
 
-Hangfire recurring job'lar cron bazlı çalışır — minimum granülarite pratikte dakikadır. Outbox dispatcher gibi saniye bazlı polling gerektiren job'lar için **self-rescheduling delayed job** pattern'i kullanılır:
+Hangfire recurring job'lar cron bazlı çalışır — minimum granülarite pratikte dakikadır. Saniye bazlı polling gerektiren işler için **self-rescheduling delayed job** pattern'i kullanılır: iş, turunun sonunda kendini yeniden `Schedule` eder. Bir tur bir **halka**, art arda halkalar bir **zincirdir**. Bugün üç zincir var: `OutboxDispatcher` (5 sn), `DeadlineScannerJob` ve `HeartbeatJob` (30 sn).
 
 ```csharp
-public class OutboxDispatcher : IOutboxDispatcher
+public async Task ProcessAndRescheduleAsync()
 {
-    private readonly int _intervalSeconds = 5; // Configurable
-    private readonly IDistributedLockProvider _lockProvider;
-
-    public async Task ProcessAndRescheduleAsync()
+    try
     {
-        // Çoklu instance/restart durumunda tek dispatcher garantisi.
-        // Lock süresi, ProcessPendingEventsAsync'in en kötü senaryo süresinden
-        // büyük olmalıdır. Batch size ile processing süresi sınırlandırılır.
-        await using var lockHandle = await _lockProvider
-            .TryAcquireAsync("outbox-dispatcher", _lockLeaseDuration);
-
-        if (lockHandle == null)
-            return; // Başka instance zaten çalışıyor
-
-        try
-        {
-            await ProcessPendingEventsAsync();
-        }
-        finally
-        {
-            // Exception olsa bile chain kırılmasın — rescheduling garanti
-            BackgroundJob.Schedule<IOutboxDispatcher>(
-                d => d.ProcessAndRescheduleAsync(),
-                TimeSpan.FromSeconds(_intervalSeconds));
-        }
+        // Aynı anda tek dağıtıcı; kilit başkasındaysa bu tur boş geçer.
+        await using var handle = await _lockProvider
+            .TryAcquireLockAsync("outbox-dispatcher", TimeSpan.Zero);
+        if (handle is not null) await ProcessBatchAsync();
+    }
+    finally
+    {
+        // İşin kendi hatası zinciri koparmaz.
+        _scheduler.Schedule<IOutboxDispatcher>(
+            d => d.ProcessAndRescheduleAsync(),
+            TimeSpan.FromSeconds(_options.PollingIntervalSeconds));
     }
 }
-
-// Uygulama başlangıcında bir kez tetikle (Program.cs)
-BackgroundJob.Enqueue<IOutboxDispatcher>(
-    d => d.ProcessAndRescheduleAsync());
 ```
 
-> **Neden recurring değil:** Hangfire'ın cron tabanlı recurring job mekanizması saniye hassasiyetini güvenilir şekilde desteklemez. Self-rescheduling pattern, job tamamlandıktan sonra kendini yeniden schedule ederek hem güvenilirlik hem esneklik sağlar. Polling aralığı configurable.
+> **`try/finally` yetmez (T223, ⚠ PARA).** Yalnız işin **kendi** hatasını karşılar. Zincir Hangfire tarafında da kopar; ikisi de yeniden üretildi:
 >
-> **Tekillik garantisi:** Distributed lock, çoklu instance veya restart durumunda birden fazla dispatcher zincirinin oluşmasını önler. Lock alınamazsa job sessizce sonlanır — zaten aktif bir dispatcher vardır.
+> 1. **Zamanlayıcının kilidi ölü bir oturumda kalır.** Hangfire'ın gecikmeli iş yoklaması bütün veritabanı için tek kilit alır (`HangFire:locks:schedulepoller`). Bağlantı koptuğunda sunucu, oturumu bir süre canlı sayarsa, her yoklama bir dakika bekleyip vazgeçer, bunu yalnız Debug düzeyinde yazar ve **hiçbir** gecikmeli iş çalışmaz.
+> 2. **Halka `Failed` olur.** Zamanlayıcı beş denemede kuyruğa koyamadığı işi `Failed`'e taşır; iş hiç çalışmamıştır ve onu kimse yeniden kuyruğa koymaz.
 >
-> **Lock lease kuralı:** Lock süresi (`_lockLeaseDuration`) sabit değildir — `ProcessPendingEventsAsync`'in en kötü senaryo süresinden büyük olmalıdır. Bunu garanti etmek için: (1) batch size ile tek döngüde işlenecek event sayısı sınırlandırılır (ör: maks 50 event/batch), (2) lock süresi = batch süre üst sınırı + güvenlik marjı. İşlem süresi lock lease'i aşarsa lock otomatik serbest kalır ve ikinci dispatcher çalışabilir — bu nedenle consumer idempotency (§9.3) son savunma hattıdır.
+> Ayrıca bir halka zamanlanmadan süreç ölebilir. T223'ten önce üçünün de tek çaresi backend'i yeniden başlatmaktı.
+
+**Kurallar:**
+
+| Kural | Nerede |
+|---|---|
+| **Zincir geri gelir.** Bekçi (`JobChainKeeperService`, 10 sn'de bir) vakti 20 sn geçmiş gecikmeli işi ve zamanlayıcının `Failed` bıraktığını kuyruğa koyar; 2 dakikadır çalışmayan zincire yeni halka verir. Hangfire işi değil **`IHostedService` döngüsüdür**: yinelenen iş de aynı türden, bütün veritabanına ait bir kilide bağlıdır ve art arda hatada Hangfire onu kapatır; bekçi kurtardığı hatayla ölürdü | `BackgroundJobs/Chains/` |
+| **Zincir tek kalır.** Her halka, son çalışanın bir fazlası bir **kuşak numarası** taşır ve bir numara bir kez çalışır (`JobChainFilter`). Fazla zincirin halkası çalışmadan ve kendini yeniden kurmadan biter. Yeniden başlatma, birden çok örnek ve bekçinin gereksiz halkası bu yüzden zincir çoğaltmaz | `JobChainFilter` |
+| **Kataloğa yazılır.** Kendini zamanlayan yeni bir iş `JobChain.All`'a eklenir; eklenmezse `JobChainCatalogTests` düşer | `JobChain` |
+| **Durunca alarm verir.** Zincirin son çalışması ve outbox'ta bekleyen en eski kaydın yaşı yayımlanır; alarm yolu outbox'tan ve Hangfire'dan geçmez (05 §9.3) | `PrometheusJobChainObserver` |
+
+> **Distributed lock zincirin tekilliğini sağlamaz.** Aynı anda iki turun koşmasını önler; ama kilidi alamayan tur da kendini yeniden kurar. T223'ten önce her yeniden başlatma kalıcı bir zincir ekliyordu (ölçüm: 4 açılış, 4 zincir). Tekillik kuşak numarasından gelir, kilit ikinci savunmadır.
 >
-> **Hata dayanıklılığı:** `try/finally` ile rescheduling garanti altına alınır. `ProcessPendingEventsAsync()` exception fırlatsa bile bir sonraki polling döngüsü schedule edilir, chain kırılmaz.
+> **Neden recurring değil:** Hangfire'ın cron tabanlı recurring job mekanizması saniye hassasiyetini güvenilir şekilde desteklemez. Polling aralığı ayarlanabilir.
+>
+> **Aynı olay iki kez etki etmez:** kilit bağlantı koparsa serbest kalır ve ikinci bir tur başlayabilir; bu yüzden consumer idempotency (§9.3) son savunma hattıdır.
 
 ### 13.5 Job Kuralları
 
@@ -1484,6 +1482,7 @@ BackgroundJob.Enqueue<IOutboxDispatcher>(
 | Logging | Her job başlangıç ve bitiş loglar. Correlation ID taşır. |
 | UTC | Tüm schedule'lar UTC (§7.1) |
 | Kısa aralıklı iş (T172r) | Dakikadan sık koşan yinelenen iş (saniye alanlı cron) `[DisableConcurrentExecution]` **kullanmaz**: o filtre kilidi worker üstünde bekler, uzun bir tur arkasındaki turlarla bütün worker'ları tutar. `[SkipWhenRunning("<kaynak>")]` + `[AutomaticRetry(Attempts = 0, OnAttemptsExceeded = Delete)]` kullanılır: süren tur varken gelen tur hemen biter, sonraki tur yeniden denemedir. İşin aralığı `Hangfire:SchedulePollingIntervalSeconds`'in (5 sn) en az iki katı olmalı. Örnek: `SettlementVerificationJob`. |
+| Gecikmeli iş kaybolabilir (T223) | `Schedule` ile verilen iş ve Hangfire'ın otomatik yeniden denemesi, zamanlayıcının hatasıyla kuyruğa hiç girmeyebilir (§13.4). Bekçi bütün gecikmeli işleri kurtarır, ama iş geç çalışabilir: iş, çalıştığı anda veritabanından hâlâ geçerli mi diye bakar (ör. `TimeoutExecutor` durum ve süre denetimi). |
 | Commit'ten sonra kuyruk (T172e) | Bir DB satırını işleyecek Hangfire işi, o satırı yazan işlem **commit edildikten sonra** kuyruğa konur — commit'ten önce `Enqueue` edilen iş, satır görünmeden çalışıp düşebilir. Satırı ekleyen kod işi kendisi kuyruğa koymaz; commit sonrası kuyruğa koyma bir EF kesicisinde ya da commit'i yapan kodda olur. Örnek: bildirim teslimi (05 §7.6, `NotificationDeliveryEnqueueInterceptor`). |
 | Kaybolan iş için süpürücü | Kuyruğa girmesi gereken ama girmemiş olabilecek iş (süreç çöküşü, zamanlayıcı hatası) için periyodik süpürücü; yeniden kuyruğa koyma koşullu tek ifadeyle (`UPDATE ... WHERE <hâlâ bekliyor>`) damgalanır, iş tarafında ilk deneme `RowVersion` korumalı bir "alma" kaydıyla tek işe bağlanır — böylece aynı satır iki kez işlenmez (05 §7.6). Süpürücünün her güncellemesi seçimin koşulunu tekrarlar; seçimle güncelleme arasında ilerlemiş satıra dokunmaz. |
 | Dış yan etkili işte en çok bir kez (T172e) | Geri alınamayan dış yan etkisi olan iş (e-posta, Telegram mesajı) alma kaydından sonra yarıda kalırsa (çöküş, yeniden başlatmada iptal) **yeniden göndermez**: Hangfire'ın aynı denemeyi yeniden çalıştırması gönderim yapmaz, alma kaydı işin kendisine de yazılır (iş parametresi) ki yeniden denemeler yalnız satırı almış işte göndersin. Yarıda kalan satır sessizce beklemez: süpürücü belirli bir yaştan sonra onu açık bir hata koduyla (`INTERRUPTED_UNKNOWN`) kapatır, metrikle sayar ve kimlikleriyle uyarı loglar. Bu süpürücü yalnız ilk denemede yarıda kalanı görür: 2.+ denemede yarıda kalan satır ve deploy anında eski kodla yeniden deneme bekleyen (iş parametresi olmayan) işin satırı önceki denemenin hatasıyla `FAILED`'de damgasız kalır — çift gönderim yok, kalan yeniden denemeler yok (bilinçli; backlog `NotificationDeliveryRetryInterruptedStamp`). Kural çöküş/iptal içindir; gönderim başarılı olup sonuç kaydı geçici DB hatasıyla yazılamazsa Hangfire yeniden denemesi ikinci kez gönderir. Örnek: bildirim teslimi (05 §7.6). |

@@ -2736,7 +2736,8 @@
         "TRANSACTION_ON_HOLD": "交易已被冻结。解除冻结后才能批准。",
         "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决后才能批准。",
         "REFUND_STARTED": "交易已进入退款流程。此付款不会发送，并会自动关闭。",
-        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。此退款无法发送。"
+        "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。此退款无法发送。",
+        "DESTINATION_SANCTIONED": "收款地址在制裁名单上。只要仍在名单上，无论是否批准，都不会向其发送任何款项。"
       },
       "confirm": {
         "title": "批准付款",
@@ -2790,6 +2791,7 @@
       "ACTIVE_DISPUTE": "交易有未解决的争议。争议解决之前无法批准此付款。",
       "REFUND_STARTED": "交易已进入退款流程。此卖家付款无法再发送。",
       "PAYOUT_MAY_HAVE_LEFT": "卖家付款已发送或可能已发送。同一交易不能再退款。",
+      "DESTINATION_SANCTIONED": "收款地址在制裁名单上。只要仍在名单上，就不会向其发送任何款项。",
       "ROW_NOT_HELD": "此退款未被每日退款限额挂起，无需解除。",
       "ALREADY_RELEASED": "此退款已解除。",
       "CLOSURE_NOT_FOUND": "未找到该关闭申请。",

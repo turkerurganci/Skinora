@@ -6,7 +6,7 @@ import { CU_COST, type RatePacer } from './RatePacer.js';
 /**
  * Paced balance reads at one explicit block (T151 — 08 §3.7.4 "Bakiye
  * mutabakatı"). Every read goes through the {@link RatePacer}; nothing is read
- * at `latest` (the RPC client does not allow it). Used by the hourly
+ * at `latest` (the RPC client does not allow it). Used by the 6-hourly
  * reconciliation and by `POST /api/wallet/balances`.
  */
 

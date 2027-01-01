@@ -202,7 +202,8 @@ export class PostCancelMonitorRegistry {
     const key = canonicalAddress(options.address);
     if (this.monitors.has(key)) {
       const existing = this.monitors.get(key)!;
-      logger.info(
+      // Every minute per address since T178 (EnsurePostCancelMonitorJob).
+      logger.debug(
         {
           address: options.address,
           transactionId: options.transactionId,

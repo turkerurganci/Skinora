@@ -79,8 +79,24 @@ public sealed class PaymentRefundToBuyerConsumer
         _logger = logger;
     }
 
-    public async Task Handle(
-        PaymentRefundToBuyerRequestedEvent notification, CancellationToken cancellationToken)
+    public Task Handle(
+        PaymentRefundToBuyerRequestedEvent notification, CancellationToken cancellationToken) =>
+        // P2P refunds the transaction's total with or without an accepted payment
+        // row (05 §12.7). T181 adds the channel; a marketplace order passes true.
+        HandleAsync(notification, requiresAcceptedPayment: false, cancellationToken);
+
+    /// <summary>
+    /// T176 (⚠ PARA) — <paramref name="requiresAcceptedPayment"/>: the channel's
+    /// rule for a transaction with no <c>ACCEPTED</c> payment row, i.e. with no
+    /// record that its money arrived. P2P (false) refunds as before; the
+    /// marketplace (true) opens no refund. Either way
+    /// <c>RefundWithoutAcceptedPaymentAdminNotificationConsumer</c>, the other
+    /// consumer of the same event, raises the money alarm.
+    /// </summary>
+    public async Task HandleAsync(
+        PaymentRefundToBuyerRequestedEvent notification,
+        bool requiresAcceptedPayment,
+        CancellationToken cancellationToken)
     {
         var transaction = await _db.Set<Transaction>()
             .FirstOrDefaultAsync(t => t.Id == notification.TransactionId, cancellationToken);
@@ -123,6 +139,29 @@ public sealed class PaymentRefundToBuyerConsumer
             await _db.SaveChangesAsync(cancellationToken);
             _logger.LogError(
                 "BuyerRefund NOT queued — transaction {TransactionId}: the seller payout left or may have left; admins alerted.",
+                transaction.Id);
+            return;
+        }
+
+        // T176 (⚠ PARA) — an older refund that could not be tied to its payment:
+        // what already went back is not known, so an operator decides.
+        if (await RefundSources.HasUnknownSourceAsync(_db, transaction.Id, cancellationToken))
+        {
+            await _refundBlockedAlert.RaiseAsync(
+                transaction.Id, RefundSources.UnknownSource(transaction.TotalAmount), cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogError(
+                "BuyerRefund NOT queued — transaction {TransactionId} has an older refund whose payment is not known; admins alerted.",
+                transaction.Id);
+            return;
+        }
+
+        var acceptedPaymentId = await RefundSources.FindAcceptedPaymentAsync(
+            _db, transaction.Id, cancellationToken);
+        if (acceptedPaymentId is null && requiresAcceptedPayment)
+        {
+            _logger.LogError(
+                "BuyerRefund NOT queued — transaction {TransactionId} has no accepted payment row.",
                 transaction.Id);
             return;
         }
@@ -230,6 +269,7 @@ public sealed class PaymentRefundToBuyerConsumer
             Network = network,
             PaymentAddressId = null,           // CK_..._Type_Outbound: NULL for BUYER_REFUND.
             Type = BlockchainTransactionType.BUYER_REFUND,
+            RefundSourcePaymentId = acceptedPaymentId,
             TxHash = null,
             FromAddress = string.Empty,        // Deposit address set at dispatch (OutgoingTransferDispatchJob).
             ToAddress = notification.BuyerRefundAddress,

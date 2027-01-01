@@ -26,10 +26,18 @@ namespace Skinora.Transactions.Application.Webhooks;
 /// </para>
 ///
 /// <para>
-/// T72 (this task) wires <see cref="IAmountValidationService"/> into
+/// T72 wires <see cref="IAmountValidationService"/> into
 /// <see cref="HandlePaymentConfirmedAsync"/> and
 /// <see cref="HandleWrongTokenIncomingAsync"/>; T73 picks up the refund-intent
 /// rows queued at <c>Status=PENDING</c> and performs the TRC-20 broadcast.
+/// </para>
+///
+/// <para>
+/// T176 (⚠ PARA) — a buyer payment is first recorded as <c>CONFIRMED</c> and
+/// committed, then decided by <see cref="IPaymentOutcomeProcessor"/> in a
+/// database transaction of its own. A crash between the two leaves a confirmed
+/// row without a result; the service's retry of the webhook, the periodic scan,
+/// a hold release, a timeout or a cancel decides it.
 /// </para>
 /// </summary>
 public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
@@ -38,6 +46,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
     private readonly IAmountValidationService _amountValidation;
     private readonly TimeProvider _clock;
     private readonly ILogger<BlockchainWebhookHandler> _logger;
+    private readonly IPaymentOutcomeProcessor _paymentOutcomes;
 
     public BlockchainWebhookHandler(
         AppDbContext db,
@@ -47,6 +56,8 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
     {
         _db = db;
         _amountValidation = amountValidation;
+        // Same scope, same context: the step must see what this handler saved.
+        _paymentOutcomes = new PaymentOutcomeProcessor(db, amountValidation, logger);
         _clock = clock;
         _logger = logger;
     }
@@ -184,6 +195,7 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
 
         if (existing.Status == BlockchainTransactionStatus.CONFIRMED)
         {
+            await DecideIfUndecidedAsync(existing, correlationId, cancellationToken);
             _logger.LogInformation(
                 "PaymentConfirmed for {TxHash} already CONFIRMED — idempotent ack. correlationId={CorrelationId}",
                 data.TxHash, correlationId);
@@ -199,19 +211,14 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             .RecordedConfirmationCount(data.ConfirmationCount);
         existing.ConfirmedAt = _clock.GetUtcNow().UtcDateTime;
 
-        // T72 — amount validation pipeline runs INSIDE this unit of work so
-        // the CONFIRMED flip + state-machine fire + refund-intent row + outbox
-        // events all commit atomically via the single SaveChangesAsync below.
-        var validationOutcome = await _amountValidation.ValidateConfirmedBuyerPaymentAsync(
-            existing,
-            correlationId,
-            cancellationToken);
-
+        // T176 — the fact first, the decision after it: the refund fee estimate
+        // is a network call and must not be asked while anything is locked.
         await _db.SaveChangesAsync(cancellationToken);
+        await _paymentOutcomes.ProcessTransactionAsync(existing.TransactionId, correlationId, cancellationToken);
 
         _logger.LogInformation(
-            "PaymentConfirmed applied: txHash={TxHash} block={Block} confirmations={Confirmations} transactionId={TransactionId} outcome={Outcome} correlationId={CorrelationId}",
-            data.TxHash, data.BlockNumber, existing.ConfirmationCount, existing.TransactionId, validationOutcome, correlationId);
+            "PaymentConfirmed applied: txHash={TxHash} block={Block} confirmations={Confirmations} transactionId={TransactionId} correlationId={CorrelationId}",
+            data.TxHash, data.BlockNumber, existing.ConfirmationCount, existing.TransactionId, correlationId);
         return BlockchainWebhookResult.Applied;
     }
 
@@ -412,8 +419,24 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             return rejected;
         }
 
-        if (await ExistsByEventAsync(data.PaymentAddressId, data.TxHash, data.EventIndex, cancellationToken))
+        var recorded = await EventRows(data.PaymentAddressId, data.TxHash, data.EventIndex)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (recorded is { Type: BlockchainTransactionType.BUYER_PAYMENT, Status: BlockchainTransactionStatus.DETECTED })
         {
+            // T176 (⚠ PARA) — seen before the cancellation, final after it. The
+            // active monitor is gone, so no payment-confirmed will follow: this
+            // report is the row's confirmation.
+            MarkReportedFinal(recorded, _clock.GetUtcNow().UtcDateTime);
+            await _db.SaveChangesAsync(cancellationToken);
+            await _paymentOutcomes.ProcessTransactionAsync(recorded.TransactionId, correlationId, cancellationToken);
+            _logger.LogInformation(
+                "LatePaymentDetected confirmed the DETECTED row of {TxHash}. transactionId={TransactionId} correlationId={CorrelationId}",
+                data.TxHash, recorded.TransactionId, correlationId);
+            return BlockchainWebhookResult.Applied;
+        }
+        if (recorded is not null)
+        {
+            await DecideIfUndecidedAsync(recorded, correlationId, cancellationToken);
             _logger.LogInformation(
                 "LatePaymentDetected for {TxHash} already recorded — idempotent ack. correlationId={CorrelationId}",
                 data.TxHash, correlationId);
@@ -458,28 +481,20 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             CreatedAt = nowUtc,
         };
         // T172f (⚠ PARA) — a late payment is never followed by a
-        // payment-confirmed event (the post-cancel monitors send none, and
-        // HandlePaymentConfirmedAsync would re-run the amount validation on a
-        // cancelled transaction and queue a second refund). It is recorded
-        // final here, see MarkReportedFinal.
+        // payment-confirmed event (the post-cancel monitors send none). It is
+        // recorded final here, see MarkReportedFinal.
         MarkReportedFinal(entity, nowUtc);
 
         _db.Set<BlockchainTransaction>().Add(entity);
 
-        // Late-payment branch reuses the T72 validation infrastructure: gas-fee
-        // settings, refund decision threshold, blocked alert. Refund row is
-        // queued as LATE_PAYMENT_REFUND and the LatePaymentRefundRequestedEvent
-        // commits in the same SaveChanges as the incoming row.
-        var validationOutcome = await _amountValidation.ValidateLatePaymentDetectedAsync(
-            entity,
-            correlationId,
-            cancellationToken);
-
+        // T176 — then the same step as every other payment: a cancelled
+        // transaction queues LATE_PAYMENT_REFUND (or one admin alarm).
         await _db.SaveChangesAsync(cancellationToken);
+        await _paymentOutcomes.ProcessTransactionAsync(entity.TransactionId, correlationId, cancellationToken);
 
         _logger.LogInformation(
-            "LatePaymentDetected recorded: txHash={TxHash} amount={Amount} {Token} transactionId={TransactionId} monitorState={MonitorState} outcome={Outcome} correlationId={CorrelationId}",
-            data.TxHash, amount, token, paymentAddress.TransactionId, data.MonitorState, validationOutcome, correlationId);
+            "LatePaymentDetected recorded: txHash={TxHash} amount={Amount} {Token} transactionId={TransactionId} monitorState={MonitorState} correlationId={CorrelationId}",
+            data.TxHash, amount, token, entity.TransactionId, data.MonitorState, correlationId);
         return BlockchainWebhookResult.Applied;
     }
 
@@ -552,6 +567,14 @@ public sealed class BlockchainWebhookHandler : IBlockchainWebhookHandler
             "PostCancelMonitorStateChanged applied: paymentAddressId={PaymentAddressId} {Previous} → {New} expiresAt={ExpiresAt} correlationId={CorrelationId}",
             paymentAddress.Id, previousStatus, newState, paymentAddress.MonitoringExpiresAt, correlationId);
         return BlockchainWebhookResult.Applied;
+    }
+
+    /// <summary>T176 — a replayed report of a confirmed payment that has no result yet decides it.</summary>
+    private async Task DecideIfUndecidedAsync(
+        BlockchainTransaction row, string correlationId, CancellationToken cancellationToken)
+    {
+        if (row is { Type: BlockchainTransactionType.BUYER_PAYMENT, PaymentOutcome: null })
+            await _paymentOutcomes.ProcessTransactionAsync(row.TransactionId, correlationId, cancellationToken);
     }
 
     /// <summary>

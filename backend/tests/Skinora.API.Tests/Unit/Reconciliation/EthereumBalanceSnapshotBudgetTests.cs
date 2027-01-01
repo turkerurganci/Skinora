@@ -7,7 +7,7 @@ namespace Skinora.API.Tests.Unit.Reconciliation;
 /// T158 doğrulaması, bulgu (i) — one Ethereum balance chunk must finish inside
 /// the budget its request runs under. The Ethereum service paces every balance
 /// read through ONE rate pacer it shares with the payment scanner and its own
-/// hourly reconciliation; the T158 chunk of 20 addresses ran on the 10-s wallet
+/// balance reconciliation; the T158 chunk of 20 addresses ran on the 10-s wallet
 /// client. The chunk and the budget live in different places
 /// (<see cref="BlockchainNetworkPolicy"/>, <see cref="BlockchainSidecarOptions"/>),
 /// so the arithmetic that ties them is pinned here: growing the chunk or
@@ -26,7 +26,7 @@ namespace Skinora.API.Tests.Unit.Reconciliation;
 /// </para>
 /// <para>
 /// The pacer interleaves per CALL: each of an address's calls waits at most one
-/// scanner call (the largest is <c>eth_getLogs</c>) and one hourly-reconciliation
+/// scanner call (the largest is <c>eth_getLogs</c>) and one balance-reconciliation
 /// call (the largest is <c>eth_call</c>) ahead of it. Worst case per address
 /// 3 × (60 + 26) + 72 = 330 CU = 1.65 s; measured on the service with the
 /// scanner only, a 10-address request took 12.5 s.
@@ -44,7 +44,7 @@ public sealed class EthereumBalanceSnapshotBudgetTests
     /// <summary>sidecar-ethereum <c>CU_COST.eth_getLogs</c> — the scanner's largest call.</summary>
     private const int EthGetLogsCu = 60;
 
-    /// <summary>The service's hourly reconciliation's largest call (<c>eth_call</c>).</summary>
+    /// <summary>The service's balance reconciliation's largest call (<c>eth_call</c>).</summary>
     private const int ReconciliationLargestCallCu = EthCallCu;
 
     /// <summary>USDT + USDC — one <c>eth_call</c> each per address.</summary>

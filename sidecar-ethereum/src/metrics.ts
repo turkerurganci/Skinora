@@ -1,5 +1,7 @@
 import client from 'prom-client';
 import type { Request, Response } from 'express';
+import type { StablecoinSymbol } from './monitor/tokenRules.js';
+import type { TransferPurpose } from './transfer/TxJournal.js';
 
 // prom-client keeps its default registry in module state; vitest's
 // `singleFork` pool shares the process across test files, so every metric is
@@ -43,6 +45,36 @@ export const rpcRequestDuration = getOrCreateHistogram({
   help: 'Duration of Ethereum JSON-RPC requests',
   labelNames: ['provider', 'method', 'outcome'] as const,
   buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10],
+});
+
+/**
+ * T180 (08 §11.7) — compute units of every JSON-RPC request sent, per provider
+ * and method, at the provider's published price (`rpc/computeUnits.ts`).
+ * Failed requests and retries are included. It is this service's own count: it
+ * does not read the provider's bill. The ethereum-quota-projection alert sums it.
+ */
+export const rpcComputeUnitsTotal = getOrCreateCounter({
+  name: 'skinora_ethereum_rpc_compute_units_total',
+  help: 'Compute units of the Ethereum JSON-RPC requests sent, at the published price per method (failed and retried requests included)',
+  labelNames: ['provider', 'method'] as const,
+});
+
+/** T180 — requests a provider refused because a quota or throughput limit was used up (HTTP / JSON-RPC 429, -32005). */
+export const rpcQuotaRejectionsTotal = getOrCreateCounter({
+  name: 'skinora_ethereum_rpc_quota_rejections_total',
+  help: 'Ethereum JSON-RPC requests refused by the provider for its quota or rate limit (429)',
+  labelNames: ['provider'] as const,
+});
+
+/**
+ * T180 — the monthly compute-unit budget (`ETHEREUM_RPC_MONTHLY_CU_BUDGET`),
+ * published for the primary provider only: the budget is that plan's, and both
+ * quota alerts read only the provider this series names.
+ */
+export const rpcMonthlyComputeUnitBudget = getOrCreateGauge({
+  name: 'skinora_ethereum_rpc_monthly_compute_unit_budget',
+  help: 'Configured monthly compute-unit budget of the primary Ethereum RPC provider',
+  labelNames: ['provider'] as const,
 });
 
 /** A call that failed on one provider and went on to the next (08 §3.7.8). */
@@ -389,7 +421,7 @@ export const reconciliationSkippedTotal = getOrCreateCounter({
   labelNames: ['reason'] as const,
 });
 
-/** Unix seconds of the last completed reconciliation round (process start until the first). */
+/** Unix seconds of the last completed full reconciliation round (process start until the first; interim rounds do not count). */
 export const reconciliationLastSuccess = getOrCreateGauge({
   name: 'skinora_ethereum_reconciliation_last_success_timestamp_seconds',
   help: 'Unix time of the last completed Ethereum balance reconciliation',
@@ -401,7 +433,7 @@ export const reconciliationIntervalSeconds = getOrCreateGauge({
   help: 'Configured interval of the Ethereum balance reconciliation',
 });
 
-/** Seconds the last reconciliation round took (spread by the rate pacer). */
+/** Seconds the last full reconciliation round took (spread by the rate pacer). */
 export const reconciliationDurationSeconds = getOrCreateGauge({
   name: 'skinora_ethereum_reconciliation_duration_seconds',
   help: 'Duration of the last Ethereum balance reconciliation round',
@@ -416,6 +448,40 @@ export const usdtStatusOk = getOrCreateGauge({
   name: 'skinora_ethereum_usdt_status_ok',
   help: 'Whether the configured USDT contract is usable for payments (1) or not (0)',
 });
+
+// Every purpose, checked by the compiler: a new one cannot be forgotten here.
+const TRANSFER_PURPOSES: Record<TransferPurpose, true> = {
+  PAYOUT: true,
+  SWEEP: true,
+  REFUND: true,
+  COLD: true,
+  FUEL: true,
+};
+
+/**
+ * T180 doğrulaması, B-2 (⚠ PARA görünürlüğü) — publishes the labelled counters
+ * the alerts read at 0. `increase()` sees only the change between two samples:
+ * a series born at 1 has no change, so the first event after a start would not
+ * raise its alarm. Counters without labels start at 0 by themselves.
+ */
+export function publishAlarmCountersAtZero(assets: readonly StablecoinSymbol[]): void {
+  for (const asset of assets) reconciliationMismatchTotal.inc({ asset }, 0);
+  webhookRejectedTotal.inc({ status: '401' }, 0);
+  for (const reason of ['no_expectation', 'no_matching_log', 'unknown_contract']) {
+    transferStatusUnverifiedTotal.inc({ reason }, 0);
+  }
+  for (const purpose of Object.keys(TRANSFER_PURPOSES)) {
+    for (const leg of ['token', 'fuel']) {
+      gasEstimateAbnormalTotal.inc({ flow: purpose.toLowerCase(), leg }, 0);
+    }
+  }
+  for (const reason of [
+    'DEPOSIT_REFUND_LIMIT_NOT_CONFIGURED',
+    'DEPOSIT_REFUND_DAILY_LIMIT_EXCEEDED',
+  ]) {
+    depositRefundLimitRefusalsTotal.inc({ reason }, 0);
+  }
+}
 
 export function metricsHandler(_req: Request, res: Response): void {
   client.register
