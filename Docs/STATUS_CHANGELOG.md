@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — T193 ✓ (PR #472, doğrulama tur 1 PASS; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. Geçiş yok. Kapanışta: satıcının bütün istekleri veritabanı kilitlenmesinde yeniden denenir (500 yerine "yoğun"); hesabı engelli alıcıya sıradaki teklif dönmez; yarışı kaybeden alıcı doğru nedeni duyar.
+
 **Önceki güncelleme:** 2027-01-01 — T193 ⏳ (PR #472, doğrulama bekliyor; F10 G8; ⚠ PARA): sipariş verme, sunucu tarafı. Satın alma özeti (MK5) ve sipariş (MK19); denetimler kilitten önce ve sonra iki kez, tutar ve adresler siparişe sabitlenir. İki kanal yarışları gerçek koda bağlandı. Geçiş yok.
 
 **Önceki güncelleme:** 2026-12-31 — T191 ✓ (PR #469, doğrulama tur 1 PASS; F10 G7): ilanları yönetme uçları (fiyat, uzatma, kaldırma, satıcı paneli, "satıştayım", gizlenen ilanları yeniden açma), ilan ömrü işi ve "ilanların gizlendi" olayı. Geçiş yok. Kapanışta iki sapma düzeltildi: kesinleşmeyi bekleyen tutar yalnız mutabakatı bitmemiş satışları toplar; işaret, askı ve takas hakkının düşmesi satıcıya tek bildirimle söylenir.

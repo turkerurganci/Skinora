@@ -1,6 +1,6 @@
 # Skinora — Product Requirements
 
-**Versiyon: v5.18** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2026-12-31 — T220 (⚠ PARA): §4.6, TRON'da sweep sonrası iade sıcak cüzdandan gider. Kural ve kesinti değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
+**Versiyon: v5.19** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `PRODUCT_DISCOVERY_STATUS.md` | **Son güncelleme:** 2027-01-01 — T194: §24.6, alıcı yasağı bitince yeniden sipariş açılabilmesini yalnız yasağın bitişi belirler (⚠). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#02_product_requirementsmd)
 
 > **v3.1 (2026-08-13, T122):** §9.2 canlı Steam ölçümüne göre revize edildi — item eşleştirmesinin **sayım**
 > tabanlı olma zorunluluğu kanıtla gerekçelendirildi; aşınma/desen kapsam dışılığının gerekçesi "veri yok"tan
@@ -896,7 +896,7 @@ Süreler P2P ayarlarından ayrı ayarlardır, yönetici değiştirir; satıcı i
 - Satıcı limite ulaşınca ilanları gizlenir. Sayı limitin altına inince, neden ne olursa olsun (teslim, iptal, ödememe), kendiliğinden geri gelir.
 - **Limit dolduğunda bekleyen siparişler:** satıcı limite ulaştığı an, onay bekleyen diğer siparişleri kapanır. Kimseye kusur yazılmaz, alıcılara sıradaki teklif önerilir.
 - **Satış yasağı:** 7 gün içinde en az **3 farklı alıcıyla 3 olay** yaşayan satıcı 24 saat satışa çıkamaz; bu sürede bütün ilanları gizlidir. Yasak bitince sayaç sıfırlanır. Olay: satıcının reddi, satıcı kaynaklı engel, onaydan sonra ödemeden önce satıcı iptali ya da bir **cevapsızlık dönemi**. Aynı yoklukta cevapsız kalan bütün siparişler, sayısı ne olursa olsun **tek olaydır**; dönem, satıcının ilanlarını yeniden açmasıyla biter. Gizli envanter yüzünden art arda kapanan siparişler de aynı biçimde tek olaydır. Gerekçe: göstermelik düşük fiyatla başa geçmeyi önler, tek yokluk yasak doğurmaz. Yasak başlayınca bekleyen siparişler kimseye kusur yazılmadan kapanır, onaylanmış olanlar sürer; yasak bitince ilanlar kendiliğinden döner. Cevapsızlık yüzünden gizlenmede bekleyen diğer siparişler kendi süreleri dolana kadar onaylanabilir. Birden çok alıcılı dönem, süresi ilk dolan siparişin alıcısıyla sayılır. Sınır: üç ayrı günde anahtarını açık unutup cevap vermeyen satıcı yasak alabilir.
-- **Alıcı yasağı:** pazar yeri iptal limitine ya da günlük sınıra ulaşan alıcı 24 saat yeni sipariş veremez. P2P'de işlem kabul etmesi ve açması etkilenmez.
+- **Alıcı yasağı:** pazar yeri iptal limitine ya da günlük sınıra ulaşan alıcı 24 saat yeni sipariş veremez. P2P'de işlem kabul etmesi ve açması etkilenmez. Yeniden sipariş açıp açamayacağını yalnız yasağın bitişi belirler, yasaktan önceki kapanışlar bir daha sayılmaz; bu yüzden yasağın süresi ayardan 24 saatten kısa yapılırsa alıcı, yasak bitince 24 saat dolmadan yeniden sipariş açabilir (öneriyle kaydedildi — ⚠).
 - Satıcı için ayrı bir iptal limiti yoktur; iptalleri satış yasağı sayacına ve puana yazılır.
 - **Kabul edilen sonuç:** satıcı uyurken verilen tek sipariş ilanlarını dönene kadar gizletebilir. O sırada zaten kimse o satıcıdan alamayacağı için kayıp, satıcının döndüğünde tek işlemle açmasıdır; bildirimde bu bağlantı yer alır. Satıcı uyumadan önce "satıştayım" anahtarını kendisi de kapatabilir.
 - Değerlerin hepsi yönetici ayarıdır.

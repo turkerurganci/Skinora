@@ -1,6 +1,6 @@
 # Skinora — User Flows
 
-**Versiyon: v3.34** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T193: §13.5 adım 4–8 ve sıradaki teklif sunucuda; ekranlar T210 ve T211. Akış değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
+**Versiyon: v3.35** | **Bağımlılıklar:** `01_PROJECT_VISION.md`, `02_PRODUCT_REQUIREMENTS.md` | **Son güncelleme:** 2027-01-01 — T194: §13.7–§13.12, §13.15 ve §13.16 sunucuda; ekranlar T211. Akış değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#03_user_flowsmd)
 
 > **v3.1 (T118):** §3.4 adım 1, **§3.5 adım 3** ve §12 bildirim kataloğu koda hizalandı — ödeme penceresi item emanetiyle değil satıcı hazırlık onayıyla açılıyor (`PAYMENT_WINDOW_OPEN`), satıcıya `DELIVERY_EXPECTED` satırı eklendi, emekli `ITEM_RETURNED` / trade-offer / Steam-bot satırları kaldırıldı, eksik `ADMIN_PLATFORM_OUTAGE` eklendi. §3.5 adım 3 alıcıya var olmayan bir inbox bildirimi vaat ediyordu — adım 9'un kalıbına çekildi (gerçek-zamanlı güncelleme; bu geçişin iki bildirimi de satıcıya tanımlı). **Kapsam dışı kalan custodial kalıntılar** T118 raporunda listelendi (§1.1 aktör tanımı, §3.3/6, §5.3a/3+5, §5.4/1, §8.7 iade kuralları) ve **T133a turunda kapatıldı.**
 
@@ -1032,7 +1032,7 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 
 **Sıradaki teklif:** aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez (öneriyle kaydedildi — ⚠). Yeni sipariş yalnız alıcının onayıyla açılır, kendiliğinden açılmaz. Başka teklif yoksa ürün sayfasına dönüş gösterilir.
 
-> **Durum (T193):** adım 4–8'in sunucu tarafı ve sıradaki teklif kodda; ekran (S28) T210, sipariş sayfası (S29) T196 ve T211'dedir. Günlük sınırları dolduran kapanışlar ve yasağın yazılması T194'tedir.
+> **Durum (T193):** adım 4–8'in sunucu tarafı ve sıradaki teklif kodda; ekran (S28) T210, sipariş sayfası (S29) T196 ve T211'dedir. Günlük sınırları dolduran kapanışlar ve yasağın yazılması da kodda (T194, §13.16).
 
 ### 13.6 Satıcı Onayı
 
@@ -1172,13 +1172,15 @@ Onaydan sonraki adımlarda §12.1–§12.3'teki bildirimler aynen kullanılır v
 2. 24 saat yeni sipariş veremez. Süren siparişleri ve P2P işlemleri etkilenmez
 3. "Satın al"a bastığında neden ve kalan süre gösterilir. Son kapanan siparişinde sıradaki teklif yerine bu bilgi yazar
 
+> **Durum (T194):** iki yasak da sunucuda; yasak son kapanışla aynı anda yazılır. Alıcı yasaklıyken kapanan siparişi sayılmaz ve yasağı uzatmaz; yasak bitince sayım sıfırdan başlar (öneriyle kaydedildi — ⚠). Onaydan sonraki iptalin ve ödemesiz kapanışın aynı kapıyı çağırması T197'dedir.
+
 **Açık sipariş sınırı:** alıcının ödenmemiş 3 açık siparişi varsa (onay bekleyen ve ödeme bekleyen birlikte) yenisi açılmaz; açık siparişlerine bağlantı verilir.
 
 **Deneme sınırı:** kendi hesap ya da adres koşulu yüzünden bir saatte 10 kez geçemeyen kullanıcı bir saat deneyemez.
 
 ### 13.17 Yönetici Akışları
 
-> **Durum (T192):** ilan incelemesi, satıcı incelemesinin kararı ve ilan kaldırma sunucuda; ekran (S32) T213'tedir. Yüksek hacim kuralını sipariş anında "Satın al" çağırır (T193, kodda); onay bekleyen siparişleri kapatan adım T194.
+> **Durum (T192):** ilan incelemesi, satıcı incelemesinin kararı ve ilan kaldırma sunucuda; ekran (S32) T213'tedir. Yüksek hacim kuralını sipariş anında "Satın al" çağırır (T193); kural tutunca onay bekleyen siparişler aynı anda `SELLER_UNDER_REVIEW` ile kapanır (T194, kodda).
 
 **İlan incelemesi (fiyat sapması, uyuyan hesap, yöneticinin daha önce kaldırdığı eşya):**
 
