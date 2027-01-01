@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-01 — P2P kolu, ikinci kopya (⚠ PARA): T179, T198, T220, #460, #470 ve #468'in Ethereum yedek sağlayıcısı belgeleri pazar yeri kodu olmadan alındı; kopyanın doğrulaması bekliyor. İlk kopyanın doğrulaması geçti (#471).
+
 **Önceki güncelleme:** 2027-01-01 — P2P kolu, ilk kopya (⚠ PARA ⚠ GÜVENLİK): T176, T177, T178, T180, T223 ve ws yükseltmesi (#462) pazar yeri kodu olmadan alındı; kopyanın doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2026-12-28 — T172t ✓ (PR #429, doğrulama tur 3 PASS, ⚠ PARA): aynı işlem için hem ödeme hem iade gidemez; sonucu belirsiz TRON gönderimi yinelenmez, yönetici "önce zincire bakın" bildirimi alır.
