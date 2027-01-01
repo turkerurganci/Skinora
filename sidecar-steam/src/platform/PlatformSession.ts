@@ -43,6 +43,11 @@ import { createSteamHttpsAgent } from '../steamRequestHeaders.js';
  *   cookies stay in memory (handed out ONLY as a probe, once the back-off
  *   ends — one read: old cookies → refresh → fresh cookies). A refresh while
  *   in this state does not bring the session `up`; an accepted page does.</item>
+ *   <item>A login Steam does not answer is cut off after
+ *   {@link PLATFORM_LOGIN_TIMEOUT_MS} and counts as a failed refresh (T226); its
+ *   cookies are dropped, so the session leaves `up` at once. Without the limit
+ *   one hanging login blocked each later refresh, and the gauge still said
+ *   `up`.</item>
  *   <item>An expired refresh token is not retried (it cannot work): `down`
  *   until a new token is installed and the service restarted.</item>
  * </list>
@@ -108,6 +113,13 @@ const MIN_REFRESH_DELAY_MS = 30_000;
 /** Delay before retry number `failures` (1-based): 2^(n-1) minutes, at most 30. */
 export function retryDelayMs(failures: number): number {
   return Math.min(2 ** Math.max(0, failures - 1) * MINUTE_MS, MAX_RETRY_DELAY_MS);
+}
+
+class LoginTimeoutError extends Error {
+  constructor(ms: number) {
+    super(`Steam did not answer the login within ${Math.round(ms / 1000)} s`);
+    this.name = 'LoginTimeoutError';
+  }
 }
 
 interface ActiveCookies extends PlatformCookies {
@@ -180,6 +192,13 @@ export interface PlatformSessionOptions {
    * (`CREDENTIAL_INVALID`): the session starts — and stays — `down`.
    */
   invalidReason?: string;
+  /**
+   * Longest one login may take. A login past it counts as failed, the cookies
+   * are dropped (state no longer `up`) and its late answer is ignored. Default
+   * none; the platform account gets its limit in
+   * {@link createPlatformAccountSession}.
+   */
+  loginTimeoutMs?: number;
   cookieSource?: WebCookieSource;
   now?: () => number;
   schedule?: Scheduler;
@@ -189,10 +208,24 @@ export interface PlatformSessionOptions {
   log?: Logger;
 }
 
+/**
+ * T226 — longest login of the platform account. A login is a handful of HTTPS
+ * requests and takes seconds; past this Steam is taken as not answering.
+ */
+export const PLATFORM_LOGIN_TIMEOUT_MS = 30_000;
+
+/** The platform account's session: PlatformSession with a limit on each login. */
+export function createPlatformAccountSession(
+  options: Omit<PlatformSessionOptions, 'loginTimeoutMs'>,
+): PlatformSession {
+  return new PlatformSession({ ...options, loginTimeoutMs: PLATFORM_LOGIN_TIMEOUT_MS });
+}
+
 export class PlatformSession {
   private readonly refreshToken: string | null;
   private readonly tokenExpiresAtMs: number | null;
   private readonly cookieSource: WebCookieSource;
+  private readonly loginTimeoutMs: number | null;
   private readonly now: () => number;
   private readonly schedule: Scheduler;
   private readonly makeSessionId: () => string;
@@ -217,6 +250,7 @@ export class PlatformSession {
     this.refreshToken = options.refreshToken;
     this.tokenExpiresAtMs = options.refreshTokenExpiresAt?.getTime() ?? null;
     this.cookieSource = options.cookieSource ?? steamSessionWebCookies;
+    this.loginTimeoutMs = options.loginTimeoutMs ?? null;
     this.now = options.now ?? Date.now;
     this.schedule = options.schedule ?? defaultScheduler;
     this.makeSessionId = options.makeSessionId ?? randomSessionId;
@@ -373,7 +407,7 @@ export class PlatformSession {
     }
     const startedAt = this.now();
     try {
-      const raw = await this.cookieSource(this.refreshToken);
+      const raw = await this.fetchCookies(this.refreshToken);
       const cookies = selectCommunityCookies(raw, this.makeSessionId);
       this.active = cookies;
       this.failures = 0;
@@ -401,9 +435,22 @@ export class PlatformSession {
       );
       return true;
     } catch (err) {
+      // Steam's login does not answer: do not go on showing a live session.
+      if (err instanceof LoginTimeoutError) this.active = null;
       this.recordFailure(describeError(err));
       return false;
     }
+  }
+
+  /** One login, cut off after `loginTimeoutMs` when there is a limit. */
+  private fetchCookies(refreshToken: string): Promise<string[]> {
+    const answer = this.cookieSource(refreshToken);
+    const limit = this.loginTimeoutMs;
+    if (limit === null) return answer;
+    return new Promise((resolve, reject) => {
+      const cancel = this.schedule(() => reject(new LoginTimeoutError(limit)), limit);
+      answer.then(resolve, reject).finally(cancel);
+    });
   }
 
   private recordFailure(reason: string): void {
@@ -413,7 +460,7 @@ export class PlatformSession {
     if (this.failures >= FAILURES_UNTIL_DOWN) {
       this.active = null;
       this.setState('down', `${this.failures} consecutive failures: ${reason}`);
-    } else if (this.currentState !== 'up' && !this.isRejectionDown()) {
+    } else if ((this.currentState !== 'up' || this.active === null) && !this.isRejectionDown()) {
       this.setState('connecting', `attempt ${this.failures} failed: ${reason}`);
     }
     this.log.warn(
