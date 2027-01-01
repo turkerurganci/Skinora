@@ -66,7 +66,42 @@ describe("CancelInfoBlock (Orta 20)", () => {
         viewerRole="seller"
       />,
     );
-    expect(screen.queryByTestId("cancel-payment-refunded")).toBeNull();
+    expect(screen.queryByTestId("cancel-refund-status")).toBeNull();
+  });
+
+  // T229 — the sentence follows the refund row, in every language; the buyer
+  // reads it next to the amounts, the seller without them.
+  const refundAmounts = {
+    originalAmount: "104.90",
+    gasFee: "2.00",
+    netRefundAmount: "102.90",
+    refundAddress: "TRefundAddr1234567890abcdef12345",
+  };
+  it.each([
+    ["NOT_OPENED", /has not started yet/, undefined],
+    ["PENDING", /is being refunded/, refundAmounts],
+    ["CONFIRMED", /was sent back to the refund address/, refundAmounts],
+    ["FAILED", /could not be sent/, refundAmounts],
+  ] as const)("refund %s → its own sentence, to the buyer and the seller", (status, text, amounts) => {
+    for (const viewerRole of ["buyer", "seller"] as const) {
+      wrap(
+        <CancelInfoBlock
+          cancelInfo={{
+            ...timeoutCancel(TransactionStatus.PAYMENT_RECEIVED),
+            paymentRefunded: status === "CONFIRMED",
+            refundStatus: status,
+          }}
+          refund={viewerRole === "buyer" ? amounts : null}
+          stablecoin="USDT"
+          network={null}
+          viewerRole={viewerRole}
+        />,
+      );
+      const line = screen.getByTestId("cancel-refund-status");
+      expect(line).toHaveTextContent(text);
+      if (status !== "CONFIRMED") expect(line).not.toHaveTextContent(/sent back/);
+      cleanup();
+    }
   });
 
   it("the seller whose delivery window ran out is told it counts against them; the buyer is not", () => {
@@ -79,7 +114,6 @@ describe("CancelInfoBlock (Orta 20)", () => {
       />,
     );
     expect(screen.getByTestId("cancel-seller-consequence")).toHaveTextContent(/reputation/);
-    expect(screen.getByTestId("cancel-payment-refunded")).toHaveTextContent("will be sent back");
     cleanup();
 
     wrap(

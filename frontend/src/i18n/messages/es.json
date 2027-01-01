@@ -1796,8 +1796,12 @@
         "PAYMENT_RECEIVED": "El vendedor no envió el artículo dentro del plazo de entrega."
       },
       "sellerNonDelivery": "No entregar tras recibir el pago cuenta en tu reputación. Si se repite, tu cuenta primero se revisa y después puede suspenderse. El tiempo perdido porque la cuenta del comprador no podía intercambiar no cuenta.",
-      "paymentRefundedYes": "El pago se devolvió a la dirección de reembolso.",
-      "paymentRefundPending": "El pago se devolverá a la dirección de reembolso."
+      "refundStatus": {
+        "NOT_OPENED": "El reembolso del pago aún no ha empezado. Si no empieza en unos minutos, un administrador lo revisa.",
+        "PENDING": "El pago se está reembolsando. Lo verás aquí cuando la transferencia sea definitiva en la cadena de bloques.",
+        "CONFIRMED": "El pago se devolvió a la dirección de reembolso.",
+        "FAILED": "No se pudo enviar el reembolso; un administrador lo está revisando."
+      }
     },
     "flagHold": {
       "flag": {

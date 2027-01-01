@@ -1796,8 +1796,12 @@
         "PAYMENT_RECEIVED": "Satıcı eşyayı teslim süresi içinde göndermedi."
       },
       "sellerNonDelivery": "Ödeme alındıktan sonra teslim etmemek itibarınıza işlenir. Tekrarlanırsa hesabınız önce incelemeye alınır, sonra askıya alınabilir. Alıcının hesabı takas alamadığı için dolan süre sayılmaz.",
-      "paymentRefundedYes": "Ödeme iade adresine geri gönderildi.",
-      "paymentRefundPending": "Ödeme iade adresine geri gönderilecek."
+      "refundStatus": {
+        "NOT_OPENED": "Ödemenin iadesi henüz başlamadı. Birkaç dakika içinde başlamazsa bir yönetici inceler.",
+        "PENDING": "Ödeme iade ediliyor. Gönderim zincirde kesinleşince burada görünür.",
+        "CONFIRMED": "Ödeme iade adresine geri gönderildi.",
+        "FAILED": "İade gönderilemedi; bir yönetici inceliyor."
+      }
     },
     "flagHold": {
       "flag": {

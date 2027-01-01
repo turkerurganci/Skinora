@@ -1796,8 +1796,12 @@
         "PAYMENT_RECEIVED": "The seller did not send the item within the delivery window."
       },
       "sellerNonDelivery": "Not delivering after payment counts against your reputation. If it happens again your account is first reviewed and may then be suspended. Time lost because the buyer's account could not trade does not count.",
-      "paymentRefundedYes": "The payment was sent back to the refund address.",
-      "paymentRefundPending": "The payment will be sent back to the refund address."
+      "refundStatus": {
+        "NOT_OPENED": "The refund of the payment has not started yet. If it does not start within a few minutes, an admin reviews it.",
+        "PENDING": "The payment is being refunded. You will see it here once the transfer is final on the blockchain.",
+        "CONFIRMED": "The payment was sent back to the refund address.",
+        "FAILED": "The refund could not be sent; an admin is reviewing it."
+      }
     },
     "flagHold": {
       "flag": {

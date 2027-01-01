@@ -528,13 +528,13 @@ public class TransactionDetailServiceTests : IntegrationTestBase
     // ---------- T229: cancelInfo speaks for the refund row, not for the payment ----------
 
     [Theory]
-    [InlineData(null, false)]
-    [InlineData(BlockchainTransactionStatus.PENDING, false)]
-    [InlineData(BlockchainTransactionStatus.DETECTED, false)]
-    [InlineData(BlockchainTransactionStatus.FAILED, false)]
-    [InlineData(BlockchainTransactionStatus.CONFIRMED, true)]
+    [InlineData(null, false, "NOT_OPENED")]
+    [InlineData(BlockchainTransactionStatus.PENDING, false, "PENDING")]
+    [InlineData(BlockchainTransactionStatus.DETECTED, false, "PENDING")]
+    [InlineData(BlockchainTransactionStatus.FAILED, false, "FAILED")]
+    [InlineData(BlockchainTransactionStatus.CONFIRMED, true, "CONFIRMED")]
     public async Task CancelInfo_PaymentRefunded_Only_Once_The_Refund_Is_Final_On_Chain(
-        BlockchainTransactionStatus? refund, bool refunded)
+        BlockchainTransactionStatus? refund, bool refunded, string refundStatus)
     {
         var transaction = await CreatePaidAndCancelledAsync(refund);
 
@@ -542,7 +542,23 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         {
             var outcome = await BuildSut().GetAsync(transaction.Id, id, steamId, CancellationToken.None);
             Assert.Equal(refunded, outcome.Body!.CancelInfo!.PaymentRefunded);
+            Assert.Equal(refundStatus, outcome.Body!.CancelInfo!.RefundStatus);
         }
+    }
+
+    [Fact]
+    public async Task CancelInfo_Says_Nothing_About_A_Refund_When_No_Payment_Was_Accepted()
+    {
+        var transaction = await CreateTransactionAsync(TransactionStatus.CANCELLED_SELLER, buyerId: _buyer.Id);
+
+        var outcome = await BuildSut().GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None);
+
+        Assert.False(outcome.Body!.CancelInfo!.PaymentRefunded);
+        Assert.Null(outcome.Body!.CancelInfo!.RefundStatus);
+        Assert.DoesNotContain(
+            "refundStatus",
+            System.Text.Json.JsonSerializer.Serialize(
+                outcome.Body!.CancelInfo, System.Text.Json.JsonSerializerOptions.Web));
     }
 
     private async Task<Transaction> CreatePaidAndCancelledAsync(BlockchainTransactionStatus? refund)

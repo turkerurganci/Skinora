@@ -1414,9 +1414,22 @@ Olay yoksa boş array `[]` döner.
   "reason": "Fiyat konusunda anlaşamadık",
   "cancelledAt": "2026-03-16T15:00:00Z",
   "paymentRefunded": false,
-  "statusAtCancellation": "PAYMENT_RECEIVED"
+  "statusAtCancellation": "PAYMENT_RECEIVED",
+  "refundStatus": "PENDING"
 }
 ```
+
+`refundStatus` (T229, ⚠ PARA görünürlüğü) kabul edilmiş ödemenin iadesinin **gerçek** hâlidir; en yeni `BUYER_REFUND` satırından okunur, iki taraf da görür:
+
+| Değer | Anlamı |
+|---|---|
+| `NOT_OPENED` | İade satırı yok: iptal yeni oldu ya da iade engellendi, yönetici alarmı var |
+| `PENDING` | Satır açıldı; gönderilmeyi ya da zincirde kesinleşmeyi bekliyor |
+| `CONFIRMED` | İade zincirde kesinleşti |
+| `FAILED` | Gönderilemedi, yönetici inceliyor |
+| alan yok | Kabul edilmiş ödeme yok, iade edilecek bir şey de yok |
+
+`paymentRefunded` bu blokta **yalnız `CONFIRMED` iken** `true`'dur (T229'dan önce ödemenin gelmiş olması yetiyordu; engellenen iadede de "iade edildi" denirdi). İptal uçlarının cevabındaki aynı adlı alan ayrıdır ve değişmedi: iadenin **istendiğini** söyler (§7.7, §9.20, 05 §12.7).
 
 `statusAtCancellation` akışın **durduğu andaki** statüdür — timeline kırmızı X'i bu adıma koyar (04 §C05); alan olmadan iptal edilen her işlem 1. adımda durmuş gibi görünüyordu. Sunucu bunu `TransactionHistory`'nin **mevcut terminal statüye giren** geçişinin `previousStatus`'undan türetir (yeni kolon/migration yok); birden fazla giriş varsa **en yenisi** alınır. Geçiş kaydı bulunmayan (history öncesi) kayıtlarda alan **yoktur** ve istemci eski davranışına döner (WP2c).
 
