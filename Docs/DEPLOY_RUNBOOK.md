@@ -1,6 +1,6 @@
 # Skinora — Deploy Runbook
 
-**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2027-01-01 — §K.4 kollar birleşince aralık betiği yerine `--idempotent` betiği. §K.10 P2P kolunun ortak kurulum sırası. 2026-12-31 — Ethereum yedek sağlayıcısı (§B, §J.1, §O). 2026-12-31 — T220 (⚠ PARA): TRON'da toplama sonrası iade sıcak cüzdandan; §K.10 kurulum sırası (önce backend, sonra TRON servisi), §M.5 iki yeni para alarmı. 2026-12-30 — çöp token düzeltmesi: §J.2 `ethereum-monitor-refused-events` satırında deftere sığmayan çöp token. 2026-12-30 — T198 (⚠ PARA): §J.2 kabul edilmeyen bildirim alarmı (`ethereum-monitor-refused-events`), §P.4 yanlış ağın servisi. 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
+**Oluşturma:** WP14 (2026-06-19) · **Son güncelleme:** 2027-01-01 — T227 (⚠ GÜVENLİK): yeni §T, yasaklı ülke ekleme sırası ve tek süper yönetici uyarısı. 2027-01-01 — §K.4 kollar birleşince aralık betiği yerine `--idempotent` betiği. §K.10 P2P kolunun ortak kurulum sırası. 2026-12-31 — Ethereum yedek sağlayıcısı (§B, §J.1, §O). 2026-12-31 — T220 (⚠ PARA): TRON'da toplama sonrası iade sıcak cüzdandan; §K.10 kurulum sırası (önce backend, sonra TRON servisi), §M.5 iki yeni para alarmı. 2026-12-30 — çöp token düzeltmesi: §J.2 `ethereum-monitor-refused-events` satırında deftere sığmayan çöp token. 2026-12-30 — T198 (⚠ PARA): §J.2 kabul edilmeyen bildirim alarmı (`ethereum-monitor-refused-events`), §P.4 yanlış ağın servisi. 2026-12-29 — T179 (⚠ PARA): yeni §S sonucu belirsiz gönderim ve başarısız satırı yeniden gönderme; §D, §J.5, §M.5, §N.8 ona bağlandı; "Adres değiştirme yordamı" 0. adım. 2026-12-29 — yeni §R: duran iş zinciri nasıl anlaşılır, ne yapılır; üç yeni para alarmı (§P.4), §K.10 T223 kurulumu (⚠ PARA). §J.3: iptal sonrası izleme kendiliğinden döner, geçici yordam kalktı; §K.10 kurulum notu (T178). T180: Ethereum mutabakatı 6 saatte bir, kota ayarı ve üç yeni para alarmı (§B, §J.2, §K.10, §P.4, §P.7). §K.10 T176 kurulumu (⚠ PARA): inceleme listesinin ayrıntı sorgusu ve elle geri verilmiş ödemede ne yapılacağı; §M.5 karar verilemeyen ödeme. 2026-12-28 — T177: yaptırımlı alıcı adresi yüzünden bekleyen ödeme/iade ve `outbound-destination-sanctioned` alarmı (§J.2, §M.4, §M.5, §P.4); yarıda kalan yaptırım taraması (§O.1). · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#deploy_runbookmd)
 
 > Bu runbook, "uygulama prod'da açılması için neyin set edilmesi gerekir?" sorusunun tek doğru kaynağıdır. `06_DATA_MODEL §3.17` (SystemSetting kataloğu) ve `08_INTEGRATION_SPEC` (sidecar env) ile tutarlıdır. Değer kaynakları: backend `SystemSettingSeed.cs` (78 satır — T172a sonrası), `SettingsBootstrapService` (06 §8.9 fail-fast), sidecar `config/index.ts`.
 
@@ -133,7 +133,7 @@ Seed default'u `NONE`/varsayılan ile açılır ama set edilmezse ilgili kapsam 
 
 | Key | Default | Set edilmezse |
 |---|---|---|
-| `auth.banned_countries` | **IR,KP,CU,MM** (T169) | Varsayılan FATF eylem çağrısı listesi + Küba (proje sahibi kararı 2026-10-21). `NONE` yapılırsa geo-block uygulanmaz (02 §21.1). Ülke tünelden sonra `CF-IPCountry`'den okunur (T166) |
+| `auth.banned_countries` (ülke ekleme sırası §T) | **IR,KP,CU,MM** (T169) | Varsayılan FATF eylem çağrısı listesi + Küba (proje sahibi kararı 2026-10-21). `NONE` yapılırsa geo-block uygulanmaz (02 §21.1). Ülke tünelden sonra `CF-IPCountry`'den okunur (T166) |
 | `multi_account.exchange_addresses` | NONE | Çoklu-hesap kontrolünde exchange adres allowlist'i boş |
 | `price_deviation_threshold` | 1.0 (= %100) | Seed default'la PRICE_DEVIATION fraud kuralı pratikte hiç ateşlemez (WP4a bilinçli geniş default). Prod'da daraltılmalı (02 §14.4) — **aşağıdaki `SteamMarket__Provider` ile birlikte** anlamlı olur |
 | `delivery.inventory_evidence_auto_release_enabled` | `false` | **Launch'ta bilinçli olarak `false` kalır** — envanter kanıtı kaydedilir ve gösterilir ama parayı tek başına serbest bırakmaz. Açma prosedürü §H'de; alıcının kendi onayı bundan etkilenmez (T125, 02 §9.2). **T172g:** kapı yalnız eski sayım yolunu tutar; iz yolu (`SELLER_ASSET_GONE ∧ BUYER_TRACE_SEEN`) kapıyı beklemez (§H.5) |
@@ -440,7 +440,7 @@ Aşağıdaki ayarlar **hem** backend SystemSetting **hem** sidecar env olarak ya
 
 > **T166 — üç ek kontrol.**
 > (a) **`_diag` kapalı mı?** `GET /api/v1/_diag/ping` → **404** olmalı (ortam `Development` değilse rota hiç kaydedilmez; 200 dönüyorsa `ASPNETCORE_ENVIRONMENT=Development` kalmış demektir).
-> (b) **Ülke başlığı sahte değer taşıyor mu?** Sunucuya Cloudflare'i atlayarak doğrudan `curl -H "X-Country-Code: US" -H "CF-IPCountry: US" …/api/v1/auth/steam/callback` gönderilen bir isteğin backend'e başlıksız ulaşması gerekir (nginx §B satırı). Ters sınama: yasaklı listesine kendi ülkenizi yazıp Cloudflare üzerinden giriş denemesi `geo_blocked` vermeli.
+> (b) **Ülke başlığı sahte değer taşıyor mu?** Sunucuya Cloudflare'i atlayarak doğrudan `curl -H "X-Country-Code: US" -H "CF-IPCountry: US" …/api/v1/auth/steam/callback` gönderilen bir isteğin backend'e başlıksız ulaşması gerekir (nginx §B satırı). Ters sınama: yasaklı listesine kendi ülkenizi yazıp Cloudflare üzerinden **yönetici olmayan bir hesapla** giriş denemesi `geo_blocked` vermeli (yönetici T227'den beri engellenmez, §T).
 > (c) **Yaş kapısı üretim değerinde mi?** Açılış logunda `Age gate at production value — auth.min_steam_account_age_days=30` satırı olmalı. `Age gate BelowProduction`/`Disabled`/`Unreadable` uyarısı görüyorsanız değer elle düşürülmüş demektir (§G.5'teki prova ayarı) — kasıtlı bir admin kararı değilse AD9'dan **30**'a geri alın.
 
 1. **Startup fail-fast kontrolü:** 19 zorunlu env eksikse backend açılırken `InvalidOperationException` log'u + container çıkışı → eksik anahtar mesajda görünür.
@@ -2937,3 +2937,44 @@ T172t'den önce bir TRON satırı birden çok kez denenebiliyordu; toplama (`SWE
 - Aynı arama öteki türlerde de geçerlidir (`EXCESS_REFUND`; `WRONG_TOKEN_REFUND`'da giden token `ActualTokenAddress`'tekidir; toplama satırında alıcı sıcak cüzdandır). S.6'daki araç bu aramayı her TRON satırında kendisi yapar ve gönderim bulursa reddeder.
 
 **Doğrulanmadı:** sunucu komutları ve zincirde gerçekten geri dönmüş bir satır. TRON araması gerçek uçta bugünkü istek biçimiyle denendi (2026-12-29 ve 2026-12-30, yalnız okur; 08 §3.3b). İki SQL dosyası gerçek SQL Server'da örnek veriyle denendi (`UnknownOutcomeProcedureTests`).
+
+---
+
+## T. Yasaklı ülke ekleme sırası ve yönetici erişimi (T227, ⚠ GÜVENLİK)
+
+`auth.banned_countries` her girişte okunur, değişiklik hemen geçerlidir. Yöneticinin bulunduğu ülke (ör. Türkiye, `TR`) eklenmeden önce bu sıra izlenir. Kural: 02 §21.1, 05 §6.1.
+
+**1. Önce sürüm.** T227'yi içermeyen sürümde yönetici de engellenir ve dışarıda kalır. Çalışan imaj T227'yi içermiyorsa ülke eklenmez.
+
+**2. Yöneticiler hazır mı?** Rolü olan her hesap, son girişinin ülkesiyle:
+
+```bash
+sqlq -d Skinora -Q "SELECT u.Id, r.Name, r.IsSuperAdmin, u.IsSuspended, u.IsDeactivated, (SELECT TOP 1 l.CountryCode FROM UserLoginLogs l WHERE l.UserId = u.Id ORDER BY l.CreatedAt DESC) AS SonUlke FROM AdminUserRoles ur JOIN Users u ON u.Id = ur.UserId JOIN AdminRoles r ON r.Id = ur.AdminRoleId WHERE ur.IsDeleted = 0 AND r.IsDeleted = 0 AND u.IsDeleted = 0"
+```
+
+- Panele girecek herkes listede, `IsSuspended` ve `IsDeactivated` = 0 olmalı.
+- `SonUlke` dolu olmalı. Boşsa ülke çözülmüyordur: engel kimseye uygulanmaz, önce ülke başlığı düzeltilir (§F "Ülke başlığı").
+- **Listede olmayan kişi engelden sonra hesap açamaz.** Yeni yönetici önce hesabını açar ve rolünü alır, ülke sonra eklenir. Engelden sonra gerekirse hesabını izin verilen bir ülkeden açar.
+- **En az iki süper yönetici** olmalı. Askı yönetici yetkisini hemen bitirir ve askıya otomatik de alınabilir; tek süper yönetici askıya düşerse paneli açacak kimse kalmaz.
+
+**3. Bir yönetici oturumunu açık tutun.** Ayarı değiştiren pencere kapatılmaz; geri dönüş yolu odur.
+
+**4. Ülkeyi listeye ekleyin.** Ayarlar → yasaklı ülkeler: var olan değerin **sonuna** eklenir (ör. `IR,KP,CU,MM,TR`); eski kodlar silinmez.
+
+**5. Deneyin** (gizli pencerede, eklenen ülkeden):
+
+| Deneme | Beklenen | Kayıt |
+|---|---|---|
+| Yönetici girişi | Girer, panel açılır | `SELECT TOP 5 CreatedAt, ActorId, NewValue FROM AuditLogs WHERE Action = 'ADMIN_LOGIN_GEO_EXEMPTED' ORDER BY Id DESC` |
+| Yönetici olmayan hesap | "Erişim Engellendi" sayfası | `SELECT TOP 5 CreatedAt, Reason, CountryCode FROM LoginRejections WHERE Reason = 'GEO_BLOCKED' ORDER BY Id DESC` |
+
+Birinci deneme başarısızsa açık pencereden ülke listeden çıkarılır, sonra neden aranır.
+
+**6. Bilinmesi gerekenler**
+
+- **Açık oturumlar kapanmaz.** Ülke eklenmeden önce giriş yapmış sıradan kullanıcının oturumu, kullandıkça sürer: yenileme ülkeye bakmaz (backlog `OpenSessionsOutliveCountryBlock`).
+- Yetkisi alınan ya da askıya alınan yönetici, panelden sonraki isteğinde düşer; engelli ülkedeyse oturumu da en geç 15 dakikada biter.
+- İstisna girişedir: giren yönetici sitenin kalanını da sıradan kullanıcı gibi kullanabilir.
+- Bütün yöneticiler dışarıda kaldıysa engelsiz bir ülkeden giriş denenir; sebep ülke değil askı ya da roldür, çünkü engel etkin yöneticiye uygulanmaz.
+
+**Doğrulanmadı:** sunucuda ve gerçek bir ülke başlığıyla denenmedi; kurallar yerel testlerle sınandı (`AdminGeoBlockExemptionTests`).
