@@ -64,7 +64,9 @@ export function BuyerExchangeNotice({ variant }: BuyerExchangeNoticeProps) {
         <li data-testid="masak-buyer-declare">{t("declare")}</li>
         {/* T168 — Yönetmelik 24/A-6: a legal person is declared by its
             trade name and address (DEFERRED_BACKLOG MasakDeclarationEntityDetails). */}
-        <li data-testid="masak-buyer-entity">{tMasak("entityDetails", operator)}</li>
+        {operator.operatorMode !== "unnamed" && (
+          <li data-testid="masak-buyer-entity">{tMasak("entityDetails", operator)}</li>
+        )}
         <li>{t("description")}</li>
       </ul>
       <p className="mt-2 text-xs text-accent-text">

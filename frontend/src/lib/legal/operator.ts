@@ -9,6 +9,11 @@
  * and the DRAFT notice stays on the legal pages until every required field
  * below is filled. Mainnet launch waits for this (11 §F9 T168).
  *
+ * T229 — owner decision (2026-12-31): the company name is not published for
+ * now. {@link LEGAL_TEXT_APPROVED} is the one switch that publishes the texts
+ * without it: no DRAFT notice, no marker, and the sentences that need the
+ * operator's details are left out (`{operatorMode, select, …}` in the texts).
+ *
  * To fill in: set the fields, bump {@link LEGAL_TEXT_DATE}, and bump
  * `NEXT_PUBLIC_TOS_VERSION` if the terms changed in substance (the client
  * re-prompts every account on a new version — WP11).
@@ -32,6 +37,13 @@ export interface OperatorInfo {
    */
   courtVenue: string;
 }
+
+/**
+ * T229 — ⚠ opened ONLY with the owner's explicit approval of the texts; the
+ * list of sentences that change is in `Docs/TASK_REPORTS/T229_REPORT.md`, the
+ * steps in DEPLOY_RUNBOOK §O.3. While false the legal pages stay a DRAFT.
+ */
+export const LEGAL_TEXT_APPROVED: boolean = false;
 
 export const OPERATOR_INFO: OperatorInfo = {
   legalName: "",
@@ -75,8 +87,8 @@ export const OPERATOR_FIELD_ORDER = [
  */
 export const SUPPORT_EMAIL = "support@getskinora.com";
 
-/** `mailto:` fallback for the "contact support" buttons (overridable by env). */
-export const SUPPORT_HREF = process.env.NEXT_PUBLIC_SUPPORT_URL ?? `mailto:${SUPPORT_EMAIL}`;
+/** Target of every "contact support" button; always the address above (T229). */
+export const SUPPORT_HREF = `mailto:${SUPPORT_EMAIL}`;
 
 /** Date shown as "last updated" on the legal pages (ISO, yyyy-mm-dd). */
 export const LEGAL_TEXT_DATE = "2026-12-27";
@@ -86,13 +98,31 @@ export function isOperatorInfoComplete(info: OperatorInfo = OPERATOR_INFO): bool
 }
 
 /**
+ * How the texts speak of the operator:
+ *   - `named`   — every required field is filled: the operator is named.
+ *   - `unnamed` — published without the operator's details (T229).
+ *   - `draft`   — DRAFT notice, "company details to be added" markers.
+ */
+export type OperatorMode = "draft" | "unnamed" | "named";
+
+export function operatorMode(
+  info: OperatorInfo = OPERATOR_INFO,
+  approved: boolean = LEGAL_TEXT_APPROVED,
+): OperatorMode {
+  if (isOperatorInfoComplete(info)) return "named";
+  return approved ? "unnamed" : "draft";
+}
+
+/**
  * ICU values for the legal texts: each operator field, or `pending` (the
- * localized "company details to be added" marker) while it is empty.
+ * localized "company details to be added" marker) while it is empty, and the
+ * mode the texts choose their sentences by.
  */
 export function operatorMessageValues(
   pending: string,
   info: OperatorInfo = OPERATOR_INFO,
-): Record<keyof OperatorInfo | "supportEmail", string> {
+  mode: OperatorMode = operatorMode(info),
+): Record<keyof OperatorInfo | "supportEmail" | "operatorMode", string> {
   const value = (field: keyof OperatorInfo) => {
     const v = info[field].trim();
     return v === "" ? pending : v;
@@ -106,5 +136,6 @@ export function operatorMessageValues(
     kepAddress: value("kepAddress"),
     courtVenue: value("courtVenue"),
     supportEmail: SUPPORT_EMAIL,
+    operatorMode: mode,
   };
 }

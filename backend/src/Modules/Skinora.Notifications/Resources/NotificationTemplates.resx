@@ -85,7 +85,7 @@
     <value>{Amount} USDT for the {ItemName} transaction was refunded to your wallet (the {GasFee} USDT network fee of the refund was deducted).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
-    <value>Payment refunded</value>
+    <value>Your payment is being refunded</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
     <value>Your payment for the {ItemName} transaction is being refunded to {RefundAddress}. The network fee is deducted from the amount.</value>

@@ -257,6 +257,6 @@ Birim koşusunda 16 bildirim kanalı testi önce düştü: bu sınıflar veritab
 
 ## Backlog ve belgeler (ek)
 
-`UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` kapandı; `ShortInventoryListBlocksPrivateSale` "satış kapalı, açmak yeni kanıt kuralı ister" diye güncellendi; `PartnerInventoryHasNoTotal` açık; yeni `BuyerNotToldSellerUnreadable` ⚪. Toplam 108 aktif / 218 çözülmüş (T226 ile birlikte).
+`UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` kapandı; `ShortInventoryListBlocksPrivateSale` "satış kapalı, açmak yeni kanıt kuralı ister" diye güncellendi; `PartnerInventoryHasNoTotal` açık; yeni `BuyerNotToldSellerUnreadable` ⚪. Toplam 107 aktif / 222 çözülmüş (T226 ile birlikte).
 
 02 §9.2 · 03 §12.3 · 04 eşya seçimi · 05 teslim kanıtı ve olay tablosu · 06 `DeliveryUnreadableAlertedAt` · 07 §6.1, §7.2, §7.6a · 08 §2.3 · DEPLOY_RUNBOOK §I.6 · para alarmı kuralının açıklama metni.

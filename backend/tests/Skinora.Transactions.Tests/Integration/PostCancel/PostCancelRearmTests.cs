@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -126,6 +128,97 @@ public class PostCancelRearmTests : IntegrationTestBase
         var request = _tron.PostCancel[deposit.Address];
         Assert.Equal(Now.AddHours(-2), request.CancelledAt);
         Assert.Equal("POST_CANCEL_24H", request.InitialState);
+    }
+
+    /// <summary>
+    /// T229 — DEPLOY_RUNBOOK §V.2: the SQL file the owner runs for an address that
+    /// was closed while money was on it. Run as it is, on the migrated schema; the
+    /// minute job then watches the address again.
+    /// </summary>
+    [Theory]
+    [InlineData(BlockchainNetwork.TRON)]
+    [InlineData(BlockchainNetwork.ETHEREUM)]
+    public async Task The_Runbook_Script_Puts_A_Closed_Address_Back_Under_Watch(BlockchainNetwork network)
+    {
+        _clock.SetUtcNow(DateTimeOffset.UtcNow); // the script reads the server clock
+        var deposit = await SeedCancelledAsync(network, cancelledAgo: TimeSpan.FromDays(31));
+        await RunMinuteAsync();
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(deposit)).MonitoringStatus);
+
+        Assert.Equal("PREVIEW ONLY - nothing was written", await ReopenAsync(deposit.Id, deposit.Address, apply: false));
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(deposit)).MonitoringStatus);
+        Assert.Equal("WRITTEN", await ReopenAsync(deposit.Id, deposit.Address, apply: true));
+        await RunMinuteAsync();
+
+        var request = Service(network).PostCancel[deposit.Address];
+        Assert.Equal("POST_CANCEL_30D", request.InitialState);
+        Assert.Equal(deposit.MonitorFromBlock, request.WatchFromBlock);
+        Assert.InRange(
+            request.InitialStateExpiresAt!.Value - _clock.GetUtcNow().UtcDateTime,
+            TimeSpan.FromDays(2.9), TimeSpan.FromDays(3.1));
+
+        // Three days later the ordinary rule closes it again.
+        _clock.Advance(TimeSpan.FromDays(3.2));
+        await RunMinuteAsync();
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(deposit)).MonitoringStatus);
+    }
+
+    [Fact]
+    public async Task The_Runbook_Script_Refuses_Every_Address_It_Was_Not_Written_For()
+    {
+        _clock.SetUtcNow(DateTimeOffset.UtcNow);
+        var open = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(3));
+        var closed = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(31));
+        await RunMinuteAsync();
+
+        await ReopenRefusedAsync(open.Id, open.Address);      // still watched
+        await ReopenRefusedAsync(closed.Id, open.Address);    // another address
+        await ReopenRefusedAsync(closed.Id, null);
+
+        // A sale that went through is closed for good; its deposit was swept.
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<Transaction>().Where(t => t.Id == closed.TransactionId)
+                .ExecuteUpdateAsync(u => u.SetProperty(t => t.Status, TransactionStatus.COMPLETED));
+        }
+        await ReopenRefusedAsync(closed.Id, closed.Address);
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(closed)).MonitoringStatus);
+    }
+
+    private async Task ReopenRefusedAsync(Guid id, string? address)
+    {
+        var refused = await Assert.ThrowsAsync<SqlException>(() => ReopenAsync(id, address, apply: true));
+        Assert.Equal(51070, refused.Number);
+    }
+
+    /// <summary>Fills in the block as the runbook says and returns the script's last line.</summary>
+    private async Task<string> ReopenAsync(Guid id, string? address, bool apply)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "scripts", "db"))) dir = dir.Parent;
+        var sql = await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "scripts", "db", "reopen-post-cancel-watch.sql"));
+        foreach (var (name, value) in new[]
+                 {
+                     ("apply", apply ? "1" : "0"),
+                     ("paymentAddressId", $"'{id}'"),
+                     ("address", address is null ? "NULL" : $"'{address}'"),
+                 })
+        {
+            var line = new Regex($@"^(DECLARE @{name} [^=\r\n]+= )[^;\r\n]+;", RegexOptions.Multiline);
+            Assert.Single(line.Matches(sql));
+            sql = line.Replace(sql, m => m.Groups[1].Value + value + ";");
+        }
+
+        await using var ctx = CreateContext();
+        await ctx.Database.OpenConnectionAsync();
+        await using var command = new SqlCommand(sql, (SqlConnection)ctx.Database.GetDbConnection());
+        await using var reader = await command.ExecuteReaderAsync();
+        var last = string.Empty;
+        do
+        {
+            while (await reader.ReadAsync()) last = reader.GetString(0);
+        } while (await reader.NextResultAsync());
+        return last;
     }
 
     [Theory]

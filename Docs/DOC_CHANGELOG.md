@@ -183,8 +183,9 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.101:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
+2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.102:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
 
+2027-01-01 (**T229 — v3.101:** §9.1'e saklama satırı: 7 gün, silmeyi Loki yapar, elle silme ucu kapalı.)
 2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.100:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı. **Doğrulama tur 1:** §4.4: telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; telafi beklerken onaylanan ilan yalnız onaydan sonrasını geri alır; açılıştan beri yoklanmamış bileşen "sürüyor" sayılır; yinelenen bakım değişikliği, başka yönetici ayarı değiştirdiyse hata verir.)
 
 2027-01-01 (**T227 — hesap, yetki ve iade bildirimi (⚠ PARA ⚠ GÜVENLİK), v3.99:** yeni §4.6 (`AccountRowLock`, kilit sırası); §5.1 ve §5.3 `PaymentRefundOpenedEvent`; §6.1 yenileme ve ülke engelinin yerleri; §6.2 yönetici yetkisi istek anında veritabanından.)
@@ -374,8 +375,9 @@
 
 ## 07_API_DESIGN.md
 
-2027-01-01 (**T228 — (⚠ PARA), v4.69:** yeni hata kodu 503 `INVENTORY_INCOMPLETE` (§6.1, §7.2, §7.6a): Steam satıcının listesini eksik gönderdi.)
+2027-01-01 (**T228 — (⚠ PARA), v4.70:** yeni hata kodu 503 `INVENTORY_INCOMPLETE` (§6.1, §7.2, §7.6a): Steam satıcının listesini eksik gönderdi.)
 
+2027-01-01 (**T229 (⚠ PARA görünürlüğü), v4.69:** §7.5 `cancelInfo`'ya `refundStatus` (`NOT_OPENED`, `PENDING`, `CONFIRMED`, `FAILED`); `paymentRefunded` ödemenin gelmiş olmasına değil iadenin kesinleşmesine bakar. İptal uçlarının cevabı değişmedi.)
 2027-01-01 (**T226 — teslimden sonraki sayaç, v4.68:** §7.5 `timeout`: `settlement` sayacında donma bilgisi yalnız acil bekletmede, gerçek kalan süreyle. Alan adları değişmedi. **Doğrulama tur 1 (⚠ PARA):** §9.22 (`RESUME`) ve §9.31 AD31 yeni hata 503 `RESTART_RECOVERY_PENDING`; ilk yoklamadan önce süre donuk kalabilir; aynı anda iki yöneticinin bakım değişikliği.)
 
 2027-01-01 (**T227 — (⚠ GÜVENLİK), v4.67:** §4.3 üç eksik yönlendirme kodu (kodda vardı) ve yönetici istisnası; §4.10 yetkisi biten yönetici; §8.1 `PAYMENT_REFUNDED`; §9 yetki istek anında; §9.26, §11.2. Yeni uç, alan ve hata kodu yok.)
@@ -678,6 +680,7 @@
 
 2027-01-01 (**T228 (⚠ PARA):** §P.4 alarm tablosuna `admin.no-active-recipient`: açık ve askıda olmayan yönetici kalmadı; §I.6 7. madde, okunamayan satıcı için admin adımları.)
 
+2027-01-01 (**T229:** yeni §U log saklama (ilk silme geri alınamaz), yeni §V beş dar hâlin yordamı (⚠ PARA), yeni §O.3 hukuk metnini yayına alma, yeni §P.2a destek adresine gelen posta; §J.3, §J.7 ve §M.5 §V'ye bağlandı.)
 2027-01-01 (**T226 (⚠ PARA):** §C.3 TRON cüzdan uyuşmazlığı alarmında yapılacaklar; §J ve §P.4 yeniden başlatmada silinmeyen alarmlar, iki yeni tablo kaydı; §Q.4 giriş süresi; §R.1 ve §R.3 düzenli işler ve bekleyen süre telafisi. Doğrulama tur 1: telafi beklerken bekletme kaldırma ve bakım kapatma reddedilir.)
 
 2027-01-01 (**T227 (⚠ GÜVENLİK):** yeni §T yasaklı ülke ekleme sırası, iki süper yönetici koşulu; §C ve §F ona bağlandı: kendi ülkenle deneme yönetici olmayan hesapla yapılır.)

@@ -1789,7 +1789,7 @@ namespace Skinora.Shared.Persistence.Migrations
                             Category = "Commission",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             DataType = "decimal",
-                            Description = "Ethereum'da platformun üstlendiği ağ ücreti tavanı (USD, gönderim başına): sweep işlemi (yakıt + sweep) ve payout için ayrı ayrı; satış başı en çok 1,00 $. Tavanın üstünde sweep/payout bekler, iade beklemez (08 §3.7.7; T142 ölçümü — 30 günün p99'u satış başı 1,73 $, tavanın üstünde geçen süre %3,1).",
+                            Description = "Ethereum'da platformun üstlendiği ağ ücreti tavanı (USD, gönderim başına): sweep işlemi (yakıt + sweep) ve payout için ayrı ayrı; satış başı en çok 1,00 $. Tavanın üstünde sweep, payout, iade ve soğuk aktarım gönderilmez, bekler; ücret tavanın altına inince kendiliğinden gönderilir (08 §3.7.7; T142 ölçümü — 30 günün p99'u satış başı 1,73 $, tavanın üstünde geçen süre %3,1).",
                             IsConfigured = true,
                             Key = "blockchain.ethereum.fee_cap_usd_per_transfer",
                             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 },

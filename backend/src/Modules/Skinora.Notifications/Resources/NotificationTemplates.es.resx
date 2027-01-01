@@ -85,7 +85,7 @@
     <value>Se reembolsaron {Amount} USDT a tu billetera por la transacción de {ItemName} (se descontó la comisión de red del reembolso, {GasFee} USDT).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
-    <value>Pago reembolsado</value>
+    <value>Tu pago se está reembolsando</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
     <value>Tu pago de la transacción de {ItemName} se está reembolsando a {RefundAddress}. La comisión de red se descuenta del importe.</value>

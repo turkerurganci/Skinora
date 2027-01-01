@@ -45,7 +45,9 @@ export function PayoutSourceNotice({ network, compact, collapsible }: PayoutSour
     <>
       <p>{t("declare")}</p>
       {/* T168 — Yönetmelik 24/A-6 trade name + address of the sender. */}
-      <p data-testid="masak-seller-entity">{tMasak("entityDetails", operator)}</p>
+      {operator.operatorMode !== "unnamed" && (
+        <p data-testid="masak-seller-entity">{tMasak("entityDetails", operator)}</p>
+      )}
       {rows.map((row) => (
         <div key={row.network} className="space-y-1" data-testid={`payout-source-${row.network}`}>
           <p className="text-xs font-medium text-fg-subtle">

@@ -5,6 +5,7 @@
 ## Güncelleme geçmişi
 
 **Önceki güncelleme:** 2027-01-01 — T228 (⚠ PARA): envanter okuyucusunun dar ve gevşek hâlleri, okunamayan satıcı uyarısı, eksik liste iletisi ve T227 doğrulama notları; doğrulaması bekliyor.
+**Önceki güncelleme:** 2027-01-01 — T229: işletme ayarları ve metinler (madde 2 ve 3 T226'yı bekliyor); doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): iade bildirimi, kapanan hesap, yönetici yetkisi, ülke engelinde yönetici istisnası; doğrulaması bekliyor.
 

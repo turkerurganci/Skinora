@@ -85,7 +85,7 @@
     <value>{ItemName} 交易的 {Amount} USDT 已退回您的钱包（已扣除退款的网络费 {GasFee} USDT）。</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
-    <value>付款已退款</value>
+    <value>正在退还您的付款</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
     <value>{ItemName} 交易的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
